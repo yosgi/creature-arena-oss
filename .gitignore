@@ -7,3 +7,7 @@ export_presets.cfg
 # OS and editor files
 .DS_Store
 *.tmp
+
+# Official Pokémon reference sprites stay local.
+assets/pokemon/*
+!assets/pokemon/README.md
