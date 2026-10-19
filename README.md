@@ -18,7 +18,7 @@
 
 ## 运行与测试
 
-- 用 Godot 4.7 打开项目，运行主场景 `scenes/main.tscn`（主菜单）。没有本地 `assets/pokemon/` 时自动使用占位角色；有素材时可用 `godot --path . -- --placeholders` 预览无素材画面。
+- 用 Godot 4.7 打开项目，运行主场景 `scenes/main.tscn`（主菜单）。默认加载 `assets/pokemon/` 中的四只角色动画；缺失时自动使用占位角色，也可用 `godot --path . -- --placeholders` 强制预览无素材画面。
 - 本地双人：先导出网页包，再启动服务端（同时提供网页、房间 API 与 WebSocket），用两个浏览器标签页或两台手机访问 `http://<本机地址>:8080/`。详见 [服务端运行手册](docs/server_runbook.md)。
 
 ```bash
