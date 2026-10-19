@@ -40,7 +40,7 @@ loader = r'''(() => {
   const assets = ASSET_MANIFEST;
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async (input, options) => {
-    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    const url = new URL(input instanceof Request ? input.url : input, document.baseURI);
     const asset = url.origin === location.origin && assets[url.pathname.split('/').pop()];
     const method = options?.method || (input instanceof Request ? input.method : 'GET');
     if (!asset || method !== 'GET') return nativeFetch(input, options);
@@ -77,6 +77,9 @@ loader = r'''(() => {
 loader_name = "cloudflare-loader." + hashlib.sha256(loader.encode()).hexdigest()[:16] + ".js"
 (out / loader_name).write_text(loader)
 html = (out / "index.html").read_text()
+if "<head>" not in html:
+    raise SystemExit("Godot HTML head not found")
+html = html.replace("<head>", '<head>\n<base href="/">', 1)
 needle = '<script src="index.js"></script>'
 if needle not in html:
     raise SystemExit("Godot loader script tag not found")

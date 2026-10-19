@@ -15,3 +15,6 @@ assets/pokemon/*
 
 # Local research cache; includes third-party sprites and portraits.
 .asset-cache/
+
+# Wrangler local account and deployment cache
+.wrangler/
