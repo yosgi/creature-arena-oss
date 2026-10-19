@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c3au35m2mlyib"
+
+[deps]
+
+files=["res://assets/terrain/catalog.width.translation", "res://assets/terrain/catalog.height.translation", "res://assets/terrain/catalog.tile.translation", "res://assets/terrain/catalog.tile.translation", "res://assets/terrain/catalog.biomes.translation", "res://assets/terrain/catalog.author.translation", "res://assets/terrain/catalog.license.translation", "res://assets/terrain/catalog.source.translation", "res://assets/terrain/catalog.notes.translation"]
+
+source_file="res://assets/terrain/catalog.csv"
+dest_files=["res://assets/terrain/catalog.width.translation", "res://assets/terrain/catalog.height.translation", "res://assets/terrain/catalog.tile.translation", "res://assets/terrain/catalog.tile.translation", "res://assets/terrain/catalog.biomes.translation", "res://assets/terrain/catalog.author.translation", "res://assets/terrain/catalog.license.translation", "res://assets/terrain/catalog.source.translation", "res://assets/terrain/catalog.notes.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

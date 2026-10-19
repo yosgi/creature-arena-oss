@@ -4,8 +4,8 @@
 
 | 位置 | 内容 | 作者 / 来源 | 使用条件 |
 | --- | --- | --- | --- |
-| `terrain/punyworld-overworld-tileset.png` | 16×16 俯视角草地、水域、树木、石块和建筑地块 | Shade，[Puny World Tileset](https://opengameart.org/content/16x16-puny-world-tileset) | CC0；仓库内收录 |
-| `effects/fireball.png` 等 8 个 PNG | 火、水、草、岩石、风系投射物与水花 | DevWizard，[Pixel Art Spells](https://opengameart.org/content/pixel-art-spells) | CC0；仓库内收录；源包仅抽取 PNG |
+| `terrain/*.png`、`terrain/catalog.csv` | 8 张俯视地图图集：草地、森林、城镇、农田、沙地、雪地、冰、水、熔岩等；16、20、32 像素规格 | Shade、Kenney、marionline、Spring Spring、Ogrebane；逐图来源见索引 | CC0；仓库内收录 |
+| `effects/spells/`、`effects/particles/`、`effects/catalog.csv` | 22 张像素技能动画图条、71 张粒子贴图，按属性和用途建立索引 | DevWizard、Kenney；逐图来源见索引 | CC0；仓库内收录 |
 | `effects/pixelated_lightning.png` | 像素电光效果 | 13rice，[Radial lightning effect](https://opengameart.org/content/radial-lightning-effect) | CC0；仓库内收录 |
 | `pokemon/{bulbasaur,charmander,squirtle,pikachu}/` | 八方向走路、待机、普通攻击、受击、倒地；各含动画、偏移、阴影和 XML | CHUNSOFT，经 [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) 整理 | **仅存本地，未提交 GitHub**；见下方说明 |
 
@@ -19,10 +19,17 @@ SpriteCollab 的 [使用政策](https://github.com/PMDCollab/SpriteCollab#submis
 
 ## 使用建议
 
-- 地图地块为 16×16；可在 Godot 中按整数倍放大，保持像素边缘清晰。
+- 地图图集以 16×16 为主，季节图集为 20×20，独立雪地图集为 32×32。不同套图不要直接混用同一 TileSet 格子大小；可在 Godot 中按整数倍放大，保持像素边缘清晰。
 - 角色原始格子大小不同。导入前按各角色 `AnimData.xml` 的 `FrameWidth`、`FrameHeight` 和帧数切图。
 - `Pain` 可作为命中反馈，`HitGround` 用于倒地；技能效果可以与 `Attack` 同时播放。
 
 ## 扩展包
 
-`assets/effects/spells/` 包含 DevWizard 全部 22 张技能 PNG。地图、UI、特效和音效的原始 CC0 包及校验信息见 [扩展素材库](../asset_library/README.md)。
+`assets/effects/spells/` 包含 DevWizard 全部 22 张技能 PNG；`assets/effects/particles/` 有 Kenney 的 71 张 512×512 静态粒子贴图。地图、UI、特效和音效的原始 CC0 包及校验信息见 [扩展素材库](../asset_library/README.md)。
+
+## 地形与技能特效索引
+
+- [地形索引](terrain/catalog.csv)：记录每张图的像素尺寸、格子大小、地形类别、来源和裁切注意事项。Kenney Roguelike 图集的格子之间有 1 像素间距，具体见 `terrain/kenney_roguelike_sheet_info.txt`；Ogrebane 图集有边距，应手工裁切。
+- [特效索引](effects/catalog.csv)：记录逐张图片尺寸、技能建议属性、帧尺寸、帧数和来源。`spells/` 是横向动画图条；`particles/` 是单张静态图，应用作 Godot 粒子纹理，不能当作动画帧。
+- 属性分类是本项目的使用建议，并非素材原作者给出的宝可梦技能名称。电系已有电光和火花；毒系、虫系等仍需通过现有可着色特效或后续专用素材补齐。
+- 这些 CC0 图集的画风不完全统一。正式地图应先选定一套主图集，其他套按需要重绘或调色。
