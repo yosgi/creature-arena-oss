@@ -37,6 +37,10 @@ godot --headless --path . -s res://tests/run_all.gd
 - `scripts/ui/battle_hud.gd`：竖屏 HUD 与指令按钮。
 - `scripts/battle_main.gd`：组装与事件分发。接口约定见 [战斗系统接口约定](docs/battle_contract.md)。
 
+## 下一阶段设计
+
+手牌、非追踪投射物和每只宝可梦的三招制见 [手牌与三招制讨论稿](docs/card_combat_design.md)。该机制尚未写入当前可玩版本。
+
 ## 实现交接
 
 交给代码实现 Agent 的目标、边界、建议系统切分和验收条件见 [实现交接文档](docs/implementation_handoff.md)。
