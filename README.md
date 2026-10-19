@@ -1,27 +1,35 @@
 # Creature Arena
 
-俯视角、宝可梦由 AI 自主作战的战术对战游戏原型。玩家通过交换宝可梦和改变场地影响战局；这些操作消耗在对战中获得的能量。
+俯视角、宝可梦由 AI 自主作战的战术对战游戏原型。玩家拖拽手牌干预战局：换人、护盾、改场地和每只宝可梦的专属绝招；出牌消耗精灵球。支持单人对 AI 练习和双人邀请房间。
 
 ## 核心循环
 
-1. 宝可梦自动寻敌、移动和使用招式。
-2. 双方在交战中积累能量。
-3. 玩家选择交换宝可梦或改变场地，创造战术优势。
+1. 宝可梦自动寻敌、走位闪避，并自主使用两招小技能；投射物非追踪，可被躲开。
+2. 精灵球与抽牌进度随时间缓慢增长，受击加速补球、命中加速抽牌；在场宝可梦逐步蓄力生成专属绝招牌。
+3. 玩家拖拽手牌到目标：换人、护盾（减伤 40%，2 秒）、草地／水域场地、绝招（有预警区域，对手可走位、护盾或换人反制）。
 4. 一方的宝可梦全部失去战斗能力时结束对战。
 
-## 首个原型范围
+## 当前范围
 
-- 每方 2 只宝可梦，场上各 1 只。
-- 1 张小型俯视地图。
-- 交换宝可梦和 2 种场地操作。
-- 清晰显示 AI 目标、招式范围、能量和场地效果。
-
-首个可玩版本已实现：双方 AI 自动寻敌、移动、近战与远程招式；能量由造成／受到伤害和己方倒地产生；换人与草地／水域改场地都经战斗核心校验并真实改变数值（伤害倍率、回血、移速）。具体宝可梦素材的使用许可需在加入资源前逐项确认。
+- 每方 2 只宝可梦，场上各 1 只；1 张小型俯视地图；草地、水域两种可变场地。
+- 单人练习：本机战斗核心对战术 AI，无需服务器。
+- 双人邀请房间：房主创建房间并分享 `/join/<token>` 链接，好友在手机浏览器打开即加入；服务端权威结算，支持刷新／断线重连、弃权判定与再来一局。
+- 具体宝可梦素材的使用许可需在加入资源前逐项确认；网页包只含可分发的占位角色。
 
 ## 运行与测试
 
-- 用 Godot 4.7 打开项目，运行主场景 `scenes/main.tscn`。没有本地 `assets/pokemon/` 时自动使用占位角色；有素材时可用 `godot --path . -- --placeholders` 预览无素材画面。
-- 全部 headless 测试（战斗核心与平衡统计、精灵加载、战场画面、HUD、整场集成）：
+- 用 Godot 4.7 打开项目，运行主场景 `scenes/main.tscn`（主菜单）。没有本地 `assets/pokemon/` 时自动使用占位角色；有素材时可用 `godot --path . -- --placeholders` 预览无素材画面。
+- 本地双人：先导出网页包，再启动服务端（同时提供网页、房间 API 与 WebSocket），用两个浏览器标签页或两台手机访问 `http://<本机地址>:8080/`。详见 [服务端运行手册](docs/server_runbook.md)。
+
+```bash
+godot --headless --path . --export-release "Web (Cloudflare Pages)" build/web/index.html
+```
+
+```bash
+godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
+```
+
+- 全部 headless 测试（战斗核心与卡牌、平衡统计、精灵加载、战场画面、HUD、应用壳与联网客户端、房间服务端、整场集成）：
 
 ```bash
 godot --headless --path . -s res://tests/run_all.gd
@@ -31,15 +39,13 @@ godot --headless --path . -s res://tests/run_all.gd
 
 ## 代码结构
 
-- `data/battle_config.json`：全部数值（能量、费用、冷却、地形效果、角色、招式、地图）。
-- `scripts/battle/`：纯逻辑战斗核心、单位 AI、对手战术 AI、碰撞与地形，不依赖场景树。
-- `scripts/view/`：战场画面、八方向精灵与占位图形、技能与受击特效。
-- `scripts/ui/battle_hud.gd`：竖屏 HUD 与指令按钮。
-- `scripts/battle_main.gd`：组装与事件分发。接口约定见 [战斗系统接口约定](docs/battle_contract.md)。
-
-## 下一阶段设计
-
-手牌、非追踪投射物和每只宝可梦的三招制见 [手牌与三招制讨论稿](docs/card_combat_design.md)；单人练习与双人邀请房间见 [模式与房间设计](docs/modes_and_rooms.md)。这些机制尚未写入当前可玩版本。
+- `data/battle_config.json`：全部战斗数值（精灵球、抽牌、卡牌、绝招、地形、角色、招式、地图）；`data/server_config.json`：房间服务；`data/client_config.json`：客户端连接的房间服务地址（`api_base_url`，空则与网页同域）。
+- `scripts/battle/`：纯逻辑战斗核心、卡牌规则、单位 AI、对手战术 AI、碰撞与地形，单人与服务端共用。
+- `scripts/view/`：战场画面、八方向精灵与占位图形、投射物、绝招预警与演出、视角翻转与远程插值。
+- `scripts/ui/battle_hud.gd`：竖屏 HUD、拖拽手牌、精灵球与抽牌进度、绝招槽。
+- `scripts/app/`：主菜单、单人／双人会话、房间页面、HTTP 与 WebSocket 客户端、网页桥接。
+- `scripts/net/serde.gd`：网络 JSON 编解码。`server/`：房间与权威战斗服务端。
+- 接口约定见 [战斗系统接口约定](docs/battle_contract.md) 与 [联网协议](docs/net_protocol.md)；设计见 [手牌与三招制](docs/card_combat_design.md)、[模式与房间设计](docs/modes_and_rooms.md)。
 
 ## 实现交接
 
@@ -49,9 +55,9 @@ godot --headless --path . -s res://tests/run_all.gd
 
 首批地图与技能特效已加入 `assets/`。四只宝可梦的八方向动画仅保留在本地用于原型验证，不会提交到 GitHub。来源、作者和使用条件见 [素材清单](assets/ASSETS.md)。
 
-## 手机战斗界面样机
+## 手机战斗界面
 
-运行主场景即为竖屏实战界面，底部为换宠、草地和水域按钮。布局与交互说明见 [手机战斗界面](docs/mobile_battle_ui.md)。
+竖屏战斗界面：顶部双方状态与场地信息，中部战场，底部精灵球、抽牌进度、手牌与绝招槽。布局与拖拽规则见 [手机战斗界面](docs/mobile_battle_ui.md)。
 
 ## 扩展素材库
 
@@ -59,4 +65,4 @@ godot --headless --path . -s res://tests/run_all.gd
 
 ## Cloudflare Pages
 
-手机浏览器预览的 Web 导出与部署流程见 [Cloudflare Pages 文档](docs/CLOUDFLARE.md)。该发布仅包含当前单人原型；双人房间需要另行部署服务端。
+手机浏览器预览的 Web 导出与部署流程见 [Cloudflare Pages 文档](docs/CLOUDFLARE.md)。Pages 只托管静态网页：单人练习可直接使用；双人房间需另行部署服务端（见 [服务端运行手册](docs/server_runbook.md)），并在 `data/client_config.json` 的 `api_base_url` 填写其 https 地址后重新发布。未配置时点"PLAY WITH A FRIEND"会提示 ONLINE PLAY UNAVAILABLE。

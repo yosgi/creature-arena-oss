@@ -3,15 +3,21 @@ extends SceneTree
 # 依次以子进程运行全部 headless 测试，任一失败则以非零退出。
 # await 之后的脚本错误会让子进程停在主循环而不退出：用 --quit-after 兜底，
 # 并扫描输出中的脚本/引擎错误，出现即判失败。
-const MAX_FRAMES := "3000"
+const MAX_FRAMES := "8000"
 const ERROR_MARKERS := ["SCRIPT ERROR", "ERROR:", "Parse Error"]
 # 被 --quit-after 截断的子进程也以 0 退出，所以必须看到套件自己打印的通过标记
 const PASS_MARKERS := ["PASS", ": OK ("]
 const TESTS := [
 	"res://tests/test_battle_core.gd",
+	"res://tests/test_battle_cards.gd",
 	"res://tests/test_view_sprites.gd",
 	"res://tests/test_view_arena.gd",
 	"res://tests/test_ui_hud.gd",
+	"res://tests/test_app_net.gd",
+	"res://tests/test_app_sessions.gd",
+	"res://tests/test_server_rooms.gd",
+	"res://tests/test_server_real_core.gd",
+	"res://tests/test_server_abuse.gd",
 	"res://tests/test_integration.gd",
 ]
 

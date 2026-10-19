@@ -1,0 +1,124 @@
+extends RefCounted
+
+# 服务端总装：配置、日志、房间管理、HTTP（API + 静态）、WebSocket。
+# 不依赖场景树：由 server_main.gd（生产）或测试脚本每帧调用 poll()。
+# 时钟可注入（clock: 返回单调秒数的 Callable），sim 工厂可注入（测试用桩）。
+
+const ServerLog := preload("res://server/server_log.gd")
+const RoomManager := preload("res://server/room_manager.gd")
+const HttpServer := preload("res://server/http_server.gd")
+const HttpRouter := preload("res://server/http_router.gd")
+const WsServer := preload("res://server/ws_server.gd")
+const ClientIp := preload("res://server/client_ip.gd")
+
+const SIM_FACTORY_PATH := "res://server/battle_sim_factory.gd"
+
+var config: Dictionary = {}
+var bind_address: String = "*"
+var log = null
+var clock: Callable
+var sim_factory: Callable
+var manager = null
+var router = null
+var http = null
+var ws = null
+var running: bool = false
+var _last_now: float = -1.0
+
+
+# options: {sim_factory: Callable, clock: Callable, bind: String, log_sink: Callable, log_echo: bool}
+func _init(p_config: Dictionary, options: Dictionary = {}) -> void:
+	config = p_config
+	bind_address = str(options.get("bind", "*"))
+	log = ServerLog.new()
+	log.echo = bool(options.get("log_echo", true))
+	var sink: Variant = options.get("log_sink", null)
+	if sink is Callable:
+		log.sink = sink
+	var c: Variant = options.get("clock", null)
+	clock = c if c is Callable else Callable(self, "_default_clock")
+	var f: Variant = options.get("sim_factory", null)
+	if f is Callable:
+		sim_factory = f
+
+
+func _default_clock() -> float:
+	return float(Time.get_ticks_usec()) / 1000000.0
+
+
+# 返回 OK 或错误码；失败时已记录日志并释放已打开的端口
+func start() -> Error:
+	if not sim_factory.is_valid():
+		var err := _load_real_sim_factory()
+		if err != OK:
+			return err
+	manager = RoomManager.new(config, log, sim_factory)
+	router = HttpRouter.new(config, log, manager, clock)
+	http = HttpServer.new()
+	http.handler = router
+	http.trusted_header = str(config.get("trusted_client_ip_header", ""))
+	http.trusted_proxies = ClientIp.parse_list(str(config.get("trusted_proxies", "")))
+	ws = WsServer.new(config, log, manager)
+	var http_port := int(config.get("http_port", 8080))
+	var ws_port := int(config.get("ws_port", 8081))
+	var e1: Error = http.start(http_port, bind_address)
+	if e1 != OK:
+		log.error("listen_failed", "", {"port": http_port, "kind": "http", "code": e1})
+		http.stop()
+		return e1
+	var e2: Error = ws.start(ws_port, bind_address)
+	if e2 != OK:
+		log.error("listen_failed", "", {"port": ws_port, "kind": "ws", "code": e2})
+		http.stop()
+		ws.stop()
+		return e2
+	running = true
+	_last_now = clock.call()
+	log.info("server_started", "", {
+		"http_port": http_port, "ws_port": ws_port, "bind": bind_address,
+		"web_root": router.web_root if router.web_root != "" else "(missing)",
+		"protocol_version": int(config.get("protocol_version", 1)),
+		"public_ws_url": str(config.get("public_ws_url", "")),
+	})
+	return OK
+
+
+# 生产：使用真实 BattleSim；启动时实例化一次校验 v2 接口，缺失则拒绝启动（fail fast）
+func _load_real_sim_factory() -> Error:
+	var script: Variant = load(SIM_FACTORY_PATH)
+	if script == null:
+		log.error("battle_core_unavailable", "", {"reason": "cannot load battle core"})
+		return ERR_CANT_OPEN
+	var probe = script.create(1)
+	var missing: Array[String] = script.missing_methods(probe)
+	if not missing.is_empty():
+		log.error("battle_core_unavailable", "", {"reason": "battle core lacks v2 interface", "missing": missing})
+		return ERR_UNAVAILABLE
+	sim_factory = func(rng_seed: int, draw_seeds: Dictionary): return script.create(rng_seed, draw_seeds)
+	return OK
+
+
+func poll() -> void:
+	if not running:
+		return
+	var now: float = clock.call()
+	var delta := maxf(0.0, now - _last_now)
+	_last_now = now
+	http.poll(now)
+	ws.poll(now)
+	manager.tick(delta, now)
+	# 本帧房间推进产生的快照 / 事件立即写出（不等下一帧）
+	ws.flush(now)
+
+
+func stop() -> void:
+	if not running:
+		return
+	running = false
+	var now: float = clock.call()
+	manager.close_all(now)
+	# 让关闭帧有机会发出
+	ws.poll(now)
+	http.stop()
+	ws.stop()
+	log.info("server_stopped", "", {})

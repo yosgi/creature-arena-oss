@@ -1,19 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "sim": {
     "tick_rate": 30,
     "match_time_limit": 180.0
-  },
-  "energy": {
-    "start": 20,
-    "max": 100,
-    "per_hit_dealt": 3,
-    "per_hit_taken": 4,
-    "on_ally_fainted": 25
-  },
-  "commands": {
-    "swap": { "cost": 30, "cooldown": 5.0, "enter_delay": 0.6 },
-    "terrain": { "cost": 40, "cooldown": 8.0 }
   },
   "terrains": {
     "neutral": {
@@ -28,7 +17,9 @@
       "display_name": "GRASS",
       "description": "Grass moves x1.5, active units heal 2% HP/s",
       "duration": 15.0,
-      "type_multiplier": { "grass": 1.5 },
+      "type_multiplier": {
+        "grass": 1.5
+      },
       "speed_multiplier": 1.0,
       "heal_per_second_pct": 0.02
     },
@@ -36,102 +27,343 @@
       "display_name": "WATER",
       "description": "Water moves x1.5, fire moves x0.5, move speed -20%",
       "duration": 15.0,
-      "type_multiplier": { "water": 1.5, "fire": 0.5 },
+      "type_multiplier": {
+        "water": 1.5,
+        "fire": 0.5
+      },
       "speed_multiplier": 0.8,
       "heal_per_second_pct": 0.0
     }
   },
   "type_chart": {
     "normal": {},
-    "fire": { "grass": 2.0, "water": 0.5, "fire": 0.5 },
-    "water": { "fire": 2.0, "grass": 0.5, "water": 0.5 },
-    "grass": { "water": 2.0, "fire": 0.5, "grass": 0.5 },
-    "electric": { "water": 2.0, "grass": 0.5, "electric": 0.5 }
+    "fire": {
+      "grass": 2.0,
+      "water": 0.5,
+      "fire": 0.5
+    },
+    "water": {
+      "fire": 2.0,
+      "grass": 0.5,
+      "water": 0.5
+    },
+    "grass": {
+      "water": 2.0,
+      "fire": 0.5,
+      "grass": 0.5
+    },
+    "electric": {
+      "water": 2.0,
+      "grass": 0.5,
+      "electric": 0.5
+    }
   },
-  "damage": { "variance": 0.1, "min": 1 },
+  "damage": {
+    "variance": 0.1,
+    "min": 1
+  },
   "creatures": {
     "pikachu": {
-      "display_name": "PIKACHU", "type": "electric",
-      "max_hp": 145, "attack": 14, "defense": 9, "speed": 95, "radius": 18,
+      "display_name": "PIKACHU",
+      "type": "electric",
+      "max_hp": 180,
+      "attack": 14,
+      "defense": 9,
+      "speed": 95,
+      "radius": 18,
       "preferred_range": 150,
-      "moves": ["quick_attack", "thunder_shock"],
-      "sprite_dir": "res://assets/pokemon/pikachu", "placeholder_color": "f3d15c"
+      "moves": [
+        "quick_attack",
+        "thunder_shock"
+      ],
+      "sprite_dir": "res://assets/pokemon/pikachu",
+      "placeholder_color": "f3d15c",
+      "signature": "thunderbolt"
     },
     "squirtle": {
-      "display_name": "SQUIRTLE", "type": "water",
-      "max_hp": 165, "attack": 11, "defense": 13, "speed": 75, "radius": 18,
+      "display_name": "SQUIRTLE",
+      "type": "water",
+      "max_hp": 205,
+      "attack": 11,
+      "defense": 13,
+      "speed": 75,
+      "radius": 18,
       "preferred_range": 140,
-      "moves": ["tackle", "water_gun"],
-      "sprite_dir": "res://assets/pokemon/squirtle", "placeholder_color": "83c5df"
+      "moves": [
+        "tackle",
+        "water_gun"
+      ],
+      "sprite_dir": "res://assets/pokemon/squirtle",
+      "placeholder_color": "83c5df",
+      "signature": "hydro_pump"
     },
     "charmander": {
-      "display_name": "CHARMANDER", "type": "fire",
-      "max_hp": 135, "attack": 13, "defense": 10, "speed": 85, "radius": 18,
+      "display_name": "CHARMANDER",
+      "type": "fire",
+      "max_hp": 195,
+      "attack": 13,
+      "defense": 10,
+      "speed": 85,
+      "radius": 18,
       "preferred_range": 140,
-      "moves": ["scratch", "ember"],
-      "sprite_dir": "res://assets/pokemon/charmander", "placeholder_color": "ee9d5a"
+      "moves": [
+        "scratch",
+        "ember"
+      ],
+      "sprite_dir": "res://assets/pokemon/charmander",
+      "placeholder_color": "ee9d5a",
+      "signature": "flamethrower"
     },
     "bulbasaur": {
-      "display_name": "BULBASAUR", "type": "grass",
-      "max_hp": 145, "attack": 9, "defense": 11, "speed": 70, "radius": 19,
+      "display_name": "BULBASAUR",
+      "type": "grass",
+      "max_hp": 180,
+      "attack": 10,
+      "defense": 11,
+      "speed": 70,
+      "radius": 19,
       "preferred_range": 130,
-      "moves": ["tackle", "razor_leaf"],
-      "sprite_dir": "res://assets/pokemon/bulbasaur", "placeholder_color": "7ed39c"
+      "moves": [
+        "tackle",
+        "razor_leaf"
+      ],
+      "sprite_dir": "res://assets/pokemon/bulbasaur",
+      "placeholder_color": "7ed39c",
+      "signature": "solar_beam"
     }
   },
   "moves": {
     "tackle": {
-      "display_name": "TACKLE", "type": "normal", "kind": "melee",
-      "power": 5, "range": 44, "windup": 0.35, "cooldown": 1.2,
+      "display_name": "TACKLE",
+      "type": "normal",
+      "kind": "melee",
+      "power": 5,
+      "range": 44,
+      "windup": 0.35,
+      "cooldown": 1.2,
       "vfx": "res://assets/effects/particles/slash_02.png"
     },
     "scratch": {
-      "display_name": "SCRATCH", "type": "normal", "kind": "melee",
-      "power": 5, "range": 44, "windup": 0.30, "cooldown": 1.1,
+      "display_name": "SCRATCH",
+      "type": "normal",
+      "kind": "melee",
+      "power": 5,
+      "range": 44,
+      "windup": 0.3,
+      "cooldown": 1.1,
       "vfx": "res://assets/effects/particles/scratch_01.png"
     },
     "quick_attack": {
-      "display_name": "QUICK ATTACK", "type": "normal", "kind": "melee",
-      "power": 4, "range": 46, "windup": 0.20, "cooldown": 0.9,
+      "display_name": "QUICK ATTACK",
+      "type": "normal",
+      "kind": "melee",
+      "power": 4,
+      "range": 46,
+      "windup": 0.2,
+      "cooldown": 0.9,
       "vfx": "res://assets/effects/particles/slash_02.png"
     },
     "thunder_shock": {
-      "display_name": "THUNDER SHOCK", "type": "electric", "kind": "projectile",
-      "power": 7, "range": 210, "windup": 0.45, "cooldown": 2.2, "projectile_speed": 380,
+      "display_name": "THUNDER SHOCK",
+      "type": "electric",
+      "kind": "projectile",
+      "power": 7,
+      "range": 225,
+      "windup": 0.45,
+      "cooldown": 2.2,
+      "projectile_speed": 245,
       "vfx": "res://assets/effects/spells/light_bolt.png"
     },
     "water_gun": {
-      "display_name": "WATER GUN", "type": "water", "kind": "projectile",
-      "power": 7, "range": 200, "windup": 0.45, "cooldown": 2.3, "projectile_speed": 340,
+      "display_name": "WATER GUN",
+      "type": "water",
+      "kind": "projectile",
+      "power": 7,
+      "range": 215,
+      "windup": 0.45,
+      "cooldown": 2.3,
+      "projectile_speed": 220,
       "vfx": "res://assets/effects/spells/water_bolt.png"
     },
     "ember": {
-      "display_name": "EMBER", "type": "fire", "kind": "projectile",
-      "power": 7, "range": 200, "windup": 0.45, "cooldown": 2.2, "projectile_speed": 340,
+      "display_name": "EMBER",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 7,
+      "range": 215,
+      "windup": 0.45,
+      "cooldown": 2.2,
+      "projectile_speed": 220,
       "vfx": "res://assets/effects/spells/fireball.png"
     },
     "razor_leaf": {
-      "display_name": "RAZOR LEAF", "type": "grass", "kind": "projectile",
-      "power": 7, "range": 190, "windup": 0.50, "cooldown": 2.4, "projectile_speed": 320,
+      "display_name": "RAZOR LEAF",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 7,
+      "range": 205,
+      "windup": 0.5,
+      "cooldown": 2.4,
+      "projectile_speed": 210,
       "vfx": "res://assets/effects/spells/plant_missle.png"
+    },
+    "thunderbolt": {
+      "display_name": "THUNDERBOLT",
+      "type": "electric",
+      "kind": "signature",
+      "shape": "circle",
+      "power": 28,
+      "range": 260,
+      "radius": 72,
+      "windup": 1.1,
+      "vfx": "res://assets/effects/pixelated_lightning.png"
+    },
+    "hydro_pump": {
+      "display_name": "HYDRO PUMP",
+      "type": "water",
+      "kind": "signature",
+      "shape": "line",
+      "power": 28,
+      "range": 300,
+      "width": 64,
+      "windup": 1.1,
+      "vfx": "res://assets/effects/spells/water_blast.png"
+    },
+    "flamethrower": {
+      "display_name": "FLAMETHROWER",
+      "type": "fire",
+      "kind": "signature",
+      "shape": "line",
+      "power": 28,
+      "range": 270,
+      "width": 64,
+      "windup": 1.1,
+      "vfx": "res://assets/effects/spells/firebomb.png"
+    },
+    "solar_beam": {
+      "display_name": "SOLAR BEAM",
+      "type": "grass",
+      "kind": "signature",
+      "shape": "line",
+      "power": 32,
+      "range": 340,
+      "width": 72,
+      "windup": 1.4,
+      "vfx": "res://assets/effects/spells/magic_ray.png"
     }
   },
   "teams": {
-    "player": ["pikachu", "squirtle"],
-    "opponent": ["charmander", "bulbasaur"]
+    "player": [
+      "pikachu",
+      "squirtle"
+    ],
+    "opponent": [
+      "charmander",
+      "bulbasaur"
+    ]
   },
   "tactics": {
     "opponent_enabled": true,
-    "decision_interval": 1.0,
-    "swap_hp_threshold": 0.35
+    "decision_interval": 0.5,
+    "swap_hp_threshold": 0.35,
+    "shield_hp_threshold": 0.5
   },
   "arena": {
-    "size": [480, 576],
+    "size": [
+      480,
+      576
+    ],
     "tile": 32,
-    "spawns": { "player": [240, 470], "opponent": [240, 106] },
+    "spawns": {
+      "player": [
+        240,
+        470
+      ],
+      "opponent": [
+        240,
+        106
+      ]
+    },
     "obstacles": [
-      { "rect": [96, 256, 64, 64] },
-      { "rect": [320, 256, 64, 64] }
+      {
+        "rect": [
+          96,
+          256,
+          64,
+          64
+        ]
+      },
+      {
+        "rect": [
+          320,
+          256,
+          64,
+          64
+        ]
+      }
     ]
+  },
+  "resources": {
+    "pokeballs": {
+      "start": 2,
+      "max": 5,
+      "natural_interval": 12.0,
+      "on_damage_taken_per_hp_ratio": 2.0,
+      "per_hit_cap": 0.35
+    },
+    "draw": {
+      "start_hand": 2,
+      "hand_max": 4,
+      "natural_interval": 15.0,
+      "on_damage_dealt_per_hp_ratio": 2.5,
+      "per_hit_cap": 0.35
+    }
+  },
+  "cards": {
+    "swap": {
+      "display_name": "SWAP",
+      "cost": 1,
+      "weight": 2.0,
+      "target": "bench_unit",
+      "enter_delay": 0.6
+    },
+    "shield": {
+      "display_name": "SHIELD",
+      "cost": 1,
+      "weight": 3.0,
+      "target": "own_active",
+      "damage_reduction": 0.4,
+      "duration": 2.0
+    },
+    "terrain_grass": {
+      "display_name": "GRASS FIELD",
+      "kind": "terrain",
+      "arg": "grass",
+      "cost": 2,
+      "weight": 1.5,
+      "target": "field"
+    },
+    "terrain_water": {
+      "display_name": "WATER FIELD",
+      "kind": "terrain",
+      "arg": "water",
+      "cost": 2,
+      "weight": 1.5,
+      "target": "field"
+    },
+    "signature": {
+      "display_name": "SIGNATURE",
+      "cost": 3,
+      "target": "field_point",
+      "charge_seconds": 34.0,
+      "on_damage_dealt_per_hp_ratio": 0.3,
+      "per_hit_cap": 0.05,
+      "cooldown_after_play": 0.0
+    }
+  },
+  "projectiles": {
+    "aim_lead": 0.0,
+    "max_travel_factor": 1.4,
+    "hit_any_enemy": true
   }
 }

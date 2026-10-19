@@ -1,45 +1,47 @@
 extends SceneTree
 
-# 战斗核心 headless 测试：
+# 战斗核心 headless 测试（v2）：时间推进、几何、伤害/倒地/胜负、地形、非追踪投射物、
+# 单位 AI 闪避与绝招预警规避、确定性。卡牌与快照见 test_battle_cards.gd。
 #   godot --headless --path . -s res://tests/test_battle_core.gd
 # 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleArena := preload("res://scripts/battle/battle_arena.gd")
 
-# 契约事件表：type -> 必填字段（type、time 另行检查）
+# 契约事件表：type -> 必填字段（type、time、tick 另行检查）
 const EVENT_FIELDS := {
 	"battle_started": [],
 	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
 	"ai_state_changed": ["unit_id", "state", "target_id"],
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
-	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to"],
-	"projectile_ended": ["projectile_id", "position", "hit"],
+	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
+	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
 	"heal": ["unit_id", "amount", "hp", "max_hp"],
 	"unit_fainted": ["unit_id", "side"],
 	"unit_swapped": ["side", "out_id", "in_id", "forced"],
-	"energy_changed": ["side", "energy", "delta", "reason"],
-	"command_executed": ["side", "command", "arg", "cost"],
-	"command_rejected": ["side", "command", "arg", "reason"],
 	"terrain_changed": ["terrain", "duration", "by_side"],
 	"terrain_expired": ["terrain"],
 	"battle_ended": ["winner", "reason"],
+	"pokeballs_changed": ["side", "pokeballs", "delta", "reason"],
+	"card_drawn": ["side", "card", "reason"],
+	"signature_ready": ["side", "unit_id", "card"],
+	"card_played": ["side", "card_id", "def_id", "kind", "arg", "unit_id", "target", "cost"],
+	"card_rejected": ["side", "card_id", "reason"],
+	"shield_applied": ["unit_id", "side", "duration", "reduction"],
+	"shield_expired": ["unit_id", "side"],
+	"signature_telegraph": ["telegraph_id", "unit_id", "side", "move_id", "shape", "center", "origin", "direction", "radius", "length", "width", "windup"],
+	"signature_resolved": ["telegraph_id", "unit_id", "side", "move_id", "hit_ids"],
+	"signature_cancelled": ["telegraph_id", "unit_id", "side", "reason"],
 }
-const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "fainted"]
-const ENERGY_REASONS := ["hit_dealt", "hit_taken", "ally_fainted", "command"]
-const REJECT_REASONS := ["battle_over", "insufficient_energy", "cooldown", "no_bench", "swap_in_progress", "same_terrain", "unknown_command"]
+const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "fainted", "channeling"]
+const PROJECTILE_END_REASONS := ["unit", "obstacle", "bounds", "range"]
 
-const BALANCE_SEEDS := 20
-const MIN_MATCH_SECONDS := 45.0
-const MAX_MATCH_SECONDS := 150.0
-const BOT_SWAP_HP := 0.4
-const BOT_DEADLINE := 60.0
+const MATCH_SECONDS_CAP := 400.0
 
 var _base: Dictionary = {}
 var _passes: int = 0
 var _failures: Array[String] = []
-var _seen_types: Dictionary = {}
 var _last_state: Dictionary = {}     # "<sim id>/<unit id>" -> "state|target"
 var _current_test: String = ""
 
@@ -50,24 +52,25 @@ func _initialize() -> void:
 	_run("fixed_step_and_catchup_cap", _test_fixed_step)
 	_run("config_accessors", _test_config_accessors)
 	_run("arena_geometry", _test_arena_geometry)
-	_run("insufficient_energy_rejected", _test_insufficient_energy)
-	_run("swap_changes_active_and_cooldown", _test_swap_and_cooldown)
-	_run("swap_in_progress_rejected", _test_swap_in_progress)
-	_run("no_bench_rejected", _test_no_bench)
-	_run("same_terrain_and_unknown", _test_same_terrain)
 	_run("faint_auto_swap_and_knockout", _test_faint_flow)
 	_run("time_limit_and_battle_over", _test_time_limit)
 	_run("terrain_damage_multipliers", _test_terrain_damage)
 	_run("water_slows_movement", _test_water_speed)
 	_run("grass_heals", _test_grass_heal)
 	_run("terrain_expires", _test_terrain_expiry)
-	_run("projectile_cancel_on_swap", _test_projectile_cancel)
+	_run("velocity_tracks_movement", _test_velocity)
+	_run("projectile_flies_straight", _test_projectile_straight)
+	_run("projectile_dodged_by_lateral_move", _test_projectile_lateral_dodge)
+	_run("projectile_obstacle_bounds_range", _test_projectile_collisions)
+	_run("projectile_survives_target_swap", _test_projectile_target_swap)
+	_run("projectile_aim_lead", _test_projectile_aim_lead)
+	_run("ai_dodges_some_projectiles", _test_ai_dodge_rate)
+	_run("ai_flees_telegraph_and_caster_still", _test_ai_flees_telegraph)
 	_run("obstacle_not_stuck", _test_obstacle_navigation)
-	_run("energy_only_from_events", _test_energy_sources)
 	_run("determinism", _test_determinism)
-	_run("opponent_tactics", _test_opponent_tactics)
-	_run("balance", _test_balance)
-	_run("all_event_types_seen", _test_all_events_seen)
+	_run("draw_streams_isolated_from_public", _test_draw_stream_isolation)
+	_run("snapshot_has_no_rng_state", _test_snapshot_no_rng)
+	_run("match_always_ends", _test_match_always_ends)
 	if _failures.is_empty():
 		print("PASS test_battle_core: %d checks, 0 failures" % _passes)
 		quit(0)
@@ -102,11 +105,14 @@ func _cfg(mutate: Callable = Callable()):
 	return BattleConfig.from_dict(d)
 
 
-func _new_sim(rng_seed: int = 1, mutate: Callable = Callable()):
-	return BattleSim.new(_cfg(mutate), rng_seed)
+# 默认关闭对手战术，测试自己控制出牌。
+func _new_sim(rng_seed: int = 1, mutate: Callable = Callable(), tactics: bool = false):
+	var sim = BattleSim.new(_cfg(mutate), rng_seed)
+	sim.set_tactics_enabled("opponent", tactics)
+	return sim
 
 
-# 取出事件并逐条校验字段；记录出现过的类型。
+# 取出事件并逐条校验字段。
 func _drain(sim) -> Array:
 	var evs: Array = sim.drain_events()
 	for ev in evs:
@@ -119,9 +125,12 @@ func _validate_event(sim, ev: Dictionary) -> void:
 	if not EVENT_FIELDS.has(type):
 		_check(false, "unknown event type %s" % type)
 		return
-	_seen_types[type] = true
-	if not ev.has("time") or typeof(ev["time"]) != TYPE_FLOAT:
+	if typeof(ev.get("time")) != TYPE_FLOAT:
 		_check(false, "%s missing float time" % type)
+	if typeof(ev.get("tick")) != TYPE_INT or int(ev["tick"]) < 0 or int(ev["tick"]) > sim.tick:
+		_check(false, "%s bad tick field %s (sim.tick %d)" % [type, str(ev.get("tick")), sim.tick])
+	elif absf(float(ev["time"]) - float(ev["tick"]) / float(sim.tick_rate)) > 0.0001:
+		_check(false, "%s time/tick mismatch" % type)
 	for field in EVENT_FIELDS[type]:
 		if not ev.has(field):
 			_check(false, "%s missing field %s" % [type, field])
@@ -129,18 +138,15 @@ func _validate_event(sim, ev: Dictionary) -> void:
 		"projectile_ended":
 			if typeof(ev.get("hit")) != TYPE_BOOL:
 				_check(false, "projectile_ended.hit not bool")
+			if not PROJECTILE_END_REASONS.has(String(ev.get("reason"))):
+				_check(false, "projectile_ended bad reason %s" % ev.get("reason"))
+			if bool(ev.get("hit")) != (String(ev.get("reason")) == "unit"):
+				_check(false, "projectile_ended hit/reason mismatch")
+			if String(ev.get("reason")) == "unit" and String(ev.get("unit_id", "")) == "":
+				_check(false, "projectile_ended unit hit without unit_id")
 		"unit_swapped":
 			if typeof(ev.get("forced")) != TYPE_BOOL:
 				_check(false, "unit_swapped.forced not bool")
-		"energy_changed":
-			if not ENERGY_REASONS.has(String(ev.get("reason"))):
-				_check(false, "energy_changed bad reason %s" % ev.get("reason"))
-			var e: int = int(ev.get("energy", -1))
-			if e < 0 or e > int(sim.config.get_int("energy", "max", 100)):
-				_check(false, "energy out of range %d" % e)
-		"command_rejected":
-			if not REJECT_REASONS.has(String(ev.get("reason"))):
-				_check(false, "command_rejected bad reason %s" % ev.get("reason"))
 		"ai_state_changed":
 			var st := String(ev.get("state"))
 			if not UNIT_STATES.has(st):
@@ -189,42 +195,68 @@ func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
 	return out
 
 
-func _no_tactics(d: Dictionary) -> void:
-	(d["tactics"] as Dictionary)["opponent_enabled"] = false
+# 资源与蓄力都不自然增长，测试只观察战斗本身。
+func _quiet(d: Dictionary) -> void:
+	var res: Dictionary = d["resources"]
+	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
+	(res["draw"] as Dictionary)["natural_interval"] = 0.0
+	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
+
+
+# 把一个单位的远程招式摆到发射前：设好前摇结束状态后调 resolve_attack 发射。
+func _fire(sim, u, target) -> Dictionary:
+	var proj_id := ""
+	for m in u.move_ids:
+		if String(sim.config.move(m).get("kind", "")) == "projectile":
+			proj_id = m
+	u.current_move_id = proj_id
+	u.target_id = target.id
+	sim.resolve_attack(u)
+	u.current_move_id = ""
+	return sim.projectiles[sim.projectiles.size() - 1] if not sim.projectiles.is_empty() else {}
 
 
 # ---------------------------------------------------------------- 测试
 
 func _test_fixed_step() -> void:
-	var sim = _new_sim(1, _no_tactics)
+	var sim = _new_sim(1)
 	_check(sim.tick_rate == int(_base["sim"]["tick_rate"]), "tick_rate from config")
+	_check(sim.tick == 0, "tick starts at 0")
 	sim.advance(0.0)
 	_check(is_zero_approx(sim.elapsed), "advance(0) does nothing")
 	sim.advance(1.0 / float(sim.tick_rate) * 3.0 + 0.0001)
-	_check(is_equal_approx(sim.elapsed, 3.0 / float(sim.tick_rate)), "advance runs whole ticks only")
+	_check(is_equal_approx(sim.elapsed, 3.0 / float(sim.tick_rate)) and sim.tick == 3, "advance runs whole ticks only")
 	var before: float = sim.elapsed
 	sim.advance(10.0)
 	var ticks := int(round((sim.elapsed - before) * float(sim.tick_rate)))
-	_check(ticks == 10, "advance catches up at most 10 ticks (got %d)" % ticks)
+	_check(ticks == 10 and sim.tick == 13, "advance catches up at most 10 ticks (got %d)" % ticks)
 	sim.advance(0.5 / float(sim.tick_rate))
 	_check(is_equal_approx(sim.elapsed, before + 10.0 / float(sim.tick_rate)), "excess backlog dropped")
-	var evs := _drain(sim)
+	var evs: Array = sim.drain_events()
 	_check(not _find(evs, "battle_started").is_empty(), "battle_started emitted")
 	_check(_find(evs, "unit_spawned").size() == 2, "two unit_spawned at start")
+	_check(int(_find(evs, "battle_started")[0]["tick"]) == 0, "constructor events have tick 0")
 
 
 func _test_config_accessors() -> void:
 	var cfg = _cfg()
 	_check(not cfg.creature("pikachu").is_empty(), "creature accessor")
 	_check(String(cfg.move("ember").get("kind")) == "projectile", "move accessor")
+	_check(String(cfg.move("thunderbolt").get("kind")) == "signature", "signature move accessor")
 	_check(float(cfg.terrain("water").get("speed_multiplier")) < 1.0, "terrain accessor")
-	_check(int(cfg.command("swap").get("cost")) > 0, "command accessor")
+	_check(int(cfg.card("swap").get("cost")) > 0, "card accessor")
+	_check(cfg.card_kind("swap") == "swap" and cfg.card_kind("terrain_water") == "terrain" and cfg.card_kind("signature") == "signature", "card_kind default and explicit")
 	_check(is_equal_approx(cfg.type_multiplier("water", "fire"), 2.0), "type multiplier")
 	_check(is_equal_approx(cfg.type_multiplier("normal", "fire"), 1.0), "type multiplier default")
+	_check(not _base.has("energy") and not _base.has("commands"), "v1 energy/commands sections removed")
 	var sim = BattleSim.new(cfg, 1)
-	_check(sim.get_command_cost("swap") == int(_base["commands"]["swap"]["cost"]), "swap cost")
-	_check(sim.get_command_cost("terrain", "grass") == int(_base["commands"]["terrain"]["cost"]), "terrain cost")
+	_check(sim.get_card_cost("swap", "player") == int(_base["cards"]["swap"]["cost"]), "cost by def id")
+	_check(sim.get_card_cost("terrain_grass", "player") == int(_base["cards"]["terrain_grass"]["cost"]), "terrain cost")
 	_check(sim.other_side("player") == "opponent" and sim.other_side("opponent") == "player", "other_side")
+	_check(not sim.is_tactics_enabled("player") and sim.is_tactics_enabled("opponent") == bool(_base["tactics"]["opponent_enabled"]), "default tactics switches")
+	for uid in sim.units:
+		var u = sim.units[uid]
+		_check(u.signature_move_id == String(_base["creatures"][u.creature_id]["signature"]), "%s signature move" % uid)
 
 
 func _test_arena_geometry() -> void:
@@ -235,174 +267,45 @@ func _test_arena_geometry() -> void:
 	var below := Vector2(obs.get_center().x, obs.end.y + 40.0)
 	_check(not arena.has_line_of_sight(above, below), "obstacle blocks LOS")
 	_check(arena.has_line_of_sight(Vector2(240, 100), Vector2(240, 500)), "center lane clear")
-	# 直线撞向障碍：停在障碍外
 	var p := above
 	for i in 60:
 		p = arena.resolve_move(p, p + Vector2(0, 3), 18.0)
 	_check(not arena.is_blocked(p, 18.0), "resolve_move keeps unit outside obstacle")
 	_check(p.y < obs.position.y, "unit stopped above obstacle")
-	# 斜向撞向障碍：沿边滑动
 	var q := Vector2(obs.position.x + 10.0, obs.position.y - 19.0)
 	var q2: Vector2 = arena.resolve_move(q, q + Vector2(3, 3), 18.0)
 	_check(q2.x > q.x and not arena.is_blocked(q2, 18.0), "resolve_move slides along obstacle")
-	# 边界
 	var b: Vector2 = arena.resolve_move(Vector2(20, 20), Vector2(-50, -50), 18.0)
 	_check(b.x >= 18.0 and b.y >= 18.0, "resolve_move clamps to bounds")
-	# 绕行路点不在障碍内，且从起点可直达
 	var wp: Vector2 = arena.next_waypoint(above, below, 18.0)
 	_check(wp != below and not arena.is_blocked(wp, 18.0), "waypoint is a free corner")
 	_check(arena.has_line_of_sight(above, wp), "waypoint reachable")
 	_check(arena.is_blocked(obs.get_center(), 1.0), "is_blocked inside obstacle")
 
 
-func _test_insufficient_energy() -> void:
-	var sim = _new_sim(1, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 0
-		_no_tactics(d))
-	_settle(sim)
-	_drain(sim)
-	var active_before: String = sim.active["player"]
-	var check: Dictionary = sim.can_execute("player", "swap")
-	_check(not bool(check["ok"]) and String(check["reason"]) == "insufficient_energy", "can_execute reports insufficient_energy")
-	_check(int(check["cost"]) == sim.get_command_cost("swap"), "can_execute reports cost")
-	_check(not sim.execute_command("player", "swap"), "swap rejected")
-	_check(not sim.execute_command("player", "terrain", "water"), "terrain rejected")
-	var evs := _drain(sim)
-	_check(_find(evs, "command_rejected", {"reason": "insufficient_energy"}).size() == 2, "two command_rejected insufficient_energy")
-	_check(_find(evs, "energy_changed").is_empty() and _find(evs, "command_executed").is_empty(), "no energy change on reject")
-	_check(int(sim.energy["player"]) == 0, "energy unchanged")
-	_check(sim.active["player"] == active_before and sim.terrain == "neutral", "state unchanged")
-	_check(is_zero_approx(float(sim.cooldowns["player"]["swap"])) and is_zero_approx(float(sim.cooldowns["player"]["terrain"])), "no cooldown on reject")
-
-
-func _test_swap_and_cooldown() -> void:
-	var sim = _new_sim(1, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		_no_tactics(d))
-	_settle(sim)
-	_drain(sim)
-	var old_id: String = sim.active["player"]
-	var old_unit = sim.units[old_id]
-	old_unit.hp = old_unit.max_hp - 7
-	var cost: int = sim.get_command_cost("swap")
-	_check(sim.execute_command("player", "swap"), "swap executes")
-	var evs := _drain(sim)
-	var new_id: String = sim.active["player"]
-	var new_unit = sim.get_active_unit("player")
-	_check(new_id != old_id and new_id != "", "active changed")
-	_check(old_unit.state == "benched" and old_unit.hp == old_unit.max_hp - 7, "benched unit keeps HP")
-	_check(new_unit.state == "entering", "new unit entering")
-	_check(new_unit.position.distance_to(sim.arena.spawn_point("player")) < 1.0, "new unit at spawn")
-	_check(int(sim.energy["player"]) == 100 - cost, "energy deducted")
-	_check(is_equal_approx(float(sim.cooldowns["player"]["swap"]), float(_base["commands"]["swap"]["cooldown"])), "swap cooldown started")
-	var sw := _find(evs, "unit_swapped")
-	_check(sw.size() == 1 and String(sw[0]["out_id"]) == old_id and String(sw[0]["in_id"]) == new_id and not bool(sw[0]["forced"]), "unit_swapped fields")
-	_check(_find(evs, "command_executed", {"command": "swap", "cost": cost}).size() == 1, "command_executed")
-	_check(_find(evs, "energy_changed", {"side": "player", "delta": -cost, "reason": "command"}).size() == 1, "energy_changed command")
-	_check(_find(evs, "unit_spawned", {"unit_id": new_id}).size() == 1, "unit_spawned for new unit")
-	# 入场期间不可行动、不可被打
-	var enter_delay: float = float(_base["commands"]["swap"]["enter_delay"])
-	var during: Array = []
-	_step_seconds(sim, enter_delay * 0.8, during)
-	_check(_find(during, "damage", {"target_id": new_id}).is_empty(), "entering unit not damaged")
-	_check(_find(during, "attack_started", {"unit_id": new_id}).is_empty(), "entering unit does not act")
-	_step_seconds(sim, enter_delay * 0.4)
-	_check(new_unit.state != "entering", "entering ends after enter_delay")
-	# 冷却中再换：拒绝且不扣
-	var e_before: int = int(sim.energy["player"])
-	_check(not sim.execute_command("player", "swap"), "swap during cooldown rejected")
-	evs = _drain(sim)
-	_check(_find(evs, "command_rejected", {"reason": "cooldown", "command": "swap"}).size() == 1, "reason cooldown")
-	_check(int(sim.energy["player"]) == e_before and sim.active["player"] == new_id, "cooldown reject keeps state")
-	# 冷却结束后可再换回
-	_step_seconds(sim, float(_base["commands"]["swap"]["cooldown"]))
-	if not sim.is_over:
-		sim.energy["player"] = 100
-		_check(sim.execute_command("player", "swap"), "swap after cooldown")
-		_check(sim.active["player"] == old_id, "swapped back to original")
-
-
-func _test_swap_in_progress() -> void:
-	var sim = _new_sim(1, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		(d["commands"]["swap"] as Dictionary)["cooldown"] = 0.0
-		_no_tactics(d))
-	var check: Dictionary = sim.can_execute("player", "swap")
-	_check(String(check["reason"]) == "swap_in_progress", "swap while entering -> swap_in_progress")
-	_check(not sim.execute_command("player", "swap"), "rejected")
-	_check(int(sim.energy["player"]) == 100, "energy kept")
-	_check(not _find(_drain(sim), "command_rejected", {"reason": "swap_in_progress"}).is_empty(), "rejected event")
-
-
-func _test_no_bench() -> void:
-	var sim = _new_sim(1, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		d["teams"] = {"player": ["pikachu"], "opponent": ["charmander"]}
-		_no_tactics(d))
-	_settle(sim)
-	_check(String(sim.can_execute("player", "swap")["reason"]) == "no_bench", "no_bench reason")
-	_check(not sim.execute_command("player", "swap"), "swap rejected")
-	_check(int(sim.energy["player"]) == 100, "energy kept")
-	_check(sim.get_bench_units("player").is_empty(), "bench empty")
-	# 后备已倒地也算 no_bench
-	var sim2 = _new_sim(1, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		_no_tactics(d))
-	_settle(sim2)
-	var bench = sim2.get_bench_units("player")[0]
-	bench.hp = 0
-	bench.state = "fainted"
-	_check(String(sim2.can_execute("player", "swap")["reason"]) == "no_bench", "fainted bench -> no_bench")
-
-
-func _test_same_terrain() -> void:
-	var sim = _new_sim(1, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		(d["commands"]["terrain"] as Dictionary)["cooldown"] = 0.0
-		_no_tactics(d))
-	_drain(sim)
-	var cost: int = sim.get_command_cost("terrain", "water")
-	_check(sim.execute_command("player", "terrain", "water"), "water executes")
-	_check(sim.terrain == "water" and is_equal_approx(sim.terrain_time_left, float(_base["terrains"]["water"]["duration"])), "terrain set with duration")
-	var evs := _drain(sim)
-	_check(_find(evs, "terrain_changed", {"terrain": "water", "by_side": "player"}).size() == 1, "terrain_changed")
-	_check(int(sim.energy["player"]) == 100 - cost, "terrain cost deducted")
-	_check(String(sim.can_execute("player", "terrain", "water")["reason"]) == "same_terrain", "same_terrain reason")
-	_check(not sim.execute_command("player", "terrain", "water"), "same terrain rejected")
-	_check(int(sim.energy["player"]) == 100 - cost, "energy kept on same_terrain")
-	_check(not sim.execute_command("player", "terrain", "lava"), "unknown terrain rejected")
-	_check(not sim.execute_command("player", "terrain", "neutral"), "neutral not a command")
-	_check(not sim.execute_command("player", "dance"), "unknown command rejected")
-	evs = _drain(sim)
-	_check(_find(evs, "command_rejected", {"reason": "same_terrain"}).size() == 1, "same_terrain event")
-	_check(_find(evs, "command_rejected", {"reason": "unknown_command"}).size() == 3, "unknown_command events")
-	# 切换到另一种地形可以
-	_check(sim.execute_command("player", "terrain", "grass") and sim.terrain == "grass", "switch water -> grass")
-
-
 func _test_faint_flow() -> void:
-	var sim = _new_sim(3, _no_tactics)
+	var sim = _new_sim(3, _quiet)
 	_settle(sim)
 	_drain(sim)
 	var first_id: String = sim.active["opponent"]
 	sim.units[first_id].hp = 1
+	var balls_before: int = int(sim.get_side_state("opponent")["pokeballs"])
 	var evs: Array = []
 	for i in 30 * 30:
 		sim.step()
 		evs.append_array(_drain(sim))
 		if not _find(evs, "unit_fainted", {"unit_id": first_id}).is_empty():
 			break
-	var fainted := _find(evs, "unit_fainted", {"unit_id": first_id})
-	_check(fainted.size() == 1, "unit_fainted emitted")
+	_check(_find(evs, "unit_fainted", {"unit_id": first_id}).size() == 1, "unit_fainted emitted")
 	_check(sim.units[first_id].state == "fainted" and not sim.units[first_id].is_alive(), "fainted state")
 	var swapped := _find(evs, "unit_swapped", {"side": "opponent", "forced": true})
 	_check(swapped.size() == 1 and String(swapped[0]["out_id"]) == first_id, "forced swap after faint")
 	var second_id: String = sim.active["opponent"]
 	_check(second_id != first_id and second_id != "", "replacement active")
-	_check(_find(evs, "energy_changed", {"side": "opponent", "reason": "command"}).is_empty(), "forced swap costs no energy")
-	_check(_find(evs, "energy_changed", {"side": "opponent", "reason": "ally_fainted"}).size() == 1, "ally_fainted energy")
+	_check(_find(evs, "card_played", {"side": "opponent"}).is_empty(), "forced swap uses no card")
+	_check(_find(evs, "pokeballs_changed", {"side": "opponent", "reason": "card"}).is_empty(), "forced swap costs no pokeballs")
+	_check(int(sim.get_side_state("opponent")["pokeballs"]) >= balls_before, "pokeballs not spent on forced swap")
 	_check(not sim.is_over, "battle continues with bench")
-	# 最后一只倒地 -> 判负
 	_settle(sim, evs)
 	sim.units[second_id].hp = 1
 	for i in 30 * 30:
@@ -414,20 +317,19 @@ func _test_faint_flow() -> void:
 	_check(sim.active["opponent"] == "", "no active after wipe")
 	var ended := _find(evs, "battle_ended")
 	_check(ended.size() == 1 and String(ended[0]["winner"]) == "player" and String(ended[0]["reason"]) == "knockout", "battle_ended knockout")
-	_check(sim.projectiles.is_empty(), "projectiles cleared at end")
-	# 结束后不再推进
+	_check(sim.projectiles.is_empty() and sim.telegraphs.is_empty(), "projectiles/telegraphs cleared at end")
 	var t: float = sim.elapsed
 	sim.advance(1.0)
 	_check(is_equal_approx(sim.elapsed, t) and _drain(sim).is_empty(), "no ticks after battle end")
-	var rej: Dictionary = sim.can_execute("player", "terrain", "water")
-	_check(String(rej["reason"]) == "battle_over", "battle_over reason")
+	var hand: Array = sim.get_hand("player")
+	if not hand.is_empty():
+		var rej: Dictionary = sim.can_play_card("player", String(hand[0]["card_id"]), {})
+		_check(String(rej["reason"]) == "battle_over", "battle_over reason")
 
 
 func _test_time_limit() -> void:
 	var sim = _new_sim(1, func(d: Dictionary) -> void:
-		(d["sim"] as Dictionary)["match_time_limit"] = 3.0
-		(d["energy"] as Dictionary)["start"] = 100
-		_no_tactics(d))
+		(d["sim"] as Dictionary)["match_time_limit"] = 3.0)
 	var evs: Array = []
 	_settle(sim, evs)
 	sim.units[sim.active["opponent"]].hp -= 30
@@ -435,9 +337,7 @@ func _test_time_limit() -> void:
 	_check(sim.is_over and sim.end_reason == "time_limit", "time limit ends match")
 	_check(sim.winner == "player", "higher HP ratio wins on time")
 	_check(_find(evs, "battle_ended", {"reason": "time_limit", "winner": "player"}).size() == 1, "battle_ended time_limit")
-	_check(not sim.execute_command("player", "terrain", "water"), "command after end rejected")
-	_check(not _find(_drain(sim), "command_rejected", {"reason": "battle_over"}).is_empty(), "battle_over event")
-	_check(int(sim.energy["player"]) <= 100 and sim.terrain == "neutral", "state unchanged after battle_over")
+	_check(absf(sim.elapsed - 3.0) < 1.5 / float(sim.tick_rate), "ends at the limit")
 
 
 func _test_terrain_damage() -> void:
@@ -453,25 +353,21 @@ func _test_terrain_damage() -> void:
 		var move_id: String = c[2]
 		var expected: float = c[3]
 		var mutate := func(d: Dictionary) -> void:
-			(d["energy"] as Dictionary)["start"] = 100
-			_no_tactics(d)
-			# 放大威力，让取整误差可以忽略
 			(d["moves"][move_id] as Dictionary)["power"] = 60
 		var a = _new_sim(11, mutate)
 		var b = _new_sim(11, mutate)
 		_settle(a)
 		_settle(b)
-		_check(b.execute_command("player", "terrain", terrain_id), "set %s" % terrain_id)
+		b.set_terrain(terrain_id, "player")
 		_drain(a)
 		_drain(b)
-		var atk_a = a.get_active_unit(atk_side)
+		var atk_a = a.units["%s_1" % atk_side] if move_id == "water_gun" or move_id == "razor_leaf" else a.units["%s_0" % atk_side]
+		var atk_b = b.units[atk_a.id]
 		var tgt_a = a.get_active_unit(a.other_side(atk_side))
-		var atk_b = b.get_active_unit(atk_side)
 		var tgt_b = b.get_active_unit(b.other_side(atk_side))
-		tgt_a.max_hp = 100000
-		tgt_a.hp = 100000
-		tgt_b.max_hp = 100000
-		tgt_b.hp = 100000
+		for t in [tgt_a, tgt_b]:
+			t.max_hp = 100000
+			t.hp = 100000
 		a.apply_hit(atk_a, tgt_a, move_id)
 		b.apply_hit(atk_b, tgt_b, move_id)
 		var da := _find(_drain(a), "damage")
@@ -495,14 +391,11 @@ func _setup_far_apart(sim) -> void:
 
 
 func _test_water_speed() -> void:
-	var mutate := func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		_no_tactics(d)
-	var a = _new_sim(5, mutate)
-	var b = _new_sim(5, mutate)
+	var a = _new_sim(5)
+	var b = _new_sim(5)
 	_setup_far_apart(a)
 	_setup_far_apart(b)
-	_check(b.execute_command("player", "terrain", "water"), "water set")
+	b.set_terrain("water", "player")
 	_check(is_equal_approx(b.terrain_speed_multiplier(), float(_base["terrains"]["water"]["speed_multiplier"])), "speed multiplier")
 	var pa: Vector2 = a.get_active_unit("player").position
 	var pb: Vector2 = b.get_active_unit("player").position
@@ -516,18 +409,15 @@ func _test_water_speed() -> void:
 
 
 func _test_grass_heal() -> void:
-	var mutate := func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		_no_tactics(d)
-	var a = _new_sim(5, mutate)
-	var b = _new_sim(5, mutate)
+	var a = _new_sim(5)
+	var b = _new_sim(5)
 	_setup_far_apart(a)
 	_setup_far_apart(b)
 	for s in [a, b]:
 		for side in ["player", "opponent"]:
 			var u = s.get_active_unit(side)
 			u.hp = u.max_hp / 2
-	_check(b.execute_command("player", "terrain", "grass"), "grass set")
+	b.set_terrain("grass", "player")
 	_drain(a)
 	_drain(b)
 	var evs_a: Array = []
@@ -546,11 +436,9 @@ func _test_grass_heal() -> void:
 
 func _test_terrain_expiry() -> void:
 	var sim = _new_sim(2, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		(d["terrains"]["water"] as Dictionary)["duration"] = 2.0
-		_no_tactics(d))
+		(d["terrains"]["water"] as Dictionary)["duration"] = 2.0)
 	_drain(sim)
-	_check(sim.execute_command("player", "terrain", "water"), "water set")
+	sim.set_terrain("water", "player")
 	var t0: float = sim.elapsed
 	var evs: Array = []
 	_step_seconds(sim, 1.9, evs)
@@ -564,41 +452,254 @@ func _test_terrain_expiry() -> void:
 	_check(is_equal_approx(sim.terrain_speed_multiplier(), 1.0), "speed effect removed")
 
 
-func _test_projectile_cancel() -> void:
-	var sim = _new_sim(4, _no_tactics)
+func _test_velocity() -> void:
+	var sim = _new_sim(5)
+	_setup_far_apart(sim)
+	sim.step()
+	_drain(sim)
+	for i in 10:
+		var before: Vector2 = sim.get_active_unit("player").position
+		sim.step()
+		_drain(sim)
+		var u = sim.get_active_unit("player")
+		var expect: Vector2 = (u.position - before) * float(sim.tick_rate)
+		_check(u.velocity.distance_to(expect) < 0.01, "velocity = displacement / dt (%s vs %s)" % [u.velocity, expect])
+	var bench = sim.get_bench_units("player")[0]
+	_check(bench.velocity == Vector2.ZERO, "benched unit has zero velocity")
+
+
+# 发射后目标移动，投射物方向与速度不变（非追踪）。
+func _test_projectile_straight() -> void:
+	var sim = _new_sim(4, _quiet)
+	_settle(sim)
+	var p = sim.get_active_unit("player")
+	var o = sim.get_active_unit("opponent")
+	p.position = Vector2(240, 400)
+	o.position = Vector2(240, 250)
+	var proj := _fire(sim, p, o)
+	if not _check(not proj.is_empty(), "projectile launched"):
+		return
+	var launched := _find(_drain(sim), "projectile_launched")
+	_check(launched.size() == 1 and String(launched[0]["side"]) == "player" and typeof(launched[0]["velocity"]) == TYPE_VECTOR2, "launch event has side and velocity")
+	for k in ["id", "move_id", "owner_id", "side", "position", "velocity", "travel_left"]:
+		_check(proj.has(k), "projectile field %s" % k)
+	var v0: Vector2 = proj["velocity"]
+	_check(absf(v0.x) < 0.001 and v0.y < 0.0, "aimed straight up at target")
+	# 目标瞬移到侧面，投射物不转向
+	o.position = Vector2(400, 250)
+	for i in 5:
+		sim.step()
+		_drain(sim)
+		if sim.projectiles.is_empty():
+			break
+		var cur: Dictionary = sim.projectiles[0]
+		_check(Vector2(cur["velocity"]).is_equal_approx(v0), "velocity unchanged in flight")
+		_check(absf(Vector2(cur["position"]).x - 240.0) < 0.001, "flies on a straight line")
+
+
+# 构造场景：同一发投射物，目标不动则命中；发射后目标横移 40px 则擦身而过。
+func _test_projectile_lateral_dodge() -> void:
+	for dodge in [false, true]:
+		var sim = _new_sim(4, _quiet)
+		_settle(sim)
+		var p = sim.get_active_unit("player")
+		var o = sim.get_active_unit("opponent")
+		p.position = Vector2(240, 420)
+		o.position = Vector2(240, 270)
+		_fire(sim, p, o)
+		_drain(sim)
+		var evs: Array = []
+		for i in 60:
+			# 只推进投射物，单位位置由测试控制
+			o.position = Vector2(240.0 + (40.0 if dodge else 0.0), 270.0)
+			sim._update_projectiles()
+			evs.append_array(_drain(sim))
+			if sim.projectiles.is_empty():
+				break
+		var ended := _find(evs, "projectile_ended")
+		if not _check(ended.size() == 1, "projectile ended (dodge=%s)" % dodge):
+			continue
+		if dodge:
+			_check(not bool(ended[0]["hit"]) and String(ended[0]["reason"]) != "unit", "lateral move dodges (reason %s)" % ended[0]["reason"])
+			_check(_find(evs, "damage").is_empty(), "no damage when dodged")
+		else:
+			_check(bool(ended[0]["hit"]) and String(ended[0]["unit_id"]) == o.id, "stationary target is hit")
+			_check(_find(evs, "damage", {"target_id": o.id}).size() == 1, "damage on hit")
+
+
+func _test_projectile_collisions() -> void:
+	# 障碍：目标在障碍正后方，投射物撞障碍消失
+	var sim = _new_sim(6, _quiet)
+	_settle(sim)
+	var obs: Rect2 = sim.arena.obstacles[0]
+	var p = sim.get_active_unit("player")
+	var o = sim.get_active_unit("opponent")
+	p.position = Vector2(obs.get_center().x, obs.end.y + 60.0)
+	o.position = Vector2(obs.get_center().x, obs.position.y - 40.0)
+	_fire(sim, p, o)
 	var evs: Array = []
-	var launched: Dictionary = {}
-	for i in 30 * 60:
+	for i in 60:
+		sim._update_projectiles()
+		evs.append_array(_drain(sim))
+		if sim.projectiles.is_empty():
+			break
+	var ended := _find(evs, "projectile_ended")
+	if _check(ended.size() == 1 and String(ended[0]["reason"]) == "obstacle", "projectile stopped by obstacle"):
+		var pos: Vector2 = ended[0]["position"]
+		_check(absf(pos.y - obs.end.y) < 1.0, "ends at obstacle edge (%s)" % pos)
+	_check(_find(evs, "damage").is_empty(), "no damage through obstacle")
+	# 射程：目标被拉远后飞到 range × max_travel_factor 消失
+	var sim2 = _new_sim(6, _quiet)
+	_settle(sim2)
+	p = sim2.get_active_unit("player")
+	o = sim2.get_active_unit("opponent")
+	p.position = Vector2(240, 560)
+	o.position = Vector2(240, 400)
+	var proj := _fire(sim2, p, o)
+	var from: Vector2 = proj["position"]
+	o.position = Vector2(60, 40)
+	evs.clear()
+	for i in 120:
+		sim2._update_projectiles()
+		evs.append_array(_drain(sim2))
+		if sim2.projectiles.is_empty():
+			break
+	ended = _find(evs, "projectile_ended")
+	var mv: Dictionary = _base["moves"][String(proj["move_id"])]
+	var max_travel: float = float(mv["range"]) * float(_base["projectiles"]["max_travel_factor"])
+	if _check(ended.size() == 1 and String(ended[0]["reason"]) == "range", "projectile expires by range"):
+		var dist: float = Vector2(ended[0]["position"]).distance_to(from)
+		_check(absf(dist - max_travel) < 1.0, "travel distance %.1f ~ %.1f" % [dist, max_travel])
+	# 边界：贴边斜射出界
+	var sim3 = _new_sim(6, _quiet)
+	_settle(sim3)
+	p = sim3.get_active_unit("player")
+	o = sim3.get_active_unit("opponent")
+	p.position = Vector2(100, 60)
+	o.position = Vector2(30, 30)
+	_fire(sim3, p, o)
+	o.position = Vector2(400, 500)
+	evs.clear()
+	for i in 60:
+		sim3._update_projectiles()
+		evs.append_array(_drain(sim3))
+		if sim3.projectiles.is_empty():
+			break
+	ended = _find(evs, "projectile_ended")
+	if _check(ended.size() == 1 and String(ended[0]["reason"]) == "bounds", "projectile leaves through bounds"):
+		var bp: Vector2 = ended[0]["position"]
+		_check(bp.x <= 0.5 or bp.y <= 0.5, "ends on the boundary (%s)" % bp)
+
+
+# 目标下场不再取消投射物；入场中的替补不可被打，投射物继续飞。
+func _test_projectile_target_swap() -> void:
+	var sim = _new_sim(4, _quiet)
+	_settle(sim)
+	var p = sim.get_active_unit("player")
+	var o = sim.get_active_unit("opponent")
+	p.position = Vector2(240, 450)
+	o.position = Vector2(240, 250)
+	var proj := _fire(sim, p, o)
+	var pid := String(proj["id"])
+	_drain(sim)
+	sim.swap_in("opponent", sim.get_swap_target("opponent"), false)
+	var evs := _drain(sim)
+	_check(_find(evs, "projectile_ended", {"projectile_id": pid}).is_empty(), "swap does not cancel projectile")
+	_check(sim.projectiles.size() == 1, "projectile still in flight")
+	sim._update_projectiles()
+	_check(_find(_drain(sim), "projectile_ended", {"projectile_id": pid}).is_empty(), "keeps flying after swap")
+
+
+func _test_projectile_aim_lead() -> void:
+	var sim = _new_sim(4, func(d: Dictionary) -> void:
+		_quiet(d)
+		(d["projectiles"] as Dictionary)["aim_lead"] = 1.0)
+	_settle(sim)
+	var p = sim.get_active_unit("player")
+	var o = sim.get_active_unit("opponent")
+	p.position = Vector2(240, 450)
+	o.position = Vector2(240, 250)
+	o.velocity = Vector2(80, 0)
+	_drain(sim)
+	var proj := _fire(sim, p, o)
+	var mv: Dictionary = _base["moves"][String(proj["move_id"])]
+	var flight: float = 200.0 / float(mv["projectile_speed"])
+	var expect := Vector2(240, 250) + Vector2(80, 0) * flight
+	var ev := _find(_drain(sim), "projectile_launched")
+	_check(ev.size() == 1 and Vector2(ev[0]["to"]).distance_to(expect) < 0.5, "aim point leads moving target (%s vs %s)" % [ev[0]["to"] if ev.size() == 1 else "-", expect])
+	_check(Vector2(proj["velocity"]).x > 0.0, "direction leads to the right")
+
+
+# 整场下来：投射物有中有空，闪避可被观察到（统计口径与平衡统计一致）。
+func _test_ai_dodge_rate() -> void:
+	var launched := 0
+	var hits := 0
+	var dodge_moves := 0
+	for s in [1, 2, 3, 4]:
+		var sim = _new_sim(s, Callable(), true)
+		while not sim.is_over and sim.elapsed < 90.0:
+			sim.step()
+			for ev in _drain(sim):
+				match String(ev["type"]):
+					"projectile_launched":
+						launched += 1
+					"projectile_ended":
+						if bool(ev["hit"]):
+							hits += 1
+			# 有敌方投射物飞来时单位在横向移动
+			for side in ["player", "opponent"]:
+				var u = sim.get_active_unit(side)
+				if u == null or u.velocity.length() < 1.0:
+					continue
+				for pr in sim.projectiles:
+					if String(pr["side"]) == side:
+						continue
+					var pv: Vector2 = pr["velocity"]
+					if absf(u.velocity.normalized().dot(pv.normalized())) < 0.3:
+						dodge_moves += 1
+	var rate: float = float(hits) / float(maxi(1, launched))
+	print("  projectile hit rate %.2f (%d/%d), lateral-move ticks %d" % [rate, hits, launched, dodge_moves])
+	_check(launched > 20, "projectiles launched")
+	_check(rate > 0.3 and rate < 0.95, "hit rate neither always nor never (%.2f)" % rate)
+	_check(dodge_moves > 10, "lateral movement under fire observed")
+
+
+func _test_ai_flees_telegraph() -> void:
+	var sim = _new_sim(3, func(d: Dictionary) -> void:
+		_quiet(d)
+		(d["moves"]["flamethrower"] as Dictionary)["windup"] = 2.0
+		(d["moves"]["thunderbolt"] as Dictionary)["windup"] = 2.0)
+	_settle(sim)
+	var p = sim.get_active_unit("player")      # pikachu
+	var o = sim.get_active_unit("opponent")    # charmander
+	p.position = Vector2(240, 380)
+	o.position = Vector2(240, 180)
+	# 对手朝玩家施放直线绝招：区域固定、施放者不动、玩家移出区域
+	var tele: Dictionary = sim.start_signature(o, o.signature_move_id, p.position)
+	var caster_pos: Vector2 = o.position
+	var center: Vector2 = tele["center"]
+	var evs: Array = _drain(sim)
+	_check(sim.telegraph_depth(tele, p.position, p.radius) > 0.0, "setup: player inside telegraph")
+	var resolved: Array = []
+	for i in 120:
 		sim.step()
 		var batch := _drain(sim)
 		evs.append_array(batch)
-		var l := _find(batch, "projectile_launched")
-		for ev in l:
-			if String(ev["unit_id"]).begins_with("player"):
-				launched = ev
-		if not launched.is_empty():
+		if o.state == "channeling":
+			_check(o.position.distance_to(caster_pos) < 0.001, "caster does not move while channeling")
+		if not sim.telegraphs.is_empty():
+			_check(Vector2(sim.telegraphs[0]["center"]) == center, "area fixed after play")
+		resolved = _find(batch, "signature_resolved")
+		if not resolved.is_empty():
 			break
-	if not _check(not launched.is_empty(), "player launched a projectile"):
-		return
-	var pid := String(launched["projectile_id"])
-	_check(sim.projectiles.size() >= 1, "projectile in flight")
-	var proj: Dictionary = {}
-	for p in sim.projectiles:
-		if String(p["id"]) == pid:
-			proj = p
-	_check(not proj.is_empty() and proj.has("velocity") and proj.has("position") and proj.has("owner_id") and proj.has("move_id") and proj.has("target_id"), "projectile dict fields")
-	sim.energy["opponent"] = 100
-	_check(sim.execute_command("opponent", "swap"), "opponent swaps mid-flight")
-	var after := _drain(sim)
-	var ended := _find(after, "projectile_ended", {"projectile_id": pid})
-	_check(ended.size() == 1 and not bool(ended[0]["hit"]), "projectile ended hit=false after target swapped out")
-	for p in sim.projectiles:
-		_check(String(p["id"]) != pid, "cancelled projectile removed")
+	if _check(resolved.size() == 1, "signature resolved"):
+		_check((resolved[0]["hit_ids"] as Array).is_empty(), "player escaped the telegraph")
+	_check(_find(evs, "ai_state_changed", {"unit_id": p.id, "state": "retreating"}).size() >= 1, "player retreats out of zone")
+	_check(o.state != "channeling", "caster leaves channeling after resolve")
 
 
 func _test_obstacle_navigation() -> void:
-	# 双方隔着障碍：远程不能穿墙发射，但必须能绕开并最终打到对方
-	var sim = _new_sim(6, _no_tactics)
+	var sim = _new_sim(6, _quiet)
 	_settle(sim)
 	var obs: Rect2 = sim.arena.obstacles[0]
 	var p = sim.get_active_unit("player")
@@ -614,9 +715,8 @@ func _test_obstacle_navigation() -> void:
 		evs.append_array(batch)
 		for side in ["player", "opponent"]:
 			var u = sim.get_active_unit(side)
-			if u != null:
-				if sim.arena.is_blocked(u.position, u.radius - 0.05):
-					_check(false, "%s inside obstacle at %s" % [u.id, u.position])
+			if u != null and sim.arena.is_blocked(u.position, u.radius - 0.05):
+				_check(false, "%s inside obstacle at %s" % [u.id, u.position])
 		if first_damage < 0.0 and not _find(batch, "damage").is_empty():
 			first_damage = sim.elapsed
 		if sim.is_over:
@@ -626,71 +726,14 @@ func _test_obstacle_navigation() -> void:
 		_check(sim.arena.has_line_of_sight(ev["from"], ev["to"]), "projectile launched only with LOS")
 
 
-func _test_energy_sources() -> void:
-	var sim = _new_sim(8, _no_tactics)
-	var start: int = int(sim.energy["player"])
-	var evs: Array = []
-	_step_seconds(sim, 20.0, evs)
-	var total := 0
-	for ev in _find(evs, "energy_changed", {"side": "player"}):
-		total += int(ev["delta"])
-	_check(total > 0, "energy gained from combat")
-	_check(start + total == int(sim.energy["player"]), "energy_changed deltas sum to energy")
-	_check(not _find(evs, "energy_changed", {"reason": "hit_dealt"}).is_empty(), "hit_dealt energy")
-	_check(not _find(evs, "energy_changed", {"reason": "hit_taken"}).is_empty(), "hit_taken energy")
-	# 能量不会超过上限
-	var sim2 = _new_sim(8, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = int(d["energy"]["max"])
-		_no_tactics(d))
-	_step_seconds(sim2, 10.0)
-	_check(int(sim2.energy["player"]) == int(_base["energy"]["max"]), "energy capped at max")
-	# windup 结束才发射：projectile_launched 时间 >= attack_started + windup
-	var starts: Dictionary = {}
-	for ev in evs:
-		if String(ev["type"]) == "attack_started":
-			starts[String(ev["unit_id"])] = ev
-		elif String(ev["type"]) == "projectile_launched":
-			var st: Dictionary = starts.get(String(ev["unit_id"]), {})
-			if _check(not st.is_empty(), "launch preceded by attack_started"):
-				_check(float(ev["time"]) - float(st["time"]) >= float(st["windup"]) - 0.5 / float(sim.tick_rate), "launch after windup")
-
-
-# 测试用玩家 bot：能量够时在场 HP<40% 就换人；否则若 neutral 就改 water。
-func _player_bot(sim) -> void:
-	var u = sim.get_active_unit("player")
-	if u == null or sim.is_over:
-		return
-	if u.hp_ratio() < BOT_SWAP_HP and not sim.get_bench_units("player").is_empty():
-		if bool(sim.can_execute("player", "swap")["ok"]):
-			sim.execute_command("player", "swap")
-		return
-	if sim.terrain == "neutral" and bool(sim.can_execute("player", "terrain", "water")["ok"]):
-		sim.execute_command("player", "terrain", "water")
-
-
-# 跑完整场，返回统计；同时做逐 tick 不变量检查。
-func _play_match(rng_seed: int, use_bot: bool, cfg = null) -> Dictionary:
-	var sim = BattleSim.new(cfg if cfg != null else _cfg(), rng_seed)
-	var ev_log: Array = []
-	var first_swap := -1.0
-	var first_terrain := -1.0
-	var limit := MAX_MATCH_SECONDS * 3.0
-	while not sim.is_over and sim.elapsed < limit:
-		if use_bot:
-			_player_bot(sim)
+func _play(rng_seed: int, both_tactics: bool, draw_seeds: Dictionary = {}) -> Dictionary:
+	var sim = BattleSim.new(_cfg(), rng_seed, draw_seeds)
+	sim.set_tactics_enabled("player", both_tactics)
+	var log: Array = []
+	while not sim.is_over and sim.elapsed < MATCH_SECONDS_CAP:
 		sim.step()
-		var batch := _drain(sim)
-		for ev in batch:
-			ev_log.append(var_to_str(ev))
-			if String(ev["type"]) == "command_executed" and String(ev["side"]) == "player":
-				if String(ev["command"]) == "swap" and first_swap < 0.0:
-					first_swap = float(ev["time"])
-				elif String(ev["command"]) == "terrain" and first_terrain < 0.0:
-					first_terrain = float(ev["time"])
-			elif String(ev["type"]) == "projectile_launched":
-				if not sim.arena.has_line_of_sight(ev["from"], ev["to"]):
-					_check(false, "seed %d: projectile without LOS" % rng_seed)
-		# 不重叠（简单分离，允许小误差）
+		for ev in _drain(sim):
+			log.append(var_to_str(ev))
 		var p = sim.get_active_unit("player")
 		var o = sim.get_active_unit("opponent")
 		if p != null and o != null and p.is_on_field() and o.is_on_field():
@@ -699,24 +742,14 @@ func _play_match(rng_seed: int, use_bot: bool, cfg = null) -> Dictionary:
 	var final := []
 	for uid in sim.units:
 		var u = sim.units[uid]
-		final.append("%s:%d:%s:%s" % [uid, u.hp, u.state, u.position])
-	return {
-		"sim": sim,
-		"over": sim.is_over,
-		"winner": sim.winner,
-		"reason": sim.end_reason,
-		"time": sim.elapsed,
-		"first_swap": first_swap,
-		"first_terrain": first_terrain,
-		"log": ev_log,
-		"final": final,
-		"energy": [sim.energy["player"], sim.energy["opponent"]],
-	}
+		final.append("%s:%d:%s:%s:%.4f" % [uid, u.hp, u.state, u.position, u.signature_charge])
+	return {"sim": sim, "log": log, "final": final, "time": sim.elapsed,
+		"hands": [sim.get_hand("player"), sim.get_hand("opponent")]}
 
 
 func _test_determinism() -> void:
-	var a := _play_match(7, true)
-	var b := _play_match(7, true)
+	var a := _play(7, true)
+	var b := _play(7, true)
 	_check(a["log"].size() > 100, "match produced events")
 	var same: bool = a["log"] == b["log"]
 	if not same:
@@ -725,16 +758,21 @@ func _test_determinism() -> void:
 			if a["log"][i] != b["log"][i]:
 				printerr("first divergence at %d:\n  %s\n  %s" % [i, a["log"][i], b["log"][i]])
 				break
-	_check(same, "same seed -> identical event sequence")
-	_check(a["final"] == b["final"] and a["energy"] == b["energy"] and is_equal_approx(float(a["time"]), float(b["time"])), "same seed -> identical final state")
-	var c := _play_match(8, true)
+	_check(same, "same seed -> identical event sequence (incl. draws)")
+	_check(a["final"] == b["final"] and a["hands"] == b["hands"] and is_equal_approx(float(a["time"]), float(b["time"])), "same seed -> identical final state")
+	var c := _play(8, true)
 	_check(c["log"] != a["log"], "different seed -> different sequence")
-	# advance 分帧方式不同但 tick 相同 -> 结果一致
+	# 服务端形态：主种子 + 每方独立 draw seed，同输入同样逐事件一致
+	var seeds := {"player": 0x5eed_0001_dead_beef, "opponent": -0x0123_4567_89ab_cdef}
+	var d1 := _play(7, true, seeds)
+	var d2 := _play(7, true, seeds.duplicate())
+	_check(d1["log"] == d2["log"] and d1["final"] == d2["final"] and d1["hands"] == d2["hands"], "same seed + same draw_seeds -> identical event sequence and hands")
+	_check(d1["log"] != a["log"], "explicit draw_seeds change the draws")
 	var s1 = BattleSim.new(_cfg(), 9)
 	var s2 = BattleSim.new(_cfg(), 9)
 	for i in 300:
 		s1.advance(1.0 / 60.0)
-	var ticks := int(round(s1.elapsed * float(s1.tick_rate)))
+	var ticks: int = s1.tick
 	_check(absi(ticks - 150) <= 1, "advance(1/60) x300 ~ 150 ticks (%d)" % ticks)
 	for i in ticks:
 		s2.step()
@@ -747,90 +785,122 @@ func _test_determinism() -> void:
 	_check(l1 == l2, "advance() and step() give identical events for same tick count")
 
 
-func _test_opponent_tactics() -> void:
-	# 低血量换人
-	var sim = _new_sim(2, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100)
-	_settle(sim)
+# 无输入、双方战术 AI 都开：对战一定在时限内结束。
+func _test_match_always_ends() -> void:
+	var limit: float = float(_base["sim"]["match_time_limit"])
+	for s in range(1, 6):
+		var r := _play(100 + s, true)
+		var sim = r["sim"]
+		_check(sim.is_over, "seed %d ends" % (100 + s))
+		_check(float(r["time"]) <= limit + 0.1, "seed %d within time limit (%.1f)" % [100 + s, float(r["time"])])
+		_check(["player", "opponent", "draw"].has(sim.winner) and ["knockout", "time_limit"].has(sim.end_reason), "seed %d result fields" % (100 + s))
+
+
+
+# N2：抽牌流与公开流隔离。双方都不出牌时，改变一方 draw seed 只改变该方手牌；
+# 公开流（单位位置 / 速度、伤害序列、对另一方可见的快照与事件）逐 tick 完全一致。
+func _test_draw_stream_isolation() -> void:
+	var seeds_a := {"player": 1001, "opponent": 2002}
+	var seeds_b := {"player": 1001, "opponent": 3003}
+	var a := _run_public_trace(11, seeds_a)
+	var b := _run_public_trace(11, seeds_b)
+	_check((a["damage"] as Array).size() > 10, "trace has damage (%d hits)" % (a["damage"] as Array).size())
+	_check(int(a["ticks"]) > 600 and int(a["ticks"]) == int(b["ticks"]), "same tick count (%d)" % int(a["ticks"]))
+	_check(a["damage"] == b["damage"], "damage sequence identical when only opponent draw seed changes")
+	_check(a["motion"] == b["motion"], "unit positions / velocities identical every tick")
+	_check(a["player_view"] == b["player_view"], "player-view snapshot identical every tick (incl. player hand and opponent hand_count)")
+	_check(a["public_events"] == b["public_events"], "public events identical (opponent card contents stripped)")
+	_check(a["player_draws"] == b["player_draws"], "player draws unchanged")
+	_check(a["opponent_draws"] != b["opponent_draws"], "opponent draws changed")
+	_check((a["opponent_draws"] as Array).size() == (b["opponent_draws"] as Array).size(), "opponent draw count unchanged (only contents differ)")
+	# 改 player 的 draw seed：对称
+	var c := _run_public_trace(11, {"player": 4004, "opponent": 2002})
+	_check(c["damage"] == a["damage"] and c["motion"] == a["motion"], "player draw seed does not touch public stream")
+	_check(c["opponent_view"] == a["opponent_view"], "opponent-view snapshot identical every tick")
+	_check(c["player_draws"] != a["player_draws"] and c["opponent_draws"] == a["opponent_draws"], "only player draws changed")
+	# 缺省 draw_seeds（从主种子派生）与显式传入共用同一公开流
+	var d := _run_public_trace(11, {})
+	_check(d["damage"] == a["damage"] and d["motion"] == a["motion"], "public stream depends only on master seed")
+	_check(d["player_draws"] != a["player_draws"] or d["opponent_draws"] != a["opponent_draws"], "derived draw seeds differ from explicit ones")
+	# 只传一方：另一方从主种子派生
+	var e := _run_public_trace(11, {"opponent": 2002})
+	_check(e["player_draws"] == d["player_draws"] and e["opponent_draws"] == a["opponent_draws"], "partial draw_seeds: missing side falls back to master derivation")
+	# 派生函数：确定性、域分隔
+	var pub: int = BattleSim.derive_seed(11, "public")
+	_check(pub == BattleSim.derive_seed(11, "public"), "derive_seed deterministic")
+	_check(pub != 11 and pub != BattleSim.derive_seed(11, "draw:player") and BattleSim.derive_seed(11, "draw:player") != BattleSim.derive_seed(11, "draw:opponent"), "derive_seed separates domains")
+	_check(BattleSim.derive_seed(11, "public") != BattleSim.derive_seed(12, "public"), "derive_seed depends on seed")
+	var sim = BattleSim.new(_cfg(), 11, seeds_a)
+	_check(sim.rng.seed == pub, "public rng seeded from SHA-256(master, public)")
+	_check(sim.draw_rng["opponent"].seed == BattleSim.derive_seed(2002, "draw:opponent") and sim.draw_rng["opponent"].seed != sim.rng.seed, "draw rng seeded from injected seed, independent of public seed")
+
+
+# 双方战术关闭（不出牌），跑 90 秒，记录公开量与双方抽牌。
+func _run_public_trace(rng_seed: int, draw_seeds: Dictionary) -> Dictionary:
+	var sim = BattleSim.new(_cfg(), rng_seed, draw_seeds)
+	sim.set_tactics_enabled("player", false)
+	sim.set_tactics_enabled("opponent", false)
+	var out := {"damage": [], "motion": [], "player_view": [], "opponent_view": [], "public_events": [],
+		"player_draws": [], "opponent_draws": [], "ticks": 0}
+	var record := func(evs: Array) -> void:
+		for ev in evs:
+			var e: Dictionary = (ev as Dictionary).duplicate()
+			var type := String(e["type"])
+			if type == "card_drawn":
+				(out[String(e["side"]) + "_draws"] as Array).append(String((e["card"] as Dictionary)["def_id"]))
+			if type == "card_drawn" or type == "signature_ready":
+				e.erase("card")
+			if type == "card_played" or type == "card_rejected":
+				_check(false, "no card should be played in public trace")
+			if type == "damage":
+				(out["damage"] as Array).append("%d:%s>%s:%d" % [int(e["tick"]), e["source_id"], e["target_id"], int(e["amount"])])
+			(out["public_events"] as Array).append(var_to_str(e))
+	record.call(_drain(sim))
+	while not sim.is_over and sim.elapsed < 90.0:
+		sim.step()
+		record.call(_drain(sim))
+		var m: Array = []
+		for uid in sim.units:
+			var u = sim.units[uid]
+			m.append("%s:%s:%s:%d" % [uid, u.position, u.velocity, u.hp])
+		(out["motion"] as Array).append(",".join(m))
+		(out["player_view"] as Array).append(var_to_str(sim.snapshot("player")))
+		(out["opponent_view"] as Array).append(var_to_str(sim.snapshot("opponent")))
+	out["ticks"] = sim.tick
+	return out
+
+
+# 快照与 load_snapshot 不含任何 RNG 状态或种子；镜像加载快照后自身 RNG 不被改写。
+func _test_snapshot_no_rng() -> void:
+	var sim = BattleSim.new(_cfg(), 31337, {"player": 77, "opponent": 88})
+	for i in 600:
+		sim.step()
 	_drain(sim)
-	var o = sim.get_active_unit("opponent")
-	var first_id: String = o.id
-	o.hp = int(float(o.max_hp) * float(_base["tactics"]["swap_hp_threshold"]) * 0.5)
-	var evs: Array = []
-	_step_seconds(sim, float(_base["tactics"]["decision_interval"]) + 0.1, evs)
-	_check(_find(evs, "command_executed", {"side": "opponent", "command": "swap"}).size() == 1, "opponent swaps at low HP")
-	_check(sim.active["opponent"] != first_id, "opponent active changed")
-	# 有利地形：bulbasaur 在场时改 grass
-	_settle(sim, evs)
-	sim.energy["opponent"] = 100
-	var active_type: String = sim.get_active_unit("opponent").type
-	evs.clear()
-	_step_seconds(sim, float(_base["tactics"]["decision_interval"]) + 0.1, evs)
-	var tc := _find(evs, "terrain_changed", {"by_side": "opponent"})
-	_check(active_type == "grass", "setup: opponent bench is a grass unit")
-	_check(tc.size() == 1 and String(tc[0]["terrain"]) == "grass", "opponent picks grass for grass unit")
-	# 已不是 neutral 时不再改地形
-	evs.clear()
-	sim.energy["opponent"] = 100
-	_step_seconds(sim, float(_base["tactics"]["decision_interval"]) * 2.0 + 0.1, evs)
-	_check(_find(evs, "terrain_changed", {"by_side": "opponent"}).is_empty() or sim.terrain == "neutral", "no terrain spam while non-neutral")
-	# 关闭开关后不再下指令
-	var sim2 = _new_sim(2, func(d: Dictionary) -> void:
-		(d["energy"] as Dictionary)["start"] = 100
-		_no_tactics(d))
-	var evs2: Array = []
-	_step_seconds(sim2, 10.0, evs2)
-	_check(_find(evs2, "command_executed", {"side": "opponent"}).is_empty(), "opponent_enabled=false disables tactics")
-	_check(_find(evs2, "command_rejected", {"side": "opponent"}).is_empty(), "tactics never spams rejected commands")
+	for viewer in ["player", "opponent", ""]:
+		var snap: Dictionary = sim.snapshot(viewer)
+		var bad: Array = []
+		_scan_for_rng(snap, "snap", bad)
+		_check(bad.is_empty(), "snapshot(%s) has no rng/seed fields %s" % [viewer, str(bad)])
+		var text := var_to_str(snap)
+		for v in [sim.rng.seed, sim.rng.state, sim.draw_rng["player"].seed, sim.draw_rng["player"].state, sim.draw_rng["opponent"].seed, sim.draw_rng["opponent"].state]:
+			_check(not text.contains(str(v)), "snapshot(%s) does not leak rng value" % viewer)
+	var mirror = BattleSim.new(_cfg(), 1)
+	var before := [mirror.rng.state, mirror.draw_rng["player"].state, mirror.draw_rng["opponent"].state]
+	mirror.load_snapshot(sim.snapshot("player"))
+	_check([mirror.rng.state, mirror.draw_rng["player"].state, mirror.draw_rng["opponent"].state] == before, "load_snapshot leaves mirror rng untouched")
+	_check(mirror.rng.state != sim.rng.state, "mirror does not inherit server rng state")
 
 
-func _test_balance() -> void:
-	var bot_rows: Array = []
-	var idle_rows: Array = []
-	for s in range(1, BALANCE_SEEDS + 1):
-		bot_rows.append(_play_match(s, true))
-		idle_rows.append(_play_match(s, false))
-	print("")
-	print("BALANCE  seed | bot: time winner reason swap@ terrain@ | no-input: time winner reason")
-	var bot_wins := {"player": 0, "opponent": 0, "draw": 0}
-	var idle_wins := {"player": 0, "opponent": 0, "draw": 0}
-	var bot_both := 0
-	var bot_swap := 0
-	var bot_terrain := 0
-	var times: Array = []
-	var idle_times: Array = []
-	for i in BALANCE_SEEDS:
-		var b: Dictionary = bot_rows[i]
-		var n: Dictionary = idle_rows[i]
-		print("BALANCE  %4d | %6.1f %-8s %-10s %6.1f %6.1f | %6.1f %-8s %s" % [
-			i + 1, b["time"], b["winner"], b["reason"], b["first_swap"], b["first_terrain"],
-			n["time"], n["winner"], n["reason"]])
-		for row in [b, n]:
-			var t: float = row["time"]
-			_check(bool(row["over"]), "seed %d ends" % (i + 1))
-			_check(t >= MIN_MATCH_SECONDS and t <= MAX_MATCH_SECONDS, "seed %d duration %.1f in [%.0f, %.0f]" % [i + 1, t, MIN_MATCH_SECONDS, MAX_MATCH_SECONDS])
-		bot_wins[b["winner"]] = int(bot_wins[b["winner"]]) + 1
-		idle_wins[n["winner"]] = int(idle_wins[n["winner"]]) + 1
-		times.append(b["time"])
-		idle_times.append(n["time"])
-		var sw: bool = float(b["first_swap"]) >= 0.0 and float(b["first_swap"]) <= BOT_DEADLINE
-		var te: bool = float(b["first_terrain"]) >= 0.0 and float(b["first_terrain"]) <= BOT_DEADLINE
-		bot_swap += 1 if sw else 0
-		bot_terrain += 1 if te else 0
-		bot_both += 1 if (sw and te) else 0
-	times.sort()
-	idle_times.sort()
-	print("BALANCE  bot      : wins P/O/D = %d/%d/%d, duration min/median/max = %.1f/%.1f/%.1f s" % [
-		bot_wins["player"], bot_wins["opponent"], bot_wins["draw"], times[0], times[times.size() / 2], times[-1]])
-	print("BALANCE  no-input : wins P/O/D = %d/%d/%d, duration min/median/max = %.1f/%.1f/%.1f s" % [
-		idle_wins["player"], idle_wins["opponent"], idle_wins["draw"], idle_times[0], idle_times[idle_times.size() / 2], idle_times[-1]])
-	print("BALANCE  bot within %.0fs: swap %d/%d, terrain %d/%d, both %d/%d" % [BOT_DEADLINE, bot_swap, BALANCE_SEEDS, bot_terrain, BALANCE_SEEDS, bot_both, BALANCE_SEEDS])
-	print("")
-	_check(bot_both * 2 > BALANCE_SEEDS, "bot swaps and changes terrain within %ds in most seeds (%d/%d)" % [int(BOT_DEADLINE), bot_both, BALANCE_SEEDS])
-	_check(int(bot_wins["player"]) < BALANCE_SEEDS and int(bot_wins["opponent"]) < BALANCE_SEEDS, "bot win rate not one-sided")
-	_check(int(bot_wins["player"]) > int(idle_wins["player"]) or int(idle_wins["player"]) == BALANCE_SEEDS, "playing commands helps the player")
-
-
-func _test_all_events_seen() -> void:
-	for type in EVENT_FIELDS:
-		_check(_seen_types.has(type), "event type %s observed" % type)
+func _scan_for_rng(v: Variant, path: String, bad: Array) -> void:
+	match typeof(v):
+		TYPE_OBJECT:
+			bad.append(path)
+		TYPE_DICTIONARY:
+			for k in v:
+				var key := str(k).to_lower()
+				if key.contains("rng") or key.contains("seed") or key.contains("random"):
+					bad.append("%s.%s" % [path, k])
+				_scan_for_rng(v[k], "%s.%s" % [path, k], bad)
+		TYPE_ARRAY:
+			for i in (v as Array).size():
+				_scan_for_rng(v[i], "%s[%d]" % [path, i], bad)

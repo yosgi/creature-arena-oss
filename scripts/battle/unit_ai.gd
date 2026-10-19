@@ -28,6 +28,20 @@ const STRAFE_SECONDS_MIN := 0.4
 const STRAFE_SECONDS_MAX := 1.2
 const STRAFE_STILL_CHANCE := 0.3
 const STRAFE_SPEED_RATIO := 0.6
+# v2 闪避：敌方远程就绪 / 正在前摇远程招式时的横向走位速度比例（不再原地静止）。
+const EVASIVE_SPEED_RATIO := 0.85
+# 敌方投射物：预计在此秒数内飞到、且最近距离 < 半径 + DODGE_MARGIN 的才视为威胁。
+const DODGE_HORIZON := 0.8
+const DODGE_MARGIN := 6.0
+# 每颗来袭投射物只掷一次是否反应及反应延迟（秒），可观察但不必躲。
+const DODGE_CHANCE := 0.55
+const DODGE_REACT_MIN := 0.05
+const DODGE_REACT_MAX := 0.25
+# 敌方绝招预警：每个预警掷一次反应延迟（秒）后全速移出区域。
+const ZONE_REACT_MIN := 0.15
+const ZONE_REACT_MAX := 0.5
+const ZONE_EXIT_MARGIN := 4.0
+const ZONE_FLEE_DIRECTIONS := 16
 
 var _memory: Dictionary = {}   # unit_id -> 每个单位的 AI 记忆
 
@@ -38,6 +52,7 @@ func _mem(u) -> Dictionary:
 			"stuck": 0, "sidestep": 0, "side_sign": 1.0,
 			"hold_ratio": 1.0, "press": false,
 			"strafe_ticks": 0, "strafe_sign": 0.0,
+			"seen": {},   # 投射物 / 预警 id -> {react, at_tick, sign}
 		}
 	return _memory[u.id]
 
@@ -45,6 +60,9 @@ func _mem(u) -> Dictionary:
 # 每 tick 由 sim 对每个在场单位调用一次。
 func update(sim, u, dt: float) -> void:
 	_tick_move_cooldowns(u, dt)
+	if u.state == "channeling":
+		# 施放绝招期间原地不动，计时与结算由 sim 负责
+		return
 	if u.state == "entering":
 		u.action_time_left -= dt
 		if u.action_time_left <= TIME_EPSILON:
@@ -90,9 +108,20 @@ func _cooldown_left(u, move_id: String) -> float:
 
 
 func _think(sim, u, dt: float) -> void:
+	_forget_stale(sim, u)
+	# 0) 位于敌方绝招预警区域内（反应延迟过后）：优先移出
+	var zone = _zone_threat(sim, u)
+	if zone != null:
+		_flee_zone(sim, u, zone, dt)
+		return
 	var target = sim.get_active_unit(sim.other_side(u.side))
 	if target == null or not target.is_alive() or not target.is_on_field():
 		_set_idle(sim, u, "")
+		return
+	# 0b) 有敌方投射物飞来且决定反应：横向闪避
+	var dodge := _projectile_dodge_dir(sim, u)
+	if dodge != Vector2.ZERO:
+		_dodge(sim, u, target, dodge, dt)
 		return
 	if target.state == "entering":
 		# 对手处于入场保护：靠拢到预定距离但不出手
@@ -150,7 +179,7 @@ func _think(sim, u, dt: float) -> void:
 	elif u.state == "approaching" and d > hold:
 		_approach(sim, u, target, dt)
 	else:
-		_strafe(sim, u, target, hold, dt)
+		_strafe(sim, u, target, hold, dt, _enemy_ranged_threat(sim, u, target))
 
 
 func _set_idle(sim, u, target_id: String) -> void:
@@ -226,12 +255,15 @@ func _move_multiplier(sim, move_id: String, target) -> float:
 
 
 # 冷却等待：绕目标横向游走一段或原地等一段（随机），同时把距离拉回 hold。
-func _strafe(sim, u, target, hold: float, dt: float) -> void:
+# evasive（敌方远程就绪或正在前摇远程）时不原地静止，并以更高速度横移，让闪避可被观察到。
+func _strafe(sim, u, target, hold: float, dt: float, evasive: bool = false) -> void:
 	var mem := _mem(u)
+	if evasive and float(mem["strafe_sign"]) == 0.0:
+		mem["strafe_ticks"] = 0
 	if int(mem["strafe_ticks"]) <= 0:
 		var secs: float = sim.rng.randf_range(STRAFE_SECONDS_MIN, STRAFE_SECONDS_MAX)
 		mem["strafe_ticks"] = maxi(1, int(round(secs * float(sim.tick_rate))))
-		if sim.rng.randf() < STRAFE_STILL_CHANCE:
+		if not evasive and sim.rng.randf() < STRAFE_STILL_CHANCE:
 			mem["strafe_sign"] = 0.0
 		else:
 			mem["strafe_sign"] = 1.0 if sim.rng.randi_range(0, 1) == 0 else -1.0
@@ -249,7 +281,8 @@ func _strafe(sim, u, target, hold: float, dt: float) -> void:
 	var radial: Vector2 = to_t / dist
 	var tangent := Vector2(-radial.y, radial.x) * sign
 	var dir: Vector2 = (tangent + radial * clampf((dist - hold) / maxf(hold, 1.0), -1.0, 1.0)).normalized()
-	var desired: float = u.speed * sim.terrain_speed_multiplier() * STRAFE_SPEED_RATIO * dt
+	var ratio := EVASIVE_SPEED_RATIO if evasive else STRAFE_SPEED_RATIO
+	var desired: float = u.speed * sim.terrain_speed_multiplier() * ratio * dt
 	var moved := _move(sim, u, dir * desired)
 	_face(u, target.position)
 	if moved < desired * STUCK_MOVE_RATIO:
@@ -307,3 +340,118 @@ func _face(u, point: Vector2) -> void:
 # 单位离场/倒地时清掉记忆。
 func forget(unit_id: String) -> void:
 	_memory.erase(unit_id)
+
+
+# ---------------------------------------------------------------- v2 闪避
+
+# 每个威胁（投射物 / 预警）只掷一次：是否反应、反应延迟、无明显偏向时的闪避方向。全部用 sim.rng。
+func _seen(sim, u, threat_id: String, chance: float, react_min: float, react_max: float) -> Dictionary:
+	var seen: Dictionary = _mem(u)["seen"]
+	if not seen.has(threat_id):
+		var react: bool = chance >= 1.0 or sim.rng.randf() < chance
+		var delay: float = sim.rng.randf_range(react_min, react_max)
+		seen[threat_id] = {
+			"react": react,
+			"at_tick": int(sim.tick) + int(round(delay * float(sim.tick_rate))),
+			"sign": 1.0 if sim.rng.randi_range(0, 1) == 0 else -1.0,
+		}
+	return seen[threat_id]
+
+
+# 清掉已不存在的投射物 / 预警的记录。
+func _forget_stale(sim, u) -> void:
+	var seen: Dictionary = _mem(u)["seen"]
+	if seen.is_empty():
+		return
+	var live := {}
+	for p in sim.projectiles:
+		live[String(p["id"])] = true
+	for t in sim.telegraphs:
+		live[String(t["id"])] = true
+	for k in seen.keys():
+		if not live.has(k):
+			seen.erase(k)
+
+
+# 覆盖本单位的敌方绝招预警（已过反应延迟）；没有返回 null。
+func _zone_threat(sim, u):
+	for t in sim.telegraphs:
+		if String(t["side"]) == u.side:
+			continue
+		if sim.telegraph_depth(t, u.position, u.radius + ZONE_EXIT_MARGIN) <= 0.0:
+			continue
+		var info := _seen(sim, u, String(t["id"]), 1.0, ZONE_REACT_MIN, ZONE_REACT_MAX)
+		if int(sim.tick) < int(info["at_tick"]):
+			continue
+		return t
+	return null
+
+
+# 在若干方向中选移动后与区域重叠最浅的一个，全速移出。
+func _flee_zone(sim, u, tele: Dictionary, dt: float) -> void:
+	var enemy = sim.get_active_unit(sim.other_side(u.side))
+	sim.set_unit_state(u, "retreating", enemy.id if enemy != null else "")
+	var step: float = u.speed * sim.terrain_speed_multiplier() * dt
+	var best_pos: Vector2 = u.position
+	var best_depth: float = sim.telegraph_depth(tele, u.position, u.radius + ZONE_EXIT_MARGIN)
+	for i in ZONE_FLEE_DIRECTIONS:
+		var dir := Vector2.RIGHT.rotated(TAU * float(i) / float(ZONE_FLEE_DIRECTIONS))
+		var cand: Vector2 = sim.arena.resolve_move(u.position, u.position + dir * step, u.radius)
+		var depth: float = sim.telegraph_depth(tele, cand, u.radius + ZONE_EXIT_MARGIN)
+		if depth < best_depth - 0.001:
+			best_depth = depth
+			best_pos = cand
+	if best_pos.distance_to(u.position) > 0.0001:
+		u.facing = (best_pos - u.position).normalized()
+	u.position = best_pos
+
+
+# 来袭敌方投射物的横向闪避方向（单位向量）；无需闪避返回 ZERO。
+func _projectile_dodge_dir(sim, u) -> Vector2:
+	for p in sim.projectiles:
+		if String(p["side"]) == u.side:
+			continue
+		var v: Vector2 = p["velocity"]
+		var vv: float = v.length_squared()
+		if vv < 0.000001:
+			continue
+		var rel: Vector2 = u.position - Vector2(p["position"])
+		var t: float = rel.dot(v) / vv
+		if t < 0.0 or t > DODGE_HORIZON:
+			continue
+		if t * sqrt(vv) > float(p["travel_left"]) + u.radius:
+			continue
+		var off: Vector2 = rel - v * t
+		if off.length() > u.radius + DODGE_MARGIN:
+			continue
+		var info := _seen(sim, u, String(p["id"]), DODGE_CHANCE, DODGE_REACT_MIN, DODGE_REACT_MAX)
+		if not bool(info["react"]) or int(sim.tick) < int(info["at_tick"]):
+			continue
+		var perp := Vector2(-v.y, v.x).normalized()
+		var side_off: float = off.dot(perp)
+		var sign: float = float(info["sign"]) if absf(side_off) < 1.0 else signf(side_off)
+		return perp * sign
+	return Vector2.ZERO
+
+
+# 全速横移；被墙挡住则反向。
+func _dodge(sim, u, target, dir: Vector2, dt: float) -> void:
+	sim.set_unit_state(u, "seeking", target.id)
+	var step: float = u.speed * sim.terrain_speed_multiplier() * dt
+	var moved := _move(sim, u, dir * step)
+	if moved < step * STUCK_MOVE_RATIO:
+		_move(sim, u, -dir * step)
+	_face(u, target.position)
+
+
+# 敌方远程招式就绪（射程内、有视线）或正在前摇远程招式。
+func _enemy_ranged_threat(sim, u, enemy) -> bool:
+	if enemy.state == "attacking" and enemy.current_move_id != "":
+		return String(sim.config.move(enemy.current_move_id).get("kind", "")) == "projectile"
+	var proj_id := _pick_move(sim, enemy, "projectile")
+	if proj_id == "" or _cooldown_left(enemy, proj_id) > 0.0:
+		return false
+	var rng_px: float = float(sim.config.move(proj_id).get("range", 0.0))
+	if u.position.distance_to(enemy.position) > rng_px * 1.1:
+		return false
+	return sim.arena.has_line_of_sight(enemy.position, u.position, PROJECTILE_LOS_MARGIN)
