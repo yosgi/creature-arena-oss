@@ -7,6 +7,7 @@
 | `terrain/*.png`、`../asset_library/catalog/terrain.csv` | 8 张俯视地图图集：草地、森林、城镇、农田、沙地、雪地、冰、水、熔岩等；16、20、32 像素规格 | Shade、Kenney、marionline、Spring Spring、Ogrebane；逐图来源见索引 | CC0；仓库内收录 |
 | `effects/spells/`、`effects/particles/`、`../asset_library/catalog/effects.csv` | 22 张像素技能动画图条、71 张粒子贴图，按属性和用途建立索引 | DevWizard、Kenney；逐图来源见索引 | CC0；仓库内收录 |
 | `effects/pixelated_lightning.png` | 像素电光效果 | 13rice，[Radial lightning effect](https://opengameart.org/content/radial-lightning-effect) | CC0；仓库内收录 |
+| `audio/*.ogg` | 11 个初版界面、卡牌、命中与木桶音效；映射见 [音效清单](audio/README.md) | Kenney `interface-sounds.zip`、`impact-sounds.zip` | CC0；仓库内收录，尚未接入运行代码 |
 | `pokemon/{bulbasaur,charmander,squirtle,pikachu}/` | 八方向走路、待机、普通攻击、受击、倒地；各含动画、偏移、阴影和 XML | CHUNSOFT，经 [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) 整理 | 个人原型使用；已收录进仓库与公开网页，见下方来源说明 |
 
 ## 宝可梦角色素材
