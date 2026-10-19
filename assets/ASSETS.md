@@ -22,3 +22,7 @@ SpriteCollab 的 [使用政策](https://github.com/PMDCollab/SpriteCollab#submis
 - 地图地块为 16×16；可在 Godot 中按整数倍放大，保持像素边缘清晰。
 - 角色原始格子大小不同。导入前按各角色 `AnimData.xml` 的 `FrameWidth`、`FrameHeight` 和帧数切图。
 - `Pain` 可作为命中反馈，`HitGround` 用于倒地；技能效果可以与 `Attack` 同时播放。
+
+## 扩展包
+
+`assets/effects/spells/` 包含 DevWizard 全部 22 张技能 PNG。地图、UI、特效和音效的原始 CC0 包及校验信息见 [扩展素材库](../asset_library/README.md)。

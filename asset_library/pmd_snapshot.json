@@ -1,0 +1,15 @@
+{
+  "retrieved_on": "2026-10-19",
+  "source_repository": "https://github.com/PMDCollab/SpriteCollab",
+  "source_archive": "https://codeload.github.com/PMDCollab/SpriteCollab/zip/refs/heads/master",
+  "local_archive": ".asset-cache/SpriteCollab-master.zip",
+  "archive_bytes": 1027779745,
+  "archive_sha256": "3807e8e532d3b2e99d9b1fe03f04e644e1e6e8f20e7a8a9c0ce13bd667acda52",
+  "archive_file_count": 226912,
+  "catalog_paths": 4064,
+  "paths_with_walk": 3317,
+  "paths_with_idle": 3331,
+  "paths_with_attack": 3295,
+  "paths_with_core_three": 3282,
+  "portrait_png_count": 48226
+}

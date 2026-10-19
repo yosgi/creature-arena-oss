@@ -11,3 +11,6 @@ export_presets.cfg
 # Official Pokémon reference sprites stay local.
 assets/pokemon/*
 !assets/pokemon/README.md
+
+# Local research cache; includes third-party sprites and portraits.
+.asset-cache/

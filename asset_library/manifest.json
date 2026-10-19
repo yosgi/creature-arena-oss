@@ -1,0 +1,86 @@
+{
+  "retrieved_on": "2026-10-19",
+  "packs": [
+    {
+      "file": "impact-sounds.zip",
+      "source_page": "https://kenney.nl/assets/impact-sounds",
+      "license": "CC0-1.0",
+      "archive_bytes": 800850,
+      "archive_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "file_count": 133,
+      "uncompressed_bytes": 1035004
+    },
+    {
+      "file": "interface-sounds.zip",
+      "source_page": "https://kenney.nl/assets/interface-sounds",
+      "license": "CC0-1.0",
+      "archive_bytes": 834536,
+      "archive_sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+      "file_count": 103,
+      "uncompressed_bytes": 961273
+    },
+    {
+      "file": "particle-pack.zip",
+      "source_page": "https://kenney.nl/assets/particle-pack",
+      "license": "CC0-1.0",
+      "archive_bytes": 15001764,
+      "archive_sha256": "b631d4b07f7002549fdcf155f01141ad482f79f3440e4e301eed49ce5f1d8958",
+      "file_count": 195,
+      "uncompressed_bytes": 15222316
+    },
+    {
+      "file": "pixel-ui-pack.zip",
+      "source_page": "https://kenney.nl/assets/pixel-ui-pack",
+      "license": "CC0-1.0",
+      "archive_bytes": 141881,
+      "archive_sha256": "b76f2f60f2be76eb8e66511038fa4d48faec11e638316fa37d06084878cdf0c7",
+      "file_count": 40,
+      "uncompressed_bytes": 184253
+    },
+    {
+      "file": "pixelart-spells.zip",
+      "source_page": "https://opengameart.org/content/pixel-art-spells",
+      "license": "CC0-1.0",
+      "archive_bytes": 32481,
+      "archive_sha256": "bf6e751559942aad40a50359ab5ae8f9750054546de0b21b4519d39904e163cb",
+      "file_count": 43,
+      "uncompressed_bytes": 34304
+    },
+    {
+      "file": "roguelike-rpg-pack.zip",
+      "source_page": "https://kenney.nl/assets/roguelike-rpg-pack",
+      "license": "CC0-1.0",
+      "archive_bytes": 715373,
+      "archive_sha256": "8e7d2378f8f794245645f6d7dc7aeeb246791410a7e512293c594b46a5a9524b",
+      "file_count": 11,
+      "uncompressed_bytes": 725661
+    },
+    {
+      "file": "rpg-audio.zip",
+      "source_page": "https://kenney.nl/assets/rpg-audio",
+      "license": "CC0-1.0",
+      "archive_bytes": 964837,
+      "archive_sha256": "6dbeaf8544da958d8f2adcb4a4a4b76c1ade34a05f8ab9edccd327da7375f38b",
+      "file_count": 55,
+      "uncompressed_bytes": 1049217
+    },
+    {
+      "file": "tiny-town.zip",
+      "source_page": "https://kenney.nl/assets/tiny-town",
+      "license": "CC0-1.0",
+      "archive_bytes": 182243,
+      "archive_sha256": "9768692dccff1d706408a5aedd6ca4f6cd1409506cbc84cb2f862919764be977",
+      "file_count": 141,
+      "uncompressed_bytes": 163379
+    },
+    {
+      "file": "ui-pack-pixel-adventure.zip",
+      "source_page": "https://kenney.nl/assets/ui-pack-pixel-adventure",
+      "license": "CC0-1.0",
+      "archive_bytes": 317032,
+      "archive_sha256": "0b0ed4802ebcfff5e44e370f394baa1d751862a5a4a7612ac4ce84e85faa0627",
+      "file_count": 519,
+      "uncompressed_bytes": 216004
+    }
+  ]
+}
