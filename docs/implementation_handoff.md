@@ -25,7 +25,7 @@
 
 ## 当前仓库状态
 
-- Godot 4 项目入口：`scenes/main.tscn`，当前脚本 `scripts/battle_mockup.gd`。它是可点击的界面样机；计时、HP、能量和按钮反馈不连接真实战斗模拟。
+- Godot 4 项目入口：`scenes/main.tscn`，脚本 `scripts/battle_main.gd`。首个可玩版本已按下文切分实现（2026-10-19），模块接口见 [战斗系统接口约定](battle_contract.md)；早期界面样机脚本已移除，可在 Git 历史中查看。
 - 地形图集在 `assets/terrain/`，逐图尺寸和来源见 `asset_library/catalog/terrain.csv`。图集有 16、20、32 像素规格；混用前需统一缩放和画风。
 - 像素技能动画在 `assets/effects/spells/`；静态粒子在 `assets/effects/particles/`；帧尺寸、数量与建议属性见 `asset_library/catalog/effects.csv`。
 - 原始 CC0 包在 `asset_library/packs/`；来源与许可见 `assets/ASSETS.md` 和 `asset_library/README.md`。
