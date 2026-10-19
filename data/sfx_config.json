@@ -1,0 +1,317 @@
+{
+  "version": 1,
+  "mix": {
+    "opponent_volume_db": -4.0,
+    "max_voices": 12,
+    "duck": {
+      "trigger_priority": 3,
+      "max_ducked_priority": 1,
+      "duck_db": -9.0,
+      "duration": 0.6
+    }
+  },
+  "sounds": {
+    "ui_click": {
+      "path": "res://assets/audio/ui_click.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.05,
+      "max_concurrent": 2,
+      "priority": 1
+    },
+    "card_pick": {
+      "path": "res://assets/audio/ui_click.ogg",
+      "volume_db": -10.0,
+      "pitch": 1.25,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.05,
+      "max_concurrent": 1,
+      "priority": 1
+    },
+    "card_drop": {
+      "path": "res://assets/audio/card_play.ogg",
+      "volume_db": -9.0,
+      "pitch": 1.1,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.05,
+      "max_concurrent": 1,
+      "priority": 1
+    },
+    "card_draw": {
+      "path": "res://assets/audio/card_draw.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.12,
+      "max_concurrent": 2,
+      "priority": 1
+    },
+    "card_play": {
+      "path": "res://assets/audio/card_play.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.08,
+      "max_concurrent": 2,
+      "priority": 1
+    },
+    "card_reject": {
+      "path": "res://assets/audio/card_reject.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.25,
+      "max_concurrent": 1,
+      "priority": 1
+    },
+    "resource_gain": {
+      "path": "res://assets/audio/resource_gain.ogg",
+      "volume_db": -10.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.3,
+      "max_concurrent": 1,
+      "priority": 1
+    },
+    "signature_ready": {
+      "path": "res://assets/audio/signature_ready.ogg",
+      "volume_db": -3.0,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.4,
+      "max_concurrent": 1,
+      "priority": 3
+    },
+    "signature_cast": {
+      "path": "res://assets/audio/card_play.ogg",
+      "volume_db": -2.0,
+      "pitch": 0.8,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 3
+    },
+    "signature_telegraph": {
+      "path": "res://assets/audio/signature_ready.ogg",
+      "volume_db": -5.0,
+      "pitch": 0.75,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 3
+    },
+    "signature_hit": {
+      "path": "res://assets/audio/hit_heavy.ogg",
+      "volume_db": 0.0,
+      "pitch": 0.85,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 3
+    },
+    "signature_miss": {
+      "path": "res://assets/audio/hit_light.ogg",
+      "volume_db": -8.0,
+      "pitch": 0.7,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "evolution": {
+      "path": "res://assets/audio/evolution.ogg",
+      "volume_db": -2.0,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.3,
+      "max_concurrent": 2,
+      "priority": 3
+    },
+    "partner_summon": {
+      "path": "res://assets/audio/evolution.ogg",
+      "volume_db": -6.0,
+      "pitch": 1.35,
+      "pitch_jitter": 0.02,
+      "min_interval": 0.3,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "partner_skill": {
+      "path": "res://assets/audio/signature_ready.ogg",
+      "volume_db": -8.0,
+      "pitch": 1.3,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "shield": {
+      "path": "res://assets/audio/card_play.ogg",
+      "volume_db": -5.0,
+      "pitch": 0.65,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "heal": {
+      "path": "res://assets/audio/resource_gain.ogg",
+      "volume_db": -9.0,
+      "pitch": 1.15,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.35,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "hit_light": {
+      "path": "res://assets/audio/hit_light.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.08,
+      "min_interval": 0.06,
+      "max_concurrent": 3,
+      "priority": 1
+    },
+    "hit_heavy": {
+      "path": "res://assets/audio/hit_heavy.ogg",
+      "volume_db": -5.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.1,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "barrel_land": {
+      "path": "res://assets/audio/barrel_land.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.3,
+      "max_concurrent": 1,
+      "priority": 2
+    },
+    "barrel_break": {
+      "path": "res://assets/audio/barrel_break.ogg",
+      "volume_db": -4.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.3,
+      "max_concurrent": 1,
+      "priority": 2
+    },
+    "faint": {
+      "path": "res://assets/audio/hit_heavy.ogg",
+      "volume_db": -4.0,
+      "pitch": 0.6,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.3,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "swap": {
+      "path": "res://assets/audio/card_draw.ogg",
+      "volume_db": -6.0,
+      "pitch": 0.85,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "battle_win": {
+      "path": "res://assets/audio/evolution.ogg",
+      "volume_db": 0.0,
+      "pitch": 1.1,
+      "pitch_jitter": 0.0,
+      "min_interval": 1.0,
+      "max_concurrent": 1,
+      "priority": 3
+    },
+    "battle_end": {
+      "path": "res://assets/audio/signature_ready.ogg",
+      "volume_db": -2.0,
+      "pitch": 0.6,
+      "pitch_jitter": 0.0,
+      "min_interval": 1.0,
+      "max_concurrent": 1,
+      "priority": 3
+    }
+  },
+  "events": {
+    "card_drawn": {
+      "own_only": true,
+      "sfx": "card_draw"
+    },
+    "card_played": {
+      "cases": [
+        {
+          "equals": {
+            "kind": "signature"
+          },
+          "sfx": "signature_cast"
+        }
+      ],
+      "sfx": "card_play"
+    },
+    "pokeballs_changed": {
+      "cases": [
+        {
+          "min": {
+            "delta": 1
+          },
+          "sfx": "resource_gain"
+        }
+      ],
+      "sfx": ""
+    },
+    "signature_ready": {
+      "own_only": true,
+      "sfx": "signature_ready"
+    },
+    "signature_telegraph": "signature_telegraph",
+    "signature_resolved": {
+      "cases": [
+        {
+          "nonempty": "hit_ids",
+          "sfx": "signature_hit"
+        }
+      ],
+      "sfx": "signature_miss"
+    },
+    "evolved": "evolution",
+    "partner_summoned": "partner_summon",
+    "partner_skill_used": "partner_skill",
+    "shield_applied": "shield",
+    "heal": {
+      "side_from": "unit_id",
+      "sfx": "heal"
+    },
+    "damage": {
+      "side_from": "target_id",
+      "cases": [
+        {
+          "min": {
+            "amount": 16
+          },
+          "sfx": "hit_heavy"
+        },
+        {
+          "min": {
+            "effectiveness": 1.5
+          },
+          "sfx": "hit_heavy"
+        }
+      ],
+      "sfx": "hit_light"
+    },
+    "barrel_landed": "barrel_land",
+    "barrel_broken": "barrel_break",
+    "unit_fainted": "faint",
+    "unit_swapped": "swap",
+    "battle_ended": {
+      "cases": [
+        {
+          "equals_viewer": "winner",
+          "sfx": "battle_win"
+        }
+      ],
+      "sfx": "battle_end"
+    }
+  },
+  "ui": {
+    "ui_click": "ui_click",
+    "card_pick": "card_pick",
+    "card_drop": "card_drop",
+    "card_reject": "card_reject",
+    "card_return": "ui_click"
+  }
+}

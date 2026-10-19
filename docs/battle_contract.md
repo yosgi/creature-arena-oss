@@ -1,4 +1,112 @@
-# 战斗系统接口约定（v2：手牌与三招制）
+# 战斗系统接口约定（v3：三人队伍、职业、伙伴、进化、木桶、中英文与音效）
+
+更新：2026-10-19。v3 按 [v3 战斗设计](combat_v3_design.md) 与 [本地化与音效设计](localization_audio_design.md) 改造；**本节覆盖下文 v2 中的冲突条目**，未提及的 v2 约定（总体约束、坐标与视角翻转、非追踪投射物、精灵球与抽牌进度、绝招预警与结算、伤害公式、随机流隔离、快照编码、私有事件规则）继续有效。改动名字或字段须同步所有使用方。
+
+## v3 配置（`data/battle_config.json`，`version: 3`，键名即契约）
+
+- **删除**：`cards.terrain_grass`、`cards.terrain_water`、`arena.obstacles`。`terrains` 段与地形效果保留，改由技能（`moves.*.kind = "field"`）触发。
+- `teams`：每方 3 只（creature id 数组，可重复物种；单位 id 仍为 `<side>_<slot>`）。全队 3 只都倒地判负。
+- `roles`：`ranged` / `melee` / `tank` / `support` → 行为画像 `{decision_interval: [min, max], range_factor: [min, max]（相对 preferred_range）, wander_angle_deg, strafe_weight, retreat_when_closer_than（相对 preferred_range 的比例，0 表示不后撤）, chase_low_hp_weight, guard_ally_weight, barrel_interest}`。随机只发生在决策层：每隔 decision_interval 内随机时长选一个短期位置目标（按 range_factor 与 wander_angle_deg 在合理角度内变化），之后朝目标连续平滑移动，不逐帧重抽方向。随机数来自公开流 `sim.rng`。
+- `creatures.*` 新增：`role`；`partner_skill`（move id，阶段 1）；`evolution: {max_stage: 2|3, stages: [ {stage: 1, name_key, hp_mult, attack_mult, defense_mult, speed_mult, move_overrides: {旧 move_id: 新 move_id}, partner_skill?, signature?}, … ]}`。阶段收益为**相对基础形态的总倍率**（不复利）；`stages[0]` 是阶段 1（倍率 1.0）。两阶与三阶按设计表配置不同曲线，三阶的阶段 2 必须带技能变化（move_overrides 或 partner_skill 升级）。自动绝招在 `stage == max_stage` 时解锁。
+- `moves.*.kind` 扩展：`melee`、`projectile`、`signature`（沿用），`heal`（`target: self|ally|active_ally`，`heal_pct`）、`status`（`target: enemy|self|ally`，`status` id，`duration`）、`field`（`terrain` id，复用 `terrains.*.duration`）、伙伴技能 kind：`volley`（多发非追踪投射物：`count`、`spread_deg`、`power`）、`dash`（突进至目标附近并近战：`power`、`dash_speed`）、`guard`（给本方主战护盾 + 对自身施加 taunt：`shield_reduction`、`duration`）、`heal`（同上）。所有 move 带 `cooldown`、`range`、`windup`、`vfx`、`sfx`（音效 id，可空）。
+- `statuses`：状态定义 id → `{attack_mult?, defense_mult?, speed_mult?, damage_taken_mult?, heal_pct_per_second?, damage_pct_per_second?, taunt?: bool}`；同 id 再次施加刷新时长，不叠层。首批：`atk_up`、`def_up`、`slow`、`regen`、`burn`、`mark`（受到伤害 ×1.25）、`taunt`（敌方单位 AI 优先以其为目标）。
+- `cards` 普通池：`swap`、`shield`、`partner`、`evolve`；`signature` 仍由蓄力生成。
+  - `partner`：`cost`、`weight`、`duration`（助战秒数）、`recall_cooldown`（同一队员退场后不可再召秒数）、`target: "bench_unit"`。
+  - `evolve`：`cost`、`weight`、`target: "own_active"`。
+  - `signature` 新增：`manual_priority_window`（秒，专属牌生成后仅允许手动的窗口）、`auto_costs_pokeballs`（bool，初版 false）。
+  - `draw_rules`：`recycle_draw_progress`（永久失效牌回收时返还的抽牌进度）、`partner_weight_when_active`（已有助战伙伴时伙伴牌权重倍率，0 = 暂停）、`evolve_weight_when_active_final`（战斗核心新增：在场主战已是最终阶段、但队里仍有未满级存活队员时进化牌权重倍率，避免暂时打不出的进化牌堆满手牌；缺省 1.0）。
+- `barrels`：`max_active`、`interval`、`warning`（落地前预警秒数）、`hp`、`radius`、`spawn_margin`、`avoid_spawn_radius`、`defense`（战斗核心新增：木桶受伤 = `max(damage.min, round(power × 攻击方有效攻击 / defense))`，无浮动、无属性相克、不消耗 sim.rng）、`reward: {amount, kinds: ["draw", "pokeball"]}`（最后一击方由 sim.rng 在 kinds 中随机一种，加该方对应进度 `amount`）。
+- `arena`：`size`、`tile`、`spawns`（每方主战出生点）、`partner_spawn_offset`（伙伴相对主战出生点的偏移）。无障碍：单位只受地图边界约束；`has_line_of_sight` 恒为 true。
+
+## v3 规则要点
+
+- **在场单位**：每方 `active[side]`（主战，唯一）+ 可选 `partner[side]`（助战伙伴，unit id 或 ""）。`BattleUnit.is_partner`。敌方单位 AI、投射物、绝招与 status 都把双方在场的主战与伙伴视为合法目标；`taunt` 优先。
+- **伙伴牌**：目标必须是本方存活、benched、不在 `partner_cooldown` 中的队员；本方已有伙伴、目标正处于换人入场、对战结束 → 拒绝（不扣牌不扣球）。入场位置为本方主战出生点 + 偏移，经 `entering` 后独立行动，使用其两招小技能，并在助战期内**最多一次**伙伴技能（AI 选择时机）。伙伴受到的伤害计入本体 HP；伙伴倒地即该队员倒地。持续时间结束 → 回 benched（保留 HP 与状态清除），进入 `recall_cooldown`。伙伴不蓄绝招、不生成专属牌、不自动绝招，但其造成的有效伤害按本方抽牌进度公式计算（受每次命中上限）。
+- **换人与伙伴**：swap 不能把当前伙伴作为换入目标（拒绝 `invalid_target`）；主战倒地时自动派出后备（优先非伙伴的存活 benched；若只剩伙伴，伙伴结束助战并成为主战）。同 tick 事件顺序：伤害 → 倒地（`unit_fainted`）→ 伙伴退场（`partner_returned`）→ 自动换人（`unit_swapped` forced）→ 胜负判定（`battle_ended`）。
+- **进化牌**：只作用于本方主战（target `{"unit_id": 主战}` 或缺省）；已到 `max_stage` → 拒绝 `max_stage`；主战 entering / channeling → `unit_busy`。进化提升一阶段：按新阶段倍率重算 max_hp / attack / defense / speed，**保持 HP 比例**（向下取整，至少 1）；应用 move_overrides / partner_skill / signature 变化；阶段属于该队员，换人保留，重赛重置。
+- **自动绝招**：主战处于 `max_stage` 且其专属牌已在手中、在"满级 + 作为主战在场且已完成入场"状态下累计超过 `manual_priority_window` 秒仍未打出时（下场 / 入场中 / 未满级时计时归零，换回场或刚满级都重新给满窗口），单位 AI 在有合法且合适的目标点时自动打出**同一张牌**：走与手动相同的校验与结算（`card_played` 带 `auto: true`），消耗该牌与蓄力；`auto_costs_pokeballs=false` 时不扣球（精灵球不足也可自动出）。一次释放只结算一次。
+- **辅助技能**：`heal` / `status` / `field` 作为小技能之一，由单位 AI 按需使用（如自身或同伴 HP 低于阈值才治疗）；`field` 走 v2 的地形状态与效果。
+- **木桶**：按 `interval` 在中立区域（避开出生点、在场单位与当前绝招预警区）预警后落地；**不参与移动碰撞**。普通攻击（近战命中判定、非追踪投射物路径）、伙伴攻击、手动与自动绝招区域都会对其造成伤害；HP 归零时最后一击方获得奖励进度。木桶伤害不计入"命中敌人"的抽牌进度。单位 AI 只在敌人暂时不可打、木桶很近或收益明显时转火（按职业 `barrel_interest`）。
+- **抽牌资格与废牌**：抽牌时按当前状态调整权重——全队（存活队员）都已到最终阶段 → 不抽 evolve；无存活后备 → 不抽 swap 与 partner；已有伙伴 → partner 权重 × `partner_weight_when_active`。手中卡牌**永久失效**（swap/partner：本方再无存活后备；evolve：全队存活队员都已最终阶段）时立即回收：移出手牌、返还 `recycle_draw_progress` 抽牌进度，发 `card_recycled`（私有）。暂时不可用的牌留在手中，HUD 显示原因。
+
+- **木桶与投射物**：`projectiles.hit_any_enemy=true` 时木桶与敌方单位一样会拦下路径上的非追踪投射物（临时掩体），这是首轮实现的选择，待试玩评估。
+- **自动绝招费用**：`auto_costs_pokeballs=false` 时自动释放不扣球，手动仍需 3 球；首轮平衡需观察玩家是否总是等自动释放。
+
+## v3 公开接口增量（`battle_sim.gd`）
+
+```
+var partner: Dictionary        # side -> unit_id 或 ""
+var barrels: Array             # Dictionary: id, position, hp, max_hp, state("warning"|"landed"), time_left
+func get_partner_unit(side: String)          # BattleUnit 或 null
+func get_on_field_units(side: String) -> Array
+func get_partner_targets(side: String) -> Array   # 可被伙伴牌指定的队员 id
+```
+`BattleUnit` 新增：`role`、`evolution_stage`、`max_evolution_stage`、`is_partner`、`partner_time_left`、`partner_skill_used: bool`、`partner_cooldown: float`、`statuses: Dictionary`（status id → 剩余秒）、`signature_ready_time: float`（专属牌生成以来的秒数，用于手动优先窗口）。`get_side_state(side)` 增加 `partner_unit_id`。
+
+拒绝原因新增：`max_stage`、`partner_active`（本方已有伙伴）、`partner_cooldown`、`invalid_target`（含把伙伴当换入目标）。原 `same_terrain` 不再由手牌产生（保留给技能内部）。
+
+## v3 事件增量
+
+| type | 字段 |
+| --- | --- |
+| `partner_summoned` | side, unit_id, duration |
+| `partner_skill_used` | side, unit_id, move_id, target_id, position |
+| `partner_returned` | side, unit_id, reason（timeout / fainted / battle_over / promoted） |
+| `evolved` | side, unit_id, stage, max_stage, name_key, auto_signature_unlocked, max_hp, hp |
+| `status_applied` | unit_id, side, status, duration, source_id |
+| `status_expired` | unit_id, side, status |
+| `skill_used` | unit_id, side, move_id, kind, target_id（heal / status / field 类小技能；伤害类沿用 attack_started） |
+| `barrel_warning` | barrel_id, position, land_in |
+| `barrel_landed` | barrel_id, position, hp |
+| `barrel_damaged` | barrel_id, hp, max_hp, amount, source_id, side |
+| `barrel_broken` | barrel_id, position, side, reward_kind（draw / pokeball）, amount |
+| `card_recycled` | side, card_id, def_id, reason, refund — **私有**（发给对方时删除 card_id、def_id 与 reason；回收张数可从公开的 hand_count / draw_progress 推出，属接受的公开信息） |
+| `card_played` 增加 | `auto`（bool） |
+| `heal` 增加 | `source_id`、`move_id` |
+| `terrain_changed` 增加 | `by_unit`（技能施放者 id，可空） |
+
+## v3 快照增量
+
+`units.*` 增加：`role, evolution_stage, max_evolution_stage, is_partner, partner_time_left, partner_skill_used, partner_cooldown, statuses, signature_ready_time`；顶层增加 `partner`（side → id）、`barrels`；`sides.*` 增加 `partner_unit_id`。`load_snapshot` 须完整还原这些字段并保持 `can_play_card` 与服务端一致。
+
+## v3 战斗核心实现补充（2026-10-19，与上文冲突时以本节为准）
+
+- **随机流**：`sim.rng`（公开流）现在用于伤害浮动、单位 AI 决策层（短期位置点、侧移换向、木桶转火、闪避反应）、木桶刷新位置与奖励种类。抽牌流隔离不变。
+- **职业 AI**：决策层每 `decision_interval` 内随机时长选一次"锚定在目标上的短期位置点"（目标移动时位置点随之平滑移动）；移动层转向速率上限 600°/s、接近位置点减速、到达后停下，与其他在场单位软避让（沿切向滑动）。行为常量在 `unit_ai.gd` 顶部。目标选择覆盖敌方主战与伙伴，taunt 优先，近战画像加权追残血，肉盾画像加权"离本方伙伴近的敌人"。
+- **招式 target_id**：`attack_started` / `projectile_launched` / `ai_state_changed` 的 `target_id` 可以是木桶 id（`barrel_<n>`）。
+- **事件字段补充**：`projectile_ended` 新增 reason `barrel` 与字段 `barrel_id`（未命中木桶为 ""；不再出现 `obstacle`）；`unit_spawned` 增加 `is_partner`（bool）；持续伤害（burn）发 `damage`，`move_id` 为 ""，`source_id` 为施加者，另带 `status`；`skill_used` 在前摇开始时发，另带 `windup`，效果（`heal` / `status_applied` / `terrain_changed`）在前摇结束时发；`partner_skill_used` 同样在前摇开始时发（`position` 为目标位置）；`heal` 为 0 点时不发；地形回血 `source_id` / `move_id` 为 ""。
+- **伙伴**：入场点 = `arena.spawns[side] + partner_spawn_offset`，opponent 方偏移旋转 180°；入场同时发 `partner_summoned` 与 `unit_spawned(is_partner=true)`，入场保护时长沿用 `cards.swap.enter_delay`；助战倒计时从召唤开始。伙伴牌缺省目标 = `get_partner_targets` 的第一个；`get_partner_targets` 在已有伙伴时返回空。伙伴技能 AI 在条件满足时（远程齐射：目标在射程内；突进：目标在射程内且未贴身；守护：主战受压 / HP 偏低；治疗：主战 HP 偏低）使用，剩余不足 2 秒时兜底使用。对战结束时在场伙伴发 `partner_returned(battle_over)` 并回到 benched（在 `battle_ended` 之前）。
+- **状态**：换下、伙伴退场（timeout / battle_over）、倒地时清空状态并逐个发 `status_expired`；伙伴被提升为主战时保留状态与护盾。`status` 字段出现在伤害招式上（如 volley 的 mark、dash 的 burn）时命中后施加；出现在 heal 招式上时施加给被治疗者。
+- **进化**：被 `move_overrides` 替换的招式继承原槽位的剩余冷却（进化不白送冷却）；手中该单位的专属牌 `move_id` 随新阶段绝招更新（无事件，经快照 / get_hand 可见）。
+- **自动绝招**：`sim.play_card_auto(side, card_id, target)`（单位 AI 内部使用）；校验失败不发 `card_rejected`。瞄准用 `sim.best_signature_aim(u, move_id) -> {point, hits}`（覆盖最多敌方在场单位的点，按 aim_lead 预判），没有射程内目标时不自动释放、继续等待。战术 AI 与测试 bot 在满级时只在能命中 ≥2 个敌人时手动抢先，否则交给自动。
+- **抽牌原因**：废牌回收返还与木桶 draw 奖励推进抽牌进度时，若因此抽牌，`card_drawn.reason` 为 `natural`；木桶 pokeball 奖励得球时 `pokeballs_changed.reason` 为 `natural`。
+- **废牌判定**："本方再无存活后备"指除主战外没有存活队员（助战中的伙伴算后备，伙伴在场时手里的 swap / partner 只是暂时不可用，不回收）。
+- **战术 AI**：新增克制换人（在场单位被克制且有克制对手的健康后备）与进化换人（满级在场且手里 ≥2 张进化牌时换上可进化的后备），两者至少间隔 10 秒；低血换人按"HP 比例 + 克制加成"选人。
+- **同 tick 批量伤害**：绝招同时命中多个单位时先结算全部伤害，再统一按"倒地 → 伙伴退场 → 自动换人"处理（避免被提升的伙伴在同一次结算中因进入 entering 而免伤）。
+
+## 中英文（`scripts/i18n/loc.gd`）
+
+- 静态 API：`Loc.t(key: String, params: Dictionary = {}) -> String`（`{name}` 式占位符），`Loc.set_locale(code)`（`"zh_CN"` | `"en"`），`Loc.get_locale()`，`Loc.subscribe(callable)` / `Loc.unsubscribe(callable)`（语言切换通知），`Loc.font() -> Font`（覆盖中英文的 Noto Sans SC 子集；所有自绘 / Label 文字一律使用它，不再用 `ThemeDB.fallback_font`）。缺 key：开发版 `push_warning` 一次并回退英文，再缺则显示 key。
+- 词表：`data/i18n/<area>.json`，结构 `{"en": {key: text}, "zh_CN": {key: text}}`，两种语言 key 必须完全一致（有测试校验）。分区与归属：`common.json`（通用、错误码 `error.*`、拒绝原因 `reject.*`）、`content.json`（`pokemon.<creature_id>.stage<n>`、`move.<move_id>`、`card.<def_id>` / `card.<def_id>.desc`、`role.<role>`、`status.<status_id>`、`terrain.<id>`）、`app.json`（菜单、房间、设置）、`battle.json`（HUD 与战斗反馈）。
+- 服务端与核心只发稳定 id / 错误码，不发文案；不得用翻译后文本做逻辑判断。新增汉字后运行 `python3 tools/subset_cjk_font.py` 重建字体子集。
+
+## 音效
+
+- `data/sfx_config.json`：`{"sounds": {sfx_id: {path, volume_db, pitch_jitter, min_interval, max_concurrent, priority}}, "events": {event_type: sfx_id 或 {条件映射}}, "ui": {ui_id: sfx_id}}`。所有路径只出现在这一处。
+- `scripts/audio/sfx_player.gd`（Node）：`play_event(ev, viewer_side)`（只对已结算战斗事件播放；本方 / 对方可不同音量）、`play_ui(ui_id)`、`set_volume(linear)`、`set_muted(bool)`；同类最小间隔与并发上限、高优先级短时压低普通命中；首次用户手势前不阻塞。HUD 发 `ui_sound(ui_id: String)` 信号，由应用层接到播放层。
+
+## v3 文件归属（并行开发期间）
+
+| 负责方 | 文件 |
+| --- | --- |
+| 战斗核心 | `scripts/battle/*`、`tests/test_battle_*.gd`、`data/battle_config.json`（结构按本节，数值可调） |
+| 战斗表现（画面 + HUD） | `scripts/view/*`、`scripts/ui/*`、`tests/test_view_*`、`tests/test_ui_*`、`tests/view_*`、`tests/ui_*`、`data/i18n/battle.json`、`docs/mobile_battle_ui.md` |
+| 应用、本地化、音效 | `scripts/app/*`、`scripts/i18n/*`、`scripts/audio/*`、`data/i18n/{common,content,app}.json`、`data/sfx_config.json`、`scenes/*`、`export_presets.cfg`、`project.godot`、`tests/test_app_*`、`tests/test_i18n*`、`tests/test_audio*` |
+| 主 Agent（集成） | `docs/*`（除上表）、`server/*` 与 `data/server_config.json`（协议版本升至 2、私有事件过滤）、`scripts/net/*`、`tests/test_server_*`、`tests/run_all.gd`、`tests/test_integration*`、`tools/*`、`README.md` |
+
+---
+
+# v2 约定（历史基线，被上文 v3 覆盖的条目以 v3 为准）
 
 更新：2026-10-19。v2 按 [手牌与三招制](card_combat_design.md) 用"精灵球 + 手牌 + 专属绝招"取代 v1 的能量与指令按钮；联网部分见 [联网协议](net_protocol.md)。改动本文件中的名字或字段须同步所有使用方。
 

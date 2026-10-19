@@ -9,6 +9,7 @@ extends SceneTree
 const Serde := preload("res://scripts/net/serde.gd")
 const WebBridge := preload("res://scripts/app/web_bridge.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
 const AppErrors := preload("res://scripts/app/app_errors.gd")
 const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
@@ -173,8 +174,14 @@ func _test_settings() -> void:
 	_check(AppSettings.cmdline_value(args, "missing") == "", "missing cmdline value")
 	var bridge := WebBridge.new()
 	_check(AppSettings.resolve_server_url(bridge, args) == "https://example.test", "server override, trailing slash removed")
-	_check(AppSettings.resolve_server_url(bridge, PackedStringArray()) == "http://localhost:8080", "desktop default server")
-	_check(AppSettings.protocol_version() == 1, "protocol version from server_config.json")
+	# data/client_config.json 配置了 api_base_url 时优先于桌面默认地址
+	var configured := AppSettings.configured_api_base_url()
+	while configured.ends_with("/"):
+		configured = configured.substr(0, configured.length() - 1)
+	var expected_default := configured if configured != "" else "http://localhost:8080"
+	_check(AppSettings.resolve_server_url(bridge, PackedStringArray()) == expected_default, "desktop default server (%s)" % expected_default)
+	# v3 起协议版本为 2（data/server_config.json）
+	_check(AppSettings.protocol_version() == 2, "protocol version from server_config.json")
 	_check(AppSettings.side_for_seat("host") == "player" and AppSettings.side_for_seat("guest") == "opponent", "seat -> side")
 	var creds := {"room_id": "r1", "seat": "guest", "session_token": "s" + TOKEN, "ws_url": "ws://localhost:8081", "extra": 1}
 	AppSettings.save_credentials(bridge, creds)
@@ -214,20 +221,27 @@ func _test_parse_response() -> void:
 
 
 func _test_error_texts() -> void:
+	Loc.set_locale("en")
 	var seen_titles := {}
 	for code in ["invite_not_found", "room_full", "room_closed", "version_mismatch", "network_error", "connection_lost", "unauthorized", "session_replaced"]:
 		var info := AppErrors.describe(code)
 		var title: String = str(info["title"])
 		var message: String = str(info["message"])
 		_check(AppErrors.is_known(code), "error code known: " + code)
-		_check(title != "" and title == title.to_upper(), "title upper-case: " + code)
-		_check(message != "" and message == message.to_upper(), "message upper-case: " + code)
+		_check(title != "" and not title.begins_with("error."), "title localized: " + code)
+		_check(message != "" and not message.begins_with("error."), "message localized: " + code)
 		_check(not seen_titles.has(title), "distinct title for " + code)
 		seen_titles[title] = true
-	_check(AppErrors.describe("network_error")["title"] == "SERVER UNREACHABLE", "network error page title")
-	_check(AppErrors.describe("invite_not_found")["title"] == "INVITE NOT FOUND", "invite error page title")
-	_check(AppErrors.describe("session_replaced")["title"] == "OPENED IN ANOTHER TAB", "replaced seat error page title")
-	_check(str(AppErrors.describe("some_new_code")["title"]) == "SOMETHING WENT WRONG", "unknown code falls back")
+	_check(AppErrors.describe("network_error")["title"] == "Server Unreachable", "network error page title")
+	_check(AppErrors.describe("invite_not_found")["title"] == "Invite Not Found", "invite error page title")
+	_check(AppErrors.describe("session_replaced")["title"] == "Opened in Another Tab", "replaced seat error page title")
+	_check(str(AppErrors.describe("some_new_code")["title"]) == Loc.t("error.unknown.title"), "unknown code falls back")
+	_check(not AppErrors.is_known("some_new_code"), "unknown code is not known")
+	# 切到中文：同一错误码给出中文文案，错误码本身不变
+	Loc.set_locale("zh_CN")
+	var zh := AppErrors.describe("session_replaced")
+	_check(str(zh["code"]) == "session_replaced" and str(zh["title"]) == "已在其他标签页打开", "error page title in Chinese")
+	Loc.set_locale("en")
 
 
 # ---------------------------------------------------------------- BattleSocket

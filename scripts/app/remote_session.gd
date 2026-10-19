@@ -15,6 +15,7 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
 
 signal phase_changed(phase: String)
 signal room_changed(room: Dictionary)
@@ -48,7 +49,7 @@ var server_url := ""
 var protocol_version := 1
 
 var phase := PHASE_IDLE
-var busy_text := ""          # 连接阶段给等待页显示，如 "CREATING ROOM"
+var busy_key := ""           # 连接阶段给等待页显示的词条 key，如 room.busy.creating（界面经 Loc 取文案）
 var room_id := ""
 var seat := ""
 var side := ""
@@ -67,7 +68,8 @@ var _new_match_pending := false
 var _resync_same_match := false   # 对战中断线重连：服务端会补发 start + snapshot，属于同一局
 var _peer_grace := -1.0        # 对方断线宽限剩余秒，<0 表示无
 var _countdown_left := -1.0
-var _banner := ""
+var _banner_key := ""         # 横幅词条 key（"" 表示无横幅）；文案按当前语言在 get_banner() 生成
+var _banner_params: Dictionary = {}
 var _card_by_seq: Dictionary = {}
 var _local_rejects: Dictionary = {}    # card_id -> socket 时钟：本地已合成 card_rejected
 var _server_rejects: Dictionary = {}   # card_id -> socket 时钟：服务端已发来本方 card_rejected
@@ -97,18 +99,18 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 # ---------------------------------------------------------------- 入口
 
 func start_create() -> void:
-	_set_busy("CREATING ROOM")
+	_set_busy("room.busy.creating")
 	api.create_room(_on_create_done)
 
 
 func start_join(invite_token: String) -> void:
-	_set_busy("JOINING ROOM")
+	_set_busy("room.busy.joining")
 	api.join_room(invite_token, _on_join_done)
 
 
 # 用已保存的凭证重回原席位（刷新页面后）
 func start_resume(creds: Dictionary) -> void:
-	_set_busy("RECONNECTING")
+	_set_busy("room.busy.reconnecting")
 	_adopt({"room_id": creds.get("room_id", ""), "seat": creds.get("seat", ""), "session_token": creds.get("session_token", ""), "ws_url": creds.get("ws_url", "")})
 	_open_socket()
 
@@ -175,8 +177,13 @@ func dispose() -> void:
 	phase = PHASE_ENDED
 
 
+# 当前横幅文案（按当前语言）；语言切换后调用方重新取即可，不影响会话状态
 func get_banner() -> String:
-	return _banner
+	return Loc.t(_banner_key, _banner_params) if _banner_key != "" else ""
+
+
+func get_banner_key() -> String:
+	return _banner_key
 
 
 # ---------------------------------------------------------------- 大厅辅助
@@ -402,8 +409,8 @@ func _on_socket_state(_state: int) -> void:
 
 # ---------------------------------------------------------------- 内部
 
-func _set_busy(text: String) -> void:
-	busy_text = text
+func _set_busy(key: String) -> void:
+	busy_key = key
 	error_code = ""
 	error_message = ""
 	_set_phase(PHASE_CONNECTING)
@@ -466,40 +473,44 @@ func _recent(table: Dictionary, card_id: String) -> bool:
 
 
 func _refresh_banner() -> void:
-	var text := _compute_banner()
-	if text != _banner:
-		_banner = text
-		banner_changed.emit(text)
+	var b := _compute_banner()
+	var key: String = str(b[0])
+	var params: Dictionary = b[1]
+	if key != _banner_key or params != _banner_params:
+		_banner_key = key
+		_banner_params = params
+		banner_changed.emit(get_banner())
 
 
-func _compute_banner() -> String:
+# 返回 [词条 key, 占位参数]；key 为 "" 表示无横幅
+func _compute_banner() -> Array:
 	if phase != PHASE_BATTLE:
-		return ""
+		return ["", {}]
 	if not socket.is_online():
-		return "RECONNECTING..."
+		return ["banner.reconnecting", {}]
 	if socket.awaiting_snapshot:
-		return "SYNCING..."
+		return ["banner.syncing", {}]
 	var other := AppSettings.other_seat(seat)
 	var rs := get_room_state()
 	if _peer_grace >= 0.0:
-		return "OPPONENT DISCONNECTED %dS" % ceili(_peer_grace)
+		return ["banner.opponent_disconnected_grace", {"seconds": ceili(_peer_grace)}]
 	match rs:
 		"playing":
 			if not bool(get_seat_info(other).get("connected", true)):
-				return "OPPONENT DISCONNECTED"
+				return ["banner.opponent_disconnected", {}]
 		"countdown":
-			return "REMATCH IN %d" % maxi(1, ceili(_countdown_left))
+			return ["banner.rematch_in", {"seconds": maxi(1, ceili(_countdown_left))}]
 		"closed":
-			return "ROOM CLOSED"
+			return ["banner.room_closed", {}]
 		"finished":
 			var other_info := get_seat_info(other)
 			if not bool(other_info.get("joined", true)):
-				return "RIVAL LEFT THE ROOM"
+				return ["banner.rival_left", {}]
 			var votes: Dictionary = room.get("rematch", {}) if room.get("rematch", {}) is Dictionary else {}
 			var mine := bool(votes.get(seat, false))
 			var theirs := bool(votes.get(other, false))
 			if mine and not theirs:
-				return "WAITING FOR RIVAL TO ACCEPT REMATCH"
+				return ["banner.waiting_rematch", {}]
 			if theirs and not mine:
-				return "RIVAL WANTS A REMATCH"
-	return ""
+				return ["banner.rival_wants_rematch", {}]
+	return ["", {}]

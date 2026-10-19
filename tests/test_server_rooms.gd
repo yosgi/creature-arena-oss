@@ -6,6 +6,8 @@ extends SceneTree
 # 运行：godot --headless --path . -s res://tests/test_server_rooms.gd
 # 整体超时自检：超过 TEST_TIMEOUT 秒直接判失败、关闭端口并退出，避免挂住。
 
+# 协议版本跟随 data/server_config.json（v3 起为 2）
+const PROTO := 2
 const GameServer := preload("res://server/game_server.gd")
 const ServerConfig := preload("res://server/server_config.gd")
 const ServerLog := preload("res://server/server_log.gd")
@@ -175,9 +177,24 @@ func _process(_delta: float) -> bool:
 	return false
 
 
+# v3：协议版本与 card_recycled 隐私过滤
+func _unit_v3_filters() -> void:
+	var cfg_text := FileAccess.get_file_as_string("res://data/server_config.json")
+	var cfg: Dictionary = JSON.parse_string(cfg_text)
+	_check(int(cfg.get("protocol_version", 0)) == PROTO, "tests use configured protocol version %d" % PROTO)
+	var evs: Array = [{"type": "card_recycled", "side": "player", "card_id": "player_c4", "def_id": "evolve", "reason": "max_stage", "refund": 0.5}]
+	var mine: Array = BattleRunner.filter_events(evs, "player")
+	var theirs: Array = BattleRunner.filter_events(evs, "opponent")
+	_check(str((mine[0] as Dictionary).get("def_id", "")) == "evolve", "own card_recycled keeps card details")
+	_check(not (theirs[0] as Dictionary).has("card_id") and not (theirs[0] as Dictionary).has("def_id") and not (theirs[0] as Dictionary).has("reason"), "opponent card_recycled hides card id, kind and reason")
+	_check(str((mine[0] as Dictionary).get("reason", "")) == "max_stage", "own card_recycled keeps reason")
+	_check(str((theirs[0] as Dictionary).get("type", "")) == "card_recycled", "opponent still sees that a card was recycled")
+
+
 func _run() -> void:
 	_prepare_web_root()
 	_unit_tests()
+	_unit_v3_filters()
 	var a = _start_server(HTTP_A, WS_A, {
 		"countdown_seconds": 0.4, "reconnect_grace": GRACE, "max_pauses_per_seat": 1,
 		"max_messages_per_second": 100, "max_rooms_per_ip_per_minute": 1000, "max_rooms": 100,
@@ -369,13 +386,13 @@ func _api(port: int, method: String, path: String, body: Variant = null, token: 
 
 
 func _create_room(port: int = HTTP_A, extra: Dictionary = {}) -> Dictionary:
-	var res := await _api(port, "POST", "/api/rooms", {"protocol_version": 1}, "", extra)
+	var res := await _api(port, "POST", "/api/rooms", {"protocol_version": PROTO}, "", extra)
 	var j: Dictionary = res.get("json", {})
 	return j
 
 
 func _join_room(invite: String, port: int = HTTP_A, extra: Dictionary = {}) -> Dictionary:
-	return await _api(port, "POST", "/api/rooms/join", {"protocol_version": 1, "invite_token": invite}, "", extra)
+	return await _api(port, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": invite}, "", extra)
 
 
 func _ws_open(ws_port: int) -> WsClient:
@@ -388,7 +405,7 @@ func _ws_open(ws_port: int) -> WsClient:
 
 func _ws_hello(ws_port: int, room_id: String, token: String) -> WsClient:
 	var w := await _ws_open(ws_port)
-	w.send({"t": "hello", "v": 1, "room_id": room_id, "session_token": token})
+	w.send({"t": "hello", "v": PROTO, "room_id": room_id, "session_token": token})
 	var ok := await _wait(func() -> bool: return w.has("welcome") or w.closed, 3.0)
 	_check(ok and w.has("welcome"), "hello accepted for room %s" % room_id.left(6))
 	return w
@@ -464,7 +481,7 @@ func _unit_tests() -> void:
 	var errs: Array = parsed["errors"]
 	_check(errs.size() == 2, "unknown / malformed cli options reported: %s" % [errs])
 	var file_cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
-	_check(not file_cfg.has("error") and int(file_cfg["protocol_version"]) == 1, "server_config.json loads")
+	_check(not file_cfg.has("error") and int(file_cfg["protocol_version"]) == PROTO, "server_config.json loads")
 
 	# 日志兜底脱敏
 	var lines: Array[String] = []
@@ -489,16 +506,16 @@ func _unit_tests() -> void:
 func _test_http_api() -> void:
 	var health := await _http(HTTP_A, "GET", "/healthz")
 	var hj: Dictionary = health["json"]
-	_check(int(health["status"]) == 200 and bool(hj.get("ok", false)) and int(hj.get("protocol_version", 0)) == 1, "healthz")
+	_check(int(health["status"]) == 200 and bool(hj.get("ok", false)) and int(hj.get("protocol_version", 0)) == PROTO, "healthz")
 
 	var pre := await _http(HTTP_A, "OPTIONS", "/api/rooms", {"Origin": "http://localhost:9999", "Access-Control-Request-Method": "POST"})
 	var ph: Dictionary = pre.get("headers", {})
 	_check(int(pre["status"]) == 204 and str(ph.get("access-control-allow-origin", "")) == "*", "CORS preflight 204")
 	_check(str(ph.get("access-control-allow-headers", "")).contains("Authorization") and str(ph.get("access-control-allow-headers", "")).contains("Content-Type"), "CORS allows Authorization, Content-Type")
 
-	var vm := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": 2})
+	var vm := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": PROTO + 1})
 	var vmj: Dictionary = vm["json"]
-	_check(int(vm["status"]) == 400 and str(vmj.get("error", "")) == "version_mismatch" and int(vmj.get("protocol_version", 0)) == 1, "create version_mismatch 400")
+	_check(int(vm["status"]) == 400 and str(vmj.get("error", "")) == "version_mismatch" and int(vmj.get("protocol_version", 0)) == PROTO, "create version_mismatch 400")
 	_check(str(vm["headers"].get("access-control-allow-origin", "")) == "*", "CORS header on API error")
 	var nv := await _api(HTTP_A, "POST", "/api/rooms", {})
 	_check(int(nv["status"]) == 400 and str(nv["json"].get("error", "")) == "version_mismatch", "create without version -> version_mismatch")
@@ -514,7 +531,7 @@ func _test_http_api() -> void:
 	_check(str(created.get("seat", "")) == "host" and str(created.get("side", "")) == "player", "creator is host/player")
 	_check(str(created.get("invite_path", "")) == "/join/" + invite, "invite_path")
 	_check(str(created.get("ws_url", "")) == "ws://127.0.0.1:%d" % WS_A, "ws_url from Host header: %s" % created.get("ws_url", ""))
-	_check(int(created.get("protocol_version", 0)) == 1, "create response has protocol_version")
+	_check(int(created.get("protocol_version", 0)) == PROTO, "create response has protocol_version")
 
 	var jvm := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": 9, "invite_token": invite})
 	_check(int(jvm["status"]) == 400 and str(jvm["json"].get("error", "")) == "version_mismatch", "join version_mismatch 400")
@@ -586,13 +603,13 @@ func _test_ws_auth() -> void:
 	var host_token := str(created.get("session_token", ""))
 
 	var w1 := await _ws_open(WS_A)
-	w1.send({"t": "hello", "v": 2, "room_id": room_id, "session_token": host_token})
+	w1.send({"t": "hello", "v": PROTO + 1, "room_id": room_id, "session_token": host_token})
 	await _wait(func() -> bool: return w1.closed, 3.0)
 	var e1 := w1.take("error")
 	_check(str(e1.get("code", "")) == "version_mismatch" and w1.closed, "ws hello version_mismatch then closed")
 
 	var w2 := await _ws_open(WS_A)
-	w2.send({"t": "hello", "v": 1, "room_id": room_id, "session_token": "00".repeat(32)})
+	w2.send({"t": "hello", "v": PROTO, "room_id": room_id, "session_token": "00".repeat(32)})
 	await _wait(func() -> bool: return w2.closed, 3.0)
 	_check(str(w2.take("error").get("code", "")) == "unauthorized" and w2.closed, "ws hello bad token unauthorized")
 
@@ -611,7 +628,7 @@ func _test_ws_auth() -> void:
 	var j2 := await _join_room(str(r2.get("invite_token", "")))
 	await _api(HTTP_A, "POST", "/api/rooms/%s/leave" % str(r2.get("room_id", "")), null, str(r2.get("session_token", "")))
 	var w5 := await _ws_open(WS_A)
-	w5.send({"t": "hello", "v": 1, "room_id": str(r2.get("room_id", "")), "session_token": str(j2["json"].get("session_token", ""))})
+	w5.send({"t": "hello", "v": PROTO, "room_id": str(r2.get("room_id", "")), "session_token": str(j2["json"].get("session_token", ""))})
 	await _wait(func() -> bool: return w5.closed, 3.0)
 	_check(str(w5.take("error").get("code", "")) == "room_closed", "ws hello to closed room -> room_closed")
 
@@ -663,7 +680,7 @@ func _test_battle_flow(_srv) -> void:
 	# 出牌：成功、重复 seq 不重复执行、同一卡第二次被拒、非法目标被拒
 	var hs: Dictionary = host.last_snapshot()["state"]
 	var hand: Array = hs.get("hand", [])
-	var card := _pick_card(hand, ["shield", "terrain", "swap"])
+	var card := _pick_card(hand, ["shield", "swap", "evolve", "partner"])
 	_check(not card.is_empty(), "host has a playable card")
 	if not use_real_core:
 		var balls_before: int = int(sim.pokeballs["player"])
@@ -1118,19 +1135,19 @@ func _test_http_limits(srv) -> void:
 
 func _test_rate_limits() -> void:
 	var ip1 := {"X-Forwarded-For": "10.0.0.1"}
-	var a := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": 1}, "", ip1)
-	var b := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": 1}, "", ip1)
-	var c := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": 1}, "", ip1)
+	var a := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": PROTO}, "", ip1)
+	var b := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": PROTO}, "", ip1)
+	var c := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": PROTO}, "", ip1)
 	_check(int(a["status"]) == 201 and int(b["status"]) == 201, "creates under per-IP limit")
 	_check(int(c["status"]) == 429 and str(c["json"].get("error", "")) == "rate_limited", "per-IP create limit -> 429")
-	var d := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": 1}, "", {"X-Forwarded-For": "1.2.3.4, 10.0.0.2"})
+	var d := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": PROTO}, "", {"X-Forwarded-For": "1.2.3.4, 10.0.0.2"})
 	_check(int(d["status"]) == 201, "other client IP (rightmost XFF) not limited")
-	var e := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": 1}, "", {"X-Forwarded-For": "10.0.0.3"})
+	var e := await _api(HTTP_B, "POST", "/api/rooms", {"protocol_version": PROTO}, "", {"X-Forwarded-For": "10.0.0.3"})
 	_check(int(e["status"]) == 503 and str(e["json"].get("error", "")) == "server_full", "max_rooms -> 503 server_full")
 	var ipj := {"X-Forwarded-For": "10.0.0.9"}
-	var j1 := await _api(HTTP_B, "POST", "/api/rooms/join", {"protocol_version": 1, "invite_token": "aa".repeat(32)}, "", ipj)
-	var j2 := await _api(HTTP_B, "POST", "/api/rooms/join", {"protocol_version": 1, "invite_token": "bb".repeat(32)}, "", ipj)
-	var j3 := await _api(HTTP_B, "POST", "/api/rooms/join", {"protocol_version": 1, "invite_token": "cc".repeat(32)}, "", ipj)
+	var j1 := await _api(HTTP_B, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": "aa".repeat(32)}, "", ipj)
+	var j2 := await _api(HTTP_B, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": "bb".repeat(32)}, "", ipj)
+	var j3 := await _api(HTTP_B, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": "cc".repeat(32)}, "", ipj)
 	_check(int(j1["status"]) == 404 and int(j2["status"]) == 404 and int(j3["status"]) == 429, "join attempts rate limited per IP")
 
 

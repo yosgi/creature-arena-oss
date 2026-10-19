@@ -51,7 +51,7 @@ godot --headless --path . -s res://tests/test_server_abuse.gd      # 对抗性�
 | `max_pauses_per_seat` | 3 | 每席位每局可触发暂停的次数，用尽后断线不再暂停 |
 | `max_messages_per_second` | 20 | 每席位 WS 消息上限（在解码之前计数，坏帧也算），超出丢弃并回 `rate_limited`；每连接每秒超过 5 倍帧数直接断开 |
 | `max_rooms_per_ip_per_minute` | 10 | 每 IP 每分钟创建房间上限；加入尝试另计一份同样的上限（防邀请令牌穷举） |
-| `max_rooms` | 60 | 未关闭房间总数上限，超出 503 `server_full`（容量估算见下） |
+| `max_rooms` | 30 | 未关闭房间总数上限，超出 503 `server_full`（容量估算见下） |
 | `max_live_rooms_per_ip` | 3 | 同一客户端 IP 同时存活（未关闭）的房间数上限，超出 429 `rate_limited` |
 | `seat_connect_timeout` | 60 | 席位占据后这么多秒内从未连上 WS：host → 房间关闭（`host_never_connected`）；guest → 席位释放、回到 `waiting_for_guest`、旧凭证作废、同一邀请可再加入（`guest_never_connected`，解决加入响应丢失造成的幽灵 guest） |
 | `max_ws_connections` | 512 | WS 连接总数上限 |
@@ -64,11 +64,11 @@ godot --headless --path . -s res://tests/test_server_abuse.gd      # 对抗性�
 | `trusted_client_ip_header` | `""` | 可信对端时优先采用的客户端 IP 头，如 `CF-Connecting-IP`；空 = 用 `X-Forwarded-For` 最右项 |
 | `trusted_proxies` | `""` | 除回环外额外信任的代理对端 IP，逗号分隔（精确匹配，不支持网段） |
 
-已鉴权连接永远不会被淘汰，所以 `max_ws_connections` 应 ≥ `max_pending_ws` + 2 × `max_rooms` + 余量（默认 512 ≥ 64 + 120）。
+已鉴权连接永远不会被淘汰，所以 `max_ws_connections` 应 ≥ `max_pending_ws` + 2 × `max_rooms` + 余量（默认 512 ≥ 64 + 60）。
 
 代码内固定的防护上限（`server/http_server.gd`、`server/ws_server.gd`）：请求头 8 KB、正文 16 KB、请求读取超时 10 秒、写出无进展 30 秒、HTTP 连接 256（非可信对端单 IP 32）、WS 握手请求头 8 KB、单条 WS 消息 16 KB（超出以 1009 关闭）、WS 发送积压 1 MB 视为慢客户端断开、关闭握手等待 2 秒。
 
-容量估算（`max_rooms` = 60）：单线程实测每个对战中的房间约 12 ms CPU/秒（30 Hz sim + 15 Hz 双席位快照），60 房 ≈ 0.72 核，给 HTTP、WS 解析与 GC 留约 25% 余量。假设：单进程单核、对局全部处于 playing（等待中的房间几乎不耗 CPU）、主循环 120 FPS 上限。未知项：真实 BattleSim 在后期单位 / 投射物较多时的峰值开销、目标机器（Graviton 等）上的单核性能、GC 抖动；上线前应在目标实例上压测后再调。
+容量估算（v3，`max_rooms` = 30）：单线程实测（Apple M1）v3 每次 step 约 175 µs（双方常驻伙伴约 195 µs），每份快照编码约 0.52 ms / 4.8 KB；每个对战中的房间约 5.3 ms（30 Hz sim）+ 15.6 ms（15 Hz × 双席位快照）≈ 21 ms CPU/秒，30 房 ≈ 0.63 核，出站约 4.3 MB/s。v2 的 12 ms/房估算已不适用。假设：单进程单核、对局全部处于 playing（等待中的房间几乎不耗 CPU）、主循环 120 FPS 上限。未知项：真实 BattleSim 在后期单位 / 投射物较多时的峰值开销、目标机器（Graviton 等）上的单核性能、GC 抖动；上线前应在目标实例上压测后再调。
 
 ## 生产部署（反向代理终止 TLS）
 
@@ -142,7 +142,7 @@ stdout 单行 JSON：`{"ts":"<UTC ISO8601>","level","event","room_id",...}`。�
 - 手机切后台或浏览器标签页隐藏时，Godot Web 主循环会停止，客户端不再发心跳；`ws_idle_timeout`（30 秒）后服务端按断线处理：大厅中取消准备，对战中暂停并进入宽限（计入 `max_pauses_per_seat`），回到前台后客户端自动重连。用同一浏览器的两个标签页做双人测试时，后台标签页会因此断线重连，属预期行为。
 
 - 单进程、纯内存：无持久化、无水平扩展；重启丢失全部房间。多实例需要粘性路由（同一房间的 HTTP 与 WS 落到同一进程），本版未实现。
-- 主循环限 120 FPS 轮询；单进程同时承载的房间数受 GDScript 性能限制，`max_rooms` 默认 60 按单线程实测约 12 ms CPU/秒/房估算（见“容量估算”），上线前需在目标实例上压测。
+- 主循环限 120 FPS 轮询；单进程同时承载的房间数受 GDScript 性能限制，`max_rooms` 默认 30 按 v3 单线程实测约 21 ms CPU/秒/房估算（见“容量估算”），上线前需在目标实例上压测。
 - Godot `TCPServer` 的 listen backlog 固定为 8：两次主循环轮询（约 8 ms）之间到达的新连接超过 8 条时，多出的会被内核直接拒绝（经代理时表现为 502，客户端会重试）。约等于每端口每秒 ~960 个新连接的接入上限。
 - `max_pending_ws` 满额时淘汰最老的未鉴权连接：能抵御单一来源（受 `max_ws_per_ip` 约束）和突发；来自大量不同 IP 的持续洪泛仍可能在合法连接完成 hello 前把它挤掉，需要在代理 / CDN 层做 DDoS 防护。
 - WS 消息只接受 ASCII 文本（协议字段本就是 ASCII；含非 ASCII 字节、`\u0000` 转义、三位及以上指数的数字一律按 `bad_message` 处理）——这些输入会让 Godot 的 UTF-8 / JSON 解析打印引擎错误，所以在解析前拒绝。HTTP 正文与 URL 路径同样处理。

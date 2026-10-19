@@ -1,7 +1,8 @@
 extends SceneTree
 
-# 战斗核心 headless 测试（v2）：时间推进、几何、伤害/倒地/胜负、地形、非追踪投射物、
-# 单位 AI 闪避与绝招预警规避、确定性。卡牌与快照见 test_battle_cards.gd。
+# 战斗核心 headless 测试（v3）：时间推进、无障碍几何、伤害/倒地/胜负（三人队伍）、地形、非追踪投射物（含木桶碰撞）、
+# 单位 AI 闪避与绝招预警规避、连续平滑走位（无卡顿 / 抖动）、确定性。卡牌与快照见 test_battle_cards.gd，
+# v3 新玩法（伙伴、进化、自动绝招、状态、技能、木桶、平衡）见 test_battle_v3.gd。
 #   godot --headless --path . -s res://tests/test_battle_core.gd
 # 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -17,25 +18,45 @@ const EVENT_FIELDS := {
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
-	"heal": ["unit_id", "amount", "hp", "max_hp"],
+	"heal": ["unit_id", "amount", "hp", "max_hp", "source_id", "move_id"],
 	"unit_fainted": ["unit_id", "side"],
 	"unit_swapped": ["side", "out_id", "in_id", "forced"],
-	"terrain_changed": ["terrain", "duration", "by_side"],
+	"terrain_changed": ["terrain", "duration", "by_side", "by_unit"],
 	"terrain_expired": ["terrain"],
 	"battle_ended": ["winner", "reason"],
 	"pokeballs_changed": ["side", "pokeballs", "delta", "reason"],
 	"card_drawn": ["side", "card", "reason"],
 	"signature_ready": ["side", "unit_id", "card"],
-	"card_played": ["side", "card_id", "def_id", "kind", "arg", "unit_id", "target", "cost"],
+	"card_played": ["side", "card_id", "def_id", "kind", "arg", "unit_id", "target", "cost", "auto"],
 	"card_rejected": ["side", "card_id", "reason"],
 	"shield_applied": ["unit_id", "side", "duration", "reduction"],
 	"shield_expired": ["unit_id", "side"],
 	"signature_telegraph": ["telegraph_id", "unit_id", "side", "move_id", "shape", "center", "origin", "direction", "radius", "length", "width", "windup"],
 	"signature_resolved": ["telegraph_id", "unit_id", "side", "move_id", "hit_ids"],
 	"signature_cancelled": ["telegraph_id", "unit_id", "side", "reason"],
+	# v3
+	"partner_summoned": ["side", "unit_id", "duration"],
+	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
+	"partner_returned": ["side", "unit_id", "reason"],
+	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
+	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
+	"status_expired": ["unit_id", "side", "status"],
+	"skill_used": ["unit_id", "side", "move_id", "kind", "target_id"],
+	"barrel_warning": ["barrel_id", "position", "land_in"],
+	"barrel_landed": ["barrel_id", "position", "hp"],
+	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
+	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
+	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
 }
 const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "fainted", "channeling"]
-const PROJECTILE_END_REASONS := ["unit", "obstacle", "bounds", "range"]
+const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range"]
+# 平滑走位：移动态之间单 tick 方向变化超过此角度视为突变；突变比例与原地抖动窗口比例上限。
+const MOVE_STATES := ["approaching", "retreating", "seeking"]
+const SHARP_TURN_DEG := 25.0
+const SHARP_TURN_MAX_SHARE := 0.005
+const JITTER_WINDOW_TICKS := 30
+const JITTER_MAX_SHARE := 0.02
+const MIN_MOVE_SPEED := 15.0
 
 const MATCH_SECONDS_CAP := 400.0
 
@@ -51,7 +72,7 @@ func _initialize() -> void:
 	_check(not _base.is_empty(), "config loads")
 	_run("fixed_step_and_catchup_cap", _test_fixed_step)
 	_run("config_accessors", _test_config_accessors)
-	_run("arena_geometry", _test_arena_geometry)
+	_run("arena_bounds_only", _test_arena_geometry)
 	_run("faint_auto_swap_and_knockout", _test_faint_flow)
 	_run("time_limit_and_battle_over", _test_time_limit)
 	_run("terrain_damage_multipliers", _test_terrain_damage)
@@ -61,12 +82,12 @@ func _initialize() -> void:
 	_run("velocity_tracks_movement", _test_velocity)
 	_run("projectile_flies_straight", _test_projectile_straight)
 	_run("projectile_dodged_by_lateral_move", _test_projectile_lateral_dodge)
-	_run("projectile_obstacle_bounds_range", _test_projectile_collisions)
+	_run("projectile_barrel_bounds_range", _test_projectile_collisions)
 	_run("projectile_survives_target_swap", _test_projectile_target_swap)
 	_run("projectile_aim_lead", _test_projectile_aim_lead)
 	_run("ai_dodges_some_projectiles", _test_ai_dodge_rate)
 	_run("ai_flees_telegraph_and_caster_still", _test_ai_flees_telegraph)
-	_run("obstacle_not_stuck", _test_obstacle_navigation)
+	_run("smooth_continuous_movement", _test_smooth_movement)
 	_run("determinism", _test_determinism)
 	_run("draw_streams_isolated_from_public", _test_draw_stream_isolation)
 	_run("snapshot_has_no_rng_state", _test_snapshot_no_rng)
@@ -144,6 +165,8 @@ func _validate_event(sim, ev: Dictionary) -> void:
 				_check(false, "projectile_ended hit/reason mismatch")
 			if String(ev.get("reason")) == "unit" and String(ev.get("unit_id", "")) == "":
 				_check(false, "projectile_ended unit hit without unit_id")
+			if String(ev.get("reason")) == "barrel" and String(ev.get("barrel_id", "")) == "":
+				_check(false, "projectile_ended barrel hit without barrel_id")
 		"unit_swapped":
 			if typeof(ev.get("forced")) != TYPE_BOOL:
 				_check(false, "unit_swapped.forced not bool")
@@ -156,6 +179,9 @@ func _validate_event(sim, ev: Dictionary) -> void:
 			if _last_state.get(key, "benched|") == sig:
 				_check(false, "ai_state_changed emitted without change: %s %s" % [key, sig])
 			_last_state[key] = sig
+		"card_played":
+			if typeof(ev.get("auto")) != TYPE_BOOL:
+				_check(false, "card_played.auto not bool")
 		"unit_spawned", "projectile_launched":
 			var pos_field := "position" if type == "unit_spawned" else "from"
 			if typeof(ev.get(pos_field)) != TYPE_VECTOR2:
@@ -201,6 +227,7 @@ func _quiet(d: Dictionary) -> void:
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
 	(res["draw"] as Dictionary)["natural_interval"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
+	(d["barrels"] as Dictionary)["interval"] = 0.0
 
 
 # 把一个单位的远程招式摆到发射前：设好前摇结束状态后调 resolve_attack 发射。
@@ -245,42 +272,46 @@ func _test_config_accessors() -> void:
 	_check(String(cfg.move("thunderbolt").get("kind")) == "signature", "signature move accessor")
 	_check(float(cfg.terrain("water").get("speed_multiplier")) < 1.0, "terrain accessor")
 	_check(int(cfg.card("swap").get("cost")) > 0, "card accessor")
-	_check(cfg.card_kind("swap") == "swap" and cfg.card_kind("terrain_water") == "terrain" and cfg.card_kind("signature") == "signature", "card_kind default and explicit")
+	_check(cfg.card_kind("swap") == "swap" and cfg.card_kind("partner") == "partner" and cfg.card_kind("evolve") == "evolve" and cfg.card_kind("signature") == "signature", "card_kind default")
+	_check(not (_base["cards"] as Dictionary).has("terrain_grass") and not (_base["cards"] as Dictionary).has("terrain_water"), "v3: terrain cards removed")
+	_check(not (_base["arena"] as Dictionary).has("obstacles"), "v3: fixed obstacles removed")
+	_check(int(_base["version"]) == 3, "config version 3")
+	for side in ["player", "opponent"]:
+		_check((_base["teams"][side] as Array).size() == 3, "%s team has 3 creatures" % side)
+	for r in ["ranged", "melee", "tank", "support"]:
+		_check(not cfg.role(r).is_empty(), "role profile %s" % r)
+	for sid in ["atk_up", "def_up", "slow", "regen", "burn", "mark", "taunt"]:
+		_check(not cfg.status_def(sid).is_empty(), "status %s defined" % sid)
 	_check(is_equal_approx(cfg.type_multiplier("water", "fire"), 2.0), "type multiplier")
 	_check(is_equal_approx(cfg.type_multiplier("normal", "fire"), 1.0), "type multiplier default")
 	_check(not _base.has("energy") and not _base.has("commands"), "v1 energy/commands sections removed")
 	var sim = BattleSim.new(cfg, 1)
 	_check(sim.get_card_cost("swap", "player") == int(_base["cards"]["swap"]["cost"]), "cost by def id")
-	_check(sim.get_card_cost("terrain_grass", "player") == int(_base["cards"]["terrain_grass"]["cost"]), "terrain cost")
+	_check(sim.get_card_cost("evolve", "player") == int(_base["cards"]["evolve"]["cost"]), "evolve cost")
 	_check(sim.other_side("player") == "opponent" and sim.other_side("opponent") == "player", "other_side")
 	_check(not sim.is_tactics_enabled("player") and sim.is_tactics_enabled("opponent") == bool(_base["tactics"]["opponent_enabled"]), "default tactics switches")
 	for uid in sim.units:
 		var u = sim.units[uid]
 		_check(u.signature_move_id == String(_base["creatures"][u.creature_id]["signature"]), "%s signature move" % uid)
+		_check(u.role == String(_base["creatures"][u.creature_id]["role"]) and u.evolution_stage == 1, "%s role / stage 1" % uid)
+		_check(u.partner_skill_id == String(_base["creatures"][u.creature_id]["partner_skill"]), "%s partner skill" % uid)
 
 
 func _test_arena_geometry() -> void:
 	var arena := BattleArena.new()
 	arena.setup(_base["arena"])
-	var obs: Rect2 = arena.obstacles[0]
-	var above := Vector2(obs.get_center().x, obs.position.y - 40.0)
-	var below := Vector2(obs.get_center().x, obs.end.y + 40.0)
-	_check(not arena.has_line_of_sight(above, below), "obstacle blocks LOS")
-	_check(arena.has_line_of_sight(Vector2(240, 100), Vector2(240, 500)), "center lane clear")
-	var p := above
-	for i in 60:
-		p = arena.resolve_move(p, p + Vector2(0, 3), 18.0)
-	_check(not arena.is_blocked(p, 18.0), "resolve_move keeps unit outside obstacle")
-	_check(p.y < obs.position.y, "unit stopped above obstacle")
-	var q := Vector2(obs.position.x + 10.0, obs.position.y - 19.0)
-	var q2: Vector2 = arena.resolve_move(q, q + Vector2(3, 3), 18.0)
-	_check(q2.x > q.x and not arena.is_blocked(q2, 18.0), "resolve_move slides along obstacle")
+	_check(not "obstacles" in arena, "arena has no obstacle list")
+	_check(arena.has_line_of_sight(Vector2(20, 20), Vector2(460, 556)), "line of sight always clear")
+	_check(arena.has_line_of_sight(Vector2(240, 100), Vector2(240, 500), 6.0), "line of sight with margin")
+	var p := Vector2(240, 300)
+	var q: Vector2 = arena.resolve_move(p, p + Vector2(3, 3), 18.0)
+	_check(q.is_equal_approx(p + Vector2(3, 3)), "free movement in the middle")
 	var b: Vector2 = arena.resolve_move(Vector2(20, 20), Vector2(-50, -50), 18.0)
 	_check(b.x >= 18.0 and b.y >= 18.0, "resolve_move clamps to bounds")
-	var wp: Vector2 = arena.next_waypoint(above, below, 18.0)
-	_check(wp != below and not arena.is_blocked(wp, 18.0), "waypoint is a free corner")
-	_check(arena.has_line_of_sight(above, wp), "waypoint reachable")
-	_check(arena.is_blocked(obs.get_center(), 1.0), "is_blocked inside obstacle")
+	_check(arena.is_blocked(Vector2(5, 300), 18.0) and not arena.is_blocked(Vector2(240, 300), 18.0), "is_blocked only at bounds")
+	var off: Vector2 = arena.partner_spawn_point("player") - arena.spawn_point("player")
+	var off_o: Vector2 = arena.partner_spawn_point("opponent") - arena.spawn_point("opponent")
+	_check(off.is_equal_approx(Vector2(_base["arena"]["partner_spawn_offset"][0], _base["arena"]["partner_spawn_offset"][1])) and off_o.is_equal_approx(-off), "partner spawn offset (mirrored for opponent)")
 
 
 func _test_faint_flow() -> void:
@@ -297,6 +328,14 @@ func _test_faint_flow() -> void:
 		if not _find(evs, "unit_fainted", {"unit_id": first_id}).is_empty():
 			break
 	_check(_find(evs, "unit_fainted", {"unit_id": first_id}).size() == 1, "unit_fainted emitted")
+	var fi := -1
+	var si := -1
+	for i in evs.size():
+		if String(evs[i]["type"]) == "unit_fainted" and fi < 0:
+			fi = i
+		if String(evs[i]["type"]) == "unit_swapped" and si < 0:
+			si = i
+	_check(fi >= 0 and si > fi, "unit_fainted before forced unit_swapped")
 	_check(sim.units[first_id].state == "fainted" and not sim.units[first_id].is_alive(), "fainted state")
 	var swapped := _find(evs, "unit_swapped", {"side": "opponent", "forced": true})
 	_check(swapped.size() == 1 and String(swapped[0]["out_id"]) == first_id, "forced swap after faint")
@@ -306,13 +345,19 @@ func _test_faint_flow() -> void:
 	_check(_find(evs, "pokeballs_changed", {"side": "opponent", "reason": "card"}).is_empty(), "forced swap costs no pokeballs")
 	_check(int(sim.get_side_state("opponent")["pokeballs"]) >= balls_before, "pokeballs not spent on forced swap")
 	_check(not sim.is_over, "battle continues with bench")
-	_settle(sim, evs)
-	sim.units[second_id].hp = 1
-	for i in 30 * 30:
+	# 三人队伍：剩下两只依次倒地才判负
+	for k in 2:
+		_settle(sim, evs)
+		_check(not sim.is_over, "battle continues while a creature remains (%d)" % k)
+		var cur_id: String = sim.active["opponent"]
+		sim.units[cur_id].hp = 1
+		var atk = sim.get_active_unit("player")
+		sim.apply_hit(atk, sim.units[cur_id], atk.move_ids[0])
+		evs.append_array(_drain(sim))
+		_check(sim.units[cur_id].state == "fainted", "opponent %s fainted" % cur_id)
 		sim.step()
 		evs.append_array(_drain(sim))
-		if sim.is_over:
-			break
+	_check(_find(evs, "unit_fainted", {"side": "opponent"}).size() == 3, "all three opponent creatures fainted")
 	_check(sim.is_over and sim.winner == "player" and sim.end_reason == "knockout", "knockout win")
 	_check(sim.active["opponent"] == "", "no active after wipe")
 	var ended := _find(evs, "battle_ended")
@@ -361,7 +406,11 @@ func _test_terrain_damage() -> void:
 		b.set_terrain(terrain_id, "player")
 		_drain(a)
 		_drain(b)
-		var atk_a = a.units["%s_1" % atk_side] if move_id == "water_gun" or move_id == "razor_leaf" else a.units["%s_0" % atk_side]
+		var atk_a = null
+		for uid in a.teams[atk_side]:
+			if a.units[uid].move_ids.has(move_id):
+				atk_a = a.units[uid]
+				break
 		var atk_b = b.units[atk_a.id]
 		var tgt_a = a.get_active_unit(a.other_side(atk_side))
 		var tgt_b = b.get_active_unit(b.other_side(atk_side))
@@ -417,17 +466,20 @@ func _test_grass_heal() -> void:
 		for side in ["player", "opponent"]:
 			var u = s.get_active_unit(side)
 			u.hp = u.max_hp / 2
+			u.speed = 0.0     # 远离且不动：不会互相打到
+
 	b.set_terrain("grass", "player")
 	_drain(a)
 	_drain(b)
 	var evs_a: Array = []
 	var evs_b: Array = []
-	_step_seconds(a, 1.0, evs_a)
-	_step_seconds(b, 1.0, evs_b)
+	var secs := 3.0
+	_step_seconds(a, secs, evs_a)
+	_step_seconds(b, secs, evs_b)
 	for side in ["player", "opponent"]:
 		var ua = a.get_active_unit(side)
 		var ub = b.get_active_unit(side)
-		var expected: int = int(floor(float(ub.max_hp) * float(_base["terrains"]["grass"]["heal_per_second_pct"]) * 1.0))
+		var expected: int = int(floor(float(ub.max_hp) * float(_base["terrains"]["grass"]["heal_per_second_pct"]) * secs))
 		_check(ua.hp == ua.max_hp / 2, "%s no heal in neutral" % side)
 		_check(ub.hp >= ub.max_hp / 2 + maxi(1, expected - 1), "%s heals on grass (%d -> %d)" % [side, ub.max_hp / 2, ub.hp])
 		_check(not _find(evs_b, "heal", {"unit_id": ub.id}).is_empty(), "%s heal event" % side)
@@ -528,14 +580,16 @@ func _test_projectile_lateral_dodge() -> void:
 
 
 func _test_projectile_collisions() -> void:
-	# 障碍：目标在障碍正后方，投射物撞障碍消失
+	# 木桶：目标在落地木桶正后方，投射物撞木桶结束并对木桶造成伤害（不伤目标）
 	var sim = _new_sim(6, _quiet)
 	_settle(sim)
-	var obs: Rect2 = sim.arena.obstacles[0]
 	var p = sim.get_active_unit("player")
 	var o = sim.get_active_unit("opponent")
-	p.position = Vector2(obs.get_center().x, obs.end.y + 60.0)
-	o.position = Vector2(obs.get_center().x, obs.position.y - 40.0)
+	p.position = Vector2(240, 420)
+	o.position = Vector2(240, 220)
+	var bpos := Vector2(240, 320)
+	sim.barrels.append({"id": "barrel_99", "position": bpos, "hp": 40, "max_hp": 40, "state": "landed", "time_left": 0.0})
+	var draw_before: float = float(sim.get_side_state("player")["draw_progress"])
 	_fire(sim, p, o)
 	var evs: Array = []
 	for i in 60:
@@ -544,10 +598,31 @@ func _test_projectile_collisions() -> void:
 		if sim.projectiles.is_empty():
 			break
 	var ended := _find(evs, "projectile_ended")
-	if _check(ended.size() == 1 and String(ended[0]["reason"]) == "obstacle", "projectile stopped by obstacle"):
+	if _check(ended.size() == 1 and String(ended[0]["reason"]) == "barrel" and String(ended[0]["barrel_id"]) == "barrel_99", "projectile stopped by barrel"):
 		var pos: Vector2 = ended[0]["position"]
-		_check(absf(pos.y - obs.end.y) < 1.0, "ends at obstacle edge (%s)" % pos)
-	_check(_find(evs, "damage").is_empty(), "no damage through obstacle")
+		_check(absf(pos.distance_to(bpos) - sim.barrel_radius()) < 1.0, "ends at barrel edge (%s)" % pos)
+		_check(not bool(ended[0]["hit"]), "barrel hit is not a unit hit")
+	_check(_find(evs, "damage").is_empty(), "no unit damage through barrel")
+	_check(_find(evs, "barrel_damaged", {"barrel_id": "barrel_99", "side": "player", "source_id": p.id}).size() == 1, "barrel damaged by projectile")
+	_check(is_equal_approx(float(sim.get_side_state("player")["draw_progress"]), draw_before), "barrel damage gives no draw progress")
+	# 预警中的木桶不挡投射物
+	var simw = _new_sim(6, _quiet)
+	_settle(simw)
+	p = simw.get_active_unit("player")
+	o = simw.get_active_unit("opponent")
+	p.position = Vector2(240, 420)
+	o.position = Vector2(240, 220)
+	o.speed = 0.0
+	simw.barrels.append({"id": "barrel_98", "position": bpos, "hp": 40, "max_hp": 40, "state": "warning", "time_left": 5.0})
+	_fire(simw, p, o)
+	evs.clear()
+	for i in 60:
+		simw._update_projectiles()
+		evs.append_array(_drain(simw))
+		if simw.projectiles.is_empty():
+			break
+	ended = _find(evs, "projectile_ended")
+	_check(ended.size() == 1 and String(ended[0]["reason"]) == "unit", "warning barrel does not block projectiles")
 	# 射程：目标被拉远后飞到 range × max_travel_factor 消失
 	var sim2 = _new_sim(6, _quiet)
 	_settle(sim2)
@@ -698,32 +773,62 @@ func _test_ai_flees_telegraph() -> void:
 	_check(o.state != "channeling", "caster leaves channeling after resolve")
 
 
-func _test_obstacle_navigation() -> void:
-	var sim = _new_sim(6, _quiet)
-	_settle(sim)
-	var obs: Rect2 = sim.arena.obstacles[0]
-	var p = sim.get_active_unit("player")
-	var o = sim.get_active_unit("opponent")
-	p.position = Vector2(obs.get_center().x, obs.end.y + p.radius + 4.0)
-	o.position = Vector2(obs.get_center().x, obs.position.y - o.radius - 4.0)
-	_check(not sim.arena.has_line_of_sight(p.position, o.position), "setup: no LOS")
-	var evs: Array = []
-	var first_damage := -1.0
-	for i in 30 * 8:
-		sim.step()
-		var batch := _drain(sim)
-		evs.append_array(batch)
-		for side in ["player", "opponent"]:
-			var u = sim.get_active_unit(side)
-			if u != null and sim.arena.is_blocked(u.position, u.radius - 0.05):
-				_check(false, "%s inside obstacle at %s" % [u.id, u.position])
-		if first_damage < 0.0 and not _find(batch, "damage").is_empty():
-			first_damage = sim.elapsed
-		if sim.is_over:
-			break
-	_check(first_damage > 0.0, "units find a way around obstacle and land a hit")
-	for ev in _find(evs, "projectile_launched"):
-		_check(sim.arena.has_line_of_sight(ev["from"], ev["to"]), "projectile launched only with LOS")
+# 无障碍后的连续走位：统计每个在场单位相邻两 tick 的位移方向变化。
+# - 移动态（approaching / retreating / seeking）之间、两 tick 速度都不低时，方向突变（> SHARP_TURN_DEG）比例极低；
+#   出手、施法、闪避起步等决策时刻会先停下（速度≈0），不计入。
+# - 原地抖动：1 秒窗口内路程不小但净位移极小（来回抖）的窗口比例极低。
+# - 单位只受地图边界约束，不会长期贴边原地不动地"推墙"。
+func _test_smooth_movement() -> void:
+	var pairs := 0
+	var sharp := 0
+	var windows := 0
+	var jitter := 0
+	var wall_push := 0
+	var moving_ticks := 0
+	for s in [1, 2, 3, 4]:
+		var sim = _new_sim(s, Callable(), true)
+		sim.set_tactics_enabled("player", true)
+		var prev := {}
+		var trail := {}
+		while not sim.is_over and sim.elapsed < 90.0:
+			sim.step()
+			_drain(sim)
+			for u in sim.all_on_field_units():
+				var pv = prev.get(u.id)
+				var moving_now: bool = MOVE_STATES.has(u.state) and u.velocity.length() > MIN_MOVE_SPEED
+				if moving_now:
+					moving_ticks += 1
+					if sim.arena.is_blocked(u.position, u.radius + 0.5) and u.velocity.length() < u.speed * 0.2:
+						wall_push += 1
+				if pv != null and moving_now and MOVE_STATES.has(String(pv[1])) and (pv[0] as Vector2).length() > MIN_MOVE_SPEED:
+					pairs += 1
+					if rad_to_deg(absf((pv[0] as Vector2).angle_to(u.velocity))) > SHARP_TURN_DEG:
+						sharp += 1
+				prev[u.id] = [u.velocity, u.state]
+				var tr: Array = trail.get(u.id, [])
+				tr.append(u.position)
+				if tr.size() > JITTER_WINDOW_TICKS:
+					tr.pop_front()
+				trail[u.id] = tr
+				if tr.size() == JITTER_WINDOW_TICKS and sim.tick % (JITTER_WINDOW_TICKS / 2) == 0:
+					var path := 0.0
+					for i in range(1, tr.size()):
+						path += (tr[i] as Vector2).distance_to(tr[i - 1])
+					windows += 1
+					if path > 30.0 and (tr[-1] as Vector2).distance_to(tr[0]) < path * 0.15:
+						jitter += 1
+			for uid in prev.keys():
+				if not sim.units[uid].is_on_field():
+					prev.erase(uid)
+					trail.erase(uid)
+	var sharp_share: float = float(sharp) / float(maxi(1, pairs))
+	var jitter_share: float = float(jitter) / float(maxi(1, windows))
+	print("  movement: %d tick pairs, sharp turns %d (%.3f%%), jitter windows %d/%d (%.2f%%), wall-push ticks %d/%d" % [
+		pairs, sharp, 100.0 * sharp_share, jitter, windows, 100.0 * jitter_share, wall_push, moving_ticks])
+	_check(pairs > 5000, "enough moving samples (%d)" % pairs)
+	_check(sharp_share <= SHARP_TURN_MAX_SHARE, "sharp turns outside decision moments %.3f%% <= %.1f%%" % [100.0 * sharp_share, 100.0 * SHARP_TURN_MAX_SHARE])
+	_check(jitter_share <= JITTER_MAX_SHARE, "in-place jitter windows %.2f%% <= %.0f%%" % [100.0 * jitter_share, 100.0 * JITTER_MAX_SHARE])
+	_check(wall_push <= moving_ticks / 200, "units rarely push against the boundary (%d)" % wall_push)
 
 
 func _play(rng_seed: int, both_tactics: bool, draw_seeds: Dictionary = {}) -> Dictionary:
@@ -734,11 +839,13 @@ func _play(rng_seed: int, both_tactics: bool, draw_seeds: Dictionary = {}) -> Di
 		sim.step()
 		for ev in _drain(sim):
 			log.append(var_to_str(ev))
-		var p = sim.get_active_unit("player")
-		var o = sim.get_active_unit("opponent")
-		if p != null and o != null and p.is_on_field() and o.is_on_field():
-			if p.position.distance_to(o.position) < p.radius + o.radius - 2.0:
-				_check(false, "seed %d: units overlap at t=%.2f" % [rng_seed, sim.elapsed])
+		var field: Array = sim.all_on_field_units()
+		for i in field.size():
+			for j in range(i + 1, field.size()):
+				var p = field[i]
+				var o = field[j]
+				if p.position.distance_to(o.position) < p.radius + o.radius - 2.0:
+					_check(false, "seed %d: %s/%s overlap at t=%.2f" % [rng_seed, p.id, o.id, sim.elapsed])
 	var final := []
 	for uid in sim.units:
 		var u = sim.units[uid]
@@ -836,8 +943,12 @@ func _test_draw_stream_isolation() -> void:
 
 
 # 双方战术关闭（不出牌），跑 90 秒，记录公开量与双方抽牌。
+# HP 放大到不会倒地：v3 的废牌回收（队员全倒 → 换人 / 伙伴牌回收并返还抽牌进度）会让"手牌张数"这一公开量
+# 依赖手牌内容，属于设计上公开的后果；这里排除它，只验证随机流本身的隔离。
 func _run_public_trace(rng_seed: int, draw_seeds: Dictionary) -> Dictionary:
-	var sim = BattleSim.new(_cfg(), rng_seed, draw_seeds)
+	var sim = BattleSim.new(_cfg(func(d: Dictionary) -> void:
+		for cid in d["creatures"]:
+			(d["creatures"][cid] as Dictionary)["max_hp"] = int(d["creatures"][cid]["max_hp"]) * 20), rng_seed, draw_seeds)
 	sim.set_tactics_enabled("player", false)
 	sim.set_tactics_enabled("opponent", false)
 	var out := {"damage": [], "motion": [], "player_view": [], "opponent_view": [], "public_events": [],
@@ -850,8 +961,8 @@ func _run_public_trace(rng_seed: int, draw_seeds: Dictionary) -> Dictionary:
 				(out[String(e["side"]) + "_draws"] as Array).append(String((e["card"] as Dictionary)["def_id"]))
 			if type == "card_drawn" or type == "signature_ready":
 				e.erase("card")
-			if type == "card_played" or type == "card_rejected":
-				_check(false, "no card should be played in public trace")
+			if type == "card_played" or type == "card_rejected" or type == "card_recycled":
+				_check(false, "no card should be played or recycled in public trace")
 			if type == "damage":
 				(out["damage"] as Array).append("%d:%s>%s:%d" % [int(e["tick"]), e["source_id"], e["target_id"], int(e["amount"])])
 			(out["public_events"] as Array).append(var_to_str(e))

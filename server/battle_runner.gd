@@ -9,6 +9,8 @@ const SIDES: Array[String] = ["player", "opponent"]
 const PRIVATE_CARD_EVENTS: Array[String] = ["card_drawn", "signature_ready"]
 # 只发给出牌方的事件
 const OWNER_ONLY_EVENTS: Array[String] = ["card_rejected"]
+# 对方只能知道"回收了一张牌"，不能知道是哪张（v3）
+const PRIVATE_RECYCLE_FIELDS: Array[String] = ["card_id", "def_id", "reason"]   # reason 能推出牌的种类（评审 B1）
 # 单次 advance 的最大真实时间（服务器卡顿后不一次性追太多；sim 自身也限制追帧步数）
 const MAX_ADVANCE := 0.5
 
@@ -115,7 +117,8 @@ func try_play(side: String, card_id: String, target: Dictionary) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
-# 按观察方过滤事件：对方的 card_drawn / signature_ready 删 card；card_rejected 只给出牌方。
+# 按观察方过滤事件：对方的 card_drawn / signature_ready 删 card；card_recycled 删 card_id / def_id / reason；
+# card_rejected 只给出牌方。
 # 返回深拷贝，不修改原事件。
 static func filter_events(events: Array, viewer_side: String) -> Array:
 	var out: Array = []
@@ -130,6 +133,9 @@ static func filter_events(events: Array, viewer_side: String) -> Array:
 		var copy: Dictionary = e.duplicate(true)
 		if PRIVATE_CARD_EVENTS.has(type) and owner != viewer_side:
 			copy.erase("card")
+		if type == "card_recycled" and owner != viewer_side:
+			for f in PRIVATE_RECYCLE_FIELDS:
+				copy.erase(f)
 		out.append(copy)
 	return out
 

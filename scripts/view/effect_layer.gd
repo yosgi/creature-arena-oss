@@ -1,7 +1,8 @@
 extends Node2D
 
 # 一次性特效层（显示坐标，见 arena_view）：近战粒子贴图、命中/出入场圆环、火花、全场地形波纹，
-# v2 增加绝招结算（圆形落雷 / 直线光束，使用 moves.*.vfx 序列帧放大）、取消碎裂、序列帧单次播放。
+# v2 增加绝招结算（圆形落雷 / 直线光束，使用 moves.*.vfx 序列帧放大）、取消碎裂、序列帧单次播放；
+# v3 增加木桶碎片（DEBRIS）、进化光柱（PILLARS）、突进残影（STREAK）、治疗十字（PLUS）、护盾罩（DOME）、齐射扇形（FAN）。
 # 粒子源图是 512×512 静态图，首次使用时缩到 128×128 并缓存，避免无 mipmap 的大比例缩小闪烁。
 # pixel = true 的实例用最近邻过滤（像素序列帧放大不糊），arena_view 用它承载绝招与护盾特效。
 # 特效条目存在数组中逐帧推进，结束后原地交换删除；无特效时不重绘。
@@ -10,7 +11,7 @@ const PARTICLE_CACHE_SIZE := 128
 const MAX_EFFECTS := 64
 const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 的横条按"高 = 帧宽"切；更高的图按 64 网格切
 
-enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES }
+enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN }
 
 var arena_rect := Rect2(0, 0, 480, 576)
 var pixel := false
@@ -144,6 +145,44 @@ func spawn_field_wave(origin: Vector2, color: Color, life: float = 0.9) -> void:
 	_push({"kind": Kind.FIELD_WAVE, "pos": origin, "color": color, "life": life, "t": 0.0})
 
 
+# 木桶碎片：木板块向外上抛、受重力下落、旋转淡出
+func spawn_debris(pos: Vector2, color: Color, count: int = 10, life: float = 0.75) -> void:
+	_push({"kind": Kind.DEBRIS, "pos": pos, "color": color, "n": count, "life": life, "t": 0.0, "seed": randi() % 997})
+
+
+# 进化：数道光柱自脚下升起 + 上升光点
+func spawn_pillars(pos: Vector2, color: Color, life: float = 1.0) -> void:
+	_push({"kind": Kind.PILLARS, "pos": pos, "color": color, "life": life, "t": 0.0, "seed": randi() % 997})
+
+
+# 突进：起点到终点的粗拖尾 + 等距残影圈
+func spawn_streak(from: Vector2, to: Vector2, color: Color, life: float = 0.45) -> void:
+	_push({"kind": Kind.STREAK, "pos": from, "to": to, "color": color, "life": life, "t": 0.0})
+
+
+# 治疗：绿色十字在目标周围上升淡出
+func spawn_plus(pos: Vector2, color: Color, count: int = 6, life: float = 0.9) -> void:
+	_push({"kind": Kind.PLUS, "pos": pos, "color": color, "n": count, "life": life, "t": 0.0, "seed": randi() % 997})
+
+
+# 护盾罩：六边形罩展开后保持并淡出
+func spawn_dome(pos: Vector2, radius: float, color: Color, life: float = 0.8) -> void:
+	_push({"kind": Kind.DOME, "pos": pos, "radius": radius, "color": color, "life": life, "t": 0.0})
+
+
+# 齐射：从 pos 沿 dir 展开 count 条扇形射线
+func spawn_fan(pos: Vector2, dir: Vector2, spread_rad: float, count: int, length: float, color: Color, life: float = 0.4) -> void:
+	_push({"kind": Kind.FAN, "pos": pos, "dir": dir.normalized() if dir.length_squared() > 0.0001 else Vector2.UP, "spread": spread_rad,
+		"n": maxi(1, count), "length": length, "color": color, "life": life, "t": 0.0})
+
+
+func has_kind(kind: int) -> bool:
+	for e in _effects:
+		if int(e["kind"]) == kind:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	if _effects.is_empty():
 		if _had_effects:
@@ -215,6 +254,18 @@ func _draw() -> void:
 				var idx: int = mini(int(p * float(regions.size())), regions.size() - 1)
 				var sz: float = float(e["size"])
 				draw_texture_rect_region(fr["tex"], Rect2(pos - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), regions[idx], Color(1, 1, 1, 1.0 - p * p))
+			Kind.DEBRIS:
+				_draw_debris(e, p)
+			Kind.PILLARS:
+				_draw_pillars(e, p)
+			Kind.STREAK:
+				_draw_streak(e, p)
+			Kind.PLUS:
+				_draw_plus(e, p)
+			Kind.DOME:
+				_draw_dome(e, p)
+			Kind.FAN:
+				_draw_fan(e, p)
 
 
 func _frame_at(frames: Dictionary, t: float, fps: float) -> int:
@@ -347,3 +398,105 @@ func _draw_field_wave(origin: Vector2, color: Color, p: float) -> void:
 			pt.y = clampf(pt.y, arena_rect.position.y + 3.0, arena_rect.end.y - 3.0)
 			_wave_points[k] = pt
 		draw_polyline(_wave_points, Color(color.lightened(0.35), a * (0.9 - 0.4 * float(ring))), 6.0 - float(ring) * 2.0, true)
+
+
+func _draw_debris(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = int(e["n"])
+	var sd: int = int(e["seed"])
+	var a := 1.0 if p < 0.6 else 1.0 - (p - 0.6) / 0.4
+	var t: float = float(e["t"])
+	for k in n:
+		var ang := TAU * float(k) / float(n) + float((sd + k * 29) % 40) * 0.03
+		var spd := 70.0 + float((sd + k * 13) % 50)
+		var off := Vector2(cos(ang) * spd * t, sin(ang) * spd * 0.5 * t - 150.0 * t + 380.0 * t * t)
+		var q := c + off
+		var rot := float(k % 2 * 2 - 1) * t * 9.0
+		var hw := 5.0 + float(k % 3)
+		var hh := 2.5
+		var ax := Vector2(cos(rot), sin(rot))
+		var ay := Vector2(-ax.y, ax.x)
+		var poly := PackedVector2Array([q - ax * hw - ay * hh, q + ax * hw - ay * hh, q + ax * hw + ay * hh, q - ax * hw + ay * hh])
+		draw_colored_polygon(poly, Color(col.darkened(0.15 * float(k % 3)), a))
+	if p < 0.35:
+		var k2 := 1.0 - p / 0.35
+		draw_circle(c, 26.0 * (1.0 - k2 * 0.5), Color(1, 0.95, 0.8, 0.45 * k2))
+
+
+func _draw_pillars(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var sd: int = int(e["seed"])
+	var a: float = sin(p * PI)
+	for k in 3:
+		var x := c.x + (float(k) - 1.0) * 18.0
+		var h := 140.0 * minf(1.0, p * 2.5) * (1.0 if k == 1 else 0.75)
+		var w := (14.0 if k == 1 else 8.0) * (1.0 - p * 0.4)
+		draw_rect(Rect2(x - w * 0.5, c.y - h, w, h), Color(col, 0.35 * a))
+		draw_rect(Rect2(x - w * 0.18, c.y - h, w * 0.36, h), Color(1, 1, 1, 0.6 * a))
+	for k in 10:
+		var ph := fmod(p * 1.6 + float((sd + k * 17) % 100) / 100.0, 1.0)
+		var x2 := c.x + float(((sd + k * 23) % 60) - 30)
+		var y2 := c.y - ph * 120.0
+		draw_circle(Vector2(x2, y2), 2.5, Color(col.lightened(0.5), (1.0 - ph) * a))
+
+
+func _draw_streak(e: Dictionary, p: float) -> void:
+	var a0: Vector2 = e["pos"]
+	var b0: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var a := 1.0 - p
+	draw_line(a0, b0, Color(col, 0.35 * a), 22.0 * (1.0 - p * 0.5))
+	draw_line(a0, b0, Color(1, 1, 1, 0.6 * a), 6.0 * (1.0 - p * 0.5))
+	for k in 4:
+		var q := a0.lerp(b0, float(k + 1) / 5.0)
+		draw_arc(q, 14.0 + 6.0 * p, 0.0, TAU, 20, Color(col, a * (0.3 + 0.15 * float(k))), 3.0, true)
+
+
+func _draw_plus(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = int(e["n"])
+	var sd: int = int(e["seed"])
+	for k in n:
+		var ph := clampf(p * 1.3 - float(k) * 0.05, 0.0, 1.0)
+		if ph <= 0.0:
+			continue
+		var x := c.x + float(((sd + k * 31) % 50) - 25)
+		var y := c.y - ph * 60.0 + float((sd + k * 7) % 12)
+		var s := 5.0
+		var cc := Color(col, 1.0 - ph)
+		draw_line(Vector2(x - s, y), Vector2(x + s, y), cc, 3.0)
+		draw_line(Vector2(x, y - s), Vector2(x, y + s), cc, 3.0)
+
+
+func _draw_dome(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var r: float = float(e["radius"]) * (0.6 + 0.4 * minf(1.0, p * 4.0))
+	var a := 1.0 if p < 0.6 else 1.0 - (p - 0.6) / 0.4
+	var pts := PackedVector2Array()
+	for k in 7:
+		var ang := TAU * float(k) / 6.0 + PI / 6.0
+		pts.append(c + Vector2(cos(ang), sin(ang)) * r)
+	draw_colored_polygon(pts.slice(0, 6), Color(col, 0.18 * a))
+	draw_polyline(pts, Color(col.lightened(0.3), 0.9 * a), 4.0, true)
+	for k in 6:
+		draw_line(c, pts[k], Color(col, 0.25 * a), 2.0)
+
+
+func _draw_fan(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var d: Vector2 = e["dir"]
+	var n: int = int(e["n"])
+	var spread: float = float(e["spread"])
+	var length: float = float(e["length"]) * minf(1.0, p * 3.0)
+	var a := 1.0 - p
+	for k in n:
+		var ang := (float(k) - float(n - 1) * 0.5) * (spread / maxf(1.0, float(n - 1)))
+		var dir := d.rotated(ang)
+		draw_line(c + dir * 12.0, c + dir * length, Color(col, 0.7 * a), 4.0)
+		draw_circle(c + dir * length, 4.0, Color(1, 1, 1, a))
+	draw_arc(c, 20.0 + 20.0 * p, 0.0, TAU, 24, Color(col, a), 3.0, true)
