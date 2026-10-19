@@ -18,6 +18,10 @@ const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
+const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 
 const TOKEN := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -201,6 +205,8 @@ class MockHud extends Control:
 	signal restart_requested()
 	signal exit_requested()
 	signal layout_changed(field_rect: Rect2)
+	signal ui_sound(ui_id: String)
+	signal settings_requested()
 	var setups: Array = []
 	var events: Array = []
 	var banner := ""
@@ -241,6 +247,8 @@ func _check(cond: bool, label: String) -> void:
 
 func _initialize() -> void:
 	OS.add_logger(logger)
+	# 断言按英文词表比较；语言切换另有 test_app_settings.gd 覆盖
+	Loc.set_locale("en")
 	_run.call_deferred()
 
 
@@ -257,6 +265,12 @@ func _run() -> void:
 	await _test_battle_screen()
 	await _test_room_screen()
 	await _test_menu_screen()
+	await _test_battle_screen_v3_signals()
+	await _test_remote_resync_no_sfx_replay()
+	await _test_language_switch_keeps_session()
+	_test_remote_mirror_v3_snapshot()
+	# 音频服务器在混音线程里回收已停止的播放实例：留一点时间，避免退出时报资源仍在使用
+	await create_timer(0.2).timeout
 	_finish()
 
 
@@ -405,7 +419,7 @@ func _test_remote_create_flow() -> void:
 	_check(_cur().sent_of_type("rematch").size() == 1, "rematch intent sent")
 	_cur().push({"t": "room", "room": _room("finished", {"rematch": {"host": true, "guest": false}})})
 	remote.update(0.016)
-	_check(remote.get_banner() == "WAITING FOR RIVAL TO ACCEPT REMATCH", "rematch vote banner")
+	_check(remote.get_banner() == Loc.t("banner.waiting_rematch") and remote.get_banner_key() == "banner.waiting_rematch", "rematch vote banner")
 	var replaced := [0]
 	remote.sim_changed.connect(func() -> void: replaced[0] += 1)
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
@@ -459,22 +473,22 @@ func _test_remote_guest_battle() -> void:
 	# 对方断线：横幅带宽限倒计时
 	_cur().push({"t": "paused", "seat": "host", "grace_left": 30.0})
 	remote.update(0.016)
-	_check(remote.get_banner() == "OPPONENT DISCONNECTED 30S", "opponent disconnect banner with grace (%s)" % remote.get_banner())
+	_check(remote.get_banner() == Loc.t("banner.opponent_disconnected_grace", {"seconds": 30}) and remote.get_banner().contains("30"), "opponent disconnect banner with grace (%s)" % remote.get_banner())
 	remote.update(5.0)
-	_check(remote.get_banner() == "OPPONENT DISCONNECTED 25S", "grace counts down (%s)" % remote.get_banner())
+	_check(remote.get_banner() == Loc.t("banner.opponent_disconnected_grace", {"seconds": 25}), "grace counts down (%s)" % remote.get_banner())
 	_cur().push({"t": "resumed"})
 	remote.update(0.016)
 	_check(remote.get_banner() == "", "resumed clears banner")
 	# 自己断线：RECONNECTING
 	_cur().ready_state = 3
 	remote.update(0.016)
-	_check(remote.get_banner() == "RECONNECTING...", "own disconnect -> RECONNECTING banner")
+	_check(remote.get_banner_key() == "banner.reconnecting" and remote.get_banner() == Loc.t("banner.reconnecting"), "own disconnect -> RECONNECTING banner")
 	remote.play_card("opponent_c6", {})
 	var local_evs: Array = remote.drain_events()
 	_check(local_evs.size() == 1 and str(local_evs[0]["reason"]) == "disconnected", "play while offline rejected locally")
 	remote.update(1.0)
 	_welcome(remote, "guest", _room("playing"), 2)
-	_check(remote.get_banner() == "SYNCING...", "waiting for resync snapshot")
+	_check(remote.get_banner_key() == "banner.syncing", "waiting for resync snapshot")
 	# 服务端在重连时补发 start + snapshot：同一局，不重建镜像
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
 	_cur().push({"t": "snapshot", "tick": 90, "state": {"tick": 90}})
@@ -556,7 +570,7 @@ func _test_battle_screen() -> void:
 	_check(view.events.size() == 1 and hud.events.size() == 1, "events dispatched to view and hud")
 	_cur().push({"t": "paused", "seat": "host", "grace_left": 12.0})
 	remote.update(0.016)
-	_check(hud.banner == "OPPONENT DISCONNECTED 12S", "banner forwarded to hud (%s)" % hud.banner)
+	_check(hud.banner == Loc.t("banner.opponent_disconnected_grace", {"seconds": 12}), "banner forwarded to hud (%s)" % hud.banner)
 	hud.restart_requested.emit()
 	_check(_cur().sent_of_type("rematch").size() == 1, "HUD restart -> rematch vote")
 	hud.exit_requested.emit()
@@ -615,22 +629,22 @@ func _test_room_screen() -> void:
 	room_screen.setup(remote2, bridge2)
 	root.add_child(room_screen)
 	remote2.start_create()
-	_check(room_screen.busy_box.visible and room_screen.status_label.text == "CREATING ROOM...", "busy view while connecting")
+	_check(room_screen.busy_box.visible and room_screen.status_label.text == Loc.t("room.busy", {"action": Loc.t("room.busy.creating")}), "busy view while connecting")
 	_welcome(remote2, "host", _room("waiting_for_guest"))
-	_check(room_screen.lobby_box.visible and room_screen.status_label.text == "WAITING FOR YOUR FRIEND", "waiting page status")
+	_check(room_screen.lobby_box.visible and room_screen.status_label.text == Loc.t("room.state.waiting"), "waiting page status")
 	_check(room_screen.invite_panel.visible and room_screen.link_label.text == "https://arena.test/join/" + TOKEN, "invite link shown")
 	_check(not room_screen.ready_button.visible, "no READY before guest joins")
 	var guest_status: Label = room_screen.seat_rows["guest"]["status"]
-	_check(guest_status.text == "EMPTY", "guest seat empty")
+	_check(guest_status.text == Loc.t("room.seat.empty"), "guest seat empty")
 	room_screen.copy_button.pressed.emit()
-	_check(bridge2.copied == ["https://arena.test/join/" + TOKEN] and room_screen.copy_result_label.text == "LINK COPIED", "COPY LINK shows result")
+	_check(bridge2.copied == ["https://arena.test/join/" + TOKEN] and room_screen.copy_result_label.text == Loc.t("room.link_copied"), "COPY LINK shows result")
 	room_screen.share_button.pressed.emit()
-	_check(room_screen.copy_result_label.text == "SHARE CANCELLED", "SHARE shows result")
+	_check(room_screen.copy_result_label.text == Loc.t("room.share_cancelled"), "SHARE shows result")
 	var joined := _room("both_joined")
 	(joined["seats"] as Dictionary)["guest"]["ready"] = true
 	_cur().push({"t": "room", "room": joined})
 	remote2.update(0.016)
-	_check(guest_status.text == "READY" and room_screen.ready_button.visible and room_screen.ready_button.text == "READY", "guest ready shown, READY button available")
+	_check(guest_status.text == Loc.t("room.seat.ready") and room_screen.ready_button.visible and room_screen.ready_button.text == Loc.t("room.ready"), "guest ready shown, READY button available")
 	await process_frame
 	var col: Control = room_screen.status_label.get_parent()
 	_check(col.size.y <= 1280.0 and col.size.x <= 720.0, "lobby fits the 720x1280 portrait base (%s)" % col.size)
@@ -643,10 +657,10 @@ func _test_room_screen() -> void:
 	_cur().push({"t": "room", "room": both})
 	remote2.update(0.016)
 	_check(room_screen.countdown_label.visible and room_screen.countdown_label.text == "3", "countdown shown")
-	_check(room_screen.ready_button.text == "CANCEL READY" and not room_screen.invite_panel.visible, "cancel ready offered, invite hidden during countdown")
+	_check(room_screen.ready_button.text == Loc.t("room.cancel_ready") and not room_screen.invite_panel.visible, "cancel ready offered, invite hidden during countdown")
 	_cur().ready_state = 3
 	remote2.update(0.016)
-	_check(room_screen.status_label.text == "RECONNECTING..." and room_screen.ready_button.disabled, "lobby shows RECONNECTING when offline")
+	_check(room_screen.status_label.text == Loc.t("room.state.offline") and room_screen.ready_button.disabled, "lobby shows RECONNECTING when offline")
 	room_screen.leave_button.pressed.emit()
 	_check(remote2.phase == "ended" and api2.calls.has(["leave", "r5"]), "LEAVE leaves the room")
 	room_screen.queue_free()
@@ -786,8 +800,8 @@ func _test_remote_session_replaced() -> void:
 	_check(not AppSettings.load_credentials(other_tab).is_empty(), "other tab's credentials untouched")
 	remote.update(60.0)
 	_check(transports.size() == 1, "no reconnect after replaced")
-	_check(screen.error_box.visible and screen.error_title_label.text == "OPENED IN ANOTHER TAB", "error page shows OPENED IN ANOTHER TAB (%s)" % screen.error_title_label.text)
-	_check(screen.menu_button.text == "BACK TO MENU", "error page offers BACK TO MENU")
+	_check(screen.error_box.visible and screen.error_title_label.text == Loc.t("error.session_replaced.title"), "error page shows OPENED IN ANOTHER TAB (%s)" % screen.error_title_label.text)
+	_check(screen.menu_button.text == Loc.t("error_page.back_to_menu"), "error page offers BACK TO MENU")
 	var menu := [0]
 	screen.menu_requested.connect(func() -> void: menu[0] += 1)
 	screen.menu_button.pressed.emit()
@@ -806,3 +820,178 @@ func _test_remote_session_replaced() -> void:
 	_check(_cur().sent_of_type("leave").is_empty(), "no WS leave for a seat owned by another tab")
 	screen.queue_free()
 	await process_frame
+
+
+# ---------------------------------------------------------------- v3：HUD 新信号、音效、语言切换
+
+func _new_sfx() -> Node:
+	var sfx = SfxPlayer.new()
+	sfx.unlocked = true
+	root.add_child(sfx)
+	return sfx
+
+
+# HUD ui_sound → 播放层；settings_requested → 战斗屏转发（由 app_main 弹设置层）；战斗事件 → play_event
+func _test_battle_screen_v3_signals() -> void:
+	var solo = SoloSession.new({}, func(_cfg, _seed: int) -> RefCounted: return MockSim.new())
+	solo.start()
+	var sfx = _new_sfx()
+	var screen = BattleScreen.new()
+	var view := MockView.new()
+	var hud := MockHud.new()
+	screen.view_factory = func() -> Node: return view
+	screen.hud_factory = func() -> Control: return hud
+	screen.sfx = sfx
+	root.add_child(screen)
+	screen.setup(solo, null)
+	var asked := [0]
+	screen.settings_requested.connect(func() -> void: asked[0] += 1)
+	hud.settings_requested.emit()
+	_check(asked[0] == 1, "HUD settings_requested -> battle screen settings_requested")
+	hud.ui_sound.emit("card_pick")
+	_check(sfx.history.size() == 1 and str(sfx.history[0][0]) == "card_pick", "HUD ui_sound -> sfx.play_ui (%s)" % [sfx.history])
+	# 单人出牌产生 card_played（MockSim）→ 同帧分发并播放出牌音
+	hud.card_play_requested.emit("player_c1", {})
+	_check(str(sfx.history[-1][0]) == "card_play", "dispatched card_played plays card_play (%s)" % [sfx.history])
+	_check(hud.events.size() >= 1 and str(hud.events[-1].get("type", "")) == "card_played", "event still dispatched to HUD")
+	screen.queue_free()
+	sfx.queue_free()
+	await process_frame
+
+
+# 断线重连：同步快照前的 events 被丢弃（不转发、不发声）；快照后迟到的旧事件只更新画面不补播声音
+func _test_remote_resync_no_sfx_replay() -> void:
+	var remote := _remote_in_battle(FakeApi.new(), FakeBridge.new())
+	var sfx = _new_sfx()
+	var screen = BattleScreen.new()
+	var view := MockView.new()
+	var hud := MockHud.new()
+	screen.view_factory = func() -> Node: return view
+	screen.hud_factory = func() -> Control: return hud
+	screen.sfx = sfx
+	root.add_child(screen)
+	screen.setup(remote, null)
+	# 正常：当前时间的事件发声
+	_cur().push({"t": "events", "tick": 31, "events": [{"type": "barrel_landed", "barrel_id": "b1", "time": 1.0, "tick": 31}]})
+	remote.update(0.016)
+	screen._dispatch_events()
+	_check(sfx.history.size() == 1 and str(sfx.history[0][0]) == "barrel_land", "live event plays its sound")
+	# 断线 → 重连，快照前收到的事件（服务端补发 / 旧连接残留）不转发
+	_cur().ready_state = 3
+	remote.update(0.016)
+	remote.update(1.0)
+	_welcome(remote, "guest", _room("playing"), 0)
+	_check(_cur().inbox.is_empty(), "reconnected")
+	_cur().push({"t": "events", "tick": 40, "events": [{"type": "signature_resolved", "side": "player", "hit_ids": ["opponent_0"], "time": 1.3, "tick": 40}]})
+	remote.update(0.016)
+	screen._dispatch_events()
+	_check(hud.events.size() == 1 and sfx.history.size() == 1, "events before resync snapshot are dropped (no replay)")
+	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
+	_cur().push({"t": "snapshot", "tick": 270, "state": {"tick": 270, "elapsed": 9.0}})
+	# 快照之后：一条迟到的旧事件（时间远早于快照）与一条当前事件
+	_cur().push({"t": "events", "tick": 41, "events": [{"type": "barrel_broken", "barrel_id": "b1", "side": "player", "time": 1.4, "tick": 41}]})
+	_cur().push({"t": "events", "tick": 271, "events": [{"type": "evolved", "side": "player", "unit_id": "player_0", "time": 9.0, "tick": 271}]})
+	remote.update(0.016)
+	screen._dispatch_events()
+	_check(hud.events.size() == 3, "post-snapshot events still reach the HUD (%d)" % hud.events.size())
+	var ids: Array = []
+	for h in sfx.history:
+		ids.append(str(h[0]))
+	_check(ids == ["barrel_land", "evolution"], "stale event not replayed, fresh event played (%s)" % [ids])
+	screen.queue_free()
+	sfx.queue_free()
+	await process_frame
+
+
+# 切换语言：只改本地文案；会话阶段、镜像 sim、席位凭证、待确认出牌与网络消息都不受影响
+func _test_language_switch_keeps_session() -> void:
+	var bridge := FakeBridge.new()
+	var remote := _remote_in_battle(FakeApi.new(), bridge)
+	var screen = RoomScreen.new()
+	screen.setup(remote, bridge)
+	root.add_child(screen)
+	var battle = BattleScreen.new()
+	var hud := MockHud.new()
+	battle.view_factory = func() -> Node: return MockView.new()
+	battle.hud_factory = func() -> Control: return hud
+	root.add_child(battle)
+	battle.setup(remote, null)
+	remote.play_card("opponent_c1", {"point": Vector2(10, 20)})
+	_cur().push({"t": "paused", "seat": "host", "grace_left": 20.0})
+	remote.update(0.016)
+	var sent_before := _cur().sent.size()
+	var creds_before := AppSettings.load_credentials(bridge)
+	var sim_before = remote.sim
+	var loaded_before := (remote.sim as MockSim).loaded.size()
+	var phase_before: String = remote.phase
+	var en_banner: String = hud.banner
+	Loc.set_locale("zh_CN")
+	_check(remote.phase == phase_before and remote.sim == sim_before and (remote.sim as MockSim).loaded.size() == loaded_before, "language switch keeps phase and mirror sim")
+	_check(AppSettings.load_credentials(bridge) == creds_before and not creds_before.is_empty(), "language switch keeps seat credentials")
+	_check(_cur().sent.size() == sent_before, "language switch sends no network message")
+	_check(hud.banner == "对手已断线 · 20 秒" and hud.banner != en_banner, "battle banner re-rendered in Chinese (%s)" % hud.banner)
+	_check(screen.title_label.text == "好友对战", "room screen refreshed in Chinese (%s)" % screen.title_label.text)
+	for text in _cur().sent:
+		_check(not text.contains("zh_CN") and not text.contains("locale") and not text.contains("language"), "no locale in network messages")
+	# 待确认的出牌不受影响：ack 仍按 seq 匹配
+	_cur().push({"t": "ack", "seq": 1, "ok": false, "reason": "insufficient_pokeballs"})
+	remote.update(0.016)
+	var evs := _rejects(remote.drain_events())
+	_check(evs == [["opponent_c1", "insufficient_pokeballs"]], "pending play still resolved after switch (%s)" % [evs])
+	Loc.set_locale("en")
+	_check(screen.title_label.text == Loc.t("room.title"), "room screen back to English")
+	screen.queue_free()
+	battle.queue_free()
+	await process_frame
+
+
+# v3 快照经网络编码后由远程镜像（真实 BattleSim，不推进）还原：镜像再导出的快照与服务端快照一致，
+# 且包含 v3 字段（伙伴、木桶、进化阶段、职业、状态）。
+func _test_remote_mirror_v3_snapshot() -> void:
+	var config = BattleConfig.load_default()
+	var server_sim = BattleSim.new(config, 4242)
+	server_sim.set_tactics_enabled("player", true)
+	server_sim.set_tactics_enabled("opponent", true)
+	for i in 30 * 40:
+		server_sim.advance(1.0 / 30.0)
+		server_sim.drain_events()
+		if server_sim.is_over:
+			break
+	transports.clear()
+	var socket = BattleSocket.new()
+	socket.backoff_jitter = 0.0
+	socket.transport_factory = func() -> RefCounted:
+		var t := FakeTransport.new()
+		transports.append(t)
+		return t
+	var bridge := FakeBridge.new()
+	bridge.path = "/"
+	var remote = RemoteSession.new(FakeApi.new(), socket, bridge, "http://localhost:8080", 2)
+	remote.start_resume({"room_id": "r9", "seat": "guest", "session_token": "tok9", "ws_url": "ws://localhost:8081"})
+	_welcome(remote, "guest", _room("playing"))
+	var snap: Dictionary = server_sim.snapshot("opponent")
+	_cur().push({"t": "snapshot", "tick": int(snap.get("tick", 0)), "state": snap})
+	remote.update(0.016)
+	_check(remote.phase == "battle" and remote.sim != null, "real mirror built from v3 snapshot")
+	if remote.sim == null:
+		return
+	var expected: String = JSON.stringify(Serde.from_json(Serde.to_json(snap)), "", true)
+	var mirrored: String = JSON.stringify(Serde.from_json(Serde.to_json(remote.sim.snapshot("opponent"))), "", true)
+	_check(expected == mirrored, "mirror re-exports the same snapshot (v3 fields restored)")
+	_check(snap.has("partner") and snap.has("barrels"), "v3 snapshot has partner and barrels")
+	var units: Dictionary = snap.get("units", {})
+	var fields_ok := not units.is_empty()
+	for uid in units:
+		var u: Dictionary = units[uid]
+		for f in ["role", "evolution_stage", "max_evolution_stage", "is_partner", "partner_time_left", "statuses", "signature_ready_time"]:
+			if not u.has(f):
+				fields_ok = false
+	_check(fields_ok, "v3 unit fields present in snapshot")
+	_check(remote.drain_events().is_empty(), "mirror's own events discarded")
+	# 镜像的出牌预判与服务端一致
+	for card in server_sim.get_hand("opponent"):
+		var cid: String = str((card as Dictionary).get("card_id", ""))
+		var a: Dictionary = server_sim.can_play_card("opponent", cid, {})
+		var b: Dictionary = remote.sim.can_play_card("opponent", cid, {})
+		_check(bool(a.get("ok", false)) == bool(b.get("ok", false)) and str(a.get("reason", "")) == str(b.get("reason", "")), "mirror can_play_card matches server for %s (%s / %s)" % [cid, a, b])
+	remote.dispose()

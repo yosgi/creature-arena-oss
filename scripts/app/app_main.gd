@@ -6,6 +6,9 @@ extends Control
 # 屏幕：MenuScreen → SOLO：BattleScreen(SoloSession)
 #                  → FRIEND：RoomScreen(RemoteSession) → BattleScreen(RemoteSession) → 结果 / 离开
 # 命令行（`godot --path . -- ...`）：--server=<url> 覆盖服务器地址；--placeholders 强制占位角色；--join=<token>。
+# 设置（settings_store.gd）：启动时读取并应用语言与音量；设置覆盖层可从主菜单与战斗 HUD 打开，
+# 只是叠在当前屏幕上的 Control，不暂停会话（单人 sim 与远程会话照常 update）。
+# 音效（sfx_player.gd）：全局一个，跨屏幕保留；菜单 / 房间 / HUD 的 ui_sound 与战斗事件都交给它。
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
@@ -17,6 +20,10 @@ const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
+const SettingsStore := preload("res://scripts/app/settings_store.gd")
+const SettingsPanel := preload("res://scripts/app/settings_panel.gd")
+const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
 
 const BACKGROUND := Color("17232f")
 
@@ -27,14 +34,34 @@ var server_url := ""
 var protocol_version := 1
 var session = null
 var screen: Control = null
+var settings = null          # settings_store.gd；测试可在加入场景树前注入
+var sfx = null               # sfx_player.gd
+var settings_panel: Control = null
 
 
 func _ready() -> void:
 	get_viewport().transparent_bg = false
+	# 中文字体只在客户端运行时设置：项目级 gui/theme/custom_font 会让不做资源导入的
+	# headless 服务端（CI 部署）启动时报引擎错误（评审 B3）。
+	var cjk: Font = Loc.font()
+	ThemeDB.fallback_font = cjk
+	var app_theme := Theme.new()
+	app_theme.default_font = cjk
+	theme = app_theme
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var args := OS.get_cmdline_user_args()
-	bridge = WebBridge.new()
+	if bridge == null:
+		bridge = WebBridge.new()
+	if settings == null:
+		settings = SettingsStore.new(bridge)
+		settings.load_settings()
+	settings.apply_locale()
+	sfx = SfxPlayer.new()
+	sfx.name = "SfxPlayer"
+	sfx.set_volume(float(settings.sfx_volume))
+	sfx.set_muted(bool(settings.muted))
+	add_child(sfx)
 	protocol_version = AppSettings.protocol_version()
 	server_url = AppSettings.resolve_server_url(bridge, args)
 	sprites = SpriteLibrary.new()
@@ -80,6 +107,8 @@ func show_menu() -> void:
 	menu.name = "MenuScreen"
 	menu.solo_requested.connect(start_solo)
 	menu.friend_requested.connect(func() -> void: _start_remote().start_create())
+	menu.settings_requested.connect(open_settings)
+	menu.ui_sound.connect(_on_ui_sound)
 	_set_screen(menu)
 
 
@@ -107,12 +136,15 @@ func _show_room() -> void:
 	room.name = "RoomScreen"
 	room.setup(session, bridge)
 	room.menu_requested.connect(show_menu)
+	room.ui_sound.connect(_on_ui_sound)
 	_set_screen(room)
 
 
 func _show_battle() -> void:
 	var battle: Control = BattleScreen.new()
 	battle.name = "BattleScreen"
+	battle.sfx = sfx
+	battle.settings_requested.connect(open_settings.bind(true))
 	_set_screen(battle)
 	battle.setup(session, sprites)
 
@@ -134,6 +166,28 @@ func _set_screen(next: Control) -> void:
 		screen.queue_free()
 	screen = next
 	add_child(screen)
+	# 设置覆盖层始终在最上层
+	if settings_panel != null and is_instance_valid(settings_panel):
+		move_child(settings_panel, get_child_count() - 1)
+
+
+# ---------------------------------------------------------------- 设置
+
+# 打开设置覆盖层（已打开则不重复）；in_battle 时显示"对战不会暂停"提示
+func open_settings(in_battle: bool = false) -> void:
+	if settings_panel != null and is_instance_valid(settings_panel):
+		return
+	var panel: Control = SettingsPanel.new()
+	panel.name = "SettingsPanel"
+	panel.setup(settings, sfx, in_battle)
+	panel.closed.connect(func() -> void: settings_panel = null)
+	settings_panel = panel
+	add_child(panel)
+
+
+func _on_ui_sound(ui_id: String) -> void:
+	if sfx != null:
+		sfx.play_ui(ui_id)
 
 
 func _end_session() -> void:

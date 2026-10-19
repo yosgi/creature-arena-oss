@@ -5,6 +5,7 @@ extends Node2D
 # 一次性烘焙成 240×288 的 ImageTexture（16px/格），绘制时整张 2× 放大成 480×576 世界单位
 # （32 世界单位/格），nearest 过滤，避免逐格绘制的接缝与开销。
 # 图集缺失或无法读取像素时，烘焙为程序生成的纯色地块。
+# v3：移除固定障碍物（改为可破坏木桶，由 arena_view 绘制），这里只画地面、边界与场地标线。
 
 const ATLAS_PATH := "res://assets/terrain/kenney_roguelike_16px.png"
 const SRC_TILE := 16
@@ -20,11 +21,6 @@ const T_GRASS_DARK: Array[Vector2i] = [Vector2i(3, 16)]
 const T_FLOWERS: Array[Vector2i] = [Vector2i(28, 9), Vector2i(29, 9), Vector2i(30, 9), Vector2i(31, 9), Vector2i(28, 10)]
 const T_WATER: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(3, 1)]
 const T_WATER_ROCKS: Array[Vector2i] = [Vector2i(54, 23), Vector2i(55, 23)]
-const T_ROCKS: Array[Vector2i] = [Vector2i(54, 21), Vector2i(55, 21), Vector2i(56, 21), Vector2i(54, 22)]
-const T_TREE_A_TOP := Vector2i(13, 10)
-const T_TREE_A_BOTTOM := Vector2i(13, 11)
-const T_TREE_B_TOP := Vector2i(15, 10)
-const T_TREE_B_BOTTOM := Vector2i(15, 11)
 
 # 无图集时的纯色方案
 const FALLBACK := {
@@ -33,7 +29,6 @@ const FALLBACK := {
 	"water": [Color("5bb7d1"), Color("52abc6")],
 }
 const BORDER_FALLBACK := Color("6c7479")
-const OBSTACLE_FALLBACK := Color("6f7a80")
 const TERRAIN_TINT := {
 	"neutral": Color("d9b98a"),
 	"grass": Color("8fe36a"),
@@ -43,7 +38,6 @@ const TERRAIN_TINT := {
 var use_atlas := true   # 测试可关闭，强制纯色
 var arena_size := Vector2(480, 576)
 var tile_size := 32.0
-var obstacles: Array[Rect2] = []
 
 var _textures: Dictionary = {}   # terrain -> Texture2D
 var _atlas_img: Image = null
@@ -61,10 +55,9 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-func setup(p_arena_size: Vector2, p_tile_size: float, p_obstacles: Array[Rect2]) -> void:
+func setup(p_arena_size: Vector2, p_tile_size: float) -> void:
 	arena_size = p_arena_size
 	tile_size = maxf(4.0, p_tile_size)
-	obstacles = p_obstacles
 	_textures.clear()
 	_atlas_img = _load_atlas_image() if use_atlas else null
 	_using_atlas = _atlas_img != null
@@ -253,24 +246,7 @@ func _is_border(x: int, y: int, grid: Vector2i) -> bool:
 	return x == 0 or y == 0 or x == grid.x - 1 or y == grid.y - 1
 
 
-func _obstacle_cells() -> Array[Rect2i]:
-	var out: Array[Rect2i] = []
-	for r in obstacles:
-		var p := Vector2i(floori(r.position.x / tile_size), floori(r.position.y / tile_size))
-		var e := Vector2i(ceili(r.end.x / tile_size), ceili(r.end.y / tile_size))
-		out.append(Rect2i(p, e - p))
-	return out
-
-
-func _cell_in_obstacle(x: int, y: int, cells: Array[Rect2i]) -> bool:
-	for c in cells:
-		if c.has_point(Vector2i(x, y)):
-			return true
-	return false
-
-
 func _bake_atlas(img: Image, terrain: String, grid: Vector2i) -> void:
-	var cells := _obstacle_cells()
 	for y in grid.y:
 		for x in grid.x:
 			var at := Vector2i(x, y)
@@ -287,51 +263,19 @@ func _bake_atlas(img: Image, terrain: String, grid: Vector2i) -> void:
 					else:
 						_put(img, T_GRASS[h % T_GRASS.size()], at)
 					var d := _hash(x, y, 9) % 100
-					if d < 7 and not _cell_in_obstacle(x, y, cells):
+					if d < 7:
 						_overlay(img, T_FLOWERS[d % T_FLOWERS.size()], at)
 				"water":
 					_put(img, T_WATER[h % T_WATER.size()], at)
 					var d := _hash(x, y, 13) % 100
 					# 少量浅滩石块，表现“可站立的浅水”
-					if d < 3 and not _cell_in_obstacle(x, y, cells):
+					if d < 3:
 						_overlay(img, T_WATER_ROCKS[d % T_WATER_ROCKS.size()], at)
 				_:
 					_put(img, T_DIRT[0] if h < 70 else T_DIRT[1], at)
-	# 障碍：底座 + 岩石或树丛（按序号交替），覆盖其 2×2 格
-	for i in cells.size():
-		var c: Rect2i = cells[i]
-		for y in range(c.position.y, c.end.y):
-			for x in range(c.position.x, c.end.x):
-				if x < 0 or y < 0 or x >= grid.x or y >= grid.y:
-					continue
-				var at := Vector2i(x, y)
-				match terrain:
-					"water":
-						_put(img, T_SAND, at)
-					"grass":
-						_put(img, T_GRASS_DARK[0], at)
-					_:
-						_put(img, T_DIRT[1], at)
-		_darken_rect(img, Rect2i(c.position * SRC_TILE + Vector2i(2, 4), c.size * SRC_TILE), 0.25)
-		if i % 2 == 0:
-			var k := 0
-			for y in range(c.position.y, c.end.y):
-				for x in range(c.position.x, c.end.x):
-					if x >= 0 and y >= 0 and x < grid.x and y < grid.y:
-						_overlay(img, T_ROCKS[(k + i) % T_ROCKS.size()], Vector2i(x, y))
-					k += 1
-		else:
-			for x in range(c.position.x, c.end.x):
-				var top_cell := T_TREE_A_TOP if (x - c.position.x) % 2 == 0 else T_TREE_B_TOP
-				var bottom_cell := T_TREE_A_BOTTOM if (x - c.position.x) % 2 == 0 else T_TREE_B_BOTTOM
-				for y in range(c.position.y, c.end.y, 2):
-					if x < 0 or y < 0 or x >= grid.x or y + 1 >= grid.y:
-						continue
-					_overlay(img, top_cell, Vector2i(x, y))
-					_overlay(img, bottom_cell, Vector2i(x, y + 1))
 
 
-# 给障碍底座加一层柔和阴影，突出“不可通行”
+# 区域压暗（外圈边界石地）
 func _darken_rect(img: Image, r: Rect2i, amount: float, flat: float = 0.0) -> void:
 	var clip := r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
 	for y in range(clip.position.y, clip.end.y):
@@ -360,9 +304,3 @@ func _bake_fallback(img: Image, terrain: String, grid: Vector2i) -> void:
 				var px := r.position + Vector2i(1 + hk % 13, 1 + (hk / 13) % 13)
 				var spot := c0.lightened(0.12) if k == 0 else c1.darkened(0.12)
 				img.fill_rect(Rect2i(px, Vector2i(2, 2)), spot)
-	for c in _obstacle_cells():
-		var r := Rect2i(c.position * SRC_TILE, c.size * SRC_TILE)
-		img.fill_rect(Rect2i(r.position + Vector2i(2, 4), r.size), Color(0, 0, 0, 0.0).blend(c0.darkened(0.35)))
-		img.fill_rect(r.grow(-2), OBSTACLE_FALLBACK.darkened(0.3))
-		img.fill_rect(r.grow(-4), OBSTACLE_FALLBACK)
-		img.fill_rect(Rect2i(r.position + Vector2i(6, 6), Vector2i(r.size.x / 3, 3)), OBSTACLE_FALLBACK.lightened(0.3))

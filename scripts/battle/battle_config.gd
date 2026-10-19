@@ -59,7 +59,16 @@ func card(id: String) -> Dictionary:
 	return _entry("cards", id)
 
 
-# 卡牌种类：缺省为定义 id 本身（swap / shield / signature），地形牌为 "terrain"。
+# v3：状态定义（statuses 段）与职业行为画像（roles 段）。
+func status_def(id: String) -> Dictionary:
+	return _entry("statuses", id)
+
+
+func role(id: String) -> Dictionary:
+	return _entry("roles", id)
+
+
+# 卡牌种类：缺省为定义 id 本身（swap / shield / partner / evolve / signature）。
 func card_kind(id: String) -> String:
 	return String(card(id).get("kind", id))
 

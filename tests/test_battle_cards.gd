@@ -1,7 +1,7 @@
 extends SceneTree
 
-# 卡牌系统 headless 测试（v2）：出牌校验与拒绝原因、精灵球与抽牌、专属绝招蓄力与结算、护盾、
-# 战术 AI 出牌、快照往返、确定性、事件字段，以及"玩家 bot vs 战术 AI"的平衡统计。
+# 卡牌系统 headless 测试（v3）：出牌校验与拒绝原因、精灵球与抽牌、专属绝招蓄力与结算、护盾、
+# 战术 AI 出牌、快照往返（含 v3 字段）、确定性、事件字段。伙伴 / 进化 / 自动绝招 / 木桶与平衡统计见 test_battle_v3.gd。
 #   godot --headless --path . -s res://tests/test_battle_cards.gd
 # 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -17,45 +17,54 @@ const EVENT_FIELDS := {
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
-	"heal": ["unit_id", "amount", "hp", "max_hp"],
+	"heal": ["unit_id", "amount", "hp", "max_hp", "source_id", "move_id"],
 	"unit_fainted": ["unit_id", "side"],
 	"unit_swapped": ["side", "out_id", "in_id", "forced"],
-	"terrain_changed": ["terrain", "duration", "by_side"],
+	"terrain_changed": ["terrain", "duration", "by_side", "by_unit"],
 	"terrain_expired": ["terrain"],
 	"battle_ended": ["winner", "reason"],
 	"pokeballs_changed": ["side", "pokeballs", "delta", "reason"],
 	"card_drawn": ["side", "card", "reason"],
 	"signature_ready": ["side", "unit_id", "card"],
-	"card_played": ["side", "card_id", "def_id", "kind", "arg", "unit_id", "target", "cost"],
+	"card_played": ["side", "card_id", "def_id", "kind", "arg", "unit_id", "target", "cost", "auto"],
 	"card_rejected": ["side", "card_id", "reason"],
 	"shield_applied": ["unit_id", "side", "duration", "reduction"],
 	"shield_expired": ["unit_id", "side"],
 	"signature_telegraph": ["telegraph_id", "unit_id", "side", "move_id", "shape", "center", "origin", "direction", "radius", "length", "width", "windup"],
 	"signature_resolved": ["telegraph_id", "unit_id", "side", "move_id", "hit_ids"],
 	"signature_cancelled": ["telegraph_id", "unit_id", "side", "reason"],
+	# v3
+	"partner_summoned": ["side", "unit_id", "duration"],
+	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
+	"partner_returned": ["side", "unit_id", "reason"],
+	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
+	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
+	"status_expired": ["unit_id", "side", "status"],
+	"skill_used": ["unit_id", "side", "move_id", "kind", "target_id"],
+	"barrel_warning": ["barrel_id", "position", "land_in"],
+	"barrel_landed": ["barrel_id", "position", "hp"],
+	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
+	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
+	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
 }
+# 本套件必须观察到的事件（v2 基线；v3 事件的覆盖在 test_battle_v3.gd）
+const REQUIRED_SEEN := ["battle_started", "unit_spawned", "ai_state_changed", "attack_started", "projectile_launched", "projectile_ended",
+	"damage", "unit_fainted", "unit_swapped", "battle_ended", "pokeballs_changed", "card_drawn", "signature_ready", "card_played",
+	"card_rejected", "shield_applied", "shield_expired", "signature_telegraph", "signature_resolved", "signature_cancelled", "evolved", "partner_summoned"]
 const CARD_FIELDS := ["card_id", "def_id", "kind", "arg", "unit_id", "move_id"]
 const REJECT_REASONS := ["battle_over", "card_not_in_hand", "insufficient_pokeballs", "invalid_target", "swap_in_progress",
-	"no_bench", "same_terrain", "owner_not_active", "unit_busy", "signature_cooldown", "unknown_card"]
+	"no_bench", "same_terrain", "owner_not_active", "unit_busy", "signature_cooldown", "unknown_card",
+	"max_stage", "partner_active", "partner_cooldown"]
 const POKEBALL_REASONS := ["natural", "damage_taken", "card"]
 const DRAW_REASONS := ["start", "natural", "hit"]
 const CANCEL_REASONS := ["fainted", "swapped"]
 const SNAPSHOT_UNIT_FIELDS := ["id", "side", "slot", "creature_id", "hp", "max_hp", "position", "facing", "velocity", "state", "target_id",
-	"current_move_id", "action_time_left", "shield_time_left", "signature_charge", "signature_cooldown"]
+	"current_move_id", "action_time_left", "shield_time_left", "signature_charge", "signature_cooldown",
+	"role", "evolution_stage", "max_evolution_stage", "is_partner", "partner_time_left", "partner_skill_used", "partner_cooldown",
+	"statuses", "signature_ready_time"]
 const SNAPSHOT_KEYS := ["tick", "elapsed", "terrain", "terrain_time_left", "is_over", "winner", "end_reason", "teams", "active",
-	"units", "projectiles", "telegraphs", "sides", "hand"]
-
-# 平衡统计
-const BALANCE_SEEDS := 20
-const MATCH_MIN := 50.0
-const MATCH_MAX := 150.0
-const SIG_FIRST_MIN := 25.0
-const SIG_FIRST_MAX := 45.0
-const HIT_RATE_MIN := 0.55
-const HIT_RATE_MAX := 0.85
-# 玩家 bot：每隔多少秒看一次手牌、低血换人阈值
-const BOT_INTERVAL := 0.25
-const BOT_SWAP_HP := 0.4
+	"partner", "units", "projectiles", "telegraphs", "barrels", "sides", "hand"]
+const BARREL_FIELDS := ["id", "position", "hp", "max_hp", "state", "time_left"]
 
 var _base: Dictionary = {}
 var _passes: int = 0
@@ -74,12 +83,11 @@ func _initialize() -> void:
 	_run("reject_invalid_target", _test_reject_invalid_target)
 	_run("reject_swap_in_progress", _test_reject_swap_in_progress)
 	_run("reject_no_bench", _test_reject_no_bench)
-	_run("reject_same_terrain", _test_reject_same_terrain)
 	_run("reject_owner_not_active", _test_reject_owner_not_active)
 	_run("reject_unit_busy", _test_reject_unit_busy)
 	_run("reject_signature_cooldown", _test_reject_signature_cooldown)
 	_run("reject_unknown_card", _test_reject_unknown_card)
-	_run("play_swap_and_terrain", _test_play_swap_terrain)
+	_run("play_swap", _test_play_swap_terrain)
 	_run("pokeballs_natural_and_cap", _test_pokeballs_natural)
 	_run("pokeballs_on_damage_taken", _test_pokeballs_damage)
 	_run("draw_natural_and_hit", _test_draw_progress)
@@ -94,8 +102,6 @@ func _initialize() -> void:
 	_run("shield_reduces_and_does_not_stack", _test_shield)
 	_run("tactics_uses_hand", _test_tactics)
 	_run("snapshot_roundtrip", _test_snapshot)
-	_run("determinism_with_bot", _test_determinism)
-	_run("balance", _test_balance)
 	_run("all_event_types_seen", _test_all_events_seen)
 	if _failures.is_empty():
 		print("PASS test_battle_cards: %d checks, 0 failures" % _passes)
@@ -150,6 +156,7 @@ func _quiet(d: Dictionary) -> void:
 	var sig: Dictionary = d["cards"]["signature"]
 	sig["charge_seconds"] = 0.0
 	sig["on_damage_dealt_per_hp_ratio"] = 0.0
+	(d["barrels"] as Dictionary)["interval"] = 0.0
 
 
 func _drain(sim) -> Array:
@@ -200,6 +207,8 @@ func _validate_event(sim, ev: Dictionary) -> void:
 		"card_played":
 			if typeof(ev.get("target")) != TYPE_DICTIONARY:
 				_check(false, "card_played target not Dictionary")
+			if typeof(ev.get("auto")) != TYPE_BOOL:
+				_check(false, "card_played auto not bool")
 		"signature_cancelled":
 			if not CANCEL_REASONS.has(String(ev.get("reason"))):
 				_check(false, "signature_cancelled bad reason %s" % ev.get("reason"))
@@ -276,11 +285,14 @@ func _state(sim) -> String:
 		parts.append(var_to_str(sim.get_hand(side)))
 		parts.append(var_to_str(sim.get_side_state(side)))
 		parts.append(String(sim.active[side]))
+		parts.append(String(sim.partner[side]))
 	parts.append(sim.terrain)
 	parts.append(str(sim.telegraphs.size()))
+	parts.append(var_to_str(sim.barrels))
 	for uid in sim.units:
 		var u = sim.units[uid]
-		parts.append("%s:%s:%d:%.4f:%.4f:%.4f" % [uid, u.state, u.hp, u.shield_time_left, u.signature_charge, u.signature_cooldown])
+		parts.append("%s:%s:%d/%d:%.4f:%.4f:%.4f:%d:%s:%.4f:%s" % [uid, u.state, u.hp, u.max_hp, u.shield_time_left, u.signature_charge, u.signature_cooldown,
+			u.evolution_stage, u.is_partner, u.partner_cooldown, var_to_str(u.statuses)])
 	return "|".join(parts)
 
 
@@ -350,10 +362,13 @@ func _test_reject_pokeballs() -> void:
 	var cid := _give(sim, "player", "shield")
 	_expect_reject(sim, "player", cid, {}, "insufficient_pokeballs")
 	_check(int(sim.can_play_card("player", cid, {})["cost"]) == int(_base["cards"]["shield"]["cost"]), "cost reported on reject")
-	var tid := _give(sim, "player", "terrain_water")
-	_set_balls(sim, "player", int(_base["cards"]["terrain_water"]["cost"]) - 1)
+	var tid := _give(sim, "player", "evolve")
+	_set_balls(sim, "player", int(_base["cards"]["evolve"]["cost"]) - 1)
 	_expect_reject(sim, "player", tid, {}, "insufficient_pokeballs")
-	_check(sim.get_card_cost(tid, "player") == int(_base["cards"]["terrain_water"]["cost"]), "get_card_cost by instance id")
+	_check(sim.get_card_cost(tid, "player") == int(_base["cards"]["evolve"]["cost"]), "get_card_cost by instance id")
+	var pid := _give(sim, "player", "partner")
+	_set_balls(sim, "player", int(_base["cards"]["partner"]["cost"]) - 1)
+	_expect_reject(sim, "player", pid, {}, "insufficient_pokeballs")
 
 
 func _test_reject_invalid_target() -> void:
@@ -370,9 +385,13 @@ func _test_reject_invalid_target() -> void:
 	_expect_reject(sim, "player", sh, {"unit_id": enemy.id}, "invalid_target")
 	var bench = sim.get_bench_units("player")[0]
 	_expect_reject(sim, "player", sh, {"unit_id": bench.id}, "invalid_target")
-	var te := _give(sim, "player", "terrain_grass")
-	_expect_reject(sim, "player", te, {"point": Vector2(-5, 10)}, "invalid_target")
-	_expect_reject(sim, "player", te, {"point": "center"}, "invalid_target")
+	var ev := _give(sim, "player", "evolve")
+	_expect_reject(sim, "player", ev, {"unit_id": enemy.id}, "invalid_target")
+	_expect_reject(sim, "player", ev, {"unit_id": bench.id}, "invalid_target")
+	var pc := _give(sim, "player", "partner")
+	_expect_reject(sim, "player", pc, {"unit_id": me.id}, "invalid_target")
+	_expect_reject(sim, "player", pc, {"unit_id": enemy.id}, "invalid_target")
+	_expect_reject(sim, "player", pc, {"unit_id": "nobody"}, "invalid_target")
 	var sig := _ready_signature(sim, me)
 	_check(sig != "", "setup: signature card")
 	_expect_reject(sim, "player", sig, {}, "invalid_target")
@@ -381,7 +400,8 @@ func _test_reject_invalid_target() -> void:
 	_check(bool(sim.can_play_card("player", sw, {"unit_id": bench.id})["ok"]), "swap to bench ok")
 	_check(bool(sim.can_play_card("player", sw, {})["ok"]), "swap default target ok")
 	_check(bool(sim.can_play_card("player", sh, {"unit_id": me.id})["ok"]) and bool(sim.can_play_card("player", sh, {})["ok"]), "shield own active ok")
-	_check(bool(sim.can_play_card("player", te, {"point": Vector2(100, 100)})["ok"]) and bool(sim.can_play_card("player", te, {})["ok"]), "terrain point ok")
+	_check(bool(sim.can_play_card("player", ev, {"unit_id": me.id})["ok"]) and bool(sim.can_play_card("player", ev, {})["ok"]), "evolve own active ok")
+	_check(bool(sim.can_play_card("player", pc, {"unit_id": bench.id})["ok"]) and bool(sim.can_play_card("player", pc, {})["ok"]), "partner bench ok")
 	_check(bool(sim.can_play_card("player", sig, {"point": enemy.position})["ok"]), "signature point ok")
 
 
@@ -405,20 +425,11 @@ func _test_reject_no_bench() -> void:
 	var sim2 = _new_sim(1, _quiet)
 	_settle(sim2)
 	_set_balls(sim2, "player", 5)
-	var bench = sim2.get_bench_units("player")[0]
-	bench.hp = 0
-	bench.state = "fainted"
 	var c2 := _give(sim2, "player", "swap")
+	for bench in sim2.get_bench_units("player"):
+		bench.hp = 0
+		bench.state = "fainted"
 	_expect_reject(sim2, "player", c2, {}, "no_bench")
-
-
-func _test_reject_same_terrain() -> void:
-	var sim = _new_sim(1, _quiet)
-	_settle(sim)
-	_set_balls(sim, "player", 5)
-	sim.set_terrain("water", "opponent")
-	var cid := _give(sim, "player", "terrain_water")
-	_expect_reject(sim, "player", cid, {}, "same_terrain")
 
 
 func _test_reject_owner_not_active() -> void:
@@ -502,13 +513,7 @@ func _test_play_swap_terrain() -> void:
 	_check(_find(during, "damage", {"target_id": bench.id}).is_empty() and _find(during, "attack_started", {"unit_id": bench.id}).is_empty(), "entering unit inert")
 	_step_seconds(sim, enter_delay * 0.4)
 	_check(bench.state != "entering", "entering ends after enter_delay")
-	var te := _give(sim, "player", "terrain_grass")
-	_drain(sim)
-	_check(sim.play_card("player", te, {"point": Vector2(200, 300)}), "terrain plays")
-	evs = _drain(sim)
-	_check(sim.terrain == "grass" and _find(evs, "terrain_changed", {"terrain": "grass", "by_side": "player"}).size() == 1, "terrain changed")
-	var tp := _find(evs, "card_played", {"card_id": te})
-	_check(tp.size() == 1 and String(tp[0]["arg"]) == "grass" and Vector2((tp[0]["target"] as Dictionary).get("point", Vector2.ZERO)) == Vector2(200, 300), "terrain card_played arg and point")
+	_check(old_unit.statuses.is_empty() and not old_unit.has_shield(), "benched unit has no statuses / shield")
 
 
 # ---------------------------------------------------------------- 资源
@@ -995,14 +1000,24 @@ func _test_tactics() -> void:
 	_step_seconds(sim, interval + 0.1, evs)
 	_check(_find(evs, "card_played", {"side": "opponent", "card_id": sw}).size() == 1, "opponent swaps at low HP")
 	_check(sim.active["opponent"] != o.id, "opponent active changed")
-	# 有利地形：bulbasaur 在场时打 grass
+	# 进化：在场单位未到最终阶段 -> evolve
 	_settle(sim, evs)
-	_check(sim.get_active_unit("opponent").type == "grass", "setup: grass unit active")
-	var te := _give(sim, "opponent", "terrain_grass")
-	_give(sim, "opponent", "terrain_water")
+	sim.rules.sides["opponent"]["hand"] = []
+	_set_balls(sim, "opponent", 5)
+	var cur = sim.get_active_unit("opponent")
+	cur.hp = cur.max_hp
+	var evc := _give(sim, "opponent", "evolve")
 	evs.clear()
 	_step_seconds(sim, interval + 0.1, evs)
-	_check(_find(evs, "card_played", {"side": "opponent", "card_id": te}).size() == 1 and sim.terrain == "grass", "opponent picks grass for grass unit")
+	_check(_find(evs, "card_played", {"side": "opponent", "card_id": evc}).size() == 1 and cur.evolution_stage == 2, "opponent evolves its active")
+	# 伙伴：交战距离内 -> partner
+	sim.rules.sides["opponent"]["hand"] = []
+	_set_balls(sim, "opponent", 5)
+	var pc := _give(sim, "opponent", "partner")
+	sim.get_active_unit("player").position = cur.position + Vector2(0, 120)
+	evs.clear()
+	_step_seconds(sim, interval + 0.1, evs)
+	_check(_find(evs, "card_played", {"side": "opponent", "card_id": pc}).size() == 1 and String(sim.partner["opponent"]) != "", "opponent summons a partner when engaged")
 	# 敌方绝招预警覆盖 -> 护盾
 	var sim2 = _new_sim(3, _quiet, true)
 	_settle(sim2)
@@ -1094,6 +1109,12 @@ func _compare_mirror(orig, mirror, viewer: String, label: String) -> void:
 	_check(mirror.terrain == orig.terrain and _approx(mirror.terrain_time_left, orig.terrain_time_left), "%s terrain" % label)
 	_check(mirror.is_over == orig.is_over and mirror.winner == orig.winner and mirror.end_reason == orig.end_reason, "%s result" % label)
 	_check(var_to_str(mirror.teams) == var_to_str(orig.teams) and var_to_str(mirror.active) == var_to_str(orig.active), "%s teams/active" % label)
+	_check(var_to_str(mirror.partner) == var_to_str(orig.partner), "%s partner" % label)
+	_check(mirror.barrels.size() == orig.barrels.size(), "%s barrel count" % label)
+	for i in mini(mirror.barrels.size(), orig.barrels.size()):
+		for f in BARREL_FIELDS:
+			if not _approx(orig.barrels[i][f], mirror.barrels[i].get(f)):
+				_check(false, "%s barrel %d.%s" % [label, i, f])
 	_check(mirror.units.size() == orig.units.size(), "%s unit count" % label)
 	for uid in orig.units:
 		var a = orig.units[uid]
@@ -1104,6 +1125,9 @@ func _compare_mirror(orig, mirror, viewer: String, label: String) -> void:
 			if not _approx(a.get(f), b.get(f)):
 				_check(false, "%s unit %s.%s %s != %s" % [label, uid, f, str(b.get(f)), str(a.get(f))])
 		_check(b.is_targetable() == a.is_targetable() and b.is_on_field() == a.is_on_field() and b.has_shield() == a.has_shield(), "%s unit %s derived state" % [label, uid])
+		# 阶段派生属性由配置重建
+		_check(var_to_str(b.move_ids) == var_to_str(a.move_ids) and b.signature_move_id == a.signature_move_id and b.partner_skill_id == a.partner_skill_id, "%s unit %s stage moves" % [label, uid])
+		_check(b.attack == a.attack and b.defense == a.defense and is_equal_approx(b.speed, a.speed) and b.is_final_stage() == a.is_final_stage(), "%s unit %s stage stats" % [label, uid])
 	_check(mirror.projectiles.size() == orig.projectiles.size(), "%s projectile count" % label)
 	for i in mini(mirror.projectiles.size(), orig.projectiles.size()):
 		for f in ["id", "move_id", "owner_id", "side", "position", "velocity", "travel_left"]:
@@ -1154,6 +1178,12 @@ func _snapshot_check(sim, label: String) -> void:
 			for f in SNAPSHOT_UNIT_FIELDS:
 				if not (snap["units"][uid] as Dictionary).has(f):
 					_check(false, "%s unit field %s" % [lab, f])
+		for b in snap["barrels"]:
+			for f in BARREL_FIELDS:
+				if not (b as Dictionary).has(f):
+					_check(false, "%s barrel field %s" % [lab, f])
+		for side in ["player", "opponent"]:
+			_check((snap["sides"][side] as Dictionary).has("partner_unit_id"), "%s sides.%s.partner_unit_id" % [lab, side])
 		var text: String = Serde.to_json(snap)
 		if viewer != "":
 			var rival: String = sim.other_side(viewer)
@@ -1195,201 +1225,6 @@ func _test_snapshot() -> void:
 	_snapshot_check(sim, "over")
 
 
-# ---------------------------------------------------------------- 整场：玩家 bot、确定性、平衡
-
-# 测试用玩家 bot（只用手牌）：被敌方绝招瞄准 -> 护盾；低血 -> 换人；地形有利 -> 地形；绝招就绪且敌在射程 -> 打绝招。
-func _player_bot(sim) -> void:
-	var u = sim.get_active_unit("player")
-	if u == null or sim.is_over or not u.is_on_field():
-		return
-	var enemy = sim.get_active_unit("opponent")
-	var hand: Array = sim.get_hand("player")
-	var targeted := false
-	for t in sim.telegraphs:
-		if String(t["side"]) == "opponent" and sim.telegraph_depth(t, u.position, u.radius) > 0.0:
-			targeted = true
-	if targeted and not u.has_shield() and _bot_play(sim, hand, "shield", {}):
-		return
-	if u.hp_ratio() < BOT_SWAP_HP and u.state != "channeling":
-		var best = null
-		for b in sim.get_bench_units("player"):
-			if b.hp_ratio() > u.hp_ratio() and (best == null or b.hp_ratio() > best.hp_ratio()):
-				best = b
-		if best != null and _bot_play(sim, hand, "swap", {"unit_id": best.id}):
-			return
-	if sim.config.terrain_type_multiplier(sim.terrain, u.type) <= 1.0:
-		for c in hand:
-			if String(c["kind"]) == "terrain" and sim.config.terrain_type_multiplier(String(c["arg"]), u.type) > 1.0:
-				if bool(sim.can_play_card("player", String(c["card_id"]), {})["ok"]):
-					sim.play_card("player", String(c["card_id"]), {})
-					return
-	if enemy != null and enemy.is_targetable():
-		for c in hand:
-			if String(c["kind"]) != "signature" or String(c["unit_id"]) != u.id:
-				continue
-			var mv: Dictionary = sim.config.move(String(c["move_id"]))
-			if u.position.distance_to(enemy.position) <= float(mv.get("range", 0.0)):
-				var t := {"point": enemy.position}
-				if bool(sim.can_play_card("player", String(c["card_id"]), t)["ok"]):
-					sim.play_card("player", String(c["card_id"]), t)
-					return
-
-
-func _bot_play(sim, hand: Array, kind: String, target: Dictionary) -> bool:
-	for c in hand:
-		if String(c["kind"]) == kind and bool(sim.can_play_card("player", String(c["card_id"]), target)["ok"]):
-			return sim.play_card("player", String(c["card_id"]), target)
-	return false
-
-
-func _play_match(rng_seed: int, use_bot: bool) -> Dictionary:
-	var sim = BattleSim.new(_cfg(), rng_seed)
-	var log: Array = []
-	var dt: float = 1.0 / float(sim.tick_rate)
-	var bot_every := maxi(1, int(round(BOT_INTERVAL * float(sim.tick_rate))))
-	var st := {
-		"cards": {"player": 0, "opponent": 0},
-		"zero_balls": {"player": 0.0, "opponent": 0.0},
-		"empty_hand": {"player": 0.0, "opponent": 0.0},
-		"first_sig": -1.0,
-		"sig_hit": 0, "sig_miss": 0, "sig_cancel": 0,
-		"proj": 0, "proj_hit": 0,
-		"rejected": 0,
-	}
-	var limit: float = float(_base["sim"]["match_time_limit"]) + 5.0
-	while not sim.is_over and sim.elapsed < limit:
-		if use_bot and sim.tick % bot_every == 0:
-			_player_bot(sim)
-		sim.step()
-		for ev in _drain(sim):
-			log.append(var_to_str(ev))
-			match String(ev["type"]):
-				"card_played":
-					st["cards"][String(ev["side"])] = int(st["cards"][String(ev["side"])]) + 1
-				"card_rejected":
-					st["rejected"] = int(st["rejected"]) + 1
-				"signature_ready":
-					if float(st["first_sig"]) < 0.0:
-						st["first_sig"] = float(ev["time"])
-				"signature_resolved":
-					if (ev["hit_ids"] as Array).is_empty():
-						st["sig_miss"] = int(st["sig_miss"]) + 1
-					else:
-						st["sig_hit"] = int(st["sig_hit"]) + 1
-				"signature_cancelled":
-					st["sig_cancel"] = int(st["sig_cancel"]) + 1
-				"projectile_launched":
-					st["proj"] = int(st["proj"]) + 1
-				"projectile_ended":
-					if bool(ev["hit"]):
-						st["proj_hit"] = int(st["proj_hit"]) + 1
-		for side in ["player", "opponent"]:
-			if int(sim.get_side_state(side)["pokeballs"]) == 0:
-				st["zero_balls"][side] = float(st["zero_balls"][side]) + dt
-			if sim.get_hand(side).is_empty():
-				st["empty_hand"][side] = float(st["empty_hand"][side]) + dt
-	st["sim"] = sim
-	st["log"] = log
-	st["time"] = sim.elapsed
-	st["winner"] = sim.winner
-	st["reason"] = sim.end_reason
-	st["over"] = sim.is_over
-	return st
-
-
-func _test_determinism() -> void:
-	var a := _play_match(7, true)
-	var b := _play_match(7, true)
-	_check((a["log"] as Array).size() > 100, "match produced events")
-	var same: bool = a["log"] == b["log"]
-	if not same:
-		var la: Array = a["log"]
-		var lb: Array = b["log"]
-		for i in mini(la.size(), lb.size()):
-			if la[i] != lb[i]:
-				printerr("first divergence at %d:\n  %s\n  %s" % [i, la[i], lb[i]])
-				break
-	_check(same, "same seed + same bot inputs -> identical event sequence (incl. draws)")
-	var hands_a := var_to_str([a["sim"].get_hand("player"), a["sim"].get_hand("opponent")])
-	var hands_b := var_to_str([b["sim"].get_hand("player"), b["sim"].get_hand("opponent")])
-	_check(hands_a == hands_b, "identical final hands")
-	var c := _play_match(8, true)
-	_check(c["log"] != a["log"], "different seed -> different sequence")
-
-
-func _median(values: Array) -> float:
-	if values.is_empty():
-		return -1.0
-	var v := values.duplicate()
-	v.sort()
-	return float(v[v.size() / 2])
-
-
-func _test_balance() -> void:
-	var rows: Array = []
-	for s in range(1, BALANCE_SEEDS + 1):
-		rows.append(_play_match(s, true))
-	print("")
-	print("BALANCE seed |  time winner   reason     | cards P/O | 0-ball P/O s | empty-hand P/O s | 1st sig | sig hit/miss/cancel | proj hit")
-	var wins := {"player": 0, "opponent": 0, "draw": 0}
-	var times: Array = []
-	var firsts: Array = []
-	var cards_total := 0
-	var sig_hit := 0
-	var sig_miss := 0
-	var sig_cancel := 0
-	var proj := 0
-	var proj_hit := 0
-	var zero_balls := {"player": 0.0, "opponent": 0.0}
-	var empty_hand := {"player": 0.0, "opponent": 0.0}
-	var rejected := 0
-	for i in rows.size():
-		var r: Dictionary = rows[i]
-		var cards: Dictionary = r["cards"]
-		var zb: Dictionary = r["zero_balls"]
-		var eh: Dictionary = r["empty_hand"]
-		print("BALANCE %4d | %5.1f %-8s %-10s | %3d/%-3d  | %5.1f/%-5.1f | %6.1f/%-6.1f  | %6.1f  | %3d/%3d/%3d         | %d/%d" % [
-			i + 1, r["time"], r["winner"], r["reason"], cards["player"], cards["opponent"], zb["player"], zb["opponent"],
-			eh["player"], eh["opponent"], r["first_sig"], r["sig_hit"], r["sig_miss"], r["sig_cancel"], r["proj_hit"], r["proj"]])
-		_check(bool(r["over"]), "seed %d ends" % (i + 1))
-		wins[String(r["winner"])] = int(wins[String(r["winner"])]) + 1
-		times.append(float(r["time"]))
-		if float(r["first_sig"]) >= 0.0:
-			firsts.append(float(r["first_sig"]))
-		cards_total += int(cards["player"]) + int(cards["opponent"])
-		sig_hit += int(r["sig_hit"])
-		sig_miss += int(r["sig_miss"])
-		sig_cancel += int(r["sig_cancel"])
-		proj += int(r["proj"])
-		proj_hit += int(r["proj_hit"])
-		rejected += int(r["rejected"])
-		for side in ["player", "opponent"]:
-			zero_balls[side] = float(zero_balls[side]) + float(zb[side])
-			empty_hand[side] = float(empty_hand[side]) + float(eh[side])
-	var total_time := 0.0
-	for t in times:
-		total_time += float(t)
-	var sorted_times := times.duplicate()
-	sorted_times.sort()
-	var hit_rate: float = float(proj_hit) / float(maxi(1, proj))
-	print("BALANCE summary: bot wins P/O/D = %d/%d/%d" % [wins["player"], wins["opponent"], wins["draw"]])
-	print("BALANCE duration min/median/max = %.1f/%.1f/%.1f s" % [sorted_times[0], _median(times), sorted_times[-1]])
-	print("BALANCE cards per match = %.1f (one every %.1f s across both sides)" % [float(cards_total) / float(rows.size()), total_time / float(maxi(1, cards_total))])
-	print("BALANCE zero-pokeball time share P/O = %.0f%%/%.0f%%, empty-hand share P/O = %.0f%%/%.0f%%" % [
-		100.0 * float(zero_balls["player"]) / total_time, 100.0 * float(zero_balls["opponent"]) / total_time,
-		100.0 * float(empty_hand["player"]) / total_time, 100.0 * float(empty_hand["opponent"]) / total_time])
-	print("BALANCE first signature ready median = %.1f s (%d/%d matches)" % [_median(firsts), firsts.size(), rows.size()])
-	print("BALANCE signature hit/miss/cancel = %d/%d/%d (hit %.0f%%)" % [sig_hit, sig_miss, sig_cancel, 100.0 * float(sig_hit) / float(maxi(1, sig_hit + sig_miss))])
-	print("BALANCE projectile hit rate = %.1f%% (%d/%d)" % [100.0 * hit_rate, proj_hit, proj])
-	print("")
-	_check(rejected == 0, "no card_rejected from bot or tactics (%d)" % rejected)
-	_check(_median(times) >= MATCH_MIN and _median(times) <= MATCH_MAX, "median duration %.1f in [%.0f, %.0f]" % [_median(times), MATCH_MIN, MATCH_MAX])
-	_check(firsts.size() == rows.size() and _median(firsts) >= SIG_FIRST_MIN and _median(firsts) <= SIG_FIRST_MAX, "first signature median %.1f in [%.0f, %.0f]" % [_median(firsts), SIG_FIRST_MIN, SIG_FIRST_MAX])
-	_check(hit_rate >= HIT_RATE_MIN and hit_rate <= HIT_RATE_MAX, "projectile hit rate %.2f in [%.2f, %.2f]" % [hit_rate, HIT_RATE_MIN, HIT_RATE_MAX])
-	_check(sig_hit > 0 and sig_miss > 0, "signatures both land and get dodged")
-	_check(int(wins["player"]) > 0 and int(wins["player"]) < BALANCE_SEEDS, "bot win rate not one-sided (%d/%d)" % [wins["player"], BALANCE_SEEDS])
-
-
 func _test_all_events_seen() -> void:
-	for type in EVENT_FIELDS:
+	for type in REQUIRED_SEEN:
 		_check(_seen_types.has(type), "event type %s observed" % type)

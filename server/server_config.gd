@@ -9,7 +9,7 @@ const DEFAULT_PATH := "res://data/server_config.json"
 
 # 文件缺失或缺键时的兜底值，与 data/server_config.json 一致
 const DEFAULTS := {
-	"protocol_version": 1,
+	"protocol_version": 2,
 	"http_port": 8080,
 	"ws_port": 8081,
 	"web_root": "build/web",
@@ -21,7 +21,7 @@ const DEFAULTS := {
 	"max_pauses_per_seat": 3,
 	"max_messages_per_second": 20,
 	"max_rooms_per_ip_per_minute": 10,
-	"max_rooms": 60,
+	"max_rooms": 30,
 	"max_live_rooms_per_ip": 3,
 	"seat_connect_timeout": 60.0,
 	"max_ws_connections": 512,

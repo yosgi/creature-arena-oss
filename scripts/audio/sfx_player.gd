@@ -1,0 +1,344 @@
+extends Node
+
+# 音效播放层：所有音频路径与事件映射集中在 data/sfx_config.json（见 docs/battle_contract.md v3 "音效"）。
+# - play_event(ev, viewer_side)：只对已结算的战斗事件调用（单人 sim / 服务端 events）；按 events 映射选 sfx id，
+#   own_only 事件只在 ev.side == viewer_side 时播放；对方事件按 mix.opponent_volume_db 降低音量。
+# - play_ui(ui_id)：本地 UI 交互（按钮、拖牌、拒绝）。
+# - 节流：同一 sfx id 两次触发间隔 < min_interval 时丢弃；同一 sfx id 同时发声数 >= max_concurrent 时丢弃；
+#   全局最多 mix.max_voices 个声部（满时挤掉最早的低优先级声部，否则丢弃）。
+# - 压低：priority >= duck.trigger_priority 的声音播放后 duck.duration 秒内，priority <= duck.max_ducked_priority
+#   的声音（含正在播放的）降低 duck.duck_db。
+# - 静音或音量为 0 时不播放并停止正在播放的声音；被丢弃的声音从不排队补播。
+# - Web 端浏览器要求首个用户手势后才能出声：在此之前 play_* 直接丢弃（不阻塞游戏、不在解锁后集中补播）；
+#   引擎在首个输入事件时恢复 AudioContext。切后台 / 失去焦点时停止全部声音。
+# - 时钟：内部 _clock 由 _process(delta) 推进，测试可调用 advance(delta) 注入；音高抖动用独立 RNG，
+#   与战斗随机流无关。声部结束时间按 stream 长度 / pitch 计算（不依赖音频驱动是否真的在混音）。
+
+signal played(sfx_id: String, volume_db: float)
+
+const CONFIG_PATH := "res://data/sfx_config.json"
+const SILENT_DB := -80.0
+
+var config: Dictionary = {}
+var sounds: Dictionary = {}       # sfx_id -> 定义
+var event_map: Dictionary = {}    # event type -> sfx id 或条件映射
+var ui_map: Dictionary = {}       # ui id -> sfx id
+var volume := 0.7                 # 线性 0..1
+var muted := false
+var unlocked := true              # Web 端首个手势前为 false
+var history: Array = []           # 测试 / 调试：最近播放的 [sfx_id, volume_db, time]
+const HISTORY_MAX := 64
+
+var _clock := 0.0
+var _last_played: Dictionary = {}   # sfx_id -> 时间
+var _voices: Array = []             # {sfx_id, player, end, priority, base_db}
+var _duck_until := -1.0
+var _streams: Dictionary = {}       # path -> AudioStream
+var _rng := RandomNumberGenerator.new()
+var _opponent_db := -4.0
+var _max_voices := 12
+var _duck_trigger := 3
+var _duck_max_priority := 1
+var _duck_db := -9.0
+var _duck_duration := 0.6
+
+
+func _init(p_config: Dictionary = {}) -> void:
+	_rng.randomize()
+	unlocked = not OS.has_feature("web")
+	load_config(p_config if not p_config.is_empty() else read_config_file())
+
+
+static func read_config_file(path: String = CONFIG_PATH) -> Dictionary:
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty():
+		return {}
+	var json := JSON.new()
+	if json.parse(text) != OK or not (json.data is Dictionary):
+		push_warning("SfxPlayer: cannot parse %s" % path)
+		return {}
+	return json.data as Dictionary
+
+
+func load_config(cfg: Dictionary) -> void:
+	config = cfg
+	sounds = _dict(cfg.get("sounds", {}))
+	event_map = _dict(cfg.get("events", {}))
+	ui_map = _dict(cfg.get("ui", {}))
+	var mix := _dict(cfg.get("mix", {}))
+	_opponent_db = float(mix.get("opponent_volume_db", -4.0))
+	_max_voices = maxi(1, int(mix.get("max_voices", 12)))
+	var duck := _dict(mix.get("duck", {}))
+	_duck_trigger = int(duck.get("trigger_priority", 3))
+	_duck_max_priority = int(duck.get("max_ducked_priority", 1))
+	_duck_db = float(duck.get("duck_db", -9.0))
+	_duck_duration = float(duck.get("duration", 0.6))
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+# Web 端首个手势解锁；不消费事件
+func _input(event: InputEvent) -> void:
+	if unlocked:
+		return
+	if (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey) and event.is_pressed():
+		unlocked = true
+
+
+func _exit_tree() -> void:
+	stop_all()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			stop_all()
+
+
+# 推进内部时钟：回收已结束的声部、更新压低状态
+func advance(delta: float) -> void:
+	_clock += maxf(0.0, delta)
+	var keep: Array = []
+	for v in _voices:
+		var voice: Dictionary = v
+		var p: AudioStreamPlayer = voice["player"]
+		if float(voice["end"]) <= _clock or not is_instance_valid(p):
+			if is_instance_valid(p):
+				p.stop()
+				p.queue_free()
+			continue
+		keep.append(voice)
+	_voices = keep
+	_apply_voice_volumes()
+
+
+func now() -> float:
+	return _clock
+
+
+# ---------------------------------------------------------------- 公共接口
+
+func set_volume(linear: float) -> void:
+	volume = clampf(linear, 0.0, 1.0)
+	if volume <= 0.0:
+		stop_all()
+	_apply_voice_volumes()
+
+
+func set_muted(on: bool) -> void:
+	muted = on
+	if muted:
+		stop_all()
+
+
+func stop_all() -> void:
+	for v in _voices:
+		var p: AudioStreamPlayer = (v as Dictionary)["player"]
+		if is_instance_valid(p):
+			p.stop()
+			p.queue_free()
+	_voices.clear()
+	_duck_until = -1.0
+
+
+func play_ui(ui_id: String) -> bool:
+	var sfx_id: String = str(ui_map.get(ui_id, ""))
+	if sfx_id == "":
+		return false
+	return play_sfx(sfx_id, 0.0)
+
+
+# 战斗事件 → 音效；返回是否真的发声
+func play_event(ev: Dictionary, viewer_side: String) -> bool:
+	var sfx_id := resolve_event(ev, viewer_side)
+	if sfx_id == "":
+		return false
+	var owner := event_side(ev)
+	var offset := _opponent_db if owner != "" and viewer_side != "" and owner != viewer_side else 0.0
+	return play_sfx(sfx_id, offset)
+
+
+# 纯映射（不播放）：按事件类型与条件选 sfx id；不该播放时返回 ""
+func resolve_event(ev: Dictionary, viewer_side: String) -> String:
+	var entry: Variant = event_map.get(str(ev.get("type", "")), null)
+	if entry == null:
+		return ""
+	if entry is String:
+		return str(entry)
+	if not entry is Dictionary:
+		return ""
+	var rule: Dictionary = entry
+	if bool(rule.get("own_only", false)) and str(ev.get("side", "")) != viewer_side:
+		return ""
+	var cases: Array = rule.get("cases", []) if rule.get("cases", []) is Array else []
+	for c in cases:
+		if c is Dictionary and _case_matches(c as Dictionary, ev, viewer_side):
+			return str((c as Dictionary).get("sfx", ""))
+	return str(rule.get("sfx", ""))
+
+
+# 事件归属方：优先 ev.side；否则按映射的 side_from 字段（单位 id 形如 <side>_<slot>）推出
+func event_side(ev: Dictionary) -> String:
+	var s: String = str(ev.get("side", ""))
+	if s != "":
+		return s
+	var entry: Variant = event_map.get(str(ev.get("type", "")), null)
+	if entry is Dictionary:
+		var field: String = str((entry as Dictionary).get("side_from", ""))
+		if field != "":
+			return side_of_unit(str(ev.get(field, "")))
+	return ""
+
+
+static func side_of_unit(unit_id: String) -> String:
+	for side in ["player", "opponent"]:
+		if unit_id.begins_with(side + "_"):
+			return side
+	return ""
+
+
+# 播放一个 sfx id；volume_offset_db 叠加在定义音量上。被节流 / 静音 / 未解锁时返回 false。
+func play_sfx(sfx_id: String, volume_offset_db: float = 0.0) -> bool:
+	if muted or volume <= 0.0 or not unlocked:
+		return false
+	var def_v: Variant = sounds.get(sfx_id, null)
+	if not def_v is Dictionary:
+		return false
+	var def: Dictionary = def_v
+	var priority: int = int(def.get("priority", 1))
+	var last: float = float(_last_played.get(sfx_id, -1000.0))
+	if _clock - last < float(def.get("min_interval", 0.0)) - 0.000001:
+		return false
+	if count_active(sfx_id) >= maxi(1, int(def.get("max_concurrent", 1))):
+		return false
+	if _voices.size() >= _max_voices and not _steal_voice(priority):
+		return false
+	var stream := _stream_for(str(def.get("path", "")))
+	if stream == null:
+		return false
+	var pitch: float = float(def.get("pitch", 1.0))
+	var jitter: float = float(def.get("pitch_jitter", 0.0))
+	if jitter > 0.0:
+		pitch *= 1.0 + _rng.randf_range(-jitter, jitter)
+	pitch = maxf(0.05, pitch)
+	var base_db: float = float(def.get("volume_db", 0.0)) + volume_offset_db
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.pitch_scale = pitch
+	add_child(p)
+	var length: float = stream.get_length()
+	if length <= 0.0:
+		length = 1.0
+	var voice := {"sfx_id": sfx_id, "player": p, "end": _clock + length / pitch, "priority": priority, "base_db": base_db}
+	_voices.append(voice)
+	_last_played[sfx_id] = _clock
+	if priority >= _duck_trigger:
+		_duck_until = _clock + _duck_duration
+	p.volume_db = _voice_db(voice)
+	if p.is_inside_tree():
+		p.play()
+	history.append([sfx_id, p.volume_db, _clock])
+	if history.size() > HISTORY_MAX:
+		history.pop_front()
+	played.emit(sfx_id, p.volume_db)
+	return true
+
+
+func count_active(sfx_id: String = "") -> int:
+	var n := 0
+	for v in _voices:
+		var voice: Dictionary = v
+		if float(voice["end"]) > _clock and (sfx_id == "" or str(voice["sfx_id"]) == sfx_id):
+			n += 1
+	return n
+
+
+func is_ducking() -> bool:
+	return _clock < _duck_until
+
+
+# 某个 sfx id 在当前压低 / 音量下的实际 volume_db（不含对方衰减），供测试与调试
+func effective_db(sfx_id: String) -> float:
+	var def: Dictionary = _dict(sounds.get(sfx_id, {}))
+	return _voice_db({"priority": int(def.get("priority", 1)), "base_db": float(def.get("volume_db", 0.0))})
+
+
+func reset_throttle() -> void:
+	_last_played.clear()
+
+
+# ---------------------------------------------------------------- 内部
+
+func _case_matches(c: Dictionary, ev: Dictionary, viewer_side: String) -> bool:
+	var mins: Dictionary = _dict(c.get("min", {}))
+	for k in mins:
+		if not ev.has(k) or float(ev[k]) < float(mins[k]):
+			return false
+	var eqs: Dictionary = _dict(c.get("equals", {}))
+	for k in eqs:
+		if str(ev.get(k, "")) != str(eqs[k]):
+			return false
+	var nonempty: String = str(c.get("nonempty", ""))
+	if nonempty != "":
+		var v: Variant = ev.get(nonempty, null)
+		if v == null or ((v is Array) and (v as Array).is_empty()) or str(v) == "":
+			return false
+	var eq_viewer: String = str(c.get("equals_viewer", ""))
+	if eq_viewer != "" and str(ev.get(eq_viewer, "")) != viewer_side:
+		return false
+	return true
+
+
+func _voice_db(voice: Dictionary) -> float:
+	if muted or volume <= 0.0:
+		return SILENT_DB
+	var db: float = float(voice["base_db"]) + linear_to_db(volume)
+	if is_ducking() and int(voice["priority"]) <= _duck_max_priority:
+		db += _duck_db
+	return maxf(SILENT_DB, db)
+
+
+func _apply_voice_volumes() -> void:
+	for v in _voices:
+		var voice: Dictionary = v
+		var p: AudioStreamPlayer = voice["player"]
+		if is_instance_valid(p):
+			p.volume_db = _voice_db(voice)
+
+
+# 声部满时挤掉最早的、优先级不高于新声音的声部
+func _steal_voice(priority: int) -> bool:
+	for i in _voices.size():
+		var voice: Dictionary = _voices[i]
+		if int(voice["priority"]) <= priority:
+			var p: AudioStreamPlayer = voice["player"]
+			if is_instance_valid(p):
+				p.stop()
+				p.queue_free()
+			_voices.remove_at(i)
+			return true
+	return false
+
+
+func _stream_for(path: String) -> AudioStream:
+	if path == "":
+		return null
+	if _streams.has(path):
+		return _streams[path] as AudioStream
+	var s: AudioStream = null
+	if ResourceLoader.exists(path):
+		s = load(path) as AudioStream
+	if s == null:
+		push_warning("SfxPlayer: missing sound %s" % path)
+	_streams[path] = s
+	return s
+
+
+static func _dict(v: Variant) -> Dictionary:
+	return v as Dictionary if v is Dictionary else {}

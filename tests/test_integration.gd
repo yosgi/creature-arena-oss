@@ -45,6 +45,9 @@ func _initialize() -> void:
 func _run_all() -> void:
 	await _run_match(false)
 	await _run_match(true)
+	# 音效播放实例由音频线程异步释放：退出前多等几帧，避免 "resources still in use at exit"
+	for i in 10:
+		await process_frame
 	_finish()
 
 
@@ -186,7 +189,11 @@ func _run_match(placeholders: bool) -> void:
 
 	# 换人
 	var swap := _ready_card(main, "swap", 90.0)
-	if not swap.is_empty() and sim.get_swap_target("player") != "":
+	# v3 击倒更快：等在场单位入场完成（不处于 entering / channeling）再换人，避免 swap_in_progress
+	_wait_for(main, func():
+		var a = sim.get_active_unit("player")
+		return sim.is_over or (a != null and a.state != "entering" and a.state != "channeling"), 10.0)
+	if not swap.is_empty() and not _find_card_id(sim, str(swap["card_id"])).is_empty() and sim.get_swap_target("player") != "" and not sim.is_over:
 		var before: String = sim.active["player"]
 		hud.card_play_requested.emit(str(swap["card_id"]), {"unit_id": sim.get_swap_target("player")})
 		_check(sim.active["player"] != before, tag + ": swap card changes active unit")

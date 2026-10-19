@@ -121,7 +121,7 @@ func _unit_abuse() -> void:
 	var cases := {
 		"no_t": {"__v2": null}, "t_num": {"t": 7}, "unknown": {"t": "nope"},
 		"hello_v_str": {"t": "hello", "v": "1", "room_id": "a", "session_token": "b"},
-		"hello_room_v2": {"t": "hello", "v": 1, "room_id": {"__v2": null}, "session_token": "b"},
+		"hello_room_v2": {"t": "hello", "v": PROTO, "room_id": {"__v2": null}, "session_token": "b"},
 		"ping_ts_dict": {"t": "ping", "ts": {"__v2": null}}, "ping_ts_inf": {"t": "ping", "ts": INF},
 		"ready_no_seq": {"t": "ready", "ready": true}, "ready_str": {"t": "ready", "seq": 1, "ready": "yes"},
 		"card_num": {"t": "play_card", "seq": 1, "card_id": 5},
@@ -135,7 +135,7 @@ func _unit_abuse() -> void:
 	for name in cases:
 		_check(WsSchema.validate(cases[name]) != "", "schema rejects %s" % name)
 	for good in [
-		{"t": "hello", "v": 1, "room_id": "a", "session_token": "b"}, {"t": "ping", "ts": 5}, {"t": "ping"},
+		{"t": "hello", "v": PROTO, "room_id": "a", "session_token": "b"}, {"t": "ping", "ts": 5}, {"t": "ping"},
 		{"t": "ready", "seq": 1.0, "ready": false}, {"t": "rematch", "seq": 2}, {"t": "leave", "seq": 3},
 		{"t": "play_card", "seq": 4, "card_id": "c", "target": {"point": Vector2(1, 2), "unit_id": "u"}},
 		{"t": "play_card", "seq": 5, "card_id": "c"},
@@ -164,7 +164,7 @@ func _unit_abuse() -> void:
 
 	# N1：默认配置
 	var cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
-	_check(int(cfg["max_rooms"]) == 60 and int(cfg["max_live_rooms_per_ip"]) == 3 and is_equal_approx(float(cfg["seat_connect_timeout"]), 60.0), "capacity defaults: max_rooms 60, 3 live rooms per IP, 60 s seat timeout")
+	_check(int(cfg["max_rooms"]) == 30 and int(cfg["max_live_rooms_per_ip"]) == 3 and is_equal_approx(float(cfg["seat_connect_timeout"]), 60.0), "capacity defaults: max_rooms 30, 3 live rooms per IP, 60 s seat timeout")
 	_check(int(cfg["max_pending_ws"]) == 64 and int(cfg["max_ws_per_ip"]) == 8 and is_equal_approx(float(cfg["ws_hello_timeout"]), 3.0), "ws defaults: 64 pending, 8 per IP, 3 s hello")
 
 	# N3：倒计时结束时一方不在线（断线未被及时察觉）→ 取消开局回到 both_joined
@@ -350,7 +350,7 @@ func _test_raw_framing(srv) -> void:
 	var t1 := _raw_connect(WS_D)
 	var hs := await _raw_handshake(t1)
 	_check(bool(hs["ok"]), "raw handshake 101 with correct Sec-WebSocket-Accept")
-	var hello := JSON.stringify({"t": "hello", "v": 1, "room_id": room_id, "session_token": token, "pad": "p".repeat(300)}).to_utf8_buffer()
+	var hello := JSON.stringify({"t": "hello", "v": PROTO, "room_id": room_id, "session_token": token, "pad": "p".repeat(300)}).to_utf8_buffer()
 	var cut := 50
 	var data := _client_frame(0x1, hello.slice(0, cut), false)
 	data.append_array(_client_frame(0x9, "hb".to_utf8_buffer()))   # 分片中间夹控制帧（RFC 允许）
@@ -645,7 +645,7 @@ func _test_ip_caps(srv) -> void:
 		_pump()
 		if legit.is_open() and not hello_sent:
 			hello_sent = true
-			legit.send({"t": "hello", "v": 1, "room_id": room_id, "session_token": str(created.get("session_token", ""))})
+			legit.send({"t": "hello", "v": PROTO, "room_id": room_id, "session_token": str(created.get("session_token", ""))})
 		await process_frame
 	await _wait(func() -> bool: return legit.has("welcome") or legit.closed, 2.0)
 	_check(legit.has("welcome"), "legit client from another IP authenticates during per-IP flood")
@@ -670,24 +670,24 @@ func _test_room_caps_and_seat_release() -> void:
 	var ip := {"X-Forwarded-For": "10.1.1.1"}
 	var made: Array = []
 	for i in 3:
-		var res := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": 1}, "", ip)
+		var res := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", ip)
 		made.append(res)
 	_check(made.all(func(x): return int(x["status"]) == 201), "3 live rooms per IP allowed")
-	var fourth := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": 1}, "", ip)
+	var fourth := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", ip)
 	_check(int(fourth["status"]) == 429 and str(fourth["json"].get("error", "")) == "rate_limited", "4th live room from same IP -> 429")
-	var other := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": 1}, "", {"X-Forwarded-For": "10.1.1.2"})
+	var other := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", {"X-Forwarded-For": "10.1.1.2"})
 	_check(int(other["status"]) == 201, "other IP unaffected")
 	# N8：可信对端带 CF-Connecting-IP 时按它计数（XFF 每次不同也算同一客户端）
 	var cf: Array = []
 	for i in 4:
-		cf.append(await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": 1}, "", {"CF-Connecting-IP": "10.9.9.9", "X-Forwarded-For": "172.16.0.%d" % (i + 1)}))
+		cf.append(await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", {"CF-Connecting-IP": "10.9.9.9", "X-Forwarded-For": "172.16.0.%d" % (i + 1)}))
 	_check(int(cf[2]["status"]) == 201 and int(cf[3]["status"]) == 429, "trusted_client_ip_header (CF-Connecting-IP) keys per-IP limits")
 	# host 从未连上 WS：seat_connect_timeout 后房间关闭，IP 配额释放
 	await _sleep(SEAT_TIMEOUT + 0.4)
 	var first: Dictionary = made[0]["json"]
 	var st := await _api(HTTP_E, "GET", "/api/rooms/" + str(first.get("room_id", "")), null, str(first.get("session_token", "")))
 	_check(str(st["json"].get("room", {}).get("state", "")) == "closed", "room whose host never connected is closed")
-	var again := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": 1}, "", ip)
+	var again := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", ip)
 	_check(int(again["status"]) == 201, "IP quota freed after rooms closed")
 
 	# 幽灵 guest：加入响应丢失（从未连 WS）-> 席位释放，同一邀请可再加入

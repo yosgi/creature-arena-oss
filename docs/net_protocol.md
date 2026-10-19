@@ -1,6 +1,8 @@
-# 联网协议与房间服务约定（v1）
+# 联网协议与房间服务约定
 
-更新：2026-10-19。实现 [模式与房间设计](modes_and_rooms.md) 的服务端、客户端共用约定。战斗规则与快照格式见 [战斗系统接口约定](battle_contract.md)。`protocol_version` 当前为 1，见 `data/server_config.json`。
+> **v3 更新（2026-10-19）**：`protocol_version` 升为 **2**（v3 规则与 v2 客户端不兼容，旧客户端会收到 `version_mismatch`）。消息格式不变；新卡牌（partner / evolve）仍走 `play_card`。快照与事件增加 v3 字段（见 [战斗系统接口约定](battle_contract.md) v3 节）。私有事件新增 `card_recycled`：发给对方时删除 `card_id`、`def_id` 与 `reason`（reason 可推出牌的种类），只保留 side 与 refund；回收时机本身仍可经 `hand_count` / `draw_progress` 推出张数，这是契约接受的公开信息。语言设置只在客户端本地，不进入任何消息。
+
+更新：2026-10-19。实现 [模式与房间设计](modes_and_rooms.md) 的服务端、客户端共用约定。战斗规则与快照格式见 [战斗系统接口约定](battle_contract.md)。`protocol_version` 当前为 2（v3），见 `data/server_config.json`。
 
 ## 进程与部署形态
 

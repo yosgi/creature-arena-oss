@@ -9,7 +9,10 @@ var slot: int = 0
 var creature_id: String = ""
 var display_name: String = ""
 var type: String = "normal"
+# v3：职业（ranged / melee / tank / support），决定单位 AI 的行为画像
+var role: String = ""
 
+# 当前阶段的属性（进化后按"相对基础形态的总倍率"重算，不复利）
 var max_hp: int = 1
 var hp: int = 1
 var attack: int = 1
@@ -18,6 +21,16 @@ var speed: float = 0.0
 var radius: float = 16.0
 var preferred_range: float = 100.0
 var move_ids: Array[String] = []
+var move_cooldowns: Dictionary = {}   # move_id -> 剩余秒数
+
+# 基础形态（阶段 1）的数值，进化倍率以此为基准
+var base_max_hp: int = 1
+var base_attack: int = 1
+var base_defense: int = 1
+var base_speed: float = 0.0
+var base_move_ids: Array[String] = []
+var base_signature: String = ""
+var base_partner_skill: String = ""
 
 var position: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2.DOWN
@@ -26,18 +39,30 @@ var state: String = "benched"
 var target_id: String = ""
 var current_move_id: String = ""
 var action_time_left: float = 0.0
-var move_cooldowns: Dictionary = {}   # move_id -> 剩余秒数
 
 # v2：专属绝招与护盾
 var signature_move_id: String = ""
 var signature_charge: float = 0.0      # 0..1，满 1.0 时生成绝招牌
 var signature_cooldown: float = 0.0    # 打出绝招后的等待秒数（cooldown_after_play）
 var shield_time_left: float = 0.0
-var shield_reduction: float = 0.0      # 当前护盾的减伤比例（打出时从配置读取）
+var shield_reduction: float = 0.0      # 当前护盾的减伤比例
 # 上一 tick 位移 / dt，供投射物预判与画面使用；不在场时为零。
 var velocity: Vector2 = Vector2.ZERO
 
-# 内部：草地回血的小数累计（HP 为整数）。
+# v3：进化、伙伴、状态、自动绝招
+var evolution_stage: int = 1
+var max_evolution_stage: int = 1
+var partner_skill_id: String = ""      # 当前阶段的伙伴技能 move id
+var is_partner: bool = false
+var partner_time_left: float = 0.0
+var partner_skill_used: bool = false
+var partner_cooldown: float = 0.0      # 退场后不可再被召唤的剩余秒数
+var statuses: Dictionary = {}          # status id -> 剩余秒
+var signature_ready_time: float = 0.0  # 专属牌生成以来的秒数（手动优先窗口）
+
+# 内部（不进快照）：状态来源（status id -> {source_id, move_id}）、持续效果的小数累计、草地回血累计
+var status_sources: Dictionary = {}
+var status_carry: Dictionary = {}
 var heal_carry: float = 0.0
 
 
@@ -49,21 +74,87 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 	creature_id = p_creature_id
 	display_name = String(creature.get("display_name", p_creature_id.to_upper()))
 	type = String(creature.get("type", "normal"))
-	max_hp = maxi(1, int(creature.get("max_hp", 1)))
-	hp = max_hp
-	attack = maxi(1, int(creature.get("attack", 1)))
-	defense = maxi(1, int(creature.get("defense", 1)))
-	speed = float(creature.get("speed", 0.0))
+	role = String(creature.get("role", ""))
+	base_max_hp = maxi(1, int(creature.get("max_hp", 1)))
+	base_attack = maxi(1, int(creature.get("attack", 1)))
+	base_defense = maxi(1, int(creature.get("defense", 1)))
+	base_speed = float(creature.get("speed", 0.0))
 	radius = float(creature.get("radius", 16.0))
 	preferred_range = float(creature.get("preferred_range", 100.0))
-	move_ids.clear()
+	base_move_ids.clear()
 	var moves: Variant = creature.get("moves", [])
 	if moves is Array:
 		for m in moves:
-			move_ids.append(String(m))
-			move_cooldowns[String(m)] = 0.0
-	signature_move_id = String(creature.get("signature", ""))
+			base_move_ids.append(String(m))
+	base_signature = String(creature.get("signature", ""))
+	base_partner_skill = String(creature.get("partner_skill", ""))
+	move_cooldowns.clear()
+	apply_stage(creature, 1)
+	hp = max_hp
 	facing = Vector2.UP if side == "player" else Vector2.DOWN
+
+
+# 进化配置中阶段 stage 的条目（缺失返回空字典）。
+static func stage_entry(creature: Dictionary, stage: int) -> Dictionary:
+	var evo: Variant = creature.get("evolution", {})
+	if not evo is Dictionary:
+		return {}
+	var stages: Variant = (evo as Dictionary).get("stages", [])
+	if not stages is Array:
+		return {}
+	for s in stages:
+		if s is Dictionary and int((s as Dictionary).get("stage", 0)) == stage:
+			return s
+	return {}
+
+
+static func max_stage_of(creature: Dictionary) -> int:
+	var evo: Variant = creature.get("evolution", {})
+	if not evo is Dictionary:
+		return 1
+	return maxi(1, int((evo as Dictionary).get("max_stage", 1)))
+
+
+# 按阶段重算属性与技能（倍率相对基础形态，不复利）。不改 hp：保持 HP 比例由调用方处理。
+# move_overrides / partner_skill / signature 取阶段 1..stage 中最近一次定义（配置里通常已逐阶写全）。
+func apply_stage(creature: Dictionary, stage: int) -> void:
+	max_evolution_stage = max_stage_of(creature)
+	evolution_stage = clampi(stage, 1, max_evolution_stage)
+	var entry := stage_entry(creature, evolution_stage)
+	max_hp = maxi(1, int(round(float(base_max_hp) * float(entry.get("hp_mult", 1.0)))))
+	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)))))
+	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)))))
+	speed = base_speed * float(entry.get("speed_mult", 1.0))
+	var overrides := {}
+	var partner_skill := base_partner_skill
+	var signature := base_signature
+	for s in range(1, evolution_stage + 1):
+		var e := stage_entry(creature, s)
+		var ov: Variant = e.get("move_overrides", {})
+		if ov is Dictionary:
+			for k in ov:
+				overrides[String(k)] = String((ov as Dictionary)[k])
+		if e.has("partner_skill"):
+			partner_skill = String(e["partner_skill"])
+		if e.has("signature"):
+			signature = String(e["signature"])
+	var old_cd := move_cooldowns.duplicate()
+	var old_ids := move_ids.duplicate()
+	move_ids.clear()
+	move_cooldowns.clear()
+	for i in base_move_ids.size():
+		var base_id: String = base_move_ids[i]
+		var mid: String = String(overrides.get(base_id, base_id))
+		move_ids.append(mid)
+		# 被替换的招式继承原槽位的剩余冷却
+		var prev_id: String = old_ids[i] if i < old_ids.size() else mid
+		move_cooldowns[mid] = float(old_cd.get(prev_id, old_cd.get(mid, 0.0)))
+	partner_skill_id = partner_skill
+	signature_move_id = signature
+
+
+func is_final_stage() -> bool:
+	return evolution_stage >= max_evolution_stage
 
 
 func is_alive() -> bool:
@@ -81,6 +172,10 @@ func is_targetable() -> bool:
 
 func has_shield() -> bool:
 	return shield_time_left > 0.000001
+
+
+func has_status(status_id: String) -> bool:
+	return float(statuses.get(status_id, 0.0)) > 0.000001
 
 
 func hp_ratio() -> float:

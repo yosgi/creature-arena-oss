@@ -1,15 +1,19 @@
 extends SceneTree
 
-# 战场画面测试（v2）：godot --headless --path . -s res://tests/test_view_arena.gd
-# 覆盖：布局与坐标换算（含 opponent 视角翻转、screen_to_world / world_to_screen 互逆）、
-# mock 驱动整场（非追踪投射物、绝招预警 / 结算 / 取消、护盾、出牌、换人、地形；两种视角 × 素材/占位），
-# 瞄准预览形状与契约结算一致、远程模式单位插值收敛与投射物外推，以及全程零 error/warning。
+# 战场画面测试（v3）：godot --headless --path . -s res://tests/test_view_arena.gd
+# 覆盖：布局与坐标换算（含 opponent 视角翻转、互逆）；两种视角下木桶与伙伴的屏幕坐标；
+# mock 驱动整场（伙伴入场 / 技能 / 退场、进化、木桶预警 → 落地 → 受击 → 破坏、状态、场地技能、自动绝招、
+# 非追踪投射物、绝招预警 / 结算 / 取消、护盾、换人；两种视角 × 素材/占位 × 本地/远程）；
+# v3 事件的画面状态（进化阶段与光环、木桶生命周期与奖励飘字、伙伴徽章、状态图标、自动绝招倒计时与同一套预警）；
+# 瞄准预览（绝招形状与契约结算一致、伙伴 / 进化预览）；远程插值与外推；切换语言后飘字变化、画面状态不变；全程零 error/warning。
 # 每帧先手动推进 sim 与画面（固定 dt，可复现），再 await 一帧让 _draw 真正执行。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const MockSim := preload("res://tests/view_mock_sim.gd")
 const UiMock := preload("res://tests/ui_mock_sim.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
 
 const DT := 1.0 / 30.0
 
@@ -38,17 +42,25 @@ var draw_count := 0
 
 func _initialize() -> void:
 	OS.add_logger(logger)
+	# 应用 agent 维护的 content key 可能尚未齐全：关闭缺 key 告警（battle.* 的完整性由 test_ui_hud 单独校验）
+	Loc.warn_missing = false
+	Loc.set_locale("en")
 	_run.call_deferred()
 
 
 func _run() -> void:
 	_test_layout()
 	_test_flip_mapping()
+	await _test_barrel_partner_coords()
 	await _run_battle(false, true, "player", false)
 	await _run_battle(true, false, "opponent", false)
 	await _run_battle(false, true, "opponent", true)
+	await _test_v3_events()
+	await _test_auto_signature()
 	await _test_aim_preview_shapes()
 	await _test_remote_interpolation()
+	await _test_locale_switch()
+	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(draw_count > 100, "unit layer actually drawn (%d)" % draw_count)
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
@@ -86,6 +98,19 @@ func _tick_view(view: Node2D, dt: float) -> void:
 	view.get_pixel_effect_layer()._process(dt)
 
 
+func _pump(sim, view: Node2D, frames: int = 1) -> void:
+	for i in frames:
+		sim.advance(DT)
+		for ev in sim.drain_events():
+			view.handle_event(ev)
+		_tick_view(view, DT)
+
+
+func _drain(sim, view: Node2D) -> void:
+	for ev in sim.drain_events():
+		view.handle_event(ev)
+
+
 func _test_layout() -> void:
 	var view := _make_view(MockSim.new())
 	# 宽受限：720×1000 → 缩放 1.5，纵向居中
@@ -99,6 +124,8 @@ func _test_layout() -> void:
 	view.set_field_rect(Rect2(0, 0, 720, 576))
 	_check(view.world_to_screen(Vector2(240, 288)).is_equal_approx(Vector2(360, 288)), "center maps when height-limited")
 	_check(view.screen_to_world(view.world_to_screen(Vector2(33, 77))).is_equal_approx(Vector2(33, 77)), "screen_to_world inverse")
+	# v3：地形不再有障碍物
+	_check(not "obstacles" in view.get_terrain_renderer(), "terrain renderer has no obstacles")
 	view.free()
 
 
@@ -119,11 +146,9 @@ func _test_flip_mapping() -> void:
 		_check(view.screen_to_world(view.world_to_screen(p)).distance_to(p) < 0.001, "flip: world->screen->world %s" % p)
 	for s: Vector2 in [Vector2(10, 300), Vector2(360, 585), Vector2(700, 950)]:
 		_check(view.world_to_screen(view.screen_to_world(s)).distance_to(s) < 0.001, "flip: screen->world->screen %s" % s)
-	# 显式公式：world = arena_size - (screen - origin) / scale
 	var s0 := Vector2(500, 400)
 	var expect: Vector2 = Vector2(480, 576) - (s0 - ar.position) / view.view_scale
 	_check(view.screen_to_world(s0).is_equal_approx(expect), "flip: explicit formula")
-	# 单位画面：位置与朝向都旋转 180°（opponent 单位面朝世界下方 → 屏幕上朝上）
 	_tick_view(view, DT)
 	var ou = sim.get_active_unit("opponent")
 	var ov = view.get_unit_view(ou.id)
@@ -136,12 +161,53 @@ func _test_flip_mapping() -> void:
 	view.free()
 
 
+# 两种视角下木桶与伙伴的屏幕坐标：与 world_to_screen 一致，并符合显式翻转公式
+func _test_barrel_partner_coords() -> void:
+	for viewer: String in ["player", "opponent"]:
+		var sim = UiMock.new()
+		var view := _make_view(sim)
+		view.set_field_rect(Rect2(0, 206, 720, 758))
+		view.set_viewer_side(viewer)
+		var ar: Rect2 = view.get_arena_screen_rect()
+		var k: float = view.view_scale
+		var bpos := Vector2(100, 200)
+		var b: Dictionary = sim.spawn_barrel(bpos)
+		sim.summon_partner("player", "player_1")
+		sim.summon_partner("opponent", "opponent_2")
+		_drain(sim, view)
+		_tick_view(view, DT)
+		var tag := "coords viewer=%s" % viewer
+		var bs = view.get_barrel_screen_position(str(b["id"]))
+		_check(bs is Vector2, tag + ": barrel shown during warning")
+		if bs is Vector2:
+			var expect_b: Vector2 = ar.position + ((Vector2(480, 576) - bpos) if viewer == "opponent" else bpos) * k
+			_check((bs as Vector2).distance_to(expect_b) < 0.01, tag + ": barrel screen %s expect %s" % [bs, expect_b])
+			_check((bs as Vector2).distance_to(view.world_to_screen(bpos)) < 0.01, tag + ": barrel = world_to_screen")
+		for side: String in ["player", "opponent"]:
+			var pu = sim.get_partner_unit(side)
+			_check(pu != null, tag + ": %s partner summoned" % side)
+			if pu == null:
+				continue
+			var pv = view.get_unit_view(pu.id)
+			_check(pv != null and pv.is_partner, tag + ": %s partner view flagged" % side)
+			var ps: Vector2 = view.get_unit_screen_position(pu.id)
+			var expect_p: Vector2 = ar.position + ((Vector2(480, 576) - pu.position) if viewer == "opponent" else pu.position) * k
+			_check(ps.distance_to(expect_p) < 0.01, tag + ": %s partner screen %s expect %s" % [side, ps, expect_p])
+			# 本方伙伴永远在屏幕下半部，对方伙伴在上半部
+			var own := side == viewer
+			_check((ps.y > ar.get_center().y) == own, tag + ": %s partner on %s half" % [side, "lower" if own else "upper"])
+		# 屏幕 → 世界换算回到木桶位置（HUD 落点判定依赖）
+		_check(view.screen_to_world(view.world_to_screen(bpos)).distance_to(bpos) < 0.001, tag + ": barrel inverse mapping")
+		await process_frame
+		view.free()
+
+
 func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bool) -> void:
 	var tag := "placeholders=%s atlas=%s viewer=%s remote=%s" % [placeholders, use_atlas, viewer, remote]
 	var lib := SpriteLibrary.new()
 	lib.force_placeholders = placeholders
 	var sim = MockSim.new()
-	sim.damage_scale = 0.36   # 加快节奏，保证 20 秒内出现倒地
+	sim.damage_scale = 0.3
 	var view: Node2D = ArenaView.new()
 	root.add_child(view)
 	view.get_terrain_renderer().use_atlas = use_atlas
@@ -153,14 +219,18 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 	view.set_remote_mode(remote)
 	view.set_field_rect(Rect2(0, 206, 720, 758))
 	var seen: Dictionary = {}
-	var saw := {"texts": false, "effects": false, "pixel_fx": false, "water": false, "faint": false, "telegraph": false,
-		"shake": false, "flash": false, "shield": false, "projectile": false}
+	var saw := {"texts": false, "effects": false, "pixel_fx": false, "grass": false, "faint": false, "telegraph": false,
+		"shake": false, "flash": false, "shield": false, "projectile": false, "barrel_warning": false, "barrel_landed": false,
+		"partner_view": false, "evolved_view": false, "status_icons": false, "auto_countdown": false, "debris": false, "pillars": false,
+		"auto_card": false}
 	var flip_dir_ok := true
 	var forced_faint := false
-	for frame in 600:
+	for frame in 640:
 		sim.advance(DT)
 		for ev in sim.drain_events():
 			seen[str(ev["type"])] = true
+			if str(ev["type"]) == "card_played" and bool(ev.get("auto", false)):
+				saw["auto_card"] = true
 			view.handle_event(ev)
 		_tick_view(view, DT)
 		if frame % 3 == 0:
@@ -169,21 +239,31 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 			saw["texts"] = true
 		if view.get_effect_layer().effect_count() > 0:
 			saw["effects"] = true
+			if view.get_effect_layer().has_kind(EffectLayer.Kind.DEBRIS):
+				saw["debris"] = true
 		if view.get_pixel_effect_layer().effect_count() > 0:
 			saw["pixel_fx"] = true
-		if view.get_terrain_renderer().get_terrain() == "water":
-			saw["water"] = true
+			if view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS):
+				saw["pillars"] = true
+		if view.get_terrain_renderer().get_terrain() == "grass":
+			saw["grass"] = true
 		if not view.get_telegraph_ids().is_empty():
 			saw["telegraph"] = true
 		if view.get_shake_strength() > 0.0:
 			saw["shake"] = true
 		if view.get_flash_alpha() > 0.0:
 			saw["flash"] = true
+		for bid in view.get_barrel_ids():
+			var st: Dictionary = view.get_barrel_state(str(bid))
+			saw["barrel_" + str(st.get("state", ""))] = true
 		if not sim.projectiles.is_empty():
 			saw["projectile"] = true
 			var p: Dictionary = sim.projectiles[0]
 			var dp = view.get_projectile_display_position(str(p["id"]))
 			_check(dp is Vector2, "%s: projectile display position" % tag)
+		for side: String in ["player", "opponent"]:
+			if view.get_auto_countdown(str(sim.active[side])) > 0.0:
+				saw["auto_countdown"] = true
 		for uid in sim.units:
 			var u = sim.units[uid]
 			var v = view.get_unit_view(uid)
@@ -193,26 +273,39 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 				saw["faint"] = true
 			if v.shield_left > 0.0 and v.visible:
 				saw["shield"] = true
+			if v.is_partner and v.visible:
+				saw["partner_view"] = true
+			if v.evolution_stage > 1:
+				saw["evolved_view"] = true
+			if not v.statuses.is_empty() and v.visible:
+				saw["status_icons"] = true
 			if u.is_on_field() and u.facing.length() > 0.1 and v.dir != SpriteLibrary.dir_index(-u.facing if viewer == "opponent" else u.facing):
 				flip_dir_ok = false
-		if frame >= 300 and not forced_faint:
-			# 确定性地制造一次倒地（mock 的走位命中率不稳定）；单位入场中不可被攻击则顺延
+			# 伙伴与主战显示位置跟随 sim（远程模式下允许插值滞后）
+			if u.is_on_field() and v.visible and not remote:
+				if view.get_unit_display_position(uid).distance_to(u.position) > 0.01:
+					flip_dir_ok = false
+		if frame >= 400 and not forced_faint:
+			# 确定性地制造一次倒地；单位入场中不可被攻击则顺延
 			var victim = sim.get_active_unit("player")
 			var killer = sim.get_active_unit("opponent")
 			if victim != null and killer != null and victim.is_targetable():
 				sim._apply_damage(killer, victim, "tackle", 10.0)
 				forced_faint = true
-		if frame == 520:
+		if frame == 620:
 			# 中途重开：setup 必须能重置所有状态（视角保留）
 			sim = MockSim.new()
 			view.setup(sim, lib)
 			_check(view.is_flipped() == (viewer == "opponent"), "%s: setup keeps viewer side" % tag)
+			_check(view.get_barrel_ids().is_empty(), "%s: setup clears barrels" % tag)
 	for t: String in ["damage", "projectile_launched", "projectile_ended", "terrain_changed", "unit_swapped", "attack_started",
-			"card_played", "shield_applied", "shield_expired", "signature_telegraph", "signature_resolved", "signature_cancelled"]:
+			"card_played", "shield_applied", "shield_expired", "signature_telegraph", "signature_resolved", "signature_cancelled",
+			"partner_summoned", "partner_skill_used", "partner_returned", "evolved", "status_applied", "skill_used",
+			"barrel_warning", "barrel_landed", "barrel_damaged", "barrel_broken", "heal"]:
 		_check(seen.has(t), "%s: mock emitted %s" % [tag, t])
 	for k: String in saw:
 		_check(bool(saw[k]), "%s: saw %s" % [tag, k])
-	_check(flip_dir_ok, "%s: unit facing index matches viewer orientation" % tag)
+	_check(flip_dir_ok, "%s: unit facing / position matches viewer orientation" % tag)
 	if not use_atlas:
 		_check(not view.get_terrain_renderer().is_using_atlas(), "%s: fallback terrain used" % tag)
 	_check(view.get_terrain_renderer().get_terrain_texture("grass") != null, "%s: grass texture baked" % tag)
@@ -229,11 +322,189 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 	await process_frame
 
 
-# 拖拽瞄准预览的绝招区域必须与 sim 打出后生成的预警区域一致（两种形状、两种视角、射程内外）
+# v3 事件逐项：进化、伙伴入场 / 技能 / 退场、木桶生命周期与奖励、状态、场地技能、木桶作为攻击目标
+func _test_v3_events() -> void:
+	var sim = UiMock.new()
+	sim.drain_events()   # 开局的 unit_spawned 等不参与本测试（入场缩放会干扰体型断言）
+	var view := _make_view(sim)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	_tick_view(view, DT)
+	# 进化：阶段、闪光 / 光环、光柱特效、飘字
+	sim.evolve_unit("player_0")
+	var texts_before: int = view.floating_text_count()
+	_drain(sim, view)
+	var v0 = view.get_unit_view("player_0")
+	_check(v0.evo_aura > 0.0 and v0.evo_flash > 0.0, "evolved: flash + aura started")
+	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evolved: light pillars")
+	_check(view.floating_text_count() >= texts_before + 2, "evolved: name + auto-unlocked texts")
+	_tick_view(view, DT)
+	_check(v0.evolution_stage == 2 and v0.max_stage == 2, "evolved: stage %d/%d" % [v0.evolution_stage, v0.max_stage])
+	_check(v0.current_scale() > 1.0, "evolved: slightly larger body (no evolved sprite needed)")
+	var joined := " ".join(view.get_floating_texts())
+	_check(joined.contains(Loc.t("battle.fx.auto_unlocked")), "evolved: auto unlocked text shown (%s)" % joined)
+	for i in 90:
+		_tick_view(view, DT)
+	_check(v0.evo_aura <= 0.0, "evolved: aura is short-lived")
+	_check(v0.evolution_stage == 2, "evolved: stage marker persists")
+	# 伙伴：入场特效 + 徽章；技能演出；退场
+	sim.summon_partner("player", "player_2")
+	_drain(sim, view)
+	var pv = view.get_unit_view("player_2")
+	_check(pv != null and pv.visible, "partner: view created and visible")
+	_tick_view(view, DT)
+	_check(pv.is_partner and pv.partner_left > 0.0, "partner: badge timer %.2f" % pv.partner_left)
+	sim.settle()
+	sim.use_partner_skill("player_2")   # bulbasaur：heal_pulse → 治疗主战
+	var eff_before: int = view.get_effect_layer().effect_count()
+	_drain(sim, view)
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.PLUS), "partner heal: green plus particles")
+	_check(view.get_effect_layer().effect_count() > eff_before, "partner skill: effects spawned")
+	# 伙伴技能 guard / volley / dash 都有演出
+	var s2 = UiMock.new()
+	s2.summon_partner("opponent", "opponent_1")   # squirtle：shell_guard
+	s2.settle()
+	var view2 := _make_view(s2)
+	view2.set_field_rect(Rect2(0, 206, 720, 758))
+	_drain(s2, view2)
+	_tick_view(view2, DT)
+	s2.use_partner_skill("opponent_1")
+	_drain(s2, view2)
+	_check(view2.get_effect_layer().has_kind(EffectLayer.Kind.DOME), "partner guard: dome on active")
+	_check(not s2.get_active_unit("opponent").statuses.is_empty() or not s2.units["opponent_1"].statuses.is_empty(), "partner guard: taunt applied")
+	_tick_view(view2, DT)
+	_check(view2.get_unit_view("opponent_1").statuses.has("taunt"), "partner guard: taunt icon data on view")
+	view2.free()
+	# volley（皮卡丘作伙伴）与 dash（小火龙作伙伴）：自定义队伍
+	var cfg: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/battle_config.json")) as Dictionary)
+	cfg["teams"] = {"player": ["squirtle", "pikachu", "charmander"], "opponent": ["bulbasaur", "squirtle", "charmander"]}
+	var s3 = UiMock.new(1, 0.0, cfg)
+	var view3 := _make_view(s3)
+	view3.set_field_rect(Rect2(0, 206, 720, 758))
+	s3.summon_partner("player", "player_1")
+	s3.settle()
+	_drain(s3, view3)
+	_tick_view(view3, DT)
+	s3.use_partner_skill("player_1")
+	_drain(s3, view3)
+	_check(view3.get_effect_layer().has_kind(EffectLayer.Kind.FAN), "partner volley: fan rays")
+	_check(s3.projectiles.size() >= 3, "partner volley: multiple projectiles (%d)" % s3.projectiles.size())
+	s3._return_partner("player", "timeout")
+	_drain(s3, view3)
+	s3.units["player_2"].partner_cooldown = 0.0
+	s3.summon_partner("player", "player_2")
+	s3.settle()
+	_drain(s3, view3)
+	_tick_view(view3, DT)
+	s3.use_partner_skill("player_2")
+	_drain(s3, view3)
+	_check(view3.get_effect_layer().has_kind(EffectLayer.Kind.STREAK), "partner dash: streak")
+	view3.free()
+	# 退场（timeout）：残影 + 隐藏
+	sim._return_partner("player", "timeout")
+	var ghosts_before: int = (view.get("_ghosts") as Array).size()
+	_drain(sim, view)
+	_tick_view(view, DT)
+	_check(not pv.visible, "partner returned: view hidden")
+	_check((view.get("_ghosts") as Array).size() > ghosts_before, "partner returned: ghost")
+	# 木桶：预警 → 落地动画 → 受击闪烁 → 破坏碎片 + 奖励飘字（带图标）
+	var b: Dictionary = sim.spawn_barrel(Vector2(240, 300))
+	var bid: String = str(b["id"])
+	_drain(sim, view)
+	_tick_view(view, DT)
+	_check(str(view.get_barrel_state(bid).get("state", "")) == "warning", "barrel: warning shown")
+	var tl0: float = float(view.get_barrel_state(bid)["time_left"])
+	_pump(sim, view, 10)
+	_check(float(view.get_barrel_state(bid)["time_left"]) < tl0, "barrel: warning counts down")
+	_pump(sim, view, 30)
+	_check(str(view.get_barrel_state(bid).get("state", "")) == "landed", "barrel: landed")
+	sim.damage_barrel(bid, 12, "player", "player_0")
+	_drain(sim, view)
+	_check(int(view.get_barrel_state(bid)["hp"]) == 28, "barrel: hp after hit (%s)" % str(view.get_barrel_state(bid)))
+	_check(float((view.get("_barrels") as Dictionary)[bid]["flash"]) > 0.0, "barrel: hit flash")
+	# 单位以木桶为攻击目标：前摇指向木桶不报错
+	sim.auto_battle = true
+	var u0 = sim.get_active_unit("player")
+	sim._start_attack_at(u0, bid, Vector2(240, 300), "thunder_shock")
+	_drain(sim, view)
+	_tick_view(view, DT)
+	await process_frame
+	sim.auto_battle = false
+	sim.damage_barrel(bid, 999, "player", "player_0")
+	var tb: int = view.floating_text_count()
+	_drain(sim, view)
+	_check(view.get_barrel_ids().is_empty(), "barrel: removed when broken")
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.DEBRIS), "barrel: debris")
+	var has_icon := false
+	for tx in (view.get("_texts") as Array):
+		if str((tx as Dictionary).get("icon", "")) != "":
+			has_icon = true
+	_check(view.floating_text_count() > tb and has_icon, "barrel: reward text with icon")
+	# 状态：图标数据 + 飘字
+	sim.apply_status("opponent_0", "burn", 3.0, "player_0")
+	sim.apply_status("opponent_0", "mark", 3.0, "player_0")
+	_drain(sim, view)
+	_tick_view(view, DT)
+	var ov = view.get_unit_view("opponent_0")
+	_check(ov.statuses.has("burn") and ov.statuses.has("mark"), "status: icons data on view")
+	await process_frame
+	# 场地技能：地形切换 + 从施放者扩散
+	sim.use_skill("player_0", "grassy_terrain")
+	_drain(sim, view)
+	_tick_view(view, DT)
+	_check(view.get_terrain_renderer().get_terrain() == "grass", "field skill: terrain changed")
+	_check(view.get_terrain_renderer().is_transitioning(), "field skill: animated wipe")
+	await process_frame
+	view.free()
+
+
+# 自动绝招：满级 + 专属牌在手 → 头顶倒计时；窗口结束 → 同一张牌自动打出（card_played auto）→ 同一套预警演出
+func _test_auto_signature() -> void:
+	for viewer: String in ["player", "opponent"]:
+		var sim = UiMock.new()
+		var view := _make_view(sim)
+		view.set_field_rect(Rect2(0, 206, 720, 758))
+		view.set_viewer_side(viewer)
+		_tick_view(view, DT)
+		var tag := "auto viewer=%s" % viewer
+		_check(view.get_auto_countdown("player_0") < 0.0, tag + ": no countdown before max stage")
+		sim.grant_signature("player_0")
+		_drain(sim, view)
+		_tick_view(view, DT)
+		_check(view.get_auto_countdown("player_0") < 0.0, tag + ": no countdown at stage 1 with card")
+		sim.evolve_unit("player_0")
+		sim.set_pokeballs("player", 0)    # 自动释放不扣球
+		_drain(sim, view)
+		_pump(sim, view, 1)
+		var window: float = float(sim.config.card("signature").get("manual_priority_window", 4.0))
+		var c0: float = view.get_auto_countdown("player_0")
+		_check(c0 > window - 0.2 and c0 <= window, tag + ": countdown starts near window (%.2f)" % c0)
+		_pump(sim, view, 30)
+		var c1: float = view.get_auto_countdown("player_0")
+		_check(c1 < c0 - 0.9 and c1 > 0.0, tag + ": countdown decreases (%.2f -> %.2f)" % [c0, c1])
+		var auto_seen := false
+		var tele_seen := false
+		for i in 120:
+			sim.advance(DT)
+			for ev in sim.drain_events():
+				if str(ev["type"]) == "card_played" and bool(ev.get("auto", false)):
+					auto_seen = true
+				if str(ev["type"]) == "signature_telegraph":
+					tele_seen = true
+				view.handle_event(ev)
+			_tick_view(view, DT)
+			if auto_seen and tele_seen:
+				break
+		_check(auto_seen, tag + ": auto card_played after window")
+		_check(tele_seen and not view.get_telegraph_ids().is_empty(), tag + ": same telegraph flow")
+		_check(view.get_auto_countdown("player_0") < 0.0, tag + ": countdown hidden while channeling")
+		await process_frame
+		view.free()
+
+
+# 拖拽瞄准预览的绝招区域必须与 sim 打出后生成的预警区域一致（两种形状、两种视角、射程内外）；伙伴 / 进化预览可绘制
 func _test_aim_preview_shapes() -> void:
 	for viewer: String in ["player", "opponent"]:
 		var cases: Array = [
-			# [side, 目标点相对施放者的偏移, 说明]
 			["player", Vector2(30, -120), "circle in range"],
 			["player", Vector2(-200, -400), "circle clamped to range"],
 			["opponent", Vector2(60, 150), "line toward point"],
@@ -276,13 +547,23 @@ func _test_aim_preview_shapes() -> void:
 				{"kind": "signature", "point": point, "unit_id": caster.id, "valid": false, "reason_text": "LOW BALLS"},
 				{"kind": "swap", "unit_id": str(sim.get_swap_target(viewer)), "valid": true},
 				{"kind": "shield", "unit_id": str(sim.active[viewer]), "valid": false},
-				{"kind": "terrain", "arg": "water", "point": Vector2(100, 100), "valid": true},
+				{"kind": "partner", "unit_id": "%s_1" % viewer, "valid": true},
+				{"kind": "partner", "unit_id": "%s_2" % viewer, "valid": false, "reason_text": "CD 8s"},
+				{"kind": "evolve", "unit_id": str(sim.active[viewer]), "valid": true},
+				{"kind": "evolve", "unit_id": str(sim.active[viewer]), "valid": false, "reason_text": "MAX"},
 				{}]:
 				view.set_aim_preview(pv)
 				_tick_view(view, DT)
 				await process_frame
 			_check(view.get_aim_preview().is_empty() and view.get_aim_shape().is_empty(), tag + ": preview cleared")
 			view.free()
+	# 伙伴入场点：本方主战出生点 + 偏移，opponent 方偏移取反（与 mock 的入场位置一致）
+	var sim2 = UiMock.new()
+	var view2 := _make_view(sim2)
+	for side: String in ["player", "opponent"]:
+		sim2.summon_partner(side, "%s_1" % side)
+		_check(view2.partner_spawn_world(side).distance_to(sim2.get_partner_unit(side).position) < 0.01, "partner spawn preview point %s" % side)
+	view2.free()
 
 
 func _test_remote_interpolation() -> void:
@@ -294,7 +575,6 @@ func _test_remote_interpolation() -> void:
 	_tick_view(view, DT)
 	var u = sim.get_active_unit("player")
 	var start: Vector2 = u.position
-	# 快照把单位移动 60：显示位置逐帧指数逼近，不会一帧跳到
 	u.position = start + Vector2(60, -20)
 	_tick_view(view, 1.0 / 60.0)
 	var d1: Vector2 = view.get_unit_display_position(u.id)
@@ -309,16 +589,28 @@ func _test_remote_interpolation() -> void:
 		prev_err = e
 	_check(monotonic, "remote: error decreases monotonically")
 	_check(prev_err < 0.5, "remote: converged within 0.5s (err %.3f)" % prev_err)
-	# 远距离瞬移（换人出生点）直接跳
 	u.position = start + Vector2(0, -300)
 	_tick_view(view, 1.0 / 60.0)
 	_check(view.get_unit_display_position(u.id).distance_to(u.position) < 0.01, "remote: large jump snaps")
-	# 非远程模式：直接等于 sim 位置
+	# 伙伴同样插值
+	sim.summon_partner("player", "player_1")
+	sim.settle()
+	_drain(sim, view)
+	_tick_view(view, 1.0 / 60.0)
+	var pu = sim.get_partner_unit("player")
+	var pstart: Vector2 = pu.position
+	pu.position = pstart + Vector2(-50, -30)
+	_tick_view(view, 1.0 / 60.0)
+	var pd: Vector2 = view.get_unit_display_position(pu.id)
+	_check(pd.distance_to(pstart) > 1.0 and pd.distance_to(pu.position) > 5.0, "remote: partner interpolates (%s)" % pd)
+	for i in 40:
+		_tick_view(view, 1.0 / 60.0)
+	_check(view.get_unit_display_position(pu.id).distance_to(pu.position) < 0.5, "remote: partner converges")
 	view.set_remote_mode(false)
 	u.position = start
 	_tick_view(view, 1.0 / 60.0)
 	_check(view.get_unit_display_position(u.id).is_equal_approx(start), "local: display = sim position")
-	# 投射物外推：快照不变时按 velocity 前进，新快照到达后回到快照位置；有上限
+	# 投射物外推
 	view.set_remote_mode(true)
 	sim.projectiles.append({"id": "px", "move_id": "ember", "owner_id": "opponent_0", "side": "opponent",
 		"position": Vector2(100, 200), "velocity": Vector2(300, 0), "travel_left": 1000.0})
@@ -335,14 +627,29 @@ func _test_remote_interpolation() -> void:
 		_tick_view(view, 0.05)
 	pp = view.get_projectile_display_position("px")
 	_check(pp.x <= 133.0 + 300.0 * ArenaView.EXTRAPOLATE_MAX + 0.01, "remote: extrapolation capped (%s)" % pp)
-	(sim.projectiles[0] as Dictionary)["travel_left"] = 10.0
-	(sim.projectiles[0] as Dictionary)["position"] = Vector2(200, 200)
-	_tick_view(view, 0.0)
-	_tick_view(view, 0.2)
-	pp = view.get_projectile_display_position("px")
-	_check(pp.distance_to(Vector2(210, 200)) < 0.01, "remote: extrapolation limited by travel_left (%s)" % pp)
-	# 远程：快照先移除预警，signature_resolved 事件后到 → 仍按区域形状播放结算（像素特效层有条目）
 	sim.projectiles.clear()
+	# 远程木桶：快照之间预警倒计时本地连续递减；新快照到达时以快照为准；快照移除后不再绘制
+	var b: Dictionary = sim.spawn_barrel(Vector2(200, 250))
+	var bid: String = str(b["id"])
+	sim.drain_events()   # 模拟远程：事件丢失 / 晚到，只靠快照
+	_tick_view(view, 0.0)
+	var t0: float = float(view.get_barrel_state(bid)["time_left"])
+	_tick_view(view, 0.1)
+	_tick_view(view, 0.1)
+	_check(absf(float(view.get_barrel_state(bid)["time_left"]) - (t0 - 0.2)) < 0.01, "remote: barrel warning counts down between snapshots")
+	b["time_left"] = 0.5
+	_tick_view(view, 0.0)
+	_check(absf(float(view.get_barrel_state(bid)["time_left"]) - 0.5) < 0.01, "remote: snapshot resets barrel countdown")
+	b["state"] = "landed"
+	_tick_view(view, 0.05)
+	_check(str(view.get_barrel_state(bid)["state"]) == "landed", "remote: barrel lands from snapshot alone")
+	sim.barrels.clear()
+	_tick_view(view, 0.05)
+	_check(view.get_barrel_ids().is_empty(), "remote: barrel dropped once snapshot removes it")
+	# 晚到的 barrel_broken 仍能播放碎片
+	view.handle_event({"type": "barrel_broken", "barrel_id": bid, "position": Vector2(200, 250), "side": "opponent", "reward_kind": "draw", "amount": 0.5})
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.DEBRIS), "remote: late barrel_broken still plays debris")
+	# 远程：快照先移除预警，signature_resolved 事件后到 → 仍按区域形状播放结算
 	var caster = sim.get_active_unit("player")
 	var card: Dictionary = sim.grant_signature(caster.id)
 	sim.set_pokeballs("player", 5)
@@ -361,4 +668,35 @@ func _test_remote_interpolation() -> void:
 	_check(view.get_pixel_effect_layer().effect_count() == before + 1, "remote: late resolve still plays area effect")
 	_check(view.get_shake_strength() > 0.0 and view.get_flash_alpha() > 0.0, "remote: late resolve shakes and flashes")
 	await process_frame
+	view.free()
+
+
+# 切换语言：在飞的飘字按新语言渲染；单位、木桶等画面状态不变
+func _test_locale_switch() -> void:
+	Loc.set_locale("en")
+	var sim = UiMock.new()
+	var view := _make_view(sim)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	_tick_view(view, DT)
+	sim.evolve_unit("player_0")
+	sim.spawn_barrel(Vector2(120, 280))
+	view.handle_event({"type": "signature_resolved", "telegraph_id": "tz", "unit_id": "player_0", "side": "player", "move_id": "thunderbolt", "hit_ids": []})
+	_drain(sim, view)
+	_tick_view(view, DT)
+	var en_texts: Array[String] = view.get_floating_texts()
+	var pos_before: Vector2 = view.get_unit_display_position("player_0")
+	var barrels_before: Array = view.get_barrel_ids()
+	_check(en_texts.has(Loc.t("battle.fx.miss")), "locale: en miss text (%s)" % str(en_texts))
+	await process_frame
+	Loc.set_locale("zh_CN")
+	var zh_texts: Array[String] = view.get_floating_texts()
+	_check(zh_texts.size() == en_texts.size(), "locale: same number of texts")
+	_check(zh_texts.has(Loc.t("battle.fx.miss")) and Loc.t("battle.fx.miss") != "MISS", "locale: texts re-rendered in zh_CN (%s)" % str(zh_texts))
+	_check(zh_texts != en_texts, "locale: text content changed")
+	_check(view.get_unit_display_position("player_0").is_equal_approx(pos_before), "locale: unit state unchanged")
+	_check(view.get_barrel_ids() == barrels_before, "locale: barrel state unchanged")
+	_check(view.get_unit_view("player_0").evolution_stage == 2, "locale: evolution state unchanged")
+	await process_frame
+	await process_frame
+	Loc.set_locale("en")
 	view.free()

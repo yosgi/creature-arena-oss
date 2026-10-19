@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Web 平台桥（JavaScriptBridge）：读取地址、改写地址、sessionStorage、剪贴板、系统分享。
-# 非 Web 平台安全降级：地址为空、存储只在内存中、剪贴板走 DisplayServer、分享不可用。
+# Web 平台桥（JavaScriptBridge）：读取地址、改写地址、sessionStorage / localStorage、浏览器语言、剪贴板、系统分享。
+# 非 Web 平台安全降级：地址为空、存储只在内存中、浏览器语言为空、剪贴板走 DisplayServer、分享不可用。
 # 剪贴板与分享在浏览器中是异步的，结果经 copy_finished / share_finished 信号返回。
 
 signal copy_finished(ok: bool)
@@ -14,6 +14,7 @@ const HEX_CHARS := "0123456789abcdefABCDEF"
 
 # 非 Web 平台的存储（只在内存中，进程结束即失效）
 var _memory_storage: Dictionary = {}
+var _memory_local: Dictionary = {}
 # 必须持有 JavaScript 回调对象，否则会被回收
 var _copy_callback = null
 var _share_callback = null
@@ -76,6 +77,34 @@ func session_remove(key: String) -> void:
 		_memory_storage.erase(key)
 		return
 	JavaScriptBridge.eval("(function(k){try{sessionStorage.removeItem(k);}catch(e){}})(%s)" % JSON.stringify(key), true)
+
+
+# localStorage：跨标签页、跨刷新保留（用于语言与音量设置，不存任何凭证）
+func local_get(key: String) -> String:
+	if not is_web():
+		return str(_memory_local.get(key, ""))
+	return _js_string("(function(k){try{return localStorage.getItem(k);}catch(e){return null;}})(%s)" % JSON.stringify(key))
+
+
+func local_set(key: String, value: String) -> void:
+	if not is_web():
+		_memory_local[key] = value
+		return
+	JavaScriptBridge.eval("(function(k,v){try{localStorage.setItem(k,v);}catch(e){}})(%s,%s)" % [JSON.stringify(key), JSON.stringify(value)], true)
+
+
+func local_remove(key: String) -> void:
+	if not is_web():
+		_memory_local.erase(key)
+		return
+	JavaScriptBridge.eval("(function(k){try{localStorage.removeItem(k);}catch(e){}})(%s)" % JSON.stringify(key), true)
+
+
+# 浏览器首选语言（navigator.languages[0] / navigator.language）；非 Web 返回 ""
+func get_browser_language() -> String:
+	if not is_web():
+		return ""
+	return _js_string("(function(){try{var l=navigator.languages;return (l&&l.length)?l[0]:(navigator.language||'');}catch(e){return '';}})()")
 
 
 # 复制文本；结果经 copy_finished 返回（桌面版同步完成，延迟一帧发信号）。

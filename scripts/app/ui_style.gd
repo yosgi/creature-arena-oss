@@ -2,6 +2,9 @@ extends RefCounted
 
 # 应用壳屏幕（菜单、房间、错误）的共用样式：与 battle_hud.gd 配色一致，竖屏 720×1280 逻辑像素，
 # 按 canvas_items 拉伸到 360×640 时字号减半，所以正文 >= 26、按钮 >= 34、按钮高 >= 110。
+# 文字一律使用 Loc.font()（覆盖中英文的 Noto Sans SC 子集）。
+
+const Loc := preload("res://scripts/i18n/loc.gd")
 
 const BASE := Color("17232f")
 const PANEL := Color("17212b")
@@ -29,6 +32,7 @@ static func make_label(text: String, font_size: int, color: Color = WHITE, align
 	l.horizontal_alignment = align
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_override("font", Loc.font())
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -58,6 +62,7 @@ static func make_button(text: String, accent: Color, font_size: int = 36, height
 	b.custom_minimum_size = Vector2(0, height)
 	b.focus_mode = Control.FOCUS_NONE
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_font_override("font", Loc.font())
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", WHITE)
 	b.add_theme_color_override("font_hover_color", WHITE)

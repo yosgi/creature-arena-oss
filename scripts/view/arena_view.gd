@@ -1,7 +1,12 @@
 extends Node2D
 
-# 战场画面（v2）：把 480×576 世界等比缩放居中进 HUD 给出的战场矩形（四周深色留边），
-# 每帧读 sim 状态绘制地形、单位、非追踪投射物、绝招预警、护盾，并消费事件触发一次性反馈。
+# 战场画面（v3）：把 480×576 世界等比缩放居中进 HUD 给出的战场矩形（四周深色留边），
+# 每帧读 sim 状态绘制地形、单位（主战 + 伙伴）、木桶、非追踪投射物、绝招预警、护盾、状态，并消费事件触发一次性反馈。
+# v3 增量：删除固定障碍物；木桶（落点预警阴影与倒计时 → 空投落地 → HP 条 → 受击闪烁 → 破坏碎片 + 奖励飘字图标）；
+# 伙伴（虚线描边 + 徽章 + 助战剩余时间环、入场 / 退场特效、伙伴技能演出 volley / dash / guard / heal）；
+# 进化（阶段星标、进化爆发与短暂光环、缺进化形态图时保持原图）；状态图标与持续表现、治疗绿色飘字、场地技能的地形变化；
+# 职业徽章；满级主战在手动优先窗口内头顶"即将自动释放"倒计时（自动释放走同一套预警演出）。
+# 所有玩家可见文字经 Loc（scripts/ui/battle_text.gd），字体一律 Loc.font()；切换语言时重绘（飘字按 key 渲染）。
 #
 # 坐标：
 #   世界坐标 —— sim 中的坐标（原点左上，player 在下方）。
@@ -13,21 +18,23 @@ extends Node2D
 # 节点结构（全部在 setup 前自动创建）：
 #   ArenaView (本节点，屏幕坐标；_draw 画留边)
 #   ├─ World (Node2D，position/scale = 显示→屏幕变换，叠加屏幕震动偏移)
-#   │   ├─ Terrain (terrain_renderer.gd，nearest；障碍按显示坐标烘焙)
-#   │   ├─ Units (绝招预警、瞄准预览、前摇范围、阴影、精灵、护盾、投射物、HP 条，nearest)
+#   │   ├─ Terrain (terrain_renderer.gd，nearest)
+#   │   ├─ Units (绝招预警、木桶预警、瞄准预览、前摇范围、阴影、木桶、精灵、护盾、状态、投射物、HP 条 / 徽章，nearest)
 #   │   ├─ Effects (effect_layer.gd，linear)
 #   │   └─ PixelEffects (effect_layer.gd，nearest：绝招结算、护盾序列帧)
-#   ├─ Overlay (屏幕坐标：伤害飘字、施放者头顶招式名、瞄准标签)
+#   ├─ Overlay (屏幕坐标：伤害飘字、施放者头顶招式名、自动绝招倒计时、木桶倒计时、瞄准标签)
 #   └─ Flash (屏幕坐标：绝招结算的短促全屏闪光，只覆盖战场矩形)
 #
 # 公开接口（见 docs/battle_contract.md「画面、HUD、应用层接口」）：setup(sim, sprites)、set_field_rect(rect)、
 # set_viewer_side(side)、world_to_screen(p)、screen_to_world(p)、handle_event(ev)、set_aim_preview(preview)、
-# set_remote_mode(on)。sim 按鸭子类型访问契约中的公开字段。
+# set_remote_mode(on)。sim 按鸭子类型访问契约中的公开字段（v3：partner、barrels、单位 v3 字段）。
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const BattleText := preload("res://scripts/ui/battle_text.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
 
 const MARGIN_COLOR := Color("0d151c")
 const ALLY_COLOR := Color("4fc3f7")        # 观察者本方
@@ -39,6 +46,15 @@ const ENEMY_TELEGRAPH_EDGE := Color("ffd23f")
 const INVALID_COLOR := Color("ff3b30")
 const AIM_COLOR := Color("ffe14d")
 const SHIELD_COLOR := Color("8fe3ff")
+const PARTNER_ALLY := Color("7cf2c2")     # 本方伙伴描边 / 徽章
+const PARTNER_ENEMY := Color("ffb15e")    # 对方伙伴
+const HEAL_COLOR := Color("7dff9a")
+const GOLD := Color("f4cb61")
+const WOOD := Color("a8743f")
+const WOOD_DARK := Color("6b4423")
+const BARREL_WARN := Color("ffd23f")
+const BARREL_DROP_TIME := 0.28      # 落地动画时长
+const BARREL_FLASH_TIME := 0.14
 const TYPE_COLORS := {
 	"normal": Color("efe6d2"),
 	"fire": Color("ff8a3d"),
@@ -82,7 +98,12 @@ var _flip := false
 var _cfg: Dictionary = {}
 var _moves: Dictionary = {}
 var _creatures: Dictionary = {}
-var _obstacles: Array[Rect2] = []   # 世界坐标
+var _auto_window := 4.0            # cards.signature.manual_priority_window
+var _partner_duration := 8.0
+var _barrel_radius := 16.0
+# 木桶本地副本：id -> {pos(世界), state, time_left, sim_tl, warn, hp, max_hp, shown_hp, flash, land_t, wobble, seen}
+var _barrels: Dictionary = {}
+var _partner_fx_at: Dictionary = {}   # unit_id -> _time（伙伴入场特效去重：partner_summoned 与 unit_spawned 都可能到达）
 var _time := 0.0
 var _world: Node2D
 var _terrain: Node2D
@@ -109,6 +130,7 @@ var _shake_amp := 0.0
 var _flash_t := 0.0
 var _flash_color := Color.WHITE
 var _min_text_px := 9999
+var _phys := 1.0                    # Overlay 本地像素 → 物理像素
 
 
 func _init() -> void:
@@ -118,6 +140,19 @@ func _init() -> void:
 func _ready() -> void:
 	_ensure_nodes()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+# 切换语言：飘字 / 标签都在绘制时按 key 解析，这里只需重绘
+func _enter_tree() -> void:
+	Loc.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	Loc.unsubscribe(_on_locale_changed)
+
+
+func _on_locale_changed(_code: String) -> void:
+	_queue_all()
 
 
 func _ensure_nodes() -> void:
@@ -166,12 +201,10 @@ func setup(p_sim, p_sprites) -> void:
 	if size_arr.size() >= 2:
 		arena_size = Vector2(float(size_arr[0]), float(size_arr[1]))
 	tile_size = float(arena.get("tile", 32))
-	_obstacles.clear()
-	for o in arena.get("obstacles", []):
-		if o is Dictionary:
-			var r: Array = (o as Dictionary).get("rect", [])
-			if r.size() >= 4:
-				_obstacles.append(Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+	var cards: Dictionary = _cfg.get("cards", {})
+	_auto_window = float((cards.get("signature", {}) as Dictionary).get("manual_priority_window", 4.0))
+	_partner_duration = float((cards.get("partner", {}) as Dictionary).get("duration", 8.0))
+	_barrel_radius = float((_cfg.get("barrels", {}) as Dictionary).get("radius", 16.0))
 	_setup_terrain()
 	_fx.arena_rect = Rect2(Vector2.ZERO, arena_size)
 	_fx.clear()
@@ -182,6 +215,8 @@ func setup(p_sim, p_sprites) -> void:
 	_texts.clear()
 	_tele.clear()
 	_proj_track.clear()
+	_barrels.clear()
+	_partner_fx_at.clear()
 	_aim = {}
 	_aim_shape = {}
 	_shake_t = 0.0
@@ -310,6 +345,42 @@ func get_unit_screen_position(unit_id: String) -> Vector2:
 	return world_to_screen(get_unit_display_position(unit_id))
 
 
+# 木桶：正在显示（预警或落地）的 id
+func get_barrel_ids() -> Array:
+	return _barrels.keys()
+
+
+# 木桶本地显示状态（测试用）：{state, time_left, hp, max_hp, pos}；不存在返回 {}
+func get_barrel_state(barrel_id: String) -> Dictionary:
+	var b: Dictionary = _barrels.get(barrel_id, {})
+	if b.is_empty():
+		return {}
+	return {"state": b["state"], "time_left": b["time_left"], "hp": b["hp"], "max_hp": b["max_hp"], "pos": b["pos"]}
+
+
+# 木桶落点在屏幕上的位置（含视角翻转）；不存在时返回 null
+func get_barrel_screen_position(barrel_id: String):
+	var b: Dictionary = _barrels.get(barrel_id, {})
+	if b.is_empty():
+		return null
+	return world_to_screen(b["pos"])
+
+
+# 满级主战的自动绝招倒计时：>0 = 手动优先窗口剩余秒；0 = 窗口已过、等待合法目标；-1 = 不适用
+func get_auto_countdown(unit_id: String) -> float:
+	var u = _unit(unit_id)
+	var v = _views.get(unit_id)
+	if u == null or v == null:
+		return -1.0
+	if _active_id(str(u.side)) != unit_id or not bool(u.is_on_field()) or str(u.state) == "channeling" or str(u.state) == "entering":
+		return -1.0
+	if v.max_stage <= 1 or v.evolution_stage < v.max_stage:
+		return -1.0
+	if v.signature_charge < 0.999 or v.signature_cooldown > 0.0:
+		return -1.0
+	return maxf(0.0, _auto_window - v.sig_ready_t)
+
+
 # 投射物当前显示位置（世界坐标，远程模式含外推）；不存在时返回 null
 func get_projectile_display_position(projectile_id: String):
 	var projs = sim.get("projectiles") if sim != null else null
@@ -367,14 +438,39 @@ func handle_event(ev: Dictionary) -> void:
 	var t: String = str(ev.get("type", ""))
 	match t:
 		"unit_spawned":
-			var v = _ensure_view(str(ev.get("unit_id", "")))
+			var uid0: String = str(ev.get("unit_id", ""))
+			var v = _ensure_view(uid0)
 			if v != null:
 				# 换回曾下场的单位时，视图缓存的是旧位置；以事件中的出生点为准
 				if ev.has("position"):
 					v.snap_to(to_display(_vec(ev["position"])))
 				v.start_enter()
-				_fx.spawn_beam(v.position, _side_color(v.side))
-				_fx.spawn_ring(v.position, 8.0, 46.0, _side_color(v.side), 4.0, 0.45, 0.45)
+				var u0 = _unit(uid0)
+				if bool(ev.get("is_partner", false)) or (u0 != null and bool(_ug(u0, "is_partner", false))):
+					_partner_enter_fx(v)
+				else:
+					_fx.spawn_beam(v.position, _side_color(v.side))
+					_fx.spawn_ring(v.position, 8.0, 46.0, _side_color(v.side), 4.0, 0.45, 0.45)
+		"partner_summoned":
+			_on_partner_summoned(ev)
+		"partner_skill_used":
+			_on_partner_skill(ev)
+		"partner_returned":
+			_on_partner_returned(ev)
+		"evolved":
+			_on_evolved(ev)
+		"status_applied":
+			_on_status_applied(ev)
+		"skill_used":
+			_on_skill_used(ev)
+		"barrel_warning":
+			_on_barrel_warning(ev)
+		"barrel_landed":
+			_on_barrel_landed(ev)
+		"barrel_damaged":
+			_on_barrel_damaged(ev)
+		"barrel_broken":
+			_on_barrel_broken(ev)
 		"attack_started":
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
@@ -390,7 +486,8 @@ func handle_event(ev: Dictionary) -> void:
 		"heal":
 			var v = _views.get(str(ev.get("unit_id", "")))
 			if v != null and int(ev.get("amount", 0)) > 0:
-				_spawn_text("+%d" % int(ev.get("amount", 0)), v.position + Vector2(14, -BODY_HEIGHT * 2.0), Color("7dff9a"), 30.0)
+				_spawn_raw("+%d" % int(ev.get("amount", 0)), v.position + Vector2(14, -BODY_HEIGHT * 2.0), HEAL_COLOR, 34.0)
+				_fx.spawn_plus(v.position + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 5, 0.8)
 		"unit_fainted":
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
@@ -401,11 +498,16 @@ func handle_event(ev: Dictionary) -> void:
 		"terrain_changed":
 			var terrain: String = str(ev.get("terrain", "neutral"))
 			var origin := arena_size * 0.5
-			var active_id := _active_id(str(ev.get("by_side", "")))
-			if active_id != "" and _views.has(active_id):
-				origin = (_views[active_id]).position
+			# v3：场地由技能触发，波纹从施放者（by_unit）扩散；缺省时用该方主战
+			var src_id: String = str(ev.get("by_unit", ""))
+			if src_id == "" or not _views.has(src_id):
+				src_id = _active_id(str(ev.get("by_side", "")))
+			if src_id != "" and _views.has(src_id):
+				origin = (_views[src_id]).position
 			_terrain.set_terrain(terrain, true, origin)
 			_fx.spawn_field_wave(origin, TERRAIN_COLORS.get(terrain, Color.WHITE), 0.9)
+			if terrain != "neutral":
+				_spawn_ref(BattleText.terrain_ref(terrain, _cfg), origin + Vector2(0, -BODY_HEIGHT * 3.6), TERRAIN_COLORS.get(terrain, Color.WHITE), 32.0, 1.3)
 		"terrain_expired":
 			_terrain.set_terrain(_sim_terrain(), true)
 			_fx.spawn_field_wave(arena_size * 0.5, TERRAIN_COLORS["neutral"], 0.7)
@@ -423,6 +525,8 @@ func handle_event(ev: Dictionary) -> void:
 			if v != null and v.is_drawable():
 				v.shield_left = 0.0
 				_fx.spawn_ring(v.position + Vector2(0, -BODY_HEIGHT), 30.0, 44.0, Color(SHIELD_COLOR, 0.8), 3.0, 0.3)
+		"status_expired":
+			pass
 		"signature_telegraph":
 			_on_signature_telegraph(ev)
 		"signature_resolved":
@@ -479,6 +583,15 @@ func _side_color(side: String) -> Color:
 	return ALLY_COLOR if side == viewer_side else ENEMY_COLOR
 
 
+func _partner_color(side: String) -> Color:
+	return PARTNER_ALLY if side == viewer_side else PARTNER_ENEMY
+
+
+static func _ug(u, key: String, fallback):
+	var v = u.get(key)
+	return v if v != null else fallback
+
+
 func _move(move_id: String) -> Dictionary:
 	var m = _moves.get(move_id)
 	return m if m is Dictionary else {}
@@ -489,8 +602,16 @@ func _move_color(move_id: String) -> Color:
 	return TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 
 
+func _move_ref(move_id: String) -> Dictionary:
+	return BattleText.move_ref(move_id, _cfg)
+
+
 func _move_name(move_id: String) -> String:
-	return str(_move(move_id).get("display_name", move_id)).to_upper()
+	return BattleText.resolve(_move_ref(move_id))
+
+
+func _unit_ref(unit_id: String) -> Dictionary:
+	return BattleText.unit_ref(_unit(unit_id), _cfg)
 
 
 func _unit(unit_id: String):
@@ -512,6 +633,15 @@ func _ensure_view(unit_id: String):
 		return null
 	var v := UnitView.new()
 	var creature: Dictionary = _creatures.get(str(u.creature_id), {})
+	# 进化阶段可选的独立精灵（stages[i].sprite_dir）；缺图时 UnitView 保持基础形态并靠星标 / 体型 / 光环区分
+	var stages: Array = (creature.get("evolution", {}) as Dictionary).get("stages", [])
+	for st in stages:
+		if st is Dictionary and str((st as Dictionary).get("sprite_dir", "")) != "":
+			var alt: Dictionary = creature.duplicate()
+			alt["sprite_dir"] = str((st as Dictionary)["sprite_dir"])
+			var sset = sprites.get_for_creature(alt)
+			if sset != null and not sset.is_placeholder:
+				v.stage_sprites[int((st as Dictionary).get("stage", 1))] = sset
 	v.init_from_unit(u, sprites.get_for_creature(creature), _flip, arena_size)
 	v.remote = remote_mode
 	_views[unit_id] = v
@@ -519,11 +649,8 @@ func _ensure_view(unit_id: String):
 
 
 func _setup_terrain() -> void:
-	var disp: Array[Rect2] = []
-	for r in _obstacles:
-		disp.append(Rect2(arena_size - r.end, r.size) if _flip else r)
 	var current: String = _sim_terrain()
-	_terrain.setup(arena_size, tile_size, disp)
+	_terrain.setup(arena_size, tile_size)
 	_terrain.set_terrain(current, false)
 
 
@@ -569,6 +696,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_sync_units(delta)
 	_sync_telegraphs(delta)
+	_sync_barrels(delta)
 	_track_projectiles(delta)
 	# 兜底：直接读 sim.terrain，漏掉事件时也能切换
 	var t := _sim_terrain()
@@ -705,6 +833,9 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	match reason:
 		"unit":
 			_fx.spawn_sparks(pos, col, 8, 30.0, 0.28)
+		"barrel":
+			# 命中木桶：木屑火花（木桶受击闪烁由 barrel_damaged 负责）
+			_fx.spawn_sparks(pos, WOOD.lightened(0.3), 7, 24.0, 0.25)
 		"obstacle", "bounds":
 			# 撞墙：碎屑 + 扁圆尘环
 			_fx.spawn_sparks(pos, Color(0.85, 0.8, 0.7), 6, 22.0, 0.25)
@@ -725,7 +856,7 @@ func _on_damage(ev: Dictionary) -> void:
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 	var hit_pos: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
 	var kind: String = str(m.get("kind", ""))
-	if kind == "melee":
+	if kind == "melee" or kind == "dash":
 		var src = _views.get(str(ev.get("source_id", "")))
 		var ang := 0.0
 		if src != null:
@@ -739,20 +870,24 @@ func _on_damage(ev: Dictionary) -> void:
 	var amount: int = int(ev.get("amount", 0))
 	var base: Vector2 = v.position + Vector2(0, -BODY_HEIGHT * 2.2)
 	var big := 1.25 if kind == "signature" else 1.0
+	if str(ev.get("status", "")) == "burn" or (move_id == "" and str(ev.get("source_id", "")) == ""):
+		# 持续伤害（灼伤等）：小号橙色数字
+		_spawn_raw(str(amount), base, UnitView.STATUS_COLORS["burn"], 28.0)
+		return
 	if eff > 1.01:
-		_spawn_text(str(amount), base, Color("ffb22e"), 54.0 * big)
-		_spawn_text("SUPER!", base + Vector2(0, -26), Color("ffe08a"), 28.0)
+		_spawn_raw(str(amount), base, Color("ffb22e"), 54.0 * big)
+		_spawn_key("battle.fx.super", {}, base + Vector2(0, -26), Color("ffe08a"), 28.0)
 	elif eff < 0.99:
-		_spawn_text(str(amount), base, Color("c3ccd2"), 32.0 * big)
-		_spawn_text("RESIST", base + Vector2(0, -20), Color("c3ccd2"), 22.0)
+		_spawn_raw(str(amount), base, Color("c3ccd2"), 32.0 * big)
+		_spawn_key("battle.fx.resist", {}, base + Vector2(0, -20), Color("c3ccd2"), 22.0)
 	else:
-		_spawn_text(str(amount), base, Color.WHITE, 42.0 * big)
+		_spawn_raw(str(amount), base, Color.WHITE, 42.0 * big)
 	# 场地加成：飘字下方小字提示
 	var tm: float = float(ev.get("terrain_multiplier", 1.0))
 	if tm > 1.01:
-		_spawn_text("FIELD+", base + Vector2(0, 14), TERRAIN_COLORS.get(_sim_terrain(), Color.WHITE), 22.0)
+		_spawn_key("battle.fx.field_up", {}, base + Vector2(0, 14), TERRAIN_COLORS.get(_sim_terrain(), Color.WHITE), 22.0)
 	elif tm < 0.99:
-		_spawn_text("FIELD-", base + Vector2(0, 14), Color("c3ccd2"), 22.0)
+		_spawn_key("battle.fx.field_down", {}, base + Vector2(0, 14), Color("c3ccd2"), 22.0)
 
 
 func _on_swapped(ev: Dictionary) -> void:
@@ -772,16 +907,22 @@ func _on_swapped(ev: Dictionary) -> void:
 
 func _on_card_played(ev: Dictionary) -> void:
 	var kind: String = str(ev.get("kind", ""))
-	if kind != "shield" and kind != "terrain":
-		return   # 换人 / 绝招由 unit_swapped / signature_telegraph 演出
 	var side: String = str(ev.get("side", ""))
+	if kind == "signature" and bool(ev.get("auto", false)):
+		# 自动释放：与手动同一套预警演出（随后的 signature_telegraph），这里只在施放者头顶标注"自动"
+		var caster = _views.get(str(ev.get("unit_id", "")))
+		if caster == null:
+			caster = _views.get(_active_id(side))
+		if caster != null:
+			_spawn_key("battle.fx.auto_cast", {}, caster.position + Vector2(0, -BODY_HEIGHT * 4.2), GOLD, 32.0, 1.2)
+			_fx.spawn_ring(caster.position, 10.0, 70.0, GOLD, 6.0, 0.5, 0.45)
+		return
+	if kind != "shield":
+		return   # 换人 / 伙伴 / 进化 / 绝招由各自的后续事件演出
 	var actor = _views.get(_active_id(side))
 	if actor == null:
 		return
-	var def: Dictionary = (_cfg.get("cards", {}) as Dictionary).get(str(ev.get("def_id", "")), {})
-	var label: String = str(def.get("display_name", kind)).to_upper()
-	var col: Color = SHIELD_COLOR if kind == "shield" else TERRAIN_COLORS.get(str(ev.get("arg", "")), Color.WHITE)
-	_spawn_text(label, actor.position + Vector2(0, -BODY_HEIGHT * 3.4), col, 30.0, 1.2)
+	_spawn_ref(BattleText.card_ref(str(ev.get("def_id", "shield")), _cfg), actor.position + Vector2(0, -BODY_HEIGHT * 3.4), SHIELD_COLOR, 30.0, 1.2)
 
 
 func _on_signature_telegraph(ev: Dictionary) -> void:
@@ -824,10 +965,10 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 		if caster != null:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
-	_spawn_text(_move_name(move_id) + "!", focus + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
+	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, focus + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
 	var hits: Array = ev.get("hit_ids", [])
 	if hits.is_empty():
-		_spawn_text("MISS", focus + Vector2(0, -6), Color("c3ccd2"), 30.0, BIG_TEXT_LIFE)
+		_spawn_key("battle.fx.miss", {}, focus + Vector2(0, -6), Color("c3ccd2"), 30.0, BIG_TEXT_LIFE)
 	_shake_t = SHAKE_LIFE
 	_shake_amp = SHAKE_AMP * (1.0 if not hits.is_empty() else 0.6)
 	_flash_t = FLASH_LIFE
@@ -862,17 +1003,424 @@ func _on_signature_cancelled(ev: Dictionary) -> void:
 		_fx.spawn_shards(pts, center, Color("9aa4ab"), 0.65)
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var at: Vector2 = caster.position + Vector2(0, -BODY_HEIGHT * 3.0) if caster != null else center
-	_spawn_text("CANCELLED", at, Color("c3ccd2"), 34.0, 1.1)
+	_spawn_key("battle.fx.cancelled", {}, at, Color("c3ccd2"), 34.0, 1.1)
 	if caster != null:
 		_fx.spawn_sparks(caster.position + Vector2(0, -BODY_HEIGHT), Color("9aa4ab"), 10, 34.0, 0.4)
 
 
-func _spawn_text(text: String, display_pos: Vector2, color: Color, size: float, life: float = TEXT_LIFE) -> void:
+# ---------------------------------------------------------------- v3 事件：伙伴
+
+func _partner_enter_fx(v) -> void:
+	var last: float = float(_partner_fx_at.get(v.unit_id, -10.0))
+	if _time - last < 0.3:
+		return
+	_partner_fx_at[v.unit_id] = _time
+	var col := _partner_color(v.side)
+	var c: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
+	_fx.spawn_beam(v.position, col, 0.55)
+	_fx.spawn_ring(v.position, 6.0, 58.0, col, 5.0, 0.55, 0.45)
+	_fx.spawn_ring(c, 4.0, 40.0, Color.WHITE, 3.0, 0.35)
+	_fx.spawn_sparks(c, col, 12, 46.0, 0.5)
+	_spawn_key("battle.fx.partner_in", {}, v.position + Vector2(0, -BODY_HEIGHT * 4.0), col, 34.0, 1.2)
+
+
+func _on_partner_summoned(ev: Dictionary) -> void:
+	var uid: String = str(ev.get("unit_id", ""))
+	var v = _ensure_view(uid)
+	if v == null:
+		return
+	if ev.has("position"):
+		v.snap_to(to_display(_vec(ev["position"])))
+	v.visible = true
+	v.partner_total = maxf(float(ev.get("duration", _partner_duration)), 0.1)
+	v.start_enter()
+	_partner_enter_fx(v)
+
+
+func _on_partner_returned(ev: Dictionary) -> void:
+	var uid: String = str(ev.get("unit_id", ""))
+	var reason: String = str(ev.get("reason", "timeout"))
+	var v = _views.get(uid)
+	if v == null:
+		return
+	var col := _partner_color(str(ev.get("side", v.side)))
+	if reason == "fainted":
+		return   # 倒地表现由 unit_fainted 负责
+	if reason == "promoted":
+		# 只剩伙伴时转为主战：原地光圈，不消失
+		_fx.spawn_ring(v.position, 8.0, 50.0, _side_color(v.side), 4.0, 0.45, 0.45)
+		return
+	if v.is_drawable() and v.faint_time < 0.0:
+		var tex: Texture2D = v.current_texture()
+		if tex != null:
+			_ghosts.append({"tex": tex, "rect": v.sprite_rect(tex), "t": 0.0, "color": col})
+		_fx.spawn_beam(v.position, col, 0.45)
+		_fx.spawn_ring(v.position, 30.0, 8.0, col, 4.0, 0.4, 0.45)
+		_spawn_key("battle.fx.partner_out", {}, v.position + Vector2(0, -BODY_HEIGHT * 3.4), col, 28.0, 1.0)
+	v.visible = false
+	v.shield_left = 0.0
+
+
+func _on_partner_skill(ev: Dictionary) -> void:
+	var uid: String = str(ev.get("unit_id", ""))
+	var v = _views.get(uid)
+	if v == null:
+		return
+	var move_id: String = str(ev.get("move_id", ""))
+	var m := _move(move_id)
+	var kind: String = str(m.get("kind", ""))
+	var col := _move_color(move_id)
+	var pcol := _partner_color(v.side)
+	var tv = _views.get(str(ev.get("target_id", "")))
+	var from: Vector2 = v.position
+	# 契约：position 为技能目标位置（目标单位视图不存在时用它）
+	var to: Vector2 = from + SpriteLibrary.dir_vector(v.dir) * 120.0
+	if tv != null:
+		to = tv.position
+	elif ev.has("position"):
+		to = to_display(_vec(ev["position"]))
+	match kind:
+		"volley":
+			var dir := to - from
+			_fx.spawn_fan(from + Vector2(0, -BODY_HEIGHT), dir, deg_to_rad(float(m.get("spread_deg", 18.0))), int(m.get("count", 3)), minf(float(m.get("range", 200.0)), dir.length() + 20.0), col)
+		"dash":
+			_fx.spawn_streak(from + Vector2(0, -BODY_HEIGHT * 0.6), to + Vector2(0, -BODY_HEIGHT * 0.6), col)
+			_fx.spawn_ring(to + Vector2(0, -BODY_HEIGHT), 8.0, 48.0, col, 5.0, 0.4)
+		"guard":
+			if tv != null:
+				_fx.spawn_dome(tv.position + Vector2(0, -BODY_HEIGHT), 44.0, SHIELD_COLOR, 0.9)
+			_fx.spawn_ring(from, 10.0, 56.0, UnitView.STATUS_COLORS["taunt"], 4.0, 0.5, 0.45)
+		"heal":
+			if tv != null:
+				_fx.spawn_plus(tv.position + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 8, 1.0)
+				_fx.spawn_ring(tv.position, 8.0, 50.0, HEAL_COLOR, 4.0, 0.5, 0.45)
+			_fx.spawn_streak(from + Vector2(0, -BODY_HEIGHT), to + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 0.35)
+		_:
+			_fx.spawn_ring(from, 8.0, 50.0, col, 4.0, 0.4, 0.45)
+	_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT), 6.0, 34.0, pcol, 4.0, 0.35)
+	_spawn_ref(_move_ref(move_id), from + Vector2(0, -BODY_HEIGHT * 4.2), pcol.lightened(0.2), 32.0, 1.3)
+
+
+# ---------------------------------------------------------------- v3 事件：进化 / 状态 / 技能
+
+func _on_evolved(ev: Dictionary) -> void:
+	var uid: String = str(ev.get("unit_id", ""))
+	var v = _ensure_view(uid)
+	if v == null:
+		return
+	v.on_evolved()
+	var c: Vector2 = v.position
+	_pfx.spawn_pillars(c, GOLD, 1.1)
+	_fx.spawn_ring(c + Vector2(0, -BODY_HEIGHT), 6.0, 72.0, GOLD, 6.0, 0.6)
+	_fx.spawn_ring(c, 10.0, 64.0, Color.WHITE, 4.0, 0.5, 0.45)
+	_fx.spawn_sparks(c + Vector2(0, -BODY_HEIGHT), GOLD, 14, 56.0, 0.6)
+	var u = _unit(uid)
+	var stage: int = int(ev.get("stage", 2))
+	var name_ref := BattleText.creature_ref(str(u.creature_id) if u != null else "", stage, _cfg)
+	var nk: String = str(ev.get("name_key", ""))
+	if nk != "":
+		name_ref = BattleText.content_ref(nk, str(name_ref.get("fb", "")))
+	_spawn_key("battle.fx.evolved", {"name": name_ref, "stage": stage}, c + Vector2(0, -BODY_HEIGHT * 4.4), GOLD, 40.0, 1.6)
+	if bool(ev.get("auto_signature_unlocked", false)):
+		_spawn_key("battle.fx.auto_unlocked", {}, c + Vector2(0, -BODY_HEIGHT * 2.8), GOLD.lightened(0.3), 26.0, 1.8)
+	_flash_t = FLASH_LIFE * 0.6
+	_flash_color = GOLD.lightened(0.5)
+
+
+func _on_status_applied(ev: Dictionary) -> void:
+	var v = _views.get(str(ev.get("unit_id", "")))
+	if v == null or not v.visible:
+		return
+	var sid: String = str(ev.get("status", ""))
+	var col: Color = UnitView.STATUS_COLORS.get(sid, Color.WHITE)
+	_fx.spawn_ring(v.position + Vector2(0, -BODY_HEIGHT), 8.0, 36.0, col, 3.0, 0.35)
+	_spawn_ref(BattleText.status_ref(sid), v.position + Vector2(-16, -BODY_HEIGHT * 2.6), col, 24.0, 1.0)
+
+
+func _on_skill_used(ev: Dictionary) -> void:
+	var v = _views.get(str(ev.get("unit_id", "")))
+	if v == null:
+		return
+	var move_id: String = str(ev.get("move_id", ""))
+	var col := _move_color(move_id)
+	var kind: String = str(ev.get("kind", ""))
+	_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)
+	if kind == "heal":
+		var tv = _views.get(str(ev.get("target_id", "")))
+		_fx.spawn_plus((tv.position if tv != null else v.position) + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 6, 0.9)
+	_spawn_ref(_move_ref(move_id), v.position + Vector2(0, -BODY_HEIGHT * 3.8), col.lightened(0.3), 28.0, 1.1)
+
+
+# ---------------------------------------------------------------- v3：木桶
+
+func _barrel_entry(id: String, pos: Vector2) -> Dictionary:
+	if not _barrels.has(id):
+		_barrels[id] = {"pos": pos, "state": "warning", "time_left": 1.0, "sim_tl": -1.0, "warn": 1.0, "hp": 1, "max_hp": 1,
+			"shown_hp": 1.0, "flash": 0.0, "land_t": -1.0, "wobble": 0.0, "seen": false}
+	return _barrels[id]
+
+
+func _on_barrel_warning(ev: Dictionary) -> void:
+	var b := _barrel_entry(str(ev.get("barrel_id", "")), _vec(ev.get("position", Vector2.ZERO)))
+	var land_in: float = float(ev.get("land_in", 1.0))
+	b["warn"] = maxf(0.1, land_in)
+	b["time_left"] = land_in
+	b["state"] = "warning"
+
+
+func _on_barrel_landed(ev: Dictionary) -> void:
+	var b := _barrel_entry(str(ev.get("barrel_id", "")), _vec(ev.get("position", Vector2.ZERO)))
+	_land_local(b, int(ev.get("hp", b["max_hp"])))
+
+
+func _land_local(b: Dictionary, hp: int) -> void:
+	if str(b["state"]) == "landed":
+		return
+	b["state"] = "landed"
+	b["time_left"] = 0.0
+	b["land_t"] = 0.0
+	b["hp"] = hp
+	b["max_hp"] = maxi(int(b["max_hp"]), hp)
+	b["shown_hp"] = 1.0
+
+
+func _on_barrel_damaged(ev: Dictionary) -> void:
+	var b: Dictionary = _barrels.get(str(ev.get("barrel_id", "")), {})
+	if b.is_empty():
+		return
+	b["hp"] = int(ev.get("hp", b["hp"]))
+	b["max_hp"] = maxi(1, int(ev.get("max_hp", b["max_hp"])))
+	b["flash"] = BARREL_FLASH_TIME
+	b["wobble"] = 0.3
+	var p := to_display(b["pos"]) + Vector2(0, -_barrel_radius)
+	_fx.spawn_sparks(p, WOOD.lightened(0.35), 6, 22.0, 0.25)
+	_spawn_raw(str(int(ev.get("amount", 0))), p + Vector2(10, -30), Color("f3e2c0"), 26.0, 0.7)
+
+
+func _on_barrel_broken(ev: Dictionary) -> void:
+	var id: String = str(ev.get("barrel_id", ""))
+	var pos: Vector2 = _vec(ev.get("position", Vector2.ZERO))
+	var b: Dictionary = _barrels.get(id, {})
+	if not b.is_empty():
+		pos = b["pos"]
+	_barrels.erase(id)
+	var p := to_display(pos)
+	_fx.spawn_debris(p + Vector2(0, -_barrel_radius), WOOD, 12, 0.8)
+	_fx.spawn_ring(p, 8.0, 44.0, Color(0.95, 0.85, 0.6), 4.0, 0.4, 0.45)
+	var side: String = str(ev.get("side", ""))
+	var kind: String = str(ev.get("reward_kind", "draw"))
+	var pct: int = roundi(float(ev.get("amount", 0.5)) * 100.0)
+	var col: Color = Color("8fd3ff") if kind == "draw" else Color("ff8f86")
+	if side != viewer_side:
+		col = col.darkened(0.25)
+	var key := "battle.fx.barrel_draw" if kind == "draw" else "battle.fx.barrel_ball"
+	_spawn_key(key, {"percent": pct}, p + Vector2(0, -_barrel_radius * 3.0), col, 30.0, 1.6, "draw" if kind == "draw" else "ball")
+
+
+# sim.barrels 为权威；本地副本让预警倒计时在快照之间连续，并保留落地 / 受击动画状态
+func _sync_barrels(delta: float) -> void:
+	var present: Dictionary = {}
+	var list = sim.get("barrels")
+	if list is Array:
+		for item in list:
+			if not (item is Dictionary):
+				continue
+			var bd: Dictionary = item
+			var id: String = str(bd.get("id", ""))
+			present[id] = true
+			var b := _barrel_entry(id, _vec(bd.get("position", Vector2.ZERO)))
+			b["seen"] = true
+			b["pos"] = _vec(bd.get("position", b["pos"]))
+			b["max_hp"] = maxi(1, int(bd.get("max_hp", b["max_hp"])))
+			b["hp"] = int(bd.get("hp", b["hp"]))
+			var st: String = str(bd.get("state", "landed"))
+			if st == "warning":
+				var tl: float = float(bd.get("time_left", 0.0))
+				if not is_equal_approx(tl, float(b["sim_tl"])):
+					b["sim_tl"] = tl
+					b["time_left"] = tl
+					b["warn"] = maxf(float(b["warn"]), tl)
+				else:
+					b["time_left"] = float(b["time_left"]) - delta
+			else:
+				_land_local(b, int(b["hp"]))
+	for id in _barrels.keys():
+		var b: Dictionary = _barrels[id]
+		if str(b["state"]) == "warning" and not present.has(id):
+			b["time_left"] = float(b["time_left"]) - delta
+		if bool(b["seen"]) and not present.has(id):
+			# 快照已移除（远程模式下 barrel_broken 可能晚到）：不再绘制
+			_barrels.erase(id)
+			continue
+		b["flash"] = maxf(0.0, float(b["flash"]) - delta)
+		b["wobble"] = maxf(0.0, float(b["wobble"]) - delta)
+		if float(b["land_t"]) >= 0.0:
+			var before: float = float(b["land_t"])
+			b["land_t"] = before + delta
+			if before < BARREL_DROP_TIME and float(b["land_t"]) >= BARREL_DROP_TIME:
+				var p := to_display(b["pos"])
+				_fx.spawn_ring(p, 6.0, 40.0, Color(0.85, 0.75, 0.6), 4.0, 0.35, 0.45)
+				_fx.spawn_sparks(p, Color(0.85, 0.78, 0.65), 8, 28.0, 0.3)
+				if _shake_t < SHAKE_LIFE * 0.4:
+					_shake_t = SHAKE_LIFE * 0.4
+					_shake_amp = SHAKE_AMP * 0.35
+		var ratio := float(b["hp"]) / float(maxi(1, int(b["max_hp"])))
+		b["shown_hp"] = move_toward(float(b["shown_hp"]), ratio, delta * 2.5)
+
+
+func _draw_barrel_warning(ci: CanvasItem, b: Dictionary) -> void:
+	var c := to_display(b["pos"])
+	var warn: float = maxf(0.1, float(b["warn"]))
+	var tl: float = clampf(float(b["time_left"]), 0.0, warn)
+	var p := 1.0 - tl / warn
+	var r := _barrel_radius * 1.6
+	# 落点阴影：随倒计时变大变深
+	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.45))
+	ci.draw_circle(Vector2.ZERO, r * (0.35 + 0.65 * p), Color(0, 0, 0, 0.18 + 0.3 * p))
+	var blink := sin(_time * TAU * lerpf(3.0, 10.0, p)) > 0.0
+	ci.draw_arc(Vector2.ZERO, r + 6.0, 0.0, TAU, 32, Color(BARREL_WARN, 0.9 if blink else 0.45), 3.0, true)
+	var segs := 8
+	var spin := _time * 2.2
+	for k in segs:
+		var a0 := spin + TAU * float(k) / float(segs)
+		ci.draw_arc(Vector2.ZERO, r + 14.0 - 8.0 * p, a0, a0 + TAU / float(segs) * 0.5, 6, Color(BARREL_WARN, 0.7), 3.0, true)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# 下落箭头
+	var y0 := c.y - 70.0 + 30.0 * p
+	for k in 2:
+		var yy := y0 + float(k) * 12.0
+		ci.draw_polyline(PackedVector2Array([Vector2(c.x - 9.0, yy - 6.0), Vector2(c.x, yy + 2.0), Vector2(c.x + 9.0, yy - 6.0)]), Color(BARREL_WARN, 0.9), 3.0)
+
+
+func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
+	var c := to_display(b["pos"])
+	var r := _barrel_radius * 1.25
+	var land_t: float = float(b["land_t"])
+	var drop := 0.0
+	var squash := 1.0
+	if land_t >= 0.0 and land_t < BARREL_DROP_TIME:
+		var k := land_t / BARREL_DROP_TIME
+		drop = -(1.0 - k * k) * 220.0
+	elif land_t >= BARREL_DROP_TIME and land_t < BARREL_DROP_TIME + 0.2:
+		var k2 := (land_t - BARREL_DROP_TIME) / 0.2
+		squash = 1.0 - 0.18 * sin(k2 * PI)
+	var wob: float = sin(_time * 50.0) * 2.5 * (float(b["wobble"]) / 0.3)
+	# 阴影
+	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.42))
+	ci.draw_circle(Vector2.ZERO, r * (1.0 if drop > -1.0 else 0.6), Color(0, 0, 0, 0.35))
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var h := r * 2.1 * squash
+	var w := r * 1.7 * (2.0 - squash)
+	var base := c + Vector2(wob, drop)
+	var body := Rect2(base.x - w * 0.5, base.y - h, w, h)
+	var flash: bool = float(b["flash"]) > 0.0
+	var wood: Color = Color(1.0, 0.95, 0.85) if flash else WOOD
+	ci.draw_rect(body.grow(2.0), Color(0.12, 0.07, 0.03))
+	ci.draw_rect(body, wood)
+	# 木板竖纹
+	for k in 3:
+		var x := body.position.x + w * (0.25 + 0.25 * float(k))
+		ci.draw_line(Vector2(x, body.position.y + 3.0), Vector2(x, body.end.y - 3.0), Color(WOOD_DARK, 0.6), 1.5)
+	# 铁箍
+	for yk in [0.18, 0.82]:
+		var y: float = body.position.y + h * float(yk)
+		ci.draw_rect(Rect2(body.position.x - 1.0, y - 2.5, w + 2.0, 5.0), Color("5d6670") if not flash else Color.WHITE)
+	# 顶面
+	ci.draw_set_transform(Vector2(base.x, body.position.y), 0.0, Vector2(1.0, 0.32))
+	ci.draw_circle(Vector2.ZERO, w * 0.5, wood.lightened(0.15))
+	ci.draw_arc(Vector2.ZERO, w * 0.5, 0.0, TAU, 20, Color(0.12, 0.07, 0.03), 2.0, true)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# HP 条（落地后）
+	if land_t >= BARREL_DROP_TIME:
+		var bar := Rect2(base.x - 20.0, body.position.y - 14.0, 40.0, 5.0)
+		ci.draw_rect(bar.grow(1.5), Color(0.04, 0.07, 0.09, 0.85))
+		var ratio := float(b["hp"]) / float(maxi(1, int(b["max_hp"])))
+		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(b["shown_hp"]), bar.size.y)), Color(1, 0.95, 0.85, 0.85))
+		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e0a050"))
+
+
+# 单位持续状态表现（图标之外）：灼伤火苗、标记准星、嘲讽光环、缓慢地面漩涡、增益箭头
+func _draw_status_fx(ci: CanvasItem, v) -> void:
+	if v.statuses.is_empty() or v.faint_time >= 0.0:
+		return
+	var a: float = v.current_alpha()
+	var c: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
+	if v.statuses.has("taunt"):
+		var pulse := 0.5 + 0.5 * sin(_time * 8.0)
+		ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
+		ci.draw_arc(Vector2.ZERO, v.radius + 14.0 + pulse * 6.0, 0.0, TAU, 32, Color(UnitView.STATUS_COLORS["taunt"], 0.85 * a), 4.0, true)
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if v.statuses.has("slow"):
+		ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
+		var sp := _time * 3.0
+		ci.draw_arc(Vector2.ZERO, v.radius + 4.0, sp, sp + PI, 16, Color(UnitView.STATUS_COLORS["slow"], 0.7 * a), 3.0, true)
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if v.statuses.has("mark"):
+		var rr := 26.0 + sin(_time * 5.0) * 2.0
+		var spin := _time * 1.5
+		for k in 4:
+			var ang := spin + PI * 0.5 * float(k)
+			ci.draw_arc(c, rr, ang - 0.35, ang + 0.35, 6, Color(UnitView.STATUS_COLORS["mark"], 0.9 * a), 2.5, true)
+	if v.statuses.has("burn"):
+		for k in 3:
+			var ph := fmod(_time * 2.2 + float(k) * 0.33, 1.0)
+			var x: float = c.x + (float(k) - 1.0) * 10.0
+			var y: float = c.y + 6.0 - ph * 26.0
+			ci.draw_circle(Vector2(x, y), 4.0 * (1.0 - ph) + 1.0, Color(UnitView.STATUS_COLORS["burn"], (1.0 - ph) * 0.9 * a))
+	if v.statuses.has("atk_up") or v.statuses.has("def_up"):
+		var col: Color = UnitView.STATUS_COLORS["atk_up" if v.statuses.has("atk_up") else "def_up"]
+		for k in 2:
+			var ph2 := fmod(_time * 1.4 + float(k) * 0.5, 1.0)
+			var x2: float = v.position.x + (-16.0 if k == 0 else 16.0)
+			var y2: float = v.position.y - ph2 * 40.0
+			ci.draw_polyline(PackedVector2Array([Vector2(x2 - 5.0, y2 + 4.0), Vector2(x2, y2 - 2.0), Vector2(x2 + 5.0, y2 + 4.0)]), Color(col, (1.0 - ph2) * a), 2.5)
+	if v.statuses.has("regen"):
+		var ph3 := fmod(_time * 1.2, 1.0)
+		var p3 := Vector2(v.position.x + 14.0, v.position.y - 20.0 - ph3 * 30.0)
+		var hc := Color(HEAL_COLOR, (1.0 - ph3) * a)
+		ci.draw_line(p3 - Vector2(4, 0), p3 + Vector2(4, 0), hc, 2.5)
+		ci.draw_line(p3 - Vector2(0, 4), p3 + Vector2(0, 4), hc, 2.5)
+
+
+# 飘字：raw 为不需翻译的数字；key / ref 在绘制时经 Loc 解析（切换语言后在飞的飘字也会变）。icon："draw" | "ball" | ""
+func _spawn_raw(text: String, display_pos: Vector2, color: Color, size: float, life: float = TEXT_LIFE, icon: String = "") -> void:
+	_push_text({"text": text}, display_pos, color, size, life, icon)
+
+
+func _spawn_key(key: String, params: Dictionary, display_pos: Vector2, color: Color, size: float, life: float = TEXT_LIFE, icon: String = "") -> void:
+	_push_text({"ref": BattleText.loc_ref(key, params)}, display_pos, color, size, life, icon)
+
+
+func _spawn_ref(ref: Dictionary, display_pos: Vector2, color: Color, size: float, life: float = TEXT_LIFE, icon: String = "") -> void:
+	_push_text({"ref": ref}, display_pos, color, size, life, icon)
+
+
+func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: float, life: float, icon: String) -> void:
 	if _texts.size() >= MAX_TEXTS:
 		_texts.remove_at(0)
 	# 同一位置连续飘字时横向错开，避免重叠
 	var jitter := float((_texts.size() * 7) % 5 - 2) * 4.0
-	_texts.append({"text": text, "pos": display_pos + Vector2(jitter, 0), "t": 0.0, "color": color, "size": size, "life": life})
+	entry["pos"] = display_pos + Vector2(jitter, 0)
+	entry["t"] = 0.0
+	entry["color"] = color
+	entry["size"] = size
+	entry["life"] = life
+	entry["icon"] = icon
+	_texts.append(entry)
+
+
+# 当前飘字的文本（按当前语言解析，测试用）
+func get_floating_texts() -> Array[String]:
+	var out: Array[String] = []
+	for tx in _texts:
+		out.append(_text_of(tx))
+	return out
+
+
+func _text_of(tx: Dictionary) -> String:
+	if tx.has("ref"):
+		return BattleText.resolve(tx["ref"])
+	return str(tx.get("text", ""))
 
 
 # ---------------------------------------------------------------- 绘制
@@ -887,13 +1435,14 @@ func _draw_units() -> void:
 	if sim == null:
 		return
 	var ci := _units_layer
-	# 0. 地形预览（拖拽地形牌）：全场色调
-	if str(_aim.get("kind", "")) == "terrain":
-		_draw_terrain_preview(ci)
 	# 1. 绝招预警区域（最底层，单位画在上面）
 	for id in _tele:
 		if not bool((_tele[id] as Dictionary)["gone"]):
 			_draw_signature_telegraph(ci, _tele[id])
+	# 1b. 木桶落点预警
+	for id in _barrels:
+		if str((_barrels[id] as Dictionary)["state"]) == "warning":
+			_draw_barrel_warning(ci, _barrels[id])
 	# 2. 地面层：前摇范围 / 瞄准线、目标标记、施法光环
 	for uid in _views:
 		var v = _views[uid]
@@ -908,16 +1457,20 @@ func _draw_units() -> void:
 			var tv = _views[v.target_id]
 			if tv.visible and tv.faint_time < 0.0:
 				_draw_target_mark(ci, tv.position, _side_color(v.side), 0.55)
-	# 3. 瞄准预览（绝招区域 / 单位高亮）
+	# 3. 瞄准预览（绝招区域 / 单位高亮 / 伙伴落点）
 	_draw_aim_preview(ci)
-	# 4. 阴影与阵营底圈
+	# 4. 阴影与阵营底圈（伙伴虚线环）
 	_order.clear()
 	for uid in _views:
 		var v = _views[uid]
 		if v.visible and v.is_drawable():
-			v.draw_ground(ci, _side_color(v.side))
+			v.draw_ground(ci, _side_color(v.side), _partner_color(v.side))
 			_order.append(v)
-	# 5. 精灵按 y 排序（单位很少，插入排序无分配）
+	# 5. 落地木桶（地面物件，单位可从上面经过：不参与碰撞）
+	for id in _barrels:
+		if str((_barrels[id] as Dictionary)["state"]) == "landed":
+			_draw_barrel(ci, _barrels[id])
+	# 6. 精灵按 y 排序（单位很少，插入排序无分配）
 	for a in range(1, _order.size()):
 		var item = _order[a]
 		var b := a - 1
@@ -927,7 +1480,7 @@ func _draw_units() -> void:
 		_order[b + 1] = item
 	for v in _order:
 		v.draw_sprite(ci, _time)
-	# 6. 换下单位的残影：收缩、闪白、淡出
+	# 7. 换下单位的残影：收缩、闪白、淡出
 	for g in _ghosts:
 		var p: float = float(g["t"]) / GHOST_LIFE
 		var r: Rect2 = g["rect"]
@@ -935,15 +1488,16 @@ func _draw_units() -> void:
 		var c := r.get_center()
 		var sz := Vector2(r.size.x * sc, r.size.y * (1.0 + p * 0.3) * sc)
 		ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5 + Vector2(0, -p * 30.0), sz), false, Color(4, 4, 4, 1.0 - p))
-	# 7. 护盾气泡
+	# 8. 护盾气泡与持续状态
 	for v in _order:
 		if v.shield_left > 0.0 and v.faint_time < 0.0:
 			_draw_shield_bubble(ci, v)
-	# 8. 投射物
+		_draw_status_fx(ci, v)
+	# 9. 投射物
 	_draw_projectiles(ci)
-	# 9. HP 条
+	# 10. HP 条、职业 / 伙伴徽章、阶段星标、状态图标
 	for v in _order:
-		v.draw_hp_bar(ci, _side_color(v.side))
+		v.draw_hp_bar(ci, _side_color(v.side), _partner_color(v.side))
 
 
 func _telegraph_colors(side: String) -> Array[Color]:
@@ -1069,19 +1623,6 @@ func _draw_shield_bubble(ci: CanvasItem, v) -> void:
 	ci.draw_arc(c, r + 3.0, sweep, sweep + 0.6, 8, Color(1, 1, 1, 0.5 * a), 2.0, true)
 
 
-func _draw_terrain_preview(ci: CanvasItem) -> void:
-	var valid := bool(_aim.get("valid", true))
-	var col: Color = TERRAIN_COLORS.get(str(_aim.get("arg", "")), Color.WHITE) if valid else INVALID_COLOR
-	var pulse := 0.5 + 0.5 * sin(_time * 6.0)
-	ci.draw_rect(Rect2(Vector2.ZERO, arena_size), Color(col, (0.18 if valid else 0.1) + 0.08 * pulse))
-	ci.draw_rect(Rect2(Vector2.ZERO, arena_size).grow(-4.0), Color(col, 0.9), false, 6.0)
-	if _aim.get("point") is Vector2:
-		var p := to_display(_aim["point"])
-		for k in 3:
-			var ph := fmod(_time * 0.9 + float(k) / 3.0, 1.0)
-			ci.draw_arc(p, 20.0 + ph * 160.0, 0.0, TAU, 40, Color(col, 0.7 * (1.0 - ph)), 4.0, true)
-
-
 func _compute_aim_shape(preview: Dictionary) -> Dictionary:
 	if not (preview.get("point") is Vector2):
 		return {}
@@ -1145,6 +1686,34 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 				ci.draw_arc(c, r, 0.0, TAU, 48, Color(col, 0.95), 4.0, true)
 				ci.draw_dashed_line(origin, c, Color(col, 0.7), 2.0, 8.0)
 			_draw_reticle(ci, aim_pt + Vector2(0, BODY_HEIGHT * 0.6), col, 0.5)
+		"partner":
+			# 伙伴入场点（本方主战出生点 + 偏移）：虚线环 + 落下箭头
+			var colp: Color = PARTNER_ALLY if valid else INVALID_COLOR
+			var at := to_display(partner_spawn_world(viewer_side))
+			var pulse := 0.5 + 0.5 * sin(_time * 6.0)
+			ci.draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
+			ci.draw_circle(Vector2.ZERO, 30.0, Color(colp, 0.16 + 0.1 * pulse))
+			for k in 10:
+				var a0 := _time * 2.0 + TAU * float(k) / 10.0
+				ci.draw_arc(Vector2.ZERO, 34.0, a0, a0 + TAU / 20.0, 6, Color(colp, 0.95), 4.0, true)
+			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+			for k in 2:
+				var yy := at.y - 60.0 + float(k) * 12.0 + pulse * 6.0
+				ci.draw_polyline(PackedVector2Array([Vector2(at.x - 10.0, yy - 6.0), Vector2(at.x, yy + 3.0), Vector2(at.x + 10.0, yy - 6.0)]), Color(colp, 0.9), 4.0)
+		"evolve":
+			var cole: Color = GOLD if valid else INVALID_COLOR
+			var ve = _views.get(_active_id(viewer_side))
+			if ve == null or not ve.visible:
+				return
+			var ce: Vector2 = ve.position + Vector2(0, -BODY_HEIGHT)
+			ci.draw_circle(ce, 42.0, Color(cole, 0.16))
+			ci.draw_arc(ce, 42.0, 0.0, TAU, 40, Color(cole, 0.95), 4.0, true)
+			for k in 3:
+				var ph := fmod(_time * 1.5 + float(k) / 3.0, 1.0)
+				var yy2: float = ce.y + 24.0 - ph * 56.0
+				var xx: float = ce.x + (float(k) - 1.0) * 18.0
+				ci.draw_polyline(PackedVector2Array([Vector2(xx - 7.0, yy2 + 5.0), Vector2(xx, yy2 - 3.0), Vector2(xx + 7.0, yy2 + 5.0)]), Color(cole, 1.0 - ph), 3.5)
+			_draw_target_mark(ci, ve.position, cole, 0.95)
 		"swap", "shield":
 			var col2: Color = (Color("c4a5e5") if kind == "swap" else SHIELD_COLOR) if valid else INVALID_COLOR
 			var target_id: String = str(_aim.get("unit_id", ""))
@@ -1164,12 +1733,24 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 			_draw_target_mark(ci, v.position, col2, 0.95)
 
 
+# 伙伴入场点（世界坐标）：本方主战出生点 + arena.partner_spawn_offset（opponent 方取反，与 mock 一致）
+func partner_spawn_world(side: String) -> Vector2:
+	var arena: Dictionary = _cfg.get("arena", {})
+	var sp: Array = (arena.get("spawns", {}) as Dictionary).get(side, [240, 470])
+	var off: Array = arena.get("partner_spawn_offset", [56, 0])
+	var o := Vector2(float(off[0]), float(off[1])) * (1.0 if side == "player" else -1.0)
+	return Vector2(float(sp[0]), float(sp[1])) + o
+
+
 func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 	var m: Dictionary = _move(str(v.windup_move_id))
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 	var tv = _views.get(v.windup_target_id)
 	var origin: Vector2 = v.position
 	var target: Vector2 = tv.position if tv != null else origin + SpriteLibrary.dir_vector(v.dir) * 80.0
+	if tv == null and _barrels.has(str(v.windup_target_id)):
+		# v3：目标是木桶
+		target = to_display((_barrels[str(v.windup_target_id)] as Dictionary)["pos"])
 	var dirv := target - origin
 	if dirv.length_squared() < 1.0:
 		dirv = SpriteLibrary.dir_vector(v.dir)
@@ -1268,7 +1849,8 @@ func _disp_to_screen(p: Vector2) -> Vector2:
 
 
 func _draw_overlay() -> void:
-	var font: Font = ThemeDB.fallback_font
+	_update_phys()
+	var font: Font = Loc.font()
 	var k := view_scale / 1.5    # 文本随战场缩放（基准 720 宽 ≈ 1.5）
 	# 施放者头顶：招式名 + 倒计时（对方红底）
 	for id in _tele:
@@ -1281,10 +1863,41 @@ func _draw_overlay() -> void:
 			continue
 		var enemy := str(d.get("side", "")) != viewer_side
 		var label := "%s %.1f" % [_move_name(str(d.get("move_id", ""))), maxf(0.0, float(e["time_left"]))]
-		var sp := _disp_to_screen(v.position + Vector2(0, -78.0))
+		var sp := _disp_to_screen(v.position + Vector2(0, -104.0))
 		var bg := Color(0.55, 0.05, 0.05, 0.9) if enemy else Color(0.03, 0.2, 0.3, 0.9)
 		var fg := Color("ffe14d") if enemy else Color("e8fbff")
-		_draw_pill(font, sp, label, maxi(MIN_TEXT_PX, roundi(26.0 * k)), bg, fg, enemy)
+		_draw_pill(font, sp, label, maxi(_min_px(), roundi(26.0 * k)), bg, fg, enemy)
+	# 满级主战：手动优先窗口内"即将自动释放"倒计时环 + 文案；窗口已过则显示等待自动释放
+	for side: String in ["player", "opponent"]:
+		var uid := _active_id(side)
+		var left := get_auto_countdown(uid)
+		if left < 0.0:
+			continue
+		var v2 = _views.get(uid)
+		if v2 == null or not v2.visible:
+			continue
+		var enemy2 := side != viewer_side
+		var at := _disp_to_screen(v2.position + Vector2(0, -104.0))
+		var frac := clampf(left / maxf(0.1, _auto_window), 0.0, 1.0)
+		var rr := 15.0 * k + 4.0
+		var ring_c := at + Vector2(0, -rr - 14.0 * k)
+		_overlay.draw_circle(ring_c, rr + 2.0, Color(0.05, 0.07, 0.1, 0.85))
+		_overlay.draw_arc(ring_c, rr, -PI * 0.5, -PI * 0.5 + TAU * frac, 28, ENEMY_TELEGRAPH_EDGE if enemy2 else GOLD, maxf(2.0, 4.0 * k), false)
+		var txt: String
+		if left > 0.0:
+			txt = BattleText.t("battle.fx.auto_countdown", {"seconds": "%.1f" % left})
+		else:
+			txt = BattleText.t("battle.fx.auto_ready")
+		var bg2 := Color(0.45, 0.08, 0.05, 0.9) if enemy2 else Color(0.25, 0.18, 0.02, 0.9)
+		_draw_pill(font, at, txt, maxi(_min_px(), roundi(22.0 * k)), bg2, ENEMY_TELEGRAPH_EDGE if enemy2 else GOLD, left <= 1.0)
+	# 木桶预警倒计时
+	for id in _barrels:
+		var b: Dictionary = _barrels[id]
+		if str(b["state"]) != "warning":
+			continue
+		var bp := _disp_to_screen(to_display(b["pos"]) + Vector2(0, -84.0))
+		var bt := "%.1f" % maxf(0.0, float(b["time_left"]))
+		_draw_pill(font, bp, bt, maxi(_min_px(), roundi(22.0 * k)), Color(0.3, 0.22, 0.02, 0.9), BARREL_WARN, true)
 	# 瞄准标签
 	if not _aim.is_empty():
 		_draw_aim_label(font, k)
@@ -1293,17 +1906,46 @@ func _draw_overlay() -> void:
 		var life: float = float(tx["life"])
 		var p := t / life
 		var pop := 1.0 + 0.45 * maxf(0.0, 1.0 - t / 0.12)
-		var size_px: int = maxi(MIN_TEXT_PX, roundi(float(tx["size"]) * k * pop))
+		var size_px: int = maxi(_min_px(), roundi(float(tx["size"]) * k * pop))
 		var rise := TEXT_RISE * k * (1.0 - (1.0 - p) * (1.0 - p))
 		var a := 1.0 if p < 0.6 else 1.0 - (p - 0.6) / 0.4
-		var text: String = tx["text"]
+		var text: String = _text_of(tx)
 		var sp2 := _disp_to_screen(tx["pos"]) - Vector2(0, rise)
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-		var at := Vector2(sp2.x - w * 0.5, sp2.y)
+		var icon: String = str(tx.get("icon", ""))
+		var icon_w := float(size_px) * 1.1 if icon != "" else 0.0
+		# 不越出战场矩形（对方半场顶部的飘字不压到顶部面板）
+		var half_w := (w + icon_w) * 0.5
+		if field_rect.size.x > half_w * 2.0:
+			sp2.x = clampf(sp2.x, field_rect.position.x + half_w, field_rect.end.x - half_w)
+		sp2.y = clampf(sp2.y, field_rect.position.y + float(size_px) * 1.2 + 4.0, field_rect.end.y - 2.0)
+		var at2 := Vector2(sp2.x - (w + icon_w) * 0.5 + icon_w, sp2.y)
 		var col: Color = tx["color"]
+		if icon != "":
+			_draw_reward_icon(Vector2(at2.x - icon_w * 0.55, sp2.y - float(size_px) * 0.35), float(size_px) * 0.45, icon, a)
 		_note_text(size_px)
-		_overlay.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
-		_overlay.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color(col, a))
+		_overlay.draw_string_outline(font, at2, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
+		_overlay.draw_string(font, at2, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color(col, a))
+
+
+# 奖励图标：draw = 卡牌（蓝色卡面 + 加号），ball = 精灵球
+func _draw_reward_icon(c: Vector2, r: float, icon: String, a: float) -> void:
+	if icon == "ball":
+		_overlay.draw_circle(c, r, Color(1, 1, 1, a))
+		var top := PackedVector2Array()
+		for k in 13:
+			var ang := PI + PI * float(k) / 12.0
+			top.append(c + Vector2(cos(ang), sin(ang)) * r)
+		_overlay.draw_colored_polygon(top, Color("e8463c", a))
+		_overlay.draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(0.08, 0.08, 0.1, a), maxf(1.0, r * 0.2))
+		_overlay.draw_circle(c, r * 0.3, Color(0.08, 0.08, 0.1, a))
+		_overlay.draw_circle(c, r * 0.16, Color(1, 1, 1, a))
+	else:
+		var rect := Rect2(c - Vector2(r * 0.75, r), Vector2(r * 1.5, r * 2.0))
+		_overlay.draw_rect(rect, Color("8fd3ff", a))
+		_overlay.draw_rect(rect, Color(0.05, 0.07, 0.1, a), false, maxf(1.0, r * 0.15))
+		_overlay.draw_line(c - Vector2(r * 0.4, 0), c + Vector2(r * 0.4, 0), Color(0.05, 0.07, 0.1, a), maxf(1.0, r * 0.22))
+		_overlay.draw_line(c - Vector2(0, r * 0.4), c + Vector2(0, r * 0.4), Color(0.05, 0.07, 0.1, a), maxf(1.0, r * 0.22))
 
 
 func _draw_aim_label(font: Font, k: float) -> void:
@@ -1313,42 +1955,51 @@ func _draw_aim_label(font: Font, k: float) -> void:
 	var at := Vector2.ZERO
 	match kind:
 		"swap":
-			var tu = _unit(str(_aim.get("unit_id", "")))
-			text = "SWAP IN %s" % (str(tu.display_name).to_upper() if tu != null else "?")
+			text = BattleText.t("battle.fx.aim_swap", {"name": _unit_ref(str(_aim.get("unit_id", "")))})
 			var v = _views.get(_active_id(viewer_side))
 			if v == null:
 				return
-			at = _disp_to_screen(v.position + Vector2(0, -84.0))
+			at = _disp_to_screen(v.position + Vector2(0, -104.0))
 		"shield":
-			text = "SHIELD"
+			text = BattleText.resolve(BattleText.card_ref("shield", _cfg))
 			var v2 = _views.get(str(_aim.get("unit_id", "")))
 			if v2 == null:
 				v2 = _views.get(_active_id(viewer_side))
 			if v2 == null:
 				return
-			at = _disp_to_screen(v2.position + Vector2(0, -84.0))
+			at = _disp_to_screen(v2.position + Vector2(0, -104.0))
+		"partner":
+			text = BattleText.t("battle.fx.aim_partner", {"name": _unit_ref(str(_aim.get("unit_id", "")))})
+			at = _disp_to_screen(to_display(partner_spawn_world(viewer_side)) + Vector2(0, -84.0))
+		"evolve":
+			var ve = _views.get(_active_id(viewer_side))
+			if ve == null:
+				return
+			var u = _unit(_active_id(viewer_side))
+			text = BattleText.t("battle.fx.aim_evolve", {"name": _unit_ref(_active_id(viewer_side)), "stage": int(_ug(u, "evolution_stage", 1)) + 1})
+			at = _disp_to_screen(ve.position + Vector2(0, -104.0))
 		"signature":
 			if _aim_shape.is_empty() or not (_aim.get("point") is Vector2):
 				return
 			text = _move_name(str(_aim_shape.get("move_id", "")))
 			at = _disp_to_screen(to_display(_aim["point"]) + Vector2(0, -56.0))
-		"terrain":
-			var tdef: Dictionary = (_cfg.get("terrains", {}) as Dictionary).get(str(_aim.get("arg", "")), {})
-			text = "%s FIELD" % str(tdef.get("display_name", "FIELD")).to_upper()
-			at = _disp_to_screen(Vector2(arena_size.x * 0.5, 44.0))
 	if text == "":
 		return
 	if not valid:
 		var reason: String = str(_aim.get("reason_text", ""))
-		text = text + (" - %s" % reason if reason != "" else " - NO TARGET")
+		text = BattleText.t("battle.fx.aim_invalid", {"text": text, "reason": reason if reason != "" else BattleText.t("battle.fx.no_target")})
 	var bg := Color(0.5, 0.05, 0.05, 0.9) if not valid else Color(0.08, 0.1, 0.14, 0.88)
 	var fg := Color.WHITE if not valid else AIM_COLOR
-	_draw_pill(font, at, text, maxi(MIN_TEXT_PX, roundi(26.0 * k)), bg, fg, false)
+	_draw_pill(font, at, text, maxi(_min_px(), roundi(26.0 * k)), bg, fg, false)
 
 
 func _draw_pill(font: Font, center: Vector2, text: String, size_px: int, bg: Color, fg: Color, blink_edge: bool) -> void:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 	var h := float(size_px) * 1.45
+	# 不超出战场矩形：横向夹住中心
+	var half := w * 0.5 + h * 0.4
+	if field_rect.size.x > half * 2.0:
+		center.x = clampf(center.x, field_rect.position.x + half, field_rect.end.x - half)
 	var r := Rect2(center.x - w * 0.5 - h * 0.4, center.y - h * 0.5, w + h * 0.8, h)
 	_overlay.draw_rect(r, bg)
 	var edge := fg if (not blink_edge or int(_time * 8.0) % 2 == 0) else Color(fg, 0.3)
@@ -1358,7 +2009,20 @@ func _draw_pill(font: Font, center: Vector2, text: String, size_px: int, bg: Col
 
 
 func _note_text(px: int) -> void:
-	_min_text_px = mini(_min_text_px, px)
+	_min_text_px = mini(_min_text_px, roundi(float(px) * _phys))
+
+
+# 文字下限按物理像素计（含 canvas_items 拉伸与父节点缩放）
+func _min_px() -> int:
+	return ceili(float(MIN_TEXT_PX) / _phys - 0.001)
+
+
+func _update_phys() -> void:
+	if not is_inside_tree():
+		_phys = 1.0
+		return
+	var xf: Transform2D = get_viewport().get_final_transform() * _overlay.get_global_transform_with_canvas()
+	_phys = maxf(0.05, xf.get_scale().x)
 
 
 func _draw_flash() -> void:
