@@ -2,7 +2,8 @@
 .godot/
 .import/
 export.cfg
-export_presets.cfg
+# Web export preset is tracked for reproducible Pages builds.
+build/
 
 # OS and editor files
 .DS_Store

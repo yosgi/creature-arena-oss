@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Package a Godot Web export for Cloudflare Pages' per-file size limit."""
+import hashlib
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+source = Path(sys.argv[1]).resolve()
+out = Path(sys.argv[2]).resolve()
+if not (source / "index.html").is_file():
+    raise SystemExit(f"No Godot Web export at {source}")
+if out == source or source in out.parents:
+    raise SystemExit("Output must not be inside the Web export")
+if out.exists():
+    shutil.rmtree(out)
+out.mkdir(parents=True)
+manifest = {}
+chunk_size = 20 * 1024 * 1024
+for path in source.iterdir():
+    if not path.is_file():
+        continue
+    if path.stat().st_size <= chunk_size:
+        shutil.copy2(path, out / path.name)
+        continue
+    data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    parts = []
+    (out / "parts").mkdir(exist_ok=True)
+    for index, start in enumerate(range(0, len(data), chunk_size)):
+        name = f"parts/{path.name}.{digest[:12]}.{index}"
+        (out / name).write_bytes(data[start:start + chunk_size])
+        parts.append(name)
+    if hashlib.sha256(b"".join((out / name).read_bytes() for name in parts)).hexdigest() != digest:
+        raise SystemExit(f"Hash mismatch while splitting {path.name}")
+    manifest[path.name] = {"parts": parts, "size": len(data), "type": "application/wasm" if path.suffix == ".wasm" else "application/octet-stream"}
+
+loader = r'''(() => {
+  const assets = ASSET_MANIFEST;
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async (input, options) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    const asset = url.origin === location.origin && assets[url.pathname.split('/').pop()];
+    const method = options?.method || (input instanceof Request ? input.method : 'GET');
+    if (!asset || method !== 'GET') return nativeFetch(input, options);
+    const abort = new AbortController();
+    const signal = options?.signal || (input instanceof Request ? input.signal : null);
+    if (signal?.aborted) abort.abort();
+    signal?.addEventListener('abort', () => abort.abort(), { once: true });
+    const base = new URL('.', url);
+    let partIndex = 0;
+    let reader = null;
+    const stream = new ReadableStream({
+      async pull(controller) {
+        try {
+          for (;;) {
+            if (!reader) {
+              if (partIndex >= asset.parts.length) { controller.close(); return; }
+              const response = await nativeFetch(new URL(asset.parts[partIndex++], base), { ...options, signal: abort.signal });
+              if (!response.ok) throw new Error('Game asset download failed: ' + response.status);
+              reader = response.body.getReader();
+            }
+            const { done, value } = await reader.read();
+            if (done) { reader.releaseLock(); reader = null; continue; }
+            controller.enqueue(value);
+            return;
+          }
+        } catch (error) { abort.abort(); controller.error(error); }
+      },
+      cancel() { abort.abort(); if (reader) return reader.cancel(); }
+    });
+    return new Response(stream, { headers: { 'Content-Type': asset.type, 'Content-Length': String(asset.size) } });
+  };
+})();
+'''.replace("ASSET_MANIFEST", json.dumps(manifest, separators=(",", ":")))
+loader_name = "cloudflare-loader." + hashlib.sha256(loader.encode()).hexdigest()[:16] + ".js"
+(out / loader_name).write_text(loader)
+html = (out / "index.html").read_text()
+needle = '<script src="index.js"></script>'
+if needle not in html:
+    raise SystemExit("Godot loader script tag not found")
+(out / "index.html").write_text(html.replace(needle, f'<script src="{loader_name}"></script>\n{needle}'))
+(out / "version.json").write_text(json.dumps({"source_commit": os.environ.get("ARENA_SOURCE_COMMIT", "unknown")}) + "\n")
+(out / "_headers").write_text(
+    "/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/"
+    + loader_name + "\n  Cache-Control: public, max-age=31536000, immutable\n"
+    + "/version.json\n  Cache-Control: no-store\n"
+    + "/parts/*\n  Cache-Control: public, max-age=31536000, immutable\n"
+    + "/*.wasm\n  Content-Type: application/wasm\n"
+    + "/*.worklet.js\n  Content-Type: application/javascript\n"
+)
+for path in out.rglob("*"):
+    if path.is_file() and path.stat().st_size >= 25 * 1024 * 1024:
+        raise SystemExit(f"Pages asset too large: {path}")
+print(f"Prepared {out}: {len(list(out.rglob('*')))} entries, {len(manifest)} streamed assets")

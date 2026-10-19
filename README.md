@@ -56,3 +56,7 @@ godot --headless --path . -s res://tests/run_all.gd
 ## 扩展素材库
 
 后续地图、像素 UI、技能特效和音效的完整素材包存放在 [扩展素材库](asset_library/README.md)。PMD 全量角色与头像快照只存本地忽略目录，按需提取到项目。
+
+## Cloudflare Pages
+
+手机浏览器预览的 Web 导出与部署流程见 [Cloudflare Pages 文档](docs/CLOUDFLARE.md)。该发布仅包含当前单人原型；双人房间需要另行部署服务端。
