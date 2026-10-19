@@ -39,7 +39,7 @@ godot --headless --path . -s res://tests/run_all.gd
 
 ## 下一阶段设计
 
-手牌、非追踪投射物和每只宝可梦的三招制见 [手牌与三招制讨论稿](docs/card_combat_design.md)。该机制尚未写入当前可玩版本。
+手牌、非追踪投射物和每只宝可梦的三招制见 [手牌与三招制讨论稿](docs/card_combat_design.md)；单人练习与双人邀请房间见 [模式与房间设计](docs/modes_and_rooms.md)。这些机制尚未写入当前可玩版本。
 
 ## 实现交接
 
