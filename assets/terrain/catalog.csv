@@ -1,9 +1,0 @@
-path,width_px,height_px,tile_width_px,tile_height_px,biomes,author,license,source,notes
-assets/terrain/punyworld-overworld-tileset.png,432,1040,16,16,"grass,water,forest,stone,town",Shade,CC0,https://opengameart.org/content/16x16-puny-world-tileset,atlas; original sheet in assets/terrain
-assets/terrain/kenney_roguelike_16px.png,968,526,16,16,"grass,forest,stone,water,lava,indoor",Kenney,CC0,https://kenney.nl/assets/roguelike-rpg-pack,atlas; 1 px spacing; see sheet info
-assets/terrain/kenney_tiny_town_16px.png,192,176,16,16,"grass,forest,town,path,water",Kenney,CC0,https://kenney.nl/assets/tiny-town,packed atlas; 12x11 cells
-assets/terrain/season_farm_20px.png,320,240,20,20,"farm,grass",marionline,CC0,https://opengameart.org/content/top-down-seasonenvironment-tileset,atlas; 16x12 cells
-assets/terrain/season_desert_20px.png,320,240,20,20,"desert,sand",marionline,CC0,https://opengameart.org/content/top-down-seasonenvironment-tileset,atlas; 16x12 cells
-assets/terrain/season_cold_20px.png,320,240,20,20,"snow,ice",marionline,CC0,https://opengameart.org/content/top-down-seasonenvironment-tileset,atlas; 16x12 cells
-assets/terrain/snow_32px.png,288,256,32,32,"snow,ice",Spring Spring,CC0,https://opengameart.org/content/very-basic-32x32-topdown-snow-tileset,atlas; 9x8 cells
-assets/terrain/ogrebane_terrain_16px.png,120,86,16,16,"water,lava,stone,wood",Ogrebane,CC0,https://opengameart.org/content/16x16-tiles,reference atlas; canvas has padding; crop manually
