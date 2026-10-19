@@ -8,11 +8,13 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 
 signal solo_requested()
 signal friend_requested()
+signal team_requested()
 signal settings_requested()
 signal ui_sound(ui_id: String)
 
 var solo_button: Button
 var friend_button: Button
+var team_button: Button
 var settings_button: Button
 var title_label: Label
 var subtitle_label: Label
@@ -38,6 +40,10 @@ func _ready() -> void:
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		friend_requested.emit())
+	team_button = _entry(col, "ChooseTeam", "menu.team", "menu.team.hint", UiStyle.LINK_ACCENT)
+	team_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		team_requested.emit())
 	settings_button = UiStyle.make_button("", UiStyle.DIM, 32, 96.0)
 	settings_button.name = "Settings"
 	settings_button.pressed.connect(func() -> void:

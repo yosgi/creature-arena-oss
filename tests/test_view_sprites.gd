@@ -177,6 +177,13 @@ func _test_real_assets() -> void:
 			if anim.dir_count == 8:
 				var at := anim.frames[5][1] as AtlasTexture
 				_check(at != null and at.region.position == Vector2(anim.frame_size.x, anim.frame_size.y * 5), "%s atlas region row 5" % tag)
+	# 进化形态必须用自己的图；Hurt/Faint/Sleep 别名不得导致整只退回占位图。
+	for evolved: String in ["raichu", "wartortle", "blastoise", "charmeleon", "charizard", "ivysaur", "venusaur"]:
+		var stage_set = lib.get_sprite_set("res://assets/pokemon/" + evolved, Color.RED)
+		_check(not stage_set.is_placeholder, "%s should load evolved sprites" % evolved)
+		for action: String in SpriteLibrary.ANIM_NAMES:
+			var stage_anim = stage_set.get_anim(action)
+			_check(stage_anim != null and stage_anim.get_frame(0, 0.0, stage_anim.loop) != null, "%s/%s should have a frame" % [evolved, action])
 	# 时长：pikachu walk 8,10,8,10 tick
 	var walk = lib.get_sprite_set("res://assets/pokemon/pikachu", Color.RED).get_anim("walk")
 	_check(absf(walk.total_time - 36.0 / 60.0) < 0.0001, "pikachu walk total 36 ticks")

@@ -16,6 +16,8 @@ const WebBridge := preload("res://scripts/app/web_bridge.gd")
 const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
@@ -26,6 +28,8 @@ const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const BACKGROUND := Color("17232f")
+const SOLO_TEAM_KEY := "creature_arena.solo_team"
+const SOLO_TEAM_PATH := "user://solo_team.json"
 
 var bridge = null
 var api: Node = null
@@ -106,6 +110,7 @@ func show_menu() -> void:
 	var menu: Control = MenuScreen.new()
 	menu.name = "MenuScreen"
 	menu.solo_requested.connect(start_solo)
+	menu.team_requested.connect(show_team_picker)
 	menu.friend_requested.connect(func() -> void: _start_remote().start_create())
 	menu.settings_requested.connect(open_settings)
 	menu.ui_sound.connect(_on_ui_sound)
@@ -114,11 +119,59 @@ func show_menu() -> void:
 
 func start_solo() -> void:
 	_end_session()
-	var solo = SoloSession.new()
+	var cfg = BattleConfig.load_default()
+	var team := _load_solo_team(cfg)
+	var teams: Dictionary = cfg.section("teams")
+	teams["player"] = team
+	cfg.data["teams"] = teams
+	var solo = SoloSession.new(cfg)
 	solo.ended.connect(show_menu)
 	session = solo
 	solo.start()
 	_show_battle()
+
+
+func show_team_picker() -> void:
+	_end_session()
+	var cfg = BattleConfig.load_default()
+	var picker: Control = TeamPickerScreen.new()
+	picker.name = "TeamPickerScreen"
+	picker.setup(sprites, _load_solo_team(cfg))
+	picker.team_confirmed.connect(func(team: Array) -> void:
+		_save_solo_team(team)
+		show_menu())
+	picker.back_requested.connect(show_menu)
+	picker.ui_sound.connect(_on_ui_sound)
+	_set_screen(picker)
+
+
+func _load_solo_team(cfg) -> Array:
+	var raw := ""
+	if bridge != null and bridge.is_web():
+		raw = str(bridge.local_get(SOLO_TEAM_KEY))
+	elif FileAccess.file_exists(SOLO_TEAM_PATH):
+		raw = FileAccess.get_file_as_string(SOLO_TEAM_PATH)
+	var parsed: Variant = JSON.parse_string(raw) if raw != "" else null
+	var candidate: Array = parsed if parsed is Array else cfg.section("teams").get("player", [])
+	var result: Array = []
+	for id in candidate:
+		var name := str(id)
+		if cfg.creature(name).is_empty() or result.has(name):
+			return cfg.section("teams").get("player", []).duplicate()
+		result.append(name)
+	if result.size() != 3:
+		return cfg.section("teams").get("player", []).duplicate()
+	return result
+
+
+func _save_solo_team(team: Array) -> void:
+	var text := JSON.stringify(team)
+	if bridge != null and bridge.is_web():
+		bridge.local_set(SOLO_TEAM_KEY, text)
+	else:
+		var file := FileAccess.open(SOLO_TEAM_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_string(text)
 
 
 func _start_remote():

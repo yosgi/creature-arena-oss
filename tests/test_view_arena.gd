@@ -339,6 +339,7 @@ func _test_v3_events() -> void:
 	_check(view.floating_text_count() >= texts_before + 2, "evolved: name + auto-unlocked texts")
 	_tick_view(view, DT)
 	_check(v0.evolution_stage == 2 and v0.max_stage == 2, "evolved: stage %d/%d" % [v0.evolution_stage, v0.max_stage])
+	_check(v0.sprites.sprite_dir == "res://assets/pokemon/raichu", "evolved: stage 2 uses Raichu sprite")
 	_check(v0.current_scale() > 1.0, "evolved: slightly larger body (no evolved sprite needed)")
 	var joined := " ".join(view.get_floating_texts())
 	_check(joined.contains(Loc.t("battle.fx.auto_unlocked")), "evolved: auto unlocked text shown (%s)" % joined)

@@ -71,7 +71,14 @@
     "settings.mute": "Mute",
     "settings.muted": "Muted",
     "settings.close": "Done",
-    "settings.battle_note": "The battle keeps running while this is open."
+    "settings.battle_note": "The battle keeps running while this is open.",
+    "menu.team": "Choose Team",
+    "menu.team.hint": "Try the first 100 Pokédex entries",
+    "team.title": "Choose Your Team",
+    "team.hint": "Tap a slot, then choose a Pokémon. Solo practice only.",
+    "team.slot": "{number}: {name}",
+    "team.save": "Save Team",
+    "team.back": "Back"
   },
   "zh_CN": {
     "menu.title": "精灵竞技场",
@@ -145,6 +152,13 @@
     "settings.mute": "静音",
     "settings.muted": "已静音",
     "settings.close": "完成",
-    "settings.battle_note": "打开设置时对战不会暂停。"
+    "settings.battle_note": "打开设置时对战不会暂停。",
+    "menu.team": "选择队伍",
+    "menu.team.hint": "试玩前 100 个图鉴形态",
+    "team.title": "选择你的队伍",
+    "team.hint": "先点队伍位置，再选宝可梦；仅单人练习使用。",
+    "team.slot": "{number}：{name}",
+    "team.save": "保存队伍",
+    "team.back": "返回"
   }
 }

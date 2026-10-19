@@ -16,6 +16,21 @@ static func load_default() -> RefCounted:
 	if not parsed is Dictionary:
 		push_error("battle_config: invalid JSON in %s" % DEFAULT_PATH)
 		return from_dict({})
+	var roster_text := FileAccess.get_file_as_string("res://data/roster_001_100.json")
+	if roster_text.is_empty():
+		push_error("battle_config: cannot read roster_001_100.json")
+		return from_dict(parsed as Dictionary)
+	var roster_data: Variant = JSON.parse_string(roster_text)
+	if not roster_data is Dictionary:
+		push_error("battle_config: invalid roster_001_100.json")
+		return from_dict(parsed as Dictionary)
+	for section_name: String in ["creatures", "moves"]:
+		var base_section: Dictionary = (parsed as Dictionary).get(section_name, {})
+		var extra_section: Dictionary = (roster_data as Dictionary).get(section_name, {})
+		for id: String in extra_section:
+			if not base_section.has(id):
+				base_section[id] = extra_section[id]
+		(parsed as Dictionary)[section_name] = base_section
 	return from_dict(parsed as Dictionary)
 
 
