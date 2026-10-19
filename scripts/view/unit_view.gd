@@ -1,7 +1,9 @@
 extends RefCounted
 
 # 单个单位的画面状态：动画选择与计时、受击闪白/抖动、入场/倒地淡出、攻击前摇提示、HP 条缓动。
-# 不持有 Node；由 arena_view 的单位层在 _draw 中调用 draw_* 绘制（世界坐标）。
+# 不持有 Node；由 arena_view 的单位层在 _draw 中调用 draw_* 绘制。
+# position / dir 均为"显示坐标"：flip（viewer_side == opponent）时世界坐标绕战场中心旋转 180°，
+# 朝向向量取反后再取八方向索引。remote 模式下 position 对 sim 位置做指数逼近（快照之间平滑）。
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 
@@ -15,6 +17,8 @@ const FAINT_HOLD_TIME := 0.25
 const HP_BAR_W := 44.0
 const HP_BAR_H := 6.0
 const WALK_STATES := ["seeking", "approaching", "retreating"]
+const REMOTE_RATE := 14.0        # 远程插值指数逼近速率（1/秒）：每帧 position += (目标 - position) × (1 - e^(-rate·dt))
+const REMOTE_SNAP_DIST := 96.0   # 超过该距离直接跳到目标（换人出生点等瞬移）
 
 var unit_id := ""
 var side := ""
@@ -43,17 +47,34 @@ var windup_t := -1.0             # <0 表示没有前摇
 var windup_move_id := ""
 var windup_target_id := ""
 var alive_view := true           # 倒地淡出完成后为 false
+# v2
+var flip := false                # 显示坐标是否旋转 180°
+var arena_size := Vector2(480, 576)
+var remote := false              # 远程模式：位置插值
+var target_position := Vector2.ZERO   # sim 位置换算到显示坐标后的目标
+var shield_left := 0.0
+var signature_charge := 0.0
 
 
-func init_from_unit(u, sprite_set) -> void:
+func to_display(p: Vector2) -> Vector2:
+	return arena_size - p if flip else p
+
+
+func init_from_unit(u, sprite_set, p_flip: bool = false, p_arena_size: Vector2 = Vector2(480, 576)) -> void:
 	unit_id = str(u.id)
 	side = str(u.side)
 	creature_id = str(u.creature_id)
 	sprites = sprite_set
-	position = u.position
+	flip = p_flip
+	arena_size = p_arena_size
+	position = to_display(_vec(u.position))
+	target_position = position
 	radius = float(u.radius)
-	var f: Vector2 = u.facing
-	dir = SpriteLibrary.dir_index(f) if f.length_squared() > 0.0001 else (4 if side == "player" else 0)
+	var f: Vector2 = _vec(u.facing)
+	if flip:
+		f = -f
+	var own_up := (side == "player") != flip
+	dir = SpriteLibrary.dir_index(f) if f.length_squared() > 0.0001 else (4 if own_up else 0)
 	state = str(u.state)
 	hp_ratio = _ratio(u)
 	hp_shown = hp_ratio
@@ -90,12 +111,37 @@ func _set_anim(n: String, restart: bool = false) -> void:
 		anim_rate = 1.0
 
 
+static func _vec(v) -> Vector2:
+	if v is Vector2:
+		return v
+	if v is Array and (v as Array).size() >= 2:
+		return Vector2(float(v[0]), float(v[1]))
+	if v is Dictionary and (v as Dictionary).has("__v2"):
+		var a: Array = (v as Dictionary)["__v2"]
+		return Vector2(float(a[0]), float(a[1]))
+	return Vector2.ZERO
+
+
+# 直接跳到目标位置（出生 / 换人）
+func snap_to(display_pos: Vector2) -> void:
+	position = display_pos
+	target_position = display_pos
+
+
 # 每帧同步 sim 中的单位
 func update(delta: float, u) -> void:
-	position = u.position
-	var f: Vector2 = u.facing
+	target_position = to_display(_vec(u.position))
+	if remote and position.distance_to(target_position) <= REMOTE_SNAP_DIST:
+		position += (target_position - position) * (1.0 - exp(-REMOTE_RATE * delta))
+	else:
+		position = target_position
+	var f: Vector2 = _vec(u.facing)
 	if f.length_squared() > 0.0001:
-		dir = SpriteLibrary.dir_index(f)
+		dir = SpriteLibrary.dir_index(-f if flip else f)
+	var sl = u.get("shield_time_left")
+	shield_left = float(sl) if sl != null else 0.0
+	var sc = u.get("signature_charge")
+	signature_charge = float(sc) if sc != null else 0.0
 	hp_ratio = _ratio(u)
 	target_id = str(u.target_id)
 	var s: String = str(u.state)
@@ -137,6 +183,7 @@ func _on_state_changed(old: String, s: String) -> void:
 		faint_time = -1.0
 	elif s == "fainted":
 		start_faint()
+		shield_left = 0.0
 	elif old == "fainted":
 		faint_time = -1.0
 		alive_view = true

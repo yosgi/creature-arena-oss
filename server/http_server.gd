@@ -1,0 +1,295 @@
+extends RefCounted
+
+# 最小 HTTP/1.1 服务器：非阻塞轮询 TCPServer，每个连接只处理一个请求（Connection: close）。
+# 防慢连接耗尽：请求头 / 正文大小上限、整体请求读取超时、写出无进展超时、连接总数与单 IP 上限。
+# 不支持 Transfer-Encoding 请求正文（直接 501，避免请求走私类歧义）。
+# 大文件（.wasm / .pck）分块从磁盘流式写出，不一次性读入内存，也不阻塞主循环。
+
+const ClientIp := preload("res://server/client_ip.gd")
+
+const MAX_HEADER_BYTES := 8192
+const MAX_BODY_BYTES := 16384
+const READ_CHUNK := 16384
+const FILE_CHUNK := 65536
+const WRITE_BUDGET_PER_POLL := 262144
+const STATUS_TEXT := {
+	200: "OK", 201: "Created", 204: "No Content", 400: "Bad Request", 401: "Unauthorized",
+	404: "Not Found", 405: "Method Not Allowed", 408: "Request Timeout", 409: "Conflict",
+	410: "Gone", 413: "Content Too Large", 429: "Too Many Requests",
+	431: "Request Header Fields Too Large", 500: "Internal Server Error", 501: "Not Implemented",
+	503: "Service Unavailable",
+}
+
+# 可由调用方（测试）调整的上限
+var request_timeout: float = 10.0
+var write_idle_timeout: float = 30.0
+var max_connections: int = 256
+var max_connections_per_ip: int = 32   # 可信代理（回环 / trusted_proxies）不受此限
+# 客户端 IP 判定（见 server/client_ip.gd），由 game_server 按配置设置
+var trusted_header: String = ""
+var trusted_proxies: Array[String] = []
+
+# handler：对象，需实现
+#   handle_request(req: Dictionary) -> Dictionary（响应）
+#   error_response(status: int, code: String, message: String) -> Dictionary
+#   on_request_logged(req: Dictionary, status: int, ms: float) -> void
+var handler = null
+var _server: TCPServer = TCPServer.new()
+var _conns: Array = []
+var port: int = 0
+
+
+class Conn:
+	extends RefCounted
+	var tcp: StreamPeerTCP
+	var peer_ip: String = ""
+	var started: float = 0.0
+	var last_progress: float = 0.0
+	var buf: PackedByteArray = PackedByteArray()
+	var scan_from: int = 0
+	var header_end: int = -1        # "\r\n\r\n" 起始下标
+	var content_length: int = 0
+	var request: Dictionary = {}
+	var responding: bool = false
+	var out: PackedByteArray = PackedByteArray()
+	var out_pos: int = 0
+	var file: FileAccess = null
+	var file_left: int = 0
+	var closed: bool = false
+
+
+func start(p_port: int, bind_address: String) -> Error:
+	port = p_port
+	return _server.listen(p_port, bind_address)
+
+
+func stop() -> void:
+	for c in _conns:
+		_close(c)
+	_conns.clear()
+	_server.stop()
+
+
+func connection_count() -> int:
+	return _conns.size()
+
+
+func poll(now: float) -> void:
+	while _server.is_connection_available():
+		var tcp := _server.take_connection()
+		if tcp == null:
+			break
+		var ip := tcp.get_connected_host()
+		if _conns.size() >= max_connections or (not ClientIp.is_trusted_peer(ip, trusted_proxies) and _count_ip(ip) >= max_connections_per_ip):
+			tcp.disconnect_from_host()
+			continue
+		var c := Conn.new()
+		c.tcp = tcp
+		c.peer_ip = ip
+		c.started = now
+		c.last_progress = now
+		_conns.append(c)
+	for c in _conns.duplicate():
+		_poll_conn(c, now)
+	_conns = _conns.filter(func(x): return not x.closed)
+
+
+func _poll_conn(c: Conn, now: float) -> void:
+	c.tcp.poll()
+	if c.tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		_close(c)
+		return
+	if c.responding:
+		_pump_write(c, now)
+		return
+	var avail := c.tcp.get_available_bytes()
+	if avail > 0:
+		var room := MAX_HEADER_BYTES + MAX_BODY_BYTES + 4 - c.buf.size()
+		if room > 0:
+			var res: Array = c.tcp.get_partial_data(mini(mini(avail, READ_CHUNK), room))
+			var err: int = res[0]
+			if err != OK:
+				_close(c)
+				return
+			var data: PackedByteArray = res[1]
+			c.buf.append_array(data)
+	if now - c.started > request_timeout:
+		_respond_error(c, 408, "request_timeout", "Request not received in time.", now)
+		return
+	if c.header_end < 0:
+		c.header_end = _find_header_end(c)
+		if c.header_end < 0:
+			if c.buf.size() > MAX_HEADER_BYTES:
+				_respond_error(c, 431, "headers_too_large", "Request headers too large.", now)
+			return
+		if c.header_end > MAX_HEADER_BYTES:
+			_respond_error(c, 431, "headers_too_large", "Request headers too large.", now)
+			return
+		var parse_err := _parse_head(c)
+		if parse_err != 0:
+			var codes := {400: "bad_request", 413: "payload_too_large", 501: "not_implemented"}
+			_respond_error(c, parse_err, str(codes.get(parse_err, "bad_request")), "Malformed or unsupported request.", now)
+			return
+	var body_start := c.header_end + 4
+	if c.buf.size() - body_start < c.content_length:
+		return
+	c.request["body"] = c.buf.slice(body_start, body_start + c.content_length)
+	var resp: Dictionary = {}
+	resp = handler.handle_request(c.request)
+	_start_response(c, resp, now)
+
+
+# 在缓冲区中查找 CRLFCRLF
+func _find_header_end(c: Conn) -> int:
+	var b := c.buf
+	var i := maxi(0, c.scan_from)
+	var n := b.size()
+	while i + 3 < n:
+		if b[i] == 13 and b[i + 1] == 10 and b[i + 2] == 13 and b[i + 3] == 10:
+			return i
+		i += 1
+	c.scan_from = maxi(0, n - 3)
+	return -1
+
+
+# 解析请求行与头。成功返回 0，否则返回 HTTP 状态码
+func _parse_head(c: Conn) -> int:
+	var head := c.buf.slice(0, c.header_end).get_string_from_ascii()
+	var lines := head.split("\r\n")
+	if lines.is_empty():
+		return 400
+	var parts := lines[0].split(" ")
+	if parts.size() != 3:
+		return 400
+	var method := parts[0]
+	var target := parts[1]
+	var version := parts[2]
+	if not version.begins_with("HTTP/1."):
+		return 400
+	if method.is_empty() or method.length() > 16 or method != method.to_upper():
+		return 400
+	if not target.begins_with("/") or target.length() > 2048:
+		return 400
+	var headers := {}
+	for i in range(1, lines.size()):
+		var line := lines[i]
+		if line.is_empty():
+			continue
+		if line.begins_with(" ") or line.begins_with("\t"):
+			return 400  # 不接受折叠头
+		var colon := line.find(":")
+		if colon <= 0:
+			return 400
+		var name := line.substr(0, colon).strip_edges().to_lower()
+		var value := line.substr(colon + 1).strip_edges()
+		if name.contains(" "):
+			return 400
+		if name == "content-length" and headers.has(name) and str(headers[name]) != value:
+			return 400
+		headers[name] = value
+	if headers.has("transfer-encoding"):
+		return 501
+	var length := 0
+	if headers.has("content-length"):
+		var cl := str(headers["content-length"])
+		if cl.is_empty() or not cl.is_valid_int() or cl.begins_with("-") or cl.begins_with("+"):
+			return 400
+		length = cl.to_int()
+		if length > MAX_BODY_BYTES:
+			return 413
+	c.content_length = length
+	c.request = {
+		"method": method, "target": target, "headers": headers,
+		"peer_ip": c.peer_ip, "ip": ClientIp.effective(c.peer_ip, headers, trusted_header, trusted_proxies),
+		"started": c.started,
+	}
+	return 0
+
+
+func _count_ip(ip: String) -> int:
+	var n := 0
+	for c in _conns:
+		if c.peer_ip == ip:
+			n += 1
+	return n
+
+
+func _respond_error(c: Conn, status: int, code: String, message: String, now: float) -> void:
+	if c.request.is_empty():
+		c.request = {"method": "", "target": "", "headers": {}, "peer_ip": c.peer_ip, "ip": c.peer_ip, "started": c.started}
+	_start_response(c, handler.error_response(status, code, message), now)
+
+
+# resp: {status, headers: Dictionary, body: PackedByteArray} 或 {status, headers, file_path, file_size}
+func _start_response(c: Conn, resp: Dictionary, now: float) -> void:
+	var status := int(resp.get("status", 500))
+	var headers: Dictionary = resp.get("headers", {})
+	var is_head := str(c.request.get("method", "")) == "HEAD"
+	var body: PackedByteArray = PackedByteArray()
+	var length := 0
+	if resp.has("file_path"):
+		c.file = FileAccess.open(str(resp["file_path"]), FileAccess.READ)
+		if c.file == null:
+			resp = handler.error_response(404, "not_found", "Not found.")
+			status = 404
+			headers = resp.get("headers", {})
+		else:
+			length = int(c.file.get_length())
+			c.file_left = 0 if is_head else length
+	if not resp.has("file_path") or c.file == null:
+		body = resp.get("body", PackedByteArray())
+		length = body.size()
+	var head := "HTTP/1.1 %d %s\r\n" % [status, str(STATUS_TEXT.get(status, "Status"))]
+	for k in headers:
+		head += "%s: %s\r\n" % [str(k), str(headers[k])]
+	head += "Content-Length: %d\r\nConnection: close\r\n\r\n" % length
+	c.out = head.to_utf8_buffer()
+	if not is_head and c.file == null:
+		c.out.append_array(body)
+	c.out_pos = 0
+	c.responding = true
+	c.last_progress = now
+	handler.on_request_logged(c.request, status, (now - c.started) * 1000.0)
+	_pump_write(c, now)
+
+
+func _pump_write(c: Conn, now: float) -> void:
+	var budget := WRITE_BUDGET_PER_POLL
+	while budget > 0:
+		if c.out_pos >= c.out.size():
+			if c.file != null and c.file_left > 0:
+				c.out = c.file.get_buffer(mini(FILE_CHUNK, c.file_left))
+				c.out_pos = 0
+				if c.out.is_empty():
+					_close(c)
+					return
+				c.file_left -= c.out.size()
+			else:
+				# 全部交给内核后正常关闭（FIN），由内核发完剩余数据
+				_close(c)
+				return
+		var chunk: PackedByteArray = c.out if c.out_pos == 0 else c.out.slice(c.out_pos)
+		var res: Array = c.tcp.put_partial_data(chunk)
+		var err: int = res[0]
+		var sent: int = res[1]
+		if err != OK:
+			_close(c)
+			return
+		if sent <= 0:
+			break
+		c.out_pos += sent
+		budget -= sent
+		c.last_progress = now
+	if now - c.last_progress > write_idle_timeout:
+		_close(c)
+
+
+func _close(c: Conn) -> void:
+	if c.closed:
+		return
+	c.closed = true
+	if c.file != null:
+		c.file.close()
+		c.file = null
+	if c.tcp != null:
+		c.tcp.disconnect_from_host()

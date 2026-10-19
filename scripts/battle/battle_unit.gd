@@ -1,7 +1,7 @@
 extends RefCounted
 
 # 单个战斗单位的状态。纯数据，行为由 unit_ai / battle_sim 驱动。
-const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt"]
+const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "channeling"]
 
 var id: String = ""
 var side: String = ""
@@ -28,6 +28,15 @@ var current_move_id: String = ""
 var action_time_left: float = 0.0
 var move_cooldowns: Dictionary = {}   # move_id -> 剩余秒数
 
+# v2：专属绝招与护盾
+var signature_move_id: String = ""
+var signature_charge: float = 0.0      # 0..1，满 1.0 时生成绝招牌
+var signature_cooldown: float = 0.0    # 打出绝招后的等待秒数（cooldown_after_play）
+var shield_time_left: float = 0.0
+var shield_reduction: float = 0.0      # 当前护盾的减伤比例（打出时从配置读取）
+# 上一 tick 位移 / dt，供投射物预判与画面使用；不在场时为零。
+var velocity: Vector2 = Vector2.ZERO
+
 # 内部：草地回血的小数累计（HP 为整数）。
 var heal_carry: float = 0.0
 
@@ -53,6 +62,7 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 		for m in moves:
 			move_ids.append(String(m))
 			move_cooldowns[String(m)] = 0.0
+	signature_move_id = String(creature.get("signature", ""))
 	facing = Vector2.UP if side == "player" else Vector2.DOWN
 
 
@@ -67,6 +77,10 @@ func is_on_field() -> bool:
 # 可被攻击：在场且不处于入场保护。
 func is_targetable() -> bool:
 	return is_alive() and is_on_field() and state != "entering"
+
+
+func has_shield() -> bool:
+	return shield_time_left > 0.000001
 
 
 func hp_ratio() -> float:

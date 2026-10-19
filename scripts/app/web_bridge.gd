@@ -1,0 +1,159 @@
+extends RefCounted
+
+# Web 平台桥（JavaScriptBridge）：读取地址、改写地址、sessionStorage、剪贴板、系统分享。
+# 非 Web 平台安全降级：地址为空、存储只在内存中、剪贴板走 DisplayServer、分享不可用。
+# 剪贴板与分享在浏览器中是异步的，结果经 copy_finished / share_finished 信号返回。
+
+signal copy_finished(ok: bool)
+signal share_finished(ok: bool)
+
+const JOIN_PREFIX := "/join/"
+const TOKEN_MIN_LENGTH := 16
+const TOKEN_MAX_LENGTH := 128
+const HEX_CHARS := "0123456789abcdefABCDEF"
+
+# 非 Web 平台的存储（只在内存中，进程结束即失效）
+var _memory_storage: Dictionary = {}
+# 必须持有 JavaScript 回调对象，否则会被回收
+var _copy_callback = null
+var _share_callback = null
+
+
+# 解析 /join/<token> 路径；不是邀请路径或 token 不合法时返回 ""。
+static func parse_join_token(path: String) -> String:
+	var p := path.strip_edges()
+	if not p.begins_with(JOIN_PREFIX):
+		return ""
+	var token := p.substr(JOIN_PREFIX.length())
+	if token.ends_with("/"):
+		token = token.substr(0, token.length() - 1)
+	if token.length() < TOKEN_MIN_LENGTH or token.length() > TOKEN_MAX_LENGTH:
+		return ""
+	for i in token.length():
+		if not HEX_CHARS.contains(token[i]):
+			return ""
+	return token
+
+
+func is_web() -> bool:
+	return OS.has_feature("web")
+
+
+func get_pathname() -> String:
+	if not is_web():
+		return ""
+	return _js_string("window.location.pathname")
+
+
+func get_origin() -> String:
+	if not is_web():
+		return ""
+	return _js_string("window.location.origin")
+
+
+# 用 history.replaceState 改写地址栏（不刷新页面）
+func replace_path(path: String) -> void:
+	if not is_web():
+		return
+	JavaScriptBridge.eval("(function(p){try{history.replaceState(null,'',p);}catch(e){}})(%s)" % JSON.stringify(path), true)
+
+
+func session_get(key: String) -> String:
+	if not is_web():
+		return str(_memory_storage.get(key, ""))
+	return _js_string("(function(k){try{return sessionStorage.getItem(k);}catch(e){return null;}})(%s)" % JSON.stringify(key))
+
+
+func session_set(key: String, value: String) -> void:
+	if not is_web():
+		_memory_storage[key] = value
+		return
+	JavaScriptBridge.eval("(function(k,v){try{sessionStorage.setItem(k,v);}catch(e){}})(%s,%s)" % [JSON.stringify(key), JSON.stringify(value)], true)
+
+
+func session_remove(key: String) -> void:
+	if not is_web():
+		_memory_storage.erase(key)
+		return
+	JavaScriptBridge.eval("(function(k){try{sessionStorage.removeItem(k);}catch(e){}})(%s)" % JSON.stringify(key), true)
+
+
+# 复制文本；结果经 copy_finished 返回（桌面版同步完成，延迟一帧发信号）。
+func copy_to_clipboard(text: String) -> void:
+	if not is_web():
+		var ok := DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
+		if ok:
+			DisplayServer.clipboard_set(text)
+		_emit_copy.call_deferred(ok)
+		return
+	_copy_callback = JavaScriptBridge.create_callback(_on_js_copy_done)
+	var win = JavaScriptBridge.get_interface("window")
+	win.__creatureArenaCopyDone = _copy_callback
+	# 优先 Clipboard API（需安全上下文），失败时退回 execCommand('copy')
+	var js := """(function(t){
+		var done = window.__creatureArenaCopyDone;
+		function fallback(){
+			try {
+				var ta = document.createElement('textarea');
+				ta.value = t; ta.setAttribute('readonly', '');
+				ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+				document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+				var ok = document.execCommand('copy');
+				document.body.removeChild(ta);
+				done(!!ok);
+			} catch (e) { done(false); }
+		}
+		try {
+			if (navigator.clipboard && window.isSecureContext) {
+				navigator.clipboard.writeText(t).then(function(){ done(true); }, fallback);
+			} else { fallback(); }
+		} catch (e) { fallback(); }
+	})(%s)""" % JSON.stringify(text)
+	JavaScriptBridge.eval(js, true)
+
+
+func can_share() -> bool:
+	if not is_web():
+		return false
+	var v: Variant = JavaScriptBridge.eval("(typeof navigator.share === 'function')", true)
+	return v is bool and bool(v)
+
+
+# 调起系统分享面板；结果经 share_finished 返回（用户取消也算 false）。
+func share_link(title: String, url: String) -> void:
+	if not can_share():
+		_emit_share.call_deferred(false)
+		return
+	_share_callback = JavaScriptBridge.create_callback(_on_js_share_done)
+	var win = JavaScriptBridge.get_interface("window")
+	win.__creatureArenaShareDone = _share_callback
+	var js := """(function(title, url){
+		var done = window.__creatureArenaShareDone;
+		try {
+			navigator.share({title: title, url: url}).then(function(){ done(true); }, function(){ done(false); });
+		} catch (e) { done(false); }
+	})(%s, %s)""" % [JSON.stringify(title), JSON.stringify(url)]
+	JavaScriptBridge.eval(js, true)
+
+
+func _emit_copy(ok: bool) -> void:
+	copy_finished.emit(ok)
+
+
+func _emit_share(ok: bool) -> void:
+	share_finished.emit(ok)
+
+
+func _on_js_copy_done(args: Array) -> void:
+	copy_finished.emit(not args.is_empty() and bool(args[0]))
+
+
+func _on_js_share_done(args: Array) -> void:
+	share_finished.emit(not args.is_empty() and bool(args[0]))
+
+
+func _js_string(expr: String) -> String:
+	var v: Variant = JavaScriptBridge.eval(expr, true)
+	if v == null:
+		return ""
+	return str(v)

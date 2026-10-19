@@ -1,0 +1,115 @@
+extends RefCounted
+
+# 应用壳屏幕（菜单、房间、错误）的共用样式：与 battle_hud.gd 配色一致，竖屏 720×1280 逻辑像素，
+# 按 canvas_items 拉伸到 360×640 时字号减半，所以正文 >= 26、按钮 >= 34、按钮高 >= 110。
+
+const BASE := Color("17232f")
+const PANEL := Color("17212b")
+const PANEL_EDGE := Color("526373")
+const BUTTON_BG := Color("2b3945")
+const BUTTON_PRESSED := Color("1d2832")
+const BAND := Color("121b23")
+const WHITE := Color("f4f7f5")
+const MUTED := Color("c4ced5")
+const DIM := Color("7d8b96")
+const GOLD := Color("f4cb61")
+const GREEN := Color("60df85")
+const RED := Color("ef6b5b")
+const PLAYER_ACCENT := Color("f2d664")
+const RIVAL_ACCENT := Color("ee965d")
+const LINK_ACCENT := Color("83c5df")
+
+const BUTTON_HEIGHT := 116.0
+const CONTENT_WIDTH := 600.0
+
+
+static func make_label(text: String, font_size: int, color: Color = WHITE, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+static func _box(bg: Color, edge: Color, accent: Color, border: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_border_width_all(border)
+	sb.border_width_top = 8 if accent.a > 0.0 else border
+	if accent.a > 0.0:
+		sb.border_color = accent
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	return sb
+
+
+# 大按钮：顶部色条 + 边框，按下变暗；禁用时降低不透明度。
+static func make_button(text: String, accent: Color, font_size: int = 36, height: float = BUTTON_HEIGHT) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, height)
+	b.focus_mode = Control.FOCUS_NONE
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", WHITE)
+	b.add_theme_color_override("font_hover_color", WHITE)
+	b.add_theme_color_override("font_pressed_color", accent)
+	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.8))
+	b.add_theme_stylebox_override("normal", _box(BUTTON_BG, PANEL_EDGE, accent, 3))
+	b.add_theme_stylebox_override("hover", _box(BUTTON_BG.lightened(0.06), PANEL_EDGE, accent, 3))
+	b.add_theme_stylebox_override("pressed", _box(BUTTON_PRESSED, PANEL_EDGE, accent, 3))
+	b.add_theme_stylebox_override("disabled", _box(Color(BUTTON_BG, 0.5), Color(PANEL_EDGE, 0.5), Color(accent, 0.35), 3))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return b
+
+
+static func make_panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := _box(PANEL, PANEL_EDGE, Color(0, 0, 0, 0), 2)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 18
+	sb.content_margin_bottom = 18
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+static func make_vbox(separation: int) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", separation)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return v
+
+
+static func make_hbox(separation: int) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", separation)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return h
+
+
+# 屏幕根：铺满并把内容列居中（宽 CONTENT_WIDTH，窄屏时按可用宽度收缩）。
+static func make_screen_column(root: Control, separation: int) -> VBoxContainer:
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = BASE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(center)
+	var col := make_vbox(separation)
+	col.custom_minimum_size = Vector2(CONTENT_WIDTH, 0)
+	center.add_child(col)
+	return col

@@ -49,8 +49,19 @@ func terrain(id: String) -> Dictionary:
 	return _entry("terrains", id)
 
 
+# v1 遗留访问器（v2 配置已删除 commands 段，恒返回空字典）；保留以免旧调用方崩溃。
 func command(id: String) -> Dictionary:
 	return _entry("commands", id)
+
+
+# 卡牌定义（cards 段中的一项）。
+func card(id: String) -> Dictionary:
+	return _entry("cards", id)
+
+
+# 卡牌种类：缺省为定义 id 本身（swap / shield / signature），地形牌为 "terrain"。
+func card_kind(id: String) -> String:
+	return String(card(id).get("kind", id))
 
 
 # 属性相克倍率，缺省 1.0。

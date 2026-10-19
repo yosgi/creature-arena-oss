@@ -1,25 +1,55 @@
 extends Node2D
 
-# 一次性特效层（世界坐标，线性过滤）：近战粒子贴图、命中/出入场圆环、火花、全场地形波纹。
+# 一次性特效层（显示坐标，见 arena_view）：近战粒子贴图、命中/出入场圆环、火花、全场地形波纹，
+# v2 增加绝招结算（圆形落雷 / 直线光束，使用 moves.*.vfx 序列帧放大）、取消碎裂、序列帧单次播放。
 # 粒子源图是 512×512 静态图，首次使用时缩到 128×128 并缓存，避免无 mipmap 的大比例缩小闪烁。
+# pixel = true 的实例用最近邻过滤（像素序列帧放大不糊），arena_view 用它承载绝招与护盾特效。
 # 特效条目存在数组中逐帧推进，结束后原地交换删除；无特效时不重绘。
 
 const PARTICLE_CACHE_SIZE := 128
 const MAX_EFFECTS := 64
+const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 的横条按"高 = 帧宽"切；更高的图按 64 网格切
 
-enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM }
+enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES }
 
 var arena_rect := Rect2(0, 0, 480, 576)
+var pixel := false
 
 var _effects: Array[Dictionary] = []
 var _tex_cache: Dictionary = {}       # path -> Texture2D 或 null（缺失）
+var _frames_cache: Dictionary = {}    # path -> {tex, regions} 或 {}（缺失）
 var _wave_points := PackedVector2Array()
 var _had_effects := false
+var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pixel else CanvasItem.TEXTURE_FILTER_LINEAR
 	_wave_points.resize(49)
+
+
+# 读取序列帧：返回 {tex, regions: Array[Rect2]}；缺失返回 {}。
+# 规则：正方形且边长 > 64 → 整张单帧（粒子大图）；高 ≤ 64 → 横条，帧边长 = 高；否则按 64 网格行优先切。
+func get_frames(path: String) -> Dictionary:
+	if _frames_cache.has(path):
+		return _frames_cache[path]
+	var info: Dictionary = {}
+	if path != "" and ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex != null and tex.get_height() > 0:
+			var w: int = tex.get_width()
+			var h: int = tex.get_height()
+			var regions: Array[Rect2] = []
+			if w == h and h > FRAME_CELL_MAX:
+				regions.append(Rect2(0, 0, w, h))
+			else:
+				var cell: int = h if h <= FRAME_CELL_MAX else FRAME_CELL_MAX
+				for row in maxi(1, h / cell):
+					for col in maxi(1, w / cell):
+						regions.append(Rect2(col * cell, row * cell, cell, cell))
+			info = {"tex": tex, "regions": regions}
+	_frames_cache[path] = info
+	return info
 
 
 func clear() -> void:
@@ -86,6 +116,29 @@ func spawn_beam(pos: Vector2, color: Color, life: float = 0.45) -> void:
 	_push({"kind": Kind.BEAM, "pos": pos, "color": color, "life": life, "t": 0.0})
 
 
+# 绝招结算：圆形区域（中心爆闪 + 冲击环 + 落雷折线 + 放大序列帧）
+func spawn_signature_circle(center: Vector2, radius: float, color: Color, frames: Dictionary, life: float = 0.75) -> void:
+	_push({"kind": Kind.SIG_CIRCLE, "pos": center, "radius": radius, "color": color, "frames": frames, "life": life, "t": 0.0, "seed": randi() % 997})
+
+
+# 绝招结算：直线光束（外辉 + 白芯 + 沿方向滚动平铺的序列帧 + 末端冲击）
+func spawn_signature_line(origin: Vector2, dir: Vector2, length: float, width: float, color: Color, frames: Dictionary, life: float = 0.7) -> void:
+	_push({"kind": Kind.SIG_LINE, "pos": origin, "dir": dir.normalized(), "length": length, "width": width, "color": color, "frames": frames, "life": life, "t": 0.0})
+
+
+# 碎裂：沿给定轮廓点生成碎片向外飞散并下落淡出（绝招取消）
+func spawn_shards(points: PackedVector2Array, center: Vector2, color: Color, life: float = 0.6) -> void:
+	_push({"kind": Kind.SHARDS, "pos": center, "points": points, "color": color, "life": life, "t": 0.0})
+
+
+# 序列帧单次播放（护盾展开等）
+func spawn_frames(pos: Vector2, size: float, frames: Dictionary, color: Color, life: float = 0.4) -> void:
+	if frames.is_empty():
+		spawn_ring(pos, size * 0.2, size * 0.5, color, 4.0, life)
+		return
+	_push({"kind": Kind.FRAMES, "pos": pos, "size": size, "frames": frames, "color": color, "life": life, "t": 0.0})
+
+
 # 全场波纹：从 origin 扩散，圆环被夹在场地矩形内，最终贴边成圆角矩形
 func spawn_field_wave(origin: Vector2, color: Color, life: float = 0.9) -> void:
 	_push({"kind": Kind.FIELD_WAVE, "pos": origin, "color": color, "life": life, "t": 0.0})
@@ -150,6 +203,130 @@ func _draw() -> void:
 				draw_rect(Rect2(pos.x - w * 0.18, pos.y - 130.0, w * 0.36, 130.0), Color(1, 1, 1, 0.55 * a2))
 			Kind.FIELD_WAVE:
 				_draw_field_wave(pos, color, p)
+			Kind.SIG_CIRCLE:
+				_draw_sig_circle(e, p)
+			Kind.SIG_LINE:
+				_draw_sig_line(e, p)
+			Kind.SHARDS:
+				_draw_shards(e, p)
+			Kind.FRAMES:
+				var fr: Dictionary = e["frames"]
+				var regions: Array[Rect2] = fr["regions"]
+				var idx: int = mini(int(p * float(regions.size())), regions.size() - 1)
+				var sz: float = float(e["size"])
+				draw_texture_rect_region(fr["tex"], Rect2(pos - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), regions[idx], Color(1, 1, 1, 1.0 - p * p))
+
+
+func _frame_at(frames: Dictionary, t: float, fps: float) -> int:
+	var regions: Array[Rect2] = frames["regions"]
+	return int(t * fps) % regions.size()
+
+
+func _draw_sig_circle(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var r: float = float(e["radius"])
+	var col: Color = e["color"]
+	var t: float = float(e["t"])
+	# 1. 爆闪：前 20% 整个区域白 → 类型色
+	if p < 0.25:
+		var k := 1.0 - p / 0.25
+		draw_circle(c, r, Color(col.lerp(Color.WHITE, k), 0.55 * k + 0.2))
+	# 2. 冲击环两道
+	for ring in 2:
+		var rp := clampf(p * 1.4 - float(ring) * 0.18, 0.0, 1.0)
+		if rp <= 0.0:
+			continue
+		var rr := r * (0.5 + 0.9 * (1.0 - (1.0 - rp) * (1.0 - rp)))
+		draw_arc(c, rr, 0.0, TAU, 48, Color(col.lightened(0.4), 1.0 - rp), 8.0 * (1.0 - rp) + 2.0, true)
+	# 3. 落雷折线（前 45%）
+	if p < 0.45:
+		var a := 1.0 - p / 0.45
+		var sd: int = int(e["seed"])
+		for k in 5:
+			var ang := TAU * float(k) / 5.0 + float((sd + k * 31) % 50) * 0.02
+			var foot := c + Vector2(cos(ang), sin(ang) * 0.6) * r * 0.55
+			var top := foot + Vector2(0, -150.0)
+			var prev := top
+			for j in range(1, 6):
+				var q := float(j) / 5.0
+				var jitter := float(((sd + k * 17 + j * 13) % 9) - 4) * 4.0
+				var nxt := top.lerp(foot, q) + Vector2(jitter, 0)
+				draw_line(prev, nxt, Color(col.lightened(0.5), a), 5.0)
+				draw_line(prev, nxt, Color(1, 1, 1, a), 2.0)
+				prev = nxt
+	# 4. 放大序列帧
+	if not (e["frames"] as Dictionary).is_empty():
+		var fr: Dictionary = e["frames"]
+		var regions: Array[Rect2] = fr["regions"]
+		var idx := _frame_at(fr, t, 16.0)
+		var s := r * 2.5
+		var a2 := 1.0 if p < 0.7 else 1.0 - (p - 0.7) / 0.3
+		draw_texture_rect_region(fr["tex"], Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), regions[idx], Color(1.4, 1.4, 1.4, a2))
+	else:
+		draw_circle(c, r * (1.0 - p) * 0.6, Color(1, 1, 1, 0.7 * (1.0 - p)))
+
+
+func _draw_sig_line(e: Dictionary, p: float) -> void:
+	var o: Vector2 = e["pos"]
+	var d: Vector2 = e["dir"]
+	var n := Vector2(-d.y, d.x)
+	var length: float = float(e["length"])
+	var w: float = float(e["width"])
+	var col: Color = e["color"]
+	var t: float = float(e["t"])
+	# 光束先在 15% 内射到末端，再保持并在末段收窄淡出
+	var reach := length * clampf(p / 0.15, 0.0, 1.0)
+	var fade := 1.0 if p < 0.65 else 1.0 - (p - 0.65) / 0.35
+	var ww := w * (1.0 if p < 0.65 else fade)
+	_fill_quad(o, d, n, reach, ww * 1.25, Color(col, 0.35 * fade))
+	_fill_quad(o, d, n, reach, ww * 0.8, Color(col.lightened(0.2), 0.75 * fade))
+	_fill_quad(o, d, n, reach, ww * 0.3, Color(1, 1, 1, 0.9 * fade))
+	if not (e["frames"] as Dictionary).is_empty() and reach > 1.0:
+		var fr: Dictionary = e["frames"]
+		var regions: Array[Rect2] = fr["regions"]
+		var tile := maxf(16.0, ww * 0.9)
+		var scroll := fmod(t * 420.0, tile)
+		var count := int(reach / tile) + 1
+		for k in count:
+			var along := float(k) * tile + scroll - tile * 0.5
+			if along < 0.0 or along > reach - tile * 0.3:
+				continue
+			var idx := (_frame_at(fr, t, 14.0) + k) % regions.size()
+			draw_set_transform(o + d * along, d.angle(), Vector2.ONE)
+			draw_texture_rect_region(fr["tex"], Rect2(-tile * 0.5, -tile * 0.5, tile, tile), regions[idx], Color(1.2, 1.2, 1.2, fade))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if p >= 0.15:
+		var ip := (p - 0.15) / 0.85
+		draw_arc(o + d * length, w * (0.4 + 0.8 * ip), 0.0, TAU, 32, Color(col.lightened(0.4), 1.0 - ip), 6.0 * (1.0 - ip) + 1.0, true)
+
+
+func _fill_quad(o: Vector2, d: Vector2, n: Vector2, length: float, width: float, col: Color) -> void:
+	if length <= 0.5 or width <= 0.5:
+		return
+	var h := width * 0.5
+	_quad[0] = o + n * h
+	_quad[1] = o + d * length + n * h
+	_quad[2] = o + d * length - n * h
+	_quad[3] = o - n * h
+	draw_colored_polygon(_quad, col)
+
+
+func _draw_shards(e: Dictionary, p: float) -> void:
+	var pts: PackedVector2Array = e["points"]
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var a := 1.0 - p
+	for k in pts.size():
+		var base: Vector2 = pts[k]
+		var out := (base - c).normalized()
+		if out.length_squared() < 0.01:
+			out = Vector2(cos(float(k)), sin(float(k)))
+		var disp := out * 40.0 * p + Vector2(0, 90.0 * p * p)
+		var tang := Vector2(-out.y, out.x) * 9.0
+		var spin := float(k % 3 - 1) * p * 1.5
+		var a0 := base + disp + tang.rotated(spin)
+		var a1 := base + disp - tang.rotated(spin)
+		draw_line(a0, a1, Color(col, a), 4.0)
 
 
 func _draw_field_wave(origin: Vector2, color: Color, p: float) -> void:

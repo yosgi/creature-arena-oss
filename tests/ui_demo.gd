@@ -1,40 +1,50 @@
 extends Node2D
 
-# HUD 可视化演示：mock sim + 简易战场占位 + 脚本化点击，用于 --write-movie 截图检查。
-# 运行：godot --path . --write-movie <dir>/frame.png --fixed-fps 10 --quit-after 150 res://tests/ui_demo.tscn
-# 检查其他长宽比：命令末尾追加 -- --viewport=720x1600（或 720x1100）。Movie Maker 固定按项目窗口 360x640 录制，
-# 因此演示把 HUD 放进一个该逻辑尺寸的 Control 框，等比缩放居中进 720x1280 视口（四周留黑边）。
-# 脚本化点击经 Input.parse_input_event 注入 ScreenTouch，与真机一样会触发 emulate_mouse_from_touch，可验证不会双击。
+# HUD 可视化演示（v2）：mock sim + 真实 ArenaView + BattleHud，脚本化触摸拖拽出牌，用于 --write-movie 截图检查。
+# 运行：godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/ui_demo.tscn [-- 参数]
+# 参数（-- 之后）：--viewer=opponent 以 opponent 席位操作（视角翻转）；--viewport=720x1600 等检查其他长宽比。
+# 项目以 canvas_items 拉伸到 720×1280 逻辑画布，Movie Maker 按窗口 360×640 录制，即真机 360×640 物理像素的效果。
+# 手势经 Input.parse_input_event 注入 ScreenTouch / ScreenDrag，与真机一样会触发 emulate_mouse_from_touch，可验证不会重复出牌。
+#
+# 时间轴（秒）：0.6 轻点护盾看说明 → 1.2–2.4 拖草地到战场（全场色调预览）→ 3.0–4.6 拖绝招（先拖到射程外：区域截到射程边缘，再拖到对手）
+# → 5.2 对手绝招预警（RIVAL CHARGING）→ 6.6–7.6 护盾拖到本方单位 → 8.2–9.6 换人牌（目标条）→ 10.0–10.8 拖回手牌区取消
+# → 11.2–12.0 精灵球不足被拒（抖动）→ 12.2–13.2 断线横幅 → 13.4 结算覆盖层（双人模式）→ 14.2 点 REMATCH（WAITING FOR RIVAL）。
 
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
+const ArenaView := preload("res://scripts/view/arena_view.gd")
+const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const MockSim := preload("res://tests/ui_mock_sim.gd")
 
-const START_ELAPSED := 160.0     # 从 2:40 开始，便于看到计时器接近上限变色
-const TERRAIN_TINT := {"neutral": Color("8e9fad"), "grass": Color("819f8c"), "water": Color("6e9fb4")}
-
-# [相对秒数, 目标]：目标为按钮 id 或 "field"
-const TAPS: Array = [
-	[0.4, "swap"],      # 能量不足 → 拒绝、抖动
-	[1.2, "water"],     # 能量不足
-	[2.0, "field"],     # 战场点击应穿透到本节点
-	[2.3, "swap"],      # 成功换人，进入冷却
-	[3.0, "swap"],      # 冷却中 → 拒绝
-	[6.6, "grass"],     # 成功改草地（对手在 3.5s 设置了水域）
+# [开始, 结束, 起点, 终点, 是否松手]
+const GESTURES: Array = [
+	[0.6, 0.6, "card:shield", "card:shield", true],
+	[1.2, 2.4, "card:terrain_grass", "field:0.55,0.42", true],
+	[3.0, 4.6, "sig", "foe", true],
+	[6.6, 7.6, "card:shield", "self", true],
+	[8.2, 9.6, "card:swap", "chip0", true],
+	[10.0, 10.8, "card:terrain_water", "hand", true],
+	[11.2, 12.0, "card:terrain_water", "field:0.5,0.5", true],
+	[14.2, 14.2, "rematch", "rematch", true],
 ]
 
 var sim = null
-var frame: Control               # 逻辑尺寸的容器，HUD 铺满它
+var frame: Control
 var hud: Control
-var field_rect := Rect2()        # frame 局部坐标
+var view: Node2D
+var viewer := "player"
 var t := 0.0
-var _tap_index := 0
-var _field_taps: Array = []      # [frame 局部位置, 时间]
-var _release_queue: Array = []
+var _g_index := 0
+var _active_gesture: Array = []
+var _last_pos := Vector2.ZERO
+var _done: Dictionary = {}
 
 
 func _ready() -> void:
 	var vp_size: Vector2 = get_viewport_rect().size
 	var logical: Vector2 = _logical_size_arg(vp_size)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--viewer="):
+			viewer = arg.trim_prefix("--viewer=")
 	var k: float = minf(vp_size.x / logical.x, vp_size.y / logical.y)
 	frame = Control.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -42,12 +52,14 @@ func _ready() -> void:
 	frame.scale = Vector2(k, k)
 	frame.position = (vp_size - logical * k) * 0.5
 	add_child(frame)
+	view = ArenaView.new()
+	frame.add_child(view)
 	hud = BattleHud.new()
-	hud.layout_changed.connect(_on_layout_changed)
-	hud.command_requested.connect(_on_command_requested)
-	hud.restart_requested.connect(_on_restart_requested)
+	hud.card_play_requested.connect(_on_card_play_requested)
+	hud.restart_requested.connect(func() -> void: print("[demo t=%.1f] restart_requested" % t))
+	hud.exit_requested.connect(func() -> void: print("[demo t=%.1f] exit_requested" % t))
 	frame.add_child(hud)
-	print("[demo] logical size %s scale %.3f" % [str(logical), k])
+	print("[demo] logical size %s scale %.3f viewer %s" % [str(logical), k, viewer])
 	_new_battle()
 
 
@@ -60,109 +72,156 @@ func _logical_size_arg(fallback: Vector2) -> Vector2:
 	return fallback
 
 
+func _rival() -> String:
+	return "opponent" if viewer == "player" else "player"
+
+
 func _new_battle() -> void:
-	sim = MockSim.new({}, 7, START_ELAPSED)
-	sim.damage_taken = {"player": 14, "opponent": 9}
-	sim.opponent_script = [{"time": 3.5, "command": "terrain", "arg": "water"}]
-	sim.energy["opponent"] = 40
-	hud.setup(sim)
-	field_rect = hud.get_field_rect()
+	sim = MockSim.new(7, 120.0)
+	sim.auto_battle = true
+	sim.natural_resources = true
+	sim.damage_scale = 0.06
+	sim.clear_hand(viewer)
+	for def_id: String in ["shield", "terrain_grass", "swap", "shield"]:
+		sim.give_card(viewer, def_id)
+	sim.set_pokeballs(viewer, 5)
+	sim.grant_signature(str(sim.active[viewer]))
+	view.setup(sim, SpriteLibrary.new())
+	view.set_viewer_side(viewer)
+	hud.setup(sim, viewer)
+	hud.set_arena_view(view)
+	hud.set_result_actions("duo")
 	t = 0.0
-	_tap_index = 0
+	_g_index = 0
 
 
-func _on_layout_changed(rect: Rect2) -> void:
-	field_rect = rect
-	queue_redraw()
-
-
-func _on_command_requested(command: String, arg: String) -> void:
-	print("[demo t=%.1f] command_requested %s %s" % [t, command, arg])
-	sim.execute_command("player", command, arg)
-
-
-func _on_restart_requested() -> void:
-	print("[demo] restart_requested")
-	_new_battle()
+func _on_card_play_requested(card_id: String, target: Dictionary) -> void:
+	print("[demo t=%.1f] card_play_requested %s %s" % [t, card_id, str(target)])
+	sim.play_card(viewer, card_id, target)
 
 
 func _process(delta: float) -> void:
 	t += delta
-	for ev in _release_queue:
-		Input.parse_input_event(ev)
-	_release_queue.clear()
-	while _tap_index < TAPS.size() and t >= float(TAPS[_tap_index][0]):
-		_tap(str(TAPS[_tap_index][1]))
-		_tap_index += 1
+	_run_timeline()
+	_run_gestures()
 	sim.advance(delta)
 	for ev in sim.drain_events():
 		var e: Dictionary = ev
-		if str(e.get("type", "")) in ["command_executed", "command_rejected", "unit_swapped", "unit_fainted", "battle_ended", "terrain_changed"]:
+		if str(e.get("type", "")) in ["card_played", "card_rejected", "signature_telegraph", "signature_resolved", "battle_ended"]:
 			print("[demo t=%.1f] event %s" % [t, str(e)])
 		hud.handle_event(e)
-	queue_redraw()
+		view.handle_event(e)
 
 
-# 模拟真机触摸：ScreenTouch 经 Input 单例分发（会自动生成模拟鼠标事件）
-func _tap(target: String) -> void:
-	var local: Vector2 = field_rect.get_center() + Vector2(60, 80) if target == "field" else hud.get_button_rect(target).get_center()
-	var screen_pos: Vector2 = get_viewport().get_final_transform() * (frame.get_transform() * local)
-	var press := InputEventScreenTouch.new()
-	press.index = 0
-	press.pressed = true
-	press.position = screen_pos
-	Input.parse_input_event(press)
-	var release := InputEventScreenTouch.new()
-	release.index = 0
-	release.pressed = false
-	release.position = screen_pos
-	_release_queue.append(release)
-	print("[demo t=%.1f] tap %s at %s" % [t, target, str(local)])
+func _once(key: String, at: float, fn: Callable) -> void:
+	if t >= at and not _done.has(key):
+		_done[key] = true
+		fn.call()
 
 
-# 战场区未被 HUD 拦截的输入会到这里（视口坐标）
-func _unhandled_input(event: InputEvent) -> void:
-	var pressed := false
-	var pos := Vector2.ZERO
-	if event is InputEventScreenTouch:
-		pressed = (event as InputEventScreenTouch).pressed
-		pos = (event as InputEventScreenTouch).position
-	elif event is InputEventMouseButton:
-		pressed = (event as InputEventMouseButton).pressed
-		pos = (event as InputEventMouseButton).position
-	if pressed:
-		_field_taps.append([frame.get_transform().affine_inverse() * pos, t])
-		print("[demo t=%.1f] field received %s at %s" % [t, event.get_class(), str(pos)])
+func _run_timeline() -> void:
+	_once("rival_water", 1.8, func() -> void: sim._force_play(_rival(), "terrain_water", {}))
+	_once("rival_sig", 5.2, func() -> void: sim._force_signature(_rival()))
+	_once("more_balls", 6.2, func() -> void: sim.set_pokeballs(viewer, 4))
+	_once("give_water", 9.8, func() -> void: sim.give_card(viewer, "terrain_water"))
+	_once("no_balls", 11.0, func() -> void: sim.set_pokeballs(viewer, 0))
+	_once("banner_on", 12.2, func() -> void: hud.set_status_banner("OPPONENT DISCONNECTED 24S"))
+	_once("banner_off", 13.2, func() -> void: hud.set_status_banner(""))
+	_once("end", 13.4, func() -> void: sim.force_end(viewer, "knockout"))
 
 
-# 简易战场占位（代替画面层）：按 480x576 等比放入战场矩形，画地形底色与双方单位标记
+func _resolve(spec: String) -> Vector2:
+	var ar: Rect2 = view.get_arena_screen_rect()
+	if spec.begins_with("card:"):
+		var def_id := spec.trim_prefix("card:")
+		for c in sim.get_hand(viewer):
+			if str(c["def_id"]) == def_id:
+				return hud.get_card_rect(str(c["card_id"])).get_center()
+		return hud.get_hand_slot_rect(0).get_center()
+	if spec.begins_with("field:"):
+		var parts := spec.trim_prefix("field:").split(",")
+		return ar.position + ar.size * Vector2(float(parts[0]), float(parts[1]))
+	match spec:
+		"sig":
+			return hud.get_signature_slot_rect().get_center()
+		"foe":
+			var foe = sim.get_active_unit(_rival())
+			return view.get_unit_screen_position(foe.id) if foe != null else ar.get_center()
+		"self":
+			return view.get_unit_screen_position(str(sim.active[viewer]))
+		"chip0":
+			var chips: Array = hud.get_drop_chips("swap")
+			return (chips[0]["rect"] as Rect2).get_center() if not chips.is_empty() else ar.get_center()
+		"hand":
+			return hud.get_hand_slot_rect(2).get_center() + Vector2(0, -20)
+		"rematch":
+			return hud.get_result_button_rect("rematch").get_center()
+	return ar.get_center()
+
+
+func _to_screen(local: Vector2) -> Vector2:
+	return get_viewport().get_final_transform() * (frame.get_transform() * local)
+
+
+func _send_touch(local: Vector2, pressed: bool) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = 0
+	ev.pressed = pressed
+	ev.position = _to_screen(local)
+	Input.parse_input_event(ev)
+
+
+func _send_drag(local: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = 0
+	ev.position = _to_screen(local)
+	ev.relative = _to_screen(local) - _to_screen(_last_pos)
+	Input.parse_input_event(ev)
+	_last_pos = local
+
+
+func _run_gestures() -> void:
+	if not _active_gesture.is_empty():
+		var g: Array = _active_gesture
+		var t0: float = g[0]
+		var t1: float = g[1]
+		var from: Vector2 = g[5]
+		var k: float = clampf((t - t0) / maxf(0.01, t1 - t0), 0.0, 1.0)
+		var to := _resolve(str(g[3]))
+		var p := from.lerp(to, k * k * (3.0 - 2.0 * k))
+		if str(g[3]) == "hand":
+			# 取消：先拖进战场，再拖回手牌区
+			var mid := _resolve("field:0.4,0.7")
+			p = from.lerp(mid, clampf(k / 0.5, 0.0, 1.0)) if k < 0.5 else mid.lerp(to, clampf((k - 0.5) / 0.4, 0.0, 1.0))
+		elif str(g[2]) == "sig" and k < 0.55:
+			# 绝招：先拖到射程外（预览变红），再拖到对手身上
+			var far := _resolve("field:0.12,0.08")
+			p = from.lerp(far, clampf(k / 0.4, 0.0, 1.0))
+		elif str(g[2]) == "sig":
+			var far2 := _resolve("field:0.12,0.08")
+			p = far2.lerp(to, clampf((k - 0.55) / 0.35, 0.0, 1.0))
+		if t >= t1:
+			if bool(g[4]):
+				_send_drag(to)
+				_send_touch(to, false)
+				print("[demo t=%.1f] release %s at %s" % [t, str(g[3]), str(to)])
+			_active_gesture = []
+		else:
+			_send_drag(p)
+		return
+	if _g_index < GESTURES.size() and t >= float(GESTURES[_g_index][0]):
+		var g2: Array = (GESTURES[_g_index] as Array).duplicate()
+		_g_index += 1
+		var from2 := _resolve(str(g2[2]))
+		g2.append(from2)
+		_last_pos = from2
+		_send_touch(from2, true)
+		print("[demo t=%.1f] press %s at %s" % [t, str(g2[2]), str(from2)])
+		if float(g2[1]) <= float(g2[0]):
+			_send_touch(from2, false)
+		else:
+			_active_gesture = g2
+
+
 func _draw() -> void:
 	draw_rect(get_viewport_rect(), Color("05080b"))
-	draw_set_transform(frame.position, 0.0, frame.scale)
-	draw_rect(Rect2(Vector2.ZERO, frame.size), Color("17232f"))
-	if field_rect.size.x <= 0.0:
-		return
-	var arena_size := Vector2(480, 576)
-	var k: float = minf((field_rect.size.x - 16.0) / arena_size.x, (field_rect.size.y - 16.0) / arena_size.y)
-	var arena_rect := Rect2(field_rect.get_center() - arena_size * k * 0.5, arena_size * k)
-	var terrain_id: String = str(sim.terrain) if sim != null else "neutral"
-	var tint: Color = TERRAIN_TINT.get(terrain_id, Color("8e9fad"))
-	draw_rect(arena_rect, tint)
-	draw_rect(arena_rect, Color(1, 1, 1, 0.3), false, 2.0)
-	var font := ThemeDB.fallback_font
-	draw_string(font, arena_rect.position + Vector2(10, 26), "ARENA STUB (VIEW LAYER)", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))
-	if sim != null:
-		for side in ["player", "opponent"]:
-			var unit = sim.get_active_unit(side)
-			if unit == null:
-				continue
-			var world := Vector2(240, 470) if side == "player" else Vector2(240, 106)
-			var p: Vector2 = arena_rect.position + world * k
-			draw_circle(p, 26.0 * k, Color("f3d15c") if side == "player" else Color("ee9d5a"))
-			draw_string(font, p + Vector2(-100, 50.0 * k), str(unit.display_name), HORIZONTAL_ALIGNMENT_CENTER, 200, 20, Color.WHITE)
-	for tap in _field_taps:
-		var age: float = t - float(tap[1])
-		if age < 1.5:
-			var tp: Vector2 = tap[0]
-			draw_arc(tp, 20.0 + age * 40.0, 0.0, TAU, 32, Color(1, 1, 1, 1.0 - age / 1.5), 4.0)
-			draw_string(font, tp + Vector2(-100, -40), "FIELD TAP PASSED", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color(1, 1, 1, 1.0 - age / 1.5))
