@@ -1,6 +1,6 @@
 extends RefCounted
 
-# 房间集合：创建 / 加入 / 恢复 / 鉴权 / 限流 / 排空 / 超时清理，以及合作剧情结算凭据的取回 / 确认。
+# 房间集合：创建 / 加入 / 恢复 / 鉴权 / 限流 / 排空 / 超时清理，以及合作随机挑战（coop_pve）结算凭据的取回 / 确认。
 # 邀请令牌、恢复票据与 claim_token 的索引都以 SHA-256 摘要为键，内存与磁盘中不保存这些令牌的明文
 #（例外：claim_token 明文在其房间存续期间留在该房间内存中，只用于给本席位重连补发）。
 
@@ -15,10 +15,9 @@ const CLOSED_RETENTION_FACTOR := 2
 var config: Dictionary = {}
 var log = null
 var sim_factory: Callable
-var modes: Array[String] = ["1v1", "2v2", "coop_story"]   # 可创建的模式（核心未实现 match 参数时只有 1v1）
-var catalog = null                  # server/coop_catalog.gd；未就绪时不能创建 coop_story
+var modes: Array[String] = ["1v1", "2v2", "coop_pve"]   # 可创建的模式（核心未实现 match 参数时只有 1v1）
+var catalog = null                  # server/coop_catalog.gd；未就绪时不能创建 coop_pve（mode_unavailable）
 var results_store = null            # server/coop_results.gd
-var coop_match_builder: Callable = Callable()
 var draining: bool = false
 var drain_expires_at: float = 0.0   # 排空自动失效时刻（单调时钟）
 var rooms: Dictionary = {}          # room_id -> Room
@@ -78,19 +77,21 @@ func active_matches() -> int:
 
 
 # 返回 {status, body}；body 不含 protocol_version / ws_url（由 HTTP 层统一追加）。
-# coop：coop_story 的 {stage_id, team}（原样来自请求正文，这里校验）
+# coop：coop_pve 的 {difficulty, team}（原样来自请求正文，这里校验）
 func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary = {}) -> Dictionary:
 	if draining:
 		return _draining_err()
 	if not Room.MODES.has(mode):
-		return _err(400, "bad_request", "mode must be \"1v1\", \"2v2\" or \"coop_story\".")
+		return _err(400, "bad_request", "mode must be \"1v1\", \"2v2\" or \"coop_pve\".")
 	if not modes.has(mode) or (mode == Room.COOP and (catalog == null or not catalog.is_ready())):
 		return _err(400, "mode_unavailable", "This server does not support that mode yet.")
 	var host_team: Array = []
+	var difficulty := ""
 	if mode == Room.COOP:
-		# 只做格式 / 内容存在性校验：关卡解锁与前置资格由客户端按本机进度判定（不可信，不防作弊）
-		if not catalog.has_stage(coop.get("stage_id", null)):
-			return _err(400, "invalid_stage", "stage_id is not a known stage.")
+		# 只做格式 / 内容存在性校验：合作无资格门槛（奖励由客户端按难度与胜负在本机结算）
+		if not catalog.has_difficulty(coop.get("difficulty", null)):
+			return _err(400, "invalid_difficulty", "difficulty must be \"easy\", \"normal\" or \"hard\".")
+		difficulty = str(coop["difficulty"])
 		var checked: Dictionary = catalog.validate_team(coop.get("team", null))
 		if not bool(checked["ok"]):
 			return _err(400, "invalid_team", "team must be 3 different stage-1 family ids.")
@@ -115,15 +116,14 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 	if mode == Room.COOP:
 		room.catalog = catalog
 		room.results_store = results_store
-		room.coop_match_builder = coop_match_builder
-		room.setup_coop(str(coop["stage_id"]), host_team)
+		room.setup_coop(difficulty, host_team)
 	var creds: Dictionary = room.open_for_host(now)
 	rooms[room_id] = room
 	var invite_token: String = creds["invite_token"]
 	_invites[room.invite_digest.hex_encode()] = room_id
 	_index_ticket(str(creds["resume_ticket"]), room_id)
 	_record(_create_hist, ip, now)
-	log.info("room_created", room_id, {"ip": ip, "mode": mode, "rooms": live_count(), "load": live_load(), "stage_id": room.stage_id, "enemy_source": room.enemy_source})
+	log.info("room_created", room_id, {"ip": ip, "mode": mode, "rooms": live_count(), "load": live_load(), "difficulty": room.difficulty})
 	var body := room.seat_info(Room.HOST_SEAT)
 	body["session_token"] = creds["session_token"]
 	body["resume_ticket"] = creds["resume_ticket"]
@@ -132,7 +132,7 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 	return {"status": 201, "body": body}
 
 
-# team_v：coop_story 房间必填的 3 个 family_id（原样来自请求正文）；其他模式忽略
+# team_v：coop_pve 房间必填的 3 个 family_id（原样来自请求正文）；其他模式忽略
 func join_room(ip: String, invite_token: String, now: float, team_v: Variant = null) -> Dictionary:
 	# 加入尝试与创建共用同一个每 IP 每分钟上限（各自计数），限制对邀请令牌的穷举
 	var limit := int(config.get("max_rooms_per_ip_per_minute", 10))

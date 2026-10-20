@@ -1,38 +1,39 @@
 extends RefCounted
 
-# 单人进度服务：关卡解锁链、战斗结算（幂等）、孵蛋印记 / 蛋 / 孵化、每日挑战、合作奖励结算、图鉴三态、编队限制、
-# 存档导出 / 导入。存储细节见 save_store.gd；孵蛋规则见 egg_rules.gd；每日挑战见 daily_rules.gd；
-# 内容见 content_index.gd 与 data/npc_stages.json、data/egg_pools.json。
+# 单人进度服务：随机 AI 挑战（三档难度、对局签发 / 恢复 / 放弃 / 结算，幂等）、孵蛋印记 / 品质分 / 蛋 / 孵化、
+# 合作奖励结算、图鉴三态、编队限制、存档导出 / 导入。存储细节见 save_store.gd；孵蛋规则见 egg_rules.gd；
+# 随机对手见 pve_rules.gd（data/pve_encounters.json）；内容见 content_index.gd（roster + data/egg_pools.json）。
 #
-# 对外接口（app_main / 单人中心 / solo_session / 房间客户端使用）：
-#   load_progress() -> {ok, notices}
-#   begin_stage(id) -> {ok, error, battle_id, stage_id, kind, opponent_team, profile, tactics_enabled, player_team, power, terrain}
-#     id 为剧情关卡 id（stage_01…）或当天的每日挑战奖励源 id（daily:<UTC 日期>:<slot>）
-#   bind_battle(battle_id, sim) -> bool            —— solo_session 构造本地 BattleSim 后登记（每个 battle_id 只能登记一次）
-#   settle(id, battle_id, sim) -> {ok, rewards, already_settled, first_clear, mark_gained, egg_marks, egg, source_id, error, retryable}
-#   retry_save() / has_unsettled()                  —— 写入失败后重试（已核验的胜利，不需要再传 sim）
-#   take_unshown_rewards() -> [{source_id, kind, stage_id, date, slot, egg}] —— 已写入但尚未展示的印记 / 蛋奖励；取走即确认
-#   孵蛋：egg_summary / bag / incubator / start_incubation(egg_id) / hatch_egg(egg_id) / pity_remaining / next_challenge
-#   每日：daily_unlocked / daily_date / daily_reset_unix / daily_challenges
+# 对外接口（docs/v6_contract.md 第 5 节；app_main / 单人中心 / solo_session / 房间客户端使用）：
+#   load_progress() -> {ok, notices}；poll(delta)
+#   can_play_pve() -> bool；pve_difficulties() -> Array[String]；quality_of(difficulty) -> int
+#   pending_win_quality() -> Array；egg_odds(quality_sum) -> {common, uncommon, rare}；next_egg_odds(difficulty) -> {common, uncommon, rare}
+#   active_run() -> {} | {run_id, difficulty, template_id, started_at_utc, encounter, seq, seed}
+#   begin_pve(difficulty) -> {ok, error, run_id, battle_id, difficulty, seed, encounter, player_team, resumed}
+#   abandon_pve() -> {ok, error}
+#   bind_battle(run_id, sim) -> bool            —— solo_session 构造本地 BattleSim 后登记
+#   settle_pve(run_id, sim) -> {ok, error, retryable, won, already, mark_gained, egg_marks, pending_quality, quality, egg, source_id}
+#   retry_save() / retry_unsettled() / has_unsettled() —— 写入失败后重试（已核验的结局，不需要再传 sim）
+#   take_unshown_rewards() -> [{source_id, kind: "pve" | "coop", difficulty, quality, mark_gained, egg}]
+#   pve_stats() -> {difficulty: {wins, losses, abandons}}
+#   孵蛋：egg_summary / bag / incubator / start_incubation(egg_id) / hatch_egg(egg_id) / pity_remaining
 #   合作（房间客户端调用，HTTP 由房间客户端发起）：
-#     coop_eligible(stage_id) -> {ok, reason, first_clear}   —— ready 时上报 eligible（按本机进度）
-#     remember_coop_claim({room_id, stage_id, battle_id?, seat, claim_token}) —— 收到 start 的 claim_token 后立即保存
-#     settle_coop(coop_result) -> {ok, rewards, error, …}    —— 收到 / 取回 coop_result 后结算（幂等：player_id + battle_id）
-#     pending_coop_claims() -> [{claim_token, room_id, stage_id, battle_id, seat, settled}] —— 启动时补领 / 补 ack
-#     ack_coop_claim(claim_token)                            —— 服务端 /api/coop/ack 成功（或凭据已失效）后删除本地凭据
-#   提示：pending_tips() / ack_tip(id)（老档规则变化说明、孵化器提示）
-#   record_seen(form_ids) / stage_state / stage_info / dex_state / dex_entries / team_choices / get_team / set_team
-#   unlock_source(family) -> "starter" | "egg" | "" / family_tier(family)
+#     remember_coop_claim({room_id, battle_id, seat, difficulty, claim_token}) —— 收到 start 的 claim_token 后立即保存
+#     settle_coop(coop_result + claim_token) -> {ok, error, retryable, won, already, mark_gained, egg_marks, pending_quality, quality, egg, source_id, reason, …}
+#     pending_coop_claims() / ack_coop_claim(claim_token)
+#   提示：pending_tips() / ack_tip(id)（规则变化说明、孵化器提示、AI 挑战改为难度随机）
+#   record_seen(form_ids) / dex_state / dex_entries / team_choices / get_team / set_team / unlock_source / family_tier
 #   update_settings(settings) / export_text / preview_import / confirm_import / cancel_import
 # 结算规则：
-# - 单人 battle_id 只由 begin_stage 签发（内存），且必须与 bind_battle 登记的本地战斗核心实例绑定；
-#   settle 直接读该实例的 is_over / winner_team（winner），UI 无法凭参数伪造胜利或凭空发放奖励。刷新后旧 battle_id 失效。
-# - 孵蛋印记只按奖励源计一次：剧情 stage:<id>:first_clear（单人与合作共用同一玩家的首通记录）、每日 daily:<日期>:<slot>；
-#   第三枚印记在同一事务中扣 3、抽蛋、计数、更新保底并记录源（egg_rules.award_source）。已首通的关卡（含 v1 老档）不再计印记。
-# - 写入时在最新存档上重新核对前置关卡；存档已被其他标签替换（导入了别的谱系）→ 放弃本局结果（save_replaced，提示刷新）。
+# - 单人对局由 begin_pve 签发并先写盘（active_run + pve_run_seq）；run_id 与本地战斗核心实例绑定（bind_battle），
+#   settle_pve 直接读该实例的 is_over / winner_team，UI 无法凭参数伪造胜利。刷新后 begin_pve 同难度恢复同一场（同种子 / 敌队）。
+# - 幂等：只有存档里的 active_run.run_id 能结算；结算事务内清空 active_run、把 pve_settled_seq 设为该 seq；
+#   seq <= pve_settled_seq 的对局永不再发奖。合作以 coop:<battle_id> 为奖励源，pending_coop_results[].settled + 服务端 ack 为准，
+#   rewarded_run_ids 兜底。
 # - 顺序：在副本上记录结果（含待展示奖励）→ 写主存档 → 读回校验 → 写备份 → 才返回结果（UI 只在此后展示印记 / 蛋）。
-# - 可重试的写入失败：记入待重试列表（同一 battle_id 重试，不会重复发放）；不可重试的错误（RETRYABLE_ERRORS 之外）不提示重试。
-# 时间：存储一律 UTC；孵化剩余时间与每日换日按 now_floor = max(本机时间, 存档时间下限)，本机时间回拨不会让已孵好的蛋
+# - 可重试的写入失败：记入待重试列表（同一 run_id 重试只发一次）；租约模式下暂时失去写者身份（other_tab_active）也保留待重试，
+#   重新成为写者时自动补结算。
+# 时间：存储一律 UTC；孵化剩余时间按 now_floor = max(本机时间, 存档时间下限)，本机时间回拨不会让已孵好的蛋
 # 变回未完成；异常前跳只记录（time_anomalies），不删除蛋、不扣奖励。纯离线单人依赖设备时间，不当作可信资产。
 
 const SaveStore := preload("res://scripts/progress/save_store.gd")
@@ -42,35 +43,36 @@ const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const WriterLock := preload("res://scripts/progress/writer_lock.gd")
 const EggRules := preload("res://scripts/progress/egg_rules.gd")
-const DailyRules := preload("res://scripts/progress/daily_rules.gd")
+# 随机对手生成（docs/v6_contract.md 第 2 节）：运行时加载，脚本缺失 / 未就绪时 begin_pve 返回 no_encounter（测试可注入替身）
+const PVE_RULES_PATH := "res://scripts/progress/pve_rules.gd"
 
 signal changed()
 signal notice(kind: String)
 
-const MAX_PENDING_BATTLES := 32
 const DEX_UNSEEN := "unseen"
 const DEX_SEEN := "seen"
 const DEX_UNLOCKED := "unlocked"
-const STAGE_LOCKED := "locked"
-const STAGE_AVAILABLE := "available"
-const STAGE_CLEARED := "cleared"
-const KIND_STAGE := "stage"
-const KIND_DAILY := "daily"
+const KIND_PVE := EggRules.KIND_PVE
+const KIND_COOP := EggRules.KIND_COOP
+const MAX_SETTLED_MEMO := 64
 
-# 结算 / 编队错误码（UI：progress.save.error.<code> 或 progress.team.error.<code>）
-const ERR_STAGE_LOCKED := "stage_locked"
-const ERR_UNKNOWN_STAGE := "unknown_stage"
+# 对局 / 结算 / 编队错误码（UI：progress.save.error.<code> 或 progress.team.error.<code>）
+const ERR_BAD_DIFFICULTY := "bad_difficulty"
+const ERR_NO_ENCOUNTER := "no_encounter"
+const ERR_SAVE_FAILED := "save_failed"
 const ERR_UNKNOWN_BATTLE := "unknown_battle"
 const ERR_NOT_VERIFIED := "not_verified"
+const ERR_NOT_FINISHED := "not_finished"
+const ERR_RUN_CLOSED := "run_closed"          # 这一场已被放弃 / 已由其他页面结束或替换（不可重试）
 const ERR_NOT_WON := "not_won"
+const ERR_NOT_REWARDABLE := "not_rewardable"  # 合作：A 队赢但本席位不是正常打完 / 服务端判定不发奖
 const ERR_BAD_REQUEST := "bad_request"
-const ERR_DAILY_LOCKED := "daily_locked"
-const ERR_DAILY_EXPIRED := "daily_expired"
-const ERR_NOT_ELIGIBLE := "not_eligible"
-const SETTLE_ERRORS: Array[String] = [ERR_STAGE_LOCKED, ERR_UNKNOWN_STAGE, ERR_UNKNOWN_BATTLE, ERR_NOT_VERIFIED, ERR_NOT_WON, ERR_BAD_REQUEST, ERR_DAILY_LOCKED, ERR_DAILY_EXPIRED, ERR_NOT_ELIGIBLE]
+const SETTLE_ERRORS: Array[String] = [ERR_BAD_DIFFICULTY, ERR_NO_ENCOUNTER, ERR_SAVE_FAILED, ERR_UNKNOWN_BATTLE, ERR_NOT_VERIFIED, ERR_NOT_FINISHED, ERR_RUN_CLOSED, ERR_NOT_WON, ERR_NOT_REWARDABLE, ERR_BAD_REQUEST]
 const TEAM_ERRORS: Array[String] = ["team_size", "unknown_family", "duplicate", "locked"]
 # 可以"稍后重试"的写入错误
 const RETRYABLE_ERRORS: Array[String] = ["unavailable", "write_failed", "quota_exceeded", "verify_failed", "backup_failed", "write_conflict"]
+# 合作结果中视为"正常打完"的席位结束原因
+const COOP_REWARD_REASONS: Array[String] = ["knockout", "time_limit"]
 # 单写者状态提示（progress.notice.<kind>）
 const NOTICE_OTHER_TAB := "other_tab_active"
 const NOTICE_NO_PROTECTION := "no_tab_protection"
@@ -82,19 +84,27 @@ const FORWARD_JUMP_TOLERANCE_SEC := 600
 # 时间下限持久化：至少间隔这么久（或有蛋刚到时间）才单独写一次
 const FLOOR_PERSIST_SEC := 300
 # 本机时间比存档下限落后超过此值：视为时钟已被纠正（之前曾误设到未来），写者把孵化计时整体平移后以本机时间为准，
-# 避免下限停在未来、孵化与每日换日长时间冻结
+# 避免下限停在未来、孵化长时间冻结
 const CLOCK_REBASE_SEC := 86400
 const REBASE_RETRY_MS := 30000
 
 var content = null
 var store = null
 var notices: Array[String] = []        # 待 UI 展示的提示（kind），展示后 clear_notices()
-var _pending: Dictionary = {}          # battle_id -> {stage_id, sim: WeakRef 或 null}：本标签已开战、尚未成功结算
-var _pending_order: Array = []
-var _unsettled: Dictionary = {}        # battle_id -> stage_id：已核验的玩家胜利，写入失败，等待重试
+var _pending: Dictionary = {}          # run_id -> {difficulty, sim: WeakRef 或 null}：本标签已签发 / 恢复、尚未成功结算
+var _unsettled: Dictionary = {}        # run_id -> {won, difficulty}：已核验的结局，写入失败，等待重试
+var _settled_memo: Dictionary = {}     # run_id -> 本次运行内已成功结算的结果（重复调用 settle_pve 返回 already）
+var _settled_order: Array = []
+var _coop_attempted: Dictionary = {}   # battle_id -> true：合作结算写入失败过（重试时识别本标签未确认的写入）
 var _seen_backlog: Array = []          # 写入失败时暂存的"已遇见"，随下一次成功写入落盘
 # bind_battle 只接受这些脚本的实例（默认只有本地战斗核心 battle_sim.gd；测试替身需显式加入）
 var accepted_sim_scripts: Array = [BattleSim]
+# 随机对手：pve_rules 为脚本（静态接口 run_seed / pick / load_data），pve_data 为 load_data 的 data；测试可直接注入
+var pve_rules = null
+var pve_data: Dictionary = {}
+var _pve_rules_tried := false
+var _pve_data_tried := false
+var _encounter_cache: Dictionary = {}  # "run_id:template_id" -> encounter
 # 单写者锁（writer_lock.gd 或测试替身：start() / state() / is_soft()）；lock_state 为最近一次轮询结果
 var lock = null
 var lock_state := "writer"
@@ -174,26 +184,31 @@ func is_waiting_for_other_tab() -> bool:
 	return lock_state == WriterLock.WAITING
 
 
-# 只有写者能挑战关卡（非写者打完也无法结算）
-func can_play_stages() -> bool:
-	return is_writer()
+# 只有写者能开始随机挑战（非写者打完也无法结算），且存档必须可写
+func can_play_pve() -> bool:
+	return is_writer() and can_save()
 
 
 func can_import() -> bool:
 	return is_writer() and can_save()
 
 
-func load_progress() -> Dictionary:
+# keep_battles：重新成为写者时保留本标签已签发 / 待重试的对局（P-7：租约短暂丢失后仍能结算与重试）
+func load_progress(keep_battles: bool = false) -> Dictionary:
 	# 重新加载存档：内存里的时间下限以新存档为准（避免旧标签停在未来的下限把已平移的计时再推一次）
 	_mem_floor = -1
 	_mem_floor_ms = 0
 	_seen_saved_floor = -1
 	_last_wall = -1
 	_last_ticks = -1
-	_pending.clear()
-	_pending_order.clear()
-	_unsettled.clear()
-	_seen_backlog.clear()
+	if not keep_battles:
+		_pending.clear()
+		_unsettled.clear()
+		_coop_attempted.clear()
+		_settled_memo.clear()
+		_settled_order.clear()
+		_seen_backlog.clear()
+	_encounter_cache.clear()
 	_readonly_timer = 0.0
 	if lock != null:
 		lock.start()
@@ -214,7 +229,7 @@ func load_progress() -> Dictionary:
 	return res
 
 
-# 每帧（或定时）调用：轮询单写者锁。成为写者时重新加载存档（另一页的最新进度）再允许写；
+# 每帧（或定时）调用：轮询单写者锁。成为写者时重新加载存档（另一页的最新进度）再允许写，并补结算本标签待重试的对局；
 # 非写者每隔几秒只读刷新一次，界面跟上写者页面的进度。写者顺带维护时间下限。返回状态是否变化。
 func poll(delta: float = 0.0) -> bool:
 	if lock == null:
@@ -225,7 +240,9 @@ func poll(delta: float = 0.0) -> bool:
 		lock_state = st
 		store.exclusive_writer = is_writer() and not is_soft_protection()
 		if is_writer() and not was_writer:
-			load_progress()
+			load_progress(true)
+			if not _unsettled.is_empty():
+				retry_unsettled()
 		else:
 			notices.erase(NOTICE_OTHER_TAB)
 			if lock_state == WriterLock.WAITING:
@@ -336,11 +353,11 @@ func _commit(mutator: Callable, allow_merge: bool = true, abort_on_replace: bool
 	return res
 
 
-# 失败后重试：先重试待结算的战斗，再写一次当前状态
+# 失败后重试：先重试待结算的对局，再写一次当前状态
 func retry_save() -> Dictionary:
 	var results := retry_unsettled()
 	for r in results:
-		if not bool((r as Dictionary)["ok"]):
+		if not bool((r as Dictionary)["ok"]) and bool((r as Dictionary).get("retryable", false)):
 			return {"ok": false, "error": str((r as Dictionary)["error"])}
 	var res := _commit(Callable())
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
@@ -447,7 +464,7 @@ func _note_anomaly(kind: String, delta_sec: int, at_unix: int) -> void:
 		_anomaly_backlog.pop_front()
 
 
-# 孵化与每日换日使用的"现在"：max(本机时间, 存档时间下限, 本次运行见过的最大时间)
+# 孵化使用的"现在"：max(本机时间, 存档时间下限, 本次运行见过的最大时间)
 func now_floor() -> int:
 	return _observed_floor()
 
@@ -482,102 +499,249 @@ func _maintain_floor() -> void:
 			_anomaly_backlog.erase(a)
 
 
-# ---------------------------------------------------------------- 关卡
+# ---------------------------------------------------------------- 随机 AI 挑战：难度与概率
 
-func stage_ids() -> Array[String]:
-	return content.stage_ids()
-
-
-func is_stage_cleared(stage_id: String) -> bool:
-	return (store.data.get("stage_clears", {}) as Dictionary).has(stage_id)
+func pve_difficulties() -> Array[String]:
+	return EggRules.DIFFICULTIES.duplicate()
 
 
-func missing_requires(stage_id: String) -> Array:
-	var out: Array = []
-	for req in content.stage_requires(stage_id):
-		if not is_stage_cleared(str(req)):
-			out.append(str(req))
+func quality_of(difficulty: String) -> int:
+	return EggRules.quality_of(difficulty)
+
+
+# 已计入当前 0/3 进度的各场品质分（长度 = egg_marks）
+func pending_win_quality() -> Array:
+	return EggRules.pending_quality_of(store.data).duplicate()
+
+
+# 三场品质分之和对应的稀有度概率（来自 data/egg_pools.json quality_weights；不含保底 / 空池循环）
+func egg_odds(quality_sum: int) -> Dictionary:
+	return EggRules.odds_for(content, quality_sum)
+
+
+# 若下一场以该难度获胜：凑满 3 场时的概率；不足 3 场时按"剩余场次都以该难度获胜"估算
+func next_egg_odds(difficulty: String) -> Dictionary:
+	var pending: Array = pending_win_quality()
+	var left: int = maxi(1, EggRules.MARKS_PER_EGG - pending.size())
+	return egg_odds(EggRules.quality_sum(pending) + quality_of(difficulty) * left)
+
+
+func pve_stats() -> Dictionary:
+	var out := {}
+	var stats: Variant = store.data.get("pve_stats", {})
+	for d in EggRules.DIFFICULTIES:
+		var e: Variant = (stats as Dictionary).get(d, {}) if stats is Dictionary else {}
+		out[d] = {
+			"wins": int((e as Dictionary).get("wins", 0)) if e is Dictionary else 0,
+			"losses": int((e as Dictionary).get("losses", 0)) if e is Dictionary else 0,
+			"abandons": int((e as Dictionary).get("abandons", 0)) if e is Dictionary else 0,
+		}
 	return out
 
 
-func stage_state(stage_id: String) -> String:
-	if not content.has_stage(stage_id):
-		return STAGE_LOCKED
-	if is_stage_cleared(stage_id):
-		return STAGE_CLEARED
-	return STAGE_AVAILABLE if missing_requires(stage_id).is_empty() else STAGE_LOCKED
+# ---------------------------------------------------------------- 随机 AI 挑战：对手生成（PveRules）
+
+func _rules():
+	if pve_rules == null and not _pve_rules_tried:
+		_pve_rules_tried = true
+		if ResourceLoader.exists(PVE_RULES_PATH):
+			pve_rules = load(PVE_RULES_PATH)
+	return pve_rules
 
 
-func is_source_claimed(source_id: String) -> bool:
-	return (store.data.get("claimed_egg_sources", []) as Array).has(source_id)
+func _encounters() -> Dictionary:
+	if pve_data.is_empty() and not _pve_data_tried:
+		_pve_data_tried = true
+		var r = _rules()
+		if r != null:
+			var res: Variant = r.load_data()
+			if res is Dictionary and bool((res as Dictionary).get("ok", false)) and (res as Dictionary).get("data") is Dictionary:
+				pve_data = (res as Dictionary)["data"]
+	return pve_data
 
 
-# 剧情首通奖励（孵蛋印记）是否已不可再得：已首通（含 v1 老档的首通）或该源已领取
-func is_reward_claimed(stage_id: String) -> bool:
-	return is_stage_cleared(stage_id) or is_source_claimed(ContentIndex.reward_id(stage_id))
+# 对局种子：SHA-256("pve:<player_id>:<seq>")（PveRules.run_seed）；与存档里的 seed 文本相同，但不依赖 JSON 数字精度
+func _run_seed(player_id: String, seq: int) -> int:
+	var r = _rules()
+	return int(r.run_seed(player_id, seq)) if r != null else 0
 
 
-func stage_info(stage_id: String) -> Dictionary:
-	var sd: Dictionary = content.stage(stage_id)
-	return {
-		"id": stage_id,
-		"name_key": str(sd.get("name_key", "")),
-		"npc_name_key": str(sd.get("npc_name_key", "")),
-		"team": content.stage_team(stage_id),
-		"power": content.stage_power(stage_id),
-		"profile": content.stage_profile(stage_id),
-		"state": stage_state(stage_id),
-		"missing_requires": missing_requires(stage_id),
-		"reward_families": [],                       # v5 起首通不再直接解锁（保留键供旧界面兼容）
-		"reward_claimed": is_reward_claimed(stage_id),
-		"egg_mark": content.stage_egg_marks(stage_id),  # 首通给的孵蛋印记数（1）
-		"counts_for_mark": not is_reward_claimed(stage_id),
-		"source_id": ContentIndex.reward_id(stage_id),
-	}
+# 存档里的种子文本（签发时写入）；缺失 / 损坏时按 player_id + seq 重新推导（同一公式，结果相同）
+func _seed_of(run: Dictionary) -> int:
+	var t: String = str(run.get("seed", ""))
+	if t != "" and t.is_valid_int():
+		return int(t)
+	return _run_seed(str(store.data.get("player_id", "")), int(run.get("seq", 0)))
 
 
-# 开战：签发 battle_id（128 位随机 hex），返回对手队伍与战术画像。id 可为剧情关卡或当天的每日挑战
-func begin_stage(stage_id: String) -> Dictionary:
+# 按 active_run 重建本场对手（PveRules.pick 是确定性的）：依次以 ""、各同难度模板为 avoid 重抽，直到模板与签发时一致；
+# 内容更新导致原模板不存在时，回落为不避开任何模板的抽取（只在内容版本变化时发生）
+func _encounter_for(run: Dictionary) -> Dictionary:
+	var r = _rules()
+	var pdata := _encounters()
+	if r == null or pdata.is_empty():
+		return {}
+	var rid: String = str(run.get("run_id", ""))
+	var want: String = str(run.get("template_id", ""))
+	var key := "%s:%s" % [rid, want]
+	if _encounter_cache.has(key):
+		return (_encounter_cache[key] as Dictionary).duplicate(true)
+	var d: String = str(run.get("difficulty", ""))
+	var seed_value: int = _seed_of(run)
+	var avoid_list: Array = [""]
+	var templates: Variant = pdata.get("templates", [])
+	if templates is Array:
+		for t in templates:
+			if t is Dictionary and str((t as Dictionary).get("difficulty", "")) == d:
+				avoid_list.append(str((t as Dictionary).get("id", "")))
+	var found: Dictionary = {}
+	for avoid in avoid_list:
+		var enc: Variant = r.pick(pdata, d, "solo", seed_value, str(avoid))
+		if enc is Dictionary and not (enc as Dictionary).is_empty():
+			if found.is_empty():
+				found = enc
+			if want == "" or str((enc as Dictionary).get("template_id", "")) == want:
+				found = enc
+				break
+	_encounter_cache[key] = found.duplicate(true)
+	return found.duplicate(true)
+
+
+# ---------------------------------------------------------------- 随机 AI 挑战：签发 / 恢复 / 放弃
+
+func _active_run_raw() -> Dictionary:
+	var v: Variant = store.data.get("active_run", null)
+	return v if v is Dictionary else {}
+
+
+# 进行中的单人对局（刷新后仍在）：空或 {run_id, difficulty, template_id, started_at_utc, encounter, seq, seed}
+func active_run() -> Dictionary:
+	var run := _active_run_raw()
+	if run.is_empty():
+		return {}
+	return {"run_id": str(run["run_id"]), "difficulty": str(run["difficulty"]), "template_id": str(run["template_id"]),
+		"started_at_utc": str(run["started_at_utc"]), "encounter": _encounter_for(run), "seq": int(run["seq"]), "seed": _seed_of(run)}
+
+
+func _begin_result(run: Dictionary, encounter: Dictionary, resumed: bool) -> Dictionary:
+	var rid: String = str(run["run_id"])
+	return {"ok": true, "error": "", "run_id": rid, "battle_id": rid, "difficulty": str(run["difficulty"]), "seed": _seed_of(run),
+		"encounter": encounter, "player_team": get_team(), "resumed": resumed}
+
+
+# 登记本标签可结算的对局（恢复时清掉旧的实例绑定：同一场可用新的战斗核心重新开打）
+func _register(run: Dictionary) -> void:
+	_pending[str(run["run_id"])] = {"difficulty": str(run["difficulty"]), "sim": null}
+
+
+# 在存档副本上把进行中的对局记为放弃（不发奖）
+static func _abandon_in(doc: Dictionary) -> void:
+	var ar: Variant = doc.get("active_run", null)
+	if not ar is Dictionary:
+		return
+	var run: Dictionary = ar
+	doc["pve_settled_seq"] = maxi(int(doc.get("pve_settled_seq", 0)), int(run.get("seq", 0)))
+	doc["active_run"] = null
+	_bump_stat(doc, str(run.get("difficulty", "")), "abandons")
+
+
+static func _bump_stat(doc: Dictionary, difficulty: String, field: String) -> void:
+	if not EggRules.is_difficulty(difficulty):
+		return
+	if not doc.get("pve_stats") is Dictionary:
+		doc["pve_stats"] = {}
+	var stats: Dictionary = doc["pve_stats"]
+	if not stats.get(difficulty) is Dictionary:
+		stats[difficulty] = {"wins": 0, "losses": 0, "abandons": 0}
+	var e: Dictionary = stats[difficulty]
+	e[field] = int(e.get(field, 0)) + 1
+
+
+# 开始（或恢复）一场随机挑战。同难度已有进行中的一场 → 原样返回（resumed）；其他难度的 → 记为放弃后签发新的。
+# 新签发：seq = pve_run_seq + 1、run_id 随机、seed = PveRules.run_seed(player_id, seq)、避开该难度上一场模板；先写盘再返回。
+func begin_pve(difficulty: String) -> Dictionary:
+	var fail := func(code: String) -> Dictionary:
+		return {"ok": false, "error": code, "run_id": "", "battle_id": "", "difficulty": difficulty, "seed": 0, "encounter": {}, "player_team": get_team(), "resumed": false}
+	if not is_writer():
+		return fail.call(SaveStore.ERR_OTHER_TAB)
+	if not EggRules.is_difficulty(difficulty):
+		return fail.call(ERR_BAD_DIFFICULTY)
+	var r = _rules()
+	var pdata := _encounters()
+	if r == null or pdata.is_empty():
+		return fail.call(ERR_NO_ENCOUNTER)
+	var cur := _active_run_raw()
+	if not cur.is_empty() and str(cur["difficulty"]) == difficulty:
+		var enc := _encounter_for(cur)
+		if not enc.is_empty():
+			_register(cur)
+			return _begin_result(cur, enc, true)
+	var new_run_id: String = store.new_id()
+	var started: String = EggRules.iso_utc(now_floor())
+	var mutate := func(doc: Dictionary) -> Dictionary:
+		var ar: Variant = doc.get("active_run", null)
+		if ar is Dictionary and str((ar as Dictionary).get("difficulty", "")) == difficulty and not _encounter_for(ar).is_empty():
+			# 合并进来的同难度对局（另一页刚签发）：恢复它
+			return {"skip_write": true, "run": (ar as Dictionary).duplicate(true), "resumed": true}
+		_abandon_in(doc)
+		var seq: int = int(doc.get("pve_run_seq", 0)) + 1
+		var pid: String = str(doc.get("player_id", ""))
+		var seed_value: int = int(r.run_seed(pid, seq))
+		var last: Dictionary = doc["last_template"]
+		var enc: Variant = r.pick(pdata, difficulty, "solo", seed_value, str(last.get(difficulty, "")))
+		if not enc is Dictionary or (enc as Dictionary).is_empty():
+			return {"abort": ERR_NO_ENCOUNTER}
+		var tid: String = str((enc as Dictionary).get("template_id", ""))
+		var run := {"run_id": new_run_id, "seq": seq, "difficulty": difficulty, "seed": str(seed_value), "template_id": tid, "started_at_utc": started}
+		doc["active_run"] = run
+		doc["pve_run_seq"] = seq
+		if EggRules.is_safe_id(tid):
+			last[difficulty] = tid
+		return {"run": run.duplicate(true), "resumed": false, "encounter": (enc as Dictionary).duplicate(true)}
+	var res := _commit(mutate, true, true)
+	if not bool(res["ok"]):
+		var code: String = str(res["error"])
+		if code == SaveStore.ERR_OTHER_TAB or code == ERR_NO_ENCOUNTER:
+			return fail.call(code)
+		var out: Dictionary = fail.call(ERR_SAVE_FAILED)
+		out["save_error"] = code
+		out["retryable"] = is_retryable(code)
+		return out
+	var rr: Dictionary = res["result"]
+	var run_out: Dictionary = rr["run"]
+	var enc_out: Dictionary = rr["encounter"] if rr.has("encounter") else _encounter_for(run_out)
+	_encounter_cache["%s:%s" % [str(run_out["run_id"]), str(run_out["template_id"])]] = enc_out.duplicate(true)
+	# 换难度时被放弃的旧对局不能再结算
+	for rid in _pending.keys():
+		if str(rid) != str(run_out["run_id"]) and not _unsettled.has(rid):
+			_pending.erase(rid)
+	_register(run_out)
+	return _begin_result(run_out, enc_out, bool(rr.get("resumed", false)))
+
+
+# 放弃进行中的一场（不发奖；abandons +1）
+func abandon_pve() -> Dictionary:
 	if not is_writer():
 		return {"ok": false, "error": SaveStore.ERR_OTHER_TAB}
-	var spec := _battle_spec(stage_id)
-	if not bool(spec["ok"]):
-		return spec
-	var bid: String = store.new_id()
-	_pending[bid] = {"stage_id": stage_id, "sim": null}
-	_pending_order.append(bid)
-	while _pending_order.size() > MAX_PENDING_BATTLES:
-		var old: String = str(_pending_order.pop_front())
-		if not _unsettled.has(old):
-			_pending.erase(old)
-	spec["battle_id"] = bid
-	spec["player_team"] = get_team()
-	return spec
+	var rid: String = str(_active_run_raw().get("run_id", ""))
+	var res := _commit(func(doc: Dictionary) -> Dictionary:
+		if not doc.get("active_run", null) is Dictionary:
+			return {"skip_write": true}
+		_abandon_in(doc)
+		return {})
+	if bool(res["ok"]) and rid != "":
+		_pending.erase(rid)
+		_unsettled.erase(rid)
+	return {"ok": bool(res["ok"]), "error": str(res["error"])}
 
 
-func _battle_spec(stage_id: String) -> Dictionary:
-	var parsed: Dictionary = EggRules.parse_source(stage_id)
-	if str(parsed["kind"]) == KIND_DAILY:
-		if not daily_unlocked():
-			return {"ok": false, "error": ERR_DAILY_LOCKED}
-		var ch: Dictionary = daily_challenge(stage_id)
-		if ch.is_empty():
-			return {"ok": false, "error": ERR_DAILY_EXPIRED}
-		return {"ok": true, "error": "", "stage_id": stage_id, "kind": KIND_DAILY, "opponent_team": (ch["team"] as Array).duplicate(),
-			"profile": str(ch["tactics_profile"]), "tactics_enabled": bool(ch["tactics_enabled"]), "power": int(ch["power"]), "terrain": str(ch["terrain"])}
-	if not content.has_stage(stage_id):
-		return {"ok": false, "error": ERR_UNKNOWN_STAGE}
-	if stage_state(stage_id) == STAGE_LOCKED:
-		return {"ok": false, "error": ERR_STAGE_LOCKED}
-	return {"ok": true, "error": "", "stage_id": stage_id, "kind": KIND_STAGE, "opponent_team": content.stage_team(stage_id),
-		"profile": content.stage_profile(stage_id), "tactics_enabled": content.stage_tactics_enabled(stage_id), "power": content.stage_power(stage_id), "terrain": ""}
+# ---------------------------------------------------------------- 随机 AI 挑战：结算
 
-
-# 登记本局的本地战斗核心实例（只能登记一次）；settle 只认这个实例的结局
-func bind_battle(battle_id: String, sim: Object) -> bool:
-	if not _pending.has(battle_id) or sim == null or not accepted_sim_scripts.has(sim.get_script()):
+# 登记本局的本地战斗核心实例（每次签发 / 恢复只能登记一次）；settle_pve 只认这个实例的结局
+func bind_battle(run_id: String, sim: Object) -> bool:
+	if not _pending.has(run_id) or sim == null or not accepted_sim_scripts.has(sim.get_script()):
 		return false
-	var entry: Dictionary = _pending[battle_id]
+	var entry: Dictionary = _pending[run_id]
 	if entry["sim"] != null:
 		return false
 	entry["sim"] = weakref(sim)
@@ -593,137 +757,135 @@ static func is_player_win(sim: Object) -> bool:
 	return "winner" in sim and str(sim.get("winner")) == "player"
 
 
-func settle(stage_id: String, battle_id: String, sim: Object) -> Dictionary:
-	var out := _settle_result(stage_id, battle_id)
-	if stage_id == "" or battle_id == "":
+func _settle_result(run_id: String, difficulty: String) -> Dictionary:
+	return {"ok": false, "error": "", "retryable": false, "won": false, "already": false, "mark_gained": false, "egg_marks": egg_marks(),
+		"pending_quality": pending_win_quality(), "quality": quality_of(difficulty) if EggRules.is_difficulty(difficulty) else 0, "egg": {},
+		"source_id": EggRules.pve_source(run_id) if run_id != "" else "", "kind": KIND_PVE, "difficulty": difficulty, "run_id": run_id, "battle_id": run_id,
+		"already_settled": false, "rewards": []}
+
+
+# 结算一场随机挑战：胜负以 bind_battle 登记的本地战斗核心为准；失败也清空 active_run（losses +1）。
+# 写盘失败 retryable: true，保留待重试（retry_unsettled / retry_save），重试只发一次。
+func settle_pve(run_id: String, sim: Object) -> Dictionary:
+	var diff: String = str((_pending.get(run_id, {}) as Dictionary).get("difficulty", "")) if _pending.get(run_id, null) is Dictionary else ""
+	var out := _settle_result(run_id, diff)
+	if run_id == "":
 		out["error"] = ERR_BAD_REQUEST
 		return out
-	if (store.data.get("settled_battles", []) as Array).has(battle_id):
-		_pending.erase(battle_id)
-		_unsettled.erase(battle_id)
-		out["ok"] = true
-		out["already_settled"] = true
-		return out
-	var entry: Variant = _pending.get(battle_id, null)
-	if not entry is Dictionary or str((entry as Dictionary)["stage_id"]) != stage_id:
+	if _settled_memo.has(run_id):
+		var memo: Dictionary = (_settled_memo[run_id] as Dictionary).duplicate(true)
+		memo["already"] = true
+		memo["already_settled"] = true
+		memo["mark_gained"] = false
+		memo["rewards"] = []
+		return memo
+	var entry: Variant = _pending.get(run_id, null)
+	if not entry is Dictionary:
+		var src := EggRules.pve_source(run_id)
+		if EggRules.is_rewarded(store.data, src):
+			# 刷新前已结算的胜利：只报告，不重复发放
+			_fill_already(out, store.data, src)
+			return out
 		out["error"] = ERR_UNKNOWN_BATTLE
 		return out
 	var ref: Variant = (entry as Dictionary)["sim"]
 	if not ref is WeakRef or (ref as WeakRef).get_ref() != sim or sim == null:
 		out["error"] = ERR_NOT_VERIFIED
 		return out
-	if not is_player_win(sim):
-		out["error"] = ERR_NOT_WON
+	if not ("is_over" in sim) or not bool(sim.get("is_over")):
+		out["error"] = ERR_NOT_FINISHED
 		return out
-	return _settle_verified(stage_id, battle_id)
+	return _settle_verified(run_id, is_player_win(sim), diff)
 
 
-func _settle_result(stage_id: String, battle_id: String) -> Dictionary:
-	var parsed: Dictionary = EggRules.parse_source(stage_id)
-	var kind: String = KIND_DAILY if str(parsed["kind"]) == KIND_DAILY else KIND_STAGE
-	return {"ok": false, "rewards": [], "already_settled": false, "first_clear": false, "mark_gained": false, "egg_marks": egg_marks(), "egg": {},
-		"source_id": stage_id if kind == KIND_DAILY else ContentIndex.reward_id(stage_id), "kind": kind,
-		"error": "", "retryable": false, "stage_id": stage_id, "battle_id": battle_id}
+func _fill_already(out: Dictionary, doc: Dictionary, src: String) -> void:
+	var diffs: Variant = doc.get("rewarded_difficulty", {})
+	var d: String = str((diffs as Dictionary).get(src, out.get("difficulty", ""))) if diffs is Dictionary else str(out.get("difficulty", ""))
+	out["ok"] = true
+	out["won"] = true
+	out["already"] = true
+	out["already_settled"] = true
+	out["difficulty"] = d
+	out["quality"] = quality_of(d)
+	out["egg"] = EggRules.public_egg(EggRules.egg_for_source(doc, src), now_floor())
 
 
-# 在存档副本上记录一场已确认的胜利（单人与合作共用）：首通 / 奖励源 / 印记 / 蛋；返回结果字段。
-# eligible = false 时只记录对局（不首通、不发印记）。
-func _apply_win(doc: Dictionary, stage_id: String, battle_id: String, at: String, eligible: bool) -> Dictionary:
-	var parsed: Dictionary = EggRules.parse_source(stage_id)
-	var is_daily: bool = str(parsed["kind"]) == KIND_DAILY
-	var source: String = stage_id if is_daily else ContentIndex.reward_id(stage_id)
-	(doc["settled_battles"] as Array).append(battle_id)
-	var first := false
-	var award: Dictionary = {}
-	if eligible:
-		if is_daily:
-			if not (doc["claimed_egg_sources"] as Array).has(source):
-				first = true
-				award = EggRules.award_source(doc, source, content, at)
-		else:
-			var clears: Dictionary = doc["stage_clears"]
-			if not clears.has(stage_id):
-				clears[stage_id] = {"first_clear_at": at}
-				first = true
-				var claimed: Array = doc["claimed_rewards"]
-				if not claimed.has(source):
-					claimed.append(source)
-				award = EggRules.award_source(doc, source, content, at)
-	var gained: bool = bool(award.get("claimed", false))
-	if gained:
-		var pending: Array = doc["unannounced_rewards"]
-		if not pending.has(source):
-			pending.append(source)
-	return {"already": false, "first_clear": first, "mark_gained": gained, "egg_marks": int(doc["egg_marks"]), "egg": award.get("egg", {}), "source_id": source}
-
-
-# 存储里已有本 battle_id（本标签上一次写入已落盘但未确认）：按最近一次确认的状态补算结果，保证"写入成功后展示且只展示一次"
-func _replayed_result(doc: Dictionary, confirmed: Dictionary, stage_id: String) -> Dictionary:
-	var parsed: Dictionary = EggRules.parse_source(stage_id)
-	var is_daily: bool = str(parsed["kind"]) == KIND_DAILY
-	var source: String = stage_id if is_daily else ContentIndex.reward_id(stage_id)
-	var gained: bool = (doc["claimed_egg_sources"] as Array).has(source) and not (confirmed.get("claimed_egg_sources", []) as Array).has(source)
-	var first: bool = gained if is_daily else (not (confirmed.get("stage_clears", {}) as Dictionary).has(stage_id) and (doc["stage_clears"] as Dictionary).has(stage_id))
-	return {"already": false, "first_clear": first, "mark_gained": gained, "egg_marks": int(doc["egg_marks"]), "egg": EggRules.egg_for_source(doc, source).duplicate() if gained else {}, "source_id": source}
-
-
-# 胜利是否在最新存档上仍然合格（剧情：前置关卡；每日：已开放）
-func _eligible_in(doc: Dictionary, stage_id: String) -> String:
-	var parsed: Dictionary = EggRules.parse_source(stage_id)
-	var clears: Dictionary = doc["stage_clears"]
-	if str(parsed["kind"]) == KIND_DAILY:
-		return "" if clears.has(content.daily_unlock_stage) else ERR_DAILY_LOCKED
-	if not content.has_stage(stage_id):
-		return ERR_UNKNOWN_STAGE
-	for req in content.stage_requires(stage_id):
-		if not clears.has(req):
-			return ERR_STAGE_LOCKED
-	return ""
-
-
-# 已核验的玩家胜利 → 写入结算
-func _settle_verified(stage_id: String, battle_id: String) -> Dictionary:
-	var out := _settle_result(stage_id, battle_id)
+# 已核验的结局 → 写入结算（在最新存档上：只有 active_run 能结算；本标签上一次未确认的写入已落盘时补报结果）
+func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictionary:
+	var out := _settle_result(run_id, difficulty)
+	out["won"] = won
+	var src := EggRules.pve_source(run_id)
 	var at: String = EggRules.iso_utc(now_floor())
 	var confirmed: Dictionary = store.data
+	# 本标签之前尝试写过这一场（写入失败待重试）：存储里若已有它的奖励，那是本标签未确认的写入，补报一次
+	var attempted: bool = _unsettled.has(run_id)
 	var mutate := func(doc: Dictionary) -> Dictionary:
-		if (doc["settled_battles"] as Array).has(battle_id):
-			return _replayed_result(doc, confirmed, stage_id)
-		# 在最新存档上重新核对前置关卡（合并 / 替换后可能已不满足）
-		var why := _eligible_in(doc, stage_id)
-		if why != "":
-			return {"abort": why}
-		return _apply_win(doc, stage_id, battle_id, at, true)
+		var ar: Variant = doc.get("active_run", null)
+		if ar is Dictionary and str((ar as Dictionary).get("run_id", "")) == run_id:
+			var run: Dictionary = ar
+			var d: String = str(run["difficulty"])
+			doc["active_run"] = null
+			doc["pve_settled_seq"] = maxi(int(doc.get("pve_settled_seq", 0)), int(run["seq"]))
+			if not won:
+				_bump_stat(doc, d, "losses")
+				return {"won": false, "difficulty": d}
+			_bump_stat(doc, d, "wins")
+			var aw: Dictionary = EggRules.award_win(doc, src, d, content, at)
+			if bool(aw["gained"]):
+				var show: Array = doc["unannounced_rewards"]
+				if not show.has(src):
+					show.append(src)
+			return {"won": true, "difficulty": d, "mark_gained": bool(aw["gained"]), "egg_marks": int(aw["egg_marks"]),
+				"pending_quality": aw["pending_quality"], "quality": int(aw["quality"]), "egg": aw["egg"]}
+		if EggRules.is_rewarded(doc, src):
+			# 已发过奖：本标签上一次写入已落盘但未确认 → 这次补报（只展示一次）；否则为重复结算（含另一页已结算）
+			var ours: bool = attempted and not EggRules.is_rewarded(confirmed, src)
+			var dd: String = str((doc.get("rewarded_difficulty", {}) as Dictionary).get(src, difficulty))
+			var r := {"won": true, "difficulty": dd, "already": not ours, "mark_gained": ours, "egg_marks": int(doc.get("egg_marks", 0)),
+				"pending_quality": EggRules.pending_quality_of(doc).duplicate(), "quality": quality_of(dd), "egg": EggRules.egg_for_source(doc, src).duplicate()}
+			if not ours:
+				r["skip_write"] = true
+			return r
+		if not won:
+			# 失败局：这一场已不在进行中（已记过 / 已放弃 / 被替换）——无需再记
+			return {"skip_write": true, "won": false, "difficulty": difficulty}
+		return {"abort": ERR_RUN_CLOSED}
 	var res := _commit(mutate, true, true)
 	if not bool(res["ok"]):
 		var code: String = str(res["error"])
 		out["error"] = code
-		out["retryable"] = is_retryable(code)
+		out["retryable"] = is_retryable(code) or code == SaveStore.ERR_OTHER_TAB
 		if out["retryable"]:
-			_unsettled[battle_id] = stage_id
+			_unsettled[run_id] = {"won": won, "difficulty": difficulty}
 		else:
-			# 不可重试（存档被替换、前置关卡不满足、更新版本只读）：本局结果作废
-			_unsettled.erase(battle_id)
-			_pending.erase(battle_id)
-			_pending_order.erase(battle_id)
+			# 不可重试（这一场已关闭、存档被替换、更新版本只读）：本局结果作废
+			_unsettled.erase(run_id)
+			_pending.erase(run_id)
 		return out
-	_pending.erase(battle_id)
-	_pending_order.erase(battle_id)
-	_unsettled.erase(battle_id)
-	_fill_outcome(out, res["result"])
+	_pending.erase(run_id)
+	_unsettled.erase(run_id)
+	var r2: Dictionary = res["result"]
+	out["ok"] = true
+	out["won"] = bool(r2.get("won", won))
+	out["already"] = bool(r2.get("already", false))
+	out["already_settled"] = out["already"]
+	out["difficulty"] = str(r2.get("difficulty", difficulty))
+	out["quality"] = int(r2.get("quality", quality_of(str(out["difficulty"]))))
+	out["mark_gained"] = bool(r2.get("mark_gained", false))
+	out["egg_marks"] = int(r2.get("egg_marks", egg_marks()))
+	out["pending_quality"] = (r2.get("pending_quality", pending_win_quality()) as Array).duplicate()
+	var egg: Dictionary = r2.get("egg", {})
+	out["egg"] = EggRules.public_egg(egg, now_floor())
+	out["rewards"] = [{"source_id": src, "mark": 1, "egg": out["egg"]}] if out["mark_gained"] else []
+	_remember_settled(run_id, out)
 	return out
 
 
-func _fill_outcome(out: Dictionary, r: Dictionary) -> void:
-	out["ok"] = true
-	out["already_settled"] = bool(r.get("already", false))
-	out["first_clear"] = bool(r.get("first_clear", false))
-	out["mark_gained"] = bool(r.get("mark_gained", false))
-	out["egg_marks"] = int(r.get("egg_marks", egg_marks()))
-	var egg: Dictionary = r.get("egg", {})
-	out["egg"] = EggRules.public_egg(egg, now_floor())
-	out["source_id"] = str(r.get("source_id", out.get("source_id", "")))
-	out["rewards"] = [{"source_id": out["source_id"], "mark": 1, "egg": out["egg"]}] if out["mark_gained"] else []
+func _remember_settled(run_id: String, out: Dictionary) -> void:
+	_settled_memo[run_id] = out.duplicate(true)
+	_settled_order.append(run_id)
+	while _settled_order.size() > MAX_SETTLED_MEMO:
+		_settled_memo.erase(_settled_order.pop_front())
 
 
 func has_unsettled() -> bool:
@@ -732,12 +894,9 @@ func has_unsettled() -> bool:
 
 func retry_unsettled() -> Array:
 	var results: Array = []
-	for bid in _unsettled.keys():
-		var sid: String = str(_unsettled[bid])
-		if (store.data.get("settled_battles", []) as Array).has(bid):
-			_unsettled.erase(bid)
-			continue
-		results.append(_settle_verified(sid, str(bid)))
+	for rid in _unsettled.keys():
+		var u: Dictionary = _unsettled[rid]
+		results.append(_settle_verified(str(rid), bool(u["won"]), str(u["difficulty"])))
 	return results
 
 
@@ -749,9 +908,11 @@ func take_unshown_rewards() -> Array:
 		return []
 	var out: Array = []
 	var now := now_floor()
+	var diffs: Variant = store.data.get("rewarded_difficulty", {})
 	for rid in ids:
 		var parsed: Dictionary = EggRules.parse_source(str(rid))
-		out.append({"source_id": str(rid), "kind": str(parsed["kind"]), "stage_id": str(parsed["stage_id"]), "date": str(parsed["date"]), "slot": int(parsed["slot"]),
+		var d: String = str((diffs as Dictionary).get(str(rid), "")) if diffs is Dictionary else ""
+		out.append({"source_id": str(rid), "kind": str(parsed["kind"]), "difficulty": d, "quality": quality_of(d), "mark_gained": true,
 			"egg": EggRules.public_egg(EggRules.egg_for_source(store.data, str(rid)), now)})
 	var ack := func(doc: Dictionary) -> Dictionary:
 		var list: Array = doc["unannounced_rewards"]
@@ -760,18 +921,6 @@ func take_unshown_rewards() -> Array:
 		return {}
 	_commit(ack)
 	return out
-
-
-# 下一个能获得印记的挑战：未首通且可挑战的剧情关 → 当天未领取的每日挑战；都没有时返回 {}
-func next_challenge() -> Dictionary:
-	for sid in stage_ids():
-		if stage_state(sid) == STAGE_AVAILABLE:
-			return {"kind": KIND_STAGE, "id": sid, "name": content.stage_name(sid), "npc": content.npc_name(sid)}
-	for ch in daily_challenges():
-		var c: Dictionary = ch
-		if not bool(c["claimed"]):
-			return {"kind": KIND_DAILY, "id": str(c["id"]), "name": Loc.t(str(c["name_key"])), "npc": Loc.t(str(c["npc_name_key"]))}
-	return {}
 
 
 # ---------------------------------------------------------------- 孵蛋
@@ -831,6 +980,8 @@ func egg_summary() -> Dictionary:
 		"pity_remaining": pity_remaining(),
 		"memorials": memorials,
 		"awards": int(store.data.get("egg_awards_count", 0)),
+		"pending_quality": pending_win_quality(),
+		"quality_sum": EggRules.quality_sum(pending_win_quality()),
 	}
 
 
@@ -880,6 +1031,8 @@ func pending_tips() -> Array:
 	var out: Array = []
 	if bool(store.data.get("legacy_v1", false)) and not shown.has(EggRules.TIP_EGG_RULES):
 		out.append(EggRules.TIP_EGG_RULES)
+	if bool(store.data.get("legacy_v2", false)) and not shown.has(EggRules.TIP_PVE_INTRO):
+		out.append(EggRules.TIP_PVE_INTRO)
 	if int(store.data.get("egg_awards_count", 0)) > 0 and not shown.has(EggRules.TIP_INCUBATOR):
 		out.append(EggRules.TIP_INCUBATOR)
 	return out
@@ -897,66 +1050,14 @@ func ack_tip(tip_id: String) -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
 
 
-# ---------------------------------------------------------------- 每日挑战
-
-func daily_unlocked() -> bool:
-	return is_stage_cleared(content.daily_unlock_stage)
-
-
-# 当前的每日日期（UTC，按回拨保护后的时间）
-func daily_date() -> String:
-	return EggRules.utc_date(now_floor())
-
-
-# 下次换日（UTC 00:00）的 Unix 秒
-func daily_reset_unix() -> int:
-	return EggRules.next_utc_midnight(now_floor())
-
-
-# 当天的 3 个挑战，附已领奖状态 claimed；未开放时返回 []
-func daily_challenges() -> Array:
-	if not daily_unlocked():
-		return []
-	var out: Array = []
-	for ch in DailyRules.challenges(content, daily_date(), store.data.get("stage_clears", {})):
-		var c: Dictionary = ch
-		c["claimed"] = is_source_claimed(str(c["id"]))
-		out.append(c)
-	return out
-
-
-func daily_challenge(source_id: String) -> Dictionary:
-	for ch in daily_challenges():
-		if str((ch as Dictionary)["id"]) == source_id:
-			return ch
-	return {}
-
-
 # ---------------------------------------------------------------- 合作奖励（客户端侧）
-
-# 房间准备时上报的资格（按本机进度）：剧情关前置都已首通；每日挑战已开放且是当天的挑战
-func coop_eligible(stage_id: String) -> Dictionary:
-	if not is_writer():
-		return {"ok": false, "reason": SaveStore.ERR_OTHER_TAB, "first_clear": false}
-	var parsed: Dictionary = EggRules.parse_source(stage_id)
-	if str(parsed["kind"]) == KIND_DAILY:
-		if not daily_unlocked():
-			return {"ok": false, "reason": ERR_DAILY_LOCKED, "first_clear": false}
-		if daily_challenge(stage_id).is_empty():
-			return {"ok": false, "reason": ERR_DAILY_EXPIRED, "first_clear": false}
-		return {"ok": true, "reason": "", "first_clear": not is_source_claimed(stage_id)}
-	if not content.has_stage(stage_id):
-		return {"ok": false, "reason": ERR_UNKNOWN_STAGE, "first_clear": false}
-	if not missing_requires(stage_id).is_empty():
-		return {"ok": false, "reason": ERR_STAGE_LOCKED, "first_clear": false}
-	return {"ok": true, "reason": "", "first_clear": not is_reward_claimed(stage_id)}
-
 
 func _coop_id(v: Variant) -> String:
 	return str(v) if v is String and EggRules.is_safe_id(str(v)) else ""
 
 
-# 收到 start（含本席位 claim_token）后立即保存凭据：刷新 / 崩溃后可用它向服务端取回结果
+# 收到 start（含本席位 claim_token）后立即保存凭据：刷新 / 崩溃后可用它向服务端取回结果。
+# info：{room_id, battle_id, seat, difficulty, claim_token}（会话令牌 / 恢复票据等其他字段一律忽略）
 func remember_coop_claim(info: Dictionary) -> Dictionary:
 	var token: Variant = info.get("claim_token", "")
 	if not (token is String and EggRules.is_claim_token(str(token))):
@@ -964,8 +1065,9 @@ func remember_coop_claim(info: Dictionary) -> Dictionary:
 	for p in store.data.get("pending_coop_results", []):
 		if str((p as Dictionary).get("claim_token", "")) == str(token):
 			return {"ok": true, "error": ""}
-	var entry := {"claim_token": str(token), "room_id": _coop_id(info.get("room_id", "")), "stage_id": _coop_field(info.get("stage_id", "")),
-		"battle_id": _coop_id(info.get("battle_id", "")), "seat": _coop_id(info.get("seat", "")), "created_at_utc": EggRules.iso_utc(now_floor()), "settled": false}
+	var diff: Variant = info.get("difficulty", "")
+	var entry := {"claim_token": str(token), "room_id": _coop_id(info.get("room_id", "")), "stage_id": "", "battle_id": _coop_id(info.get("battle_id", "")),
+		"seat": _coop_id(info.get("seat", "")), "difficulty": str(diff) if EggRules.is_difficulty(diff) else "", "created_at_utc": EggRules.iso_utc(now_floor()), "settled": false}
 	var res := _commit(func(doc: Dictionary) -> Dictionary:
 		var list: Array = doc["pending_coop_results"]
 		for p in list:
@@ -974,13 +1076,6 @@ func remember_coop_claim(info: Dictionary) -> Dictionary:
 		list.append(entry.duplicate())
 		return {})
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
-
-
-func _coop_field(v: Variant) -> String:
-	if not v is String:
-		return ""
-	var s: String = str(v)
-	return s if EggRules.is_source_id(s) or EggRules.is_safe_id(s) else ""
 
 
 # 本机保存的合作领取凭据（启动时：settled = false 的向服务端 POST /api/coop/result 取回后 settle_coop；
@@ -1009,95 +1104,118 @@ func ack_coop_claim(claim_token: String) -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
 
 
-# 合作剧情（两名真人 + 两名 AI）结算：result 来自服务端 coop_result
-#   {room_id, stage_id, battle_id, winner_team, seat, reason, finished_at_utc, eligible, claim_token?, forfeited? / disconnected?}
-# 幂等键 player_id + battle_id（battle_id 记入 settled_battles；奖励源记入持久的 claimed_egg_sources，单人与合作同一源只计一次）。
-# 发印记条件：winner_team == "A"、本席位不是断线判负、服务端 eligible == true、本机存档前置仍满足（在最新存档上复核）。
-# 不发奖的结果也返回 ok（reason 说明原因），本地凭据标记已结算，房间客户端随后 ack。写入失败 → retryable，凭据保留。
-# 返回 {ok, rewards: [{source_id, mark, egg}], error, retryable, already_settled, first_clear, mark_gained, egg_marks, egg, reason}
+# 合作随机挑战（两名真人 + 两名 AI）结算：result 为服务端 coop_result（协议 v5）加本席位 claim_token
+#   {room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable, finished_at_utc, claim_token}
+# 只在 winner_team == "A"、reason ∈ {knockout, time_limit}、rewardable == true 时发奖（另有 forfeited / disconnected 标记一律不发）；
+# 品质分取 result.difficulty（非法 → 不发奖，reason bad_difficulty）。奖励源 coop:<battle_id>（每个玩家自己的存档，席位隐含）。
+# 幂等：本地凭据已标记 settled 或该源已发过奖 → already；不发奖的结果也返回 ok（reason 说明原因），凭据标记已结算，房间客户端随后 ack。
+# 写入失败 → retryable，凭据保留。
+# 返回 {ok, error, retryable, won, already, already_settled, mark_gained, egg_marks, pending_quality, quality, egg, source_id, reason, difficulty, kind, rewards}
 func settle_coop(result: Dictionary) -> Dictionary:
-	var stage_id: String = _coop_field(result.get("stage_id", ""))
 	var battle_id: String = _coop_id(result.get("battle_id", ""))
-	var out := _settle_result(stage_id, battle_id)
-	out["reason"] = ""
-	if stage_id == "" or battle_id == "" or not result.get("winner_team", "") is String:
+	var diff_raw: Variant = result.get("difficulty", "")
+	var difficulty: String = str(diff_raw) if EggRules.is_difficulty(diff_raw) else ""
+	var src: String = EggRules.coop_source(battle_id) if battle_id != "" else ""
+	var out := {"ok": false, "error": "", "retryable": false, "won": false, "already": false, "already_settled": false, "mark_gained": false,
+		"egg_marks": egg_marks(), "pending_quality": pending_win_quality(), "quality": quality_of(difficulty), "egg": {}, "source_id": src,
+		"reason": "", "difficulty": difficulty, "kind": KIND_COOP, "rewards": [], "battle_id": battle_id, "first_clear": false}
+	if battle_id == "" or not result.get("winner_team", "") is String:
 		out["error"] = ERR_BAD_REQUEST
-		return out
-	var parsed: Dictionary = EggRules.parse_source(stage_id)
-	if str(parsed["kind"]) != KIND_DAILY and not content.has_stage(stage_id):
-		out["error"] = ERR_UNKNOWN_STAGE
 		return out
 	var token: String = str(result.get("claim_token", "")) if result.get("claim_token", "") is String and EggRules.is_claim_token(str(result.get("claim_token", ""))) else ""
 	var forfeited := false
 	for key in ["forfeited", "disconnected", "seat_forfeited"]:
 		if result.get(key, false) is bool and bool(result.get(key, false)):
 			forfeited = true
-	# 服务端结果（协议 v4）：本席位 reason 不是正常打完（knockout / time_limit）或 rewardable 为 false 时一律不发奖，
-	# 防止断线 / 离开 / 队友判负的席位因 A 队获胜而领到印记
 	var seat_reason: Variant = result.get("reason", "")
-	if seat_reason is String and str(seat_reason) != "" and not (str(seat_reason) in ["knockout", "time_limit"]):
-		forfeited = true
-	if result.has("rewardable") and not (result["rewardable"] is bool and bool(result["rewardable"])):
-		forfeited = true
-	var won: bool = str(result["winner_team"]) == "A" and not forfeited
-	var server_ok: bool = result.get("eligible", false) is bool and bool(result.get("eligible", false))
+	var rewardable: bool = result.get("rewardable", false) is bool and bool(result.get("rewardable", false))
+	var won: bool = str(result["winner_team"]) == "A"
+	var reason := ""
+	if not won:
+		reason = ERR_NOT_WON
+	elif forfeited or not rewardable or not (seat_reason is String and COOP_REWARD_REASONS.has(str(seat_reason))):
+		reason = ERR_NOT_REWARDABLE
+	elif difficulty == "":
+		reason = ERR_BAD_DIFFICULTY
 	var finished: Variant = result.get("finished_at_utc", "")
 	var finished_unix: int = EggRules.unix_of(finished)
 	var at: String = str(finished) if finished_unix >= 0 and finished_unix <= now_floor() + 86400 else EggRules.iso_utc(now_floor())
-	# 每日挑战：只认结束时间所在 UTC 日（或跨零点开打的前一日）的挑战
-	var daily_date_ok := true
-	if str(parsed["kind"]) == KIND_DAILY:
-		var ref_unix: int = finished_unix if finished_unix >= 0 else now_floor()
-		daily_date_ok = str(parsed["date"]) == EggRules.utc_date(ref_unix) or str(parsed["date"]) == EggRules.utc_date(ref_unix - 86400)
 	var confirmed: Dictionary = store.data
-	var reason := ""
-	if not server_ok and str(result["winner_team"]) == "A":
-		reason = ERR_NOT_ELIGIBLE
-	elif not won:
-		reason = ERR_NOT_WON
-	elif not server_ok:
-		reason = ERR_NOT_ELIGIBLE
-	elif not daily_date_ok:
-		reason = ERR_DAILY_EXPIRED
-	var pre_reason := reason
+	var attempted: bool = _coop_attempted.has(battle_id)
 	var mutate := func(doc: Dictionary) -> Dictionary:
-		var r: Dictionary
 		var list: Array = doc["pending_coop_results"]
-		var marked := false
+		var matched := false
+		var was_settled := false
 		var touched := false
 		for p in list:
 			var pd: Dictionary = p
-			if (token != "" and str(pd.get("claim_token", "")) == token) or (str(pd.get("battle_id", "")) == battle_id and battle_id != ""):
-				if not bool(pd.get("settled", false)):
+			if (token != "" and str(pd.get("claim_token", "")) == token) or str(pd.get("battle_id", "")) == battle_id:
+				matched = true
+				if bool(pd.get("settled", false)):
+					was_settled = true
+				else:
 					touched = true
 				pd["settled"] = true
-				marked = true
-		if not marked and token != "":
+				if str(pd.get("battle_id", "")) == "":
+					pd["battle_id"] = battle_id
+				if str(pd.get("difficulty", "")) == "" and difficulty != "":
+					pd["difficulty"] = difficulty
+		if not matched and token != "":
 			touched = true
-			list.append({"claim_token": token, "room_id": _coop_id(result.get("room_id", "")), "stage_id": stage_id, "battle_id": battle_id,
-				"seat": _coop_id(result.get("seat", "")), "created_at_utc": at, "settled": true})
-		if (doc["settled_battles"] as Array).has(battle_id):
-			r = _replayed_result(doc, confirmed, stage_id)
-			r["already"] = (confirmed.get("settled_battles", []) as Array).has(battle_id)
-			r["reason"] = pre_reason
-			if not touched and bool(r["already"]):
+			list.append({"claim_token": token, "room_id": _coop_id(result.get("room_id", "")), "stage_id": "", "battle_id": battle_id,
+				"seat": _coop_id(result.get("seat", "")), "difficulty": difficulty, "created_at_utc": at, "settled": true})
+		if EggRules.is_rewarded(doc, src):
+			# 已发过奖：本标签上一次写入已落盘但未确认 → 补报一次；否则为重复结算（重连 / 再次取回结果）
+			var ours: bool = attempted and not EggRules.is_rewarded(confirmed, src)
+			var dd: String = str((doc.get("rewarded_difficulty", {}) as Dictionary).get(src, difficulty))
+			var r := {"won": true, "already": not ours, "mark_gained": ours, "difficulty": dd, "quality": quality_of(dd), "reason": "",
+				"egg_marks": int(doc.get("egg_marks", 0)), "pending_quality": EggRules.pending_quality_of(doc).duplicate(), "egg": EggRules.egg_for_source(doc, src).duplicate()}
+			if not ours and not touched:
 				r["skip_write"] = true
 			return r
-		var why := pre_reason
-		if why == "":
-			why = _eligible_in(doc, stage_id)
-		r = _apply_win(doc, stage_id, battle_id, at, why == "")
-		r["reason"] = why
-		return r
+		if was_settled:
+			# 凭据早已结算（之前的结果不发奖，或奖励记录已滚出最近 256 条）：不再发奖
+			var r2 := {"won": won and reason == "", "already": true, "mark_gained": false, "difficulty": difficulty, "reason": reason,
+				"egg_marks": int(doc.get("egg_marks", 0)), "pending_quality": EggRules.pending_quality_of(doc).duplicate(), "egg": {}}
+			if not touched:
+				r2["skip_write"] = true
+			return r2
+		if reason != "":
+			var r3 := {"won": won and reason == "", "already": false, "mark_gained": false, "difficulty": difficulty, "reason": reason,
+				"egg_marks": int(doc.get("egg_marks", 0)), "pending_quality": EggRules.pending_quality_of(doc).duplicate(), "egg": {}}
+			if not touched:
+				r3["skip_write"] = true
+			return r3
+		var aw: Dictionary = EggRules.award_win(doc, src, difficulty, content, at)
+		if bool(aw["gained"]):
+			var show: Array = doc["unannounced_rewards"]
+			if not show.has(src):
+				show.append(src)
+		return {"won": true, "already": false, "mark_gained": bool(aw["gained"]), "difficulty": difficulty, "reason": "",
+			"egg_marks": int(aw["egg_marks"]), "pending_quality": aw["pending_quality"], "quality": int(aw["quality"]), "egg": aw["egg"]}
 	var res := _commit(mutate, true, true)
 	if not bool(res["ok"]):
 		var code: String = str(res["error"])
 		out["error"] = code
-		out["retryable"] = is_retryable(code)
+		out["retryable"] = is_retryable(code) or code == SaveStore.ERR_OTHER_TAB
+		out["reason"] = reason
+		if out["retryable"]:
+			_coop_attempted[battle_id] = true
 		return out
-	var r2: Dictionary = res["result"]
-	_fill_outcome(out, r2)
-	out["reason"] = str(r2.get("reason", reason))
+	_coop_attempted.erase(battle_id)
+	var r4: Dictionary = res["result"]
+	out["ok"] = true
+	out["won"] = bool(r4.get("won", false))
+	out["already"] = bool(r4.get("already", false))
+	out["already_settled"] = out["already"]
+	out["mark_gained"] = bool(r4.get("mark_gained", false))
+	out["difficulty"] = str(r4.get("difficulty", difficulty))
+	out["quality"] = quality_of(str(out["difficulty"]))
+	out["egg_marks"] = int(r4.get("egg_marks", egg_marks()))
+	out["pending_quality"] = (r4.get("pending_quality", pending_win_quality()) as Array).duplicate()
+	out["egg"] = EggRules.public_egg(r4.get("egg", {}), now_floor())
+	out["reason"] = str(r4.get("reason", reason))
+	out["rewards"] = [{"source_id": src, "mark": 1, "egg": out["egg"]}] if out["mark_gained"] else []
 	return out
 
 
@@ -1272,14 +1390,16 @@ func preview_import(text: String) -> Dictionary:
 	return store.preview_import(text)
 
 
-# 确认覆盖后写入；本标签未结算的战斗作废（导入的存档是另一份进度）
+# 确认覆盖后写入；本标签未结算的对局作废（导入的存档是另一份进度，其 active_run 以导入内容为准）
 func confirm_import() -> Dictionary:
 	var res: Dictionary = store.confirm_import()
 	if bool(res["ok"]):
 		_pending.clear()
-		_pending_order.clear()
 		_unsettled.clear()
+		_settled_memo.clear()
+		_settled_order.clear()
 		_seen_backlog.clear()
+		_encounter_cache.clear()
 		_mem_floor = -1
 		_mem_floor_ms = 0
 		notices.erase(SaveStore.NOTICE_SAVE_FAILED)

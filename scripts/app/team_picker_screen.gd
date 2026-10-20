@@ -213,14 +213,9 @@ func refresh_texts() -> void:
 			button.modulate = UiStyle.PLAYER_ACCENT if selected.has(id) else Color.WHITE
 		else:
 			button.disabled = true
-			var source: String = str(content.reward_source.get(id, ""))
-			# 未遇见过的进化线不剧透名字（头像在禁用状态下显示为剪影）
+			# 未遇见过的进化线不剧透名字（头像在禁用状态下显示为剪影）；未解锁的进化线一律通过孵蛋获得
 			var shown: String = progress.family_display_name(id) if progress != null else _name(id)
-			if source != "" and content.has_stage(source):
-				# 旧内容：关卡首通直接解锁
-				button.text = Loc.t("progress.team.entry_locked", {"dex": dex, "name": shown, "npc": content.npc_name(source)})
-			else:
-				button.text = Loc.t("pokedex.team.entry_locked", {"dex": dex, "name": shown})
+			button.text = Loc.t("pokedex.team.entry_locked", {"dex": dex, "name": shown})
 			button.modulate = Color(1, 1, 1, 0.75)
 	save_button.text = Loc.t("progress.team.save")
 	back_button.text = Loc.t("progress.back")

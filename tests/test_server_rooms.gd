@@ -6,8 +6,8 @@ extends SceneTree
 # 运行：godot --headless --path . -s res://tests/test_server_rooms.gd
 # 整体超时自检：超过 TEST_TIMEOUT 秒直接判失败、关闭端口并退出，避免挂住。
 
-# 协议版本跟随 data/server_config.json（房间协议 v4 起为 4）
-const PROTO := 4
+# 协议版本跟随 data/server_config.json（房间协议 v5 起为 5）
+const PROTO := 5
 const GameServer := preload("res://server/game_server.gd")
 const ServerConfig := preload("res://server/server_config.gd")
 const ServerLog := preload("res://server/server_log.gd")

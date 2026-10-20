@@ -25,16 +25,15 @@ var router = null
 var http = null
 var ws = null
 var running: bool = false
-var modes: Array[String] = ["1v1", "2v2", "coop_story"]
+var modes: Array[String] = ["1v1", "2v2", "coop_pve"]
 var wall_clock: Callable = Callable()   # Unix 秒；排空签名的 ts 窗口、coop_result 的 finished_at_utc 与保留期（测试可注入）
-var catalog = null                       # 合作剧情内容目录（server/coop_catalog.gd）
-var results = null                       # 合作剧情结算凭据存储（server/coop_results.gd）
-var coop_match_builder: Callable = Callable()
+var catalog = null                       # 合作随机挑战内容目录（server/coop_catalog.gd）
+var results = null                       # 合作随机挑战结算凭据存储（server/coop_results.gd）
 var _last_now: float = -1.0
 
 
 # options: {sim_factory: Callable, clock: Callable, wall_clock: Callable, bind: String, log_sink: Callable,
-#           log_echo: bool, modes: Array（注入桩时支持的模式，默认 1v1 + 2v2 + coop_story）}
+#           log_echo: bool, modes: Array（注入桩时支持的模式，默认 1v1 + 2v2 + coop_pve）}
 func _init(p_config: Dictionary, options: Dictionary = {}) -> void:
 	config = p_config
 	bind_address = str(options.get("bind", "*"))
@@ -68,13 +67,17 @@ func start() -> Error:
 		var err := _load_real_sim_factory()
 		if err != OK:
 			return err
-	# 合作剧情：内容目录读不到时只停用 coop_story；结算凭据存储在启动时加载（服务重启后仍可取回）
+	# 合作随机挑战：对手素材（pve_encounters_path）或 PveRules 不可用时只停用 coop_pve（fail closed，
+	# 建房回 mode_unavailable），1v1 / 2v2 照常；结算凭据存储在启动时加载（服务重启后仍可取回）
 	catalog = CoopCatalog.new()
-	if not catalog.load_default():
-		log.warn("coop_catalog_unavailable", "", {"reason": catalog.error})
+	var enc_path := str(config.get("pve_encounters_path", CoopCatalog.DEFAULT_ENCOUNTERS_PATH))
+	if catalog.load_from(enc_path):
+		log.info("coop_pve_ready", "", {"path": enc_path, "content_version": catalog.content_version, "templates": catalog.coop_templates})
+	elif modes.has("coop_pve"):
+		log.warn("coop_pve_unavailable", "", {"path": enc_path, "reason": catalog.error, "issues": catalog.issues.size(), "first_issues": catalog.issues.slice(0, 5)})
 		var kept: Array[String] = []
 		for m in modes:
-			if m != "coop_story":
+			if m != "coop_pve":
 				kept.append(m)
 		modes = kept
 	results = CoopResults.new(str(config.get("coop_results_path", "user://coop_results.json")),
@@ -85,7 +88,6 @@ func start() -> Error:
 	manager.modes = modes
 	manager.catalog = catalog
 	manager.results_store = results
-	manager.coop_match_builder = coop_match_builder
 	router = HttpRouter.new(config, log, manager, clock, wall_clock)
 	http = HttpServer.new()
 	http.handler = router
@@ -132,12 +134,10 @@ func _load_real_sim_factory() -> Error:
 		return ERR_UNAVAILABLE
 	# 2v2 需要核心实现契约 1 节的 match 参数；未实现时服务照常启动，只是拒绝创建 2v2 房间（mode_unavailable）
 	if bool(script.supports_match()):
-		modes = ["1v1", "2v2", "coop_story"]
-		coop_match_builder = func(stage_def: Dictionary, team_a1: Array, team_a2: Array, fallback: Dictionary) -> Dictionary:
-			return script.coop_match(stage_def, team_a1, team_a2, fallback)
+		modes = ["1v1", "2v2", "coop_pve"]
 	else:
 		modes = ["1v1"]
-		log.warn("battle_core_2v2_unavailable", "", {"reason": "battle core lacks match/team API; 2v2 and coop_story rooms disabled"})
+		log.warn("battle_core_2v2_unavailable", "", {"reason": "battle core lacks match/team API; 2v2 and coop_pve rooms disabled"})
 	sim_factory = func(rng_seed: int, draw_seeds: Dictionary, match: Dictionary): return script.create(rng_seed, draw_seeds, match)
 	return OK
 

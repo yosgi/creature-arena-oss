@@ -1,34 +1,48 @@
 extends Control
 
-# 单人中心：孵蛋、关卡挑战、每日挑战、图鉴、编队、立即练习、存档导出 / 导入、返回主菜单；
-# 子页面（孵蛋 egg_screens.gd / 关卡列表（顶部含每日挑战）/ 图鉴 / 编队）在本屏内切换。
-# 孵蛋入口显示：孵蛋印记 x/3、孵化中剩余时间、可孵化蛋数、背包蛋数；没有蛋时给出下一个可挑战的关卡（每秒刷新倒计时）。
-# 每日挑战入口显示今日已计 x/3 与距 UTC 换日的剩余时间；未开放时写明开放条件。
-# 对外信号：start_stage(stage_id)、start_practice(team)、back_requested、ui_sound(id)；
-#   settings_imported(settings)：导入存档后带出存档里的设置（app_main 可选择应用）。
+# 单人中心（接口约定 v6 第 6 节）：随机 AI 挑战三档难度、孵蛋进度、孵蛋 / 编队 / 图鉴 / 立即练习、存档导出 / 导入、返回主菜单。
+# 子页面（对手预览 pve_preview_screen.gd / 孵蛋 egg_screens.gd / 图鉴 / 编队）在本屏内切换。
+#
+# 主页布局（竖屏 720×1280 逻辑像素，360 CSS px 宽一屏内可见三档按钮）：
+#   标题 · 概况 · 存档提示 → 孵蛋进度 x/3（三个场次格：已计场次显示其难度）+"难度越高，稀有蛋机会越高"+ 可展开的概率详情
+#   （progress.next_egg_odds）→ 简单 / 普通 / 困难 三个大按钮（推荐强度、品质 +0/+1/+2；有 active_run 的那档显示"继续上一场"）
+#   →"放弃这一场"（仅有 active_run 时）→ 可滚动区（touch_list：孵蛋、编队、图鉴、立即练习、导出 / 导入）→ 返回主菜单。
+#
+# 对外信号：
+#   battle_ready(begin_result)：玩家在对手预览页点"开战"。begin_result 为 progress.begin_pve 的返回值（ok 为 true），
+#     app_main 用它构造 SoloSession.setup_pve(progress, begin_result)。推荐接这个信号。
+#   start_pve(difficulty)：契约信号。只有当 battle_ready 没有任何连接时，点难度按钮才直接发出它（由 app_main 自己
+#     begin_pve → 预览 → setup_pve）；battle_ready 已连接时本屏内部完成 begin_pve + 预览，不发 start_pve，避免重复预览。
+#   start_practice(team)、back_requested、ui_sound(id)、settings_imported(settings)。
 # 用法：hub = SoloHubScreen.new(); hub.setup(progress_service, bridge); add_child(hub)
 #   进入时自动展示：已写入成功但尚未展示的孵蛋奖励（progress.take_unshown_rewards）、存档提示（损坏回退、合并、存储不可用…）、
-#   孵蛋提示（老档规则变化说明 / 孵化器提示，progress.pending_tips → ack_tip，只展示一次）。
-#   结算 / 保存失败时显示"本次进度无法保存"与"重试"（progress.retry_save，同一 battle_id 不会重复发放）。
+#   一次性提示（pve_intro / egg_rules / incubator，progress.pending_tips → ack_tip，只展示一次）。
+#   结算 / 保存失败时显示"本次进度无法保存"与"重试"（progress.retry_save，同一 run_id 不会重复发放）。
 # 奖励只来自进度服务的结算结果；本屏没有任何直接发放奖励的入口。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
-const StageSelectScreen := preload("res://scripts/app/stage_select_screen.gd")
+const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 const SaveDialogs := preload("res://scripts/app/save_dialogs.gd")
 const EggScreens := preload("res://scripts/app/egg_screens.gd")
 const EggUi := preload("res://scripts/app/egg_ui.gd")
+const PvePreviewScreen := preload("res://scripts/app/pve_preview_screen.gd")
 
-signal start_stage(stage_id: String)
+signal start_pve(difficulty: String)
+signal battle_ready(begin_result: Dictionary)
 signal start_practice(team: Array)
 signal back_requested()
 signal ui_sound(ui_id: String)
 signal settings_imported(settings: Dictionary)
 
 const NEWLINE := "\n"
+const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
+const DIFFICULTY_COLORS := PvePreviewScreen.DIFFICULTY_COLORS
+const ODDS_TIERS: Array[String] = ["common", "uncommon", "rare"]
+const DIFF_BUTTON_HEIGHT := 112.0
 
 var progress = null
 var bridge = null
@@ -42,6 +56,22 @@ var notice_panel: PanelContainer
 var notice_label: Label
 var retry_button: Button
 var dismiss_button: Button
+# 孵蛋进度
+var egg_progress_label: Label
+var slot_chips: Array[Label] = []
+var quality_label: Label
+var odds_button: Button
+var odds_panel: VBoxContainer
+var odds_title: Label
+var odds_rows: Dictionary = {}     # difficulty -> Label
+var odds_note: Label
+var odds_open := false
+# 难度
+var diff_buttons: Dictionary = {}  # difficulty -> {button, title, hint}
+var abandon_button: Button
+# 可滚动区
+var scroll: ScrollContainer
+var touch = null
 var entries: Dictionary = {}       # name -> {button, title, hint}
 var export_button: Button
 var import_button: Button
@@ -69,58 +99,36 @@ func _ready() -> void:
 	home = Control.new()
 	home.name = "Home"
 	home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	home.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(home)
-	var col := UiStyle.make_screen_column(home, 16)
-	title_label = UiStyle.make_label("", 52, UiStyle.WHITE)
+	var bg := ColorRect.new()
+	bg.color = UiStyle.BASE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	home.add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 24)
+	for side in ["margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 18)
+	home.add_child(margin)
+	var col := UiStyle.make_vbox(10)
+	margin.add_child(col)
+	title_label = UiStyle.make_label("", 44, UiStyle.WHITE)
 	col.add_child(title_label)
-	summary_label = UiStyle.make_label("", 26, UiStyle.MUTED)
+	summary_label = UiStyle.make_label("", 24, UiStyle.MUTED)
 	col.add_child(summary_label)
-	notice_panel = UiStyle.make_panel()
-	notice_panel.name = "Notice"
-	col.add_child(notice_panel)
-	var nv := UiStyle.make_vbox(10)
-	notice_panel.add_child(nv)
-	notice_label = UiStyle.make_label("", 24, UiStyle.GOLD)
-	notice_label.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 60.0, 0)
-	nv.add_child(notice_label)
-	var nrow := UiStyle.make_hbox(10)
-	nv.add_child(nrow)
-	retry_button = UiStyle.make_button("", UiStyle.GOLD, 26, 80)
-	retry_button.name = "Retry"
-	retry_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	retry_button.pressed.connect(retry_save)
-	nrow.add_child(retry_button)
-	dismiss_button = UiStyle.make_button("", UiStyle.DIM, 26, 80)
-	dismiss_button.name = "Dismiss"
-	dismiss_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dismiss_button.pressed.connect(func() -> void:
-		ui_sound.emit("ui_click")
-		progress.clear_notices()
-		refresh())
-	nrow.add_child(dismiss_button)
-	_entry(col, "Eggs", UiStyle.GOLD, show_eggs, 124.0)
-	var row1 := UiStyle.make_hbox(12)
-	col.add_child(row1)
-	_entry(row1, "Stages", UiStyle.PLAYER_ACCENT, show_stages, 124.0, true)
-	_entry(row1, "Daily", UiStyle.GOLD, show_daily, 124.0, true)
-	var row2 := UiStyle.make_hbox(12)
-	col.add_child(row2)
-	_entry(row2, "Team", UiStyle.GREEN, show_team, 124.0, true)
-	_entry(row2, "Pokedex", UiStyle.LINK_ACCENT, show_pokedex, 124.0, true)
-	_entry(col, "Practice", UiStyle.RIVAL_ACCENT, func() -> void: start_practice.emit(progress.get_team()), 100.0)
-	var row := UiStyle.make_hbox(12)
-	col.add_child(row)
-	export_button = UiStyle.make_button("", UiStyle.DIM, 28, 88)
-	export_button.name = "Export"
-	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	export_button.pressed.connect(open_export)
-	row.add_child(export_button)
-	import_button = UiStyle.make_button("", UiStyle.DIM, 28, 88)
-	import_button.name = "Import"
-	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	import_button.pressed.connect(open_import)
-	row.add_child(import_button)
-	back_button = UiStyle.make_button("", UiStyle.DIM, 30, 88)
+	_build_notice(col)
+	_build_egg_progress(col)
+	_build_difficulties(col)
+	abandon_button = UiStyle.make_button("", UiStyle.RED, 24, 68)
+	abandon_button.name = "Abandon"
+	abandon_button.pressed.connect(confirm_abandon)
+	col.add_child(abandon_button)
+	_build_scroll(col)
+	back_button = UiStyle.make_button("", UiStyle.DIM, 28, 80)
 	back_button.name = "Back"
 	back_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
@@ -132,44 +140,229 @@ func _ready() -> void:
 	_show_pending_rewards()
 
 
+func _build_notice(col: VBoxContainer) -> void:
+	notice_panel = UiStyle.make_panel()
+	notice_panel.name = "Notice"
+	col.add_child(notice_panel)
+	var nv := UiStyle.make_vbox(8)
+	notice_panel.add_child(nv)
+	notice_label = UiStyle.make_label("", 22, UiStyle.GOLD)
+	notice_label.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 40.0, 0)
+	nv.add_child(notice_label)
+	var nrow := UiStyle.make_hbox(10)
+	nv.add_child(nrow)
+	retry_button = UiStyle.make_button("", UiStyle.GOLD, 24, 68)
+	retry_button.name = "Retry"
+	retry_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	retry_button.pressed.connect(retry_save)
+	nrow.add_child(retry_button)
+	dismiss_button = UiStyle.make_button("", UiStyle.DIM, 24, 68)
+	dismiss_button.name = "Dismiss"
+	dismiss_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dismiss_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		progress.clear_notices()
+		refresh())
+	nrow.add_child(dismiss_button)
+
+
+# 孵蛋进度：x/3 + 三个场次格（已计场次显示该场难度）+ 一句说明 + 概率详情开关
+func _build_egg_progress(col: VBoxContainer) -> void:
+	var panel := UiStyle.make_panel()
+	panel.name = "EggProgress"
+	col.add_child(panel)
+	var v := UiStyle.make_vbox(8)
+	panel.add_child(v)
+	var row := UiStyle.make_hbox(10)
+	v.add_child(row)
+	egg_progress_label = UiStyle.make_label("", 30, UiStyle.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	egg_progress_label.name = "EggProgressLabel"
+	egg_progress_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	egg_progress_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(egg_progress_label)
+	var chips := UiStyle.make_hbox(6)
+	chips.name = "Slots"
+	row.add_child(chips)
+	for i in 3:
+		var chip := UiStyle.make_label("", 22, UiStyle.BASE)
+		chip.name = "Slot%d" % i
+		chip.autowrap_mode = TextServer.AUTOWRAP_OFF
+		chip.custom_minimum_size = Vector2(88, 40)
+		chips.add_child(chip)
+		slot_chips.append(chip)
+	var row2 := UiStyle.make_hbox(10)
+	v.add_child(row2)
+	quality_label = UiStyle.make_label("", 22, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	quality_label.name = "QualityLine"
+	quality_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row2.add_child(quality_label)
+	odds_button = UiStyle.make_button("", UiStyle.LINK_ACCENT, 22, 56)
+	odds_button.name = "OddsToggle"
+	odds_button.custom_minimum_size.x = 150
+	odds_button.pressed.connect(toggle_odds)
+	row2.add_child(odds_button)
+	odds_panel = UiStyle.make_vbox(4)
+	odds_panel.name = "Odds"
+	odds_panel.visible = false
+	v.add_child(odds_panel)
+	odds_title = UiStyle.make_label("", 20, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	odds_title.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 40.0, 0)
+	odds_panel.add_child(odds_title)
+	for d in DIFFICULTIES:
+		var l := UiStyle.make_label("", 22, DIFFICULTY_COLORS[d], HORIZONTAL_ALIGNMENT_LEFT)
+		l.name = "Odds_" + d
+		l.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 40.0, 0)
+		odds_panel.add_child(l)
+		odds_rows[d] = l
+	odds_note = UiStyle.make_label("", 20, UiStyle.DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	odds_note.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 40.0, 0)
+	odds_panel.add_child(odds_note)
+
+
+func _build_difficulties(col: VBoxContainer) -> void:
+	var box := UiStyle.make_vbox(10)
+	box.name = "Difficulties"
+	col.add_child(box)
+	for d in DIFFICULTIES:
+		var accent: Color = DIFFICULTY_COLORS[d]
+		var b := UiStyle.make_button("", accent, 34, DIFF_BUTTON_HEIGHT)
+		b.name = "Diff_" + d
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var center := CenterContainer.new()
+		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(center)
+		var v := UiStyle.make_vbox(4)
+		center.add_child(v)
+		var t := UiStyle.make_label("", 36, UiStyle.WHITE)
+		t.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(t)
+		var h := UiStyle.make_label("", 22, accent)
+		h.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 60.0, 0)
+		v.add_child(h)
+		b.pressed.connect(choose_difficulty.bind(d))
+		box.add_child(b)
+		diff_buttons[d] = {"button": b, "title": t, "hint": h}
+
+
+# 其余入口放在可滚动区（touch_list：从按钮上起滑只滚动，轻点才触发）
+func _build_scroll(col: VBoxContainer) -> void:
+	scroll = ScrollContainer.new()
+	scroll.name = "HubScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	touch = TouchList.attach(scroll)
+	touch.item_rejected.connect(func(_item: Control) -> void: ui_sound.emit("card_reject"))
+	var list := UiStyle.make_vbox(10)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	_entry(list, "Eggs", UiStyle.GOLD, show_eggs, 108.0)
+	var row1 := UiStyle.make_hbox(12)
+	list.add_child(row1)
+	_entry(row1, "Team", UiStyle.GREEN, show_team, 108.0, true)
+	_entry(row1, "Pokedex", UiStyle.LINK_ACCENT, show_pokedex, 108.0, true)
+	_entry(list, "Practice", UiStyle.RIVAL_ACCENT, func() -> void: start_practice.emit(progress.get_team()), 96.0)
+	var row := UiStyle.make_hbox(12)
+	list.add_child(row)
+	export_button = UiStyle.make_button("", UiStyle.DIM, 26, 80)
+	export_button.name = "Export"
+	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	export_button.pressed.connect(open_export)
+	row.add_child(export_button)
+	touch.add_item(export_button)
+	TouchList.enable_keyboard_focus(export_button)
+	import_button = UiStyle.make_button("", UiStyle.DIM, 26, 80)
+	import_button.name = "Import"
+	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	import_button.pressed.connect(open_import)
+	row.add_child(import_button)
+	touch.add_item(import_button)
+	TouchList.enable_keyboard_focus(import_button)
+
+
 func _process(delta: float) -> void:
 	if icons != null and icons.pending() > 0:
 		icons.pump()
-	# 孵化倒计时 / 每日换日：主页可见时每秒刷新入口文字
+	# 孵化倒计时：主页可见时每秒刷新孵蛋入口文字
 	_tick += delta
 	if _tick >= 1.0:
 		_tick = 0.0
 		if page == null and title_label != null:
-			_refresh_egg_entries()
+			_refresh_egg_entry()
 	# 单写者锁：另一页关闭后本页自动接手（服务会重新加载存档并发 changed → refresh）
 	if progress != null and progress.has_method("poll"):
 		progress.poll(delta)
 
 
-func _entry(col: BoxContainer, id: String, accent: Color, action: Callable, height: float = 132.0, half: bool = false) -> void:
-	var b := UiStyle.make_button("", accent, 34, height)
+func _entry(parent: BoxContainer, id: String, accent: Color, action: Callable, height: float, half: bool = false) -> void:
+	var b := UiStyle.make_button("", accent, 32, height)
 	b.name = id
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(center)
-	var v := UiStyle.make_vbox(6)
+	var v := UiStyle.make_vbox(4)
 	center.add_child(v)
-	var t := UiStyle.make_label("", 32 if half else 36, UiStyle.WHITE)
+	var t := UiStyle.make_label("", 30 if half else 32, UiStyle.WHITE)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(t)
-	var h := UiStyle.make_label("", 22 if half else 24, accent)
+	var h := UiStyle.make_label("", 22, accent)
 	h.custom_minimum_size = Vector2((UiStyle.CONTENT_WIDTH - 12.0) * 0.5 - 30.0 if half else UiStyle.CONTENT_WIDTH - 60.0, 0)
 	v.add_child(h)
 	b.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		action.call())
-	col.add_child(b)
+	parent.add_child(b)
+	touch.add_item(b)
+	TouchList.enable_keyboard_focus(b)
 	entries[id] = {"button": b, "title": t, "hint": h}
 
 
-# ---------------------------------------------------------------- 文案与提示
+# ---------------------------------------------------------------- 文案与状态
+
+static func difficulty_name(d: String) -> String:
+	return Loc.t("progress.difficulty." + d) if Loc.has_key("progress.difficulty." + d) else d
+
+
+static func difficulty_power(d: String) -> int:
+	return PvePreviewScreen.difficulty_power(d)
+
+
+func _quality(d: String) -> int:
+	return int(progress.quality_of(d))
+
+
+func _difficulty_of_quality(q: int) -> String:
+	for d in DIFFICULTIES:
+		if _quality(d) == q:
+			return d
+	return ""
+
+
+func _active_run() -> Dictionary:
+	var run: Variant = progress.active_run()
+	return run if run is Dictionary else {}
+
+
+static func encounter_npc(enc: Variant) -> String:
+	if not enc is Dictionary:
+		return ""
+	var key: String = str((enc as Dictionary).get("npc_name_key", ""))
+	return Loc.t(key) if key != "" and Loc.has_key(key) else ""
+
+
+static func percent(v: float) -> int:
+	return int(round(v * 100.0))
+
+
+static func odds_text(odds: Dictionary) -> String:
+	var parts: Array[String] = []
+	for tier in ODDS_TIERS:
+		parts.append(Loc.t("progress.hub.odds_item", {"tier": EggUi.tier_name(tier), "percent": percent(float(odds.get(tier, 0.0)))}))
+	return Loc.t("progress.hub.sep").join(parts)
+
 
 func refresh() -> void:
 	if title_label == null:
@@ -177,22 +370,21 @@ func refresh() -> void:
 	var content = progress.content
 	var d: Dictionary = progress.data()
 	var unlocked: int = (d.get("unlocked", []) as Array).size()
-	var cleared: int = (d.get("stage_clears", {}) as Dictionary).size()
 	var counts: Dictionary = progress.dex_counts()
 	title_label.text = Loc.t("progress.hub.title")
-	summary_label.text = Loc.t("progress.hub.summary", {"unlocked": unlocked, "families": content.families.size(), "cleared": cleared, "stages": content.stage_ids().size()})
-	_set_entry("Stages", Loc.t("progress.hub.stages"), _next_stage_hint())
+	summary_label.text = Loc.t("progress.hub.summary", {"unlocked": unlocked, "families": content.families.size(), "wins": _total_wins()})
+	_refresh_egg_progress()
+	_refresh_difficulties()
 	_set_entry("Pokedex", Loc.t("progress.hub.dex"), Loc.t("progress.hub.dex_hint", {"unlocked": int(counts["unlocked"]), "seen": int(counts["seen"]), "total": content.forms.size()}))
 	_set_entry("Team", Loc.t("progress.hub.team"), Loc.t("progress.hub.team_hint", {"names": content.family_list_text(progress.get_team())}))
 	_set_entry("Practice", Loc.t("progress.hub.practice"), Loc.t("progress.hub.practice_hint"))
-	_refresh_egg_entries()
+	_refresh_egg_entry()
 	export_button.text = Loc.t("progress.hub.export")
 	# 存档来自更新版本（只读）时内存里只是占位新档，不允许导出
 	export_button.disabled = not progress.can_export()
 	import_button.text = Loc.t("progress.hub.import")
-	# 非写者（单人进度正在另一个页面使用）：关卡挑战与导入禁用，立即练习与导出可用
+	# 非写者（单人进度正在另一个页面使用）：AI 挑战与导入禁用，立即练习与导出可用
 	import_button.disabled = not progress.can_import()
-	(entries["Stages"]["button"] as Button).disabled = not progress.can_play_stages()
 	back_button.text = Loc.t("progress.hub.back")
 	retry_button.text = Loc.t("progress.save.retry")
 	dismiss_button.text = Loc.t("progress.dialog.dismiss")
@@ -204,14 +396,89 @@ func refresh() -> void:
 			page.call("refresh_texts")
 
 
+func _total_wins() -> int:
+	if not progress.has_method("pve_stats"):
+		return 0
+	var wins := 0
+	var stats: Variant = progress.pve_stats()
+	if stats is Dictionary:
+		for k in stats:
+			var s: Variant = (stats as Dictionary)[k]
+			if s is Dictionary:
+				wins += int((s as Dictionary).get("wins", 0))
+	return wins
+
+
+func _refresh_egg_progress() -> void:
+	var pending: Array = progress.pending_win_quality()
+	var marks: int = mini(3, maxi(int(progress.egg_marks()), pending.size()))
+	egg_progress_label.text = Loc.t("progress.hub.egg_progress", {"marks": marks})
+	for i in 3:
+		var chip: Label = slot_chips[i]
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 8
+		sb.content_margin_right = 8
+		if i < pending.size():
+			var diff := _difficulty_of_quality(int(pending[i]))
+			chip.text = difficulty_name(diff) if diff != "" else "+%d" % int(pending[i])
+			sb.bg_color = DIFFICULTY_COLORS.get(diff, UiStyle.GOLD)
+			chip.add_theme_color_override("font_color", UiStyle.BASE)
+		elif i < marks:
+			# 迁移档：旧印记按 0 分计（简单）；pending 缺失时仍显示为已计
+			chip.text = difficulty_name("easy")
+			sb.bg_color = DIFFICULTY_COLORS["easy"]
+			chip.add_theme_color_override("font_color", UiStyle.BASE)
+		else:
+			chip.text = "○"
+			sb.bg_color = UiStyle.BUTTON_BG
+			sb.border_color = UiStyle.PANEL_EDGE
+			sb.set_border_width_all(2)
+			chip.add_theme_color_override("font_color", UiStyle.DIM)
+		chip.add_theme_stylebox_override("normal", sb)
+	quality_label.text = Loc.t("progress.hub.quality_line")
+	odds_button.text = Loc.t("progress.hub.odds_hide" if odds_open else "progress.hub.odds_show")
+	odds_panel.visible = odds_open
+	if odds_open:
+		odds_title.text = Loc.t("progress.hub.odds_title")
+		for d in DIFFICULTIES:
+			(odds_rows[d] as Label).text = Loc.t("progress.hub.odds_row", {"difficulty": difficulty_name(d), "odds": odds_text(progress.next_egg_odds(d))})
+		odds_note.text = Loc.t("progress.hub.odds_note")
+
+
+func toggle_odds() -> void:
+	ui_sound.emit("ui_click")
+	odds_open = not odds_open
+	_refresh_egg_progress()
+
+
+func _refresh_difficulties() -> void:
+	var can_play: bool = progress.can_play_pve()
+	var run := _active_run()
+	var run_diff: String = str(run.get("difficulty", ""))
+	for d in DIFFICULTIES:
+		var e: Dictionary = diff_buttons[d]
+		(e["title"] as Label).text = difficulty_name(d)
+		var hint: Label = e["hint"]
+		if not can_play:
+			hint.text = Loc.t("progress.hub.pve_readonly")
+		elif d == run_diff:
+			hint.text = Loc.t("progress.hub.diff_resume", {"npc": encounter_npc(run.get("encounter", {}))})
+		else:
+			hint.text = Loc.t("progress.hub.diff_hint", {"power": difficulty_power(d), "quality": _quality(d)})
+		(e["button"] as Button).disabled = not can_play
+	abandon_button.visible = can_play and run_diff != ""
+	abandon_button.text = Loc.t("progress.hub.abandon", {"difficulty": difficulty_name(run_diff)}) if run_diff != "" else ""
+
+
 func _set_entry(id: String, title: String, hint: String) -> void:
 	var e: Dictionary = entries[id]
 	(e["title"] as Label).text = title
 	(e["hint"] as Label).text = hint
 
 
-# 孵蛋入口：印记 x/3 · 孵化中剩余 / 可孵化 / 背包；没有蛋时给出下一关。每日入口：今日已计 x/3 · 距换日
-func _refresh_egg_entries() -> void:
+# 孵蛋入口：印记 x/3 · 孵化中剩余 / 可孵化 / 背包；没有蛋时提示选上方难度
+func _refresh_egg_entry() -> void:
 	var sum: Dictionary = progress.egg_summary()
 	var parts: Array[String] = [Loc.t("progress.hub.eggs_marks", {"marks": int(sum["marks"])})]
 	var inc: Dictionary = sum["incubating"]
@@ -223,29 +490,8 @@ func _refresh_egg_entries() -> void:
 		parts.append(Loc.t("progress.hub.eggs_bag", {"count": int(sum["queued"])}))
 	if inc.is_empty() and int(sum["queued"]) == 0:
 		parts.append(Loc.t("progress.hub.eggs_none"))
-		var next: Dictionary = progress.next_challenge()
-		parts.append(Loc.t("progress.hub.eggs_next", {"name": str(next["name"])}) if not next.is_empty() else Loc.t("progress.hub.eggs_all_done"))
+		parts.append(Loc.t("progress.hub.eggs_pick"))
 	_set_entry("Eggs", Loc.t("progress.hub.eggs"), Loc.t("progress.hub.sep").join(parts))
-	var daily_hint := ""
-	if progress.daily_unlocked():
-		var done := 0
-		for ch in progress.daily_challenges():
-			if bool((ch as Dictionary)["claimed"]):
-				done += 1
-		daily_hint = Loc.t("progress.hub.daily_hint", {"done": done, "left": EggUi.duration_text(int(progress.daily_reset_unix()) - int(progress.now_floor()))})
-	else:
-		daily_hint = Loc.t("progress.hub.daily_locked", {"stage": progress.content.stage_name(str(progress.content.daily_unlock_stage))})
-	_set_entry("Daily", Loc.t("progress.hub.daily"), daily_hint)
-	(entries["Daily"]["button"] as Button).disabled = not progress.can_play_stages() or not progress.daily_unlocked()
-
-
-func _next_stage_hint() -> String:
-	if not progress.can_play_stages():
-		return Loc.t("progress.hub.stages_readonly")
-	for sid in progress.stage_ids():
-		if progress.stage_state(sid) == "available":
-			return Loc.t("progress.hub.next_stage", {"npc": progress.content.npc_name(sid)})
-	return Loc.t("progress.hub.all_cleared")
 
 
 # 存档提示：保存失败（可重试）优先，其次损坏回退 / 合并 / 存储不可用等
@@ -262,13 +508,19 @@ func _refresh_notice() -> void:
 			lines.append(Loc.t("progress.save.failed"))
 			var err: String = progress.last_error()
 			if err != "":
-				lines.append(Loc.t("progress.save.error." + err))
+				lines.append(error_text(err))
 		else:
 			lines.append(Loc.t("progress.notice." + kind))
 	notice_label.text = NEWLINE.join(lines)
 	notice_label.add_theme_color_override("font_color", UiStyle.RED if failed else UiStyle.GOLD)
 	retry_button.visible = failed and progress.can_save() and (progress.has_unsettled() or progress.is_retryable(progress.last_error()))
 	dismiss_button.visible = not failed
+
+
+static func error_text(code: String) -> String:
+	if Loc.has_key("progress.save.error." + code):
+		return Loc.t("progress.save.error." + code)
+	return Loc.t("progress.save.error.write_failed")
 
 
 func retry_save() -> void:
@@ -289,7 +541,7 @@ func _show_pending_rewards() -> void:
 	dlg.closed.connect(_show_pending_tip.call_deferred)
 
 
-# 孵蛋提示（规则变化 / 孵化器）：一次一个，玩家点"知道了"后记入存档，不再出现
+# 一次性提示（pve_intro / egg_rules / incubator）：一次一个，玩家点"知道了"后记入存档，不再出现
 func _show_pending_tip() -> void:
 	if not is_inside_tree() or (dialog != null and is_instance_valid(dialog) and not dialog.is_queued_for_deletion()):
 		return
@@ -301,6 +553,70 @@ func _show_pending_tip() -> void:
 	dlg.tip_acknowledged.connect(func(tip_id: String) -> void:
 		progress.ack_tip(tip_id)
 		_show_pending_tip.call_deferred())
+
+
+# ---------------------------------------------------------------- 随机 AI 挑战
+
+# 点难度：另一档有未完成的一场 → 先确认放弃；同档 → 继续（begin_pve 原样返回）。
+func choose_difficulty(d: String) -> void:
+	if not progress.can_play_pve() or not DIFFICULTIES.has(d):
+		return
+	ui_sound.emit("ui_click")
+	# 契约流程：没有人接 battle_ready 时把 begin_pve / 预览交给 app_main
+	if get_signal_connection_list("battle_ready").is_empty():
+		start_pve.emit(d)
+		return
+	var run_diff: String = str(_active_run().get("difficulty", ""))
+	if run_diff != "" and run_diff != d:
+		_open_dialog().show_message(Loc.t("progress.hub.switch_title"),
+			Loc.t("progress.hub.switch_body", {"old": difficulty_name(run_diff), "new": difficulty_name(d)}), [
+				{"name": "Confirm", "text": Loc.t("progress.hub.switch_yes", {"new": difficulty_name(d)}), "accent": DIFFICULTY_COLORS[d], "action": open_pve.bind(d)},
+				{"name": "Close", "text": Loc.t("progress.dialog.cancel"), "accent": UiStyle.DIM},
+			])
+		return
+	open_pve(d)
+
+
+# begin_pve（先写盘再返回）→ 对手预览；失败时说明原因，不开战
+func open_pve(d: String) -> void:
+	var res: Dictionary = progress.begin_pve(d)
+	if not bool(res.get("ok", false)):
+		refresh()
+		_open_dialog().show_message(Loc.t("progress.pve.start_failed"), error_text(str(res.get("error", "write_failed"))))
+		return
+	show_preview(res)
+
+
+func show_preview(begin_result: Dictionary) -> void:
+	var s: Control = PvePreviewScreen.new()
+	s.name = "PvePreview"
+	s.setup(progress, icons, begin_result)
+	s.fight_requested.connect(_on_fight_requested)
+	# 返回不放弃：active_run 保留，主页对应难度显示"继续上一场"
+	s.back_requested.connect(_close_page)
+	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
+	_open_page(s)
+
+
+func _on_fight_requested(begin_result: Dictionary) -> void:
+	battle_ready.emit(begin_result)
+
+
+func confirm_abandon() -> void:
+	if _active_run().is_empty():
+		return
+	ui_sound.emit("ui_click")
+	_open_dialog().show_message(Loc.t("progress.hub.abandon_title"), Loc.t("progress.hub.abandon_body"), [
+		{"name": "Confirm", "text": Loc.t("progress.hub.abandon_yes"), "accent": UiStyle.RED, "action": abandon_run},
+		{"name": "Close", "text": Loc.t("progress.dialog.cancel"), "accent": UiStyle.DIM},
+	])
+
+
+func abandon_run() -> void:
+	var res: Dictionary = progress.abandon_pve()
+	refresh()
+	if not bool(res.get("ok", false)):
+		_open_dialog().show_message(Loc.t("progress.save.failed"), error_text(str(res.get("error", "write_failed"))))
 
 
 # ---------------------------------------------------------------- 子页面
@@ -324,18 +640,6 @@ func _close_page() -> void:
 	refresh()
 
 
-func show_stages(focus: String = "next") -> void:
-	if not progress.can_play_stages():
-		return
-	var s: Control = StageSelectScreen.new()
-	s.name = "StageSelect"
-	s.setup(progress, icons, focus)
-	s.start_stage.connect(func(sid: String) -> void: start_stage.emit(sid))
-	s.back_requested.connect(_close_page)
-	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
-	_open_page(s)
-
-
 func show_eggs() -> void:
 	var s: Control = EggScreens.new()
 	s.setup(progress, icons)
@@ -346,13 +650,9 @@ func show_eggs() -> void:
 		show_pokedex()
 		if page != null and page.has_method("open_detail"):
 			page.call("open_detail", form_id, false))
-	s.start_stage.connect(func(sid: String) -> void: start_stage.emit(sid))
+	# 没有蛋时"去 AI 挑战"：回到主页的难度选择
+	s.challenge_requested.connect(_close_page)
 	_open_page(s)
-
-
-# 每日挑战：关卡列表顶部即每日挑战区（start_stage("daily:<UTC 日期>:<slot>")）
-func show_daily() -> void:
-	show_stages("daily")
 
 
 func show_pokedex() -> void:
@@ -385,7 +685,7 @@ func _on_team_confirmed(team: Array, picker: Control) -> void:
 		picker.call("set_status", Loc.t("progress.team.error." + code))
 		return
 	# 写入失败：留在编队页并如实提示（内存中的队伍未改变）
-	picker.call("set_status", Loc.t("progress.save.failed") + NEWLINE + Loc.t("progress.save.error." + code))
+	picker.call("set_status", Loc.t("progress.save.failed") + NEWLINE + error_text(code))
 
 
 # ---------------------------------------------------------------- 存档导出 / 导入
@@ -397,7 +697,8 @@ func _open_dialog() -> Control:
 	var dlg: Control = SaveDialogs.new()
 	dlg.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
 	dlg.closed.connect(func() -> void:
-		dialog = null
+		if dialog == dlg:
+			dialog = null
 		refresh())
 	add_child(dlg)
 	dialog = dlg

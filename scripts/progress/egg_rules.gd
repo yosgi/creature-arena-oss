@@ -1,14 +1,16 @@
 extends RefCounted
 
-# 孵蛋规则（纯数据与纯逻辑，不依赖 Node；docs/egg_hatching_progression.md、docs/v5_contract.md 第 4 节）：
-# - 奖励源 ID：剧情 stage:<stage_id>:first_clear；每日 daily:<UTC 日期 YYYY-MM-DD>:<slot 0-2>。
-#   同一玩家同一源只计一次（claimed_egg_sources 为持久完整集合，按领取顺序保存，不截断）。
-# - 每个新源 +1 印记；集齐 3 枚在同一次存档修改中：印记 −3、生成 1 颗蛋、egg_awards_count +1、更新 rare_drought、记录源。
+# 孵蛋规则（纯数据与纯逻辑，不依赖 Node；docs/egg_hatching_progression.md、docs/v6_contract.md 第 1、4 节）：
+# - 奖励源 ID（每场唯一）：单人 pve:<run_id>；合作 coop:<battle_id>。旧版 stage:<id>:first_clear / daily:<日期>:<slot>
+#   只作为历史（claimed_egg_sources、旧蛋的 source_reward_id），不再发新奖励。
+# - 每次胜利 +1 印记并在 pending_win_quality 记下该场品质分（easy 0 / normal 1 / hard 2）；第 3 次胜利在同一次存档修改中：
+#   记录奖励源 → 按三场品质分之和查 quality_weights 抽稀有度 → 在该池未拥有进化线中抽取 → 生成蛋 →
+#   清空 pending_win_quality、egg_marks 归 0、egg_awards_count +1、更新 rare_drought（award_win）。
 # - 抽蛋：确定性随机数 = SHA-256(player_id + ":" + egg_awards_count) 派生（同一档同一序号结果唯一，重放不变）；
-#   先按稀有度权重抽池（第 10 颗保底稀有），再在该池"未拥有"（已解锁或已有未孵化蛋）的进化线里等概率抽；
-#   所中池已空 → 按 empty_pool_cycle（稀有 → 珍稀 → 常见 → 稀有）找仍有内容的池；全部拥有 → 纪念蛋。
+#   第 10 颗保底稀有；所中池已空 → 按 empty_pool_cycle（稀有 → 珍稀 → 常见 → 稀有）找仍有内容的池；全部拥有 → 纪念蛋。
 # - 孵化：1 个孵化槽；放入时写 started_at_utc / ready_at_utc（绝对时间，离线照常推进）；
 #   完成后轻点孵化，在同一次修改中写 hatched_at_utc 并把进化线加入 unlocked；已孵化的蛋重复孵化不再改动。
+# 不变量：所有已发奖胜场 = 3 × 胜场换来的蛋数 + egg_marks；pending_win_quality.size() == egg_marks。
 # 这里的函数只修改传入的存档字典（由 save_store.transact 的副本承载），不读写存储。
 
 const TIER_COMMON := "common"
@@ -21,13 +23,21 @@ const BAG_VISIBLE := 9                 # 背包最多显示 9 颗待孵蛋，其
 const MAX_ID_LENGTH := 64
 const MAX_PENDING_COOP := 16
 const MAX_ANOMALIES := 8
+const MAX_REWARDED := 256              # rewarded_run_ids 只保留最近这么多个（只作显示 / 兜底防重；幂等不依赖它）
 const UNKNOWN_TIME := "1970-01-01T00:00:00Z"
-const TIP_EGG_RULES := "egg_rules"     # 老档升级后的规则变化说明
+const TIP_EGG_RULES := "egg_rules"     # v1 老档升级后的规则变化说明（首通改为孵蛋）
 const TIP_INCUBATOR := "incubator"     # 第一次获得蛋时的孵化器提示
-const TIPS: Array[String] = [TIP_EGG_RULES, TIP_INCUBATOR]
+const TIP_PVE_INTRO := "pve_intro"     # v1 / v2 老档升级后：AI 挑战改为难度随机
+const TIPS: Array[String] = [TIP_EGG_RULES, TIP_INCUBATOR, TIP_PVE_INTRO]
 const ANOMALY_ROLLBACK := "rollback"
 const ANOMALY_FORWARD := "forward_jump"
 const ANOMALY_REBASE := "clock_rebased"     # 本机时间落后存档下限超过 1 天：视为时钟已纠正，孵化计时整体平移
+
+# 难度与品质分（docs/v6_contract.md 第 1 节；顺序固定）
+const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
+const QUALITY := {"easy": 0, "normal": 1, "hard": 2}
+const KIND_PVE := "pve"
+const KIND_COOP := "coop"
 
 # 错误码（UI：progress.egg.error.<code>）
 const ERR_EGG_UNKNOWN := "egg_unknown"
@@ -95,12 +105,12 @@ static func egg_id_for(player_id: String, seq: int) -> String:
 
 # ---------------------------------------------------------------- 奖励源 ID
 
-static func stage_source(stage_id: String) -> String:
-	return "stage:%s:first_clear" % stage_id
+static func pve_source(run_id: String) -> String:
+	return "pve:%s" % run_id
 
 
-static func daily_source(date: String, slot: int) -> String:
-	return "daily:%s:%d" % [date, slot]
+static func coop_source(battle_id: String) -> String:
+	return "coop:%s" % battle_id
 
 
 static func is_safe_id(text: String) -> bool:
@@ -112,14 +122,33 @@ static func is_safe_id(text: String) -> bool:
 	return true
 
 
-# {kind: "stage" | "daily" | "", stage_id, date, slot}
+static func is_difficulty(v: Variant) -> bool:
+	return v is String and DIFFICULTIES.has(str(v))
+
+
+static func quality_of(difficulty: String) -> int:
+	return int(QUALITY.get(difficulty, 0))
+
+
+# {kind: "pve" | "coop" | "stage" | "daily" | "", id（run_id / battle_id / stage_id）, date, slot}
+# stage / daily 为旧版历史奖励源，只用于识别旧蛋与 claimed_egg_sources，不再发奖。
 static func parse_source(source_id: String) -> Dictionary:
-	var out := {"kind": "", "stage_id": "", "date": "", "slot": -1}
-	if source_id.begins_with("stage:") and source_id.ends_with(":first_clear"):
+	var out := {"kind": "", "id": "", "date": "", "slot": -1}
+	if source_id.begins_with("pve:"):
+		var rid := source_id.substr(4)
+		if _is_hex32(rid):
+			out["kind"] = KIND_PVE
+			out["id"] = rid
+	elif source_id.begins_with("coop:"):
+		var bid := source_id.substr(5)
+		if is_safe_id(bid):
+			out["kind"] = KIND_COOP
+			out["id"] = bid
+	elif source_id.begins_with("stage:") and source_id.ends_with(":first_clear"):
 		var sid := source_id.substr(6, source_id.length() - 6 - ":first_clear".length())
 		if is_safe_id(sid):
 			out["kind"] = "stage"
-			out["stage_id"] = sid
+			out["id"] = sid
 	elif source_id.begins_with("daily:") and source_id.length() == "daily:YYYY-MM-DD:0".length():
 		var date := source_id.substr(6, 10)
 		var tail := source_id.substr(16)
@@ -132,6 +161,11 @@ static func parse_source(source_id: String) -> Dictionary:
 
 static func is_source_id(source_id: String) -> bool:
 	return str(parse_source(source_id)["kind"]) != ""
+
+
+# 新规则下的奖励源（pve / coop）：只有这些进入 rewarded_run_ids
+static func is_win_source(source_id: String) -> bool:
+	return str(parse_source(source_id)["kind"]) in [KIND_PVE, KIND_COOP]
 
 
 # YYYY-MM-DD（合法日期）
@@ -177,11 +211,6 @@ static func unix_of(iso: Variant) -> int:
 
 static func utc_date(unix: int) -> String:
 	return Time.get_datetime_string_from_unix_time(unix, false).substr(0, 10)
-
-
-# 下一次 UTC 00:00 换日的 Unix 秒
-static func next_utc_midnight(unix: int) -> int:
-	return (int(floor(float(unix) / 86400.0)) + 1) * 86400
 
 
 # ---------------------------------------------------------------- 查询
@@ -285,20 +314,38 @@ static func pity_remaining(doc: Dictionary, idx) -> int:
 
 # ---------------------------------------------------------------- 抽蛋与发放
 
-static func _weighted_tier(idx, u: float) -> String:
+# 品质分之和 → 稀有度权重（内容表 quality_weights；传说池恒为 0）
+static func tier_weights(idx, quality_sum: int) -> Dictionary:
+	return idx.quality_tier_weights(quality_sum)
+
+
+# 品质分之和对应的概率 {common, uncommon, rare}（归一化；不含保底 / 空池循环，供界面展示）
+static func odds_for(idx, quality_sum: int) -> Dictionary:
+	var w: Dictionary = tier_weights(idx, quality_sum)
+	var total := 0.0
+	for t in [TIER_COMMON, TIER_UNCOMMON, TIER_RARE]:
+		total += float(w.get(t, 0.0))
+	var out := {}
+	for t in [TIER_COMMON, TIER_UNCOMMON, TIER_RARE]:
+		out[t] = float(w.get(t, 0.0)) / total if total > 0.0 else 0.0
+	return out
+
+
+static func _weighted_tier(idx, u: float, weights: Dictionary = {}) -> String:
+	var w: Dictionary = weights if not weights.is_empty() else tier_weights(idx, 0)
 	var total := 0.0
 	for tier in idx.egg_tier_order:
-		total += maxf(0.0, idx.egg_tier_weight(str(tier)))
+		total += maxf(0.0, float(w.get(str(tier), 0.0)))
 	if total <= 0.0:
 		return TIER_COMMON
 	var acc := 0.0
 	var last := ""
 	for tier in idx.egg_tier_order:
-		var w: float = maxf(0.0, idx.egg_tier_weight(str(tier)))
-		if w <= 0.0:
+		var tw: float = maxf(0.0, float(w.get(str(tier), 0.0)))
+		if tw <= 0.0:
 			continue
 		last = str(tier)
-		acc += w / total
+		acc += tw / total
 		if u < acc:
 			return str(tier)
 	return last
@@ -317,12 +364,12 @@ static func _cycle_tier(idx, tier: String, avail: Dictionary) -> String:
 	return ""
 
 
-# 确定性抽一颗蛋（不修改 doc）：返回 {egg, drought_after, pity}
-static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String) -> Dictionary:
+# 确定性抽一颗蛋（不修改 doc）：quality_sum 为三场品质分之和（0..6）。返回 {egg, drought_after, pity}
+static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, quality_sum: int = 0) -> Dictionary:
 	var seq: int = int(doc.get("egg_awards_count", 0))
 	var pid: String = str(doc.get("player_id", ""))
 	var rng := rng_for(pid, seq)
-	# 两个随机数总是都取：结果只取决于 player_id 与序号
+	# 两个随机数总是都取：结果只取决于 player_id、序号与品质分之和
 	var u_tier := rng.next_unit()
 	var u_pick := rng.next_unit()
 	var avail := available_by_tier(doc, idx)
@@ -339,7 +386,7 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String) ->
 			tier = TIER_RARE
 			pity = true
 		else:
-			tier = _weighted_tier(idx, u_tier)
+			tier = _weighted_tier(idx, u_tier, tier_weights(idx, quality_sum))
 			if (avail.get(tier, []) as Array).is_empty():
 				tier = _cycle_tier(idx, tier, avail)
 	var egg := {
@@ -366,24 +413,60 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String) ->
 	return {"egg": egg, "drought_after": drought_after, "pity": pity}
 
 
-# 领取一个奖励源（在同一次存档修改中完成印记 / 抽蛋 / 计数 / 记录源）。
-# 返回 {claimed: 本次新领取, already: 之前已领取, egg_marks: 修改后的印记数, egg: 本次获得的蛋（可能为空）}
-static func award_source(doc: Dictionary, source_id: String, idx, at_iso: String) -> Dictionary:
-	var sources: Array = doc["claimed_egg_sources"]
-	if sources.has(source_id):
-		return {"claimed": false, "already": true, "egg_marks": int(doc.get("egg_marks", 0)), "egg": egg_for_source(doc, source_id).duplicate()}
-	sources.append(source_id)
+static func pending_quality_of(doc: Dictionary) -> Array:
+	var v: Variant = doc.get("pending_win_quality", [])
+	return v if v is Array else []
+
+
+static func quality_sum(list: Array) -> int:
+	var total := 0
+	for q in list:
+		total += int(q)
+	return total
+
+
+# 该奖励源是否已发过奖（最近的 rewarded_run_ids 或已有以它为来源的蛋）
+static func is_rewarded(doc: Dictionary, source_id: String) -> bool:
+	var list: Variant = doc.get("rewarded_run_ids", [])
+	if list is Array and (list as Array).has(source_id):
+		return true
+	return not egg_for_source(doc, source_id).is_empty()
+
+
+# 记一场胜利（在同一次存档修改中完成：奖励源 / 印记 / 品质分 / 第三场抽蛋 / 计数 / 保底）。
+# 返回 {gained: 本次新记, already: 之前已记, egg_marks, pending_quality: 修改后的待计品质分, quality, egg: 本次获得的蛋（可能为空）}
+static func award_win(doc: Dictionary, source_id: String, difficulty: String, idx, at_iso: String) -> Dictionary:
+	var q := quality_of(difficulty)
+	if is_rewarded(doc, source_id):
+		return {"gained": false, "already": true, "egg_marks": int(doc.get("egg_marks", 0)), "pending_quality": pending_quality_of(doc).duplicate(),
+			"quality": q, "egg": egg_for_source(doc, source_id).duplicate()}
+	if not doc.get("rewarded_run_ids") is Array:
+		doc["rewarded_run_ids"] = []
+	if not doc.get("rewarded_difficulty") is Dictionary:
+		doc["rewarded_difficulty"] = {}
+	if not doc.get("pending_win_quality") is Array:
+		doc["pending_win_quality"] = []
+	var rewarded: Array = doc["rewarded_run_ids"]
+	var diffs: Dictionary = doc["rewarded_difficulty"]
+	rewarded.append(source_id)
+	diffs[source_id] = difficulty
+	while rewarded.size() > MAX_REWARDED:
+		diffs.erase(str(rewarded.pop_front()))
+	var pending: Array = doc["pending_win_quality"]
+	pending.append(q)
 	var marks: int = int(doc.get("egg_marks", 0)) + 1
 	var egg := {}
 	if marks >= MARKS_PER_EGG:
-		marks -= MARKS_PER_EGG
-		var d := draw_egg(doc, idx, source_id, at_iso)
+		var total := quality_sum(pending)
+		var d := draw_egg(doc, idx, source_id, at_iso, total)
 		egg = d["egg"]
 		(doc["eggs"] as Array).append(egg)
 		doc["egg_awards_count"] = int(doc.get("egg_awards_count", 0)) + 1
 		doc["rare_drought"] = int(d["drought_after"])
+		marks = 0
+		pending.clear()
 	doc["egg_marks"] = marks
-	return {"claimed": true, "already": false, "egg_marks": marks, "egg": egg.duplicate()}
+	return {"gained": true, "already": false, "egg_marks": marks, "pending_quality": pending.duplicate(), "quality": q, "egg": egg.duplicate()}
 
 
 # ---------------------------------------------------------------- 孵化
@@ -570,7 +653,110 @@ static func sanitize_into(raw: Dictionary, out: Dictionary, idx) -> Array:
 	out["tips_shown"] = tips
 	var legacy: Variant = raw.get("legacy_v1", false)
 	out["legacy_v1"] = legacy is bool and bool(legacy)
+	_sanitize_v3(raw, out)
 	return hatched_families
+
+
+static func _safe_uint_dict(v: Variant, keys: Array) -> Dictionary:
+	var out := {}
+	for k in keys:
+		out[k] = _uint((v as Dictionary).get(k, 0)) if v is Dictionary else 0
+	return out
+
+
+# 存档 v3（随机 AI 挑战）字段：待计品质分、单人对局序号、进行中对局、最近模板、已发奖源、统计
+static func _sanitize_v3(raw: Dictionary, out: Dictionary) -> void:
+	# 待计品质分：长度恒等于 egg_marks（多出的取最近几场；不足的在前面补 0 = 旧档 / 无法确认的印记按简单计）
+	var marks: int = int(out["egg_marks"])
+	var quality: Array = []
+	var raw_q: Variant = raw.get("pending_win_quality", [])
+	if raw_q is Array:
+		for q in raw_q:
+			if (q is int or q is float) and is_finite(float(q)):
+				quality.append(clampi(int(q), 0, 2))
+	if quality.size() > marks:
+		quality = quality.slice(quality.size() - marks)
+	while quality.size() < marks:
+		quality.push_front(0)
+	out["pending_win_quality"] = quality
+	# 已发奖源（pve / coop），去重、保留最近 MAX_REWARDED 个；难度只为列表内的源保留
+	var rewarded: Array = []
+	var seen := {}
+	var raw_r: Variant = raw.get("rewarded_run_ids", [])
+	if raw_r is Array:
+		for x in raw_r:
+			if x is String and is_win_source(str(x)) and not seen.has(str(x)):
+				seen[str(x)] = true
+				rewarded.append(str(x))
+	if rewarded.size() > MAX_REWARDED:
+		rewarded = rewarded.slice(rewarded.size() - MAX_REWARDED)
+	out["rewarded_run_ids"] = rewarded
+	var diffs := {}
+	var raw_d: Variant = raw.get("rewarded_difficulty", {})
+	for src in rewarded:
+		var dv: Variant = (raw_d as Dictionary).get(src, "") if raw_d is Dictionary else ""
+		diffs[src] = str(dv) if is_difficulty(dv) else ""
+	out["rewarded_difficulty"] = diffs
+	# 单人序号：已结算序号单调、签发序号不小于已结算与进行中的序号
+	var settled: int = _uint(raw.get("pve_settled_seq", 0))
+	var issued: int = maxi(_uint(raw.get("pve_run_seq", 0)), settled)
+	var active: Variant = sanitize_active_run(raw.get("active_run", null))
+	if active is Dictionary and int((active as Dictionary)["seq"]) <= settled:
+		active = null   # 已结算 / 已放弃的序号永不重开
+	if active is Dictionary:
+		issued = maxi(issued, int((active as Dictionary)["seq"]))
+	out["pve_run_seq"] = issued
+	out["pve_settled_seq"] = settled
+	out["active_run"] = active
+	var last := {}
+	var raw_l: Variant = raw.get("last_template", {})
+	if raw_l is Dictionary:
+		for d in DIFFICULTIES:
+			var t: Variant = (raw_l as Dictionary).get(d, "")
+			if t is String and is_safe_id(str(t)):
+				last[d] = str(t)
+	out["last_template"] = last
+	var stats := {}
+	var raw_s: Variant = raw.get("pve_stats", {})
+	for d in DIFFICULTIES:
+		stats[d] = _safe_uint_dict((raw_s as Dictionary).get(d, {}) if raw_s is Dictionary else {}, ["wins", "losses", "abandons"])
+	out["pve_stats"] = stats
+	var lv2: Variant = raw.get("legacy_v2", false)
+	out["legacy_v2"] = lv2 is bool and bool(lv2)
+
+
+# 非负十进制整数文本，且不超过 int64 上限
+static func _is_seed_text(t: String) -> bool:
+	if t.length() < 1 or t.length() > 19:
+		return false
+	for i in t.length():
+		if not "0123456789".contains(t[i]):
+			return false
+	return t.length() < 19 or t <= "9223372036854775807"
+
+
+# 进行中的单人对局：{run_id: 32 hex, seq: >= 1, difficulty, seed: 十进制字符串, template_id, started_at_utc}；不合法 → null。
+# seed 以字符串保存（63 位整数超出 JSON 浮点精度）。
+static func sanitize_active_run(v: Variant) -> Variant:
+	if not v is Dictionary:
+		return null
+	var d: Dictionary = v
+	var rid: Variant = d.get("run_id", "")
+	var seq: int = _uint(d.get("seq", 0))
+	var diff: Variant = d.get("difficulty", "")
+	if not (rid is String and _is_hex32(str(rid))) or seq < 1 or not is_difficulty(diff):
+		return null
+	var seed_text := ""
+	var raw_seed: Variant = d.get("seed", "")
+	if raw_seed is String and _is_seed_text(str(raw_seed)):
+		seed_text = str(int(str(raw_seed)))
+	elif raw_seed is int and int(raw_seed) >= 0:
+		seed_text = str(int(raw_seed))
+	var tid: Variant = d.get("template_id", "")
+	var started: Variant = _time_or_null(d.get("started_at_utc", null))
+	return {"run_id": str(rid), "seq": seq, "difficulty": str(diff), "seed": seed_text,
+		"template_id": str(tid) if tid is String and is_safe_id(str(tid)) else "",
+		"started_at_utc": started if started != null else UNKNOWN_TIME}
 
 
 static func _is_hex32(text: String) -> bool:
@@ -582,7 +768,7 @@ static func _is_hex32(text: String) -> bool:
 	return true
 
 
-# 合作结算凭据：只保留白名单字段（不含会话令牌 / 恢复票据）
+# 合作结算凭据：只保留白名单字段（不含会话令牌 / 恢复票据）；stage_id 为 v5 旧凭据的历史字段，v6 用 difficulty
 static func sanitize_pending_coop(raw: Variant) -> Array:
 	var out: Array = []
 	var tokens := {}
@@ -600,6 +786,8 @@ static func sanitize_pending_coop(raw: Variant) -> Array:
 			for key in ["room_id", "stage_id", "battle_id", "seat"]:
 				var v: Variant = d.get(key, "")
 				entry[key] = str(v) if v is String and (str(v) == "" or _is_coop_field(str(v))) else ""
+			var dv: Variant = d.get("difficulty", "")
+			entry["difficulty"] = str(dv) if is_difficulty(dv) else ""
 			entry["created_at_utc"] = str(d["created_at_utc"]) if d.get("created_at_utc", "") is String and is_utc_iso(str(d.get("created_at_utc", ""))) else UNKNOWN_TIME
 			out.append(entry)
 	if out.size() > MAX_PENDING_COOP:
@@ -642,12 +830,19 @@ static func _merge_progress(target: Dictionary, other: Dictionary) -> void:
 
 
 # 多标签兜底合并：out 是较新的一边（已含其全部状态），mine 是另一边。
-# 1) 同一颗蛋合并孵化进度；2) mine 有而 out 没有的奖励源，按 out 的当前印记 / 序号重放（重新确定性抽蛋，不把两边印记相加、不对蛋数组取并集）；
-# 3) 其余标记（提示、异常、合作凭据、时间下限）取并集 / 较大值。
+# 1) 同一颗蛋合并孵化进度；
+# 2) mine 记过而 out 没记过的胜场（rewarded_run_ids），按 out 的当前印记 / 待计品质分 / 蛋序号用 award_win 重放
+#    （不把两边印记相加、不对蛋数组取并集）。out 的列表已满（可能截断过旧记录）时，只重放在 mine 中排在
+#    out 最早一条记录之后的源——这些一定是 out 从未见过的新胜场；无法确认的不重放（宁可少记，绝不重复发奖）；
+# 3) 单人序号取较大值；进行中对局只保留序号大于已结算序号者（永不重开已结算 / 已放弃的序号），两边都有时取序号较大的；
+# 4) 其余标记（旧奖励源历史、提示、异常、合作凭据、时间下限、统计、最近模板）取并集 / 较大值。
 static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
-	for key in ["eggs", "claimed_egg_sources", "pending_coop_results", "time_anomalies", "tips_shown"]:
+	for key in ["eggs", "claimed_egg_sources", "pending_coop_results", "time_anomalies", "tips_shown", "rewarded_run_ids", "pending_win_quality"]:
 		if not out.get(key) is Array:
 			out[key] = []
+	for key in ["rewarded_difficulty", "last_template", "pve_stats"]:
+		if not out.get(key) is Dictionary:
+			out[key] = {}
 	var by_id := {}
 	for e in out["eggs"]:
 		by_id[str((e as Dictionary).get("egg_id", ""))] = e
@@ -659,22 +854,42 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 			_merge_progress(target, egg)
 		else:
 			unmatched.append(egg)
-	var have := {}
-	for s in out["claimed_egg_sources"]:
-		have[str(s)] = true
-	var mine_sources: Variant = mine.get("claimed_egg_sources", [])
-	if mine_sources is Array:
-		for s in mine_sources:
-			if s is String and not have.has(str(s)):
-				have[str(s)] = true
-				var mine_egg := egg_for_source(mine, str(s))
-				var at: String = str(mine_egg.get("awarded_at_utc", out.get("updated_at", UNKNOWN_TIME))) if not mine_egg.is_empty() else str(out.get("updated_at", UNKNOWN_TIME))
-				award_source(out, str(s), idx, at)
+	# 旧奖励源只是历史：取并集，不重放
+	var legacy: Array = out["claimed_egg_sources"]
+	var mine_legacy: Variant = mine.get("claimed_egg_sources", [])
+	if mine_legacy is Array:
+		for s in mine_legacy:
+			if s is String and not legacy.has(str(s)):
+				legacy.append(str(s))
+	# 胜场重放
+	var out_list: Array = (out["rewarded_run_ids"] as Array).duplicate()
+	var mine_list: Array = mine.get("rewarded_run_ids", []) if mine.get("rewarded_run_ids", []) is Array else []
+	var mine_diffs: Dictionary = mine.get("rewarded_difficulty", {}) if mine.get("rewarded_difficulty", {}) is Dictionary else {}
+	var anchor := -1
+	var complete: bool = out_list.size() < MAX_REWARDED
+	if not complete and not out_list.is_empty():
+		anchor = mine_list.find(out_list[0])
+	for i in mine_list.size():
+		var src: String = str(mine_list[i])
+		if is_rewarded(out, src):
+			continue
+		if not complete and (anchor < 0 or i <= anchor):
+			continue
+		var diff: String = str(mine_diffs.get(src, ""))
+		if not is_difficulty(diff):
+			continue
+		var mine_egg := egg_for_source(mine, src)
+		var at: String = str(mine_egg.get("awarded_at_utc", out.get("updated_at", UNKNOWN_TIME))) if not mine_egg.is_empty() else str(out.get("updated_at", UNKNOWN_TIME))
+		award_win(out, src, diff, idx, at)
+		var pending_show: Variant = mine.get("unannounced_rewards", [])
+		if pending_show is Array and (pending_show as Array).has(src) and out.get("unannounced_rewards") is Array and not (out["unannounced_rewards"] as Array).has(src):
+			(out["unannounced_rewards"] as Array).append(src)
 	# 重放出来的蛋若与 mine 的那颗完全相同，带上它的孵化进度
 	for egg in unmatched:
 		var replayed := find_egg(out, str((egg as Dictionary).get("egg_id", "")))
 		if not replayed.is_empty() and same_egg(replayed, egg):
 			_merge_progress(replayed, egg)
+	_merge_pve(out, mine)
 	var tokens := {}
 	for p in out["pending_coop_results"]:
 		tokens[str((p as Dictionary).get("claim_token", ""))] = p
@@ -700,7 +915,38 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 			if not (out["tips_shown"] as Array).has(t):
 				(out["tips_shown"] as Array).append(t)
 	out["legacy_v1"] = bool(out.get("legacy_v1", false)) or bool(mine.get("legacy_v1", false))
+	out["legacy_v2"] = bool(out.get("legacy_v2", false)) or bool(mine.get("legacy_v2", false))
 	var a_floor: String = str(out.get("time_floor_utc", UNKNOWN_TIME))
 	var b_floor: String = str(mine.get("time_floor_utc", UNKNOWN_TIME))
 	if unix_of(b_floor) > unix_of(a_floor):
 		out["time_floor_utc"] = b_floor
+
+
+# 单人对局字段的单调合并（见 merge_into 第 3 条）
+static func _merge_pve(out: Dictionary, mine: Dictionary) -> void:
+	var settled: int = maxi(_uint(out.get("pve_settled_seq", 0)), _uint(mine.get("pve_settled_seq", 0)))
+	var issued: int = maxi(maxi(_uint(out.get("pve_run_seq", 0)), _uint(mine.get("pve_run_seq", 0))), settled)
+	var chosen: Variant = null
+	for cand in [sanitize_active_run(out.get("active_run", null)), sanitize_active_run(mine.get("active_run", null))]:
+		if cand is Dictionary and int((cand as Dictionary)["seq"]) > settled:
+			if chosen == null or int((cand as Dictionary)["seq"]) > int((chosen as Dictionary)["seq"]):
+				chosen = cand
+	if chosen is Dictionary:
+		issued = maxi(issued, int((chosen as Dictionary)["seq"]))
+	out["pve_settled_seq"] = settled
+	out["pve_run_seq"] = issued
+	out["active_run"] = chosen
+	var last: Dictionary = out["last_template"]
+	var mine_last: Variant = mine.get("last_template", {})
+	if mine_last is Dictionary:
+		for d in DIFFICULTIES:
+			if not last.has(d) and (mine_last as Dictionary).has(d):
+				last[d] = (mine_last as Dictionary)[d]
+	var stats: Dictionary = out["pve_stats"]
+	var mine_stats: Variant = mine.get("pve_stats", {})
+	for d in DIFFICULTIES:
+		var a: Dictionary = _safe_uint_dict(stats.get(d, {}), ["wins", "losses", "abandons"])
+		var b: Dictionary = _safe_uint_dict((mine_stats as Dictionary).get(d, {}) if mine_stats is Dictionary else {}, ["wins", "losses", "abandons"])
+		for k in a:
+			a[k] = maxi(int(a[k]), int(b[k]))
+		stats[d] = a

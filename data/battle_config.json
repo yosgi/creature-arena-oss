@@ -780,6 +780,26 @@
       ],
       "swap_gain_threshold": 0.2,
       "swap_min_interval": 6.0
+    },
+    "tactician": {
+      "description": "Hard PvE AI: quicker decisions, matchup swaps, early evolution, shields under pressure",
+      "decision_interval": 0.35,
+      "swap_hp_threshold": 0.35,
+      "shield_hp_threshold": 0.55,
+      "evolve_min_hp": 0.2,
+      "engaged_range": 340,
+      "partner_defensive_hp": 0.55,
+      "manual_multi_hits": 1,
+      "matchup_swap": true,
+      "evolve_swap_cards": 1,
+      "evolve_swap_min_hp": 0.5,
+      "priority": [
+        "evolve",
+        "partner",
+        "signature"
+      ],
+      "swap_gain_threshold": 0.15,
+      "swap_min_interval": 5.0
     }
   },
   "arena": {

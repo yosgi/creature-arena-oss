@@ -42,6 +42,11 @@ var visual_scale: float = 1.0
 var radius_mult: float = 1.0
 # 阶段缺省体型表（config.body_scale.stage_defaults：{"<max_stage>": [各阶段倍率]}），由 sim 在 setup 前设置。
 var scale_defaults: Dictionary = {}
+# v6 席位加成（契约 v6 第 3 节）：在阶段倍率之后再乘的 HP / 攻击 / 防御倍率，各项 [1.0, 1.25]；
+# 缺省 1.0 = 无加成（乘 1.0 在浮点下精确，旧行为逐位不变）。由 sim 在构造 / load_snapshot 时设置，进化后继续生效。
+var bonus_hp_mult: float = 1.0
+var bonus_attack_mult: float = 1.0
+var bonus_defense_mult: float = 1.0
 
 var position: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2.DOWN
@@ -154,9 +159,9 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	var entry := stage_entry(creature, evolution_stage)
 	role = String(entry.get("role", creature.get("role", "ranged")))
 	preferred_range = float(entry.get("preferred_range", base_preferred_range))
-	max_hp = maxi(1, int(round(float(base_max_hp) * float(entry.get("hp_mult", 1.0)))))
-	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)))))
-	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)))))
+	max_hp = maxi(1, int(round(float(base_max_hp) * float(entry.get("hp_mult", 1.0)) * bonus_hp_mult)))
+	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)) * bonus_attack_mult)))
+	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)) * bonus_defense_mult)))
 	speed = base_speed * float(entry.get("speed_mult", 1.0))
 	var dflt := default_scale(scale_defaults, max_evolution_stage, evolution_stage)
 	visual_scale = float(entry.get("visual_scale", dflt))
@@ -188,6 +193,16 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 		move_cooldowns[mid] = float(old_cd.get(prev_id, old_cd.get(mid, 0.0)))
 	partner_skill_id = partner_skill
 	signature_move_id = signature
+
+
+# 是否带有非缺省的席位数值加成。
+func has_stat_bonus() -> bool:
+	return bonus_hp_mult != 1.0 or bonus_attack_mult != 1.0 or bonus_defense_mult != 1.0
+
+
+# 席位数值加成视图（快照用）：{hp, attack, defense}。
+func stat_bonus_view() -> Dictionary:
+	return {"hp": bonus_hp_mult, "attack": bonus_attack_mult, "defense": bonus_defense_mult}
 
 
 func is_final_stage() -> bool:

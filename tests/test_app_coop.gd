@@ -1,15 +1,17 @@
 extends SceneTree
 
-# 协议 v4 双人合作剧情（房间客户端）的 headless 测试（假传输 / 假 API / 假进度服务，不依赖真实服务器）：
-# - 模式入口三项（1v1 好友对战 / 2v2 四人对战 / 双人合作剧情）；协议 < 4 时合作入口禁用；选合作 → 合作选关页。
-# - 合作选关：按本机进度（coop_eligible）列出关卡，不满足前置写明原因并禁用；缺少 coop_eligible 时降级并标注；
-#   选关建房带 stage_id + 本机队伍；加入带本机队伍。
-# - 大厅：关卡名、两名真人与两个 AI 席位、队伍、准备与 eligible；本机不满足 → 不能准备并自动上报 eligible:false；
-#   ready 带 eligible；队友不满足 → 房主看到原因与"改选关卡"（set_stage；被拒时"离开并重新开房"）。
-# - 结算：start 的 claim_token 交给进度服务暂存；coop_result → settle_coop 只结算一次 → ack → 删除暂存；
-#   写入失败可重试；断线判负 / 败北不发奖（仍 ack）；1v1 / 2v2 不调用 settle_coop；启动补领；
-#   claim_token 不出现在 URL / 日志 / sessionStorage / 恢复票据记录 / 发往服务器的 WS 消息中。
-# - 战斗：合作关卡条、AI 名称、奖励面板（重试按钮）；本席位全灭 → "队友仍在作战"横幅；match_seq 换局清除上一局凭据。
+# 协议 v5 双人合作随机挑战（房间客户端，docs/v6_contract.md 第 7 节）的 headless 测试（假传输 / 假 API / 假进度服务，不依赖真实服务器）：
+# - 模式入口三项（1v1 好友对战 / 2v2 四人对战 / 双人合作挑战）；服务器协议 < 5 时合作入口禁用并说明，app 不进入难度页。
+# - 难度页：简单 / 普通 / 困难三个大按钮（品质 +0/+1/+2、"难度越高稀有蛋机会越高"），touch_list 登记；没有资格检查 / 前置文案；
+#   选难度建房带 {difficulty, team}；加入带本机队伍。
+# - 大厅：难度、"随机对手"（开战前 AI 席位无阵容）→ 开战后本场 NPC / 地形 / AI 阵容；ready 只带 ready；
+#   房主大厅内改难度（set_difficulty；被拒提示），队友看不到改难度按钮；大厅按钮全部登记 touch_list（U-1）。
+# - 结算：start 的 claim_token 以 {room_id, battle_id, seat, difficulty, claim_token} 交给进度服务暂存；
+#   coop_result → settle_coop(result + claim_token)（是否发奖只由进度服务决定）→ 写入成功后展示"孵蛋进度 x/3"/ 蛋 → ack → 删除暂存；
+#   写入失败可重试（不 ack）；败北 / 断线判负 / 中止也交给进度服务记录并 ack；1v1 / 2v2 不调用 settle_coop；
+#   启动补领 + 成为存档写者时补领；404 太旧放弃 / 新的保留；claim_token 不出现在 URL / 日志 / sessionStorage / 恢复票据 / WS 消息。
+# - 战斗：合作条（难度 + 遭遇 + AI 名称）、奖励面板；本席位全灭 → "队友仍在作战"横幅；match_seq 换局清除上一局凭据、换新遭遇。
+# - 错误码 invalid_difficulty / not_host / mode_unavailable 等都有中英文案（不显示原始码）。
 # 运行：godot --headless --path . -s res://tests/test_app_coop.gd
 
 const Serde := preload("res://scripts/net/serde.gd")
@@ -25,12 +27,16 @@ const AppMain := preload("res://scripts/app/app_main.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const NOW := 1_800_000_000.0
+const PROTO := 5
 const INVITE := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 const TICKET := "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
 const CLAIM := "c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1"
 const CLAIM2 := "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
 const TEAM := ["bulbasaur", "charmander", "squirtle"]
 const FRIEND_TEAM := ["pikachu", "eevee", "meowth"]
+const ENCOUNTER := {"template_id": "forest_swarm", "npc_name_key": "progress.npc.bug_catcher", "terrain": "grass"}
+const BOT1 := ["caterpie", "weedle", "paras"]
+const BOT2 := ["pidgey", "rattata", "spearow"]
 
 
 class CaptureLogger extends Logger:
@@ -185,11 +191,8 @@ class FakeBridge extends RefCounted:
 		share_finished.emit(false)
 
 
-# 进度服务替身（无 coop_eligible：验证降级）
-class FakeProgressBase extends RefCounted:
-	var stages: Array[String] = ["stage_01", "stage_02", "stage_03"]
-	var cleared: Dictionary = {"stage_01": true}
-	var requires: Dictionary = {"stage_01": [], "stage_02": ["stage_01"], "stage_03": ["stage_02"]}
+# 进度服务替身（形状同 docs/v6_contract.md 第 5 节）：暂存凭据、settle_coop（只在 A 胜 + knockout / time_limit + rewardable + 合法难度时发奖）
+class FakeProgress extends RefCounted:
 	var team: Array = ["bulbasaur", "charmander", "squirtle"]
 	var settle_calls: Array = []
 	var settle_fail := 0
@@ -197,24 +200,10 @@ class FakeProgressBase extends RefCounted:
 	var stashed: Array = []
 	var dropped: Array = []
 	var pending: Array = []
-
-	func stage_ids() -> Array[String]:
-		return stages
-
-	func missing_requires(stage_id: String) -> Array:
-		var out: Array = []
-		for r in requires.get(stage_id, []):
-			if not cleared.has(r):
-				out.append(r)
-		return out
-
-	func stage_state(stage_id: String) -> String:
-		if cleared.has(stage_id):
-			return "cleared"
-		return "available" if missing_requires(stage_id).is_empty() else "locked"
-
-	func stage_info(stage_id: String) -> Dictionary:
-		return {"id": stage_id, "name_key": "progress.stage.%s.name" % stage_id}
+	var marks := 0
+	var next_egg: Dictionary = {"egg_id": "egg-1", "tier": "rare", "duration_sec": 14400}
+	var writer := true
+	var polls := 0
 
 	func get_team() -> Array:
 		return team.duplicate()
@@ -222,23 +211,43 @@ class FakeProgressBase extends RefCounted:
 	func family_display_name(f: String) -> String:
 		return f.capitalize()
 
-	# 形状同 progress_service.settle_coop
+	func is_writer() -> bool:
+		return writer
+
+	func poll(_delta: float) -> bool:
+		polls += 1
+		return false
+
 	func settle_coop(result: Dictionary) -> Dictionary:
 		settle_calls.append(result.duplicate(true))
 		if settle_fail > 0:
 			settle_fail -= 1
-			return {"ok": false, "rewards": [], "error": "write_failed", "retryable": true}
+			return {"ok": false, "error": "save_failed", "retryable": true}
 		var bid := str(result.get("battle_id", ""))
+		var tok := str(result.get("claim_token", ""))
+		for p in pending:
+			if str((p as Dictionary).get("claim_token", "")) == tok and tok != "":
+				(p as Dictionary)["settled"] = true
+		var win: bool = str(result.get("winner_team", "")) == "A" and str(result.get("reason", "")) in ["knockout", "time_limit"] \
+			and result.get("rewardable", false) == true and str(result.get("difficulty", "")) in ["easy", "normal", "hard"]
 		if settled.has(bid):
-			return {"ok": true, "rewards": [], "error": "", "already_settled": true, "first_clear": false, "mark_gained": false, "egg": {}, "reason": ""}
+			return {"ok": true, "error": "", "won": win, "already": true, "mark_gained": false, "egg_marks": marks, "egg": {}, "reason": ""}
 		settled[bid] = true
-		return {"ok": true, "rewards": [{"source_id": "stage:stage_02:first_clear", "mark": 1, "egg": {}}], "error": "", "already_settled": false,
-			"first_clear": true, "mark_gained": true, "egg_marks": 1, "egg": {}, "reason": ""}
+		if not win:
+			return {"ok": true, "error": "", "won": false, "already": false, "mark_gained": false, "egg_marks": marks, "egg": {}, "reason": "not_won"}
+		marks += 1
+		var egg := {}
+		if marks >= 3:
+			marks = 0
+			egg = next_egg.duplicate()
+		return {"ok": true, "error": "", "won": true, "already": false, "mark_gained": true, "egg_marks": marks, "pending_quality": [],
+			"quality": 1, "egg": egg, "source_id": "coop:" + bid, "reason": ""}
 
 	func remember_coop_claim(rec: Dictionary) -> Dictionary:
 		stashed.append(rec.duplicate(true))
 		var r := rec.duplicate(true)
 		r["settled"] = false
+		r["created_at_utc"] = "2027-01-15T07:00:00Z"
 		pending.append(r)
 		return {"ok": true, "error": ""}
 
@@ -249,16 +258,6 @@ class FakeProgressBase extends RefCounted:
 		dropped.append(token)
 		pending = pending.filter(func(r) -> bool: return str((r as Dictionary).get("claim_token", "")) != token)
 		return {"ok": true, "error": ""}
-
-
-class FakeProgress extends FakeProgressBase:
-	var elig_override: Dictionary = {}   # stage_id -> 返回值
-
-	func coop_eligible(stage_id: String) -> Variant:
-		if elig_override.has(stage_id):
-			return elig_override[stage_id]
-		var miss := missing_requires(stage_id)
-		return {"eligible": miss.is_empty(), "reason": "" if miss.is_empty() else "missing_requires", "missing": miss}
 
 
 class MockSim extends RefCounted:
@@ -354,21 +353,23 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_api_bodies()
 	await _test_mode_entries()
-	await _test_coop_select_page()
+	await _test_version_gating()
+	await _test_difficulty_page()
 	await _test_create_coop_from_app()
 	await _test_lobby_host_view()
-	_test_guest_join_not_eligible()
-	_test_ready_carries_eligible()
-	await _test_restage()
+	await _test_lobby_change_difficulty()
+	await _test_guest_lobby()
+	_test_ready_plain()
 	_test_coop_result_settles_once()
 	_test_settle_retry()
-	_test_forfeit_no_reward()
+	_test_no_reward_results()
+	_test_egg_reward_text()
 	_test_pvp_ignores_coop_result()
 	await _test_startup_reclaim()
+	await _test_writer_reclaim()
 	_test_claim_token_privacy()
 	await _test_battle_ui_and_spectate()
 	_test_match_seq_new_match()
-	_test_real_shape_eligibility()
 	_test_real_progress_service()
 	_test_texts_and_errors()
 	_finish()
@@ -403,7 +404,7 @@ func _make_remote(api: FakeApi, bridge: FakeBridge, progress = null) -> RefCount
 		var m := MockSim.new()
 		mirrors.append(m)
 		return m
-	var remote = RemoteSession.new(api, _new_fake_socket(), bridge, "http://localhost:8080", 4, factory)
+	var remote = RemoteSession.new(api, _new_fake_socket(), bridge, "http://localhost:8080", PROTO, factory)
 	remote.clock_unix = func() -> float: return NOW
 	remote.progress = progress
 	return remote
@@ -415,7 +416,7 @@ func _cur() -> FakeTransport:
 
 func _ok(data: Dictionary, status: int = 200) -> Dictionary:
 	var d := data.duplicate(true)
-	d["protocol_version"] = 4
+	d["protocol_version"] = PROTO
 	return {"ok": true, "status": status, "error": "", "message": "", "data": d}
 
 
@@ -423,19 +424,20 @@ func _err(code: String, status: int = 0) -> Dictionary:
 	return {"ok": false, "status": status, "error": code, "message": "", "data": {}}
 
 
-# 合作 RoomState：真人 s0 / s1（A 队）+ AI 伪席位 b1 / b2（bot: true，按 server/room.gd）
-func _coop_room(state: String, extra_seats: Dictionary = {}, extra: Dictionary = {}) -> Dictionary:
+# 合作 RoomState（协议 v5）：真人 s0 / s1（A 队）+ AI 伪席位 b1 / b2（bot: true）。
+# 开战前 encounter 为 null、AI roster 为 [] / profile ""；started 时为本场遭遇与阵容
+func _coop_room(state: String, extra_seats: Dictionary = {}, extra: Dictionary = {}, started: bool = false) -> Dictionary:
 	var waiting := state == "waiting_for_guest"
 	var seats := {
-		"s0": {"joined": true, "connected": true, "ready": false, "side": "a1", "team": "A", "is_host": true, "pauses_used": 0, "bot": false, "eligible": false, "roster": TEAM.duplicate()},
-		"s1": {"joined": not waiting, "connected": not waiting, "ready": false, "side": "a2", "team": "A", "is_host": false, "pauses_used": 0, "bot": false, "eligible": false, "roster": [] if waiting else FRIEND_TEAM.duplicate()},
-		"b1": {"joined": true, "connected": true, "ready": true, "side": "b1", "team": "B", "is_host": false, "pauses_used": 0, "bot": true, "eligible": true, "roster": ["rattata", "pidgey", "spearow"], "profile": "default"},
-		"b2": {"joined": true, "connected": true, "ready": true, "side": "b2", "team": "B", "is_host": false, "pauses_used": 0, "bot": true, "eligible": true, "roster": ["zubat", "ekans", "sandshrew"], "profile": "default"},
+		"s0": {"joined": true, "connected": true, "ready": false, "side": "a1", "team": "A", "is_host": true, "pauses_used": 0, "bot": false, "roster": TEAM.duplicate()},
+		"s1": {"joined": not waiting, "connected": not waiting, "ready": false, "side": "a2", "team": "A", "is_host": false, "pauses_used": 0, "bot": false, "roster": [] if waiting else FRIEND_TEAM.duplicate()},
+		"b1": {"joined": true, "connected": true, "ready": true, "side": "b1", "team": "B", "is_host": false, "pauses_used": 0, "bot": true, "roster": BOT1.duplicate() if started else [], "profile": "default" if started else ""},
+		"b2": {"joined": true, "connected": true, "ready": true, "side": "b2", "team": "B", "is_host": false, "pauses_used": 0, "bot": true, "roster": BOT2.duplicate() if started else [], "profile": "default" if started else ""},
 	}
 	for k in extra_seats:
 		(seats[k] as Dictionary).merge(extra_seats[k], true)
-	var r := {"room_id": "rc", "mode": "coop_story", "state": state, "protocol_version": 4, "stage_id": "stage_02", "match_seq": 0,
-		"seats": seats, "paused": false, "pause_seat": "", "grace_left": 0, "result": {}, "rematch": {"s0": false, "s1": false}, "draining": false}
+	var r := {"room_id": "rc", "mode": "coop_pve", "state": state, "protocol_version": PROTO, "difficulty": "normal", "encounter": ENCOUNTER.duplicate() if started else null,
+		"match_seq": 1 if started else 0, "seats": seats, "paused": false, "pause_seat": "", "grace_left": 0, "result": {}, "rematch": {"s0": false, "s1": false}, "draining": false}
 	r.merge(extra, true)
 	return r
 
@@ -452,131 +454,33 @@ func _push(msg: Dictionary, remote: RefCounted) -> void:
 	remote.update(0.016)
 
 
-func _create_ok(seat: String = "s0") -> Dictionary:
-	return _ok({"room_id": "rc", "mode": "coop_story", "seat": seat, "side": "a1" if seat == "s0" else "a2", "team": "A", "stage_id": "stage_02",
+func _create_ok(seat: String = "s0", difficulty: String = "normal") -> Dictionary:
+	return _ok({"room_id": "rc", "mode": "coop_pve", "seat": seat, "side": "a1" if seat == "s0" else "a2", "team": "A", "difficulty": difficulty,
 		"roster": TEAM.duplicate(), "session_token": "sess-" + seat, "resume_ticket": TICKET, "invite_token": INVITE, "invite_path": "/join/" + INVITE, "ws_url": "wss://arena.test/ws"}, 201)
+
+
+func _start_msg(seq: int = 1, battle_id: String = "bat1", token: String = CLAIM, encounter: Dictionary = ENCOUNTER) -> Dictionary:
+	return {"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30, "mode": "coop_pve", "match_seq": seq,
+		"battle_id": battle_id, "claim_token": token, "difficulty": "normal", "encounter": encounter.duplicate()}
 
 
 # 合作房主进入对战（mock 镜像），返回会话
 func _coop_host_in_battle(api: FakeApi, bridge: FakeBridge, progress) -> RefCounted:
 	api.result = _create_ok()
 	var remote := _make_remote(api, bridge, progress)
-	remote.start_create_coop("stage_02", TEAM)
+	remote.start_create_coop("normal", TEAM)
 	_welcome(remote, "s0", _coop_room("both_joined"))
-	_push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30, "mode": "coop_story", "match_seq": 1,
-		"stage_id": "stage_02", "battle_id": "bat1", "claim_token": CLAIM}, remote)
+	_push(_start_msg(), remote)
 	_push({"t": "snapshot", "tick": 10, "state": {"tick": 10, "elapsed": 0.3}}, remote)
 	return remote
 
 
 func _result(winner_team: String, reason: String, battle_id: String = "bat1", seat: String = "s0", extra: Dictionary = {}) -> Dictionary:
-	var r := {"room_id": "rc", "stage_id": "stage_02", "battle_id": battle_id, "match_seq": 1, "winner_team": winner_team, "seat": seat,
-		"side": "a1", "reason": reason, "battle_reason": reason, "eligible": true, "rewardable": winner_team == "A" and (reason == "knockout" or reason == "time_limit"),
+	var r := {"room_id": "rc", "battle_id": battle_id, "match_seq": 1, "difficulty": "normal", "template_id": "forest_swarm", "winner_team": winner_team, "seat": seat,
+		"side": "a1", "reason": reason, "battle_reason": reason, "rewardable": winner_team == "A" and (reason == "knockout" or reason == "time_limit"),
 		"finished_at_utc": "2027-01-15T08:00:00Z"}
 	r.merge(extra, true)
 	return r
-
-
-# ---------------------------------------------------------------- 请求体
-
-func _test_api_bodies() -> void:
-	var body := RoomApi.build_create_body(4, "coop_story", {"stage_id": "stage_02", "team": TEAM.duplicate()})
-	_check(body == {"protocol_version": 4, "mode": "coop_story", "stage_id": "stage_02", "team": TEAM}, "coop create body carries stage_id + team (%s)" % [body])
-	_check(RoomApi.build_create_body(4, "1v1") == {"protocol_version": 4, "mode": "1v1"}, "1v1 create body unchanged")
-	_check(AppSettings.normalize_coop_team(["a", "b", "a"]).is_empty() and AppSettings.normalize_coop_team(["a", "b"]).is_empty() and AppSettings.normalize_coop_team(TEAM) == TEAM, "coop team: 3 distinct ids")
-	_check(AppSettings.side_for_seat("s1", "coop_story") == "a2" and AppSettings.team_for_seat("s1", "coop_story") == "A", "coop s1 -> a2 / A (not b1)")
-	_check(AppSettings.claim_token_of(CLAIM) == CLAIM and AppSettings.claim_token_of("bad token!") == "" and AppSettings.claim_token_of(5) == "", "claim token shape check")
-
-
-# ---------------------------------------------------------------- 模式入口
-
-func _test_mode_entries() -> void:
-	var screen = RoomScreen.new()
-	screen.setup(null, FakeBridge.new())
-	root.add_child(screen)
-	await process_frame
-	var ids: Array = screen.mode_buttons.keys()
-	_check(ids == ["1v1", "2v2", "coop_story"], "three mode entries in order (%s)" % [ids])
-	var titles: Array = []
-	for m in ids:
-		titles.append((screen._mode_labels[m][0] as Label).text)
-	_check(titles == [Loc.t("room.mode.1v1"), Loc.t("room.mode.2v2"), Loc.t("room.mode.coop_story")], "entry titles")
-	Loc.set_locale("zh_CN")
-	var zh: Array = []
-	for m in ids:
-		zh.append((screen._mode_labels[m][0] as Label).text)
-	_check(zh == ["1v1 好友对战", "2v2 四人对战", "双人合作剧情"], "entries in Chinese (%s)" % [zh])
-	Loc.set_locale("en")
-	var col: Control = screen.status_label.get_parent()
-	_check(col.size.y <= 1280.0 and col.size.x <= 720.0, "mode select fits 720x1280 (%s)" % col.size)
-	var chosen: Array = []
-	screen.mode_chosen.connect(func(m: String) -> void: chosen.append(m))
-	(screen.mode_buttons["coop_story"] as Button).pressed.emit()
-	_check(chosen == ["coop_story"], "coop entry emits coop_story")
-	screen.set_coop_supported(false)
-	_check((screen.mode_buttons["coop_story"] as Button).disabled and (screen._mode_labels["coop_story"][1] as Label).text == Loc.t("room.mode.coop_story.unsupported"), "protocol < 4 disables co-op with a reason")
-	screen.queue_free()
-	await process_frame
-
-
-# ---------------------------------------------------------------- 合作选关
-
-func _stage_text(screen, sid: String) -> String:
-	return (screen.coop_stage_buttons[sid] as Button).text
-
-
-func _test_coop_select_page() -> void:
-	var p := FakeProgress.new()
-	var screen = RoomScreen.new()
-	screen.setup(null, FakeBridge.new())
-	screen.setup_coop_select(p)
-	root.add_child(screen)
-	await process_frame
-	_check(screen.coop_box.visible and not screen.mode_box.visible, "coop select page shown")
-	_check(screen.coop_stage_buttons.size() == 3, "all stages listed")
-	_check(screen.coop_touch != null and screen.coop_touch.item_count() == 3, "stage list registered with touch_list (tap vs scroll)")
-	screen.refresh()
-	_check(screen.coop_touch.item_count() == 3, "list rebuild re-registers items without duplicates")
-	_check(not (screen.coop_stage_buttons["stage_01"] as Button).disabled and _stage_text(screen, "stage_01").contains(Loc.t("room.coop.stage.cleared")), "cleared stage selectable")
-	_check(not (screen.coop_stage_buttons["stage_02"] as Button).disabled and _stage_text(screen, "stage_02").contains(Loc.t("room.coop.stage.available")), "next stage selectable")
-	var s3: Button = screen.coop_stage_buttons["stage_03"]
-	var need := Loc.t("room.coop.reason.missing_requires", {"stages": Loc.t("progress.stage.stage_02.name")})
-	_check(s3.disabled and s3.text.contains(need), "locked stage disabled with reason (%s)" % s3.text)
-	_check(screen.coop_note_label.text.contains(Loc.t("room.coop.rule_local")) and not screen.coop_note_label.text.contains(Loc.t("room.coop.fallback_note")), "rule says 'by local progress', no fallback note")
-	_check(screen.coop_team_label.text.contains("Bulbasaur") and screen.coop_team_label.text.contains("Squirtle"), "local team shown")
-	var col: Control = screen.status_label.get_parent()
-	_check(col.size.y <= 1280.0, "coop select fits 720x1280 (%s)" % col.size)
-	var picked: Array = []
-	screen.coop_stage_chosen.connect(func(s: String) -> void: picked.append(s))
-	var back := [0]
-	screen.mode_select_requested.connect(func() -> void: back[0] += 1)
-	(screen.coop_stage_buttons["stage_02"] as Button).pressed.emit()
-	screen.coop_back_button.pressed.emit()
-	_check(picked == ["stage_02"] and back[0] == 1, "stage pick / back signals")
-	screen.queue_free()
-	# 降级：进度服务没有 coop_eligible → 已首通 + 下一关，并标注
-	var pb := FakeProgressBase.new()
-	var s2 = RoomScreen.new()
-	s2.setup(null, FakeBridge.new())
-	s2.setup_coop_select(pb)
-	root.add_child(s2)
-	await process_frame
-	_check(not (s2.coop_stage_buttons["stage_02"] as Button).disabled and (s2.coop_stage_buttons["stage_03"] as Button).disabled, "fallback: cleared + next stage allowed")
-	_check(s2.coop_note_label.text.contains(Loc.t("room.coop.fallback_note")), "fallback is labelled")
-	# 队伍不完整 → 全部禁用并说明
-	pb.team = ["bulbasaur"]
-	s2.refresh()
-	_check((s2.coop_stage_buttons["stage_01"] as Button).disabled and s2.coop_team_label.text == Loc.t("room.coop.reason.team_invalid"), "invalid local team blocks creation")
-	s2.queue_free()
-	# 无进度服务
-	var s3s = RoomScreen.new()
-	s3s.setup(null, FakeBridge.new())
-	s3s.setup_coop_select(null)
-	root.add_child(s3s)
-	await process_frame
-	_check(s3s.coop_stage_buttons.is_empty() and s3s.coop_team_label.text == Loc.t("room.coop.reason.progress_unavailable"), "no progress service -> explained")
-	s3s.queue_free()
-	await process_frame
 
 
 func _make_app(bridge: FakeBridge, api: FakeApi, progress) -> Control:
@@ -591,6 +495,150 @@ func _make_app(bridge: FakeBridge, api: FakeApi, progress) -> Control:
 	return app
 
 
+func _row_text(screen, seat: String, part: String) -> String:
+	return (screen.seat_rows[seat][part] as Label).text
+
+
+# ---------------------------------------------------------------- 请求体 / 设置
+
+func _test_api_bodies() -> void:
+	var body := RoomApi.build_create_body(PROTO, "coop_pve", {"difficulty": "hard", "team": TEAM.duplicate()})
+	_check(body == {"protocol_version": 5, "mode": "coop_pve", "difficulty": "hard", "team": TEAM}, "coop create body carries difficulty + team (%s)" % [body])
+	var bad := RoomApi.build_create_body(PROTO, "coop_pve", {"difficulty": "nightmare", "team": TEAM.duplicate(), "stage_id": "stage_01", "protocol_version": 9})
+	_check(not bad.has("difficulty") and not bad.has("stage_id") and int(bad["protocol_version"]) == 5, "unknown difficulty / stage_id / protocol override dropped (%s)" % [bad])
+	_check(RoomApi.build_create_body(PROTO, "1v1") == {"protocol_version": 5, "mode": "1v1"}, "1v1 create body unchanged")
+	_check(AppSettings.MODE_COOP == "coop_pve" and AppSettings.MODES == ["1v1", "2v2", "coop_pve"] and not AppSettings.MODES.has("coop_story"), "mode list: coop_story replaced by coop_pve")
+	_check(AppSettings.COOP_MIN_PROTOCOL == 5, "co-op needs protocol 5")
+	_check(AppSettings.DIFFICULTIES == ["easy", "normal", "hard"] and AppSettings.difficulty_of("hard") == "hard" and AppSettings.difficulty_of("HARD") == "" and AppSettings.difficulty_of(2) == "", "difficulty ids")
+	_check(AppSettings.normalize_coop_team(["a", "b", "a"]).is_empty() and AppSettings.normalize_coop_team(["a", "b"]).is_empty() and AppSettings.normalize_coop_team(TEAM) == TEAM, "coop team: 3 distinct ids")
+	_check(AppSettings.side_for_seat("s1", "coop_pve") == "a2" and AppSettings.team_for_seat("s1", "coop_pve") == "A", "coop s1 -> a2 / A (not b1)")
+	_check(AppSettings.claim_token_of(CLAIM) == CLAIM and AppSettings.claim_token_of("bad token!") == "" and AppSettings.claim_token_of(5) == "", "claim token shape check")
+	# v4 服务端（protocol_version 4）的响应 → version_mismatch
+	var v4 := RoomApi.parse_response(HTTPRequest.RESULT_SUCCESS, 201, JSON.stringify({"room_id": "r", "protocol_version": 4}).to_utf8_buffer(), PROTO)
+	_check(not bool(v4["ok"]) and str(v4["error"]) == "version_mismatch", "v4 server response -> version_mismatch")
+	# set_difficulty 意图的线上格式
+	transports.clear()
+	var sock = _new_fake_socket()
+	sock.open("wss://arena.test/ws", "rc", "sess", PROTO)
+	(transports[-1] as FakeTransport).ready_state = 1
+	sock.update(0.016)
+	(transports[-1] as FakeTransport).push({"t": "welcome", "seat": "s0", "side": "a1", "team": "A", "mode": "coop_pve", "last_seq": 0, "room": {}})
+	sock.update(0.016)
+	var seq: int = sock.send_set_difficulty("hard")
+	var sd: Array = (transports[-1] as FakeTransport).sent_of_type("set_difficulty")
+	_check(seq > 0 and sd.size() == 1 and str(sd[0]["difficulty"]) == "hard" and int(sd[0]["seq"]) == seq and not sock.has_method("send_set_stage"), "set_difficulty {difficulty, seq} (%s)" % [sd])
+	var hello: Array = (transports[-1] as FakeTransport).sent_of_type("hello")
+	_check(hello.size() == 1 and int(hello[0]["v"]) == 5, "hello carries protocol 5")
+	sock.close()
+
+
+# ---------------------------------------------------------------- 模式入口 / 版本门槛
+
+func _test_mode_entries() -> void:
+	var screen = RoomScreen.new()
+	screen.setup(null, FakeBridge.new())
+	root.add_child(screen)
+	await process_frame
+	var ids: Array = screen.mode_buttons.keys()
+	_check(ids == ["1v1", "2v2", "coop_pve"], "three mode entries in order (%s)" % [ids])
+	var titles: Array = []
+	for m in ids:
+		titles.append((screen._mode_labels[m][0] as Label).text)
+	_check(titles == [Loc.t("room.mode.1v1"), Loc.t("room.mode.2v2"), Loc.t("room.mode.coop_pve")], "entry titles")
+	Loc.set_locale("zh_CN")
+	var zh: Array = []
+	for m in ids:
+		zh.append((screen._mode_labels[m][0] as Label).text)
+	_check(zh == ["1v1 好友对战", "2v2 四人对战", "双人合作挑战"], "entries in Chinese (%s)" % [zh])
+	Loc.set_locale("en")
+	var col: Control = screen.status_label.get_parent()
+	_check(col.size.y <= 1280.0 and col.size.x <= 720.0, "mode select fits 720x1280 (%s)" % col.size)
+	var chosen: Array = []
+	screen.mode_chosen.connect(func(m: String) -> void: chosen.append(m))
+	(screen.mode_buttons["coop_pve"] as Button).pressed.emit()
+	_check(chosen == ["coop_pve"], "coop entry emits coop_pve")
+	screen.set_coop_supported(false)
+	var hint: String = (screen._mode_labels["coop_pve"][1] as Label).text
+	_check((screen.mode_buttons["coop_pve"] as Button).disabled and hint == Loc.t("room.mode.coop_pve.unsupported"), "protocol < 5 disables co-op with a reason (%s)" % hint)
+	Loc.set_locale("zh_CN")
+	_check((screen._mode_labels["coop_pve"][1] as Label).text == "服务器版本暂不支持合作挑战", "unsupported reason in Chinese")
+	Loc.set_locale("en")
+	screen.queue_free()
+	await process_frame
+
+
+func _test_version_gating() -> void:
+	var api := FakeApi.new()
+	var app := _make_app(FakeBridge.new(), api, FakeProgress.new())
+	await process_frame
+	_check(int(app.protocol_version) == 5, "client protocol 5 from server_config.json (%d)" % int(app.protocol_version))
+	app.protocol_version = 4
+	app.show_mode_select()
+	await process_frame
+	_check((app.screen.mode_buttons["coop_pve"] as Button).disabled, "server protocol 4 -> co-op entry disabled")
+	app.show_coop_select()
+	await process_frame
+	_check(app.screen.get_script() == RoomScreen and app.screen.mode_box.visible and not app.screen.coop_box.visible and api.calls.is_empty(), "protocol 4: no difficulty page / no room")
+	app.protocol_version = 5
+	app.show_mode_select()
+	await process_frame
+	_check(not (app.screen.mode_buttons["coop_pve"] as Button).disabled, "protocol 5 -> co-op entry enabled")
+	app.queue_free()
+	await process_frame
+
+
+# ---------------------------------------------------------------- 难度页
+
+func _test_difficulty_page() -> void:
+	var p := FakeProgress.new()
+	var screen = RoomScreen.new()
+	screen.setup(null, FakeBridge.new())
+	screen.setup_coop_select(p)
+	root.add_child(screen)
+	await process_frame
+	_check(screen.coop_box.visible and not screen.mode_box.visible, "difficulty page shown")
+	_check(screen.coop_difficulty_buttons.keys() == ["easy", "normal", "hard"], "three difficulties in order")
+	_check(screen.coop_touch != null and screen.coop_touch.item_count() == 3, "difficulty buttons registered with touch_list")
+	screen.refresh()
+	_check(screen.coop_touch.item_count() == 3, "refresh does not re-register")
+	for d in ["easy", "normal", "hard"]:
+		var b: Button = screen.coop_difficulty_buttons[d]
+		_check(not b.disabled and b.text.contains(Loc.t("room.coop.difficulty." + d)) and b.text.contains("+%d" % int(AppSettings.DIFFICULTY_QUALITY[d])), "%s button: name + quality (%s)" % [d, b.text])
+	_check(screen.coop_note_label.text == Loc.t("room.coop.odds_hint"), "harder = rarer eggs explained")
+	_check(screen.coop_team_label.text.contains("Bulbasaur") and screen.coop_team_label.text.contains("Squirtle"), "local team shown")
+	_check(screen.status_label.text == Loc.t("room.coop.select_title"), "page title")
+	var col: Control = screen.status_label.get_parent()
+	_check(col.size.y <= 1280.0, "difficulty page fits 720x1280 (%s)" % col.size)
+	Loc.set_locale("zh_CN")
+	var zh: Array = []
+	for d in ["easy", "normal", "hard"]:
+		zh.append((screen.coop_difficulty_buttons[d] as Button).text.split("\n")[0])
+	_check(zh == ["简单", "普通", "困难"], "difficulties in Chinese (%s)" % [zh])
+	_check(col.size.y <= 1280.0, "difficulty page in Chinese fits (%s)" % col.size)
+	Loc.set_locale("en")
+	var picked: Array = []
+	screen.coop_difficulty_chosen.connect(func(d: String) -> void: picked.append(d))
+	var back := [0]
+	screen.mode_select_requested.connect(func() -> void: back[0] += 1)
+	(screen.coop_difficulty_buttons["hard"] as Button).pressed.emit()
+	screen.coop_back_button.pressed.emit()
+	_check(picked == ["hard"] and back[0] == 1, "difficulty pick / back signals")
+	# 队伍不完整 → 全部禁用并说明
+	p.team = ["bulbasaur"]
+	screen.refresh()
+	_check((screen.coop_difficulty_buttons["easy"] as Button).disabled and screen.coop_team_label.text == Loc.t("room.coop.reason.team_invalid"), "invalid local team blocks creation")
+	screen.queue_free()
+	# 无进度服务
+	var s3 = RoomScreen.new()
+	s3.setup(null, FakeBridge.new())
+	s3.setup_coop_select(null)
+	root.add_child(s3)
+	await process_frame
+	_check((s3.coop_difficulty_buttons["normal"] as Button).disabled and s3.coop_team_label.text == Loc.t("room.coop.reason.progress_unavailable"), "no progress service -> explained")
+	s3.queue_free()
+	await process_frame
+
+
 func _test_create_coop_from_app() -> void:
 	var bridge := FakeBridge.new()
 	var api := FakeApi.new()
@@ -599,22 +647,30 @@ func _test_create_coop_from_app() -> void:
 	await process_frame
 	app.screen.friend_button.pressed.emit()
 	await process_frame
-	_check(app.screen.get_script() == RoomScreen and not (app.screen.mode_buttons["coop_story"] as Button).disabled, "protocol 4: co-op entry enabled")
-	(app.screen.mode_buttons["coop_story"] as Button).pressed.emit()
+	_check(app.screen.get_script() == RoomScreen and not (app.screen.mode_buttons["coop_pve"] as Button).disabled, "protocol 5: co-op entry enabled")
+	(app.screen.mode_buttons["coop_pve"] as Button).pressed.emit()
 	await process_frame
-	_check(app.screen.get_script() == RoomScreen and app.screen.coop_box.visible and api.calls.is_empty(), "co-op entry -> stage select, no room yet")
-	api.result = _create_ok()
-	(app.screen.coop_stage_buttons["stage_02"] as Button).pressed.emit()
+	_check(app.screen.get_script() == RoomScreen and app.screen.coop_box.visible and api.calls.is_empty(), "co-op entry -> difficulty page, no room yet")
+	api.result = _create_ok("s0", "hard")
+	(app.screen.coop_difficulty_buttons["hard"] as Button).pressed.emit()
 	await process_frame
-	_check(api.calls == [["create", "coop_story"]], "create request mode coop_story")
-	_check(api.create_extra.size() == 1 and api.create_extra[0] == {"stage_id": "stage_02", "team": TEAM}, "create carries stage_id + local team (%s)" % [api.create_extra])
-	_check(app.session != null and app.session.is_coop() and app.session.stage_id == "stage_02" and app.session.viewer_side == "a1", "coop session as a1")
-	# 返回选关
+	_check(api.calls == [["create", "coop_pve"]], "create request mode coop_pve")
+	_check(api.create_extra.size() == 1 and api.create_extra[0] == {"difficulty": "hard", "team": TEAM}, "create carries difficulty + local team (%s)" % [api.create_extra])
+	_check(app.session != null and app.session.is_coop() and app.session.get_difficulty() == "hard" and app.session.viewer_side == "a1", "coop session as a1, hard")
+	# 返回难度页 → 模式选择
 	app.show_coop_select()
 	await process_frame
 	app.screen.coop_back_button.pressed.emit()
 	await process_frame
-	_check(app.screen.get_script() == RoomScreen and app.screen.mode_box.visible, "stage select back -> mode select")
+	_check(app.screen.get_script() == RoomScreen and app.screen.mode_box.visible, "difficulty page back -> mode select")
+	# 建房错误：错误页"重新开房" → 合作难度页
+	api.result = _err("invalid_difficulty", 400)
+	app.start_create_coop("normal")
+	await process_frame
+	_check(app.session.phase == "error" and app.screen.recreate_button.visible and app.screen.error_title_label.text == Loc.t("error.invalid_difficulty.title"), "invalid_difficulty -> error page with recreate")
+	app.screen.recreate_button.pressed.emit()
+	await process_frame
+	_check(app.session == null and app.screen.coop_box.visible, "recreate -> difficulty page")
 	app.queue_free()
 	await process_frame
 	# 邀请链接加入：带本机队伍
@@ -631,99 +687,143 @@ func _test_create_coop_from_app() -> void:
 
 # ---------------------------------------------------------------- 大厅
 
-func _row_text(screen, seat: String, part: String) -> String:
-	return (screen.seat_rows[seat][part] as Label).text
-
-
 func _test_lobby_host_view() -> void:
 	var api := FakeApi.new()
 	api.result = _create_ok()
 	var p := FakeProgress.new()
 	var remote := _make_remote(api, FakeBridge.new(), p)
-	remote.start_create_coop("stage_02", TEAM)
+	remote.start_create_coop("normal", TEAM)
 	_welcome(remote, "s0", _coop_room("waiting_for_guest"))
-	# 进入大厅即上报本机资格（ready:false + eligible:true）
-	var rd := _cur().sent_of_type("ready")
-	_check(rd.size() == 1 and not bool(rd[0]["ready"]) and bool(rd[0]["eligible"]), "lobby entry reports eligibility (%s)" % [rd])
-	_push({"t": "room", "room": _coop_room("both_joined", {"s0": {"eligible": true}, "s1": {"eligible": false}})}, remote)
-	_check(_cur().sent_of_type("ready").size() == 1, "no repeat report once the server agrees")
+	_check(_cur().sent_of_type("ready").is_empty(), "no eligibility report on lobby entry (v5 has no requirements)")
+	_push({"t": "room", "room": _coop_room("both_joined")}, remote)
 	var screen = RoomScreen.new()
 	screen.setup(remote, FakeBridge.new())
 	root.add_child(screen)
 	await process_frame
-	_check(screen.title_label.text == Loc.t("room.title.coop_story", {"stage": Loc.t("progress.stage.stage_02.name")}), "lobby title has the stage name (%s)" % screen.title_label.text)
-	_check(screen.coop_panel.visible, "coop panel shown")
-	_check(screen.coop_rule_label.text == Loc.t("room.coop.rule_local"), "lobby explains 'by local progress'")
+	_check(screen.title_label.text == Loc.t("room.title.coop_pve", {"title": Loc.t("room.coop.difficulty.normal")}), "lobby title has the difficulty (%s)" % screen.title_label.text)
+	_check(screen.coop_panel.visible and screen.coop_diff_label.text == Loc.t("room.coop.difficulty_line", {"difficulty": Loc.t("room.coop.difficulty.normal"), "quality": 1}), "difficulty line (%s)" % screen.coop_diff_label.text)
+	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_random"), "opponent random before start")
 	_check(screen.seat_rows.keys() == ["s0", "s1", "b1", "b2"], "two humans then two AI rows (%s)" % [screen.seat_rows.keys()])
 	_check(_row_text(screen, "b1", "name").contains("AI 1") and _row_text(screen, "b2", "name").contains("AI 2") and _row_text(screen, "b1", "status") == Loc.t("room.coop.ai_status"), "AI seats rendered")
-	_check(_row_text(screen, "b1", "detail").contains("Rattata"), "AI roster shown")
+	_check(_row_text(screen, "b1", "detail").contains(Loc.t("room.coop.random_opponent")) and not _row_text(screen, "b1", "detail").contains("Caterpie"), "AI shown as random opponent before start (%s)" % _row_text(screen, "b1", "detail"))
 	_check(_row_text(screen, "s0", "detail").contains("Bulbasaur") and _row_text(screen, "s1", "detail").contains("Pikachu"), "human rosters shown")
-	_check(_row_text(screen, "s1", "status") == Loc.t("room.coop.seat_blocked"), "friend not eligible shown on the seat")
-	_check(screen.sub_label.text == Loc.t("room.coop.friend_blocked_host"), "host told to pick an earlier stage (%s)" % screen.sub_label.text)
-	_check(screen.coop_elig_label.text.contains(Loc.t("room.coop.friend_status_no")), "friend status line")
-	_check(screen.restage_button.visible and not screen.leave_restage_button.visible, "host can change stage")
-	_check(not screen.ready_button.disabled, "host eligible -> can ready")
+	_check(not screen.ready_button.disabled and screen.ready_button.visible, "both joined -> can ready (no requirement checks)")
+	_check(screen.lobby_diff_row.visible and (screen.lobby_diff_buttons["normal"] as Button).text == Loc.t("room.coop.difficulty.current", {"name": Loc.t("room.coop.difficulty.normal")}), "host sees difficulty buttons, current marked")
 	_check(remote.count_joined() == 2 and remote.get_seat_ids() == ["s0", "s1"], "AI seats don't count as players")
-	# 竖屏 720×1280 逻辑像素（360×640 时等比缩小）：已就位与等待邀请两种大厅都放得下
+	var touch = screen.lobby_touch
+	_check(touch != null and touch.item_count() >= 8, "all lobby buttons registered with touch_list (%d)" % (touch.item_count() if touch != null else -1))
+	var all_text := ""
+	for l in [screen.status_label, screen.sub_label, screen.coop_diff_label, screen.coop_enc_label, screen.coop_rule_label, screen.coop_change_label]:
+		all_text += (l as Label).text + "\n"
+	_check(not all_text.to_lower().contains("requirement") and not all_text.to_lower().contains("eligib"), "no requirement texts in the lobby (%s)" % all_text)
 	var col: Control = screen.status_label.get_parent()
 	_check(col.size.y <= 1280.0, "coop lobby (all joined) fits 720x1280 (%s)" % col.size)
-	_push({"t": "room", "room": _coop_room("waiting_for_guest", {"s0": {"eligible": true}})}, remote)
+	_push({"t": "room", "room": _coop_room("waiting_for_guest")}, remote)
 	await process_frame
 	_check(screen.invite_panel.visible and col.size.y <= 1280.0, "coop lobby (waiting + invite) fits 720x1280 (%s)" % col.size)
 	Loc.set_locale("zh_CN")
 	await process_frame
-	_check(col.size.y <= 1280.0, "coop lobby in Chinese fits (%s)" % col.size)
+	_check(screen.coop_enc_label.text == "对手：随机对手（开战时抽取）" and col.size.y <= 1280.0, "coop lobby in Chinese (%s / %s)" % [screen.coop_enc_label.text, col.size])
 	Loc.set_locale("en")
-	_push({"t": "room", "room": _coop_room("both_joined", {"s0": {"eligible": true}, "s1": {"eligible": false}})}, remote)
+	# 开战：RoomState 带本场遭遇与 AI 阵容 → 大厅（重连时可见）显示 NPC / 地形 / 阵容
+	_push({"t": "room", "room": _coop_room("playing", {}, {}, true)}, remote)
+	await process_frame
+	_check(remote.has_encounter() and remote.get_encounter() == ENCOUNTER, "encounter from RoomState (%s)" % [remote.get_encounter()])
+	var npc := Loc.t("progress.npc.bug_catcher")
+	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_terrain", {"npc": npc, "terrain": Loc.terrain_name("grass")}), "encounter NPC + terrain shown (%s)" % screen.coop_enc_label.text)
+	_check(screen.title_label.text.contains(npc) and _row_text(screen, "b1", "detail").contains("Caterpie") and _row_text(screen, "b2", "detail").contains("Pidgey"), "AI rosters after start")
+	_check(not screen.lobby_diff_row.visible, "no difficulty change after start")
 	var info: Dictionary = remote.build_match_info()
 	var sides: Array = []
 	for s in info.get("seats", []):
 		sides.append(str((s as Dictionary)["side"]))
 	_check(str(info.get("mode", "")) == "2v2" and sides == ["a1", "a2", "b1", "b2"], "mirror match: a1 a2 b1 b2 (%s)" % [sides])
+	# 重赛前 RoomState.encounter 回到 null → 再次显示随机对手
+	_push({"t": "room", "room": _coop_room("finished")}, remote)
+	_check(not remote.has_encounter(), "encounter cleared when the server says null")
+	# 畸形遭遇不显示原样字符串
+	_push({"t": "room", "room": _coop_room("both_joined", {}, {"encounter": {"template_id": 5, "npc_name_key": "evil.key", "terrain": "lava"}})}, remote)
+	_check(not remote.has_encounter(), "malformed encounter ignored")
 	screen.queue_free()
 	await process_frame
 
 
-func _test_guest_join_not_eligible() -> void:
-	var api := FakeApi.new()
-	api.result = _create_ok("s1")
-	var p := FakeProgress.new()
-	p.cleared = {}   # 朋友还没通关 stage_01
-	var remote := _make_remote(api, FakeBridge.new(), p)
-	remote.join_team = FRIEND_TEAM.duplicate()
-	remote.start_join(INVITE)
-	_check(api.join_teams == [FRIEND_TEAM], "join request carries team")
-	# 服务端记录的 eligible 与本机不一致（此前上报过 true，本机进度已变）→ 上报 eligible:false，房主据此看到原因
-	_welcome(remote, "s1", _coop_room("both_joined", {"s0": {"eligible": true}, "s1": {"eligible": true}}))
-	var e: Dictionary = remote.get_my_eligibility()
-	_check(not bool(e["eligible"]) and str(e["reason"]) == "missing_requires" and e["missing"] == ["stage_01"], "guest local eligibility false with missing stage")
-	var rd := _cur().sent_of_type("ready")
-	_check(rd.size() == 1 and not bool(rd[0]["ready"]) and not bool(rd[0]["eligible"]), "guest reports eligible:false so the host can see it")
-	_push({"t": "room", "room": _coop_room("both_joined", {"s0": {"eligible": true}, "s1": {"eligible": false}})}, remote)
-	_check(_cur().sent_of_type("ready").size() == 1, "no repeat once the server shows eligible:false")
-	_check(not remote.set_ready(true) and _cur().sent_of_type("ready").size() == 1, "ineligible guest cannot ready")
-	var screen = RoomScreen.new()
-	screen.setup(remote, FakeBridge.new())
-	root.add_child(screen)
-	_check(screen.ready_button.disabled and screen.ready_button.text == Loc.t("room.coop.ready_blocked"), "ready button blocked")
-	_check(screen.sub_label.text == Loc.t("room.coop.you_blocked"), "guest told to ask for an earlier stage")
-	var need := Loc.t("room.coop.reason.missing_requires", {"stages": Loc.t("progress.stage.stage_01.name")})
-	_check(screen.coop_elig_label.text.contains(need), "guest sees which stage is missing (%s)" % screen.coop_elig_label.text)
-	_check(not screen.restage_button.visible, "guest cannot change stage")
-	screen.free()
-
-
-func _test_ready_carries_eligible() -> void:
+func _test_lobby_change_difficulty() -> void:
 	var api := FakeApi.new()
 	api.result = _create_ok()
 	var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
-	remote.start_create_coop("stage_02", TEAM)
-	_welcome(remote, "s0", _coop_room("both_joined", {"s0": {"eligible": true}, "s1": {"eligible": true}}))
-	_check(remote.coop_all_eligible(), "both eligible")
-	_check(remote.set_ready(true), "eligible host readies")
+	remote.start_create_coop("normal", TEAM)
+	_welcome(remote, "s0", _coop_room("both_joined", {"s0": {"ready": true}}))
+	var screen = RoomScreen.new()
+	screen.setup(remote, FakeBridge.new())
+	root.add_child(screen)
+	await process_frame
+	_check(remote.can_change_difficulty(), "host can change before start")
+	(screen.lobby_diff_buttons["normal"] as Button).pressed.emit()
+	_check(_cur().sent_of_type("set_difficulty").is_empty(), "same difficulty -> no message")
+	(screen.lobby_diff_buttons["hard"] as Button).pressed.emit()
+	var sd := _cur().sent_of_type("set_difficulty")
+	_check(sd.size() == 1 and str(sd[0]["difficulty"]) == "hard", "set_difficulty sent (%s)" % [sd])
+	_check(screen.coop_change_label.text == Loc.t("room.coop.difficulty_changing") and (screen.lobby_diff_buttons["hard"] as Button).text.begins_with("✓"), "pending change shown")
+	_push({"t": "ack", "seq": int(sd[0]["seq"]), "ok": true}, remote)
+	_push({"t": "room", "room": _coop_room("both_joined", {}, {"difficulty": "hard"})}, remote)
+	await process_frame
+	_check(remote.get_difficulty() == "hard" and remote.difficulty_pending == "" and screen.coop_diff_label.text.contains(Loc.t("room.coop.difficulty.hard")), "new difficulty from RoomState")
+	_check(not remote.is_my_ready() and screen.ready_button.text == Loc.t("room.ready"), "ready cleared after the change")
+	# 被拒（倒计时已结束等）→ 提示
+	(screen.lobby_diff_buttons["easy"] as Button).pressed.emit()
+	var sd2 := _cur().sent_of_type("set_difficulty")
+	_push({"t": "ack", "seq": int(sd2[-1]["seq"]), "ok": false, "reason": "invalid_state"}, remote)
+	await process_frame
+	_check(remote.get_difficulty() == "hard" and screen.coop_change_label.text == Loc.t("room.coop.difficulty_failed"), "rejected change explained (%s)" % screen.coop_change_label.text)
+	# 倒计时中仍可改（服务端取消倒计时）
+	_push({"t": "room", "room": _coop_room("countdown", {}, {"difficulty": "hard", "countdown_left": 2.0})}, remote)
+	_check(remote.can_change_difficulty(), "can change during countdown")
+	# 断线：未送达 → 立即提示
+	var rejected: Array = []
+	remote.difficulty_change_rejected.connect(func(r: String) -> void: rejected.append(r))
+	_cur().ready_state = 3
+	remote.update(0.016)
+	_check(not remote.change_difficulty("easy") and rejected == ["disconnected"], "offline change -> rejected (%s)" % [rejected])
+	_check(not remote.change_difficulty("bogus"), "invalid difficulty refused locally")
+	screen.queue_free()
+	await process_frame
+
+
+func _test_guest_lobby() -> void:
+	var api := FakeApi.new()
+	api.result = _create_ok("s1")
+	var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
+	remote.join_team = FRIEND_TEAM.duplicate()
+	remote.start_join(INVITE)
+	_check(api.join_teams == [FRIEND_TEAM], "join request carries team")
+	_welcome(remote, "s1", _coop_room("both_joined"))
+	_check(_cur().sent_of_type("ready").is_empty(), "guest sends no eligibility report")
+	var screen = RoomScreen.new()
+	screen.setup(remote, FakeBridge.new())
+	root.add_child(screen)
+	await process_frame
+	_check(not screen.lobby_diff_row.visible and not remote.can_change_difficulty(), "guest cannot change difficulty")
+	_check(screen.coop_change_label.text == Loc.t("room.coop.difficulty_guest_hint"), "guest told the host picks")
+	_check(not remote.change_difficulty("hard") and _cur().sent_of_type("set_difficulty").is_empty(), "guest change_difficulty sends nothing")
+	_check(not screen.ready_button.disabled, "guest can ready right away")
+	screen.ready_button.pressed.emit()
 	var rd := _cur().sent_of_type("ready")
-	_check(rd.size() == 1 and bool(rd[-1]["ready"]) and bool(rd[-1]["eligible"]), "ready carries eligible:true (%s)" % [rd])
-	# 1v1 的 ready 不带 eligible
+	_check(rd.size() == 1 and bool(rd[0]["ready"]) and not (rd[0] as Dictionary).has("eligible"), "ready has no eligible field (%s)" % [rd])
+	screen.queue_free()
+	await process_frame
+
+
+func _test_ready_plain() -> void:
+	var api := FakeApi.new()
+	api.result = _create_ok()
+	var remote := _make_remote(api, FakeBridge.new(), null)
+	remote.start_create_coop("easy", TEAM)
+	_welcome(remote, "s0", _coop_room("both_joined"))
+	_check(remote.set_ready(true), "coop ready without progress service")
+	var rd := _cur().sent_of_type("ready")
+	_check(rd.size() == 1 and (rd[0] as Dictionary).keys().size() == 3 and bool(rd[0]["ready"]), "ready message is just {t, seq, ready} (%s)" % [rd])
+	# 1v1 的 ready 不变
 	var api1 := FakeApi.new()
 	api1.result = _ok({"room_id": "r1", "mode": "1v1", "seat": "s0", "side": "player", "team": "A", "session_token": "t", "resume_ticket": TICKET, "ws_url": "ws://h"})
 	var r1 := _make_remote(api1, FakeBridge.new(), FakeProgress.new())
@@ -731,58 +831,7 @@ func _test_ready_carries_eligible() -> void:
 	_check(api1.create_extra == [{}], "1v1 create has no coop fields")
 	_welcome(r1, "s0", {"room_id": "r1", "mode": "1v1", "state": "both_joined", "seats": {"s0": {"joined": true, "connected": true, "side": "player", "team": "A"}, "s1": {"joined": true, "connected": true, "side": "opponent", "team": "B"}}})
 	r1.set_ready(true)
-	var r1d := _cur().sent_of_type("ready")
-	_check(r1d.size() == 1 and not (r1d[0] as Dictionary).has("eligible"), "1v1 ready unchanged")
-
-
-func _test_restage() -> void:
-	var api := FakeApi.new()
-	api.result = _create_ok()
-	var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
-	remote.start_create_coop("stage_02", TEAM)
-	_welcome(remote, "s0", _coop_room("both_joined", {"s0": {"eligible": true}, "s1": {"eligible": false}}))
-	var screen = RoomScreen.new()
-	screen.setup(remote, FakeBridge.new())
-	root.add_child(screen)
-	await process_frame
-	screen.restage_button.pressed.emit()
-	_check(screen.coop_box.visible and not screen.lobby_box.visible and screen.coop_notice_label.text == Loc.t("room.coop.restage_hint"), "in-room stage picker")
-	(screen.coop_stage_buttons["stage_01"] as Button).pressed.emit()
-	var ss := _cur().sent_of_type("set_stage")
-	_check(ss.size() == 1 and str(ss[0]["stage_id"]) == "stage_01", "set_stage sent (%s)" % [ss])
-	_check(screen.lobby_box.visible, "back to the lobby")
-	# 服务端接受：新关卡，全部 eligible 清空 → 按新关卡重新上报
-	var before := _cur().sent_of_type("ready").size()
-	_push({"t": "room", "room": _coop_room("both_joined", {}, {"stage_id": "stage_01"})}, remote)
-	_check(remote.stage_id == "stage_01" and _cur().sent_of_type("ready").size() == before + 1, "new stage -> eligibility re-reported")
-	# 服务端拒绝 → 提供"离开并重新开房"
-	_push({"t": "ack", "seq": int(ss[0]["seq"]), "ok": false, "reason": "invalid_stage"}, remote)
-	screen.restage_button.pressed.emit()
-	(screen.coop_stage_buttons["stage_02"] as Button).pressed.emit()
-	var ss2 := _cur().sent_of_type("set_stage")
-	_push({"t": "ack", "seq": int(ss2[-1]["seq"]), "ok": false, "reason": "invalid_stage"}, remote)
-	_check(screen.leave_restage_button.visible and screen.coop_elig_label.text.contains(Loc.t("room.coop.restage_failed")), "rejected change -> leave & re-create offered")
-	var asked := [0]
-	screen.restage_requested.connect(func() -> void: asked[0] += 1)
-	screen.leave_restage_button.pressed.emit()
-	_check(asked[0] == 1, "restage_requested emitted")
-	screen.queue_free()
-	await process_frame
-	# app_main：离开房间并回到选关（提示需重新邀请）
-	var bridge := FakeBridge.new()
-	var api2 := FakeApi.new()
-	var app := _make_app(bridge, api2, FakeProgress.new())
-	await process_frame
-	api2.result = _create_ok()
-	app.start_create_coop("stage_02")
-	_welcome(app.session, "s0", _coop_room("waiting_for_guest"))
-	var t: FakeTransport = _cur()
-	app.restage_coop()
-	await process_frame
-	_check(t.sent_of_type("leave").size() == 1 and api2.calls.has(["leave", "rc"]), "restage leaves the old room")
-	_check(app.session == null and app.screen.get_script() == RoomScreen and app.screen.coop_box.visible and app.screen.coop_notice_label.text == Loc.t("room.coop.restage_notice"), "back to stage select with re-invite note")
-	app.queue_free()
-	await process_frame
+	_check(_cur().sent_of_type("ready").size() == 1 and not r1.change_difficulty("hard"), "1v1 ready unchanged, no difficulty change")
 
 
 # ---------------------------------------------------------------- 结算
@@ -791,20 +840,25 @@ func _test_coop_result_settles_once() -> void:
 	var api := FakeApi.new()
 	var p := FakeProgress.new()
 	var remote := _coop_host_in_battle(api, FakeBridge.new(), p)
-	_check(p.stashed.size() == 1 and str(p.stashed[0]["claim_token"]) == CLAIM and str(p.stashed[0]["battle_id"]) == "bat1" and str(p.stashed[0]["stage_id"]) == "stage_02", "claim token stashed with progress (%s)" % [p.stashed])
-	_check(str(p.stashed[0]["created_at_utc"]).ends_with("Z"), "stash time is UTC")
+	_check(p.stashed.size() == 1 and p.stashed[0] == {"room_id": "rc", "battle_id": "bat1", "seat": "s0", "difficulty": "normal", "claim_token": CLAIM}, "claim stashed as {room_id, battle_id, seat, difficulty, claim_token} (%s)" % [p.stashed])
+	_check(remote.get_encounter() == ENCOUNTER and remote.get_encounter_title() == Loc.t("room.coop.encounter_title", {"difficulty": Loc.t("room.coop.difficulty.normal"), "npc": Loc.t("progress.npc.bug_catcher")}), "start carries the encounter")
 	var changes := [0]
 	remote.coop_reward_changed.connect(func() -> void: changes[0] += 1)
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
-	_check(p.settle_calls.size() == 1 and str(p.settle_calls[0]["battle_id"]) == "bat1", "coop_result -> settle_coop")
-	_check(str(remote.coop_claims.state) == "settled" and changes[0] >= 1, "rewards shown only after settle succeeded")
+	_check(p.settle_calls.size() == 1 and str(p.settle_calls[0]["battle_id"]) == "bat1" and str(p.settle_calls[0]["claim_token"]) == CLAIM and str(p.settle_calls[0]["difficulty"]) == "normal", "coop_result -> settle_coop(result + claim_token)")
+	_check(str(remote.coop_claims.state) == "settled" and changes[0] >= 1, "state settled after save")
+	_check(remote.get_coop_reward_text() == Loc.t("room.coop.reward.settled", {"items": Loc.t("room.coop.reward.progress", {"marks": 1, "total": 3, "left": 2})}), "egg progress 1/3 shown (%s)" % remote.get_coop_reward_text())
 	_check(api.acks == [CLAIM] and p.dropped == [CLAIM], "ack after settle, stash removed")
 	# 重复收到（重连补发）：不再结算、不再 ack
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(p.settle_calls.size() == 1 and api.acks.size() == 1, "duplicate coop_result settles only once")
-	# 别的席位的结果不处理
+	# 别的席位 / 别的房间的结果不处理
 	_push({"t": "coop_result", "result": _result("A", "knockout", "bat9", "s1"), "claim_token": CLAIM2}, remote)
-	_check(p.settle_calls.size() == 1, "other seat's result ignored")
+	_push({"t": "coop_result", "result": _result("A", "knockout", "bat8", "s0", {"room_id": "other"}), "claim_token": CLAIM2}, remote)
+	_check(p.settle_calls.size() == 1, "other seat / room results ignored")
+	Loc.set_locale("zh_CN")
+	_check(remote.get_coop_reward_text().contains("孵蛋进度 1/3"), "Chinese egg progress (%s)" % remote.get_coop_reward_text())
+	Loc.set_locale("en")
 
 
 func _test_settle_retry() -> void:
@@ -814,6 +868,7 @@ func _test_settle_retry() -> void:
 	var remote := _coop_host_in_battle(api, FakeBridge.new(), p)
 	_push({"t": "coop_result", "result": _result("A", "time_limit"), "claim_token": CLAIM}, remote)
 	_check(str(remote.coop_claims.state) == "retry" and remote.coop_claims.can_retry() and api.acks.is_empty() and p.dropped.is_empty(), "write failure -> retry, no ack, stash kept")
+	_check(remote.get_coop_reward_text() == Loc.t("room.coop.reward.retry"), "retry text")
 	remote.retry_coop_reward()
 	_check(p.settle_calls.size() == 2 and str(remote.coop_claims.state) == "settled" and api.acks == [CLAIM], "retry settles and acks")
 	# ack 失败：暂存保留（下次启动补领）
@@ -822,23 +877,56 @@ func _test_settle_retry() -> void:
 	var p2 := FakeProgress.new()
 	var r2 := _coop_host_in_battle(api2, FakeBridge.new(), p2)
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, r2)
-	_check(str(r2.coop_claims.state) == "settled" and p2.dropped.is_empty() and p2.pending.size() == 1, "ack failure keeps the stash for later")
+	_check(str(r2.coop_claims.state) == "settled" and p2.dropped.is_empty() and p2.pending.size() == 1 and bool(p2.pending[0]["settled"]), "ack failure keeps the (settled) stash for later")
 
 
-func _test_forfeit_no_reward() -> void:
+func _test_no_reward_results() -> void:
 	for c in [["B", "disconnected", "forfeit"], ["B", "teammate_forfeit", "forfeit"], ["A", "left", "forfeit"], ["B", "knockout", "lost"], ["none", "aborted", "aborted"]]:
 		var api := FakeApi.new()
 		var p := FakeProgress.new()
 		var remote := _coop_host_in_battle(api, FakeBridge.new(), p)
 		_push({"t": "coop_result", "result": _result(str(c[0]), str(c[1])), "claim_token": CLAIM}, remote)
-		_check(p.settle_calls.is_empty() and str(remote.coop_claims.state) == str(c[2]), "%s/%s -> no settle, state %s (%s)" % [c[0], c[1], c[2], remote.coop_claims.state])
+		_check(p.settle_calls.size() == 1 and p.marks == 0 and str(remote.coop_claims.state) == str(c[2]), "%s/%s -> progress records it, no mark, state %s (%s)" % [c[0], c[1], c[2], remote.coop_claims.state])
 		_check(api.acks == [CLAIM] and p.dropped == [CLAIM], "%s still acked" % c[1])
-	# 资格不满足（服务端结果 eligible:false）→ 不发奖
+	# rewardable false（A 胜但本席位没正常打完）→ 不计
 	var api3 := FakeApi.new()
 	var p3 := FakeProgress.new()
 	var r3 := _coop_host_in_battle(api3, FakeBridge.new(), p3)
-	_push({"t": "coop_result", "result": _result("A", "knockout", "bat1", "s0", {"eligible": false, "rewardable": false})}, r3)
-	_check(p3.settle_calls.is_empty() and str(r3.coop_claims.state) == "ineligible", "ineligible result -> no reward")
+	_push({"t": "coop_result", "result": _result("A", "knockout", "bat1", "s0", {"rewardable": false}), "claim_token": CLAIM}, r3)
+	_check(p3.marks == 0 and str(r3.coop_claims.state) == "ineligible" and r3.get_coop_reward_text() == Loc.t("room.coop.reward.ineligible"), "rewardable:false -> no mark")
+	# 非法难度：进度服务决定不发奖（客户端不替它判断）
+	var api4 := FakeApi.new()
+	var p4 := FakeProgress.new()
+	var r4 := _coop_host_in_battle(api4, FakeBridge.new(), p4)
+	_push({"t": "coop_result", "result": _result("A", "knockout", "bat1", "s0", {"difficulty": "nightmare"}), "claim_token": CLAIM}, r4)
+	_check(p4.settle_calls.size() == 1 and p4.marks == 0 and str(r4.coop_claims.state) == "ineligible", "bad difficulty -> progress refuses, shown as not counted")
+	# 败北但写入失败（如另一标签页持有存档）：说明败北，不 ack（之后补领再写）
+	var api5 := FakeApi.new()
+	var p5 := FakeProgress.new()
+	p5.settle_fail = 1
+	var r5 := _coop_host_in_battle(api5, FakeBridge.new(), p5)
+	_push({"t": "coop_result", "result": _result("B", "knockout"), "claim_token": CLAIM}, r5)
+	_check(str(r5.coop_claims.state) == "lost" and api5.acks.is_empty() and p5.pending.size() == 1, "lost + write failure -> no ack, claim kept")
+	# 没有进度服务：胜利 → 不可用（不 ack）；败北 → 说明并 ack
+	var api6 := FakeApi.new()
+	var r6 := _coop_host_in_battle(api6, FakeBridge.new(), null)
+	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, r6)
+	_check(str(r6.coop_claims.state) == "unavailable" and api6.acks.is_empty(), "win without progress -> unavailable, not acked")
+
+
+func _test_egg_reward_text() -> void:
+	var api := FakeApi.new()
+	var p := FakeProgress.new()
+	p.marks = 2
+	var remote := _coop_host_in_battle(api, FakeBridge.new(), p)
+	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
+	var want := Loc.t("room.coop.reward.egg", {"marks": 3, "total": 3, "tier": Loc.t("room.coop.reward.tier.rare"), "stars": "★★★", "hours": "4"})
+	_check(str(remote.coop_claims.state) == "settled" and remote.get_coop_reward_text().contains(want), "third win -> egg with tier, stars and hatch time (%s)" % remote.get_coop_reward_text())
+	var sm: Dictionary = RemoteSession.CoopClaims.reward_summary(remote.coop_claims.rewards)
+	_check(int(sm["marks"]) == 1 and int(sm["eggs"]) == 1 and str(sm["egg_tier"]) == "rare" and int(sm["egg_marks"]) == 0, "reward summary (%s)" % [sm])
+	Loc.set_locale("zh_CN")
+	_check(remote.get_coop_reward_text().contains("孵蛋进度 3/3：获得一颗稀有蛋（★★★，孵化 4 小时）"), "Chinese egg text (%s)" % remote.get_coop_reward_text())
+	Loc.set_locale("en")
 
 
 func _test_pvp_ignores_coop_result() -> void:
@@ -853,7 +941,7 @@ func _test_pvp_ignores_coop_result() -> void:
 		_push({"t": "snapshot", "tick": 1, "state": {"tick": 1}}, remote)
 		_push({"t": "coop_result", "result": _result("A", "knockout", "rp1"), "claim_token": CLAIM}, remote)
 		_check(p.settle_calls.is_empty() and p.stashed.is_empty() and api.acks.is_empty() and str(remote.coop_claims.state) == "", "%s: no coop settle / stash / ack" % m)
-		_check(_cur().sent_of_type("ready").is_empty(), "%s: no eligibility report" % m)
+		_check(_cur().sent_of_type("ready").is_empty(), "%s: no ready sent automatically" % m)
 
 
 func _test_startup_reclaim() -> void:
@@ -861,14 +949,14 @@ func _test_startup_reclaim() -> void:
 	var api := FakeApi.new()
 	var p := FakeProgress.new()
 	var old_at := AppSettings.utc_iso(NOW - 3 * 3600.0)
-	p.pending = [{"claim_token": CLAIM, "room_id": "rc", "stage_id": "stage_02", "battle_id": "bat1", "seat": "s0", "created_at_utc": old_at, "settled": false},
-		{"claim_token": CLAIM2, "room_id": "rd", "stage_id": "stage_01", "battle_id": "bat2", "seat": "s1", "created_at_utc": old_at, "settled": false}]
+	p.pending = [{"claim_token": CLAIM, "room_id": "rc", "battle_id": "bat1", "seat": "s0", "difficulty": "normal", "created_at_utc": old_at, "settled": false},
+		{"claim_token": CLAIM2, "room_id": "rd", "battle_id": "bat2", "seat": "s1", "difficulty": "easy", "created_at_utc": old_at, "settled": false}]
 	api.coop_results[CLAIM] = _ok({"result": _result("A", "knockout")})
 	api.coop_results[CLAIM2] = _err("claim_not_found", 404)
 	var app := _make_app(bridge, api, p)
 	await process_frame
-	_check(api.fetches == [CLAIM, CLAIM2], "startup fetches every pending claim (%s)" % [api.fetches])
-	_check(p.settle_calls.size() == 1 and str(p.settle_calls[0]["battle_id"]) == "bat1", "reclaimed result settled")
+	_check(api.fetches == [CLAIM, CLAIM2], "startup fetches every pending claim (%d)" % api.fetches.size())
+	_check(p.settle_calls.size() == 1 and str(p.settle_calls[0]["battle_id"]) == "bat1" and str(p.settle_calls[0]["claim_token"]) == CLAIM, "reclaimed result settled with its claim_token")
 	_check(api.acks == [CLAIM] and p.dropped.has(CLAIM) and p.dropped.has(CLAIM2) and p.pending.is_empty(), "acked; old 404 claim given up")
 	var menu = app.screen
 	_check(menu.get_script() == MenuScreen and menu.coop_notice_label.visible and menu.coop_notice_label.text == Loc.t("menu.coop_reclaimed", {"count": 1}), "menu shows reclaim notice")
@@ -882,18 +970,41 @@ func _test_startup_reclaim() -> void:
 	api3.coop_results[CLAIM] = _err("claim_not_found", 404)
 	var app3 := _make_app(FakeBridge.new(), api3, p3)
 	await process_frame
-	_check(api3.fetches == [CLAIM] and api3.acks == [CLAIM2] and p3.settle_calls.is_empty(), "settled claim only acked (%s / %s)" % [api3.fetches, api3.acks])
+	_check(api3.fetches == [CLAIM] and api3.acks == [CLAIM2] and p3.settle_calls.is_empty(), "settled claim only acked, fetched once (%d fetches / %d acks)" % [api3.fetches.size(), api3.acks.size()])
+	app3._process(0.1)
+	_check(api3.fetches.size() == 1, "first frame as writer does not re-fetch the startup claims")
 	_check(p3.pending.size() == 1 and str(p3.pending[0]["claim_token"]) == CLAIM, "fresh 404 claim kept for a later retry")
 	app3.queue_free()
 	await process_frame
 	# 网络不可达：保留，提示稍后再试
 	var p2 := FakeProgress.new()
-	p2.pending = [{"claim_token": CLAIM, "room_id": "rc", "stage_id": "stage_02", "battle_id": "bat1", "seat": "s0"}]
+	p2.pending = [{"claim_token": CLAIM, "room_id": "rc", "battle_id": "bat1", "seat": "s0", "difficulty": "normal"}]
 	var api2 := FakeApi.new()
 	var app2 := _make_app(FakeBridge.new(), api2, p2)
 	await process_frame
 	_check(p2.pending.size() == 1 and app2.screen.coop_notice_label.text == Loc.t("menu.coop_reclaim_pending"), "unreachable server keeps the claim")
 	app2.queue_free()
+	await process_frame
+
+
+# 启动时本标签不是存档写者（另一标签持有）：结算写入失败 → 保留；成为写者后自动再补领
+func _test_writer_reclaim() -> void:
+	var api := FakeApi.new()
+	var p := FakeProgress.new()
+	p.writer = false
+	p.settle_fail = 1
+	p.pending = [{"claim_token": CLAIM, "room_id": "rc", "battle_id": "bat1", "seat": "s0", "difficulty": "normal", "created_at_utc": AppSettings.utc_iso(NOW - 60.0), "settled": false}]
+	api.coop_results[CLAIM] = _ok({"result": _result("A", "knockout")})
+	var app := _make_app(FakeBridge.new(), api, p)
+	await process_frame
+	_check(api.fetches == [CLAIM] and api.acks.is_empty() and p.pending.size() == 1, "read-only tab: settle failed, claim kept")
+	_check(app.screen.coop_notice_label.text == Loc.t("menu.coop_reclaim_pending"), "menu says it will retry")
+	p.writer = true
+	app._process(0.1)
+	await process_frame
+	_check(api.fetches == [CLAIM, CLAIM] and p.settle_calls.size() == 2 and api.acks == [CLAIM] and p.pending.is_empty(), "became writer -> reclaimed and acked (%d fetches / %d acks)" % [api.fetches.size(), api.acks.size()])
+	_check(p.polls >= 1, "progress polled every frame")
+	app.queue_free()
 	await process_frame
 
 
@@ -917,13 +1028,16 @@ func _test_claim_token_privacy() -> void:
 		if text.contains(CLAIM):
 			leaks.append("ws")
 	for line in logger.all:
-		if line.contains(CLAIM):
+		# 测试自己的 FAIL 行除外（只看被测代码的输出）
+		if line.contains(CLAIM) and not line.begins_with("FAIL"):
 			leaks.append("log")
 	var rec := AppSettings.peek_resume_ticket(bridge)
 	if JSON.stringify(rec).contains(CLAIM):
 		leaks.append("resume record")
 	_check(leaks.is_empty(), "claim_token only in memory / progress stash (%s)" % [leaks])
 	_check(not rec.is_empty(), "resume ticket record exists (checked)")
+	# 只走 POST 请求体：API 方法签名里没有拼 URL 的地方
+	_check(not RoomApi.build_create_body(PROTO, "coop_pve", {"claim_token": CLAIM}).has("claim_token"), "create body never carries a claim token")
 
 
 # ---------------------------------------------------------------- 战斗
@@ -933,7 +1047,7 @@ func _test_battle_ui_and_spectate() -> void:
 	var p := FakeProgress.new()
 	p.settle_fail = 1
 	var remote := _coop_host_in_battle(api, FakeBridge.new(), p)
-	_push({"t": "room", "room": _coop_room("playing", {"s0": {"eligible": true}, "s1": {"eligible": true}}, {"match_seq": 1})}, remote)
+	_push({"t": "room", "room": _coop_room("playing", {}, {}, true)}, remote)
 	var screen = BattleScreen.new()
 	screen.view_factory = func() -> Node2D: return MockView.new()
 	screen.hud_factory = func() -> Control: return MockHud.new()
@@ -941,19 +1055,19 @@ func _test_battle_ui_and_spectate() -> void:
 	screen.setup(remote, null)
 	await process_frame
 	var strip_text: String = screen.coop_strip.text
-	_check(strip_text.contains(Loc.t("progress.stage.stage_02.name")) and strip_text.contains("AI 1") and strip_text.contains("AI 2"), "battle strip names the stage and both AI (%s)" % strip_text)
+	_check(strip_text.contains(Loc.t("room.coop.difficulty.normal")) and strip_text.contains(Loc.t("progress.npc.bug_catcher")) and strip_text.contains("AI 1") and strip_text.contains("AI 2"), "battle strip: difficulty, encounter and both AI (%s)" % strip_text)
 	_check(not screen.reward_panel.visible, "no reward panel before the result")
 	# 本席位全灭、队友仍在作战 → 横幅，画面照常
 	_push({"t": "snapshot", "tick": 40, "state": {"tick": 40, "elapsed": 1.3, "alive": {"a1": false, "a2": true, "b1": true, "b2": true}}}, remote)
 	_check(remote.get_banner_key() == "banner.coop_spectating" and (screen.hud as MockHud).banner == Loc.t("banner.coop_spectating"), "teammate-still-fighting banner")
 	_check(remote.phase == "battle", "spectating keeps the battle screen")
-	# 结算失败 → 重试按钮；重试成功 → 奖励条目
+	# 结算失败 → 重试按钮；重试成功 → 奖励
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(screen.reward_panel.visible and screen.reward_retry_button.visible and screen.reward_label.text == Loc.t("room.coop.reward.retry"), "write failure shows retry")
 	screen.reward_retry_button.pressed.emit()
-	_check(not screen.reward_retry_button.visible and screen.reward_label.text.contains(Loc.t("room.coop.reward.item.marks", {"count": 1})), "retry -> rewards listed (%s)" % screen.reward_label.text)
+	_check(not screen.reward_retry_button.visible and screen.reward_panel.visible and screen.reward_label.text != "" and str(remote.coop_claims.state) == "settled", "retry -> rewards shown (%s)" % screen.reward_label.text)
 	Loc.set_locale("zh_CN")
-	_check(screen.reward_label.text.contains("孵蛋印记 +1") and screen.coop_strip.text.begins_with("合作"), "reward / strip follow language")
+	_check(screen.coop_strip.text.contains("普通") and screen.coop_strip.text.contains("捕虫少年阿力"), "strip follows language (%s)" % screen.coop_strip.text)
 	Loc.set_locale("en")
 	screen.queue_free()
 	await process_frame
@@ -965,66 +1079,98 @@ func _test_match_seq_new_match() -> void:
 	var remote := _coop_host_in_battle(api, FakeBridge.new(), p)
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(str(remote.coop_claims.state) == "settled", "first match settled")
-	# 重赛：match_seq +1（tick 未回退）→ 新的一局，上一局展示清除，新凭据暂存
-	_push({"t": "start", "seed_hidden": true, "match_seq": 2, "stage_id": "stage_02", "battle_id": "bat2", "claim_token": CLAIM2}, remote)
+	# 重赛：match_seq +1（tick 未回退）→ 新的一局，上一局展示清除，新凭据暂存，新遭遇
+	var enc2 := {"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}
+	_push(_start_msg(2, "bat2", CLAIM2, enc2), remote)
 	_push({"t": "snapshot", "tick": 50, "state": {"tick": 50, "elapsed": 0.1}}, remote)
 	_check(mirrors.size() == 2 and remote.sim == mirrors[1], "match_seq change -> new mirror even without tick rewind")
-	_check(str(remote.coop_claims.state) == "" and p.stashed.size() == 2 and str(p.stashed[1]["claim_token"]) == CLAIM2, "new match: reward view reset, new claim stashed")
+	_check(str(remote.coop_claims.state) == "" and p.stashed.size() == 2 and str(p.stashed[1]["claim_token"]) == CLAIM2 and str(p.stashed[1]["battle_id"]) == "bat2", "new match: reward view reset, new claim stashed")
+	_check(remote.get_encounter() == enc2, "rematch re-drawn encounter (%s)" % [remote.get_encounter()])
 	_push({"t": "coop_result", "result": _result("A", "knockout", "bat2"), "claim_token": CLAIM2}, remote)
-	_check(p.settle_calls.size() == 2 and api.acks == [CLAIM, CLAIM2], "second match settled with its own claim")
+	_check(p.settle_calls.size() == 2 and api.acks == [CLAIM, CLAIM2] and p.marks == 2, "second match settled with its own claim")
 
 
-func _test_real_shape_eligibility() -> void:
-	var p := FakeProgress.new()
-	p.elig_override["stage_03"] = {"ok": false, "reason": "stage_locked", "first_clear": true}
-	p.elig_override["stage_02"] = {"ok": true, "reason": "", "first_clear": true}
-	var e3: Dictionary = RemoteSession.CoopClaims.coop_eligibility(p, "stage_03")
-	_check(not bool(e3["eligible"]) and e3["missing"] == ["stage_02"], "progress {ok:false, stage_locked} -> missing stages filled (%s)" % [e3])
-	_check(RemoteSession.CoopClaims.eligibility_text(p, e3) == Loc.t("room.coop.reason.missing_requires", {"stages": Loc.t("progress.stage.stage_02.name")}), "missing stages named")
-	_check(bool(RemoteSession.CoopClaims.coop_eligibility(p, "stage_02")["eligible"]), "progress {ok:true} -> eligible")
-	p.elig_override["stage_01"] = {"ok": false, "reason": "other_tab_active"}
-	var e1: Dictionary = RemoteSession.CoopClaims.coop_eligibility(p, "stage_01")
-	_check(RemoteSession.CoopClaims.eligibility_text(p, e1) == Loc.t("room.coop.reason.other_tab_active"), "other tab reason explained")
-
-
-# 与真实进度服务（内存存储）对接：资格、本机队伍、凭据暂存 → 结算 → 删除。进度服务尚未提供这些接口时跳过。
+# 与真实进度服务（内存存储）对接：凭据暂存 → 结算 → ack 删除。进度服务尚未提供 v6 接口（begin_pve）时跳过。
 func _test_real_progress_service() -> void:
 	var script: Script = load("res://scripts/progress/progress_service.gd")
 	var backends: Script = load("res://scripts/progress/storage_backends.gd")
+	if script == null or backends == null:
+		print("skip real progress coop check: scripts missing")
+		return
 	var svc = script.new(backends.MemoryBackend.new())
-	for m in ["coop_eligible", "remember_coop_claim", "pending_coop_claims", "ack_coop_claim", "settle_coop"]:
+	for m in ["begin_pve", "remember_coop_claim", "pending_coop_claims", "ack_coop_claim", "settle_coop"]:
 		if not svc.has_method(m):
 			print("skip real progress coop check: missing ", m)
 			return
 	svc.load_progress()
 	var C = RemoteSession.CoopClaims
-	var first: String = str(svc.stage_ids()[0])
-	var second: String = str(svc.stage_ids()[1])
-	_check(bool(C.coop_eligibility(svc, first)["eligible"]), "real: first stage eligible")
-	var e2: Dictionary = C.coop_eligibility(svc, second)
-	_check(not bool(e2["eligible"]) and (e2["missing"] as Array).has(first), "real: second stage blocked, missing first (%s)" % [e2])
 	_check(C.local_team(svc).size() == 3, "real: local team from progress")
-	C.stash_claim(svc, {"claim_token": CLAIM, "room_id": "rc", "stage_id": first, "seat": "s0", "battle_id": "b0123456789abcdef", "created_at_utc": AppSettings.utc_iso(AppSettings.unix_now())})
+	var bid := "b0123456789abcdef"
+	C.stash_claim(svc, {"room_id": "rc", "battle_id": bid, "seat": "s0", "difficulty": "hard", "claim_token": CLAIM})
 	var pend: Array = C.pending_claims(svc)
 	_check(pend.size() == 1 and str(pend[0]["claim_token"]) == CLAIM and not bool(pend[0]["settled"]), "real: claim stashed (%s)" % [pend])
 	var claims = C.new(FakeApi.new(), svc)
-	claims.handle_result({"room_id": "rc", "stage_id": first, "battle_id": "b0123456789abcdef", "winner_team": "A", "seat": "s0", "reason": "knockout",
-		"eligible": true, "rewardable": true, "finished_at_utc": AppSettings.utc_iso(AppSettings.unix_now())}, CLAIM)
+	var res := {"room_id": "rc", "battle_id": bid, "match_seq": 1, "difficulty": "hard", "template_id": "x", "winner_team": "A", "seat": "s0", "side": "a1",
+		"reason": "knockout", "battle_reason": "knockout", "rewardable": true, "finished_at_utc": AppSettings.utc_iso(AppSettings.unix_now())}
+	claims.handle_result(res, CLAIM)
 	_check(str(claims.state) == "settled" and int(C.reward_summary(claims.rewards)["marks"]) == 1, "real: settle gives a mark (%s / %s)" % [claims.state, claims.error])
 	_check(C.pending_claims(svc).is_empty(), "real: claim removed after ack")
+	# 同一 battle_id 再来一次（新实例，模拟刷新后补领）→ 不重复发奖
+	var claims2 = C.new(FakeApi.new(), svc)
+	claims2.handle_result(res, CLAIM)
+	_check(str(claims2.state) == "already", "real: same battle never rewarded twice (%s)" % claims2.state)
+	# 败北：进度服务记录、不发奖
+	var claims3 = C.new(FakeApi.new(), svc)
+	var lost := res.duplicate()
+	lost["battle_id"] = "b1123456789abcdef"
+	lost["winner_team"] = "B"
+	lost["rewardable"] = false
+	claims3.handle_result(lost, "")
+	_check(str(claims3.state) == "lost", "real: loss recorded without reward (%s / %s)" % [claims3.state, claims3.error])
+	# 再赢两场（每场新的 battle_id）→ 第 3 胜得到蛋，文案含稀有度与孵化时长
+	var last = null
+	for i in 2:
+		var c = C.new(FakeApi.new(), svc)
+		var w := res.duplicate()
+		w["battle_id"] = "b%d223456789abcdef" % (i + 2)
+		c.handle_result(w, "")
+		last = c
+	var sm: Dictionary = C.reward_summary(last.rewards)
+	_check(str(last.state) == "settled" and int(sm["eggs"]) == 1 and str(sm["egg_tier"]) != "" and int(sm["egg_duration_sec"]) > 0 and int(sm["egg_marks"]) == 0, "real: third win -> egg (%s)" % [sm])
+	var txt: String = C.state_text(last)
+	_check(txt.contains(Loc.t("room.coop.reward.tier." + str(sm["egg_tier"]))) and txt.contains("3/3"), "real: egg text (%s)" % txt)
 
 
 func _test_texts_and_errors() -> void:
-	for code in ["invalid_stage", "invalid_team", "claim_not_found", "store_unavailable"]:
+	for code in ["invalid_difficulty", "not_host", "mode_unavailable", "invalid_team", "claim_not_found", "store_unavailable", "version_mismatch"]:
 		_check(AppErrors.is_known(code), "error code %s has texts" % code)
+	_check(not AppErrors.CODES.has("invalid_stage"), "v4 invalid_stage removed")
+	var keys := ["room.mode.coop_pve", "room.mode.coop_pve.hint", "room.mode.coop_pve.unsupported", "room.title.coop_pve", "room.coop.select_title", "room.coop.select_hint",
+		"room.coop.odds_hint", "room.coop.difficulty.easy", "room.coop.difficulty.normal", "room.coop.difficulty.hard", "room.coop.difficulty.unknown",
+		"room.coop.difficulty.easy.hint", "room.coop.difficulty.normal.hint", "room.coop.difficulty.hard.hint", "room.coop.difficulty.current",
+		"room.coop.difficulty_line", "room.coop.encounter_random", "room.coop.encounter", "room.coop.encounter_terrain", "room.coop.encounter_title",
+		"room.coop.random_opponent", "room.coop.rule_reward", "room.coop.difficulty_host_hint", "room.coop.difficulty_guest_hint",
+		"room.coop.difficulty_changing", "room.coop.difficulty_failed", "room.coop.reward.progress", "room.coop.reward.egg",
+		"room.coop.reward.tier.common", "room.coop.reward.tier.uncommon", "room.coop.reward.tier.rare", "room.coop.reward.tier.unknown"]
 	for lang in ["en", "zh_CN"]:
 		Loc.set_locale(lang)
-		for st in ["settling", "already", "retry", "lost", "forfeit", "ineligible", "unavailable", "aborted"]:
+		for st in ["settling", "settled", "already", "retry", "lost", "forfeit", "ineligible", "unavailable", "aborted"]:
 			_check(Loc.has_key("room.coop.reward." + st), "%s reward text %s" % [lang, st])
+		var tbl: Dictionary = Loc.table(lang)
+		for k in keys:
+			_check(tbl.has(k), "%s has %s" % [lang, k])
+		for k in tbl:
+			var ks := str(k)
+			if (ks.begins_with("room.coop") or ks.begins_with("room.mode.coop")) and not ks.begins_with("room.coop.reward."):
+				_check(not ks.contains("stage") and not ks.contains("elig") and not ks.contains("requires"), "%s: no stage / eligibility key left (%s)" % [lang, ks])
 	Loc.set_locale("en")
-	# 建房错误（服务端校验）→ 错误页提供返回改选
-	var api := FakeApi.new()
-	api.result = _err("invalid_team", 400)
-	var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
-	remote.start_create_coop("stage_02", TEAM)
-	_check(remote.phase == "error" and remote.error_code == "invalid_team" and remote.can_recreate(), "invalid_team -> error page with re-pick")
+	# 建房错误（服务端校验）→ 错误页说明，不显示原始错误码
+	for code in ["invalid_difficulty", "mode_unavailable", "invalid_team"]:
+		var api := FakeApi.new()
+		api.result = _err(code, 400)
+		var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
+		remote.start_create_coop("normal", TEAM)
+		var info := AppErrors.describe(str(remote.error_code))
+		_check(remote.phase == "error" and remote.error_code == code and str(info["title"]) != code and not str(info["message"]).contains(code), "%s -> localized error page (%s)" % [code, info])
+		if code != "mode_unavailable":
+			_check(remote.can_recreate(), "%s offers re-create" % code)

@@ -6,8 +6,10 @@ extends RefCounted
 # server_update（房间因服务器更新被关闭：room_closed + reason server_update）、host_left（房主离开导致房间关闭：reason host_left）。
 # 协议 v3 新增服务端码：room_not_found（服务器重启后房间不存在）、ticket_invalid（恢复票据未知 / 过期 / 已用 / 已撤销）、
 # server_draining（503，服务器即将更新，暂停开房）。
-# 协议 v4（合作剧情，以 server/room_manager.gd 为准）新增：invalid_stage（400，关卡不存在）、invalid_team（400，队伍不是 3 个
-# 不同的合法阶段 1 family_id）、claim_not_found（404，合作结算未知 / 已确认 / 已过期）、store_unavailable（503，结算存储不可用）。
+# 协议 v4 起：invalid_team（400，队伍不是 3 个不同的合法阶段 1 family_id）、claim_not_found（404，合作结算未知 / 已确认 / 已过期）、
+# store_unavailable（503，结算存储不可用）、mode_unavailable（服务器未开放该模式）。
+# 协议 v5（合作随机挑战，docs/v6_contract.md 第 7 节）：invalid_difficulty（400 / set_difficulty 拒绝，难度不是 easy / normal / hard）、
+# not_host（set_difficulty 拒绝：只有房主能改难度）、encounter_unavailable（WS：服务端抽不出合格的随机对手，未开局，双方回到未准备）。v4 的 invalid_stage 已删除。
 # 词表 common.json：error.<code>.title（错误页标题）与 error.<code>（说明）；未知码用 error.unknown。
 # 文案只用于显示，逻辑判断一律用错误码。
 
@@ -20,7 +22,7 @@ const CODES: Array[String] = [
 	"http_error", "service_unavailable", "hello_timeout", "bad_message", "bad_request", "not_found",
 	"invalid_state", "opponent_left", "not_playing", "paused", "stale_seq",
 	"ticket_invalid", "server_draining", "server_update", "mode_unavailable", "host_left",
-	"invalid_stage", "invalid_team", "claim_not_found", "store_unavailable",
+	"invalid_difficulty", "not_host", "encounter_unavailable", "invalid_team", "claim_not_found", "store_unavailable",
 ]
 
 

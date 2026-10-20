@@ -45,6 +45,13 @@ var side_teams: Dictionary = {}     # side -> "A" | "B"
 var match_issues: Array[String] = []
 # 为 false 时 match 校验问题只记入 match_issues、不 push_error / push_warning（测试非法输入用）。
 static var report_match_issues: bool = true
+# v6 席位加成（契约 v6 第 3 节）：side -> {start_stage: int, stat_mult: {hp, attack, defense}}（已校验 / 夹取）。
+# 只含 match.seats 中显式给出加成的席位；缺省为空 = 旧行为。只在构造时生效（结果数值进入单位与快照）。
+var seat_bonus: Dictionary = {}
+# 席位加成数值倍率的允许范围。
+const SEAT_STAT_MULT_MIN := 1.0
+const SEAT_STAT_MULT_MAX := 1.25
+const SEAT_STAT_KEYS: Array[String] = ["hp", "attack", "defense"]
 # 随机流（N2：隐藏信息不可由公开量推算）：
 # - rng：公开流，只用于伤害浮动、单位 AI 决策层走位与木桶刷新 / 奖励，其输出体现在公开快照 / 事件里。
 # - draw_rng[side]：每方独立的抽牌流，输出只决定该方手牌内容，不影响任何公开随机数。
@@ -93,6 +100,8 @@ var _prev_positions: Dictionary = {}    # unit_id -> 上一 tick 结束时的位
 # p_match：空 = 旧版 1v1（席位 player / opponent，阵容取 config.teams）。否则
 #   {"mode": "1v1" | "2v2", "seats": [{"side", "team", "roster": [creature id ×3]}, …]}；
 # 缺少的席位用 default_roster（config.room_rosters → config.teams）补齐。
+# v6：seats[i] 可选 start_stage（登场阶段，夹到 [1, 该单位 max_stage]，按该阶段满血）与
+#   stat_mult {hp, attack, defense}（阶段倍率之后再乘，各项夹 [1.0, 1.25]），见 _parse_seat_bonus。
 func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_match: Dictionary = {}) -> void:
 	config = p_config if p_config != null else BattleConfig.load_default()
 	var rosters := _setup_match(p_match)
@@ -132,6 +141,8 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_ma
 			var cid := String(creature_id)
 			var u := BattleUnit.new()
 			u.setup("%s_%d" % [side, slot], side, slot, cid, config.creature(cid), _scale_defaults())
+			if seat_bonus.has(side):
+				_apply_seat_bonus(u, config.creature(cid), seat_bonus[side])
 			u.team = team_of(side)
 			u.facing = _forward(side)
 			u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
@@ -195,6 +206,9 @@ func _setup_match(p_match: Dictionary) -> Dictionary:
 				_match_issue("seat %s has no valid creatures; using default roster" % side, false)
 				continue
 			rosters[side] = roster
+			var bonus := _parse_seat_bonus(seat as Dictionary, side)
+			if not bonus.is_empty():
+				seat_bonus[side] = bonus
 	elif seats != null:
 		_match_issue("match.seats must be an Array", true)
 	for side in sides:
@@ -203,6 +217,58 @@ func _setup_match(p_match: Dictionary) -> Dictionary:
 			if (rosters[side] as Array).is_empty():
 				_match_issue("default roster for %s is empty (check config.room_rosters / teams)" % side, true)
 	return rosters
+
+
+# 解析席位加成（契约 v6 第 3 节）。返回空 = 无加成（两项都缺省 / 全部非法）。
+# start_stage：整数 ≥ 1（JSON 往返的整值 float 也接受）；非数值忽略、< 1 夹到 1，均记 match_issues；
+#   超过单位 max_stage 的在 _apply_seat_bonus 中逐单位夹取（不算问题）。
+# stat_mult：{hp, attack, defense} 任意子集；非数值 / NaN 忽略（按 1.0）、超出 [1.0, 1.25] 夹取、未知键忽略，均记 match_issues。
+func _parse_seat_bonus(seat: Dictionary, side: String) -> Dictionary:
+	if not seat.has("start_stage") and not seat.has("stat_mult"):
+		return {}
+	var start_stage := 1
+	if seat.has("start_stage"):
+		var raw: Variant = seat["start_stage"]
+		if typeof(raw) == TYPE_INT or (typeof(raw) == TYPE_FLOAT and is_finite(float(raw)) and float(raw) == floorf(float(raw))):
+			start_stage = int(raw)
+			if start_stage < 1:
+				_match_issue("seat %s start_stage %d < 1; clamped to 1" % [side, start_stage], false)
+				start_stage = 1
+		else:
+			_match_issue("seat %s start_stage must be an integer; ignored" % side, false)
+	var mult := {"hp": 1.0, "attack": 1.0, "defense": 1.0}
+	if seat.has("stat_mult"):
+		var sm: Variant = seat["stat_mult"]
+		if sm is Dictionary:
+			for k in sm:
+				var key := String(k)
+				if not SEAT_STAT_KEYS.has(key):
+					_match_issue("seat %s stat_mult has unknown key '%s'; ignored" % [side, key], false)
+					continue
+				var v: Variant = (sm as Dictionary)[k]
+				if (typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT) or not is_finite(float(v)):
+					_match_issue("seat %s stat_mult.%s must be a number; ignored" % [side, key], false)
+					continue
+				var f := float(v)
+				if f < SEAT_STAT_MULT_MIN or f > SEAT_STAT_MULT_MAX:
+					_match_issue("seat %s stat_mult.%s %.4f outside [%.2f, %.2f]; clamped" % [side, key, f, SEAT_STAT_MULT_MIN, SEAT_STAT_MULT_MAX], false)
+					f = clampf(f, SEAT_STAT_MULT_MIN, SEAT_STAT_MULT_MAX)
+				mult[key] = f
+		else:
+			_match_issue("seat %s stat_mult must be a Dictionary; ignored" % side, false)
+	if start_stage == 1 and float(mult["hp"]) == 1.0 and float(mult["attack"]) == 1.0 and float(mult["defense"]) == 1.0:
+		return {}
+	return {"start_stage": start_stage, "stat_mult": mult}
+
+
+# 对刚 setup 的单位应用席位加成：设置数值倍率，按 start_stage（夹到该单位 max_stage）重算阶段属性 / 招式 / 体型，满血登场。
+func _apply_seat_bonus(u, creature: Dictionary, bonus: Dictionary) -> void:
+	var sm: Dictionary = bonus.get("stat_mult", {})
+	u.bonus_hp_mult = float(sm.get("hp", 1.0))
+	u.bonus_attack_mult = float(sm.get("attack", 1.0))
+	u.bonus_defense_mult = float(sm.get("defense", 1.0))
+	u.apply_stage(creature, clampi(int(bonus.get("start_stage", 1)), 1, BattleUnit.max_stage_of(creature)))
+	u.hp = u.max_hp
 
 
 # 过滤出配置中存在的 creature id（未知的记入 match_issues）。
@@ -2082,6 +2148,9 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"visual_scale": u.visual_scale,
 			"radius": u.radius,
 		}
+		# v6 席位加成：只在有非缺省倍率时写出（缺省快照逐位不变）；hp / max_hp 已是最终值，镜像无需理解。
+		if u.has_stat_bonus():
+			us[uid]["stat_mult"] = u.stat_bonus_view()
 	var teams_out := {}
 	for side in teams:
 		var roster: Array = []
@@ -2187,6 +2256,11 @@ func load_snapshot(snap: Dictionary) -> void:
 		u.side = String(d.get("side", u.side))
 		u.team = String(d.get("team", team_of(u.side)))
 		u.slot = int(d.get("slot", u.slot))
+		# v6 席位加成：快照带 stat_mult 时恢复（攻击 / 防御随之重算），否则恢复为无加成。
+		var sm_snap: Dictionary = d.get("stat_mult", {}) if d.get("stat_mult", {}) is Dictionary else {}
+		u.bonus_hp_mult = clampf(float(sm_snap.get("hp", 1.0)), SEAT_STAT_MULT_MIN, SEAT_STAT_MULT_MAX)
+		u.bonus_attack_mult = clampf(float(sm_snap.get("attack", 1.0)), SEAT_STAT_MULT_MIN, SEAT_STAT_MULT_MAX)
+		u.bonus_defense_mult = clampf(float(sm_snap.get("defense", 1.0)), SEAT_STAT_MULT_MIN, SEAT_STAT_MULT_MAX)
 		u.apply_stage(config.creature(cid), int(d.get("evolution_stage", 1)))
 		u.max_evolution_stage = int(d.get("max_evolution_stage", u.max_evolution_stage))
 		if d.has("radius"):

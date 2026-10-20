@@ -17,7 +17,8 @@ extends RefCounted
 # - 协议 v3：hello 收到 error room_not_found（服务器重启后房间已不存在）同样终止，不无限重连；
 #   error room_closed 可带 reason（如 "server_update" 部署排空），记录在 fatal_reason 供会话区分提示。
 # - 重连（或进入 playing 后首次连接）时先等待完整快照，期间收到的 events 丢弃。
-# - 协议 v4：合作剧情的 ready 附带 eligible（本机前置是否满足）；房主改选关卡 set_stage（幂等意图，带 seq）；
+# - 协议 v5（docs/v6_contract.md 第 7 节）：合作随机挑战的 ready 只带 ready（无资格字段）；房主改难度 set_difficulty
+#  （幂等意图，带 seq；拒绝原因 not_host / invalid_difficulty / invalid_state 经 ack 上报）；
 #   服务端 coop_result 消息 {result, claim_token} 经 coop_result_received(result, claim_token) 上报（result 缺失时取扁平字段）。
 #   start 中的 claim_token 原样随 match_started 交给会话；本层不记录、不打印任何令牌。
 # - 心跳：每 ping_interval 秒发 ping；超过 idle_timeout 秒没有任何入站消息视为断线。
@@ -188,7 +189,7 @@ func voided_seqs() -> Array:
 	return keys
 
 
-# extra：附加字段（合作剧情的 {"eligible": bool}）；不会覆盖 ready / t / seq
+# extra：附加字段（目前没有模式需要；保留扩展位）；不会覆盖 ready / t / seq
 func send_ready(ready: bool, extra: Dictionary = {}) -> int:
 	var fields := extra.duplicate()
 	fields["ready"] = ready
@@ -199,9 +200,9 @@ func send_play_card(card_id: String, target: Dictionary) -> int:
 	return _send_intent("play_card", {"card_id": card_id, "target": target})
 
 
-# 合作剧情：房主改选关卡（服务端仅开战前接受；全部席位取消准备并需重新上报 eligible）
-func send_set_stage(stage_id: String) -> int:
-	return _send_intent("set_stage", {"stage_id": stage_id})
+# 合作随机挑战：房主改难度（服务端仅开战前接受，倒计时中则取消倒计时；成功后两人 ready 清零）
+func send_set_difficulty(difficulty: String) -> int:
+	return _send_intent("set_difficulty", {"difficulty": difficulty})
 
 
 func send_rematch() -> int:

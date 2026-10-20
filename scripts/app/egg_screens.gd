@@ -1,12 +1,12 @@
 extends Control
 
-# 孵蛋页（单人中心子页面）：孵蛋印记 x/3 与提示、稀有保底"最多还差 N 颗"、纪念标记、孵化器（1 槽）、蛋背包（最多显示 9 颗）。
+# 孵蛋页（单人中心子页面）：孵蛋印记 x/3（及已计场次的难度）与提示、稀有保底"最多还差 N 颗"、纪念标记、孵化器（1 槽）、蛋背包（最多显示 9 颗）。
 # - 孵化器：显示蛋色 + 稀有度文字 + 星数 / 纹样 + 剩余时间与本地预计孵出时间；到时间后"孵化"按钮可用，
 #   轻点 → progress.hatch_egg（同一事务解锁进化线；写入成功后才揭晓）→ egg_reveal.gd 揭晓动画（2–3 秒，可跳过）。
 # - 背包：3 列网格，先点一颗蛋选中，再点"放入孵化器"（两步操作，滑动列表不会误放）；超过 9 颗的蛋留在队列并提示数量。
 #   列表手势用 scripts/ui_kit/touch_list.gd（从蛋上起滑只滚动，不选中）。
 # - 未孵出的蛋不显示具体宝可梦；计时说明如实写明依赖本机时钟。
-# 信号：back_requested、ui_sound(id)、team_requested、dex_requested(form_id)、start_stage(id)（空背包时"下一关"快捷入口）。
+# 信号：back_requested、ui_sound(id)、team_requested、dex_requested(form_id)、challenge_requested（空背包时"去 AI 挑战"：回到难度选择）。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -19,7 +19,7 @@ signal back_requested()
 signal ui_sound(ui_id: String)
 signal team_requested()
 signal dex_requested(form_id: String)
-signal start_stage(stage_id: String)
+signal challenge_requested()
 
 const COLUMNS := 3
 const NEWLINE := "\n"
@@ -30,6 +30,7 @@ var icons = null
 var title_label: Label
 var marks_label: Label
 var marks_hint: Label
+var counted_label: Label
 var pity_label: Label
 var memorial_label: Label
 var inc_panel: PanelContainer
@@ -55,7 +56,6 @@ var selected := ""
 var reveal: Control = null
 var _acc := 0.0
 var _last_ready := false
-var _next_id := ""
 
 
 func setup(p_progress, p_icons = null) -> void:
@@ -100,6 +100,9 @@ func _ready() -> void:
 	mv.add_child(marks_label)
 	marks_hint = UiStyle.make_label("", 24, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
 	mv.add_child(marks_hint)
+	counted_label = UiStyle.make_label("", 22, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	counted_label.name = "Counted"
+	mv.add_child(counted_label)
 	pity_label = UiStyle.make_label("", 24, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	pity_label.name = "Pity"
 	mv.add_child(pity_label)
@@ -154,9 +157,8 @@ func _ready() -> void:
 	next_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 28, 80)
 	next_button.name = "Next"
 	next_button.pressed.connect(func() -> void:
-		if _next_id != "":
-			ui_sound.emit("ui_click")
-			start_stage.emit(_next_id))
+		ui_sound.emit("ui_click")
+		challenge_requested.emit())
 	col.add_child(next_button)
 	bag_more = UiStyle.make_label("", 22, UiStyle.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	bag_more.name = "BagMore"
@@ -214,6 +216,8 @@ func refresh() -> void:
 	title_label.text = Loc.t("progress.egg.title")
 	marks_label.text = Loc.t("progress.egg.marks", {"marks": marks}) + "  " + "●".repeat(marks) + "○".repeat(3 - marks)
 	marks_hint.text = Loc.t("progress.egg.marks_hint", {"left": 3 - marks})
+	counted_label.text = _counted_text()
+	counted_label.visible = counted_label.text != ""
 	var pity: int = int(sum["pity_remaining"])
 	pity_label.text = Loc.t("progress.egg.pity", {"count": pity}) if pity > 0 else Loc.t("progress.egg.pity_done")
 	memorial_label.text = Loc.t("progress.egg.memorials", {"count": int(sum["memorials"])})
@@ -223,6 +227,21 @@ func refresh() -> void:
 	place_button.text = Loc.t("progress.egg.place")
 	back_button.text = Loc.t("progress.back")
 	clock_note.text = Loc.t("progress.egg.clock_note")
+
+
+# 已计场次（pending_win_quality → 难度名）："已计场次：简单 · 困难"；没有时为空
+func _counted_text() -> String:
+	var names: Array[String] = []
+	for q in progress.pending_win_quality():
+		var dname := ""
+		for d in progress.pve_difficulties():
+			if int(progress.quality_of(str(d))) == int(q):
+				var key := "progress.difficulty." + str(d)
+				dname = Loc.t(key) if Loc.has_key(key) else str(d)
+		names.append(dname if dname != "" else "+%d" % int(q))
+	if names.is_empty():
+		return ""
+	return Loc.t("progress.egg.counted", {"list": Loc.t("progress.hub.sep").join(names)})
 
 
 func _refresh_incubator(_sum: Dictionary) -> void:
@@ -287,10 +306,8 @@ func _rebuild_bag() -> void:
 	var empty: bool = visible_eggs.is_empty()
 	bag_empty.visible = empty
 	bag_empty.text = Loc.t("progress.egg.bag_empty")
-	var next: Dictionary = progress.next_challenge() if empty else {}
-	_next_id = str(next.get("id", ""))
-	next_button.visible = empty and _next_id != "" and progress.can_play_stages()
-	next_button.text = Loc.t("progress.egg.next", {"name": str(next.get("name", ""))})
+	next_button.visible = empty and progress.can_play_pve()
+	next_button.text = Loc.t("progress.egg.go_challenge")
 	_refresh_place_button()
 
 
@@ -319,7 +336,7 @@ func _make_cell(e: Dictionary) -> Control:
 
 func _refresh_place_button() -> void:
 	var busy: bool = not progress.incubator().is_empty()
-	place_button.disabled = selected == "" or busy or not progress.can_play_stages()
+	place_button.disabled = selected == "" or busy or not progress.can_play_pve()
 	place_button.visible = int(progress.bag()["total"]) > 0
 
 

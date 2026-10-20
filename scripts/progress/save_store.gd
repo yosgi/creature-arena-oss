@@ -20,6 +20,15 @@ extends RefCounted
 #     （合作结算凭据；不含房间会话令牌 / 恢复票据，领取成功后删除）,
 #   tips_shown: [提示 id], legacy_v1: bool（由 v1 升级而来：首次加载说明规则变化）。
 # v1 → v2：保留全部 v1 字段与解锁；已有首通不补印记（claimed_egg_sources 为空，首通资格看 stage_clears）。
+# schema_version 3（docs/v6_contract.md 第 4 节，随机 AI 挑战）在 v2 全部字段之外新增：
+#   pending_win_quality: [0..2]（长度恒等于 egg_marks）, pve_run_seq: 已签发的单人对局序号, pve_settled_seq: 已结算的最大序号
+#   （seq <= pve_settled_seq 的对局永不再发奖）, active_run: {run_id, seq, difficulty, seed（十进制字符串）, template_id,
+#   started_at_utc} | null, last_template: {difficulty: template_id}, rewarded_run_ids: [最近 256 个 pve:<run_id> / coop:<battle_id>],
+#   pve_stats: {difficulty: {wins, losses, abandons}}；内部字段 rewarded_difficulty: {source_id: difficulty}
+#   （多标签合并重放胜场时取品质分）、legacy_v2: bool（由 v1 / v2 升级而来：首次进入提示 pve_intro）。
+#   pending_coop_results 每条另有 difficulty。
+# v2 → v3：保留印记、蛋、计时、保底、解锁、队伍、已遇见；pending_win_quality 补 egg_marks 个 0；stage_clears、claimed_rewards、
+#   claimed_egg_sources、settled_battles 原样保留为历史（不再用于资格 / 奖励）；旧待展示奖励清空；pve_* 置 0、active_run null。
 # 主键 MAIN_KEY，备份 BACKUP_KEY（最近一次校验通过的副本）。
 # 序列化走白名单字段：房间会话令牌、恢复票据等任何额外字段都不可能进入存档或导出文件。
 #
@@ -42,7 +51,7 @@ const EggRules := preload("res://scripts/progress/egg_rules.gd")
 
 const FORMAT := "creature-arena-save"
 const EXPORT_FORMAT := "creature-arena-save-export"
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 const MAIN_KEY := "creature_arena.save.v1"
 const BACKUP_KEY := "creature_arena.save.v1.backup"
 const CORRUPT_KEY := "creature_arena.save.v1.corrupt"
@@ -59,9 +68,12 @@ const UNKNOWN_TIME := "1970-01-01T00:00:00Z"
 const MAX_DOC_DEPTH := 8            # 存档 / 导入 JSON 的最大嵌套层数（正常存档为 3 层）
 const MAX_QUARANTINE_ENTRIES := 4
 const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "settings",
-	"egg_marks", "egg_awards_count", "eggs", "claimed_egg_sources", "incubator_egg_id", "rare_drought", "time_floor_utc", "time_anomalies", "pending_coop_results", "tips_shown", "legacy_v1"]
+	"egg_marks", "egg_awards_count", "eggs", "claimed_egg_sources", "incubator_egg_id", "rare_drought", "time_floor_utc", "time_anomalies", "pending_coop_results", "tips_shown", "legacy_v1",
+	"pending_win_quality", "pve_run_seq", "pve_settled_seq", "active_run", "last_template", "rewarded_run_ids", "rewarded_difficulty", "pve_stats", "legacy_v2"]
 const EGG_KEYS: Array[String] = ["egg_id", "seq", "source_reward_id", "tier", "family_id", "commemorative", "duration_sec", "awarded_at_utc", "started_at_utc", "ready_at_utc", "hatched_at_utc"]
-const COOP_KEYS: Array[String] = ["claim_token", "room_id", "stage_id", "battle_id", "seat", "created_at_utc", "settled"]
+const COOP_KEYS: Array[String] = ["claim_token", "room_id", "stage_id", "battle_id", "seat", "difficulty", "created_at_utc", "settled"]
+const ACTIVE_RUN_KEYS: Array[String] = ["run_id", "seq", "difficulty", "seed", "template_id", "started_at_utc"]
+const STAT_KEYS: Array[String] = ["wins", "losses", "abandons"]
 const ANOMALY_KEYS: Array[String] = ["kind", "at_utc", "delta_sec"]
 
 # 提示类型（UI 经 progress.notice.<kind> 取文案）
@@ -256,6 +268,15 @@ func fresh_doc() -> Dictionary:
 		"pending_coop_results": [],
 		"tips_shown": [],
 		"legacy_v1": false,
+		"pending_win_quality": [],
+		"pve_run_seq": 0,
+		"pve_settled_seq": 0,
+		"active_run": null,
+		"last_template": {},
+		"rewarded_run_ids": [],
+		"rewarded_difficulty": {},
+		"pve_stats": {},
+		"legacy_v2": false,
 	}, content)
 
 
@@ -294,6 +315,19 @@ static func validate(doc: Variant) -> String:
 	var inc: Variant = d.get("incubator_egg_id", null)
 	if inc != null and not inc is String:
 		return "bad_incubator_egg_id"
+	# v3：随机 AI 挑战字段
+	for key in ["pending_win_quality", "rewarded_run_ids"]:
+		if not d.get(key) is Array:
+			return "bad_" + key
+	for key in ["pve_run_seq", "pve_settled_seq"]:
+		if not _is_uint(d.get(key)):
+			return "bad_" + key
+	for key in ["last_template", "pve_stats", "rewarded_difficulty"]:
+		if not d.get(key) is Dictionary:
+			return "bad_" + key
+	var ar: Variant = d.get("active_run", null)
+	if ar != null and not ar is Dictionary:
+		return "bad_active_run"
 	return ""
 
 
@@ -316,6 +350,8 @@ static func migrate(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 				cur = _migrate_v0_to_v1(cur, mctx)
 			1:
 				cur = _migrate_v1_to_v2(cur, mctx)
+			2:
+				cur = _migrate_v2_to_v3(cur, mctx)
 			_:
 				return {"ok": false, "doc": {}, "error": "unsupported_version", "from_version": from_version}
 		var next := int(cur.get("schema_version", ver + 1))
@@ -394,6 +430,74 @@ static func project_known(doc: Dictionary) -> Dictionary:
 		if doc.has(key):
 			var v: Variant = doc[key]
 			out[key] = _project_records(v, pair[1]) if v is Array else null
+	# v3：随机 AI 挑战字段
+	for key in ["pve_run_seq", "pve_settled_seq"]:
+		if doc.has(key):
+			var v: Variant = doc[key]
+			out[key] = v if (v is int or v is float) else null
+	if doc.has("pending_win_quality"):
+		var v: Variant = doc["pending_win_quality"]
+		if v is Array:
+			var list: Array = []
+			for x in v:
+				if x is int or x is float:
+					list.append(x)
+			out["pending_win_quality"] = list
+		else:
+			out["pending_win_quality"] = null
+	if doc.has("rewarded_run_ids"):
+		var v: Variant = doc["rewarded_run_ids"]
+		if v is Array:
+			var list: Array = []
+			for x in v:
+				if x is String:
+					list.append(x)
+			out["rewarded_run_ids"] = list
+		else:
+			out["rewarded_run_ids"] = null
+	for key in ["last_template", "rewarded_difficulty"]:
+		if doc.has(key):
+			var v: Variant = doc[key]
+			if v is Dictionary:
+				var m := {}
+				for k in v:
+					if k is String and (v as Dictionary)[k] is String:
+						m[k] = (v as Dictionary)[k]
+				out[key] = m
+			else:
+				out[key] = null
+	if doc.has("pve_stats"):
+		var v: Variant = doc["pve_stats"]
+		if v is Dictionary:
+			var m := {}
+			for k in v:
+				var e: Variant = (v as Dictionary)[k]
+				if k is String and e is Dictionary:
+					var rec := {}
+					for sk in STAT_KEYS:
+						var x: Variant = (e as Dictionary).get(sk, 0)
+						rec[sk] = x if (x is int or x is float) else 0
+					m[k] = rec
+			out["pve_stats"] = m
+		else:
+			out["pve_stats"] = null
+	if doc.has("active_run"):
+		var v: Variant = doc["active_run"]
+		if v == null:
+			out["active_run"] = null
+		elif v is Dictionary:
+			var rec := {}
+			for k in ACTIVE_RUN_KEYS:
+				if (v as Dictionary).has(k):
+					var x: Variant = (v as Dictionary)[k]
+					if x is String or x is int or x is float:
+						rec[k] = x
+			out["active_run"] = rec
+		else:
+			out["active_run"] = 0
+	if doc.has("legacy_v2"):
+		var v: Variant = doc["legacy_v2"]
+		out["legacy_v2"] = v if v is bool else false
 	return out
 
 
@@ -476,8 +580,32 @@ static func _migrate_v1_to_v2(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	return out
 
 
+# v2 → v3（随机 AI 挑战）：保留全部 v2 字段（旧首通 / 每日 / 奖励源原样留作历史，不再用于资格或奖励）；
+# 已有印记补同样多个 0 品质分；单人序号置 0、无进行中对局；旧待展示奖励（关卡 / 每日来源）清空；
+# 由 v1 / v2 升级的存档标记 legacy_v2（首次进入提示"AI 挑战改为难度随机"）。旧记录不转换成胜场。
+static func _migrate_v2_to_v3(doc: Dictionary, ctx: Dictionary) -> Dictionary:
+	var out: Dictionary = doc.duplicate(true)
+	out["schema_version"] = 3
+	var marks: Variant = doc.get("egg_marks", 0)
+	var quality: Array = []
+	for i in clampi(int(marks) if (marks is int or marks is float) and is_finite(float(marks)) else 0, 0, EggRules.MARKS_PER_EGG - 1):
+		quality.append(0)
+	out["pending_win_quality"] = quality
+	out["pve_run_seq"] = 0
+	out["pve_settled_seq"] = 0
+	out["active_run"] = null
+	out["last_template"] = {}
+	out["rewarded_run_ids"] = []
+	out["rewarded_difficulty"] = {}
+	out["pve_stats"] = {}
+	out["unannounced_rewards"] = []
+	out["legacy_v2"] = int(ctx.get("from_version", 2)) in [1, 2]
+	return out
+
+
 # 规范化（假定已通过 validate）：映射改名 id、逐项丢弃类型不对 / 未知的元素、按内容顺序去重、补起始进化线、
-# 按已领取奖励补齐解锁（内容调整后已有进度不丢）、修复队伍（3 只、已解锁、不重复）、截断已结算列表、修正时间格式。
+# 修复队伍（3 只、已解锁、不重复）、截断已结算列表、修正时间格式。
+# v6 起没有关卡内容：旧首通 / 已领取首通奖励只按格式保留为历史（不再按关卡表过滤，也不再据此解锁）。
 static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	var pid: String = str(doc.get("player_id", ""))
 	var lineage: String = str(doc.get("lineage", "")) if doc.get("lineage", "") is String else ""
@@ -492,39 +620,36 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 		"revision": int(doc.get("revision", 0)) if _is_uint(doc.get("revision", 0)) else 0,
 		"updated_at": updated if is_utc_iso(updated) else UNKNOWN_TIME,
 	}
-	# 已领取奖励与首通
-	var claimed_set := {}
+	# 旧首通与已领取首通奖励（历史）
+	var claimed_sorted: Array = []
 	for rid in _strings(doc.get("claimed_rewards", [])):
 		var sid := _reward_stage(rid)
-		if sid == "":
-			continue
-		sid = idx.map_stage(sid)
-		if idx.has_stage(sid):
-			claimed_set[ContentIndex.reward_id(sid)] = true
+		if EggRules.is_safe_id(sid) and not claimed_sorted.has(rid):
+			claimed_sorted.append(rid)
 	var clears := {}
 	var raw_clears: Variant = doc.get("stage_clears", {})
 	if raw_clears is Dictionary:
-		for sid_raw in raw_clears:
-			if not sid_raw is String:
+		var keys: Array = (raw_clears as Dictionary).keys()
+		keys.sort()
+		for sid_raw in keys:
+			if not sid_raw is String or not EggRules.is_safe_id(str(sid_raw)):
 				continue
-			var sid: String = idx.map_stage(str(sid_raw))
+			var sid: String = str(sid_raw)
 			var entry: Variant = (raw_clears as Dictionary)[sid_raw]
-			if not idx.has_stage(sid) or not entry is Dictionary:
+			if not entry is Dictionary:
 				continue
 			var at_raw: Variant = (entry as Dictionary).get("first_clear_at", "")
 			var at: String = str(at_raw) if at_raw is String and is_utc_iso(str(at_raw)) else UNKNOWN_TIME
-			clears[sid] = {"first_clear_at": earlier_time(at, str((clears[sid] as Dictionary)["first_clear_at"])) if clears.has(sid) else at}
-	# 孵蛋字段（v2）：蛋、奖励源、印记、保底、孵化槽、时间下限、合作凭据…；返回已孵出的进化线
+			clears[sid] = {"first_clear_at": at}
+	# 孵蛋字段（v2）与随机 AI 挑战字段（v3）：蛋、奖励源、印记、品质分、保底、孵化槽、时间下限、合作凭据、单人对局…；
+	# 返回已孵出的进化线
 	var hatched_families: Array = EggRules.sanitize_into(doc, out, idx)
-	# 解锁集合：起始 + 存档 + 旧版已领取奖励对应的进化线 + 已孵出的蛋
+	# 解锁集合：起始 + 存档 + 已孵出的蛋
 	var unlocked_set := {}
 	for fam in idx.starter_families:
 		unlocked_set[str(fam)] = true
 	for fam in _strings(doc.get("unlocked", [])):
 		unlocked_set[idx.map_family(fam)] = true
-	for rid in claimed_set:
-		for fam in idx.stage_reward_families(_reward_stage(str(rid))):
-			unlocked_set[str(fam)] = true
 	for fam in hatched_families:
 		unlocked_set[str(fam)] = true
 	var unlocked: Array = []
@@ -542,18 +667,13 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 			seen.append(fid)
 	out["seen"] = seen
 	out["stage_clears"] = clears
-	var claimed_sorted: Array = []
-	for sid in idx.stage_ids():
-		var rid: String = ContentIndex.reward_id(sid)
-		if claimed_set.has(rid):
-			claimed_sorted.append(rid)
 	out["claimed_rewards"] = claimed_sorted
-	# 待展示：只保留已领取的奖励源（按领取顺序、去重）
+	# 待展示：只保留已发奖的胜场源（按发奖顺序、去重）
 	var wanted := {}
 	for rid in _strings(doc.get("unannounced_rewards", [])):
 		wanted[rid] = true
 	var unannounced: Array = []
-	for src in out["claimed_egg_sources"]:
+	for src in out["rewarded_run_ids"]:
 		if wanted.has(str(src)):
 			unannounced.append(str(src))
 	out["unannounced_rewards"] = unannounced
@@ -660,8 +780,59 @@ static func serialize(doc: Dictionary) -> String:
 		"pending_coop_results": _records(doc.get("pending_coop_results", []), COOP_KEYS),
 		"tips_shown": _strings(doc.get("tips_shown", [])),
 		"legacy_v1": bool(doc.get("legacy_v1", false)),
+		"pending_win_quality": _ints(doc.get("pending_win_quality", [])),
+		"pve_run_seq": int(doc.get("pve_run_seq", 0)),
+		"pve_settled_seq": int(doc.get("pve_settled_seq", 0)),
+		"active_run": _active_run_out(doc.get("active_run", null)),
+		"last_template": _string_map(doc.get("last_template", {})),
+		"rewarded_run_ids": _strings(doc.get("rewarded_run_ids", [])),
+		"rewarded_difficulty": _string_map(doc.get("rewarded_difficulty", {})),
+		"pve_stats": _stats_out(doc.get("pve_stats", {})),
+		"legacy_v2": bool(doc.get("legacy_v2", false)),
 	}
 	return JSON.stringify(out, "", true)
+
+
+static func _ints(v: Variant) -> Array:
+	var out: Array = []
+	if v is Array:
+		for x in v:
+			if x is int or x is float:
+				out.append(int(x))
+	return out
+
+
+static func _string_map(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for k in v:
+			out[str(k)] = str((v as Dictionary)[k])
+	return out
+
+
+static func _stats_out(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for d in v:
+			var e: Variant = (v as Dictionary)[d]
+			var rec := {}
+			for k in STAT_KEYS:
+				rec[k] = int((e as Dictionary).get(k, 0)) if e is Dictionary else 0
+			out[str(d)] = rec
+	return out
+
+
+static func _active_run_out(v: Variant) -> Variant:
+	if not v is Dictionary:
+		return null
+	var rec := {}
+	for k in ACTIVE_RUN_KEYS:
+		var x: Variant = (v as Dictionary).get(k, null)
+		if k == "seq":
+			rec[k] = int(x) if (x is int or x is float) else 0
+		else:
+			rec[k] = str(x) if x is String else ""
+	return rec
 
 
 # 白名单记录：每条只输出 keys 中的字段（缺失的写 null）
@@ -709,8 +880,8 @@ func _migration_ctx() -> Dictionary:
 # 合并同一谱系、另一标签已写入的较新存档（stored）与本标签的状态（mine）：
 # 解锁 / 遇见 / 首通 / 已领取 / 待展示 / 已结算取并集；team 与 settings 以较新（stored）为准；
 # player_id / lineage / revision / write_id 取 stored。
-# 孵蛋（v2）不能简单相加 / 取并集：以 stored 为准，只把 mine 中 stored 尚未领取的奖励源按 stored 当前的印记与蛋序号重放
-# （egg_rules.merge_into）；同一颗蛋的孵化进度取较前进的一边。
+# 孵蛋不能简单相加 / 取并集：以 stored 为准，只把 mine 中 stored 尚未记过的胜场按 stored 当前的印记 / 品质分 / 蛋序号重放
+# （egg_rules.merge_into）；同一颗蛋的孵化进度取较前进的一边；单人对局序号单调合并，已结算的序号永不重开。
 static func merge(stored: Dictionary, mine: Dictionary, idx = null) -> Dictionary:
 	var out: Dictionary = stored.duplicate(true)
 	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles"]:
@@ -723,13 +894,13 @@ static func merge(stored: Dictionary, mine: Dictionary, idx = null) -> Dictionar
 				have[x] = true
 				list.append(x)
 		out[key] = list
-	# 待展示奖励：只并入 stored 里还没领取过的（stored 已领取但不在待展示列表 = 已在别处展示过，不再加回）
-	var stored_claimed := {}
-	for rid in _strings(stored.get("claimed_egg_sources", [])):
-		stored_claimed[rid] = true
+	# 待展示奖励：只并入 stored 里还没发过奖的胜场（stored 已发奖但不在待展示列表 = 已在别处展示过，不再加回）
+	var stored_rewarded := {}
+	for rid in _strings(stored.get("rewarded_run_ids", [])):
+		stored_rewarded[rid] = true
 	var pending: Array = _strings(stored.get("unannounced_rewards", []))
 	for rid in _strings(mine.get("unannounced_rewards", [])):
-		if not stored_claimed.has(rid) and not pending.has(rid):
+		if not stored_rewarded.has(rid) and not pending.has(rid):
 			pending.append(rid)
 	out["unannounced_rewards"] = pending
 	var clears: Dictionary = (out.get("stage_clears", {}) as Dictionary).duplicate(true)
@@ -1194,10 +1365,17 @@ static func _backup_diverged(mdoc: Dictionary, bdoc: Dictionary) -> bool:
 
 # 合并结果是否比主存档多出进度（用于决定是否提示"已合并"）
 static func _progress_differs(a: Dictionary, b: Dictionary) -> bool:
-	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles", "unannounced_rewards", "claimed_egg_sources", "eggs", "pending_coop_results", "tips_shown"]:
+	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles", "unannounced_rewards", "claimed_egg_sources", "eggs", "pending_coop_results", "tips_shown", "rewarded_run_ids", "pending_win_quality"]:
 		if (a.get(key, []) as Array).size() != (b.get(key, []) as Array).size():
 			return true
 	if _egg_progress(a) != _egg_progress(b):
+		return true
+	for key in ["pve_run_seq", "pve_settled_seq", "egg_marks", "egg_awards_count"]:
+		if int(a.get(key, 0)) != int(b.get(key, 0)):
+			return true
+	var ra: Variant = a.get("active_run", null)
+	var rb: Variant = b.get("active_run", null)
+	if (str((ra as Dictionary).get("run_id", "")) if ra is Dictionary else "") != (str((rb as Dictionary).get("run_id", "")) if rb is Dictionary else ""):
 		return true
 	return (a.get("stage_clears", {}) as Dictionary).size() != (b.get("stage_clears", {}) as Dictionary).size()
 
@@ -1429,12 +1607,27 @@ func summarize(doc: Dictionary) -> Dictionary:
 	return {
 		"unlocked": (doc.get("unlocked", []) as Array).size(),
 		"total_families": content.families.size(),
-		"cleared": (doc.get("stage_clears", {}) as Dictionary).size(),
-		"total_stages": content.stage_ids().size(),
+		"cleared": (doc.get("stage_clears", {}) as Dictionary).size(),   # 旧版首通（历史）
+		"total_stages": 0,
+		"wins": _total_wins(doc),
 		"seen": (doc.get("seen", []) as Array).size(),
 		"updated_at": str(doc.get("updated_at", "")),
 		"team": (doc.get("team", []) as Array).duplicate(),
 		"same_player": str(doc.get("player_id", "")) == str(data.get("player_id", "")),
 		"eggs": (doc.get("eggs", []) as Array).size(),
 		"egg_marks": int(doc.get("egg_marks", 0)),
+		"pending_quality": (doc.get("pending_win_quality", []) as Array).duplicate(),
+		"active_run": doc.get("active_run", null) is Dictionary,
 	}
+
+
+# 单人随机挑战累计胜场（统计）
+static func _total_wins(doc: Dictionary) -> int:
+	var total := 0
+	var stats: Variant = doc.get("pve_stats", {})
+	if stats is Dictionary:
+		for d in stats:
+			var e: Variant = (stats as Dictionary)[d]
+			if e is Dictionary:
+				total += int((e as Dictionary).get("wins", 0))
+	return total

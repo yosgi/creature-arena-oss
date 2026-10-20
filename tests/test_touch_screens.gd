@@ -1,14 +1,13 @@
 extends SceneTree
 
-# 关卡列表（scripts/app/stage_select_screen.gd）接入触摸列表后的手势测试（SubViewport.push_input，触摸 + 引擎模拟鼠标）：
-# - 从关卡卡片中部（头像 / 文字区）起滑能滚到最后一关，滑动中不开战
-# - 短点"挑战"只发一次 start_stage；点锁定关卡只播放拒绝音效
-# - 滑动起点在按钮上、超过阈值后松开不会开战；鼠标点击仍可用
-# - v5 首通奖励显示孵蛋印记；每日挑战区（未开放写明条件；开放后 3 张卡，短点发 start_stage(daily 源 id)）
-# - 中英文 720 宽布局与字号下限
+# 单人中心（scripts/app/solo_hub_screen.gd）接入触摸列表后的手势测试（SubViewport.push_input，触摸 + 引擎模拟鼠标）：
+# - 次要入口（孵蛋 / 编队 / 图鉴 / 立即练习 / 导出 / 导入）在 touch_list 滚动区；从条目中部起滑只滚动，不触发任何入口
+# - 短点"立即练习"只发一次 start_practice；鼠标点击仍可用
+# - 三档难度按钮不在滚动区（一屏可见），短点进入对手预览
+# - 中英文 720 宽布局与字号下限；房间大厅（room_screen）从"离开"按钮起滑只滚动
 # 运行：godot --headless --path . -s res://tests/test_touch_screens.gd
 
-const StageSelect := preload("res://scripts/app/stage_select_screen.gd")
+const SoloHub := preload("res://scripts/app/solo_hub_screen.gd")
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
@@ -36,13 +35,7 @@ class CaptureLogger extends Logger:
 			mutex.unlock()
 
 
-class OutcomeSim extends RefCounted:
-	var is_over := true
-	var winner_team := "A"
-
-
 var logger := CaptureLogger.new()
-var _sims: Array = []
 var failures: Array[String] = []
 var checks := 0
 var vp: SubViewport
@@ -69,8 +62,7 @@ func _run() -> void:
 	root.add_child(vp)
 	for locale in ["en", "zh_CN"]:
 		Loc.set_locale(locale)
-		await _test_stage_list(locale)
-		await _test_daily(locale)
+		await _test_hub_list(locale)
 	Loc.set_locale("en")
 	await _test_room_lobby()
 	vp.queue_free()
@@ -84,132 +76,112 @@ func _run() -> void:
 		quit(1)
 
 
-func _test_stage_list(locale: String) -> void:
+# 进度服务（v6：begin_pve / settle_pve …）
+func _service():
 	var svc = ProgressService.new(Backends.MemoryBackend.new())
 	svc.load_progress()
-	var screen = StageSelect.new()
-	screen.setup(svc, FormIcons.new())
-	vp.add_child(screen)
-	await _frames(4)
-	var touch = TouchList.of(screen.scroll)
-	_check(touch != null and touch.item_count() == screen.cards.size(), "[%s] stage list uses touch_list for every Start button" % locale)
-	touch.clock_msec = func() -> int: return now_ms
-	var started: Array = []
+	_inject_pve(svc)
+	return svc
+
+
+# 内容方 data/pve_encounters.json 尚未就绪时的测试兜底（契约 v6 第 2 节格式）；文件存在时用真实数据
+const PVE_DATA_PATH := "res://data/pve_encounters.json"
+
+
+static func _fallback_pve() -> Dictionary:
+	var mk := func(id: String, d: String, npc: String, team: Array, terrain: String, stage: int, hp: float) -> Dictionary:
+		return {"id": id, "difficulty": d, "npc_name_key": npc, "team": team, "tactics_profile": "default", "tactics_enabled": true, "terrain": terrain,
+			"seat_bonus": {"start_stage": stage, "stat_mult": {"hp": hp, "attack": 1.0, "defense": 1.0}}, "weight_solo": 1, "weight_coop": 0}
+	return {"schema_version": 1, "content_version": "test", "difficulties": {"easy": {"quality": 0, "power": 1}, "normal": {"quality": 1, "power": 3}, "hard": {"quality": 2, "power": 5}},
+		"templates": [
+			mk.call("t_forest", "easy", "progress.npc.bug_catcher", ["caterpie", "weedle", "pidgey"], "grass", 1, 1.0),
+			mk.call("t_lane", "easy", "progress.npc.youngster", ["rattata", "spearow", "ekans"], "", 1, 1.0),
+			mk.call("t_plant", "normal", "progress.npc.engineer", ["pikachu", "geodude", "zubat"], "", 1, 1.1),
+			mk.call("t_harbor", "normal", "progress.npc.sailor", ["psyduck", "mankey", "growlithe"], "water", 1, 1.0),
+			mk.call("t_tower", "hard", "progress.npc.psychic", ["onix", "abra", "gastly"], "water", 2, 1.2),
+			mk.call("t_dojo", "hard", "progress.npc.black_belt", ["machop", "ponyta", "magnemite"], "grass", 2, 1.1),
+		]}
+
+
+static func _inject_pve(svc) -> void:
+	if "pve_data" in svc and not FileAccess.file_exists(PVE_DATA_PATH):
+		svc.pve_data = _fallback_pve()
+
+
+func _test_hub_list(locale: String) -> void:
+	var svc = _service()
+	# 有进行中的一场 + 展开概率：次要入口的滚动区放不下全部条目，需要滚动
+	svc.begin_pve("easy")
+	var hub = SoloHub.new()
+	hub.setup(svc, null, FormIcons.new())
+	var practice: Array = []
+	var ready: Array = []
 	var sounds: Array = []
-	screen.start_stage.connect(func(sid: String) -> void: started.append(sid))
-	screen.ui_sound.connect(func(id: String) -> void: sounds.append(id))
-	_check_layout(screen, "[%s] stage list" % locale)
-	var c1: Dictionary = screen.cards["stage_01"]
-	var mark := int((svc.content.stage("stage_01").get("first_clear_reward", {}) as Dictionary).get("egg_mark", 0))
-	if mark > 0:
-		_check((c1["reward"] as Label).text == StageSelect._mark_text(false, mark), "[%s] v5 reward shows the egg mark (%s)" % [locale, (c1["reward"] as Label).text])
-	# 短点"挑战"
-	screen.scroll.scroll_vertical = 0
-	await _frames()
-	var start1: Button = c1["button"]
-	_tap(start1.get_global_rect().get_center(), "touch")
-	_check(started == ["stage_01"] and sounds.count("ui_click") == 1, "[%s] one tap on Start emits start_stage once (%s / %s)" % [locale, started, sounds])
-	# 从按钮起滑超过阈值：不开战
-	await _settle(touch, started, sounds)
-	var b: Vector2 = start1.get_global_rect().get_center()
-	_drag(b, b - Vector2(0, 200), "touch")
-	_check(started.is_empty(), "[%s] drag starting on Start does not start the stage" % locale)
-	# 锁定关卡
-	await _settle(touch, started, sounds)
-	screen.scroll.scroll_vertical = 0
-	await _frames()
-	var c2: Dictionary = screen.cards["stage_02"]
-	var start2: Button = c2["button"]
-	if not screen.scroll.get_global_rect().encloses(start2.get_global_rect()):
-		screen.scroll.scroll_vertical = int(start2.get_parent().get_parent().position.y)
-		await _frames()
-	_tap(start2.get_global_rect().get_center(), "touch")
-	_check(started.is_empty() and sounds == ["card_reject"], "[%s] locked stage: reject sound only (%s)" % [locale, sounds])
-	# 从卡片中部（队伍头像行）起滑到最后一关
-	await _settle(touch, started, sounds)
-	screen.scroll.scroll_vertical = 0
-	await _frames()
-	var ids: Array = screen.cards.keys()
-	var last_panel: Control = ((screen.cards[ids[ids.size() - 1]] as Dictionary)["button"] as Control).get_parent().get_parent()
-	var guard := 0
-	while not screen.scroll.get_global_rect().encloses(last_panel.get_global_rect()) and guard < 40:
-		var p: Vector2 = screen.scroll.get_global_rect().get_center()
-		_drag(p, p - Vector2(0, 450), "touch")
-		await process_frame
-		guard += 1
-	_check(screen.scroll.get_global_rect().encloses(last_panel.get_global_rect()), "[%s] dragging from card middles reaches the last stage (%d drags)" % [locale, guard])
-	_check(started.is_empty() and sounds.is_empty(), "[%s] scrolling never starts or rejects (%s / %s)" % [locale, started, sounds])
-	# 鼠标点击
-	await _settle(touch, started, sounds)
-	screen.scroll.scroll_vertical = 0
-	await _frames()
-	_tap(start1.get_global_rect().get_center(), "mouse")
-	_check(started == ["stage_01"], "[%s] mouse click on Start works" % locale)
-	screen.queue_free()
-	await _frames()
-
-
-func _win(svc, sid: String) -> void:
-	if not svc.accepted_sim_scripts.has(OutcomeSim):
-		svc.accepted_sim_scripts.append(OutcomeSim)
-	var b: Dictionary = svc.begin_stage(sid)
-	var sim := OutcomeSim.new()
-	_sims.append(sim)
-	svc.bind_battle(str(b["battle_id"]), sim)
-	svc.settle(sid, str(b["battle_id"]), sim)
-
-
-func _test_daily(locale: String) -> void:
-	var svc = ProgressService.new(Backends.MemoryBackend.new())
-	svc.load_progress()
-	if not svc.has_method("daily_challenges"):
-		return
-	var screen = StageSelect.new()
-	screen.setup(svc, FormIcons.new())
-	vp.add_child(screen)
-	await _frames(4)
-	_check(screen.daily_box != null and screen.daily_cards.is_empty() and screen.daily_info.text.contains(svc.content.stage_name(str(svc.content.daily_unlock_stage))), "[%s] daily section explains when it opens (%s)" % [locale, screen.daily_info.text])
-	_check(screen.marks_label.visible and screen.marks_label.text == Loc.t("progress.egg.marks", {"marks": 0}), "[%s] egg marks shown (%s)" % [locale, screen.marks_label.text])
-	screen.queue_free()
-	await _frames()
-	for sid in ["stage_01", "stage_02", "stage_03"]:
-		_win(svc, sid)
-	_check(svc.daily_unlocked(), "[%s] daily unlocked after stage_03" % locale)
-	screen = StageSelect.new()
-	screen.setup(svc, FormIcons.new())
-	vp.add_child(screen)
-	await _frames(4)
-	var expected: Array = svc.daily_challenges()
-	_check(screen.daily_cards.size() == expected.size() and expected.size() == 3, "[%s] 3 daily cards (%d)" % [locale, screen.daily_cards.size()])
-	_check(screen.marks_label.text == Loc.t("progress.egg.marks", {"marks": svc.egg_marks()}), "[%s] marks label follows progress (%s)" % [locale, screen.marks_label.text])
-	_check_layout(screen, "[%s] stage list with daily challenges" % locale)
-	var touch = TouchList.of(screen.scroll)
+	hub.start_practice.connect(func(team: Array) -> void: practice.append(team))
+	hub.battle_ready.connect(func(b: Dictionary) -> void: ready.append(b))
+	hub.ui_sound.connect(func(id: String) -> void: sounds.append(id))
+	vp.add_child(hub)
+	await _frames(3)
+	hub.toggle_odds()
+	await _frames(3)
+	sounds.clear()
+	var touch = TouchList.of(hub.scroll)
+	_check(touch != null and touch.item_count() == 6, "[%s] hub secondary entries use touch_list (%d)" % [locale, touch.item_count() if touch != null else -1])
 	touch.clock_msec = func() -> int: return now_ms
-	var started: Array = []
-	var sounds: Array = []
-	screen.start_stage.connect(func(sid: String) -> void: started.append(sid))
-	screen.ui_sound.connect(func(id: String) -> void: sounds.append(id))
-	await _settle(touch, started, sounds)
-	screen.scroll.scroll_vertical = 0
+	_check_layout(hub, "[%s] hub" % locale)
+	var list_h: float = (hub.scroll.get_child(0) as Control).size.y
+	_check(list_h > hub.scroll.size.y + 40.0, "[%s] secondary list taller than its scroll area (%d > %d)" % [locale, int(list_h), int(hub.scroll.size.y)])
+	for d in ["easy", "normal", "hard"]:
+		var b: Button = hub.diff_buttons[d]["button"]
+		_check(not hub.scroll.is_ancestor_of(b) and b.get_global_rect().end.y <= VIEW.y and b.get_global_rect().position.y >= 0.0, "[%s] %s button outside the scroll, on screen" % [locale, d])
+	# 从条目中部起滑：只滚动，不触发入口
+	hub.scroll.scroll_vertical = 0
 	await _frames()
-	var first: Dictionary = screen.daily_cards[0]
-	var btn: Button = first["button"]
-	if not screen.scroll.get_global_rect().encloses(btn.get_global_rect()):
-		screen.scroll.scroll_vertical = int((first["panel"] as Control).position.y)
-		await _frames()
-	_tap(btn.get_global_rect().get_center(), "touch")
-	_check(started == [str((expected[0] as Dictionary)["id"])], "[%s] tapping a daily card starts that challenge once (%s)" % [locale, started])
-	# 从每日卡片中部起滑：只滚动
-	await _settle(touch, started, sounds)
-	screen.scroll.scroll_vertical = 0
+	var eggs_btn: Button = hub.entries["Eggs"]["button"]
+	var p: Vector2 = eggs_btn.get_global_rect().get_center()
+	_drag(p, p - Vector2(0, 200), "touch")
 	await _frames()
-	var p: Vector2 = (first["panel"] as Control).get_global_rect().get_center()
-	var y0: int = screen.scroll.scroll_vertical
-	_drag(p, p - Vector2(0, 300), "touch")
+	_check(hub.scroll.scroll_vertical > 0 and hub.page == null and practice.is_empty() and not sounds.has("ui_click"), "[%s] swipe from the middle of an entry scrolls only (scroll %d, page %s)" % [locale, hub.scroll.scroll_vertical, hub.page])
+	# 从"立即练习"上起滑超过阈值：不触发
+	await _settle(touch, practice, sounds)
+	var prac: Button = hub.entries["Practice"]["button"]
+	_ensure_visible(hub.scroll, prac)
 	await _frames()
-	_check(screen.scroll.scroll_vertical > y0 and started.is_empty(), "[%s] drag from a daily card scrolls without starting" % locale)
-	screen.queue_free()
+	var c: Vector2 = prac.get_global_rect().get_center()
+	_drag(c, c + Vector2(0, 160), "touch")
 	await _frames()
+	_check(practice.is_empty(), "[%s] drag starting on Practice does not start practice" % locale)
+	# 短点"立即练习"：只发一次
+	await _settle(touch, practice, sounds)
+	_ensure_visible(hub.scroll, prac)
+	await _frames()
+	_tap(prac.get_global_rect().get_center(), "touch")
+	await _frames()
+	_check(practice.size() == 1 and sounds.count("ui_click") == 1, "[%s] one tap on Practice emits once (%d / %s)" % [locale, practice.size(), sounds])
+	# 鼠标点击仍可用：孵蛋入口打开孵蛋页
+	await _settle(touch, practice, sounds)
+	hub.scroll.scroll_vertical = 0
+	await _frames()
+	_tap(eggs_btn.get_global_rect().get_center(), "mouse")
+	await _frames()
+	_check(hub.page != null and hub.page.name == "Eggs", "[%s] mouse click on Eggs opens the egg page" % locale)
+	hub._close_page()
+	await _frames()
+	# 难度按钮：轻点进入预览（继续上一场）
+	await _settle(touch, practice, sounds)
+	var easy: Button = hub.diff_buttons["easy"]["button"]
+	_tap(easy.get_global_rect().get_center(), "touch")
+	await _frames()
+	_check(hub.page != null and hub.page.name == "PvePreview" and bool(hub.page.begin.get("resumed", false)), "[%s] tapping Easy opens the preview of the unfinished run" % locale)
+	hub.queue_free()
+	await _frames()
+
+
+func _ensure_visible(scroll: ScrollContainer, item: Control) -> void:
+	var sr := scroll.get_global_rect()
+	var ir := item.get_global_rect()
+	if not sr.encloses(ir):
+		scroll.scroll_vertical = maxi(0, int(scroll.scroll_vertical + ir.position.y - sr.position.y - 4.0))
 
 
 # 房间大厅：超出一屏时，从"离开"按钮上起滑只滚动列表、不触发离开；轻点触发一次
@@ -259,6 +231,9 @@ func _frames(n: int = 2) -> void:
 
 
 func _settle(touch, started: Array, sounds: Array) -> void:
+	for i in 200:
+		if not touch.step_inertia(0.05):
+			break
 	now_ms += 5000
 	touch.reset_dedupe()
 	started.clear()

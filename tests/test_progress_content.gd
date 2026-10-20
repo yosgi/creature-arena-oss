@@ -1,14 +1,17 @@
 extends SceneTree
 
-# NPC 关卡内容校验（data/npc_stages.json schema 2 + data/egg_pools.json + data/roster_001_100.json）：
-# id 唯一、引用的进化线都存在于 roster、每关 3 只、首通奖励固定为 1 枚孵蛋印记（不再直接解锁）、每关有双语关卡名与 NPC 名、
-# 强度不低于前置关卡、战术画像存在于战斗配置（或为 default）、每关两个完整的合作 AI 队伍、每日挑战模板、
-# 全新玩家沿 requires BFS 可到达全部关卡、44 条进化线 = 3 条初始 + 41 条恰在一个蛋池。
-# 另有校验器自检：故意构造的坏内容必须被发现。
+# 单人内容校验（data/roster_001_100.json + data/egg_pools.json；docs/v6_contract.md 第 1 节）：
+# 100 个形态 / 44 条进化线、初始三家、44 = 3 初始 + 41 条恰在一个蛋池、传说池权重 0、
+# 品质分概率表 quality_weights 覆盖 0..6 且每行和为 1、按品质分之和取行、概率展示归一化。
+# 另有校验器自检：故意构造的坏内容必须被发现。随机对手素材（data/pve_encounters.json）存在时一并用 PveRules.validate 校验。
 # 运行：godot --headless --path . -s res://tests/test_progress_content.gd
 
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
+const EggRules := preload("res://scripts/progress/egg_rules.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+
+const PVE_RULES_PATH := "res://scripts/progress/pve_rules.gd"
+const PVE_DATA_PATH := "res://data/pve_encounters.json"
 
 var failures: Array[String] = []
 var checks := 0
@@ -27,53 +30,19 @@ func _initialize() -> void:
 	var errors: Array[String] = idx.validate()
 	_check(errors.is_empty(), "content validates: %s" % [errors])
 	_check(idx.forms.size() == 100 and idx.families.size() == 44, "100 forms in 44 families")
-	_check(idx.starter_families.size() == 3, "3 starter families")
-	var ids: Array[String] = idx.stage_ids()
-	_check(ids.size() == idx.stages.size() and ids.size() >= 10, "unique stage ids (%d)" % ids.size())
-	var profiles: Dictionary = _config_profiles()
-	for sid in ids:
-		var team: Array = idx.stage_team(sid)
-		_check(team.size() == 3, "%s has 3 NPC members" % sid)
-		for fam in team:
-			_check(idx.has_family(str(fam)) and idx.stage1_form(str(fam)) == str(fam), "%s member %s is a roster stage-1 family" % [sid, fam])
-		_check(idx.stage_reward_families(sid).is_empty() and idx.stage_egg_marks(sid) == 1, "%s first clear gives exactly 1 egg mark (no direct unlock)" % sid)
-		var coop: Array = idx.coop_enemy_teams(sid)
-		_check(coop.size() == 2, "%s has 2 coop AI teams" % sid)
-		for t in coop:
-			_check((t as Array).size() == 3, "%s coop team has 3 members" % sid)
-			for fam in t:
-				_check(idx.has_family(str(fam)) and idx.stage1_form(str(fam)) == str(fam), "%s coop member %s is a stage-1 family" % [sid, fam])
-		for cp in idx.coop_profiles(sid):
-			_check(profiles.is_empty() or profiles.has(str(cp)), "%s coop profile %s exists in battle config" % [sid, cp])
-		for key_field in ["name_key", "npc_name_key"]:
-			var key: String = str(idx.stage(sid).get(key_field, ""))
-			_check(key.begins_with("progress.") and Loc.table("en").has(key) and Loc.table("zh_CN").has(key), "%s %s bilingual" % [sid, key_field])
-		var profile: String = idx.stage_profile(sid)
-		_check(profile == "default" or profiles.is_empty() or profiles.has(profile), "%s tactics_profile %s exists in battle config" % [sid, profile])
-		_check(["default", "aggressive", "defensive", "evolver"].has(profile), "%s profile is a contract profile name" % sid)
-		var reward_value: Variant = idx.stage(sid).get("first_clear_reward", {})
-		_check(reward_value is Dictionary and (reward_value as Dictionary).keys() == ["egg_mark"], "%s reward is {egg_mark} only" % sid)
+	_check(idx.starter_families == ["bulbasaur", "charmander", "squirtle"], "starters from egg_pools.json: Bulbasaur / Charmander / Squirtle (%s)" % [idx.starter_families])
 	var pooled := 0
 	for tier in idx.egg_tier_order:
 		pooled += idx.egg_tier_families(tier).size()
 	_check(pooled + 3 == 44, "egg pools + starters cover exactly 44 families (%d + 3)" % pooled)
-	for t in idx.daily_templates:
-		var td: Dictionary = t
-		_check(profiles.is_empty() or profiles.has(str(td["tactics_profile"])), "daily %s profile exists in battle config" % td["id"])
-	var reach: Dictionary = idx.reachability()
-	_check((reach["stages"] as Array).size() == ids.size(), "BFS reaches every stage")
-	_check((reach["families"] as Array).size() == 44, "all 44 families obtainable (starters + egg pools)")
-	# 强度递增：首关最弱、最后一关最强，沿 requires 不下降
-	var first: String = ids[0]
-	var last: String = ids[ids.size() - 1]
-	_check(idx.stage_requires(first).is_empty() and idx.stage_power(first) == 1, "first stage has no prerequisite and power 1")
-	for sid in ids:
-		_check(idx.stage_power(sid) <= idx.stage_power(last), "%s not stronger than the final stage" % sid)
-	_check(not idx.stage_tactics_enabled(first) and idx.stage_tactics_enabled(last), "tutorial stage plays no cards, final stage uses tactics")
-	# 每条进化线都有解锁来源（起始或孵蛋）
 	for fam in idx.families:
 		_check(idx.starter_families.has(fam) or str(idx.reward_source.get(fam, "")) == "egg", "%s has an unlock source" % fam)
+	_check(idx.egg_tier_weight("legendary") == 0.0 and idx.egg_tier_families("legendary").is_empty(), "legendary pool weight 0, empty")
+	# 旧关卡兼容桩：没有关卡
+	_check(idx.stage_ids().is_empty() and not idx.has_stage("stage_01") and idx.stage_name("stage_01") == "" and idx.npc_name("stage_01") == "", "no stages any more (compat stubs return empty)")
+	_test_quality_table(idx)
 	_test_validator_catches_problems()
+	_test_pve_encounters(idx)
 	if failures.is_empty():
 		print("PASS test_progress_content: %d checks" % checks)
 		quit(0)
@@ -82,32 +51,66 @@ func _initialize() -> void:
 		quit(1)
 
 
-func _config_profiles() -> Dictionary:
-	var j := JSON.new()
-	if j.parse(FileAccess.get_file_as_string("res://data/battle_config.json")) != OK or not j.data is Dictionary:
-		return {}
-	var v: Variant = (j.data as Dictionary).get("tactics_profiles", {})
-	return v if v is Dictionary else {}
+func _test_quality_table(idx) -> void:
+	var expect := {
+		0: [0.70, 0.25, 0.05], 1: [0.70, 0.25, 0.05],
+		2: [0.60, 0.30, 0.10], 3: [0.60, 0.30, 0.10],
+		4: [0.50, 0.35, 0.15], 5: [0.50, 0.35, 0.15],
+		6: [0.40, 0.40, 0.20],
+	}
+	for q in expect:
+		var w: Dictionary = idx.quality_tier_weights(int(q))
+		var want: Array = expect[q]
+		_check(is_equal_approx(float(w["common"]), want[0]) and is_equal_approx(float(w["uncommon"]), want[1]) and is_equal_approx(float(w["rare"]), want[2]) and float(w["legendary"]) == 0.0,
+			"quality sum %d -> %s (%s)" % [q, want, w])
+		var odds: Dictionary = EggRules.odds_for(idx, int(q))
+		_check(is_equal_approx(float(odds["common"]) + float(odds["uncommon"]) + float(odds["rare"]), 1.0) and is_equal_approx(float(odds["rare"]), want[2]), "odds for %d normalized" % q)
+	_check(idx.quality_tier_weights(-3) == idx.quality_tier_weights(0) and idx.quality_tier_weights(99) == idx.quality_tier_weights(6), "quality sum clamped to 0..6")
+	# 难度越高，稀有越多（单调）
+	var prev := -1.0
+	for q in 7:
+		var r: float = float(idx.quality_tier_weights(q)["rare"])
+		_check(r >= prev, "rare weight never decreases with quality (%d)" % q)
+		prev = r
 
 
 func _test_validator_catches_problems() -> void:
 	var roster: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_100.json"))
-	var stages: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npc_stages.json"))
+	var pools: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/egg_pools.json"))
+	var good = ContentIndex.from_dicts(roster, (pools as Dictionary).duplicate(true))
+	_check(good.validate().is_empty(), "from_dicts with the shipped pools validates")
 	var cases := {
-		"duplicate id": func(d: Dictionary) -> void: ((d["stages"] as Array)[1] as Dictionary)["id"] = "stage_01",
-		"unknown family": func(d: Dictionary) -> void: ((d["stages"] as Array)[0] as Dictionary)["team"] = ["caterpie", "weedle", "missingno"],
-		"two members": func(d: Dictionary) -> void: ((d["stages"] as Array)[0] as Dictionary)["team"] = ["caterpie", "weedle"],
-		"direct unlock reward": func(d: Dictionary) -> void: ((d["stages"] as Array)[1] as Dictionary)["first_clear_reward"] = {"unlock": ["caterpie"]},
-		"two egg marks": func(d: Dictionary) -> void: ((d["stages"] as Array)[1] as Dictionary)["first_clear_reward"] = {"egg_mark": 2},
-		"missing coop team": func(d: Dictionary) -> void: ((d["stages"] as Array)[2] as Dictionary).erase("coop_enemy_teams"),
-		"unknown daily band": func(d: Dictionary) -> void: ((d["daily_templates"] as Array)[0] as Dictionary)["band"] = "insane",
-		"missing name key": func(d: Dictionary) -> void: ((d["stages"] as Array)[0] as Dictionary)["name_key"] = "progress.stage.nope",
-		"cycle": func(d: Dictionary) -> void: ((d["stages"] as Array)[0] as Dictionary)["requires"] = ["stage_02"],
-		"dropped stage": func(d: Dictionary) -> void: (d["stages"] as Array).pop_back(),
-		"bad starter": func(d: Dictionary) -> void: d["starter_families"] = ["bulbasaur", "charmander", "missingno"],
+		"family in two pools": func(p: Dictionary) -> void: ((p["tiers"] as Dictionary)["rare"]["families"] as Array).append("caterpie"),
+		"starter in pool": func(p: Dictionary) -> void: ((p["tiers"] as Dictionary)["common"]["families"] as Array).append("bulbasaur"),
+		"family in no pool": func(p: Dictionary) -> void: ((p["tiers"] as Dictionary)["rare"]["families"] as Array).erase("onix"),
+		"unknown family": func(p: Dictionary) -> void: ((p["tiers"] as Dictionary)["common"]["families"] as Array).append("missingno"),
+		"bad starter": func(p: Dictionary) -> void: p["starter_families"] = ["bulbasaur", "charmander", "missingno"],
+		"two starters": func(p: Dictionary) -> void: p["starter_families"] = ["bulbasaur", "charmander"],
+		"legendary weight": func(p: Dictionary) -> void: (p["tiers"] as Dictionary)["legendary"]["weight"] = 0.1,
+		"no quality table": func(p: Dictionary) -> void: p.erase("quality_weights"),
+		"quality gap": func(p: Dictionary) -> void: ((p["quality_weights"] as Array)[1] as Dictionary)["min"] = 3,
+		"quality short": func(p: Dictionary) -> void: (p["quality_weights"] as Array).pop_back(),
+		"quality sum != 1": func(p: Dictionary) -> void: (((p["quality_weights"] as Array)[0] as Dictionary)["weights"] as Dictionary)["rare"] = 0.5,
+		"negative weight": func(p: Dictionary) -> void: (((p["quality_weights"] as Array)[3] as Dictionary)["weights"] as Dictionary)["common"] = -0.1,
+		"missing content_version": func(p: Dictionary) -> void: p.erase("content_version"),
 	}
 	for name in cases:
-		var d: Dictionary = (stages as Dictionary).duplicate(true)
-		(cases[name] as Callable).call(d)
-		var idx = ContentIndex.from_dicts(roster, d)
+		var p: Dictionary = (pools as Dictionary).duplicate(true)
+		(cases[name] as Callable).call(p)
+		var idx = ContentIndex.from_dicts(roster, p)
 		_check(not idx.validate().is_empty(), "validator catches: %s" % name)
+
+
+# 随机对手素材（其他实现方的内容）：文件就绪时用 PveRules.validate 按本索引的进化线校验
+func _test_pve_encounters(idx) -> void:
+	if not ResourceLoader.exists(PVE_RULES_PATH) or not FileAccess.file_exists(PVE_DATA_PATH):
+		print("NOTE: pve_rules.gd / pve_encounters.json not present yet; encounter validation skipped")
+		return
+	var rules = load(PVE_RULES_PATH)
+	var res: Dictionary = rules.load_data(PVE_DATA_PATH)
+	_check(bool(res.get("ok", false)), "pve_encounters.json loads (%s)" % [res.get("issues", [])])
+	if bool(res.get("ok", false)):
+		var issues: Array = rules.validate(res["data"], idx.known_families())
+		_check(issues.is_empty(), "pve_encounters.json validates against the roster: %s" % [issues])
+		for d in EggRules.DIFFICULTIES:
+			_check(int(rules.QUALITY.get(d, -1)) == EggRules.quality_of(d), "PveRules quality for %s matches the egg rules" % d)

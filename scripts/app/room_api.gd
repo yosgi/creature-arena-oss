@@ -6,8 +6,9 @@ extends Node
 # 错误码直接取服务端 {"error": code}（协议 v3 新增 server_draining 503、ticket_invalid 401、room_not_found 404）；
 # 本地码：network_error（不可达 / 超时）、bad_response、http_error、service_unavailable，
 # 以及响应 protocol_version 与本地不一致时的 version_mismatch。
-# 协议 v4（docs/v5_contract.md 第 5 节）：合作剧情建房带 stage_id 与本机队伍 team；join 带本机 team；
-# POST /api/coop/result、/api/coop/ack 用 claim_token 取回 / 确认合作结算（服务器重启后仍可取回）。
+# 协议 v5（docs/v6_contract.md 第 7 节）：合作随机挑战建房 {mode: "coop_pve", difficulty, team}；join 带本机 team；
+# POST /api/coop/result、/api/coop/ack（请求体 protocol_version 5）用 claim_token 取回 / 确认合作结算（服务器重启后仍可取回）。
+# 建房错误：invalid_difficulty、invalid_team、room_full、mode_unavailable（原样作为错误码交给会话，界面经 AppErrors 显示）。
 # 注意：不得记录 session_token / invite_token / resume_ticket / claim_token；这些只放在 POST 请求体中，不进 URL。
 
 const AppSettings := preload("res://scripts/app/app_settings.gd")
@@ -18,8 +19,8 @@ var base_url := "http://localhost:8080"
 var protocol_version := 1
 
 
-# mode："1v1"（2 席位）、"2v2"（4 席位）或 "coop_story"（2 真人 + 2 AI）。
-# extra：合作模式的 {stage_id, team: [3 family_id]}；其他模式为空。只合并这两个字段，不允许覆盖协议字段。
+# mode："1v1"（2 席位）、"2v2"（4 席位）或 "coop_pve"（2 真人 + 2 AI）。
+# extra：合作模式的 {difficulty, team: [3 family_id]}；其他模式为空。只合并这两个字段，不允许覆盖协议字段。
 func create_room(mode: String, cb: Callable, extra: Dictionary = {}) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/rooms", build_create_body(protocol_version, mode, extra), "", cb)
 
@@ -45,8 +46,9 @@ func coop_ack(claim_token: String, cb: Callable) -> void:
 # 建房请求体（纯函数，便于测试）
 static func build_create_body(version: int, mode: String, extra: Dictionary = {}) -> Dictionary:
 	var body := {"protocol_version": version, "mode": mode}
-	if extra.has("stage_id"):
-		body["stage_id"] = str(extra["stage_id"])
+	var difficulty := AppSettings.difficulty_of(extra.get("difficulty", ""))
+	if difficulty != "":
+		body["difficulty"] = difficulty
 	if extra.get("team", null) is Array:
 		body["team"] = (extra["team"] as Array).duplicate()
 	return body
