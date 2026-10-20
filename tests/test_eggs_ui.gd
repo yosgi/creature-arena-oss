@@ -1,12 +1,13 @@
 extends SceneTree
 
 # 孵蛋界面的 headless 测试（docs/egg_hatching_progression.md 第 6 节验收 6；中英文各跑一遍）：
-# - 竖屏 720×1280 逻辑像素（= 360 CSS px 宽）内：单人中心孵蛋入口（印记 x/3、孵化剩余时间、可孵化数、下一关）、
-#   孵蛋页（印记、稀有保底"最多还差 N 颗"、孵化器蛋色 + 稀有度文字 + 星数 + 剩余时间、孵化按钮、背包）、
+# - 竖屏 720×1280 逻辑像素（= 360 CSS px 宽）内：单人中心孵蛋入口（印记 x/3、孵化剩余时间、可孵化数、没有蛋时提示选难度）、
+#   孵蛋页（印记、已计场次的难度、稀有保底"最多还差 N 颗"、孵化器蛋色 + 稀有度文字 + 星数 + 剩余时间、孵化按钮、背包）、
 #   揭晓界面（无需滚动即可领取）、奖励对话框、规则变化提示 —— 不横向溢出（主页 / 揭晓 / 对话框也不纵向溢出），文字 >= 20。
 # - 背包超过 9 颗只显示 9 颗并提示其余在队列；从蛋上滑动列表不会选中蛋，轻点才选中；两步"选中 → 放入孵化器"。
 # - 孵化到时间后轻点孵化 → 揭晓动画可跳过 → 显示名字；揭晓前不出现宝可梦名字；重复点击不重复解锁。
-# - 每日挑战入口打开关卡列表（顶部每日挑战区）。全程零引擎 error / warning（含缺失的 Loc key）。
+# - 空背包时"去 AI 挑战"回到难度选择；老档升级提示"AI 挑战现已改为难度随机匹配"（pve_intro）只出现一次。
+# - 全程零引擎 error / warning（含缺失的 Loc key）。
 # 运行：godot --headless --path . -s res://tests/test_eggs_ui.gd
 
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
@@ -71,6 +72,7 @@ func _run() -> void:
 	for locale in ["en", "zh_CN"]:
 		Loc.set_locale(locale)
 		await _test_hub_and_eggs(locale)
+		await _test_empty_bag(locale)
 		await _test_legacy_tip(locale)
 	Loc.set_locale("en")
 	_check(logger.lines.is_empty(), "no engine errors/warnings (incl. missing Loc keys): %s" % [logger.lines])
@@ -100,20 +102,47 @@ func _frames(n: int = 2) -> void:
 		await process_frame
 
 
+# 进度服务（v6：begin_pve / settle_pve …）
 func _service(mem):
 	var svc = ProgressService.new(mem, null, _clock, _next_id)
 	svc.ticks = _ticks
 	svc.accepted_sim_scripts.append(OutcomeSim)
 	svc.load_progress()
+	_inject_pve(svc)
 	return svc
 
 
-func _win(svc, sid: String) -> Dictionary:
-	var b: Dictionary = svc.begin_stage(sid)
+# 内容方 data/pve_encounters.json 尚未就绪时的测试兜底（契约 v6 第 2 节格式）；文件存在时用真实数据
+const PVE_DATA_PATH := "res://data/pve_encounters.json"
+
+
+static func _fallback_pve() -> Dictionary:
+	var mk := func(id: String, d: String, npc: String, team: Array, terrain: String, stage: int, hp: float) -> Dictionary:
+		return {"id": id, "difficulty": d, "npc_name_key": npc, "team": team, "tactics_profile": "default", "tactics_enabled": true, "terrain": terrain,
+			"seat_bonus": {"start_stage": stage, "stat_mult": {"hp": hp, "attack": 1.0, "defense": 1.0}}, "weight_solo": 1, "weight_coop": 0}
+	return {"schema_version": 1, "content_version": "test", "difficulties": {"easy": {"quality": 0, "power": 1}, "normal": {"quality": 1, "power": 3}, "hard": {"quality": 2, "power": 5}},
+		"templates": [
+			mk.call("t_forest", "easy", "progress.npc.bug_catcher", ["caterpie", "weedle", "pidgey"], "grass", 1, 1.0),
+			mk.call("t_lane", "easy", "progress.npc.youngster", ["rattata", "spearow", "ekans"], "", 1, 1.0),
+			mk.call("t_plant", "normal", "progress.npc.engineer", ["pikachu", "geodude", "zubat"], "", 1, 1.1),
+			mk.call("t_harbor", "normal", "progress.npc.sailor", ["psyduck", "mankey", "growlithe"], "water", 1, 1.0),
+			mk.call("t_tower", "hard", "progress.npc.psychic", ["onix", "abra", "gastly"], "water", 2, 1.2),
+			mk.call("t_dojo", "hard", "progress.npc.black_belt", ["machop", "ponyta", "magnemite"], "grass", 2, 1.1),
+		]}
+
+
+static func _inject_pve(svc) -> void:
+	if "pve_data" in svc and not FileAccess.file_exists(PVE_DATA_PATH):
+		svc.pve_data = _fallback_pve()
+
+
+# 赢一场随机挑战（begin_pve → bind_battle → settle_pve）
+func _win(svc, difficulty: String) -> Dictionary:
+	var b: Dictionary = svc.begin_pve(difficulty)
 	var sim := OutcomeSim.new()
 	_sims.append(sim)
-	svc.bind_battle(str(b["battle_id"]), sim)
-	return svc.settle(sid, str(b["battle_id"]), sim)
+	svc.bind_battle(str(b["run_id"]), sim)
+	return svc.settle_pve(str(b["run_id"]), sim)
 
 
 func _give_eggs(svc, tiers: Array) -> void:
@@ -126,7 +155,7 @@ func _give_eggs(svc, tiers: Array) -> void:
 				if not EggRules.owned_families(doc).has(str(f)):
 					fam = str(f)
 					break
-			(doc["eggs"] as Array).append({"egg_id": EggRules.egg_id_for(str(doc["player_id"]), seq), "seq": seq, "source_reward_id": "daily:2026-01-%02d:1" % (seq % 28 + 1),
+			(doc["eggs"] as Array).append({"egg_id": EggRules.egg_id_for(str(doc["player_id"]), seq), "seq": seq, "source_reward_id": "pve:%032x" % (0xfeed0000 + seq),
 				"tier": tier, "family_id": fam, "commemorative": false, "duration_sec": svc.content.egg_tier_hatch_sec(tier),
 				"awarded_at_utc": "2026-10-20T00:00:00Z", "started_at_utc": null, "ready_at_utc": null, "hatched_at_utc": null})
 			doc["egg_awards_count"] = seq + 1
@@ -233,11 +262,12 @@ func _test_hub_and_eggs(locale: String) -> void:
 	root.add_child(hub)
 	await _frames()
 	var eggs_hint: Label = hub.entries["Eggs"]["hint"]
-	_check(eggs_hint.text.contains(Loc.t("progress.hub.eggs_marks", {"marks": 0})) and eggs_hint.text.contains(Loc.t("progress.hub.eggs_next", {"name": svc.content.stage_name("stage_01")})), "[%s] hub: 0/3 marks and the next stage when there are no eggs (%s)" % [locale, eggs_hint.text])
-	_check((hub.entries["Daily"]["hint"] as Label).text == Loc.t("progress.hub.daily_locked", {"stage": svc.content.stage_name("stage_03")}) and (hub.entries["Daily"]["button"] as Button).disabled, "[%s] hub: daily locked until stage 3" % locale)
+	_check(eggs_hint.text.contains(Loc.t("progress.hub.eggs_marks", {"marks": 0})) and eggs_hint.text.contains(Loc.t("progress.hub.eggs_pick")), "[%s] hub: 0/3 marks and 'pick a difficulty' when there are no eggs (%s)" % [locale, eggs_hint.text])
+	_check(hub.find_child("Daily", true, false) == null, "[%s] hub: no daily entry" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
-	for sid in ["stage_01", "stage_02", "stage_03", "stage_04"]:
-		_win(svc, sid)
+	# 任意难度、重复同难度都计数：三场胜利恰得 1 蛋，第四场 +1 印记
+	for d in ["easy", "hard", "easy", "easy"]:
+		_win(svc, d)
 	_give_eggs(svc, ["common", "uncommon", "rare", "common", "common", "uncommon", "common", "common", "common", "uncommon"])
 	hub.refresh()
 	# 奖励对话框：印记 +1 与蛋（蛋色 + 稀有度文字 + 星数 + 孵化时长；不泄露宝可梦）
@@ -264,6 +294,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 	var page: Control = hub.page
 	_check(page != null and page.name == "Eggs", "[%s] egg page opened" % locale)
 	_check(page.marks_label.text.contains(Loc.t("progress.egg.marks", {"marks": 1})) and page.marks_hint.text == Loc.t("progress.egg.marks_hint", {"left": 2}), "[%s] marks 1/3 with hint" % locale)
+	_check(page.counted_label.visible and page.counted_label.text == Loc.t("progress.egg.counted", {"list": Loc.t("progress.difficulty.easy")}), "[%s] counted win shows its difficulty (%s)" % [locale, page.counted_label.text])
 	_check(page.pity_label.text == Loc.t("progress.egg.pity", {"count": svc.pity_remaining()}), "[%s] pity 'at most N more' shown (%s)" % [locale, page.pity_label.text])
 	_check(page.cells.size() == 9 and page.bag_more.visible and page.bag_more.text == Loc.t("progress.egg.bag_more", {"count": 2}), "[%s] bag shows 9 eggs, 2 more in the queue" % locale)
 	_check(page.inc_detail.text == Loc.t("progress.egg.incubator_empty") and page.place_button.disabled, "[%s] empty incubator explained; place disabled until an egg is selected" % locale)
@@ -303,7 +334,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 	page._process(0.0)
 	await _frames()
 	_check(not page.hatch_button.disabled and page.inc_time.text == Loc.t("progress.egg.ready"), "[%s] ready to hatch" % locale)
-	hub._refresh_egg_entries()
+	hub._refresh_egg_entry()
 	_check(eggs_hint.text.contains(Loc.t("progress.hub.eggs_ready", {"count": 1})), "[%s] hub shows eggs ready to hatch" % locale)
 	var fam: String = str(EggRules.find_egg(svc.data(), target_id)["family_id"])
 	page.hatch_button.pressed.emit()
@@ -334,15 +365,27 @@ func _test_hub_and_eggs(locale: String) -> void:
 	await _frames()
 	(page.find_child("Back", true, false) as Button).pressed.emit()
 	await _frames()
-	# 每日挑战入口 → 关卡列表（顶部每日挑战区）
-	hub.refresh()
-	var dbtn: Button = hub.entries["Daily"]["button"]
-	_check(not dbtn.disabled and (hub.entries["Daily"]["hint"] as Label).text.contains("0/3"), "[%s] hub daily entry open (%s)" % [locale, (hub.entries["Daily"]["hint"] as Label).text])
-	dbtn.pressed.emit()
+	hub.queue_free()
 	await _frames()
-	_check(hub.page != null and hub.page.name == "StageSelect", "[%s] daily entry opens the list with daily challenges" % locale)
-	hub._close_page()
+
+
+# 空背包：孵蛋页"去 AI 挑战"回到单人中心的难度选择
+func _test_empty_bag(locale: String) -> void:
+	now = EggRules.unix_of("2026-10-20T10:00:00Z")
+	var svc = _service(Backends.MemoryBackend.new())
+	var hub = SoloHub.new()
+	hub.setup(svc, null, FormIcons.new())
+	root.add_child(hub)
 	await _frames()
+	hub.show_eggs()
+	await _frames()
+	var page: Control = hub.page
+	_check(page.bag_empty.visible and page.next_button.visible and page.next_button.text == Loc.t("progress.egg.go_challenge") and not page.counted_label.visible, "[%s] empty bag offers 'play an AI challenge'" % locale)
+	_check(page.inc_detail.text == Loc.t("progress.egg.incubator_none"), "[%s] no-egg incubator text talks about wins (%s)" % [locale, page.inc_detail.text])
+	_check_layout(page, "[%s] empty egg page" % locale, true)
+	page.next_button.pressed.emit()
+	await _frames()
+	_check(hub.page == null and hub.home.visible and (hub.diff_buttons["easy"]["button"] as Button).is_visible_in_tree(), "[%s] 'play an AI challenge' returns to the difficulty buttons" % locale)
 	hub.queue_free()
 	await _frames()
 
@@ -360,14 +403,25 @@ func _test_legacy_tip(locale: String) -> void:
 	hub.setup(svc, null, FormIcons.new())
 	root.add_child(hub)
 	await _frames()
-	_check(hub.dialog != null and hub.dialog.kind == "tip" and _texts(hub.dialog).contains(Loc.t("progress.tip.egg_rules.title")), "[%s] upgraded save: rule-change explained on first load" % locale)
-	_check_layout(hub.dialog, "[%s] rule-change tip" % locale, true)
-	(hub.dialog.find_child("Close", true, false) as Button).pressed.emit()
-	await _frames(3)
-	_check(hub.dialog == null and svc.pending_tips().is_empty(), "[%s] rule-change tip acknowledged" % locale)
+	# 老档升级：逐个展示一次性提示，其中必须有"AI 挑战现已改为难度随机匹配"
+	var shown: Array = []
+	var guard := 0
+	while hub.dialog != null and hub.dialog.kind == "tip" and guard < 5:
+		guard += 1
+		var title: String = hub.dialog.title_label.text
+		shown.append(title)
+		if title == Loc.t("progress.tip.pve_intro.title"):
+			_check(_texts(hub.dialog).contains(Loc.t("progress.tip.pve_intro.body")), "[%s] pve_intro tip explains the change" % locale)
+			_check_layout(hub.dialog, "[%s] pve_intro tip" % locale, true)
+		(hub.dialog.find_child("Close", true, false) as Button).pressed.emit()
+		await _frames(3)
+	_check(shown.has(Loc.t("progress.tip.pve_intro.title")), "[%s] upgraded save: 'AI challenges are now random by difficulty' shown (%s)" % [locale, shown])
+	_check(hub.dialog == null and svc.pending_tips().is_empty(), "[%s] tips acknowledged" % locale)
+	_check(svc.is_family_unlocked("pikachu") and hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": int(svc.egg_marks())}), "[%s] upgraded save keeps unlocks; old clears give no wins" % locale)
 	hub.queue_free()
 	var hub2 = SoloHub.new()
-	hub2.setup(_service(mem), null, FormIcons.new())
+	var svc2 = _service(mem)
+	hub2.setup(svc2, null, FormIcons.new())
 	root.add_child(hub2)
 	await _frames()
 	_check(hub2.dialog == null, "[%s] tip not shown again after reload" % locale)

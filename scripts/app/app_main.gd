@@ -8,12 +8,14 @@ extends Control
 #      已过期的票据直接删除、不使用；
 #   4. 主菜单。
 # 屏幕：MenuScreen → 单人：show_solo_hub()（单人中心 solo_hub_screen.gd；缺失时回退为立即练习 BattleScreen(SoloSession)）
-#                  → 好友：RoomScreen 模式选择（1v1 好友对战 / 2v2 四人对战 / 双人合作剧情）
+#                    → 难度按钮 start_pve(difficulty) → progress.begin_pve → 对手预览页（pve_preview_screen.gd）
+#                      → 开战：SoloSession.setup_pve(progress, begin_result) → BattleScreen → 结束回单人中心；预览页返回 → 单人中心（不放弃本场）
+#                  → 好友：RoomScreen 模式选择（1v1 好友对战 / 2v2 四人对战 / 双人合作挑战）
 #                    → 1v1 / 2v2：RoomScreen(RemoteSession) 大厅 → BattleScreen(RemoteSession) → 结果 / 离开
-#                    → 合作：RoomScreen 合作选关（本机进度）→ 建房（stage_id + 本机队伍）→ 大厅（关卡、两名真人、两个 AI、资格）
-#                      → BattleScreen（合作关卡条、奖励领取面板）；房主"改选关卡" → 离开本房间 → 选关（需重新邀请）
-#                    错误页"重新开房" → 模式选择（合作房间 → 合作选关）；"返回主菜单" → 菜单
-# 合作结算补领（协议 v4）：启动时对进度服务 pending_coop_claims() 中未领取的凭据逐个 POST /api/coop/result，
+#                    → 合作：RoomScreen 合作难度选择 → 建房（difficulty + 本机队伍）→ 大厅（难度、随机对手、两名真人、两个 AI；
+#                      房主可改难度）→ BattleScreen（合作条、奖励领取面板）
+#                    错误页"重新开房" → 模式选择（合作房间 → 合作难度选择）；"返回主菜单" → 菜单
+# 合作结算补领（协议 v5）：启动时与本标签成为存档写者时，对进度服务 pending_coop_claims() 中未领取的凭据逐个 POST /api/coop/result，
 # 取回后按会话内同一流程结算（settle_coop 幂等）并 ack；结果在主菜单以一行提示展示。加入房间时带本机队伍（进度服务当前队伍）。
 # 命令行（`godot --path . -- ...`）：--server=<url> 覆盖服务器地址；--placeholders 强制占位角色；--join=<token>。
 # 设置（settings_store.gd）：启动时读取并应用语言与音量；设置覆盖层可从主菜单与战斗 HUD 打开，
@@ -39,9 +41,15 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const BACKGROUND := Color("17232f")
 const SOLO_TEAM_KEY := "creature_arena.solo_team"
 const SOLO_TEAM_PATH := "user://solo_team.json"
-# 单人中心（单人进度方提供；信号 start_stage(stage_id)、start_practice(team)、back_requested）
+# 单人中心（单人界面方提供；信号 start_pve(difficulty)、start_practice(team)、back_requested；docs/v6_contract.md 第 6 节）
 const SOLO_HUB_PATH := "res://scripts/app/solo_hub_screen.gd"
-const SOLO_HUB_SIGNALS: Array[String] = ["start_stage", "start_practice", "back_requested"]
+const SOLO_HUB_SIGNALS: Array[String] = ["start_pve", "start_practice", "back_requested"]
+# 随机 AI 挑战的对手预览页（单人界面方提供；运行时 load。约定见 _show_pve_preview）
+const PVE_PREVIEW_PATH := "res://scripts/app/pve_preview_screen.gd"
+const PVE_PREVIEW_START_SIGNALS: Array[String] = ["fight_requested", "start_requested"]
+const PVE_PREVIEW_BACK_SIGNALS: Array[String] = ["back_requested"]
+# 单人中心内置预览时的"开战"信号（begin_result）：已连接时单人中心自己 begin_pve + 预览，不再发 start_pve
+const SOLO_HUB_READY_SIGNAL := "battle_ready"
 # 单人进度服务（单人进度方提供；运行时 load，不 preload：并行开发期间该文件不可用时不影响本脚本编译）
 const PROGRESS_SERVICE_PATH := "res://scripts/progress/progress_service.gd"
 
@@ -51,7 +59,8 @@ var api = null               # room_api.gd（Node）或替身：create_room / jo
 var socket_factory: Callable # () -> battle_socket.gd 实例；无效时 BattleSocket.new()
 var clock_unix: Callable     # () -> Unix 秒（UTC）；恢复票据到期判断，无效时用系统时间
 var solo_hub_path := SOLO_HUB_PATH
-var stage_session_factory: Callable  # (stage_id: String) -> 单人关卡会话（solo_session 接口）或 null；无效时用 SoloSession.setup_stage
+var pve_preview_path := PVE_PREVIEW_PATH
+var pve_session_factory: Callable  # (begin_result: Dictionary) -> 单人随机挑战会话（solo_session 接口）或 null；无效时用 SoloSession.setup_pve
 var progress = null          # progress_service.gd（懒加载，单人中心与关卡共用）；测试可注入
 var sprites = null
 var server_url := ""
@@ -62,7 +71,11 @@ var settings = null          # settings_store.gd；测试可在加入场景树�
 var sfx = null               # sfx_player.gd
 var settings_panel: Control = null
 var coop_reclaim = null      # RemoteSession.CoopClaims：启动补领（可空）
+var _pve_begin: Dictionary = {}   # 预览页等待"开战"时的 begin_pve 结果
 var _was_progress_writer := false
+var _seen_inbox_imported := 0
+var _reclaim_timer := 0.0
+const RECLAIM_RETRY_SECONDS := 120.0
 
 
 func _ready() -> void:
@@ -104,6 +117,8 @@ func _ready() -> void:
 		api = room_api
 	_route_startup(args)
 	_reclaim_coop_claims()
+	# 启动时已是写者：上面已补领过，首帧不再因"刚成为写者"重复取回
+	_was_progress_writer = _progress_is_writer()
 
 
 func _process(delta: float) -> void:
@@ -111,12 +126,27 @@ func _process(delta: float) -> void:
 	if progress != null and (progress as Object).has_method("poll"):
 		(progress as Object).call("poll", delta)
 		# 本标签刚成为存档写者（另一标签关闭 / 让出）：重试启动时因只读而没能结算的合作凭据
-		var writer_now: bool = (progress as Object).has_method("is_writer") and bool((progress as Object).call("is_writer"))
+		var writer_now := _progress_is_writer()
 		if writer_now and not _was_progress_writer:
 			_reclaim_coop_claims()
 		_was_progress_writer = writer_now
+		# 写者从合作凭据收件箱补存了凭据（另一只读标签页打的合作局）：补领
+		var imported: int = int((progress as Object).get("coop_inbox_imported")) if "coop_inbox_imported" in progress else 0
+		if imported != _seen_inbox_imported:
+			_seen_inbox_imported = imported
+			_reclaim_coop_claims()
+		# 还有暂未取回的合作结果（如对局当时尚未结束）：写者每 2 分钟再补领一次
+		_reclaim_timer += delta
+		if writer_now and _reclaim_timer >= RECLAIM_RETRY_SECONDS:
+			_reclaim_timer = 0.0
+			if coop_reclaim != null and int(coop_reclaim.waiting_count) > 0:
+				_reclaim_coop_claims()
 	if session != null:
 		session.update(delta)
+
+
+func _progress_is_writer() -> bool:
+	return progress != null and (progress as Object).has_method("is_writer") and bool((progress as Object).call("is_writer"))
 
 
 # 返回所走的路由："join" | "reconnect" | "resume" | "menu"（测试用）
@@ -183,7 +213,7 @@ func show_solo_hub() -> void:
 		hub.call("setup", _get_progress(), bridge)
 	if hub.has_signal("settings_imported"):
 		hub.connect("settings_imported", _on_settings_imported)
-	hub.connect("start_stage", start_stage)
+	_wire_hub_pve(hub)
 	hub.connect("start_practice", start_practice)
 	hub.connect("back_requested", show_menu)
 	if hub.has_signal("ui_sound"):
@@ -256,31 +286,148 @@ func start_practice(team: Array) -> void:
 	_start_practice_with(valid if not valid.is_empty() else _load_solo_team(cfg), show_solo_hub)
 
 
-# NPC 关卡：stage_session_factory（若注入）或 SoloSession.setup_stage(progress, stage_id) 构造关卡会话；
-# 都不可用时回退为自由练习。结束回单人中心。
-func start_stage(stage_id: String) -> void:
-	_end_session()
-	var stage_session = stage_session_factory.call(stage_id) if stage_session_factory.is_valid() else _default_stage_session(stage_id)
-	if stage_session == null:
-		start_practice([])
+# ---------------------------------------------------------------- 单人随机 AI 挑战（docs/v6_contract.md 第 5–6 节）
+# 接线集中在 start_pve / _show_pve_preview / _start_pve_battle / _make_pve_session，便于与单人界面方的最终接口对齐。
+
+# 单人中心的随机挑战接线：契约信号 start_pve(difficulty) → start_pve；单人中心若提供 battle_ready(begin_result)
+#（自己完成 begin_pve + 对手预览）则直接开战。两种都接上，单人中心按 battle_ready 是否有连接决定走哪条，不会重复预览。
+func _wire_hub_pve(hub: Control) -> void:
+	hub.connect("start_pve", start_pve)
+	if hub.has_signal(SOLO_HUB_READY_SIGNAL):
+		hub.connect(SOLO_HUB_READY_SIGNAL, _on_pve_ready)
+
+
+# 单人中心 / 预览页确认开战：信号可带 begin_result（缺省时用本次 start_pve 得到的结果）
+func _on_pve_ready(begin_result: Variant = null) -> void:
+	var res: Dictionary = begin_result if begin_result is Dictionary and not (begin_result as Dictionary).is_empty() else _pve_begin
+	_pve_begin = {}
+	if not AppSettings.to_bool(res.get("ok", false)):
+		_pve_begin_failed("save_failed")
 		return
-	stage_session.ended.connect(show_solo_hub)
-	session = stage_session
+	_start_pve_battle(res)
+
+
+# 单人中心的难度按钮：progress.begin_pve(difficulty)（已有同难度进行中的一场时原样恢复）→ 对手预览页。
+# begin_pve 失败（other_tab_active / bad_difficulty / no_encounter / save_failed）时不开战，留在单人中心并交给它显示原因。
+func start_pve(difficulty: String) -> void:
+	var svc = _get_progress()
+	if svc == null or not (svc as Object).has_method("begin_pve"):
+		_pve_begin_failed("progress_unavailable")
+		return
+	var raw: Variant = (svc as Object).call("begin_pve", difficulty)
+	var res: Dictionary = raw if raw is Dictionary else {}
+	if not AppSettings.to_bool(res.get("ok", false)):
+		var code := AppSettings.reason_of(res.get("error", ""))
+		_pve_begin_failed(code if code != "" else "save_failed")
+		return
+	_show_pve_preview(res)
+
+
+# 开战前失败：回到 / 留在单人中心；单人中心若提供 show_pve_error(code) 则由它显示原因（文案在 progress.json）
+func _pve_begin_failed(code: String) -> void:
+	if screen == null or str(screen.name) != "SoloHubScreen":
+		show_solo_hub()
+	if screen != null and screen.has_method("show_pve_error"):
+		screen.call("show_pve_error", code)
+
+
+# 对手预览页（pve_preview_screen.gd）：setup 按参数名传 progress / begin_result（icons 传 null 由预览页自建）；
+# 信号 fight_requested(begin_result)（或 start_requested）→ 开战，back_requested → 单人中心（不放弃，active_run 保留）。
+# 预览页脚本缺失 / 不合约定时直接开战（并行开发期间的安全回退）。
+func _show_pve_preview(begin_result: Dictionary) -> void:
+	_end_session()
+	var preview := _make_screen_from(pve_preview_path)
+	if preview == null:
+		_start_pve_battle(begin_result)
+		return
+	var start_sig := _first_signal(preview, PVE_PREVIEW_START_SIGNALS)
+	var back_sig := _first_signal(preview, PVE_PREVIEW_BACK_SIGNALS)
+	if start_sig == "" or back_sig == "":
+		preview.free()
+		_start_pve_battle(begin_result)
+		return
+	preview.name = "PvePreviewScreen"
+	if preview.has_method("setup"):
+		_call_by_arg_names(preview, "setup", {"progress": _get_progress(), "begin": begin_result.duplicate(true), "sprite": sprites})
+	_pve_begin = begin_result.duplicate(true)
+	preview.connect(start_sig, _on_pve_ready, CONNECT_ONE_SHOT)
+	preview.connect(back_sig, show_solo_hub, CONNECT_ONE_SHOT)
+	if preview.has_signal("ui_sound"):
+		preview.connect("ui_sound", _on_ui_sound)
+	_set_screen(preview)
+
+
+# 开战：pve_session_factory（若注入）或 SoloSession.setup_pve(progress, begin_result)；结束回单人中心。
+# 会话构造失败时回到单人中心（不改用练习，避免把计入进度的一场悄悄换成不计进度的练习）。
+func _start_pve_battle(begin_result: Dictionary) -> void:
+	_end_session()
+	var pve_session = pve_session_factory.call(begin_result) if pve_session_factory.is_valid() else _make_pve_session(begin_result)
+	if pve_session == null:
+		_pve_begin_failed("session_unavailable")
+		return
+	pve_session.ended.connect(show_solo_hub)
+	session = pve_session
 	# 约定：工厂返回尚未开局的会话，由这里 start()
-	if stage_session.has_method("start"):
-		stage_session.start()
+	if pve_session.has_method("start"):
+		pve_session.start()
 	_show_battle()
 
 
-func _default_stage_session(stage_id: String):
+func _make_pve_session(begin_result: Dictionary):
 	var svc = _get_progress()
 	if svc == null:
 		return null
 	var solo = SoloSession.new(BattleConfig.load_default())
-	if not solo.has_method("setup_stage"):
+	if not solo.has_method("setup_pve"):
 		return null
-	solo.call("setup_stage", svc, stage_id)
+	var ok: Variant = solo.call("setup_pve", svc, begin_result.duplicate(true))
+	# setup_pve 可返回 bool 或 {ok}；明确失败时不开战
+	if (typeof(ok) == TYPE_BOOL and not bool(ok)) or (ok is Dictionary and not AppSettings.to_bool((ok as Dictionary).get("ok", true))):
+		return null
 	return solo
+
+
+# 按路径实例化一个 Control 屏幕（脚本缺失 / 不可实例化 / 不是 Control 时返回 null）
+func _make_screen_from(path: String) -> Control:
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var res: Resource = load(path)
+	if not res is Script or not (res as Script).can_instantiate():
+		return null
+	var obj: Object = (res as Script).new()
+	if not obj is Control:
+		if obj is Node:
+			(obj as Node).free()
+		return null
+	return obj
+
+
+static func _first_signal(obj: Object, names: Array[String]) -> String:
+	for n in names:
+		if obj.has_signal(n):
+			return n
+	return ""
+
+
+# 按脚本方法的参数名传参：参数名含 by_name 的某个键（如 "progress"、"begin"）时传对应值，其余传 null
+#（预览页 setup(p_progress, p_icons, p_begin) 的 icons 为 null 时自建）。
+static func _call_by_arg_names(obj: Object, method: String, by_name: Dictionary) -> void:
+	var script: Script = obj.get_script()
+	var args: Array = []
+	if script != null:
+		for m in script.get_script_method_list():
+			if str(m.get("name", "")) != method:
+				continue
+			for a in m.get("args", []):
+				var arg_name := str((a as Dictionary).get("name", "")).to_lower()
+				var v: Variant = null
+				for k in by_name:
+					if arg_name.contains(str(k)):
+						v = by_name[k]
+						break
+				args.append(v)
+			break
+	obj.callv(method, args)
 
 
 func _start_practice_with(team: Array, on_ended: Callable) -> void:
@@ -341,6 +488,7 @@ func show_mode_select() -> void:
 	var picker: Control = RoomScreen.new()
 	picker.name = "RoomScreen"
 	picker.setup(null, bridge)
+	# 服务器（同一部署的 server_config.protocol_version）低于 v5 时合作入口禁用并说明
 	picker.set_coop_supported(protocol_version >= AppSettings.COOP_MIN_PROTOCOL)
 	picker.mode_chosen.connect(_on_mode_chosen)
 	picker.menu_requested.connect(show_menu)
@@ -359,30 +507,27 @@ func start_create(mode: String) -> void:
 	_start_remote().start_create(mode)
 
 
-# 合作选关：列出本机进度下可挑战的关卡；notice_key 为顶部提示（如改选后需重新发送邀请）
+# 合作难度选择（简单 / 普通 / 困难）；notice_key 为顶部提示（可空）。服务器协议 < 5 时回到模式选择（入口禁用并说明）
 func show_coop_select(notice_key: String = "") -> void:
 	_end_session()
+	if protocol_version < AppSettings.COOP_MIN_PROTOCOL:
+		show_mode_select()
+		return
 	var picker: Control = RoomScreen.new()
 	picker.name = "RoomScreen"
 	picker.setup(null, bridge)
 	picker.setup_coop_select(_get_progress(), notice_key)
-	picker.coop_stage_chosen.connect(start_create_coop)
+	picker.coop_difficulty_chosen.connect(start_create_coop)
 	picker.mode_select_requested.connect(show_mode_select)
 	picker.menu_requested.connect(show_menu)
 	picker.ui_sound.connect(_on_ui_sound)
 	_set_screen(picker)
 
 
-# 合作建房：stage_id + 本机编队（进度服务当前队伍）
-func start_create_coop(stage_id: String) -> void:
+# 合作建房：难度 + 本机编队（进度服务当前队伍）
+func start_create_coop(difficulty: String) -> void:
 	var team: Array = RemoteSession.CoopClaims.local_team(_get_progress())
-	_start_remote().start_create_coop(stage_id, team)
-
-
-# 房主改选关卡：服务端不支持房内改关 → 离开本房间（关闭房间）→ 回到合作选关，改选后重新邀请
-func restage_coop() -> void:
-	_end_session(true)
-	show_coop_select("room.coop.restage_notice")
+	_start_remote().start_create_coop(difficulty, team)
 
 
 func _start_remote():
@@ -411,7 +556,6 @@ func _show_room() -> void:
 			show_coop_select()
 		else:
 			show_mode_select())
-	room.restage_requested.connect(restage_coop)
 	room.ui_sound.connect(_on_ui_sound)
 	_set_screen(room)
 
@@ -466,7 +610,7 @@ func _on_ui_sound(ui_id: String) -> void:
 		sfx.play_ui(ui_id)
 
 
-# send_leave：主动离开房间（合作改选关卡）；否则只关闭连接（dispose）
+# send_leave：主动离开房间；否则只关闭连接（dispose）
 func _end_session(send_leave: bool = false) -> void:
 	if session == null:
 		return
@@ -496,6 +640,8 @@ func _reclaim_coop_claims() -> void:
 		svc = _get_progress()
 	if svc == null or not RemoteSession.CoopClaims.supports_claims(svc):
 		return
+	# 之前只读时没能落盘的凭据先补写（房间会话可能早已结束），再按存档里的凭据补领
+	RemoteSession.CoopClaims.flush_unsaved(svc)
 	var claims: Array = RemoteSession.CoopClaims.pending_claims(svc)
 	if claims.is_empty():
 		return

@@ -83,7 +83,7 @@ class WebLock extends RefCounted:
 # 没有有效租约时写入自己的声明，至少 CONFIRM_DELAY_MSEC 毫秒后再读一次仍是自己才成为写者（降低两个标签同时抢到的概率）；
 # 看到别的标签的有效租约 → waiting（只读）。标签关闭 / 进入后台停止续期后，最多 LEASE_SECONDS 秒由其他标签接手。
 # 这是软保护（没有原子比较写入，极端时序下仍可能两个写者），因此进度服务在此模式下仍保留写入冲突检测，并提示玩家只开一个页面。
-# 设备时间曾被调到未来时写下的租约（until − now > LEASE_SECONDS + LEASE_SKEW_SECONDS）不能让其他标签在时间改回后长期只读（P-5）：
+# 设备时间曾被调到未来时写下的租约（until − now > LEASE_SECONDS + SKEW_TOLERANCE_SEC）不能让其他标签在时间改回后长期只读（P-5）：
 # - 自己的这种租约：按当前时间重写（不续着未来的 until）；
 # - 别的标签的：不立刻判失效（时钟回拨几秒时，活着的写者下一次轮询就会按当前时间重写），而是按单调时钟观察，
 #   同一份 (holder, until) 持续 LEASE_SECONDS 秒没被重写才视为失效、接手。
@@ -92,7 +92,9 @@ class LeaseLock extends RefCounted:
 	const LEASE_SECONDS := 8
 	const RENEW_BELOW := 4
 	const CONFIRM_DELAY_MSEC := 150
-	const LEASE_SKEW_SECONDS := 2
+	# 有效租约的到期时间最多只能比现在晚 LEASE_SECONDS + 此容差（P-5）。超出时：自己的租约按当前时间重写；
+	# 别的标签的租约按单调时钟观察 LEASE_SECONDS 秒仍未被重写才视为失效（时钟回拨几秒时不抢活着的写者，评审 R-1）
+	const SKEW_TOLERANCE_SEC := 2
 
 	var backend = null
 	var tab_id := ""
@@ -141,7 +143,7 @@ class LeaseLock extends RefCounted:
 			until = int(u) if (u is int or u is float) else 0
 		var now := _now()
 		var alive := holder != "" and until > now
-		if alive and until - now > LEASE_SECONDS + LEASE_SKEW_SECONDS:
+		if alive and until - now > LEASE_SECONDS + SKEW_TOLERANCE_SEC:
 			if holder == tab_id:
 				alive = false
 			else:

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# HTTP 路由：房间 API（/api/*）、合作剧情结算凭据（/api/coop/result、/api/coop/ack）、排空（/api/admin/drain）、
+# HTTP 路由：房间 API（/api/*，协议 v5）、合作随机挑战（coop_pve）结算凭据（/api/coop/result、/api/coop/ack）、排空（/api/admin/drain）、
 # 健康检查（/healthz）与网页静态文件（含 /join/* 回落 index.html）。
 # 访问日志对路径脱敏：/join/<invite_token> 记为 /join/[redacted]，查询串不记录，Authorization 不记录；
 # 恢复票据、claim_token 与排空签名只在请求正文中，正文从不记录。
@@ -134,7 +134,7 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 			return error_response(400, "version_mismatch", "Client protocol version does not match the server.")
 		var mode_v: Variant = body.get("mode", "1v1")
 		var mode := str(mode_v) if mode_v is String else ""
-		var r: Dictionary = manager.create_room(ip, now, mode, {"stage_id": body.get("stage_id", null), "team": body.get("team", null)})
+		var r: Dictionary = manager.create_room(ip, now, mode, {"difficulty": body.get("difficulty", null), "team": body.get("team", null)})
 		var out: Dictionary = r["body"]
 		if int(r["status"]) == 201:
 			out["ws_url"] = _ws_url(req)

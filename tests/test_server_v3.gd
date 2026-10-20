@@ -224,7 +224,7 @@ func _unit_rooms_v3() -> void:
 	cfg["reconnect_grace"] = 1.0
 	cfg["max_pauses_per_seat"] = 1
 	var file_cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
-	_check(int(file_cfg["protocol_version"]) == 4 and is_equal_approx(float(file_cfg["resume_ticket_ttl"]), 900.0), "server_config: protocol 4, resume_ticket_ttl 900 s")
+	_check(int(file_cfg["protocol_version"]) == PROTO and PROTO == 5 and is_equal_approx(float(file_cfg["resume_ticket_ttl"]), 900.0), "server_config: protocol 5, resume_ticket_ttl 900 s")
 	var made: Array = []
 	var factory := func(sd: int, ds: Dictionary, m: Dictionary):
 		var st := StubSim.new(sd, ds, m)
@@ -816,7 +816,7 @@ func _test_drain_endpoint(w) -> void:
 	_check(closed and str(err.get("code", "")) == "room_closed" and str(err.get("reason", "")) == "server_update", "drain closes rooms that have not started (room_closed, reason server_update)")
 	_check(str(waiting.last_room().get("close_reason", "")) == "server_update", "closed RoomState carries close_reason server_update")
 	var drained_ticket := await _resume(HTTP_W, str(cj.get("resume_ticket", "")))
-	_check(int(drained_ticket["status"]) == 404 and _err_of(drained_ticket) == "room_not_found" and str(drained_ticket["json"].get("reason", "")) == "server_update", "resume into a room closed by drain -> room_not_found, reason server_update")
+	_check(int(drained_ticket["status"]) == 404 and _err_of(drained_ticket) == "room_not_found" and str(drained_ticket["json"].get("reason", "")) == "server_update", "resume into a room closed by drain -> room_not_found, reason server_update (%s %s)" % [drained_ticket.get("status", 0), drained_ticket.get("json", {})])
 	var h1 := await _health(HTTP_W)
 	_check(bool(h1.get("draining", false)) and int(h1.get("active_matches", -1)) == 1 and int(h1.get("rooms", -1)) == 1, "healthz while draining: draining true, active_matches 1 (%s)" % [h1])
 	var nc := await _create(HTTP_W, "1v1")

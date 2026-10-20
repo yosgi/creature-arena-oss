@@ -4,8 +4,9 @@ extends Control
 # - show_message(title, body, buttons)：通用提示；buttons 为 [{text, accent, action: Callable, name}]
 # - show_export(progress, bridge)：导出存档文本，可复制 / 下载（Web）/ 保存到 user://（桌面）
 # - show_import(progress)：粘贴 → 校验（格式 / 版本 / checksum）→ 摘要 → 二次确认覆盖 → 写入
-# - show_rewards(progress, icons, rewards)：孵蛋奖励（印记 +1 / 获得的蛋：蛋色 + 稀有度文字 + 星数 + 孵化时长；只展示已写入成功的奖励）
-# - show_tip(tip_id)：孵蛋规则变化（老档升级）/ 孵化器提示；关闭时发 tip_acknowledged(tip_id)
+# - show_rewards(progress, icons, rewards)：孵蛋奖励（每场胜利"AI 挑战胜利（难度）：孵蛋印记 +1" / 获得的蛋：蛋色 + 稀有度文字 +
+#   星数 + 孵化时长；只展示已写入成功的奖励）
+# - show_tip(tip_id)：一次性提示（pve_intro 随机挑战改版 / egg_rules 孵蛋规则 / incubator 孵化器）；关闭时发 tip_acknowledged(tip_id)
 # 文案全部经 Loc（progress.json），字体 Loc.font()；720×1280 基准下正文 >= 26，最小 22（360×640 时 11 物理像素）。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -230,8 +231,7 @@ func check_import() -> void:
 	var s: Dictionary = res["summary"]
 	status_label.add_theme_color_override("font_color", UiStyle.GOLD)
 	status_label.text = Loc.t("progress.import.summary", {
-		"unlocked": s.get("unlocked", 0), "total": s.get("total_families", 0),
-		"cleared": s.get("cleared", 0), "stages": s.get("total_stages", 0),
+		"unlocked": s.get("unlocked", 0), "total": s.get("total_families", 0), "wins": s.get("wins", 0),
 		"seen": s.get("seen", 0), "updated_at": format_time(str(s.get("updated_at", ""))),
 		"eggs": s.get("eggs", 0), "marks": s.get("egg_marks", 0),
 	}) + NEWLINE + Loc.t("progress.import.overwrite_warning")
@@ -257,8 +257,9 @@ func confirm_import() -> void:
 
 # ---------------------------------------------------------------- 奖励
 
-# rewards：progress.take_unshown_rewards() 的结果 [{source_id, kind, stage_id, date, slot, egg}]
-# 每条奖励源一行"<关卡 / 每日挑战>：孵蛋印记 +1"；获得的蛋另起一格：蛋图形（颜色）+ 稀有度文字 + 星数 + 孵化时长（不泄露宝可梦）
+# rewards：progress.take_unshown_rewards() 的结果 [{source_id, kind: "pve" | "coop", difficulty, quality, mark_gained, egg}]
+# 每场胜利一行"AI 挑战胜利（困难）：孵蛋印记 +1"（合作为"合作挑战胜利"）；获得的蛋另起一格：蛋图形（颜色）+ 稀有度文字 + 星数 +
+# 孵化时长（不泄露宝可梦）
 func show_rewards(p_progress, _icons, rewards: Array) -> void:
 	kind = "rewards"
 	progress = p_progress
@@ -304,16 +305,11 @@ func show_rewards(p_progress, _icons, rewards: Array) -> void:
 	brow.add_child(_add_button("Close", Loc.t("progress.reward.ok"), UiStyle.GREEN, close))
 
 
-func _source_name(rd: Dictionary) -> String:
-	if str(rd.get("kind", "")) == "daily":
-		var name := ""
-		for ch in progress.daily_challenges():
-			if str((ch as Dictionary).get("id", "")) == str(rd.get("source_id", "")):
-				name = Loc.t(str((ch as Dictionary).get("name_key", "")))
-		if name == "":
-			name = Loc.t("progress.daily.date", {"date": str(rd.get("date", ""))})
-		return Loc.t("progress.reward.daily_name", {"name": name})
-	return progress.content.stage_name(str(rd.get("stage_id", "")))
+static func _source_name(rd: Dictionary) -> String:
+	var d: String = str(rd.get("difficulty", ""))
+	var dkey := "progress.difficulty." + d
+	var dname: String = Loc.t(dkey) if d != "" and Loc.has_key(dkey) else d
+	return Loc.t("progress.reward.coop_name" if str(rd.get("kind", "")) == "coop" else "progress.reward.pve_name", {"difficulty": dname})
 
 
 # ---------------------------------------------------------------- 提示

@@ -1,0 +1,227 @@
+extends Control
+
+# 对手预览页（接口约定 v6 第 6 节）：progress.begin_pve 成功之后、开战之前展示本场随机对手。
+# 内容：本次 NPC 名字、难度（推荐强度 · 品质 +n）、敌队 3 只头像与名字、开场地形、奖励"胜利 +1 孵蛋印记（孵蛋进度 x/3）"；
+# 继续上一场（begin_result.resumed）时说明对手不变。按钮：开战 → fight_requested(begin_result)；返回 → back_requested
+#（返回不放弃，active_run 保留）。
+# 只展示、不记录：预览期间不调用 record_seen，敌队要到对战中出场才记为"已遇见"；未遇见过的进化线显示剪影 + ？？？（不剧透）。
+# 用法：s = PvePreviewScreen.new(); s.setup(progress, icons, begin_result); add_child(s)
+#   单人中心内部使用；app_main 也可以单独全屏使用（铺满父控件，自带背景）。
+
+const UiStyle := preload("res://scripts/app/ui_style.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
+const FormIcons := preload("res://scripts/progress/form_icons.gd")
+
+signal fight_requested(begin_result: Dictionary)
+signal back_requested()
+signal ui_sound(ui_id: String)
+
+const ICON_SIZE := 120.0
+const SILHOUETTE := Color(0.05, 0.07, 0.1, 1.0)
+const DIFFICULTY_COLORS := {"easy": Color("60df85"), "normal": Color("83c5df"), "hard": Color("ee965d")}
+const ENCOUNTERS_PATH := "res://data/pve_encounters.json"
+const FALLBACK_POWER := {"easy": 1, "normal": 3, "hard": 5}
+
+var progress = null
+var icons = null
+var begin: Dictionary = {}
+var title_label: Label
+var npc_label: Label
+var difficulty_label: Label
+var resumed_label: Label
+var team_title: Label
+var team_names: Array[Label] = []
+var team_icons: Array[TextureRect] = []
+var terrain_label: Label
+var reward_label: Label
+var back_note: Label
+var fight_button: Button
+var back_button: Button
+var _fired := false
+
+
+func setup(p_progress, p_icons, p_begin: Dictionary) -> void:
+	progress = p_progress
+	icons = p_icons if p_icons != null else FormIcons.new()
+	begin = p_begin.duplicate(true)
+
+
+func _enter_tree() -> void:
+	Loc.subscribe(_on_locale_changed)
+
+
+func _exit_tree() -> void:
+	Loc.unsubscribe(_on_locale_changed)
+
+
+func difficulty() -> String:
+	return str(begin.get("difficulty", ""))
+
+
+func encounter() -> Dictionary:
+	var enc: Variant = begin.get("encounter", {})
+	return enc if enc is Dictionary else {}
+
+
+# 敌队家族 id（encounter.solo.team）
+func enemy_team() -> Array:
+	var solo: Variant = encounter().get("solo", {})
+	var team: Variant = (solo as Dictionary).get("team", []) if solo is Dictionary else []
+	return (team as Array).duplicate() if team is Array else []
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = UiStyle.BASE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 24)
+	for side in ["margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 24)
+	add_child(margin)
+	var col := UiStyle.make_vbox(16)
+	margin.add_child(col)
+	title_label = UiStyle.make_label("", 40, UiStyle.MUTED)
+	col.add_child(title_label)
+	npc_label = UiStyle.make_label("", 44, UiStyle.WHITE)
+	npc_label.name = "Npc"
+	col.add_child(npc_label)
+	var d := difficulty()
+	difficulty_label = UiStyle.make_label("", 26, DIFFICULTY_COLORS.get(d, UiStyle.GOLD))
+	difficulty_label.name = "Difficulty"
+	col.add_child(difficulty_label)
+	resumed_label = UiStyle.make_label("", 24, UiStyle.GOLD)
+	resumed_label.name = "Resumed"
+	resumed_label.visible = bool(begin.get("resumed", false))
+	col.add_child(resumed_label)
+	var team_panel := UiStyle.make_panel()
+	team_panel.name = "Team"
+	col.add_child(team_panel)
+	var tv := UiStyle.make_vbox(10)
+	team_panel.add_child(tv)
+	team_title = UiStyle.make_label("", 28, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	tv.add_child(team_title)
+	var row := UiStyle.make_hbox(8)
+	tv.add_child(row)
+	for fam in enemy_team():
+		var cell := UiStyle.make_vbox(4)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(cell)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.set_meta("family", str(fam))
+		cell.add_child(icon)
+		icons.request(icon, str(progress.content.form(progress.content.stage1_form(str(fam))).get("sprite_dir", "")))
+		team_icons.append(icon)
+		var name_label := UiStyle.make_label("", 24, UiStyle.WHITE)
+		name_label.set_meta("family", str(fam))
+		cell.add_child(name_label)
+		team_names.append(name_label)
+	terrain_label = UiStyle.make_label("", 24, UiStyle.MUTED)
+	terrain_label.name = "Terrain"
+	col.add_child(terrain_label)
+	reward_label = UiStyle.make_label("", 26, UiStyle.GREEN)
+	reward_label.name = "Reward"
+	col.add_child(reward_label)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(spacer)
+	fight_button = UiStyle.make_button("", DIFFICULTY_COLORS.get(d, UiStyle.PLAYER_ACCENT), 38, 124)
+	fight_button.name = "Fight"
+	fight_button.pressed.connect(fight)
+	col.add_child(fight_button)
+	back_note = UiStyle.make_label("", 22, UiStyle.DIM)
+	col.add_child(back_note)
+	back_button = UiStyle.make_button("", UiStyle.DIM, 30, 88)
+	back_button.name = "Back"
+	back_button.pressed.connect(go_back)
+	col.add_child(back_button)
+	refresh()
+
+
+func _process(_delta: float) -> void:
+	if icons != null and icons.pending() > 0:
+		icons.pump()
+
+
+# 返回 / Esc
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and is_visible_in_tree():
+		get_viewport().set_input_as_handled()
+		go_back()
+
+
+static var _power_cache: Dictionary = {}
+
+
+# 推荐强度：读 data/pve_encounters.json 的 difficulties.<d>.power（内容方维护）；文件不可用时用 1 / 3 / 5
+static func difficulty_power(d: String) -> int:
+	if _power_cache.is_empty():
+		var parsed: Variant = null
+		if FileAccess.file_exists(ENCOUNTERS_PATH):
+			parsed = JSON.parse_string(FileAccess.get_file_as_string(ENCOUNTERS_PATH))
+		var diffs: Variant = (parsed as Dictionary).get("difficulties", {}) if parsed is Dictionary else {}
+		for k in FALLBACK_POWER:
+			var entry: Variant = (diffs as Dictionary).get(k, {}) if diffs is Dictionary else {}
+			_power_cache[k] = int((entry as Dictionary).get("power", FALLBACK_POWER[k])) if entry is Dictionary else int(FALLBACK_POWER[k])
+	return int(_power_cache.get(d, 1))
+
+
+func refresh() -> void:
+	if title_label == null:
+		return
+	var d := difficulty()
+	var enc := encounter()
+	var npc_key: String = str(enc.get("npc_name_key", ""))
+	title_label.text = Loc.t("progress.preview.title")
+	npc_label.text = Loc.t(npc_key) if npc_key != "" and Loc.has_key(npc_key) else ""
+	npc_label.visible = npc_label.text != ""
+	var quality: int = int(enc.get("quality", progress.quality_of(d) if d != "" else 0))
+	var dname: String = Loc.t("progress.difficulty." + d) if Loc.has_key("progress.difficulty." + d) else d
+	var power: int = int(enc["power"]) if int(enc.get("power", 0)) > 0 else difficulty_power(d)
+	difficulty_label.text = Loc.t("progress.preview.difficulty", {"difficulty": dname, "power": power, "quality": quality})
+	resumed_label.text = Loc.t("progress.preview.resumed")
+	team_title.text = Loc.t("progress.preview.team")
+	# 未遇见过的进化线不剧透：剪影 + ？？？（对战中见过或解锁后才显示）
+	for l in team_names:
+		l.text = progress.family_display_name(str(l.get_meta("family")))
+	for ic in team_icons:
+		ic.modulate = Color.WHITE if progress.is_family_known(str(ic.get_meta("family"))) else SILHOUETTE
+	var terrain: String = str(enc.get("terrain", ""))
+	if terrain != "" and terrain != "neutral" and Loc.has_key("terrain." + terrain):
+		terrain_label.text = Loc.t("progress.preview.terrain", {"terrain": Loc.terrain_name(terrain)})
+	else:
+		terrain_label.text = Loc.t("progress.preview.terrain_none")
+	reward_label.text = Loc.t("progress.preview.reward", {"marks": int(progress.egg_marks())})
+	fight_button.text = Loc.t("progress.preview.start")
+	back_note.text = Loc.t("progress.preview.back_note")
+	back_button.text = Loc.t("progress.back")
+
+
+# 开战：只发一次（防连点）
+func fight() -> void:
+	if _fired:
+		return
+	_fired = true
+	ui_sound.emit("ui_click")
+	fight_requested.emit(begin.duplicate(true))
+
+
+func go_back() -> void:
+	ui_sound.emit("ui_click")
+	back_requested.emit()
+
+
+func _on_locale_changed(_locale: String) -> void:
+	refresh()

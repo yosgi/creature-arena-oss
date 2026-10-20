@@ -1,8 +1,17 @@
 # 联网协议与房间服务约定
 
-> **待实现**：双人合作剧情房间（两名真人对两名服务器 AI）及对应协议升级，见 [下一轮战斗与手机体验交接](next_combat_mobile_handoff.md) 第 8 节；下文 1v1／四人 2v2 是当前线上基线。
+> **当前基线**：房间协议 v5（1v1、四人 2v2 PvP、双人合作随机挑战 `coop_pve`）。下面的版本说明从新到旧排列；更早的正文按历史保留，与新版说明冲突处以新版为准。
 
-> **协议 v4 更新（2026-10-21，`protocol_version` = 4）**：新增双人合作剧情 `coop_story`（两名真人 a1 / a2 对服务端 AI b1 / b2）：建房 / 加入带 `stage_id` 与 `team`，`ready` 带 `eligible`，新 WS 意图 `set_stage` / `set_team`，`start` 带 `match_seq`（所有模式）与合作专用的 `battle_id`、本席位 `claim_token`，新消息 `coop_result`，新接口 `POST /api/coop/result` 与 `POST /api/coop/ack`（结算凭据持久化，服务重启后可取回）。战斗规则升到 v5（常驻换人牌、进化保留已损 HP、伙伴削弱、暴击与状态框架、原作招式库），`config_version` = 5。完整约定见 [接口约定 v5](v5_contract.md) 第 1、5 节与 [服务端运行手册](server_runbook.md) 的“合作剧情 coop_story”一节。v3 客户端一律收到 `version_mismatch`。
+> **协议 v5 更新（2026-10-21，`protocol_version` = 5）**：合作模式改为**双人合作随机挑战 `coop_pve`**，`coop_story` 删除（v4 客户端一律 `version_mismatch`；用 v5 发 `mode: "coop_story"` → 400 `bad_request`）。1v1 / 2v2 不变。变化要点：
+> - 建房 `POST /api/rooms {protocol_version: 5, mode: "coop_pve", difficulty: "easy"|"normal"|"hard", team: [3 个 family_id]}` → 201，正文另带 `difficulty`、`roster`；加入 `POST /api/rooms/join {protocol_version: 5, invite_token, team}`（响应同样带 `difficulty`、`roster`）。错误：`invalid_difficulty`、`invalid_team`、`room_full`、`mode_unavailable`（对手素材不可用时服务端 fail closed，只停用 coop_pve）。
+> - 无资格门槛：`ready {ready: bool}`（v4 的 `eligible` 被忽略）。新 WS 意图 `set_difficulty {difficulty}`：仅房主；开战前（含倒计时，会取消）与一场结束后（`finished`）可用；难度变化时两人 `ready` / 重赛投票清零、`encounter` 回到 `null`；拒绝 `not_host` / `invalid_difficulty` / `invalid_state`。`set_stage` 删除（发了回 `error bad_message`）；`set_team` 同 v4。
+> - RoomState（所有模式）：删除 `stage_id` 与 `seats.*.eligible`；新增 `difficulty`（非合作为 `""`）与 `encounter`：开战前 `null`，开战时由服务端用自己的 CSPRNG 种子调用 `PveRules.pick(data, difficulty, "coop", seed, 上一场模板)` 生成后为 `{template_id, npc_name_key, terrain}`；AI 伪席位 `b1` / `b2` 的 `roster` / `profile` 开战前为 `[]` / `""`、开战后为本场阵容。倒计时期间不公开对手；重赛重新生成且不与上一场同模板。
+> - `start`（合作）：`match_seq`、`battle_id`、本席位 `claim_token`、`difficulty`、`encounter`。AI 席位的席位加成（`start_stage` / `stat_mult`）由服务端写入 match、核心生效，快照中的单位数值即最终值。
+> - `coop_result`：`{room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable, finished_at_utc}`（删除 `stage_id`、`eligible`）；`rewardable` = A 队胜且该席位正常打完（`knockout` / `time_limit`）。持久化、`POST /api/coop/result`、`POST /api/coop/ack` 同 v4（请求体 `protocol_version: 5`）。
+> - 开局时抽不出合格对手（内容异常）：不开局，两席位收到 `{"t":"error","code":"encounter_unavailable"}`，准备清零。
+> 完整约定见 [接口约定 v6](v6_contract.md) 第 7 节与 [服务端运行手册](server_runbook.md) 的“合作随机挑战 coop_pve”一节。
+>
+> **协议 v4（已被 v5 取代）**：新增双人合作剧情 `coop_story`（两名真人 a1 / a2 对服务端 AI b1 / b2）：建房 / 加入带 `stage_id` 与 `team`，`ready` 带 `eligible`，新 WS 意图 `set_stage` / `set_team`，`start` 带 `match_seq`（所有模式）与合作专用的 `battle_id`、本席位 `claim_token`，新消息 `coop_result`，新接口 `POST /api/coop/result` 与 `POST /api/coop/ack`（结算凭据持久化，服务重启后可取回）。战斗规则升到 v5（常驻换人牌、进化保留已损 HP、伙伴削弱、暴击与状态框架、原作招式库），`config_version` = 5。完整约定见 [接口约定 v5](v5_contract.md) 第 1、5 节（第 5 节已被 v6 第 7 节取代）。
 >
 > **协议 v3 更新（2026-10-20，`protocol_version` = 3）**：房间支持 1v1 / 2v2（四席位 `s0`–`s3`、A / B 两队）、恢复票据 `POST /api/rooms/resume`、服务器重启后的 `room_not_found` 终止码、部署排空 `POST /api/admin/drain` 与 `server_draining` / `room_closed(server_update)`。完整模型以 [接口约定 v4](progression_2v2_contract.md) 第 3、4 节为准，运行与部署见 [服务端运行手册](server_runbook.md)。下文 v1 / v2 正文中"host / guest、双方"等描述按"全部席位"理解；与 v4 约定冲突处以 v4 为准。
 

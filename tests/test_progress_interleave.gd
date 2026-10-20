@@ -8,7 +8,9 @@ extends SceneTree
 #   - 任何返回 ok 的修改，在全部结束后重新加载的存档里都还在（不允许"报成功后静默丢失"）；
 #   - 无法保证时只能返回失败（可重试错误），不能返回 ok；
 #   - （统计）重新加载后的 revision 低于某次成功写入的 revision 的次数——兜底模式下允许，冲突检测不依赖 revision 顺序；
-#   - 孵蛋（v2）场景：报 ok 的奖励源都在；印记不相加、蛋不重复（已领取源数 = 3 × 蛋数 + 印记，蛋 id 唯一）；
+#   - 孵蛋场景（v3 胜场）：报 ok 的胜场都在；印记不相加、蛋不重复（已发奖胜场 = 3 × 蛋数 + 印记，待计品质分长度 = 印记，蛋 id 唯一）；
+#   - 单人对局场景：一个标签结算进行中的一场、另一个标签换难度签发新的一场：这一场最多发一次奖，报"已发奖"的一定在，
+#     已结算 / 已放弃的序号永不重开（进行中对局的序号 > pve_settled_seq），对局序号单调；
 #   - 全程零引擎 error / warning，线程不死锁。
 # 运行：godot --headless --path . -s res://tests/test_progress_interleave.gd
 
@@ -122,8 +124,11 @@ func _initialize() -> void:
 		{"name": "A main + backup fail", "jobs": {"A": ["caterpie", "weedle"], "B": ["onix", "spearow"]}, "faults": {"A": {"WM1": "write_failed", "WB0": "quota_exceeded"}}},
 		{"name": "both backups fail", "measure_only": true, "jobs": {"A": ["caterpie", "weedle"], "B": ["onix", "spearow"]}, "faults": {"A": {"WB1": "quota_exceeded"}, "B": {"WB0": "write_failed", "WM2": "write_failed"}}},
 		{"name": "three tabs", "measure_only": true, "jobs": {"A": ["caterpie", "weedle"], "B": ["onix"], "C": ["spearow", "pidgey"]}, "faults": {}},
-		{"name": "egg sources", "jobs": {"A": ["daily:2026-10-01:0", "daily:2026-10-01:1"], "B": ["daily:2026-10-02:0", "daily:2026-10-02:1"]}, "faults": {}},
-		{"name": "egg sources + backup fault", "jobs": {"A": ["daily:2026-10-01:0", "daily:2026-10-01:1", "daily:2026-10-01:2"], "B": ["daily:2026-10-02:0"]}, "faults": {"A": {"WB1": "quota_exceeded"}}},
+		{"name": "egg wins", "jobs": {"A": ["win:1:hard", "win:2:easy"], "B": ["win:3:normal", "win:4:hard"]}, "faults": {}},
+		{"name": "egg wins + backup fault", "jobs": {"A": ["win:1:hard", "win:2:normal", "win:3:easy"], "B": ["win:4:hard"]}, "faults": {"A": {"WB1": "quota_exceeded"}}},
+		{"name": "pve settle vs begin", "setup": "run:1:normal", "jobs": {"A": ["settle:1"], "B": ["begin:2:hard", "win:9:easy"]}, "faults": {}},
+		{"name": "pve settle in two tabs", "setup": "run:1:normal", "jobs": {"A": ["settle:1", "win:5:hard"], "B": ["settle:1"]}, "faults": {}},
+		{"name": "pve settle + backup fault", "setup": "run:1:hard", "jobs": {"A": ["settle:1"], "B": ["begin:2:easy", "settle:2"]}, "faults": {"A": {"WB0": "quota_exceeded"}}},
 	]
 	for sc in scenarios:
 		for i in RUNS_PER_SCENARIO:
@@ -171,6 +176,14 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 		stores[tab] = st
 		harness.go[tab] = Semaphore.new()
 		harness.done[tab] = false
+	var setup: String = str(sc.get("setup", ""))
+	if setup != "":
+		var first = stores[jobs.keys()[0]]
+		var parts := setup.split(":")
+		first.transact(func(doc: Dictionary) -> Dictionary:
+			doc["active_run"] = {"run_id": "%032x" % int(parts[1]), "seq": 1, "difficulty": parts[2], "seed": "1", "template_id": "t", "started_at_utc": "2026-10-20T00:00:00Z"}
+			doc["pve_run_seq"] = 1
+			return {})
 	for tab in stores:
 		var st2 = stores[tab]
 		st2.load_save()
@@ -202,15 +215,32 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 	(check_store.backend as RefCounted).set("data", shared.duplicate())
 	check_store.load_save()
 	var final_unlocked: Array = check_store.data["unlocked"]
-	var final_sources: Array = check_store.data["claimed_egg_sources"]
+	var final_sources: Array = check_store.data["rewarded_run_ids"]
 	var egg_ids := {}
 	for e in check_store.data["eggs"]:
 		egg_ids[str((e as Dictionary)["egg_id"])] = true
-	var consistent: bool = final_sources.size() == 3 * int(check_store.data["egg_awards_count"]) + int(check_store.data["egg_marks"]) and egg_ids.size() == (check_store.data["eggs"] as Array).size() and egg_ids.size() == int(check_store.data["egg_awards_count"])
+	var marks: int = int(check_store.data["egg_marks"])
+	var consistent: bool = final_sources.size() == 3 * int(check_store.data["egg_awards_count"]) + marks and (check_store.data["pending_win_quality"] as Array).size() == marks \
+		and egg_ids.size() == (check_store.data["eggs"] as Array).size() and egg_ids.size() == int(check_store.data["egg_awards_count"])
 	if not consistent:
-		_check(false, "%s seed %d: egg state inconsistent after merges (%d sources, %d eggs, %d marks)" % [sc["name"], seed_value, final_sources.size(), egg_ids.size(), int(check_store.data["egg_marks"])])
+		_check(false, "%s seed %d: egg state inconsistent after merges (%d wins, %d eggs, %d marks)" % [sc["name"], seed_value, final_sources.size(), egg_ids.size(), marks])
+		return true
+	var ar: Variant = check_store.data["active_run"]
+	var settled_seq: int = int(check_store.data["pve_settled_seq"])
+	if ar is Dictionary and (int((ar as Dictionary)["seq"]) <= settled_seq or int((ar as Dictionary)["seq"]) > int(check_store.data["pve_run_seq"])):
+		_check(false, "%s seed %d: active run seq %d not above settled seq %d" % [sc["name"], seed_value, int((ar as Dictionary)["seq"]), settled_seq])
 		return true
 	var final_rev: int = int(check_store.data["revision"])
+	# 同一场在两个标签都报"已发奖"（兜底模式下可能：存储里仍只记一次，不重复发放；只统计重复展示）
+	var granted_by := {}
+	for tab in results:
+		for r in results[tab]:
+			var rd0: Dictionary = r
+			if bool(rd0["ok"]) and bool(rd0["granted"]):
+				granted_by[str(rd0["family"])] = int(granted_by.get(str(rd0["family"]), 0)) + 1
+	for job in granted_by:
+		if int(granted_by[job]) > 1:
+			counters["double_reported"] = int(counters.get("double_reported", 0)) + 1
 	for tab in results:
 		for r in results[tab]:
 			var rd: Dictionary = r
@@ -218,7 +248,14 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 				counters["ok_writes"] = int(counters["ok_writes"]) + 1
 				if bool(rd["merged"]):
 					counters["merged"] = int(counters["merged"]) + 1
-				var present: bool = final_sources.has(rd["family"]) if str(rd["family"]).begins_with("daily:") else final_unlocked.has(rd["family"])
+				var job: String = str(rd["family"])
+				var present: bool = true
+				if job.begins_with("win:") or (job.begins_with("settle:") and bool(rd["granted"])):
+					present = final_sources.has(_source_of(job))
+					if job.begins_with("settle:") and ar is Dictionary and str((ar as Dictionary)["run_id"]) == "%032x" % int(job.split(":")[1]):
+						present = false   # 已结算的一场又成了进行中的对局（重开）
+				elif not (job.begins_with("begin:") or job.begins_with("settle:")):
+					present = final_unlocked.has(job)
 				if not present:
 					if bool(sc.get("measure_only", false)):
 						# 三个以上写者 / 两个标签都有故障：没有 CAS 时无法根除，只统计（正常运行由 Web Locks / 存储租约保证单写者）
@@ -237,17 +274,40 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 	return true
 
 
+static func _source_of(job: String) -> String:
+	return "pve:%032x" % int(job.split(":")[1])
+
+
+# 任务：家族名 → 解锁；win:<n>:<难度> → 记一场胜利；begin:<n>:<难度> → 放弃进行中的一场并签发新的一场；
+# settle:<n> → 只有进行中的那一场是 n 才结算（胜利），否则不记（granted = false）
 func _worker(tab: String, store, families: Array, out: Array, harness: Harness) -> void:
 	(harness.go[tab] as Semaphore).wait()
 	for fam in families:
 		var family: String = str(fam)
+		var parts := family.split(":")
 		var res: Dictionary = store.transact(func(doc: Dictionary) -> Dictionary:
-			if family.begins_with("daily:"):
-				EggRules.award_source(doc, family, store.content, "2026-10-01T00:00:00Z")
+			if family.begins_with("win:"):
+				EggRules.award_win(doc, _source_of(family), parts[2], store.content, "2026-10-01T00:00:00Z")
+			elif family.begins_with("begin:"):
+				var cur: Variant = doc["active_run"]
+				if cur is Dictionary:
+					doc["pve_settled_seq"] = maxi(int(doc["pve_settled_seq"]), int((cur as Dictionary)["seq"]))
+				var seq: int = int(doc["pve_run_seq"]) + 1
+				doc["active_run"] = {"run_id": "%032x" % int(parts[1]), "seq": seq, "difficulty": parts[2], "seed": "1", "template_id": "t", "started_at_utc": "2026-10-20T00:00:00Z"}
+				doc["pve_run_seq"] = seq
+			elif family.begins_with("settle:"):
+				var run: Variant = doc["active_run"]
+				if not (run is Dictionary and str((run as Dictionary)["run_id"]) == "%032x" % int(parts[1])):
+					return {"skip_write": true, "granted": false}
+				doc["active_run"] = null
+				doc["pve_settled_seq"] = maxi(int(doc["pve_settled_seq"]), int((run as Dictionary)["seq"]))
+				var aw: Dictionary = EggRules.award_win(doc, _source_of(family), str((run as Dictionary)["difficulty"]), store.content, "2026-10-01T00:00:00Z")
+				return {"granted": bool(aw["gained"])}
 			else:
 				(doc["unlocked"] as Array).append(family)
 			return {})
-		out.append({"family": family, "ok": bool(res["ok"]), "merged": bool(res.get("merged", false)), "error": str(res.get("error", "")), "rev": int(store.data["revision"])})
+		var granted: bool = bool((res.get("result", {}) as Dictionary).get("granted", false))
+		out.append({"family": family, "ok": bool(res["ok"]), "merged": bool(res.get("merged", false)), "error": str(res.get("error", "")), "rev": int(store.data["revision"]), "granted": granted})
 	harness.done[tab] = true
 	harness.arrived.post()
 

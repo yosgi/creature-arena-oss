@@ -1,6 +1,6 @@
 extends RefCounted
 
-# 合作剧情结算凭据存储（docs/v5_contract.md 第 5 节）：
+# 合作随机挑战（coop_pve）结算凭据存储（docs/v6_contract.md 第 7 节；格式与 v4 相同）：
 # - 开战时每个真人席位一个 claim_token（32 字节 CSPRNG hex），这里只存其 SHA-256（hex 作键）；
 # - 对局结束写入该席位的 coop_result，原子持久化到 coop_results_path（默认 user://coop_results.json）：
 #   先写同目录临时文件 <path>.tmp，flush / close 成功后 rename 覆盖正式文件（POSIX rename 原子）；

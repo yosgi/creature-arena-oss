@@ -65,6 +65,12 @@ func _initialize() -> void:
 	_run("body_scale_radius", _test_body_scale)
 	_run("coop_match", _test_coop)
 	_run("snapshot_v5_roundtrip", _test_snapshot_v5)
+	# v6 席位加成（契约 v6 第 3 节）
+	_run("seat_bonus_default_unchanged", _test_seat_bonus_default)
+	_run("seat_bonus_start_stage", _test_seat_bonus_stage)
+	_run("seat_bonus_stat_mult", _test_seat_bonus_mult)
+	_run("seat_bonus_invalid_input", _test_seat_bonus_invalid)
+	_run("seat_bonus_snapshot_and_replay", _test_seat_bonus_snapshot)
 	if _failures.is_empty():
 		print("PASS test_battle_v5: %d checks, 0 failures" % _passes)
 		quit(0)
@@ -1578,3 +1584,170 @@ func _status_close(a: Dictionary, b: Dictionary) -> bool:
 		if int(a[k]["stacks"]) != int(b[k]["stacks"]) or absf(float(a[k]["time_left"]) - float(b[k]["time_left"])) > 0.001 or String(a[k].get("source", "")) != String(b[k].get("source", "")):
 			return false
 	return true
+
+
+# ---------------------------------------------------------------- v6 席位加成（契约 v6 第 3 节）
+
+const BONUS_P := ["bulbasaur", "charmander", "squirtle"]
+const BONUS_O := ["charmander", "pikachu", "farfetchd"]
+
+
+func _bonus_match(opp_extra: Dictionary, p_mode: String = "1v1") -> Dictionary:
+	if p_mode == "2v2":
+		var b1 := {"side": "b1", "team": "B", "roster": BONUS_O.duplicate()}
+		b1.merge(opp_extra)
+		return {"mode": "2v2", "seats": [
+			{"side": "a1", "team": "A", "roster": BONUS_P.duplicate()},
+			{"side": "a2", "team": "A", "roster": BONUS_P.duplicate()},
+			b1,
+			{"side": "b2", "team": "B", "roster": ["geodude", "abra", "oddish"]},
+		]}
+	var opp := {"side": "opponent", "team": "B", "roster": BONUS_O.duplicate()}
+	opp.merge(opp_extra)
+	return {"mode": "1v1", "seats": [{"side": "player", "team": "A", "roster": BONUS_P.duplicate()}, opp]}
+
+
+func _bonus_log(rng_seed: int, m: Dictionary, seconds: float = 60.0) -> Dictionary:
+	var sim = BattleSim.new(_cfg(), rng_seed, {}, m)
+	for side in sim.sides:
+		sim.set_tactics(side, true, "default")
+	var log: Array = []
+	while not sim.is_over and sim.elapsed < seconds:
+		sim.step()
+		for ev in sim.drain_events():
+			log.append(var_to_str(ev))
+	return {"log": log, "snap": var_to_str(sim.snapshot("")), "issues": sim.match_issues.duplicate()}
+
+
+# 显式写出缺省加成（start_stage 1、倍率全 1.0）与不写完全一致；快照不出现 stat_mult。
+func _test_seat_bonus_default() -> void:
+	for p_mode in ["1v1", "2v2"]:
+		var plain := _bonus_log(61, _bonus_match({}, p_mode))
+		var dflt := _bonus_log(61, _bonus_match({"start_stage": 1, "stat_mult": {"hp": 1.0, "attack": 1.0, "defense": 1.0}}, p_mode))
+		_check((plain["issues"] as Array).is_empty() and (dflt["issues"] as Array).is_empty(), "%s no issues for default bonus" % p_mode)
+		_check(plain["log"] == dflt["log"] and plain["snap"] == dflt["snap"], "%s default bonus == no bonus (events + snapshot)" % p_mode)
+		_check(not String(plain["snap"]).contains("stat_mult"), "%s snapshot has no stat_mult without bonus" % p_mode)
+	var sim = BattleSim.new(_cfg(), 3, {}, _bonus_match({}))
+	_check(sim.seat_bonus.is_empty(), "seat_bonus empty by default")
+	for uid in sim.units:
+		_check(not sim.units[uid].has_stat_bonus(), "%s no stat bonus by default" % uid)
+
+
+func _test_seat_bonus_stage() -> void:
+	var sim = BattleSim.new(_cfg(), 5, {}, _bonus_match({"start_stage": 2}))
+	_check(sim.match_issues.is_empty(), "start_stage 2 accepted (%s)" % str(sim.match_issues))
+	var by_cid := {}
+	for uid in sim.teams["opponent"]:
+		by_cid[sim.units[uid].creature_id] = sim.units[uid]
+	var ch = by_cid["charmander"]
+	var pk = by_cid["pikachu"]
+	var ff = by_cid["farfetchd"]
+	_check(ch.evolution_stage == 2 and pk.evolution_stage == 2, "charmander / pikachu start at stage 2")
+	_check(ff.evolution_stage == 1, "farfetchd (max 1) clamped to stage 1")
+	for u in [ch, pk, ff]:
+		var ref := BattleUnit.new()
+		ref.setup("ref", "opponent", 0, u.creature_id, sim.config.creature(u.creature_id), sim._scale_defaults())
+		ref.apply_stage(sim.config.creature(u.creature_id), u.evolution_stage)
+		_check(u.max_hp == ref.max_hp and u.hp == u.max_hp, "%s full HP of its start stage (%d/%d vs %d)" % [u.creature_id, u.hp, u.max_hp, ref.max_hp])
+		_check(u.attack == ref.attack and u.defense == ref.defense and u.move_ids == ref.move_ids, "%s stage stats / moves" % u.creature_id)
+		_check(u.signature_move_id == ref.signature_move_id and absf(u.radius - ref.radius) < 0.0001 and absf(u.visual_scale - ref.visual_scale) < 0.0001, "%s signature / body scale" % u.creature_id)
+	for uid in sim.teams["player"]:
+		_check(sim.units[uid].evolution_stage == 1, "player seat unaffected")
+	# 仍可继续进化（阶段 2 → 3），已损 HP 规则照旧
+	ch.hp = ch.max_hp - 20
+	sim.evolve_unit(ch)
+	_check(ch.evolution_stage == 3 and ch.hp == ch.max_hp - 20, "start-stage unit can still evolve with lost HP kept")
+	# 超出上限夹到最大阶段
+	var hi = BattleSim.new(_cfg(), 5, {}, _bonus_match({"start_stage": 9}))
+	_check(hi.match_issues.is_empty(), "start_stage above max is clamped silently")
+	for uid in hi.teams["opponent"]:
+		var u = hi.units[uid]
+		_check(u.evolution_stage == u.max_evolution_stage and u.hp == u.max_hp, "%s clamped to max stage %d" % [u.creature_id, u.max_evolution_stage])
+	# 2v2：只影响带加成的席位
+	var duo = BattleSim.new(_cfg(), 5, {}, _bonus_match({"start_stage": 2}, "2v2"))
+	_check(duo.match_issues.is_empty(), "2v2 seat bonus accepted")
+	_check(duo.units[duo.teams["b1"][0]].evolution_stage == 2 and duo.units[duo.teams["b2"][0]].evolution_stage == 1, "2v2 bonus only on b1")
+
+
+func _test_seat_bonus_mult() -> void:
+	var mult := {"hp": 1.2, "attack": 1.1, "defense": 1.25}
+	var sim = BattleSim.new(_cfg(), 7, {}, _bonus_match({"start_stage": 2, "stat_mult": mult}))
+	_check(sim.match_issues.is_empty(), "stat_mult accepted (%s)" % str(sim.match_issues))
+	for uid in sim.teams["opponent"]:
+		var u = sim.units[uid]
+		var cr: Dictionary = sim.config.creature(u.creature_id)
+		var e := BattleUnit.stage_entry(cr, u.evolution_stage)
+		var want_hp := maxi(1, int(round(float(u.base_max_hp) * float(e.get("hp_mult", 1.0)) * 1.2)))
+		var want_atk := maxi(1, int(round(float(u.base_attack) * float(e.get("attack_mult", 1.0)) * 1.1)))
+		var want_def := maxi(1, int(round(float(u.base_defense) * float(e.get("defense_mult", 1.0)) * 1.25)))
+		_check(u.max_hp == want_hp and u.hp == want_hp, "%s hp × 1.2 after stage mult (%d vs %d)" % [u.creature_id, u.max_hp, want_hp])
+		_check(u.attack == want_atk and u.defense == want_def, "%s attack / defense mult" % u.creature_id)
+		_check(absf(sim.effective_attack(u) - float(u.attack)) < 0.0001, "%s effective attack uses boosted stat" % u.creature_id)
+	var p = sim.units[sim.teams["player"][0]]
+	_check(not p.has_stat_bonus(), "player seat has no mult")
+	# 进化后倍率继续生效
+	var ch = sim.units[sim.teams["opponent"][0]]
+	sim.evolve_unit(ch)
+	var e3 := BattleUnit.stage_entry(sim.config.creature(ch.creature_id), 3)
+	_check(ch.max_hp == maxi(1, int(round(float(ch.base_max_hp) * float(e3.get("hp_mult", 1.0)) * 1.2))), "mult kept after evolution")
+
+
+func _test_seat_bonus_invalid() -> void:
+	BattleSim.report_match_issues = false
+	var cases := [
+		[{"stat_mult": {"hp": 2.0}}, "hp", 1.25],
+		[{"stat_mult": {"attack": 0.5}}, "attack", 1.0],
+		[{"stat_mult": {"defense": "x"}}, "defense", 1.0],
+		[{"stat_mult": {"speed": 1.2, "hp": 1.1}}, "hp", 1.1],
+	]
+	for c in cases:
+		var sim = BattleSim.new(_cfg(), 9, {}, _bonus_match(c[0]))
+		_check(sim.match_issues.size() == 1, "%s -> one issue (%s)" % [str(c[0]), str(sim.match_issues)])
+		var u = sim.units[sim.teams["opponent"][0]]
+		var got: float = float(u.stat_bonus_view()[String(c[1])])
+		_check(absf(got - float(c[2])) < 0.0001, "%s -> %s mult %.2f (got %.2f)" % [str(c[0]), String(c[1]), float(c[2]), got])
+	var s0 = BattleSim.new(_cfg(), 9, {}, _bonus_match({"start_stage": 0}))
+	_check(s0.match_issues.size() == 1 and s0.seat_bonus.is_empty(), "start_stage 0 -> issue, clamped to 1 (no bonus)")
+	var s1 = BattleSim.new(_cfg(), 9, {}, _bonus_match({"start_stage": "two"}))
+	_check(s1.match_issues.size() == 1 and s1.units[s1.teams["opponent"][0]].evolution_stage == 1, "non-integer start_stage ignored")
+	var s2 = BattleSim.new(_cfg(), 9, {}, _bonus_match({"start_stage": 2.0}))
+	_check(s2.match_issues.is_empty() and s2.units[s2.teams["opponent"][0]].evolution_stage == 2, "integral float start_stage (JSON) accepted")
+	var s3 = BattleSim.new(_cfg(), 9, {}, _bonus_match({"stat_mult": [1.2]}))
+	_check(s3.match_issues.size() == 1 and s3.seat_bonus.is_empty(), "non-dict stat_mult ignored")
+	var s4 = BattleSim.new(_cfg(), 9, {}, _bonus_match({"stat_mult": {"hp": NAN}}))
+	_check(s4.match_issues.size() == 1 and s4.seat_bonus.is_empty(), "NaN mult ignored")
+	BattleSim.report_match_issues = true
+
+
+func _test_seat_bonus_snapshot() -> void:
+	var m := _bonus_match({"start_stage": 2, "stat_mult": {"hp": 1.15, "attack": 1.2, "defense": 1.1}})
+	var sim = BattleSim.new(_cfg(), 11, {}, m)
+	for side in sim.sides:
+		sim.set_tactics(side, true, "default")
+	_step_seconds(sim, 8.0)
+	var snap: Dictionary = sim.snapshot("player")
+	for uid in snap["units"]:
+		var d: Dictionary = snap["units"][uid]
+		_check(d.has("stat_mult") == (String(d["side"]) == "opponent"), "%s stat_mult only on bonus seat" % uid)
+	# 镜像：默认构造（无加成）后载入，数值与原局一致；再载入无加成快照时恢复为无加成
+	var mirror = BattleSim.new(_cfg(), 1)
+	mirror.load_snapshot(Serde.from_json(Serde.to_json(snap)) as Dictionary)
+	for uid in sim.units:
+		var a = sim.units[uid]
+		var b = mirror.units[uid]
+		_check(a.max_hp == b.max_hp and a.hp == b.hp and a.attack == b.attack and a.defense == b.defense and a.evolution_stage == b.evolution_stage,
+			"%s stats survive snapshot (%d/%d/%d vs %d/%d/%d)" % [uid, a.max_hp, a.attack, a.defense, b.max_hp, b.attack, b.defense])
+	var back: Dictionary = mirror.snapshot("player")
+	for uid in snap["units"]:
+		_check(var_to_str(snap["units"][uid].get("stat_mult")) == var_to_str(back["units"][uid].get("stat_mult")), "%s stat_mult roundtrip" % uid)
+	var plain = BattleSim.new(_cfg(), 11, {}, _bonus_match({}))
+	mirror.load_snapshot(Serde.from_json(Serde.to_json(plain.snapshot("player"))) as Dictionary)
+	for uid in plain.units:
+		_check(not mirror.units[uid].has_stat_bonus() and mirror.units[uid].attack == plain.units[uid].attack, "%s bonus cleared by plain snapshot" % uid)
+	# 确定性：同种子同加成 → 事件与快照逐条一致；1v1 与 2v2
+	for p_mode in ["1v1", "2v2"]:
+		var mm := _bonus_match({"start_stage": 2, "stat_mult": {"hp": 1.1, "attack": 1.1, "defense": 1.1}}, p_mode)
+		var a := _bonus_log(77, mm, 90.0)
+		var b := _bonus_log(77, mm, 90.0)
+		_check(a["log"] == b["log"] and a["snap"] == b["snap"], "%s seat bonus replay identical" % p_mode)
+		_check(a["log"] != _bonus_log(77, _bonus_match({}, p_mode), 90.0)["log"], "%s seat bonus changes the match" % p_mode)

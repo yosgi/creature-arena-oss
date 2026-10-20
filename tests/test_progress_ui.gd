@@ -1,20 +1,26 @@
 extends SceneTree
 
-# 单人中心界面的 headless 测试（中英文各跑一遍）：
-# - 布局：竖屏 720×1280 逻辑像素内无横向溢出（主页不纵向溢出）；所有可见文字字号 >= 20 逻辑像素
-#   （按 canvas_items 拉伸到 360×640 时 >= 10 物理像素）。
-# - 单人中心信号：start_stage（只对可挑战 / 已通关关卡）、start_practice(team)、back_requested、ui_sound。
-# - 关卡列表显示 NPC 名字、队伍、建议强度、首通奖励（v5：孵蛋印记，不再直接解锁）、完成状态与锁定原因。
-# - 图鉴 100 条三态 + 详情；头像按需加载（建屏时不解码，之后每帧少量）。
-# - 编队只允许已解锁进化线；确认后写入存档。
-# - 导出 / 导入对话框（校验、篡改提示、确认覆盖）、奖励展示、存档失败提示与重试。
+# 单人中心界面的 headless 测试（接口约定 v6 第 6 节；中英文各跑一遍）：
+# - 布局：竖屏 720×1280 逻辑像素内无横向溢出（主页 / 预览不纵向溢出）；所有可见文字字号 >= 20 逻辑像素
+#   （按 canvas_items 拉伸到 360×640 时 >= 10 物理像素）；三档难度按钮不在滚动区内、一屏可见（含展开概率、存档提示时）。
+# - 单人中心：孵蛋进度 x/3 + 已计场次难度格、"难度越高稀有蛋机会越高"+ 可展开概率（next_egg_odds）、三档按钮（推荐强度、品质 +0/+1/+2）。
+# - 点难度 → begin_pve → 对手预览（NPC、敌队 3 只、地形、难度、奖励；预览不记"已遇见"）→ 开战发 battle_ready(begin_result)；
+#   返回保留 active_run →"继续上一场"（同一 run_id / 种子）；切换难度先确认放弃；"放弃这一场"；battle_ready 无连接时发 start_pve(difficulty)。
+# - SoloSession.setup_pve：对手席位（roster / seat_bonus / 画像 / 地形）、种子、bind_battle、settle_pve 后横幅（2/3、蛋、失败、保存失败）、重赛新一场；
+#   battle_screen 顶部"AI 挑战 · 难度 · NPC"条。
+# - 图鉴 100 条三态 + 详情（解锁来源不再提关卡）；头像按需加载；编队只允许已解锁进化线。
+# - 导出 / 导入对话框（校验、篡改提示、确认覆盖）、奖励展示（"AI 挑战胜利（难度）：孵蛋印记 +1"）、存档失败提示与重试、只读页。
 # 运行：godot --headless --path . -s res://tests/test_progress_ui.gd
 
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const SoloHub := preload("res://scripts/app/solo_hub_screen.gd")
+const SoloSession := preload("res://scripts/app/solo_session.gd")
+const BattleScreen := preload("res://scripts/app/battle_screen.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
+const EggUi := preload("res://scripts/app/egg_ui.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const VIEW := Vector2(720, 1280)
@@ -62,6 +68,8 @@ func _run() -> void:
 	for locale in ["en", "zh_CN"]:
 		Loc.set_locale(locale)
 		await _test_hub(locale)
+		await _test_pve_flow(locale)
+		await _test_session(locale)
 		await _test_lazy_icons(locale)
 	Loc.set_locale("en")
 	_check(logger.lines.is_empty(), "no engine errors/warnings (incl. missing Loc keys): %s" % [logger.lines])
@@ -88,6 +96,82 @@ class OutcomeSim extends RefCounted:
 	var winner_team := "A"
 
 
+# 单人会话用的战斗核心替身：记录种子 / 战术 / 地形调用；finish(team) 产生 battle_ended
+class FakeSim extends RefCounted:
+	var is_over := false
+	var winner_team := ""
+	var elapsed := 0.0
+	var units := {}
+	var rng_seed := 0
+	var calls: Array = []
+	var queued: Array = []
+
+	func advance(delta: float) -> void:
+		elapsed += delta
+
+	func drain_events() -> Array:
+		var out := queued
+		queued = []
+		return out
+
+	func play_card(_side: String, _card_id: String, _target: Dictionary) -> bool:
+		return true
+
+	func set_tactics(side: String, enabled: bool, profile: String = "default") -> void:
+		calls.append(["set_tactics", side, enabled, profile])
+
+	func set_terrain(terrain_id: String, by_side: String, _by_unit: String = "", _max_duration: float = -1.0) -> void:
+		calls.append(["set_terrain", terrain_id, by_side])
+
+	func finish(team: String) -> void:
+		is_over = true
+		winner_team = team
+		queued.append({"type": "battle_ended", "winner_team": team, "winner": "player" if team == "A" else "opponent", "time": elapsed})
+
+
+class MockView extends Node2D:
+	func set_viewer_side(_side: String) -> void:
+		pass
+
+	func set_remote_mode(_on: bool) -> void:
+		pass
+
+	func setup(_sim, _sprites) -> void:
+		pass
+
+	func set_field_rect(_rect: Rect2) -> void:
+		pass
+
+	func handle_event(_ev: Dictionary) -> void:
+		pass
+
+
+class MockHud extends Control:
+	signal card_play_requested(card_id: String, target: Dictionary)
+	signal restart_requested()
+	signal exit_requested()
+	signal layout_changed(field_rect: Rect2)
+	var banner := ""
+
+	func setup(_sim, _viewer_side: String) -> void:
+		pass
+
+	func set_arena_view(_view) -> void:
+		pass
+
+	func set_result_actions(_m: String) -> void:
+		pass
+
+	func get_field_rect() -> Rect2:
+		return Rect2(0, 200, 720, 860)
+
+	func set_status_banner(text: String) -> void:
+		banner = text
+
+	func handle_event(_ev: Dictionary) -> void:
+		pass
+
+
 var _sims: Array = []
 
 
@@ -105,14 +189,51 @@ class SwitchLock extends RefCounted:
 		return false
 
 
-func _win(svc, sid: String) -> void:
+func _service(mem, lock = null):
+	var svc = ProgressService.new(mem, null, Callable(), _next_id, lock)
 	if not svc.accepted_sim_scripts.has(OutcomeSim):
 		svc.accepted_sim_scripts.append(OutcomeSim)
-	var b: Dictionary = svc.begin_stage(sid)
+	if not svc.accepted_sim_scripts.has(FakeSim):
+		svc.accepted_sim_scripts.append(FakeSim)
+	svc.load_progress()
+	_inject_pve(svc)
+	return svc
+
+
+# 内容方 data/pve_encounters.json 尚未就绪时的测试兜底（契约 v6 第 2 节格式）；文件存在时用真实数据
+const PVE_DATA_PATH := "res://data/pve_encounters.json"
+
+
+static func _fallback_pve() -> Dictionary:
+	var mk := func(id: String, d: String, npc: String, team: Array, terrain: String, stage: int, hp: float) -> Dictionary:
+		return {"id": id, "difficulty": d, "npc_name_key": npc, "team": team, "tactics_profile": "default", "tactics_enabled": true, "terrain": terrain,
+			"seat_bonus": {"start_stage": stage, "stat_mult": {"hp": hp, "attack": 1.0, "defense": 1.0}}, "weight_solo": 1, "weight_coop": 0}
+	return {"schema_version": 1, "content_version": "test", "difficulties": {"easy": {"quality": 0, "power": 1}, "normal": {"quality": 1, "power": 3}, "hard": {"quality": 2, "power": 5}},
+		"templates": [
+			mk.call("t_forest", "easy", "progress.npc.bug_catcher", ["caterpie", "weedle", "pidgey"], "grass", 1, 1.0),
+			mk.call("t_lane", "easy", "progress.npc.youngster", ["rattata", "spearow", "ekans"], "", 1, 1.0),
+			mk.call("t_plant", "normal", "progress.npc.engineer", ["pikachu", "geodude", "zubat"], "", 1, 1.1),
+			mk.call("t_harbor", "normal", "progress.npc.sailor", ["psyduck", "mankey", "growlithe"], "water", 1, 1.0),
+			mk.call("t_tower", "hard", "progress.npc.psychic", ["onix", "abra", "gastly"], "water", 2, 1.2),
+			mk.call("t_dojo", "hard", "progress.npc.black_belt", ["machop", "ponyta", "magnemite"], "grass", 2, 1.1),
+		]}
+
+
+static func _inject_pve(svc) -> void:
+	if "pve_data" in svc and not FileAccess.file_exists(PVE_DATA_PATH):
+		svc.pve_data = _fallback_pve()
+
+
+# 赢 / 输一场随机挑战（begin_pve → bind_battle → settle_pve）
+func _play(svc, difficulty: String, won: bool = true) -> Dictionary:
+	var b: Dictionary = svc.begin_pve(difficulty)
+	if not bool(b.get("ok", false)):
+		return b
 	var sim := OutcomeSim.new()
+	sim.winner_team = "A" if won else "B"
 	_sims.append(sim)
-	svc.bind_battle(str(b["battle_id"]), sim)
-	svc.settle(sid, str(b["battle_id"]), sim)
+	svc.bind_battle(str(b["run_id"]), sim)
+	return svc.settle_pve(str(b["run_id"]), sim)
 
 
 # 递归检查：可见文字控件字号下限；控件不横向溢出屏幕（check_vertical 时也不纵向溢出）
@@ -167,61 +288,60 @@ func _find(node: Node, node_name: String) -> Node:
 
 func _test_hub(locale: String) -> void:
 	var mem = Backends.MemoryBackend.new()
-	var svc = ProgressService.new(mem, null, Callable(), _next_id)
-	svc.load_progress()
-	_win(svc, "stage_01")
+	var svc = _service(mem)
+	var r1: Dictionary = _play(svc, "easy")
+	_check(bool(r1.get("ok", false)) and bool(r1.get("mark_gained", false)), "[%s] a saved easy win gives a mark (%s)" % [locale, r1])
 	svc.take_unshown_rewards()
 	svc.record_seen(["rattata", "raticate", "onix"])
-	# v5：进化线只能孵蛋获得；这里直接写入一条已孵出的 Caterpie 进化线（等价于孵化完成）
+	# 进化线只能孵蛋获得；这里直接写入一条已孵出的 Caterpie 进化线（等价于孵化完成）
 	svc.store.transact(func(doc: Dictionary) -> Dictionary:
 		(doc["unlocked"] as Array).append("caterpie")
 		return {})
 	var hub = SoloHub.new()
 	hub.setup(svc, null, FormIcons.new())
-	var events := {"stage": [], "practice": [], "back": 0, "sound": 0, "settings": []}
-	hub.start_stage.connect(func(sid: String) -> void: (events["stage"] as Array).append(sid))
+	var events := {"pve": [], "ready": [], "practice": [], "back": 0, "sound": 0, "settings": []}
+	hub.start_pve.connect(func(d: String) -> void: (events["pve"] as Array).append(d))
+	hub.battle_ready.connect(func(b: Dictionary) -> void: (events["ready"] as Array).append(b))
 	hub.start_practice.connect(func(team: Array) -> void: (events["practice"] as Array).append(team))
 	hub.back_requested.connect(func() -> void: events["back"] = int(events["back"]) + 1)
 	hub.ui_sound.connect(func(_id: String) -> void: events["sound"] = int(events["sound"]) + 1)
-	hub.settings_imported.connect(func(s: Dictionary) -> void: (events["settings"] as Array).append(s))
+	hub.settings_imported.connect(func(st: Dictionary) -> void: (events["settings"] as Array).append(st))
 	root.add_child(hub)
 	await _frames()
-	_check(hub.summary_label.text.contains("4") and hub.summary_label.text.contains("44"), "[%s] summary shows unlocked count (%s)" % [locale, hub.summary_label.text])
+	_check(hub.summary_label.text.contains("4") and hub.summary_label.text.contains("44") and hub.summary_label.text.contains("1"), "[%s] summary shows unlocked count and AI wins (%s)" % [locale, hub.summary_label.text])
 	_check(not hub.notice_panel.visible, "[%s] no notice on a healthy save" % locale)
+	_check(hub.find_child("Stages", true, false) == null and hub.find_child("Daily", true, false) == null, "[%s] no stage list / daily entries" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
+	_check_diff_visible(hub, "[%s] hub home" % locale)
+	# 孵蛋进度 1/3 + 已计场次（简单）
+	_check(hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 1}), "[%s] egg progress 1/3 (%s)" % [locale, hub.egg_progress_label.text])
+	_check(hub.slot_chips[0].text == Loc.t("progress.difficulty.easy") and hub.slot_chips[1].text == "○" and hub.slot_chips[2].text == "○", "[%s] slot chips: easy counted, 2 open" % locale)
+	_check(hub.quality_label.text == Loc.t("progress.hub.quality_line") and not hub.odds_panel.visible, "[%s] one-line quality hint, odds collapsed" % locale)
+	for d in ["easy", "normal", "hard"]:
+		var e: Dictionary = hub.diff_buttons[d]
+		_check((e["title"] as Label).text == Loc.t("progress.difficulty." + d), "[%s] %s button title" % [locale, d])
+		_check((e["hint"] as Label).text == Loc.t("progress.hub.diff_hint", {"power": SoloHub.difficulty_power(d), "quality": int(svc.quality_of(d))}) and (e["hint"] as Label).text.contains("+%d" % int(svc.quality_of(d))), "[%s] %s hint shows strength and quality +%d (%s)" % [locale, d, int(svc.quality_of(d)), (e["hint"] as Label).text])
+	_check(int(svc.quality_of("easy")) == 0 and int(svc.quality_of("normal")) == 1 and int(svc.quality_of("hard")) == 2, "[%s] quality 0 / 1 / 2" % locale)
+	_check(not hub.abandon_button.visible, "[%s] no abandon button without an active run" % locale)
+	# 展开概率
+	hub.odds_button.pressed.emit()
+	await _frames()
+	_check(hub.odds_panel.visible and hub.odds_button.text == Loc.t("progress.hub.odds_hide"), "[%s] odds panel expands" % locale)
+	var hard_odds: Dictionary = svc.next_egg_odds("hard")
+	var easy_odds: Dictionary = svc.next_egg_odds("easy")
+	_check((hub.odds_rows["hard"] as Label).text == Loc.t("progress.hub.odds_row", {"difficulty": Loc.t("progress.difficulty.hard"), "odds": SoloHub.odds_text(hard_odds)}) and (hub.odds_rows["hard"] as Label).text.contains("%d%%" % SoloHub.percent(float(hard_odds["rare"]))), "[%s] hard odds row from next_egg_odds (%s)" % [locale, (hub.odds_rows["hard"] as Label).text])
+	_check(float(hard_odds["rare"]) > float(easy_odds["rare"]), "[%s] harder difficulty has better rare odds (%s vs %s)" % [locale, hard_odds, easy_odds])
+	_check_layout(hub, "[%s] hub with odds open" % locale, true)
+	_check_diff_visible(hub, "[%s] hub with odds open" % locale)
+	hub.odds_button.pressed.emit()
+	await _frames()
+	_check(not hub.odds_panel.visible, "[%s] odds panel collapses" % locale)
 	# 立即练习 / 返回
 	(hub.entries["Practice"]["button"] as Button).pressed.emit()
 	_check((events["practice"] as Array).size() == 1 and (events["practice"] as Array)[0] == svc.get_team(), "[%s] practice emits start_practice(team)" % locale)
+	_check(_inside_scroll(hub.entries["Practice"]["button"]) and hub.touch.item_count() == 6, "[%s] secondary entries live in the touch_list scroll (%d items)" % [locale, hub.touch.item_count()])
 	hub.back_button.pressed.emit()
 	_check(int(events["back"]) == 1 and int(events["sound"]) >= 2, "[%s] back_requested + ui_sound" % locale)
-
-	# 关卡列表
-	(hub.entries["Stages"]["button"] as Button).pressed.emit()
-	await _frames()
-	var stages: Control = hub.page
-	_check(stages != null and stages.name == "StageSelect" and not hub.home.visible, "[%s] stage list opened" % locale)
-	_check_layout(stages, "[%s] stage list" % locale, false)
-	var c1: Dictionary = stages.cards["stage_01"]
-	var c2: Dictionary = stages.cards["stage_02"]
-	var c5: Dictionary = stages.cards["stage_05"]
-	_check((c1["npc"] as Label).text == Loc.t("progress.npc.bug_catcher") and (c1["status"] as Label).text == Loc.t("progress.stage.state.cleared"), "[%s] stage_01 shows NPC name and cleared state" % locale)
-	_check((c1["reward"] as Label).text != (c2["reward"] as Label).text and (c2["reward"] as Label).text != "", "[%s] counted vs uncounted egg-mark reward shown differently" % locale)
-	_check(((c2["team_names"] as Array)[0] as Label).text == Loc.pokemon_name("rattata"), "[%s] NPC team names shown" % locale)
-	_check((c2["power"] as Label).text == Loc.t("progress.stage.power", {"power": 2}), "[%s] suggested strength shown" % locale)
-	# S-h：未遇见的进化线不剧透（rattata 已遇见 → 显示名字；pidgey 未遇见 → ??? + 剪影）；首通奖励不再列出宝可梦
-	_check(not (c2["reward"] as Label).text.contains(Loc.pokemon_name("rattata")) and not (c2["reward"] as Label).text.contains(Loc.pokemon_name("pidgey")), "[%s] v5: first-clear reward names no Pokémon (%s)" % [locale, (c2["reward"] as Label).text])
-	_check(((c2["team_names"] as Array)[2] as Label).text == Loc.t("progress.dex.unknown_name") and ((c2["team_icons"] as Array)[2] as TextureRect).modulate != Color.WHITE and ((c2["team_icons"] as Array)[0] as TextureRect).modulate == Color.WHITE, "[%s] S-h: unseen NPC member shown as silhouette + ???" % locale)
-	svc.record_seen(["pidgeotto"])
-	stages.refresh()
-	_check(((c2["team_names"] as Array)[2] as Label).text == Loc.pokemon_name("pidgey"), "[%s] S-h: name revealed once any form of the line was seen" % locale)
-	_check((c5["button"] as Button).disabled and (c5["lock"] as Label).visible and (c5["lock"] as Label).text.contains(Loc.t("progress.npc.lass")), "[%s] locked stage disabled with reason" % locale)
-	(c5["button"] as Button).pressed.emit()
-	(c2["button"] as Button).pressed.emit()
-	(c1["button"] as Button).pressed.emit()
-	_check(events["stage"] == ["stage_02", "stage_01"], "[%s] start_stage only for open / cleared stages (%s)" % [locale, events["stage"]])
-	(_find(stages, "Back") as Button).pressed.emit()
-	await _frames()
-	_check(hub.page == null and hub.home.visible, "[%s] back to hub" % locale)
 
 	# 图鉴
 	(hub.entries["Pokedex"]["button"] as Button).pressed.emit()
@@ -241,12 +361,15 @@ func _test_hub(locale: String) -> void:
 	_check(dex.detail != null and _find(dex.detail, "Close") != null, "[%s] detail opens" % locale)
 	_check_layout(dex.detail, "[%s] dex detail (unlocked, 3 stages)" % locale, true)
 	var detail_text := _texts(dex.detail)
-	# 详情的具体字段（配招、属性、职业、来源…）由图鉴方的 tests/test_pokedex.gd 覆盖；这里只核对已解锁条目显示名字
-	_check(detail_text.contains(Loc.pokemon_name("caterpie")), "[%s] unlocked detail shows the name" % locale)
+	_check(detail_text.contains(Loc.pokemon_name("caterpie")) and detail_text.contains(Loc.t("pokedex.detail.source.egg")), "[%s] unlocked detail shows the name and the egg source" % locale)
+	dex.open_detail("onix", false)
+	await _frames()
+	var onix_text := _texts(dex.detail)
+	_check(onix_text.contains(Loc.t("pokedex.detail.source.egg")) and not onix_text.contains(Loc.t("progress.npc.hiker")), "[%s] v6: unlock source never names a stage / NPC" % locale)
 	dex.open_detail("abra", false)
 	await _frames()
 	var unseen_text := _texts(dex.detail)
-	_check(not unseen_text.contains(Loc.pokemon_name("abra")) and not unseen_text.contains(Loc.t("progress.npc.psychic")), "[%s] v5: unseen detail hides name; unlock source is no longer a stage" % locale)
+	_check(not unseen_text.contains(Loc.pokemon_name("abra")) and not unseen_text.contains(Loc.t("progress.npc.psychic")), "[%s] unseen detail hides name" % locale)
 	_check_layout(dex.detail, "[%s] dex detail (unseen)" % locale, true)
 	dex.close_detail()
 	(_find(dex, "Back") as Button).pressed.emit()
@@ -263,8 +386,8 @@ func _test_hub(locale: String) -> void:
 		if (picker.entry_buttons[fam] as Button).disabled:
 			locked += 1
 	_check(locked == 40, "[%s] 40 locked lines disabled (%d)" % [locale, locked])
-	_check(not (picker.entry_buttons["onix"] as Button).text.contains(Loc.t("progress.npc.hiker")), "[%s] v5: locked entry no longer names a stage" % locale)
-	_check((picker.entry_buttons["onix"] as Button).text.contains(Loc.pokemon_name("onix")) and not (picker.entry_buttons["abra"] as Button).text.contains(Loc.pokemon_name("abra")) and (picker.entry_buttons["abra"] as Button).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] S-h: team picker hides unseen locked lines (seen Onix named, unseen Abra ???)" % locale)
+	_check((picker.entry_buttons["onix"] as Button).text == Loc.t("pokedex.team.entry_locked", {"dex": "095", "name": Loc.pokemon_name("onix")}), "[%s] locked entry says it hatches from an egg, no stage (%s)" % [locale, (picker.entry_buttons["onix"] as Button).text])
+	_check(not (picker.entry_buttons["abra"] as Button).text.contains(Loc.pokemon_name("abra")) and (picker.entry_buttons["abra"] as Button).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] team picker hides unseen locked lines" % locale)
 	var before: Array = picker.selected.duplicate()
 	picker._select_species("onix")
 	_check(picker.selected == before, "[%s] locked line cannot be selected" % locale)
@@ -274,16 +397,19 @@ func _test_hub(locale: String) -> void:
 	await _frames()
 	_check(svc.get_team()[2] == "caterpie" and hub.page == null, "[%s] team saved and picker closed (%s)" % [locale, svc.get_team()])
 
-	# 奖励展示（写入成功后）：印记 +1
-	_win(svc, "stage_02")
+	# 奖励展示（写入成功后）：AI 挑战胜利（困难）：孵蛋印记 +1，当前 2/3
+	_play(svc, "hard")
 	hub._show_pending_rewards()
 	await _frames()
-	_check(hub.dialog != null and hub.dialog.kind == "rewards", "[%s] reward dialog shown after a saved clear" % locale)
-	_check(_texts(hub.dialog).contains(Loc.t("progress.reward.mark_line", {"name": svc.content.stage_name("stage_02")})) and _texts(hub.dialog).contains(Loc.t("progress.reward.marks_now", {"marks": 2})), "[%s] reward dialog shows the egg mark and 2/3" % locale)
+	_check(hub.dialog != null and hub.dialog.kind == "rewards", "[%s] reward dialog shown after a saved win" % locale)
+	var rtext := _texts(hub.dialog)
+	var line := Loc.t("progress.reward.mark_line", {"name": Loc.t("progress.reward.pve_name", {"difficulty": Loc.t("progress.difficulty.hard")})})
+	_check(rtext.contains(line) and rtext.contains(Loc.t("progress.reward.marks_now", {"marks": 2})) and rtext.contains(Loc.t("progress.reward.hint_marks", {"left": 1})), "[%s] reward dialog: win line, 2/3, win 1 more (%s)" % [locale, rtext])
 	_check_layout(hub.dialog, "[%s] reward dialog" % locale, true)
 	(_find(hub.dialog, "Close") as Button).pressed.emit()
 	await _frames()
 	_check(hub.dialog == null, "[%s] reward dialog closes" % locale)
+	_check(hub.slot_chips[1].text == Loc.t("progress.difficulty.hard") and hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 2}), "[%s] hub shows 2/3 with easy + hard counted" % locale)
 
 	# 导出
 	hub.open_export()
@@ -338,14 +464,14 @@ func _test_hub(locale: String) -> void:
 	_check(hub.notice_panel.visible and hub.notice_label.text.contains(Loc.t("progress.save.failed")) and hub.notice_label.text.contains(Loc.t("progress.save.error.quota_exceeded")), "[%s] hub shows 'progress could not be saved'" % locale)
 	_check(hub.retry_button.visible, "[%s] retry offered" % locale)
 	_check_layout(hub, "[%s] hub with save-failed notice" % locale, true)
+	_check_diff_visible(hub, "[%s] hub with save-failed notice" % locale)
 	mem.fail_writes = ""
 	hub.retry_button.pressed.emit()
 	await _frames()
 	_check(not hub.notice_panel.visible, "[%s] notice cleared after successful retry" % locale)
 	# 加载提示（损坏回退）
 	mem.data["creature_arena.save.v1"] = "broken"
-	var svc2 = ProgressService.new(mem, null, Callable(), _next_id)
-	svc2.load_progress()
+	var svc2 = _service(mem)
 	var hub2 = SoloHub.new()
 	hub2.setup(svc2, null, FormIcons.new())
 	root.add_child(hub2)
@@ -356,9 +482,8 @@ func _test_hub(locale: String) -> void:
 	_check(not hub2.notice_panel.visible, "[%s] notice dismissed" % locale)
 	# N4：存档来自更新版本 → 只读，导出按钮禁用，不提供重试
 	var mem3 = Backends.MemoryBackend.new()
-	mem3.data["creature_arena.save.v1"] = JSON.stringify({"format": "creature-arena-save", "schema_version": 3, "player_id": "ab".repeat(16), "revision": 3})
-	var svc3 = ProgressService.new(mem3, null, Callable(), _next_id)
-	svc3.load_progress()
+	mem3.data["creature_arena.save.v1"] = JSON.stringify({"format": "creature-arena-save", "schema_version": 99, "player_id": "ab".repeat(16), "revision": 3})
+	var svc3 = _service(mem3)
 	var hub3 = SoloHub.new()
 	hub3.setup(svc3, null, FormIcons.new())
 	root.add_child(hub3)
@@ -367,41 +492,243 @@ func _test_hub(locale: String) -> void:
 	hub3.open_export()
 	_check(hub3.dialog == null, "[%s] N4: export dialog not opened" % locale)
 	hub3.queue_free()
-	# 单写者：另一页面持有写锁 → 本页只读；另一页关闭后自动恢复
+	# 单写者：另一页面持有写锁 → 本页只读（三档禁用并说明）；另一页关闭后自动恢复
 	var lock := SwitchLock.new()
 	var mem4 = Backends.MemoryBackend.new()
-	var writer_svc = ProgressService.new(mem4, null, Callable(), _next_id)
-	writer_svc.load_progress()
-	_win(writer_svc, "stage_01")
-	var svc4 = ProgressService.new(mem4, null, Callable(), _next_id, lock)
-	svc4.load_progress()
+	var writer_svc = _service(mem4)
+	_play(writer_svc, "normal")
+	var svc4 = _service(mem4, lock)
 	var hub4 = SoloHub.new()
 	hub4.setup(svc4, null, FormIcons.new())
+	var started4: Array = []
+	hub4.battle_ready.connect(func(b: Dictionary) -> void: started4.append(b))
 	root.add_child(hub4)
 	await _frames()
-	var stages_btn: Button = hub4.entries["Stages"]["button"]
-	_check(stages_btn.disabled and hub4.import_button.disabled and not hub4.export_button.disabled and not (hub4.entries["Practice"]["button"] as Button).disabled, "[%s] read-only tab: stages / import disabled, practice / export enabled" % locale)
-	_check(hub4.notice_label.text.contains(Loc.t("progress.notice.other_tab_active")) and (hub4.entries["Stages"]["hint"] as Label).text == Loc.t("progress.hub.stages_readonly"), "[%s] read-only tab explains why" % locale)
+	var easy_btn: Button = hub4.diff_buttons["easy"]["button"]
+	_check(easy_btn.disabled and (hub4.diff_buttons["hard"]["button"] as Button).disabled and hub4.import_button.disabled and not hub4.export_button.disabled and not (hub4.entries["Practice"]["button"] as Button).disabled, "[%s] read-only tab: difficulties / import disabled, practice / export enabled" % locale)
+	_check(hub4.notice_label.text.contains(Loc.t("progress.notice.other_tab_active")) and (hub4.diff_buttons["easy"]["hint"] as Label).text == Loc.t("progress.hub.pve_readonly"), "[%s] read-only tab explains why" % locale)
 	_check_layout(hub4, "[%s] read-only hub" % locale, true)
-	hub4.show_stages()
-	_check(hub4.page == null, "[%s] read-only tab cannot open stage list" % locale)
+	hub4.choose_difficulty("easy")
+	_check(hub4.page == null and svc4.active_run().is_empty(), "[%s] read-only tab cannot start a battle" % locale)
 	lock.current = "writer"
 	await _frames(3)
-	_check(not stages_btn.disabled and not hub4.import_button.disabled and not hub4.notice_label.text.contains(Loc.t("progress.notice.other_tab_active")) and svc4.is_stage_cleared("stage_01"), "[%s] takeover: hub re-enables stages after reloading" % locale)
-	# 每日挑战入口停在列表顶部的每日挑战区；关卡入口滚到下一个可挑战关卡
-	hub4.show_daily()
-	await _frames(4)
-	var daily_page: Control = hub4.page
-	_check(daily_page != null and str(daily_page.focus) == "daily" and int(daily_page.scroll.scroll_vertical) == 0, "[%s] daily entry opens at the daily section" % locale)
-	hub4._close_page()
-	hub4.show_stages()
-	await _frames(4)
-	var stage_page: Control = hub4.page
-	_check(stage_page != null and str(stage_page.focus) == "next", "[%s] stages entry focuses the next stage" % locale)
-	hub4._close_page()
+	_check(not easy_btn.disabled and not hub4.import_button.disabled and not hub4.notice_label.text.contains(Loc.t("progress.notice.other_tab_active")) and hub4.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 1}), "[%s] takeover: hub re-enables difficulties after reloading (%s)" % [locale, hub4.egg_progress_label.text])
 	hub4.queue_free()
 	hub.queue_free()
 	hub2.queue_free()
+	await _frames()
+
+
+# 三档难度按钮：不在滚动区内，完整位于 720×1280 屏幕内（一屏可见，无需滚动）
+func _check_diff_visible(hub: Control, where: String) -> void:
+	var ok := true
+	var info: Array = []
+	for d in ["easy", "normal", "hard"]:
+		var b: Button = hub.diff_buttons[d]["button"]
+		var r := b.get_global_rect()
+		info.append("%s y[%d,%d]" % [d, int(r.position.y), int(r.end.y)])
+		if not b.is_visible_in_tree() or _inside_scroll(b) or r.position.y < 0.0 or r.end.y > VIEW.y or r.size.y < 80.0:
+			ok = false
+	_check(ok, "%s: three difficulty buttons visible without scrolling (%s)" % [where, info])
+
+
+# 点难度 → 预览 → 返回保留 →"继续上一场"→ 开战；切换难度确认；放弃；契约回退信号 start_pve
+func _test_pve_flow(locale: String) -> void:
+	var mem = Backends.MemoryBackend.new()
+	var svc = _service(mem)
+	var hub = SoloHub.new()
+	hub.setup(svc, null, FormIcons.new())
+	var ready: Array = []
+	var pve: Array = []
+	hub.battle_ready.connect(func(b: Dictionary) -> void: ready.append(b))
+	hub.start_pve.connect(func(d: String) -> void: pve.append(d))
+	root.add_child(hub)
+	await _frames()
+	(hub.diff_buttons["normal"]["button"] as Button).pressed.emit()
+	await _frames()
+	var prev: Control = hub.page
+	var run: Dictionary = svc.active_run()
+	_check(prev != null and prev.name == "PvePreview" and not hub.home.visible, "[%s] difficulty opens the opponent preview" % locale)
+	_check(str(run.get("difficulty", "")) == "normal" and str(prev.begin.get("run_id", "")) == str(run.get("run_id", "-")), "[%s] begin_pve wrote the active run before the preview" % locale)
+	var enc: Dictionary = prev.encounter()
+	var team: Array = prev.enemy_team()
+	var first_seed: int = int(prev.begin["seed"])
+	_check(team.size() == 3 and prev.team_names.size() == 3 and prev.team_icons.size() == 3, "[%s] preview shows the 3 enemy members" % locale)
+	_check(prev.npc_label.text == Loc.t(str(enc["npc_name_key"])) and prev.npc_label.text != "", "[%s] preview shows the NPC name (%s)" % [locale, prev.npc_label.text])
+	var want_power: int = int(enc["power"]) if int(enc.get("power", 0)) > 0 else SoloHub.difficulty_power("normal")
+	_check(prev.difficulty_label.text == Loc.t("progress.preview.difficulty", {"difficulty": Loc.t("progress.difficulty.normal"), "power": want_power, "quality": 1}), "[%s] preview shows difficulty, strength, quality (%s)" % [locale, prev.difficulty_label.text])
+	var terrain: String = str(enc.get("terrain", ""))
+	var want_terrain := Loc.t("progress.preview.terrain", {"terrain": Loc.terrain_name(terrain)}) if terrain != "" and terrain != "neutral" else Loc.t("progress.preview.terrain_none")
+	_check(prev.terrain_label.text == want_terrain, "[%s] preview shows the terrain (%s)" % [locale, prev.terrain_label.text])
+	_check(prev.reward_label.text == Loc.t("progress.preview.reward", {"marks": 0}) and not prev.resumed_label.visible, "[%s] preview shows the reward line" % locale)
+	for i in 3:
+		var fam: String = str(team[i])
+		_check((prev.team_names[i] as Label).text == svc.family_display_name(fam), "[%s] enemy %s name (or ??? when unseen)" % [locale, fam])
+		_check(svc.dex_state(svc.content.stage1_form(fam)) == "unseen" or svc.is_family_known(fam), "[%s] preview records nothing as seen (%s)" % [locale, fam])
+	var seen_before: int = int(svc.dex_counts()["seen"])
+	_check_layout(prev, "[%s] opponent preview" % locale, true)
+	_check(int(svc.dex_counts()["seen"]) == seen_before, "[%s] preview does not change seen counts" % locale)
+	# 返回：active_run 保留，主页对应难度显示"继续上一场"
+	(_find(prev, "Back") as Button).pressed.emit()
+	await _frames()
+	_check(hub.page == null and hub.home.visible and svc.active_run().get("run_id", "") == run["run_id"], "[%s] back keeps the active run" % locale)
+	_check((hub.diff_buttons["normal"]["hint"] as Label).text == Loc.t("progress.hub.diff_resume", {"npc": Loc.t(str(enc["npc_name_key"]))}) and hub.abandon_button.visible and hub.abandon_button.text == Loc.t("progress.hub.abandon", {"difficulty": Loc.t("progress.difficulty.normal")}), "[%s] resume hint + abandon button (%s)" % [locale, (hub.diff_buttons["normal"]["hint"] as Label).text])
+	_check_layout(hub, "[%s] hub with an active run" % locale, true)
+	_check_diff_visible(hub, "[%s] hub with an active run" % locale)
+	# 继续上一场：同一 run_id / 种子 / 敌队
+	(hub.diff_buttons["normal"]["button"] as Button).pressed.emit()
+	await _frames()
+	var prev2: Control = hub.page
+	_check(prev2 != null and bool(prev2.begin.get("resumed", false)) and prev2.resumed_label.visible and str(prev2.begin["run_id"]) == str(run["run_id"]) and int(prev2.begin["seed"]) == first_seed and prev2.enemy_team() == team, "[%s] resume returns the same run, seed and team" % locale)
+	_check(pve.is_empty(), "[%s] start_pve not emitted while battle_ready is connected" % locale)
+	# 开战：发 battle_ready(begin_result) 一次（连点不重复）
+	(_find(prev2, "Fight") as Button).pressed.emit()
+	(_find(prev2, "Fight") as Button).pressed.emit()
+	_check(ready.size() == 1 and str((ready[0] as Dictionary)["run_id"]) == str(run["run_id"]) and bool((ready[0] as Dictionary)["ok"]), "[%s] fight emits battle_ready(begin_result) once" % locale)
+	hub._close_page()
+	await _frames()
+	# 切换到另一难度：先确认放弃上一场
+	(hub.diff_buttons["hard"]["button"] as Button).pressed.emit()
+	await _frames()
+	_check(hub.dialog != null and hub.dialog.kind == "message" and hub.page == null and str(svc.active_run().get("difficulty", "")) == "normal", "[%s] switching difficulty asks first" % locale)
+	_check_layout(hub.dialog, "[%s] switch confirm" % locale, true)
+	(_find(hub.dialog, "Confirm") as Button).pressed.emit()
+	await _frames()
+	_check(hub.page != null and hub.page.name == "PvePreview" and str(svc.active_run().get("difficulty", "")) == "hard" and str(svc.active_run().get("run_id", "")) != str(run["run_id"]), "[%s] confirmed switch starts a new hard run" % locale)
+	_check(int((svc.pve_stats()["normal"] as Dictionary).get("abandons", 0)) == 1, "[%s] the normal run counts as abandoned (%s)" % [locale, svc.pve_stats()])
+	(_find(hub.page, "Back") as Button).pressed.emit()
+	await _frames()
+	# 放弃这一场
+	hub.abandon_button.pressed.emit()
+	await _frames()
+	_check(hub.dialog != null and _texts(hub.dialog).contains(Loc.t("progress.hub.abandon_body")), "[%s] abandon asks for confirmation" % locale)
+	(_find(hub.dialog, "Confirm") as Button).pressed.emit()
+	await _frames()
+	_check(svc.active_run().is_empty() and not hub.abandon_button.visible and (hub.diff_buttons["hard"]["hint"] as Label).text == Loc.t("progress.hub.diff_hint", {"power": SoloHub.difficulty_power("hard"), "quality": 2}), "[%s] abandon clears the active run" % locale)
+	hub.queue_free()
+	# 契约流程：battle_ready 无人连接时，难度按钮直接发 start_pve(difficulty)，由 app_main 处理 begin_pve / 预览
+	var hub2 = SoloHub.new()
+	hub2.setup(svc, null, FormIcons.new())
+	var pve2: Array = []
+	hub2.start_pve.connect(func(d: String) -> void: pve2.append(d))
+	root.add_child(hub2)
+	await _frames()
+	(hub2.diff_buttons["easy"]["button"] as Button).pressed.emit()
+	_check(pve2 == ["easy"] and hub2.page == null and svc.active_run().is_empty(), "[%s] without battle_ready: start_pve(easy) emitted, no begin_pve here" % locale)
+	hub2.queue_free()
+	await _frames()
+
+
+# SoloSession.setup_pve：对手席位、种子、地形、画像、结算横幅、重赛；battle_screen 顶部条
+func _test_session(locale: String) -> void:
+	var mem = Backends.MemoryBackend.new()
+	var svc = _service(mem)
+	var cfg = BattleConfig.load_default()
+	var made: Array = []
+	var factory := func(_c, rng_seed: int):
+		var fs := FakeSim.new()
+		fs.rng_seed = rng_seed
+		made.append(fs)
+		return fs
+	var begin: Dictionary = svc.begin_pve("hard")
+	_check(bool(begin.get("ok", false)), "[%s] begin_pve(hard) ok (%s)" % [locale, begin.get("error", "")])
+	var enc: Dictionary = begin["encounter"]
+	var solo_enc: Dictionary = enc["solo"]
+	var solo = SoloSession.new(cfg, factory)
+	solo.setup_pve(svc, begin)
+	var outcomes: Array = []
+	solo.settled.connect(func(o: Dictionary) -> void: outcomes.append(o))
+	solo.start()
+	var sim: FakeSim = made[0]
+	_check(solo.is_pve() and solo.run_id == str(begin["run_id"]) and sim.rng_seed == int(begin["seed"]), "[%s] session uses the run's seed (%d vs %d)" % [locale, sim.rng_seed, int(begin["seed"])])
+	var spec: Dictionary = solo.match_spec()
+	var seats: Array = spec.get("seats", [])
+	_check(seats.size() == 2 and (seats[1] as Dictionary)["roster"] == solo_enc["team"] and (seats[0] as Dictionary)["roster"] == begin["player_team"], "[%s] match: player team vs encounter.solo.team" % locale)
+	var bonus: Dictionary = solo_enc.get("seat_bonus", {})
+	var want_stage: int = int(bonus.get("start_stage", 1))
+	_check(int((seats[1] as Dictionary).get("start_stage", 1)) == want_stage and ((seats[1] as Dictionary).has("start_stage") == (want_stage > 1)), "[%s] seat bonus start_stage in match.seats[1] (%s)" % [locale, seats[1]])
+	var mult: Dictionary = bonus.get("stat_mult", {}) if bonus.get("stat_mult", {}) is Dictionary else {}
+	var non_default := mult.values().any(func(v) -> bool: return float(v) != 1.0)
+	_check(((seats[1] as Dictionary).get("stat_mult", {}) == mult) if non_default else not (seats[1] as Dictionary).has("stat_mult"), "[%s] seat bonus stat_mult in match.seats[1] only when not default" % locale)
+	_check(not (seats[0] as Dictionary).has("start_stage") and not (seats[0] as Dictionary).has("stat_mult"), "[%s] player seat has no bonus" % locale)
+	# 加成字段与 PveRules.seat_fields 一致（内容方的规范化）
+	var rules_script = load("res://scripts/progress/pve_rules.gd") if ResourceLoader.exists("res://scripts/progress/pve_rules.gd") else null
+	if rules_script != null:
+		var want: Dictionary = rules_script.seat_fields(bonus)
+		var got := {}
+		for k in ["start_stage", "stat_mult"]:
+			if (seats[1] as Dictionary).has(k):
+				got[k] = (seats[1] as Dictionary)[k]
+		_check(got == want, "[%s] seat fields match PveRules.seat_fields (%s vs %s)" % [locale, got, want])
+	_check(sim.calls.has(["set_tactics", "opponent", bool(solo_enc.get("tactics_enabled", true)), solo.resolve_profile(str(solo_enc.get("profile", "default")))]), "[%s] opponent tactics profile applied (%s)" % [locale, sim.calls])
+	var terrain: String = str(enc.get("terrain", ""))
+	var terrain_calls := sim.calls.filter(func(c: Array) -> bool: return c[0] == "set_terrain")
+	if terrain != "" and terrain != "neutral":
+		_check(terrain_calls == [["set_terrain", terrain, "opponent"]], "[%s] opponent opens with the encounter terrain (%s)" % [locale, terrain_calls])
+	else:
+		_check(terrain_calls.is_empty(), "[%s] no opening terrain when the encounter has none" % locale)
+	_check(solo.pve_strip_text() == Loc.t("progress.battle.pve_strip", {"difficulty": Loc.t("progress.difficulty.hard"), "npc": Loc.t(str(enc["npc_name_key"]))}), "[%s] strip text: AI challenge · Hard · NPC (%s)" % [locale, solo.pve_strip_text()])
+	# 战斗屏：顶部条 + 横幅
+	var screen = BattleScreen.new()
+	screen.view_factory = func() -> Node2D: return MockView.new()
+	var hud := MockHud.new()
+	screen.hud_factory = func() -> Control: return hud
+	root.add_child(screen)
+	screen.setup(solo, null)
+	await _frames()
+	_check(screen.coop_strip != null and screen.coop_strip.visible and screen.coop_strip.text == solo.pve_strip_text() and screen.reward_panel == null, "[%s] battle screen shows the AI challenge strip" % locale)
+	# 对局中出场的敌方形态在对战结束时记为已遇见
+	var enemy0: String = str((solo_enc["team"] as Array)[0])
+	sim.queued.append({"type": "unit_spawned", "unit_id": "o1", "creature_id": enemy0})
+	solo.update(0.1)
+	_check(svc.active_run().get("run_id", "") == begin["run_id"], "[%s] mid-battle the run stays active (leave = resume later)" % locale)
+	sim.finish("A")
+	solo.update(0.1)
+	screen._process(0.0)
+	await _frames()
+	_check(svc.is_form_seen(svc.content.stage1_form(enemy0)), "[%s] enemy seen once it appeared in battle" % locale)
+	_check(outcomes.size() == 1 and bool(outcomes[0]["ok"]) and bool(outcomes[0]["won"]) and bool(outcomes[0]["mark_gained"]), "[%s] win settled via settle_pve (%s)" % [locale, outcomes])
+	_check(solo.get_banner() == Loc.t("progress.battle.mark", {"marks": 1, "left": 2}) and hud.banner == solo.get_banner(), "[%s] banner: egg progress 1/3, win 2 more (%s)" % [locale, hud.banner])
+	_check(svc.active_run().is_empty(), "[%s] settled run cleared" % locale)
+	# 重赛：同一难度签发新的一场
+	var old_run: String = solo.run_id
+	solo.rematch()
+	var sim2: FakeSim = made[1]
+	_check(solo.run_id != old_run and solo.run_id == str(svc.active_run().get("run_id", "")) and solo.get_banner() == "", "[%s] rematch begins a new run (%s → %s)" % [locale, old_run, solo.run_id])
+	await _frames()
+	_check(screen.coop_strip.text == solo.pve_strip_text(), "[%s] strip follows the new opponent" % locale)
+	# 失败：不计进度，清空 active_run
+	sim2.finish("B")
+	solo.update(0.1)
+	_check(solo.get_banner() == Loc.t("progress.battle.pve_lost") and svc.active_run().is_empty() and int((svc.pve_stats()["hard"] as Dictionary).get("losses", 0)) == 1 and int(svc.egg_marks()) == 1, "[%s] loss: no progress, run cleared (%s)" % [locale, solo.get_banner()])
+	# 第二、三场胜利 → 第三场得蛋
+	solo.rematch()
+	(made[2] as FakeSim).finish("A")
+	solo.update(0.1)
+	_check(solo.get_banner() == Loc.t("progress.battle.mark", {"marks": 2, "left": 1}), "[%s] banner: egg progress 2/3, win 1 more (%s)" % [locale, solo.get_banner()])
+	solo.rematch()
+	(made[3] as FakeSim).finish("A")
+	solo.update(0.1)
+	var egg: Dictionary = outcomes[-1].get("egg", {})
+	_check(not egg.is_empty() and solo.get_banner() == Loc.t("progress.battle.egg", {"egg": EggUi.egg_label(str(egg["tier"])), "duration": EggUi.duration_text(int(egg["duration_sec"]))}), "[%s] third win banner shows the egg (%s)" % [locale, solo.get_banner()])
+	_check(solo.get_banner().contains(Loc.t("progress.egg.stars." + str(egg.get("tier", "common")))), "[%s] egg banner has tier stars" % locale)
+	# 保存失败：横幅提示去单人中心重试，不报奖励
+	solo.rematch()
+	mem.fail_writes = "quota_exceeded"
+	(made[4] as FakeSim).finish("A")
+	solo.update(0.1)
+	_check(solo.get_banner() == Loc.t("progress.battle.save_failed") and not bool(solo.last_outcome["ok"]) and bool(solo.last_outcome["retryable"]), "[%s] save failure: retry banner, no reward (%s)" % [locale, solo.get_banner()])
+	mem.fail_writes = ""
+	solo.dispose()
+	screen.queue_free()
+	# 真实战斗核心：带席位加成的 match 能构造（未知键不报错）
+	var svc2 = _service(Backends.MemoryBackend.new())
+	var b2: Dictionary = svc2.begin_pve("hard")
+	var solo2 = SoloSession.new(cfg)
+	solo2.setup_pve(svc2, b2)
+	solo2.start()
+	_check(solo2.sim != null and solo2.sim.has_method("advance"), "[%s] real core builds the PvE match" % locale)
+	solo2.dispose()
 	await _frames()
 
 
@@ -437,8 +764,7 @@ func _texts(node: Node) -> String:
 
 
 func _test_lazy_icons(locale: String) -> void:
-	var svc = ProgressService.new(Backends.MemoryBackend.new(), null, Callable(), _next_id)
-	svc.load_progress()
+	var svc = _service(Backends.MemoryBackend.new())
 	var icons = FormIcons.new()
 	var dex = PokedexScreen.new()
 	dex.setup(svc, icons)

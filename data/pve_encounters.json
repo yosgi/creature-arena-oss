@@ -1,0 +1,777 @@
+{
+  "schema_version": 1,
+  "content_version": "2026-10-21",
+  "difficulties": {
+    "easy": {
+      "quality": 0,
+      "power": 1
+    },
+    "normal": {
+      "quality": 1,
+      "power": 3
+    },
+    "hard": {
+      "quality": 2,
+      "power": 5
+    }
+  },
+  "starter_families": [
+    "bulbasaur",
+    "charmander",
+    "squirtle"
+  ],
+  "templates": [
+    {
+      "id": "forest_swarm",
+      "difficulty": "easy",
+      "npc_name_key": "progress.npc.bug_catcher",
+      "team": [
+        "caterpie",
+        "weedle",
+        "oddish"
+      ],
+      "tactics_profile": "default",
+      "tactics_enabled": true,
+      "terrain": "grass",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "caterpie",
+            "weedle",
+            "oddish"
+          ],
+          "profile": "default"
+        },
+        {
+          "roster": [
+            "pidgey",
+            "rattata",
+            "paras"
+          ],
+          "profile": "default"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "meadow_flock",
+      "difficulty": "easy",
+      "npc_name_key": "progress.npc.youngster",
+      "team": [
+        "rattata",
+        "pidgey",
+        "weedle"
+      ],
+      "tactics_profile": "default",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "rattata",
+            "pidgey",
+            "weedle"
+          ],
+          "profile": "default"
+        },
+        {
+          "roster": [
+            "spearow",
+            "meowth",
+            "caterpie"
+          ],
+          "profile": "default"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "park_stroll",
+      "difficulty": "easy",
+      "npc_name_key": "progress.npc.lass",
+      "team": [
+        "jigglypuff",
+        "meowth",
+        "oddish"
+      ],
+      "tactics_profile": "default",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 0
+    },
+    {
+      "id": "bug_net",
+      "difficulty": "easy",
+      "npc_name_key": "progress.npc.bug_catcher",
+      "team": [
+        "caterpie",
+        "venonat",
+        "pidgey"
+      ],
+      "tactics_profile": "default",
+      "tactics_enabled": false,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "caterpie",
+            "venonat",
+            "pidgey"
+          ],
+          "profile": "default"
+        },
+        {
+          "roster": [
+            "weedle",
+            "paras",
+            "rattata"
+          ],
+          "profile": "default"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "lullaby_lane",
+      "difficulty": "easy",
+      "npc_name_key": "progress.npc.lass",
+      "team": [
+        "jigglypuff",
+        "clefairy",
+        "pidgey"
+      ],
+      "tactics_profile": "defensive",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "jigglypuff",
+            "clefairy",
+            "pidgey"
+          ],
+          "profile": "defensive"
+        },
+        {
+          "roster": [
+            "meowth",
+            "oddish",
+            "rattata"
+          ],
+          "profile": "default"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "garden_ambush",
+      "difficulty": "normal",
+      "npc_name_key": "progress.npc.picnicker",
+      "team": [
+        "bellsprout",
+        "oddish",
+        "venonat"
+      ],
+      "tactics_profile": "defensive",
+      "tactics_enabled": true,
+      "terrain": "grass",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "bellsprout",
+            "oddish",
+            "venonat"
+          ],
+          "profile": "defensive"
+        },
+        {
+          "roster": [
+            "paras",
+            "pidgey",
+            "jigglypuff"
+          ],
+          "profile": "default"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "rock_tunnel",
+      "difficulty": "normal",
+      "npc_name_key": "progress.npc.hiker",
+      "team": [
+        "diglett",
+        "geodude",
+        "onix"
+      ],
+      "tactics_profile": "defensive",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "diglett",
+            "geodude",
+            "onix"
+          ],
+          "profile": "defensive"
+        },
+        {
+          "roster": [
+            "sandshrew",
+            "machop",
+            "zubat"
+          ],
+          "profile": "aggressive"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "street_gang",
+      "difficulty": "normal",
+      "npc_name_key": "progress.npc.biker",
+      "team": [
+        "grimer",
+        "ekans",
+        "mankey"
+      ],
+      "tactics_profile": "aggressive",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "grimer",
+            "ekans",
+            "mankey"
+          ],
+          "profile": "aggressive"
+        },
+        {
+          "roster": [
+            "zubat",
+            "machop",
+            "rattata"
+          ],
+          "profile": "tactician"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "ember_trail",
+      "difficulty": "normal",
+      "npc_name_key": "progress.npc.fire_breather",
+      "team": [
+        "growlithe",
+        "ponyta",
+        "doduo"
+      ],
+      "tactics_profile": "aggressive",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "growlithe",
+            "ponyta",
+            "doduo"
+          ],
+          "profile": "aggressive"
+        },
+        {
+          "roster": [
+            "vulpix",
+            "spearow",
+            "sandshrew"
+          ],
+          "profile": "default"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "mind_games",
+      "difficulty": "normal",
+      "npc_name_key": "progress.npc.psychic",
+      "team": [
+        "abra",
+        "slowpoke",
+        "jigglypuff"
+      ],
+      "tactics_profile": "evolver",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "abra",
+            "slowpoke",
+            "jigglypuff"
+          ],
+          "profile": "evolver"
+        },
+        {
+          "roster": [
+            "drowzee",
+            "clefairy",
+            "psyduck"
+          ],
+          "profile": "defensive"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.1,
+          "attack": 1.05,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "psychic_ward",
+      "difficulty": "hard",
+      "npc_name_key": "progress.npc.psychic",
+      "team": [
+        "abra",
+        "drowzee",
+        "slowpoke"
+      ],
+      "tactics_profile": "tactician",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "abra",
+            "drowzee",
+            "slowpoke"
+          ],
+          "profile": "tactician"
+        },
+        {
+          "roster": [
+            "jigglypuff",
+            "clefairy",
+            "psyduck"
+          ],
+          "profile": "defensive"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.15,
+          "attack": 1.1,
+          "defense": 1.1
+        }
+      }
+    },
+    {
+      "id": "rival_rematch",
+      "difficulty": "hard",
+      "npc_name_key": "progress.npc.rival",
+      "team": [
+        "charmander",
+        "gastly",
+        "farfetchd"
+      ],
+      "tactics_profile": "aggressive",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "charmander",
+            "gastly",
+            "farfetchd"
+          ],
+          "profile": "aggressive"
+        },
+        {
+          "roster": [
+            "abra",
+            "pikachu",
+            "doduo"
+          ],
+          "profile": "tactician"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "dojo_rush",
+      "difficulty": "hard",
+      "npc_name_key": "progress.npc.black_belt",
+      "team": [
+        "machop",
+        "mankey",
+        "onix"
+      ],
+      "tactics_profile": "aggressive",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "machop",
+            "mankey",
+            "onix"
+          ],
+          "profile": "aggressive"
+        },
+        {
+          "roster": [
+            "doduo",
+            "geodude",
+            "meowth"
+          ],
+          "profile": "tactician"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.05,
+          "attack": 1.05,
+          "defense": 1.0
+        }
+      }
+    },
+    {
+      "id": "harbor_storm",
+      "difficulty": "hard",
+      "npc_name_key": "progress.npc.sailor",
+      "team": [
+        "shellder",
+        "seel",
+        "machop"
+      ],
+      "tactics_profile": "tactician",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.1,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 0
+    },
+    {
+      "id": "haunted_tower",
+      "difficulty": "hard",
+      "npc_name_key": "pve.npc.channeler",
+      "team": [
+        "gastly",
+        "zubat",
+        "grimer"
+      ],
+      "tactics_profile": "tactician",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.05,
+          "attack": 1.05,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 0
+    },
+    {
+      "id": "ace_patrol",
+      "difficulty": "hard",
+      "npc_name_key": "pve.npc.ace_trainer",
+      "team": [
+        "pikachu",
+        "nidoran-m",
+        "doduo"
+      ],
+      "tactics_profile": "aggressive",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.1,
+          "attack": 1.05,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 0
+    },
+    {
+      "id": "power_plant",
+      "difficulty": "hard",
+      "npc_name_key": "progress.npc.engineer",
+      "team": [
+        "magnemite",
+        "pikachu",
+        "diglett"
+      ],
+      "tactics_profile": "tactician",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 2,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 1,
+      "weight_coop": 0
+    },
+    {
+      "id": "toxic_alley",
+      "difficulty": "hard",
+      "npc_name_key": "progress.npc.biker",
+      "team": [
+        "nidoran-f",
+        "grimer",
+        "diglett"
+      ],
+      "tactics_profile": "tactician",
+      "tactics_enabled": true,
+      "terrain": "",
+      "seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.0,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      },
+      "weight_solo": 0,
+      "weight_coop": 1,
+      "coop": [
+        {
+          "roster": [
+            "nidoran-f",
+            "grimer",
+            "diglett"
+          ],
+          "profile": "tactician"
+        },
+        {
+          "roster": [
+            "nidoran-m",
+            "zubat",
+            "sandshrew"
+          ],
+          "profile": "aggressive"
+        }
+      ],
+      "coop_seat_bonus": {
+        "start_stage": 1,
+        "stat_mult": {
+          "hp": 1.05,
+          "attack": 1.0,
+          "defense": 1.0
+        }
+      }
+    }
+  ]
+}
