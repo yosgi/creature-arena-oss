@@ -1,10 +1,14 @@
 extends Control
 
-# 单人中心：关卡挑战、图鉴、编队、立即练习、存档导出 / 导入、返回主菜单；子页面（关卡列表 / 图鉴 / 编队）在本屏内切换。
+# 单人中心：孵蛋、关卡挑战、每日挑战、图鉴、编队、立即练习、存档导出 / 导入、返回主菜单；
+# 子页面（孵蛋 egg_screens.gd / 关卡列表（顶部含每日挑战）/ 图鉴 / 编队）在本屏内切换。
+# 孵蛋入口显示：孵蛋印记 x/3、孵化中剩余时间、可孵化蛋数、背包蛋数；没有蛋时给出下一个可挑战的关卡（每秒刷新倒计时）。
+# 每日挑战入口显示今日已计 x/3 与距 UTC 换日的剩余时间；未开放时写明开放条件。
 # 对外信号：start_stage(stage_id)、start_practice(team)、back_requested、ui_sound(id)；
 #   settings_imported(settings)：导入存档后带出存档里的设置（app_main 可选择应用）。
 # 用法：hub = SoloHubScreen.new(); hub.setup(progress_service, bridge); add_child(hub)
-#   进入时自动展示：已写入成功但尚未展示的首通奖励（progress.take_unshown_rewards）、存档提示（损坏回退、合并、存储不可用…）。
+#   进入时自动展示：已写入成功但尚未展示的孵蛋奖励（progress.take_unshown_rewards）、存档提示（损坏回退、合并、存储不可用…）、
+#   孵蛋提示（老档规则变化说明 / 孵化器提示，progress.pending_tips → ack_tip，只展示一次）。
 #   结算 / 保存失败时显示"本次进度无法保存"与"重试"（progress.retry_save，同一 battle_id 不会重复发放）。
 # 奖励只来自进度服务的结算结果；本屏没有任何直接发放奖励的入口。
 
@@ -15,6 +19,8 @@ const StageSelectScreen := preload("res://scripts/app/stage_select_screen.gd")
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 const SaveDialogs := preload("res://scripts/app/save_dialogs.gd")
+const EggScreens := preload("res://scripts/app/egg_screens.gd")
+const EggUi := preload("res://scripts/app/egg_ui.gd")
 
 signal start_stage(stage_id: String)
 signal start_practice(team: Array)
@@ -40,6 +46,7 @@ var entries: Dictionary = {}       # name -> {button, title, hint}
 var export_button: Button
 var import_button: Button
 var back_button: Button
+var _tick := 0.0
 
 
 func setup(p_progress, p_bridge = null, p_icons = null) -> void:
@@ -91,10 +98,16 @@ func _ready() -> void:
 		progress.clear_notices()
 		refresh())
 	nrow.add_child(dismiss_button)
-	_entry(col, "Stages", UiStyle.PLAYER_ACCENT, show_stages)
-	_entry(col, "Pokedex", UiStyle.LINK_ACCENT, show_pokedex)
-	_entry(col, "Team", UiStyle.GREEN, show_team)
-	_entry(col, "Practice", UiStyle.RIVAL_ACCENT, func() -> void: start_practice.emit(progress.get_team()))
+	_entry(col, "Eggs", UiStyle.GOLD, show_eggs, 124.0)
+	var row1 := UiStyle.make_hbox(12)
+	col.add_child(row1)
+	_entry(row1, "Stages", UiStyle.PLAYER_ACCENT, show_stages, 124.0, true)
+	_entry(row1, "Daily", UiStyle.GOLD, show_daily, 124.0, true)
+	var row2 := UiStyle.make_hbox(12)
+	col.add_child(row2)
+	_entry(row2, "Team", UiStyle.GREEN, show_team, 124.0, true)
+	_entry(row2, "Pokedex", UiStyle.LINK_ACCENT, show_pokedex, 124.0, true)
+	_entry(col, "Practice", UiStyle.RIVAL_ACCENT, func() -> void: start_practice.emit(progress.get_team()), 100.0)
 	var row := UiStyle.make_hbox(12)
 	col.add_child(row)
 	export_button = UiStyle.make_button("", UiStyle.DIM, 28, 88)
@@ -122,25 +135,32 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if icons != null and icons.pending() > 0:
 		icons.pump()
+	# 孵化倒计时 / 每日换日：主页可见时每秒刷新入口文字
+	_tick += delta
+	if _tick >= 1.0:
+		_tick = 0.0
+		if page == null and title_label != null:
+			_refresh_egg_entries()
 	# 单写者锁：另一页关闭后本页自动接手（服务会重新加载存档并发 changed → refresh）
 	if progress != null and progress.has_method("poll"):
 		progress.poll(delta)
 
 
-func _entry(col: VBoxContainer, id: String, accent: Color, action: Callable) -> void:
-	var b := UiStyle.make_button("", accent, 34, 132.0)
+func _entry(col: BoxContainer, id: String, accent: Color, action: Callable, height: float = 132.0, half: bool = false) -> void:
+	var b := UiStyle.make_button("", accent, 34, height)
 	b.name = id
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(center)
 	var v := UiStyle.make_vbox(6)
 	center.add_child(v)
-	var t := UiStyle.make_label("", 36, UiStyle.WHITE)
+	var t := UiStyle.make_label("", 32 if half else 36, UiStyle.WHITE)
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(t)
-	var h := UiStyle.make_label("", 24, accent)
-	h.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 60.0, 0)
+	var h := UiStyle.make_label("", 22 if half else 24, accent)
+	h.custom_minimum_size = Vector2((UiStyle.CONTENT_WIDTH - 12.0) * 0.5 - 30.0 if half else UiStyle.CONTENT_WIDTH - 60.0, 0)
 	v.add_child(h)
 	b.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
@@ -165,6 +185,7 @@ func refresh() -> void:
 	_set_entry("Pokedex", Loc.t("progress.hub.dex"), Loc.t("progress.hub.dex_hint", {"unlocked": int(counts["unlocked"]), "seen": int(counts["seen"]), "total": content.forms.size()}))
 	_set_entry("Team", Loc.t("progress.hub.team"), Loc.t("progress.hub.team_hint", {"names": content.family_list_text(progress.get_team())}))
 	_set_entry("Practice", Loc.t("progress.hub.practice"), Loc.t("progress.hub.practice_hint"))
+	_refresh_egg_entries()
 	export_button.text = Loc.t("progress.hub.export")
 	# 存档来自更新版本（只读）时内存里只是占位新档，不允许导出
 	export_button.disabled = not progress.can_export()
@@ -187,6 +208,35 @@ func _set_entry(id: String, title: String, hint: String) -> void:
 	var e: Dictionary = entries[id]
 	(e["title"] as Label).text = title
 	(e["hint"] as Label).text = hint
+
+
+# 孵蛋入口：印记 x/3 · 孵化中剩余 / 可孵化 / 背包；没有蛋时给出下一关。每日入口：今日已计 x/3 · 距换日
+func _refresh_egg_entries() -> void:
+	var sum: Dictionary = progress.egg_summary()
+	var parts: Array[String] = [Loc.t("progress.hub.eggs_marks", {"marks": int(sum["marks"])})]
+	var inc: Dictionary = sum["incubating"]
+	if int(sum["ready"]) > 0:
+		parts.append(Loc.t("progress.hub.eggs_ready", {"count": int(sum["ready"])}))
+	elif not inc.is_empty():
+		parts.append(Loc.t("progress.hub.eggs_incubating", {"time": EggUi.duration_text(int(inc["remaining_sec"]))}))
+	if int(sum["queued"]) > 0:
+		parts.append(Loc.t("progress.hub.eggs_bag", {"count": int(sum["queued"])}))
+	if inc.is_empty() and int(sum["queued"]) == 0:
+		parts.append(Loc.t("progress.hub.eggs_none"))
+		var next: Dictionary = progress.next_challenge()
+		parts.append(Loc.t("progress.hub.eggs_next", {"name": str(next["name"])}) if not next.is_empty() else Loc.t("progress.hub.eggs_all_done"))
+	_set_entry("Eggs", Loc.t("progress.hub.eggs"), Loc.t("progress.hub.sep").join(parts))
+	var daily_hint := ""
+	if progress.daily_unlocked():
+		var done := 0
+		for ch in progress.daily_challenges():
+			if bool((ch as Dictionary)["claimed"]):
+				done += 1
+		daily_hint = Loc.t("progress.hub.daily_hint", {"done": done, "left": EggUi.duration_text(int(progress.daily_reset_unix()) - int(progress.now_floor()))})
+	else:
+		daily_hint = Loc.t("progress.hub.daily_locked", {"stage": progress.content.stage_name(str(progress.content.daily_unlock_stage))})
+	_set_entry("Daily", Loc.t("progress.hub.daily"), daily_hint)
+	(entries["Daily"]["button"] as Button).disabled = not progress.can_play_stages() or not progress.daily_unlocked()
 
 
 func _next_stage_hint() -> String:
@@ -231,9 +281,26 @@ func retry_save() -> void:
 func _show_pending_rewards() -> void:
 	var rewards: Array = progress.take_unshown_rewards()
 	if rewards.is_empty():
+		_show_pending_tip()
 		return
 	var dlg := _open_dialog()
 	dlg.show_rewards(progress, icons, rewards)
+	dlg.eggs_requested.connect(show_eggs)
+	dlg.closed.connect(_show_pending_tip.call_deferred)
+
+
+# 孵蛋提示（规则变化 / 孵化器）：一次一个，玩家点"知道了"后记入存档，不再出现
+func _show_pending_tip() -> void:
+	if not is_inside_tree() or (dialog != null and is_instance_valid(dialog) and not dialog.is_queued_for_deletion()):
+		return
+	var tips: Array = progress.pending_tips()
+	if tips.is_empty():
+		return
+	var dlg := _open_dialog()
+	dlg.show_tip(str(tips[0]))
+	dlg.tip_acknowledged.connect(func(tip_id: String) -> void:
+		progress.ack_tip(tip_id)
+		_show_pending_tip.call_deferred())
 
 
 # ---------------------------------------------------------------- 子页面
@@ -257,16 +324,35 @@ func _close_page() -> void:
 	refresh()
 
 
-func show_stages() -> void:
+func show_stages(focus: String = "next") -> void:
 	if not progress.can_play_stages():
 		return
 	var s: Control = StageSelectScreen.new()
 	s.name = "StageSelect"
-	s.setup(progress, icons)
+	s.setup(progress, icons, focus)
 	s.start_stage.connect(func(sid: String) -> void: start_stage.emit(sid))
 	s.back_requested.connect(_close_page)
 	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
 	_open_page(s)
+
+
+func show_eggs() -> void:
+	var s: Control = EggScreens.new()
+	s.setup(progress, icons)
+	s.back_requested.connect(_close_page)
+	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
+	s.team_requested.connect(show_team)
+	s.dex_requested.connect(func(form_id: String) -> void:
+		show_pokedex()
+		if page != null and page.has_method("open_detail"):
+			page.call("open_detail", form_id, false))
+	s.start_stage.connect(func(sid: String) -> void: start_stage.emit(sid))
+	_open_page(s)
+
+
+# 每日挑战：关卡列表顶部即每日挑战区（start_stage("daily:<UTC 日期>:<slot>")）
+func show_daily() -> void:
+	show_stages("daily")
 
 
 func show_pokedex() -> void:

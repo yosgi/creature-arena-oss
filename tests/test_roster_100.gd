@@ -57,13 +57,51 @@ func _initialize() -> void:
 				_check(not config.move(move_id).is_empty(), "%s stage %d move %s" % [family, stage, move_id])
 			_check(not config.move(unit.signature_move_id).is_empty(), "%s stage %d signature" % [family, stage])
 			_check(not config.move(unit.partner_skill_id).is_empty(), "%s stage %d partner skill" % [family, stage])
+	# 原作招式库合并后，蛹类的「变硬」为 canon_harden（未合并时回退到模板 roster_harden）
+	var canon_merged: bool = not config.move("canon_tackle").is_empty()
+	var harden_id: String = "canon_harden" if canon_merged else "roster_harden"
 	var weedle := BattleUnit.new()
 	weedle.setup("weedle_test", "player", 0, "weedle", config.creature("weedle"))
 	_check(weedle.role == "melee", "Weedle enters as melee")
 	weedle.apply_stage(config.creature("weedle"), 2)
-	_check(weedle.role == "tank" and weedle.move_ids.has("roster_harden"), "Kakuna becomes defensive tank")
+	_check(weedle.role == "tank" and weedle.move_ids.has(harden_id), "Kakuna becomes defensive tank")
 	weedle.apply_stage(config.creature("weedle"), 3)
-	_check(weedle.role == "melee" and not weedle.move_ids.has("roster_harden"), "Beedrill becomes melee attacker")
+	_check(weedle.role == "melee" and not weedle.move_ids.has(harden_id), "Beedrill becomes melee attacker")
+	# 合法招式只有近战 / 变化的形态改为近战职业（绿毛虫、烈雀线），保证 AI 能贴身出手
+	var caterpie := BattleUnit.new()
+	caterpie.setup("caterpie_test", "player", 0, "caterpie", config.creature("caterpie"))
+	_check(caterpie.role == "melee", "Caterpie enters as melee (only contact moves are legal)")
+	var spearow := BattleUnit.new()
+	spearow.setup("spearow_test", "player", 0, "spearow", config.creature("spearow"))
+	_check(spearow.role == "melee", "Spearow is melee")
+	spearow.apply_stage(config.creature("spearow"), 2)
+	_check(spearow.role == "melee", "Fearow is melee")
+	# 每条 roster 进化线：合并后各阶段配招等于 moves_canon.json 的 learnset，且每次进化都有变化
+	if canon_merged:
+		var canon_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
+		var learnsets: Dictionary = (canon_v as Dictionary).get("learnsets", {}) if canon_v is Dictionary else {}
+		for family: String in (catalog as Dictionary).get("creatures", {}):
+			_check(learnsets.has(family), "%s has canon learnset" % family)
+			if not learnsets.has(family):
+				continue
+			var cu := BattleUnit.new()
+			var cc: Dictionary = config.creature(family)
+			cu.setup("canon_" + family, "player", 0, family, cc)
+			var prev_sig := ""
+			for stage in range(1, cu.max_evolution_stage + 1):
+				var entry: Dictionary = (learnsets[family] as Dictionary).get(str(stage), {})
+				cu.apply_stage(cc, stage)
+				var got: Array = []
+				for mid: String in cu.move_ids:
+					got.append(mid)
+				_check(got == entry.get("moves", []), "%s stage %d uses canon learnset moves" % [family, stage])
+				_check(cu.signature_move_id == str(entry.get("signature", "")) and cu.partner_skill_id == str(entry.get("partner_skill", "")), "%s stage %d canon signature / partner" % [family, stage])
+				var sig_now := "%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id]
+				if stage > 1:
+					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout" % [family, stage])
+				prev_sig = sig_now
+	else:
+		print("test_roster_100: moves_canon.json 未合并，跳过原作配招检查")
 	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每个形态都进图鉴且阶段 1 形态 id 即进化线 id
 	var idx = ContentIndex.load_default()
 	_check(idx.validate().is_empty(), "npc stages validate: %s" % [idx.validate()])

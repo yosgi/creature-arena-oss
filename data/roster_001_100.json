@@ -1214,7 +1214,7 @@
       "defense": 9,
       "speed": 70,
       "radius": 18,
-      "preferred_range": 150,
+      "preferred_range": 72,
       "moves": [
         "quick_attack",
         "roster_bug_bolt"
@@ -1222,7 +1222,7 @@
       "sprite_dir": "res://assets/pokemon/caterpie",
       "placeholder_color": "9fc46b",
       "signature": "roster_bug_ultimate",
-      "role": "ranged",
+      "role": "melee",
       "partner_skill": "roster_volley",
       "evolution": {
         "max_stage": 3,
@@ -1235,8 +1235,8 @@
             "speed_mult": 1.0,
             "move_overrides": {},
             "name_key": "pokemon.caterpie.stage1",
-            "role": "ranged",
-            "preferred_range": 150
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -1457,7 +1457,7 @@
       "defense": 9,
       "speed": 82,
       "radius": 18,
-      "preferred_range": 150,
+      "preferred_range": 72,
       "moves": [
         "quick_attack",
         "roster_normal_bolt"
@@ -1465,7 +1465,7 @@
       "sprite_dir": "res://assets/pokemon/spearow",
       "placeholder_color": "d3c5a4",
       "signature": "roster_normal_ultimate",
-      "role": "ranged",
+      "role": "melee",
       "partner_skill": "roster_volley",
       "evolution": {
         "max_stage": 2,
@@ -1478,8 +1478,8 @@
             "speed_mult": 1.0,
             "move_overrides": {},
             "name_key": "pokemon.spearow.stage1",
-            "role": "ranged",
-            "preferred_range": 150
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -1490,8 +1490,8 @@
             "move_overrides": {},
             "name_key": "pokemon.spearow.stage2",
             "sprite_dir": "res://assets/pokemon/fearow",
-            "role": "ranged",
-            "preferred_range": 150
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }

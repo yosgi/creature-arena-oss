@@ -77,6 +77,50 @@ static func with_rosters(match: Dictionary) -> Dictionary:
 	return out
 
 
+# coop_story 的 2v2 match（docs/v5_contract.md 1.8 节）：核心提供 BattleSim.coop_match(stage_def, team_a1, team_a2)
+# 时交给它构造（静态或实例方法均可，动态调用以免旧核心解析失败）。返回值可以是 match 本身，或
+# {match, profiles, tactics, issues}（取其中的 match；战术画像仍由服务端按 server/coop_catalog.gd 校验后的关卡画像设置）。
+# 结果不是含 a1 / a2 / b1 / b2 四个席位的 2v2 match（如关卡缺 coop_enemy_teams）时，用服务端自行构造的 fallback
+#（两个 AI 各用完整的单人关卡阵容），不让核心回落到通用的 room_rosters。
+static func coop_match(stage_def: Dictionary, team_a1: Array, team_a2: Array, fallback: Dictionary) -> Dictionary:
+	var info := _method_info("coop_match")
+	if info.is_empty():
+		return fallback
+	var built: Variant = null
+	var script: Variant = BattleSim
+	if int(info.get("flags", 0)) & METHOD_FLAG_STATIC:
+		built = script.coop_match(stage_def, team_a1, team_a2)
+	else:
+		var probe = script.new(_get_config(), 1)
+		built = probe.coop_match(stage_def, team_a1, team_a2)
+	if built is Dictionary and (built as Dictionary).get("match", null) is Dictionary:
+		built = (built as Dictionary)["match"]
+	if _is_coop_match(built):
+		return built
+	return fallback
+
+
+static func _is_coop_match(v: Variant) -> bool:
+	if not v is Dictionary:
+		return false
+	var d: Dictionary = v
+	if str(d.get("mode", "")) != "2v2" or not d.get("seats", null) is Array:
+		return false
+	var found := {}
+	for s in d["seats"]:
+		if s is Dictionary:
+			found[str((s as Dictionary).get("side", ""))] = true
+	return found.has("a1") and found.has("a2") and found.has("b1") and found.has("b2")
+
+
+static func _method_info(method_name: String) -> Dictionary:
+	for m in (BattleSim as Script).get_script_method_list():
+		var d: Dictionary = m
+		if str(d.get("name", "")) == method_name:
+			return d
+	return {}
+
+
 # 返回缺失的方法名；空数组表示核心满足服务端所需接口
 static func missing_methods(sim) -> Array[String]:
 	var missing: Array[String] = []

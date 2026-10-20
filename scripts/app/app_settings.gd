@@ -26,13 +26,20 @@ const RESUME_MAX_RECORDS := 8
 
 const MODE_1V1 := "1v1"
 const MODE_2V2 := "2v2"
-const MODES: Array[String] = ["1v1", "2v2"]
+# 协议 v4：双人合作剧情（两名真人 s0→a1、s1→a2 同在 A 队；B 队 b1 / b2 为服务端 AI 伪席位，不占邀请位）
+const MODE_COOP := "coop_story"
+const MODES: Array[String] = ["1v1", "2v2", "coop_story"]
+# 合作模式需要的最低房间协议版本（docs/v5_contract.md 第 5 节）
+const COOP_MIN_PROTOCOL := 4
+# 合作队伍大小（3 个阶段 1 family_id）
+const COOP_TEAM_SIZE := 3
 # 协议 v3 席位：s0 为房主，按加入顺序依次填空位；host / guest 为 v1/v2 旧席位名，仍可解析
 const SEAT_IDS: Array[String] = ["s0", "s1", "s2", "s3"]
 const LEGACY_SEATS: Array[String] = ["host", "guest"]
 const SEAT_MAP := {
 	"1v1": {"s0": ["player", "A"], "s1": ["opponent", "B"]},
 	"2v2": {"s0": ["a1", "A"], "s1": ["b1", "B"], "s2": ["a2", "A"], "s3": ["b2", "B"]},
+	"coop_story": {"s0": ["a1", "A"], "s1": ["a2", "A"]},
 	"legacy": {"host": ["player", "A"], "guest": ["opponent", "B"]},
 }
 
@@ -147,8 +154,55 @@ static func normalize_mode(mode: String) -> String:
 	return mode if MODES.has(mode) else MODE_1V1
 
 
+# 真人席位数（合作模式的 AI 席位不计入）
 static func seat_count(mode: String) -> int:
 	return 4 if mode == MODE_2V2 else 2
+
+
+static func is_coop(mode: String) -> bool:
+	return mode == MODE_COOP
+
+
+# 队伍模式（2v2 PvP 与合作剧情都用四 side 的 2v2 match）
+static func is_team_mode(mode: String) -> bool:
+	return mode == MODE_2V2 or mode == MODE_COOP
+
+
+# 队伍字母：只接受 "A" / "B"（RoomState 的 seats.*.team；畸形值视为 ""）
+static func team_letter(v: Variant) -> String:
+	var t := str_of(v)
+	return t if t == "A" or t == "B" else ""
+
+
+# 合作队伍（3 个不同的非空 family_id 字符串）；不合法返回 []
+static func normalize_coop_team(v: Variant) -> Array:
+	if not v is Array:
+		return []
+	var out: Array = []
+	for item in v as Array:
+		var id := str_of(item).strip_edges()
+		if id == "" or id.length() > 64 or out.has(id):
+			return []
+		out.append(id)
+	return out if out.size() == COOP_TEAM_SIZE else []
+
+
+# 合作领取凭据（claim_token）只接受短的 [0-9A-Za-z_-] 串；否则 ""。凭据只交给进度服务暂存，
+# 不进 URL / 日志 / sessionStorage / 恢复票据记录。
+static func claim_token_of(v: Variant) -> String:
+	var t := str_of(v)
+	if t.length() < 16 or t.length() > 128:
+		return ""
+	for i in t.length():
+		var c := t[i]
+		if not ((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c == "_" or c == "-"):
+			return ""
+	return t
+
+
+# Unix 秒 → UTC ISO 字符串（带 Z）；存储 / 记录一律 UTC
+static func utc_iso(unix: float) -> String:
+	return Time.get_datetime_string_from_unix_time(int(unix)) + "Z"
 
 
 static func is_valid_seat(seat: String) -> bool:

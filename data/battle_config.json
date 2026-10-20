@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 5,
   "sim": {
     "tick_rate": 30,
     "match_time_limit": 180.0,
@@ -62,6 +62,49 @@
   "damage": {
     "variance": 0.1,
     "min": 1
+  },
+  "combat": {
+    "crit": {
+      "base_rate": 0.0625,
+      "mult": 1.5,
+      "max_stage": 3,
+      "stage_rates": [
+        0.0625,
+        0.125,
+        0.5,
+        1.0
+      ]
+    },
+    "stat_stage_step": {
+      "attack": 0.5,
+      "defense": 0.5,
+      "speed": 0.2
+    },
+    "stat_stage_max": 6,
+    "control_max_duration": 4.0,
+    "control_immune_seconds": 3.0,
+    "status_default_duration": 6.0
+  },
+  "body_scale": {
+    "description": "Default per-stage visual_scale / radius_mult by evolution line length; stage entries may override",
+    "stage_defaults": {
+      "1": [
+        1.0
+      ],
+      "2": [
+        1.0,
+        1.12
+      ],
+      "3": [
+        1.0,
+        1.1,
+        1.2
+      ]
+    }
+  },
+  "canon_merge": {
+    "description": "moves_canon.json learnsets override roster template movesets; set override_handcrafted to also replace the first four hand-tuned creatures",
+    "override_handcrafted": false
   },
   "creatures": {
     "pikachu": {
@@ -684,7 +727,9 @@
         "evolve",
         "partner",
         "signature"
-      ]
+      ],
+      "swap_gain_threshold": 0.2,
+      "swap_min_interval": 6.0
     },
     "aggressive": {
       "description": "Spends balls on partners and signatures early, swaps and shields late",
@@ -699,7 +744,9 @@
         "signature",
         "partner",
         "evolve"
-      ]
+      ],
+      "swap_gain_threshold": 0.3,
+      "swap_min_interval": 8.0
     },
     "defensive": {
       "description": "Keeps a ball for shields, swaps early, prefers tank/support partners",
@@ -714,7 +761,9 @@
         "partner",
         "evolve",
         "signature"
-      ]
+      ],
+      "swap_gain_threshold": 0.15,
+      "swap_min_interval": 5.0
     },
     "evolver": {
       "description": "Evolves first, rotates unevolved reserves in to use evolve cards",
@@ -726,7 +775,9 @@
         "evolve",
         "signature",
         "partner"
-      ]
+      ],
+      "swap_gain_threshold": 0.2,
+      "swap_min_interval": 6.0
     }
   },
   "arena": {
@@ -778,7 +829,7 @@
     },
     "draw": {
       "start_hand": 2,
-      "hand_max": 4,
+      "hand_max": 3,
       "natural_interval": 15.0,
       "on_damage_dealt_per_hp_ratio": 1.4,
       "per_hit_cap": 0.35
@@ -788,9 +839,10 @@
     "swap": {
       "display_name": "SWAP",
       "cost": 1,
-      "weight": 2.0,
       "target": "bench_unit",
-      "enter_delay": 0.6
+      "enter_delay": 0.6,
+      "min_interval": 3.0,
+      "persistent": true
     },
     "shield": {
       "display_name": "SHIELD",
@@ -821,8 +873,12 @@
       "cost": 2,
       "weight": 2.0,
       "target": "bench_unit",
-      "duration": 8.0,
-      "recall_cooldown": 12.0
+      "duration": 5.0,
+      "recall_cooldown": 18.0,
+      "attack_mult": 0.8,
+      "support_mult": 0.8,
+      "draw_progress_mult": 0.5,
+      "field_max_duration": 5.0
     },
     "evolve": {
       "display_name": "EVOLVE",
@@ -931,6 +987,110 @@
     },
     "poisoned": {
       "damage_pct_per_second": 0.01
+    },
+    "attack_up_1": {
+      "stat": "attack",
+      "stage_delta": 1,
+      "duration": 8.0,
+      "max_stacks": 6,
+      "refresh": "add_stack"
+    },
+    "attack_up_2": {
+      "stat": "attack",
+      "stage_delta": 2,
+      "duration": 8.0,
+      "max_stacks": 3,
+      "refresh": "add_stack"
+    },
+    "defense_up_1": {
+      "stat": "defense",
+      "stage_delta": 1,
+      "duration": 8.0,
+      "max_stacks": 6,
+      "refresh": "add_stack"
+    },
+    "defense_up_2": {
+      "stat": "defense",
+      "stage_delta": 2,
+      "duration": 8.0,
+      "max_stacks": 3,
+      "refresh": "add_stack"
+    },
+    "speed_up_2": {
+      "stat": "speed",
+      "stage_delta": 2,
+      "duration": 8.0,
+      "max_stacks": 3,
+      "refresh": "add_stack"
+    },
+    "crit_up_2": {
+      "stat": "crit_stage",
+      "stage_delta": 2,
+      "duration": 10.0,
+      "max_stacks": 1,
+      "refresh": "refresh_duration"
+    },
+    "attack_down_1": {
+      "stat": "attack",
+      "stage_delta": -1,
+      "duration": 6.0,
+      "max_stacks": 6,
+      "refresh": "add_stack"
+    },
+    "defense_down_1": {
+      "stat": "defense",
+      "stage_delta": -1,
+      "duration": 6.0,
+      "max_stacks": 6,
+      "refresh": "add_stack"
+    },
+    "speed_down_1": {
+      "stat": "speed",
+      "stage_delta": -1,
+      "duration": 6.0,
+      "max_stacks": 6,
+      "refresh": "add_stack"
+    },
+    "paralysis": {
+      "stat": "speed",
+      "mult": 0.5,
+      "control": "paralysis",
+      "duration": 5.0,
+      "stop_chance": 0.25,
+      "stop_seconds": 0.6,
+      "check_interval": 1.0,
+      "immune_tag": "paralysis",
+      "immune_duration": 4.0
+    },
+    "sleep": {
+      "control": "sleep",
+      "duration": 3.0,
+      "immune_tag": "sleep",
+      "immune_duration": 6.0,
+      "priority": 2
+    },
+    "stun": {
+      "control": "stun",
+      "duration": 0.8,
+      "immune_tag": "stun",
+      "immune_duration": 3.0,
+      "priority": 1
+    },
+    "protect": {
+      "protect": true,
+      "duration": 1.2,
+      "immune_tag": "protect",
+      "immune_duration": 2.5
+    },
+    "toxic": {
+      "dot_pct": 0.006,
+      "duration": 8.0,
+      "max_stacks": 4,
+      "refresh": "add_stack"
+    },
+    "crit_guard": {
+      "crit_immune": true,
+      "duration": 8.0
     }
   },
   "barrels": {

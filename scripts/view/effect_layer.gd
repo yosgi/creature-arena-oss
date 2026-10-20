@@ -1,6 +1,8 @@
 extends Node2D
 
 # 一次性特效层（显示坐标，见 arena_view）：近战粒子贴图、命中/出入场圆环、火花、全场地形波纹，
+# v5 增加按招式组合的基元（spawn_prim：bolt 折线雷击 / arcs 弧形波 / orbit 环绕物 / converge 聚焦 / glyph 符号 / speedlines /
+# afterimage / slash / cracks / lattice 电网 / flash / spiral / starburst / stars / barrier 守住屏障 / crit 暴击冲击），支持 delay；
 # v2 增加绝招结算（圆形落雷 / 直线光束，使用 moves.*.vfx 序列帧放大）、取消碎裂、序列帧单次播放；
 # v3 增加木桶碎片（DEBRIS）、进化光柱（PILLARS）、突进残影（STREAK）、治疗十字（PLUS）、护盾罩（DOME）、齐射扇形（FAN）。
 # 粒子源图是 512×512 静态图，首次使用时缩到 128×128 并缓存，避免无 mipmap 的大比例缩小闪烁。
@@ -11,7 +13,18 @@ const PARTICLE_CACHE_SIZE := 128
 const MAX_EFFECTS := 64
 const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 的横条按"高 = 帧宽"切；更高的图按 64 网格切
 
-enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL }
+enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL,
+	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
+	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT }
+
+# profile 基元名 → Kind（spawn_prim 用；未知名返回 false，不报错）
+const PRIM_KINDS := {
+	"ring": Kind.RING, "sparks": Kind.SPARKS, "flash": Kind.FLASH, "starburst": Kind.STARBURST, "bolt": Kind.BOLT, "arcs": Kind.ARCS,
+	"orbit": Kind.ORBIT, "converge": Kind.CONVERGE, "glyph": Kind.GLYPH, "speedlines": Kind.SPEEDLINES, "afterimage": Kind.AFTERIMAGE,
+	"slash": Kind.SLASH, "cracks": Kind.CRACKS, "lattice": Kind.LATTICE, "spiral": Kind.SPIRAL, "stars": Kind.STARS,
+	"crit_marker": Kind.CRIT, "elemental": Kind.ELEMENTAL, "plus": Kind.PLUS, "dome": Kind.DOME, "barrier": Kind.BARRIER,
+	"pillar": Kind.PILLARS, "streak": Kind.STREAK, "fan": Kind.FAN, "debris": Kind.DEBRIS,
+}
 
 var arena_rect := Rect2(0, 0, 480, 576)
 var pixel := false
@@ -184,6 +197,97 @@ func spawn_fan(pos: Vector2, dir: Vector2, spread_rad: float, count: int, length
 		"n": maxi(1, count), "length": length, "color": color, "life": life, "t": 0.0})
 
 
+# ---------------------------------------------------------------- v5：profile 基元
+
+# 生成一个 profile 基元。pos = 锚点（显示坐标）；to = 方向 / 终点（bolt / arcs / streak / fan 用）；spec 为 vfx_profiles.json 中的字段；
+# k = 整体缩放（体型 / 大招）。未知基元名返回 false（不报错），供配置前后兼容。
+func spawn_prim(p_name: String, pos: Vector2, to: Vector2, color: Color, spec: Dictionary = {}, k: float = 1.0) -> bool:
+	if not PRIM_KINDS.has(p_name):
+		return false
+	var kind: int = int(PRIM_KINDS[p_name])
+	var life: float = float(spec.get("life", _default_life(kind)))
+	var delay: float = float(spec.get("delay", 0.0))
+	var sc: float = float(spec.get("scale", 1.0)) * k
+	match kind:
+		Kind.RING:
+			spawn_ring(pos, float(spec.get("r0", 6.0)) * sc, float(spec.get("r1", 34.0)) * sc, color, float(spec.get("w", 3.0)), life, float(spec.get("squash", 1.0)))
+		Kind.SPARKS:
+			spawn_sparks(pos, color, int(spec.get("n", 8)), float(spec.get("reach", 30.0)) * sc, life)
+		Kind.ELEMENTAL:
+			spawn_elemental_impact(str(spec.get("element", "normal")), pos, color, sc, life)
+		Kind.PLUS:
+			spawn_plus(pos, color, int(spec.get("n", 6)), life)
+		Kind.DOME:
+			spawn_dome(pos, float(spec.get("r", 44.0)) * sc, color, life)
+		Kind.PILLARS:
+			spawn_pillars(pos, color, life)
+		Kind.STREAK:
+			spawn_streak(pos, to, color, life)
+		Kind.FAN:
+			spawn_fan(pos, to - pos, deg_to_rad(float(spec.get("spread", 30.0))), int(spec.get("n", 3)), float(spec.get("len", 60.0)) * sc, color, life)
+		Kind.DEBRIS:
+			_push({"kind": Kind.DEBRIS, "pos": pos, "color": color, "n": _scaled(int(spec.get("n", 10))), "life": life, "t": -delay,
+				"seed": randi() % 997, "style": str(spec.get("style", "wood"))})
+		_:
+			var dir := to - pos
+			_push({"kind": kind, "pos": pos, "to": to, "dir": dir.normalized() if dir.length_squared() > 0.01 else Vector2.UP,
+				"color": color, "life": life, "t": -delay, "s": sc, "seed": randi() % 997,
+				"n": _scaled(int(spec.get("n", _default_n(kind)))), "r": float(spec.get("r", spec.get("r0", 30.0))) * sc,
+				"len": float(spec.get("len", 40.0)) * sc, "w": float(spec.get("w", 4.0)), "spread": deg_to_rad(float(spec.get("spread", 60.0))),
+				"spin": float(spec.get("spin", 6.0)), "shape": str(spec.get("shape", "orb")), "g": str(spec.get("g", "")),
+				"size": float(spec.get("size", 14.0)) * sc, "angle": deg_to_rad(float(spec.get("angle", -40.0))),
+				"turns": float(spec.get("turns", 1.0)), "branches": int(spec.get("branches", 2)), "sky": str(spec.get("from", "")) == "sky",
+				"cross": bool(spec.get("cross", false)), "jaws": bool(spec.get("jaws", false)), "squash": float(spec.get("squash", 1.0))})
+	return true
+
+
+static func _default_life(kind: int) -> float:
+	match kind:
+		Kind.ORBIT, Kind.GLYPH, Kind.STARS:
+			return 0.9
+		Kind.CONVERGE, Kind.LATTICE, Kind.BARRIER, Kind.SPIRAL:
+			return 0.6
+		Kind.FLASH, Kind.STARBURST:
+			return 0.25
+		Kind.CRIT:
+			return 0.7
+	return 0.45
+
+
+static func _default_n(kind: int) -> int:
+	match kind:
+		Kind.ORBIT:
+			return 3
+		Kind.CONVERGE:
+			return 10
+		Kind.ARCS:
+			return 3
+		Kind.SPEEDLINES:
+			return 4
+		Kind.AFTERIMAGE:
+			return 3
+		Kind.SLASH:
+			return 2
+		Kind.CRACKS:
+			return 5
+		Kind.SPIRAL:
+			return 2
+		Kind.STARBURST:
+			return 6
+		Kind.STARS:
+			return 3
+		Kind.BOLT:
+			return 1
+	return 4
+
+
+# 暴击反馈：白闪 + 金色星形 + 外环（与 profile 无关，所有暴击统一）
+func spawn_crit(pos: Vector2, color: Color = Color("ffd23f"), k: float = 1.0) -> void:
+	_push({"kind": Kind.CRIT, "pos": pos, "to": pos, "dir": Vector2.UP, "color": color, "life": 0.7, "t": 0.0, "s": k, "seed": randi() % 997,
+		"n": 8, "r": 36.0 * k, "len": 0.0, "w": 4.0, "spread": 0.0, "spin": 0.0, "shape": "", "g": "", "size": 14.0, "angle": 0.0,
+		"turns": 0.0, "branches": 0, "sky": false, "cross": false, "jaws": false, "squash": 1.0})
+
+
 # 按密度缩减的粒子数（至少 2，保留可见反馈）
 func _scaled(count: int) -> int:
 	if density >= 0.999:
@@ -220,6 +324,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	for e in _effects:
+		if float(e["t"]) < 0.0:
+			continue   # 延迟启动的基元（delay）
 		var p: float = clampf(float(e["t"]) / float(e["life"]), 0.0, 1.0)
 		var kind: int = int(e["kind"])
 		var pos: Vector2 = e["pos"]
@@ -283,6 +389,392 @@ func _draw() -> void:
 				_draw_fan(e, p)
 			Kind.ELEMENTAL:
 				_draw_elemental(e, p)
+			Kind.BOLT:
+				_draw_bolt(e, p)
+			Kind.ARCS:
+				_draw_arcs(e, p)
+			Kind.ORBIT:
+				_draw_orbit(e, p)
+			Kind.CONVERGE:
+				_draw_converge(e, p)
+			Kind.GLYPH:
+				var rise: float = 26.0 * float(e["s"]) * (1.0 - (1.0 - p) * (1.0 - p))
+				var ga: float = 1.0 if p < 0.65 else 1.0 - (p - 0.65) / 0.35
+				var pop: float = 1.0 + 0.35 * maxf(0.0, 1.0 - p * 6.0)
+				draw_glyph(self, str(e["g"]), pos + Vector2(0, -rise), float(e["size"]) * pop, Color(color, ga))
+			Kind.SPEEDLINES:
+				_draw_speedlines(e, p)
+			Kind.AFTERIMAGE:
+				var n_ai: int = int(e["n"])
+				var d_ai: Vector2 = e["dir"]
+				for k in n_ai:
+					var off := -d_ai * (14.0 + 12.0 * float(k)) * float(e["s"]) * (0.6 + 0.4 * p)
+					draw_arc(pos + off, 16.0 * float(e["s"]), 0.0, TAU, 20, Color(color, (1.0 - p) * (0.6 - 0.15 * float(k))), 3.0, true)
+			Kind.SLASH:
+				_draw_slash(e, p)
+			Kind.CRACKS:
+				_draw_cracks(e, p)
+			Kind.LATTICE:
+				_draw_lattice(e, p)
+			Kind.FLASH:
+				var fr: float = float(e["r"]) * (0.6 + 0.4 * p)
+				draw_circle(pos, fr, Color(color.lerp(Color.WHITE, 0.6), 0.75 * (1.0 - p)))
+			Kind.SPIRAL:
+				_draw_spiral(e, p)
+			Kind.STARBURST:
+				_draw_starburst(pos, float(e["r"]) * (0.5 + 0.7 * p), int(e["n"]), Color(color, 1.0 - p), 0.0)
+			Kind.STARS:
+				var ns: int = int(e["n"])
+				var sa: float = 1.0 if p < 0.75 else 1.0 - (p - 0.75) / 0.25
+				for k in ns:
+					var ang := float(e["t"]) * 5.0 + TAU * float(k) / float(maxi(1, ns))
+					var q := pos + Vector2(cos(ang) * float(e["r"]), -18.0 * float(e["s"]) + sin(ang) * float(e["r"]) * 0.35)
+					_draw_starburst(q, 6.0 * float(e["s"]), 5, Color(color, sa), 0.45)
+			Kind.BARRIER:
+				_draw_barrier(self, pos, float(e["r"]) * (0.75 + 0.25 * minf(1.0, p * 5.0)), color, 1.0 if p < 0.6 else 1.0 - (p - 0.6) / 0.4, float(e["t"]), true)
+			Kind.CRIT:
+				_draw_crit(e, p)
+
+
+# ---------------------------------------------------------------- v5 基元绘制
+
+# 折线雷击：from caster 时施放者 → 目标一道主干 + 分叉；sky 时在目标附近自天而降 n 道
+func _draw_bolt(e: Dictionary, p: float) -> void:
+	var col: Color = e["color"]
+	var flicker: float = 1.0 if int(float(e["t"]) * 30.0) % 3 != 0 else 0.55
+	var a: float = (1.0 - p) * flicker
+	var w: float = float(e["w"])
+	var sd: int = int(e["seed"])
+	if bool(e["sky"]):
+		var c: Vector2 = e["pos"]
+		var n: int = maxi(1, int(e["n"]))
+		for k in n:
+			var foot := c + Vector2(float(k - (n - 1) * 0.5) * 22.0 * float(e["s"]), float((sd + k * 11) % 9) - 4.0)
+			_jagged(foot + Vector2(float((sd + k * 7) % 30) - 15.0, -170.0), foot, 7, sd + k * 13, Color(col.lightened(0.45), a), w, int(e["branches"]) if k == 0 else 0)
+			draw_circle(foot, 10.0 * float(e["s"]) * (1.0 - p), Color(1, 1, 1, a))
+		return
+	var a0: Vector2 = e["pos"]
+	var b0: Vector2 = e["to"]
+	_jagged(a0, b0, 8, sd, Color(col.lightened(0.45), a), w, int(e["branches"]))
+
+
+func _jagged(a0: Vector2, b0: Vector2, segs: int, sd: int, col: Color, w: float, branches: int) -> void:
+	var d := b0 - a0
+	var n := Vector2(-d.y, d.x).normalized()
+	var amp := clampf(d.length() * 0.08, 5.0, 18.0)
+	var prev := a0
+	for j in range(1, segs + 1):
+		var q := float(j) / float(segs)
+		var jit := 0.0 if j == segs else float(((sd + j * 17) % 11) - 5) / 5.0 * amp
+		var nxt := a0.lerp(b0, q) + n * jit
+		draw_line(prev, nxt, col, w)
+		draw_line(prev, nxt, Color(1, 1, 1, col.a), maxf(1.0, w * 0.4))
+		if branches > 0 and j < segs and j % 3 == 1:
+			var bend := nxt + (d.normalized().rotated(0.7 * (1.0 if j % 2 == 0 else -1.0))) * amp * 2.2
+			draw_line(nxt, bend, Color(col, col.a * 0.8), maxf(1.0, w * 0.5))
+			branches -= 1
+		prev = nxt
+
+
+# 同心弧形波：sky=false 且 to != pos 时由 pos 推向 to（电磁波），否则从 pos 向外（叫声 / 放电）
+func _draw_arcs(e: Dictionary, p: float) -> void:
+	var col: Color = e["color"]
+	var a0: Vector2 = e["pos"]
+	var b0: Vector2 = e["to"]
+	var d: Vector2 = e["dir"]
+	var spread: float = float(e["spread"])
+	var n: int = maxi(1, int(e["n"]))
+	var travel := a0.distance_to(b0) > 4.0
+	for k in n:
+		var ph := clampf(p * 1.3 - float(k) * 0.12, 0.0, 1.0)
+		if ph <= 0.0:
+			continue
+		var c: Vector2
+		var r: float
+		if travel:
+			c = a0.lerp(b0, ph)
+			r = 18.0 * float(e["s"]) + 8.0 * float(k)
+		else:
+			c = a0
+			r = float(e["len"]) * ph + 6.0
+		var aa := (1.0 - ph) * 0.9 + 0.1
+		if spread >= TAU - 0.01:
+			draw_arc(c, r, 0.0, TAU, 32, Color(col.lightened(0.3), aa), 3.0, true)
+		else:
+			var base := d.angle()
+			draw_arc(c, r, base - spread * 0.5, base + spread * 0.5, 14, Color(col.lightened(0.3), aa), 3.5, true)
+			# 弧上的小电火花：与连续折线雷击的轮廓区分
+			var tip := c + Vector2(cos(base), sin(base)) * r
+			draw_line(tip, tip + d.rotated(0.9) * 6.0, Color(1, 1, 1, aa), 2.0)
+
+
+func _draw_orbit(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = maxi(1, int(e["n"]))
+	var r: float = float(e["r"]) * (0.7 + 0.3 * minf(1.0, p * 4.0))
+	var a: float = 1.0 if p < 0.7 else 1.0 - (p - 0.7) / 0.3
+	var t: float = float(e["t"])
+	for k in n:
+		var ang := t * float(e["spin"]) + TAU * float(k) / float(n)
+		var q := c + Vector2(cos(ang) * r, sin(ang) * r * 0.45)
+		draw_orbit_item(self, str(e["shape"]), q, ang + PI * 0.5, 9.0 * float(e["s"]), Color(col, a))
+
+
+# 环绕物：blade 剑影 / leaf 叶片 / star 星 / orb 光球
+static func draw_orbit_item(ci: CanvasItem, shape: String, q: Vector2, ang: float, sz: float, col: Color) -> void:
+	var d := Vector2(cos(ang), sin(ang))
+	var n := Vector2(-d.y, d.x)
+	match shape:
+		"blade":
+			ci.draw_colored_polygon(PackedVector2Array([q - d * sz * 1.2, q + n * sz * 0.28, q + d * sz * 1.3, q - n * sz * 0.28]), Color(col.lightened(0.5), col.a))
+			ci.draw_line(q - d * sz * 1.2, q - d * sz * 1.6, Color(col.darkened(0.3), col.a), maxf(1.5, sz * 0.35))
+			ci.draw_line(q - d * sz * 1.2 + n * sz * 0.5, q - d * sz * 1.2 - n * sz * 0.5, Color(col.darkened(0.2), col.a), maxf(1.5, sz * 0.25))
+		"leaf":
+			ci.draw_colored_polygon(PackedVector2Array([q - d * sz, q + n * sz * 0.5, q + d * sz, q - n * sz * 0.5]), col)
+		"star":
+			_draw_starburst_static(ci, q, sz, 5, col, 0.45)
+		_:
+			ci.draw_circle(q, sz * 0.55, col)
+			ci.draw_circle(q, sz * 0.25, Color(1, 1, 1, col.a))
+
+
+func _draw_converge(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = maxi(1, int(e["n"]))
+	var r0: float = float(e["r"])
+	var sd: int = int(e["seed"])
+	for k in n:
+		var ang := TAU * float(k) / float(n) + float((sd + k * 23) % 40) * 0.02
+		var d := Vector2(cos(ang), sin(ang))
+		var ph := clampf(p * 1.25 - float(k % 3) * 0.08, 0.0, 1.0)
+		var outer := r0 * (1.0 - ph) + 6.0
+		var inner := maxf(4.0, outer - 16.0 * float(e["s"]))
+		draw_line(c + d * outer, c + d * inner, Color(col.lightened(0.3), 0.3 + 0.7 * ph), 2.5)
+	# 中心聚焦光：越到后段越亮
+	draw_circle(c, 5.0 + 9.0 * p * float(e["s"]), Color(col.lerp(Color.WHITE, 0.5), 0.25 + 0.5 * p))
+
+
+func _draw_speedlines(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = maxi(1, int(e["n"]))
+	var l: float = float(e["len"])
+	var d: Vector2 = e["dir"]
+	var nrm := Vector2(-d.y, d.x)
+	var a := 1.0 - p
+	for k in n:
+		var off := nrm * (float(k) - float(n - 1) * 0.5) * 9.0 * float(e["s"])
+		var back := -d * (8.0 + l * p + float(k % 2) * 8.0)
+		draw_line(c + off + back, c + off + back - d * l * (1.0 - p * 0.5), Color(col.lightened(0.4), a * 0.85), 2.5)
+
+
+func _draw_slash(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = maxi(1, int(e["n"]))
+	var l: float = float(e["len"])
+	var w: float = float(e["w"])
+	var ang: float = float(e["angle"])
+	var reach := minf(1.0, p * 4.0)
+	var a := 1.0 if p < 0.5 else 1.0 - (p - 0.5) / 0.5
+	for k in n:
+		var dk := Vector2(cos(ang), sin(ang))
+		if bool(e["cross"]) and k % 2 == 1:
+			dk = Vector2(cos(-ang), sin(-ang))
+		var nk := Vector2(-dk.y, dk.x)
+		var off := nk * (float(k) - float(n - 1) * 0.5) * (w * 2.2)
+		if bool(e["jaws"]):
+			# 咬合：上下两道弧形牙痕相向合拢
+			var sgn := -1.0 if k % 2 == 0 else 1.0
+			var gap := (1.0 - reach) * 14.0 * float(e["s"])
+			var cc := c + Vector2(0, sgn * (gap + 6.0))
+			draw_arc(cc, l * 0.4, (0.15 if sgn < 0 else PI + 0.15), (PI - 0.15 if sgn < 0 else TAU - 0.15), 10, Color(col.lightened(0.4), a), w, true)
+			continue
+		var a0 := c + off - dk * l * 0.5
+		var b0 := a0 + dk * l * reach
+		draw_line(a0, b0, Color(col, a * 0.6), w * 1.8)
+		draw_line(a0, b0, Color(1, 1, 1, a), maxf(1.0, w * 0.5))
+
+
+func _draw_cracks(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = maxi(1, int(e["n"]))
+	var l: float = float(e["len"]) * minf(1.0, p * 3.0)
+	var sd: int = int(e["seed"])
+	var a := 1.0 if p < 0.6 else 1.0 - (p - 0.6) / 0.4
+	for k in n:
+		var ang := TAU * float(k) / float(n) + float((sd + k * 19) % 30) * 0.03
+		var d := Vector2(cos(ang), sin(ang) * 0.45)
+		var mid := c + d * l * 0.5 + Vector2(-d.y, d.x) * float(((sd + k * 7) % 9) - 4)
+		draw_polyline(PackedVector2Array([c, mid, c + d * l]), Color(col.darkened(0.35), a), 3.0)
+		draw_polyline(PackedVector2Array([c, mid, c + d * l]), Color(col.lightened(0.35), a * 0.6), 1.2)
+
+
+func _draw_lattice(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var r: float = float(e["r"]) * (0.8 + 0.2 * minf(1.0, p * 5.0))
+	var flicker: float = 1.0 if int(float(e["t"]) * 20.0) % 2 == 0 else 0.6
+	var a: float = (1.0 if p < 0.65 else 1.0 - (p - 0.65) / 0.35) * flicker
+	draw_lattice_shape(self, c, r, Color(col.lightened(0.3), a))
+
+
+# 菱形网格：外框菱形 + 交叉对角线（麻痹 / 冰冻 / 束缚的识别轮廓）
+static func draw_lattice_shape(ci: CanvasItem, c: Vector2, r: float, col: Color, w: float = 2.5) -> void:
+	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)])
+	ci.draw_polyline(pts, col, w, true)
+	for k in 3:
+		var f := float(k + 1) / 4.0
+		ci.draw_line(pts[0].lerp(pts[3], f), pts[1].lerp(pts[2], f), Color(col, col.a * 0.7), maxf(1.0, w * 0.6))
+		ci.draw_line(pts[0].lerp(pts[1], f), pts[3].lerp(pts[2], f), Color(col, col.a * 0.7), maxf(1.0, w * 0.6))
+
+
+func _draw_spiral(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = maxi(1, int(e["n"]))
+	var r: float = float(e["r"])
+	var turns: float = float(e["turns"])
+	var a := 1.0 - p
+	var t: float = float(e["t"])
+	var pts := PackedVector2Array()
+	for k in n:
+		pts.clear()
+		var off := TAU * float(k) / float(n) + t * 4.0
+		for j in 17:
+			var q := float(j) / 16.0
+			var ang := off + q * TAU * turns
+			var rr := r * q * (0.6 + 0.4 * p)
+			pts.append(c + Vector2(cos(ang) * rr, sin(ang) * rr * 0.6))
+		draw_polyline(pts, Color(col.lightened(0.25), a), 3.0, true)
+
+
+func _draw_starburst(c: Vector2, r: float, n: int, col: Color, inner: float) -> void:
+	_draw_starburst_static(self, c, r, n, col, inner)
+
+
+# 星形：inner = 0 时为放射尖刺（冲击），> 0 时为实心星
+static func _draw_starburst_static(ci: CanvasItem, c: Vector2, r: float, n: int, col: Color, inner: float) -> void:
+	var m := maxi(3, n)
+	if inner > 0.0:
+		var pts := PackedVector2Array()
+		for k in m * 2:
+			var ang := -PI * 0.5 + PI * float(k) / float(m)
+			pts.append(c + Vector2(cos(ang), sin(ang)) * (r if k % 2 == 0 else r * inner))
+		ci.draw_colored_polygon(pts, col)
+		return
+	for k in m:
+		var ang := TAU * float(k) / float(m) - PI * 0.5
+		var d := Vector2(cos(ang), sin(ang))
+		var nn := Vector2(-d.y, d.x)
+		ci.draw_colored_polygon(PackedVector2Array([c + nn * r * 0.14, c + d * r, c - nn * r * 0.14]), col)
+
+
+# 守住屏障：蜂窝六角 + 强轮廓 + 扫光（区别于护盾牌的圆形气泡与伙伴守护的单层六边形罩）
+static func _draw_barrier(ci: CanvasItem, c: Vector2, r: float, col: Color, a: float, t: float, detailed: bool) -> void:
+	var pts := PackedVector2Array()
+	for k in 7:
+		var ang := TAU * float(k) / 6.0
+		pts.append(c + Vector2(cos(ang), sin(ang)) * r)
+	ci.draw_colored_polygon(pts.slice(0, 6), Color(col, 0.16 * a))
+	ci.draw_polyline(pts, Color(col.lightened(0.4), 0.95 * a), 4.5, true)
+	ci.draw_polyline(pts, Color(1, 1, 1, 0.6 * a), 1.5, true)
+	if detailed:
+		var cell := r * 0.32
+		for k in 6:
+			var ang2 := TAU * float(k) / 6.0 + PI / 6.0
+			var q := c + Vector2(cos(ang2), sin(ang2)) * r * 0.55
+			var hex := PackedVector2Array()
+			for j in 7:
+				var aj := TAU * float(j) / 6.0
+				hex.append(q + Vector2(cos(aj), sin(aj)) * cell)
+			ci.draw_polyline(hex, Color(col, 0.45 * a), 1.5, true)
+		var sweep := fmod(t * 2.5, TAU)
+		ci.draw_arc(c, r * 0.92, sweep, sweep + 0.7, 8, Color(1, 1, 1, 0.55 * a), 3.0, true)
+
+
+func _draw_crit(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var r: float = float(e["r"])
+	if p < 0.3:
+		draw_circle(c, r * (0.5 + p), Color(1, 1, 1, 0.8 * (1.0 - p / 0.3)))
+	_draw_starburst(c, r * (0.7 + 0.8 * p), 8, Color(col, 1.0 - p), 0.0)
+	draw_arc(c, r * (0.6 + 1.1 * p), 0.0, TAU, 32, Color(col.lightened(0.3), 1.0 - p), 5.0 * (1.0 - p) + 1.0, true)
+
+
+# 矢量符号（profile glyph、持续状态标记、状态图标共用）。c 为中心，s 为半高。
+static func draw_glyph(ci: CanvasItem, g: String, c: Vector2, s: float, col: Color) -> void:
+	var w := maxf(1.5, s * 0.22)
+	match g:
+		"sword":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.22, -s * 0.2), c + Vector2(s * 0.22, s * 0.35),
+				c + Vector2(-s * 0.22, s * 0.35), c + Vector2(-s * 0.22, -s * 0.2)]), col)
+			ci.draw_line(c + Vector2(-s * 0.55, s * 0.4), c + Vector2(s * 0.55, s * 0.4), col, w)
+			ci.draw_line(c + Vector2(0, s * 0.4), c + Vector2(0, s), col, w * 1.1)
+		"arrow_up", "arrow_down":
+			var sg := -1.0 if g == "arrow_up" else 1.0
+			ci.draw_line(c + Vector2(0, -sg * s * 0.8), c + Vector2(0, sg * s * 0.7), col, w * 1.2)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, sg * s), c + Vector2(-s * 0.55, sg * s * 0.3), c + Vector2(s * 0.55, sg * s * 0.3)]), col)
+		"chevrons":
+			for k in 2:
+				var y := s * (0.35 - 0.6 * float(k))
+				ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, y + s * 0.4), c + Vector2(0, y - s * 0.2), c + Vector2(s * 0.7, y + s * 0.4)]), col, w * 1.2)
+		"crit":
+			_draw_starburst_static(ci, c, s, 4, col, 0.32)
+			ci.draw_circle(c, s * 0.18, Color(1, 1, 1, col.a))
+		"shield":
+			var sh := PackedVector2Array([c + Vector2(-s * 0.7, -s * 0.7), c + Vector2(s * 0.7, -s * 0.7), c + Vector2(s * 0.7, 0.0), c + Vector2(0, s), c + Vector2(-s * 0.7, 0.0)])
+			ci.draw_colored_polygon(sh, Color(col, col.a * 0.45))
+			sh.append(sh[0])
+			ci.draw_polyline(sh, col, w)
+		"fist":
+			ci.draw_rect(Rect2(c - Vector2(s * 0.6, s * 0.5), Vector2(s * 1.2, s)), col)
+			for k in 3:
+				ci.draw_line(c + Vector2(-s * 0.6 + s * 0.4 * float(k + 1), -s * 0.5), c + Vector2(-s * 0.6 + s * 0.4 * float(k + 1), -s * 0.1), Color(0, 0, 0, col.a * 0.5), 1.5)
+		"eye":
+			ci.draw_arc(c, s * 0.8, PI * 1.15, PI * 1.85, 10, col, w)
+			ci.draw_arc(c, s * 0.8, PI * 0.15, PI * 0.85, 10, col, w)
+			ci.draw_circle(c, s * 0.3, col)
+		"wing":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s, s * 0.4), c + Vector2(s * 0.8, -s * 0.8), c + Vector2(s * 0.4, 0), c + Vector2(s, s * 0.2)]), col)
+		"heart":
+			ci.draw_circle(c + Vector2(-s * 0.35, -s * 0.2), s * 0.4, col)
+			ci.draw_circle(c + Vector2(s * 0.35, -s * 0.2), s * 0.4, col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.72, -s * 0.05), c + Vector2(s * 0.72, -s * 0.05), c + Vector2(0, s * 0.8)]), col)
+		"moon":
+			ci.draw_circle(c, s * 0.7, col)
+			ci.draw_circle(c + Vector2(s * 0.35, -s * 0.2), s * 0.55, Color(0.05, 0.07, 0.1, col.a * 0.9))
+		"zzz":
+			for k in 3:
+				var o := c + Vector2(float(k) * s * 0.5 - s * 0.5, -float(k) * s * 0.45 + s * 0.3)
+				var z := s * (0.35 + 0.12 * float(k))
+				ci.draw_polyline(PackedVector2Array([o + Vector2(-z, -z), o + Vector2(z, -z), o + Vector2(-z, z), o + Vector2(z, z)]), col, maxf(1.2, w * 0.8))
+		"drop":
+			ci.draw_circle(c + Vector2(0, s * 0.25), s * 0.55, col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.5, s * 0.1), c + Vector2(-s * 0.5, s * 0.1)]), col)
+		"flame":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.6, s * 0.2), c + Vector2(0, s * 0.8), c + Vector2(-s * 0.6, s * 0.2)]), col)
+			ci.draw_circle(c + Vector2(0, s * 0.3), s * 0.25, Color(1, 1, 0.8, col.a))
+		"skull":
+			ci.draw_circle(c + Vector2(0, -s * 0.15), s * 0.6, col)
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.35, s * 0.25), Vector2(s * 0.7, s * 0.45)), col)
+			ci.draw_circle(c + Vector2(-s * 0.22, -s * 0.15), s * 0.16, Color(0, 0, 0, col.a))
+			ci.draw_circle(c + Vector2(s * 0.22, -s * 0.15), s * 0.16, Color(0, 0, 0, col.a))
+		"fang":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.6, -s * 0.6), c + Vector2(-s * 0.1, -s * 0.6), c + Vector2(-s * 0.35, s * 0.6)]), col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.1, -s * 0.6), c + Vector2(s * 0.6, -s * 0.6), c + Vector2(s * 0.35, s * 0.6)]), col)
+		"mark":
+			ci.draw_arc(c, s * 0.6, 0.0, TAU, 14, col, w)
+			ci.draw_line(c + Vector2(-s, 0), c + Vector2(-s * 0.3, 0), col, w)
+			ci.draw_line(c + Vector2(s * 0.3, 0), c + Vector2(s, 0), col, w)
+		"bolt":
+			ci.draw_polyline(PackedVector2Array([c + Vector2(s * 0.3, -s), c + Vector2(-s * 0.3, 0), c + Vector2(s * 0.3, 0), c + Vector2(-s * 0.3, s)]), col, w * 1.2)
+		_:
+			ci.draw_circle(c, s * 0.4, col)
 
 
 # 低密度几何叠层：手机小屏也能从轮廓辨认招式属性。
@@ -333,11 +825,21 @@ func _draw_elemental(e: Dictionary, p: float) -> void:
 			for k in 5:
 				var q := c + Vector2(float(k - 2) * 12.0, -r * (0.4 + float(k % 3) * 0.25)) * scale
 				draw_arc(q, (5.0 + float(k % 2) * 3.0) * scale, 0.0, TAU, 16, Color(col, a), 2.5 * scale, true)
-		"psychic", "ghost":
+		"ice":
+			for k in 6:
+				var ang := TAU * float(k) / 6.0
+				var d := Vector2(cos(ang), sin(ang))
+				var q := c + d * r
+				draw_colored_polygon(PackedVector2Array([q - d * 8.0 * scale, q + Vector2(-d.y, d.x) * 3.5 * scale, q + d * 8.0 * scale, q - Vector2(-d.y, d.x) * 3.5 * scale]), Color(col.lightened(0.4), a))
+		"flying", "dark":
+			for k in 3:
+				var base := float(k) * TAU / 3.0 + p * (2.0 if element == "flying" else -1.0)
+				draw_arc(c, r * (0.7 + 0.15 * float(k)), base, base + PI * 0.6, 12, Color(col, a), 3.0 * scale, true)
+		"psychic", "ghost", "dragon":
 			for k in 3:
 				var rr := r * (0.5 + float(k) * 0.27)
 				draw_arc(c, rr, p * TAU + float(k), p * TAU + float(k) + PI * 1.3, 24, Color(col, a * (1.0 - float(k) * 0.2)), (4.0 - float(k)) * scale, true)
-		"fairy":
+		"fairy", "steel":
 			for k in 5:
 				var ang := TAU * float(k) / 5.0
 				var q := c + Vector2(cos(ang), sin(ang)) * r
@@ -488,6 +990,10 @@ func _draw_debris(e: Dictionary, p: float) -> void:
 	var sd: int = int(e["seed"])
 	var a := 1.0 if p < 0.6 else 1.0 - (p - 0.6) / 0.4
 	var t: float = float(e["t"])
+	var style: String = str(e.get("style", "wood"))
+	if style != "wood":
+		_draw_debris_style(e, p, style)
+		return
 	for k in n:
 		var ang := TAU * float(k) / float(n) + float((sd + k * 29) % 40) * 0.03
 		var spd := 70.0 + float((sd + k * 13) % 50)
@@ -503,6 +1009,38 @@ func _draw_debris(e: Dictionary, p: float) -> void:
 	if p < 0.35:
 		var k2 := 1.0 - p / 0.35
 		draw_circle(c, 26.0 * (1.0 - k2 * 0.5), Color(1, 0.95, 0.8, 0.45 * k2))
+
+
+# 其他碎片样式：drops 水滴（抛物线）/ bubbles 上浮气泡 / powder 粉尘云 / dirt 泥块 / rock 棱角石块
+func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var n: int = int(e["n"])
+	var sd: int = int(e["seed"])
+	var t: float = float(e["t"])
+	var a := 1.0 if p < 0.55 else 1.0 - (p - 0.55) / 0.45
+	for k in n:
+		var ang := TAU * float(k) / float(n) + float((sd + k * 29) % 40) * 0.03
+		var spd := 60.0 + float((sd + k * 13) % 50)
+		match style:
+			"bubbles":
+				var q := c + Vector2(cos(ang) * 22.0 * p, -70.0 * p * (0.5 + float(k % 3) * 0.25))
+				draw_arc(q, 3.0 + float(k % 3) * 1.5, 0.0, TAU, 12, Color(col.lightened(0.35), a), 1.8, true)
+			"powder":
+				var q2 := c + Vector2(cos(ang), sin(ang) * 0.6) * (10.0 + 30.0 * p) + Vector2(0, -10.0 * p)
+				draw_circle(q2, 2.5 + 2.0 * p, Color(col, a * 0.75))
+			"drops":
+				var q3 := c + Vector2(cos(ang) * spd * t, sin(ang) * spd * 0.4 * t - 120.0 * t + 320.0 * t * t)
+				draw_circle(q3, 3.5 * (1.0 - p * 0.4), Color(col.lightened(0.3), a))
+			"rock", "dirt":
+				var q4 := c + Vector2(cos(ang) * spd * t, sin(ang) * spd * 0.5 * t - 140.0 * t + 360.0 * t * t)
+				var hw := 4.0 + float(k % 3)
+				if style == "rock":
+					draw_colored_polygon(PackedVector2Array([q4 + Vector2(-hw, hw * 0.6), q4 + Vector2(0, -hw), q4 + Vector2(hw, -hw * 0.2), q4 + Vector2(hw * 0.6, hw)]), Color(col.darkened(0.1 * float(k % 3)), a))
+				else:
+					draw_circle(q4, hw * 0.7, Color(Color("8a6a45").darkened(0.1 * float(k % 3)), a))
+			_:
+				draw_circle(c + Vector2(cos(ang), sin(ang)) * 30.0 * p, 3.0, Color(col, a))
 
 
 func _draw_pillars(e: Dictionary, p: float) -> void:

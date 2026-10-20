@@ -1,6 +1,6 @@
 # 房间服务端运行手册
 
-更新：2026-10-20。实现 [联网协议](net_protocol.md) 与 [接口约定 v4](progression_2v2_contract.md) 第 3、4 节中的权威服务端（headless Godot 进程）：房间协议 **v3**（`protocol_version` = 3，1v1 / 2v2 四席位）、恢复票据、服务器重启处理与部署排空。代码在 `server/`，入口 `server/server_main.gd`。
+更新：2026-10-21。实现 [联网协议](net_protocol.md)、[接口约定 v4](progression_2v2_contract.md) 第 3、4 节与 [接口约定 v5](v5_contract.md) 第 5 节中的权威服务端（headless Godot 进程）：房间协议 **v4**（`protocol_version` = 4；1v1、四人 2v2 PvP、**双人合作剧情 `coop_story`**）、恢复票据、合作结算凭据（`claim_token` → `coop_result`，持久化，服务重启后可取回）、服务器重启处理与部署排空。代码在 `server/`，入口 `server/server_main.gd`。v3 客户端（`protocol_version` = 3）一律收到 `version_mismatch`。
 
 ## 本地启动
 
@@ -12,9 +12,10 @@ godot --headless --path . -s res://server/server_main.gd -- \
 - HTTP：`http://localhost:8080`（房间 API、`/healthz`、网页静态文件、`/join/<token>` 回落 `index.html`）。
 - WebSocket：`ws://localhost:8081`（战斗连接，任意请求路径均可，反向代理用 `/ws`）。
 - `build/web/` 不存在时服务仍可启动：`/` 与 `/join/*` 返回一段说明页，其余静态路径 404。
-- 启动时会实例化一次 `BattleSim` 校验 v2 接口（`play_card`、`snapshot` 等）；缺失则记录 `battle_core_unavailable` 并以非零码退出。核心未实现契约 1 节的 `match` 参数（`team_of` 等）时照常启动，但记录 `battle_core_2v2_unavailable`，创建 2v2 房间回 400 `mode_unavailable`。
-- 停止：Ctrl+C 或结束进程。房间全部在内存中，重启即丢失（进行中的对局会断开）；部署前用排空避免中断对局，见“部署排空”。
-- 健康检查：`curl http://localhost:8080/healthz` → `{"ok":true,"rooms":n,"draining":false,"active_matches":m,"protocol_version":3}`。`rooms` 为未关闭房间数；`active_matches` 为 playing + countdown 房间数。
+- 启动时会实例化一次 `BattleSim` 校验 v2 接口（`play_card`、`snapshot` 等）；缺失则记录 `battle_core_unavailable` 并以非零码退出。核心未实现契约 1 节的 `match` 参数（`team_of` 等）时照常启动，但记录 `battle_core_2v2_unavailable`，创建 2v2 / coop_story 房间回 400 `mode_unavailable`。
+- 启动时读取合作剧情内容目录（`data/npc_stages.json`、`data/roster_001_100.json`、`data/battle_config.json`，只读）；读不到时记录 `coop_catalog_unavailable`，只停用 coop_story。随后加载合作结算凭据文件（见“合作结算凭据持久化”），`server_started` 日志带 `modes`、`coop_results`（已加载记录数）与 `coop_results_path`（绝对路径）。
+- 停止：Ctrl+C 或结束进程。房间全部在内存中，重启即丢失（进行中的对局会断开）；部署前用排空避免中断对局，见“部署排空”。合作结算凭据在磁盘上，重启不丢。
+- 健康检查：`curl http://localhost:8080/healthz` → `{"ok":true,"rooms":n,"draining":false,"active_matches":m,"protocol_version":4}`。`rooms` 为未关闭房间数；`active_matches` 为 playing + countdown 房间数（含 coop_story）。
 
 测试（不要加 `--import` / `--editor` / `--export`）：
 
@@ -22,11 +23,13 @@ godot --headless --path . -s res://server/server_main.gd -- \
 godot --headless --path . -s res://tests/test_server_rooms.gd      # 桩战斗核心，1v1：API / 状态机 / 幂等 / 限流 / 重连 / 静态文件 / 日志
 godot --headless --path . -s res://tests/test_server_real_core.gd  # 真实 BattleSim：1v1 主流程 + 2v2 四席位（核心需实现 match 参数）
 godot --headless --path . -s res://tests/test_server_abuse.gd      # 对抗性：坏帧 / 洪泛 / 连接耗尽 / 每 IP 上限 / 席位释放 / 重赛离线 / 种子
-godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3：2v2 四客户端全流程、断线暂停与队伍判负、双连接 4000、
+godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3 起：2v2 四客户端全流程、断线暂停与队伍判负、双连接 4000、
                                                                    # 恢复票据、服务器重启、排空端点验签、drain_server.sh 跑通
+godot --headless --path . -s res://tests/test_server_coop.gd       # 协议 v4 coop_story：建房 / 队伍校验、eligible 准备、AI 席位、胜负 / 断线 /
+                                                                   # 离开、coop_result 字段与隐私、claim 接口、重启后取回、ack、过期、并存回归
 ```
 
-`test_server_rooms.gd` / `test_server_real_core.gd` 占用 18080–18085 端口，`test_server_abuse.gd` 占用 18086–18089，`test_server_v3.gd` 占用 18092–18095 与 19080/19081（`drain_server.sh` 对本地实例）；都自带整体超时（150 秒），结束时关闭所有端口，并断言全程零引擎 error / warning。`test_server_v3.gd` 需要本机有 `ssh-keygen`（OpenSSH ≥ 8.2，支持 `-Y sign/verify`）、`bash`、`curl`、`python3`；它在 `user://server_v3_keys/` 生成临时 ed25519 密钥与临时 allowed_signers（经配置 `deploy_signers_path` 指给服务端），结束时删除，不读写 `tools/ci/deploy_signers`。
+`test_server_rooms.gd` / `test_server_real_core.gd` 占用 18080–18085 端口（`test_server_real_core.gd` 另跑真实核心的 coop_story：两个 AI 同时行动），`test_server_abuse.gd` 占用 18086–18089，`test_server_v3.gd` 占用 18092–18095 与 19080/19081（`drain_server.sh` 对本地实例），`test_server_coop.gd` 占用 18100–18105；测试服务端的合作结算文件按端口写到 `user://test_coop_results_<port>.json` / `user://test_coop_store_*.json`，结束时删除，不碰本机的 `user://coop_results.json`；都自带整体超时（150 秒），结束时关闭所有端口，并断言全程零引擎 error / warning。`test_server_v3.gd` 需要本机有 `ssh-keygen`（OpenSSH ≥ 8.2，支持 `-Y sign/verify`）、`bash`、`curl`、`python3`；它在 `user://server_v3_keys/` 生成临时 ed25519 密钥与临时 allowed_signers（经配置 `deploy_signers_path` 指给服务端），结束时删除，不读写 `tools/ci/deploy_signers`。
 
 ## 命令行参数
 
@@ -45,7 +48,7 @@ godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3�
 
 | 键 | 默认 | 作用 |
 | --- | --- | --- |
-| `protocol_version` | 3 | 与客户端不一致时 HTTP 400 / WS `version_mismatch`（v2 客户端会收到明确的版本不匹配） |
+| `protocol_version` | 4 | 与客户端不一致时 HTTP 400 / WS `version_mismatch`（v3 及更早客户端会收到明确的版本不匹配） |
 | `snapshot_hz` | 15 | 每席位快照频率 |
 | `countdown_seconds` | 3.0 | 全部席位准备后的倒计时 |
 | `room_idle_timeout` | 600 | 等待室（有空席位或已满）无操作、结束后无操作的关闭时限；关闭的房间再保留同样时长返回 410，之后清除（邀请变 404） |
@@ -53,8 +56,8 @@ godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3�
 | `max_pauses_per_seat` | 3 | 每席位每局可触发全场暂停的次数；用尽后断线不再暂停（战斗继续），但宽限照常计时 |
 | `max_messages_per_second` | 20 | 每席位 WS 消息上限（在解码之前计数，坏帧也算），超出丢弃并回 `rate_limited`；每连接每秒超过 5 倍帧数直接断开 |
 | `max_rooms_per_ip_per_minute` | 10 | 每 IP 每分钟创建房间上限；加入尝试另计一份同样的上限（防邀请令牌穷举） |
-| `max_rooms` | 30 | 未关闭房间的**负载单位**上限：1v1 计 1，2v2 计 `room_weight_2v2`；超出 503 `server_full`（容量估算见下） |
-| `room_weight_2v2` | 3 | 2v2 房间的容量权重（实测约为 1v1 的 2.7 倍，见下） |
+| `max_rooms` | 30 | 未关闭房间的**负载单位**上限：1v1 计 1，2v2 与 coop_story 计 `room_weight_2v2`；超出 503 `server_full`（容量估算见下） |
+| `room_weight_2v2` | 3 | 2v2 与 coop_story 房间的容量权重（2v2 实测约为 1v1 的 2.7 倍，coop 估算见下） |
 | `max_live_rooms_per_ip` | 3 | 同一客户端 IP 同时存活（未关闭）的房间数上限，超出 429 `rate_limited` |
 | `seat_connect_timeout` | 60 | 开战前（`waiting_for_guest` / `both_joined`）席位连续不在线超过这么多秒（从未连上 WS，或断线后未回来）：房主 `s0` → 房间关闭（`host_never_connected` / `host_left`）；其他席位 → 释放、回到 `waiting_for_guest`、凭证与恢复票据作废、同一邀请可再加入（`guest_never_connected` / `seat_disconnected`） |
 | `resume_ticket_ttl` | 900 | 恢复票据有效期（秒）：自签发 / 最后一次使用起算；席位在线期间不过期，断线后从断线时刻起算；房间关闭即失效 |
@@ -63,6 +66,10 @@ godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3�
 | `deploy_signers_path` | `tools/ci/deploy_signers` | 排空请求验签用的 allowed_signers 文件；相对路径相对项目（发布）目录。文件缺失 → 排空请求一律 401 |
 | `ssh_keygen_path` | `ssh-keygen` | 验签所用 `ssh-keygen`（需 OpenSSH ≥ 8.2，支持 `-Y verify`；Ubuntu 20.04 起自带） |
 | `max_admin_requests_per_ip_per_minute` | 10 | `/api/admin/drain` 每 IP 每分钟请求上限（所有请求都计，含 429 / 400 / 401）。没有全局配额；验签并发与排队上限见“部署排空” |
+| `coop_results_path` | `user://coop_results.json` | 合作结算凭据文件（原子写；见“合作结算凭据持久化”）。生产建议用绝对路径，如 `--coop-results-path=/var/lib/creature-arena/coop_results.json` |
+| `coop_result_ttl` | 604800 | 合作结算记录保留秒数（7 天，自对局结束起算）；到期后 `/api/coop/result` 回 404，定期（每 60 秒）与启动时清除 |
+| `coop_result_max_records` | 2000 | 结算记录条数上限（≈ 0.86 MB）；超出时先清除不可领奖（`rewardable: false`）的记录，再按到期先后清除（日志 `coop_results_capped`） |
+| `max_coop_claims_per_ip_per_minute` | 30 | `/api/coop/result` 与 `/api/coop/ack` 合计每 IP 每分钟请求上限，超出 429 `rate_limited` |
 | `max_ws_connections` | 512 | WS 连接总数上限 |
 | `max_pending_ws` | 64 | 鉴权前（握手 + hello 完成前，含鉴权前就在关闭中的）WS 连接上限；满额时淘汰最老的未鉴权连接 |
 | `max_ws_per_ip` | 8 | 每客户端 IP 的 WS 连接上限（含已鉴权）；满额时淘汰该 IP 最老的未鉴权连接，没有则拒绝（握手回 429） |
@@ -82,17 +89,78 @@ godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3�
 - 1v1（实测，Apple M1）：v3 战斗每次 step 约 175 µs（双方常驻伙伴约 195 µs），每份快照编码约 0.52 ms / 4.8 KB；每个对战中的 1v1 房间约 5.3 ms（30 Hz sim）+ 15.6 ms（15 Hz × 2 席位快照）≈ 21 ms CPU/秒，出站约 144 KB/s。
 - 2v2（Apple M1 单线程实测，2026-10-20，含 serde 编码优化后）：每 step 约 360 µs（1v1 约 185 µs），每份快照编码约 0.45 ms / 8.7 KB（1v1 约 0.28 ms）。每房 ≈ 30 × 0.36 + 15 × 4 × 0.45 ≈ 38 ms CPU/秒（1v1 ≈ 14 ms），出站约 520 KB/s/房。因此 2v2 计 3 个负载单位（`room_weight_2v2` = 3）。未计入事件编码、WebSocket I/O 与 GC；EC2 单核可能比 M1 慢 1.5–2 倍，上线后按实际负载调整。
 - 上限：30 单位 = 30 个 1v1 房（≈ 0.42 核，按上面 1v1 约 14 ms/房）、或 10 个 2v2 房（≈ 0.38 核、出站 ≈ 5.2 MB/s）、或混合（如 4 个 2v2 + 18 个 1v1）。v2 的 12 ms/房估算已不适用。
+- coop_story（估算，未单独压测）：sim 与 2v2 相同为四席位（每 step 约 360 µs，另有 b1 / b2 两个战术 AI 按 `decision_interval` 决策，相对单位 AI 与碰撞可忽略），快照只发给 2 个真人（15 × 2 × 0.45 ms）。每房 ≈ 30 × 0.36 + 15 × 2 × 0.45 ≈ 24 ms CPU/秒（约 1v1 的 1.7 倍），出站约 260 KB/s/房。按契约计入 `room_weight_2v2`（= 3，保守）：30 单位 = 10 个合作房间。另有每局结束一次结算文件原子重写：记录约 430 B/条，2000 条上限时约 0.86 MB、重写约 35 ms（M1 实测 5000 条 85 ms，按比例），通常待领取记录只有几十条，重写 < 1 ms。上线后若实测合作房 CPU 明显低于 2v2，可单独调低权重（需改代码中的 `Room.weight_for`）。
 - 假设：单进程单核、对局全部处于 playing（等待中的房间几乎不耗 CPU）、主循环 120 FPS 上限。未知项：后期单位 / 投射物峰值、目标机器（Graviton / 当前 EC2 实例）的单核性能、GC 抖动。权重按“2v2 每房 CPU ÷ 1v1 每房 CPU”（38 ÷ 14 ≈ 2.7 → 3）取整；代码兜底默认值与配置一致为 3。上线前在目标实例上压测再调 `max_rooms`。
 
-## 房间协议 v3 要点（服务端行为）
+## 房间协议要点（v3 起，v4 仍有效；服务端行为）
 
-- 模式与席位：`POST /api/rooms {protocol_version: 3, mode: "1v1" | "2v2"}`（缺省 1v1，其他值 400 `bad_request`）。席位 `s0`…`s3`，`s0` 为房主；1v1 `s0→player/A`、`s1→opponent/B`；2v2 `s0→a1/A`、`s1→b1/B`、`s2→a2/A`、`s3→b2/B`，加入按 `s1`、`s2`、`s3` 顺序填空位。阵容按席位取 `battle_config.room_rosters[mode][side]`（缺省回落 `teams`），由 `server/battle_sim_factory.gd` 补进 `match` 参数；1v1 仍用空 `match`（与 v3 核心完全兼容）。
+- 模式与席位：`POST /api/rooms {protocol_version: 4, mode: "1v1" | "2v2" | "coop_story"}`（缺省 1v1，其他值 400 `bad_request`；coop_story 见下一节）。席位 `s0`…`s3`，`s0` 为房主；1v1 `s0→player/A`、`s1→opponent/B`；2v2 `s0→a1/A`、`s1→b1/B`、`s2→a2/A`、`s3→b2/B`，加入按 `s1`、`s2`、`s3` 顺序填空位。阵容按席位取 `battle_config.room_rosters[mode][side]`（缺省回落 `teams`），由 `server/battle_sim_factory.gd` 补进 `match` 参数；1v1 仍用空 `match`（与 v3 核心完全兼容）。
 - 状态名沿用 v1：`waiting_for_guest` = 仍有空席位，`both_joined` = 全部席位已加入。等待时即可准备；全部席位已加入、在线并准备才倒计时；重赛须全部席位在线并同意（排空中回 ack `server_draining`）。
 - 断线：对战中任一席位断线 → 全场暂停（每席位 `max_pauses_per_seat` 次），宽限到期 → 该队判负 `forfeit`（`result.forfeit_seat` 为断线席位）；暂停次数用尽的席位断线不暂停，但宽限照常计时。主动 `leave` → 本队立即判负。等待室断线 → 取消准备，`seat_connect_timeout` 后释放（房主则关闭房间，reason `host_left`）。非房主开战前离开 → 空出席位、所有人取消准备、同一邀请可再加入。
 - `result`：`{winner_team: "A"|"B"|"draw", winner_side, reason: knockout|time_limit|forfeit, forfeit_seat?}`；`winner_side` 1v1 为获胜席位的 side、2v2 等于 `winner_team`。
 - 错误码：房主离开 / 房间结束后用邀请加入 → 410 `room_closed`（正文带 `reason`：`host_left`、`idle_timeout`、`server_update`、`all_left` 等）；席位已满 → 409 `room_full`；邀请未知或已清除 → 404 `invite_not_found`；排空中 → 503 `server_draining`；核心不支持 2v2 → 400 `mode_unavailable`。
 - 同凭证双连接：保留新连接，旧连接以 4000（reason `replaced`）关闭。
 - 快照：`sim.snapshot(该席位 side)`，只含本人手牌；事件按观察席位裁剪（其他席位——含队友——的 `card_drawn` / `signature_ready` 删 `card`，`card_recycled` 删 `card_id` / `def_id` / `reason`，`card_rejected` 只给本人）。每席位独立 63 位 CSPRNG 抽牌种子。
+
+## 合作剧情 coop_story（协议 v4，给房间客户端的接口）
+
+两名真人（A 队 `a1` / `a2`）对两个服务端 AI（B 队 `b1` / `b2`）。与四人 PvP 2v2 是不同模式：席位映射不同、AI 席位不占邀请位。1v1 与四人 2v2 的行为不变（只多了下面标注“所有模式”的字段）。
+
+**建房 / 加入**
+
+- `POST /api/rooms {protocol_version: 4, mode: "coop_story", stage_id, team: [3 个 family_id]}` → 201，正文同其他模式（`room_id, mode, seat:"s0", side:"a1", team:"A", session_token, resume_ticket, invite_token, invite_path, ws_url`），另带 `stage_id` 与 `roster`（本席位队伍）。注意：请求里的 `team` 是 family 数组，响应里的 `team` 仍是队伍字母。
+- `POST /api/rooms/join {protocol_version: 4, invite_token, team: [3 个 family_id]}` → 200 `{…, seat:"s1", side:"a2", team:"A", stage_id, roster}`。`/resume` 响应同样带 `stage_id` / `roster`。
+- 校验（只做格式与内容存在性）：`stage_id` 为 `data/npc_stages.json` 中的关卡 id，否则 400 `invalid_stage`；`team` 恰好 3 个互不相同的合法阶段 1 `family_id`（`data/roster_001_100.json` 中 `stage == 1` 且 `id == family_id`，并在战斗配置中存在），否则 400 `invalid_team`（加入时缺 `team` 同样）。其余错误码同其他模式（`room_full` 在第 3 个真人时出现；`mode_unavailable`：核心不支持 match 或内容目录读不到）。
+- **资格不由服务端验证**：解锁 / 前置是否满足由各客户端按本机进度判定后上报 `eligible`，服务端没有可信进度，不防作弊；客户端文案应写“按本机进度”。
+
+**RoomState**（所有模式新增 `stage_id`、`match_seq`、`seats.*.bot`、`seats.*.eligible`；旧模式中为 `""` / `false`）
+
+- coop_story 的 `seats` 有 4 项：真人 `s0`、`s1`（`bot: false`，带 `roster`、`eligible`）与 AI 伪席位 `b1`、`b2`（键即 side；`bot: true`，`joined / connected / ready / eligible` 恒为 true，带 `roster`（关卡 AI 阵容）与 `profile`（战术画像））。`rematch` 只含真人席位。
+- `match_seq`：每次开局 / 重赛进入 `playing` 时 +1（所有模式），也在 `start` 中下发。
+
+**WS 意图**（客户端 → 服务端，均带 `seq`，按原 ack 规则）
+
+| t | 字段 | 说明 |
+| --- | --- | --- |
+| `ready` | `ready: bool`, `eligible: bool`（v4 新增，可选，缺省 false；非布尔 → `bad_message`） | coop_story 中两名真人都 `ready` 且都 `eligible: true`、都在线才倒计时；只改 `eligible` 也会更新 RoomState。其他模式忽略 `eligible` |
+| `set_stage` | `stage_id` | 仅房主、仅开战前（含倒计时，会取消）：改选关卡（如队友未满足前置时改选较早关卡）。成功后两人的 `ready` 与 `eligible` 都清零，需按新关卡重新上报。拒绝：`not_host`、`invalid_stage`、`invalid_state`（非 coop 或已开战） |
+| `set_team` | `team: [3 个 family_id]` | 仅开战前：改本席位队伍，本席位取消准备。拒绝：`invalid_team`、`invalid_state` |
+
+**开战**：服务端用核心 `BattleSim.coop_match(stage_def, team_a1, team_a2)` 构造 2v2 match（核心未提供或关卡缺 `coop_enemy_teams` 时服务端自行构造：两个 AI 各用一份完整的单人关卡阵容，不拆分），a1 / a2 战术 AI 关闭，b1 / b2 `set_tactics(side, true, profile)`（画像取关卡 `coop_profiles`，缺省关卡 `tactics_profile`，未知画像回落 `default`）。四个席位各有独立的 63 位抽牌种子。`start` 消息：所有模式带 `match_seq`；coop_story 另带 `stage_id`、`battle_id`（16 字节 hex）与 **本席位的** `claim_token`（32 字节 hex，只发给本席位；本席位对战中重连时 `start` 补发同一个令牌）。
+
+**断线 / 离开**：沿用全场暂停、恢复票据与宽限判负；宽限到期或对战中 `leave` → **A 队整队判负**（`result.reason = forfeit`，`forfeit_seat` 为该席位）。服务端不会让 AI 接管掉线玩家的出牌；暂停次数用尽后离线的席位，其单位仍按单位 AI 自动作战，但若对局在其离线期间结束，该席位的结果 `reason = disconnected`、不可发奖。一名真人的宝可梦全灭时另一名继续（由核心按队伍判定胜负）。重赛须两名真人都在线并同意，新一局有新的 `battle_id` 与新的 `claim_token`。开战前房主离开 → 房间关闭（`host_left`）；队友开战前离开 → 席位空出，同一邀请可再加入。
+
+**排空 / 容量**：与其他模式相同——排空时未开战的合作房间以 `server_update` 关闭，`playing` 的打完（结算照常持久化），结束后不可重赛；容量按 `room_weight_2v2` 计。
+
+**coop_result**（每局结束——任何结果——产生，每个真人席位一份）
+
+```
+{room_id, stage_id, battle_id, match_seq, winner_team: "A"|"B"|"draw"|"none", seat: "s0"|"s1", side: "a1"|"a2",
+ reason, battle_reason, eligible, rewardable, finished_at_utc: "YYYY-MM-DDTHH:MM:SSZ"}
+```
+
+- `reason`（本席位视角）：`knockout` / `time_limit`（结束时在线、完成了战斗）；`left`（本席位对战中主动离开）；`disconnected`（本席位宽限到期判负，或对局结束时不在线）；`teammate_forfeit`（队友离开 / 断线导致 A 队判负）；`aborted`（对局进行中服务进程正常退出，`winner_team = "none"`）。`battle_reason` 为整局结束原因（`knockout` / `time_limit` / `forfeit` / `aborted`）。
+- `rewardable = winner_team == "A"` 且 `reason ∈ {knockout, time_limit}` 且开战时该席位上报了 `eligible`。客户端只对 `rewardable: true` 发奖，并以 `player_id + battle_id` 幂等；`rewardable` 只是服务端视角的提示，资格仍需本地复核。
+- 下发：先原子写入结算文件，再以 WS `{"t":"coop_result", "result": {…}, "claim_token": 本席位令牌}` 发给在线席位；`finished` 状态下重连会补发本席位最近一局的 `coop_result`。
+- 取回：`POST /api/coop/result {protocol_version: 4, claim_token}` → 200 `{result: {…}}`；未知 / 已确认 / 已过期 / 格式不符 → 404 `claim_not_found`。服务重启后仍可取回（保留期内）。
+- 确认：`POST /api/coop/ack {protocol_version: 4, claim_token}` → 200 `{acked: true, removed: bool}`（幂等：重复确认也是 200、`removed: false`）；令牌格式不符 → 400 `bad_request`。客户端在本地存档写入成功后再 ack；ack 只删除本席位的记录。
+- 客户端注意事项：
+  - 对局进行中记录尚未生成，有效令牌也回 404；房间仍存活（对局中 / 刚断线）时**不得**因 404 丢弃待结算令牌，只在超过保留期或已确认后丢弃（客户端按“首次 404 起 2 小时后丢弃”处理）。进程非正常崩溃时该局无记录，令牌永远 404，按同一规则过期丢弃。
+  - 必须在收到 `start` 时就保存 `claim_token`：取消再来一局的倒计时后房间回到 `both_joined`，不再补发上一局的 `coop_result`，只能用保存的令牌经 HTTP 取回。
+  - `ack` 回 `removed: true` 只表示内存中已删除；若写盘失败，重启后记录会重新出现。客户端按 `player_id + battle_id` 幂等结算，重复取回不会重复发奖。
+  - 服务进程关闭时正在进行的对局记为 `aborted`（不发奖），先写盘，再向在线席位推送 `coop_result`，然后才关闭连接。
+- 开战前服务端校验两个 AI 席位都有 3 个合法 creature 的阵容（含回落阵容）；任一为空的关卡视为不存在（`invalid_stage`），实战阵容以服务端校验后的 `bots[*].roster` 为准。
+- 监控：结算文件持续写失败（如损坏文件改名失败）时只有日志 `coop_results_save_failed`，`/healthz` 不反映；建议对该日志事件告警。
+- 两接口：仅 `POST`（其他 405），有 CORS；每 IP 每分钟合计 `max_coop_claims_per_ip_per_minute` 次（429）；`protocol_version` 不符 → 400 `version_mismatch`。令牌只在请求正文中，不进 URL / 日志。
+
+## 合作结算凭据持久化
+
+- 文件：`coop_results_path`，默认 `user://coop_results.json`。headless 服务端的 `user://` 在 Linux 上是服务进程用户的 `$HOME/.local/share/godot/app_userdata/Creature Arena/`（EC2 上以 ubuntu 运行时即 `/home/ubuntu/.local/share/godot/app_userdata/Creature Arena/coop_results.json`），在发布目录之外，**部署 / 回滚不会覆盖它**。实际绝对路径见启动日志 `server_started.coop_results_path`。
+- 格式：`{"format":"creature-arena-coop-results","schema_version":1,"records":{<sha256(claim_token) hex>: {result, created_unix, expires_unix}}}`。只存令牌的 SHA-256，从不存明文；`claim_token` 明文只在其房间存续期间留在内存中（用于给本席位重连补发），房间关闭即清除。
+- 原子写：每局结束（两个席位一次）、每次 ack、过期清理时整文件重写：先写 `<path>.tmp`，flush / close 成功后 `rename` 覆盖（POSIX 原子；未做 fsync，掉电可能丢最后一次写入）。写失败记 `coop_results_save_failed`，旧文件保持不变，该结果仍可经 WS 与本进程内存取回，重启后丢失。
+- 加载只读：启动时加载，过期记录只在内存中剔除；文件损坏时记 `coop_results_corrupt` 并从空集合开始，**第一次写盘前**把原文件改名为 `<path>.corrupt-<unix>` 保留现场（不静默覆盖）。因此部署脚本在 18090 / 18091 上试启动的候选进程只读这个文件，不会与在线进程争写。
+- 保留与磁盘占用：`coop_result_ttl` 默认 7 天，每 60 秒清理一次；上限 `coop_result_max_records`（默认 2000）条，约 430 B/条 → 最多约 0.86 MB（加同样大小的临时文件）。正常情况下客户端领取后立即 ack，文件只有几十条。只有一个进程可以使用同一个文件（单进程部署，不支持多实例共享）。
+- 运维：备份 / 迁移时停服后复制该文件即可；删除该文件 = 所有未领取的合作结算凭据作废（玩家将无法补领奖励）。
 
 ## 恢复票据
 
@@ -210,9 +278,9 @@ server {
 
 ## 日志
 
-stdout 单行 JSON：`{"ts":"<UTC ISO8601>","level","event","room_id",...}`。主要事件：`server_started`（含 `modes`）、`http_request`、`room_created`（含 `mode`、`load`）、`room_joined`、`seat_joined`、`room_state`（from/to/reason）、`ws_hello`、`seat_connected` / `seat_disconnected`（含 `why`）、`battle_paused` / `battle_resumed` / `grace_expired`（含 `team`）、`battle_started` / `battle_finished`（含 `winner_team`）、`rate_limited`、`ws_auth_failed`（`reason`: `bad_credentials` / `room_not_found` / `not_hello`）、`room_purged`；v3 新增 `room_resumed` / `seat_resumed`、`resume_ticket_expired`、`room_resume_rate_limited`、`server_draining` / `server_undrained`、`admin_drain_accepted` / `admin_drain_rejected`（`reason`: `stale_ts`、`nonce_replayed`、`verify_failed`、`signers_missing`、`bad_*` 等）/ `admin_drain_rate_limited`、`battle_core_2v2_unavailable`；另有 `seat_released`、`room_create_ip_cap`、`ws_idle_timeout`、`ws_no_client_ip_header`、`log_suppressed` 及上面列出的滥用类 `ws_*` 事件。任何客户端输入都不会产生引擎 ERROR / WARNING 输出（`test_server_abuse.gd` 断言），stdout 只有单行 JSON。
+stdout 单行 JSON：`{"ts":"<UTC ISO8601>","level","event","room_id",...}`。主要事件：`server_started`（含 `modes`）、`http_request`、`room_created`（含 `mode`、`load`）、`room_joined`、`seat_joined`、`room_state`（from/to/reason）、`ws_hello`、`seat_connected` / `seat_disconnected`（含 `why`）、`battle_paused` / `battle_resumed` / `grace_expired`（含 `team`）、`battle_started` / `battle_finished`（含 `winner_team`）、`rate_limited`、`ws_auth_failed`（`reason`: `bad_credentials` / `room_not_found` / `not_hello`）、`room_purged`；v3 新增 `room_resumed` / `seat_resumed`、`resume_ticket_expired`、`room_resume_rate_limited`、`server_draining` / `server_undrained`、`admin_drain_accepted` / `admin_drain_rejected`（`reason`: `stale_ts`、`nonce_replayed`、`verify_failed`、`signers_missing`、`bad_*` 等）/ `admin_drain_rate_limited`、`battle_core_2v2_unavailable`；v4 新增 `coop_catalog_unavailable`、`stage_changed` / `team_changed`、`coop_result_recorded`（`battle_id`、`stage_id`、`winner_team`、`persisted`）、`coop_result_fetched` / `coop_result_acked`（`seat`、`battle_id`）、`coop_claim_rate_limited`、`coop_results_loaded` / `coop_results_purged` / `coop_results_capped` / `coop_results_corrupt` / `coop_results_corrupt_moved` / `coop_results_save_failed`，`room_created` 带 `stage_id` 与 `enemy_source`（`coop_enemy_teams` 或回落 `stage_team_fallback`），`battle_started` / `battle_finished` 带 `match_seq`、`battle_id`；另有 `seat_released`、`room_create_ip_cap`、`ws_idle_timeout`、`ws_no_client_ip_header`、`log_suppressed` 及上面列出的滥用类 `ws_*` 事件。任何客户端输入都不会产生引擎 ERROR / WARNING 输出（`test_server_abuse.gd` 断言），stdout 只有单行 JSON。
 
-令牌（invite / session）、恢复票据、排空签名与 nonce、`Authorization` 头从不写入日志；日志层另有兜底：丢弃名字含 token / ticket / authorization / secret / signature / nonce 的字段，并把任何 64 位 hex 片段替换为 `[redacted]`。
+令牌（invite / session）、恢复票据、`claim_token`、排空签名与 nonce、`Authorization` 头从不写入日志；日志层另有兜底：丢弃名字含 token / ticket / authorization / secret / signature / nonce 的字段，并把任何 64 位 hex 片段替换为 `[redacted]`。
 
 ## 已知限制
 
@@ -239,3 +307,8 @@ stdout 单行 JSON：`{"ts":"<UTC ISO8601>","level","event","room_id",...}`。�
 - 平局时 `result.winner_team` 与 `result.winner_side` 都为 `"draw"`。v2 的 `winner_seat` 已移除。
 - ack 的非出牌拒绝原因（契约未列）：`invalid_state`（当前状态不接受该意图）、`bad_message`（字段类型错误）、`opponent_left`（有席位已离开时请求重赛）、`server_draining`（排空中请求重赛）。HTTP 层另有契约外的通用错误：400 `bad_request`、400 `mode_unavailable`、404 `not_found`、405 `method_not_allowed`、408 / 413 / 431 / 501。
 - 服务端发出 error / ack 后约 0.25 秒才真正关闭 WS：Godot 原生 `WebSocketPeer` 客户端在同一次 `poll()` 内完成关闭握手时会丢弃尚未读取的消息。
+- coop_story 的关卡资格（`eligible`）完全按客户端本机进度上报，服务端不验证、不防作弊；`rewardable` 也因此只是提示，不能当作可信的首通证明。
+- coop_story 中对局结束时不在线的席位（含暂停次数用尽后离线、被 `/resume` 顶替尚未重连的瞬间）一律记为 `disconnected`、不可发奖，即使队伍获胜。
+- `aborted` 结果只在进程正常退出（主循环结束并调用 `GameServer.stop()`）时记录；崩溃或被强杀时进行中的合作对局没有结算记录，客户端持有的 `claim_token` 会得到 404（应在多次 404 后放弃并清除待结算项）。部署前的排空保证计划内重启时没有进行中的对局。
+- `claim_token` 明文在其房间存续期间（最长到房间关闭）保留在服务端内存，用于给本席位重连补发；持久化与日志中都只有摘要。
+- 结算文件每次写入整文件重写并阻塞主循环（2000 条上限时约 35 ms）；未做 fsync。

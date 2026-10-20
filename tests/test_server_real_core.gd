@@ -1,6 +1,6 @@
 extends "res://tests/test_server_rooms.gd"
 
-# 用真实 BattleSim 跑服务端端到端主流程（1v1 旧流程 + 2v2 四席位）：建房 / 加入 / 准备 / 倒计时 / 开战、
+# 用真实 BattleSim 跑服务端端到端主流程（1v1 旧流程 + 2v2 四席位 + coop_story 双人合作）：建房 / 加入 / 准备 / 倒计时 / 开战、
 # 快照与事件的席位隐私、出牌 ack 与重复 seq 幂等、非法出牌、限流、断线暂停与重连、弃权。
 # 战斗核心缺少 v2 接口时服务端拒绝启动，本测试判失败（而不是静默跳过）。
 # 运行：godot --headless --path . -s res://tests/test_server_real_core.gd
@@ -24,6 +24,7 @@ func _run() -> void:
 		await _test_battle_flow(a)
 		await _test_grace_forfeit()
 		await _test_real_2v2()
+		await _test_real_coop(a)
 		_test_logs_real()
 	_finish()
 
@@ -108,6 +109,75 @@ func _test_real_2v2() -> void:
 	for n in ["s0", "s1", "s2"]:
 		(ws[n] as WsClient).send({"t": "leave", "seq": 5})
 	await _wait(func() -> bool: return ["s0", "s1", "s2"].all(func(n): return (ws[n] as WsClient).closed), 2.0)
+
+
+# 真实核心 coop_story：两真人（a1 / a2）对两个服务端 AI（b1 / b2）。AI 席位开启战术 AI 与关卡画像，真人席位关闭；
+# 两个 AI 都在行动（各自的单位发起攻击 / 技能，事件 side 为 b1 / b2）；真人出牌；一人离开 → A 队判负并产生 coop_result。
+func _test_real_coop(srv) -> void:
+	var stage := "stage_03"
+	var team_a1 := ["bulbasaur", "charmander", "squirtle"]
+	var team_a2 := ["pikachu", "geodude", "abra"]
+	var created := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": PROTO, "mode": "coop_story", "stage_id": stage, "team": team_a1})
+	var cj: Dictionary = created.get("json", {})
+	_check(int(created["status"]) == 201 and str(cj.get("side", "")) == "a1", "real core: coop room created (%s)" % [cj.get("error", "")])
+	if int(created["status"]) != 201:
+		return
+	var room_id := str(cj.get("room_id", ""))
+	var jr := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": team_a2})
+	var jj: Dictionary = jr.get("json", {})
+	_check(int(jr["status"]) == 200 and str(jj.get("side", "")) == "a2", "real core: coop join -> a2")
+	var h := await _ws_hello(WS_A, room_id, str(cj.get("session_token", "")))
+	var g := await _ws_hello(WS_A, room_id, str(jj.get("session_token", "")))
+	h.send({"t": "ready", "seq": 1, "ready": true, "eligible": true})
+	g.send({"t": "ready", "seq": 1, "ready": true, "eligible": true})
+	var started := await _wait(func() -> bool: return h.has("start") and g.has("start") and not h.last_snapshot().is_empty(), 6.0)
+	_check(started, "real core: coop battle starts")
+	if not started:
+		return
+	var room = srv.manager.get_room(room_id)
+	var sim = room.runner.sim
+	var es: Dictionary = srv.catalog.enemy_setup(stage)
+	_check(str(sim.mode) == "2v2" and not sim.is_tactics_enabled("a1") and not sim.is_tactics_enabled("a2") and sim.is_tactics_enabled("b1") and sim.is_tactics_enabled("b2"), "real core coop: tactics AI on for b1 / b2 only")
+	_check(sim.tactics_profile("b1") == str((es["profiles"] as Array)[0]) and sim.tactics_profile("b2") == str((es["profiles"] as Array)[1]), "real core coop: AI seats use stage profiles %s" % [es["profiles"]])
+	var creatures := {}
+	for side in ["a1", "a2", "b1", "b2"]:
+		var ids: Array = []
+		for uid in sim.teams[side]:
+			ids.append(str(sim.units[uid].creature_id))
+		creatures[side] = ids
+	_check(creatures["a1"] == team_a1 and creatures["a2"] == team_a2 and creatures["b1"] == (es["teams"] as Array)[0] and creatures["b2"] == (es["teams"] as Array)[1], "real core coop: rosters from submitted teams and stage AI teams (%s)" % [creatures])
+	var hand: Array = h.last_snapshot()["state"].get("hand", [])
+	var card := _pick_card(hand, ["shield", "terrain", "swap", "evolve", "partner"])
+	h.send({"t": "play_card", "seq": 2, "card_id": card.get("card_id", "none"), "target": _target_for(card)})
+	await _wait(func() -> bool: return h.has_ack(2), 2.0)
+	_check(h.has_ack(2), "real core coop: human play_card acked")
+	var acted := await _wait(func() -> bool: return _ai_acted(h, "b1") and _ai_acted(h, "b2"), 8.0)
+	_check(acted, "real core coop: both AI seats act (attack / skill events from b1 and b2)")
+	var cards := 0
+	for ev in h.events:
+		if str((ev as Dictionary).get("type", "")) == "card_played" and str((ev as Dictionary).get("side", "")) in ["b1", "b2"]:
+			cards += 1
+	print("real core coop: AI card plays seen by a1 = %d" % cards)
+	var leak := false
+	for ev in h.events:
+		var e: Dictionary = ev
+		if str(e.get("type", "")) in ["card_drawn", "signature_ready"] and str(e.get("side", "")) != "a1" and e.has("card"):
+			leak = true
+	_check(not leak, "real core coop: no AI / teammate card faces in a1's events")
+	g.send({"t": "leave", "seq": 2})
+	var fin := await _wait(func() -> bool: return h.has("coop_result"), 3.0)
+	var cr: Dictionary = h.take("coop_result").get("result", {})
+	_check(fin and str(cr.get("winner_team", "")) == "B" and str(cr.get("reason", "")) == "teammate_forfeit" and not bool(cr.get("rewardable", true)), "real core coop: teammate leaves -> forfeit, coop_result not rewardable (%s)" % [cr])
+	h.send({"t": "leave", "seq": 3})
+	await _wait(func() -> bool: return h.closed, 2.0)
+
+
+static func _ai_acted(w: WsClient, side: String) -> bool:
+	for ev in w.events:
+		var e: Dictionary = ev
+		if str(e.get("side", "")) == side and str(e.get("type", "")) in ["attack_started", "skill_used", "card_played", "projectile_launched"]:
+			return true
+	return false
 
 
 func _test_logs_real() -> void:

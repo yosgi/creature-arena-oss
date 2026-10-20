@@ -2,6 +2,8 @@ extends RefCounted
 
 # 单个战斗单位的状态。纯数据，行为由 unit_ai / battle_sim 驱动。
 const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "channeling"]
+# 配置缺少 body_scale.stage_defaults 时的阶段体型缺省（契约 v5 1.7）。
+const DEFAULT_STAGE_SCALES := {"1": [1.0], "2": [1.0, 1.12], "3": [1.0, 1.1, 1.2]}
 
 var id: String = ""
 var side: String = ""                 # 席位 id（1v1：player / opponent；2v2：a1 / a2 / b1 / b2）
@@ -19,7 +21,7 @@ var hp: int = 1
 var attack: int = 1
 var defense: int = 1
 var speed: float = 0.0
-var radius: float = 16.0
+var radius: float = 16.0            # 当前阶段的碰撞 / 受击半径 = base_radius × radius_mult（v5）
 var preferred_range: float = 100.0
 var move_ids: Array[String] = []
 var move_cooldowns: Dictionary = {}   # move_id -> 剩余秒数
@@ -33,6 +35,12 @@ var base_preferred_range: float = 100.0
 var base_move_ids: Array[String] = []
 var base_signature: String = ""
 var base_partner_skill: String = ""
+# v5 体型：基础半径（阶段 1，creature.radius）、当前阶段的画面倍率与半径倍率。
+var base_radius: float = 16.0
+var visual_scale: float = 1.0
+var radius_mult: float = 1.0
+# 阶段缺省体型表（config.body_scale.stage_defaults：{"<max_stage>": [各阶段倍率]}），由 sim 在 setup 前设置。
+var scale_defaults: Dictionary = {}
 
 var position: Vector2 = Vector2.ZERO
 var facing: Vector2 = Vector2.DOWN
@@ -59,7 +67,13 @@ var is_partner: bool = false
 var partner_time_left: float = 0.0
 var partner_skill_used: bool = false
 var partner_cooldown: float = 0.0      # 退场后不可再被召唤的剩余秒数
-var statuses: Dictionary = {}          # status id -> 剩余秒
+var statuses: Dictionary = {}          # status id -> 剩余秒（视图兼容；层数见 status_stacks）
+# v5 状态框架：status id -> 层数（>= 1）；免疫标签 -> 剩余秒（控制 / 保护结束后的同类免疫窗口）。
+var status_stacks: Dictionary = {}
+var status_immune: Dictionary = {}
+# 麻痹的短停剩余秒数与下次判定倒计时（内部，不进快照）。
+var control_stop_left: float = 0.0
+var para_check_left: float = 0.0
 var signature_ready_time: float = 0.0  # 专属牌生成以来的秒数（手动优先窗口）
 
 # 内部（不进快照）：状态来源（status id -> {source_id, move_id}）、持续效果的小数累计、草地回血累计
@@ -69,7 +83,7 @@ var heal_carry: float = 0.0
 
 
 # 按配置初始化。creature 为 config.creature(creature_id) 的结果。
-func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, creature: Dictionary) -> void:
+func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, creature: Dictionary, p_scale_defaults: Dictionary = {}) -> void:
 	id = p_id
 	side = p_side
 	slot = p_slot
@@ -81,7 +95,10 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 	base_attack = maxi(1, int(creature.get("attack", 1)))
 	base_defense = maxi(1, int(creature.get("defense", 1)))
 	base_speed = float(creature.get("speed", 0.0))
-	radius = float(creature.get("radius", 16.0))
+	if not p_scale_defaults.is_empty():
+		scale_defaults = p_scale_defaults
+	base_radius = float(creature.get("radius", 16.0))
+	radius = base_radius
 	preferred_range = float(creature.get("preferred_range", 100.0))
 	base_preferred_range = preferred_range
 	base_move_ids.clear()
@@ -118,7 +135,16 @@ static func max_stage_of(creature: Dictionary) -> int:
 	return maxi(1, int((evo as Dictionary).get("max_stage", 1)))
 
 
-# 按阶段重算属性与技能（倍率相对基础形态，不复利）。不改 hp：保持 HP 比例由调用方处理。
+# 阶段缺省体型倍率：stage_defaults["<max_stage>"][stage-1]，缺失时 1.0。
+static func default_scale(defaults: Dictionary, max_stage: int, stage: int) -> float:
+	var row: Variant = (defaults if not defaults.is_empty() else DEFAULT_STAGE_SCALES).get(str(max_stage), [])
+	if row is Array and stage >= 1 and stage <= (row as Array).size():
+		return float((row as Array)[stage - 1])
+	return 1.0
+
+
+# 按阶段重算属性与技能（倍率相对基础形态，不复利）。不改 hp：进化的 HP 规则由调用方（sim.evolve_unit）处理。
+# v5：同时按阶段的 visual_scale / radius_mult（缺省取 scale_defaults）重算体型与半径。
 # move_overrides / partner_skill / signature 取阶段 1..stage 中最近一次定义（配置里通常已逐阶写全）。
 func apply_stage(creature: Dictionary, stage: int) -> void:
 	max_evolution_stage = max_stage_of(creature)
@@ -130,6 +156,10 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)))))
 	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)))))
 	speed = base_speed * float(entry.get("speed_mult", 1.0))
+	var dflt := default_scale(scale_defaults, max_evolution_stage, evolution_stage)
+	visual_scale = float(entry.get("visual_scale", dflt))
+	radius_mult = float(entry.get("radius_mult", dflt))
+	radius = maxf(1.0, base_radius * radius_mult)
 	var overrides := {}
 	var partner_skill := base_partner_skill
 	var signature := base_signature
@@ -181,6 +211,23 @@ func has_shield() -> bool:
 
 func has_status(status_id: String) -> bool:
 	return float(statuses.get(status_id, 0.0)) > 0.000001
+
+
+# 当前层数（未持有为 0）。
+func stacks_of(status_id: String) -> int:
+	if not has_status(status_id):
+		return 0
+	return maxi(1, int(status_stacks.get(status_id, 1)))
+
+
+# 快照 / HUD 用的状态视图：{status_id: {time_left, stacks, source}}；source 为施加该状态的招式 id（无则 ""）。
+func status_view() -> Dictionary:
+	var out := {}
+	for sid in statuses:
+		if float(statuses[sid]) > 0.000001:
+			var src: Dictionary = status_sources.get(sid, {}) if status_sources.get(sid, {}) is Dictionary else {}
+			out[String(sid)] = {"time_left": float(statuses[sid]), "stacks": stacks_of(String(sid)), "source": String(src.get("move_id", ""))}
+	return out
 
 
 func hp_ratio() -> float:

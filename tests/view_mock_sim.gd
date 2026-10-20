@@ -18,6 +18,12 @@ extends RefCounted
 #   team_sides、partner_of_team（每队同时最多 1 只伙伴）、card_targets、winner_team；同队技能 / 投射物 / 绝招不伤队友。
 # 测试辅助：give_card / grant_signature / set_pokeballs / clear_hand / force_end / settle / summon_partner /
 #           evolve_unit / spawn_barrel / damage_barrel / apply_status / use_partner_skill / use_skill。
+# v5（docs/v5_contract.md 第 1 节，仅表现层需要的部分）：每席位常驻换人牌 "<side>_swap"（手牌第一张、打出不移除、不进抽牌池、
+#   不回收，同席位手动换人最短间隔 cards.swap.min_interval → swap_cooldown）；随机手牌上限 3（get_side_state 增加
+#   random_hand_count / swap_cooldown）；状态为 {id: {time_left, stacks}}，按 statuses 定义叠层（status_applied 带 stacks，
+#   新增 status_stacks_changed），控制（paralysis / sleep / stun）与守住（protect：免伤害与新状态，伤害事件 amount 0 + protected）；
+#   damage.critical（独立 RNG，crit_up 层数提高几率；force_crit_next 测试用）；进化保留已损 HP、单位 visual_scale / radius；
+#   伙伴 5 秒 / 召回 18 秒 / 伤害 ×0.8 / 抽牌进度 ×0.5。配置缺 v5 字段时由 _apply_v5_defaults 补上样例招式与状态。
 
 const TICK_RATE := 30
 const ROAM_SPEED := 95.0
@@ -56,6 +62,8 @@ var signature_damage_scale: float = 0.3
 var demo_cycle: float = 20.0
 var barrel_first_delay: float = 2.0
 var opponent_script: Array = []
+var crit_enabled: bool = true        # 自然暴击（独立 RNG，不影响抽牌 / 木桶随机流）
+var force_crit_next: bool = false    # 下一次伤害必定暴击（测试 / 演示）
 
 var _events: Array = []
 var _acc: float = 0.0
@@ -73,6 +81,8 @@ var _cancel_swap_at: float = -1.0
 var _sides: Dictionary = {}          # side -> {pokeballs, pokeball_progress, draw_progress, hand, next_card, tactics}
 var _rng := RandomNumberGenerator.new()
 var _team: Dictionary = {}           # side -> "A" | "B"
+var _crit_rng := RandomNumberGenerator.new()
+var _last_swap: Dictionary = {}      # side -> 上次手动换人的 elapsed
 
 
 class MockConfig extends RefCounted:
@@ -148,8 +158,10 @@ class MockUnit extends RefCounted:
 	var partner_skill_used: bool = false
 	var partner_cooldown: float = 0.0
 	var partner_skill_id: String = ""
-	var statuses: Dictionary = {}
+	var statuses: Dictionary = {}        # v5：status id -> {time_left, stacks}
 	var signature_ready_time: float = 0.0
+	var visual_scale: float = 1.0
+	var base_radius: float = 18.0
 
 	func is_alive() -> bool:
 		return hp > 0
@@ -168,12 +180,14 @@ class MockUnit extends RefCounted:
 # 2v2 缺省席位见 default_match_2v2()。
 func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionary = {}, p_match: Dictionary = {}) -> void:
 	_rng.seed = rng_seed
+	_crit_rng.seed = rng_seed * 7919 + 13
 	config = MockConfig.new()
 	var d: Dictionary = config_data
 	if d.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/battle_config.json"))
 		if parsed is Dictionary:
 			d = parsed
+	_apply_v5_defaults(d)
 	config.data = d
 	elapsed = start_elapsed
 	_start_elapsed = start_elapsed
@@ -224,6 +238,7 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 			u.defense = float(c.get("defense", 10))
 			u.speed = float(c.get("speed", 80))
 			u.radius = float(c.get("radius", 18))
+			u.base_radius = u.radius
 			u.preferred_range = float(c.get("preferred_range", 140))
 			u.signature_move_id = str(c.get("signature", ""))
 			u.partner_skill_id = str(c.get("partner_skill", ""))
@@ -243,6 +258,10 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 		_send_in(side, str((teams[side] as Array)[0]))
 	var draw_cfg: Dictionary = config.section("resources").get("draw", {})
 	for side: String in sides:
+		# v5：常驻换人牌固定为手牌第一张（不占随机手牌上限）
+		var sw := _make_swap_card(side)
+		((_sides[side] as Dictionary)["hand"] as Array).insert(0, sw)
+		_emit({"type": "card_drawn", "side": side, "card": sw.duplicate(), "reason": "start"})
 		for _k in int(draw_cfg.get("start_hand", 2)):
 			_draw_card(side, "start")
 
@@ -432,8 +451,18 @@ func get_side_state(side: String) -> Dictionary:
 		"pokeball_progress": float(s.get("pokeball_progress", 0.0)),
 		"draw_progress": float(s.get("draw_progress", 0.0)),
 		"hand_count": (s.get("hand", []) as Array).size(),
+		"random_hand_count": _normal_count(side) if _sides.has(side) else 0,
+		"swap_cooldown": swap_cooldown_left(side),
 		"partner_unit_id": str(partner.get(side, "")),
 	}
+
+
+# 同席位两次手动换人的剩余间隔（秒）
+func swap_cooldown_left(side: String) -> float:
+	if not _last_swap.has(side):
+		return 0.0
+	var gap: float = float(config.card("swap").get("min_interval", 3.0))
+	return maxf(0.0, gap - (elapsed - float(_last_swap[side])))
 
 
 func get_hand(side: String) -> Array:
@@ -471,6 +500,8 @@ func can_play_card(side: String, card_id: String, target: Dictionary = {}) -> Di
 				state_reason = "swap_in_progress"
 			elif get_bench_units(side).is_empty():
 				state_reason = "no_bench"
+			elif swap_cooldown_left(side) > 0.0:
+				state_reason = "swap_cooldown"
 			elif target.has("unit_id"):
 				var tu: MockUnit = units.get(str(target["unit_id"]))
 				if tu == null or tu.side != side or tu.state != "benched" or not tu.is_alive() or tu.is_partner:
@@ -539,7 +570,10 @@ func _play(side: String, card_id: String, target: Dictionary, auto: bool) -> boo
 	var c := _find_card(side, card_id)
 	var s: Dictionary = _sides[side]
 	var cost: int = 0 if free_auto else int(check["cost"])
-	(s["hand"] as Array).erase(c)
+	if str(c["kind"]) == "swap":
+		_last_swap[side] = elapsed       # 常驻换人牌：不移除，记录间隔
+	else:
+		(s["hand"] as Array).erase(c)
 	if cost > 0:
 		s["pokeballs"] = int(s["pokeballs"]) - cost
 		_emit({"type": "pokeballs_changed", "side": side, "pokeballs": int(s["pokeballs"]), "delta": -cost, "reason": "card"})
@@ -573,6 +607,14 @@ func _play(side: String, card_id: String, target: Dictionary, auto: bool) -> boo
 # ---------------------------------------------------------------- 测试辅助
 
 func give_card(side: String, def_id: String) -> Dictionary:
+	if def_id == "swap":
+		# 常驻换人牌每席位只有一张：已在手中则直接返回（不产生抽牌事件）
+		for existing in (_sides[side] as Dictionary)["hand"]:
+			if str((existing as Dictionary)["kind"]) == "swap":
+				return existing
+		var sw := _make_swap_card(side)
+		((_sides[side] as Dictionary)["hand"] as Array).insert(0, sw)
+		return sw
 	var c := _make_card(side, def_id)
 	((_sides[side] as Dictionary)["hand"] as Array).append(c)
 	_emit({"type": "card_drawn", "side": side, "card": c.duplicate(), "reason": "natural"})
@@ -601,8 +643,15 @@ func set_pokeballs(side: String, n: int) -> void:
 		_emit({"type": "pokeballs_changed", "side": side, "pokeballs": n, "delta": n - before, "reason": "natural"})
 
 
-func clear_hand(side: String) -> void:
-	((_sides[side] as Dictionary)["hand"] as Array).clear()
+# 清空手牌；v5 常驻换人牌保留（keep_swap = false 时也清掉，模拟旧核心）
+func clear_hand(side: String, keep_swap: bool = true) -> void:
+	var hand: Array = (_sides[side] as Dictionary)["hand"]
+	var i := 0
+	while i < hand.size():
+		if keep_swap and str((hand[i] as Dictionary)["kind"]) == "swap":
+			i += 1
+		else:
+			hand.remove_at(i)
 
 
 func force_end(win: String, reason: String = "knockout") -> void:
@@ -650,9 +699,14 @@ func evolve_unit(uid: String) -> void:
 	var stages: Array = (c.get("evolution", {}) as Dictionary).get("stages", [])
 	var next := u.evolution_stage + 1
 	var st: Dictionary = stages[next - 1] if stages.size() >= next else {}
-	var ratio := u.hp_ratio()
+	# v5：保留已损失的 HP 点数；体型与半径按阶段
+	var lost: int = u.max_hp - u.hp
 	u.max_hp = roundi(float(u.base_max_hp) * float(st.get("hp_mult", 1.0)))
-	u.hp = maxi(1, floori(float(u.max_hp) * ratio))
+	u.hp = clampi(u.max_hp - lost, 1, u.max_hp)
+	var defaults: Array = [1.0, 1.12] if u.max_evolution_stage <= 2 else [1.0, 1.1, 1.2]
+	var dflt: float = float(defaults[mini(next - 1, defaults.size() - 1)])
+	u.visual_scale = float(st.get("visual_scale", dflt))
+	u.radius = u.base_radius * float(st.get("radius_mult", dflt))
 	u.attack = float(c.get("attack", 10)) * float(st.get("attack_mult", 1.0))
 	u.defense = float(c.get("defense", 10)) * float(st.get("defense_mult", 1.0))
 	u.speed = float(c.get("speed", 80)) * float(st.get("speed_mult", 1.0))
@@ -694,10 +748,10 @@ func damage_barrel(barrel_id: String, amount: int, side: String, source_id: Stri
 			return
 
 
-func apply_status(uid: String, status: String, duration: float, source_id: String = "") -> void:
+func apply_status(uid: String, status: String, duration: float, source_id: String = "", move_id: String = "") -> void:
 	var u: MockUnit = units.get(uid)
 	if u != null:
-		_apply_status(u, status, duration, source_id)
+		_apply_status(u, status, duration, source_id, move_id)
 
 
 # ---------------------------------------------------------------- 每 tick
@@ -769,6 +823,10 @@ func _make_card(side: String, def_id: String, owner: MockUnit = null) -> Diction
 	}
 
 
+func _make_swap_card(side: String) -> Dictionary:
+	return {"card_id": "%s_swap" % side, "def_id": "swap", "kind": "swap", "arg": "", "unit_id": "", "move_id": ""}
+
+
 func _find_card(side: String, card_id: String) -> Dictionary:
 	var s: Dictionary = _sides.get(side, {})
 	for c in s.get("hand", []):
@@ -785,10 +843,12 @@ func _signature_card(u: MockUnit) -> Dictionary:
 	return {}
 
 
+# 随机手牌数（不含常驻换人牌与专属绝招牌）
 func _normal_count(side: String) -> int:
 	var n := 0
 	for c in (_sides[side] as Dictionary)["hand"]:
-		if str((c as Dictionary)["kind"]) != "signature":
+		var k: String = str((c as Dictionary)["kind"])
+		if k != "signature" and k != "swap":
 			n += 1
 	return n
 
@@ -815,7 +875,7 @@ func _draw_card(side: String, reason: String) -> void:
 	var total := 0.0
 	for def_id: String in config.section("cards"):
 		var def: Dictionary = config.card(def_id)
-		if not def.has("weight"):
+		if not def.has("weight") or def_id == "swap":
 			continue
 		var w := float(def["weight"])
 		if (def_id == "swap" or def_id == "partner") and not _reserves_alive(side):
@@ -853,7 +913,7 @@ func _recycle_dead_cards() -> void:
 			var c: Dictionary = hand[i]
 			var kind: String = str(c["kind"])
 			var reason := ""
-			if (kind == "swap" or kind == "partner") and not _reserves_alive(side):
+			if kind == "partner" and not _reserves_alive(side):
 				reason = "no_bench"
 			elif kind == "evolve" and _team_all_max(side):
 				reason = "max_stage"
@@ -1278,11 +1338,28 @@ func _damage_barrel(bd: Dictionary, amount: int, source_id: String, side: String
 
 # ---------------------------------------------------------------- 状态
 
-func _apply_status(u: MockUnit, status: String, duration: float, source_id: String) -> void:
+func _apply_status(u: MockUnit, status: String, duration: float, source_id: String, move_id: String = "") -> void:
 	if status == "" or not u.is_alive():
 		return
-	u.statuses[status] = duration
-	_emit({"type": "status_applied", "unit_id": u.id, "side": u.side, "status": status, "duration": duration, "source_id": source_id})
+	# 守住：免疫他人施加的新状态
+	if u.statuses.has("protect") and source_id != u.id and source_id != "":
+		return
+	var def: Dictionary = config.status(status)
+	var max_stacks: int = maxi(1, int(def.get("max_stacks", 1)))
+	var refresh: String = str(def.get("refresh", "refresh_duration"))
+	var cur: Dictionary = u.statuses.get(status, {})
+	if not cur.is_empty():
+		if refresh == "ignore":
+			return
+		var before: int = int(cur.get("stacks", 1))
+		cur["time_left"] = maxf(float(cur.get("time_left", 0.0)), duration)
+		if refresh == "add_stack" and before < max_stacks:
+			cur["stacks"] = before + 1
+			_emit({"type": "status_stacks_changed", "unit_id": u.id, "side": u.side, "status": status, "stacks": before + 1, "duration": duration, "move_id": move_id})
+		return
+	u.statuses[status] = {"time_left": duration, "stacks": 1}
+	_emit({"type": "status_applied", "unit_id": u.id, "side": u.side, "status": status, "duration": duration, "stacks": 1,
+		"source_id": source_id, "move_id": move_id})
 
 
 func _step_statuses(dt: float) -> void:
@@ -1296,12 +1373,13 @@ func _step_statuses(dt: float) -> void:
 		if u.statuses.is_empty():
 			continue
 		for sid in u.statuses.keys():
-			var left: float = float(u.statuses[sid]) - dt
+			var e: Dictionary = u.statuses[sid]
+			var left: float = float(e["time_left"]) - dt
 			if left <= 0.0 or not u.is_alive():
 				u.statuses.erase(sid)
 				_emit({"type": "status_expired", "unit_id": u.id, "side": u.side, "status": str(sid)})
 			else:
-				u.statuses[sid] = left
+				e["time_left"] = left
 		if not pulse or not u.is_targetable():
 			continue
 		if u.statuses.has("regen") and u.hp < u.max_hp:
@@ -1527,9 +1605,18 @@ func use_skill(uid: String, move_id: String) -> void:
 			target_id = tgt.id
 			_emit({"type": "skill_used", "unit_id": u.id, "side": u.side, "move_id": move_id, "kind": kind, "target_id": target_id})
 			_heal(tgt, float(m.get("heal_pct", 0.1)), u.id, move_id)
-		"status":
+			if m.has("status"):
+				_apply_status(tgt, str(m["status"]), float(m.get("duration", 4.0)), u.id, move_id)
+		"status", "protect":
+			var tgt2: MockUnit = u
+			if str(m.get("status_target", "self")) in ["enemy", "area_enemy"]:
+				var foe = _pick_foe(u)
+				if foe == null:
+					return
+				tgt2 = foe
+			target_id = tgt2.id
 			_emit({"type": "skill_used", "unit_id": u.id, "side": u.side, "move_id": move_id, "kind": kind, "target_id": target_id})
-			_apply_status(u, str(m.get("status", "atk_up")), float(m.get("duration", 4.0)), u.id)
+			_apply_status(tgt2, str(m.get("status", "atk_up")), float(m.get("duration", 4.0)), u.id, move_id)
 		"field":
 			_emit({"type": "skill_used", "unit_id": u.id, "side": u.side, "move_id": move_id, "kind": kind, "target_id": ""})
 			var t: String = str(m.get("terrain", "grass"))
@@ -1567,6 +1654,12 @@ func _step_unit(u: MockUnit, dt: float) -> void:
 			_emit({"type": "ai_state_changed", "unit_id": u.id, "state": "idle", "target_id": u.target_id})
 		return
 	if mode == "channeling" or u.state == "channeling":
+		return
+	# v5 控制：睡眠 / 眩晕无法行动；麻痹在下方移动时减速
+	if u.statuses.has("sleep") or u.statuses.has("stun"):
+		if u.state == "attacking":
+			u.state = "idle"
+			b["mode"] = "roam"
 		return
 	if mode == "dash":
 		var dt_u: MockUnit = units.get(str(b.get("dash_target", "")))
@@ -1615,7 +1708,8 @@ func _step_unit(u: MockUnit, dt: float) -> void:
 		"roam":
 			var wps := _waypoints(u)
 			var wp: Vector2 = wps[int(b["wp"]) % wps.size()]
-			var spd := ROAM_SPEED * (0.8 if terrain == "water" else 1.0) * (0.7 if u.statuses.has("slow") else 1.0)
+			var spd := ROAM_SPEED * (0.8 if terrain == "water" else 1.0) * (0.7 if u.statuses.has("slow") else 1.0) \
+				* (0.5 if u.statuses.has("paralysis") else 1.0) * (1.5 if u.statuses.has("speed_up") else 1.0)
 			var to := wp - u.position
 			if to.length() < 6.0:
 				b["wp"] = int(b["wp"]) + 1
@@ -1790,21 +1884,30 @@ func _step_projectiles(dt: float) -> void:
 func _apply_damage(src: MockUnit, dst: MockUnit, mid: String, scale: float) -> void:
 	if not dst.is_targetable():
 		return
+	if dst.statuses.has("protect"):
+		# 守住：攻击被屏障挡下（与核心一致发 protect_blocked），不扣血、不推进资源
+		_emit({"type": "protect_blocked", "unit_id": dst.id, "side": dst.side, "source_id": src.id, "move_id": mid})
+		return
 	var m: Dictionary = config.move(mid)
 	var mtype := str(m.get("type", "normal"))
 	var eff: float = config.type_multiplier(mtype, dst.type)
 	var tmul: float = float(config.terrain(terrain).get("type_multiplier", {}).get(mtype, 1.0))
 	var shield: float = float(config.card("shield").get("damage_reduction", 0.4)) if dst.shield_time_left > 0.0 else 0.0
 	var mark: float = 1.25 if dst.statuses.has("mark") else 1.0
-	var amount: int = maxi(1, roundi(float(dst.max_hp) * scale * eff * tmul * (1.0 - shield) * mark))
+	var pdef: Dictionary = config.card("partner")
+	var pmul: float = float(pdef.get("attack_mult", 1.0)) if src.is_partner else 1.0
+	var crit := _roll_crit(src)
+	var cmul: float = float((config.section("combat").get("crit", {}) as Dictionary).get("mult", 1.5)) if crit else 1.0
+	var amount: int = maxi(1, roundi(float(dst.max_hp) * scale * eff * tmul * (1.0 - shield) * mark * pmul * cmul))
 	dst.hp = maxi(0, dst.hp - amount)
 	_emit({"type": "damage", "source_id": src.id, "target_id": dst.id, "move_id": mid, "amount": amount, "hp": dst.hp,
-		"max_hp": dst.max_hp, "effectiveness": eff, "terrain_multiplier": tmul, "shielded": shield > 0.0})
+		"max_hp": dst.max_hp, "effectiveness": eff, "terrain_multiplier": tmul, "shielded": shield > 0.0, "critical": crit})
 	var bcfg: Dictionary = config.section("resources").get("pokeballs", {})
 	var dcfg: Dictionary = config.section("resources").get("draw", {})
 	var ratio := float(amount) / float(maxi(1, dst.max_hp))
 	_add_ball_progress(dst.side, minf(float(bcfg.get("per_hit_cap", 0.35)), ratio * float(bcfg.get("on_damage_taken_per_hp_ratio", 2.0))), "damage_taken")
-	_add_draw_progress(src.side, minf(float(dcfg.get("per_hit_cap", 0.35)), ratio * float(dcfg.get("on_damage_dealt_per_hp_ratio", 2.5))), "hit")
+	var dmul: float = float(pdef.get("draw_progress_mult", 1.0)) if src.is_partner else 1.0
+	_add_draw_progress(src.side, minf(float(dcfg.get("per_hit_cap", 0.35)), ratio * float(dcfg.get("on_damage_dealt_per_hp_ratio", 2.5))) * dmul, "hit")
 	if src.is_on_field() and str(active.get(src.side, "")) == src.id:
 		var scfg: Dictionary = config.card("signature")
 		_add_signature_charge(src, minf(float(scfg.get("per_hit_cap", 0.08)), ratio * float(scfg.get("on_damage_dealt_per_hp_ratio", 0.6))))
@@ -1825,6 +1928,70 @@ func _apply_damage(src: MockUnit, dst: MockUnit, mid: String, scale: float) -> v
 		dst.state = "hurt"
 		(_brains[dst.id] as Dictionary)["mode"] = "hurt"
 		(_brains[dst.id] as Dictionary)["timer"] = 0.3
+
+
+# 暴击判定（独立 RNG，不打乱抽牌 / 木桶随机流）：crit_up 层数对应 combat.crit.stage_rates
+func _roll_crit(src: MockUnit) -> bool:
+	if force_crit_next:
+		force_crit_next = false
+		return true
+	if not crit_enabled:
+		return false
+	var ccfg: Dictionary = config.section("combat").get("crit", {})
+	var rates: Array = ccfg.get("stage_rates", [0.0625, 0.125, 0.5, 1.0])
+	var stage := 0
+	for sid in src.statuses:
+		if str(sid) == "crit_up" or str(config.status(str(sid)).get("stat", "")) == "crit_stage":
+			stage += int((src.statuses[sid] as Dictionary).get("stacks", 1))
+	stage = mini(stage, mini(int(ccfg.get("max_stage", 3)), rates.size() - 1))
+	return _crit_rng.randf() < float(rates[stage]) if not rates.is_empty() else false
+
+
+# 配置缺 v5 字段时补上（只用于画面 / HUD mock，不代表核心数值）
+static func _apply_v5_defaults(d: Dictionary) -> void:
+	var cards: Dictionary = d.get("cards", {})
+	var swap: Dictionary = cards.get("swap", {})
+	if not swap.has("min_interval"):
+		swap["min_interval"] = 3.0
+		swap.erase("weight")
+		var partner_def: Dictionary = cards.get("partner", {})
+		partner_def["duration"] = 5.0
+		partner_def["recall_cooldown"] = 18.0
+		partner_def["attack_mult"] = 0.8
+		partner_def["support_mult"] = 0.8
+		partner_def["draw_progress_mult"] = 0.5
+		var res: Dictionary = d.get("resources", {})
+		var draw: Dictionary = res.get("draw", {})
+		draw["hand_max"] = 3
+	if not d.has("combat"):
+		d["combat"] = {"crit": {"base_rate": 0.0625, "mult": 1.5, "max_stage": 3, "stage_rates": [0.0625, 0.125, 0.5, 1.0]}}
+	var sts: Dictionary = d.get("statuses", {})
+	var v5_statuses := {
+		"speed_up": {"stat": "speed", "mult": 1.5, "duration": 6.0, "max_stacks": 2, "refresh": "add_stack", "clear_on": ["swap", "faint"]},
+		"attack_up": {"stat": "attack", "mult": 1.25, "duration": 8.0, "max_stacks": 3, "refresh": "add_stack", "clear_on": ["swap", "faint"]},
+		"crit_up": {"stat": "crit_stage", "stage_delta": 1, "duration": 10.0, "max_stacks": 3, "refresh": "add_stack", "clear_on": ["swap", "faint"]},
+		"paralysis": {"stat": "speed", "mult": 0.5, "control": "paralysis", "duration": 3.0, "max_stacks": 1, "refresh": "ignore", "immune_tag": "paralysis"},
+		"sleep": {"control": "sleep", "duration": 2.5, "max_stacks": 1, "refresh": "ignore", "immune_tag": "sleep"},
+		"stun": {"control": "stun", "duration": 1.0, "max_stacks": 1, "refresh": "ignore", "immune_tag": "stun"},
+		"protect": {"protect": true, "duration": 1.5, "max_stacks": 1, "refresh": "ignore"},
+	}
+	for k in v5_statuses:
+		if not sts.has(k):
+			sts[k] = v5_statuses[k]
+	d["statuses"] = sts
+	var moves: Dictionary = d.get("moves", {})
+	var samples := {
+		"agility": {"display_name": "Agility", "type": "psychic", "kind": "status", "status": "speed_up", "status_target": "self", "duration": 6.0, "cooldown": 8.0, "vfx_profile": "agility"},
+		"swords_dance": {"display_name": "Swords Dance", "type": "normal", "kind": "status", "status": "attack_up", "status_target": "self", "duration": 8.0, "cooldown": 8.0, "vfx_profile": "swords_dance"},
+		"focus_energy": {"display_name": "Focus Energy", "type": "normal", "kind": "status", "status": "crit_up", "status_target": "self", "duration": 10.0, "cooldown": 10.0, "vfx_profile": "focus_energy"},
+		"thunder_wave": {"display_name": "Thunder Wave", "type": "electric", "kind": "status", "status": "paralysis", "status_target": "enemy", "duration": 3.0, "cooldown": 9.0, "vfx_profile": "thunder_wave"},
+		"protect": {"display_name": "Protect", "type": "normal", "kind": "protect", "status": "protect", "status_target": "self", "duration": 1.5, "cooldown": 10.0, "vfx_profile": "protect"},
+		"recover": {"display_name": "Recover", "type": "normal", "kind": "heal", "heal_pct": 0.4, "target": "self", "cooldown": 12.0, "vfx_profile": "recover"},
+	}
+	for k in samples:
+		if not moves.has(k):
+			moves[k] = samples[k]
+	d["moves"] = moves
 
 
 # win：1v1 为获胜席位 / "draw"；2v2 为获胜队伍 "A" | "B" | "draw"（契约：2v2 的 winner 等于 winner_team）

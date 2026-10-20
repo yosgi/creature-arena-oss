@@ -4,10 +4,15 @@ extends RefCounted
 # 不持有 Node；由 arena_view 的单位层在 _draw 中调用 draw_* 绘制。
 # v3：伙伴（虚线描边 + 徽章 + 助战剩余时间环）、进化阶段（星标 1–3、体型略增、进化闪光与光环、可选的阶段精灵）、
 # 职业小徽章、状态图标（atk_up / def_up / slow / regen / burn / mark / taunt），以及自动绝招倒计时所需的本地计时。
+# v5：体型 visual_scale（快照字段；缺省时按阶段 +6%）以脚底为锚点绘制，形态切换时短暂放大过渡；碰撞半径随快照 radius 更新；
+# 状态为 {id: {time_left, stacks}}（兼容旧的 {id: 秒}），类别见 vfx_library.gd；控制状态（麻痹 / 睡眠 / 眩晕）改变精灵着色与动作，
+# 速度增益记录最近位置供残影。状态图标行（含层数与剩余秒数）由 arena_view 在 Overlay 屏幕层绘制，保证手机字号。
 # position / dir 均为"显示坐标"：flip（viewer_side == opponent）时世界坐标绕战场中心旋转 180°，
 # 朝向向量取反后再取八方向索引。remote 模式下 position 对 sim 位置做指数逼近（快照之间平滑）。
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
+const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 
 const SPRITE_SCALE := 2.5        # 源像素 → 世界单位（略大于地形的 2×，保证手机上角色可读）
 const HURT_TIME := 0.32
@@ -25,7 +30,12 @@ const REMOTE_RATE := 14.0        # 远程插值指数逼近速率（1/秒）：�
 const REMOTE_SNAP_DIST := 96.0   # 超过该距离直接跳到目标（换人出生点等瞬移）
 const EVO_FLASH_TIME := 0.6
 const EVO_AURA_TIME := 2.2
-const STAGE_SCALE_STEP := 0.06   # 每进化一阶体型放大（缺进化形态图时也能看出变化）
+const STAGE_SCALE_STEP := 0.06   # 快照没有 visual_scale 时：每进化一阶体型放大（缺进化形态图时也能看出变化）
+const SCALE_TRANSITION := 0.45   # 体型切换过渡时长（秒）
+const SCALE_BUMP := 0.12         # 过渡中的短暂额外放大
+const HEAD_H := 64.0             # 体型 1.0 时 HP 条相对脚底的高度
+const TRAIL_STEP := 0.05         # 残影采样间隔
+const TRAIL_MAX := 6
 const GOLD := Color("f4cb61")
 const STATUS_ORDER: Array[String] = ["taunt", "mark", "burn", "poisoned", "slow", "atk_up", "def_up", "regen"]
 const STATUS_COLORS := {
@@ -37,6 +47,14 @@ const STATUS_COLORS := {
 	"poisoned": Color("be67df"),
 	"mark": Color("ff3b5c"),
 	"taunt": Color("ffd23f"),
+}
+# 状态类别配色（v5 图标按类别画；旧状态 id 的颜色见 STATUS_COLORS）
+const CATEGORY_COLORS := {
+	"attack_up": Color("ff6b5e"), "defense_up": Color("4fa3ff"), "speed_up": Color("4fe0ff"), "crit_up": Color("ffcf5a"),
+	"speed_down": Color("a88bff"), "attack_down": Color("c98a7e"), "defense_down": Color("7e98c9"),
+	"paralysis": Color("ffe14d"), "sleep": Color("9aa8ff"), "stun": Color("ffb347"), "protect": Color("9fe6ff"),
+	"heal": Color("6cd36c"), "burn": Color("ff8a3d"), "poison": Color("be67df"), "mark": Color("ff3b5c"), "taunt": Color("ffd23f"),
+	"other": Color("c4ced5"),
 }
 const ROLE_COLORS := {
 	"ranged": Color("ffe14d"),
@@ -87,7 +105,9 @@ var partner_left := 0.0
 var partner_total := 8.0
 var evolution_stage := 1
 var max_stage := 1
-var statuses: Dictionary = {}    # status id -> 剩余秒（只读引用 sim 数据）
+var statuses: Dictionary = {}    # status id -> {time_left, stacks}（每帧由快照归一，兼容旧格式）
+var status_defs: Dictionary = {} # config.statuses（类别推断用，arena_view 注入）
+var status_sources: Dictionary = {}  # 本地核心的 status_sources（{id: {source_id, move_id}}），用于按招式取持续特效
 var signature_cooldown := 0.0
 var sig_ready_t := 0.0           # 专属牌生成以来的秒数（快照之间本地连续递增）
 var _sig_ready_sim := -1.0
@@ -95,6 +115,16 @@ var evo_flash := 0.0
 var evo_aura := 0.0
 var stage_sprites: Dictionary = {}   # stage -> SpriteSet（配置给出阶段 sprite_dir 时）
 var base_sprites = null
+# v5 体型与控制
+var visual_scale := 1.0          # 目标体型（快照 visual_scale）
+var scale_shown := 1.0           # 当前显示体型（过渡中）
+var _scale_from := 1.0
+var _scale_t := -1.0             # >=0 过渡中
+var _has_visual_scale := false
+var trail: Array = []            # 速度残影：[{pos, tex, rect, t}]（最新在后）
+var _trail_acc := 0.0
+var control := ""                # 当前控制类别：paralysis / sleep / stun / ""
+var protected := false
 
 
 static func _g(u, key: String, fallback):
@@ -134,6 +164,7 @@ func init_from_unit(u, sprite_set, p_flip: bool = false, p_arena_size: Vector2 =
 		# 首次出现就已倒地：直接视为淡出完成
 		alive_view = false
 	_read_v3(u, 0.0)
+	_read_v5(u, 0.0, true)
 
 
 func _ratio(u) -> float:
@@ -194,6 +225,7 @@ func update(delta: float, u) -> void:
 	hp_ratio = _ratio(u)
 	target_id = str(u.target_id)
 	_read_v3(u, delta)
+	_read_v5(u, delta, false)
 	evo_flash = maxf(0.0, evo_flash - delta)
 	evo_aura = maxf(0.0, evo_aura - delta)
 	var s: String = str(u.state)
@@ -215,7 +247,14 @@ func update(delta: float, u) -> void:
 	elif hurt_timer > 0.0 and state != "attacking":
 		want = "hurt"
 	_set_anim(want)
-	anim_time += delta * anim_rate * (WALK_ANIM_RATE if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
+	var ctrl_rate := 1.0
+	if control == "sleep":
+		ctrl_rate = 0.0          # 睡眠：动作停住
+	elif control == "paralysis":
+		ctrl_rate = 0.45
+	elif control == "stun":
+		ctrl_rate = 0.2
+	anim_time += delta * anim_rate * ctrl_rate * (WALK_ANIM_RATE if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
 	if faint_time >= 0.0:
 		faint_time += delta
 		if faint_time > _faint_total() + FAINT_HOLD_TIME + FAINT_FADE_TIME:
@@ -242,8 +281,9 @@ func _read_v3(u, delta: float) -> void:
 		evolution_stage = stage
 		var alt = stage_sprites.get(stage)
 		sprites = alt if alt != null else base_sprites
-	var sts = _g(u, "statuses", {})
-	statuses = sts if sts is Dictionary else {}
+	statuses = VfxLibrary.normalize_statuses(_g(u, "statuses", {}), _g(u, "status_stacks", null))
+	var srcs = _g(u, "status_sources", {})
+	status_sources = srcs if srcs is Dictionary else {}
 	signature_cooldown = float(_g(u, "signature_cooldown", 0.0))
 	var srt: float = float(_g(u, "signature_ready_time", 0.0))
 	if signature_charge < 0.999:
@@ -255,6 +295,81 @@ func _read_v3(u, delta: float) -> void:
 	elif srt > 0.0:
 		# 两次快照之间本地推进；sim 侧尚未开始计时（srt == 0：入场中 / 未满级）时不推进
 		sig_ready_t += delta
+
+
+# v5：体型、半径、控制 / 保护、速度残影采样
+func _read_v5(u, delta: float, first: bool) -> void:
+	var r_v = u.get("radius")
+	if r_v != null:
+		radius = float(r_v)
+	var vs_v = u.get("visual_scale")
+	var want := 1.0 + STAGE_SCALE_STEP * float(evolution_stage - 1)
+	_has_visual_scale = vs_v != null
+	if vs_v != null and float(vs_v) > 0.0:
+		want = float(vs_v)
+	if first:
+		visual_scale = want
+		scale_shown = want
+		_scale_t = -1.0
+	elif not is_equal_approx(want, visual_scale):
+		_scale_from = scale_shown
+		visual_scale = want
+		_scale_t = 0.0
+	if _scale_t >= 0.0:
+		_scale_t += delta
+		var k := clampf(_scale_t / SCALE_TRANSITION, 0.0, 1.0)
+		var eased := 1.0 - (1.0 - k) * (1.0 - k)
+		scale_shown = lerpf(_scale_from, visual_scale, eased) * (1.0 + SCALE_BUMP * sin(k * PI))
+		if k >= 1.0:
+			_scale_t = -1.0
+			scale_shown = visual_scale
+	control = ""
+	protected = false
+	var fast := false
+	for sid in statuses:
+		var dv: Variant = status_defs.get(sid)
+		var cat := VfxLibrary.status_category(str(sid), dv as Dictionary if dv is Dictionary else {})
+		if VfxLibrary.is_control(cat) and control == "":
+			control = cat
+		elif cat == "protect":
+			protected = true
+		elif cat == "speed_up":
+			fast = true
+	# 速度增益：采样最近位置与帧，供残影（无增益时清空）
+	if fast and delta > 0.0 and faint_time < 0.0:
+		_trail_acc += delta
+		if _trail_acc >= TRAIL_STEP:
+			_trail_acc = 0.0
+			var tex := current_texture()
+			if tex != null:
+				trail.append({"pos": position, "tex": tex, "rect": sprite_rect(tex, current_scale())})
+				while trail.size() > TRAIL_MAX:
+					trail.pop_front()
+	elif not fast and not trail.is_empty():
+		trail.clear()
+
+
+func is_scaling() -> bool:
+	return _scale_t >= 0.0
+
+
+# 身体中心 / 头顶相对脚底的高度（随体型）
+func body_height(base: float = 22.0) -> float:
+	return base * scale_shown
+
+
+func head_height() -> float:
+	return HEAD_H * maxf(1.0, scale_shown)
+
+
+func status_left(sid: String) -> float:
+	var e: Variant = statuses.get(sid)
+	return float((e as Dictionary).get("time_left", 0.0)) if e is Dictionary else 0.0
+
+
+func status_stacks(sid: String) -> int:
+	var e: Variant = statuses.get(sid)
+	return int((e as Dictionary).get("stacks", 1)) if e is Dictionary else 0
 
 
 func on_evolved() -> void:
@@ -359,7 +474,7 @@ func current_alpha() -> float:
 
 
 func current_scale() -> float:
-	var base := 1.0 + STAGE_SCALE_STEP * float(evolution_stage - 1)
+	var base := scale_shown
 	if evo_flash > 0.0:
 		base *= 1.0 + 0.18 * sin((1.0 - evo_flash / EVO_FLASH_TIME) * PI)
 	if enter_timer > 0.0:
@@ -370,6 +485,10 @@ func current_scale() -> float:
 
 
 func shake_offset(now: float) -> Vector2:
+	if control == "paralysis" and int(now * 14.0) % 5 == 0:
+		return Vector2(sin(now * 120.0) * 2.0, 0.0)   # 麻痹：间歇抽动
+	if control == "stun":
+		return Vector2(sin(now * 9.0) * 2.5, 0.0)       # 眩晕：左右摇晃
 	if shake_timer <= 0.0:
 		return Vector2.ZERO
 	var k := shake_timer / SHAKE_TIME
@@ -418,6 +537,14 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 	var r := sprite_rect(tex, current_scale())
 	r.position += shake_offset(now)
 	var mod := Color(1, 1, 1, a)
+	match control:
+		"paralysis":
+			# 麻痹：黄色闪烁着色
+			mod = Color(1.25, 1.2, 0.55, a) if int(now * 10.0) % 2 == 0 else Color(1, 1, 0.8, a)
+		"sleep":
+			mod = Color(0.62, 0.66, 0.9, a)
+		"stun":
+			mod = Color(1.1, 0.95, 0.75, a)
 	if evo_flash > EVO_FLASH_TIME * 0.35:
 		mod = Color(4.0, 3.6, 2.2, a)
 	elif flash_timer > 0.0 or enter_timer > ENTER_TIME * 0.5:
@@ -430,7 +557,7 @@ func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 	if faint_time >= 0.0 or enter_timer > ENTER_TIME * 0.6:
 		return
 	var a := current_alpha()
-	var top := position.y - 64.0
+	var top := position.y - head_height()
 	var bar := Rect2(position.x - HP_BAR_W * 0.5, top, HP_BAR_W, HP_BAR_H)
 	ci.draw_rect(bar.grow(2.0), Color(0.04, 0.07, 0.09, 0.85 * a))
 	ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp_lag, bar.size.y)), Color(1, 0.95, 0.85, 0.85 * a))
@@ -443,7 +570,6 @@ func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 		_draw_partner_badge(ci, Vector2(bar.end.x + 11.0, top + HP_BAR_H * 0.5), partner_color, a)
 	if max_stage > 1:
 		draw_stage_stars(ci, Vector2(position.x, top - 10.0), evolution_stage, max_stage, 6.5, a)
-	_draw_status_icons(ci, Vector2(position.x, top - (26.0 if max_stage > 1 else 13.0)), a)
 
 
 # 伙伴徽章：伙伴色菱形 + 双点（"成对"），外圈为助战剩余时间环
@@ -458,49 +584,51 @@ func _draw_partner_badge(ci: CanvasItem, c: Vector2, col: Color, a: float) -> vo
 	ci.draw_circle(c + Vector2(2.2, 0), 1.6, Color(0.04, 0.07, 0.09, a))
 
 
-func _draw_status_icons(ci: CanvasItem, center: Vector2, a: float) -> void:
-	if statuses.is_empty():
-		return
-	var ids: Array[String] = []
-	for sid in STATUS_ORDER:
-		if statuses.has(sid):
-			ids.append(sid)
-	for sid in statuses:
-		if not ids.has(str(sid)):
-			ids.append(str(sid))
-	var n := mini(ids.size(), 5)
-	var step := 18.0
-	var x0 := center.x - step * float(n - 1) * 0.5
-	for i in n:
-		draw_status_icon(ci, Vector2(x0 + step * float(i), center.y), ids[i], 7.5, a, float(statuses.get(ids[i], 0.0)))
+# 状态图标行的锚点（显示坐标）：星标之上；arena_view 在 Overlay 中按屏幕像素排版图标、层数与剩余秒数
+func status_row_anchor() -> Vector2:
+	return Vector2(position.x, position.y - head_height() - (26.0 if max_stage > 1 else 13.0))
 
 
-# 状态图标：底色圆 + 白色符号；剩余不足 1 秒时闪烁
-static func draw_status_icon(ci: CanvasItem, c: Vector2, sid: String, r: float, a: float, left: float = 9.0) -> void:
-	var col: Color = STATUS_COLORS.get(sid, Color("c4ced5"))
+# 状态图标（按类别）：底色圆 + 白色符号；剩余不足 1 秒时闪烁。cat 也可传旧的状态 id（自动归类）。
+static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, a: float, left: float = 9.0) -> void:
+	if not CATEGORY_COLORS.has(cat):
+		cat = VfxLibrary.status_category(cat)
+	var col: Color = CATEGORY_COLORS.get(cat, CATEGORY_COLORS["other"])
 	if left < 1.0 and int(float(Time.get_ticks_msec()) / 120.0) % 2 == 0:
 		a *= 0.45
 	ci.draw_circle(c, r + 1.5, Color(0.04, 0.07, 0.09, 0.85 * a))
 	ci.draw_circle(c, r, Color(col, a))
 	var w := Color(1, 1, 1, a)
+	var ink := Color(0.1, 0.08, 0.02, a)
 	var lw := maxf(1.2, r * 0.28)
-	match sid:
-		"atk_up":
-			ci.draw_line(c + Vector2(0, r * 0.6), c + Vector2(0, -r * 0.55), w, lw)
-			ci.draw_polyline(PackedVector2Array([c + Vector2(-r * 0.45, -r * 0.1), c + Vector2(0, -r * 0.6), c + Vector2(r * 0.45, -r * 0.1)]), w, lw)
-		"def_up":
+	match cat:
+		"attack_up":
+			EffectLayer.draw_glyph(ci, "sword", c, r * 0.72, w)
+		"defense_up":
 			var sh := PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.5), c + Vector2(r * 0.5, -r * 0.5), c + Vector2(r * 0.5, 0.0), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.5, 0.0), c + Vector2(-r * 0.5, -r * 0.5)])
 			ci.draw_polyline(sh, w, lw)
-		"slow":
+		"speed_up":
+			EffectLayer.draw_glyph(ci, "chevrons", c, r * 0.6, w)
+		"crit_up":
+			EffectLayer.draw_glyph(ci, "crit", c, r * 0.72, ink)
+		"speed_down", "attack_down", "defense_down":
 			for k in 2:
 				var y := -r * 0.3 + float(k) * r * 0.45
 				ci.draw_polyline(PackedVector2Array([c + Vector2(-r * 0.45, y - r * 0.2), c + Vector2(0, y + r * 0.15), c + Vector2(r * 0.45, y - r * 0.2)]), w, lw)
-		"regen":
+		"paralysis":
+			EffectLayer.draw_glyph(ci, "bolt", c, r * 0.65, ink)
+		"sleep":
+			EffectLayer.draw_glyph(ci, "zzz", c, r * 0.6, w)
+		"stun":
+			EffectLayer._draw_starburst_static(ci, c, r * 0.7, 5, ink, 0.45)
+		"protect":
+			EffectLayer.draw_lattice_shape(ci, c, r * 0.6, Color(0.05, 0.2, 0.3, a), maxf(1.0, lw * 0.7))
+		"heal":
 			ci.draw_line(c + Vector2(-r * 0.55, 0), c + Vector2(r * 0.55, 0), w, lw * 1.2)
 			ci.draw_line(c + Vector2(0, -r * 0.55), c + Vector2(0, r * 0.55), w, lw * 1.2)
 		"burn":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.7), c + Vector2(r * 0.45, r * 0.15), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.45, r * 0.15)]), w)
-		"poisoned":
+		"poison":
 			ci.draw_circle(c + Vector2(-r * 0.25, r * 0.12), r * 0.23, w)
 			ci.draw_circle(c + Vector2(r * 0.24, -r * 0.28), r * 0.16, w)
 		"mark":
@@ -508,8 +636,8 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, sid: String, r: float, 
 			ci.draw_line(c + Vector2(-r * 0.8, 0), c + Vector2(-r * 0.25, 0), w, lw)
 			ci.draw_line(c + Vector2(r * 0.25, 0), c + Vector2(r * 0.8, 0), w, lw)
 		"taunt":
-			ci.draw_line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.15), Color(0.1, 0.08, 0.02, a), lw * 1.2)
-			ci.draw_circle(c + Vector2(0, r * 0.45), lw * 0.6, Color(0.1, 0.08, 0.02, a))
+			ci.draw_line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.15), ink, lw * 1.2)
+			ci.draw_circle(c + Vector2(0, r * 0.45), lw * 0.6, ink)
 		_:
 			ci.draw_circle(c, r * 0.3, w)
 

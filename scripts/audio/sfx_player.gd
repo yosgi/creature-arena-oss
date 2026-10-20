@@ -13,6 +13,8 @@ extends Node
 #   引擎在首个输入事件时恢复 AudioContext。切后台 / 失去焦点时停止全部声音。
 # - 时钟：内部 _clock 由 _process(delta) 推进，测试可调用 advance(delta) 注入；音高抖动用独立 RNG，
 #   与战斗随机流无关。声部结束时间按 stream 长度 / pitch 计算（不依赖音频驱动是否真的在混音）。
+# - 条件映射 cases：min（数值下限）、equals（等于，布尔按 "true" / "false" 比较）、in（字段值属于列表）、nonempty、equals_viewer。
+#   v5 用 in / equals 区分暴击、守住挡下、控制状态、守住、增益（节流规则不变，每个新音效各自有 min_interval / max_concurrent）。
 
 signal played(sfx_id: String, volume_db: float)
 
@@ -196,10 +198,14 @@ func event_side(ev: Dictionary) -> String:
 	return ""
 
 
+# 单位 id 形如 <side>_<slot>：1v1 的 player / opponent，2v2 的 a1 / a2 / b1 / b2 等任意席位名
 static func side_of_unit(unit_id: String) -> String:
 	for side in ["player", "opponent"]:
 		if unit_id.begins_with(side + "_"):
 			return side
+	var cut := unit_id.rfind("_")
+	if cut > 0 and unit_id.substr(cut + 1).is_valid_int():
+		return unit_id.substr(0, cut)
 	return ""
 
 
@@ -283,6 +289,11 @@ func _case_matches(c: Dictionary, ev: Dictionary, viewer_side: String) -> bool:
 	var eqs: Dictionary = _dict(c.get("equals", {}))
 	for k in eqs:
 		if str(ev.get(k, "")) != str(eqs[k]):
+			return false
+	var ins: Dictionary = _dict(c.get("in", {}))
+	for k in ins:
+		var allowed: Variant = ins[k]
+		if not (allowed is Array) or not (allowed as Array).has(str(ev.get(k, ""))):
 			return false
 	var nonempty: String = str(c.get("nonempty", ""))
 	if nonempty != "":

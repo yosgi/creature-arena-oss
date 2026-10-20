@@ -102,8 +102,21 @@ static func card_ref(def_id: String, cfg: Dictionary) -> Dictionary:
 	return content_ref("card.%s" % def_id, str(d.get("display_name", _pretty(def_id))).capitalize())
 
 
+# 状态名：content 的 status.<id> 优先；v5 新状态在 content 尚未提供时退回本层的 battle.status.<id>，再退回可读 id
 static func status_ref(status_id: String) -> Dictionary:
-	return content_ref("status.%s" % status_id, _pretty(status_id))
+	var key := "status.%s" % status_id
+	if not Loc.has_key(key):
+		if Loc.has_key("battle.status.%s" % status_id):
+			return loc_ref("battle.status.%s" % status_id)
+		# 带强度后缀的 id（attack_up_1 / speed_up_2）退回基础状态名
+		var cut := status_id.rfind("_")
+		if cut > 0 and status_id.substr(cut + 1).is_valid_int():
+			var base := status_id.substr(0, cut)
+			if Loc.has_key("status.%s" % base):
+				return content_ref("status.%s" % base, _pretty(base))
+			if Loc.has_key("battle.status.%s" % base):
+				return loc_ref("battle.status.%s" % base)
+	return content_ref(key, _pretty(status_id))
 
 
 static func terrain_ref(terrain_id: String, cfg: Dictionary) -> Dictionary:

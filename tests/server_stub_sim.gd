@@ -6,7 +6,8 @@ extends RefCounted
 #   enemy_sides / team_sides / winner_team），规则极简但确定：
 # - match 为空 = 旧版 1v1（player / opponent）；match.mode = "2v2" 时席位 a1 / a2（A）与 b1 / b2（B）；
 # - 每席位 2 只单位，开局 3 张手牌（shield 1 球、swap 2 球、terrain 1 球），3 个精灵球；
-# - 每秒每席位 +1 球（上限 5）；在场单位每 tick 掉一点 HP（A 队掉得慢）；
+# - 每秒每席位 +1 球（上限 5）；在场单位每 tick 掉一点 HP（默认 A 队掉得慢：drain_a / drain_b 可调，用来决定胜负）；
+# - set_tactics 记录各席位的开关与画像（tactics_enabled / tactics_profiles，coop_story 测试断言只开 AI 席位）；
 # - signature_tick 时给第一个席位发一张 signature 卡（私有事件 signature_ready）；
 # - elapsed 达到 time_limit 时按队伍剩余 HP 总和结束（time_limit），相同为 draw。
 
@@ -42,6 +43,9 @@ var active: Dictionary = {}
 var hands: Dictionary = {}
 var pokeballs: Dictionary = {}
 var tactics_enabled: Dictionary = {}
+var tactics_profiles: Dictionary = {}
+var drain_a: float = 0.05
+var drain_b: float = 0.1
 var play_count: int = 0          # 实际生效的出牌次数（测试据此断言没有重复执行）
 var plays: Array = []            # [{side, card_id}]
 var _events: Array = []
@@ -122,8 +126,9 @@ func set_tactics_enabled(side: String, enabled: bool) -> void:
 	tactics_enabled[side] = enabled
 
 
-func set_tactics(side: String, enabled: bool, _profile_id: String = "default") -> void:
+func set_tactics(side: String, enabled: bool, profile_id: String = "default") -> void:
 	tactics_enabled[side] = enabled
+	tactics_profiles[side] = profile_id
 
 
 func advance(delta: float) -> void:
@@ -147,7 +152,7 @@ func step() -> void:
 	elapsed += 1.0 / float(tick_rate)
 	for side in sides:
 		var u: Dictionary = units[active[side]]
-		u["hp"] = maxf(1.0, float(u["hp"]) - (0.05 if side_team[side] == "A" else 0.1))
+		u["hp"] = maxf(1.0, float(u["hp"]) - (drain_a if side_team[side] == "A" else drain_b))
 		if tick % tick_rate == 0 and int(pokeballs[side]) < 5:
 			pokeballs[side] = int(pokeballs[side]) + 1
 			_emit("pokeballs_changed", {"side": side, "pokeballs": pokeballs[side], "delta": 1, "reason": "natural"})

@@ -6,7 +6,9 @@ extends Node
 # 错误码直接取服务端 {"error": code}（协议 v3 新增 server_draining 503、ticket_invalid 401、room_not_found 404）；
 # 本地码：network_error（不可达 / 超时）、bad_response、http_error、service_unavailable，
 # 以及响应 protocol_version 与本地不一致时的 version_mismatch。
-# 注意：不得记录 session_token / invite_token / resume_ticket；票据只放在 POST 请求体中，不进 URL。
+# 协议 v4（docs/v5_contract.md 第 5 节）：合作剧情建房带 stage_id 与本机队伍 team；join 带本机 team；
+# POST /api/coop/result、/api/coop/ack 用 claim_token 取回 / 确认合作结算（服务器重启后仍可取回）。
+# 注意：不得记录 session_token / invite_token / resume_ticket / claim_token；这些只放在 POST 请求体中，不进 URL。
 
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 
@@ -16,13 +18,38 @@ var base_url := "http://localhost:8080"
 var protocol_version := 1
 
 
-# mode："1v1"（2 席位）或 "2v2"（4 席位）
-func create_room(mode: String, cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/rooms", {"protocol_version": protocol_version, "mode": mode}, "", cb)
+# mode："1v1"（2 席位）、"2v2"（4 席位）或 "coop_story"（2 真人 + 2 AI）。
+# extra：合作模式的 {stage_id, team: [3 family_id]}；其他模式为空。只合并这两个字段，不允许覆盖协议字段。
+func create_room(mode: String, cb: Callable, extra: Dictionary = {}) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/rooms", build_create_body(protocol_version, mode, extra), "", cb)
 
 
-func join_room(invite_token: String, cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/rooms/join", {"protocol_version": protocol_version, "invite_token": invite_token}, "", cb)
+# team：本机编队（3 个 family_id）；为空时不带该字段（旧模式不需要）
+func join_room(invite_token: String, cb: Callable, team: Array = []) -> void:
+	var body := {"protocol_version": protocol_version, "invite_token": invite_token}
+	if not team.is_empty():
+		body["team"] = team.duplicate()
+	_request(HTTPClient.METHOD_POST, "/api/rooms/join", body, "", cb)
+
+
+# 取回本席位的合作结算：{protocol_version, claim_token} → 结果（{result: {...}} 或扁平字段）
+func coop_result(claim_token: String, cb: Callable) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/coop/result", {"protocol_version": protocol_version, "claim_token": claim_token}, "", cb)
+
+
+# 确认已领取：服务端删除该席位的结算记录
+func coop_ack(claim_token: String, cb: Callable) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/coop/ack", {"protocol_version": protocol_version, "claim_token": claim_token}, "", cb)
+
+
+# 建房请求体（纯函数，便于测试）
+static func build_create_body(version: int, mode: String, extra: Dictionary = {}) -> Dictionary:
+	var body := {"protocol_version": version, "mode": mode}
+	if extra.has("stage_id"):
+		body["stage_id"] = str(extra["stage_id"])
+	if extra.get("team", null) is Array:
+		body["team"] = (extra["team"] as Array).duplicate()
+	return body
 
 
 # 用恢复票据换取原席位的新会话凭证与新票据（旧票据随即失效）。

@@ -48,10 +48,13 @@ const EVENT_FIELDS := {
 	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
 	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
 	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
+	# v5
+	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
+	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
 }
 const PARTNER_RETURN_REASONS := ["timeout", "fainted", "battle_over", "promoted"]
 const RECYCLE_REASONS := ["no_bench", "max_stage"]
-const SKILL_KINDS := ["heal", "status", "field"]
+const SKILL_KINDS := ["heal", "status", "field", "protect"]
 const SNAPSHOT_UNIT_FIELDS := ["id", "side", "slot", "creature_id", "hp", "max_hp", "position", "facing", "velocity", "state", "target_id",
 	"current_move_id", "action_time_left", "shield_time_left", "signature_charge", "signature_cooldown",
 	"role", "evolution_stage", "max_evolution_stage", "is_partner", "partner_time_left", "partner_skill_used", "partner_cooldown",
@@ -390,7 +393,8 @@ func _test_two_stage() -> void:
 	_check(pk.max_hp == expect_max, "max_hp x%.2f = %d (got %d)" % [float(s2["hp_mult"]), expect_max, pk.max_hp])
 	_check(pk.attack == int(round(float(base["attack"]) * float(s2["attack_mult"]))) and pk.defense == int(round(float(base["defense"]) * float(s2["defense_mult"]))), "attack / defense multipliers")
 	_check(is_equal_approx(pk.speed, float(base["speed"]) * float(s2["speed_mult"])), "speed multiplier")
-	_check(pk.hp == int(135 * expect_max / int(base["max_hp"])), "HP ratio kept (floor) %d" % pk.hp)
+	# v5：保留已损 HP（不再保持比例）
+	_check(pk.hp == clampi(expect_max - (int(base["max_hp"]) - 135), 1, expect_max), "lost HP kept (%d -> %d)" % [int(base["max_hp"]) - 135, expect_max - pk.hp])
 	_check(pk.partner_skill_id == String(s2["partner_skill"]), "partner skill upgraded")
 	_check(pk.is_final_stage(), "final stage")
 	_check(_find(evs, "pokeballs_changed", {"side": "player", "delta": -int(_base["cards"]["evolve"]["cost"])}).size() == 1, "evolve cost paid")
@@ -442,6 +446,8 @@ func _test_evolution_kept() -> void:
 	_check(_play(sim, "player", "swap"), "swap out")
 	_settle(sim)
 	_check(pk.state == "benched" and pk.evolution_stage == 2 and pk.max_hp == max_hp, "stage kept on bench")
+	# v5：同席位两次手动换人间隔 cards.swap.min_interval
+	_step_seconds(sim, float(_base["cards"]["swap"]["min_interval"]) + 0.1)
 	_check(_play(sim, "player", "swap", {"unit_id": pk.id}), "swap back")
 	_settle(sim)
 	_check(pk.evolution_stage == 2 and pk.is_final_stage(), "stage kept after re-entry")
@@ -928,7 +934,10 @@ func _test_partner_skills() -> void:
 	_check(_play(sim2, "player", "partner", {"unit_id": "player_1"}), "squirtle partner")
 	_step_seconds(sim2, float(_base["cards"]["partner"]["duration"]), evs)
 	_check(_find(evs, "partner_skill_used", {"unit_id": "player_1", "move_id": "shell_guard"}).size() == 1, "guard used once")
-	_check(_find(evs, "shield_applied", {"unit_id": "player_0", "reduction": float(_base["moves"]["shell_guard"]["shield_reduction"])}).size() == 1, "guard shields the main")
+	# v5：伙伴护盾有效量 × cards.partner.support_mult
+	var guard_red: float = float(_base["moves"]["shell_guard"]["shield_reduction"]) * float(_base["cards"]["partner"]["support_mult"])
+	var shields := _find(evs, "shield_applied", {"unit_id": "player_0"})
+	_check(shields.size() == 1 and is_equal_approx(float(shields[0]["reduction"]), guard_red), "guard shields the main (x support_mult)")
 	_check(_find(evs, "status_applied", {"unit_id": "player_1", "status": "taunt"}).size() == 1, "guard taunts")
 	# heal：妙蛙种子伙伴治疗低血主战
 	var sim3 = _new_sim(20, _quiet)
@@ -1129,8 +1138,10 @@ func _test_draw_rules() -> void:
 	_drain(sim3)
 	sim3.step()
 	evs = _drain(sim3)
-	_check(_find(evs, "card_recycled", {"card_id": sw, "reason": "no_bench"}).size() == 1 and _find(evs, "card_recycled", {"card_id": pc, "reason": "no_bench"}).size() == 1, "swap and partner recycled without reserve")
-	_check(sim3.rules.find_card("player", sw).is_empty() and sim3.rules.find_card("player", pc).is_empty(), "recycled cards left the hand")
+	# v5：常驻换人牌永不回收（置灰 no_bench），伙伴牌照常回收
+	_check(sw == "player_swap" and _find(evs, "card_recycled", {"card_id": sw}).is_empty() and _find(evs, "card_recycled", {"card_id": pc, "reason": "no_bench"}).size() == 1, "partner recycled without reserve, persistent swap kept")
+	_check(not sim3.rules.find_card("player", sw).is_empty() and sim3.rules.find_card("player", pc).is_empty(), "recycled partner left the hand, swap stays")
+	_check(String(sim3.can_play_card("player", sw, {})["reason"]) == "no_bench", "swap greyed with no_bench")
 	# 伙伴在场时伙伴牌权重（默认 0 = 暂停）
 	var sim4 = _new_sim(29, _quiet)
 	_settle(sim4)
@@ -1139,13 +1150,17 @@ func _test_draw_rules() -> void:
 	var mult: float = float(_base["cards"]["draw_rules"]["partner_weight_when_active"])
 	if mult <= 0.0:
 		_check(not c4.has("partner"), "partner paused while a partner is active")
-	_check(c4.has("swap") and c4.has("shield") and c4.has("evolve"), "other cards still drawn")
+	_check(not c4.has("swap") and c4.has("shield") and c4.has("evolve"), "other cards still drawn (swap never drawn)")
 	# 初始手牌也遵守资格
 	for s in [1, 2, 3, 4, 5]:
 		var solo = _new_sim(s, func(d: Dictionary) -> void:
 			d["teams"]["player"] = ["pikachu"])
+		var swaps := 0
 		for c in solo.get_hand("player"):
-			_check(String(c["kind"]) != "swap" and String(c["kind"]) != "partner", "solo start hand has no swap/partner (seed %d)" % s)
+			_check(String(c["kind"]) != "partner", "solo start hand has no partner (seed %d)" % s)
+			if String(c["kind"]) == "swap":
+				swaps += 1
+		_check(swaps == 1 and String(solo.get_hand("player")[0]["card_id"]) == "player_swap", "solo start hand has exactly the persistent swap (seed %d)" % s)
 
 
 func _test_v3_rejects() -> void:
@@ -1642,6 +1657,7 @@ func _test_balance() -> void:
 # signature_cancelled 的覆盖在 test_battle_cards.gd。
 func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
-		if type == "signature_cancelled":
+		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
+		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":
 			continue
 		_check(_seen_types.has(type), "event type %s observed" % type)

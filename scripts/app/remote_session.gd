@@ -1,7 +1,7 @@
 extends RefCounted
 
-# 好友房间会话（协议 v3，见 docs/progression_2v2_contract.md 第 3 节）：
-# 创建（选 1v1 / 2v2）/ 加入 / 刷新重连 / 恢复票据回席 → 大厅（全部席位、准备、倒计时）→ 远程战斗 → 结果（全员重赛投票 / 离开）。
+# 好友房间会话（协议 v4，见 docs/v5_contract.md 第 5 节与 docs/progression_2v2_contract.md 第 3 节）：
+# 创建（选 1v1 / 2v2 / 合作剧情）/ 加入 / 刷新重连 / 恢复票据回席 → 大厅（全部席位、准备、倒计时）→ 远程战斗 → 结果（全员重赛投票 / 离开）。
 # 战斗期间持有一个**不推进**的 BattleSim 镜像：只在收到 snapshot 时 load_snapshot；
 # 画面与 HUD 的事件全部来自服务端 events（镜像自身产生的事件一律丢弃）；
 # HUD 的出牌请求转换为 play_card 消息，服务端是唯一权威。
@@ -19,6 +19,19 @@ extends RefCounted
 # - 服务器重启：hello 收到 room_not_found、resume 收到 ticket_invalid / room_not_found → 终止（不重连），
 #   错误页显示"房间已结束"并提供重新开房；server_draining（503）与 room_closed reason server_update
 #   → 提示"服务器即将更新，请稍后再开房"。
+#
+# 双人合作剧情（mode "coop_story"）：
+# - 建房带 stage_id 与本机队伍（进度服务当前队伍）；加入带本机队伍（join_team，由 app_main 设置）。
+# - 席位：真人 s0→a1、s1→a2（A 队）；RoomState 中 bot: true 的伪席位为服务端 AI（B 队 b1 / b2），
+#   get_seat_ids() 只含真人席位（计数 / 重赛 / 断线横幅），get_display_seat_ids() 另附 AI 席位供大厅显示。
+# - 资格按本机进度：get_my_eligibility() 用进度服务 coop_eligible(stage_id)（缺失时降级为"已首通 + 下一关"并标注）；
+#   ready 消息附带 eligible；本机不满足时不发 ready:true。大厅进入 / 关卡确定后若服务端记录的 eligible 与本机不同，
+#   发一次 ready:false + eligible 上报（让房主看到队友是否满足前置）。
+# - 结算：start 中本席位的 claim_token 只交给进度服务暂存（pending_coop_results）与内存，
+#   不进 sessionStorage / URL / 日志 / 恢复票据；收到 coop_result → CoopClaims：
+#   本方胜利且资格有效 → progress.settle_coop(result)（同一 battle_id 只结算一次）→ 成功后才展示奖励 → POST /api/coop/ack
+#   → 进度服务删除暂存凭据；写入失败 → 可重试；败北 / 断线判负 / 离开 / 资格不满足 → 不发奖并说明（仍 ack）。
+#   1v1 / 2v2 PvP 不处理 coop_result，不调用 settle_coop。
 #
 # 会话公共接口（与 solo_session.gd 一致，供 battle_screen.gd 使用）：
 #   var sim; var viewer_side: String
@@ -40,6 +53,10 @@ signal failed(code: String, message: String)
 signal ended()
 # 重赛投票未成功（ack 被拒或未连接）：battle_screen 据此让 HUD 的"再来一局"按钮恢复可按
 signal rematch_rejected(reason: String)
+# 合作奖励领取状态变化（coop_claims.state）：battle_screen 刷新奖励面板
+signal coop_reward_changed()
+# 房主改选关卡（set_stage）被拒或未送达：room_screen 提示并提供"离开并重新开房"
+signal stage_change_rejected(reason: String)
 
 const PHASE_IDLE := "idle"
 const PHASE_CONNECTING := "connecting"
@@ -67,7 +84,7 @@ const DEAD_SEAT_CODES: Array[String] = ["unauthorized", "room_closed", "room_not
 # version_mismatch 不删：刷新到新版客户端后仍可用票据回到房间（房间若已不在，届时服务端回 room_not_found 再删）。
 const ROOM_ENDED_CODES: Array[String] = ["room_closed", "room_not_found", "ticket_invalid", "server_draining", "server_update", "host_left"]
 # 错误页提供"重新开房"的错误码
-const RECREATE_CODES: Array[String] = ["room_not_found", "ticket_invalid", "room_closed", "host_left"]
+const RECREATE_CODES: Array[String] = ["room_not_found", "ticket_invalid", "room_closed", "host_left", "invalid_stage", "invalid_team"]
 # 席位已被另一客户端接管：本页不得再以该席位发出任何意图（含 HTTP leave，否则会让另一标签页弃权）
 const SEAT_TAKEN_CODES: Array[String] = ["session_replaced"]
 # 房间状态：等待玩家加入 / 全部席位已加入（兼容旧名 waiting_for_guest / both_joined）
@@ -79,7 +96,7 @@ const REJECT_DEDUPE_SECONDS := 2.0
 # 断线后自 max(签发 / 使用, 断线) 起 resume_ticket_ttl 内有效；本地到期时间因此在在线期间滑动，最多比服务端早这么久。
 const TICKET_REFRESH_SECONDS := 30.0
 
-var api            # room_api.gd 或测试替身：create_room / join_room / resume_room / leave_room
+var api            # room_api.gd 或测试替身：create_room / join_room / resume_room / leave_room（合作另用 coop_result / coop_ack）
 var socket         # battle_socket.gd
 var bridge         # web_bridge.gd 或测试替身
 var sim_factory: Callable   # () -> BattleSim 镜像；无效时用默认配置构造
@@ -103,6 +120,14 @@ var sim = null
 var error_code := ""
 var error_message := ""
 var last_reject_reason := ""
+# 合作剧情
+var progress = null          # 进度服务（app_main 注入）：coop_eligible / settle_coop / 暂存领取凭据 / stage_info / get_team
+var stage_id := ""           # 合作关卡（建房选择，或 join 响应 / RoomState 的 stage_id）
+var local_team: Array = []   # 本机队伍（建房 / 加入时提交）
+var join_team: Array = []    # 加入时提交的本机队伍（app_main 设置；为空则不带）
+var coop_claims = null       # CoopClaims：本会话的合作结算领取
+var _claim_token := ""       # 本局本席位的 claim_token（只在内存与进度服务暂存中）
+var _eligible_sent_key := "" # 已上报的 "stage_id|eligible"，避免重复上报
 
 var _events: Array = []
 var _ticket_used := ""         # 本次 start_resume_ticket 使用的票据（失败时只删这一张）
@@ -146,6 +171,11 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 	socket.fatal_error.connect(_on_fatal_error)
 	socket.connection_lost.connect(_on_connection_lost)
 	socket.state_changed.connect(_on_socket_state)
+	if socket.has_signal("coop_result_received"):
+		socket.coop_result_received.connect(_on_coop_result)
+	coop_claims = CoopClaims.new(api, null)
+	# 用方法 Callable（不持有强引用），避免 会话 → coop_claims → lambda → 会话 的循环引用
+	coop_claims.changed.connect(_on_coop_claims_changed)
 
 
 # ---------------------------------------------------------------- 入口
@@ -157,9 +187,23 @@ func start_create(p_mode: String = AppSettings.MODE_1V1) -> void:
 	api.create_room(mode, _on_create_done)
 
 
+# 房主建合作房：stage_id 为本机已可挑战的关卡，team 为本机编队（3 个 family_id）
+func start_create_coop(p_stage_id: String, team_ids: Array) -> void:
+	mode = AppSettings.MODE_COOP
+	stage_id = p_stage_id
+	local_team = AppSettings.normalize_coop_team(team_ids)
+	_set_busy("room.busy.creating")
+	api.create_room(mode, _on_create_done, {"stage_id": stage_id, "team": local_team.duplicate()})
+
+
 func start_join(invite_token: String) -> void:
 	_set_busy("room.busy.joining")
-	api.join_room(invite_token, _on_join_done)
+	var t := AppSettings.normalize_coop_team(join_team)
+	if t.is_empty():
+		api.join_room(invite_token, _on_join_done)
+	else:
+		local_team = t
+		api.join_room(invite_token, _on_join_done, t.duplicate())
 
 
 # 用 sessionStorage 中的席位凭证重回原席位（同一标签页刷新后）：直接 WS hello，不走 HTTP
@@ -236,8 +280,17 @@ func rematch() -> void:
 		rematch_rejected.emit("disconnected")
 
 
+# 合作剧情：附带本机资格 eligible；本机不满足前置时不允许准备（返回 false，不发消息）
 func set_ready(ready: bool) -> bool:
-	return socket.send_ready(ready) > 0
+	if not is_coop():
+		return socket.send_ready(ready) > 0
+	var eligible := bool(get_my_eligibility().get("eligible", false))
+	if ready and not eligible:
+		return false
+	var ok: bool = socket.send_ready(ready, {"eligible": eligible}) > 0
+	if ok:
+		_eligible_sent_key = "%s|%s" % [stage_id, eligible]
+	return ok
 
 
 # 主动离开：WS leave（在线时）+ HTTP leave 兜底，清除席位凭证与恢复票据，回到菜单。
@@ -290,6 +343,15 @@ func is_two_vs_two() -> bool:
 	return mode == AppSettings.MODE_2V2
 
 
+func is_coop() -> bool:
+	return mode == AppSettings.MODE_COOP
+
+
+# 2v2 PvP 与合作剧情（四 side 队伍制）
+func is_team_mode() -> bool:
+	return AppSettings.is_team_mode(mode)
+
+
 func is_draining() -> bool:
 	return AppSettings.to_bool(room.get("draining", false), false)
 
@@ -320,20 +382,48 @@ func is_legacy_room() -> bool:
 	return false
 
 
-# 本房间全部席位 id（按席位号）：1v1 两个、2v2 四个；服务端多报的合法席位也包含
+# 本房间全部真人席位 id（按席位号）：1v1 两个、2v2 四个、合作两个；服务端多报的合法席位也包含（AI 伪席位除外）
 func get_seat_ids() -> Array[String]:
 	if is_legacy_room():
 		return AppSettings.seat_ids_for(mode, true)
-	var ids := AppSettings.seat_ids_for(mode)
+	var ids: Array[String] = []
+	for k in AppSettings.seat_ids_for(mode):
+		if not is_bot_seat(k):
+			ids.append(k)
 	var seats: Variant = room.get("seats", {})
 	if seats is Dictionary:
 		for k in AppSettings.SEAT_IDS:
-			if (seats as Dictionary).has(k) and not ids.has(k):
+			if (seats as Dictionary).has(k) and not ids.has(k) and not is_bot_seat(k):
 				ids.append(k)
 	return ids
 
 
-# 大厅显示顺序：本方队伍在前，同队按席位号
+# 合作剧情的 AI 伪席位（RoomState 中 bot: true，按 key 排序）；服务端尚未下发时用 b1 / b2 占位显示
+func get_bot_seat_ids() -> Array[String]:
+	var out: Array[String] = []
+	if not is_coop():
+		return out
+	var seats: Variant = room.get("seats", {})
+	if seats is Dictionary:
+		var keys: Array = (seats as Dictionary).keys()
+		keys.sort()
+		for k in keys:
+			if is_bot_seat(str(k)):
+				out.append(str(k))
+	if out.is_empty():
+		out.append("b1")
+		out.append("b2")
+	return out
+
+
+func is_bot_seat(which_seat: String) -> bool:
+	var info := get_seat_info(which_seat)
+	if info.has("bot"):
+		return AppSettings.to_bool(info["bot"])
+	return is_coop() and (which_seat == "b1" or which_seat == "b2")
+
+
+# 大厅显示顺序：本方队伍在前，同队按席位号；合作剧情最后附两个 AI 席位
 func get_display_seat_ids() -> Array[String]:
 	var mine := get_my_team()
 	var out: Array[String] = []
@@ -344,20 +434,26 @@ func get_display_seat_ids() -> Array[String]:
 		else:
 			rest.append(s)
 	out.append_array(rest)
+	out.append_array(get_bot_seat_ids())
 	return out
 
 
 func get_seat_team(which_seat: String) -> String:
-	var t: String = str(get_seat_info(which_seat).get("team", ""))
+	var t: String = AppSettings.team_letter(get_seat_info(which_seat).get("team", ""))
 	if t == "" and which_seat == seat and team != "":
 		return team
+	if t == "" and is_bot_seat(which_seat):
+		return "B"
 	return t if t != "" else AppSettings.team_for_seat(which_seat, mode)
 
 
 func get_seat_side(which_seat: String) -> String:
-	var s: String = str(get_seat_info(which_seat).get("side", ""))
+	var s: String = AppSettings.str_of(get_seat_info(which_seat).get("side", ""))
 	if s == "" and which_seat == seat and side != "":
 		return side
+	if s == "" and is_bot_seat(which_seat):
+		var bots := get_bot_seat_ids()
+		return "b2" if bots.find(which_seat) == 1 else "b1"
 	return s if s != "" else AppSettings.side_for_seat(which_seat, mode)
 
 
@@ -372,10 +468,12 @@ func is_host_seat(which_seat: String) -> bool:
 	return which_seat == "s0" or which_seat == "host"
 
 
-# "you" | "teammate" | "rival"
+# "you" | "teammate" | "rival" | "ai"（合作剧情的 AI 席位）
 func relation_of(which_seat: String) -> String:
 	if which_seat == seat:
 		return "you"
+	if is_bot_seat(which_seat):
+		return "ai"
 	return "teammate" if get_seat_team(which_seat) == get_my_team() else "rival"
 
 
@@ -388,6 +486,8 @@ func seat_number(which_seat: String) -> int:
 
 
 func seat_label(which_seat: String) -> String:
+	if is_bot_seat(which_seat):
+		return Loc.t("room.coop.ai_n", {"n": get_bot_seat_ids().find(which_seat) + 1})
 	return Loc.t("room.seat.n", {"n": seat_number(which_seat)})
 
 
@@ -442,6 +542,13 @@ func is_online() -> bool:
 
 func is_reconnecting() -> bool:
 	return socket.is_reconnecting()
+
+
+# 合作：本席位宝可梦已全部倒下而对局未结束（队友仍在作战）
+func is_spectating() -> bool:
+	if not is_coop() or sim == null or _sim_over() or not sim.has_method("side_has_alive"):
+		return false
+	return not bool(sim.side_has_alive(viewer_side))
 
 
 # 错误页是否提供"重新开房"
@@ -539,12 +646,16 @@ func _adopt(data: Dictionary) -> void:
 	seat = str(data.get("seat", ""))
 	session_token = str(data.get("session_token", ""))
 	ws_url = str(data.get("ws_url", ""))
-	side = str(data.get("side", ""))
+	side = AppSettings.str_of(data.get("side", ""))
 	if side == "":
 		side = AppSettings.side_for_seat(seat, mode)
-	team = str(data.get("team", ""))
+	# 合作建房 / 加入请求里的 team 是 family 列表；响应里的 team 只接受队伍字母
+	team = AppSettings.team_letter(data.get("team", ""))
 	if team == "":
 		team = AppSettings.team_for_seat(seat, mode)
+	var sid: String = AppSettings.str_of(data.get("stage_id", ""))
+	if sid != "":
+		stage_id = sid
 	viewer_side = side if side != "" else "player"
 	AppSettings.save_credentials(bridge, {"room_id": room_id, "seat": seat, "session_token": session_token, "ws_url": ws_url})
 	var ticket: String = str(data.get("resume_ticket", ""))
@@ -598,6 +709,8 @@ func _on_welcomed(p_seat: String, p_side: String, p_room: Dictionary, reconnecte
 	_touch_ticket()
 	if phase == PHASE_CONNECTING:
 		_set_phase(PHASE_LOBBY)
+	# 合作：断线期间对局已结束时，服务端在重连后补发本席位的 coop_result（附 claim_token），由 _on_coop_result 处理；
+	# 离开房间后仍未领取的，下次启动由 app_main 补领。
 
 
 func _on_room_updated(p_room: Dictionary) -> void:
@@ -607,8 +720,13 @@ func _on_room_updated(p_room: Dictionary) -> void:
 	if str(room.get("mode", "")) != "":
 		mode = AppSettings.normalize_mode(str(room.get("mode", "")))
 	var mine := get_seat_info(seat)
-	if str(mine.get("team", "")) != "":
-		team = str(mine.get("team", ""))
+	if AppSettings.team_letter(mine.get("team", "")) != "":
+		team = AppSettings.team_letter(mine.get("team", ""))
+	var room_stage: String = AppSettings.str_of(room.get("stage_id", ""))
+	if room_stage != "":
+		if room_stage != stage_id:
+			_eligible_sent_key = ""   # 关卡变了（房主改选）：服务端已清空全部 eligible，按新关卡重新上报
+		stage_id = room_stage
 	var rs := get_room_state()
 	_countdown_left = maxf(0.0, AppSettings.to_float(room.get("countdown_left", 0.0))) if rs == "countdown" else -1.0
 	var room_pause_seat: String = str(room.get("pause_seat", ""))
@@ -631,6 +749,7 @@ func _on_room_updated(p_room: Dictionary) -> void:
 			return
 	if rs == "finished":
 		_synth_result_from_room()
+	_sync_eligibility()
 	_refresh_banner()
 
 
@@ -638,17 +757,150 @@ func _on_room_updated(p_room: Dictionary) -> void:
 #（新一局 tick 从 0 起，同一局 tick 单调递增）。断线跨局时重连补发的 start 因此不会被当作同一局。
 func _on_match_started(info: Dictionary) -> void:
 	var seq_changed := _note_match_seq(info.get("match_seq", null))
-	if _resync_same_match and not seq_changed:
-		# 重连补发的 start：继续使用同一镜像，只等完整快照覆盖（若其实已换局，快照 tick 回退会再判出）
-		_resync_same_match = false
-		return
+	# 重连补发的 start：继续使用同一镜像，只等完整快照覆盖（若其实已换局，快照 tick 回退会再判出）
+	var resync := _resync_same_match and not seq_changed
 	_resync_same_match = false
-	_begin_new_match()
+	if not resync:
+		_begin_new_match()
+	if is_coop():
+		_take_claim_token(info)
+
+
+# 合作：start 中本席位的 claim_token 交给进度服务暂存（领取成功后由进度服务删除）；同一凭据只暂存一次。
+# 凭据不写日志 / sessionStorage / URL / 恢复票据记录。
+func _take_claim_token(info: Dictionary) -> void:
+	var token := AppSettings.claim_token_of(info.get("claim_token", ""))
+	if token == "" or token == _claim_token:
+		return
+	_claim_token = token
+	var sid: String = AppSettings.str_of(info.get("stage_id", ""))
+	if sid != "":
+		stage_id = sid
+	var rec := {"claim_token": token, "room_id": room_id, "stage_id": stage_id, "seat": seat,
+		"created_at_utc": AppSettings.utc_iso(_now_unix())}
+	var bid: String = AppSettings.str_of(info.get("battle_id", ""))
+	if bid != "":
+		rec["battle_id"] = bid
+	if _match_seq >= 0:
+		rec["match_seq"] = _match_seq
+	CoopClaims.stash_claim(progress, rec)
+
+
+# 服务端 coop_result（附本席位 claim_token，重连补发时 start 可能已错过）：只在合作房间处理；
+# 只处理本房间、本席位的结果。领取流程见 CoopClaims。
+func _on_coop_result(result: Dictionary, token: String = "") -> void:
+	if not is_coop():
+		return
+	var rid: String = AppSettings.str_of(result.get("room_id", ""))
+	if rid != "" and room_id != "" and rid != room_id:
+		return
+	var rseat: String = AppSettings.str_of(result.get("seat", ""))
+	if rseat != "" and seat != "" and rseat != seat:
+		return
+	if AppSettings.claim_token_of(token) != "" and token != _claim_token:
+		_take_claim_token({"claim_token": token, "stage_id": result.get("stage_id", ""), "battle_id": result.get("battle_id", "")})
+	coop_claims.api = api
+	coop_claims.progress = progress
+	coop_claims.handle_result(result, _claim_token)
+
+
+# 房主改选关卡（服务端 set_stage；仅开战前）。未送达返回 false
+func change_stage(new_stage: String) -> bool:
+	if not is_coop() or not is_host_seat(seat) or new_stage == "":
+		return false
+	if not socket.has_method("send_set_stage") or socket.send_set_stage(new_stage) < 0:
+		stage_change_rejected.emit("disconnected")
+		return false
+	return true
+
+
+func _on_coop_claims_changed() -> void:
+	coop_reward_changed.emit()
+
+
+# 合作奖励写入失败后的重试（battle_screen 的"重试"按钮）
+func retry_coop_reward() -> void:
+	coop_claims.progress = progress
+	coop_claims.retry()
+
+
+# ---------------------------------------------------------------- 合作：关卡与资格
+
+# 本机资格：{eligible, reason, missing: [stage_id], fallback}；见 CoopClaims.coop_eligibility
+func get_my_eligibility() -> Dictionary:
+	if stage_id == "":
+		return {"eligible": false, "reason": "unknown_stage", "missing": [], "fallback": false}
+	return CoopClaims.coop_eligibility(progress, stage_id)
+
+
+# 某真人席位在服务端记录的资格："yes" | "no" | "unknown"（尚未上报）
+func seat_eligible_state(which_seat: String) -> String:
+	var info := get_seat_info(which_seat)
+	var v: Variant = info.get("eligible", null)
+	if typeof(v) == TYPE_BOOL:
+		return "yes" if bool(v) else "no"
+	return "unknown"
+
+
+# 全部真人席位都已上报满足前置
+func coop_all_eligible() -> bool:
+	for s in get_seat_ids():
+		if seat_eligible_state(s) != "yes":
+			return false
+	return true
+
+
+func get_stage_name() -> String:
+	return CoopClaims.stage_name(progress, stage_id)
+
+
+# 席位队伍（family 列表）：RoomState 的 seats.*.roster（或数组形式的 team）；本席位缺失时用本机队伍
+func get_seat_roster(which_seat: String) -> Array:
+	var info := get_seat_info(which_seat)
+	for k in ["roster", "team"]:
+		var v: Variant = info.get(k, null)
+		if v is Array:
+			var out: Array = []
+			for item in v as Array:
+				var id := AppSettings.str_of(item)
+				if id != "":
+					out.append(id)
+			return out
+	if which_seat == seat:
+		return local_team.duplicate()
+	return []
+
+
+func roster_text(roster: Array) -> String:
+	return CoopClaims.family_names(progress, roster)
+
+
+# 大厅进入 / 关卡确定后：服务端记录的本席位 eligible 与本机不同 → 发一次 ready + eligible 上报
+#（保持当前准备状态；本机不再满足时同时取消准备）
+func _sync_eligibility() -> void:
+	if not is_coop() or phase != PHASE_LOBBY or stage_id == "" or not socket.is_online():
+		return
+	var rs := get_room_state()
+	if not (is_waiting_state(rs) or is_full_state(rs)):
+		return
+	var eligible := bool(get_my_eligibility().get("eligible", false))
+	var key := "%s|%s" % [stage_id, eligible]
+	if key == _eligible_sent_key:
+		return
+	if seat_eligible_state(seat) == ("yes" if eligible else "no"):
+		_eligible_sent_key = key
+		return
+	var want_ready := is_my_ready() and eligible
+	if socket.send_ready(want_ready, {"eligible": eligible}) > 0:
+		_eligible_sent_key = key
 
 
 func _begin_new_match() -> void:
 	_new_match_pending = true
 	_result_shown = false
+	_claim_token = ""
+	if coop_claims != null:
+		coop_claims.reset_view()
 	_synth_result = {}
 	_card_by_seq.clear()
 	_local_rejects.clear()
@@ -736,6 +988,10 @@ func _on_ack(seq: int, ok: bool, reason: String, intent: String) -> void:
 	if intent == "rematch":
 		if not ok:
 			rematch_rejected.emit(reason)
+		return
+	if intent == "set_stage":
+		if not ok:
+			stage_change_rejected.emit(reason)
 		return
 	if intent != "play_card" or not _card_by_seq.has(seq):
 		return
@@ -883,7 +1139,7 @@ func _synth_result_from_room() -> void:
 		return
 	var wt: String = AppSettings.team_of_result(r.get("winner_team", ""))
 	var winner: String = AppSettings.str_of(r.get("winner_side", ""))
-	if is_two_vs_two() and wt != "":
+	if is_team_mode() and wt != "":
 		winner = wt
 	elif winner == "":
 		if wt == "draw":
@@ -950,24 +1206,37 @@ func _make_sim():
 
 # 镜像构造用的 match（战斗契约第 1 节）：1v1 返回 {}（默认构造与 v3 兼容）；
 # 2v2 按席位给出 side / team / roster（roster 取 RoomState 席位的 roster，否则 config.room_rosters / teams；快照随后覆盖单位）。
+# 合作剧情复用 2v2 match：真人 a1 / a2 + AI b1 / b2（v5 1.8），match.mode 为 "2v2"。
 func build_match_info() -> Dictionary:
-	if not is_two_vs_two():
+	if not is_team_mode():
 		return {}
 	if _config == null:
 		_config = BattleConfig.load_default()
 	var rosters: Dictionary = _config.section("room_rosters")
 	var teams_cfg: Dictionary = _config.section("teams")
 	var seats_out: Array = []
-	for s in get_seat_ids():
+	var ids: Array[String] = get_seat_ids()
+	ids.append_array(get_bot_seat_ids())
+	for s in ids:
 		var s_side := get_seat_side(s)
 		var s_team := get_seat_team(s)
-		var roster: Variant = get_seat_info(s).get("roster", null)
-		if not roster is Array:
+		var roster: Variant = _known_roster(get_seat_roster(s))
+		if (roster as Array).is_empty():
 			roster = rosters.get(s_side, rosters.get(s_team, null))
 		if not roster is Array:
 			roster = teams_cfg.get(s_side, teams_cfg.get("player" if s_team == "A" else "opponent", []))
 		seats_out.append({"side": s_side, "team": s_team, "roster": (roster as Array).duplicate()})
-	return {"mode": mode, "seats": seats_out}
+	return {"mode": AppSettings.MODE_2V2, "seats": seats_out}
+
+
+# 只保留配置中存在的单位 id；有任何未知 id 时返回 []（改用默认阵容，快照随后覆盖），避免核心报 match 错误
+func _known_roster(ids: Array) -> Array:
+	var out: Array = []
+	for id in ids:
+		if _config.creature(str(id)).is_empty():
+			return []
+		out.append(str(id))
+	return out
 
 
 # 战斗核心是否已支持第 4 个构造参数 match（并行开发期间可能尚未合入）
@@ -1021,7 +1290,7 @@ func _compute_banner() -> Array:
 		return ["banner.reconnecting", {}]
 	if socket.awaiting_snapshot:
 		return ["banner.syncing", {}]
-	var team_mode := is_two_vs_two()
+	var team_mode := is_team_mode()
 	var rs := get_room_state()
 	if _peer_grace >= 0.0:
 		if team_mode:
@@ -1042,6 +1311,9 @@ func _compute_banner() -> Array:
 					return ["banner.opponent_disconnected", {}]
 			if is_draining():
 				return ["banner.server_update_soon", {}]
+			# 合作：本席位全灭、对局未结束 → 队友仍在作战，继续观战（不阻塞画面）
+			if is_spectating():
+				return ["banner.coop_spectating", {}]
 		"countdown":
 			return ["banner.rematch_in", {"seconds": maxi(1, ceili(_countdown_left))}]
 		"closed":
@@ -1068,3 +1340,373 @@ func _compute_banner() -> Array:
 				if theirs and not mine:
 					return ["banner.rival_wants_rematch", {}]
 	return ["", {}]
+
+
+# ---------------------------------------------------------------- 合作结算领取（会话内与 app_main 启动补领共用）
+
+# 进度服务接口（进度方实现，docs/v5_contract.md 第 4 节；按方法名探测，缺失时安全降级）：
+#   coop_eligible(stage_id) -> {ok, reason, first_clear}（也接受 bool 或 {eligible, reason, missing}）；不满足时用 missing_requires 补出缺的关卡
+#   settle_coop(result) -> {ok, rewards: [{source_id, mark, egg}], error, retryable, already_settled, first_clear, mark_gained, egg, reason}
+#     （幂等键 player_id + battle_id；ok 但 reason 非空 = 本机复核不发奖）
+#   remember_coop_claim(record: {claim_token, room_id, stage_id, seat, battle_id, match_seq?, created_at_utc}) —— 暂存领取凭据
+#   pending_coop_claims() -> [{claim_token, settled, …}]：settled = false 的取回结果后结算，settled = true 的只需 ack
+#   ack_coop_claim(claim_token) —— 服务端 ack 成功（或已无记录）后删除本地凭据
+#   方法名按 STASH_METHODS / PENDING_METHODS / DROP_METHODS 依次探测（兼容并行开发期的命名）。
+# 状态（state）：
+#   "" 无；"settling" 写入中；"settled" 已写入（rewards 非空）；"already" 已写入但无新奖励（首通已领过）；
+#   "retry" 写入失败可重试；"lost" 未获胜；"forfeit" 断线判负 / 离开；"ineligible" 资格不满足；"unavailable" 本机进度不可用。
+class CoopClaims extends RefCounted:
+	signal changed()
+
+	const STASH_METHODS: Array[String] = ["remember_coop_claim", "stash_coop_claim", "add_pending_coop_result"]
+	const PENDING_METHODS: Array[String] = ["pending_coop_claims", "pending_coop_results"]
+	const DROP_METHODS: Array[String] = ["ack_coop_claim", "remove_coop_claim", "remove_pending_coop_result"]
+	# 结果原因中表示断线判负 / 离开的取值（只发给败方队伍；合作中真人断线即 A 队判负）
+	# 服务端（server/room.gd _record_coop_results）本席位视角的 reason：knockout / time_limit 为完成战斗；
+	# left（本席位离开）、disconnected（本席位断线判负或结束时不在线）、teammate_forfeit（队友离开 / 断线致本队判负）、aborted（服务端中止）
+	const FORFEIT_REASONS: Array[String] = ["forfeit", "left", "leave", "disconnected", "teammate_forfeit"]
+	# 取回 / 确认时这些错误说明服务端已没有该记录或凭据格式不符：删除本地暂存
+	const DEAD_CLAIM_CODES: Array[String] = ["claim_not_found", "bad_request"]
+	const NO_REWARD_STATES: Array[String] = ["lost", "forfeit", "ineligible", "aborted"]
+	# /api/coop/result 回 404 时：凭据暂存超过这么久（秒）才放弃并删除。对局进行中（如对战中刷新页面）结果尚未产生也会 404，
+	# 不能立即删除；服务进程崩溃导致没有结算记录时，超过此时长（> 最长对局 + 排空上限）后放弃。
+	const CLAIM_GIVE_UP_SECONDS := 7200.0
+
+	var api = null
+	var progress = null
+	var state := ""
+	var rewards: Variant = null
+	var error := ""
+	var stage_id := ""
+	var settled_count := 0       # 本实例成功写入的结算数（启动补领的提示用）
+	var waiting_count := 0       # 补领因网络等原因暂未完成的数量
+	var _retry_result: Dictionary = {}
+	var _retry_token := ""
+	var _done: Dictionary = {}       # 结果键 -> true：已写入 / 已判定不发奖，重复收到不再结算
+	var _acked: Dictionary = {}      # claim_token -> true：ack 已发出或已完成
+	var _inflight: Dictionary = {}   # claim_token -> true：/api/coop/result 进行中
+	var _created: Dictionary = {}    # claim_token -> 暂存时间（Unix 秒，未知为 -1）
+	var clock_unix: Callable         # () -> Unix 秒（UTC）；无效时用系统时间
+
+	func _init(p_api = null, p_progress = null) -> void:
+		api = p_api
+		progress = p_progress
+
+	# 新一局：清除展示（暂存凭据仍在进度服务中，未领取的会在下次启动补领）
+	func reset_view() -> void:
+		if state == "" and rewards == null:
+			return
+		state = ""
+		rewards = null
+		error = ""
+		_retry_result = {}
+		_retry_token = ""
+		changed.emit()
+
+	func can_retry() -> bool:
+		return state == "retry" and not _retry_result.is_empty()
+
+	# 处理一份服务端 coop_result（WS 推送或 /api/coop/result 取回）；token 为本席位 claim_token（可空）
+	func handle_result(result: Dictionary, token: String) -> void:
+		var key := result_key(result)
+		if key != "" and _done.has(key):
+			_ack(token)
+			return
+		stage_id = AppSettings.str_of(result.get("stage_id", ""))
+		var outcome := classify(result)
+		if outcome != "win":
+			if key != "":
+				_done[key] = true
+			_set_state(outcome, null, "")
+			_ack(token)
+			return
+		_settle(result, token)
+
+	func retry() -> void:
+		if not can_retry():
+			return
+		_settle(_retry_result, _retry_token)
+
+	# 补领：claims 为 claim_token 或 {claim_token, settled}。未结算的调用 POST /api/coop/result 取回后按 handle_result 处理；
+	# 已结算（ack 曾失败）的只需再 ack
+	func reclaim(claims: Array) -> void:
+		for c in claims:
+			var token := AppSettings.claim_token_of((c as Dictionary).get("claim_token", "") if c is Dictionary else c)
+			if token == "" or _inflight.has(token):
+				continue
+			if c is Dictionary and AppSettings.to_bool((c as Dictionary).get("settled", false)):
+				_ack(token)
+				continue
+			_created[token] = _parse_utc((c as Dictionary).get("created_at_utc", "")) if c is Dictionary else -1.0
+			if api == null or not api.has_method("coop_result"):
+				waiting_count += 1
+				continue
+			_inflight[token] = true
+			api.coop_result(token, _on_reclaimed.bind(token))
+
+	func _on_reclaimed(res: Dictionary, token: String) -> void:
+		_inflight.erase(token)
+		if bool(res.get("ok", false)):
+			var data: Variant = res.get("data", {})
+			var d: Dictionary = data if data is Dictionary else {}
+			var inner: Variant = d.get("result", null)
+			handle_result(inner as Dictionary if inner is Dictionary else d, token)
+			return
+		var code := str(res.get("error", ""))
+		if code == "bad_request" or (code == "claim_not_found" and _claim_too_old(token)):
+			drop_claim(progress, token)
+			return
+		waiting_count += 1
+		changed.emit()
+
+	# 404 时是否放弃：暂存时间未知，或已超过 CLAIM_GIVE_UP_SECONDS
+	func _claim_too_old(token: String) -> bool:
+		var at := float(_created.get(token, -1.0))
+		if at < 0.0:
+			return true
+		var now := float(clock_unix.call()) if clock_unix.is_valid() else AppSettings.unix_now()
+		return now - at >= CLAIM_GIVE_UP_SECONDS
+
+	static func _parse_utc(v: Variant) -> float:
+		var t := AppSettings.str_of(v)
+		if t.length() < 19:
+			return -1.0
+		var unix := Time.get_unix_time_from_datetime_string(t.trim_suffix("Z"))
+		return float(unix) if unix > 0 else -1.0
+
+	func _settle(result: Dictionary, token: String) -> void:
+		var key := result_key(result)
+		if progress == null or not (progress as Object).has_method("settle_coop"):
+			_set_state("unavailable", null, "progress_unavailable")
+			return
+		_set_state("settling", null, "")
+		var raw: Variant = (progress as Object).call("settle_coop", result.duplicate(true))
+		var res: Dictionary = raw if raw is Dictionary else {}
+		if not AppSettings.to_bool(res.get("ok", false)):
+			_retry_result = result.duplicate(true)
+			_retry_token = token
+			var code := AppSettings.reason_of(res.get("error", ""))
+			_set_state("retry", null, code if code != "" else "write_failed")
+			return
+		_retry_result = {}
+		_retry_token = ""
+		if key != "":
+			_done[key] = true
+		settled_count += 1
+		var why := AppSettings.reason_of(res.get("reason", ""))
+		var sm := reward_summary(res)
+		var fresh := (int(sm["marks"]) > 0 or int(sm["eggs"]) > 0 or bool(sm["first_clear"])) and not AppSettings.to_bool(res.get("already_settled", false))
+		var st := "ineligible" if why != "" else ("settled" if fresh else "already")
+		_set_state(st, res.duplicate(true), why)
+		_ack(token)
+
+	# 写入成功（或不发奖）后确认领取；ack 成功或服务端已无记录 → 进度服务删除暂存凭据
+	func _ack(token: String) -> void:
+		if token == "" or _acked.has(token):
+			return
+		if api == null or not api.has_method("coop_ack"):
+			return
+		_acked[token] = true
+		api.coop_ack(token, func(res: Dictionary) -> void:
+			if bool(res.get("ok", false)) or str(res.get("error", "")) in DEAD_CLAIM_CODES:
+				drop_claim(progress, token)
+			else:
+				# 网络等失败：保留暂存凭据，下次启动补领时重新取回、幂等结算后再 ack
+				_acked.erase(token))
+
+	func _set_state(s: String, got: Variant, err: String) -> void:
+		state = s
+		rewards = got
+		error = err
+		changed.emit()
+
+	# 结果键：battle_id；缺失时 room_id + seat + finished_at_utc
+	static func result_key(result: Dictionary) -> String:
+		var bid := AppSettings.str_of(result.get("battle_id", ""))
+		if bid != "":
+			return bid
+		var parts := PackedStringArray([AppSettings.str_of(result.get("room_id", "")), AppSettings.str_of(result.get("seat", "")), AppSettings.str_of(result.get("finished_at_utc", ""))])
+		return "" if (parts[0] == "" and parts[2] == "") else ":".join(parts)
+
+	# "win" | "lost" | "forfeit" | "ineligible" | "aborted"。服务端给出 rewardable 时以之为最终闸门（仍按 reason 说明原因）
+	static func classify(result: Dictionary) -> String:
+		var wt := AppSettings.str_of(result.get("winner_team", ""))
+		var reason := AppSettings.reason_of(result.get("reason", ""))
+		if reason == "aborted" or wt == "none":
+			return "aborted"
+		if reason in FORFEIT_REASONS:
+			return "forfeit"
+		if wt != "A":
+			return "lost"
+		if result.has("eligible") and not AppSettings.to_bool(result.get("eligible", false)):
+			return "ineligible"
+		if result.has("rewardable") and not AppSettings.to_bool(result.get("rewardable", false)):
+			return "ineligible"
+		return "win"
+
+	# 奖励摘要（只用于显示）：{marks: 印记数, eggs: 蛋数, first_clear: bool}。
+	# v 为 settle_coop 的返回（rewards: [{source_id, mark, egg}]、first_clear、mark_gained、egg），或直接是 rewards 数组
+	static func reward_summary(v: Variant) -> Dictionary:
+		var out := {"marks": 0, "eggs": 0, "first_clear": false}
+		var items: Array = []
+		if v is Dictionary:
+			var d: Dictionary = v
+			out["first_clear"] = AppSettings.to_bool(d.get("first_clear", false))
+			if d.get("rewards", null) is Array:
+				items = d["rewards"]
+			elif AppSettings.to_bool(d.get("mark_gained", false)):
+				items = [{"mark": 1, "egg": d.get("egg", {})}]
+		elif v is Array:
+			items = v
+		for item in items:
+			if not item is Dictionary:
+				continue
+			var it: Dictionary = item
+			var mk: Variant = it.get("mark", 0)
+			if typeof(mk) == TYPE_BOOL:
+				out["marks"] = int(out["marks"]) + (1 if bool(mk) else 0)
+			else:
+				out["marks"] = int(out["marks"]) + maxi(0, AppSettings.to_int(mk))
+			var egg: Variant = it.get("egg", null)
+			if egg is Dictionary and not (egg as Dictionary).is_empty():
+				out["eggs"] = int(out["eggs"]) + 1
+		return out
+
+	# ------------------------------------------------ 进度服务适配（按方法名探测）
+
+	static func _find_method(obj, names: Array[String]) -> String:
+		if obj == null or not obj is Object:
+			return ""
+		for n in names:
+			if (obj as Object).has_method(n):
+				return n
+		return ""
+
+	static func stash_claim(p, record: Dictionary) -> bool:
+		var m := _find_method(p, STASH_METHODS)
+		if m == "":
+			return false
+		(p as Object).call(m, record.duplicate(true))
+		return true
+
+	static func drop_claim(p, token: String) -> void:
+		var m := _find_method(p, DROP_METHODS)
+		if m != "" and token != "":
+			(p as Object).call(m, token)
+
+	static func supports_claims(p) -> bool:
+		return _find_method(p, PENDING_METHODS) != ""
+
+	# 进度服务中尚未领取的凭据：[{claim_token, settled}]（记录可为字典或字符串；同一凭据只取一次）
+	static func pending_claims(p) -> Array:
+		var out: Array = []
+		var m := _find_method(p, PENDING_METHODS)
+		if m == "":
+			return out
+		var raw: Variant = (p as Object).call(m)
+		var items: Array = []
+		if raw is Array:
+			items = raw
+		elif raw is Dictionary:
+			for k in (raw as Dictionary):
+				var v: Variant = (raw as Dictionary)[k]
+				items.append(v if v is Dictionary else k)
+		var seen := {}
+		for item in items:
+			var token := AppSettings.claim_token_of((item as Dictionary).get("claim_token", "") if item is Dictionary else item)
+			if token == "" or seen.has(token):
+				continue
+			seen[token] = true
+			var settled := item is Dictionary and AppSettings.to_bool((item as Dictionary).get("settled", false))
+			var created := AppSettings.str_of((item as Dictionary).get("created_at_utc", "")) if item is Dictionary else ""
+			out.append({"claim_token": token, "settled": settled, "created_at_utc": created})
+		return out
+
+	# 本机资格：{eligible, reason, missing: [stage_id], fallback}
+	# 进度服务没有 coop_eligible 时降级：已首通或前置都已通关（下一关）即可，fallback = true（界面标注）
+	static func coop_eligibility(p, stage: String) -> Dictionary:
+		var out := {"eligible": false, "reason": "", "missing": [], "fallback": false}
+		if p == null or not p is Object:
+			out["reason"] = "progress_unavailable"
+			return out
+		var obj: Object = p
+		if obj.has_method("coop_eligible"):
+			var v: Variant = obj.call("coop_eligible", stage)
+			if typeof(v) == TYPE_BOOL:
+				out["eligible"] = bool(v)
+			elif v is Dictionary:
+				var d: Dictionary = v
+				out["eligible"] = AppSettings.to_bool(d.get("eligible", d.get("ok", false)))
+				out["reason"] = AppSettings.reason_of(d.get("reason", d.get("error", "")))
+				var miss: Variant = d.get("missing", d.get("missing_requires", null))
+				if miss is Array:
+					out["missing"] = (miss as Array).duplicate()
+		else:
+			out["fallback"] = true
+			var st := str(obj.call("stage_state", stage)) if obj.has_method("stage_state") else ""
+			out["eligible"] = st == "cleared" or st == "available"
+		if not bool(out["eligible"]):
+			if (out["missing"] as Array).is_empty() and obj.has_method("missing_requires"):
+				var mr: Variant = obj.call("missing_requires", stage)
+				if mr is Array:
+					out["missing"] = (mr as Array).duplicate()
+			if str(out["reason"]) == "":
+				out["reason"] = "missing_requires" if not (out["missing"] as Array).is_empty() else "not_eligible"
+		else:
+			out["reason"] = ""
+		return out
+
+	# 合作选关列表：[{id, name, state, eligible, reason, missing, fallback}]；进度服务不可用时 []
+	static func stage_options(p) -> Array:
+		var out: Array = []
+		if p == null or not p is Object or not (p as Object).has_method("stage_ids"):
+			return out
+		for raw_id in (p as Object).call("stage_ids"):
+			var sid := str(raw_id)
+			var e := coop_eligibility(p, sid)
+			var st := str((p as Object).call("stage_state", sid)) if (p as Object).has_method("stage_state") else ""
+			out.append({"id": sid, "name": stage_name(p, sid), "state": st, "eligible": bool(e["eligible"]),
+				"reason": str(e["reason"]), "missing": e["missing"], "fallback": bool(e["fallback"])})
+		return out
+
+	# 本机编队（进度服务当前队伍）；不合法返回 []
+	static func local_team(p) -> Array:
+		if p == null or not p is Object or not (p as Object).has_method("get_team"):
+			return []
+		return AppSettings.normalize_coop_team((p as Object).call("get_team"))
+
+	static func stage_name(p, stage: String) -> String:
+		if stage == "":
+			return ""
+		if p != null and p is Object and (p as Object).has_method("stage_info"):
+			var info: Variant = (p as Object).call("stage_info", stage)
+			if info is Dictionary:
+				var key := str((info as Dictionary).get("name_key", ""))
+				if key != "" and Loc.has_key(key):
+					return Loc.t(key)
+		return stage
+
+	static func family_names(p, roster: Array) -> String:
+		if roster.is_empty():
+			return ""
+		var names := PackedStringArray()
+		for fam in roster:
+			var f := str(fam)
+			if p != null and p is Object and (p as Object).has_method("family_display_name"):
+				names.append(str((p as Object).call("family_display_name", f)))
+			else:
+				names.append(f)
+		return Loc.t("room.coop.list_sep").join(names)
+
+	# 资格原因文案（按当前语言）
+	static func eligibility_text(p, e: Dictionary) -> String:
+		if bool(e.get("eligible", false)):
+			return Loc.t("room.coop.eligible_yes")
+		var reason := str(e.get("reason", ""))
+		if not (e.get("missing", []) as Array).is_empty():
+			var names := PackedStringArray()
+			for sid in e.get("missing", []):
+				names.append(stage_name(p, str(sid)))
+			return Loc.t("room.coop.reason.missing_requires", {"stages": Loc.t("room.coop.list_sep").join(names)})
+		var key := "room.coop.reason." + reason
+		return Loc.t(key) if reason != "" and Loc.has_key(key) else Loc.t("room.coop.reason.not_eligible")

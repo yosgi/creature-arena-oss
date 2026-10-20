@@ -47,6 +47,9 @@ const EVENT_FIELDS := {
 	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
 	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
 	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
+	# v5
+	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
+	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
 }
 const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "fainted", "channeling"]
 const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range"]
@@ -275,7 +278,7 @@ func _test_config_accessors() -> void:
 	_check(cfg.card_kind("swap") == "swap" and cfg.card_kind("partner") == "partner" and cfg.card_kind("evolve") == "evolve" and cfg.card_kind("signature") == "signature", "card_kind default")
 	_check(not (_base["cards"] as Dictionary).has("terrain_grass") and not (_base["cards"] as Dictionary).has("terrain_water"), "v3: terrain cards removed")
 	_check(not (_base["arena"] as Dictionary).has("obstacles"), "v3: fixed obstacles removed")
-	_check(int(_base["version"]) == 3, "config version 3")
+	_check(int(_base["version"]) == 5, "config version 5")
 	for side in ["player", "opponent"]:
 		_check((_base["teams"][side] as Array).size() == 3, "%s team has 3 creatures" % side)
 	for r in ["ranged", "melee", "tank", "support"]:
@@ -1002,6 +1005,10 @@ func _test_snapshot_no_rng() -> void:
 	_check(mirror.rng.state != sim.rng.state, "mirror does not inherit server rng state")
 
 
+# 契约字段名白名单：v5 的 random_hand_count（随机普通牌张数，不是随机数状态）。
+const RNG_SCAN_ALLOWED := ["random_hand_count"]
+
+
 func _scan_for_rng(v: Variant, path: String, bad: Array) -> void:
 	match typeof(v):
 		TYPE_OBJECT:
@@ -1009,6 +1016,8 @@ func _scan_for_rng(v: Variant, path: String, bad: Array) -> void:
 		TYPE_DICTIONARY:
 			for k in v:
 				var key := str(k).to_lower()
+				if RNG_SCAN_ALLOWED.has(key):
+					continue
 				if key.contains("rng") or key.contains("seed") or key.contains("random"):
 					bad.append("%s.%s" % [path, k])
 				_scan_for_rng(v[k], "%s.%s" % [path, k], bad)

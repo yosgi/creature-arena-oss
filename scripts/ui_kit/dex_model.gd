@@ -1,0 +1,366 @@
+extends RefCounted
+
+# 图鉴数据模型（纯逻辑，不依赖 Node）：筛选、搜索、详情数据。pokedex_screen.gd 与测试共用。
+# - 三态来自进度服务（progress.dex_state），图鉴本身不写存档。
+# - 筛选：state（all / unlocked / seen / unseen，互斥三态）+ type（含第二属性）+ role + stage + 搜索词，全部可组合。
+#   未遇见条目的属性 / 职业 / 阶段 / 名字都视为未知：不参与属性、职业、阶段筛选与名字搜索（编号仍可搜索），避免提前泄露。
+# - 战斗数据只读 BattleConfig.load_default()（与战斗相同的合并配置：moves_canon → roster → battle_config），
+#   并用战斗核心的 battle_unit.gd 按阶段计算属性与配招，保证与实战一致；原作资料（招式 canon 字段）只作参考展示。
+# - 稀有度读 data/egg_pools.json（本游戏的孵蛋分级，不是官方稀有度）；文件不存在时不显示。
+
+const Loc := preload("res://scripts/i18n/loc.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
+
+const EGG_POOLS_PATH := "res://data/egg_pools.json"
+const CANON_PATH := "res://data/moves_canon.json"
+const STATE_FILTERS: Array[String] = ["all", "unlocked", "seen", "unseen"]
+const TYPE_ORDER: Array[String] = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"]
+const ROLE_ORDER: Array[String] = ["melee", "ranged", "tank", "support"]
+const STATS: Array[String] = ["hp", "attack", "defense", "speed"]
+
+var progress = null
+var content = null
+var cfg = null
+var pools: Dictionary = {}           # family -> {tier, stars, rank}
+var _canon_moves: Dictionary = {}    # move id -> canon 字典（合并配置缺 canon 时的回退）
+var _search_names: Dictionary = {}   # form id -> 规范化名字数组（中英文）
+
+# 测试可注入；默认在首次需要时读取并在本进程内复用
+static var _cfg_cache = null
+
+
+func _init(p_progress, p_cfg = null, p_pools: Variant = null) -> void:
+	progress = p_progress
+	content = p_progress.content
+	cfg = p_cfg
+	# 优先用内容索引已解析的蛋池（content_index v5：egg_tiers / family_tier），否则自行读取 egg_pools.json
+	var pool_doc: Variant = p_pools
+	if pool_doc == null and "egg_tiers" in content and not (content.egg_tiers as Dictionary).is_empty():
+		pool_doc = {"tiers": content.egg_tiers}
+	if pool_doc == null:
+		pool_doc = _read_json(EGG_POOLS_PATH)
+	if pool_doc is Dictionary:
+		_build_pools(pool_doc as Dictionary)
+	for f in content.forms:
+		var fd: Dictionary = f
+		_search_names[str(fd["id"])] = _names_for(fd)
+
+
+func config():
+	if cfg == null:
+		if _cfg_cache == null:
+			_cfg_cache = BattleConfig.load_default()
+		cfg = _cfg_cache
+		var canon: Variant = _read_json(CANON_PATH)
+		if canon is Dictionary and (canon as Dictionary).get("moves", {}) is Dictionary:
+			var cm: Dictionary = (canon as Dictionary)["moves"]
+			for id in cm:
+				if cm[id] is Dictionary and (cm[id] as Dictionary).get("canon", null) is Dictionary:
+					_canon_moves[str(id)] = (cm[id] as Dictionary)["canon"]
+	return cfg
+
+
+static func _read_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty():
+		return null
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return null
+	return json.data
+
+
+# 分级：优先用文件里的 stars；没有时按权重从高到低排 1、2、3 星，权重 0 的为特殊（4）
+func _build_pools(doc: Dictionary) -> void:
+	var tiers: Variant = doc.get("tiers", {})
+	if not tiers is Dictionary:
+		return
+	var ordered: Array = []
+	for tid in tiers:
+		if tiers[tid] is Dictionary:
+			ordered.append([str(tid), float((tiers[tid] as Dictionary).get("weight", 0.0))])
+	ordered.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
+	var rank := 0
+	for e in ordered:
+		var tid: String = str(e[0])
+		var td: Dictionary = (tiers as Dictionary)[tid]
+		var r := 4
+		if float(e[1]) > 0.0:
+			rank += 1
+			r = rank
+		var stars: int = int(td.get("stars", r if r < 4 else 0))
+		var fams: Variant = td.get("families", [])
+		if fams is Array:
+			for fam in fams:
+				pools[str(fam)] = {"tier": tid, "rank": r, "stars": stars}
+
+
+# ---------------------------------------------------------------- 名字与搜索
+
+static func normalize(text: String) -> String:
+	var t := text.strip_edges().to_lower()
+	# 全角数字 / 字母 → 半角（中文输入法下常见）
+	var out := ""
+	for i in t.length():
+		var c := t.unicode_at(i)
+		if c >= 0xFF10 and c <= 0xFF19:
+			c = c - 0xFF10 + 0x30
+		elif c >= 0xFF41 and c <= 0xFF5A:
+			c = c - 0xFF41 + 0x61
+		elif c >= 0xFF21 and c <= 0xFF3A:
+			c = c - 0xFF21 + 0x61
+		out += String.chr(c)
+	for ch in [" ", "　", "-", "'", "’", ".", "·", "♀", "♂"]:
+		out = out.replace(ch, "")
+	return out
+
+
+func _names_for(fd: Dictionary) -> Array:
+	var names: Array = []
+	var key := "pokemon.%s.stage%d" % [str(fd.get("family_id", "")), int(fd.get("stage", 1))]
+	for raw in [str(fd.get("name_en", "")), str(fd.get("name_zh", "")), str(Loc.table("en").get(key, "")), str(Loc.table("zh_CN").get(key, ""))]:
+		var n := normalize(raw)
+		if n != "" and not names.has(n):
+			names.append(n)
+	return names
+
+
+# 编号搜索：纯数字（可带 # / No.）时按编号前缀匹配，"25" / "025" 都能找到 25 号
+static func _number_query(q: String) -> String:
+	var s := q.trim_prefix("#").trim_prefix("no")
+	if s == "" or not s.is_valid_int() or s.begins_with("-") or s.begins_with("+"):
+		return ""
+	return s
+
+
+func search_match(form_id: String, query: String) -> bool:
+	var q := normalize(query)
+	if q == "":
+		return true
+	var f: Dictionary = content.form(form_id)
+	var num := _number_query(q)
+	if num != "":
+		var dex := int(f.get("dex", 0))
+		if ("%03d" % dex).begins_with(num) or str(dex).begins_with(num):
+			return true
+	# 未遇见：真实名字不参与匹配
+	if progress.dex_state(form_id) == "unseen":
+		return false
+	for n in _search_names.get(form_id, []):
+		if str(n).contains(q):
+			return true
+	return false
+
+
+# ---------------------------------------------------------------- 筛选
+
+static func default_filter() -> Dictionary:
+	return {"state": "all", "type": "", "role": "", "stage": 0, "query": ""}
+
+
+static func is_filter_active(filter: Dictionary) -> bool:
+	return str(filter.get("state", "all")) != "all" or str(filter.get("type", "")) != "" or str(filter.get("role", "")) != "" \
+		or int(filter.get("stage", 0)) != 0 or normalize(str(filter.get("query", ""))) != ""
+
+
+static func has_attribute_filter(filter: Dictionary) -> bool:
+	return str(filter.get("type", "")) != "" or str(filter.get("role", "")) != "" or int(filter.get("stage", 0)) != 0
+
+
+func matches(form_id: String, filter: Dictionary) -> bool:
+	var st: String = progress.dex_state(form_id)
+	var want: String = str(filter.get("state", "all"))
+	if want != "all" and want != st:
+		return false
+	var f: Dictionary = content.form(form_id)
+	if has_attribute_filter(filter) and st == "unseen":
+		return false
+	var t: String = str(filter.get("type", ""))
+	if t != "" and str(f.get("type", "")) != t and str(f.get("secondary_type", "")) != t:
+		return false
+	var role: String = str(filter.get("role", ""))
+	if role != "" and content.form_role(form_id) != role:
+		return false
+	var stage: int = int(filter.get("stage", 0))
+	if stage != 0 and int(f.get("stage", 1)) != stage:
+		return false
+	return search_match(form_id, str(filter.get("query", "")))
+
+
+# 按图鉴编号排序的匹配 id 列表
+func filter_ids(filter: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for f in content.forms:
+		var fid: String = str((f as Dictionary)["id"])
+		if matches(fid, filter):
+			out.append(fid)
+	return out
+
+
+func type_options() -> Array[String]:
+	var present := {}
+	for f in content.forms:
+		var fd: Dictionary = f
+		present[str(fd.get("type", ""))] = true
+		present[str(fd.get("secondary_type", ""))] = true
+	var out: Array[String] = []
+	for t in TYPE_ORDER:
+		if present.has(t):
+			out.append(t)
+	return out
+
+
+func role_options() -> Array[String]:
+	var present := {}
+	for f in content.forms:
+		present[content.form_role(str((f as Dictionary)["id"]))] = true
+	var out: Array[String] = []
+	for r in ROLE_ORDER:
+		if present.has(r):
+			out.append(r)
+	return out
+
+
+func stage_options() -> Array[int]:
+	var top := 1
+	for f in content.forms:
+		top = maxi(top, int((f as Dictionary).get("stage", 1)))
+	var out: Array[int] = []
+	for i in range(1, top + 1):
+		out.append(i)
+	return out
+
+
+# ---------------------------------------------------------------- 解锁来源与稀有度
+
+# {kind: "starter" | "egg" | "stage", stage_id}
+func unlock_source(family_id: String) -> Dictionary:
+	if content.starter_families.has(family_id):
+		return {"kind": "starter", "stage_id": ""}
+	# v5 起内容索引登记为 "egg"；旧内容（关卡首通直接解锁）登记的是关卡 id
+	var src: String = str(content.reward_source.get(family_id, ""))
+	if src != "" and content.has_stage(src):
+		return {"kind": "stage", "stage_id": src}
+	return {"kind": "egg", "stage_id": ""}
+
+
+# 稀有度（只在已遇见 / 已解锁时由界面展示）；不在任何池或文件不存在时返回 {}
+func rarity(family_id: String) -> Dictionary:
+	var v: Variant = pools.get(family_id, {})
+	return (v as Dictionary).duplicate() if v is Dictionary else {}
+
+
+# ---------------------------------------------------------------- 战斗数据
+
+# 当前形态的战斗属性与配招（与战斗核心同一计算）
+func form_battle(form_id: String) -> Dictionary:
+	var fam: String = content.family_of(form_id)
+	var stage: int = content.form_stage(form_id)
+	var creature: Dictionary = config().creature(fam)
+	if creature.is_empty():
+		return {}
+	var u = BattleUnit.new()
+	u.setup("dex", "player", 0, fam, creature)
+	u.apply_stage(creature, stage)
+	var moves: Array[String] = []
+	for m in u.move_ids:
+		moves.append(str(m))
+	return {
+		"family": fam,
+		"stage": int(u.evolution_stage),
+		"max_stage": int(u.max_evolution_stage),
+		"hp": int(u.max_hp),
+		"attack": int(u.attack),
+		"defense": int(u.defense),
+		"speed": int(round(float(u.speed))),
+		"role": str(u.role),
+		"moves": moves,
+		"signature": str(u.signature_move_id),
+		"partner_skill": str(u.partner_skill_id),
+		"signature_cooldown": signature_cooldown(int(u.evolution_stage)),
+	}
+
+
+# 绝招冷却：cards.signature.stage_cooldowns[阶段-1]，缺省用 charge_seconds
+func signature_cooldown(stage: int) -> float:
+	var card: Dictionary = config().card("signature")
+	var cds: Variant = card.get("stage_cooldowns", [])
+	if cds is Array and (cds as Array).size() > 0:
+		var arr: Array = cds
+		return float(arr[clampi(stage - 1, 0, arr.size() - 1)])
+	return float(card.get("charge_seconds", 0.0))
+
+
+# 伙伴助战的削弱倍率（v5 cards.partner.attack_mult / support_mult；缺省 1.0）
+func partner_mults() -> Dictionary:
+	var card: Dictionary = config().card("partner")
+	return {"attack": float(card.get("attack_mult", 1.0)), "support": float(card.get("support_mult", 1.0))}
+
+
+func move_def(move_id: String) -> Dictionary:
+	return config().move(move_id)
+
+
+# 原作参考资料（canon 字段）；没有时返回 {}
+func move_canon(move_id: String) -> Dictionary:
+	var m: Dictionary = move_def(move_id)
+	var c: Variant = m.get("canon", null)
+	if c is Dictionary:
+		return c
+	var fb: Variant = _canon_moves.get(move_id, null)
+	return fb if fb is Dictionary else {}
+
+
+func move_name(move_id: String) -> String:
+	if move_id == "":
+		return ""
+	if Loc.has_key("move." + move_id):
+		return Loc.move_name(move_id)
+	var c := move_canon(move_id)
+	var zh := Loc.get_locale() == "zh_CN"
+	var canon_name := str(c.get("name_zh" if zh else "name_en", ""))
+	if canon_name != "":
+		return canon_name
+	return str(move_def(move_id).get("display_name", move_id)).capitalize()
+
+
+# 下一阶段的变化：{next_form, stats: {stat: [old, new]}, slots: [[slot_key, old_id, new_id]]}；最终形态返回 {}
+func evolution_delta(form_id: String) -> Dictionary:
+	var fam: String = content.family_of(form_id)
+	var next_form: String = content.form_for(fam, content.form_stage(form_id) + 1)
+	if next_form == "":
+		return {}
+	var a := form_battle(form_id)
+	var b := form_battle(next_form)
+	if a.is_empty() or b.is_empty():
+		return {}
+	var stats := {}
+	for s in STATS:
+		stats[s] = [int(a[s]), int(b[s])]
+	var slots: Array = []
+	var am: Array = a["moves"]
+	var bm: Array = b["moves"]
+	for i in maxi(am.size(), bm.size()):
+		var old_id: String = str(am[i]) if i < am.size() else ""
+		var new_id: String = str(bm[i]) if i < bm.size() else ""
+		if old_id != new_id:
+			slots.append(["move", old_id, new_id, i + 1])
+	if str(a["signature"]) != str(b["signature"]):
+		slots.append(["signature", str(a["signature"]), str(b["signature"]), 0])
+	if str(a["partner_skill"]) != str(b["partner_skill"]):
+		slots.append(["partner", str(a["partner_skill"]), str(b["partner_skill"]), 0])
+	var cd := [float(a["signature_cooldown"]), float(b["signature_cooldown"])]
+	return {"next_form": next_form, "stats": stats, "slots": slots, "signature_cooldown": cd, "role": [str(a["role"]), str(b["role"])]}
+
+
+# 稀有度显示名：优先用进度方的孵蛋文案（progress.egg.tier.<tier> 等），否则按星级用图鉴自带文案
+static func rarity_label(r: Dictionary) -> String:
+	var tier: String = str(r.get("tier", ""))
+	for pattern in ["progress.egg.tier.%s", "progress.eggs.tier.%s", "progress.egg.rarity.%s"]:
+		var key: String = pattern % tier
+		if tier != "" and Loc.has_key(key):
+			return Loc.t(key)
+	return Loc.t("pokedex.rarity.rank%d" % clampi(int(r.get("rank", 1)), 1, 4))

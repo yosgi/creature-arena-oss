@@ -12,4 +12,5 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 	natural_resources = false
 	barrels_enabled = false
 	partner_ai = false
+	crit_enabled = false      # 暴击只在测试显式 force_crit_next 时出现
 	settle()

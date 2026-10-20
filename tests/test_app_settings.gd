@@ -300,6 +300,8 @@ func _test_app_main_settings() -> void:
 	store.load_settings()
 	var app = AppMain.new()
 	app.settings = store
+	# 不加载真实进度服务（避免启动补领读写 user://progress）
+	app.progress = RefCounted.new()
 	root.add_child(app)
 	await process_frame
 	_check(Loc.get_locale() == "zh_CN", "app applies detected language at startup")

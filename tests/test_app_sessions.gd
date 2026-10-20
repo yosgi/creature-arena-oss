@@ -118,16 +118,21 @@ class FakeApi extends RefCounted:
 	var calls: Array = []
 	var result: Dictionary = {}
 
-	func create_room(mode: String, cb: Callable) -> void:
+	var create_extra: Array = []
+	var join_teams: Array = []
+
+	func create_room(mode: String, cb: Callable, extra: Dictionary = {}) -> void:
 		calls.append(["create", mode])
+		create_extra.append(extra.duplicate(true))
 		cb.call(result)
 
 	func resume_room(ticket: String, room_id: String, cb: Callable) -> void:
 		calls.append(["resume", ticket, room_id])
 		cb.call(result)
 
-	func join_room(token: String, cb: Callable) -> void:
+	func join_room(token: String, cb: Callable, team: Array = []) -> void:
 		calls.append(["join", token])
+		join_teams.append(team.duplicate())
 		cb.call(result)
 
 	func leave_room(room_id: String, _token: String, _cb: Callable) -> void:
@@ -1134,7 +1139,8 @@ func _test_mode_select() -> void:
 	_check(screen.status_label.text == Loc.t("room.mode.title"), "mode select heading")
 	var b1: Button = screen.mode_buttons["1v1"]
 	var b2: Button = screen.mode_buttons["2v2"]
-	_check(b1.size.is_equal_approx(b2.size) and b1.size.y >= 110.0, "two equal, large mode entries (%s / %s)" % [b1.size, b2.size])
+	var b3: Button = screen.mode_buttons["coop_story"]
+	_check(b1.size.is_equal_approx(b2.size) and b2.size.is_equal_approx(b3.size) and b1.size.y >= 110.0, "three equal, large mode entries (%s / %s / %s)" % [b1.size, b2.size, b3.size])
 	var labels: Array = screen._mode_labels["2v2"]
 	_check((labels[0] as Label).text == Loc.t("room.mode.2v2") and (labels[1] as Label).text == Loc.t("room.mode.2v2.hint"), "2v2 entry explains four players in two teams")
 	var col: Control = screen.status_label.get_parent()
@@ -1148,7 +1154,8 @@ func _test_mode_select() -> void:
 	screen.mode_back_button.pressed.emit()
 	_check(chosen == ["2v2", "1v1"] and back[0] == 1, "mode entries emit mode_chosen, back returns to menu")
 	Loc.set_locale("zh_CN")
-	_check((labels[0] as Label).text == "2v2 组队对战" and screen.status_label.text == "选择对战模式", "mode page in Chinese")
+	_check((labels[0] as Label).text == "2v2 四人对战" and screen.status_label.text == "选择对战模式", "mode page in Chinese")
+	_check((screen._mode_labels["1v1"][0] as Label).text == "1v1 好友对战" and (screen._mode_labels["coop_story"][0] as Label).text == "双人合作剧情", "three explicit entries in Chinese")
 	Loc.set_locale("en")
 	screen.queue_free()
 	# 建房请求带 mode
@@ -1535,6 +1542,8 @@ func _make_app(bridge: FakeBridge, api) -> Control:
 	app.api = api
 	app.clock_unix = func() -> float: return NOW
 	app.socket_factory = _new_fake_socket
+	# 不加载真实进度服务（启动补领 / 加入时取本机队伍都走注入的替身）
+	app.progress = StubProgress.new()
 	root.add_child(app)
 	return app
 

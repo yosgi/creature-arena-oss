@@ -1,6 +1,6 @@
 extends RefCounted
 
-# 场上单位 AI（v3）：职业画像驱动的决策层 + 平滑移动层。
+# 场上单位 AI（v5）：职业画像驱动的决策层 + 平滑移动层。
 # - 决策层（每 roles.*.decision_interval 内随机时长一次，随机数只来自 sim.rng）：选目标（主战 / 伙伴 / 木桶，
 #   taunt 优先）、按 range_factor / wander_angle_deg / strafe_weight 选一个锚定在目标上的短期位置点，
 #   肉盾挡在伙伴与敌人之间、辅助躲在伙伴身后。
@@ -9,6 +9,9 @@ extends RefCounted
 # - 保留 v2：来袭投射物横向闪避、敌方绝招预警区域内优先移出、施放绝招期间原地不动。
 # - 技能：两招小技能（melee / projectile / heal / status / field）按需使用；伙伴在助战期内最多一次伙伴技能；
 #   主战到最终阶段且专属牌超过手动优先窗口时自动释放同一张牌。
+# v5：控制状态（睡眠 / 眩晕 / 麻痹短停）下原地不动、不出手；保护招式在被瞄准 / 绝招预警将结算 / 投射物将命中时使用；
+#   效果类招式（自增益在交战时、对敌减益 / 控制在目标未持有且不免疫时、范围增益 / 减益在范围内有合适对象时）；
+#   power <= 0 的 melee / projectile 带状态时视为对敌状态招式，不当作普通攻击。
 # 只读写传入的单位与 sim 状态；状态变化统一经 sim.set_unit_state 发 ai_state_changed。
 # v4 队伍：敌我一律按队伍判断（sim.same_team / enemy_on_field_units），目标只选敌队在场单位；
 # 治疗 / 增益 / 护卫可作用于同队（含 2v2 队友席位）的在场单位，本席位单位优先。
@@ -70,6 +73,10 @@ const ZONE_EXIT_MARGIN := 4.0
 const ZONE_FLEE_DIRECTIONS := 16
 # 逃离方向评估的前瞻时长（秒）。
 const ZONE_LOOKAHEAD := 0.6
+# 保护：威胁预计在（保护前摇 + 此余量）秒内落到自己身上时开保护。
+const PROTECT_MARGIN := 0.2
+# 只对 power 不低于此值的敌方招式开保护（避免为轻攻击浪费保护）。
+const PROTECT_MIN_POWER := 12.0
 
 var _memory: Dictionary = {}   # unit_id -> 每个单位的 AI 记忆
 
@@ -95,6 +102,13 @@ func forget(unit_id: String) -> void:
 	_memory.erase(unit_id)
 
 
+# 被睡眠 / 眩晕打断：取消进行中的突进（前摇已由 sim 清除）。
+func interrupt(u) -> void:
+	if _memory.has(u.id):
+		_memory[u.id]["dash"] = {}
+		_memory[u.id]["moving"] = false
+
+
 # 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
 func update(sim, u, dt: float) -> void:
 	_tick_move_cooldowns(u, dt)
@@ -111,6 +125,12 @@ func update(sim, u, dt: float) -> void:
 		if u.action_time_left <= TIME_EPSILON:
 			u.action_time_left = 0.0
 			sim.set_unit_state(u, "idle", "")
+		return
+	# 控制状态：原地不动、不出手（进行中的前摇在麻痹短停时照常完成；睡眠 / 眩晕施加时已被打断）
+	if u.state != "attacking" and sim.is_incapacitated(u):
+		mem["moving"] = false
+		if u.state != "idle":
+			sim.set_unit_state(u, "idle", u.target_id)
 		return
 	if u.state == "attacking":
 		mem["moving"] = false
@@ -144,9 +164,11 @@ func _tick_move_cooldowns(u, dt: float) -> void:
 			u.move_cooldowns[move_id] = rest if rest > TIME_EPSILON else 0.0
 
 
+# 某 kind 的伤害招式（power > 0）；power <= 0 的同 kind 招式视为效果招式，不在此返回。
 func _pick_move(sim, u, kind: String) -> String:
 	for move_id in u.move_ids:
-		if String(sim.config.move(move_id).get("kind", "")) == kind:
+		var mv: Dictionary = sim.config.move(move_id)
+		if String(mv.get("kind", "")) == kind and float(mv.get("power", 0.0)) > 0.0:
 			return move_id
 	return ""
 
@@ -179,6 +201,9 @@ func _ally(sim, u):
 func _think(sim, u, dt: float) -> void:
 	_forget_stale(sim, u)
 	var mem := _mem(u)
+	# -1) 保护：被瞄准 / 预警将结算 / 投射物将命中
+	if _try_protect(sim, u):
+		return
 	# 0) 位于敌方绝招预警区域内（反应延迟过后）：优先移出
 	var zone = _zone_threat(sim, u)
 	if zone != null:
@@ -426,6 +451,14 @@ func _try_utility(sim, u) -> bool:
 				if st != null:
 					_start_skill(sim, u, move_id, st.id, st.position, false)
 					return true
+			"melee", "projectile":
+				# 无伤害的弹道 / 近战招式只负责附加状态：目标未持有且不免疫时才用
+				if float(mv.get("power", 0.0)) > 0.0 or String(mv.get("status", "")) == "":
+					continue
+				var e = _status_enemy_in_reach(sim, u, mv, String(mv["status"]))
+				if e != null:
+					_start_attack(sim, u, _target_info(sim, e.id), move_id)
+					return true
 			"field":
 				var tid := String(mv.get("terrain", ""))
 				if tid == "" or tid == sim.terrain or sim.config.terrain(tid).is_empty():
@@ -450,7 +483,7 @@ func _engaged(sim, u) -> bool:
 # 治疗目标：HP 比例低于阈值且在射程内。
 func _heal_target(sim, u, mv: Dictionary, threshold: float):
 	var cand = null
-	match String(mv.get("target", "self")):
+	match String(mv.get("target", mv.get("status_target", "self"))):
 		"self":
 			cand = u
 		"active_ally":
@@ -474,20 +507,68 @@ func _heal_target(sim, u, mv: Dictionary, threshold: float):
 	return cand
 
 
+# 状态对某单位是否有用：未持有（或 add_stack 未满层）、不在同类免疫窗口；对敌时目标不在保护中，
+# 控制类不叠在已有控制上。
+func _status_useful(sim, o, sid: String, hostile: bool) -> bool:
+	var def: Dictionary = sim.config.status_def(sid)
+	if def.is_empty() or o == null or not o.is_alive():
+		return false
+	if o.has_status(sid):
+		if String(def.get("refresh", "refresh_duration")) != "add_stack" or o.stacks_of(sid) >= maxi(1, int(def.get("max_stacks", 1))):
+			return false
+	var tag := String(def.get("immune_tag", ""))
+	if tag != "" and float(o.status_immune.get(tag, 0.0)) > TIME_EPSILON:
+		return false
+	if hostile and sim.is_protected(o):
+		return false
+	if hostile and String(def.get("control", "")) != "" and sim.control_status(o) != "":
+		return false
+	return true
+
+
+# 射程内、状态有用的最近敌人（无伤害弹道 / 近战的附加状态招式用）。
+func _status_enemy_in_reach(sim, u, mv: Dictionary, sid: String):
+	var best = null
+	for e in sim.targetable_enemies(u.side):
+		if not _status_useful(sim, e, sid, true):
+			continue
+		var d: float = u.position.distance_to(e.position)
+		if d - e.radius - u.radius <= float(mv.get("range", 0.0)) and (best == null or d < u.position.distance_to(best.position)):
+			best = e
+	return best
+
+
 func _status_target(sim, u, mv: Dictionary):
 	var sid := String(mv.get("status", ""))
-	match String(mv.get("target", "enemy")):
+	match sim.status_target_type(mv):
 		"enemy":
 			var best = null
 			for e in sim.targetable_enemies(u.side):
-				if e.has_status(sid):
+				if not _status_useful(sim, e, sid, true):
 					continue
 				if u.position.distance_to(e.position) <= float(mv.get("range", 0.0)) + e.radius + u.radius:
 					if best == null or u.position.distance_to(e.position) < u.position.distance_to(best.position):
 						best = e
 			return best
 		"self":
-			return u if not u.has_status(sid) and _engaged(sim, u) else null
+			return u if _status_useful(sim, u, sid, false) and _engaged(sim, u) else null
+		"area_enemy":
+			# 以自己为圆心：范围内至少一个敌人用得上才放
+			var r: float = sim.status_area_radius(mv)
+			for e in sim.targetable_enemies(u.side):
+				if u.position.distance_to(e.position) <= r + e.radius + u.radius and _status_useful(sim, e, sid, true):
+					return u
+			return null
+		"area_ally":
+			if not _engaged(sim, u):
+				return null
+			var r2: float = sim.status_area_radius(mv)
+			for a in sim.allied_on_field_units(u.side):
+				if a.state == "entering":
+					continue
+				if (a == u or u.position.distance_to(a.position) <= r2 + a.radius + u.radius) and _status_useful(sim, a, sid, false):
+					return u
+			return null
 		"ally":
 			# 本席位的同伴优先（行为同 v3）；2v2 中本席位没有同伴时，取射程内最近的队友席位单位
 			if not _engaged(sim, u):
@@ -505,9 +586,59 @@ func _status_target(sim, u, mv: Dictionary):
 				if mate == null or u.position.distance_to(a.position) < u.position.distance_to(mate.position):
 					mate = a
 			var pick = own if own != null else mate
-			if pick != null and not pick.has_status(sid) and pick.state != "entering":
+			if pick != null and _status_useful(sim, pick, sid, false) and pick.state != "entering":
 				return pick
 	return null
+
+
+# ---------------------------------------------------------------- 保护
+
+# 保护招式（kind = "protect"）就绪且威胁将在前摇 + PROTECT_MARGIN 秒内落到自己身上时使用：
+# 敌方绝招预警覆盖自己且即将结算、敌方针对自己的近战 / 突进前摇即将结束、敌方投射物即将命中。
+func _try_protect(sim, u) -> bool:
+	if u.is_partner:
+		return false
+	for move_id in u.move_ids:
+		var mv: Dictionary = sim.config.move(move_id)
+		if String(mv.get("kind", "")) != "protect" or _cooldown_left(u, move_id) > 0.0:
+			continue
+		if not _status_useful(sim, u, String(mv.get("status", "protect")), false):
+			continue
+		if _protect_threat(sim, u, float(mv.get("windup", 0.0)) + PROTECT_MARGIN):
+			_start_skill(sim, u, move_id, u.id, u.position, false)
+			return true
+	return false
+
+
+func _protect_threat(sim, u, lead: float) -> bool:
+	for t in sim.telegraphs:
+		if sim.same_team(String(t["side"]), u.side):
+			continue
+		if float(t["time_left"]) <= lead and sim.telegraph_depth(t, u.position, u.radius) > 0.0:
+			return true
+	for e in sim.targetable_enemies(u.side):
+		if e.state != "attacking" or e.target_id != u.id or e.current_move_id == "":
+			continue
+		var mv: Dictionary = sim.config.move(e.current_move_id)
+		if float(mv.get("power", 0.0)) < PROTECT_MIN_POWER:
+			continue
+		var k := String(mv.get("kind", ""))
+		if (k == "melee" or k == "dash") and e.action_time_left <= lead:
+			return true
+	for p in sim.projectiles:
+		if sim.same_team(String(p["side"]), u.side):
+			continue
+		var v: Vector2 = p["velocity"]
+		var vv: float = v.length_squared()
+		if vv < 0.000001:
+			continue
+		var rel: Vector2 = u.position - Vector2(p["position"])
+		var tt: float = rel.dot(v) / vv
+		if tt < 0.0 or tt > lead:
+			continue
+		if (rel - v * tt).length() <= u.radius + DODGE_MARGIN and float(sim.config.move(String(p["move_id"])).get("power", 0.0)) >= PROTECT_MIN_POWER:
+			return true
+	return false
 
 
 # ---------------------------------------------------------------- 伙伴技能
@@ -553,6 +684,18 @@ func _try_partner_skill(sim, u) -> bool:
 			var tid := String(mv.get("terrain", ""))
 			if tid != "" and tid != sim.terrain and (last_call or _engaged(sim, u)):
 				_start_skill(sim, u, move_id, u.id, u.position, true)
+				return true
+		"protect":
+			var a2 = sim.get_active_unit(u.side)
+			if last_call or _protect_threat(sim, u, float(mv.get("windup", 0.0)) + PROTECT_MARGIN) \
+					or (a2 != null and a2.is_on_field() and _ally_under_pressure(sim, a2)):
+				_start_skill(sim, u, move_id, u.id, u.position, true)
+				return true
+		"melee", "projectile":
+			# 伤害类伙伴技能（如 learnset 指定的普通招式）：射程内最近敌人
+			var tgt3 = _nearest_enemy_within(sim, u, rng_px + u.radius + 24.0)
+			if tgt3 != null:
+				_start_skill(sim, u, move_id, tgt3.id, tgt3.position, true)
 				return true
 	return false
 

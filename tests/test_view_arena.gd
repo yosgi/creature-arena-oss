@@ -8,6 +8,9 @@ extends SceneTree
 # 瞄准预览（绝招形状与契约结算一致、伙伴 / 进化预览）；远程插值与外推；切换语言后飘字变化、画面状态不变；
 # 2v2（契约 v4）：A / B 队观察者的视角翻转（本队在下方）、自己 / 队友 / 敌队配色分组、伙伴入场点按队伍方向、特效密度降级、
 # 4 主战 + 2 伙伴挤在一起时头顶 / 脚下标签互不重叠（他人倒计时简化为秒数）、2v2 mock 自动对战；全程零 error/warning。
+# v5：每个 vfx_profile 全阶段 × 全 / 低特效都能实例化、基元都已实现、同属性具名招式轮廓互不相同（电磁波 ≠ 十万伏特）、
+# 解析顺序与安全回退、moves_canon 引用齐全；事件驱动的高速移动 / 剑舞 / 聚气 / 电磁波 / 十万伏特 / 守住表现、状态层数与剩余秒数
+# （主战与伙伴分行）、控制与守住视觉、快照恢复持续特效、低特效模式、暴击飘字与冲击、体型缩放的脚底锚点与过渡。
 # 每帧先手动推进 sim 与画面（固定 dt，可复现），再 await 一帧让 _draw 真正执行。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
@@ -18,6 +21,7 @@ const UiMock := preload("res://tests/ui_mock_sim.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
+const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 
 const DT := 1.0 / 30.0
 
@@ -67,6 +71,10 @@ func _run() -> void:
 	await _test_2v2_flip_and_colors()
 	await _test_2v2_label_avoidance()
 	await _test_2v2_battle()
+	await _test_vfx_profiles()
+	await _test_v5_status_and_effects()
+	await _test_crit_feedback()
+	await _test_visual_scale()
 	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(draw_count > 100, "unit layer actually drawn (%d)" % draw_count)
@@ -880,3 +888,387 @@ func _test_2v2_battle() -> void:
 		_check(visible == 4, "2v2 %s: 4 active units visible (%d)" % [viewer, visible])
 		view.free()
 
+
+
+# ---------------------------------------------------------------- v5：招式特效 profile
+
+const SAMPLE_PROFILES := {"agility": "afterimage", "swords_dance": "blades", "focus_energy": "focus", "thunder_wave": "static",
+	"thunderbolt": "", "protect": "barrier", "recover": "regen"}
+const ALL_TYPES: Array[String] = ["normal", "fire", "water", "grass", "electric", "bug", "poison", "ground", "rock", "psychic", "ghost",
+	"fairy", "fighting", "flying", "ice", "dragon", "dark", "steel"]
+
+
+func _is_template_profile(pid: String, p: Dictionary) -> bool:
+	if p.has("alias_of"):
+		return true
+	for suffix in ["_projectile", "_melee", "_signature", "_generic"]:
+		if pid.ends_with(suffix):
+			return true
+	return pid == "default" or pid.begins_with("roster_")
+
+
+func _test_vfx_profiles() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/vfx_profiles.json"))
+	_check(data is Dictionary and int((data as Dictionary).get("schema_version", 0)) == 1, "vfx_profiles.json parses (schema 1)")
+	var sim = UiMock.new()
+	sim.drain_events()
+	var view := _make_view(sim)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	var lib = view.get_vfx_library()
+	var ids: Array = lib.profile_ids()
+	_check(ids.size() >= 100, "vfx profiles loaded (%d)" % ids.size())
+	var prim_names: Dictionary = EffectLayer.PRIM_KINDS
+	var from := Vector2(240, 430)
+	var to := Vector2(240, 160)
+	var unknown_prims: Array = []
+	var bad_low: Array = []
+	var empty: Array = []
+	for pid in ids:
+		var p: Dictionary = lib.profile(str(pid))
+		_check(p.has("cast") and p.has("travel") and p.has("impact") and p.has("low"), "profile %s has cast/travel/impact/low" % pid)
+		_check(view.TYPE_COLORS.has(str(p.get("type", ""))), "profile %s type color (%s)" % [pid, p.get("type", "")])
+		var full_n := 0
+		var low_n := 0
+		for phase in ["cast", "beam", "impact"]:
+			for spec in lib.phase_specs(str(pid), phase, false):
+				if not prim_names.has(str((spec as Dictionary).get("p", ""))):
+					unknown_prims.append("%s.%s" % [pid, (spec as Dictionary).get("p", "")])
+		view.set_effect_density(1.0)
+		for phase in ["cast", "beam", "impact"]:
+			full_n += int(view.play_vfx(str(pid), phase, from, to))
+		view.set_effect_density(0.3)
+		for phase in ["cast", "beam", "impact"]:
+			low_n += int(view.play_vfx(str(pid), phase, from, to))
+		if full_n == 0:
+			empty.append(pid)
+		if low_n > full_n or (full_n > 0 and low_n == 0):
+			bad_low.append("%s(%d/%d)" % [pid, low_n, full_n])
+		# 投射物外观与拖尾都是已实现的样式
+		var tr: Dictionary = lib.travel(str(pid))
+		_check((data as Dictionary)["travel_shapes"].has(str(tr.get("shape", "orb"))) and (data as Dictionary)["trails"].has(str(tr.get("trail", "line"))), "profile %s travel shape/trail known" % pid)
+	view.set_effect_density(-1.0)
+	_check(unknown_prims.is_empty(), "every profile primitive is implemented (unknown: %s)" % str(unknown_prims))
+	_check(empty.is_empty(), "every profile spawns something (empty: %s)" % str(empty))
+	_check(bad_low.is_empty(), "low mode keeps key outline and never adds primitives (%s)" % str(bad_low))
+	# 全部基元绘制若干帧：零 error / warning（由 logger 统一断言）
+	for i in 20:
+		_tick_view(view, DT)
+		if i % 5 == 0:
+			await process_frame
+	# 契约样例：存在、持续特效符合要求
+	for pid in SAMPLE_PROFILES:
+		_check(lib.has_profile(pid), "sample profile %s exists" % pid)
+		var aura: String = SAMPLE_PROFILES[pid]
+		if aura != "":
+			_check(lib.profile_aura(pid) == aura, "sample %s aura = %s (got %s)" % [pid, aura, lib.profile_aura(pid)])
+	# 电磁波与十万伏特：同为电属性，轮廓不同（不只换颜色）
+	_check(lib.profile_type("thunder_wave") == "electric" and lib.profile_type("thunderbolt") == "electric", "thunder wave / thunderbolt both electric")
+	_check(lib.outline_signature("thunder_wave") != lib.outline_signature("thunderbolt"), "thunder wave vs thunderbolt outlines differ (%s | %s)" % [lib.outline_signature("thunder_wave"), lib.outline_signature("thunderbolt")])
+	var tw_prims: Array = []
+	for spec in lib.phase_specs("thunder_wave", "beam") + lib.phase_specs("thunder_wave", "impact"):
+		tw_prims.append(str((spec as Dictionary)["p"]))
+	var tb_prims: Array = []
+	for spec in lib.phase_specs("thunderbolt", "beam") + lib.phase_specs("thunderbolt", "impact"):
+		tb_prims.append(str((spec as Dictionary)["p"]))
+	_check(tw_prims.has("arcs") and tw_prims.has("lattice") and not tw_prims.has("bolt"), "thunder wave = arcs + lattice (%s)" % str(tw_prims))
+	_check(tb_prims.has("bolt") and not tb_prims.has("lattice"), "thunderbolt = jagged bolts (%s)" % str(tb_prims))
+	# 同属性不同招式：轮廓签名互不相同
+	var by_type: Dictionary = {}
+	for pid in ids:
+		var p2: Dictionary = lib.profile(str(pid))
+		if _is_template_profile(str(pid), p2):
+			continue
+		var key := "%s|%s" % [p2.get("type", ""), lib.outline_signature(str(pid))]
+		_check(not by_type.has(key), "same-type profiles distinct: %s vs %s" % [pid, by_type.get(key, "")])
+		by_type[key] = pid
+	# 按属性的默认 profile 兜底 + 解析顺序
+	for t in ALL_TYPES:
+		for cat in ["projectile", "melee", "signature"]:
+			_check(lib.has_profile("%s_%s" % [t, cat]), "type default %s_%s" % [t, cat])
+	_check(lib.resolve_id("anything", {"vfx_profile": "thunder_wave", "type": "fire"}) == "thunder_wave", "explicit vfx_profile wins")
+	_check(lib.resolve_id("thunder-wave", {"type": "electric", "kind": "status"}) == "thunder_wave", "move id with hyphen -> same-name profile")
+	_check(lib.resolve_id("brand_new_move", {"type": "fire", "kind": "projectile"}) == "fire_projectile", "unknown fire projectile -> fire default")
+	_check(lib.resolve_id("brand_new_ult", {"type": "ice", "kind": "signature"}) == "ice_signature", "unknown ice signature -> ice default")
+	_check(lib.resolve_id("brand_new_claw", {"type": "rock", "kind": "melee"}) == "rock_melee", "unknown rock melee -> rock default")
+	_check(lib.resolve_id("brand_new_buff", {"type": "bug", "kind": "status"}) == "status_generic", "unknown status move -> status default")
+	_check(lib.resolve_id("missing_ref", {"vfx_profile": "no_such_profile", "type": "water", "kind": "projectile"}) == "water_projectile", "missing vfx_profile falls back safely")
+	_check(lib.resolve_id("", {}) == "normal_projectile", "empty move -> normal default")
+	_check(view.play_vfx("no_such_profile", "cast", from, to) >= 0, "unknown profile id does not crash")
+	# 现有招式都有专属 profile
+	for mid in ["tackle", "scratch", "quick_attack", "thunder_shock", "water_gun", "ember", "razor_leaf", "thunderbolt", "hydro_pump",
+			"flamethrower", "solar_beam", "slash", "aqua_tail", "synthesis", "grassy_terrain", "blast_burn", "hydro_cannon", "frenzy_plant",
+			"spark_volley", "thunder_volley", "flame_dash", "blaze_dash", "shell_guard", "fortress_guard", "heal_pulse", "heal_pulse_plus", "aromatherapy"]:
+		_check(view.get_vfx_profile_id(mid) == mid, "existing move %s has its own profile" % mid)
+	# 内容方的招式库（若已存在）：引用的 vfx_profile 全部存在
+	if FileAccess.file_exists("res://data/moves_canon.json"):
+		var canon: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
+		var missing: Array = []
+		if canon is Dictionary:
+			var mv: Dictionary = (canon as Dictionary).get("moves", {})
+			for mid in mv:
+				var ref := str((mv[mid] as Dictionary).get("vfx_profile", ""))
+				if ref != "" and not lib.has_profile(ref):
+					missing.append("%s->%s" % [mid, ref])
+		_check(missing.is_empty(), "moves_canon vfx_profile ids all provided (missing: %s)" % str(missing))
+	view.free()
+
+
+# 事件驱动：攻击起手 / 变化招式 / 命中走 profile；状态层数与剩余秒数；控制与守住的视觉；快照恢复持续特效；低特效模式
+func _test_v5_status_and_effects() -> void:
+	Loc.set_locale("en")
+	var sim = UiMock.new()
+	sim.drain_events()
+	var view := _make_view(sim)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	_tick_view(view, DT)
+	# 变化招式：高速移动（cast = 速度线 + 残影）
+	sim.use_skill("player_0", "agility")
+	_drain(sim, view)
+	var log1: Array = view.get_vfx_log()
+	var has_agility := false
+	for e in log1:
+		if str(e["profile"]) == "agility" and str(e["phase"]) == "cast" and int(e["count"]) >= 2:
+			has_agility = true
+	_check(has_agility, "agility skill_used -> agility cast primitives (%s)" % str(log1))
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.SPEEDLINES) and view.get_effect_layer().has_kind(EffectLayer.Kind.AFTERIMAGE), "agility: speed lines + afterimage")
+	var pv = view.get_unit_view("player_0")
+	_tick_view(view, DT)
+	_check(pv.statuses.has("speed_up") and pv.status_stacks("speed_up") == 1, "speed_up status on view (stacks 1)")
+	# 移动中采样残影
+	var u0 = sim.units["player_0"]
+	for i in 10:
+		u0.position += Vector2(6, 0)
+		_tick_view(view, DT)
+	_check(pv.trail.size() >= 3, "speed_up: afterimage trail sampled (%d)" % pv.trail.size())
+	# 剑舞两次：环绕剑影 + 叠层
+	sim.use_skill("player_0", "swords_dance")
+	_drain(sim, view)
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.ORBIT) and view.get_effect_layer().has_kind(EffectLayer.Kind.GLYPH), "swords dance: orbiting blades + attack glyph")
+	sim.use_skill("player_0", "swords_dance")
+	var evs: Array = sim.drain_events()
+	var stack_ev := false
+	for ev in evs:
+		if str((ev as Dictionary)["type"]) == "status_stacks_changed" and int((ev as Dictionary)["stacks"]) == 2:
+			stack_ev = true
+		view.handle_event(ev)
+	_check(stack_ev, "swords dance again -> status_stacks_changed stacks 2")
+	_check(" ".join(view.get_floating_texts()).contains("×2"), "stack text shown (%s)" % " ".join(view.get_floating_texts()))
+	_check(view.call("_aura_of", "player_0", "attack_up") == "blades", "attack_up aura recorded = blades")
+	# 聚气：聚焦光效
+	sim.use_skill("player_0", "focus_energy")
+	_drain(sim, view)
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.CONVERGE), "focus energy: converging focus lines")
+	_tick_view(view, DT)
+	await process_frame
+	# 状态行：主战一行，层数与剩余秒数
+	var rows: Array = view.get_status_rows()
+	var row: Dictionary = {}
+	for r in rows:
+		if str((r as Dictionary)["unit_id"]) == "player_0":
+			row = r
+	_check(not row.is_empty(), "status row drawn for player_0 (%s)" % str(rows))
+	var atk: Dictionary = {}
+	for it in row.get("items", []):
+		if str((it as Dictionary)["id"]) == "attack_up":
+			atk = it
+	_check(int(atk.get("stacks", 0)) == 2 and str(atk.get("text", "")).begins_with("×2"), "attack_up row item shows ×2 (%s)" % str(atk))
+	var left: float = float((sim.units["player_0"].statuses["attack_up"] as Dictionary)["time_left"])
+	_check(int(atk.get("seconds", -1)) == ceili(left), "row shows remaining whole seconds (%s vs %.2f)" % [str(atk), left])
+	_check(int(row.get("items", []).size()) == 3, "three statuses on the row (speed / attack / crit)")
+	# 伙伴单独一行
+	sim.summon_partner("player", "player_2")
+	sim.settle()
+	_drain(sim, view)
+	sim.apply_status("player_2", "speed_up", 4.0, "player_2", "agility")
+	_drain(sim, view)
+	for i in 3:
+		_tick_view(view, DT)
+	await process_frame
+	var partner_row := false
+	var main_row := false
+	for r in view.get_status_rows():
+		var rd: Dictionary = r
+		if str(rd["unit_id"]) == "player_2" and bool(rd["partner"]) and (rd["items"] as Array).size() == 1:
+			partner_row = true
+		if str(rd["unit_id"]) == "player_0" and not bool(rd["partner"]):
+			main_row = true
+	_check(partner_row and main_row, "main and partner have separate status rows")
+	# 电磁波：对手 → 本方主战麻痹（弧形波 + 电网 + 控制着色）
+	sim.use_skill("opponent_0", "thunder_wave")
+	_drain(sim, view)
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.ARCS) and view.get_effect_layer().has_kind(EffectLayer.Kind.LATTICE), "thunder wave: arcs + lattice")
+	_check(not view.get_effect_layer().has_kind(EffectLayer.Kind.BOLT), "thunder wave draws no jagged bolt")
+	_tick_view(view, DT)
+	_check(pv.control == "paralysis", "paralysis -> control state (%s)" % pv.control)
+	var paralyzed_mod := false
+	for i in 12:
+		_tick_view(view, DT)
+		if pv.shake_offset(float(i) * 0.07) != Vector2.ZERO:
+			paralyzed_mod = true
+	_check(paralyzed_mod, "paralysis: intermittent twitch")
+	await process_frame
+	# 十万伏特（大招）：预警 → 结算时折线雷击
+	sim.grant_signature("player_0")
+	var sig_card: Dictionary = {}
+	for c in sim.get_hand("player"):
+		if str(c["kind"]) == "signature":
+			sig_card = c
+	sim.units["player_0"].statuses.erase("paralysis")
+	sim.settle()
+	sim.set_pokeballs("player", 5)
+	sim.play_card("player", str(sig_card["card_id"]), {"point": sim.units["opponent_0"].position})
+	_drain(sim, view)
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.CONVERGE) or view.get_effect_layer().has_kind(EffectLayer.Kind.SPARKS), "thunderbolt telegraph: charging cast")
+	_check(not view.get_telegraph_ids().is_empty(), "signature keeps its telegraph")
+	for i in 60:
+		_pump(sim, view, 1)
+	var bolt_seen := false
+	for e in view.get_vfx_log():
+		if str(e["profile"]) == "thunderbolt" and str(e["phase"]) == "impact":
+			bolt_seen = true
+	_check(bolt_seen, "thunderbolt resolve -> impact phase (bolts)")
+	# 守住：屏障 + 挡下伤害显示"守住"
+	sim.use_skill("opponent_0", "protect")
+	_drain(sim, view)
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.BARRIER), "protect: barrier shown")
+	var ov = view.get_unit_view("opponent_0")
+	_tick_view(view, DT)
+	_check(ov.protected, "protect -> view.protected")
+	sim._apply_damage(sim.units["player_0"], sim.units["opponent_0"], "thunder_shock", 0.1)
+	_drain(sim, view)
+	_check(" ".join(view.get_floating_texts()).contains(Loc.t("battle.fx.protected")), "blocked hit -> PROTECTED text")
+	_check(int(sim.units["opponent_0"].hp) == int(sim.units["opponent_0"].max_hp), "protect blocked damage in mock")
+	await process_frame
+	# 睡眠 / 眩晕：控制类别
+	sim.apply_status("opponent_1", "sleep", 2.0)
+	sim.apply_status("player_1", "stun", 1.0)
+	_check(VfxLibrary.status_category("sleep") == "sleep" and VfxLibrary.status_category("stun") == "stun", "sleep / stun categories")
+	_check(VfxLibrary.status_category("brand_new", {"control": "sleep"}) == "sleep" and VfxLibrary.status_category("x", {"protect": true}) == "protect", "unknown ids categorized by status config")
+	_check(VfxLibrary.status_category("x", {"stat": "speed", "mult": 1.3}) == "speed_up" and VfxLibrary.status_category("y", {"stat": "crit_stage", "stage_delta": 1}) == "crit_up", "stat-based categories")
+	_check(VfxLibrary.normalize_statuses({"burn": 2.5, "attack_up": {"time_left": 3.0, "stacks": 2}}) == {"burn": {"time_left": 2.5, "stacks": 1}, "attack_up": {"time_left": 3.0, "stacks": 2}}, "statuses normalize old + v5 formats")
+	_check(VfxLibrary.normalize_statuses({"attack_up_1": 4.0}, {"attack_up_1": 3}) == {"attack_up_1": {"time_left": 4.0, "stacks": 3}}, "local BattleUnit statuses + status_stacks merged")
+	_check(VfxLibrary.status_category("speed_up_2") == "speed_up" and VfxLibrary.status_category("attack_down_1") == "attack_down" and VfxLibrary.status_category("toxic") == "poison", "suffixed canon status ids categorized")
+	_check(not BattleText.resolve(BattleText.status_ref("attack_up_1")).contains("_") and not BattleText.resolve(BattleText.status_ref("attack_up_1")).contains("1"), "suffixed status id gets a readable name (%s)" % BattleText.resolve(BattleText.status_ref("attack_up_1")))
+	# 本地核心的 status_sources：没有记录时按来源招式还原持续特效
+	var pv1 = view.get_unit_view("player_0")
+	pv1.status_sources = {"crit_up": {"source_id": "player_0", "move_id": "focus_energy"}}
+	(view.get("_aura_rec") as Dictionary).erase("player_0")
+	_check(view.call("_aura_of", "player_0", "crit_up") == "focus", "status_sources move -> profile aura")
+	# 低特效模式：同一 profile 生成更少基元，但保留关键轮廓
+	view.set_effect_density(1.0)
+	var full_n: int = view.play_vfx("swords_dance", "cast", Vector2(200, 300), Vector2(200, 200))
+	view.set_effect_density(0.3)
+	_check(view.is_low_effects(), "density 0.3 -> low effects")
+	var low_n: int = view.play_vfx("swords_dance", "cast", Vector2(200, 300), Vector2(200, 200))
+	_check(low_n >= 1 and low_n < full_n, "low effects keep key outline (%d < %d)" % [low_n, full_n])
+	for i in 6:
+		_tick_view(view, DT)
+	await process_frame
+	view.set_effect_density(-1.0)
+	_check(not view.is_low_effects(), "auto density is not low mode")
+	view.free()
+	# 重连：新画面直接读快照中的状态（没有 status_applied 事件）也画出持续特效
+	var view2 := _make_view(sim)
+	view2.set_field_rect(Rect2(0, 206, 720, 758))
+	sim.drain_events()
+	sim.units["opponent_0"].statuses["protect"] = {"time_left": 1.2, "stacks": 1}
+	sim.units["player_0"].statuses["paralysis"] = {"time_left": 2.0, "stacks": 1}
+	for i in 2:
+		_tick_view(view2, DT)
+	await process_frame
+	_check(view2.call("_aura_of", "opponent_0", "protect") == "barrier" and view2.call("_aura_of", "player_0", "paralysis") == "static", "snapshot restore infers auras")
+	_check(view2.get_unit_view("opponent_0").protected and view2.get_unit_view("player_0").control == "paralysis", "snapshot restore: protect / control visuals")
+	var restored := 0
+	for r in view2.get_status_rows():
+		restored += ((r as Dictionary)["items"] as Array).size()
+	_check(restored >= 2, "snapshot restore: status rows drawn (%d)" % restored)
+	view2.free()
+
+
+# 暴击飘字：更大、带"暴击 / CRIT"，并有暴击冲击特效
+func _test_crit_feedback() -> void:
+	for locale: String in ["en", "zh_CN"]:
+		Loc.set_locale(locale)
+		var sim = UiMock.new()
+		sim.drain_events()
+		var view := _make_view(sim)
+		view.set_field_rect(Rect2(0, 206, 720, 758))
+		_tick_view(view, DT)
+		sim._apply_damage(sim.units["player_0"], sim.units["opponent_0"], "thunder_shock", 0.1)
+		_drain(sim, view)
+		var normal_size := 0.0
+		for e in view.get_floating_text_entries():
+			normal_size = maxf(normal_size, float((e as Dictionary)["size"]))
+		sim.force_crit_next = true
+		var evs: Array = sim.drain_events()
+		sim._apply_damage(sim.units["player_0"], sim.units["opponent_0"], "thunder_shock", 0.1)
+		evs = sim.drain_events()
+		var crit_ev: Dictionary = {}
+		for ev in evs:
+			if str((ev as Dictionary)["type"]) == "damage":
+				crit_ev = ev
+			view.handle_event(ev)
+		_check(bool(crit_ev.get("critical", false)), "%s: damage event critical" % locale)
+		var crit_text := false
+		var crit_size := 0.0
+		for e in view.get_floating_text_entries():
+			var ed: Dictionary = e
+			if str(ed["text"]) == Loc.t("battle.fx.crit"):
+				crit_text = true
+			if str(ed["text"]) == str(int(crit_ev.get("amount", -1))):
+				crit_size = maxf(crit_size, float(ed["size"]))
+		_check(crit_text, "%s: crit label shown (%s)" % [locale, str(view.get_floating_texts())])
+		_check(crit_size > normal_size, "%s: crit number bigger (%.0f > %.0f)" % [locale, crit_size, normal_size])
+		_check(view.get_effect_layer().has_kind(EffectLayer.Kind.CRIT), "%s: crit burst effect" % locale)
+		_check(view.get_shake_strength() > 0.0, "%s: crit adds a small shake" % locale)
+		_tick_view(view, DT)
+		await process_frame
+		var px: int = view.take_min_text_px()
+		_check(px >= 10, "%s: crit texts >= 10px (%d)" % [locale, px])
+		view.free()
+	Loc.set_locale("en")
+
+
+# 体型：visual_scale 以脚底为锚点缩放、形态切换短暂过渡；HP 条与头顶标签随体型抬高；半径跟快照
+func _test_visual_scale() -> void:
+	var sim = UiMock.new()
+	sim.drain_events()
+	var view := _make_view(sim)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	_tick_view(view, DT)
+	var v = view.get_unit_view("player_0")
+	_check(is_equal_approx(v.current_scale(), 1.0) and is_equal_approx(v.visual_scale, 1.0), "stage 1 visual scale 1.0")
+	var head0: float = v.head_height()
+	var label0: Vector2 = view.call("_head_pos", v)
+	var tex: Texture2D = v.current_texture()
+	_check(tex != null, "unit has a texture")
+	var r1: Rect2 = v.sprite_rect(tex, 1.0)
+	var r2: Rect2 = v.sprite_rect(tex, 1.3)
+	var foot1: Vector2 = (v.position - r1.position) / r1.size
+	var foot2: Vector2 = (v.position - r2.position) / r2.size
+	_check(foot1.is_equal_approx(foot2), "foot anchor fixed under scaling (%s vs %s)" % [foot1, foot2])
+	_check(r2.size.y > r1.size.y and absf(r2.end.y - r1.end.y) < r2.size.y * 0.2, "larger body grows upward from the feet")
+	sim.evolve_unit("player_0")   # 皮卡丘两阶：最终形态 1.12
+	_drain(sim, view)
+	var u = sim.units["player_0"]
+	_check(is_equal_approx(float(u.visual_scale), 1.12) and float(u.radius) > 18.0, "mock evolve: visual_scale 1.12, radius grows (%.2f)" % float(u.radius))
+	_tick_view(view, 0.1)
+	_check(v.is_scaling() and v.current_scale() > 1.0, "evolve: short scale transition running (%.3f)" % v.current_scale())
+	var peak := 0.0
+	for i in 20:
+		_tick_view(view, DT)
+		peak = maxf(peak, v.scale_shown)
+	_check(peak > 1.12, "transition briefly overshoots (%.3f)" % peak)
+	for i in 30:
+		_tick_view(view, DT)
+	_check(not v.is_scaling() and is_equal_approx(v.scale_shown, 1.12), "transition settles at 1.12 (%.3f)" % v.scale_shown)
+	_check(is_equal_approx(v.radius, float(u.radius)), "view radius follows snapshot radius")
+	_check(v.head_height() > head0, "HP bar rises with body (%.1f > %.1f)" % [v.head_height(), head0])
+	_check((view.call("_head_pos", v) as Vector2).y < label0.y, "head labels rise with body")
+	# 快照直接给出 visual_scale（无 evolved 事件）也跟随
+	u.visual_scale = 1.3
+	for i in 30:
+		_tick_view(view, DT)
+	_check(is_equal_approx(v.scale_shown, 1.3), "snapshot visual_scale applied (%.3f)" % v.scale_shown)
+	await process_frame
+	view.free()

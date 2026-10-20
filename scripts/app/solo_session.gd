@@ -6,8 +6,9 @@ extends RefCounted
 # 三种用法：
 # - 旧练习：SoloSession.new(cfg).start() —— 队伍取 config.teams，对手战术 AI 按 tactics.opponent_enabled。
 # - 立即练习：setup_practice(team) —— 玩家队伍为编队结果，对手取 config.teams.opponent。
-# - NPC 关卡：setup_stage(progress_service, stage_id) —— 每局（含重赛）经 progress.begin_stage 取得 battle_id、
-#   对手队伍与战术画像；battle_ended 且玩家获胜时调用 progress.settle（写入成功后才在横幅显示奖励）；
+# - NPC 关卡 / 每日挑战：setup_stage(progress_service, id) —— id 为剧情关卡 id 或当天的每日挑战 id（daily:<UTC 日期>:<slot>）。
+#   每局（含重赛）经 progress.begin_stage 取得 battle_id、对手队伍、战术画像与开场地形；battle_ended 且玩家获胜时调用
+#   progress.settle，写入成功后才在横幅显示"孵蛋印记 2/3 · 再首通 1 个不同关卡获得蛋"或获得的蛋（稀有度文字 + 星数 + 孵化时长）；
 #   对局中出现过的形态（上场、助战、对局内进化）记为"已遇见"。
 # 对局构造：战斗核心支持契约第 1 节的 match 参数（BattleSim.new(config, seed, draw_seeds, match)）时用 1v1 match；
 # 旧核心则复制配置并改写 teams。战术画像经 set_tactics(side, enabled, profile)，配置里没有该画像时回退 default。
@@ -15,11 +16,12 @@ extends RefCounted
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const EggUi := preload("res://scripts/app/egg_ui.gd")
 
 signal sim_changed()
 signal banner_changed(text: String)
 signal ended()
-signal settled(outcome: Dictionary)   # 关卡模式每局结束后：{stage_id, battle_id, won, ok, rewards, error, …}
+signal settled(outcome: Dictionary)   # 关卡模式每局结束后：{stage_id, battle_id, won, ok, rewards, mark_gained, egg_marks, egg, error, …}
 
 const DEFAULT_PROFILE := "default"
 
@@ -37,6 +39,7 @@ var player_team: Array = []   # 空 = config.teams.player
 var opponent_team: Array = [] # 空 = config.teams.opponent
 var tactics_profile := ""     # 空 = 不调用 set_tactics（沿用核心默认）
 var opponent_tactics := true
+var opening_terrain := ""     # 每日挑战的开场地形（空 / neutral = 无）
 var battle_id := ""
 var last_outcome: Dictionary = {}
 
@@ -122,10 +125,16 @@ func get_banner() -> String:
 	if _banner_key == "":
 		return ""
 	var params := _banner_params.duplicate()
-	# 原因按错误码在取文案时再本地化，切换语言后横幅跟着变
+	# 原因 / 蛋稀有度 / 时长按代码在取文案时再本地化，切换语言后横幅跟着变
 	if params.has("reason_code"):
 		params["reason"] = Loc.t("progress.save.error." + str(params["reason_code"]))
 		params.erase("reason_code")
+	if params.has("egg_tier"):
+		params["egg"] = EggUi.egg_label(str(params["egg_tier"]))
+		params.erase("egg_tier")
+	if params.has("duration_sec"):
+		params["duration"] = EggUi.duration_text(int(params["duration_sec"]))
+		params.erase("duration_sec")
 	return Loc.t(_banner_key, params)
 
 
@@ -156,6 +165,7 @@ func _new_match() -> void:
 		opponent_team = (begin.get("opponent_team", []) as Array).duplicate()
 		tactics_profile = str(begin.get("profile", DEFAULT_PROFILE))
 		opponent_tactics = bool(begin.get("tactics_enabled", true))
+		opening_terrain = str(begin.get("terrain", ""))
 	# 每局换种子，避免重开后完全重复；需要复现时设置 fixed_seed
 	var rng_seed: int = fixed_seed + match_index if fixed_seed != 0 else int(Time.get_unix_time_from_system()) + match_index
 	sim = sim_factory.call(config, rng_seed) if sim_factory.is_valid() else _make_sim(rng_seed)
@@ -164,6 +174,7 @@ func _new_match() -> void:
 		progress.bind_battle(battle_id, sim)
 	_apply_tactics()
 	_events.clear()
+	_apply_opening_terrain()
 	_collect()
 
 
@@ -212,6 +223,14 @@ func resolve_profile(profile: String) -> String:
 		return DEFAULT_PROFILE
 	var profiles: Dictionary = config.section("tactics_profiles")
 	return profile if profiles.has(profile) else DEFAULT_PROFILE
+
+
+# 每日挑战复用 NPC 地形模板：开局由对手方铺设一次（持续时间按战斗配置）
+func _apply_opening_terrain() -> void:
+	if sim == null or opening_terrain == "" or opening_terrain == "neutral" or not is_stage():
+		return
+	if sim.has_method("set_terrain"):
+		sim.set_terrain(opening_terrain, "opponent")
 
 
 func _apply_tactics() -> void:
@@ -279,22 +298,37 @@ func _on_battle_ended(ev: Dictionary) -> void:
 	_match_over = true
 	_flush_seen()
 	var won: bool = _event_player_won(ev)
-	var outcome := {"stage_id": stage_id, "battle_id": battle_id, "won": won, "ok": true, "rewards": [], "already_settled": false, "first_clear": false, "error": "", "retryable": false}
+	var outcome := {"stage_id": stage_id, "battle_id": battle_id, "won": won, "ok": true, "rewards": [], "already_settled": false, "first_clear": false,
+		"mark_gained": false, "egg_marks": 0, "egg": {}, "error": "", "retryable": false}
 	if won and battle_id != "":
 		var res: Dictionary = progress.settle(stage_id, battle_id, sim)
-		for k in ["ok", "rewards", "already_settled", "first_clear", "error", "retryable"]:
+		for k in ["ok", "rewards", "already_settled", "first_clear", "mark_gained", "egg_marks", "egg", "error", "retryable"]:
 			outcome[k] = res.get(k, outcome[k])
-		if not bool(res.get("ok", false)):
-			if bool(res.get("retryable", false)):
-				_set_banner("progress.battle.save_failed")
-			else:
-				# 不可重试（存档被其他页面替换、前置关卡不满足、更新版本只读…）：如实说明本局未记录，不提示去重试
-				_set_banner("progress.battle.not_recorded", {"reason_code": str(res.get("error", "write_failed"))})
-		elif not (res.get("rewards", []) as Array).is_empty():
-			_set_banner("progress.battle.reward", {"names": progress.content.family_list_text(res["rewards"])})
-		elif bool(res.get("first_clear", false)):
-			_set_banner("progress.battle.cleared")
-		else:
-			_set_banner("progress.battle.replay_cleared")
+		_set_banner_for(res)
 	last_outcome = outcome
 	settled.emit(outcome)
+
+
+# 结算横幅：只在写入 / 读回成功后展示印记与蛋；失败时如实说明（可重试 → 去单人中心重试）
+func _set_banner_for(res: Dictionary) -> void:
+	var daily: bool = str(res.get("kind", "")) == "daily" or stage_id.begins_with("daily:")
+	if not bool(res.get("ok", false)):
+		if bool(res.get("retryable", false)):
+			_set_banner("progress.battle.save_failed")
+		else:
+			# 不可重试（存档被其他页面替换、前置关卡不满足、更新版本只读…）：如实说明本局未记录，不提示去重试
+			_set_banner("progress.battle.not_recorded", {"reason_code": str(res.get("error", "write_failed"))})
+		return
+	var egg: Dictionary = res.get("egg", {})
+	if not egg.is_empty():
+		_set_banner("progress.battle.daily_egg" if daily else "progress.battle.egg", {"egg_tier": str(egg.get("tier", "")), "duration_sec": int(egg.get("duration_sec", 0))})
+	elif bool(res.get("mark_gained", false)):
+		var marks: int = int(res.get("egg_marks", 0))
+		_set_banner("progress.battle.daily_mark" if daily else "progress.battle.mark", {"marks": marks, "left": 3 - marks})
+	elif bool(res.get("first_clear", false)):
+		_set_banner("progress.battle.cleared")
+	else:
+		_set_banner("progress.battle.daily_replay" if daily else "progress.battle.replay_cleared")
+
+
+

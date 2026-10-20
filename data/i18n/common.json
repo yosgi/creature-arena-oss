@@ -105,7 +105,16 @@
     "reject.unknown": "Card cannot be played",
     "reject.fainted": "That Pokémon has fainted",
     "error.mode_unavailable.title": "Mode Unavailable",
-    "error.mode_unavailable": "This room mode is not available on the server yet."
+    "error.mode_unavailable": "This room mode is not available on the server yet.",
+    "error.invalid_stage.title": "Stage Unavailable",
+    "error.invalid_stage": "This stage can't be used for co-op. Go back and pick another stage.",
+    "error.invalid_team.title": "Team Not Accepted",
+    "error.invalid_team": "Your team must be 3 different first-stage Pokémon. Edit it in Solo and try again.",
+    "error.claim_not_found.title": "Reward Already Handled",
+    "error.claim_not_found": "This co-op result was already claimed or has expired.",
+    "error.store_unavailable.title": "Results Unavailable",
+    "error.store_unavailable": "The server can't fetch co-op results right now. Try again later.",
+    "reject.swap_cooldown": "Switch is recharging"
   },
   "zh_CN": {
     "common.ok": "确定",
@@ -213,6 +222,15 @@
     "reject.unknown": "无法打出这张牌",
     "reject.fainted": "这只宝可梦已经倒下",
     "error.mode_unavailable.title": "暂不支持该模式",
-    "error.mode_unavailable": "服务器暂不支持这种房间模式。"
+    "error.mode_unavailable": "服务器暂不支持这种房间模式。",
+    "error.invalid_stage.title": "关卡不可用",
+    "error.invalid_stage": "这一关不能用于合作，请返回改选其他关卡。",
+    "error.invalid_team.title": "队伍不符合要求",
+    "error.invalid_team": "队伍需要 3 只不同的初阶宝可梦。请在单人中心调整后再试。",
+    "error.claim_not_found.title": "奖励已处理",
+    "error.claim_not_found": "这份合作结算已领取或已过期。",
+    "error.store_unavailable.title": "结算暂不可用",
+    "error.store_unavailable": "服务器暂时无法取回合作结算，请稍后再试。",
+    "reject.swap_cooldown": "换人冷却中"
   }
 }

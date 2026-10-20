@@ -6,8 +6,8 @@ extends SceneTree
 # 运行：godot --headless --path . -s res://tests/test_server_rooms.gd
 # 整体超时自检：超过 TEST_TIMEOUT 秒直接判失败、关闭端口并退出，避免挂住。
 
-# 协议版本跟随 data/server_config.json（房间协议 v3 起为 3）
-const PROTO := 3
+# 协议版本跟随 data/server_config.json（房间协议 v4 起为 4）
+const PROTO := 4
 const GameServer := preload("res://server/game_server.gd")
 const ServerConfig := preload("res://server/server_config.gd")
 const ServerLog := preload("res://server/server_log.gd")
@@ -148,6 +148,9 @@ var issued_tokens: Array[String] = []
 var sims: Array = []
 var stub_time_limit: float = 600.0
 var use_real_core: bool = false
+var stub_hook: Callable = Callable()      # 可选：func(stub_sim)，新建桩 sim 后调用（调胜负等）
+var fake_wall_clock: Callable = Callable()   # 可选：注入服务端墙钟（coop_result 保留期测试）
+var temp_store_paths: Array[String] = []     # 测试服务端的合作结算文件，结束时删除
 var suite_name: String = "test_server_rooms"
 var _start_ms: int = 0
 var _done: bool = false
@@ -225,6 +228,11 @@ func _finish() -> void:
 		return
 	_done = true
 	_shutdown()
+	for p in temp_store_paths:
+		var abs_path := ProjectSettings.globalize_path(p)
+		for f in [abs_path, abs_path + ".tmp"]:
+			if FileAccess.file_exists(f):
+				DirAccess.remove_absolute(f)
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
 	if failures.is_empty():
 		print("PASS %s: %d checks (%.1fs, %d frames)" % [suite_name, checks, (Time.get_ticks_msec() - _start_ms) / 1000.0, Engine.get_process_frames()])
@@ -251,6 +259,11 @@ func _start_server(http_port: int, ws_port: int, overrides: Dictionary):
 	var o := overrides.duplicate()
 	o["http_port"] = http_port
 	o["ws_port"] = ws_port
+	# 合作结算凭据文件按端口隔离，不碰本机运行服务的 user://coop_results.json
+	if not o.has("coop_results_path"):
+		o["coop_results_path"] = "user://test_coop_results_%d.json" % http_port
+		if not temp_store_paths.has(str(o["coop_results_path"])):
+			temp_store_paths.append(str(o["coop_results_path"]))
 	var cfg := ServerConfig.merged(base, o)
 	var options := {
 		"bind": "127.0.0.1",
@@ -261,8 +274,12 @@ func _start_server(http_port: int, ws_port: int, overrides: Dictionary):
 		options["sim_factory"] = func(rng_seed: int, draw_seeds: Dictionary, match: Dictionary):
 			var s := StubSim.new(rng_seed, draw_seeds, match)
 			s.time_limit = stub_time_limit
+			if stub_hook.is_valid():
+				stub_hook.call(s)
 			sims.append(s)
 			return s
+	if fake_wall_clock.is_valid():
+		options["wall_clock"] = fake_wall_clock
 	var srv = GameServer.new(cfg, options)
 	if srv.start() != OK:
 		return null

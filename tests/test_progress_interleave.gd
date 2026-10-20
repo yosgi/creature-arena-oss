@@ -8,6 +8,7 @@ extends SceneTree
 #   - 任何返回 ok 的修改，在全部结束后重新加载的存档里都还在（不允许"报成功后静默丢失"）；
 #   - 无法保证时只能返回失败（可重试错误），不能返回 ok；
 #   - （统计）重新加载后的 revision 低于某次成功写入的 revision 的次数——兜底模式下允许，冲突检测不依赖 revision 顺序；
+#   - 孵蛋（v2）场景：报 ok 的奖励源都在；印记不相加、蛋不重复（已领取源数 = 3 × 蛋数 + 印记，蛋 id 唯一）；
 #   - 全程零引擎 error / warning，线程不死锁。
 # 运行：godot --headless --path . -s res://tests/test_progress_interleave.gd
 
@@ -15,6 +16,7 @@ const SaveStore := preload("res://scripts/progress/save_store.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const EggRules := preload("res://scripts/progress/egg_rules.gd")
 
 const RUNS_PER_SCENARIO := 300
 const GATE_TIMEOUT_MS := 3000
@@ -120,6 +122,8 @@ func _initialize() -> void:
 		{"name": "A main + backup fail", "jobs": {"A": ["caterpie", "weedle"], "B": ["onix", "spearow"]}, "faults": {"A": {"WM1": "write_failed", "WB0": "quota_exceeded"}}},
 		{"name": "both backups fail", "measure_only": true, "jobs": {"A": ["caterpie", "weedle"], "B": ["onix", "spearow"]}, "faults": {"A": {"WB1": "quota_exceeded"}, "B": {"WB0": "write_failed", "WM2": "write_failed"}}},
 		{"name": "three tabs", "measure_only": true, "jobs": {"A": ["caterpie", "weedle"], "B": ["onix"], "C": ["spearow", "pidgey"]}, "faults": {}},
+		{"name": "egg sources", "jobs": {"A": ["daily:2026-10-01:0", "daily:2026-10-01:1"], "B": ["daily:2026-10-02:0", "daily:2026-10-02:1"]}, "faults": {}},
+		{"name": "egg sources + backup fault", "jobs": {"A": ["daily:2026-10-01:0", "daily:2026-10-01:1", "daily:2026-10-01:2"], "B": ["daily:2026-10-02:0"]}, "faults": {"A": {"WB1": "quota_exceeded"}}},
 	]
 	for sc in scenarios:
 		for i in RUNS_PER_SCENARIO:
@@ -198,6 +202,14 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 	(check_store.backend as RefCounted).set("data", shared.duplicate())
 	check_store.load_save()
 	var final_unlocked: Array = check_store.data["unlocked"]
+	var final_sources: Array = check_store.data["claimed_egg_sources"]
+	var egg_ids := {}
+	for e in check_store.data["eggs"]:
+		egg_ids[str((e as Dictionary)["egg_id"])] = true
+	var consistent: bool = final_sources.size() == 3 * int(check_store.data["egg_awards_count"]) + int(check_store.data["egg_marks"]) and egg_ids.size() == (check_store.data["eggs"] as Array).size() and egg_ids.size() == int(check_store.data["egg_awards_count"])
+	if not consistent:
+		_check(false, "%s seed %d: egg state inconsistent after merges (%d sources, %d eggs, %d marks)" % [sc["name"], seed_value, final_sources.size(), egg_ids.size(), int(check_store.data["egg_marks"])])
+		return true
 	var final_rev: int = int(check_store.data["revision"])
 	for tab in results:
 		for r in results[tab]:
@@ -206,7 +218,8 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 				counters["ok_writes"] = int(counters["ok_writes"]) + 1
 				if bool(rd["merged"]):
 					counters["merged"] = int(counters["merged"]) + 1
-				if not final_unlocked.has(rd["family"]):
+				var present: bool = final_sources.has(rd["family"]) if str(rd["family"]).begins_with("daily:") else final_unlocked.has(rd["family"])
+				if not present:
 					if bool(sc.get("measure_only", false)):
 						# 三个以上写者 / 两个标签都有故障：没有 CAS 时无法根除，只统计（正常运行由 Web Locks / 存储租约保证单写者）
 						var key := "lost_" + str(sc["name"])
@@ -229,7 +242,10 @@ func _worker(tab: String, store, families: Array, out: Array, harness: Harness) 
 	for fam in families:
 		var family: String = str(fam)
 		var res: Dictionary = store.transact(func(doc: Dictionary) -> Dictionary:
-			(doc["unlocked"] as Array).append(family)
+			if family.begins_with("daily:"):
+				EggRules.award_source(doc, family, store.content, "2026-10-01T00:00:00Z")
+			else:
+				(doc["unlocked"] as Array).append(family)
 			return {})
 		out.append({"family": family, "ok": bool(res["ok"]), "merged": bool(res.get("merged", false)), "error": str(res.get("error", "")), "rev": int(store.data["revision"])})
 	harness.done[tab] = true

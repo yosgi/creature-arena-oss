@@ -46,6 +46,9 @@ const EVENT_FIELDS := {
 	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
 	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
 	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
+	# v5
+	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
+	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
 }
 # 本套件必须观察到的事件（v2 基线；v3 事件的覆盖在 test_battle_v3.gd）
 const REQUIRED_SEEN := ["battle_started", "unit_spawned", "ai_state_changed", "attack_started", "projectile_launched", "projectile_ended",
@@ -318,15 +321,19 @@ func _test_start_hands() -> void:
 	var n: int = int(_base["resources"]["draw"]["start_hand"])
 	for side in ["player", "opponent"]:
 		var hand: Array = sim.get_hand(side)
-		_check(hand.size() == n, "%s start hand %d" % [side, n])
-		_check(_find(evs, "card_drawn", {"side": side, "reason": "start"}).size() == n, "%s card_drawn start events" % side)
+		# v5：常驻换人牌固定在首位 + start_hand 张随机普通牌
+		_check(hand.size() == n + 1, "%s start hand = swap + %d" % [side, n])
+		_check(String(hand[0]["card_id"]) == "%s_swap" % side and String(hand[0]["kind"]) == "swap", "%s persistent swap first" % side)
+		_check(_find(evs, "card_drawn", {"side": side, "reason": "start"}).size() == n, "%s card_drawn start events (swap not drawn)" % side)
 		for i in hand.size():
 			_validate_card(hand[i], "hand")
-			_check(String(hand[i]["card_id"]) == "%s_c%d" % [side, i + 1], "card ids monotonic per side")
+			if i > 0:
+				_check(String(hand[i]["card_id"]) == "%s_c%d" % [side, i], "card ids monotonic per side")
+				_check(String(hand[i]["kind"]) != "swap", "no second swap in start hand")
 			_check(String(hand[i]["kind"]) != "signature", "no signature in start hand")
 		var st: Dictionary = sim.get_side_state(side)
-		_check(int(st["pokeballs"]) == int(_base["resources"]["pokeballs"]["start"]) and int(st["hand_count"]) == n, "%s side state" % side)
-		for k in ["pokeballs", "pokeball_progress", "draw_progress", "hand_count"]:
+		_check(int(st["pokeballs"]) == int(_base["resources"]["pokeballs"]["start"]) and int(st["hand_count"]) == n + 1 and int(st["random_hand_count"]) == n, "%s side state" % side)
+		for k in ["pokeballs", "pokeball_progress", "draw_progress", "hand_count", "random_hand_count", "swap_cooldown"]:
 			_check(st.has(k), "side state has %s" % k)
 	# get_hand 返回副本
 	var h: Array = sim.get_hand("player")
@@ -619,7 +626,8 @@ func _test_hand_full() -> void:
 		(d["resources"]["draw"] as Dictionary)["natural_interval"] = 1.0)
 	_settle(sim)
 	var hand_max: int = int(_base["resources"]["draw"]["hand_max"])
-	while sim.get_hand("player").size() < hand_max:
+	_check(hand_max == 3 and int(_base["resources"]["draw"]["start_hand"]) == 2, "v5 hand_max 3 / start_hand 2")
+	while sim.rules.random_hand_count("player") < hand_max:
 		_give(sim, "player", "shield")
 	sim.rules.sides["player"]["draw_progress"] = 0.5
 	_drain(sim)
@@ -627,14 +635,21 @@ func _test_hand_full() -> void:
 	_step_seconds(sim, 2.0, evs)
 	_check(_find(evs, "card_drawn", {"side": "player"}).is_empty(), "no draw with full hand")
 	_check(is_equal_approx(float(sim.get_side_state("player")["draw_progress"]), 1.0), "draw progress stops at 1.0")
-	_check(sim.get_hand("player").size() == hand_max, "hand stays at max")
+	# 常驻换人牌不计入随机手牌上限
+	_check(sim.get_hand("player").size() == hand_max + 1 and int(sim.get_side_state("player")["random_hand_count"]) == hand_max, "hand stays at max (+ persistent swap)")
 	# signature 不计入 hand_max
 	var sig := _ready_signature(sim, sim.get_active_unit("player"))
-	_check(sig != "" and sim.get_hand("player").size() == hand_max + 1, "signature card beyond hand_max")
-	_check(int(sim.get_side_state("player")["hand_count"]) == hand_max + 1, "hand_count includes signature card")
-	# 空出位置后立即抽
+	_check(sig != "" and sim.get_hand("player").size() == hand_max + 2, "signature card beyond hand_max")
+	_check(int(sim.get_side_state("player")["hand_count"]) == hand_max + 2, "hand_count includes swap and signature cards")
+	_check(int(sim.get_side_state("player")["random_hand_count"]) == hand_max, "random_hand_count excludes swap / signature")
+	# 打出常驻换人牌不空出随机牌位
 	_set_balls(sim, "player", 5)
-	var cid := String(sim.get_hand("player")[0]["card_id"])
+	_check(sim.play_card("player", "player_swap", {}), "play persistent swap from full hand")
+	var sw_evs := _drain(sim)
+	_check(_find(sw_evs, "card_drawn", {"side": "player"}).is_empty() and String(sim.get_hand("player")[0]["card_id"]) == "player_swap", "swap stays in slot 1, no draw")
+	_settle(sim)
+	# 空出位置后立即抽
+	var cid := String(sim.get_hand("player")[1]["card_id"])
 	_check(sim.play_card("player", cid, {}), "play a card from full hand")
 	var after := _drain(sim)
 	_check(_find(after, "card_drawn", {"side": "player"}).size() == 1, "immediate draw after freeing a slot")
@@ -650,11 +665,15 @@ func _test_weighted_draw() -> void:
 		counts[id] = int(counts.get(id, 0)) + 1
 	var total := 0.0
 	for id in _base["cards"]:
+		if String(id) == "swap":
+			continue
 		total += float((_base["cards"][id] as Dictionary).get("weight", 0.0))
 	_check(not counts.has("signature"), "signature never drawn")
+	_check(not counts.has("swap"), "persistent swap never drawn")
+	_check(not (_base["cards"]["swap"] as Dictionary).has("weight"), "cards.swap.weight removed")
 	for id in _base["cards"]:
 		var w := float((_base["cards"][id] as Dictionary).get("weight", 0.0))
-		if w <= 0.0:
+		if w <= 0.0 or String(id) == "swap":
 			continue
 		var freq: float = float(counts.get(id, 0)) / float(n)
 		_check(absf(freq - w / total) < 0.03, "%s frequency %.3f ~ %.3f" % [id, freq, w / total])
@@ -667,8 +686,11 @@ func _test_weighted_draw() -> void:
 		if solo.rules._pick_draw(solo, "player") == "swap":
 			swaps += 1
 	_check(swaps == 0, "no swap drawn without bench")
-	for c in solo.get_hand("player"):
-		_check(String(c["kind"]) != "swap", "start hand has no swap without bench")
+	# 没有后备：常驻换人牌仍在首位，只是置灰（no_bench）
+	_settle(solo)
+	var solo_hand: Array = solo.get_hand("player")
+	_check(not solo_hand.is_empty() and String(solo_hand[0]["card_id"]) == "player_swap", "persistent swap kept without bench")
+	_check(String(solo.can_play_card("player", "player_swap", {})["reason"]) == "no_bench", "swap greyed: no_bench")
 	# 同种子抽牌序列一致
 	var a = _new_sim(77)
 	var b = _new_sim(77)
@@ -736,6 +758,8 @@ func _test_signature_stage_cooldowns() -> void:
 	var other = sim.get_active_unit("opponent")
 	sim.evolve_unit(other)
 	sim.evolve_unit(other)
+	# v5 进化保留已损 HP：重新设为不死，避免本测试被击倒干扰
+	_immortal(sim)
 	var before: float = other.signature_charge
 	_step_seconds(sim, 5.0)
 	_check(absf(other.signature_charge - before - 5.0 / float(stage_cds[2])) < 0.02, "stage 3 has shortest cooldown")
