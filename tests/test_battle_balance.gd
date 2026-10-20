@@ -1,11 +1,15 @@
 extends SceneTree
 
-# 战斗平衡与性能统计（交接文档第 3、9 节）：20 个固定种子的单人（玩家 bot vs 战术 AI）与 2v2（四席位战术 AI），
-# 以及（核心提供 coop_match 且关卡带 coop 字段时）合作剧情代表关卡。只用事件与公开接口统计，旧版核心也能跑，
+# 战斗平衡与性能统计（交接文档第 3、9 节）：20 个固定种子的单人（玩家 bot vs 战术 AI）、房间 1v1（room_rosters，两席位战术 AI）
+# 与 2v2（room_rosters，四席位战术 AI），以及（核心提供 coop_match 且关卡带 coop 字段时）合作剧情代表关卡（两名真人席位由
+# default 战术 AI 代打）。只用事件与公开接口统计，旧版核心也能跑，
 # 用于与上一版对比：时长、换人次数（手动 / 被迫）、来回换人、进化频率、伙伴出牌与在场时长、伙伴伤害 / 回血 / 护盾 /
 # 抽牌进度贡献占比、绝招（自动 / 手动）、暴击率。另测 1v1 / 2v2 每 step 与快照编码（scripts/net/serde.gd）耗时。
 #   godot --headless --path . -s res://tests/test_battle_balance.gd
 #   可选参数：-- --seeds=N  --no-perf
+# 调参时用 tools/balance/probe.gd 多进程并行扫种子（只统计胜负，可交换阵容、覆盖关卡字段）。
+# 注意：AI 对 AI 时同一 tick 内按席位顺序决策，后决策的 B 席位能对 A 刚换上的单位立刻反制（真人对局不存在），
+# 两边首发相同且触发克制换人时会明显偏向 B；判断阵容强弱请同时看交换阵容后的结果。
 # 断言只做健全性检查（全部对局结束、bot / AI 无 card_rejected、v5 下无来回换人）；数值供人工对比。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
@@ -24,6 +28,7 @@ var _passes: int = 0
 var _failures: Array[String] = []
 var _v5: bool = false
 var _bot_mem: Dictionary = {}
+var _seed_count: int = DEFAULT_SEEDS
 
 
 func _initialize() -> void:
@@ -36,15 +41,18 @@ func _initialize() -> void:
 			seeds = maxi(1, int(String(a).trim_prefix("--seeds=")))
 		elif String(a) == "--no-perf":
 			perf = false
+	_seed_count = seeds
 	print("BAL core config version %d (%s)" % [int(_base.get("version", 0)), "v5 rules" if _v5 else "pre-v5 rules"])
 	var solo := _series("1v1", seeds)
 	_report("SOLO", solo)
+	var room := _series("room1v1", seeds)
+	_report("ROOM1V1", room)
 	var duo := _series("2v2", seeds)
 	_report("2V2", duo)
 	_coop_series()
 	if perf:
 		_perf()
-	for r in solo + duo:
+	for r in solo + room + duo:
 		_check(bool(r["over"]), "every match ends (%s seed %d)" % [r["mode"], int(r["seed"])])
 		_check(int(r["rejected"]) == 0, "no card_rejected (%s seed %d: %d)" % [r["mode"], int(r["seed"]), int(r["rejected"])])
 		if _v5:
@@ -77,8 +85,9 @@ func _series(mode: String, n: int) -> Array:
 	var rows: Array = []
 	for s in range(1, n + 1):
 		var sim
-		if mode == "2v2":
-			sim = BattleSim.new(_cfg(), s, {}, BattleSim.default_match(_cfg(), "2v2"))
+		if mode == "2v2" or mode == "room1v1":
+			# 房间默认阵容（room_rosters），所有席位 default 战术 AI
+			sim = BattleSim.new(_cfg(), s, {}, BattleSim.default_match(_cfg(), "2v2" if mode == "2v2" else "1v1"))
 			for side in sim.sides:
 				sim.set_tactics(side, true, "default")
 		else:
@@ -88,6 +97,7 @@ func _series(mode: String, n: int) -> Array:
 
 
 # 合作剧情代表关卡：首关 / 中段 / 末段（核心提供 coop_match 且关卡数据带 coop_enemy_teams 时）。
+# 两名真人席位（a1 / a2）用初始三只、default 战术 AI 代打；每关 min(seeds, 10) 个种子。
 func _coop_series() -> void:
 	var probe = BattleSim.new(_cfg(), 1)
 	if not probe.has_method("apply_coop"):
@@ -105,23 +115,32 @@ func _coop_series() -> void:
 			picks.append(stages[i])
 	var starters: Array = (parsed as Dictionary).get("starter_families", ["bulbasaur", "charmander", "squirtle"])
 	var rows: Array = []
+	var per_stage := mini(10, maxi(1, _seed_count))
+	var wins := {}
 	for st in picks:
 		var sd: Dictionary = st
 		var has_coop := sd.has("coop_enemy_teams")
-		for s in [1, 2, 3]:
+		for s in range(1, per_stage + 1):
 			# 动态调用：旧版核心没有 coop_match（本脚本需能在旧版上解析）
 			var sim_script: Variant = BattleSim
 			var coop: Dictionary = sim_script.call("coop_match", sd, starters, starters)
 			var sim = BattleSim.new(_cfg(), 900 + s, {}, coop["match"])
 			sim.apply_coop(coop)
+			sim.set_tactics("a1", true, "default")
+			sim.set_tactics("a2", true, "default")
 			var r := _play(sim, "coop", s, false)
 			r["stage"] = String(sd.get("id", "?")) + ("" if has_coop else " (no coop data: default B rosters)")
 			rows.append(r)
+			if String(r["winner_team"]) == "A":
+				wins[r["stage"]] = int(wins.get(r["stage"], 0)) + 1
 	print("")
 	print("COOP stage | seed | time  winner reason   | evo | partners | faints A/B | A hp left")
 	for r in rows:
 		print("COOP %-40s | %d | %5.1f %-6s %-9s | %3d | %d | %d/%d | %.2f" % [r["stage"], int(r["seed"]), float(r["time"]), r["winner_team"], r["reason"],
 			int(r["evolutions"]), int(r["partners"]), int(r["faints_team"].get("A", 0)), int(r["faints_team"].get("B", 0)), float(r["hp_left_a"])])
+	for st in picks:
+		var sid := String((st as Dictionary).get("id", "?"))
+		print("COOP summary %s: team A (AI-driven humans) wins %d/%d" % [sid, int(wins.get(sid, 0)), per_stage])
 
 
 func _play(sim, mode: String, rng_seed: int, with_bot: bool) -> Dictionary:

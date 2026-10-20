@@ -682,33 +682,33 @@
     "1v1": {
       "player": [
         "pikachu",
-        "squirtle",
+        "charmander",
         "bulbasaur"
       ],
       "opponent": [
         "charmander",
         "squirtle",
-        "bulbasaur"
+        "pikachu"
       ]
     },
     "2v2": {
       "a1": [
         "pikachu",
-        "squirtle",
+        "charmander",
         "bulbasaur"
       ],
       "a2": [
-        "charmander",
+        "squirtle",
         "geodude",
         "abra"
       ],
       "b1": [
         "charmander",
         "squirtle",
-        "bulbasaur"
+        "pikachu"
       ],
       "b2": [
-        "pikachu",
+        "bulbasaur",
         "geodude",
         "abra"
       ]

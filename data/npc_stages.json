@@ -337,9 +337,9 @@
 					"sandshrew"
 				],
 				[
-					"ekans",
-					"venonat",
-					"oddish"
+					"shellder",
+					"krabby",
+					"ekans"
 				]
 			],
 			"coop_profiles": [
@@ -371,9 +371,9 @@
 					"farfetchd"
 				],
 				[
-					"doduo",
-					"onix",
-					"meowth"
+					"krabby",
+					"poliwag",
+					"onix"
 				]
 			],
 			"coop_profiles": [
@@ -405,9 +405,9 @@
 					"vulpix"
 				],
 				[
-					"charmander",
-					"ekans",
-					"spearow"
+					"krabby",
+					"seel",
+					"shellder"
 				]
 			],
 			"coop_profiles": [
@@ -440,14 +440,14 @@
 					"krabby"
 				],
 				[
-					"tentacool",
-					"poliwag",
-					"psyduck"
+					"mankey",
+					"machop",
+					"krabby"
 				]
 			],
 			"coop_profiles": [
-				"evolver",
-				"defensive"
+				"default",
+				"aggressive"
 			]
 		},
 		{
@@ -469,14 +469,14 @@
 			},
 			"coop_enemy_teams": [
 				[
-					"charmander",
-					"gastly",
-					"doduo"
+					"mankey",
+					"machop",
+					"farfetchd"
 				],
 				[
-					"squirtle",
-					"bulbasaur",
-					"abra"
+					"krabby",
+					"seel",
+					"shellder"
 				]
 			],
 			"coop_profiles": [
