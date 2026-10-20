@@ -2064,6 +2064,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"target_id": u.target_id,
 			"current_move_id": u.current_move_id,
 			"action_time_left": u.action_time_left,
+			"action_cooldown": u.action_cooldown,
+			"move_cooldowns": u.move_cooldowns.duplicate(),
 			"shield_time_left": u.shield_time_left,
 			"signature_charge": u.signature_charge,
 			"signature_cooldown": u.signature_cooldown,
@@ -2201,6 +2203,11 @@ func load_snapshot(snap: Dictionary) -> void:
 		u.target_id = String(d.get("target_id", ""))
 		u.current_move_id = String(d.get("current_move_id", ""))
 		u.action_time_left = float(d.get("action_time_left", 0.0))
+		u.action_cooldown = maxf(0.0, float(d.get("action_cooldown", 0.0)))
+		var move_cds: Variant = d.get("move_cooldowns", {})
+		if move_cds is Dictionary:
+			for move_id in u.move_ids:
+				u.move_cooldowns[move_id] = maxf(0.0, float((move_cds as Dictionary).get(move_id, 0.0)))
 		u.shield_time_left = float(d.get("shield_time_left", 0.0))
 		u.shield_reduction = shield_cut if u.shield_time_left > 0.0 else 0.0
 		u.signature_charge = float(d.get("signature_charge", 0.0))
