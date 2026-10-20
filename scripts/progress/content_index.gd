@@ -1,0 +1,370 @@
+extends RefCounted
+
+# 单人内容索引（只读）：
+# - 图鉴条目 = data/roster_001_100.json 的 forms（100 个，主键 form id）；
+# - 可编队 / 可解锁单位 = 进化线 family_id（取阶段 1 形态 id，44 条）；
+# - NPC 关卡 = data/npc_stages.json（见 docs/progression_2v2_contract.md 第 2 节）。
+# 纯数据与纯逻辑，不依赖 Node；测试可用 from_dicts 注入任意内容。
+# 显示名称一律经 Loc（content.json / progress.json），从不作为主键。
+
+const Loc := preload("res://scripts/i18n/loc.gd")
+
+const ROSTER_PATH := "res://data/roster_001_100.json"
+const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
+const STAGES_PATH := "res://data/npc_stages.json"
+const STAGES_SCHEMA_VERSION := 1
+const TEAM_SIZE := 3
+
+# 内容 id 改名 / 合并时在此登记"旧 id → 新 id"，存档读取时先映射再丢弃未知 id（不丢进度）。
+const FAMILY_ALIASES := {}
+const FORM_ALIASES := {}
+const STAGE_ALIASES := {}
+
+var forms: Array = []                   # 按图鉴编号排序的 form 字典
+var form_by_id: Dictionary = {}         # form id -> form 字典
+var families: Array[String] = []        # 进化线 id，按阶段 1 形态的图鉴编号排序
+var family_forms: Dictionary = {}       # family -> Array[String]（按阶段排序的 form id）
+var stages: Array = []                  # 关卡字典（文件顺序）
+var stage_by_id: Dictionary = {}
+var starter_families: Array[String] = []
+var reward_source: Dictionary = {}      # family -> 首通奖励该进化线的关卡 id
+var load_errors: Array[String] = []
+var _roles: Dictionary = {}             # family -> 职业（按需从配置读取）
+var _roles_loaded := false
+var _roster_creatures: Dictionary = {}
+
+
+static func load_default() -> RefCounted:
+	var roster: Variant = _read_json(ROSTER_PATH)
+	var stage_doc: Variant = _read_json(STAGES_PATH)
+	var idx = from_dicts(roster if roster is Dictionary else {}, stage_doc if stage_doc is Dictionary else {})
+	if not roster is Dictionary:
+		idx.load_errors.append("cannot read %s" % ROSTER_PATH)
+	if not stage_doc is Dictionary:
+		idx.load_errors.append("cannot read %s" % STAGES_PATH)
+	return idx
+
+
+static func from_dicts(roster: Dictionary, stage_doc: Dictionary) -> RefCounted:
+	var idx := new()
+	idx._build(roster, stage_doc)
+	return idx
+
+
+static func _read_json(path: String) -> Variant:
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty():
+		return null
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return null
+	return json.data
+
+
+func _build(roster: Dictionary, stage_doc: Dictionary) -> void:
+	var rc: Variant = roster.get("creatures", {})
+	if rc is Dictionary:
+		_roster_creatures = rc
+	var raw_forms: Variant = roster.get("forms", [])
+	if raw_forms is Array:
+		for raw in raw_forms:
+			if raw is Dictionary and str((raw as Dictionary).get("id", "")) != "":
+				forms.append(raw)
+	forms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("dex", 0)) < int(b.get("dex", 0)))
+	for f in forms:
+		var fd: Dictionary = f
+		var fid: String = str(fd["id"])
+		form_by_id[fid] = fd
+		var fam: String = str(fd.get("family_id", ""))
+		if fam == "":
+			continue
+		if not family_forms.has(fam):
+			family_forms[fam] = []
+			families.append(fam)
+		(family_forms[fam] as Array).append(fid)
+	for fam in families:
+		var list: Array = family_forms[fam]
+		list.sort_custom(func(a: String, b: String) -> bool: return int(form_by_id[a].get("stage", 0)) < int(form_by_id[b].get("stage", 0)))
+	var starters: Variant = stage_doc.get("starter_families", [])
+	if starters is Array:
+		for s in starters:
+			starter_families.append(str(s))
+	var raw_stages: Variant = stage_doc.get("stages", [])
+	if raw_stages is Array:
+		for raw in raw_stages:
+			if raw is Dictionary:
+				var sd: Dictionary = raw
+				var sid: String = str(sd.get("id", ""))
+				stages.append(sd)
+				if sid != "" and not stage_by_id.has(sid):
+					stage_by_id[sid] = sd
+				for fam in stage_reward_families(sid if sid != "" else "", sd):
+					if not reward_source.has(fam):
+						reward_source[fam] = sid
+
+
+# ---------------------------------------------------------------- 查询
+
+func has_form(form_id: String) -> bool:
+	return form_by_id.has(form_id)
+
+
+func has_family(family_id: String) -> bool:
+	return family_forms.has(family_id)
+
+
+func has_stage(stage_id: String) -> bool:
+	return stage_by_id.has(stage_id)
+
+
+func form(form_id: String) -> Dictionary:
+	var v: Variant = form_by_id.get(form_id, {})
+	return v as Dictionary
+
+
+func family_of(form_id: String) -> String:
+	return str(form(form_id).get("family_id", ""))
+
+
+func form_stage(form_id: String) -> int:
+	return int(form(form_id).get("stage", 0))
+
+
+# 进化线的第 stage 阶段形态 id；不存在时返回 ""
+func form_for(family_id: String, stage: int) -> String:
+	for fid in family_forms.get(family_id, []):
+		if form_stage(str(fid)) == stage:
+			return str(fid)
+	return ""
+
+
+# 进化线的职业（ranged / melee / tank / support）：战斗配置优先，其次 roster 内容表
+func family_role(family_id: String) -> String:
+	if not _roles_loaded:
+		_roles_loaded = true
+		for fam in _roster_creatures:
+			var c: Variant = _roster_creatures[fam]
+			if c is Dictionary:
+				_roles[str(fam)] = str((c as Dictionary).get("role", ""))
+		var cfg: Variant = _read_json(BATTLE_CONFIG_PATH)
+		if cfg is Dictionary and (cfg as Dictionary).get("creatures", {}) is Dictionary:
+			var creatures: Dictionary = (cfg as Dictionary)["creatures"]
+			for fam in creatures:
+				var c: Variant = creatures[fam]
+				if c is Dictionary and str((c as Dictionary).get("role", "")) != "":
+					_roles[str(fam)] = str((c as Dictionary)["role"])
+	return str(_roles.get(family_id, ""))
+
+
+func stage1_form(family_id: String) -> String:
+	return form_for(family_id, 1)
+
+
+func forms_of_family(family_id: String) -> Array:
+	return (family_forms.get(family_id, []) as Array).duplicate()
+
+
+func stage(stage_id: String) -> Dictionary:
+	var v: Variant = stage_by_id.get(stage_id, {})
+	return v as Dictionary
+
+
+func stage_ids() -> Array[String]:
+	var out: Array[String] = []
+	for s in stages:
+		var sid: String = str((s as Dictionary).get("id", ""))
+		if sid != "" and not out.has(sid):
+			out.append(sid)
+	return out
+
+
+func stage_team(stage_id: String) -> Array:
+	var raw: Variant = stage(stage_id).get("team", [])
+	var out: Array = []
+	if raw is Array:
+		for fam in raw:
+			out.append(str(fam))
+	return out
+
+
+func stage_requires(stage_id: String) -> Array:
+	var raw: Variant = stage(stage_id).get("requires", [])
+	var out: Array = []
+	if raw is Array:
+		for sid in raw:
+			out.append(str(sid))
+	return out
+
+
+func stage_reward_families(stage_id: String, stage_dict: Dictionary = {}) -> Array:
+	var sd: Dictionary = stage_dict if not stage_dict.is_empty() else stage(stage_id)
+	var reward: Variant = sd.get("first_clear_reward", {})
+	var out: Array = []
+	if reward is Dictionary:
+		var unlock: Variant = (reward as Dictionary).get("unlock", [])
+		if unlock is Array:
+			for fam in unlock:
+				out.append(str(fam))
+	return out
+
+
+func stage_power(stage_id: String) -> int:
+	return int(stage(stage_id).get("power", 1))
+
+
+func stage_profile(stage_id: String) -> String:
+	var p: String = str(stage(stage_id).get("tactics_profile", "default"))
+	return p if p != "" else "default"
+
+
+# 关卡可选字段 tactics_enabled（默认 true）：入门关可关闭战术 AI（单位仍自动战斗，只是不出牌）
+func stage_tactics_enabled(stage_id: String) -> bool:
+	var v: Variant = stage(stage_id).get("tactics_enabled", true)
+	return v if v is bool else true
+
+
+static func reward_id(stage_id: String) -> String:
+	return "stage:%s:first_clear" % stage_id
+
+
+func map_family(family_id: String) -> String:
+	return str(FAMILY_ALIASES.get(family_id, family_id))
+
+
+func map_form(form_id: String) -> String:
+	return str(FORM_ALIASES.get(form_id, form_id))
+
+
+func map_stage(stage_id: String) -> String:
+	return str(STAGE_ALIASES.get(stage_id, stage_id))
+
+
+# ---------------------------------------------------------------- 文案（经 Loc，不用显示名做主键）
+
+func form_name(form_id: String) -> String:
+	var f := form(form_id)
+	if f.is_empty():
+		return form_id
+	return Loc.pokemon_name(str(f.get("family_id", form_id)), int(f.get("stage", 1)))
+
+
+func family_name(family_id: String) -> String:
+	return Loc.pokemon_name(family_id, 1)
+
+
+func stage_name(stage_id: String) -> String:
+	return Loc.t(str(stage(stage_id).get("name_key", "")))
+
+
+func npc_name(stage_id: String) -> String:
+	return Loc.t(str(stage(stage_id).get("npc_name_key", "")))
+
+
+func family_list_text(family_ids: Array) -> String:
+	var names: Array[String] = []
+	for fam in family_ids:
+		names.append(family_name(str(fam)))
+	return Loc.t("progress.list_sep").join(names)
+
+
+# ---------------------------------------------------------------- 内容校验
+
+# 返回全部问题（空数组 = 通过）：id 唯一、引用存在、每关 3 只、奖励不重复、双语 key、
+# 强度不低于前置关卡、以及"全新玩家从起始 3 条出发能沿 requires 解锁全部进化线"（BFS）。
+func validate() -> Array[String]:
+	var errors: Array[String] = load_errors.duplicate()
+	if starter_families.size() != TEAM_SIZE:
+		errors.append("starter_families must list %d families" % TEAM_SIZE)
+	var starter_seen := {}
+	for fam in starter_families:
+		if not has_family(fam):
+			errors.append("starter %s is not a roster family" % fam)
+		if starter_seen.has(fam):
+			errors.append("starter %s duplicated" % fam)
+		starter_seen[fam] = true
+	var ids_seen := {}
+	var rewarded := {}
+	for raw in stages:
+		var sd: Dictionary = raw
+		var sid: String = str(sd.get("id", ""))
+		if sid == "":
+			errors.append("stage without id")
+			continue
+		if ids_seen.has(sid):
+			errors.append("duplicate stage id %s" % sid)
+		ids_seen[sid] = true
+		var team: Variant = sd.get("team", [])
+		if not (team is Array) or (team as Array).size() != TEAM_SIZE:
+			errors.append("%s team must have %d families" % [sid, TEAM_SIZE])
+		else:
+			var in_team := {}
+			for fam in team:
+				var f: String = str(fam)
+				if not has_family(f):
+					errors.append("%s team member %s is not a roster family" % [sid, f])
+				if in_team.has(f):
+					errors.append("%s team member %s duplicated" % [sid, f])
+				in_team[f] = true
+		for key_field in ["name_key", "npc_name_key"]:
+			var key: String = str(sd.get(key_field, ""))
+			if key == "" or not Loc.table("en").has(key) or not Loc.table("zh_CN").has(key):
+				errors.append("%s %s '%s' missing in en / zh_CN" % [sid, key_field, key])
+		var power: Variant = sd.get("power", null)
+		if not ((power is int or power is float) and float(power) >= 1.0):
+			errors.append("%s power must be >= 1" % sid)
+		if str(sd.get("tactics_profile", "")) == "":
+			errors.append("%s tactics_profile missing" % sid)
+		for req in stage_requires(sid):
+			if req == sid:
+				errors.append("%s requires itself" % sid)
+			elif not has_stage(req):
+				errors.append("%s requires unknown stage %s" % [sid, req])
+			elif stage_power(req) > stage_power(sid):
+				errors.append("%s power %d lower than prerequisite %s" % [sid, stage_power(sid), req])
+		var rewards := stage_reward_families(sid, sd)
+		if rewards.is_empty():
+			errors.append("%s has no first-clear reward" % sid)
+		for fam in rewards:
+			if not has_family(fam):
+				errors.append("%s rewards unknown family %s" % [sid, fam])
+			if starter_seen.has(fam):
+				errors.append("%s rewards starter %s" % [sid, fam])
+			if rewarded.has(fam):
+				errors.append("%s rewards %s already rewarded by %s" % [sid, fam, rewarded[fam]])
+			rewarded[fam] = sid
+	var reach := reachability()
+	for sid in stage_ids():
+		if not (reach["stages"] as Array).has(sid):
+			errors.append("stage %s unreachable for a new player" % sid)
+	for fam in families:
+		if not (reach["families"] as Array).has(fam):
+			errors.append("family %s cannot be unlocked by a new player" % fam)
+	return errors
+
+
+# 从全新存档出发按 requires 逐层通关（BFS），返回 {stages: 可达关卡（按通关顺序）, families: 最终解锁的进化线}
+func reachability() -> Dictionary:
+	var cleared: Array = []
+	var unlocked: Array = []
+	for fam in starter_families:
+		if not unlocked.has(fam):
+			unlocked.append(fam)
+	var progressed := true
+	while progressed:
+		progressed = false
+		for sid in stage_ids():
+			if cleared.has(sid):
+				continue
+			var ready := true
+			for req in stage_requires(sid):
+				if not cleared.has(req):
+					ready = false
+					break
+			if not ready:
+				continue
+			cleared.append(sid)
+			progressed = true
+			for fam in stage_reward_families(sid):
+				if has_family(fam) and not unlocked.has(fam):
+					unlocked.append(fam)
+	return {"stages": cleared, "families": unlocked}

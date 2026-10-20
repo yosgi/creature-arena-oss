@@ -1,13 +1,12 @@
 extends RefCounted
 
-# 卡牌规则（v3）：精灵球、抽牌进度、按资格加权抽牌、废牌回收、专属绝招蓄力（含手动优先窗口计时）、
-# 出牌校验与生效。状态归本对象所有，由 battle_sim 每 tick 调用；生效时回调 sim 的公开辅助方法
+# 卡牌规则（v4）：精灵球、抽牌进度、按资格加权抽牌、废牌回收、专属绝招蓄力（含手动优先窗口计时）、
+# 出牌校验与生效、卡牌目标查询。所有状态按席位（sim.sides）独立；伙伴上限按队伍（sim.partner_of_team）。状态归本对象所有，由 battle_sim 每 tick 调用；生效时回调 sim 的公开辅助方法
 #（swap_in / apply_shield / summon_partner / evolve_unit / start_signature）。sim 参数无类型，避免循环 preload。
 # 抽牌只用本方的 sim.draw_rng[side]（与公开流 sim.rng 隔离，输出不影响任何公开随机数），
 # 保证同种子同输入逐 tick 一致，且对手无法从公开快照 / 伤害数值反推本方手牌。
 
 const TIME_EPSILON := 0.000001
-const SIDES: Array[String] = ["player", "opponent"]
 const KINDS: Array[String] = ["swap", "shield", "partner", "evolve", "signature"]
 
 # side -> { pokeballs: int, pokeball_progress: float, draw_progress: float,
@@ -18,9 +17,22 @@ var hidden_hand_count: Dictionary = {}
 
 
 func setup(sim) -> void:
+	sides = {}
+	hidden_hand_count = {}
+	ensure_sides(sim)
+
+
+# 按 sim.sides 补齐 / 删除席位状态（构造与镜像重建席位时调用）；新席位为开局初始状态。
+func ensure_sides(sim) -> void:
 	var pb := _res(sim, "pokeballs")
 	var start_balls := clampi(int(pb.get("start", 0)), 0, maxi(0, int(pb.get("max", 0))))
-	for side in SIDES:
+	for side in sides.keys():
+		if not sim.sides.has(side):
+			sides.erase(side)
+			hidden_hand_count.erase(side)
+	for side in sim.sides:
+		if sides.has(side):
+			continue
 		sides[side] = {
 			"pokeballs": start_balls,
 			"pokeball_progress": 0.0,
@@ -36,7 +48,7 @@ func setup(sim) -> void:
 func deal_start_hands(sim) -> void:
 	var dr := _res(sim, "draw")
 	var n := mini(int(dr.get("start_hand", 0)), int(dr.get("hand_max", 0)))
-	for side in SIDES:
+	for side in sim.sides:
 		for i in n:
 			var def_id := _pick_draw(sim, side)
 			if def_id == "":
@@ -47,7 +59,9 @@ func deal_start_hands(sim) -> void:
 # ---------------------------------------------------------------- 每 tick
 
 func tick(sim, dt: float) -> void:
-	for side in SIDES:
+	for side in sim.sides:
+		if side_out(sim, side):
+			continue
 		_tick_pokeballs(sim, side, dt)
 		recycle_dead_cards(sim, side)
 		_tick_draw(sim, side, dt)
@@ -188,7 +202,7 @@ func on_damage(sim, attacker, target, amount: int, move_id: String) -> void:
 		if gain > 0.0:
 			st_t["pokeball_progress"] = float(st_t["pokeball_progress"]) + gain
 			_settle_pokeballs(sim, target.side, "damage_taken")
-	if attacker == null or attacker.side == target.side:
+	if attacker == null or sim.same_team(attacker.side, target.side):
 		return
 	var dr := _res(sim, "draw")
 	var draw_gain := minf(float(dr.get("per_hit_cap", 0.0)), ratio * float(dr.get("on_damage_dealt_per_hp_ratio", 0.0)))
@@ -227,6 +241,11 @@ func update_signature_card(side: String, unit_id: String, move_id: String) -> vo
 	var card := find_signature_card(side, unit_id)
 	if not card.is_empty():
 		card["move_id"] = move_id
+
+
+# 2v2 中席位已全灭而队友仍在作战：该席位资源与手牌冻结（不再蓄球 / 抽牌）。1v1 中此时对战已结束，恒为 false。
+static func side_out(sim, side: String) -> bool:
+	return not sim.side_has_alive(side) and sim.team_has_alive(sim.team_of(side))
 
 
 # ---------------------------------------------------------------- 抽牌资格与废牌回收
@@ -295,7 +314,7 @@ func draw_weight(sim, side: String, def_id: String) -> float:
 		"partner":
 			if sim.get_bench_units(side).is_empty():
 				w = 0.0
-			elif String(sim.partner.get(side, "")) != "":
+			elif sim.partner_of_team(sim.team_of(side)) != "":
 				w *= float(sim.config.card("draw_rules").get("partner_weight_when_active", 0.0))
 		"evolve":
 			if team_fully_evolved(sim, side):
@@ -431,11 +450,14 @@ func can_play(sim, side: String, card_id: String, target: Dictionary, auto: bool
 func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, auto: bool) -> String:
 	if sim.is_over:
 		return "battle_over"
-	if not SIDES.has(side):
+	if not sim.sides.has(side):
 		return "card_not_in_hand"
-	# 最后一只倒地到本 tick 结算 is_over 之间也视为对战结束
-	if not sim.side_has_alive(side) or not sim.side_has_alive(sim.other_side(side)):
+	# 最后一只倒地到本 tick 结算 is_over 之间也视为对战结束（按队伍：本队或敌队已全灭）
+	if not sim.team_has_alive(sim.team_of(side)):
 		return "battle_over"
+	for es in sim.enemy_sides(side):
+		if not sim.team_has_alive(sim.team_of(es)):
+			return "battle_over"
 	if card.is_empty():
 		return "card_not_in_hand"
 	var def_id := String(card["def_id"])
@@ -444,6 +466,9 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 		return "unknown_card"
 	if auto and kind != "signature":
 		return "unknown_card"
+	# 2v2：本席位已全灭（队友仍在作战）时手里的牌都不能再打
+	if not sim.side_has_alive(side):
+		return "owner_not_active"
 	var st: Dictionary = sides[side]
 	match kind:
 		"swap":
@@ -453,7 +478,8 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 			if sim.get_bench_units(side).is_empty():
 				return "no_bench"
 		"partner":
-			if String(sim.partner.get(side, "")) != "":
+			# 每队最多 1 只伙伴：队友已召唤伙伴时同样拒绝
+			if sim.partner_of_team(sim.team_of(side)) != "":
 				return "partner_active"
 			var bench: Array = sim.get_bench_units(side)
 			if bench.is_empty():
@@ -573,18 +599,95 @@ func play(sim, side: String, card_id: String, target: Dictionary, auto: bool = f
 	return true
 
 
+# ---------------------------------------------------------------- 卡牌目标查询
+
+# 见 battle_sim.card_targets。card_id 不在手牌时按卡牌定义 id 解析目标列表（signature 必须是手牌实例）：
+# preview=false 时每个目标的 ok / reason 与 can_play_card 一致（ok=false，reason 为 card_not_in_hand，
+# 对战已结束时为 battle_over）；preview=true 时按"假设手里有这张牌"计算（卡面预览用）。
+func card_targets(sim, side: String, card_id: String, preview: bool = false) -> Array:
+	var out: Array = []
+	if not sim.sides.has(side):
+		return out
+	var card := find_card(side, card_id)
+	var held := not card.is_empty()
+	if not held:
+		var def: Dictionary = sim.config.card(card_id)
+		var kind: String = sim.config.card_kind(card_id)
+		if def.is_empty() or not KINDS.has(kind) or kind == "signature":
+			return out
+		card = {"card_id": "", "def_id": card_id, "kind": kind, "arg": String(def.get("arg", "")), "unit_id": "", "move_id": ""}
+	var cost := int(sim.config.card(String(card["def_id"])).get("cost", 0))
+	match String(card["kind"]):
+		"swap", "partner":
+			var cur := String(sim.active.get(side, ""))
+			for uid in sim.teams.get(side, []):
+				if String(uid) == cur:
+					continue
+				var u = sim.units.get(uid)
+				if u == null:
+					continue
+				var reason := "fainted" if not u.is_alive() else _check(sim, side, card, {"unit_id": u.id}, cost, false)
+				out.append(_target_entry(sim, u, reason))
+		"evolve", "shield":
+			var a = sim.get_active_unit(side)
+			if a != null:
+				var e := _target_entry(sim, a, _check(sim, side, card, {"unit_id": a.id}, cost, false))
+				if String(card["kind"]) == "evolve":
+					var nxt: int = mini(a.evolution_stage + 1, a.max_evolution_stage)
+					e["next_stage"] = nxt
+					e["max_stage"] = a.max_evolution_stage
+					e["next_name_key"] = _stage_name_key(sim, a, nxt)
+				out.append(e)
+		"signature":
+			var owner = sim.units.get(String(card["unit_id"]))
+			if owner != null:
+				var p: Vector2 = sim.arena.clamp_to_bounds(owner.position, 0.0)
+				var e2 := _target_entry(sim, owner, _check(sim, side, card, {"point": p}, cost, false))
+				e2["move_id"] = String(card["move_id"])
+				out.append(e2)
+	if not held and not preview:
+		# 不在手中：与 can_play_card 相同的牌级原因覆盖每个目标
+		var not_held := _check(sim, side, {}, {}, 0, false)
+		for e3 in out:
+			e3["ok"] = false
+			e3["reason"] = not_held
+	return out
+
+
+func _target_entry(sim, u, reason: String) -> Dictionary:
+	return {
+		"unit_id": u.id,
+		"creature_id": u.creature_id,
+		"stage": u.evolution_stage,
+		"name_key": _stage_name_key(sim, u, u.evolution_stage),
+		"ok": reason == "",
+		"reason": reason,
+	}
+
+
+static func _stage_name_key(sim, u, stage: int) -> String:
+	var creature: Dictionary = sim.config.creature(u.creature_id)
+	var evo: Variant = creature.get("evolution", {})
+	if evo is Dictionary and (evo as Dictionary).get("stages", []) is Array:
+		for s in (evo as Dictionary)["stages"]:
+			if s is Dictionary and int((s as Dictionary).get("stage", 0)) == stage:
+				return String((s as Dictionary).get("name_key", "pokemon.%s.stage%d" % [u.creature_id, stage]))
+	return "pokemon.%s.stage%d" % [u.creature_id, stage]
+
+
 # ---------------------------------------------------------------- 快照
 
-func snapshot_sides() -> Dictionary:
+func snapshot_sides(sim) -> Dictionary:
 	var out := {}
-	for side in SIDES:
+	for side in sim.sides:
 		out[side] = get_side_state(side)
 	return out
 
 
-# viewer_side 为 "" 时双方手牌都不可见。
-func load_snapshot(sides_snap: Dictionary, viewer_side: String, hand_snap: Array) -> void:
-	for side in SIDES:
+# 只有 viewer_side 的手牌可见；viewer_side 为 "" 时所有席位的手牌都不可见（只记张数）。
+func load_snapshot(sim, sides_snap: Dictionary, viewer_side: String, hand_snap: Array) -> void:
+	ensure_sides(sim)
+	for side in sim.sides:
 		var src: Dictionary = sides_snap.get(side, {}) if sides_snap.get(side, {}) is Dictionary else {}
 		var st: Dictionary = sides.get(side, {})
 		st["pokeballs"] = int(src.get("pokeballs", 0))

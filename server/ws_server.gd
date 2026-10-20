@@ -794,13 +794,19 @@ func _hello(c: WsConn, msg: Dictionary, now: float) -> void:
 		_fail(c, "version_mismatch", "Client protocol version does not match the server.")
 		return
 	var auth: Dictionary = manager.authorize(str(msg["room_id"]), str(msg["session_token"]))
-	if int(auth.get("status", 401)) != 200:
+	var status := int(auth.get("status", 401))
+	if status == 404:
+		# 房间不存在（服务器重启 / 已清除）：终止错误，客户端提示"房间已结束"并提供重新开房，不再重连
+		_abuse_log("ws_auth_failed", "", {"ip": c.ip, "reason": "room_not_found"}, now)
+		_fail(c, "room_not_found", "Room not found (it ended or the server restarted).")
+		return
+	if status != 200:
 		_abuse_log("ws_auth_failed", "", {"ip": c.ip, "reason": "bad_credentials"}, now)
-		_fail(c, "unauthorized", "Unknown room or invalid session token.")
+		_fail(c, "unauthorized", "Invalid session token.")
 		return
 	var room = auth["room"]
 	if room.is_closed():
-		_fail(c, "room_closed", "Room is closed.")
+		_fail(c, "room_closed", "Room is closed.", {"reason": str(room.close_reason)})
 		return
 	c.authed = true
 	c.room = room
@@ -811,8 +817,10 @@ func _hello(c: WsConn, msg: Dictionary, now: float) -> void:
 	room.attach(c.seat, c, now)
 
 
-func _fail(c: WsConn, code: String, message: String) -> void:
-	c.send({"t": "error", "code": code, "message": message})
+func _fail(c: WsConn, code: String, message: String, extra: Dictionary = {}) -> void:
+	var msg := {"t": "error", "code": code, "message": message}
+	msg.merge(extra)
+	c.send(msg)
 	c.close_with(CLOSE_POLICY, code)
 
 

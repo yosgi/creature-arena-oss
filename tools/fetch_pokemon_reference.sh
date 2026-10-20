@@ -22,3 +22,26 @@ for entry in '0001 bulbasaur' '0004 charmander' '0007 squirtle' '0025 pikachu'; 
   echo "Downloaded $name reference animations"
 done
 curl --fail --location --silent --show-error "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/$revision/LICENSE.md" -o "$asset_root/SPRITECOLLAB_LICENSE.md"
+
+# 进化形态：同一角色的完整动作集并不一致，只下载游戏读取器实际使用的动作。
+evolution_revision="f31f25893fe2358e73bc9582f2de9a445ddaa9ad"
+evolution_base="https://raw.githubusercontent.com/PMDCollab/SpriteCollab/$evolution_revision/sprite"
+while read -r dex name actions; do
+  target="$asset_root/$name"
+  mkdir -p "$target"
+  for action in $actions; do
+    curl --fail --location --silent --show-error "$evolution_base/$dex/$action-Anim.png" -o "$target/$action-Anim.png"
+  done
+  for file in AnimData.xml credits.txt; do
+    curl --fail --location --silent --show-error "$evolution_base/$dex/$file" -o "$target/$file"
+  done
+  echo "Downloaded $name evolved reference animations"
+done <<'EVOLUTIONS'
+0002 ivysaur Idle Walk Attack Hurt Sleep
+0003 venusaur Idle Walk Attack Hurt Sleep
+0005 charmeleon Idle Walk Attack Pain HitGround
+0006 charizard Idle Walk Attack Hurt Faint
+0008 wartortle Idle Walk Attack Hurt Sleep
+0009 blastoise Idle Walk Attack Hurt Sleep
+0026 raichu Idle Walk Attack Pain HitGround
+EVOLUTIONS

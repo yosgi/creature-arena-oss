@@ -341,12 +341,14 @@ func _test_evolution_config() -> void:
 		var c: Dictionary = _base["creatures"][cid]
 		var evo: Dictionary = c["evolution"]
 		var max_stage: int = int(evo["max_stage"])
-		_check(max_stage == 2 or max_stage == 3, "%s max_stage 2|3" % cid)
+		_check(max_stage >= 1 and max_stage <= 3, "%s max_stage 1..3" % cid)
 		_check((evo["stages"] as Array).size() == max_stage, "%s stages listed" % cid)
 		var s1 := _stage_entry(cid, 1)
 		_check(is_equal_approx(float(s1["hp_mult"]), 1.0) and is_equal_approx(float(s1["attack_mult"]), 1.0), "%s stage 1 is base form" % cid)
 		var final := _stage_entry(cid, max_stage)
-		if max_stage == 2:
+		if max_stage == 1:
+			pass # 首批图鉴范围内无后续形态的宝可梦，无需进化牌。
+		elif max_stage == 2:
 			two_final = maxf(two_final, float(final["hp_mult"]))
 		else:
 			three_final = float(final["hp_mult"]) if three_final == 0.0 else minf(three_final, float(final["hp_mult"]))

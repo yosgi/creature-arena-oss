@@ -2,12 +2,13 @@ extends Control
 
 # 战斗屏：持有 ArenaView + BattleHud，接受一个会话对象（solo_session.gd 或 remote_session.gd）。
 # - 会话的 update(delta) 由 app_main 每帧调用；本屏每帧 drain_events 并分发给画面与 HUD。
-# - 视角：viewer_side == "opponent"（guest 席位）时 view.set_viewer_side("opponent")、hud.setup(sim, "opponent")。
+# - 视角：把会话的 viewer_side 原样交给 view.set_viewer_side / hud.setup(sim, viewer_side)。1v1 为 player / opponent；
+#   2v2 为本席位 side（a1 / a2 / b1 / b2，来自服务端），画面与 HUD 按 sim.team_of(viewer_side) 翻转（B 队观察者旋转 180°）。
 # - 远程会话开启 view.set_remote_mode(true)（单位插值、投射物外推）。
 # - HUD 信号：card_play_requested → session.play_card；restart_requested → session.rematch；
-#   exit_requested → session.leave；ui_sound(ui_id) → sfx.play_ui；settings_requested → 本屏 settings_requested
+#   exit_requested → session.leave；会话 rematch_rejected（重赛被拒）→ 重新 set_result_actions，"再来一局"恢复可按；ui_sound(ui_id) → sfx.play_ui；settings_requested → 本屏 settings_requested
 #   （app_main 弹出设置覆盖层，不暂停战斗时钟）。会话横幅 → hud.set_status_banner；语言切换时重新取横幅文案。
-# - 音效：每个分发给画面 / HUD 的已结算事件同时交给 sfx.play_event(ev, viewer_side)；
+# - 音效：每个分发给画面 / HUD 的已结算事件同时交给 sfx.play_event(ev, viewer_side)（battle_ended 带 winner_team 时按观察者队伍判断胜负）；
 #   事件时间落后当前 sim 时间超过 SFX_STALE_SECONDS（切后台回来、重连后补到的旧事件）只更新画面，不补播声音。
 # 用法：（可选）设置 sfx，add_child 之后调用 setup(session, sprites)。
 
@@ -58,6 +59,8 @@ func setup(p_session, p_sprites) -> void:
 		hud.connect("settings_requested", _on_hud_settings_requested)
 	session.sim_changed.connect(_bind_sim)
 	session.banner_changed.connect(_on_banner_changed)
+	if session.has_signal("rematch_rejected"):
+		session.connect("rematch_rejected", _on_rematch_rejected)
 	_bind_sim()
 
 
@@ -108,7 +111,36 @@ func _dispatch_events() -> void:
 		arena_view.handle_event(ev)
 		hud.handle_event(ev)
 		if sfx != null and ev is Dictionary and _sfx_fresh(ev as Dictionary, now):
-			sfx.play_event(ev, side)
+			sfx.play_event(_sfx_event(ev as Dictionary, side), side)
+
+
+# 音效规则（data/sfx_config.json）用 battle_ended.winner 与观察者 side 比较判断胜利；2v2 的 winner 是队伍 id。
+# 事件带 winner_team 时改按观察者所在队伍判断：本队获胜 → winner 换成观察者 side（只影响交给音效的副本）。
+func _sfx_event(ev: Dictionary, side: String) -> Dictionary:
+	if str(ev.get("type", "")) != "battle_ended":
+		return ev
+	var wt: Variant = ev.get("winner_team", "")
+	if not wt is String or str(wt) == "" or str(wt) == "draw":
+		return ev
+	var my_team := _viewer_team(side)
+	if my_team == "":
+		return ev
+	var out := ev.duplicate()
+	out["winner"] = side if str(wt) == my_team else str(wt)
+	return out
+
+
+func _viewer_team(side: String) -> String:
+	if session == null:
+		return ""
+	var s = session.sim
+	if s != null and s.has_method("team_of"):
+		var t: Variant = s.team_of(side)
+		if t is String and str(t) != "":
+			return str(t)
+	if session.has_method("get_my_team"):
+		return str(session.get_my_team())
+	return ""
 
 
 # 事件是否足够新以播放声音（没有时间戳的事件视为新）
@@ -132,6 +164,12 @@ func _on_card_play_requested(card_id: String, target: Dictionary) -> void:
 
 func _on_restart_requested() -> void:
 	session.rematch()
+
+
+# 重赛投票未成功（被拒 / 未连接）：重新设置结算按钮，HUD 的"再来一局"恢复可按（set_result_actions 会清除已投票状态）
+func _on_rematch_rejected(_reason: String) -> void:
+	if hud != null and session != null:
+		_apply_result_actions(session.is_remote())
 
 
 func _on_exit_requested() -> void:

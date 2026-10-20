@@ -3,9 +3,10 @@ extends Node
 # 房间 HTTP API 客户端（HTTPRequest 封装）。每个请求一个临时 HTTPRequest 子节点，
 # 完成后回调 cb.call(result)，result 统一为：
 #   {ok: bool, status: int, error: String, message: String, data: Dictionary}
-# 错误码直接取服务端 {"error": code}；本地码：network_error（不可达 / 超时）、bad_response、http_error、
+# 错误码直接取服务端 {"error": code}（协议 v3 新增 server_draining 503、ticket_invalid 401、room_not_found 404）；
+# 本地码：network_error（不可达 / 超时）、bad_response、http_error、service_unavailable，
 # 以及响应 protocol_version 与本地不一致时的 version_mismatch。
-# 注意：不得记录 session_token / invite_token。
+# 注意：不得记录 session_token / invite_token / resume_ticket；票据只放在 POST 请求体中，不进 URL。
 
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 
@@ -15,12 +16,22 @@ var base_url := "http://localhost:8080"
 var protocol_version := 1
 
 
-func create_room(cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/rooms", {"protocol_version": protocol_version}, "", cb)
+# mode："1v1"（2 席位）或 "2v2"（4 席位）
+func create_room(mode: String, cb: Callable) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/rooms", {"protocol_version": protocol_version, "mode": mode}, "", cb)
 
 
 func join_room(invite_token: String, cb: Callable) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/rooms/join", {"protocol_version": protocol_version, "invite_token": invite_token}, "", cb)
+
+
+# 用恢复票据换取原席位的新会话凭证与新票据（旧票据随即失效）。
+# room_id：本地记录的房间（可选提示；票据未知且房间已不存在时服务端据此回 room_not_found 而不是 ticket_invalid）
+func resume_room(resume_ticket: String, room_id: String, cb: Callable) -> void:
+	var body := {"protocol_version": protocol_version, "resume_ticket": resume_ticket}
+	if room_id != "":
+		body["room_id"] = room_id
+	_request(HTTPClient.METHOD_POST, "/api/rooms/resume", body, "", cb)
 
 
 func get_room(room_id: String, session_token: String, cb: Callable) -> void:

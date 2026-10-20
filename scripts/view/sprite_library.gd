@@ -5,13 +5,14 @@ extends RefCounted
 # 目录、XML、PNG 任一缺失或尺寸不符时，退回程序生成的占位角色（不输出任何 error/warning）。
 # 所有结果按 sprite_dir + 占位色缓存；AtlasTexture 只在加载时创建一次。
 
-# 契约中的动画名 → PMD 文件前缀
+# 契约中的动画名 → 按优先级尝试的 SpriteCollab 动作。
+# PMD 新旧角色的动作集不同，缺少受击/倒地时不能让整只角色变成占位图。
 const ANIM_FILES := {
-	"idle": "Idle",
-	"walk": "Walk",
-	"attack": "Attack",
-	"hurt": "Pain",
-	"faint": "HitGround",
+	"idle": ["Idle", "Walk"],
+	"walk": ["Walk"],
+	"attack": ["Attack"],
+	"hurt": ["Pain", "Hurt", "Cringe", "Idle"],
+	"faint": ["HitGround", "Faint", "Sleep", "Idle"],
 }
 const ANIM_NAMES: Array[String] = ["idle", "walk", "attack", "hurt", "faint"]
 const LOOPING := {"idle": true, "walk": true, "attack": false, "hurt": false, "faint": false}
@@ -224,11 +225,12 @@ func _load_real(sprite_dir: String) -> SpriteSet:
 	sset.sprite_dir = base
 	sset.foot_offset = PMD_FOOT_OFFSET
 	for anim_name: String in ANIM_NAMES:
-		var file_name: String = ANIM_FILES[anim_name]
-		if not info.has(file_name):
-			return null
-		var entry: Dictionary = info[file_name]
-		var anim := _build_real_anim(base, anim_name, entry)
+		var anim: SpriteAnim = null
+		for file_name: String in ANIM_FILES[anim_name]:
+			if info.has(file_name):
+				anim = _build_real_anim(base, anim_name, info[file_name])
+				if anim != null:
+					break
 		if anim == null:
 			return null
 		sset.anims[anim_name] = anim

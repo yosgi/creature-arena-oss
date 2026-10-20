@@ -1,10 +1,12 @@
 extends RefCounted
 
-# HTTP 路由：房间 API（/api/*）、健康检查（/healthz）与网页静态文件（含 /join/* 回落 index.html）。
-# 访问日志对路径脱敏：/join/<invite_token> 记为 /join/[redacted]，查询串不记录，Authorization 不记录。
+# HTTP 路由：房间 API（/api/*）、排空（/api/admin/drain）、健康检查（/healthz）与网页静态文件（含 /join/* 回落 index.html）。
+# 访问日志对路径脱敏：/join/<invite_token> 记为 /join/[redacted]，查询串不记录，Authorization 不记录；
+# 恢复票据与排空签名只在请求正文中，正文从不记录。
 
 const Secure := preload("res://server/secure.gd")
 const Wire := preload("res://server/wire.gd")
+const DrainAuth := preload("res://server/drain_auth.gd")
 
 const MIME := {
 	"html": "text/html; charset=utf-8",
@@ -26,16 +28,20 @@ var log = null
 var manager = null
 var clock: Callable
 var web_root: String = ""        # 绝对路径；为空表示不存在
+var drain_auth = null
 var _ws_port: int = 0
 
 
-func _init(p_config: Dictionary, p_log, p_manager, p_clock: Callable) -> void:
+func _init(p_config: Dictionary, p_log, p_manager, p_clock: Callable, p_wall_clock: Callable = Callable()) -> void:
 	config = p_config
 	log = p_log
 	manager = p_manager
 	clock = p_clock
 	_ws_port = int(config.get("ws_port", 8081))
 	web_root = resolve_web_root(str(config.get("web_root", "")))
+	drain_auth = DrainAuth.new(config, log, p_wall_clock)
+	# 验签通过即生效（与发起请求的连接是否还在无关）
+	drain_auth.on_accepted = func(action: String, at: float) -> void: manager.set_draining(action == "drain", at)
 
 
 # web_root：res:// / user:// 转绝对路径；相对路径相对项目目录；目录不存在返回 ""
@@ -62,7 +68,8 @@ func handle_request(req: Dictionary) -> Dictionary:
 	if path == "/healthz":
 		if method != "GET" and method != "HEAD":
 			return error_response(405, "method_not_allowed", "Method not allowed.")
-		return _json(200, {"ok": true, "rooms": manager.live_count()}, false)
+		# draining / active_matches：部署排空脚本据此等待（active_matches = playing + countdown 房间数）
+		return _json(200, {"ok": true, "rooms": manager.live_count(), "draining": manager.draining, "active_matches": manager.active_matches()}, false)
 	if path == "/api" or path.begins_with("/api/"):
 		return _handle_api(method, path, req)
 	if method != "GET" and method != "HEAD":
@@ -110,6 +117,8 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 	var segs := path.substr(1).split("/", false)   # ["api", "rooms", ...]
 	var now: float = clock.call()
 	var ip := str(req.get("ip", ""))
+	if segs.size() == 3 and segs[1] == "admin" and segs[2] == "drain":
+		return _handle_drain(method, req, ip, now)
 	if segs.size() == 2 and segs[1] == "rooms":
 		if method != "POST":
 			return error_response(405, "method_not_allowed", "Method not allowed.")
@@ -118,12 +127,14 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 			return error_response(400, "bad_request", "Request body must be a JSON object.")
 		if not _version_ok(body):
 			return error_response(400, "version_mismatch", "Client protocol version does not match the server.")
-		var r: Dictionary = manager.create_room(ip, now)
+		var mode_v: Variant = body.get("mode", "1v1")
+		var mode := str(mode_v) if mode_v is String else ""
+		var r: Dictionary = manager.create_room(ip, now, mode)
 		var out: Dictionary = r["body"]
 		if int(r["status"]) == 201:
 			out["ws_url"] = _ws_url(req)
 		return _json(int(r["status"]), out, true)
-	if segs.size() == 3 and segs[1] == "rooms" and segs[2] == "join":
+	if segs.size() == 3 and segs[1] == "rooms" and (segs[2] == "join" or segs[2] == "resume"):
 		if method != "POST":
 			return error_response(405, "method_not_allowed", "Method not allowed.")
 		var body := _parse_body(req)
@@ -131,8 +142,14 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 			return error_response(400, "bad_request", "Request body must be a JSON object.")
 		if not _version_ok(body):
 			return error_response(400, "version_mismatch", "Client protocol version does not match the server.")
-		var invite: Variant = body.get("invite_token", "")
-		var r: Dictionary = manager.join_room(ip, str(invite) if invite is String else "", now)
+		var r: Dictionary = {}
+		if segs[2] == "join":
+			var invite: Variant = body.get("invite_token", "")
+			r = manager.join_room(ip, str(invite) if invite is String else "", now)
+		else:
+			var ticket: Variant = body.get("resume_ticket", "")
+			var hint: Variant = body.get("room_id", "")
+			r = manager.resume(ip, str(ticket) if ticket is String else "", str(hint) if hint is String else "", now)
 		var out: Dictionary = r["body"]
 		if int(r["status"]) == 200:
 			out["ws_url"] = _ws_url(req)
@@ -156,6 +173,35 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 			room.leave(str(auth["seat"]), now, "http")
 		return _json(200, {"room": room.room_state()}, true)
 	return error_response(404, "not_found", "Not found.")
+
+
+# POST /api/admin/drain：SSH 签名鉴权后切换排空状态（无 CORS：只供 CI 调用）
+func _handle_drain(method: String, req: Dictionary, ip: String, now: float) -> Dictionary:
+	if method != "POST":
+		return _json(405, {"error": "method_not_allowed", "message": "Method not allowed."}, false)
+	var body := _parse_body(req)
+	if body.has("__bad"):
+		return _json(400, {"error": "bad_request", "message": "Malformed drain request."}, false)
+	var r: Dictionary = drain_auth.submit(body, ip, now)
+	if not r.has("job"):
+		return _drain_response(int(r["status"]))
+	# 异步验签：HTTP 层每帧调用 deferred，完成前返回 {}
+	var job = r["job"]
+	return {"deferred": func(_at: float) -> Dictionary:
+		if not job.done:
+			return {}
+		return _drain_response(int(job.status))}
+
+
+func _drain_response(status: int) -> Dictionary:
+	match status:
+		200:
+			return _json(200, {"ok": true, "draining": manager.draining, "active_matches": manager.active_matches()}, false)
+		400:
+			return _json(400, {"error": "bad_request", "message": "Malformed drain request."}, false)
+		429:
+			return _json(429, {"error": "rate_limited", "message": "Too many requests; retry later."}, false)
+	return _json(401, {"error": "unauthorized", "message": "Unauthorized."}, false)
 
 
 func _version_ok(body: Dictionary) -> bool:

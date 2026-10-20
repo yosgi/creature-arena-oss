@@ -4,7 +4,8 @@ extends RefCounted
 const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "channeling"]
 
 var id: String = ""
-var side: String = ""
+var side: String = ""                 # 席位 id（1v1：player / opponent；2v2：a1 / a2 / b1 / b2）
+var team: String = ""                 # v4：所属队伍 "A" | "B"（由 sim 设置）
 var slot: int = 0
 var creature_id: String = ""
 var display_name: String = ""

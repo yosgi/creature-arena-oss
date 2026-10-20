@@ -44,6 +44,7 @@ const ROLE_COLORS := {
 
 var unit_id := ""
 var side := ""
+var team := ""                   # "A"（世界下方）| "B"（世界上方）；1v1 player = A、opponent = B
 var creature_id := ""
 var sprites = null               # SpriteLibrary.SpriteSet
 var position := Vector2.ZERO
@@ -102,9 +103,10 @@ func to_display(p: Vector2) -> Vector2:
 	return arena_size - p if flip else p
 
 
-func init_from_unit(u, sprite_set, p_flip: bool = false, p_arena_size: Vector2 = Vector2(480, 576)) -> void:
+func init_from_unit(u, sprite_set, p_flip: bool = false, p_arena_size: Vector2 = Vector2(480, 576), p_team: String = "") -> void:
 	unit_id = str(u.id)
 	side = str(u.side)
+	team = p_team if p_team != "" else ("B" if side == "opponent" or side.begins_with("b") else "A")
 	creature_id = str(u.creature_id)
 	sprites = sprite_set
 	base_sprites = sprite_set
@@ -116,7 +118,7 @@ func init_from_unit(u, sprite_set, p_flip: bool = false, p_arena_size: Vector2 =
 	var f: Vector2 = _vec(u.facing)
 	if flip:
 		f = -f
-	var own_up := (side == "player") != flip
+	var own_up := (team == "A") != flip
 	dir = SpriteLibrary.dir_index(f) if f.length_squared() > 0.0001 else (4 if own_up else 0)
 	state = str(u.state)
 	hp_ratio = _ratio(u)

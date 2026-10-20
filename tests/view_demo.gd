@@ -8,6 +8,8 @@ extends Control
 #   --remote            远程镜像模式：每 0.1 秒才把 mock 状态"快照"给画面，验证插值 / 外推
 #   --placeholders      强制占位角色；--no-terrain-atlas 强制纯色地形
 #   --locale=zh_CN|en   界面语言（默认 en）
+#   --mode=2v2          四人两队（缺省观察者 a1；--viewer=b1 等看 B 队翻转）：本人 / 队友 / 敌队配色、脚下玩家标签、
+#                       两队伙伴、敌我同时预警时的标签避让与特效降级；10.0–10.8 演示拖牌悬停在队友单位上（红框 + 原因）
 # mock 演示脚本每 20 秒一轮：1.0 本方召唤伙伴、1.6 木桶预警（1 秒后落地）、2.6 对手进化、3.4 对手伙伴、4.2 对手护盾、
 # 5.0 本方绝招、6.4 本方进化到最终阶段、7.0 生成专属牌（头顶"即将自动释放"倒计时 4 秒后自动释放）、8.0 木桶受击、
 # 9.0 对手场地技能（草地）、9.8 木桶破坏（奖励飘字）、12.0 对手绝招 + 0.6 秒后换人（取消）、15.0 本方换人、17.0 本方护盾。
@@ -29,6 +31,7 @@ var sim = null
 var view: Node2D = null
 var sprites = null
 var viewer := "player"
+var mode := "1v1"
 var remote := false
 var _field := Rect2()
 var _scale := 1.0
@@ -50,9 +53,13 @@ class Mirror extends RefCounted:
 	var projectiles: Array = []
 	var telegraphs: Array = []
 	var tick := 0
+	var mode := "1v1"
+	var sides: Array = []
 
 	func copy_from(src) -> void:
 		config = src.config
+		mode = src.mode
+		sides = src.sides
 		units = src.units      # 单位对象共享；位置由画面插值，直接共享即可模拟"快照到达"
 		teams = src.teams
 		active = src.active.duplicate()
@@ -70,15 +77,23 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var args := OS.get_cmdline_user_args()
 	Loc.set_locale("en")
+	var viewer_arg := ""
 	for a in args:
 		if a.begins_with("--viewer="):
-			viewer = a.trim_prefix("--viewer=")
+			viewer_arg = a.trim_prefix("--viewer=")
 		elif a.begins_with("--locale="):
 			Loc.set_locale(a.trim_prefix("--locale="))
+		elif a.begins_with("--mode="):
+			mode = a.trim_prefix("--mode=")
 	remote = args.has("--remote")
 	sprites = SpriteLibrary.new()
 	sprites.force_placeholders = args.has("--placeholders")
-	sim = MockSim.new()
+	if mode == "2v2":
+		viewer = viewer_arg if viewer_arg != "" else "a1"
+		sim = MockSim.new(1, 0.0, {}, MockSim.default_match_2v2())
+	else:
+		viewer = viewer_arg if viewer_arg != "" else "player"
+		sim = MockSim.new()
 	view = ArenaView.new()
 	view.name = "ArenaView"
 	add_child(view)
@@ -145,6 +160,11 @@ func _update_aim() -> void:
 		view.set_aim_preview({"kind": "partner", "unit_id": str(bench[0]) if not bench.is_empty() else "", "valid": true})
 	elif cyc >= 5.6 and cyc < 6.3:
 		view.set_aim_preview({"kind": "evolve", "unit_id": me.id, "valid": true})
+	elif mode == "2v2" and cyc >= 10.0 and cyc < 10.8:
+		# 拖牌悬停在队友单位上：不可作为目标（红框 + 原因）
+		var mate_u = sim.get_active_unit(str(sim.teammates(viewer)[0]))
+		if mate_u != null:
+			view.set_aim_preview({"kind": "blocked", "unit_id": mate_u.id, "valid": false, "reason_text": Loc.t("battle.hint.not_yours")})
 	elif cyc >= 13.0 and cyc < 14.4:
 		var k := (cyc - 13.0) / 1.4
 		var far: Vector2 = me.position + (foe.position - me.position).normalized() * 380.0 + Vector2(-60, 0)
@@ -165,7 +185,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, y2, size.x, size.y - y2), PANEL)
 	draw_line(Vector2(0, y2), Vector2(size.x, y2), PANEL_EDGE, 3 * s)
 	var fs := maxi(20, roundi(26 * s))
-	draw_string(font, Vector2(18 * s, 60 * s), "VIEW DEMO v3  %.1fs  %s  %s" % [sim.elapsed, viewer.to_upper(), Loc.get_locale()], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, WHITE)
+	draw_string(font, Vector2(18 * s, 60 * s), "VIEW DEMO v3  %s  %.1fs  %s  %s" % [mode, sim.elapsed, viewer.to_upper(), Loc.get_locale()], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, WHITE)
 	var mode := "PLACEHOLDER" if sprites.force_placeholders else "ASSETS"
 	draw_string(font, Vector2(18 * s, 110 * s), "%s  |  %s%s" % [Loc.t("battle.hud.field", {"field": sim.terrain}), mode, "  |  REMOTE" if remote else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(20, roundi(22 * s)), MUTED)
 	draw_string(font, Vector2(18 * s, y2 + 60 * s), "MOCK SIM v3 - NO HUD", HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(20, roundi(22 * s)), MUTED)

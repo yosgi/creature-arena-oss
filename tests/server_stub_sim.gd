@@ -1,14 +1,15 @@
 extends RefCounted
 
-# 服务端测试用战斗核心桩：鸭子类型实现服务端用到的 BattleSim v2 接口
-# （advance / step / drain_events / set_tactics_enabled / get_hand / get_side_state /
-#   can_play_card / play_card / snapshot），规则极简但确定：
-# - 每方 2 只单位，开局 3 张手牌（shield 1 球、swap 2 球、terrain 1 球），3 个精灵球；
-# - 每秒每方 +1 球（上限 5）；在场单位每 tick 掉一点 HP；
-# - signature_tick 时给 player 发一张 signature 卡（私有事件 signature_ready）；
-# - elapsed 达到 time_limit 时按剩余 HP 结束（time_limit），HP 相同为 draw。
+# 服务端测试用战斗核心桩：鸭子类型实现服务端用到的 BattleSim 接口
+# （advance / step / drain_events / set_tactics_enabled / set_tactics / get_hand / get_side_state /
+#   can_play_card / play_card / snapshot，以及契约 1 节的 sides / mode / team_of / teammates /
+#   enemy_sides / team_sides / winner_team），规则极简但确定：
+# - match 为空 = 旧版 1v1（player / opponent）；match.mode = "2v2" 时席位 a1 / a2（A）与 b1 / b2（B）；
+# - 每席位 2 只单位，开局 3 张手牌（shield 1 球、swap 2 球、terrain 1 球），3 个精灵球；
+# - 每秒每席位 +1 球（上限 5）；在场单位每 tick 掉一点 HP（A 队掉得慢）；
+# - signature_tick 时给第一个席位发一张 signature 卡（私有事件 signature_ready）；
+# - elapsed 达到 time_limit 时按队伍剩余 HP 总和结束（time_limit），相同为 draw。
 
-const SIDES: Array[String] = ["player", "opponent"]
 const WORLD := Vector2(480, 576)
 const TIME_EPSILON := 0.000001
 const MAX_CATCHUP_STEPS := 10
@@ -21,12 +22,17 @@ class StubConfig:
 
 var config = StubConfig.new()
 var rng_seed: int = 0
-var draw_seeds: Dictionary = {}   # 服务端传入的每方抽牌种子（测试断言两侧不同且不外泄）
+var draw_seeds: Dictionary = {}   # 服务端传入的每席位抽牌种子（测试断言各席位不同且不外泄）
+var match_param: Dictionary = {}  # 服务端传入的 match（测试断言 2v2 席位 / 队伍映射）
+var mode: String = "1v1"
+var sides: Array[String] = []
+var side_team: Dictionary = {}
 var tick_rate: int = 30
 var tick: int = 0
 var elapsed: float = 0.0
 var is_over: bool = false
 var winner: String = ""
+var winner_team: String = ""
 var end_reason: String = ""
 var time_limit: float = 600.0
 var signature_tick: int = 20
@@ -35,24 +41,39 @@ var teams: Dictionary = {}
 var active: Dictionary = {}
 var hands: Dictionary = {}
 var pokeballs: Dictionary = {}
-var tactics_enabled: Dictionary = {"player": true, "opponent": true}
+var tactics_enabled: Dictionary = {}
 var play_count: int = 0          # 实际生效的出牌次数（测试据此断言没有重复执行）
+var plays: Array = []            # [{side, card_id}]
 var _events: Array = []
 var _acc: float = 0.0
-var _next_card: Dictionary = {"player": 1, "opponent": 1}
+var _next_card: Dictionary = {}
 
 
-func _init(p_seed: int = 1, p_draw_seeds: Dictionary = {}) -> void:
+func _init(p_seed: int = 1, p_draw_seeds: Dictionary = {}, p_match: Dictionary = {}) -> void:
 	rng_seed = p_seed
 	draw_seeds = p_draw_seeds.duplicate()
-	for side in SIDES:
+	match_param = p_match.duplicate(true)
+	if p_match.is_empty():
+		sides = ["player", "opponent"]
+		side_team = {"player": "A", "opponent": "B"}
+	else:
+		mode = str(p_match.get("mode", "1v1"))
+		var seat_list: Array = p_match.get("seats", [])
+		for s in seat_list:
+			var seat: Dictionary = s
+			sides.append(str(seat["side"]))
+			side_team[str(seat["side"])] = str(seat["team"])
+	for side in sides:
+		tactics_enabled[side] = true
+		_next_card[side] = 1
 		var roster: Array = []
+		var lane := sides.find(side)
 		for slot in 2:
 			var id := "%s_%d" % [side, slot]
-			var y := 480.0 if side == "player" else 96.0
+			var y := 480.0 if side_team[side] == "A" else 96.0
 			units[id] = {
-				"id": id, "side": side, "slot": slot, "creature_id": "stub",
-				"hp": 100.0, "max_hp": 100.0, "position": Vector2(160.0 + 160.0 * slot, y),
+				"id": id, "side": side, "team": side_team[side], "slot": slot, "creature_id": "stub",
+				"hp": 100.0, "max_hp": 100.0, "position": Vector2(80.0 + 80.0 * lane + 40.0 * slot, y),
 				"facing": 0, "velocity": Vector2.ZERO, "state": "idle" if slot == 0 else "benched",
 				"target_id": "", "current_move_id": "", "action_time_left": 0.0,
 				"shield_time_left": 0.0, "signature_charge": 0.0, "signature_cooldown": 0.0,
@@ -63,7 +84,7 @@ func _init(p_seed: int = 1, p_draw_seeds: Dictionary = {}) -> void:
 		pokeballs[side] = 3
 		hands[side] = []
 	_emit("battle_started", {})
-	for side in SIDES:
+	for side in sides:
 		for def_id in ["shield", "swap", "terrain"]:
 			var card := _new_card(side, def_id)
 			var hand: Array = hands[side]
@@ -81,12 +102,28 @@ func _new_card(side: String, def_id: String, unit_id: String = "") -> Dictionary
 	}
 
 
+func team_of(side: String) -> String:
+	return str(side_team.get(side, ""))
+
+
+func team_sides(team: String) -> Array:
+	return sides.filter(func(s): return side_team[s] == team)
+
+
+func teammates(side: String) -> Array:
+	return team_sides(team_of(side)).filter(func(s): return s != side)
+
+
+func enemy_sides(side: String) -> Array:
+	return sides.filter(func(s): return side_team[s] != team_of(side))
+
+
 func set_tactics_enabled(side: String, enabled: bool) -> void:
 	tactics_enabled[side] = enabled
 
 
-func other_side(side: String) -> String:
-	return "opponent" if side == "player" else "player"
+func set_tactics(side: String, enabled: bool, _profile_id: String = "default") -> void:
+	tactics_enabled[side] = enabled
 
 
 func advance(delta: float) -> void:
@@ -108,24 +145,30 @@ func step() -> void:
 		return
 	tick += 1
 	elapsed += 1.0 / float(tick_rate)
-	for side in SIDES:
+	for side in sides:
 		var u: Dictionary = units[active[side]]
-		u["hp"] = maxf(1.0, float(u["hp"]) - (0.05 if side == "player" else 0.1))
+		u["hp"] = maxf(1.0, float(u["hp"]) - (0.05 if side_team[side] == "A" else 0.1))
 		if tick % tick_rate == 0 and int(pokeballs[side]) < 5:
 			pokeballs[side] = int(pokeballs[side]) + 1
 			_emit("pokeballs_changed", {"side": side, "pokeballs": pokeballs[side], "delta": 1, "reason": "natural"})
 	if tick == signature_tick:
-		var card := _new_card("player", "signature", "player_0")
-		var hand: Array = hands["player"]
+		var first := sides[0]
+		var card := _new_card(first, "signature", "%s_0" % first)
+		var hand: Array = hands[first]
 		hand.append(card)
-		_emit("signature_ready", {"side": "player", "unit_id": "player_0", "card": card.duplicate(true)})
+		_emit("signature_ready", {"side": first, "unit_id": "%s_0" % first, "card": card.duplicate(true)})
 	if elapsed + TIME_EPSILON >= time_limit:
-		var hp_p: float = units[active["player"]]["hp"]
-		var hp_o: float = units[active["opponent"]]["hp"]
+		var hp := {"A": 0.0, "B": 0.0}
+		for side in sides:
+			hp[side_team[side]] = float(hp[side_team[side]]) + float(units[active[side]]["hp"])
 		is_over = true
 		end_reason = "time_limit"
-		winner = "draw" if is_equal_approx(hp_p, hp_o) else ("player" if hp_p > hp_o else "opponent")
-		_emit("battle_ended", {"winner": winner, "reason": end_reason})
+		winner_team = "draw" if is_equal_approx(float(hp["A"]), float(hp["B"])) else ("A" if float(hp["A"]) > float(hp["B"]) else "B")
+		if mode == "2v2" or winner_team == "draw":
+			winner = winner_team
+		else:
+			winner = "player" if winner_team == "A" else "opponent"
+		_emit("battle_ended", {"winner": winner, "winner_team": winner_team, "reason": end_reason})
 
 
 func drain_events() -> Array:
@@ -141,7 +184,7 @@ func get_hand(side: String) -> Array:
 
 func get_side_state(side: String) -> Dictionary:
 	var hand: Array = hands.get(side, [])
-	return {"pokeballs": pokeballs.get(side, 0), "pokeball_progress": 0.0, "draw_progress": 0.0, "hand_count": hand.size()}
+	return {"pokeballs": pokeballs.get(side, 0), "pokeball_progress": 0.0, "draw_progress": 0.0, "hand_count": hand.size(), "team": team_of(side)}
 
 
 func get_card_cost(card_id: String, side: String) -> int:
@@ -219,10 +262,15 @@ func play_card(side: String, card_id: String, target: Dictionary = {}) -> bool:
 		units[in_id]["state"] = "idle"
 		active[side] = in_id
 	play_count += 1
+	plays.append({"side": side, "card_id": card_id})
 	_emit("card_played", {
-		"side": side, "card_id": card_id, "def_id": card["def_id"], "kind": card["kind"], "arg": card["arg"],
+		"side": side, "team": team_of(side), "card_id": card_id, "def_id": card["def_id"], "kind": card["kind"], "arg": card["arg"],
 		"unit_id": card["unit_id"], "target": target.duplicate(true), "cost": cost,
 	})
+	# 打出后立即补一张（私有事件 card_drawn，测试据此检查 2v2 抽牌隔离）
+	var drawn := _new_card(side, "terrain")
+	hand.append(drawn)
+	_emit("card_drawn", {"side": side, "card": drawn.duplicate(true), "reason": "draw"})
 	return true
 
 
@@ -231,15 +279,15 @@ func snapshot(viewer_side: String) -> Dictionary:
 	for id in units:
 		var u: Dictionary = units[id]
 		unit_out[id] = u.duplicate(true)
-	var sides := {}
-	for side in SIDES:
-		sides[side] = get_side_state(side)
+	var side_out := {}
+	for side in sides:
+		side_out[side] = get_side_state(side)
 	return {
-		"tick": tick, "elapsed": elapsed, "terrain": "neutral", "terrain_time_left": 0.0,
-		"is_over": is_over, "winner": winner, "end_reason": end_reason,
+		"tick": tick, "elapsed": elapsed, "terrain": "neutral", "terrain_time_left": 0.0, "mode": mode,
+		"is_over": is_over, "winner": winner, "winner_team": winner_team, "end_reason": end_reason,
 		"teams": teams.duplicate(true), "active": active.duplicate(true),
-		"units": unit_out, "projectiles": [], "telegraphs": [], "sides": sides,
-		"hand": get_hand(viewer_side) if SIDES.has(viewer_side) else [],
+		"units": unit_out, "projectiles": [], "telegraphs": [], "sides": side_out,
+		"hand": get_hand(viewer_side) if sides.has(viewer_side) else [],
 	}
 
 

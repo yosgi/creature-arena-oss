@@ -1,8 +1,11 @@
 extends RefCounted
 
-# 双人邀请房间：状态机、席位、会话凭证、seq/ack 幂等、限流、暂停与重连、战斗驱动。
+# 邀请房间（协议 v3）：1v1（2 席位）或 2v2（4 席位）。状态机、席位与队伍、会话凭证与恢复票据、
+# seq/ack 幂等、限流、暂停与重连、部署排空、战斗驱动。
 # 状态：created → waiting_for_guest → both_joined → ready → countdown → playing → finished → closed
-# 契约见 docs/net_protocol.md。所有时间参数 now 为服务端单调时钟秒数（可注入）。
+# 状态名沿用 v1：waiting_for_guest = 仍有空席位；both_joined = 全部席位已加入。
+# 契约见 docs/progression_2v2_contract.md 第 3、4 节与 docs/net_protocol.md。
+# 所有时间参数 now 为服务端单调时钟秒数（可注入）。
 
 const Secure := preload("res://server/secure.gd")
 const BattleRunner := preload("res://server/battle_runner.gd")
@@ -11,8 +14,21 @@ const WsSchema := preload("res://server/ws_schema.gd")
 const ACK_CACHE_SIZE := 64
 # 一个限流窗口内超过 max_messages_per_second × 该倍数时直接断开连接
 const RATE_HARD_FACTOR := 5
-const SEAT_NAMES: Array[String] = ["host", "guest"]
-const SEAT_SIDES := {"host": "player", "guest": "opponent"}
+const MODES: Array[String] = ["1v1", "2v2"]
+const HOST_SEAT := "s0"
+# 席位 → 战斗 side / team（契约 3 节）；数组顺序即加入时填空位的顺序
+const SEAT_LAYOUT := {
+	"1v1": [
+		{"seat": "s0", "side": "player", "team": "A"},
+		{"seat": "s1", "side": "opponent", "team": "B"},
+	],
+	"2v2": [
+		{"seat": "s0", "side": "a1", "team": "A"},
+		{"seat": "s1", "side": "b1", "team": "B"},
+		{"seat": "s2", "side": "a2", "team": "A"},
+		{"seat": "s3", "side": "b2", "team": "B"},
+	],
+}
 const PRE_GAME_STATES: Array[String] = ["waiting_for_guest", "both_joined", "ready", "countdown"]
 # WS 关闭码
 const CLOSE_NORMAL := 1000
@@ -24,12 +40,16 @@ class Seat:
 	extends RefCounted
 	var name: String = ""
 	var side: String = ""
+	var team: String = ""
+	var is_host: bool = false
 	var joined: bool = false
 	var connected: bool = false
 	var is_ready: bool = false
 	var pauses_used: int = 0
 	var rematch: bool = false
 	var token_digest: PackedByteArray = PackedByteArray()
+	var ticket_digest: PackedByteArray = PackedByteArray()
+	var ticket_anchor: float = 0.0      # 票据有效期起点：签发 / 使用时刻，席位断线时顺延到断线时刻
 	var conn = null
 	var last_seq: int = 0
 	var acks: Dictionary = {}          # seq -> ack 消息
@@ -39,14 +59,21 @@ class Seat:
 	var rate_notified: bool = false
 	var joined_at: float = 0.0         # 本次占据席位的时刻
 	var ever_connected: bool = false   # 本次占据后是否连上过 WS
+	var offline_since: float = 0.0     # 最近一次不在线的起点（占据席位时 = joined_at）
+	var grace_deadline: float = -1.0   # 对战中断线的宽限截止时刻；-1 表示无
+	var no_pause: bool = false         # 本次离线由 /resume 顶替旧连接造成：不暂停、不计 pauses_used（宽限照常）
 
-	func _init(p_name: String, p_side: String) -> void:
+	func _init(p_name: String, p_side: String, p_team: String) -> void:
 		name = p_name
 		side = p_side
+		team = p_team
+		is_host = p_name == "s0"
 
-	# 席位让出：凭证作废，seq 状态清空
+	# 席位让出：会话凭证与恢复票据作废，seq 状态清空
 	func reset_session() -> void:
 		token_digest = PackedByteArray()
+		ticket_digest = PackedByteArray()
+		ticket_anchor = 0.0
 		conn = null
 		joined = false
 		connected = false
@@ -61,16 +88,28 @@ class Seat:
 		rate_notified = false
 		joined_at = 0.0
 		ever_connected = false
+		offline_since = 0.0
+		grace_deadline = -1.0
+		no_pause = false
 
-	func to_state() -> Dictionary:
-		return {"joined": joined, "connected": connected, "ready": is_ready, "side": side, "pauses_used": pauses_used}
+	# grace_left：对战中离线席位距本队判负的秒数（含暂停次数用尽、未触发暂停的离线席位），否则 0
+	func to_state(now: float) -> Dictionary:
+		var gl := 0.0
+		if joined and not connected and grace_deadline >= 0.0:
+			gl = snappedf(maxf(0.0, grace_deadline - now), 0.01)
+		return {
+			"joined": joined, "connected": connected, "ready": is_ready, "side": side, "team": team,
+			"is_host": is_host, "pauses_used": pauses_used, "grace_left": gl,
+		}
 
 
 var room_id: String = ""
+var mode: String = "1v1"
 var state: String = "created"
 var config: Dictionary = {}
 var log = null
 var runner = null
+var seat_order: Array[String] = []
 var seats: Dictionary = {}               # seat 名 -> Seat
 var invite_digest: PackedByteArray = PackedByteArray()
 var countdown_left: float = 0.0
@@ -83,97 +122,200 @@ var last_activity: float = 0.0
 var closed_at: float = 0.0
 var close_reason: String = ""
 var creator_ip: String = ""
+var draining: bool = false
+var drain_close_at: float = -1.0         # 排空中 finished 房间展示结果后的关闭时刻
 var _snap_acc: float = 0.0
+var _now: float = 0.0                    # 最近一次看到的时钟（RoomState 中的 grace_left 用）
 
 
-func _init(p_room_id: String, p_config: Dictionary, p_log, sim_factory: Callable, now: float) -> void:
+func _init(p_room_id: String, p_config: Dictionary, p_log, sim_factory: Callable, now: float, p_mode: String = "1v1") -> void:
 	room_id = p_room_id
 	config = p_config
 	log = p_log
+	mode = p_mode if MODES.has(p_mode) else "1v1"
 	runner = BattleRunner.new(sim_factory)
-	for seat_name in SEAT_NAMES:
-		seats[seat_name] = Seat.new(seat_name, str(SEAT_SIDES[seat_name]))
+	var layout: Array = SEAT_LAYOUT[mode]
+	for entry in layout:
+		var e: Dictionary = entry
+		var seat_name := str(e["seat"])
+		seat_order.append(seat_name)
+		seats[seat_name] = Seat.new(seat_name, str(e["side"]), str(e["team"]))
 	state_since = now
 	last_activity = now
 
 
+# 容量权重：2v2 房间按 room_weight_2v2 计（每份快照 / sim 开销约为 1v1 的两倍）
+func weight() -> int:
+	return maxi(1, int(config.get("room_weight_2v2", 3))) if mode == "2v2" else 1
+
+
 # ---------------------------------------------------------------- 凭证与加入
 
-# 创建：生成 host 会话凭证与邀请令牌（只返回给调用方一次，内存中只存摘要）
+# 创建：生成房主会话凭证、恢复票据与邀请令牌（只返回给调用方一次，内存中只存摘要）
 func open_for_host(now: float) -> Dictionary:
-	var host: Seat = seats["host"]
+	var host: Seat = seats[HOST_SEAT]
 	var session_token := Secure.random_hex(32)
 	var invite_token := Secure.random_hex(32)
 	host.token_digest = Secure.sha256(session_token)
 	host.joined = true
 	host.joined_at = now
+	host.offline_since = now
+	var ticket := _issue_ticket(host, now)
 	invite_digest = Secure.sha256(invite_token)
 	_set_state("waiting_for_guest", now, "created")
-	return {"session_token": session_token, "invite_token": invite_token}
+	return {"seat": HOST_SEAT, "session_token": session_token, "invite_token": invite_token, "resume_ticket": ticket}
 
 
-# 邀请令牌能否占据 guest 席位："ok" | "full" | "closed"
+# 邀请令牌能否占据席位："ok" | "full" | "closed"
 func join_status() -> String:
 	if state == "closed":
 		return "closed"
-	var guest: Seat = seats["guest"]
-	if state == "waiting_for_guest" and not guest.joined:
+	if state == "waiting_for_guest" and next_free_seat() != "":
 		return "ok"
 	return "full"
+
+
+# 按加入顺序的第一个空席位；没有返回 ""
+func next_free_seat() -> String:
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if not s.joined:
+			return n
+	return ""
 
 
 func invite_matches(invite_token: String) -> bool:
 	return Secure.token_matches(invite_token, invite_digest)
 
 
-func join_guest(now: float) -> String:
-	var guest: Seat = seats["guest"]
-	guest.reset_session()
+# 占据下一个空席位；返回 {seat, session_token, resume_ticket}
+func join_next(now: float) -> Dictionary:
+	var seat_name := next_free_seat()
+	var seat: Seat = seats[seat_name]
+	seat.reset_session()
 	var session_token := Secure.random_hex(32)
-	guest.token_digest = Secure.sha256(session_token)
-	guest.joined = true
-	guest.joined_at = now
-	_set_state("both_joined", now, "guest_joined")
+	seat.token_digest = Secure.sha256(session_token)
+	seat.joined = true
+	seat.joined_at = now
+	seat.offline_since = now
+	var ticket := _issue_ticket(seat, now)
+	last_activity = now
+	_log_info("seat_joined", {"seat": seat_name})
+	if _all_joined():
+		_set_state("both_joined", now, "all_joined")
 	_broadcast_room()
-	return session_token
+	return {"seat": seat_name, "session_token": session_token, "resume_ticket": ticket}
 
 
-# 用会话凭证找席位（定长比较，两席都比较一遍）；失败返回 ""
+func _issue_ticket(seat: Seat, now: float) -> String:
+	var ticket := Secure.random_hex(32)
+	seat.ticket_digest = Secure.sha256(ticket)
+	seat.ticket_anchor = now
+	return ticket
+
+
+# 用会话凭证找席位（定长比较，所有席位都比较一遍）；失败返回 ""
 func seat_for_token(session_token: String) -> String:
 	var found := ""
-	for seat_name in SEAT_NAMES:
+	for seat_name in seat_order:
 		var seat: Seat = seats[seat_name]
 		if Secure.token_matches(session_token, seat.token_digest) and found == "":
 			found = seat_name
 	return found
 
 
+# 用恢复票据摘要找席位（定长比较）；失败返回 ""
+func seat_for_ticket_digest(digest: PackedByteArray) -> String:
+	var found := ""
+	for seat_name in seat_order:
+		var seat: Seat = seats[seat_name]
+		if not seat.ticket_digest.is_empty() and Secure.digest_equals(digest, seat.ticket_digest) and found == "":
+			found = seat_name
+	return found
+
+
+# 恢复票据是否仍在有效期：席位在线时有效；不在线时自 max(签发 / 使用, 断线) 起不超过 resume_ticket_ttl
+func ticket_alive(seat_name: String, now: float) -> bool:
+	var seat: Seat = seats[seat_name]
+	if seat.ticket_digest.is_empty() or not seat.joined or state == "closed":
+		return false
+	if seat.connected:
+		return true
+	return now - seat.ticket_anchor <= float(config.get("resume_ticket_ttl", 900.0))
+
+
+func revoke_ticket(seat_name: String) -> void:
+	var seat: Seat = seats[seat_name]
+	seat.ticket_digest = PackedByteArray()
+
+
+# 当前所有有效票据摘要（hex），供 RoomManager 清理索引
+func ticket_digests_hex() -> Array[String]:
+	var out: Array[String] = []
+	if state == "closed":
+		return out
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if not s.ticket_digest.is_empty():
+			out.append(s.ticket_digest.hex_encode())
+	return out
+
+
+# /resume 成功：轮换会话凭证与恢复票据（单次使用）。旧凭证立即作废，旧连接以 4000 关闭（客户端终止，不重连）。
+# 返回 {session_token, resume_ticket}
+func resume_seat(seat_name: String, now: float) -> Dictionary:
+	var seat: Seat = seats[seat_name]
+	var session_token := Secure.random_hex(32)
+	seat.token_digest = Secure.sha256(session_token)
+	var ticket := _issue_ticket(seat, now)
+	# 不刷新 last_activity / offline_since：只有 WS hello 成功才算活跃，
+	# 否则反复 /resume 却从不连 WS 的席位 / 房间永远不会被释放（seat_connect_timeout / room_idle_timeout）
+	_log_info("seat_resumed", {"seat": seat_name, "state": state, "had_conn": seat.conn != null})
+	var old = seat.conn
+	if old != null:
+		seat.conn = null
+		old.close_with(CLOSE_REPLACED, "replaced")
+		# 在线席位被 /resume 顶替：不是真实断线，不暂停、不计 pauses_used（否则可借 /resume 无限暂停）；宽限照常计时
+		seat.no_pause = true
+		_seat_offline(seat, now, "replaced_by_resume")
+	return {"session_token": session_token, "resume_ticket": ticket}
+
+
 func is_closed() -> bool:
 	return state == "closed"
+
+
+func seat_info(seat_name: String) -> Dictionary:
+	var s: Seat = seats[seat_name]
+	return {"room_id": room_id, "mode": mode, "seat": seat_name, "side": s.side, "team": s.team}
 
 
 # ---------------------------------------------------------------- RoomState
 
 func room_state() -> Dictionary:
 	var seat_states := {}
-	for seat_name in SEAT_NAMES:
+	var rematch := {}
+	for seat_name in seat_order:
 		var seat: Seat = seats[seat_name]
-		seat_states[seat_name] = seat.to_state()
-	var host: Seat = seats["host"]
-	var guest: Seat = seats["guest"]
+		seat_states[seat_name] = seat.to_state(_now)
+		rematch[seat_name] = seat.rematch
 	var d := {
 		"room_id": room_id,
+		"mode": mode,
 		"state": state,
-		"protocol_version": int(config.get("protocol_version", 1)),
+		"protocol_version": int(config.get("protocol_version", 3)),
 		"seats": seat_states,
 		"paused": paused,
 		"pause_seat": pause_seat,
 		"grace_left": snappedf(maxf(0.0, grace_left), 0.01) if paused else 0.0,
 		"result": result.duplicate(true),
-		"rematch": {"host": host.rematch, "guest": guest.rematch},
+		"rematch": rematch,
+		"draining": draining,
 	}
 	if state == "countdown":
 		d["countdown_left"] = snappedf(maxf(0.0, countdown_left), 0.01)
+	if state == "closed":
+		d["close_reason"] = close_reason
 	return d
 
 
@@ -182,13 +324,16 @@ func room_state() -> Dictionary:
 # hello 鉴权成功后挂上连接：发 welcome；战斗中补发 start 与完整快照；若是暂停方回来则恢复
 func attach(seat_name: String, conn, now: float) -> void:
 	var seat: Seat = seats[seat_name]
+	_now = now
 	var old = seat.conn
 	seat.conn = conn
 	seat.connected = true
 	seat.ever_connected = true
+	seat.grace_deadline = -1.0
+	seat.no_pause = false
 	last_activity = now
 	if old != null and old != conn:
-		# 同一席位新连接顶替旧连接（如刷新页面）；旧连接关闭时不会再触发断线逻辑
+		# 同一凭证新连接顶替旧连接（如刷新页面 / 双标签）；旧连接关闭时不会再触发断线逻辑
 		old.close_with(CLOSE_REPLACED, "replaced")
 	_log_info("seat_connected", {"seat": seat_name, "replaced": old != null and old != conn})
 	# 暂停方回来：先恢复状态，使 welcome 中的 RoomState 已是恢复后的
@@ -196,14 +341,17 @@ func attach(seat_name: String, conn, now: float) -> void:
 	if state == "playing" and paused and pause_seat == seat_name:
 		_resume_state(now)
 		resumed = true
-	conn.send({"t": "welcome", "seat": seat_name, "side": seat.side, "room": room_state(), "last_seq": seat.last_seq})
+	conn.send({
+		"t": "welcome", "seat": seat_name, "side": seat.side, "team": seat.team, "mode": mode,
+		"room": room_state(), "last_seq": seat.last_seq,
+	})
 	if state == "playing" and runner.has_sim():
 		_send_start(seat)
 		_send_snapshot(seat)
 	elif state == "finished" and runner.has_sim():
 		_send_snapshot(seat)
 	if resumed:
-		_announce_resumed(seat_name, now)
+		_announce_resumed(now)
 	elif state == "playing" and paused:
 		conn.send({"t": "paused", "seat": pause_seat, "grace_left": snappedf(maxf(0.0, grace_left), 0.01)})
 	_broadcast_room()
@@ -212,7 +360,7 @@ func attach(seat_name: String, conn, now: float) -> void:
 # 连接断开（非主动 leave）
 func on_conn_closed(conn, now: float) -> void:
 	var seat_name := ""
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		var s: Seat = seats[n]
 		if s.conn == conn:
 			seat_name = n
@@ -220,14 +368,24 @@ func on_conn_closed(conn, now: float) -> void:
 		return
 	var seat: Seat = seats[seat_name]
 	seat.conn = null
+	_seat_offline(seat, now, "disconnect")
+
+
+# 席位转为不在线（断线 / 被 /resume 顶替）
+func _seat_offline(seat: Seat, now: float, why: String) -> void:
+	_now = now
 	seat.connected = false
-	_log_info("seat_disconnected", {"seat": seat_name, "state": state})
+	seat.offline_since = now
+	# 票据有效期从断线时刻起算（在线期间不过期）
+	seat.ticket_anchor = maxf(seat.ticket_anchor, now)
+	_log_info("seat_disconnected", {"seat": seat.name, "state": state, "why": why})
 	if state in PRE_GAME_STATES:
-		# 不在线的一方不能保持准备；倒计时中断线取消倒计时
+		# 不在线的席位不能保持准备；倒计时中断线取消倒计时；seat_connect_timeout 后释放席位（tick）
 		seat.is_ready = false
 		if state == "countdown" or state == "ready":
 			_cancel_countdown(now, "disconnect")
 	elif state == "playing":
+		seat.grace_deadline = now + float(config.get("reconnect_grace", 30.0))
 		_maybe_pause(seat, now)
 	elif state == "finished":
 		# 离线席位不保留准备 / 重赛投票残留，回来后需重新投票
@@ -236,9 +394,12 @@ func on_conn_closed(conn, now: float) -> void:
 	_broadcast_room()
 
 
+# 任一席位断线 → 全场暂停（受每席位次数限制）。暂停次数用尽的席位不暂停，但宽限照常计时，到期该队判负。
 func _maybe_pause(seat: Seat, now: float) -> void:
 	if paused:
-		return  # 已在为另一方暂停；该方宽限结束后再看本方
+		return  # 已在为另一席位暂停；该席位回来后再轮到本席位
+	if seat.no_pause:
+		return
 	var max_pauses := int(config.get("max_pauses_per_seat", 3))
 	if seat.pauses_used >= max_pauses:
 		_log_info("pause_skipped", {"seat": seat.name, "pauses_used": seat.pauses_used})
@@ -246,10 +407,12 @@ func _maybe_pause(seat: Seat, now: float) -> void:
 	seat.pauses_used += 1
 	paused = true
 	pause_seat = seat.name
-	grace_left = float(config.get("reconnect_grace", 30.0))
+	grace_left = maxf(0.0, seat.grace_deadline - now)
 	last_activity = now
-	_log_info("battle_paused", {"seat": seat.name, "pauses_used": seat.pauses_used, "grace": grace_left})
-	_send(_other_seat_name(seat.name), {"t": "paused", "seat": seat.name, "grace_left": snappedf(grace_left, 0.01)})
+	_log_info("battle_paused", {"seat": seat.name, "pauses_used": seat.pauses_used, "grace": snappedf(grace_left, 0.01)})
+	for n in seat_order:
+		if n != seat.name:
+			_send(n, {"t": "paused", "seat": seat.name, "grace_left": snappedf(grace_left, 0.01)})
 
 
 func _resume_state(now: float) -> void:
@@ -260,13 +423,16 @@ func _resume_state(now: float) -> void:
 	last_activity = now
 
 
-func _announce_resumed(returned_seat: String, now: float) -> void:
-	for n in SEAT_NAMES:
+func _announce_resumed(now: float) -> void:
+	for n in seat_order:
 		_send(n, {"t": "resumed"})
-	# 若另一方此时也不在线，轮到它暂停（受次数限制）
-	var other: Seat = seats[_other_seat_name(returned_seat)]
-	if other.joined and not other.connected:
-		_maybe_pause(other, now)
+	# 若还有其他席位不在线，轮到它暂停（受次数限制）
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if s.joined and not s.connected and s.grace_deadline >= 0.0:
+			_maybe_pause(s, now)
+			if paused:
+				return
 
 
 # ---------------------------------------------------------------- 消息
@@ -276,7 +442,7 @@ func _announce_resumed(returned_seat: String, now: float) -> void:
 func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 	var seat: Seat = seats[seat_name]
 	if state == "closed":
-		_send(seat_name, {"t": "error", "code": "room_closed", "message": "Room is closed."})
+		_send(seat_name, {"t": "error", "code": "room_closed", "reason": close_reason, "message": "Room is closed."})
 		if seat.conn != null:
 			seat.conn.close_with(CLOSE_NORMAL, "room_closed")
 		return
@@ -296,17 +462,12 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 		_:
 			_send(seat_name, {"t": "error", "code": "bad_message", "message": "Unknown message type."})
 			return
-	var seq := _parse_seq(msg.get("seq", null))
+	var seq := WsSchema.parse_seq(msg.get("seq", null))
 	if seq < 1:
 		_send(seat_name, {"t": "error", "code": "bad_message", "message": "Missing or invalid seq."})
 		return
 	if seq <= seat.last_seq:
-		# 重放：不执行，只重发缓存的 ack
-		if seat.acks.has(seq):
-			var cached: Dictionary = seat.acks[seq]
-			_send(seat_name, cached.duplicate(true))
-		else:
-			_send(seat_name, {"t": "ack", "seq": seq, "ok": false, "reason": "stale_seq"})
+		_replay_ack(seat, seq)
 		return
 	seat.last_seq = seq
 	match t:
@@ -319,6 +480,15 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 		"leave":
 			_commit_ack(seat, seq, true, "")
 			leave(seat_name, now, "ws")
+
+
+# 重放：不执行，只重发缓存的 ack（缓存外回 stale_seq）
+func _replay_ack(seat: Seat, seq: int) -> void:
+	if seat.acks.has(seq):
+		var cached: Dictionary = seat.acks[seq]
+		_send(seat.name, cached.duplicate(true))
+	else:
+		_send(seat.name, {"t": "ack", "seq": seq, "ok": false, "reason": "stale_seq"})
 
 
 # 已鉴权连接上的坏消息（无法解析 / 非对象 / 字段类型不符），已在解码前计入限流。
@@ -335,11 +505,7 @@ func handle_bad_message(seat_name: String, msg: Variant, message: String, now: f
 		var seq := WsSchema.parse_seq(d.get("seq", null))
 		if t is String and WsSchema.INTENTS.has(str(t)) and seq >= 1:
 			if seq <= seat.last_seq:
-				if seat.acks.has(seq):
-					var cached: Dictionary = seat.acks[seq]
-					_send(seat_name, cached.duplicate(true))
-				else:
-					_send(seat_name, {"t": "ack", "seq": seq, "ok": false, "reason": "stale_seq"})
+				_replay_ack(seat, seq)
 				return
 			seat.last_seq = seq
 			_commit_ack(seat, seq, false, "bad_message")
@@ -354,8 +520,6 @@ func admit_message(seat_name: String, now: float) -> bool:
 
 # 每席位每秒最多 max_messages_per_second 条；超出丢弃并回 rate_limited（每个窗口只提示一次）。
 # 被丢弃的消息不执行、不回 ack、不消耗 seq（服务端只要求 seq > last_seq）。
-# 客户端约定：play_card 待确认超过 1.5 秒或收到 error rate_limited 即作废，不按原 seq 重发；
-# 之后的新意图用更大的 seq（可跳号，从不复用），重连后 next_seq = max(next_seq, last_seq + 1)。
 func _rate_ok(seat: Seat, now: float) -> bool:
 	var limit := int(config.get("max_messages_per_second", 20))
 	if seat.rate_window_start < 0.0 or now - seat.rate_window_start >= 1.0:
@@ -376,10 +540,6 @@ func _rate_ok(seat: Seat, now: float) -> bool:
 	return false
 
 
-static func _parse_seq(v: Variant) -> int:
-	return WsSchema.parse_seq(v)
-
-
 func _commit_ack(seat: Seat, seq: int, ok: bool, reason: String) -> void:
 	var ack := {"t": "ack", "seq": seq, "ok": ok, "reason": reason}
 	seat.acks[seq] = ack
@@ -396,7 +556,8 @@ func _on_ready(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 		_commit_ack(seat, seq, false, "bad_message")
 		return
 	var want: bool = v
-	if state != "both_joined" and state != "countdown":
+	# 等待其他玩家（waiting_for_guest）时也可准备；全部席位加入、在线并准备后才倒计时
+	if state != "waiting_for_guest" and state != "both_joined" and state != "countdown":
 		_commit_ack(seat, seq, false, "invalid_state")
 		return
 	_commit_ack(seat, seq, true, "")
@@ -407,17 +568,34 @@ func _on_ready(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	_log_info("seat_ready", {"seat": seat.name, "ready": want})
 	if state == "countdown" and not want:
 		_cancel_countdown(now, "unready")
-	elif state == "both_joined" and _both_ready():
-		_set_state("ready", now, "both_ready")
+	elif state == "both_joined" and _all_ready():
+		_set_state("ready", now, "all_ready")
 		_start_countdown(now)
 		return
 	_broadcast_room()
 
 
-func _both_ready() -> bool:
-	for n in SEAT_NAMES:
+# 全部席位已加入、在线并准备
+func _all_ready() -> bool:
+	for n in seat_order:
 		var s: Seat = seats[n]
 		if not (s.joined and s.connected and s.is_ready):
+			return false
+	return true
+
+
+func _all_joined() -> bool:
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if not s.joined:
+			return false
+	return true
+
+
+func _all_connected() -> bool:
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if not (s.joined and s.connected):
 			return false
 	return true
 
@@ -438,6 +616,7 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 		_commit_ack(seat, seq, false, "invalid_target")
 		return
 	last_activity = now
+	# 只能以本席位 side 出牌：side 来自鉴权后的席位，不来自消息
 	var r: Dictionary = runner.try_play(seat.side, str(card_v), target)
 	_commit_ack(seat, seq, bool(r["ok"]), str(r["reason"]))
 	_flush_events()
@@ -468,70 +647,79 @@ static func _sanitize_target(v: Variant) -> Dictionary:
 	return out
 
 
+# 重赛须全部席位同意且在线；排空中不允许重赛
 func _on_rematch(seat: Seat, seq: int, now: float) -> void:
 	if state != "finished":
 		_commit_ack(seat, seq, false, "invalid_state")
 		return
-	var other: Seat = seats[_other_seat_name(seat.name)]
-	if not other.joined:
-		_commit_ack(seat, seq, false, "opponent_left")
+	if draining:
+		_commit_ack(seat, seq, false, "server_draining")
 		return
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if not s.joined:
+			_commit_ack(seat, seq, false, "opponent_left")
+			return
 	_commit_ack(seat, seq, true, "")
 	last_activity = now
 	seat.rematch = true
 	_log_info("rematch_requested", {"seat": seat.name})
-	# 进入倒计时前要求双方都在线（离线席位的投票在断线时已清除，这里再兜底）
-	if other.rematch and other.connected and seat.connected:
+	var all_in := true
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if not (s.rematch and s.connected):
+			all_in = false
+	if all_in:
 		_start_countdown(now)
 		return
 	_broadcast_room()
 
 
-# 主动离开（WS leave 或 HTTP leave）：凭证作废；对战中视同立即弃权
+# 主动离开（WS leave 或 HTTP leave）：凭证与恢复票据作废；对战中视同本队立即弃权
 func leave(seat_name: String, now: float, via: String) -> void:
 	var seat: Seat = seats[seat_name]
 	if not seat.joined or state == "closed":
 		return
 	_log_info("seat_left", {"seat": seat_name, "state": state, "via": via})
 	var conn = seat.conn
-	var prev_state := state
-	match prev_state:
+	var team := seat.team
+	match state:
 		"waiting_for_guest", "both_joined", "ready", "countdown":
-			if seat_name == "host":
-				seat.reset_session()
-				_close_conn(conn, CLOSE_NORMAL, "left")
+			seat.reset_session()
+			_close_conn(conn, CLOSE_NORMAL, "left")
+			if seat.is_host:
 				close(now, "host_left")
 				return
-			seat.reset_session()
-			# guest 让出席位：同一邀请链接可再次占用（席位空出、房间未关闭）；房主需对新对手重新准备
-			var host: Seat = seats["host"]
-			host.is_ready = false
-			runner.discard()
-			countdown_left = 0.0
-			_set_state("waiting_for_guest", now, "guest_left")
+			# 非房主让出席位：同一邀请链接可再次占用；其余席位需对新阵容重新准备
+			_vacate_pre_game(now, "seat_left")
+			_broadcast_room()
+			return
 		"playing":
-			seat.joined = false
-			seat.connected = false
-			seat.token_digest = PackedByteArray()
-			seat.conn = null
+			seat.reset_session()
 			_close_conn(conn, CLOSE_NORMAL, "left")
-			_forfeit(seat_name, now)
+			_forfeit(team, seat_name, now)
 			return
 		"finished":
-			seat.joined = false
-			seat.connected = false
-			seat.rematch = false
-			seat.token_digest = PackedByteArray()
-			seat.conn = null
+			seat.reset_session()
 	_close_conn(conn, CLOSE_NORMAL, "left")
 	var any_joined := false
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		var s: Seat = seats[n]
 		any_joined = any_joined or s.joined
 	if state == "finished" and not any_joined:
-		close(now, "both_left")
+		close(now, "all_left")
 		return
 	_broadcast_room()
+
+
+# 开战前有席位空出：取消所有准备与倒计时，回到 waiting_for_guest
+func _vacate_pre_game(now: float, reason: String) -> void:
+	for n in seat_order:
+		var s: Seat = seats[n]
+		s.is_ready = false
+	runner.discard()
+	countdown_left = 0.0
+	_set_state("waiting_for_guest", now, reason)
 
 
 func _close_conn(conn, code: int, reason: String) -> void:
@@ -539,23 +727,66 @@ func _close_conn(conn, code: int, reason: String) -> void:
 		conn.close_with(code, reason)
 
 
+# ---------------------------------------------------------------- 排空
+
+# 进入排空：未开战的房间关闭（server_update）；finished 房间展示结果后关闭；playing 继续到结束
+func on_drain(now: float) -> void:
+	if state == "closed":
+		return
+	draining = true
+	if state in PRE_GAME_STATES:
+		close(now, "server_update")
+		return
+	if state == "finished":
+		drain_close_at = now + float(config.get("drain_result_linger", 30.0))
+	_broadcast_room()
+
+
+func on_undrain(_t: float) -> void:
+	if state == "closed":
+		return
+	draining = false
+	drain_close_at = -1.0
+	_broadcast_room()
+
+
+func is_active_match() -> bool:
+	return state == "playing" or state == "countdown"
+
+
 # ---------------------------------------------------------------- 对局流程
 
 func _start_countdown(now: float) -> void:
-	# 主种子与每方抽牌种子都是独立的 63 位 CSPRNG 正整数，只在服务端内存中，不进快照 / 事件 / 日志
-	runner.prepare(Secure.random_seed(), {"player": Secure.random_seed(), "opponent": Secure.random_seed()})
+	# 主种子与每席位抽牌种子都是独立的 63 位 CSPRNG 正整数，只在服务端内存中，不进快照 / 事件 / 日志
+	var draw_seeds := {}
+	for n in seat_order:
+		var s: Seat = seats[n]
+		draw_seeds[s.side] = Secure.random_seed()
+	runner.prepare(Secure.random_seed(), draw_seeds, _build_match())
 	result = {}
 	paused = false
 	pause_seat = ""
 	grace_left = 0.0
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		var s: Seat = seats[n]
 		s.rematch = false
 		s.pauses_used = 0
 		s.is_ready = true
+		s.grace_deadline = -1.0
 	countdown_left = float(config.get("countdown_seconds", 3.0))
 	_set_state("countdown", now, "start")
 	_broadcast_room()
+
+
+# 契约 1 节的 match 参数：1v1 传空（旧版构造，与 v3 完全兼容）；2v2 按席位给 side / team（roster 由工厂补）
+func _build_match() -> Dictionary:
+	if mode == "1v1":
+		return {}
+	var list: Array = []
+	for n in seat_order:
+		var s: Seat = seats[n]
+		list.append({"side": s.side, "team": s.team})
+	return {"mode": mode, "seats": list}
 
 
 func _cancel_countdown(now: float, reason: String) -> void:
@@ -567,9 +798,9 @@ func _cancel_countdown(now: float, reason: String) -> void:
 func _begin_battle(now: float) -> void:
 	_set_state("playing", now, "countdown_done")
 	_snap_acc = 0.0
-	_log_info("battle_started", {"tick_rate": runner.tick_rate(), "config_version": runner.config_version()})
+	_log_info("battle_started", {"mode": mode, "tick_rate": runner.tick_rate(), "config_version": runner.config_version()})
 	_broadcast_room()
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		var s: Seat = seats[n]
 		if s.connected:
 			_send_start(s)
@@ -577,26 +808,34 @@ func _begin_battle(now: float) -> void:
 	_flush_events()
 
 
-func _forfeit(loser_seat: String, now: float) -> void:
-	var winner_seat := _other_seat_name(loser_seat)
-	result = {"winner_side": str(SEAT_SIDES[winner_seat]), "winner_seat": winner_seat, "reason": "forfeit"}
+# 弃权：loser_team 判负（宽限到期 / 主动离开）
+func _forfeit(loser_team: String, loser_seat: String, now: float) -> void:
+	var winner_team := "B" if loser_team == "A" else "A"
+	result = {"winner_team": winner_team, "winner_side": _winner_side_for_team(winner_team), "reason": "forfeit", "forfeit_seat": loser_seat}
 	paused = false
 	pause_seat = ""
 	grace_left = 0.0
 	_finish(now)
 
 
+# 兼容字段 winner_side：1v1 为获胜席位的 side；2v2 等于 winner_team（与核心 winner 一致）
+func _winner_side_for_team(team: String) -> String:
+	if mode == "2v2" or team == "draw":
+		return team
+	for n in seat_order:
+		var s: Seat = seats[n]
+		if s.team == team:
+			return s.side
+	return ""
+
+
 func _check_battle_over(now: float) -> void:
 	if state != "playing" or not runner.is_over():
 		return
 	var w: String = runner.winner()
-	var winner_seat := ""
-	for n in SEAT_NAMES:
-		if str(SEAT_SIDES[n]) == w:
-			winner_seat = n
-	# 平局：winner_side 与 sim 一致为 "draw"，winner_seat 为 ""
-	result = {"winner_side": w, "winner_seat": winner_seat, "reason": runner.end_reason()}
-	for n in SEAT_NAMES:
+	var wt: String = runner.winner_team()
+	result = {"winner_team": wt, "winner_side": w, "reason": runner.end_reason()}
+	for n in seat_order:
 		var s: Seat = seats[n]
 		if s.connected:
 			_send_snapshot(s)
@@ -604,13 +843,16 @@ func _check_battle_over(now: float) -> void:
 
 
 func _finish(now: float) -> void:
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		var s: Seat = seats[n]
 		s.rematch = false
+		s.grace_deadline = -1.0
 		if not s.connected:
 			s.is_ready = false
+	if draining:
+		drain_close_at = now + float(config.get("drain_result_linger", 30.0))
 	_set_state("finished", now, str(result.get("reason", "")))
-	_log_info("battle_finished", {"winner_seat": result.get("winner_seat", ""), "reason": result.get("reason", ""), "tick": runner.tick()})
+	_log_info("battle_finished", {"winner_team": result.get("winner_team", ""), "reason": result.get("reason", ""), "tick": runner.tick()})
 	_broadcast_room()
 
 
@@ -622,28 +864,33 @@ func close(now: float, reason: String) -> void:
 	paused = false
 	pause_seat = ""
 	grace_left = 0.0
+	drain_close_at = -1.0
 	runner.discard()
 	_set_state("closed", now, reason)
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		var s: Seat = seats[n]
+		# 房间结束即撤销恢复票据（会话凭证保留到清除前，用于 GET 房间查看 closed 状态）
+		s.ticket_digest = PackedByteArray()
 		if s.conn != null:
 			s.conn.send({"t": "room", "room": room_state()})
-			s.conn.send({"t": "error", "code": "room_closed", "message": "Room is closed."})
+			s.conn.send({"t": "error", "code": "room_closed", "reason": reason, "message": "Room is closed."})
 			s.conn.close_with(CLOSE_NORMAL, "room_closed")
 			s.conn = null
 		s.connected = false
 
 
-# 每帧调用：倒计时、战斗推进、暂停宽限、空闲超时
+# 每帧调用：倒计时、战斗推进、暂停宽限、席位释放、空闲超时、排空关闭
 func tick(delta: float, now: float) -> void:
+	_now = now
+	var idle := float(config.get("room_idle_timeout", 600.0))
 	match state:
 		"countdown":
 			countdown_left -= delta
 			if countdown_left <= 0.0:
 				countdown_left = 0.0
-				# 倒计时结束时任一方不在线：取消开局回到 both_joined（不进入暂停），不在线一方取消准备
-				if not _both_connected():
-					for n in SEAT_NAMES:
+				# 倒计时结束时有席位不在线：取消开局回到 both_joined（不进入暂停），不在线席位取消准备
+				if not _all_connected():
+					for n in seat_order:
 						var s: Seat = seats[n]
 						if not s.connected:
 							s.is_ready = false
@@ -652,11 +899,20 @@ func tick(delta: float, now: float) -> void:
 				else:
 					_begin_battle(now)
 		"playing":
+			# 宽限到期（暂停中的席位，或暂停次数用尽的离线席位）→ 该席位所在队伍判负；多个同时到期取最早的
+			var expired: Seat = null
+			for n in seat_order:
+				var s: Seat = seats[n]
+				if s.joined and not s.connected and s.grace_deadline >= 0.0 and now >= s.grace_deadline:
+					if expired == null or s.grace_deadline < expired.grace_deadline:
+						expired = s
+			if expired != null:
+				_log_info("grace_expired", {"seat": expired.name, "team": expired.team})
+				_forfeit(expired.team, expired.name, now)
+				return
 			if paused:
-				grace_left -= delta
-				if grace_left <= 0.0:
-					_log_info("grace_expired", {"seat": pause_seat})
-					_forfeit(pause_seat, now)
+				var ps: Seat = seats[pause_seat]
+				grace_left = maxf(0.0, ps.grace_deadline - now)
 				return
 			runner.advance(delta)
 			_flush_events()
@@ -667,53 +923,44 @@ func tick(delta: float, now: float) -> void:
 			_snap_acc += delta
 			if _snap_acc >= 1.0 / hz:
 				_snap_acc = fmod(_snap_acc, 1.0 / hz)
-				for n in SEAT_NAMES:
+				for n in seat_order:
 					var s: Seat = seats[n]
 					if s.connected:
 						_send_snapshot(s)
-		"waiting_for_guest":
-			if _seat_never_connected("host", now):
-				close(now, "host_never_connected")
-			elif now - state_since > float(config.get("room_idle_timeout", 600.0)):
-				close(now, "idle_timeout")
-		"both_joined":
-			if _seat_never_connected("host", now):
-				close(now, "host_never_connected")
-			elif _seat_never_connected("guest", now):
-				_release_guest(now, "guest_never_connected")
-			elif now - last_activity > float(config.get("room_idle_timeout", 600.0)):
+		"waiting_for_guest", "both_joined":
+			if _release_offline_seats(now):
+				return
+			if now - last_activity > idle:
 				close(now, "idle_timeout")
 		"finished":
-			if now - last_activity > float(config.get("room_idle_timeout", 600.0)):
+			if draining and drain_close_at >= 0.0 and now >= drain_close_at:
+				close(now, "server_update")
+			elif now - last_activity > idle:
 				close(now, "idle_timeout")
 
 
-# 席位占据后 seat_connect_timeout 秒内从未连上 WS（如加入响应丢失的“幽灵 guest”、建房后不进房的 host）
-func _seat_never_connected(seat_name: String, now: float) -> bool:
-	var s: Seat = seats[seat_name]
-	return s.joined and not s.ever_connected and now - s.joined_at > float(config.get("seat_connect_timeout", 60.0))
-
-
-# 释放 guest 席位：凭证作废，房间回到 waiting_for_guest，同一邀请可再次加入
-func _release_guest(now: float, reason: String) -> void:
-	var guest: Seat = seats["guest"]
-	_log_info("seat_released", {"seat": "guest", "reason": reason})
-	_close_conn(guest.conn, CLOSE_NORMAL, "seat_released")
-	guest.reset_session()
-	var host: Seat = seats["host"]
-	host.is_ready = false
-	runner.discard()
-	countdown_left = 0.0
-	_set_state("waiting_for_guest", now, reason)
-	_broadcast_room()
-
-
-func _both_connected() -> bool:
-	for n in SEAT_NAMES:
+# 等待室中 seat_connect_timeout 秒内不在线（从未连上，或断线后未回来）的席位：
+# 房主 → 房间关闭；其他席位 → 释放（凭证与票据作废、回到 waiting_for_guest、同一邀请可再加入）。
+# 返回 true 表示房间已关闭。
+func _release_offline_seats(now: float) -> bool:
+	var timeout := float(config.get("seat_connect_timeout", 60.0))
+	for n in seat_order:
 		var s: Seat = seats[n]
-		if not (s.joined and s.connected):
-			return false
-	return true
+		if not s.joined or s.connected or now - s.offline_since <= timeout:
+			continue
+		if s.is_host:
+			close(now, "host_never_connected" if not s.ever_connected else "host_left")
+			return true
+		_release_seat(s, now, "guest_never_connected" if not s.ever_connected else "seat_disconnected")
+	return false
+
+
+func _release_seat(seat: Seat, now: float, reason: String) -> void:
+	_log_info("seat_released", {"seat": seat.name, "reason": reason})
+	_close_conn(seat.conn, CLOSE_NORMAL, "seat_released")
+	seat.reset_session()
+	_vacate_pre_game(now, reason)
+	_broadcast_room()
 
 
 # ---------------------------------------------------------------- 发送
@@ -722,7 +969,7 @@ func _flush_events() -> void:
 	var raw: Array = runner.drain()
 	if raw.is_empty():
 		return
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		var s: Seat = seats[n]
 		if not s.connected:
 			continue
@@ -733,7 +980,7 @@ func _flush_events() -> void:
 
 
 func _send_start(seat: Seat) -> void:
-	_send(seat.name, {"t": "start", "seed_hidden": true, "config_version": runner.config_version(), "tick_rate": runner.tick_rate()})
+	_send(seat.name, {"t": "start", "seed_hidden": true, "config_version": runner.config_version(), "tick_rate": runner.tick_rate(), "mode": mode})
 
 
 func _send_snapshot(seat: Seat) -> void:
@@ -742,7 +989,7 @@ func _send_snapshot(seat: Seat) -> void:
 
 func _broadcast_room() -> void:
 	var rs := room_state()
-	for n in SEAT_NAMES:
+	for n in seat_order:
 		_send(n, {"t": "room", "room": rs})
 
 
@@ -750,10 +997,6 @@ func _send(seat_name: String, msg: Dictionary) -> void:
 	var seat: Seat = seats[seat_name]
 	if seat.conn != null:
 		seat.conn.send(msg)
-
-
-func _other_seat_name(seat_name: String) -> String:
-	return "guest" if seat_name == "host" else "host"
 
 
 func _set_state(new_state: String, now: float, reason: String) -> void:

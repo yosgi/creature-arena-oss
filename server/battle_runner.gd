@@ -2,9 +2,7 @@ extends RefCounted
 
 # 单个房间的战斗驱动：持有本局 sim（鸭子类型，生产为 BattleSim，测试为桩），
 # 负责按真实时间推进、按席位过滤事件、生成快照、校验并执行出牌。
-# 只调用 battle_contract.md 中的公开接口。
-
-const SIDES: Array[String] = ["player", "opponent"]
+# 只调用 battle_contract.md 与 progression_2v2_contract.md 第 1 节中的公开接口。
 # 私有事件：card 字段只给本方
 const PRIVATE_CARD_EVENTS: Array[String] = ["card_drawn", "signature_ready"]
 # 只发给出牌方的事件
@@ -14,9 +12,10 @@ const PRIVATE_RECYCLE_FIELDS: Array[String] = ["card_id", "def_id", "reason"]   
 # 单次 advance 的最大真实时间（服务器卡顿后不一次性追太多；sim 自身也限制追帧步数）
 const MAX_ADVANCE := 0.5
 
-var sim_factory: Callable   # func(rng_seed: int, draw_seeds: Dictionary) -> sim
+var sim_factory: Callable   # func(rng_seed: int, draw_seeds: Dictionary, match: Dictionary) -> sim
 var sim = null
 var rng_seed: int = 0
+var sides: Array[String] = []   # 本局全部席位 side（1v1：player / opponent；2v2：a1 / b1 / a2 / b2）
 var _pending_events: Array = []
 
 
@@ -28,13 +27,20 @@ func has_sim() -> bool:
 	return sim != null
 
 
-# 新建一局（倒计时开始 / 重赛时调用）。双人模式两侧战术 AI 都关闭。
-# draw_seeds：{side: int}，每方独立的抽牌种子（BattleSim 第三个构造参数）。种子只留在内存中。
-func prepare(p_seed: int, draw_seeds: Dictionary = {}) -> void:
+# 新建一局（倒计时开始 / 重赛时调用）。房间对战中所有席位的战术 AI 都关闭（只由玩家出牌）。
+# draw_seeds：{side: int}，每席位独立的抽牌种子（BattleSim 第三个构造参数），其键即本局全部席位。种子只留在内存中。
+# match：契约 1 节的 match 参数；空字典 = 旧版 1v1。
+func prepare(p_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}) -> void:
 	rng_seed = p_seed
-	sim = sim_factory.call(p_seed, draw_seeds)
-	sim.set_tactics_enabled("player", false)
-	sim.set_tactics_enabled("opponent", false)
+	sim = sim_factory.call(p_seed, draw_seeds, match)
+	sides = []
+	for side in draw_seeds:
+		sides.append(str(side))
+	for side in sides:
+		if sim.has_method("set_tactics"):
+			sim.set_tactics(side, false)
+		else:
+			sim.set_tactics_enabled(side, false)
 	# 构造期间产生的事件（battle_started、开局抽牌）留到开战时发出
 	_pending_events = sim.drain_events()
 
@@ -93,6 +99,21 @@ func winner() -> String:
 	return "" if sim == null else str(sim.get("winner"))
 
 
+# 获胜队伍 "A" | "B" | "draw"：优先读核心的 winner_team；旧核心（1v1、无该字段）按 player=A / opponent=B 推出
+func winner_team() -> String:
+	if sim == null:
+		return ""
+	var wt: Variant = sim.get("winner_team")
+	if wt is String and not str(wt).is_empty():
+		return str(wt)
+	var w := winner()
+	if w == "draw" or w == "A" or w == "B":
+		return w
+	if sim.has_method("team_of"):
+		return str(sim.team_of(w))
+	return "A" if w == "player" else ("B" if w == "opponent" else "")
+
+
 func end_reason() -> String:
 	return "" if sim == null else str(sim.get("end_reason"))
 
@@ -117,8 +138,8 @@ func try_play(side: String, card_id: String, target: Dictionary) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
-# 按观察方过滤事件：对方的 card_drawn / signature_ready 删 card；card_recycled 删 card_id / def_id / reason；
-# card_rejected 只给出牌方。
+# 按观察席位过滤事件：其他席位（含 2v2 队友）的 card_drawn / signature_ready 删 card；
+# card_recycled 删 card_id / def_id / reason；card_rejected 只给出牌方。
 # 返回深拷贝，不修改原事件。
 static func filter_events(events: Array, viewer_side: String) -> Array:
 	var out: Array = []

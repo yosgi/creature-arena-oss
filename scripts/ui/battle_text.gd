@@ -80,6 +80,18 @@ static func unit_ref(u, cfg: Dictionary) -> Dictionary:
 	return creature_ref(str(u.creature_id), stage, cfg)
 
 
+# 单位的下一进化形态名（已满级时为当前形态）；stage_override > 0 时直接用该阶段
+static func next_form_ref(u, cfg: Dictionary, stage_override: int = 0) -> Dictionary:
+	if u == null:
+		return content_ref("", "---")
+	var stage_v = u.get("evolution_stage")
+	var max_v = u.get("max_evolution_stage")
+	var stage: int = int(stage_v) if stage_v != null else 1
+	var mx: int = int(max_v) if max_v != null else stage
+	var nxt: int = stage_override if stage_override > 0 else mini(stage + 1, maxi(stage, mx))
+	return creature_ref(str(u.creature_id), nxt, cfg)
+
+
 static func move_ref(move_id: String, cfg: Dictionary) -> Dictionary:
 	var m: Dictionary = (cfg.get("moves", {}) as Dictionary).get(move_id, {})
 	return content_ref("move.%s" % move_id, str(m.get("display_name", _pretty(move_id))).capitalize())
@@ -114,3 +126,59 @@ static func reject_ref(reason: String) -> Dictionary:
 	if not Loc.has_key(key) and Loc.has_key("reject.unknown"):
 		key = "reject.unknown"
 	return content_ref(key, _pretty(reason))
+
+
+# 卡面短名称（battle.card.short.<def_id>，卡面放得下的 1 个词）；没有短名时退回 card.<def_id>
+static func card_short_ref(def_id: String, cfg: Dictionary) -> Dictionary:
+	var key := "battle.card.short.%s" % def_id
+	if Loc.has_key(key):
+		return loc_ref(key)
+	return card_ref(def_id, cfg)
+
+
+# ---------------------------------------------------------------- "→" 字形回退
+# 文案里的进化箭头"→"（U+2192）。当前字体子集缺该字形时用等宽的全角空格占位排版，再在占位处画矢量箭头，
+# 宽度测量、换行、省略号都按占位字符计算；字体加入该字形后自动改用字形。
+
+const ARROW := "→"
+const ARROW_SUB := "　"
+
+
+static func arrow_fallback(font: Font) -> bool:
+	return font != null and not font.has_char(0x2192)
+
+
+# 排版用字符串（缺字形时 → 换成占位）
+static func shown(font: Font, text: String) -> String:
+	if text.contains(ARROW) and arrow_fallback(font):
+		return text.replace(ARROW, ARROW_SUB)
+	return text
+
+
+# 画 shown() 处理过的字符串；arrows = true 时在每个占位处补画箭头（只有调用方确认做过替换时才传 true）
+static func draw_text(ci: CanvasItem, font: Font, pos: Vector2, text: String, px: int, color: Color, arrows: bool = false,
+		outline_px: int = 0, outline_color: Color = Color(0, 0, 0, 0)) -> void:
+	if outline_px > 0:
+		ci.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, outline_px, outline_color)
+	ci.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	if not arrows:
+		return
+	var idx := text.find(ARROW_SUB)
+	while idx >= 0:
+		var x0: float = font.get_string_size(text.substr(0, idx), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var w: float = font.get_string_size(ARROW_SUB, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var c := Vector2(pos.x + x0 + w * 0.5, pos.y - float(px) * 0.33)
+		if outline_px > 0:
+			draw_arrow(ci, c, w * 0.78, float(px), outline_color, float(outline_px))
+		draw_arrow(ci, c, w * 0.78, float(px), color, 0.0)
+		idx = text.find(ARROW_SUB, idx + 1)
+
+
+# 矢量右箭头：中心 c、总宽 w、按字号 px 定粗细；grow > 0 时画加粗的描边版本
+static func draw_arrow(ci: CanvasItem, c: Vector2, w: float, px: float, color: Color, grow: float = 0.0) -> void:
+	var t: float = maxf(1.5, px * 0.11) + grow
+	var head: float = px * 0.3 + grow * 0.5
+	var x0: float = c.x - w * 0.5
+	var x1: float = c.x + w * 0.5
+	ci.draw_line(Vector2(x0, c.y), Vector2(x1 - head * 0.6, c.y), color, t)
+	ci.draw_colored_polygon(PackedVector2Array([Vector2(x1 + grow * 0.4, c.y), Vector2(x1 - head, c.y - head * 0.8), Vector2(x1 - head, c.y + head * 0.8)]), color)

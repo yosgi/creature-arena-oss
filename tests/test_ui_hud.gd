@@ -7,13 +7,18 @@ extends SceneTree
 #   非法落点 / 拖回手牌区；轻点出说明；opponent 视角；触摸 + 模拟鼠标不重复出牌；被拒；自动绝招卡状态；回收动画；
 #   全部 v3 事件文案（对手伙伴 / 进化 / 自动绝招醒目）；结算覆盖层；状态横幅；战场穿透；
 #   ui_sound 与 settings_requested 信号；切换语言后文字变化但手牌 / HP / 拖拽状态不变；
-#   360×640 两种语言下文字 ≥ 10 物理像素且不溢出；代码中用到的 battle.* key 在 battle.json 两种语言中都存在；全程零 error/warning。
+#   360×640 两种语言下文字 ≥ 10 物理像素且不溢出；代码中用到的 battle.* key 在 battle.json 两种语言中都存在；
+#   P0 卡面：每种牌两种语言下都有短名称、一句效果、费用与目标头像（360×640 不缩到下限以下、不截断）；目标名字：
+#   换人两个后备 / 只剩一个 / 没有后备（目标条、拖拽提示"换上：名字"、画面标签）、伙伴"召唤：名字"、进化"当前 → 下一形态"、
+#   绝招"所属宝可梦：招式"、详情气泡列出名字；2v2：A / B 队观察者的视角与 4 张状态卡（360×640 不溢出、不压战场）、
+#   拖牌不能落在队友单位 / 队友状态卡（写明原因）、每队一只伙伴、队友事件文案、按 winner_team 的结算与队伍结果；全程零 error/warning。
 
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const MockSim := preload("res://tests/ui_mock_sim.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const TeamView := preload("res://scripts/ui/team_view.gd")
 
 
 class CaptureLogger extends Logger:
@@ -76,6 +81,18 @@ func _run() -> void:
 	await _test_locale_switch()
 	await _test_font_floor("en")
 	await _test_font_floor("zh_CN")
+	await _test_card_faces("en")
+	await _test_card_faces("zh_CN")
+	await _test_swap_target_names("en")
+	await _test_swap_target_names("zh_CN")
+	await _test_evolve_partner_signature_names("en")
+	await _test_evolve_partner_signature_names("zh_CN")
+	await _test_2v2_layout("a1", "en")
+	await _test_2v2_layout("b2", "zh_CN")
+	await _test_2v2_layout("a2", "zh_CN")
+	await _test_2v2_flip()
+	await _test_2v2_own_targets_only()
+	_test_2v2_feed_and_result()
 	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
@@ -109,7 +126,7 @@ func _mname(move_id: String) -> Dictionary:
 
 # ---------------------------------------------------------------- 场景搭建
 
-func _setup_scene(sz: Vector2i, viewer: String) -> void:
+func _setup_scene(sz: Vector2i, viewer: String, p_match: Dictionary = {}) -> void:
 	vp = SubViewport.new()
 	vp.size = sz
 	vp.gui_disable_input = false
@@ -126,7 +143,7 @@ func _setup_scene(sz: Vector2i, viewer: String) -> void:
 	hud.layout_changed.connect(func(r: Rect2) -> void: _layouts.append(r))
 	vp.add_child(hud)
 	await process_frame
-	sim = MockSim.new()
+	sim = MockSim.new(1, 0.0, {}, p_match)
 	sim.drain_events()
 	view.setup(sim, null)
 	view.set_viewer_side(viewer)
@@ -290,7 +307,7 @@ func _test_battle_keys() -> void:
 		_check(p_en == p_zh, "placeholders match for %s: %s vs %s" % [k, p_en, p_zh])
 	for k in zh:
 		_check(en.has(k), "en has %s" % k)
-	# 字体覆盖：两种语言的全部字符都有字形（无方块）
+	# 字体覆盖：两种语言的全部字符都有字形（无方块）。"→" 在字体缺字形时由 BattleText.draw_text 画矢量箭头（占位字符须有字形）
 	var font: Font = Loc.font()
 	var missing := ""
 	for loc_table: Dictionary in [en, zh]:
@@ -298,14 +315,19 @@ func _test_battle_keys() -> void:
 			var text: String = str(loc_table[k])
 			for i in text.length():
 				var ch := text.unicode_at(i)
+				if ch == 0x2192 and BattleText.arrow_fallback(font):
+					continue
 				if ch > 32 and not font.has_char(ch) and not missing.contains(String.chr(ch)):
 					missing += String.chr(ch)
 	_check(missing == "", "font has glyphs for all battle.json text (missing: %s)" % missing)
+	_check(font.has_char(BattleText.ARROW_SUB.unicode_at(0)), "arrow placeholder glyph present")
+	if BattleText.arrow_fallback(font):
+		print("test_ui_hud: note - font subset lacks U+2192, arrows drawn as vectors")
 	# 代码中出现的 battle.* 字面 key + 动态拼接的 key 族
 	var used: Dictionary = {}
 	var re_key := RegEx.new()
 	re_key.compile("\"(battle\\.[a-z0-9_.]+)\"")
-	var files: Array[String] = ["res://scripts/ui/battle_hud.gd", "res://scripts/ui/battle_text.gd"]
+	var files: Array[String] = ["res://scripts/ui/battle_hud.gd", "res://scripts/ui/battle_text.gd", "res://scripts/ui/team_view.gd"]
 	for f in DirAccess.get_files_at("res://scripts/view"):
 		if f.ends_with(".gd"):
 			files.append("res://scripts/view/" + f)
@@ -320,6 +342,12 @@ func _test_battle_keys() -> void:
 	used["battle.short.unavailable"] = "REASONS"
 	for t in ["victory", "defeat", "draw"]:
 		used["battle.result.%s" % t] = "result"
+	for t in ["win", "lose", "draw"]:
+		used["battle.result.team_%s" % t] = "team result"
+	for def_id in ["swap", "shield", "partner", "evolve", "signature"]:
+		used["battle.card.short.%s" % def_id] = "card face"
+	for kind in ["swap", "partner"]:
+		used["battle.chip.none_%s" % kind] = "empty strip"
 	for r in BattleHud.RESULT_REASONS:
 		used["battle.result.reason.%s" % r] = "result"
 	_check(used.size() > 80, "found battle.* keys in code (%d)" % used.size())
@@ -470,7 +498,8 @@ func _test_drag_each_kind() -> void:
 	cid = _give("evolve")
 	await process_frame
 	var echip: Dictionary = _chip("evolve", active_id)
-	_check(bool(echip.get("legal", false)) and str(echip.get("label", "")) == Loc.t("battle.chip.stage", {"from": 1, "to": 2}), "evolve chip shows stage 1 > 2 (got %s)" % str(echip))
+	_check(bool(echip.get("legal", false)) and str(echip.get("label", "")) == BattleText.t("battle.chip.evolve", {"from": _uname(active_id), "to": BattleText.creature_ref("squirtle", 2, _cfg())}), "evolve chip shows current -> next form (got %s)" % str(echip))
+	_check(str(echip.get("next_name", "")) == BattleText.resolve(BattleText.creature_ref("squirtle", 2, _cfg())) and int(echip.get("next_stage", 0)) == 2, "evolve chip next form name (got %s)" % str(echip))
 	_requests.clear()
 	await _drag(hud.get_card_rect(cid).get_center(), view.get_unit_screen_position(active_id), "touch")
 	_check(_requests.size() == 1 and _requests[0] == [cid, {"unit_id": active_id}], "evolve onto own active (got %s)" % str(_requests))
@@ -1068,7 +1097,7 @@ func _test_locale_switch() -> void:
 	await process_frame
 	_check(hud.is_dragging(), "still dragging after switch")
 	var hint_zh: String = str(hud.call("_drag_hint")[0])
-	_check(hint_zh == Loc.t("battle.hint.play") and hint_zh != hint_en, "drag hint switched language (%s -> %s)" % [hint_en, hint_zh])
+	_check(hint_zh == BattleText.t("battle.hint.partner_to", {"name": _uname("player_1")}) and hint_zh != hint_en, "drag hint names partner and switched language (%s -> %s)" % [hint_en, hint_zh])
 	_check(hud.get_feedback_text() == BattleText.t("battle.feed.rival_fainted", {"name": _uname("opponent_1")}) and hud.get_feedback_text() != fb_en, "feedback re-rendered in zh_CN (%s)" % hud.get_feedback_text())
 	_check(str(_chip("partner", "player_1").get("label", "")) == Loc.t("battle.chip.partner"), "chip label in zh_CN")
 	_check(int(sim.units["player_0"].hp) == hp_before, "HP unchanged by locale switch")
@@ -1164,3 +1193,407 @@ func _test_font_floor(locale: String) -> void:
 	_check(hud.take_overflow_count() == 0, tag + " overlay never overflows")
 	await _teardown()
 	Loc.set_locale("en")
+
+
+# ---------------------------------------------------------------- P0 卡面与目标名字
+
+func _take_metrics() -> void:
+	hud.take_min_font_px()
+	hud.take_overflow_count()
+	hud.take_ellipsis_count()
+	hud.take_ellipsized_texts()
+
+
+func _aim_label() -> String:
+	for lab in view.get_overlay_labels():
+		if str((lab as Dictionary)["kind"]) == "aim":
+			return str((lab as Dictionary)["text"])
+	return ""
+
+
+func _test_card_faces(locale: String) -> void:
+	Loc.set_locale(locale)
+	var tag := "card faces 360x640 %s" % locale
+	await _setup_scene(Vector2i(360, 640), "player")
+	sim.clear_hand("player")
+	sim.set_pokeballs("player", 5)
+	var ids: Dictionary = {}
+	for def_id: String in ["swap", "shield", "partner", "evolve"]:
+		ids[def_id] = _give(def_id)
+	var sig: Dictionary = sim.grant_signature("player_0")
+	_dispatch()
+	await process_frame
+	await process_frame
+	hud.call("_process", 0.5)
+	_take_metrics()
+	await process_frame
+	await process_frame
+	var cards: Dictionary = _cfg()["cards"]
+	var expect_effect := {
+		"swap": Loc.t("battle.card.effect.swap"),
+		"shield": Loc.t("battle.card.effect.shield", {"pct": roundi(float(cards["shield"]["damage_reduction"]) * 100.0), "seconds": roundi(float(cards["shield"]["duration"]))}),
+		"partner": Loc.t("battle.card.effect.partner", {"seconds": roundi(float(cards["partner"]["duration"]))}),
+		"evolve": Loc.t("battle.card.effect.evolve"),
+	}
+	var expect_targets := {"swap": ["player_1", "player_2"], "partner": ["player_1", "player_2"], "shield": ["player_0"], "evolve": ["player_0"]}
+	for def_id: String in ids:
+		var f: Dictionary = hud.get_card_face(str(ids[def_id]))
+		_check(str(f.get("name", "")) == Loc.t("battle.card.short.%s" % def_id), "%s: %s short name (%s)" % [tag, def_id, str(f)])
+		_check(str(f.get("name", "")) != str(cards[def_id].get("display_name", "")), "%s: %s not the abstract config label" % [tag, def_id])
+		_check(str(f.get("effect", "")) == str(expect_effect[def_id]), "%s: %s one-line effect (%s)" % [tag, def_id, f.get("effect", "")])
+		_check(int(f.get("cost", -1)) == int(cards[def_id]["cost"]), "%s: %s cost balls" % [tag, def_id])
+		_check(str(f.get("reason", "x")) == "", "%s: %s playable (no reason)" % [tag, def_id])
+		_check(f.get("targets", []) == expect_targets[def_id], "%s: %s target avatars %s" % [tag, def_id, str(f.get("targets", []))])
+	var sf: Dictionary = hud.get_card_face(str(sig["card_id"]))
+	var move_id: String = str(sig["move_id"])
+	var shape_key := "battle.card.effect.signature_line" if str(_cfg()["moves"][move_id].get("shape", "")) == "line" else "battle.card.effect.signature_circle"
+	_check(str(sf.get("owner", "")) == BattleText.resolve(_uname("player_0")) and str(sf.get("move", "")) == BattleText.resolve(_mname(move_id)), "%s: signature shows owner + move (%s)" % [tag, str(sf)])
+	_check(str(sf.get("effect", "")) == Loc.t(shape_key), "%s: signature effect line" % tag)
+	var hud_min: int = hud.take_min_font_px()
+	_check(hud_min >= 10 and hud_min < 9999, "%s: text >= 10px (min %d)" % [tag, hud_min])
+	_check(hud.take_overflow_count() == 0, "%s: no overflow" % tag)
+	var ell: int = hud.take_ellipsis_count()
+	_check(ell == 0, "%s: card faces need no ellipsis (%d: %s)" % [tag, ell, str(hud.take_ellipsized_texts())])
+	# 不可打：目标行换成原因（精灵球不足）
+	sim.set_pokeballs("player", 0)
+	_dispatch()
+	await process_frame
+	_check(str(hud.get_card_face(str(ids["swap"])).get("reason", "")) == Loc.t("battle.short.insufficient_pokeballs"), "%s: unplayable card shows reason" % tag)
+	await _teardown()
+	Loc.set_locale("en")
+
+
+func _test_swap_target_names(locale: String) -> void:
+	Loc.set_locale(locale)
+	var tag := "swap names %s" % locale
+	await _setup_scene(Vector2i(720, 1280), "player")
+	sim.clear_hand("player")
+	sim.set_pokeballs("player", 5)
+	var cid := _give("swap")
+	await process_frame
+	var n1 := BattleText.resolve(_uname("player_1"))
+	var n2 := BattleText.resolve(_uname("player_2"))
+	# 两个后备：目标条分别显示头像与名字；卡面不预写单一目标
+	var chips: Array = hud.get_drop_chips("swap")
+	_check(chips.size() == 2 and str(chips[0]["name"]) == n1 and str(chips[1]["name"]) == n2, "%s: two reserve chips with names (%s)" % [tag, str(chips)])
+	_check(hud.get_card_face(cid)["targets"] == ["player_1", "player_2"], "%s: card face shows both reserve avatars" % tag)
+	_check(not str(hud.get_card_face(cid)["name"]).contains(n1) and not str(hud.get_card_face(cid)["effect"]).contains(n1), "%s: card face does not pre-name one target" % tag)
+	await _tap(hud.get_card_rect(cid).get_center())
+	var tip_body := BattleText.resolve((hud.get("_tip") as Dictionary).get("body", {}))
+	_check(tip_body.contains(n1) and tip_body.contains(n2), "%s: tip lists both reserves (%s)" % [tag, tip_body])
+	await _settle()
+	var from: Vector2 = hud.get_card_rect(cid).get_center()
+	_touch(from, true)
+	var c0: Vector2 = (chips[0]["rect"] as Rect2).get_center()
+	var c1: Vector2 = (chips[1]["rect"] as Rect2).get_center()
+	_touch_move(c0, c0 - from)
+	await process_frame
+	await process_frame
+	_check(hud.get_drag_hint_text() == BattleText.t("battle.hint.swap_to", {"name": _uname("player_1")}), "%s: hover first reserve -> swap in name (%s)" % [tag, hud.get_drag_hint_text()])
+	_check(str(view.get_aim_preview().get("unit_id", "")) == "player_1", "%s: preview follows hovered reserve" % tag)
+	_check(_aim_label() == BattleText.t("battle.fx.aim_swap", {"name": _uname("player_1")}), "%s: field label names first reserve (%s)" % [tag, _aim_label()])
+	_touch_move(c1, c1 - c0)
+	await process_frame
+	await process_frame
+	_check(hud.get_drag_hint_text() == BattleText.t("battle.hint.swap_to", {"name": _uname("player_2")}), "%s: hover second reserve -> its name (%s)" % [tag, hud.get_drag_hint_text()])
+	_check(_aim_label() == BattleText.t("battle.fx.aim_swap", {"name": _uname("player_2")}), "%s: field label names second reserve (%s)" % [tag, _aim_label()])
+	_touch(c1, false)
+	await process_frame
+	_check(_requests.size() == 1 and _requests[0] == [cid, {"unit_id": "player_2"}], "%s: release on second reserve (got %s)" % [tag, str(_requests)])
+	# 只剩一个后备
+	sim.settle()
+	_requests.clear()
+	sim.units["player_0"].hp = 0
+	sim.units["player_0"].state = "fainted"
+	cid = _give("swap")
+	await process_frame
+	chips = hud.get_drop_chips("swap")
+	_check(chips.size() == 1 and str(chips[0]["unit_id"]) == "player_1" and str(chips[0]["name"]) == n1, "%s: one reserve left -> one chip (%s)" % [tag, str(chips)])
+	_check(hud.get_card_face(cid)["targets"] == ["player_1"], "%s: card face shows the only reserve" % tag)
+	await _settle()
+	from = hud.get_card_rect(cid).get_center()
+	_touch(from, true)
+	c0 = (chips[0]["rect"] as Rect2).get_center()
+	_touch_move(c0, c0 - from)
+	await process_frame
+	_check(hud.get_drag_hint_text() == BattleText.t("battle.hint.swap_to", {"name": _uname("player_1")}), "%s: only reserve named (%s)" % [tag, hud.get_drag_hint_text()])
+	_touch_move(from, from - c0)
+	_touch(from, false)
+	await process_frame
+	_check(_requests.is_empty(), "%s: dragged back -> cancelled" % tag)
+	# 没有后备：卡面写原因，拖动时目标条位置说明
+	sim.units["player_1"].hp = 0
+	sim.units["player_1"].state = "fainted"
+	await process_frame
+	var st: Dictionary = hud.get_card_state(cid)
+	_check(str(st.get("reason", "")) == "no_bench" and str(hud.get_card_face(cid).get("reason", "")) == Loc.t("battle.short.no_bench"), "%s: no reserve reason on card (%s)" % [tag, str(st)])
+	_check(hud.get_drop_chips("swap").is_empty() and (hud.get_card_face(cid)["targets"] as Array).is_empty(), "%s: no chips / avatars without reserves" % tag)
+	await _settle()
+	var field_pt: Vector2 = view.get_arena_screen_rect().get_center()
+	_touch(from, true)
+	_touch_move(field_pt, field_pt - from)
+	await process_frame
+	await process_frame
+	_check(hud.get_drag_hint_text() == BattleText.t("battle.hint.blocked", {"reason": BattleText.loc_ref("battle.chip.none_swap")}), "%s: drag explains no reserve (%s)" % [tag, hud.get_drag_hint_text()])
+	_touch(field_pt, false)
+	await process_frame
+	_check(_requests.is_empty(), "%s: no reserve -> no request" % tag)
+	await _teardown()
+	Loc.set_locale("en")
+
+
+func _test_evolve_partner_signature_names(locale: String) -> void:
+	Loc.set_locale(locale)
+	var tag := "names %s" % locale
+	await _setup_scene(Vector2i(720, 1280), "player")
+	sim.clear_hand("player")
+	sim.set_pokeballs("player", 5)
+	# 进化：当前主战 → 下一形态
+	var cid := _give("evolve")
+	await process_frame
+	var next_ref := BattleText.creature_ref("pikachu", 2, _cfg())
+	var chips: Array = hud.get_drop_chips("evolve")
+	_check(chips.size() == 1 and str(chips[0]["next_name"]) == BattleText.resolve(next_ref) and int(chips[0]["next_stage"]) == 2, "%s: evolve chip next form (%s)" % [tag, str(chips)])
+	var evo_text := BattleText.t("battle.chip.evolve", {"from": _uname("player_0"), "to": next_ref})
+	_check(str(chips[0]["label"]) == evo_text and evo_text.contains(BattleText.ARROW) and evo_text.contains(BattleText.resolve(_uname("player_0"))) and evo_text.contains(BattleText.resolve(next_ref)), "%s: evolve label 'current -> next' (%s)" % [tag, chips[0]["label"]])
+	if locale == "zh_CN":
+		_check(evo_text == "皮卡丘 → 雷丘", "zh evolve label reads 皮卡丘 → 雷丘 (%s)" % evo_text)
+	await _tap(hud.get_card_rect(cid).get_center())
+	var tip_body := BattleText.resolve((hud.get("_tip") as Dictionary).get("body", {}))
+	_check(tip_body.contains(BattleText.resolve(next_ref)), "%s: evolve tip names next form (%s)" % [tag, tip_body])
+	await _settle()
+	var from: Vector2 = hud.get_card_rect(cid).get_center()
+	var c0: Vector2 = (chips[0]["rect"] as Rect2).get_center()
+	_touch(from, true)
+	_touch_move(c0, c0 - from)
+	await process_frame
+	await process_frame
+	_check(hud.get_drag_hint_text() == BattleText.t("battle.hint.evolve_to", {"from": _uname("player_0"), "to": next_ref}), "%s: evolve drag hint (%s)" % [tag, hud.get_drag_hint_text()])
+	_check(_aim_label() == BattleText.t("battle.fx.aim_evolve", {"from": _uname("player_0"), "to": next_ref}), "%s: evolve field label (%s)" % [tag, _aim_label()])
+	_touch(c0, false)
+	await process_frame
+	_check(_requests.size() == 1 and _requests[0] == [cid, {"unit_id": "player_0"}], "%s: evolve request" % tag)
+	# 伙伴：召唤：名字
+	sim.settle()
+	_requests.clear()
+	sim.set_pokeballs("player", 5)
+	cid = _give("partner")
+	await process_frame
+	chips = hud.get_drop_chips("partner")
+	await _settle()
+	from = hud.get_card_rect(cid).get_center()
+	c0 = (chips[0]["rect"] as Rect2).get_center()
+	_touch(from, true)
+	_touch_move(c0, c0 - from)
+	await process_frame
+	await process_frame
+	var pu: String = str(chips[0]["unit_id"])
+	_check(hud.get_drag_hint_text() == BattleText.t("battle.hint.partner_to", {"name": _uname(pu)}), "%s: partner drag hint names target (%s)" % [tag, hud.get_drag_hint_text()])
+	_check(_aim_label() == BattleText.t("battle.fx.aim_partner", {"name": _uname(pu)}), "%s: partner field label (%s)" % [tag, _aim_label()])
+	_touch(c0, false)
+	await process_frame
+	_check(_requests.size() == 1 and _requests[0] == [cid, {"unit_id": pu}], "%s: partner request" % tag)
+	# 绝招：所属宝可梦 + 招式
+	sim.settle()
+	_requests.clear()
+	sim.set_pokeballs("player", 5)
+	var sig: Dictionary = sim.grant_signature(str(sim.active["player"]))
+	_dispatch()
+	await process_frame
+	var owner: String = str(sig["unit_id"])
+	var mv: String = str(sig["move_id"])
+	await _settle()
+	from = hud.get_card_rect(str(sig["card_id"])).get_center()
+	var pt: Vector2 = view.world_to_screen(sim.units["opponent_0"].position)
+	_touch(from, true)
+	_touch_move(pt, pt - from)
+	await process_frame
+	await process_frame
+	_check(hud.get_drag_hint_text() == BattleText.t("battle.hint.sig_release", {"name": _uname(owner), "move": _mname(mv)}), "%s: signature hint names owner + move (%s)" % [tag, hud.get_drag_hint_text()])
+	_check(_aim_label() == BattleText.t("battle.fx.aim_signature", {"name": _uname(owner), "move": _mname(mv)}), "%s: signature field label (%s)" % [tag, _aim_label()])
+	_touch(pt, false)
+	await process_frame
+	_check(_requests.size() == 1 and str(_requests[0][0]) == str(sig["card_id"]), "%s: signature request" % tag)
+	await _teardown()
+	Loc.set_locale("en")
+
+
+# ---------------------------------------------------------------- 2v2
+
+func _test_2v2_layout(viewer: String, locale: String) -> void:
+	Loc.set_locale(locale)
+	var tag := "2v2 %s %s 360x640" % [viewer, locale]
+	await _setup_scene(Vector2i(360, 640), viewer, MockSim.default_match_2v2())
+	_check(is_equal_approx(hud.get_field_rect().position.y, 103.0), tag + ": field top unchanged (top panel does not grow)")
+	var mate: String = str(sim.teammates(viewer)[0])
+	var foes: Array = sim.enemy_sides(viewer)
+	sim.summon_partner(mate, str(sim.teams[mate][1]))
+	sim.summon_partner(str(foes[0]), str(sim.teams[foes[0]][2]))
+	sim.evolve_unit(str(sim.active[foes[1]]))
+	sim.evolve_unit(str(sim.active[viewer]))
+	sim.apply_status(str(sim.active[viewer]), "burn", 5.0)
+	sim.units[str(sim.active[mate])].hp = 40
+	_dispatch()
+	await process_frame
+	hud.call("_process", 0.5)
+	_take_metrics()
+	await process_frame
+	await process_frame
+	var field_top: float = hud.get_field_rect().position.y
+	var rects: Dictionary = {}
+	for which: String in ["you", "mate", "foe1", "foe2"]:
+		var r: Rect2 = hud.get_status_card_rect(which)
+		rects[which] = r
+		_check(r.size.x > 100.0 and r.size.y >= 30.0, "%s: %s card size %s" % [tag, which, r])
+		_check(r.position.x >= 0.0 and r.end.x <= 360.0 and r.position.y >= 0.0 and r.end.y <= field_top - 20.0, "%s: %s card inside top panel %s" % [tag, which, r])
+	for a: String in rects:
+		for b: String in rects:
+			if a < b:
+				_check(not (rects[a] as Rect2).intersects(rects[b]), "%s: %s / %s cards do not overlap" % [tag, a, b])
+	_check(rects["you"] == hud.get_player_card_rect(viewer) and rects["mate"] == hud.get_player_card_rect(mate), tag + ": you / mate cards map to seats")
+	_check(rects["foe1"] == hud.get_player_card_rect(str(foes[0])) and rects["foe2"] == hud.get_player_card_rect(str(foes[1])), tag + ": foe cards map to enemy seats")
+	_check((rects["you"] as Rect2).end.x <= 180.0 and (rects["foe1"] as Rect2).position.x >= 180.0, tag + ": own team left, enemies right")
+	for side: String in sim.sides:
+		var card: Rect2 = hud.get_player_card_rect(side)
+		for uid in sim.teams[side]:
+			_check(card.has_point(hud.get_team_dot_center(str(uid))), "%s: %s dot inside its card" % [tag, uid])
+	var hud_min: int = hud.take_min_font_px()
+	_check(hud_min >= 10 and hud_min < 9999, "%s: text >= 10px (min %d)" % [tag, hud_min])
+	_check(hud.take_overflow_count() == 0, tag + ": no overflow")
+	var ell: int = hud.take_ellipsis_count()
+	_check(ell == 0, "%s: no ellipsis (%d: %s)" % [tag, ell, str(hud.take_ellipsized_texts())])
+	await _teardown()
+	Loc.set_locale("en")
+
+
+func _test_2v2_flip() -> void:
+	for viewer: String in ["a1", "b1"]:
+		var tag := "2v2 flip %s" % viewer
+		await _setup_scene(Vector2i(720, 1280), viewer, MockSim.default_match_2v2())
+		_check(view.is_flipped() == viewer.begins_with("b"), tag + ": flipped iff B team")
+		var ar: Rect2 = view.get_arena_screen_rect()
+		for side: String in sim.sides:
+			var y: float = view.get_unit_screen_position(str(sim.active[side])).y
+			var mine: bool = sim.team_of(side) == sim.team_of(viewer)
+			_check((y > ar.get_center().y) == mine, "%s: %s in %s half" % [tag, side, "lower" if mine else "upper"])
+		sim.clear_hand(viewer)
+		sim.set_pokeballs(viewer, 5)
+		var sig: Dictionary = sim.grant_signature(str(sim.active[viewer]))
+		_dispatch()
+		await process_frame
+		var sp := ar.position + ar.size * Vector2(0.25, 0.2)
+		await _drag(hud.get_card_rect(str(sig["card_id"])).get_center(), sp, "touch")
+		_check(_requests.size() == 1, tag + ": signature emits once")
+		if _requests.size() == 1:
+			var pt: Vector2 = (_requests[0][1] as Dictionary).get("point", Vector2(-1, -1))
+			_check(pt.distance_to(view.screen_to_world(sp)) < 0.01, tag + ": aim point uses flipped mapping")
+			_check((pt.y < 288.0) == (viewer == "a1"), "%s: upper screen = enemy side of the world (%s)" % [tag, pt])
+		await _teardown()
+
+
+func _test_2v2_own_targets_only() -> void:
+	var tag := "2v2 targets"
+	await _setup_scene(Vector2i(720, 1280), "a1", MockSim.default_match_2v2())
+	sim.clear_hand("a1")
+	sim.set_pokeballs("a1", 5)
+	var cid := _give("shield")
+	await process_frame
+	var mate_uid: String = str(sim.active["a2"])
+	var mate_pos: Vector2 = view.get_unit_screen_position(mate_uid)
+	var own_pos: Vector2 = view.get_unit_screen_position(str(sim.active["a1"]))
+	_check(mate_pos.distance_to(own_pos) > 150.0, tag + ": own and mate units apart on screen")
+	# 悬停在队友单位上：不可落，写原因，画面标红
+	await _settle()
+	var from: Vector2 = hud.get_card_rect(cid).get_center()
+	_touch(from, true)
+	_touch_move(mate_pos, mate_pos - from)
+	await process_frame
+	await process_frame
+	var blocked_text := BattleText.t("battle.hint.blocked", {"reason": BattleText.loc_ref("battle.hint.not_yours")})
+	_check(hud.get_drag_hint_text() == blocked_text, "%s: hovering mate unit explains (%s)" % [tag, hud.get_drag_hint_text()])
+	var pv: Dictionary = view.get_aim_preview()
+	_check(str(pv.get("kind", "")) == "blocked" and str(pv.get("unit_id", "")) == mate_uid and not bool(pv.get("valid", true)), "%s: mate unit marked invalid on field (%s)" % [tag, str(pv)])
+	_check(_aim_label() == Loc.t("battle.hint.not_yours"), "%s: field label gives the reason (%s)" % [tag, _aim_label()])
+	_sounds.clear()
+	_touch(mate_pos, false)
+	await process_frame
+	_check(_requests.is_empty(), tag + ": drop on mate unit emits nothing")
+	_check(hud.get_feedback_text() == blocked_text and _sounds.has("card_reject"), "%s: blocked feedback + sound (%s %s)" % [tag, hud.get_feedback_text(), str(_sounds)])
+	# 队友状态卡
+	await _drag(hud.get_card_rect(cid).get_center(), hud.get_status_card_rect("mate").get_center(), "mouse")
+	_check(_requests.is_empty(), tag + ": drop on mate status card emits nothing")
+	# 进化牌同样不能落到队友
+	var ecid := _give("evolve")
+	await process_frame
+	await _drag(hud.get_card_rect(ecid).get_center(), view.get_unit_screen_position(mate_uid), "touch")
+	_check(_requests.is_empty(), tag + ": evolve onto mate unit emits nothing")
+	# 自己的单位照常
+	await _drag(hud.get_card_rect(cid).get_center(), own_pos, "touch")
+	_check(_requests.size() == 1 and _requests[0] == [cid, {"unit_id": str(sim.active["a1"])}], "%s: shield onto own unit (got %s)" % [tag, str(_requests)])
+	# 目标条只列自己的后备
+	var scid := _give("swap")
+	await process_frame
+	var ids: Array = hud.get_drop_chips("swap").map(func(c: Dictionary) -> String: return str(c["unit_id"]))
+	_check(ids == ["a1_1", "a1_2"], "%s: swap chips are own reserves only (%s)" % [tag, str(ids)])
+	_check(hud.get_card_face(scid)["targets"] == ["a1_1", "a1_2"], tag + ": swap face avatars are own reserves")
+	# 每队同时最多 1 只伙伴：队友已召唤 → 自己的伙伴牌所有目标不可落
+	sim.summon_partner("a2", "a2_1")
+	_dispatch()
+	var pcid := _give("partner")
+	await process_frame
+	var pchips: Array = hud.get_drop_chips("partner")
+	_check(pchips.size() == 2, tag + ": partner chips list own team")
+	for c in pchips:
+		_check(not bool((c as Dictionary)["legal"]) and str((c as Dictionary)["reason"]) == "partner_active", "%s: team partner active -> %s blocked (%s)" % [tag, c["unit_id"], c["label"]])
+	_check(str(hud.get_card_state(pcid).get("reason", "")) == "partner_active", tag + ": partner card shows partner_active")
+	await _teardown()
+
+
+func _test_2v2_feed_and_result() -> void:
+	var h: Control = BattleHud.new()
+	h.size = Vector2(720, 1280)
+	sim = MockSim.new(1, 0.0, {}, MockSim.default_match_2v2())
+	h.setup(sim, "a1")
+	var feed := func(ev: Dictionary) -> String:
+		h.set("_feedback_until", -1.0)
+		h.handle_event(ev)
+		return h.get_feedback_text()
+	_check(feed.call({"type": "partner_summoned", "side": "a2", "unit_id": "a2_1", "duration": 8.0}) == BattleText.t("battle.feed.mate_partner_in", {"name": _uname("a2_1")}), "2v2: mate partner text")
+	_check(feed.call({"type": "partner_summoned", "side": "b1", "unit_id": "b1_1", "duration": 8.0}) == BattleText.t("battle.feed.rival_partner_in", {"name": _uname("b1_1")}) and int(h.get("_feedback_priority")) == 3, "2v2: enemy partner alert")
+	_check(float((h.get("_alert_until") as Dictionary).get("b1", -1.0)) > float(h.get("_clock")), "2v2: enemy card flashes")
+	_check(feed.call({"type": "signature_telegraph", "telegraph_id": "t1", "unit_id": "a2_0", "side": "a2", "move_id": "flamethrower", "windup": 1.2}) == BattleText.t("battle.feed.mate_sig_charging", {"move": _mname("flamethrower")}), "2v2: mate telegraph is not an alert")
+	_check(feed.call({"type": "signature_telegraph", "telegraph_id": "t2", "unit_id": "b2_0", "side": "b2", "move_id": "solar_beam", "windup": 1.2}) == BattleText.t("battle.feed.rival_sig_charging", {"move": _mname("solar_beam")}), "2v2: enemy telegraph alert")
+	_check(feed.call({"type": "unit_fainted", "unit_id": "a2_0", "side": "a2"}) == BattleText.t("battle.feed.mate_fainted", {"name": _uname("a2_0")}), "2v2: mate fainted")
+	_check(feed.call({"type": "card_played", "side": "a2", "card_id": "a2_c3", "def_id": "swap", "kind": "swap", "arg": "", "unit_id": "", "target": {"unit_id": "a2_1"}, "cost": 1}) == BattleText.t("battle.feed.mate_swapped", {"name": _uname("a2_1")}), "2v2: mate swap")
+	_check(feed.call({"type": "evolved", "side": "a2", "unit_id": "a2_0", "stage": 2, "max_stage": 3, "name_key": "pokemon.charmander.stage2", "auto_signature_unlocked": false, "max_hp": 218, "hp": 200}) == BattleText.t("battle.feed.mate_evolved", {"name": BattleText.content_ref("pokemon.charmander.stage2", "Charmander")}), "2v2: mate evolved")
+	_check(feed.call({"type": "barrel_broken", "barrel_id": "b1", "position": Vector2(100, 100), "side": "a2", "reward_kind": "draw", "amount": 0.5}) == BattleText.t("battle.feed.mate_barrel"), "2v2: mate barrel")
+	# 结算：按 winner_team 与观察者队伍
+	var ended := {"type": "battle_ended", "time": 61.0, "winner": "A", "winner_team": "A", "reason": "knockout"}
+	h.set_result_actions("duo")
+	h.handle_event(ended)
+	_check(h.get_result_text() == "%s|%s" % [Loc.t("battle.result.victory"), Loc.t("battle.result.reason.knockout")], "2v2 a1: team A wins -> victory (%s)" % h.get_result_text())
+	_check(h.get_result_team_text() == BattleText.t("battle.result.team_line", {"result": BattleText.loc_ref("battle.result.team_win"), "ours": 6, "theirs": 6}), "2v2 a1: team result line (%s)" % h.get_result_team_text())
+	h.set("_rematch_voted", true)
+	_check(h.get_result_button_label("rematch") == Loc.t("battle.result.waiting_all"), "2v2: rematch vote waits for all players")
+	for viewer: String in ["a2", "b1", "b2"]:
+		h.setup(sim, viewer)
+		h.handle_event(ended)
+		var won: bool = viewer.begins_with("a")
+		_check(h.get_result_text().begins_with(Loc.t("battle.result.victory" if won else "battle.result.defeat")), "2v2 %s: %s (%s)" % [viewer, "victory" if won else "defeat", h.get_result_text()])
+		_check(h.get_result_team_text().contains(Loc.t("battle.result.team_win" if won else "battle.result.team_lose")), "2v2 %s: team result" % viewer)
+	h.setup(sim, "b2")
+	h.handle_event({"type": "battle_ended", "time": 180.0, "winner": "draw", "winner_team": "draw", "reason": "time_limit"})
+	_check(h.get_result_text().begins_with(Loc.t("battle.result.draw")) and h.get_result_team_text().contains(Loc.t("battle.result.team_draw")), "2v2: draw")
+	h.setup(sim, "b2")
+	h.handle_event({"type": "battle_ended", "time": 50.0, "winner": "B", "reason": "forfeit"})
+	_check(h.get_result_text().begins_with(Loc.t("battle.result.victory")), "2v2: winner without winner_team still read as team (%s)" % h.get_result_text())
+	# 1v1：v4 核心会多发 winner_team，结果不变；没有队伍结果行
+	var s1 = MockSim.new()
+	h.setup(s1, "opponent")
+	h.handle_event({"type": "battle_ended", "time": 50.0, "winner": "player", "winner_team": "A", "reason": "knockout"})
+	_check(h.get_result_text().begins_with(Loc.t("battle.result.defeat")) and h.get_result_team_text() == "", "1v1 opponent: defeat, no team line")
+	h.setup(s1, "player")
+	h.handle_event({"type": "battle_ended", "time": 50.0, "winner": "player", "winner_team": "A", "reason": "knockout"})
+	_check(h.get_result_text().begins_with(Loc.t("battle.result.victory")), "1v1 player: victory")
+	_check(h.get_status_card_rect("you") == Rect2(18, 12, 333, 116), "1v1: YOU card layout unchanged (%s)" % h.get_status_card_rect("you"))
+	h.free()

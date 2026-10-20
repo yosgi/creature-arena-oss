@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Web 平台桥（JavaScriptBridge）：读取地址、改写地址、sessionStorage / localStorage、浏览器语言、剪贴板、系统分享。
+# Web 平台桥（JavaScriptBridge）：读取地址、改写地址、sessionStorage / localStorage（读 / 写 / 删）、浏览器语言、剪贴板、系统分享。
 # 非 Web 平台安全降级：地址为空、存储只在内存中、浏览器语言为空、剪贴板走 DisplayServer、分享不可用。
 # 剪贴板与分享在浏览器中是异步的，结果经 copy_finished / share_finished 信号返回。
 
@@ -79,7 +79,8 @@ func session_remove(key: String) -> void:
 	JavaScriptBridge.eval("(function(k){try{sessionStorage.removeItem(k);}catch(e){}})(%s)" % JSON.stringify(key), true)
 
 
-# localStorage：跨标签页、跨刷新保留（用于语言与音量设置，不存任何凭证）
+# localStorage：跨标签页、跨刷新、关闭后重开都保留。用于语言 / 音量设置、单人存档，以及房间恢复票据
+#（creature_arena.resume，见 app_settings.gd；不存 session_token）。存储被禁用 / 配额满时写入静默失败、读取为 ""。
 func local_get(key: String) -> String:
 	if not is_web():
 		return str(_memory_local.get(key, ""))
@@ -93,11 +94,17 @@ func local_set(key: String, value: String) -> void:
 	JavaScriptBridge.eval("(function(k,v){try{localStorage.setItem(k,v);}catch(e){}})(%s,%s)" % [JSON.stringify(key), JSON.stringify(value)], true)
 
 
+# 删除 localStorage 中的键（恢复票据离开 / 失效时立即删除）
 func local_remove(key: String) -> void:
 	if not is_web():
 		_memory_local.erase(key)
 		return
 	JavaScriptBridge.eval("(function(k){try{localStorage.removeItem(k);}catch(e){}})(%s)" % JSON.stringify(key), true)
+
+
+# 某个 localStorage 键当前是否有值（测试与诊断用；不返回内容）
+func local_has(key: String) -> bool:
+	return local_get(key) != ""
 
 
 # 浏览器首选语言（navigator.languages[0] / navigator.language）；非 Web 返回 ""
