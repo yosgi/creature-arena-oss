@@ -42,13 +42,20 @@ func _initialize() -> void:
 		_check(not stage_info.is_empty(), "%s stage config" % fid)
 		if stage > 1:
 			_check(str(stage_info.get("sprite_dir", "")) == sprite_dir, "%s stage sprite" % fid)
+	var initial_sizes := {}
+	var initial_speeds := {}
 	for family: String in creatures:
 		var unit := BattleUnit.new()
 		var creature: Dictionary = config.creature(family)
 		unit.setup("test_0", "player", 0, family, creature)
+		initial_sizes[str(unit.visual_scale)] = true
+		initial_speeds[str(unit.speed)] = true
+		_check(unit.visual_scale > 0.0 and unit.radius > 0.0 and unit.speed > 0.0, "%s initial body and speed" % family)
 		_check(unit.move_ids.size() == 2, "%s two normal moves" % family)
 		for stage in range(1, unit.max_evolution_stage + 1):
 			unit.apply_stage(creature, stage)
+			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(BattleUnit.stage_entry(creature, stage).get("speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
+			_check(is_equal_approx(unit.radius, float(creature["radius"]) * unit.visual_scale / float(creature["visual_scale"])), "%s stage %d collision size" % [family, stage])
 			var stage_role: String = str(BattleUnit.stage_entry(creature, stage).get("role", creature.get("role", "")))
 			_check(unit.role == stage_role, "%s stage %d role" % [family, stage])
 			_check(unit.preferred_range > 0.0, "%s stage %d preferred range" % [family, stage])
@@ -57,6 +64,7 @@ func _initialize() -> void:
 				_check(not config.move(move_id).is_empty(), "%s stage %d move %s" % [family, stage, move_id])
 			_check(not config.move(unit.signature_move_id).is_empty(), "%s stage %d signature" % [family, stage])
 			_check(not config.move(unit.partner_skill_id).is_empty(), "%s stage %d partner skill" % [family, stage])
+	_check(initial_sizes.size() >= 20 and initial_speeds.size() >= 25, "species have varied initial sizes and movement speeds")
 	# 原作招式库合并后，蛹类的「变硬」为 canon_harden（未合并时回退到模板 roster_harden）
 	var canon_merged: bool = not config.move("canon_tackle").is_empty()
 	var harden_id: String = "canon_harden" if canon_merged else "roster_harden"

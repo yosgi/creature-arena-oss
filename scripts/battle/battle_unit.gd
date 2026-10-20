@@ -158,9 +158,10 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)))))
 	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)))))
 	speed = base_speed * float(entry.get("speed_mult", 1.0))
-	var dflt := default_scale(scale_defaults, max_evolution_stage, evolution_stage)
-	visual_scale = float(entry.get("visual_scale", dflt))
-	radius_mult = float(entry.get("radius_mult", dflt))
+	var base_visual_scale := maxf(0.1, float(creature.get("visual_scale", 1.0)))
+	var dflt := base_visual_scale * default_scale(scale_defaults, max_evolution_stage, evolution_stage)
+	visual_scale = maxf(0.1, float(entry.get("visual_scale", dflt)))
+	radius_mult = maxf(0.1, float(entry.get("radius_mult", visual_scale / base_visual_scale)))
 	radius = maxf(1.0, base_radius * radius_mult)
 	var overrides := {}
 	var partner_skill := base_partner_skill

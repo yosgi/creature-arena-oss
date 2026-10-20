@@ -422,12 +422,13 @@ func on_attack_started(move_id: String, p_target_id: String, windup: float) -> v
 		anim_rate = clampf(a.total_time / (windup_total + 0.15), 0.5, 2.0)
 
 
-func on_damaged() -> void:
-	hurt_timer = HURT_TIME
+func on_damaged(heavy: bool = false) -> void:
 	flash_timer = FLASH_TIME
-	shake_timer = SHAKE_TIME
-	if state != "fainted" and state != "attacking":
-		_set_anim("hurt", true)
+	if heavy:
+		hurt_timer = HURT_TIME
+		shake_timer = SHAKE_TIME
+		if state != "fainted" and state != "attacking":
+			_set_anim("hurt", true)
 
 
 func windup_progress() -> float:
