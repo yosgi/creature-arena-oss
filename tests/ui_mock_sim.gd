@@ -14,3 +14,17 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 	partner_ai = false
 	crit_enabled = false      # 暴击只在测试显式 force_crit_next 时出现
 	settle()
+
+
+# 调用计数（U-9 回归：HUD 每帧取手牌 / 卡牌目标的次数）
+var call_counts := {"get_hand": 0, "card_targets": 0}
+
+
+func get_hand(side: String) -> Array:
+	call_counts["get_hand"] = int(call_counts["get_hand"]) + 1
+	return super.get_hand(side)
+
+
+func card_targets(side: String, card_id: String) -> Array:
+	call_counts["card_targets"] = int(call_counts["card_targets"]) + 1
+	return super.card_targets(side, card_id)

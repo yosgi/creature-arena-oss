@@ -25,6 +25,7 @@ const MIME := {
 const NO_WEB_ROOT_PAGE := "<!doctype html><html><head><meta charset=\"utf-8\"><title>Creature Arena server</title></head><body><h1>Creature Arena server</h1><p>The room API is running, but the web build was not found. Export the Web build to the configured web_root (default build/web) and restart.</p></body></html>"
 
 var config: Dictionary = {}
+var config_hash: String = ""   # 战斗内容指纹（game_server 启动时填入；空 = 未知），/healthz 返回供部署冒烟比对
 var log = null
 var manager = null
 var clock: Callable
@@ -70,7 +71,10 @@ func handle_request(req: Dictionary) -> Dictionary:
 		if method != "GET" and method != "HEAD":
 			return error_response(405, "method_not_allowed", "Method not allowed.")
 		# draining / active_matches：部署排空脚本据此等待（active_matches = playing + countdown 房间数）
-		return _json(200, {"ok": true, "rooms": manager.live_count(), "draining": manager.draining, "active_matches": manager.active_matches()}, false)
+		var health := {"ok": true, "rooms": manager.live_count(), "draining": manager.draining, "active_matches": manager.active_matches()}
+		if config_hash != "":
+			health["config_hash"] = config_hash
+		return _json(200, health, false)
 	if path == "/api" or path.begins_with("/api/"):
 		return _handle_api(method, path, req)
 	if method != "GET" and method != "HEAD":

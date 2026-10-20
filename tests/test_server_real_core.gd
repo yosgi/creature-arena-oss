@@ -59,6 +59,16 @@ func _test_real_2v2() -> void:
 	_check(started, "real core: all four seats start and get snapshots")
 	if not started:
 		return
+	# 战斗内容指纹：start.config_hash 与 /healthz 的 config_hash 都等于服务端 BattleConfig 指纹（含招式库）
+	var local_hash: String = RealFactory._get_config().fingerprint()
+	var start_msg: Dictionary = {}
+	for m in (ws["s0"] as WsClient).inbox:
+		if str((m as Dictionary).get("t", "")) == "start":
+			start_msg = m
+			break
+	_check(local_hash.length() == 16 and str(start_msg.get("config_hash", "")) == local_hash, "real core: start carries config_hash %s (got %s)" % [local_hash, start_msg.get("config_hash", "")])
+	var health := await _http(HTTP_A, "GET", "/healthz")
+	_check(str((health["json"] as Dictionary).get("config_hash", "")) == local_hash, "real core: /healthz reports config_hash")
 	# 手牌隔离：每席位有自己的手牌，与其他席位不相交，其他席位的卡 id 不出现在自己的快照里
 	var hands := {}
 	for n in ws:

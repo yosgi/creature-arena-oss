@@ -979,7 +979,7 @@ func _begin_battle(now: float) -> void:
 		_issue_claims()
 	_set_state("playing", now, "countdown_done")
 	_snap_acc = 0.0
-	_log_info("battle_started", {"mode": mode, "tick_rate": runner.tick_rate(), "config_version": runner.config_version(), "match_seq": match_seq, "battle_id": battle_id, "stage_id": stage_id})
+	_log_info("battle_started", {"mode": mode, "tick_rate": runner.tick_rate(), "config_version": runner.config_version(), "config_hash": runner.config_hash(), "match_seq": match_seq, "battle_id": battle_id, "stage_id": stage_id})
 	_broadcast_room()
 	for n in seat_order:
 		var s: Seat = seats[n]
@@ -1247,6 +1247,9 @@ func _flush_events() -> void:
 # start：所有模式带 match_seq；coop_story 另带 stage_id、battle_id 与本席位的 claim_token（只发给本席位）
 func _send_start(seat: Seat) -> void:
 	var msg := {"t": "start", "seed_hidden": true, "config_version": runner.config_version(), "tick_rate": runner.tick_rate(), "mode": mode, "match_seq": match_seq}
+	var chash: String = runner.config_hash()
+	if chash != "":
+		msg["config_hash"] = chash
 	if is_coop():
 		msg["stage_id"] = stage_id
 		msg["battle_id"] = battle_id

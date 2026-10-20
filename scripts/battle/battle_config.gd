@@ -15,6 +15,7 @@ const CANON_MOVE_DEFAULTS := {"windup": 0.4, "cooldown": 2.0, "range": 0.0, "pow
 var data: Dictionary = {}
 # 合并 moves_canon / learnsets 时跳过的条目说明（供测试与内容校验；不 push_error）。
 var merge_issues: Array[String] = []
+var _fingerprint: String = ""
 
 
 # 读取默认配置文件；读取或解析失败时返回空配置并报错。
@@ -231,6 +232,15 @@ static func _parse_stage_key(key: String) -> int:
 
 
 # 由字典构造（深拷贝，测试可传入修改后的字典而不影响原数据）。
+# 配置内容指纹：合并后（canon → roster → battle_config）的数据按键排序序列化后取 SHA-256 前 16 位十六进制。
+# version 只随规则大版本变化；招式库 / 进化线 / 数值变化（含 moves_canon.json 缺失回退到模板招式）都会改变指纹，
+# 服务端 start 消息的 config_hash 与客户端本地指纹不同即可判定两边战斗内容不一致。首次调用后缓存（data 构造后不应再改）。
+func fingerprint() -> String:
+	if _fingerprint == "":
+		_fingerprint = JSON.stringify(data, "", true).sha256_text().substr(0, 16)
+	return _fingerprint
+
+
 static func from_dict(d: Dictionary) -> RefCounted:
 	var cfg := new()
 	cfg.data = d.duplicate(true)

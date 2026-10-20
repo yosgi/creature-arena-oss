@@ -149,6 +149,8 @@ func _initialize() -> void:
 	_test_final_review()
 	_test_single_writer_lock()
 	_test_lease_fallback()
+	_test_lease_future_claim()
+	_test_lease_regain_keeps_battles()
 	_test_session_mock()
 	_test_session_real_core()
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
@@ -712,3 +714,88 @@ func _test_lease_fallback() -> void:
 	solo_svc.poll(0.2)
 	now[0] += 60
 	_check(bool(_win(solo_svc, "stage_01")["ok"]), "lease: lone tab keeps writing after a long un-polled battle")
+
+
+# P-5：设备时间曾被调到未来时写下的租约（until 远超 LEASE_SECONDS）不算有效，时间改回后其他标签能接手；
+# 正常范围内（含 LEASE_SKEW_SECONDS 容差）的租约仍让其他标签只读。
+func _test_lease_future_claim() -> void:
+	var WriterLock := load("res://scripts/progress/writer_lock.gd")
+	var mem = Backends.MemoryBackend.new()
+	var now := [1760000000]
+	var ms := [0]
+	var lock = WriterLock.LeaseLock.new(mem, "b", func() -> int: return now[0], func() -> int: return ms[0])
+	var key: String = WriterLock.LeaseLock.LEASE_KEY
+	var secs: int = WriterLock.LeaseLock.LEASE_SECONDS
+	var skew: int = WriterLock.LeaseLock.LEASE_SKEW_SECONDS
+	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + secs}))
+	_check(lock.state() == "waiting", "P-5: fresh lease from another tab -> waiting")
+	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + secs + skew}))
+	_check(lock.state() == "waiting", "P-5: lease within the skew tolerance -> still waiting")
+	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + 3600}))
+	_check(lock.state() == "pending", "P-5: lease written under a future clock is stale -> claim")
+	var claimed: Variant = JSON.parse_string(str(mem.read(key).get("text", "")))
+	_check(claimed is Dictionary and str(claimed.get("tab", "")) == "b" and int(claimed.get("until", 0)) == now[0] + secs, "P-5: claim rewritten with the current clock (%s)" % [claimed])
+	ms[0] += 200
+	_check(lock.state() == "writer", "P-5: takeover confirmed")
+	# 自己在未来时间写下的租约：时间改回后照样按当前时间重写，不会续着未来的 until
+	mem.write(key, JSON.stringify({"tab": "b", "until": now[0] + 3600}))
+	_check(lock.state() == "writer" and int(JSON.parse_string(str(mem.read(key).get("text", ""))).get("until", 0)) == now[0] + secs, "P-5: own future lease is rewritten at the current time")
+
+
+# P-7：租约模式下短暂丢失写者后重新拿回：本标签进行中与待重试的胜局保留，仍可结算；
+# 期间另一页导入了别的存档（lineage 变化）时，旧战斗照旧作废。
+func _test_lease_regain_keeps_battles() -> void:
+	var mem = Backends.MemoryBackend.new()
+	var browser := FakeLocks.new()
+	browser.supported = false
+	var now := [1760000000]
+	var ms := [0]
+	var mk := func(tab: String):
+		var svc = ProgressService.new(mem, null, func() -> int: return now[0], _next_id, FakeLock.new(browser, tab))
+		svc.lease_ticks = func() -> int: return ms[0]
+		svc.accepted_sim_scripts.append_array([OutcomeSim, StageMockSim])
+		svc.load_progress()
+		return svc
+	var settle_after_gap := func(do_import: bool) -> Array:
+		var a = mk.call("a" if not do_import else "a2")
+		ms[0] += 200
+		a.poll(0.2)
+		_check(a.is_writer(), "P-7 setup: tab a is the writer")
+		# 一局进行中 + 一局写入失败待重试
+		var b1: Dictionary = a.begin_stage("stage_01")
+		var bid_live := str(b1["battle_id"])
+		var sim_live := _sim_for(a, bid_live)
+		var b2: Dictionary = a.begin_stage("stage_01")
+		var bid_retry := str(b2["battle_id"])
+		mem.fail_keys[SaveStore.MAIN_KEY] = "write_failed"
+		var r0: Dictionary = a.settle("stage_01", bid_retry, _sim_for(a, bid_retry))
+		mem.fail_keys.erase(SaveStore.MAIN_KEY)
+		_check(not bool(r0["ok"]) and bool(r0["retryable"]) and a.has_unsettled(), "P-7 setup: second win is unsettled (%s)" % [r0])
+		# a 停止续期（如后台），另一标签接手；随后另一标签停止续期，a 重新拿回
+		now[0] += 20
+		var b = mk.call("b" if not do_import else "b2")
+		ms[0] += 200
+		b.poll(0.2)
+		_check(b.is_writer(), "P-7 setup: other tab took over")
+		if do_import:
+			var ex: Dictionary = b.export_text()
+			var pv: Dictionary = b.preview_import(str(ex["text"]))
+			_check(bool(pv.get("ok", false)) and bool(b.confirm_import()["ok"]), "P-7 setup: other tab imports a save (new lineage)")
+		a.poll(0.1)
+		_check(not a.is_writer(), "P-7 setup: tab a lost the lease")
+		now[0] += 20
+		a.poll(0.1)
+		ms[0] += 200
+		a.poll(0.2)
+		_check(a.is_writer(), "P-7 setup: tab a regained the lease")
+		return [a, a.settle("stage_01", bid_live, sim_live), a.has_unsettled()]
+	var kept: Array = settle_after_gap.call(false)
+	var r: Dictionary = kept[1]
+	_check(bool(r["ok"]) and bool(r["first_clear"]), "P-7: in-progress win settles after regaining the writer (%s)" % [r])
+	_check(bool(kept[2]), "P-7: unsettled win kept for retry after regaining the writer")
+	var retried: Array = (kept[0]).retry_unsettled()
+	_check(retried.size() == 1 and bool((retried[0] as Dictionary)["ok"]) and not (kept[0]).has_unsettled(), "P-7: retry of the kept unsettled win succeeds (%s)" % [retried])
+	mem.data.clear()
+	var voided: Array = settle_after_gap.call(true)
+	var rv: Dictionary = voided[1]
+	_check(not bool(rv["ok"]) and str(rv["error"]) == "unknown_battle" and not bool(voided[2]), "P-7: battles from before another tab's import are voided (%s)" % [rv])

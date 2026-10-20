@@ -136,6 +136,8 @@ var _last_emitted_rect := Rect2(-1.0, -1.0, -1.0, -1.0)
 var _arena_view = null
 
 var _clock := 0.0                       # HUD 自身动画时钟（真实时间，与 sim 时间无关）
+var _frame_cache: Dictionary = {}       # U-9：_process / _draw 期间的手牌与卡牌目标缓存（"hand" / "targets:<card_id>"）
+var _frame_cache_on := false
 var _feedback: Dictionary = {}          # 可翻译引用 {"loc", "params"}；空 = 默认提示
 var _feedback_color := MUTED
 var _feedback_until := -1.0
@@ -1254,6 +1256,25 @@ func _feedback_ref() -> Dictionary:
 # ---------------------------------------------------------------- 每帧
 
 func _process(delta: float) -> void:
+	_begin_frame_cache()
+	_process_frame(delta)
+	_end_frame_cache()
+
+
+# U-9：一次 _process / _draw 内多处要手牌与卡牌目标（目标探测会对每个队员调 can_play_card），每次都向核心取会在
+# 低端机上制造大量临时数组。只在 _process / _draw 执行期间缓存（结束即清空），期间核心状态不变；
+# 帧外调用（输入处理、测试直接查询）照旧每次实时读取。
+func _begin_frame_cache() -> void:
+	_frame_cache.clear()
+	_frame_cache_on = true
+
+
+func _end_frame_cache() -> void:
+	_frame_cache_on = false
+	_frame_cache.clear()
+
+
+func _process_frame(delta: float) -> void:
 	_clock += delta
 	if _feedback_until > 0.0 and _clock >= _feedback_until:
 		_feedback = {}
@@ -1426,8 +1447,13 @@ func _side_state(side: String) -> Dictionary:
 func _hand() -> Array:
 	if sim == null or not sim.has_method("get_hand"):
 		return []
+	if _frame_cache_on and _frame_cache.has("hand"):
+		return _frame_cache["hand"]
 	var h = sim.get_hand(viewer_side)
-	return h if h is Array else []
+	var out: Array = h if h is Array else []
+	if _frame_cache_on:
+		_frame_cache["hand"] = out
+	return out
 
 
 func _can_play(card: Dictionary, target: Dictionary) -> Dictionary:
@@ -1815,6 +1841,16 @@ func _mini_rect(i: int) -> Rect2:
 func _card_targets(card: Dictionary) -> Array:
 	var cid: String = str(card.get("card_id", ""))
 	var kind: String = str(card.get("kind", ""))
+	var cache_key := "targets:" + cid
+	if _frame_cache_on and cid != "" and _frame_cache.has(cache_key):
+		return _frame_cache[cache_key]
+	var out := _card_targets_uncached(card, cid, kind)
+	if _frame_cache_on and cid != "":
+		_frame_cache[cache_key] = out
+	return out
+
+
+func _card_targets_uncached(card: Dictionary, cid: String, kind: String) -> Array:
 	if sim != null and cid != "" and sim.has_method("card_targets"):
 		var t = sim.card_targets(viewer_side, cid)
 		if t is Array:
@@ -1979,6 +2015,12 @@ func _strip_top() -> float:
 # ---------------------------------------------------------------- 绘制
 
 func _draw() -> void:
+	_begin_frame_cache()
+	_draw_frame()
+	_end_frame_cache()
+
+
+func _draw_frame() -> void:
 	if _font == null:
 		_font = Loc.font()
 	var w: float = size.x

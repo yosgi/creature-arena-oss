@@ -102,6 +102,7 @@ func _run() -> void:
 	await _test_v5_status_strip()
 	await _test_v5_font_floor("en")
 	await _test_v5_font_floor("zh_CN")
+	await _test_v5_frame_cache()
 	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
@@ -1736,6 +1737,58 @@ func _test_v5_status_strip() -> void:
 	_check(partner.size() == 1 and str((partner[0] as Dictionary)["category"]) == "speed_up", "status strip: partner listed separately (%s)" % str(partner))
 	var rival: Dictionary = hud.get_status_strip("opponent")
 	_check((rival.get("active", []) as Array).size() == 1 and str(((rival["active"] as Array)[0] as Dictionary)["category"]) == "protect", "status strip: rival protect shown")
+	await _teardown()
+
+
+# U-9：一帧内（_process + _draw）手牌只向核心取一次 / 每个作用域、每张牌的目标只探测一次；帧外查询仍实时（无陈旧缓存）。
+func _test_v5_frame_cache() -> void:
+	await _setup_scene(Vector2i(720, 1280), "player")
+	sim.clear_hand("player")
+	sim.set_pokeballs("player", 5)
+	var ids := {}
+	for def_id: String in ["shield", "partner", "evolve"]:
+		ids[def_id] = _give(def_id)
+	_dispatch()
+	await process_frame
+	await process_frame
+	var n_cards: int = (sim.get_hand("player") as Array).size()
+	sim.call_counts["get_hand"] = 0
+	sim.call_counts["card_targets"] = 0
+	var frames := 6
+	for i in frames:
+		await process_frame
+	var hand_calls: int = int(sim.call_counts["get_hand"])
+	var target_calls: int = int(sim.call_counts["card_targets"])
+	print("  hud frame cache: %d frames, get_hand %d, card_targets %d (%d cards)" % [frames, hand_calls, target_calls, n_cards])
+	# 每帧最多 2 次（_process 与 _draw 各一次），再留 1 帧余量
+	_check(hand_calls > 0 and hand_calls <= 2 * (frames + 1), "frame cache: get_hand at most twice per frame (%d over %d frames)" % [hand_calls, frames])
+	_check(target_calls <= n_cards * (frames + 1), "frame cache: card_targets at most once per card per frame (%d over %d frames, %d cards)" % [target_calls, frames, n_cards])
+	# 拖拽伙伴牌途中（_process 刷新落点 / 预览，_draw 画目标条与卡面）：每个作用域每张牌只探测一次目标
+	var from: Vector2 = hud.get_card_rect(str(ids["partner"])).get_center()
+	var to: Vector2 = hud.get_field_rect().get_center()
+	await _settle()
+	_touch(from, true)
+	var prev := from
+	for i in range(1, 7):
+		var p := from.lerp(to, float(i) / 6.0)
+		_touch_move(p, p - prev)
+		prev = p
+	await process_frame
+	_check(hud.is_dragging(), "frame cache: partner card is being dragged")
+	sim.call_counts["get_hand"] = 0
+	sim.call_counts["card_targets"] = 0
+	for i in frames:
+		await process_frame
+	var drag_hand: int = int(sim.call_counts["get_hand"])
+	var drag_targets: int = int(sim.call_counts["card_targets"])
+	print("  hud frame cache while dragging: get_hand %d, card_targets %d" % [drag_hand, drag_targets])
+	# 每帧：_draw 每张牌一次（卡面 / 目标条共用）+ _process 被拖的那张一次
+	_check(drag_hand <= 2 * (frames + 1) and drag_targets <= (n_cards + 1) * (frames + 1), "frame cache: dragging keeps one fetch per card per scope (hand %d, targets %d)" % [drag_hand, drag_targets])
+	_touch(from, false)
+	await process_frame
+	# 帧外：刚加入的牌立刻可查（缓存不跨出 _process / _draw）
+	var cid := _give("shield")
+	_check(not hud.get_card_state(cid).is_empty(), "frame cache: queries outside a frame see the live hand")
 	await _teardown()
 
 

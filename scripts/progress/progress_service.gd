@@ -5,7 +5,7 @@ extends RefCounted
 # 内容见 content_index.gd 与 data/npc_stages.json、data/egg_pools.json。
 #
 # 对外接口（app_main / 单人中心 / solo_session / 房间客户端使用）：
-#   load_progress() -> {ok, notices}
+#   load_progress(keep_battles = false) -> {ok, notices}
 #   begin_stage(id) -> {ok, error, battle_id, stage_id, kind, opponent_team, profile, tactics_enabled, player_team, power, terrain}
 #     id 为剧情关卡 id（stage_01…）或当天的每日挑战奖励源 id（daily:<UTC 日期>:<slot>）
 #   bind_battle(battle_id, sim) -> bool            —— solo_session 构造本地 BattleSim 后登记（每个 battle_id 只能登记一次）
@@ -89,7 +89,7 @@ const REBASE_RETRY_MS := 30000
 var content = null
 var store = null
 var notices: Array[String] = []        # 待 UI 展示的提示（kind），展示后 clear_notices()
-var _pending: Dictionary = {}          # battle_id -> {stage_id, sim: WeakRef 或 null}：本标签已开战、尚未成功结算
+var _pending: Dictionary = {}          # battle_id -> {stage_id, sim: WeakRef 或 null, lineage}：本标签已开战、尚未成功结算
 var _pending_order: Array = []
 var _unsettled: Dictionary = {}        # battle_id -> stage_id：已核验的玩家胜利，写入失败，等待重试
 var _seen_backlog: Array = []          # 写入失败时暂存的"已遇见"，随下一次成功写入落盘
@@ -183,7 +183,12 @@ func can_import() -> bool:
 	return is_writer() and can_save()
 
 
-func load_progress() -> Dictionary:
+# keep_battles：重新成为写者时（租约软锁下短暂丢失租约后拿回）保留本标签进行中 / 待重试的胜局（P-7）。
+# 只保留开战时存档 lineage 与重新加载后相同的战斗：期间另一页导入了别的存档（lineage 变了）时照旧作废。
+func load_progress(keep_battles: bool = false) -> Dictionary:
+	var kept_pending: Dictionary = _pending.duplicate() if keep_battles else {}
+	var kept_order: Array = _pending_order.duplicate() if keep_battles else []
+	var kept_unsettled: Dictionary = _unsettled.duplicate() if keep_battles else {}
 	# 重新加载存档：内存里的时间下限以新存档为准（避免旧标签停在未来的下限把已平移的计时再推一次）
 	_mem_floor = -1
 	_mem_floor_ms = 0
@@ -202,6 +207,17 @@ func load_progress() -> Dictionary:
 	store.exclusive_writer = is_writer() and not is_soft_protection()
 	# 非写者只读加载：不探测、不修复、不写任何键
 	var res: Dictionary = store.load_save(not is_writer())
+	if is_writer() and not kept_pending.is_empty():
+		var lin := _lineage()
+		for bid in kept_pending:
+			var entry: Variant = kept_pending[bid]
+			if entry is Dictionary and lin != "" and str((entry as Dictionary).get("lineage", "")) == lin:
+				_pending[bid] = entry
+				if kept_unsettled.has(bid):
+					_unsettled[bid] = kept_unsettled[bid]
+		for bid in kept_order:
+			if _pending.has(bid):
+				_pending_order.append(bid)
 	notices.clear()
 	for kind in store.notices:
 		_push_notice(str(kind))
@@ -225,7 +241,7 @@ func poll(delta: float = 0.0) -> bool:
 		lock_state = st
 		store.exclusive_writer = is_writer() and not is_soft_protection()
 		if is_writer() and not was_writer:
-			load_progress()
+			load_progress(true)
 		else:
 			notices.erase(NOTICE_OTHER_TAB)
 			if lock_state == WriterLock.WAITING:
@@ -544,7 +560,7 @@ func begin_stage(stage_id: String) -> Dictionary:
 	if not bool(spec["ok"]):
 		return spec
 	var bid: String = store.new_id()
-	_pending[bid] = {"stage_id": stage_id, "sim": null}
+	_pending[bid] = {"stage_id": stage_id, "sim": null, "lineage": _lineage()}
 	_pending_order.append(bid)
 	while _pending_order.size() > MAX_PENDING_BATTLES:
 		var old: String = str(_pending_order.pop_front())
@@ -724,6 +740,12 @@ func _fill_outcome(out: Dictionary, r: Dictionary) -> void:
 	out["egg"] = EggRules.public_egg(egg, now_floor())
 	out["source_id"] = str(r.get("source_id", out.get("source_id", "")))
 	out["rewards"] = [{"source_id": out["source_id"], "mark": 1, "egg": out["egg"]}] if out["mark_gained"] else []
+
+
+# 当前存档的 lineage（导入 / 新建存档时换新）；用于判断重新加载后是否仍是同一份进度
+func _lineage() -> String:
+	var v: Variant = store.data.get("lineage", "")
+	return str(v) if v is String else ""
 
 
 func has_unsettled() -> bool:

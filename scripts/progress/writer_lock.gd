@@ -83,11 +83,14 @@ class WebLock extends RefCounted:
 # 没有有效租约时写入自己的声明，至少 CONFIRM_DELAY_MSEC 毫秒后再读一次仍是自己才成为写者（降低两个标签同时抢到的概率）；
 # 看到别的标签的有效租约 → waiting（只读）。标签关闭 / 进入后台停止续期后，最多 LEASE_SECONDS 秒由其他标签接手。
 # 这是软保护（没有原子比较写入，极端时序下仍可能两个写者），因此进度服务在此模式下仍保留写入冲突检测，并提示玩家只开一个页面。
+# 有效租约还要求 until − now ≤ LEASE_SECONDS + LEASE_SKEW_SECONDS：设备时间曾被调到未来时写下的租约（until 远在未来）
+# 视为失效，不会让其他标签在时间改回后长期只读（P-5）。
 class LeaseLock extends RefCounted:
 	const LEASE_KEY := "creature_arena.save.writer_lease"
 	const LEASE_SECONDS := 8
 	const RENEW_BELOW := 4
 	const CONFIRM_DELAY_MSEC := 150
+	const LEASE_SKEW_SECONDS := 2
 
 	var backend = null
 	var tab_id := ""
@@ -133,7 +136,7 @@ class LeaseLock extends RefCounted:
 			holder = str(t) if t is String else ""
 			until = int(u) if (u is int or u is float) else 0
 		var now := _now()
-		var alive := holder != "" and until > now
+		var alive := holder != "" and until > now and until - now <= LEASE_SECONDS + LEASE_SKEW_SECONDS
 		if alive and holder != tab_id:
 			_claimed_at = -1
 			_was_writer = false
