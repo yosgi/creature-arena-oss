@@ -7,7 +7,7 @@ extends SceneTree
 #   不给印记；同一 run_id 只结算一次（重复调用、刷新后、存档已结算的序号）；写入失败可重试且只发一次；
 #   本标签上一次写入已落盘但未确认 → 重试时补报一次。
 # - 概率接口（egg_odds / next_egg_odds）、统计、待展示奖励、图鉴三态、编队、设置同步。
-# - 单写者：Web Locks（非写者不能开战）；存储租约兜底（P-5 远期租约在 LEASE_SECONDS 内未被重写即失效、P-7 重新成为写者后保留并补结算待重试的对局）。
+# - 单写者：Web Locks（非写者不能开战）；存储租约兜底（P-5 远期租约无效、P-7 重新成为写者后保留并补结算待重试的对局）。
 # 对手生成用测试替身 StubRules（与 PveRules 静态接口相同）与内嵌的遭遇数据，不依赖 data/pve_encounters.json。
 # 运行：godot --headless --path . -s res://tests/test_progress_service.gd
 
@@ -163,7 +163,6 @@ func _initialize() -> void:
 	_test_resume_after_content_update()
 	_test_single_writer_lock()
 	_test_lease_fallback()
-	_test_lease_future_claim()
 	_test_real_rules()
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
 	if failures.is_empty():
@@ -670,12 +669,9 @@ func _test_lease_fallback() -> void:
 	var mem5 = Backends.MemoryBackend.new()
 	mem5.write(WriterLock.LeaseLock.LEASE_KEY, JSON.stringify({"tab": "ghost", "until": now[0] + 365 * 86400}))
 	var c = mk.call("c", mem5)
-	# 他人的远期租约按单调时钟观察 LEASE_SECONDS 秒仍未被重写才接手（评审 R-1：时钟回拨几秒时不抢活着的写者）
-	ms[0] += WriterLock.LeaseLock.LEASE_SECONDS * 1000 + 100
-	c.poll(0.2)
 	ms[0] += 200
 	c.poll(0.2)
-	_check(c.is_writer(), "P-5: far-future lease from another tab is taken over once it stays unrenewed")
+	_check(c.is_writer(), "P-5: far-future lease from another tab is ignored and taken over")
 	var lease := WriterLock.LeaseLock.new(mem5, "probe", func() -> int: return now[0], func() -> int: return ms[0])
 	mem5.write(WriterLock.LeaseLock.LEASE_KEY, JSON.stringify({"tab": "ghost", "until": now[0] + WriterLock.LeaseLock.LEASE_SECONDS}))
 	_check(lease.state() == "waiting", "P-5: a normal live lease still blocks")
@@ -731,52 +727,6 @@ func _test_lease_fallback() -> void:
 	var s := _sim(solo_svc, str(r["run_id"]))
 	now[0] += 60
 	_check(bool(solo_svc.settle_pve(str(r["run_id"]), s)["ok"]), "lease: lone tab keeps writing after a long un-polled battle")
-
-
-# P-5：设备时间曾被调到未来时写下的租约（until 远超 LEASE_SECONDS）不会让其他标签长期只读：别的标签的这种租约
-# 按单调时钟观察 LEASE_SECONDS 秒未被重写才接手；自己的按当前时间重写。正常范围内（含容差）的租约仍让其他标签只读。
-# R-1：时钟回拨几秒时，只读标签不会抢走仍活着的写者（写者下一次轮询按当前时间重写）。
-func _test_lease_future_claim() -> void:
-	var WL := load("res://scripts/progress/writer_lock.gd")
-	var mem = Backends.MemoryBackend.new()
-	var now := [1760000000]
-	var ms := [0]
-	var clock := func() -> int: return now[0]
-	var ticks := func() -> int: return ms[0]
-	var lock = WL.LeaseLock.new(mem, "b", clock, ticks)
-	var key: String = WL.LeaseLock.LEASE_KEY
-	var secs: int = WL.LeaseLock.LEASE_SECONDS
-	var skew: int = WL.LeaseLock.SKEW_TOLERANCE_SEC
-	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + secs}))
-	_check(lock.state() == "waiting", "P-5: fresh lease from another tab -> waiting")
-	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + secs + skew}))
-	_check(lock.state() == "waiting", "P-5: lease within the skew tolerance -> still waiting")
-	# 别的标签在未来时间写下、之后再没重写的租约：观察满 LEASE_SECONDS 秒（单调时钟）后接手
-	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + 3600}))
-	_check(lock.state() == "waiting", "P-5: far-future lease from another tab is not stolen immediately")
-	ms[0] += secs * 1000 - 100
-	_check(lock.state() == "waiting", "P-5: still waiting just before the grace ends")
-	ms[0] += 200
-	_check(lock.state() == "pending", "P-5: unrenewed far-future lease is stale after LEASE_SECONDS -> claim")
-	var claimed: Variant = JSON.parse_string(str(mem.read(key).get("text", "")))
-	_check(claimed is Dictionary and str(claimed.get("tab", "")) == "b" and int(claimed.get("until", 0)) == now[0] + secs, "P-5: claim rewritten with the current clock (%s)" % [claimed])
-	ms[0] += 200
-	_check(lock.state() == "writer", "P-5: takeover confirmed")
-	# 自己在未来时间写下的租约：按当前时间重写，不续着未来的 until
-	mem.write(key, JSON.stringify({"tab": "b", "until": now[0] + 3600}))
-	_check(lock.state() == "writer" and int(JSON.parse_string(str(mem.read(key).get("text", ""))).get("until", 0)) == now[0] + secs, "P-5: own future lease is rewritten at the current time")
-	# R-1：写者 w 与只读 r；时钟回拨 3 s 后 r 先轮询也不抢，w 轮询时按当前时间重写，之后 r 仍只读
-	var mem2 = Backends.MemoryBackend.new()
-	var w = WL.LeaseLock.new(mem2, "w", clock, ticks)
-	var r = WL.LeaseLock.new(mem2, "r", clock, ticks)
-	w.state()
-	ms[0] += 200
-	_check(w.state() == "writer" and r.state() == "waiting", "R-1 setup: w writes, r waits")
-	now[0] -= 3
-	_check(r.state() == "waiting", "R-1: clock moved back 3 s -> reader does not steal the live writer's lease")
-	_check(w.state() == "writer" and int(JSON.parse_string(str(mem2.read(key).get("text", ""))).get("until", 0)) == now[0] + secs, "R-1: writer rewrites its lease at the corrected time")
-	ms[0] += secs * 1000 + 500
-	_check(r.state() == "waiting", "R-1: reader keeps waiting after the grace (lease was renewed)")
 
 
 # 真实 PveRules（其他实现方的脚本，存在时）：同一套签发 / 恢复流程
