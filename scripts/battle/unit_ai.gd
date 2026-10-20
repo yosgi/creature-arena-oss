@@ -112,6 +112,7 @@ func interrupt(u) -> void:
 # 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
 func update(sim, u, dt: float) -> void:
 	_tick_move_cooldowns(u, dt)
+	u.action_cooldown = maxf(0.0, u.action_cooldown - dt)
 	var mem := _mem(u)
 	if float(mem["barrel_giveup"]) > 0.0:
 		mem["barrel_giveup"] = maxf(0.0, float(mem["barrel_giveup"]) - dt)
@@ -213,10 +214,10 @@ func _think(sim, u, dt: float) -> void:
 	if not u.is_partner and _try_auto_signature(sim, u):
 		return
 	# 2) 伙伴技能（助战期内最多一次）
-	if u.is_partner and not u.partner_skill_used and _try_partner_skill(sim, u):
+	if u.action_cooldown <= TIME_EPSILON and u.is_partner and not u.partner_skill_used and _try_partner_skill(sim, u):
 		return
 	# 3) 辅助小技能：治疗 / 状态 / 场地
-	if _try_utility(sim, u):
+	if u.action_cooldown <= TIME_EPSILON and _try_utility(sim, u):
 		return
 	# 4) 目标：决策时刻重选，当前目标失效时立即重选
 	var t := _current_target(sim, u, dt)
@@ -231,7 +232,7 @@ func _think(sim, u, dt: float) -> void:
 		_steer(sim, u, dodge, 1.0, INF, dt)
 		return
 	# 6) 出手
-	if bool(t["attackable"]) and _try_attack(sim, u, t):
+	if u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) and _try_attack(sim, u, t):
 		return
 	# 7) 走位：决策时刻选短期位置点，之后平滑移动
 	var edge: float = u.position.distance_to(t["pos"]) - u.radius - float(t["radius"])
@@ -403,6 +404,7 @@ func _start_attack(sim, u, t: Dictionary, move_id: String) -> void:
 	_stop(u)
 	u.current_move_id = move_id
 	u.action_time_left = float(mv.get("windup", 0.0))
+	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0))))
 	u.move_cooldowns[move_id] = float(mv.get("cooldown", 0.0))
 	_face(u, t["pos"])
 	sim.set_unit_state(u, "attacking", String(t["id"]))
@@ -420,6 +422,7 @@ func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector
 	_stop(u)
 	u.current_move_id = move_id
 	u.action_time_left = float(mv.get("windup", 0.0))
+	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0))))
 	if not partner_skill and u.move_cooldowns.has(move_id):
 		u.move_cooldowns[move_id] = float(mv.get("cooldown", 0.0))
 	if target_pos != u.position:
