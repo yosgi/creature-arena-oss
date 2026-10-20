@@ -96,6 +96,7 @@ const SHIELD_VFX := "res://assets/effects/spells/pixelart_shield.png"
 const PROJECTILE_SIZE := 40.0       # 投射物显示边长（世界单位）
 const PROJECTILE_FPS := 14.0
 const MELEE_VFX_SIZE := 78.0
+const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
 const BODY_HEIGHT := 22.0           # 身体中心相对脚底的高度，用于特效/飘字定位
 const TEXT_LIFE := 0.95
 const TEXT_RISE := 46.0             # 飘字上升距离（基准像素）
@@ -1129,6 +1130,13 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 			_fx.spawn_ring(pos, 4.0, 16.0, Color(col, 0.7), 2.0, 0.3)
 
 
+static func is_heavy_hit(ev: Dictionary) -> bool:
+	var amount: int = int(ev.get("amount", 0))
+	if amount <= 0 or String(ev.get("move_id", "")) == "":
+		return false
+	return bool(ev.get("critical", false)) or float(amount) / float(maxi(1, int(ev.get("max_hp", 1)))) >= HEAVY_HIT_HP_RATIO
+
+
 func _on_damage(ev: Dictionary) -> void:
 	var target_id: String = str(ev.get("target_id", ""))
 	var v = _ensure_view(target_id)
@@ -1144,7 +1152,8 @@ func _on_damage(ev: Dictionary) -> void:
 	if amount <= 0 and (bool(ev.get("protected", ev.get("blocked", false))) or v.protected):
 		_on_protect_blocked({"unit_id": target_id})
 		return
-	v.on_damaged()
+	if move_id != "":
+		v.on_damaged(is_heavy_hit(ev))
 	var src = _views.get(str(ev.get("source_id", "")))
 	if (kind == "melee" or kind == "dash") and not is_low_effects():
 		var ang := 0.0
