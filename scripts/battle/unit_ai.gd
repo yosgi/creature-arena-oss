@@ -89,6 +89,8 @@ func _mem(u) -> Dictionary:
 			"decide_tick": -1, "retarget_tick": -1, "target": "",
 			"strafe_sign": 1.0 if u.team == "A" else -1.0,
 			"retreat_armed": true,
+			"pressing": false, "press_until_tick": -1,
+			"chase_time": 0.0,
 			"barrel_focus": 0.0, "barrel_giveup": 0.0,
 			"dash": {},
 			"seen": {},   # 投射物 / 预警 id -> {react, at_tick, sign}
@@ -236,6 +238,11 @@ func _think(sim, u, dt: float) -> void:
 		return
 	# 7) 走位：决策时刻选短期位置点，之后平滑移动
 	var edge: float = u.position.distance_to(t["pos"]) - u.radius - float(t["radius"])
+	var melee_id := _pick_move(sim, u, "melee")
+	if (u.role == "melee" or u.role == "tank") and melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
+		mem["chase_time"] = float(mem["chase_time"]) + dt
+	else:
+		mem["chase_time"] = 0.0
 	var prof := _profile(sim, u)
 	var retreat_at: float = u.preferred_range * float(prof.get("retreat_when_closer_than", 0.0))
 	if retreat_at > 0.0 and edge < retreat_at:
@@ -391,10 +398,17 @@ func _try_attack(sim, u, t: Dictionary) -> bool:
 		_start_attack(sim, u, t, melee_id)
 		return true
 	if proj_ready and d <= float(sim.config.move(proj_id).get("range", 0.0)):
+		# 近战与肉盾先追到接触距离；追不上时每隔几秒允许一次远程补刀。
+		if melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
+			if (u.role == "melee" or u.role == "tank") and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
+				return false
+			if u.role == "ranged" and bool(_mem(u)["pressing"]):
+				return false
 		# 远程画像在贴身且近战即将就绪时不急着发射（交给走位拉开）
 		var too_close: bool = d < u.preferred_range * MIN_FIRE_RATIO and melee_id != "" and _cooldown_left(u, melee_id) < 0.3
 		if not too_close:
 			_start_attack(sim, u, t, proj_id)
+			_mem(u)["chase_time"] = 0.0
 			return true
 	return false
 
@@ -809,6 +823,17 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 	mem["decide_tick"] = int(sim.tick) + maxi(1, int(round(secs * float(sim.tick_rate))))
 	var rf: Array = prof.get("range_factor", [1.0, 1.0]) if prof.get("range_factor", [1.0, 1.0]) is Array else [1.0, 1.0]
 	var r_edge: float = u.preferred_range * sim.rng.randf_range(float(rf[0]), float(rf[rf.size() - 1]))
+	# 远程单位间歇性压进，带近战招式时贴到近战射程；保持几秒，不会每次决策都反复横跳。
+	if u.role == "ranged" and int(sim.tick) >= int(mem["press_until_tick"]):
+		var pressure_chance: float = float(prof.get("pressure_chance_with_melee", 0.0)) if _pick_move(sim, u, "melee") != "" else float(prof.get("pressure_chance", 0.0))
+		mem["pressing"] = sim.rng.randf() < pressure_chance
+		mem["press_until_tick"] = int(sim.tick) + maxi(1, int(round(float(prof.get("pressure_seconds", 4.0)) * float(sim.tick_rate))))
+	if u.role == "ranged" and bool(mem["pressing"]):
+		var press_melee := _pick_move(sim, u, "melee")
+		if press_melee != "":
+			r_edge = minf(r_edge, float(sim.config.move(press_melee).get("range", 0.0)) * 0.65)
+		else:
+			r_edge = minf(r_edge, u.preferred_range * 0.55)
 	if not (t["barrel"] as Dictionary).is_empty():
 		# 木桶：站到能打到的距离
 		var proj_id := _pick_move(sim, u, "projectile")
@@ -887,8 +912,15 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 		var hold_proj := _pick_move(sim, u, "projectile")
 		if hold_proj != "":
 			var retreat_at: float = u.preferred_range * float(_profile(sim, u).get("retreat_when_closer_than", 0.0))
-			hold = edge_now >= maxf(retreat_at, u.preferred_range * 0.65) and edge_now <= u.preferred_range * 1.1 \
-				and u.position.distance_to(tpos) <= float(sim.config.move(hold_proj).get("range", 0.0)) * 0.95
+			if u.role == "ranged" and bool(_mem(u)["pressing"]):
+				var press_melee := _pick_move(sim, u, "melee")
+				if press_melee != "":
+					hold = edge_now <= float(sim.config.move(press_melee).get("range", 0.0)) * 0.8
+				else:
+					hold = edge_now <= u.preferred_range * 0.6
+			else:
+				hold = edge_now >= maxf(retreat_at, u.preferred_range * 0.65) and edge_now <= u.preferred_range * 1.1 \
+					and u.position.distance_to(tpos) <= float(sim.config.move(hold_proj).get("range", 0.0)) * 0.95
 		else:
 			var hold_melee := _pick_move(sim, u, "melee")
 			if hold_melee != "":
