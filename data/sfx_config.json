@@ -224,6 +224,51 @@
       "min_interval": 1.0,
       "max_concurrent": 1,
       "priority": 3
+    },
+    "critical": {
+      "path": "res://assets/audio/hit_heavy.ogg",
+      "volume_db": -2.0,
+      "pitch": 1.18,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.12,
+      "max_concurrent": 2,
+      "priority": 2
+    },
+    "protect_block": {
+      "path": "res://assets/audio/hit_light.ogg",
+      "volume_db": -8.0,
+      "pitch": 1.6,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    },
+    "protect": {
+      "path": "res://assets/audio/card_play.ogg",
+      "volume_db": -4.0,
+      "pitch": 0.5,
+      "pitch_jitter": 0.02,
+      "min_interval": 0.25,
+      "max_concurrent": 1,
+      "priority": 2
+    },
+    "status_control": {
+      "path": "res://assets/audio/card_reject.ogg",
+      "volume_db": -7.0,
+      "pitch": 0.7,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.3,
+      "max_concurrent": 1,
+      "priority": 2
+    },
+    "buff": {
+      "path": "res://assets/audio/resource_gain.ogg",
+      "volume_db": -8.0,
+      "pitch": 1.35,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.3,
+      "max_concurrent": 1,
+      "priority": 1
     }
   },
   "events": {
@@ -279,6 +324,18 @@
       "side_from": "target_id",
       "cases": [
         {
+          "equals": {
+            "critical": true
+          },
+          "sfx": "critical"
+        },
+        {
+          "equals": {
+            "protected": true
+          },
+          "sfx": "protect_block"
+        },
+        {
           "min": {
             "amount": 16
           },
@@ -305,6 +362,60 @@
         }
       ],
       "sfx": "battle_end"
+    },
+    "status_applied": {
+      "side_from": "unit_id",
+      "cases": [
+        {
+          "in": {
+            "status": [
+              "paralysis",
+              "paralyzed",
+              "sleep",
+              "asleep",
+              "stun",
+              "stunned",
+              "flinch"
+            ]
+          },
+          "sfx": "status_control"
+        },
+        {
+          "nonempty": "control",
+          "sfx": "status_control"
+        },
+        {
+          "in": {
+            "status": [
+              "protect",
+              "protected"
+            ]
+          },
+          "sfx": "protect"
+        },
+        {
+          "in": {
+            "status": [
+              "speed_up",
+              "attack_up",
+              "atk_up",
+              "crit_up",
+              "def_up",
+              "defense_up"
+            ]
+          },
+          "sfx": "buff"
+        }
+      ],
+      "sfx": ""
+    },
+    "status_stacks_changed": {
+      "side_from": "unit_id",
+      "sfx": "buff"
+    },
+    "protect_blocked": {
+      "side_from": "unit_id",
+      "sfx": "protect_block"
     }
   },
   "ui": {

@@ -19,6 +19,10 @@ extends Node2D
 # → 10.4 只剩一个后备（另一只在助战）：拖换人牌停在唯一目标 → 11.9 后备倒下：换人牌显示"无后备"，12.2 拖动时目标条写明原因
 # → 13.6 轻点护盾牌。
 #
+# --scenario=v5（常驻换人牌与 v5 状态，帧号 = 秒 × 10）：0.3 轻点换人牌（常驻说明）→ 1.0–2.2 拖换人牌换上第 1 个后备（卡牌仍在第 1 槽）
+# → 2.4–3.2 换人间隔内置灰"冷却 n 秒" → 3.4 轻点进化牌（已损 HP 保留）→ 4.4 轻点伙伴牌（新时长与削弱）→ 6.0–7.2 第二次换人（仍在第 1 槽）
+# → 7.6 状态条（剑舞 ×2、麻痹、伙伴高速移动）→ 8.4 暴击 → 9.2 对手守住挡下攻击 → 10.4 后备全倒：换人牌置灰"无后备"。
+#
 # --mode=2v2（观察者 a1；可 --viewer=b1 看翻转）：0.5 队友与对手各召唤伙伴 → 1.0–2.6 护盾牌拖到队友单位（不可落："只能对自己的
 # 宝可梦出牌"）再拖回自己单位松手 → 2.8 敌我同时绝招预警 + 本人满级自动倒计时（标签避让）→ 3.6–5.0 拖换人牌（两个后备各显示名字）
 # → 5.6 轻点进化牌 → 6.2–7.4 拖进化牌到自己 → 8.0 队友进化、对手进化 → 9–12 自由战斗（6 只同屏）→ 13.0 A 队获胜：队伍结算 → 14.0 投票再来一局。
@@ -49,6 +53,13 @@ const GESTURES_CARDS: Array = [
 	[10.4, 11.6, "card:swap", ["chip:swap:0"], true],
 	[12.2, 13.2, "card:swap", ["field:0.5,0.6"], true],
 	[13.6, 13.6, "card:shield", "card:shield", true],
+]
+const GESTURES_V5: Array = [
+	[0.3, 0.3, "card:swap", "card:swap", true],
+	[1.0, 2.2, "card:swap", ["chip:swap:0"], true],
+	[3.4, 3.4, "card:evolve", "card:evolve", true],
+	[4.4, 4.4, "card:partner", "card:partner", true],
+	[6.0, 7.2, "card:swap", ["chip:swap:0"], true],
 ]
 const GESTURES_2V2: Array = [
 	[1.0, 2.6, "card:shield", ["mate_unit", "self"], true],
@@ -92,7 +103,7 @@ func _ready() -> void:
 		gestures = GESTURES_2V2
 	else:
 		viewer = viewer_arg if viewer_arg != "" else "player"
-		gestures = GESTURES_CARDS if scenario == "cards" else GESTURES_1V1
+		gestures = GESTURES_CARDS if scenario == "cards" else (GESTURES_V5 if scenario == "v5" else GESTURES_1V1)
 	var k: float = minf(vp_size.x / logical.x, vp_size.y / logical.y)
 	frame = Control.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -149,6 +160,10 @@ func _new_battle() -> void:
 			for def_id: String in ["swap", "evolve", "partner", "shield"]:
 				sim.give_card(viewer, def_id)
 			sim.grant_signature(str(sim.active[viewer]))
+		elif scenario == "v5":
+			# 常驻换人牌保留在第 1 槽，另给 3 张随机牌（手牌 3/3）
+			for def_id: String in ["shield", "evolve", "partner"]:
+				sim.give_card(viewer, def_id)
 		else:
 			for def_id: String in ["partner", "evolve", "evolve", "shield"]:
 				sim.give_card(viewer, def_id)
@@ -200,6 +215,9 @@ func _run_timeline() -> void:
 	if scenario == "cards":
 		_timeline_cards()
 		return
+	if scenario == "v5":
+		_timeline_v5()
+		return
 	_once("rival_partner", 2.8, func() -> void: sim._force_play(_rival(), "partner", {}))
 	_once("rival_evolve", 3.1, func() -> void: sim._force_play(_rival(), "evolve", {}))
 	_once("partner_skill", 3.3, func() -> void: sim.use_partner_skill(str(sim.partner[viewer])))
@@ -237,6 +255,30 @@ func _timeline_2v2() -> void:
 	_once("mate_evolve", 8.0, func() -> void: sim._force_evolve(_mate()))
 	_once("foe_evolve", 8.2, func() -> void: sim._force_evolve(_rival()))
 	_once("end", 13.0, func() -> void: sim.force_end(sim.team_of(viewer), "knockout"))
+
+
+func _timeline_v5() -> void:
+	var foe := _rival()
+	_once("settle1", 2.3, func() -> void: sim.settle())
+	_once("balls", 5.8, func() -> void: sim.set_pokeballs(viewer, 5))
+	_once("settle2", 7.4, func() -> void: sim.settle())
+	_once("statuses", 7.6, func() -> void:
+		var me: String = str(sim.active[viewer])
+		sim.use_skill(me, "swords_dance")
+		sim.use_skill(me, "swords_dance")
+		sim.apply_status(me, "paralysis", 4.0, str(sim.active[foe]), "thunder_wave")
+		var bench: Array = sim.get_partner_targets(viewer)
+		if not bench.is_empty():
+			sim.summon_partner(viewer, str(bench[0]))
+			sim.settle()
+			sim.apply_status(str(bench[0]), "speed_up", 4.0, str(bench[0]), "agility"))
+	_once("crit", 8.4, func() -> void:
+		sim.force_crit_next = true
+		sim._apply_damage(sim.units[str(sim.active[viewer])], sim.units[str(sim.active[foe])], "thunder_shock", 0.08))
+	_once("protect", 9.0, func() -> void: sim.use_skill(str(sim.active[foe]), "protect"))
+	_once("blocked", 9.2, func() -> void: sim._apply_damage(sim.units[str(sim.active[viewer])], sim.units[str(sim.active[foe])], "thunder_shock", 0.08))
+	_once("no_bench", 10.4, func() -> void: _faint_bench())
+	_once("end", 13.6, func() -> void: sim.force_end(viewer, "knockout"))
 
 
 func _refill_signature() -> void:

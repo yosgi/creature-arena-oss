@@ -4,15 +4,19 @@ extends Control
 # - show_message(title, body, buttons)：通用提示；buttons 为 [{text, accent, action: Callable, name}]
 # - show_export(progress, bridge)：导出存档文本，可复制 / 下载（Web）/ 保存到 user://（桌面）
 # - show_import(progress)：粘贴 → 校验（格式 / 版本 / checksum）→ 摘要 → 二次确认覆盖 → 写入
-# - show_rewards(progress, icons, rewards)：首通奖励（只展示已写入成功的奖励）
+# - show_rewards(progress, icons, rewards)：孵蛋奖励（印记 +1 / 获得的蛋：蛋色 + 稀有度文字 + 星数 + 孵化时长；只展示已写入成功的奖励）
+# - show_tip(tip_id)：孵蛋规则变化（老档升级）/ 孵化器提示；关闭时发 tip_acknowledged(tip_id)
 # 文案全部经 Loc（progress.json），字体 Loc.font()；720×1280 基准下正文 >= 26，最小 22（360×640 时 11 物理像素）。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const EggUi := preload("res://scripts/app/egg_ui.gd")
 
 signal closed()
 signal imported()
 signal ui_sound(ui_id: String)
+signal eggs_requested()
+signal tip_acknowledged(tip_id: String)
 
 const PANEL_WIDTH := 640.0
 const EXPORT_FILE := "creature-arena-save.json"
@@ -229,6 +233,7 @@ func check_import() -> void:
 		"unlocked": s.get("unlocked", 0), "total": s.get("total_families", 0),
 		"cleared": s.get("cleared", 0), "stages": s.get("total_stages", 0),
 		"seen": s.get("seen", 0), "updated_at": format_time(str(s.get("updated_at", ""))),
+		"eggs": s.get("eggs", 0), "marks": s.get("egg_marks", 0),
 	}) + NEWLINE + Loc.t("progress.import.overwrite_warning")
 	buttons["Confirm"].disabled = false
 
@@ -252,39 +257,71 @@ func confirm_import() -> void:
 
 # ---------------------------------------------------------------- 奖励
 
-# rewards：progress.take_unshown_rewards() 的结果 [{stage_id, families}]
-func show_rewards(p_progress, icons, rewards: Array) -> void:
+# rewards：progress.take_unshown_rewards() 的结果 [{source_id, kind, stage_id, date, slot, egg}]
+# 每条奖励源一行"<关卡 / 每日挑战>：孵蛋印记 +1"；获得的蛋另起一格：蛋图形（颜色）+ 稀有度文字 + 星数 + 孵化时长（不泄露宝可梦）
+func show_rewards(p_progress, _icons, rewards: Array) -> void:
 	kind = "rewards"
 	progress = p_progress
 	title_label.text = Loc.t("progress.reward.title")
 	var lines: Array[String] = []
-	var families: Array = []
+	var eggs: Array = []
 	for r in rewards:
 		var rd: Dictionary = r
-		var sid: String = str(rd.get("stage_id", ""))
-		lines.append(Loc.t("progress.reward.line", {"stage": progress.content.stage_name(sid), "names": progress.content.family_list_text(rd.get("families", []))}))
-		families.append_array(rd.get("families", []))
+		lines.append(Loc.t("progress.reward.mark_line", {"name": _source_name(rd)}))
+		var egg: Dictionary = rd.get("egg", {})
+		if not egg.is_empty():
+			eggs.append(egg)
 	body_label.text = NEWLINE.join(lines)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 8)
-	col.add_child(grid)
-	for fam in families:
-		var cell := UiStyle.make_vbox(4)
-		cell.custom_minimum_size = Vector2(180, 0)
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(96, 96)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(icon)
-		if icons != null:
-			icons.request(icon, str(progress.content.form(progress.content.stage1_form(str(fam))).get("sprite_dir", "")))
-		cell.add_child(UiStyle.make_label(progress.content.family_name(str(fam)), 24, UiStyle.GREEN))
-		grid.add_child(cell)
-	var hint := UiStyle.make_label(Loc.t("progress.reward.hint"), 24, UiStyle.MUTED)
+	for egg in eggs:
+		var e: Dictionary = egg
+		var tier: String = str(e.get("tier", "common"))
+		var row := UiStyle.make_hbox(16)
+		row.name = "RewardEgg"
+		col.add_child(row)
+		row.add_child(EggUi.EggIcon.new(tier, Vector2(96, 120)))
+		var v := UiStyle.make_vbox(4)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		v.add_child(UiStyle.make_label(EggUi.egg_label(tier), 30, EggUi.tier_color(tier), HORIZONTAL_ALIGNMENT_LEFT))
+		var line := UiStyle.make_label(Loc.t("progress.reward.egg_line", {"egg": EggUi.egg_label(tier), "time": EggUi.duration_text(int(e.get("duration_sec", 0)))}), 24, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+		line.custom_minimum_size = Vector2(PANEL_WIDTH - 200.0, 0)
+		v.add_child(line)
+	var marks := UiStyle.make_label(Loc.t("progress.reward.marks_now", {"marks": progress.egg_marks()}), 28, UiStyle.GOLD)
+	marks.name = "MarksNow"
+	col.add_child(marks)
+	# 只获得印记时不提示"放进孵化器"（还没有蛋）
+	var hint_key := "progress.reward.hint" if not eggs.is_empty() else "progress.reward.hint_marks"
+	var hint := UiStyle.make_label(Loc.t(hint_key, {"left": maxi(0, 3 - int(progress.egg_marks()))}), 24, UiStyle.MUTED)
 	hint.custom_minimum_size = Vector2(PANEL_WIDTH - 60.0, 0)
 	col.add_child(hint)
-	col.add_child(_add_button("Close", Loc.t("progress.reward.ok"), UiStyle.GREEN, close))
+	var brow := UiStyle.make_hbox(12)
+	col.add_child(brow)
+	if not eggs.is_empty():
+		brow.add_child(_add_button("Eggs", Loc.t("progress.reward.go_eggs"), UiStyle.GOLD, func() -> void:
+			closed.emit()
+			eggs_requested.emit()
+			queue_free()))
+	brow.add_child(_add_button("Close", Loc.t("progress.reward.ok"), UiStyle.GREEN, close))
+
+
+func _source_name(rd: Dictionary) -> String:
+	if str(rd.get("kind", "")) == "daily":
+		var name := ""
+		for ch in progress.daily_challenges():
+			if str((ch as Dictionary).get("id", "")) == str(rd.get("source_id", "")):
+				name = Loc.t(str((ch as Dictionary).get("name_key", "")))
+		if name == "":
+			name = Loc.t("progress.daily.date", {"date": str(rd.get("date", ""))})
+		return Loc.t("progress.reward.daily_name", {"name": name})
+	return progress.content.stage_name(str(rd.get("stage_id", "")))
+
+
+# ---------------------------------------------------------------- 提示
+
+func show_tip(tip_id: String) -> void:
+	kind = "tip"
+	title_label.text = Loc.t("progress.tip.%s.title" % tip_id)
+	body_label.text = Loc.t("progress.tip.%s.body" % tip_id)
+	col.add_child(_add_button("Close", Loc.t("progress.dialog.dismiss"), UiStyle.GREEN, func() -> void:
+		tip_acknowledged.emit(tip_id)
+		close()))

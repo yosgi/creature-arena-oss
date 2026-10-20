@@ -9,7 +9,7 @@ const DEFAULT_PATH := "res://data/server_config.json"
 
 # 文件缺失或缺键时的兜底值，与 data/server_config.json 一致
 const DEFAULTS := {
-	"protocol_version": 3,
+	"protocol_version": 4,
 	"http_port": 8080,
 	"ws_port": 8081,
 	"web_root": "build/web",
@@ -40,6 +40,10 @@ const DEFAULTS := {
 	"deploy_signers_path": "tools/ci/deploy_signers",
 	"ssh_keygen_path": "ssh-keygen",
 	"max_admin_requests_per_ip_per_minute": 10,
+	"coop_results_path": "user://coop_results.json",
+	"coop_result_ttl": 604800.0,
+	"coop_result_max_records": 2000,
+	"max_coop_claims_per_ip_per_minute": 30,
 }
 
 

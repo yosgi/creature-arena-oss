@@ -1,7 +1,9 @@
 extends SceneTree
 
-# 编队界面：44 条进化线的阶段 1 形态；接入进度服务时只允许已解锁进化线（未解锁按钮禁用并写出解锁关卡），
-# 首通解锁后可选；所选队伍能直接开战（1v1 match）。无进度服务时为旧版预览（全部可选，兼容旧调用方）。
+# 编队界面：44 条进化线的阶段 1 形态；接入进度服务时只允许已解锁进化线（未解锁按钮禁用，写明"孵蛋获得"，未遇见不剧透名字），
+# 解锁后可选；所选队伍能直接开战（1v1 match）。无进度服务时为旧版预览（全部可选，兼容旧调用方）。
+# 手势（经 SubViewport.push_input，触摸 + 引擎模拟鼠标）：从列表中部起滑能滑到底且不选中；短点只选一次；
+# 点未解锁条目只播放拒绝音效；横向划过两张卡不选中；鼠标点击仍可用。中英文 720×1280 布局与字号下限。
 # 运行：godot --headless --path . -s res://tests/test_team_picker.gd
 
 const TeamPicker := preload("res://scripts/app/team_picker_screen.gd")
@@ -10,14 +12,17 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
+const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
 
-class WonSim extends RefCounted:
-	var is_over := true
-	var winner_team := "A"
+const VIEW := Vector2(720, 1280)
+const MIN_FONT := 20
 
 
 var failures: Array[String] = []
 var checks := 0
+var vp: SubViewport
+var now_ms := 100000
 
 
 func _check(cond: bool, label: String) -> void:
@@ -32,55 +37,25 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	vp = SubViewport.new()
+	vp.size = Vector2i(VIEW)
+	vp.gui_disable_input = false
+	root.add_child(vp)
 	# 旧版预览（app_main 旧入口仍可调用 setup(sprites, team)）
 	var preview := TeamPicker.new()
 	preview.setup(SpriteLibrary.new(), ["pikachu", "squirtle", "bulbasaur"])
-	root.add_child(preview)
+	vp.add_child(preview)
 	await process_frame
 	_check(preview.entries.size() == 44 and preview.entry_buttons.size() == 44, "picker lists 44 families")
 	preview._select_species("vulpix")
 	_check(preview.selected[0] == "vulpix", "preview mode: any family selectable")
 	preview.queue_free()
 
-	# 接入进度：只有起始 3 条可选
-	var svc = ProgressService.new(Backends.MemoryBackend.new())
-	svc.accepted_sim_scripts.append(WonSim)
-	svc.load_progress()
-	var picker := TeamPicker.new()
-	picker.setup(null, [], svc)
-	root.add_child(picker)
-	await process_frame
-	_check(picker.selected == svc.get_team(), "progress mode starts from the saved team")
-	var enabled := 0
-	for fam in picker.entry_buttons:
-		if not (picker.entry_buttons[fam] as Button).disabled:
-			enabled += 1
-	_check(enabled == 3, "only 3 starter lines enabled (%d)" % enabled)
-	picker._select_species("vulpix")
-	_check(not picker.selected.has("vulpix"), "locked Vulpix cannot join")
-	var confirmed: Array = []
-	picker.team_confirmed.connect(func(team: Array) -> void: confirmed.append(team))
-	# 首通 stage_12 前置太远：直接按链路通关到 stage_12
-	for sid in ["stage_01", "stage_02", "stage_03", "stage_04", "stage_05", "stage_06", "stage_07", "stage_08", "stage_09", "stage_10", "stage_12"]:
-		var b: Dictionary = svc.begin_stage(sid)
-		var won := WonSim.new()
-		svc.bind_battle(str(b["battle_id"]), won)
-		svc.settle(sid, str(b["battle_id"]), won)
-	picker.refresh_texts()
-	_check(not (picker.entry_buttons["vulpix"] as Button).disabled, "Vulpix enabled after its stage is cleared")
-	picker._select_species("vulpix")
-	_check(picker.selected[0] == "vulpix", "unlocked Vulpix selected")
-	(picker.find_child("Save", true, false) as Button).pressed.emit()
-	_check(confirmed.size() == 1 and (confirmed[0] as Array)[0] == "vulpix", "team_confirmed emits the chosen team")
-	_check(bool(svc.set_team(confirmed[0])["ok"]), "chosen team accepted by progress")
-
-	# 所选队伍能开战（match 构造 1v1）
-	var solo = SoloSession.new(BattleConfig.load_default())
-	solo.setup_practice(confirmed[0])
-	solo.fixed_seed = 3
-	solo.start()
-	_check(solo.sim != null and solo.sim.get_active_unit("player") != null and solo.sim.get_active_unit("player").creature_id == "vulpix", "selected team starts a battle")
-	picker.queue_free()
+	for locale in ["en", "zh_CN"]:
+		Loc.set_locale(locale)
+		await _test_progress_mode(locale)
+	Loc.set_locale("en")
+	vp.queue_free()
 	await process_frame
 	if failures.is_empty():
 		print("test_team_picker: OK (%d checks)" % checks)
@@ -88,3 +63,210 @@ func _run() -> void:
 	else:
 		print("test_team_picker: %d FAILED of %d checks" % [failures.size(), checks])
 		quit(1)
+
+
+func _test_progress_mode(locale: String) -> void:
+	# 接入进度：只有初始 3 条可选
+	var svc = ProgressService.new(Backends.MemoryBackend.new())
+	svc.load_progress()
+	var picker := TeamPicker.new()
+	picker.setup(null, [], svc)
+	vp.add_child(picker)
+	await _frames(3)
+	_check(picker.selected == svc.get_team(), "[%s] progress mode starts from the saved team" % locale)
+	var enabled := 0
+	for fam in picker.entry_buttons:
+		if not (picker.entry_buttons[fam] as Button).disabled:
+			enabled += 1
+	_check(enabled == 3, "[%s] only 3 starter lines enabled (%d)" % [locale, enabled])
+	var vulpix: Button = picker.entry_buttons["vulpix"]
+	_check(vulpix.disabled and vulpix.text.contains(Loc.t("progress.dex.unknown_name")) and not vulpix.text.contains(Loc.pokemon_name("vulpix")), "[%s] unseen locked line hides its name (%s)" % [locale, vulpix.text])
+	_check(vulpix.text == Loc.t("pokedex.team.entry_locked", {"dex": "037", "name": Loc.t("progress.dex.unknown_name")}), "[%s] locked entry says it hatches from an egg" % locale)
+	picker._select_species("vulpix")
+	_check(not picker.selected.has("vulpix"), "[%s] locked Vulpix cannot join" % locale)
+	_check_layout(picker, "[%s] team picker" % locale)
+
+	var touch = TouchList.of(picker.scroll)
+	_check(touch != null and touch.item_count() == 44, "[%s] list uses touch_list with 44 items" % locale)
+	touch.clock_msec = func() -> int: return now_ms
+	var sounds: Array = []
+	picker.ui_sound.connect(func(id: String) -> void: sounds.append(id))
+	# 从列表中部起滑到底：不选中任何条目
+	var before: Array = picker.selected.duplicate()
+	var last: Button = picker.entry_buttons[str((picker.entries[picker.entries.size() - 1] as Dictionary)["family_id"])]
+	var guard := 0
+	while not picker.scroll.get_global_rect().encloses(last.get_global_rect()) and guard < 30:
+		var mid := picker.scroll.get_global_rect().get_center()
+		_drag(mid, mid - Vector2(0, 400), "touch")
+		await process_frame
+		guard += 1
+	_check(picker.scroll.get_global_rect().encloses(last.get_global_rect()), "[%s] dragging from the middle reaches the last line (%d drags)" % [locale, guard])
+	_check(picker.selected == before and sounds.is_empty(), "[%s] scrolling selects nothing (%s)" % [locale, sounds])
+	# 点未解锁条目：拒绝音效，不变
+	await _settle(touch, sounds)
+	var locked: Button = _visible_entry(picker, true)
+	_tap(locked.get_global_rect().get_center(), "touch")
+	_check(sounds == ["card_reject"] and picker.selected == before, "[%s] tapping a locked line only plays the reject sound (%s)" % [locale, sounds])
+	# 解锁 Vulpix（孵蛋结果由进度服务写入；这里直接改内存数据模拟）后可点选
+	(svc.store.data["unlocked"] as Array).append("vulpix")
+	picker.refresh_texts()
+	picker.scroll.scroll_vertical = 0
+	await _frames(2)
+	picker._choose_slot(0)
+	await _settle(touch, sounds)
+	vulpix = picker.entry_buttons["vulpix"]
+	var vc := vulpix.get_global_rect().get_center()
+	if not picker.scroll.get_global_rect().has_point(vc):
+		picker.scroll.scroll_vertical = int(vulpix.position.y)
+		await _frames(2)
+		vc = vulpix.get_global_rect().get_center()
+	_tap(vc, "touch")
+	_check(picker.selected[0] == "vulpix" and sounds == ["ui_click"], "[%s] one touch tap selects Vulpix once (%s)" % [locale, sounds])
+	# 横向划过两张卡：不选中
+	await _settle(touch, sounds)
+	var row := _row_pair(picker)
+	if row.size() == 2:
+		var sel_before: Array = picker.selected.duplicate()
+		_drag((row[0] as Button).get_global_rect().get_center(), (row[1] as Button).get_global_rect().get_center(), "touch")
+		_check(picker.selected == sel_before and sounds.is_empty(), "[%s] horizontal swipe across two cards selects nothing" % locale)
+	# 鼠标点击仍可用
+	await _settle(touch, sounds)
+	picker._choose_slot(2)
+	var starter: Button = picker.entry_buttons["charmander"]
+	picker.scroll.scroll_vertical = int(starter.position.y)
+	await _frames(2)
+	sounds.clear()
+	_tap(starter.get_global_rect().get_center(), "mouse")
+	_check(picker.selected[2] == "charmander", "[%s] mouse click selects (%s)" % [locale, picker.selected])
+	_check_layout(picker, "[%s] team picker after selection" % locale)
+
+	var confirmed: Array = []
+	picker.team_confirmed.connect(func(team: Array) -> void: confirmed.append(team))
+	(picker.find_child("Save", true, false) as Button).pressed.emit()
+	_check(confirmed.size() == 1 and (confirmed[0] as Array)[0] == "vulpix", "[%s] team_confirmed emits the chosen team" % locale)
+	_check(bool(svc.set_team(confirmed[0])["ok"]), "[%s] chosen team accepted by progress" % locale)
+	if locale == "en":
+		# 所选队伍能开战（match 构造 1v1）
+		var solo = SoloSession.new(BattleConfig.load_default())
+		solo.setup_practice(confirmed[0])
+		solo.fixed_seed = 3
+		solo.start()
+		_check(solo.sim != null and solo.sim.get_active_unit("player") != null and solo.sim.get_active_unit("player").creature_id == "vulpix", "selected team starts a battle")
+	picker.queue_free()
+	await _frames(2)
+
+
+func _frames(n: int = 2) -> void:
+	for i in n:
+		await process_frame
+
+
+func _settle(touch, sounds: Array) -> void:
+	now_ms += 5000
+	touch.reset_dedupe()
+	sounds.clear()
+	await process_frame
+
+
+func _visible_entry(picker, want_disabled: bool) -> Button:
+	var s: Rect2 = picker.scroll.get_global_rect()
+	for fam in picker.entry_buttons:
+		var b: Button = picker.entry_buttons[fam]
+		if b.disabled == want_disabled and s.encloses(b.get_global_rect()):
+			return b
+	return null
+
+
+# 同一行两张可见卡片（横向手势用）
+func _row_pair(picker) -> Array:
+	var s: Rect2 = picker.scroll.get_global_rect()
+	var vis: Array = []
+	for fam in picker.entry_buttons:
+		var b: Button = picker.entry_buttons[fam]
+		if s.encloses(b.get_global_rect()):
+			vis.append(b)
+	for a in vis:
+		for b in vis:
+			if a != b and is_equal_approx((a as Button).get_global_rect().position.y, (b as Button).get_global_rect().position.y) and (a as Button).get_global_rect().position.x < (b as Button).get_global_rect().position.x:
+				return [a, b]
+	return []
+
+
+func _mouse(pos: Vector2, pressed: bool, device: int) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.device = device
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = pressed
+	ev.position = pos
+	ev.global_position = pos
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	vp.push_input(ev, true)
+
+
+func _move(pos: Vector2, rel: Vector2, mode: String) -> void:
+	var mm := InputEventMouseMotion.new()
+	mm.device = InputEvent.DEVICE_ID_EMULATION if mode == "touch" else 0
+	mm.position = pos
+	mm.global_position = pos
+	mm.relative = rel
+	mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+	vp.push_input(mm, true)
+	if mode == "touch":
+		var ev := InputEventScreenDrag.new()
+		ev.index = 0
+		ev.position = pos
+		ev.relative = rel
+		vp.push_input(ev, true)
+
+
+func _press(pos: Vector2, pressed: bool, mode: String) -> void:
+	if mode == "touch":
+		_mouse(pos, pressed, InputEvent.DEVICE_ID_EMULATION)
+		var ev := InputEventScreenTouch.new()
+		ev.index = 0
+		ev.pressed = pressed
+		ev.position = pos
+		vp.push_input(ev, true)
+	else:
+		_mouse(pos, pressed, 0)
+
+
+func _tap(pos: Vector2, mode: String) -> void:
+	_press(pos, true, mode)
+	now_ms += 60
+	_press(pos, false, mode)
+
+
+func _drag(from: Vector2, to: Vector2, mode: String) -> void:
+	_press(from, true, mode)
+	var prev := from
+	for i in range(1, 9):
+		now_ms += 150
+		var p := from.lerp(to, float(i) / 8.0)
+		_move(p, p - prev, mode)
+		prev = p
+	now_ms += 150
+	_press(to, false, mode)
+
+
+func _check_layout(node: Node, where: String) -> void:
+	var bad_font: Array = []
+	var overflow: Array = []
+	_walk(node, bad_font, overflow)
+	_check(bad_font.is_empty(), "%s: all text >= %d logical px (%s)" % [where, MIN_FONT, bad_font.slice(0, 5)])
+	_check(overflow.is_empty(), "%s: nothing overflows the 720 px width (%s)" % [where, overflow.slice(0, 5)])
+
+
+func _walk(node: Node, bad_font: Array, overflow: Array) -> void:
+	if node is CanvasItem and not (node as CanvasItem).is_visible_in_tree():
+		return
+	if node is Control:
+		var c: Control = node
+		var has_text := (c is Label and (c as Label).text != "") or (c is Button and (c as Button).text != "")
+		if has_text and c.get_theme_font_size("font_size") < MIN_FONT:
+			bad_font.append("%s=%d" % [c.name, c.get_theme_font_size("font_size")])
+		var r := c.get_global_rect()
+		if r.position.x < -1.0 or r.end.x > VIEW.x + 1.0:
+			overflow.append("%s x[%d,%d]" % [c.get_path(), int(r.position.x), int(r.end.x)])
+	for child in node.get_children():
+		_walk(child, bad_font, overflow)

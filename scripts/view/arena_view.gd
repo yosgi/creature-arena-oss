@@ -7,6 +7,15 @@ extends Node2D
 # 进化（阶段星标、进化爆发与短暂光环、缺进化形态图时保持原图）；状态图标与持续表现、治疗绿色飘字、场地技能的地形变化；
 # 职业徽章；满级主战在手动优先窗口内头顶"即将自动释放"倒计时（自动释放走同一套预警演出）。
 # 所有玩家可见文字经 Loc（scripts/ui/battle_text.gd），字体一律 Loc.font()；切换语言时重绘（飘字按 key 渲染）。
+# v5 增量（docs/v5_contract.md 第 2 节）：
+#   招式特效 —— data/vfx_profiles.json（vfx_library.gd 解析）按招式组合基元：attack_started / skill_used / signature_telegraph /
+#     partner_skill_used 播 cast，投射物按 travel 的外观与拖尾绘制（无投射物的招式在施放者与目标之间画 beam），damage / skill_used /
+#     signature_resolved 播 impact；施加状态时记录 profile.aura，持续特效每帧按单位当前状态绘制（快照恢复 = 状态在即可，记录缺失时按
+#     status_auras / 状态类别）。低特效模式（set_effect_density ≤ LOW_DENSITY）只用 profile.low 的关键轮廓，绝招预警、命中数字照常。
+#   暴击 —— damage.critical：更大的金色数字 + "暴击！" + 白闪星形冲击；守住屏障挡下的伤害显示涟漪与"守住！"。
+#   状态 —— 每个单位头顶一行状态图标（含层数 ×n 与剩余整秒，主战与伙伴各自一行），在 Overlay 按屏幕像素排版；
+#     控制（麻痹 / 睡眠 / 眩晕）= 精灵着色 + 动作变化 + 脚下虚线圈 + 电网 / Zzz / 绕头星，保护 = 蜂窝六角屏障。
+#   体型 —— unit_view 按 visual_scale 以脚底为锚点缩放，HP 条、头顶标签、状态行与特效锚点随体型抬高。
 #
 # 坐标：
 #   世界坐标 —— sim 中的坐标（原点左上，player 在下方）。
@@ -36,6 +45,7 @@ const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 
 const MARGIN_COLOR := Color("0d151c")
 const ALLY_COLOR := TeamView.SELF          # 观察者本人
@@ -71,6 +81,11 @@ const TYPE_COLORS := {
 	"psychic": Color("ff7dc7"),
 	"ghost": Color("a58beb"),
 	"fairy": Color("ffb6df"),
+	"flying": Color("a8c8ff"),
+	"ice": Color("9ee8ff"),
+	"dragon": Color("8b7bff"),
+	"dark": Color("8e7a9e"),
+	"steel": Color("b8c4cc"),
 }
 const TERRAIN_COLORS := {
 	"neutral": Color("e0c08f"),
@@ -95,6 +110,11 @@ const FLASH_ALPHA := 0.5
 const BIG_TEXT_LIFE := 1.0
 const CROWDED_DENSITY := 0.6        # 2v2 / 同屏 5 个以上单位时的特效密度
 const LABEL_GAP := 4.0              # 标签避让的最小间距（屏幕像素）
+const LOW_DENSITY := 0.45           # 特效密度不高于该值 = 低特效模式（只保留 profile.low 关键轮廓）
+const CRIT_COLOR := Color("ffb22e")
+const PROTECT_COLOR := Color("9fe6ff")
+const STATUS_ROW_MAX := 4           # 头顶状态行最多图标数（其余显示 +n）
+const MUTED_TEXT := Color("c4ced5")
 
 var sim = null
 var sprites = null                  # SpriteLibrary 实例
@@ -146,6 +166,13 @@ var _phys := 1.0                    # Overlay 本地像素 → 物理像素
 var _rel_cache: Dictionary = {}     # side -> self / mate / enemy（观察者关系，setup / 换视角时清空）
 var _density_override := -1.0       # <0 自动（2v2 / 拥挤时降级），否则固定密度
 var _labels: Array = []             # 最近一帧实际绘制的头顶 / 脚下标签：[{rect, text, prio, kind}]
+# v5
+var _vfx = null                     # VfxLibrary
+var _status_defs: Dictionary = {}   # config.statuses
+var _profile_cache: Dictionary = {} # move_id -> profile id
+var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}（施加时由 profile 记录；快照恢复时缺失则按状态推断）
+var _status_rows: Array = []        # 最近一帧绘制的状态行（测试用）：[{unit_id, items: [{id, category, stacks, seconds, rect}]}]
+var _vfx_log: Array = []            # 最近触发的 profile 阶段（测试用）：[{profile, phase, count}]
 
 
 func _init() -> void:
@@ -218,8 +245,15 @@ func setup(p_sim, p_sprites) -> void:
 	tile_size = float(arena.get("tile", 32))
 	var cards: Dictionary = _cfg.get("cards", {})
 	_auto_window = float((cards.get("signature", {}) as Dictionary).get("manual_priority_window", 4.0))
-	_partner_duration = float((cards.get("partner", {}) as Dictionary).get("duration", 8.0))
 	_barrel_radius = float((_cfg.get("barrels", {}) as Dictionary).get("radius", 16.0))
+	_partner_duration = float((cards.get("partner", {}) as Dictionary).get("duration", 5.0))
+	if _vfx == null:
+		_vfx = VfxLibrary.new()
+	var sd: Variant = _cfg.get("statuses", {})
+	_status_defs = sd if sd is Dictionary else {}
+	_profile_cache.clear()
+	_aura_rec.clear()
+	_vfx_log.clear()
 	_rel_cache.clear()
 	_flip = TeamView.viewer_flipped(sim, viewer_side)
 	_setup_terrain()
@@ -414,10 +448,59 @@ func get_projectile_display_position(projectile_id: String):
 # 特效密度：d <= 0 恢复自动（2v2 或同屏 5 个以上单位时降到 CROWDED_DENSITY），否则固定为 d（0.3–1.0，低端机可调低）
 func set_effect_density(d: float) -> void:
 	_density_override = clampf(d, 0.3, 1.0) if d > 0.0 else -1.0
+	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if sim != null and _crowded() else 1.0)
+	_fx.density = dens
+	_pfx.density = dens
 
 
 func get_effect_density() -> float:
 	return _fx.density
+
+
+# 低特效模式：固定密度 ≤ LOW_DENSITY（低端机 / 设置）。只保留 profile.low 的关键轮廓、预警与命中。
+func is_low_effects() -> bool:
+	var d: float = _density_override if _density_override > 0.0 else _fx.density
+	return d <= LOW_DENSITY + 0.001
+
+
+func get_vfx_library():
+	if _vfx == null:
+		_vfx = VfxLibrary.new()
+	return _vfx
+
+
+# 招式 → profile id（缓存；配置缺 vfx_profile 时按同名 / kind / 属性缺省回退）
+func get_vfx_profile_id(move_id: String) -> String:
+	if _profile_cache.has(move_id):
+		return str(_profile_cache[move_id])
+	var pid: String = str(get_vfx_library().resolve_id(move_id, _move(move_id)))
+	_profile_cache[move_id] = pid
+	return pid
+
+
+# 直接播放某 profile 的一个阶段（cast / beam / impact），from / to 为显示坐标（身体中心）。返回生成的基元数。测试 / 演示用。
+func play_vfx(profile_id: String, phase: String, from_disp: Vector2, to_disp: Vector2, k: float = 1.0) -> int:
+	var ctx := {"caster": from_disp, "caster_feet": from_disp + Vector2(0, BODY_HEIGHT), "target": to_disp,
+		"target_feet": to_disp + Vector2(0, BODY_HEIGHT), "point": to_disp, "k": k}
+	return _play_phase(profile_id, phase, ctx)
+
+
+# 最近触发的 profile 阶段：[{profile, phase, count}]（测试用，最多 64 条）
+func get_vfx_log() -> Array:
+	return _vfx_log
+
+
+# 最近一帧绘制的状态行：[{unit_id, items: [{id, category, stacks, seconds, rect}], more}]
+func get_status_rows() -> Array:
+	return _status_rows
+
+
+# 当前飘字：[{text, size, color}]（测试用：暴击飘字更大）
+func get_floating_text_entries() -> Array:
+	var out: Array = []
+	for tx in _texts:
+		out.append({"text": _text_of(tx), "size": float(tx["size"]), "color": tx["color"]})
+	return out
 
 
 func _crowded() -> bool:
@@ -513,7 +596,10 @@ func handle_event(ev: Dictionary) -> void:
 		"attack_started":
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
-				v.on_attack_started(str(ev.get("move_id", "")), str(ev.get("target_id", "")), float(ev.get("windup", 0.4)))
+				var amid: String = str(ev.get("move_id", ""))
+				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)))
+				# v5：招式起手（cast）
+				_play_phase(get_vfx_profile_id(amid), "cast", _ctx(v, _views.get(str(ev.get("target_id", "")))))
 		"projectile_launched":
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
@@ -526,7 +612,7 @@ func handle_event(ev: Dictionary) -> void:
 			var v = _views.get(str(ev.get("unit_id", "")))
 			if v != null and int(ev.get("amount", 0)) > 0:
 				_spawn_raw("+%d" % int(ev.get("amount", 0)), v.position + Vector2(14, -BODY_HEIGHT * 2.0), HEAL_COLOR, 34.0)
-				_fx.spawn_plus(v.position + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 5, 0.8)
+				_fx.spawn_plus(_body(v), HEAL_COLOR, 5, 0.8)
 		"unit_fainted":
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
@@ -556,16 +642,20 @@ func handle_event(ev: Dictionary) -> void:
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
 				v.shield_left = float(ev.get("duration", 2.0))
-				var c: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
+				var c: Vector2 = _body(v)
 				_pfx.spawn_frames(c, 78.0, _pfx.get_frames(SHIELD_VFX), SHIELD_COLOR, 0.45)
 				_fx.spawn_ring(c, 10.0, 46.0, SHIELD_COLOR, 5.0, 0.4)
 		"shield_expired":
 			var v = _views.get(str(ev.get("unit_id", "")))
 			if v != null and v.is_drawable():
 				v.shield_left = 0.0
-				_fx.spawn_ring(v.position + Vector2(0, -BODY_HEIGHT), 30.0, 44.0, Color(SHIELD_COLOR, 0.8), 3.0, 0.3)
+				_fx.spawn_ring(_body(v), 30.0, 44.0, Color(SHIELD_COLOR, 0.8), 3.0, 0.3)
 		"status_expired":
-			pass
+			_on_status_expired(ev)
+		"status_stacks_changed":
+			_on_status_stacks(ev)
+		"protect_blocked":
+			_on_protect_blocked(ev)
 		"signature_telegraph":
 			_on_signature_telegraph(ev)
 		"signature_resolved":
@@ -574,6 +664,140 @@ func handle_event(ev: Dictionary) -> void:
 			_on_signature_cancelled(ev)
 		_:
 			pass
+
+
+# ---------------------------------------------------------------- v5：招式特效组合
+
+# 单位身体中心 / 头顶标签锚点（显示坐标，随体型）
+func _body(v, mult: float = 1.0) -> Vector2:
+	return v.position + Vector2(0, -v.body_height(BODY_HEIGHT) * mult)
+
+
+func _head_pos(v) -> Vector2:
+	var extra: float = float(v.head_height()) - UnitView.HEAD_H
+	if not v.statuses.is_empty():
+		extra += 8.0      # 有状态行时再抬高一点，避免与状态行重叠
+	return v.position + Vector2(0, -104.0 - extra)
+
+
+# 特效上下文：施放者 / 目标（视图）或目标点（显示坐标）
+func _ctx(caster_v, target_v, point = null) -> Dictionary:
+	var ctx: Dictionary = {"k": 1.0}
+	var c: Vector2 = arena_size * 0.5
+	if caster_v != null:
+		ctx["caster"] = _body(caster_v)
+		ctx["caster_feet"] = caster_v.position
+		c = caster_v.position
+	if target_v != null:
+		ctx["target"] = _body(target_v)
+		ctx["target_feet"] = target_v.position
+	elif point is Vector2:
+		ctx["target"] = (point as Vector2) + Vector2(0, -BODY_HEIGHT)
+		ctx["target_feet"] = point
+	else:
+		var fwd: Vector2 = c + (SpriteLibrary.dir_vector(caster_v.dir) * 80.0 if caster_v != null else Vector2.ZERO)
+		ctx["target"] = fwd + Vector2(0, -BODY_HEIGHT)
+		ctx["target_feet"] = fwd
+	if not ctx.has("caster"):
+		ctx["caster"] = ctx["target"]
+		ctx["caster_feet"] = ctx["target_feet"]
+	ctx["point"] = point if point is Vector2 else ctx["target_feet"]
+	return ctx
+
+
+func _anchor(key: String, ctx: Dictionary) -> Vector2:
+	match key:
+		"caster":
+			return ctx["caster"]
+		"caster_feet":
+			return ctx["caster_feet"]
+		"target_feet":
+			return ctx["target_feet"]
+		"point":
+			return ctx["point"]
+	return ctx["target"]
+
+
+func _spec_color(v: Variant, base: Color) -> Color:
+	var s := str(v) if v != null else "type"
+	if s == "" or s == "type":
+		return base
+	if s == "white":
+		return Color.WHITE
+	return Color.from_string(s, base)
+
+
+# 播放 profile 的一个阶段（cast / beam / impact），返回生成的基元数。低特效模式取 profile.low。
+func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
+	if pid == "":
+		return 0
+	var lib = get_vfx_library()
+	var specs: Array = lib.phase_specs(pid, phase, is_low_effects())
+	if specs.is_empty():
+		return 0
+	var type: String = lib.profile_type(pid)
+	var base_col: Color = TYPE_COLORS.get(type, Color.WHITE)
+	var k: float = float(ctx.get("k", 1.0))
+	var default_at := "caster" if phase == "cast" else "target"
+	var n := 0
+	for item in specs:
+		if not (item is Dictionary):
+			continue
+		var spec: Dictionary = item
+		var pname: String = str(spec.get("p", ""))
+		var at := _anchor(str(spec.get("at", default_at)), ctx)
+		var pos := at
+		# 方向终点：施放阶段朝向目标；命中阶段沿施放者 → 目标方向继续
+		var tgt: Vector2 = ctx["target"]
+		var cst: Vector2 = ctx["caster"]
+		var to: Vector2 = tgt if at.distance_to(tgt) > 1.0 else at + (tgt - cst)
+		if str(spec.get("from", "")) == "caster":
+			pos = ctx["caster"]
+			to = at
+		if pname == "elemental" and not spec.has("element"):
+			spec = spec.duplicate()
+			spec["element"] = type
+		var col := _spec_color(spec.get("color"), base_col)
+		var layer: Node2D = _pfx if pname == "pillar" else _fx
+		if layer.spawn_prim(pname, pos, to, col, spec, k):
+			n += 1
+	_vfx_log.append({"profile": pid, "phase": phase, "count": n})
+	if _vfx_log.size() > 64:
+		_vfx_log.pop_front()
+	return n
+
+
+# 状态施加时记录持续特效（profile.aura 优先）；快照恢复时没有记录，按 status_auras / 类别推断
+func _record_aura(unit_id: String, sid: String, move_id: String) -> void:
+	if move_id == "":
+		return
+	var aura: String = str(get_vfx_library().profile_aura(get_vfx_profile_id(move_id)))
+	if aura == "":
+		return
+	if not _aura_rec.has(unit_id):
+		_aura_rec[unit_id] = {}
+	(_aura_rec[unit_id] as Dictionary)[sid] = aura
+
+
+func _aura_of(unit_id: String, sid: String) -> String:
+	var rec: Dictionary = _aura_rec.get(unit_id, {})
+	if not rec.has(sid):
+		# 本地核心在单位上记录了施加来源招式（status_sources）：重建画面时也能还原招式自己的持续特效
+		var v = _views.get(unit_id)
+		if v != null and v.status_sources.has(sid):
+			var src: Variant = v.status_sources[sid]
+			var mid: String = str((src as Dictionary).get("move_id", "")) if src is Dictionary else ""
+			if mid != "":
+				var aura: String = str(get_vfx_library().profile_aura(get_vfx_profile_id(mid)))
+				if aura != "":
+					return aura
+	var dv: Variant = _status_defs.get(sid)
+	return str(get_vfx_library().aura_for_status(sid, dv as Dictionary if dv is Dictionary else {}, str(rec.get(sid, ""))))
+
+
+func _status_cat(sid: String) -> String:
+	var dv: Variant = _status_defs.get(sid)
+	return VfxLibrary.status_category(sid, dv as Dictionary if dv is Dictionary else {})
 
 
 # ---------------------------------------------------------------- 内部：数据访问
@@ -698,6 +922,7 @@ func _ensure_view(unit_id: String):
 			var sset = sprites.get_for_creature(alt)
 			if sset != null and not sset.is_placeholder:
 				v.stage_sprites[int((st as Dictionary).get("stage", 1))] = sset
+	v.status_defs = _status_defs
 	v.init_from_unit(u, sprites.get_for_creature(creature), _flip, arena_size, _team_of(str(u.side)))
 	v.remote = remote_mode
 	_views[unit_id] = v
@@ -909,40 +1134,59 @@ func _on_damage(ev: Dictionary) -> void:
 	var v = _ensure_view(target_id)
 	if v == null:
 		return
-	v.on_damaged()
+	var amount: int = int(ev.get("amount", 0))
 	var move_id: String = str(ev.get("move_id", ""))
 	var m := _move(move_id)
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
-	var hit_pos: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
+	var hit_pos: Vector2 = _body(v)
 	var kind: String = str(m.get("kind", ""))
-	if kind == "melee" or kind == "dash":
-		var src = _views.get(str(ev.get("source_id", "")))
+	# v5：守住（protect）挡下的伤害：屏障涟漪 + "守住！"，不播受击
+	if amount <= 0 and (bool(ev.get("protected", ev.get("blocked", false))) or v.protected):
+		_on_protect_blocked({"unit_id": target_id})
+		return
+	v.on_damaged()
+	var src = _views.get(str(ev.get("source_id", "")))
+	if (kind == "melee" or kind == "dash") and not is_low_effects():
 		var ang := 0.0
 		if src != null:
 			ang = (v.position - src.position).angle()
 		_fx.spawn_particle(str(m.get("vfx", "")), hit_pos, ang, MELEE_VFX_SIZE, col)
-	elif kind != "signature":
-		_fx.spawn_ring(hit_pos, 6.0, 34.0, col, 4.0, 0.3)
-	if kind != "signature":
-		_fx.spawn_elemental_impact(str(m.get("type", "normal")), hit_pos, col)
+	if kind != "signature" and move_id != "":
+		# v5：按招式的命中冲击（近战 / 冲刺另画施放者 → 目标的 beam）
+		var pid := get_vfx_profile_id(move_id)
+		var dctx := _ctx(src if src != null else v, v)
+		if kind == "melee" or kind == "dash":
+			_play_phase(pid, "beam", dctx)
+		_play_phase(pid, "impact", dctx)
 	if v.shield_left > 0.0:
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
-	var amount: int = int(ev.get("amount", 0))
-	var base: Vector2 = v.position + Vector2(0, -BODY_HEIGHT * 2.2)
+	var base: Vector2 = _body(v, 2.2)
 	var big := 1.25 if kind == "signature" else 1.0
-	if str(ev.get("status", "")) in ["burn", "poisoned"] or (move_id == "" and str(ev.get("source_id", "")) == ""):
+	if str(ev.get("status", "")) in ["burn", "poisoned", "poison"] or (move_id == "" and str(ev.get("source_id", "")) == ""):
 		# 持续伤害（灼伤等）：小号橙色数字
-		_spawn_raw(str(amount), base, UnitView.STATUS_COLORS.get(str(ev.get("status", "burn")), UnitView.STATUS_COLORS["burn"]), 28.0)
+		var dot_cat := _status_cat(str(ev.get("status", "burn")))
+		_spawn_raw(str(amount), base, UnitView.CATEGORY_COLORS.get(dot_cat, UnitView.STATUS_COLORS["burn"]), 28.0)
 		return
-	if eff > 1.01:
+	var crit: bool = bool(ev.get("critical", false))
+	if crit:
+		# v5 暴击：白闪星形冲击 + 更大的金色数字 + "暴击！"，轻微震屏
+		_fx.spawn_crit(hit_pos, CRIT_COLOR, v.scale_shown)
+		_spawn_raw(str(amount), base, CRIT_COLOR, 60.0 * big)
+		_spawn_key("battle.fx.crit", {}, base + Vector2(0, -30), Color("fff1a8"), 34.0, 1.1)
+		if _shake_t < SHAKE_LIFE * 0.5:
+			_shake_t = SHAKE_LIFE * 0.5
+			_shake_amp = SHAKE_AMP * 0.45
+	elif eff > 1.01:
 		_spawn_raw(str(amount), base, Color("ffb22e"), 54.0 * big)
-		_spawn_key("battle.fx.super", {}, base + Vector2(0, -26), Color("ffe08a"), 28.0)
 	elif eff < 0.99:
 		_spawn_raw(str(amount), base, Color("c3ccd2"), 32.0 * big)
-		_spawn_key("battle.fx.resist", {}, base + Vector2(0, -20), Color("c3ccd2"), 22.0)
 	else:
 		_spawn_raw(str(amount), base, Color.WHITE, 42.0 * big)
+	if eff > 1.01:
+		_spawn_key("battle.fx.super", {}, base + Vector2(0, -26 - (30 if crit else 0)), Color("ffe08a"), 28.0)
+	elif eff < 0.99:
+		_spawn_key("battle.fx.resist", {}, base + Vector2(0, -20 - (30 if crit else 0)), Color("c3ccd2"), 22.0)
 	# 场地加成：飘字下方小字提示
 	var tm: float = float(ev.get("terrain_multiplier", 1.0))
 	if tm > 1.01:
@@ -958,7 +1202,7 @@ func _on_swapped(ev: Dictionary) -> void:
 	if out != null and out.is_drawable() and out.faint_time < 0.0:
 		var tex: Texture2D = out.current_texture()
 		if tex != null:
-			_ghosts.append({"tex": tex, "rect": out.sprite_rect(tex), "t": 0.0, "color": col})
+			_ghosts.append({"tex": tex, "rect": out.sprite_rect(tex, out.current_scale()), "t": 0.0, "color": col})
 		_fx.spawn_beam(out.position, col, 0.4)
 		out.visible = false
 		out.shield_left = 0.0
@@ -975,7 +1219,7 @@ func _on_card_played(ev: Dictionary) -> void:
 		if caster == null:
 			caster = _views.get(_active_id(side))
 		if caster != null:
-			_spawn_key("battle.fx.auto_cast", {}, caster.position + Vector2(0, -BODY_HEIGHT * 4.2), GOLD, 32.0, 1.2)
+			_spawn_key("battle.fx.auto_cast", {}, _body(caster, 4.2), GOLD, 32.0, 1.2)
 			_fx.spawn_ring(caster.position, 10.0, 70.0, GOLD, 6.0, 0.5, 0.45)
 		return
 	if kind != "shield":
@@ -983,7 +1227,7 @@ func _on_card_played(ev: Dictionary) -> void:
 	var actor = _views.get(_active_id(side))
 	if actor == null:
 		return
-	_spawn_ref(BattleText.card_ref(str(ev.get("def_id", "shield")), _cfg), actor.position + Vector2(0, -BODY_HEIGHT * 3.4), SHIELD_COLOR, 30.0, 1.2)
+	_spawn_ref(BattleText.card_ref(str(ev.get("def_id", "shield")), _cfg), _body(actor, 3.4), SHIELD_COLOR, 30.0, 1.2)
 
 
 func _on_signature_telegraph(ev: Dictionary) -> void:
@@ -999,6 +1243,10 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		var col := _move_color(str(ev.get("move_id", "")))
 		_fx.spawn_ring(v.position, 6.0, 60.0, col, 6.0, 0.5, 0.45)
 		_fx.spawn_beam(v.position, col, 0.5)
+		# v5：大招起手仪式（profile cast，略放大）
+		var tctx := _ctx(v, null, to_display(_vec(ev.get("center", ev.get("origin", Vector2.ZERO)))))
+		tctx["k"] = 1.25
+		_play_phase(get_vfx_profile_id(str(ev.get("move_id", ""))), "cast", tctx)
 
 
 func _on_signature_resolved(ev: Dictionary) -> void:
@@ -1027,6 +1275,11 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
 	_pfx.spawn_elemental_impact(str(m.get("type", "normal")), focus, col, 2.1, 0.8)
+	# v5：按招式的结算冲击（落点处放大）
+	var sctx := _ctx(_views.get(str(ev.get("unit_id", ""))), null, focus)
+	sctx["target"] = focus
+	sctx["k"] = 1.6
+	_play_phase(get_vfx_profile_id(move_id), "impact", sctx)
 	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, focus + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
 	var hits: Array = ev.get("hit_ids", [])
 	if hits.is_empty():
@@ -1064,10 +1317,10 @@ func _on_signature_cancelled(ev: Dictionary) -> void:
 		_tele.erase(id)
 		_fx.spawn_shards(pts, center, Color("9aa4ab"), 0.65)
 	var caster = _views.get(str(ev.get("unit_id", "")))
-	var at: Vector2 = caster.position + Vector2(0, -BODY_HEIGHT * 3.0) if caster != null else center
+	var at: Vector2 = _body(caster, 3.0) if caster != null else center
 	_spawn_key("battle.fx.cancelled", {}, at, Color("c3ccd2"), 34.0, 1.1)
 	if caster != null:
-		_fx.spawn_sparks(caster.position + Vector2(0, -BODY_HEIGHT), Color("9aa4ab"), 10, 34.0, 0.4)
+		_fx.spawn_sparks(_body(caster), Color("9aa4ab"), 10, 34.0, 0.4)
 
 
 # ---------------------------------------------------------------- v3 事件：伙伴
@@ -1078,12 +1331,12 @@ func _partner_enter_fx(v) -> void:
 		return
 	_partner_fx_at[v.unit_id] = _time
 	var col := _partner_color(v.side)
-	var c: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
+	var c: Vector2 = _body(v)
 	_fx.spawn_beam(v.position, col, 0.55)
 	_fx.spawn_ring(v.position, 6.0, 58.0, col, 5.0, 0.55, 0.45)
 	_fx.spawn_ring(c, 4.0, 40.0, Color.WHITE, 3.0, 0.35)
 	_fx.spawn_sparks(c, col, 12, 46.0, 0.5)
-	_spawn_key("battle.fx.partner_in", {}, v.position + Vector2(0, -BODY_HEIGHT * 4.0), col, 34.0, 1.2)
+	_spawn_key("battle.fx.partner_in", {}, _body(v, 4.0), col, 34.0, 1.2)
 
 
 func _on_partner_summoned(ev: Dictionary) -> void:
@@ -1115,10 +1368,10 @@ func _on_partner_returned(ev: Dictionary) -> void:
 	if v.is_drawable() and v.faint_time < 0.0:
 		var tex: Texture2D = v.current_texture()
 		if tex != null:
-			_ghosts.append({"tex": tex, "rect": v.sprite_rect(tex), "t": 0.0, "color": col})
+			_ghosts.append({"tex": tex, "rect": v.sprite_rect(tex, v.current_scale()), "t": 0.0, "color": col})
 		_fx.spawn_beam(v.position, col, 0.45)
 		_fx.spawn_ring(v.position, 30.0, 8.0, col, 4.0, 0.4, 0.45)
-		_spawn_key("battle.fx.partner_out", {}, v.position + Vector2(0, -BODY_HEIGHT * 3.4), col, 28.0, 1.0)
+		_spawn_key("battle.fx.partner_out", {}, _body(v, 3.4), col, 28.0, 1.0)
 	v.visible = false
 	v.shield_left = 0.0
 
@@ -1150,17 +1403,23 @@ func _on_partner_skill(ev: Dictionary) -> void:
 			_fx.spawn_ring(to + Vector2(0, -BODY_HEIGHT), 8.0, 48.0, col, 5.0, 0.4)
 		"guard":
 			if tv != null:
-				_fx.spawn_dome(tv.position + Vector2(0, -BODY_HEIGHT), 44.0, SHIELD_COLOR, 0.9)
+				_fx.spawn_dome(_body(tv), 44.0, SHIELD_COLOR, 0.9)
 			_fx.spawn_ring(from, 10.0, 56.0, UnitView.STATUS_COLORS["taunt"], 4.0, 0.5, 0.45)
 		"heal":
 			if tv != null:
-				_fx.spawn_plus(tv.position + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 8, 1.0)
+				_fx.spawn_plus(_body(tv), HEAL_COLOR, 8, 1.0)
 				_fx.spawn_ring(tv.position, 8.0, 50.0, HEAL_COLOR, 4.0, 0.5, 0.45)
 			_fx.spawn_streak(from + Vector2(0, -BODY_HEIGHT), to + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 0.35)
 		_:
 			_fx.spawn_ring(from, 8.0, 50.0, col, 4.0, 0.4, 0.45)
 	_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT), 6.0, 34.0, pcol, 4.0, 0.35)
-	_spawn_ref(_move_ref(move_id), from + Vector2(0, -BODY_HEIGHT * 4.2), pcol.lightened(0.2), 32.0, 1.3)
+	# v5：伙伴技能也走招式 profile（起手；辅助类直接给目标命中表现，攻击类由 damage 事件负责）
+	var pctx := _ctx(v, tv, null if tv != null else to)
+	var ppid := get_vfx_profile_id(move_id)
+	_play_phase(ppid, "cast", pctx)
+	if kind == "guard" or kind == "heal":
+		_play_phase(ppid, "impact", pctx)
+	_spawn_ref(_move_ref(move_id), _body(v, 4.2), pcol.lightened(0.2), 32.0, 1.3)
 
 
 # ---------------------------------------------------------------- v3 事件：进化 / 状态 / 技能
@@ -1190,13 +1449,76 @@ func _on_evolved(ev: Dictionary) -> void:
 
 
 func _on_status_applied(ev: Dictionary) -> void:
+	var uid: String = str(ev.get("unit_id", ""))
+	var sid: String = str(ev.get("status", ""))
+	_record_aura(uid, sid, str(ev.get("move_id", ev.get("source_move_id", ""))))
+	var v = _views.get(uid)
+	if v == null or not v.visible:
+		return
+	var cat := _status_cat(sid)
+	var col: Color = UnitView.CATEGORY_COLORS.get(cat, Color.WHITE)
+	var c: Vector2 = _body(v)
+	_fx.spawn_ring(c, 8.0, 36.0, col, 3.0, 0.35)
+	# 施加瞬间的类别轮廓：控制 = 电网 / Zzz / 绕头星，保护 = 屏障展开，增益 = 上浮符号
+	match cat:
+		"paralysis":
+			_fx.spawn_prim("lattice", c, c, col, {"r": 30.0 * v.scale_shown, "life": 0.6})
+		"sleep":
+			_fx.spawn_prim("glyph", c + Vector2(10, -20), c, col, {"g": "zzz", "size": 14.0, "life": 0.9})
+		"stun":
+			_fx.spawn_prim("stars", _body(v, 2.0), c, col, {"n": 3, "r": 18.0, "life": 0.8})
+		"protect":
+			_fx.spawn_prim("barrier", c, c, col, {"r": 42.0 * v.scale_shown, "life": 0.5})
+		"attack_up":
+			_fx.spawn_prim("glyph", c + Vector2(0, -24), c, col, {"g": "sword", "size": 13.0, "life": 0.8})
+		"speed_up":
+			_fx.spawn_prim("glyph", c + Vector2(0, -24), c, col, {"g": "chevrons", "size": 13.0, "life": 0.8})
+		"crit_up":
+			_fx.spawn_prim("glyph", c + Vector2(0, -24), c, col, {"g": "crit", "size": 13.0, "life": 0.8})
+	var stacks: int = int(ev.get("stacks", 1))
+	var name_ref := BattleText.status_ref(sid)
+	if stacks > 1:
+		_spawn_key("battle.fx.status_stacks", {"status": name_ref, "stacks": stacks}, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 24.0, 1.0)
+	else:
+		_spawn_ref(name_ref, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 24.0, 1.0)
+
+
+# 守住挡下攻击（核心 protect_blocked；旧版以 amount 0 的 damage + protected 表示）：屏障涟漪 + "守住！"
+func _on_protect_blocked(ev: Dictionary) -> void:
+	var v = _views.get(str(ev.get("unit_id", ev.get("target_id", ""))))
+	if v == null or not v.is_drawable():
+		return
+	var c: Vector2 = _body(v)
+	_fx.spawn_prim("barrier", c, c, PROTECT_COLOR, {"r": 40.0 * v.scale_shown, "life": 0.35})
+	_fx.spawn_ring(c, 30.0 * v.scale_shown, 52.0 * v.scale_shown, Color.WHITE, 3.0, 0.3)
+	_spawn_key("battle.fx.protected", {}, _body(v, 2.6), PROTECT_COLOR, 30.0, 0.9)
+
+
+# 叠层变化（同一状态再次施加且规则为 add_stack）：层数飘字 + 小圈
+func _on_status_stacks(ev: Dictionary) -> void:
 	var v = _views.get(str(ev.get("unit_id", "")))
 	if v == null or not v.visible:
 		return
 	var sid: String = str(ev.get("status", ""))
-	var col: Color = UnitView.STATUS_COLORS.get(sid, Color.WHITE)
-	_fx.spawn_ring(v.position + Vector2(0, -BODY_HEIGHT), 8.0, 36.0, col, 3.0, 0.35)
-	_spawn_ref(BattleText.status_ref(sid), v.position + Vector2(-16, -BODY_HEIGHT * 2.6), col, 24.0, 1.0)
+	var col: Color = UnitView.CATEGORY_COLORS.get(_status_cat(sid), Color.WHITE)
+	_fx.spawn_ring(_body(v), 10.0, 30.0, col, 3.0, 0.3)
+	_spawn_key("battle.fx.status_stacks", {"status": BattleText.status_ref(sid), "stacks": int(ev.get("stacks", 1))}, _body(v, 2.6), col, 24.0, 0.9)
+
+
+func _on_status_expired(ev: Dictionary) -> void:
+	var uid: String = str(ev.get("unit_id", ""))
+	var sid: String = str(ev.get("status", ""))
+	var rec: Dictionary = _aura_rec.get(uid, {})
+	rec.erase(sid)
+	var v = _views.get(uid)
+	if v != null and v.is_drawable() and _status_cat(sid) == "protect":
+		# 屏障消散：六角碎片
+		var c: Vector2 = _body(v)
+		var pts := PackedVector2Array()
+		for k in 6:
+			var a := TAU * float(k) / 6.0
+			pts.append(c + Vector2(cos(a), sin(a)) * 40.0 * v.scale_shown)
+		_fx.spawn_shards(pts, c, PROTECT_COLOR, 0.5)
 
 
 func _on_skill_used(ev: Dictionary) -> void:
@@ -1205,12 +1527,20 @@ func _on_skill_used(ev: Dictionary) -> void:
 		return
 	var move_id: String = str(ev.get("move_id", ""))
 	var col := _move_color(move_id)
-	var kind: String = str(ev.get("kind", ""))
+	var kind: String = str(ev.get("kind", _move(move_id).get("kind", "")))
 	_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)
+	var tv = _views.get(str(ev.get("target_id", "")))
+	# v5：变化 / 治疗 / 保护 / 场地招式的完整演出（攻击招式的起手由 attack_started 负责，避免重复）
+	if not (kind in ["melee", "projectile", "volley", "dash", "signature"]):
+		var pid := get_vfx_profile_id(move_id)
+		var sctx := _ctx(v, tv if tv != null else v)
+		_play_phase(pid, "cast", sctx)
+		if tv != null and tv != v:
+			_play_phase(pid, "beam", sctx)
+		_play_phase(pid, "impact", sctx)
 	if kind == "heal":
-		var tv = _views.get(str(ev.get("target_id", "")))
-		_fx.spawn_plus((tv.position if tv != null else v.position) + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 6, 0.9)
-	_spawn_ref(_move_ref(move_id), v.position + Vector2(0, -BODY_HEIGHT * 3.8), col.lightened(0.3), 28.0, 1.1)
+		_fx.spawn_plus(_body(tv if tv != null else v), HEAL_COLOR, 6, 0.9)
+	_spawn_ref(_move_ref(move_id), _body(v, 3.8), col.lightened(0.3), 28.0, 1.1)
 
 
 # ---------------------------------------------------------------- v3：木桶
@@ -1401,47 +1731,142 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e0a050"))
 
 
-# 单位持续状态表现（图标之外）：灼伤火苗、标记准星、嘲讽光环、缓慢地面漩涡、增益箭头
+# 单位持续状态表现（图标之外），按状态的持续特效 id 绘制（施加时 profile.aura 记录，快照恢复时按状态推断）：
+# afterimage 速度残影、blades 环绕剑影 + 攻击标记、focus 聚焦光晕 + 暴击标记、guard_up 防御闪光、static 麻痹电花 + 电网、
+# zzz 睡眠、stars 眩晕绕头星、barrier 守住屏障、regen 回复十字、flames 灼伤火苗、bubbles 中毒气泡、slow 减速漩涡、
+# debuff 下降箭头、mark 准星、taunt 嘲讽环。控制状态另画脚下虚线圈（无法行动）。低特效模式只画关键轮廓。
 func _draw_status_fx(ci: CanvasItem, v) -> void:
 	if v.statuses.is_empty() or v.faint_time >= 0.0:
 		return
 	var a: float = v.current_alpha()
-	var c: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
-	if v.statuses.has("taunt"):
-		var pulse := 0.5 + 0.5 * sin(_time * 8.0)
+	var c: Vector2 = _body(v)
+	var sc: float = v.scale_shown
+	var low := is_low_effects()
+	var drawn: Dictionary = {}
+	for sid in v.statuses:
+		var aura := _aura_of(str(v.unit_id), str(sid))
+		if aura == "" or drawn.has(aura):
+			continue
+		drawn[aura] = true
+		var col: Color = UnitView.CATEGORY_COLORS.get(_status_cat(str(sid)), Color.WHITE)
+		match aura:
+			"afterimage":
+				# 速度残影：最近几帧位置的青色剪影 + 身后速度线
+				var tr: Array = v.trail
+				var nn: int = tr.size()
+				var shown := 0
+				for i in range(nn - 1, -1, -1):
+					var e: Dictionary = tr[i]
+					if (e["pos"] as Vector2).distance_to(v.position) < 6.0:
+						continue
+					var ga := 0.45 - 0.12 * float(shown)
+					if ga <= 0.05:
+						break
+					ci.draw_texture_rect(e["tex"], e["rect"], false, Color(2.6, 3.4, 4.0, ga * a))   # 偏青白的剪影
+					shown += 1
+					if low and shown >= 1:
+						break
+				var fw: Vector2 = SpriteLibrary.dir_vector(v.dir)
+				var nrm := Vector2(-fw.y, fw.x)
+				for k in (2 if low else 3):
+					var ph := fmod(_time * 3.0 + float(k) * 0.33, 1.0)
+					var o := c - fw * (16.0 + 22.0 * ph) * sc + nrm * (float(k) - 1.0) * 9.0 * sc
+					ci.draw_line(o, o - fw * 14.0 * sc, Color(UnitView.CATEGORY_COLORS["speed_up"], (1.0 - ph) * 0.9 * a), 2.5)
+			"blades":
+				for k in (2 if low else 3):
+					var ang := _time * 4.0 + TAU * float(k) / (2.0 if low else 3.0)
+					var q := c + Vector2(cos(ang) * 30.0 * sc, sin(ang) * 13.0 * sc)
+					EffectLayer.draw_orbit_item(ci, "blade", q, ang + PI * 0.5, 8.0 * sc, Color(col.lightened(0.2), 0.95 * a))
+				var pulse := 0.5 + 0.5 * sin(_time * 5.0)
+				EffectLayer.draw_glyph(ci, "sword", c + Vector2(22.0 * sc, -22.0 * sc), 7.0 + pulse, Color(col, a))
+			"focus":
+				var pulse2 := 0.5 + 0.5 * sin(_time * 6.0)
+				ci.draw_circle(c + Vector2(0, -8.0 * sc), (14.0 + 4.0 * pulse2) * sc, Color(col, 0.16 * a))
+				if not low:
+					for k in 4:
+						var ang2 := TAU * float(k) / 4.0 + PI * 0.25
+						var d2 := Vector2(cos(ang2), sin(ang2))
+						var ph2 := fmod(_time * 1.6 + float(k) * 0.25, 1.0)
+						var o2 := c + Vector2(0, -8.0 * sc) + d2 * (34.0 - 22.0 * ph2) * sc
+						ci.draw_line(o2, o2 + d2 * 7.0 * sc, Color(col.lightened(0.3), ph2 * a), 2.0)
+				EffectLayer.draw_glyph(ci, "crit", c + Vector2(-22.0 * sc, -22.0 * sc), 7.0 + 1.5 * pulse2, Color(col, a))
+			"guard_up":
+				var sw := fmod(_time * 2.0, TAU)
+				ci.draw_arc(c, 28.0 * sc, sw, sw + 1.0, 10, Color(col, 0.75 * a), 3.0, true)
+				ci.draw_arc(c, 28.0 * sc, sw + PI, sw + PI + 1.0, 10, Color(col, 0.75 * a), 3.0, true)
+			"static":
+				# 麻痹：身体周围闪烁折线电花 + 淡电网
+				if int(_time * 12.0) % 3 != 0:
+					for k in (2 if low else 4):
+						var ang3 := float((int(_time * 12.0) * 7 + k * 53) % 360) * PI / 180.0
+						var o3 := c + Vector2(cos(ang3), sin(ang3) * 0.8) * 22.0 * sc
+						var d3 := Vector2(cos(ang3 + 1.2), sin(ang3 + 1.2))
+						ci.draw_polyline(PackedVector2Array([o3, o3 + d3 * 6.0 * sc + Vector2(0, -4), o3 + d3 * 12.0 * sc]), Color(col.lightened(0.3), a), 2.5)
+				EffectLayer.draw_lattice_shape(ci, c, 26.0 * sc, Color(col, 0.35 * a), 1.5)
+			"zzz":
+				for k in (1 if low else 2):
+					var ph4 := fmod(_time * 0.7 + float(k) * 0.5, 1.0)
+					var o4 := c + Vector2(14.0 + 10.0 * ph4, -26.0 - 26.0 * ph4) * sc
+					EffectLayer.draw_glyph(ci, "zzz", o4, (7.0 + 5.0 * ph4) * sc, Color(col.lightened(0.3), (1.0 - ph4 * 0.7) * a))
+			"stars":
+				for k in 3:
+					var ang5 := _time * 5.0 + TAU * float(k) / 3.0
+					var q5 := _body(v, 2.1) + Vector2(cos(ang5) * 16.0 * sc, sin(ang5) * 5.0 * sc)
+					EffectLayer._draw_starburst_static(ci, q5, 5.5 * sc, 5, Color(col.lightened(0.2), a), 0.45)
+			"barrier":
+				var r6 := 38.0 * sc + sin(_time * 4.0) * 1.5
+				var blink := 1.0
+				if v.status_left(str(sid)) < 0.6 and int(_time * 10.0) % 2 == 0:
+					blink = 0.45
+				EffectLayer._draw_barrier(ci, c, r6, PROTECT_COLOR, a * blink, _time, not low)
+			"regen":
+				var ph3 := fmod(_time * 1.2, 1.0)
+				var p3 := Vector2(v.position.x + 14.0 * sc, v.position.y - (20.0 + ph3 * 30.0) * sc)
+				var hc := Color(HEAL_COLOR, (1.0 - ph3) * a)
+				ci.draw_line(p3 - Vector2(4, 0), p3 + Vector2(4, 0), hc, 2.5)
+				ci.draw_line(p3 - Vector2(0, 4), p3 + Vector2(0, 4), hc, 2.5)
+			"flames":
+				for k in 3:
+					var ph5 := fmod(_time * 2.2 + float(k) * 0.33, 1.0)
+					var x: float = c.x + (float(k) - 1.0) * 10.0 * sc
+					var y: float = c.y + 6.0 - ph5 * 26.0 * sc
+					ci.draw_circle(Vector2(x, y), 4.0 * (1.0 - ph5) + 1.0, Color(UnitView.STATUS_COLORS["burn"], (1.0 - ph5) * 0.9 * a))
+			"bubbles":
+				for k in 3:
+					var ph6 := fmod(_time * 1.5 + float(k) * 0.33, 1.0)
+					var q6 := Vector2(c.x + (float(k) - 1.0) * 11.0 * sc, c.y + 4.0 - ph6 * 28.0 * sc)
+					ci.draw_arc(q6, 3.0 + 1.5 * float(k % 2), 0.0, TAU, 10, Color(UnitView.CATEGORY_COLORS["poison"], (1.0 - ph6) * a), 1.8, true)
+			"slow":
+				ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
+				var sp := _time * 3.0
+				ci.draw_arc(Vector2.ZERO, v.radius + 4.0, sp, sp + PI, 16, Color(UnitView.STATUS_COLORS["slow"], 0.7 * a), 3.0, true)
+				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+			"debuff":
+				var ph7 := fmod(_time * 1.2, 1.0)
+				var x7: float = v.position.x - 16.0 * sc
+				var y7: float = v.position.y - (44.0 - ph7 * 30.0) * sc
+				ci.draw_polyline(PackedVector2Array([Vector2(x7 - 5.0, y7 - 4.0), Vector2(x7, y7 + 2.0), Vector2(x7 + 5.0, y7 - 4.0)]), Color(col, (1.0 - ph7) * a), 2.5)
+			"mark":
+				var rr := 26.0 * sc + sin(_time * 5.0) * 2.0
+				var spin := _time * 1.5
+				for k in 4:
+					var ang8 := spin + PI * 0.5 * float(k)
+					ci.draw_arc(c, rr, ang8 - 0.35, ang8 + 0.35, 6, Color(UnitView.STATUS_COLORS["mark"], 0.9 * a), 2.5, true)
+			"taunt":
+				var pulse9 := 0.5 + 0.5 * sin(_time * 8.0)
+				ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
+				ci.draw_arc(Vector2.ZERO, v.radius + 14.0 + pulse9 * 6.0, 0.0, TAU, 32, Color(UnitView.STATUS_COLORS["taunt"], 0.85 * a), 4.0, true)
+				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# 控制中：脚下控制色虚线圈（无法正常行动）
+	if v.control != "":
+		var cc: Color = UnitView.CATEGORY_COLORS.get(v.control, Color.WHITE)
 		ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
-		ci.draw_arc(Vector2.ZERO, v.radius + 14.0 + pulse * 6.0, 0.0, TAU, 32, Color(UnitView.STATUS_COLORS["taunt"], 0.85 * a), 4.0, true)
+		var segs := 12
+		for k in segs:
+			var a0 := _time * 1.2 + TAU * float(k) / float(segs)
+			ci.draw_arc(Vector2.ZERO, v.radius + 9.0, a0, a0 + TAU / float(segs) * 0.5, 4, Color(cc, 0.9 * a), 3.0, true)
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	if v.statuses.has("slow"):
-		ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
-		var sp := _time * 3.0
-		ci.draw_arc(Vector2.ZERO, v.radius + 4.0, sp, sp + PI, 16, Color(UnitView.STATUS_COLORS["slow"], 0.7 * a), 3.0, true)
-		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	if v.statuses.has("mark"):
-		var rr := 26.0 + sin(_time * 5.0) * 2.0
-		var spin := _time * 1.5
-		for k in 4:
-			var ang := spin + PI * 0.5 * float(k)
-			ci.draw_arc(c, rr, ang - 0.35, ang + 0.35, 6, Color(UnitView.STATUS_COLORS["mark"], 0.9 * a), 2.5, true)
-	if v.statuses.has("burn"):
-		for k in 3:
-			var ph := fmod(_time * 2.2 + float(k) * 0.33, 1.0)
-			var x: float = c.x + (float(k) - 1.0) * 10.0
-			var y: float = c.y + 6.0 - ph * 26.0
-			ci.draw_circle(Vector2(x, y), 4.0 * (1.0 - ph) + 1.0, Color(UnitView.STATUS_COLORS["burn"], (1.0 - ph) * 0.9 * a))
-	if v.statuses.has("atk_up") or v.statuses.has("def_up"):
-		var col: Color = UnitView.STATUS_COLORS["atk_up" if v.statuses.has("atk_up") else "def_up"]
-		for k in 2:
-			var ph2 := fmod(_time * 1.4 + float(k) * 0.5, 1.0)
-			var x2: float = v.position.x + (-16.0 if k == 0 else 16.0)
-			var y2: float = v.position.y - ph2 * 40.0
-			ci.draw_polyline(PackedVector2Array([Vector2(x2 - 5.0, y2 + 4.0), Vector2(x2, y2 - 2.0), Vector2(x2 + 5.0, y2 + 4.0)]), Color(col, (1.0 - ph2) * a), 2.5)
-	if v.statuses.has("regen"):
-		var ph3 := fmod(_time * 1.2, 1.0)
-		var p3 := Vector2(v.position.x + 14.0, v.position.y - 20.0 - ph3 * 30.0)
-		var hc := Color(HEAL_COLOR, (1.0 - ph3) * a)
-		ci.draw_line(p3 - Vector2(4, 0), p3 + Vector2(4, 0), hc, 2.5)
-		ci.draw_line(p3 - Vector2(0, 4), p3 + Vector2(0, 4), hc, 2.5)
+
 
 
 # 飘字：raw 为不需翻译的数字；key / ref 在绘制时经 Loc 解析（切换语言后在飞的飘字也会变）。icon："draw" | "ball" | ""
@@ -1682,7 +2107,7 @@ func _draw_shield_bubble(ci: CanvasItem, v) -> void:
 	var a: float = v.current_alpha()
 	if v.shield_left < 0.6 and int(_time * 10.0) % 2 == 0:
 		a *= 0.4
-	var c: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
+	var c: Vector2 = _body(v)
 	var r := 32.0 + sin(_time * 4.0) * 1.5
 	ci.draw_circle(c, r, Color(SHIELD_COLOR, 0.16 * a))
 	ci.draw_arc(c, r, 0.0, TAU, 40, Color(SHIELD_COLOR, 0.85 * a), 3.0, true)
@@ -1773,7 +2198,7 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 			var ve = _views.get(_active_id(viewer_side))
 			if ve == null or not ve.visible:
 				return
-			var ce: Vector2 = ve.position + Vector2(0, -BODY_HEIGHT)
+			var ce: Vector2 = _body(ve)
 			ci.draw_circle(ce, 42.0, Color(cole, 0.16))
 			ci.draw_arc(ce, 42.0, 0.0, TAU, 40, Color(cole, 0.95), 4.0, true)
 			for k in 3:
@@ -1786,7 +2211,7 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 			# 不可作为目标的单位（2v2 队友）：红色目标框
 			var vb = _views.get(str(_aim.get("unit_id", "")))
 			if vb != null and vb.visible:
-				ci.draw_circle(vb.position + Vector2(0, -BODY_HEIGHT), 38.0, Color(INVALID_COLOR, 0.16))
+				ci.draw_circle(_body(vb), 38.0, Color(INVALID_COLOR, 0.16))
 				_draw_target_mark(ci, vb.position, INVALID_COLOR, 0.95)
 		"swap", "shield":
 			var col2: Color = (Color("c4a5e5") if kind == "swap" else SHIELD_COLOR) if valid else INVALID_COLOR
@@ -1796,7 +2221,7 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 			var v = _views.get(target_id)
 			if v == null or not v.visible:
 				return
-			var c2: Vector2 = v.position + Vector2(0, -BODY_HEIGHT)
+			var c2: Vector2 = _body(v)
 			var spin := _time * 3.0
 			ci.draw_circle(c2, 40.0, Color(col2, 0.18))
 			for k in 2:
@@ -1894,35 +2319,153 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 	var projs = sim.get("projectiles")
 	if not (projs is Array):
 		return
+	var low := is_low_effects()
 	for p in projs:
 		if not (p is Dictionary):
 			continue
 		var pd: Dictionary = p
 		var pos: Vector2 = to_display(_projectile_world_pos(pd)) + Vector2(0, -BODY_HEIGHT)
 		var vel: Vector2 = dir_to_display(_vec(pd.get("velocity", Vector2.RIGHT)))
-		var m := _move(str(pd.get("move_id", "")))
+		var mid: String = str(pd.get("move_id", ""))
+		var m := _move(mid)
 		var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
+		# v5：弹道外观 / 拖尾来自招式 profile.travel（缺省按属性）
+		var travel: Dictionary = get_vfx_library().travel(get_vfx_profile_id(mid))
+		var shape: String = str(travel.get("shape", "orb"))
+		var trail: String = str(travel.get("trail", "line"))
+		var size_k: float = float(travel.get("size", 1.0))
+		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
+		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
 		# 地面投影 + 发光底 + 运动拖尾（非追踪，拖尾即飞行方向）
 		ci.draw_set_transform(pos + Vector2(0, BODY_HEIGHT), 0.0, Vector2(1.0, 0.4))
-		ci.draw_circle(Vector2.ZERO, 9.0, Color(0, 0, 0, 0.25))
+		ci.draw_circle(Vector2.ZERO, 9.0 * size_k, Color(0, 0, 0, 0.25))
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-		if vel.length_squared() > 1.0:
-			var back := -vel.normalized()
-			ci.draw_line(pos, pos + back * 26.0, Color(col, 0.35), 8.0)
-			ci.draw_line(pos, pos + back * 14.0, Color(col.lightened(0.4), 0.6), 4.0)
-		ci.draw_circle(pos, 13.0, Color(col, 0.28))
+		_draw_trail(ci, trail if not low else "line", pos, dir, col, size_k, _time + seed_offset)
+		ci.draw_circle(pos, 13.0 * size_k, Color(col, 0.28))
 		var info: Dictionary = _fx.get_frames(str(m.get("vfx", "")))
-		if info.is_empty():
-			ci.draw_circle(pos, 7.0, col)
-			ci.draw_circle(pos, 3.0, Color.WHITE)
+		# 序列帧只用于"球形"类外观；其余外观（雷 / 环 / 星 / 针 / 岩块……）画矢量轮廓，保证同属性不同招式可辨
+		if shape in ["orb", "flame", "droplet", "leaf"] and not info.is_empty():
+			var regions: Array[Rect2] = info["regions"]
+			var idx := int((_time + seed_offset) * PROJECTILE_FPS) % regions.size()
+			var s := PROJECTILE_SIZE * size_k
+			ci.draw_set_transform(pos, vel.angle(), Vector2.ONE)
+			ci.draw_texture_rect_region(info["tex"], Rect2(-s * 0.5, -s * 0.5, s, s), regions[idx])
+			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 			continue
-		var regions: Array[Rect2] = info["regions"]
-		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
-		var idx := int((_time + seed_offset) * PROJECTILE_FPS) % regions.size()
-		var s := PROJECTILE_SIZE
-		ci.draw_set_transform(pos, vel.angle(), Vector2.ONE)
-		ci.draw_texture_rect_region(info["tex"], Rect2(-s * 0.5, -s * 0.5, s, s), regions[idx])
-		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		_draw_travel_shape(ci, shape, pos, dir, col, size_k, _time + seed_offset)
+
+
+# 投射物矢量外观（显示坐标，pos = 弹体中心，dir = 飞行方向）
+func _draw_travel_shape(ci: CanvasItem, shape: String, pos: Vector2, dir: Vector2, col: Color, k: float, t: float) -> void:
+	var n := Vector2(-dir.y, dir.x)
+	var s := 9.0 * k
+	match shape:
+		"bolt":
+			var pts := PackedVector2Array()
+			for j in 6:
+				var q := float(j) / 5.0
+				var jit := (5.0 if j % 2 == 0 else -5.0) * k * (1.0 if int(t * 24.0) % 2 == 0 else -1.0)
+				pts.append(pos + dir * (s * 1.6 - q * s * 3.2) + n * (0.0 if j == 0 or j == 5 else jit))
+			ci.draw_polyline(pts, Color(col.lightened(0.4), 1.0), 4.0 * k)
+			ci.draw_polyline(pts, Color.WHITE, 1.5 * k)
+		"ring":
+			var rr := s * (0.9 + 0.25 * sin(t * 18.0))
+			ci.draw_arc(pos, rr, 0.0, TAU, 20, col.lightened(0.3), 3.5 * k, true)
+			ci.draw_arc(pos, rr * 0.55, 0.0, TAU, 16, Color(1, 1, 1, 0.8), 2.0 * k, true)
+		"star":
+			EffectLayer._draw_starburst_static(ci, pos, s * 1.2, 5, col.lightened(0.3), 0.45)
+			ci.draw_circle(pos, s * 0.3, Color.WHITE)
+		"needle":
+			ci.draw_line(pos - dir * s * 1.4, pos + dir * s * 1.4, col.lightened(0.3), 3.0 * k)
+			ci.draw_line(pos + dir * s * 0.6, pos + dir * s * 1.4, Color.WHITE, 2.0 * k)
+		"rock", "clod":
+			var rot := t * 9.0
+			var poly := PackedVector2Array()
+			for j in 5:
+				var a := rot + TAU * float(j) / 5.0
+				poly.append(pos + Vector2(cos(a), sin(a)) * s * (0.8 + 0.25 * float(j % 2)))
+			ci.draw_colored_polygon(poly, col.darkened(0.15) if shape == "rock" else Color("8a6a45"))
+			poly.append(poly[0])
+			ci.draw_polyline(poly, col.lightened(0.3), 1.5 * k)
+		"wisp":
+			ci.draw_circle(pos, s * 0.9, Color(col.darkened(0.4), 0.9))
+			var sp := t * 8.0
+			ci.draw_arc(pos, s * 1.2, sp, sp + PI * 1.2, 12, col.lightened(0.3), 2.5 * k, true)
+			ci.draw_circle(pos + n * s * 0.3, s * 0.25, Color.WHITE)
+		"crescent":
+			var base := dir.angle()
+			ci.draw_arc(pos, s * 1.2, base - 1.2, base + 1.2, 12, col.lightened(0.35), 4.0 * k, true)
+			ci.draw_arc(pos - dir * s * 0.3, s * 1.0, base - 1.0, base + 1.0, 10, Color(1, 1, 1, 0.7), 1.5 * k, true)
+		"shard":
+			ci.draw_colored_polygon(PackedVector2Array([pos + dir * s * 1.5, pos + n * s * 0.5, pos - dir * s * 0.9, pos - n * s * 0.5]), col.lightened(0.3))
+			ci.draw_line(pos - dir * s * 0.6, pos + dir * s * 1.2, Color.WHITE, 1.5 * k)
+		"fist":
+			ci.draw_rect(Rect2(pos - Vector2(s, s) * 0.7, Vector2(s, s) * 1.4), col)
+			ci.draw_rect(Rect2(pos - Vector2(s, s) * 0.7, Vector2(s, s) * 1.4), Color.WHITE, false, 1.5 * k)
+		"blob":
+			ci.draw_circle(pos, s * 0.95, col.darkened(0.1))
+			ci.draw_circle(pos + Vector2(-s * 0.3, -s * 0.3), s * 0.3, Color(1, 1, 1, 0.7))
+		"flame":
+			var flick := 1.0 + 0.15 * sin(t * 30.0)
+			ci.draw_colored_polygon(PackedVector2Array([pos + dir * s * 1.1, pos + n * s * 0.75, pos - dir * s * 1.6 * flick, pos - n * s * 0.75]), col)
+			ci.draw_circle(pos + dir * s * 0.2, s * 0.45, Color(1, 0.95, 0.7))
+		"droplet":
+			ci.draw_circle(pos, s * 0.8, col.lightened(0.15))
+			ci.draw_colored_polygon(PackedVector2Array([pos - dir * s * 1.6, pos + n * s * 0.7, pos - n * s * 0.7]), col.lightened(0.15))
+			ci.draw_circle(pos + dir * s * 0.2 - n * s * 0.25, s * 0.22, Color.WHITE)
+		"leaf":
+			var spin := t * 14.0
+			var d2 := Vector2(cos(spin), sin(spin))
+			EffectLayer.draw_orbit_item(ci, "leaf", pos, spin, s * 1.1, col)
+			ci.draw_line(pos - d2 * s, pos + d2 * s, col.darkened(0.3), 1.0)
+		_:
+			ci.draw_circle(pos, 7.0 * k, col)
+			ci.draw_circle(pos, 3.0 * k, Color.WHITE)
+
+
+func _draw_trail(ci: CanvasItem, trail: String, pos: Vector2, dir: Vector2, col: Color, k: float, t: float) -> void:
+	var back := -dir
+	var n := Vector2(-dir.y, dir.x)
+	match trail:
+		"none":
+			return
+		"sparks":
+			for j in 3:
+				var q := pos + back * (10.0 + 9.0 * float(j)) * k
+				var jit := n * (5.0 if (j + int(t * 20.0)) % 2 == 0 else -5.0) * k
+				ci.draw_line(q, q + back * 7.0 * k + jit, Color(col.lightened(0.5), 0.8 - 0.2 * float(j)), 2.0)
+		"smoke", "dust":
+			for j in 3:
+				var q2 := pos + back * (12.0 + 10.0 * float(j)) * k + n * sin(t * 8.0 + float(j)) * 3.0
+				var gc := Color(0.4, 0.4, 0.4, 0.35 - 0.1 * float(j)) if trail == "smoke" else Color(0.75, 0.62, 0.45, 0.4 - 0.1 * float(j))
+				ci.draw_circle(q2, (5.0 + 2.0 * float(j)) * k, gc)
+		"bubbles":
+			for j in 3:
+				var q3 := pos + back * (12.0 + 9.0 * float(j)) * k + n * sin(t * 6.0 + float(j) * 2.0) * 4.0
+				ci.draw_arc(q3, (2.5 + float(j)) * k, 0.0, TAU, 10, Color(col.lightened(0.4), 0.7 - 0.15 * float(j)), 1.5, true)
+		"leaves":
+			for j in 2:
+				var q4 := pos + back * (14.0 + 12.0 * float(j)) * k
+				EffectLayer.draw_orbit_item(ci, "leaf", q4, t * 10.0 + float(j), 4.0 * k, Color(col, 0.6 - 0.2 * float(j)))
+		"ghost":
+			for j in 3:
+				ci.draw_circle(pos + back * (10.0 + 9.0 * float(j)) * k, (8.0 - 2.0 * float(j)) * k, Color(col, 0.25 - 0.06 * float(j)))
+		"sparkle":
+			for j in 3:
+				var q5 := pos + back * (12.0 + 10.0 * float(j)) * k + n * (4.0 if j % 2 == 0 else -4.0) * k
+				EffectLayer._draw_starburst_static(ci, q5, 3.5 * k, 4, Color(1, 1, 1, 0.8 - 0.2 * float(j)), 0.4)
+		"wind":
+			for j in 2:
+				var q6 := pos + back * (10.0 + 12.0 * float(j)) * k
+				ci.draw_arc(q6, 6.0 * k, dir.angle() + PI * 0.6, dir.angle() + PI * 1.4, 8, Color(col.lightened(0.4), 0.6 - 0.2 * float(j)), 2.0, true)
+		"spiral":
+			var sp := t * 12.0
+			for j in 4:
+				var q7 := pos + back * (8.0 + 7.0 * float(j)) * k + n * sin(sp + float(j)) * 6.0 * k
+				ci.draw_circle(q7, 2.5 * k, Color(col.lightened(0.3), 0.7 - 0.15 * float(j)))
+		_:
+			ci.draw_line(pos, pos + back * 26.0 * k, Color(col, 0.35), 8.0 * k)
+			ci.draw_line(pos, pos + back * 14.0 * k, Color(col.lightened(0.4), 0.6), 4.0 * k)
 
 
 func _disp_to_screen(p: Vector2) -> Vector2:
@@ -1961,7 +2504,7 @@ func _draw_overlay() -> void:
 		elif rel == "mate":
 			bg = Color(0.22, 0.1, 0.38, 0.9)
 			fg = TeamView.MATE_TELEGRAPH_EDGE
-		specs.append({"kind": "telegraph", "prio": 1 if rel == "enemy" else 2, "anchor": _disp_to_screen(v.position + Vector2(0, -104.0)),
+		specs.append({"kind": "telegraph", "prio": 1 if rel == "enemy" else 2, "anchor": _disp_to_screen(_head_pos(v)),
 			"text": "%s %.1f" % [_move_name(str(d.get("move_id", ""))), tl], "short": "%.1f" % tl,
 			"px": maxi(_min_px(), roundi(26.0 * k)), "bg": bg, "fg": fg, "blink": rel == "enemy", "dirs": [0, -1, -2, 1]})
 	# 满级主战：手动优先窗口内"即将自动释放"倒计时环 + 文案；窗口已过则显示等待自动释放。2v2 中他人的倒计时只显示秒数
@@ -1983,7 +2526,7 @@ func _draw_overlay() -> void:
 		var short := ("%.1f" % left) if left > 0.0 else BattleText.t("battle.fx.auto_short")
 		var col2: Color = ENEMY_TELEGRAPH_EDGE if enemy2 else (TeamView.MATE_TELEGRAPH_EDGE if rel2 == "mate" else GOLD)
 		var bg2 := Color(0.45, 0.08, 0.05, 0.9) if enemy2 else (Color(0.22, 0.1, 0.38, 0.9) if rel2 == "mate" else Color(0.25, 0.18, 0.02, 0.9))
-		specs.append({"kind": "auto", "prio": 3 if rel2 == "self" else 4, "anchor": _disp_to_screen(v2.position + Vector2(0, -104.0)),
+		specs.append({"kind": "auto", "prio": 3 if rel2 == "self" else 4, "anchor": _disp_to_screen(_head_pos(v2)),
 			"text": short if (team_mode and rel2 != "self") else txt, "short": short,
 			"px": maxi(_min_px(), roundi(22.0 * k)), "bg": bg2, "fg": col2, "blink": left <= 1.0, "dirs": [0, -1, -2, 1],
 			"ring": clampf(left / maxf(0.1, _auto_window), 0.0, 1.0), "ring_r": 15.0 * k + 4.0, "ring_k": k})
@@ -2007,6 +2550,7 @@ func _draw_overlay() -> void:
 				"text": BattleText.resolve(TeamView.tag_ref(sim, viewer_side, str(side))), "short": "",
 				"px": maxi(_min_px(), roundi(20.0 * k)), "bg": Color(rc.darkened(0.6), 0.85), "fg": rc.lightened(0.35), "blink": false,
 				"dirs": [0, 1, -1], "optional": true, "side": str(side)})
+	_draw_status_rows(font, k)
 	_labels = _layout_labels(font, specs)
 	for lab in _labels:
 		_draw_label(font, lab)
@@ -2037,6 +2581,80 @@ func _draw_overlay() -> void:
 			_draw_reward_icon(Vector2(at2.x - icon_w * 0.55, sp2.y - float(size_px) * 0.35), float(size_px) * 0.45, icon, a)
 		_note_text(size_px)
 		BattleText.draw_text(_overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
+
+
+# 头顶状态行（每个在场单位一行，主战与伙伴各自一行）：类别图标 + 层数（×n，>1 时）+ 剩余整秒。
+# 屏幕像素排版：字号不低于物理 MIN_TEXT_PX；超过 STATUS_ROW_MAX 个时最后一格显示 +n。
+func _draw_status_rows(font: Font, k: float) -> void:
+	_status_rows = []
+	var px: int = maxi(_min_px(), roundi(17.0 * k))
+	var r: float = maxf(float(px) * 0.5, 7.5 * view_scale)
+	var gap: float = 4.0 * maxf(1.0, k)
+	var placed_rows: Array[Rect2] = []
+	for uid in _views:
+		var v = _views[uid]
+		if not v.visible or not v.is_drawable() or v.faint_time >= 0.0 or v.statuses.is_empty():
+			continue
+		var a: float = v.current_alpha()
+		if a <= 0.05:
+			continue
+		var entries: Array = VfxLibrary.status_entries(v.statuses, _status_defs)
+		var n: int = entries.size()
+		var shown: int = n if n <= STATUS_ROW_MAX else STATUS_ROW_MAX - 1
+		var items: Array = []
+		var total := 0.0
+		for i in shown:
+			var e: Dictionary = entries[i]
+			var secs: int = ceili(maxf(0.0, float(e["time_left"])))
+			var txt := str(secs)
+			var st: int = int(e["stacks"])
+			if st > 1:
+				txt = "×%d %s" % [st, txt]
+			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			var w := r * 2.0 + 2.0 + tw
+			items.append({"e": e, "txt": txt, "w": w, "secs": secs})
+			total += w + gap
+		var more := n - shown
+		var more_txt := "+%d" % more if more > 0 else ""
+		if more > 0:
+			total += font.get_string_size(more_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + gap
+		total -= gap
+		var anchor := _disp_to_screen(v.status_row_anchor())
+		var x := clampf(anchor.x - total * 0.5, field_rect.position.x + 2.0, maxf(field_rect.position.x + 2.0, field_rect.end.x - total - 2.0))
+		var cy := clampf(anchor.y, field_rect.position.y + r + 2.0, field_rect.end.y - r - 2.0)
+		# 相邻单位（主战与伙伴挨着）的状态行互相避让：重叠时向上错开一行
+		for _try in 3:
+			var probe := Rect2(x - 1.0, cy - r - 1.0, total + 3.0, r * 2.0 + 2.0)
+			var hit := false
+			for placed in placed_rows:
+				if probe.intersects(placed):
+					hit = true
+					break
+			if not hit:
+				break
+			cy -= r * 2.0 + 4.0
+		placed_rows.append(Rect2(x - 1.0, cy - r - 1.0, total + 3.0, r * 2.0 + 2.0))
+		var row_items: Array = []
+		for it in items:
+			var e2: Dictionary = it["e"]
+			var ic := Vector2(x + r, cy)
+			var cat: String = str(e2["category"])
+			# 底板：深色胶囊，保证数字在任何地形上可读；伙伴的状态行加伙伴色描边，与主战区分
+			var plate := Rect2(x - 1.0, cy - r - 1.0, float(it["w"]) + 3.0, r * 2.0 + 2.0)
+			_overlay.draw_rect(plate, Color(0.04, 0.07, 0.09, 0.7 * a))
+			if v.is_partner:
+				_overlay.draw_rect(plate, Color(_partner_color(v.side), 0.9 * a), false, maxf(1.0, 1.5 * k))
+			UnitView.draw_status_icon(_overlay, ic, cat, r * 0.85, a, float(e2["time_left"]))
+			var tcol: Color = UnitView.CATEGORY_COLORS.get(cat, Color.WHITE).lightened(0.35)
+			_note_text(px)
+			BattleText.draw_text(_overlay, font, Vector2(x + r * 2.0 + 2.0, cy + float(px) * 0.36), str(it["txt"]), px, Color(tcol, a), false, maxi(2, px / 6), Color(0.02, 0.03, 0.05, a))
+			row_items.append({"id": str(e2["id"]), "category": cat, "stacks": int(e2["stacks"]), "seconds": int(it["secs"]),
+				"rect": Rect2(x, cy - r, float(it["w"]), r * 2.0), "text": str(it["txt"])})
+			x += float(it["w"]) + gap
+		if more_txt != "":
+			_note_text(px)
+			BattleText.draw_text(_overlay, font, Vector2(x, cy + float(px) * 0.36), more_txt, px, Color(MUTED_TEXT, a), false, maxi(2, px / 6), Color(0.02, 0.03, 0.05, a))
+		_status_rows.append({"unit_id": str(uid), "items": row_items, "more": more, "partner": bool(v.is_partner)})
 
 
 # 2v2 拥挤时飘字避开已放置的标签（向上错开，最多 3 次）
@@ -2181,7 +2799,7 @@ func _aim_label_spec(k: float) -> Dictionary:
 			var v = _views.get(_active_id(viewer_side))
 			if v == null:
 				return {}
-			at = _disp_to_screen(v.position + Vector2(0, -104.0))
+			at = _disp_to_screen(_head_pos(v))
 		"shield":
 			var v2 = _views.get(str(_aim.get("unit_id", "")))
 			if v2 == null:
@@ -2189,7 +2807,7 @@ func _aim_label_spec(k: float) -> Dictionary:
 			if v2 == null:
 				return {}
 			text = BattleText.t("battle.fx.aim_shield", {"card": BattleText.card_ref("shield", _cfg), "name": _unit_ref(str(v2.unit_id))})
-			at = _disp_to_screen(v2.position + Vector2(0, -104.0))
+			at = _disp_to_screen(_head_pos(v2))
 		"partner":
 			text = BattleText.t("battle.fx.aim_partner", {"name": _unit_ref(str(_aim.get("unit_id", "")))})
 			at = _disp_to_screen(to_display(partner_spawn_world(viewer_side)) + Vector2(0, -84.0))
@@ -2199,12 +2817,12 @@ func _aim_label_spec(k: float) -> Dictionary:
 				return {}
 			var u = _unit(_active_id(viewer_side))
 			text = BattleText.t("battle.fx.aim_evolve", {"from": _unit_ref(_active_id(viewer_side)), "to": BattleText.next_form_ref(u, _cfg)})
-			at = _disp_to_screen(ve.position + Vector2(0, -104.0))
+			at = _disp_to_screen(_head_pos(ve))
 		"blocked":
 			var vb = _views.get(str(_aim.get("unit_id", "")))
 			if vb == null:
 				return {}
-			return {"kind": "aim", "prio": 0, "anchor": _disp_to_screen(vb.position + Vector2(0, -104.0)), "text": str(_aim.get("reason_text", "")),
+			return {"kind": "aim", "prio": 0, "anchor": _disp_to_screen(_head_pos(vb)), "text": str(_aim.get("reason_text", "")),
 				"short": "", "px": maxi(_min_px(), roundi(26.0 * k)), "bg": Color(0.5, 0.05, 0.05, 0.9), "fg": Color.WHITE, "blink": false, "dirs": [0, -1, 1, -2]}
 		"signature":
 			if _aim_shape.is_empty() or not (_aim.get("point") is Vector2):

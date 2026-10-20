@@ -12,6 +12,8 @@ extends SceneTree
 #   换人两个后备 / 只剩一个 / 没有后备（目标条、拖拽提示"换上：名字"、画面标签）、伙伴"召唤：名字"、进化"当前 → 下一形态"、
 #   绝招"所属宝可梦：招式"、详情气泡列出名字；2v2：A / B 队观察者的视角与 4 张状态卡（360×640 不溢出、不压战场）、
 #   拖牌不能落在队友单位 / 队友状态卡（写明原因）、每队一只伙伴、队友事件文案、按 winner_team 的结算与队伍结果；全程零 error/warning。
+#   v5：常驻换人牌固定第 1 槽（连续两次换人仍在第 1 槽、ID 不变、只扣两次球、无消失 / 补抽 / 飞回动画、swap_cooldown 与无后备时置灰写原因、
+#   不回收）、"手牌 x/3"、进化 / 伙伴说明的新规则文案、状态条（层数 + 剩余秒，主战与伙伴分开）、360×640 两种语言字号下限。
 
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
 const ArenaView := preload("res://scripts/view/arena_view.gd")
@@ -93,6 +95,13 @@ func _run() -> void:
 	await _test_2v2_flip()
 	await _test_2v2_own_targets_only()
 	_test_2v2_feed_and_result()
+	await _test_v5_fixed_swap("en")
+	await _test_v5_fixed_swap("zh_CN")
+	await _test_v5_tips("en")
+	await _test_v5_tips("zh_CN")
+	await _test_v5_status_strip()
+	await _test_v5_font_floor("en")
+	await _test_v5_font_floor("zh_CN")
 	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
@@ -1230,7 +1239,7 @@ func _test_card_faces(locale: String) -> void:
 	await process_frame
 	var cards: Dictionary = _cfg()["cards"]
 	var expect_effect := {
-		"swap": Loc.t("battle.card.effect.swap"),
+		"swap": Loc.t("battle.card.effect.swap_fixed", {"cost": int(cards["swap"]["cost"])}),   # v5 常驻换人牌
 		"shield": Loc.t("battle.card.effect.shield", {"pct": roundi(float(cards["shield"]["damage_reduction"]) * 100.0), "seconds": roundi(float(cards["shield"]["duration"]))}),
 		"partner": Loc.t("battle.card.effect.partner", {"seconds": roundi(float(cards["partner"]["duration"]))}),
 		"evolve": Loc.t("battle.card.effect.evolve"),
@@ -1300,8 +1309,9 @@ func _test_swap_target_names(locale: String) -> void:
 	_touch(c1, false)
 	await process_frame
 	_check(_requests.size() == 1 and _requests[0] == [cid, {"unit_id": "player_2"}], "%s: release on second reserve (got %s)" % [tag, str(_requests)])
-	# 只剩一个后备
+	# 只剩一个后备（v5：跳过同席位手动换人最短间隔，避免 swap_cooldown 干扰本段断言）
 	sim.settle()
+	sim.set("_last_swap", {})
 	_requests.clear()
 	sim.units["player_0"].hp = 0
 	sim.units["player_0"].state = "fainted"
@@ -1597,3 +1607,176 @@ func _test_2v2_feed_and_result() -> void:
 	_check(h.get_result_text().begins_with(Loc.t("battle.result.victory")), "1v1 player: victory")
 	_check(h.get_status_card_rect("you") == Rect2(18, 12, 333, 116), "1v1: YOU card layout unchanged (%s)" % h.get_status_card_rect("you"))
 	h.free()
+
+
+# ---------------------------------------------------------------- v5：常驻换人牌、手牌 x/3、说明、状态条
+
+func _swap_rect_is_slot0() -> bool:
+	return hud.get_card_rect("player_swap") == hud.get_hand_slot_rect(0)
+
+
+func _test_v5_fixed_swap(locale: String) -> void:
+	Loc.set_locale(locale)
+	var tag := "v5 swap %s" % locale
+	await _setup_scene(Vector2i(720, 1280), "player")
+	sim.clear_hand("player")      # 常驻换人牌保留
+	sim.set_pokeballs("player", 5)
+	var hand: Array = sim.get_hand("player")
+	_check(hand.size() == 1 and str(hand[0]["card_id"]) == "player_swap", "%s: fixed swap is the first card (%s)" % [tag, str(hand)])
+	var ids: Array = []
+	for def_id: String in ["shield", "partner", "evolve"]:
+		ids.append(_give(def_id))
+	var dup := _give("swap")
+	await process_frame
+	_check(dup == "player_swap" and sim.get_hand("player").size() == 4, "%s: no second swap instance" % tag)
+	_check(_swap_rect_is_slot0(), "%s: swap locked in slot 1" % tag)
+	for i in 3:
+		_check(hud.get_card_rect(str(ids[i])) == hud.get_hand_slot_rect(i + 1), "%s: random card %d in slot %d" % [tag, i, i + 2])
+	_check(hud.get_hand_count_text() == Loc.t("battle.hud.hand_count", {"n": 3, "max": 3}), "%s: resource row hand 3/3 (%s)" % [tag, hud.get_hand_count_text()])
+	_check(int(sim.get_side_state("player")["hand_count"]) == 4, "%s: protocol hand_count still counts the swap instance" % tag)
+	var face: Dictionary = hud.get_card_face("player_swap")
+	_check(str(face["effect"]) == Loc.t("battle.card.effect.swap_fixed", {"cost": 1}), "%s: fixed swap face says permanent + cost (%s)" % [tag, face["effect"]])
+	_check(face["targets"] == ["player_1", "player_2"] and str(face["reason"]) == "", "%s: swap face shows reserves" % tag)
+	# 详情气泡：常驻说明 + 费用 + 可换上名字
+	await _tap(hud.get_card_rect("player_swap").get_center())
+	var body := BattleText.resolve((hud.get("_tip") as Dictionary).get("body", {}))
+	_check(body == BattleText.t("battle.tip.swap_fixed", {"cost": 1, "names": {"content": "", "fb": BattleText.resolve(_uname("player_1")) + Loc.t("battle.tip.list_sep") + BattleText.resolve(_uname("player_2"))}}), "%s: tip explains fixed swap (%s)" % [tag, body])
+	# 第一次换人：仍在第 1 槽、ID 不变、不飞回不弹出、扣 1 球
+	_requests.clear()
+	await _drag(hud.get_card_rect("player_swap").get_center(), (_chip("swap", "player_1")["rect"] as Rect2).get_center(), "touch")
+	await process_frame
+	_check(_requests.size() == 1 and _requests[0] == ["player_swap", {"unit_id": "player_1"}], "%s: first swap requested (%s)" % [tag, str(_requests)])
+	_check(str(sim.active["player"]) == "player_1", "%s: first swap applied" % tag)
+	_check(_swap_rect_is_slot0() and str(sim.get_hand("player")[0]["card_id"]) == "player_swap", "%s: after swap still slot 1, same id" % tag)
+	_check(not (hud.get("_flyback") as Dictionary).has("player_swap") and not (hud.get("_drawn_at") as Dictionary).has("player_swap") and not (hud.get("_pending") as Dictionary).has("player_swap"), "%s: no vanish / redraw / fly-back animation" % tag)
+	_check(int(sim.get_side_state("player")["pokeballs"]) == 4, "%s: one ball paid" % tag)
+	# 立即再换：最短间隔内置灰并写原因（含剩余秒数）
+	sim.settle()
+	_dispatch()
+	await process_frame
+	var st: Dictionary = hud.get_card_state("player_swap")
+	_check(str(st.get("reason", "")) == "swap_cooldown", "%s: second swap blocked by swap_cooldown (%s)" % [tag, str(st)])
+	_check(str(hud.get_card_face("player_swap")["reason"]) == Loc.t("battle.short.swap_cooldown", {"seconds": 3}), "%s: greyed with cooldown seconds (%s)" % [tag, hud.get_card_face("player_swap")["reason"]])
+	_check(_swap_rect_is_slot0(), "%s: greyed swap stays in slot 1" % tag)
+	# 间隔过后第二次换人
+	for i in 100:
+		sim.advance(1.0 / 30.0)
+	_dispatch()
+	sim.settle()
+	await process_frame
+	_check(str(hud.get_card_state("player_swap").get("reason", "x")) == "", "%s: swap usable again after interval" % tag)
+	_requests.clear()
+	await _drag(hud.get_card_rect("player_swap").get_center(), (_chip("swap", "player_2")["rect"] as Rect2).get_center(), "touch")
+	await process_frame
+	_check(_requests.size() == 1 and _requests[0] == ["player_swap", {"unit_id": "player_2"}] and str(sim.active["player"]) == "player_2", "%s: second swap (%s)" % [tag, str(_requests)])
+	_check(_swap_rect_is_slot0() and int(sim.get_side_state("player")["pokeballs"]) == 3, "%s: still slot 1 after two swaps, two balls paid" % tag)
+	# 后备全倒：置灰写原因，不消失、不回收
+	sim.settle()
+	for uid in ["player_0", "player_1"]:
+		sim.units[uid].hp = 0
+		sim.units[uid].state = "fainted"
+	for i in 3:
+		sim.advance(1.0 / 30.0)
+	_dispatch()
+	await process_frame
+	_check(_swap_rect_is_slot0() and str(hud.get_card_face("player_swap")["reason"]) == Loc.t("battle.short.no_bench"), "%s: no reserve -> greyed with reason, not removed" % tag)
+	_check(not hud.get_recycling_ids().has("player_swap"), "%s: fixed swap never recycled" % tag)
+	await _teardown()
+	Loc.set_locale("en")
+
+
+func _test_v5_tips(locale: String) -> void:
+	Loc.set_locale(locale)
+	var tag := "v5 tips %s" % locale
+	await _setup_scene(Vector2i(720, 1280), "player")
+	sim.clear_hand("player")
+	sim.set_pokeballs("player", 5)
+	var evo := _give("evolve")
+	var par := _give("partner")
+	await process_frame
+	_check(str(hud.get_card_face(evo)["effect"]) == Loc.t("battle.card.effect.evolve"), "%s: evolve face effect" % tag)
+	await _tap(hud.get_card_rect(evo).get_center())
+	var body := BattleText.resolve((hud.get("_tip") as Dictionary).get("body", {}))
+	var hp_note := "已损 HP 保留" if locale == "zh_CN" else "damage taken is kept"
+	_check(body.contains(hp_note), "%s: evolve tip explains HP rule (%s)" % [tag, body])
+	await _tap(hud.get_card_rect(par).get_center())
+	var pbody := BattleText.resolve((hud.get("_tip") as Dictionary).get("body", {}))
+	var pdef: Dictionary = _cfg()["cards"]["partner"]
+	_check(pbody.contains(str(roundi(float(pdef["duration"])))) and pbody.contains("%d%%" % roundi(float(pdef["attack_mult"]) * 100.0)) and pbody.contains("%d%%" % roundi(float(pdef["draw_progress_mult"]) * 100.0)) and pbody.contains(str(roundi(float(pdef["recall_cooldown"])))), "%s: partner tip shows new duration / nerfs (%s)" % [tag, pbody])
+	_check(int(roundi(float(pdef["duration"]))) == 5, "%s: mock partner duration 5s" % tag)
+	_check(str(hud.get_card_face(par)["effect"]) == Loc.t("battle.card.effect.partner", {"seconds": 5}), "%s: partner face uses new duration" % tag)
+	await _teardown()
+	Loc.set_locale("en")
+
+
+func _test_v5_status_strip() -> void:
+	await _setup_scene(Vector2i(720, 1280), "player")
+	sim.apply_status("player_0", "attack_up", 6.0, "player_0", "swords_dance")
+	sim.apply_status("player_0", "attack_up", 6.0, "player_0", "swords_dance")
+	sim.apply_status("player_0", "paralysis", 3.0, "opponent_0", "thunder_wave")
+	sim.summon_partner("player", "player_2")
+	sim.settle()
+	sim.apply_status("player_2", "speed_up", 4.0, "player_2", "agility")
+	sim.apply_status("opponent_0", "protect", 1.5, "opponent_0", "protect")
+	_dispatch()
+	await process_frame
+	await process_frame
+	var strip: Dictionary = hud.get_status_strip("player")
+	var active: Array = strip.get("active", [])
+	var partner: Array = strip.get("partner", [])
+	var cats: Array = []
+	var atk: Dictionary = {}
+	for it in active:
+		cats.append(str((it as Dictionary)["category"]))
+		if str((it as Dictionary)["id"]) == "attack_up":
+			atk = it
+	_check(cats.has("paralysis") and cats.has("attack_up"), "status strip: active shows control + buff (%s)" % str(active))
+	_check(cats.find("paralysis") < cats.find("attack_up"), "status strip: control listed first")
+	_check(int(atk.get("stacks", 0)) == 2 and str(atk.get("text", "")) == "×2 6", "status strip: stacks and whole seconds (%s)" % str(atk))
+	_check(partner.size() == 1 and str((partner[0] as Dictionary)["category"]) == "speed_up", "status strip: partner listed separately (%s)" % str(partner))
+	var rival: Dictionary = hud.get_status_strip("opponent")
+	_check((rival.get("active", []) as Array).size() == 1 and str(((rival["active"] as Array)[0] as Dictionary)["category"]) == "protect", "status strip: rival protect shown")
+	await _teardown()
+
+
+# 360×640 两种语言：常驻换人冷却原因、手牌 x/3、状态条（主战 + 伙伴）、暴击飘字都不低于 10 物理像素且不溢出
+func _test_v5_font_floor(locale: String) -> void:
+	Loc.set_locale(locale)
+	var tag := "v5 360x640 %s" % locale
+	await _setup_scene(Vector2i(360, 640), "player")
+	sim.clear_hand("player")
+	sim.set_pokeballs("player", 5)
+	for def_id: String in ["shield", "partner", "evolve"]:
+		_give(def_id)
+	sim.play_card("player", "player_swap", {"unit_id": "player_1"})
+	sim.settle()
+	sim.evolve_unit("player_1")
+	sim.apply_status("player_1", "attack_up", 6.0, "player_1", "swords_dance")
+	sim.apply_status("player_1", "attack_up", 6.0, "player_1", "swords_dance")
+	sim.apply_status("player_1", "crit_up", 9.0, "player_1", "focus_energy")
+	sim.apply_status("player_1", "paralysis", 3.0, "opponent_0", "thunder_wave")
+	sim.summon_partner("player", "player_2")
+	sim.settle()
+	sim.apply_status("player_2", "speed_up", 4.0, "player_2", "agility")
+	sim.apply_status("opponent_0", "protect", 1.5, "opponent_0", "protect")
+	sim.force_crit_next = true
+	sim._apply_damage(sim.units["player_1"], sim.units["opponent_0"], "thunder_shock", 0.1)
+	_dispatch()
+	for i in 3:
+		await process_frame
+	hud.call("_process", 0.5)
+	_take_metrics()
+	view.take_min_text_px()
+	await process_frame
+	await process_frame
+	_check(str(hud.get_card_state("player_swap").get("reason", "")) == "swap_cooldown", tag + " swap shows cooldown reason")
+	var hud_min: int = hud.take_min_font_px()
+	_check(hud_min >= 10 and hud_min < 9999, tag + " HUD text >= 10px (min %d)" % hud_min)
+	_check(hud.take_overflow_count() == 0, tag + " HUD never overflows")
+	var ell: int = hud.take_ellipsis_count()
+	_check(ell == 0, tag + " no ellipsis (got %d: %s)" % [ell, str(hud.take_ellipsized_texts())])
+	_check(not (hud.get_status_strip("player").get("active", []) as Array).is_empty(), tag + " active status strip drawn")
+	var view_min: int = view.take_min_text_px()
+	_check(view_min >= 10 and view_min < 9999, tag + " arena overlay (status rows, crit) >= 10px (min %d)" % view_min)
+	await _teardown()
+	Loc.set_locale("en")

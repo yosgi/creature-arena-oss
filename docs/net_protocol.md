@@ -1,5 +1,9 @@
 # 联网协议与房间服务约定
 
+> **待实现**：双人合作剧情房间（两名真人对两名服务器 AI）及对应协议升级，见 [下一轮战斗与手机体验交接](next_combat_mobile_handoff.md) 第 8 节；下文 1v1／四人 2v2 是当前线上基线。
+
+> **协议 v4 更新（2026-10-21，`protocol_version` = 4）**：新增双人合作剧情 `coop_story`（两名真人 a1 / a2 对服务端 AI b1 / b2）：建房 / 加入带 `stage_id` 与 `team`，`ready` 带 `eligible`，新 WS 意图 `set_stage` / `set_team`，`start` 带 `match_seq`（所有模式）与合作专用的 `battle_id`、本席位 `claim_token`，新消息 `coop_result`，新接口 `POST /api/coop/result` 与 `POST /api/coop/ack`（结算凭据持久化，服务重启后可取回）。战斗规则升到 v5（常驻换人牌、进化保留已损 HP、伙伴削弱、暴击与状态框架、原作招式库），`config_version` = 5。完整约定见 [接口约定 v5](v5_contract.md) 第 1、5 节与 [服务端运行手册](server_runbook.md) 的“合作剧情 coop_story”一节。v3 客户端一律收到 `version_mismatch`。
+>
 > **协议 v3 更新（2026-10-20，`protocol_version` = 3）**：房间支持 1v1 / 2v2（四席位 `s0`–`s3`、A / B 两队）、恢复票据 `POST /api/rooms/resume`、服务器重启后的 `room_not_found` 终止码、部署排空 `POST /api/admin/drain` 与 `server_draining` / `room_closed(server_update)`。完整模型以 [接口约定 v4](progression_2v2_contract.md) 第 3、4 节为准，运行与部署见 [服务端运行手册](server_runbook.md)。下文 v1 / v2 正文中"host / guest、双方"等描述按"全部席位"理解；与 v4 约定冲突处以 v4 为准。
 
 > **v3 更新（2026-10-19）**：`protocol_version` 升为 **2**（v3 规则与 v2 客户端不兼容，旧客户端会收到 `version_mismatch`）。消息格式不变；新卡牌（partner / evolve）仍走 `play_card`。快照与事件增加 v3 字段（见 [战斗系统接口约定](battle_contract.md) v3 节）。私有事件新增 `card_recycled`：发给对方时删除 `card_id`、`def_id` 与 `reason`（reason 可推出牌的种类），只保留 side 与 refund；回收时机本身仍可经 `hand_count` / `draw_progress` 推出张数，这是契约接受的公开信息。语言设置只在客户端本地，不进入任何消息。

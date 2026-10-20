@@ -49,6 +49,9 @@ const EVENT_FIELDS := {
 	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
 	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
 	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
+	# v5
+	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
+	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
 }
 const SIDES_2V2 := ["a1", "a2", "b1", "b2"]
 const SNAPSHOT_UNIT_FIELDS := ["id", "side", "team", "slot", "creature_id", "hp", "max_hp", "position", "facing", "velocity", "state",
@@ -315,11 +318,13 @@ func _test_seats() -> void:
 		var roster: Array = sim.teams[side]
 		_check(roster.size() == 3 and String(roster[0]) == "%s_0" % side, "%s roster ids" % side)
 		_check(String(sim.active[side]) == "%s_0" % side, "%s first active" % side)
-		_check(sim.get_hand(side).size() == int(_base["resources"]["draw"]["start_hand"]), "%s start hand" % side)
+		# v5：每席位一张常驻换人牌（首位）+ start_hand 张随机普通牌
+		_check(sim.get_hand(side).size() == int(_base["resources"]["draw"]["start_hand"]) + 1, "%s start hand" % side)
+		_check(String(sim.get_hand(side)[0]["card_id"]) == "%s_swap" % side, "%s persistent swap first" % side)
 		for uid in roster:
 			_check(sim.units[uid].team == sim.team_of(side), "unit %s team" % uid)
 		for c in sim.get_hand(side):
-			_check(String(c["card_id"]).begins_with(side + "_c"), "%s card id prefix" % side)
+			_check(String(c["card_id"]).begins_with(side + "_c") or String(c["card_id"]) == side + "_swap", "%s card id prefix" % side)
 	# 1v1 默认构造
 	var legacy = BattleSim.new(_cfg(), 3)
 	_check(legacy.mode == "1v1" and legacy.sides == ["player", "opponent"], "legacy sides")

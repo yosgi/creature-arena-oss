@@ -1,0 +1,81 @@
+{
+	"schema_version": 1,
+	"content_version": "2026-10-21",
+	"tiers": {
+		"common": {
+			"weight": 0.7,
+			"hatch_sec": 3600,
+			"stars": 1,
+			"families": [
+				"caterpie",
+				"weedle",
+				"pidgey",
+				"rattata",
+				"spearow",
+				"ekans",
+				"sandshrew",
+				"nidoran-f",
+				"nidoran-m",
+				"zubat",
+				"oddish",
+				"diglett",
+				"meowth",
+				"poliwag",
+				"bellsprout",
+				"geodude",
+				"krabby"
+			]
+		},
+		"uncommon": {
+			"weight": 0.25,
+			"hatch_sec": 7200,
+			"stars": 2,
+			"families": [
+				"pikachu",
+				"vulpix",
+				"jigglypuff",
+				"paras",
+				"venonat",
+				"psyduck",
+				"mankey",
+				"growlithe",
+				"machop",
+				"tentacool",
+				"ponyta",
+				"slowpoke",
+				"magnemite",
+				"doduo",
+				"seel",
+				"grimer",
+				"shellder",
+				"drowzee",
+				"voltorb"
+			]
+		},
+		"rare": {
+			"weight": 0.05,
+			"hatch_sec": 14400,
+			"stars": 3,
+			"families": [
+				"clefairy",
+				"abra",
+				"farfetchd",
+				"gastly",
+				"onix"
+			]
+		},
+		"legendary": {
+			"weight": 0.0,
+			"hatch_sec": 28800,
+			"stars": 0,
+			"families": []
+		}
+	},
+	"empty_pool_cycle": [
+		"rare",
+		"uncommon",
+		"common"
+	],
+	"rare_pity": 10,
+	"commemorative_hatch_sec": 3600
+}

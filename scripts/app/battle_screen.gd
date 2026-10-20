@@ -10,11 +10,16 @@ extends Control
 #   （app_main 弹出设置覆盖层，不暂停战斗时钟）。会话横幅 → hud.set_status_banner；语言切换时重新取横幅文案。
 # - 音效：每个分发给画面 / HUD 的已结算事件同时交给 sfx.play_event(ev, viewer_side)（battle_ended 带 winner_team 时按观察者队伍判断胜负）；
 #   事件时间落后当前 sim 时间超过 SFX_STALE_SECONDS（切后台回来、重连后补到的旧事件）只更新画面，不补播声音。
+# - 合作剧情（会话 is_coop()）：战场顶部（状态横幅下方）一条关卡条"合作 · 关卡名 · 对手：AI 1、AI 2"；
+#   奖励面板跟随会话 coop_reward_changed：写入中 / 已获得（印记、蛋）/ 已领过 / 未获胜 / 断线判负不发奖 / 资格不满足 / 失败可重试（重试按钮）。
+#   奖励只在进度服务写入成功后展示。本席位全灭时的"队友仍在作战"由会话横幅给出，画面照常（观战）。
 # 用法：（可选）设置 sfx，add_child 之后调用 setup(session, sprites)。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const UiStyle := preload("res://scripts/app/ui_style.gd")
+const RemoteSession := preload("res://scripts/app/remote_session.gd")
 
 signal settings_requested()
 
@@ -30,6 +35,11 @@ var sprites = null
 var arena_view = null           # ArenaView（Node2D）
 var hud = null                  # BattleHud（Control）
 var sfx = null                  # sfx_player.gd（可空：无音频时战斗照常）
+# 合作剧情
+var coop_strip: Label = null
+var reward_panel: PanelContainer = null
+var reward_label: Label = null
+var reward_retry_button: Button = null
 
 
 func _ready() -> void:
@@ -61,6 +71,10 @@ func setup(p_session, p_sprites) -> void:
 	session.banner_changed.connect(_on_banner_changed)
 	if session.has_signal("rematch_rejected"):
 		session.connect("rematch_rejected", _on_rematch_rejected)
+	if _is_coop():
+		_build_coop_ui()
+		if session.has_signal("coop_reward_changed"):
+			session.connect("coop_reward_changed", _refresh_coop_ui)
 	_bind_sim()
 
 
@@ -80,6 +94,7 @@ func _process(_delta: float) -> void:
 func _on_locale_changed(_locale: String) -> void:
 	if hud != null and session != null:
 		hud.set_status_banner(str(session.get_banner()))
+	_refresh_coop_ui()
 
 
 # 新 sim（开局 / 重赛）：重新装配画面与 HUD
@@ -97,6 +112,8 @@ func _bind_sim() -> void:
 	_apply_result_actions(remote)
 	arena_view.set_field_rect(hud.get_field_rect())
 	hud.set_status_banner(str(session.get_banner()))
+	_layout_coop_ui(hud.get_field_rect())
+	_refresh_coop_ui()
 
 
 func _dispatch_events() -> void:
@@ -188,6 +205,106 @@ func _on_hud_settings_requested() -> void:
 func _on_layout_changed(field_rect: Rect2) -> void:
 	if arena_view != null:
 		arena_view.set_field_rect(field_rect)
+	_layout_coop_ui(field_rect)
+
+
+# ---------------------------------------------------------------- 合作剧情
+
+func _is_coop() -> bool:
+	return session != null and session.has_method("is_coop") and bool(session.is_coop())
+
+
+func _build_coop_ui() -> void:
+	coop_strip = UiStyle.make_label("", 22, UiStyle.MUTED)
+	coop_strip.name = "CoopStrip"
+	var strip_bg := StyleBoxFlat.new()
+	strip_bg.bg_color = Color(0.07, 0.11, 0.15, 0.78)
+	strip_bg.set_corner_radius_all(8)
+	strip_bg.content_margin_left = 10
+	strip_bg.content_margin_right = 10
+	coop_strip.add_theme_stylebox_override("normal", strip_bg)
+	add_child(coop_strip)
+	reward_panel = UiStyle.make_panel()
+	reward_panel.name = "CoopReward"
+	reward_panel.visible = false
+	add_child(reward_panel)
+	var v := UiStyle.make_vbox(8)
+	reward_panel.add_child(v)
+	reward_label = UiStyle.make_label("", 24, UiStyle.WHITE)
+	v.add_child(reward_label)
+	reward_retry_button = UiStyle.make_button("", UiStyle.GOLD, 26, 84.0)
+	reward_retry_button.name = "CoopRewardRetry"
+	reward_retry_button.pressed.connect(_on_reward_retry_pressed)
+	v.add_child(reward_retry_button)
+
+
+# 关卡条在状态横幅（战场顶部 10～64 逻辑像素 × 缩放）下方；奖励面板再往下
+func _layout_coop_ui(field: Rect2) -> void:
+	if coop_strip == null:
+		return
+	var s := maxf(0.5, size.x / 720.0) if size.x > 0.0 else 1.0
+	var pad := 16.0 * s
+	var w := maxf(100.0, field.size.x - pad * 2.0) if field.size.x > 0.0 else maxf(100.0, size.x - pad * 2.0)
+	coop_strip.add_theme_font_size_override("font_size", maxi(12, int(round(22.0 * s))))
+	coop_strip.position = Vector2(field.position.x + pad, field.position.y + 70.0 * s)
+	coop_strip.size = Vector2(w, 36.0 * s)
+	reward_label.add_theme_font_size_override("font_size", maxi(12, int(round(24.0 * s))))
+	reward_retry_button.add_theme_font_size_override("font_size", maxi(12, int(round(26.0 * s))))
+	reward_retry_button.custom_minimum_size = Vector2(0, 84.0 * s)
+	reward_panel.position = Vector2(field.position.x + pad, field.position.y + 114.0 * s)
+	reward_panel.size = Vector2(w, 0)
+	reward_panel.custom_minimum_size = Vector2(w, 0)
+
+
+func _refresh_coop_ui() -> void:
+	if coop_strip == null or session == null:
+		return
+	var ais := PackedStringArray()
+	for b in session.get_bot_seat_ids():
+		ais.append(str(session.seat_label(b)))
+	coop_strip.text = Loc.t("room.coop.battle_strip", {"stage": session.get_stage_name(), "ai": Loc.t("room.coop.list_sep").join(ais)})
+	var claims = session.coop_claims
+	var st: String = str(claims.state) if claims != null else ""
+	reward_panel.visible = st != ""
+	reward_retry_button.visible = st == "retry"
+	reward_retry_button.text = Loc.t("room.coop.reward.retry_button")
+	if st == "":
+		return
+	var text := ""
+	var color := UiStyle.WHITE
+	match st:
+		"settled":
+			text = Loc.t("room.coop.reward.settled", {"items": reward_items_text(claims.rewards)})
+			color = UiStyle.GREEN
+		"retry", "settling", "already", "lost", "forfeit", "ineligible", "unavailable", "aborted":
+			text = Loc.t("room.coop.reward." + st)
+			color = UiStyle.RED if st == "retry" or st == "unavailable" else (UiStyle.GOLD if st == "settling" or st == "already" else UiStyle.MUTED)
+		_:
+			text = ""
+	reward_label.text = text
+	reward_label.add_theme_color_override("font_color", color)
+
+
+# 奖励条目（只用于显示）：孵蛋印记 +n、蛋 ×n、首通记录
+static func reward_items_text(rewards: Variant) -> String:
+	var sm: Dictionary = RemoteSession.CoopClaims.reward_summary(rewards)
+	var parts := PackedStringArray()
+	if bool(sm["first_clear"]):
+		parts.append(Loc.t("room.coop.reward.item.first_clear"))
+	if int(sm["marks"]) > 0:
+		parts.append(Loc.t("room.coop.reward.item.marks", {"count": int(sm["marks"])}))
+	if int(sm["eggs"]) > 0:
+		parts.append(Loc.t("room.coop.reward.item.eggs", {"count": int(sm["eggs"])}))
+	if parts.is_empty():
+		parts.append(Loc.t("room.coop.reward.item.saved"))
+	return Loc.t("room.coop.list_sep").join(parts)
+
+
+func _on_reward_retry_pressed() -> void:
+	if sfx != null:
+		sfx.play_ui("ui_click")
+	if session != null and session.has_method("retry_coop_reward"):
+		session.retry_coop_reward()
 
 
 func _on_banner_changed(text: String) -> void:

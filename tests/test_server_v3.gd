@@ -224,7 +224,7 @@ func _unit_rooms_v3() -> void:
 	cfg["reconnect_grace"] = 1.0
 	cfg["max_pauses_per_seat"] = 1
 	var file_cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
-	_check(int(file_cfg["protocol_version"]) == 3 and is_equal_approx(float(file_cfg["resume_ticket_ttl"]), 900.0), "server_config: protocol 3, resume_ticket_ttl 900 s")
+	_check(int(file_cfg["protocol_version"]) == 4 and is_equal_approx(float(file_cfg["resume_ticket_ttl"]), 900.0), "server_config: protocol 4, resume_ticket_ttl 900 s")
 	var made: Array = []
 	var factory := func(sd: int, ds: Dictionary, m: Dictionary):
 		var st := StubSim.new(sd, ds, m)

@@ -1,8 +1,9 @@
 extends RefCounted
 
-# HTTP 路由：房间 API（/api/*）、排空（/api/admin/drain）、健康检查（/healthz）与网页静态文件（含 /join/* 回落 index.html）。
+# HTTP 路由：房间 API（/api/*）、合作剧情结算凭据（/api/coop/result、/api/coop/ack）、排空（/api/admin/drain）、
+# 健康检查（/healthz）与网页静态文件（含 /join/* 回落 index.html）。
 # 访问日志对路径脱敏：/join/<invite_token> 记为 /join/[redacted]，查询串不记录，Authorization 不记录；
-# 恢复票据与排空签名只在请求正文中，正文从不记录。
+# 恢复票据、claim_token 与排空签名只在请求正文中，正文从不记录。
 
 const Secure := preload("res://server/secure.gd")
 const Wire := preload("res://server/wire.gd")
@@ -129,11 +130,22 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 			return error_response(400, "version_mismatch", "Client protocol version does not match the server.")
 		var mode_v: Variant = body.get("mode", "1v1")
 		var mode := str(mode_v) if mode_v is String else ""
-		var r: Dictionary = manager.create_room(ip, now, mode)
+		var r: Dictionary = manager.create_room(ip, now, mode, {"stage_id": body.get("stage_id", null), "team": body.get("team", null)})
 		var out: Dictionary = r["body"]
 		if int(r["status"]) == 201:
 			out["ws_url"] = _ws_url(req)
 		return _json(int(r["status"]), out, true)
+	if segs.size() == 3 and segs[1] == "coop" and (segs[2] == "result" or segs[2] == "ack"):
+		if method != "POST":
+			return error_response(405, "method_not_allowed", "Method not allowed.")
+		var body := _parse_body(req)
+		if body.has("__bad"):
+			return error_response(400, "bad_request", "Request body must be a JSON object.")
+		if not _version_ok(body):
+			return error_response(400, "version_mismatch", "Client protocol version does not match the server.")
+		var tok: Variant = body.get("claim_token", "")
+		var r: Dictionary = manager.coop_claim(ip, str(tok) if tok is String else "", now, segs[2] == "ack")
+		return _json(int(r["status"]), r["body"], true)
 	if segs.size() == 3 and segs[1] == "rooms" and (segs[2] == "join" or segs[2] == "resume"):
 		if method != "POST":
 			return error_response(405, "method_not_allowed", "Method not allowed.")
@@ -145,7 +157,7 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 		var r: Dictionary = {}
 		if segs[2] == "join":
 			var invite: Variant = body.get("invite_token", "")
-			r = manager.join_room(ip, str(invite) if invite is String else "", now)
+			r = manager.join_room(ip, str(invite) if invite is String else "", now, body.get("team", null))
 		else:
 			var ticket: Variant = body.get("resume_ticket", "")
 			var hint: Variant = body.get("room_id", "")

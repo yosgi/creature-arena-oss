@@ -9,7 +9,17 @@ extends RefCounted
 #    settled_battles: [最近 64 个 battle_id], team: [3 个 family], settings: {language?, sfx_volume?, muted?},
 #    lineage: 32 位 hex（存档谱系：导入时轮换；谱系不同的两份存档不合并）,
 #    write_id: 32 位 hex（每次写入随机生成：识别"同 revision 的他人写入"与"本标签未确认的写入"）,
-#    unannounced_rewards: [reward id]（已写入但尚未在单人中心展示的首通奖励，刷新后仍会展示）}
+#    unannounced_rewards: [奖励源 id]（已写入但尚未在单人中心展示的印记 / 蛋奖励，刷新后仍会展示）}
+# schema_version 2（docs/v5_contract.md 第 4 节，孵蛋）在 v1 全部字段之外新增：
+#   egg_marks: 0..2, egg_awards_count: 整数, rare_drought: 整数,
+#   eggs: [{egg_id, seq, source_reward_id, tier, family_id（纪念蛋为 ""）, commemorative, duration_sec,
+#           awarded_at_utc, started_at_utc|null, ready_at_utc|null, hatched_at_utc|null}],
+#   claimed_egg_sources: [奖励源 id]（持久完整集合，不截断）, incubator_egg_id: egg_id|null,
+#   time_floor_utc: UTC（最新可信时间下限，防回拨）, time_anomalies: [{kind, at_utc, delta_sec}]（时钟异常记录，不惩罚）,
+#   pending_coop_results: [{claim_token, room_id, stage_id, battle_id, seat, created_at_utc, settled}]
+#     （合作结算凭据；不含房间会话令牌 / 恢复票据，领取成功后删除）,
+#   tips_shown: [提示 id], legacy_v1: bool（由 v1 升级而来：首次加载说明规则变化）。
+# v1 → v2：保留全部 v1 字段与解锁；已有首通不补印记（claimed_egg_sources 为空，首通资格看 stage_clears）。
 # 主键 MAIN_KEY，备份 BACKUP_KEY（最近一次校验通过的副本）。
 # 序列化走白名单字段：房间会话令牌、恢复票据等任何额外字段都不可能进入存档或导出文件。
 #
@@ -28,10 +38,11 @@ extends RefCounted
 # 时间：存储一律 UTC（带 Z），时钟可注入。
 
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
+const EggRules := preload("res://scripts/progress/egg_rules.gd")
 
 const FORMAT := "creature-arena-save"
 const EXPORT_FORMAT := "creature-arena-save-export"
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const MAIN_KEY := "creature_arena.save.v1"
 const BACKUP_KEY := "creature_arena.save.v1.backup"
 const CORRUPT_KEY := "creature_arena.save.v1.corrupt"
@@ -42,12 +53,16 @@ const LEGACY_TEAM_PATH := "user://solo_team.json"
 const LEGACY_SETTINGS_KEY := "creature_arena.settings"
 const MAX_SETTLED := 64
 const MAX_ID_LENGTH := 64
-const MAX_IMPORT_BYTES := 256 * 1024
+const MAX_IMPORT_BYTES := 1024 * 1024   # 奖励源 / 蛋记录随游玩天数增长（不截断），上限放宽到 1 MB
 const MAX_TRANSACT_ATTEMPTS := 3
 const UNKNOWN_TIME := "1970-01-01T00:00:00Z"
 const MAX_DOC_DEPTH := 8            # 存档 / 导入 JSON 的最大嵌套层数（正常存档为 3 层）
 const MAX_QUARANTINE_ENTRIES := 4
-const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "settings"]
+const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "settings",
+	"egg_marks", "egg_awards_count", "eggs", "claimed_egg_sources", "incubator_egg_id", "rare_drought", "time_floor_utc", "time_anomalies", "pending_coop_results", "tips_shown", "legacy_v1"]
+const EGG_KEYS: Array[String] = ["egg_id", "seq", "source_reward_id", "tier", "family_id", "commemorative", "duration_sec", "awarded_at_utc", "started_at_utc", "ready_at_utc", "hatched_at_utc"]
+const COOP_KEYS: Array[String] = ["claim_token", "room_id", "stage_id", "battle_id", "seat", "created_at_utc", "settled"]
+const ANOMALY_KEYS: Array[String] = ["kind", "at_utc", "delta_sec"]
 
 # 提示类型（UI 经 progress.notice.<kind> 取文案）
 const NOTICE_RESTORED := "restored_from_backup"
@@ -230,10 +245,21 @@ func fresh_doc() -> Dictionary:
 		"unannounced_rewards": [],
 		"team": [],
 		"settings": {},
+		"egg_marks": 0,
+		"egg_awards_count": 0,
+		"eggs": [],
+		"claimed_egg_sources": [],
+		"incubator_egg_id": null,
+		"rare_drought": 0,
+		"time_floor_utc": now_iso(),
+		"time_anomalies": [],
+		"pending_coop_results": [],
+		"tips_shown": [],
+		"legacy_v1": false,
 	}, content)
 
 
-# 当前版本（v1）文档的顶层结构校验；返回 "" 表示通过，否则原因。
+# 当前版本（v2）文档的顶层结构校验；返回 "" 表示通过，否则原因。
 # 只对顶层结构严格（容器类型、player_id、revision）；数组元素 / 首通条目 / 时间格式的问题由 sanitize 逐项丢弃或替换，
 # 不会因一个坏元素判整档损坏。
 static func validate(doc: Variant) -> String:
@@ -257,6 +283,17 @@ static func validate(doc: Variant) -> String:
 		return "bad_stage_clears"
 	if not d.get("settings") is Dictionary:
 		return "bad_settings"
+	for key in ["eggs", "claimed_egg_sources", "time_anomalies", "pending_coop_results", "tips_shown"]:
+		if not d.get(key) is Array:
+			return "bad_" + key
+	for key in ["egg_marks", "egg_awards_count", "rare_drought"]:
+		if not _is_uint(d.get(key)):
+			return "bad_" + key
+	if not d.get("time_floor_utc") is String:
+		return "bad_time_floor_utc"
+	var inc: Variant = d.get("incubator_egg_id", null)
+	if inc != null and not inc is String:
+		return "bad_incubator_egg_id"
 	return ""
 
 
@@ -271,10 +308,14 @@ static func migrate(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	if too_deep(cur):
 		return {"ok": false, "doc": {}, "error": "too_deep", "from_version": from_version}
 	var ver := from_version
+	var mctx: Dictionary = ctx.duplicate()
+	mctx["from_version"] = from_version
 	while ver < SCHEMA_VERSION:
 		match ver:
 			0:
-				cur = _migrate_v0_to_v1(cur, ctx)
+				cur = _migrate_v0_to_v1(cur, mctx)
+			1:
+				cur = _migrate_v1_to_v2(cur, mctx)
 			_:
 				return {"ok": false, "doc": {}, "error": "unsupported_version", "from_version": from_version}
 		var next := int(cur.get("schema_version", ver + 1))
@@ -323,6 +364,52 @@ static func project_known(doc: Dictionary) -> Dictionary:
 	if doc.has("settings"):
 		var v: Variant = doc["settings"]
 		out["settings"] = sanitize_settings(v) if v is Dictionary else null
+	# v2：孵蛋字段（只保留已知键的标量；类型不对 → null，交给 validate 判定）
+	for key in ["egg_marks", "egg_awards_count", "rare_drought"]:
+		if doc.has(key):
+			var v: Variant = doc[key]
+			out[key] = v if (v is int or v is float) else null
+	if doc.has("time_floor_utc"):
+		var v: Variant = doc["time_floor_utc"]
+		out["time_floor_utc"] = v if v is String else null
+	if doc.has("incubator_egg_id"):
+		var v: Variant = doc["incubator_egg_id"]
+		out["incubator_egg_id"] = v if (v is String or v == null) else 0
+	if doc.has("legacy_v1"):
+		var v: Variant = doc["legacy_v1"]
+		out["legacy_v1"] = v if v is bool else false
+	for key in ["claimed_egg_sources", "tips_shown"]:
+		if doc.has(key):
+			var v: Variant = doc[key]
+			if v is Array:
+				var list: Array = []
+				for x in v:
+					if x is String:
+						list.append(x)
+				out[key] = list
+			else:
+				out[key] = null
+	for pair in [["eggs", EGG_KEYS], ["pending_coop_results", COOP_KEYS], ["time_anomalies", ANOMALY_KEYS]]:
+		var key: String = pair[0]
+		if doc.has(key):
+			var v: Variant = doc[key]
+			out[key] = _project_records(v, pair[1]) if v is Array else null
+	return out
+
+
+# 记录数组：每条只保留已知键的标量（字符串 / 数字 / 布尔 / null）
+static func _project_records(list: Array, keys: Array[String]) -> Array:
+	var out: Array = []
+	for e in list:
+		if not e is Dictionary:
+			continue
+		var rec := {}
+		for k in keys:
+			if (e as Dictionary).has(k):
+				var v: Variant = (e as Dictionary)[k]
+				if v == null or v is String or v is bool or v is int or v is float:
+					rec[k] = v
+		out.append(rec)
 	return out
 
 
@@ -367,6 +454,28 @@ static func _migrate_v0_to_v1(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	}
 
 
+# v1 → v2（孵蛋）：保留全部 v1 字段；新增字段取初始值；已有首通不补印记（claimed_egg_sources 为空，
+# 首通资格看 stage_clears）；旧解锁全部保留；时间下限 = 上次保存时间；从 v1 升级的存档标记 legacy_v1（首次加载说明规则变化）。
+# 旧版待展示的"首通解锁"奖励在新规则下没有对应内容，清空。
+static func _migrate_v1_to_v2(doc: Dictionary, ctx: Dictionary) -> Dictionary:
+	var out: Dictionary = doc.duplicate(true)
+	var updated: Variant = doc.get("updated_at", "")
+	out["schema_version"] = 2
+	out["egg_marks"] = 0
+	out["egg_awards_count"] = 0
+	out["eggs"] = []
+	out["claimed_egg_sources"] = []
+	out["incubator_egg_id"] = null
+	out["rare_drought"] = 0
+	out["time_floor_utc"] = str(updated) if updated is String and is_utc_iso(str(updated)) else UNKNOWN_TIME
+	out["time_anomalies"] = []
+	out["pending_coop_results"] = []
+	out["tips_shown"] = []
+	out["legacy_v1"] = int(ctx.get("from_version", 1)) == 1
+	out["unannounced_rewards"] = []
+	return out
+
+
 # 规范化（假定已通过 validate）：映射改名 id、逐项丢弃类型不对 / 未知的元素、按内容顺序去重、补起始进化线、
 # 按已领取奖励补齐解锁（内容调整后已有进度不丢）、修复队伍（3 只、已解锁、不重复）、截断已结算列表、修正时间格式。
 static func sanitize(doc: Dictionary, idx) -> Dictionary:
@@ -405,7 +514,9 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 			var at_raw: Variant = (entry as Dictionary).get("first_clear_at", "")
 			var at: String = str(at_raw) if at_raw is String and is_utc_iso(str(at_raw)) else UNKNOWN_TIME
 			clears[sid] = {"first_clear_at": earlier_time(at, str((clears[sid] as Dictionary)["first_clear_at"])) if clears.has(sid) else at}
-	# 解锁集合：起始 + 存档 + 已领取奖励对应的进化线
+	# 孵蛋字段（v2）：蛋、奖励源、印记、保底、孵化槽、时间下限、合作凭据…；返回已孵出的进化线
+	var hatched_families: Array = EggRules.sanitize_into(doc, out, idx)
+	# 解锁集合：起始 + 存档 + 旧版已领取奖励对应的进化线 + 已孵出的蛋
 	var unlocked_set := {}
 	for fam in idx.starter_families:
 		unlocked_set[str(fam)] = true
@@ -414,6 +525,8 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	for rid in claimed_set:
 		for fam in idx.stage_reward_families(_reward_stage(str(rid))):
 			unlocked_set[str(fam)] = true
+	for fam in hatched_families:
+		unlocked_set[str(fam)] = true
 	var unlocked: Array = []
 	for fam in idx.families:
 		if unlocked_set.has(fam):
@@ -429,20 +542,20 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 			seen.append(fid)
 	out["seen"] = seen
 	out["stage_clears"] = clears
-	var unannounced_set := {}
-	for rid in _strings(doc.get("unannounced_rewards", [])):
-		var sid := _reward_stage(rid)
-		if sid != "":
-			unannounced_set[ContentIndex.reward_id(idx.map_stage(sid))] = true
 	var claimed_sorted: Array = []
-	var unannounced: Array = []
 	for sid in idx.stage_ids():
 		var rid: String = ContentIndex.reward_id(sid)
 		if claimed_set.has(rid):
 			claimed_sorted.append(rid)
-			if unannounced_set.has(rid):
-				unannounced.append(rid)
 	out["claimed_rewards"] = claimed_sorted
+	# 待展示：只保留已领取的奖励源（按领取顺序、去重）
+	var wanted := {}
+	for rid in _strings(doc.get("unannounced_rewards", [])):
+		wanted[rid] = true
+	var unannounced: Array = []
+	for src in out["claimed_egg_sources"]:
+		if wanted.has(str(src)):
+			unannounced.append(str(src))
 	out["unannounced_rewards"] = unannounced
 	var settled: Array = []
 	var settled_set := {}
@@ -536,8 +649,32 @@ static func serialize(doc: Dictionary) -> String:
 		"unannounced_rewards": _strings(doc.get("unannounced_rewards", [])),
 		"team": _strings(doc.get("team", [])),
 		"settings": sanitize_settings(doc.get("settings", {})),
+		"egg_marks": int(doc.get("egg_marks", 0)),
+		"egg_awards_count": int(doc.get("egg_awards_count", 0)),
+		"rare_drought": int(doc.get("rare_drought", 0)),
+		"eggs": _records(doc.get("eggs", []), EGG_KEYS),
+		"claimed_egg_sources": _strings(doc.get("claimed_egg_sources", [])),
+		"incubator_egg_id": str(doc["incubator_egg_id"]) if doc.get("incubator_egg_id", null) is String else null,
+		"time_floor_utc": str(doc.get("time_floor_utc", UNKNOWN_TIME)),
+		"time_anomalies": _records(doc.get("time_anomalies", []), ANOMALY_KEYS),
+		"pending_coop_results": _records(doc.get("pending_coop_results", []), COOP_KEYS),
+		"tips_shown": _strings(doc.get("tips_shown", [])),
+		"legacy_v1": bool(doc.get("legacy_v1", false)),
 	}
 	return JSON.stringify(out, "", true)
+
+
+# 白名单记录：每条只输出 keys 中的字段（缺失的写 null）
+static func _records(v: Variant, keys: Array[String]) -> Array:
+	var out: Array = []
+	if v is Array:
+		for e in v:
+			if e is Dictionary:
+				var rec := {}
+				for k in keys:
+					rec[k] = (e as Dictionary).get(k, null)
+				out.append(rec)
+	return out
 
 
 # 解析存储文本：{ok, doc, error, from_version}；error ∈ missing / corrupt / newer_version
@@ -572,7 +709,9 @@ func _migration_ctx() -> Dictionary:
 # 合并同一谱系、另一标签已写入的较新存档（stored）与本标签的状态（mine）：
 # 解锁 / 遇见 / 首通 / 已领取 / 待展示 / 已结算取并集；team 与 settings 以较新（stored）为准；
 # player_id / lineage / revision / write_id 取 stored。
-static func merge(stored: Dictionary, mine: Dictionary) -> Dictionary:
+# 孵蛋（v2）不能简单相加 / 取并集：以 stored 为准，只把 mine 中 stored 尚未领取的奖励源按 stored 当前的印记与蛋序号重放
+# （egg_rules.merge_into）；同一颗蛋的孵化进度取较前进的一边。
+static func merge(stored: Dictionary, mine: Dictionary, idx = null) -> Dictionary:
 	var out: Dictionary = stored.duplicate(true)
 	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles"]:
 		var list: Array = _strings(out.get(key, []))
@@ -586,7 +725,7 @@ static func merge(stored: Dictionary, mine: Dictionary) -> Dictionary:
 		out[key] = list
 	# 待展示奖励：只并入 stored 里还没领取过的（stored 已领取但不在待展示列表 = 已在别处展示过，不再加回）
 	var stored_claimed := {}
-	for rid in _strings(stored.get("claimed_rewards", [])):
+	for rid in _strings(stored.get("claimed_egg_sources", [])):
 		stored_claimed[rid] = true
 	var pending: Array = _strings(stored.get("unannounced_rewards", []))
 	for rid in _strings(mine.get("unannounced_rewards", [])):
@@ -600,6 +739,7 @@ static func merge(stored: Dictionary, mine: Dictionary) -> Dictionary:
 			var at: String = str(((mine_clears as Dictionary)[sid] as Dictionary).get("first_clear_at", ""))
 			clears[sid] = {"first_clear_at": earlier_time(str((clears[sid] as Dictionary).get("first_clear_at", "")), at) if clears.has(sid) else at}
 	out["stage_clears"] = clears
+	EggRules.merge_into(out, mine, idx if idx != null else ContentIndex.load_default())
 	return out
 
 
@@ -664,7 +804,7 @@ func _rollback(our_text: String, wid: String, prev_text: String) -> String:
 		for i in range(1, snapshots.size()):
 			var other: Dictionary = snapshots[i]
 			if str(other.get("lineage", "")) == str(union.get("lineage", "")):
-				union = merge(union, other)
+				union = merge(union, other, content)
 		union = sanitize(union, content)
 		var rid := new_id()
 		union["write_id"] = rid
@@ -759,7 +899,7 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 			elif allow_merge and foreign:
 				if str(sdoc.get("lineage", "")) == str(base.get("lineage", "")):
 					# team / settings 取 revision 较新的一边；进度集合取并集。只有确实多出进度时才算"合并"
-					var union: Dictionary = sanitize(merge(sdoc, base) if basis_rev >= baseline_revision else merge(base, sdoc), content)
+					var union: Dictionary = sanitize(merge(sdoc, base, content) if basis_rev >= baseline_revision else merge(base, sdoc, content), content)
 					merged = merged or _progress_differs(union, base)
 					absorbed_now[basis_wid] = true
 					base = union
@@ -839,7 +979,7 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 					_adopt(bdoc, int(bdoc["revision"]))
 					return _abort(ERR_REPLACED, merged, true, restored)
 				var newer_backup: bool = int(bdoc["revision"]) >= basis_rev
-				var union: Dictionary = sanitize(merge(bdoc, pre) if newer_backup else merge(pre, bdoc), content)
+				var union: Dictionary = sanitize(merge(bdoc, pre, content) if newer_backup else merge(pre, bdoc, content), content)
 				absorbed_now[bwid] = true
 				if _progress_differs(union, pre):
 					_failed_write_ids[wid] = true
@@ -878,7 +1018,7 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 				return _abort(ERR_REPLACED, merged, true, restored)
 			if not allow_merge or last_attempt:
 				return _fail(ERR_CONFLICT)
-			forced_base = sanitize(merge(adoc, pre), content)
+			forced_base = sanitize(merge(adoc, pre, content), content)
 			absorbed_now[str(adoc.get("write_id", ""))] = true
 			forced_base["write_id"] = str(adoc.get("write_id", ""))
 			forced_rev = maxi(rev, int(adoc["revision"]))
@@ -991,7 +1131,7 @@ func load_save(read_only: bool = false) -> Dictionary:
 		if backup["state"] == "ok" and _backup_diverged(mdoc, backup["doc"]):
 			# 同谱系的备份与主存档不一致（交错写入或"备份 + 回滚都失败"留下的分叉）：以主键为准合并后重写，不丢任何一边
 			var bdoc: Dictionary = backup["doc"]
-			var merged_doc: Dictionary = sanitize(merge(mdoc, bdoc), content)
+			var merged_doc: Dictionary = sanitize(merge(mdoc, bdoc, content), content)
 			_absorbed_write_ids[str(bdoc.get("write_id", ""))] = true
 			data = merged_doc
 			baseline_revision = maxi(int(mdoc["revision"]), int(bdoc["revision"]))
@@ -1054,10 +1194,27 @@ static func _backup_diverged(mdoc: Dictionary, bdoc: Dictionary) -> bool:
 
 # 合并结果是否比主存档多出进度（用于决定是否提示"已合并"）
 static func _progress_differs(a: Dictionary, b: Dictionary) -> bool:
-	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles", "unannounced_rewards"]:
+	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles", "unannounced_rewards", "claimed_egg_sources", "eggs", "pending_coop_results", "tips_shown"]:
 		if (a.get(key, []) as Array).size() != (b.get(key, []) as Array).size():
 			return true
+	if _egg_progress(a) != _egg_progress(b):
+		return true
 	return (a.get("stage_clears", {}) as Dictionary).size() != (b.get("stage_clears", {}) as Dictionary).size()
+
+
+# 孵化进度摘要（已放入 / 已孵出的蛋数），用于判断合并是否带来了新进度
+static func _egg_progress(doc: Dictionary) -> Vector2i:
+	var started := 0
+	var hatched := 0
+	var eggs: Variant = doc.get("eggs", [])
+	if eggs is Array:
+		for e in eggs:
+			if e is Dictionary:
+				if EggRules.is_started(e):
+					started += 1
+				if EggRules.is_hatched(e):
+					hatched += 1
+	return Vector2i(started, hatched)
 
 
 # 只读加载（非写者标签）：只读取主存档 / 备份，不探测、不修复、不隔离、不写任何键
@@ -1176,6 +1333,7 @@ func _read_legacy() -> Dictionary:
 # ---------------------------------------------------------------- 导出 / 导入
 
 # 导出：{format, schema_version, exported_at, checksum: SHA-256(payload), payload: 存档 JSON 文本}
+# 包含蛋、孵化计时、奖励源、印记与保底；不含合作领取凭据、房间会话令牌、恢复票据。
 # 只读（存档来自更新版本）时不导出：内存里只是占位新档，导出它会误导玩家。
 func export_text() -> Dictionary:
 	if is_readonly_newer():
@@ -1189,7 +1347,10 @@ func export_text() -> Dictionary:
 		doc = {}
 	if doc.is_empty():
 		return {"ok": false, "text": "", "error": "no_data"}
-	var payload := serialize(doc)
+	# 合作结算凭据（claim_token）只留在本机：导出文件不带任何房间 / 领取凭据
+	var exported: Dictionary = doc.duplicate(true)
+	exported["pending_coop_results"] = []
+	var payload := serialize(exported)
 	var env := {
 		"format": EXPORT_FORMAT,
 		"schema_version": SCHEMA_VERSION,
@@ -1247,8 +1408,12 @@ func confirm_import() -> Dictionary:
 	incoming["lineage"] = new_id()
 	incoming["unannounced_rewards"] = []
 	var replace_all := func(doc: Dictionary) -> Dictionary:
+		# 合作结算凭据属于"本机 + 席位"，不属于存档内容（导出时已去掉）：导入时保留本机未领取的凭据，避免奖励丢失
+		var keep_claims: Variant = doc.get("pending_coop_results", [])
 		doc.clear()
 		doc.merge(incoming, true)
+		if keep_claims is Array and not (keep_claims as Array).is_empty():
+			doc["pending_coop_results"] = (keep_claims as Array).duplicate(true)
 		return {}
 	var res := transact(replace_all, false)
 	if bool(res["ok"]):
@@ -1270,4 +1435,6 @@ func summarize(doc: Dictionary) -> Dictionary:
 		"updated_at": str(doc.get("updated_at", "")),
 		"team": (doc.get("team", []) as Array).duplicate(),
 		"same_player": str(doc.get("player_id", "")) == str(data.get("player_id", "")),
+		"eggs": (doc.get("eggs", []) as Array).size(),
+		"egg_marks": int(doc.get("egg_marks", 0)),
 	}

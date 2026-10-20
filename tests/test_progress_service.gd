@@ -1,7 +1,8 @@
 extends SceneTree
 
 # 单人进度服务与关卡会话的 headless 测试：
-# - 关卡解锁链：全新档只能挑战首关；锁定关卡不能开战；按 BFS 顺序逐关首通后解锁全部 44 条进化线。
+# - 关卡解锁链：全新档只能挑战首关；锁定关卡不能开战；按 BFS 顺序逐关首通，每关 +1 孵蛋印记（v5：不再直接解锁进化线，
+#   14 关共 4 蛋 + 2/3 印记；孵蛋细节见 test_eggs.gd）。
 # - 结算幂等：只认本服务签发的 battle_id 与玩家胜利；重复结算 / 刷新后旧 battle_id / 重玩已通关卡都不重复发放；
 #   写入失败不展示奖励、可立即重试且只发一次；主存档已写但备份失败时重试也只发一次。
 # - 图鉴三态与"已遇见"记录（含对局内进化形态）；编队只允许已解锁进化线的阶段 1 形态。
@@ -224,13 +225,13 @@ func _test_unlock_chain_and_settle() -> void:
 	_check(str(svc.settle("stage_02", bid, _sim_for(svc, bid))["error"]) == "unknown_battle", "battle id bound to its stage")
 	var rev_before: int = int(svc.data()["revision"])
 	var won: Dictionary = svc.settle("stage_01", bid, _sim_for(svc, bid))
-	_check(bool(won["ok"]) and won["rewards"] == ["caterpie", "weedle", "venonat"] and bool(won["first_clear"]), "first win grants the stage reward (%s)" % [won])
+	_check(bool(won["ok"]) and bool(won["mark_gained"]) and int(won["egg_marks"]) == 1 and (won["rewards"] as Array).size() == 1 and bool(won["first_clear"]) and not svc.is_family_unlocked("caterpie"), "first win grants 1 egg mark, no direct unlock (%s)" % [won])
 	_check(int(svc.data()["revision"]) == rev_before + 1, "settlement is one verified write")
 	_check(svc.is_stage_cleared("stage_01") and svc.is_reward_claimed("stage_01"), "clear and claim recorded")
 	_check((svc.data()["settled_battles"] as Array).has(bid), "battle id recorded as settled")
 	_check(svc.stage_state("stage_02") == "available", "stage_02 unlocked by clearing stage_01")
 	var shown: Array = svc.take_unshown_rewards()
-	_check(shown.size() == 1 and (shown[0] as Dictionary)["families"] == ["caterpie", "weedle", "venonat"], "reward queued for display after the write")
+	_check(shown.size() == 1 and str((shown[0] as Dictionary)["source_id"]) == "stage:stage_01:first_clear", "reward queued for display after the write")
 	_check(svc.take_unshown_rewards().is_empty(), "rewards displayed once")
 	_check(SoloSession.new().get_banner() == "", "session banner empty by default")
 
@@ -263,7 +264,7 @@ func _test_idempotency_refresh_replay() -> void:
 	var b2: Dictionary = fresh.begin_stage("stage_02")
 	_check(str(fresh.settle("stage_02", str(b2["battle_id"]), _sim_for(fresh, str(b2["battle_id"]), "B"))["error"]) == "not_won", "stage_02 lost")
 	var retry: Dictionary = _win(fresh, "stage_02")
-	_check(bool(retry["ok"]) and retry["rewards"] == ["rattata", "spearow", "pidgey"], "immediate retry after a loss works")
+	_check(bool(retry["ok"]) and bool(retry["mark_gained"]) and int(retry["egg_marks"]) == 2, "immediate retry after a loss works")
 
 
 func _test_settle_failure_retry() -> void:
@@ -274,16 +275,16 @@ func _test_settle_failure_retry() -> void:
 	mem.fail_writes = "quota_exceeded"
 	var res: Dictionary = svc.settle("stage_01", bid, _sim_for(svc, bid))
 	_check(not bool(res["ok"]) and str(res["error"]) == "quota_exceeded", "storage full -> settle fails honestly")
-	_check(not svc.is_family_unlocked("caterpie") and not svc.is_stage_cleared("stage_01"), "failed settle leaves progress unchanged")
+	_check(svc.egg_marks() == 0 and not svc.is_stage_cleared("stage_01"), "failed settle leaves progress unchanged")
 	_check(svc.take_unshown_rewards().is_empty(), "no reward shown when the write failed")
 	_check(svc.has_unsettled() and svc.notices.has("save_failed") and not svc.save_ok(), "failure tracked for retry and surfaced")
 	var again: Dictionary = svc.settle("stage_01", bid, _sim_for(svc, bid))
 	_check(not bool(again["ok"]), "retry while still full fails again")
 	mem.fail_writes = ""
 	var r: Dictionary = svc.retry_save()
-	_check(bool(r["ok"]) and svc.is_family_unlocked("caterpie") and not svc.has_unsettled(), "retry after freeing space succeeds")
+	_check(bool(r["ok"]) and svc.egg_marks() == 1 and not svc.has_unsettled(), "retry after freeing space succeeds")
 	var shown: Array = svc.take_unshown_rewards()
-	_check(shown.size() == 1 and (shown[0] as Dictionary)["families"] == ["caterpie", "weedle", "venonat"], "reward shown exactly once after successful retry")
+	_check(shown.size() == 1 and str((shown[0] as Dictionary)["source_id"]) == "stage:stage_01:first_clear", "reward shown exactly once after successful retry")
 	_check(svc.save_ok() and not svc.notices.has("save_failed"), "save_failed notice cleared")
 	var dup: Dictionary = svc.settle("stage_01", bid, _sim_for(svc, bid))
 	_check(bool(dup["already_settled"]) and (dup["rewards"] as Array).is_empty(), "retry cannot double-grant")
@@ -301,7 +302,7 @@ func _test_backup_failure_retry() -> void:
 	mem.fail_keys.clear()
 	svc.clear_notices()
 	var r: Dictionary = svc.settle("stage_01", bid, _sim_for(svc, bid))
-	_check(bool(r["ok"]) and r["rewards"] == ["caterpie", "weedle", "venonat"], "retry after backup failure grants the reward (%s)" % [r])
+	_check(bool(r["ok"]) and bool(r["mark_gained"]) and svc.egg_marks() == 1, "retry after backup failure grants the mark (%s)" % [r])
 	_check((svc.data()["claimed_rewards"] as Array).count("stage:stage_01:first_clear") == 1 and (svc.data()["settled_battles"] as Array).count(bid) == 1, "no duplicate claim or settled id")
 	_check(str(mem.data[SaveStore.MAIN_KEY]) == str(mem.data[SaveStore.BACKUP_KEY]), "main and backup consistent after retry")
 	_check(not svc.notices.has("merged"), "B1: own retry is not reported as a merge (%s)" % [svc.notices])
@@ -310,41 +311,41 @@ func _test_backup_failure_retry() -> void:
 func _test_full_playthrough() -> void:
 	var svc = _service()
 	var order: Array = svc.content.reachability()["stages"]
-	var granted: Array = []
+	var eggs := 0
 	for sid in order:
 		_check(svc.stage_state(str(sid)) == "available", "%s available when reached" % sid)
 		var r: Dictionary = _win(svc, str(sid))
-		_check(bool(r["ok"]) and not (r["rewards"] as Array).is_empty(), "%s first clear grants rewards" % sid)
-		for fam in r["rewards"]:
-			_check(not granted.has(fam), "%s granted once" % fam)
-			granted.append(fam)
-	_check(svc.unlocked_families().size() == 44 and granted.size() == 41, "new player unlocks all 44 lines (%d granted)" % granted.size())
+		_check(bool(r["ok"]) and bool(r["mark_gained"]), "%s first clear grants a mark" % sid)
+		if not (r["egg"] as Dictionary).is_empty():
+			eggs += 1
+	_check(eggs == 4 and svc.egg_marks() == 2 and svc.unlocked_families().size() == 3, "14 stages: 4 eggs + 2/3 marks, unlocks only via hatching (%d eggs)" % eggs)
 	for sid in svc.stage_ids():
 		_check(svc.stage_state(sid) == "cleared", "%s cleared" % sid)
-	_check(svc.dex_counts()["unlocked"] == 100, "all 100 dex entries unlocked")
 
 
 func _test_dex_states() -> void:
 	var svc = _service()
-	_check(svc.dex_state("pikachu") == "unlocked" and svc.dex_state("raichu") == "unlocked", "starter line forms unlocked")
+	_check(svc.dex_state("charmander") == "unlocked" and svc.dex_state("charmeleon") == "unlocked", "starter line forms unlocked")
 	_check(svc.dex_state("caterpie") == "unseen" and svc.dex_state("butterfree") == "unseen", "others unseen")
 	var r: Dictionary = svc.record_seen(["caterpie", "butterfree", "bogus", "caterpie"])
 	_check(bool(r["ok"]) and r["added"] == ["caterpie", "butterfree"], "record_seen adds known new forms only (%s)" % [r])
 	_check(svc.dex_state("caterpie") == "seen" and svc.dex_state("butterfree") == "seen" and svc.dex_state("metapod") == "unseen", "seen vs unseen distinct")
 	var rev: int = int(svc.data()["revision"])
 	_check(bool(svc.record_seen(["caterpie"])["ok"]) and int(svc.data()["revision"]) == rev, "already-seen forms cause no write")
-	_win(svc, "stage_01")
+	svc.store.transact(func(doc: Dictionary) -> Dictionary:
+		(doc["unlocked"] as Array).append("caterpie")   # 相当于孵出 Caterpie
+		return {})
 	_check(svc.dex_state("caterpie") == "unlocked" and svc.dex_state("metapod") == "unlocked", "unlocking the line upgrades all its forms")
 	var counts: Dictionary = svc.dex_counts()
 	_check(int(counts["unlocked"]) + int(counts["seen"]) + int(counts["unseen"]) == 100, "dex counts sum to 100")
-	_check(svc.unlock_source("pikachu") == "starter" and svc.unlock_source("onix") == "stage_09", "unlock sources")
+	_check(svc.unlock_source("charmander") == "starter" and svc.unlock_source("onix") == "egg" and svc.family_tier("onix") == "rare", "unlock sources: starter / egg")
 	# 写入失败时"已遇见"暂存，随下一次成功写入落盘
 	var mem = Backends.MemoryBackend.new()
 	var s2 = _service(mem)
 	mem.fail_writes = "write_failed"
 	_check(not bool(s2.record_seen(["onix"])["ok"]) and s2.dex_state("onix") == "seen", "seen kept in backlog when the write fails")
 	mem.fail_writes = ""
-	_check(bool(s2.set_team(["pikachu", "bulbasaur", "squirtle"])["ok"]) and (s2.data()["seen"] as Array).has("onix"), "backlog persisted with the next write")
+	_check(bool(s2.set_team(["charmander", "bulbasaur", "squirtle"])["ok"]) and (s2.data()["seen"] as Array).has("onix"), "backlog persisted with the next write")
 
 
 func _test_team_rules() -> void:
@@ -355,15 +356,18 @@ func _test_team_rules() -> void:
 		if bool((c as Dictionary)["unlocked"]):
 			open += 1
 	_check(choices.size() == 44 and open == 3, "team choices: 44 lines, 3 unlocked")
-	_check(str(svc.set_team(["pikachu", "squirtle", "caterpie"])["error"]) == "locked", "locked line rejected")
-	_check(str(svc.set_team(["pikachu", "pikachu", "squirtle"])["error"]) == "duplicate", "duplicate rejected")
-	_check(str(svc.set_team(["pikachu", "squirtle"])["error"]) == "team_size", "two members rejected")
-	_check(str(svc.set_team(["pikachu", "squirtle", "raichu"])["error"]) == "unknown_family", "evolved form is not a team member")
+	_check(str(svc.set_team(["charmander", "squirtle", "caterpie"])["error"]) == "locked", "locked line rejected")
+	_check(str(svc.set_team(["charmander", "charmander", "squirtle"])["error"]) == "duplicate", "duplicate rejected")
+	_check(str(svc.set_team(["charmander", "squirtle"])["error"]) == "team_size", "two members rejected")
+	_check(str(svc.set_team(["charmander", "squirtle", "charmeleon"])["error"]) == "unknown_family", "evolved form is not a team member")
+	svc.store.transact(func(doc: Dictionary) -> Dictionary:
+		(doc["unlocked"] as Array).append_array(["caterpie", "venonat"])   # 相当于孵出两条进化线
+		return {})
 	_win(svc, "stage_01")
-	var ok: Dictionary = svc.set_team(["caterpie", "pikachu", "venonat"])
-	_check(bool(ok["ok"]) and svc.get_team() == ["caterpie", "pikachu", "venonat"], "unlocked line can join the team")
+	var ok: Dictionary = svc.set_team(["caterpie", "charmander", "venonat"])
+	_check(bool(ok["ok"]) and svc.get_team() == ["caterpie", "charmander", "venonat"], "unlocked line can join the team")
 	var b: Dictionary = svc.begin_stage("stage_02")
-	_check(b["player_team"] == ["caterpie", "pikachu", "venonat"], "stage battles use the saved team")
+	_check(b["player_team"] == ["caterpie", "charmander", "venonat"], "stage battles use the saved team")
 
 
 func _test_settings_sync() -> void:
@@ -383,12 +387,12 @@ func _test_session_mock() -> void:
 	var made: Array = []
 	var solo = SoloSession.new(BattleConfig.load_default(), func(_cfg, _seed: int) -> RefCounted:
 		var s := StageMockSim.new()
-		s.add_unit("player_0", "pikachu")
+		s.add_unit("player_0", "charmander")
 		s.add_unit("opponent_0", "caterpie")
 		s.add_unit("opponent_1", "weedle")
 		s.pending = [
 			{"type": "battle_started"},
-			{"type": "unit_spawned", "side": "player", "unit_id": "player_0", "creature_id": "pikachu"},
+			{"type": "unit_spawned", "side": "player", "unit_id": "player_0", "creature_id": "charmander"},
 			{"type": "unit_spawned", "side": "opponent", "unit_id": "opponent_0", "creature_id": "caterpie"},
 		]
 		made.append(s)
@@ -416,9 +420,9 @@ func _test_session_mock() -> void:
 	]
 	sim.finish("A")
 	solo.update(0.1)
-	_check(outcomes.size() == 1 and bool((outcomes[0] as Dictionary)["ok"]) and (outcomes[0] as Dictionary)["rewards"] == ["caterpie", "weedle", "venonat"], "battle_ended (player win) settles the stage (%s)" % [outcomes])
+	_check(outcomes.size() == 1 and bool((outcomes[0] as Dictionary)["ok"]) and bool((outcomes[0] as Dictionary)["mark_gained"]) and int((outcomes[0] as Dictionary)["egg_marks"]) == 1, "battle_ended (player win) settles the stage (%s)" % [outcomes])
 	_check(svc.dex_state("kakuna") != "unseen" and (svc.data()["seen"] as Array).has("kakuna") and (svc.data()["seen"] as Array).has("caterpie"), "forms seen in battle recorded, incl. in-battle evolution")
-	_check(not banners.is_empty() and solo.get_banner().contains("Caterpie"), "banner shows the saved reward (%s)" % solo.get_banner())
+	_check(not banners.is_empty() and solo.get_banner() == Loc.t("progress.battle.mark", {"marks": 1, "left": 2}), "banner shows the saved egg mark 1/3 (%s)" % solo.get_banner())
 	# 同一局重复的 battle_ended 不会二次结算
 	sim.pending = [WIN]
 	solo.update(0.1)
@@ -463,10 +467,10 @@ func _test_session_mock() -> void:
 	solo2.update(0.1)
 	_check(solo2.get_banner() == Loc.t("progress.battle.save_failed") and not bool(solo2.last_outcome["ok"]), "save failure shown in battle, no reward announced")
 	mem.fail_writes = ""
-	_check(bool(svc2.retry_save()["ok"]) and svc2.is_family_unlocked("caterpie"), "hub retry settles the failed battle")
+	_check(bool(svc2.retry_save()["ok"]) and svc2.egg_marks() == 1 and svc2.is_stage_cleared("stage_01"), "hub retry settles the failed battle")
 	# 练习模式：不结算、不记录
 	var solo3 = SoloSession.new(BattleConfig.load_default(), func(_cfg, _seed: int) -> RefCounted: return StageMockSim.new())
-	solo3.setup_practice(["pikachu", "squirtle", "bulbasaur"])
+	solo3.setup_practice(["charmander", "squirtle", "bulbasaur"])
 	solo3.start()
 	_check(not solo3.is_stage() and solo3.battle_id == "", "practice session has no battle id")
 	# 画像回退
@@ -524,8 +528,8 @@ func _test_session_real_core() -> void:
 	_check(outcomes.size() == 1 and bool((outcomes[0] as Dictionary)["won"]), "real core: player win detected (%s)" % [outcomes])
 	if not outcomes.is_empty():
 		var o: Dictionary = outcomes[0]
-		_check(bool(o["ok"]) and o["rewards"] == ["jigglypuff", "clefairy", "meowth"], "real core: win settles stage_03 reward (%s)" % [o])
-	_check(svc.is_stage_cleared("stage_03") and svc.dex_state("meowth") == "unlocked", "real core: progress saved")
+		_check(bool(o["ok"]) and bool(o["mark_gained"]) and not (o["egg"] as Dictionary).is_empty(), "real core: win settles stage_03 → third mark → egg (%s)" % [o])
+	_check(svc.is_stage_cleared("stage_03") and (svc.data()["eggs"] as Array).size() == 1, "real core: progress saved")
 	solo.dispose()
 
 
@@ -564,7 +568,7 @@ func _test_review_regressions() -> void:
 	var r3: Dictionary = svc3.settle("stage_02", bid3, _sim_for(svc3, bid3))
 	_check(str(r3["error"]) == "stage_locked" and not svc3.is_stage_cleared("stage_02"), "N3: prerequisites re-checked inside the write (%s)" % [r3])
 	# N8：编队错误不可重试，且有专门文案
-	var t: Dictionary = svc3.set_team(["pikachu", "pikachu", "squirtle"])
+	var t: Dictionary = svc3.set_team(["charmander", "charmander", "squirtle"])
 	_check(str(t["error"]) == "duplicate" and not bool(t["retryable"]), "N8: team errors are not retryable")
 	# 错误码 / 提示类型都有双语文案
 	var missing: Array = []
@@ -617,7 +621,7 @@ func _test_final_review() -> void:
 	var stale = _service(mem)
 	_check((stale.data()["unannounced_rewards"] as Array).size() == 1, "S-e: stale tab loaded the pending reward")
 	_check(a.take_unshown_rewards().size() == 1, "S-e: tab A shows and acknowledges the reward")
-	_check(bool(stale.set_team(["squirtle", "pikachu", "bulbasaur"])["ok"]), "S-e: stale tab writes (merges)")
+	_check(bool(stale.set_team(["squirtle", "charmander", "bulbasaur"])["ok"]), "S-e: stale tab writes (merges)")
 	_check((stale.data()["unannounced_rewards"] as Array).is_empty() and _service(mem).take_unshown_rewards().is_empty(), "S-e: acknowledged reward not re-added by the merge")
 	# 但别的标签新得的、尚未展示的奖励会保留
 	var t1 = _service(mem)
@@ -646,12 +650,12 @@ func _test_single_writer_lock() -> void:
 	_check(str(b.begin_stage("stage_01")["error"]) == "other_tab_active", "lock: read-only tab cannot start a stage")
 	_win(a, "stage_01")
 	mem.ops.clear()
-	var t: Dictionary = b.set_team(["squirtle", "pikachu", "bulbasaur"])
+	var t: Dictionary = b.set_team(["squirtle", "charmander", "bulbasaur"])
 	_check(str(t["error"]) == "other_tab_active" and mem.ops.is_empty() and b.save_ok(), "lock: read-only tab write touches no storage and is not a save failure (ops %s)" % [mem.ops])
 	var ex: Dictionary = b.export_text()
-	_check(bool(ex["ok"]) and str(ex["text"]).contains("caterpie"), "lock: read-only tab exports the writer's latest confirmed save")
+	_check(bool(ex["ok"]) and str(ex["text"]).contains("stage:stage_01:first_clear"), "lock: read-only tab exports the writer's latest confirmed save")
 	b.poll(3.5)
-	_check(b.is_family_unlocked("caterpie"), "lock: read-only tab refreshes to show the writer's progress")
+	_check(b.is_stage_cleared("stage_01") and b.egg_marks() == 1, "lock: read-only tab refreshes to show the writer's progress")
 	# 写者标签关闭 → 等待的标签接手、重新加载、可写
 	browser.close("a")
 	_check(b.poll(0.016) and b.is_writer() and not b.notices.has("other_tab_active"), "lock: takeover after the writer closes")
@@ -696,7 +700,7 @@ func _test_lease_fallback() -> void:
 	ms[0] += 200
 	b.poll(0.2)
 	_check(b.is_writer() and b.is_stage_cleared("stage_01"), "lease: takeover after expiry, reloads the save")
-	var r: Dictionary = a.set_team(["squirtle", "pikachu", "bulbasaur"])
+	var r: Dictionary = a.set_team(["squirtle", "charmander", "bulbasaur"])
 	_check(str(r["error"]) == "other_tab_active" and not a.is_writer(), "lease: old writer detects the lost lease before writing")
 	# 单标签长时间未轮询（如对战中）：租约过期但无人接手 → 写入时直接续上
 	var mem2 = Backends.MemoryBackend.new()

@@ -6,6 +6,8 @@ extends RefCounted
 # server_update（房间因服务器更新被关闭：room_closed + reason server_update）、host_left（房主离开导致房间关闭：reason host_left）。
 # 协议 v3 新增服务端码：room_not_found（服务器重启后房间不存在）、ticket_invalid（恢复票据未知 / 过期 / 已用 / 已撤销）、
 # server_draining（503，服务器即将更新，暂停开房）。
+# 协议 v4（合作剧情，以 server/room_manager.gd 为准）新增：invalid_stage（400，关卡不存在）、invalid_team（400，队伍不是 3 个
+# 不同的合法阶段 1 family_id）、claim_not_found（404，合作结算未知 / 已确认 / 已过期）、store_unavailable（503，结算存储不可用）。
 # 词表 common.json：error.<code>.title（错误页标题）与 error.<code>（说明）；未知码用 error.unknown。
 # 文案只用于显示，逻辑判断一律用错误码。
 
@@ -18,6 +20,7 @@ const CODES: Array[String] = [
 	"http_error", "service_unavailable", "hello_timeout", "bad_message", "bad_request", "not_found",
 	"invalid_state", "opponent_left", "not_playing", "paused", "stale_seq",
 	"ticket_invalid", "server_draining", "server_update", "mode_unavailable", "host_left",
+	"invalid_stage", "invalid_team", "claim_not_found", "store_unavailable",
 ]
 
 

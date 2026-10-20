@@ -1,7 +1,8 @@
 extends RefCounted
 
-# 房间集合：创建 / 加入 / 恢复 / 鉴权 / 限流 / 排空 / 超时清理。
-# 邀请令牌与恢复票据的索引都以 SHA-256 摘要为键，内存中不保存任何明文令牌。
+# 房间集合：创建 / 加入 / 恢复 / 鉴权 / 限流 / 排空 / 超时清理，以及合作剧情结算凭据的取回 / 确认。
+# 邀请令牌、恢复票据与 claim_token 的索引都以 SHA-256 摘要为键，内存与磁盘中不保存这些令牌的明文
+#（例外：claim_token 明文在其房间存续期间留在该房间内存中，只用于给本席位重连补发）。
 
 const Room := preload("res://server/room.gd")
 const Secure := preload("res://server/secure.gd")
@@ -14,7 +15,10 @@ const CLOSED_RETENTION_FACTOR := 2
 var config: Dictionary = {}
 var log = null
 var sim_factory: Callable
-var modes: Array[String] = ["1v1", "2v2"]   # 战斗核心支持的模式（核心未实现 match 参数时只有 1v1）
+var modes: Array[String] = ["1v1", "2v2", "coop_story"]   # 可创建的模式（核心未实现 match 参数时只有 1v1）
+var catalog = null                  # server/coop_catalog.gd；未就绪时不能创建 coop_story
+var results_store = null            # server/coop_results.gd
+var coop_match_builder: Callable = Callable()
 var draining: bool = false
 var drain_expires_at: float = 0.0   # 排空自动失效时刻（单调时钟）
 var rooms: Dictionary = {}          # room_id -> Room
@@ -23,7 +27,10 @@ var _tickets: Dictionary = {}       # sha256(resume_ticket).hex -> room_id（以
 var _create_hist: Dictionary = {}   # ip -> Array[float]
 var _join_hist: Dictionary = {}     # ip -> Array[float]
 var _resume_hist: Dictionary = {}   # ip -> Array[float]
+var _claim_hist: Dictionary = {}    # ip -> Array[float]（/api/coop/result 与 /api/coop/ack 共用）
 var _gc_acc: float = 0.0
+var _purge_acc: float = 0.0
+const COOP_PURGE_INTERVAL := 60.0
 
 
 func _init(p_config: Dictionary, p_log, p_sim_factory: Callable) -> void:
@@ -70,19 +77,29 @@ func active_matches() -> int:
 	return n
 
 
-# 返回 {status, body}；body 不含 protocol_version / ws_url（由 HTTP 层统一追加）
-func create_room(ip: String, now: float, mode: String = "1v1") -> Dictionary:
+# 返回 {status, body}；body 不含 protocol_version / ws_url（由 HTTP 层统一追加）。
+# coop：coop_story 的 {stage_id, team}（原样来自请求正文，这里校验）
+func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary = {}) -> Dictionary:
 	if draining:
 		return _draining_err()
 	if not Room.MODES.has(mode):
-		return _err(400, "bad_request", "mode must be \"1v1\" or \"2v2\".")
-	if not modes.has(mode):
+		return _err(400, "bad_request", "mode must be \"1v1\", \"2v2\" or \"coop_story\".")
+	if not modes.has(mode) or (mode == Room.COOP and (catalog == null or not catalog.is_ready())):
 		return _err(400, "mode_unavailable", "This server does not support that mode yet.")
+	var host_team: Array = []
+	if mode == Room.COOP:
+		# 只做格式 / 内容存在性校验：关卡解锁与前置资格由客户端按本机进度判定（不可信，不防作弊）
+		if not catalog.has_stage(coop.get("stage_id", null)):
+			return _err(400, "invalid_stage", "stage_id is not a known stage.")
+		var checked: Dictionary = catalog.validate_team(coop.get("team", null))
+		if not bool(checked["ok"]):
+			return _err(400, "invalid_team", "team must be 3 different stage-1 family ids.")
+		host_team = checked["team"]
 	var limit := int(config.get("max_rooms_per_ip_per_minute", 10))
 	if _recent_count(_create_hist, ip, now) >= limit:
 		log.warn("room_create_rate_limited", "", {"ip": ip})
 		return _err(429, "rate_limited", "Too many rooms created from this address; try again later.")
-	var probe_weight := maxi(1, int(config.get("room_weight_2v2", 3))) if mode == "2v2" else 1
+	var probe_weight := Room.weight_for(mode, config)
 	if live_load() + probe_weight > int(config.get("max_rooms", 30)):
 		log.warn("server_full", "", {"ip": ip, "mode": mode})
 		return _err(503, "server_full", "Server is at room capacity; try again later.")
@@ -95,13 +112,18 @@ func create_room(ip: String, now: float, mode: String = "1v1") -> Dictionary:
 		room_id = Secure.random_hex(16)
 	var room := Room.new(room_id, config, log, sim_factory, now, mode)
 	room.creator_ip = ip
+	if mode == Room.COOP:
+		room.catalog = catalog
+		room.results_store = results_store
+		room.coop_match_builder = coop_match_builder
+		room.setup_coop(str(coop["stage_id"]), host_team)
 	var creds: Dictionary = room.open_for_host(now)
 	rooms[room_id] = room
 	var invite_token: String = creds["invite_token"]
 	_invites[room.invite_digest.hex_encode()] = room_id
 	_index_ticket(str(creds["resume_ticket"]), room_id)
 	_record(_create_hist, ip, now)
-	log.info("room_created", room_id, {"ip": ip, "mode": mode, "rooms": live_count(), "load": live_load()})
+	log.info("room_created", room_id, {"ip": ip, "mode": mode, "rooms": live_count(), "load": live_load(), "stage_id": room.stage_id, "enemy_source": room.enemy_source})
 	var body := room.seat_info(Room.HOST_SEAT)
 	body["session_token"] = creds["session_token"]
 	body["resume_ticket"] = creds["resume_ticket"]
@@ -110,7 +132,8 @@ func create_room(ip: String, now: float, mode: String = "1v1") -> Dictionary:
 	return {"status": 201, "body": body}
 
 
-func join_room(ip: String, invite_token: String, now: float) -> Dictionary:
+# team_v：coop_story 房间必填的 3 个 family_id（原样来自请求正文）；其他模式忽略
+func join_room(ip: String, invite_token: String, now: float, team_v: Variant = null) -> Dictionary:
 	# 加入尝试与创建共用同一个每 IP 每分钟上限（各自计数），限制对邀请令牌的穷举
 	var limit := int(config.get("max_rooms_per_ip_per_minute", 10))
 	if _recent_count(_join_hist, ip, now) >= limit:
@@ -139,7 +162,13 @@ func join_room(ip: String, invite_token: String, now: float) -> Dictionary:
 		"full":
 			log.info("room_join_rejected_full", room_id, {"ip": ip})
 			return _err(409, "room_full", "All seats in this room are taken.")
-	var creds: Dictionary = room.join_next(now)
+	var team: Array = []
+	if room.is_coop():
+		var checked: Dictionary = catalog.validate_team(team_v) if catalog != null else {"ok": false}
+		if not bool(checked.get("ok", false)):
+			return _err(400, "invalid_team", "team must be 3 different stage-1 family ids.")
+		team = checked["team"]
+	var creds: Dictionary = room.join_next(now, team)
 	var seat := str(creds["seat"])
 	_index_ticket(str(creds["resume_ticket"]), room_id)
 	log.info("room_joined", room_id, {"ip": ip, "seat": seat})
@@ -195,6 +224,33 @@ func resume(ip: String, ticket: String, room_id_hint: String, now: float) -> Dic
 	body["session_token"] = creds["session_token"]
 	body["resume_ticket"] = creds["resume_ticket"]
 	return {"status": 200, "body": body}
+
+
+# POST /api/coop/result（ack = false）与 POST /api/coop/ack（ack = true）。
+# 结果：200 {result} | 404 claim_not_found（未知 / 已确认 / 已过期 / 格式不符）| 429 | 503 store_unavailable。
+# 确认：200 {acked: true, removed: bool}（幂等：重复确认也是 200）| 400 bad_request（令牌格式不符）| 429。
+# 每 IP 每分钟 max_coop_claims_per_ip_per_minute 次（两接口共用）；令牌不进日志。
+func coop_claim(ip: String, token: String, now: float, ack: bool) -> Dictionary:
+	var limit := int(config.get("max_coop_claims_per_ip_per_minute", 30))
+	if _recent_count(_claim_hist, ip, now) >= limit:
+		log.warn("coop_claim_rate_limited", "", {"ip": ip})
+		return _err(429, "rate_limited", "Too many result requests from this address; try again later.")
+	_record(_claim_hist, ip, now)
+	if results_store == null:
+		return _err(503, "store_unavailable", "Result store is not available.")
+	if ack:
+		if not Secure.is_hex_token(token, 64):
+			return _err(400, "bad_request", "claim_token must be 64 lowercase hex characters.")
+		var res: Dictionary = results_store.find(token)
+		var removed: bool = results_store.remove(token)
+		if removed:
+			log.info("coop_result_acked", str(res.get("room_id", "")), {"seat": str(res.get("seat", "")), "battle_id": str(res.get("battle_id", "")), "ip": ip})
+		return {"status": 200, "body": {"acked": true, "removed": removed}}
+	var found: Dictionary = results_store.find(token)
+	if found.is_empty():
+		return _err(404, "claim_not_found", "Result is unknown, already acknowledged or expired.")
+	log.info("coop_result_fetched", str(found.get("room_id", "")), {"seat": str(found.get("seat", "")), "battle_id": str(found.get("battle_id", "")), "ip": ip})
+	return {"status": 200, "body": {"result": found}}
 
 
 func _resume_unknown(hint_missing: bool) -> Dictionary:
@@ -263,6 +319,11 @@ func tick(delta: float, now: float) -> void:
 	if _gc_acc >= 1.0:
 		_gc_acc = 0.0
 		_collect(now)
+	_purge_acc += delta
+	if _purge_acc >= COOP_PURGE_INTERVAL:
+		_purge_acc = 0.0
+		if results_store != null:
+			results_store.purge()
 
 
 # 清除超过保留期的已关闭房间、失效的票据索引与过期限流记录
@@ -290,7 +351,7 @@ func _collect(now: float) -> void:
 	for key in _tickets.keys():
 		if not live.has(key):
 			_tickets.erase(key)
-	for hist in [_create_hist, _join_hist, _resume_hist]:
+	for hist in [_create_hist, _join_hist, _resume_hist, _claim_hist]:
 		var h: Dictionary = hist
 		for ip in h.keys():
 			_recent_count(h, ip, now)

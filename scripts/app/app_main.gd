@@ -8,8 +8,13 @@ extends Control
 #      已过期的票据直接删除、不使用；
 #   4. 主菜单。
 # 屏幕：MenuScreen → 单人：show_solo_hub()（单人中心 solo_hub_screen.gd；缺失时回退为立即练习 BattleScreen(SoloSession)）
-#                  → 好友：RoomScreen 模式选择（1v1 / 2v2）→ RoomScreen(RemoteSession) 大厅 → BattleScreen(RemoteSession) → 结果 / 离开
-#                    错误页"重新开房" → 模式选择；"返回主菜单" → 菜单
+#                  → 好友：RoomScreen 模式选择（1v1 好友对战 / 2v2 四人对战 / 双人合作剧情）
+#                    → 1v1 / 2v2：RoomScreen(RemoteSession) 大厅 → BattleScreen(RemoteSession) → 结果 / 离开
+#                    → 合作：RoomScreen 合作选关（本机进度）→ 建房（stage_id + 本机队伍）→ 大厅（关卡、两名真人、两个 AI、资格）
+#                      → BattleScreen（合作关卡条、奖励领取面板）；房主"改选关卡" → 离开本房间 → 选关（需重新邀请）
+#                    错误页"重新开房" → 模式选择（合作房间 → 合作选关）；"返回主菜单" → 菜单
+# 合作结算补领（协议 v4）：启动时对进度服务 pending_coop_claims() 中未领取的凭据逐个 POST /api/coop/result，
+# 取回后按会话内同一流程结算（settle_coop 幂等）并 ack；结果在主菜单以一行提示展示。加入房间时带本机队伍（进度服务当前队伍）。
 # 命令行（`godot --path . -- ...`）：--server=<url> 覆盖服务器地址；--placeholders 强制占位角色；--join=<token>。
 # 设置（settings_store.gd）：启动时读取并应用语言与音量；设置覆盖层可从主菜单与战斗 HUD 打开，
 # 只是叠在当前屏幕上的 Control，不暂停会话（单人 sim 与远程会话照常 update）。
@@ -56,6 +61,8 @@ var screen: Control = null
 var settings = null          # settings_store.gd；测试可在加入场景树前注入
 var sfx = null               # sfx_player.gd
 var settings_panel: Control = null
+var coop_reclaim = null      # RemoteSession.CoopClaims：启动补领（可空）
+var _was_progress_writer := false
 
 
 func _ready() -> void:
@@ -96,12 +103,18 @@ func _ready() -> void:
 		add_child(room_api)
 		api = room_api
 	_route_startup(args)
+	_reclaim_coop_claims()
 
 
 func _process(delta: float) -> void:
 	# 单人进度写者锁：在任何屏幕都轮询，保证另一页关闭后及时接手、租约及时续期
 	if progress != null and (progress as Object).has_method("poll"):
 		(progress as Object).call("poll", delta)
+		# 本标签刚成为存档写者（另一标签关闭 / 让出）：重试启动时因只读而没能结算的合作凭据
+		var writer_now: bool = (progress as Object).has_method("is_writer") and bool((progress as Object).call("is_writer"))
+		if writer_now and not _was_progress_writer:
+			_reclaim_coop_claims()
+		_was_progress_writer = writer_now
 	if session != null:
 		session.update(delta)
 
@@ -148,6 +161,7 @@ func show_menu() -> void:
 	menu.ui_sound.connect(_on_ui_sound)
 	_set_screen(menu)
 	menu.set_resume_available(not AppSettings.load_resume_ticket(bridge, _now_unix()).is_empty())
+	_update_menu_coop_notice()
 
 
 # 立即练习（旧入口，也是单人中心缺失时的回退）：已保存队伍对战术 AI，结束回主菜单
@@ -327,14 +341,48 @@ func show_mode_select() -> void:
 	var picker: Control = RoomScreen.new()
 	picker.name = "RoomScreen"
 	picker.setup(null, bridge)
-	picker.mode_chosen.connect(start_create)
+	picker.set_coop_supported(protocol_version >= AppSettings.COOP_MIN_PROTOCOL)
+	picker.mode_chosen.connect(_on_mode_chosen)
 	picker.menu_requested.connect(show_menu)
 	picker.ui_sound.connect(_on_ui_sound)
 	_set_screen(picker)
 
 
+func _on_mode_chosen(mode: String) -> void:
+	if mode == AppSettings.MODE_COOP:
+		show_coop_select()
+	else:
+		start_create(mode)
+
+
 func start_create(mode: String) -> void:
 	_start_remote().start_create(mode)
+
+
+# 合作选关：列出本机进度下可挑战的关卡；notice_key 为顶部提示（如改选后需重新发送邀请）
+func show_coop_select(notice_key: String = "") -> void:
+	_end_session()
+	var picker: Control = RoomScreen.new()
+	picker.name = "RoomScreen"
+	picker.setup(null, bridge)
+	picker.setup_coop_select(_get_progress(), notice_key)
+	picker.coop_stage_chosen.connect(start_create_coop)
+	picker.mode_select_requested.connect(show_mode_select)
+	picker.menu_requested.connect(show_menu)
+	picker.ui_sound.connect(_on_ui_sound)
+	_set_screen(picker)
+
+
+# 合作建房：stage_id + 本机编队（进度服务当前队伍）
+func start_create_coop(stage_id: String) -> void:
+	var team: Array = RemoteSession.CoopClaims.local_team(_get_progress())
+	_start_remote().start_create_coop(stage_id, team)
+
+
+# 房主改选关卡：服务端不支持房内改关 → 离开本房间（关闭房间）→ 回到合作选关，改选后重新邀请
+func restage_coop() -> void:
+	_end_session(true)
+	show_coop_select("room.coop.restage_notice")
 
 
 func _start_remote():
@@ -343,6 +391,9 @@ func _start_remote():
 	var remote = RemoteSession.new(api, sock, bridge, server_url, protocol_version)
 	if clock_unix.is_valid():
 		remote.clock_unix = clock_unix
+	# 合作：资格 / 结算 / 凭据暂存走进度服务；加入时带本机队伍（不知道房间模式，队伍合法时总是带上）
+	remote.progress = _get_progress()
+	remote.join_team = RemoteSession.CoopClaims.local_team(remote.progress)
 	remote.phase_changed.connect(_on_remote_phase)
 	remote.ended.connect(show_menu)
 	session = remote
@@ -355,7 +406,12 @@ func _show_room() -> void:
 	room.name = "RoomScreen"
 	room.setup(session, bridge)
 	room.menu_requested.connect(show_menu)
-	room.recreate_requested.connect(func(_mode: String) -> void: show_mode_select())
+	room.recreate_requested.connect(func(mode: String) -> void:
+		if mode == AppSettings.MODE_COOP:
+			show_coop_select()
+		else:
+			show_mode_select())
+	room.restage_requested.connect(restage_coop)
 	room.ui_sound.connect(_on_ui_sound)
 	_set_screen(room)
 
@@ -410,7 +466,8 @@ func _on_ui_sound(ui_id: String) -> void:
 		sfx.play_ui(ui_id)
 
 
-func _end_session() -> void:
+# send_leave：主动离开房间（合作改选关卡）；否则只关闭连接（dispose）
+func _end_session(send_leave: bool = false) -> void:
 	if session == null:
 		return
 	var old = session
@@ -421,7 +478,62 @@ func _end_session() -> void:
 				var callable: Callable = c["callable"]
 				if callable.get_object() == self:
 					old.disconnect(sig, callable)
-	old.dispose()
+	if send_leave and old.has_method("leave"):
+		old.leave()
+	else:
+		old.dispose()
+
+
+# ---------------------------------------------------------------- 合作结算补领
+
+# 启动时补领：进度服务提供 pending_coop_claims() 时，对其中未结算的 claim_token 调用 POST /api/coop/result，
+# 取回后按会话内同一流程（settle_coop 幂等 → ack）处理；已结算（上次 ack 失败）的只再 ack。进度服务脚本没有该接口时不加载进度服务。
+func _reclaim_coop_claims() -> void:
+	var svc = progress
+	if svc == null:
+		if not _progress_script_has(RemoteSession.CoopClaims.PENDING_METHODS):
+			return
+		svc = _get_progress()
+	if svc == null or not RemoteSession.CoopClaims.supports_claims(svc):
+		return
+	var claims: Array = RemoteSession.CoopClaims.pending_claims(svc)
+	if claims.is_empty():
+		return
+	# 已有补领器时复用（按 claim_token 去重进行中的请求），不重复连接信号
+	if coop_reclaim == null:
+		coop_reclaim = RemoteSession.CoopClaims.new(api, svc)
+		if clock_unix.is_valid():
+			coop_reclaim.clock_unix = clock_unix
+		coop_reclaim.changed.connect(_update_menu_coop_notice)
+	coop_reclaim.reclaim(claims)
+	_update_menu_coop_notice()
+
+
+func _progress_script_has(names: Array[String]) -> bool:
+	if not ResourceLoader.exists(PROGRESS_SERVICE_PATH):
+		return false
+	var res: Resource = load(PROGRESS_SERVICE_PATH)
+	if not res is Script:
+		return false
+	for m in (res as Script).get_script_method_list():
+		if names.has(str(m.get("name", ""))):
+			return true
+	return false
+
+
+# 主菜单的合作补领提示：已补领 n 场 / 暂未领取（下次启动再试）；无补领时隐藏
+func _update_menu_coop_notice() -> void:
+	if screen == null or screen.get_script() != MenuScreen or not screen.has_method("set_coop_notice"):
+		return
+	var key := ""
+	var params := {}
+	if coop_reclaim != null:
+		if int(coop_reclaim.settled_count) > 0:
+			key = "menu.coop_reclaimed"
+			params = {"count": int(coop_reclaim.settled_count)}
+		elif str(coop_reclaim.state) == "retry" or int(coop_reclaim.waiting_count) > 0:
+			key = "menu.coop_reclaim_pending"
+	screen.call("set_coop_notice", key, params)
 
 
 func _draw() -> void:

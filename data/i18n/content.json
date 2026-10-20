@@ -246,7 +246,22 @@
     "move.roster_normal_claw_plus": "Normal Strike+",
     "move.roster_water_claw_plus": "Water Strike+",
     "move.roster_harden": "Harden",
-    "status.poisoned": "Poisoned"
+    "status.poisoned": "Poisoned",
+    "status.attack_up_1": "Attack Up",
+    "status.attack_up_2": "Attack Up ×2",
+    "status.defense_up_1": "Defense Up",
+    "status.defense_up_2": "Defense Up ×2",
+    "status.speed_up_2": "Speed Up ×2",
+    "status.speed_down_1": "Speed Down",
+    "status.attack_down_1": "Attack Down",
+    "status.defense_down_1": "Defense Down",
+    "status.crit_up_2": "Crit Up",
+    "status.crit_guard": "Crit Guard",
+    "status.paralysis": "Paralyzed",
+    "status.sleep": "Asleep",
+    "status.stun": "Stunned",
+    "status.protect": "Protected",
+    "status.toxic": "Badly Poisoned"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -495,6 +510,21 @@
     "move.roster_normal_claw_plus": "一般强突击",
     "move.roster_water_claw_plus": "水强突击",
     "move.roster_harden": "变硬",
-    "status.poisoned": "中毒"
+    "status.poisoned": "中毒",
+    "status.attack_up_1": "攻击提升",
+    "status.attack_up_2": "攻击大幅提升",
+    "status.defense_up_1": "防御提升",
+    "status.defense_up_2": "防御大幅提升",
+    "status.speed_up_2": "速度大幅提升",
+    "status.speed_down_1": "速度下降",
+    "status.attack_down_1": "攻击下降",
+    "status.defense_down_1": "防御下降",
+    "status.crit_up_2": "暴击率提升",
+    "status.crit_guard": "防暴击",
+    "status.paralysis": "麻痹",
+    "status.sleep": "睡眠",
+    "status.stun": "眩晕",
+    "status.protect": "守住",
+    "status.toxic": "剧毒"
   }
 }

@@ -4,6 +4,7 @@ extends Control
 # 与好友对战（friend_requested → 模式选择页 1v1 / 2v2 → 建房）两个同等大小的入口，下方设置入口。
 # 本机有未过期的房间恢复票据时显示"回到房间"（resume_requested）：不在启动时自动恢复，
 # 以免新开标签页把正在对战的旧标签页顶下线。编队在单人中心内完成（受解锁限制）。
+# 合作结算补领提示（set_coop_notice，app_main 启动补领后设置）：入口下方一行小字，无提示时隐藏。
 # 文案经 Loc，语言切换后即时刷新；按钮点击发 ui_sound("ui_click")，由 app_main 接到播放层。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -21,6 +22,9 @@ var resume_button: Button
 var settings_button: Button
 var title_label: Label
 var subtitle_label: Label
+var coop_notice_label: Label
+var _coop_notice_key := ""
+var _coop_notice_params: Dictionary = {}
 var _entry_labels: Dictionary = {}   # Button -> [title Label, hint Label, title key, hint key]
 
 
@@ -48,6 +52,10 @@ func _ready() -> void:
 	resume_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		resume_requested.emit())
+	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
+	coop_notice_label.name = "CoopNotice"
+	coop_notice_label.visible = false
+	col.add_child(coop_notice_label)
 	settings_button = UiStyle.make_button("", UiStyle.DIM, 32, 96.0)
 	settings_button.name = "Settings"
 	settings_button.pressed.connect(func() -> void:
@@ -60,6 +68,13 @@ func _ready() -> void:
 func set_resume_available(on: bool) -> void:
 	if resume_button != null:
 		resume_button.visible = on
+
+
+# key 为 "" 时隐藏
+func set_coop_notice(key: String, params: Dictionary = {}) -> void:
+	_coop_notice_key = key
+	_coop_notice_params = params.duplicate()
+	refresh_texts()
 
 
 func _enter_tree() -> void:
@@ -80,6 +95,8 @@ func refresh_texts() -> void:
 		(parts[0] as Label).text = Loc.t(str(parts[2]))
 		(parts[1] as Label).text = Loc.t(str(parts[3]))
 	settings_button.text = Loc.t("menu.settings")
+	coop_notice_label.visible = _coop_notice_key != ""
+	coop_notice_label.text = Loc.t(_coop_notice_key, _coop_notice_params) if _coop_notice_key != "" else ""
 
 
 func _on_locale_changed(_locale: String) -> void:

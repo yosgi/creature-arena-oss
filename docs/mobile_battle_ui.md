@@ -1,4 +1,78 @@
-# 手机战斗界面（v4：看得懂的卡牌、2v2 战场可读性；v3：伙伴、进化、木桶、中英文与音效信号）
+# 手机战斗界面（v5：常驻换人、状态与按招式区分的特效、体型；v4：看得懂的卡牌、2v2 战场可读性；v3：伙伴、进化、木桶、中英文与音效信号）
+
+v5 增量见下方"v5"一节（对应 [接口约定 v5](v5_contract.md) 第 2 节与 [下一轮战斗与手机体验交接](next_combat_mobile_handoff.md) 第 1、2、4.1、5 节）。与 v4 / v3 描述冲突处以 v5 为准；下文 v4"四个普通卡槽"改为"第 1 槽常驻换人 + 3 个随机槽"。图鉴／编队／关卡触摸滑动不属于本层。
+
+## v5：常驻换人、状态、招式特效、体型
+
+### HUD
+
+- **第 1 卡槽固定渲染常驻换人牌** `<side>_swap`（`_is_fixed_swap`：kind = swap 且 card_id = `"<viewer_side>_swap"`）。卡面效果行写"常驻 · 每次 n 球"（`battle.card.effect.swap_fixed`，n 取 `get_card_cost`），内框双线 + 顶条钉形标记；轻点详情写"常驻第 1 格，打出后不消失：每次换人消耗 n 球。可换上：……"。随机牌（护盾 / 伙伴 / 进化）从第 2 槽排起；手中没有常驻换人牌（旧核心）时按旧规则从第 1 槽排。
+- **打出不播动画**：合法松手后常驻换人牌不隐藏、不飞回（等待结算期间原地变暗），`card_drawn` 不弹出，永不进入回收动画；结算后仍在第 1 槽、ID 不变。
+- **不可用时置灰写原因**：沿用卡面原因行；新增 `swap_cooldown` → `battle.short.swap_cooldown`"冷却 n 秒"（n 取 `get_side_state().swap_cooldown`，至少 1）。无后备 / 换人中 / 球不足等原因不变。`swap_cooldown` 属临时原因，拖到后备上仍可松手由权威方裁决。
+- **资源行"手牌 x/3"**：`battle.hud.hand_count`，x = `random_hand_count`（缺省时数手中非绝招、非常驻换人的牌），上限 `resources.draw.hand_max`（v5 = 3）；下一张牌的抽牌进度画在第 x+2 槽。对手信息"n 张牌"也用 `random_hand_count`（协议 `hand_count` 含义不变，仍是实际实例数）。
+- **进化 / 伙伴说明**：进化卡面"最大HP提升 已损HP保留"，详情"进化增加最大 HP，已损 HP 保留"；伙伴卡面按 `cards.partner.duration`（5 秒），详情写"后备助战 5 秒（伤害 80%，抽牌进度 50%），之后休息 18 秒"（`attack_mult` / `draw_progress_mult` / `recall_cooldown`）。
+- **状态条（1v1 状态卡）**：名字行右侧为主战的状态图标条，底行"伙伴 n 秒"左侧为伙伴的状态条（伙伴色描边），各自独立。每项 = 类别图标 + "×层 剩余整秒"（层数 > 1 才写 ×n），放不下的省略（战场头顶行完整）。`get_status_strip(side)` 返回最近一帧条目。2v2 紧凑卡不画状态条，看战场头顶行。
+- **头像裁切**：头像按帧的不透明包围盒取正方形（偏上），不同体型精灵都在固定圆框内看得见；像素不可读时退回中心 62%。
+- **反馈行**：本方 / 队友暴击"X 打出了暴击！"，对手暴击"对手的 X 打出了暴击！"；守住挡下（`protect_blocked`）"X 守住了攻击"。
+
+### 战场
+
+- **头顶状态行**：每个在场单位（主战、伙伴各自一行）在 HP 条 / 星标之上画状态行，Overlay 屏幕像素排版（字号不低于物理 10 px）：深色底板 + 类别图标 + "×层 秒"，最多 4 项，其余"+n"。伙伴的状态行加伙伴色描边；相邻单位的状态行重叠时向上错开。控制 / 保护排最前，其后减益、增益。`get_status_rows()` 返回最近一帧。
+- **状态类别**（`vfx_library.gd`，画面与 HUD 共用）：按状态 id（含 `attack_up_1` / `speed_up_2` 这类带强度后缀的 id）→ 类别；未知 id 按 `statuses` 配置字段推断（`control` / `protect` / `stat` + `mult` 或 `stage_delta` 正负 / `heal_pct` / `dot_pct` / 旧字段）。类别：speed_up、attack_up、crit_up、defense_up、speed_down、attack_down、defense_down、paralysis、sleep、stun、protect、heal、burn、poison、mark、taunt、other。快照 `statuses` 兼容 `{id: 秒}`、`{id: {time_left, stacks}}` 与本地 BattleUnit 的 `statuses` + `status_stacks`。
+- **控制**：麻痹 = 精灵黄色闪烁 + 间歇抽动 + 动作放慢 + 身边折线电花与淡电网；睡眠 = 精灵偏蓝变暗 + 动作停住 + 上浮 Zzz；眩晕 = 左右摇晃 + 绕头星。三者脚下都有控制色旋转虚线圈（无法正常行动）。
+- **守住**：蜂窝六角屏障（强轮廓 + 扫光，区别于护盾牌的圆形气泡与伙伴守护的单层六边形罩），剩余不足 0.6 秒闪烁，结束时六角碎片；挡下攻击（`protect_blocked`，或旧格式 amount 0 + `protected`）时屏障涟漪 + "守住！"。
+- **暴击**（`damage.critical`）：伤害数字放大到 60（普通 42）并改金色，上方"暴击！ / CRIT!"，白闪 + 金色星形冲击 + 外环，轻微震屏。
+- **体型**：`unit_view` 读快照 `visual_scale`（缺省时按阶段 +6%），以脚底为锚点缩放；目标值变化时 0.45 秒过渡（ease-out + 最多 12% 的短暂额外放大）。HP 条高度 = 64 × max(1, 体型)，头顶标签、状态行、特效锚点（身体中心 22 × 体型）随之抬高；碰撞半径每帧跟快照 `radius`。
+
+### 招式特效（`data/vfx_profiles.json` + `scripts/view/vfx_library.gd`）
+
+profile = 可组合基元：`cast`（起手 / 蓄力形状）、`travel`（投射物外观 `shape`、拖尾 `trail`、大小 `size`；无投射物的招式在施放者与目标之间画一次性 `beam` 基元）、`impact`（命中冲击）、`aura`（该招式施加状态时的持续特效 id）、`low`（低特效模式保留的关键轮廓）。基元字段：`p` 名称、`at` 锚点（caster / caster_feet / target / target_feet / point）、`from`（caster / sky）、`color`（type = 招式属性色或 #rrggbb）、`life`、`delay`，其余按基元（见 JSON 的 `primitives`）。
+
+| 事件 | 播放 |
+| --- | --- |
+| `attack_started` | cast（施放者） |
+| 投射物（每帧） | travel 外观与拖尾（orb / flame / droplet / leaf 有序列帧时用序列帧；bolt / ring / star / needle / rock / wisp / crescent / shard / fist / blob / clod 画矢量轮廓） |
+| `damage`（非绝招） | impact（目标）；近战 / 冲刺另画 beam |
+| `skill_used`（变化 / 治疗 / 保护 / 场地） | cast → beam（有目标时）→ impact；攻击类不重复 cast |
+| `signature_telegraph` | 原有预警 + cast（放大 1.25） |
+| `signature_resolved` | 原有绝招结算 + impact（落点，放大 1.6） |
+| `partner_skill_used` | 原有伙伴演出 + cast；守护 / 治疗另播 impact |
+| `status_applied` | 记录 profile.aura；类别轮廓（电网 / Zzz / 绕头星 / 屏障 / 剑 / 双箭头 / 暴击标记）+ 状态名（多层写 ×n） |
+
+**解析顺序**：招式的 `vfx_profile` → 同名 profile（连字符视为下划线）→ `kind_defaults[kind]`（status / heal / field / protect / guard / dash）→ `type_defaults[属性][projectile | melee | signature]` → `fallback`。引用不存在的 id 时安全回退，不报错。全部 18 个属性都有三类缺省（roster 模板招式按此兜底）。
+
+**持续特效**（每帧按单位当前状态画，快照恢复 = 状态在即可）：施加时记录的 profile.aura 优先；没有记录时取本地核心的 `status_sources[状态].move_id` 对应 profile；再按 `status_auras[状态 id]` / 类别推断。afterimage 速度残影（最近位置的青白剪影 + 身后速度线）、blades 环绕剑影 + 攻击标记、focus 聚焦光晕 + 暴击标记、guard_up 防御扫光、static 麻痹电花、zzz、stars、barrier 守住屏障、regen、flames、bubbles、slow、debuff、mark、taunt。
+
+**低特效模式**：`ArenaView.set_effect_density(d)`，d ≤ 0.45（`LOW_DENSITY`）时 `is_low_effects()`：只播 profile.low 的基元（缺省取 `key` 基元，再缺省取第一个），持续特效减到关键轮廓（1 个残影、2 片剑影、屏障只画外轮廓……），近战粒子贴图与弹道花式拖尾省略；绝招预警、命中数字、暴击 / 守住文字照常。2v2 拥挤自动降到 0.6 不算低特效模式。
+
+**契约样例的识别点**：
+
+| 招式 | cast | travel / beam | impact | aura |
+| --- | --- | --- | --- | --- |
+| 高速移动 agility | 速度线 + 残影圈 + 上冲双箭头 | — | 脚下扁环 | afterimage |
+| 剑舞 swords_dance | 4 把环绕剑影 + 剑徽 | — | 红色星形 | blades |
+| 聚气 focus_energy | 向内聚焦光线 + 延迟白闪 + 暴击标记 | — | 收缩金环 | focus |
+| 电磁波 thunder_wave | 扇形电弧 | 同心弧形波推向目标 | 菱形电网 + 脚下环 | static |
+| 十万伏特 thunderbolt | 火花 + 聚焦 | 折线电弹 / 施放者 → 目标的折线雷 | 3 道自天而降的折线雷 + 闪光 + 环 | — |
+| 守住 protect | 蜂窝六角屏障 + 收缩脚环 | — | 白色屏障闪 | barrier |
+| 自我再生 recover | 绿光内聚 + 脚下环 | — | 十字上升 + 绿色光柱 | regen |
+
+电磁波与十万伏特同为电属性，但前者是"弧形波 + 网格"、后者是"折线雷击"，轮廓不同。其余具名 profile（现有 27 招、`moves_canon.json` 引用的全部 vfx_profile 与常见原作招式，共 300+）由同属性视觉语法（火 = 火舌 / 烟、水 = 水滴 / 气泡、电 = 折线 / 火花、草 = 叶片、超能力 = 环 / 螺旋、幽灵 = 鬼火、岩石 = 棱角块、地面 = 裂地 / 泥……）加招式原型组合，测试保证**同属性的具名 profile 轮廓签名（cast / travel / impact 的基元集合与弹道外观）两两不同**。数据由脚本生成后手工可读（一行一个基元）；新增招式时在 `profiles` 中加条目，或依赖属性缺省。
+
+### 音效（`data/sfx_config.json`，节流规则不变）
+
+新增 `critical`（暴击）、`protect_block`（守住挡下：`protect_blocked` 事件与旧格式 `damage.protected`）、`protect`（施加守住）、`status_control`（麻痹 / 睡眠 / 眩晕，或事件带 `control` 字段）、`buff`（速度 / 攻击 / 暴击率 / 防御提升与 `status_stacks_changed`）。条件映射新增 `in`（字段值属于列表）；`event_side` 能从 2v2 单位 id（`a1_0`、`b2_1`）推出席位。
+
+### 中英文
+
+新增 / 修改 `battle.json`：`battle.hud.hand_count`、`battle.card.effect.swap_fixed`、`battle.tip.swap_fixed`、`battle.short.swap_cooldown`、`battle.card.effect.evolve`、`battle.tip.evolve`、`battle.tip.partner`、`battle.fx.crit`、`battle.fx.protected`、`battle.fx.status_stacks`、`battle.feed.crit` / `rival_crit` / `protected`、`battle.status.*`（v5 状态名，content 尚未提供 `status.<id>` 时使用；带强度后缀的 id 退回基础名）。新增汉字均已在字体子集内（GB2312 一级）：住剧常晕每率痹眩睡第驻麻（相对全部词表的新字）。
+
+### mock、演示与测试
+
+- `tests/view_mock_sim.gd` 升级到 v5：常驻换人牌（首位、不移除、不回收、`swap_cooldown`）、`random_hand_count` / `swap_cooldown`、状态 `{time_left, stacks}` 与叠层事件、控制与守住（`protect_blocked`）、`damage.critical`（独立 RNG，`force_crit_next`）、进化保留已损 HP、`visual_scale` / `radius`、伙伴 5 秒 / 18 秒 / ×0.8 / ×0.5；配置缺 v5 字段时补样例招式与状态。`ui_mock_sim` 关闭自然暴击。
+- 截图：`godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/view_demo.tscn -- --scenario=v5 --locale=zh_CN`（时间轴见脚本头注释：高速移动、剑舞 ×2、聚气、暴击、电磁波、十万伏特、守住、自我再生、进化体型、睡眠 / 眩晕、低特效）；`res://tests/ui_demo.tscn -- --scenario=v5`（常驻换人两次、冷却原因、进化 / 伙伴详情、状态条、暴击、守住、无后备）。
+- 测试：`test_view_arena` 增加 profile 全量实例化（全阶段 × 全 / 低特效）、基元全部实现、同属性轮廓互异、解析与回退、moves_canon 引用齐全、事件驱动表现、状态行层数 / 秒数（主战与伙伴分行）、控制与守住、快照恢复、低特效、暴击、体型；`test_ui_hud` 增加常驻换人（连续两次仍在第 1 槽、ID 不变、扣两次球、冷却 / 无后备原因、不回收）、手牌 x/3、进化 / 伙伴说明、状态条、360×640 两种语言字号；`test_audio_sfx` 增加 v5 映射与节流。
+
 
 更新：2026-10-20。本文记录战斗表现层（`scripts/view/*` 画面 + `scripts/ui/battle_hud.gd` HUD + 共用的 `scripts/ui/battle_text.gd`、`scripts/ui/team_view.gd`），对应 [单人进度与 2v2 交接](progression_2v2_handoff.md) 的"P0：玩家必须看懂牌"与"P1：四人手机战场可读性"、[接口约定 v4](progression_2v2_contract.md) 第 1 节、[战斗系统接口约定](battle_contract.md) 顶部 v3 节与仍有效的 v2 约定、[本地化与音效设计](localization_audio_design.md)。v4 增量见下方"v4：卡牌 P0"与"v4：2v2"两节，与 v3 描述冲突处以 v4 为准；1v1 的布局、颜色与交互保持 v3 不变（卡面内容按 P0 重排）。宝可梦仍由 AI 自主移动与攻击，玩家只通过手牌干预。
 

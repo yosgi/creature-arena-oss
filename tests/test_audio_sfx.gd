@@ -15,6 +15,7 @@ const REQUIRED_EVENTS: Array[String] = [
 	"card_drawn", "card_played", "pokeballs_changed", "signature_ready", "signature_telegraph",
 	"signature_resolved", "evolved", "partner_summoned", "partner_skill_used", "shield_applied", "heal", "damage",
 	"barrel_landed", "barrel_broken", "unit_fainted", "unit_swapped", "battle_ended",
+	"status_applied", "status_stacks_changed", "protect_blocked",
 ]
 const REQUIRED_UI: Array[String] = ["ui_click", "card_pick", "card_drop", "card_reject", "card_return"]
 
@@ -71,6 +72,8 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_config_integrity()
 	_test_mapping()
+	_test_v5_mapping()
+	await _test_v5_throttle()
 	await _test_throttle_and_concurrency()
 	await _test_ducking_and_opponent_volume()
 	await _test_mute_volume_persistence()
@@ -174,6 +177,41 @@ func _test_mapping() -> void:
 	_check(p.resolve_event({"type": "ai_state_changed"}, "player") == "", "unmapped event silent")
 	_check(p.event_side({"type": "damage", "target_id": "opponent_1"}) == "opponent" and p.event_side({"type": "heal", "unit_id": "player_2"}) == "player", "side derived from unit ids")
 	p.free()
+
+
+# v5：暴击、守住挡下、控制状态、守住、增益；2v2 单位 id 的席位推断
+func _test_v5_mapping() -> void:
+	var p = SfxPlayer.new()
+	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 6, "effectiveness": 1.0, "critical": true}, "player") == "critical", "critical hit -> critical")
+	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 30, "effectiveness": 1.0, "critical": false}, "player") == "hit_heavy", "non-crit big hit still heavy")
+	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 0, "protected": true}, "player") == "protect_block", "protected hit -> protect_block")
+	_check(p.resolve_event({"type": "protect_blocked", "unit_id": "opponent_0", "source_id": "player_0"}, "player") == "protect_block", "protect_blocked event -> protect_block")
+	for sid in ["paralysis", "sleep", "stun"]:
+		_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": sid}, "player") == "status_control", "control %s -> status_control" % sid)
+	_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": "freeze_x", "control": "stun"}, "player") == "status_control", "unknown id with control field -> status_control")
+	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "protect"}, "player") == "protect", "protect -> protect")
+	for sid in ["speed_up", "attack_up", "crit_up"]:
+		_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": sid}, "player") == "buff", "buff %s -> buff" % sid)
+	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "mark"}, "player") == "", "other status silent")
+	_check(p.resolve_event({"type": "status_stacks_changed", "unit_id": "player_0", "status": "attack_up", "stacks": 2}, "player") == "buff", "stacks changed -> buff")
+	_check(p.event_side({"type": "status_applied", "unit_id": "b2_1"}) == "b2" and p.event_side({"type": "damage", "target_id": "a1_0"}) == "a1", "2v2 unit ids -> seat")
+	_check(p.event_side({"type": "status_applied", "unit_id": "weird"}) == "", "unparseable unit id -> no side")
+	p.free()
+
+
+# 新音效同样受节流：连续暴击只发一次，间隔超过 min_interval 后再发
+func _test_v5_throttle() -> void:
+	var p = _player()
+	await process_frame
+	var crit_ev := {"type": "damage", "target_id": "opponent_0", "amount": 9, "critical": true}
+	_check(p.play_event(crit_ev, "player"), "first crit plays")
+	_check(not p.play_event(crit_ev, "player"), "second crit within min_interval dropped")
+	p.advance(0.2)
+	_check(p.play_event(crit_ev, "player"), "crit after interval plays")
+	var ctrl := {"type": "status_applied", "unit_id": "opponent_0", "status": "sleep"}
+	_check(p.play_event(ctrl, "player") and not p.play_event(ctrl, "player"), "control sound throttled")
+	p.queue_free()
+	await process_frame
 
 
 # ---------------------------------------------------------------- 节流

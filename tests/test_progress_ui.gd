@@ -4,7 +4,7 @@ extends SceneTree
 # - 布局：竖屏 720×1280 逻辑像素内无横向溢出（主页不纵向溢出）；所有可见文字字号 >= 20 逻辑像素
 #   （按 canvas_items 拉伸到 360×640 时 >= 10 物理像素）。
 # - 单人中心信号：start_stage（只对可挑战 / 已通关关卡）、start_practice(team)、back_requested、ui_sound。
-# - 关卡列表显示 NPC 名字、队伍、建议强度、首通奖励、完成状态与锁定原因。
+# - 关卡列表显示 NPC 名字、队伍、建议强度、首通奖励（v5：孵蛋印记，不再直接解锁）、完成状态与锁定原因。
 # - 图鉴 100 条三态 + 详情；头像按需加载（建屏时不解码，之后每帧少量）。
 # - 编队只允许已解锁进化线；确认后写入存档。
 # - 导出 / 导入对话框（校验、篡改提示、确认覆盖）、奖励展示、存档失败提示与重试。
@@ -172,6 +172,10 @@ func _test_hub(locale: String) -> void:
 	_win(svc, "stage_01")
 	svc.take_unshown_rewards()
 	svc.record_seen(["rattata", "raticate", "onix"])
+	# v5：进化线只能孵蛋获得；这里直接写入一条已孵出的 Caterpie 进化线（等价于孵化完成）
+	svc.store.transact(func(doc: Dictionary) -> Dictionary:
+		(doc["unlocked"] as Array).append("caterpie")
+		return {})
 	var hub = SoloHub.new()
 	hub.setup(svc, null, FormIcons.new())
 	var events := {"stage": [], "practice": [], "back": 0, "sound": 0, "settings": []}
@@ -182,7 +186,7 @@ func _test_hub(locale: String) -> void:
 	hub.settings_imported.connect(func(s: Dictionary) -> void: (events["settings"] as Array).append(s))
 	root.add_child(hub)
 	await _frames()
-	_check(hub.summary_label.text.contains("6") and hub.summary_label.text.contains("44"), "[%s] summary shows unlocked count (%s)" % [locale, hub.summary_label.text])
+	_check(hub.summary_label.text.contains("4") and hub.summary_label.text.contains("44"), "[%s] summary shows unlocked count (%s)" % [locale, hub.summary_label.text])
 	_check(not hub.notice_panel.visible, "[%s] no notice on a healthy save" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
 	# 立即练习 / 返回
@@ -201,15 +205,15 @@ func _test_hub(locale: String) -> void:
 	var c2: Dictionary = stages.cards["stage_02"]
 	var c5: Dictionary = stages.cards["stage_05"]
 	_check((c1["npc"] as Label).text == Loc.t("progress.npc.bug_catcher") and (c1["status"] as Label).text == Loc.t("progress.stage.state.cleared"), "[%s] stage_01 shows NPC name and cleared state" % locale)
-	_check((c1["reward"] as Label).text == Loc.t("progress.stage.reward_claimed", {"names": svc.content.family_list_text(["caterpie", "weedle", "venonat"])}), "[%s] claimed reward shown" % locale)
+	_check((c1["reward"] as Label).text != (c2["reward"] as Label).text and (c2["reward"] as Label).text != "", "[%s] counted vs uncounted egg-mark reward shown differently" % locale)
 	_check(((c2["team_names"] as Array)[0] as Label).text == Loc.pokemon_name("rattata"), "[%s] NPC team names shown" % locale)
 	_check((c2["power"] as Label).text == Loc.t("progress.stage.power", {"power": 2}), "[%s] suggested strength shown" % locale)
-	# S-h：未遇见的进化线不剧透（rattata 已遇见 → 显示名字；pidgey 未遇见 → ??? + 剪影）
-	_check((c2["reward"] as Label).text.contains(Loc.pokemon_name("rattata")) and not (c2["reward"] as Label).text.contains(Loc.pokemon_name("pidgey")) and (c2["reward"] as Label).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] S-h: first-clear reward hides unseen lines (%s)" % [locale, (c2["reward"] as Label).text])
+	# S-h：未遇见的进化线不剧透（rattata 已遇见 → 显示名字；pidgey 未遇见 → ??? + 剪影）；首通奖励不再列出宝可梦
+	_check(not (c2["reward"] as Label).text.contains(Loc.pokemon_name("rattata")) and not (c2["reward"] as Label).text.contains(Loc.pokemon_name("pidgey")), "[%s] v5: first-clear reward names no Pokémon (%s)" % [locale, (c2["reward"] as Label).text])
 	_check(((c2["team_names"] as Array)[2] as Label).text == Loc.t("progress.dex.unknown_name") and ((c2["team_icons"] as Array)[2] as TextureRect).modulate != Color.WHITE and ((c2["team_icons"] as Array)[0] as TextureRect).modulate == Color.WHITE, "[%s] S-h: unseen NPC member shown as silhouette + ???" % locale)
 	svc.record_seen(["pidgeotto"])
 	stages.refresh()
-	_check((c2["reward"] as Label).text.contains(Loc.pokemon_name("pidgey")) and ((c2["team_names"] as Array)[2] as Label).text == Loc.pokemon_name("pidgey"), "[%s] S-h: name revealed once any form of the line was seen" % locale)
+	_check(((c2["team_names"] as Array)[2] as Label).text == Loc.pokemon_name("pidgey"), "[%s] S-h: name revealed once any form of the line was seen" % locale)
 	_check((c5["button"] as Button).disabled and (c5["lock"] as Label).visible and (c5["lock"] as Label).text.contains(Loc.t("progress.npc.lass")), "[%s] locked stage disabled with reason" % locale)
 	(c5["button"] as Button).pressed.emit()
 	(c2["button"] as Button).pressed.emit()
@@ -237,11 +241,12 @@ func _test_hub(locale: String) -> void:
 	_check(dex.detail != null and _find(dex.detail, "Close") != null, "[%s] detail opens" % locale)
 	_check_layout(dex.detail, "[%s] dex detail (unlocked, 3 stages)" % locale, true)
 	var detail_text := _texts(dex.detail)
-	_check(detail_text.contains(Loc.pokemon_name("caterpie", 3)) and detail_text.contains(Loc.t("type.bug")) and detail_text.contains(Loc.role_name("ranged")), "[%s] detail shows evolution, type and role" % locale)
+	# 详情的具体字段（配招、属性、职业、来源…）由图鉴方的 tests/test_pokedex.gd 覆盖；这里只核对已解锁条目显示名字
+	_check(detail_text.contains(Loc.pokemon_name("caterpie")), "[%s] unlocked detail shows the name" % locale)
 	dex.open_detail("abra", false)
 	await _frames()
 	var unseen_text := _texts(dex.detail)
-	_check(not unseen_text.contains(Loc.pokemon_name("abra")) and unseen_text.contains(Loc.t("progress.npc.psychic")), "[%s] unseen detail hides name, shows unlock source" % locale)
+	_check(not unseen_text.contains(Loc.pokemon_name("abra")) and not unseen_text.contains(Loc.t("progress.npc.psychic")), "[%s] v5: unseen detail hides name; unlock source is no longer a stage" % locale)
 	_check_layout(dex.detail, "[%s] dex detail (unseen)" % locale, true)
 	dex.close_detail()
 	(_find(dex, "Back") as Button).pressed.emit()
@@ -257,8 +262,8 @@ func _test_hub(locale: String) -> void:
 	for fam in picker.entry_buttons:
 		if (picker.entry_buttons[fam] as Button).disabled:
 			locked += 1
-	_check(locked == 38, "[%s] 38 locked lines disabled (%d)" % [locale, locked])
-	_check((picker.entry_buttons["onix"] as Button).text.contains(Loc.t("progress.npc.hiker")), "[%s] locked entry names its stage" % locale)
+	_check(locked == 40, "[%s] 40 locked lines disabled (%d)" % [locale, locked])
+	_check(not (picker.entry_buttons["onix"] as Button).text.contains(Loc.t("progress.npc.hiker")), "[%s] v5: locked entry no longer names a stage" % locale)
 	_check((picker.entry_buttons["onix"] as Button).text.contains(Loc.pokemon_name("onix")) and not (picker.entry_buttons["abra"] as Button).text.contains(Loc.pokemon_name("abra")) and (picker.entry_buttons["abra"] as Button).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] S-h: team picker hides unseen locked lines (seen Onix named, unseen Abra ???)" % locale)
 	var before: Array = picker.selected.duplicate()
 	picker._select_species("onix")
@@ -269,12 +274,12 @@ func _test_hub(locale: String) -> void:
 	await _frames()
 	_check(svc.get_team()[2] == "caterpie" and hub.page == null, "[%s] team saved and picker closed (%s)" % [locale, svc.get_team()])
 
-	# 奖励展示（写入成功后）
+	# 奖励展示（写入成功后）：印记 +1
 	_win(svc, "stage_02")
 	hub._show_pending_rewards()
 	await _frames()
 	_check(hub.dialog != null and hub.dialog.kind == "rewards", "[%s] reward dialog shown after a saved clear" % locale)
-	_check(_texts(hub.dialog).contains(Loc.pokemon_name("spearow")), "[%s] reward dialog lists unlocked Pokémon" % locale)
+	_check(_texts(hub.dialog).contains(Loc.t("progress.reward.mark_line", {"name": svc.content.stage_name("stage_02")})) and _texts(hub.dialog).contains(Loc.t("progress.reward.marks_now", {"marks": 2})), "[%s] reward dialog shows the egg mark and 2/3" % locale)
 	_check_layout(hub.dialog, "[%s] reward dialog" % locale, true)
 	(_find(hub.dialog, "Close") as Button).pressed.emit()
 	await _frames()
@@ -319,14 +324,14 @@ func _test_hub(locale: String) -> void:
 	(hub.entries["Team"]["button"] as Button).pressed.emit()
 	await _frames()
 	var picker2: Control = hub.page
-	hub._on_team_confirmed(["pikachu", "pikachu", "squirtle"], picker2)
+	hub._on_team_confirmed(["charmander", "charmander", "squirtle"], picker2)
 	_check(picker2.status_label.text == Loc.t("progress.team.error.duplicate"), "[%s] N8: team error shows its reason (%s)" % [locale, picker2.status_label.text])
 	(_find(picker2, "Back") as Button).pressed.emit()
 	await _frames()
 
 	# 存档失败提示与重试
 	mem.fail_writes = "quota_exceeded"
-	var r: Dictionary = svc.set_team(["pikachu", "squirtle", "caterpie"] if svc.get_team() != ["pikachu", "squirtle", "caterpie"] else ["bulbasaur", "squirtle", "caterpie"])
+	var r: Dictionary = svc.set_team(["charmander", "squirtle", "caterpie"] if svc.get_team() != ["charmander", "squirtle", "caterpie"] else ["bulbasaur", "squirtle", "caterpie"])
 	_check(not bool(r["ok"]), "[%s] write fails while storage full" % locale)
 	hub.refresh()
 	await _frames()
@@ -351,7 +356,7 @@ func _test_hub(locale: String) -> void:
 	_check(not hub2.notice_panel.visible, "[%s] notice dismissed" % locale)
 	# N4：存档来自更新版本 → 只读，导出按钮禁用，不提供重试
 	var mem3 = Backends.MemoryBackend.new()
-	mem3.data["creature_arena.save.v1"] = JSON.stringify({"format": "creature-arena-save", "schema_version": 2, "player_id": "ab".repeat(16), "revision": 3})
+	mem3.data["creature_arena.save.v1"] = JSON.stringify({"format": "creature-arena-save", "schema_version": 3, "player_id": "ab".repeat(16), "revision": 3})
 	var svc3 = ProgressService.new(mem3, null, Callable(), _next_id)
 	svc3.load_progress()
 	var hub3 = SoloHub.new()
@@ -383,6 +388,17 @@ func _test_hub(locale: String) -> void:
 	lock.current = "writer"
 	await _frames(3)
 	_check(not stages_btn.disabled and not hub4.import_button.disabled and not hub4.notice_label.text.contains(Loc.t("progress.notice.other_tab_active")) and svc4.is_stage_cleared("stage_01"), "[%s] takeover: hub re-enables stages after reloading" % locale)
+	# 每日挑战入口停在列表顶部的每日挑战区；关卡入口滚到下一个可挑战关卡
+	hub4.show_daily()
+	await _frames(4)
+	var daily_page: Control = hub4.page
+	_check(daily_page != null and str(daily_page.focus) == "daily" and int(daily_page.scroll.scroll_vertical) == 0, "[%s] daily entry opens at the daily section" % locale)
+	hub4._close_page()
+	hub4.show_stages()
+	await _frames(4)
+	var stage_page: Control = hub4.page
+	_check(stage_page != null and str(stage_page.focus) == "next", "[%s] stages entry focuses the next stage" % locale)
+	hub4._close_page()
 	hub4.queue_free()
 	hub.queue_free()
 	hub2.queue_free()
@@ -433,7 +449,7 @@ func _test_lazy_icons(locale: String) -> void:
 	for i in 30:
 		await process_frame
 	_check(icons.pending() == 0 and icons.loads == 100, "[%s] all icons eventually loaded once (%d)" % [locale, icons.loads])
-	var tex: Texture2D = (dex.cells["pikachu"]["icon"] as TextureRect).texture
+	var tex: Texture2D = (dex.cells["charmander"]["icon"] as TextureRect).texture
 	_check(tex is AtlasTexture and tex.get_width() <= 64, "[%s] icon is a single small frame (%s)" % [locale, tex])
 	dex.queue_free()
 	await process_frame

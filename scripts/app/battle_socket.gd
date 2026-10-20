@@ -17,6 +17,9 @@ extends RefCounted
 # - 协议 v3：hello 收到 error room_not_found（服务器重启后房间已不存在）同样终止，不无限重连；
 #   error room_closed 可带 reason（如 "server_update" 部署排空），记录在 fatal_reason 供会话区分提示。
 # - 重连（或进入 playing 后首次连接）时先等待完整快照，期间收到的 events 丢弃。
+# - 协议 v4：合作剧情的 ready 附带 eligible（本机前置是否满足）；房主改选关卡 set_stage（幂等意图，带 seq）；
+#   服务端 coop_result 消息 {result, claim_token} 经 coop_result_received(result, claim_token) 上报（result 缺失时取扁平字段）。
+#   start 中的 claim_token 原样随 match_started 交给会话；本层不记录、不打印任何令牌。
 # - 心跳：每 ping_interval 秒发 ping；超过 idle_timeout 秒没有任何入站消息视为断线。
 # - 服务端消息字段按类型安全读取（AppSettings.to_int / to_float / to_bool），畸形消息不产生脚本错误。
 # 不依赖场景树：持有者每帧调用 update(delta)，时钟由 delta 累加（可注入），传输层可替换。
@@ -37,6 +40,7 @@ signal server_error(code: String, message: String)
 signal fatal_error(code: String, message: String)
 signal reconnecting(attempt: int, delay: float)
 signal connection_lost()
+signal coop_result_received(result: Dictionary, claim_token: String)
 
 enum State { IDLE, CONNECTING, AUTHENTICATING, ONLINE, WAITING_RETRY, CLOSED }
 
@@ -184,12 +188,20 @@ func voided_seqs() -> Array:
 	return keys
 
 
-func send_ready(ready: bool) -> int:
-	return _send_intent("ready", {"ready": ready})
+# extra：附加字段（合作剧情的 {"eligible": bool}）；不会覆盖 ready / t / seq
+func send_ready(ready: bool, extra: Dictionary = {}) -> int:
+	var fields := extra.duplicate()
+	fields["ready"] = ready
+	return _send_intent("ready", fields)
 
 
 func send_play_card(card_id: String, target: Dictionary) -> int:
 	return _send_intent("play_card", {"card_id": card_id, "target": target})
+
+
+# 合作剧情：房主改选关卡（服务端仅开战前接受；全部席位取消准备并需重新上报 eligible）
+func send_set_stage(stage_id: String) -> int:
+	return _send_intent("set_stage", {"stage_id": stage_id})
 
 
 func send_rematch() -> int:
@@ -424,6 +436,12 @@ func _handle_text(text: String) -> void:
 			peer_paused.emit(str(msg.get("seat", "")), maxf(0.0, AppSettings.to_float(msg.get("grace_left", 0.0))))
 		"resumed":
 			peer_resumed.emit()
+		"coop_result":
+			var inner: Variant = msg.get("result", null)
+			var result: Dictionary = (inner as Dictionary).duplicate() if inner is Dictionary else msg.duplicate()
+			result.erase("t")
+			result.erase("claim_token")
+			coop_result_received.emit(result, AppSettings.str_of(msg.get("claim_token", "")))
 		"pong":
 			rtt_ms = maxi(0, int(_clock * 1000.0) - AppSettings.to_int(msg.get("ts", 0)))
 		"error":
@@ -434,13 +452,13 @@ func _on_welcome(msg: Dictionary) -> void:
 	var reconnected := _welcomed_once
 	_welcomed_once = true
 	attempt = 0
-	seat = str(msg.get("seat", ""))
-	side = str(msg.get("side", ""))
+	seat = AppSettings.str_of(msg.get("seat", ""))
+	side = AppSettings.str_of(msg.get("side", ""))
 	last_server_seq = maxi(0, AppSettings.to_int(msg.get("last_seq", 0)))
 	var room := _as_dict(msg.get("room", {}))
 	var seat_info := _as_dict(_as_dict(room.get("seats", {})).get(seat, {}))
-	team = str(msg.get("team", seat_info.get("team", "")))
-	mode = str(msg.get("mode", room.get("mode", "")))
+	team = AppSettings.team_letter(msg.get("team", seat_info.get("team", "")))
+	mode = AppSettings.str_of(msg.get("mode", room.get("mode", "")))
 	_set_state(State.ONLINE)
 	_last_ping = _clock
 	# 进入 playing 的房间：服务端随后先发完整快照，之前的增量事件不可用

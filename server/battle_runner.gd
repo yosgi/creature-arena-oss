@@ -27,7 +27,8 @@ func has_sim() -> bool:
 	return sim != null
 
 
-# 新建一局（倒计时开始 / 重赛时调用）。房间对战中所有席位的战术 AI 都关闭（只由玩家出牌）。
+# 新建一局（倒计时开始 / 重赛时调用）。先关闭所有席位的战术 AI（玩家席位只由玩家出牌）；
+# coop_story 的 AI 席位随后由 enable_tactics 开启。
 # draw_seeds：{side: int}，每席位独立的抽牌种子（BattleSim 第三个构造参数），其键即本局全部席位。种子只留在内存中。
 # match：契约 1 节的 match 参数；空字典 = 旧版 1v1。
 func prepare(p_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}) -> void:
@@ -43,6 +44,16 @@ func prepare(p_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}) -
 			sim.set_tactics_enabled(side, false)
 	# 构造期间产生的事件（battle_started、开局抽牌）留到开战时发出
 	_pending_events = sim.drain_events()
+
+
+# coop_story：开启服务端 AI 席位（b1 / b2）的战术 AI 与关卡画像（契约 1.8 节 set_tactics(side, true, profile)）
+func enable_tactics(side: String, profile: String) -> void:
+	if sim == null or not sides.has(side):
+		return
+	if sim.has_method("set_tactics"):
+		sim.set_tactics(side, true, profile)
+	else:
+		sim.set_tactics_enabled(side, true)
 
 
 func discard() -> void:

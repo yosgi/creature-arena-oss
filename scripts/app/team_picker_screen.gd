@@ -1,15 +1,17 @@
 extends Control
 
-# 三人编队：列出前 100 图鉴中 44 条进化线的阶段 1 形态；只有已解锁进化线可选，未解锁的显示锁定与解锁关卡。
+# 三人编队：列出前 100 图鉴中 44 条进化线的阶段 1 形态；只有已解锁进化线可选，未解锁的显示锁定与解锁方式（v5：孵蛋获得）。
 # - setup(icons_or_sprites, team, progress = null)：progress 为 progress_service.gd 时按存档解锁状态限制；
 #   为 null 时是旧版选队预览（全部可选，兼容尚未接入单人中心的 app_main）。
 # - 先点队伍位置，再点宝可梦；已在队中的会与当前位置交换。确认后发 team_confirmed(team)（由单人中心写入存档）。
 # 头像按需加载（form_icons.gd），只取每个形态第一帧。
+# 列表手势：scripts/ui_kit/touch_list.gd（从条目中部起滑滚动列表，短点才选择；点未解锁条目播放拒绝音效）。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
+const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 
 signal team_confirmed(team: Array)
 signal back_requested()
@@ -28,6 +30,8 @@ var slot_buttons: Array[Button] = []
 var entry_buttons: Dictionary = {}       # family id -> Button
 var save_button: Button
 var back_button: Button
+var scroll: ScrollContainer
+var touch = null
 
 
 # p_icons：form_icons.gd（推荐）；传入其他对象（如旧调用方的 SpriteLibrary）时自建 form_icons
@@ -92,10 +96,13 @@ func _ready() -> void:
 		slot.pressed.connect(_choose_slot.bind(i))
 		slots.add_child(slot)
 		slot_buttons.append(slot)
-	var scroll := ScrollContainer.new()
+	scroll = ScrollContainer.new()
+	scroll.name = "PickScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
+	touch = TouchList.attach(scroll)
+	touch.item_rejected.connect(func(_item: Control) -> void: ui_sound.emit("card_reject"))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -118,6 +125,8 @@ func _ready() -> void:
 		button.pressed.connect(_select_species.bind(id))
 		icons.request(button, str(f.get("sprite_dir", "")))
 		grid.add_child(button)
+		touch.add_item(button)
+		TouchList.enable_keyboard_focus(button)
 		entry_buttons[id] = button
 	status_label = UiStyle.make_label("", 24, UiStyle.RED)
 	status_label.name = "Status"
@@ -144,6 +153,13 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if icons != null and icons.pending() > 0:
 		icons.pump()
+
+
+# 返回 / Esc
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and is_visible_in_tree():
+		get_viewport().set_input_as_handled()
+		back_requested.emit()
 
 
 func _choose_slot(index: int) -> void:
@@ -200,7 +216,11 @@ func refresh_texts() -> void:
 			var source: String = str(content.reward_source.get(id, ""))
 			# 未遇见过的进化线不剧透名字（头像在禁用状态下显示为剪影）
 			var shown: String = progress.family_display_name(id) if progress != null else _name(id)
-			button.text = Loc.t("progress.team.entry_locked", {"dex": dex, "name": shown, "npc": content.npc_name(source) if source != "" else ""})
+			if source != "" and content.has_stage(source):
+				# 旧内容：关卡首通直接解锁
+				button.text = Loc.t("progress.team.entry_locked", {"dex": dex, "name": shown, "npc": content.npc_name(source)})
+			else:
+				button.text = Loc.t("pokedex.team.entry_locked", {"dex": dex, "name": shown})
 			button.modulate = Color(1, 1, 1, 0.75)
 	save_button.text = Loc.t("progress.team.save")
 	back_button.text = Loc.t("progress.back")
