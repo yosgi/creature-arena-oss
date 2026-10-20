@@ -1170,6 +1170,9 @@ func _test_effect_moves_ai() -> void:
 	_check(_play(sim6, "player", "partner", {"unit_id": "player_1"}), "own partner")
 	_settle_partner(sim6, "player")
 	sim6.units["player_1"].position = sim6.get_active_unit("player").position + Vector2(50, 0)
+	# 主战可能在伙伴入场动画期间先施放一次；让本断言明确验证伙伴已在场后的范围施放。
+	sim6.get_active_unit("player").move_cooldowns["t_cheer"] = 0.0
+	sim6.get_active_unit("player").action_cooldown = 0.0
 	_step_seconds(sim6, 3.0)
 	_check(sim6.get_active_unit("player").has_status("attack_up_1") and sim6.units["player_1"].has_status("attack_up_1"), "area buff on self and partner")
 	# 无伤害弹道 + 状态：只在目标可被施加时使用；命中不发 damage
