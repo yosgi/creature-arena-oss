@@ -698,12 +698,12 @@
       "player": [
         "pikachu",
         "charmander",
-        "bulbasaur"
+        "squirtle"
       ],
       "opponent": [
         "charmander",
         "squirtle",
-        "pikachu"
+        "bulbasaur"
       ]
     },
     "2v2": {

@@ -50,7 +50,7 @@
 				"pidgey"
 			],
 			"power": 2,
-			"tactics_profile": "default",
+			"tactics_profile": "defensive",
 			"requires": [
 				"stage_01"
 			],
@@ -186,7 +186,7 @@
 				"grimer"
 			],
 			"power": 4,
-			"tactics_profile": "aggressive",
+			"tactics_profile": "defensive",
 			"requires": [
 				"stage_04"
 			],
@@ -406,13 +406,13 @@
 				],
 				[
 					"krabby",
-					"seel",
-					"shellder"
+					"poliwag",
+					"onix"
 				]
 			],
 			"coop_profiles": [
 				"aggressive",
-				"evolver"
+				"defensive"
 			]
 		},
 		{
@@ -440,9 +440,9 @@
 					"krabby"
 				],
 				[
+					"growlithe",
 					"mankey",
-					"machop",
-					"krabby"
+					"machop"
 				]
 			],
 			"coop_profiles": [
@@ -474,9 +474,9 @@
 					"farfetchd"
 				],
 				[
+					"growlithe",
 					"krabby",
-					"seel",
-					"shellder"
+					"seel"
 				]
 			],
 			"coop_profiles": [
