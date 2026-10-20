@@ -25,6 +25,7 @@ var radius: float = 16.0            # 当前阶段的碰撞 / 受击半径 = bas
 var preferred_range: float = 100.0
 var move_ids: Array[String] = []
 var move_cooldowns: Dictionary = {}   # move_id -> 剩余秒数
+var action_cooldown: float = 0.0       # 任意普通 / 辅助技能的共用出手节拍
 
 # 基础形态（阶段 1）的数值，进化倍率以此为基准
 var base_max_hp: int = 1
@@ -109,6 +110,7 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 	base_signature = String(creature.get("signature", ""))
 	base_partner_skill = String(creature.get("partner_skill", ""))
 	move_cooldowns.clear()
+	action_cooldown = 0.0
 	apply_stage(creature, 1)
 	hp = max_hp
 	facing = Vector2.UP if side == "player" else Vector2.DOWN
@@ -156,9 +158,10 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)))))
 	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)))))
 	speed = base_speed * float(entry.get("speed_mult", 1.0))
-	var dflt := default_scale(scale_defaults, max_evolution_stage, evolution_stage)
-	visual_scale = float(entry.get("visual_scale", dflt))
-	radius_mult = float(entry.get("radius_mult", dflt))
+	var base_visual_scale := maxf(0.1, float(creature.get("visual_scale", 1.0)))
+	var dflt := base_visual_scale * default_scale(scale_defaults, max_evolution_stage, evolution_stage)
+	visual_scale = maxf(0.1, float(entry.get("visual_scale", dflt)))
+	radius_mult = maxf(0.1, float(entry.get("radius_mult", visual_scale / base_visual_scale)))
 	radius = maxf(1.0, base_radius * radius_mult)
 	var overrides := {}
 	var partner_skill := base_partner_skill

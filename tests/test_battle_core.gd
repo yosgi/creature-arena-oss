@@ -61,7 +61,7 @@ const JITTER_WINDOW_TICKS := 30
 const JITTER_MAX_SHARE := 0.02
 const MIN_MOVE_SPEED := 15.0
 
-const MATCH_SECONDS_CAP := 400.0
+const MATCH_SECONDS_CAP := 500.0
 
 var _base: Dictionary = {}
 var _passes: int = 0
@@ -90,6 +90,7 @@ func _initialize() -> void:
 	_run("projectile_aim_lead", _test_projectile_aim_lead)
 	_run("ai_dodges_some_projectiles", _test_ai_dodge_rate)
 	_run("ai_flees_telegraph_and_caster_still", _test_ai_flees_telegraph)
+	_run("shared_action_pacing_and_snapshot", _test_shared_action_pacing)
 	_run("smooth_continuous_movement", _test_smooth_movement)
 	_run("determinism", _test_determinism)
 	_run("draw_streams_isolated_from_public", _test_draw_stream_isolation)
@@ -231,6 +232,41 @@ func _quiet(d: Dictionary) -> void:
 	(res["draw"] as Dictionary)["natural_interval"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
 	(d["barrels"] as Dictionary)["interval"] = 0.0
+
+
+func _test_shared_action_pacing() -> void:
+	var mutate := func(d: Dictionary) -> void:
+		_quiet(d)
+		for creature in (d["creatures"] as Dictionary).values():
+			(creature as Dictionary)["max_hp"] = 100000
+	var sim = _new_sim(53, mutate)
+	var interval := float(sim.config.section("combat").get("action_start_interval", 0.0))
+	_check(interval >= 1.5, "shared action interval is configured")
+	var starts := {}
+	var checked_snapshot := false
+	for i in 450:
+		sim.step()
+		for ev in _drain(sim):
+			if String(ev.get("type", "")) != "attack_started":
+				continue
+			var uid := String(ev["unit_id"])
+			var time := float(ev["time"])
+			if starts.has(uid):
+				var previous: Dictionary = starts[uid]
+				_check(time - float(previous["time"]) >= float(previous["interval"]) - 1.0 / float(sim.tick_rate) - 0.001,
+					"%s cannot alternate moves faster than shared interval" % uid)
+			var mv: Dictionary = sim.config.move(String(ev["move_id"]))
+			starts[uid] = {"time": time, "interval": float(mv.get("action_start_interval", interval))}
+			if not checked_snapshot:
+				var snap: Dictionary = sim.snapshot("player")
+				var restored = BattleSim.new(sim.config, 53)
+				restored.load_snapshot(snap)
+				var live = sim.units[uid]
+				var copy = restored.units[uid]
+				_check(is_equal_approx(live.action_cooldown, copy.action_cooldown), "shared cooldown survives snapshot")
+				_check(live.move_cooldowns == copy.move_cooldowns, "individual move cooldowns survive snapshot")
+				checked_snapshot = true
+	_check(checked_snapshot and starts.size() >= 2, "both sides cast during pacing test")
 
 
 # 把一个单位的远程招式摆到发射前：设好前摇结束状态后调 resolve_attack 发射。

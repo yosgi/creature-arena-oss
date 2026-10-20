@@ -2,7 +2,7 @@
   "version": 5,
   "sim": {
     "tick_rate": 30,
-    "match_time_limit": 180.0,
+    "match_time_limit": 480.0,
     "movement_speed_multiplier": 0.88
   },
   "terrains": {
@@ -64,6 +64,7 @@
     "min": 1
   },
   "combat": {
+    "action_start_interval": 2.35,
     "crit": {
       "base_rate": 0.0625,
       "mult": 1.5,
@@ -83,7 +84,9 @@
     "stat_stage_max": 6,
     "control_max_duration": 4.0,
     "control_immune_seconds": 3.0,
-    "status_default_duration": 6.0
+    "status_default_duration": 6.0,
+    "basic_attack_damage_mult": 1.25,
+    "melee_projectile_fallback_seconds": 3.0
   },
   "body_scale": {
     "description": "Default per-stage visual_scale / radius_mult by evolution line length; stage entries may override",
@@ -114,7 +117,7 @@
       "attack": 14,
       "defense": 9,
       "speed": 95,
-      "radius": 18,
+      "radius": 16,
       "preferred_range": 150,
       "moves": [
         "quick_attack",
@@ -142,14 +145,16 @@
             "hp_mult": 1.18,
             "attack_mult": 1.14,
             "defense_mult": 1.14,
-            "speed_mult": 1.05,
+            "speed_mult": 1.06,
             "move_overrides": {},
             "partner_skill": "thunder_volley",
             "sprite_dir": "res://assets/pokemon/raichu",
-            "name_key": "pokemon.pikachu.stage2"
+            "name_key": "pokemon.pikachu.stage2",
+            "visual_scale": 1.05
           }
         ]
-      }
+      },
+      "visual_scale": 0.88
     },
     "squirtle": {
       "display_name": "SQUIRTLE",
@@ -157,8 +162,8 @@
       "max_hp": 205,
       "attack": 11,
       "defense": 13,
-      "speed": 75,
-      "radius": 18,
+      "speed": 74,
+      "radius": 16,
       "preferred_range": 140,
       "moves": [
         "tackle",
@@ -186,29 +191,32 @@
             "hp_mult": 1.12,
             "attack_mult": 1.09,
             "defense_mult": 1.09,
-            "speed_mult": 1.03,
+            "speed_mult": 1.05,
             "move_overrides": {
               "tackle": "aqua_tail"
             },
             "sprite_dir": "res://assets/pokemon/wartortle",
-            "name_key": "pokemon.squirtle.stage2"
+            "name_key": "pokemon.squirtle.stage2",
+            "visual_scale": 1.08
           },
           {
             "stage": 3,
             "hp_mult": 1.3,
             "attack_mult": 1.22,
             "defense_mult": 1.22,
-            "speed_mult": 1.06,
+            "speed_mult": 0.94,
             "move_overrides": {
               "tackle": "aqua_tail"
             },
             "partner_skill": "fortress_guard",
             "signature": "hydro_cannon",
             "sprite_dir": "res://assets/pokemon/blastoise",
-            "name_key": "pokemon.squirtle.stage3"
+            "name_key": "pokemon.squirtle.stage3",
+            "visual_scale": 1.28
           }
         ]
-      }
+      },
+      "visual_scale": 0.9
     },
     "charmander": {
       "display_name": "CHARMANDER",
@@ -216,8 +224,8 @@
       "max_hp": 195,
       "attack": 13,
       "defense": 10,
-      "speed": 85,
-      "radius": 18,
+      "speed": 84,
+      "radius": 16,
       "preferred_range": 140,
       "moves": [
         "scratch",
@@ -245,29 +253,32 @@
             "hp_mult": 1.12,
             "attack_mult": 1.09,
             "defense_mult": 1.09,
-            "speed_mult": 1.03,
+            "speed_mult": 1.09,
             "move_overrides": {
               "scratch": "slash"
             },
             "sprite_dir": "res://assets/pokemon/charmeleon",
-            "name_key": "pokemon.charmander.stage2"
+            "name_key": "pokemon.charmander.stage2",
+            "visual_scale": 1.04
           },
           {
             "stage": 3,
             "hp_mult": 1.3,
             "attack_mult": 1.22,
             "defense_mult": 1.22,
-            "speed_mult": 1.06,
+            "speed_mult": 1.17,
             "move_overrides": {
               "scratch": "slash"
             },
             "partner_skill": "blaze_dash",
             "signature": "blast_burn",
             "sprite_dir": "res://assets/pokemon/charizard",
-            "name_key": "pokemon.charmander.stage3"
+            "name_key": "pokemon.charmander.stage3",
+            "visual_scale": 1.36
           }
         ]
-      }
+      },
+      "visual_scale": 0.9
     },
     "bulbasaur": {
       "display_name": "BULBASAUR",
@@ -275,8 +286,8 @@
       "max_hp": 180,
       "attack": 10,
       "defense": 11,
-      "speed": 70,
-      "radius": 19,
+      "speed": 69,
+      "radius": 17,
       "preferred_range": 130,
       "moves": [
         "razor_leaf",
@@ -304,30 +315,33 @@
             "hp_mult": 1.12,
             "attack_mult": 1.09,
             "defense_mult": 1.09,
-            "speed_mult": 1.03,
+            "speed_mult": 1.02,
             "move_overrides": {
               "synthesis": "grassy_terrain"
             },
             "partner_skill": "heal_pulse_plus",
             "sprite_dir": "res://assets/pokemon/ivysaur",
-            "name_key": "pokemon.bulbasaur.stage2"
+            "name_key": "pokemon.bulbasaur.stage2",
+            "visual_scale": 1.08
           },
           {
             "stage": 3,
             "hp_mult": 1.3,
             "attack_mult": 1.22,
             "defense_mult": 1.22,
-            "speed_mult": 1.06,
+            "speed_mult": 0.95,
             "move_overrides": {
               "synthesis": "grassy_terrain"
             },
             "partner_skill": "aromatherapy",
             "signature": "frenzy_plant",
             "sprite_dir": "res://assets/pokemon/venusaur",
-            "name_key": "pokemon.bulbasaur.stage3"
+            "name_key": "pokemon.bulbasaur.stage3",
+            "visual_scale": 1.34
           }
         ]
-      }
+      },
+      "visual_scale": 0.92
     }
   },
   "moves": {
@@ -361,6 +375,7 @@
       "range": 46,
       "windup": 0.2,
       "cooldown": 0.9,
+      "action_start_interval": 1.8,
       "vfx": "res://assets/effects/particles/slash_02.png",
       "sfx": "hit_light"
     },
@@ -900,28 +915,31 @@
   "roles": {
     "ranged": {
       "decision_interval": [
-        0.8,
-        1.5
+        1.4,
+        2.2
       ],
       "range_factor": [
-        0.85,
-        1.15
+        0.7,
+        1.0
       ],
       "wander_angle_deg": 55,
       "strafe_weight": 0.8,
-      "retreat_when_closer_than": 0.55,
+      "retreat_when_closer_than": 0.4,
       "chase_low_hp_weight": 0.2,
       "guard_ally_weight": 0.0,
-      "barrel_interest": 0.6
+      "barrel_interest": 0.6,
+      "pressure_chance": 0.25,
+      "pressure_chance_with_melee": 0.45,
+      "pressure_seconds": 4.0
     },
     "melee": {
       "decision_interval": [
-        0.8,
-        1.3
+        1.3,
+        2.0
       ],
       "range_factor": [
-        0.2,
-        0.4
+        0.15,
+        0.3
       ],
       "wander_angle_deg": 40,
       "strafe_weight": 0.4,
@@ -932,12 +950,12 @@
     },
     "tank": {
       "decision_interval": [
-        1.0,
-        1.5
+        1.6,
+        2.3
       ],
       "range_factor": [
-        0.25,
-        0.5
+        0.18,
+        0.32
       ],
       "wander_angle_deg": 30,
       "strafe_weight": 0.2,
@@ -948,12 +966,12 @@
     },
     "support": {
       "decision_interval": [
-        0.9,
-        1.5
+        1.5,
+        2.3
       ],
       "range_factor": [
-        1.0,
-        1.3
+        0.85,
+        1.2
       ],
       "wander_angle_deg": 60,
       "strafe_weight": 0.6,

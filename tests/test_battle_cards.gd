@@ -62,7 +62,7 @@ const POKEBALL_REASONS := ["natural", "damage_taken", "card"]
 const DRAW_REASONS := ["start", "natural", "hit"]
 const CANCEL_REASONS := ["fainted", "swapped"]
 const SNAPSHOT_UNIT_FIELDS := ["id", "side", "slot", "creature_id", "hp", "max_hp", "position", "facing", "velocity", "state", "target_id",
-	"current_move_id", "action_time_left", "shield_time_left", "signature_charge", "signature_cooldown",
+	"current_move_id", "action_time_left", "action_cooldown", "move_cooldowns", "shield_time_left", "signature_charge", "signature_cooldown",
 	"role", "evolution_stage", "max_evolution_stage", "is_partner", "partner_time_left", "partner_skill_used", "partner_cooldown",
 	"statuses", "signature_ready_time"]
 const SNAPSHOT_KEYS := ["tick", "elapsed", "terrain", "terrain_time_left", "is_over", "winner", "end_reason", "teams", "active",
@@ -1146,6 +1146,13 @@ func _json_safe(v: Variant, path: String) -> bool:
 
 
 func _approx(a: Variant, b: Variant) -> bool:
+	if a is Dictionary and b is Dictionary:
+		if (a as Dictionary).size() != (b as Dictionary).size():
+			return false
+		for key in a:
+			if not (b as Dictionary).has(key) or not _approx(a[key], b[key]):
+				return false
+		return true
 	if typeof(a) == TYPE_VECTOR2 or typeof(b) == TYPE_VECTOR2:
 		return Vector2(a).distance_to(Vector2(b)) < 0.01
 	if typeof(a) == TYPE_FLOAT or typeof(b) == TYPE_FLOAT:

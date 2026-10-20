@@ -63,7 +63,7 @@ const SNAPSHOT_UNIT_FIELDS := ["id", "side", "slot", "creature_id", "hp", "max_h
 # 平衡统计（玩家 bot vs 战术 AI）
 const BALANCE_SEEDS := 20
 const MATCH_MIN := 60.0
-const MATCH_MAX := 180.0
+const MATCH_MAX := 480.0
 const HIT_RATE_MIN := 0.45
 const HIT_RATE_MAX := 0.9
 const BOT_INTERVAL := 0.25
@@ -1641,7 +1641,7 @@ func _test_balance() -> void:
 	_check(int(tot["rejected"]) == 0, "no card_rejected from bot or tactics (%d)" % int(tot["rejected"]))
 	var median: float = _median(rep["times"])
 	_check(median >= MATCH_MIN and median <= MATCH_MAX, "median duration %.1f in [%.0f, %.0f]" % [median, MATCH_MIN, MATCH_MAX])
-	_check(int(rep["in_range"]) >= rows.size() * 3 / 4, "most matches last 60-180 s (%d/%d)" % [int(rep["in_range"]), rows.size()])
+	_check(int(rep["in_range"]) >= rows.size() * 3 / 4, "most matches last 60-480 s (%d/%d)" % [int(rep["in_range"]), rows.size()])
 	_check(_count_time_limit(rows) <= rows.size() / 2, "at least half end by knockout")
 	_check(float(rep["hit_rate"]) >= HIT_RATE_MIN and float(rep["hit_rate"]) <= HIT_RATE_MAX, "projectile hit rate %.2f in [%.2f, %.2f]" % [float(rep["hit_rate"]), HIT_RATE_MIN, HIT_RATE_MAX])
 	_check(int(wins["player"]) >= rows.size() / 5 and int(wins["opponent"]) >= rows.size() / 5, "win rate not one-sided (P %d / O %d)" % [int(wins["player"]), int(wins["opponent"])])
