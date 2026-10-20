@@ -1,12 +1,12 @@
 extends RefCounted
 
 # 服务端结构化日志：每条一行 JSON {"ts": UTC ISO8601, "level", "event", "room_id", ...}。
-# 红线：绝不记录 invite_token / session_token。调用方本就不应传入令牌，这里再兜底两层：
-# 1) 丢弃名字含 token / authorization / secret 的字段；
+# 红线：绝不记录 invite_token / session_token / resume_ticket。调用方本就不应传入令牌，这里再兜底两层：
+# 1) 丢弃名字含 token / ticket / authorization / secret / signature / nonce 的字段；
 # 2) 任意字符串中 64 位 hex（令牌长度）的片段替换为 [redacted]。room_id 为 32 位 hex，不受影响。
 
 const REDACTED := "[redacted]"
-const SECRET_KEY_PARTS: Array[String] = ["token", "authorization", "secret", "password"]
+const SECRET_KEY_PARTS: Array[String] = ["token", "ticket", "authorization", "secret", "password", "signature", "nonce"]
 
 var echo: bool = true            # 是否 print 到 stdout
 var sink: Callable = Callable()  # 可选：func(line: String)，测试用来捕获输出

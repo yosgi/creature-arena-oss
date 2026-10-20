@@ -10,6 +10,8 @@ extends RefCounted
 # - 技能：两招小技能（melee / projectile / heal / status / field）按需使用；伙伴在助战期内最多一次伙伴技能；
 #   主战到最终阶段且专属牌超过手动优先窗口时自动释放同一张牌。
 # 只读写传入的单位与 sim 状态；状态变化统一经 sim.set_unit_state 发 ai_state_changed。
+# v4 队伍：敌我一律按队伍判断（sim.same_team / enemy_on_field_units），目标只选敌队在场单位；
+# 治疗 / 增益 / 护卫可作用于同队（含 2v2 队友席位）的在场单位，本席位单位优先。
 # 这里的常量是行为比例与反应参数，不涉及费用、伤害、时长等平衡数值（那些全部来自配置）。
 
 const TIME_EPSILON := 0.000001
@@ -78,7 +80,7 @@ func _mem(u) -> Dictionary:
 			"heading": Vector2.ZERO, "moving": false,
 			"anchor": "", "goal_rel": Vector2.ZERO, "has_goal": false,
 			"decide_tick": -1, "retarget_tick": -1, "target": "",
-			"strafe_sign": 1.0 if u.side == "player" else -1.0,
+			"strafe_sign": 1.0 if u.team == "A" else -1.0,
 			"retreat_armed": true,
 			"barrel_focus": 0.0, "barrel_giveup": 0.0,
 			"dash": {},
@@ -159,12 +161,17 @@ func _profile(sim, u) -> Dictionary:
 	return sim.config.role(u.role)
 
 
-# 本方另一只在场单位（主战的伙伴 / 伙伴的主战）。
+# 同队另一只在场单位：优先本席位（主战的伙伴 / 伙伴的主战），否则取最近的队友席位单位（2v2）。
 func _ally(sim, u):
-	for o in sim.get_on_field_units(u.side):
-		if o.id != u.id:
+	var best = null
+	for o in sim.allied_on_field_units(u.side):
+		if o.id == u.id:
+			continue
+		if o.side == u.side:
 			return o
-	return null
+		if best == null or u.position.distance_to(o.position) < u.position.distance_to(best.position):
+			best = o
+	return best
 
 
 # ---------------------------------------------------------------- 主流程
@@ -287,7 +294,7 @@ func _pick_target(sim, u) -> Dictionary:
 	var best = null
 	var best_score := -INF
 	var any_attackable := false
-	for e in sim.get_on_field_units(sim.other_side(u.side)):
+	for e in sim.enemy_on_field_units(u.side):
 		if not e.is_alive():
 			continue
 		var score: float = -u.position.distance_to(e.position) / TARGET_DIST_NORM + chase * (1.0 - e.hp_ratio())
@@ -449,10 +456,15 @@ func _heal_target(sim, u, mv: Dictionary, threshold: float):
 		"active_ally":
 			cand = sim.get_active_unit(u.side)
 		"ally":
+			# 自己与同队在场单位中 HP 比例最低者；队友席位的单位只在射程内才考虑（本席位行为同 v3）
 			cand = u
-			var a = _ally(sim, u)
-			if a != null and a.hp_ratio() < u.hp_ratio():
-				cand = a
+			for a in sim.allied_on_field_units(u.side):
+				if a.id == u.id:
+					continue
+				if a.side != u.side and u.position.distance_to(a.position) > float(mv.get("range", 0.0)) + a.radius + u.radius:
+					continue
+				if a.hp_ratio() < cand.hp_ratio():
+					cand = a
 	if cand == null or not cand.is_alive() or not cand.is_on_field() or cand.state == "entering":
 		return null
 	if cand.hp_ratio() >= threshold:
@@ -477,9 +489,24 @@ func _status_target(sim, u, mv: Dictionary):
 		"self":
 			return u if not u.has_status(sid) and _engaged(sim, u) else null
 		"ally":
-			var a = _ally(sim, u)
-			if a != null and not a.has_status(sid) and a.state != "entering" and _engaged(sim, u):
-				return a
+			# 本席位的同伴优先（行为同 v3）；2v2 中本席位没有同伴时，取射程内最近的队友席位单位
+			if not _engaged(sim, u):
+				return null
+			var own = null
+			var mate = null
+			for a in sim.allied_on_field_units(u.side):
+				if a.id == u.id:
+					continue
+				if a.side == u.side:
+					own = a
+					break
+				if u.position.distance_to(a.position) > float(mv.get("range", 0.0)) + a.radius + u.radius:
+					continue
+				if mate == null or u.position.distance_to(a.position) < u.position.distance_to(mate.position):
+					mate = a
+			var pick = own if own != null else mate
+			if pick != null and not pick.has_status(sid) and pick.state != "entering":
+				return pick
 	return null
 
 
@@ -556,7 +583,7 @@ func _ally_under_pressure(sim, a) -> bool:
 		if e.position.distance_to(a.position) < a.radius + e.radius + 60.0:
 			return true
 	for p in sim.projectiles:
-		if String(p["side"]) != a.side and String(p.get("target_id", "")) == a.id:
+		if not sim.same_team(String(p["side"]), a.side) and String(p.get("target_id", "")) == a.id:
 			return true
 	return false
 
@@ -651,7 +678,7 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 	angle += float(mem["strafe_sign"]) * float(prof.get("strafe_weight", 0.0)) * STRAFE_ARC_DEG
 	var bearing: Vector2 = u.position - tpos
 	if bearing.length_squared() < 0.01:
-		bearing = Vector2.DOWN if u.side == "player" else Vector2.UP
+		bearing = Vector2.DOWN if u.team == "A" else Vector2.UP
 	bearing = bearing.normalized()
 	var dist_c: float = r_edge + u.radius + trad
 	var guard: float = float(prof.get("guard_ally_weight", 0.0))
@@ -693,7 +720,7 @@ func _goal_pos(sim, u, t: Dictionary) -> Vector2:
 
 func _goal_in_telegraph(sim, u, p: Vector2) -> bool:
 	for tele in sim.telegraphs:
-		if String(tele["side"]) != u.side and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
+		if not sim.same_team(String(tele["side"]), u.side) and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
 			return true
 	return false
 
@@ -834,7 +861,7 @@ func _forget_stale(sim, u) -> void:
 # 覆盖本单位的敌方绝招预警（已过反应延迟）；没有返回 null。
 func _zone_threat(sim, u):
 	for t in sim.telegraphs:
-		if String(t["side"]) == u.side:
+		if sim.same_team(String(t["side"]), u.side):
 			continue
 		if sim.telegraph_depth(t, u.position, u.radius + ZONE_EXIT_MARGIN) <= 0.0:
 			continue
@@ -882,7 +909,7 @@ func _pick_flee_dir(sim, u, tele: Dictionary) -> Vector2:
 # 来袭敌方投射物的横向闪避方向（单位向量）；无需闪避返回 ZERO。靠墙时选离墙的一侧。
 func _projectile_dodge_dir(sim, u) -> Vector2:
 	for p in sim.projectiles:
-		if String(p["side"]) == u.side:
+		if sim.same_team(String(p["side"]), u.side):
 			continue
 		var v: Vector2 = p["velocity"]
 		var vv: float = v.length_squared()

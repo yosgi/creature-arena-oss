@@ -1,10 +1,15 @@
 extends Control
 
 # 应用壳：scenes/main.tscn 的根节点，管理屏幕切换与当前会话。
-# 启动路由：Web 版路径 /join/<token>（或桌面 `-- --join=<token>`）→ 加入流程；
-# sessionStorage 中有席位凭证 → 重连原席位；否则主菜单。
-# 屏幕：MenuScreen → SOLO：BattleScreen(SoloSession)
-#                  → FRIEND：RoomScreen(RemoteSession) → BattleScreen(RemoteSession) → 结果 / 离开
+# 启动路由（协议 v3，docs/progression_2v2_contract.md 第 3 节），按优先级：
+#   1. Web 版路径 /join/<token>（或桌面 `-- --join=<token>`）→ 加入流程；
+#   2. sessionStorage 中有席位凭证（同一标签页刷新）→ WS 直接重连原席位；
+#   3. localStorage 中有未过期的恢复票据（关闭标签后重开）→ POST /api/rooms/resume 换新会话与新票据后连接；
+#      已过期的票据直接删除、不使用；
+#   4. 主菜单。
+# 屏幕：MenuScreen → 单人：show_solo_hub()（单人中心 solo_hub_screen.gd；缺失时回退为立即练习 BattleScreen(SoloSession)）
+#                  → 好友：RoomScreen 模式选择（1v1 / 2v2）→ RoomScreen(RemoteSession) 大厅 → BattleScreen(RemoteSession) → 结果 / 离开
+#                    错误页"重新开房" → 模式选择；"返回主菜单" → 菜单
 # 命令行（`godot --path . -- ...`）：--server=<url> 覆盖服务器地址；--placeholders 强制占位角色；--join=<token>。
 # 设置（settings_store.gd）：启动时读取并应用语言与音量；设置覆盖层可从主菜单与战斗 HUD 打开，
 # 只是叠在当前屏幕上的 Control，不暂停会话（单人 sim 与远程会话照常 update）。
@@ -17,7 +22,6 @@ const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
@@ -30,9 +34,20 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const BACKGROUND := Color("17232f")
 const SOLO_TEAM_KEY := "creature_arena.solo_team"
 const SOLO_TEAM_PATH := "user://solo_team.json"
+# 单人中心（单人进度方提供；信号 start_stage(stage_id)、start_practice(team)、back_requested）
+const SOLO_HUB_PATH := "res://scripts/app/solo_hub_screen.gd"
+const SOLO_HUB_SIGNALS: Array[String] = ["start_stage", "start_practice", "back_requested"]
+# 单人进度服务（单人进度方提供；运行时 load，不 preload：并行开发期间该文件不可用时不影响本脚本编译）
+const PROGRESS_SERVICE_PATH := "res://scripts/progress/progress_service.gd"
 
-var bridge = null
-var api: Node = null
+# 以下可在加入场景树前注入（测试 / 集成）：
+var bridge = null            # web_bridge.gd 或替身
+var api = null               # room_api.gd（Node）或替身：create_room / join_room / resume_room / leave_room
+var socket_factory: Callable # () -> battle_socket.gd 实例；无效时 BattleSocket.new()
+var clock_unix: Callable     # () -> Unix 秒（UTC）；恢复票据到期判断，无效时用系统时间
+var solo_hub_path := SOLO_HUB_PATH
+var stage_session_factory: Callable  # (stage_id: String) -> 单人关卡会话（solo_session 接口）或 null；无效时用 SoloSession.setup_stage
+var progress = null          # progress_service.gd（懒加载，单人中心与关卡共用）；测试可注入
 var sprites = null
 var server_url := ""
 var protocol_version := 1
@@ -61,6 +76,8 @@ func _ready() -> void:
 		settings = SettingsStore.new(bridge)
 		settings.load_settings()
 	settings.apply_locale()
+	if not settings.changed.is_connected(_sync_settings_to_progress):
+		settings.changed.connect(_sync_settings_to_progress)
 	sfx = SfxPlayer.new()
 	sfx.name = "SfxPlayer"
 	sfx.set_volume(float(settings.sfx_volume))
@@ -71,20 +88,26 @@ func _ready() -> void:
 	sprites = SpriteLibrary.new()
 	# 开发用：有本地素材时预览无素材画面
 	sprites.force_placeholders = "--placeholders" in args
-	api = RoomApi.new()
-	api.name = "RoomApi"
-	api.base_url = server_url
-	api.protocol_version = protocol_version
-	add_child(api)
+	if api == null:
+		var room_api: Node = RoomApi.new()
+		room_api.name = "RoomApi"
+		room_api.base_url = server_url
+		room_api.protocol_version = protocol_version
+		add_child(room_api)
+		api = room_api
 	_route_startup(args)
 
 
 func _process(delta: float) -> void:
+	# 单人进度写者锁：在任何屏幕都轮询，保证另一页关闭后及时接手、租约及时续期
+	if progress != null and (progress as Object).has_method("poll"):
+		(progress as Object).call("poll", delta)
 	if session != null:
 		session.update(delta)
 
 
-func _route_startup(args: PackedStringArray) -> void:
+# 返回所走的路由："join" | "reconnect" | "resume" | "menu"（测试用）
+func _route_startup(args: PackedStringArray) -> String:
 	var token := ""
 	if bridge.is_web():
 		token = WebBridge.parse_join_token(bridge.get_pathname())
@@ -92,12 +115,21 @@ func _route_startup(args: PackedStringArray) -> void:
 		token = AppSettings.cmdline_value(args, "join")
 	if token != "":
 		_start_remote().start_join(token)
-		return
+		return "join"
 	var creds := AppSettings.load_credentials(bridge)
 	if not creds.is_empty():
-		_start_remote().start_resume(creds)
-		return
+		_start_remote().start_reconnect(creds)
+		return "reconnect"
+	var ticket := AppSettings.load_resume_ticket(bridge, _now_unix())
 	show_menu()
+	if not ticket.is_empty():
+		# 不自动恢复：由玩家在菜单点"回到房间"，避免新标签页顶掉正在对战的旧标签页
+		return "menu_resume"
+	return "menu"
+
+
+func _now_unix() -> float:
+	return float(clock_unix.call()) if clock_unix.is_valid() else AppSettings.unix_now()
 
 
 # ---------------------------------------------------------------- 屏幕
@@ -109,40 +141,166 @@ func show_menu() -> void:
 		bridge.replace_path("/")
 	var menu: Control = MenuScreen.new()
 	menu.name = "MenuScreen"
-	menu.solo_requested.connect(start_solo)
-	menu.team_requested.connect(show_team_picker)
-	menu.friend_requested.connect(func() -> void: _start_remote().start_create())
+	menu.solo_requested.connect(show_solo_hub)
+	menu.resume_requested.connect(resume_room_from_ticket)
+	menu.friend_requested.connect(show_mode_select)
 	menu.settings_requested.connect(open_settings)
 	menu.ui_sound.connect(_on_ui_sound)
 	_set_screen(menu)
+	menu.set_resume_available(not AppSettings.load_resume_ticket(bridge, _now_unix()).is_empty())
 
 
+# 立即练习（旧入口，也是单人中心缺失时的回退）：已保存队伍对战术 AI，结束回主菜单
 func start_solo() -> void:
+	_start_practice_with(_load_solo_team(BattleConfig.load_default()), show_menu)
+
+
+# ---------------------------------------------------------------- 单人中心
+
+# 单人中心：脚本存在且具备约定信号时实例化并接线，否则安全回退到立即练习。
+func show_solo_hub() -> void:
+	_end_session()
+	var hub := _make_solo_hub()
+	if hub == null:
+		start_solo()
+		return
+	hub.name = "SoloHubScreen"
+	if hub.has_method("setup"):
+		hub.call("setup", _get_progress(), bridge)
+	if hub.has_signal("settings_imported"):
+		hub.connect("settings_imported", _on_settings_imported)
+	hub.connect("start_stage", start_stage)
+	hub.connect("start_practice", start_practice)
+	hub.connect("back_requested", show_menu)
+	if hub.has_signal("ui_sound"):
+		hub.connect("ui_sound", _on_ui_sound)
+	if hub.has_signal("settings_requested"):
+		hub.connect("settings_requested", open_settings.bind(false))
+	_set_screen(hub)
+
+
+func _make_solo_hub() -> Control:
+	if solo_hub_path == "" or not ResourceLoader.exists(solo_hub_path):
+		return null
+	var res: Resource = load(solo_hub_path)
+	if not res is Script or not (res as Script).can_instantiate():
+		return null
+	var obj: Object = (res as Script).new()
+	if not obj is Control:
+		if obj is Node:
+			(obj as Node).free()
+		return null
+	var hub: Control = obj
+	for sig in SOLO_HUB_SIGNALS:
+		if not hub.has_signal(sig):
+			hub.free()
+			return null
+	# 单人中心需要进度服务（setup(progress, bridge)）：服务不可用时回退
+	if hub.has_method("setup") and _get_progress() == null:
+		hub.free()
+		return null
+	return hub
+
+
+# 进度服务：progress_service.gd 的 create_default(bridge) + load_progress()；不可用时返回 null
+func _get_progress():
+	if progress != null:
+		return progress
+	if not ResourceLoader.exists(PROGRESS_SERVICE_PATH):
+		return null
+	var res: Resource = load(PROGRESS_SERVICE_PATH)
+	if not res is Script or not (res as Script).can_instantiate():
+		return null
+	var svc: Variant = (res as Script).call("create_default", bridge)
+	if not svc is Object:
+		return null
+	if (svc as Object).has_method("load_progress"):
+		(svc as Object).call("load_progress")
+	progress = svc
+	_sync_settings_to_progress()
+	return progress
+
+
+# 设置变化同步进单人存档（存档 settings 字段）；进度服务尚未加载时跳过，加载后的首次写入会带上当前设置
+func _sync_settings_to_progress() -> void:
+	if progress != null and (progress as Object).has_method("update_settings"):
+		(progress as Object).call("update_settings", settings.to_dict())
+
+
+# 单人中心导入存档后带出的设置：不覆盖本机设置（音量 / 静音 / 语言属于这台设备，换设备导入不应改变）。
+# 存档仍保存 settings 字段以满足契约：把本机当前设置写回进度服务，使导入后的存档与本机一致。
+func _on_settings_imported(_d: Dictionary) -> void:
+	if settings == null:
+		return
+	_sync_settings_to_progress()
+
+
+# 单人中心的自由练习：指定队伍（3 只合法且不重复，否则用已保存队伍），结束回单人中心
+func start_practice(team: Array) -> void:
+	var cfg = BattleConfig.load_default()
+	var valid := _valid_team(cfg, team)
+	_start_practice_with(valid if not valid.is_empty() else _load_solo_team(cfg), show_solo_hub)
+
+
+# NPC 关卡：stage_session_factory（若注入）或 SoloSession.setup_stage(progress, stage_id) 构造关卡会话；
+# 都不可用时回退为自由练习。结束回单人中心。
+func start_stage(stage_id: String) -> void:
+	_end_session()
+	var stage_session = stage_session_factory.call(stage_id) if stage_session_factory.is_valid() else _default_stage_session(stage_id)
+	if stage_session == null:
+		start_practice([])
+		return
+	stage_session.ended.connect(show_solo_hub)
+	session = stage_session
+	# 约定：工厂返回尚未开局的会话，由这里 start()
+	if stage_session.has_method("start"):
+		stage_session.start()
+	_show_battle()
+
+
+func _default_stage_session(stage_id: String):
+	var svc = _get_progress()
+	if svc == null:
+		return null
+	var solo = SoloSession.new(BattleConfig.load_default())
+	if not solo.has_method("setup_stage"):
+		return null
+	solo.call("setup_stage", svc, stage_id)
+	return solo
+
+
+func _start_practice_with(team: Array, on_ended: Callable) -> void:
 	_end_session()
 	var cfg = BattleConfig.load_default()
-	var team := _load_solo_team(cfg)
 	var teams: Dictionary = cfg.section("teams")
 	teams["player"] = team
 	cfg.data["teams"] = teams
 	var solo = SoloSession.new(cfg)
-	solo.ended.connect(show_menu)
+	if solo.has_method("setup_practice"):
+		solo.call("setup_practice", team)
+	solo.ended.connect(on_ended)
 	session = solo
 	solo.start()
 	_show_battle()
 
 
-func show_team_picker() -> void:
-	_end_session()
-	var cfg = BattleConfig.load_default()
-	var picker: Control = TeamPickerScreen.new()
-	picker.name = "TeamPickerScreen"
-	picker.setup(sprites, _load_solo_team(cfg))
-	picker.team_confirmed.connect(func(team: Array) -> void:
-		_save_solo_team(team)
-		show_menu())
-	picker.back_requested.connect(show_menu)
-	picker.ui_sound.connect(_on_ui_sound)
-	_set_screen(picker)
+static func _valid_team(cfg, team: Array) -> Array:
+	var out: Array = []
+	for id in team:
+		var cid := str(id)
+		if cfg.creature(cid).is_empty() or out.has(cid):
+			return []
+		out.append(cid)
+	return out if out.size() == 3 else []
+
+
+# 菜单"回到房间"：用本机未过期的恢复票据换取原席位（票据已过期则回菜单）
+func resume_room_from_ticket() -> void:
+	var ticket := AppSettings.load_resume_ticket(bridge, _now_unix())
+	if ticket.is_empty():
+		show_menu()
+		return
+	_start_remote().start_resume_ticket(ticket)
 
 
 func _load_solo_team(cfg) -> Array:
@@ -151,7 +309,7 @@ func _load_solo_team(cfg) -> Array:
 		raw = str(bridge.local_get(SOLO_TEAM_KEY))
 	elif FileAccess.file_exists(SOLO_TEAM_PATH):
 		raw = FileAccess.get_file_as_string(SOLO_TEAM_PATH)
-	var parsed: Variant = JSON.parse_string(raw) if raw != "" else null
+	var parsed: Variant = AppSettings.parse_json_quiet(raw) if raw != "" else null
 	var candidate: Array = parsed if parsed is Array else cfg.section("teams").get("player", [])
 	var result: Array = []
 	for id in candidate:
@@ -164,19 +322,27 @@ func _load_solo_team(cfg) -> Array:
 	return result
 
 
-func _save_solo_team(team: Array) -> void:
-	var text := JSON.stringify(team)
-	if bridge != null and bridge.is_web():
-		bridge.local_set(SOLO_TEAM_KEY, text)
-	else:
-		var file := FileAccess.open(SOLO_TEAM_PATH, FileAccess.WRITE)
-		if file != null:
-			file.store_string(text)
+func show_mode_select() -> void:
+	_end_session()
+	var picker: Control = RoomScreen.new()
+	picker.name = "RoomScreen"
+	picker.setup(null, bridge)
+	picker.mode_chosen.connect(start_create)
+	picker.menu_requested.connect(show_menu)
+	picker.ui_sound.connect(_on_ui_sound)
+	_set_screen(picker)
+
+
+func start_create(mode: String) -> void:
+	_start_remote().start_create(mode)
 
 
 func _start_remote():
 	_end_session()
-	var remote = RemoteSession.new(api, BattleSocket.new(), bridge, server_url, protocol_version)
+	var sock = socket_factory.call() if socket_factory.is_valid() else BattleSocket.new()
+	var remote = RemoteSession.new(api, sock, bridge, server_url, protocol_version)
+	if clock_unix.is_valid():
+		remote.clock_unix = clock_unix
 	remote.phase_changed.connect(_on_remote_phase)
 	remote.ended.connect(show_menu)
 	session = remote
@@ -189,6 +355,7 @@ func _show_room() -> void:
 	room.name = "RoomScreen"
 	room.setup(session, bridge)
 	room.menu_requested.connect(show_menu)
+	room.recreate_requested.connect(func(_mode: String) -> void: show_mode_select())
 	room.ui_sound.connect(_on_ui_sound)
 	_set_screen(room)
 

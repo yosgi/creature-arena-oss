@@ -6,7 +6,10 @@ const V2_KEY := "__v2"
 
 
 static func encode(value: Variant) -> Variant:
-	match typeof(value):
+	var t := typeof(value)
+	if t <= TYPE_STRING:   # nil / bool / int / float / String 原样返回（最常见，先判断）
+		return value
+	match t:
 		TYPE_VECTOR2, TYPE_VECTOR2I:
 			var v: Vector2 = Vector2(value)
 			return {V2_KEY: [v.x, v.y]}
@@ -14,13 +17,24 @@ static func encode(value: Variant) -> Variant:
 			var out := {}
 			var d: Dictionary = value
 			for k in d:
-				out[str(k)] = encode(d[k])
+				var item: Variant = d[k]
+				# 基础类型就地写入，避免每个字段一次递归调用（快照编码的主要开销）
+				var key: Variant = k if typeof(k) == TYPE_STRING else str(k)
+				out[key] = item if typeof(item) <= TYPE_STRING else encode(item)
 			return out
-		TYPE_ARRAY, TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_VECTOR2_ARRAY:
+		TYPE_ARRAY:
+			var src: Array = value
 			var arr: Array = []
-			for item in value:
-				arr.append(encode(item))
+			arr.resize(src.size())
+			for i in src.size():
+				var item: Variant = src[i]
+				arr[i] = item if typeof(item) <= TYPE_STRING else encode(item)
 			return arr
+		TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_VECTOR2_ARRAY:
+			var arr2: Array = []
+			for item in value:
+				arr2.append(encode(item))
+			return arr2
 		TYPE_STRING_NAME:
 			return String(value)
 		_:

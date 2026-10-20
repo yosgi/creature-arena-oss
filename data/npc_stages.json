@@ -1,0 +1,318 @@
+{
+	"schema_version": 1,
+	"starter_families": [
+		"pikachu",
+		"squirtle",
+		"bulbasaur"
+	],
+	"stages": [
+		{
+			"id": "stage_01",
+			"name_key": "progress.stage.stage_01.name",
+			"npc_name_key": "progress.npc.bug_catcher",
+			"team": [
+				"caterpie",
+				"weedle",
+				"venonat"
+			],
+			"power": 1,
+			"tactics_profile": "default",
+			"requires": [],
+			"first_clear_reward": {
+				"unlock": [
+					"caterpie",
+					"weedle",
+					"venonat"
+				]
+			},
+			"tactics_enabled": false
+		},
+		{
+			"id": "stage_02",
+			"name_key": "progress.stage.stage_02.name",
+			"npc_name_key": "progress.npc.youngster",
+			"team": [
+				"rattata",
+				"spearow",
+				"pidgey"
+			],
+			"power": 2,
+			"tactics_profile": "default",
+			"requires": [
+				"stage_01"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"rattata",
+					"spearow",
+					"pidgey"
+				]
+			}
+		},
+		{
+			"id": "stage_03",
+			"name_key": "progress.stage.stage_03.name",
+			"npc_name_key": "progress.npc.lass",
+			"team": [
+				"jigglypuff",
+				"clefairy",
+				"meowth"
+			],
+			"power": 2,
+			"tactics_profile": "defensive",
+			"requires": [
+				"stage_02"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"jigglypuff",
+					"clefairy",
+					"meowth"
+				]
+			}
+		},
+		{
+			"id": "stage_04",
+			"name_key": "progress.stage.stage_04.name",
+			"npc_name_key": "progress.npc.swimmer",
+			"team": [
+				"tentacool",
+				"psyduck",
+				"poliwag"
+			],
+			"power": 3,
+			"tactics_profile": "default",
+			"requires": [
+				"stage_03"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"tentacool",
+					"psyduck",
+					"poliwag"
+				]
+			}
+		},
+		{
+			"id": "stage_05",
+			"name_key": "progress.stage.stage_05.name",
+			"npc_name_key": "progress.npc.picnicker",
+			"team": [
+				"oddish",
+				"bellsprout",
+				"paras"
+			],
+			"power": 3,
+			"tactics_profile": "defensive",
+			"requires": [
+				"stage_03"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"oddish",
+					"bellsprout",
+					"paras"
+				]
+			}
+		},
+		{
+			"id": "stage_06",
+			"name_key": "progress.stage.stage_06.name",
+			"npc_name_key": "progress.npc.biker",
+			"team": [
+				"zubat",
+				"ekans",
+				"grimer"
+			],
+			"power": 4,
+			"tactics_profile": "aggressive",
+			"requires": [
+				"stage_04"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"zubat",
+					"ekans",
+					"grimer"
+				]
+			}
+		},
+		{
+			"id": "stage_07",
+			"name_key": "progress.stage.stage_07.name",
+			"npc_name_key": "progress.npc.psychic",
+			"team": [
+				"abra",
+				"drowzee",
+				"slowpoke"
+			],
+			"power": 4,
+			"tactics_profile": "evolver",
+			"requires": [
+				"stage_05"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"abra",
+					"drowzee",
+					"slowpoke"
+				]
+			}
+		},
+		{
+			"id": "stage_08",
+			"name_key": "progress.stage.stage_08.name",
+			"npc_name_key": "progress.npc.engineer",
+			"team": [
+				"magnemite",
+				"voltorb",
+				"pikachu"
+			],
+			"power": 5,
+			"tactics_profile": "aggressive",
+			"requires": [
+				"stage_06"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"magnemite",
+					"voltorb"
+				]
+			}
+		},
+		{
+			"id": "stage_09",
+			"name_key": "progress.stage.stage_09.name",
+			"npc_name_key": "progress.npc.hiker",
+			"team": [
+				"diglett",
+				"geodude",
+				"onix"
+			],
+			"power": 5,
+			"tactics_profile": "defensive",
+			"requires": [
+				"stage_07"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"diglett",
+					"geodude",
+					"onix"
+				]
+			}
+		},
+		{
+			"id": "stage_10",
+			"name_key": "progress.stage.stage_10.name",
+			"npc_name_key": "progress.npc.ranger",
+			"team": [
+				"nidoran-f",
+				"nidoran-m",
+				"sandshrew"
+			],
+			"power": 6,
+			"tactics_profile": "evolver",
+			"requires": [
+				"stage_08",
+				"stage_09"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"nidoran-f",
+					"nidoran-m",
+					"sandshrew"
+				]
+			}
+		},
+		{
+			"id": "stage_11",
+			"name_key": "progress.stage.stage_11.name",
+			"npc_name_key": "progress.npc.black_belt",
+			"team": [
+				"mankey",
+				"machop",
+				"farfetchd"
+			],
+			"power": 7,
+			"tactics_profile": "aggressive",
+			"requires": [
+				"stage_10"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"mankey",
+					"machop",
+					"farfetchd"
+				]
+			}
+		},
+		{
+			"id": "stage_12",
+			"name_key": "progress.stage.stage_12.name",
+			"npc_name_key": "progress.npc.fire_breather",
+			"team": [
+				"growlithe",
+				"ponyta",
+				"vulpix"
+			],
+			"power": 7,
+			"tactics_profile": "aggressive",
+			"requires": [
+				"stage_10"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"growlithe",
+					"ponyta",
+					"vulpix"
+				]
+			}
+		},
+		{
+			"id": "stage_13",
+			"name_key": "progress.stage.stage_13.name",
+			"npc_name_key": "progress.npc.sailor",
+			"team": [
+				"seel",
+				"shellder",
+				"krabby"
+			],
+			"power": 8,
+			"tactics_profile": "evolver",
+			"requires": [
+				"stage_11",
+				"stage_12"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"seel",
+					"shellder",
+					"krabby"
+				]
+			}
+		},
+		{
+			"id": "stage_14",
+			"name_key": "progress.stage.stage_14.name",
+			"npc_name_key": "progress.npc.rival",
+			"team": [
+				"charmander",
+				"gastly",
+				"doduo"
+			],
+			"power": 9,
+			"tactics_profile": "aggressive",
+			"requires": [
+				"stage_13"
+			],
+			"first_clear_reward": {
+				"unlock": [
+					"charmander",
+					"gastly",
+					"doduo"
+				]
+			}
+		}
+	]
+}

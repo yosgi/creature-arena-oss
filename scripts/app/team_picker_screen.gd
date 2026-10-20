@@ -1,42 +1,61 @@
 extends Control
 
-# 单人练习队伍预览：前 100 图鉴中的 44 条初始进化线可选，正式解锁规则由单人进度系统接入。
+# 三人编队：列出前 100 图鉴中 44 条进化线的阶段 1 形态；只有已解锁进化线可选，未解锁的显示锁定与解锁关卡。
+# - setup(icons_or_sprites, team, progress = null)：progress 为 progress_service.gd 时按存档解锁状态限制；
+#   为 null 时是旧版选队预览（全部可选，兼容尚未接入单人中心的 app_main）。
+# - 先点队伍位置，再点宝可梦；已在队中的会与当前位置交换。确认后发 team_confirmed(team)（由单人中心写入存档）。
+# 头像按需加载（form_icons.gd），只取每个形态第一帧。
+
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const FormIcons := preload("res://scripts/progress/form_icons.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
 signal team_confirmed(team: Array)
 signal back_requested()
 signal ui_sound(ui_id: String)
 
-var entries: Array = []
+var entries: Array = []                  # 阶段 1 形态字典（44 个）
 var selected: Array[String] = ["pikachu", "squirtle", "bulbasaur"]
 var slot_index := 0
-var sprites = null
+var progress = null
+var content = null
+var icons = null
 var title_label: Label
 var hint_label: Label
+var status_label: Label
 var slot_buttons: Array[Button] = []
-var entry_buttons: Dictionary = {}
+var entry_buttons: Dictionary = {}       # family id -> Button
 var save_button: Button
 var back_button: Button
 
-func setup(p_sprites, team: Array) -> void:
-	sprites = p_sprites
-	var text := FileAccess.get_file_as_string("res://data/roster_001_100.json")
-	var parsed: Variant = JSON.parse_string(text)
-	if parsed is Dictionary:
-		for raw in (parsed as Dictionary).get("forms", []):
-			if raw is Dictionary and int((raw as Dictionary).get("stage", 0)) == 1:
-				entries.append(raw)
-	if team.size() == 3:
+
+# p_icons：form_icons.gd（推荐）；传入其他对象（如旧调用方的 SpriteLibrary）时自建 form_icons
+func setup(p_icons, team: Array, p_progress = null) -> void:
+	icons = p_icons if p_icons != null and p_icons.has_method("request") else FormIcons.new()
+	progress = p_progress
+	content = progress.content if progress != null else ContentIndex.load_default()
+	for f in content.forms:
+		if int((f as Dictionary).get("stage", 0)) == 1:
+			entries.append(f)
+	var initial: Array = team if team.size() == 3 else (progress.get_team() if progress != null else [])
+	if initial.size() == 3:
 		selected.clear()
-		for id in team:
+		for id in initial:
 			selected.append(str(id))
+
+
+func is_selectable(family_id: String) -> bool:
+	return progress == null or progress.is_family_unlocked(family_id)
+
 
 func _enter_tree() -> void:
 	Loc.subscribe(_on_locale_changed)
 
+
 func _exit_tree() -> void:
 	Loc.unsubscribe(_on_locale_changed)
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -52,17 +71,24 @@ func _ready() -> void:
 	for side in ["margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 18)
 	add_child(margin)
-	var col := UiStyle.make_vbox(14)
+	var col := UiStyle.make_vbox(12)
 	margin.add_child(col)
 	title_label = UiStyle.make_label("", 44)
 	col.add_child(title_label)
-	hint_label = UiStyle.make_label("", 25, UiStyle.MUTED)
+	hint_label = UiStyle.make_label("", 24, UiStyle.MUTED)
 	col.add_child(hint_label)
 	var slots := UiStyle.make_hbox(8)
 	col.add_child(slots)
 	for i in 3:
-		var slot := UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 26, 106)
+		var slot := UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 24, 128)
+		slot.name = "Slot%d" % i
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.custom_minimum_size.x = 100
+		slot.expand_icon = true
+		slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		slot.add_theme_constant_override("icon_max_width", 56)
+		slot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		slot.pressed.connect(_choose_slot.bind(i))
 		slots.add_child(slot)
 		slot_buttons.append(slot)
@@ -78,36 +104,59 @@ func _ready() -> void:
 	scroll.add_child(grid)
 	for form in entries:
 		var f: Dictionary = form
-		var id: String = str(f["id"])
-		var button := UiStyle.make_button("", UiStyle.LINK_ACCENT, 25, 104)
+		var id: String = str(f["family_id"])
+		var button := UiStyle.make_button("", UiStyle.LINK_ACCENT, 24, 104)
+		button.name = "Pick_" + id
 		button.custom_minimum_size.x = 300
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 64)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		# 未解锁：头像显示为剪影（不剧透未遇见的形态，也更明确是锁定状态）
+		button.add_theme_color_override("icon_disabled_color", Color(0.05, 0.07, 0.1, 0.9))
 		button.pressed.connect(_select_species.bind(id))
-		if sprites != null:
-			var sset = sprites.get_sprite_set(str(f["sprite_dir"]), Color.WHITE)
-			if not sset.is_placeholder:
-				button.icon = sset.get_anim("idle").get_frame(0, 0.0, true)
-				button.expand_icon = true
+		icons.request(button, str(f.get("sprite_dir", "")))
 		grid.add_child(button)
 		entry_buttons[id] = button
-	save_button = UiStyle.make_button("", UiStyle.GREEN, 32, 92)
-	save_button.pressed.connect(func() -> void:
-		ui_sound.emit("ui_click")
-		team_confirmed.emit(selected.duplicate()))
-	col.add_child(save_button)
-	back_button = UiStyle.make_button("", UiStyle.DIM, 30, 80)
+	status_label = UiStyle.make_label("", 24, UiStyle.RED)
+	status_label.name = "Status"
+	col.add_child(status_label)
+	var row := UiStyle.make_hbox(10)
+	col.add_child(row)
+	back_button = UiStyle.make_button("", UiStyle.DIM, 30, 92)
+	back_button.name = "Back"
+	back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		back_requested.emit())
-	col.add_child(back_button)
+	row.add_child(back_button)
+	save_button = UiStyle.make_button("", UiStyle.GREEN, 30, 92)
+	save_button.name = "Save"
+	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		team_confirmed.emit(selected.duplicate()))
+	row.add_child(save_button)
 	refresh_texts()
+
+
+func _process(_delta: float) -> void:
+	if icons != null and icons.pending() > 0:
+		icons.pump()
+
 
 func _choose_slot(index: int) -> void:
 	slot_index = index
 	ui_sound.emit("ui_click")
 	refresh_texts()
 
+
+# 未解锁的进化线不能入队（按钮已禁用；这里再挡一次，防止测试 / 键盘绕过）
 func _select_species(id: String) -> void:
+	if not is_selectable(id):
+		ui_sound.emit("card_reject")
+		return
 	var old_index := selected.find(id)
 	if old_index >= 0 and old_index != slot_index:
 		var previous: String = selected[slot_index]
@@ -116,29 +165,46 @@ func _select_species(id: String) -> void:
 	ui_sound.emit("ui_click")
 	refresh_texts()
 
+
+func set_status(text: String) -> void:
+	if status_label != null:
+		status_label.text = text
+
+
 func _name(id: String) -> String:
-	for raw in entries:
-		var f: Dictionary = raw
-		if str(f["id"]) == id:
-			return str(f["name_zh"] if Loc.get_locale() == "zh_CN" else f["name_en"])
-	return id
+	return content.family_name(id)
+
 
 func refresh_texts() -> void:
 	if title_label == null:
 		return
-	title_label.text = Loc.t("team.title")
-	hint_label.text = Loc.t("team.hint")
+	title_label.text = Loc.t("progress.team.title")
+	hint_label.text = Loc.t("progress.team.hint" if progress != null else "progress.team.hint_preview")
 	for i in 3:
-		slot_buttons[i].text = Loc.t("team.slot", {"number": i + 1, "name": _name(selected[i])})
-		slot_buttons[i].modulate = Color.WHITE if i == slot_index else Color(0.7, 0.7, 0.7)
+		var slot := slot_buttons[i]
+		slot.text = Loc.t("progress.team.slot", {"number": i + 1, "name": _name(selected[i])})
+		slot.modulate = Color.WHITE if i == slot_index else Color(0.7, 0.7, 0.7)
+		var sf: Dictionary = content.form(content.stage1_form(selected[i]))
+		slot.icon = icons.icon_for_dir(str(sf.get("sprite_dir", "")))
 	for raw in entries:
 		var f: Dictionary = raw
-		var id: String = str(f["id"])
+		var id: String = str(f["family_id"])
 		var button: Button = entry_buttons[id]
-		button.text = "#%03d %s" % [int(f["dex"]), _name(id)]
-		button.modulate = UiStyle.PLAYER_ACCENT if selected.has(id) else Color.WHITE
-	save_button.text = Loc.t("team.save")
-	back_button.text = Loc.t("team.back")
+		var dex := "%03d" % int(f["dex"])
+		if is_selectable(id):
+			button.disabled = false
+			button.text = Loc.t("progress.team.entry", {"dex": dex, "name": _name(id)})
+			button.modulate = UiStyle.PLAYER_ACCENT if selected.has(id) else Color.WHITE
+		else:
+			button.disabled = true
+			var source: String = str(content.reward_source.get(id, ""))
+			# 未遇见过的进化线不剧透名字（头像在禁用状态下显示为剪影）
+			var shown: String = progress.family_display_name(id) if progress != null else _name(id)
+			button.text = Loc.t("progress.team.entry_locked", {"dex": dex, "name": shown, "npc": content.npc_name(source) if source != "" else ""})
+			button.modulate = Color(1, 1, 1, 0.75)
+	save_button.text = Loc.t("progress.team.save")
+	back_button.text = Loc.t("progress.back")
+
 
 func _on_locale_changed(_locale: String) -> void:
 	refresh_texts()

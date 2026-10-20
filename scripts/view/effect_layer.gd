@@ -15,6 +15,8 @@ enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHAR
 
 var arena_rect := Rect2(0, 0, 480, 576)
 var pixel := false
+# 特效密度（0.3–1.0）：2v2 / 同屏单位多时由画面层降低，粒子数量与同时存在的特效上限按比例减少（低端手机帧率）
+var density := 1.0
 
 var _effects: Array[Dictionary] = []
 var _tex_cache: Dictionary = {}       # path -> Texture2D 或 null（缺失）
@@ -87,7 +89,8 @@ func get_particle_texture(path: String) -> Texture2D:
 
 
 func _push(e: Dictionary) -> void:
-	if _effects.size() >= MAX_EFFECTS:
+	var cap: int = maxi(16, roundi(float(MAX_EFFECTS) * clampf(density, 0.3, 1.0)))
+	while _effects.size() >= cap:
 		_effects.remove_at(0)
 	_effects.append(e)
 	queue_redraw()
@@ -109,7 +112,7 @@ func spawn_ring(pos: Vector2, r0: float, r1: float, color: Color, width: float =
 
 
 func spawn_sparks(pos: Vector2, color: Color, count: int, reach: float, life: float = 0.3) -> void:
-	_push({"kind": Kind.SPARKS, "pos": pos, "color": color, "n": count, "reach": reach, "life": life, "t": 0.0, "seed": randi() % 997})
+	_push({"kind": Kind.SPARKS, "pos": pos, "color": color, "n": _scaled(count), "reach": reach, "life": life, "t": 0.0, "seed": randi() % 997})
 
 
 # 出入场光柱
@@ -147,7 +150,7 @@ func spawn_field_wave(origin: Vector2, color: Color, life: float = 0.9) -> void:
 
 # 木桶碎片：木板块向外上抛、受重力下落、旋转淡出
 func spawn_debris(pos: Vector2, color: Color, count: int = 10, life: float = 0.75) -> void:
-	_push({"kind": Kind.DEBRIS, "pos": pos, "color": color, "n": count, "life": life, "t": 0.0, "seed": randi() % 997})
+	_push({"kind": Kind.DEBRIS, "pos": pos, "color": color, "n": _scaled(count), "life": life, "t": 0.0, "seed": randi() % 997})
 
 
 # 进化：数道光柱自脚下升起 + 上升光点
@@ -162,7 +165,7 @@ func spawn_streak(from: Vector2, to: Vector2, color: Color, life: float = 0.45) 
 
 # 治疗：绿色十字在目标周围上升淡出
 func spawn_plus(pos: Vector2, color: Color, count: int = 6, life: float = 0.9) -> void:
-	_push({"kind": Kind.PLUS, "pos": pos, "color": color, "n": count, "life": life, "t": 0.0, "seed": randi() % 997})
+	_push({"kind": Kind.PLUS, "pos": pos, "color": color, "n": _scaled(count), "life": life, "t": 0.0, "seed": randi() % 997})
 
 
 # 护盾罩：六边形罩展开后保持并淡出
@@ -174,6 +177,13 @@ func spawn_dome(pos: Vector2, radius: float, color: Color, life: float = 0.8) ->
 func spawn_fan(pos: Vector2, dir: Vector2, spread_rad: float, count: int, length: float, color: Color, life: float = 0.4) -> void:
 	_push({"kind": Kind.FAN, "pos": pos, "dir": dir.normalized() if dir.length_squared() > 0.0001 else Vector2.UP, "spread": spread_rad,
 		"n": maxi(1, count), "length": length, "color": color, "life": life, "t": 0.0})
+
+
+# 按密度缩减的粒子数（至少 2，保留可见反馈）
+func _scaled(count: int) -> int:
+	if density >= 0.999:
+		return count
+	return maxi(2, roundi(float(count) * clampf(density, 0.3, 1.0)))
 
 
 func has_kind(kind: int) -> bool:

@@ -9,7 +9,7 @@ const DEFAULT_PATH := "res://data/server_config.json"
 
 # 文件缺失或缺键时的兜底值，与 data/server_config.json 一致
 const DEFAULTS := {
-	"protocol_version": 2,
+	"protocol_version": 3,
 	"http_port": 8080,
 	"ws_port": 8081,
 	"web_root": "build/web",
@@ -33,6 +33,13 @@ const DEFAULTS := {
 	"ws_idle_timeout": 30.0,
 	"trusted_client_ip_header": "",
 	"trusted_proxies": "",
+	"resume_ticket_ttl": 900.0,
+	"room_weight_2v2": 3,
+	"drain_result_linger": 30.0,
+	"drain_max_seconds": 2700.0,
+	"deploy_signers_path": "tools/ci/deploy_signers",
+	"ssh_keygen_path": "ssh-keygen",
+	"max_admin_requests_per_ip_per_minute": 10,
 }
 
 

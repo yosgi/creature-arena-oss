@@ -634,11 +634,99 @@
       "bulbasaur"
     ]
   },
+  "room_rosters": {
+    "1v1": {
+      "player": [
+        "pikachu",
+        "squirtle",
+        "bulbasaur"
+      ],
+      "opponent": [
+        "charmander",
+        "squirtle",
+        "bulbasaur"
+      ]
+    },
+    "2v2": {
+      "a1": [
+        "pikachu",
+        "squirtle",
+        "bulbasaur"
+      ],
+      "a2": [
+        "charmander",
+        "geodude",
+        "abra"
+      ],
+      "b1": [
+        "charmander",
+        "squirtle",
+        "bulbasaur"
+      ],
+      "b2": [
+        "pikachu",
+        "geodude",
+        "abra"
+      ]
+    }
+  },
   "tactics": {
     "opponent_enabled": true,
     "decision_interval": 0.5,
     "swap_hp_threshold": 0.35,
     "shield_hp_threshold": 0.5
+  },
+  "tactics_profiles": {
+    "default": {
+      "description": "Baseline AI: values come from tactics + built-in defaults",
+      "priority": [
+        "evolve",
+        "partner",
+        "signature"
+      ]
+    },
+    "aggressive": {
+      "description": "Spends balls on partners and signatures early, swaps and shields late",
+      "decision_interval": 0.4,
+      "swap_hp_threshold": 0.25,
+      "shield_hp_threshold": 0.3,
+      "evolve_min_hp": 0.25,
+      "engaged_range": 380,
+      "partner_defensive_hp": 0.3,
+      "manual_multi_hits": 1,
+      "priority": [
+        "signature",
+        "partner",
+        "evolve"
+      ]
+    },
+    "defensive": {
+      "description": "Keeps a ball for shields, swaps early, prefers tank/support partners",
+      "decision_interval": 0.5,
+      "swap_hp_threshold": 0.5,
+      "shield_hp_threshold": 0.7,
+      "evolve_min_hp": 0.5,
+      "engaged_range": 280,
+      "partner_defensive_hp": 0.75,
+      "pokeball_reserve": 1,
+      "priority": [
+        "partner",
+        "evolve",
+        "signature"
+      ]
+    },
+    "evolver": {
+      "description": "Evolves first, rotates unevolved reserves in to use evolve cards",
+      "evolve_min_hp": 0.15,
+      "evolve_swap_cards": 1,
+      "evolve_swap_min_hp": 0.4,
+      "matchup_swap": false,
+      "priority": [
+        "evolve",
+        "signature",
+        "partner"
+      ]
+    }
   },
   "arena": {
     "size": [
@@ -653,6 +741,24 @@
       ],
       "opponent": [
         240,
+        106
+      ]
+    },
+    "spawns_2v2": {
+      "a1": [
+        150,
+        470
+      ],
+      "a2": [
+        330,
+        470
+      ],
+      "b1": [
+        330,
+        106
+      ],
+      "b2": [
+        150,
         106
       ]
     },

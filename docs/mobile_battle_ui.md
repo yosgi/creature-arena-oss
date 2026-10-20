@@ -1,6 +1,50 @@
-# 手机战斗界面（v3：伙伴、进化、木桶、中英文与音效信号）
+# 手机战斗界面（v4：看得懂的卡牌、2v2 战场可读性；v3：伙伴、进化、木桶、中英文与音效信号）
 
-更新：2026-10-19。本文记录 v3 战斗表现层（`scripts/view/*` 画面 + `scripts/ui/battle_hud.gd` HUD），对应 [战斗系统接口约定](battle_contract.md) 顶部 v3 节与仍有效的 v2 约定、[v3 战斗设计](combat_v3_design.md)、[本地化与音效设计](localization_audio_design.md)。保留 v2 的纵向结构（顶部双方状态、中央完整战场、底部操作区）与拖拽出牌；删除场地牌与固定障碍物，加入伙伴、进化、木桶、状态、自动绝招与中英文。宝可梦仍由 AI 自主移动与攻击，玩家只通过手牌干预。
+更新：2026-10-20。本文记录战斗表现层（`scripts/view/*` 画面 + `scripts/ui/battle_hud.gd` HUD + 共用的 `scripts/ui/battle_text.gd`、`scripts/ui/team_view.gd`），对应 [单人进度与 2v2 交接](progression_2v2_handoff.md) 的"P0：玩家必须看懂牌"与"P1：四人手机战场可读性"、[接口约定 v4](progression_2v2_contract.md) 第 1 节、[战斗系统接口约定](battle_contract.md) 顶部 v3 节与仍有效的 v2 约定、[本地化与音效设计](localization_audio_design.md)。v4 增量见下方"v4：卡牌 P0"与"v4：2v2"两节，与 v3 描述冲突处以 v4 为准；1v1 的布局、颜色与交互保持 v3 不变（卡面内容按 P0 重排）。宝可梦仍由 AI 自主移动与攻击，玩家只通过手牌干预。
+
+## v4：卡牌 P0（不查文档也能看懂）
+
+卡面（普通卡基准 120×180；360×640 手机上约 60×90 物理像素，全部文字 ≥ 10 物理像素、两种语言都不截断）：
+
+| 行 | 内容 |
+| --- | --- |
+| 1 | 左：费用（精灵球小图标，放不下时"球 ×N"）；右：类型图标（换人双箭头 / 护盾 / 伙伴双头像 / 进化上箭头 + 星） |
+| 2 | 短名称 `battle.card.short.<def_id>`（换人 / 护盾 / 伙伴 / 进化；Swap / Shield / Partner / Evolve），不用 SWAP 等配置大写标签 |
+| 3 | 一句效果 `battle.card.effect.*`（最多两行，按配置数值填参：受伤 -40% 持续 2 秒、后备助战 8 秒……） |
+| 4 | 目标预览：换人 / 伙伴 = 当前可选后备的头像（最多 2 个，**卡面不预写单一目标**）；进化 = 当前主战头像 → 下一形态头像（阶段精灵）；护盾 = 主战头像。不可打时整行换成橙色简写原因（球不足 / 无后备 / 已满级 / 冷却 n 秒……） |
+
+绝招卡（164 宽）：所属宝可梦名 + 费用、蓄力 / 自动倒计时环、招式名、一句效果（范围伤害 / 直线伤害）、READY / n 秒后自动 / 原因。头像取精灵库 idle 朝下第一帧的中心区域（`ArenaView.sprites`；未接画面层时画配置的占位色圆点）。
+
+目标来源：核心契约 `sim.card_targets(side, card_id)`（`{unit_id, creature_id, stage, ok, reason, next_stage?, move_id?}`；swap / partner 列出全部非主战队员，倒地为 `fainted`）。sim 没有该方法时按 v3 规则自行列出。`fainted` 与契约中会让目标"不可落"的原因一样处理。
+
+轻点卡牌：详情气泡（标题 = 名称 · 消耗 n 球）。换人"可换上：A、B"，伙伴写助战 / 休息秒数与"可召唤：…"，进化"皮卡丘 → 雷丘（阶段 2/2）：属性提升……"（已满级则写"已是最终阶段"），绝招写所属宝可梦、形状、射程、蓄势与自动释放时机。
+
+拖动时写出目标名字（反馈行 + 战场瞄准标签 + 目标条）：
+
+| 牌 | 悬停在合法目标 | 目标条 |
+| --- | --- | --- |
+| swap | "换上：<名字>"（两个后备时随手指所在头像切换） | 每个后备一张头像卡（头像 + 名字 + 星标 + HP）；助战中的伙伴灰显"助战中"；没有后备时目标条位置显示"没有可换上的后备"，卡面写"无后备" |
+| partner | "召唤：<名字>" | 全部非主战队员：可召唤 / 冷却 n 秒 / 助战中 / 已倒下 / 已有伙伴 |
+| evolve | "皮卡丘 → 雷丘" | 单张加宽头像卡：标签"当前 → 下一形态"，头像行 当前 → 下一形态 + "阶段 1 > 2"；满级"已满级"不可落 |
+| shield | "护盾：<名字>" | 主战 |
+| signature | "<所属宝可梦>：<招式>，松手释放"（未进入战场时"……，在战场上瞄准"） | 无（战场任意点） |
+
+临时原因（球不足等）仍可松手："换上：X（球不足，仍可尝试）"。不可落目标写原因："不可用：冷却 8 秒""不可用：只能对自己的宝可梦出牌"。
+
+**"→" 字形**：当前字体子集（`assets/fonts/NotoSansSC-Subset.otf`）没有 U+2192。文案照常写"→"；`BattleText.shown / draw_text` 在字体缺该字形时用等宽全角空格排版、在占位处画矢量箭头（HUD 与画面层的单行、两行文字和标签都走这条路径）。主 Agent 重建字体子集并重新导入后自动改用字形。
+
+## v4：2v2
+
+- **席位 / 队伍**：HUD 与画面接受任意 `viewer_side`（1v1 的 player / opponent，2v2 的 a1 / a2 / b1 / b2）。队伍、队友、敌方席位取 `sim.team_of / teammates / enemy_sides / sides / mode`（`team_view.gd`，旧 sim 按席位名推断）。观察者在 B 队时画面旋转 180°（`set_viewer_side` 可先于 `setup` 调用，`setup` 时按 `sim.team_of` 校正），本队两名玩家永远在下方。
+- **关系配色（team_view.gd，HUD 与画面共用）**：本人青 `4fc3f7`、队友紫 `b48cff`、敌队红 `ff6b5e`；伙伴：本队薄荷绿（外圈仍用本人 / 队友色）、敌队橙。用于单位底圈、HP 条阵营标记、绝招预警（本人青 / 队友紫 / 敌队红黄 + 旋转虚线与行进箭头）、头顶标签、紧凑状态卡竖条与头像描边、玩家标签。1v1 只出现本人 / 敌队两色，与 v3 一致。
+- **顶部（高度不变，基准 206）**：4 张紧凑状态卡（基准 333×68，两行两列）：左列 我方 / 队友，右列 对手 1 / 对手 2（`enemy_sides` 顺序）。每张：关系色竖条；当前主战头像（关系色描边，倒下变暗）+ 压在头像下沿的玩家标签（我方 / 队友 / 对手1、对手2；YOU / ALLY / FOE1、FOE2）；主战名 + 阶段星；右上 3 枚队员圆点（在场 / 助战 / 后备冷却 / 倒地，同 v3）；HP 条（条内 `HP x / y`）；他人卡右侧精灵球数。计时器移到信息带中央，信息带一行：左场地 + 剩余秒数，右场地说明。对手绝招 / 伙伴 / 进化 / 自动绝招使对应敌方卡闪红框。`get_status_card_rect("you"|"mate"|"foe1"|"foe2")`、`get_player_card_rect(side)`。
+- **只对自己的宝可梦出牌**：队友单位可见但不是落点。拖到队友在场主战 / 伙伴附近或队友状态卡 → 不出牌、抖动、`card_reject`，反馈行"不可用：只能对自己的宝可梦出牌"；战场上该单位画红色目标框并在头顶写原因（`set_aim_preview({kind: "blocked", unit_id, valid: false, reason_text})`）。目标条只列自己的队员；每队同时一只伙伴（队友已有伙伴时自己的伙伴牌全部"已有伙伴"）。
+- **事件文案**：队友的伙伴 / 进化 / 绝招预警与命中 / 自动绝招 / 倒地 / 换人 / 木桶 / 场地使用 `battle.feed.mate_*`（友方色、普通优先级，不当作警报）；敌队沿用 rival 文案与警报。
+- **战场标签避让**：头顶 / 脚下标签每帧先收集（瞄准 > 敌队绝招预警 > 本人 / 队友预警 > 本人自动倒计时 > 他人自动倒计时 > 木桶倒计时 > 玩家标签），按优先级放置：原位 → 上 / 下错开一格，仍放不下时换简短版本（只留秒数），木桶倒计时与脚下玩家标签可省略；2v2 中他人的自动绝招倒计时直接只显示秒数。所有标签夹在战场矩形内。2v2 飘字遇到已放置的标签向上错开。`ArenaView.get_overlay_labels()` 返回最近一帧的标签矩形（测试保证互不重叠）。
+- **玩家标签**：2v2 每名玩家的在场主战脚下有与状态卡一致的小标签（我方 / 队友 / 对手 n），拥挤时省略。
+- **特效密度**：2v2 或同屏 ≥ 5 个单位时 `EffectLayer.density = 0.6`（火花 / 碎片 / 十字粒子数量与同时存在的特效上限按比例减少，飘字上限约减半）；`ArenaView.set_effect_density(d)` 可固定（低端机），`d <= 0` 恢复自动。
+- **结算**：按 `battle_ended.winner_team`（2v2 的 `winner` 本身就是队伍）与观察者队伍判断胜 / 负 / 平；2v2 多一行"我方队伍获胜（剩余 a : b）"（双方存活宝可梦数，`get_result_team_text()`）；双人模式投票后按钮显示"等待其他玩家"。1v1 没有 winner_team 时仍按席位判断。
+- **mock**：`tests/view_mock_sim.gd`（及 `ui_mock_sim.gd`）构造第 4 个参数 `match`（空 = 1v1；`default_match_2v2()` = a1 / a2 在下方、b1 / b2 在上方），提供 `mode / sides / team_of / teammates / enemy_sides / team_sides / partner_of_team / card_targets / winner_team`，同队技能 / 投射物 / 绝招不伤队友，2v2 演示脚本两队各召唤伙伴并同时出现敌我预警。
 
 ## 布局（基准画布 720×1280 竖屏，随窗口等比缩放）
 
@@ -112,9 +156,13 @@ HUD 与画面都接收 `viewer_side`。`opponent`（双人房间 guest 席位）
 ## 测试与截图
 
 - `godot --headless --path . -s res://tests/test_view_arena.gd`、`test_view_sprites.gd`、`test_ui_hud.gd`：均用 `OS.add_logger` 断言零 error / warning（测试中 `Loc.warn_missing = false`，另由 `test_ui_hud` 校验代码里用到的全部 `battle.*` key 在两种语言中存在、占位符一致、字体有字形）。HUD 输入经 `SubViewport.push_input` 走真实 GUI 路由。
-- 截图：`godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/view_demo.tscn -- --locale=zh_CN`（可加 `--viewer=opponent`、`--remote`、`--placeholders`、`--no-terrain-atlas`），`res://tests/ui_demo.tscn` 同理（`--viewer=opponent`、`--locale=en|zh_CN`）。两个 demo 都用 v3 mock sim（`tests/view_mock_sim.gd`、`tests/ui_mock_sim.gd`：3 人队伍、伙伴、木桶、进化、状态、新事件、新卡牌与拒绝原因的鸭子类型），不依赖开发中的战斗核心。
+- 截图：`godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/view_demo.tscn -- --locale=zh_CN`（可加 `--viewer=opponent`、`--remote`、`--placeholders`、`--no-terrain-atlas`、`--mode=2v2`（配 `--viewer=b1` 等看 B 队翻转）），`res://tests/ui_demo.tscn` 同理（`--viewer=…`、`--locale=en|zh_CN`、`--mode=2v2`、`--scenario=cards`：卡牌详情气泡与拖动时的目标名字，时间轴见脚本头注释）。两个 demo 都用 mock sim（`tests/view_mock_sim.gd`、`tests/ui_mock_sim.gd`），不依赖开发中的战斗核心。ui_demo 录屏时屏蔽桌面真实鼠标（只放行脚本注入的触摸及其模拟鼠标），避免手势被打断。
+- v4 测试：`test_ui_hud` 增加每种牌两种语言的卡面元素（短名称 / 效果 / 费用 / 目标头像 / 原因）与 360×640 字号、换人两个后备 / 只剩一个 / 没有后备的目标条与名字、进化下一形态名字、伙伴与绝招所属、2v2 四张状态卡布局（A / B 队观察者、两种语言）、视角翻转、拖牌不能落在队友、队友文案与队伍结算；`test_view_arena` 增加 A / B 队视角翻转、关系配色分组、伙伴入场点、特效密度、6 单位拥挤时标签互不重叠、2v2 mock 自动对战。
 
 ## 下一步需要验证
+
+- v4：接入真实 2v2 核心与房间后在真机检查：4 张紧凑状态卡（约 166×34 物理像素）在 360 宽下的可读性；6 只同屏时的帧率（必要时调低 `set_effect_density`）；队友与敌人密集交战时标签省略是否过多；头像在小尺寸下的辨识度（目前取 idle 帧中心，线性缩放会略糊）。
+- 字体子集加入"→"（U+2192）后确认矢量回退自动关闭、字形与箭头宽度一致。
 
 - 接入真实 v3 核心后核对：木桶命中投射物的 `projectile_ended.reason`（mock 用 `"barrel"`，画面对未知原因按"射程耗尽"处理）、伙伴入场是否另发 `unit_spawned`（画面已去重）、`signature_ready_time` 在无专属牌时的取值。
 - 真机单手测试：伙伴目标条 3 张以内足够；三阶宝可梦的星标在 360 宽下约 5 像素半径，需确认可读；对方自动绝招倒计时与对方绝招预警同时出现时的醒目程度。

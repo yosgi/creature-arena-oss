@@ -23,10 +23,13 @@ var router = null
 var http = null
 var ws = null
 var running: bool = false
+var modes: Array[String] = ["1v1", "2v2"]
+var wall_clock: Callable = Callable()   # Unix 秒；排空签名的 ts 窗口用（测试可注入）
 var _last_now: float = -1.0
 
 
-# options: {sim_factory: Callable, clock: Callable, bind: String, log_sink: Callable, log_echo: bool}
+# options: {sim_factory: Callable, clock: Callable, wall_clock: Callable, bind: String, log_sink: Callable,
+#           log_echo: bool, modes: Array（注入桩时支持的模式，默认 1v1 + 2v2）}
 func _init(p_config: Dictionary, options: Dictionary = {}) -> void:
 	config = p_config
 	bind_address = str(options.get("bind", "*"))
@@ -37,9 +40,17 @@ func _init(p_config: Dictionary, options: Dictionary = {}) -> void:
 		log.sink = sink
 	var c: Variant = options.get("clock", null)
 	clock = c if c is Callable else Callable(self, "_default_clock")
+	var wc: Variant = options.get("wall_clock", null)
+	if wc is Callable:
+		wall_clock = wc
 	var f: Variant = options.get("sim_factory", null)
 	if f is Callable:
 		sim_factory = f
+	var m: Variant = options.get("modes", null)
+	if m is Array:
+		modes = []
+		for x in m:
+			modes.append(str(x))
 
 
 func _default_clock() -> float:
@@ -53,7 +64,8 @@ func start() -> Error:
 		if err != OK:
 			return err
 	manager = RoomManager.new(config, log, sim_factory)
-	router = HttpRouter.new(config, log, manager, clock)
+	manager.modes = modes
+	router = HttpRouter.new(config, log, manager, clock, wall_clock)
 	http = HttpServer.new()
 	http.handler = router
 	http.trusted_header = str(config.get("trusted_client_ip_header", ""))
@@ -79,6 +91,7 @@ func start() -> Error:
 		"web_root": router.web_root if router.web_root != "" else "(missing)",
 		"protocol_version": int(config.get("protocol_version", 1)),
 		"public_ws_url": str(config.get("public_ws_url", "")),
+		"modes": modes,
 	})
 	return OK
 
@@ -94,7 +107,13 @@ func _load_real_sim_factory() -> Error:
 	if not missing.is_empty():
 		log.error("battle_core_unavailable", "", {"reason": "battle core lacks v2 interface", "missing": missing})
 		return ERR_UNAVAILABLE
-	sim_factory = func(rng_seed: int, draw_seeds: Dictionary): return script.create(rng_seed, draw_seeds)
+	# 2v2 需要核心实现契约 1 节的 match 参数；未实现时服务照常启动，只是拒绝创建 2v2 房间（mode_unavailable）
+	if bool(script.supports_match()):
+		modes = ["1v1", "2v2"]
+	else:
+		modes = ["1v1"]
+		log.warn("battle_core_2v2_unavailable", "", {"reason": "battle core lacks match/team API; 2v2 rooms disabled"})
+	sim_factory = func(rng_seed: int, draw_seeds: Dictionary, match: Dictionary): return script.create(rng_seed, draw_seeds, match)
 	return OK
 
 
@@ -104,6 +123,7 @@ func poll() -> void:
 	var now: float = clock.call()
 	var delta := maxf(0.0, now - _last_now)
 	_last_now = now
+	router.drain_auth.poll(now)
 	http.poll(now)
 	ws.poll(now)
 	manager.tick(delta, now)
@@ -117,6 +137,7 @@ func stop() -> void:
 	running = false
 	var now: float = clock.call()
 	manager.close_all(now)
+	router.drain_auth.shutdown()
 	# 让关闭帧有机会发出
 	ws.poll(now)
 	http.stop()

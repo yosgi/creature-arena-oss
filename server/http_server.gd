@@ -56,6 +56,7 @@ class Conn:
 	var file: FileAccess = null
 	var file_left: int = 0
 	var closed: bool = false
+	var deferred: Callable = Callable()   # 异步响应（如排空验签）：每帧调用，返回 {} 表示未完成
 
 
 func start(p_port: int, bind_address: String) -> Error:
@@ -102,6 +103,12 @@ func _poll_conn(c: Conn, now: float) -> void:
 	if c.responding:
 		_pump_write(c, now)
 		return
+	if c.deferred.is_valid():
+		var out: Dictionary = c.deferred.call(now)
+		if not out.is_empty():
+			c.deferred = Callable()
+			_start_response(c, out, now)
+		return
 	var avail := c.tcp.get_available_bytes()
 	if avail > 0:
 		var room := MAX_HEADER_BYTES + MAX_BODY_BYTES + 4 - c.buf.size()
@@ -136,6 +143,10 @@ func _poll_conn(c: Conn, now: float) -> void:
 	c.request["body"] = c.buf.slice(body_start, body_start + c.content_length)
 	var resp: Dictionary = {}
 	resp = handler.handle_request(c.request)
+	var d: Variant = resp.get("deferred", null)
+	if d is Callable:
+		c.deferred = d
+		return
 	_start_response(c, resp, now)
 
 

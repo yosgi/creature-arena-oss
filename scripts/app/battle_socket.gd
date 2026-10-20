@@ -12,10 +12,13 @@ extends RefCounted
 #   未确认且 seq <= last_seq 的意图按原 seq 重发以取回缓存 ack；seq > last_seq 的意图服务端从未收到，
 #   本地判失败（reason "disconnected"），不在重连后补发过期操作；之后从 max(本地下一个 seq, last_seq + 1)
 #   续号——已发出过的 seq 号一律不复用（旧连接上的在途消息仍可能被服务端按该 seq 执行）。
-# - 服务端以关闭码 4000（"replaced"）关闭连接：同一席位凭证已在另一个客户端（如复制的浏览器标签页）上线。
-#   此时进入终止状态，不再重连（否则两端无限互顶），发出 fatal_error("session_replaced")。
+# - 服务端以关闭码 4000（"replaced"）关闭连接：同一席位凭证已在另一个客户端（如复制的浏览器标签页）上线，
+#   或另一标签页用恢复票据换走了席位。此时进入终止状态，不再重连（否则两端无限互顶），发出 fatal_error("session_replaced")。
+# - 协议 v3：hello 收到 error room_not_found（服务器重启后房间已不存在）同样终止，不无限重连；
+#   error room_closed 可带 reason（如 "server_update" 部署排空），记录在 fatal_reason 供会话区分提示。
 # - 重连（或进入 playing 后首次连接）时先等待完整快照，期间收到的 events 丢弃。
 # - 心跳：每 ping_interval 秒发 ping；超过 idle_timeout 秒没有任何入站消息视为断线。
+# - 服务端消息字段按类型安全读取（AppSettings.to_int / to_float / to_bool），畸形消息不产生脚本错误。
 # 不依赖场景树：持有者每帧调用 update(delta)，时钟由 delta 累加（可注入），传输层可替换。
 
 const Serde := preload("res://scripts/net/serde.gd")
@@ -44,7 +47,7 @@ const T_CLOSING := 2
 const T_CLOSED := 3
 
 # 收到这些 error 后不再重连
-const FATAL_CODES: Array[String] = ["unauthorized", "version_mismatch", "room_closed"]
+const FATAL_CODES: Array[String] = ["unauthorized", "version_mismatch", "room_closed", "room_not_found"]
 # 服务端用新连接顶替同一席位的旧连接时使用的关闭码（server/room.gd CLOSE_REPLACED）
 const CLOSE_REPLACED := 4000
 const SESSION_REPLACED_CODE := "session_replaced"
@@ -109,12 +112,15 @@ var session_token := ""
 var protocol_version := 1
 var seat := ""
 var side := ""
+var team := ""                     # welcome 的 team（或 room.seats[seat].team）；旧服务端为 ""
+var mode := ""                     # welcome 的 mode（或 room.mode）；旧服务端为 ""
 var next_seq := 1
 var last_server_seq := 0
 var awaiting_snapshot := false
 var attempt := 0
 var rtt_ms := -1
 var fatal_code := ""
+var fatal_reason := ""             # 致命 error 附带的 reason（如 room_closed / server_update）
 
 var _transport = null
 var _draining: Array = []          # [{transport, until}]：已关闭但仍需 poll 以发出关闭帧 / 剩余数据
@@ -139,6 +145,7 @@ func open(p_url: String, p_room_id: String, p_session_token: String, p_protocol_
 	last_server_seq = 0
 	awaiting_snapshot = false
 	fatal_code = ""
+	fatal_reason = ""
 	_welcomed_once = false
 	_pending.clear()
 	_voided.clear()
@@ -405,20 +412,20 @@ func _handle_text(text: String) -> void:
 			match_started.emit(msg)
 		"snapshot":
 			awaiting_snapshot = false
-			snapshot_received.emit(int(msg.get("tick", 0)), _as_dict(msg.get("state", {})))
+			snapshot_received.emit(AppSettings.to_int(msg.get("tick", 0)), _as_dict(msg.get("state", {})))
 		"events":
 			if awaiting_snapshot:
 				return
 			var evs: Variant = msg.get("events", [])
-			events_received.emit(int(msg.get("tick", 0)), evs as Array if evs is Array else [])
+			events_received.emit(AppSettings.to_int(msg.get("tick", 0)), evs as Array if evs is Array else [])
 		"ack":
 			_on_ack(msg)
 		"paused":
-			peer_paused.emit(str(msg.get("seat", "")), float(msg.get("grace_left", 0.0)))
+			peer_paused.emit(str(msg.get("seat", "")), maxf(0.0, AppSettings.to_float(msg.get("grace_left", 0.0))))
 		"resumed":
 			peer_resumed.emit()
 		"pong":
-			rtt_ms = maxi(0, int(_clock * 1000.0) - int(msg.get("ts", 0)))
+			rtt_ms = maxi(0, int(_clock * 1000.0) - AppSettings.to_int(msg.get("ts", 0)))
 		"error":
 			_on_error(msg)
 
@@ -429,8 +436,11 @@ func _on_welcome(msg: Dictionary) -> void:
 	attempt = 0
 	seat = str(msg.get("seat", ""))
 	side = str(msg.get("side", ""))
-	last_server_seq = int(msg.get("last_seq", 0))
+	last_server_seq = maxi(0, AppSettings.to_int(msg.get("last_seq", 0)))
 	var room := _as_dict(msg.get("room", {}))
+	var seat_info := _as_dict(_as_dict(room.get("seats", {})).get(seat, {}))
+	team = str(msg.get("team", seat_info.get("team", "")))
+	mode = str(msg.get("mode", room.get("mode", "")))
 	_set_state(State.ONLINE)
 	_last_ping = _clock
 	# 进入 playing 的房间：服务端随后先发完整快照，之前的增量事件不可用
@@ -448,7 +458,7 @@ func _on_welcome(msg: Dictionary) -> void:
 
 
 func _on_ack(msg: Dictionary) -> void:
-	var seq: int = int(msg.get("seq", -1))
+	var seq: int = AppSettings.to_int(msg.get("seq", -1), -1)
 	if _voided.has(seq):
 		# 已作废的出牌其实被服务端处理了：已在本地提示过，不再上报，界面由后续快照修正
 		_voided.erase(seq)
@@ -457,13 +467,14 @@ func _on_ack(msg: Dictionary) -> void:
 		return   # 重发导致的重复 ack
 	var p: Dictionary = _pending[seq]
 	_pending.erase(seq)
-	ack_received.emit(seq, bool(msg.get("ok", false)), str(msg.get("reason", "")), str(p["intent"]))
+	ack_received.emit(seq, AppSettings.to_bool(msg.get("ok", false)), str(msg.get("reason", "")), str(p["intent"]))
 
 
 func _on_error(msg: Dictionary) -> void:
 	var code: String = str(msg.get("code", ""))
 	var message: String = str(msg.get("message", ""))
 	if code in FATAL_CODES:
+		fatal_reason = str(msg.get("reason", ""))
 		_terminate(code, message)
 		return
 	if code == "rate_limited":

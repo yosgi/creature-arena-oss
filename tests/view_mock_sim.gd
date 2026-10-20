@@ -12,14 +12,16 @@ extends RefCounted
 #   barrels_enabled   按配置间隔空投木桶
 #   auto_signature    满级主战在手动优先窗口后自动释放绝招
 #   partner_ai        伙伴在助战约 1.8 秒后自动使用伙伴技能
-#   opponent_script   [{time, def_id, target}]：相对开局秒数，对手按时打出（缺卡缺球时自动补齐）
+#   opponent_script   [{time, def_id, target, side?}]：相对开局秒数，对手（缺省 opponent / 2v2 为 b1）按时打出（缺卡缺球时自动补齐）
+# 席位与队伍（docs/progression_2v2_contract.md 第 1 节）：构造第 4 个参数 match 为空 = 1v1（player / opponent）；
+#   default_match_2v2() = 2v2（a1、a2 为 A 队在下方，b1、b2 为 B 队在上方）。提供 mode、sides、team_of、teammates、enemy_sides、
+#   team_sides、partner_of_team（每队同时最多 1 只伙伴）、card_targets、winner_team；同队技能 / 投射物 / 绝招不伤队友。
 # 测试辅助：give_card / grant_signature / set_pokeballs / clear_hand / force_end / settle / summon_partner /
 #           evolve_unit / spawn_barrel / damage_barrel / apply_status / use_partner_skill / use_skill。
 
 const TICK_RATE := 30
 const ROAM_SPEED := 95.0
 const ON_FIELD := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "channeling"]
-const SIDES: Array[String] = ["player", "opponent"]
 
 var config = null
 var arena = null
@@ -27,9 +29,9 @@ var tick_rate: int = TICK_RATE
 var tick: int = 0
 var elapsed: float = 0.0
 var units: Dictionary = {}
-var teams: Dictionary = {"player": [], "opponent": []}
-var active: Dictionary = {"player": "", "opponent": ""}
-var partner: Dictionary = {"player": "", "opponent": ""}
+var teams: Dictionary = {}
+var active: Dictionary = {}
+var partner: Dictionary = {}         # side -> 伙伴 unit id（2v2 每队同时最多 1 只，见 partner_of_team）
 var barrels: Array = []
 var terrain: String = "neutral"
 var terrain_time_left: float = 0.0
@@ -38,6 +40,10 @@ var telegraphs: Array = []
 var is_over: bool = false
 var winner: String = ""
 var end_reason: String = ""
+# 契约 v4（docs/progression_2v2_contract.md 第 1 节）
+var mode: String = "1v1"
+var sides: Array[String] = []
+var winner_team: String = ""
 
 var auto_battle: bool = true
 var scripted: bool = true
@@ -66,6 +72,7 @@ var _pending_swaps: Array = []
 var _cancel_swap_at: float = -1.0
 var _sides: Dictionary = {}          # side -> {pokeballs, pokeball_progress, draw_progress, hand, next_card, tactics}
 var _rng := RandomNumberGenerator.new()
+var _team: Dictionary = {}           # side -> "A" | "B"
 
 
 class MockConfig extends RefCounted:
@@ -105,6 +112,7 @@ class MockConfig extends RefCounted:
 class MockUnit extends RefCounted:
 	var id: String = ""
 	var side: String = ""
+	var team: String = "A"
 	var slot: int = 0
 	var creature_id: String = ""
 	var display_name: String = ""
@@ -156,7 +164,9 @@ class MockUnit extends RefCounted:
 		return float(hp) / float(maxi(1, max_hp))
 
 
-func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionary = {}) -> void:
+# match 为空 = 旧版 1v1（player / opponent，队伍取 config.teams）；否则按契约 {mode, seats: [{side, team, roster}]}，
+# 2v2 缺省席位见 default_match_2v2()。
+func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionary = {}, p_match: Dictionary = {}) -> void:
 	_rng.seed = rng_seed
 	config = MockConfig.new()
 	var d: Dictionary = config_data
@@ -169,15 +179,33 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 	_start_elapsed = start_elapsed
 	_barrel_timer = barrel_first_delay
 	var team_cfg: Dictionary = config.section("teams")
-	var spawns: Dictionary = config.section("arena").get("spawns", {})
+	var rosters: Dictionary = {}
+	if p_match.is_empty():
+		mode = "1v1"
+		for side: String in ["player", "opponent"]:
+			sides.append(side)
+			_team[side] = "A" if side == "player" else "B"
+			rosters[side] = team_cfg.get(side, [])
+	else:
+		mode = str(p_match.get("mode", "2v2"))
+		for seat in p_match.get("seats", []):
+			var sd: Dictionary = seat
+			var sname: String = str(sd.get("side", ""))
+			sides.append(sname)
+			_team[sname] = str(sd.get("team", "A"))
+			rosters[sname] = sd.get("roster", [])
 	var balls: Dictionary = config.section("resources").get("pokeballs", {})
-	for side: String in SIDES:
+	for si in sides.size():
+		var side: String = sides[si]
+		teams[side] = []
+		active[side] = ""
+		partner[side] = ""
 		_sides[side] = {
 			"pokeballs": int(balls.get("start", 2)), "pokeball_progress": 0.0, "draw_progress": 0.0,
 			"hand": [], "next_card": 1, "tactics": true,
 		}
-		var roster: Array = team_cfg.get(side, [])
-		var sp: Array = spawns.get(side, [240, 300])
+		var roster: Array = rosters.get(side, [])
+		var sp: Array = _spawn_of(side)
 		for i in roster.size():
 			var cid: String = str(roster[i])
 			var c: Dictionary = config.creature(cid)
@@ -204,16 +232,17 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 			for m in c.get("moves", []):
 				u.move_ids.append(str(m))
 				u.base_move_ids.append(str(m))
+			u.team = str(_team[side])
 			u.position = Vector2(float(sp[0]), float(sp[1]))
-			u.facing = Vector2.UP if side == "player" else Vector2.DOWN
+			u.facing = Vector2.UP if u.team == "A" else Vector2.DOWN
 			units[u.id] = u
 			(teams[side] as Array).append(u.id)
-			_brains[u.id] = {"mode": "roam", "timer": 0.6 + 0.3 * i + (0.0 if side == "player" else 0.5), "wp": i * 2, "move_idx": 0}
+			_brains[u.id] = {"mode": "roam", "timer": 0.6 + 0.3 * i + 0.5 * float(si), "wp": i * 2, "move_idx": 0}
 	_emit({"type": "battle_started"})
-	for side: String in SIDES:
+	for side: String in sides:
 		_send_in(side, str((teams[side] as Array)[0]))
 	var draw_cfg: Dictionary = config.section("resources").get("draw", {})
-	for side: String in SIDES:
+	for side: String in sides:
 		for _k in int(draw_cfg.get("start_hand", 2)):
 			_draw_card(side, "start")
 
@@ -269,17 +298,122 @@ func get_bench_units(side: String) -> Array:
 	return out
 
 
-# 可被伙伴牌指定的队员 id（存活、benched、不在召回冷却）
+# 可被伙伴牌指定的队员 id（存活、benched、不在召回冷却）；本队已有伙伴时为空
 func get_partner_targets(side: String) -> Array:
 	var out: Array = []
+	if _team_partner_id(side) != "":
+		return out
 	for u in get_bench_units(side):
 		if (u as MockUnit).partner_cooldown <= 0.0:
 			out.append((u as MockUnit).id)
 	return out
 
 
+# 1v1 为对方席位；2v2 为第一个敌方席位（旧接口兼容）
 func other_side(side: String) -> String:
-	return "opponent" if side == "player" else "player"
+	var e := enemy_sides(side)
+	return str(e[0]) if not e.is_empty() else ""
+
+
+# ---------------------------------------------------------------- 契约 v4：席位与队伍
+
+static func default_match_2v2() -> Dictionary:
+	return {"mode": "2v2", "seats": [
+		{"side": "a1", "team": "A", "roster": ["pikachu", "squirtle", "bulbasaur"]},
+		{"side": "b1", "team": "B", "roster": ["charmander", "squirtle", "bulbasaur"]},
+		{"side": "a2", "team": "A", "roster": ["charmander", "bulbasaur", "squirtle"]},
+		{"side": "b2", "team": "B", "roster": ["bulbasaur", "pikachu", "charmander"]},
+	]}
+
+
+func team_of(side: String) -> String:
+	return str(_team.get(side, ""))
+
+
+func teammates(side: String) -> Array:
+	var out: Array = []
+	for s in sides:
+		if s != side and team_of(s) == team_of(side):
+			out.append(s)
+	return out
+
+
+func enemy_sides(side: String) -> Array:
+	var out: Array = []
+	for s in sides:
+		if team_of(s) != team_of(side):
+			out.append(s)
+	return out
+
+
+func team_sides(team: String) -> Array:
+	var out: Array = []
+	for s in sides:
+		if team_of(s) == team:
+			out.append(s)
+	return out
+
+
+func partner_of_team(team: String) -> String:
+	for s in team_sides(team):
+		if str(partner.get(s, "")) != "":
+			return str(partner[s])
+	return ""
+
+
+func _team_partner_id(side: String) -> String:
+	return partner_of_team(team_of(side))
+
+
+# 出生点：1v1 用 arena.spawns，2v2 用 arena.spawns_2v2（核心尚未提供时用 mock 缺省点：A 队在下方左右、B 队在上方）
+func _spawn_of(side: String) -> Array:
+	var arena_cfg: Dictionary = config.section("arena")
+	if mode == "2v2":
+		var sp2: Dictionary = arena_cfg.get("spawns_2v2", {})
+		if sp2.has(side):
+			return sp2[side]
+		var fallback := {"a1": [160, 470], "a2": [320, 470], "b1": [320, 106], "b2": [160, 106]}
+		return fallback.get(side, [240, 300])
+	return (arena_cfg.get("spawns", {}) as Dictionary).get(side, [240, 300])
+
+
+# 卡牌目标查询（契约 v4，与核心 card_rules.card_targets 一致）：[{unit_id, creature_id, stage, ok, reason}]。
+# swap / partner = 本席位全部非主战队员（倒地 reason = "fainted"，其余 ok / reason 与 can_play_card 一致，助战中的伙伴不可换上）；
+# shield = 主战；evolve = 主战并附 next_stage / max_stage；signature = 所属单位并附 move_id。
+func card_targets(side: String, card_id: String) -> Array:
+	var c := _find_card(side, card_id)
+	var out: Array = []
+	if c.is_empty():
+		return out
+	var kind: String = str(c["kind"])
+	var units_list: Array = []
+	match kind:
+		"swap", "partner":
+			for uid in teams.get(side, []):
+				if str(uid) != str(active.get(side, "")):
+					units_list.append(units[uid])
+		"shield", "evolve":
+			var a = get_active_unit(side)
+			if a != null:
+				units_list = [a]
+		"signature":
+			var o = units.get(str(c.get("unit_id", "")))
+			if o != null:
+				units_list = [o]
+	for u in units_list:
+		var mu: MockUnit = u
+		var tgt: Dictionary = {"point": mu.position} if kind == "signature" else {"unit_id": mu.id}
+		var check := can_play_card(side, card_id, tgt)
+		if not mu.is_alive() and kind != "signature":
+			check = {"ok": false, "reason": "fainted"}
+		var e := {"unit_id": mu.id, "creature_id": mu.creature_id, "stage": mu.evolution_stage, "ok": bool(check["ok"]), "reason": str(check["reason"])}
+		if kind == "evolve":
+			e["next_stage"] = mini(mu.evolution_stage + 1, mu.max_evolution_stage)
+			e["max_stage"] = mu.max_evolution_stage
+		if kind == "signature":
+			e["move_id"] = str(c.get("move_id", ""))
+		out.append(e)
+	return out
 
 
 func get_swap_target(side: String) -> String:
@@ -349,9 +483,9 @@ func can_play_card(side: String, card_id: String, target: Dictionary = {}) -> Di
 				target_reason = "invalid_target"
 		"partner":
 			var tu2: MockUnit = units.get(str(target.get("unit_id", ""))) if target.has("unit_id") else null
-			if get_bench_units(side).is_empty() and str(partner.get(side, "")) == "":
+			if get_bench_units(side).is_empty() and _team_partner_id(side) == "":
 				state_reason = "no_bench"
-			elif str(partner.get(side, "")) != "":
+			elif _team_partner_id(side) != "":
 				state_reason = "partner_active"
 			elif tu2 != null and tu2.side == side and tu2.is_alive() and tu2.state == "entering":
 				state_reason = "swap_in_progress"
@@ -477,7 +611,7 @@ func force_end(win: String, reason: String = "knockout") -> void:
 
 # 跳过入场：在场单位（含伙伴）立即可行动（测试用）
 func settle() -> void:
-	for side: String in SIDES:
+	for side: String in sides:
 		for u in [get_active_unit(side), get_partner_unit(side)]:
 			if u != null and u.state == "entering":
 				u.state = "idle"
@@ -488,13 +622,12 @@ func settle() -> void:
 
 func summon_partner(side: String, uid: String) -> void:
 	var u: MockUnit = units.get(uid)
-	if u == null or str(partner.get(side, "")) != "":
+	if u == null or _team_partner_id(side) != "":
 		return
 	var def: Dictionary = config.card("partner")
-	var spawns: Dictionary = config.section("arena").get("spawns", {})
-	var sp: Array = spawns.get(side, [240, 300])
+	var sp: Array = _spawn_of(side)
 	var off_arr: Array = config.section("arena").get("partner_spawn_offset", [56, 0])
-	var off := Vector2(float(off_arr[0]), float(off_arr[1])) * (1.0 if side == "player" else -1.0)
+	var off := Vector2(float(off_arr[0]), float(off_arr[1])) * (1.0 if team_of(side) == "A" else -1.0)
 	u.is_partner = true
 	u.partner_time_left = float(def.get("duration", 8.0))
 	u.partner_skill_used = false
@@ -687,7 +820,7 @@ func _draw_card(side: String, reason: String) -> void:
 		var w := float(def["weight"])
 		if (def_id == "swap" or def_id == "partner") and not _reserves_alive(side):
 			w = 0.0
-		if def_id == "partner" and str(partner.get(side, "")) != "":
+		if def_id == "partner" and _team_partner_id(side) != "":
 			w *= float(rules.get("partner_weight_when_active", 0.0))
 		if def_id == "evolve" and _team_all_max(side):
 			w = 0.0
@@ -713,7 +846,7 @@ func _draw_card(side: String, reason: String) -> void:
 # 永久失效牌回收：swap / partner（再无存活后备）、evolve（存活队员都已最终阶段）
 func _recycle_dead_cards() -> void:
 	var refund: float = float(config.card("draw_rules").get("recycle_draw_progress", 0.5))
-	for side: String in SIDES:
+	for side: String in sides:
 		var hand: Array = (_sides[side] as Dictionary)["hand"]
 		var i := 0
 		while i < hand.size():
@@ -737,7 +870,7 @@ func _step_resources(dt: float) -> void:
 	var bcfg: Dictionary = res.get("pokeballs", {})
 	var dcfg: Dictionary = res.get("draw", {})
 	var scfg: Dictionary = config.card("signature")
-	for side: String in SIDES:
+	for side: String in sides:
 		if natural_resources:
 			_add_ball_progress(side, dt / maxf(0.1, float(bcfg.get("natural_interval", 12.0))), "natural")
 			_add_draw_progress(side, dt / maxf(0.1, float(dcfg.get("natural_interval", 15.0))), "natural")
@@ -800,7 +933,7 @@ func _step_auto_signature(_dt: float) -> void:
 	if not auto_signature:
 		return
 	var window: float = float(config.card("signature").get("manual_priority_window", 4.0))
-	for side: String in SIDES:
+	for side: String in sides:
 		var u = get_active_unit(side)
 		if u == null:
 			continue
@@ -810,7 +943,7 @@ func _step_auto_signature(_dt: float) -> void:
 		var card := _signature_card(unit)
 		if card.is_empty() or unit.signature_ready_time < window:
 			continue
-		var foe = get_active_unit(other_side(side))
+		var foe = _pick_foe(unit)
 		if foe == null or not foe.is_targetable():
 			continue
 		_play(side, str(card["card_id"]), {"point": foe.position}, true)
@@ -819,6 +952,9 @@ func _step_auto_signature(_dt: float) -> void:
 # ---------------------------------------------------------------- 演示脚本
 
 func _run_demo_script() -> void:
+	if mode == "2v2":
+		_run_demo_script_2v2()
+		return
 	var rel := elapsed - _start_elapsed
 	var cycle := fmod(rel, demo_cycle)
 	var r := int(rel / demo_cycle)
@@ -849,6 +985,39 @@ func _run_demo_script() -> void:
 	_once("barrel2_%d" % r, cycle >= 17.5, func() -> void: spawn_barrel(Vector2(320, 260)))
 
 
+# 2v2 演示（a1 视角为"本人"）：两队各一只伙伴、双方进化、敌我同时有绝招预警（敌 b2、队友 a2、敌 b1 + 换人取消）、
+# 本人满级后的自动绝招倒计时、木桶、场地技能、换人与护盾。
+func _run_demo_script_2v2() -> void:
+	var rel := elapsed - _start_elapsed
+	var cycle := fmod(rel, demo_cycle)
+	var r := int(rel / demo_cycle)
+	_once("a1_partner_%d" % r, cycle >= 1.0, func() -> void: _force_play("a1", "partner", _partner_pick("a1", r + 1)))
+	_once("barrel_%d" % r, cycle >= 1.6, func() -> void: spawn_barrel(Vector2(240, 300)))
+	_once("b1_evolve_%d" % r, cycle >= 2.6, func() -> void: _force_evolve("b1"))
+	_once("b2_partner_%d" % r, cycle >= 3.4, func() -> void: _force_play("b2", "partner", _partner_pick("b2", r)))
+	_once("b1_shield_%d" % r, cycle >= 4.2, func() -> void: _force_play("b1", "shield", {}))
+	_once("a1_sig_%d" % r, cycle >= 5.0, func() -> void: _force_signature("a1"))
+	_once("a2_evolve_%d" % r, cycle >= 6.0, func() -> void: _force_evolve("a2"))
+	_once("a1_evolve_%d" % r, cycle >= 6.4, func() -> void: _force_evolve("a1"))
+	_once("a1_grant_%d" % r, cycle >= 7.0, func() -> void: _grant_active_signature("a1"))
+	_once("barrel_hit_%d" % r, cycle >= 8.0, func() -> void: _hit_any_barrel("a2", 18))
+	_once("b2_field_%d" % r, cycle >= 9.0, func() -> void: _force_field("b2"))
+	_once("barrel_break_%d" % r, cycle >= 9.8, func() -> void: _hit_any_barrel("a1", 999))
+	_once("b2_sig_%d" % r, cycle >= 10.6, func() -> void: _force_signature("b2"))
+	_once("a2_sig_%d" % r, cycle >= 11.0, func() -> void: _force_signature("a2"))
+	if cycle >= 12.0 and cycle < 14.0 and not _script_done.has("b1_sig2_%d" % r):
+		if _force_signature("b1"):
+			_script_done["b1_sig2_%d" % r] = true
+			_cancel_swap_at = elapsed + 0.6
+	if _cancel_swap_at > 0.0 and elapsed >= _cancel_swap_at:
+		_cancel_swap_at = -1.0
+		var caster = get_active_unit("b1")
+		if not get_bench_units("b1").is_empty() and caster != null and caster.state == "channeling":
+			_force_play("b1", "swap", {})
+	_once("a1_swap_%d" % r, cycle >= 15.0, func() -> void: _force_play("a1", "swap", {}))
+	_once("a2_shield_%d" % r, cycle >= 17.0, func() -> void: _force_play("a2", "shield", {}))
+
+
 # 演示：每轮换一个伙伴目标（让 volley / dash / guard / heal 轮流出现）
 func _partner_pick(side: String, r: int) -> Dictionary:
 	var cands := get_partner_targets(side)
@@ -864,12 +1033,13 @@ func _run_opponent_script() -> void:
 		if bool(e.get("done", false)) or rel < float(e.get("time", 0.0)):
 			continue
 		e["done"] = true
+		var who: String = str(e.get("side", "opponent" if mode == "1v1" else "b1"))
 		var def_id: String = str(e.get("def_id", ""))
 		if def_id == "signature":
-			var _ok := _force_signature("opponent")
+			var _ok := _force_signature(who)
 		else:
 			var tgt: Dictionary = e.get("target", {})
-			_force_play("opponent", def_id, tgt)
+			_force_play(who, def_id, tgt)
 
 
 func _once(key: String, cond: bool, fn: Callable) -> void:
@@ -937,7 +1107,7 @@ func _hit_any_barrel(side: String, amount: int) -> void:
 
 func _force_signature(side: String) -> bool:
 	var u = get_active_unit(side)
-	var foe = get_active_unit(other_side(side))
+	var foe = _pick_foe(u) if u != null else null
 	if u == null or foe == null or not u.is_targetable() or u.state == "channeling" or not foe.is_on_field():
 		return false
 	var card := grant_signature(u.id)
@@ -998,7 +1168,7 @@ func _resolve_signature(tg: Dictionary) -> void:
 	var hit_ids: Array = []
 	for uid in units:
 		var u: MockUnit = units[uid]
-		if u.side == caster.side or not u.is_targetable():
+		if u.team == caster.team or not u.is_targetable():
 			continue
 		if in_telegraph(tg, u.position, u.radius):
 			hit_ids.append(u.id)
@@ -1042,7 +1212,7 @@ static func in_telegraph(tg: Dictionary, p: Vector2, r: float) -> bool:
 func _enemy_telegraph_at(u: MockUnit) -> Dictionary:
 	for t in telegraphs:
 		var tg: Dictionary = t
-		if str(tg["side"]) != u.side and in_telegraph(tg, u.position, u.radius):
+		if team_of(str(tg["side"])) != u.team and in_telegraph(tg, u.position, u.radius):
 			return tg
 	return {}
 
@@ -1099,7 +1269,7 @@ func _damage_barrel(bd: Dictionary, amount: int, source_id: String, side: String
 	var kind: String = str(kinds[_rng.randi() % kinds.size()]) if not kinds.is_empty() else "draw"
 	var amt: float = float(reward.get("amount", 0.5))
 	_emit({"type": "barrel_broken", "barrel_id": bd["id"], "position": bd["position"], "side": side, "reward_kind": kind, "amount": amt})
-	if side == "player" or side == "opponent":
+	if _sides.has(side):
 		if kind == "pokeball":
 			_add_ball_progress(side, amt, "barrel")
 		else:
@@ -1168,7 +1338,7 @@ func _step_terrain(dt: float) -> void:
 		_heal_acc += dt
 		if _heal_acc >= 1.0:
 			_heal_acc -= 1.0
-			for side: String in SIDES:
+			for side: String in sides:
 				for u in get_on_field_units(side):
 					var unit: MockUnit = u
 					if unit.hp < unit.max_hp:
@@ -1179,7 +1349,7 @@ func _step_terrain(dt: float) -> void:
 
 func _send_in(side: String, uid: String) -> void:
 	var u: MockUnit = units[uid]
-	var spawn: Array = config.section("arena").get("spawns", {}).get(side, [240, 300])
+	var spawn: Array = _spawn_of(side)
 	u.position = Vector2(float(spawn[0]), float(spawn[1]))
 	u.state = "entering"
 	u.action_time_left = 0.6
@@ -1244,10 +1414,18 @@ func _forced_swap(side: String) -> void:
 
 func _waypoints(u: MockUnit) -> Array:
 	var wps: Array
-	if u.side == "player":
+	if u.team == "A":
 		wps = [Vector2(150, 440), Vector2(330, 400), Vector2(250, 360), Vector2(380, 470), Vector2(110, 380)]
 	else:
 		wps = [Vector2(320, 150), Vector2(150, 190), Vector2(240, 220), Vector2(100, 120), Vector2(370, 200)]
+	if mode == "2v2":
+		# 2v2：同队两名玩家各占左右半区，减少重叠
+		var x0 := 60.0 if u.side.ends_with("1") else 270.0
+		var shifted2: Array = []
+		for p in wps:
+			var q: Vector2 = p
+			shifted2.append(Vector2(x0 + (q.x - 100.0) / 280.0 * 150.0, q.y))
+		wps = shifted2
 	if u.is_partner:
 		var shifted: Array = []
 		for p in wps:
@@ -1258,21 +1436,27 @@ func _waypoints(u: MockUnit) -> Array:
 
 # 敌方在场单位中选目标：taunt 优先，否则主战，没有主战时取伙伴
 func _pick_foe(u: MockUnit):
-	var foes := get_on_field_units(other_side(u.side))
+	var foes: Array = []
+	for es in enemy_sides(u.side):
+		foes.append_array(get_on_field_units(str(es)))
 	var best = null
+	var best_d := INF
 	for f in foes:
 		var fu: MockUnit = f
 		if not fu.is_targetable():
 			continue
 		if fu.statuses.has("taunt"):
 			return fu
-		if best == null or not fu.is_partner:
+		# 主战优先，其次距离近
+		var d: float = u.position.distance_to(fu.position) + (400.0 if fu.is_partner else 0.0)
+		if d < best_d:
+			best_d = d
 			best = fu
 	return best
 
 
 func _step_partners(dt: float) -> void:
-	for side: String in SIDES:
+	for side: String in sides:
 		var pu = get_partner_unit(side)
 		if pu == null:
 			continue
@@ -1438,7 +1622,7 @@ func _step_unit(u: MockUnit, dt: float) -> void:
 			else:
 				u.position += to.normalized() * minf(spd * dt, to.length())
 				u.facing = to.normalized()
-			u.state = "retreating" if (u.side == "player" and to.y > 0) or (u.side == "opponent" and to.y < 0) else "seeking"
+			u.state = "retreating" if (u.team == "A" and to.y > 0) or (u.team == "B" and to.y < 0) else "seeking"
 			if float(b["timer"]) <= 0.0 and foe != null and foe.is_targetable():
 				var mid: String = u.move_ids[int(b["move_idx"]) % u.move_ids.size()]
 				b["move_idx"] = int(b["move_idx"]) + 1
@@ -1570,7 +1754,7 @@ func _step_projectiles(dt: float) -> void:
 		var hit_barrel: Dictionary = {}
 		for uid in units:
 			var u: MockUnit = units[uid]
-			if u.side != str(p["side"]) and u.is_targetable() and pos.distance_to(u.position) <= u.radius + 6.0:
+			if u.team != team_of(str(p["side"])) and u.is_targetable() and pos.distance_to(u.position) <= u.radius + 6.0:
 				reason = "unit"
 				hit_id = u.id
 				break
@@ -1643,13 +1827,20 @@ func _apply_damage(src: MockUnit, dst: MockUnit, mid: String, scale: float) -> v
 		(_brains[dst.id] as Dictionary)["timer"] = 0.3
 
 
+# win：1v1 为获胜席位 / "draw"；2v2 为获胜队伍 "A" | "B" | "draw"（契约：2v2 的 winner 等于 winner_team）
 func _end(win: String, reason: String) -> void:
 	if is_over:
 		return
 	is_over = true
 	winner = win
+	if win == "draw" or win == "":
+		winner_team = "draw"
+	elif win == "A" or win == "B":
+		winner_team = win
+	else:
+		winner_team = team_of(win)
 	end_reason = reason
-	for side: String in SIDES:
+	for side: String in sides:
 		if str(partner.get(side, "")) != "":
 			_return_partner(side, "battle_over")
-	_emit({"type": "battle_ended", "winner": win, "reason": reason})
+	_emit({"type": "battle_ended", "winner": win, "winner_team": winner_team, "reason": reason})

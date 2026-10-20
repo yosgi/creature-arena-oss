@@ -3,6 +3,7 @@ extends SceneTree
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
 var failures: Array[String] = []
 var checks := 0
@@ -52,6 +53,13 @@ func _initialize() -> void:
 				_check(not config.move(move_id).is_empty(), "%s stage %d move %s" % [family, stage, move_id])
 			_check(not config.move(unit.signature_move_id).is_empty(), "%s stage %d signature" % [family, stage])
 			_check(not config.move(unit.partner_skill_id).is_empty(), "%s stage %d partner skill" % [family, stage])
+	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每个形态都进图鉴且阶段 1 形态 id 即进化线 id
+	var idx = ContentIndex.load_default()
+	_check(idx.validate().is_empty(), "npc stages validate: %s" % [idx.validate()])
+	_check(idx.forms.size() == 100 and idx.families.size() == creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
+	for family: String in creatures:
+		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)
+		_check(idx.stage1_form(family) == family, "%s stage-1 form id equals family id" % family)
 	if failures.is_empty():
 		print("test_roster_100: OK (%d checks)" % checks)
 		quit(0)

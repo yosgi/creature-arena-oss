@@ -20,6 +20,15 @@ extends Control
 #   拖回底部手牌区或其它位置 = 取消。
 # 音效：HUD 不播放音频，只发 ui_sound(ui_id)：card_pick（开始拖牌）、card_drop（合法松手出牌）、card_reject（被拒 / 落在不可用目标）、
 #       card_return（取消飞回）、ui_click（轻点卡牌说明、结算按钮、设置齿轮）。战斗事件的声音由应用层按已结算事件播放。
+#
+# 卡面（P0：不查文档也能看懂）：费用（精灵球）+ 类型图标、短名称、一句效果、目标预览（换人 / 伙伴 = 可选后备头像，
+#   进化 = 当前主战头像 → 下一形态头像，护盾 = 主战头像）；不可打时目标行换成原因。轻点看详情气泡（列出可换上 / 可召唤的名字、
+#   进化"当前 → 下一形态"）。拖动时目标条与反馈行写出目标名字："换上：<名字>"、"召唤：<名字>"、"皮卡丘 → 雷丘"、
+#   绝招"<所属宝可梦>：<招式>"；无效目标写出原因。目标来自核心契约 sim.card_targets(side, card_id)（缺失时按 v3 规则回退）。
+# 2v2（docs/progression_2v2_contract.md 第 1 节）：viewer_side 为任意席位（a1 / a2 / b1 / b2）；顶部改为 4 张紧凑状态卡
+#   （左列 我方 / 队友，右列 对手 1 / 2：头像 + 标签、主战名 + 阶段星、HP、队员圆点、他人精灵球数），计时器移到信息带中央；
+#   自己 / 队友 / 敌队配色见 team_view.gd，与画面层一致。卡牌只作用于自己的宝可梦：落到队友状态卡或队友单位上不出牌并写明原因。
+#   结算按 winner_team 与观察者队伍判断胜负，并显示队伍结果与双方剩余宝可梦数。1v1 外观与交互不变。
 
 signal card_play_requested(card_id: String, target: Dictionary)
 signal restart_requested()
@@ -29,6 +38,7 @@ signal ui_sound(ui_id: String)
 signal settings_requested()
 
 const BattleText := preload("res://scripts/ui/battle_text.gd")
+const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 # 基准画布与分区高度（逻辑像素，乘以 _scale 使用）
@@ -48,6 +58,9 @@ const MINI_W := 136.0
 const MINI_H := 52.0
 const CHIP_W := 220.0
 const CHIP_H := 118.0
+const CHIP_W_SINGLE := 340.0  # 只有一个目标（进化 / 护盾）时目标条更宽，放得下"当前 → 下一形态"
+const MINI_CARD_H := 68.0     # 2v2 紧凑状态卡
+const MINI_CARD_STEP := 74.0
 const GEAR_SIZE := 64.0       # 设置齿轮（资源行右端，右手拇指可达，不占战场）
 const MIN_FONT_PX := 10       # 文字下限（物理像素）
 
@@ -100,9 +113,10 @@ const DEDUPE_DIST := 48.0
 const REASONS: Array[String] = ["battle_over", "card_not_in_hand", "unknown_card", "insufficient_pokeballs", "invalid_target",
 	"swap_in_progress", "no_bench", "same_terrain", "owner_not_active", "unit_busy", "signature_cooldown",
 	"max_stage", "partner_active", "partner_cooldown"]
-# 目标条上会让目标"不可落"的原因（其余如精灵球不足、忙碌为临时状态：仍可松手，由权威方裁决）
+# 目标条上会让目标"不可落"的原因（其余如精灵球不足、忙碌为临时状态：仍可松手，由权威方裁决）。
+# fainted 是 card_targets 对倒地队员给出的原因（不是出牌拒绝原因）。
 const BLOCKING_REASONS: Array[String] = ["max_stage", "partner_active", "partner_cooldown", "invalid_target", "no_bench",
-	"battle_over", "card_not_in_hand", "unknown_card", "owner_not_active"]
+	"battle_over", "card_not_in_hand", "unknown_card", "owner_not_active", "fainted"]
 const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit"]
 
 var sim = null                # 鸭子类型：契约中的 BattleSim 公开字段与方法
@@ -123,11 +137,13 @@ var _feedback_priority := 0
 var _feedback_blink := false
 var _shown_balls := 0.0
 var _ball_flash_until := -1.0
+# 以下按席位记录（setup 时按 sim 的全部席位重建）
 var _shown_hp: Dictionary = {"player": 1.0, "opponent": 1.0}
 var _shown_hp_unit: Dictionary = {"player": "", "opponent": ""}
 var _hit_flash_until: Dictionary = {"player": -1.0, "opponent": -1.0}
 var _alert_until: Dictionary = {"player": -1.0, "opponent": -1.0}   # 状态卡醒目闪框（对手伙伴 / 进化 / 自动绝招）
 var _last_active_id: Dictionary = {"player": "", "opponent": ""}
+var _avatar_cache: Dictionary = {}       # "creature:stage" -> Texture2D（或 null）
 var _terrain_pulse_until := -1.0
 var _banner := ""
 
@@ -155,6 +171,7 @@ var _result_reason := ""
 var _result_time := 0.0
 var _result_color := WHITE
 var _result_mode := "solo"
+var _result_team := ""                  # 2v2：win / lose / draw（队伍结果）；1v1 为空
 var _rematch_voted := false
 var _button_press_until: Dictionary = {}
 
@@ -203,7 +220,7 @@ func _fit_viewport() -> void:
 
 func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	sim = battle_sim
-	viewer_side = "opponent" if p_viewer_side == "opponent" else "player"
+	viewer_side = p_viewer_side if p_viewer_side != "" else "player"
 	_overlay_visible = false
 	_result_title = ""
 	_rematch_voted = false
@@ -219,16 +236,22 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	_slot_cache.clear()
 	_tip = {}
 	_cancel_drag(false)
-	_last_active_id = {"player": "", "opponent": ""}
-	_alert_until = {"player": -1.0, "opponent": -1.0}
-	if sim != null:
-		for side in ["player", "opponent"]:
-			_last_active_id[side] = str(_active_map().get(side, ""))
-	_shown_hp = {"player": 1.0, "opponent": 1.0}
-	_shown_hp_unit = {"player": "", "opponent": ""}
+	_result_team = ""
+	_avatar_cache.clear()
+	_last_active_id = {}
+	_alert_until = {}
+	_shown_hp = {}
+	_shown_hp_unit = {}
+	_hit_flash_until = {}
+	for side in _all_sides():
+		_last_active_id[side] = str(_active_map().get(side, "")) if sim != null else ""
+		_alert_until[side] = -1.0
+		_shown_hp[side] = 1.0
+		_shown_hp_unit[side] = ""
+		_hit_flash_until[side] = -1.0
 	_shown_balls = float(_side_state(viewer_side).get("pokeballs", 0))
 	if sim != null and bool(sim.is_over):
-		_show_result(str(sim.winner), str(_sim_get("end_reason", "")), float(sim.elapsed))
+		_show_result(str(sim.winner), str(_sim_get("end_reason", "")), float(sim.elapsed), str(_sim_get("winner_team", "")))
 	_update_layout()
 	if is_inside_tree():
 		layout_changed.emit(_field_rect)
@@ -266,13 +289,15 @@ func set_status_banner(text: String) -> void:
 func handle_event(ev: Dictionary) -> void:
 	var type: String = str(ev.get("type", ""))
 	var side: String = str(ev.get("side", ""))
-	var mine := side == viewer_side
+	var rel: String = _rel(side)
+	var mine := rel == "self"
+	var mate := rel == "mate"     # 2v2 队友：友方文案，不当作"对手"
 	match type:
 		"battle_started":
 			_overlay_visible = false
 			_set_feedback({}, MUTED, 0.0, 0, true)
 		"card_played":
-			_on_card_played(ev, mine)
+			_on_card_played(ev, rel)
 		"card_rejected":
 			if mine:
 				_on_rejected(str(ev.get("card_id", "")), str(ev.get("reason", "")))
@@ -301,21 +326,23 @@ func handle_event(ev: Dictionary) -> void:
 			var mref := _move_ref(str(ev.get("move_id", "")))
 			if mine:
 				_feed("battle.feed.sig_charging", {"name": _unit_ref(str(ev.get("unit_id", ""))), "move": mref}, GOLD, 2.0, 2)
+			elif mate:
+				_feed("battle.feed.mate_sig_charging", {"move": mref}, TeamView.MATE, 2.0, 1)
 			else:
 				_feed("battle.feed.rival_sig_charging", {"move": mref}, ALERT, maxf(1.6, float(ev.get("windup", 1.0)) + 0.4), 3, false, true)
 		"signature_resolved":
-			_on_signature_resolved(ev, mine)
+			_on_signature_resolved(ev, rel)
 		"signature_cancelled":
 			var cref := _move_ref(_unit_signature_move(str(ev.get("unit_id", ""))))
 			if mine:
 				_feed("battle.feed.sig_interrupted", {"move": cref}, RED, FEEDBACK_SECONDS, 2, true)
-			else:
+			elif not mate:
 				_feed("battle.feed.rival_sig_cancelled", {"move": cref}, GREEN, FEEDBACK_SECONDS, 2, true)
 		"shield_applied":
 			var red_pct: int = roundi(float(ev.get("reduction", 0.4)) * 100.0)
 			if mine:
 				_feed("battle.feed.shield_up", {"pct": red_pct, "seconds": roundi(float(ev.get("duration", 2.0)))}, KIND_COLORS["shield"], FEEDBACK_SECONDS, 1)
-			else:
+			elif not mate:
 				_feed("battle.feed.rival_shield", {"name": _unit_ref(str(ev.get("unit_id", "")))}, RIVAL_ACCENT, FEEDBACK_SECONDS, 1)
 		"shield_expired":
 			if mine and _side_of(str(ev.get("unit_id", ""))) == viewer_side:
@@ -324,21 +351,25 @@ func handle_event(ev: Dictionary) -> void:
 			var unit_id: String = str(ev.get("unit_id", ""))
 			if mine:
 				_feed("battle.feed.fainted", {"name": _unit_ref(unit_id)}, RED, FEEDBACK_SECONDS, 2, true)
+			elif mate:
+				_feed("battle.feed.mate_fainted", {"name": _unit_ref(unit_id)}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 			else:
 				_feed("battle.feed.rival_fainted", {"name": _unit_ref(unit_id)}, GREEN, FEEDBACK_SECONDS, 2, true)
 		"unit_swapped":
-			_on_unit_swapped(ev, mine)
+			_on_unit_swapped(ev, rel)
 		"partner_summoned":
 			var pref := _unit_ref(str(ev.get("unit_id", "")))
 			if mine:
 				_feed("battle.feed.partner_in", {"name": pref}, PARTNER_COLOR, FEEDBACK_SECONDS, 1)
+			elif mate:
+				_feed("battle.feed.mate_partner_in", {"name": pref}, PARTNER_COLOR, FEEDBACK_SECONDS, 1)
 			else:
 				_feed("battle.feed.rival_partner_in", {"name": pref}, ALERT, FEEDBACK_SECONDS + 0.4, 3, false, true)
 				_alert_until[side] = _clock + 1.6
 		"partner_skill_used":
 			var sref := _move_ref(str(ev.get("move_id", "")))
-			if mine:
-				_feed("battle.feed.partner_skill", {"name": _unit_ref(str(ev.get("unit_id", ""))), "move": sref}, PARTNER_COLOR, FEEDBACK_SECONDS, 1)
+			if mine or mate:
+				_feed("battle.feed.partner_skill", {"name": _unit_ref(str(ev.get("unit_id", ""))), "move": sref}, PARTNER_COLOR, FEEDBACK_SECONDS, 1 if mine else 0)
 			else:
 				_feed("battle.feed.rival_partner_skill", {"move": sref}, ALERT, FEEDBACK_SECONDS, 2, false, true)
 		"partner_returned":
@@ -346,21 +377,21 @@ func handle_event(ev: Dictionary) -> void:
 			if reason == "timeout":
 				if mine:
 					_feed("battle.feed.partner_back", {"name": _unit_ref(str(ev.get("unit_id", "")))}, MUTED, 1.8, 1)
-				else:
+				elif not mate:
 					_feed("battle.feed.rival_partner_back", {}, GREEN, 1.8, 1)
 		"evolved":
-			_on_evolved(ev, mine)
+			_on_evolved(ev, rel)
 		"status_applied":
 			var stref := BattleText.status_ref(str(ev.get("status", "")))
 			var tname := _unit_ref(str(ev.get("unit_id", "")))
-			if mine:
+			if mine or mate:
 				_feed("battle.feed.status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
 			else:
 				_feed("battle.feed.rival_status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
 		"skill_used":
 			if str(ev.get("kind", "")) != "field":
 				var kref := _move_ref(str(ev.get("move_id", "")))
-				if mine:
+				if mine or mate:
 					_feed("battle.feed.skill", {"name": _unit_ref(str(ev.get("unit_id", ""))), "move": kref}, MUTED, 1.6, 0)
 				else:
 					_feed("battle.feed.rival_skill", {"name": _unit_ref(str(ev.get("unit_id", ""))), "move": kref}, RIVAL_ACCENT, 1.6, 0)
@@ -368,10 +399,12 @@ func handle_event(ev: Dictionary) -> void:
 			_terrain_pulse_until = _clock + 0.8
 			var tid: String = str(ev.get("terrain", ""))
 			if tid != "" and tid != "neutral":
-				var by_side: String = str(ev.get("by_side", side))
+				var by_rel: String = _rel(str(ev.get("by_side", side)))
 				var fref := BattleText.terrain_ref(tid, _cfg())
-				if by_side == viewer_side:
+				if by_rel == "self":
 					_feed("battle.feed.field_set", {"name": _unit_ref(str(ev.get("by_unit", ""))), "field": fref}, _terrain_color(tid), FEEDBACK_SECONDS, 1)
+				elif by_rel == "mate":
+					_feed("battle.feed.mate_field_set", {"field": fref}, _terrain_color(tid), FEEDBACK_SECONDS, 1)
 				else:
 					_feed("battle.feed.rival_field_set", {"field": fref}, RIVAL_ACCENT, FEEDBACK_SECONDS, 1)
 		"terrain_expired":
@@ -387,14 +420,16 @@ func handle_event(ev: Dictionary) -> void:
 				_feed(key, {"percent": pct}, GOLD, FEEDBACK_SECONDS, 1)
 				if str(ev.get("reward_kind", "")) == "pokeball":
 					_ball_flash_until = _clock + 0.5
-			elif side == "player" or side == "opponent":
+			elif mate:
+				_feed("battle.feed.mate_barrel", {}, TeamView.MATE, 1.8, 1)
+			elif side != "":
 				_feed("battle.feed.rival_barrel", {}, RIVAL_ACCENT, 1.8, 1)
 		"damage":
 			var target_side: String = _side_of(str(ev.get("target_id", "")))
 			if target_side != "":
 				_hit_flash_until[target_side] = _clock + 0.25
 		"battle_ended":
-			_show_result(str(ev.get("winner", "")), str(ev.get("reason", "")), float(ev.get("time", _sim_elapsed())))
+			_show_result(str(ev.get("winner", "")), str(ev.get("reason", "")), float(ev.get("time", _sim_elapsed())), str(ev.get("winner_team", "")))
 	queue_redraw()
 
 
@@ -414,6 +449,14 @@ func get_result_text() -> String:
 	return "%s|%s" % [_result_title_text(), _result_reason_text()]
 
 
+# 2v2 队伍结果行（按当前语言解析）；1v1 为空
+func get_result_team_text() -> String:
+	if _result_team == "" or not _overlay_visible:
+		return ""
+	var alive := _alive_by_relation()
+	return BattleText.t("battle.result.team_line", {"result": BattleText.loc_ref("battle.result.team_%s" % _result_team), "ours": alive.x, "theirs": alive.y})
+
+
 func get_result_button_rect(id: String) -> Rect2:
 	var rects := _result_button_rects()
 	return rects.get(id, Rect2())
@@ -427,20 +470,59 @@ func is_dragging() -> bool:
 	return not _press.is_empty() and bool(_press.get("dragging", false))
 
 
+# 状态卡矩形。which：1v1 为 "you" / "rival"；2v2 另有 "mate"、"foe1"（= "rival"）、"foe2"。不存在返回空矩形。
 func get_status_card_rect(which: String) -> Rect2:
 	var s: float = _scale
 	var pad: float = PAD * s
 	var card_w: float = (size.x - pad * 3.0) * 0.5
+	if _team_mode():
+		var side := ""
+		match which:
+			"you":
+				side = viewer_side
+			"mate":
+				var m := _mates()
+				side = str(m[0]) if not m.is_empty() else ""
+			"rival", "foe1", "foe2":
+				var e := _enemies()
+				var i := 1 if which == "foe2" else 0
+				side = str(e[i]) if e.size() > i else ""
+		return get_player_card_rect(side)
 	if which == "you":
 		return Rect2(pad, 12.0 * s, card_w, 116.0 * s)
 	return Rect2(pad * 2.0 + card_w, 12.0 * s, card_w, 116.0 * s)
 
 
-# YOU / RIVAL 卡上某队员圆点的中心；不存在返回 (-1, -1)
+# 某席位的状态卡矩形：1v1 为 YOU / RIVAL 卡；2v2 为紧凑卡（左列 我方 / 队友，右列 对手 1 / 2）
+func get_player_card_rect(side: String) -> Rect2:
+	var cards := _player_cards()
+	return cards.get(side, Rect2())
+
+
+func _player_cards() -> Dictionary:
+	var out: Dictionary = {}
+	if sim == null:
+		return out
+	var s: float = _scale
+	var pad: float = PAD * s
+	var card_w: float = (size.x - pad * 3.0) * 0.5
+	if not _team_mode():
+		out[viewer_side] = Rect2(pad, 12.0 * s, card_w, 116.0 * s)
+		out[_rival_side()] = Rect2(pad * 2.0 + card_w, 12.0 * s, card_w, 116.0 * s)
+		return out
+	var cols: Array = [[viewer_side] + _mates(), _enemies()]
+	for col in 2:
+		var list: Array = cols[col]
+		for row in mini(2, list.size()):
+			out[str(list[row])] = Rect2(pad + float(col) * (card_w + pad), (8.0 + float(row) * MINI_CARD_STEP) * s, card_w, MINI_CARD_H * s)
+	return out
+
+
+# 状态卡上某队员圆点的中心（任一席位）；不存在返回 (-1, -1)
 func get_team_dot_center(unit_id: String) -> Vector2:
-	for which in ["you", "rival"]:
-		var side: String = viewer_side if which == "you" else _rival_side()
-		for e in _team_dot_centers(side, get_status_card_rect(which)):
+	var cards := _player_cards()
+	for side in cards:
+		for e in _team_dot_centers(str(side), cards[side]):
 			if str((e as Dictionary)["unit_id"]) == unit_id:
 				return (e as Dictionary)["center"]
 	return Vector2(-1, -1)
@@ -490,8 +572,36 @@ func get_drop_chips(kind: String) -> Array:
 		var d: Dictionary = (chip as Dictionary).duplicate()
 		d["label"] = BattleText.resolve(d["label_ref"])
 		d.erase("label_ref")
+		d["name"] = BattleText.resolve(_unit_ref(str(d["unit_id"])))
+		if kind == "evolve":
+			d["next_name"] = BattleText.resolve(BattleText.next_form_ref(_units().get(str(d["unit_id"])), _cfg(), int(d.get("next_stage", 0))))
 		out.append(d)
 	return out
+
+
+# 正在拖拽时反馈行的提示文字（按当前语言解析）；未拖拽返回 ""
+func get_drag_hint_text() -> String:
+	if not is_dragging():
+		return ""
+	return str(_drag_hint()[0])
+
+
+# 卡面显示的文字（测试用）：{name, effect, reason, cost, targets: [目标行头像的 unit_id], owner, move}
+func get_card_face(card_id: String) -> Dictionary:
+	for c in _hand():
+		var cd: Dictionary = c
+		if str(cd["card_id"]) != card_id:
+			continue
+		var info := _card_info(cd)
+		var out := {"name": BattleText.resolve(_card_face_name_ref(cd)), "effect": BattleText.resolve(_card_effect_ref(cd)),
+			"reason": BattleText.resolve(info["short_ref"]) if not bool(info["ok"]) else "", "cost": int(info["cost"]), "targets": [], "owner": "", "move": ""}
+		for t in _face_targets(cd):
+			(out["targets"] as Array).append(str((t as Dictionary)["unit_id"]))
+		if str(cd["kind"]) == "signature":
+			out["owner"] = BattleText.resolve(_unit_ref(str(cd.get("unit_id", ""))))
+			out["move"] = BattleText.resolve(_move_ref(str(cd.get("move_id", ""))))
+		return out
+	return {}
 
 
 func get_card_state(card_id: String) -> Dictionary:
@@ -744,6 +854,11 @@ func _drop_target(card: Dictionary, pos: Vector2) -> Dictionary:
 					return {"legal": false, "target": {}, "where": "chip", "chip_unit": str(cd["unit_id"]), "blocked_reason": str(cd["reason"]), "blocked_ref": cd["label_ref"]}
 			var unit_id := ""
 			var you := get_status_card_rect("you")
+			var mate_hit := _teammate_target_at(pos)
+			if mate_hit != "" and not you.has_point(pos):
+				# 2v2：卡牌只作用于自己的宝可梦（首版），队友的状态卡 / 单位不可落
+				return {"legal": false, "target": {}, "where": "mate", "chip_unit": mate_hit, "blocked_reason": "not_yours",
+					"blocked_ref": BattleText.loc_ref("battle.hint.not_yours")}
 			if you.has_point(pos):
 				out["where"] = "status"
 				match kind:
@@ -803,7 +918,9 @@ func _update_preview() -> void:
 					"move_id": str(card.get("move_id", "")), "reason_text": BattleText.resolve(_short_ref(str(check.get("reason", ""))))}
 		"swap", "shield", "partner", "evolve":
 			var where: String = str(drop.get("where", "none"))
-			if where != "hand":
+			if where == "mate":
+				preview = {"kind": "blocked", "unit_id": str(drop.get("chip_unit", "")), "valid": false, "reason_text": Loc.t("battle.hint.not_yours")}
+			elif where != "hand":
 				var target2: Dictionary = drop.get("target", {})
 				var uid: String = str(target2.get("unit_id", drop.get("chip_unit", "")))
 				if uid == "":
@@ -819,23 +936,55 @@ func _update_preview() -> void:
 	_arena_view.set_aim_preview(preview)
 
 
+# 2v2：落点处的队友目标（队友状态卡或队友在场的主战 / 伙伴附近）；没有返回 ""
+func _teammate_target_at(pos: Vector2) -> String:
+	if not _team_mode():
+		return ""
+	var cards := _player_cards()
+	for side in _mates():
+		var r: Rect2 = cards.get(side, Rect2())
+		if r.has_point(pos):
+			return _active_id(str(side))
+	if not _field_rect.has_point(pos):
+		return ""
+	var own_id := _active_id(viewer_side)
+	var own_d: float = pos.distance_to(_unit_screen_pos(own_id)) if own_id != "" else INF
+	var best := ""
+	var best_d := UNIT_DROP_RADIUS * _scale
+	for side in _mates():
+		for uid in [_active_id(str(side)), _partner_id(str(side))]:
+			if str(uid) == "":
+				continue
+			var u = _units().get(str(uid))
+			if u == null or not u.is_alive() or not bool(u.is_on_field()):
+				continue
+			var d: float = pos.distance_to(_unit_screen_pos(str(uid)))
+			if d <= best_d and d < own_d:
+				best_d = d
+				best = str(uid)
+	return best
+
+
 func _show_card_tip(card: Dictionary) -> void:
 	var cost := _cost_of(card)
 	var title := BattleText.loc_ref("battle.tip.title", {"name": _card_title_ref(card), "cost": cost})
 	var body: Dictionary = {}
 	match str(card["kind"]):
 		"swap":
-			body = BattleText.loc_ref("battle.tip.swap", {"name": _unit_ref(_swap_default())})
+			body = BattleText.loc_ref("battle.tip.swap", {"names": _target_names_ref(card)})
 		"shield":
 			var def: Dictionary = _cfg_section("cards").get("shield", {})
 			body = BattleText.loc_ref("battle.tip.shield", {"pct": roundi(float(def.get("damage_reduction", 0.4)) * 100.0), "seconds": roundi(float(def.get("duration", 2.0)))})
 		"partner":
 			var pdef: Dictionary = _cfg_section("cards").get("partner", {})
-			body = BattleText.loc_ref("battle.tip.partner", {"seconds": roundi(float(pdef.get("duration", 8.0))), "cooldown": roundi(float(pdef.get("recall_cooldown", 12.0)))})
+			body = BattleText.loc_ref("battle.tip.partner", {"seconds": roundi(float(pdef.get("duration", 8.0))), "cooldown": roundi(float(pdef.get("recall_cooldown", 12.0))), "names": _target_names_ref(card)})
 		"evolve":
 			var u = _display_unit(viewer_side)
 			var st := _unit_stage(u)
-			body = BattleText.loc_ref("battle.tip.evolve", {"name": _unit_ref(str(u.id) if u != null else ""), "stage": st.x, "max": st.y})
+			if st.x >= st.y:
+				body = BattleText.loc_ref("battle.tip.evolve_max", {"name": _unit_ref(str(u.id) if u != null else "")})
+			else:
+				body = BattleText.loc_ref("battle.tip.evolve", {"from": _unit_ref(str(u.id) if u != null else ""), "to": BattleText.next_form_ref(u, _cfg()), "stage": st.x + 1, "max": st.y})
 		"signature":
 			var m := _move_def(str(card.get("move_id", "")))
 			var shape := "battle.tip.shape_line" if str(m.get("shape", "")) == "line" else "battle.tip.shape_circle"
@@ -881,26 +1030,31 @@ func _press_result_button(pos: Vector2) -> void:
 
 # ---------------------------------------------------------------- 事件反馈
 
-func _on_card_played(ev: Dictionary, mine: bool) -> void:
+func _on_card_played(ev: Dictionary, rel: String) -> void:
 	var cid: String = str(ev.get("card_id", ""))
-	_pending.erase(cid)
+	if rel == "self":
+		_pending.erase(cid)
 	var kind: String = str(ev.get("kind", ""))
 	var target: Dictionary = ev.get("target", {})
 	match kind:
 		"swap":
 			var in_ref := _unit_ref(str(target.get("unit_id", "")))
-			if mine:
+			if rel == "self":
 				_feed("battle.feed.go", {"name": in_ref}, GREEN, FEEDBACK_SECONDS, 1)
+			elif rel == "mate":
+				_feed("battle.feed.mate_swapped", {"name": in_ref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 			else:
 				_feed("battle.feed.rival_swapped", {"name": in_ref}, RIVAL_ACCENT, FEEDBACK_SECONDS, 1)
 		"shield":
-			if not mine:
+			if rel == "enemy":
 				_feed("battle.feed.rival_shield", {"name": _unit_ref(str(target.get("unit_id", _active_id(str(ev.get("side", ""))))))}, RIVAL_ACCENT, FEEDBACK_SECONDS, 1)
 		"signature":
 			if bool(ev.get("auto", false)):
 				var mref := _move_ref(_unit_signature_move(str(ev.get("unit_id", ""))))
-				if mine:
+				if rel == "self":
 					_feed("battle.feed.auto_cast", {"move": mref}, GOLD, FEEDBACK_SECONDS, 2, true)
+				elif rel == "mate":
+					_feed("battle.feed.mate_auto_cast", {"move": mref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 				else:
 					_feed("battle.feed.rival_auto_cast", {"move": mref}, ALERT, FEEDBACK_SECONDS, 3, true, true)
 					_alert_until[str(ev.get("side", ""))] = _clock + 1.6
@@ -931,10 +1085,13 @@ func _on_recycled(ev: Dictionary) -> void:
 	_feed("battle.feed.recycled", {"card": BattleText.card_ref(def_id if def_id != "" else str(card.get("def_id", "")), _cfg()), "percent": pct}, ORANGE, FEEDBACK_SECONDS, 1)
 
 
-func _on_signature_resolved(ev: Dictionary, mine: bool) -> void:
+func _on_signature_resolved(ev: Dictionary, rel: String) -> void:
 	var mref := _move_ref(str(ev.get("move_id", "")))
 	var hits: Array = ev.get("hit_ids", [])
-	if mine:
+	if rel == "mate":
+		_feed("battle.feed.mate_sig_miss" if hits.is_empty() else "battle.feed.mate_sig_hit", {"move": mref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
+		return
+	if rel == "self":
 		if hits.is_empty():
 			_feed("battle.feed.sig_miss", {"move": mref}, MUTED, FEEDBACK_SECONDS, 2, true)
 		else:
@@ -946,10 +1103,14 @@ func _on_signature_resolved(ev: Dictionary, mine: bool) -> void:
 			_feed("battle.feed.rival_sig_hit", {"move": mref}, RED, FEEDBACK_SECONDS, 2, true)
 
 
-func _on_unit_swapped(ev: Dictionary, mine: bool) -> void:
+func _on_unit_swapped(ev: Dictionary, rel: String) -> void:
 	var in_ref := _unit_ref(str(ev.get("in_id", "")))
 	var out_ref := _unit_ref(str(ev.get("out_id", "")))
 	var forced: bool = bool(ev.get("forced", false))
+	var mine := rel == "self"
+	if rel == "mate":
+		_feed("battle.feed.mate_swapped", {"name": in_ref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
+		return
 	if forced:
 		if mine:
 			_feed("battle.feed.forced_swap", {"out": out_ref, "in": in_ref}, WHITE, FEEDBACK_SECONDS, 2, true)
@@ -961,7 +1122,8 @@ func _on_unit_swapped(ev: Dictionary, mine: bool) -> void:
 		_feed("battle.feed.rival_swapped", {"name": in_ref}, RIVAL_ACCENT, FEEDBACK_SECONDS, 1)
 
 
-func _on_evolved(ev: Dictionary, mine: bool) -> void:
+func _on_evolved(ev: Dictionary, rel: String) -> void:
+	var mine := rel == "self"
 	var uid: String = str(ev.get("unit_id", ""))
 	var u = _units().get(uid)
 	var stage: int = int(ev.get("stage", 2))
@@ -973,24 +1135,36 @@ func _on_evolved(ev: Dictionary, mine: bool) -> void:
 			_feed("battle.feed.evolved_auto", {"name": name_ref, "stage": stage}, GOLD, FEEDBACK_SECONDS + 0.6, 2, true)
 		else:
 			_feed("battle.feed.evolved", {"name": name_ref, "stage": stage}, GOLD, FEEDBACK_SECONDS, 2, true)
+	elif rel == "mate":
+		_feed("battle.feed.mate_evolved", {"name": name_ref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 	else:
 		_feed("battle.feed.rival_evolved", {"name": name_ref, "stage": stage}, ALERT, FEEDBACK_SECONDS + 0.4, 3, false, true)
 		_alert_until[str(ev.get("side", ""))] = _clock + 1.6
 
 
-func _show_result(winner: String, reason: String, time_sec: float) -> void:
+# 胜负：有 winner_team（v4 核心；2v2 的 winner 本身就是队伍）时与观察者所在队伍比较；否则按旧 1v1 规则比较席位。
+func _show_result(winner: String, reason: String, time_sec: float, winner_team: String = "") -> void:
 	_overlay_visible = true
 	_cancel_drag(false)
 	_tip = {}
-	if winner == viewer_side:
-		_result_title = "victory"
-		_result_color = GREEN
-	elif winner == "player" or winner == "opponent":
-		_result_title = "defeat"
-		_result_color = RED
-	else:
-		_result_title = "draw"
-		_result_color = GOLD
+	var wt := winner_team
+	if wt == "" and _team_mode():
+		wt = winner
+	var outcome := "draw"
+	if wt != "":
+		if wt != "draw" and wt == TeamView.team_of(sim, viewer_side):
+			outcome = "victory"
+		elif wt == "A" or wt == "B":
+			outcome = "defeat"
+	elif winner == viewer_side:
+		outcome = "victory"
+	elif winner != "" and winner != "draw" and _all_sides().has(winner):
+		outcome = "defeat"
+	_result_title = outcome
+	_result_color = GREEN if outcome == "victory" else (RED if outcome == "defeat" else GOLD)
+	_result_team = ""
+	if _team_mode():
+		_result_team = {"victory": "win", "defeat": "lose"}.get(outcome, "draw")
 	_result_reason = reason
 	_result_time = time_sec
 
@@ -1050,8 +1224,8 @@ func _process(delta: float) -> void:
 	if sim != null:
 		var target: float = float(_side_state(viewer_side).get("pokeballs", 0))
 		_shown_balls = move_toward(_shown_balls, target, (6.0 if target >= _shown_balls else 20.0) * delta)
-		for side in ["player", "opponent"]:
-			_update_shown_hp(side, delta)
+		for side in _all_sides():
+			_update_shown_hp(str(side), delta)
 		_expire_card_anims()
 		if _overlay_visible and not _press.is_empty():
 			_cancel_drag(false)
@@ -1134,8 +1308,48 @@ func _cfg_section(name: String) -> Dictionary:
 	return d if d is Dictionary else {}
 
 
+# 1v1 的对手席位；2v2 为第一个敌方席位
 func _rival_side() -> String:
+	var e := _enemies()
+	if not e.is_empty():
+		return str(e[0])
 	return "opponent" if viewer_side == "player" else "player"
+
+
+func _all_sides() -> Array:
+	return TeamView.sides(sim)
+
+
+func _team_mode() -> bool:
+	return sim != null and TeamView.is_team_mode(sim)
+
+
+func _rel(side: String) -> String:
+	return TeamView.relation(sim, viewer_side, side)
+
+
+func _enemies() -> Array:
+	return TeamView.enemy_sides(sim, viewer_side) if sim != null else []
+
+
+func _mates() -> Array:
+	return TeamView.teammates(sim, viewer_side) if sim != null else []
+
+
+# (本队存活宝可梦数, 敌队存活宝可梦数)
+func _alive_by_relation() -> Vector2i:
+	var ours := 0
+	var theirs := 0
+	for side in _all_sides():
+		var enemy := _rel(str(side)) == "enemy"
+		for uid in _team_ids(str(side)):
+			var u = _units().get(str(uid))
+			if u != null and u.is_alive():
+				if enemy:
+					theirs += 1
+				else:
+					ours += 1
+	return Vector2i(ours, theirs)
 
 
 func _active_map() -> Dictionary:
@@ -1330,6 +1544,8 @@ func _short_ref(reason: String) -> Dictionary:
 		return {}
 	if reason == "partner_cooldown":
 		return BattleText.loc_ref("battle.short.partner_cooldown", {"seconds": ceili(_min_partner_cooldown())})
+	if reason == "fainted":
+		return BattleText.loc_ref("battle.chip.fainted")
 	if REASONS.has(reason):
 		return BattleText.loc_ref("battle.short.%s" % reason)
 	return BattleText.loc_ref("battle.short.unavailable")
@@ -1357,7 +1573,7 @@ func _card_info(card: Dictionary) -> Dictionary:
 	var probe: Dictionary = {}
 	var kind: String = str(card["kind"])
 	if kind == "signature":
-		var foe = sim.get_active_unit(sim.other_side(viewer_side)) if sim != null else null
+		var foe = sim.get_active_unit(_rival_side()) if sim != null else null
 		var me = _units().get(str(card.get("unit_id", "")))
 		var pt: Vector2 = Vector2(240, 288)
 		if foe != null:
@@ -1383,9 +1599,9 @@ func _target_block_ref(card: Dictionary, unit_id: String, reason: String) -> Dic
 	var u = _units().get(unit_id)
 	if u != null and not u.is_alive():
 		return BattleText.loc_ref("battle.chip.fainted")
+	if u != null and bool(_ug(u, "is_partner", false)):
+		return BattleText.loc_ref("battle.chip.assisting")
 	if str(card["kind"]) == "partner":
-		if u != null and bool(_ug(u, "is_partner", false)):
-			return BattleText.loc_ref("battle.chip.assisting")
 		var cd: float = float(_ug(u, "partner_cooldown", 0.0))
 		if cd > 0.0:
 			return BattleText.loc_ref("battle.chip.cooldown", {"seconds": ceili(cd)})
@@ -1431,14 +1647,14 @@ func _screen_to_world(p: Vector2) -> Vector2:
 		return _arena_view.screen_to_world(p)
 	var m := _fallback_mapping()
 	var d: Vector2 = (p - (m[0] as Vector2)) / float(m[1])
-	return (m[2] as Vector2) - d if viewer_side == "opponent" else d
+	return (m[2] as Vector2) - d if TeamView.viewer_flipped(sim, viewer_side) else d
 
 
 func _world_to_screen(p: Vector2) -> Vector2:
 	if _arena_view != null:
 		return _arena_view.world_to_screen(p)
 	var m := _fallback_mapping()
-	var d: Vector2 = (m[2] as Vector2) - p if viewer_side == "opponent" else p
+	var d: Vector2 = (m[2] as Vector2) - p if TeamView.viewer_flipped(sim, viewer_side) else p
 	return (m[0] as Vector2) + d * float(m[1])
 
 
@@ -1498,39 +1714,144 @@ func _mini_rect(i: int) -> Rect2:
 	return Rect2(sig.end.x - MINI_W * s * float(i + 1) - 8.0 * s * float(i), sig.position.y - MINI_H * s - 8.0 * s, MINI_W * s, MINI_H * s)
 
 
-# 目标条：[{unit_id, rect, legal, reason, label_ref}]
-func _strip_chips(card: Dictionary) -> Array:
+# 卡牌目标（契约 v4 sim.card_targets(side, card_id)）：[{unit_id, creature_id, stage, ok, reason, next_stage?, move_id?}]。
+# sim 没有该方法（旧核心 / 无 card_id 的探测卡）时按 v3 规则自行列出：swap = 存活后备，partner = 全部非主战队员，
+# shield / evolve = 主战，signature = 所属单位。
+func _card_targets(card: Dictionary) -> Array:
+	var cid: String = str(card.get("card_id", ""))
 	var kind: String = str(card.get("kind", ""))
-	var units: Array = []
+	if sim != null and cid != "" and sim.has_method("card_targets"):
+		var t = sim.card_targets(viewer_side, cid)
+		if t is Array:
+			return t
+	var units_list: Array = []
 	match kind:
 		"swap":
-			units = _bench_units()
-		"shield", "evolve":
-			var a = sim.get_active_unit(viewer_side) if sim != null else null
-			if a != null:
-				units = [a]
+			units_list = _bench_units()
 		"partner":
 			for uid in _team_ids(viewer_side):
 				if str(uid) == _active_id(viewer_side):
 					continue
 				var u = _units().get(str(uid))
 				if u != null:
-					units.append(u)
+					units_list.append(u)
+		"shield", "evolve":
+			var a = sim.get_active_unit(viewer_side) if sim != null else null
+			if a != null:
+				units_list = [a]
+		"signature":
+			var o = _units().get(str(card.get("unit_id", "")))
+			if o != null:
+				units_list = [o]
+	var out: Array = []
+	for u in units_list:
+		var uid: String = str(u.id)
+		var check := {"ok": true, "reason": ""}
+		if cid != "":
+			check = _can_play(card, {"point": _vec(u.position)} if kind == "signature" else {"unit_id": uid})
+		var st := _unit_stage(u)
+		var e := {"unit_id": uid, "creature_id": str(u.creature_id), "stage": st.x, "ok": bool(check.get("ok", false)), "reason": str(check.get("reason", ""))}
+		if kind == "evolve":
+			e["next_stage"] = mini(st.x + 1, st.y)
+		if kind == "signature":
+			e["move_id"] = str(card.get("move_id", ""))
+		out.append(e)
+	return out
+
+
+# 卡面目标行要显示的目标（换人 / 伙伴：可选的后备；护盾 / 进化：主战）
+func _face_targets(card: Dictionary) -> Array:
+	var kind: String = str(card.get("kind", ""))
+	var out: Array = []
+	for t in _card_targets(card):
+		var e: Dictionary = t
+		match kind:
+			"swap", "partner":
+				var u = _units().get(str(e["unit_id"]))
+				if u != null and u.is_alive() and not BLOCKING_REASONS.has(str(e.get("reason", ""))):
+					out.append(e)
+			"shield", "evolve":
+				out.append(e)
+	return out
+
+
+# 详情气泡里的名字列表（"皮卡丘、杰尼龟"）；没有时为"暂无"
+func _target_names_ref(card: Dictionary) -> Dictionary:
+	var parts: Array = []
+	for t in _face_targets(card):
+		parts.append(BattleText.resolve(_unit_ref(str((t as Dictionary)["unit_id"]))))
+	if parts.is_empty():
+		return BattleText.loc_ref("battle.tip.no_names")
+	return {"content": "", "fb": Loc.t("battle.tip.list_sep").join(PackedStringArray(parts))}
+
+
+# 选中目标后写出的文字："换上：X"、"召唤：X"、"X → Y"、"护盾：X"
+func _target_text_ref(card: Dictionary, uid: String) -> Dictionary:
+	match str(card.get("kind", "")):
+		"swap":
+			return BattleText.loc_ref("battle.hint.swap_to", {"name": _unit_ref(uid)})
+		"partner":
+			return BattleText.loc_ref("battle.hint.partner_to", {"name": _unit_ref(uid)})
+		"evolve":
+			return BattleText.loc_ref("battle.hint.evolve_to", {"from": _unit_ref(uid), "to": BattleText.next_form_ref(_units().get(uid), _cfg())})
+		"shield":
+			return BattleText.loc_ref("battle.hint.shield_to", {"card": BattleText.card_ref("shield", _cfg()), "name": _unit_ref(uid)})
+	return {}
+
+
+func _card_face_name_ref(card: Dictionary) -> Dictionary:
+	if str(card.get("kind", "")) == "signature":
+		return _move_ref(str(card.get("move_id", "")))
+	return BattleText.card_short_ref(str(card.get("def_id", card.get("kind", ""))), _cfg())
+
+
+# 卡面一句效果
+func _card_effect_ref(card: Dictionary) -> Dictionary:
+	var cards := _cfg_section("cards")
+	match str(card.get("kind", "")):
+		"swap":
+			return BattleText.loc_ref("battle.card.effect.swap")
+		"shield":
+			var def: Dictionary = cards.get("shield", {})
+			return BattleText.loc_ref("battle.card.effect.shield", {"pct": roundi(float(def.get("damage_reduction", 0.4)) * 100.0), "seconds": roundi(float(def.get("duration", 2.0)))})
+		"partner":
+			var pdef: Dictionary = cards.get("partner", {})
+			return BattleText.loc_ref("battle.card.effect.partner", {"seconds": roundi(float(pdef.get("duration", 8.0)))})
+		"evolve":
+			return BattleText.loc_ref("battle.card.effect.evolve")
+		"signature":
+			var m := _move_def(str(card.get("move_id", "")))
+			return BattleText.loc_ref("battle.card.effect.signature_line" if str(m.get("shape", "")) == "line" else "battle.card.effect.signature_circle")
+	return {}
+
+
+# 目标条：[{unit_id, rect, legal, reason, label_ref, next_stage?}]（目标来自 _card_targets）
+func _strip_chips(card: Dictionary) -> Array:
+	var kind: String = str(card.get("kind", ""))
+	var entries: Array = []
+	for t in _card_targets(card):
+		var e: Dictionary = t
+		var u = _units().get(str(e["unit_id"]))
+		if u == null:
+			continue
+		if kind == "swap" and not u.is_alive():
+			continue
+		entries.append(e)
 	var out: Array = []
 	var s: float = _scale
-	var n := units.size()
-	if n == 0:
+	var n := entries.size()
+	if n == 0 or kind == "signature":
 		return out
 	var gap: float = 16.0 * s
-	var cw: float = minf(CHIP_W * s, (size.x - PAD * s * 2.0 - gap * float(n - 1)) / float(n))
+	var cw: float = minf((CHIP_W_SINGLE if n == 1 else CHIP_W) * s, (size.x - PAD * s * 2.0 - gap * float(n - 1)) / float(n))
 	var total: float = cw * float(n) + gap * float(n - 1)
 	var x0: float = (size.x - total) * 0.5
-	var y: float = _field_rect.end.y - (CHIP_H + 16.0) * s
+	var y: float = _strip_top()
 	for i in n:
-		var u = units[i]
-		var uid: String = str(u.id)
-		var check := _can_play(card, {"unit_id": uid}) if str(card.get("card_id", "")) != "" else {"ok": true, "reason": ""}
-		var reason: String = str(check.get("reason", ""))
+		var e: Dictionary = entries[i]
+		var uid: String = str(e["unit_id"])
+		var u = _units().get(uid)
+		var reason: String = str(e.get("reason", ""))
 		var legal := not BLOCKING_REASONS.has(reason)
 		var label: Dictionary
 		if not legal:
@@ -1544,12 +1865,18 @@ func _strip_chips(card: Dictionary) -> Array:
 				"partner":
 					label = BattleText.loc_ref("battle.chip.partner")
 				"evolve":
-					var st := _unit_stage(u)
-					label = BattleText.loc_ref("battle.chip.stage", {"from": st.x, "to": st.x + 1})
+					label = BattleText.loc_ref("battle.chip.evolve", {"from": _unit_ref(uid), "to": BattleText.next_form_ref(u, _cfg(), int(e.get("next_stage", 0)))})
 				_:
 					label = {}
-		out.append({"unit_id": uid, "rect": Rect2(x0 + (cw + gap) * float(i), y, cw, CHIP_H * s), "legal": legal, "reason": reason, "label_ref": label})
+		var chip := {"unit_id": uid, "rect": Rect2(x0 + (cw + gap) * float(i), y, cw, CHIP_H * s), "legal": legal, "reason": reason, "label_ref": label}
+		if e.has("next_stage"):
+			chip["next_stage"] = int(e["next_stage"])
+		out.append(chip)
 	return out
+
+
+func _strip_top() -> float:
+	return _field_rect.end.y - (CHIP_H + 16.0) * _scale
 
 
 # ---------------------------------------------------------------- 绘制
@@ -1592,10 +1919,17 @@ func _draw_top(w: float) -> void:
 	draw_line(Vector2(0.0, top_h), Vector2(w, top_h), PANEL_EDGE, 3.0 * s)
 
 	var rival := _rival_side()
-	_draw_status_card(get_status_card_rect("you"), viewer_side, Loc.t("battle.hud.you"), PLAYER_ACCENT)
-	_draw_status_card(get_status_card_rect("rival"), rival, Loc.t("battle.hud.rival"), RIVAL_ACCENT)
+	var team_mode := _team_mode()
+	if team_mode:
+		var cards := _player_cards()
+		for side in cards:
+			_draw_compact_card(cards[side], str(side))
+	else:
+		_draw_status_card(get_status_card_rect("you"), viewer_side, Loc.t("battle.hud.you"), PLAYER_ACCENT)
+		_draw_status_card(get_status_card_rect("rival"), rival, Loc.t("battle.hud.rival"), RIVAL_ACCENT)
 
-	# 信息带第一行：左侧当前场地与剩余时间，右侧对手精灵球与手牌数（公开信息）；中间留给计时器
+	# 信息带：1v1 第一行左侧当前场地与剩余时间、右侧对手精灵球与手牌数（公开信息），第二行场地说明，计时器跨在面板分界；
+	# 2v2 精灵球数已在各状态卡上：一行内左侧场地、中间计时器、右侧场地说明
 	var side_w: float = w * 0.5 - 62.0 * s - pad
 	var fref := BattleText.terrain_ref(terrain_id, _cfg())
 	var terrain_text: String
@@ -1603,11 +1937,15 @@ func _draw_top(w: float) -> void:
 		terrain_text = BattleText.t("battle.hud.field_timed", {"field": fref, "seconds": ceili(float(_sim_get("terrain_time_left", 0.0)))})
 	else:
 		terrain_text = BattleText.t("battle.hud.field", {"field": fref})
-	_text(terrain_text, Vector2(pad, panel_h + 26.0 * s), 21.0 * s, tcolor, 0, side_w)
-	var rs := _side_state(rival)
-	_text(Loc.t("battle.hud.rival_res", {"balls": int(rs.get("pokeballs", 0)), "hand": int(rs.get("hand_count", 0))}), Vector2(w - pad, panel_h + 26.0 * s), 21.0 * s, MUTED, 2, side_w)
 	var desc := BattleText.resolve(BattleText.terrain_desc_ref(terrain_id, _cfg()))
-	_text(desc, Vector2(w * 0.5, panel_h + 50.0 * s), 20.0 * s, Color(MUTED, 0.85), 1, w - pad * 2.0)
+	if team_mode:
+		_text(terrain_text, Vector2(pad, panel_h + 35.0 * s), 21.0 * s, tcolor, 0, side_w)
+		_text(desc, Vector2(w - pad, panel_h + 35.0 * s), 20.0 * s, Color(MUTED, 0.85), 2, side_w)
+	else:
+		_text(terrain_text, Vector2(pad, panel_h + 26.0 * s), 21.0 * s, tcolor, 0, side_w)
+		var rs := _side_state(rival)
+		_text(Loc.t("battle.hud.rival_res", {"balls": int(rs.get("pokeballs", 0)), "hand": int(rs.get("hand_count", 0))}), Vector2(w - pad, panel_h + 26.0 * s), 21.0 * s, MUTED, 2, side_w)
+		_text(desc, Vector2(w * 0.5, panel_h + 50.0 * s), 20.0 * s, Color(MUTED, 0.85), 1, w - pad * 2.0)
 
 	# 跨界倒计时（剩余对战时间），接近上限变色
 	var limit: float = _time_limit()
@@ -1624,7 +1962,7 @@ func _draw_top(w: float) -> void:
 	elif limit > 0.0 and remaining <= 30.0:
 		tcol = GOLD
 		edge = GOLD
-	var timer_rect := Rect2(w * 0.5 - 54.0 * s, panel_h - 20.0 * s, 108.0 * s, 40.0 * s)
+	var timer_rect := Rect2(w * 0.5 - 54.0 * s, (panel_h + 8.0 * s) if team_mode else (panel_h - 20.0 * s), 108.0 * s, 40.0 * s)
 	draw_rect(timer_rect, BASE)
 	draw_rect(timer_rect, edge, false, 2.0 * s)
 	_text("%02d:%02d" % [int(shown_sec / 60.0), shown_sec % 60], Vector2(timer_rect.get_center().x, timer_rect.position.y + 29.0 * s), 24.0 * s, tcol, 1, timer_rect.size.x - 8.0 * s)
@@ -1699,6 +2037,87 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 	_text(Loc.t("battle.hud.hp", {"hp": hp, "max": max_hp}), Vector2(x, y + 106.0 * s), 21.0 * s, WHITE, 0, inner_w - right_w - 8.0 * s)
 
 
+# 2v2 紧凑状态卡（基准 333×68）：左侧关系色竖条；头像（当前主战，关系色描边）+ 头像下的玩家标签（我方 / 队友 / 对手 n）；
+# 第一行主战名 + 阶段星、右上 3 枚队员圆点；第二行 HP 条（条内 HP 数值），他人卡右侧显示精灵球数。
+func _draw_compact_card(rect: Rect2, side: String) -> void:
+	var s: float = _scale
+	var rel := _rel(side)
+	var accent := TeamView.relation_color(rel)
+	draw_rect(rect, CARD)
+	var edge := PANEL_EDGE
+	if _clock < float(_hit_flash_until.get(side, -1.0)):
+		edge = RED
+	if _clock < float(_alert_until.get(side, -1.0)) and int(_clock * 8.0) % 2 == 0:
+		edge = ALERT
+	if is_dragging() and str((_press["card"] as Dictionary)["kind"]) != "signature":
+		if rel == "self":
+			edge = KIND_COLORS.get(str((_press["card"] as Dictionary)["kind"]), WHITE) if str(_hover_target.get("where", "")) != "status" else WHITE
+		elif rel == "mate" and str(_hover_target.get("where", "")) == "mate" and rect.has_point(_press["pos"]):
+			edge = RED
+	draw_rect(rect, edge, false, 2.0 * s if edge == PANEL_EDGE else 4.0 * s)
+	draw_rect(Rect2(rect.position, Vector2(6.0 * s, rect.size.y)), accent)
+	var unit = _display_unit(side)
+	var alive: bool = unit != null and unit.is_alive()
+	var st := _unit_stage(unit)
+	var av_r: float = 20.0 * s
+	var av_c := Vector2(rect.position.x + 34.0 * s, rect.position.y + 25.0 * s)
+	if unit != null:
+		_draw_avatar(av_c, av_r, str(unit.creature_id), st.x, accent, not alive)
+	else:
+		draw_circle(av_c, av_r, BAR_BG)
+	# 玩家标签：压在头像下沿
+	var tag := BattleText.resolve(TeamView.tag_ref(sim, viewer_side, side))
+	var tag_h: float = 22.0 * s
+	var tag_w: float = 58.0 * s
+	var tag_r := Rect2(av_c.x - tag_w * 0.5, rect.end.y - tag_h - 2.0 * s, tag_w, tag_h)
+	draw_rect(tag_r, Color(accent.darkened(0.55), 0.95))
+	draw_rect(tag_r, accent, false, 1.5 * s)
+	_text(tag, Vector2(tag_r.get_center().x, tag_r.end.y - 5.0 * s), 20.0 * s, accent.lightened(0.4), 1, tag_w - 4.0 * s)
+	# 队员圆点
+	var dots := _team_dot_centers(side, rect)
+	var dots_left: float = rect.end.x - 12.0 * s
+	if not dots.is_empty():
+		dots_left = ((dots[0] as Dictionary)["center"] as Vector2).x - 12.0 * s
+	for e in dots:
+		_draw_team_dot(e, side, accent)
+	# 主战名 + 阶段星
+	var x: float = rect.position.x + 62.0 * s
+	var star_r: float = 5.5 * s
+	var stars_w: float = (star_r * 2.4) * float(st.y) if st.y > 1 else 0.0
+	var name_text := BattleText.resolve(_unit_ref(str(unit.id))) if unit != null else "---"
+	var nw := _text(name_text, Vector2(x, rect.position.y + 24.0 * s), 22.0 * s, WHITE if alive else MUTED, 0, maxf(10.0, dots_left - x - stars_w - 6.0 * s))
+	if st.y > 1:
+		_draw_stars(Vector2(x + nw + 5.0 * s + star_r, rect.position.y + 17.0 * s), st.x, st.y, star_r)
+	# 他人：精灵球数（公开信息）
+	var res_w: float = 0.0
+	if rel != "self":
+		var balls: int = int(_side_state(side).get("pokeballs", 0))
+		res_w = 50.0 * s
+		var bc := Vector2(rect.end.x - res_w + 10.0 * s, rect.position.y + 48.0 * s)
+		_draw_ball(bc, 8.0 * s, 1.0, false)
+		_text(str(balls), Vector2(bc.x + 13.0 * s, bc.y + 7.0 * s), 20.0 * s, GOLD, 0, res_w - 26.0 * s)
+	# HP 条（条内数值）
+	var hp := 0
+	var max_hp := 1
+	if unit != null:
+		hp = maxi(0, int(unit.hp))
+		max_hp = maxi(1, int(unit.max_hp))
+	var bar := Rect2(x, rect.position.y + 36.0 * s, rect.end.x - x - res_w - 10.0 * s, 24.0 * s)
+	draw_rect(bar, BAR_BG)
+	var actual: float = float(hp) / float(max_hp)
+	var shown: float = clampf(float(_shown_hp.get(side, actual)), 0.0, 1.0)
+	var inner := Rect2(bar.position + Vector2(2.0, 2.0) * s, bar.size - Vector2(4.0, 4.0) * s)
+	if shown > actual:
+		draw_rect(Rect2(inner.position, Vector2(inner.size.x * shown, inner.size.y)), Color(WHITE, 0.45))
+	# 条内要写白色数值：填充色压暗，保证对比度
+	var hp_color := GREEN if actual > 0.5 else (GOLD if actual > 0.2 else RED)
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x * minf(actual, shown), inner.size.y)), hp_color.darkened(0.45))
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x * minf(actual, shown), 3.0 * s)), hp_color)
+	if unit != null and float(_ug(unit, "shield_time_left", 0.0)) > 0.0:
+		draw_rect(bar.grow(2.0 * s), KIND_COLORS["shield"], false, 2.0 * s)
+	_text_outlined(Loc.t("battle.hud.hp", {"hp": hp, "max": max_hp}), Vector2(bar.get_center().x, bar.end.y - 5.0 * s), 20.0 * s, WHITE, bar.size.x - 8.0 * s)
+
+
 func _draw_stars(center_first: Vector2, stage: int, p_max: int, r: float) -> void:
 	for i in p_max:
 		var c := center_first + Vector2(float(i) * r * 2.4, 0.0)
@@ -1722,9 +2141,11 @@ func _team_dot_centers(side: String, rect: Rect2) -> Array:
 	var s: float = _scale
 	var ids: Array = _team_ids(side)
 	var n: int = ids.size()
-	var right_center := Vector2(rect.end.x - 18.0 * s, rect.position.y + 18.0 * s)
+	var compact := _team_mode()
+	var right_center := Vector2(rect.end.x - (13.0 if compact else 18.0) * s, rect.position.y + (15.0 if compact else 18.0) * s)
+	var step: float = (21.0 if compact else 28.0) * s
 	for i in n:
-		out.append({"unit_id": str(ids[i]), "center": right_center - Vector2(float(n - 1 - i) * 28.0 * s, 0.0)})
+		out.append({"unit_id": str(ids[i]), "center": right_center - Vector2(float(n - 1 - i) * step, 0.0)})
 	return out
 
 
@@ -1735,7 +2156,7 @@ func _draw_team_dot(e: Dictionary, side: String, accent: Color) -> void:
 	var center: Vector2 = e["center"]
 	var unit = _units().get(uid)
 	var alive: bool = unit != null and unit.is_alive()
-	var r: float = 8.5 * s
+	var r: float = (6.5 if _team_mode() else 8.5) * s
 	if not alive:
 		draw_arc(center, r, 0.0, TAU, 20, DIM, 2.0 * s, true)
 		draw_line(center - Vector2(5.0, 5.0) * s, center + Vector2(5.0, 5.0) * s, DIM, 2.0 * s)
@@ -1948,7 +2369,8 @@ func _card_accent(card: Dictionary) -> Color:
 	return c
 
 
-# 普通卡：顶色条、费用（精灵球）、图标、名称（最多两行）、不可用原因
+# 普通卡（基准 180 高）：顶色条；第 1 行 费用精灵球（左）+ 类型图标（右）；第 2 行 短名称；第 3 行 一句效果（最多两行）；
+# 第 4 行 目标预览（换人 / 伙伴 = 可选后备头像，进化 = 当前主战 → 下一形态头像，护盾 = 主战头像）；不可打时第 4 行写原因。
 func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	var s: float = rect.size.y / CARD_H
 	var info := _card_info(card)
@@ -1962,16 +2384,92 @@ func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 		edge = RED
 	draw_rect(rect, edge, false, 3.0 * s)
 	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 8.0 * s)), Color(accent, a))
-	_draw_cost(Vector2(rect.position.x + 16.0 * s, rect.position.y + 28.0 * s), int(info["cost"]), s, a, rect.size.x - 24.0 * s)
-	_draw_glyph(str(card["kind"]), Vector2(rect.get_center().x, rect.position.y + 72.0 * s), 24.0 * s, Color(accent, a))
+	var icon_r: float = 15.0 * s
+	_draw_cost(Vector2(rect.position.x + 16.0 * s, rect.position.y + 27.0 * s), int(info["cost"]), s, a, rect.size.x - 24.0 * s - icon_r * 2.0)
+	_draw_glyph(str(card["kind"]), Vector2(rect.end.x - icon_r - 8.0 * s, rect.position.y + 28.0 * s), icon_r, Color(accent, a))
 	var cx: float = rect.get_center().x
 	var mw: float = rect.size.x - 10.0 * s
-	_text_box(BattleText.resolve(_card_title_ref(card)), cx, rect.position.y + 112.0 * s, 46.0 * s, 23.0 * s, Color(WHITE, maxf(a, 0.7)), mw)
+	_text(BattleText.resolve(_card_face_name_ref(card)), Vector2(cx, rect.position.y + 66.0 * s), 24.0 * s, Color(WHITE, maxf(a, 0.7)), 1, mw)
+	_text_box(BattleText.resolve(_card_effect_ref(card)), cx, rect.position.y + 72.0 * s, 50.0 * s, 20.0 * s, Color(MUTED, maxf(a, 0.7)), mw)
 	if not ok:
-		_text(BattleText.resolve(info["short_ref"]), Vector2(cx, rect.position.y + 172.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
+		_text(BattleText.resolve(info["short_ref"]), Vector2(cx, rect.position.y + 160.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
+	else:
+		_draw_face_targets(Rect2(rect.position.x, rect.position.y + 124.0 * s, rect.size.x, 52.0 * s), card, s, a)
 
 
-# 绝招卡（就绪）：金色发光边框、宝可梦名、招式名、满蓄力环；满级时显示自动释放倒计时 / AUTO
+# 卡面目标行：头像（最多 2 个）；进化为 当前 → 下一形态
+func _draw_face_targets(row: Rect2, card: Dictionary, s: float, a: float) -> void:
+	var targets := _face_targets(card)
+	if targets.is_empty():
+		return
+	var cy: float = row.get_center().y
+	var cx: float = row.get_center().x
+	var kind: String = str(card.get("kind", ""))
+	var ring: Color = Color(_card_accent(card), a)
+	if kind == "evolve":
+		var e: Dictionary = targets[0]
+		var r: float = 17.0 * s
+		var st: int = int(e.get("stage", 1))
+		var nxt: int = int(e.get("next_stage", st + 1))
+		_draw_avatar(Vector2(cx - r - 9.0 * s, cy), r, str(e["creature_id"]), st, ring, false, a)
+		BattleText.draw_arrow(self, Vector2(cx, cy), 14.0 * s, 20.0 * s, Color(WHITE, a))
+		_draw_avatar(Vector2(cx + r + 9.0 * s, cy), r, str(e["creature_id"]), nxt, Color(GOLD, a), false, a)
+		return
+	var n: int = mini(2, targets.size())
+	var r2: float = 19.0 * s
+	var gap: float = 8.0 * s
+	var total: float = r2 * 2.0 * float(n) + gap * float(n - 1)
+	for i in n:
+		var t: Dictionary = targets[i]
+		var c := Vector2(cx - total * 0.5 + r2 + float(i) * (r2 * 2.0 + gap), cy)
+		_draw_avatar(c, r2, str(t["creature_id"]), int(t.get("stage", 1)), ring, false, a)
+
+
+# 宝可梦头像：深色圆底 + idle 朝下第一帧的中心区域 + 描边环；精灵库不可用时画配置的占位色圆点
+func _draw_avatar(c: Vector2, r: float, creature_id: String, stage: int, ring: Color, dim: bool, alpha: float = 1.0) -> void:
+	draw_circle(c, r, Color(0.07, 0.1, 0.13, alpha))
+	var tex := _avatar_tex(creature_id, stage)
+	var mod := Color(1, 1, 1, alpha * (0.4 if dim else 1.0))
+	if tex != null:
+		var ts: Vector2 = tex.get_size()
+		var side_len: float = minf(ts.x, ts.y) * 0.62
+		var src := Rect2((ts.x - side_len) * 0.5, (ts.y - side_len) * 0.5 - ts.y * 0.04, side_len, side_len)
+		draw_texture_rect_region(tex, Rect2(c - Vector2(r, r) * 0.9, Vector2(r, r) * 1.8), src, mod)
+	else:
+		var cr: Dictionary = _cfg_section("creatures").get(creature_id, {})
+		var col := Color.from_string(str(cr.get("placeholder_color", "c4ced5")), MUTED)
+		draw_circle(c, r * 0.62, Color(col.darkened(0.5) if dim else col, alpha))
+	draw_arc(c, r, 0.0, TAU, 28, ring, maxf(1.5, r * 0.12), true)
+
+
+func _avatar_tex(creature_id: String, stage: int) -> Texture2D:
+	var key := "%s:%d" % [creature_id, stage]
+	if _avatar_cache.has(key):
+		return _avatar_cache[key]
+	var tex: Texture2D = null
+	var lib = _arena_view.get("sprites") if _arena_view != null else null
+	var cr: Dictionary = _cfg_section("creatures").get(creature_id, {})
+	if lib != null and not cr.is_empty():
+		var c2: Dictionary = cr
+		var stages: Array = (cr.get("evolution", {}) as Dictionary).get("stages", [])
+		if stage >= 2 and stage <= stages.size() and stages[stage - 1] is Dictionary:
+			var sd: String = str((stages[stage - 1] as Dictionary).get("sprite_dir", ""))
+			if sd != "":
+				c2 = cr.duplicate()
+				c2["sprite_dir"] = sd
+		var sset = lib.get_for_creature(c2)
+		if sset != null:
+			var anim = sset.get_anim("idle")
+			if anim != null:
+				tex = anim.get_frame(0, 0.0, true)
+	# 精灵库尚未就绪时不缓存失败结果（set_arena_view 之后再取）
+	if tex != null or _arena_view != null:
+		_avatar_cache[key] = tex
+	return tex
+
+
+# 绝招卡（就绪）：金色发光边框；所属宝可梦名 + 费用；蓄力环（满级时为自动倒计时环）；招式名；一句效果（范围 / 直线伤害）；
+# 底部 READY / 自动倒计时 / 原因
 func _draw_signature_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	var s: float = rect.size.y / CARD_H
 	var info := _card_info(card)
@@ -1996,24 +2494,26 @@ func _draw_signature_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	var mw: float = rect.size.x - 12.0 * s
 	var cost_w := _draw_cost_right(Vector2(rect.end.x - 12.0 * s, rect.position.y + 26.0 * s), int(info["cost"]), s * 0.9, a)
 	_text(BattleText.resolve(_unit_ref(str(card.get("unit_id", "")))), Vector2(rect.position.x + 10.0 * s, rect.position.y + 32.0 * s), 20.0 * s, Color(MUTED, maxf(a, 0.7)), 0, rect.size.x - 26.0 * s - cost_w)
-	var rc := Vector2(cx, rect.position.y + 82.0 * s)
+	var rc := Vector2(cx, rect.position.y + 70.0 * s)
+	var ring_r: float = 26.0 * s
 	if auto_on:
 		# 自动倒计时环：剩余比例
 		var left := _auto_left(str(card.get("unit_id", "")))
 		var frac: float = clampf(left / maxf(0.1, _auto_window()), 0.0, 1.0)
-		draw_arc(rc, 34.0 * s, 0.0, TAU, 40, Color(GOLD, 0.35 * a), 7.0 * s, true)
-		draw_arc(rc, 34.0 * s, -PI * 0.5, -PI * 0.5 + TAU * frac, 40, Color(WHITE, a), 7.0 * s, false)
+		draw_arc(rc, ring_r, 0.0, TAU, 40, Color(GOLD, 0.35 * a), 6.0 * s, true)
+		draw_arc(rc, ring_r, -PI * 0.5, -PI * 0.5 + TAU * frac, 40, Color(WHITE, a), 6.0 * s, false)
 	else:
-		draw_arc(rc, 34.0 * s, 0.0, TAU, 40, Color(GOLD, a), 7.0 * s, true)
-	_draw_glyph("signature", rc, 20.0 * s, Color(WHITE, a))
-	_text_box(BattleText.resolve(_move_ref(str(card.get("move_id", "")))), cx, rect.position.y + 122.0 * s, 32.0 * s, 22.0 * s, Color(GOLD.lightened(0.3), maxf(a, 0.75)), mw)
+		draw_arc(rc, ring_r, 0.0, TAU, 40, Color(GOLD, a), 6.0 * s, true)
+	_draw_glyph("signature", rc, 16.0 * s, Color(WHITE, a))
+	_text(BattleText.resolve(_move_ref(str(card.get("move_id", "")))), Vector2(cx, rect.position.y + 124.0 * s), 22.0 * s, Color(GOLD.lightened(0.3), maxf(a, 0.75)), 1, mw)
+	_text(BattleText.resolve(_card_effect_ref(card)), Vector2(cx, rect.position.y + 149.0 * s), 20.0 * s, Color(MUTED, maxf(a, 0.7)), 1, mw)
 	if auto_on:
 		var blink := int(_clock * 4.0) % 2 == 0
-		_text(BattleText.resolve(status_ref), Vector2(cx, rect.position.y + 171.0 * s), 21.0 * s, WHITE if blink else GOLD, 1, mw)
+		_text(BattleText.resolve(status_ref), Vector2(cx, rect.position.y + 174.0 * s), 20.0 * s, WHITE if blink else GOLD, 1, mw)
 	elif ok:
-		_text(Loc.t("battle.sig.ready"), Vector2(cx, rect.position.y + 171.0 * s), 21.0 * s, GREEN, 1, mw)
+		_text(Loc.t("battle.sig.ready"), Vector2(cx, rect.position.y + 174.0 * s), 20.0 * s, GREEN, 1, mw)
 	else:
-		_text(BattleText.resolve(info["short_ref"]), Vector2(cx, rect.position.y + 171.0 * s), 21.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
+		_text(BattleText.resolve(info["short_ref"]), Vector2(cx, rect.position.y + 174.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
 
 
 # 绝招槽（尚未蓄满）：在场宝可梦（含星标）、招式名、蓄力进度环与百分比（冷却时显示剩余秒数）
@@ -2141,6 +2641,8 @@ func _draw_drag_layer() -> void:
 	var chips := _strip_chips(card) if kind != "signature" else []
 	for chip in chips:
 		_draw_chip(chip, kind, ((chip as Dictionary)["rect"] as Rect2).has_point(pos))
+	if chips.is_empty() and (kind == "swap" or kind == "partner"):
+		_draw_strip_notice(Loc.t("battle.chip.none_swap" if kind == "swap" else "battle.chip.none_partner"))
 	var over_field: bool = _field_rect.has_point(pos)
 	var k: float = 0.55 if over_field else 0.85
 	var slot: Rect2 = _press["slot"]
@@ -2175,12 +2677,29 @@ func _drag_hint() -> Array:
 	if where == "hand":
 		return [Loc.t("battle.hint.cancel"), MUTED]
 	if bool(_hover_target.get("legal", false)):
-		var check := _can_play(card, _hover_target.get("target", {}))
+		var target: Dictionary = _hover_target.get("target", {})
+		var check := _can_play(card, target)
+		# 写出目标名字：换上：X / 召唤：X / X → Y / 护盾：X / 所属宝可梦：招式
+		var tref: Dictionary = {}
+		if kind == "signature":
+			tref = BattleText.loc_ref("battle.hint.sig_release", {"name": _unit_ref(str(card.get("unit_id", ""))), "move": _move_ref(str(card.get("move_id", "")))})
+		elif target.has("unit_id"):
+			tref = _target_text_ref(card, str(target["unit_id"]))
 		if not bool(check.get("ok", false)):
+			if kind == "signature":
+				tref = BattleText.loc_ref("battle.fx.aim_signature", {"name": _unit_ref(str(card.get("unit_id", ""))), "move": _move_ref(str(card.get("move_id", "")))})
+			if not tref.is_empty():
+				return [BattleText.t("battle.hint.target_try", {"target": tref, "reason": _short_ref(str(check.get("reason", "")))}), ORANGE]
 			return [BattleText.t("battle.hint.try_anyway", {"reason": _short_ref(str(check.get("reason", "")))}), ORANGE]
-		return [Loc.t("battle.hint.play"), GREEN]
+		if tref.is_empty():
+			return [Loc.t("battle.hint.play"), GREEN]
+		return [BattleText.resolve(tref), GREEN]
 	if str(_hover_target.get("blocked_reason", "")) != "":
 		return [BattleText.t("battle.hint.blocked", {"reason": _hover_target.get("blocked_ref", {})}), RED]
+	if kind == "signature":
+		return [BattleText.t("battle.hint.sig_aim", {"name": _unit_ref(str(card.get("unit_id", ""))), "move": _move_ref(str(card.get("move_id", "")))}), GOLD]
+	if (kind == "swap" or kind == "partner") and _strip_chips(card).is_empty():
+		return [BattleText.t("battle.hint.blocked", {"reason": BattleText.loc_ref("battle.chip.none_swap" if kind == "swap" else "battle.chip.none_partner")}), RED]
 	match kind:
 		"swap":
 			return [Loc.t("battle.hint.swap"), KIND_COLORS["swap"]]
@@ -2193,6 +2712,8 @@ func _drag_hint() -> Array:
 	return [Loc.t("battle.hint.aim"), GOLD]
 
 
+# 目标条中的一张头像卡：顶部标签（"换上" / "召唤伙伴" / "当前 → 下一形态" / 不可用原因）、头像 + 名字 + 星标、HP 条与数值。
+# 进化卡：头像行为 当前 → 下一形态（下一形态用阶段精灵）。
 func _draw_chip(chip: Dictionary, kind: String, hover: bool) -> void:
 	var s: float = _scale
 	var r: Rect2 = chip["rect"]
@@ -2208,28 +2729,45 @@ func _draw_chip(chip: Dictionary, kind: String, hover: bool) -> void:
 		draw_rect(r, Color(accent if legal else RED, 0.25))
 	draw_rect(r, (WHITE if legal else RED) if hover else accent, false, (5.0 if hover else 3.0) * s)
 	var cx: float = r.get_center().x
-	var cr: Dictionary = _cfg_section("creatures").get(str(u.creature_id), {})
-	var dot_col := Color.from_string(str(cr.get("placeholder_color", "c4ced5")), MUTED)
-	if not legal:
-		dot_col = dot_col.darkened(0.5)
 	var label_col: Color = accent if legal else ORANGE
 	_text(BattleText.resolve(chip["label_ref"]), Vector2(cx, r.position.y + 26.0 * s), 20.0 * s, label_col, 1, r.size.x - 12.0 * s)
-	draw_circle(Vector2(r.position.x + 24.0 * s, r.position.y + 50.0 * s), 13.0 * s, dot_col)
 	var st := _unit_stage(u)
-	var name_w: float = r.size.x - 50.0 * s
-	if st.y > 1:
-		name_w -= 7.0 * s * 2.4 * float(st.y) * 0.75
-	var nw := _text(BattleText.resolve(_unit_ref(str(u.id))), Vector2(r.position.x + 44.0 * s, r.position.y + 60.0 * s), 24.0 * s, WHITE if legal else MUTED, 0, name_w)
-	if st.y > 1:
-		_draw_stars(Vector2(r.position.x + 44.0 * s + nw + 10.0 * s, r.position.y + 52.0 * s), st.x, st.y, 5.0 * s)
+	var av_r: float = 15.0 * s
+	var av_c := Vector2(r.position.x + 12.0 * s + av_r, r.position.y + 52.0 * s)
+	var name_x: float = av_c.x + av_r + 8.0 * s
+	if kind == "evolve" and legal:
+		var nxt: int = int(chip.get("next_stage", mini(st.x + 1, st.y)))
+		_draw_avatar(av_c, av_r, str(u.creature_id), st.x, accent, false)
+		var c2 := Vector2(av_c.x + av_r * 2.0 + 22.0 * s, av_c.y)
+		BattleText.draw_arrow(self, Vector2((av_c.x + c2.x) * 0.5, av_c.y), 14.0 * s, 20.0 * s, WHITE)
+		_draw_avatar(c2, av_r, str(u.creature_id), nxt, GOLD, false)
+		name_x = c2.x + av_r + 8.0 * s
+		_text(Loc.t("battle.chip.stage", {"from": st.x, "to": nxt}), Vector2(name_x, r.position.y + 60.0 * s), 20.0 * s, WHITE, 0, r.end.x - name_x - 8.0 * s)
+	else:
+		_draw_avatar(av_c, av_r, str(u.creature_id), st.x, accent if legal else DIM, not legal)
+		var name_w: float = r.end.x - name_x - 8.0 * s
+		if st.y > 1:
+			name_w -= 5.0 * s * 2.4 * float(st.y)
+		var nw := _text(BattleText.resolve(_unit_ref(str(u.id))), Vector2(name_x, r.position.y + 60.0 * s), 24.0 * s, WHITE if legal else MUTED, 0, name_w)
+		if st.y > 1:
+			_draw_stars(Vector2(name_x + nw + 10.0 * s, r.position.y + 52.0 * s), st.x, st.y, 5.0 * s)
 	var ratio: float = float(u.hp) / float(maxi(1, int(u.max_hp)))
-	var bar := Rect2(r.position.x + 14.0 * s, r.position.y + 74.0 * s, r.size.x - 28.0 * s, 12.0 * s)
+	var bar := Rect2(r.position.x + 14.0 * s, r.position.y + 76.0 * s, r.size.x - 28.0 * s, 12.0 * s)
 	draw_rect(bar, BAR_BG)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(ratio, 0.0, 1.0), bar.size.y)), (GREEN if ratio > 0.5 else (GOLD if ratio > 0.2 else RED)) if legal else DIM)
-	_text(Loc.t("battle.chip.hp", {"hp": int(u.hp), "max": int(u.max_hp)}), Vector2(cx, r.position.y + 108.0 * s), 20.0 * s, MUTED, 1, r.size.x - 12.0 * s)
+	_text(Loc.t("battle.chip.hp", {"hp": int(u.hp), "max": int(u.max_hp)}), Vector2(cx, r.position.y + 110.0 * s), 20.0 * s, MUTED, 1, r.size.x - 12.0 * s)
 	if not legal:
 		# 不可用：斜线遮罩
 		draw_line(r.position + Vector2(6.0, 6.0) * s, r.end - Vector2(6.0, 6.0) * s, Color(RED, 0.35), 3.0 * s)
+
+
+# 换人 / 伙伴牌没有任何目标时，目标条位置写明原因
+func _draw_strip_notice(text: String) -> void:
+	var s: float = _scale
+	var r := Rect2(PAD * s, _strip_top() + CHIP_H * s * 0.3, size.x - PAD * s * 2.0, CHIP_H * s * 0.5)
+	draw_rect(r, Color(0.06, 0.09, 0.12, 0.9))
+	draw_rect(r, Color(RED, 0.8), false, 3.0 * s)
+	_text(text, Vector2(r.get_center().x, r.get_center().y + 8.0 * s), 22.0 * s, ORANGE, 1, r.size.x - 20.0 * s)
 
 
 func _draw_tip(w: float) -> void:
@@ -2262,7 +2800,9 @@ func _result_button_rects() -> Dictionary:
 
 func _result_button_label(id: String) -> String:
 	if id == "rematch":
-		return Loc.t("battle.result.waiting") if (_result_mode == "duo" and _rematch_voted) else Loc.t("battle.result.rematch")
+		if _result_mode == "duo" and _rematch_voted:
+			return Loc.t("battle.result.waiting_all") if _team_mode() else Loc.t("battle.result.waiting")
+		return Loc.t("battle.result.rematch")
 	return Loc.t("battle.result.leave") if _result_mode == "duo" else Loc.t("battle.result.menu")
 
 
@@ -2278,6 +2818,10 @@ func _draw_overlay(w: float, h: float) -> void:
 	_text(_result_reason_text(), Vector2(cx, panel.position.y + 178.0 * s), 30.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
 	var t: int = int(_result_time)
 	_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [int(t / 60.0), t % 60]}), Vector2(cx, panel.position.y + 222.0 * s), 24.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
+	# 2v2：队伍结果 + 双方剩余宝可梦数
+	var team_line := get_result_team_text()
+	if team_line != "":
+		_text(team_line, Vector2(cx, panel.position.y + 266.0 * s), 26.0 * s, _result_color.lightened(0.25), 1, panel.size.x - 40.0 * s)
 	var rects := _result_button_rects()
 	for id in ["rematch", "exit"]:
 		var r: Rect2 = rects[id]
@@ -2309,8 +2853,20 @@ func _note_px(px: int) -> void:
 # 单行文字。align: 0 左对齐 / 1 居中 / 2 右对齐；超过 max_width 时按比例缩小字号（不低于物理 MIN_FONT_PX），
 # 仍放不下时截断加省略号。返回实际绘制宽度。
 func _text(value: String, at: Vector2, font_size: float, color: Color, align: int = 0, max_width: float = -1.0) -> float:
-	if value == "":
+	return _text_impl(value, at, font_size, color, align, max_width, 0)
+
+
+# 居中、带深色描边的单行文字（HP 条内的数值等）
+func _text_outlined(value: String, at: Vector2, font_size: float, color: Color, max_width: float) -> float:
+	return _text_impl(value, at, font_size, color, 1, max_width, maxi(1, roundi(font_size * 0.1)))
+
+
+func _text_impl(raw: String, at: Vector2, font_size: float, color: Color, align: int, max_width: float, outline: int) -> float:
+	if raw == "":
 		return 0.0
+	# 缺"→"字形时用占位字符排版，绘制时补画矢量箭头
+	var value := BattleText.shown(_font, raw)
+	var arrows := value != raw
 	var floor_px := _min_local_px()
 	var px: int = maxi(floor_px, roundi(font_size))
 	var width: float = _font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
@@ -2330,7 +2886,7 @@ func _text(value: String, at: Vector2, font_size: float, color: Color, align: in
 	elif align == 2:
 		x -= width
 	_note_px(px)
-	draw_string(_font, Vector2(x, at.y), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+	BattleText.draw_text(self, _font, Vector2(x, at.y), shown, px, color, arrows, outline, Color(0.04, 0.06, 0.08, 0.9))
 	return width
 
 
@@ -2352,9 +2908,11 @@ func _ellipsize(value: String, px: int, max_width: float) -> String:
 
 # 多行文字框：在 [top, top + box_h] 内最多 2 行（按空格断词，中文按字），先换行、再缩小（不低于下限）、最后省略号。
 # align 1 = 以 x 为中心，0 = 以 x 为左边。
-func _text_box(value: String, x: float, top: float, box_h: float, font_size: float, color: Color, max_width: float, align: int = 1) -> void:
-	if value == "":
+func _text_box(raw: String, x: float, top: float, box_h: float, font_size: float, color: Color, max_width: float, align: int = 1) -> void:
+	if raw == "":
 		return
+	var value := BattleText.shown(_font, raw)
+	var arrows := value != raw
 	var floor_px := _min_local_px()
 	var px: int = maxi(floor_px, roundi(font_size))
 	var lines: Array[String] = [value]
@@ -2390,7 +2948,7 @@ func _text_box(value: String, x: float, top: float, box_h: float, font_size: flo
 			_overflow_count += 1
 		var lx: float = x - wln * 0.5 if align == 1 else x
 		_note_px(px)
-		draw_string(_font, Vector2(lx, y0 + lh * float(i)), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+		BattleText.draw_text(self, _font, Vector2(lx, y0 + lh * float(i)), ln, px, color, arrows)
 
 
 # 拆成最多两行：有空格时在最接近中点且第一行放得下的空格处断开；否则（中文）按字数尽量填满第一行

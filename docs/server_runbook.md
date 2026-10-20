@@ -1,6 +1,6 @@
 # 房间服务端运行手册
 
-更新：2026-10-19。实现 [联网协议](net_protocol.md) 中的权威服务端（headless Godot 进程）。代码在 `server/`，入口 `server/server_main.gd`。
+更新：2026-10-20。实现 [联网协议](net_protocol.md) 与 [接口约定 v4](progression_2v2_contract.md) 第 3、4 节中的权威服务端（headless Godot 进程）：房间协议 **v3**（`protocol_version` = 3，1v1 / 2v2 四席位）、恢复票据、服务器重启处理与部署排空。代码在 `server/`，入口 `server/server_main.gd`。
 
 ## 本地启动
 
@@ -12,19 +12,21 @@ godot --headless --path . -s res://server/server_main.gd -- \
 - HTTP：`http://localhost:8080`（房间 API、`/healthz`、网页静态文件、`/join/<token>` 回落 `index.html`）。
 - WebSocket：`ws://localhost:8081`（战斗连接，任意请求路径均可，反向代理用 `/ws`）。
 - `build/web/` 不存在时服务仍可启动：`/` 与 `/join/*` 返回一段说明页，其余静态路径 404。
-- 启动时会实例化一次 `BattleSim` 校验 v2 接口（`play_card`、`snapshot` 等）；缺失则记录 `battle_core_unavailable` 并以非零码退出。
-- 停止：Ctrl+C 或结束进程。房间全部在内存中，重启即丢失（进行中的对局会断开）。
-- 健康检查：`curl http://localhost:8080/healthz` → `{"ok":true,"rooms":n,"protocol_version":1}`。
+- 启动时会实例化一次 `BattleSim` 校验 v2 接口（`play_card`、`snapshot` 等）；缺失则记录 `battle_core_unavailable` 并以非零码退出。核心未实现契约 1 节的 `match` 参数（`team_of` 等）时照常启动，但记录 `battle_core_2v2_unavailable`，创建 2v2 房间回 400 `mode_unavailable`。
+- 停止：Ctrl+C 或结束进程。房间全部在内存中，重启即丢失（进行中的对局会断开）；部署前用排空避免中断对局，见“部署排空”。
+- 健康检查：`curl http://localhost:8080/healthz` → `{"ok":true,"rooms":n,"draining":false,"active_matches":m,"protocol_version":3}`。`rooms` 为未关闭房间数；`active_matches` 为 playing + countdown 房间数。
 
 测试（不要加 `--import` / `--editor` / `--export`）：
 
 ```sh
-godot --headless --path . -s res://tests/test_server_rooms.gd      # 桩战斗核心，覆盖 API / 状态机 / 幂等 / 限流 / 重连 / 静态文件 / 日志
-godot --headless --path . -s res://tests/test_server_real_core.gd  # 真实 BattleSim v2 跑主流程
+godot --headless --path . -s res://tests/test_server_rooms.gd      # 桩战斗核心，1v1：API / 状态机 / 幂等 / 限流 / 重连 / 静态文件 / 日志
+godot --headless --path . -s res://tests/test_server_real_core.gd  # 真实 BattleSim：1v1 主流程 + 2v2 四席位（核心需实现 match 参数）
 godot --headless --path . -s res://tests/test_server_abuse.gd      # 对抗性：坏帧 / 洪泛 / 连接耗尽 / 每 IP 上限 / 席位释放 / 重赛离线 / 种子
+godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3：2v2 四客户端全流程、断线暂停与队伍判负、双连接 4000、
+                                                                   # 恢复票据、服务器重启、排空端点验签、drain_server.sh 跑通
 ```
 
-前两个测试占用 18080–18085 端口，`test_server_abuse.gd` 占用 18086–18089；都自带整体超时（150 秒），结束时关闭所有端口，并断言全程零引擎 error / warning。
+`test_server_rooms.gd` / `test_server_real_core.gd` 占用 18080–18085 端口，`test_server_abuse.gd` 占用 18086–18089，`test_server_v3.gd` 占用 18092–18095 与 19080/19081（`drain_server.sh` 对本地实例）；都自带整体超时（150 秒），结束时关闭所有端口，并断言全程零引擎 error / warning。`test_server_v3.gd` 需要本机有 `ssh-keygen`（OpenSSH ≥ 8.2，支持 `-Y sign/verify`）、`bash`、`curl`、`python3`；它在 `user://server_v3_keys/` 生成临时 ed25519 密钥与临时 allowed_signers（经配置 `deploy_signers_path` 指给服务端），结束时删除，不读写 `tools/ci/deploy_signers`。
 
 ## 命令行参数
 
@@ -43,17 +45,24 @@ godot --headless --path . -s res://tests/test_server_abuse.gd      # 对抗性�
 
 | 键 | 默认 | 作用 |
 | --- | --- | --- |
-| `protocol_version` | 1 | 与客户端不一致时 HTTP 400 / WS `version_mismatch` |
+| `protocol_version` | 3 | 与客户端不一致时 HTTP 400 / WS `version_mismatch`（v2 客户端会收到明确的版本不匹配） |
 | `snapshot_hz` | 15 | 每席位快照频率 |
-| `countdown_seconds` | 3.0 | 双方准备后的倒计时 |
-| `room_idle_timeout` | 600 | 等待 guest、双方已加入但无操作、结束后无操作的关闭时限；关闭的房间再保留同样时长返回 410，之后清除（邀请变 404） |
-| `reconnect_grace` | 30 | 对战中断线的暂停宽限，超时判弃权 |
-| `max_pauses_per_seat` | 3 | 每席位每局可触发暂停的次数，用尽后断线不再暂停 |
+| `countdown_seconds` | 3.0 | 全部席位准备后的倒计时 |
+| `room_idle_timeout` | 600 | 等待室（有空席位或已满）无操作、结束后无操作的关闭时限；关闭的房间再保留同样时长返回 410，之后清除（邀请变 404） |
+| `reconnect_grace` | 30 | 对战中断线的宽限：暂停期间、或暂停次数用尽后离线，超过宽限该席位所在**队伍**判负（`forfeit`） |
+| `max_pauses_per_seat` | 3 | 每席位每局可触发全场暂停的次数；用尽后断线不再暂停（战斗继续），但宽限照常计时 |
 | `max_messages_per_second` | 20 | 每席位 WS 消息上限（在解码之前计数，坏帧也算），超出丢弃并回 `rate_limited`；每连接每秒超过 5 倍帧数直接断开 |
 | `max_rooms_per_ip_per_minute` | 10 | 每 IP 每分钟创建房间上限；加入尝试另计一份同样的上限（防邀请令牌穷举） |
-| `max_rooms` | 30 | 未关闭房间总数上限，超出 503 `server_full`（容量估算见下） |
+| `max_rooms` | 30 | 未关闭房间的**负载单位**上限：1v1 计 1，2v2 计 `room_weight_2v2`；超出 503 `server_full`（容量估算见下） |
+| `room_weight_2v2` | 3 | 2v2 房间的容量权重（实测约为 1v1 的 2.7 倍，见下） |
 | `max_live_rooms_per_ip` | 3 | 同一客户端 IP 同时存活（未关闭）的房间数上限，超出 429 `rate_limited` |
-| `seat_connect_timeout` | 60 | 席位占据后这么多秒内从未连上 WS：host → 房间关闭（`host_never_connected`）；guest → 席位释放、回到 `waiting_for_guest`、旧凭证作废、同一邀请可再加入（`guest_never_connected`，解决加入响应丢失造成的幽灵 guest） |
+| `seat_connect_timeout` | 60 | 开战前（`waiting_for_guest` / `both_joined`）席位连续不在线超过这么多秒（从未连上 WS，或断线后未回来）：房主 `s0` → 房间关闭（`host_never_connected` / `host_left`）；其他席位 → 释放、回到 `waiting_for_guest`、凭证与恢复票据作废、同一邀请可再加入（`guest_never_connected` / `seat_disconnected`） |
+| `resume_ticket_ttl` | 900 | 恢复票据有效期（秒）：自签发 / 最后一次使用起算；席位在线期间不过期，断线后从断线时刻起算；房间关闭即失效 |
+| `drain_result_linger` | 30 | 排空中对局结束后保留结果的秒数，之后房间以 `server_update` 关闭 |
+| `drain_max_seconds` | 2700 | 排空自动失效（dead-man switch）：每次 drain 请求把截止设为“现在 + 该值”，到期自动恢复开房（日志 `drain_expired`）。应大于 CI 的 `DRAIN_TIMEOUT` + 部署耗时 |
+| `deploy_signers_path` | `tools/ci/deploy_signers` | 排空请求验签用的 allowed_signers 文件；相对路径相对项目（发布）目录。文件缺失 → 排空请求一律 401 |
+| `ssh_keygen_path` | `ssh-keygen` | 验签所用 `ssh-keygen`（需 OpenSSH ≥ 8.2，支持 `-Y verify`；Ubuntu 20.04 起自带） |
+| `max_admin_requests_per_ip_per_minute` | 10 | `/api/admin/drain` 每 IP 每分钟请求上限（所有请求都计，含 429 / 400 / 401）。没有全局配额；验签并发与排队上限见“部署排空” |
 | `max_ws_connections` | 512 | WS 连接总数上限 |
 | `max_pending_ws` | 64 | 鉴权前（握手 + hello 完成前，含鉴权前就在关闭中的）WS 连接上限；满额时淘汰最老的未鉴权连接 |
 | `max_ws_per_ip` | 8 | 每客户端 IP 的 WS 连接上限（含已鉴权）；满额时淘汰该 IP 最老的未鉴权连接，没有则拒绝（握手回 429） |
@@ -64,11 +73,78 @@ godot --headless --path . -s res://tests/test_server_abuse.gd      # 对抗性�
 | `trusted_client_ip_header` | `""` | 可信对端时优先采用的客户端 IP 头，如 `CF-Connecting-IP`；空 = 用 `X-Forwarded-For` 最右项 |
 | `trusted_proxies` | `""` | 除回环外额外信任的代理对端 IP，逗号分隔（精确匹配，不支持网段） |
 
-已鉴权连接永远不会被淘汰，所以 `max_ws_connections` 应 ≥ `max_pending_ws` + 2 × `max_rooms` + 余量（默认 512 ≥ 64 + 60）。
+已鉴权连接永远不会被淘汰，所以 `max_ws_connections` 应 ≥ `max_pending_ws` + 2 × `max_rooms` + 余量（默认 512 ≥ 64 + 60；按负载单位计，2v2 的 4 条连接对应 2 个单位，上限不变）。
 
 代码内固定的防护上限（`server/http_server.gd`、`server/ws_server.gd`）：请求头 8 KB、正文 16 KB、请求读取超时 10 秒、写出无进展 30 秒、HTTP 连接 256（非可信对端单 IP 32）、WS 握手请求头 8 KB、单条 WS 消息 16 KB（超出以 1009 关闭）、WS 发送积压 1 MB 视为慢客户端断开、关闭握手等待 2 秒。
 
-容量估算（v3，`max_rooms` = 30）：单线程实测（Apple M1）v3 每次 step 约 175 µs（双方常驻伙伴约 195 µs），每份快照编码约 0.52 ms / 4.8 KB；每个对战中的房间约 5.3 ms（30 Hz sim）+ 15.6 ms（15 Hz × 双席位快照）≈ 21 ms CPU/秒，30 房 ≈ 0.63 核，出站约 4.3 MB/s。v2 的 12 ms/房估算已不适用。假设：单进程单核、对局全部处于 playing（等待中的房间几乎不耗 CPU）、主循环 120 FPS 上限。未知项：真实 BattleSim 在后期单位 / 投射物较多时的峰值开销、目标机器（Graviton 等）上的单核性能、GC 抖动；上线前应在目标实例上压测后再调。
+容量估算（`max_rooms` = 30 个负载单位）：
+
+- 1v1（实测，Apple M1）：v3 战斗每次 step 约 175 µs（双方常驻伙伴约 195 µs），每份快照编码约 0.52 ms / 4.8 KB；每个对战中的 1v1 房间约 5.3 ms（30 Hz sim）+ 15.6 ms（15 Hz × 2 席位快照）≈ 21 ms CPU/秒，出站约 144 KB/s。
+- 2v2（Apple M1 单线程实测，2026-10-20，含 serde 编码优化后）：每 step 约 360 µs（1v1 约 185 µs），每份快照编码约 0.45 ms / 8.7 KB（1v1 约 0.28 ms）。每房 ≈ 30 × 0.36 + 15 × 4 × 0.45 ≈ 38 ms CPU/秒（1v1 ≈ 14 ms），出站约 520 KB/s/房。因此 2v2 计 3 个负载单位（`room_weight_2v2` = 3）。未计入事件编码、WebSocket I/O 与 GC；EC2 单核可能比 M1 慢 1.5–2 倍，上线后按实际负载调整。
+- 上限：30 单位 = 30 个 1v1 房（≈ 0.42 核，按上面 1v1 约 14 ms/房）、或 10 个 2v2 房（≈ 0.38 核、出站 ≈ 5.2 MB/s）、或混合（如 4 个 2v2 + 18 个 1v1）。v2 的 12 ms/房估算已不适用。
+- 假设：单进程单核、对局全部处于 playing（等待中的房间几乎不耗 CPU）、主循环 120 FPS 上限。未知项：后期单位 / 投射物峰值、目标机器（Graviton / 当前 EC2 实例）的单核性能、GC 抖动。权重按“2v2 每房 CPU ÷ 1v1 每房 CPU”（38 ÷ 14 ≈ 2.7 → 3）取整；代码兜底默认值与配置一致为 3。上线前在目标实例上压测再调 `max_rooms`。
+
+## 房间协议 v3 要点（服务端行为）
+
+- 模式与席位：`POST /api/rooms {protocol_version: 3, mode: "1v1" | "2v2"}`（缺省 1v1，其他值 400 `bad_request`）。席位 `s0`…`s3`，`s0` 为房主；1v1 `s0→player/A`、`s1→opponent/B`；2v2 `s0→a1/A`、`s1→b1/B`、`s2→a2/A`、`s3→b2/B`，加入按 `s1`、`s2`、`s3` 顺序填空位。阵容按席位取 `battle_config.room_rosters[mode][side]`（缺省回落 `teams`），由 `server/battle_sim_factory.gd` 补进 `match` 参数；1v1 仍用空 `match`（与 v3 核心完全兼容）。
+- 状态名沿用 v1：`waiting_for_guest` = 仍有空席位，`both_joined` = 全部席位已加入。等待时即可准备；全部席位已加入、在线并准备才倒计时；重赛须全部席位在线并同意（排空中回 ack `server_draining`）。
+- 断线：对战中任一席位断线 → 全场暂停（每席位 `max_pauses_per_seat` 次），宽限到期 → 该队判负 `forfeit`（`result.forfeit_seat` 为断线席位）；暂停次数用尽的席位断线不暂停，但宽限照常计时。主动 `leave` → 本队立即判负。等待室断线 → 取消准备，`seat_connect_timeout` 后释放（房主则关闭房间，reason `host_left`）。非房主开战前离开 → 空出席位、所有人取消准备、同一邀请可再加入。
+- `result`：`{winner_team: "A"|"B"|"draw", winner_side, reason: knockout|time_limit|forfeit, forfeit_seat?}`；`winner_side` 1v1 为获胜席位的 side、2v2 等于 `winner_team`。
+- 错误码：房主离开 / 房间结束后用邀请加入 → 410 `room_closed`（正文带 `reason`：`host_left`、`idle_timeout`、`server_update`、`all_left` 等）；席位已满 → 409 `room_full`；邀请未知或已清除 → 404 `invite_not_found`；排空中 → 503 `server_draining`；核心不支持 2v2 → 400 `mode_unavailable`。
+- 同凭证双连接：保留新连接，旧连接以 4000（reason `replaced`）关闭。
+- 快照：`sim.snapshot(该席位 side)`，只含本人手牌；事件按观察席位裁剪（其他席位——含队友——的 `card_drawn` / `signature_ready` 删 `card`，`card_recycled` 删 `card_id` / `def_id` / `reason`，`card_rejected` 只给本人）。每席位独立 63 位 CSPRNG 抽牌种子。
+
+## 恢复票据
+
+- `create` / `join` / `resume` 的 HTTP 响应各签发一次 `resume_ticket`（32 字节 CSPRNG hex，与 `session_token` 分开）；`welcome` 不签发。服务端只存 SHA-256（席位上一份、管理器里一份摘要 → room_id 索引），比较用定长比较。
+- `POST /api/rooms/resume {protocol_version, resume_ticket, room_id?}` → 200 `{room_id, mode, seat, side, team, session_token, resume_ticket, ws_url}`：单次使用，成功即同时轮换会话凭证与票据；旧会话凭证立即作废，旧 WS 连接以 4000 关闭。被顶替的在线席位按离线处理直到新连接 hello，但**不暂停、不计 `pauses_used`**（否则可借 `/resume` 无限暂停），宽限照常计时，RoomState 中该席位的 `grace_left` 给出剩余秒数。`/resume` 本身不算活跃：不刷新房间空闲计时与等待室的 `seat_connect_timeout` 释放计时，只有 WS hello 成功才算（防止只调 `/resume` 不连 WS 的席位 / 房间永不释放）。席位的 `last_seq` 保留，客户端继续用 `next_seq = max(next_seq, last_seq + 1)`。
+- 失败：未知 / 过期 / 已用 / 已撤销 → 401 `ticket_invalid`；票据所属房间已结束或不存在 → 404 `room_not_found`（房间已结束时正文带 `reason`，如排空关闭的 `server_update`）；请求带了 `room_id` 且该房间不存在或已结束（服务器重启后的典型情况）→ 404 `room_not_found`；排空中恢复到未开战的房间 → 404 `room_not_found`、正文 `reason: "server_update"`（排空时这些房间已被关闭；客户端据此提示“服务器即将更新”）；限频与加入相同（每 IP 每分钟 `max_rooms_per_ip_per_minute` 次，另计）。
+- RoomState 每个席位带 `grace_left`：对战中离线席位距本队判负的剩余秒数（包括暂停次数用尽、未触发全场暂停的离线席位，以及被 `/resume` 顶替的席位），在线或非对战时为 0。客户端据此显示倒计时（服务端在状态变化时广播，不逐秒推送）。
+- 有效期：`resume_ticket_ttl`（默认 15 分钟）自签发 / 最后一次使用起算，席位在线期间不过期、断线后从断线时刻起算（避免长对局中关标签后无法回席）；主动 `leave`、等待室席位释放、房间关闭即撤销。
+- 票据只出现在 HTTP 请求 / 响应正文中，不进 URL、不进日志（日志层丢弃名含 ticket 的字段并把 64 位 hex 片段替换为 `[redacted]`）。
+
+## 服务器重启 / 房间不存在
+
+- 新进程没有任何房间：`hello` 回 `error room_not_found` 后关闭（终止错误，不是 `unauthorized`；客户端提示“房间已结束（服务器已更新或重启）”并提供重新开房，不重连）；`/resume` 回 401 `ticket_invalid`（带 `room_id` 时 404 `room_not_found`）。
+- 已关闭但尚未清除的房间：`hello` 回 `error room_closed`（带 `reason`）。
+
+## 部署排空
+
+服务端选择方案 A（排空），不持久化房间。
+
+- `POST /api/admin/drain {action: "drain" | "undrain", ts, nonce, signature}`：签名消息 `"creature-arena-drain\n" + action + "\n" + ts + "\n" + nonce + "\n"`，命名空间 `creature-arena-drain`，签名者 `creature-arena-ci`。服务端把消息与签名写入 `user://drain_verify/` 下的临时文件，执行 `ssh-keygen -Y verify -f <deploy_signers> -I creature-arena-ci -n creature-arena-drain -s <sig> < <msg>`（`OS.create_process` 原样 argv，不经 shell 拼接，输出丢弃），返回 0 才接受；之后删除临时文件。`|now − ts| ≤ 300` 秒；nonce（32 位小写 hex）排队 / 验签期间占位、验签通过后登记，10 分钟内不可重用；每 IP 每分钟 `max_admin_requests_per_ip_per_minute` 次（超出 429），没有全局配额，未鉴权请求不能耗尽合法 CI 的额度。排空到 `drain_max_seconds`（默认 45 分钟）自动失效，CI 中断或 undrain 失败也不会让生产长期拒绝开房。字段格式错误 → 400；签名不符、signers 文件缺失、ts 越界、nonce 重放 → 一律 401 `unauthorized`（具体原因只记在服务端日志 `admin_drain_rejected.reason`）。成功 → 200 `{ok, draining, active_matches}`。
+- 排空中：创建 / 加入 → 503 `server_draining`；未进入 `playing` 的房间立即关闭（客户端收到 `room` + `error room_closed`，reason `server_update`）；`playing` 的比赛继续到结束，结束后不允许重赛，结果展示 `drain_result_linger` 秒后以 `server_update` 关闭；对战中的席位仍可重连 / `/resume`。RoomState 带 `draining: true`。`undrain` 恢复正常（已关闭的房间不恢复）。新进程启动时总是非排空。
+- 验签异步：请求通过格式 / ts / nonce 检查后入队，HTTP 响应延后到验签完成；同时最多 2 个 `ssh-keygen` 子进程（单个超过 2 秒杀掉判失败），排队 + 运行总数上限 16，满时只对**新来的**请求回 429（已在排队的不受影响），排队超过 8 秒回 429。主循环不阻塞（测试：16 个慢验签 + 8 个溢出的洪泛中 poll 最长约 6 ms，合法签名请求重试后成功）。`drain_server.sh` 对 429 / 5xx / 网络错误退避重试。验签通过即生效（即使发起请求的连接已断开）。
+- 已知限制：nonce 只在内存中，签名请求被截获后可在 ts 窗口（±300 秒）内对**新启动的进程**重放一次 drain；影响被 `drain_max_seconds` 限定（期间不能开房）。签名消息格式由契约固定，未加入进程实例 id。
+
+### 配置 deploy_signers（一次性，用户操作）
+
+1. 取 CI 私钥（GitHub secret `EC2_DEPLOY_SSH_KEY` 对应的那把）的公钥：`ssh-keygen -y -f <CI 私钥文件>`。
+2. 写入仓库文件 `tools/ci/deploy_signers`（单行，可提交，公钥不是机密）：
+   ```text
+   creature-arena-ci namespaces="creature-arena-drain" ssh-ed25519 AAAA…（上一步输出的公钥） creature-arena-ci
+   ```
+3. 提交并合并（与 v3 服务端同一次或更早）。服务端读取**正在运行的**发布目录内的这份文件（`deploy_signers_path` 默认 `tools/ci/deploy_signers`，每次请求重新读取），所以新公钥要先随一次部署上线，下一次部署的排空才能用它验签；文件缺失时排空端点一律 401，`tools/ci/drain_server.sh` 会在本地缺文件时调用前直接失败并说明原因。线上缺文件时可直接写入 `/home/ubuntu/creature-arena/tools/ci/deploy_signers`（无需重启）。
+4. 轮换密钥：先把新公钥加一行（两行并存）并部署，再更换 secret，最后删掉旧行。
+
+### 手动排空 / 恢复
+
+```sh
+EC2_DEPLOY_SSH_KEY="$(cat <CI 私钥文件>)" tools/ci/drain_server.sh            # 排空并等待对局结束（默认最多 30 分钟）
+EC2_DEPLOY_SSH_KEY="$(cat <CI 私钥文件>)" tools/ci/drain_server.sh undrain    # 恢复开房
+curl -s https://<api 域名>/healthz                                              # 看 draining / active_matches
+```
+
+环境变量：`DRAIN_BASE_URL`（默认 `https://arena-api.example.com`）、`DRAIN_TIMEOUT`（秒，默认 1800）、`DRAIN_POLL_INTERVAL`（秒，默认 15）、`DRAIN_SEND_ATTEMPTS`（默认 6，429 / 5xx / 网络错误时退避 5、10、20、30、30 秒重试；400 / 401 不重试并给出原因）、`DEPLOY_SIGNERS`（本地预检用的 signers 路径，默认 `tools/ci/deploy_signers`）。脚本需要 `ssh-keygen`（OpenSSH ≥ 8.2，`-Y sign`）、`curl`、`python3`。
+
+### 上线后端到端验证（手动，一次）
+
+v3 首次部署后、下一次自动部署之前做一次，确认签名链路通，不影响玩家：
+
+1. EC2 上确认验签工具：`ssh -V`（需 OpenSSH ≥ 8.2）且 `ssh-keygen -Y verify 2>&1 | head -1` 输出用法而不是 “unknown option”；确认 `/home/ubuntu/creature-arena/tools/ci/deploy_signers` 存在且是 CI 公钥。
+2. 在持有 CI 私钥的机器上执行 `undrain`（服务器本就未排空，无副作用）：`EC2_DEPLOY_SSH_KEY="$(cat <CI 私钥>)" tools/ci/drain_server.sh undrain`，应输出 `{"ok":true,"draining":false,...}` 与 `drain: server undrained`。若得到 HTTP 401，按脚本提示检查线上 `deploy_signers` 与本机时钟。
+3. 可选完整演练（选没人对战的时候，`curl -s https://arena-api.example.com/healthz` 看 `active_matches` 为 0）：`DRAIN_TIMEOUT=60 EC2_DEPLOY_SSH_KEY=… tools/ci/drain_server.sh` 应很快输出 `safe to deploy`；随后**立即**执行第 2 步的 `undrain`，并确认 `/healthz` 的 `draining` 回到 `false`（忘记的话 `drain_max_seconds` 45 分钟后也会自动解除）。
+4. 服务端日志中应看到对应的 `admin_drain_accepted` / `server_draining` / `server_undrained`。
 
 ## 生产部署（反向代理终止 TLS）
 
@@ -128,21 +204,27 @@ server {
 - WS 握手头：Godot 的 `WebSocketPeer.accept_stream` 不暴露服务端收到的握手头，所以 WS 端口改为自行实现 RFC 6455 服务端（`server/ws_server.gd`：Upgrade 握手、掩码帧、分片、ping/pong、关闭握手，不协商扩展与子协议），握手头可读、按客户端 IP 计数。可信代理却没带任何客户端 IP 头的连接不参与按 IP 计数（只受 `max_ws_connections` / `max_pending_ws` 约束），启动后首次出现时记一行 `ws_no_client_ip_header` 警告——看到它说明代理配置漏了 `X-Forwarded-For`，此时应在代理侧配置 `limit_conn`（nginx）或等效的每 IP 连接上限。
 - 反向代理天然挡住“裸 TCP 不握手”的占槽：nginx / Caddy 收齐请求头后才连上游，所以经代理时服务端看到的每条 WS 连接都带客户端 IP。直接暴露 WS 端口（不推荐）时在 accept 时即按对端 IP 计数。
 - 经 Cloudflare 代理：Cloudflare → 源站代理 → 本服务时，`X-Forwarded-For` 最右项是 Cloudflare 边缘节点而不是玩家。设置 `--trusted-client-ip-header=CF-Connecting-IP`。**前提**：源站只接受来自 Cloudflare 的流量（防火墙只放行 Cloudflare 公布的 IP 段，或用 Cloudflare Tunnel），否则绕过 Cloudflare 直连源站的人可以伪造 `CF-Connecting-IP`；也可在 nginx 用 `set_real_ip_from <Cloudflare 网段>` + `real_ip_header CF-Connecting-IP` 后改为传 `$remote_addr`。若代理与本服务不在同机，把代理地址写进 `--trusted-proxies=`。
-- 代理与服务端之间的访问日志：服务端访问日志已把 `/join/<token>` 记为 `/join/[redacted]`；**代理自己的访问日志也会记录完整 URL**，需在代理侧对 `/join/` 路径关闭或脱敏访问日志（nginx 可为 `location /join/` 单独设 `access_log off;`，Caddy 默认不开访问日志）。
+- 代理与服务端之间的访问日志：服务端访问日志已把 `/join/<token>` 记为 `/join/[redacted]`；**代理自己的访问日志也会记录完整 URL**，需在代理侧对 `/join/` 路径关闭或脱敏访问日志（nginx 可为 `location /join/` 单独设 `access_log off;`，Caddy 默认不开访问日志）。恢复票据与排空签名只在 POST 正文中，代理默认不记正文；不要为 `/api/*` 打开正文日志。
+- `/api/admin/drain` 需要经代理可达（CI 从 GitHub runner 调用）；它不带 CORS 头。若前面有 Cloudflare 的 WAF / Bot 防护，需放行该路径的 POST，否则排空脚本会失败（部署随之停止，不会中断对局）。
 - 静态文件响应带 `Referrer-Policy: no-referrer`，避免邀请链接经 Referer 泄漏。
 
 ## 日志
 
-stdout 单行 JSON：`{"ts":"<UTC ISO8601>","level","event","room_id",...}`。主要事件：`server_started`、`http_request`、`room_created`、`room_joined`、`room_state`（from/to/reason）、`ws_hello`、`seat_connected` / `seat_disconnected`、`battle_paused` / `battle_resumed` / `grace_expired`、`battle_started` / `battle_finished`、`rate_limited`、`ws_auth_failed`、`room_purged`；另有 `seat_released`（幽灵 guest 释放）、`room_create_ip_cap`、`ws_idle_timeout`、`ws_no_client_ip_header`、`log_suppressed` 及上面列出的滥用类 `ws_*` 事件。任何客户端输入都不会产生引擎 ERROR / WARNING 输出（`test_server_abuse.gd` 断言），stdout 只有单行 JSON。
+stdout 单行 JSON：`{"ts":"<UTC ISO8601>","level","event","room_id",...}`。主要事件：`server_started`（含 `modes`）、`http_request`、`room_created`（含 `mode`、`load`）、`room_joined`、`seat_joined`、`room_state`（from/to/reason）、`ws_hello`、`seat_connected` / `seat_disconnected`（含 `why`）、`battle_paused` / `battle_resumed` / `grace_expired`（含 `team`）、`battle_started` / `battle_finished`（含 `winner_team`）、`rate_limited`、`ws_auth_failed`（`reason`: `bad_credentials` / `room_not_found` / `not_hello`）、`room_purged`；v3 新增 `room_resumed` / `seat_resumed`、`resume_ticket_expired`、`room_resume_rate_limited`、`server_draining` / `server_undrained`、`admin_drain_accepted` / `admin_drain_rejected`（`reason`: `stale_ts`、`nonce_replayed`、`verify_failed`、`signers_missing`、`bad_*` 等）/ `admin_drain_rate_limited`、`battle_core_2v2_unavailable`；另有 `seat_released`、`room_create_ip_cap`、`ws_idle_timeout`、`ws_no_client_ip_header`、`log_suppressed` 及上面列出的滥用类 `ws_*` 事件。任何客户端输入都不会产生引擎 ERROR / WARNING 输出（`test_server_abuse.gd` 断言），stdout 只有单行 JSON。
 
-令牌（invite / session）与 `Authorization` 头从不写入日志；日志层另有兜底：丢弃名字含 token / authorization 的字段，并把任何 64 位 hex 片段替换为 `[redacted]`。
+令牌（invite / session）、恢复票据、排空签名与 nonce、`Authorization` 头从不写入日志；日志层另有兜底：丢弃名字含 token / ticket / authorization / secret / signature / nonce 的字段，并把任何 64 位 hex 片段替换为 `[redacted]`。
 
 ## 已知限制
 
 - 手机切后台或浏览器标签页隐藏时，Godot Web 主循环会停止，客户端不再发心跳；`ws_idle_timeout`（30 秒）后服务端按断线处理：大厅中取消准备，对战中暂停并进入宽限（计入 `max_pauses_per_seat`），回到前台后客户端自动重连。用同一浏览器的两个标签页做双人测试时，后台标签页会因此断线重连，属预期行为。
 
-- 单进程、纯内存：无持久化、无水平扩展；重启丢失全部房间。多实例需要粘性路由（同一房间的 HTTP 与 WS 落到同一进程），本版未实现。
-- 主循环限 120 FPS 轮询；单进程同时承载的房间数受 GDScript 性能限制，`max_rooms` 默认 30 按 v3 单线程实测约 21 ms CPU/秒/房估算（见“容量估算”），上线前需在目标实例上压测。
+- 单进程、纯内存：无持久化、无水平扩展；重启（含崩溃）丢失全部房间，客户端收到 `room_not_found` / `ticket_invalid`。计划内部署靠排空避免中断对局；崩溃无法恢复。多实例需要粘性路由（同一房间的 HTTP 与 WS 落到同一进程），本版未实现。
+- 主循环限 120 FPS 轮询；单进程同时承载的房间数受 GDScript 性能限制，`max_rooms` 默认 30 个负载单位（1v1 计 1、2v2 计 3，见“容量估算”），上线前需在目标实例上压测。
+- 排空只在“没有进行中的对局”时放行部署；对局持续不断时最多等 `DRAIN_TIMEOUT`（默认 30 分钟）后放弃本次部署（恢复开房、工作流失败），需稍后重跑。排空期间新玩家无法开房（503 `server_draining`）。
+- `/resume` 单次使用：若 200 响应在网络上丢失，旧票据已作废、新票据未送达，该席位只能等宽限到期（对战中本队判负）或从邀请重新加入（开战前）。
+- 房主通过恢复票据回到等待室时，服务端不再返回邀请链接（只存摘要）；客户端需自行在本地连同票据保存 `invite_path`，否则 2v2 房间无法再分享。
+- 恢复票据有效期在席位在线期间不计时（对契约“最后一次使用 / 签发起算”的解释：在线即视为使用中），断线后 `resume_ticket_ttl` 内可用。浏览器本地保存的票据被他人拿到时，在有效期内可顶替该席位（旧连接 4000 被踢）；票据只存 `localStorage`，不进 URL / 日志 / 导出。
+- 等待室里房主断线超过 `seat_connect_timeout`（默认 60 秒，加上 `ws_idle_timeout` 的探测时间约 90 秒）房间就会关闭；手机切到聊天应用分享邀请时间过长会遇到。
 - Godot `TCPServer` 的 listen backlog 固定为 8：两次主循环轮询（约 8 ms）之间到达的新连接超过 8 条时，多出的会被内核直接拒绝（经代理时表现为 502，客户端会重试）。约等于每端口每秒 ~960 个新连接的接入上限。
 - `max_pending_ws` 满额时淘汰最老的未鉴权连接：能抵御单一来源（受 `max_ws_per_ip` 约束）和突发；来自大量不同 IP 的持续洪泛仍可能在合法连接完成 hello 前把它挤掉，需要在代理 / CDN 层做 DDoS 防护。
 - WS 消息只接受 ASCII 文本（协议字段本就是 ASCII；含非 ASCII 字节、`\u0000` 转义、三位及以上指数的数字一律按 `bad_message` 处理）——这些输入会让 Godot 的 UTF-8 / JSON 解析打印引擎错误，所以在解析前拒绝。HTTP 正文与 URL 路径同样处理。
@@ -150,10 +232,10 @@ stdout 单行 JSON：`{"ts":"<UTC ISO8601>","level","event","room_id",...}`。�
 - HTTP 只实现最小子集：每个连接一个请求（`Connection: close`）、不支持分块请求正文 / `Range` / 条件请求 / 压缩（压缩交给反向代理）。
 - 被限流丢弃的消息不执行、不回 ack、不消耗 seq（只回一次 `error rate_limited`）。服务端只要求 seq > last_seq；客户端约定：`play_card` 待确认超过 1.5 秒或收到 `rate_limited` 即作废、不按原 seq 重发，之后用更大的 seq（可跳号、从不复用），重连后 `next_seq = max(next_seq, last_seq + 1)`。
 - 坏消息（统一 `bad_message` 路径）：解码结果不是对象、字段类型不符（含 `target` 不是对象、`target.point` 不是有限 Vector2、`card_id` 不是字符串、`ready` 不是布尔、`ping.ts` 不是数字 / 短字符串）。鉴权前：回 `error bad_message` 后关闭。鉴权后：已在解码前计入限流；带合法 seq 的意图消耗该 seq 并回 `ack{ok:false, reason:"bad_message"}`（重复 seq 回缓存 ack），其余回 `error bad_message`，连接保持。原先 `target` / `point` 类型不对回 `invalid_target`，现改为 `bad_message`；越界坐标等语义错误仍由战斗核心回 `invalid_target`。
-- 开局 / 重赛前要求双方都在线：`ready` 与 `rematch` 只有双方都 connected 时才进入 countdown；`finished` 中断线的席位清除 ready 与重赛投票（回来需重新投票）。倒计时结束时若有一方不在线（断线尚未被察觉等），**取消开局回到 `both_joined`**（不进入暂停），不在线一方取消准备。
-- 对局种子：主种子与每方抽牌种子（`BattleSim` 第三个参数 `draw_seeds`）都是独立的 8 字节 CSPRNG 正整数（清最高位，63 位有效），只在服务端内存中，不进快照、事件与日志。
-- guest 在开战前离开后席位空出，同一邀请链接可再次占用；房主在开战前离开直接关闭房间。
+- 开局 / 重赛前要求全部席位都在线：`ready` 与 `rematch` 只有全部席位都 connected 时才进入 countdown；`finished` 中断线的席位清除 ready 与重赛投票（回来需重新投票）。倒计时结束时若有席位不在线（断线尚未被察觉等），**取消开局回到 `both_joined`**（不进入暂停），不在线席位取消准备。
+- 对局种子：主种子与每席位抽牌种子（`BattleSim` 第三个参数 `draw_seeds`）都是独立的 8 字节 CSPRNG 正整数（清最高位，63 位有效），只在服务端内存中，不进快照、事件与日志。
+- 非房主在开战前离开后席位空出，同一邀请链接可再次占用；房主在开战前离开直接关闭房间（reason `host_left`）。
 - 每局开始（含重赛）重置各席位 `pauses_used`。
-- 平局时 `result.winner_side` 与 `BattleSim.winner` 一致为 `"draw"`，`winner_seat` 为 `""`。
-- ack 的非出牌拒绝原因（契约未列）：`invalid_state`（当前状态不接受该意图）、`bad_message`（字段类型错误）、`opponent_left`（对手已离开时请求重赛）。HTTP 层另有契约外的通用错误：400 `bad_request`、404 `not_found`、405 `method_not_allowed`、408 / 413 / 431 / 501。
+- 平局时 `result.winner_team` 与 `result.winner_side` 都为 `"draw"`。v2 的 `winner_seat` 已移除。
+- ack 的非出牌拒绝原因（契约未列）：`invalid_state`（当前状态不接受该意图）、`bad_message`（字段类型错误）、`opponent_left`（有席位已离开时请求重赛）、`server_draining`（排空中请求重赛）。HTTP 层另有契约外的通用错误：400 `bad_request`、400 `mode_unavailable`、404 `not_found`、405 `method_not_allowed`、408 / 413 / 431 / 501。
 - 服务端发出 error / ack 后约 0.25 秒才真正关闭 WS：Godot 原生 `WebSocketPeer` 客户端在同一次 `poll()` 内完成关闭握手时会丢弃尚未读取的消息。

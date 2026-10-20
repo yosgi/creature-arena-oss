@@ -1,10 +1,12 @@
 extends RefCounted
 
-# 战术 AI（v3）：每 decision_interval 秒按手牌评估一次，最多打出一张牌。
+# 战术 AI（v4）：每 decision_interval 秒按手牌评估一次，最多打出一张牌。
 # 只通过 sim.can_play_card / sim.play_card 出牌，与玩家走同一条校验路径（不会产生 card_rejected）。
-# 是否启用由 sim.set_tactics_enabled 控制。
+# 是否启用与出牌画像由 sim.set_tactics(side, enabled, profile_id) 控制（set_tactics_enabled 为旧别名）。
 # 优先级：被敌方绝招预警覆盖 → 护盾；低血有更健康后备 → 换人；低血受压 → 护盾；
-# 未到最终阶段且状态尚可 → 进化；交战中且有可召队员 → 伙伴；专属牌（未到最终阶段，或满级时抢在自动之前有多目标）→ 手动绝招。
+# 之后按画像的 priority 依次尝试 进化 / 伙伴 / 手动绝招（default：进化 → 伙伴 → 绝招）。
+# 画像（config.tactics_profiles）只调参数与顺序，不复制逻辑；参数缺省 = 下方常量 + config.tactics 的旧键。
+# 2v2：只针对敌队（主要敌人 = 最近的敌方主战），卡牌只打本席位的宝可梦。
 const TIME_EPSILON := 0.000001
 # 进化：在场单位 HP 比例低于此值时不投资进化（更可能被换下或倒地）。
 const EVOLVE_MIN_HP := 0.35
@@ -24,7 +26,28 @@ const MATCHUP_SWAP_GAP := 10.0
 const EVOLVE_SWAP_CARDS := 2
 const EVOLVE_SWAP_MIN_HP := 0.6
 
+# 画像参数缺省值（default 画像 = 旧版行为）。
+const DEFAULT_PARAMS := {
+	"decision_interval": 1.0,
+	"swap_hp_threshold": 0.35,
+	"shield_hp_threshold": 0.5,
+	"evolve_min_hp": EVOLVE_MIN_HP,
+	"engaged_range": ENGAGED_RANGE,
+	"partner_defensive_hp": PARTNER_DEFENSIVE_HP,
+	"manual_multi_hits": MANUAL_MULTI_HITS,
+	"matchup_swap": true,
+	"evolve_swap_cards": EVOLVE_SWAP_CARDS,
+	"evolve_swap_min_hp": EVOLVE_SWAP_MIN_HP,
+	"pokeball_reserve": 0,
+	"priority": ["evolve", "partner", "signature"],
+}
+# config.tactics 中可被画像覆盖的旧键（default 画像沿用 config.tactics 的值）。
+const LEGACY_KEYS := ["decision_interval", "swap_hp_threshold", "shield_hp_threshold"]
+const PRIORITY_STEPS := ["evolve", "partner", "signature"]
+
 var side: String = "opponent"
+var profile_id: String = "default"
+var _params: Dictionary = {}
 var _timer: float = 0.0
 var _last_matchup_swap: float = -INF
 
@@ -33,9 +56,40 @@ func _init(p_side: String = "opponent") -> void:
 	side = p_side
 
 
+# 合并参数：DEFAULT_PARAMS ← config.tactics 旧键 ← config.tactics_profiles[profile]。
+static func resolve_params(config, p_profile: String) -> Dictionary:
+	var out := DEFAULT_PARAMS.duplicate(true)
+	var legacy: Dictionary = config.section("tactics")
+	for k in LEGACY_KEYS:
+		if legacy.has(k):
+			out[k] = legacy[k]
+	var prof: Variant = config.section("tactics_profiles").get(p_profile, {})
+	if prof is Dictionary:
+		for k in prof:
+			if out.has(String(k)):
+				out[String(k)] = (prof as Dictionary)[k]
+	var pri: Array = []
+	if out["priority"] is Array:
+		for s in out["priority"]:
+			if PRIORITY_STEPS.has(String(s)) and not pri.has(String(s)):
+				pri.append(String(s))
+	out["priority"] = pri
+	return out
+
+
+func set_profile(config, p_profile: String) -> void:
+	profile_id = p_profile
+	_params = resolve_params(config, p_profile)
+
+
+func params(sim) -> Dictionary:
+	if _params.is_empty():
+		_params = resolve_params(sim.config, profile_id)
+	return _params
+
+
 func update(sim, dt: float) -> void:
-	var cfg: Dictionary = sim.config.section("tactics")
-	var interval: float = maxf(0.0001, float(cfg.get("decision_interval", 1.0)))
+	var interval: float = maxf(0.0001, float(params(sim).get("decision_interval", 1.0)))
 	_timer += dt
 	if _timer + TIME_EPSILON < interval:
 		return
@@ -47,11 +101,11 @@ func update(sim, dt: float) -> void:
 func decide(sim) -> bool:
 	if sim.is_over:
 		return false
-	var cfg: Dictionary = sim.config.section("tactics")
+	var cfg := params(sim)
 	var u = sim.get_active_unit(side)
 	if u == null or not u.is_alive() or not u.is_on_field():
 		return false
-	var enemy = sim.get_active_unit(sim.other_side(side))
+	var enemy = sim.primary_enemy(side, u.position)
 	var hand: Array = sim.get_hand(side)
 	# 1) 敌方绝招预警覆盖在场单位：护盾
 	if not u.has_shield() and _under_telegraph(sim, u):
@@ -63,7 +117,7 @@ func decide(sim) -> bool:
 		if best_id != "" and _try_kind(sim, hand, "swap", {"unit_id": best_id}):
 			return true
 	# 2b) 属性被克制且有克制对手的健康后备：换人
-	if u.state != "channeling" and enemy != null and enemy.is_alive() and sim.elapsed - _last_matchup_swap >= MATCHUP_SWAP_GAP:
+	if bool(cfg.get("matchup_swap", true)) and u.state != "channeling" and enemy != null and enemy.is_alive() and sim.elapsed - _last_matchup_swap >= MATCHUP_SWAP_GAP:
 		var swap_id := matchup_swap_target(sim, side, u, enemy)
 		if swap_id != "" and _try_kind(sim, hand, "swap", {"unit_id": swap_id}):
 			_last_matchup_swap = sim.elapsed
@@ -74,20 +128,42 @@ func decide(sim) -> bool:
 			return true
 	# 3b) 满级在场且进化牌积压：换上可进化的后备
 	if u.state != "channeling" and sim.elapsed - _last_matchup_swap >= MATCHUP_SWAP_GAP:
-		var evo_id := evolve_swap_target(sim, side, u, enemy, hand)
+		var evo_id := evolve_swap_target(sim, side, u, enemy, hand, int(cfg["evolve_swap_cards"]), float(cfg["evolve_swap_min_hp"]))
 		if evo_id != "" and _try_kind(sim, hand, "swap", {"unit_id": evo_id}):
 			_last_matchup_swap = sim.elapsed
 			return true
-	# 4) 进化：未到最终阶段、不在入场 / 施法、HP 尚可
-	if not u.is_final_stage() and u.hp_ratio() >= EVOLVE_MIN_HP:
-		if _try_kind(sim, hand, "evolve", {"unit_id": u.id}):
-			return true
-	# 5) 伙伴：交战中、本方无伙伴，按局势挑选队员
-	if enemy != null and enemy.is_alive() and u.position.distance_to(enemy.position) < ENGAGED_RANGE:
-		var pid := pick_partner(sim, side, u)
-		if pid != "" and _try_kind(sim, hand, "partner", {"unit_id": pid}):
-			return true
-	# 6) 专属绝招：未到最终阶段时手动打出；满级时多目标才抢先，否则交给单位 AI 自动释放
+	# 4–6) 按画像顺序：进化 / 伙伴 / 手动绝招
+	for step in cfg["priority"]:
+		match String(step):
+			"evolve":
+				if _step_evolve(sim, u, hand, cfg):
+					return true
+			"partner":
+				if _step_partner(sim, u, enemy, hand, cfg):
+					return true
+			"signature":
+				if _step_signature(sim, u, hand, cfg):
+					return true
+	return false
+
+
+# 进化：未到最终阶段、不在入场 / 施法、HP 尚可。
+func _step_evolve(sim, u, hand: Array, cfg: Dictionary) -> bool:
+	if u.is_final_stage() or u.hp_ratio() < float(cfg["evolve_min_hp"]):
+		return false
+	return _try_kind(sim, hand, "evolve", {"unit_id": u.id}, int(cfg["pokeball_reserve"]))
+
+
+# 伙伴：交战中、本队无伙伴，按局势挑选队员。
+func _step_partner(sim, u, enemy, hand: Array, cfg: Dictionary) -> bool:
+	if enemy == null or not enemy.is_alive() or u.position.distance_to(enemy.position) >= float(cfg["engaged_range"]):
+		return false
+	var pid := pick_partner(sim, side, u, float(cfg["partner_defensive_hp"]))
+	return pid != "" and _try_kind(sim, hand, "partner", {"unit_id": pid}, int(cfg["pokeball_reserve"]))
+
+
+# 专属绝招：未到最终阶段时手动打出；满级时命中数达到 manual_multi_hits 才抢先，否则交给单位 AI 自动释放。
+func _step_signature(sim, u, hand: Array, cfg: Dictionary) -> bool:
 	for c in hand:
 		var card: Dictionary = c
 		if String(card["kind"]) != "signature" or String(card["unit_id"]) != u.id:
@@ -95,9 +171,9 @@ func decide(sim) -> bool:
 		var aim: Dictionary = sim.best_signature_aim(u, String(card["move_id"]))
 		if aim.is_empty() or int(aim["hits"]) <= 0:
 			continue
-		if u.is_final_stage() and int(aim["hits"]) < MANUAL_MULTI_HITS:
+		if u.is_final_stage() and int(aim["hits"]) < int(cfg["manual_multi_hits"]):
 			continue
-		if _try(sim, card, {"point": aim["point"]}):
+		if _try(sim, card, {"point": aim["point"]}, int(cfg["pokeball_reserve"])):
 			return true
 	return false
 
@@ -136,19 +212,19 @@ static func matchup_swap_target(sim, p_side: String, u, enemy) -> String:
 
 
 # 进化换人目标：在场单位满级且手里进化牌积压时，选未满级、健康、不被克制的后备；没有返回 ""。
-static func evolve_swap_target(sim, p_side: String, u, enemy, hand: Array) -> String:
+static func evolve_swap_target(sim, p_side: String, u, enemy, hand: Array, min_cards: int = EVOLVE_SWAP_CARDS, min_hp: float = EVOLVE_SWAP_MIN_HP) -> String:
 	if not u.is_final_stage():
 		return ""
 	var n := 0
 	for c in hand:
 		if String((c as Dictionary)["kind"]) == "evolve":
 			n += 1
-	if n < EVOLVE_SWAP_CARDS:
+	if n < min_cards:
 		return ""
 	var best := ""
 	var best_score := -INF
 	for b in sim.get_bench_units(p_side):
-		if b.is_final_stage() or b.hp_ratio() < EVOLVE_SWAP_MIN_HP:
+		if b.is_final_stage() or b.hp_ratio() < min_hp:
 			continue
 		var score: float = b.hp_ratio()
 		if enemy != null and enemy.is_alive():
@@ -179,8 +255,8 @@ static func low_hp_swap_target(sim, p_side: String, u, enemy) -> String:
 
 
 # 伙伴人选：在场单位低血时优先辅助 / 肉盾，否则优先输出；同类按 HP 比例。无可召返回 ""。
-static func pick_partner(sim, p_side: String, active_unit) -> String:
-	var defensive: bool = active_unit.hp_ratio() < PARTNER_DEFENSIVE_HP
+static func pick_partner(sim, p_side: String, active_unit, defensive_hp: float = PARTNER_DEFENSIVE_HP) -> String:
+	var defensive: bool = active_unit.hp_ratio() < defensive_hp
 	var best := ""
 	var best_score := -INF
 	for uid in sim.get_partner_targets(p_side):
@@ -197,31 +273,35 @@ static func pick_partner(sim, p_side: String, active_unit) -> String:
 
 func _under_telegraph(sim, u) -> bool:
 	for t in sim.telegraphs:
-		if String(t["side"]) != side and sim.telegraph_depth(t, u.position, u.radius) > 0.0:
+		if not sim.same_team(String(t["side"]), side) and sim.telegraph_depth(t, u.position, u.radius) > 0.0:
 			return true
 	return false
 
 
 func _under_pressure(sim) -> bool:
-	for e in sim.get_on_field_units(sim.other_side(side)):
+	for e in sim.enemy_on_field_units(side):
 		if e.state == "attacking" or e.state == "channeling":
 			return true
 	for p in sim.projectiles:
-		if String(p["side"]) != side:
+		if not sim.same_team(String(p["side"]), side):
 			return true
 	return false
 
 
-func _try_kind(sim, hand: Array, kind: String, target: Dictionary) -> bool:
+# reserve：打出后至少留下的精灵球数（defensive 画像为护盾留球；0 = 不限制）。
+func _try_kind(sim, hand: Array, kind: String, target: Dictionary, reserve: int = 0) -> bool:
 	for c in hand:
 		var card: Dictionary = c
 		if String(card["kind"]) == kind:
-			return _try(sim, card, target)
+			return _try(sim, card, target, reserve)
 	return false
 
 
-func _try(sim, card: Dictionary, target: Dictionary) -> bool:
+func _try(sim, card: Dictionary, target: Dictionary, reserve: int = 0) -> bool:
 	var card_id := String(card["card_id"])
-	if not bool(sim.can_play_card(side, card_id, target).get("ok", false)):
+	var check: Dictionary = sim.can_play_card(side, card_id, target)
+	if not bool(check.get("ok", false)):
+		return false
+	if reserve > 0 and int(sim.get_side_state(side)["pokeballs"]) - int(check.get("cost", 0)) < reserve:
 		return false
 	return sim.play_card(side, card_id, target)

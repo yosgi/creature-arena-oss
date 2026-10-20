@@ -1,6 +1,9 @@
 extends Control
 
-# 主菜单：单人练习与好友对战两个同等大小的入口，下方设置入口。
+# 主菜单：单人（solo_requested → app_main.show_solo_hub：单人中心，NPC 关卡 / 图鉴 / 练习；单人中心缺失时回退到立即练习）
+# 与好友对战（friend_requested → 模式选择页 1v1 / 2v2 → 建房）两个同等大小的入口，下方设置入口。
+# 本机有未过期的房间恢复票据时显示"回到房间"（resume_requested）：不在启动时自动恢复，
+# 以免新开标签页把正在对战的旧标签页顶下线。编队在单人中心内完成（受解锁限制）。
 # 文案经 Loc，语言切换后即时刷新；按钮点击发 ui_sound("ui_click")，由 app_main 接到播放层。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -8,13 +11,13 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 
 signal solo_requested()
 signal friend_requested()
-signal team_requested()
+signal resume_requested()
 signal settings_requested()
 signal ui_sound(ui_id: String)
 
 var solo_button: Button
 var friend_button: Button
-var team_button: Button
+var resume_button: Button
 var settings_button: Button
 var title_label: Label
 var subtitle_label: Label
@@ -40,10 +43,11 @@ func _ready() -> void:
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		friend_requested.emit())
-	team_button = _entry(col, "ChooseTeam", "menu.team", "menu.team.hint", UiStyle.LINK_ACCENT)
-	team_button.pressed.connect(func() -> void:
+	resume_button = _entry(col, "ResumeRoom", "menu.resume", "menu.resume.hint", UiStyle.LINK_ACCENT)
+	resume_button.visible = false
+	resume_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
-		team_requested.emit())
+		resume_requested.emit())
 	settings_button = UiStyle.make_button("", UiStyle.DIM, 32, 96.0)
 	settings_button.name = "Settings"
 	settings_button.pressed.connect(func() -> void:
@@ -51,6 +55,11 @@ func _ready() -> void:
 		settings_requested.emit())
 	col.add_child(settings_button)
 	refresh_texts()
+
+
+func set_resume_available(on: bool) -> void:
+	if resume_button != null:
+		resume_button.visible = on
 
 
 func _enter_tree() -> void:

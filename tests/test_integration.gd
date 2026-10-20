@@ -159,8 +159,9 @@ func _run_match(placeholders: bool) -> void:
 	var hand_before: int = sim.get_hand("player").size()
 	var feedback_before: String = hud.get_feedback_text()
 	hud.card_play_requested.emit("player_c99999", {})
-	_tick(main, DT)
+	# 拒绝是同步的：不推进时间就检查，避免自然回球 / 抽牌造成的抖动（评审 T1）
 	_check(_balls(sim) == balls_before and sim.get_hand("player").size() == hand_before, tag + ": bogus card rejected without side effects")
+	_tick(main, DT)
 	# 战斗屏在出牌后同帧分发事件，拒绝反馈直接体现在 HUD 文案上
 	_check(hud.get_feedback_text() != feedback_before, tag + ": rejection shown in HUD (%s)" % hud.get_feedback_text())
 

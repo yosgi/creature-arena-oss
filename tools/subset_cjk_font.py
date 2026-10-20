@@ -47,7 +47,7 @@ def main() -> None:
     if not SRC.is_file():
         raise SystemExit(f"source font not found: {SRC}")
     text = "".join(chr(c) for c in range(0x20, 0x7F))
-    text += "，。、；：？！“”‘’（）《》【】—…·～￥％＋－×÷／　「」『』"
+    text += "，。、；：？！“”‘’（）《》【】—…·～￥％＋－×÷／　「」『』→←↑↓★☆●○▲▼✓✕"
     text += gb2312_level1() + i18n_text()
     opts = subset.Options()
     opts.layout_features = ["*"]

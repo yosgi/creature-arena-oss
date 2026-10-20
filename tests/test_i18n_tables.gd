@@ -29,6 +29,7 @@ const PROTOCOL_ERROR_CODES: Array[String] = [
 	"unauthorized", "room_not_found", "bad_message", "hello_timeout", "invalid_state", "opponent_left",
 	"bad_request", "not_found", "not_playing", "paused", "stale_seq",
 	"network_error", "connection_lost", "bad_response", "http_error", "session_replaced", "service_unavailable",
+	"ticket_invalid", "server_draining", "server_update", "mode_unavailable",
 ]
 
 

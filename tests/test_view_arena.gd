@@ -5,7 +5,9 @@ extends SceneTree
 # mock 驱动整场（伙伴入场 / 技能 / 退场、进化、木桶预警 → 落地 → 受击 → 破坏、状态、场地技能、自动绝招、
 # 非追踪投射物、绝招预警 / 结算 / 取消、护盾、换人；两种视角 × 素材/占位 × 本地/远程）；
 # v3 事件的画面状态（进化阶段与光环、木桶生命周期与奖励飘字、伙伴徽章、状态图标、自动绝招倒计时与同一套预警）；
-# 瞄准预览（绝招形状与契约结算一致、伙伴 / 进化预览）；远程插值与外推；切换语言后飘字变化、画面状态不变；全程零 error/warning。
+# 瞄准预览（绝招形状与契约结算一致、伙伴 / 进化预览）；远程插值与外推；切换语言后飘字变化、画面状态不变；
+# 2v2（契约 v4）：A / B 队观察者的视角翻转（本队在下方）、自己 / 队友 / 敌队配色分组、伙伴入场点按队伍方向、特效密度降级、
+# 4 主战 + 2 伙伴挤在一起时头顶 / 脚下标签互不重叠（他人倒计时简化为秒数）、2v2 mock 自动对战；全程零 error/warning。
 # 每帧先手动推进 sim 与画面（固定 dt，可复现），再 await 一帧让 _draw 真正执行。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
@@ -14,6 +16,8 @@ const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const MockSim := preload("res://tests/view_mock_sim.gd")
 const UiMock := preload("res://tests/ui_mock_sim.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const TeamView := preload("res://scripts/ui/team_view.gd")
+const BattleText := preload("res://scripts/ui/battle_text.gd")
 
 const DT := 1.0 / 30.0
 
@@ -60,6 +64,9 @@ func _run() -> void:
 	await _test_aim_preview_shapes()
 	await _test_remote_interpolation()
 	await _test_locale_switch()
+	await _test_2v2_flip_and_colors()
+	await _test_2v2_label_avoidance()
+	await _test_2v2_battle()
 	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(draw_count > 100, "unit layer actually drawn (%d)" % draw_count)
@@ -701,3 +708,175 @@ func _test_locale_switch() -> void:
 	await process_frame
 	Loc.set_locale("en")
 	view.free()
+
+
+# ---------------------------------------------------------------- 2v2
+
+func _make_2v2(viewer: String, ui_mock: bool = true):
+	var sim = UiMock.new(3, 0.0, {}, MockSim.default_match_2v2()) if ui_mock else MockSim.new(3, 0.0, {}, MockSim.default_match_2v2())
+	sim.drain_events()
+	return sim
+
+
+func _test_2v2_flip_and_colors() -> void:
+	for viewer: String in ["a1", "a2", "b1", "b2"]:
+		var sim = _make_2v2(viewer)
+		var view := _make_view(sim)
+		view.set_viewer_side(viewer)
+		view.set_field_rect(Rect2(0, 206, 720, 758))
+		_pump(sim, view, 2)
+		var tag := "2v2 %s" % viewer
+		_check(view.is_flipped() == viewer.begins_with("b"), tag + ": B team viewer flipped (%s)" % view.is_flipped())
+		var ar: Rect2 = view.get_arena_screen_rect()
+		var mate: String = str(sim.teammates(viewer)[0])
+		for side: String in sim.sides:
+			var y: float = view.get_unit_screen_position(str(sim.active[side])).y
+			var own_team: bool = sim.team_of(side) == sim.team_of(viewer)
+			_check((y > ar.get_center().y) == own_team, tag + ": %s shown in %s half (y=%.0f)" % [side, "lower" if own_team else "upper", y])
+			var rel := "self" if side == viewer else ("mate" if side == mate else "enemy")
+			var want: Color = TeamView.SELF if rel == "self" else (TeamView.MATE if rel == "mate" else TeamView.ENEMY)
+			_check(view.call("_side_color", side) == want, tag + ": %s ring / HP colour = %s" % [side, rel])
+			var tcols: Array = view.call("_telegraph_colors", side)
+			var want_t: Color = ArenaView.ALLY_TELEGRAPH if rel == "self" else (TeamView.MATE if rel == "mate" else ArenaView.ENEMY_TELEGRAPH)
+			_check(tcols[0] == want_t, tag + ": %s telegraph colour = %s" % [side, rel])
+			_check(view.call("_partner_color", side) == (TeamView.PARTNER_ENEMY if rel == "enemy" else TeamView.PARTNER_TEAM), tag + ": %s partner colour" % side)
+		# 伙伴入场点：本席位出生点 + 偏移（B 队取反），与 mock 一致
+		for side: String in sim.sides:
+			sim.summon_partner(side, str(sim.teams[side][1])) if sim.partner_of_team(sim.team_of(side)) == "" else null
+		_pump(sim, view, 1)
+		for side: String in sim.sides:
+			var pid: String = str(sim.partner[side])
+			if pid != "":
+				_check(view.partner_spawn_world(side).distance_to(sim.units[pid].position) < 0.5, tag + ": %s partner spawn point (%s vs %s)" % [side, view.partner_spawn_world(side), sim.units[pid].position])
+		_check(sim.partner_of_team("A") != "" and sim.partner_of_team("B") != "", tag + ": one partner per team")
+		var own_pid: String = sim.partner_of_team(sim.team_of(viewer))
+		_check(view.get_unit_screen_position(own_pid).y > ar.get_center().y, tag + ": own team partner in lower half")
+		# 2v2 特效密度降级；1v1 少量单位不降级；可手动覆盖
+		_check(is_equal_approx(view.get_effect_density(), ArenaView.CROWDED_DENSITY), tag + ": 2v2 effect density lowered (%.2f)" % view.get_effect_density())
+		view.set_effect_density(0.4)
+		_tick_view(view, DT)
+		_check(is_equal_approx(view.get_effect_density(), 0.4), tag + ": density override")
+		view.set_effect_density(0.0)
+		_tick_view(view, DT)
+		_check(is_equal_approx(view.get_effect_density(), ArenaView.CROWDED_DENSITY), tag + ": density back to auto")
+		view.free()
+	var sim1 = UiMock.new()
+	var v1 := _make_view(sim1)
+	_tick_view(v1, DT)
+	_check(is_equal_approx(v1.get_effect_density(), 1.0), "1v1: full effect density")
+	_check(v1.call("_side_color", "player") == ArenaView.ALLY_COLOR and v1.call("_side_color", "opponent") == ArenaView.ENEMY_COLOR, "1v1 colours unchanged")
+	_check(not v1.is_flipped(), "1v1 player not flipped")
+	v1.set_viewer_side("opponent")
+	_check(v1.is_flipped(), "1v1 opponent flipped")
+	v1.free()
+	# 密度降低时同一调用生成的粒子更少
+	var fx: Node2D = EffectLayer.new()
+	fx.spawn_sparks(Vector2.ZERO, Color.WHITE, 10, 20.0)
+	fx.density = 0.6
+	fx.spawn_sparks(Vector2.ZERO, Color.WHITE, 10, 20.0)
+	var effects: Array = fx.get("_effects")
+	_check(effects.size() == 2 and int(effects[0]["n"]) == 10 and int(effects[1]["n"]) == 6, "sparks scaled by density (%s)" % str(effects.map(func(e: Dictionary) -> int: return int(e["n"]))))
+	fx.free()
+
+
+# 6 只单位挤在一起：2 个绝招预警（队友 + 敌人）、2 个自动绝招倒计时（本人 + 敌人）、木桶预警、脚下标签 → 互不重叠
+func _test_2v2_label_avoidance() -> void:
+	for loc: String in ["en", "zh_CN"]:
+		Loc.set_locale(loc)
+		var sim = _make_2v2("a1")
+		# 放进 360×640 的 SubViewport：文字下限按真实物理像素计算
+		var vp := SubViewport.new()
+		vp.size = Vector2i(360, 640)
+		root.add_child(vp)
+		var view: Node2D = ArenaView.new()
+		vp.add_child(view)
+		view.setup(sim, SpriteLibrary.new())
+		for n: Node in [view, view.get_terrain_renderer(), view.get_effect_layer(), view.get_pixel_effect_layer()]:
+			n.set_process(false)
+		view.set_viewer_side("a1")
+		view.set_field_rect(Rect2(0, 103, 360, 379))   # 360×640 手机的战场矩形
+		sim.summon_partner("a1", "a1_1")
+		sim.summon_partner("b2", "b2_1")
+		sim.settle()
+		var pts := [Vector2(220, 300), Vector2(260, 300), Vector2(240, 330), Vector2(200, 270), Vector2(280, 270), Vector2(240, 260)]
+		var ids: Array = [sim.active["a1"], sim.active["a2"], sim.active["b1"], sim.active["b2"], sim.partner["a1"], sim.partner["b2"]]
+		for i in ids.size():
+			sim.units[str(ids[i])].position = pts[i]
+		for side: String in ["a1", "b1"]:
+			var u = sim.get_active_unit(side)
+			while u.evolution_stage < u.max_evolution_stage:
+				sim.evolve_unit(u.id)
+			sim.grant_signature(u.id)
+			u.signature_ready_time = 1.0
+		sim._start_signature(sim.get_active_unit("a2"), str(sim.get_active_unit("a2").signature_move_id), Vector2(240, 120))
+		sim._start_signature(sim.get_active_unit("b2"), str(sim.get_active_unit("b2").signature_move_id), Vector2(240, 450))
+		sim.spawn_barrel(Vector2(240, 230))
+		_drain(sim, view)
+		for i in 3:
+			_tick_view(view, DT)
+			await process_frame
+		view.take_min_text_px()
+		_tick_view(view, DT)
+		await process_frame
+		var labels: Array = view.get_overlay_labels()
+		var kinds: Dictionary = {}
+		for lab in labels:
+			kinds[str(lab["kind"])] = int(kinds.get(str(lab["kind"]), 0)) + 1
+		_check(int(kinds.get("telegraph", 0)) == 2, "%s: both telegraph pills drawn (%s)" % [loc, kinds])
+		_check(int(kinds.get("auto", 0)) == 2, "%s: both auto countdowns drawn (%s)" % [loc, kinds])
+		var overlaps := 0
+		for i in labels.size():
+			for j in range(i + 1, labels.size()):
+				if (labels[i]["rect"] as Rect2).intersects(labels[j]["rect"]):
+					overlaps += 1
+		_check(overlaps == 0, "%s: 6 units clustered - labels do not overlap (%d overlaps in %d labels)" % [loc, overlaps, labels.size()])
+		var field: Rect2 = view.field_rect
+		for lab in labels:
+			var r: Rect2 = lab["rect"]
+			_check(r.position.x >= field.position.x - 0.5 and r.end.x <= field.end.x + 0.5 and r.position.y >= field.position.y - 0.5 and r.end.y <= field.end.y + 0.5, "%s: label %s inside field (%s)" % [loc, lab["kind"], r])
+		# 他人的自动倒计时只显示秒数；本人显示完整文案
+		for lab in labels:
+			if str(lab["kind"]) == "auto":
+				var txt: String = str(lab["text"])
+				_check(txt.length() <= 12, "%s: auto countdown label compact (%s)" % [loc, txt])
+		var min_px: int = view.take_min_text_px()
+		_check(min_px >= 10 and min_px < 40, "%s: crowded overlay text >= 10px (%d)" % [loc, min_px])
+		# 散开后：4 名玩家主战脚下都有标签（我方 / 队友 / 对手 1、2），互不重叠
+		sim.telegraphs.clear()
+		for side: String in sim.sides:
+			sim.get_active_unit(side).position = Vector2(sim.call("_spawn_of", side)[0], sim.call("_spawn_of", side)[1])
+			sim.get_active_unit(side).state = "idle"
+			sim.get_active_unit(side).signature_ready_time = 9.0
+		for i in 2:
+			_tick_view(view, DT)
+			await process_frame
+		var tags: Array = view.get_overlay_labels().filter(func(l: Dictionary) -> bool: return str(l["kind"]) == "tag")
+		_check(tags.size() == 4, "%s: 4 player tags when spread out (%d)" % [loc, tags.size()])
+		for tg in tags:
+			var side: String = str(tg["side"])
+			_check(str(tg["text"]) == BattleText.resolve(TeamView.tag_ref(sim, "a1", side)), "%s: tag text for %s (%s)" % [loc, side, tg["text"]])
+		_check(BattleText.resolve(TeamView.tag_ref(sim, "a1", "b2")) == Loc.t("battle.tag.foe", {"n": 2}), "%s: b2 is FOE 2 for a1" % loc)
+		vp.free()
+	Loc.set_locale("en")
+
+
+# 2v2 mock 自动对战 6 秒：两种视角都无报错，单位都被画出
+func _test_2v2_battle() -> void:
+	for viewer: String in ["a2", "b1"]:
+		var sim = MockSim.new(5, 0.0, {}, MockSim.default_match_2v2())
+		var view := _make_view(sim)
+		view.set_viewer_side(viewer)
+		view.set_field_rect(Rect2(0, 206, 720, 758))
+		for i in 180:
+			_pump(sim, view, 1)
+			if i % 30 == 0:
+				await process_frame
+		_check(view.get_unit_view(str(sim.active[viewer])) != null, "2v2 %s: own active has a view" % viewer)
+		var visible := 0
+		for side: String in sim.sides:
+			var v = view.get_unit_view(str(sim.active[side]))
+			if v != null and v.visible:
+				visible += 1
+		_check(visible == 4, "2v2 %s: 4 active units visible (%d)" % [viewer, visible])
+		view.free()
+

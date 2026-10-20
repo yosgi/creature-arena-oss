@@ -34,11 +34,13 @@ const UnitView := preload("res://scripts/view/unit_view.gd")
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
+const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const MARGIN_COLOR := Color("0d151c")
-const ALLY_COLOR := Color("4fc3f7")        # 观察者本方
-const ENEMY_COLOR := Color("ff6b5e")       # 对方
+const ALLY_COLOR := TeamView.SELF          # 观察者本人
+const MATE_COLOR := TeamView.MATE          # 2v2 队友
+const ENEMY_COLOR := TeamView.ENEMY        # 敌队
 const ALLY_TELEGRAPH := Color("4fc3f7")
 const ALLY_TELEGRAPH_EDGE := Color("e8fbff")
 const ENEMY_TELEGRAPH := Color("ff1e3c")
@@ -46,8 +48,8 @@ const ENEMY_TELEGRAPH_EDGE := Color("ffd23f")
 const INVALID_COLOR := Color("ff3b30")
 const AIM_COLOR := Color("ffe14d")
 const SHIELD_COLOR := Color("8fe3ff")
-const PARTNER_ALLY := Color("7cf2c2")     # 本方伙伴描边 / 徽章
-const PARTNER_ENEMY := Color("ffb15e")    # 对方伙伴
+const PARTNER_ALLY := TeamView.PARTNER_TEAM     # 本队伙伴描边 / 徽章
+const PARTNER_ENEMY := TeamView.PARTNER_ENEMY   # 敌队伙伴
 const HEAL_COLOR := Color("7dff9a")
 const GOLD := Color("f4cb61")
 const WOOD := Color("a8743f")
@@ -83,6 +85,8 @@ const SHAKE_AMP := 9.0              # 基准像素（随 view_scale / 1.5 缩放
 const FLASH_LIFE := 0.16
 const FLASH_ALPHA := 0.5
 const BIG_TEXT_LIFE := 1.0
+const CROWDED_DENSITY := 0.6        # 2v2 / 同屏 5 个以上单位时的特效密度
+const LABEL_GAP := 4.0              # 标签避让的最小间距（屏幕像素）
 
 var sim = null
 var sprites = null                  # SpriteLibrary 实例
@@ -131,6 +135,9 @@ var _flash_t := 0.0
 var _flash_color := Color.WHITE
 var _min_text_px := 9999
 var _phys := 1.0                    # Overlay 本地像素 → 物理像素
+var _rel_cache: Dictionary = {}     # side -> self / mate / enemy（观察者关系，setup / 换视角时清空）
+var _density_override := -1.0       # <0 自动（2v2 / 拥挤时降级），否则固定密度
+var _labels: Array = []             # 最近一帧实际绘制的头顶 / 脚下标签：[{rect, text, prio, kind}]
 
 
 func _init() -> void:
@@ -205,6 +212,8 @@ func setup(p_sim, p_sprites) -> void:
 	_auto_window = float((cards.get("signature", {}) as Dictionary).get("manual_priority_window", 4.0))
 	_partner_duration = float((cards.get("partner", {}) as Dictionary).get("duration", 8.0))
 	_barrel_radius = float((_cfg.get("barrels", {}) as Dictionary).get("radius", 16.0))
+	_rel_cache.clear()
+	_flip = TeamView.viewer_flipped(sim, viewer_side)
 	_setup_terrain()
 	_fx.arena_rect = Rect2(Vector2.ZERO, arena_size)
 	_fx.clear()
@@ -231,10 +240,12 @@ func set_field_rect(rect: Rect2) -> void:
 	_apply_layout()
 
 
-# viewer_side == "opponent"：整体绕战场中心旋转 180° 显示（本方永远在下方）
+# 观察者所在队伍为 B（1v1 的 opponent、2v2 的 b1 / b2）：整体绕战场中心旋转 180° 显示（本队永远在下方）。
+# 可在 setup 之前调用（按席位名推断队伍），setup 时再按 sim.team_of 校正。
 func set_viewer_side(side: String) -> void:
-	var want := side == "opponent"
-	viewer_side = "opponent" if want else "player"
+	viewer_side = side if side != "" else "player"
+	_rel_cache.clear()
+	var want := TeamView.viewer_flipped(sim, viewer_side)
 	if want == _flip:
 		return
 	_flip = want
@@ -390,6 +401,26 @@ func get_projectile_display_position(projectile_id: String):
 		if p is Dictionary and str((p as Dictionary).get("id", "")) == projectile_id:
 			return _projectile_world_pos(p)
 	return null
+
+
+# 特效密度：d <= 0 恢复自动（2v2 或同屏 5 个以上单位时降到 CROWDED_DENSITY），否则固定为 d（0.3–1.0，低端机可调低）
+func set_effect_density(d: float) -> void:
+	_density_override = clampf(d, 0.3, 1.0) if d > 0.0 else -1.0
+
+
+func get_effect_density() -> float:
+	return _fx.density
+
+
+func _crowded() -> bool:
+	if TeamView.is_team_mode(sim):
+		return true
+	var n := 0
+	for uid in _views:
+		var v = _views[uid]
+		if v.visible and v.is_drawable() and v.faint_time < 0.0:
+			n += 1
+	return n >= 5
 
 
 func get_terrain_renderer() -> Node2D:
@@ -579,12 +610,29 @@ static func _vec(v) -> Vector2:
 	return Vector2.ZERO
 
 
+# 观察者关系：self / mate / enemy（缓存；中立返回 ""）
+func _rel(side: String) -> String:
+	if side == "":
+		return ""
+	if not _rel_cache.has(side):
+		_rel_cache[side] = TeamView.relation(sim, viewer_side, side)
+	return str(_rel_cache[side])
+
+
+func _is_enemy(side: String) -> bool:
+	return _rel(side) == "enemy"
+
+
 func _side_color(side: String) -> Color:
-	return ALLY_COLOR if side == viewer_side else ENEMY_COLOR
+	return TeamView.relation_color(_rel(side))
 
 
 func _partner_color(side: String) -> Color:
-	return PARTNER_ALLY if side == viewer_side else PARTNER_ENEMY
+	return TeamView.partner_color(_rel(side))
+
+
+func _team_of(side: String) -> String:
+	return TeamView.team_of(sim, side)
 
 
 static func _ug(u, key: String, fallback):
@@ -642,7 +690,7 @@ func _ensure_view(unit_id: String):
 			var sset = sprites.get_for_creature(alt)
 			if sset != null and not sset.is_placeholder:
 				v.stage_sprites[int((st as Dictionary).get("stage", 1))] = sset
-	v.init_from_unit(u, sprites.get_for_creature(creature), _flip, arena_size)
+	v.init_from_unit(u, sprites.get_for_creature(creature), _flip, arena_size, _team_of(str(u.side)))
 	v.remote = remote_mode
 	_views[unit_id] = v
 	return v
@@ -698,6 +746,9 @@ func _process(delta: float) -> void:
 	_sync_telegraphs(delta)
 	_sync_barrels(delta)
 	_track_projectiles(delta)
+	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if _crowded() else 1.0)
+	_fx.density = dens
+	_pfx.density = dens
 	# 兜底：直接读 sim.terrain，漏掉事件时也能切换
 	var t := _sim_terrain()
 	if t != _terrain.get_terrain():
@@ -1211,7 +1262,7 @@ func _on_barrel_broken(ev: Dictionary) -> void:
 	var kind: String = str(ev.get("reward_kind", "draw"))
 	var pct: int = roundi(float(ev.get("amount", 0.5)) * 100.0)
 	var col: Color = Color("8fd3ff") if kind == "draw" else Color("ff8f86")
-	if side != viewer_side:
+	if _rel(side) != "self":
 		col = col.darkened(0.25)
 	var key := "battle.fx.barrel_draw" if kind == "draw" else "battle.fx.barrel_ball"
 	_spawn_key(key, {"percent": pct}, p + Vector2(0, -_barrel_radius * 3.0), col, 30.0, 1.6, "draw" if kind == "draw" else "ball")
@@ -1396,7 +1447,9 @@ func _spawn_ref(ref: Dictionary, display_pos: Vector2, color: Color, size: float
 
 
 func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: float, life: float, icon: String) -> void:
-	if _texts.size() >= MAX_TEXTS:
+	# 2v2 / 拥挤时同时存在的飘字减半（特效密度降级的一部分）
+	var cap: int = MAX_TEXTS if _fx.density >= 0.999 else maxi(8, roundi(float(MAX_TEXTS) * _fx.density * 0.8))
+	while _texts.size() >= cap:
 		_texts.remove_at(0)
 	# 同一位置连续飘字时横向错开，避免重叠
 	var jitter := float((_texts.size() * 7) % 5 - 2) * 4.0
@@ -1500,9 +1553,13 @@ func _draw_units() -> void:
 		v.draw_hp_bar(ci, _side_color(v.side), _partner_color(v.side))
 
 
+# 预警配色：本人青 / 队友紫 / 敌队红黄（敌我一眼可分）
 func _telegraph_colors(side: String) -> Array[Color]:
-	if side == viewer_side:
-		return [ALLY_TELEGRAPH, ALLY_TELEGRAPH_EDGE]
+	match _rel(side):
+		"self":
+			return [ALLY_TELEGRAPH, ALLY_TELEGRAPH_EDGE]
+		"mate":
+			return [MATE_COLOR, TeamView.MATE_TELEGRAPH_EDGE]
 	return [ENEMY_TELEGRAPH, ENEMY_TELEGRAPH_EDGE]
 
 
@@ -1516,7 +1573,7 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 	var cols := _telegraph_colors(str(d.get("side", "")))
 	var base: Color = cols[0]
 	var edge: Color = cols[1]
-	var enemy := str(d.get("side", "")) != viewer_side
+	var enemy := _is_enemy(str(d.get("side", "")))
 	var blink_hz := lerpf(3.0, 12.0, progress)
 	var blink := sin(_time * TAU * blink_hz) > 0.0
 	var edge_col := edge if blink else base
@@ -1714,6 +1771,12 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 				var xx: float = ce.x + (float(k) - 1.0) * 18.0
 				ci.draw_polyline(PackedVector2Array([Vector2(xx - 7.0, yy2 + 5.0), Vector2(xx, yy2 - 3.0), Vector2(xx + 7.0, yy2 + 5.0)]), Color(cole, 1.0 - ph), 3.5)
 			_draw_target_mark(ci, ve.position, cole, 0.95)
+		"blocked":
+			# 不可作为目标的单位（2v2 队友）：红色目标框
+			var vb = _views.get(str(_aim.get("unit_id", "")))
+			if vb != null and vb.visible:
+				ci.draw_circle(vb.position + Vector2(0, -BODY_HEIGHT), 38.0, Color(INVALID_COLOR, 0.16))
+				_draw_target_mark(ci, vb.position, INVALID_COLOR, 0.95)
 		"swap", "shield":
 			var col2: Color = (Color("c4a5e5") if kind == "swap" else SHIELD_COLOR) if valid else INVALID_COLOR
 			var target_id: String = str(_aim.get("unit_id", ""))
@@ -1733,13 +1796,20 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 			_draw_target_mark(ci, v.position, col2, 0.95)
 
 
-# 伙伴入场点（世界坐标）：本方主战出生点 + arena.partner_spawn_offset（opponent 方取反，与 mock 一致）
+# 伙伴入场点（世界坐标）：本席位主战出生点 + arena.partner_spawn_offset（B 队取反）。
+# 2v2 出生点取 arena.spawns_2v2；配置尚未提供时退回该席位当前主战位置。
 func partner_spawn_world(side: String) -> Vector2:
 	var arena: Dictionary = _cfg.get("arena", {})
-	var sp: Array = (arena.get("spawns", {}) as Dictionary).get(side, [240, 470])
 	var off: Array = arena.get("partner_spawn_offset", [56, 0])
-	var o := Vector2(float(off[0]), float(off[1])) * (1.0 if side == "player" else -1.0)
-	return Vector2(float(sp[0]), float(sp[1])) + o
+	var o := Vector2(float(off[0]), float(off[1])) * (1.0 if _team_of(side) == "A" else -1.0)
+	var spawns: Dictionary = arena.get("spawns_2v2", {}) if TeamView.is_team_mode(sim) else arena.get("spawns", {})
+	if spawns.has(side):
+		var sp: Array = spawns[side]
+		return Vector2(float(sp[0]), float(sp[1])) + o
+	var act = _unit(_active_id(side))
+	if act != null:
+		return _vec(act.position) + o
+	return Vector2(240, 470) + o
 
 
 func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
@@ -1848,11 +1918,20 @@ func _disp_to_screen(p: Vector2) -> Vector2:
 	return view_origin + p * view_scale
 
 
+# Overlay：头顶 / 脚下标签与飘字。标签（瞄准、绝招预警施放者、自动绝招倒计时、木桶倒计时、2v2 单位标签）先收集，
+# 再按优先级避让：依次尝试原位 / 上下错开，仍放不下时改用简短版本（只留秒数），可选标签（2v2 脚下标签、木桶倒计时）直接省略。
+# 4 主战 + 2 伙伴同屏时名字与倒计时不互相重叠；最近一帧的结果见 get_overlay_labels()。
 func _draw_overlay() -> void:
 	_update_phys()
 	var font: Font = Loc.font()
 	var k := view_scale / 1.5    # 文本随战场缩放（基准 720 宽 ≈ 1.5）
-	# 施放者头顶：招式名 + 倒计时（对方红底）
+	var team_mode := TeamView.is_team_mode(sim)
+	var specs: Array = []
+	if not _aim.is_empty():
+		var aim_spec := _aim_label_spec(k)
+		if not aim_spec.is_empty():
+			specs.append(aim_spec)
+	# 施放者头顶：招式名 + 倒计时（敌队红底、本人青底、队友紫底）
 	for id in _tele:
 		var e: Dictionary = _tele[id]
 		if bool(e["gone"]):
@@ -1861,46 +1940,65 @@ func _draw_overlay() -> void:
 		var v = _views.get(str(d.get("unit_id", "")))
 		if v == null or not v.visible:
 			continue
-		var enemy := str(d.get("side", "")) != viewer_side
-		var label := "%s %.1f" % [_move_name(str(d.get("move_id", ""))), maxf(0.0, float(e["time_left"]))]
-		var sp := _disp_to_screen(v.position + Vector2(0, -104.0))
-		var bg := Color(0.55, 0.05, 0.05, 0.9) if enemy else Color(0.03, 0.2, 0.3, 0.9)
-		var fg := Color("ffe14d") if enemy else Color("e8fbff")
-		_draw_pill(font, sp, label, maxi(_min_px(), roundi(26.0 * k)), bg, fg, enemy)
-	# 满级主战：手动优先窗口内"即将自动释放"倒计时环 + 文案；窗口已过则显示等待自动释放
-	for side: String in ["player", "opponent"]:
-		var uid := _active_id(side)
+		var rel := _rel(str(d.get("side", "")))
+		var tl: float = maxf(0.0, float(e["time_left"]))
+		var bg := Color(0.55, 0.05, 0.05, 0.9)
+		var fg := Color("ffe14d")
+		if rel == "self":
+			bg = Color(0.03, 0.2, 0.3, 0.9)
+			fg = Color("e8fbff")
+		elif rel == "mate":
+			bg = Color(0.22, 0.1, 0.38, 0.9)
+			fg = TeamView.MATE_TELEGRAPH_EDGE
+		specs.append({"kind": "telegraph", "prio": 1 if rel == "enemy" else 2, "anchor": _disp_to_screen(v.position + Vector2(0, -104.0)),
+			"text": "%s %.1f" % [_move_name(str(d.get("move_id", ""))), tl], "short": "%.1f" % tl,
+			"px": maxi(_min_px(), roundi(26.0 * k)), "bg": bg, "fg": fg, "blink": rel == "enemy", "dirs": [0, -1, -2, 1]})
+	# 满级主战：手动优先窗口内"即将自动释放"倒计时环 + 文案；窗口已过则显示等待自动释放。2v2 中他人的倒计时只显示秒数
+	for side in TeamView.sides(sim):
+		var uid := _active_id(str(side))
 		var left := get_auto_countdown(uid)
 		if left < 0.0:
 			continue
 		var v2 = _views.get(uid)
 		if v2 == null or not v2.visible:
 			continue
-		var enemy2 := side != viewer_side
-		var at := _disp_to_screen(v2.position + Vector2(0, -104.0))
-		var frac := clampf(left / maxf(0.1, _auto_window), 0.0, 1.0)
-		var rr := 15.0 * k + 4.0
-		var ring_c := at + Vector2(0, -rr - 14.0 * k)
-		_overlay.draw_circle(ring_c, rr + 2.0, Color(0.05, 0.07, 0.1, 0.85))
-		_overlay.draw_arc(ring_c, rr, -PI * 0.5, -PI * 0.5 + TAU * frac, 28, ENEMY_TELEGRAPH_EDGE if enemy2 else GOLD, maxf(2.0, 4.0 * k), false)
+		var rel2 := _rel(str(side))
+		var enemy2 := rel2 == "enemy"
 		var txt: String
 		if left > 0.0:
 			txt = BattleText.t("battle.fx.auto_countdown", {"seconds": "%.1f" % left})
 		else:
 			txt = BattleText.t("battle.fx.auto_ready")
-		var bg2 := Color(0.45, 0.08, 0.05, 0.9) if enemy2 else Color(0.25, 0.18, 0.02, 0.9)
-		_draw_pill(font, at, txt, maxi(_min_px(), roundi(22.0 * k)), bg2, ENEMY_TELEGRAPH_EDGE if enemy2 else GOLD, left <= 1.0)
+		var short := ("%.1f" % left) if left > 0.0 else BattleText.t("battle.fx.auto_short")
+		var col2: Color = ENEMY_TELEGRAPH_EDGE if enemy2 else (TeamView.MATE_TELEGRAPH_EDGE if rel2 == "mate" else GOLD)
+		var bg2 := Color(0.45, 0.08, 0.05, 0.9) if enemy2 else (Color(0.22, 0.1, 0.38, 0.9) if rel2 == "mate" else Color(0.25, 0.18, 0.02, 0.9))
+		specs.append({"kind": "auto", "prio": 3 if rel2 == "self" else 4, "anchor": _disp_to_screen(v2.position + Vector2(0, -104.0)),
+			"text": short if (team_mode and rel2 != "self") else txt, "short": short,
+			"px": maxi(_min_px(), roundi(22.0 * k)), "bg": bg2, "fg": col2, "blink": left <= 1.0, "dirs": [0, -1, -2, 1],
+			"ring": clampf(left / maxf(0.1, _auto_window), 0.0, 1.0), "ring_r": 15.0 * k + 4.0, "ring_k": k})
 	# 木桶预警倒计时
 	for id in _barrels:
 		var b: Dictionary = _barrels[id]
 		if str(b["state"]) != "warning":
 			continue
-		var bp := _disp_to_screen(to_display(b["pos"]) + Vector2(0, -84.0))
 		var bt := "%.1f" % maxf(0.0, float(b["time_left"]))
-		_draw_pill(font, bp, bt, maxi(_min_px(), roundi(22.0 * k)), Color(0.3, 0.22, 0.02, 0.9), BARREL_WARN, true)
-	# 瞄准标签
-	if not _aim.is_empty():
-		_draw_aim_label(font, k)
+		specs.append({"kind": "barrel", "prio": 5, "anchor": _disp_to_screen(to_display(b["pos"]) + Vector2(0, -84.0)), "text": bt, "short": "",
+			"px": maxi(_min_px(), roundi(22.0 * k)), "bg": Color(0.3, 0.22, 0.02, 0.9), "fg": BARREL_WARN, "blink": true, "dirs": [0, -1, 1], "optional": true})
+	# 2v2：在场主战脚下的玩家标签（我方 / 队友 / 对手 n），与顶部状态卡头像下的小牌一致；放不下时省略
+	if team_mode:
+		for side in TeamView.sides(sim):
+			var v3 = _views.get(_active_id(str(side)))
+			if v3 == null or not v3.visible or not v3.is_drawable() or v3.faint_time >= 0.0:
+				continue
+			var rel3 := _rel(str(side))
+			var rc := TeamView.relation_color(rel3)
+			specs.append({"kind": "tag", "prio": 6, "anchor": _disp_to_screen(v3.position + Vector2(0, 22.0)),
+				"text": BattleText.resolve(TeamView.tag_ref(sim, viewer_side, str(side))), "short": "",
+				"px": maxi(_min_px(), roundi(20.0 * k)), "bg": Color(rc.darkened(0.6), 0.85), "fg": rc.lightened(0.35), "blink": false,
+				"dirs": [0, 1, -1], "optional": true, "side": str(side)})
+	_labels = _layout_labels(font, specs)
+	for lab in _labels:
+		_draw_label(font, lab)
 	for tx in _texts:
 		var t: float = float(tx["t"])
 		var life: float = float(tx["life"])
@@ -1909,9 +2007,12 @@ func _draw_overlay() -> void:
 		var size_px: int = maxi(_min_px(), roundi(float(tx["size"]) * k * pop))
 		var rise := TEXT_RISE * k * (1.0 - (1.0 - p) * (1.0 - p))
 		var a := 1.0 if p < 0.6 else 1.0 - (p - 0.6) / 0.4
-		var text: String = _text_of(tx)
+		var raw: String = _text_of(tx)
+		var text := BattleText.shown(font, raw)
 		var sp2 := _disp_to_screen(tx["pos"]) - Vector2(0, rise)
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+		if team_mode:
+			sp2 = _float_avoid(sp2, w, float(size_px))
 		var icon: String = str(tx.get("icon", ""))
 		var icon_w := float(size_px) * 1.1 if icon != "" else 0.0
 		# 不越出战场矩形（对方半场顶部的飘字不压到顶部面板）
@@ -1924,8 +2025,117 @@ func _draw_overlay() -> void:
 		if icon != "":
 			_draw_reward_icon(Vector2(at2.x - icon_w * 0.55, sp2.y - float(size_px) * 0.35), float(size_px) * 0.45, icon, a)
 		_note_text(size_px)
-		_overlay.draw_string_outline(font, at2, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
-		_overlay.draw_string(font, at2, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Color(col, a))
+		BattleText.draw_text(_overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
+
+
+# 2v2 拥挤时飘字避开已放置的标签（向上错开，最多 3 次）
+func _float_avoid(base: Vector2, w: float, px: float) -> Vector2:
+	var p := base
+	for _i in 3:
+		var r := Rect2(p.x - w * 0.5, p.y - px, w, px * 1.2)
+		var hit: Rect2 = Rect2()
+		for lab in _labels:
+			if r.intersects(lab["rect"]):
+				hit = lab["rect"]
+				break
+		if hit.size == Vector2.ZERO:
+			return p
+		p.y = hit.position.y - LABEL_GAP - 2.0
+	return p
+
+
+# 最近一帧实际绘制的标签：[{kind, prio, rect(屏幕), text}]（测试用：检查互不重叠、简化与省略）
+func get_overlay_labels() -> Array:
+	var out: Array = []
+	for lab in _labels:
+		out.append({"kind": lab["kind"], "prio": lab["prio"], "rect": lab["rect"], "text": lab["text"], "side": str(lab.get("side", ""))})
+	return out
+
+
+# 标签矩形（屏幕坐标，含自动绝招的倒计时环）；横向夹在战场矩形内，纵向不越过战场顶 / 底
+func _label_rect(font: Font, spec: Dictionary, text: String, offset_steps: int) -> Rect2:
+	var px: int = int(spec["px"])
+	var shown_text := BattleText.shown(font, text)
+	var w := font.get_string_size(shown_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var h := float(px) * 1.45
+	var extra_top := 0.0
+	if spec.has("ring"):
+		extra_top = float(spec["ring_r"]) * 2.0 + 14.0 * float(spec["ring_k"]) + 2.0
+	var full_h := h + extra_top
+	var c: Vector2 = spec["anchor"]
+	c.y += float(offset_steps) * (full_h + LABEL_GAP)
+	var half := w * 0.5 + h * 0.4
+	if field_rect.size.x > half * 2.0:
+		c.x = clampf(c.x, field_rect.position.x + half, field_rect.end.x - half)
+	var top := c.y - h * 0.5 - extra_top
+	if field_rect.size.y > full_h * 2.0:
+		top = clampf(top, field_rect.position.y + 2.0, field_rect.end.y - full_h - 2.0)
+	return Rect2(c.x - half, top, half * 2.0, full_h)
+
+
+func _layout_labels(font: Font, specs: Array) -> Array:
+	specs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["prio"]) < int(b["prio"]))
+	var placed: Array = []
+	for item in specs:
+		var spec: Dictionary = item
+		var variants: Array[String] = [str(spec["text"])]
+		var short: String = str(spec.get("short", ""))
+		if short != "" and short != str(spec["text"]):
+			variants.append(short)
+		var done := false
+		for text in variants:
+			for d in spec["dirs"]:
+				var r := _label_rect(font, spec, text, int(d))
+				if not _label_hits(r, placed):
+					var lab := spec.duplicate()
+					lab["text"] = text
+					lab["rect"] = r
+					placed.append(lab)
+					done = true
+					break
+			if done:
+				break
+		if not done and not bool(spec.get("optional", false)):
+			# 必须显示（瞄准 / 预警 / 本人倒计时）：用简短版本放到离原位最远的候选处（极端拥挤时允许重叠）
+			var text2: String = variants[variants.size() - 1]
+			var dirs: Array = spec["dirs"]
+			var lab2 := spec.duplicate()
+			lab2["text"] = text2
+			lab2["rect"] = _label_rect(font, spec, text2, int(dirs[dirs.size() - 1]))
+			placed.append(lab2)
+	return placed
+
+
+func _label_hits(r: Rect2, placed: Array) -> bool:
+	for lab in placed:
+		if r.grow(LABEL_GAP * 0.5).intersects((lab["rect"] as Rect2).grow(LABEL_GAP * 0.5)):
+			return true
+	return false
+
+
+func _draw_label(font: Font, lab: Dictionary) -> void:
+	var r: Rect2 = lab["rect"]
+	var px: int = int(lab["px"])
+	var h := float(px) * 1.45
+	var pill := Rect2(r.position.x, r.end.y - h, r.size.x, h)
+	if lab.has("ring"):
+		var k: float = float(lab["ring_k"])
+		var rr: float = float(lab["ring_r"])
+		var ring_c := Vector2(pill.get_center().x, pill.position.y - rr - 14.0 * k + h * 0.5 - 2.0)
+		ring_c.y = maxf(ring_c.y, r.position.y + rr + 2.0)
+		_overlay.draw_circle(ring_c, rr + 2.0, Color(0.05, 0.07, 0.1, 0.85))
+		_overlay.draw_arc(ring_c, rr, -PI * 0.5, -PI * 0.5 + TAU * float(lab["ring"]), 28, lab["fg"], maxf(2.0, 4.0 * k), false)
+	_draw_pill_rect(font, pill, str(lab["text"]), px, lab["bg"], lab["fg"], bool(lab["blink"]))
+
+
+func _draw_pill_rect(font: Font, r: Rect2, text: String, size_px: int, bg: Color, fg: Color, blink_edge: bool) -> void:
+	var shown_text := BattleText.shown(font, text)
+	var w := font.get_string_size(shown_text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	_overlay.draw_rect(r, bg)
+	var edge := fg if (not blink_edge or int(_time * 8.0) % 2 == 0) else Color(fg, 0.3)
+	_overlay.draw_rect(r, edge, false, maxf(1.5, float(size_px) * 0.1))
+	_note_text(size_px)
+	BattleText.draw_text(_overlay, font, Vector2(r.get_center().x - w * 0.5, r.get_center().y + float(size_px) * 0.36), shown_text, size_px, fg, shown_text != text)
 
 
 # 奖励图标：draw = 卡牌（蓝色卡面 + 加号），ball = 精灵球
@@ -1948,7 +2158,8 @@ func _draw_reward_icon(c: Vector2, r: float, icon: String, a: float) -> void:
 		_overlay.draw_line(c - Vector2(0, r * 0.4), c + Vector2(0, r * 0.4), Color(0.05, 0.07, 0.1, a), maxf(1.0, r * 0.22))
 
 
-func _draw_aim_label(font: Font, k: float) -> void:
+# 瞄准标签：换人"换上：名字"、伙伴"召唤：名字"、进化"当前 → 下一形态"、护盾"护盾：名字"、绝招"所属宝可梦：招式"；不合法时加原因
+func _aim_label_spec(k: float) -> Dictionary:
 	var kind: String = str(_aim.get("kind", ""))
 	var valid := bool(_aim.get("valid", true))
 	var text := ""
@@ -1958,15 +2169,15 @@ func _draw_aim_label(font: Font, k: float) -> void:
 			text = BattleText.t("battle.fx.aim_swap", {"name": _unit_ref(str(_aim.get("unit_id", "")))})
 			var v = _views.get(_active_id(viewer_side))
 			if v == null:
-				return
+				return {}
 			at = _disp_to_screen(v.position + Vector2(0, -104.0))
 		"shield":
-			text = BattleText.resolve(BattleText.card_ref("shield", _cfg))
 			var v2 = _views.get(str(_aim.get("unit_id", "")))
 			if v2 == null:
 				v2 = _views.get(_active_id(viewer_side))
 			if v2 == null:
-				return
+				return {}
+			text = BattleText.t("battle.fx.aim_shield", {"card": BattleText.card_ref("shield", _cfg), "name": _unit_ref(str(v2.unit_id))})
 			at = _disp_to_screen(v2.position + Vector2(0, -104.0))
 		"partner":
 			text = BattleText.t("battle.fx.aim_partner", {"name": _unit_ref(str(_aim.get("unit_id", "")))})
@@ -1974,38 +2185,36 @@ func _draw_aim_label(font: Font, k: float) -> void:
 		"evolve":
 			var ve = _views.get(_active_id(viewer_side))
 			if ve == null:
-				return
+				return {}
 			var u = _unit(_active_id(viewer_side))
-			text = BattleText.t("battle.fx.aim_evolve", {"name": _unit_ref(_active_id(viewer_side)), "stage": int(_ug(u, "evolution_stage", 1)) + 1})
+			text = BattleText.t("battle.fx.aim_evolve", {"from": _unit_ref(_active_id(viewer_side)), "to": BattleText.next_form_ref(u, _cfg)})
 			at = _disp_to_screen(ve.position + Vector2(0, -104.0))
+		"blocked":
+			var vb = _views.get(str(_aim.get("unit_id", "")))
+			if vb == null:
+				return {}
+			return {"kind": "aim", "prio": 0, "anchor": _disp_to_screen(vb.position + Vector2(0, -104.0)), "text": str(_aim.get("reason_text", "")),
+				"short": "", "px": maxi(_min_px(), roundi(26.0 * k)), "bg": Color(0.5, 0.05, 0.05, 0.9), "fg": Color.WHITE, "blink": false, "dirs": [0, -1, 1, -2]}
 		"signature":
 			if _aim_shape.is_empty() or not (_aim.get("point") is Vector2):
-				return
-			text = _move_name(str(_aim_shape.get("move_id", "")))
+				return {}
+			text = BattleText.t("battle.fx.aim_signature", {"name": _unit_ref(str(_aim_shape.get("unit_id", ""))), "move": _move_ref(str(_aim_shape.get("move_id", "")))})
 			at = _disp_to_screen(to_display(_aim["point"]) + Vector2(0, -56.0))
 	if text == "":
-		return
+		return {}
+	if (kind == "swap" or kind == "partner") and str(_aim.get("unit_id", "")) == "":
+		# 没有任何可选后备：直接说明，不显示占位名字
+		text = BattleText.t("battle.chip.none_swap" if kind == "swap" else "battle.chip.none_partner")
+		at = _disp_to_screen(to_display(partner_spawn_world(viewer_side)) + Vector2(0, -84.0)) if kind == "partner" else at
+		return {"kind": "aim", "prio": 0, "anchor": at, "text": text, "short": "", "px": maxi(_min_px(), roundi(26.0 * k)),
+			"bg": Color(0.5, 0.05, 0.05, 0.9), "fg": Color.WHITE, "blink": false, "dirs": [0, -1, 1, -2]}
 	if not valid:
 		var reason: String = str(_aim.get("reason_text", ""))
 		text = BattleText.t("battle.fx.aim_invalid", {"text": text, "reason": reason if reason != "" else BattleText.t("battle.fx.no_target")})
 	var bg := Color(0.5, 0.05, 0.05, 0.9) if not valid else Color(0.08, 0.1, 0.14, 0.88)
 	var fg := Color.WHITE if not valid else AIM_COLOR
-	_draw_pill(font, at, text, maxi(_min_px(), roundi(26.0 * k)), bg, fg, false)
-
-
-func _draw_pill(font: Font, center: Vector2, text: String, size_px: int, bg: Color, fg: Color, blink_edge: bool) -> void:
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-	var h := float(size_px) * 1.45
-	# 不超出战场矩形：横向夹住中心
-	var half := w * 0.5 + h * 0.4
-	if field_rect.size.x > half * 2.0:
-		center.x = clampf(center.x, field_rect.position.x + half, field_rect.end.x - half)
-	var r := Rect2(center.x - w * 0.5 - h * 0.4, center.y - h * 0.5, w + h * 0.8, h)
-	_overlay.draw_rect(r, bg)
-	var edge := fg if (not blink_edge or int(_time * 8.0) % 2 == 0) else Color(fg, 0.3)
-	_overlay.draw_rect(r, edge, false, maxf(1.5, float(size_px) * 0.1))
-	_note_text(size_px)
-	_overlay.draw_string(font, Vector2(center.x - w * 0.5, center.y + float(size_px) * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, fg)
+	return {"kind": "aim", "prio": 0, "anchor": at, "text": text, "short": "", "px": maxi(_min_px(), roundi(26.0 * k)),
+		"bg": bg, "fg": fg, "blink": false, "dirs": [0, -1, 1, -2]}
 
 
 func _note_text(px: int) -> void:
@@ -2043,6 +2252,6 @@ func has_enemy_telegraph() -> bool:
 		if bool((_tele[id] as Dictionary)["gone"]):
 			continue
 		var d: Dictionary = (_tele[id] as Dictionary)["data"]
-		if str(d.get("side", "")) != viewer_side:
+		if _is_enemy(str(d.get("side", ""))):
 			return true
 	return false

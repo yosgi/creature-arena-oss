@@ -6,8 +6,8 @@ extends SceneTree
 # 运行：godot --headless --path . -s res://tests/test_server_rooms.gd
 # 整体超时自检：超过 TEST_TIMEOUT 秒直接判失败、关闭端口并退出，避免挂住。
 
-# 协议版本跟随 data/server_config.json（v3 起为 2）
-const PROTO := 2
+# 协议版本跟随 data/server_config.json（房间协议 v3 起为 3）
+const PROTO := 3
 const GameServer := preload("res://server/game_server.gd")
 const ServerConfig := preload("res://server/server_config.gd")
 const ServerLog := preload("res://server/server_log.gd")
@@ -258,8 +258,8 @@ func _start_server(http_port: int, ws_port: int, overrides: Dictionary):
 		"log_sink": func(line: String) -> void: log_lines.append(line),
 	}
 	if not use_real_core:
-		options["sim_factory"] = func(rng_seed: int, draw_seeds: Dictionary):
-			var s := StubSim.new(rng_seed, draw_seeds)
+		options["sim_factory"] = func(rng_seed: int, draw_seeds: Dictionary, match: Dictionary):
+			var s := StubSim.new(rng_seed, draw_seeds, match)
 			s.time_limit = stub_time_limit
 			sims.append(s)
 			return s
@@ -379,7 +379,7 @@ func _api(port: int, method: String, path: String, body: Variant = null, token: 
 	var text := "" if body == null else JSON.stringify(body)
 	var res := await _http(port, method, path, headers, text)
 	var j: Dictionary = res.get("json", {})
-	for key in ["session_token", "invite_token"]:
+	for key in ["session_token", "invite_token", "resume_ticket"]:
 		if j.has(key):
 			issued_tokens.append(str(j[key]))
 	return res
@@ -528,7 +528,8 @@ func _test_http_api() -> void:
 	var invite := str(created.get("invite_token", ""))
 	_check(_is_hex(room_id, 32), "room_id is 16-byte hex")
 	_check(_is_hex(host_token, 64) and _is_hex(invite, 64) and host_token != invite, "session/invite tokens are distinct 32-byte hex")
-	_check(str(created.get("seat", "")) == "host" and str(created.get("side", "")) == "player", "creator is host/player")
+	_check(str(created.get("seat", "")) == "s0" and str(created.get("side", "")) == "player" and str(created.get("team", "")) == "A" and str(created.get("mode", "")) == "1v1", "creator is s0/player/A in 1v1")
+	_check(_is_hex(str(created.get("resume_ticket", "")), 64) and str(created.get("resume_ticket", "")) != host_token, "create returns a separate resume_ticket")
 	_check(str(created.get("invite_path", "")) == "/join/" + invite, "invite_path")
 	_check(str(created.get("ws_url", "")) == "ws://127.0.0.1:%d" % WS_A, "ws_url from Host header: %s" % created.get("ws_url", ""))
 	_check(int(created.get("protocol_version", 0)) == PROTO, "create response has protocol_version")
@@ -542,7 +543,7 @@ func _test_http_api() -> void:
 
 	var joined := await _join_room(invite)
 	var jj: Dictionary = joined["json"]
-	_check(int(joined["status"]) == 200 and str(jj.get("seat", "")) == "guest" and str(jj.get("side", "")) == "opponent", "guest joins 200")
+	_check(int(joined["status"]) == 200 and str(jj.get("seat", "")) == "s1" and str(jj.get("side", "")) == "opponent" and str(jj.get("team", "")) == "B" and _is_hex(str(jj.get("resume_ticket", "")), 64), "guest joins 200 as s1/opponent/B with resume_ticket")
 	_check(_is_hex(str(jj.get("session_token", "")), 64) and str(jj.get("session_token", "")) != host_token, "guest gets own session token")
 	_check(str(jj.get("ws_url", "")) == "ws://127.0.0.1:%d" % WS_A, "join ws_url")
 	var third := await _join_room(invite)
@@ -584,15 +585,18 @@ func _room_shape_ok(room: Dictionary) -> bool:
 		if not room.has(k):
 			return false
 	var seats: Dictionary = room["seats"]
-	for s in ["host", "guest"]:
+	for k in ["mode", "draining"]:
+		if not room.has(k):
+			return false
+	for s in ["s0", "s1"]:
 		if not seats.has(s):
 			return false
 		var seat: Dictionary = seats[s]
-		for k in ["joined", "connected", "ready", "side", "pauses_used"]:
+		for k in ["joined", "connected", "ready", "side", "team", "is_host", "pauses_used"]:
 			if not seat.has(k):
 				return false
 	var rm: Dictionary = room["rematch"]
-	return rm.has("host") and rm.has("guest") and str(seats["host"]["side"]) == "player" and str(seats["guest"]["side"]) == "opponent"
+	return rm.has("s0") and rm.has("s1") and str(seats["s0"]["side"]) == "player" and str(seats["s1"]["side"]) == "opponent" and bool(seats["s0"]["is_host"]) and not bool(seats["s1"]["is_host"]) and str(seats["s0"]["team"]) == "A" and str(seats["s1"]["team"]) == "B"
 
 
 # ---------------------------------------------------------------- WS 鉴权
@@ -635,12 +639,13 @@ func _test_ws_auth() -> void:
 	# 正常 hello
 	var ok := await _ws_hello(WS_A, room_id, host_token)
 	var welcome := ok.take("welcome")
-	_check(str(welcome.get("seat", "")) == "host" and str(welcome.get("side", "")) == "player" and int(welcome.get("last_seq", -1)) == 0, "welcome fields")
+	_check(str(welcome.get("seat", "")) == "s0" and str(welcome.get("side", "")) == "player" and str(welcome.get("team", "")) == "A" and int(welcome.get("last_seq", -1)) == 0, "welcome fields")
 	_check(str(welcome.get("room", {}).get("state", "")) == "waiting_for_guest", "welcome room state waiting_for_guest")
 	ok.send({"t": "ready", "seq": 1, "ready": true})
 	await _wait(func() -> bool: return ok.has_ack(1), 2.0)
 	var ack := ok.take_ack(1)
-	_check(not bool(ack.get("ok", true)) and str(ack.get("reason", "")) == "invalid_state", "ready while waiting_for_guest rejected")
+	await _wait(func() -> bool: return bool(ok.last_room().get("seats", {}).get("s0", {}).get("ready", false)), 2.0)
+	_check(bool(ack.get("ok", false)) and str(ok.last_room().get("state", "")) == "waiting_for_guest" and bool(ok.last_room()["seats"]["s0"]["ready"]), "v3: ready while waiting for players accepted, no countdown")
 	await _drop(ok)
 
 
@@ -658,7 +663,7 @@ func _test_battle_flow(_srv) -> void:
 
 	# 准备 → 倒计时 → 取消 → 再准备 → 开战
 	host.send({"t": "ready", "seq": 1, "ready": true})
-	await _wait(func() -> bool: return host.has_ack(1) and bool(guest.last_room().get("seats", {}).get("host", {}).get("ready", false)), 2.0)
+	await _wait(func() -> bool: return host.has_ack(1) and bool(guest.last_room().get("seats", {}).get("s0", {}).get("ready", false)), 2.0)
 	_check(bool(host.take_ack(1).get("ok", false)), "host ready ack ok")
 	guest.send({"t": "ready", "seq": 1, "ready": true})
 	var cd := await _wait(func() -> bool: return str(host.last_room().get("state", "")) == "countdown", 2.0)
@@ -782,8 +787,8 @@ func _test_battle_flow(_srv) -> void:
 	guest.send({"t": "leave", "seq": 20})
 	var fin := await _wait(func() -> bool: return str(host.last_room().get("state", "")) == "finished", 2.0)
 	var result: Dictionary = host.last_room().get("result", {})
-	_check(fin and str(result.get("reason", "")) == "forfeit" and str(result.get("winner_seat", "")) == "host" and str(result.get("winner_side", "")) == "player", "leave during play -> forfeit: %s" % [result])
-	_check(not bool(host.last_room()["seats"]["guest"]["joined"]), "opponent shown as left")
+	_check(fin and str(result.get("reason", "")) == "forfeit" and str(result.get("winner_team", "")) == "A" and str(result.get("winner_side", "")) == "player" and str(result.get("forfeit_seat", "")) == "s1", "leave during play -> forfeit: %s" % [result])
+	_check(not bool(host.last_room()["seats"]["s1"]["joined"]), "opponent shown as left")
 	await _wait(func() -> bool: return guest.closed, 2.0)
 	_check(guest.closed, "leaver connection closed")
 	host.send({"t": "rematch", "seq": 200})
@@ -843,10 +848,10 @@ func _test_pause_and_reconnect(room_id: String, host: WsClient, guest: WsClient,
 	await _drop(host)
 	var paused := await _wait(func() -> bool: return guest.has("paused"), 2.0)
 	var pm := guest.take("paused")
-	_check(paused and str(pm.get("seat", "")) == "host" and float(pm.get("grace_left", 0.0)) > 0.0, "disconnect -> opponent gets paused")
+	_check(paused and str(pm.get("seat", "")) == "s0" and float(pm.get("grace_left", 0.0)) > 0.0, "disconnect -> opponent gets paused")
 	await _wait(func() -> bool: return bool(guest.last_room().get("paused", false)), 1.0)
 	var room := guest.last_room()
-	_check(bool(room.get("paused", false)) and str(room.get("pause_seat", "")) == "host" and int(room["seats"]["host"]["pauses_used"]) == 1, "RoomState paused/pause_seat/pauses_used")
+	_check(bool(room.get("paused", false)) and str(room.get("pause_seat", "")) == "s0" and int(room["seats"]["s0"]["pauses_used"]) == 1, "RoomState paused/pause_seat/pauses_used")
 	var t0: int = sim.tick
 	await _sleep(0.3)
 	_check(sim.tick == t0, "sim not advanced while paused")
@@ -868,7 +873,7 @@ func _test_pause_and_reconnect(room_id: String, host: WsClient, guest: WsClient,
 	# 暂停次数用尽（max_pauses_per_seat = 1）后再断线不暂停
 	var paused_before := guest.count("paused")
 	await _drop(host2)
-	await _wait(func() -> bool: return not bool(guest.last_room().get("seats", {}).get("host", {}).get("connected", true)), 2.0)
+	await _wait(func() -> bool: return not bool(guest.last_room().get("seats", {}).get("s0", {}).get("connected", true)), 2.0)
 	var t1: int = sim.tick
 	await _sleep(0.3)
 	_check(guest.count("paused") == paused_before and not bool(guest.last_room().get("paused", true)), "no pause after pauses exhausted")
@@ -968,10 +973,10 @@ func _test_grace_forfeit() -> void:
 	var guest: WsClient = r["guest"]
 	await _drop(guest)
 	var paused := await _wait(func() -> bool: return host.has("paused"), 2.0)
-	_check(paused and str(host.take("paused").get("seat", "")) == "guest", "guest disconnect -> host paused")
+	_check(paused and str(host.take("paused").get("seat", "")) == "s1", "guest disconnect -> host paused")
 	var fin := await _wait(func() -> bool: return str(host.last_room().get("state", "")) == "finished", GRACE + 2.0)
 	var result: Dictionary = host.last_room().get("result", {})
-	_check(fin and str(result.get("reason", "")) == "forfeit" and str(result.get("winner_seat", "")) == "host", "grace expired -> forfeit: %s" % [result])
+	_check(fin and str(result.get("reason", "")) == "forfeit" and str(result.get("winner_team", "")) == "A" and str(result.get("forfeit_seat", "")) == "s1", "grace expired -> forfeit: %s" % [result])
 	_check(not bool(host.last_room().get("paused", true)), "not paused after forfeit")
 	# 弃权方回来能看到结果
 	var g2 := await _ws_hello(WS_A, str(r["room_id"]), str(r["guest_token"]))
@@ -992,13 +997,13 @@ func _test_rematch() -> void:
 	var guest: WsClient = r["guest"]
 	var fin := await _wait(func() -> bool: return str(host.last_room().get("state", "")) == "finished" and str(guest.last_room().get("state", "")) == "finished", 4.0)
 	var result: Dictionary = host.last_room().get("result", {})
-	_check(fin and str(result.get("reason", "")) == "time_limit" and str(result.get("winner_side", "")) == "player" and str(result.get("winner_seat", "")) == "host", "time limit -> finished with result: %s" % [result])
+	_check(fin and str(result.get("reason", "")) == "time_limit" and str(result.get("winner_side", "")) == "player" and str(result.get("winner_team", "")) == "A", "time limit -> finished with result: %s" % [result])
 	_check(bool(host.last_snapshot().get("state", {}).get("is_over", false)), "final snapshot sent")
 	var seed1: int = sims[sims.size() - 1].rng_seed
 	stub_time_limit = 600.0
 	host.send({"t": "rematch", "seq": 2})
-	await _wait(func() -> bool: return bool(guest.last_room().get("rematch", {}).get("host", false)), 2.0)
-	_check(bool(guest.last_room()["rematch"]["host"]) and str(guest.last_room()["state"]) == "finished", "one rematch vote recorded")
+	await _wait(func() -> bool: return bool(guest.last_room().get("rematch", {}).get("s0", false)), 2.0)
+	_check(bool(guest.last_room()["rematch"]["s0"]) and str(guest.last_room()["state"]) == "finished", "one rematch vote recorded")
 	host.take("start")
 	guest.take("start")
 	guest.send({"t": "rematch", "seq": 2})
@@ -1029,7 +1034,7 @@ func _test_countdown_disconnect_and_guest_rejoin() -> void:
 	await _wait(func() -> bool: return str(host.last_room().get("state", "")) == "countdown", 2.0)
 	await _drop(guest)
 	var back := await _wait(func() -> bool: return str(host.last_room().get("state", "")) == "both_joined", 2.0)
-	_check(back and not bool(host.last_room()["seats"]["guest"]["ready"]) and not bool(host.last_room()["seats"]["guest"]["connected"]), "disconnect during countdown -> both_joined, unready")
+	_check(back and not bool(host.last_room()["seats"]["s1"]["ready"]) and not bool(host.last_room()["seats"]["s1"]["connected"]), "disconnect during countdown -> both_joined, unready")
 	await _sleep(0.6)
 	_check(str(host.last_room().get("state", "")) == "both_joined" and not host.has("start"), "battle did not start without guest")
 	# guest 通过 HTTP 离开 -> waiting_for_guest；同一邀请可再次加入，旧凭证作废

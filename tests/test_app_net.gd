@@ -4,6 +4,8 @@ extends SceneTree
 # /join/<token> 路径解析、命令行与凭证、room_api 响应解析与错误码 → 错误页文案、
 # battle_socket 的 hello / seq 单调 / ack / 重发 / 心跳 / 断线退避重连 / 按 welcome.last_seq 续号 / 等待快照、
 # play_card 时效作废（超时 / rate_limited）与 seq 不复用、关闭码 4000（席位被另一标签页顶替）终止不重连。
+# 协议 v3：席位 → side / team 映射、恢复票据存取（到期、按房间 / 票据删除）、新错误码
+#（room_not_found / ticket_invalid / server_draining / server_update）与 hello room_not_found 终止不重连。
 # 运行：godot --headless --path . -s res://tests/test_app_net.gd
 
 const Serde := preload("res://scripts/net/serde.gd")
@@ -15,6 +17,7 @@ const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 
 const TOKEN := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+const TICKET := "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
 
 
 class CaptureLogger extends Logger:
@@ -119,6 +122,7 @@ func _initialize() -> void:
 	OS.add_logger(logger)
 	_test_join_path()
 	_test_settings()
+	_test_resume_ticket_storage()
 	_test_parse_response()
 	_test_error_texts()
 	_test_socket_basic_flow()
@@ -130,6 +134,7 @@ func _initialize() -> void:
 	_test_socket_rate_limited_voids_play_cards()
 	_test_socket_play_card_expires_while_offline()
 	_test_socket_session_replaced()
+	_test_socket_v3_room_end()
 	_finish()
 
 
@@ -166,6 +171,10 @@ func _test_join_path() -> void:
 	_check(bridge.session_get("k") == "v", "memory storage set/get")
 	bridge.session_remove("k")
 	_check(bridge.session_get("k") == "", "memory storage remove")
+	bridge.local_set("lk", "lv")
+	_check(bridge.local_get("lk") == "lv" and bridge.local_has("lk"), "memory localStorage set/get")
+	bridge.local_remove("lk")
+	_check(bridge.local_get("lk") == "" and not bridge.local_has("lk"), "memory localStorage remove")
 
 
 func _test_settings() -> void:
@@ -180,13 +189,26 @@ func _test_settings() -> void:
 		configured = configured.substr(0, configured.length() - 1)
 	var expected_default := configured if configured != "" else "http://localhost:8080"
 	_check(AppSettings.resolve_server_url(bridge, PackedStringArray()) == expected_default, "desktop default server (%s)" % expected_default)
-	# v3 起协议版本为 2（data/server_config.json）
-	_check(AppSettings.protocol_version() == 2, "protocol version from server_config.json")
-	_check(AppSettings.side_for_seat("host") == "player" and AppSettings.side_for_seat("guest") == "opponent", "seat -> side")
-	var creds := {"room_id": "r1", "seat": "guest", "session_token": "s" + TOKEN, "ws_url": "ws://localhost:8081", "extra": 1}
+	# 房间协议 v3（四席位）起协议版本为 3（data/server_config.json）
+	_check(AppSettings.protocol_version() == 3, "protocol version from server_config.json (%d)" % AppSettings.protocol_version())
+	# 席位 → side / team（契约第 3 节）
+	_check(AppSettings.side_for_seat("s0", "1v1") == "player" and AppSettings.side_for_seat("s1", "1v1") == "opponent", "1v1 seat -> side")
+	_check(AppSettings.team_for_seat("s0", "1v1") == "A" and AppSettings.team_for_seat("s1", "1v1") == "B", "1v1 seat -> team")
+	var sides2: Array = []
+	var teams2: Array = []
+	for s in ["s0", "s1", "s2", "s3"]:
+		sides2.append(AppSettings.side_for_seat(s, "2v2"))
+		teams2.append(AppSettings.team_for_seat(s, "2v2"))
+	_check(sides2 == ["a1", "b1", "a2", "b2"] and teams2 == ["A", "B", "A", "B"], "2v2 seat -> side / team (%s %s)" % [sides2, teams2])
+	_check(AppSettings.side_for_seat("s2", "1v1") == "" and AppSettings.side_for_seat("x", "2v2") == "", "unknown seat -> no side")
+	_check(AppSettings.side_for_seat("host") == "player" and AppSettings.side_for_seat("guest") == "opponent", "legacy seat -> side")
+	_check(AppSettings.seat_ids_for("2v2") == ["s0", "s1", "s2", "s3"] and AppSettings.seat_ids_for("1v1") == ["s0", "s1"], "seat ids per mode")
+	_check(AppSettings.normalize_mode("3v3") == "1v1" and AppSettings.seat_count("2v2") == 4, "mode normalized, 2v2 has 4 seats")
+	var creds := {"room_id": "r1", "seat": "s3", "session_token": "s" + TOKEN, "ws_url": "ws://localhost:8081", "extra": 1, "resume_ticket": TICKET}
 	AppSettings.save_credentials(bridge, creds)
 	var loaded := AppSettings.load_credentials(bridge)
-	_check(loaded.size() == 4 and str(loaded.get("seat", "")) == "guest" and not loaded.has("extra"), "credentials stored as exactly 4 fields")
+	_check(loaded.size() == 4 and str(loaded.get("seat", "")) == "s3" and not loaded.has("extra"), "credentials stored as exactly 4 fields")
+	_check(not bridge.session_get(AppSettings.CREDENTIALS_KEY).contains(TICKET), "resume ticket never stored with session credentials")
 	_check(AppSettings.decode_credentials("{\"room_id\":\"r\",\"seat\":\"admin\",\"session_token\":\"t\",\"ws_url\":\"w\"}").is_empty(), "invalid seat rejected")
 	_check(AppSettings.decode_credentials("not json").is_empty(), "garbage credentials rejected")
 	AppSettings.clear_credentials(bridge)
@@ -199,12 +221,61 @@ func _body(d: Dictionary) -> PackedByteArray:
 	return JSON.stringify(d).to_utf8_buffer()
 
 
+# 恢复票据：localStorage 键 creature_arena.resume；未过期才返回；过期顺带删除；删除可按房间 / 票据限定
+func _test_resume_ticket_storage() -> void:
+	var bridge := WebBridge.new()
+	var now := 1_800_000_000.0
+	_check(is_equal_approx(AppSettings.resume_expiry_from_response({}, now), now + 900.0), "default ticket ttl 15 minutes")
+	_check(is_equal_approx(AppSettings.resume_expiry_from_response({"resume_ticket_ttl": 60}, now), now + 60.0), "server ttl honoured")
+	_check(is_equal_approx(AppSettings.resume_expiry_from_response({"resume_ticket_expires_at": now + 120.0}, now), now + 120.0), "server expiry honoured")
+	_check(is_equal_approx(AppSettings.resume_expiry_from_response({"resume_ticket_ttl": 10.0 ** 9}, now), now + AppSettings.RESUME_MAX_TTL), "absurd ttl capped")
+	AppSettings.save_resume_ticket(bridge, {"room_id": "r1", "resume_ticket": TICKET, "ws_url": "ws://h:8081", "expires_at": now + 900.0, "session_token": "nope"})
+	var raw: String = bridge.local_get(AppSettings.RESUME_KEY)
+	_check(AppSettings.RESUME_KEY == "creature_arena.resume" and raw.contains(TICKET) and not raw.contains("nope"), "ticket record stored under creature_arena.resume without session token")
+	var rec := AppSettings.load_resume_ticket(bridge, now + 10.0)
+	_check(str(rec.get("room_id", "")) == "r1" and str(rec.get("resume_ticket", "")) == TICKET and str(rec.get("ws_url", "")) == "ws://h:8081" and int(rec.get("expires_at", 0)) == int(now + 900.0), "unexpired ticket loaded (%s)" % [rec.keys()])
+	_check(AppSettings.load_resume_ticket(bridge, now + 900.0).is_empty(), "expired ticket not used")
+	_check(bridge.local_get(AppSettings.RESUME_KEY) == "", "expired ticket deleted")
+	bridge.local_set(AppSettings.RESUME_KEY, "{broken")
+	_check(AppSettings.load_resume_ticket(bridge, now).is_empty() and bridge.local_get(AppSettings.RESUME_KEY) == "", "corrupt ticket record dropped")
+	bridge.local_set(AppSettings.RESUME_KEY, JSON.stringify({"room_id": "r1", "resume_ticket": TICKET, "ws_url": "w", "expires_at": "soon"}))
+	_check(AppSettings.load_resume_ticket(bridge, now).is_empty(), "non-numeric expiry rejected")
+	# 按房间 / 票据限定删除：不误删另一房间或另一标签页换到的新票据
+	AppSettings.save_resume_ticket(bridge, {"room_id": "r2", "resume_ticket": "new-ticket", "ws_url": "w", "expires_at": now + 60.0})
+	AppSettings.clear_resume_ticket(bridge, "r1")
+	_check(not AppSettings.peek_resume_ticket(bridge).is_empty(), "clearing another room keeps this ticket")
+	AppSettings.clear_resume_ticket(bridge, "", TICKET)
+	_check(not AppSettings.peek_resume_ticket(bridge).is_empty(), "clearing an older ticket keeps the rotated one")
+	AppSettings.clear_resume_ticket(bridge, "r2")
+	_check(AppSettings.peek_resume_ticket(bridge).is_empty(), "matching room clears the ticket")
+	AppSettings.save_resume_ticket(bridge, {"room_id": "r3", "resume_ticket": TICKET, "ws_url": "w", "expires_at": now + 60.0})
+	AppSettings.clear_resume_ticket(bridge)
+	_check(bridge.local_get(AppSettings.RESUME_KEY) == "", "unconditional clear")
+	# 多席位：按 room_id + seat 区分；旧版单条记录可读；非法席位拒绝；最多 RESUME_MAX_RECORDS 条
+	AppSettings.save_resume_ticket(bridge, {"room_id": "r5", "seat": "s0", "resume_ticket": "t0", "ws_url": "w", "expires_at": now + 100.0})
+	AppSettings.save_resume_ticket(bridge, {"room_id": "r5", "seat": "s1", "resume_ticket": "t1", "ws_url": "w", "expires_at": now + 50.0})
+	AppSettings.save_resume_ticket(bridge, {"room_id": "r5", "seat": "s0", "resume_ticket": "t0b", "ws_url": "w", "expires_at": now + 120.0})
+	_check(AppSettings.list_resume_records(bridge).size() == 2 and str(AppSettings.peek_resume_ticket(bridge, "r5", "s0")["resume_ticket"]) == "t0b" and str(AppSettings.peek_resume_ticket(bridge, "r5", "s1")["resume_ticket"]) == "t1", "per-seat records, same seat replaced")
+	AppSettings.clear_resume_ticket(bridge, "r5", "", "s0")
+	_check(AppSettings.peek_resume_ticket(bridge, "r5", "s0").is_empty() and not AppSettings.peek_resume_ticket(bridge, "r5", "s1").is_empty(), "seat-scoped clear")
+	_check(AppSettings.load_resume_ticket(bridge, now + 60.0).is_empty() and bridge.local_get(AppSettings.RESUME_KEY) == "", "expired per-seat record pruned")
+	bridge.local_set(AppSettings.RESUME_KEY, JSON.stringify({"room_id": "old", "resume_ticket": "legacy", "ws_url": "w", "expires_at": now + 30.0}))
+	_check(str(AppSettings.load_resume_ticket(bridge, now).get("resume_ticket", "")) == "legacy" and str(AppSettings.peek_resume_ticket(bridge).get("seat", "x")) == "", "legacy single record still readable")
+	_check(AppSettings.normalize_resume({"room_id": "r", "seat": "admin", "resume_ticket": "t", "ws_url": "w", "expires_at": 1}).is_empty() and AppSettings.normalize_resume({"room_id": "r", "seat": 3, "resume_ticket": "t", "ws_url": "w", "expires_at": 1}).is_empty(), "invalid seat rejected")
+	for i in 12:
+		AppSettings.save_resume_ticket(bridge, {"room_id": "m%d" % i, "seat": "s0", "resume_ticket": "k%d" % i, "ws_url": "w", "expires_at": now + 100.0 + i})
+	_check(AppSettings.list_resume_records(bridge).size() == AppSettings.RESUME_MAX_RECORDS and str(AppSettings.peek_resume_ticket(bridge)["room_id"]) == "m11", "record count capped, newest first")
+	AppSettings.clear_resume_ticket(bridge)
+	_check(AppSettings.str_of(null) == "" and AppSettings.str_of(5.0) == "" and AppSettings.reason_of("forfeit") == "forfeit" and AppSettings.reason_of("Knock Out") == "" and AppSettings.team_of_result("C") == "", "string field sanitizers")
+
+
 func _test_parse_response() -> void:
 	var ok := RoomApi.parse_response(HTTPRequest.RESULT_SUCCESS, 201, _body({"room_id": "r", "seat": "host", "protocol_version": 1}), 1)
 	_check(bool(ok["ok"]) and str(ok["error"]) == "" and str((ok["data"] as Dictionary).get("seat", "")) == "host", "201 success parsed")
 	var cases := [
 		[400, "version_mismatch"], [404, "invite_not_found"], [409, "room_full"], [410, "room_closed"],
 		[429, "rate_limited"], [503, "server_full"], [401, "unauthorized"], [404, "room_not_found"],
+		[503, "server_draining"], [401, "ticket_invalid"],
 	]
 	for c in cases:
 		var r := RoomApi.parse_response(HTTPRequest.RESULT_SUCCESS, int(c[0]), _body({"error": c[1], "message": "x", "protocol_version": 1}), 1)
@@ -223,7 +294,8 @@ func _test_parse_response() -> void:
 func _test_error_texts() -> void:
 	Loc.set_locale("en")
 	var seen_titles := {}
-	for code in ["invite_not_found", "room_full", "room_closed", "version_mismatch", "network_error", "connection_lost", "unauthorized", "session_replaced"]:
+	for code in ["invite_not_found", "room_full", "room_closed", "version_mismatch", "network_error", "connection_lost", "unauthorized", "session_replaced",
+			"room_not_found", "ticket_invalid", "server_draining", "server_update"]:
 		var info := AppErrors.describe(code)
 		var title: String = str(info["title"])
 		var message: String = str(info["message"])
@@ -241,6 +313,11 @@ func _test_error_texts() -> void:
 	Loc.set_locale("zh_CN")
 	var zh := AppErrors.describe("session_replaced")
 	_check(str(zh["code"]) == "session_replaced" and str(zh["title"]) == "已在其他标签页打开", "error page title in Chinese")
+	# 服务器重启 / 排空的提示（交接文档要求的原文）
+	_check(str(AppErrors.describe("room_not_found")["title"]) == "房间已结束" and str(AppErrors.describe("room_not_found")["message"]).contains("房间已结束（服务器已更新或重启）"), "room_not_found -> room ended (server updated or restarted)")
+	_check(str(AppErrors.describe("ticket_invalid")["message"]).contains("房间已结束（服务器已更新或重启）"), "ticket_invalid mentions room ended")
+	_check(str(AppErrors.describe("server_draining")["message"]) == "服务器即将更新，请稍后再开房。", "server_draining prompt")
+	_check(str(AppErrors.describe("server_update")["message"]).contains("请稍后再开房"), "server_update prompt")
 	Loc.set_locale("en")
 
 
@@ -611,3 +688,48 @@ func _test_socket_session_replaced() -> void:
 	_cur().ready_state = 3
 	s3.update(0.016)
 	_check(fatal.is_empty() and s3.state == BattleSocket.State.WAITING_RETRY, "non-4000 close still reconnects")
+
+
+# 协议 v3：hello 收到 room_not_found（服务器重启后房间不存在）→ 终止不重连；room_closed 的 reason 记录下来；
+# welcome 带出 team / mode。
+func _test_socket_v3_room_end() -> void:
+	var s := _new_socket()
+	s.open("ws://h:8081", "room1", "tok", 3)
+	_cur().ready_state = 1
+	s.update(0.016)
+	_cur().push({"t": "error", "code": "room_not_found", "message": "Room not found."})
+	s.update(0.016)
+	_check(fatal == ["room_not_found"] and s.state == BattleSocket.State.CLOSED, "hello room_not_found is terminal")
+	s.update(120.0)
+	_check(transports.size() == 1 and reconnects.is_empty() and lost == 0, "no reconnect loop after room_not_found")
+	# 对战中服务器重启：断线 → 重连 → hello room_not_found → 终止
+	var s2 := _new_socket()
+	s2.open("ws://h:8081", "room1", "tok", 3)
+	_go_online(s2, 0, "playing")
+	_cur().close_code = 1001
+	_cur().ready_state = 3
+	s2.update(0.016)
+	s2.update(1.0)
+	_check(transports.size() == 2, "reconnect attempted after the server went away")
+	_cur().ready_state = 1
+	s2.update(0.016)
+	_cur().push({"t": "error", "code": "room_not_found", "message": "Room not found."})
+	s2.update(0.016)
+	s2.update(120.0)
+	_check(fatal == ["room_not_found"] and transports.size() == 2 and s2.state == BattleSocket.State.CLOSED, "restart mid-match ends without endless reconnecting")
+	# room_closed 带 reason（部署排空）
+	var s3 := _new_socket()
+	s3.open("ws://h:8081", "room1", "tok", 3)
+	_go_online(s3, 0)
+	_cur().push({"t": "error", "code": "room_closed", "reason": "server_update", "message": "Room is closed."})
+	s3.update(0.016)
+	_check(fatal == ["room_closed"] and s3.fatal_reason == "server_update", "room_closed reason kept (%s)" % s3.fatal_reason)
+	# welcome 的 team / mode
+	var s4 := _new_socket()
+	s4.open("ws://h:8081", "room1", "tok", 3)
+	_cur().ready_state = 1
+	s4.update(0.016)
+	_cur().push({"t": "welcome", "seat": "s3", "side": "b2", "last_seq": 0, "room": {"state": "waiting_for_players", "mode": "2v2", "seats": {"s3": {"team": "B"}}}})
+	s4.update(0.016)
+	_check(s4.seat == "s3" and s4.side == "b2" and s4.team == "B" and s4.mode == "2v2", "welcome seat / side / team / mode")
+	_check(not _cur().sent[0].contains("resume"), "hello carries no resume ticket")

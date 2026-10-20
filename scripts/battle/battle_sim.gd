@@ -1,8 +1,10 @@
 extends RefCounted
 
-# 战斗模拟核心（v3）：固定步长推进、伤害/倒地/胜负、手牌与精灵球（委托 card_rules）、
+# 战斗模拟核心（v4）：固定步长推进、伤害/倒地/胜负、手牌与精灵球（委托 card_rules）、
 # 三人队伍与助战伙伴、进化、状态效果、非追踪投射物、专属绝招预警与结算（手动 / 自动共用）、
 # 护盾、地形（由技能触发）、补给木桶、事件队列与快照。
+# v4 席位（side）/ 队伍（team）模型：1v1 席位 player（A）/ opponent（B）；2v2 席位 a1、a2（A）与 b1、b2（B）。
+# 资源、手牌、绝招、主战、伙伴按席位独立；伙伴每队最多 1 只；同队不互伤；一队所有席位全灭判负。
 # 不依赖任何 Node / 场景树 / 贴图 / 输入 / 网络，可 headless 运行；服务端与单人共用。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
@@ -11,7 +13,11 @@ const CardRules := preload("res://scripts/battle/card_rules.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
 
+# 1v1 席位（旧版默认）与 2v2 席位，顺序即 sides 的固定顺序（事件 / 结算顺序依赖它，保证确定性）。
 const SIDES: Array[String] = ["player", "opponent"]
+const SIDES_2V2: Array[String] = ["a1", "a2", "b1", "b2"]
+const TEAM_IDS: Array[String] = ["A", "B"]
+const MODES: Array[String] = ["1v1", "2v2"]
 # 单次 advance 最多补的 tick 数，防止卡顿后追帧爆炸。
 const MAX_CATCHUP_STEPS := 10
 # 浮点累减的残差容差：低于此值的剩余时间视为 0，避免计时多出 1 tick
@@ -25,6 +31,14 @@ const BARREL_RETRY_SECONDS := 1.0
 
 var config
 var arena
+# 席位顺序、模式与席位 → 队伍（构造时确定；load_snapshot 可按快照重建）
+var sides: Array[String] = ["player", "opponent"]
+var mode: String = "1v1"
+var side_teams: Dictionary = {}     # side -> "A" | "B"
+# 构造时 match 的校验问题（空 = 无问题）；回落处理见 _setup_match。
+var match_issues: Array[String] = []
+# 为 false 时 match 校验问题只记入 match_issues、不 push_error / push_warning（测试非法输入用）。
+static var report_match_issues: bool = true
 # 随机流（N2：隐藏信息不可由公开量推算）：
 # - rng：公开流，只用于伤害浮动、单位 AI 决策层走位与木桶刷新 / 奖励，其输出体现在公开快照 / 事件里。
 # - draw_rng[side]：每方独立的抽牌流，输出只决定该方手牌内容，不影响任何公开随机数。
@@ -49,7 +63,9 @@ var telegraphs: Array = []
 # Dictionary: id, position, hp, max_hp, state("warning"|"landed"), time_left
 var barrels: Array = []
 var is_over: bool = false
+# 1v1：获胜席位（player / opponent / draw）；2v2：等于 winner_team
 var winner: String = ""
+var winner_team: String = ""        # "A" | "B" | "draw"，未结束为 ""
 var end_reason: String = ""
 
 var _events: Array = []
@@ -61,16 +77,21 @@ var _barrel_timer: float = 0.0
 var _unit_ai
 var _tactics: Dictionary = {}           # side -> TacticsAI
 var _tactics_enabled: Dictionary = {}   # side -> bool
+var _tactics_profile: Dictionary = {}   # side -> profile id
 var _prev_positions: Dictionary = {}    # unit_id -> 上一 tick 结束时的位置
 
 
-# draw_seeds：可选 {side: int}。服务端应为每方传入独立的 64 位密码学随机种子；缺省的一方用主种子派生
+# draw_seeds：可选 {side: int}。服务端应为每个席位传入独立的 64 位密码学随机种子；缺省的席位用主种子派生
 #（单人 / 测试，保持确定性）。所有种子都经 SHA-256 加域分隔标签派生：已知公开流种子推不出主种子，
 # 也就推不出抽牌流种子。
-func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}) -> void:
+# p_match：空 = 旧版 1v1（席位 player / opponent，阵容取 config.teams）。否则
+#   {"mode": "1v1" | "2v2", "seats": [{"side", "team", "roster": [creature id ×3]}, …]}；
+# 缺少的席位用 default_roster（config.room_rosters → config.teams）补齐。
+func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_match: Dictionary = {}) -> void:
 	config = p_config if p_config != null else BattleConfig.load_default()
+	var rosters := _setup_match(p_match)
 	rng.seed = derive_seed(rng_seed, "public")
-	for side in SIDES:
+	for side in sides:
 		var r := RandomNumberGenerator.new()
 		var src: Variant = draw_seeds.get(side)
 		if typeof(src) == TYPE_INT:
@@ -84,39 +105,155 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}) -> v
 	tick_delta = 1.0 / float(tick_rate)
 	arena = BattleArena.new()
 	arena.setup(config.section("arena"))
+	for side in sides:
+		arena.set_side_flipped(side, team_of(side) == "B")
 	rules = CardRules.new()
 	rules.setup(self)
 	_unit_ai = UnitAI.new()
-	for side in SIDES:
+	for side in sides:
 		_tactics[side] = TacticsAI.new(side)
-	_tactics_enabled["player"] = false
-	_tactics_enabled["opponent"] = bool(config.section("tactics").get("opponent_enabled", true))
-	var team_cfg: Dictionary = config.section("teams")
-	for side in SIDES:
+		_tactics_profile[side] = "default"
+		# 旧版 1v1：player 关、opponent 按 tactics.opponent_enabled；2v2 默认全关，由调用方 set_tactics 开启
+		_tactics_enabled[side] = false
+	if mode == "1v1":
+		_tactics_enabled["opponent"] = bool(config.section("tactics").get("opponent_enabled", true))
+	for side in sides:
 		active[side] = ""
 		partner[side] = ""
 		var roster: Array[String] = []
-		var ids: Variant = team_cfg.get(side, [])
-		if ids is Array:
-			var slot := 0
-			for creature_id in ids:
-				var cid := String(creature_id)
-				var u := BattleUnit.new()
-				u.setup("%s_%d" % [side, slot], side, slot, cid, config.creature(cid))
-				u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
-				units[u.id] = u
-				_prev_positions[u.id] = u.position
-				roster.append(u.id)
-				slot += 1
+		var slot := 0
+		for creature_id in rosters.get(side, []):
+			var cid := String(creature_id)
+			var u := BattleUnit.new()
+			u.setup("%s_%d" % [side, slot], side, slot, cid, config.creature(cid))
+			u.team = team_of(side)
+			u.facing = _forward(side)
+			u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
+			units[u.id] = u
+			_prev_positions[u.id] = u.position
+			roster.append(u.id)
+			slot += 1
 		teams[side] = roster
 	_emit("battle_started", {})
-	for side in SIDES:
+	for side in sides:
 		var first := pick_swap_target(side, "")
 		if first != "":
 			_send_in(side, first)
 	rules.deal_start_hands(self)
 	# 开局就有一方无可用单位时直接结算
 	_check_end()
+
+
+# 解析 match：确定 mode / sides / side_teams，返回 side -> creature id 数组。
+# 非法输入记入 match_issues 并按缺省处理：模式未知 → 1v1；席位 / 队伍非法 → 忽略或按规范队伍；
+# 未知 creature id 跳过；阵容为空或全部未知（含缺少该席位）→ 回落 default_roster，不产生空席位。
+func _setup_match(p_match: Dictionary) -> Dictionary:
+	var rosters := {}
+	if p_match.is_empty():
+		mode = "1v1"
+		sides = SIDES.duplicate()
+		for side in sides:
+			side_teams[side] = canonical_team(side)
+			var ids: Variant = config.section("teams").get(side, [])
+			rosters[side] = ids if ids is Array else []
+		return rosters
+	mode = String(p_match.get("mode", "1v1"))
+	if not MODES.has(mode):
+		_match_issue("unknown match mode '%s'; falling back to 1v1" % mode, true)
+		mode = "1v1"
+	sides = canonical_sides(mode)
+	for side in sides:
+		side_teams[side] = canonical_team(side)
+	var seats: Variant = p_match.get("seats", [])
+	if seats is Array:
+		for seat in seats:
+			if not seat is Dictionary:
+				_match_issue("match seat must be a Dictionary", true)
+				continue
+			var side := String((seat as Dictionary).get("side", ""))
+			if not sides.has(side):
+				_match_issue("seat side '%s' is not valid in %s" % [side, mode], true)
+				continue
+			if rosters.has(side):
+				_match_issue("duplicate seat '%s'" % side, true)
+				continue
+			var team := String((seat as Dictionary).get("team", side_teams[side]))
+			if team != String(side_teams[side]):
+				_match_issue("seat %s must be on team %s, got '%s'" % [side, side_teams[side], team], true)
+			var src: Variant = (seat as Dictionary).get("roster", [])
+			if not src is Array:
+				_match_issue("seat %s roster must be an Array" % side, true)
+				src = []
+			var roster := _known_creatures(src as Array, "seat " + side)
+			if roster.is_empty():
+				_match_issue("seat %s has no valid creatures; using default roster" % side, false)
+				continue
+			rosters[side] = roster
+	elif seats != null:
+		_match_issue("match.seats must be an Array", true)
+	for side in sides:
+		if not rosters.has(side):
+			rosters[side] = _known_creatures(default_roster(config, mode, side), "default roster of " + side)
+			if (rosters[side] as Array).is_empty():
+				_match_issue("default roster for %s is empty (check config.room_rosters / teams)" % side, true)
+	return rosters
+
+
+# 过滤出配置中存在的 creature id（未知的记入 match_issues）。
+func _known_creatures(src: Array, where: String) -> Array:
+	var out: Array = []
+	for cid in src:
+		if config.creature(String(cid)).is_empty():
+			_match_issue("unknown creature '%s' in %s" % [String(cid), where], true)
+			continue
+		out.append(String(cid))
+	return out
+
+
+# 记录 match 校验问题；report_match_issues 为 true（缺省）时同时 push_error / push_warning。
+func _match_issue(msg: String, is_error: bool) -> void:
+	match_issues.append(msg)
+	if not report_match_issues:
+		return
+	if is_error:
+		push_error("BattleSim: " + msg)
+	else:
+		push_warning("BattleSim: " + msg)
+
+
+# 某模式的席位顺序。
+static func canonical_sides(p_mode: String) -> Array[String]:
+	return SIDES_2V2.duplicate() if p_mode == "2v2" else SIDES.duplicate()
+
+
+# 席位所属队伍：player / a1 / a2 → A，opponent / b1 / b2 → B。
+static func canonical_team(side: String) -> String:
+	match side:
+		"player", "a1", "a2":
+			return "A"
+		"opponent", "b1", "b2":
+			return "B"
+	return ""
+
+
+# 席位的缺省阵容：config.room_rosters[mode][side] → 1v1 取 config.teams[side]；2v2 取同队 1v1 席位的 teams。
+static func default_roster(cfg, p_mode: String, side: String) -> Array:
+	var rr: Variant = cfg.section("room_rosters").get(p_mode, {})
+	if rr is Dictionary and (rr as Dictionary).get(side, []) is Array and not ((rr as Dictionary).get(side, []) as Array).is_empty():
+		return ((rr as Dictionary)[side] as Array).duplicate()
+	var key := side
+	if p_mode == "2v2":
+		key = "player" if canonical_team(side) == "A" else "opponent"
+	var ids: Variant = cfg.section("teams").get(key, [])
+	return (ids as Array).duplicate() if ids is Array else []
+
+
+# 按 default_roster 组装的完整 match（服务端 / 测试便捷构造）。
+static func default_match(cfg, p_mode: String) -> Dictionary:
+	var seats: Array = []
+	for side in canonical_sides(p_mode):
+		seats.append({"side": side, "team": canonical_team(side), "roster": default_roster(cfg, p_mode, side)})
+	return {"mode": p_mode, "seats": seats}
 
 
 # SHA-256("creature-arena/rng/v1" | label | seed 的 8 字节小端) 取前 8 字节作为 64 位种子。
@@ -160,7 +297,7 @@ func step() -> void:
 	_tick_statuses()
 	_tick_partners()
 	rules.tick(self, tick_delta)
-	for side in SIDES:
+	for side in sides:
 		if bool(_tactics_enabled.get(side, false)) and not is_over:
 			_tactics[side].update(self, tick_delta)
 	for u in all_on_field_units():
@@ -209,21 +346,111 @@ func get_on_field_units(side: String) -> Array:
 	return out
 
 
-# 双方在场单位，固定顺序：player 主战、player 伙伴、opponent 主战、opponent 伙伴。
+# 全部在场单位，按 sides 顺序逐席位：主战、伙伴（1v1：player 主战、player 伙伴、opponent 主战、opponent 伙伴）。
 func all_on_field_units() -> Array:
 	var out: Array = []
-	for side in SIDES:
+	for side in sides:
 		out.append_array(get_on_field_units(side))
 	return out
 
 
-# 某方可被攻击的敌方在场单位（主战与伙伴，排除入场保护）。
+# 敌队所有席位的在场单位（按 sides 顺序）。
+func enemy_on_field_units(side: String) -> Array:
+	var out: Array = []
+	for s in enemy_sides(side):
+		out.append_array(get_on_field_units(s))
+	return out
+
+
+# 同队在场单位：本席位在前，其后是队友席位（按 sides 顺序）。
+func allied_on_field_units(side: String) -> Array:
+	var out: Array = get_on_field_units(side)
+	for s in teammates(side):
+		out.append_array(get_on_field_units(s))
+	return out
+
+
+# 某席位可被攻击的敌方在场单位（敌队主战与伙伴，排除入场保护）。
 func targetable_enemies(side: String) -> Array:
 	var out: Array = []
-	for u in get_on_field_units(other_side(side)):
+	for u in enemy_on_field_units(side):
 		if u.is_targetable():
 			out.append(u)
 	return out
+
+
+# 战术 AI 参照的"主要敌人"：1v1 为对方主战（可能为 null）；2v2 为离 from 最近的存活在场敌方主战。
+func primary_enemy(side: String, from: Vector2):
+	if mode != "2v2":
+		return get_active_unit(other_side(side))
+	var best = null
+	for s in enemy_sides(side):
+		var e = get_active_unit(s)
+		if e == null or not e.is_alive() or not e.is_on_field():
+			continue
+		if best == null or from.distance_to(e.position) < from.distance_to(best.position):
+			best = e
+	return best
+
+
+# ---------------------------------------------------------------- 席位与队伍
+
+func team_of(side: String) -> String:
+	return String(side_teams.get(side, ""))
+
+
+# 同队其他席位（不含自己）。
+func teammates(side: String) -> Array:
+	var out: Array = []
+	var team := team_of(side)
+	for s in sides:
+		if s != side and team != "" and team_of(s) == team:
+			out.append(s)
+	return out
+
+
+# 敌队席位。
+func enemy_sides(side: String) -> Array:
+	var out: Array = []
+	var team := team_of(side)
+	for s in sides:
+		if team_of(s) != "" and team_of(s) != team:
+			out.append(s)
+	return out
+
+
+func team_sides(team: String) -> Array:
+	var out: Array = []
+	for s in sides:
+		if team_of(s) == team:
+			out.append(s)
+	return out
+
+
+func same_team(a: String, b: String) -> bool:
+	var ta := team_of(a)
+	return ta != "" and ta == team_of(b)
+
+
+# 本队当前的助战伙伴 unit id（每队最多 1 只），没有为 ""。
+func partner_of_team(team: String) -> String:
+	for s in team_sides(team):
+		var pid := String(partner.get(s, ""))
+		if pid != "":
+			return pid
+	return ""
+
+
+func team_has_alive(team: String) -> bool:
+	for s in team_sides(team):
+		if side_has_alive(s):
+			return true
+	return false
+
+
+# 席位的前进方向：A 队（画面下方）朝上，B 队朝下。
+func _forward(side: String) -> Vector2:
+	return Vector2.UP if team_of(side) == "A" else Vector2.DOWN
 
 
 # 本方可换上的后备：非在场且处于 benched（存活）的单位，按 roster 顺序（助战伙伴在场，不算后备）。
@@ -239,10 +466,10 @@ func get_bench_units(side: String) -> Array:
 	return out
 
 
-# 可被伙伴牌指定的队员 id：本方存活 benched、不在召回冷却中；已有伙伴时为空。
+# 可被伙伴牌指定的队员 id：本席位存活 benched、不在召回冷却中；本队（任一席位）已有伙伴时为空。
 func get_partner_targets(side: String) -> Array:
 	var out: Array = []
-	if String(partner.get(side, "")) != "":
+	if partner_of_team(team_of(side)) != "":
 		return out
 	for u in get_bench_units(side):
 		if u.partner_cooldown <= TIME_EPSILON:
@@ -250,7 +477,18 @@ func get_partner_targets(side: String) -> Array:
 	return out
 
 
+# 1v1：对方席位。2v2：对位的敌方席位（a1↔b1、a2↔b2），只供 HUD 等需要单一对手的旧调用方使用。
 func other_side(side: String) -> String:
+	if mode == "2v2":
+		match side:
+			"a1":
+				return "b1"
+			"a2":
+				return "b2"
+			"b1":
+				return "a1"
+			"b2":
+				return "a2"
 	return "opponent" if side == "player" else "player"
 
 
@@ -278,14 +516,33 @@ func find_barrel(barrel_id: String) -> Dictionary:
 	return {}
 
 
-# 战术 AI 开关：默认 player 关、opponent 按 tactics.opponent_enabled；双人模式由调用方关闭两侧。
+# 战术 AI 开关（旧接口，保留为 set_tactics 的别名，不改 profile）：1v1 默认 player 关、opponent 按
+# tactics.opponent_enabled；2v2 默认全关；联网房间由调用方关闭所有玩家席位。
 func set_tactics_enabled(side: String, enabled: bool) -> void:
-	if SIDES.has(side):
+	if sides.has(side):
 		_tactics_enabled[side] = enabled
+
+
+# 战术 AI 开关 + 出牌画像（config.tactics_profiles 的 id；未知 id 回退 default 并告警）。
+func set_tactics(side: String, enabled: bool, profile_id: String = "default") -> void:
+	if not sides.has(side):
+		push_error("BattleSim.set_tactics: unknown side '%s'" % side)
+		return
+	var pid := profile_id
+	if pid != "default" and not config.section("tactics_profiles").has(pid):
+		push_warning("BattleSim.set_tactics: unknown tactics profile '%s', using default" % pid)
+		pid = "default"
+	_tactics_enabled[side] = enabled
+	_tactics_profile[side] = pid
+	_tactics[side].set_profile(config, pid)
 
 
 func is_tactics_enabled(side: String) -> bool:
 	return bool(_tactics_enabled.get(side, false))
+
+
+func tactics_profile(side: String) -> String:
+	return String(_tactics_profile.get(side, "default"))
 
 
 # ---------------------------------------------------------------- 状态效果与有效属性
@@ -438,6 +695,15 @@ func play_card_auto(side: String, card_id: String, target: Dictionary) -> bool:
 	return rules.play(self, side, card_id, target, true)
 
 
+# 卡牌目标查询（HUD 显示"换上：<名字>"等）：card_id 为手牌实例 id 或卡牌定义 id。
+# 元素 {unit_id, creature_id, stage, name_key, ok, reason}；swap / partner 列出本席位除主战外的全部队员
+#（倒地 reason = "fainted"）；evolve 为主战并附 next_stage / max_stage / next_name_key；shield 为主战；
+# signature 为所属单位并附 move_id。ok / reason 与对该目标 can_play_card 的结果一致：不在手中的 id
+# 每个目标 ok=false、reason=card_not_in_hand；preview=true 时按"假设持有该牌"计算（卡面预览）。
+func card_targets(side: String, card_id: String, preview: bool = false) -> Array:
+	return rules.card_targets(self, side, card_id, preview)
+
+
 # ---------------------------------------------------------------- 卡牌生效（供 card_rules 调用）
 
 # arg 为空：按 roster 顺序从当前在场的下一个开始找第一个存活后备；
@@ -495,7 +761,7 @@ func _send_in(side: String, unit_id: String) -> void:
 	u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
 	_prev_positions[unit_id] = u.position
 	u.velocity = Vector2.ZERO
-	u.facing = Vector2.UP if side == "player" else Vector2.DOWN
+	u.facing = _forward(side)
 	u.current_move_id = ""
 	u.heal_carry = 0.0
 	u.action_time_left = float(config.card("swap").get("enter_delay", 0.0))
@@ -515,7 +781,7 @@ func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	u.position = arena.clamp_to_bounds(arena.partner_spawn_point(side), u.radius)
 	_prev_positions[unit_id] = u.position
 	u.velocity = Vector2.ZERO
-	u.facing = Vector2.UP if side == "player" else Vector2.DOWN
+	u.facing = _forward(side)
 	u.current_move_id = ""
 	u.heal_carry = 0.0
 	u.action_time_left = float(config.card("swap").get("enter_delay", 0.0))
@@ -551,7 +817,7 @@ func return_partner(side: String, reason: String) -> void:
 
 
 func _tick_partners() -> void:
-	for side in SIDES:
+	for side in sides:
 		var p = get_partner_unit(side)
 		if p == null:
 			continue
@@ -818,7 +1084,8 @@ func _resolve_heal(u, move_id: String, mv: Dictionary) -> void:
 			tgt = get_active_unit(u.side)
 		"ally":
 			tgt = units.get(u.target_id) if u.target_id != "" else u
-	if tgt == null or not tgt.is_alive() or not tgt.is_on_field() or tgt.side != u.side:
+	# 治疗只作用于同队（2v2 可治疗队友的在场单位）
+	if tgt == null or not tgt.is_alive() or not tgt.is_on_field() or not same_team(tgt.side, u.side):
 		return
 	if tgt != u and u.position.distance_to(tgt.position) > float(mv.get("range", 0.0)) + tgt.radius + u.radius:
 		return
@@ -837,9 +1104,10 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 	if tgt == null or not tgt.is_alive() or not tgt.is_on_field():
 		return
 	var tgt_type := String(mv.get("target", "enemy"))
-	if tgt_type == "enemy" and (tgt.side == u.side or not tgt.is_targetable()):
+	# enemy 类只对敌队、self / ally 类只对同队（不会把减益施加到队友身上）
+	if tgt_type == "enemy" and (same_team(tgt.side, u.side) or not tgt.is_targetable()):
 		return
-	if tgt_type != "enemy" and tgt.side != u.side:
+	if tgt_type != "enemy" and not same_team(tgt.side, u.side):
 		return
 	if tgt != u and u.position.distance_to(tgt.position) > float(mv.get("range", 0.0)) + tgt.radius + u.radius:
 		return
@@ -906,6 +1174,9 @@ func compute_damage(attacker, target, move_id: String) -> Dictionary:
 #（绝招同时命中多个单位时先结算全部伤害，再按"倒地 → 伙伴退场 → 自动换人"顺序处理）。
 func apply_hit(attacker, target, move_id: String, defer: bool = false) -> int:
 	if is_over or target == null or not target.is_targetable():
+		return 0
+	# 同队不互伤（各调用方已只选敌队，此处兜底）
+	if attacker != null and same_team(attacker.side, target.side):
 		return 0
 	var dmg := compute_damage(attacker, target, move_id)
 	var amount: int = int(dmg["amount"])
@@ -1017,7 +1288,7 @@ func _pick_barrel_position(cfg: Dictionary) -> Vector2:
 	for attempt in BARREL_SPAWN_ATTEMPTS:
 		var p := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
 		var ok := true
-		for side in SIDES:
+		for side in sides:
 			if p.distance_to(arena.spawn_point(side)) < avoid or p.distance_to(arena.partner_spawn_point(side)) < avoid:
 				ok = false
 		for u in all_on_field_units():
@@ -1037,10 +1308,12 @@ func _pick_barrel_position(cfg: Dictionary) -> Vector2:
 # ---------------------------------------------------------------- 内部
 
 # 统一的倒地处理，同 tick 事件顺序：（伤害已发）→ 倒地 unit_fainted → 伙伴退场 partner_returned → 自动换人 unit_swapped(forced)；
-# 胜负在 step 末尾判定（battle_ended）。主战倒地时优先派出非伙伴的存活 benched，若只剩助战伙伴，则伙伴结束助战并成为主战。
+# 每一阶段内按 sides 顺序（2v2：a1、a2、b1、b2）、席位内按 roster 顺序处理，保证多席位同 tick 倒地时顺序确定。
+# 胜负在 step 末尾判定（battle_ended）。主战倒地时优先派出非伙伴的存活 benched，若只剩助战伙伴，则伙伴结束助战并成为主战；
+# 席位无存活队员时主战置 ""（2v2 中队友继续作战）。
 func _process_faints() -> void:
 	var newly: Array = []
-	for side in SIDES:
+	for side in sides:
 		for uid in teams.get(side, []):
 			var u = units[uid]
 			if u.hp <= 0 and u.is_on_field():
@@ -1059,11 +1332,11 @@ func _process_faints() -> void:
 		set_unit_state(u, "fainted", "")
 		_unit_ai.forget(u.id)
 		rules.remove_signature_cards(u.side, u.id)
-	for side in SIDES:
+	for side in sides:
 		var pid := String(partner.get(side, ""))
 		if pid != "" and units[pid].state == "fainted":
 			return_partner(side, "fainted")
-	for side in SIDES:
+	for side in sides:
 		var aid := String(active.get(side, ""))
 		if aid == "" or units[aid].state != "fainted":
 			continue
@@ -1149,7 +1422,7 @@ func _update_projectiles() -> void:
 		var best_reason := ""
 		var best_unit = null
 		var best_barrel := {}
-		for cand in get_on_field_units(other_side(String(p["side"]))):
+		for cand in enemy_on_field_units(String(p["side"])):
 			if not cand.is_targetable():
 				continue
 			if not hit_any and cand.id != String(p["target_id"]):
@@ -1274,7 +1547,7 @@ func _update_telegraphs() -> void:
 func _resolve_signature(t: Dictionary) -> void:
 	var caster = units.get(String(t["unit_id"]))
 	var hits: Array = []
-	for target in get_on_field_units(other_side(String(t["side"]))):
+	for target in enemy_on_field_units(String(t["side"])):
 		if target.is_targetable() and telegraph_depth(t, target.position, target.radius) > 0.0:
 			hits.append(target)
 	var hit_barrels: Array = []
@@ -1331,64 +1604,81 @@ func _update_velocities() -> void:
 		_prev_positions[uid] = u.position
 
 
+# 胜负按队伍判定：一队所有席位都无存活队员 → 该队负（同 tick 两队全灭 → draw）；
+# 超时按队伍所有队员 HP 比例之和比较。
 func _check_end() -> void:
 	if is_over:
 		return
-	var alive := {}
-	for side in SIDES:
-		alive[side] = side_has_alive(side)
-	if not alive["player"] and not alive["opponent"]:
+	var alive_a := team_has_alive("A")
+	var alive_b := team_has_alive("B")
+	if not alive_a and not alive_b:
 		_end("draw", "knockout")
-	elif not alive["player"]:
-		_end("opponent", "knockout")
-	elif not alive["opponent"]:
-		_end("player", "knockout")
+	elif not alive_a:
+		_end("B", "knockout")
+	elif not alive_b:
+		_end("A", "knockout")
 	elif elapsed >= config.get_float("sim", "match_time_limit", 180.0) - TIME_EPSILON:
-		var score := {}
-		for side in SIDES:
-			var total := 0.0
-			for uid in teams[side]:
-				total += units[uid].hp_ratio()
-			score[side] = total
-		var diff: float = float(score["player"]) - float(score["opponent"])
+		var diff: float = team_hp_score("A") - team_hp_score("B")
 		if absf(diff) < 0.000001:
 			_end("draw", "time_limit")
 		else:
-			_end("player" if diff > 0.0 else "opponent", "time_limit")
+			_end("A" if diff > 0.0 else "B", "time_limit")
 
 
-func _end(p_winner: String, reason: String) -> void:
+# 队伍剩余 HP 比例之和（超时判定用）。
+func team_hp_score(team: String) -> float:
+	var total := 0.0
+	for side in team_sides(team):
+		for uid in teams.get(side, []):
+			total += units[uid].hp_ratio()
+	return total
+
+
+# 获胜队伍 → winner 字段：1v1 为该队席位（player / opponent），2v2 为队伍 id；平局 "draw"。
+func _winner_label(team: String) -> String:
+	if team == "draw" or mode == "2v2":
+		return team
+	var ss := team_sides(team)
+	return String(ss[0]) if not ss.is_empty() else team
+
+
+func _end(p_winner_team: String, reason: String) -> void:
 	is_over = true
-	winner = p_winner
+	winner_team = p_winner_team
+	winner = _winner_label(p_winner_team)
 	end_reason = reason
 	for p in projectiles:
 		_end_projectile(p, p["position"], "range", "")
 	_prune_projectiles()
 	telegraphs = []
-	for side in SIDES:
+	for side in sides:
 		if String(partner.get(side, "")) != "" and units[String(partner[side])].is_alive():
 			return_partner(side, "battle_over")
 	# 场上存活单位停手
-	for side in SIDES:
+	for side in sides:
 		var u = get_active_unit(side)
 		if u != null and u.is_alive() and u.is_on_field():
 			u.current_move_id = ""
 			u.action_time_left = 0.0
 			u.velocity = Vector2.ZERO
 			set_unit_state(u, "idle", "")
-	_emit("battle_ended", {"winner": winner, "reason": reason})
+	_emit("battle_ended", {"winner": winner, "reason": reason, "winner_team": winner_team})
 
 
+# 2v2 中带 side 的事件附加 team（事件所属席位的队伍）；1v1 事件保持 v3 字段不变。
 func _emit(type: String, fields: Dictionary) -> void:
 	var ev := {"type": type, "time": elapsed, "tick": tick}
 	ev.merge(fields)
+	if mode == "2v2" and ev.has("side") and not ev.has("team"):
+		ev["team"] = team_of(String(ev["side"]))
 	_events.append(ev)
 
 
 # ---------------------------------------------------------------- 快照
 
-# 只含 JSON 基础类型与 Vector2。hand 仅含 viewer_side 的手牌（"" 时为空）。
-# 额外字段 viewer_side 供 load_snapshot 判断 hand 属于哪一方。
+# 只含 JSON 基础类型与 Vector2。hand 仅含 viewer_side 的手牌（"" 或非本局席位时为空）。
+# 额外字段 viewer_side 供 load_snapshot 判断 hand 属于哪一方；v4 增加 mode、side_order、side_teams、
+# winner_team 与 units.*.team（1v1 也带，供镜像重建席位）。
 func snapshot(viewer_side: String) -> Dictionary:
 	var us := {}
 	for uid in units:
@@ -1396,6 +1686,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 		us[uid] = {
 			"id": u.id,
 			"side": u.side,
+			"team": u.team,
 			"slot": u.slot,
 			"creature_id": u.creature_id,
 			"hp": u.hp,
@@ -1444,16 +1735,23 @@ func snapshot(viewer_side: String) -> Dictionary:
 	for b in barrels:
 		bars.append((b as Dictionary).duplicate())
 	var sides_out := {}
-	for side in SIDES:
+	for side in sides:
 		sides_out[side] = get_side_state(side)
-	var viewer := viewer_side if SIDES.has(viewer_side) else ""
+	var viewer := viewer_side if sides.has(viewer_side) else ""
+	var order: Array = []
+	for side in sides:
+		order.append(side)
 	return {
+		"mode": mode,
+		"side_order": order,
+		"side_teams": side_teams.duplicate(),
 		"tick": tick,
 		"elapsed": elapsed,
 		"terrain": terrain,
 		"terrain_time_left": terrain_time_left,
 		"is_over": is_over,
 		"winner": winner,
+		"winner_team": winner_team,
 		"end_reason": end_reason,
 		"teams": teams_out,
 		"active": active.duplicate(),
@@ -1470,7 +1768,9 @@ func snapshot(viewer_side: String) -> Dictionary:
 
 # 客户端镜像：用快照覆盖状态，不推进；丢弃本地构造时产生的事件。
 # JSON 往返后整数变成 float，这里统一转换。阶段相关属性（攻击、防御、速度、招式、绝招、伙伴技能）由配置按阶段重建。
+# 席位按快照的 mode / side_order / side_teams 重建（镜像可用 1v1 默认构造后载入 2v2 快照）；旧快照视为 1v1。
 func load_snapshot(snap: Dictionary) -> void:
+	_load_seats(snap)
 	tick = int(snap.get("tick", 0))
 	elapsed = float(snap.get("elapsed", 0.0))
 	terrain = String(snap.get("terrain", "neutral"))
@@ -1478,15 +1778,23 @@ func load_snapshot(snap: Dictionary) -> void:
 	is_over = bool(snap.get("is_over", false))
 	winner = String(snap.get("winner", ""))
 	end_reason = String(snap.get("end_reason", ""))
+	winner_team = String(snap.get("winner_team", ""))
+	if winner_team == "" and winner != "":
+		winner_team = winner if winner == "draw" or TEAM_IDS.has(winner) else team_of(winner)
 	var teams_snap: Dictionary = snap.get("teams", {}) if snap.get("teams", {}) is Dictionary else {}
-	for side in teams_snap:
+	teams = {}
+	for side in sides:
 		var roster: Array[String] = []
-		for uid in teams_snap[side]:
-			roster.append(String(uid))
-		teams[String(side)] = roster
+		var ids: Variant = teams_snap.get(side, [])
+		if ids is Array:
+			for uid in ids:
+				roster.append(String(uid))
+		teams[side] = roster
 	var active_snap: Dictionary = snap.get("active", {}) if snap.get("active", {}) is Dictionary else {}
 	var partner_snap: Dictionary = snap.get("partner", {}) if snap.get("partner", {}) is Dictionary else {}
-	for side in SIDES:
+	active = {}
+	partner = {}
+	for side in sides:
 		active[side] = String(active_snap.get(side, ""))
 		partner[side] = String(partner_snap.get(side, ""))
 	var units_snap: Dictionary = snap.get("units", {}) if snap.get("units", {}) is Dictionary else {}
@@ -1494,6 +1802,8 @@ func load_snapshot(snap: Dictionary) -> void:
 	for uid in units.keys():
 		if not units_snap.has(uid):
 			units.erase(uid)
+			_prev_positions.erase(uid)
+			_unit_ai.forget(uid)
 	for key in units_snap:
 		var uid := String(key)
 		var d: Dictionary = units_snap[key]
@@ -1504,6 +1814,7 @@ func load_snapshot(snap: Dictionary) -> void:
 			u.setup(uid, String(d.get("side", "")), int(d.get("slot", 0)), cid, config.creature(cid))
 			units[uid] = u
 		u.side = String(d.get("side", u.side))
+		u.team = String(d.get("team", team_of(u.side)))
 		u.slot = int(d.get("slot", u.slot))
 		u.apply_stage(config.creature(cid), int(d.get("evolution_stage", 1)))
 		u.max_evolution_stage = int(d.get("max_evolution_stage", u.max_evolution_stage))
@@ -1582,13 +1893,55 @@ func load_snapshot(snap: Dictionary) -> void:
 	if viewer == "" and not hand_snap.is_empty():
 		# 兼容不带 viewer_side 的快照：从实例 id（"<side>_c<n>"）推断
 		var first_id := String((hand_snap[0] as Dictionary).get("card_id", ""))
-		for side in SIDES:
+		for side in sides:
 			if first_id.begins_with(side + "_"):
 				viewer = side
+	if not sides.has(viewer):
+		viewer = ""
 	var sides_snap: Dictionary = snap.get("sides", {}) if snap.get("sides", {}) is Dictionary else {}
-	rules.load_snapshot(sides_snap, viewer, hand_snap)
+	rules.load_snapshot(self, sides_snap, viewer, hand_snap)
 	_events = []
 	_accumulator = 0.0
+
+
+# 按快照重建席位结构（mode / sides / side_teams 及各按席位字典的键）。镜像不推进，所有席位的战术 AI
+# 一律关闭（席位未变化时也关闭）；席位变化时删除旧席位在各按席位字典里的残留键。
+func _load_seats(snap: Dictionary) -> void:
+	var new_mode := String(snap.get("mode", "1v1"))
+	if not MODES.has(new_mode):
+		new_mode = "1v1"
+	var new_sides: Array[String] = []
+	var order: Variant = snap.get("side_order", [])
+	if order is Array and not (order as Array).is_empty():
+		for s in order:
+			new_sides.append(String(s))
+	else:
+		new_sides = canonical_sides(new_mode)
+	var st_snap: Dictionary = snap.get("side_teams", {}) if snap.get("side_teams", {}) is Dictionary else {}
+	var new_teams := {}
+	for s in new_sides:
+		new_teams[s] = String(st_snap.get(s, canonical_team(s)))
+	mode = new_mode
+	side_teams = new_teams
+	if new_sides != sides:
+		sides = new_sides
+		for d in [draw_rng, _tactics, _tactics_enabled, _tactics_profile, arena.flipped_sides]:
+			for s in (d as Dictionary).keys():
+				if not sides.has(String(s)):
+					(d as Dictionary).erase(s)
+		for s in sides:
+			arena.set_side_flipped(s, team_of(s) == "B")
+			if not draw_rng.has(s):
+				# 镜像不抽牌；只为保持按席位字典完整
+				var r := RandomNumberGenerator.new()
+				r.seed = derive_seed(0, "draw:" + s)
+				draw_rng[s] = r
+			if not _tactics.has(s):
+				_tactics[s] = TacticsAI.new(s)
+				_tactics_profile[s] = "default"
+		rules.ensure_sides(self)
+	for s in sides:
+		_tactics_enabled[s] = false
 
 
 static func _vec(v: Variant) -> Vector2:
