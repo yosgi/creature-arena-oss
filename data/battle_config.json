@@ -85,7 +85,8 @@
     "control_max_duration": 4.0,
     "control_immune_seconds": 3.0,
     "status_default_duration": 6.0,
-    "basic_attack_damage_mult": 1.25
+    "basic_attack_damage_mult": 1.25,
+    "melee_projectile_fallback_seconds": 3.0
   },
   "body_scale": {
     "description": "Default per-stage visual_scale / radius_mult by evolution line length; stage entries may override",
@@ -918,15 +919,18 @@
         2.2
       ],
       "range_factor": [
-        0.85,
-        1.15
+        0.7,
+        1.0
       ],
       "wander_angle_deg": 55,
       "strafe_weight": 0.8,
-      "retreat_when_closer_than": 0.55,
+      "retreat_when_closer_than": 0.4,
       "chase_low_hp_weight": 0.2,
       "guard_ally_weight": 0.0,
-      "barrel_interest": 0.6
+      "barrel_interest": 0.6,
+      "pressure_chance": 0.25,
+      "pressure_chance_with_melee": 0.45,
+      "pressure_seconds": 4.0
     },
     "melee": {
       "decision_interval": [
@@ -934,8 +938,8 @@
         2.0
       ],
       "range_factor": [
-        0.2,
-        0.4
+        0.15,
+        0.3
       ],
       "wander_angle_deg": 40,
       "strafe_weight": 0.4,
@@ -950,8 +954,8 @@
         2.3
       ],
       "range_factor": [
-        0.25,
-        0.5
+        0.18,
+        0.32
       ],
       "wander_angle_deg": 30,
       "strafe_weight": 0.2,
@@ -966,8 +970,8 @@
         2.3
       ],
       "range_factor": [
-        1.0,
-        1.3
+        0.85,
+        1.2
       ],
       "wander_angle_deg": 60,
       "strafe_weight": 0.6,
