@@ -1,0 +1,34 @@
+{
+  "family_id": "tentacool",
+  "role": "defender",
+  "batch": "c",
+  "forms": {
+    "tentacool": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "tentacruel": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

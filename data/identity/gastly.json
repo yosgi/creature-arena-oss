@@ -1,0 +1,49 @@
+{
+  "family_id": "gastly",
+  "role": "speedster",
+  "batch": "d",
+  "forms": {
+    "gastly": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/gengar/",
+      "stance": "skirmisher",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "haunter": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/gengar/",
+      "stance": "flanker",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "gengar": {
+      "stage": 3,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/gengar/",
+      "stance": "flanker",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

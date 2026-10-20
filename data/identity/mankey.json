@@ -1,0 +1,34 @@
+{
+  "family_id": "mankey",
+  "role": "all_rounder",
+  "batch": "c",
+  "forms": {
+    "mankey": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "primeape": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

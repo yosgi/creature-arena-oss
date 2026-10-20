@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "doc": "五定位基线（role_profiles，进化线固定）与战斗姿态（stances，形态属性）。move_style 选择共享移动层的旧画像（battle_config.json 的 move_styles 段）。数值为初始设计边界，由平衡测试校准。",
+  "roles": ["attacker", "speedster", "all_rounder", "defender", "supporter"],
+  "role_profiles": {
+    "attacker": {"tactic": "attacker", "aggression": 0.45, "flank_bias": 0.1, "strafe_bias": 0.6, "retreat_hp_ratio": 0.35, "chase_seconds": 1.0, "guard_bias": 0.0, "kite_bias": 0.7, "commit_seconds": 0.0},
+    "speedster": {"tactic": "speedster", "aggression": 0.7, "flank_bias": 0.8, "strafe_bias": 0.3, "retreat_hp_ratio": 0.4, "chase_seconds": 1.6, "guard_bias": 0.0, "kite_bias": 0.2, "commit_seconds": 2.2},
+    "all_rounder": {"tactic": "all_rounder", "aggression": 0.65, "flank_bias": 0.2, "strafe_bias": 0.3, "retreat_hp_ratio": 0.3, "chase_seconds": 2.5, "guard_bias": 0.1, "kite_bias": 0.1, "commit_seconds": 3.0},
+    "defender": {"tactic": "defender", "aggression": 0.4, "flank_bias": 0.0, "strafe_bias": 0.15, "retreat_hp_ratio": 0.0, "chase_seconds": 1.2, "guard_bias": 0.85, "kite_bias": 0.0, "commit_seconds": 0.0},
+    "supporter": {"tactic": "supporter", "aggression": 0.3, "flank_bias": 0.0, "strafe_bias": 0.5, "retreat_hp_ratio": 0.45, "chase_seconds": 0.8, "guard_bias": 0.3, "kite_bias": 0.6, "commit_seconds": 0.0}
+  },
+  "stances": {
+    "artillery": {"move_style": "ranged"},
+    "mobile_poke": {"move_style": "ranged"},
+    "skirmisher": {"move_style": "ranged"},
+    "flanker": {"move_style": "melee"},
+    "charger": {"move_style": "melee"},
+    "bruiser": {"move_style": "melee"},
+    "grappler": {"move_style": "melee"},
+    "guardian": {"move_style": "tank"},
+    "bulwark": {"move_style": "tank"},
+    "zone_holder": {"move_style": "tank"},
+    "healer": {"move_style": "support"},
+    "controller": {"move_style": "support"},
+    "close_controller": {"move_style": "melee"}
+  }
+}

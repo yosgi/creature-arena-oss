@@ -1,0 +1,34 @@
+{
+  "family_id": "magnemite",
+  "role": "attacker",
+  "batch": "d",
+  "forms": {
+    "magnemite": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "magneton": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "artillery",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

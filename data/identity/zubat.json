@@ -1,0 +1,34 @@
+{
+  "family_id": "zubat",
+  "role": "speedster",
+  "batch": "b",
+  "forms": {
+    "zubat": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "golbat": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

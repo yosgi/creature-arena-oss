@@ -1,0 +1,49 @@
+{
+  "family_id": "charmander",
+  "role": "all_rounder",
+  "batch": "a",
+  "forms": {
+    "charmander": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/charizard/",
+      "stance": "bruiser",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "charmeleon": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/charizard/",
+      "stance": "bruiser",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "charizard": {
+      "stage": 3,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/charizard/",
+      "stance": "bruiser",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

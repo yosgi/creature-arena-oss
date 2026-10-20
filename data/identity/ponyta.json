@@ -1,0 +1,36 @@
+{
+  "family_id": "ponyta",
+  "role": "speedster",
+  "batch": "c",
+  "forms": {
+    "ponyta": {
+      "stage": 1,
+      "role_source": "project",
+      "source_note": "UNITE 只收录伽勒尔烈焰马；关都小火马线为项目定义",
+      "stance": "charger",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "rapidash": {
+      "stage": 2,
+      "role_source": "project",
+      "source_note": "UNITE 只收录伽勒尔烈焰马；关都小火马线为项目定义",
+      "stance": "charger",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

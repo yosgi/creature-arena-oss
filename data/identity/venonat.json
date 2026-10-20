@@ -1,0 +1,34 @@
+{
+  "family_id": "venonat",
+  "role": "supporter",
+  "batch": "b",
+  "forms": {
+    "venonat": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "venomoth": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

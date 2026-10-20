@@ -1,0 +1,46 @@
+{
+  "family_id": "oddish",
+  "role": "supporter",
+  "batch": "b",
+  "forms": {
+    "oddish": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "gloom": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "vileplume": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

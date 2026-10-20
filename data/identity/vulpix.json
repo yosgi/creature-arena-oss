@@ -1,0 +1,36 @@
+{
+  "family_id": "vulpix",
+  "role": "attacker",
+  "batch": "b",
+  "forms": {
+    "vulpix": {
+      "stage": 1,
+      "role_source": "project",
+      "source_note": "UNITE 只收录阿罗拉九尾；关都六尾线为项目定义",
+      "stance": "mobile_poke",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "ninetales": {
+      "stage": 2,
+      "role_source": "project",
+      "source_note": "UNITE 只收录阿罗拉九尾；关都六尾线为项目定义",
+      "stance": "artillery",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

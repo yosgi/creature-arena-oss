@@ -1,0 +1,22 @@
+{
+  "family_id": "voltorb",
+  "role": "speedster",
+  "batch": "d",
+  "forms": {
+    "voltorb": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

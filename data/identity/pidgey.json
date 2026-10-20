@@ -1,0 +1,46 @@
+{
+  "family_id": "pidgey",
+  "role": "speedster",
+  "batch": "a",
+  "forms": {
+    "pidgey": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "pidgeotto": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "pidgeot": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

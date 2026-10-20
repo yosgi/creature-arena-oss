@@ -1,0 +1,34 @@
+{
+  "family_id": "drowzee",
+  "role": "supporter",
+  "batch": "d",
+  "forms": {
+    "drowzee": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "hypno": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

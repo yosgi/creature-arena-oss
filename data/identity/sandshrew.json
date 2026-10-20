@@ -1,0 +1,34 @@
+{
+  "family_id": "sandshrew",
+  "role": "defender",
+  "batch": "a",
+  "forms": {
+    "sandshrew": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "sandslash": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

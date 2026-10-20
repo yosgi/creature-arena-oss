@@ -1,0 +1,36 @@
+{
+  "family_id": "slowpoke",
+  "role": "defender",
+  "batch": "c",
+  "forms": {
+    "slowpoke": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/slowbro/",
+      "stance": "bulwark",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "slowbro": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/slowbro/",
+      "stance": "guardian",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -1,0 +1,49 @@
+{
+  "family_id": "squirtle",
+  "role": "defender",
+  "batch": "a",
+  "forms": {
+    "squirtle": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/blastoise/",
+      "stance": "bulwark",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "wartortle": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/blastoise/",
+      "stance": "guardian",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "blastoise": {
+      "stage": 3,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/blastoise/",
+      "stance": "guardian",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

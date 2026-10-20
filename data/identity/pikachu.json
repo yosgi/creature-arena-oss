@@ -1,0 +1,37 @@
+{
+  "family_id": "pikachu",
+  "role": "attacker",
+  "batch": "a",
+  "forms": {
+    "pikachu": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/pikachu/",
+      "stance": "mobile_poke",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "raichu": {
+      "stage": 2,
+      "role_source": "unite_extended",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/pikachu/",
+      "source_note": "UNITE 只收录皮卡丘与阿罗拉雷丘；关都雷丘沿用皮卡丘定位，属项目延伸",
+      "stance": "mobile_poke",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

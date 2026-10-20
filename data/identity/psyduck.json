@@ -1,0 +1,37 @@
+{
+  "family_id": "psyduck",
+  "role": "supporter",
+  "batch": "c",
+  "forms": {
+    "psyduck": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/psyduck/",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "golduck": {
+      "stage": 2,
+      "role_source": "unite_extended",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/psyduck/",
+      "source_note": "UNITE 可达鸭页面未列哥达鸭；沿用 Supporter 属项目延伸",
+      "stance": "controller",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -1,0 +1,49 @@
+{
+  "family_id": "machop",
+  "role": "all_rounder",
+  "batch": "c",
+  "forms": {
+    "machop": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/machamp/",
+      "stance": "grappler",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "machoke": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/machamp/",
+      "stance": "grappler",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "machamp": {
+      "stage": 3,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/machamp/",
+      "stance": "grappler",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -1,0 +1,34 @@
+{
+  "family_id": "spearow",
+  "role": "speedster",
+  "batch": "a",
+  "forms": {
+    "spearow": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "fearow": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "charger",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -1,0 +1,22 @@
+{
+  "family_id": "onix",
+  "role": "defender",
+  "batch": "d",
+  "forms": {
+    "onix": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "",
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
