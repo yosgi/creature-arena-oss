@@ -1,7 +1,8 @@
 extends SceneTree
 
 # 单人存档（scripts/progress/save_store.gd）全部分支的 headless 测试：
-# 新档、写入顺序、v0→v1 迁移、主存档损坏回退备份、双坏、写失败 / 配额 / 静默丢写、读回校验失败、备份失败、
+# 新档（schema v3）、写入顺序、v0→v1→v2→v3 / v2→v3 迁移、v3 字段清理（待计品质分 / 进行中对局 / 已发奖源）、
+# 多标签合并中单人序号单调（永不重开已结算序号）、主存档损坏回退备份、双坏、写失败 / 配额 / 静默丢写、读回校验失败、备份失败、
 # 存储不可用、更新版本只读、多标签冲突合并 / 替换、导出导入（成功 / 篡改 checksum / 版本不符 / 格式错误）、
 # 令牌与恢复票据不入档、未知 id 清理、已结算列表截断。全程零 error / warning。
 # 运行：godot --headless --path . -s res://tests/test_progress_save.gd
@@ -10,6 +11,7 @@ const SaveStore := preload("res://scripts/progress/save_store.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const EggRules := preload("res://scripts/progress/egg_rules.gd")
 
 
 class CaptureLogger extends Logger:
@@ -100,6 +102,10 @@ func _initialize() -> void:
 	_test_round3_x8()
 	_test_round3_writer_defense()
 	_test_round3_gate()
+	_test_v3_migration()
+	_test_v3_sanitize()
+	_test_v3_merge()
+	_test_v3_export_import()
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
 	if failures.is_empty():
 		print("PASS test_progress_save: %d checks" % checks)
@@ -167,9 +173,9 @@ func _test_new_save_and_write_order() -> void:
 	for k in SaveStore.DOC_KEYS:
 		want.append(k)
 	want.sort()
-	_check(keys == want and keys.has("eggs") and keys.has("claimed_egg_sources") and keys.has("time_floor_utc"), "save has exactly the v2 contract keys + lineage / write_id / unannounced_rewards (%s)" % [keys])
+	_check(keys == want and keys.has("eggs") and keys.has("claimed_egg_sources") and keys.has("time_floor_utc"), "save has exactly the v3 contract keys + internal fields (%s)" % [keys])
 	_check(SaveStore.is_hex(str((parsed as Dictionary)["write_id"]), 32) and SaveStore.is_hex(str((parsed as Dictionary)["lineage"]), 32), "write_id and lineage are 128-bit hex")
-	_check(str((parsed as Dictionary)["format"]) == "creature-arena-save" and main_text.contains("\"schema_version\":2"), "format / schema_version written as integers")
+	_check(str((parsed as Dictionary)["format"]) == "creature-arena-save" and main_text.contains("\"schema_version\":3") and main_text.contains("\"active_run\":null") and main_text.contains("\"pending_win_quality\":[]"), "format / schema_version written as integers")
 	_check(not mem.data.has(SaveStore.PROBE_KEY), "storage probe key cleaned up")
 	# 写入顺序：读主（revision / write_id）→ 写主 → 读回主 → 读备份（并发检测）→ 写备份 → 读回备份
 	mem.ops.clear()
@@ -199,14 +205,14 @@ func _test_v0_migration() -> void:
 	_check(not (store.data["unlocked"] as Array).has("vulpix"), "legacy preview pick is not a permanent unlock")
 	var s: Dictionary = store.data["settings"]
 	_check(str(s["language"]) == "zh_CN" and is_equal_approx(float(s["sfx_volume"]), 0.3) and bool(s["muted"]), "legacy settings merged into save (%s)" % [s])
-	_check(int(store.data["schema_version"]) == 2 and mem.data.has(SaveStore.MAIN_KEY), "migrated save persisted as v2")
+	_check(int(store.data["schema_version"]) == 3 and mem.data.has(SaveStore.MAIN_KEY), "migrated save persisted as v3")
 	# 第二次加载：已有 v1 主存档，不再迁移
 	var again = _store(mem)
 	var r2: Dictionary = again.load_save()
 	_check(not (r2["notices"] as Array).has("migrated_legacy") and again.data["team"] == store.data["team"], "v1 save takes precedence over legacy keys")
 	# 迁移链直接调用
 	var mig: Dictionary = SaveStore.migrate({"schema_version": 0, "team": ["charmander"]}, {"content": content, "player_id": "%032x" % 7, "now": "2026-10-20T00:00:00Z"})
-	_check(bool(mig["ok"]) and int(mig["from_version"]) == 0 and SaveStore.validate(mig["doc"]) == "" and not bool((mig["doc"] as Dictionary)["legacy_v1"]), "migrate v0 -> v1 -> valid v2 doc (no v1 rule-change tip)")
+	_check(bool(mig["ok"]) and int(mig["from_version"]) == 0 and SaveStore.validate(mig["doc"]) == "" and not bool((mig["doc"] as Dictionary)["legacy_v1"]) and not bool((mig["doc"] as Dictionary)["legacy_v2"]), "migrate v0 -> v1 -> v2 -> valid v3 doc (no v1 rule-change tip)")
 	var bad: Dictionary = SaveStore.migrate({"schema_version": "x"}, {"content": content})
 	_check(not bool(bad["ok"]), "migrate rejects bad schema_version")
 	# 存储里的 v0 文档（无 format）也走迁移
@@ -344,7 +350,7 @@ func _test_storage_unavailable() -> void:
 
 func _test_newer_version_read_only() -> void:
 	var mem = Backends.MemoryBackend.new()
-	var future := JSON.stringify({"format": "creature-arena-save", "schema_version": 3, "player_id": "%032x" % 99, "revision": 9})
+	var future := JSON.stringify({"format": "creature-arena-save", "schema_version": 4, "player_id": "%032x" % 99, "revision": 9})
 	mem.data[SaveStore.MAIN_KEY] = future
 	var store = _store(mem)
 	var res: Dictionary = store.load_save()
@@ -437,7 +443,7 @@ func _test_export_import() -> void:
 	var env: Variant = _parse(str(ex["text"]))
 	_check(env is Dictionary, "export is JSON")
 	var e: Dictionary = env if env is Dictionary else {}
-	_check(str(e.get("format", "")) == "creature-arena-save-export" and int(e.get("schema_version", 0)) == 2 and str(e.get("exported_at", "")).ends_with("Z"), "export envelope fields")
+	_check(str(e.get("format", "")) == "creature-arena-save-export" and int(e.get("schema_version", 0)) == 3 and str(e.get("exported_at", "")).ends_with("Z"), "export envelope fields")
 	_check(str(e.get("checksum", "")) == SaveStore.sha256_hex(str(e.get("payload", ""))) and str(e["checksum"]).length() == 64, "checksum = SHA-256(payload)")
 	# 导入到另一台"设备"
 	var mem = Backends.MemoryBackend.new()
@@ -465,10 +471,10 @@ func _test_export_import() -> void:
 	bad_sum["checksum"] = "0".repeat(64)
 	_check(str(dst.preview_import(JSON.stringify(bad_sum))["error"]) == "checksum_mismatch", "wrong checksum -> checksum_mismatch")
 	var newer: Dictionary = e.duplicate()
-	newer["schema_version"] = 3
+	newer["schema_version"] = 4
 	_check(str(dst.preview_import(JSON.stringify(newer))["error"]) == "version_too_new", "newer export version rejected")
 	var mismatch: Dictionary = e.duplicate()
-	var p2: String = payload.replace("\"schema_version\":2", "\"schema_version\":3")
+	var p2: String = payload.replace("\"schema_version\":3", "\"schema_version\":4")
 	mismatch["payload"] = p2
 	mismatch["checksum"] = SaveStore.sha256_hex(p2)
 	_check(str(dst.preview_import(JSON.stringify(mismatch))["error"]) in ["bad_version", "version_too_new"], "payload / envelope version mismatch rejected")
@@ -482,7 +488,7 @@ func _test_export_import() -> void:
 	_check(str(dst.preview_import("   ")["error"]) == "empty", "empty input rejected")
 	_check(str(dst.preview_import(text.substr(0, text.length() / 2))["error"]) == "bad_json", "truncated export rejected")
 	var broken_payload: Dictionary = e.duplicate()
-	broken_payload["payload"] = "{\"format\":\"creature-arena-save\",\"schema_version\":2}"
+	broken_payload["payload"] = "{\"format\":\"creature-arena-save\",\"schema_version\":3}"
 	broken_payload["checksum"] = SaveStore.sha256_hex(str(broken_payload["payload"]))
 	_check(str(dst.preview_import(JSON.stringify(broken_payload))["error"]) == "bad_payload", "structurally invalid payload rejected")
 	_check(dst.data["unlocked"] == src.data["unlocked"] and dst.pending_import.is_empty(), "failed previews leave progress and pending import untouched")
@@ -507,7 +513,7 @@ func _test_tokens_never_saved() -> void:
 	_check(not ex.contains("SECRET") and not ex.contains("token") and not ex.contains("ticket"), "export contains no token / ticket")
 	# 导入文件里夹带的令牌字段被丢弃
 	var payload := SaveStore.serialize(store.data).replace("\"format\":", "\"resume_ticket\":\"RESUMESECRET0123456789abcdef\",\"format\":")
-	var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": 2, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
+	var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": SaveStore.SCHEMA_VERSION, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
 	var pv: Dictionary = store.preview_import(JSON.stringify(env))
 	_check(bool(pv["ok"]) and bool(store.confirm_import()["ok"]), "import with extra token field accepted (field dropped)")
 	_check(not str(mem.data[SaveStore.MAIN_KEY]).contains("SECRET"), "imported token field never written")
@@ -526,13 +532,13 @@ func _test_sanitize() -> void:
 		ids.append("b%02d" % i)
 	doc["settled_battles"] = ids
 	var mig: Dictionary = SaveStore.migrate(doc, {"content": content, "player_id": "%032x" % 9, "now": "2026-10-20T00:00:00Z"})
-	_check(bool(mig["ok"]) and SaveStore.validate(mig["doc"]) == "", "sample v1 doc migrates to a valid v2 doc")
+	_check(bool(mig["ok"]) and SaveStore.validate(mig["doc"]) == "", "sample v1 doc migrates to a valid v3 doc")
 	doc = mig["doc"]
 	var s: Dictionary = SaveStore.sanitize(doc, content)
 	_check(not (s["unlocked"] as Array).has("missingno") and (s["unlocked"] as Array).count("caterpie") == 1, "unknown family dropped, duplicates removed")
 	_check(not (s["unlocked"] as Array).has("rattata") and (s["claimed_egg_sources"] as Array).is_empty() and int(s["egg_marks"]) == 0, "v5: old claimed stage rewards neither unlock families nor grant egg marks")
 	_check(s["seen"] == ["metapod"], "unknown forms dropped (%s)" % [s["seen"]])
-	_check((s["stage_clears"] as Dictionary).keys() == ["stage_02"] and s["claimed_rewards"] == ["stage:stage_02:first_clear"], "removed stage ids dropped")
+	_check((s["stage_clears"] as Dictionary).has("stage_02") and (s["stage_clears"] as Dictionary).has("removed_stage") and s["claimed_rewards"] == ["stage:stage_02:first_clear", "stage:removed_stage:first_clear"], "v6: old stage clears / claimed rewards kept as history, malformed entries dropped (%s)" % [s["claimed_rewards"]])
 	_check(s["team"] == ["caterpie", "bulbasaur", "charmander"], "team keeps unlocked members, fills from starters (%s)" % [s["team"]])
 	_check((s["settled_battles"] as Array).size() == 64 and str((s["settled_battles"] as Array)[0]) == "b16", "settled battles keep the latest 64")
 	var st: Dictionary = s["settings"]
@@ -723,7 +729,7 @@ func _test_review_n2_lineage() -> void:
 func _test_review_n4_n11_n5_n6() -> void:
 	# N4：更新版本只读时不导出
 	var mem = HookBackend.new()
-	mem.data[SaveStore.MAIN_KEY] = JSON.stringify({"format": "creature-arena-save", "schema_version": 3, "player_id": "ab".repeat(16), "revision": 9})
+	mem.data[SaveStore.MAIN_KEY] = JSON.stringify({"format": "creature-arena-save", "schema_version": 4, "player_id": "ab".repeat(16), "revision": 9})
 	var n = _store(mem)
 	n.load_save()
 	var ex: Dictionary = n.export_text()
@@ -843,7 +849,7 @@ func _test_final_b6_deep_nesting() -> void:
 		st2.load_save()
 		_check((st2.data["unlocked"] as Array).has("weedle"), "B-6: depth %d inside a known field -> falls back to backup" % depth)
 		var payload := text2
-		var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": 2, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
+		var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": SaveStore.SCHEMA_VERSION, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
 		# X-8：已知数组字段里的超深元素只是被丢弃，导入照常（不会判整档损坏，也不会触发引擎错误）
 		var pv: Dictionary = st2.preview_import(JSON.stringify(env))
 		# 超过 JSON 解析器自身的嵌套上限（约 1024 层）时整段文本无法解析 → bad_payload；两种结果都不产生引擎错误
@@ -1054,3 +1060,217 @@ func _test_round3_gate() -> void:
 		if str(op[0]) == "write":
 			wrote = true
 	_check(not wrote and (ro.data["unlocked"] as Array).has("caterpie") and not bool(lr["ok"]), "gate: read-only load reads but never writes")
+
+
+# ---------------------------------------------------------------- 存档 v3（随机 AI 挑战）
+
+func _v2_doc() -> Dictionary:
+	return {
+		"format": "creature-arena-save", "schema_version": 2, "player_id": "12".repeat(16), "lineage": "34".repeat(16), "write_id": "56".repeat(16),
+		"revision": 11, "updated_at": "2026-10-19T08:00:00Z",
+		"unlocked": ["bulbasaur", "charmander", "squirtle", "caterpie"], "seen": ["caterpie", "onix"],
+		"stage_clears": {"stage_01": {"first_clear_at": "2026-10-18T01:00:00Z"}, "stage_02": {"first_clear_at": "2026-10-18T02:00:00Z"}},
+		"claimed_rewards": ["stage:stage_01:first_clear"], "settled_battles": ["b1"],
+		"unannounced_rewards": ["stage:stage_02:first_clear"], "team": ["caterpie", "charmander", "squirtle"], "settings": {"language": "zh_CN"},
+		"egg_marks": 2, "egg_awards_count": 1, "rare_drought": 1,
+		"eggs": [{"egg_id": "a".repeat(32), "seq": 0, "source_reward_id": "stage:stage_03:first_clear", "tier": "uncommon", "family_id": "pikachu", "commemorative": false,
+			"duration_sec": 7200, "awarded_at_utc": "2026-10-18T03:00:00Z", "started_at_utc": "2026-10-19T07:00:00Z", "ready_at_utc": "2026-10-19T09:00:00Z", "hatched_at_utc": null}],
+		"claimed_egg_sources": ["stage:stage_01:first_clear", "stage:stage_02:first_clear", "stage:stage_03:first_clear", "daily:2026-10-18:0", "daily:2026-10-18:1"],
+		"incubator_egg_id": "a".repeat(32), "time_floor_utc": "2026-10-19T08:00:00Z", "time_anomalies": [],
+		"pending_coop_results": [{"claim_token": "k".repeat(64), "room_id": "r1", "stage_id": "stage_04", "battle_id": "", "seat": "s0", "created_at_utc": "2026-10-19T07:30:00Z", "settled": false}],
+		"tips_shown": ["egg_rules"], "legacy_v1": true,
+	}
+
+
+func _test_v3_migration() -> void:
+	var mem = Backends.MemoryBackend.new()
+	var v2 := JSON.stringify(_v2_doc())
+	mem.data[SaveStore.MAIN_KEY] = v2
+	mem.data[SaveStore.BACKUP_KEY] = v2
+	var store = _store(mem)
+	var res: Dictionary = store.load_save()
+	var d: Dictionary = store.data
+	_check(bool(res["ok"]) and int(d["schema_version"]) == 3 and str(_parse(str(mem.data[SaveStore.MAIN_KEY])).get("schema_version", "")) in ["3", "3.0"], "v3: v2 save migrated and rewritten as v3")
+	_check(int(d["egg_marks"]) == 2 and d["pending_win_quality"] == [0, 0], "v3: marks kept, one 0 quality per existing mark (%s)" % [d["pending_win_quality"]])
+	var egg: Dictionary = (d["eggs"] as Array)[0]
+	_check((d["eggs"] as Array).size() == 1 and str(egg["family_id"]) == "pikachu" and str(egg["started_at_utc"]) == "2026-10-19T07:00:00Z" and str(egg["ready_at_utc"]) == "2026-10-19T09:00:00Z" and str(d["incubator_egg_id"]) == "a".repeat(32), "v3: eggs, timers and incubator kept")
+	_check(int(d["egg_awards_count"]) == 1 and int(d["rare_drought"]) == 1 and d["team"] == ["caterpie", "charmander", "squirtle"] and (d["seen"] as Array).has("onix") and (d["unlocked"] as Array).has("caterpie"), "v3: award count, pity, team, seen, unlocks kept")
+	_check((d["stage_clears"] as Dictionary).size() == 2 and (d["claimed_egg_sources"] as Array).size() == 5 and d["claimed_rewards"] == ["stage:stage_01:first_clear"] and d["settled_battles"] == ["b1"], "v3: old clears / sources / settled ids kept as history")
+	_check((d["unannounced_rewards"] as Array).is_empty() and (d["rewarded_run_ids"] as Array).is_empty(), "v3: old unannounced stage rewards dropped, no new reward sources")
+	_check(int(d["pve_run_seq"]) == 0 and int(d["pve_settled_seq"]) == 0 and d["active_run"] == null and (d["last_template"] as Dictionary).is_empty(), "v3: pve counters zero, no active run")
+	_check(bool(d["legacy_v2"]) and bool(d["legacy_v1"]) and d["tips_shown"] == ["egg_rules"], "v3: legacy_v2 flag set for the pve_intro tip")
+	_check((d["pending_coop_results"] as Array).size() == 1 and str(((d["pending_coop_results"] as Array)[0] as Dictionary)["stage_id"]) == "stage_04" and str(((d["pending_coop_results"] as Array)[0] as Dictionary)["difficulty"]) == "", "v3: old coop claim kept (stage id as history, no difficulty)")
+	# v1 → v2 → v3
+	var v1 := {"format": "creature-arena-save", "schema_version": 1, "player_id": "77".repeat(16), "revision": 2, "updated_at": "2026-10-01T00:00:00Z",
+		"unlocked": ["pikachu"], "seen": [], "stage_clears": {"stage_01": {"first_clear_at": "2026-10-01T00:00:00Z"}}, "claimed_rewards": [], "settled_battles": [], "team": ["pikachu"], "settings": {}}
+	var mig: Dictionary = SaveStore.migrate(v1, {"content": content, "player_id": "%032x" % 3, "now": "2026-10-20T00:00:00Z"})
+	_check(bool(mig["ok"]) and int(mig["from_version"]) == 1 and SaveStore.validate(mig["doc"]) == "", "v3: v1 doc migrates through v2 to a valid v3 doc")
+	var m: Dictionary = SaveStore.sanitize(mig["doc"], content)
+	_check(bool(m["legacy_v1"]) and bool(m["legacy_v2"]) and int(m["egg_marks"]) == 0 and m["pending_win_quality"] == [] and (m["unlocked"] as Array).has("pikachu") and (m["stage_clears"] as Dictionary).has("stage_01"), "v3: v1 doc keeps unlocks and clears, no marks, both rule tips flagged")
+	# 迁移不重复执行：已是 v3 的存档再次加载不改变内容
+	var again = _store(mem)
+	again.load_save()
+	_check(again.data == store.data, "v3: reloading a migrated save is stable")
+	# 不认识的更新版本（v4）只读
+	var mem4 = Backends.MemoryBackend.new()
+	var v4 := _v2_doc()
+	v4["schema_version"] = 4
+	mem4.data[SaveStore.MAIN_KEY] = JSON.stringify(v4)
+	var st4 = _store(mem4)
+	_check((st4.load_save()["notices"] as Array).has("newer_version") and not st4.writable, "v3: v4 save is read-only")
+
+
+func _v3_base() -> Dictionary:
+	var mem = Backends.MemoryBackend.new()
+	var store = _store(mem)
+	store.load_save()
+	return store.data.duplicate(true)
+
+
+func _test_v3_sanitize() -> void:
+	var base := _v3_base()
+	var d := base.duplicate(true)
+	d["egg_marks"] = 2
+	d["pending_win_quality"] = [2, 1, 2, 7, "x"]
+	var s: Dictionary = SaveStore.sanitize(d, content)
+	_check(s["pending_win_quality"] == [2, 2], "sanitize: pending quality trimmed to the latest egg_marks entries and clamped (%s)" % [s["pending_win_quality"]])
+	d["pending_win_quality"] = [2]
+	s = SaveStore.sanitize(d, content)
+	_check(s["pending_win_quality"] == [0, 2], "sanitize: missing pending quality padded with 0 in front (%s)" % [s["pending_win_quality"]])
+	d["egg_marks"] = 0
+	d["pending_win_quality"] = [1, 1]
+	_check((SaveStore.sanitize(d, content)["pending_win_quality"] as Array).is_empty(), "sanitize: no pending quality without marks")
+	# 进行中对局
+	var run := {"run_id": "b".repeat(32), "seq": 5, "difficulty": "hard", "seed": "9223372036854775807", "template_id": "cave_trio", "started_at_utc": "2026-10-20T00:00:00Z"}
+	var r := base.duplicate(true)
+	r["active_run"] = run.duplicate()
+	r["pve_run_seq"] = 2
+	r["pve_settled_seq"] = 4
+	s = SaveStore.sanitize(r, content)
+	_check(s["active_run"] is Dictionary and str((s["active_run"] as Dictionary)["seed"]) == "9223372036854775807" and int(s["pve_run_seq"]) == 5, "sanitize: valid active run kept, issued seq raised to cover it (%s)" % [s["active_run"]])
+	r["pve_settled_seq"] = 5
+	s = SaveStore.sanitize(r, content)
+	_check(s["active_run"] == null and int(s["pve_run_seq"]) == 5, "sanitize: active run with seq <= settled seq is never reopened")
+	r["pve_settled_seq"] = 0
+	for bad in [{"run_id": "zz"}, {"seq": 0}, {"difficulty": "insane"}, {"seq": -3}]:
+		var br: Dictionary = run.duplicate()
+		br.merge(bad, true)
+		r["active_run"] = br
+		_check(SaveStore.sanitize(r, content)["active_run"] == null, "sanitize: invalid active run dropped (%s)" % [bad])
+	var odd: Dictionary = run.duplicate()
+	odd["seed"] = "-5"
+	odd["template_id"] = "bad id!"
+	odd["started_at_utc"] = "yesterday"
+	r["active_run"] = odd
+	var oa: Variant = SaveStore.sanitize(r, content)["active_run"]
+	_check(oa is Dictionary and str((oa as Dictionary)["seed"]) == "" and str((oa as Dictionary)["template_id"]) == "" and str((oa as Dictionary)["started_at_utc"]) == SaveStore.UNKNOWN_TIME, "sanitize: bad seed / template / time fields blanked, run kept (%s)" % [oa])
+	# 已发奖源：只保留 pve / coop 源、去重、最近 256 个；难度只为列表内的源保留
+	var w := base.duplicate(true)
+	var ids: Array = []
+	var diffs := {}
+	for i in 300:
+		var src := "pve:%032x" % (i + 1)
+		ids.append(src)
+		diffs[src] = "normal"
+	ids.append_array(["stage:stage_01:first_clear", "pve:nothex", "coop:room-1-b1", "coop:room-1-b1"])
+	diffs["coop:room-1-b1"] = "insane"
+	w["rewarded_run_ids"] = ids
+	w["rewarded_difficulty"] = diffs
+	s = SaveStore.sanitize(w, content)
+	var kept: Array = s["rewarded_run_ids"]
+	_check(kept.size() == 256 and str(kept[kept.size() - 1]) == "coop:room-1-b1" and not kept.has("pve:%032x" % 1) and not kept.has("stage:stage_01:first_clear"), "sanitize: rewarded sources capped to the latest 256 valid pve / coop ids")
+	_check((s["rewarded_difficulty"] as Dictionary).size() == 256 and str((s["rewarded_difficulty"] as Dictionary)["coop:room-1-b1"]) == "" and str((s["rewarded_difficulty"] as Dictionary)[str(kept[0])]) == "normal", "sanitize: difficulties only for listed sources, invalid -> ''")
+	# 统计与模板
+	var t := base.duplicate(true)
+	t["pve_stats"] = {"easy": {"wins": 3, "losses": -1, "abandons": "x"}, "weird": {"wins": 9}}
+	t["last_template"] = {"easy": "forest_swarm", "hard": "bad id!", "nightmare": "x"}
+	s = SaveStore.sanitize(t, content)
+	_check((s["pve_stats"] as Dictionary).keys() == ["easy", "normal", "hard"] and s["pve_stats"]["easy"] == {"wins": 3, "losses": 0, "abandons": 0}, "sanitize: stats per difficulty, bad numbers -> 0 (%s)" % [s["pve_stats"]])
+	_check(s["last_template"] == {"easy": "forest_swarm"}, "sanitize: last template only for known difficulties and safe ids")
+	# 结构类型错误 → 判损坏（回退备份）
+	for key in ["pending_win_quality", "rewarded_run_ids", "pve_run_seq", "last_template", "pve_stats", "active_run"]:
+		var bad_doc := base.duplicate(true)
+		bad_doc[key] = "oops"
+		_check(SaveStore.validate(bad_doc) != "", "validate: %s with the wrong type fails" % key)
+
+
+func _test_v3_merge() -> void:
+	var base := _v3_base()
+	var run5 := {"run_id": "c".repeat(32), "seq": 5, "difficulty": "easy", "seed": "1", "template_id": "t5", "started_at_utc": "2026-10-20T00:00:00Z"}
+	var run6 := {"run_id": "d".repeat(32), "seq": 6, "difficulty": "hard", "seed": "2", "template_id": "t6", "started_at_utc": "2026-10-20T00:00:00Z"}
+	# stored 已结算 5，mine 还停在进行中的 5：合并不能重开
+	var stored := base.duplicate(true)
+	stored["pve_run_seq"] = 5
+	stored["pve_settled_seq"] = 5
+	stored["active_run"] = null
+	var mine := base.duplicate(true)
+	mine["pve_run_seq"] = 5
+	mine["pve_settled_seq"] = 4
+	mine["active_run"] = run5.duplicate()
+	var m: Dictionary = SaveStore.sanitize(SaveStore.merge(stored, mine, content), content)
+	_check(m["active_run"] == null and int(m["pve_settled_seq"]) == 5, "merge: a settled seq is never reopened by a stale tab")
+	m = SaveStore.sanitize(SaveStore.merge(mine, stored, content), content)
+	_check(m["active_run"] == null and int(m["pve_settled_seq"]) == 5, "merge: same result when the stale side is the newer revision")
+	# 两边各有进行中的对局：取序号较大者；序号取较大值
+	var other := base.duplicate(true)
+	other["pve_run_seq"] = 6
+	other["pve_settled_seq"] = 4
+	other["active_run"] = run6.duplicate()
+	m = SaveStore.sanitize(SaveStore.merge(mine, other, content), content)
+	_check(m["active_run"] is Dictionary and str((m["active_run"] as Dictionary)["run_id"]) == "d".repeat(32) and int(m["pve_run_seq"]) == 6 and int(m["pve_settled_seq"]) == 4, "merge: newest active run wins, seq counters monotonic")
+	m = SaveStore.sanitize(SaveStore.merge(other, mine, content), content)
+	_check(str((m["active_run"] as Dictionary)["run_id"]) == "d".repeat(32), "merge: order-independent choice of active run")
+	# 胜场重放：mine 的胜场按 stored 当前品质分 / 印记重放，不相加
+	var s2 := base.duplicate(true)
+	var m2 := base.duplicate(true)
+	EggRules.award_win(s2, "pve:%032x" % 101, "hard", content, "2026-10-20T00:00:00Z")
+	EggRules.award_win(m2, "pve:%032x" % 102, "normal", content, "2026-10-20T00:00:00Z")
+	EggRules.award_win(m2, "pve:%032x" % 103, "easy", content, "2026-10-20T00:00:00Z")
+	m = SaveStore.sanitize(SaveStore.merge(s2, m2, content), content)
+	_check(int(m["egg_marks"]) == 0 and (m["eggs"] as Array).size() == 1 and (m["rewarded_run_ids"] as Array).size() == 3 and (m["pending_win_quality"] as Array).is_empty(), "merge: 1 + 2 wins from two tabs -> exactly 1 egg, 0 marks")
+	var expect := base.duplicate(true)
+	EggRules.award_win(expect, "pve:%032x" % 101, "hard", content, "2026-10-20T00:00:00Z")
+	EggRules.award_win(expect, "pve:%032x" % 102, "normal", content, "2026-10-20T00:00:00Z")
+	EggRules.award_win(expect, "pve:%032x" % 103, "easy", content, "2026-10-20T00:00:00Z")
+	_check(EggRules.same_egg((m["eggs"] as Array)[0], (expect["eggs"] as Array)[0]), "merge: replayed egg drawn with the merged quality sum (2 + 1 + 0)")
+	# 重复的胜场（两边都记过）不重放
+	m = SaveStore.sanitize(SaveStore.merge(s2, s2.duplicate(true), content), content)
+	_check(int(m["egg_marks"]) == 1 and (m["rewarded_run_ids"] as Array).size() == 1, "merge: a win both sides recorded counts once")
+	# stored 的列表已满（可能截断过）：只重放 mine 中排在 stored 最早记录之后的胜场
+	var full := base.duplicate(true)
+	for i in 256:
+		EggRules.award_win(full, "pve:%032x" % (1000 + i), "easy", content, "2026-10-20T00:00:00Z")
+	var stale := full.duplicate(true)
+	stale["rewarded_run_ids"] = ((full["rewarded_run_ids"] as Array).slice(0, 10)).duplicate()
+	(stale["rewarded_run_ids"] as Array).push_front("pve:%032x" % 999)    # 早已滚出 stored 列表的旧胜场
+	(stale["rewarded_difficulty"] as Dictionary)["pve:%032x" % 999] = "easy"
+	EggRules.award_win(stale, "pve:%032x" % 5000, "hard", content, "2026-10-20T00:00:00Z")
+	var full_marks: int = int(full["egg_marks"])
+	m = SaveStore.sanitize(SaveStore.merge(full, stale, content), content)
+	_check((m["rewarded_run_ids"] as Array).has("pve:%032x" % 5000) and not (m["rewarded_run_ids"] as Array).has("pve:%032x" % 999), "merge: with a full list only provably new wins replay; truncated old wins never re-granted")
+	_check(int(m["egg_marks"]) == (full_marks + 1) % 3 and (m["pending_win_quality"] as Array).size() == int(m["egg_marks"]), "merge: invariant pending quality == marks after capped replay")
+
+
+func _test_v3_export_import() -> void:
+	var mem = Backends.MemoryBackend.new()
+	var store = _store(mem)
+	store.load_save()
+	store.transact(func(doc: Dictionary) -> Dictionary:
+		EggRules.award_win(doc, "pve:%032x" % 77, "hard", content, "2026-10-20T00:00:00Z")
+		doc["active_run"] = {"run_id": "e".repeat(32), "seq": 3, "difficulty": "normal", "seed": "123", "template_id": "t1", "started_at_utc": "2026-10-20T00:00:00Z"}
+		doc["pve_run_seq"] = 3
+		doc["pve_settled_seq"] = 2
+		(doc["pending_coop_results"] as Array).append({"claim_token": "q".repeat(64), "room_id": "r", "battle_id": "b-1", "seat": "s0", "difficulty": "hard", "created_at_utc": "2026-10-20T00:00:00Z", "settled": false})
+		return {})
+	var ex: Dictionary = store.export_text()
+	var text: String = str(ex["text"])
+	_check(bool(ex["ok"]) and text.contains("pending_win_quality") and text.contains("e".repeat(32)) and text.contains("pve:%032x" % 77) and text.contains("pve_settled_seq"), "v3 export carries pending quality, active run and reward records")
+	_check(not text.contains("q".repeat(64)), "v3 export has no coop claim token")
+	var dst = _store(Backends.MemoryBackend.new())
+	dst.load_save()
+	_check(bool(dst.preview_import(text)["ok"]) and bool(dst.confirm_import()["ok"]), "v3 export imports")
+	_check(dst.data["pending_win_quality"] == [2] and str((dst.data["active_run"] as Dictionary)["run_id"]) == "e".repeat(32) and int(dst.data["pve_settled_seq"]) == 2 and (dst.data["rewarded_run_ids"] as Array).has("pve:%032x" % 77), "v3 import keeps pending quality, active run and settled seq")
+	# v2 导出文件仍可导入（迁移为 v3）
+	var payload := JSON.stringify(_v2_doc())
+	var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": 2, "exported_at": "2026-10-19T08:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
+	_check(bool(dst.preview_import(JSON.stringify(env))["ok"]) and bool(dst.confirm_import()["ok"]) and dst.data["pending_win_quality"] == [0, 0] and int(dst.data["egg_marks"]) == 2, "v2 export imports as v3 (marks + 0 quality placeholders)")

@@ -7,7 +7,8 @@ extends RefCounted
 # - match 为空 = 旧版 1v1（player / opponent）；match.mode = "2v2" 时席位 a1 / a2（A）与 b1 / b2（B）；
 # - 每席位 2 只单位，开局 3 张手牌（shield 1 球、swap 2 球、terrain 1 球），3 个精灵球；
 # - 每秒每席位 +1 球（上限 5）；在场单位每 tick 掉一点 HP（默认 A 队掉得慢：drain_a / drain_b 可调，用来决定胜负）；
-# - set_tactics 记录各席位的开关与画像（tactics_enabled / tactics_profiles，coop_story 测试断言只开 AI 席位）；
+# - set_tactics 记录各席位的开关与画像（tactics_enabled / tactics_profiles，coop_pve 测试断言只开 AI 席位）；
+# - set_terrain 记录开局地形与铺设方（terrain / terrain_by，coop_pve 测试断言模板地形由 b1 展开）；
 # - signature_tick 时给第一个席位发一张 signature 卡（私有事件 signature_ready）；
 # - elapsed 达到 time_limit 时按队伍剩余 HP 总和结束（time_limit），相同为 draw。
 
@@ -44,6 +45,8 @@ var hands: Dictionary = {}
 var pokeballs: Dictionary = {}
 var tactics_enabled: Dictionary = {}
 var tactics_profiles: Dictionary = {}
+var terrain: String = "neutral"
+var terrain_by: String = ""
 var drain_a: float = 0.05
 var drain_b: float = 0.1
 var play_count: int = 0          # 实际生效的出牌次数（测试据此断言没有重复执行）
@@ -129,6 +132,12 @@ func set_tactics_enabled(side: String, enabled: bool) -> void:
 func set_tactics(side: String, enabled: bool, profile_id: String = "default") -> void:
 	tactics_enabled[side] = enabled
 	tactics_profiles[side] = profile_id
+
+
+func set_terrain(terrain_id: String, by_side: String, _by_unit: String = "", _max_duration: float = -1.0) -> void:
+	terrain = terrain_id
+	terrain_by = by_side
+	_emit("terrain_changed", {"terrain": terrain_id, "duration": 10.0, "by_side": by_side, "by_unit": ""})
 
 
 func advance(delta: float) -> void:
@@ -288,7 +297,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 	for side in sides:
 		side_out[side] = get_side_state(side)
 	return {
-		"tick": tick, "elapsed": elapsed, "terrain": "neutral", "terrain_time_left": 0.0, "mode": mode,
+		"tick": tick, "elapsed": elapsed, "terrain": terrain, "terrain_time_left": 0.0, "mode": mode,
 		"is_over": is_over, "winner": winner, "winner_team": winner_team, "end_reason": end_reason,
 		"teams": teams.duplicate(true), "active": active.duplicate(true),
 		"units": unit_out, "projectiles": [], "telegraphs": [], "sides": side_out,

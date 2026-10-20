@@ -1,7 +1,8 @@
 extends Control
 
-# 主菜单：单人（solo_requested → app_main.show_solo_hub：单人中心，NPC 关卡 / 图鉴 / 练习；单人中心缺失时回退到立即练习）
-# 与好友对战（friend_requested → 模式选择页 1v1 / 2v2 → 建房）两个同等大小的入口，下方设置入口。
+# 主菜单：单人（solo_requested → app_main.show_solo_hub：单人中心，随机 AI 挑战（简单 / 普通 / 困难）/ 孵蛋 / 图鉴 / 练习；
+# 单人中心缺失时回退到立即练习）与好友对战（friend_requested → 模式选择页 1v1 / 2v2 / 双人合作挑战 → 建房）两个同等大小的入口，
+# 下方设置入口。
 # 本机有未过期的房间恢复票据时显示"回到房间"（resume_requested）：不在启动时自动恢复，
 # 以免新开标签页把正在对战的旧标签页顶下线。编队在单人中心内完成（受解锁限制）。
 # 合作结算补领提示（set_coop_notice，app_main 启动补领后设置）：入口下方一行小字，无提示时隐藏。

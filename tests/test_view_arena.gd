@@ -1248,20 +1248,22 @@ func _test_visual_scale() -> void:
 	var foot2: Vector2 = (v.position - r2.position) / r2.size
 	_check(foot1.is_equal_approx(foot2), "foot anchor fixed under scaling (%s vs %s)" % [foot1, foot2])
 	_check(r2.size.y > r1.size.y and absf(r2.end.y - r1.end.y) < r2.size.y * 0.2, "larger body grows upward from the feet")
-	sim.evolve_unit("player_0")   # 皮卡丘两阶：最终形态 1.12
+	var r_before: float = float(sim.units["player_0"].radius)
+	sim.evolve_unit("player_0")   # 皮卡丘两阶：最终形态体型取配置（阶段条目 visual_scale，缺省 1.12）
 	_drain(sim, view)
 	var u = sim.units["player_0"]
-	_check(is_equal_approx(float(u.visual_scale), 1.12) and float(u.radius) > 18.0, "mock evolve: visual_scale 1.12, radius grows (%.2f)" % float(u.radius))
+	var want: float = float(u.visual_scale)
+	_check(want > 1.0 and float(u.radius) > r_before, "mock evolve: visual_scale grows to %.2f, radius grows (%.2f > %.2f)" % [want, float(u.radius), r_before])
 	_tick_view(view, 0.1)
 	_check(v.is_scaling() and v.current_scale() > 1.0, "evolve: short scale transition running (%.3f)" % v.current_scale())
 	var peak := 0.0
 	for i in 20:
 		_tick_view(view, DT)
 		peak = maxf(peak, v.scale_shown)
-	_check(peak > 1.12, "transition briefly overshoots (%.3f)" % peak)
+	_check(peak > want, "transition briefly overshoots (%.3f > %.3f)" % [peak, want])
 	for i in 30:
 		_tick_view(view, DT)
-	_check(not v.is_scaling() and is_equal_approx(v.scale_shown, 1.12), "transition settles at 1.12 (%.3f)" % v.scale_shown)
+	_check(not v.is_scaling() and is_equal_approx(v.scale_shown, want), "transition settles at %.2f (%.3f)" % [want, v.scale_shown])
 	_check(is_equal_approx(v.radius, float(u.radius)), "view radius follows snapshot radius")
 	_check(v.head_height() > head0, "HP bar rises with body (%.1f > %.1f)" % [v.head_height(), head0])
 	_check((view.call("_head_pos", v) as Vector2).y < label0.y, "head labels rise with body")

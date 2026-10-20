@@ -1,5 +1,5 @@
 {
-  "protocol_version": 4,
+  "protocol_version": 5,
   "http_port": 8080,
   "ws_port": 8081,
   "web_root": "build/web",
@@ -33,5 +33,6 @@
   "coop_results_path": "user://coop_results.json",
   "coop_result_ttl": 604800.0,
   "coop_result_max_records": 2000,
-  "max_coop_claims_per_ip_per_minute": 30
+  "max_coop_claims_per_ip_per_minute": 30,
+  "pve_encounters_path": "res://data/pve_encounters.json"
 }

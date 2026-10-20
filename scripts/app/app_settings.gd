@@ -26,11 +26,16 @@ const RESUME_MAX_RECORDS := 8
 
 const MODE_1V1 := "1v1"
 const MODE_2V2 := "2v2"
-# 协议 v4：双人合作剧情（两名真人 s0→a1、s1→a2 同在 A 队；B 队 b1 / b2 为服务端 AI 伪席位，不占邀请位）
-const MODE_COOP := "coop_story"
-const MODES: Array[String] = ["1v1", "2v2", "coop_story"]
-# 合作模式需要的最低房间协议版本（docs/v5_contract.md 第 5 节）
-const COOP_MIN_PROTOCOL := 4
+# 协议 v5：双人合作随机挑战（两名真人 s0→a1、s1→a2 同在 A 队；B 队 b1 / b2 为服务端 AI 伪席位，不占邀请位）。
+# v4 的 coop_story（按关卡）已删除（docs/v6_contract.md 第 7 节）。
+const MODE_COOP := "coop_pve"
+const MODES: Array[String] = ["1v1", "2v2", "coop_pve"]
+# 合作模式需要的最低房间协议版本（docs/v6_contract.md 第 7 节）；服务器协议低于此值时合作入口禁用并说明
+const COOP_MIN_PROTOCOL := 5
+# 合作难度（顺序固定，docs/v6_contract.md 第 1 节）与品质分（只用于显示；发奖只由进度服务决定）
+const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
+const DIFFICULTY_QUALITY := {"easy": 0, "normal": 1, "hard": 2}
+const DEFAULT_DIFFICULTY := "easy"
 # 合作队伍大小（3 个阶段 1 family_id）
 const COOP_TEAM_SIZE := 3
 # 协议 v3 席位：s0 为房主，按加入顺序依次填空位；host / guest 为 v1/v2 旧席位名，仍可解析
@@ -39,7 +44,7 @@ const LEGACY_SEATS: Array[String] = ["host", "guest"]
 const SEAT_MAP := {
 	"1v1": {"s0": ["player", "A"], "s1": ["opponent", "B"]},
 	"2v2": {"s0": ["a1", "A"], "s1": ["b1", "B"], "s2": ["a2", "A"], "s3": ["b2", "B"]},
-	"coop_story": {"s0": ["a1", "A"], "s1": ["a2", "A"]},
+	"coop_pve": {"s0": ["a1", "A"], "s1": ["a2", "A"]},
 	"legacy": {"host": ["player", "A"], "guest": ["opponent", "B"]},
 }
 
@@ -163,9 +168,15 @@ static func is_coop(mode: String) -> bool:
 	return mode == MODE_COOP
 
 
-# 队伍模式（2v2 PvP 与合作剧情都用四 side 的 2v2 match）
+# 队伍模式（2v2 PvP 与合作挑战都用四 side 的 2v2 match）
 static func is_team_mode(mode: String) -> bool:
 	return mode == MODE_2V2 or mode == MODE_COOP
+
+
+# 难度 id：只接受 easy / normal / hard，否则 ""（服务端 / 本地畸形值不显示原样字符串）
+static func difficulty_of(v: Variant) -> String:
+	var d := str_of(v)
+	return d if DIFFICULTIES.has(d) else ""
 
 
 # 队伍字母：只接受 "A" / "B"（RoomState 的 seats.*.team；畸形值视为 ""）

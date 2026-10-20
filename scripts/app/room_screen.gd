@@ -1,13 +1,13 @@
 extends Control
 
-# 好友房间页（协议 v4）：
-# - 模式选择（未传会话时）：显式三个入口"1v1 好友对战""2v2 四人对战""双人合作剧情" + 返回 → mode_chosen(mode) / menu_requested。
-#   服务器协议低于 v4 时合作入口禁用并说明（set_coop_supported）。
-# - 合作选关（setup_coop_select(progress)）：列出本机进度下的 NPC 关卡（coop_eligible；进度服务缺少该接口时降级为
-#   "已首通 + 下一关"并标注），不满足的写明原因并禁用；显示本机编队；选中 → coop_stage_chosen(stage_id)；返回 → mode_select_requested。
-# - 合作大厅：关卡名、"按本机进度"说明、两名真人（队伍、准备、前置是否满足）与两个 AI 席位；本机不满足前置时禁用准备并写明原因；
-#   队友不满足时提示房主改选较早关卡：房主点"改选关卡"→ 本页内列出本机可挑战的关卡 → session.change_stage（服务端 set_stage，
-#   双方取消准备并按新关卡重新上报资格）；服务端拒绝 / 未送达时提供"离开并重新开房"（restage_requested → 离开、回到选关、重新邀请）。
+# 好友房间页（协议 v5，docs/v6_contract.md 第 7 节）：
+# - 模式选择（未传会话时）：显式三个入口"1v1 好友对战""2v2 四人对战""双人合作挑战" + 返回 → mode_chosen(mode) / menu_requested。
+#   服务器协议低于 v5 时合作入口禁用并说明（set_coop_supported）。
+# - 合作难度选择（setup_coop_select(progress)）：三个大按钮 简单 / 普通 / 困难（各写明品质 +0 / +1 / +2）、"难度越高稀有蛋机会越高"、
+#   本机编队；没有资格检查。选中 → coop_difficulty_chosen(difficulty)；返回 → mode_select_requested。
+# - 合作大厅：难度、对手（开战前"随机对手"，开战后本场 NPC 与地形）、两名真人（队伍、准备）与两个 AI 席位
+#  （开战前"随机对手"，开战后本场阵容）；房主开战前可在大厅直接改难度（session.change_difficulty → set_difficulty，
+#   成功后双方需重新准备；被拒 / 未送达时在面板里说明）。
 # - 连接中（创建 / 加入 / 刷新重连 / 用恢复票据回到房间）。
 # - 大厅：房间模式标题、全部席位（1v1 两个、2v2 四个；本方队伍在前）——席位号、你 / 队友 / 对手、队伍 A / B、房主、
 #   在线 / 已准备 / 已断线 / 空位 状态（结束后显示想再来一局 / 已离开）；邀请链接复制 / 分享；准备、倒计时、再来一局（全员同意）、离开；
@@ -23,15 +23,14 @@ const AppErrors := preload("res://scripts/app/app_errors.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
-# 可滚动列表的"轻点 vs 滑动"判定（v5 第 3 节）：合作选关列表登记条目；大厅滚动区只接管拖动
+# 可滚动列表的"轻点 vs 滑动"判定（v5 第 3 节）：合作难度列表与大厅里的按钮都登记为条目（U-1：大厅按钮全部 add_item）
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 
 signal menu_requested()
 signal mode_chosen(mode: String)
 signal recreate_requested(mode: String)
-signal coop_stage_chosen(stage_id: String)
+signal coop_difficulty_chosen(difficulty: String)
 signal mode_select_requested()
-signal restage_requested()
 signal ui_sound(ui_id: String)
 
 const COPY_RESULT_SECONDS := 4.0
@@ -76,7 +75,7 @@ var menu_button: Button
 var invite_title_label: Label
 # 合作
 var coop_supported := true
-var coop_progress = null        # 合作选关用的进度服务（setup_coop_select）
+var coop_progress = null        # 合作难度页用的进度服务（setup_coop_select；本机编队）
 var coop_select_mode := false
 var coop_notice_key := ""
 var coop_box: VBoxContainer
@@ -85,17 +84,18 @@ var coop_team_label: Label
 var coop_notice_label: Label
 var coop_list: VBoxContainer
 var coop_scroll: ScrollContainer
-var coop_touch = null       # touch_list.gd（合作选关列表）
-var coop_stage_buttons: Dictionary = {}   # stage_id -> Button
+var coop_touch = null       # touch_list.gd（合作难度列表）
+var coop_difficulty_buttons: Dictionary = {}   # difficulty -> Button（难度选择页）
 var coop_back_button: Button
 var coop_panel: PanelContainer
+var coop_diff_label: Label
+var coop_enc_label: Label
 var coop_rule_label: Label
-var coop_elig_label: Label
-var restage_button: Button
-var leave_restage_button: Button
-var _restage_picking := false     # 大厅内房主正在改选关卡（复用合作选关列表）
-var _restage_failed := ""         # 最近一次改选被拒的原因（"" 表示无）
-var _last_stage := ""
+var coop_change_label: Label
+var lobby_diff_row: HBoxContainer
+var lobby_diff_buttons: Dictionary = {}   # difficulty -> Button（大厅内房主改难度）
+var _diff_failed := ""          # 最近一次改难度被拒的原因（"" 表示无）
+var _last_difficulty := ""
 var _seat_order: Array[String] = []
 var _mode_labels: Dictionary = {}   # mode -> [title Label, hint Label]
 var _copy_result_left := 0.0
@@ -127,8 +127,8 @@ func _ready() -> void:
 	if session != null:
 		session.phase_changed.connect(_on_session_changed)
 		session.room_changed.connect(_on_session_changed)
-		if session.has_signal("stage_change_rejected"):
-			session.stage_change_rejected.connect(_on_stage_change_rejected)
+		if session.has_signal("difficulty_change_rejected"):
+			session.difficulty_change_rejected.connect(_on_difficulty_change_rejected)
 	if bridge != null:
 		bridge.copy_finished.connect(_on_copy_finished)
 		bridge.share_finished.connect(_on_share_finished)
@@ -168,7 +168,7 @@ func _build() -> void:
 	mode_back_button.pressed.connect(_on_menu_pressed)
 	mode_box.add_child(mode_back_button)
 
-	# 合作选关
+	# 合作难度选择：三个大按钮（一屏放得下；仍放在 touch_list 滚动区里，小屏 / 大字号时可滑动且不误触）
 	coop_box = UiStyle.make_vbox(16)
 	col.add_child(coop_box)
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
@@ -179,12 +179,23 @@ func _build() -> void:
 	coop_box.add_child(coop_team_label)
 	coop_scroll = ScrollContainer.new()
 	coop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	coop_scroll.custom_minimum_size = Vector2(0, 600)
+	coop_scroll.custom_minimum_size = Vector2(0, 560)
 	coop_box.add_child(coop_scroll)
-	coop_list = UiStyle.make_vbox(12)
+	coop_list = UiStyle.make_vbox(16)
 	coop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	coop_scroll.add_child(coop_list)
 	coop_touch = TouchList.attach(coop_scroll)
+	for pair in [["easy", UiStyle.GREEN], ["normal", UiStyle.GOLD], ["hard", UiStyle.RED]]:
+		var d: String = pair[0]
+		var b := UiStyle.make_button("", pair[1], 34, 168.0)
+		b.name = "Difficulty_" + d
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_on_coop_difficulty_pressed.bind(d))
+		coop_list.add_child(b)
+		coop_difficulty_buttons[d] = b
+		# 轻点触发 pressed（禁用的条目不触发）；从条目上起滑则滚动列表
+		coop_touch.add_item(b)
+		TouchList.enable_keyboard_focus(b)
 	coop_back_button = UiStyle.make_button("", UiStyle.DIM, 34, 100.0)
 	coop_back_button.pressed.connect(_on_coop_back_pressed)
 	coop_box.add_child(coop_back_button)
@@ -204,21 +215,29 @@ func _build() -> void:
 	lobby_scroll.add_child(lobby_box)
 	# 大厅超出一屏时可拖动滚动；大厅里的按钮都登记到 touch_list（纵向滑动不会误触"离开"等按钮）
 	lobby_touch = TouchList.attach(lobby_scroll)
-	# 合作大厅：关卡、"按本机进度"说明、资格提示、房主改选
+	# 合作大厅：难度、对手（开战前随机）、规则；房主开战前可直接改难度
 	coop_panel = UiStyle.make_panel()
 	lobby_box.add_child(coop_panel)
 	var coop_col := UiStyle.make_vbox(8)
 	coop_panel.add_child(coop_col)
+	coop_diff_label = UiStyle.make_label("", 28, UiStyle.WHITE)
+	coop_col.add_child(coop_diff_label)
+	coop_enc_label = UiStyle.make_label("", 26, UiStyle.RIVAL_ACCENT)
+	coop_col.add_child(coop_enc_label)
 	coop_rule_label = UiStyle.make_label("", 24, UiStyle.DIM)
 	coop_col.add_child(coop_rule_label)
-	coop_elig_label = UiStyle.make_label("", 26, UiStyle.MUTED)
-	coop_col.add_child(coop_elig_label)
-	restage_button = UiStyle.make_button("", UiStyle.GOLD, 28, 84.0)
-	restage_button.pressed.connect(_on_restage_pressed)
-	coop_col.add_child(restage_button)
-	leave_restage_button = UiStyle.make_button("", UiStyle.RED, 28, 84.0)
-	leave_restage_button.pressed.connect(_on_leave_restage_pressed)
-	coop_col.add_child(leave_restage_button)
+	lobby_diff_row = UiStyle.make_hbox(10)
+	coop_col.add_child(lobby_diff_row)
+	for pair in [["easy", UiStyle.GREEN], ["normal", UiStyle.GOLD], ["hard", UiStyle.RED]]:
+		var d: String = pair[0]
+		var b := UiStyle.make_button("", pair[1], 28, 84.0)
+		b.name = "LobbyDifficulty_" + d
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_on_lobby_difficulty_pressed.bind(d))
+		lobby_diff_row.add_child(b)
+		lobby_diff_buttons[d] = b
+	coop_change_label = UiStyle.make_label("", 24, UiStyle.MUTED)
+	coop_col.add_child(coop_change_label)
 	var seats_panel := UiStyle.make_panel()
 	lobby_box.add_child(seats_panel)
 	seats_col = UiStyle.make_vbox(12)
@@ -260,7 +279,10 @@ func _build() -> void:
 	leave_button = UiStyle.make_button("", UiStyle.RED, 36)
 	leave_button.pressed.connect(_on_leave_pressed)
 	lobby_box.add_child(leave_button)
-	for b in [restage_button, leave_restage_button, copy_button, share_button, ready_button, rematch_button, leave_button]:
+	# U-1：大厅里所有按钮都登记到 touch_list（含房主改难度的三个按钮）
+	var lobby_buttons: Array = [lobby_diff_buttons["easy"], lobby_diff_buttons["normal"], lobby_diff_buttons["hard"],
+		copy_button, share_button, ready_button, rematch_button, leave_button]
+	for b in lobby_buttons:
 		lobby_touch.add_item(b)
 		TouchList.enable_keyboard_focus(b)
 
@@ -358,9 +380,7 @@ func _refresh_static_texts() -> void:
 	mode_back_button.text = Loc.t("room.mode.back")
 	draining_label.text = Loc.t("room.draining_notice")
 	coop_back_button.text = Loc.t("room.mode.back")
-	restage_button.text = Loc.t("room.coop.restage")
-	leave_restage_button.text = Loc.t("room.coop.restage_leave")
-	coop_rule_label.text = Loc.t("room.coop.rule_local")
+	coop_rule_label.text = Loc.t("room.coop.rule_reward")
 	for m in _mode_labels:
 		var parts: Array = _mode_labels[m]
 		(parts[0] as Label).text = Loc.t("room.mode." + str(m))
@@ -369,7 +389,7 @@ func _refresh_static_texts() -> void:
 	if coop_b != null:
 		coop_b.disabled = not coop_supported
 		if not coop_supported:
-			(_mode_labels[AppSettings.MODE_COOP][1] as Label).text = Loc.t("room.mode.coop_story.unsupported")
+			(_mode_labels[AppSettings.MODE_COOP][1] as Label).text = Loc.t("room.mode.coop_pve.unsupported")
 	if _copy_result_key != "":
 		copy_result_label.text = Loc.t(_copy_result_key)
 
@@ -394,11 +414,6 @@ func refresh() -> void:
 			_show_only(error_box)
 			_refresh_error()
 		"lobby", "battle":
-			if _restage_picking and phase == "lobby" and _can_restage():
-				_show_only(coop_box)
-				_refresh_coop_select()
-				return
-			_restage_picking = false
 			_show_only(lobby_box)
 			_refresh_lobby()
 			_fit_lobby_scroll()
@@ -433,56 +448,30 @@ func _fit_lobby_scroll() -> void:
 	lobby_scroll.custom_minimum_size = Vector2(0, minf(lobby_box.get_combined_minimum_size().y, avail))
 
 
-# 合作选关：每次刷新按当前语言与本机进度重建列表（关卡数少，直接重建）
+# 合作难度选择：三个难度按钮（文字按当前语言刷新）；本机编队来自进度服务。没有资格检查。
 func _refresh_coop_select() -> void:
 	var p = coop_progress
-	var notice := coop_notice_key
-	if session != null:
-		# 大厅内改选：用会话的进度服务；提示"改选后双方需重新准备"
-		p = session.progress
-		notice = "room.coop.restage_hint"
 	status_label.text = Loc.t("room.coop.select_title")
 	sub_label.text = Loc.t("room.coop.select_hint")
-	coop_notice_label.visible = notice != ""
-	coop_notice_label.text = Loc.t(notice) if notice != "" else ""
-	coop_touch.clear_items()
-	for c in coop_list.get_children():
-		coop_list.remove_child(c)
-		c.queue_free()
-	coop_stage_buttons.clear()
-	var options: Array = RemoteSession.CoopClaims.stage_options(p)
+	coop_notice_label.visible = coop_notice_key != ""
+	coop_notice_label.text = Loc.t(coop_notice_key) if coop_notice_key != "" else ""
+	coop_note_label.text = Loc.t("room.coop.odds_hint")
 	var team: Array = RemoteSession.CoopClaims.local_team(p)
-	var fallback := false
-	for o in options:
-		fallback = fallback or bool((o as Dictionary).get("fallback", false))
-	coop_note_label.text = Loc.t("room.coop.rule_local") + (NL + Loc.t("room.coop.fallback_note") if fallback else "")
-	if p == null or options.is_empty():
-		coop_team_label.text = Loc.t("room.coop.reason.progress_unavailable")
-		coop_team_label.add_theme_color_override("font_color", UiStyle.RED)
-		return
-	if team.is_empty():
-		coop_team_label.text = Loc.t("room.coop.reason.team_invalid")
+	var blocked_key := ""
+	if p == null:
+		blocked_key = "room.coop.reason.progress_unavailable"
+	elif team.is_empty():
+		blocked_key = "room.coop.reason.team_invalid"
+	if blocked_key != "":
+		coop_team_label.text = Loc.t(blocked_key)
 		coop_team_label.add_theme_color_override("font_color", UiStyle.RED)
 	else:
 		coop_team_label.text = Loc.t("room.coop.your_team", {"team": RemoteSession.CoopClaims.family_names(p, team)})
 		coop_team_label.add_theme_color_override("font_color", UiStyle.PLAYER_ACCENT)
-	for o in options:
-		var d: Dictionary = o
-		var sid := str(d["id"])
-		var eligible := bool(d["eligible"])
-		var state_text := ""
-		if eligible:
-			state_text = Loc.t("room.coop.stage.cleared" if str(d.get("state", "")) == "cleared" else "room.coop.stage.available")
-		else:
-			state_text = RemoteSession.CoopClaims.eligibility_text(p, d)
-		var b := UiStyle.make_button(str(d["name"]) + NL + state_text, UiStyle.GREEN if eligible else UiStyle.DIM, 28, 110.0)
-		b.name = "Stage_" + sid
-		b.disabled = not eligible or team.is_empty()
-		b.pressed.connect(_on_coop_stage_pressed.bind(sid))
-		coop_list.add_child(b)
-		coop_stage_buttons[sid] = b
-		# 轻点触发 pressed（禁用的条目不触发）；从条目上起滑则滚动列表
-		coop_touch.add_item(b)
+	for d in coop_difficulty_buttons:
+		var b: Button = coop_difficulty_buttons[d]
+		b.text = Loc.t("room.coop.difficulty." + str(d)) + NL + Loc.t("room.coop.difficulty.%s.hint" % str(d))
+		b.disabled = blocked_key != ""
 
 
 func _refresh_error() -> void:
@@ -500,7 +489,7 @@ func _refresh_lobby() -> void:
 	title_label.text = Loc.t("room.title." + str(session.mode))
 	var coop: bool = session.is_coop()
 	if coop:
-		title_label.text = Loc.t("room.title.coop_story", {"stage": session.get_stage_name()})
+		title_label.text = Loc.t("room.title.coop_pve", {"title": session.get_encounter_title()})
 	var rs: String = session.get_room_state()
 	var my_seat: String = str(session.seat)
 	var online: bool = session.is_online()
@@ -526,13 +515,8 @@ func _refresh_lobby() -> void:
 	ready_button.disabled = not online
 	ready_button.text = Loc.t("room.cancel_ready" if my_ready else "room.ready")
 	coop_panel.visible = coop
-	var my_elig: Dictionary = session.get_my_eligibility() if coop else {}
 	if coop:
-		_refresh_coop_panel(rs, my_elig)
-		# 本机不满足前置：不能准备（已准备时仍可取消）
-		if not bool(my_elig.get("eligible", false)) and not my_ready:
-			ready_button.disabled = true
-			ready_button.text = Loc.t("room.coop.ready_blocked")
+		_refresh_coop_panel()
 	rematch_button.visible = rs == "finished"
 	var voted := AppSettings.to_bool(votes.get(my_seat, false), false)
 	rematch_button.disabled = not online or voted or draining
@@ -557,14 +541,7 @@ func _refresh_lobby() -> void:
 			else:
 				sub = Loc.t("room.state.waiting.guest")
 	elif full:
-		if coop:
-			status = Loc.t("room.state.all_joined")
-			sub = Loc.t("room.state.all_joined.wait_others", {"ready": session.count_ready(), "total": total}) if my_ready else Loc.t("room.state.both_joined.tap_ready")
-			if not bool(my_elig.get("eligible", false)):
-				sub = Loc.t("room.coop.you_blocked")
-			elif _friend_blocked():
-				sub = Loc.t("room.coop.friend_blocked_host" if session.is_host_seat(my_seat) else "room.coop.friend_blocked")
-		elif team_mode:
+		if team_mode:
 			status = Loc.t("room.state.all_joined")
 			sub = Loc.t("room.state.all_joined.wait_others", {"ready": session.count_ready(), "total": total}) if my_ready else Loc.t("room.state.both_joined.tap_ready")
 		else:
@@ -595,48 +572,48 @@ func _refresh_lobby() -> void:
 	_update_countdown()
 
 
-# 合作大厅面板：关卡名、规则说明、本机 / 队友资格、房主改选
-func _refresh_coop_panel(rs: String, my_elig: Dictionary) -> void:
-	var lines: Array[String] = []
-	var mine := Loc.t("room.coop.you_status", {"status": RemoteSession.CoopClaims.eligibility_text(session.progress, my_elig)})
-	if bool(my_elig.get("fallback", false)):
-		mine += NL + Loc.t("room.coop.fallback_note")
-	lines.append(mine)
-	var color := UiStyle.GREEN if bool(my_elig.get("eligible", false)) else UiStyle.RED
-	if _friend_blocked():
-		lines.append(Loc.t("room.coop.friend_status_no"))
+# 合作大厅面板：难度、对手（开战前随机）、房主改难度按钮与结果提示
+func _refresh_coop_panel() -> void:
+	var d: String = session.get_difficulty()
+	if d != _last_difficulty:
+		_last_difficulty = d
+		_diff_failed = ""
+	coop_diff_label.text = Loc.t("room.coop.difficulty_line", {"difficulty": RemoteSession.CoopClaims.difficulty_name(d),
+		"quality": int(AppSettings.DIFFICULTY_QUALITY.get(d, 0))}) if d != "" else Loc.t("room.coop.difficulty.unknown")
+	if session.has_encounter():
+		var enc: Dictionary = session.get_encounter()
+		var terr: String = RemoteSession.CoopClaims.encounter_terrain(enc)
+		var npc: String = RemoteSession.CoopClaims.encounter_npc(enc)
+		coop_enc_label.text = Loc.t("room.coop.encounter_terrain", {"npc": npc, "terrain": terr}) if terr != "" else Loc.t("room.coop.encounter", {"npc": npc})
+	else:
+		coop_enc_label.text = Loc.t("room.coop.encounter_random")
+	var can_change: bool = session.can_change_difficulty()
+	lobby_diff_row.visible = can_change
+	var pending: String = str(session.difficulty_pending)
+	for k in lobby_diff_buttons:
+		var b: Button = lobby_diff_buttons[k]
+		var dname := RemoteSession.CoopClaims.difficulty_name(str(k))
+		var current := str(k) == (pending if pending != "" else d)
+		b.text = Loc.t("room.coop.difficulty.current", {"name": dname}) if current else dname
+		b.disabled = not session.is_online()
+	var note := ""
+	var color := UiStyle.MUTED
+	if str(session.coop_notice) != "":
+		note = Loc.t("error.%s" % str(session.coop_notice))
 		color = UiStyle.RED
-	coop_elig_label.text = NL.join(lines)
-	coop_elig_label.add_theme_color_override("font_color", color)
-	# 房主改选：房内 set_stage；被拒时另给"离开并重新开房"（需重新邀请）
-	var stage_now: String = str(session.stage_id)
-	if stage_now != _last_stage:
-		_last_stage = stage_now
-		_restage_failed = ""
-	if _restage_failed != "":
-		lines.append(Loc.t("room.coop.restage_failed"))
-		coop_elig_label.text = NL.join(lines)
-		coop_elig_label.add_theme_color_override("font_color", UiStyle.RED)
-	restage_button.visible = _can_restage()
-	leave_restage_button.visible = _restage_failed != "" and session.is_host_seat(str(session.seat))
-
-
-# 房主、开战前（等待 / 已就位）才能改选关卡
-func _can_restage() -> bool:
-	if session == null or not session.is_coop() or not session.is_host_seat(str(session.seat)):
-		return false
-	var rs: String = session.get_room_state()
-	return session.is_waiting_state(rs) or session.is_full_state(rs)
-
-
-# 队友（其他真人席位）已上报不满足前置
-func _friend_blocked() -> bool:
-	for s in session.get_seat_ids():
-		# 空位（队友未加入）不算"未满足前置"
-		if s != str(session.seat) and AppSettings.to_bool(session.get_seat_info(s).get("joined", false)) \
-				and session.seat_eligible_state(s) == "no":
-			return true
-	return false
+	elif _diff_failed != "":
+		# 已开战（invalid_state）时不提示"请重试"
+		note = Loc.t("room.coop.difficulty_failed.invalid_state" if _diff_failed == "invalid_state" else "room.coop.difficulty_failed")
+		color = UiStyle.RED
+	elif pending != "":
+		note = Loc.t("room.coop.difficulty_changing")
+	elif can_change:
+		note = Loc.t("room.coop.difficulty_host_hint")
+	elif not session.is_host_seat(str(session.seat)) and (session.is_waiting_state(session.get_room_state()) or session.is_full_state(session.get_room_state())):
+		note = Loc.t("room.coop.difficulty_guest_hint")
+	coop_change_label.visible = note != ""
+	coop_change_label.text = note
+	coop_change_label.add_theme_color_override("font_color", color)
 
 
 func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
@@ -677,9 +654,6 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 		var wants := rs == "finished" and AppSettings.to_bool(votes.get(which, false), false)
 		status_text = Loc.t("room.seat.wants_rematch" if wants else "room.seat.online")
 		status_color = UiStyle.GOLD if wants else UiStyle.MUTED
-	elif session.is_coop() and session.seat_eligible_state(which) == "no":
-		status_text = Loc.t("room.coop.seat_blocked")
-		status_color = UiStyle.RED
 	elif AppSettings.to_bool(info.get("ready", false), false):
 		status_text = Loc.t("room.seat.ready")
 		status_color = UiStyle.GREEN
@@ -687,13 +661,13 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 	status_l.add_theme_color_override("font_color", status_color)
 
 
-# AI 席位行："AI 1（电脑）"、"B 队 · 关卡 AI"（有阵容时附队伍），状态"电脑控制"
+# AI 席位行："AI 1（电脑）"；开战前"B 队 · 随机对手"，开战后附本场阵容；状态"电脑控制"
 func _refresh_bot_row(which: String, name_l: Label, detail_l: Label, status_l: Label) -> void:
 	name_l.text = Loc.t("room.seat.label", {"seat": session.seat_label(which), "who": Loc.t("room.coop.seat.ai")})
 	name_l.add_theme_color_override("font_color", UiStyle.RIVAL_ACCENT)
 	var team_text := Loc.t("room.team." + str(session.get_seat_team(which)))
 	var roster: Array = session.get_seat_roster(which)
-	detail_l.text = team_text + DOT + session.roster_text(roster) if not roster.is_empty() else Loc.t("room.coop.ai_detail", {"team": team_text})
+	detail_l.text = team_text + DOT + session.roster_text(roster) if not roster.is_empty() else Loc.t("room.coop.ai_detail", {"team": team_text, "opponent": Loc.t("room.coop.random_opponent")})
 	status_l.text = Loc.t("room.coop.ai_status")
 	status_l.add_theme_color_override("font_color", UiStyle.DIM)
 
@@ -733,40 +707,28 @@ func _on_menu_pressed() -> void:
 	menu_requested.emit()
 
 
-func _on_coop_stage_pressed(stage: String) -> void:
+func _on_coop_difficulty_pressed(d: String) -> void:
 	ui_sound.emit("ui_click")
-	if session != null:
-		# 大厅内改选：交给服务端 set_stage；结果随 RoomState 到达（被拒时 stage_change_rejected）
-		_restage_picking = false
-		_restage_failed = ""
-		session.change_stage(stage)
-		refresh()
-		return
-	coop_stage_chosen.emit(stage)
+	coop_difficulty_chosen.emit(d)
 
 
 func _on_coop_back_pressed() -> void:
 	ui_sound.emit("ui_click")
-	if session != null:
-		_restage_picking = false
-		refresh()
-		return
 	mode_select_requested.emit()
 
 
-func _on_restage_pressed() -> void:
+# 大厅内房主改难度：交给服务端 set_difficulty；结果随 RoomState 到达（被拒时 difficulty_change_rejected）
+func _on_lobby_difficulty_pressed(d: String) -> void:
 	ui_sound.emit("ui_click")
-	_restage_picking = true
+	if session == null:
+		return
+	_diff_failed = ""
+	session.change_difficulty(d)
 	refresh()
 
 
-func _on_leave_restage_pressed() -> void:
-	ui_sound.emit("ui_click")
-	restage_requested.emit()
-
-
-func _on_stage_change_rejected(reason: String) -> void:
-	_restage_failed = reason if reason != "" else "rejected"
+func _on_difficulty_change_rejected(reason: String) -> void:
+	_diff_failed = reason if reason != "" else "rejected"
 	refresh()
 
 

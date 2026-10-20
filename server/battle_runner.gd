@@ -28,7 +28,7 @@ func has_sim() -> bool:
 
 
 # 新建一局（倒计时开始 / 重赛时调用）。先关闭所有席位的战术 AI（玩家席位只由玩家出牌）；
-# coop_story 的 AI 席位随后由 enable_tactics 开启。
+# coop_pve 的 AI 席位随后由 enable_tactics 开启。
 # draw_seeds：{side: int}，每席位独立的抽牌种子（BattleSim 第三个构造参数），其键即本局全部席位。种子只留在内存中。
 # match：契约 1 节的 match 参数；空字典 = 旧版 1v1。
 func prepare(p_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}) -> void:
@@ -46,7 +46,7 @@ func prepare(p_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}) -
 	_pending_events = sim.drain_events()
 
 
-# coop_story：开启服务端 AI 席位（b1 / b2）的战术 AI 与关卡画像（契约 1.8 节 set_tactics(side, true, profile)）
+# coop_pve：开启服务端 AI 席位（b1 / b2）的战术 AI 与本场对手画像（set_tactics(side, true, profile)）
 func enable_tactics(side: String, profile: String) -> void:
 	if sim == null or not sides.has(side):
 		return
@@ -54,6 +54,17 @@ func enable_tactics(side: String, profile: String) -> void:
 		sim.set_tactics(side, true, profile)
 	else:
 		sim.set_tactics_enabled(side, true)
+
+
+# coop_pve：本场对手模板的开局地形由对手方（by_side）展开一次（与客户端单人一致）；空 / neutral 不处理。
+# 构造后、开战前调用：倒计时期间 sim 不推进，地形持续时间从开战起算。返回是否已设置。
+func apply_opening_terrain(terrain: String, by_side: String) -> bool:
+	if sim == null or terrain.is_empty() or terrain == "neutral" or not sides.has(by_side):
+		return false
+	if not sim.has_method("set_terrain"):
+		return false
+	sim.set_terrain(terrain, by_side)
+	return true
 
 
 func discard() -> void:

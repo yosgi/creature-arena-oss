@@ -261,7 +261,9 @@
     "status.sleep": "Asleep",
     "status.stun": "Stunned",
     "status.protect": "Protected",
-    "status.toxic": "Badly Poisoned"
+    "status.toxic": "Badly Poisoned",
+    "pve.npc.channeler": "Channeler Mira",
+    "pve.npc.ace_trainer": "Ace Trainer Ray"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -525,6 +527,8 @@
     "status.sleep": "睡眠",
     "status.stun": "眩晕",
     "status.protect": "守住",
-    "status.toxic": "剧毒"
+    "status.toxic": "剧毒",
+    "pve.npc.channeler": "灵媒师小雾",
+    "pve.npc.ace_trainer": "精英训练家阿锐"
   }
 }

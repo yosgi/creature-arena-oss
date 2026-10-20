@@ -9,7 +9,8 @@ extends SceneTree
 # - room_screen / menu_screen：错误码 → 错误页文案、大厅席位与准备、菜单两个入口。
 # - 协议 v3：模式选择 → 建房带 mode；四席位大厅（队伍、你 / 队友 / 对手、房主、在线 / 准备 / 断线、全员重赛投票）；
 #   启动路由优先级（/join → sessionStorage → 未过期恢复票据 → 菜单）；恢复票据成功轮换、失败清除、过期不用、离开清除；
-#   room_not_found 不无限重连；排空提示；票据不出现在 URL / 日志 / 存档 / 网络消息；单人中心接线与回退。
+#   room_not_found 不无限重连；排空提示；票据不出现在 URL / 日志 / 存档 / 网络消息；单人中心接线与回退；
+#   单人随机挑战接线（start_pve → begin_pve → 对手预览 → setup_pve 会话；预览返回不放弃；失败不开战；battle_ready 内置预览）。
 # 运行：godot --headless --path . -s res://tests/test_app_sessions.gd
 
 const Serde := preload("res://scripts/net/serde.gd")
@@ -1139,7 +1140,7 @@ func _test_mode_select() -> void:
 	_check(screen.status_label.text == Loc.t("room.mode.title"), "mode select heading")
 	var b1: Button = screen.mode_buttons["1v1"]
 	var b2: Button = screen.mode_buttons["2v2"]
-	var b3: Button = screen.mode_buttons["coop_story"]
+	var b3: Button = screen.mode_buttons["coop_pve"]
 	_check(b1.size.is_equal_approx(b2.size) and b2.size.is_equal_approx(b3.size) and b1.size.y >= 110.0, "three equal, large mode entries (%s / %s / %s)" % [b1.size, b2.size, b3.size])
 	var labels: Array = screen._mode_labels["2v2"]
 	_check((labels[0] as Label).text == Loc.t("room.mode.2v2") and (labels[1] as Label).text == Loc.t("room.mode.2v2.hint"), "2v2 entry explains four players in two teams")
@@ -1155,7 +1156,7 @@ func _test_mode_select() -> void:
 	_check(chosen == ["2v2", "1v1"] and back[0] == 1, "mode entries emit mode_chosen, back returns to menu")
 	Loc.set_locale("zh_CN")
 	_check((labels[0] as Label).text == "2v2 四人对战" and screen.status_label.text == "选择对战模式", "mode page in Chinese")
-	_check((screen._mode_labels["1v1"][0] as Label).text == "1v1 好友对战" and (screen._mode_labels["coop_story"][0] as Label).text == "双人合作剧情", "three explicit entries in Chinese")
+	_check((screen._mode_labels["1v1"][0] as Label).text == "1v1 好友对战" and (screen._mode_labels["coop_pve"][0] as Label).text == "双人合作挑战", "three explicit entries in Chinese")
 	Loc.set_locale("en")
 	screen.queue_free()
 	# 建房请求带 mode
@@ -1659,6 +1660,9 @@ func _test_startup_routing() -> void:
 class StubProgress extends RefCounted:
 	var loaded := 0
 	var settings_written: Array = []
+	var begin_calls: Array = []
+	var abandons := 0
+	var fail_code := ""
 
 	func update_settings(d: Dictionary) -> void:
 		settings_written.append(d.duplicate())
@@ -1667,13 +1671,45 @@ class StubProgress extends RefCounted:
 		loaded += 1
 		return {"ok": true, "notices": []}
 
+	# 形状同 progress_service.begin_pve（docs/v6_contract.md 第 5 节）
+	func begin_pve(d: String) -> Dictionary:
+		begin_calls.append(d)
+		if fail_code != "":
+			return {"ok": false, "error": fail_code}
+		return {"ok": true, "error": "", "run_id": "run-%d" % begin_calls.size(), "battle_id": "run-%d" % begin_calls.size(), "difficulty": d,
+			"seed": 42, "encounter": {"template_id": "forest_swarm", "npc_name_key": "progress.npc.bug_catcher", "terrain": "grass",
+			"solo": {"team": ["caterpie", "weedle", "paras"], "profile": "default", "tactics_enabled": true, "seat_bonus": {}}},
+			"player_team": ["bulbasaur", "charmander", "squirtle"], "resumed": false}
 
-func _write_fake_hub(with_signals: bool, path: String = FAKE_HUB_PATH) -> void:
+	func abandon_pve() -> Dictionary:
+		abandons += 1
+		return {"ok": true, "error": ""}
+
+
+const FAKE_PREVIEW_PATH := "user://test_fake_pve_preview.gd"
+# 另一路径（同一路径的脚本会被资源缓存，改写后不会重新加载）
+const FAKE_READY_HUB_PATH := "user://test_fake_solo_hub_ready.gd"
+
+
+# with_signals：契约信号 start_pve / start_practice / back_requested；with_ready：另有内置预览的 battle_ready(begin_result)
+func _write_fake_hub(with_signals: bool, path: String = FAKE_HUB_PATH, with_ready: bool = false) -> void:
 	var src := "extends Control\n"
 	if with_signals:
-		src += "signal start_stage(stage_id: String)\nsignal start_practice(team: Array)\nsignal back_requested()\nsignal settings_imported(settings: Dictionary)\n"
-		src += "var setup_args: Array = []\nfunc setup(p, b = null, _i = null) -> void:\n\tsetup_args = [p, b]\n"
+		src += "signal start_pve(difficulty: String)\nsignal start_practice(team: Array)\nsignal back_requested()\nsignal settings_imported(settings: Dictionary)\n"
+		src += "var setup_args: Array = []\nvar errors: Array = []\nfunc setup(p, b = null, _i = null) -> void:\n\tsetup_args = [p, b]\n"
+		src += "func show_pve_error(code: String) -> void:\n\terrors.append(code)\n"
+	if with_ready:
+		src += "signal battle_ready(begin_result: Dictionary)\n"
 	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(src)
+	f.close()
+
+
+# 对手预览页替身：setup(p_progress, p_icons, p_begin)、fight_requested(begin_result)、back_requested（同 pve_preview_screen.gd）
+func _write_fake_preview() -> void:
+	var src := "extends Control\nsignal fight_requested(begin_result: Dictionary)\nsignal back_requested()\nsignal ui_sound(ui_id: String)\n"
+	src += "var setup_args: Array = []\nfunc setup(p_progress, p_icons, p_begin: Dictionary) -> void:\n\tsetup_args = [p_progress, p_icons, p_begin]\n"
+	var f := FileAccess.open(FAKE_PREVIEW_PATH, FileAccess.WRITE)
 	f.store_string(src)
 	f.close()
 
@@ -1684,10 +1720,18 @@ func _test_solo_hub_entry() -> void:
 	var app := _make_app(bridge, FakeApi.new())
 	await process_frame
 	_write_fake_hub(true)
+	_write_fake_preview()
 	var stub := StubProgress.new()
 	app.progress = stub
 	app.solo_hub_path = FAKE_HUB_PATH
-	app.stage_session_factory = func(_stage_id: String): return null
+	app.pve_preview_path = FAKE_PREVIEW_PATH
+	var factory_calls: Array = []
+	app.pve_session_factory = func(begin: Dictionary):
+		factory_calls.append(begin.duplicate(true))
+		var cfg = BattleConfig.load_default()
+		var s = SoloSession.new(cfg)
+		s.setup_practice(cfg.section("teams").get("player", []))
+		return s
 	app.screen.solo_button.pressed.emit()
 	await process_frame
 	_check(app.screen != null and str(app.screen.name) == "SoloHubScreen" and app.session == null, "solo entry opens the solo hub")
@@ -1712,11 +1756,67 @@ func _test_solo_hub_entry() -> void:
 		app.session.leave()
 		await process_frame
 		_check(str(app.screen.name) == "SoloHubScreen", "practice end -> back to the hub")
-	# 关卡：未注入关卡会话工厂时回退为练习（不崩溃）
+	# 随机挑战：start_pve(difficulty) → begin_pve → 对手预览（setup 按参数名：progress / icons=null / begin_result）
 	app.show_solo_hub()
-	app.screen.emit_signal("start_stage", "stage_01")
+	app.screen.emit_signal("start_pve", "normal")
 	await process_frame
-	_check(app.session != null and app.screen.get_script() == BattleScreen, "start_stage without a stage session falls back to practice")
+	_check(stub.begin_calls == ["normal"], "start_pve -> progress.begin_pve(difficulty) (%s)" % [stub.begin_calls])
+	_check(str(app.screen.name) == "PvePreviewScreen" and app.session == null and factory_calls.is_empty(), "begin_pve ok -> opponent preview, no battle yet")
+	var args: Array = app.screen.setup_args
+	_check(args.size() == 3 and args[0] == stub and args[1] == null and str((args[2] as Dictionary).get("run_id", "")) == "run-1", "preview.setup(progress, null icons, begin_result) (%s)" % [args])
+	# 返回：回到单人中心，不放弃（active_run 保留）
+	app.screen.emit_signal("back_requested")
+	await process_frame
+	_check(str(app.screen.name) == "SoloHubScreen" and stub.abandons == 0 and app.session == null, "preview back -> hub, run not abandoned")
+	# 开战：SoloSession 由 begin_result 构造（工厂注入），结束回单人中心
+	app.screen.emit_signal("start_pve", "hard")
+	await process_frame
+	var begin2: Dictionary = (app.screen.setup_args[2] as Dictionary).duplicate(true)
+	app.screen.emit_signal("fight_requested", begin2)
+	await process_frame
+	_check(factory_calls.size() == 1 and str(factory_calls[0].get("run_id", "")) == "run-2" and str(factory_calls[0].get("difficulty", "")) == "hard", "fight -> session built from begin_result (%s)" % [factory_calls])
+	_check(app.session != null and not app.session.is_remote() and app.screen.get_script() == BattleScreen, "fight -> local battle screen")
+	if app.session != null:
+		app.session.leave()
+		await process_frame
+	_check(str(app.screen.name) == "SoloHubScreen", "pve battle end -> back to the hub")
+	# begin_pve 失败：不开战，留在单人中心并交给它说明原因
+	stub.fail_code = "other_tab_active"
+	app.screen.emit_signal("start_pve", "easy")
+	await process_frame
+	_check(str(app.screen.name) == "SoloHubScreen" and app.session == null and app.screen.errors == ["other_tab_active"], "begin_pve failure -> stay on hub with the reason (%s)" % [app.screen.errors])
+	stub.fail_code = ""
+	# 会话构造失败（工厂返回 null）：不改用练习，回单人中心说明
+	app.pve_session_factory = func(_b: Dictionary): return null
+	app.screen.emit_signal("start_pve", "easy")
+	await process_frame
+	app.screen.emit_signal("fight_requested", (app.screen.setup_args[2] as Dictionary).duplicate(true))
+	await process_frame
+	_check(str(app.screen.name) == "SoloHubScreen" and app.session == null and app.screen.errors.has("session_unavailable"), "no pve session -> hub, not a silent practice")
+	# 预览页缺失：直接开战
+	app.pve_preview_path = "res://scripts/app/__missing_preview__.gd"
+	var direct: Array = []
+	app.pve_session_factory = func(begin: Dictionary):
+		direct.append(str(begin.get("difficulty", "")))
+		var s = SoloSession.new(BattleConfig.load_default())
+		s.setup_practice([])
+		return s
+	app.screen.emit_signal("start_pve", "easy")
+	await process_frame
+	_check(direct == ["easy"] and app.screen.get_script() == BattleScreen, "missing preview script -> battle starts directly")
+	app.show_menu()
+	await process_frame
+	# 单人中心内置预览（battle_ready）：直接开战，不再由 app_main 预览
+	_write_fake_hub(true, FAKE_READY_HUB_PATH, true)
+	app.solo_hub_path = FAKE_READY_HUB_PATH
+	app.pve_preview_path = FAKE_PREVIEW_PATH
+	direct.clear()
+	app.show_solo_hub()
+	await process_frame
+	_check(app.screen.get_signal_connection_list("battle_ready").size() == 1 and app.screen.get_signal_connection_list("start_pve").size() == 1, "hub battle_ready and start_pve both wired")
+	app.screen.emit_signal("battle_ready", stub.begin_pve("normal"))
+	await process_frame
+	_check(direct == ["normal"] and app.screen.get_script() == BattleScreen, "hub battle_ready(begin_result) -> battle")
 	# 单人中心缺失 / 不合约定 → 立即练习
 	app.solo_hub_path = "res://scripts/app/__missing_hub__.gd"
 	app.show_solo_hub()
@@ -1731,7 +1831,7 @@ func _test_solo_hub_entry() -> void:
 	app.show_menu()
 	app.queue_free()
 	await process_frame
-	for path in [FAKE_HUB_PATH, FAKE_BAD_HUB_PATH]:
+	for path in [FAKE_HUB_PATH, FAKE_BAD_HUB_PATH, FAKE_PREVIEW_PATH, FAKE_READY_HUB_PATH]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 

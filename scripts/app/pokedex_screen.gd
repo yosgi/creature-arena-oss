@@ -499,16 +499,12 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 			_label(v, Loc.t("pokedex.detail.team.ready"), 24, UiStyle.GREEN)
 	elif known:
 		_label(v, Loc.t("pokedex.detail.team.locked"), 24, UiStyle.MUTED)
-	# 解锁来源（不泄露具体内容）与稀有度（仅已遇见 / 已解锁）
+	# 解锁来源（不泄露具体内容）与稀有度（仅已遇见 / 已解锁）：v6 起只有"初始伙伴"或"孵蛋获得"（旧关卡来源也按孵蛋显示，不再提关卡）
 	var src: Dictionary = model.unlock_source(fam)
-	match str(src["kind"]):
-		"starter":
-			_label(v, Loc.t("pokedex.detail.source.starter"), 24, UiStyle.GOLD)
-		"stage":
-			var sid: String = str(src["stage_id"])
-			_label(v, Loc.t("progress.dex.detail.source_stage", {"npc": content.npc_name(sid), "stage": content.stage_name(sid)}), 24, UiStyle.GOLD)
-		_:
-			_label(v, Loc.t("pokedex.detail.source.egg"), 24, UiStyle.GOLD)
+	if str(src["kind"]) == "starter":
+		_label(v, Loc.t("pokedex.detail.source.starter"), 24, UiStyle.GOLD)
+	else:
+		_label(v, Loc.t("pokedex.detail.source.egg"), 24, UiStyle.GOLD)
 	if known:
 		var r: Dictionary = model.rarity(fam)
 		if not r.is_empty():

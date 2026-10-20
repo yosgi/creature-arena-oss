@@ -1,5 +1,9 @@
 # 接口约定 v5：常驻换人、进化 HP、伙伴削弱、原作招式与状态、体型、图鉴、触摸列表、合作剧情、孵蛋
 
+**2026-10-21 新产品规则**：[随机 AI 挑战与孵蛋交接](egg_hatching_progression.md) 已取消顺序关卡、每日挑战、首通奖励与合作关卡资格。本文第 4 节及相关 `stage_id`／`daily`／奖励源字段只描述当前 v5 实现，不能用于下一版设计；战斗、触摸、图鉴与双人合作的通用约定仍有效。
+
+**战斗节奏后续要求**：现有普通攻击冷却与独立技能轮换过快；共享出手节拍、招式演出和网络一致性以 [战斗节奏交接](battle_pacing_handoff.md) 为目标。当前代码尚未实施。
+
 更新：2026-10-21。实现 [下一轮战斗与手机体验交接](next_combat_mobile_handoff.md) 与 [孵蛋系统交接](egg_hatching_progression.md) 前固定的接口。与旧约定（[battle_contract.md](battle_contract.md) v3 节、[progression_2v2_contract.md](progression_2v2_contract.md)、[net_protocol.md](net_protocol.md)）冲突时以本文为准；产品规则以两份交接文档为准。总体约束不变：不用 `class_name`；核心不依赖 Node；数值在 `data/*.json`；玩家可见文字走 `Loc.t`；存储 / 日志时间一律 UTC（带 Z），展示层才换算本地时间。
 
 ## 1. 战斗核心规则变化
