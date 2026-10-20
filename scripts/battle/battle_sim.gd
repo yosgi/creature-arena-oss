@@ -566,7 +566,7 @@ func effective_defense(u) -> float:
 
 # 移动速度：基础 × 状态 × 地形。
 func effective_speed(u) -> float:
-	return u.speed * status_mult(u, "speed_mult") * terrain_speed_multiplier()
+	return u.speed * config.get_float("sim", "movement_speed_multiplier", 1.0) * status_mult(u, "speed_mult") * terrain_speed_multiplier()
 
 
 func is_taunting(u) -> bool:

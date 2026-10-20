@@ -142,7 +142,7 @@ func _settle_draw(sim, side: String) -> void:
 		st["draw_progress"] = minf(1.0, float(st["draw_progress"]))
 
 
-# 在场主战（非 entering）蓄力；下场保留暂停；满后生成专属牌并停在 1.0。伙伴不蓄力。
+# 在场主战（非 entering）按阶段 CD 计时；下场暂停；转好后生成免费专属牌。伙伴不计时。
 func _tick_signature(sim, side: String, dt: float) -> void:
 	var u = sim.get_active_unit(side)
 	if u == null or not u.is_alive() or not u.is_on_field() or u.state == "entering":
@@ -154,7 +154,11 @@ func _tick_signature(sim, side: String, dt: float) -> void:
 		u.signature_cooldown = rest if rest > TIME_EPSILON else 0.0
 		return
 	if find_signature_card(side, u.id).is_empty():
-		var secs: float = float(sim.config.card("signature").get("charge_seconds", 0.0))
+		var sig: Dictionary = sim.config.card("signature")
+		var secs: float = float(sig.get("charge_seconds", 0.0))
+		var stages: Variant = sig.get("stage_cooldowns", [])
+		if stages is Array and not (stages as Array).is_empty():
+			secs = float((stages as Array)[mini(maxi(0, u.evolution_stage - 1), (stages as Array).size() - 1)])
 		if secs > 0.0:
 			u.signature_charge = minf(1.0, u.signature_charge + dt / secs)
 	_check_signature_ready(sim, u)
@@ -190,7 +194,7 @@ func _check_signature_ready(sim, u) -> void:
 
 # ---------------------------------------------------------------- 战斗事件
 
-# 一次伤害结算后：受击方推进精灵球进度，攻击方推进抽牌进度（主战与伙伴都算）与在场主战的绝招蓄力。
+# 一次伤害结算后：受击方推进精灵球进度，攻击方推进抽牌进度（主战与伙伴都算）；命中加速大招 CD 默认为 0。
 func on_damage(sim, attacker, target, amount: int, move_id: String) -> void:
 	if target == null or amount <= 0:
 		return
@@ -209,7 +213,7 @@ func on_damage(sim, attacker, target, amount: int, move_id: String) -> void:
 	if draw_gain > 0.0:
 		_add_draw_progress(sim, attacker.side, draw_gain, "hit")
 		_settle_draw(sim, attacker.side)
-	# 绝招蓄力：只给在场主战（非 entering、非伙伴）；绝招本身的伤害不给自己充能
+	# 可选的命中加速：默认配置为 0，保留字段供特殊技能使用；绝招自身不加速 CD
 	if move_id == "" or String(sim.config.move(move_id).get("kind", "")) == "signature":
 		return
 	if String(sim.active.get(attacker.side, "")) != attacker.id or not attacker.is_on_field() or attacker.state == "entering":

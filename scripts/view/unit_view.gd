@@ -19,6 +19,8 @@ const FAINT_HOLD_TIME := 0.25
 const HP_BAR_W := 44.0
 const HP_BAR_H := 6.0
 const WALK_STATES := ["seeking", "approaching", "retreating"]
+const WALK_ANIM_RATE := 0.84
+const IDLE_ANIM_RATE := 0.9
 const REMOTE_RATE := 14.0        # 远程插值指数逼近速率（1/秒）：每帧 position += (目标 - position) × (1 - e^(-rate·dt))
 const REMOTE_SNAP_DIST := 96.0   # 超过该距离直接跳到目标（换人出生点等瞬移）
 const EVO_FLASH_TIME := 0.6
@@ -213,7 +215,7 @@ func update(delta: float, u) -> void:
 	elif hurt_timer > 0.0 and state != "attacking":
 		want = "hurt"
 	_set_anim(want)
-	anim_time += delta * anim_rate
+	anim_time += delta * anim_rate * (WALK_ANIM_RATE if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
 	if faint_time >= 0.0:
 		faint_time += delta
 		if faint_time > _faint_total() + FAINT_HOLD_TIME + FAINT_FADE_TIME:
