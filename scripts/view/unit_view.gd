@@ -25,13 +25,14 @@ const EVO_FLASH_TIME := 0.6
 const EVO_AURA_TIME := 2.2
 const STAGE_SCALE_STEP := 0.06   # 每进化一阶体型放大（缺进化形态图时也能看出变化）
 const GOLD := Color("f4cb61")
-const STATUS_ORDER: Array[String] = ["taunt", "mark", "burn", "slow", "atk_up", "def_up", "regen"]
+const STATUS_ORDER: Array[String] = ["taunt", "mark", "burn", "poisoned", "slow", "atk_up", "def_up", "regen"]
 const STATUS_COLORS := {
 	"atk_up": Color("ff6b5e"),
 	"def_up": Color("4fa3ff"),
 	"slow": Color("a88bff"),
 	"regen": Color("6cd36c"),
 	"burn": Color("ff8a3d"),
+	"poisoned": Color("be67df"),
 	"mark": Color("ff3b5c"),
 	"taunt": Color("ffd23f"),
 }
@@ -497,6 +498,9 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, sid: String, r: float, 
 			ci.draw_line(c + Vector2(0, -r * 0.55), c + Vector2(0, r * 0.55), w, lw * 1.2)
 		"burn":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.7), c + Vector2(r * 0.45, r * 0.15), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.45, r * 0.15)]), w)
+		"poisoned":
+			ci.draw_circle(c + Vector2(-r * 0.25, r * 0.12), r * 0.23, w)
+			ci.draw_circle(c + Vector2(r * 0.24, -r * 0.28), r * 0.16, w)
 		"mark":
 			ci.draw_arc(c, r * 0.5, 0.0, TAU, 12, w, lw, true)
 			ci.draw_line(c + Vector2(-r * 0.8, 0), c + Vector2(-r * 0.25, 0), w, lw)

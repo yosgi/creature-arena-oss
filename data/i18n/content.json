@@ -244,7 +244,9 @@
     "move.roster_guard": "Support Guard",
     "move.roster_heal": "Support Heal",
     "move.roster_normal_claw_plus": "Normal Strike+",
-    "move.roster_water_claw_plus": "Water Strike+"
+    "move.roster_water_claw_plus": "Water Strike+",
+    "move.roster_harden": "Harden",
+    "status.poisoned": "Poisoned"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -491,6 +493,8 @@
     "move.roster_guard": "支援守护",
     "move.roster_heal": "支援治疗",
     "move.roster_normal_claw_plus": "一般强突击",
-    "move.roster_water_claw_plus": "水强突击"
+    "move.roster_water_claw_plus": "水强突击",
+    "move.roster_harden": "变硬",
+    "status.poisoned": "中毒"
   }
 }

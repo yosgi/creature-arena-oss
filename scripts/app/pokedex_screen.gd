@@ -212,7 +212,7 @@ func open_detail(fid: String, with_sound: bool = true) -> void:
 		if str(f.get("secondary_type", "")) != "":
 			types.append(Loc.t("type." + str(f["secondary_type"])))
 		v.add_child(_detail_label(Loc.t("progress.dex.detail.types", {"types": Loc.t("progress.type_sep").join(types)}), 26, UiStyle.MUTED))
-		var role: String = content.family_role(content.family_of(fid))
+		var role: String = content.form_role(fid)
 		if role != "":
 			v.add_child(_detail_label(Loc.t("progress.dex.detail.role", {"role": Loc.role_name(role)}), 26, UiStyle.MUTED))
 	var chain: Array[String] = []

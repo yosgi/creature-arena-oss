@@ -922,6 +922,9 @@
     },
     "taunt": {
       "taunt": true
+    },
+    "poisoned": {
+      "damage_pct_per_second": 0.01
     }
   },
   "barrels": {
