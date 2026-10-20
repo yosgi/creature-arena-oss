@@ -1,5 +1,7 @@
 # 手机战斗界面（v4：看得懂的卡牌、2v2 战场可读性；v3：伙伴、进化、木桶、中英文与音效信号）
 
+**后续变更待实现**：常驻换人牌占左侧固定槽，另外三个普通槽随机抽取；图鉴／编队／关卡触摸滑动与详情滚动见 [下一轮战斗与手机体验交接](next_combat_mobile_handoff.md)。下文四张随机普通牌的描述仅属当前实现基线。
+
 更新：2026-10-20。本文记录战斗表现层（`scripts/view/*` 画面 + `scripts/ui/battle_hud.gd` HUD + 共用的 `scripts/ui/battle_text.gd`、`scripts/ui/team_view.gd`），对应 [单人进度与 2v2 交接](progression_2v2_handoff.md) 的"P0：玩家必须看懂牌"与"P1：四人手机战场可读性"、[接口约定 v4](progression_2v2_contract.md) 第 1 节、[战斗系统接口约定](battle_contract.md) 顶部 v3 节与仍有效的 v2 约定、[本地化与音效设计](localization_audio_design.md)。v4 增量见下方"v4：卡牌 P0"与"v4：2v2"两节，与 v3 描述冲突处以 v4 为准；1v1 的布局、颜色与交互保持 v3 不变（卡面内容按 P0 重排）。宝可梦仍由 AI 自主移动与攻击，玩家只通过手牌干预。
 
 ## v4：卡牌 P0（不查文档也能看懂）
