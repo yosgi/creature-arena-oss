@@ -48,7 +48,7 @@
     "card.evolve": "Evolve",
     "card.evolve.desc": "Evolve your active Pokémon by one stage and boost its stats. The final stage unlocks auto signature.",
     "card.signature": "Signature",
-    "card.signature.desc": "Unleash this Pokémon's signature move. Drag onto the field to aim.",
+    "card.signature.desc": "Free when its cooldown ends. Drag onto the field to aim; evolution shortens the cooldown.",
     "role.ranged": "Ranged",
     "role.melee": "Melee",
     "role.tank": "Tank",
@@ -244,7 +244,9 @@
     "move.roster_guard": "Support Guard",
     "move.roster_heal": "Support Heal",
     "move.roster_normal_claw_plus": "Normal Strike+",
-    "move.roster_water_claw_plus": "Water Strike+"
+    "move.roster_water_claw_plus": "Water Strike+",
+    "move.roster_harden": "Harden",
+    "status.poisoned": "Poisoned"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -295,7 +297,7 @@
     "card.evolve": "进化",
     "card.evolve.desc": "让主战宝可梦进化一个阶段并提升属性；最终阶段解锁自动绝招。",
     "card.signature": "绝招",
-    "card.signature.desc": "释放该宝可梦的专属绝招，拖到战场上瞄准。",
+    "card.signature.desc": "冷却结束后免费释放，拖到战场上瞄准；进化会缩短冷却。",
     "role.ranged": "远程输出",
     "role.melee": "近战输出",
     "role.tank": "肉盾",
@@ -491,6 +493,8 @@
     "move.roster_guard": "支援守护",
     "move.roster_heal": "支援治疗",
     "move.roster_normal_claw_plus": "一般强突击",
-    "move.roster_water_claw_plus": "水强突击"
+    "move.roster_water_claw_plus": "水强突击",
+    "move.roster_harden": "变硬",
+    "status.poisoned": "中毒"
   }
 }

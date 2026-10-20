@@ -29,6 +29,7 @@ var base_max_hp: int = 1
 var base_attack: int = 1
 var base_defense: int = 1
 var base_speed: float = 0.0
+var base_preferred_range: float = 100.0
 var base_move_ids: Array[String] = []
 var base_signature: String = ""
 var base_partner_skill: String = ""
@@ -43,8 +44,8 @@ var action_time_left: float = 0.0
 
 # v2：专属绝招与护盾
 var signature_move_id: String = ""
-var signature_charge: float = 0.0      # 0..1，满 1.0 时生成绝招牌
-var signature_cooldown: float = 0.0    # 打出绝招后的等待秒数（cooldown_after_play）
+var signature_charge: float = 0.0      # 0..1 的阶段冷却进度，满 1.0 时生成免费绝招牌
+var signature_cooldown: float = 0.0    # 额外等待秒数（cooldown_after_play，默认 0）
 var shield_time_left: float = 0.0
 var shield_reduction: float = 0.0      # 当前护盾的减伤比例
 # 上一 tick 位移 / dt，供投射物预判与画面使用；不在场时为零。
@@ -82,6 +83,7 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 	base_speed = float(creature.get("speed", 0.0))
 	radius = float(creature.get("radius", 16.0))
 	preferred_range = float(creature.get("preferred_range", 100.0))
+	base_preferred_range = preferred_range
 	base_move_ids.clear()
 	var moves: Variant = creature.get("moves", [])
 	if moves is Array:
@@ -122,6 +124,8 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	max_evolution_stage = max_stage_of(creature)
 	evolution_stage = clampi(stage, 1, max_evolution_stage)
 	var entry := stage_entry(creature, evolution_stage)
+	role = String(entry.get("role", creature.get("role", "ranged")))
+	preferred_range = float(entry.get("preferred_range", base_preferred_range))
 	max_hp = maxi(1, int(round(float(base_max_hp) * float(entry.get("hp_mult", 1.0)))))
 	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)))))
 	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)))))

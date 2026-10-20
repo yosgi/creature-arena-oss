@@ -1463,6 +1463,16 @@ func _unit_charge(unit) -> float:
 	return clampf(float(c), 0.0, 1.0) if c != null else 0.0
 
 
+func _signature_cycle_seconds(unit) -> float:
+	var sig: Dictionary = (_cfg_section("cards").get("signature", {}) as Dictionary)
+	var secs: float = float(sig.get("charge_seconds", 30.0))
+	var stages: Variant = sig.get("stage_cooldowns", [])
+	if stages is Array and not (stages as Array).is_empty():
+		var stage: int = int(_ug(unit, "evolution_stage", 1))
+		secs = float((stages as Array)[mini(maxi(0, stage - 1), (stages as Array).size() - 1)])
+	return maxf(0.1, secs)
+
+
 func _side_of(unit_id: String) -> String:
 	var unit = _units().get(unit_id)
 	return str(unit.side) if unit != null else ""
@@ -2468,7 +2478,7 @@ func _avatar_tex(creature_id: String, stage: int) -> Texture2D:
 	return tex
 
 
-# 绝招卡（就绪）：金色发光边框；所属宝可梦名 + 费用；蓄力环（满级时为自动倒计时环）；招式名；一句效果（范围 / 直线伤害）；
+# 绝招卡（就绪）：金色发光边框；所属宝可梦名；就绪环（满级时为自动倒计时环）；招式名；一句效果（范围 / 直线伤害）；
 # 底部 READY / 自动倒计时 / 原因
 func _draw_signature_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	var s: float = rect.size.y / CARD_H
@@ -2516,7 +2526,7 @@ func _draw_signature_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 		_text(BattleText.resolve(info["short_ref"]), Vector2(cx, rect.position.y + 174.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
 
 
-# 绝招槽（尚未蓄满）：在场宝可梦（含星标）、招式名、蓄力进度环与百分比（冷却时显示剩余秒数）
+# 绝招槽（CD 未好）：在场宝可梦、招式名、冷却进度环和剩余秒数。
 func _draw_signature_charging(rect: Rect2) -> void:
 	var s: float = rect.size.y / CARD_H
 	draw_rect(rect, CARD_DARK)
@@ -2533,10 +2543,11 @@ func _draw_signature_charging(rect: Rect2) -> void:
 	if charge > 0.0:
 		draw_arc(rc, 34.0 * s, -PI * 0.5, -PI * 0.5 + TAU * charge, 40, Color(GOLD, 0.85), 7.0 * s, false)
 	var cd: float = float(_ug(u, "signature_cooldown", 0.0))
-	var center_text := Loc.t("battle.sig.seconds", {"seconds": ceili(cd)}) if cd > 0.0 else ("%d%%" % floori(charge * 100.0))
+	var remaining := cd + (1.0 - charge) * _signature_cycle_seconds(u)
+	var center_text := Loc.t("battle.sig.seconds", {"seconds": ceili(remaining)})
 	_text(center_text, Vector2(cx, rc.y + 8.0 * s), 23.0 * s, WHITE, 1, 60.0 * s)
 	_text_box(BattleText.resolve(_move_ref(_unit_signature_move(str(u.id)))), cx, rect.position.y + 122.0 * s, 32.0 * s, 22.0 * s, Color(GOLD, 0.7), mw)
-	_text(Loc.t("battle.sig.cooldown") if cd > 0.0 else Loc.t("battle.sig.charging"), Vector2(cx, rect.position.y + 171.0 * s), 20.0 * s, DIM.lightened(0.2), 1, mw)
+	_text(Loc.t("battle.sig.cooldown"), Vector2(cx, rect.position.y + 171.0 * s), 20.0 * s, DIM.lightened(0.2), 1, mw)
 
 
 # 后备宝可梦已生成的绝招小卡（禁用）

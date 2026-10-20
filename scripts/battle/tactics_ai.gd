@@ -173,7 +173,7 @@ func _step_signature(sim, u, hand: Array, cfg: Dictionary) -> bool:
 			continue
 		if u.is_final_stage() and int(aim["hits"]) < int(cfg["manual_multi_hits"]):
 			continue
-		if _try(sim, card, {"point": aim["point"]}, int(cfg["pokeball_reserve"])):
+		if _try(sim, card, {"point": aim["point"]}):
 			return true
 	return false
 

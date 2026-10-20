@@ -131,7 +131,7 @@ func get_partner_targets(side: String) -> Array   # 可被伙伴牌指定的队�
 - `resources.draw`：start_hand、hand_max、natural_interval、on_damage_dealt_per_hp_ratio、per_hit_cap。造成伤害推进"抽牌进度"，公式同上（以目标 max_hp 计）。手牌满时进度停在 1.0，空出位置后立即抽。
 - `cards`：卡牌定义 id → {display_name, cost, weight, target, ...}。`kind` 缺省为 id 本身（swap / shield / signature），地形牌 `kind = "terrain"` 且带 `arg`。`weight` 为普通抽牌池权重；**signature 不在抽牌池**（无 weight）。当本方没有存活后备时 swap 权重视为 0。
 - `cards.shield`：damage_reduction、duration。护盾不叠加，再打出刷新剩余时间。
-- `cards.signature`：charge_seconds（在场自然蓄满秒数）、on_damage_dealt_per_hp_ratio、per_hit_cap（命中加速）、cooldown_after_play。
+- `cards.signature`：`cost = 0`；`stage_cooldowns = [30, 25, 20]`（按当前进化阶段选择，在场按时间推进 CD，下场暂停，进化保留已有进度）；`charge_seconds` 仅作旧配置回退值。默认 `on_damage_dealt_per_hp_ratio = 0`、`per_hit_cap = 0`，普通命中不加速；`cooldown_after_play` 保留兼容字段，当前为 0。
 - `creatures.*.signature`：该宝可梦的绝招 move_id。`creatures.*.moves` 仍是两招小技能，由单位 AI 自主使用。
 - `moves.*`：`kind` 增加 `signature`，带 `shape`（`circle` | `line`）、`range`（施放点距施放者的最大距离）、circle 用 `radius`、line 用 `width`（长度 = range）、`windup`（预警时长）。
 - `projectiles`：aim_lead（0 = 瞄准发射瞬间目标位置，1 = 按目标当前速度完全预判）、max_travel_factor（最大飞行距离 = move.range × 该值）、hit_any_enemy（命中路径上任一可被攻击的敌方单位）。

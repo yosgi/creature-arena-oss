@@ -988,6 +988,13 @@ func _settle_partner(sim, side: String) -> void:
 # ---------------------------------------------------------------- 快照
 
 func _approx(a: Variant, b: Variant) -> bool:
+	if a is Dictionary and b is Dictionary:
+		if (a as Dictionary).size() != (b as Dictionary).size():
+			return false
+		for key in a:
+			if not (b as Dictionary).has(key) or not _approx(a[key], b[key]):
+				return false
+		return true
 	if typeof(a) == TYPE_VECTOR2 or typeof(b) == TYPE_VECTOR2:
 		return Vector2(a).distance_to(Vector2(b)) < 0.01
 	if typeof(a) == TYPE_FLOAT or typeof(b) == TYPE_FLOAT:
@@ -1202,7 +1209,11 @@ func _play_2v2(rng_seed: int, draw_seeds: Dictionary, tactics: bool, seconds: fl
 			var s := var_to_str(ev)
 			log.append(s)
 			if not ["card_drawn", "card_recycled"].has(String(ev["type"])):
-				pub.append(s)
+				# 签名卡的私有 card_id 在服务端按观察席位过滤；公开流只比较公开字段。
+				var public_ev: Dictionary = (ev as Dictionary).duplicate(true)
+				if String(ev["type"]) == "signature_ready":
+					public_ev.erase("card")
+				pub.append(var_to_str(public_ev))
 	return {"sim": sim, "log": log, "pub": pub}
 
 

@@ -11,7 +11,7 @@ const PARTICLE_CACHE_SIZE := 128
 const MAX_EFFECTS := 64
 const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 的横条按"高 = 帧宽"切；更高的图按 64 网格切
 
-enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN }
+enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL }
 
 var arena_rect := Rect2(0, 0, 480, 576)
 var pixel := false
@@ -115,14 +115,19 @@ func spawn_sparks(pos: Vector2, color: Color, count: int, reach: float, life: fl
 	_push({"kind": Kind.SPARKS, "pos": pos, "color": color, "n": _scaled(count), "reach": reach, "life": life, "t": 0.0, "seed": randi() % 997})
 
 
+# 属性命中符号叠在原有贴图上；形状、运动方向与颜色一起区分属性。
+func spawn_elemental_impact(element: String, pos: Vector2, color: Color, scale: float = 1.0, life: float = 0.52) -> void:
+	_push({"kind": Kind.ELEMENTAL, "element": element, "pos": pos, "color": color, "scale": scale, "life": life, "t": 0.0})
+
+
 # 出入场光柱
 func spawn_beam(pos: Vector2, color: Color, life: float = 0.45) -> void:
 	_push({"kind": Kind.BEAM, "pos": pos, "color": color, "life": life, "t": 0.0})
 
 
 # 绝招结算：圆形区域（中心爆闪 + 冲击环 + 落雷折线 + 放大序列帧）
-func spawn_signature_circle(center: Vector2, radius: float, color: Color, frames: Dictionary, life: float = 0.75) -> void:
-	_push({"kind": Kind.SIG_CIRCLE, "pos": center, "radius": radius, "color": color, "frames": frames, "life": life, "t": 0.0, "seed": randi() % 997})
+func spawn_signature_circle(center: Vector2, radius: float, color: Color, frames: Dictionary, life: float = 0.75, element: String = "electric") -> void:
+	_push({"kind": Kind.SIG_CIRCLE, "pos": center, "radius": radius, "color": color, "frames": frames, "life": life, "t": 0.0, "element": element, "seed": randi() % 997})
 
 
 # 绝招结算：直线光束（外辉 + 白芯 + 沿方向滚动平铺的序列帧 + 末端冲击）
@@ -276,6 +281,72 @@ func _draw() -> void:
 				_draw_dome(e, p)
 			Kind.FAN:
 				_draw_fan(e, p)
+			Kind.ELEMENTAL:
+				_draw_elemental(e, p)
+
+
+# 低密度几何叠层：手机小屏也能从轮廓辨认招式属性。
+func _draw_elemental(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var col: Color = e["color"]
+	var element: String = e["element"]
+	var scale: float = float(e["scale"])
+	var a := 1.0 - p
+	var r := (13.0 + 24.0 * p) * scale
+	match element:
+		"fire":
+			for k in 5:
+				var x := float(k - 2) * 8.0 * scale
+				var foot := c + Vector2(x, 7.0 * scale)
+				var tip := c + Vector2(x * 0.5, -(18.0 + float(k % 3) * 8.0) * scale - 22.0 * p * scale)
+				draw_colored_polygon(PackedVector2Array([foot + Vector2(-5, 0) * scale, foot + Vector2(5, 0) * scale, tip]), Color(col, a * 0.8))
+		"water":
+			for k in 6:
+				var ang := TAU * float(k) / 6.0
+				var q := c + Vector2(cos(ang), sin(ang) * 0.6) * r
+				draw_circle(q, (4.0 + float(k % 2) * 2.0) * scale * a, Color(col.lightened(0.35), a))
+			draw_arc(c, r * 0.8, 0.0, TAU, 24, Color(col, a * 0.7), 3.0 * scale, true)
+		"electric":
+			for k in 4:
+				var ang := TAU * float(k) / 4.0 + PI * 0.25
+				var d := Vector2(cos(ang), sin(ang))
+				var n := Vector2(-d.y, d.x)
+				var tip := c + d * r * 1.55
+				draw_polyline(PackedVector2Array([c, c + d * r * 0.6 + n * 7.0 * scale, c + d * r * 0.9 - n * 5.0 * scale, tip]), Color(col.lightened(0.3), a), 4.0 * scale, true)
+		"grass", "bug":
+			for k in 5:
+				var ang := TAU * float(k) / 5.0 + p * (0.5 if element == "bug" else -0.3)
+				var d := Vector2(cos(ang), sin(ang))
+				var n := Vector2(-d.y, d.x)
+				var q := c + d * r
+				draw_colored_polygon(PackedVector2Array([q - d * 9.0 * scale, q + n * 6.0 * scale, q + d * 12.0 * scale, q - n * 6.0 * scale]), Color(col, a * 0.85))
+		"rock", "ground":
+			for k in 5:
+				var ang := TAU * float(k) / 5.0
+				var d := Vector2(cos(ang), sin(ang))
+				var q := c + d * r
+				if element == "rock":
+					draw_colored_polygon(PackedVector2Array([q + Vector2(-5, 4) * scale, q + Vector2(0, -7) * scale, q + Vector2(7, -2) * scale, q + Vector2(5, 6) * scale]), Color(col, a))
+				else:
+					draw_circle(q + Vector2(0, 7.0 * p) * scale, 6.0 * scale * a, Color(col, a * 0.75))
+		"poison":
+			for k in 5:
+				var q := c + Vector2(float(k - 2) * 12.0, -r * (0.4 + float(k % 3) * 0.25)) * scale
+				draw_arc(q, (5.0 + float(k % 2) * 3.0) * scale, 0.0, TAU, 16, Color(col, a), 2.5 * scale, true)
+		"psychic", "ghost":
+			for k in 3:
+				var rr := r * (0.5 + float(k) * 0.27)
+				draw_arc(c, rr, p * TAU + float(k), p * TAU + float(k) + PI * 1.3, 24, Color(col, a * (1.0 - float(k) * 0.2)), (4.0 - float(k)) * scale, true)
+		"fairy":
+			for k in 5:
+				var ang := TAU * float(k) / 5.0
+				var q := c + Vector2(cos(ang), sin(ang)) * r
+				draw_line(q + Vector2(-6, 0) * scale, q + Vector2(6, 0) * scale, Color(col, a), 2.5 * scale)
+				draw_line(q + Vector2(0, -6) * scale, q + Vector2(0, 6) * scale, Color(col, a), 2.5 * scale)
+		"fighting", "normal":
+			for k in 3:
+				var q := c + Vector2(-15.0 + float(k) * 13.0, -r * 0.5 + float(k) * 5.0) * scale
+				draw_line(q, q + Vector2(18, 21) * scale, Color(col, a), (5.0 if element == "fighting" else 3.0) * scale)
 
 
 func _frame_at(frames: Dictionary, t: float, fps: float) -> int:
@@ -300,7 +371,7 @@ func _draw_sig_circle(e: Dictionary, p: float) -> void:
 		var rr := r * (0.5 + 0.9 * (1.0 - (1.0 - rp) * (1.0 - rp)))
 		draw_arc(c, rr, 0.0, TAU, 48, Color(col.lightened(0.4), 1.0 - rp), 8.0 * (1.0 - rp) + 2.0, true)
 	# 3. 落雷折线（前 45%）
-	if p < 0.45:
+	if p < 0.45 and str(e.get("element", "electric")) == "electric":
 		var a := 1.0 - p / 0.45
 		var sd: int = int(e["seed"])
 		for k in 5:

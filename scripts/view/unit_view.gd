@@ -19,19 +19,22 @@ const FAINT_HOLD_TIME := 0.25
 const HP_BAR_W := 44.0
 const HP_BAR_H := 6.0
 const WALK_STATES := ["seeking", "approaching", "retreating"]
+const WALK_ANIM_RATE := 0.84
+const IDLE_ANIM_RATE := 0.9
 const REMOTE_RATE := 14.0        # 远程插值指数逼近速率（1/秒）：每帧 position += (目标 - position) × (1 - e^(-rate·dt))
 const REMOTE_SNAP_DIST := 96.0   # 超过该距离直接跳到目标（换人出生点等瞬移）
 const EVO_FLASH_TIME := 0.6
 const EVO_AURA_TIME := 2.2
 const STAGE_SCALE_STEP := 0.06   # 每进化一阶体型放大（缺进化形态图时也能看出变化）
 const GOLD := Color("f4cb61")
-const STATUS_ORDER: Array[String] = ["taunt", "mark", "burn", "slow", "atk_up", "def_up", "regen"]
+const STATUS_ORDER: Array[String] = ["taunt", "mark", "burn", "poisoned", "slow", "atk_up", "def_up", "regen"]
 const STATUS_COLORS := {
 	"atk_up": Color("ff6b5e"),
 	"def_up": Color("4fa3ff"),
 	"slow": Color("a88bff"),
 	"regen": Color("6cd36c"),
 	"burn": Color("ff8a3d"),
+	"poisoned": Color("be67df"),
 	"mark": Color("ff3b5c"),
 	"taunt": Color("ffd23f"),
 }
@@ -212,7 +215,7 @@ func update(delta: float, u) -> void:
 	elif hurt_timer > 0.0 and state != "attacking":
 		want = "hurt"
 	_set_anim(want)
-	anim_time += delta * anim_rate
+	anim_time += delta * anim_rate * (WALK_ANIM_RATE if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
 	if faint_time >= 0.0:
 		faint_time += delta
 		if faint_time > _faint_total() + FAINT_HOLD_TIME + FAINT_FADE_TIME:
@@ -497,6 +500,9 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, sid: String, r: float, 
 			ci.draw_line(c + Vector2(0, -r * 0.55), c + Vector2(0, r * 0.55), w, lw * 1.2)
 		"burn":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.7), c + Vector2(r * 0.45, r * 0.15), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.45, r * 0.15)]), w)
+		"poisoned":
+			ci.draw_circle(c + Vector2(-r * 0.25, r * 0.12), r * 0.23, w)
+			ci.draw_circle(c + Vector2(r * 0.24, -r * 0.28), r * 0.16, w)
 		"mark":
 			ci.draw_arc(c, r * 0.5, 0.0, TAU, 12, w, lw, true)
 			ci.draw_line(c + Vector2(-r * 0.8, 0), c + Vector2(-r * 0.25, 0), w, lw)

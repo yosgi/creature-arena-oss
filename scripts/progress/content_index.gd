@@ -156,6 +156,21 @@ func family_role(family_id: String) -> String:
 	return str(_roles.get(family_id, ""))
 
 
+# 图鉴按当前形态显示职业；进化可以改变职业。
+func form_role(form_id: String) -> String:
+	var family_id := family_of(form_id)
+	var base := family_role(family_id)
+	var stage := form_stage(form_id)
+	var creature: Variant = _roster_creatures.get(family_id, {})
+	if creature is Dictionary:
+		var evo: Variant = (creature as Dictionary).get("evolution", {})
+		if evo is Dictionary:
+			for raw in (evo as Dictionary).get("stages", []):
+				if raw is Dictionary and int((raw as Dictionary).get("stage", 0)) == stage:
+					return str((raw as Dictionary).get("role", base))
+	return base
+
+
 func stage1_form(family_id: String) -> String:
 	return form_for(family_id, 1)
 

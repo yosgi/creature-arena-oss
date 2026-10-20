@@ -531,11 +531,12 @@ func _test_auto_signature() -> void:
 	_check(_find(evs, "card_rejected").is_empty(), "no card_rejected for auto")
 	_step_seconds(sim, 3.0, evs)
 	_check(_find(evs, "signature_telegraph", {"unit_id": me.id}).size() == 1 and _find(evs, "signature_resolved", {"unit_id": me.id}).size() == 1, "resolved exactly once")
-	_check(sim.rules.find_signature_card("player", me.id).is_empty() and is_zero_approx(me.signature_charge), "card and charge consumed")
+	_check(sim.rules.find_signature_card("player", me.id).is_empty() and me.signature_charge > 0.0 and me.signature_charge < 1.0, "card consumed and next cooldown started")
 	# auto_costs_pokeballs=true：同一张牌、扣球；不足时不自动出
 	var sim2 = _new_sim(5, func(d: Dictionary) -> void:
 		_quiet(d)
-		(d["cards"]["signature"] as Dictionary)["auto_costs_pokeballs"] = true)
+		(d["cards"]["signature"] as Dictionary)["auto_costs_pokeballs"] = true
+		(d["cards"]["signature"] as Dictionary)["cost"] = 3)
 	_settle(sim2)
 	_pin_units(sim2)
 	var me2 = sim2.get_active_unit("player")
@@ -548,7 +549,7 @@ func _test_auto_signature() -> void:
 	_set_balls(sim2, "player", 5)
 	_step_seconds(sim2, 1.0, evs2)
 	var cp2 := _find(evs2, "card_played", {"card_id": sig2, "auto": true})
-	_check(cp2.size() == 1 and int(cp2[0]["cost"]) == int(_base["cards"]["signature"]["cost"]), "auto pays cost when configured")
+	_check(cp2.size() == 1 and int(cp2[0]["cost"]) == 3, "auto pays cost when configured")
 
 
 func _test_manual_preempts() -> void:

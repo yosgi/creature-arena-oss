@@ -94,6 +94,7 @@ func _initialize() -> void:
 	_run("hand_full_stops_draw", _test_hand_full)
 	_run("weighted_draw", _test_weighted_draw)
 	_run("signature_charge_lifecycle", _test_signature_charge)
+	_run("signature_stage_cooldowns", _test_signature_stage_cooldowns)
 	_run("signature_pause_on_bench", _test_signature_pause)
 	_run("signature_hit_acceleration_and_cooldown", _test_signature_accel)
 	_run("signature_circle_hits_inside_only", _test_signature_circle)
@@ -703,8 +704,8 @@ func _test_signature_charge() -> void:
 		if String(c["kind"]) == "signature" and String(c["unit_id"]) == me.id:
 			mine += 1
 	_check(mine == 1 and _find(evs, "signature_ready", {"unit_id": me.id}).size() == 1, "at most one signature card per unit")
-	# 打出后归零重新蓄力
-	_set_balls(sim, "player", 5)
+	# CD 转好即可释放：即使精灵球为 0 也能手动出招。
+	_set_balls(sim, "player", 0)
 	var sig := String(sim.rules.find_signature_card("player", me.id)["card_id"])
 	var enemy = sim.get_active_unit("opponent")
 	_drain(sim)
@@ -712,10 +713,32 @@ func _test_signature_charge() -> void:
 	var evs2 := _drain(sim)
 	_check(is_zero_approx(me.signature_charge), "charge reset on play")
 	_check(_find(evs2, "card_played", {"card_id": sig, "kind": "signature", "unit_id": me.id}).size() == 1, "card_played signature")
-	_check(_find(evs2, "pokeballs_changed", {"side": "player", "delta": -int(_base["cards"]["signature"]["cost"])}).size() == 1, "signature cost paid")
+	_check(int(sim.get_side_state("player")["pokeballs"]) == 0 and _find(evs2, "pokeballs_changed", {"side": "player"}).is_empty(), "signature costs no balls")
 	_check(_find(evs2, "signature_telegraph", {"unit_id": me.id}).size() == 1 and sim.telegraphs.size() == 1, "telegraph created")
 	_check(me.state == "channeling", "owner channeling")
 	_check(sim.rules.find_signature_card("player", me.id).is_empty(), "card consumed")
+
+
+func _test_signature_stage_cooldowns() -> void:
+	var stage_cds: Array = _base["cards"]["signature"]["stage_cooldowns"]
+	_check(stage_cds.size() >= 3 and float(stage_cds[0]) > float(stage_cds[1]) and float(stage_cds[1]) > float(stage_cds[2]), "evolution shortens signature cooldown")
+	var sim = _new_sim(5, _quiet)
+	_immortal(sim)
+	_settle(sim)
+	var me = sim.get_active_unit("player")
+	_step_seconds(sim, 5.0)
+	var first: float = me.signature_charge
+	_check(absf(first - 5.0 / float(stage_cds[0])) < 0.02, "stage 1 uses base cooldown")
+	sim.evolve_unit(me)
+	_check(is_equal_approx(me.signature_charge, first), "evolution preserves cooldown progress")
+	_step_seconds(sim, 5.0)
+	_check(absf(me.signature_charge - first - 5.0 / float(stage_cds[1])) < 0.02, "stage 2 cooldown advances faster")
+	var other = sim.get_active_unit("opponent")
+	sim.evolve_unit(other)
+	sim.evolve_unit(other)
+	var before: float = other.signature_charge
+	_step_seconds(sim, 5.0)
+	_check(absf(other.signature_charge - before - 5.0 / float(stage_cds[2])) < 0.02, "stage 3 has shortest cooldown")
 
 
 func _test_signature_pause() -> void:
@@ -807,7 +830,9 @@ func _test_signature_accel() -> void:
 	var sim2 = _new_sim(5, func(d: Dictionary) -> void:
 		_quiet(d)
 		(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 5.0
-		(d["cards"]["signature"] as Dictionary)["per_hit_cap"] = 0.5)
+		(d["cards"]["signature"] as Dictionary)["per_hit_cap"] = 0.5
+		(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = []
+		(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0)
 	_settle(sim2)
 	_set_balls(sim2, "player", 5)
 	var me2 = sim2.get_active_unit("player")

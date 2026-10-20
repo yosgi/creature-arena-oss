@@ -63,6 +63,14 @@ const TYPE_COLORS := {
 	"water": Color("4aa8ff"),
 	"grass": Color("6cd36c"),
 	"electric": Color("ffe14d"),
+	"bug": Color("a8e04f"),
+	"poison": Color("be67df"),
+	"ground": Color("c79a63"),
+	"rock": Color("b5aa8a"),
+	"fighting": Color("f2795d"),
+	"psychic": Color("ff7dc7"),
+	"ghost": Color("a58beb"),
+	"fairy": Color("ffb6df"),
 }
 const TERRAIN_COLORS := {
 	"neutral": Color("e0c08f"),
@@ -915,15 +923,17 @@ func _on_damage(ev: Dictionary) -> void:
 		_fx.spawn_particle(str(m.get("vfx", "")), hit_pos, ang, MELEE_VFX_SIZE, col)
 	elif kind != "signature":
 		_fx.spawn_ring(hit_pos, 6.0, 34.0, col, 4.0, 0.3)
+	if kind != "signature":
+		_fx.spawn_elemental_impact(str(m.get("type", "normal")), hit_pos, col)
 	if v.shield_left > 0.0:
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
 	var amount: int = int(ev.get("amount", 0))
 	var base: Vector2 = v.position + Vector2(0, -BODY_HEIGHT * 2.2)
 	var big := 1.25 if kind == "signature" else 1.0
-	if str(ev.get("status", "")) == "burn" or (move_id == "" and str(ev.get("source_id", "")) == ""):
+	if str(ev.get("status", "")) in ["burn", "poisoned"] or (move_id == "" and str(ev.get("source_id", "")) == ""):
 		# 持续伤害（灼伤等）：小号橙色数字
-		_spawn_raw(str(amount), base, UnitView.STATUS_COLORS["burn"], 28.0)
+		_spawn_raw(str(amount), base, UnitView.STATUS_COLORS.get(str(ev.get("status", "burn")), UnitView.STATUS_COLORS["burn"]), 28.0)
 		return
 	if eff > 1.01:
 		_spawn_raw(str(amount), base, Color("ffb22e"), 54.0 * big)
@@ -1009,13 +1019,14 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			focus = o + dir * length * 0.5
 		else:
 			focus = to_display(_vec(d.get("center", Vector2.ZERO)))
-			_pfx.spawn_signature_circle(focus, float(d.get("radius", 64.0)), col, frames)
+			_pfx.spawn_signature_circle(focus, float(d.get("radius", 64.0)), col, frames, 0.75, str(m.get("type", "normal")))
 		_tele.erase(id)
 	else:
 		var caster = _views.get(str(ev.get("unit_id", "")))
 		if caster != null:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
+	_pfx.spawn_elemental_impact(str(m.get("type", "normal")), focus, col, 2.1, 0.8)
 	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, focus + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
 	var hits: Array = ev.get("hit_ids", [])
 	if hits.is_empty():

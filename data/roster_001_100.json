@@ -1214,7 +1214,7 @@
       "defense": 9,
       "speed": 70,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_bug_bolt"
@@ -1234,30 +1234,41 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.caterpie.stage1"
+            "name_key": "pokemon.caterpie.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
-            "hp_mult": 1.12,
-            "attack_mult": 1.09,
-            "defense_mult": 1.09,
-            "speed_mult": 1.03,
+            "hp_mult": 1.27,
+            "attack_mult": 0.88,
+            "defense_mult": 1.5,
+            "speed_mult": 0.62,
             "move_overrides": {
-              "roster_bug_bolt": "roster_bug_bolt_plus"
+              "roster_bug_bolt": "roster_bug_bolt_plus",
+              "quick_attack": "roster_harden"
             },
             "name_key": "pokemon.caterpie.stage2",
-            "sprite_dir": "res://assets/pokemon/metapod"
+            "sprite_dir": "res://assets/pokemon/metapod",
+            "role": "tank",
+            "preferred_range": 82,
+            "partner_skill": "roster_guard"
           },
           {
             "stage": 3,
             "hp_mult": 1.3,
-            "attack_mult": 1.22,
-            "defense_mult": 1.22,
-            "speed_mult": 1.06,
-            "move_overrides": {},
+            "attack_mult": 1.32,
+            "defense_mult": 1.12,
+            "speed_mult": 1.22,
+            "move_overrides": {
+              "quick_attack": "quick_attack"
+            },
             "name_key": "pokemon.caterpie.stage3",
             "sprite_dir": "res://assets/pokemon/butterfree",
-            "signature": "roster_bug_ultimate_plus"
+            "signature": "roster_bug_ultimate_plus",
+            "role": "ranged",
+            "preferred_range": 150,
+            "partner_skill": "roster_volley"
           }
         ]
       }
@@ -1270,70 +1281,14 @@
       "defense": 9,
       "speed": 72,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 72,
       "moves": [
-        "quick_attack",
+        "roster_bug_claw",
         "roster_bug_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/weedle",
       "placeholder_color": "9fc46b",
       "signature": "roster_bug_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
-      "evolution": {
-        "max_stage": 3,
-        "stages": [
-          {
-            "stage": 1,
-            "hp_mult": 1.0,
-            "attack_mult": 1.0,
-            "defense_mult": 1.0,
-            "speed_mult": 1.0,
-            "move_overrides": {},
-            "name_key": "pokemon.weedle.stage1"
-          },
-          {
-            "stage": 2,
-            "hp_mult": 1.12,
-            "attack_mult": 1.09,
-            "defense_mult": 1.09,
-            "speed_mult": 1.03,
-            "move_overrides": {
-              "roster_bug_bolt": "roster_bug_bolt_plus"
-            },
-            "name_key": "pokemon.weedle.stage2",
-            "sprite_dir": "res://assets/pokemon/kakuna"
-          },
-          {
-            "stage": 3,
-            "hp_mult": 1.3,
-            "attack_mult": 1.22,
-            "defense_mult": 1.22,
-            "speed_mult": 1.06,
-            "move_overrides": {},
-            "name_key": "pokemon.weedle.stage3",
-            "sprite_dir": "res://assets/pokemon/beedrill",
-            "signature": "roster_bug_ultimate_plus"
-          }
-        ]
-      }
-    },
-    "pidgey": {
-      "display_name": "PIDGEY",
-      "type": "normal",
-      "max_hp": 172,
-      "attack": 11,
-      "defense": 10,
-      "speed": 75,
-      "radius": 18,
-      "preferred_range": 60,
-      "moves": [
-        "scratch",
-        "roster_normal_claw"
-      ],
-      "sprite_dir": "res://assets/pokemon/pidgey",
-      "placeholder_color": "d3c5a4",
-      "signature": "roster_normal_ultimate",
       "role": "melee",
       "partner_skill": "roster_dash",
       "evolution": {
@@ -1346,7 +1301,76 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.pidgey.stage1"
+            "name_key": "pokemon.weedle.stage1",
+            "role": "melee",
+            "preferred_range": 72
+          },
+          {
+            "stage": 2,
+            "hp_mult": 1.27,
+            "attack_mult": 0.88,
+            "defense_mult": 1.5,
+            "speed_mult": 0.62,
+            "move_overrides": {
+              "roster_bug_bolt": "roster_bug_bolt_plus",
+              "roster_bug_claw": "roster_harden"
+            },
+            "name_key": "pokemon.weedle.stage2",
+            "sprite_dir": "res://assets/pokemon/kakuna",
+            "role": "tank",
+            "preferred_range": 82,
+            "partner_skill": "roster_guard"
+          },
+          {
+            "stage": 3,
+            "hp_mult": 1.3,
+            "attack_mult": 1.32,
+            "defense_mult": 1.12,
+            "speed_mult": 1.22,
+            "move_overrides": {
+              "roster_bug_claw": "roster_bug_claw"
+            },
+            "name_key": "pokemon.weedle.stage3",
+            "sprite_dir": "res://assets/pokemon/beedrill",
+            "signature": "roster_bug_ultimate_plus",
+            "role": "melee",
+            "preferred_range": 72,
+            "partner_skill": "roster_dash"
+          }
+        ]
+      }
+    },
+    "pidgey": {
+      "display_name": "PIDGEY",
+      "type": "normal",
+      "max_hp": 172,
+      "attack": 11,
+      "defense": 10,
+      "speed": 75,
+      "radius": 18,
+      "preferred_range": 150,
+      "moves": [
+        "quick_attack",
+        "roster_normal_bolt"
+      ],
+      "sprite_dir": "res://assets/pokemon/pidgey",
+      "placeholder_color": "d3c5a4",
+      "signature": "roster_normal_ultimate",
+      "role": "ranged",
+      "partner_skill": "roster_volley",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "move_overrides": {},
+            "name_key": "pokemon.pidgey.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -1358,7 +1382,9 @@
               "roster_normal_claw": "roster_normal_claw_plus"
             },
             "name_key": "pokemon.pidgey.stage2",
-            "sprite_dir": "res://assets/pokemon/pidgeotto"
+            "sprite_dir": "res://assets/pokemon/pidgeotto",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 3,
@@ -1369,7 +1395,9 @@
             "move_overrides": {},
             "name_key": "pokemon.pidgey.stage3",
             "sprite_dir": "res://assets/pokemon/pidgeot",
-            "signature": "roster_normal_ultimate_plus"
+            "signature": "roster_normal_ultimate_plus",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -1382,10 +1410,10 @@
       "defense": 9,
       "speed": 82,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 72,
       "moves": [
-        "scratch",
-        "roster_normal_claw"
+        "roster_normal_claw",
+        "roster_normal_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/rattata",
       "placeholder_color": "d3c5a4",
@@ -1402,7 +1430,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.rattata.stage1"
+            "name_key": "pokemon.rattata.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -1412,7 +1442,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.rattata.stage2",
-            "sprite_dir": "res://assets/pokemon/raticate"
+            "sprite_dir": "res://assets/pokemon/raticate",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -1425,16 +1457,16 @@
       "defense": 9,
       "speed": 82,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 150,
       "moves": [
-        "scratch",
-        "roster_normal_claw"
+        "quick_attack",
+        "roster_normal_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/spearow",
       "placeholder_color": "d3c5a4",
       "signature": "roster_normal_ultimate",
-      "role": "melee",
-      "partner_skill": "roster_dash",
+      "role": "ranged",
+      "partner_skill": "roster_volley",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -1445,7 +1477,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.spearow.stage1"
+            "name_key": "pokemon.spearow.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -1455,7 +1489,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.spearow.stage2",
-            "sprite_dir": "res://assets/pokemon/fearow"
+            "sprite_dir": "res://assets/pokemon/fearow",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -1468,10 +1504,10 @@
       "defense": 10,
       "speed": 75,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 72,
       "moves": [
-        "scratch",
-        "roster_poison_claw"
+        "roster_poison_claw",
+        "roster_poison_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/ekans",
       "placeholder_color": "bd83cc",
@@ -1488,7 +1524,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.ekans.stage1"
+            "name_key": "pokemon.ekans.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -1498,7 +1536,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.ekans.stage2",
-            "sprite_dir": "res://assets/pokemon/arbok"
+            "sprite_dir": "res://assets/pokemon/arbok",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -1511,16 +1551,16 @@
       "defense": 13,
       "speed": 68,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 82,
       "moves": [
-        "quick_attack",
+        "tackle",
         "roster_ground_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/sandshrew",
       "placeholder_color": "c9a979",
       "signature": "roster_ground_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "tank",
+      "partner_skill": "roster_guard",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -1531,7 +1571,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.sandshrew.stage1"
+            "name_key": "pokemon.sandshrew.stage1",
+            "role": "tank",
+            "preferred_range": 82
           },
           {
             "stage": 2,
@@ -1541,7 +1583,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.sandshrew.stage2",
-            "sprite_dir": "res://assets/pokemon/sandslash"
+            "sprite_dir": "res://assets/pokemon/sandslash",
+            "role": "tank",
+            "preferred_range": 82
           }
         ]
       }
@@ -1554,16 +1598,16 @@
       "defense": 11,
       "speed": 68,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 72,
       "moves": [
-        "quick_attack",
+        "roster_poison_claw",
         "roster_poison_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/nidoran-f",
       "placeholder_color": "bd83cc",
       "signature": "roster_poison_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "melee",
+      "partner_skill": "roster_dash",
       "evolution": {
         "max_stage": 3,
         "stages": [
@@ -1574,7 +1618,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.nidoran-f.stage1"
+            "name_key": "pokemon.nidoran-f.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -1586,7 +1632,9 @@
               "roster_poison_bolt": "roster_poison_bolt_plus"
             },
             "name_key": "pokemon.nidoran-f.stage2",
-            "sprite_dir": "res://assets/pokemon/nidorina"
+            "sprite_dir": "res://assets/pokemon/nidorina",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 3,
@@ -1597,7 +1645,10 @@
             "move_overrides": {},
             "name_key": "pokemon.nidoran-f.stage3",
             "sprite_dir": "res://assets/pokemon/nidoqueen",
-            "signature": "roster_poison_ultimate_plus"
+            "signature": "roster_poison_ultimate_plus",
+            "role": "tank",
+            "preferred_range": 82,
+            "partner_skill": "roster_guard"
           }
         ]
       }
@@ -1610,16 +1661,16 @@
       "defense": 10,
       "speed": 72,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 72,
       "moves": [
-        "quick_attack",
+        "roster_poison_claw",
         "roster_poison_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/nidoran-m",
       "placeholder_color": "bd83cc",
       "signature": "roster_poison_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "melee",
+      "partner_skill": "roster_dash",
       "evolution": {
         "max_stage": 3,
         "stages": [
@@ -1630,7 +1681,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.nidoran-m.stage1"
+            "name_key": "pokemon.nidoran-m.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -1642,7 +1695,9 @@
               "roster_poison_bolt": "roster_poison_bolt_plus"
             },
             "name_key": "pokemon.nidoran-m.stage2",
-            "sprite_dir": "res://assets/pokemon/nidorino"
+            "sprite_dir": "res://assets/pokemon/nidorino",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 3,
@@ -1653,7 +1708,9 @@
             "move_overrides": {},
             "name_key": "pokemon.nidoran-m.stage3",
             "sprite_dir": "res://assets/pokemon/nidoking",
-            "signature": "roster_poison_ultimate_plus"
+            "signature": "roster_poison_ultimate_plus",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -1666,7 +1723,7 @@
       "defense": 10,
       "speed": 66,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 160,
       "moves": [
         "roster_fairy_bolt",
         "roster_recover"
@@ -1686,7 +1743,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.clefairy.stage1"
+            "name_key": "pokemon.clefairy.stage1",
+            "role": "support",
+            "preferred_range": 160
           },
           {
             "stage": 2,
@@ -1696,7 +1755,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.clefairy.stage2",
-            "sprite_dir": "res://assets/pokemon/clefable"
+            "sprite_dir": "res://assets/pokemon/clefable",
+            "role": "support",
+            "preferred_range": 160
           }
         ]
       }
@@ -1709,7 +1770,7 @@
       "defense": 10,
       "speed": 79,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_fire_bolt"
@@ -1729,7 +1790,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.vulpix.stage1"
+            "name_key": "pokemon.vulpix.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -1739,7 +1802,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.vulpix.stage2",
-            "sprite_dir": "res://assets/pokemon/ninetales"
+            "sprite_dir": "res://assets/pokemon/ninetales",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -1752,16 +1817,16 @@
       "defense": 8,
       "speed": 59,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 160,
       "moves": [
-        "quick_attack",
-        "roster_normal_bolt"
+        "roster_normal_bolt",
+        "roster_recover"
       ],
       "sprite_dir": "res://assets/pokemon/jigglypuff",
       "placeholder_color": "d3c5a4",
       "signature": "roster_normal_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "support",
+      "partner_skill": "roster_heal",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -1772,7 +1837,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.jigglypuff.stage1"
+            "name_key": "pokemon.jigglypuff.stage1",
+            "role": "support",
+            "preferred_range": 160
           },
           {
             "stage": 2,
@@ -1782,7 +1849,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.jigglypuff.stage2",
-            "sprite_dir": "res://assets/pokemon/wigglytuff"
+            "sprite_dir": "res://assets/pokemon/wigglytuff",
+            "role": "support",
+            "preferred_range": 160
           }
         ]
       }
@@ -1795,16 +1864,16 @@
       "defense": 9,
       "speed": 75,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 150,
       "moves": [
-        "scratch",
-        "roster_poison_claw"
+        "quick_attack",
+        "roster_poison_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/zubat",
       "placeholder_color": "bd83cc",
       "signature": "roster_poison_ultimate",
-      "role": "melee",
-      "partner_skill": "roster_dash",
+      "role": "ranged",
+      "partner_skill": "roster_volley",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -1815,7 +1884,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.zubat.stage1"
+            "name_key": "pokemon.zubat.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -1825,7 +1896,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.zubat.stage2",
-            "sprite_dir": "res://assets/pokemon/golbat"
+            "sprite_dir": "res://assets/pokemon/golbat",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -1838,7 +1911,7 @@
       "defense": 11,
       "speed": 64,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 160,
       "moves": [
         "roster_grass_bolt",
         "roster_recover"
@@ -1858,7 +1931,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.oddish.stage1"
+            "name_key": "pokemon.oddish.stage1",
+            "role": "support",
+            "preferred_range": 160
           },
           {
             "stage": 2,
@@ -1870,7 +1945,9 @@
               "roster_grass_bolt": "roster_grass_bolt_plus"
             },
             "name_key": "pokemon.oddish.stage2",
-            "sprite_dir": "res://assets/pokemon/gloom"
+            "sprite_dir": "res://assets/pokemon/gloom",
+            "role": "support",
+            "preferred_range": 160
           },
           {
             "stage": 3,
@@ -1881,7 +1958,9 @@
             "move_overrides": {},
             "name_key": "pokemon.oddish.stage3",
             "sprite_dir": "res://assets/pokemon/vileplume",
-            "signature": "roster_grass_ultimate_plus"
+            "signature": "roster_grass_ultimate_plus",
+            "role": "support",
+            "preferred_range": 160
           }
         ]
       }
@@ -1894,16 +1973,16 @@
       "defense": 11,
       "speed": 61,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 160,
       "moves": [
-        "quick_attack",
-        "roster_bug_bolt"
+        "roster_bug_bolt",
+        "roster_recover"
       ],
       "sprite_dir": "res://assets/pokemon/paras",
       "placeholder_color": "9fc46b",
       "signature": "roster_bug_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "support",
+      "partner_skill": "roster_heal",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -1914,7 +1993,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.paras.stage1"
+            "name_key": "pokemon.paras.stage1",
+            "role": "support",
+            "preferred_range": 160
           },
           {
             "stage": 2,
@@ -1924,7 +2005,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.paras.stage2",
-            "sprite_dir": "res://assets/pokemon/parasect"
+            "sprite_dir": "res://assets/pokemon/parasect",
+            "role": "support",
+            "preferred_range": 160
           }
         ]
       }
@@ -1937,7 +2020,7 @@
       "defense": 10,
       "speed": 70,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_bug_bolt"
@@ -1957,7 +2040,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.venonat.stage1"
+            "name_key": "pokemon.venonat.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -1967,7 +2052,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.venonat.stage2",
-            "sprite_dir": "res://assets/pokemon/venomoth"
+            "sprite_dir": "res://assets/pokemon/venomoth",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -1980,10 +2067,10 @@
       "defense": 9,
       "speed": 93,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 72,
       "moves": [
-        "scratch",
-        "roster_ground_claw"
+        "roster_ground_claw",
+        "roster_ground_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/diglett",
       "placeholder_color": "c9a979",
@@ -2000,7 +2087,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.diglett.stage1"
+            "name_key": "pokemon.diglett.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -2010,7 +2099,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.diglett.stage2",
-            "sprite_dir": "res://assets/pokemon/dugtrio"
+            "sprite_dir": "res://assets/pokemon/dugtrio",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2023,16 +2114,16 @@
       "defense": 9,
       "speed": 90,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 72,
       "moves": [
-        "quick_attack",
+        "roster_normal_claw",
         "roster_normal_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/meowth",
       "placeholder_color": "d3c5a4",
       "signature": "roster_normal_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "melee",
+      "partner_skill": "roster_dash",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -2043,7 +2134,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.meowth.stage1"
+            "name_key": "pokemon.meowth.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -2053,7 +2146,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.meowth.stage2",
-            "sprite_dir": "res://assets/pokemon/persian"
+            "sprite_dir": "res://assets/pokemon/persian",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2066,7 +2161,7 @@
       "defense": 10,
       "speed": 75,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_water_bolt"
@@ -2086,7 +2181,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.psyduck.stage1"
+            "name_key": "pokemon.psyduck.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -2096,7 +2193,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.psyduck.stage2",
-            "sprite_dir": "res://assets/pokemon/golduck"
+            "sprite_dir": "res://assets/pokemon/golduck",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -2109,10 +2208,10 @@
       "defense": 9,
       "speed": 82,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 72,
       "moves": [
-        "scratch",
-        "roster_fighting_claw"
+        "roster_fighting_claw",
+        "roster_fighting_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/mankey",
       "placeholder_color": "d98b76",
@@ -2129,7 +2228,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.mankey.stage1"
+            "name_key": "pokemon.mankey.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -2139,7 +2240,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.mankey.stage2",
-            "sprite_dir": "res://assets/pokemon/primeape"
+            "sprite_dir": "res://assets/pokemon/primeape",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2152,16 +2255,16 @@
       "defense": 10,
       "speed": 77,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 72,
       "moves": [
-        "quick_attack",
+        "roster_fire_claw",
         "roster_fire_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/growlithe",
       "placeholder_color": "ee9d5a",
       "signature": "roster_fire_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "melee",
+      "partner_skill": "roster_dash",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -2172,7 +2275,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.growlithe.stage1"
+            "name_key": "pokemon.growlithe.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -2182,7 +2287,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.growlithe.stage2",
-            "sprite_dir": "res://assets/pokemon/arcanine"
+            "sprite_dir": "res://assets/pokemon/arcanine",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2195,16 +2302,16 @@
       "defense": 10,
       "speed": 90,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 150,
       "moves": [
-        "scratch",
-        "roster_water_claw"
+        "quick_attack",
+        "roster_water_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/poliwag",
       "placeholder_color": "83c5df",
       "signature": "roster_water_ultimate",
-      "role": "melee",
-      "partner_skill": "roster_dash",
+      "role": "ranged",
+      "partner_skill": "roster_volley",
       "evolution": {
         "max_stage": 3,
         "stages": [
@@ -2215,7 +2322,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.poliwag.stage1"
+            "name_key": "pokemon.poliwag.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -2224,10 +2333,14 @@
             "defense_mult": 1.09,
             "speed_mult": 1.03,
             "move_overrides": {
-              "roster_water_claw": "roster_water_claw_plus"
+              "roster_water_claw": "roster_water_claw_plus",
+              "quick_attack": "roster_water_claw"
             },
             "name_key": "pokemon.poliwag.stage2",
-            "sprite_dir": "res://assets/pokemon/poliwhirl"
+            "sprite_dir": "res://assets/pokemon/poliwhirl",
+            "role": "melee",
+            "preferred_range": 72,
+            "partner_skill": "roster_dash"
           },
           {
             "stage": 3,
@@ -2238,7 +2351,9 @@
             "move_overrides": {},
             "name_key": "pokemon.poliwag.stage3",
             "sprite_dir": "res://assets/pokemon/poliwrath",
-            "signature": "roster_water_ultimate_plus"
+            "signature": "roster_water_ultimate_plus",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2251,7 +2366,7 @@
       "defense": 8,
       "speed": 90,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 160,
       "moves": [
         "roster_psychic_bolt",
         "roster_recover"
@@ -2271,7 +2386,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.abra.stage1"
+            "name_key": "pokemon.abra.stage1",
+            "role": "support",
+            "preferred_range": 160
           },
           {
             "stage": 2,
@@ -2280,10 +2397,14 @@
             "defense_mult": 1.09,
             "speed_mult": 1.03,
             "move_overrides": {
-              "roster_psychic_bolt": "roster_psychic_bolt_plus"
+              "roster_psychic_bolt": "roster_psychic_bolt_plus",
+              "roster_recover": "roster_psychic_claw"
             },
             "name_key": "pokemon.abra.stage2",
-            "sprite_dir": "res://assets/pokemon/kadabra"
+            "sprite_dir": "res://assets/pokemon/kadabra",
+            "role": "ranged",
+            "preferred_range": 150,
+            "partner_skill": "roster_volley"
           },
           {
             "stage": 3,
@@ -2294,7 +2415,9 @@
             "move_overrides": {},
             "name_key": "pokemon.abra.stage3",
             "sprite_dir": "res://assets/pokemon/alakazam",
-            "signature": "roster_psychic_ultimate_plus"
+            "signature": "roster_psychic_ultimate_plus",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -2307,16 +2430,16 @@
       "defense": 10,
       "speed": 66,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 72,
       "moves": [
-        "quick_attack",
+        "roster_fighting_claw",
         "roster_fighting_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/machop",
       "placeholder_color": "d98b76",
       "signature": "roster_fighting_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "melee",
+      "partner_skill": "roster_dash",
       "evolution": {
         "max_stage": 3,
         "stages": [
@@ -2327,7 +2450,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.machop.stage1"
+            "name_key": "pokemon.machop.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -2339,7 +2464,9 @@
               "roster_fighting_bolt": "roster_fighting_bolt_plus"
             },
             "name_key": "pokemon.machop.stage2",
-            "sprite_dir": "res://assets/pokemon/machoke"
+            "sprite_dir": "res://assets/pokemon/machoke",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 3,
@@ -2350,7 +2477,9 @@
             "move_overrides": {},
             "name_key": "pokemon.machop.stage3",
             "sprite_dir": "res://assets/pokemon/machamp",
-            "signature": "roster_fighting_ultimate_plus"
+            "signature": "roster_fighting_ultimate_plus",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2363,7 +2492,7 @@
       "defense": 9,
       "speed": 68,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_grass_bolt"
@@ -2383,7 +2512,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.bellsprout.stage1"
+            "name_key": "pokemon.bellsprout.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -2392,10 +2523,14 @@
             "defense_mult": 1.09,
             "speed_mult": 1.03,
             "move_overrides": {
-              "roster_grass_bolt": "roster_grass_bolt_plus"
+              "roster_grass_bolt": "roster_grass_bolt_plus",
+              "quick_attack": "roster_recover"
             },
             "name_key": "pokemon.bellsprout.stage2",
-            "sprite_dir": "res://assets/pokemon/weepinbell"
+            "sprite_dir": "res://assets/pokemon/weepinbell",
+            "role": "support",
+            "preferred_range": 160,
+            "partner_skill": "roster_heal"
           },
           {
             "stage": 3,
@@ -2406,7 +2541,9 @@
             "move_overrides": {},
             "name_key": "pokemon.bellsprout.stage3",
             "sprite_dir": "res://assets/pokemon/victreebel",
-            "signature": "roster_grass_ultimate_plus"
+            "signature": "roster_grass_ultimate_plus",
+            "role": "support",
+            "preferred_range": 160
           }
         ]
       }
@@ -2419,7 +2556,7 @@
       "defense": 9,
       "speed": 82,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_water_bolt"
@@ -2439,7 +2576,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.tentacool.stage1"
+            "name_key": "pokemon.tentacool.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -2449,7 +2588,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.tentacool.stage2",
-            "sprite_dir": "res://assets/pokemon/tentacruel"
+            "sprite_dir": "res://assets/pokemon/tentacruel",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -2462,16 +2603,16 @@
       "defense": 14,
       "speed": 59,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 82,
       "moves": [
-        "quick_attack",
+        "tackle",
         "roster_rock_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/geodude",
       "placeholder_color": "a8a18d",
       "signature": "roster_rock_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "tank",
+      "partner_skill": "roster_guard",
       "evolution": {
         "max_stage": 3,
         "stages": [
@@ -2482,7 +2623,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.geodude.stage1"
+            "name_key": "pokemon.geodude.stage1",
+            "role": "tank",
+            "preferred_range": 82
           },
           {
             "stage": 2,
@@ -2494,7 +2637,9 @@
               "roster_rock_bolt": "roster_rock_bolt_plus"
             },
             "name_key": "pokemon.geodude.stage2",
-            "sprite_dir": "res://assets/pokemon/graveler"
+            "sprite_dir": "res://assets/pokemon/graveler",
+            "role": "tank",
+            "preferred_range": 82
           },
           {
             "stage": 3,
@@ -2505,7 +2650,9 @@
             "move_overrides": {},
             "name_key": "pokemon.geodude.stage3",
             "sprite_dir": "res://assets/pokemon/golem",
-            "signature": "roster_rock_ultimate_plus"
+            "signature": "roster_rock_ultimate_plus",
+            "role": "tank",
+            "preferred_range": 82
           }
         ]
       }
@@ -2518,10 +2665,10 @@
       "defense": 11,
       "speed": 90,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 72,
       "moves": [
-        "scratch",
-        "roster_fire_claw"
+        "roster_fire_claw",
+        "roster_fire_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/ponyta",
       "placeholder_color": "ee9d5a",
@@ -2538,7 +2685,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.ponyta.stage1"
+            "name_key": "pokemon.ponyta.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -2548,7 +2697,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.ponyta.stage2",
-            "sprite_dir": "res://assets/pokemon/rapidash"
+            "sprite_dir": "res://assets/pokemon/rapidash",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2561,16 +2712,16 @@
       "defense": 12,
       "speed": 57,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 82,
       "moves": [
-        "quick_attack",
+        "tackle",
         "roster_water_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/slowpoke",
       "placeholder_color": "83c5df",
       "signature": "roster_water_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "tank",
+      "partner_skill": "roster_guard",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -2581,7 +2732,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.slowpoke.stage1"
+            "name_key": "pokemon.slowpoke.stage1",
+            "role": "tank",
+            "preferred_range": 82
           },
           {
             "stage": 2,
@@ -2591,7 +2744,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.slowpoke.stage2",
-            "sprite_dir": "res://assets/pokemon/slowbro"
+            "sprite_dir": "res://assets/pokemon/slowbro",
+            "role": "tank",
+            "preferred_range": 82
           }
         ]
       }
@@ -2604,7 +2759,7 @@
       "defense": 12,
       "speed": 70,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_electric_bolt"
@@ -2624,7 +2779,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.magnemite.stage1"
+            "name_key": "pokemon.magnemite.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -2634,7 +2791,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.magnemite.stage2",
-            "sprite_dir": "res://assets/pokemon/magneton"
+            "sprite_dir": "res://assets/pokemon/magneton",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -2647,10 +2806,10 @@
       "defense": 11,
       "speed": 77,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 72,
       "moves": [
-        "scratch",
-        "roster_normal_claw"
+        "roster_normal_claw",
+        "roster_normal_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/farfetchd",
       "placeholder_color": "d3c5a4",
@@ -2667,7 +2826,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.farfetchd.stage1"
+            "name_key": "pokemon.farfetchd.stage1",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2680,10 +2841,10 @@
       "defense": 10,
       "speed": 84,
       "radius": 18,
-      "preferred_range": 60,
+      "preferred_range": 72,
       "moves": [
-        "scratch",
-        "roster_normal_claw"
+        "roster_normal_claw",
+        "roster_normal_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/doduo",
       "placeholder_color": "d3c5a4",
@@ -2700,7 +2861,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.doduo.stage1"
+            "name_key": "pokemon.doduo.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -2710,7 +2873,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.doduo.stage2",
-            "sprite_dir": "res://assets/pokemon/dodrio"
+            "sprite_dir": "res://assets/pokemon/dodrio",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -2723,16 +2888,16 @@
       "defense": 11,
       "speed": 70,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 82,
       "moves": [
-        "quick_attack",
+        "tackle",
         "roster_water_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/seel",
       "placeholder_color": "83c5df",
       "signature": "roster_water_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "tank",
+      "partner_skill": "roster_guard",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -2743,7 +2908,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.seel.stage1"
+            "name_key": "pokemon.seel.stage1",
+            "role": "tank",
+            "preferred_range": 82
           },
           {
             "stage": 2,
@@ -2753,7 +2920,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.seel.stage2",
-            "sprite_dir": "res://assets/pokemon/dewgong"
+            "sprite_dir": "res://assets/pokemon/dewgong",
+            "role": "tank",
+            "preferred_range": 82
           }
         ]
       }
@@ -2766,16 +2935,16 @@
       "defense": 10,
       "speed": 61,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 82,
       "moves": [
-        "quick_attack",
+        "tackle",
         "roster_poison_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/grimer",
       "placeholder_color": "bd83cc",
       "signature": "roster_poison_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "tank",
+      "partner_skill": "roster_guard",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -2786,7 +2955,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.grimer.stage1"
+            "name_key": "pokemon.grimer.stage1",
+            "role": "tank",
+            "preferred_range": 82
           },
           {
             "stage": 2,
@@ -2796,7 +2967,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.grimer.stage2",
-            "sprite_dir": "res://assets/pokemon/muk"
+            "sprite_dir": "res://assets/pokemon/muk",
+            "role": "tank",
+            "preferred_range": 82
           }
         ]
       }
@@ -2809,16 +2982,16 @@
       "defense": 14,
       "speed": 68,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 82,
       "moves": [
-        "quick_attack",
+        "tackle",
         "roster_water_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/shellder",
       "placeholder_color": "83c5df",
       "signature": "roster_water_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "tank",
+      "partner_skill": "roster_guard",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -2829,7 +3002,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.shellder.stage1"
+            "name_key": "pokemon.shellder.stage1",
+            "role": "tank",
+            "preferred_range": 82
           },
           {
             "stage": 2,
@@ -2839,7 +3014,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.shellder.stage2",
-            "sprite_dir": "res://assets/pokemon/cloyster"
+            "sprite_dir": "res://assets/pokemon/cloyster",
+            "role": "tank",
+            "preferred_range": 82
           }
         ]
       }
@@ -2852,7 +3029,7 @@
       "defense": 9,
       "speed": 86,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_ghost_bolt"
@@ -2872,7 +3049,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.gastly.stage1"
+            "name_key": "pokemon.gastly.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 2,
@@ -2884,7 +3063,9 @@
               "roster_ghost_bolt": "roster_ghost_bolt_plus"
             },
             "name_key": "pokemon.gastly.stage2",
-            "sprite_dir": "res://assets/pokemon/haunter"
+            "sprite_dir": "res://assets/pokemon/haunter",
+            "role": "ranged",
+            "preferred_range": 150
           },
           {
             "stage": 3,
@@ -2895,7 +3076,9 @@
             "move_overrides": {},
             "name_key": "pokemon.gastly.stage3",
             "sprite_dir": "res://assets/pokemon/gengar",
-            "signature": "roster_ghost_ultimate_plus"
+            "signature": "roster_ghost_ultimate_plus",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -2903,12 +3086,12 @@
     "onix": {
       "display_name": "ONIX",
       "type": "rock",
-      "max_hp": 168,
+      "max_hp": 220,
       "attack": 11,
       "defense": 18,
-      "speed": 82,
+      "speed": 68,
       "radius": 18,
-      "preferred_range": 90,
+      "preferred_range": 82,
       "moves": [
         "tackle",
         "roster_rock_bolt"
@@ -2928,7 +3111,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.onix.stage1"
+            "name_key": "pokemon.onix.stage1",
+            "role": "tank",
+            "preferred_range": 82
           }
         ]
       }
@@ -2941,16 +3126,16 @@
       "defense": 10,
       "speed": 69,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 160,
       "moves": [
-        "quick_attack",
-        "roster_psychic_bolt"
+        "roster_psychic_bolt",
+        "roster_recover"
       ],
       "sprite_dir": "res://assets/pokemon/drowzee",
       "placeholder_color": "eaa0c9",
       "signature": "roster_psychic_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "support",
+      "partner_skill": "roster_heal",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -2961,7 +3146,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.drowzee.stage1"
+            "name_key": "pokemon.drowzee.stage1",
+            "role": "support",
+            "preferred_range": 160
           },
           {
             "stage": 2,
@@ -2971,7 +3158,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.drowzee.stage2",
-            "sprite_dir": "res://assets/pokemon/hypno"
+            "sprite_dir": "res://assets/pokemon/hypno",
+            "role": "support",
+            "preferred_range": 160
           }
         ]
       }
@@ -2984,16 +3173,16 @@
       "defense": 13,
       "speed": 72,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 72,
       "moves": [
-        "quick_attack",
+        "roster_water_claw",
         "roster_water_bolt"
       ],
       "sprite_dir": "res://assets/pokemon/krabby",
       "placeholder_color": "83c5df",
       "signature": "roster_water_ultimate",
-      "role": "ranged",
-      "partner_skill": "roster_volley",
+      "role": "melee",
+      "partner_skill": "roster_dash",
       "evolution": {
         "max_stage": 2,
         "stages": [
@@ -3004,7 +3193,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.krabby.stage1"
+            "name_key": "pokemon.krabby.stage1",
+            "role": "melee",
+            "preferred_range": 72
           },
           {
             "stage": 2,
@@ -3014,7 +3205,9 @@
             "speed_mult": 1.05,
             "move_overrides": {},
             "name_key": "pokemon.krabby.stage2",
-            "sprite_dir": "res://assets/pokemon/kingler"
+            "sprite_dir": "res://assets/pokemon/kingler",
+            "role": "melee",
+            "preferred_range": 72
           }
         ]
       }
@@ -3027,7 +3220,7 @@
       "defense": 10,
       "speed": 95,
       "radius": 18,
-      "preferred_range": 140,
+      "preferred_range": 150,
       "moves": [
         "quick_attack",
         "roster_electric_bolt"
@@ -3047,7 +3240,9 @@
             "defense_mult": 1.0,
             "speed_mult": 1.0,
             "move_overrides": {},
-            "name_key": "pokemon.voltorb.stage1"
+            "name_key": "pokemon.voltorb.stage1",
+            "role": "ranged",
+            "preferred_range": 150
           }
         ]
       }
@@ -3058,25 +3253,29 @@
       "display_name": "BUG BOLT",
       "type": "bug",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 13,
+      "range": 195,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 1.9,
+      "projectile_speed": 305,
+      "vfx": "res://assets/effects/spells/wind_bolt.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.2
     },
     "roster_bug_bolt_plus": {
       "display_name": "BUG BURST",
       "type": "bug",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 17,
+      "range": 195,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 1.9,
+      "projectile_speed": 305,
+      "vfx": "res://assets/effects/spells/wind_bolt.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.2
     },
     "roster_bug_claw": {
       "display_name": "BUG STRIKE",
@@ -3093,49 +3292,57 @@
       "display_name": "BUG STORM",
       "type": "bug",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 245,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/wind_bolt.png",
+      "sfx": "hit_heavy",
+      "width": 48,
+      "status": "slow",
+      "duration": 1.7
     },
     "roster_bug_ultimate_plus": {
       "display_name": "BUG NOVA",
       "type": "bug",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 245,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/wind_bolt.png",
+      "sfx": "hit_heavy",
+      "width": 48,
+      "status": "slow",
+      "duration": 1.7
     },
     "roster_electric_bolt": {
       "display_name": "ELECTRIC BOLT",
       "type": "electric",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 14,
+      "range": 225,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.5,
+      "projectile_speed": 340,
       "vfx": "res://assets/effects/spells/light_bolt.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "mark",
+      "duration": 2.2
     },
     "roster_electric_bolt_plus": {
       "display_name": "ELECTRIC BURST",
       "type": "electric",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 18,
+      "range": 225,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.5,
+      "projectile_speed": 340,
       "vfx": "res://assets/effects/spells/light_bolt.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "mark",
+      "duration": 2.2
     },
     "roster_electric_claw": {
       "display_name": "ELECTRIC STRIKE",
@@ -3152,49 +3359,57 @@
       "display_name": "ELECTRIC STORM",
       "type": "electric",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 275,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/light_bolt.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "width": 54,
+      "status": "mark",
+      "duration": 2.7
     },
     "roster_electric_ultimate_plus": {
       "display_name": "ELECTRIC NOVA",
       "type": "electric",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 275,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/light_bolt.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "width": 54,
+      "status": "mark",
+      "duration": 2.7
     },
     "roster_fairy_bolt": {
       "display_name": "FAIRY BOLT",
       "type": "fairy",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 14,
+      "range": 220,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.6,
+      "projectile_speed": 260,
+      "vfx": "res://assets/effects/spells/magic_orb.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.0
     },
     "roster_fairy_bolt_plus": {
       "display_name": "FAIRY BURST",
       "type": "fairy",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 18,
+      "range": 220,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.6,
+      "projectile_speed": 260,
+      "vfx": "res://assets/effects/spells/magic_orb.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.0
     },
     "roster_fairy_claw": {
       "display_name": "FAIRY STRIKE",
@@ -3213,11 +3428,13 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 255,
+      "radius": 88,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/magic_orb.png",
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 1.5
     },
     "roster_fairy_ultimate_plus": {
       "display_name": "FAIRY NOVA",
@@ -3225,34 +3442,36 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 255,
+      "radius": 100,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/magic_orb.png",
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 1.5
     },
     "roster_fighting_bolt": {
       "display_name": "FIGHTING BOLT",
       "type": "fighting",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 18,
+      "range": 165,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
+      "cooldown": 1.8,
+      "projectile_speed": 320,
+      "vfx": "res://assets/effects/spells/pure_bolt_2.png",
       "sfx": "hit_light"
     },
     "roster_fighting_bolt_plus": {
       "display_name": "FIGHTING BURST",
       "type": "fighting",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 22,
+      "range": 165,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
+      "cooldown": 1.8,
+      "projectile_speed": 320,
+      "vfx": "res://assets/effects/spells/pure_bolt_2.png",
       "sfx": "hit_light"
     },
     "roster_fighting_claw": {
@@ -3270,25 +3489,25 @@
       "display_name": "FIGHTING STORM",
       "type": "fighting",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 215,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/pure_bolt_2.png",
+      "sfx": "hit_heavy",
+      "width": 42
     },
     "roster_fighting_ultimate_plus": {
       "display_name": "FIGHTING NOVA",
       "type": "fighting",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 215,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/pure_bolt_2.png",
+      "sfx": "hit_heavy",
+      "width": 42
     },
     "roster_fire_bolt": {
       "display_name": "FIRE BOLT",
@@ -3297,10 +3516,12 @@
       "power": 15,
       "range": 205,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.3,
+      "projectile_speed": 265,
       "vfx": "res://assets/effects/spells/fireball.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "burn",
+      "duration": 3.0
     },
     "roster_fire_bolt_plus": {
       "display_name": "FIRE BURST",
@@ -3309,10 +3530,12 @@
       "power": 19,
       "range": 205,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.3,
+      "projectile_speed": 265,
       "vfx": "res://assets/effects/spells/fireball.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "burn",
+      "duration": 3.0
     },
     "roster_fire_claw": {
       "display_name": "FIRE STRIKE",
@@ -3331,11 +3554,13 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 240,
+      "radius": 78,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/fireball.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "status": "burn",
+      "duration": 3.5
     },
     "roster_fire_ultimate_plus": {
       "display_name": "FIRE NOVA",
@@ -3343,35 +3568,41 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 240,
+      "radius": 90,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/fireball.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "status": "burn",
+      "duration": 3.5
     },
     "roster_ghost_bolt": {
       "display_name": "GHOST BOLT",
       "type": "ghost",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 13,
+      "range": 230,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.6,
+      "projectile_speed": 300,
+      "vfx": "res://assets/effects/spells/darkness_orb.png",
+      "sfx": "hit_light",
+      "status": "mark",
+      "duration": 1.5
     },
     "roster_ghost_bolt_plus": {
       "display_name": "GHOST BURST",
       "type": "ghost",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 17,
+      "range": 230,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.6,
+      "projectile_speed": 300,
+      "vfx": "res://assets/effects/spells/darkness_orb.png",
+      "sfx": "hit_light",
+      "status": "mark",
+      "duration": 1.5
     },
     "roster_ghost_claw": {
       "display_name": "GHOST STRIKE",
@@ -3390,11 +3621,13 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 265,
+      "radius": 77,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/darkness_orb.png",
+      "sfx": "hit_heavy",
+      "status": "mark",
+      "duration": 2.0
     },
     "roster_ghost_ultimate_plus": {
       "display_name": "GHOST NOVA",
@@ -3402,35 +3635,41 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 265,
+      "radius": 89,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/darkness_orb.png",
+      "sfx": "hit_heavy",
+      "status": "mark",
+      "duration": 2.0
     },
     "roster_grass_bolt": {
       "display_name": "GRASS BOLT",
       "type": "grass",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 14,
+      "range": 215,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.4,
+      "projectile_speed": 245,
       "vfx": "res://assets/effects/spells/plant_missle.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.5
     },
     "roster_grass_bolt_plus": {
       "display_name": "GRASS BURST",
       "type": "grass",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 18,
+      "range": 215,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.4,
+      "projectile_speed": 245,
       "vfx": "res://assets/effects/spells/plant_missle.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.5
     },
     "roster_grass_claw": {
       "display_name": "GRASS STRIKE",
@@ -3449,11 +3688,13 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 250,
+      "radius": 85,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/plant_missle.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 2.0
     },
     "roster_grass_ultimate_plus": {
       "display_name": "GRASS NOVA",
@@ -3461,35 +3702,41 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 250,
+      "radius": 97,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/plant_missle.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 2.0
     },
     "roster_ground_bolt": {
       "display_name": "GROUND BOLT",
       "type": "ground",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 18,
+      "range": 180,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.8,
+      "projectile_speed": 215,
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.8
     },
     "roster_ground_bolt_plus": {
       "display_name": "GROUND BURST",
       "type": "ground",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 22,
+      "range": 180,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.8,
+      "projectile_speed": 215,
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.8
     },
     "roster_ground_claw": {
       "display_name": "GROUND STRIKE",
@@ -3508,11 +3755,13 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 215,
+      "radius": 72,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 2.3
     },
     "roster_ground_ultimate_plus": {
       "display_name": "GROUND NOVA",
@@ -3520,22 +3769,24 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 215,
+      "radius": 84,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 2.3
     },
     "roster_normal_bolt": {
       "display_name": "NORMAL BOLT",
       "type": "normal",
       "kind": "projectile",
       "power": 15,
-      "range": 205,
+      "range": 190,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
+      "cooldown": 1.9,
+      "projectile_speed": 285,
+      "vfx": "res://assets/effects/spells/arcane_bolt.png",
       "sfx": "hit_light"
     },
     "roster_normal_bolt_plus": {
@@ -3543,11 +3794,11 @@
       "type": "normal",
       "kind": "projectile",
       "power": 19,
-      "range": 205,
+      "range": 190,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
+      "cooldown": 1.9,
+      "projectile_speed": 285,
+      "vfx": "res://assets/effects/spells/arcane_bolt.png",
       "sfx": "hit_light"
     },
     "roster_normal_claw": {
@@ -3567,10 +3818,10 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 225,
+      "radius": 72,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
+      "vfx": "res://assets/effects/spells/arcane_bolt.png",
       "sfx": "hit_heavy"
     },
     "roster_normal_ultimate_plus": {
@@ -3579,35 +3830,39 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 225,
+      "radius": 84,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
+      "vfx": "res://assets/effects/spells/arcane_bolt.png",
       "sfx": "hit_heavy"
     },
     "roster_poison_bolt": {
       "display_name": "POISON BOLT",
       "type": "poison",
       "kind": "projectile",
-      "power": 15,
+      "power": 14,
       "range": 205,
       "windup": 0.45,
-      "cooldown": 2.2,
+      "cooldown": 2.35,
       "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "vfx": "res://assets/effects/spells/darkness_bolt.png",
+      "sfx": "hit_light",
+      "status": "poisoned",
+      "duration": 4.0
     },
     "roster_poison_bolt_plus": {
       "display_name": "POISON BURST",
       "type": "poison",
       "kind": "projectile",
-      "power": 19,
+      "power": 18,
       "range": 205,
       "windup": 0.45,
-      "cooldown": 2.2,
+      "cooldown": 2.35,
       "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "vfx": "res://assets/effects/spells/darkness_bolt.png",
+      "sfx": "hit_light",
+      "status": "poisoned",
+      "duration": 4.0
     },
     "roster_poison_claw": {
       "display_name": "POISON STRIKE",
@@ -3626,11 +3881,13 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 240,
+      "radius": 80,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/darkness_bolt.png",
+      "sfx": "hit_heavy",
+      "status": "poisoned",
+      "duration": 4.5
     },
     "roster_poison_ultimate_plus": {
       "display_name": "POISON NOVA",
@@ -3638,35 +3895,41 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 240,
+      "radius": 92,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/darkness_bolt.png",
+      "sfx": "hit_heavy",
+      "status": "poisoned",
+      "duration": 4.5
     },
     "roster_psychic_bolt": {
       "display_name": "PSYCHIC BOLT",
       "type": "psychic",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 14,
+      "range": 245,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.7,
+      "projectile_speed": 285,
       "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "mark",
+      "duration": 2.0
     },
     "roster_psychic_bolt_plus": {
       "display_name": "PSYCHIC BURST",
       "type": "psychic",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 18,
+      "range": 245,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.7,
+      "projectile_speed": 285,
       "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "mark",
+      "duration": 2.0
     },
     "roster_psychic_claw": {
       "display_name": "PSYCHIC STRIKE",
@@ -3683,49 +3946,57 @@
       "display_name": "PSYCHIC STORM",
       "type": "psychic",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 295,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "width": 60,
+      "status": "mark",
+      "duration": 2.5
     },
     "roster_psychic_ultimate_plus": {
       "display_name": "PSYCHIC NOVA",
       "type": "psychic",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 295,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "width": 60,
+      "status": "mark",
+      "duration": 2.5
     },
     "roster_rock_bolt": {
       "display_name": "ROCK BOLT",
       "type": "rock",
       "kind": "projectile",
-      "power": 15,
-      "range": 205,
+      "power": 19,
+      "range": 190,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.9,
+      "projectile_speed": 205,
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.2
     },
     "roster_rock_bolt_plus": {
       "display_name": "ROCK BURST",
       "type": "rock",
       "kind": "projectile",
-      "power": 19,
-      "range": 205,
+      "power": 23,
+      "range": 190,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_light"
+      "cooldown": 2.9,
+      "projectile_speed": 205,
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 1.2
     },
     "roster_rock_claw": {
       "display_name": "ROCK STRIKE",
@@ -3744,11 +4015,13 @@
       "kind": "signature",
       "shape": "circle",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 225,
+      "radius": 67,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 1.7
     },
     "roster_rock_ultimate_plus": {
       "display_name": "ROCK NOVA",
@@ -3756,35 +4029,41 @@
       "kind": "signature",
       "shape": "circle",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 225,
+      "radius": 79,
       "windup": 1.2,
-      "vfx": "res://assets/effects/spells/magic_ray.png",
-      "sfx": "hit_heavy"
+      "vfx": "res://assets/effects/spells/rock_sling.png",
+      "sfx": "hit_heavy",
+      "status": "slow",
+      "duration": 1.7
     },
     "roster_water_bolt": {
       "display_name": "WATER BOLT",
       "type": "water",
       "kind": "projectile",
       "power": 15,
-      "range": 205,
+      "range": 220,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.4,
+      "projectile_speed": 235,
       "vfx": "res://assets/effects/spells/water_bolt.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 2.0
     },
     "roster_water_bolt_plus": {
       "display_name": "WATER BURST",
       "type": "water",
       "kind": "projectile",
       "power": 19,
-      "range": 205,
+      "range": 220,
       "windup": 0.45,
-      "cooldown": 2.2,
-      "projectile_speed": 255,
+      "cooldown": 2.4,
+      "projectile_speed": 235,
       "vfx": "res://assets/effects/spells/water_bolt.png",
-      "sfx": "hit_light"
+      "sfx": "hit_light",
+      "status": "slow",
+      "duration": 2.0
     },
     "roster_water_claw": {
       "display_name": "WATER STRIKE",
@@ -3801,25 +4080,29 @@
       "display_name": "WATER STORM",
       "type": "water",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 43,
-      "range": 260,
-      "radius": 74,
+      "range": 270,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/water_bolt.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "width": 65,
+      "status": "slow",
+      "duration": 2.5
     },
     "roster_water_ultimate_plus": {
       "display_name": "WATER NOVA",
       "type": "water",
       "kind": "signature",
-      "shape": "circle",
+      "shape": "line",
       "power": 54,
-      "range": 260,
-      "radius": 86,
+      "range": 270,
       "windup": 1.2,
       "vfx": "res://assets/effects/spells/water_bolt.png",
-      "sfx": "hit_heavy"
+      "sfx": "hit_heavy",
+      "width": 65,
+      "status": "slow",
+      "duration": 2.5
     },
     "roster_recover": {
       "display_name": "RECOVER",
@@ -3904,6 +4187,19 @@
       "cooldown": 1.3,
       "vfx": "res://assets/effects/particles/slash_02.png",
       "sfx": "hit_light"
+    },
+    "roster_harden": {
+      "display_name": "HARDEN",
+      "type": "normal",
+      "kind": "status",
+      "target": "self",
+      "status": "def_up",
+      "duration": 5.0,
+      "range": 0,
+      "windup": 0.45,
+      "cooldown": 9.0,
+      "vfx": "res://assets/effects/spells/pixelart_shield.png",
+      "sfx": "card_play"
     }
   }
 }
