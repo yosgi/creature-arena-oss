@@ -158,6 +158,7 @@ func _initialize() -> void:
 	_test_coop()
 	_test_multitab()
 	_test_storage_failures()
+	_test_unsettled_guard()
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
 	if failures.is_empty():
 		print("PASS test_eggs: %d checks" % checks)
@@ -911,6 +912,25 @@ func _test_multitab() -> void:
 	browser.close("a")
 	b.poll(0.1)
 	_check(b.is_writer() and _eggs(b).size() == 1 and EggRules.is_started(EggRules.find_egg(b.data(), eid)), "after the writer closes, the other tab takes over with the latest eggs")
+	# 合作凭据收件箱：只读标签页把凭据交给写者标签页（只读页随后关闭也不丢）
+	var c = _service(mem, FakeLock.new(browser, "c"))
+	var tok := "e".repeat(64)
+	var rc: Dictionary = c.remember_coop_claim({"room_id": "rx", "battle_id": "bx", "seat": "s1", "difficulty": "hard", "claim_token": tok})
+	_check(not bool(rc["ok"]) and bool(rc.get("inboxed", false)), "read-only tab hands the coop claim to the inbox")
+	var main_untouched: bool = not str(mem.data.get(SaveStore.MAIN_KEY, "")).contains(tok)
+	_check(main_untouched, "read-only tab did not write the save itself")
+	browser.close("c")
+	b._inbox_timer = 99.0
+	b.poll(0.1)
+	var got := false
+	for pc in b.pending_coop_claims():
+		if str((pc as Dictionary).get("claim_token", "")) == tok and str((pc as Dictionary).get("difficulty", "")) == "hard":
+			got = true
+	var slots_left := 0
+	for k in mem.data:
+		if str(k).begins_with("creature_arena.coop_inbox.") and str(mem.data[k]) != "":
+			slots_left += 1
+	_check(got and slots_left == 0 and int(b.coop_inbox_imported) == 1, "writer tab merged the inbox claim into its save and cleared the slot")
 	# 无锁兜底（两个写者，同一份存储）：同一场在两个标签结算只发一次
 	var shared = Backends.MemoryBackend.new()
 	var t1 = _service(shared)
@@ -985,18 +1005,55 @@ func _test_multitab() -> void:
 
 # ---------------------------------------------------------------- 存储失败不给假成功
 
+# 写盘失败、待重试的已核验结局：不能被"恢复同一场再打 / 放弃 / 换难度"改写或丢掉（评审 R1-1）
+func _test_unsettled_guard() -> void:
+	# A：输局结算失败 → 不能恢复同一场重打成胜局
+	var mem_a = Backends.MemoryBackend.new()
+	var a = _service(mem_a)
+	var ba: Dictionary = a.begin_pve("easy")
+	mem_a.fail_writes = "quota_exceeded"
+	var la: Dictionary = a.settle_pve(str(ba["run_id"]), _sim(a, str(ba["run_id"]), "B"))
+	_check(not bool(la["ok"]) and bool(la["retryable"]), "A: loss settle write fails (retryable)")
+	var again: Dictionary = a.begin_pve("easy")
+	_check(not bool(again["ok"]) and str(again["error"]) == "unsettled_pending", "A: cannot resume the run while its loss is unsaved (%s)" % str(again.get("error", "")))
+	mem_a.fail_writes = ""
+	var again2: Dictionary = a.begin_pve("easy")
+	_check(bool(again2["ok"]) and not bool(again2["resumed"]) and str(again2["run_id"]) != str(ba["run_id"]) and a.egg_marks() == 0, "A: after the loss saves, a new run starts and no mark was gained")
+	# B：胜局结算失败 → 恢复后输掉也不能抹掉胜利
+	var mem_b = Backends.MemoryBackend.new()
+	var b = _service(mem_b)
+	var bb: Dictionary = b.begin_pve("easy")
+	mem_b.fail_writes = "write_failed"
+	b.settle_pve(str(bb["run_id"]), _sim(b, str(bb["run_id"]), "A"))
+	_check(str(b.begin_pve("easy").get("error", "")) == "unsettled_pending", "B: resume refused while the win is unsaved")
+	mem_b.fail_writes = ""
+	var nb: Dictionary = b.begin_pve("easy")
+	_check(bool(nb["ok"]) and b.egg_marks() == 1, "B: the verified win is saved first (marks %d)" % b.egg_marks())
+	# C：换难度 / D：放弃，都要先保住胜利
+	var mem_c = Backends.MemoryBackend.new()
+	var c = _service(mem_c)
+	var bc: Dictionary = c.begin_pve("easy")
+	mem_c.fail_writes = "quota_exceeded"
+	c.settle_pve(str(bc["run_id"]), _sim(c, str(bc["run_id"]), "A"))
+	_check(str(c.begin_pve("normal").get("error", "")) == "unsettled_pending", "C: switching difficulty refused while the win is unsaved")
+	_check(str(c.abandon_pve().get("error", "")) == "unsettled_pending", "D: abandon refused while the win is unsaved")
+	mem_c.fail_writes = ""
+	_check(bool(c.abandon_pve()["ok"]) and c.egg_marks() == 1, "C/D: once writable, the win is kept (marks %d)" % c.egg_marks())
+
+
 func _test_storage_failures() -> void:
 	now = _unix("2026-10-20T10:00:00Z")
-	var mem = Backends.MemoryBackend.new()
-	var svc = _service(mem)
-	_play(svc, "easy")
-	_play(svc, "normal")
-	svc.take_unshown_rewards()
-	var runs: Array = []
+	var mem = null
+	var svc = null
+	# 每种写入故障各用一份存档：两胜后第三胜写入失败 → 不出幻影蛋；故障解除后重试恰好得 1 颗蛋，再重试 / 重结算不再发
 	for fault in [["quota", "fail_writes", "quota_exceeded"], ["backup", "fail_keys", {SaveStore.BACKUP_KEY: "write_failed"}], ["silent drop", "silent_drop_keys", {SaveStore.MAIN_KEY: true}]]:
+		mem = Backends.MemoryBackend.new()
+		svc = _service(mem)
+		_play(svc, "easy")
+		_play(svc, "normal")
+		svc.take_unshown_rewards()
 		var b: Dictionary = svc.begin_pve("hard")
 		var sim := _sim(svc, str(b["run_id"]))
-		runs.append([str(b["run_id"]), sim])
 		mem.set(str(fault[1]), fault[2])
 		var r: Dictionary = svc.settle_pve(str(b["run_id"]), sim)
 		_check(not bool(r["ok"]) and bool(r["retryable"]) and (r["egg"] as Dictionary).is_empty() and svc.egg_marks() == 2 and _eggs(svc).is_empty(), "%s: third mark not shown, no egg in memory (%s)" % [fault[0], r])
@@ -1006,19 +1063,17 @@ func _test_storage_failures() -> void:
 		mem.silent_drop_keys = {}
 		var reload = _service(mem)
 		_check(_eggs(reload).is_empty() and reload.egg_marks() == 2, "%s: storage holds no phantom egg" % fault[0])
-		# 下一个 fault 重新 begin_pve(hard) 会恢复同一场（写入失败时 active_run 仍在）
-	var retry: Array = svc.retry_unsettled()
-	var with_egg := 0
-	var granted := 0
-	for rr in retry:
-		if bool((rr as Dictionary)["mark_gained"]):
-			granted += 1
-		if not ((rr as Dictionary)["egg"] as Dictionary).is_empty():
-			with_egg += 1
-	_check(retry.size() == 1 and granted == 1 and with_egg == 1 and _eggs(svc).size() == 1, "the failed run retried once: exactly 1 egg (%d retried, %d granted)" % [retry.size(), granted])
-	_check(svc.retry_unsettled().is_empty() and _eggs(svc).size() == 1 and _invariant(svc.data(), 3), "no second egg on further retries")
-	for pair in runs:
-		_check(not bool(svc.settle_pve(str(pair[0]), pair[1])["mark_gained"]), "re-settling the retried run (any earlier sim) grants nothing")
+		var retry: Array = svc.retry_unsettled()
+		var with_egg := 0
+		var granted := 0
+		for rr in retry:
+			if bool((rr as Dictionary)["mark_gained"]):
+				granted += 1
+			if not ((rr as Dictionary)["egg"] as Dictionary).is_empty():
+				with_egg += 1
+		_check(retry.size() == 1 and granted == 1 and with_egg == 1 and _eggs(svc).size() == 1, "%s: the failed run retried once: exactly 1 egg (%d retried, %d granted)" % [fault[0], retry.size(), granted])
+		_check(svc.retry_unsettled().is_empty() and _eggs(svc).size() == 1 and _invariant(svc.data(), 3), "%s: no second egg on further retries" % fault[0])
+		_check(not bool(svc.settle_pve(str(b["run_id"]), sim)["mark_gained"]), "%s: re-settling the retried run grants nothing" % fault[0])
 	var eid: String = str((_eggs(svc)[0] as Dictionary)["egg_id"])
 	mem.fail_writes = "write_failed"
 	_check(not bool(svc.start_incubation(eid)["ok"]) and svc.incubator().is_empty(), "incubation not started when the write fails")

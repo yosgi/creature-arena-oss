@@ -244,6 +244,8 @@ class FakeProgress extends RefCounted:
 			"quality": 1, "egg": egg, "source_id": "coop:" + bid, "reason": ""}
 
 	func remember_coop_claim(rec: Dictionary) -> Dictionary:
+		if not writer:
+			return {"ok": false, "error": "other_tab_active"}
 		stashed.append(rec.duplicate(true))
 		var r := rec.duplicate(true)
 		r["settled"] = false
@@ -367,6 +369,8 @@ func _run() -> void:
 	_test_pvp_ignores_coop_result()
 	await _test_startup_reclaim()
 	await _test_writer_reclaim()
+	await _test_readonly_tab_claim_survives()
+	await _test_encounter_unavailable_notice()
 	_test_claim_token_privacy()
 	await _test_battle_ui_and_spectate()
 	_test_match_seq_new_match()
@@ -775,7 +779,7 @@ func _test_lobby_change_difficulty() -> void:
 	var sd2 := _cur().sent_of_type("set_difficulty")
 	_push({"t": "ack", "seq": int(sd2[-1]["seq"]), "ok": false, "reason": "invalid_state"}, remote)
 	await process_frame
-	_check(remote.get_difficulty() == "hard" and screen.coop_change_label.text == Loc.t("room.coop.difficulty_failed"), "rejected change explained (%s)" % screen.coop_change_label.text)
+	_check(remote.get_difficulty() == "hard" and screen.coop_change_label.text == Loc.t("room.coop.difficulty_failed.invalid_state"), "rejected change explained (%s)" % screen.coop_change_label.text)
 	# 倒计时中仍可改（服务端取消倒计时）
 	_push({"t": "room", "room": _coop_room("countdown", {}, {"difficulty": "hard", "countdown_left": 2.0})}, remote)
 	_check(remote.can_change_difficulty(), "can change during countdown")
@@ -989,6 +993,7 @@ func _test_startup_reclaim() -> void:
 
 # 启动时本标签不是存档写者（另一标签持有）：结算写入失败 → 保留；成为写者后自动再补领
 func _test_writer_reclaim() -> void:
+	RemoteSession.CoopClaims.clear_unsaved()
 	var api := FakeApi.new()
 	var p := FakeProgress.new()
 	p.writer = false
@@ -1006,6 +1011,51 @@ func _test_writer_reclaim() -> void:
 	_check(p.polls >= 1, "progress polled every frame")
 	app.queue_free()
 	await process_frame
+
+
+# 只读标签页（另一页持有存档写锁）里打赢合作：凭据没能落盘也不能丢（评审 R3-1）。
+# 再来一局清空会话视图后，本页成为写者时先把内存里的凭据补写进存档，再经 /api/coop/result 补领并 ack。
+func _test_readonly_tab_claim_survives() -> void:
+	RemoteSession.CoopClaims.clear_unsaved()
+	var api := FakeApi.new()
+	var bridge := FakeBridge.new()
+	var p := FakeProgress.new()
+	p.writer = false
+	p.settle_fail = 1
+	var remote := _coop_host_in_battle(api, bridge, p)
+	_check(p.pending.is_empty() and RemoteSession.CoopClaims.unsaved_count() == 1, "read-only tab: claim kept in memory when it cannot be saved")
+	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
+	_check(api.acks.is_empty(), "read-only tab: win not acked while unsaved")
+	remote.coop_claims.reset_view()   # 再来一局 / 离开：会话内的重试信息被清空
+	api.coop_results[CLAIM] = _ok({"result": _result("A", "knockout")})
+	var app := _make_app(FakeBridge.new(), api, p)
+	await process_frame
+	p.writer = true
+	app._process(0.1)
+	await process_frame
+	var has_claim := false
+	for rec in p.stashed:
+		if str((rec as Dictionary).get("claim_token", "")) == CLAIM:
+			has_claim = true
+	_check(has_claim and RemoteSession.CoopClaims.unsaved_count() == 0, "became writer: in-memory claim written to the save")
+	_check(api.fetches.has(CLAIM) and api.acks.has(CLAIM), "became writer: result reclaimed and acked (%d fetches / %d acks)" % [api.fetches.size(), api.acks.size()])
+	app.queue_free()
+	await process_frame
+
+
+# 服务端抽不到合格对手（encounter_unavailable）：大厅显示本地化提示，进入倒计时后清除（评审 R3-2）
+func _test_encounter_unavailable_notice() -> void:
+	var api := FakeApi.new()
+	var bridge := FakeBridge.new()
+	var p := FakeProgress.new()
+	api.result = _create_ok()
+	var remote := _make_remote(api, bridge, p)
+	remote.start_create_coop("normal", TEAM)
+	_welcome(remote, "s0", _coop_room("both_joined"))
+	_push({"t": "error", "code": "encounter_unavailable"}, remote)
+	_check(str(remote.coop_notice) == "encounter_unavailable", "encounter_unavailable kept as a lobby notice")
+	_push({"t": "room", "room": _coop_room("countdown")}, remote)
+	_check(str(remote.coop_notice) == "", "notice cleared when the countdown starts")
 
 
 func _test_claim_token_privacy() -> void:

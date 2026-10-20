@@ -73,6 +73,9 @@ var settings_panel: Control = null
 var coop_reclaim = null      # RemoteSession.CoopClaims：启动补领（可空）
 var _pve_begin: Dictionary = {}   # 预览页等待"开战"时的 begin_pve 结果
 var _was_progress_writer := false
+var _seen_inbox_imported := 0
+var _reclaim_timer := 0.0
+const RECLAIM_RETRY_SECONDS := 120.0
 
 
 func _ready() -> void:
@@ -127,6 +130,17 @@ func _process(delta: float) -> void:
 		if writer_now and not _was_progress_writer:
 			_reclaim_coop_claims()
 		_was_progress_writer = writer_now
+		# 写者从合作凭据收件箱补存了凭据（另一只读标签页打的合作局）：补领
+		var imported: int = int((progress as Object).get("coop_inbox_imported")) if "coop_inbox_imported" in progress else 0
+		if imported != _seen_inbox_imported:
+			_seen_inbox_imported = imported
+			_reclaim_coop_claims()
+		# 还有暂未取回的合作结果（如对局当时尚未结束）：写者每 2 分钟再补领一次
+		_reclaim_timer += delta
+		if writer_now and _reclaim_timer >= RECLAIM_RETRY_SECONDS:
+			_reclaim_timer = 0.0
+			if coop_reclaim != null and int(coop_reclaim.waiting_count) > 0:
+				_reclaim_coop_claims()
 	if session != null:
 		session.update(delta)
 
@@ -626,6 +640,8 @@ func _reclaim_coop_claims() -> void:
 		svc = _get_progress()
 	if svc == null or not RemoteSession.CoopClaims.supports_claims(svc):
 		return
+	# 之前只读时没能落盘的凭据先补写（房间会话可能早已结束），再按存档里的凭据补领
+	RemoteSession.CoopClaims.flush_unsaved(svc)
 	var claims: Array = RemoteSession.CoopClaims.pending_claims(svc)
 	if claims.is_empty():
 		return

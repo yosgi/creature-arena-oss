@@ -598,8 +598,12 @@ func _refresh_coop_panel() -> void:
 		b.disabled = not session.is_online()
 	var note := ""
 	var color := UiStyle.MUTED
-	if _diff_failed != "":
-		note = Loc.t("room.coop.difficulty_failed")
+	if str(session.coop_notice) != "":
+		note = Loc.t("error.%s" % str(session.coop_notice))
+		color = UiStyle.RED
+	elif _diff_failed != "":
+		# 已开战（invalid_state）时不提示"请重试"
+		note = Loc.t("room.coop.difficulty_failed.invalid_state" if _diff_failed == "invalid_state" else "room.coop.difficulty_failed")
 		color = UiStyle.RED
 	elif pending != "":
 		note = Loc.t("room.coop.difficulty_changing")

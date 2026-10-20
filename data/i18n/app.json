@@ -155,7 +155,7 @@
     "room.coop.difficulty.unknown": "Difficulty unknown",
     "room.coop.difficulty.easy.hint": "Good for new teams · quality +0",
     "room.coop.difficulty.normal.hint": "Needs teamwork · quality +1",
-    "room.coop.difficulty.hard.hint": "Evolved foes · quality +2",
+    "room.coop.difficulty.hard.hint": "Stronger teams · quality +2",
     "room.coop.difficulty.current": "✓ {name}",
     "room.coop.difficulty_line": "Difficulty: {difficulty} (quality +{quality})",
     "room.coop.encounter_random": "Opponent: random, drawn when the battle starts",
@@ -175,7 +175,8 @@
     "room.coop.reward.tier.rare": "Rare",
     "room.coop.reward.tier.legendary": "Legendary",
     "room.coop.reward.tier.commemorative": "Keepsake",
-    "room.coop.reward.tier.unknown": "new"
+    "room.coop.reward.tier.unknown": "new",
+    "room.coop.difficulty_failed.invalid_state": "The match has already started; the difficulty can no longer change."
   },
   "zh_CN": {
     "menu.title": "精灵竞技场",
@@ -333,7 +334,7 @@
     "room.coop.difficulty.unknown": "难度未知",
     "room.coop.difficulty.easy.hint": "适合新队伍 · 品质 +0",
     "room.coop.difficulty.normal.hint": "需要配合 · 品质 +1",
-    "room.coop.difficulty.hard.hint": "对手已进化 · 品质 +2",
+    "room.coop.difficulty.hard.hint": "更强阵容与配合 · 品质 +2",
     "room.coop.difficulty.current": "✓ {name}",
     "room.coop.difficulty_line": "难度：{difficulty}（品质 +{quality}）",
     "room.coop.encounter_random": "对手：随机对手（开战时抽取）",
@@ -353,6 +354,7 @@
     "room.coop.reward.tier.rare": "稀有",
     "room.coop.reward.tier.legendary": "传说",
     "room.coop.reward.tier.commemorative": "纪念",
-    "room.coop.reward.tier.unknown": "新"
+    "room.coop.reward.tier.unknown": "新",
+    "room.coop.difficulty_failed.invalid_state": "对局已开始，无法再改难度。"
   }
 }

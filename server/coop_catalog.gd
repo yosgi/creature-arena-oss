@@ -155,6 +155,13 @@ func _load_encounters(path: String, rules_path: String) -> bool:
 			error = "no valid coop encounter for difficulty %s in %s" % [diff, path]
 			rules = null
 			return false
+		# 合作池里每个模板都要通过服务端二次校验，否则运行中会按随机种子不定期回 encounter_unavailable
+		if (rules as Object).has_method("candidates") and (rules as Object).has_method("encounter_of"):
+			for t in rules.candidates(data, diff, "coop"):
+				if t is Dictionary and _server_encounter(rules.encounter_of(data, t), diff).is_empty():
+					error = "coop template %s (%s) fails server checks in %s" % [str((t as Dictionary).get("id", "?")), diff, path]
+					rules = null
+					return false
 		difficulties.append(diff)
 	if difficulties.size() != DIFFICULTIES.size():
 		error = "pve rules do not declare all difficulties"
@@ -227,7 +234,11 @@ func pick_encounter(difficulty: String, rng_seed: int, avoid_template_id: String
 	var picked: Variant = rules.pick(data, difficulty, "coop", rng_seed, avoid_template_id)
 	if not picked is Dictionary or (picked as Dictionary).is_empty():
 		return {}
-	var p: Dictionary = picked
+	return _server_encounter(picked as Dictionary, difficulty)
+
+
+# 服务端对一次抽取结果的二次校验（阵容、画像、地形、席位加成）；不合格返回 {}
+func _server_encounter(p: Dictionary, difficulty: String) -> Dictionary:
 	var tid: Variant = p.get("template_id", "")
 	if not tid is String or str(tid).is_empty() or str(tid).length() > MAX_ID_LEN:
 		return {}

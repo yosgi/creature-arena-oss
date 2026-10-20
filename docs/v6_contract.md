@@ -110,7 +110,7 @@
 `protocol_version` = **5**（v4 客户端收到 `version_mismatch`）。`coop_story` 删除；1v1 / 2v2 不变。
 
 - 建房：`POST /api/rooms {protocol_version: 5, mode: "coop_pve", difficulty, team: [3 family]}` → 201，正文同 v4，另带 `difficulty`、`roster`。加入：`POST /api/rooms/join {protocol_version: 5, invite_token, team}`。错误：`invalid_difficulty`、`invalid_team`、`room_full`、`mode_unavailable`。
-- 无资格检查：`ready {ready: bool}`（v4 的 `eligible` 被忽略）。新 WS 意图 `set_difficulty {difficulty}`（仅房主、开战前，含倒计时则取消；成功后两人 ready 清零；拒绝 `not_host` / `invalid_difficulty` / `invalid_state`）。`set_team` 同 v4。
+- 无资格检查：`ready {ready: bool}`（v4 的 `eligible` 被忽略）。新 WS 意图 `set_difficulty {difficulty}`（仅房主；开战前与 `finished`（换难度再来一局）可用，倒计时中会取消倒计时；成功后两人 ready 与重赛票清零；`playing` / `closed` 拒绝 `invalid_state`，另有 `not_host` / `invalid_difficulty`）。`coop_result.difficulty` 恒为该局开战时的难度，结果页只读 `coop_result`。`set_team` 同 v4。
 - RoomState：`difficulty`；`encounter`：开战前 `null`，开战时服务端用自己的随机数与 `PveRules.pick(data, difficulty, "coop", seed, 上一场模板)` 生成，之后为 `{template_id, npc_name_key, terrain}`；AI 伪席位 `b1` / `b2` 的 `roster` / `profile` 在开战前为 `[]` / `""`，开战后为本场阵容。重赛重新生成。
 - `start`：`match_seq`、`battle_id`、本席位 `claim_token`、`difficulty`、`encounter`。
 - `coop_result`：`{room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable, finished_at_utc}`；`rewardable` = A 队胜且该席位正常打完（不变）。持久化、`/api/coop/result`、`/api/coop/ack` 同 v4（请求体 `protocol_version: 5`）。

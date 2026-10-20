@@ -67,6 +67,12 @@ const ERR_RUN_CLOSED := "run_closed"          # 这一场已被放弃 / 已由�
 const ERR_NOT_WON := "not_won"
 const ERR_NOT_REWARDABLE := "not_rewardable"  # 合作：A 队赢但本席位不是正常打完 / 服务端判定不发奖
 const ERR_BAD_REQUEST := "bad_request"
+# 合作凭据收件箱：只读标签页（另一页持有写锁）不能写存档，把凭据写进单独的槽位键；写者标签页合并进存档后删除槽位。
+# 键与存档同在 localStorage（存档本身也含 pending_coop_results），不扩大令牌暴露面；导出不含收件箱。
+const COOP_INBOX_PREFIX := "creature_arena.coop_inbox."
+const COOP_INBOX_SLOTS := 16
+const COOP_INBOX_POLL_SECONDS := 3.0
+const ERR_UNSETTLED_PENDING := "unsettled_pending"  # 已核验的结局还没写盘成功：先重试保存，不能恢复 / 放弃 / 换难度
 const SETTLE_ERRORS: Array[String] = [ERR_BAD_DIFFICULTY, ERR_NO_ENCOUNTER, ERR_SAVE_FAILED, ERR_UNKNOWN_BATTLE, ERR_NOT_VERIFIED, ERR_NOT_FINISHED, ERR_RUN_CLOSED, ERR_NOT_WON, ERR_NOT_REWARDABLE, ERR_BAD_REQUEST]
 const TEAM_ERRORS: Array[String] = ["team_size", "unknown_family", "duplicate", "locked"]
 # 可以"稍后重试"的写入错误
@@ -225,6 +231,7 @@ func load_progress(keep_battles: bool = false) -> Dictionary:
 	if is_soft_protection():
 		_push_notice(NOTICE_NO_PROTECTION)
 	_maybe_rebase_clock()
+	_drain_inbox()
 	changed.emit()
 	return res
 
@@ -260,6 +267,10 @@ func poll(delta: float = 0.0) -> bool:
 		return false
 	_maybe_rebase_clock()
 	_maintain_floor()
+	_inbox_timer += delta
+	if _inbox_timer >= COOP_INBOX_POLL_SECONDS:
+		_inbox_timer = 0.0
+		_drain_inbox()
 	return false
 
 
@@ -587,6 +598,14 @@ func _encounter_for(run: Dictionary) -> Dictionary:
 	if _encounter_cache.has(key):
 		return (_encounter_cache[key] as Dictionary).duplicate(true)
 	var d: String = str(run.get("difficulty", ""))
+	# 签发时记下的模板仍在（同难度、单人可用）：直接按模板重建，不靠重抽碰运气（内容更新改了权重 / 增删模板也不换对手）
+	if want != "" and r.has_method("candidates") and r.has_method("encounter_of"):
+		for t in r.candidates(pdata, d, "solo"):
+			if t is Dictionary and str((t as Dictionary).get("id", "")) == want:
+				var direct: Variant = r.encounter_of(pdata, t)
+				if direct is Dictionary and not (direct as Dictionary).is_empty():
+					_encounter_cache[key] = (direct as Dictionary).duplicate(true)
+					return (direct as Dictionary).duplicate(true)
 	var seed_value: int = _seed_of(run)
 	var avoid_list: Array = [""]
 	var templates: Variant = pdata.get("templates", [])
@@ -670,6 +689,8 @@ func begin_pve(difficulty: String) -> Dictionary:
 	var pdata := _encounters()
 	if r == null or pdata.is_empty():
 		return fail.call(ERR_NO_ENCOUNTER)
+	if not _flush_unsettled():
+		return fail.call(ERR_UNSETTLED_PENDING)
 	var cur := _active_run_raw()
 	if not cur.is_empty() and str(cur["difficulty"]) == difficulty:
 		var enc := _encounter_for(cur)
@@ -723,6 +744,8 @@ func begin_pve(difficulty: String) -> Dictionary:
 func abandon_pve() -> Dictionary:
 	if not is_writer():
 		return {"ok": false, "error": SaveStore.ERR_OTHER_TAB}
+	if not _flush_unsettled():
+		return {"ok": false, "error": ERR_UNSETTLED_PENDING}
 	var rid: String = str(_active_run_raw().get("run_id", ""))
 	var res := _commit(func(doc: Dictionary) -> Dictionary:
 		if not doc.get("active_run", null) is Dictionary:
@@ -892,6 +915,15 @@ func has_unsettled() -> bool:
 	return not _unsettled.is_empty()
 
 
+# 有写盘失败、待重试的已核验结局时先重试；仍有未写入的返回 false。
+# 否则恢复同一场再打一次、放弃或换难度都会改写 / 丢掉已核验的胜负（契约 v6 第 5 节：重试只发一次，结局以绑定的 sim 为准）。
+func _flush_unsettled() -> bool:
+	if _unsettled.is_empty():
+		return true
+	retry_unsettled()
+	return _unsettled.is_empty()
+
+
 func retry_unsettled() -> Array:
 	var results: Array = []
 	for rid in _unsettled.keys():
@@ -1058,10 +1090,18 @@ func _coop_id(v: Variant) -> String:
 
 # 收到 start（含本席位 claim_token）后立即保存凭据：刷新 / 崩溃后可用它向服务端取回结果。
 # info：{room_id, battle_id, seat, difficulty, claim_token}（会话令牌 / 恢复票据等其他字段一律忽略）
+var coop_inbox_imported := 0   # 写者从收件箱补存的凭据累计条数（app_main 据此触发补领）
+var _inbox_timer := 0.0
+
+
 func remember_coop_claim(info: Dictionary) -> Dictionary:
 	var token: Variant = info.get("claim_token", "")
 	if not (token is String and EggRules.is_claim_token(str(token))):
 		return {"ok": false, "error": ERR_BAD_REQUEST}
+	if not is_writer():
+		# 只读标签页：交给持有写锁的标签页保存（本页关闭后凭据也不丢）
+		var boxed := _inbox_write(info)
+		return {"ok": false, "error": SaveStore.ERR_OTHER_TAB, "inboxed": boxed}
 	for p in store.data.get("pending_coop_results", []):
 		if str((p as Dictionary).get("claim_token", "")) == str(token):
 			return {"ok": true, "error": ""}
@@ -1076,6 +1116,56 @@ func remember_coop_claim(info: Dictionary) -> Dictionary:
 		list.append(entry.duplicate())
 		return {})
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
+
+
+func _inbox_key(i: int) -> String:
+	return "%s%d" % [COOP_INBOX_PREFIX, i]
+
+
+# 写入收件箱：按令牌哈希选起始槽位，线性探测空槽；已有同一令牌视为成功
+func _inbox_write(info: Dictionary) -> bool:
+	var backend = store.backend
+	if backend == null:
+		return false
+	var token := str(info.get("claim_token", ""))
+	var diff: Variant = info.get("difficulty", "")
+	var entry := {"claim_token": token, "room_id": _coop_id(info.get("room_id", "")), "battle_id": _coop_id(info.get("battle_id", "")),
+		"seat": _coop_id(info.get("seat", "")), "difficulty": str(diff) if EggRules.is_difficulty(diff) else ""}
+	var start: int = absi(token.hash()) % COOP_INBOX_SLOTS
+	for k in COOP_INBOX_SLOTS:
+		var key := _inbox_key((start + k) % COOP_INBOX_SLOTS)
+		var r: Dictionary = backend.read(key)
+		if not bool(r.get("ok", false)):
+			return false
+		var text: String = str(r.get("text", ""))
+		if text.contains(token):
+			return true
+		if text == "":
+			return str(backend.write(key, JSON.stringify(entry))) == ""
+	return false
+
+
+# 写者：把收件箱里的凭据并入存档（remember_coop_claim 幂等），成功后删除槽位；返回补存条数
+func _drain_inbox() -> int:
+	var backend = store.backend
+	if backend == null or not is_writer() or not store.writable:
+		return 0
+	var n := 0
+	for i in COOP_INBOX_SLOTS:
+		var key := _inbox_key(i)
+		var r: Dictionary = backend.read(key)
+		if not bool(r.get("ok", false)) or str(r.get("text", "")) == "":
+			continue
+		var parsed: Variant = JSON.parse_string(str(r.get("text", "")))
+		if not parsed is Dictionary or not EggRules.is_claim_token(str((parsed as Dictionary).get("claim_token", ""))):
+			backend.remove(key)
+			continue
+		if bool(remember_coop_claim(parsed as Dictionary).get("ok", false)):
+			backend.remove(key)
+			n += 1
+	if n > 0:
+		coop_inbox_imported += n
+	return n
 
 
 # 本机保存的合作领取凭据（启动时：settled = false 的向服务端 POST /api/coop/result 取回后 settle_coop；

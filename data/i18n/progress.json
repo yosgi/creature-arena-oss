@@ -272,7 +272,8 @@
     "progress.type_sep": " / ",
     "progress.save.error.not_finished": "The battle is not finished yet.",
     "progress.save.error.run_closed": "This challenge was abandoned or already finished elsewhere.",
-    "progress.save.error.not_rewardable": "This result does not count toward egg progress."
+    "progress.save.error.not_rewardable": "This result does not count toward egg progress.",
+    "progress.save.error.unsettled_pending": "The last result has not been saved yet. Retry saving first."
   },
   "zh_CN": {
     "progress.back": "返回",
@@ -547,6 +548,7 @@
     "progress.type_sep": " / ",
     "progress.save.error.not_finished": "这场对战还没有结束。",
     "progress.save.error.run_closed": "这一场已放弃或已在别处结束。",
-    "progress.save.error.not_rewardable": "这场结果不计入孵蛋进度。"
+    "progress.save.error.not_rewardable": "这场结果不计入孵蛋进度。",
+    "progress.save.error.unsettled_pending": "上一场的结果还没保存成功，请先重试保存。"
   }
 }

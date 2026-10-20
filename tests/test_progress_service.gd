@@ -160,6 +160,7 @@ func _initialize() -> void:
 	_test_team_rules()
 	_test_settings_sync()
 	_test_review_regressions()
+	_test_resume_after_content_update()
 	_test_single_writer_lock()
 	_test_lease_fallback()
 	_test_real_rules()
@@ -175,6 +176,37 @@ func _initialize() -> void:
 func _next_id() -> String:
 	id_counter += 1
 	return "%032x" % id_counter
+
+
+# 进行中的一场在内容更新（权重变化）后恢复：仍是签发时的模板，不靠重抽换对手（评审 R1-2）
+func _test_resume_after_content_update() -> void:
+	var real_rules: Script = load("res://scripts/progress/pve_rules.gd")
+	var loaded: Dictionary = real_rules.load_data()
+	if not bool(loaded.get("ok", false)):
+		_check(false, "real pve_encounters.json loads")
+		return
+	var mem = Backends.MemoryBackend.new()
+	var svc = ProgressService.new(mem, null, Callable(), _next_id, null)
+	svc.pve_rules = real_rules
+	svc.pve_data = (loaded["data"] as Dictionary).duplicate(true)
+	svc.accepted_sim_scripts.append(OutcomeSim)
+	svc.load_progress()
+	var b: Dictionary = svc.begin_pve("hard")
+	var tid: String = str((b["encounter"] as Dictionary).get("template_id", ""))
+	_check(bool(b["ok"]) and tid != "", "real rules: hard run issued (%s)" % tid)
+	# 内容更新：把原模板权重调到极小，其余调大（重抽几乎一定换模板）
+	var changed: Dictionary = (loaded["data"] as Dictionary).duplicate(true)
+	for t in changed["templates"]:
+		var td: Dictionary = t
+		if str(td.get("difficulty", "")) == "hard":
+			td["weight_solo"] = 0.001 if str(td.get("id", "")) == tid else 100
+	var svc2 = ProgressService.new(mem, null, Callable(), _next_id, null)
+	svc2.pve_rules = real_rules
+	svc2.pve_data = changed
+	svc2.accepted_sim_scripts.append(OutcomeSim)
+	svc2.load_progress()
+	var r2: Dictionary = svc2.begin_pve("hard")
+	_check(bool(r2["ok"]) and bool(r2["resumed"]) and str((r2["encounter"] as Dictionary).get("template_id", "")) == tid and str(r2["run_id"]) == str(b["run_id"]), "resume after content update keeps the issued template (%s)" % str((r2["encounter"] as Dictionary).get("template_id", "")))
 
 
 func _setup(svc) -> void:

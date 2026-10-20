@@ -60,6 +60,10 @@ signal coop_reward_changed()
 # 房主改难度（set_difficulty）被拒或未送达：room_screen 在大厅提示
 signal difficulty_change_rejected(reason: String)
 
+# 合作大厅提示（服务端非致命错误，如 encounter_unavailable：没能抽到合格的随机对手，双方已回到未准备）。
+# 进入倒计时 / 开战时清除。界面用 Loc 的 error.<code> 显示，不显示原始码。
+var coop_notice := ""
+
 const PHASE_IDLE := "idle"
 const PHASE_CONNECTING := "connecting"
 const PHASE_LOBBY := "lobby"
@@ -176,6 +180,8 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 	socket.state_changed.connect(_on_socket_state)
 	if socket.has_signal("coop_result_received"):
 		socket.coop_result_received.connect(_on_coop_result)
+	if socket.has_signal("server_error"):
+		socket.server_error.connect(_on_server_error)
 	coop_claims = CoopClaims.new(api, null)
 	# 用方法 Callable（不持有强引用），避免 会话 → coop_claims → lambda → 会话 的循环引用
 	coop_claims.changed.connect(_on_coop_claims_changed)
@@ -722,6 +728,8 @@ func _on_room_updated(p_room: Dictionary) -> void:
 	if is_coop():
 		_note_coop_fields(room)
 	var rs := get_room_state()
+	if coop_notice != "" and (rs == "countdown" or rs == "playing"):
+		coop_notice = ""
 	_countdown_left = maxf(0.0, AppSettings.to_float(room.get("countdown_left", 0.0))) if rs == "countdown" else -1.0
 	var room_pause_seat: String = str(room.get("pause_seat", ""))
 	if AppSettings.to_bool(room.get("paused", false), false) and room_pause_seat != seat:
@@ -804,6 +812,12 @@ func _on_coop_result(result: Dictionary, token: String = "") -> void:
 	coop_claims.api = api
 	coop_claims.progress = progress
 	coop_claims.handle_result(result, _claim_token)
+
+
+func _on_server_error(code: String, _message: String = "") -> void:
+	if is_coop() and AppSettings.reason_of(code) == "encounter_unavailable":
+		coop_notice = "encounter_unavailable"
+		room_changed.emit(room)
 
 
 # 房主改难度（服务端 set_difficulty；仅开战前，含倒计时）。与当前难度相同时不发消息。未送达返回 false
@@ -1690,13 +1704,41 @@ class CoopClaims extends RefCounted:
 	static func _has(p, m: String) -> bool:
 		return p != null and p is Object and (p as Object).has_method(m)
 
+	# 本机存档暂不可写（如另一标签页持有写锁）时没能落盘的凭据：claim_token -> 记录。
+	# 静态保存，房间会话结束 / 再来一局也不丢；本标签成为写者时由 app_main 先补写再补领（服务端结果保留 7 天）。
+	# 只在内存中，标签页关闭即丢失；不写日志 / sessionStorage / URL。
+	static var _unsaved: Dictionary = {}
+
 	static func stash_claim(p, record: Dictionary) -> bool:
+		var token := AppSettings.claim_token_of(record.get("claim_token", ""))
 		if not _has(p, STASH_METHOD):
+			if token != "":
+				_unsaved[token] = record.duplicate(true)
 			return false
-		(p as Object).call(STASH_METHOD, record.duplicate(true))
-		return true
+		var res: Variant = (p as Object).call(STASH_METHOD, record.duplicate(true))
+		# 已交给写者标签页的收件箱也算保住了（本页关闭不丢）
+		var ok: bool = not (res is Dictionary) or AppSettings.to_bool((res as Dictionary).get("ok", false)) or AppSettings.to_bool((res as Dictionary).get("inboxed", false))
+		if token != "":
+			if ok:
+				_unsaved.erase(token)
+			else:
+				_unsaved[token] = record.duplicate(true)
+		return ok
+
+	# 把内存中未落盘的凭据补写进进度服务；返回仍未写入的条数
+	static func flush_unsaved(p) -> int:
+		for token in _unsaved.keys():
+			stash_claim(p, (_unsaved[token] as Dictionary))
+		return _unsaved.size()
+
+	static func unsaved_count() -> int:
+		return _unsaved.size()
+
+	static func clear_unsaved() -> void:
+		_unsaved.clear()
 
 	static func drop_claim(p, token: String) -> void:
+		_unsaved.erase(token)
 		if _has(p, DROP_METHOD) and token != "":
 			(p as Object).call(DROP_METHOD, token)
 
