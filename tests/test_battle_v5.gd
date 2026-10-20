@@ -59,6 +59,7 @@ func _initialize() -> void:
 	_run("effect_moves_ai", _test_effect_moves_ai)
 	_run("effect_moves_no_draw_progress", _test_effect_no_draw)
 	_run("canon_moves_merge", _test_canon_merge)
+	_run("basic_attack_weight", _test_basic_attack_weight)
 	_run("body_scale_radius", _test_body_scale)
 	_run("coop_match", _test_coop)
 	_run("snapshot_v5_roundtrip", _test_snapshot_v5)
@@ -1272,6 +1273,25 @@ func _test_canon_merge() -> void:
 
 # ---------------------------------------------------------------- 1.7 体型
 
+func _test_basic_attack_weight() -> void:
+	var sim = _new_sim(24, _exact)
+	var attacker = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var basic: String = attacker.move_ids[0]
+	var signature: String = attacker.signature_move_id
+	var full: float = sim.estimate_damage(attacker, target, basic, false)
+	var ult: float = sim.estimate_damage(attacker, target, signature, false)
+	var partner: float = sim.estimate_damage(attacker, target, attacker.partner_skill_id, false)
+	var mult: float = float(_base["combat"]["basic_attack_damage_mult"])
+	_check(mult > 1.0, "normal attacks gain damage")
+	_check(full > 0.0 and ult > 0.0, "attacks have positive damage")
+	var old_mult: float = sim.config.data["combat"]["basic_attack_damage_mult"]
+	sim.config.data["combat"]["basic_attack_damage_mult"] = 1.0
+	_check(absf(full / sim.estimate_damage(attacker, target, basic, false) - old_mult) < 0.001, "basic damage multiplier applied")
+	_check(absf(ult - sim.estimate_damage(attacker, target, signature, false)) < 0.001, "signature damage unchanged")
+	_check(absf(partner - sim.estimate_damage(attacker, target, attacker.partner_skill_id, false)) < 0.001, "partner skill damage unchanged")
+
+
 func _test_body_scale() -> void:
 	var sim = _new_sim(24, func(d: Dictionary) -> void:
 		_quiet(d)
@@ -1279,12 +1299,17 @@ func _test_body_scale() -> void:
 	_settle(sim)
 	var ch = sim.get_active_unit("player")
 	var r0: float = float(_base["creatures"]["charmander"]["radius"])
-	_check(is_equal_approx(ch.visual_scale, 1.0) and is_equal_approx(ch.radius, r0), "stage 1 scale 1.00")
-	_check(_play(sim, "player", "evolve") and is_equal_approx(ch.visual_scale, 1.1) and is_equal_approx(ch.radius, r0 * 1.1), "3-stage line stage 2 = 1.10")
-	_check(_play(sim, "player", "evolve") and is_equal_approx(ch.visual_scale, 1.2) and is_equal_approx(ch.radius, r0 * 1.2), "stage 3 = 1.20")
+	var c: Dictionary = _base["creatures"]["charmander"]
+	var s0: float = float(c["visual_scale"])
+	_check(is_equal_approx(ch.visual_scale, s0) and is_equal_approx(ch.radius, r0), "stage 1 species scale")
+	for stage in [2, 3]:
+		var expected: float = float((c["evolution"]["stages"][stage - 1] as Dictionary)["visual_scale"])
+		_check(_play(sim, "player", "evolve") and is_equal_approx(ch.visual_scale, expected) and is_equal_approx(ch.radius, r0 * expected / s0), "stage %d species scale" % stage)
 	var pk = sim.units["player_1"]
 	sim.evolve_unit(pk)
-	_check(is_equal_approx(pk.visual_scale, 1.12) and is_equal_approx(pk.radius, float(_base["creatures"]["pikachu"]["radius"]) * 1.12), "2-stage final = 1.12")
+	var pk_cfg: Dictionary = _base["creatures"]["pikachu"]
+	var pk_scale: float = float(pk_cfg["evolution"]["stages"][1]["visual_scale"])
+	_check(is_equal_approx(pk.visual_scale, pk_scale) and is_equal_approx(pk.radius, float(pk_cfg["radius"]) * pk_scale / float(pk_cfg["visual_scale"])), "2-stage final species scale")
 	# 逐只覆盖
 	var sim2 = _new_sim(24, func(d: Dictionary) -> void:
 		_quiet(d)
@@ -1299,10 +1324,10 @@ func _test_body_scale() -> void:
 	_check(p2.position.x >= p2.radius - 0.001, "evolving at the wall clamps to the new radius")
 	# 快照
 	var snap: Dictionary = sim.snapshot("player")
-	_check(is_equal_approx(float(snap["units"][ch.id]["visual_scale"]), 1.2) and is_equal_approx(float(snap["units"][ch.id]["radius"]), ch.radius), "snapshot visual_scale / radius")
+	_check(is_equal_approx(float(snap["units"][ch.id]["visual_scale"]), ch.visual_scale) and is_equal_approx(float(snap["units"][ch.id]["radius"]), ch.radius), "snapshot visual_scale / radius")
 	var mirror = BattleSim.new(_cfg(), 1)
 	mirror.load_snapshot(Serde.from_json(Serde.to_json(snap)) as Dictionary)
-	_check(is_equal_approx(mirror.units[ch.id].radius, ch.radius) and is_equal_approx(mirror.units[ch.id].visual_scale, 1.2), "mirror radius / scale")
+	_check(is_equal_approx(mirror.units[ch.id].radius, ch.radius) and is_equal_approx(mirror.units[ch.id].visual_scale, ch.visual_scale), "mirror radius / scale")
 	# 软分离用新半径
 	var en = sim.get_active_unit("opponent")
 	ch.position = Vector2(240, 300)

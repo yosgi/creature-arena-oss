@@ -875,6 +875,29 @@ func _goal_in_telegraph(sim, u, p: Vector2) -> bool:
 
 func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	var tpos: Vector2 = t["pos"]
+	# 已站在合适的攻击距离时停下来读招式；危险预警与投射物闪避在上层优先处理。
+	# 近战依招式实际射程，远程依站位偏好，避免每次重选随机位置后绕着目标不停走。
+	var edge_now: float = u.position.distance_to(tpos) - u.radius - float(t["radius"])
+	var hold: bool = false
+	if u.role == "melee" or u.role == "tank":
+		var hold_melee := _pick_move(sim, u, "melee")
+		if hold_melee != "":
+			hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8
+	else:
+		var hold_proj := _pick_move(sim, u, "projectile")
+		if hold_proj != "":
+			var retreat_at: float = u.preferred_range * float(_profile(sim, u).get("retreat_when_closer_than", 0.0))
+			hold = edge_now >= maxf(retreat_at, u.preferred_range * 0.65) and edge_now <= u.preferred_range * 1.1 \
+				and u.position.distance_to(tpos) <= float(sim.config.move(hold_proj).get("range", 0.0)) * 0.95
+		else:
+			var hold_melee := _pick_move(sim, u, "melee")
+			if hold_melee != "":
+				hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8
+	if hold and not _goal_in_telegraph(sim, u, u.position):
+		_stop(u)
+		sim.set_unit_state(u, "idle", String(t["id"]))
+		_face(u, tpos)
+		return
 	var goal := _goal_pos(sim, u, t)
 	# 近战 / 肉盾（或只能近战打木桶）在近战就绪时切入；保持当前方位角，不额外抽随机数
 	var melee_id := _pick_move(sim, u, "melee")

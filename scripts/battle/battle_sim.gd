@@ -1471,6 +1471,13 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 	})
 
 
+# 普通伤害招式加重；绝招、伙伴技能和持续伤害保持原有倍率。
+func basic_attack_multiplier(attacker, move_id: String, mv: Dictionary) -> float:
+	if attacker != null and attacker.move_ids.has(move_id) and String(mv.get("kind", "")) in ["melee", "projectile", "dash", "volley"] and float(mv.get("power", 0.0)) > 0.0:
+		return maxf(0.0, config.get_float("combat", "basic_attack_damage_mult", 1.0))
+	return 1.0
+
+
 # 伤害公式：power × 攻击 / 防御（含状态倍率与能力阶段）× 属性相克 × 地形倍率 × (1 − 护盾) × 受伤倍率（mark 等）
 # × 伙伴倍率（攻击方为伙伴时 cards.partner.attack_mult）× rng(1 ± variance) × 暴击倍率，取整，下限 damage.min。
 # 随机数顺序（公开流 sim.rng）：先浮动，再暴击判定（暴击率在 (0, 1) 之间才掷）。
@@ -1491,7 +1498,8 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 	elif rate > 0.0:
 		critical = rng.randf() < rate
 	var crit_mult: float = maxf(1.0, float((config.section("combat").get("crit", {}) as Dictionary).get("mult", 1.5))) if critical else 1.0
-	var raw: float = float(mv.get("power", 0.0)) * effective_attack(attacker) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
+	var basic_mult := basic_attack_multiplier(attacker, move_id, mv)
+	var raw: float = float(mv.get("power", 0.0)) * basic_mult * effective_attack(attacker) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
 	var amount := maxi(config.get_int("damage", "min", 1), int(round(raw)))
 	return {"amount": amount, "effectiveness": effectiveness, "terrain_multiplier": terrain_mult, "shield_multiplier": shield_mult, "critical": critical}
 
@@ -1508,7 +1516,7 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 	var crit_cfg: Dictionary = config.section("combat").get("crit", {}) if config.section("combat").get("crit", {}) is Dictionary else {}
 	var crit_exp := 1.0 + crit_rate(attacker, target, move_id) * (maxf(1.0, float(crit_cfg.get("mult", 1.0))) - 1.0)
 	var pmult: float = partner_mult("attack_mult") if attacker.is_partner else 1.0
-	return power * effective_attack(attacker) / effective_defense(target) * config.type_multiplier(mtype, target.type) \
+	return power * basic_attack_multiplier(attacker, move_id, mv) * effective_attack(attacker) / effective_defense(target) * config.type_multiplier(mtype, target.type) \
 		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * status_mult(target, "damage_taken_mult") * pmult * (1.0 + variance) * crit_exp
 
 
