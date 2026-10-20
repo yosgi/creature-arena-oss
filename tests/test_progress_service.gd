@@ -716,14 +716,17 @@ func _test_lease_fallback() -> void:
 	_check(bool(_win(solo_svc, "stage_01")["ok"]), "lease: lone tab keeps writing after a long un-polled battle")
 
 
-# P-5：设备时间曾被调到未来时写下的租约（until 远超 LEASE_SECONDS）不算有效，时间改回后其他标签能接手；
-# 正常范围内（含 LEASE_SKEW_SECONDS 容差）的租约仍让其他标签只读。
+# P-5：设备时间曾被调到未来时写下的租约（until 远超 LEASE_SECONDS）不会让其他标签长期只读：别的标签的这种租约
+# 按单调时钟观察 LEASE_SECONDS 秒未被重写才接手；自己的按当前时间重写。正常范围内（含容差）的租约仍让其他标签只读。
+# R-1：时钟回拨几秒时，只读标签不会抢走仍活着的写者（写者下一次轮询按当前时间重写）。
 func _test_lease_future_claim() -> void:
 	var WriterLock := load("res://scripts/progress/writer_lock.gd")
 	var mem = Backends.MemoryBackend.new()
 	var now := [1760000000]
 	var ms := [0]
-	var lock = WriterLock.LeaseLock.new(mem, "b", func() -> int: return now[0], func() -> int: return ms[0])
+	var clock := func() -> int: return now[0]
+	var ticks := func() -> int: return ms[0]
+	var lock = WriterLock.LeaseLock.new(mem, "b", clock, ticks)
 	var key: String = WriterLock.LeaseLock.LEASE_KEY
 	var secs: int = WriterLock.LeaseLock.LEASE_SECONDS
 	var skew: int = WriterLock.LeaseLock.LEASE_SKEW_SECONDS
@@ -731,15 +734,32 @@ func _test_lease_future_claim() -> void:
 	_check(lock.state() == "waiting", "P-5: fresh lease from another tab -> waiting")
 	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + secs + skew}))
 	_check(lock.state() == "waiting", "P-5: lease within the skew tolerance -> still waiting")
+	# 别的标签在未来时间写下、之后再没重写的租约：观察满 LEASE_SECONDS 秒（单调时钟）后接手
 	mem.write(key, JSON.stringify({"tab": "a", "until": now[0] + 3600}))
-	_check(lock.state() == "pending", "P-5: lease written under a future clock is stale -> claim")
+	_check(lock.state() == "waiting", "P-5: far-future lease from another tab is not stolen immediately")
+	ms[0] += secs * 1000 - 100
+	_check(lock.state() == "waiting", "P-5: still waiting just before the grace ends")
+	ms[0] += 200
+	_check(lock.state() == "pending", "P-5: unrenewed far-future lease is stale after LEASE_SECONDS -> claim")
 	var claimed: Variant = JSON.parse_string(str(mem.read(key).get("text", "")))
 	_check(claimed is Dictionary and str(claimed.get("tab", "")) == "b" and int(claimed.get("until", 0)) == now[0] + secs, "P-5: claim rewritten with the current clock (%s)" % [claimed])
 	ms[0] += 200
 	_check(lock.state() == "writer", "P-5: takeover confirmed")
-	# 自己在未来时间写下的租约：时间改回后照样按当前时间重写，不会续着未来的 until
+	# 自己在未来时间写下的租约：按当前时间重写，不续着未来的 until
 	mem.write(key, JSON.stringify({"tab": "b", "until": now[0] + 3600}))
 	_check(lock.state() == "writer" and int(JSON.parse_string(str(mem.read(key).get("text", ""))).get("until", 0)) == now[0] + secs, "P-5: own future lease is rewritten at the current time")
+	# R-1：写者 w 与只读 r；时钟回拨 3 s 后 r 先轮询也不抢，w 轮询时按当前时间重写，之后 r 仍只读
+	var mem2 = Backends.MemoryBackend.new()
+	var w = WriterLock.LeaseLock.new(mem2, "w", clock, ticks)
+	var r = WriterLock.LeaseLock.new(mem2, "r", clock, ticks)
+	w.state()
+	ms[0] += 200
+	_check(w.state() == "writer" and r.state() == "waiting", "R-1 setup: w writes, r waits")
+	now[0] -= 3
+	_check(r.state() == "waiting", "R-1: clock moved back 3 s -> reader does not steal the live writer's lease")
+	_check(w.state() == "writer" and int(JSON.parse_string(str(mem2.read(key).get("text", ""))).get("until", 0)) == now[0] + secs, "R-1: writer rewrites its lease at the corrected time")
+	ms[0] += secs * 1000 + 500
+	_check(r.state() == "waiting", "R-1: reader keeps waiting after the grace (lease was renewed)")
 
 
 # P-7：租约模式下短暂丢失写者后重新拿回：本标签进行中与待重试的胜局保留，仍可结算；

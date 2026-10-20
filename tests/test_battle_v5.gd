@@ -807,6 +807,11 @@ func _test_partner_status_effects() -> void:
 	sim.remove_status(main, "t_hot", "expired")
 	main.hp = 1000
 	sim.apply_status(main, "t_hot", 3.0, p2.id, "")
+	# 刷新：最后施加者决定整组倍率（主战先施加、在场伙伴刷新 → 整组按伙伴倍率）
+	sim.apply_status(en, "t_dot", 3.0, main.id, "")
+	sim.apply_status(en, "t_dot", 3.0, p2.id, "")
+	_check(bool((en.status_sources["t_dot"] as Dictionary).get("by_partner", false)), "refresh by a partner: whole status uses the partner multiplier")
+	sim.remove_status(en, "t_dot", "expired")
 	var snap_view: Dictionary = main.status_view()
 	_check(bool((snap_view.get("t_hot", {}) as Dictionary).get("by_partner", false)), "status_view marks partner-applied status")
 	var mirror = BattleSim.new(_cfg(mutate), 1)
@@ -820,6 +825,9 @@ func _test_partner_status_effects() -> void:
 		h_part += int(ev["amount"])
 	if _check(h_main > 0 and h_part > 0, "both HOTs tick (%d / %d)" % [h_main, h_part]):
 		_check(absf(float(h_part) / float(h_main) - 0.8) < 0.03, "partner HOT x0.8 (%d vs %d)" % [h_part, h_main])
+	# 刷新 / 叠层：最后施加者决定整组倍率（与 source_id / move_id 同一语义）
+	sim.apply_status(main, "t_hot", 3.0, main.id, "")
+	_check(not bool((main.status_sources["t_hot"] as Dictionary).get("by_partner", true)), "refresh by the main unit: whole status back to x1.0")
 
 
 func _test_partner_signature() -> void:
