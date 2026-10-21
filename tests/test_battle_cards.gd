@@ -49,6 +49,13 @@ const EVENT_FIELDS := {
 	# v5
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	# v7 个性与定位 AI
+	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
+	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
+	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
+	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
+	"blink": ["unit_id", "side", "from", "to", "mode"],
+	"ai_decision": ["unit_id", "side", "decision", "target_id"],
 }
 # 本套件必须观察到的事件（v2 基线；v3 事件的覆盖在 test_battle_v3.gd）
 const REQUIRED_SEEN := ["battle_started", "unit_spawned", "ai_state_changed", "attack_started", "projectile_launched", "projectile_ended",
@@ -1092,6 +1099,9 @@ func _test_tactics() -> void:
 	var p3 = sim3.get_active_unit("player")
 	o3.position = Vector2(240, 200)
 	p3.position = Vector2(240, 330)
+	# v7：皮卡丘（Attacker）被贴近时会撤步 / 侧移，预判瞄准点随之偏离；这里只验证"玩家站在射程内"时出牌
+	p3.base_speed = 0.0
+	p3.speed = 0.0
 	var osig := _ready_signature(sim3, o3)
 	evs.clear()
 	_step_seconds(sim3, interval + 0.1, evs)

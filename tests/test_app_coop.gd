@@ -27,7 +27,8 @@ const AppMain := preload("res://scripts/app/app_main.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const NOW := 1_800_000_000.0
-const PROTO := 5
+# v7：房间协议 6（合作入口门槛 COOP_MIN_PROTOCOL 仍为 5）
+const PROTO := 6
 const INVITE := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 const TICKET := "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
 const CLAIM := "c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1c1a1"
@@ -507,10 +508,10 @@ func _row_text(screen, seat: String, part: String) -> String:
 
 func _test_api_bodies() -> void:
 	var body := RoomApi.build_create_body(PROTO, "coop_pve", {"difficulty": "hard", "team": TEAM.duplicate()})
-	_check(body == {"protocol_version": 5, "mode": "coop_pve", "difficulty": "hard", "team": TEAM}, "coop create body carries difficulty + team (%s)" % [body])
+	_check(body == {"protocol_version": PROTO, "mode": "coop_pve", "difficulty": "hard", "team": TEAM}, "coop create body carries difficulty + team (%s)" % [body])
 	var bad := RoomApi.build_create_body(PROTO, "coop_pve", {"difficulty": "nightmare", "team": TEAM.duplicate(), "stage_id": "stage_01", "protocol_version": 9})
-	_check(not bad.has("difficulty") and not bad.has("stage_id") and int(bad["protocol_version"]) == 5, "unknown difficulty / stage_id / protocol override dropped (%s)" % [bad])
-	_check(RoomApi.build_create_body(PROTO, "1v1") == {"protocol_version": 5, "mode": "1v1"}, "1v1 create body unchanged")
+	_check(not bad.has("difficulty") and not bad.has("stage_id") and int(bad["protocol_version"]) == PROTO, "unknown difficulty / stage_id / protocol override dropped (%s)" % [bad])
+	_check(RoomApi.build_create_body(PROTO, "1v1") == {"protocol_version": PROTO, "mode": "1v1"}, "1v1 create body unchanged")
 	_check(AppSettings.MODE_COOP == "coop_pve" and AppSettings.MODES == ["1v1", "2v2", "coop_pve"] and not AppSettings.MODES.has("coop_story"), "mode list: coop_story replaced by coop_pve")
 	_check(AppSettings.COOP_MIN_PROTOCOL == 5, "co-op needs protocol 5")
 	_check(AppSettings.DIFFICULTIES == ["easy", "normal", "hard"] and AppSettings.difficulty_of("hard") == "hard" and AppSettings.difficulty_of("HARD") == "" and AppSettings.difficulty_of(2) == "", "difficulty ids")
@@ -532,7 +533,7 @@ func _test_api_bodies() -> void:
 	var sd: Array = (transports[-1] as FakeTransport).sent_of_type("set_difficulty")
 	_check(seq > 0 and sd.size() == 1 and str(sd[0]["difficulty"]) == "hard" and int(sd[0]["seq"]) == seq and not sock.has_method("send_set_stage"), "set_difficulty {difficulty, seq} (%s)" % [sd])
 	var hello: Array = (transports[-1] as FakeTransport).sent_of_type("hello")
-	_check(hello.size() == 1 and int(hello[0]["v"]) == 5, "hello carries protocol 5")
+	_check(hello.size() == 1 and int(hello[0]["v"]) == PROTO, "hello carries protocol %d" % PROTO)
 	sock.close()
 
 
@@ -575,7 +576,7 @@ func _test_version_gating() -> void:
 	var api := FakeApi.new()
 	var app := _make_app(FakeBridge.new(), api, FakeProgress.new())
 	await process_frame
-	_check(int(app.protocol_version) == 5, "client protocol 5 from server_config.json (%d)" % int(app.protocol_version))
+	_check(int(app.protocol_version) == PROTO, "client protocol %d from server_config.json (%d)" % [PROTO, int(app.protocol_version)])
 	app.protocol_version = 4
 	app.show_mode_select()
 	await process_frame

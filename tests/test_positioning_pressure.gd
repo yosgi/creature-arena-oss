@@ -10,7 +10,7 @@ func _target(u) -> Dictionary:
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
-	(cfg.data["roles"]["ranged"] as Dictionary)["pressure_chance_with_melee"] = 1.0
+	(cfg.data["move_styles"]["ranged"] as Dictionary)["pressure_chance_with_melee"] = 1.0
 	var sim = BattleSim.new(cfg, 19)
 	var ai = UnitAI.new()
 	var ranged = sim.get_active_unit("player") # Pikachu：近战 + 投射物

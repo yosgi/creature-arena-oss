@@ -190,7 +190,7 @@ func _test_settings() -> void:
 	var expected_default := configured if configured != "" else "http://localhost:8080"
 	_check(AppSettings.resolve_server_url(bridge, PackedStringArray()) == expected_default, "desktop default server (%s)" % expected_default)
 	# 房间协议 v5（双人合作随机挑战）起协议版本为 5（data/server_config.json）
-	_check(AppSettings.protocol_version() == 5, "protocol version from server_config.json (%d)" % AppSettings.protocol_version())
+	_check(AppSettings.protocol_version() == 6, "protocol version from server_config.json (%d)" % AppSettings.protocol_version())
 	_check(AppSettings.protocol_version() >= AppSettings.COOP_MIN_PROTOCOL, "server protocol supports co-op challenge (v5)")
 	# 席位 → side / team（契约第 3 节）
 	_check(AppSettings.side_for_seat("s0", "1v1") == "player" and AppSettings.side_for_seat("s1", "1v1") == "opponent", "1v1 seat -> side")

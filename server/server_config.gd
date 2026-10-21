@@ -9,7 +9,7 @@ const DEFAULT_PATH := "res://data/server_config.json"
 
 # 文件缺失或缺键时的兜底值，与 data/server_config.json 一致
 const DEFAULTS := {
-	"protocol_version": 5,
+	"protocol_version": 6,
 	"http_port": 8080,
 	"ws_port": 8081,
 	"web_root": "build/web",

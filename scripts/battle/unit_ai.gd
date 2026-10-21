@@ -16,6 +16,11 @@ extends RefCounted
 # v4 队伍：敌我一律按队伍判断（sim.same_team / enemy_on_field_units），目标只选敌队在场单位；
 # 治疗 / 增益 / 护卫可作用于同队（含 2v2 队友席位）的在场单位，本席位单位优先。
 # 这里的常量是行为比例与反应参数，不涉及费用、伤害、时长等平衡数值（那些全部来自配置）。
+# v7：共享移动层只读 u.move_style（ranged / melee / tank / support，画像来自 config.move_styles）；u.role 是五定位，
+#   由 role_tactics.gd 在出手与走位前给出意图（目标点覆盖 / 压住火力 / 不撤退）并发 ai_decision。
+#   个性层：临时姿态 immobile / no_attack、强制位移（击退 / 自身突进）期间不转向不移动；出手节拍 × sim.action_interval_multiplier；
+#   入场结束、前摇开始、突进开始 / 结束时通知 sim.identity（enter / enemy_windup / cast / dash_end 触发）。
+const RoleTactics := preload("res://scripts/battle/role_tactics.gd")
 
 const TIME_EPSILON := 0.000001
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
@@ -79,6 +84,7 @@ const PROTECT_MARGIN := 0.2
 const PROTECT_MIN_POWER := 12.0
 
 var _memory: Dictionary = {}   # unit_id -> 每个单位的 AI 记忆
+var roles = RoleTactics.new()  # 五定位战术包（按单位记忆）
 
 
 func _mem(u) -> Dictionary:
@@ -102,6 +108,7 @@ func _mem(u) -> Dictionary:
 # 单位离场/倒地时清掉记忆。
 func forget(unit_id: String) -> void:
 	_memory.erase(unit_id)
+	roles.forget(unit_id)
 
 
 # 被睡眠 / 眩晕打断：取消进行中的突进（前摇已由 sim 清除）。
@@ -109,6 +116,15 @@ func interrupt(u) -> void:
 	if _memory.has(u.id):
 		_memory[u.id]["dash"] = {}
 		_memory[u.id]["moving"] = false
+
+
+# 取消进行中的突进记忆（个性击退 / 瞬移 / 开始施放绝招）；返回之前是否在突进。
+func cancel_dash(u) -> bool:
+	if not _memory.has(u.id) or (_memory[u.id]["dash"] as Dictionary).is_empty():
+		return false
+	_memory[u.id]["dash"] = {}
+	_memory[u.id]["moving"] = false
+	return true
 
 
 # 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
@@ -128,6 +144,7 @@ func update(sim, u, dt: float) -> void:
 		if u.action_time_left <= TIME_EPSILON:
 			u.action_time_left = 0.0
 			sim.set_unit_state(u, "idle", "")
+			sim.identity.on_enter(sim, u)
 		return
 	# 控制状态：原地不动、不出手（进行中的前摇在麻痹短停时照常完成；睡眠 / 眩晕施加时已被打断）
 	if u.state != "attacking" and sim.is_incapacitated(u):
@@ -135,6 +152,11 @@ func update(sim, u, dt: float) -> void:
 		if u.state != "idle":
 			sim.set_unit_state(u, "idle", u.target_id)
 		return
+	# v7 强制位移（击退 / 自身突进）中：不转向、不移动、不做新决策（进行中的普通前摇照常计时）
+	if sim.identity.is_displaced(u):
+		mem["moving"] = false
+		if u.state != "attacking":
+			return
 	if u.state == "attacking":
 		mem["moving"] = false
 		if not (mem["dash"] as Dictionary).is_empty():
@@ -183,7 +205,7 @@ func _cooldown_left(u, move_id: String) -> float:
 
 
 func _profile(sim, u) -> Dictionary:
-	return sim.config.role(u.role)
+	return sim.config.move_style(u.move_style)
 
 
 # 同队另一只在场单位：优先本席位（主战的伙伴 / 伙伴的主战），否则取最近的队友席位单位（2v2）。
@@ -204,22 +226,31 @@ func _ally(sim, u):
 func _think(sim, u, dt: float) -> void:
 	_forget_stale(sim, u)
 	var mem := _mem(u)
+	# v7 临时姿态：immobile 不移动，no_attack 不发起新动作（缩壳 / 侧移后的停顿等）
+	var temp: Dictionary = sim.identity.temp_flags(u)
+	var no_act := bool(temp.get("no_attack", false))
+	var immobile := bool(temp.get("immobile", false))
+	if no_act and immobile:
+		_stop(u)
+		if u.state != "idle":
+			sim.set_unit_state(u, "idle", u.target_id)
+		return
 	# -1) 保护：被瞄准 / 预警将结算 / 投射物将命中
-	if _try_protect(sim, u):
+	if not no_act and _try_protect(sim, u):
 		return
 	# 0) 位于敌方绝招预警区域内（反应延迟过后）：优先移出
-	var zone = _zone_threat(sim, u)
+	var zone = _zone_threat(sim, u) if not immobile else null
 	if zone != null:
 		_flee_zone(sim, u, zone, dt)
 		return
 	# 1) 自动绝招（主战、最终阶段、手动优先窗口已过、有合适目标）
-	if not u.is_partner and _try_auto_signature(sim, u):
+	if not no_act and not u.is_partner and _try_auto_signature(sim, u):
 		return
 	# 2) 伙伴技能（助战期内最多一次）
-	if u.action_cooldown <= TIME_EPSILON and u.is_partner and not u.partner_skill_used and _try_partner_skill(sim, u):
+	if not no_act and u.action_cooldown <= TIME_EPSILON and u.is_partner and not u.partner_skill_used and _try_partner_skill(sim, u):
 		return
 	# 3) 辅助小技能：治疗 / 状态 / 场地
-	if u.action_cooldown <= TIME_EPSILON and _try_utility(sim, u):
+	if not no_act and u.action_cooldown <= TIME_EPSILON and _try_utility(sim, u):
 		return
 	# 4) 目标：决策时刻重选，当前目标失效时立即重选
 	var t := _current_target(sim, u, dt)
@@ -228,23 +259,35 @@ func _think(sim, u, dt: float) -> void:
 		sim.set_unit_state(u, "idle", "")
 		return
 	# 5) 来袭投射物：横向闪避
-	var dodge := _projectile_dodge_dir(sim, u)
+	var dodge := _projectile_dodge_dir(sim, u) if not immobile else Vector2.ZERO
 	if dodge != Vector2.ZERO:
 		sim.set_unit_state(u, "seeking", String(t["id"]))
 		_steer(sim, u, dodge, 1.0, INF, dt)
 		return
+	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
+	var intent: Dictionary = roles.think(sim, u, self, t, dt)
 	# 6) 出手
-	if u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) and _try_attack(sim, u, t):
+	if not no_act and not bool(intent.get("hold_fire", false)) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) and _try_attack(sim, u, t):
+		return
+	if immobile:
+		_stop(u)
+		sim.set_unit_state(u, "idle", String(t["id"]))
+		_face(u, t["pos"])
+		return
+	if intent.has("goal") and not _goal_in_telegraph(sim, u, Vector2(intent["goal"])):
+		_move_direct(sim, u, t, Vector2(intent["goal"]), dt)
 		return
 	# 7) 走位：决策时刻选短期位置点，之后平滑移动
 	var edge: float = u.position.distance_to(t["pos"]) - u.radius - float(t["radius"])
 	var melee_id := _pick_move(sim, u, "melee")
-	if (u.role == "melee" or u.role == "tank") and melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
+	if (u.move_style == "melee" or u.move_style == "tank") and melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
 		mem["chase_time"] = float(mem["chase_time"]) + dt
 	else:
 		mem["chase_time"] = 0.0
 	var prof := _profile(sim, u)
 	var retreat_at: float = u.preferred_range * float(prof.get("retreat_when_closer_than", 0.0))
+	if bool(intent.get("no_retreat", false)):
+		retreat_at = 0.0
 	if retreat_at > 0.0 and edge < retreat_at:
 		if bool(mem["retreat_armed"]):
 			mem["retreat_armed"] = false
@@ -400,9 +443,9 @@ func _try_attack(sim, u, t: Dictionary) -> bool:
 	if proj_ready and d <= float(sim.config.move(proj_id).get("range", 0.0)):
 		# 近战与肉盾先追到接触距离；追不上时每隔几秒允许一次远程补刀。
 		if melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
-			if (u.role == "melee" or u.role == "tank") and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
+			if (u.move_style == "melee" or u.move_style == "tank") and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
 				return false
-			if u.role == "ranged" and bool(_mem(u)["pressing"]):
+			if u.move_style == "ranged" and bool(_mem(u)["pressing"]):
 				return false
 		# 远程画像在贴身且近战即将就绪时不急着发射（交给走位拉开）
 		var too_close: bool = d < u.preferred_range * MIN_FIRE_RATIO and melee_id != "" and _cooldown_left(u, melee_id) < 0.3
@@ -418,7 +461,7 @@ func _start_attack(sim, u, t: Dictionary, move_id: String) -> void:
 	_stop(u)
 	u.current_move_id = move_id
 	u.action_time_left = float(mv.get("windup", 0.0))
-	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0))))
+	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0)))) * sim.action_interval_multiplier(u)
 	u.move_cooldowns[move_id] = float(mv.get("cooldown", 0.0))
 	_face(u, t["pos"])
 	sim.set_unit_state(u, "attacking", String(t["id"]))
@@ -428,6 +471,7 @@ func _start_attack(sim, u, t: Dictionary, move_id: String) -> void:
 		"move_id": move_id,
 		"windup": float(mv.get("windup", 0.0)),
 	})
+	sim.identity.on_windup(sim, u, move_id)
 
 
 # 非伤害小技能 / 伙伴技能的前摇：同样进入 attacking，前摇结束由 sim.resolve_attack 生效。
@@ -436,7 +480,7 @@ func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector
 	_stop(u)
 	u.current_move_id = move_id
 	u.action_time_left = float(mv.get("windup", 0.0))
-	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0))))
+	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0)))) * sim.action_interval_multiplier(u)
 	if not partner_skill and u.move_cooldowns.has(move_id):
 		u.move_cooldowns[move_id] = float(mv.get("cooldown", 0.0))
 	if target_pos != u.position:
@@ -448,6 +492,7 @@ func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector
 	else:
 		sim.emit_event("skill_used", {"unit_id": u.id, "side": u.side, "move_id": move_id, "kind": String(mv.get("kind", "")),
 			"target_id": target_id, "windup": float(mv.get("windup", 0.0))})
+	sim.identity.on_windup(sim, u, move_id)
 
 
 # ---------------------------------------------------------------- 辅助小技能
@@ -756,6 +801,7 @@ func _start_dash(sim, u, mv: Dictionary) -> void:
 		return
 	var spd: float = maxf(1.0, float(mv.get("dash_speed", 400.0)))
 	_mem(u)["dash"] = {"move_id": u.current_move_id, "time_left": float(mv.get("range", 0.0)) / spd + 0.25, "speed": spd}
+	sim.identity.on_cast(sim, u, u.current_move_id)
 
 
 func _dash_step(sim, u, dt: float) -> void:
@@ -767,6 +813,7 @@ func _dash_step(sim, u, dt: float) -> void:
 	dash["time_left"] = float(dash["time_left"]) - dt
 	if t == null or not t.is_targetable():
 		_end_dash(u)
+		sim.identity.on_dash_end(sim, u, t, move_id, false)
 		return
 	var to_t: Vector2 = t.position - u.position
 	var edge: float = to_t.length() - u.radius - t.radius
@@ -779,9 +826,11 @@ func _dash_step(sim, u, dt: float) -> void:
 	if edge <= DASH_HIT_EDGE or float(dash["time_left"]) <= TIME_EPSILON:
 		# 超时仍未贴身：在近战容差内也算命中，否则落空
 		var reach: float = float(sim.config.move(_pick_move(sim, u, "melee")).get("range", 0.0)) * DASH_REACH_TOLERANCE
+		var dealt := 0
 		if not mv.is_empty() and (edge <= DASH_HIT_EDGE or edge <= reach):
-			sim.apply_hit(u, t, move_id)
+			dealt = sim.apply_hit(u, t, move_id)
 		_end_dash(u)
+		sim.identity.on_dash_end(sim, u, t, move_id, dealt > 0)
 
 
 func _end_dash(u) -> void:
@@ -824,11 +873,11 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 	var rf: Array = prof.get("range_factor", [1.0, 1.0]) if prof.get("range_factor", [1.0, 1.0]) is Array else [1.0, 1.0]
 	var r_edge: float = u.preferred_range * sim.rng.randf_range(float(rf[0]), float(rf[rf.size() - 1]))
 	# 远程单位间歇性压进，带近战招式时贴到近战射程；保持几秒，不会每次决策都反复横跳。
-	if u.role == "ranged" and int(sim.tick) >= int(mem["press_until_tick"]):
+	if u.move_style == "ranged" and int(sim.tick) >= int(mem["press_until_tick"]):
 		var pressure_chance: float = float(prof.get("pressure_chance_with_melee", 0.0)) if _pick_move(sim, u, "melee") != "" else float(prof.get("pressure_chance", 0.0))
 		mem["pressing"] = sim.rng.randf() < pressure_chance
 		mem["press_until_tick"] = int(sim.tick) + maxi(1, int(round(float(prof.get("pressure_seconds", 4.0)) * float(sim.tick_rate))))
-	if u.role == "ranged" and bool(mem["pressing"]):
+	if u.move_style == "ranged" and bool(mem["pressing"]):
 		var press_melee := _pick_move(sim, u, "melee")
 		if press_melee != "":
 			r_edge = minf(r_edge, float(sim.config.move(press_melee).get("range", 0.0)) * 0.65)
@@ -863,7 +912,7 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 			var away: Vector2 = ally.position - tpos
 			away = away.normalized() if away.length_squared() > 0.01 else bearing
 			var guard_point: Vector2
-			if u.role == "tank":
+			if u.move_style == "tank":
 				guard_point = tpos + away * dist_c
 			else:
 				guard_point = ally.position + away * (ally.radius + u.radius + 40.0)
@@ -904,7 +953,7 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	# 近战依招式实际射程，远程依站位偏好，避免每次重选随机位置后绕着目标不停走。
 	var edge_now: float = u.position.distance_to(tpos) - u.radius - float(t["radius"])
 	var hold: bool = false
-	if u.role == "melee" or u.role == "tank":
+	if u.move_style == "melee" or u.move_style == "tank":
 		var hold_melee := _pick_move(sim, u, "melee")
 		if hold_melee != "":
 			hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8
@@ -912,7 +961,7 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 		var hold_proj := _pick_move(sim, u, "projectile")
 		if hold_proj != "":
 			var retreat_at: float = u.preferred_range * float(_profile(sim, u).get("retreat_when_closer_than", 0.0))
-			if u.role == "ranged" and bool(_mem(u)["pressing"]):
+			if u.move_style == "ranged" and bool(_mem(u)["pressing"]):
 				var press_melee := _pick_move(sim, u, "melee")
 				if press_melee != "":
 					hold = edge_now <= float(sim.config.move(press_melee).get("range", 0.0)) * 0.8
@@ -934,7 +983,7 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	# 近战 / 肉盾（或只能近战打木桶）在近战就绪时切入；保持当前方位角，不额外抽随机数
 	var melee_id := _pick_move(sim, u, "melee")
 	if bool(t["attackable"]) and melee_id != "" and _cooldown_left(u, melee_id) <= 0.0:
-		var wants_melee: bool = u.role == "melee" or u.role == "tank"
+		var wants_melee: bool = u.move_style == "melee" or u.move_style == "tank"
 		if not (t["barrel"] as Dictionary).is_empty() and _pick_move(sim, u, "projectile") == "":
 			wants_melee = true
 		if wants_melee:
@@ -965,6 +1014,30 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	_steer(sim, u, to_goal / dist, scale, dist, dt)
 	# 侧移时面朝目标，便于阅读；其余面朝移动方向
 	if state == "seeking" and d_now < u.preferred_range * 1.6:
+		_face(u, tpos)
+
+
+# v7：定位战术包给出的目标点（每 tick 按目标位置重算，平滑移动；到达后停下面向目标）。
+func _move_direct(sim, u, t: Dictionary, goal: Vector2, dt: float) -> void:
+	var tpos: Vector2 = t["pos"]
+	var tid := String(t["id"])
+	var to_goal: Vector2 = goal - u.position
+	var dist: float = to_goal.length()
+	if dist < ARRIVE_RADIUS:
+		_stop(u)
+		sim.set_unit_state(u, "idle", tid)
+		_face(u, tpos)
+		return
+	var state := "seeking"
+	var d_now: float = u.position.distance_to(tpos)
+	var d_goal: float = goal.distance_to(tpos)
+	if d_goal < d_now - 8.0:
+		state = "approaching"
+	elif d_goal > d_now + 8.0:
+		state = "retreating"
+	sim.set_unit_state(u, state, tid)
+	_steer(sim, u, to_goal / dist, clampf(dist / SLOW_RADIUS, MIN_SPEED_SCALE, 1.0), dist, dt)
+	if state != "approaching" and d_now < u.preferred_range * 1.6:
 		_face(u, tpos)
 
 

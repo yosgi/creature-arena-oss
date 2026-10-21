@@ -72,6 +72,49 @@ static func issues() -> Array[String]:
 	return _issues.duplicate()
 
 
+# 测试注入（引擎 Agent 增补）：先读真实数据，再用 families（family_id -> 进化线数据，结构同 <family>.json）
+# 替换 / 新增进化线，用 roles_override 的各顶层段（role_profiles / stances / temp_stances / limits）整段替换。
+# 新增的进化线追加到 index.families 末尾。调用 reload() 恢复真实数据。之后的 BattleConfig.load_default() 会合并注入的数据。
+static func override_for_tests(families: Dictionary, roles_override: Dictionary = {}) -> void:
+	_ensure()
+	_roles = _roles.duplicate(true)
+	for k in roles_override:
+		_roles[k] = (roles_override[k] as Variant)
+	var order: Array = (_index.get("families", []) as Array).duplicate() if _index.get("families", []) is Array else []
+	for fid in families:
+		if not families[fid] is Dictionary:
+			continue
+		_families[String(fid)] = (families[fid] as Dictionary).duplicate(true)
+		if not order.has(String(fid)):
+			order.append(String(fid))
+	_index = _index.duplicate(true)
+	_index["families"] = order
+	_form_index = {}
+	_stage_index = {}
+	for fid in _families:
+		var forms: Variant = (_families[fid] as Dictionary).get("forms", {})
+		if not forms is Dictionary:
+			continue
+		for form_id in forms:
+			var e: Variant = (forms as Dictionary)[form_id]
+			if not e is Dictionary:
+				continue
+			var stage := int((e as Dictionary).get("stage", 1))
+			_form_index[String(form_id)] = {"family": String(fid), "stage": stage}
+			_stage_index["%s:%d" % [String(fid), stage]] = String(form_id)
+
+
+# 合并用的完整数据包：{roles, families: {family_id: 数据}（按 index 顺序）, order: [family_id…]}。
+static func bundle() -> Dictionary:
+	_ensure()
+	var fams := {}
+	var order: Array = []
+	for fid in family_ids():
+		fams[fid] = _families[fid]
+		order.append(fid)
+	return {"roles": _roles, "families": fams, "order": order}
+
+
 static func index() -> Dictionary:
 	_ensure()
 	return _index

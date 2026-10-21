@@ -4,17 +4,34 @@ extends RefCounted
 # v5：load_default() 按 moves_canon.json → roster_001_100.json → battle_config.json 的顺序合并招式
 #（后者覆盖前者同名招式），并用 moves_canon.learnsets 覆盖 roster 进化线同阶段的模板配招。
 # moves_canon.json 不存在、不是合法 JSON 或条目不完整时安全回退（只记入 merge_issues，不报错）。
+# v7：最后再合并战斗个性层（data/identity/*.json，经 identity_data.gd 读取），见 apply_identity 与
+# docs/v7_unite_contract.md 1.2 / “引擎实现说明”。identity 只覆盖它写出的字段；缺文件或条目不合法时回退旧数据并记入 merge_issues。
+const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const DEFAULT_PATH := "res://data/battle_config.json"
 const ROSTER_PATH := "res://data/roster_001_100.json"
 const CANON_PATH := "res://data/moves_canon.json"
-# 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。
-const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard"]
+# 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
+const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
 # canon 招式缺省字段（只补缺，不覆盖内容方给出的值）。
 const CANON_MOVE_DEFAULTS := {"windup": 0.4, "cooldown": 2.0, "range": 0.0, "power": 0.0, "sfx": "", "vfx": ""}
+# move_tuning 可覆盖的字段（契约 1.1）；notes 另存为 tuning_notes。
+const TUNABLE_FIELDS: Array[String] = ["power", "windup", "cooldown", "range", "projectile_speed", "spread_deg", "count", "radius", "width",
+	"status", "duration", "status_chance", "heal_pct", "shield_reduction", "dash_speed", "vfx_profile", "sfx", "action_start_interval"]
+# 形态数值限幅（契约 1.1）。
+const STAT_MULT_RANGE := Vector2(0.7, 1.4)
+const ACTION_INTERVAL_RANGE := Vector2(0.6, 1.5)
+const MOVE_SPEED_RANGE := Vector2(0.75, 1.3)
+const STAT_KEYS: Array[String] = ["hp", "attack", "defense", "speed"]
+# 规则里会造成伤害的效果（伪招式的 power / type 取第一个这样的效果）。
+const DAMAGE_EFFECTS: Array[String] = ["bonus_damage", "chain", "counter_consume", "zone"]
+# 伪招式 id 前缀。
+const IDENTITY_MOVE_PREFIX := "identity:"
 
 var data: Dictionary = {}
-# 合并 moves_canon / learnsets 时跳过的条目说明（供测试与内容校验；不 push_error）。
+# 合并 moves_canon / learnsets / identity 时跳过的条目说明（供测试与内容校验；不 push_error）。
 var merge_issues: Array[String] = []
+# 个性层的提示（不算问题）：尚未实现（audit.implemented = false）的骨架形态的回退说明，例如姿态与配招不匹配时 move_style 回退旧职业。
+var identity_notes: Array[String] = []
 
 
 # 读取默认配置文件；读取或解析失败时返回空配置并报错。
@@ -50,11 +67,17 @@ static func load_default() -> RefCounted:
 	var issues := merge_sources(merged, roster_data as Dictionary, canon)
 	if canon_issue != "":
 		issues.append(canon_issue)
+	# v7 个性层：canon → roster → battle_config → identity
+	var notes: Array[String] = []
+	for msg in IdentityData.issues():
+		issues.append("identity data: " + msg)
+	issues.append_array(apply_identity(merged, IdentityData.bundle(), notes))
 	if not issues.is_empty():
 		# 部署时文件缺失 / 截断 / 结构不对会让服务端静默改用模板招式：合并有问题时警告一次
 		push_warning("battle_config: %d moves merge issue(s), first: %s" % [issues.size(), issues[0]])
 	var cfg := from_dict(merged)
 	cfg.merge_issues = issues
+	cfg.identity_notes = notes
 	return cfg
 
 
@@ -214,6 +237,332 @@ static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary
 		e3["move_overrides"] = full
 
 
+# ---------------------------------------------------------------- v7 个性层
+
+# 把个性数据包（IdentityData.bundle()：{roles, families}）合并进 base（就地修改），返回问题列表；notes 收集不算问题的回退提示。
+# 进化线：creature.unite_role（五定位）/ family_id；每个形态写到对应阶段条目（缺失则新建）：
+#   form_id、role_source、stance、move_style、identity_key、ai_profile（role_profiles → stances.ai_profile → 形态 ai_profile）、
+#   preferred_range、action_interval_mult、move_speed_mult、hp/attack/defense/speed_mult（阶段倍率 × stat_mult）、
+#   identity_vfx / identity_sfx，以及 moves / signature / partner_skill（覆盖）与 move_tuning（派生招式 <id>@<form>，带 base_id）。
+# move_style 取姿态的 move_style；若为 ranged / support 但两小技能里没有伤害弹道（projectile / volley 且 power > 0），
+# 回退旧职业（阶段 role → creature.role），implemented 形态记 issue、骨架形态记 note。
+# base.identity = {limits, role_profiles, stances, temp_stances, families: {fid: {role, identities, vfx_profiles, sfx_sounds, forms: {form: stage}}}}；
+# 每条规则注册伪招式 identity:<family>:<rule>（kind identity，power / type 取第一个伤害效果，缺省 power 0、type = 进化线属性）。
+static func apply_identity(base: Dictionary, bundle: Dictionary, notes: Array[String] = []) -> Array[String]:
+	var issues: Array[String] = []
+	var roles_d: Dictionary = _dict(bundle.get("roles"))
+	var stances: Dictionary = _dict(roles_d.get("stances"))
+	var profiles: Dictionary = _dict(roles_d.get("role_profiles"))
+	var section := {
+		"limits": _dict(roles_d.get("limits")).duplicate(true),
+		"role_profiles": profiles.duplicate(true),
+		"stances": stances.duplicate(true),
+		"temp_stances": _dict(roles_d.get("temp_stances")).duplicate(true),
+		"families": {},
+	}
+	base["identity"] = section
+	var families: Dictionary = _dict(bundle.get("families"))
+	if families.is_empty():
+		issues.append("identity: no family data; battle runs on legacy roles")
+		return issues
+	var moves: Dictionary = _dict(base.get("moves"))
+	base["moves"] = moves
+	var creatures: Dictionary = _dict(base.get("creatures"))
+	for fid_v in families:
+		var fid := String(fid_v)
+		if not families[fid_v] is Dictionary:
+			issues.append("identity %s: family data is not a Dictionary" % fid)
+			continue
+		if not creatures.get(fid) is Dictionary:
+			issues.append("identity %s: unknown family in battle config" % fid)
+			continue
+		_apply_identity_family(fid, families[fid_v], creatures[fid], moves, section, profiles, stances, issues, notes)
+	return issues
+
+
+static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary, moves: Dictionary, section: Dictionary,
+		profiles: Dictionary, stances: Dictionary, issues: Array[String], notes: Array[String]) -> void:
+	var role := String(fam.get("role", ""))
+	if not IdentityData.ROLES.has(role):
+		issues.append("identity %s: unknown role '%s'" % [fid, role])
+		role = ""
+	cr["unite_role"] = role
+	cr["family_id"] = fid
+	var identities: Dictionary = _dict(fam.get("identities"))
+	var fam_out := {"role": role, "identities": identities.duplicate(true), "vfx_profiles": _dict(fam.get("vfx_profiles")).duplicate(true),
+		"sfx_sounds": _dict(fam.get("sfx_sounds")).duplicate(true), "forms": {}}
+	(section["families"] as Dictionary)[fid] = fam_out
+	_register_identity_moves(fid, identities, String(cr.get("type", "normal")), moves, issues)
+	if not cr.get("evolution") is Dictionary:
+		cr["evolution"] = {"max_stage": 1, "stages": []}
+	var evo: Dictionary = cr["evolution"]
+	if not evo.get("stages") is Array:
+		evo["stages"] = []
+	var stages: Array = evo["stages"]
+	var max_stage := maxi(1, int(evo.get("max_stage", 1)))
+	var base_row: Array = []
+	for m in (cr.get("moves", []) if cr.get("moves", []) is Array else []):
+		base_row.append(String(m))
+	# 旧数据的每阶段有效配招
+	var eff := {}
+	var cum := {}
+	for s in range(1, max_stage + 1):
+		var ov: Variant = _stage_of(stages, s).get("move_overrides", {})
+		if ov is Dictionary:
+			for k in ov:
+				cum[String(k)] = String((ov as Dictionary)[k])
+		var row: Array = []
+		for b in base_row:
+			row.append(String(cum.get(String(b), String(b))))
+		eff[s] = row
+	var changed := false
+	# 形态按阶段排序（继承关系依赖顺序）
+	var forms_src: Dictionary = _dict(fam.get("forms"))
+	var ordered: Array = []
+	for form_v in forms_src:
+		var fe: Variant = forms_src[form_v]
+		if not fe is Dictionary:
+			issues.append("identity %s/%s: form entry is not a Dictionary" % [fid, String(form_v)])
+			continue
+		var s := int((fe as Dictionary).get("stage", 0))
+		if s < 1 or s > max_stage:
+			issues.append("identity %s/%s: stage %d outside 1..%d" % [fid, String(form_v), s, max_stage])
+			continue
+		ordered.append([s, String(form_v)])
+	ordered.sort()
+	var stance_of := {}
+	# 第一遍：姿态、identity_key、AI、数值、配招 / 绝招 / 伙伴覆盖
+	for pair in ordered:
+		var s: int = pair[0]
+		var form_id: String = pair[1]
+		var fe: Dictionary = forms_src[form_id]
+		var where := "identity %s/%s" % [fid, form_id]
+		var st := _stage_of(stages, s)
+		if st.is_empty():
+			st = {"stage": s}
+			stages.append(st)
+		(fam_out["forms"] as Dictionary)[form_id] = s
+		st["form_id"] = form_id
+		if fe.has("role_source"):
+			st["role_source"] = String(fe["role_source"])
+		var stance := String(fe.get("stance", ""))
+		var stance_def: Dictionary = {}
+		if stance != "":
+			if stances.get(stance) is Dictionary:
+				stance_def = stances[stance]
+				st["stance"] = stance
+				stance_of[form_id] = stance_def
+			else:
+				issues.append("%s: unknown stance '%s'" % [where, stance])
+		var key := String(fe.get("identity_key", ""))
+		if key != "":
+			if identities.get(key) is Dictionary:
+				st["identity_key"] = key
+			else:
+				issues.append("%s: identity_key '%s' not in identities" % [where, key])
+		var ai: Dictionary = _dict(profiles.get(role)).duplicate(true)
+		ai.merge(_dict(stance_def.get("ai_profile")), true)
+		ai.merge(_dict(fe.get("ai_profile")), true)
+		st["ai_profile"] = ai
+		if fe.has("preferred_range"):
+			st["preferred_range"] = maxf(0.0, float(fe["preferred_range"]))
+		if fe.has("action_interval_multiplier"):
+			st["action_interval_mult"] = _clamp_noted(float(fe["action_interval_multiplier"]), ACTION_INTERVAL_RANGE, where + " action_interval_multiplier", issues)
+		if fe.has("move_speed_multiplier"):
+			st["move_speed_mult"] = _clamp_noted(float(fe["move_speed_multiplier"]), MOVE_SPEED_RANGE, where + " move_speed_multiplier", issues)
+		var sm := _dict(fe.get("stat_mult"))
+		for k in sm:
+			if not STAT_KEYS.has(String(k)):
+				issues.append("%s: unknown stat_mult key '%s'" % [where, String(k)])
+				continue
+			var v := _clamp_noted(float(sm[k]), STAT_MULT_RANGE, "%s stat_mult.%s" % [where, String(k)], issues)
+			st[String(k) + "_mult"] = float(st.get(String(k) + "_mult", 1.0)) * v
+		if not sm.is_empty():
+			st["identity_stat_mult"] = sm.duplicate()
+		var lm: Variant = fe.get("moves", null)
+		if lm is Array:
+			var ok := (lm as Array).size() == base_row.size() and not base_row.is_empty()
+			for mid in lm:
+				if not moves.get(String(mid)) is Dictionary:
+					ok = false
+			if ok:
+				var row2: Array = []
+				for mid in lm:
+					row2.append(String(mid))
+				eff[s] = row2
+				changed = true
+			else:
+				issues.append("%s: moves %s invalid (need %d existing move ids)" % [where, str(lm), base_row.size()])
+		for field in ["signature", "partner_skill"]:
+			if not fe.has(field):
+				continue
+			var mid2 := String(fe[field])
+			var mv: Dictionary = _dict(moves.get(mid2))
+			var kind := String(mv.get("kind", ""))
+			if mv.is_empty() or (field == "signature") != (kind == "signature"):
+				issues.append("%s: %s '%s' invalid" % [where, field, mid2])
+				continue
+			st[field] = mid2
+			if s == 1:
+				cr[field] = mid2
+		if fe.has("vfx"):
+			st["identity_vfx"] = String(fe["vfx"])
+		if fe.has("sfx"):
+			st["identity_sfx"] = String(fe["sfx"])
+	# 有效绝招 / 伙伴技（与 battle_unit.apply_stage 的累积规则一致）
+	var sig := {}
+	var par := {}
+	var cur_sig := String(cr.get("signature", ""))
+	var cur_par := String(cr.get("partner_skill", ""))
+	for s in range(1, max_stage + 1):
+		var e := _stage_of(stages, s)
+		if e.has("signature"):
+			cur_sig = String(e["signature"])
+		if e.has("partner_skill"):
+			cur_par = String(e["partner_skill"])
+		sig[s] = cur_sig
+		par[s] = cur_par
+	# 第二遍：move_tuning 派生招式
+	for pair in ordered:
+		var s: int = pair[0]
+		var form_id: String = pair[1]
+		var tuning := _dict((forms_src[form_id] as Dictionary).get("move_tuning"))
+		var where := "identity %s/%s" % [fid, form_id]
+		for mid_v in tuning:
+			var mid := String(mid_v)
+			var src: Dictionary = _dict(moves.get(mid))
+			var over: Dictionary = _dict(tuning[mid_v])
+			if src.is_empty() or mid.contains("@"):
+				issues.append("%s: move_tuning base '%s' unknown or already derived" % [where, mid])
+				continue
+			var used: bool = (eff[s] as Array).has(mid) or String(sig[s]) == mid or String(par[s]) == mid
+			if not used:
+				issues.append("%s: move_tuning '%s' not used by this form" % [where, mid])
+				continue
+			var derived: Dictionary = src.duplicate(true)
+			for k_v in over:
+				var k := String(k_v)
+				if k == "notes":
+					derived["tuning_notes"] = String(over[k_v])
+				elif TUNABLE_FIELDS.has(k):
+					derived[k] = over[k_v]
+				else:
+					issues.append("%s: move_tuning.%s field '%s' not tunable" % [where, mid, k])
+			derived["base_id"] = String(src.get("base_id", mid))
+			var did := "%s@%s" % [mid, form_id]
+			moves[did] = derived
+			var row3: Array = eff[s]
+			for i in row3.size():
+				if String(row3[i]) == mid:
+					row3[i] = did
+					changed = true
+			for pk in [["signature", sig], ["partner_skill", par]]:
+				var field2: String = pk[0]
+				var eff_map: Dictionary = pk[1]
+				if String(eff_map[s]) != mid:
+					continue
+				_stage_of(stages, s)[field2] = did
+				if s == 1:
+					cr[field2] = did
+				# 后续未显式覆盖的阶段继续用原招式，不继承本形态的派生变体
+				for s2 in range(s + 1, max_stage + 1):
+					var e2 := _stage_of(stages, s2)
+					if e2.is_empty() or e2.has(field2):
+						break
+					e2[field2] = mid
+	# move_style：姿态决定，配招不匹配时回退旧职业
+	for pair in ordered:
+		var s: int = pair[0]
+		var form_id: String = pair[1]
+		if not stance_of.has(form_id):
+			continue
+		var st := _stage_of(stages, s)
+		var ms := String((stance_of[form_id] as Dictionary).get("move_style", ""))
+		var legacy := String(st.get("role", cr.get("role", "ranged")))
+		if not ["ranged", "melee", "tank", "support"].has(ms):
+			issues.append("identity %s/%s: stance has bad move_style '%s'" % [fid, form_id, ms])
+			ms = legacy
+		elif (ms == "ranged" or ms == "support") and not _has_damaging_ranged(eff[s], moves):
+			var msg := "identity %s/%s: stance %s needs a damaging projectile; move_style falls back to %s" % [fid, form_id, String(st.get("stance", "")), legacy]
+			if bool(_dict((forms_src[form_id] as Dictionary).get("audit")).get("implemented", false)):
+				issues.append(msg)
+			else:
+				notes.append(msg)
+			ms = legacy
+		st["move_style"] = ms
+	if not changed:
+		return
+	var new_base: Array = eff[1]
+	cr["moves"] = new_base.duplicate()
+	for s in range(1, max_stage + 1):
+		var e3 := _stage_of(stages, s)
+		if e3.is_empty():
+			continue
+		var full := {}
+		var row4: Array = eff[s]
+		for i in new_base.size():
+			full[String(new_base[i])] = String(row4[i])
+		e3["move_overrides"] = full
+
+
+# 注册某进化线全部规则的伪招式 identity:<family>:<rule>。
+static func _register_identity_moves(fid: String, identities: Dictionary, fam_type: String, moves: Dictionary, issues: Array[String]) -> void:
+	for key in identities:
+		var rules: Variant = _dict(identities[key]).get("rules", [])
+		if not rules is Array:
+			issues.append("identity %s/%s: rules is not an Array" % [fid, String(key)])
+			continue
+		for r in rules:
+			if not r is Dictionary or String((r as Dictionary).get("id", "")) == "":
+				issues.append("identity %s/%s: rule without id" % [fid, String(key)])
+				continue
+			var rule: Dictionary = r
+			var pid := identity_move_id(fid, String(rule["id"]))
+			if moves.has(pid):
+				# 同一进化线的不同形态可复用规则 id（如 withdraw）：共用一个伪招式（只用于显示 / 统计；
+				# 结算时 power / type 取各自效果的值）
+				continue
+			var power := 0.0
+			var mtype := fam_type
+			for eff_v in (rule.get("effects", []) if rule.get("effects", []) is Array else []):
+				var ef: Dictionary = _dict(eff_v)
+				var dk := String(ef.get("do", ""))
+				if not DAMAGE_EFFECTS.has(dk):
+					continue
+				var p := float(ef.get("per_stack_power", 0.0)) if dk == "counter_consume" else float(ef.get("power", 0.0))
+				if p <= 0.0:
+					continue
+				power = p
+				mtype = String(ef.get("type", fam_type))
+				break
+			moves[pid] = {"kind": "identity", "type": mtype, "power": power, "display_name": String(rule["id"]).to_upper(),
+				"family": fid, "identity_key": String(key), "rule_id": String(rule["id"]), "range": 0.0, "windup": 0.0, "cooldown": 0.0,
+				"vfx_profile": String(rule.get("vfx", "")), "vfx": "", "sfx": String(rule.get("sfx", ""))}
+
+
+static func identity_move_id(family_id: String, rule_id: String) -> String:
+	return "%s%s:%s" % [IDENTITY_MOVE_PREFIX, family_id, rule_id]
+
+
+static func _has_damaging_ranged(row: Array, moves: Dictionary) -> bool:
+	for mid in row:
+		var mv: Dictionary = _dict(moves.get(String(mid)))
+		if String(mv.get("kind", "")) in ["projectile", "volley"] and float(mv.get("power", 0.0)) > 0.0:
+			return true
+	return false
+
+
+static func _clamp_noted(v: float, r: Vector2, where: String, issues: Array[String]) -> float:
+	if v < r.x or v > r.y or is_nan(v):
+		issues.append("%s %.3f outside [%.2f, %.2f]; clamped" % [where, v, r.x, r.y])
+		return clampf(v if not is_nan(v) else 1.0, r.x, r.y)
+	return v
+
+
+static func _dict(v: Variant) -> Dictionary:
+	return v as Dictionary if v is Dictionary else {}
+
+
 static func _stage_of(stages: Array, stage: int) -> Dictionary:
 	for e in stages:
 		if e is Dictionary and int((e as Dictionary).get("stage", 0)) == stage:
@@ -270,13 +619,45 @@ func card(id: String) -> Dictionary:
 	return _entry("cards", id)
 
 
-# v3：状态定义（statuses 段）与职业行为画像（roles 段）。
+# v3：状态定义（statuses 段）。
 func status_def(id: String) -> Dictionary:
 	return _entry("statuses", id)
 
 
+# v7：共享移动层画像（move_styles 段，原 roles 段：ranged / melee / tank / support）。
+func move_style(id: String) -> Dictionary:
+	return _entry("move_styles", id)
+
+
+# 旧接口别名（v7 前 roles 段 = 现 move_styles 段）；新代码用 move_style()。
 func role(id: String) -> Dictionary:
-	return _entry("roles", id)
+	return move_style(id)
+
+
+# v7 个性层（apply_identity 写入的 identity 段）。
+func identity_section() -> Dictionary:
+	return section("identity")
+
+
+func identity_limit(key: String, default_value: float) -> float:
+	return float(_dict(section("identity").get("limits")).get(key, default_value))
+
+
+# 某进化线的个性定义 identities[key]；未配置返回空字典。
+func identity_def(family_id: String, key: String) -> Dictionary:
+	if key == "":
+		return {}
+	var fam: Dictionary = _dict(_dict(section("identity").get("families")).get(family_id))
+	return _dict(_dict(fam.get("identities")).get(key))
+
+
+# 招式的基础 id：派生招式（<id>@<form>）取 base_id，其他返回自身。
+func base_move_id(id: String) -> String:
+	var mv := move(id)
+	if mv.has("base_id"):
+		return String(mv["base_id"])
+	var at := id.find("@")
+	return id.substr(0, at) if at > 0 else id
 
 
 # 卡牌种类：缺省为定义 id 本身（swap / shield / partner / evolve / signature）。

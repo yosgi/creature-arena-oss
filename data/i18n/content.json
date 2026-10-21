@@ -295,7 +295,11 @@
     "status.protect": "Protected",
     "status.toxic": "Badly Poisoned",
     "pve.npc.channeler": "Channeler Mira",
-    "pve.npc.ace_trainer": "Ace Trainer Ray"
+    "pve.npc.ace_trainer": "Ace Trainer Ray",
+    "status.haste": "Hasted",
+    "status.fortify": "Fortified",
+    "status.untargetable": "Untargetable",
+    "status.exposed": "Exposed"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -593,6 +597,10 @@
     "status.protect": "守住",
     "status.toxic": "剧毒",
     "pve.npc.channeler": "灵媒师小雾",
-    "pve.npc.ace_trainer": "精英训练家阿锐"
+    "pve.npc.ace_trainer": "精英训练家阿锐",
+    "status.haste": "出手加快",
+    "status.fortify": "坚守",
+    "status.untargetable": "无法选中",
+    "status.exposed": "破绽"
   }
 }

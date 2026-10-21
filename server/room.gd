@@ -389,7 +389,7 @@ func room_state() -> Dictionary:
 		"room_id": room_id,
 		"mode": mode,
 		"state": state,
-		"protocol_version": int(config.get("protocol_version", 5)),
+		"protocol_version": int(config.get("protocol_version", 6)),
 		"difficulty": difficulty,
 		"encounter": public_encounter(),
 		"match_seq": match_seq,

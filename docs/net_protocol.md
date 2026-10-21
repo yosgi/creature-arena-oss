@@ -1,6 +1,8 @@
 # 联网协议与房间服务约定
 
-> **当前基线**：房间协议 v5（1v1、四人 2v2 PvP、双人合作随机挑战 `coop_pve`）。下面的版本说明从新到旧排列；更早的正文按历史保留，与新版说明冲突处以新版为准。
+> **当前基线**：房间协议 v6（1v1、四人 2v2 PvP、双人合作随机挑战 `coop_pve`）。下面的版本说明从新到旧排列；更早的正文按历史保留，与新版说明冲突处以新版为准。
+
+> **协议 v6 更新（2026-10-21，`protocol_version` = 6）**：战斗个性（[v7 合同](v7_unite_contract.md) 第 3.2 节第 7 条）。HTTP / WS 消息结构不变，只有快照与事件扩充：`units.*` 新增 `role`（改义为 UNITE 五定位）、`stance`、`move_style`、`form`、`identity_key`、`identity_state`、`shield_reduction`，`units.*.statuses.*` 新增 `source_id`，`projectiles[*]` 新增 `target_id`、`partner`，顶层新增 `zones` 与 `zones_next_id`；新事件 `identity_proc`、`zone_spawned`、`zone_expired`、`knockback`、`blink`、`ai_decision`。v5 客户端一律 `version_mismatch`；合作入口门槛 `COOP_MIN_PROTOCOL` 仍为 5。字段语义见合同“引擎实现说明”。
 
 > **协议 v5 更新（2026-10-21，`protocol_version` = 5）**：合作模式改为**双人合作随机挑战 `coop_pve`**，`coop_story` 删除（v4 客户端一律 `version_mismatch`；用 v5 发 `mode: "coop_story"` → 400 `bad_request`）。1v1 / 2v2 不变。变化要点：
 > - 建房 `POST /api/rooms {protocol_version: 5, mode: "coop_pve", difficulty: "easy"|"normal"|"hard", team: [3 个 family_id]}` → 201，正文另带 `difficulty`、`roster`；加入 `POST /api/rooms/join {protocol_version: 5, invite_token, team}`（响应同样带 `difficulty`、`roster`）。错误：`invalid_difficulty`、`invalid_team`、`room_full`、`mode_unavailable`（对手素材不可用时服务端 fail closed，只停用 coop_pve）。

@@ -20,6 +20,13 @@ const EVENT_FIELDS := {
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"status_expired": ["unit_id", "side", "status", "reason"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	# v7 个性与定位 AI
+	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
+	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
+	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
+	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
+	"blink": ["unit_id", "side", "from", "to", "mode"],
+	"ai_decision": ["unit_id", "side", "decision", "target_id"],
 	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp", "visual_scale", "radius"],
 }
 const EXPIRE_REASONS := ["expired", "woke", "replaced", "swap", "faint"]
@@ -490,6 +497,8 @@ func _test_evolve_hp() -> void:
 	var sim2 = _new_sim(7, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["creatures"]["pikachu"]["max_hp"] = 100
+		# v7 个性层的 stat_mult 已乘进阶段倍率（皮卡丘 hp 0.95）：这里固定两阶段倍率以复现交接文档的数字
+		(d["creatures"]["pikachu"]["evolution"]["stages"][0] as Dictionary)["hp_mult"] = 1.0
 		(d["creatures"]["pikachu"]["evolution"]["stages"][1] as Dictionary)["hp_mult"] = 1.3)
 	_settle(sim2)
 	var pk = sim2.get_active_unit("player")
@@ -1102,7 +1111,8 @@ func _test_protect() -> void:
 	sim._launch_projectile(me, en.position, Vector2.ZERO, en.id, "thunder_shock", mv)
 	var pe: Array = []
 	_step_seconds(sim, 1.0, pe)
-	_check(_find(pe, "projectile_ended", {"unit_id": en.id, "hit": true}).size() == 1 and _find(pe, "protect_blocked", {"unit_id": en.id}).size() == 1, "projectile stopped by the barrier")
+	# 只看手动发射的这一发（v7 皮卡丘的电击 CD 更短，AI 自己的弹道也可能在这 1 秒内撞上屏障）
+	_check(_find(pe, "projectile_ended", {"unit_id": en.id, "hit": true, "move_id": "thunder_shock"}).size() == 1 and _find(pe, "protect_blocked", {"unit_id": en.id, "move_id": "thunder_shock"}).size() == 1, "projectile stopped by the barrier")
 
 
 func _effect_cfg(moves_player: Array) -> Callable:

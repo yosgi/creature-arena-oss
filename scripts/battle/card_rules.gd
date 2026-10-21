@@ -252,8 +252,9 @@ func on_damage(sim, attacker, target, amount: int, move_id: String, from_partner
 	if draw_gain > 0.0:
 		_add_draw_progress(sim, attacker.side, draw_gain, "hit")
 		_settle_draw(sim, attacker.side)
-	# 可选的命中加速：默认配置为 0，保留字段供特殊技能使用；绝招自身不加速 CD
-	if move_id == "" or String(sim.config.move(move_id).get("kind", "")) == "signature":
+	# 可选的命中加速：默认配置为 0，保留字段供特殊技能使用；绝招自身与 v7 个性伪招式（kind identity）不加速 CD
+	var dmg_kind := String(sim.config.move(move_id).get("kind", "")) if move_id != "" else ""
+	if move_id == "" or dmg_kind == "signature" or dmg_kind == "identity":
 		return
 	if from_partner or String(sim.active.get(attacker.side, "")) != attacker.id or not attacker.is_on_field() or attacker.state == "entering":
 		return

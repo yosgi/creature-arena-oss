@@ -356,7 +356,8 @@ static func pick_partner(sim, p_side: String, active_unit, defensive_hp: float =
 	for uid in sim.get_partner_targets(p_side):
 		var b = sim.units[uid]
 		var score: float = b.hp_ratio()
-		var support_like: bool = b.role == "support" or b.role == "tank"
+		# v7：按共享移动画像判断（u.role 已改为五定位）
+		var support_like: bool = b.move_style == "support" or b.move_style == "tank"
 		if defensive == support_like:
 			score += 1.0
 		if score > best_score:

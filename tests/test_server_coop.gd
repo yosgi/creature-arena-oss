@@ -412,7 +412,7 @@ func _unit_catalog() -> void:
 	c2.data = ter
 	_check(c2.pick_encounter("easy", 7).is_empty(), "catalog: unknown terrain -> no encounter")
 	var cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
-	_check(int(cfg["protocol_version"]) == 5 and str(cfg["pve_encounters_path"]) == "res://data/pve_encounters.json" and str(ServerConfig.DEFAULTS["pve_encounters_path"]) == "res://data/pve_encounters.json", "server_config: protocol 5, pve_encounters_path default res://data/pve_encounters.json")
+	_check(int(cfg["protocol_version"]) == PROTO and str(cfg["pve_encounters_path"]) == "res://data/pve_encounters.json" and str(ServerConfig.DEFAULTS["pve_encounters_path"]) == "res://data/pve_encounters.json", "server_config: protocol 6, pve_encounters_path default res://data/pve_encounters.json")
 	_check(is_equal_approx(float(cfg["coop_result_ttl"]), 7.0 * DAY) and str(cfg["coop_results_path"]) == "user://coop_results.json", "server_config: coop_result_ttl 7 days, user://coop_results.json")
 
 
@@ -526,7 +526,7 @@ func _test_unavailable_server() -> void:
 
 func _test_create_validation() -> void:
 	var v4 := await _create_coop(HTTP_X, "hard", TEAM_HOST, {}, 4)
-	_check(int(v4["status"]) == 400 and _err_of(v4) == "version_mismatch" and int(v4.get("json", {}).get("protocol_version", 0)) == 5, "protocol v4 client -> version_mismatch (server says 5)")
+	_check(int(v4["status"]) == 400 and _err_of(v4) == "version_mismatch" and int(v4.get("json", {}).get("protocol_version", 0)) == PROTO, "protocol v4 client -> version_mismatch (server says %d)" % PROTO)
 	var story := await _create_coop(HTTP_X, "hard", TEAM_HOST, {}, PROTO, "coop_story")
 	_check(int(story["status"]) == 400 and _err_of(story) == "bad_request", "removed mode coop_story -> bad_request")
 	var cases := [
@@ -547,7 +547,7 @@ func _test_create_validation() -> void:
 	_check(int(unknown["status"]) == 400 and _err_of(unknown) == "bad_request", "unknown mode -> bad_request")
 	var created := await _create_coop(HTTP_X, "normal", TEAM_HOST)
 	var cj: Dictionary = created.get("json", {})
-	_check(int(created["status"]) == 201 and str(cj.get("seat", "")) == "s0" and str(cj.get("side", "")) == "a1" and str(cj.get("team", "")) == "A" and str(cj.get("mode", "")) == "coop_pve" and str(cj.get("difficulty", "")) == "normal" and cj.get("roster", []) == TEAM_HOST and int(cj.get("protocol_version", 0)) == 5 and not cj.has("stage_id"), "coop create -> s0 / a1 / A with difficulty and roster (%s)" % [cj])
+	_check(int(created["status"]) == 201 and str(cj.get("seat", "")) == "s0" and str(cj.get("side", "")) == "a1" and str(cj.get("team", "")) == "A" and str(cj.get("mode", "")) == "coop_pve" and str(cj.get("difficulty", "")) == "normal" and cj.get("roster", []) == TEAM_HOST and int(cj.get("protocol_version", 0)) == PROTO and not cj.has("stage_id"), "coop create -> s0 / a1 / A with difficulty and roster (%s)" % [cj])
 	var invite := str(cj.get("invite_token", ""))
 	var no_team := await _join_coop(HTTP_X, invite, null)
 	_check(int(no_team["status"]) == 400 and _err_of(no_team) == "invalid_team", "join without team -> invalid_team")
@@ -633,7 +633,7 @@ func _test_coop_win_rematch_leave(x) -> void:
 	_check(x.results.count() >= 2 and not text.contains(t0) and not text.contains(t1) and text.contains(Secure.sha256(t0).hex_encode()), "results persisted atomically with SHA-256 keys only")
 	var g0 := await _claim(HTTP_X, "/api/coop/result", t0)
 	var gr0: Dictionary = g0.get("json", {}).get("result", {})
-	_check(int(g0["status"]) == 200 and str(gr0.get("seat", "")) == "s0" and str(gr0.get("battle_id", "")) == str(c0["battle_id"]) and str(gr0.get("difficulty", "")) == "hard" and str(gr0.get("template_id", "")) == tid1 and bool(gr0.get("rewardable", false)) and int(g0.get("json", {}).get("protocol_version", 0)) == 5, "POST /api/coop/result returns the seat's result")
+	_check(int(g0["status"]) == 200 and str(gr0.get("seat", "")) == "s0" and str(gr0.get("battle_id", "")) == str(c0["battle_id"]) and str(gr0.get("difficulty", "")) == "hard" and str(gr0.get("template_id", "")) == tid1 and bool(gr0.get("rewardable", false)) and int(g0.get("json", {}).get("protocol_version", 0)) == PROTO, "POST /api/coop/result returns the seat's result")
 	var g1 := await _claim(HTTP_X, "/api/coop/result", t1)
 	_check(str(g1.get("json", {}).get("result", {}).get("seat", "")) == "s1", "s1's token returns s1's result")
 	var unk := await _claim(HTTP_X, "/api/coop/result", Secure.random_hex(32))
