@@ -98,9 +98,18 @@ func deal_start_hands(sim) -> void:
 
 
 func ensure_signature_cards(sim, side: String) -> void:
+	# 旧存档可能带着幼体绝招牌；恢复时清掉，保留其蓄力值。
+	var hand: Array = sides[side]["hand"]
+	for i in range(hand.size() - 1, -1, -1):
+		var existing: Dictionary = hand[i]
+		if String(existing.get("kind", "")) != "signature":
+			continue
+		var owner = sim.units.get(String(existing.get("unit_id", "")))
+		if owner == null or not owner.is_final_stage():
+			hand.remove_at(i)
 	for uid in sim.teams.get(side, []):
 		var u = sim.units.get(uid)
-		if u == null or u.signature_move_id == "" or not u.is_alive():
+		if u == null or u.signature_move_id == "" or not u.is_alive() or not u.is_final_stage():
 			continue
 		if not find_signature_card(side, u.id).is_empty():
 			continue
@@ -240,11 +249,28 @@ func _check_signature_ready(sim, u) -> void:
 	if u.signature_charge < 1.0 - TIME_EPSILON:
 		return
 	u.signature_charge = 1.0
+	if not u.is_final_stage():
+		return
 	var card := find_signature_card(u.side, u.id)
 	if card.is_empty():
 		return
 	u.signature_ready_time = 0.0
 	sim.emit_event("signature_ready", {"side": u.side, "unit_id": u.id, "card": card.duplicate()})
+
+
+# 未进化到最终形态时照常蓄力，但不会生成或使用绝招牌。满级时补牌，已蓄满则立刻就绪。
+func unlock_signature_card(sim, u) -> void:
+	if not u.is_final_stage() or u.signature_move_id == "" or not u.is_alive():
+		return
+	var card := find_signature_card(u.side, u.id)
+	if card.is_empty():
+		card = {"card_id": "%s_sig_%s" % [u.side, u.id], "def_id": "signature",
+			"kind": "signature", "arg": "", "unit_id": u.id, "move_id": u.signature_move_id}
+		(sides[u.side]["hand"] as Array).append(card)
+	else:
+		card["move_id"] = u.signature_move_id
+	if u.signature_charge >= 1.0 - TIME_EPSILON:
+		_check_signature_ready(sim, u)
 
 
 # ---------------------------------------------------------------- 战斗事件
@@ -579,6 +605,8 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 			var owner = sim.units.get(String(card["unit_id"]))
 			if owner == null or String(sim.active.get(side, "")) != owner.id or not owner.is_alive() or not owner.is_on_field():
 				return "owner_not_active"
+			if not owner.is_final_stage():
+				return "signature_cooldown"
 			if owner.state == "entering" or owner.state == "channeling":
 				return "unit_busy"
 			if owner.signature_cooldown > TIME_EPSILON or owner.signature_charge < 1.0 - TIME_EPSILON:

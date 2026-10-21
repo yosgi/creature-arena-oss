@@ -1,0 +1,3015 @@
+{
+  "version": 1,
+  "notes": "Complete per-form 151 loadouts. First 100 follow verified local canonical learnsets; 101-151 use PokéAPI listed moves with real-time adaptation. Ditto copy strike and mirror transform are explicitly game-specific adaptations.",
+  "forms": {
+    "bulbasaur": {
+      "moves": [
+        "razor_leaf",
+        "synthesis"
+      ],
+      "signature": "solar_beam@bulbasaur",
+      "partner_skill": "heal_pulse",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/bulbasaur",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "ivysaur": {
+      "moves": [
+        "razor_leaf@ivysaur",
+        "grassy_terrain"
+      ],
+      "signature": "solar_beam",
+      "partner_skill": "heal_pulse_plus",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/ivysaur",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "venusaur": {
+      "moves": [
+        "razor_leaf@venusaur",
+        "grassy_terrain"
+      ],
+      "signature": "frenzy_plant",
+      "partner_skill": "aromatherapy",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/venusaur",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "charmander": {
+      "moves": [
+        "scratch",
+        "ember"
+      ],
+      "signature": "flamethrower",
+      "partner_skill": "flame_dash",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/charmander",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "charmeleon": {
+      "moves": [
+        "slash",
+        "ember"
+      ],
+      "signature": "flamethrower",
+      "partner_skill": "flame_dash",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/charmeleon",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "charizard": {
+      "moves": [
+        "slash",
+        "ember"
+      ],
+      "signature": "blast_burn",
+      "partner_skill": "blaze_dash@charizard",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/charizard",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "squirtle": {
+      "moves": [
+        "canon_tackle@squirtle",
+        "canon_water_gun"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "shell_guard",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/squirtle",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "wartortle": {
+      "moves": [
+        "canon_aqua_tail",
+        "canon_water_pulse@wartortle"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "shell_guard",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/wartortle",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "blastoise": {
+      "moves": [
+        "canon_aqua_tail",
+        "canon_water_pulse@blastoise"
+      ],
+      "signature": "canon_hydro_cannon",
+      "partner_skill": "fortress_guard",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/blastoise",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "caterpie": {
+      "moves": [
+        "canon_tackle",
+        "canon_string_shot@caterpie"
+      ],
+      "signature": "canon_bug_bite",
+      "partner_skill": "canon_string_shot@caterpie",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/caterpie",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "metapod": {
+      "moves": [
+        "canon_tackle@metapod",
+        "canon_harden"
+      ],
+      "signature": "canon_bug_bite",
+      "partner_skill": "canon_string_shot",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/metapod",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "butterfree": {
+      "moves": [
+        "canon_confusion",
+        "canon_sleep_powder@butterfree"
+      ],
+      "signature": "canon_bug_buzz",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/butterfree",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "weedle": {
+      "moves": [
+        "canon_poison_sting@weedle",
+        "canon_string_shot"
+      ],
+      "signature": "canon_bug_bite",
+      "partner_skill": "canon_string_shot",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/weedle",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "kakuna": {
+      "moves": [
+        "canon_poison_sting@kakuna",
+        "canon_harden"
+      ],
+      "signature": "canon_bug_bite",
+      "partner_skill": "canon_string_shot",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/kakuna",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "beedrill": {
+      "moves": [
+        "canon_poison_jab@beedrill",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_x_scissor",
+      "partner_skill": "canon_pin_missile",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/beedrill",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "pidgey": {
+      "moves": [
+        "canon_gust",
+        "canon_quick_attack@pidgey"
+      ],
+      "signature": "canon_twister",
+      "partner_skill": "canon_feather_dance",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/pidgey",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "pidgeotto": {
+      "moves": [
+        "canon_gust",
+        "canon_quick_attack@pidgeotto"
+      ],
+      "signature": "canon_twister",
+      "partner_skill": "canon_feather_dance",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/pidgeotto",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "pidgeot": {
+      "moves": [
+        "canon_air_slash",
+        "canon_quick_attack@pidgeot"
+      ],
+      "signature": "canon_hurricane",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/pidgeot",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "rattata": {
+      "moves": [
+        "canon_quick_attack@rattata",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_super_fang",
+      "partner_skill": "canon_take_down",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/rattata",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "raticate": {
+      "moves": [
+        "canon_crunch@raticate",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_super_fang",
+      "partner_skill": "canon_sucker_punch",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/raticate",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "spearow": {
+      "moves": [
+        "canon_peck@spearow",
+        "canon_leer"
+      ],
+      "signature": "canon_drill_peck",
+      "partner_skill": "canon_aerial_ace",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/spearow",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "fearow": {
+      "moves": [
+        "canon_drill_run@fearow",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_drill_peck",
+      "partner_skill": "canon_aerial_ace",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/fearow",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "ekans": {
+      "moves": [
+        "canon_bite@ekans",
+        "canon_glare"
+      ],
+      "signature": "canon_sludge_bomb",
+      "partner_skill": "canon_acid_spray",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/ekans",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "arbok": {
+      "moves": [
+        "canon_crunch@arbok",
+        "canon_glare"
+      ],
+      "signature": "canon_gunk_shot",
+      "partner_skill": "canon_acid_spray",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/arbok",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "pikachu": {
+      "moves": [
+        "canon_quick_attack",
+        "canon_thunder_shock@pikachu"
+      ],
+      "signature": "canon_discharge",
+      "partner_skill": "canon_electroweb",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/pikachu",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "raichu": {
+      "moves": [
+        "canon_quick_attack",
+        "canon_thunderbolt@raichu"
+      ],
+      "signature": "canon_thunder",
+      "partner_skill": "canon_wild_charge",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/raichu",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "sandshrew": {
+      "moves": [
+        "canon_slash@sandshrew",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_rollout",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/sandshrew",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "sandslash": {
+      "moves": [
+        "canon_crush_claw@sandslash",
+        "canon_swords_dance@sandslash"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_rapid_spin",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/sandslash",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "nidoran-f": {
+      "moves": [
+        "canon_poison_sting@nidoran-f",
+        "canon_tail_whip"
+      ],
+      "signature": "canon_sludge_bomb",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/nidoran-f",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "nidorina": {
+      "moves": [
+        "canon_poison_jab",
+        "canon_tail_whip@nidorina"
+      ],
+      "signature": "canon_sludge_bomb",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/nidorina",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "nidoqueen": {
+      "moves": [
+        "canon_superpower@nidoqueen",
+        "canon_toxic"
+      ],
+      "signature": "canon_earth_power",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/nidoqueen",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "nidoran-m": {
+      "moves": [
+        "canon_horn_attack@nidoran-m",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earth_power",
+      "partner_skill": "canon_fury_attack",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/nidoran-m",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "nidorino": {
+      "moves": [
+        "canon_poison_jab",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earth_power",
+      "partner_skill": "canon_fury_attack",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/nidorino",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "nidoking": {
+      "moves": [
+        "canon_megahorn@nidoking",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_fury_attack",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/nidoking",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "clefairy": {
+      "moves": [
+        "canon_disarming_voice",
+        "canon_moonlight@clefairy"
+      ],
+      "signature": "canon_moonblast",
+      "partner_skill": "canon_follow_me",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/clefairy",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "clefable": {
+      "moves": [
+        "canon_dazzling_gleam",
+        "canon_moonlight@clefable"
+      ],
+      "signature": "canon_moonblast",
+      "partner_skill": "canon_life_dew",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/clefable",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "vulpix": {
+      "moves": [
+        "canon_ember@vulpix",
+        "canon_will_o_wisp"
+      ],
+      "signature": "canon_flamethrower",
+      "partner_skill": "canon_incinerate",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/vulpix",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "ninetales": {
+      "moves": [
+        "canon_fire_spin@ninetales",
+        "canon_nasty_plot"
+      ],
+      "signature": "canon_overheat",
+      "partner_skill": "canon_incinerate",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/ninetales",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "jigglypuff": {
+      "moves": [
+        "canon_echoed_voice",
+        "canon_sing@jigglypuff"
+      ],
+      "signature": "canon_hyper_voice",
+      "partner_skill": "canon_charm",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/jigglypuff",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "wigglytuff": {
+      "moves": [
+        "canon_echoed_voice@wigglytuff",
+        "canon_sing@wigglytuff"
+      ],
+      "signature": "canon_play_rough",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/wigglytuff",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "zubat": {
+      "moves": [
+        "canon_air_cutter",
+        "canon_poison_fang"
+      ],
+      "signature": "canon_venoshock",
+      "partner_skill": "canon_quick_guard",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/zubat",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "golbat": {
+      "moves": [
+        "canon_air_slash",
+        "canon_poison_fang"
+      ],
+      "signature": "canon_venoshock",
+      "partner_skill": "canon_quick_guard",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/golbat",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "oddish": {
+      "moves": [
+        "canon_acid",
+        "canon_moonlight"
+      ],
+      "signature": "canon_petal_dance",
+      "partner_skill": "canon_poison_powder",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/oddish",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "gloom": {
+      "moves": [
+        "canon_acid",
+        "canon_stun_spore"
+      ],
+      "signature": "canon_petal_dance",
+      "partner_skill": "canon_pollen_puff",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/gloom",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "vileplume": {
+      "moves": [
+        "canon_petal_blizzard",
+        "canon_moonlight"
+      ],
+      "signature": "canon_moonblast",
+      "partner_skill": "canon_pollen_puff",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/vileplume",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "paras": {
+      "moves": [
+        "canon_grass_knot",
+        "canon_stun_spore@paras"
+      ],
+      "signature": "canon_x_scissor",
+      "partner_skill": "canon_aromatherapy",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/paras",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "parasect": {
+      "moves": [
+        "canon_energy_ball",
+        "canon_spore@parasect"
+      ],
+      "signature": "canon_x_scissor",
+      "partner_skill": "canon_rage_powder",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/parasect",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "venonat": {
+      "moves": [
+        "canon_confusion",
+        "canon_poison_powder@venonat"
+      ],
+      "signature": "canon_psychic",
+      "partner_skill": "canon_struggle_bug",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/venonat",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "venomoth": {
+      "moves": [
+        "canon_air_slash",
+        "canon_poison_powder@venomoth"
+      ],
+      "signature": "canon_bug_buzz",
+      "partner_skill": "canon_struggle_bug",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/venomoth",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "diglett": {
+      "moves": [
+        "canon_scratch",
+        "canon_mud_slap"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_dig",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/diglett",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "dugtrio": {
+      "moves": [
+        "canon_night_slash",
+        "canon_mud_slap"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_sand_tomb",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/dugtrio",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "meowth": {
+      "moves": [
+        "canon_scratch@meowth",
+        "canon_pay_day"
+      ],
+      "signature": "canon_play_rough",
+      "partner_skill": "canon_u_turn",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/meowth",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "persian": {
+      "moves": [
+        "canon_slash@persian",
+        "canon_pay_day"
+      ],
+      "signature": "canon_power_gem",
+      "partner_skill": "canon_u_turn",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/persian",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "psyduck": {
+      "moves": [
+        "canon_confusion@psyduck",
+        "canon_fury_swipes"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/psyduck",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "golduck": {
+      "moves": [
+        "canon_water_pulse@golduck",
+        "canon_aqua_jet"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/golduck",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "mankey": {
+      "moves": [
+        "canon_low_kick@mankey",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_close_combat",
+      "partner_skill": "canon_u_turn",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/mankey",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "primeape": {
+      "moves": [
+        "canon_low_kick@primeape",
+        "canon_bulk_up"
+      ],
+      "signature": "canon_rage_fist",
+      "partner_skill": "canon_u_turn",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/primeape",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "growlithe": {
+      "moves": [
+        "canon_fire_fang",
+        "canon_howl@growlithe"
+      ],
+      "signature": "canon_flamethrower",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/growlithe",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "arcanine": {
+      "moves": [
+        "canon_extreme_speed@arcanine",
+        "canon_howl@arcanine"
+      ],
+      "signature": "canon_flare_blitz",
+      "partner_skill": "canon_wild_charge",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/arcanine",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "poliwag": {
+      "moves": [
+        "canon_bubble_beam",
+        "canon_hypnosis@poliwag"
+      ],
+      "signature": "canon_surf",
+      "partner_skill": "canon_rain_dance",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/poliwag",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "poliwhirl": {
+      "moves": [
+        "canon_body_slam@poliwhirl",
+        "canon_bubble_beam"
+      ],
+      "signature": "canon_surf",
+      "partner_skill": "canon_rain_dance",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/poliwhirl",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "poliwrath": {
+      "moves": [
+        "canon_circle_throw@poliwrath",
+        "canon_bulk_up"
+      ],
+      "signature": "canon_dynamic_punch",
+      "partner_skill": "canon_waterfall",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/poliwrath",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "abra": {
+      "moves": [
+        "canon_confusion@abra",
+        "canon_calm_mind"
+      ],
+      "signature": "canon_psychic",
+      "partner_skill": "canon_reflect",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/abra",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "kadabra": {
+      "moves": [
+        "canon_psybeam@kadabra",
+        "canon_recover"
+      ],
+      "signature": "canon_psychic",
+      "partner_skill": "canon_reflect",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/kadabra",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "alakazam": {
+      "moves": [
+        "canon_psyshock@alakazam",
+        "canon_recover"
+      ],
+      "signature": "canon_future_sight",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/alakazam",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "machop": {
+      "moves": [
+        "canon_low_kick@machop",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_cross_chop",
+      "partner_skill": "canon_revenge",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/machop",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "machoke": {
+      "moves": [
+        "canon_vital_throw@machoke",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_cross_chop",
+      "partner_skill": "canon_revenge",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/machoke",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "machamp": {
+      "moves": [
+        "canon_vital_throw@machamp",
+        "canon_bulk_up"
+      ],
+      "signature": "canon_dynamic_punch",
+      "partner_skill": "canon_wide_guard",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/machamp",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "bellsprout": {
+      "moves": [
+        "canon_acid",
+        "canon_vine_whip@bellsprout"
+      ],
+      "signature": "canon_power_whip",
+      "partner_skill": "canon_bullet_seed",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/bellsprout",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "weepinbell": {
+      "moves": [
+        "canon_acid",
+        "canon_vine_whip@weepinbell"
+      ],
+      "signature": "canon_power_whip",
+      "partner_skill": "canon_sleep_powder",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/weepinbell",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "victreebel": {
+      "moves": [
+        "canon_razor_leaf@victreebel",
+        "canon_synthesis@victreebel"
+      ],
+      "signature": "canon_leaf_storm",
+      "partner_skill": "canon_sleep_powder",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/victreebel",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "tentacool": {
+      "moves": [
+        "canon_water_pulse",
+        "canon_poison_sting"
+      ],
+      "signature": "canon_sludge_wave",
+      "partner_skill": "canon_acid_spray",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/tentacool",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "tentacruel": {
+      "moves": [
+        "canon_water_pulse",
+        "canon_poison_jab"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_acid_spray",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/tentacruel",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "geodude": {
+      "moves": [
+        "canon_hammer_arm@geodude",
+        "canon_rock_throw"
+      ],
+      "signature": "canon_rock_slide",
+      "partner_skill": "canon_rollout",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/geodude",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "graveler": {
+      "moves": [
+        "canon_hammer_arm@graveler",
+        "canon_smack_down"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_rollout",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/graveler",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "golem": {
+      "moves": [
+        "canon_heavy_slam@golem",
+        "canon_rock_throw"
+      ],
+      "signature": "canon_stone_edge",
+      "partner_skill": "canon_rock_blast",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/golem",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "ponyta": {
+      "moves": [
+        "canon_flame_wheel",
+        "canon_agility"
+      ],
+      "signature": "canon_fire_blast",
+      "partner_skill": "canon_flame_charge",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/ponyta",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "rapidash": {
+      "moves": [
+        "canon_smart_strike",
+        "canon_agility"
+      ],
+      "signature": "canon_inferno",
+      "partner_skill": "canon_take_down",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/rapidash",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "slowpoke": {
+      "moves": [
+        "canon_headbutt",
+        "canon_slack_off"
+      ],
+      "signature": "canon_psychic",
+      "partner_skill": "canon_heal_pulse",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/slowpoke",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "slowbro": {
+      "moves": [
+        "canon_zen_headbutt",
+        "canon_slack_off"
+      ],
+      "signature": "canon_surf",
+      "partner_skill": "canon_heal_pulse",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/slowbro",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "magnemite": {
+      "moves": [
+        "canon_electro_ball@magnemite",
+        "canon_thunder_wave"
+      ],
+      "signature": "canon_zap_cannon",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/magnemite",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "magneton": {
+      "moves": [
+        "canon_flash_cannon@magneton",
+        "canon_thunder_wave"
+      ],
+      "signature": "canon_zap_cannon",
+      "partner_skill": "canon_tri_attack",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/magneton",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "farfetchd": {
+      "moves": [
+        "canon_leaf_blade@farfetchd",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_brave_bird",
+      "partner_skill": "canon_aerial_ace",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/farfetchd",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "doduo": {
+      "moves": [
+        "canon_pluck@doduo",
+        "canon_agility"
+      ],
+      "signature": "canon_thrash",
+      "partner_skill": "canon_double_hit",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/doduo",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "dodrio": {
+      "moves": [
+        "canon_pluck@dodrio",
+        "canon_agility"
+      ],
+      "signature": "canon_thrash",
+      "partner_skill": "canon_tri_attack",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/dodrio",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "seel": {
+      "moves": [
+        "canon_headbutt",
+        "canon_icy_wind@seel"
+      ],
+      "signature": "canon_aurora_beam",
+      "partner_skill": "canon_aqua_ring",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/seel",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "dewgong": {
+      "moves": [
+        "canon_aqua_jet",
+        "canon_icy_wind@dewgong"
+      ],
+      "signature": "canon_ice_beam",
+      "partner_skill": "canon_aqua_ring",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/dewgong",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "grimer": {
+      "moves": [
+        "canon_poison_jab@grimer",
+        "canon_sludge"
+      ],
+      "signature": "canon_sludge_bomb",
+      "partner_skill": "canon_poison_gas",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/grimer",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "muk": {
+      "moves": [
+        "canon_poison_jab@muk",
+        "canon_sludge"
+      ],
+      "signature": "canon_gunk_shot",
+      "partner_skill": "canon_poison_gas",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/muk",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "shellder": {
+      "moves": [
+        "canon_ice_shard@shellder",
+        "canon_protect"
+      ],
+      "signature": "canon_ice_beam",
+      "partner_skill": "canon_icicle_spear",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/shellder",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "cloyster": {
+      "moves": [
+        "canon_razor_shell",
+        "canon_ice_shard@cloyster"
+      ],
+      "signature": "canon_icicle_crash",
+      "partner_skill": "canon_icicle_spear",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/cloyster",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "gastly": {
+      "moves": [
+        "canon_night_shade",
+        "canon_hypnosis@gastly"
+      ],
+      "signature": "canon_dark_pulse",
+      "partner_skill": "canon_sucker_punch",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/gastly",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "haunter": {
+      "moves": [
+        "canon_poison_jab",
+        "canon_hypnosis@haunter"
+      ],
+      "signature": "canon_dark_pulse",
+      "partner_skill": "canon_sucker_punch",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/haunter",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "gengar": {
+      "moves": [
+        "canon_poison_jab",
+        "canon_hypnosis@gengar"
+      ],
+      "signature": "canon_sludge_wave",
+      "partner_skill": "canon_will_o_wisp",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/gengar",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "onix": {
+      "moves": [
+        "canon_slam@onix",
+        "canon_rock_throw"
+      ],
+      "signature": "canon_rock_slide",
+      "partner_skill": "canon_sand_tomb",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/onix",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "drowzee": {
+      "moves": [
+        "canon_confusion",
+        "canon_hypnosis@drowzee"
+      ],
+      "signature": "canon_psychic",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/drowzee",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "hypno": {
+      "moves": [
+        "canon_psybeam",
+        "canon_hypnosis@hypno"
+      ],
+      "signature": "canon_future_sight",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/hypno",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "krabby": {
+      "moves": [
+        "canon_metal_claw@krabby",
+        "canon_protect"
+      ],
+      "signature": "canon_crabhammer",
+      "partner_skill": "canon_mud_shot",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/krabby",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "kingler": {
+      "moves": [
+        "canon_hammer_arm@kingler",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_crabhammer",
+      "partner_skill": "canon_wide_guard",
+      "source": {
+        "game": "brilliant-diamond-shining-pearl",
+        "api": "https://pokeapi.co/api/v2/pokemon/kingler",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "voltorb": {
+      "moves": [
+        "canon_tackle@voltorb",
+        "canon_charge_beam"
+      ],
+      "signature": "canon_discharge",
+      "partner_skill": "canon_rollout",
+      "source": {
+        "game": "scarlet-violet",
+        "api": "https://pokeapi.co/api/v2/pokemon/voltorb",
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+      }
+    },
+    "electrode": {
+      "moves": [
+        "canon_thunderbolt",
+        "canon_agility"
+      ],
+      "signature": "canon_discharge",
+      "partner_skill": "canon_eerie_impulse",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/electrode/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_thunderbolt": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_agility": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_discharge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 41
+          },
+          "canon_eerie_impulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        }
+      }
+    },
+    "exeggcute": {
+      "moves": [
+        "canon_bullet_seed",
+        "canon_hypnosis"
+      ],
+      "signature": "canon_solar_beam",
+      "partner_skill": "canon_reflect",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/exeggcute/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_bullet_seed": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "canon_hypnosis": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_solar_beam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 55
+          },
+          "canon_reflect": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 5
+          }
+        }
+      }
+    },
+    "exeggutor": {
+      "moves": [
+        "canon_seed_bomb",
+        "canon_hypnosis"
+      ],
+      "signature": "canon_leaf_storm",
+      "partner_skill": "canon_grassy_terrain",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/exeggutor/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_seed_bomb": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_hypnosis": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_leaf_storm": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_grassy_terrain": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "cubone": {
+      "moves": [
+        "canon_headbutt",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_dig",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/cubone/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_headbutt": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 12
+          },
+          "canon_focus_energy": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 32
+          },
+          "canon_earthquake": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_dig": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "marowak": {
+      "moves": [
+        "canon_headbutt",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_dig",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/marowak/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_headbutt": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 12
+          },
+          "canon_swords_dance": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_earthquake": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_dig": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "hitmonlee": {
+      "moves": [
+        "canon_low_kick",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_close_combat",
+      "partner_skill": "canon_wide_guard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/hitmonlee/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_low_kick": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 8
+          },
+          "canon_focus_energy": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_close_combat": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 36
+          },
+          "canon_wide_guard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 21
+          }
+        }
+      }
+    },
+    "hitmonchan": {
+      "moves": [
+        "canon_low_kick",
+        "canon_bulk_up"
+      ],
+      "signature": "canon_dynamic_punch",
+      "partner_skill": "canon_quick_guard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/hitmonchan/",
+        "game": "mixed-versions",
+        "methods": {
+          "canon_low_kick": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_bulk_up": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_dynamic_punch": {
+            "game": "emerald",
+            "method": "tutor",
+            "level": 0
+          },
+          "canon_quick_guard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 21
+          }
+        }
+      }
+    },
+    "lickitung": {
+      "moves": [
+        "canon_body_slam",
+        "canon_defense_curl"
+      ],
+      "signature": "canon_power_whip",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/lickitung/",
+        "game": "sword-shield",
+        "methods": {
+          "canon_body_slam": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_defense_curl": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_power_whip": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 54
+          },
+          "canon_helping_hand": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "koffing": {
+      "moves": [
+        "canon_sludge",
+        "canon_poison_gas"
+      ],
+      "signature": "canon_sludge_bomb",
+      "partner_skill": "canon_acid_spray",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/koffing/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_sludge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_poison_gas": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_sludge_bomb": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 32
+          },
+          "canon_acid_spray": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "weezing": {
+      "moves": [
+        "canon_sludge",
+        "canon_poison_gas"
+      ],
+      "signature": "canon_sludge_wave",
+      "partner_skill": "canon_will_o_wisp",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/weezing/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_sludge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_poison_gas": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_sludge_wave": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_will_o_wisp": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "rhyhorn": {
+      "moves": [
+        "canon_horn_attack",
+        "canon_rock_throw"
+      ],
+      "signature": "canon_rock_slide",
+      "partner_skill": "canon_rollout",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/rhyhorn/",
+        "game": "mixed-versions",
+        "methods": {
+          "canon_horn_attack": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          },
+          "canon_rock_throw": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 19
+          },
+          "canon_rock_slide": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_rollout": {
+            "game": "heartgold-soulsilver",
+            "method": "tutor",
+            "level": 0
+          }
+        }
+      }
+    },
+    "rhydon": {
+      "moves": [
+        "canon_megahorn",
+        "canon_rock_throw"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_rock_blast",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/rhydon/",
+        "game": "mixed-versions",
+        "methods": {
+          "canon_megahorn": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 61
+          },
+          "canon_rock_throw": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 19
+          },
+          "canon_earthquake": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 47
+          },
+          "canon_rock_blast": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          }
+        }
+      }
+    },
+    "chansey": {
+      "moves": [
+        "canon_dazzling_gleam",
+        "canon_life_dew"
+      ],
+      "signature": "curated_soft_boiled",
+      "partner_skill": "canon_heal_pulse",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/chansey/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_dazzling_gleam": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_life_dew": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          },
+          "curated_soft_boiled": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 44
+          },
+          "canon_heal_pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 28
+          }
+        }
+      }
+    },
+    "tangela": {
+      "moves": [
+        "canon_vine_whip",
+        "canon_stun_spore"
+      ],
+      "signature": "canon_power_whip",
+      "partner_skill": "canon_rage_powder",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/tangela/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_vine_whip": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 16
+          },
+          "canon_stun_spore": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 4
+          },
+          "canon_power_whip": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 48
+          },
+          "canon_rage_powder": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "egg",
+            "level": 0
+          }
+        }
+      }
+    },
+    "kangaskhan": {
+      "moves": [
+        "canon_headbutt",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/kangaskhan/",
+        "game": "sword-shield",
+        "methods": {
+          "canon_headbutt": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 24
+          },
+          "canon_focus_energy": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_earthquake": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_helping_hand": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "horsea": {
+      "moves": [
+        "canon_water_gun",
+        "canon_agility"
+      ],
+      "signature": "canon_twister",
+      "partner_skill": "canon_rain_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/horsea/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_water_gun": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_agility": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "canon_twister": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 10
+          },
+          "canon_rain_dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 55
+          }
+        }
+      }
+    },
+    "seadra": {
+      "moves": [
+        "canon_water_pulse",
+        "canon_agility"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_rain_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/seadra/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_water_pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 37
+          },
+          "canon_agility": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "canon_hydro_pump": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 51
+          },
+          "canon_rain_dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 65
+          }
+        }
+      }
+    },
+    "goldeen": {
+      "moves": [
+        "canon_peck",
+        "canon_agility"
+      ],
+      "signature": "canon_surf",
+      "partner_skill": "canon_aqua_ring",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/goldeen/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_peck": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_agility": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_surf": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_aqua_ring": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 25
+          }
+        }
+      }
+    },
+    "seaking": {
+      "moves": [
+        "canon_smart_strike",
+        "canon_agility"
+      ],
+      "signature": "canon_surf",
+      "partner_skill": "canon_aqua_ring",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/seaking/",
+        "game": "sword-shield",
+        "methods": {
+          "canon_smart_strike": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_agility": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_surf": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_aqua_ring": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 25
+          }
+        }
+      }
+    },
+    "staryu": {
+      "moves": [
+        "canon_water_gun",
+        "canon_recover"
+      ],
+      "signature": "canon_power_gem",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/staryu/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_water_gun": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 4
+          },
+          "canon_recover": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 48
+          },
+          "canon_power_gem": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 36
+          },
+          "canon_light_screen": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 32
+          }
+        }
+      }
+    },
+    "starmie": {
+      "moves": [
+        "canon_rapid_spin",
+        "canon_recover"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/starmie/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_rapid_spin": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_recover": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_hydro_pump": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_light_screen": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 1
+          }
+        }
+      }
+    },
+    "mr-mime": {
+      "moves": [
+        "canon_psybeam",
+        "canon_reflect"
+      ],
+      "signature": "canon_psychic",
+      "partner_skill": "canon_follow_me",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/mr-mime/",
+        "game": "xd",
+        "methods": {
+          "canon_psybeam": {
+            "game": "xd",
+            "method": "level-up",
+            "level": 29
+          },
+          "canon_reflect": {
+            "game": "xd",
+            "method": "level-up",
+            "level": 21
+          },
+          "canon_psychic": {
+            "game": "xd",
+            "method": "level-up",
+            "level": 45
+          },
+          "canon_follow_me": {
+            "game": "xd",
+            "method": "xd-purification",
+            "level": 0
+          }
+        }
+      }
+    },
+    "scyther": {
+      "moves": [
+        "canon_quick_attack",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_x_scissor",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/scyther/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_quick_attack": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_swords_dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 44
+          },
+          "canon_x_scissor": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          },
+          "canon_tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "jynx": {
+      "moves": [
+        "canon_icy_wind",
+        "canon_sing"
+      ],
+      "signature": "canon_ice_beam",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/jynx/",
+        "game": "sword-shield",
+        "methods": {
+          "canon_icy_wind": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_sing": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_ice_beam": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_light_screen": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "electabuzz": {
+      "moves": [
+        "canon_thunderbolt",
+        "canon_bulk_up"
+      ],
+      "signature": "canon_thunder",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/electabuzz/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_thunderbolt": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 46
+          },
+          "canon_bulk_up": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_thunder": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 58
+          },
+          "canon_light_screen": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 52
+          }
+        }
+      }
+    },
+    "magmar": {
+      "moves": [
+        "canon_flamethrower",
+        "canon_will_o_wisp"
+      ],
+      "signature": "canon_fire_blast",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/magmar/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_flamethrower": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 46
+          },
+          "canon_will_o_wisp": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_fire_blast": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 58
+          },
+          "canon_helping_hand": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "pinsir": {
+      "moves": [
+        "canon_bug_bite",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_close_combat",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/pinsir/",
+        "game": "sword-shield",
+        "methods": {
+          "canon_bug_bite": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 16
+          },
+          "canon_swords_dance": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 40
+          },
+          "canon_close_combat": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_helping_hand": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "tauros": {
+      "moves": [
+        "canon_horn_attack",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_thrash",
+      "partner_skill": "canon_take_down",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/tauros/",
+        "game": "lets-go-pikachu-lets-go-eevee",
+        "methods": {
+          "canon_horn_attack": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 18
+          },
+          "canon_focus_energy": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 38
+          },
+          "canon_thrash": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 42
+          },
+          "canon_take_down": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 34
+          }
+        }
+      }
+    },
+    "magikarp": {
+      "moves": [
+        "canon_tackle",
+        "curated_splash"
+      ],
+      "signature": "curated_flail",
+      "partner_skill": "canon_tackle",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/magikarp/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_tackle": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          },
+          "curated_splash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "curated_flail": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 25
+          }
+        }
+      }
+    },
+    "gyarados": {
+      "moves": [
+        "canon_aqua_tail",
+        "canon_dragon_breath"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_rain_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/gyarados/",
+        "game": "mixed-versions",
+        "methods": {
+          "canon_aqua_tail": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 32
+          },
+          "canon_dragon_breath": {
+            "game": "crystal",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_hydro_pump": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          },
+          "canon_rain_dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 28
+          }
+        }
+      }
+    },
+    "lapras": {
+      "moves": [
+        "canon_water_pulse",
+        "canon_life_dew"
+      ],
+      "signature": "canon_ice_beam",
+      "partner_skill": "canon_reflect",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/lapras/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_water_pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "canon_life_dew": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          },
+          "canon_ice_beam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 45
+          },
+          "canon_reflect": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "ditto": {
+      "moves": [
+        "curated_transform",
+        "curated_copy_strike"
+      ],
+      "signature": "curated_mirror_transform",
+      "partner_skill": "curated_transform",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/ditto/",
+        "game": "scarlet-violet",
+        "methods": {
+          "curated_transform": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        }
+      }
+    },
+    "eevee": {
+      "moves": [
+        "canon_quick_attack",
+        "canon_bite"
+      ],
+      "signature": "canon_hyper_voice",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/eevee/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_quick_attack": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 10
+          },
+          "canon_bite": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 25
+          },
+          "canon_hyper_voice": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_helping_hand": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        }
+      }
+    },
+    "vaporeon": {
+      "moves": [
+        "canon_water_pulse",
+        "canon_aqua_ring"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/vaporeon/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_water_pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 25
+          },
+          "canon_aqua_ring": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 35
+          },
+          "canon_hydro_pump": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 50
+          },
+          "canon_helping_hand": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        }
+      }
+    },
+    "jolteon": {
+      "moves": [
+        "canon_quick_attack",
+        "canon_thunderbolt"
+      ],
+      "signature": "canon_thunder",
+      "partner_skill": "canon_pin_missile",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/jolteon/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_quick_attack": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 10
+          },
+          "canon_thunderbolt": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_thunder": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 50
+          },
+          "canon_pin_missile": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 35
+          }
+        }
+      }
+    },
+    "flareon": {
+      "moves": [
+        "canon_fire_fang",
+        "canon_flamethrower"
+      ],
+      "signature": "canon_flare_blitz",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/flareon/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_fire_fang": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "canon_flamethrower": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_flare_blitz": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 50
+          },
+          "canon_helping_hand": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        }
+      }
+    },
+    "porygon": {
+      "moves": [
+        "canon_psybeam",
+        "canon_recover"
+      ],
+      "signature": "curated_tri_attack_ultimate",
+      "partner_skill": "canon_reflect",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/porygon/",
+        "game": "yellow",
+        "methods": {
+          "canon_psybeam": {
+            "game": "yellow",
+            "method": "level-up",
+            "level": 23
+          },
+          "canon_recover": {
+            "game": "yellow",
+            "method": "level-up",
+            "level": 28
+          },
+          "canon_reflect": {
+            "game": "yellow",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "omanyte": {
+      "moves": [
+        "canon_water_gun",
+        "canon_withdraw"
+      ],
+      "signature": "canon_rock_slide",
+      "partner_skill": "canon_reflect",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/omanyte/",
+        "game": "lets-go-pikachu-lets-go-eevee",
+        "methods": {
+          "canon_water_gun": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 15
+          },
+          "canon_withdraw": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 4
+          },
+          "canon_rock_slide": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "level-up",
+            "level": 37
+          },
+          "canon_reflect": {
+            "game": "lets-go-pikachu-lets-go-eevee",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "omastar": {
+      "moves": [
+        "canon_water_pulse",
+        "canon_withdraw"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_rock_blast",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/omastar/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_water_pulse": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_withdraw": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_hydro_pump": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 70
+          },
+          "canon_rock_blast": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 49
+          }
+        }
+      }
+    },
+    "kabuto": {
+      "moves": [
+        "canon_scratch",
+        "canon_harden"
+      ],
+      "signature": "canon_rock_slide",
+      "partner_skill": "canon_rapid_spin",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/kabuto/",
+        "game": "brilliant-diamond-shining-pearl",
+        "methods": {
+          "canon_scratch": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 5
+          },
+          "canon_harden": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_rock_slide": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_rapid_spin": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "egg",
+            "level": 0
+          }
+        }
+      }
+    },
+    "kabutops": {
+      "moves": [
+        "canon_razor_shell",
+        "canon_swords_dance"
+      ],
+      "signature": "canon_stone_edge",
+      "partner_skill": "canon_aqua_jet",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/kabutops/",
+        "game": "sword-shield",
+        "methods": {
+          "canon_razor_shell": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_swords_dance": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_stone_edge": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 70
+          },
+          "canon_aqua_jet": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 15
+          }
+        }
+      }
+    },
+    "aerodactyl": {
+      "moves": [
+        "canon_bite",
+        "canon_agility"
+      ],
+      "signature": "canon_hurricane",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/aerodactyl/",
+        "game": "sword-shield",
+        "methods": {
+          "canon_bite": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_agility": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 50
+          },
+          "canon_hurricane": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_tailwind": {
+            "game": "sword-shield",
+            "method": "egg",
+            "level": 0
+          }
+        }
+      }
+    },
+    "snorlax": {
+      "moves": [
+        "canon_body_slam",
+        "canon_defense_curl"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/snorlax/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_body_slam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 28
+          },
+          "canon_defense_curl": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_earthquake": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_helping_hand": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "articuno": {
+      "moves": [
+        "canon_icy_wind",
+        "canon_ice_shard"
+      ],
+      "signature": "canon_ice_beam",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/articuno/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_icy_wind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_ice_shard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          },
+          "canon_ice_beam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 45
+          },
+          "canon_tailwind": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          }
+        }
+      }
+    },
+    "zapdos": {
+      "moves": [
+        "canon_thunderbolt",
+        "canon_agility"
+      ],
+      "signature": "canon_thunder",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/zapdos/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_thunderbolt": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_agility": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_thunder": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 55
+          },
+          "canon_tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "moltres": {
+      "moves": [
+        "canon_flamethrower",
+        "canon_fire_spin"
+      ],
+      "signature": "canon_heat_wave",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/moltres/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_flamethrower": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_fire_spin": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_heat_wave": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 45
+          },
+          "canon_tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "dratini": {
+      "moves": [
+        "canon_dragon_breath",
+        "canon_agility"
+      ],
+      "signature": "canon_twister",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/dratini/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_dragon_breath": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "canon_agility": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_twister": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 5
+          },
+          "canon_light_screen": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "dragonair": {
+      "moves": [
+        "canon_dragon_breath",
+        "canon_agility"
+      ],
+      "signature": "canon_twister",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/dragonair/",
+        "game": "mixed-versions",
+        "methods": {
+          "canon_dragon_breath": {
+            "game": "crystal",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_agility": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_twister": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "canon_light_screen": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "dragonite": {
+      "moves": [
+        "canon_dragon_claw",
+        "canon_agility"
+      ],
+      "signature": "canon_hurricane",
+      "partner_skill": "canon_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/dragonite/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_dragon_claw": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_agility": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "canon_hurricane": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 0
+          },
+          "canon_tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "mewtwo": {
+      "moves": [
+        "canon_psyshock",
+        "canon_calm_mind"
+      ],
+      "signature": "canon_future_sight",
+      "partner_skill": "canon_light_screen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/mewtwo/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_psyshock": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_calm_mind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_future_sight": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 88
+          },
+          "canon_light_screen": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    },
+    "mew": {
+      "moves": [
+        "canon_psychic",
+        "canon_life_dew"
+      ],
+      "signature": "canon_future_sight",
+      "partner_skill": "canon_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/mew/",
+        "game": "scarlet-violet",
+        "methods": {
+          "canon_psychic": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 100
+          },
+          "canon_life_dew": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          },
+          "canon_future_sight": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "canon_helping_hand": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        }
+      }
+    }
+  }
+}

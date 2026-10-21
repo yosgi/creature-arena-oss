@@ -11,18 +11,21 @@ func _initialize() -> void:
 			assert(String(hand[i]["kind"]) == ["swap", "shield", "partner", "evolve"][i])
 		assert(float(sim.get_side_state(side)["draw_progress"]) == 0.0)
 		for uid in sim.teams[side]:
-			assert(not sim.rules.find_signature_card(side, String(uid)).is_empty())
+			var unit = sim.units[String(uid)]
+			assert(sim.rules.find_signature_card(side, String(uid)).is_empty() != unit.is_final_stage())
 	var shield_id := "player_shield"
 	var before := sim.get_hand("player").size()
 	assert(sim.play_card("player", shield_id, {}))
 	assert(sim.get_hand("player").size() == before)
 	assert(not sim.rules.find_card("player", shield_id).is_empty())
 	var active = sim.get_active_unit("player")
+	active.signature_charge = 1.0
+	assert(sim.rules.find_signature_card("player", active.id).is_empty())
+	sim.evolve_unit(active)
 	var sig_id: String = String(sim.rules.find_signature_card("player", active.id)["card_id"])
-	assert(not sim.can_play_card("player", sig_id, {"point": Vector2(240, 288)})["ok"])
+	assert(not sig_id.is_empty())
 	for i in 40:
 		sim.step()
-	active.signature_charge = 1.0
 	assert(sim.play_card("player", sig_id, {"point": Vector2(240, 288)}))
 	assert(not sim.rules.find_signature_card("player", active.id).is_empty())
 	assert(active.signature_charge == 0.0)

@@ -87,7 +87,7 @@ func _test_progress_mode(locale: String) -> void:
 	_check_layout(picker, "[%s] team picker" % locale)
 
 	var touch = TouchList.of(picker.scroll)
-	_check(touch != null and touch.item_count() == picker.entries.size() * 2, "[%s] list registers selection and detail buttons for every family" % locale)
+	_check(touch != null and touch.item_count() == picker.entries.size(), "[%s] list registers one tile per family" % locale)
 	touch.clock_msec = func() -> int: return now_ms
 	var sounds: Array = []
 	picker.ui_sound.connect(func(id: String) -> void: sounds.append(id))
@@ -124,6 +124,29 @@ func _test_progress_mode(locale: String) -> void:
 		vc = vulpix.get_global_rect().get_center()
 	_tap(vc, "touch")
 	_check(picker.selected[0] == "vulpix" and sounds == ["ui_click"], "[%s] one touch tap selects Vulpix once (%s)" % [locale, sounds])
+	await _settle(touch, sounds)
+	_press(vc, true, "touch")
+	now_ms += TouchList.LONG_PRESS_MS + 1
+	touch.poll_long_press()
+	_press(vc, false, "touch")
+	_check(picker.detail != null and picker.selected[0] == "vulpix", "[%s] holding a tile opens details without changing team" % locale)
+	picker._close_detail()
+	# Reorder the three active Pokémon by dragging the portrait from slot one to slot three.
+	picker.slot_clock_msec = func() -> int: return now_ms
+	var slot_from: Vector2 = picker.slot_buttons[0].get_global_rect().get_center()
+	var slot_to: Vector2 = picker.slot_buttons[2].get_global_rect().get_center()
+	var first: String = picker.selected[0]
+	var third: String = picker.selected[2]
+	_drag(slot_from, slot_to, "touch")
+	_check(picker.selected[0] == third and picker.selected[2] == first and picker.slot_index == 2, "[%s] dragging swaps team slots" % locale)
+	_drag(slot_to, slot_from, "touch")
+	_check(picker.selected[0] == first and picker.selected[2] == third, "[%s] dragging back restores order" % locale)
+	_press(slot_from, true, "touch")
+	now_ms += picker.SLOT_LONG_PRESS_MS + 1
+	picker._poll_slot_long_press()
+	_press(slot_from, false, "touch")
+	_check(picker.detail != null and picker.selected[0] == first, "[%s] holding a team slot opens details without swapping" % locale)
+	picker._close_detail()
 	# 横向划过两张卡：不选中
 	await _settle(touch, sounds)
 	var row := _row_pair(picker)

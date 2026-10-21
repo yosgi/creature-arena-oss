@@ -608,7 +608,21 @@
     "move.canon_zap_cannon.desc": "Ultimate: strikes along a line. Long wind-up. Hits inflict Paralysis.",
     "move.canon_zen_headbutt": "Zen Headbutt",
     "move.canon_zen_headbutt.canon": "Focuses willpower into the head and attacks; may make the target flinch.",
-    "move.canon_zen_headbutt.desc": "Close-range strike."
+    "move.canon_zen_headbutt.desc": "Close-range strike.",
+    "move.curated_splash": "Splash",
+    "move.curated_splash.desc": "Has no effect.",
+    "move.curated_flail": "Flail",
+    "move.curated_flail.desc": "A short surge of movement and attack.",
+    "move.curated_soft_boiled": "Soft-Boiled",
+    "move.curated_soft_boiled.desc": "Heals and shields nearby allies.",
+    "move.curated_transform": "Transform",
+    "move.curated_transform.desc": "Adapts with a short attack boost.",
+    "move.curated_copy_strike": "Copy Strike",
+    "move.curated_copy_strike.desc": "A game-specific strike for Ditto.",
+    "move.curated_mirror_transform": "Mirror Transform",
+    "move.curated_mirror_transform.desc": "Creates temporary copies.",
+    "move.curated_tri_attack_ultimate": "Tri Attack",
+    "move.curated_tri_attack_ultimate.desc": "Fires a large three-element beam."
   },
   "zh_CN": {
     "move.canon_acid": "溶解液",
@@ -1219,6 +1233,20 @@
     "move.canon_zap_cannon.desc": "绝招：沿直线攻击。预警时间较长。命中附加「麻痹」。",
     "move.canon_zen_headbutt": "意念头锤",
     "move.canon_zen_headbutt.canon": "将思念的力量集中在前额进行攻击，有时会使对手畏缩。",
-    "move.canon_zen_headbutt.desc": "近身攻击。"
+    "move.canon_zen_headbutt.desc": "近身攻击。",
+    "move.curated_splash": "跃起",
+    "move.curated_splash.desc": "没有战斗效果。",
+    "move.curated_flail": "抓狂",
+    "move.curated_flail.desc": "短时间提高移动与攻击能力。",
+    "move.curated_soft_boiled": "生蛋",
+    "move.curated_soft_boiled.desc": "治疗并保护附近队友。",
+    "move.curated_transform": "变身",
+    "move.curated_transform.desc": "以短暂攻击增益模拟变身。",
+    "move.curated_copy_strike": "复制打击",
+    "move.curated_copy_strike.desc": "本作给百变怪设计的打击。",
+    "move.curated_mirror_transform": "镜像变身",
+    "move.curated_mirror_transform.desc": "制造短暂的分身。",
+    "move.curated_tri_attack_ultimate": "三重攻击",
+    "move.curated_tri_attack_ultimate.desc": "发射强力三属性光束。"
   }
 }

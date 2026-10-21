@@ -1386,7 +1386,7 @@ func _test_snapshot_v3() -> void:
 # ---------------------------------------------------------------- 整场：玩家 bot、重放、平衡
 
 # 测试用玩家 bot（只用手牌，使用全部新牌）：被预警覆盖 → 护盾；低血 → 换人；进化；交战 → 伙伴；
-# 绝招：未满级手动、满级时多目标才手动（否则交给自动）；低血受压 → 护盾。
+# 绝招：仅最终形态解锁，有命中目标时手动释放；低血受压 → 护盾。
 func _player_bot(sim) -> void:
 	var side := "player"
 	var u = sim.get_active_unit(side)
@@ -1416,8 +1416,6 @@ func _player_bot(sim) -> void:
 			continue
 		var aim: Dictionary = sim.best_signature_aim(u, String(c["move_id"]))
 		if aim.is_empty() or int(aim["hits"]) <= 0:
-			continue
-		if u.is_final_stage() and int(aim["hits"]) < 2:
 			continue
 		if _bot_play_card(sim, c, {"point": aim["point"]}):
 			return

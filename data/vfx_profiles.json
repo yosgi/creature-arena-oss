@@ -101,6 +101,9 @@
     "defense_down": "debuff"
   },
   "profiles": {
+    "splash": {"type": "water","note": "鲤鱼王跃起，只有水花，没有攻击效果","cast": [{"p": "ring","at": "caster_feet","r0": 6,"r1": 30,"w": 3,"squash": 0.45,"color": "#8bdcff","life": 0.35,"key": true},{"p": "debris","at": "caster_feet","n": 4,"style": "drops","color": "#8bdcff"}],"travel": {"shape": "none","trail": "none","size": 1.0},"impact": [],"low": {"cast": [{"p": "ring","at": "caster_feet","r0": 6,"r1": 30,"w": 3,"squash": 0.45,"color": "#8bdcff","life": 0.35,"key": true}]}},
+    "transform": {"type": "normal","note": "百变怪变身，紫色内聚与镜像光圈","cast": [{"p": "converge","at": "caster","n": 9,"r0": 50,"color": "#c6a4f8","life": 0.5,"key": true},{"p": "ring","at": "caster","r0": 8,"r1": 40,"w": 3,"color": "#e5c6ff","life": 0.45}],"travel": {"shape": "none","trail": "none","size": 1.0},"impact": [{"p": "flash","at": "caster","r": 25,"color": "#dfb4ff","key": true}],"low": {"cast": [{"p": "ring","at": "caster","r0": 8,"r1": 40,"w": 3,"color": "#e5c6ff","life": 0.45,"key": true}],"impact": [{"p": "flash","at": "caster","r": 25,"color": "#dfb4ff","key": true}]}},
+    "copy_strike": {"type": "normal","note": "百变怪复制打击，紫色星芒","cast": [{"p": "speedlines","at": "caster","n": 3,"len": 28,"color": "#d5b3f6","life": 0.23,"key": true}],"travel": {"shape": "none","trail": "none","size": 1.0},"impact": [{"p": "starburst","at": "target","n": 5,"r": 26,"color": "#d5b3f6","key": true}],"low": {"cast": [{"p": "speedlines","at": "caster","n": 3,"len": 28,"color": "#d5b3f6","life": 0.23,"key": true}],"impact": [{"p": "starburst","at": "target","n": 5,"r": 26,"color": "#d5b3f6","key": true}]}},
     "normal_projectile": {
       "type": "normal",
       "note": "normal 默认弹道",

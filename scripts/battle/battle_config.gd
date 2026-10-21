@@ -11,6 +11,8 @@ const DEFAULT_PATH := "res://data/battle_config.json"
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const CANON_PATH := "res://data/moves_canon.json"
 const ULTIMATE_PATH := "res://data/ultimate_profiles.json"
+const CURATED_MOVES_PATH := "res://data/curated_moves.json"
+const CURATED_LOADOUTS_PATH := "res://data/curated_loadouts_151.json"
 # 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
 const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
 # canon 招式缺省字段（只补缺，不覆盖内容方给出的值）。
@@ -74,6 +76,20 @@ static func load_default() -> RefCounted:
 	for msg in IdentityData.issues():
 		issues.append("identity data: " + msg)
 	issues.append_array(apply_identity(merged, IdentityData.bundle(), notes))
+	# 个性层之后按形态落实审核配招；同招的形态专属数值微调仍保留。
+	var curated_moves: Variant = JSON.parse_string(FileAccess.get_file_as_string(CURATED_MOVES_PATH))
+	if curated_moves is Dictionary and (curated_moves as Dictionary).get("moves") is Dictionary:
+		for mid in (curated_moves as Dictionary)["moves"]:
+			var normalized := normalize_canon_move(String(mid), (curated_moves as Dictionary)["moves"][mid], issues)
+			if not normalized.is_empty():
+				merged["moves"][mid] = normalized
+	else:
+		issues.append("curated_moves.json missing or invalid")
+	var curated: Variant = JSON.parse_string(FileAccess.get_file_as_string(CURATED_LOADOUTS_PATH))
+	if curated is Dictionary and (curated as Dictionary).get("forms") is Dictionary:
+		issues.append_array(apply_curated_loadouts(merged, roster_data as Dictionary, (curated as Dictionary)["forms"]))
+	else:
+		issues.append("curated_loadouts_151.json missing or invalid")
 	# 大招机制作为最后一层配置附加；未知 id 忽略，避免内容包缺失时阻断战斗。
 	var ultimate_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ULTIMATE_PATH))
 	if ultimate_data is Dictionary:
@@ -143,6 +159,38 @@ static func merge_sources(base: Dictionary, roster: Dictionary, canon: Variant) 
 				apply_learnset(creatures[fid], (ls as Dictionary)[fam], moves, fid, issues)
 		elif ls != null:
 			issues.append("moves_canon.learnsets is not a Dictionary")
+	return issues
+
+
+static func apply_curated_loadouts(base: Dictionary, roster: Dictionary, forms: Dictionary) -> Array[String]:
+	var issues: Array[String] = []
+	var families := {}
+	for form in roster.get("forms", []):
+		if not form is Dictionary:
+			continue
+		var form_id := String(form.get("id", ""))
+		var family_id := String(form.get("family_id", ""))
+		var stage := int(form.get("stage", 0))
+		if not forms.get(form_id) is Dictionary or not base["creatures"].has(family_id) or stage < 1:
+			issues.append("curated loadout missing: %s" % form_id)
+			continue
+		if not families.has(family_id):
+			families[family_id] = {}
+		var loadout: Dictionary = (forms[form_id] as Dictionary).duplicate(true)
+		# 已有的形态专属数值微调仍适用于同一招；仅更正被错误继承的招式槽。
+		if loadout.get("moves") is Array:
+			var selected: Array = loadout["moves"]
+			for i in selected.size():
+				var tuned := "%s@%s" % [String(selected[i]), form_id]
+				if base["moves"].has(tuned):
+					selected[i] = tuned
+		for field in ["signature", "partner_skill"]:
+			var tuned := "%s@%s" % [String(loadout.get(field, "")), form_id]
+			if base["moves"].has(tuned):
+				loadout[field] = tuned
+		families[family_id][str(stage)] = loadout
+	for family_id in families:
+		apply_learnset(base["creatures"][family_id], families[family_id], base["moves"], String(family_id), issues)
 	return issues
 
 

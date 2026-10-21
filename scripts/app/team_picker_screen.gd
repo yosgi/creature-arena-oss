@@ -3,9 +3,9 @@ extends Control
 # 三人编队：列出前 100 图鉴中 44 条进化线的阶段 1 形态；只有已解锁进化线可选，未解锁的显示锁定与解锁方式（v5：孵蛋获得）。
 # - setup(icons_or_sprites, team, progress = null)：progress 为 progress_service.gd 时按存档解锁状态限制；
 #   为 null 时是旧版选队预览（全部可选，兼容尚未接入单人中心的 app_main）。
-# - 先点队伍位置，再点宝可梦；已在队中的会与当前位置交换。确认后发 team_confirmed(team)（由单人中心写入存档）。
+# - 轻点队伍位置再点宝可梦；拖动队伍位置换位；长按队伍或列表头像查看详情。确认后发 team_confirmed(team)。
 # 头像按需加载（form_icons.gd），只取每个形态第一帧。
-# 列表手势：scripts/ui_kit/touch_list.gd（从条目中部起滑滚动列表，短点才选择；点未解锁条目播放拒绝音效）。
+# 列表手势：scripts/ui_kit/touch_list.gd（滑动滚动，短点选择，长按看详情；点未解锁条目播放拒绝音效）。
 # v7：每个条目右侧与队伍位置右上角显示五定位徽章（外形 + 颜色，见 role_badge.gd）；未遇见过的进化线不显示定位。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -34,7 +34,6 @@ var hint_label: Label
 var status_label: Label
 var slot_buttons: Array[Button] = []
 var entry_buttons: Dictionary = {}       # family id -> Button
-var detail_buttons: Dictionary = {}      # family id -> Button
 var save_button: Button
 var back_button: Button
 var scroll: ScrollContainer
@@ -44,6 +43,19 @@ var slot_badges: Array = []              # 队伍位置上的定位徽章
 var detail: Control = null
 var detail_form := ""
 var detail_scroll: ScrollContainer = null
+var slots_row: HBoxContainer
+var slot_clock_msec: Callable = Callable()
+var _slot_kind := ""
+var _slot_touch_index := -1
+var _slot_start := -1
+var _slot_press_pos := Vector2.ZERO
+var _slot_press_ms := 0
+var _slot_dragging := false
+var _slot_long_done := false
+var _slot_ghost: Label
+var _slot_last_release := {"kind": "", "ms": -100000, "pos": Vector2.ZERO}
+const SLOT_LONG_PRESS_MS := 480
+const SLOT_DRAG_SLOP := 16.0
 
 
 # p_icons：form_icons.gd（推荐）；传入其他对象（如旧调用方的 SpriteLibrary）时自建 form_icons
@@ -93,10 +105,12 @@ func _ready() -> void:
 	col.add_child(title_label)
 	hint_label = UiStyle.make_label("", 24, UiStyle.MUTED)
 	col.add_child(hint_label)
-	var slots := UiStyle.make_hbox(8)
-	col.add_child(slots)
+	slots_row = UiStyle.make_hbox(20)
+	slots_row.mouse_filter = Control.MOUSE_FILTER_STOP
+	slots_row.gui_input.connect(_on_slots_input)
+	col.add_child(slots_row)
 	for i in 3:
-		var slot := UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 24, 128)
+		var slot := UiStyle.make_pokemon_tile("", 24, 148)
 		slot.name = "Slot%d" % i
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slot.custom_minimum_size.x = 100
@@ -105,8 +119,10 @@ func _ready() -> void:
 		slot.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		slot.add_theme_constant_override("icon_max_width", 56)
 		slot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		TouchList.enable_keyboard_focus(slot)
 		slot.pressed.connect(_choose_slot.bind(i))
-		slots.add_child(slot)
+		slots_row.add_child(slot)
 		slot_buttons.append(slot)
 		slot_badges.append(_attach_badge(slot, "", true))
 	scroll = ScrollContainer.new()
@@ -119,20 +135,19 @@ func _ready() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 20)
 	scroll.add_child(grid)
 	for form in entries:
 		var f: Dictionary = form
 		var id: String = str(f["family_id"])
-		var item := UiStyle.make_hbox(6)
-		item.custom_minimum_size.x = 300
-		grid.add_child(item)
-		var button := UiStyle.make_button("", UiStyle.LINK_ACCENT, 24, 104)
+		var button := UiStyle.make_pokemon_tile("", 24, 132)
 		button.name = "Pick_" + id
+		button.custom_minimum_size.x = 315
+		grid.add_child(button)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width", 52)
+		button.add_theme_constant_override("icon_max_width", 70)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.clip_text = true
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -148,19 +163,9 @@ func _ready() -> void:
 				sb.content_margin_right = BADGE_R * 2.0 + 26.0
 				button.add_theme_stylebox_override(st, sb)
 		entry_badges[id] = _attach_badge(button, str(content.family_role(id)), false)
-		item.add_child(button)
-		touch.add_item(button)
+		touch.add_item(button, Callable(), _open_detail.bind(id))
 		TouchList.enable_keyboard_focus(button)
 		entry_buttons[id] = button
-		if progress != null:
-			var info := UiStyle.make_button("", UiStyle.LINK_ACCENT, 20, 104)
-			info.name = "Info_" + id
-			info.custom_minimum_size.x = 96
-			info.pressed.connect(_open_detail.bind(id))
-			item.add_child(info)
-			touch.add_item(info)
-			TouchList.enable_keyboard_focus(info, UiStyle.LINK_ACCENT)
-			detail_buttons[id] = info
 	status_label = UiStyle.make_label("", 24, UiStyle.RED)
 	status_label.name = "Status"
 	col.add_child(status_label)
@@ -219,6 +224,124 @@ func _role_visible(family_id: String) -> bool:
 func _process(_delta: float) -> void:
 	if icons != null and icons.pending() > 0:
 		icons.pump()
+	_poll_slot_long_press()
+
+
+func _slot_now() -> int:
+	return int(slot_clock_msec.call()) if slot_clock_msec.is_valid() else Time.get_ticks_msec()
+
+
+func _slot_at(pos: Vector2) -> int:
+	for i in slot_buttons.size():
+		if slot_buttons[i].get_global_rect().has_point(pos):
+			return i
+	return -1
+
+
+func _on_slots_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var e := event as InputEventScreenTouch
+		slots_row.accept_event()
+		if e.pressed:
+			_slot_down("touch", e.index, slots_row.get_global_transform() * e.position)
+		elif e.canceled:
+			_slot_end("touch", e.index, Vector2.INF, true)
+		else:
+			_slot_end("touch", e.index, slots_row.get_global_transform() * e.position)
+	elif event is InputEventScreenDrag:
+		var e := event as InputEventScreenDrag
+		slots_row.accept_event()
+		_slot_move("touch", e.index, slots_row.get_global_transform() * e.position)
+	elif event is InputEventMouseButton:
+		var e := event as InputEventMouseButton
+		if e.button_index != MOUSE_BUTTON_LEFT:
+			return
+		slots_row.accept_event()
+		if e.pressed:
+			_slot_down("mouse", 0, slots_row.get_global_transform() * e.position)
+		else:
+			_slot_end("mouse", 0, slots_row.get_global_transform() * e.position)
+	elif event is InputEventMouseMotion and _slot_kind == "mouse":
+		var e := event as InputEventMouseMotion
+		slots_row.accept_event()
+		_slot_move("mouse", 0, slots_row.get_global_transform() * e.position)
+
+
+func _slot_down(kind: String, index: int, pos: Vector2) -> void:
+	if _slot_kind != "":
+		return
+	if str(_slot_last_release["kind"]) != kind and _slot_now() - int(_slot_last_release["ms"]) < 700 \
+			and pos.distance_to(_slot_last_release["pos"]) < 48.0:
+		return
+	var found := _slot_at(pos)
+	if found < 0:
+		return
+	_slot_kind = kind
+	_slot_touch_index = index
+	_slot_start = found
+	_slot_press_pos = pos
+	_slot_press_ms = _slot_now()
+	_slot_dragging = false
+	_slot_long_done = false
+
+
+func _slot_move(kind: String, index: int, pos: Vector2) -> void:
+	if kind != _slot_kind or index != _slot_touch_index:
+		return
+	if not _slot_dragging and pos.distance_to(_slot_press_pos) >= SLOT_DRAG_SLOP:
+		_slot_dragging = true
+		_slot_long_done = false
+		_slot_ghost = UiStyle.make_label(_name(selected[_slot_start]), 24, UiStyle.WHITE)
+		_slot_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_slot_ghost.z_index = 20
+		add_child(_slot_ghost)
+	if _slot_dragging and _slot_ghost != null:
+		_slot_ghost.position = get_global_transform().affine_inverse() * pos + Vector2(12, -38)
+		for i in slot_buttons.size():
+			slot_buttons[i].self_modulate = Color(1, 0.85, 0.5) if i == _slot_at(pos) else Color.WHITE
+
+
+func _slot_end(kind: String, index: int, pos: Vector2, canceled: bool = false) -> void:
+	if kind != _slot_kind or index != _slot_touch_index:
+		return
+	_slot_last_release = {"kind": kind, "ms": _slot_now(), "pos": pos}
+	if not canceled:
+		if _slot_dragging:
+			var target := _slot_at(pos)
+			if target >= 0 and target != _slot_start:
+				_swap_slots(_slot_start, target)
+		elif not _slot_long_done and _slot_at(pos) == _slot_start:
+			if _slot_now() - _slot_press_ms >= SLOT_LONG_PRESS_MS:
+				_open_detail(selected[_slot_start])
+			else:
+				_choose_slot(_slot_start)
+	if _slot_ghost != null:
+		_slot_ghost.queue_free()
+		_slot_ghost = null
+	for slot in slot_buttons:
+		slot.self_modulate = Color.WHITE
+	_slot_kind = ""
+	_slot_start = -1
+	_slot_dragging = false
+
+
+func _poll_slot_long_press() -> void:
+	if _slot_kind != "" and not _slot_dragging and not _slot_long_done and _slot_now() - _slot_press_ms >= SLOT_LONG_PRESS_MS:
+		_slot_long_done = true
+		var id: String = selected[_slot_start]
+		_slot_last_release = {"kind": _slot_kind, "ms": _slot_now(), "pos": _slot_press_pos}
+		_slot_kind = ""
+		_slot_start = -1
+		_open_detail(id)
+
+
+func _swap_slots(from_index: int, to_index: int) -> void:
+	var held: String = selected[from_index]
+	selected[from_index] = selected[to_index]
+	selected[to_index] = held
+	slot_index = to_index
+	ui_sound.emit("ui_click")
+	refresh_texts()
 
 
 # 返回 / Esc
@@ -357,8 +480,6 @@ func refresh_texts() -> void:
 			button.text = Loc.t("pokedex.team.entry_locked", {"dex": dex, "name": shown})
 			button.modulate = Color(1, 1, 1, 0.75)
 		_keep_badge_colors(entry_badges[id], button.modulate)
-		if detail_buttons.has(id):
-			(detail_buttons[id] as Button).text = Loc.t("progress.team.info")
 	save_button.text = Loc.t("progress.team.save")
 	back_button.text = Loc.t("progress.back")
 

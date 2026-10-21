@@ -77,6 +77,23 @@ static func make_button(text: String, accent: Color, font_size: int = 36, height
 	return b
 
 
+# Pokémon portraits remain accessible Buttons, but look like spaced gallery items.
+static func make_pokemon_tile(text: String, font_size: int, height: float) -> Button:
+	var b := make_button(text, PLAYER_ACCENT, font_size, height)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(BAND, 0.28 if state == "normal" else 0.42)
+		if state == "disabled":
+			sb.bg_color.a = 0.13
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 10
+		sb.content_margin_bottom = 10
+		b.add_theme_stylebox_override(state, sb)
+	return b
+
+
 static func make_panel() -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := _box(PANEL, PANEL_EDGE, Color(0, 0, 0, 0), 2)

@@ -181,9 +181,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.24))
 				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale)
 				if amt > 0 and pattern == "storm":
-					if pulse_index == 2:
+					# 风暴可由水、风或冰构成；只有冰属性能够冻结。
+					if pulse_index == 2 and String(sim.config.move(String(e["move_id"])).get("type", "")) == "ice":
 						sim.apply_status(target, "freeze", 0.45, caster.id, String(e["move_id"]))
-					elif pulse_index < 2:
+					elif pulse_index <= 2:
 						sim.apply_status(target, "slow", 1.2, caster.id, String(e["move_id"]))
 		for barrel in sim.barrels.duplicate():
 			if String(barrel.get("state", "")) == "landed" and barrel["position"].distance_to(center) <= radius + sim.barrel_radius():

@@ -1222,7 +1222,7 @@ func evolve_unit(u) -> void:
 	u.hp = clampi(u.max_hp - lost, 1, u.max_hp)
 	if u.is_on_field():
 		u.position = arena.clamp_to_bounds(u.position, u.radius)
-	rules.update_signature_card(u.side, u.id, u.signature_move_id)
+	rules.unlock_signature_card(self, u)
 	var entry: Dictionary = BattleUnit.stage_entry(creature, u.evolution_stage)
 	_emit("evolved", {
 		"side": u.side,

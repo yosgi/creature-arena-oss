@@ -26,9 +26,9 @@ const RoleBadge := preload("res://scripts/view/role_badge.gd")
 signal back_requested()
 signal ui_sound(ui_id: String)
 
-const COLUMNS := 4
-const CELL_SIZE := Vector2(156, 214)
-const ICON_SIZE := 88.0
+const COLUMNS := 3
+const CELL_SIZE := Vector2(196, 226)
+const ICON_SIZE := 104.0
 const SILHOUETTE := Color(0.05, 0.07, 0.1, 1.0)
 const CONTROL_HEIGHT := 72.0
 const FILTER_FONT := 24
@@ -135,8 +135,8 @@ func _ready() -> void:
 	scroll.add_child(center)
 	var grid := GridContainer.new()
 	grid.columns = COLUMNS
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 22)
 	center.add_child(grid)
 	touch = TouchList.attach(scroll)
 	for f in progress.content.forms:
@@ -329,15 +329,15 @@ func _refresh_filter_texts() -> void:
 # ---------------------------------------------------------------- 列表
 
 func _make_cell(fid: String) -> Control:
-	var b := UiStyle.make_button("", UiStyle.DIM, 22, CELL_SIZE.y)
+	var b := UiStyle.make_pokemon_tile("", 22, CELL_SIZE.y)
 	b.name = "Dex_" + fid
 	b.custom_minimum_size = CELL_SIZE
 	b.clip_contents = true
 	b.pressed.connect(open_detail.bind(fid))
 	var v := UiStyle.make_vbox(2)
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_top = 10
-	v.offset_bottom = -6
+	v.offset_top = 14
+	v.offset_bottom = -10
 	b.add_child(v)
 	var icon := TextureRect.new()
 	icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)

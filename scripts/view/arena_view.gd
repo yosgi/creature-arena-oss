@@ -444,7 +444,7 @@ func get_auto_countdown(unit_id: String) -> float:
 		return -1.0
 	if _active_id(str(u.side)) != unit_id or not bool(u.is_on_field()) or str(u.state) == "channeling" or str(u.state) == "entering":
 		return -1.0
-	if v.max_stage <= 1 or v.evolution_stage < v.max_stage:
+	if v.evolution_stage < v.max_stage:
 		return -1.0
 	if v.signature_charge < 0.999 or v.signature_cooldown > 0.0:
 		return -1.0

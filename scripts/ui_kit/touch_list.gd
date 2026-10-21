@@ -25,6 +25,7 @@ extends Node
 #   var touch = TouchList.attach(scroll)          # 幂等：同一个 ScrollContainer 只挂一个
 #   touch.add_item(button)                         # Button：轻点时发 button.pressed（原有 pressed.connect 不用改）
 #   touch.add_item(card_panel, _on_card.bind(id))  # 任意 Control：轻点时调用回调
+#   touch.add_item(button, Callable(), _on_hold.bind(id)) # 可选：长按回调，不触发轻点
 #   touch.enable_keyboard_focus(button)            # 可选：允许 Tab / 方向键聚焦并显示焦点框
 # 没有可点条目、只需要拖动滚动的长页（如图鉴详情）只调用 TouchList.attach(scroll) 即可。
 # 注意：
@@ -52,6 +53,7 @@ const FLING_MAX_SPEED := 800.0     # × unit / 秒
 const FLING_STOP_SPEED := 2.0      # × unit / 秒：低于此速度惯性结束
 const FLING_DECAY := 4.0           # 每秒指数衰减系数
 const PRESSED_TINT := Color(0.82, 0.82, 0.82, 1.0)
+const LONG_PRESS_MS := 480
 
 enum Phase { IDLE, PENDING, SCROLLING, CANCELLED }
 
@@ -60,7 +62,7 @@ var clock_msec: Callable = Callable()
 var slop_override := -1.0
 var phase := Phase.IDLE
 
-var _items: Array = []              # [{control, action: Callable}]
+var _items: Array = []              # [{control, action: Callable, long_action: Callable}]
 var _kind := ""                     # 当前手势来源 "touch" | "mouse"
 var _touch_index := -1
 var _ignored_kind := ""
@@ -125,10 +127,10 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- 条目
 
-func add_item(item: Control, action: Callable = Callable()) -> void:
+func add_item(item: Control, action: Callable = Callable(), long_action: Callable = Callable()) -> void:
 	remove_item(item)
 	_set_ignore_recursive(item)
-	_items.append({"control": item, "action": action})
+	_items.append({"control": item, "action": action, "long_action": long_action})
 
 
 func remove_item(item: Control) -> void:
@@ -291,6 +293,8 @@ func _pointer_down(kind: String, index: int, pos: Vector2) -> void:
 	phase = Phase.PENDING
 	_press_item = null if _caught_fling else _item_at(pos)
 	_tint(_press_item)
+	if _press_item != null and _long_action_for(_press_item).is_valid():
+		set_process(true)
 
 
 func _pointer_move(kind: String, index: int, pos: Vector2) -> void:
@@ -333,7 +337,7 @@ func _pointer_up(kind: String, index: int, pos: Vector2) -> void:
 	var item := _press_item
 	_untint()
 	if was == Phase.PENDING and item != null and not _caught_fling:
-		if (pos - _press_pos).length() < tap_slop() and _item_at(pos) == item:
+		if (pos - _press_pos).length() < tap_slop() and _item_at(pos) == item and not poll_long_press():
 			_activate(item)
 	elif was == Phase.SCROLLING:
 		_samples.append({"ms": _now(), "pos": pos})
@@ -366,11 +370,14 @@ func _reset_gesture() -> void:
 	_press_item = null
 	_caught_fling = false
 	_samples.clear()
+	set_process(is_flinging())
 
 
 func _cancel_tap() -> void:
 	_untint()
 	_press_item = null
+	if not is_flinging():
+		set_process(false)
 
 
 func _item_at(pos: Vector2) -> Control:
@@ -392,6 +399,30 @@ func _action_for(item: Control) -> Callable:
 		if (e as Dictionary)["control"] == item:
 			return (e as Dictionary)["action"]
 	return Callable()
+
+
+func _long_action_for(item: Control) -> Callable:
+	for e in _items:
+		if (e as Dictionary)["control"] == item:
+			return (e as Dictionary)["long_action"]
+	return Callable()
+
+
+# Called every frame while a finger is held; exposed for deterministic gesture tests.
+func poll_long_press() -> bool:
+	if phase != Phase.PENDING or _press_item == null or _caught_fling:
+		return false
+	if _now() - int(_last_press["ms"]) < LONG_PRESS_MS:
+		return false
+	var action := _long_action_for(_press_item)
+	if not action.is_valid():
+		return false
+	var item := _press_item
+	_last_release = {"kind": _kind, "ms": _now(), "pos": _press_pos}
+	_reset_gesture()
+	if is_instance_valid(item):
+		action.call()
+	return true
 
 
 func _activate(item: Control) -> void:
@@ -485,6 +516,7 @@ func _stop_fling(emit: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	poll_long_press()
 	step_inertia(delta)
 
 
