@@ -8,11 +8,39 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/dodrio/",
       "stance": "charger",
-      "identity_key": "",
+      "identity_key": "momentum_run",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.1,
+      "stat_mult": {
+        "hp": 1.2,
+        "attack": 1.05,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.75,
+        "flank_bias": 0.7,
+        "commit_seconds": 2.4,
+        "wait_patience": 3.0,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_pluck",
+        "canon_agility"
+      ],
+      "move_tuning": {
+        "canon_pluck": {
+          "power": 15,
+          "windup": 0.3,
+          "notes": "嘟嘟的啄击是冲锋收尾：前摇 0.34 → 0.3 秒，跑满势能后能及时出手；威力 16 → 15，额外伤害来自 charge_through 按势能层数结算。"
+        }
+      },
+      "vfx": "identity_doduo",
+      "sfx": "identity_doduo",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     },
@@ -21,16 +49,245 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/dodrio/",
       "stance": "charger",
-      "identity_key": "",
+      "identity_key": "tri_stampede",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.15,
+      "stat_mult": {
+        "hp": 1.15,
+        "attack": 0.92,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.8,
+        "flank_bias": 0.75,
+        "commit_seconds": 2.8,
+        "wait_patience": 2.6,
+        "retreat_hp_ratio": 0.32
+      },
+      "moves": [
+        "canon_pluck",
+        "canon_agility"
+      ],
+      "move_tuning": {
+        "canon_pluck": {
+          "power": 15,
+          "windup": 0.28,
+          "notes": "嘟嘟利三连冲：前摇 0.34 → 0.28 秒，冲过敌阵后立即接下一次啄击；威力 16 → 15，连段伤害由 stampede 的势能结算与加速提供。"
+        }
+      },
+      "vfx": "identity_dodrio",
+      "sfx": "identity_doduo",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "momentum_run": {
+      "counters": {
+        "momentum": {
+          "max": 4,
+          "decay_seconds": 2.0,
+          "decay_step": true,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "run_up",
+          "trigger": {
+            "on": "moved",
+            "distance": 100
+          },
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "momentum",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_doduo",
+          "sfx": ""
+        },
+        {
+          "id": "charge_through",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_pluck"
+            ],
+            "require": {
+              "counter": {
+                "id": "momentum",
+                "min": 2
+              }
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "momentum",
+              "per_stack_power": 4
+            },
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 170
+            }
+          ],
+          "decision": "charge_through",
+          "vfx": "identity_doduo",
+          "sfx": "identity_doduo"
+        }
+      ]
+    },
+    "tri_stampede": {
+      "counters": {
+        "momentum": {
+          "max": 5,
+          "decay_seconds": 2.5,
+          "decay_step": true,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "run_up",
+          "trigger": {
+            "on": "moved",
+            "distance": 90
+          },
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "momentum",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_dodrio",
+          "sfx": ""
+        },
+        {
+          "id": "stampede",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_pluck"
+            ],
+            "require": {
+              "counter": {
+                "id": "momentum",
+                "min": 3
+              }
+            }
+          },
+          "icd": 1.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "momentum",
+              "per_stack_power": 4
+            },
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 190
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "stampede",
+          "vfx": "identity_dodrio",
+          "sfx": "identity_doduo"
+        },
+        {
+          "id": "charge_through",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_pluck"
+            ],
+            "require": {
+              "counter": {
+                "id": "momentum",
+                "min": 2
+              }
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "momentum",
+              "per_stack_power": 4
+            },
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 170
+            }
+          ],
+          "decision": "charge_through",
+          "vfx": "identity_dodrio",
+          "sfx": "identity_doduo"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_doduo": {
+      "type": "flying",
+      "note": "嘟嘟个性：奔跑时脚下扬尘 + 冲过目标的直线拖尾（streak 从施放者到身后落点）；命中处双啄痕",
+      "cast": [
+        {"p": "speedlines", "at": "caster", "n": 6, "len": 34, "life": 0.3, "key": true},
+        {"p": "debris", "at": "caster_feet", "n": 4, "style": "dirt"}
+      ],
+      "travel": {"shape": "none", "trail": "dust", "size": 1.0, "beam": [{"p": "streak", "from": "caster", "at": "target", "life": 0.3, "key": true}]},
+      "impact": [
+        {"p": "slash", "at": "target", "n": 2, "len": 28, "w": 4, "life": 0.25, "key": true},
+        {"p": "starburst", "at": "target", "n": 4, "r": 18, "life": 0.25}
+      ],
+      "low": {
+        "cast": [{"p": "speedlines", "at": "caster", "n": 6, "len": 34, "life": 0.3, "key": true}],
+        "impact": [{"p": "slash", "at": "target", "n": 2, "len": 28, "w": 4, "life": 0.25, "key": true}]
+      }
+    },
+    "identity_dodrio": {
+      "type": "flying",
+      "note": "嘟嘟利个性：三道残影（afterimage n 3）连成一线冲过敌阵；命中处三条平行啄痕 + 落点扬尘环",
+      "cast": [
+        {"p": "afterimage", "at": "caster", "n": 3, "life": 0.45, "key": true},
+        {"p": "speedlines", "at": "caster", "n": 8, "len": 40, "life": 0.3}
+      ],
+      "travel": {"shape": "none", "trail": "dust", "size": 1.1, "beam": [{"p": "streak", "from": "caster", "at": "target", "life": 0.35, "key": true}]},
+      "impact": [
+        {"p": "slash", "at": "target", "n": 3, "len": 34, "w": 4, "life": 0.3, "key": true},
+        {"p": "ring", "at": "target_feet", "r0": 10, "r1": 54, "w": 4, "squash": 0.45, "life": 0.4}
+      ],
+      "low": {
+        "cast": [{"p": "afterimage", "at": "caster", "n": 3, "life": 0.45, "key": true}],
+        "impact": [{"p": "slash", "at": "target", "n": 3, "len": 34, "w": 4, "life": 0.3, "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_doduo": {
+      "path": "res://assets/audio/identity/doduo.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

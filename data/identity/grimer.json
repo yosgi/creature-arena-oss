@@ -7,11 +7,35 @@
       "stage": 1,
       "role_source": "project",
       "stance": "zone_holder",
-      "identity_key": "",
+      "identity_key": "sludge_trail",
+      "preferred_range": 60,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.15,
+        "defense": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.7,
+        "chase_seconds": 1.6
+      },
+      "moves": [
+        "canon_poison_jab",
+        "canon_sludge"
+      ],
+      "move_tuning": {
+        "canon_poison_jab": {
+          "power": 15,
+          "notes": "臭泥贴身换血、主要伤害来自脚下的污泥：毒击威力 17 → 15，补偿 ooze_puddle 的持续伤害；保留中毒附加。"
+        }
+      },
+      "vfx": "identity_grimer",
+      "sfx": "identity_grimer",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +43,288 @@
       "stage": 2,
       "role_source": "project",
       "stance": "zone_holder",
-      "identity_key": "",
+      "identity_key": "toxic_mire",
+      "preferred_range": 60,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.1,
+      "stat_mult": {
+        "hp": 0.95,
+        "defense": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.75,
+        "chase_seconds": 1.8
+      },
+      "moves": [
+        "canon_poison_jab",
+        "canon_sludge"
+      ],
+      "move_tuning": {
+        "canon_poison_jab": {
+          "power": 14,
+          "notes": "臭臭泥同样靠毒沼输出：毒击威力 17 → 14；久战后 mire_flood 的大范围毒沼才是主要伤害来源。"
+        }
+      },
+      "vfx": "identity_muk",
+      "sfx": "identity_grimer",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "sludge_trail": {
+      "counters": {
+        "ooze": {
+          "max": 6,
+          "decay_seconds": 4.0,
+          "decay_step": true,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "ooze_spread",
+          "trigger": {
+            "on": "moved",
+            "distance": 80,
+            "require": {
+              "counter": {
+                "id": "ooze",
+                "min": 3
+              }
+            }
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "sludge_pool",
+              "at": "trail",
+              "radius": 72,
+              "duration": 4.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "dot_pct": 0.006
+            },
+            {
+              "do": "counter_add",
+              "id": "ooze",
+              "n": 1
+            }
+          ],
+          "decision": "ooze_spread",
+          "vfx": "identity_grimer",
+          "sfx": "identity_grimer"
+        },
+        {
+          "id": "ooze_puddle",
+          "trigger": {
+            "on": "moved",
+            "distance": 80,
+            "require": {
+              "counter_below": {
+                "id": "ooze",
+                "max": 3
+              }
+            }
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "sludge_puddle",
+              "at": "trail",
+              "radius": 46,
+              "duration": 4.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "dot_pct": 0.005
+            },
+            {
+              "do": "counter_add",
+              "id": "ooze",
+              "n": 1
+            }
+          ],
+          "decision": "ooze_puddle",
+          "vfx": "identity_grimer",
+          "sfx": ""
+        },
+        {
+          "id": "sticky_body",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 50
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.2,
+              "to": "target"
+            }
+          ],
+          "decision": "sticky_body",
+          "vfx": "identity_grimer",
+          "sfx": "identity_grimer"
+        }
+      ]
+    },
+    "toxic_mire": {
+      "counters": {
+        "mire": {
+          "max": 6,
+          "decay_seconds": 3.0,
+          "decay_step": true,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "mire_grow",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "mire",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_muk",
+          "sfx": ""
+        },
+        {
+          "id": "mire_feed",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "mire",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_muk",
+          "sfx": ""
+        },
+        {
+          "id": "mire_aura",
+          "trigger": {
+            "on": "periodic",
+            "interval": 1.5,
+            "require": {
+              "counter_below": {
+                "id": "mire",
+                "max": 5
+              }
+            }
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "mire_aura",
+              "at": "self",
+              "radius": 60,
+              "duration": 1.6,
+              "interval": 0.5,
+              "affects": "enemy",
+              "dot_pct": 0.0025
+            }
+          ],
+          "decision": "mire_aura",
+          "vfx": "identity_muk",
+          "sfx": ""
+        },
+        {
+          "id": "mire_flood",
+          "trigger": {
+            "on": "periodic",
+            "interval": 1.5,
+            "require": {
+              "counter": {
+                "id": "mire",
+                "min": 5
+              }
+            }
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "mire_flood",
+              "at": "self",
+              "radius": 105,
+              "duration": 1.6,
+              "interval": 0.5,
+              "affects": "enemy",
+              "dot_pct": 0.004,
+              "status": "slow",
+              "status_duration": 0.6
+            }
+          ],
+          "decision": "mire_flood",
+          "vfx": "identity_muk",
+          "sfx": "identity_grimer"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_grimer": {
+      "type": "poison",
+      "note": "臭泥个性：身后一滩滩扁平的紫色污泥（ring squash + 泥点）；被黏住的攻击者身上冒泡",
+      "cast": [
+        {"p": "debris", "at": "caster_feet", "n": 5, "style": "drops", "key": true}
+      ],
+      "travel": {"shape": "blob", "trail": "bubbles", "size": 0.9},
+      "impact": [
+        {"p": "ring", "at": "target_feet", "r0": 10, "r1": 46, "w": 6, "squash": 0.35, "life": 0.6, "key": true},
+        {"p": "debris", "at": "target", "n": 5, "style": "bubbles"}
+      ],
+      "low": {
+        "cast": [{"p": "debris", "at": "caster_feet", "n": 5, "style": "drops", "key": true}],
+        "impact": [{"p": "ring", "at": "target_feet", "r0": 10, "r1": 46, "w": 6, "squash": 0.35, "life": 0.6, "key": true}]
+      }
+    },
+    "identity_muk": {
+      "type": "poison",
+      "note": "臭臭泥个性：贴身毒沼是跟随身体的厚圆环，层数够时扩成大圈并加螺旋（越久越大，越难绕过）",
+      "cast": [
+        {"p": "ring", "at": "caster_feet", "r0": 20, "r1": 105, "w": 7, "squash": 0.4, "life": 0.7, "key": true},
+        {"p": "spiral", "at": "caster", "r": 50, "turns": 1.2, "n": 3, "life": 0.6}
+      ],
+      "travel": {"shape": "blob", "trail": "bubbles", "size": 1.1},
+      "impact": [
+        {"p": "debris", "at": "target", "n": 7, "style": "bubbles", "key": true},
+        {"p": "glyph", "at": "target", "g": "skull", "size": 12, "life": 0.5}
+      ],
+      "low": {
+        "cast": [{"p": "ring", "at": "caster_feet", "r0": 20, "r1": 105, "w": 7, "squash": 0.4, "life": 0.7, "key": true}],
+        "impact": [{"p": "debris", "at": "target", "n": 7, "style": "bubbles", "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_grimer": {
+      "path": "res://assets/audio/identity/grimer.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.25,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
