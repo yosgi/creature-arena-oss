@@ -95,7 +95,7 @@
     "pokedex.rarity.rank2": "Uncommon",
     "pokedex.rarity.rank3": "Rare",
     "pokedex.rarity.rank4": "Legendary / special",
-    "pokedex.team.entry_locked": "No. {dex} {name} · Locked (hatch an egg)",
+    "pokedex.team.entry_locked": "No. {dex} {name} · Locked",
     "pokedex.stage.reward_mark": "First clear: +{count} egg mark",
     "pokedex.stage.reward_mark_claimed": "First clear reward claimed (egg mark)"
   },
@@ -195,7 +195,7 @@
     "pokedex.rarity.rank2": "珍稀",
     "pokedex.rarity.rank3": "稀有",
     "pokedex.rarity.rank4": "传说／特殊",
-    "pokedex.team.entry_locked": "#{dex} {name} · 未解锁（孵蛋获得）",
+    "pokedex.team.entry_locked": "#{dex} {name} · 未解锁",
     "pokedex.stage.reward_mark": "首通奖励：孵蛋印记 +{count}",
     "pokedex.stage.reward_mark_claimed": "首通奖励已领取（孵蛋印记）"
   }

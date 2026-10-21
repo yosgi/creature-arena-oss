@@ -9,6 +9,8 @@ from pathlib import Path
 
 source = Path(sys.argv[1]).resolve()
 out = Path(sys.argv[2]).resolve()
+canvas_width = 1080
+canvas_height = 1920
 if not (source / "index.html").is_file():
     raise SystemExit(f"No Godot Web export at {source}")
 if out == source or source in out.parents:
@@ -79,7 +81,24 @@ loader_name = "cloudflare-loader." + hashlib.sha256(loader.encode()).hexdigest()
 html = (out / "index.html").read_text()
 if "<head>" not in html:
     raise SystemExit("Godot HTML head not found")
-html = html.replace("<head>", '<head>\n<base href="/">', 1)
+canvas_tag = '<canvas id="canvas">'
+if canvas_tag not in html:
+    raise SystemExit("Godot canvas tag not found")
+html = html.replace(canvas_tag, f'<canvas id="canvas" width="{canvas_width}" height="{canvas_height}">', 1)
+html = html.replace("<head>", '''<head>
+<base href="/">
+<style>
+/* Render portrait content sharply on high-density phones while keeping the
+   WebGL back buffer below the old adaptive desktop allocation. */
+#canvas {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: min(100vw, calc(100vh * 9 / 16)) !important;
+  height: min(100vh, calc(100vw * 16 / 9)) !important;
+  transform: translate(-50%, -50%);
+}
+</style>''', 1)
 needle = '<script src="index.js"></script>'
 if needle not in html:
     raise SystemExit("Godot loader script tag not found")

@@ -96,6 +96,11 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 		if not bool(checked["ok"]):
 			return _err(400, "invalid_team", "team must be 3 different stage-1 family ids.")
 		host_team = checked["team"]
+	elif coop.get("team", null) != null:
+		var checked: Dictionary = catalog.validate_team(coop["team"]) if catalog != null else {"ok": false}
+		if not bool(checked.get("ok", false)):
+			return _err(400, "invalid_team", "team must be 3 different stage-1 family ids.")
+		host_team = checked["team"]
 	var limit := int(config.get("max_rooms_per_ip_per_minute", 10))
 	if _recent_count(_create_hist, ip, now) >= limit:
 		log.warn("room_create_rate_limited", "", {"ip": ip})
@@ -117,6 +122,8 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 		room.catalog = catalog
 		room.results_store = results_store
 		room.setup_coop(difficulty, host_team)
+	elif not host_team.is_empty():
+		room.seats[Room.HOST_SEAT].roster = host_team.duplicate()
 	var creds: Dictionary = room.open_for_host(now)
 	rooms[room_id] = room
 	var invite_token: String = creds["invite_token"]
@@ -132,7 +139,7 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 	return {"status": 201, "body": body}
 
 
-# team_v：coop_pve 房间必填的 3 个 family_id（原样来自请求正文）；其他模式忽略
+# team_v：coop_pve 必填；PvP 可选，旧客户端不提交时沿用默认队伍。
 func join_room(ip: String, invite_token: String, now: float, team_v: Variant = null) -> Dictionary:
 	# 加入尝试与创建共用同一个每 IP 每分钟上限（各自计数），限制对邀请令牌的穷举
 	var limit := int(config.get("max_rooms_per_ip_per_minute", 10))
@@ -164,6 +171,11 @@ func join_room(ip: String, invite_token: String, now: float, team_v: Variant = n
 			return _err(409, "room_full", "All seats in this room are taken.")
 	var team: Array = []
 	if room.is_coop():
+		var checked: Dictionary = catalog.validate_team(team_v) if catalog != null else {"ok": false}
+		if not bool(checked.get("ok", false)):
+			return _err(400, "invalid_team", "team must be 3 different stage-1 family ids.")
+		team = checked["team"]
+	elif team_v != null:
 		var checked: Dictionary = catalog.validate_team(team_v) if catalog != null else {"ok": false}
 		if not bool(checked.get("ok", false)):
 			return _err(400, "invalid_team", "team must be 3 different stage-1 family ids.")

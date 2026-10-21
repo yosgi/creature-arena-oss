@@ -103,7 +103,7 @@ static func make_hbox(separation: int) -> HBoxContainer:
 	return h
 
 
-# 屏幕根：铺满并把内容列居中（宽 CONTENT_WIDTH，窄屏时按可用宽度收缩）。
+# 屏幕根：留出上下安全边距，并让较长的中文内容可滚动。
 static func make_screen_column(root: Control, separation: int) -> VBoxContainer:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -111,10 +111,20 @@ static func make_screen_column(root: Control, separation: int) -> VBoxContainer:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 24)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 36)
+	root.add_child(margin)
+	var scroll := ScrollContainer.new()
+	scroll.name = "ScreenScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	margin.add_child(scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var col := make_vbox(separation)
 	col.custom_minimum_size = Vector2(CONTENT_WIDTH, 0)
 	center.add_child(col)

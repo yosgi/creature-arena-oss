@@ -7,8 +7,8 @@ extends Control
 #   3. localStorage 中有未过期的恢复票据（关闭标签后重开）→ POST /api/rooms/resume 换新会话与新票据后连接；
 #      已过期的票据直接删除、不使用；
 #   4. 主菜单。
-# 屏幕：MenuScreen → 单人：show_solo_hub()（单人中心 solo_hub_screen.gd；缺失时回退为立即练习 BattleScreen(SoloSession)）
-#                    → 难度按钮 start_pve(difficulty) → progress.begin_pve → 对手预览页（pve_preview_screen.gd）
+# 屏幕：MenuScreen → 单人挑战（难度选择 + 开始）、孵蛋、存档管理、好友对战。
+#                    → start_pve(difficulty) → progress.begin_pve → 对手预览页（pve_preview_screen.gd）
 #                      → 开战：SoloSession.setup_pve(progress, begin_result) → BattleScreen → 结束回单人中心；预览页返回 → 单人中心（不放弃本场）
 #                  → 好友：RoomScreen 模式选择（1v1 好友对战 / 2v2 四人对战 / 双人合作挑战）
 #                    → 1v1 / 2v2：RoomScreen(RemoteSession) 大厅 → BattleScreen(RemoteSession) → 结果 / 离开
@@ -31,6 +31,8 @@ const SoloSession := preload("res://scripts/app/solo_session.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
+const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
+const SaveManagementScreen := preload("res://scripts/app/save_management_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const SettingsStore := preload("res://scripts/app/settings_store.gd")
@@ -187,11 +189,59 @@ func show_menu() -> void:
 	menu.solo_requested.connect(show_solo_hub)
 	menu.resume_requested.connect(resume_room_from_ticket)
 	menu.friend_requested.connect(show_mode_select)
+	menu.online_team_requested.connect(show_online_team)
+	menu.eggs_requested.connect(show_eggs_home)
+	menu.saves_requested.connect(show_save_management)
 	menu.settings_requested.connect(open_settings)
 	menu.ui_sound.connect(_on_ui_sound)
 	_set_screen(menu)
 	menu.set_resume_available(not AppSettings.load_resume_ticket(bridge, _now_unix()).is_empty())
+	var svc = _get_progress()
+	if svc != null and (svc as Object).has_method("egg_summary"):
+		var eggs: Dictionary = svc.egg_summary()
+		menu.set_egg_summary(int(eggs.get("marks", 0)), int(eggs.get("ready", 0)))
 	_update_menu_coop_notice()
+
+
+func show_eggs_home() -> void:
+	show_solo_hub()
+	if screen != null and screen.has_method("show_eggs"):
+		screen.set("eggs_from_menu", true)
+		screen.call("show_eggs")
+
+
+func show_save_management() -> void:
+	_end_session()
+	var saves := SaveManagementScreen.new()
+	saves.name = "SaveManagementScreen"
+	saves.setup(_get_progress(), bridge)
+	saves.back_requested.connect(show_menu)
+	saves.settings_imported.connect(_on_settings_imported)
+	saves.ui_sound.connect(_on_ui_sound)
+	_set_screen(saves)
+
+
+func show_online_team() -> void:
+	_end_session()
+	var svc = _get_progress()
+	if svc == null:
+		show_menu()
+		return
+	var picker: Control = TeamPickerScreen.new()
+	picker.name = "OnlineTeamPicker"
+	picker.title_key = "menu.online_team"
+	picker.setup(null, svc.get_online_team(), svc)
+	picker.team_confirmed.connect(func(team: Array) -> void:
+		var saved: Dictionary = svc.set_online_team(team)
+		if bool(saved.get("ok", false)):
+			show_menu()
+		else:
+			var code := str(saved.get("error", "write_failed"))
+			picker.set_status(Loc.t("progress.team.error." + code) if svc.is_team_error(code) else Loc.t("progress.save.failed"))
+	)
+	picker.back_requested.connect(show_menu)
+	picker.ui_sound.connect(_on_ui_sound)
+	_set_screen(picker)
 
 
 # 立即练习（旧入口，也是单人中心缺失时的回退）：已保存队伍对战术 AI，结束回主菜单
@@ -524,7 +574,7 @@ func show_coop_select(notice_key: String = "") -> void:
 	_set_screen(picker)
 
 
-# 合作建房：难度 + 本机编队（进度服务当前队伍）
+# 合作建房：难度 + 在线编队
 func start_create_coop(difficulty: String) -> void:
 	var team: Array = RemoteSession.CoopClaims.local_team(_get_progress())
 	_start_remote().start_create_coop(difficulty, team)

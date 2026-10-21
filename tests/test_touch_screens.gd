@@ -1,9 +1,6 @@
 extends SceneTree
 
-# 单人中心（scripts/app/solo_hub_screen.gd）接入触摸列表后的手势测试（SubViewport.push_input，触摸 + 引擎模拟鼠标）：
-# - 次要入口（孵蛋 / 编队 / 图鉴 / 立即练习 / 导出 / 导入）在 touch_list 滚动区；从条目中部起滑只滚动，不触发任何入口
-# - 短点"立即练习"只发一次 start_practice；鼠标点击仍可用
-# - 三档难度按钮不在滚动区（一屏可见），短点进入对手预览
+# 单人中心触摸测试：编队 / 图鉴位于 touch_list，拖动不误触；难度与挑战控件一屏可见。
 # - 中英文 720 宽布局与字号下限；房间大厅（room_screen）从"离开"按钮起滑只滚动
 # 运行：godot --headless --path . -s res://tests/test_touch_screens.gd
 
@@ -110,14 +107,12 @@ static func _inject_pve(svc) -> void:
 
 func _test_hub_list(locale: String) -> void:
 	var svc = _service()
-	# 有进行中的一场 + 展开概率：次要入口的滚动区放不下全部条目，需要滚动
+	# 有进行中的一场 + 展开概率：主操作仍在屏幕上，次要入口可触摸
 	svc.begin_pve("easy")
 	var hub = SoloHub.new()
 	hub.setup(svc, null, FormIcons.new())
-	var practice: Array = []
 	var ready: Array = []
 	var sounds: Array = []
-	hub.start_practice.connect(func(team: Array) -> void: practice.append(team))
 	hub.battle_ready.connect(func(b: Dictionary) -> void: ready.append(b))
 	hub.ui_sound.connect(func(id: String) -> void: sounds.append(id))
 	vp.add_child(hub)
@@ -126,53 +121,31 @@ func _test_hub_list(locale: String) -> void:
 	await _frames(3)
 	sounds.clear()
 	var touch = TouchList.of(hub.scroll)
-	_check(touch != null and touch.item_count() == 6, "[%s] hub secondary entries use touch_list (%d)" % [locale, touch.item_count() if touch != null else -1])
+	_check(touch != null and touch.item_count() == 2, "[%s] hub team and dex entries use touch_list (%d)" % [locale, touch.item_count() if touch != null else -1])
 	touch.clock_msec = func() -> int: return now_ms
 	_check_layout(hub, "[%s] hub" % locale)
-	var list_h: float = (hub.scroll.get_child(0) as Control).size.y
-	_check(list_h > hub.scroll.size.y + 40.0, "[%s] secondary list taller than its scroll area (%d > %d)" % [locale, int(list_h), int(hub.scroll.size.y)])
-	for d in ["easy", "normal", "hard"]:
-		var b: Button = hub.diff_buttons[d]["button"]
-		_check(not hub.scroll.is_ancestor_of(b) and b.get_global_rect().end.y <= VIEW.y and b.get_global_rect().position.y >= 0.0, "[%s] %s button outside the scroll, on screen" % [locale, d])
-	# 从条目中部起滑：只滚动，不触发入口
+	for b in [hub.diff_selector, hub.challenge_button]:
+		_check(not hub.scroll.is_ancestor_of(b) and b.get_global_rect().end.y <= VIEW.y and b.get_global_rect().position.y >= 0.0, "[%s] challenge control outside scroll, on screen" % locale)
+	# 从条目中部起滑不触发入口
 	hub.scroll.scroll_vertical = 0
 	await _frames()
-	var eggs_btn: Button = hub.entries["Eggs"]["button"]
-	var p: Vector2 = eggs_btn.get_global_rect().get_center()
+	var team_btn: Button = hub.entries["Team"]["button"]
+	var p: Vector2 = team_btn.get_global_rect().get_center()
 	_drag(p, p - Vector2(0, 200), "touch")
 	await _frames()
-	_check(hub.scroll.scroll_vertical > 0 and hub.page == null and practice.is_empty() and not sounds.has("ui_click"), "[%s] swipe from the middle of an entry scrolls only (scroll %d, page %s)" % [locale, hub.scroll.scroll_vertical, hub.page])
-	# 从"立即练习"上起滑超过阈值：不触发
-	await _settle(touch, practice, sounds)
-	var prac: Button = hub.entries["Practice"]["button"]
-	_ensure_visible(hub.scroll, prac)
+	_check(hub.page == null and not sounds.has("ui_click"), "[%s] swipe from an entry does not activate it" % locale)
+	# 轻点编队仍可进入
+	await _settle(touch, ready, sounds)
+	_tap(team_btn.get_global_rect().get_center(), "touch")
 	await _frames()
-	var c: Vector2 = prac.get_global_rect().get_center()
-	_drag(c, c + Vector2(0, 160), "touch")
-	await _frames()
-	_check(practice.is_empty(), "[%s] drag starting on Practice does not start practice" % locale)
-	# 短点"立即练习"：只发一次
-	await _settle(touch, practice, sounds)
-	_ensure_visible(hub.scroll, prac)
-	await _frames()
-	_tap(prac.get_global_rect().get_center(), "touch")
-	await _frames()
-	_check(practice.size() == 1 and sounds.count("ui_click") == 1, "[%s] one tap on Practice emits once (%d / %s)" % [locale, practice.size(), sounds])
-	# 鼠标点击仍可用：孵蛋入口打开孵蛋页
-	await _settle(touch, practice, sounds)
-	hub.scroll.scroll_vertical = 0
-	await _frames()
-	_tap(eggs_btn.get_global_rect().get_center(), "mouse")
-	await _frames()
-	_check(hub.page != null and hub.page.name == "Eggs", "[%s] mouse click on Eggs opens the egg page" % locale)
+	_check(hub.page != null and hub.page.name == "TeamPicker", "[%s] tap on Team opens team picker" % locale)
 	hub._close_page()
 	await _frames()
-	# 难度按钮：轻点进入预览（继续上一场）
-	await _settle(touch, practice, sounds)
-	var easy: Button = hub.diff_buttons["easy"]["button"]
-	_tap(easy.get_global_rect().get_center(), "touch")
+	# 当前未完对局默认为简单，轻点挑战继续预览
+	await _settle(touch, ready, sounds)
+	_tap(hub.challenge_button.get_global_rect().get_center(), "touch")
 	await _frames()
-	_check(hub.page != null and hub.page.name == "PvePreview" and bool(hub.page.begin.get("resumed", false)), "[%s] tapping Easy opens the preview of the unfinished run" % locale)
+	_check(hub.page != null and hub.page.name == "PvePreview" and bool(hub.page.begin.get("resumed", false)), "[%s] tapping Challenge opens the unfinished run" % locale)
 	hub.queue_free()
 	await _frames()
 
