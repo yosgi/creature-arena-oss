@@ -638,10 +638,9 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 	name_l.add_theme_color_override("font_color", color)
 	var team_text := Loc.t("room.team." + str(session.get_seat_team(which)))
 	detail_l.text = Loc.t("room.seat.detail_host" if session.is_host_seat(which) else "room.seat.detail", {"team": team_text})
-	if session.is_coop():
-		var roster: Array = session.get_seat_roster(which)
-		if not roster.is_empty():
-			detail_l.text += DOT + session.roster_text(roster)
+	var roster: Array = session.get_seat_roster(which)
+	if not roster.is_empty():
+		detail_l.text += DOT + session.roster_text(roster)
 	var status_text := Loc.t("room.seat.not_ready")
 	var status_color := UiStyle.MUTED
 	if not AppSettings.to_bool(info.get("joined", false), false):

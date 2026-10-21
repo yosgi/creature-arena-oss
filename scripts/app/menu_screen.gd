@@ -1,8 +1,8 @@
 extends Control
 
-# 主菜单：单人挑战、好友对战、孵蛋、存档管理与设置。
+# 主菜单：创建房间、在线编队、单人挑战、孵蛋、存档管理与设置。
 # 本机有未过期的房间恢复票据时显示"回到房间"（resume_requested）：不在启动时自动恢复，
-# 以免新开标签页把正在对战的旧标签页顶下线。编队在单人中心内完成（受解锁限制）。
+# 以免新开标签页把正在对战的旧标签页顶下线。单人与在线分别编队（均受解锁限制）。
 # 合作结算补领提示（set_coop_notice，app_main 启动补领后设置）：入口下方一行小字，无提示时隐藏。
 # 文案经 Loc，语言切换后即时刷新；按钮点击发 ui_sound("ui_click")，由 app_main 接到播放层。
 
@@ -11,6 +11,7 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 
 signal solo_requested()
 signal friend_requested()
+signal online_team_requested()
 signal resume_requested()
 signal eggs_requested()
 signal saves_requested()
@@ -19,6 +20,7 @@ signal ui_sound(ui_id: String)
 
 var solo_button: Button
 var friend_button: Button
+var online_team_button: Button
 var resume_button: Button
 var settings_button: Button
 var eggs_button: Button
@@ -35,7 +37,29 @@ var _egg_ready := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var col := UiStyle.make_screen_column(self, 16)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = UiStyle.BASE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 36)
+	add_child(margin)
+	var scroll := ScrollContainer.new()
+	scroll.name = "MenuScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	margin.add_child(scroll)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
+	var col := UiStyle.make_vbox(16)
+	col.custom_minimum_size.x = UiStyle.CONTENT_WIDTH
+	center.add_child(col)
 	title_label = UiStyle.make_label("", 64, UiStyle.WHITE)
 	col.add_child(title_label)
 	subtitle_label = UiStyle.make_label("", 28, UiStyle.MUTED)
@@ -44,14 +68,20 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 24)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(gap)
-	solo_button = _entry(col, "SoloPractice", "menu.solo", "menu.solo.hint", UiStyle.PLAYER_ACCENT)
-	solo_button.pressed.connect(func() -> void:
-		ui_sound.emit("ui_click")
-		solo_requested.emit())
 	friend_button = _entry(col, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		friend_requested.emit())
+	online_team_button = UiStyle.make_button("", UiStyle.GREEN, 34, 104)
+	online_team_button.name = "OnlineTeam"
+	online_team_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		online_team_requested.emit())
+	col.add_child(online_team_button)
+	solo_button = _entry(col, "SoloPractice", "menu.solo", "menu.solo.hint", UiStyle.PLAYER_ACCENT)
+	solo_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		solo_requested.emit())
 	resume_button = _entry(col, "ResumeRoom", "menu.resume", "menu.resume.hint", UiStyle.LINK_ACCENT)
 	resume_button.visible = false
 	resume_button.pressed.connect(func() -> void:
@@ -122,6 +152,7 @@ func refresh_texts() -> void:
 		(parts[0] as Label).text = Loc.t(str(parts[2]))
 		(parts[1] as Label).text = Loc.t(str(parts[3]))
 	settings_button.text = Loc.t("menu.settings")
+	online_team_button.text = Loc.t("menu.online_team")
 	eggs_button.text = Loc.t("menu.eggs_ready", {"count": _egg_ready}) if _egg_ready > 0 else Loc.t("menu.eggs", {"marks": _egg_marks})
 	saves_button.text = Loc.t("menu.saves")
 	coop_notice_label.visible = _coop_notice_key != ""
