@@ -7,11 +7,27 @@
       "stage": 1,
       "role_source": "project",
       "stance": "bulwark",
-      "identity_key": "",
+      "identity_key": "curl_roll",
+      "preferred_range": 80,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.6,
+        "chase_seconds": 1.6
+      },
+      "move_tuning": {
+        "canon_slash": {
+          "windup": 0.3,
+          "notes": "劈开前摇 0.34 → 0.3 秒：滚动撞开后能更快接上反击，威力不变。"
+        }
+      },
+      "vfx": "identity_sandshrew",
+      "sfx": "identity_sandshrew",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +35,422 @@
       "stage": 2,
       "role_source": "project",
       "stance": "guardian",
-      "identity_key": "",
+      "identity_key": "spike_roll_guard",
+      "preferred_range": 84,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.9,
+        "intercept_radius": 240,
+        "chase_seconds": 1.6
+      },
+      "move_tuning": {
+        "canon_crush_claw": {
+          "power": 14,
+          "notes": "撕裂爪威力 17 → 14：降防会叠层，单发再高会让穿山王的单挑伤害越打越失控。"
+        },
+        "canon_swords_dance": {
+          "cooldown": 14.0,
+          "notes": "剑舞 CD 10 → 14 秒：穿山王的伤害来自反刺与滚撞，攻击 +2 级不能常驻，否则防御型单挑过强。"
+        }
+      },
+      "vfx": "identity_sandslash",
+      "sfx": "identity_sandshrew",
+      "stat_mult": {
+        "attack": 0.75,
+        "hp": 0.85
+      },
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "curl_roll": {
+      "counters": {
+        "curl": {
+          "max": 2,
+          "decay_seconds": 6.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "curl_up",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 40
+            }
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 1.2
+            },
+            {
+              "do": "counter_add",
+              "id": "curl",
+              "n": 1
+            }
+          ],
+          "decision": "curl_up",
+          "vfx": "identity_sandshrew",
+          "sfx": "identity_sandshrew"
+        },
+        {
+          "id": "roll_out",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 60,
+            "min_power": 1,
+            "require": {
+              "counter": {
+                "id": "curl",
+                "min": 1
+              }
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "curl",
+              "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 60,
+              "duration": 0.2
+            },
+            {
+              "do": "knockback",
+              "distance": 90,
+              "duration": 0.3
+            },
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "rock"
+            }
+          ],
+          "decision": "roll_out",
+          "vfx": "identity_sandshrew",
+          "sfx": "identity_sandshrew"
+        }
+      ]
+    },
+    "spike_roll_guard": {
+      "counters": {
+        "curl": {
+          "max": 2,
+          "decay_seconds": 6.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "spiked_curl",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 40,
+              "stance_temp": "brace"
+            }
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "reflect",
+              "fraction": 0.2
+            }
+          ],
+          "decision": "spiked_curl",
+          "vfx": "identity_sandslash",
+          "sfx": "identity_sandshrew"
+        },
+        {
+          "id": "curl_up",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 40
+            }
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 1.4
+            },
+            {
+              "do": "counter_add",
+              "id": "curl",
+              "n": 1
+            }
+          ],
+          "decision": "curl_up",
+          "vfx": "identity_sandslash",
+          "sfx": "identity_sandshrew"
+        },
+        {
+          "id": "roll_out",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 70,
+            "min_power": 1,
+            "require": {
+              "counter": {
+                "id": "curl",
+                "min": 1
+              }
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "curl",
+              "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 70,
+              "duration": 0.2
+            },
+            {
+              "do": "knockback",
+              "distance": 90,
+              "duration": 0.3
+            },
+            {
+              "do": "bonus_damage",
+              "power": 9,
+              "type": "rock"
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "roll_out",
+          "vfx": "identity_sandslash",
+          "sfx": "identity_sandshrew"
+        },
+        {
+          "id": "rolling_guard",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 140,
+              "duration": 0.3
+            },
+            {
+              "do": "knockback",
+              "distance": 100,
+              "duration": 0.3
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "guard_roll",
+          "vfx": "identity_sandslash",
+          "sfx": "identity_sandshrew"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_sandshrew": {
+      "type": "ground",
+      "note": "穿山鼠个性：蜷缩时土黄色护罩，滚动撞开时的地裂 + 碎石",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 22,
+          "turns": 2.0,
+          "n": 1,
+          "color": "#d8b25a",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#d8b25a",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 4,
+          "len": 34,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "rock"
+        }
+      ],
+      "aura": {
+        "id": "guard_up",
+        "color": "#d8b25a"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 22,
+            "turns": 2.0,
+            "n": 1,
+            "color": "#d8b25a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 4,
+            "len": 34,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_sandslash": {
+      "type": "ground",
+      "note": "穿山王个性：背刺反射（starburst）+ 护卫滚撞拖尾与更大的地裂",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 28,
+          "turns": 2.5,
+          "n": 2,
+          "color": "#c99a3e",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#c99a3e",
+            "life": 0.35,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 6,
+          "len": 44,
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 6,
+          "r": 26,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 10,
+          "style": "rock"
+        }
+      ],
+      "aura": {
+        "id": "guard_up",
+        "color": "#c99a3e"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 28,
+            "turns": 2.5,
+            "n": 2,
+            "color": "#c99a3e",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 6,
+            "len": 44,
+            "key": true
+          },
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 6,
+            "r": 26,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_sandshrew": {
+      "path": "res://assets/audio/identity/sandshrew.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.16,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
