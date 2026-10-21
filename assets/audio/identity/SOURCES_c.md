@@ -5,13 +5,14 @@
 | 文件 | 来源包 | 包内文件 | 许可 | 用途 |
 | --- | --- | --- | --- | --- |
 | `psyduck.ogg` | `interface-sounds.zip`（Kenney Interface Sounds） | `Audio/question_004.ogg` | CC0 | 可达鸭 / 哥达鸭：头痛层数与精神波的“疑惑”上扬音 |
-| `mankey.ogg` | `impact-sounds.zip`（Kenney Impact Sounds） | `Audio/impactPunch_medium_003.ogg` | CC0 | 猴怪 / 火暴猴：怒气反击、暴走与怒拳 |
-| `growlithe.ogg` | `rpg-audio.zip`（Kenney RPG Audio） | `Audio/drawKnife3.ogg` | CC0 | 卡蒂狗 / 风速狗：冲锋后火焰牙咬合的利刃声 |
-| `poliwag.ogg` | `impact-sounds.zip`（Kenney Impact Sounds） | `Audio/impactSoft_medium_003.ogg` | CC0 | 蚊香蝌蚪线：泡沫后跳、压顶与摔投的湿闷拍击 |
-| `abra.ogg` | `interface-sounds.zip`（Kenney Interface Sounds） | `Audio/minimize_007.ogg` | CC0 | 凯西线：瞬移的“收缩”音 |
-| `machop.ogg` | `rpg-audio.zip`（Kenney RPG Audio） | `Audio/clothBelt2.ogg` | CC0 | 腕力线：抓取与拉扯的皮带声 |
-| `bellsprout.ogg` | `rpg-audio.zip`（Kenney RPG Audio） | `Audio/creak2.ogg` | CC0 | 喇叭芽线：藤蔓缠绕的吱呀声 |
-| `tentacool.ogg` | `interface-sounds.zip`（Kenney Interface Sounds） | `Audio/pluck_002.ogg` | CC0 | 玛瑙水母线：触手弹拨与架势 |
+| `mankey.ogg` | `impact-sounds.zip`（Kenney Impact Sounds） | `Audio/impactPunch_medium_000.ogg` | CC0 | 猴怪 / 火暴猴：怒气反击、暴走与怒拳 |
+| `growlithe.ogg` | `rpg-audio.zip`（Kenney RPG Audio） | `Audio/chop.ogg` | CC0 | 卡蒂狗 / 风速狗：冲锋后火焰牙咬合的劈砍声 |
+| `poliwag.ogg` | `impact-sounds.zip`（Kenney Impact Sounds） | `Audio/impactSoft_heavy_003.ogg` | CC0 | 蚊香蝌蚪线：泡沫后跳、压顶与摔投的湿闷拍击 |
+| `abra.ogg` | `interface-sounds.zip`（Kenney Interface Sounds） | `Audio/maximize_003.ogg` | CC0 | 凯西线：瞬移的“展开”音 |
+| `machop.ogg` | `impact-sounds.zip`（Kenney Impact Sounds） | `Audio/impactPunch_heavy_002.ogg` | CC0 | 腕力线：抓摔的重拳声 |
+| `bellsprout.ogg` | `rpg-audio.zip`（Kenney RPG Audio） | `Audio/creak3.ogg` | CC0 | 喇叭芽线：藤蔓缠绕的吱呀声 |
+| `tentacool.ogg` | `interface-sounds.zip`（Kenney Interface Sounds） | `Audio/pluck_001.ogg` | CC0 | 玛瑙水母线：触手弹拨与架势 |
 | `geodude.ogg` | `impact-sounds.zip`（Kenney Impact Sounds） | `Audio/impactMining_003.ogg` | CC0 | 小拳石线：重击打断的碎石声 |
 | `ponyta.ogg` | `rpg-audio.zip`（Kenney RPG Audio） | `Audio/footstep08.ogg` | CC0 | 小火马线：奔跑蹄声与冲穿 |
 | `slowpoke.ogg` | `impact-sounds.zip`（Kenney Impact Sounds） | `Audio/impactBell_heavy_002.ogg` | CC0 | 呆呆兽线：迟到反击的钟声闷响 |
+- 2026-10-21 合并四个批次时发现与其他批次重复，主 Agent 将以上 7 条改为未使用的音效。

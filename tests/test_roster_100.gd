@@ -115,9 +115,10 @@ func _initialize() -> void:
 				var want_partner := str(ident.get("partner_skill", entry.get("partner_skill", "")))
 				_check(got == want_moves, "%s stage %d uses canon learnset / identity moves (%s vs %s)" % [family, stage, got, want_moves])
 				_check(config.base_move_id(cu.signature_move_id) == want_sig and config.base_move_id(cu.partner_skill_id) == want_partner, "%s stage %d canon signature / partner" % [family, stage])
-				var sig_now := "%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id]
+				# v7：进化的玩法变化可以来自配招，也可以来自战斗个性（identity_key / 姿态）
+				var sig_now := "%s|%s|%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id, cu.identity_key, cu.stance]
 				if stage > 1:
-					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout" % [family, stage])
+					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout or identity" % [family, stage])
 				prev_sig = sig_now
 	else:
 		print("test_roster_100: moves_canon.json 未合并，跳过原作配招检查")

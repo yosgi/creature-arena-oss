@@ -302,6 +302,14 @@ func _test_pokedex_detail() -> void:
 	for fam in ["bulbasaur", "pikachu", "weedle"]:
 		p.unlocked[fam] = true
 	p.seen["vulpix"] = true
+	# 内容批次已为妙蛙草写了完整设计卡：先摘掉它的真实词条，只留下面注入的三条（测试结束放回）
+	var ivy_stash := {}
+	for loc_code in ["en", "zh_CN"]:
+		var tb0: Dictionary = Loc.table(loc_code)
+		for k in tb0.keys():
+			if String(k).begins_with("identity.ivysaur."):
+				ivy_stash[[loc_code, k]] = tb0[k]
+				tb0.erase(k)
 	_inject("identity.ivysaur.playstyle", "Plants seeds, then cashes them in.", "先种下标记，再兑现。")
 	_inject("identity.ivysaur.counter", "Leave the warning area.", "离开预警区。")
 	_inject("identity.ivysaur.evolve", "Seeds last longer.", "标记持续更久。")
@@ -368,6 +376,8 @@ func _test_pokedex_detail() -> void:
 		await _frames(1)
 	Loc.set_locale("en")
 	_clear_injected()
+	for sk in ivy_stash:
+		(Loc.table(String(sk[0])) as Dictionary)[sk[1]] = ivy_stash[sk]
 
 
 func _no_overflow(node: Node) -> bool:

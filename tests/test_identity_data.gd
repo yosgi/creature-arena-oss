@@ -10,7 +10,7 @@ const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 
-const STRICT := false
+const STRICT := true
 const EXPECTED_FAMILIES := 44
 const EXPECTED_FORMS := 100
 const BATCHES: Array[String] = ["a", "b", "c", "d"]
