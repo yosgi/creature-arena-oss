@@ -8,11 +8,22 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/charizard/",
       "stance": "bruiser",
-      "identity_key": "",
+      "identity_key": "kindling_press",
+      "preferred_range": 70,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.7,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 2.6,
+        "trade_margin": 0.1
+      },
+      "vfx": "identity_charmander",
+      "sfx": "identity_charmander",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
       }
     },
@@ -21,11 +32,22 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/charizard/",
       "stance": "bruiser",
-      "identity_key": "",
+      "identity_key": "blazing_press",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.75,
+        "retreat_hp_ratio": 0.22,
+        "chase_seconds": 2.8,
+        "trade_margin": 0.14
+      },
+      "vfx": "identity_charmander",
+      "sfx": "identity_charmander",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
       }
     },
@@ -34,16 +56,657 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/charizard/",
       "stance": "bruiser",
-      "identity_key": "",
+      "identity_key": "inferno_burst",
+      "preferred_range": 76,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.75,
+        "retreat_hp_ratio": 0.25,
+        "chase_seconds": 3.0,
+        "trade_margin": 0.12,
+        "commit_seconds": 3.4
+      },
+      "move_tuning": {
+        "blaze_dash": {
+          "power": 32,
+          "notes": "伙伴技猛火突进威力 36 → 32：喷火龙的爆发留给满热量爆燃，伙伴助战不再一次性打出主战级伤害。"
+        }
+      },
+      "vfx": "identity_charizard",
+      "sfx": "identity_charmander",
+      "stat_mult": {
+        "attack": 0.9,
+        "defense": 0.8
+      },
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "kindling_press": {
+      "counters": {
+        "heat": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "flare_claw",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "scratch"
+            ],
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 3
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat",
+              "n": 0,
+              "per_stack_power": 3
+            }
+          ],
+          "decision": "flare_claw",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "ember_press",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "ember"
+            ],
+            "require": {
+              "distance_min": 40
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 90,
+              "duration": 0.25
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.0
+            },
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "press_in",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "stoke",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "scratch"
+            ]
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "stoke",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        }
+      ]
+    },
+    "blazing_press": {
+      "counters": {
+        "heat": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "flare_claw",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "slash"
+            ],
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 3
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat",
+              "n": 0,
+              "per_stack_power": 4
+            }
+          ],
+          "decision": "flare_claw",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "ember_lunge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "ember"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 110,
+              "duration": 0.25
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.2
+            }
+          ],
+          "decision": "press_in",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "fan_flames",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "slash"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 1.2,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "fan_flames",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "stoke",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "slash"
+            ]
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "stoke",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "kindle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "ember"
+            ],
+            "require": {
+              "distance_min": 40,
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 0.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.0,
+              "to": "target"
+            },
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "kindle",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "blaze",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5
+            }
+          },
+          "icd": 15.0,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "heat",
+              "n": 3
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.0
+            }
+          ],
+          "decision": "blaze",
+          "vfx": "identity_charmander",
+          "sfx": "identity_charmander"
+        }
+      ]
+    },
+    "inferno_burst": {
+      "counters": {
+        "heat": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "inferno_burst",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "slash"
+            ],
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 3
+              }
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 10,
+              "to": "area",
+              "radius": 100
+            },
+            {
+              "do": "zone",
+              "id": "inferno",
+              "at": "self",
+              "radius": 85,
+              "duration": 2.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 3
+            },
+            {
+              "do": "temp_stance",
+              "id": "overheat",
+              "duration": 2.0,
+              "damage_taken_mult": 1.2
+            }
+          ],
+          "decision": "inferno_burst",
+          "vfx": "identity_charizard",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "ember_lunge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "ember"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 120,
+              "duration": 0.25
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.2
+            }
+          ],
+          "decision": "press_in",
+          "vfx": "identity_charizard",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "fan_flames",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "slash"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 1.2,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "fan_flames",
+          "vfx": "identity_charizard",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "stoke",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "slash"
+            ]
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "stoke",
+          "vfx": "identity_charizard",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "kindle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "ember"
+            ],
+            "require": {
+              "distance_min": 40,
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 0.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.5,
+              "to": "target"
+            },
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "decision": "kindle",
+          "vfx": "identity_charizard",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "blaze",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.4
+            }
+          },
+          "icd": 15.0,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "heat",
+              "n": 3
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.0
+            }
+          ],
+          "decision": "blaze",
+          "vfx": "identity_charizard",
+          "sfx": "identity_charmander"
+        },
+        {
+          "id": "blast_ignite",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 1.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 4.0,
+              "to": "target"
+            },
+            {
+              "do": "counter_set",
+              "id": "heat",
+              "n": 3
+            }
+          ],
+          "decision": "kindle",
+          "vfx": "identity_charizard",
+          "sfx": "identity_charmander"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_charmander": {
+      "type": "fire",
+      "note": "小火龙 / 火恐龙个性：点燃时目标头顶小火苗 + 扑进的火焰残影；热量满时爪击炸开火星",
+      "cast": [
+        {
+          "p": "streak",
+          "from": "caster",
+          "at": "target",
+          "color": "#ff8a3d",
+          "life": 0.25,
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.25
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "smoke",
+        "size": 0.9
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 13,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 7,
+          "reach": 26,
+          "color": "#ffb35e"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#ff8a3d",
+            "life": 0.25,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "flame",
+            "size": 13,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_charizard": {
+      "type": "fire",
+      "note": "喷火龙个性：爆燃时脚下扩散火环 + 冲天火星，随后自身周围的火焰区（危险区优先绘制）",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 48,
+          "life": 0.3,
+          "color": "#ff6a2a",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "smoke",
+        "size": 1.2
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 14,
+          "r1": 100,
+          "w": 6,
+          "squash": 0.5,
+          "life": 0.45,
+          "color": "#ff6a2a",
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 34
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 12,
+          "reach": 44,
+          "color": "#ffd27a"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 8,
+            "r0": 48,
+            "life": 0.3,
+            "color": "#ff6a2a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 14,
+            "r1": 100,
+            "w": 6,
+            "squash": 0.5,
+            "life": 0.45,
+            "color": "#ff6a2a",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_charmander": {
+      "path": "res://assets/audio/identity/charmander.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
