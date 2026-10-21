@@ -323,10 +323,10 @@ static func tier_weights(idx, quality_sum: int) -> Dictionary:
 static func odds_for(idx, quality_sum: int) -> Dictionary:
 	var w: Dictionary = tier_weights(idx, quality_sum)
 	var total := 0.0
-	for t in [TIER_COMMON, TIER_UNCOMMON, TIER_RARE]:
+	for t in [TIER_COMMON, TIER_UNCOMMON, TIER_RARE, TIER_LEGENDARY]:
 		total += float(w.get(t, 0.0))
 	var out := {}
-	for t in [TIER_COMMON, TIER_UNCOMMON, TIER_RARE]:
+	for t in [TIER_COMMON, TIER_UNCOMMON, TIER_RARE, TIER_LEGENDARY]:
 		out[t] = float(w.get(t, 0.0)) / total if total > 0.0 else 0.0
 	return out
 
@@ -409,7 +409,7 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, qu
 		egg["commemorative"] = false
 		egg["duration_sec"] = int(idx.egg_tier_hatch_sec(tier))
 	# 保底计数：抽到稀有或稀有池已空 → 清零；否则 +1
-	var drought_after: int = 0 if (tier == TIER_RARE or rare_left == 0) else drought + 1
+	var drought_after: int = 0 if (tier == TIER_RARE or tier == TIER_LEGENDARY or rare_left == 0) else drought + 1
 	return {"egg": egg, "drought_after": drought_after, "pity": pity}
 
 

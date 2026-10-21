@@ -261,11 +261,11 @@ func _test_content_and_pools() -> void:
 		non_starters += 1
 		if int(counted.get(fam, 0)) != 1:
 			exactly_one = false
-	_check(non_starters == 41 and exactly_one and counted.size() == 41, "each of the 41 non-starter families is in exactly one pool (%d)" % counted.size())
-	_check(content.egg_tier_families("common").size() == 17 and content.egg_tier_families("uncommon").size() == 19 and content.egg_tier_families("rare").size() == 5, "pool sizes 17 / 19 / 5")
-	_check(is_equal_approx(content.egg_tier_weight("common"), 0.70) and is_equal_approx(content.egg_tier_weight("uncommon"), 0.25) and is_equal_approx(content.egg_tier_weight("rare"), 0.05) and content.egg_tier_weight("legendary") == 0.0, "base weights 70 / 25 / 5 / legendary 0")
+	_check(non_starters == 78 and exactly_one and counted.size() == 78, "each of the 78 non-starter families is in exactly one pool (%d)" % counted.size())
+	_check(content.egg_tier_families("common").size() == 25 and content.egg_tier_families("uncommon").size() == 28 and content.egg_tier_families("rare").size() == 20 and content.egg_tier_families("legendary").size() == 5, "pool sizes 25 / 28 / 20 / 5")
+	_check(is_equal_approx(content.egg_tier_weight("common"), 0.70) and is_equal_approx(content.egg_tier_weight("uncommon"), 0.25) and is_equal_approx(content.egg_tier_weight("rare"), 0.05) and content.egg_tier_weight("legendary") == 0.01, "base weights 70 / 25 / 5 / legendary 1")
 	_check(content.egg_tier_hatch_sec("common") == 3600 and content.egg_tier_hatch_sec("uncommon") == 7200 and content.egg_tier_hatch_sec("rare") == 14400 and content.commemorative_hatch_sec == 3600, "hatch 1 h / 2 h / 4 h, keepsake 1 h")
-	_check(content.rare_pity == 10 and content.egg_empty_cycle == ["rare", "uncommon", "common"], "pity 10, empty-pool cycle rare → uncommon → common")
+	_check(content.rare_pity == 10 and content.egg_empty_cycle == ["rare", "uncommon", "common", "legendary"], "pity 10, empty-pool cycle covers all tiers")
 	_check(content.egg_quality_weights.size() == 4 and is_equal_approx(float(content.quality_tier_weights(6)["rare"]), 0.20), "quality_weights table loaded from egg_pools.json")
 
 
@@ -289,7 +289,7 @@ func _test_pve_marks() -> void:
 	var r3: Dictionary = _play(svc, "hard")
 	var egg: Dictionary = r3["egg"]
 	_check(bool(r3["mark_gained"]) and int(r3["egg_marks"]) == 0 and not egg.is_empty() and _eggs(svc).size() == 1 and (svc.pending_win_quality()).is_empty(), "third win → exactly 1 egg, marks and quality reset (%s)" % [r3])
-	_check(not egg.has("family_id") and str(egg["tier"]) in ["common", "uncommon", "rare"] and int(egg["duration_sec"]) == content.egg_tier_hatch_sec(str(egg["tier"])) and str(egg["source_reward_id"]) == "pve:" + str(r3["run_id"]), "egg shows tier / time and its pve source, never the family before hatching")
+	_check(not egg.has("family_id") and str(egg["tier"]) in ["common", "uncommon", "rare", "legendary"] and int(egg["duration_sec"]) == content.egg_tier_hatch_sec(str(egg["tier"])) and str(egg["source_reward_id"]) == "pve:" + str(r3["run_id"]), "egg shows tier / time and its pve source, never the family before hatching")
 	_check(int(svc.data()["egg_awards_count"]) == 1 and _invariant(svc.data(), 3), "award count and invariant after the first egg")
 	_check(not seen_runs.has(r3["run_id"]), "every battle has a new run id")
 	# 继续 9 场（随机难度）：4 蛋 + 0 印记
@@ -401,10 +401,10 @@ func _test_draw_rules() -> void:
 	var seq_a := _simulate("cd".repeat(16), 60, 3)
 	var seq_b := _simulate("cd".repeat(16), 60, 3)
 	_check(seq_a == seq_b, "full egg sequence reproducible")
-	# 模拟到全部拥有：41 条各得一次、保底从不超过 9 颗非稀有、之后发纪念蛋（各品质分之和都成立）
+	# 模拟到全部拥有：78 条各得一次，之后发纪念蛋。
 	for q in [0, 6]:
 		for pid in ["01".repeat(16), "fe".repeat(16), "7a".repeat(16)]:
-			var eggs := _simulate(pid, 50, q)
+			var eggs := _simulate(pid, 88, q)
 			var fams := {}
 			var dup := false
 			var drought := 0
@@ -417,13 +417,13 @@ func _test_draw_rules() -> void:
 				if fams.has(egg["family_id"]):
 					dup = true
 				fams[egg["family_id"]] = true
-				if str(egg["tier"]) == "rare":
+				if str(egg["tier"]) in ["rare", "legendary"]:
 					rare_seen += 1
 					drought = 0
-				elif rare_seen < 5:
+				elif rare_seen < 20:
 					drought += 1
 					max_drought = maxi(max_drought, drought)
-			_check(fams.size() == 41 and not dup, "%s q%d: 41 families, no duplicates" % [pid.substr(0, 4), q])
+			_check(fams.size() == 78 and not dup, "%s q%d: 78 families, no duplicates" % [pid.substr(0, 4), q])
 			_check(max_drought <= 9, "%s q%d: never more than 9 non-rare eggs while rare lines remain (max %d)" % [pid.substr(0, 4), q, max_drought])
 			var last: Dictionary = eggs[eggs.size() - 1]
 			_check(bool(last["commemorative"]) and str(last["family_id"]) == "" and str(last["tier"]) == "commemorative" and int(last["duration_sec"]) == 3600, "%s q%d: everything owned → keepsake egg" % [pid.substr(0, 4), q])
@@ -439,7 +439,7 @@ func _test_draw_rules() -> void:
 	_check(str((nr["egg"] as Dictionary)["tier"]) != "rare" and int(nr["drought_after"]) == 0, "rare pool empty → pity reset, other pools unaffected")
 	_check(EggRules.pity_remaining(no_rare, content) == -1 and EggRules.pity_remaining(p, content) == 1, "pity countdown: 'at most N' / done")
 	# 空池循环：常见空 → 稀有；稀有空 → 珍稀；珍稀空 → 常见（按品质分之和 6 的权重抽中该池）
-	var cases := [["common", "rare"], ["rare", "uncommon"], ["uncommon", "common"]]
+	var cases := [["common", "legendary"], ["rare", "uncommon"], ["uncommon", "common"]]
 	for c in cases:
 		var empty_tier: String = c[0]
 		var want: String = c[1]

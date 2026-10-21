@@ -1,0 +1,34 @@
+{
+  "family_id": "horsea",
+  "role": "attacker",
+  "batch": "e",
+  "forms": {
+    "horsea": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "preferred_range": 145,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "seadra": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "preferred_range": 145,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

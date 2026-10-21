@@ -1,124 +1,167 @@
 {
-	"schema_version": 1,
-	"content_version": "2026-10-21",
-	"starter_families": [
-		"bulbasaur",
-		"charmander",
-		"squirtle"
-	],
-	"tiers": {
-		"common": {
-			"weight": 0.7,
-			"hatch_sec": 3600,
-			"stars": 1,
-			"families": [
-				"caterpie",
-				"weedle",
-				"pidgey",
-				"rattata",
-				"spearow",
-				"ekans",
-				"sandshrew",
-				"nidoran-f",
-				"nidoran-m",
-				"zubat",
-				"oddish",
-				"diglett",
-				"meowth",
-				"poliwag",
-				"bellsprout",
-				"geodude",
-				"krabby"
-			]
-		},
-		"uncommon": {
-			"weight": 0.25,
-			"hatch_sec": 7200,
-			"stars": 2,
-			"families": [
-				"pikachu",
-				"vulpix",
-				"jigglypuff",
-				"paras",
-				"venonat",
-				"psyduck",
-				"mankey",
-				"growlithe",
-				"machop",
-				"tentacool",
-				"ponyta",
-				"slowpoke",
-				"magnemite",
-				"doduo",
-				"seel",
-				"grimer",
-				"shellder",
-				"drowzee",
-				"voltorb"
-			]
-		},
-		"rare": {
-			"weight": 0.05,
-			"hatch_sec": 14400,
-			"stars": 3,
-			"families": [
-				"clefairy",
-				"abra",
-				"farfetchd",
-				"gastly",
-				"onix"
-			]
-		},
-		"legendary": {
-			"weight": 0.0,
-			"hatch_sec": 28800,
-			"stars": 0,
-			"families": []
-		}
-	},
-	"empty_pool_cycle": [
-		"rare",
-		"uncommon",
-		"common"
-	],
-	"rare_pity": 10,
-	"commemorative_hatch_sec": 3600,
-	"quality_weights": [
-		{
-			"min": 0,
-			"max": 1,
-			"weights": {
-				"common": 0.7,
-				"uncommon": 0.25,
-				"rare": 0.05
-			}
-		},
-		{
-			"min": 2,
-			"max": 3,
-			"weights": {
-				"common": 0.6,
-				"uncommon": 0.3,
-				"rare": 0.1
-			}
-		},
-		{
-			"min": 4,
-			"max": 5,
-			"weights": {
-				"common": 0.5,
-				"uncommon": 0.35,
-				"rare": 0.15
-			}
-		},
-		{
-			"min": 6,
-			"max": 6,
-			"weights": {
-				"common": 0.4,
-				"uncommon": 0.4,
-				"rare": 0.2
-			}
-		}
-	]
+  "schema_version": 1,
+  "content_version": "2026-10-21-gen1-151",
+  "starter_families": [
+    "bulbasaur",
+    "charmander",
+    "squirtle"
+  ],
+  "tiers": {
+    "common": {
+      "weight": 0.7,
+      "hatch_sec": 3600,
+      "stars": 1,
+      "families": [
+        "caterpie",
+        "weedle",
+        "pidgey",
+        "rattata",
+        "spearow",
+        "ekans",
+        "sandshrew",
+        "nidoran-f",
+        "nidoran-m",
+        "zubat",
+        "oddish",
+        "diglett",
+        "meowth",
+        "poliwag",
+        "bellsprout",
+        "geodude",
+        "krabby",
+        "exeggcute",
+        "cubone",
+        "koffing",
+        "rhyhorn",
+        "horsea",
+        "goldeen",
+        "staryu",
+        "magikarp"
+      ]
+    },
+    "uncommon": {
+      "weight": 0.25,
+      "hatch_sec": 7200,
+      "stars": 2,
+      "families": [
+        "pikachu",
+        "vulpix",
+        "jigglypuff",
+        "paras",
+        "venonat",
+        "psyduck",
+        "mankey",
+        "growlithe",
+        "machop",
+        "tentacool",
+        "ponyta",
+        "slowpoke",
+        "magnemite",
+        "doduo",
+        "seel",
+        "grimer",
+        "shellder",
+        "drowzee",
+        "voltorb",
+        "hitmonlee",
+        "hitmonchan",
+        "lickitung",
+        "tangela",
+        "mr-mime",
+        "jynx",
+        "electabuzz",
+        "magmar",
+        "tauros"
+      ]
+    },
+    "rare": {
+      "weight": 0.05,
+      "hatch_sec": 14400,
+      "stars": 3,
+      "families": [
+        "clefairy",
+        "abra",
+        "farfetchd",
+        "gastly",
+        "onix",
+        "chansey",
+        "kangaskhan",
+        "scyther",
+        "pinsir",
+        "lapras",
+        "ditto",
+        "eevee",
+        "jolteon",
+        "flareon",
+        "porygon",
+        "omanyte",
+        "kabuto",
+        "aerodactyl",
+        "snorlax",
+        "dratini"
+      ]
+    },
+    "legendary": {
+      "weight": 0.01,
+      "hatch_sec": 28800,
+      "stars": 4,
+      "families": [
+        "articuno",
+        "zapdos",
+        "moltres",
+        "mewtwo",
+        "mew"
+      ]
+    }
+  },
+  "empty_pool_cycle": [
+    "rare",
+    "uncommon",
+    "common",
+    "legendary"
+  ],
+  "rare_pity": 10,
+  "commemorative_hatch_sec": 3600,
+  "quality_weights": [
+    {
+      "min": 0,
+      "max": 1,
+      "weights": {
+        "common": 0.7,
+        "uncommon": 0.25,
+        "rare": 0.05,
+        "legendary": 0.0
+      }
+    },
+    {
+      "min": 2,
+      "max": 3,
+      "weights": {
+        "common": 0.6,
+        "uncommon": 0.3,
+        "rare": 0.1,
+        "legendary": 0.0
+      }
+    },
+    {
+      "min": 4,
+      "max": 5,
+      "weights": {
+        "common": 0.495,
+        "uncommon": 0.35,
+        "rare": 0.15,
+        "legendary": 0.005
+      }
+    },
+    {
+      "min": 6,
+      "max": 6,
+      "weights": {
+        "common": 0.39,
+        "uncommon": 0.4,
+        "rare": 0.2,
+        "legendary": 0.01
+      }
+    }
+  ]
 }

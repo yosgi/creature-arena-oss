@@ -16,12 +16,12 @@ extends RefCounted
 const Loc := preload("res://scripts/i18n/loc.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 
-const ROSTER_PATH := "res://data/roster_001_100.json"
+const ROSTER_PATH := "res://data/roster_001_151.json"
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
 const EGG_POOLS_PATH := "res://data/egg_pools.json"
 const TEAM_SIZE := 3
 const TIER_ORDER: Array[String] = ["common", "uncommon", "rare", "legendary"]
-const DRAW_TIERS: Array[String] = ["common", "uncommon", "rare"]   # 品质分概率表覆盖的稀有度（传说池恒为 0）
+const DRAW_TIERS: Array[String] = ["common", "uncommon", "rare", "legendary"]
 const QUALITY_SUM_MAX := 6                                          # 三场品质分之和的上限（3 × 困难 2）
 const EGG_SOURCE := "egg"
 
@@ -348,7 +348,6 @@ func quality_tier_weights(quality_sum: int) -> Dictionary:
 	if not found:
 		for t in DRAW_TIERS:
 			out[t] = maxf(0.0, egg_tier_weight(t))
-	out["legendary"] = 0.0
 	return out
 
 
@@ -431,8 +430,6 @@ func _validate_pools(errors: Array[String], starter_seen: Dictionary) -> void:
 	for t in DRAW_TIERS:
 		if not egg_tiers.has(t):
 			errors.append("egg tier %s missing" % t)
-	if egg_tier_weight("legendary") != 0.0:
-		errors.append("legendary weight must stay 0")
 	for t in egg_empty_cycle:
 		if not egg_tiers.has(str(t)):
 			errors.append("empty_pool_cycle lists unknown tier %s" % t)

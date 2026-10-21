@@ -8,15 +8,15 @@
 | `effects/spells/`、`effects/particles/`、`../asset_library/catalog/effects.csv` | 22 张像素技能动画图条、71 张粒子贴图，按属性和用途建立索引 | DevWizard、Kenney；逐图来源见索引 | CC0；仓库内收录 |
 | `effects/pixelated_lightning.png` | 像素电光效果 | 13rice，[Radial lightning effect](https://opengameart.org/content/radial-lightning-effect) | CC0；仓库内收录 |
 | `audio/*.ogg` | 11 个初版界面、卡牌、命中与木桶音效；映射见 [音效清单](audio/README.md) | Kenney `interface-sounds.zip`、`impact-sounds.zip` | CC0；仓库内收录，尚未接入运行代码 |
-| `pokemon/` | 全国图鉴前 100 个编号形态的八方向动画；每只按需收录运行所需动作 | CHUNSOFT 与 SpriteCollab 投稿者；每只见 `credits.txt`，经 [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) 整理 | 个人原型使用；已收录进仓库与公开网页，见下方来源说明 |
+| `pokemon/` | 第一世代全国图鉴 001–151 个形态的八方向动画；每只按需收录运行所需动作 | CHUNSOFT 与 SpriteCollab 投稿者；每只见 `credits.txt`，经 [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) 整理 | 个人原型使用；已收录进仓库与公开网页，见下方来源说明 |
 
 ## 宝可梦角色素材
 
-四个初始测试角色均有 `Walk`、`Idle`、`Attack`、`Pain`、`HitGround` 五组动画。前 100 个编号形态已接入；部分没有 `Pain` / `HitGround`，运行时依次使用 `Hurt` / `Faint`，仍无倒地帧时以 `Sleep` 姿态配合淡出。PNG 的 8 行对应 8 个朝向，每行动画帧数可从同目录的 `AnimData.xml` 读取，不能假设所有角色都是同一帧数。另保留 `*-Offsets.png` 和 `*-Shadow.png`，方便后续对齐身体和阴影。实际 `credits.txt` 表明这四组是 **CHUNSOFT 官方原作图**。
+四个初始测试角色均有 `Walk`、`Idle`、`Attack`、`Pain`、`HitGround` 五组动画。第一世代 151 个编号形态已接入；部分没有 `Pain` / `HitGround`，运行时依次使用 `Hurt` / `Faint`，仍无倒地帧时以 `Sleep` 姿态配合淡出。PNG 的 8 行对应 8 个朝向，每行动画帧数可从同目录的 `AnimData.xml` 读取，不能假设所有角色都是同一帧数。另保留 `*-Offsets.png` 和 `*-Shadow.png`，方便后续对齐身体和阴影。实际 `credits.txt` 表明这四组是 **CHUNSOFT 官方原作图**。
 
 SpriteCollab 的 [使用政策](https://github.com/PMDCollab/SpriteCollab#submission-and-use-policy)和 [CC BY-NC 4.0 文本](https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md)说明了社区投稿的非商业与署名条件；它不能替原作权利人授权官方角色图、宝可梦形象或商标。当前根据项目所有者要求，将这些角色用于公开可访问的个人原型；这不表示已取得原作权利人的授权。
 
-四个初始角色参考版本：SpriteCollab `d7bec2755646d0ea6ee6027630635b2be62e4788`；其余形态取自 `f31f25893fe2358e73bc9582f2de9a445ddaa9ad`。前 100 个形态的运行图片已收录在仓库；`tools/fetch_pokemon_reference.sh` 可重取最初 11 个形态。若将来使用社区补绘角色，还应按对应目录的 `credits.txt` 标注作者，并重新核查每项素材的权利。
+四个初始角色参考版本：SpriteCollab `d7bec2755646d0ea6ee6027630635b2be62e4788`；其余形态取自 `f31f25893fe2358e73bc9582f2de9a445ddaa9ad`。151 个形态的运行图片已收录在仓库；`tools/fetch_pokemon_reference.sh` 可重取最初 11 个形态。若将来使用社区补绘角色，还应按对应目录的 `credits.txt` 标注作者，并重新核查每项素材的权利。
 
 ## 使用建议
 

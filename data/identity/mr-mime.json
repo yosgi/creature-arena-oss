@@ -1,0 +1,22 @@
+{
+  "family_id": "mr-mime",
+  "role": "supporter",
+  "batch": "e",
+  "forms": {
+    "mr-mime": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "preferred_range": 145,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

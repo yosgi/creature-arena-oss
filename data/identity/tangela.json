@@ -1,0 +1,22 @@
+{
+  "family_id": "tangela",
+  "role": "defender",
+  "batch": "e",
+  "forms": {
+    "tangela": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "guardian",
+      "preferred_range": 95,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

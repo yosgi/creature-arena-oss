@@ -12,7 +12,7 @@ extends RefCounted
 #   creature、画像未知回落 default、席位加成夹到契约范围），不合格时返回 {}（房间据此拒绝开战）。
 # 客户端自报的进度不在这里校验（合作无资格门槛，奖励只按难度与胜负由客户端本机结算）。
 
-const ROSTER_PATH := "res://data/roster_001_100.json"
+const ROSTER_PATH := "res://data/roster_001_151.json"
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
 const DEFAULT_ENCOUNTERS_PATH := "res://data/pve_encounters.json"
 const PVE_RULES_PATH := "res://scripts/progress/pve_rules.gd"

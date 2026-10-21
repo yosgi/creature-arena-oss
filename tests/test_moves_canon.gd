@@ -179,8 +179,8 @@ func _test_learnsets(moves: Dictionary, learnsets: Dictionary, form_games: Dicti
 	_check(form_games.size() == form_info.size(), "form_games covers all %d forms" % form_info.size())
 	for fid in form_info:
 		_check(GAMES.has(str(form_games.get(fid, ""))), "%s has a source version group" % fid)
-	var creatures: Dictionary = config.section("creatures")
-	for fam in creatures:
+	# This source file intentionally audits the authored first-100 canon batch.
+	for fam in forms_by_family:
 		_check(learnsets.has(fam), "%s has a canon learnset" % fam)
 	var used: Dictionary = {}
 	for fam in learnsets:

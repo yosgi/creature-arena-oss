@@ -8,7 +8,7 @@ extends RefCounted
 # docs/v7_unite_contract.md 1.2 / “引擎实现说明”。identity 只覆盖它写出的字段；缺文件或条目不合法时回退旧数据并记入 merge_issues。
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const DEFAULT_PATH := "res://data/battle_config.json"
-const ROSTER_PATH := "res://data/roster_001_100.json"
+const ROSTER_PATH := "res://data/roster_001_151.json"
 const CANON_PATH := "res://data/moves_canon.json"
 # 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
 const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
@@ -47,11 +47,11 @@ static func load_default() -> RefCounted:
 		return from_dict({})
 	var roster_text := FileAccess.get_file_as_string(ROSTER_PATH)
 	if roster_text.is_empty():
-		push_error("battle_config: cannot read roster_001_100.json")
+		push_error("battle_config: cannot read roster_001_151.json")
 		return from_dict(parsed as Dictionary)
 	var roster_data: Variant = JSON.parse_string(roster_text)
 	if not roster_data is Dictionary:
-		push_error("battle_config: invalid roster_001_100.json")
+		push_error("battle_config: invalid roster_001_151.json")
 		return from_dict(parsed as Dictionary)
 	var canon: Variant = null
 	var canon_issue := ""

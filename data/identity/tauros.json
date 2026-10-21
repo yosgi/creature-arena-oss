@@ -1,0 +1,22 @@
+{
+  "family_id": "tauros",
+  "role": "speedster",
+  "batch": "e",
+  "forms": {
+    "tauros": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "preferred_range": 65,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -496,7 +496,7 @@ func _test_dex_states() -> void:
 		return {})
 	_check(svc.dex_state("caterpie") == "unlocked" and svc.dex_state("metapod") == "unlocked", "unlocking the line upgrades all its forms")
 	var counts: Dictionary = svc.dex_counts()
-	_check(int(counts["unlocked"]) + int(counts["seen"]) + int(counts["unseen"]) == 100, "dex counts sum to 100")
+	_check(int(counts["unlocked"]) + int(counts["seen"]) + int(counts["unseen"]) == 151, "dex counts sum to 151")
 	_check(svc.unlock_source("charmander") == "starter" and svc.unlock_source("onix") == "egg" and svc.family_tier("onix") == "rare", "unlock sources: starter / egg")
 	var mem = Backends.MemoryBackend.new()
 	var s2 = _service(mem)
@@ -513,7 +513,7 @@ func _test_team_rules() -> void:
 	for c in choices:
 		if bool((c as Dictionary)["unlocked"]):
 			open += 1
-	_check(choices.size() == 44 and open == 3, "team choices: 44 lines, 3 unlocked")
+	_check(choices.size() == 81 and open == 3, "team choices: 81 lines, 3 unlocked")
 	_check(str(svc.set_team(["charmander", "squirtle", "caterpie"])["error"]) == "locked", "locked line rejected")
 	_check(str(svc.set_team(["charmander", "charmander", "squirtle"])["error"]) == "duplicate", "duplicate rejected")
 	_check(str(svc.set_team(["charmander", "squirtle"])["error"]) == "team_size", "two members rejected")

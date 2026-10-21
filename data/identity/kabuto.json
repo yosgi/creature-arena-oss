@@ -1,0 +1,34 @@
+{
+  "family_id": "kabuto",
+  "role": "speedster",
+  "batch": "e",
+  "forms": {
+    "kabuto": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "preferred_range": 65,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    },
+    "kabutops": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser",
+      "preferred_range": 65,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

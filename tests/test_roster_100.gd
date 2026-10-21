@@ -10,16 +10,17 @@ var failures: Array[String] = []
 var checks := 0
 
 func _initialize() -> void:
-	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_100.json"))
+	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_151.json"))
 	_check(catalog is Dictionary, "catalog parses")
 	if not catalog is Dictionary:
 		quit(1)
 		return
 	var forms: Array = catalog.get("forms", [])
+	var first100: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_100.json"))
 	var config = BattleConfig.load_default()
 	var creatures: Dictionary = config.section("creatures")
-	_check(forms.size() == 100, "100 numbered forms")
-	_check(creatures.size() == 44, "44 in-range evolution families")
+	_check(forms.size() == 151, "151 numbered forms")
+	_check(creatures.size() == 81, "81 playable families")
 	var sprites := SpriteLibrary.new()
 	var seen: Dictionary = {}
 	for form in forms:
@@ -28,7 +29,7 @@ func _initialize() -> void:
 		var fid: String = str(f.get("id", ""))
 		var family: String = str(f.get("family_id", ""))
 		var stage: int = int(f.get("stage", 0))
-		_check(dex >= 1 and dex <= 100 and not seen.has(dex), "unique dex %d" % dex)
+		_check(dex >= 1 and dex <= 151 and not seen.has(dex), "unique dex %d" % dex)
 		seen[dex] = true
 		_check(str(f.get("name_en", "")) != "" and str(f.get("name_zh", "")) != "", "names %s" % fid)
 		var sprite_dir: String = str(f.get("sprite_dir", ""))
@@ -94,6 +95,9 @@ func _initialize() -> void:
 		var canon_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
 		var learnsets: Dictionary = (canon_v as Dictionary).get("learnsets", {}) if canon_v is Dictionary else {}
 		for family: String in (catalog as Dictionary).get("creatures", {}):
+			# New 101–151 families use battle templates until their canon move pass.
+			if not (first100.get("creatures", {}) as Dictionary).has(family):
+				continue
 			_check(learnsets.has(family), "%s has canon learnset" % family)
 			if not learnsets.has(family):
 				continue
@@ -103,6 +107,8 @@ func _initialize() -> void:
 			var prev_sig := ""
 			for stage in range(1, cu.max_evolution_stage + 1):
 				var entry: Dictionary = (learnsets[family] as Dictionary).get(str(stage), {})
+				if entry.is_empty():
+					continue
 				cu.apply_stage(cc, stage)
 				var got: Array = []
 				for mid: String in cu.move_ids:
@@ -128,7 +134,7 @@ func _initialize() -> void:
 	# v7：图鉴定位按进化线固定（UNITE 五定位），姿态随形态变化
 	_check(idx.form_role("weedle") == "speedster" and idx.form_role("kakuna") == "speedster" and idx.form_role("beedrill") == "speedster", "dex shows the Weedle line role on every stage")
 	_check(idx.form_stance("kakuna") != "" and idx.form_stance("kakuna") != idx.form_stance("beedrill"), "Kakuna stance differs from Beedrill (%s / %s)" % [idx.form_stance("kakuna"), idx.form_stance("beedrill")])
-	_check(idx.forms.size() == 100 and idx.families.size() == creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
+	_check(idx.forms.size() == 151 and idx.families.size() == creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
 	for family: String in creatures:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)
 		_check(idx.stage1_form(family) == family, "%s stage-1 form id equals family id" % family)

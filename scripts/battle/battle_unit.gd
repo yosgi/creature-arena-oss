@@ -175,6 +175,7 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	max_evolution_stage = max_stage_of(creature)
 	evolution_stage = clampi(stage, 1, max_evolution_stage)
 	var entry := stage_entry(creature, evolution_stage)
+	type = String(entry.get("type", creature.get("type", "normal")))
 	# v7：旧职业只作移动画像回退；五定位 / 姿态 / 个性来自个性层写入的阶段条目（BattleConfig.apply_identity）
 	var legacy_style := String(entry.get("role", creature.get("role", "ranged")))
 	move_style = String(entry.get("move_style", legacy_style))

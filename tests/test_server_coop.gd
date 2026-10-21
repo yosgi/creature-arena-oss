@@ -329,7 +329,7 @@ func _encounter_matches(room: Dictionary, sim, start: Dictionary) -> String:
 # ---------------------------------------------------------------- 单元
 
 func _unit_catalog() -> void:
-	_check(catalog.families.size() == 44 and catalog.families.has("bulbasaur") and not catalog.families.has("ivysaur"), "catalog: 44 stage-1 families, evolved forms excluded")
+	_check(catalog.families.size() == 81 and catalog.families.has("bulbasaur") and catalog.families.has("mew") and not catalog.families.has("ivysaur"), "catalog: 81 stage-1 families, evolved forms excluded")
 	_check(str(catalog.difficulties) == str(["easy", "normal", "hard"]) and catalog.content_version == "test-fixture", "catalog: three difficulties, content_version from file")
 	var dcases := [["easy", true], ["normal", true], ["hard", true], ["EASY", false], ["extreme", false], ["", false], [1, false], [null, false], [["hard"], false]]
 	var dok := true

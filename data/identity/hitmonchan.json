@@ -1,0 +1,22 @@
+{
+  "family_id": "hitmonchan",
+  "role": "all_rounder",
+  "batch": "e",
+  "forms": {
+    "hitmonchan": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "preferred_range": 65,
+      "audit": {
+        "design": false,
+        "implemented": false,
+        "auto_verified": "",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {},
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -46,7 +46,7 @@ func _run() -> void:
 	preview.setup(SpriteLibrary.new(), ["pikachu", "squirtle", "bulbasaur"])
 	vp.add_child(preview)
 	await process_frame
-	_check(preview.entries.size() == 44 and preview.entry_buttons.size() == 44, "picker lists 44 families")
+	_check(preview.entries.size() == 81 and preview.entry_buttons.size() == 81, "picker lists 81 families")
 	preview._select_species("vulpix")
 	_check(preview.selected[0] == "vulpix", "preview mode: any family selectable")
 	preview.queue_free()
@@ -87,7 +87,7 @@ func _test_progress_mode(locale: String) -> void:
 	_check_layout(picker, "[%s] team picker" % locale)
 
 	var touch = TouchList.of(picker.scroll)
-	_check(touch != null and touch.item_count() == 44, "[%s] list uses touch_list with 44 items" % locale)
+	_check(touch != null and touch.item_count() == picker.entries.size() * 2, "[%s] list registers selection and detail buttons for every family" % locale)
 	touch.clock_msec = func() -> int: return now_ms
 	var sounds: Array = []
 	picker.ui_sound.connect(func(id: String) -> void: sounds.append(id))
@@ -115,9 +115,11 @@ func _test_progress_mode(locale: String) -> void:
 	picker._choose_slot(0)
 	await _settle(touch, sounds)
 	vulpix = picker.entry_buttons["vulpix"]
+	picker.scroll.ensure_control_visible(vulpix)
+	await _frames(2)
 	var vc := vulpix.get_global_rect().get_center()
 	if not picker.scroll.get_global_rect().has_point(vc):
-		picker.scroll.scroll_vertical = int(vulpix.position.y)
+		picker.scroll.ensure_control_visible(vulpix)
 		await _frames(2)
 		vc = vulpix.get_global_rect().get_center()
 	_tap(vc, "touch")

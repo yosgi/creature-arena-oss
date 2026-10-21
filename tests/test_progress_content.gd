@@ -29,15 +29,15 @@ func _initialize() -> void:
 	var idx = ContentIndex.load_default()
 	var errors: Array[String] = idx.validate()
 	_check(errors.is_empty(), "content validates: %s" % [errors])
-	_check(idx.forms.size() == 100 and idx.families.size() == 44, "100 forms in 44 families")
+	_check(idx.forms.size() == 151 and idx.families.size() == 81, "151 forms in 81 families")
 	_check(idx.starter_families == ["bulbasaur", "charmander", "squirtle"], "starters from egg_pools.json: Bulbasaur / Charmander / Squirtle (%s)" % [idx.starter_families])
 	var pooled := 0
 	for tier in idx.egg_tier_order:
 		pooled += idx.egg_tier_families(tier).size()
-	_check(pooled + 3 == 44, "egg pools + starters cover exactly 44 families (%d + 3)" % pooled)
+	_check(pooled + 3 == 81, "egg pools + starters cover exactly 81 families (%d + 3)" % pooled)
 	for fam in idx.families:
 		_check(idx.starter_families.has(fam) or str(idx.reward_source.get(fam, "")) == "egg", "%s has an unlock source" % fam)
-	_check(idx.egg_tier_weight("legendary") == 0.0 and idx.egg_tier_families("legendary").is_empty(), "legendary pool weight 0, empty")
+	_check(idx.egg_tier_weight("legendary") == 0.01 and idx.egg_tier_families("legendary").size() == 5, "five legendary families can hatch")
 	# 旧关卡兼容桩：没有关卡
 	_check(idx.stage_ids().is_empty() and not idx.has_stage("stage_01") and idx.stage_name("stage_01") == "" and idx.npc_name("stage_01") == "", "no stages any more (compat stubs return empty)")
 	_test_quality_table(idx)
@@ -55,16 +55,16 @@ func _test_quality_table(idx) -> void:
 	var expect := {
 		0: [0.70, 0.25, 0.05], 1: [0.70, 0.25, 0.05],
 		2: [0.60, 0.30, 0.10], 3: [0.60, 0.30, 0.10],
-		4: [0.50, 0.35, 0.15], 5: [0.50, 0.35, 0.15],
-		6: [0.40, 0.40, 0.20],
+		4: [0.495, 0.35, 0.15, 0.005], 5: [0.495, 0.35, 0.15, 0.005],
+		6: [0.39, 0.40, 0.20, 0.01],
 	}
 	for q in expect:
 		var w: Dictionary = idx.quality_tier_weights(int(q))
 		var want: Array = expect[q]
-		_check(is_equal_approx(float(w["common"]), want[0]) and is_equal_approx(float(w["uncommon"]), want[1]) and is_equal_approx(float(w["rare"]), want[2]) and float(w["legendary"]) == 0.0,
+		_check(is_equal_approx(float(w["common"]), want[0]) and is_equal_approx(float(w["uncommon"]), want[1]) and is_equal_approx(float(w["rare"]), want[2]) and is_equal_approx(float(w["legendary"]), want[3] if want.size() > 3 else 0.0),
 			"quality sum %d -> %s (%s)" % [q, want, w])
 		var odds: Dictionary = EggRules.odds_for(idx, int(q))
-		_check(is_equal_approx(float(odds["common"]) + float(odds["uncommon"]) + float(odds["rare"]), 1.0) and is_equal_approx(float(odds["rare"]), want[2]), "odds for %d normalized" % q)
+		_check(is_equal_approx(float(odds["common"]) + float(odds["uncommon"]) + float(odds["rare"]) + float(odds["legendary"]), 1.0) and is_equal_approx(float(odds["rare"]), want[2]), "odds for %d normalized" % q)
 	_check(idx.quality_tier_weights(-3) == idx.quality_tier_weights(0) and idx.quality_tier_weights(99) == idx.quality_tier_weights(6), "quality sum clamped to 0..6")
 	# 难度越高，稀有越多（单调）
 	var prev := -1.0
@@ -75,7 +75,7 @@ func _test_quality_table(idx) -> void:
 
 
 func _test_validator_catches_problems() -> void:
-	var roster: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_100.json"))
+	var roster: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_151.json"))
 	var pools: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/egg_pools.json"))
 	var good = ContentIndex.from_dicts(roster, (pools as Dictionary).duplicate(true))
 	_check(good.validate().is_empty(), "from_dicts with the shipped pools validates")
@@ -86,7 +86,7 @@ func _test_validator_catches_problems() -> void:
 		"unknown family": func(p: Dictionary) -> void: ((p["tiers"] as Dictionary)["common"]["families"] as Array).append("missingno"),
 		"bad starter": func(p: Dictionary) -> void: p["starter_families"] = ["bulbasaur", "charmander", "missingno"],
 		"two starters": func(p: Dictionary) -> void: p["starter_families"] = ["bulbasaur", "charmander"],
-		"legendary weight": func(p: Dictionary) -> void: (p["tiers"] as Dictionary)["legendary"]["weight"] = 0.1,
+		"negative legendary weight": func(p: Dictionary) -> void: (p["tiers"] as Dictionary)["legendary"]["weight"] = -0.1,
 		"no quality table": func(p: Dictionary) -> void: p.erase("quality_weights"),
 		"quality gap": func(p: Dictionary) -> void: ((p["quality_weights"] as Array)[1] as Dictionary)["min"] = 3,
 		"quality short": func(p: Dictionary) -> void: (p["quality_weights"] as Array).pop_back(),
