@@ -860,7 +860,7 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 			return false
 		# 刷新只延长不缩短
 		u.statuses[status_id] = maxf(dur, float(u.statuses[status_id]))
-		u.status_sources[status_id] = {"source_id": source_id, "move_id": move_id}
+		u.status_sources[status_id] = _status_source(src, source_id, move_id)
 		if refresh == "add_stack" and n < max_stacks:
 			u.status_stacks[status_id] = n + 1
 			_emit("status_stacks_changed", {"unit_id": u.id, "side": u.side, "status": status_id, "stacks": n + 1,
@@ -873,7 +873,7 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 		return true
 	u.statuses[status_id] = dur
 	u.status_stacks[status_id] = 1
-	u.status_sources[status_id] = {"source_id": source_id, "move_id": move_id}
+	u.status_sources[status_id] = _status_source(src, source_id, move_id)
 	u.status_carry[status_id] = 0.0
 	if control == "paralysis":
 		u.para_check_left = maxf(0.1, float(def.get("check_interval", 1.0)))
@@ -883,6 +883,12 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	# v7：施加方的 status_applied 个性规则（规则自身施加的状态不触发，见 identity._depth）
 	identity.on_status_applied(self, src, u, status_id, move_id)
 	return true
+
+
+# 状态来源记录。by_partner 在施加时定格（伙伴 5 s 后退场，持续效果还会继续结算）：
+# 伙伴施加的持续伤害 × cards.partner.attack_mult、持续治疗 × support_mult，命中抽牌进度 × draw_progress_mult。
+func _status_source(src, source_id: String, move_id: String) -> Dictionary:
+	return {"source_id": source_id, "move_id": move_id, "by_partner": src != null and bool(src.is_partner)}
 
 
 # 打断进行中的前摇 / 突进（不结算）；施放中的绝招（channeling）与入场不受影响。
@@ -951,8 +957,12 @@ func _tick_statuses() -> void:
 			var def: Dictionary = config.status_def(status_id)
 			var src: Dictionary = u.status_sources.get(status_id, {})
 			var n: int = u.stacks_of(status_id)
+			var by_partner := bool(src.get("by_partner", false))
 			var heal_pct: float = float(def.get("heal_pct_per_second", def.get("heal_pct", 0.0))) * float(n)
 			var dmg_pct: float = float(def.get("damage_pct_per_second", def.get("dot_pct", 0.0))) * float(n)
+			if by_partner:
+				heal_pct *= partner_mult("support_mult")
+				dmg_pct *= partner_mult("attack_mult")
 			if heal_pct > 0.0 or dmg_pct > 0.0:
 				var carry: float = float(u.status_carry.get(status_id, 0.0)) + float(u.max_hp) * (heal_pct + dmg_pct) * tick_delta
 				var amount := int(floor(carry))
@@ -961,7 +971,7 @@ func _tick_statuses() -> void:
 					if heal_pct > 0.0:
 						heal_unit(u, amount, String(src.get("source_id", "")), String(src.get("move_id", "")))
 					else:
-						_status_damage(u, status_id, amount, String(src.get("source_id", "")))
+						_status_damage(u, status_id, amount, String(src.get("source_id", "")), by_partner)
 			if String(def.get("control", "")) == "paralysis":
 				u.para_check_left -= tick_delta
 				if u.para_check_left <= TIME_EPSILON:
@@ -978,9 +988,9 @@ func _tick_statuses() -> void:
 	_process_faints()
 
 
-# 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度。
-# 保护屏障不挡持续伤害；不唤醒睡眠。
-func _status_damage(u, status_id: String, amount: int, source_id: String) -> void:
+# 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度
+#（伙伴施加的 × draw_progress_mult，by_partner 取施加时的记录）。保护屏障不挡持续伤害；不唤醒睡眠。
+func _status_damage(u, status_id: String, amount: int, source_id: String, by_partner: bool = false) -> void:
 	if is_over or not u.is_targetable():
 		return
 	amount = mini(amount, u.hp)
@@ -998,11 +1008,11 @@ func _status_damage(u, status_id: String, amount: int, source_id: String) -> voi
 		"terrain_multiplier": 1.0,
 		"shielded": false,
 		"critical": false,
-		"by_partner": false,
+		"by_partner": by_partner,
 		"status": status_id,
 	})
 	var src = units.get(source_id)
-	rules.on_damage(self, src, u, amount, "")
+	rules.on_damage(self, src, u, amount, "", by_partner)
 
 
 # 治疗（技能 / 地形 / regen）：不超过 max_hp，0 点不发事件。
@@ -2393,8 +2403,10 @@ func load_snapshot(snap: Dictionary) -> void:
 				if sv is Dictionary:
 					u.statuses[String(sid)] = float((sv as Dictionary).get("time_left", 0.0))
 					u.status_stacks[String(sid)] = maxi(1, int((sv as Dictionary).get("stacks", 1)))
-					# 施加该状态的招式 id（供视图恢复按招式区分的持续特效）与施加者 id（v7 起写出；旧快照为 ""）
-					u.status_sources[String(sid)] = {"source_id": String((sv as Dictionary).get("source_id", "")), "move_id": String((sv as Dictionary).get("source", ""))}
+					# 施加该状态的招式 id（供视图恢复按招式区分的持续特效）与施加者 id（v7 起写出；旧快照为 ""）；
+					# by_partner（伙伴施加，只在为 true 时出现）让镜像按伙伴倍率结算持续效果
+					u.status_sources[String(sid)] = {"source_id": String((sv as Dictionary).get("source_id", "")), "move_id": String((sv as Dictionary).get("source", "")),
+						"by_partner": bool((sv as Dictionary).get("by_partner", false))}
 				else:
 					u.statuses[String(sid)] = float(sv)
 					u.status_stacks[String(sid)] = 1

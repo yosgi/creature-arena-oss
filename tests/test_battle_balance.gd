@@ -6,6 +6,10 @@ extends SceneTree
 # 抽牌进度贡献占比、绝招（自动 / 手动）、暴击率。另测 1v1 / 2v2 每 step 与快照编码（scripts/net/serde.gd）耗时。
 #   godot --headless --path . -s res://tests/test_battle_balance.gd
 #   可选参数：-- --seeds=N  --no-perf
+# ROOM1V1：房间 1v1 默认阵容（room_rosters），两个席位都由 default 战术 AI 代打（2V2 同理，四个席位）。
+# 调参时用 tools/balance/probe.gd 多进程并行扫种子（只统计胜负，可交换阵容）。随机 PvE 的平衡见 tests/test_pve_balance.gd。
+# 注意：AI 对 AI 时同一 tick 内按席位顺序决策，后决策的 B 席位能对 A 刚换上的单位立刻反制（真人对局不存在），
+# 两边首发相同且触发克制换人时会明显偏向 B；判断阵容强弱请同时看交换阵容后的结果。
 # 断言只做健全性检查（全部对局结束、bot / AI 无 card_rejected、v5 下无来回换人）；数值供人工对比。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
@@ -39,12 +43,14 @@ func _initialize() -> void:
 	print("BAL core config version %d (%s)" % [int(_base.get("version", 0)), "v5 rules" if _v5 else "pre-v5 rules"])
 	var solo := _series("1v1", seeds)
 	_report("SOLO", solo)
+	var room := _series("room1v1", seeds)
+	_report("ROOM1V1", room)
 	var duo := _series("2v2", seeds)
 	_report("2V2", duo)
 	_coop_series()
 	if perf:
 		_perf()
-	for r in solo + duo:
+	for r in solo + room + duo:
 		_check(bool(r["over"]), "every match ends (%s seed %d)" % [r["mode"], int(r["seed"])])
 		_check(int(r["rejected"]) == 0, "no card_rejected (%s seed %d: %d)" % [r["mode"], int(r["seed"]), int(r["rejected"])])
 		if _v5:
@@ -77,8 +83,9 @@ func _series(mode: String, n: int) -> Array:
 	var rows: Array = []
 	for s in range(1, n + 1):
 		var sim
-		if mode == "2v2":
-			sim = BattleSim.new(_cfg(), s, {}, BattleSim.default_match(_cfg(), "2v2"))
+		if mode == "2v2" or mode == "room1v1":
+			# 房间默认阵容（room_rosters），所有席位 default 战术 AI
+			sim = BattleSim.new(_cfg(), s, {}, BattleSim.default_match(_cfg(), "2v2" if mode == "2v2" else "1v1"))
 			for side in sim.sides:
 				sim.set_tactics(side, true, "default")
 		else:

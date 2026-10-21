@@ -44,7 +44,7 @@
 | `POST /api/rooms/join` | `{"protocol_version":1, "invite_token"}` | 200 `{room_id, seat:"guest", side:"opponent", session_token, ws_url}` | 400 `version_mismatch`，404 `invite_not_found`（未知或已过期），409 `room_full`，410 `room_closed`，429 `rate_limited` |
 | `GET /api/rooms/<room_id>` | 头 `Authorization: Bearer <session_token>` | 200 `{room: RoomState}` | 401 `unauthorized`，404 `room_not_found` |
 | `POST /api/rooms/<room_id>/leave` | 同上鉴权 | 200 `{room: RoomState}` | 401，404 |
-| `GET /healthz` | — | 200 `{ok:true, rooms:n, protocol_version}` | — |
+| `GET /healthz` | — | 200 `{ok:true, rooms:n, protocol_version, config_hash?}` | — |
 | `GET /`、静态文件、`GET /join/<token>` | — | 网页文件；`/join/*` 返回 `index.html` | 404 |
 
 `ws_url`：配置了 `public_ws_url` 时用它，否则 `ws://<请求 Host 的主机名>:<ws_port>`。浏览器跨端口访问 API 时需要 CORS：对 `/api/*` 返回 `Access-Control-Allow-Origin: *`、允许 `Authorization, Content-Type` 头，并响应 `OPTIONS` 预检。
@@ -89,7 +89,7 @@
 | --- | --- | --- |
 | `welcome` | seat, side, room, last_seq | hello 成功；`last_seq` 为服务端已处理的该席位最大 seq |
 | `room` | room | RoomState 变化时发 |
-| `start` | seed_hidden(true), config_version, tick_rate | 进入 playing 时发；随后立即发完整 `snapshot` |
+| `start` | seed_hidden(true), config_version, tick_rate, config_hash? | 进入 playing 时发；随后立即发完整 `snapshot`。`config_hash` 为服务端战斗内容指纹（含招式库，见 v5 契约），客户端与本地指纹比对判断内容是否一致 |
 | `snapshot` | tick, state | `sim.snapshot(该席位 side)`，频率 `snapshot_hz`；重连后先发一次完整快照 |
 | `events` | tick, events | 每个产生事件的 tick 发一次，已按席位过滤私有字段 |
 | `ack` | seq, ok, reason | 对每个带 seq 的意图恰好一个 ack；重复 seq 返回缓存的同一 ack，**不会重复执行** |

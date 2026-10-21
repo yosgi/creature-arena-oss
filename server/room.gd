@@ -1035,7 +1035,7 @@ func _begin_battle(now: float) -> void:
 		_issue_claims()
 	_set_state("playing", now, "countdown_done")
 	_snap_acc = 0.0
-	var fields := {"mode": mode, "tick_rate": runner.tick_rate(), "config_version": runner.config_version(), "match_seq": match_seq}
+	var fields := {"mode": mode, "tick_rate": runner.tick_rate(), "config_version": runner.config_version(), "config_hash": runner.config_hash(), "match_seq": match_seq}
 	if is_coop():
 		fields["battle_id"] = battle_id
 		fields["difficulty"] = match_difficulty()
@@ -1315,6 +1315,9 @@ func _flush_events() -> void:
 # start：所有模式带 match_seq；coop_pve 另带 battle_id、本席位的 claim_token（只发给本席位）、difficulty 与 encounter
 func _send_start(seat: Seat) -> void:
 	var msg := {"t": "start", "seed_hidden": true, "config_version": runner.config_version(), "tick_rate": runner.tick_rate(), "mode": mode, "match_seq": match_seq}
+	var chash: String = runner.config_hash()
+	if chash != "":
+		msg["config_hash"] = chash
 	if is_coop():
 		msg["difficulty"] = match_difficulty()
 		msg["encounter"] = public_encounter()

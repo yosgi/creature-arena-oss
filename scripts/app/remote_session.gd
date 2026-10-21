@@ -158,6 +158,7 @@ var _card_by_seq: Dictionary = {}
 var _local_rejects: Dictionary = {}    # card_id -> socket 时钟：本地已合成 card_rejected
 var _server_rejects: Dictionary = {}   # card_id -> socket 时钟：服务端已发来本方 card_rejected
 var _config = null
+var config_mismatch: bool = false   # 最近一次 start 的 config_hash 与本地战斗配置指纹不同
 
 
 func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_version: int = 1, p_sim_factory: Callable = Callable()) -> void:
@@ -757,6 +758,7 @@ func _on_room_updated(p_room: Dictionary) -> void:
 # 换局判断：服务端 start / RoomState 带 match_seq（对局序号）时以它为准；没有时用快照 tick 回退
 #（新一局 tick 从 0 起，同一局 tick 单调递增）。断线跨局时重连补发的 start 因此不会被当作同一局。
 func _on_match_started(info: Dictionary) -> void:
+	_check_config_hash(info.get("config_hash", null))
 	var seq_changed := _note_match_seq(info.get("match_seq", null))
 	# 重连补发的 start：继续使用同一镜像，只等完整快照覆盖（若其实已换局，快照 tick 回退会再判出）
 	var resync := _resync_same_match and not seq_changed
@@ -766,6 +768,22 @@ func _on_match_started(info: Dictionary) -> void:
 	if is_coop():
 		_note_coop_fields(info)
 		_take_claim_token(info)
+
+
+# start 的 config_hash（服务端战斗内容指纹，含招式库）与本地配置指纹不同：本地镜像的招式 / 数值与服务端不一致
+#（多为网页缓存了旧版本）。记 config_mismatch 并警告一次；对局照常进行（权威结果在服务端）。旧服务端不带该字段时不判定。
+func _check_config_hash(v: Variant) -> void:
+	if not v is String or str(v) == "":
+		return
+	if _config == null:
+		_config = BattleConfig.load_default()
+	if not _config.has_method("fingerprint"):
+		return
+	var local: String = str(_config.fingerprint())
+	var mismatch: bool = local != str(v)
+	if mismatch and not config_mismatch:
+		push_warning("RemoteSession: battle config differs from server (local %s, server %s); reload to update" % [local, str(v)])
+	config_mismatch = mismatch
 
 
 # 合作：start 中本席位的 claim_token 交给进度服务暂存（领取成功后由进度服务删除）；同一凭据只暂存一次。

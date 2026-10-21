@@ -289,15 +289,18 @@ func stacks_of(status_id: String) -> int:
 	return maxi(1, int(status_stacks.get(status_id, 1)))
 
 
-# 快照 / HUD 用的状态视图：{status_id: {time_left, stacks, source, source_id}}；source 为施加该状态的招式 id（无则 ""），
-# source_id 为施加者单位 id（v7 起写出，重连后持续伤害仍归属施加者）。
+# 快照 / HUD 用的状态视图：{status_id: {time_left, stacks, source, source_id[, by_partner]}}；source 为施加该状态的招式 id（无则 ""），
+# source_id 为施加者单位 id（v7 起写出，重连后持续伤害仍归属施加者）；by_partner 只在伙伴施加时出现（true）。
 func status_view() -> Dictionary:
 	var out := {}
 	for sid in statuses:
 		if float(statuses[sid]) > 0.000001:
 			var src: Dictionary = status_sources.get(sid, {}) if status_sources.get(sid, {}) is Dictionary else {}
-			out[String(sid)] = {"time_left": float(statuses[sid]), "stacks": stacks_of(String(sid)), "source": String(src.get("move_id", "")),
+			var v := {"time_left": float(statuses[sid]), "stacks": stacks_of(String(sid)), "source": String(src.get("move_id", "")),
 				"source_id": String(src.get("source_id", ""))}
+			if bool(src.get("by_partner", false)):
+				v["by_partner"] = true
+			out[String(sid)] = v
 	return out
 
 
