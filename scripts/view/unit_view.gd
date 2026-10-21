@@ -181,7 +181,7 @@ func _ratio(u) -> float:
 
 
 func _anim_for_state(s: String) -> String:
-	if s == "attacking":
+	if s == "attacking" or s == "channeling":
 		return "attack"
 	if s == "hurt":
 		return "hurt"
@@ -467,6 +467,15 @@ func on_attack_started(move_id: String, p_target_id: String, windup: float) -> v
 	var a = sprites.get_anim("attack") if sprites != null else null
 	if a != null and a.total_time > 0.0:
 		anim_rate = clampf(a.total_time / (windup_total + 0.15), 0.5, 2.0)
+
+
+# 绝招没有独立的角色序列帧时，以该宝可梦自己的八方向 Attack 动作完成施放。
+# 动作时长对齐预警；持续技保持末帧，直到模拟器退出 channeling。
+func on_signature_started(windup: float) -> void:
+	_set_anim("attack", true)
+	var a = sprites.get_anim("attack") if sprites != null else null
+	if a != null and a.total_time > 0.0:
+		anim_rate = clampf(a.total_time / maxf(0.15, windup), 0.45, 2.0)
 
 
 func on_damaged(heavy: bool = false) -> void:

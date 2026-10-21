@@ -704,8 +704,7 @@ func handle_event(ev: Dictionary) -> void:
 		"ultimate_pulse":
 			_on_ultimate_pulse(ev)
 		"ultimate_pattern_started":
-			var point := to_display(_vec(ev.get("center", Vector2.ZERO)))
-			_fx.spawn_ring(point, 20.0, 90.0, _move_color(str(ev.get("move_id", ""))), 5.0, 0.7)
+			_on_ultimate_pattern_started(ev)
 		"field_chain":
 			var from := to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var to := to_display(_vec(ev.get("to", Vector2.ZERO)))
@@ -1323,6 +1322,7 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		_tele[id] = {"data": data, "time_left": w, "sim_tl": w, "seen": false, "gone": false, "gone_t": 0.0}
 	var v = _views.get(str(ev.get("unit_id", "")))
 	if v != null:
+		v.on_signature_started(float(ev.get("windup", 1.0)))
 		var col := _move_color(str(ev.get("move_id", "")))
 		_fx.spawn_ring(v.position, 6.0, 60.0, col, 6.0, 0.5, 0.45)
 		_fx.spawn_beam(v.position, col, 0.5)
@@ -1373,6 +1373,44 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	_flash_color = col.lightened(0.6)
 
 
+# 大招机制各自的起手反馈；角色施放动作由 UnitView 按该宝可梦的 Attack 动画播放。
+func _on_ultimate_pattern_started(ev: Dictionary) -> void:
+	var pattern := str(ev.get("pattern", ""))
+	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
+	var col := _move_color(str(ev.get("move_id", "")))
+	var caster = _views.get(str(ev.get("unit_id", "")))
+	var at: Vector2 = caster.position if caster != null else focus
+	match pattern:
+		"status":
+			_fx.spawn_prim("lattice", focus, focus, col, {"r": 62.0, "life": 0.65})
+		"healing":
+			_fx.spawn_plus(at, HEAL_COLOR, 7, 0.85)
+			_fx.spawn_dome(at, 58.0, HEAL_COLOR, 0.65)
+		"rage":
+			_fx.spawn_prim("starburst", at, at, col, {"r": 55.0, "n": 9, "life": 0.65})
+		"counter":
+			_fx.spawn_dome(at, 68.0, SHIELD_COLOR, 0.75)
+		"orbit":
+			_fx.spawn_prim("orbit", at, focus, col, {"r": 48.0, "n": 4, "life": 0.95})
+		"delayed", "orb":
+			_fx.spawn_prim("converge", focus, focus, col, {"r": 95.0 if pattern == "orb" else 72.0, "life": 0.9})
+		"storm":
+			_fx.spawn_prim("lattice", focus, focus, Color("9ee8ff"), {"r": 110.0, "life": 0.8})
+		"spikes":
+			_fx.spawn_prim("cracks", focus, focus, col, {"r": 75.0, "life": 0.8})
+		"clones":
+			_fx.spawn_prim("afterimage", at, focus, col, {"n": 3, "r": 70.0, "life": 0.7})
+		"slam":
+			_fx.spawn_pillars(at, col, 0.65)
+		"ring", "aura":
+			_fx.spawn_prim("spiral", at, focus, col, {"r": 65.0, "life": 0.7})
+		"laser", "channel":
+			_fx.spawn_prim("converge", at, focus, col, {"r": 48.0, "life": 0.65})
+		"dash", "ricochet":
+			_fx.spawn_prim("speedlines", at, focus, col, {"n": 7, "life": 0.55})
+	_fx.spawn_ring(at, 8.0, 52.0, col, 4.0, 0.45)
+
+
 # 后续段独立演出；前摇仍由原招式预警提供，持续区域由快照绘制。
 func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var col := _move_color(str(ev.get("move_id", "")))
@@ -1381,12 +1419,38 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	if bool(ev.get("line", false)):
 		var direction := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
 		var start := to_display(_vec(ev.get("origin", Vector2.ZERO)))
-		_pfx.spawn_signature_line(start, direction,
-			float(ev.get("length", 100.0)), float(ev.get("width", 48.0)), col, {})
+		if pattern == "dash" or pattern == "ricochet":
+			_fx.spawn_streak(start, start + direction * float(ev.get("length", 100.0)), col, 0.48)
+			_fx.spawn_prim("speedlines", focus, start, col, {"n": 6, "life": 0.4})
+		else:
+			_pfx.spawn_signature_line(start, direction,
+				float(ev.get("length", 100.0)), float(ev.get("width", 48.0)), col, {}, 0.48 if pattern == "channel" else 0.7)
 	else:
-		_fx.spawn_ring(focus, 8.0, float(ev.get("radius", 70.0)), col, 5.0, 0.48)
-		if ["orb", "storm", "slam", "spikes", "ring"].has(pattern):
-			_pfx.spawn_elemental_impact(str(_move(str(ev.get("move_id", ""))).get("type", "normal")), focus, col, 1.4, 0.45)
+		match pattern:
+			"orb", "delayed":
+				_pfx.spawn_signature_circle(focus, float(ev.get("radius", 100.0)), col,
+					_pfx.get_frames(str(_move(str(ev.get("move_id", ""))).get("vfx", ""))), 0.7,
+					str(_move(str(ev.get("move_id", ""))).get("type", "normal")))
+			"storm":
+				_fx.spawn_prim("lattice", focus, focus, Color("9ee8ff"), {"r": float(ev.get("radius", 100.0)), "life": 0.65})
+			"spikes":
+				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
+				_fx.spawn_pillars(focus, col, 0.4)
+			"slam":
+				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.6})
+				_fx.spawn_debris(focus, col, 7, 0.55)
+			"clones":
+				_fx.spawn_prim("afterimage", focus, focus, col, {"n": 3, "r": 46.0, "life": 0.5})
+			"counter":
+				_fx.spawn_dome(focus, float(ev.get("radius", 80.0)), col, 0.6)
+			"ring":
+				_fx.spawn_ring(focus, float(ev.get("radius", 70.0)) * 0.7, float(ev.get("radius", 70.0)), col, 7.0, 0.48)
+			"aura":
+				_fx.spawn_prim("spiral", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.55})
+			"orbit":
+				_fx.spawn_prim("orbit", focus, focus, col, {"r": 44.0, "n": 4, "life": 0.55})
+			_:
+				_fx.spawn_ring(focus, 8.0, float(ev.get("radius", 70.0)), col, 5.0, 0.48)
 	if ["slam", "orb", "ricochet"].has(pattern):
 		_shake_t = 0.16
 		_shake_amp = SHAKE_AMP * 0.55

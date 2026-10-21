@@ -73,6 +73,7 @@ func _run() -> void:
 	await _test_2v2_battle()
 	await _test_vfx_profiles()
 	await _test_v5_status_and_effects()
+	await _test_ultimate_pattern_visuals()
 	await _test_crit_feedback()
 	await _test_visual_scale()
 	Loc.set_locale("en")
@@ -124,6 +125,38 @@ func _pump(sim, view: Node2D, frames: int = 1) -> void:
 func _drain(sim, view: Node2D) -> void:
 	for ev in sim.drain_events():
 		view.handle_event(ev)
+
+
+func _test_ultimate_pattern_visuals() -> void:
+	var sim = MockSim.new()
+	var view := _make_view(sim)
+	var caster = view.get_unit_view("player_0")
+	view.handle_event({"type": "signature_telegraph", "telegraph_id": "pose_check", "unit_id": "player_0",
+		"side": "player", "move_id": "thunderbolt", "shape": "circle", "center": Vector2(240, 240),
+		"origin": Vector2(240, 350), "direction": Vector2.UP, "radius": 70.0, "length": 110.0,
+		"width": 0.0, "windup": 1.0})
+	_check(caster.anim_name == "attack" and caster.call("_anim_for_state", "channeling") == "attack",
+		"signature uses the caster's attack sprite animation")
+	var patterns := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter",
+		"ricochet", "clones", "slam", "laser", "orb", "storm", "spikes", "ring"]
+	for pattern in patterns:
+		view.get_effect_layer().clear()
+		view.get_pixel_effect_layer().clear()
+		view.handle_event({"type": "ultimate_pattern_started", "unit_id": "player_0", "side": "player",
+			"move_id": "thunderbolt", "pattern": pattern, "center": Vector2(240, 240), "duration": 2.0})
+		_check(view.get_effect_layer().effect_count() > 0, "%s has a cast visual" % pattern)
+		if not ["status", "healing", "rage"].has(pattern):
+			view.get_effect_layer().clear()
+			view.get_pixel_effect_layer().clear()
+			view.handle_event({"type": "ultimate_pulse", "unit_id": "player_0", "side": "player", "move_id": "thunderbolt",
+				"pattern": pattern, "center": Vector2(240, 240), "origin": Vector2(240, 350), "direction": Vector2.UP,
+				"radius": 75.0, "length": 120.0, "width": 55.0, "line": ["channel", "laser", "dash", "ricochet"].has(pattern),
+				"pulse": 0, "hit_ids": []})
+			_check(view.get_effect_layer().effect_count() + view.get_pixel_effect_layer().effect_count() > 0,
+				"%s has an impact visual" % pattern)
+	_tick_view(view, DT)
+	await process_frame
+	view.queue_free()
 
 
 func _test_layout() -> void:

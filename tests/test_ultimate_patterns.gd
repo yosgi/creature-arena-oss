@@ -2,6 +2,7 @@ extends SceneTree
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const Serde := preload("res://scripts/net/serde.gd")
 
@@ -21,6 +22,17 @@ func _initialize() -> void:
 	if seen.size() != UltimatePatterns.PATTERNS.size():
 		_fail("missing pattern archetypes")
 		return
+	var forms := 0
+	for creature_id in cfg.section("creatures"):
+		var creature: Dictionary = cfg.creature(String(creature_id))
+		var unit = BattleUnit.new()
+		unit.setup("audit_0", "player", 0, String(creature_id), creature, {})
+		for stage in range(1, unit.max_evolution_stage + 1):
+			unit.apply_stage(creature, stage)
+			forms += 1
+			if not UltimatePatterns.PATTERNS.has(String(cfg.move(unit.signature_move_id).get("ultimate_pattern", ""))):
+				_fail("creature stage missing ultimate: %s stage %d" % [creature_id, stage])
+				return
 	var sim = BattleSim.new(cfg, 44)
 	sim.set_tactics_enabled("opponent", false)
 	var caster = sim.get_active_unit("player")
@@ -119,7 +131,7 @@ func _initialize() -> void:
 	if not resolved or not patterned:
 		_fail("normal signature resolution was not wired to patterns")
 		return
-	print("PASS test_ultimate_patterns: %d signature moves, %d patterns, terrain and snapshot" % [count, seen.size()])
+	print("PASS test_ultimate_patterns: %d signature moves, %d patterns, %d creature stages, terrain and snapshot" % [count, seen.size(), forms])
 	quit(0)
 
 func _fail(message: String) -> void:
