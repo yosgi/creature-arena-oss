@@ -21,6 +21,7 @@ var entries: Array = []                  # 阶段 1 形态字典（44 个）
 var selected: Array[String] = ["pikachu", "squirtle", "bulbasaur"]
 var slot_index := 0
 var progress = null
+var title_key := "progress.team.title"
 var content = null
 var icons = null
 var title_label: Label
@@ -194,7 +195,7 @@ func _name(id: String) -> String:
 func refresh_texts() -> void:
 	if title_label == null:
 		return
-	title_label.text = Loc.t("progress.team.title")
+	title_label.text = Loc.t(title_key)
 	hint_label.text = Loc.t("progress.team.hint" if progress != null else "progress.team.hint_preview")
 	for i in 3:
 		var slot := slot_buttons[i]

@@ -192,8 +192,12 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 # 房主建房：p_mode 为 "1v1"（2 席位）或 "2v2"（4 席位）
 func start_create(p_mode: String = AppSettings.MODE_1V1) -> void:
 	mode = AppSettings.normalize_mode(p_mode)
+	local_team = AppSettings.normalize_coop_team(join_team)
 	_set_busy("room.busy.creating")
-	api.create_room(mode, _on_create_done)
+	if local_team.is_empty():
+		api.create_room(mode, _on_create_done)
+	else:
+		api.create_room(mode, _on_create_done, {"team": local_team.duplicate()})
 
 
 # 房主建合作房：p_difficulty 为 easy / normal / hard，team 为本机编队（3 个 family_id）。
@@ -1769,8 +1773,10 @@ class CoopClaims extends RefCounted:
 			out.append({"claim_token": token, "settled": settled, "created_at_utc": created})
 		return out
 
-	# 本机编队（进度服务当前队伍）；不合法返回 []
+	# 本机在线编队；旧进度服务没有独立队伍时回退到单人编队。
 	static func local_team(p) -> Array:
+		if _has(p, "get_online_team"):
+			return AppSettings.normalize_coop_team((p as Object).call("get_online_team"))
 		if not _has(p, "get_team"):
 			return []
 		return AppSettings.normalize_coop_team((p as Object).call("get_team"))

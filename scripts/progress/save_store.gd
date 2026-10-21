@@ -67,7 +67,7 @@ const MAX_TRANSACT_ATTEMPTS := 3
 const UNKNOWN_TIME := "1970-01-01T00:00:00Z"
 const MAX_DOC_DEPTH := 8            # 存档 / 导入 JSON 的最大嵌套层数（正常存档为 3 层）
 const MAX_QUARANTINE_ENTRIES := 4
-const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "settings",
+const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "online_team", "settings",
 	"egg_marks", "egg_awards_count", "eggs", "claimed_egg_sources", "incubator_egg_id", "rare_drought", "time_floor_utc", "time_anomalies", "pending_coop_results", "tips_shown", "legacy_v1",
 	"pending_win_quality", "pve_run_seq", "pve_settled_seq", "active_run", "last_template", "rewarded_run_ids", "rewarded_difficulty", "pve_stats", "legacy_v2"]
 const EGG_KEYS: Array[String] = ["egg_id", "seq", "source_reward_id", "tier", "family_id", "commemorative", "duration_sec", "awarded_at_utc", "started_at_utc", "ready_at_utc", "hatched_at_utc"]
@@ -256,6 +256,7 @@ func fresh_doc() -> Dictionary:
 		"settled_battles": [],
 		"unannounced_rewards": [],
 		"team": [],
+		"online_team": [],
 		"settings": {},
 		"egg_marks": 0,
 		"egg_awards_count": 0,
@@ -374,7 +375,7 @@ static func project_known(doc: Dictionary) -> Dictionary:
 		if doc.has(key):
 			var v: Variant = doc[key]
 			out[key] = v if (v is int or v is float) else null
-	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles", "unannounced_rewards", "team"]:
+	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "online_team"]:
 		if doc.has(key):
 			var v: Variant = doc[key]
 			if v is Array:
@@ -687,6 +688,7 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 		settled = settled.slice(settled.size() - MAX_SETTLED)
 	out["settled_battles"] = settled
 	out["team"] = repair_team(_strings(doc.get("team", [])), unlocked, idx)
+	out["online_team"] = repair_team(_strings(doc.get("online_team", doc.get("team", []))), unlocked, idx)
 	out["settings"] = sanitize_settings(doc.get("settings", {}))
 	return out
 
@@ -768,6 +770,7 @@ static func serialize(doc: Dictionary) -> String:
 		"settled_battles": _strings(doc.get("settled_battles", [])),
 		"unannounced_rewards": _strings(doc.get("unannounced_rewards", [])),
 		"team": _strings(doc.get("team", [])),
+		"online_team": _strings(doc.get("online_team", doc.get("team", []))),
 		"settings": sanitize_settings(doc.get("settings", {})),
 		"egg_marks": int(doc.get("egg_marks", 0)),
 		"egg_awards_count": int(doc.get("egg_awards_count", 0)),

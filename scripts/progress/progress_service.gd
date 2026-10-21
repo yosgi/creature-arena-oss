@@ -1418,6 +1418,10 @@ func get_team() -> Array:
 	return (store.data.get("team", []) as Array).duplicate()
 
 
+func get_online_team() -> Array:
+	return (store.data.get("online_team", store.data.get("team", [])) as Array).duplicate()
+
+
 # 只允许 3 只、互不重复、所属进化线已解锁的阶段 1 形态（family id）
 func validate_team(team: Array) -> String:
 	if team.size() != ContentIndex.TEAM_SIZE:
@@ -1436,16 +1440,24 @@ func validate_team(team: Array) -> String:
 
 
 func set_team(team: Array) -> Dictionary:
+	return _set_saved_team("team", team)
+
+
+func set_online_team(team: Array) -> Dictionary:
+	return _set_saved_team("online_team", team)
+
+
+func _set_saved_team(key: String, team: Array) -> Dictionary:
 	var err := validate_team(team)
 	if err != "":
 		return {"ok": false, "error": err, "retryable": false}
 	var next: Array = []
 	for fam in team:
 		next.append(str(fam))
-	if next == get_team():
+	if next == (store.data.get(key, []) as Array):
 		return {"ok": true, "error": "", "retryable": false}
 	var mutate := func(doc: Dictionary) -> Dictionary:
-		doc["team"] = next.duplicate()
+		doc[key] = next.duplicate()
 		return {}
 	var res := _commit(mutate)
 	return {"ok": bool(res["ok"]), "error": str(res["error"]), "retryable": is_retryable(str(res["error"]))}

@@ -31,6 +31,7 @@ const SoloSession := preload("res://scripts/app/solo_session.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
+const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 const SaveManagementScreen := preload("res://scripts/app/save_management_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
@@ -188,6 +189,7 @@ func show_menu() -> void:
 	menu.solo_requested.connect(show_solo_hub)
 	menu.resume_requested.connect(resume_room_from_ticket)
 	menu.friend_requested.connect(show_mode_select)
+	menu.online_team_requested.connect(show_online_team)
 	menu.eggs_requested.connect(show_eggs_home)
 	menu.saves_requested.connect(show_save_management)
 	menu.settings_requested.connect(open_settings)
@@ -217,6 +219,29 @@ func show_save_management() -> void:
 	saves.settings_imported.connect(_on_settings_imported)
 	saves.ui_sound.connect(_on_ui_sound)
 	_set_screen(saves)
+
+
+func show_online_team() -> void:
+	_end_session()
+	var svc = _get_progress()
+	if svc == null:
+		show_menu()
+		return
+	var picker: Control = TeamPickerScreen.new()
+	picker.name = "OnlineTeamPicker"
+	picker.title_key = "menu.online_team"
+	picker.setup(null, svc.get_online_team(), svc)
+	picker.team_confirmed.connect(func(team: Array) -> void:
+		var saved: Dictionary = svc.set_online_team(team)
+		if bool(saved.get("ok", false)):
+			show_menu()
+		else:
+			var code := str(saved.get("error", "write_failed"))
+			picker.set_status(Loc.t("progress.team.error." + code) if svc.is_team_error(code) else Loc.t("progress.save.failed"))
+	)
+	picker.back_requested.connect(show_menu)
+	picker.ui_sound.connect(_on_ui_sound)
+	_set_screen(picker)
 
 
 # 立即练习（旧入口，也是单人中心缺失时的回退）：已保存队伍对战术 AI，结束回主菜单
@@ -549,7 +574,7 @@ func show_coop_select(notice_key: String = "") -> void:
 	_set_screen(picker)
 
 
-# 合作建房：难度 + 本机编队（进度服务当前队伍）
+# 合作建房：难度 + 在线编队
 func start_create_coop(difficulty: String) -> void:
 	var team: Array = RemoteSession.CoopClaims.local_team(_get_progress())
 	_start_remote().start_create_coop(difficulty, team)

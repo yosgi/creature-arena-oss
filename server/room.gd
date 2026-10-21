@@ -71,7 +71,7 @@ class Seat:
 	var offline_since: float = 0.0     # 最近一次不在线的起点（占据席位时 = joined_at）
 	var grace_deadline: float = -1.0   # 对战中断线的宽限截止时刻；-1 表示无
 	var no_pause: bool = false         # 本次离线由 /resume 顶替旧连接造成：不暂停、不计 pauses_used（宽限照常）
-	var roster: Array = []             # coop_pve：本席位提交的 3 个 family_id（已校验）
+	var roster: Array = []             # 本席位提交的 3 个 family_id（已校验；旧 PvP 客户端可为空）
 
 	func _init(p_name: String, p_side: String, p_team: String) -> void:
 		name = p_name
@@ -261,6 +261,8 @@ func join_next(now: float, team: Array = []) -> Dictionary:
 	seat.reset_session()
 	if is_coop():
 		seat.roster = team.duplicate()
+	elif not team.is_empty():
+		seat.roster = team.duplicate()
 	var session_token := Secure.random_hex(32)
 	seat.token_digest = Secure.sha256(session_token)
 	seat.joined = true
@@ -361,6 +363,8 @@ func seat_info(seat_name: String) -> Dictionary:
 	if is_coop():
 		d["difficulty"] = difficulty
 		d["roster"] = s.roster.duplicate()
+	elif not s.roster.is_empty():
+		d["roster"] = s.roster.duplicate()
 	return d
 
 
@@ -372,7 +376,7 @@ func room_state() -> Dictionary:
 	for seat_name in seat_order:
 		var seat: Seat = seats[seat_name]
 		var st: Dictionary = seat.to_state(_now)
-		if is_coop():
+		if is_coop() or not seat.roster.is_empty():
 			st["roster"] = seat.roster.duplicate()
 		seat_states[seat_name] = st
 		rematch[seat_name] = seat.rematch
@@ -984,17 +988,20 @@ func _encounter_failed(now: float) -> void:
 	_broadcast_room()
 
 
-# 契约 1 节的 match 参数：1v1 传空（旧版构造，与 v3 完全兼容）；2v2 按席位给 side / team（roster 由工厂补）；
+# 契约 1 节的 match 参数：1v1 无自选阵容时传空（兼容旧版）；PvP 按席位传自选 roster（缺省由工厂补）；
 # coop_pve 由真人提交的队伍与本场对手（enc）的 AI 阵容 / 席位加成组成 2v2 match
 func _build_match(enc: Dictionary = {}) -> Dictionary:
-	if mode == "1v1":
+	if mode == "1v1" and (seats["s0"] as Seat).roster.is_empty() and (seats["s1"] as Seat).roster.is_empty():
 		return {}
 	if is_coop():
 		return _build_coop_match(enc)
 	var list: Array = []
 	for n in seat_order:
 		var s: Seat = seats[n]
-		list.append({"side": s.side, "team": s.team})
+		var entry := {"side": s.side, "team": s.team}
+		if not s.roster.is_empty():
+			entry["roster"] = s.roster.duplicate()
+		list.append(entry)
 	return {"mode": mode, "seats": list}
 
 
