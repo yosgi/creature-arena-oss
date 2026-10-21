@@ -338,9 +338,19 @@ func _test_pokedex_detail() -> void:
 		await _frames(2)
 		_check(dex.detail.find_child("Design_playstyle", true, false) != null and dex.detail.find_child("Design_evolve", true, false) == null, "[%s] stage-1 hides evolve entry" % locale)
 		# 没有任何设计文案：整卡隐藏
+		# 先临时摘掉皮卡丘的设计文案（内容批次会逐步补齐各形态的词条），检查后放回
+		var stash := {}
+		for loc_code in ["en", "zh_CN"]:
+			var tb: Dictionary = Loc.table(loc_code)
+			for k in tb.keys():
+				if String(k).begins_with("identity.pikachu."):
+					stash[[loc_code, k]] = tb[k]
+					tb.erase(k)
 		dex.open_detail("pikachu", false)
 		await _frames(2)
 		_check(dex.detail.find_child("DesignCard", true, false) == null, "[%s] no design card without keys" % locale)
+		for sk in stash:
+			(Loc.table(String(sk[0])) as Dictionary)[sk[1]] = stash[sk]
 		# 官方起点·项目延伸 + 来源说明
 		dex.open_detail("raichu", false)
 		await _frames(2)
