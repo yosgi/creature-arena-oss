@@ -7,11 +7,32 @@
       "stage": 1,
       "role_source": "project",
       "stance": "charger",
-      "identity_key": "",
+      "identity_key": "howl_charge_burn",
+      "preferred_range": 72,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.75,
+        "retreat_hp_ratio": 0.3,
+        "commit_seconds": 2.8
+      },
+      "moves": [
+        "canon_fire_fang",
+        "canon_howl"
+      ],
+      "move_tuning": {
+        "canon_howl": {
+          "cooldown": 8.0,
+          "action_start_interval": 1.1,
+          "notes": "长嚎是冲锋的起手：CD 9 → 8 秒；出手节拍 2.35 → 1.1 秒，让嚎叫冲锋后能立刻接火焰牙兑现灼烧。冲锋落空或冷却期就是对手的反打窗口。"
+        }
+      },
+      "vfx": "identity_growlithe",
+      "sfx": "identity_growlithe",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +40,393 @@
       "stage": 2,
       "role_source": "project",
       "stance": "charger",
-      "identity_key": "",
+      "identity_key": "flank_flare",
+      "preferred_range": 72,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.8,
+        "retreat_hp_ratio": 0.28,
+        "commit_seconds": 3.0,
+        "flank_bias": 0.35
+      },
+      "moves": [
+        "canon_extreme_speed",
+        "canon_howl"
+      ],
+      "move_tuning": {
+        "canon_howl": {
+          "cooldown": 8.0,
+          "action_start_interval": 1.1,
+          "notes": "与卡蒂狗一致：长嚎 CD 9 → 8 秒、出手节拍 2.35 → 1.1 秒，冲锋后立刻接神速。"
+        },
+        "canon_extreme_speed": {
+          "power": 16,
+          "notes": "神速前摇只有 0.12 秒，冲锋后的灼烧与侧移换位已提供额外伤害：威力 17 → 16。"
+        }
+      },
+      "vfx": "identity_arcanine",
+      "sfx": "identity_growlithe",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "howl_charge_burn": {
+      "counters": {
+        "charge": {
+          "max": 1,
+          "decay_seconds": 2.2,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "howl_charge",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_howl"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 150,
+              "duration": 0.35
+            },
+            {
+              "do": "counter_set",
+              "id": "charge",
+              "n": 1
+            }
+          ],
+          "decision": "charge",
+          "vfx": "identity_growlithe",
+          "sfx": "identity_growlithe"
+        },
+        {
+          "id": "charge_fang",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "charge",
+                "min": 1
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "charge"
+            },
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.0,
+              "to": "target"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "fire"
+            }
+          ],
+          "decision": "charge_burn",
+          "vfx": "identity_growlithe",
+          "sfx": "identity_growlithe"
+        }
+      ]
+    },
+    "flank_flare": {
+      "counters": {
+        "charge": {
+          "max": 1,
+          "decay_seconds": 2.4,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "howl_charge",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_howl"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 200,
+              "duration": 0.35
+            },
+            {
+              "do": "counter_set",
+              "id": "charge",
+              "n": 1
+            }
+          ],
+          "decision": "charge",
+          "vfx": "identity_arcanine",
+          "sfx": "identity_growlithe"
+        },
+        {
+          "id": "run_up",
+          "trigger": {
+            "on": "moved",
+            "distance": 320
+          },
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "charge",
+              "n": 1
+            }
+          ],
+          "decision": "run_up",
+          "vfx": "identity_arcanine",
+          "sfx": "identity_growlithe"
+        },
+        {
+          "id": "flare_switch",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "charge",
+                "min": 1
+              }
+            }
+          },
+          "icd": 1.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "charge"
+            },
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.5,
+              "to": "target"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 9,
+              "type": "fire"
+            },
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 90,
+              "duration": 0.25
+            }
+          ],
+          "decision": "flank_switch",
+          "vfx": "identity_arcanine",
+          "sfx": "identity_growlithe"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_growlithe": {
+      "type": "fire",
+      "note": "卡蒂狗个性：嚎叫时的扇形声波 + 冲锋火焰拖尾；命中灼烧为火焰牙咬合斩痕",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "spread": 60,
+          "len": 40,
+          "color": "#ff8a3d",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 28,
+          "life": 0.25
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.35,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 34,
+          "w": 5,
+          "jaws": true,
+          "color": "#ff8a3d",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 14
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "spread": 60,
+            "len": 40,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 34,
+            "w": 5,
+            "jaws": true,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_arcanine": {
+      "type": "fire",
+      "note": "风速狗个性：更长的金色冲锋拖尾，命中后侧向残影换位（前排 ↔ 侧翼）",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 7,
+          "spread": 80,
+          "len": 48,
+          "color": "#ffb347",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.35
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.4,
+            "color": "#ffb347",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 40,
+          "w": 6,
+          "jaws": true,
+          "color": "#ff8a3d",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 48,
+          "w": 5,
+          "squash": 0.5,
+          "life": 0.4,
+          "color": "#ff8a3d"
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.3
+        }
+      ],
+      "aura": {
+        "id": "flames",
+        "color": "#ff8a3d"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 7,
+            "spread": 80,
+            "len": 48,
+            "color": "#ffb347",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 40,
+            "w": 6,
+            "jaws": true,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_growlithe": {
+      "path": "res://assets/audio/identity/growlithe.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

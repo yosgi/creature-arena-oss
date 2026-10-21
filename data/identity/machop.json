@@ -8,11 +8,31 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/machamp/",
       "stance": "grappler",
-      "identity_key": "",
+      "identity_key": "combo_grab",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.75,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 2.8
+      },
+      "moves": [
+        "canon_low_kick",
+        "canon_focus_energy"
+      ],
+      "move_tuning": {
+        "canon_low_kick": {
+          "power": 13,
+          "notes": "腕力是贴身连击：配合出手节拍 ×0.85，踢倒威力 16 → 13，第三击的抓取才是爆点。"
+        }
+      },
+      "vfx": "identity_machop",
+      "sfx": "identity_machop",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     },
@@ -21,11 +41,31 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/machamp/",
       "stance": "grappler",
-      "identity_key": "",
+      "identity_key": "telegraph_throw",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.75,
+        "retreat_hp_ratio": 0.26,
+        "chase_seconds": 2.8
+      },
+      "moves": [
+        "canon_vital_throw",
+        "canon_focus_energy"
+      ],
+      "move_tuning": {
+        "canon_vital_throw": {
+          "windup": 0.55,
+          "notes": "借力摔就是抓取预警：前摇 0.4 → 0.55 秒，看到前摇时拉开距离就能躲掉抓取。"
+        }
+      },
+      "vfx": "identity_machoke",
+      "sfx": "identity_machop",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     },
@@ -34,16 +74,465 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/machamp/",
       "stance": "grappler",
-      "identity_key": "",
+      "identity_key": "four_arm_lock",
+      "preferred_range": 72,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "attack": 0.9
+      },
+      "ai_profile": {
+        "aggression": 0.8,
+        "retreat_hp_ratio": 0.24,
+        "chase_seconds": 3.0,
+        "commit_seconds": 3.4
+      },
+      "moves": [
+        "canon_vital_throw",
+        "canon_bulk_up"
+      ],
+      "move_tuning": {
+        "canon_vital_throw": {
+          "windup": 0.55,
+          "power": 16,
+          "notes": "同豪力：前摇 0.55 秒的抓取预警；成功抓到后的四臂重摔另有伤害，所以本体威力 17 → 16。"
+        }
+      },
+      "vfx": "identity_machamp",
+      "sfx": "identity_machop",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "combo_grab": {
+      "counters": {
+        "combo": {
+          "max": 3,
+          "decay_seconds": 3.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "combo_build",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_low_kick"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "combo",
+              "n": 1
+            }
+          ],
+          "decision": "combo",
+          "vfx": "identity_machop",
+          "sfx": "identity_machop"
+        },
+        {
+          "id": "combo_grab",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "combo",
+                "min": 3
+              }
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "combo"
+            },
+            {
+              "do": "grab",
+              "duration": 0.6
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "fighting"
+            }
+          ],
+          "decision": "grab",
+          "vfx": "identity_machop",
+          "sfx": "identity_machop"
+        }
+      ]
+    },
+    "telegraph_throw": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "throw_grab",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_vital_throw"
+            ],
+            "require": {
+              "target_status_not": "stun"
+            }
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "grab",
+              "duration": 0.6
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "fighting"
+            }
+          ],
+          "decision": "grab",
+          "vfx": "identity_machoke",
+          "sfx": "identity_machop"
+        }
+      ]
+    },
+    "four_arm_lock": {
+      "counters": {
+        "grip": {
+          "max": 1,
+          "decay_seconds": 1.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "lock_grab",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_vital_throw"
+            ],
+            "require": {
+              "target_status_not": "stun"
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "grab",
+              "duration": 0.6
+            },
+            {
+              "do": "counter_set",
+              "id": "grip",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "atk_up",
+              "duration": 1.5
+            }
+          ],
+          "decision": "grab",
+          "vfx": "identity_machamp",
+          "sfx": "identity_machop"
+        },
+        {
+          "id": "four_arm_slam",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "grip",
+                "min": 1
+              },
+              "target_status": "stun"
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "grip"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "fighting"
+            },
+            {
+              "do": "knockback",
+              "distance": 110,
+              "duration": 0.3
+            }
+          ],
+          "decision": "four_arm_slam",
+          "vfx": "identity_machamp",
+          "sfx": "identity_machop"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_machop": {
+      "type": "fighting",
+      "note": "腕力个性：连击层数的拳头符号；第三击抓取时目标头顶眩晕星星 + 拉回拖尾",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 12,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.25,
+            "color": "#d9534f",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 14,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 6,
+          "r": 26,
+          "color": "#d9534f"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "fist",
+            "size": 12,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "stars",
+            "at": "target",
+            "n": 3,
+            "r": 14,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_machoke": {
+      "type": "fighting",
+      "note": "豪力个性：借力摔前摇时脚下预警圈；抓取成功画双斩痕 + 眩晕星星",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 50,
+          "r1": 20,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#d9534f",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#d9534f",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 16,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 40,
+          "w": 6,
+          "cross": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 50,
+            "r1": 20,
+            "w": 4,
+            "squash": 0.5,
+            "life": 0.5,
+            "color": "#d9534f",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "stars",
+            "at": "target",
+            "n": 3,
+            "r": 16,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_machamp": {
+      "type": "fighting",
+      "note": "怪力个性：四臂锁抓（四道 orbit 拳影）后的重摔：大号冲击环 + 地裂",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 26,
+          "shape": "orb",
+          "spin": 6.0,
+          "color": "#d9534f",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 56,
+          "r1": 22,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#d9534f"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#d9534f",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 14,
+          "r1": 84,
+          "w": 7,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#d9534f",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target",
+          "n": 5,
+          "len": 40
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 4,
+          "r": 16,
+          "life": 0.7
+        }
+      ],
+      "aura": {
+        "id": "blades",
+        "color": "#d9534f"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 4,
+            "r": 26,
+            "shape": "orb",
+            "spin": 6.0,
+            "color": "#d9534f",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 14,
+            "r1": 84,
+            "w": 7,
+            "squash": 0.5,
+            "life": 0.5,
+            "color": "#d9534f",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_machop": {
+      "path": "res://assets/audio/identity/machop.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

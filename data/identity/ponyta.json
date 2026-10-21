@@ -8,11 +8,26 @@
       "role_source": "project",
       "source_note": "UNITE 只收录伽勒尔烈焰马；关都小火马线为项目定义",
       "stance": "charger",
-      "identity_key": "",
+      "identity_key": "flame_trail",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.1,
+      "ai_profile": {
+        "aggression": 0.75,
+        "flank_bias": 0.6,
+        "commit_seconds": 2.4,
+        "wait_patience": 3.0
+      },
+      "moves": [
+        "canon_flame_wheel",
+        "canon_agility"
+      ],
+      "vfx": "identity_ponyta",
+      "sfx": "identity_ponyta",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     },
@@ -21,16 +36,361 @@
       "role_source": "project",
       "source_note": "UNITE 只收录伽勒尔烈焰马；关都小火马线为项目定义",
       "stance": "charger",
-      "identity_key": "",
+      "identity_key": "blaze_lance",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.1,
+      "stat_mult": {
+        "hp": 0.9
+      },
+      "ai_profile": {
+        "aggression": 0.8,
+        "flank_bias": 0.55,
+        "commit_seconds": 2.6,
+        "wait_patience": 2.8
+      },
+      "moves": [
+        "canon_smart_strike",
+        "canon_agility"
+      ],
+      "vfx": "identity_rapidash",
+      "sfx": "identity_ponyta",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "flame_trail": {
+      "counters": {
+        "gallop": {
+          "max": 3,
+          "decay_seconds": 3.0,
+          "decay_step": true,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "hoof_trail",
+          "trigger": {
+            "on": "moved",
+            "distance": 110
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "flame_trail",
+              "at": "trail",
+              "radius": 30,
+              "duration": 2.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "burn",
+              "status_duration": 1.5
+            },
+            {
+              "do": "counter_add",
+              "id": "gallop",
+              "n": 1
+            }
+          ],
+          "decision": "flame_trail",
+          "vfx": "identity_ponyta",
+          "sfx": "identity_ponyta"
+        },
+        {
+          "id": "charge_through",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "gallop",
+                "min": 3
+              }
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "gallop",
+              "per_stack_power": 4
+            },
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 140
+            }
+          ],
+          "decision": "charge_through",
+          "vfx": "identity_ponyta",
+          "sfx": "identity_ponyta"
+        }
+      ]
+    },
+    "blaze_lance": {
+      "counters": {
+        "gallop": {
+          "max": 3,
+          "decay_seconds": 3.0,
+          "decay_step": true,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "hoof_trail",
+          "trigger": {
+            "on": "moved",
+            "distance": 95
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "flame_trail",
+              "at": "trail",
+              "radius": 36,
+              "duration": 2.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "burn",
+              "status_duration": 1.5
+            },
+            {
+              "do": "counter_add",
+              "id": "gallop",
+              "n": 1
+            }
+          ],
+          "decision": "flame_trail",
+          "vfx": "identity_rapidash",
+          "sfx": "identity_ponyta"
+        },
+        {
+          "id": "lance_through",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "gallop",
+                "min": 3
+              }
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "gallop",
+              "per_stack_power": 4
+            },
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 160
+            },
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "charge_through",
+          "vfx": "identity_rapidash",
+          "sfx": "identity_ponyta"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_ponyta": {
+      "type": "fire",
+      "note": "小火马个性：奔跑时身后一串小火圈（地面灼烧路径）；冲穿目标时的火焰拖尾 + 蹄印碎屑",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 30,
+          "life": 0.25,
+          "color": "#ff8a3d",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.35,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 8,
+          "r1": 30,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#ff8a3d",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "dirt"
+        }
+      ],
+      "aura": {
+        "id": "flames",
+        "color": "#ff8a3d"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 30,
+            "life": 0.25,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 8,
+            "r1": 30,
+            "w": 4,
+            "squash": 0.5,
+            "life": 0.5,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_rapidash": {
+      "type": "fire",
+      "note": "烈焰马个性：更宽的火焰路径 + 角尖贯穿（长 streak）；穿过后目标身上的火焰符号",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 8,
+          "len": 38,
+          "life": 0.3,
+          "color": "#ffb347",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.3
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.4,
+            "color": "#ffb347",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 8,
+          "r1": 36,
+          "w": 5,
+          "squash": 0.5,
+          "life": 0.55,
+          "color": "#ff8a3d",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 14
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "dirt"
+        }
+      ],
+      "aura": {
+        "id": "flames",
+        "color": "#ffb347"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 8,
+            "len": 38,
+            "life": 0.3,
+            "color": "#ffb347",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 8,
+            "r1": 36,
+            "w": 5,
+            "squash": 0.5,
+            "life": 0.55,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_ponyta": {
+      "path": "res://assets/audio/identity/ponyta.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
