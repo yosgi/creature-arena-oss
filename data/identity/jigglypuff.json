@@ -8,11 +8,35 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/wigglytuff/",
       "stance": "close_controller",
-      "identity_key": "",
+      "identity_key": "lullaby_echo",
+      "preferred_range": 110,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.5,
+        "kite_bias": 0.2,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_echoed_voice",
+        "canon_sing"
+      ],
+      "signature": "canon_hyper_voice",
+      "partner_skill": "canon_charm",
+      "move_tuning": {
+        "canon_sing": {
+          "range": 130,
+          "windup": 0.9,
+          "cooldown": 10.0,
+          "notes": "唱歌改为近距离长前摇：射程 165 → 130、前摇 0.76 → 0.9 秒（前摇结束时目标若已走出射程则落空 = 保持距离 / 打断唱歌的反制），CD 13 → 10 秒补偿命中率。"
+        }
+      },
+      "vfx": "identity_jigglypuff",
+      "sfx": "identity_jigglypuff",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -21,16 +45,420 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/wigglytuff/",
       "stance": "close_controller",
-      "identity_key": "",
+      "identity_key": "inflated_lullaby",
+      "preferred_range": 120,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.5,
+        "kite_bias": 0.2,
+        "guard_bias": 0.5,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_echoed_voice",
+        "canon_sing"
+      ],
+      "signature": "canon_play_rough",
+      "partner_skill": "canon_helping_hand",
+      "move_tuning": {
+        "canon_sing": {
+          "range": 150,
+          "windup": 0.85,
+          "cooldown": 10.0,
+          "notes": "胖可丁的唱歌覆盖更大：射程 165 → 150（比胖丁 130 远）、前摇 0.76 → 0.85 秒，CD 13 → 10 秒；仍可在前摇时退出射程躲开。"
+        },
+        "canon_echoed_voice": {
+          "power": 13,
+          "notes": "胖可丁沿用回声（回声层数延续），威力 11 → 13 与默认的魔法闪耀持平，保证 1v1 有可靠伤害。"
+        }
+      },
+      "vfx": "identity_wigglytuff",
+      "sfx": "identity_jigglypuff",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "lullaby_echo": {
+      "counters": {
+        "echo": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "echo_build",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_echoed_voice"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "echo",
+              "n": 1
+            }
+          ],
+          "decision": "echo",
+          "vfx": "identity_jigglypuff",
+          "sfx": "identity_jigglypuff"
+        },
+        {
+          "id": "echo_burst",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_echoed_voice"
+            ],
+            "require": {
+              "counter": {
+                "id": "echo",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "echo",
+              "per_stack_power": 3
+            }
+          ],
+          "decision": "echo_burst",
+          "vfx": "identity_jigglypuff",
+          "sfx": "identity_jigglypuff"
+        },
+        {
+          "id": "lullaby_rest",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.05
+            },
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 40,
+              "duration": 0.2
+            }
+          ],
+          "decision": "lullaby",
+          "vfx": "identity_jigglypuff",
+          "sfx": "identity_jigglypuff"
+        }
+      ]
+    },
+    "inflated_lullaby": {
+      "counters": {
+        "echo": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "echo_build",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_echoed_voice"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "echo",
+              "n": 1
+            }
+          ],
+          "decision": "echo",
+          "vfx": "identity_wigglytuff",
+          "sfx": "identity_jigglypuff"
+        },
+        {
+          "id": "echo_burst",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_echoed_voice"
+            ],
+            "require": {
+              "counter": {
+                "id": "echo",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "echo",
+              "per_stack_power": 3
+            }
+          ],
+          "decision": "echo_burst",
+          "vfx": "identity_wigglytuff",
+          "sfx": "identity_jigglypuff"
+        },
+        {
+          "id": "lullaby_cover",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "lullaby_cover",
+              "at": "target",
+              "radius": 100,
+              "duration": 3.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            },
+            {
+              "do": "shield",
+              "to": "lowest_ally",
+              "duration": 2.5,
+              "reduction": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "lullaby_cover",
+          "vfx": "identity_wigglytuff",
+          "sfx": "identity_jigglypuff"
+        },
+        {
+          "id": "puff_up",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 1.2
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "puff_up",
+          "vfx": "identity_wigglytuff",
+          "sfx": "identity_jigglypuff"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_jigglypuff": {
+      "type": "normal",
+      "note": "胖丁个性：音符弧波（arcs）一层层叠加 + 睡眠时头顶 zzz 与粉色心形",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "spread": 80,
+          "len": 40,
+          "color": "#ffb6df",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "ring",
+        "trail": "sparkle",
+        "size": 0.9
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "zzz",
+          "size": 14,
+          "color": "#ffb6df",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "heart",
+          "size": 12,
+          "color": "#ffb6df"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "spread": 80,
+            "len": 40,
+            "color": "#ffb6df",
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "zzz",
+            "size": 14,
+            "color": "#ffb6df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_wigglytuff": {
+      "type": "normal",
+      "note": "胖可丁个性：膨胀的大音波环（双层 ring）罩住睡眠区，鼓气时身周屏障",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 4,
+          "spread": 120,
+          "len": 56,
+          "color": "#ffb6df",
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 34,
+          "color": "#ffb6df",
+          "life": 0.4
+        }
+      ],
+      "travel": {
+        "shape": "ring",
+        "trail": "sparkle",
+        "size": 1.2
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 20,
+          "r1": 100,
+          "w": 4,
+          "squash": 0.45,
+          "color": "#ffb6df",
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "zzz",
+          "size": 16,
+          "color": "#ffb6df",
+          "key": true
+        },
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 30,
+          "color": "#ffb6df",
+          "life": 0.4
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 4,
+            "spread": 120,
+            "len": 56,
+            "color": "#ffb6df",
+            "life": 0.45,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 20,
+            "r1": 100,
+            "w": 4,
+            "squash": 0.45,
+            "color": "#ffb6df",
+            "life": 0.7,
+            "key": true
+          },
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "zzz",
+            "size": 16,
+            "color": "#ffb6df",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_jigglypuff": {
+      "path": "res://assets/audio/identity/jigglypuff.ogg",
+      "volume_db": -10.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

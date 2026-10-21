@@ -7,40 +7,572 @@
       "stage": 1,
       "role_source": "project",
       "stance": "bruiser",
-      "identity_key": "",
+      "identity_key": "horn_press",
+      "preferred_range": 60,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.7,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.6
+      },
+      "moves": [
+        "canon_horn_attack",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earth_power",
+      "partner_skill": "canon_fury_attack",
+      "move_tuning": {
+        "canon_horn_attack": {
+          "power": 15,
+          "notes": "角撞威力 16 → 15：每次命中都会顶进一步并叠“压制”，第三下顶飞附带额外伤害；单发略降，避免顶进连击后总输出超出平衡型基线。"
+        }
+      },
+      "vfx": "identity_nidoran_m",
+      "sfx": "identity_nidoran_m",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
     "nidorino": {
       "stage": 2,
       "role_source": "project",
-      "stance": "bruiser",
-      "identity_key": "",
+      "stance": "charger",
+      "identity_key": "venom_press",
+      "preferred_range": 60,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.78,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 2.8
+      },
+      "moves": [
+        "canon_poison_jab",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earth_power",
+      "partner_skill": "canon_fury_attack",
+      "vfx": "identity_nidorino",
+      "sfx": "identity_nidoran_m",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
     "nidoking": {
       "stage": 3,
       "role_source": "project",
-      "stance": "bruiser",
-      "identity_key": "",
+      "stance": "charger",
+      "identity_key": "king_rampage",
+      "preferred_range": 64,
+      "action_interval_multiplier": 1.12,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.8,
+        "retreat_hp_ratio": 0.25,
+        "chase_seconds": 3.0,
+        "commit_seconds": 3.2
+      },
+      "moves": [
+        "canon_megahorn",
+        "canon_focus_energy"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_fury_attack",
+      "move_tuning": {
+        "canon_megahorn": {
+          "power": 23,
+          "windup": 0.7,
+          "range": 52,
+          "cooldown": 2.2,
+          "notes": "超级角击改为明显的重击：前摇 0.42 → 0.7 秒、射程 60 → 52（判定 78 像素），对手可以在前摇时脱离；威力 21 → 23、CD 1.85 → 2.2 秒作为命中后的补偿。"
+        }
+      },
+      "vfx": "identity_nidoking",
+      "sfx": "identity_nidoran_m",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "horn_press": {
+      "counters": {
+        "press": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "horn_press",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.8,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "press",
+              "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 30,
+              "duration": 0.15
+            }
+          ],
+          "decision": "press",
+          "vfx": "identity_nidoran_m",
+          "sfx": "identity_nidoran_m"
+        },
+        {
+          "id": "horn_drive",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "press",
+                "min": 3
+              }
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "press"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "horn_drive",
+          "vfx": "identity_nidoran_m",
+          "sfx": "identity_nidoran_m"
+        }
+      ]
+    },
+    "venom_press": {
+      "counters": {
+        "press": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "horn_press",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.8,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "press",
+              "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 34,
+              "duration": 0.15
+            }
+          ],
+          "decision": "press",
+          "vfx": "identity_nidorino",
+          "sfx": "identity_nidoran_m"
+        },
+        {
+          "id": "venom_drive",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "press",
+                "min": 3
+              },
+              "target_status": "poisoned"
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "press",
+              "per_stack_power": 4
+            },
+            {
+              "do": "knockback",
+              "distance": 80,
+              "duration": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "venom_drive",
+          "vfx": "identity_nidorino",
+          "sfx": "identity_nidoran_m"
+        }
+      ]
+    },
+    "king_rampage": {
+      "counters": {
+        "press": {
+          "max": 3,
+          "decay_seconds": 4.5,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "horn_press",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.8,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "press",
+              "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 36,
+              "duration": 0.15
+            }
+          ],
+          "decision": "press",
+          "vfx": "identity_nidoking",
+          "sfx": "identity_nidoran_m"
+        },
+        {
+          "id": "rampage_window",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_megahorn"
+            ],
+            "require": {
+              "counter": {
+                "id": "press",
+                "min": 2
+              }
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "press"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "to": "target"
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "rampage_window",
+          "vfx": "identity_nidoking",
+          "sfx": "identity_nidoran_m"
+        },
+        {
+          "id": "quake_follow",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
+            },
+            {
+              "do": "counter_set",
+              "id": "press",
+              "n": 2
+            }
+          ],
+          "decision": "quake_follow",
+          "vfx": "identity_nidoking",
+          "sfx": "identity_nidoran_m"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_nidoran_m": {
+      "type": "poison",
+      "note": "尼多朗个性：顶进时的短速度线 + 角尖星形冲击；第三下顶飞带紫色冲击环",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 20,
+          "color": "#be67df",
+          "life": 0.2,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 18,
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "chevrons",
+          "size": 12
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 20,
+            "color": "#be67df",
+            "life": 0.2,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 5,
+            "r": 18,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_nidorino": {
+      "type": "poison",
+      "note": "尼多力诺个性：冲锋拖尾 + 毒角刺入的紫色斩痕，毒顶时目标脚下减速圈",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 26,
+          "color": "#be67df",
+          "life": 0.22,
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.25
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.1,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#be67df",
+            "life": 0.25
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 1,
+          "len": 34,
+          "w": 5,
+          "angle": -60,
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 40,
+          "w": 3,
+          "squash": 0.45,
+          "color": "#be67df",
+          "life": 0.4
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 26,
+            "color": "#be67df",
+            "life": 0.22,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 1,
+            "len": 34,
+            "w": 5,
+            "angle": -60,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_nidoking": {
+      "type": "poison",
+      "note": "尼多王个性：重击前摇的聚气（converge）+ 爆发窗口的紫红怒气光环与地裂",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 50,
+          "color": "#ff6b5e",
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 16
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.3
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 46,
+          "color": "#be67df",
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 28,
+          "color": "#be67df",
+          "key": true
+        }
+      ],
+      "aura": {
+        "id": "blades",
+        "color": "#ff6b5e"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 8,
+            "r0": 50,
+            "color": "#ff6b5e",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 5,
+            "len": 46,
+            "color": "#be67df",
+            "life": 0.5,
+            "key": true
+          },
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 28,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_nidoran_m": {
+      "path": "res://assets/audio/identity/nidoran-m.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
