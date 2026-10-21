@@ -305,7 +305,7 @@
     "progress.dex.detail.evolve_in_battle": "进化形态只在对战中出现，编队时选择初始形态。",
     "progress.dex.detail.no_evolution": "不进化",
     "progress.dex.detail.rarity": "蛋稀有度：{tier} {stars}",
-    "progress.dex.detail.role": "职业：{role}",
+    "progress.dex.detail.role": "定位：{role}",
     "progress.dex.detail.source_egg": "解锁方式：孵蛋获得",
     "progress.dex.detail.source_starter": "初始伙伴：一开始就能编队",
     "progress.dex.detail.title": "#{dex} {name}",

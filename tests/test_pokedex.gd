@@ -170,7 +170,7 @@ func _test_model_filters() -> void:
 	var combos: Array = [
 		{"state": "unlocked"}, {"state": "seen"}, {"state": "unseen"},
 		{"type": "poison"}, {"type": "flying"}, {"type": "fire", "stage": 2},
-		{"state": "unlocked", "type": "poison"}, {"role": "tank"}, {"role": "ranged", "stage": 1},
+		{"state": "unlocked", "type": "poison"}, {"role": "defender"}, {"role": "attacker", "stage": 1},
 		{"state": "seen", "type": "normal"}, {"state": "unseen", "type": "fire"}, {"stage": 3},
 	]
 	for raw in combos:
@@ -252,9 +252,9 @@ func _test_screen(locale: String) -> void:
 	_check(not dex.clear_button.disabled and dex.hint_label.visible, "[%s] clear enabled; unseen-attribute hint shown" % locale)
 	_check_layout(dex, "[%s] pokedex filtered" % locale, false)
 	# 下拉框选择（用户操作路径：item_selected）
-	dex.role_option.select(dex._role_ids.find("ranged") + 1)
+	dex.role_option.select(dex._role_ids.find("attacker") + 1)
 	dex.role_option.item_selected.emit(dex.role_option.selected)
-	_check(dex.visible_ids == _expected(p, _filter({"type": "fire", "stage": 1, "role": "ranged"})), "[%s] role dropdown combines" % locale)
+	_check(dex.visible_ids == _expected(p, _filter({"type": "fire", "stage": 1, "role": "attacker"})), "[%s] role dropdown combines" % locale)
 	(dex.state_buttons["unseen"] as Button).pressed.emit()
 	_check(dex.visible_ids.is_empty() and dex.empty_label.visible, "[%s] unseen + attributes -> empty with message" % locale)
 	_check_layout(dex, "[%s] pokedex empty result" % locale, false)
@@ -357,7 +357,7 @@ func _test_locale_switch() -> void:
 	dex.clear_filters()
 	await _frames()
 	# 筛选 + 打开详情时切换语言
-	dex.set_filter("role", "melee")
+	dex.set_filter("role", "speedster")
 	var before_ids: Array[String] = dex.visible_ids.duplicate()
 	dex.open_detail("venusaur", false)
 	await _frames()
@@ -365,8 +365,8 @@ func _test_locale_switch() -> void:
 	await _frames()
 	Loc.set_locale("zh_CN")
 	await _frames(4)
-	_check(dex.filter["role"] == "melee" and dex.visible_ids == before_ids, "locale switch keeps filters and results")
-	_check(dex.role_option.get_item_text(dex.role_option.selected) == Loc.role_name("melee") and dex.role_option.text == Loc.role_name("melee"), "dropdown relabelled in new language (%s)" % dex.role_option.text)
+	_check(dex.filter["role"] == "speedster" and dex.visible_ids == before_ids, "locale switch keeps filters and results")
+	_check(dex.role_option.get_item_text(dex.role_option.selected) == Loc.role_name("speedster") and dex.role_option.text == Loc.role_name("speedster"), "dropdown relabelled in new language (%s)" % dex.role_option.text)
 	_check(dex.detail != null and dex.detail_form == "venusaur", "locale switch keeps the open entry")
 	_check(dex.detail_scroll.scroll_vertical == 240, "locale switch keeps detail scroll (%d)" % dex.detail_scroll.scroll_vertical)
 	_check(_texts(dex.detail).contains(Loc.pokemon_name("bulbasaur", 3)), "detail re-rendered in Chinese")

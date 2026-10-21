@@ -50,6 +50,9 @@ var end_reason: String = ""
 var mode: String = "1v1"
 var sides: Array[String] = []
 var winner_team: String = ""
+# v7：快照顶层 zones（[{id, owner_id, side, position, radius, time_left, duration, affects, vfx, type}]）；mock 不生成，测试 / 演示直接写入。
+# 设为 null 可模拟没有该字段的旧核心快照。
+var zones = []
 
 var auto_battle: bool = true
 var scripted: bool = true
@@ -162,6 +165,10 @@ class MockUnit extends RefCounted:
 	var signature_ready_time: float = 0.0
 	var visual_scale: float = 1.0
 	var base_radius: float = 18.0
+	# v7（docs/v7_unite_contract.md 第 2 节，仅表现层需要的字段）：姿态、移动画像、个性状态（计数 {id: {n, t}}）
+	var stance: String = ""
+	var move_style: String = ""
+	var identity_state: Dictionary = {}
 
 	func is_alive() -> bool:
 		return hp > 0

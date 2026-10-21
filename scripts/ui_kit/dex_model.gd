@@ -16,7 +16,8 @@ const EGG_POOLS_PATH := "res://data/egg_pools.json"
 const CANON_PATH := "res://data/moves_canon.json"
 const STATE_FILTERS: Array[String] = ["all", "unlocked", "seen", "unseen"]
 const TYPE_ORDER: Array[String] = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"]
-const ROLE_ORDER: Array[String] = ["melee", "ranged", "tank", "support"]
+# v7：五定位，固定顺序（与 IdentityData.ROLES 一致）；筛选下拉始终列出这五项
+const ROLE_ORDER: Array[String] = ["attacker", "speedster", "all_rounder", "defender", "supporter"]
 const STATS: Array[String] = ["hp", "attack", "defense", "speed"]
 
 var progress = null
@@ -213,15 +214,9 @@ func type_options() -> Array[String]:
 	return out
 
 
+# 定位筛选项：固定五定位（顺序见 ROLE_ORDER），不随内容增减
 func role_options() -> Array[String]:
-	var present := {}
-	for f in content.forms:
-		present[content.form_role(str((f as Dictionary)["id"]))] = true
-	var out: Array[String] = []
-	for r in ROLE_ORDER:
-		if present.has(r):
-			out.append(r)
-	return out
+	return ROLE_ORDER.duplicate()
 
 
 func stage_options() -> Array[int]:
@@ -276,7 +271,9 @@ func form_battle(form_id: String) -> Dictionary:
 		"attack": int(u.attack),
 		"defense": int(u.defense),
 		"speed": int(round(float(u.speed))),
-		"role": str(u.role),
+		# v7：定位按进化线固定（content_index 读 identity 数据）；姿态是形态属性
+		"role": str(content.form_role(form_id)) if content.has_method("form_role") else str(u.role),
+		"stance": str(content.form_stance(form_id)) if content.has_method("form_stance") else "",
 		"moves": moves,
 		"signature": str(u.signature_move_id),
 		"partner_skill": str(u.partner_skill_id),
@@ -300,8 +297,19 @@ func partner_mults() -> Dictionary:
 	return {"attack": float(card.get("attack_mult", 1.0)), "support": float(card.get("support_mult", 1.0))}
 
 
+# 招式定义；v7 形态派生招式（<id>@<form>）在配置中缺失时退回基础招式
 func move_def(move_id: String) -> Dictionary:
-	return config().move(move_id)
+	var m: Dictionary = config().move(move_id)
+	if m.is_empty() and base_move_id(move_id) != move_id:
+		m = config().move(base_move_id(move_id))
+	return m
+
+
+# 派生招式 id → 基础招式 id（base_id 优先，否则在 "@" 处截断）
+func base_move_id(move_id: String) -> String:
+	var m: Dictionary = config().move(move_id)
+	var b := str(m.get("base_id", ""))
+	return b if b != "" else Loc.base_move_id(move_id)
 
 
 # 原作参考资料（canon 字段）；没有时返回 {}
@@ -310,21 +318,21 @@ func move_canon(move_id: String) -> Dictionary:
 	var c: Variant = m.get("canon", null)
 	if c is Dictionary:
 		return c
-	var fb: Variant = _canon_moves.get(move_id, null)
+	var fb: Variant = _canon_moves.get(base_move_id(move_id), null)
 	return fb if fb is Dictionary else {}
 
 
 func move_name(move_id: String) -> String:
 	if move_id == "":
 		return ""
-	if Loc.has_key("move." + move_id):
-		return Loc.move_name(move_id)
+	if Loc.has_key("move." + base_move_id(move_id)):
+		return Loc.move_name(base_move_id(move_id))
 	var c := move_canon(move_id)
 	var zh := Loc.get_locale() == "zh_CN"
 	var canon_name := str(c.get("name_zh" if zh else "name_en", ""))
 	if canon_name != "":
 		return canon_name
-	return str(move_def(move_id).get("display_name", move_id)).capitalize()
+	return str(move_def(move_id).get("display_name", base_move_id(move_id))).capitalize()
 
 
 # 下一阶段的变化：{next_form, stats: {stat: [old, new]}, slots: [[slot_key, old_id, new_id]]}；最终形态返回 {}
@@ -353,7 +361,8 @@ func evolution_delta(form_id: String) -> Dictionary:
 	if str(a["partner_skill"]) != str(b["partner_skill"]):
 		slots.append(["partner", str(a["partner_skill"]), str(b["partner_skill"]), 0])
 	var cd := [float(a["signature_cooldown"]), float(b["signature_cooldown"])]
-	return {"next_form": next_form, "stats": stats, "slots": slots, "signature_cooldown": cd, "role": [str(a["role"]), str(b["role"])]}
+	return {"next_form": next_form, "stats": stats, "slots": slots, "signature_cooldown": cd, "role": [str(a["role"]), str(b["role"])],
+		"stance": [str(a.get("stance", "")), str(b.get("stance", ""))]}
 
 
 # 稀有度显示名：优先用进度方的孵蛋文案（progress.egg.tier.<tier> 等），否则按星级用图鉴自带文案

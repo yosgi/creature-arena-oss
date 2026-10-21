@@ -19,6 +19,7 @@ const TESTS := [
 	"res://tests/test_view_sprites.gd",
 	"res://tests/test_view_arena.gd",
 	"res://tests/test_ui_hud.gd",
+	"res://tests/test_ui_identity.gd",
 	"res://tests/test_app_net.gd",
 	"res://tests/test_app_sessions.gd",
 	"res://tests/test_app_coop.gd",
