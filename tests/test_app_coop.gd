@@ -930,7 +930,7 @@ func _test_egg_reward_text() -> void:
 	var sm: Dictionary = RemoteSession.CoopClaims.reward_summary(remote.coop_claims.rewards)
 	_check(int(sm["marks"]) == 1 and int(sm["eggs"]) == 1 and str(sm["egg_tier"]) == "rare" and int(sm["egg_marks"]) == 0, "reward summary (%s)" % [sm])
 	Loc.set_locale("zh_CN")
-	_check(remote.get_coop_reward_text().contains("孵蛋进度 3/3：获得一颗稀有蛋（★★★，孵化 4 小时）"), "Chinese egg text (%s)" % remote.get_coop_reward_text())
+	_check(remote.get_coop_reward_text().contains("孵蛋进度 3/3：获得一颗稀有蛋（★★★），现在就能孵化！"), "Chinese egg text (%s)" % remote.get_coop_reward_text())
 	Loc.set_locale("en")
 
 

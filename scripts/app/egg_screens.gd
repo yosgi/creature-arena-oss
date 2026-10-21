@@ -1,11 +1,10 @@
 extends Control
 
-# 孵蛋页（单人中心子页面）：孵蛋印记 x/3（及已计场次的难度）与提示、稀有保底"最多还差 N 颗"、纪念标记、孵化器（1 槽）、蛋背包（最多显示 9 颗）。
-# - 孵化器：显示蛋色 + 稀有度文字 + 星数 / 纹样 + 剩余时间与本地预计孵出时间；到时间后"孵化"按钮可用，
-#   轻点 → progress.hatch_egg（同一事务解锁进化线；写入成功后才揭晓）→ egg_reveal.gd 揭晓动画（2–3 秒，可跳过）。
-# - 背包：3 列网格，先点一颗蛋选中，再点"放入孵化器"（两步操作，滑动列表不会误放）；超过 9 颗的蛋留在队列并提示数量。
+# 孵蛋页：获得后即刻可孵；背包显示最多 9 颗未孵出的蛋（包括旧档正在计时的蛋）。
+# - 背包：3 列网格，先点一颗蛋选中，再点"孵化"（两步操作，滑动列表不会误触）；超过 9 颗的蛋留在队列并提示数量。
+# - 孵化：progress.hatch_egg 同一事务解锁进化线；写入成功后才播放 2–3 秒可跳过的揭晓动画。
 #   列表手势用 scripts/ui_kit/touch_list.gd（从蛋上起滑只滚动，不选中）。
-# - 未孵出的蛋不显示具体宝可梦；计时说明如实写明依赖本机时钟。
+# - 未孵出的蛋不显示具体宝可梦。
 # 信号：back_requested、ui_sound(id)、team_requested、dex_requested(form_id)、challenge_requested（空背包时"去 AI 挑战"：回到难度选择）。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -130,6 +129,8 @@ func _ready() -> void:
 	hatch_button.name = "Hatch"
 	hatch_button.pressed.connect(hatch_current)
 	iv.add_child(hatch_button)
+	# 旧孵化器只供存档兼容，界面上直接从背包孵蛋。
+	inc_panel.visible = false
 	# 背包
 	bag_title = UiStyle.make_label("", 30, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	col.add_child(bag_title)
@@ -182,6 +183,7 @@ func _ready() -> void:
 	row.add_child(back_button)
 	clock_note = UiStyle.make_label("", 20, UiStyle.DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	col.add_child(clock_note)
+	clock_note.visible = false
 	refresh()
 
 
@@ -190,14 +192,6 @@ func _process(delta: float) -> void:
 		icons.pump()
 	if progress != null and progress.has_method("poll"):
 		progress.poll(delta)
-	_acc += delta
-	if _acc >= 1.0:
-		_acc = 0.0
-		var inc: Dictionary = progress.incubator()
-		if bool(inc.get("ready", false)) != _last_ready:
-			refresh()
-		else:
-			_refresh_incubator_time(inc)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -222,9 +216,8 @@ func refresh() -> void:
 	pity_label.text = Loc.t("progress.egg.pity", {"count": pity}) if pity > 0 else Loc.t("progress.egg.pity_done")
 	memorial_label.text = Loc.t("progress.egg.memorials", {"count": int(sum["memorials"])})
 	memorial_label.visible = int(sum["memorials"]) > 0
-	_refresh_incubator(sum)
 	_rebuild_bag()
-	place_button.text = Loc.t("progress.egg.place")
+	place_button.text = Loc.t("progress.egg.hatch")
 	back_button.text = Loc.t("progress.back")
 	clock_note.text = Loc.t("progress.egg.clock_note")
 
@@ -327,7 +320,7 @@ func _make_cell(e: Dictionary) -> Control:
 	v.add_child(tl)
 	var sl := UiStyle.make_label(EggUi.tier_stars(tier), 22, UiStyle.WHITE)
 	v.add_child(sl)
-	var dl := UiStyle.make_label(Loc.t("progress.egg.duration", {"time": EggUi.duration_text(int(e["duration_sec"]))}), 20, UiStyle.MUTED)
+	var dl := UiStyle.make_label(Loc.t("progress.egg.ready"), 20, UiStyle.MUTED)
 	v.add_child(dl)
 	touch.add_item(panel, select_egg.bind(eid))
 	cells[eid] = {"panel": panel, "icon": icon, "tier": tl, "stars": sl, "time": dl}
@@ -335,8 +328,7 @@ func _make_cell(e: Dictionary) -> Control:
 
 
 func _refresh_place_button() -> void:
-	var busy: bool = not progress.incubator().is_empty()
-	place_button.disabled = selected == "" or busy or not progress.can_play_pve()
+	place_button.disabled = selected == ""
 	place_button.visible = int(progress.bag()["total"]) > 0
 
 
@@ -350,8 +342,6 @@ func select_egg(egg_id: String) -> void:
 		icon.selected = str(eid) == selected
 		icon.queue_redraw()
 	status_label.text = ""
-	if selected != "" and not progress.incubator().is_empty():
-		status_label.text = Loc.t("progress.egg.error.incubator_busy")
 	_refresh_place_button()
 
 
@@ -359,11 +349,19 @@ func place_selected() -> void:
 	if selected == "" or place_button.disabled:
 		return
 	ui_sound.emit("ui_click")
-	var res: Dictionary = progress.start_incubation(selected)
+	var egg: Dictionary = {}
+	for item in progress.bag()["visible"]:
+		if str((item as Dictionary).get("egg_id", "")) == selected:
+			egg = item
+			break
+	if egg.is_empty():
+		return
+	var res: Dictionary = progress.hatch_egg(selected)
 	if bool(res.get("ok", false)):
 		selected = ""
 		status_label.text = ""
 		refresh()
+		_open_reveal(str(egg["tier"]), res)
 		return
 	status_label.text = _error_text(str(res.get("error", "write_failed")))
 

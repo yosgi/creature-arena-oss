@@ -981,7 +981,7 @@ func incubator() -> Dictionary:
 	return EggRules.public_egg(egg, now_floor())
 
 
-# 背包：等待放入孵化器的蛋，最多显示 BAG_VISIBLE 颗，其余保留在队列（hidden）
+# 背包：所有未孵化的蛋，最多显示 BAG_VISIBLE 颗，其余保留在队列（hidden）
 func bag(limit: int = EggRules.BAG_VISIBLE) -> Dictionary:
 	var q := EggRules.queued(store.data)
 	var now := now_floor()
@@ -995,10 +995,7 @@ func bag(limit: int = EggRules.BAG_VISIBLE) -> Dictionary:
 func egg_summary() -> Dictionary:
 	var now := now_floor()
 	var inc := incubator()
-	var ready := 0
-	for e in EggRules.incubating(store.data):
-		if EggRules.remaining_sec(e, now) == 0:
-			ready += 1
+	var ready: int = EggRules.queued(store.data).size()
 	var memorials := 0
 	for e in EggRules.eggs_of(store.data):
 		if EggRules.is_commemorative(e) and EggRules.is_hatched(e):
@@ -1042,10 +1039,6 @@ func hatch_egg(egg_id: String) -> Dictionary:
 			return {"abort": EggRules.ERR_EGG_UNKNOWN}
 		if EggRules.is_hatched(probe):
 			return {"skip_write": true, "already": true, "family_id": str(probe.get("family_id", "")), "newly_unlocked": false}
-		if not EggRules.is_started(probe):
-			return {"abort": EggRules.ERR_EGG_NOT_STARTED}
-		if EggRules.remaining_sec(probe, now) > 0:
-			return {"abort": EggRules.ERR_EGG_NOT_READY}
 		return EggRules.hatch(doc, egg_id, now)
 	var res := _commit(mutate)
 	var code: String = str(res.get("error", ""))

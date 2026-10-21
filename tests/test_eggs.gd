@@ -151,8 +151,7 @@ func _initialize() -> void:
 	_test_quality_odds()
 	_test_resume_and_reload()
 	_test_draw_rules()
-	_test_hatching_and_time()
-	_test_clock_correction()
+	_test_instant_hatch()
 	_test_export_import_and_bag()
 	_test_legacy_upgrade()
 	_test_coop()
@@ -485,6 +484,26 @@ func _simulate(pid: String, n: int, q: int) -> Array:
 
 # ---------------------------------------------------------------- 4. 孵化与时间
 
+func _test_instant_hatch() -> void:
+	now = _unix("2026-10-20T10:00:00Z")
+	var mem = Backends.MemoryBackend.new()
+	var svc = _service(mem)
+	var ids := _give_eggs(svc, ["common", "uncommon", "rare"])
+	_check(int(svc.egg_summary()["ready"]) == 3 and int(svc.bag()["total"]) == 3, "all awarded eggs are ready without a timer")
+	for i in 3:
+		var eid: String = str(ids[i])
+		var public: Dictionary = EggRules.public_egg(EggRules.find_egg(svc.data(), eid), now)
+		_check(bool(public["ready"]) and int(public["remaining_sec"]) == 0 and not public.has("family_id"), "egg is ready but still hides the Pokémon")
+		var result: Dictionary = svc.hatch_egg(eid)
+		_check(bool(result["ok"]) and bool(result["newly_unlocked"]) and svc.is_family_unlocked(str(result["family_id"])), "egg immediately unlocks its family")
+		var rev: int = int(svc.data()["revision"])
+		_check(bool(svc.hatch_egg(eid)["already"]) and int(svc.data()["revision"]) == rev, "repeat hatch is idempotent")
+	_check(int(svc.bag()["total"]) == 0, "hatched eggs leave the bag")
+	var legacy_id: String = str(_give_eggs(svc, ["common"])[0])
+	_check(bool(svc.start_incubation(legacy_id)["ok"]), "legacy incubator record can be loaded")
+	var fresh = _service(mem)
+	_check(int(fresh.bag()["total"]) == 1 and bool(fresh.hatch_egg(legacy_id)["ok"]), "old incubating egg can hatch immediately after reload")
+
 # 直接在存档里放入指定稀有度的蛋（测试准备数据；仍走正常写入顺序与规范化）
 func _give_eggs(svc, tiers: Array) -> Array:
 	var ids: Array = []
@@ -671,7 +690,7 @@ func _test_export_import_and_bag() -> void:
 	_check((bag["visible"] as Array).size() == 9 and int(bag["hidden"]) == 3, "bag shows 9 eggs, keeps 3 in the queue")
 	svc.start_incubation(str(ids[0]))
 	bag = svc.bag()
-	_check((bag["visible"] as Array).size() == 9 and int(bag["hidden"]) == 2, "next egg appears when one moves to the incubator")
+	_check((bag["visible"] as Array).size() == 9 and int(bag["hidden"]) == 3, "legacy incubating egg remains available in the bag")
 	_check(_eggs(_service(mem)).size() == 12, "more than 9 eggs fully kept after reload")
 	# 合作凭据与额外字段不进存档 / 导出；进行中的一场随导出带走
 	svc.remember_coop_claim({"room_id": "room1", "battle_id": "b-77", "difficulty": "hard", "seat": "s0", "claim_token": "c".repeat(64), "session_token": "SESSIONSECRET", "resume_ticket": "RESUMESECRET"})
@@ -689,7 +708,7 @@ func _test_export_import_and_bag() -> void:
 	var pv: Dictionary = dst.preview_import(text)
 	_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["eggs"]) == 12 and int((pv["summary"] as Dictionary)["wins"]) == 4 and (pv["summary"] as Dictionary)["pending_quality"] == [2], "import preview shows eggs, wins and pending quality (%s)" % [pv.get("summary", {})])
 	_check(bool(dst.confirm_import()["ok"]), "import confirmed")
-	_check(str(EggRules.find_egg(dst.data(), str(ids[0]))["started_at_utc"]) == started and int(dst.incubator()["remaining_sec"]) == 1800, "import keeps the absolute timer (30 min left, not reset)")
+	_check(str(EggRules.find_egg(dst.data(), str(ids[0]))["started_at_utc"]) == started and bool(dst.incubator()["ready"]) and int(dst.bag()["total"]) == 12, "import keeps old incubating egg and makes it immediately hatchable")
 	_check(dst.data()["rewarded_run_ids"] == svc.data()["rewarded_run_ids"] and dst.egg_marks() == svc.egg_marks() and dst.pending_win_quality() == svc.pending_win_quality() and int(dst.data()["egg_awards_count"]) == int(svc.data()["egg_awards_count"]), "import keeps reward records, marks, quality and award count")
 	_check((dst.data()["pending_coop_results"] as Array).is_empty(), "imported save has no coop claim tokens")
 	var resumed: Dictionary = dst.begin_pve("normal")
@@ -775,7 +794,7 @@ func _test_legacy_upgrade() -> void:
 	var d2: Dictionary = s2.data()
 	_check(int(d2["egg_marks"]) == 2 and d2["pending_win_quality"] == [0, 0] and (d2["eggs"] as Array).size() == 1 and int(d2["rare_drought"]) == 1 and int(d2["egg_awards_count"]) == 1, "v2 → v3: 2 marks with 0 quality, egg, pity and count kept")
 	var inc: Dictionary = s2.incubator()
-	_check(not inc.is_empty() and int(inc["remaining_sec"]) == 3600 and str(d2["incubator_egg_id"]) == "e".repeat(32), "v2 → v3: incubation timer keeps running (1 h left)")
+	_check(not inc.is_empty() and bool(inc["ready"]) and str(d2["incubator_egg_id"]) == "e".repeat(32) and int(s2.bag()["total"]) == 1, "v2 → v3: old incubating egg is immediately hatchable")
 	_check((d2["claimed_egg_sources"] as Array).size() == 5 and (d2["unannounced_rewards"] as Array).is_empty() and s2.pending_tips() == ["pve_intro", "incubator"], "v2 → v3: old sources kept as history, pve_intro tip (egg_rules already shown) (%s)" % [s2.pending_tips()])
 	var third: Dictionary = _play(s2, "hard")
 	var want: Dictionary = EggRules.draw_egg({"player_id": "9a".repeat(16), "unlocked": d2["unlocked"], "eggs": d2["eggs"], "egg_awards_count": 1, "rare_drought": 1}, content, "", "", 2)

@@ -1645,7 +1645,7 @@ class CoopClaims extends RefCounted:
 				out["egg_duration_sec"] = maxi(0, AppSettings.to_int((egg as Dictionary).get("duration_sec", 0)))
 		return out
 
-	# 写入成功后的奖励文案（按当前语言）：获得蛋 → 稀有度 + 星数 + 孵化时长；否则"孵蛋进度 x/3：再赢 n 场获得蛋"
+	# 写入成功后的奖励文案：获得蛋 → 稀有度 + 星数 + 可立即孵化；否则提示剩余胜场。
 	static func reward_text(v: Variant) -> String:
 		var sm := reward_summary(v)
 		if int(sm["eggs"]) > 0:
@@ -1653,9 +1653,7 @@ class CoopClaims extends RefCounted:
 			var tier_key := "room.coop.reward.tier." + tier
 			var tier_name := Loc.t(tier_key) if tier != "" and Loc.has_key(tier_key) else Loc.t("room.coop.reward.tier.unknown")
 			var stars := "★".repeat(int(TIER_STARS.get(tier, 1)))
-			var hours := float(sm["egg_duration_sec"]) / 3600.0
-			var hours_text := str(int(round(hours))) if absf(hours - round(hours)) < 0.05 else "%.1f" % hours
-			return Loc.t("room.coop.reward.egg", {"marks": MARKS_PER_EGG, "total": MARKS_PER_EGG, "tier": tier_name, "stars": stars, "hours": hours_text})
+			return Loc.t("room.coop.reward.egg", {"marks": MARKS_PER_EGG, "total": MARKS_PER_EGG, "tier": tier_name, "stars": stars})
 		var marks := int(sm["egg_marks"])
 		if int(sm["marks"]) > 0 and marks >= 0:
 			return Loc.t("room.coop.reward.progress", {"marks": marks, "total": MARKS_PER_EGG, "left": maxi(1, MARKS_PER_EGG - marks)})

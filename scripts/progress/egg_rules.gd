@@ -8,8 +8,8 @@ extends RefCounted
 #   清空 pending_win_quality、egg_marks 归 0、egg_awards_count +1、更新 rare_drought（award_win）。
 # - 抽蛋：确定性随机数 = SHA-256(player_id + ":" + egg_awards_count) 派生（同一档同一序号结果唯一，重放不变）；
 #   第 10 颗保底稀有；所中池已空 → 按 empty_pool_cycle（稀有 → 珍稀 → 常见 → 稀有）找仍有内容的池；全部拥有 → 纪念蛋。
-# - 孵化：1 个孵化槽；放入时写 started_at_utc / ready_at_utc（绝对时间，离线照常推进）；
-#   完成后轻点孵化，在同一次修改中写 hatched_at_utc 并把进化线加入 unlocked；已孵化的蛋重复孵化不再改动。
+# - 孵化：获得蛋后可立即点开；同一次修改中写孵化时间并解锁进化线。
+#   旧存档中已经开始计时的蛋同样可立即孵化；重复孵化不再改动。
 # 不变量：所有已发奖胜场 = 3 × 胜场换来的蛋数 + egg_marks；pending_win_quality.size() == egg_marks。
 # 这里的函数只修改传入的存档字典（由 save_store.transact 的副本承载），不读写存储。
 
@@ -260,12 +260,12 @@ static func incubating(doc: Dictionary) -> Array:
 	return out
 
 
-# 背包中等待放入孵化器的蛋（按获得顺序）
+# 背包中尚未孵化的蛋（包括旧存档中已放入孵化器的蛋）
 static func queued(doc: Dictionary) -> Array:
 	var out: Array = []
 	for e in eggs_of(doc):
 		var egg: Dictionary = e
-		if not is_started(egg):
+		if not is_hatched(egg):
 			out.append(egg)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("seq", 0)) < int(b.get("seq", 0)))
 	return out
@@ -494,12 +494,10 @@ static func hatch(doc: Dictionary, egg_id: String, now_unix: int) -> Dictionary:
 	var fam: String = str(egg.get("family_id", ""))
 	if is_hatched(egg):
 		return {"ok": true, "error": "", "already": true, "family_id": fam, "newly_unlocked": false}
-	if not is_started(egg):
-		return {"ok": false, "error": ERR_EGG_NOT_STARTED, "already": false, "family_id": "", "newly_unlocked": false}
-	var ready: int = unix_of(egg.get("ready_at_utc", ""))
-	if now_unix < ready:
-		return {"ok": false, "error": ERR_EGG_NOT_READY, "already": false, "family_id": "", "newly_unlocked": false}
-	egg["hatched_at_utc"] = iso_utc(maxi(now_unix, ready))
+	# 保留旧存档字段的形状，但取消计时门槛；日期保持与旧版校验兼容。
+	egg["started_at_utc"] = iso_utc(now_unix - int(egg.get("duration_sec", 0)))
+	egg["ready_at_utc"] = iso_utc(now_unix)
+	egg["hatched_at_utc"] = iso_utc(now_unix)
 	var newly := false
 	if not is_commemorative(egg) and fam != "":
 		var unlocked: Array = doc["unlocked"]
@@ -524,8 +522,8 @@ static func public_egg(egg: Dictionary, now_unix: int) -> Dictionary:
 		"source_reward_id": str(egg.get("source_reward_id", "")),
 		"started": is_started(egg),
 		"hatched": is_hatched(egg),
-		"remaining_sec": remaining_sec(egg, now_unix),
-		"ready": is_started(egg) and not is_hatched(egg) and remaining_sec(egg, now_unix) == 0,
+		"remaining_sec": 0,
+		"ready": not is_hatched(egg),
 		"ready_at_utc": egg.get("ready_at_utc", null),
 	}
 	if is_hatched(egg):

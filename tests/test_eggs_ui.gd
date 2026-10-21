@@ -296,11 +296,11 @@ func _test_hub_and_eggs(locale: String) -> void:
 	_check(page.counted_label.visible and page.counted_label.text == Loc.t("progress.egg.counted", {"list": Loc.t("progress.difficulty.easy")}), "[%s] counted win shows its difficulty (%s)" % [locale, page.counted_label.text])
 	_check(page.pity_label.text == Loc.t("progress.egg.pity", {"count": svc.pity_remaining()}), "[%s] pity 'at most N more' shown (%s)" % [locale, page.pity_label.text])
 	_check(page.cells.size() == 9 and page.bag_more.visible and page.bag_more.text == Loc.t("progress.egg.bag_more", {"count": 2}), "[%s] bag shows 9 eggs, 2 more in the queue" % locale)
-	_check(page.inc_detail.text == Loc.t("progress.egg.incubator_empty") and page.place_button.disabled, "[%s] empty incubator explained; place disabled until an egg is selected" % locale)
+	_check(not page.inc_panel.visible and page.place_button.disabled, "[%s] no timer or incubator; hatch disabled until an egg is selected" % locale)
 	for eid in page.cells:
 		var c: Dictionary = page.cells[eid]
 		var egg: Dictionary = EggRules.find_egg(svc.data(), str(eid))
-		_check((c["tier"] as Label).text == Loc.t("progress.egg.name", {"tier": EggUi.tier_name(str(egg["tier"]))}) and (c["stars"] as Label).text == EggUi.tier_stars(str(egg["tier"])) and (c["time"] as Label).text != "", "[%s] egg cell: tier text + stars + hatch time" % locale)
+		_check((c["tier"] as Label).text == Loc.t("progress.egg.name", {"tier": EggUi.tier_name(str(egg["tier"]))}) and (c["stars"] as Label).text == EggUi.tier_stars(str(egg["tier"])) and (c["time"] as Label).text == Loc.t("progress.egg.ready"), "[%s] egg cell: tier text + stars + ready state" % locale)
 	_check(not _texts(page).contains(Loc.pokemon_name(str(first_egg["family_id"]))), "[%s] egg page never names unhatched Pokémon" % locale)
 	_check_layout(page, "[%s] egg page" % locale, true)
 	# 列表手势：从蛋中间起滑不选中；轻点才选中
@@ -320,23 +320,12 @@ func _test_hub_and_eggs(locale: String) -> void:
 	var cell_t: Control = page.cells[target_id]["panel"]
 	_tap(cell_t.get_global_rect().get_center())
 	await _frames()
-	_check(page.selected == target_id and not page.place_button.disabled, "[%s] tap selects an egg, place enabled" % locale)
+	_check(page.selected == target_id and not page.place_button.disabled and page.place_button.text == Loc.t("progress.egg.hatch"), "[%s] tap selects an egg, hatch enabled" % locale)
+	var fam: String = str(EggRules.find_egg(svc.data(), target_id)["family_id"])
 	page.place_button.pressed.emit()
 	await _frames()
-	var tier: String = str(EggRules.find_egg(svc.data(), target_id)["tier"])
-	_check(page.inc_title.text == EggUi.egg_label(tier) and page.inc_time.text.contains(Loc.t("progress.egg.remaining", {"time": EggUi.duration_text(svc.content.egg_tier_hatch_sec(tier))})) and page.hatch_button.disabled, "[%s] incubator shows tier + stars + remaining time, hatch disabled (%s)" % [locale, page.inc_time.text])
 	_check(page.cells.size() == 9 and page.bag_more.text == Loc.t("progress.egg.bag_more", {"count": 1}), "[%s] next queued egg appears in the bag" % locale)
-	_check_layout(page, "[%s] egg page incubating" % locale, true)
-	# 离线到时间 → 可孵化
-	now += svc.content.egg_tier_hatch_sec(tier) + 1
-	page._acc = 1.0
-	page._process(0.0)
-	await _frames()
-	_check(not page.hatch_button.disabled and page.inc_time.text == Loc.t("progress.egg.ready"), "[%s] ready to hatch" % locale)
-	_check(int(svc.egg_summary()["ready"]) == 1, "[%s] egg summary shows egg ready to hatch" % locale)
-	var fam: String = str(EggRules.find_egg(svc.data(), target_id)["family_id"])
-	page.hatch_button.pressed.emit()
-	await _frames()
+	_check(int(svc.egg_summary()["ready"]) == 10, "[%s] all remaining eggs can hatch now" % locale)
 	var rv: Control = page.reveal
 	_check(rv != null and not rv.revealed and not _texts(rv).contains(Loc.pokemon_name(fam)), "[%s] reveal animation starts without naming the Pokémon" % locale)
 	_check(svc.is_family_unlocked(fam), "[%s] family unlocked in the same write, before the reveal" % locale)
@@ -348,7 +337,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 	var unlocked_n: int = (svc.data()["unlocked"] as Array).size()
 	(rv.buttons["Done"] as Button).pressed.emit()
 	await _frames()
-	page.hatch_current()
+	page.place_selected()
 	_check(page.reveal == null and (svc.data()["unlocked"] as Array).size() == unlocked_n, "[%s] repeated hatch tap: no second reveal / unlock" % locale)
 	# 揭晓动画 2–3 秒自然结束
 	var res := {"ok": true, "family_id": "", "already": false}
@@ -379,7 +368,7 @@ func _test_empty_bag(locale: String) -> void:
 	await _frames()
 	var page: Control = hub.page
 	_check(page.bag_empty.visible and page.next_button.visible and page.next_button.text == Loc.t("progress.egg.go_challenge") and not page.counted_label.visible, "[%s] empty bag offers 'play an AI challenge'" % locale)
-	_check(page.inc_detail.text == Loc.t("progress.egg.incubator_none"), "[%s] no-egg incubator text talks about wins (%s)" % [locale, page.inc_detail.text])
+	_check(not page.inc_panel.visible and page.place_button.disabled, "[%s] empty egg page has no timer" % locale)
 	_check_layout(page, "[%s] empty egg page" % locale, true)
 	page.next_button.pressed.emit()
 	await _frames()

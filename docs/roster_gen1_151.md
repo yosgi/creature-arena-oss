@@ -6,6 +6,6 @@
 
 新增的 37 条战斗进化线有本作五定位、移动姿态、按形态变化的基础属性和两小技能、绝招、伙伴技；招式使用现有属性模板，新形态的专属被动、原作逐招配招与独立特效尚未逐只制作。霹雳电球现可进化为顽皮雷弹。鲤鱼王进化暴鲤龙有明显属性跃升。伊布目前在战斗内默认进化为水伊布；雷伊布、火伊布作为独立可孵化、可编队角色接入。三分支的进化选择界面留待单独实现。
 
-孵蛋池覆盖全部 78 条非初始进化线。传说蛋池含急冻鸟、闪电鸟、火焰鸟、超梦、梦幻：三场胜利品质分达到 4 才有 0.5% 概率，到 6 为 1%；孵化需 8 小时。所中池已空时，空池循环会找到尚未获得的家族，不会过早发纪念蛋。旧存档以既有 family id 继续读取。
+孵蛋池覆盖全部 78 条非初始进化线。传说蛋池含急冻鸟、闪电鸟、火焰鸟、超梦、梦幻：三场胜利品质分达到 4 才有 0.5% 概率，到 6 为 1%。所有蛋获得后均可立即孵化；所中池已空时，空池循环会找到尚未获得的家族，不会过早发纪念蛋。旧存档以既有 family id 继续读取。
 
 重建新批次需 PokéAPI `data/v2/csv` 与本地 SpriteCollab 快照：`python3 tools/build_gen1_151.py --csv-dir <csv目录> --archive <SpriteCollab.zip>`。重建后运行 `python3 tools/subset_cjk_font.py <NotoSansSC-Regular.otf>`，并跑 `godot --headless --path . -s res://tests/test_roster_151.gd`、`test_progress_content.gd`、`test_eggs.gd`、`test_pokedex.gd`。素材来源和公开使用范围见 `assets/ASSETS.md`。
