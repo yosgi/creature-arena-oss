@@ -14,6 +14,8 @@ const BattleArena := preload("res://scripts/battle/battle_arena.gd")
 const CardRules := preload("res://scripts/battle/card_rules.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
+# v7：战斗个性规则引擎（触发 / 效果原语、持续区域 sim.zones），见 identity_rules.gd 与 docs/v7_unite_contract.md 第 3 节。
+const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 
 # 1v1 席位（旧版默认）与 2v2 席位，顺序即 sides 的固定顺序（事件 / 结算顺序依赖它，保证确定性）。
 const SIDES: Array[String] = ["player", "opponent"]
@@ -75,6 +77,10 @@ var projectiles: Array = []
 var telegraphs: Array = []
 # Dictionary: id, position, hp, max_hp, state("warning"|"landed"), time_left
 var barrels: Array = []
+# v7 个性持续区域（非碰撞体）：id, def_id, owner, side, position, radius, time_left, interval, tick_left, affects(enemy|ally),
+# vfx, follow, power, type, dot_pct, status, status_duration, heal_pct, move_id, rule_id, partner。由 identity 维护。
+var zones: Array = []
+var identity                        # IdentityRules
 var is_over: bool = false
 # 1v1：获胜席位（player / opponent / draw）；2v2：等于 winner_team
 var winner: String = ""
@@ -124,6 +130,7 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_ma
 		arena.set_side_flipped(side, team_of(side) == "B")
 	rules = CardRules.new()
 	rules.setup(self)
+	identity = IdentityRules.new()
 	_unit_ai = UnitAI.new()
 	for side in sides:
 		_tactics[side] = TacticsAI.new(side)
@@ -421,6 +428,7 @@ func step() -> void:
 	_tick_statuses()
 	_tick_partners()
 	rules.tick(self, tick_delta)
+	identity.tick(self, tick_delta)
 	for side in sides:
 		if bool(_tactics_enabled.get(side, false)) and not is_over:
 			_tactics[side].update(self, tick_delta)
@@ -828,6 +836,9 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	var control := String(def.get("control", ""))
 	if control != "":
 		dur = minf(dur, maxf(0.1, config.get_float("combat", "control_max_duration", 4.0)))
+	# v7：不可选中状态最长 identity limits.untargetable_max（契约 3.1 temp_stance）
+	if bool(def.get("untargetable", false)):
+		dur = minf(dur, identity.lim(self, "untargetable_max"))
 	var src = units.get(source_id)
 	if src != null and not same_team(src.side, u.side) and is_protected(u):
 		return false
@@ -849,25 +860,35 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 			return false
 		# 刷新只延长不缩短
 		u.statuses[status_id] = maxf(dur, float(u.statuses[status_id]))
-		u.status_sources[status_id] = {"source_id": source_id, "move_id": move_id}
+		u.status_sources[status_id] = _status_source(src, source_id, move_id)
 		if refresh == "add_stack" and n < max_stacks:
 			u.status_stacks[status_id] = n + 1
 			_emit("status_stacks_changed", {"unit_id": u.id, "side": u.side, "status": status_id, "stacks": n + 1,
 				"duration": float(u.statuses[status_id]), "source_id": source_id, "move_id": move_id})
+			identity.on_status_applied(self, src, u, status_id, move_id)
 			return true
 		_emit("status_applied", {"unit_id": u.id, "side": u.side, "status": status_id, "duration": float(u.statuses[status_id]),
 			"source_id": source_id, "stacks": n, "move_id": move_id})
+		identity.on_status_applied(self, src, u, status_id, move_id)
 		return true
 	u.statuses[status_id] = dur
 	u.status_stacks[status_id] = 1
-	u.status_sources[status_id] = {"source_id": source_id, "move_id": move_id}
+	u.status_sources[status_id] = _status_source(src, source_id, move_id)
 	u.status_carry[status_id] = 0.0
 	if control == "paralysis":
 		u.para_check_left = maxf(0.1, float(def.get("check_interval", 1.0)))
 	_emit("status_applied", {"unit_id": u.id, "side": u.side, "status": status_id, "duration": dur, "source_id": source_id, "stacks": 1, "move_id": move_id})
 	if control == "sleep" or control == "stun":
 		_interrupt(u)
+	# v7：施加方的 status_applied 个性规则（规则自身施加的状态不触发，见 identity._depth）
+	identity.on_status_applied(self, src, u, status_id, move_id)
 	return true
+
+
+# 状态来源记录。by_partner 在施加时定格（伙伴 5 s 后退场，持续效果还会继续结算）：
+# 伙伴施加的持续伤害 × cards.partner.attack_mult、持续治疗 × support_mult，命中抽牌进度 × draw_progress_mult。
+func _status_source(src, source_id: String, move_id: String) -> Dictionary:
+	return {"source_id": source_id, "move_id": move_id, "by_partner": src != null and bool(src.is_partner)}
 
 
 # 打断进行中的前摇 / 突进（不结算）；施放中的绝招（channeling）与入场不受影响。
@@ -936,8 +957,12 @@ func _tick_statuses() -> void:
 			var def: Dictionary = config.status_def(status_id)
 			var src: Dictionary = u.status_sources.get(status_id, {})
 			var n: int = u.stacks_of(status_id)
+			var by_partner := bool(src.get("by_partner", false))
 			var heal_pct: float = float(def.get("heal_pct_per_second", def.get("heal_pct", 0.0))) * float(n)
 			var dmg_pct: float = float(def.get("damage_pct_per_second", def.get("dot_pct", 0.0))) * float(n)
+			if by_partner:
+				heal_pct *= partner_mult("support_mult")
+				dmg_pct *= partner_mult("attack_mult")
 			if heal_pct > 0.0 or dmg_pct > 0.0:
 				var carry: float = float(u.status_carry.get(status_id, 0.0)) + float(u.max_hp) * (heal_pct + dmg_pct) * tick_delta
 				var amount := int(floor(carry))
@@ -946,7 +971,7 @@ func _tick_statuses() -> void:
 					if heal_pct > 0.0:
 						heal_unit(u, amount, String(src.get("source_id", "")), String(src.get("move_id", "")))
 					else:
-						_status_damage(u, status_id, amount, String(src.get("source_id", "")))
+						_status_damage(u, status_id, amount, String(src.get("source_id", "")), by_partner)
 			if String(def.get("control", "")) == "paralysis":
 				u.para_check_left -= tick_delta
 				if u.para_check_left <= TIME_EPSILON:
@@ -963,9 +988,9 @@ func _tick_statuses() -> void:
 	_process_faints()
 
 
-# 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度。
-# 保护屏障不挡持续伤害；不唤醒睡眠。
-func _status_damage(u, status_id: String, amount: int, source_id: String) -> void:
+# 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度
+#（伙伴施加的 × draw_progress_mult，by_partner 取施加时的记录）。保护屏障不挡持续伤害；不唤醒睡眠。
+func _status_damage(u, status_id: String, amount: int, source_id: String, by_partner: bool = false) -> void:
 	if is_over or not u.is_targetable():
 		return
 	amount = mini(amount, u.hp)
@@ -983,11 +1008,11 @@ func _status_damage(u, status_id: String, amount: int, source_id: String) -> voi
 		"terrain_multiplier": 1.0,
 		"shielded": false,
 		"critical": false,
-		"by_partner": false,
+		"by_partner": by_partner,
 		"status": status_id,
 	})
 	var src = units.get(source_id)
-	rules.on_damage(self, src, u, amount, "")
+	rules.on_damage(self, src, u, amount, "", by_partner)
 
 
 # 治疗（技能 / 地形 / regen）：不超过 max_hp，0 点不发事件。
@@ -1077,6 +1102,7 @@ func swap_in(side: String, in_id: String, forced: bool) -> void:
 			cancel_signature(out_u, "swapped")
 		_clear_shield(out_u)
 		clear_statuses(out_u, "swap")
+		identity.on_leave(self, out_u, "swap")
 		out_u.current_move_id = ""
 		out_u.action_time_left = 0.0
 		out_u.heal_carry = 0.0
@@ -1142,6 +1168,7 @@ func return_partner(side: String, reason: String) -> void:
 		return
 	_clear_shield(u)
 	clear_statuses(u, "swap")
+	identity.on_leave(self, u, "swap")
 	u.current_move_id = ""
 	u.action_time_left = 0.0
 	u.heal_carry = 0.0
@@ -1177,6 +1204,7 @@ func evolve_unit(u) -> void:
 		return
 	var lost: int = u.max_hp - u.hp
 	var creature: Dictionary = config.creature(u.creature_id)
+	var prev_key: String = u.identity_key
 	u.apply_stage(creature, u.evolution_stage + 1)
 	u.hp = clampi(u.max_hp - lost, 1, u.max_hp)
 	if u.is_on_field():
@@ -1194,7 +1222,15 @@ func evolve_unit(u) -> void:
 		"hp": u.hp,
 		"visual_scale": u.visual_scale,
 		"radius": u.radius,
+		"role": u.role,
+		"stance": u.stance,
+		"move_style": u.move_style,
+		"form": u.form_id,
+		"identity_key": u.identity_key,
 	})
+	# v7：姿态 / 个性随形态更新（定位不变）；counters 按 keep_on_evolve，之后触发 evolve 规则
+	identity.on_evolve(self, u, u.creature_id, prev_key)
+	_process_faints()
 
 
 # 护盾不叠加：再次施加只刷新剩余时间与减伤比例。
@@ -1264,6 +1300,7 @@ func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 		"windup": windup,
 	}
 	telegraphs.append(tele)
+	_unit_ai.cancel_dash(u)
 	u.current_move_id = move_id
 	u.action_time_left = windup
 	u.facing = dir
@@ -1282,6 +1319,7 @@ func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 		"width": width,
 		"windup": windup,
 	})
+	identity.on_windup(self, u, move_id)
 	return tele
 
 
@@ -1376,6 +1414,10 @@ func resolve_attack(u) -> void:
 		return
 	var mv: Dictionary = config.move(move_id)
 	var kind := String(mv.get("kind", "melee"))
+	# v7：cast 个性规则（招式结算时）
+	identity.on_cast(self, u, move_id)
+	if is_over or not u.is_on_field():
+		return
 	match kind:
 		"heal":
 			_resolve_heal(u, move_id, mv)
@@ -1547,13 +1589,14 @@ func basic_attack_multiplier(attacker, move_id: String, mv: Dictionary) -> float
 # 伤害公式：power × 攻击 / 防御（含状态倍率与能力阶段）× 属性相克 × 地形倍率 × (1 − 护盾) × 受伤倍率（mark 等）
 # × 伙伴倍率（攻击方为伙伴时 cards.partner.attack_mult）× rng(1 ± variance) × 暴击倍率，取整，下限 damage.min。
 # 随机数顺序（公开流 sim.rng）：先浮动，再暴击判定（暴击率在 (0, 1) 之间才掷）。
-func compute_damage(attacker, target, move_id: String, from_partner: bool = false) -> Dictionary:
+# v7：override 可给出 power / type（个性伪招式按规则效果结算）；受伤倍率含个性临时姿态（damage_taken_mult）。
+func compute_damage(attacker, target, move_id: String, from_partner: bool = false, override: Dictionary = {}) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
-	var mtype := String(mv.get("type", "normal"))
+	var mtype := String(override.get("type", mv.get("type", "normal")))
 	var effectiveness: float = config.type_multiplier(mtype, target.type)
 	var terrain_mult: float = config.terrain_type_multiplier(terrain, mtype)
 	var shield_mult: float = 1.0 - target.shield_reduction if target.has_shield() else 1.0
-	var taken_mult: float = status_mult(target, "damage_taken_mult")
+	var taken_mult: float = damage_taken_mult(target, attacker)
 	var pmult: float = partner_mult("attack_mult") if from_partner else 1.0
 	var variance: float = config.get_float("damage", "variance", 0.0)
 	var roll: float = rng.randf_range(1.0 - variance, 1.0 + variance)
@@ -1565,7 +1608,7 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 		critical = rng.randf() < rate
 	var crit_mult: float = maxf(1.0, float((config.section("combat").get("crit", {}) as Dictionary).get("mult", 1.5))) if critical else 1.0
 	var basic_mult := basic_attack_multiplier(attacker, move_id, mv)
-	var raw: float = float(mv.get("power", 0.0)) * basic_mult * effective_attack(attacker) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
+	var raw: float = float(override.get("power", mv.get("power", 0.0))) * basic_mult * effective_attack(attacker) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
 	var amount := maxi(config.get_int("damage", "min", 1), int(round(raw)))
 	return {"amount": amount, "effectiveness": effectiveness, "terrain_multiplier": terrain_mult, "shield_multiplier": shield_mult, "critical": critical}
 
@@ -1583,7 +1626,27 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 	var crit_exp := 1.0 + crit_rate(attacker, target, move_id) * (maxf(1.0, float(crit_cfg.get("mult", 1.0))) - 1.0)
 	var pmult: float = partner_mult("attack_mult") if attacker.is_partner else 1.0
 	return power * basic_attack_multiplier(attacker, move_id, mv) * effective_attack(attacker) / effective_defense(target) * config.type_multiplier(mtype, target.type) \
-		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * status_mult(target, "damage_taken_mult") * pmult * (1.0 + variance) * crit_exp
+		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
+
+
+# 受伤倍率：状态（mark / fortify / exposed 等 damage_taken_mult）× 个性临时姿态（缩壳等，front_arc_deg 只挡正面）。
+func damage_taken_mult(target, attacker = null) -> float:
+	return status_mult(target, "damage_taken_mult") * identity.damage_taken_mult(target, attacker)
+
+
+# 出手节拍倍率：形态 action_interval_mult × 状态 action_interval_mult（haste 等）。
+func action_interval_multiplier(u) -> float:
+	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult"))
+
+
+# 取消进行中的突进（不结算），供个性击退 / 瞬移使用。
+func cancel_dash(u) -> void:
+	if not _unit_ai.cancel_dash(u):
+		return
+	u.current_move_id = ""
+	u.action_time_left = 0.0
+	if u.state == "attacking":
+		set_unit_state(u, "idle", u.target_id)
 
 
 # 命中一个单位：扣血、发 damage、推进资源、附加招式状态。defer=true 时倒地处理留给调用方批量执行
@@ -1606,6 +1669,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 	if float(mv.get("power", 0.0)) > 0.0:
 		var dmg := compute_damage(attacker, target, move_id, fp)
 		amount = int(dmg["amount"])
+		# v7：护卫转伤（redirect）先把一部分伤害转给同队护卫者
+		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
 		target.hp = maxi(0, target.hp - amount)
 		_emit("damage", {
 			"source_id": attacker.id,
@@ -1628,6 +1693,12 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		var chance := float(mv.get("status_chance", 1.0))
 		if chance >= 1.0 or rng.randf() < chance:
 			apply_status(target, status_id, float(mv.get("duration", 0.0)), attacker.id, move_id)
+	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
+	if amount > 0 and attacker != null:
+		identity.on_hit(self, attacker, target, move_id, amount)
+		identity.on_damaged(self, target, attacker, move_id, amount)
+		if target.hp <= 0:
+			identity.on_kill(self, attacker, target, move_id)
 	if not defer:
 		_process_faints()
 	return amount
@@ -1762,6 +1833,7 @@ func _process_faints() -> void:
 			cancel_signature(u, "fainted")
 		_clear_shield(u)
 		clear_statuses(u, "faint")
+		identity.on_leave(self, u, "faint")
 		u.current_move_id = ""
 		u.action_time_left = 0.0
 		u.velocity = Vector2.ZERO
@@ -2008,8 +2080,10 @@ func _resolve_signature(t: Dictionary) -> void:
 	})
 	if caster == null:
 		return
+	identity.on_cast(self, caster, String(t["move_id"]))
 	for h in hits:
-		apply_hit(caster, h, String(t["move_id"]), true)
+		if apply_hit(caster, h, String(t["move_id"]), true) > 0:
+			identity.on_signature_hit(self, caster, h, String(t["move_id"]))
 	for b in hit_barrels:
 		damage_barrel(b, barrel_damage(caster, String(t["move_id"])), caster)
 	_process_faints()
@@ -2141,6 +2215,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"action_cooldown": u.action_cooldown,
 			"move_cooldowns": u.move_cooldowns.duplicate(),
 			"shield_time_left": u.shield_time_left,
+			"shield_reduction": u.shield_reduction if u.has_shield() else 0.0,
 			"signature_charge": u.signature_charge,
 			"signature_cooldown": u.signature_cooldown,
 			"role": u.role,
@@ -2155,6 +2230,12 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"signature_ready_time": u.signature_ready_time,
 			"visual_scale": u.visual_scale,
 			"radius": u.radius,
+			# v7：五定位 / 姿态 / 移动画像 / 形态 / 个性运行时状态（契约 3.2 第 7 条）
+			"stance": u.stance,
+			"move_style": u.move_style,
+			"form": u.form_id,
+			"identity_key": u.identity_key,
+			"identity_state": u.identity_state.duplicate(true),
 		}
 		# v6 席位加成：只在有非缺省倍率时写出（缺省快照逐位不变）；hp / max_hp 已是最终值，镜像无需理解。
 		if u.has_stat_bonus():
@@ -2175,6 +2256,9 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"position": p["position"],
 			"velocity": p["velocity"],
 			"travel_left": float(p["travel_left"]),
+			# v7：重连后命中结算一致（伙伴倍率、指定目标）
+			"target_id": String(p.get("target_id", "")),
+			"partner": bool(p.get("partner", false)),
 		})
 	var teles: Array = []
 	for t in telegraphs:
@@ -2208,6 +2292,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"projectiles": projs,
 		"telegraphs": teles,
 		"barrels": bars,
+		"zones": identity.zones_view(self),
+		"zones_next_id": identity.next_zone_id,
 		"sides": sides_out,
 		"hand": rules.get_hand(viewer) if viewer != "" else [],
 		"viewer_side": viewer,
@@ -2276,6 +2362,9 @@ func load_snapshot(snap: Dictionary) -> void:
 		if d.has("visual_scale"):
 			u.visual_scale = float(d["visual_scale"])
 		u.role = String(d.get("role", u.role))
+		u.stance = String(d.get("stance", u.stance))
+		u.move_style = String(d.get("move_style", u.move_style))
+		u.identity_state = IdentityRules.normalize_state(d.get("identity_state", {}))
 		u.hp = int(d.get("hp", u.hp))
 		u.max_hp = int(d.get("max_hp", u.max_hp))
 		u.position = _vec(d.get("position"))
@@ -2291,7 +2380,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			for move_id in u.move_ids:
 				u.move_cooldowns[move_id] = maxf(0.0, float((move_cds as Dictionary).get(move_id, 0.0)))
 		u.shield_time_left = float(d.get("shield_time_left", 0.0))
-		u.shield_reduction = shield_cut if u.shield_time_left > 0.0 else 0.0
+		# v7 起快照带实际减伤比例（伙伴护卫 / 个性护盾与护盾牌不同）；旧快照按护盾牌
+		u.shield_reduction = (float(d.get("shield_reduction", shield_cut)) if u.shield_time_left > 0.0 else 0.0)
 		u.signature_charge = float(d.get("signature_charge", 0.0))
 		u.signature_cooldown = float(d.get("signature_cooldown", 0.0))
 		u.is_partner = bool(d.get("is_partner", false))
@@ -2313,8 +2403,10 @@ func load_snapshot(snap: Dictionary) -> void:
 				if sv is Dictionary:
 					u.statuses[String(sid)] = float((sv as Dictionary).get("time_left", 0.0))
 					u.status_stacks[String(sid)] = maxi(1, int((sv as Dictionary).get("stacks", 1)))
-					# 施加该状态的招式 id（供视图恢复按招式区分的持续特效）；施加者 id 不进快照
-					u.status_sources[String(sid)] = {"source_id": "", "move_id": String((sv as Dictionary).get("source", ""))}
+					# 施加该状态的招式 id（供视图恢复按招式区分的持续特效）与施加者 id（v7 起写出；旧快照为 ""）；
+					# by_partner（伙伴施加，只在为 true 时出现）让镜像按伙伴倍率结算持续效果
+					u.status_sources[String(sid)] = {"source_id": String((sv as Dictionary).get("source_id", "")), "move_id": String((sv as Dictionary).get("source", "")),
+						"by_partner": bool((sv as Dictionary).get("by_partner", false))}
 				else:
 					u.statuses[String(sid)] = float(sv)
 					u.status_stacks[String(sid)] = 1
@@ -2334,8 +2426,9 @@ func load_snapshot(snap: Dictionary) -> void:
 			"position": _vec(p.get("position")),
 			"velocity": _vec(p.get("velocity")),
 			"travel_left": float(p.get("travel_left", 0.0)),
-			"target_id": "",
+			"target_id": String(p.get("target_id", "")),
 			"ended": false,
+			"partner": bool(p.get("partner", false)),
 		})
 	telegraphs = []
 	for item in snap.get("telegraphs", []):
@@ -2366,6 +2459,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			"state": String(b.get("state", "warning")),
 			"time_left": float(b.get("time_left", 0.0)),
 		})
+	identity.load_zones(self, snap.get("zones", []), int(snap.get("zones_next_id", 1)))
+	identity.reset_positions(self)
 	var hand_snap: Array = snap.get("hand", []) if snap.get("hand", []) is Array else []
 	var viewer := String(snap.get("viewer_side", ""))
 	if viewer == "" and not hand_snap.is_empty():

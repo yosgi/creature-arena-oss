@@ -8,7 +8,7 @@ const LOCALES: Array[String] = ["en", "zh_CN"]
 # 设置界面语言按钮的顺序
 const LOCALES_ORDER_FOR_UI: Array[String] = ["zh_CN", "en"]
 const FALLBACK := "en"
-const AREAS: Array[String] = ["common", "content", "app", "battle", "progress", "pokedex", "moves"]
+const AREAS: Array[String] = ["common", "content", "app", "battle", "progress", "pokedex", "moves", "identity_a", "identity_b", "identity_c", "identity_d"]
 const TABLE_DIR := "res://data/i18n/"
 const FONT_PATH := "res://assets/fonts/NotoSansSC-Subset.otf"
 
@@ -136,8 +136,15 @@ static func pokemon_name(creature_id: String, stage: int = 1) -> String:
 	return t(key)
 
 
+# 招式名按基础招式取：v7 形态派生招式 id 为 <move_id>@<form_id>（docs/v7_unite_contract.md 1.1），在 "@" 处截断
 static func move_name(move_id: String) -> String:
-	return t("move." + move_id)
+	return t("move." + base_move_id(move_id))
+
+
+# 派生招式 id → 基础招式 id（"canon_thunderbolt@raichu" → "canon_thunderbolt"）；普通 id 原样返回
+static func base_move_id(move_id: String) -> String:
+	var cut := move_id.find("@")
+	return move_id.substr(0, cut) if cut > 0 else move_id
 
 
 static func card_name(def_id: String) -> String:

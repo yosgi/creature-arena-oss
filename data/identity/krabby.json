@@ -1,0 +1,371 @@
+{
+  "family_id": "krabby",
+  "role": "all_rounder",
+  "batch": "d",
+  "forms": {
+    "krabby": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "claw_charge",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.65,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.4
+      },
+      "moves": [
+        "canon_metal_claw",
+        "canon_protect"
+      ],
+      "move_tuning": {
+        "canon_metal_claw": {
+          "power": 14,
+          "notes": "大钳蟹的普通钳击只是在蓄能：威力 15 → 14；三次钳击后进入可见的蓄力（0.7 秒站定），下一击 crab_burst 才是爆发。"
+        }
+      },
+      "vfx": "identity_krabby",
+      "sfx": "identity_krabby",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
+        "phone_verified": false
+      }
+    },
+    "kingler": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "crabhammer_break",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.95
+      },
+      "ai_profile": {
+        "aggression": 0.7,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 2.6
+      },
+      "moves": [
+        "canon_hammer_arm",
+        "canon_swords_dance"
+      ],
+      "move_tuning": {
+        "canon_hammer_arm": {
+          "power": 17,
+          "notes": "巨钳蟹的大钳更重但靠蓄力兑现：臂锤威力 19 → 17；两次钳击就能蓄力，爆发附带破甲（exposed + 防御下降）。"
+        }
+      },
+      "vfx": "identity_kingler",
+      "sfx": "identity_krabby",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "claw_charge": {
+      "counters": {
+        "pinch": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        },
+        "primed": {
+          "max": 1,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "crab_burst",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "primed",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "primed"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 14,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.2
+            }
+          ],
+          "decision": "crab_burst",
+          "vfx": "identity_krabby",
+          "sfx": "identity_krabby"
+        },
+        {
+          "id": "pinch",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_metal_claw"
+            ],
+            "require": {
+              "counter_below": {
+                "id": "primed",
+                "max": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "pinch",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_krabby",
+          "sfx": ""
+        },
+        {
+          "id": "claw_charge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_metal_claw"
+            ],
+            "require": {
+              "counter": {
+                "id": "pinch",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "pinch"
+            },
+            {
+              "do": "counter_set",
+              "id": "primed",
+              "n": 1
+            },
+            {
+              "do": "temp_stance",
+              "id": "charge",
+              "duration": 0.7
+            }
+          ],
+          "decision": "claw_charge",
+          "vfx": "identity_krabby",
+          "sfx": "identity_krabby"
+        }
+      ]
+    },
+    "crabhammer_break": {
+      "counters": {
+        "pinch": {
+          "max": 2,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        },
+        "primed": {
+          "max": 1,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "crab_break",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "primed",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "primed"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 16,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 3.0,
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "defense_down_1",
+              "duration": 4.0,
+              "to": "target"
+            }
+          ],
+          "decision": "crab_break",
+          "vfx": "identity_kingler",
+          "sfx": "identity_krabby"
+        },
+        {
+          "id": "pinch",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_hammer_arm"
+            ],
+            "require": {
+              "counter_below": {
+                "id": "primed",
+                "max": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "pinch",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_kingler",
+          "sfx": ""
+        },
+        {
+          "id": "claw_charge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_hammer_arm"
+            ],
+            "require": {
+              "counter": {
+                "id": "pinch",
+                "min": 2
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "pinch"
+            },
+            {
+              "do": "counter_set",
+              "id": "primed",
+              "n": 1
+            },
+            {
+              "do": "temp_stance",
+              "id": "charge",
+              "duration": 0.6
+            }
+          ],
+          "decision": "claw_charge",
+          "vfx": "identity_kingler",
+          "sfx": "identity_krabby"
+        },
+        {
+          "id": "hammer_crack",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 0.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "crab_break",
+          "vfx": "identity_kingler",
+          "sfx": "identity_krabby"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_krabby": {
+      "type": "water",
+      "note": "大钳蟹个性：蓄力时光线向钳子聚拢（converge）；爆发是一对钳口合拢的斩痕（slash jaws）+ 水花",
+      "cast": [
+        {"p": "converge", "at": "caster", "n": 6, "r0": 36, "life": 0.6, "key": true}
+      ],
+      "travel": {"shape": "none", "trail": "none", "size": 1.0},
+      "impact": [
+        {"p": "slash", "at": "target", "n": 2, "len": 40, "w": 6, "jaws": true, "life": 0.3, "key": true},
+        {"p": "debris", "at": "target", "n": 6, "style": "drops"}
+      ],
+      "low": {
+        "cast": [{"p": "converge", "at": "caster", "n": 6, "r0": 36, "life": 0.6, "key": true}],
+        "impact": [{"p": "slash", "at": "target", "n": 2, "len": 40, "w": 6, "jaws": true, "life": 0.3, "key": true}]
+      }
+    },
+    "identity_kingler": {
+      "type": "water",
+      "note": "巨钳蟹个性：更大的钳口斩痕 + 地裂与碎片（破甲）；目标头上出现向下箭头",
+      "cast": [
+        {"p": "converge", "at": "caster", "n": 8, "r0": 48, "life": 0.55, "key": true}
+      ],
+      "travel": {"shape": "none", "trail": "none", "size": 1.0},
+      "impact": [
+        {"p": "slash", "at": "target", "n": 2, "len": 54, "w": 8, "jaws": true, "life": 0.35, "key": true},
+        {"p": "cracks", "at": "target_feet", "n": 5, "len": 40},
+        {"p": "glyph", "at": "target", "g": "arrow_down", "size": 14, "life": 0.6}
+      ],
+      "low": {
+        "cast": [{"p": "converge", "at": "caster", "n": 8, "r0": 48, "life": 0.55, "key": true}],
+        "impact": [{"p": "slash", "at": "target", "n": 2, "len": 54, "w": 8, "jaws": true, "life": 0.35, "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_krabby": {
+      "path": "res://assets/audio/identity/krabby.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

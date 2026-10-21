@@ -137,7 +137,13 @@ func _reveal() -> void:
 	result_box.add_child(UiStyle.make_label(Loc.t("progress.dex.detail.rarity", {"tier": EggUi.tier_name(tier), "stars": EggUi.tier_stars(tier)}), 26, UiStyle.WHITE))
 	var role: String = content.family_role(fam)
 	if role != "":
-		result_box.add_child(UiStyle.make_label(Loc.t("progress.dex.detail.role", {"role": Loc.role_name(role)}), 24, UiStyle.MUTED))
+		# v7：定位徽章（外形 + 颜色）+ 定位名，居中
+		var tag := UiStyle.make_role_tag(role, 26, UiStyle.WHITE, Loc.t("progress.dex.detail.role", {"role": Loc.role_name(role)}))
+		tag.alignment = BoxContainer.ALIGNMENT_CENTER
+		var rn := tag.get_node("RoleName") as Label
+		rn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		rn.autowrap_mode = TextServer.AUTOWRAP_OFF
+		result_box.add_child(tag)
 	var f: Dictionary = content.form(form_id)
 	var types: Array[String] = []
 	for key in ["type", "secondary_type"]:

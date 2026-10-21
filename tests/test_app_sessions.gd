@@ -523,6 +523,18 @@ func _test_remote_create_flow() -> void:
 	var pos: Variant = (mirror.loaded[0]["units"] as Dictionary)["player_1"]["position"]
 	_check(pos is Vector2 and (pos as Vector2).is_equal_approx(Vector2(10, 20)), "snapshot Vector2 decoded before load_snapshot")
 	_check(remote.drain_events().is_empty(), "mirror's own events discarded, pre-snapshot events dropped")
+	# start 的 config_hash：旧服务端不带 → 不判定；与本地战斗配置指纹不同 → config_mismatch；相同 → 清除
+	_check(not remote.config_mismatch, "start without config_hash -> no mismatch claimed")
+	remote._check_config_hash("0000000000000000")
+	_check(remote.config_mismatch, "server config_hash differs from local -> config_mismatch")
+	var mismatch_warns := 0
+	for i in range(logger.lines.size() - 1, -1, -1):
+		if str(logger.lines[i]).contains("battle config differs from server"):
+			logger.lines.remove_at(i)
+			mismatch_warns += 1
+	_check(mismatch_warns == 1, "config mismatch warned once (%d)" % mismatch_warns)
+	remote._check_config_hash(BattleConfig.load_default().fingerprint())
+	_check(not remote.config_mismatch, "matching config_hash -> no mismatch")
 	_cur().push({"t": "events", "tick": 6, "events": [{"type": "projectile_launched", "tick": 6}, {"type": "unit_damaged", "tick": 6}]})
 	_cur().push({"t": "snapshot", "tick": 7, "state": {"tick": 7}})
 	remote.update(0.016)

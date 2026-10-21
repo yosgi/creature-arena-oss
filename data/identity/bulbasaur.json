@@ -1,0 +1,657 @@
+{
+  "family_id": "bulbasaur",
+  "role": "attacker",
+  "batch": "a",
+  "forms": {
+    "bulbasaur": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/venusaur/",
+      "stance": "mobile_poke",
+      "identity_key": "seed_mark",
+      "preferred_range": 160,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.45,
+        "kite_bias": 0.7,
+        "strafe_bias": 0.7,
+        "retreat_hp_ratio": 0.35
+      },
+      "move_tuning": {
+        "solar_beam": {
+          "windup": 1.3,
+          "notes": "日光束前摇 1.4 → 1.3 秒：妙蛙种子身板脆，绝招需要更早出手来保护种子标记的压制节奏；威力不变。"
+        }
+      },
+      "vfx": "identity_bulbasaur",
+      "sfx": "identity_bulbasaur",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    },
+    "ivysaur": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/venusaur/",
+      "stance": "artillery",
+      "identity_key": "bramble_pressure",
+      "preferred_range": 175,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 0.95,
+      "ai_profile": {
+        "aggression": 0.4,
+        "kite_bias": 0.8,
+        "strafe_bias": 0.4,
+        "retreat_hp_ratio": 0.35
+      },
+      "move_tuning": {
+        "razor_leaf": {
+          "cooldown": 2.1,
+          "range": 220,
+          "notes": "妙蛙草更靠后压制：射程 205 → 220、CD 2.4 → 2.1 秒；荆棘区负责封路，单发威力不变。"
+        }
+      },
+      "vfx": "identity_ivysaur",
+      "sfx": "identity_bulbasaur",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    },
+    "venusaur": {
+      "stage": 3,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/venusaur/",
+      "stance": "artillery",
+      "identity_key": "solar_bloom",
+      "preferred_range": 180,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 0.95,
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.85,
+        "strafe_bias": 0.3,
+        "retreat_hp_ratio": 0.3,
+        "kite_budget": 2
+      },
+      "move_tuning": {
+        "razor_leaf": {
+          "cooldown": 2.0,
+          "power": 14,
+          "range": 225,
+          "notes": "妙蛙花靠蓄力绽放兑现标记：CD 2.4 → 2.0 秒更快攒日光，威力 16 → 14、射程 205 → 225，平时的单发更轻。"
+        }
+      },
+      "vfx": "identity_venusaur",
+      "sfx": "identity_bulbasaur",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "seed_mark": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "leech_drain",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "target_status": "exposed"
+            }
+          },
+          "icd": 1.8,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.03
+            }
+          ],
+          "decision": "leech_drain",
+          "vfx": "identity_bulbasaur",
+          "sfx": "identity_bulbasaur"
+        },
+        {
+          "id": "leech_mark",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "target_status_not": "exposed"
+            }
+          },
+          "icd": 0.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 5.5,
+              "to": "target"
+            }
+          ],
+          "decision": "seed_mark",
+          "vfx": "identity_bulbasaur",
+          "sfx": "identity_bulbasaur"
+        }
+      ]
+    },
+    "bramble_pressure": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "bramble_patch",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "target_status": "exposed"
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "bramble",
+              "at": "target",
+              "radius": 70,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 3,
+              "status": "slow",
+              "status_duration": 0.6
+            }
+          ],
+          "decision": "bramble_patch",
+          "vfx": "identity_ivysaur",
+          "sfx": "identity_bulbasaur"
+        },
+        {
+          "id": "leech_drain",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "target_status": "exposed"
+            }
+          },
+          "icd": 1.8,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.03
+            }
+          ],
+          "decision": "leech_drain",
+          "vfx": "identity_ivysaur",
+          "sfx": "identity_bulbasaur"
+        },
+        {
+          "id": "leech_mark",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "target_status_not": "exposed"
+            }
+          },
+          "icd": 0.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 5.5,
+              "to": "target"
+            }
+          ],
+          "decision": "seed_mark",
+          "vfx": "identity_ivysaur",
+          "sfx": "identity_bulbasaur"
+        }
+      ]
+    },
+    "solar_bloom": {
+      "counters": {
+        "sun": {
+          "max": 3,
+          "decay_seconds": 7.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        },
+        "bloom": {
+          "max": 1,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "solar_bloom",
+          "trigger": {
+            "on": "cast",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "bloom",
+                "min": 1
+              },
+              "stance_temp": "",
+              "target_status": "slow"
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "bloom",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 16,
+              "to": "area",
+              "radius": 95
+            }
+          ],
+          "decision": "charge_release",
+          "vfx": "identity_venusaur",
+          "sfx": "identity_bulbasaur"
+        },
+        {
+          "id": "sun_gain",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "target_status": "exposed"
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "sun",
+              "n": 1
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.02
+            }
+          ],
+          "decision": "leech_drain",
+          "vfx": "identity_venusaur",
+          "sfx": "identity_bulbasaur"
+        },
+        {
+          "id": "sun_gather",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "counter": {
+                "id": "sun",
+                "min": 3
+              }
+            }
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "sun",
+              "n": 0
+            },
+            {
+              "do": "counter_set",
+              "id": "bloom",
+              "n": 1
+            },
+            {
+              "do": "temp_stance",
+              "id": "charge",
+              "duration": 1.0,
+              "damage_taken_mult": 1.25
+            },
+            {
+              "do": "zone",
+              "id": "solar_ring",
+              "at": "target",
+              "radius": 95,
+              "duration": 4.0,
+              "interval": 0.25,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 0.35
+            }
+          ],
+          "decision": "charge_start",
+          "vfx": "identity_venusaur",
+          "sfx": "identity_bulbasaur"
+        },
+        {
+          "id": "leech_mark",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "razor_leaf"
+            ],
+            "require": {
+              "target_status_not": "exposed"
+            }
+          },
+          "icd": 0.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 6.0,
+              "to": "target"
+            }
+          ],
+          "decision": "seed_mark",
+          "vfx": "identity_venusaur",
+          "sfx": "identity_bulbasaur"
+        },
+        {
+          "id": "frenzy_mark",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 1.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 4.0,
+              "to": "target"
+            },
+            {
+              "do": "counter_add",
+              "id": "sun",
+              "n": 2
+            }
+          ],
+          "decision": "seed_mark",
+          "vfx": "identity_venusaur",
+          "sfx": "identity_bulbasaur"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_bulbasaur": {
+      "type": "grass",
+      "note": "妙蛙种子个性：种子落在目标身上（旋叶收拢 + 标记符号），吸取时绿色光点回流",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 2,
+          "r": 18,
+          "shape": "leaf",
+          "spin": 6.0,
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "leaf",
+        "trail": "leaves",
+        "size": 0.9
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "mark",
+          "size": 12,
+          "life": 0.7,
+          "color": "#7fd36b",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 30,
+          "life": 0.3,
+          "color": "#9be38a"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 2,
+            "r": 18,
+            "shape": "leaf",
+            "spin": 6.0,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "mark",
+            "size": 12,
+            "life": 0.7,
+            "color": "#7fd36b",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_ivysaur": {
+      "type": "grass",
+      "note": "妙蛙草个性：目标脚下的荆棘圈（扁圆环 + 尖刺碎片），表示减速压制区",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 22,
+          "shape": "leaf",
+          "spin": 8.0,
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "leaf",
+        "trail": "leaves",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 20,
+          "r1": 70,
+          "w": 4,
+          "squash": 0.45,
+          "life": 0.6,
+          "color": "#4f9b3a",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "wood"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 22,
+            "shape": "leaf",
+            "spin": 8.0,
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 20,
+            "r1": 70,
+            "w": 4,
+            "squash": 0.45,
+            "life": 0.6,
+            "color": "#4f9b3a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_venusaur": {
+      "type": "grass",
+      "note": "妙蛙花个性：蓄力时光线向背上花朵收拢；日光圈落在目标处，绽放时光柱 + 大圆环",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 10,
+          "r0": 56,
+          "life": 0.9,
+          "color": "#ffe27a",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 50,
+          "r1": 16,
+          "w": 3,
+          "squash": 0.5,
+          "life": 0.9
+        }
+      ],
+      "travel": {
+        "shape": "leaf",
+        "trail": "leaves",
+        "size": 1.2
+      },
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "target",
+          "life": 0.5,
+          "color": "#ffe27a",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 18,
+          "r1": 95,
+          "w": 6,
+          "squash": 0.5,
+          "life": 0.55,
+          "color": "#ffe27a",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 10,
+          "style": "powder",
+          "color": "#c6f08a"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 10,
+            "r0": 56,
+            "life": 0.9,
+            "color": "#ffe27a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "pillar",
+            "at": "target",
+            "life": 0.5,
+            "color": "#ffe27a",
+            "key": true
+          },
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 18,
+            "r1": 95,
+            "w": 6,
+            "squash": 0.5,
+            "life": 0.55,
+            "color": "#ffe27a",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_bulbasaur": {
+      "path": "res://assets/audio/identity/bulbasaur.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

@@ -1,0 +1,515 @@
+{
+  "family_id": "pidgey",
+  "role": "speedster",
+  "batch": "a",
+  "forms": {
+    "pidgey": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "circling_swoop",
+      "preferred_range": 120,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.1,
+      "ai_profile": {
+        "aggression": 0.6,
+        "flank_bias": 0.9,
+        "commit_seconds": 1.8,
+        "disengage_seconds": 1.6,
+        "wait_patience": 3.0
+      },
+      "move_tuning": {
+        "canon_quick_attack": {
+          "power": 12,
+          "notes": "电光一闪是俯冲的落点：威力 14 → 12，伤害主要来自盘旋蓄势后的俯冲追加。"
+        }
+      },
+      "vfx": "identity_pidgey",
+      "sfx": "identity_pidgey",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    },
+    "pidgeotto": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "gale_swoop",
+      "preferred_range": 125,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.62,
+        "flank_bias": 0.9,
+        "commit_seconds": 1.9,
+        "disengage_seconds": 1.6,
+        "wait_patience": 3.0
+      },
+      "moves": [
+        "canon_gust",
+        "canon_quick_attack"
+      ],
+      "move_tuning": {
+        "canon_quick_attack": {
+          "power": 13,
+          "notes": "比比鸟保留电光一闪作俯冲落点（替换羽栖）：威力 14 → 13，宽俯冲的范围追加补足伤害。"
+        }
+      },
+      "vfx": "identity_pidgeot",
+      "sfx": "identity_pidgey",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    },
+    "pidgeot": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "hurricane_dive",
+      "preferred_range": 130,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.65,
+        "flank_bias": 0.95,
+        "commit_seconds": 2.0,
+        "disengage_seconds": 1.5,
+        "wait_patience": 2.8
+      },
+      "moves": [
+        "canon_air_slash",
+        "canon_quick_attack"
+      ],
+      "move_tuning": {
+        "canon_quick_attack": {
+          "power": 14,
+          "windup": 0.14,
+          "notes": "大比鸟的俯冲更利落：前摇 0.16 → 0.14 秒，威力保持 14；更宽的俯冲由个性规则提供。"
+        }
+      },
+      "vfx": "identity_pidgeot",
+      "sfx": "identity_pidgey",
+      "stat_mult": {
+        "hp": 1.1,
+        "attack": 1.1
+      },
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "circling_swoop": {
+      "counters": {
+        "dive": {
+          "max": 1,
+          "decay_seconds": 3.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "circle_up",
+          "trigger": {
+            "on": "moved",
+            "distance": 220
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "dive",
+              "n": 1
+            }
+          ],
+          "decision": "circle_up",
+          "vfx": "identity_pidgey",
+          "sfx": "identity_pidgey"
+        },
+        {
+          "id": "swoop",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_quick_attack"
+            ],
+            "require": {
+              "counter": {
+                "id": "dive",
+                "min": 1
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "dive",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 7
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 100,
+              "duration": 0.3
+            }
+          ],
+          "decision": "swoop",
+          "vfx": "identity_pidgey",
+          "sfx": "identity_pidgey"
+        }
+      ]
+    },
+    "gale_swoop": {
+      "counters": {
+        "dive": {
+          "max": 1,
+          "decay_seconds": 3.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "circle_up",
+          "trigger": {
+            "on": "moved",
+            "distance": 200
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "dive",
+              "n": 1
+            }
+          ],
+          "decision": "circle_up",
+          "vfx": "identity_pidgeot",
+          "sfx": "identity_pidgey"
+        },
+        {
+          "id": "swoop",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_quick_attack"
+            ],
+            "require": {
+              "counter": {
+                "id": "dive",
+                "min": 1
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "dive",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "to": "area",
+              "radius": 70
+            },
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.2
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 110,
+              "duration": 0.3
+            }
+          ],
+          "decision": "swoop",
+          "vfx": "identity_pidgeot",
+          "sfx": "identity_pidgey"
+        }
+      ]
+    },
+    "hurricane_dive": {
+      "counters": {
+        "dive": {
+          "max": 1,
+          "decay_seconds": 3.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "circle_up",
+          "trigger": {
+            "on": "moved",
+            "distance": 180
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "dive",
+              "n": 1
+            }
+          ],
+          "decision": "circle_up",
+          "vfx": "identity_pidgeot",
+          "sfx": "identity_pidgey"
+        },
+        {
+          "id": "swoop",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_quick_attack"
+            ],
+            "require": {
+              "counter": {
+                "id": "dive",
+                "min": 1
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "dive",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 10,
+              "to": "area",
+              "radius": 110
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.2,
+              "to": "area_enemy",
+              "radius": 110
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 130,
+              "duration": 0.3
+            }
+          ],
+          "decision": "swoop",
+          "vfx": "identity_pidgeot",
+          "sfx": "identity_pidgey"
+        },
+        {
+          "id": "updraft",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "dive",
+              "n": 1
+            }
+          ],
+          "decision": "circle_up",
+          "vfx": "identity_pidgeot",
+          "sfx": "identity_pidgey"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_pidgey": {
+      "type": "flying",
+      "note": "波波个性：盘旋蓄势时脚下风圈，俯冲命中时一道斜向斩风 + 撤离速度线",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "r": 24,
+          "turns": 1.5,
+          "n": 2,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 1,
+          "len": 50,
+          "w": 5,
+          "angle": 60,
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 30,
+          "life": 0.3
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "r": 24,
+            "turns": 1.5,
+            "n": 2,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 1,
+            "len": 50,
+            "w": 5,
+            "angle": 60,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_pidgeot": {
+      "type": "flying",
+      "note": "比比鸟 / 大比鸟个性：俯冲落点展开宽弧形风浪（arcs）+ 扁圆冲击环，宽度随进化变大",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "r": 30,
+          "turns": 1.8,
+          "n": 3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "spread": 120,
+          "len": 60,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 16,
+          "r1": 110,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "dirt"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "r": 30,
+            "turns": 1.8,
+            "n": 3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 3,
+            "spread": 120,
+            "len": 60,
+            "key": true
+          },
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 16,
+            "r1": 110,
+            "w": 4,
+            "squash": 0.5,
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_pidgey": {
+      "path": "res://assets/audio/identity/pidgey.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.08,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

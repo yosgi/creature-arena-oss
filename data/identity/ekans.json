@@ -1,0 +1,401 @@
+{
+  "family_id": "ekans",
+  "role": "all_rounder",
+  "batch": "a",
+  "forms": {
+    "ekans": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "grappler",
+      "identity_key": "coil_squeeze",
+      "preferred_range": 70,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.75,
+        "chase_seconds": 3.0,
+        "retreat_hp_ratio": 0.25,
+        "trade_margin": 0.15
+      },
+      "move_tuning": {
+        "canon_bite": {
+          "power": 14,
+          "notes": "咬住威力 16 → 14：缠绕后的绞紧追加与缩短 CD 才是持续压制的来源。"
+        }
+      },
+      "vfx": "identity_ekans",
+      "sfx": "identity_ekans",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    },
+    "arbok": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "grappler",
+      "identity_key": "constrictor_zone",
+      "preferred_range": 74,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.78,
+        "chase_seconds": 3.2,
+        "retreat_hp_ratio": 0.22,
+        "trade_margin": 0.15
+      },
+      "move_tuning": {
+        "canon_crunch": {
+          "power": 15,
+          "notes": "咬碎威力 17 → 15：阿柏怪的收益来自更大范围的缠绕减速与互瞪后的压迫区。"
+        }
+      },
+      "vfx": "identity_arbok",
+      "sfx": "identity_ekans",
+      "stat_mult": {
+        "hp": 1.1,
+        "attack": 1.15,
+        "defense": 1.1
+      },
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "coil_squeeze": {
+      "counters": {
+        "coil": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "squeeze",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_bite"
+            ],
+            "require": {
+              "counter": {
+                "id": "coil",
+                "min": 1
+              },
+              "target_status": "slow"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 5
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "squeeze",
+          "vfx": "identity_ekans",
+          "sfx": "identity_ekans"
+        },
+        {
+          "id": "coil_wrap",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_bite"
+            ],
+            "require": {
+              "distance_max": 50,
+              "target_status_not": "slow"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.6,
+              "to": "target"
+            },
+            {
+              "do": "counter_add",
+              "id": "coil",
+              "n": 1
+            }
+          ],
+          "decision": "coil_wrap",
+          "vfx": "identity_ekans",
+          "sfx": "identity_ekans"
+        }
+      ]
+    },
+    "constrictor_zone": {
+      "counters": {
+        "coil": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "squeeze",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_crunch"
+            ],
+            "require": {
+              "counter": {
+                "id": "coil",
+                "min": 1
+              },
+              "target_status": "slow"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "squeeze",
+          "vfx": "identity_arbok",
+          "sfx": "identity_ekans"
+        },
+        {
+          "id": "coil_wrap",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_crunch"
+            ],
+            "require": {
+              "distance_max": 50,
+              "target_status_not": "slow"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.6,
+              "to": "area_enemy",
+              "radius": 95
+            },
+            {
+              "do": "counter_add",
+              "id": "coil",
+              "n": 1
+            }
+          ],
+          "decision": "coil_wrap",
+          "vfx": "identity_arbok",
+          "sfx": "identity_ekans"
+        },
+        {
+          "id": "menace_zone",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "paralysis"
+            ]
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "menace",
+              "at": "self",
+              "radius": 110,
+              "duration": 4.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 0.6
+            },
+            {
+              "do": "buff",
+              "status": "fortify",
+              "duration": 3.0
+            }
+          ],
+          "decision": "menace_zone",
+          "vfx": "identity_arbok",
+          "sfx": "identity_ekans"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_ekans": {
+      "type": "poison",
+      "note": "阿柏蛇个性：缠绕时目标脚下收紧的紫色螺旋 + 束缚网格",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 4,
+          "r1": 18,
+          "w": 2,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target_feet",
+          "r": 28,
+          "turns": 2.5,
+          "n": 1,
+          "color": "#a35fc4",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 20,
+          "color": "#a35fc4",
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 4,
+            "r1": 18,
+            "w": 2,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target_feet",
+            "r": 28,
+            "turns": 2.5,
+            "n": 1,
+            "color": "#a35fc4",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_arbok": {
+      "type": "poison",
+      "note": "阿柏怪个性：更大的缠绕螺旋 + 自身周围的压迫圈（互瞪后），眼睛符号",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 13,
+          "life": 0.6,
+          "color": "#e3c35a",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target_feet",
+          "r": 40,
+          "turns": 2.5,
+          "n": 2,
+          "color": "#a35fc4",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 30,
+          "r1": 110,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.6,
+          "color": "#a35fc4",
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "eye",
+            "size": 13,
+            "life": 0.6,
+            "color": "#e3c35a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target_feet",
+            "r": 40,
+            "turns": 2.5,
+            "n": 2,
+            "color": "#a35fc4",
+            "key": true
+          },
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 30,
+            "r1": 110,
+            "w": 4,
+            "squash": 0.5,
+            "life": 0.6,
+            "color": "#a35fc4",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_ekans": {
+      "path": "res://assets/audio/identity/ekans.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.16,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

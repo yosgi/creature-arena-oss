@@ -1,0 +1,528 @@
+{
+  "family_id": "oddish",
+  "role": "supporter",
+  "batch": "b",
+  "forms": {
+    "oddish": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "powder_sprout",
+      "preferred_range": 150,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.3,
+        "kite_bias": 0.55
+      },
+      "moves": [
+        "canon_acid",
+        "canon_moonlight"
+      ],
+      "signature": "canon_petal_dance",
+      "partner_skill": "canon_poison_powder",
+      "vfx": "identity_oddish",
+      "sfx": "identity_oddish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "gloom": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "stench_spores",
+      "preferred_range": 150,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.3,
+        "kite_bias": 0.5
+      },
+      "moves": [
+        "canon_acid",
+        "canon_stun_spore"
+      ],
+      "signature": "canon_petal_dance",
+      "partner_skill": "canon_pollen_puff",
+      "vfx": "identity_gloom",
+      "sfx": "identity_oddish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "vileplume": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "pollen_garden",
+      "preferred_range": 140,
+      "action_interval_multiplier": 1.2,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.3,
+        "kite_bias": 0.35,
+        "guard_bias": 0.4
+      },
+      "moves": [
+        "canon_petal_blizzard",
+        "canon_moonlight"
+      ],
+      "signature": "canon_moonblast",
+      "partner_skill": "canon_pollen_puff",
+      "vfx": "identity_vileplume",
+      "sfx": "identity_oddish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "powder_sprout": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "powder_puff",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_acid"
+            ],
+            "require": {
+              "target_status_not": "poisoned"
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "zone",
+              "id": "powder_cloud",
+              "at": "target",
+              "radius": 50,
+              "duration": 2.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "poisoned",
+              "status_duration": 2.0
+            },
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "powder_puff",
+          "vfx": "identity_oddish",
+          "sfx": "identity_oddish"
+        },
+        {
+          "id": "sprout_patch",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_moonlight"
+            ]
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "sprout_patch",
+              "at": "trail",
+              "radius": 60,
+              "duration": 4.0,
+              "interval": 1.0,
+              "affects": "ally",
+              "heal_pct": 0.015
+            }
+          ],
+          "decision": "sprout_patch",
+          "vfx": "identity_oddish",
+          "sfx": "identity_oddish"
+        }
+      ]
+    },
+    "stench_spores": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "powder_puff",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_acid"
+            ],
+            "require": {
+              "target_status_not": "poisoned"
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "zone",
+              "id": "powder_cloud",
+              "at": "target",
+              "radius": 60,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "poisoned",
+              "status_duration": 2.0
+            },
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "powder_puff",
+          "vfx": "identity_gloom",
+          "sfx": "identity_oddish"
+        },
+        {
+          "id": "stench_cloud",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "paralysis"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "stench_cloud",
+              "at": "target",
+              "radius": 80,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "stench_cloud",
+          "vfx": "identity_gloom",
+          "sfx": "identity_oddish"
+        }
+      ]
+    },
+    "pollen_garden": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "pollen_field",
+          "trigger": {
+            "on": "periodic",
+            "interval": 7.0
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "pollen_field",
+              "at": "trail",
+              "radius": 110,
+              "duration": 5.0,
+              "interval": 0.75,
+              "affects": "enemy",
+              "status": "poisoned",
+              "status_duration": 2.0
+            }
+          ],
+          "decision": "pollen_field",
+          "vfx": "identity_vileplume",
+          "sfx": "identity_oddish"
+        },
+        {
+          "id": "garden_bloom",
+          "trigger": {
+            "on": "periodic",
+            "require": {
+              "ally_present": true
+            },
+            "interval": 7.0
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "garden",
+              "at": "self",
+              "radius": 90,
+              "duration": 4.0,
+              "interval": 1.0,
+              "affects": "ally",
+              "heal_pct": 0.015
+            }
+          ],
+          "decision": "garden",
+          "vfx": "identity_vileplume",
+          "sfx": "identity_oddish"
+        },
+        {
+          "id": "powder_puff",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "target_status_not": "poisoned"
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "zone",
+              "id": "powder_cloud",
+              "at": "target",
+              "radius": 60,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "poisoned",
+              "status_duration": 2.0
+            },
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "powder_puff",
+          "vfx": "identity_vileplume",
+          "sfx": "identity_oddish"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_oddish": {
+      "type": "grass",
+      "note": "走路草个性：溶解液落点的紫色粉末团（debris powder）+ 月光时脚下嫩绿小圈",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 20,
+          "turns": 1.0,
+          "n": 2,
+          "color": "#7dff9a",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "blob",
+        "trail": "bubbles",
+        "size": 0.9
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 10,
+          "style": "powder",
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 50,
+          "w": 3,
+          "squash": 0.45,
+          "color": "#be67df",
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 20,
+            "turns": 1.0,
+            "n": 2,
+            "color": "#7dff9a",
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 10,
+            "style": "powder",
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_gloom": {
+      "type": "grass",
+      "note": "臭臭花个性：麻痹后爆开的黄绿臭气团（大粉末 + 晕圈）",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 26,
+          "turns": 1.2,
+          "n": 3,
+          "color": "#c8e05a",
+          "life": 0.45,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "blob",
+        "trail": "bubbles",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 14,
+          "style": "powder",
+          "color": "#c8e05a",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 12,
+          "r1": 80,
+          "w": 4,
+          "squash": 0.45,
+          "color": "#be67df",
+          "life": 0.6
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 26,
+            "turns": 1.2,
+            "n": 3,
+            "color": "#c8e05a",
+            "life": 0.45,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 14,
+            "style": "powder",
+            "color": "#c8e05a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_vileplume": {
+      "type": "grass",
+      "note": "霸王花个性：以自身为中心周期绽开的大花粉场（旋转花瓣 orbit + 宽地面环），队友脚下的花园恢复圈",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 6,
+          "r": 34,
+          "spin": 0.6,
+          "shape": "leaf",
+          "color": "#ff7dc7",
+          "life": 0.8,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "leaf",
+        "trail": "leaves",
+        "size": 1.1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 30,
+          "r1": 110,
+          "w": 5,
+          "squash": 0.45,
+          "color": "#be67df",
+          "life": 0.8,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 12,
+          "style": "powder",
+          "color": "#ff7dc7"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 6,
+            "r": 34,
+            "spin": 0.6,
+            "shape": "leaf",
+            "color": "#ff7dc7",
+            "life": 0.8,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 30,
+            "r1": 110,
+            "w": 5,
+            "squash": 0.45,
+            "color": "#be67df",
+            "life": 0.8,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_oddish": {
+      "path": "res://assets/audio/identity/oddish.ogg",
+      "volume_db": -10.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.25,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

@@ -33,6 +33,9 @@ extends Control
 #   不播消失 / 补抽 / 飞回动画；不可用时置灰写原因，含 swap_cooldown 剩余秒数），第 2–4 槽为随机牌；资源行"手牌 x/3"
 #   （random_hand_count，常驻换人与绝招不计）。进化卡与详情写明"进化增加最大 HP，已损 HP 保留"，伙伴详情写新时长与伤害 / 抽牌倍率。
 #   1v1 状态卡上主战与伙伴各一条状态图标条（类别图标 + 层数 + 剩余秒）。头像在固定圆框内按不透明区域裁切，不同体型都看得见。
+# v7（docs/v7_unite_contract.md 第 5 节）：定位徽章（role_badge.gd，五定位外形 + 颜色；旧职业 id 按旧样式）画在 1v1 状态卡名字前、
+#   2v2 紧凑卡头像右上、换人 / 伙伴牌目标头像与拖拽目标条头像右下角；get_role_badges() 返回最近一帧画出的徽章。
+#   派生招式（<id>@<form>）的名称与定义按基础招式取（battle_text.gd base_move_id / move_def）。
 
 signal card_play_requested(card_id: String, target: Dictionary)
 signal restart_requested()
@@ -46,6 +49,7 @@ const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
+const RoleBadge := preload("res://scripts/view/role_badge.gd")
 
 # 基准画布与分区高度（逻辑像素，乘以 _scale 使用）
 const BASE_W := 720.0
@@ -136,6 +140,8 @@ var _last_emitted_rect := Rect2(-1.0, -1.0, -1.0, -1.0)
 var _arena_view = null
 
 var _clock := 0.0                       # HUD 自身动画时钟（真实时间，与 sim 时间无关）
+var _frame_cache: Dictionary = {}       # U-9：_process / _draw 期间的手牌与卡牌目标缓存（"hand" / "targets:<card_id>"）
+var _frame_cache_on := false
 var _feedback: Dictionary = {}          # 可翻译引用 {"loc", "params"}；空 = 默认提示
 var _feedback_color := MUTED
 var _feedback_until := -1.0
@@ -152,6 +158,7 @@ var _last_active_id: Dictionary = {"player": "", "opponent": ""}
 var _avatar_cache: Dictionary = {}       # "creature:stage" -> Texture2D（或 null）
 var _avatar_crop: Dictionary = {}        # "creature:stage" -> Rect2（不透明区域裁切；不可读时为空矩形）
 var _status_strips: Dictionary = {}      # side -> {active: [items], partner: [items]}（最近一帧，测试用）
+var _role_badges: Array = []            # 最近一帧画出的定位徽章：[{where, unit_id, role, center, r}]（测试用）
 var _terrain_pulse_until := -1.0
 var _banner := ""
 
@@ -1254,6 +1261,25 @@ func _feedback_ref() -> Dictionary:
 # ---------------------------------------------------------------- 每帧
 
 func _process(delta: float) -> void:
+	_begin_frame_cache()
+	_process_frame(delta)
+	_end_frame_cache()
+
+
+# U-9：一次 _process / _draw 内多处要手牌与卡牌目标（目标探测会对每个队员调 can_play_card），每次都向核心取会在
+# 低端机上制造大量临时数组。只在 _process / _draw 执行期间缓存（结束即清空），期间核心状态不变；
+# 帧外调用（输入处理、测试直接查询）照旧每次实时读取。
+func _begin_frame_cache() -> void:
+	_frame_cache.clear()
+	_frame_cache_on = true
+
+
+func _end_frame_cache() -> void:
+	_frame_cache_on = false
+	_frame_cache.clear()
+
+
+func _process_frame(delta: float) -> void:
 	_clock += delta
 	if _feedback_until > 0.0 and _clock >= _feedback_until:
 		_feedback = {}
@@ -1426,8 +1452,13 @@ func _side_state(side: String) -> Dictionary:
 func _hand() -> Array:
 	if sim == null or not sim.has_method("get_hand"):
 		return []
+	if _frame_cache_on and _frame_cache.has("hand"):
+		return _frame_cache["hand"]
 	var h = sim.get_hand(viewer_side)
-	return h if h is Array else []
+	var out: Array = h if h is Array else []
+	if _frame_cache_on:
+		_frame_cache["hand"] = out
+	return out
 
 
 func _can_play(card: Dictionary, target: Dictionary) -> Dictionary:
@@ -1458,8 +1489,7 @@ func _terrain_color(id: String) -> Color:
 
 
 func _move_def(move_id: String) -> Dictionary:
-	var d = _cfg_section("moves").get(move_id, {})
-	return d if d is Dictionary else {}
+	return BattleText.move_def(move_id, _cfg())
 
 
 func _move_ref(move_id: String) -> Dictionary:
@@ -1815,6 +1845,16 @@ func _mini_rect(i: int) -> Rect2:
 func _card_targets(card: Dictionary) -> Array:
 	var cid: String = str(card.get("card_id", ""))
 	var kind: String = str(card.get("kind", ""))
+	var cache_key := "targets:" + cid
+	if _frame_cache_on and cid != "" and _frame_cache.has(cache_key):
+		return _frame_cache[cache_key]
+	var out := _card_targets_uncached(card, cid, kind)
+	if _frame_cache_on and cid != "":
+		_frame_cache[cache_key] = out
+	return out
+
+
+func _card_targets_uncached(card: Dictionary, cid: String, kind: String) -> Array:
 	if sim != null and cid != "" and sim.has_method("card_targets"):
 		var t = sim.card_targets(viewer_side, cid)
 		if t is Array:
@@ -1979,6 +2019,12 @@ func _strip_top() -> float:
 # ---------------------------------------------------------------- 绘制
 
 func _draw() -> void:
+	_begin_frame_cache()
+	_draw_frame()
+	_end_frame_cache()
+
+
+func _draw_frame() -> void:
 	if _font == null:
 		_font = Loc.font()
 	var w: float = size.x
@@ -1986,6 +2032,7 @@ func _draw() -> void:
 	if w <= 0.0 or h <= 0.0:
 		return
 	_update_phys()
+	_role_badges = []
 	_draw_top(w)
 	if _banner != "":
 		_draw_banner(w)
@@ -2088,7 +2135,7 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 	var dots_left: float = rect.end.x - 20.0 * s
 	if not dots.is_empty():
 		dots_left = ((dots[0] as Dictionary)["center"] as Vector2).x - 14.0 * s
-	_text(label, Vector2(x, y + 24.0 * s), 21.0 * s, accent, 0, maxf(10.0, dots_left - x - 4.0 * s))
+	var label_w := _text(label, Vector2(x, y + 24.0 * s), 21.0 * s, accent, 0, maxf(10.0, dots_left - x - 4.0 * s))
 	for e in dots:
 		_draw_team_dot(e, side, accent)
 
@@ -2112,6 +2159,11 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 	var drawn_w := _text(name_text, Vector2(x, y + 56.0 * s), 27.0 * s, WHITE, 0, inner_w - stars_w - strip_w - 6.0 * s)
 	if st.y > 1:
 		_draw_stars(Vector2(x + drawn_w + 6.0 * s + star_r, y + 47.0 * s), st.x, st.y, star_r)
+	# 定位徽章：标签行（"你" / "对手"）文字之后，不占名字行宽度
+	var badge_r: float = 9.0 * s
+	var badge_x: float = x + label_w + 8.0 * s + badge_r
+	if badge_x + badge_r < dots_left - 4.0 * s:
+		_draw_unit_badge("status_" + side, unit, Vector2(badge_x, y + 17.0 * s), badge_r)
 
 	var bar := Rect2(x, y + 66.0 * s, inner_w, 18.0 * s)
 	draw_rect(bar, BAR_BG)
@@ -2167,6 +2219,7 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 	var av_c := Vector2(rect.position.x + 34.0 * s, rect.position.y + 25.0 * s)
 	if unit != null:
 		_draw_avatar(av_c, av_r, str(unit.creature_id), st.x, accent, not alive)
+		_draw_unit_badge("compact_" + side, unit, av_c + Vector2(av_r * 0.78, -av_r * 0.62), 6.5 * s, 1.0 if alive else 0.55)
 	else:
 		draw_circle(av_c, av_r, BAR_BG)
 	# 玩家标签：压在头像下沿
@@ -2262,6 +2315,22 @@ func _draw_status_strip(right_x: float, cy: float, unit, max_w: float, ring: Col
 # 1v1 状态卡上的状态条（最近一帧）：{active: [{id, category, stacks, seconds, text, rect}], partner: [...]}
 func get_status_strip(side: String) -> Dictionary:
 	return _status_strips.get(side, {"active": [], "partner": []})
+
+
+# 最近一帧画出的定位徽章（状态卡 / 换人与伙伴牌的目标头像 / 拖拽目标条）：[{where, unit_id, role, center, r}]
+func get_role_badges() -> Array:
+	return _role_badges
+
+
+# 单位的定位徽章（v7 五定位；旧快照的 ranged / melee / tank / support 按旧样式）：压在头像右下角。没有定位时不画。
+func _draw_unit_badge(where: String, unit, c: Vector2, r: float, alpha: float = 1.0) -> void:
+	if unit == null:
+		return
+	var role: String = str(_ug(unit, "role", ""))
+	if role == "":
+		return
+	RoleBadge.draw(self, c, role, r, alpha)
+	_role_badges.append({"where": where, "unit_id": str(unit.id), "role": role, "center": c, "r": r})
 
 
 func _draw_stars(center_first: Vector2, stage: int, p_max: int, r: float) -> void:
@@ -2574,6 +2643,8 @@ func _draw_face_targets(row: Rect2, card: Dictionary, s: float, a: float) -> voi
 		var t: Dictionary = targets[i]
 		var c := Vector2(cx - total * 0.5 + r2 + float(i) * (r2 * 2.0 + gap), cy)
 		_draw_avatar(c, r2, str(t["creature_id"]), int(t.get("stage", 1)), ring, false, a)
+		if kind == "swap" or kind == "partner":
+			_draw_unit_badge("card_" + kind, _units().get(str(t.get("unit_id", ""))), c + Vector2(r2 * 0.74, r2 * 0.7), 7.0 * s, a)
 
 
 # 宝可梦头像：深色圆底 + idle 朝下第一帧的中心区域 + 描边环；精灵库不可用时画配置的占位色圆点
@@ -2919,6 +2990,8 @@ func _draw_chip(chip: Dictionary, kind: String, hover: bool) -> void:
 		_text(Loc.t("battle.chip.stage", {"from": st.x, "to": nxt}), Vector2(name_x, r.position.y + 60.0 * s), 20.0 * s, WHITE, 0, r.end.x - name_x - 8.0 * s)
 	else:
 		_draw_avatar(av_c, av_r, str(u.creature_id), st.x, accent if legal else DIM, not legal)
+		if kind == "swap" or kind == "partner":
+			_draw_unit_badge("chip_" + kind, u, av_c + Vector2(av_r * 0.78, av_r * 0.72), 6.5 * s, 1.0 if legal else 0.55)
 		var name_w: float = r.end.x - name_x - 8.0 * s
 		if st.y > 1:
 			name_w -= 5.0 * s * 2.4 * float(st.y)

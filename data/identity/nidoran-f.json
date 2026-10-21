@@ -1,0 +1,584 @@
+{
+  "family_id": "nidoran-f",
+  "role": "defender",
+  "batch": "b",
+  "forms": {
+    "nidoran-f": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "poison_point_guard",
+      "preferred_range": 60,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.6,
+        "retreat_hp_ratio": 0.0,
+        "chase_seconds": 1.3
+      },
+      "moves": [
+        "canon_poison_sting",
+        "canon_tail_whip"
+      ],
+      "signature": "canon_sludge_bomb",
+      "partner_skill": "canon_helping_hand",
+      "move_tuning": {
+        "canon_poison_sting": {
+          "duration": 4.0,
+          "notes": "毒针中毒 3 → 4 秒：与“毒刺”反击（poison_point）错开，贴身换血时目标更常带毒，护身推开（barb_shove）才有条件触发。"
+        }
+      },
+      "vfx": "identity_nidoran_f",
+      "sfx": "identity_nidoran_f",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "nidorina": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "barb_escort",
+      "preferred_range": 60,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.08,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.85,
+        "intercept_radius": 230,
+        "react_min": 0.25,
+        "react_max": 0.5
+      },
+      "moves": [
+        "canon_poison_jab",
+        "canon_tail_whip"
+      ],
+      "signature": "canon_sludge_bomb",
+      "partner_skill": "canon_helping_hand",
+      "move_tuning": {
+        "canon_tail_whip": {
+          "cooldown": 7.0,
+          "notes": "摇尾巴 CD 9 → 7 秒：尼多娜的输出靠降防后的毒突，护卫期间更常给威胁目标挂降防。"
+        }
+      },
+      "vfx": "identity_nidorina",
+      "sfx": "identity_nidoran_f",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "nidoqueen": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "queen_rampart",
+      "preferred_range": 70,
+      "action_interval_multiplier": 1.25,
+      "move_speed_multiplier": 0.95,
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.95,
+        "intercept_radius": 260,
+        "chase_seconds": 1.4
+      },
+      "moves": [
+        "canon_superpower",
+        "canon_toxic"
+      ],
+      "signature": "canon_earth_power",
+      "partner_skill": "canon_helping_hand",
+      "move_tuning": {
+        "canon_superpower": {
+          "cooldown": 1.8,
+          "notes": "蛮力 CD 2.06 → 1.8 秒：尼多后的伤害窗口在击退之后，缩短 CD 让推开后追上的那一下更稳定；威力不变。"
+        }
+      },
+      "vfx": "identity_nidoqueen",
+      "sfx": "identity_nidoran_f",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "poison_point_guard": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "poison_point",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 50,
+              "target_status_not": "poisoned"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 4.0,
+              "to": "target"
+            }
+          ],
+          "decision": "poison_point",
+          "vfx": "identity_nidoran_f",
+          "sfx": "identity_nidoran_f"
+        },
+        {
+          "id": "barb_shove",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_poison_sting"
+            ],
+            "require": {
+              "target_status": "poisoned",
+              "self_hp_below": 0.6
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 55,
+              "duration": 0.2
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.03
+            }
+          ],
+          "decision": "barb_shove",
+          "vfx": "identity_nidoran_f",
+          "sfx": "identity_nidoran_f"
+        }
+      ]
+    },
+    "barb_escort": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "poison_point",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 50,
+              "target_status_not": "poisoned"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 4.0,
+              "to": "target"
+            }
+          ],
+          "decision": "poison_point",
+          "vfx": "identity_nidorina",
+          "sfx": "identity_nidoran_f"
+        },
+        {
+          "id": "barb_intercept",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 80,
+            "min_power": 10
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 80,
+              "duration": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "barb_intercept",
+          "vfx": "identity_nidorina",
+          "sfx": "identity_nidoran_f"
+        },
+        {
+          "id": "escort_barbs",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.5,
+              "reduction": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 3.0,
+              "to": "area_enemy",
+              "radius": 100
+            }
+          ],
+          "decision": "escort",
+          "vfx": "identity_nidorina",
+          "sfx": "identity_nidoran_f"
+        }
+      ]
+    },
+    "queen_rampart": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "poison_point",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 50,
+              "target_status_not": "poisoned"
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "poison_point",
+          "vfx": "identity_nidoqueen",
+          "sfx": "identity_nidoran_f"
+        },
+        {
+          "id": "rampart_slam",
+          "trigger": {
+            "on": "enemy_windup",
+            "require": {
+              "distance_max": 70
+            },
+            "radius": 100,
+            "min_power": 10
+          },
+          "icd": 12.0,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 80,
+              "duration": 0.3
+            },
+            {
+              "do": "bonus_damage",
+              "power": 4,
+              "to": "target"
+            }
+          ],
+          "decision": "rampart_slam",
+          "vfx": "identity_nidoqueen",
+          "sfx": "identity_nidoran_f"
+        },
+        {
+          "id": "queen_wall",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.55
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "redirect",
+              "fraction": 0.3,
+              "duration": 3.5,
+              "radius": 150
+            },
+            {
+              "do": "knockback",
+              "distance": 90,
+              "duration": 0.3
+            },
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 3.0,
+              "to": "area_enemy",
+              "radius": 110
+            }
+          ],
+          "decision": "escort",
+          "vfx": "identity_nidoqueen",
+          "sfx": "identity_nidoran_f"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_nidoran_f": {
+      "type": "poison",
+      "note": "尼多兰个性：被贴身时毒刺外翻（fan 短刺）+ 推开时的紫色冲击弧",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 6,
+          "spread": 300,
+          "len": 22,
+          "color": "#be67df",
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "powder",
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "skull",
+          "size": 12
+        }
+      ],
+      "aura": {
+        "id": "bubbles"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 6,
+            "spread": 300,
+            "len": 22,
+            "color": "#be67df",
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 6,
+            "style": "powder",
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_nidorina": {
+      "type": "poison",
+      "note": "尼多娜个性：拦截前摇时的毒刺屏障（barrier）+ 推开的冲刺拖尾，护卫时队友身上的护罩",
+      "cast": [
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 30,
+          "color": "#be67df",
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 7,
+          "spread": 160,
+          "len": 26,
+          "color": "#be67df",
+          "life": 0.3
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 6,
+          "r": 20,
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "powder",
+          "color": "#be67df"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "barrier",
+            "at": "caster",
+            "r": 30,
+            "color": "#be67df",
+            "life": 0.45,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 6,
+            "r": 20,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_nidoqueen": {
+      "type": "poison",
+      "note": "尼多后个性：重踏前线——脚下地裂 + 宽幅冲击弧把突入者推开，护卫时的紫色毒圈",
+      "cast": [
+        {
+          "p": "cracks",
+          "at": "caster_feet",
+          "n": 6,
+          "len": 40,
+          "color": "#9a7aa8",
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 38,
+          "color": "#be67df",
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.2,
+        "beam": [
+          {
+            "p": "arcs",
+            "from": "caster",
+            "at": "target",
+            "n": 3,
+            "spread": 60,
+            "color": "#be67df",
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 26,
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 60,
+          "w": 4,
+          "squash": 0.45,
+          "color": "#be67df",
+          "life": 0.45
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "cracks",
+            "at": "caster_feet",
+            "n": 6,
+            "len": 40,
+            "color": "#9a7aa8",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 26,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_nidoran_f": {
+      "path": "res://assets/audio/identity/nidoran-f.ogg",
+      "volume_db": -10.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

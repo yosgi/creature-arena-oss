@@ -17,3 +17,12 @@
 | `barrel_break.ogg` | impact `impactWood_heavy_000.ogg` | 木桶破坏 |
 
 这些文件是可替换的占位音效，不代表已经完成绝招的完整三段式声音设计。来源和使用许可亦见 [素材清单](../ASSETS.md)。
+
+## 战斗个性音效（`identity/`，v7）
+
+每条进化线一份，供 `identity_proc.sfx` 经 `data/identity/<family>.json` 的 `sfx_sounds` 查找。全部用 `unzip -p` 从 `asset_library/packs/` 内已收集的 Kenney CC0 包中原样取出，未从网络下载、未重新编码。
+
+| 文件 | 来源包 | 包内文件 | 用途 |
+| --- | --- | --- | --- |
+| `identity/pikachu.ogg` | `interface-sounds.zip`（Kenney Interface Sounds 1.0，CC0） | `Audio/glitch_002.ogg` | 皮卡丘 / 雷丘：侧移、静电释放、连锁电弧的短促电噪 |
+| `identity/squirtle.ogg` | `impact-sounds.zip`（Kenney Impact Sounds，CC0） | `Audio/impactSoft_heavy_001.ogg` | 杰尼龟 / 卡咪龟 / 水箭龟：缩壳、架势、水炮击退的闷响 |

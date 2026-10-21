@@ -4,6 +4,10 @@ extends RefCounted
 # 以及画面与 HUD 共用的状态归类（状态 id / 配置 → 类别 → 图标与持续特效）与快照状态格式归一。
 # 不持有 Node、不绘制；绘制由 effect_layer.gd（一次性基元）与 arena_view.gd（持续状态特效）负责。
 # 缺 profile / 缺字段时一律安全回退（kind 缺省 → 属性缺省 → fallback），不报错、不告警。
+# v7：个性特效（identity_proc.vfx）先查进化线文件 data/identity/<family>.json 的 vfx_profiles（经 IdentityData），再查全局 profiles；
+# 进化线 profile 以 "identity/<family>/<vfx>" 登记进本实例的 profiles（不改动全局缓存），之后与招式 profile 走同一套阶段播放。
+
+const IdentityData := preload("res://scripts/battle/identity_data.gd")
 
 const PATH := "res://data/vfx_profiles.json"
 const PHASES: Array[String] = ["cast", "travel", "impact", "aura"]
@@ -41,11 +45,12 @@ var type_defaults: Dictionary = {}
 var kind_defaults: Dictionary = {}
 var status_auras: Dictionary = {}
 var fallback_id := "default"
+var family_profiles: Dictionary = {}     # family -> {vfx id: profile}（首次查询时从 IdentityData 读取；测试可用 set_family_profiles 注入）
 
 
 func _init(path: String = PATH) -> void:
 	data = load_data(path)
-	profiles = _dict(data.get("profiles", {}))
+	profiles = _dict(data.get("profiles", {})).duplicate()   # 浅拷贝：登记进化线 profile 不污染全局缓存
 	type_defaults = _dict(data.get("type_defaults", {}))
 	kind_defaults = _dict(data.get("kind_defaults", {}))
 	status_auras = _dict(data.get("status_auras", {}))
@@ -72,6 +77,15 @@ static func _arr(v: Variant) -> Array:
 	return v as Array if v is Array else []
 
 
+# 派生招式 id → 基础招式 id：招式定义的 base_id 优先，否则在 "@" 处截断
+static func base_move_id(move_id: String, move: Dictionary = {}) -> String:
+	var b := str(move.get("base_id", ""))
+	if b != "":
+		return b
+	var cut := move_id.find("@")
+	return move_id.substr(0, cut) if cut > 0 else move_id
+
+
 func has_profile(id: String) -> bool:
 	return profiles.has(id)
 
@@ -84,15 +98,17 @@ func profile(id: String) -> Dictionary:
 	return _dict(profiles.get(id, profiles.get(fallback_id, {})))
 
 
-# 招式 → profile id：vfx_profile → 同名（连字符视为下划线）→ kind 缺省 → 属性缺省（按类别）→ fallback
+# 招式 → profile id：vfx_profile → 同名（连字符视为下划线）→ kind 缺省 → 属性缺省（按类别）→ fallback。
+# v7 形态派生招式（<move_id>@<form_id>，带 base_id）：派生条目自己的 vfx_profile 优先，同名查找按基础招式 id。
 func resolve_id(move_id: String, move: Dictionary) -> String:
 	var explicit := str(move.get("vfx_profile", ""))
 	if explicit != "" and profiles.has(explicit):
 		return explicit
 	if move_id != "":
-		if profiles.has(move_id):
-			return move_id
-		var norm := move_id.replace("-", "_").to_lower()
+		var base := base_move_id(move_id, move)
+		if profiles.has(base):
+			return base
+		var norm := base.replace("-", "_").to_lower()
 		if profiles.has(norm):
 			return norm
 	var kind := str(move.get("kind", ""))
@@ -110,6 +126,39 @@ func resolve_id(move_id: String, move: Dictionary) -> String:
 	if tid != "" and profiles.has(tid):
 		return tid
 	return fallback_id if profiles.has(fallback_id) else ""
+
+
+# 个性特效 id → profile id：进化线 vfx_profiles 优先（登记为 identity/<family>/<vfx>），其次全局同名 profile；都没有返回 ""
+# （调用方按效果类型回退，不使用招式的 fallback profile）。
+func identity_profile_id(family: String, vfx_id: String) -> String:
+	if vfx_id == "":
+		return ""
+	var fam := family_vfx_profiles(family)
+	var p: Variant = fam.get(vfx_id, null)
+	if p is Dictionary and not (p as Dictionary).is_empty():
+		var key := "identity/%s/%s" % [family, vfx_id]
+		if not profiles.has(key):
+			profiles[key] = p
+		return key
+	if profiles.has(vfx_id):
+		return vfx_id
+	return ""
+
+
+func family_vfx_profiles(family: String) -> Dictionary:
+	if family == "":
+		return {}
+	if not family_profiles.has(family):
+		family_profiles[family] = _dict(IdentityData.family(family).get("vfx_profiles", {}))
+	return family_profiles[family]
+
+
+# 测试 / 演示：替换某进化线的 vfx_profiles（清掉已登记的同进化线 profile）
+func set_family_profiles(family: String, p: Dictionary) -> void:
+	family_profiles[family] = p
+	for key in profiles.keys():
+		if str(key).begins_with("identity/%s/" % family):
+			profiles.erase(key)
 
 
 # 某阶段的基元列表。low = 低特效模式：profile.low[phase]（没有时取 key 基元，再没有取第一个）

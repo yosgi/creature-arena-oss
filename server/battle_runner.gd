@@ -113,6 +113,16 @@ func config_version() -> int:
 	return 0
 
 
+# 战斗内容指纹（BattleConfig.fingerprint，含招式库）；桩核心 / 旧核心没有时为 ""。
+func config_hash() -> String:
+	if sim == null:
+		return ""
+	var cfg = sim.get("config")
+	if cfg == null or not (cfg is Object) or not cfg.has_method("fingerprint"):
+		return ""
+	return str(cfg.fingerprint())
+
+
 func is_over() -> bool:
 	return sim != null and bool(sim.get("is_over"))
 

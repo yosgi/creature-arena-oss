@@ -1,0 +1,324 @@
+{
+  "family_id": "zubat",
+  "role": "speedster",
+  "batch": "b",
+  "forms": {
+    "zubat": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "drain_swoop",
+      "preferred_range": 120,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.1,
+      "ai_profile": {
+        "aggression": 0.7,
+        "flank_bias": 0.85,
+        "commit_seconds": 1.8,
+        "disengage_seconds": 1.1,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_air_cutter",
+        "canon_poison_fang"
+      ],
+      "signature": "canon_venoshock",
+      "partner_skill": "canon_quick_guard",
+      "vfx": "identity_zubat",
+      "sfx": "identity_zubat",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "golbat": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "leech_orbit",
+      "preferred_range": 120,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.1,
+      "ai_profile": {
+        "aggression": 0.75,
+        "flank_bias": 0.9,
+        "commit_seconds": 2.0,
+        "disengage_seconds": 1.0,
+        "retreat_hp_ratio": 0.32
+      },
+      "moves": [
+        "canon_air_slash",
+        "canon_poison_fang"
+      ],
+      "signature": "canon_venoshock",
+      "partner_skill": "canon_quick_guard",
+      "vfx": "identity_golbat",
+      "sfx": "identity_zubat",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "drain_swoop": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "drain_swoop",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_poison_fang"
+            ]
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.05
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 100,
+              "duration": 0.3
+            }
+          ],
+          "decision": "drain_swoop",
+          "vfx": "identity_zubat",
+          "sfx": "identity_zubat"
+        }
+      ]
+    },
+    "leech_orbit": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "leech_turn",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_poison_fang"
+            ]
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.04
+            },
+            {
+              "do": "blink",
+              "to": "flank",
+              "distance": 110
+            }
+          ],
+          "decision": "leech_turn",
+          "vfx": "identity_golbat",
+          "sfx": "identity_zubat"
+        },
+        {
+          "id": "venom_leech",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_poison_fang"
+            ],
+            "require": {
+              "target_status_stacks": {
+                "status": "toxic",
+                "min": 2
+              }
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 7,
+              "to": "target"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.03
+            }
+          ],
+          "decision": "venom_leech",
+          "vfx": "identity_golbat",
+          "sfx": "identity_zubat"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_zubat": {
+      "type": "poison",
+      "note": "超音蝠个性：咬中后吸取的紫色光点回流（converge 到自身）+ 折返弧线（streak）",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 34,
+          "color": "#a58beb",
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#a58beb",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 18,
+          "w": 3,
+          "jaws": true,
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "caster",
+          "n": 2,
+          "color": "#a58beb"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 34,
+            "color": "#a58beb",
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 18,
+            "w": 3,
+            "jaws": true,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_golbat": {
+      "type": "poison",
+      "note": "大嘴蝠个性：吸取后瞬移到侧面——残影 + 翼形符号，毒深时大口咬痕",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "wing",
+          "size": 14,
+          "color": "#a58beb"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.2,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#a58beb",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 26,
+          "w": 4,
+          "jaws": true,
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 40,
+          "color": "#a58beb"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 26,
+            "w": 4,
+            "jaws": true,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_zubat": {
+      "path": "res://assets/audio/identity/zubat.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

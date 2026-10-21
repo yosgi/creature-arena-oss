@@ -52,6 +52,13 @@ const EVENT_FIELDS := {
 	# v5
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	# v7 个性与定位 AI
+	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
+	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
+	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
+	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
+	"blink": ["unit_id", "side", "from", "to", "mode"],
+	"ai_decision": ["unit_id", "side", "decision", "target_id"],
 }
 const SIDES_2V2 := ["a1", "a2", "b1", "b2"]
 const SNAPSHOT_UNIT_FIELDS := ["id", "side", "team", "slot", "creature_id", "hp", "max_hp", "position", "facing", "velocity", "state",

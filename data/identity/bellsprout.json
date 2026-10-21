@@ -1,0 +1,562 @@
+{
+  "family_id": "bellsprout",
+  "role": "supporter",
+  "batch": "c",
+  "forms": {
+    "bellsprout": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "vine_snare",
+      "preferred_range": 120,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.45,
+        "retreat_hp_ratio": 0.4
+      },
+      "moves": [
+        "canon_acid",
+        "canon_vine_whip"
+      ],
+      "move_tuning": {
+        "canon_vine_whip": {
+          "range": 85,
+          "notes": "藤鞭是中距离的捕获手段：射程 66 → 85，让喇叭芽在被贴近前就能甩出藤蔓减速并布下藤蔓区。"
+        }
+      },
+      "vfx": "identity_bellsprout",
+      "sfx": "identity_bellsprout",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "weepinbell": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "snare_pit",
+      "preferred_range": 130,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.5,
+        "retreat_hp_ratio": 0.4
+      },
+      "moves": [
+        "canon_acid",
+        "canon_vine_whip"
+      ],
+      "move_tuning": {
+        "canon_vine_whip": {
+          "range": 85,
+          "notes": "与喇叭芽一致：藤鞭射程 66 → 85，在中距离布下捕获坑。"
+        }
+      },
+      "vfx": "identity_weepinbell",
+      "sfx": "identity_bellsprout",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "victreebel": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "exit_guard",
+      "preferred_range": 160,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 0.9,
+      "stat_mult": {
+        "defense": 0.85
+      },
+      "ai_profile": {
+        "aggression": 0.3,
+        "kite_bias": 0.55,
+        "retreat_hp_ratio": 0.4,
+        "escort_px": 60
+      },
+      "moves": [
+        "canon_razor_leaf",
+        "canon_synthesis"
+      ],
+      "move_tuning": {
+        "canon_razor_leaf": {
+          "power": 10,
+          "notes": "大食花靠藤墙控场与自疗拖长交战：飞叶快刀威力 11 → 10，避免“减速 + 风筝”在 1v1 里压倒近战对手。"
+        },
+        "canon_synthesis": {
+          "heal_pct": 0.09,
+          "notes": "光合作用回复 12% → 9%：自保循环仍在，但不再让大食花在单挑里无限续航。"
+        }
+      },
+      "vfx": "identity_victreebel",
+      "sfx": "identity_bellsprout",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "vine_snare": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "vine_snare",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_vine_whip"
+            ],
+            "require": {
+              "target_status_not": "slow"
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
+            },
+            {
+              "do": "zone",
+              "id": "vine_patch",
+              "at": "target",
+              "radius": 55,
+              "duration": 2.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "vine_snare",
+          "vfx": "identity_bellsprout",
+          "sfx": "identity_bellsprout"
+        }
+      ]
+    },
+    "snare_pit": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "vine_snare",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_vine_whip"
+            ],
+            "require": {
+              "target_status_not": "slow"
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.2,
+              "to": "target"
+            },
+            {
+              "do": "zone",
+              "id": "vine_patch",
+              "at": "target",
+              "radius": 70,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "vine_snare",
+          "vfx": "identity_weepinbell",
+          "sfx": "identity_bellsprout"
+        },
+        {
+          "id": "snare_digest",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_acid"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "poison"
+            },
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "snare_digest",
+          "vfx": "identity_weepinbell",
+          "sfx": "identity_bellsprout"
+        }
+      ]
+    },
+    "exit_guard": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "exit_guard",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
+            },
+            {
+              "do": "zone",
+              "id": "vine_wall",
+              "at": "target",
+              "radius": 85,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "exit_guard",
+          "vfx": "identity_victreebel",
+          "sfx": "identity_bellsprout"
+        },
+        {
+          "id": "vine_escape",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 50
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "vine_wall",
+              "at": "trail",
+              "radius": 75,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 90,
+              "duration": 0.3
+            }
+          ],
+          "decision": "vine_escape",
+          "vfx": "identity_victreebel",
+          "sfx": "identity_bellsprout"
+        },
+        {
+          "id": "leaf_snare",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_razor_leaf"
+            ],
+            "require": {
+              "target_status_not": "slow"
+            }
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            },
+            {
+              "do": "zone",
+              "id": "vine_patch",
+              "at": "target",
+              "radius": 70,
+              "duration": 2.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "vine_snare",
+          "vfx": "identity_victreebel",
+          "sfx": "identity_bellsprout"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_bellsprout": {
+      "type": "grass",
+      "note": "喇叭芽个性：藤鞭抽出的绿色鞭痕 + 落点藤蔓网格圈（lattice 束缚）",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 4,
+          "r1": 22,
+          "w": 2,
+          "color": "#6cd36c",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 22,
+          "life": 0.5,
+          "color": "#6cd36c",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 55,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#6cd36c"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 4,
+            "r1": 22,
+            "w": 2,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target",
+            "r": 22,
+            "life": 0.5,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_weepinbell": {
+      "type": "grass",
+      "note": "口呆花个性：更大的藤蔓坑（地面圆 + 网格），被困目标吃到酸液时冒毒泡",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 4,
+          "r1": 26,
+          "w": 3,
+          "color": "#6cd36c",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 26,
+          "life": 0.5,
+          "color": "#6cd36c",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 12,
+          "r1": 70,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.55,
+          "color": "#6cd36c"
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "bubbles"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 4,
+            "r1": 26,
+            "w": 3,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target",
+            "r": 26,
+            "life": 0.5,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_victreebel": {
+      "type": "grass",
+      "note": "大食花个性：在队友撤退路线上长出藤墙（宽地面圆 + 网格），自身受压时留藤墙后跳",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 40,
+          "life": 0.35,
+          "color": "#6cd36c",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "leaf",
+        "trail": "leaves",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 14,
+          "r1": 85,
+          "w": 5,
+          "squash": 0.5,
+          "life": 0.6,
+          "color": "#6cd36c",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 30,
+          "life": 0.55,
+          "color": "#6cd36c"
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "powder"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 40,
+            "life": 0.35,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 14,
+            "r1": 85,
+            "w": 5,
+            "squash": 0.5,
+            "life": 0.6,
+            "color": "#6cd36c",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_bellsprout": {
+      "path": "res://assets/audio/identity/bellsprout.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

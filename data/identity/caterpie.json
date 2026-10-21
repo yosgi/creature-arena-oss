@@ -1,0 +1,578 @@
+{
+  "family_id": "caterpie",
+  "role": "supporter",
+  "batch": "a",
+  "forms": {
+    "caterpie": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "close_controller",
+      "identity_key": "silk_snare",
+      "preferred_range": 56,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "retreat_hp_ratio": 0.4,
+        "escort_px": 60
+      },
+      "move_tuning": {
+        "canon_string_shot": {
+          "cooldown": 7.0,
+          "windup": 0.4,
+          "notes": "吐丝是绿毛虫的循环起点：CD 9 → 7 秒、前摇 0.44 → 0.4 秒；减速本身不造成伤害，不刷抽牌。"
+        }
+      },
+      "vfx": "identity_caterpie",
+      "sfx": "identity_caterpie",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    },
+    "metapod": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "iron_cocoon",
+      "preferred_range": 60,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.29,
+      "stat_mult": {
+        "attack": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.4,
+        "guard_bias": 0.5,
+        "retreat_hp_ratio": 0.0
+      },
+      "move_tuning": {
+        "canon_tackle": {
+          "power": 15,
+          "windup": 0.3,
+          "notes": "铁甲蛹只剩撞击能输出：威力 14 → 15、前摇 0.34 → 0.3 秒，保证蛹期也能打完一场 1v1。"
+        }
+      },
+      "vfx": "identity_metapod",
+      "sfx": "identity_caterpie",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    },
+    "butterfree": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "powder_storm",
+      "preferred_range": 165,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 0.85,
+      "stat_mult": {
+        "hp": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.3,
+        "kite_bias": 0.65,
+        "retreat_hp_ratio": 0.45
+      },
+      "move_tuning": {
+        "canon_sleep_powder": {
+          "cooldown": 11.0,
+          "windup": 0.7,
+          "notes": "催眠粉是控场核心：CD 13 → 11 秒，但前摇 0.6 → 0.7 秒，给对手更明确的打断 / 躲避窗口。"
+        }
+      },
+      "vfx": "identity_butterfree",
+      "sfx": "identity_caterpie",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "silk_snare": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "silk_bind",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "speed_down_1"
+            ]
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 3.0
+            }
+          ],
+          "decision": "silk_bind",
+          "vfx": "identity_caterpie",
+          "sfx": "identity_caterpie"
+        },
+        {
+          "id": "silk_tackle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_tackle"
+            ],
+            "require": {
+              "target_status": "speed_down_1"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.03
+            }
+          ],
+          "decision": "silk_tackle",
+          "vfx": "identity_caterpie",
+          "sfx": "identity_caterpie"
+        },
+        {
+          "id": "silk_cover",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "speed_down_1",
+              "duration": 3.0,
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "support_assist",
+          "vfx": "identity_caterpie",
+          "sfx": "identity_caterpie"
+        }
+      ]
+    },
+    "iron_cocoon": {
+      "counters": {
+        "hard": {
+          "max": 4,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "iron_cocoon",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "counter": {
+                "id": "hard",
+                "min": 4
+              }
+            }
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "hard",
+              "n": 0
+            },
+            {
+              "do": "temp_stance",
+              "id": "cocoon",
+              "duration": 2.0,
+              "immobile": true,
+              "damage_taken_mult": 0.5
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.04
+            }
+          ],
+          "decision": "cocoon_harden",
+          "vfx": "identity_metapod",
+          "sfx": "identity_caterpie"
+        },
+        {
+          "id": "hard_layer",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "stance_temp": ""
+            }
+          },
+          "icd": 0.8,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "hard",
+              "n": 1
+            }
+          ],
+          "decision": "hard_layer",
+          "vfx": "identity_metapod",
+          "sfx": "identity_caterpie"
+        },
+        {
+          "id": "cocoon_silk",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.0,
+              "reduction": 0.25
+            }
+          ],
+          "decision": "support_assist",
+          "vfx": "identity_metapod",
+          "sfx": "identity_caterpie"
+        }
+      ]
+    },
+    "powder_storm": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "powder_cloud",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "powder_cloud",
+              "at": "target",
+              "radius": 100,
+              "duration": 3.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 0.6
+            },
+            {
+              "do": "zone",
+              "id": "scale_dust",
+              "at": "self",
+              "radius": 90,
+              "duration": 3.5,
+              "interval": 0.5,
+              "affects": "ally",
+              "heal_pct": 0.01
+            }
+          ],
+          "decision": "powder_cloud",
+          "vfx": "identity_butterfree",
+          "sfx": "identity_caterpie"
+        },
+        {
+          "id": "psy_flutter",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_confusion"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "psy_flutter",
+          "vfx": "identity_butterfree",
+          "sfx": "identity_caterpie"
+        },
+        {
+          "id": "scale_shield",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "fortify",
+              "duration": 2.5,
+              "to": "ally"
+            },
+            {
+              "do": "heal",
+              "to": "ally",
+              "pct": 0.04
+            }
+          ],
+          "decision": "support_assist",
+          "vfx": "identity_butterfree",
+          "sfx": "identity_caterpie"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_caterpie": {
+      "type": "bug",
+      "note": "绿毛虫个性：丝线从自身拉到目标（白色 streak）+ 目标身上的丝网格",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 4,
+          "r1": 18,
+          "w": 2,
+          "color": "#f4f7f5",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#f4f7f5",
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 26,
+          "color": "#f4f7f5",
+          "life": 0.7,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 4,
+            "r1": 18,
+            "w": 2,
+            "color": "#f4f7f5",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target",
+            "r": 26,
+            "color": "#f4f7f5",
+            "life": 0.7,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_metapod": {
+      "type": "bug",
+      "note": "铁甲蛹个性：硬化时绿色六边形外壳（dome）+ 层数标记",
+      "cast": [
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 28,
+          "life": 0.7,
+          "color": "#8fcf6a",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "shield",
+          "size": 12,
+          "life": 0.6,
+          "color": "#8fcf6a",
+          "key": true
+        }
+      ],
+      "aura": {
+        "id": "guard_up",
+        "color": "#8fcf6a"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "dome",
+            "at": "caster",
+            "r": 28,
+            "life": 0.7,
+            "color": "#8fcf6a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "shield",
+            "size": 12,
+            "life": 0.6,
+            "color": "#8fcf6a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_butterfree": {
+      "type": "bug",
+      "note": "巴大蝶个性：紫色粉末云落在睡眠目标处，自身周围飘鳞粉（友方回复）",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 30,
+          "turns": 1.2,
+          "n": 3,
+          "color": "#c8a0ff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparkle",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 14,
+          "style": "powder",
+          "color": "#c8a0ff",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 20,
+          "r1": 100,
+          "w": 3,
+          "squash": 0.45,
+          "life": 0.7,
+          "color": "#c8a0ff",
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "caster",
+          "n": 3
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 30,
+            "turns": 1.2,
+            "n": 3,
+            "color": "#c8a0ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 14,
+            "style": "powder",
+            "color": "#c8a0ff",
+            "key": true
+          },
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 20,
+            "r1": 100,
+            "w": 3,
+            "squash": 0.45,
+            "life": 0.7,
+            "color": "#c8a0ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_caterpie": {
+      "path": "res://assets/audio/identity/caterpie.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.18,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

@@ -1,6 +1,8 @@
 # 联网协议与房间服务约定
 
-> **当前基线**：房间协议 v5（1v1、四人 2v2 PvP、双人合作随机挑战 `coop_pve`）。下面的版本说明从新到旧排列；更早的正文按历史保留，与新版说明冲突处以新版为准。
+> **当前基线**：房间协议 v6（1v1、四人 2v2 PvP、双人合作随机挑战 `coop_pve`）。下面的版本说明从新到旧排列；更早的正文按历史保留，与新版说明冲突处以新版为准。
+
+> **协议 v6 更新（2026-10-21，`protocol_version` = 6）**：战斗个性（[v7 合同](v7_unite_contract.md) 第 3.2 节第 7 条）。HTTP / WS 消息结构不变，只有快照与事件扩充：`units.*` 新增 `role`（改义为 UNITE 五定位）、`stance`、`move_style`、`form`、`identity_key`、`identity_state`、`shield_reduction`，`units.*.statuses.*` 新增 `source_id`，`projectiles[*]` 新增 `target_id`、`partner`，顶层新增 `zones` 与 `zones_next_id`；新事件 `identity_proc`、`zone_spawned`、`zone_expired`、`knockback`、`blink`、`ai_decision`。v5 客户端一律 `version_mismatch`；合作入口门槛 `COOP_MIN_PROTOCOL` 仍为 5。字段语义见合同“引擎实现说明”。
 
 > **协议 v5 更新（2026-10-21，`protocol_version` = 5）**：合作模式改为**双人合作随机挑战 `coop_pve`**，`coop_story` 删除（v4 客户端一律 `version_mismatch`；用 v5 发 `mode: "coop_story"` → 400 `bad_request`）。1v1 / 2v2 不变。变化要点：
 > - 建房 `POST /api/rooms {protocol_version: 5, mode: "coop_pve", difficulty: "easy"|"normal"|"hard", team: [3 个 family_id]}` → 201，正文另带 `difficulty`、`roster`；加入 `POST /api/rooms/join {protocol_version: 5, invite_token, team}`（响应同样带 `difficulty`、`roster`）。错误：`invalid_difficulty`、`invalid_team`、`room_full`、`mode_unavailable`（对手素材不可用时服务端 fail closed，只停用 coop_pve）。
@@ -42,7 +44,7 @@
 | `POST /api/rooms/join` | `{"protocol_version":1, "invite_token"}` | 200 `{room_id, seat:"guest", side:"opponent", session_token, ws_url}` | 400 `version_mismatch`，404 `invite_not_found`（未知或已过期），409 `room_full`，410 `room_closed`，429 `rate_limited` |
 | `GET /api/rooms/<room_id>` | 头 `Authorization: Bearer <session_token>` | 200 `{room: RoomState}` | 401 `unauthorized`，404 `room_not_found` |
 | `POST /api/rooms/<room_id>/leave` | 同上鉴权 | 200 `{room: RoomState}` | 401，404 |
-| `GET /healthz` | — | 200 `{ok:true, rooms:n, protocol_version}` | — |
+| `GET /healthz` | — | 200 `{ok:true, rooms:n, protocol_version, config_hash?}` | — |
 | `GET /`、静态文件、`GET /join/<token>` | — | 网页文件；`/join/*` 返回 `index.html` | 404 |
 
 `ws_url`：配置了 `public_ws_url` 时用它，否则 `ws://<请求 Host 的主机名>:<ws_port>`。浏览器跨端口访问 API 时需要 CORS：对 `/api/*` 返回 `Access-Control-Allow-Origin: *`、允许 `Authorization, Content-Type` 头，并响应 `OPTIONS` 预检。
@@ -87,7 +89,7 @@
 | --- | --- | --- |
 | `welcome` | seat, side, room, last_seq | hello 成功；`last_seq` 为服务端已处理的该席位最大 seq |
 | `room` | room | RoomState 变化时发 |
-| `start` | seed_hidden(true), config_version, tick_rate | 进入 playing 时发；随后立即发完整 `snapshot` |
+| `start` | seed_hidden(true), config_version, tick_rate, config_hash? | 进入 playing 时发；随后立即发完整 `snapshot`。`config_hash` 为服务端战斗内容指纹（含招式库，见 v5 契约），客户端与本地指纹比对判断内容是否一致 |
 | `snapshot` | tick, state | `sim.snapshot(该席位 side)`，频率 `snapshot_hz`；重连后先发一次完整快照 |
 | `events` | tick, events | 每个产生事件的 tick 发一次，已按席位过滤私有字段 |
 | `ack` | seq, ok, reason | 对每个带 seq 的意图恰好一个 ack；重复 seq 返回缓存的同一 ack，**不会重复执行** |

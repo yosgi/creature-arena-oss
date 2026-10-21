@@ -697,8 +697,8 @@
     "1v1": {
       "player": [
         "pikachu",
-        "squirtle",
-        "bulbasaur"
+        "charmander",
+        "squirtle"
       ],
       "opponent": [
         "charmander",
@@ -709,21 +709,21 @@
     "2v2": {
       "a1": [
         "pikachu",
-        "squirtle",
+        "charmander",
         "bulbasaur"
       ],
       "a2": [
-        "charmander",
+        "squirtle",
         "geodude",
         "abra"
       ],
       "b1": [
         "charmander",
         "squirtle",
-        "bulbasaur"
+        "pikachu"
       ],
       "b2": [
-        "pikachu",
+        "bulbasaur",
         "geodude",
         "abra"
       ]
@@ -932,7 +932,7 @@
     "max_travel_factor": 1.4,
     "hit_any_enemy": true
   },
-  "roles": {
+  "move_styles": {
     "ranged": {
       "decision_interval": [
         1.4,
@@ -1129,6 +1129,25 @@
     "crit_guard": {
       "crit_immune": true,
       "duration": 8.0
+    },
+    "haste": {
+      "action_interval_mult": 0.7,
+      "duration": 3.0,
+      "refresh": "refresh_duration"
+    },
+    "fortify": {
+      "damage_taken_mult": 0.75,
+      "duration": 3.0
+    },
+    "untargetable": {
+      "untargetable": true,
+      "duration": 0.8,
+      "immune_tag": "untargetable",
+      "immune_duration": 3.0
+    },
+    "exposed": {
+      "damage_taken_mult": 1.15,
+      "duration": 2.5
     }
   },
   "barrels": {

@@ -1,0 +1,538 @@
+{
+  "family_id": "geodude",
+  "role": "defender",
+  "batch": "c",
+  "forms": {
+    "geodude": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "boulder_crush",
+      "preferred_range": 82,
+      "action_interval_multiplier": 1.05,
+      "move_speed_multiplier": 0.95,
+      "stat_mult": {
+        "hp": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.6,
+        "react_min": 0.35,
+        "react_max": 0.7
+      },
+      "moves": [
+        "canon_hammer_arm",
+        "canon_rock_throw"
+      ],
+      "move_tuning": {
+        "canon_hammer_arm": {
+          "windup": 0.6,
+          "notes": "重击打断：臂锤前摇 0.39 → 0.6 秒，作为“明显前摇”——躲开就不会被眩晕；威力 19 保持。"
+        }
+      },
+      "vfx": "identity_geodude",
+      "sfx": "identity_geodude",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "graveler": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "rolling_crush",
+      "preferred_range": 82,
+      "action_interval_multiplier": 1.05,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.85,
+        "react_min": 0.35,
+        "react_max": 0.65
+      },
+      "moves": [
+        "canon_hammer_arm",
+        "canon_smack_down"
+      ],
+      "move_tuning": {
+        "canon_hammer_arm": {
+          "windup": 0.6,
+          "notes": "同小拳石：臂锤前摇 0.39 → 0.6 秒的明显前摇。"
+        }
+      },
+      "vfx": "identity_graveler",
+      "sfx": "identity_geodude",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "golem": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "stone_front",
+      "preferred_range": 82,
+      "action_interval_multiplier": 1.05,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.95
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.9,
+        "intercept_radius": 240
+      },
+      "moves": [
+        "canon_heavy_slam",
+        "canon_rock_throw"
+      ],
+      "move_tuning": {
+        "canon_heavy_slam": {
+          "windup": 0.55,
+          "notes": "隆隆岩的重击：重磅冲撞前摇 0.34 → 0.55 秒（明显前摇），与前两阶段的臂锤节奏一致；威力 17 保持，强度来自岩石前线与打断。"
+        }
+      },
+      "vfx": "identity_golem",
+      "sfx": "identity_geodude",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "boulder_crush": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "crush_stun",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_hammer_arm"
+            ],
+            "require": {
+              "distance_max": 45
+            }
+          },
+          "icd": 3.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.5,
+              "to": "target"
+            },
+            {
+              "do": "buff",
+              "status": "def_up",
+              "duration": 2.5
+            }
+          ],
+          "decision": "crush_interrupt",
+          "vfx": "identity_geodude",
+          "sfx": "identity_geodude"
+        }
+      ]
+    },
+    "rolling_crush": {
+      "counters": {
+        "momentum": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "rolling_advance",
+          "trigger": {
+            "on": "moved",
+            "distance": 70
+          },
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "momentum",
+              "n": 1
+            }
+          ],
+          "decision": "rolling",
+          "vfx": "identity_graveler",
+          "sfx": "identity_geodude"
+        },
+        {
+          "id": "crush_stun",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_hammer_arm"
+            ],
+            "require": {
+              "distance_max": 45
+            }
+          },
+          "icd": 3.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.5,
+              "to": "target"
+            },
+            {
+              "do": "buff",
+              "status": "def_up",
+              "duration": 2.5
+            }
+          ],
+          "decision": "crush_interrupt",
+          "vfx": "identity_graveler",
+          "sfx": "identity_geodude"
+        },
+        {
+          "id": "momentum_crush",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_hammer_arm"
+            ],
+            "require": {
+              "counter": {
+                "id": "momentum",
+                "min": 2
+              }
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "momentum",
+              "per_stack_power": 5
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "momentum_crush",
+          "vfx": "identity_graveler",
+          "sfx": "identity_geodude"
+        }
+      ]
+    },
+    "stone_front": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "crush_stun",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_heavy_slam"
+            ],
+            "require": {
+              "distance_max": 45
+            }
+          },
+          "icd": 5.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.4,
+              "to": "target"
+            },
+            {
+              "do": "buff",
+              "status": "def_up",
+              "duration": 2.0
+            }
+          ],
+          "decision": "crush_interrupt",
+          "vfx": "identity_golem",
+          "sfx": "identity_geodude"
+        },
+        {
+          "id": "stone_front",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.75
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "stone_front",
+              "duration": 3.0,
+              "damage_taken_mult": 0.75,
+              "front_arc_deg": 200
+            },
+            {
+              "do": "buff",
+              "status": "taunt",
+              "duration": 3.0
+            }
+          ],
+          "decision": "stone_front",
+          "vfx": "identity_golem",
+          "sfx": "identity_geodude"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_geodude": {
+      "type": "rock",
+      "note": "小拳石个性：臂锤落下时的地裂 + 碎石；被打断目标头顶眩晕星星",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 40,
+          "r1": 16,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.55,
+          "color": "#c9a36b",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target",
+          "n": 4,
+          "len": 34,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "rock"
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 14,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 40,
+            "r1": 16,
+            "w": 4,
+            "squash": 0.5,
+            "life": 0.55,
+            "color": "#c9a36b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target",
+            "n": 4,
+            "len": 34,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_graveler": {
+      "type": "rock",
+      "note": "隆隆石个性：滚动积累的尘土（速度线 + 尘埃）；势能重击把目标砸退",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 26,
+          "life": 0.3,
+          "color": "#c9a36b",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "caster",
+          "n": 4,
+          "style": "dirt"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#c9a36b",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target",
+          "n": 5,
+          "len": 40,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 10,
+          "style": "rock"
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 14,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 26,
+            "life": 0.3,
+            "color": "#c9a36b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target",
+            "n": 5,
+            "len": 40,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_golem": {
+      "type": "rock",
+      "note": "隆隆岩个性：岩石前线——正面宽屏障 + 挑衅符号；重击地裂更大",
+      "cast": [
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 40,
+          "life": 0.6,
+          "color": "#c9a36b",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "shield",
+          "size": 16
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target",
+          "n": 6,
+          "len": 46,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 12,
+          "style": "rock"
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 14,
+          "r1": 70,
+          "w": 6,
+          "squash": 0.5,
+          "life": 0.45,
+          "color": "#c9a36b"
+        }
+      ],
+      "aura": {
+        "id": "taunt",
+        "color": "#c9a36b"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "barrier",
+            "at": "caster",
+            "r": 40,
+            "life": 0.6,
+            "color": "#c9a36b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target",
+            "n": 6,
+            "len": 46,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_geodude": {
+      "path": "res://assets/audio/identity/geodude.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.18,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

@@ -4,6 +4,10 @@ extends RefCounted
 const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "channeling"]
 # 配置缺少 body_scale.stage_defaults 时的阶段体型缺省（契约 v5 1.7）。
 const DEFAULT_STAGE_SCALES := {"1": [1.0], "2": [1.0, 1.12], "3": [1.0, 1.1, 1.2]}
+# 没有个性数据（creature.unite_role 缺失，如测试夹具）时由旧职业推出五定位。
+const LEGACY_ROLE_MAP := {"ranged": "attacker", "melee": "all_rounder", "tank": "defender", "support": "supporter"}
+# 引擎定义的不可选中状态 id（battle_config statuses.untargetable，时长受 identity limits.untargetable_max 限制）。
+const UNTARGETABLE_STATUS := "untargetable"
 
 var id: String = ""
 var side: String = ""                 # 席位 id（1v1：player / opponent；2v2：a1 / a2 / b1 / b2）
@@ -12,8 +16,21 @@ var slot: int = 0
 var creature_id: String = ""
 var display_name: String = ""
 var type: String = "normal"
-# v3：职业（ranged / melee / tank / support），决定单位 AI 的行为画像
+# v7：role 改义为 UNITE 五定位（attacker / speedster / all_rounder / defender / supporter），由进化线固定
+#（creature.unite_role；缺失时按旧职业映射 LEGACY_ROLE_MAP）。共享移动层只读 move_style（ranged / melee / tank / support）。
 var role: String = ""
+var move_style: String = ""
+var stance: String = ""               # 当前形态的姿态（roles.json stances 的 id；无个性数据时为 ""）
+var form_id: String = ""              # 当前形态 id（如 raichu）；无个性数据时为 ""
+var identity_key: String = ""         # 当前形态的个性 id（identities 的键）；"" = 无个性规则
+var ai_profile: Dictionary = {}       # 合并后的 AI 参数（role_profiles → stance → 形态）
+var action_interval_mult: float = 1.0 # 乘到共用出手节拍（combat.action_start_interval / 招式 action_start_interval）
+var move_speed_mult: float = 1.0      # 已乘进 speed
+var identity_vfx: String = ""         # 当前形态 vfx / sfx profile id（identity_proc 缺省值）
+var identity_sfx: String = ""
+# 个性运行时状态（可序列化，进快照）：counters {id: {n, t}}、icd {key: 秒}、temp {id, t, …}、timers {rule: 秒}、
+# moved {rule: 像素}、motion {vx, vy, t, kind}、redirect {fraction, t, radius}。见 identity_rules.gd。
+var identity_state: Dictionary = {}
 
 # 当前阶段的属性（进化后按"相对基础形态的总倍率"重算，不复利）
 var max_hp: int = 1
@@ -97,6 +114,7 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 	display_name = String(creature.get("display_name", p_creature_id.to_upper()))
 	type = String(creature.get("type", "normal"))
 	role = String(creature.get("role", ""))
+	identity_state = empty_identity_state()
 	base_max_hp = maxi(1, int(creature.get("max_hp", 1)))
 	base_attack = maxi(1, int(creature.get("attack", 1)))
 	base_defense = maxi(1, int(creature.get("defense", 1)))
@@ -157,12 +175,25 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	max_evolution_stage = max_stage_of(creature)
 	evolution_stage = clampi(stage, 1, max_evolution_stage)
 	var entry := stage_entry(creature, evolution_stage)
-	role = String(entry.get("role", creature.get("role", "ranged")))
+	# v7：旧职业只作移动画像回退；五定位 / 姿态 / 个性来自个性层写入的阶段条目（BattleConfig.apply_identity）
+	var legacy_style := String(entry.get("role", creature.get("role", "ranged")))
+	move_style = String(entry.get("move_style", legacy_style))
+	role = String(creature.get("unite_role", ""))
+	if role == "":
+		role = String(LEGACY_ROLE_MAP.get(String(creature.get("role", legacy_style)), "attacker"))
+	stance = String(entry.get("stance", ""))
+	form_id = String(entry.get("form_id", ""))
+	identity_key = String(entry.get("identity_key", ""))
+	ai_profile = (entry.get("ai_profile", {}) as Dictionary).duplicate(true) if entry.get("ai_profile", {}) is Dictionary else {}
+	action_interval_mult = float(entry.get("action_interval_mult", 1.0))
+	move_speed_mult = float(entry.get("move_speed_mult", 1.0))
+	identity_vfx = String(entry.get("identity_vfx", ""))
+	identity_sfx = String(entry.get("identity_sfx", ""))
 	preferred_range = float(entry.get("preferred_range", base_preferred_range))
 	max_hp = maxi(1, int(round(float(base_max_hp) * float(entry.get("hp_mult", 1.0)) * bonus_hp_mult)))
 	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)) * bonus_attack_mult)))
 	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)) * bonus_defense_mult)))
-	speed = base_speed * float(entry.get("speed_mult", 1.0))
+	speed = base_speed * float(entry.get("speed_mult", 1.0)) * move_speed_mult
 	var base_visual_scale := maxf(0.1, float(creature.get("visual_scale", 1.0)))
 	var dflt := base_visual_scale * default_scale(scale_defaults, max_evolution_stage, evolution_stage)
 	visual_scale = maxf(0.1, float(entry.get("visual_scale", dflt)))
@@ -218,9 +249,29 @@ func is_on_field() -> bool:
 	return ON_FIELD_STATES.has(state)
 
 
-# 可被攻击：在场且不处于入场保护。
+# 可被攻击：在场、不处于入场保护、不在 untargetable 状态（个性原语，如潜地，≤ limits.untargetable_max 秒）。
 func is_targetable() -> bool:
-	return is_alive() and is_on_field() and state != "entering"
+	return is_alive() and is_on_field() and state != "entering" and not is_untargetable()
+
+
+func is_untargetable() -> bool:
+	return float(statuses.get(UNTARGETABLE_STATUS, 0.0)) > 0.000001
+
+
+static func empty_identity_state() -> Dictionary:
+	return {"counters": {}, "icd": {}, "temp": {}, "timers": {}, "moved": {}, "motion": {}, "redirect": {}}
+
+
+# 计数层数（未持有为 0）。
+func counter(id: String) -> int:
+	var c: Variant = (identity_state.get("counters", {}) as Dictionary).get(id, {})
+	return int((c as Dictionary).get("n", 0)) if c is Dictionary else 0
+
+
+# 当前临时姿态 id（无为 ""）。
+func temp_stance() -> String:
+	var t: Dictionary = identity_state.get("temp", {}) if identity_state.get("temp", {}) is Dictionary else {}
+	return String(t.get("id", "")) if float(t.get("t", 0.0)) > 0.000001 else ""
 
 
 func has_shield() -> bool:
@@ -238,13 +289,18 @@ func stacks_of(status_id: String) -> int:
 	return maxi(1, int(status_stacks.get(status_id, 1)))
 
 
-# 快照 / HUD 用的状态视图：{status_id: {time_left, stacks, source}}；source 为施加该状态的招式 id（无则 ""）。
+# 快照 / HUD 用的状态视图：{status_id: {time_left, stacks, source, source_id[, by_partner]}}；source 为施加该状态的招式 id（无则 ""），
+# source_id 为施加者单位 id（v7 起写出，重连后持续伤害仍归属施加者）；by_partner 只在伙伴施加时出现（true）。
 func status_view() -> Dictionary:
 	var out := {}
 	for sid in statuses:
 		if float(statuses[sid]) > 0.000001:
 			var src: Dictionary = status_sources.get(sid, {}) if status_sources.get(sid, {}) is Dictionary else {}
-			out[String(sid)] = {"time_left": float(statuses[sid]), "stacks": stacks_of(String(sid)), "source": String(src.get("move_id", ""))}
+			var v := {"time_left": float(statuses[sid]), "stacks": stacks_of(String(sid)), "source": String(src.get("move_id", "")),
+				"source_id": String(src.get("source_id", ""))}
+			if bool(src.get("by_partner", false)):
+				v["by_partner"] = true
+			out[String(sid)] = v
 	return out
 
 

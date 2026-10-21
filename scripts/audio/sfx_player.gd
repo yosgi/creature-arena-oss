@@ -15,8 +15,13 @@ extends Node
 #   与战斗随机流无关。声部结束时间按 stream 长度 / pitch 计算（不依赖音频驱动是否真的在混音）。
 # - 条件映射 cases：min（数值下限）、equals（等于，布尔按 "true" / "false" 比较）、in（字段值属于列表）、nonempty、equals_viewer。
 #   v5 用 in / equals 区分暴击、守住挡下、控制状态、守住、增益（节流规则不变，每个新音效各自有 min_interval / max_concurrent）。
+# - v7 动态音效（docs/v7_unite_contract.md 第 5 节）：映射写 sfx_from（事件里放 sfx id 的字段）与 family_from（进化线字段）时，
+#   先查该进化线 data/identity/<family>.json 的 sfx_sounds（经 IdentityData），登记为 "identity/<family>/<sfx>"（缺省字段取映射的
+#   defaults），再查全局 sounds；都没有、或进化线音频文件尚不存在时静音（不告警）。节流、并发、优先级、own_only 与普通事件一致。
 
 signal played(sfx_id: String, volume_db: float)
+
+const IdentityData := preload("res://scripts/battle/identity_data.gd")
 
 const CONFIG_PATH := "res://data/sfx_config.json"
 const SILENT_DB := -80.0
@@ -29,6 +34,9 @@ var volume := 0.7                 # 线性 0..1
 var muted := false
 var unlocked := true              # Web 端首个手势前为 false
 var history: Array = []           # 测试 / 调试：最近播放的 [sfx_id, volume_db, time]
+# 进化线 sfx_sounds 的来源：Callable(family_id) -> Dictionary；为空时读 IdentityData（测试可注入）
+var family_sounds_provider: Callable = Callable()
+var _family_defs: Dictionary = {}   # "identity/<family>/<sfx>" -> 合并缺省字段后的定义（文件不存在时为 {}）
 const HISTORY_MAX := 64
 
 var _clock := 0.0
@@ -176,8 +184,10 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 	if not entry is Dictionary:
 		return ""
 	var rule: Dictionary = entry
-	if bool(rule.get("own_only", false)) and str(ev.get("side", "")) != viewer_side:
+	if bool(rule.get("own_only", false)) and event_side(ev) != viewer_side:
 		return ""
+	if str(rule.get("sfx_from", "")) != "":
+		return _resolve_dynamic(rule, ev)
 	var cases: Array = rule.get("cases", []) if rule.get("cases", []) is Array else []
 	for c in cases:
 		if c is Dictionary and _case_matches(c as Dictionary, ev, viewer_side):
@@ -213,10 +223,9 @@ static func side_of_unit(unit_id: String) -> String:
 func play_sfx(sfx_id: String, volume_offset_db: float = 0.0) -> bool:
 	if muted or volume <= 0.0 or not unlocked:
 		return false
-	var def_v: Variant = sounds.get(sfx_id, null)
-	if not def_v is Dictionary:
+	var def: Dictionary = _sound_def(sfx_id)
+	if def.is_empty():
 		return false
-	var def: Dictionary = def_v
 	var priority: int = int(def.get("priority", 1))
 	var last: float = float(_last_played.get(sfx_id, -1000.0))
 	if _clock - last < float(def.get("min_interval", 0.0)) - 0.000001:
@@ -271,12 +280,59 @@ func is_ducking() -> bool:
 
 # 某个 sfx id 在当前压低 / 音量下的实际 volume_db（不含对方衰减），供测试与调试
 func effective_db(sfx_id: String) -> float:
-	var def: Dictionary = _dict(sounds.get(sfx_id, {}))
+	var def: Dictionary = _sound_def(sfx_id)
 	return _voice_db({"priority": int(def.get("priority", 1)), "base_db": float(def.get("volume_db", 0.0))})
 
 
 func reset_throttle() -> void:
 	_last_played.clear()
+
+
+# 测试 / 热重载：清掉已登记的进化线音效（下次按 provider / IdentityData 重新解析）
+func clear_family_sounds() -> void:
+	_family_defs.clear()
+
+
+# ---------------------------------------------------------------- v7 动态音效（identity_proc.sfx）
+
+# 事件字段给出 sfx id：进化线 sfx_sounds → 全局 sounds → ""（静音）
+func _resolve_dynamic(rule: Dictionary, ev: Dictionary) -> String:
+	var sfx_id: String = str(ev.get(str(rule["sfx_from"]), ""))
+	if sfx_id == "":
+		return str(rule.get("sfx", ""))
+	var family: String = str(ev.get(str(rule.get("family_from", "family")), ""))
+	if family != "":
+		var key := "identity/%s/%s" % [family, sfx_id]
+		if not _family_defs.has(key):
+			_family_defs[key] = _family_def(family, sfx_id, _dict(rule.get("defaults", {})))
+		if not (_family_defs[key] as Dictionary).is_empty():
+			return key
+	if sounds.has(sfx_id):
+		return sfx_id
+	return str(rule.get("sfx", ""))
+
+
+func _family_def(family: String, sfx_id: String, defaults: Dictionary) -> Dictionary:
+	var table: Dictionary = {}
+	if family_sounds_provider.is_valid():
+		table = _dict(family_sounds_provider.call(family))
+	else:
+		table = _dict(IdentityData.family(family).get("sfx_sounds", {}))
+	var raw: Dictionary = _dict(table.get(sfx_id, {}))
+	var path: String = str(raw.get("path", ""))
+	# 内容批次尚未放入音频文件时静音，不走 _stream_for 的缺文件告警
+	if path == "" or not ResourceLoader.exists(path):
+		return {}
+	var def: Dictionary = defaults.duplicate()
+	def.merge(raw, true)
+	return def
+
+
+func _sound_def(sfx_id: String) -> Dictionary:
+	var v: Variant = sounds.get(sfx_id, null)
+	if v is Dictionary:
+		return v
+	return _dict(_family_defs.get(sfx_id, {}))
 
 
 # ---------------------------------------------------------------- 内部

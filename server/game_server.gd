@@ -29,6 +29,7 @@ var modes: Array[String] = ["1v1", "2v2", "coop_pve"]
 var wall_clock: Callable = Callable()   # Unix 秒；排空签名的 ts 窗口、coop_result 的 finished_at_utc 与保留期（测试可注入）
 var catalog = null                       # 合作随机挑战内容目录（server/coop_catalog.gd）
 var results = null                       # 合作随机挑战结算凭据存储（server/coop_results.gd）
+var config_hash: String = ""             # 战斗内容指纹（真实核心启动探测时得到；注入桩时为 ""）
 var _last_now: float = -1.0
 
 
@@ -89,6 +90,7 @@ func start() -> Error:
 	manager.catalog = catalog
 	manager.results_store = results
 	router = HttpRouter.new(config, log, manager, clock, wall_clock)
+	router.config_hash = config_hash
 	http = HttpServer.new()
 	http.handler = router
 	http.trusted_header = str(config.get("trusted_client_ip_header", ""))
@@ -115,6 +117,7 @@ func start() -> Error:
 		"protocol_version": int(config.get("protocol_version", 1)),
 		"public_ws_url": str(config.get("public_ws_url", "")),
 		"modes": modes,
+		"config_hash": config_hash,
 		"coop_results": results.count(),
 		"coop_results_path": results.absolute_path(),
 	})
@@ -132,6 +135,9 @@ func _load_real_sim_factory() -> Error:
 	if not missing.is_empty():
 		log.error("battle_core_unavailable", "", {"reason": "battle core lacks v2 interface", "missing": missing})
 		return ERR_UNAVAILABLE
+	var pcfg: Variant = probe.get("config")
+	if pcfg is Object and (pcfg as Object).has_method("fingerprint"):
+		config_hash = str(pcfg.fingerprint())
 	# 2v2 需要核心实现契约 1 节的 match 参数；未实现时服务照常启动，只是拒绝创建 2v2 房间（mode_unavailable）
 	if bool(script.supports_match()):
 		modes = ["1v1", "2v2", "coop_pve"]

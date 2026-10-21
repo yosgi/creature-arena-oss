@@ -20,6 +20,13 @@ const EVENT_FIELDS := {
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"status_expired": ["unit_id", "side", "status", "reason"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	# v7 个性与定位 AI
+	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
+	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
+	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
+	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
+	"blink": ["unit_id", "side", "from", "to", "mode"],
+	"ai_decision": ["unit_id", "side", "decision", "target_id"],
 	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp", "visual_scale", "radius"],
 }
 const EXPIRE_REASONS := ["expired", "woke", "replaced", "swap", "faint"]
@@ -48,6 +55,7 @@ func _initialize() -> void:
 	_run("partner_damage_and_draw_mult", _test_partner_damage)
 	_run("partner_support_and_field", _test_partner_support)
 	_run("partner_no_signature_accel", _test_partner_signature)
+	_run("partner_status_effects_mult", _test_partner_status_effects)
 	_run("crit_rates_and_mult", _test_crit)
 	_run("crit_replay_1v1_2v2", _test_crit_replay)
 	_run("no_hidden_hit_roll", _test_no_hidden_hit_roll)
@@ -59,6 +67,7 @@ func _initialize() -> void:
 	_run("effect_moves_ai", _test_effect_moves_ai)
 	_run("effect_moves_no_draw_progress", _test_effect_no_draw)
 	_run("canon_moves_merge", _test_canon_merge)
+	_run("config_fingerprint_tracks_canon", _test_config_fingerprint)
 	_run("basic_attack_weight", _test_basic_attack_weight)
 	_run("body_scale_radius", _test_body_scale)
 	_run("coop_match", _test_coop)
@@ -490,6 +499,8 @@ func _test_evolve_hp() -> void:
 	var sim2 = _new_sim(7, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["creatures"]["pikachu"]["max_hp"] = 100
+		# v7 个性层的 stat_mult 已乘进阶段倍率（皮卡丘 hp 0.95）：这里固定两阶段倍率以复现交接文档的数字
+		(d["creatures"]["pikachu"]["evolution"]["stages"][0] as Dictionary)["hp_mult"] = 1.0
 		(d["creatures"]["pikachu"]["evolution"]["stages"][1] as Dictionary)["hp_mult"] = 1.3)
 	_settle(sim2)
 	var pk = sim2.get_active_unit("player")
@@ -737,6 +748,101 @@ func _test_partner_support() -> void:
 	main.current_move_id = "t_field"
 	sim.resolve_attack(main)
 	_check(is_equal_approx(sim.terrain_time_left, float(_base["terrains"]["grass"]["duration"])), "main field keeps full duration")
+
+
+# C-2：伙伴施加的持续伤害 / 持续治疗吃伙伴倍率（by_partner 在施加时定格：伙伴退场后继续结算仍 × 倍率），
+# 持续伤害的 damage.by_partner 为 true、抽牌进度 × draw_progress_mult；快照往返保留 by_partner。
+func _test_partner_status_effects() -> void:
+	var mutate := func(d: Dictionary) -> void:
+		_exact(d)
+		d["teams"]["player"] = ["pikachu", "pikachu", "squirtle"]
+		(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 1.0
+		(d["resources"]["draw"] as Dictionary)["per_hit_cap"] = 10.0
+		d["statuses"]["t_dot"] = {"dot_pct": 0.02, "duration": 6.0, "clear_on": ["faint"]}
+		d["statuses"]["t_hot"] = {"heal_pct": 0.02, "duration": 6.0, "clear_on": ["faint"]}
+	var sim = _new_sim(15, mutate)
+	_settle(sim)
+	_check(_play(sim, "player", "partner", {"unit_id": "player_1"}), "summon twin")
+	_settle_partner(sim, "player")
+	_immortal(sim)
+	var main = sim.units["player_0"]
+	var p = sim.units["player_1"]
+	var en = sim.get_active_unit("opponent")
+	# 拉开距离并冻结移动：期间只有持续效果造成伤害 / 治疗
+	for u in sim.all_on_field_units():
+		u.base_speed = 0.0
+		u.speed = 0.0
+	main.position = Vector2(60, 560)
+	p.position = Vector2(110, 560)
+	en.position = Vector2(420, 60)
+	_drain(sim)
+	# 主战施加
+	sim.rules.sides["player"]["draw_progress"] = 0.0
+	sim.apply_status(en, "t_dot", 3.0, main.id, "")
+	var evs: Array = []
+	_step_seconds(sim, 2.0, evs)
+	var d_main := _find(evs, "damage", {"target_id": en.id, "status": "t_dot"})
+	var draw_main: float = float(sim.get_side_state("player")["draw_progress"])
+	sim.remove_status(en, "t_dot", "expired")
+	# 伙伴施加后立刻退场：剩余结算仍按伙伴倍率
+	sim.rules.sides["player"]["draw_progress"] = 0.0
+	sim.apply_status(en, "t_dot", 3.0, p.id, "")
+	sim.return_partner("player", "timeout")
+	evs.clear()
+	_step_seconds(sim, 2.0, evs)
+	var d_part := _find(evs, "damage", {"target_id": en.id, "status": "t_dot"})
+	var draw_part: float = float(sim.get_side_state("player")["draw_progress"])
+	var sum_main := 0
+	var sum_part := 0
+	for ev in d_main:
+		sum_main += int(ev["amount"])
+	for ev in d_part:
+		sum_part += int(ev["amount"])
+	if _check(sum_main > 0 and sum_part > 0, "both DOTs tick (%d / %d)" % [sum_main, sum_part]):
+		_check(absf(float(sum_part) / float(sum_main) - 0.8) < 0.03, "partner DOT x0.8 after the partner left (%d vs %d)" % [sum_part, sum_main])
+		var flags_ok := true
+		for ev in d_part:
+			flags_ok = flags_ok and bool(ev["by_partner"])
+		for ev in d_main:
+			flags_ok = flags_ok and not bool(ev["by_partner"])
+		_check(flags_ok, "DOT damage.by_partner follows the applier")
+		_check(absf(draw_part / draw_main - 0.4) < 0.03, "partner DOT draw progress x0.8 dmg x0.5 (%.5f vs %.5f)" % [draw_part, draw_main])
+	sim.remove_status(en, "t_dot", "expired")
+	# 持续治疗：伙伴施加 × support_mult（伙伴退场后仍然）
+	_check(_play(sim, "player", "partner", {"unit_id": "player_2"}), "summon second partner")
+	_settle_partner(sim, "player")
+	var p2 = sim.units["player_2"]
+	main.hp = 1000
+	sim.apply_status(main, "t_hot", 3.0, main.id, "")
+	evs.clear()
+	_step_seconds(sim, 2.0, evs)
+	var h_main := 0
+	for ev in _find(evs, "heal", {"unit_id": main.id}):
+		h_main += int(ev["amount"])
+	sim.remove_status(main, "t_hot", "expired")
+	main.hp = 1000
+	sim.apply_status(main, "t_hot", 3.0, p2.id, "")
+	# 刷新：最后施加者决定整组倍率（主战先施加、在场伙伴刷新 → 整组按伙伴倍率）
+	sim.apply_status(en, "t_dot", 3.0, main.id, "")
+	sim.apply_status(en, "t_dot", 3.0, p2.id, "")
+	_check(bool((en.status_sources["t_dot"] as Dictionary).get("by_partner", false)), "refresh by a partner: whole status uses the partner multiplier")
+	sim.remove_status(en, "t_dot", "expired")
+	var snap_view: Dictionary = main.status_view()
+	_check(bool((snap_view.get("t_hot", {}) as Dictionary).get("by_partner", false)), "status_view marks partner-applied status")
+	var mirror = BattleSim.new(_cfg(mutate), 1)
+	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))) as Dictionary)
+	_check(bool((mirror.units[main.id].status_sources.get("t_hot", {}) as Dictionary).get("by_partner", false)), "snapshot round-trip keeps by_partner")
+	sim.return_partner("player", "timeout")
+	evs.clear()
+	_step_seconds(sim, 2.0, evs)
+	var h_part := 0
+	for ev in _find(evs, "heal", {"unit_id": main.id}):
+		h_part += int(ev["amount"])
+	if _check(h_main > 0 and h_part > 0, "both HOTs tick (%d / %d)" % [h_main, h_part]):
+		_check(absf(float(h_part) / float(h_main) - 0.8) < 0.03, "partner HOT x0.8 (%d vs %d)" % [h_part, h_main])
+	# 刷新 / 叠层：最后施加者决定整组倍率（与 source_id / move_id 同一语义）
+	sim.apply_status(main, "t_hot", 3.0, main.id, "")
+	_check(not bool((main.status_sources["t_hot"] as Dictionary).get("by_partner", true)), "refresh by the main unit: whole status back to x1.0")
 
 
 func _test_partner_signature() -> void:
@@ -1102,7 +1208,8 @@ func _test_protect() -> void:
 	sim._launch_projectile(me, en.position, Vector2.ZERO, en.id, "thunder_shock", mv)
 	var pe: Array = []
 	_step_seconds(sim, 1.0, pe)
-	_check(_find(pe, "projectile_ended", {"unit_id": en.id, "hit": true}).size() == 1 and _find(pe, "protect_blocked", {"unit_id": en.id}).size() == 1, "projectile stopped by the barrier")
+	# 只看手动发射的这一发（v7 皮卡丘的电击 CD 更短，AI 自己的弹道也可能在这 1 秒内撞上屏障）
+	_check(_find(pe, "projectile_ended", {"unit_id": en.id, "hit": true, "move_id": "thunder_shock"}).size() == 1 and _find(pe, "protect_blocked", {"unit_id": en.id, "move_id": "thunder_shock"}).size() == 1, "projectile stopped by the barrier")
 
 
 func _effect_cfg(moves_player: Array) -> Callable:
@@ -1281,6 +1388,31 @@ func _test_canon_merge() -> void:
 
 
 # ---------------------------------------------------------------- 1.7 体型
+
+# 配置指纹（服务端 start.config_hash）：同内容稳定；招式库缺失回退、canon 招式数值变化都会改变指纹。
+func _test_config_fingerprint() -> void:
+	var a = BattleConfig.load_default()
+	var b = BattleConfig.load_default()
+	_check(a.fingerprint().length() == 16 and a.fingerprint() == b.fingerprint(), "fingerprint stable across loads (%s)" % a.fingerprint())
+	_check(BattleConfig.from_dict(a.data).fingerprint() == a.fingerprint(), "fingerprint depends only on merged content")
+	var base: Variant = JSON.parse_string(FileAccess.get_file_as_string(BattleConfig.DEFAULT_PATH))
+	var roster: Variant = JSON.parse_string(FileAccess.get_file_as_string(BattleConfig.ROSTER_PATH))
+	var canon: Variant = JSON.parse_string(FileAccess.get_file_as_string(BattleConfig.CANON_PATH))
+	if not _check(base is Dictionary and roster is Dictionary and canon is Dictionary, "source files parse"):
+		return
+	var with_canon: Dictionary = (base as Dictionary).duplicate(true)
+	BattleConfig.merge_sources(with_canon, roster, canon)
+	_check(BattleConfig.from_dict(with_canon).fingerprint() == a.fingerprint(), "re-merge reproduces load_default fingerprint")
+	var no_canon: Dictionary = (base as Dictionary).duplicate(true)
+	BattleConfig.merge_sources(no_canon, roster, null)
+	_check(BattleConfig.from_dict(no_canon).fingerprint() != a.fingerprint(), "missing moves_canon.json changes the fingerprint (same version %d)" % int(no_canon.get("version", 0)))
+	var tweaked: Dictionary = (canon as Dictionary).duplicate(true)
+	var mid: String = String(((tweaked["moves"] as Dictionary).keys())[0])
+	((tweaked["moves"] as Dictionary)[mid] as Dictionary)["power"] = float(((tweaked["moves"] as Dictionary)[mid] as Dictionary).get("power", 0.0)) + 7.0
+	var with_tweak: Dictionary = (base as Dictionary).duplicate(true)
+	BattleConfig.merge_sources(with_tweak, roster, tweaked)
+	_check(BattleConfig.from_dict(with_tweak).fingerprint() != a.fingerprint(), "changing one canon move (%s) changes the fingerprint" % mid)
+
 
 func _test_basic_attack_weight() -> void:
 	var sim = _new_sim(24, _exact)

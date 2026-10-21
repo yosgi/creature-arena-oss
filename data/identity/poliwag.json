@@ -1,0 +1,498 @@
+{
+  "family_id": "poliwag",
+  "role": "all_rounder",
+  "batch": "c",
+  "forms": {
+    "poliwag": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "bubble_harass",
+      "preferred_range": 150,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.5,
+        "retreat_hp_ratio": 0.35,
+        "strafe_bias": 0.55,
+        "kite_bias": 0.45
+      },
+      "moves": [
+        "canon_bubble_beam",
+        "canon_hypnosis"
+      ],
+      "move_tuning": {
+        "canon_hypnosis": {
+          "range": 130,
+          "notes": "蝌蚪期是水弹骚扰而不是控场：催眠术射程 170 → 130，必须先被贴近才会用，给“早期近身压制”留出空间。"
+        }
+      },
+      "vfx": "identity_poliwag",
+      "sfx": "identity_poliwag",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "poliwhirl": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "bubble_slam",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.65,
+        "retreat_hp_ratio": 0.3
+      },
+      "moves": [
+        "canon_body_slam",
+        "canon_bubble_beam"
+      ],
+      "move_tuning": {
+        "canon_body_slam": {
+          "status_chance": 0.3,
+          "notes": "泰山压顶原为必定麻痹 0.8 秒；蚊香君的压制改由“泡沫减速 → 压顶击退”承担，麻痹概率降到 30%。"
+        }
+      },
+      "vfx": "identity_poliwhirl",
+      "sfx": "identity_poliwag",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "poliwrath": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "grappler",
+      "identity_key": "brawl_flow",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.8,
+        "retreat_hp_ratio": 0.22,
+        "chase_seconds": 3.0,
+        "trade_margin": 0.15
+      },
+      "moves": [
+        "canon_circle_throw",
+        "canon_bulk_up"
+      ],
+      "move_tuning": {
+        "canon_circle_throw": {
+          "windup": 0.5,
+          "notes": "巴投前摇 0.69 → 0.5 秒：蚊香泳士要连续贴身出手才能叠格斗层数；前摇仍比踢倒长，可被拉开躲掉。"
+        }
+      },
+      "vfx": "identity_poliwrath",
+      "sfx": "identity_poliwag",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "bubble_harass": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "bubble_kite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_bubble_beam"
+            ],
+            "require": {
+              "distance_min": 90
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 50,
+              "duration": 0.25
+            }
+          ],
+          "decision": "bubble_kite",
+          "vfx": "identity_poliwag",
+          "sfx": "identity_poliwag"
+        }
+      ]
+    },
+    "bubble_slam": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "bubble_soften",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_bubble_beam"
+            ]
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.8,
+              "to": "target"
+            }
+          ],
+          "decision": "bubble_soften",
+          "vfx": "identity_poliwhirl",
+          "sfx": "identity_poliwag"
+        },
+        {
+          "id": "belly_slam",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_body_slam"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "water"
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "belly_slam",
+          "vfx": "identity_poliwhirl",
+          "sfx": "identity_poliwag"
+        }
+      ]
+    },
+    "brawl_flow": {
+      "counters": {
+        "brawl": {
+          "max": 4,
+          "decay_seconds": 2.8,
+          "decay_step": true,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "brawl_stack",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_max": 40
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "brawl",
+              "n": 1
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.02
+            }
+          ],
+          "decision": "brawl",
+          "vfx": "identity_poliwrath",
+          "sfx": "identity_poliwag"
+        },
+        {
+          "id": "submission_throw",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "brawl",
+                "min": 3
+              }
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "brawl",
+              "per_stack_power": 5
+            },
+            {
+              "do": "knockback",
+              "distance": 90,
+              "duration": 0.3
+            },
+            {
+              "do": "buff",
+              "status": "fortify",
+              "duration": 2.5
+            }
+          ],
+          "decision": "submission_throw",
+          "vfx": "identity_poliwrath",
+          "sfx": "identity_poliwag"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_poliwag": {
+      "type": "water",
+      "note": "蚊香蝌蚪个性：泡沫命中后的漩涡（spiral）+ 后跳水花",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 18,
+          "turns": 2.0,
+          "n": 1,
+          "color": "#7fc4ff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "droplet",
+        "trail": "bubbles",
+        "size": 0.9
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "bubbles",
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "target",
+          "r": 22,
+          "turns": 2.0,
+          "n": 1,
+          "color": "#7fc4ff"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 18,
+            "turns": 2.0,
+            "n": 1,
+            "color": "#7fc4ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 8,
+            "style": "bubbles",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_poliwhirl": {
+      "type": "water",
+      "note": "蚊香君个性：腹部漩涡纹 + 压顶落地冲击环，被击退方向拖出水痕",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 24,
+          "turns": 2.5,
+          "n": 2,
+          "color": "#7fc4ff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#7fc4ff",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 12,
+          "r1": 60,
+          "w": 6,
+          "squash": 0.5,
+          "life": 0.4,
+          "color": "#7fc4ff",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "drops"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 24,
+            "turns": 2.5,
+            "n": 2,
+            "color": "#7fc4ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 12,
+            "r1": 60,
+            "w": 6,
+            "squash": 0.5,
+            "life": 0.4,
+            "color": "#7fc4ff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_poliwrath": {
+      "type": "fighting",
+      "note": "蚊香泳士个性：连续格斗时双拳环绕（orbit fist 光球）；层数满时摔投 + 地面冲击环",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 2,
+          "r": 22,
+          "shape": "orb",
+          "spin": 8.0,
+          "color": "#d9534f",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 14
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 32,
+          "color": "#d9534f",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 14,
+          "r1": 70,
+          "w": 6,
+          "squash": 0.5,
+          "life": 0.45,
+          "color": "#7fc4ff"
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "drops"
+        }
+      ],
+      "aura": {
+        "id": "guard_up",
+        "color": "#7fc4ff"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 2,
+            "r": 22,
+            "shape": "orb",
+            "spin": 8.0,
+            "color": "#d9534f",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 32,
+            "color": "#d9534f",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_poliwag": {
+      "path": "res://assets/audio/identity/poliwag.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

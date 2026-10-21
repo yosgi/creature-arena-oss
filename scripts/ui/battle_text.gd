@@ -92,9 +92,39 @@ static func next_form_ref(u, cfg: Dictionary, stage_override: int = 0) -> Dictio
 	return creature_ref(str(u.creature_id), nxt, cfg)
 
 
+# v7 形态派生招式（<move_id>@<form_id>，配置中带 base_id）：显示名、图标、特效与音效一律按基础招式。
+# 优先用配置里的 base_id，其次在 "@" 处截断；普通 id 原样返回。
+static func base_move_id(move_id: String, cfg: Dictionary = {}) -> String:
+	if move_id == "":
+		return ""
+	var moves: Variant = cfg.get("moves", {})
+	if moves is Dictionary:
+		var m: Variant = (moves as Dictionary).get(move_id, null)
+		if m is Dictionary and str((m as Dictionary).get("base_id", "")) != "":
+			return str((m as Dictionary)["base_id"])
+	return Loc.base_move_id(move_id)
+
+
+# 招式定义：派生 id 在配置中缺失时退回基础招式的定义
+static func move_def(move_id: String, cfg: Dictionary) -> Dictionary:
+	var moves: Variant = cfg.get("moves", {})
+	if not moves is Dictionary:
+		return {}
+	var m: Variant = (moves as Dictionary).get(move_id, null)
+	if m is Dictionary:
+		return m
+	var base := base_move_id(move_id, cfg)
+	var b: Variant = (moves as Dictionary).get(base, null) if base != move_id else null
+	return b if b is Dictionary else {}
+
+
 static func move_ref(move_id: String, cfg: Dictionary) -> Dictionary:
-	var m: Dictionary = (cfg.get("moves", {}) as Dictionary).get(move_id, {})
-	return content_ref("move.%s" % move_id, str(m.get("display_name", _pretty(move_id))).capitalize())
+	var base := base_move_id(move_id, cfg)
+	var moves: Variant = cfg.get("moves", {})
+	var m: Variant = (moves as Dictionary).get(base, {}) if moves is Dictionary else {}
+	if not m is Dictionary:
+		m = {}
+	return content_ref("move.%s" % base, str((m as Dictionary).get("display_name", _pretty(base))).capitalize())
 
 
 static func card_ref(def_id: String, cfg: Dictionary) -> Dictionary:

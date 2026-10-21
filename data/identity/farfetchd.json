@@ -1,0 +1,177 @@
+{
+  "family_id": "farfetchd",
+  "role": "all_rounder",
+  "batch": "d",
+  "forms": {
+    "farfetchd": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "close_window",
+      "preferred_range": 60,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.0,
+        "attack": 0.95,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.6,
+        "flank_bias": 0.25,
+        "retreat_hp_ratio": 0.32,
+        "chase_seconds": 2.2,
+        "react_min": 0.15,
+        "react_max": 0.4,
+        "retreat_seconds": 1.6
+      },
+      "moves": [
+        "canon_leaf_blade",
+        "canon_swords_dance"
+      ],
+      "move_tuning": {
+        "canon_leaf_blade": {
+          "power": 17,
+          "windup": 0.4,
+          "notes": "大葱斩靠抓窗口：前摇 0.34 → 0.4 秒，给对手一个可读的后撤窗口（诱导空挥）；威力 18 → 17，伤害集中在 focused_slash 的强化斩击上。"
+        }
+      },
+      "vfx": "identity_farfetchd",
+      "sfx": "identity_farfetchd",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "close_window": {
+      "counters": {
+        "focus": {
+          "max": 1,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "seize_window",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 170,
+            "min_power": 10
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 110,
+              "duration": 0.25
+            },
+            {
+              "do": "counter_set",
+              "id": "focus",
+              "n": 1
+            }
+          ],
+          "decision": "seize_window",
+          "vfx": "identity_farfetchd",
+          "sfx": "identity_farfetchd"
+        },
+        {
+          "id": "focused_slash",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_leaf_blade"
+            ],
+            "require": {
+              "counter": {
+                "id": "focus",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "focus"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 10,
+              "type": "grass",
+              "to": "target"
+            }
+          ],
+          "decision": "focused_slash",
+          "vfx": "identity_farfetchd",
+          "sfx": "identity_farfetchd"
+        },
+        {
+          "id": "whiff_reset",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_leaf_blade"
+            ],
+            "require": {
+              "distance_min": 84
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 90,
+              "duration": 0.3
+            },
+            {
+              "do": "counter_set",
+              "id": "focus",
+              "n": 0
+            }
+          ],
+          "decision": "whiff_reset",
+          "vfx": "identity_farfetchd",
+          "sfx": "identity_farfetchd"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_farfetchd": {
+      "type": "grass",
+      "note": "大葱鸭个性：抓窗口时的直线冲刺拖尾（streak）；强化斩击是交叉双斩（slash cross）+ 剑形符号；空挥时只有后撤速度线",
+      "cast": [
+        {"p": "speedlines", "at": "caster", "n": 4, "len": 30, "life": 0.25, "key": true},
+        {"p": "glyph", "at": "caster", "g": "sword", "size": 14, "life": 0.5}
+      ],
+      "travel": {"shape": "none", "trail": "none", "size": 1.0, "beam": [{"p": "streak", "from": "caster", "at": "target", "life": 0.3, "key": true}]},
+      "impact": [
+        {"p": "slash", "at": "target", "n": 2, "len": 46, "w": 6, "cross": true, "life": 0.3, "key": true},
+        {"p": "orbit", "at": "target", "n": 3, "r": 20, "shape": "leaf", "spin": 9.0, "life": 0.35}
+      ],
+      "low": {
+        "cast": [{"p": "speedlines", "at": "caster", "n": 4, "len": 30, "life": 0.25, "key": true}],
+        "impact": [{"p": "slash", "at": "target", "n": 2, "len": 46, "w": 6, "cross": true, "life": 0.3, "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_farfetchd": {
+      "path": "res://assets/audio/identity/farfetchd.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

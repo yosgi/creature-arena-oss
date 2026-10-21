@@ -1,0 +1,381 @@
+{
+  "family_id": "paras",
+  "role": "supporter",
+  "batch": "b",
+  "forms": {
+    "paras": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "close_controller",
+      "identity_key": "spore_guard",
+      "preferred_range": 90,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.5,
+        "kite_bias": 0.25,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_grass_knot",
+        "canon_stun_spore"
+      ],
+      "signature": "canon_x_scissor",
+      "partner_skill": "canon_aromatherapy",
+      "move_tuning": {
+        "canon_stun_spore": {
+          "range": 110,
+          "notes": "麻痹粉射程 185 → 110：派拉斯的孢子只在近距离生效，拉开距离即可避开（反制点）；其余参数不变。"
+        }
+      },
+      "vfx": "identity_paras",
+      "sfx": "identity_paras",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "parasect": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "close_controller",
+      "identity_key": "mushroom_ward",
+      "preferred_range": 95,
+      "action_interval_multiplier": 0.85,
+      "stat_mult": {
+        "defense": 1.15
+      },
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.5,
+        "kite_bias": 0.25,
+        "guard_bias": 0.45,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_energy_ball",
+        "canon_spore"
+      ],
+      "signature": "canon_x_scissor",
+      "partner_skill": "canon_rage_powder",
+      "move_tuning": {
+        "canon_spore": {
+          "range": 120,
+          "windup": 0.6,
+          "notes": "蘑菇孢子射程 210 → 120、前摇 0.4 → 0.6 秒：远距离必中的睡眠改为近身孢子，前摇时退出射程即可躲开。"
+        }
+      },
+      "vfx": "identity_parasect",
+      "sfx": "identity_paras",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "spore_guard": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "spore_burst",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 40
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "area_enemy",
+              "radius": 80
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "spore_burst",
+          "vfx": "identity_paras",
+          "sfx": "identity_paras"
+        },
+        {
+          "id": "close_spores",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_grass_knot"
+            ],
+            "require": {
+              "distance_max": 90
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "close_spores",
+          "vfx": "identity_paras",
+          "sfx": "identity_paras"
+        }
+      ]
+    },
+    "mushroom_ward": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "spore_burst",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 40
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "area_enemy",
+              "radius": 100
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "spore_burst",
+          "vfx": "identity_parasect",
+          "sfx": "identity_paras"
+        },
+        {
+          "id": "spore_window",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 3.0,
+              "to": "area_enemy",
+              "radius": 160
+            },
+            {
+              "do": "buff",
+              "status": "fortify",
+              "duration": 2.0
+            }
+          ],
+          "decision": "spore_window",
+          "vfx": "identity_parasect",
+          "sfx": "identity_paras"
+        },
+        {
+          "id": "mushroom_cloud",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_max": 100
+            }
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "mushroom_cloud",
+              "at": "trail",
+              "radius": 85,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.0,
+              "to": "target"
+            }
+          ],
+          "decision": "mushroom_cloud",
+          "vfx": "identity_parasect",
+          "sfx": "identity_paras"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_paras": {
+      "type": "bug",
+      "note": "派拉斯个性：被贴身时背上蘑菇喷出的黄色孢子团（短 fan + powder）",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "spread": 140,
+          "len": 30,
+          "color": "#ffe9a0",
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 10,
+          "style": "powder",
+          "color": "#ffe9a0",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 12,
+          "color": "#ffe9a0"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "spread": 140,
+            "len": 30,
+            "color": "#ffe9a0",
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 10,
+            "style": "powder",
+            "color": "#ffe9a0",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_parasect": {
+      "type": "bug",
+      "note": "派拉斯特个性：自身周围升起的大蘑菇孢子云（宽环 + 浓粉末），睡眠后范围“破绽”标记",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 34,
+          "turns": 1.5,
+          "n": 3,
+          "color": "#ff8a3d",
+          "life": 0.5,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.2
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 20,
+          "r1": 90,
+          "w": 5,
+          "squash": 0.45,
+          "color": "#ffe9a0",
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 14,
+          "style": "powder",
+          "color": "#ff8a3d"
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "mark",
+          "size": 14
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 34,
+            "turns": 1.5,
+            "n": 3,
+            "color": "#ff8a3d",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 20,
+            "r1": 90,
+            "w": 5,
+            "squash": 0.45,
+            "color": "#ffe9a0",
+            "life": 0.7,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_paras": {
+      "path": "res://assets/audio/identity/paras.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

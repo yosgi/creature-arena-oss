@@ -1,0 +1,470 @@
+{
+  "family_id": "gastly",
+  "role": "speedster",
+  "batch": "d",
+  "forms": {
+    "gastly": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/gengar/",
+      "stance": "skirmisher",
+      "identity_key": "curse_dive",
+      "preferred_range": 150,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.2,
+        "attack": 1.25
+      },
+      "ai_profile": {
+        "aggression": 0.6,
+        "flank_bias": 0.6,
+        "commit_seconds": 2.2,
+        "retreat_hp_ratio": 0.4,
+        "misread_chance": 0.15
+      },
+      "moves": [
+        "canon_night_shade",
+        "canon_hypnosis"
+      ],
+      "move_tuning": {
+        "canon_hypnosis": {
+          "cooldown": 9.0,
+          "notes": "鬼斯的切入由催眠是否命中决定：CD 12 → 9 秒，失败后撤开、等对手睡眠免疫结束再试；睡眠时长不变（1.8 秒，受控制免疫约束）。"
+        }
+      },
+      "vfx": "identity_gastly",
+      "sfx": "identity_gastly",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
+        "phone_verified": false
+      }
+    },
+    "haunter": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/gengar/",
+      "stance": "flanker",
+      "identity_key": "shadow_ambush",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.15,
+        "attack": 1.2
+      },
+      "ai_profile": {
+        "aggression": 0.7,
+        "flank_bias": 0.85,
+        "commit_seconds": 2.4,
+        "retreat_hp_ratio": 0.4
+      },
+      "moves": [
+        "canon_poison_jab",
+        "canon_hypnosis"
+      ],
+      "move_tuning": {
+        "canon_hypnosis": {
+          "cooldown": 9.0,
+          "notes": "鬼斯通同样以催眠开启切入：CD 12 → 9 秒；命中则瞬移到背后贴身爆发，失败则后撤重试。"
+        }
+      },
+      "vfx": "identity_haunter",
+      "sfx": "identity_gastly",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
+        "phone_verified": false
+      }
+    },
+    "gengar": {
+      "stage": 3,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/gengar/",
+      "stance": "flanker",
+      "identity_key": "phantom_burst",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.25,
+        "attack": 1.3
+      },
+      "ai_profile": {
+        "aggression": 0.75,
+        "flank_bias": 0.85,
+        "commit_seconds": 2.6,
+        "retreat_hp_ratio": 0.38
+      },
+      "moves": [
+        "canon_poison_jab",
+        "canon_hypnosis"
+      ],
+      "move_tuning": {
+        "canon_hypnosis": {
+          "cooldown": 8.0,
+          "notes": "耿鬼的切入更频繁：CD 12 → 8 秒；中毒也能开启切入（venom_dive），催眠仍是最强的爆发开关。"
+        }
+      },
+      "vfx": "identity_gengar",
+      "sfx": "identity_gastly",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "curse_dive": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "fade_back",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_hypnosis"
+            ]
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 70,
+              "duration": 0.3
+            }
+          ],
+          "decision": "fade_back",
+          "vfx": "identity_gastly",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "shadow_dive",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 200
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "shadow_dive",
+          "vfx": "identity_gastly",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "nightmare",
+          "trigger": {
+            "on": "cast",
+            "moves": ["canon_night_shade"],
+            "require": {
+              "target_status": "sleep"
+            }
+          },
+          "icd": 2.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 10,
+              "type": "ghost",
+              "to": "target"
+            }
+          ],
+          "decision": "nightmare",
+          "vfx": "identity_gastly",
+          "sfx": "identity_gastly"
+        }
+      ]
+    },
+    "shadow_ambush": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "fade_back",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_hypnosis"
+            ]
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 80,
+              "duration": 0.3
+            }
+          ],
+          "decision": "fade_back",
+          "vfx": "identity_haunter",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "shadow_dive",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 210
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 3.0
+            }
+          ],
+          "decision": "shadow_dive",
+          "vfx": "identity_haunter",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "ambush_strike",
+          "trigger": {
+            "on": "cast",
+            "moves": ["canon_poison_jab"],
+            "require": {
+              "target_status": "sleep"
+            }
+          },
+          "icd": 2.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 12,
+              "type": "ghost",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "ambush_strike",
+          "vfx": "identity_haunter",
+          "sfx": "identity_gastly"
+        }
+      ]
+    },
+    "phantom_burst": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "fade_back",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_hypnosis"
+            ]
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 80,
+              "duration": 0.3
+            }
+          ],
+          "decision": "fade_back",
+          "vfx": "identity_gengar",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "shadow_dive",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 220
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 3.5
+            }
+          ],
+          "decision": "shadow_dive",
+          "vfx": "identity_gengar",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "venom_dive",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "poisoned"
+            ],
+            "require": {
+              "target_hp_below": 0.5
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "behind_target",
+              "distance": 120,
+              "duration": 0.2
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "venom_dive",
+          "vfx": "identity_gengar",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "phantom_strike",
+          "trigger": {
+            "on": "cast",
+            "moves": ["canon_poison_jab"],
+            "require": {
+              "target_status": "sleep"
+            }
+          },
+          "icd": 2.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 20,
+              "type": "ghost",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "phantom_strike",
+          "vfx": "identity_gengar",
+          "sfx": "identity_gastly"
+        },
+        {
+          "id": "vanish",
+          "trigger": {
+            "on": "kill"
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "away",
+              "distance": 160
+            },
+            {
+              "do": "temp_stance",
+              "id": "burrow",
+              "duration": 0.8
+            }
+          ],
+          "decision": "vanish",
+          "vfx": "identity_gengar",
+          "sfx": "identity_gastly"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_gastly": {
+      "type": "ghost",
+      "note": "鬼斯个性：催眠时向后飘散的残影；命中睡眠目标后瞬移到背后，落点紫色螺旋 + 眼睛符号",
+      "cast": [
+        {"p": "afterimage", "at": "caster", "n": 2, "life": 0.4, "key": true}
+      ],
+      "travel": {"shape": "wisp", "trail": "ghost", "size": 0.9},
+      "impact": [
+        {"p": "spiral", "at": "target", "r": 26, "turns": 1.5, "n": 3, "life": 0.45, "key": true},
+        {"p": "glyph", "at": "target", "g": "eye", "size": 14, "life": 0.6}
+      ],
+      "low": {
+        "cast": [{"p": "afterimage", "at": "caster", "n": 2, "life": 0.4, "key": true}],
+        "impact": [{"p": "spiral", "at": "target", "r": 26, "turns": 1.5, "n": 3, "life": 0.45, "key": true}]
+      }
+    },
+    "identity_haunter": {
+      "type": "ghost",
+      "note": "鬼斯通个性：从背后伸出的爪痕（slash jaws）+ 獠牙符号，被偷袭的目标短暂暴露",
+      "cast": [
+        {"p": "afterimage", "at": "caster", "n": 3, "life": 0.45, "key": true}
+      ],
+      "travel": {"shape": "wisp", "trail": "ghost", "size": 1.0},
+      "impact": [
+        {"p": "slash", "at": "target", "n": 3, "len": 36, "w": 4, "jaws": true, "life": 0.35, "key": true},
+        {"p": "glyph", "at": "target", "g": "fang", "size": 14, "life": 0.6}
+      ],
+      "low": {
+        "cast": [{"p": "afterimage", "at": "caster", "n": 3, "life": 0.45, "key": true}],
+        "impact": [{"p": "slash", "at": "target", "n": 3, "len": 36, "w": 4, "jaws": true, "life": 0.35, "key": true}]
+      }
+    },
+    "identity_gengar": {
+      "type": "ghost",
+      "note": "耿鬼个性：瞬移落点的大螺旋 + 骷髅符号；击倒后整只消失（残影 + 收缩圆环）",
+      "cast": [
+        {"p": "afterimage", "at": "caster", "n": 3, "life": 0.5, "key": true},
+        {"p": "ring", "at": "caster_feet", "r0": 50, "r1": 8, "w": 4, "squash": 0.45, "life": 0.4}
+      ],
+      "travel": {"shape": "wisp", "trail": "ghost", "size": 1.2},
+      "impact": [
+        {"p": "spiral", "at": "target", "r": 38, "turns": 2.0, "n": 4, "life": 0.5, "key": true},
+        {"p": "glyph", "at": "target", "g": "skull", "size": 16, "life": 0.7}
+      ],
+      "low": {
+        "cast": [{"p": "afterimage", "at": "caster", "n": 3, "life": 0.5, "key": true}],
+        "impact": [{"p": "spiral", "at": "target", "r": 38, "turns": 2.0, "n": 4, "life": 0.5, "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_gastly": {
+      "path": "res://assets/audio/identity/gastly.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

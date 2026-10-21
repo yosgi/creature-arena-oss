@@ -9,8 +9,12 @@ extends RefCounted
 # 本文件不再读取 data/npc_stages.json。旧关卡相关查询只保留返回空值的兼容桩（has_stage 等），供尚未迁移的界面调用。
 # 纯数据与纯逻辑，不依赖 Node；测试可用 from_dicts 注入任意内容。
 # 显示名称一律经 Loc（content.json / progress.json），从不作为主键。
+# v7（docs/v7_unite_contract.md）：定位 = UNITE 五定位（attacker / speedster / all_rounder / defender / supporter），
+# 由 data/identity/<family>.json 按进化线固定（同一进化线所有形态返回同一定位）；姿态 / 定位来源是形态属性。
+# identity 数据缺失时回退到旧的职业（ranged / melee / tank / support，战斗配置优先，其次 roster）。
 
 const Loc := preload("res://scripts/i18n/loc.gd")
+const IdentityData := preload("res://scripts/battle/identity_data.gd")
 
 const ROSTER_PATH := "res://data/roster_001_100.json"
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
@@ -189,8 +193,16 @@ func form_for(family_id: String, stage: int) -> String:
 	return ""
 
 
-# 进化线的职业（ranged / melee / tank / support）：战斗配置优先，其次 roster 内容表
+# 进化线的定位（UNITE 五定位，读 IdentityData）；identity 缺该进化线时回退到旧职业
 func family_role(family_id: String) -> String:
+	var unite := IdentityData.family_role(family_id)
+	if unite != "":
+		return unite
+	return legacy_family_role(family_id)
+
+
+# 旧职业（ranged / melee / tank / support）：战斗配置优先，其次 roster 内容表
+func legacy_family_role(family_id: String) -> String:
 	if not _roles_loaded:
 		_roles_loaded = true
 		for fam in _roster_creatures:
@@ -207,10 +219,14 @@ func family_role(family_id: String) -> String:
 	return str(_roles.get(family_id, ""))
 
 
-# 图鉴按当前形态显示职业；进化可以改变职业。
+# 形态的定位：v7 起定位按进化线固定，进化不改变定位（所有形态返回进化线定位）。
+# identity 缺该进化线时回退到旧数据（旧职业可随阶段变化）。
 func form_role(form_id: String) -> String:
 	var family_id := family_of(form_id)
-	var base := family_role(family_id)
+	var unite := IdentityData.family_role(family_id)
+	if unite != "":
+		return unite
+	var base := legacy_family_role(family_id)
 	var stage := form_stage(form_id)
 	var creature: Variant = _roster_creatures.get(family_id, {})
 	if creature is Dictionary:
@@ -220,6 +236,37 @@ func form_role(form_id: String) -> String:
 				if raw is Dictionary and int((raw as Dictionary).get("stage", 0)) == stage:
 					return str((raw as Dictionary).get("role", base))
 	return base
+
+
+# 形态的 identity 条目（data/identity/<family>.json 的 forms.<form_id>）；缺失返回 {}
+func form_identity(form_id: String) -> Dictionary:
+	var e := IdentityData.form(form_id)
+	if e.is_empty():
+		# 图鉴 form id 与 identity 形态 id 不一致时按进化线 + 阶段定位
+		var fam := family_of(form_id)
+		if fam != "":
+			e = IdentityData.form_entry(fam, form_stage(form_id))
+	return e
+
+
+# 形态的战斗姿态（roles.json stances 中的 id，例如 mobile_poke / guardian）；缺失返回 ""
+func form_stance(form_id: String) -> String:
+	return str(form_identity(form_id).get("stance", ""))
+
+
+# 形态的定位来源：unite（官方）/ unite_extended（官方起点·项目延伸）/ project（项目）；缺失返回 ""
+func form_role_source(form_id: String) -> String:
+	var src := str(form_identity(form_id).get("role_source", ""))
+	return src if IdentityData.ROLE_SOURCES.has(src) else ""
+
+
+# 来源说明（例如"UNITE 只收录皮卡丘与阿罗拉雷丘……"）；数据里是中文核对记录，缺失返回 ""
+func form_source_note(form_id: String) -> String:
+	return str(form_identity(form_id).get("source_note", ""))
+
+
+func form_source_url(form_id: String) -> String:
+	return str(form_identity(form_id).get("source_url", ""))
 
 
 func stage1_form(family_id: String) -> String:

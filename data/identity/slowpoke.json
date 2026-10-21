@@ -1,0 +1,412 @@
+{
+  "family_id": "slowpoke",
+  "role": "defender",
+  "batch": "c",
+  "forms": {
+    "slowpoke": {
+      "stage": 1,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/slowbro/",
+      "stance": "bulwark",
+      "identity_key": "delayed_payback",
+      "preferred_range": 82,
+      "action_interval_multiplier": 1.05,
+      "move_speed_multiplier": 0.95,
+      "ai_profile": {
+        "aggression": 0.4,
+        "guard_bias": 0.6,
+        "react_min": 0.45,
+        "react_max": 0.8,
+        "misread_chance": 0.2
+      },
+      "moves": [
+        "canon_headbutt",
+        "canon_slack_off"
+      ],
+      "vfx": "identity_slowpoke",
+      "sfx": "identity_slowpoke",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "slowbro": {
+      "stage": 2,
+      "role_source": "unite",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/slowbro/",
+      "stance": "guardian",
+      "identity_key": "shellder_anchor",
+      "preferred_range": 82,
+      "action_interval_multiplier": 1.05,
+      "move_speed_multiplier": 0.95,
+      "stat_mult": {
+        "hp": 0.85
+      },
+      "ai_profile": {
+        "aggression": 0.4,
+        "guard_bias": 0.9,
+        "react_min": 0.4,
+        "react_max": 0.7,
+        "intercept_radius": 230
+      },
+      "moves": [
+        "canon_zen_headbutt",
+        "canon_slack_off"
+      ],
+      "vfx": "identity_slowbro",
+      "sfx": "identity_slowpoke",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "delayed_payback": {
+      "counters": {
+        "dull": {
+          "max": 4,
+          "decay_seconds": 0.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "dull_build",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "dull",
+              "n": 1
+            }
+          ],
+          "decision": "dull",
+          "vfx": "identity_slowpoke",
+          "sfx": "identity_slowpoke"
+        },
+        {
+          "id": "late_payback",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "counter": {
+                "id": "dull",
+                "min": 4
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "dull",
+              "per_stack_power": 5
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.5,
+              "to": "target"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.05
+            }
+          ],
+          "decision": "late_payback",
+          "vfx": "identity_slowpoke",
+          "sfx": "identity_slowpoke"
+        }
+      ]
+    },
+    "shellder_anchor": {
+      "counters": {
+        "dull": {
+          "max": 4,
+          "decay_seconds": 0.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "dull_build",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "dull",
+              "n": 1
+            }
+          ],
+          "decision": "dull",
+          "vfx": "identity_slowbro",
+          "sfx": "identity_slowpoke"
+        },
+        {
+          "id": "late_payback",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "counter": {
+                "id": "dull",
+                "min": 4
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "dull",
+              "per_stack_power": 4
+            },
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.5,
+              "to": "target"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.04
+            }
+          ],
+          "decision": "late_payback",
+          "vfx": "identity_slowbro",
+          "sfx": "identity_slowpoke"
+        },
+        {
+          "id": "anchor_guard",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.55
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "redirect",
+              "fraction": 0.35,
+              "duration": 3.0,
+              "radius": 150
+            },
+            {
+              "do": "buff",
+              "status": "taunt",
+              "duration": 3.0
+            }
+          ],
+          "decision": "anchor_guard",
+          "vfx": "identity_slowbro",
+          "sfx": "identity_slowpoke"
+        },
+        {
+          "id": "shell_brace",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.4
+            }
+          },
+          "icd": 12.0,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "fortify",
+              "duration": 3.0
+            },
+            {
+              "do": "counter_add",
+              "id": "dull",
+              "n": 2
+            }
+          ],
+          "decision": "shell_brace",
+          "vfx": "identity_slowbro",
+          "sfx": "identity_slowpoke"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_slowpoke": {
+      "type": "water",
+      "note": "呆呆兽个性：迟钝层数以头顶问号般的 zzz 符号累积；第四下时迟到的反击——自上而下的水柱 + 目标脚下减速圈",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "zzz",
+          "size": 14,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.4,
+            "color": "#9fd8ff",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "target",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 46,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#9fd8ff"
+        },
+        {
+          "p": "plus",
+          "at": "caster",
+          "n": 2
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "zzz",
+            "size": 14,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "pillar",
+            "at": "target",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_slowbro": {
+      "type": "water",
+      "note": "呆壳兽个性：尾巴上的大舌贝咬合（jaws 斩痕）+ 眩晕星星；护卫时挑衅符号与连线",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "zzz",
+          "size": 16,
+          "key": true
+        },
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 34,
+          "life": 0.5,
+          "color": "#c7a0ff"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.4,
+            "color": "#c7a0ff",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 40,
+          "w": 6,
+          "jaws": true,
+          "color": "#c7a0ff",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 14,
+          "life": 0.6
+        },
+        {
+          "p": "pillar",
+          "at": "target"
+        }
+      ],
+      "aura": {
+        "id": "taunt",
+        "color": "#c7a0ff"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "zzz",
+            "size": 16,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 40,
+            "w": 6,
+            "jaws": true,
+            "color": "#c7a0ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_slowpoke": {
+      "path": "res://assets/audio/identity/slowpoke.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.25,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}

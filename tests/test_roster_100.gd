@@ -1,5 +1,6 @@
 extends SceneTree
 
+const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
@@ -54,10 +55,14 @@ func _initialize() -> void:
 		_check(unit.move_ids.size() == 2, "%s two normal moves" % family)
 		for stage in range(1, unit.max_evolution_stage + 1):
 			unit.apply_stage(creature, stage)
-			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(BattleUnit.stage_entry(creature, stage).get("speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
+			# v7：个性层的 move_speed_mult 乘进速度（stat_mult.speed 已乘进阶段 speed_mult）
+			var se: Dictionary = BattleUnit.stage_entry(creature, stage)
+			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(se.get("speed_mult", 1.0)) * float(se.get("move_speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
 			_check(is_equal_approx(unit.radius, float(creature["radius"]) * unit.visual_scale / float(creature["visual_scale"])), "%s stage %d collision size" % [family, stage])
-			var stage_role: String = str(BattleUnit.stage_entry(creature, stage).get("role", creature.get("role", "")))
-			_check(unit.role == stage_role, "%s stage %d role" % [family, stage])
+			# v7：共享移动画像 = 阶段 move_style（个性层按姿态写入，配招不匹配时回退旧职业），缺省旧职业；u.role 是五定位
+			var stage_role: String = str(se.get("move_style", se.get("role", creature.get("role", ""))))
+			_check(unit.move_style == stage_role, "%s stage %d role" % [family, stage])
+			_check(unit.role == str(creature.get("unite_role", "")), "%s stage %d UNITE role fixed per family" % [family, stage])
 			_check(unit.preferred_range > 0.0, "%s stage %d preferred range" % [family, stage])
 			_check(unit.move_ids[0] != unit.move_ids[1], "%s stage %d distinct skills" % [family, stage])
 			for move_id: String in unit.move_ids:
@@ -70,20 +75,20 @@ func _initialize() -> void:
 	var harden_id: String = "canon_harden" if canon_merged else "roster_harden"
 	var weedle := BattleUnit.new()
 	weedle.setup("weedle_test", "player", 0, "weedle", config.creature("weedle"))
-	_check(weedle.role == "melee", "Weedle enters as melee")
+	_check(weedle.move_style == "melee", "Weedle enters as melee")
 	weedle.apply_stage(config.creature("weedle"), 2)
-	_check(weedle.role == "tank" and weedle.move_ids.has(harden_id), "Kakuna becomes defensive tank")
+	_check(weedle.move_style == "tank" and weedle.move_ids.has(harden_id), "Kakuna becomes defensive tank")
 	weedle.apply_stage(config.creature("weedle"), 3)
-	_check(weedle.role == "melee" and not weedle.move_ids.has(harden_id), "Beedrill becomes melee attacker")
+	_check(weedle.move_style == "melee" and not weedle.move_ids.has(harden_id), "Beedrill becomes melee attacker")
 	# 合法招式只有近战 / 变化的形态改为近战职业（绿毛虫、烈雀线），保证 AI 能贴身出手
 	var caterpie := BattleUnit.new()
 	caterpie.setup("caterpie_test", "player", 0, "caterpie", config.creature("caterpie"))
-	_check(caterpie.role == "melee", "Caterpie enters as melee (only contact moves are legal)")
+	_check(caterpie.move_style == "melee", "Caterpie enters as melee (only contact moves are legal)")
 	var spearow := BattleUnit.new()
 	spearow.setup("spearow_test", "player", 0, "spearow", config.creature("spearow"))
-	_check(spearow.role == "melee", "Spearow is melee")
+	_check(spearow.move_style == "melee", "Spearow is melee")
 	spearow.apply_stage(config.creature("spearow"), 2)
-	_check(spearow.role == "melee", "Fearow is melee")
+	_check(spearow.move_style == "melee", "Fearow is melee")
 	# 每条 roster 进化线：合并后各阶段配招等于 moves_canon.json 的 learnset，且每次进化都有变化
 	if canon_merged:
 		var canon_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
@@ -101,19 +106,28 @@ func _initialize() -> void:
 				cu.apply_stage(cc, stage)
 				var got: Array = []
 				for mid: String in cu.move_ids:
-					got.append(mid)
-				_check(got == entry.get("moves", []), "%s stage %d uses canon learnset moves" % [family, stage])
-				_check(cu.signature_move_id == str(entry.get("signature", "")) and cu.partner_skill_id == str(entry.get("partner_skill", "")), "%s stage %d canon signature / partner" % [family, stage])
-				var sig_now := "%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id]
+					got.append(config.base_move_id(mid))
+				# v7：战斗个性可按形态换成该形态可学的其他招式（可学性由 test_identity_data 校验），
+				# 也可派生 <move>@<form> 调参变体；按基础招式比较，期望值优先取个性数据的覆盖。
+				var ident: Dictionary = IdentityData.form_entry(family, stage)
+				var want_moves: Array = ident.get("moves", entry.get("moves", []))
+				var want_sig := str(ident.get("signature", entry.get("signature", "")))
+				var want_partner := str(ident.get("partner_skill", entry.get("partner_skill", "")))
+				_check(got == want_moves, "%s stage %d uses canon learnset / identity moves (%s vs %s)" % [family, stage, got, want_moves])
+				_check(config.base_move_id(cu.signature_move_id) == want_sig and config.base_move_id(cu.partner_skill_id) == want_partner, "%s stage %d canon signature / partner" % [family, stage])
+				# v7：进化的玩法变化可以来自配招，也可以来自战斗个性（identity_key / 姿态）
+				var sig_now := "%s|%s|%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id, cu.identity_key, cu.stance]
 				if stage > 1:
-					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout" % [family, stage])
+					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout or identity" % [family, stage])
 				prev_sig = sig_now
 	else:
 		print("test_roster_100: moves_canon.json 未合并，跳过原作配招检查")
 	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每个形态都进图鉴且阶段 1 形态 id 即进化线 id
 	var idx = ContentIndex.load_default()
 	_check(idx.validate().is_empty(), "npc stages validate: %s" % [idx.validate()])
-	_check(idx.form_role("weedle") == "melee" and idx.form_role("kakuna") == "tank" and idx.form_role("beedrill") == "melee", "dex shows each Weedle stage role")
+	# v7：图鉴定位按进化线固定（UNITE 五定位），姿态随形态变化
+	_check(idx.form_role("weedle") == "speedster" and idx.form_role("kakuna") == "speedster" and idx.form_role("beedrill") == "speedster", "dex shows the Weedle line role on every stage")
+	_check(idx.form_stance("kakuna") != "" and idx.form_stance("kakuna") != idx.form_stance("beedrill"), "Kakuna stance differs from Beedrill (%s / %s)" % [idx.form_stance("kakuna"), idx.form_stance("beedrill")])
 	_check(idx.forms.size() == 100 and idx.families.size() == creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
 	for family: String in creatures:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)

@@ -6,13 +6,17 @@ extends Control
 # - 先点队伍位置，再点宝可梦；已在队中的会与当前位置交换。确认后发 team_confirmed(team)（由单人中心写入存档）。
 # 头像按需加载（form_icons.gd），只取每个形态第一帧。
 # 列表手势：scripts/ui_kit/touch_list.gd（从条目中部起滑滚动列表，短点才选择；点未解锁条目播放拒绝音效）。
+# v7：每个条目右侧与队伍位置右上角显示五定位徽章（外形 + 颜色，见 role_badge.gd）；未遇见过的进化线不显示定位。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
+const RoleBadgeControl := preload("res://scripts/ui_kit/role_badge_control.gd")
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
+
+const BADGE_R := 13.0
 
 signal team_confirmed(team: Array)
 signal back_requested()
@@ -35,6 +39,8 @@ var save_button: Button
 var back_button: Button
 var scroll: ScrollContainer
 var touch = null
+var entry_badges: Dictionary = {}        # family id -> 定位徽章控件
+var slot_badges: Array = []              # 队伍位置上的定位徽章
 var detail: Control = null
 var detail_form := ""
 var detail_scroll: ScrollContainer = null
@@ -102,6 +108,7 @@ func _ready() -> void:
 		slot.pressed.connect(_choose_slot.bind(i))
 		slots.add_child(slot)
 		slot_buttons.append(slot)
+		slot_badges.append(_attach_badge(slot, "", true))
 	scroll = ScrollContainer.new()
 	scroll.name = "PickScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -134,6 +141,13 @@ func _ready() -> void:
 		button.add_theme_color_override("icon_disabled_color", Color(0.05, 0.07, 0.1, 0.9))
 		button.pressed.connect(_select_species.bind(id))
 		icons.request(button, str(f.get("sprite_dir", "")))
+		# 右侧留出徽章位置，名字不与徽章重叠
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			var sb := button.get_theme_stylebox(st).duplicate() as StyleBoxFlat
+			if sb != null:
+				sb.content_margin_right = BADGE_R * 2.0 + 26.0
+				button.add_theme_stylebox_override(st, sb)
+		entry_badges[id] = _attach_badge(button, str(content.family_role(id)), false)
 		item.add_child(button)
 		touch.add_item(button)
 		TouchList.enable_keyboard_focus(button)
@@ -167,6 +181,39 @@ func _ready() -> void:
 		team_confirmed.emit(selected.duplicate()))
 	row.add_child(save_button)
 	refresh_texts()
+
+
+# 定位徽章：条目为右侧居中，队伍位置为右上角；不拦截点击
+func _attach_badge(button: Button, role: String, corner: bool) -> Control:
+	var badge := RoleBadgeControl.new(role, BADGE_R * (0.85 if corner else 1.0))
+	badge.name = "RoleBadge"
+	var bs: Vector2 = badge.custom_minimum_size
+	badge.anchor_left = 1.0
+	badge.anchor_right = 1.0
+	badge.offset_left = -bs.x - (6.0 if corner else 12.0)
+	badge.offset_right = -(6.0 if corner else 12.0)
+	if corner:
+		badge.offset_top = 12.0
+		badge.offset_bottom = 12.0 + bs.y
+	else:
+		badge.anchor_top = 0.5
+		badge.anchor_bottom = 0.5
+		badge.offset_top = -bs.y * 0.5
+		badge.offset_bottom = bs.y * 0.5
+	button.add_child(badge)
+	return badge
+
+
+# 按钮整体着色（已选金色 / 未选位置变暗）会传给子节点：徽章反向抵消颜色，保持定位配色可辨（透明度照常跟随）
+func _keep_badge_colors(badge: Control, parent_mod: Color) -> void:
+	badge.modulate = Color(1.0 / maxf(0.05, parent_mod.r), 1.0 / maxf(0.05, parent_mod.g), 1.0 / maxf(0.05, parent_mod.b), 1.0)
+
+
+# 是否可以显示进化线的定位（未遇见过的进化线不剧透）
+func _role_visible(family_id: String) -> bool:
+	if progress == null or is_selectable(family_id):
+		return true
+	return progress.has_method("is_family_known") and progress.is_family_known(family_id)
 
 
 func _process(_delta: float) -> void:
@@ -291,11 +338,14 @@ func refresh_texts() -> void:
 		slot.modulate = Color.WHITE if i == slot_index else Color(0.7, 0.7, 0.7)
 		var sf: Dictionary = content.form(content.stage1_form(selected[i]))
 		slot.icon = icons.icon_for_dir(str(sf.get("sprite_dir", "")))
+		(slot_badges[i] as Control).call("set_role", str(content.family_role(selected[i])))
+		_keep_badge_colors(slot_badges[i], slot.modulate)
 	for raw in entries:
 		var f: Dictionary = raw
 		var id: String = str(f["family_id"])
 		var button: Button = entry_buttons[id]
 		var dex := "%03d" % int(f["dex"])
+		(entry_badges[id] as Control).visible = _role_visible(id)
 		if is_selectable(id):
 			button.disabled = false
 			button.text = Loc.t("progress.team.entry", {"dex": dex, "name": _name(id)})
@@ -306,6 +356,7 @@ func refresh_texts() -> void:
 			var shown: String = progress.family_display_name(id) if progress != null else _name(id)
 			button.text = Loc.t("pokedex.team.entry_locked", {"dex": dex, "name": shown})
 			button.modulate = Color(1, 1, 1, 0.75)
+		_keep_badge_colors(entry_badges[id], button.modulate)
 		if detail_buttons.has(id):
 			(detail_buttons[id] as Button).text = Loc.t("progress.team.info")
 	save_button.text = Loc.t("progress.team.save")

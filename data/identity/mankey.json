@@ -1,0 +1,430 @@
+{
+  "family_id": "mankey",
+  "role": "all_rounder",
+  "batch": "c",
+  "forms": {
+    "mankey": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "rage_counter",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.75,
+        "retreat_hp_ratio": 0.28,
+        "trade_margin": 0.1,
+        "chase_seconds": 2.4
+      },
+      "moves": [
+        "canon_low_kick",
+        "canon_focus_energy"
+      ],
+      "move_tuning": {
+        "canon_low_kick": {
+          "power": 15,
+          "notes": "猴怪的伤害靠怒气反击兑现：踢倒威力 16 → 15，单纯站桩互殴略亏，被打出怒气后的怒拳才是收益点。"
+        }
+      },
+      "vfx": "identity_mankey",
+      "sfx": "identity_mankey",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    },
+    "primeape": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "rampage_fury",
+      "preferred_range": 72,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.05,
+        "defense": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.8,
+        "retreat_hp_ratio": 0.25,
+        "trade_margin": 0.14,
+        "chase_seconds": 2.8,
+        "commit_seconds": 3.4
+      },
+      "moves": [
+        "canon_low_kick",
+        "canon_bulk_up"
+      ],
+      "signature": "canon_rage_fist",
+      "move_tuning": {
+        "canon_low_kick": {
+          "power": 15,
+          "notes": "火暴猴同样以怒气为主轴：踢倒威力 16 → 15；暴走期间的增攻与怒拳才是爆发窗口。"
+        }
+      },
+      "vfx": "identity_primeape",
+      "sfx": "identity_mankey",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "rage_counter": {
+      "counters": {
+        "rage": {
+          "max": 4,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "rage_build",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "rage",
+              "n": 1
+            }
+          ],
+          "decision": "rage_build",
+          "vfx": "identity_mankey",
+          "sfx": "identity_mankey"
+        },
+        {
+          "id": "rage_punch",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "rage",
+                "min": 2
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "rage",
+              "per_stack_power": 5
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "rage_punch",
+          "vfx": "identity_mankey",
+          "sfx": "identity_mankey"
+        }
+      ]
+    },
+    "rampage_fury": {
+      "counters": {
+        "rage": {
+          "max": 5,
+          "decay_seconds": 3.5,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "rage_build",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "rage",
+              "n": 1
+            }
+          ],
+          "decision": "rage_build",
+          "vfx": "identity_primeape",
+          "sfx": "identity_mankey"
+        },
+        {
+          "id": "rampage",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "counter": {
+                "id": "rage",
+                "min": 2
+              },
+              "self_hp_below": 0.6
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "atk_up",
+              "duration": 3.0
+            },
+            {
+              "do": "temp_stance",
+              "id": "rampage",
+              "duration": 3.0,
+              "damage_taken_mult": 0.8
+            },
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 120,
+              "duration": 0.25
+            },
+            {
+              "do": "counter_set",
+              "id": "rage",
+              "n": 2
+            }
+          ],
+          "decision": "rampage",
+          "vfx": "identity_primeape",
+          "sfx": "identity_mankey"
+        },
+        {
+          "id": "rage_punch",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "rage",
+                "min": 2
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "rage",
+              "per_stack_power": 5
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "rage_punch",
+          "vfx": "identity_primeape",
+          "sfx": "identity_mankey"
+        },
+        {
+          "id": "rage_fist_payoff",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "rage",
+              "per_stack_power": 6
+            }
+          ],
+          "decision": "rage_fist",
+          "vfx": "identity_primeape",
+          "sfx": "identity_mankey"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_mankey": {
+      "type": "fighting",
+      "note": "猴怪个性：受击时头顶冒出怒气符号（上浮 fist）；怒拳是带交叉斩痕的星形冲击",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 14,
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 22,
+          "life": 0.2
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 30,
+          "color": "#e0573a",
+          "key": true
+        },
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 36,
+          "w": 5,
+          "cross": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "fist",
+            "size": 14,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 30,
+            "color": "#e0573a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_primeape": {
+      "type": "fighting",
+      "note": "火暴猴个性：暴走时全身红色速度线 + 残影突进；怒拳命中时多层冲击环",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 8,
+          "len": 34,
+          "life": 0.3,
+          "color": "#e0573a",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.35
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 18
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#e0573a",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 10,
+          "r": 38,
+          "color": "#e0573a",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 8,
+          "r1": 54,
+          "w": 6,
+          "life": 0.35,
+          "color": "#ff9a7a"
+        },
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 42,
+          "w": 5,
+          "cross": true
+        }
+      ],
+      "aura": {
+        "id": "blades",
+        "color": "#e0573a"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 8,
+            "len": 34,
+            "life": 0.3,
+            "color": "#e0573a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 10,
+            "r": 38,
+            "color": "#e0573a",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_mankey": {
+      "path": "res://assets/audio/identity/mankey.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
+}
