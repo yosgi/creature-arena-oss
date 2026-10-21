@@ -7,11 +7,37 @@
       "stage": 1,
       "role_source": "project",
       "stance": "controller",
-      "identity_key": "",
+      "identity_key": "dream_sap",
+      "preferred_range": 160,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05,
+        "attack": 1.05,
+        "defense": 1.0
+      },
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.55,
+        "retreat_hp_ratio": 0.4,
+        "escort_px": 70
+      },
+      "moves": [
+        "canon_confusion",
+        "canon_hypnosis"
+      ],
+      "move_tuning": {
+        "canon_hypnosis": {
+          "cooldown": 10.0,
+          "notes": "催眠貘的核心是催眠：CD 12 → 10 秒；前摇 0.72 秒保持很长，留给对手打断或走出 170 射程的窗口。"
+        }
+      },
+      "vfx": "identity_drowzee",
+      "sfx": "identity_drowzee",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +45,272 @@
       "stage": 2,
       "role_source": "project",
       "stance": "controller",
-      "identity_key": "",
+      "identity_key": "pendulum_guard",
+      "preferred_range": 170,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05,
+        "attack": 1.05,
+        "defense": 1.0
+      },
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.6,
+        "retreat_hp_ratio": 0.4,
+        "escort_px": 80
+      },
+      "moves": [
+        "canon_psybeam",
+        "canon_hypnosis"
+      ],
+      "move_tuning": {
+        "canon_hypnosis": {
+          "cooldown": 10.0,
+          "notes": "引梦貘人仍以催眠开局：CD 12 → 10 秒；命中后 deep_trance 在目标脚下留下催眠场，前摇不变（可打断）。"
+        }
+      },
+      "vfx": "identity_hypno",
+      "sfx": "identity_drowzee",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "dream_sap": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "mind_sap",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_confusion"
+            ]
+          },
+          "icd": 5.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 4.0,
+              "to": "target"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.03
+            }
+          ],
+          "decision": "mind_sap",
+          "vfx": "identity_drowzee",
+          "sfx": "identity_drowzee"
+        },
+        {
+          "id": "dream_feed",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.05
+            },
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 4.0,
+              "to": "target"
+            }
+          ],
+          "decision": "dream_feed",
+          "vfx": "identity_drowzee",
+          "sfx": "identity_drowzee"
+        },
+        {
+          "id": "lull_cover",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.45
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "sleep",
+              "duration": 1.5,
+              "to": "target"
+            },
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.0,
+              "reduction": 0.25
+            }
+          ],
+          "decision": "lull_cover",
+          "vfx": "identity_drowzee",
+          "sfx": "identity_drowzee"
+        }
+      ]
+    },
+    "pendulum_guard": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "mind_sap",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_psybeam"
+            ]
+          },
+          "icd": 5.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 4.0,
+              "to": "target"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.04
+            }
+          ],
+          "decision": "mind_sap",
+          "vfx": "identity_hypno",
+          "sfx": "identity_drowzee"
+        },
+        {
+          "id": "deep_trance",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "trance_field",
+              "at": "target",
+              "radius": 75,
+              "duration": 3.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 0.6
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.04
+            }
+          ],
+          "decision": "deep_trance",
+          "vfx": "identity_hypno",
+          "sfx": "identity_drowzee"
+        },
+        {
+          "id": "pendulum_ward",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.55
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "sleep",
+              "duration": 1.5,
+              "to": "target"
+            },
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.5,
+              "reduction": 0.3
+            },
+            {
+              "do": "zone",
+              "id": "trance_field",
+              "at": "target",
+              "radius": 90,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 0.6
+            }
+          ],
+          "decision": "pendulum_ward",
+          "vfx": "identity_hypno",
+          "sfx": "identity_drowzee"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_drowzee": {
+      "type": "psychic",
+      "note": "催眠貘个性：精神吸取是从目标飘向施放者的螺旋 + 向下箭头；掩护队友时目标头顶出现 zzz",
+      "cast": [
+        {"p": "spiral", "at": "caster", "r": 24, "turns": 1.2, "n": 3, "life": 0.45, "key": true}
+      ],
+      "travel": {"shape": "ring", "trail": "spiral", "size": 0.9},
+      "impact": [
+        {"p": "glyph", "at": "target", "g": "arrow_down", "size": 14, "life": 0.6, "key": true},
+        {"p": "glyph", "at": "target", "g": "zzz", "size": 14, "life": 0.8}
+      ],
+      "low": {
+        "cast": [{"p": "spiral", "at": "caster", "r": 24, "turns": 1.2, "n": 3, "life": 0.45, "key": true}],
+        "impact": [{"p": "glyph", "at": "target", "g": "arrow_down", "size": 14, "life": 0.6, "key": true}]
+      }
+    },
+    "identity_hypno": {
+      "type": "psychic",
+      "note": "引梦貘人个性：钟摆（orbit orb n 1 慢速摆动）+ 地面催眠场（扁平圆环 + 螺旋）",
+      "cast": [
+        {"p": "orbit", "at": "caster", "n": 1, "r": 22, "shape": "orb", "spin": 3.0, "life": 0.7, "key": true}
+      ],
+      "travel": {"shape": "ring", "trail": "spiral", "size": 1.1},
+      "impact": [
+        {"p": "ring", "at": "target_feet", "r0": 16, "r1": 80, "w": 4, "squash": 0.45, "life": 0.7, "key": true},
+        {"p": "spiral", "at": "target", "r": 34, "turns": 2.0, "n": 3, "life": 0.6},
+        {"p": "glyph", "at": "target", "g": "zzz", "size": 14, "life": 0.8}
+      ],
+      "low": {
+        "cast": [{"p": "orbit", "at": "caster", "n": 1, "r": 22, "shape": "orb", "spin": 3.0, "life": 0.7, "key": true}],
+        "impact": [{"p": "ring", "at": "target_feet", "r0": 16, "r1": 80, "w": 4, "squash": 0.45, "life": 0.7, "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_drowzee": {
+      "path": "res://assets/audio/identity/drowzee.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

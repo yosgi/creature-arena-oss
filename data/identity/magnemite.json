@@ -7,11 +7,40 @@
       "stage": 1,
       "role_source": "project",
       "stance": "mobile_poke",
-      "identity_key": "",
+      "identity_key": "magnet_lock",
+      "preferred_range": 165,
+      "action_interval_multiplier": 0.82,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.15,
+        "attack": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "strafe_bias": 0.7,
+        "kite_bias": 0.7,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 1.0,
+        "misread_chance": 0.12
+      },
+      "moves": [
+        "canon_electro_ball",
+        "canon_thunder_wave"
+      ],
+      "move_tuning": {
+        "canon_electro_ball": {
+          "power": 11,
+          "cooldown": 1.6,
+          "windup": 0.34,
+          "notes": "电磁锁定靠连续命中维持火力：威力 13 → 11、CD 2.35 → 1.6 秒、前摇 0.42 → 0.34 秒；单发变轻；连续命中时 lock_on 的加速（haste，出手节拍 ×0.7）不断续上，断档（被躲开 / 对手撤离超过 2.5 秒）就回到原节奏。"
+        }
+      },
+      "vfx": "identity_magnemite",
+      "sfx": "identity_magnemite",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +48,256 @@
       "stage": 2,
       "role_source": "project",
       "stance": "artillery",
-      "identity_key": "",
+      "identity_key": "magnet_chain",
+      "preferred_range": 190,
+      "action_interval_multiplier": 0.82,
+      "move_speed_multiplier": 0.95,
+      "stat_mult": {
+        "hp": 1.2,
+        "attack": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.4,
+        "strafe_bias": 0.4,
+        "kite_bias": 0.8,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 0.8
+      },
+      "moves": [
+        "canon_flash_cannon",
+        "canon_thunder_wave"
+      ],
+      "move_tuning": {
+        "canon_flash_cannon": {
+          "power": 12,
+          "cooldown": 1.8,
+          "windup": 0.36,
+          "notes": "三合一磁怪的连射：威力 13 → 12、CD 2.46 → 1.8 秒、前摇 0.42 → 0.36 秒；命中续上加速连射，伤害增量来自锁定后的连锁射击，不来自单发。"
+        }
+      },
+      "vfx": "identity_magneton",
+      "sfx": "identity_magnemite",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "magnet_lock": {
+      "counters": {
+        "lock": {
+          "max": 3,
+          "decay_seconds": 2.5,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "lock_on",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_electro_ball"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "lock",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "lock_on",
+          "vfx": "identity_magnemite",
+          "sfx": "identity_magnemite"
+        },
+        {
+          "id": "magnet_mark",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "lock",
+                "min": 3
+              },
+              "target_status_not": "mark"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "lock",
+              "n": 3
+            },
+            {
+              "do": "apply_status",
+              "status": "mark",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "magnet_mark",
+          "vfx": "identity_magnemite",
+          "sfx": "identity_magnemite"
+        }
+      ]
+    },
+    "magnet_chain": {
+      "counters": {
+        "lock": {
+          "max": 3,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "chain_volley",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "target_status": "mark"
+            }
+          },
+          "icd": 1.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "electric",
+              "to": "target"
+            },
+            {
+              "do": "chain",
+              "count": 2,
+              "radius": 170,
+              "power": 6,
+              "falloff": 0.8
+            }
+          ],
+          "decision": "chain_volley",
+          "vfx": "identity_magneton",
+          "sfx": "identity_magnemite"
+        },
+        {
+          "id": "lock_on",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_flash_cannon"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "lock",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 3.0
+            }
+          ],
+          "decision": "lock_on",
+          "vfx": "identity_magneton",
+          "sfx": "identity_magnemite"
+        },
+        {
+          "id": "magnet_mark",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "lock",
+                "min": 3
+              },
+              "target_status_not": "mark"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "lock",
+              "n": 3
+            },
+            {
+              "do": "apply_status",
+              "status": "mark",
+              "duration": 3.5,
+              "to": "target"
+            }
+          ],
+          "decision": "magnet_mark",
+          "vfx": "identity_magneton",
+          "sfx": "identity_magnemite"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_magnemite": {
+      "type": "electric",
+      "note": "小磁怪个性：施放者身边两颗环绕磁球（orbit orb）；命中处的锁定菱格（lattice）+ 标记符号，层数越高越像被网住",
+      "cast": [
+        {"p": "orbit", "at": "caster", "n": 2, "r": 20, "shape": "orb", "spin": 8.0, "life": 0.35, "key": true}
+      ],
+      "travel": {"shape": "orb", "trail": "sparks", "size": 0.9},
+      "impact": [
+        {"p": "lattice", "at": "target", "r": 20, "life": 0.45, "key": true},
+        {"p": "glyph", "at": "target", "g": "mark", "size": 14, "life": 0.6}
+      ],
+      "low": {
+        "cast": [{"p": "orbit", "at": "caster", "n": 2, "r": 20, "shape": "orb", "spin": 8.0, "life": 0.35, "key": true}],
+        "impact": [{"p": "lattice", "at": "target", "r": 20, "life": 0.45, "key": true}]
+      }
+    },
+    "identity_magneton": {
+      "type": "electric",
+      "note": "三合一磁怪个性：三颗磁球环绕 + 从施放者打向被锁定目标的三叉电弧（bolt branches 3），落点菱格扩散",
+      "cast": [
+        {"p": "orbit", "at": "caster", "n": 3, "r": 28, "shape": "orb", "spin": 10.0, "life": 0.4, "key": true}
+      ],
+      "travel": {"shape": "orb", "trail": "sparks", "size": 1.1, "beam": [{"p": "bolt", "from": "caster", "at": "target", "w": 4, "branches": 3, "life": 0.3, "key": true}]},
+      "impact": [
+        {"p": "bolt", "from": "caster", "at": "target", "w": 4, "branches": 3, "life": 0.3, "key": true},
+        {"p": "lattice", "at": "target", "r": 26, "life": 0.5},
+        {"p": "ring", "at": "target_feet", "r0": 10, "r1": 46, "w": 3, "squash": 0.45, "life": 0.4}
+      ],
+      "low": {
+        "cast": [{"p": "orbit", "at": "caster", "n": 3, "r": 28, "shape": "orb", "spin": 10.0, "life": 0.4, "key": true}],
+        "impact": [{"p": "bolt", "from": "caster", "at": "target", "w": 4, "branches": 3, "life": 0.3, "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_magnemite": {
+      "path": "res://assets/audio/identity/magnemite.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.12,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

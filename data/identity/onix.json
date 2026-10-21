@@ -7,16 +7,134 @@
       "stage": 1,
       "role_source": "project",
       "stance": "guardian",
-      "identity_key": "",
+      "identity_key": "quake_body",
+      "preferred_range": 70,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "hp": 1.1,
+        "attack": 0.95
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.9,
+        "intercept_radius": 240,
+        "chase_seconds": 1.6
+      },
+      "moves": [
+        "canon_slam",
+        "canon_rock_throw"
+      ],
+      "move_tuning": {
+        "canon_slam": {
+          "range": 66,
+          "notes": "大岩蛇身体巨大：摔打距离 60 → 66，前摇 0.47 秒不变（明显可读）；命中时 quake_slam 在身边形成短时震荡区。"
+        }
+      },
+      "vfx": "identity_onix",
+      "sfx": "identity_onix",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "quake_body": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "quake_slam",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_slam"
+            ]
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 60,
+              "duration": 0.25
+            },
+            {
+              "do": "zone",
+              "id": "tremor",
+              "at": "self",
+              "radius": 95,
+              "duration": 1.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 3,
+              "type": "ground",
+              "status": "slow",
+              "status_duration": 0.6
+            }
+          ],
+          "decision": "quake_slam",
+          "vfx": "identity_onix",
+          "sfx": "identity_onix"
+        },
+        {
+          "id": "rumble",
+          "trigger": {
+            "on": "moved",
+            "distance": 180
+          },
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "ground",
+              "to": "area",
+              "at": "self",
+              "radius": 80
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.0,
+              "to": "area_enemy",
+              "radius": 80
+            }
+          ],
+          "decision": "rumble",
+          "vfx": "identity_onix",
+          "sfx": "identity_onix"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_onix": {
+      "type": "rock",
+      "note": "大岩蛇个性：以自身为中心的地裂（cracks）+ 扁平震荡环；石块飞溅。震荡区只是地面预警，不生成碰撞",
+      "cast": [
+        {"p": "cracks", "at": "caster_feet", "n": 7, "len": 70, "key": true},
+        {"p": "ring", "at": "caster_feet", "r0": 20, "r1": 95, "w": 6, "squash": 0.4, "life": 0.6}
+      ],
+      "travel": {"shape": "rock", "trail": "dust", "size": 1.2},
+      "impact": [
+        {"p": "debris", "at": "target", "n": 8, "style": "rock", "key": true},
+        {"p": "stars", "at": "target", "n": 3, "r": 14, "life": 0.5}
+      ],
+      "low": {
+        "cast": [{"p": "cracks", "at": "caster_feet", "n": 7, "len": 70, "key": true}],
+        "impact": [{"p": "debris", "at": "target", "n": 8, "style": "rock", "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_onix": {
+      "path": "res://assets/audio/identity/onix.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

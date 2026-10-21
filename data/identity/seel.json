@@ -7,11 +7,38 @@
       "stage": 1,
       "role_source": "project",
       "stance": "guardian",
-      "identity_key": "",
+      "identity_key": "thick_blubber",
+      "preferred_range": 70,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05,
+        "attack": 1.1,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.85,
+        "intercept_radius": 220,
+        "chase_seconds": 1.4
+      },
+      "moves": [
+        "canon_headbutt",
+        "canon_icy_wind"
+      ],
+      "move_tuning": {
+        "canon_icy_wind": {
+          "cooldown": 1.8,
+          "duration": 2.4,
+          "notes": "小海狮靠冰水减速拖住追击者：CD 2.05 → 1.8 秒、减速时长 1.8 → 2.4 秒，让被减速的敌人更常吃到 frost_headbutt；威力不变。"
+        }
+      },
+      "vfx": "identity_seel",
+      "sfx": "identity_seel",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +46,235 @@
       "stage": 2,
       "role_source": "project",
       "stance": "guardian",
-      "identity_key": "",
+      "identity_key": "glacier_escort",
+      "preferred_range": 80,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05,
+        "attack": 1.1,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.95,
+        "intercept_radius": 250,
+        "chase_seconds": 1.4
+      },
+      "moves": [
+        "canon_aqua_jet",
+        "canon_icy_wind"
+      ],
+      "move_tuning": {
+        "canon_icy_wind": {
+          "cooldown": 1.8,
+          "duration": 2.4,
+          "notes": "白海狮的冰风负责铺冰面：CD 2.05 → 1.8 秒、减速时长 1.8 → 2.4 秒；命中时 ice_floe 在目标脚下留下减速冰面，威力不变。"
+        }
+      },
+      "vfx": "identity_dewgong",
+      "sfx": "identity_seel",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "thick_blubber": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "chill_brace",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 70
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            },
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 1.0
+            }
+          ],
+          "decision": "chill_brace",
+          "vfx": "identity_seel",
+          "sfx": "identity_seel"
+        },
+        {
+          "id": "frost_headbutt",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_headbutt"
+            ],
+            "require": {
+              "target_status": "speed_down_1"
+            }
+          },
+          "icd": 2.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 7,
+              "type": "ice",
+              "to": "target"
+            }
+          ],
+          "decision": "frost_headbutt",
+          "vfx": "identity_seel",
+          "sfx": "identity_seel"
+        }
+      ]
+    },
+    "glacier_escort": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "frost_lane",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.55
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            },
+            {
+              "do": "zone",
+              "id": "frost_lane",
+              "at": "target",
+              "radius": 85,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 3,
+              "type": "ice",
+              "status": "slow",
+              "status_duration": 0.8
+            }
+          ],
+          "decision": "frost_lane",
+          "vfx": "identity_dewgong",
+          "sfx": "identity_seel"
+        },
+        {
+          "id": "ice_floe",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_icy_wind"
+            ]
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "zone",
+              "id": "ice_floe",
+              "at": "target",
+              "radius": 60,
+              "duration": 2.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 2,
+              "type": "ice",
+              "status": "slow",
+              "status_duration": 0.6
+            }
+          ],
+          "decision": "ice_floe",
+          "vfx": "identity_dewgong",
+          "sfx": "identity_seel"
+        },
+        {
+          "id": "chill_brace",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 80
+            }
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
+            },
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 1.2
+            }
+          ],
+          "decision": "chill_brace",
+          "vfx": "identity_dewgong",
+          "sfx": "identity_seel"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_seel": {
+      "type": "ice",
+      "note": "小海狮个性：受击时正面架起的冰色屏障（barrier）+ 攻击者身上的霜冻菱格；冰头锤命中时冰屑四溅",
+      "cast": [
+        {"p": "barrier", "at": "caster", "r": 30, "life": 0.5, "color": "#bfefff", "key": true}
+      ],
+      "travel": {"shape": "none", "trail": "none", "size": 1.0},
+      "impact": [
+        {"p": "lattice", "at": "target", "r": 20, "life": 0.5, "color": "#bfefff", "key": true},
+        {"p": "debris", "at": "target", "n": 6, "style": "drops"}
+      ],
+      "low": {
+        "cast": [{"p": "barrier", "at": "caster", "r": 30, "life": 0.5, "color": "#bfefff", "key": true}],
+        "impact": [{"p": "lattice", "at": "target", "r": 20, "life": 0.5, "color": "#bfefff", "key": true}]
+      }
+    },
+    "identity_dewgong": {
+      "type": "ice",
+      "note": "白海狮个性：冰面 / 冰道是脚下扁平的冰蓝圆环（ring squash）+ 菱格；冰道生成时有一道从施放者推向威胁的弧形波",
+      "cast": [
+        {"p": "arcs", "at": "caster", "from": "caster", "n": 3, "spread": 50, "len": 80, "life": 0.4, "key": true}
+      ],
+      "travel": {"shape": "shard", "trail": "sparkle", "size": 1.0},
+      "impact": [
+        {"p": "ring", "at": "target_feet", "r0": 14, "r1": 84, "w": 5, "squash": 0.4, "life": 0.6, "color": "#bfefff", "key": true},
+        {"p": "lattice", "at": "target", "r": 24, "life": 0.5, "color": "#bfefff"}
+      ],
+      "low": {
+        "cast": [{"p": "arcs", "at": "caster", "from": "caster", "n": 3, "spread": 50, "len": 80, "life": 0.4, "key": true}],
+        "impact": [{"p": "ring", "at": "target_feet", "r0": 14, "r1": 84, "w": 5, "squash": 0.4, "life": 0.6, "color": "#bfefff", "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_seel": {
+      "path": "res://assets/audio/identity/seel.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
