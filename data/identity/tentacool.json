@@ -7,11 +7,29 @@
       "stage": 1,
       "role_source": "project",
       "stance": "zone_holder",
-      "identity_key": "",
+      "identity_key": "tentacle_screen",
+      "preferred_range": 110,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.1,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.75,
+        "intercept_radius": 200
+      },
+      "moves": [
+        "canon_water_pulse",
+        "canon_poison_sting"
+      ],
+      "vfx": "identity_tentacool",
+      "sfx": "identity_tentacool",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +37,359 @@
       "stage": 2,
       "role_source": "project",
       "stance": "zone_holder",
-      "identity_key": "",
+      "identity_key": "tentacle_net",
+      "preferred_range": 120,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05,
+        "defense": 1.15,
+        "attack": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.8,
+        "intercept_radius": 220
+      },
+      "moves": [
+        "canon_water_pulse",
+        "canon_poison_jab"
+      ],
+      "vfx": "identity_tentacruel",
+      "sfx": "identity_tentacool",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "tentacle_screen": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "tentacle_lash",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_max": 110
+            }
+          },
+          "icd": 2.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 3.0,
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "tentacle_lash",
+          "vfx": "identity_tentacool",
+          "sfx": "identity_tentacool"
+        },
+        {
+          "id": "tentacle_guard",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 140,
+            "min_power": 14
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "tentacle_guard",
+              "duration": 1.2,
+              "damage_taken_mult": 0.65,
+              "front_arc_deg": 140
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "tentacle_guard",
+          "vfx": "identity_tentacool",
+          "sfx": "identity_tentacool"
+        }
+      ]
+    },
+    "tentacle_net": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "tentacle_lash",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_max": 130
+            }
+          },
+          "icd": 2.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "poisoned",
+              "duration": 3.0,
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.8,
+              "to": "target"
+            }
+          ],
+          "decision": "tentacle_lash",
+          "vfx": "identity_tentacruel",
+          "sfx": "identity_tentacool"
+        },
+        {
+          "id": "tentacle_guard",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 160,
+            "min_power": 14
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "tentacle_guard",
+              "duration": 1.4,
+              "damage_taken_mult": 0.6,
+              "front_arc_deg": 150
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "tentacle_guard",
+          "vfx": "identity_tentacruel",
+          "sfx": "identity_tentacool"
+        },
+        {
+          "id": "tentacle_net",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 70
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "tentacle_net",
+              "at": "self",
+              "radius": 95,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 0.8,
+              "dot_pct": 0.006
+            }
+          ],
+          "decision": "tentacle_net",
+          "vfx": "identity_tentacruel",
+          "sfx": "identity_tentacool"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_tentacool": {
+      "type": "poison",
+      "note": "玛瑙水母个性：正面扇形触手（fan）+ 命中毒泡；架势时正面半透明屏障",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 4,
+          "spread": 140,
+          "len": 46,
+          "color": "#b06cd3",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#b06cd3",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "bubbles",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 18,
+          "life": 0.4,
+          "color": "#7fc4ff"
+        }
+      ],
+      "aura": {
+        "id": "slow",
+        "color": "#b06cd3"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 4,
+            "spread": 140,
+            "len": 46,
+            "color": "#b06cd3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 6,
+            "style": "bubbles",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_tentacruel": {
+      "type": "poison",
+      "note": "毒刺水母个性：更宽的触手扇 + 以自身为圆心的毒网地面圈（跟随）",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 6,
+          "spread": 150,
+          "len": 56,
+          "color": "#b06cd3",
+          "key": true
+        },
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 30,
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "color": "#b06cd3",
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 20,
+          "r1": 95,
+          "w": 5,
+          "squash": 0.5,
+          "life": 0.6,
+          "color": "#b06cd3",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "bubbles"
+        },
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 22,
+          "life": 0.4,
+          "color": "#7fc4ff"
+        }
+      ],
+      "aura": {
+        "id": "slow",
+        "color": "#b06cd3"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 6,
+            "spread": 150,
+            "len": 56,
+            "color": "#b06cd3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 20,
+            "r1": 95,
+            "w": 5,
+            "squash": 0.5,
+            "life": 0.6,
+            "color": "#b06cd3",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_tentacool": {
+      "path": "res://assets/audio/identity/tentacool.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

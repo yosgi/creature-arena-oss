@@ -8,11 +8,40 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/psyduck/",
       "stance": "controller",
-      "identity_key": "",
+      "identity_key": "headache_wave",
+      "preferred_range": 150,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 0.95,
+      "stat_mult": {
+        "hp": 1.1,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.3,
+        "kite_bias": 0.55,
+        "retreat_hp_ratio": 0.4,
+        "misread_chance": 0.25,
+        "react_min": 0.35,
+        "react_max": 0.7
+      },
+      "moves": [
+        "canon_confusion",
+        "canon_fury_swipes"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_light_screen",
+      "move_tuning": {
+        "canon_confusion": {
+          "power": 12,
+          "notes": "可达鸭唯一稳定的远程伤害：念力威力 11 → 12，保证 Supporter 独自在场也能打完 1v1；输出主要靠头痛精神波。"
+        }
+      },
+      "vfx": "identity_psyduck",
+      "sfx": "identity_psyduck",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     },
@@ -22,16 +51,411 @@
       "source_url": "https://unite.pokemon.com/en-us/pokemon/psyduck/",
       "source_note": "UNITE 可达鸭页面未列哥达鸭；沿用 Supporter 属项目延伸",
       "stance": "controller",
-      "identity_key": "",
+      "identity_key": "psy_surge_cover",
+      "preferred_range": 160,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05,
+        "defense": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.6,
+        "retreat_hp_ratio": 0.35,
+        "misread_chance": 0.15,
+        "escort_px": 60
+      },
+      "moves": [
+        "canon_water_pulse",
+        "canon_aqua_jet"
+      ],
+      "signature": "canon_hydro_pump",
+      "partner_skill": "canon_light_screen",
+      "move_tuning": {
+        "canon_water_pulse": {
+          "power": 13,
+          "notes": "哥达鸭的主伤害：水之波动威力 12 → 13，精神波之外仍能稳定收尾；精神波本身承担减益与自保。"
+        }
+      },
+      "vfx": "identity_golduck",
+      "sfx": "identity_psyduck",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "headache_wave": {
+      "counters": {
+        "headache": {
+          "max": 3,
+          "decay_seconds": 6.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "headache_build",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "headache",
+              "n": 1
+            }
+          ],
+          "decision": "headache",
+          "vfx": "identity_psyduck",
+          "sfx": "identity_psyduck"
+        },
+        {
+          "id": "psy_wave",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "counter": {
+                "id": "headache",
+                "min": 3
+              }
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "headache"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 12,
+              "type": "psychic",
+              "to": "area",
+              "at": "self",
+              "radius": 140
+            },
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 5.0,
+              "to": "area_enemy",
+              "radius": 140
+            },
+            {
+              "do": "temp_stance",
+              "id": "headache_daze",
+              "duration": 0.8,
+              "immobile": true,
+              "no_attack": true,
+              "damage_taken_mult": 1.2
+            }
+          ],
+          "decision": "psy_wave",
+          "vfx": "identity_psyduck",
+          "sfx": "identity_psyduck"
+        }
+      ]
+    },
+    "psy_surge_cover": {
+      "counters": {
+        "headache": {
+          "max": 3,
+          "decay_seconds": 6.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "headache_build",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "headache",
+              "n": 1
+            }
+          ],
+          "decision": "headache",
+          "vfx": "identity_golduck",
+          "sfx": "identity_psyduck"
+        },
+        {
+          "id": "psy_surge",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "counter": {
+                "id": "headache",
+                "min": 3
+              }
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "headache"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 14,
+              "type": "psychic",
+              "to": "area",
+              "at": "self",
+              "radius": 175
+            },
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 5.0,
+              "to": "area_enemy",
+              "radius": 175
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.06
+            },
+            {
+              "do": "temp_stance",
+              "id": "headache_daze",
+              "duration": 0.4,
+              "immobile": true,
+              "no_attack": true,
+              "damage_taken_mult": 1.2
+            }
+          ],
+          "decision": "psy_wave",
+          "vfx": "identity_golduck",
+          "sfx": "identity_psyduck"
+        },
+        {
+          "id": "calm_cover",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "headache",
+              "n": 1
+            },
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.0,
+              "reduction": 0.25
+            }
+          ],
+          "decision": "calm_cover",
+          "vfx": "identity_golduck",
+          "sfx": "identity_psyduck"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_psyduck": {
+      "type": "psychic",
+      "note": "可达鸭个性：头痛层数以头顶星星表示；精神波是以自身为圆心向外扩散的双层粉色圆环 + 抱头螺旋",
+      "cast": [
+        {
+          "p": "stars",
+          "at": "caster",
+          "n": 3,
+          "r": 14,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 20,
+          "turns": 1.5,
+          "n": 1
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 16,
+          "r1": 140,
+          "w": 6,
+          "squash": 0.5,
+          "life": 0.55,
+          "color": "#ff7ad9",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 10,
+          "r1": 110,
+          "w": 3,
+          "life": 0.45,
+          "color": "#ffd0f2"
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 14
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "stars",
+            "at": "caster",
+            "n": 3,
+            "r": 14,
+            "life": 0.6,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 16,
+            "r1": 140,
+            "w": 6,
+            "squash": 0.5,
+            "life": 0.55,
+            "color": "#ff7ad9",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_golduck": {
+      "type": "psychic",
+      "note": "哥达鸭个性：额头宝石聚光（converge）后释放更大的精神浪潮（三层圆环），自身附带回复十字；护盾队友时画护罩",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 44,
+          "life": 0.35,
+          "color": "#ff7ad9",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 16
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "arcs",
+            "from": "caster",
+            "at": "target",
+            "n": 3,
+            "spread": 50,
+            "len": 40,
+            "life": 0.35,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 20,
+          "r1": 175,
+          "w": 7,
+          "squash": 0.5,
+          "life": 0.6,
+          "color": "#ff7ad9",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 12,
+          "r1": 130,
+          "w": 4,
+          "life": 0.5,
+          "color": "#ffd0f2"
+        },
+        {
+          "p": "plus",
+          "at": "caster",
+          "n": 3
+        },
+        {
+          "p": "dome",
+          "at": "target",
+          "r": 30,
+          "life": 0.5,
+          "color": "#9fd8ff"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 8,
+            "r0": 44,
+            "life": 0.35,
+            "color": "#ff7ad9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 20,
+            "r1": 175,
+            "w": 7,
+            "squash": 0.5,
+            "life": 0.6,
+            "color": "#ff7ad9",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_psyduck": {
+      "path": "res://assets/audio/identity/psyduck.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
