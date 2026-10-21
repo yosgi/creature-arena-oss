@@ -9,8 +9,8 @@ from pathlib import Path
 
 source = Path(sys.argv[1]).resolve()
 out = Path(sys.argv[2]).resolve()
-canvas_width = 540
-canvas_height = 960
+canvas_width = 1080
+canvas_height = 1920
 if not (source / "index.html").is_file():
     raise SystemExit(f"No Godot Web export at {source}")
 if out == source or source in out.parents:
@@ -88,9 +88,8 @@ html = html.replace(canvas_tag, f'<canvas id="canvas" width="{canvas_width}" hei
 html = html.replace("<head>", '''<head>
 <base href="/">
 <style>
-/* Keep the WebGL back buffer at the project's portrait resolution. Godot's
-   adaptive canvas otherwise allocates a full landscape browser-sized buffer
-   even though the game occupies only a narrow strip in the middle. */
+/* Render portrait content sharply on high-density phones while keeping the
+   WebGL back buffer below the old adaptive desktop allocation. */
 #canvas {
   position: absolute !important;
   left: 50% !important;

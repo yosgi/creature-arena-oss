@@ -275,7 +275,7 @@ func _test_menu_live_refresh() -> void:
 	await process_frame
 	var title_en: String = menu.title_label.text
 	var solo_label: Label = (menu._entry_labels[menu.solo_button] as Array)[0]
-	_check(title_en == Loc.t("menu.title") and solo_label.text == "Solo Practice", "menu in English")
+	_check(title_en == Loc.t("menu.title") and solo_label.text == "Solo Challenge", "menu in English")
 	_check(menu.settings_button.text == "Settings", "menu settings entry")
 	var sounds: Array = []
 	menu.ui_sound.connect(func(id: String) -> void: sounds.append(id))
@@ -284,7 +284,7 @@ func _test_menu_live_refresh() -> void:
 	menu.settings_button.pressed.emit()
 	_check(asked[0] == 1 and sounds == ["ui_click"], "settings entry requests settings with a click sound")
 	Loc.set_locale("zh_CN")
-	_check(solo_label.text == "单人练习" and menu.settings_button.text == "设置" and menu.title_label.text == "精灵竞技场", "menu refreshed in Chinese without rebuilding")
+	_check(solo_label.text == "单人挑战" and menu.settings_button.text == "设置" and menu.title_label.text == "精灵竞技场", "menu refreshed in Chinese without rebuilding")
 	_check(menu.solo_button.get_theme_font("font") == Loc.font(), "menu buttons use Loc.font()")
 	menu.queue_free()
 	await process_frame

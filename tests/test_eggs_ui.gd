@@ -261,8 +261,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 	hub.setup(svc, null, FormIcons.new())
 	root.add_child(hub)
 	await _frames()
-	var eggs_hint: Label = hub.entries["Eggs"]["hint"]
-	_check(eggs_hint.text.contains(Loc.t("progress.hub.eggs_marks", {"marks": 0})) and eggs_hint.text.contains(Loc.t("progress.hub.eggs_pick")), "[%s] hub: 0/3 marks and 'pick a difficulty' when there are no eggs (%s)" % [locale, eggs_hint.text])
+	_check(hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 0}), "[%s] hub: 0/3 marks when there are no eggs" % locale)
 	_check(hub.find_child("Daily", true, false) == null, "[%s] hub: no daily entry" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
 	# 任意难度、重复同难度都计数：三场胜利恰得 1 蛋，第四场 +1 印记
@@ -287,9 +286,9 @@ func _test_hub_and_eggs(locale: String) -> void:
 	(hub.dialog.find_child("Close", true, false) as Button).pressed.emit()
 	await _frames(3)
 	_check(hub.dialog == null and svc.pending_tips().is_empty(), "[%s] tip acknowledged once" % locale)
-	_check(eggs_hint.text.contains(Loc.t("progress.hub.eggs_marks", {"marks": 1})) and eggs_hint.text.contains(Loc.t("progress.hub.eggs_bag", {"count": 11})), "[%s] hub: marks 1/3 + eggs in bag (%s)" % [locale, eggs_hint.text])
+	_check(hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 1}) and int(svc.egg_summary()["queued"]) == 11, "[%s] hub: marks 1/3 and 11 eggs in bag" % locale)
 	# 孵蛋页
-	(hub.entries["Eggs"]["button"] as Button).pressed.emit()
+	hub.show_eggs()
 	await _frames(3)
 	var page: Control = hub.page
 	_check(page != null and page.name == "Eggs", "[%s] egg page opened" % locale)
@@ -334,8 +333,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 	page._process(0.0)
 	await _frames()
 	_check(not page.hatch_button.disabled and page.inc_time.text == Loc.t("progress.egg.ready"), "[%s] ready to hatch" % locale)
-	hub._refresh_egg_entry()
-	_check(eggs_hint.text.contains(Loc.t("progress.hub.eggs_ready", {"count": 1})), "[%s] hub shows eggs ready to hatch" % locale)
+	_check(int(svc.egg_summary()["ready"]) == 1, "[%s] egg summary shows egg ready to hatch" % locale)
 	var fam: String = str(EggRules.find_egg(svc.data(), target_id)["family_id"])
 	page.hatch_button.pressed.emit()
 	await _frames()
@@ -385,7 +383,7 @@ func _test_empty_bag(locale: String) -> void:
 	_check_layout(page, "[%s] empty egg page" % locale, true)
 	page.next_button.pressed.emit()
 	await _frames()
-	_check(hub.page == null and hub.home.visible and (hub.diff_buttons["easy"]["button"] as Button).is_visible_in_tree(), "[%s] 'play an AI challenge' returns to the difficulty buttons" % locale)
+	_check(hub.page == null and hub.home.visible and hub.challenge_button.is_visible_in_tree(), "[%s] 'play an AI challenge' returns to challenge selector" % locale)
 	hub.queue_free()
 	await _frames()
 

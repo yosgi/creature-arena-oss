@@ -233,7 +233,7 @@ func _test_loc_api() -> void:
 	Loc.unsubscribe(cb)
 	Loc.set_locale("zh_CN")
 	_check(got == ["zh_CN", "en"], "listeners notified once per actual change (%s)" % [got])
-	_check(Loc.t("menu.solo") == "单人练习" and Loc.t("card.partner") == "伙伴助战", "Chinese texts from tables")
+	_check(Loc.t("menu.solo") == "单人挑战" and Loc.t("card.partner") == "伙伴助战", "Chinese texts from tables")
 	_check(Loc.t("status.partner_time_unknown_test_key") == "status.partner_time_unknown_test_key", "missing key shows key")
 	Loc.set_locale("en")
 	_check(Loc.language_name("zh_CN") == "中文" and Loc.language_name("en") == "English", "language names in their own script")
