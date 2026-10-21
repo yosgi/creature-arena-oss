@@ -1783,8 +1783,6 @@ func _card_slots() -> Array:
 		if str(cd["kind"]) == "signature":
 			if str(cd.get("unit_id", "")) == active_id:
 				out.append({"card": cd, "rect": get_signature_slot_rect(), "mini": false, "sig": true})
-			else:
-				minis.append(cd)
 		elif fixed and not fixed_done and _is_fixed_swap(cd):
 			fixed_done = true
 			out.append({"card": cd, "rect": get_hand_slot_rect(0), "mini": false, "sig": false, "fixed": true})
@@ -2457,7 +2455,11 @@ func _draw_bottom(w: float, h: float) -> void:
 		if bool(d["mini"]):
 			_draw_mini_card(rect, card)
 		elif bool(d["sig"]):
-			_draw_signature_card(rect, card, 1.0)
+			var u = _display_unit(viewer_side)
+			if u != null and _unit_charge(u) < 1.0:
+				_draw_signature_charging(rect)
+			else:
+				_draw_signature_card(rect, card, 1.0)
 		else:
 			# 常驻换人牌出牌请求未结算时原地变暗（不隐藏、不飞回）
 			_draw_card(rect, card, 0.6 if (fixed and _pending.has(cid)) else 1.0)
