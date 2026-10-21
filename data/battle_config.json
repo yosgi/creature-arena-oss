@@ -861,13 +861,6 @@
       "natural_interval": 12.0,
       "on_damage_taken_per_hp_ratio": 1.2,
       "per_hit_cap": 0.35
-    },
-    "draw": {
-      "start_hand": 2,
-      "hand_max": 3,
-      "natural_interval": 15.0,
-      "on_damage_dealt_per_hp_ratio": 1.4,
-      "per_hit_cap": 0.35
     }
   },
   "cards": {
@@ -885,7 +878,8 @@
       "weight": 2.4,
       "target": "own_active",
       "damage_reduction": 0.4,
-      "duration": 2.0
+      "duration": 2.0,
+      "persistent": true
     },
     "signature": {
       "display_name": "SIGNATURE",
@@ -912,14 +906,15 @@
       "recall_cooldown": 18.0,
       "attack_mult": 0.8,
       "support_mult": 0.8,
-      "draw_progress_mult": 0.5,
-      "field_max_duration": 5.0
+      "field_max_duration": 5.0,
+      "persistent": true
     },
     "evolve": {
       "display_name": "EVOLVE",
       "cost": 2,
       "weight": 2.4,
-      "target": "own_active"
+      "target": "own_active",
+      "persistent": true
     },
     "draw_rules": {
       "recycle_draw_progress": 0.5,
@@ -1161,7 +1156,6 @@
     "reward": {
       "amount": 0.5,
       "kinds": [
-        "draw",
         "pokeball"
       ]
     },
