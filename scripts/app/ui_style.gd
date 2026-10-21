@@ -5,6 +5,7 @@ extends RefCounted
 # 文字一律使用 Loc.font()（覆盖中英文的 Noto Sans SC 子集）。
 
 const Loc := preload("res://scripts/i18n/loc.gd")
+const RoleBadgeControl := preload("res://scripts/ui_kit/role_badge_control.gd")
 
 const BASE := Color("17232f")
 const PANEL := Color("17212b")
@@ -118,3 +119,20 @@ static func make_screen_column(root: Control, separation: int) -> VBoxContainer:
 	col.custom_minimum_size = Vector2(CONTENT_WIDTH, 0)
 	center.add_child(col)
 	return col
+
+
+# 定位标签：徽章（外形 + 颜色，色弱可辨）+ 定位名。text 为空时显示 Loc.role_name(role)；role 为空时返回空的 HBox。
+static func make_role_tag(role: String, font_size: int, color: Color = MUTED, text: String = "") -> HBoxContainer:
+	var h := make_hbox(8)
+	h.name = "RoleTag"
+	if role == "":
+		return h
+	var badge := RoleBadgeControl.new(role, float(font_size) * 0.6)
+	badge.name = "RoleBadge"
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(badge)
+	var l := make_label(text if text != "" else Loc.role_name(role), font_size, color, HORIZONTAL_ALIGNMENT_LEFT)
+	l.name = "RoleName"
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	return h

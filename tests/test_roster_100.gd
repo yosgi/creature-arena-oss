@@ -113,7 +113,9 @@ func _initialize() -> void:
 	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每个形态都进图鉴且阶段 1 形态 id 即进化线 id
 	var idx = ContentIndex.load_default()
 	_check(idx.validate().is_empty(), "npc stages validate: %s" % [idx.validate()])
-	_check(idx.form_role("weedle") == "melee" and idx.form_role("kakuna") == "tank" and idx.form_role("beedrill") == "melee", "dex shows each Weedle stage role")
+	# v7：图鉴定位按进化线固定（UNITE 五定位），姿态随形态变化
+	_check(idx.form_role("weedle") == "speedster" and idx.form_role("kakuna") == "speedster" and idx.form_role("beedrill") == "speedster", "dex shows the Weedle line role on every stage")
+	_check(idx.form_stance("kakuna") != "" and idx.form_stance("kakuna") != idx.form_stance("beedrill"), "Kakuna stance differs from Beedrill (%s / %s)" % [idx.form_stance("kakuna"), idx.form_stance("beedrill")])
 	_check(idx.forms.size() == 100 and idx.families.size() == creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
 	for family: String in creatures:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)

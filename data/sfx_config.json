@@ -416,6 +416,19 @@
     "protect_blocked": {
       "side_from": "unit_id",
       "sfx": "protect_block"
+    },
+    "identity_proc": {
+      "side_from": "unit_id",
+      "sfx_from": "sfx",
+      "family_from": "family",
+      "defaults": {
+        "volume_db": -8.0,
+        "pitch_jitter": 0.04,
+        "min_interval": 0.15,
+        "max_concurrent": 2,
+        "priority": 1
+      },
+      "sfx": ""
     }
   },
   "ui": {

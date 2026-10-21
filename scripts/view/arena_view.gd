@@ -16,6 +16,10 @@ extends Node2D
 #   状态 —— 每个单位头顶一行状态图标（含层数 ×n 与剩余整秒，主战与伙伴各自一行），在 Overlay 按屏幕像素排版；
 #     控制（麻痹 / 睡眠 / 眩晕）= 精灵着色 + 动作变化 + 脚下虚线圈 + 电网 / Zzz / 绕头星，保护 = 蜂窝六角屏障。
 #   体型 —— unit_view 按 visual_scale 以脚底为锚点缩放，HP 条、头顶标签、状态行与特效锚点随体型抬高。
+# v7 增量（docs/v7_unite_contract.md 第 5 节，实现见 identity_fx.gd）：identity_proc 按进化线 / 全局 vfx profile 播放，
+#   缺 profile 时按效果类型回退；快照 zones 画成地面区域（危险区优先、低特效只省略装饰）；knockback 拖尾 + 压扁、
+#   blink 起点残影 + 落点环；血条左侧为五定位徽章，血条下方为个性计数层数标记（最多 5 个）。
+#   派生招式 id（<id>@<form>）的特效 / 配置回退按基础招式（vfx_library.base_move_id）。
 #
 # 坐标：
 #   世界坐标 —— sim 中的坐标（原点左上，player 在下方）。
@@ -46,6 +50,7 @@ const BattleText := preload("res://scripts/ui/battle_text.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
+const IdentityFx := preload("res://scripts/view/identity_fx.gd")
 
 const MARGIN_COLOR := Color("0d151c")
 const ALLY_COLOR := TeamView.SELF          # 观察者本人
@@ -174,6 +179,8 @@ var _profile_cache: Dictionary = {} # move_id -> profile id
 var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}（施加时由 profile 记录；快照恢复时缺失则按状态推断）
 var _status_rows: Array = []        # 最近一帧绘制的状态行（测试用）：[{unit_id, items: [{id, category, stacks, seconds, rect}]}]
 var _vfx_log: Array = []            # 最近触发的 profile 阶段（测试用）：[{profile, phase, count}]
+var _identity = null                # v7 个性表现（identity_fx.gd）：identity_proc / 区域 / 击退 / 瞬移
+var _counter_pips: Array = []       # 最近一帧画出的个性计数标记：[{unit_id, pips: [{id, n, shown}]}]
 
 
 func _init() -> void:
@@ -199,6 +206,8 @@ func _on_locale_changed(_code: String) -> void:
 
 
 func _ensure_nodes() -> void:
+	if _identity == null:
+		_identity = IdentityFx.new(self, TYPE_COLORS)
 	if _world != null:
 		return
 	_world = Node2D.new()
@@ -255,6 +264,8 @@ func setup(p_sim, p_sprites) -> void:
 	_profile_cache.clear()
 	_aura_rec.clear()
 	_vfx_log.clear()
+	_identity.clear()
+	_counter_pips = []
 	_rel_cache.clear()
 	_flip = TeamView.viewer_flipped(sim, viewer_side)
 	_setup_terrain()
@@ -496,6 +507,30 @@ func get_status_rows() -> Array:
 	return _status_rows
 
 
+# v7：最近处理的 identity_proc：[{rule_id, unit_id, family, vfx, profile, effects, prims}]（测试用）
+func get_identity_log() -> Array:
+	return _identity.proc_log
+
+
+# v7：最近一帧画出的区域：[{id, center, radius, hostile, color, alpha, decor, time_frac}]
+func get_zone_draws() -> Array:
+	return _identity.zone_draws
+
+
+# v7：当前（未淡出）的区域 id
+func get_zone_ids() -> Array:
+	return _identity.active_zone_ids()
+
+
+# v7：最近一帧画出的个性计数标记：[{unit_id, pips: [{id, n, shown}]}]
+func get_counter_pips() -> Array:
+	return _counter_pips
+
+
+func get_identity_fx():
+	return _identity
+
+
 # 当前飘字：[{text, size, color}]（测试用：暴击飘字更大）
 func get_floating_text_entries() -> Array:
 	var out: Array = []
@@ -663,6 +698,17 @@ func handle_event(ev: Dictionary) -> void:
 			_on_signature_resolved(ev)
 		"signature_cancelled":
 			_on_signature_cancelled(ev)
+		# v7 个性（docs/v7_unite_contract.md 3.2）：ai_decision 只用于日志 / 调试，画面不表现
+		"identity_proc":
+			_identity.on_identity_proc(ev)
+		"zone_spawned":
+			_identity.on_zone_spawned(ev)
+		"zone_expired":
+			_identity.on_zone_expired(ev)
+		"knockback":
+			_identity.on_knockback(ev)
+		"blink":
+			_identity.on_blink(ev)
 		_:
 			pass
 
@@ -875,7 +921,12 @@ static func _ug(u, key: String, fallback):
 
 func _move(move_id: String) -> Dictionary:
 	var m = _moves.get(move_id)
-	return m if m is Dictionary else {}
+	if m is Dictionary:
+		return m
+	# v7 派生招式（<id>@<form>）在配置中缺失时按基础招式
+	var base := VfxLibrary.base_move_id(move_id)
+	var b = _moves.get(base) if base != move_id else null
+	return b if b is Dictionary else {}
 
 
 func _move_color(move_id: String) -> Color:
@@ -979,6 +1030,7 @@ func _process(delta: float) -> void:
 	_sync_units(delta)
 	_sync_telegraphs(delta)
 	_sync_barrels(delta)
+	_identity.sync(delta, sim)
 	_track_projectiles(delta)
 	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if _crowded() else 1.0)
 	_fx.density = dens
@@ -1941,6 +1993,8 @@ func _draw_units() -> void:
 	for id in _barrels:
 		if str((_barrels[id] as Dictionary)["state"]) == "warning":
 			_draw_barrel_warning(ci, _barrels[id])
+	# 1c. v7 个性区域（快照 zones）：危险区更醒目，低特效模式只省略装饰
+	_identity.draw_zones(ci, _time)
 	# 2. 地面层：前摇范围 / 瞄准线、目标标记、施法光环
 	for uid in _views:
 		var v = _views[uid]
@@ -1993,9 +2047,12 @@ func _draw_units() -> void:
 		_draw_status_fx(ci, v)
 	# 9. 投射物
 	_draw_projectiles(ci)
-	# 10. HP 条、职业 / 伙伴徽章、阶段星标、状态图标
+	# 10. HP 条、定位 / 伙伴徽章、阶段星标、个性计数标记
+	_counter_pips = []
 	for v in _order:
 		v.draw_hp_bar(ci, _side_color(v.side), _partner_color(v.side))
+		if not v.last_pips.is_empty():
+			_counter_pips.append({"unit_id": str(v.unit_id), "pips": v.last_pips})
 
 
 # 预警配色：本人青 / 队友紫 / 敌队红黄（敌我一眼可分）

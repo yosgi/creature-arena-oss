@@ -9,10 +9,13 @@ extends RefCounted
 # 速度增益记录最近位置供残影。状态图标行（含层数与剩余秒数）由 arena_view 在 Overlay 屏幕层绘制，保证手机字号。
 # position / dir 均为"显示坐标"：flip（viewer_side == opponent）时世界坐标绕战场中心旋转 180°，
 # 朝向向量取反后再取八方向索引。remote 模式下 position 对 sim 位置做指数逼近（快照之间平滑）。
+# v7：血条左侧为五定位徽章（role_badge.gd，旧职业 id 仍按旧样式）；血条下方为个性计数层数标记（identity_state.counters，
+# 每个计数最多 5 个）；被击退时精灵短暂压扁回弹（on_knockback）。
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const RoleBadge := preload("res://scripts/view/role_badge.gd")
 
 const SPRITE_SCALE := 2.5        # 源像素 → 世界单位（略大于地形的 2×，保证手机上角色可读）
 const HURT_TIME := 0.32
@@ -56,12 +59,10 @@ const CATEGORY_COLORS := {
 	"heal": Color("6cd36c"), "burn": Color("ff8a3d"), "poison": Color("be67df"), "mark": Color("ff3b5c"), "taunt": Color("ffd23f"),
 	"other": Color("c4ced5"),
 }
-const ROLE_COLORS := {
-	"ranged": Color("ffe14d"),
-	"melee": Color("ff8a3d"),
-	"tank": Color("4fa3ff"),
-	"support": Color("6cd36c"),
-}
+const ROLE_COLORS := RoleBadge.LEGACY_COLORS   # 旧职业配色（兼容旧调用；五定位配色见 RoleBadge.COLORS）
+const ROLE_BADGE_R := 8.5       # 血条左侧定位徽章半径（世界单位；手机竖屏下约 6 物理像素，外形仍可辨）
+const COUNTER_PIPS_MAX := 5      # 个性计数（identity_state.counters）最多显示的层数标记
+const SQUASH_TIME := 0.22        # 被击退时的压扁回弹时长
 
 var unit_id := ""
 var side := ""
@@ -125,6 +126,13 @@ var trail: Array = []            # 速度残影：[{pos, tex, rect, t}]（最新
 var _trail_acc := 0.0
 var control := ""                # 当前控制类别：paralysis / sleep / stun / ""
 var protected := false
+# v7 个性（docs/v7_unite_contract.md 第 2 节；快照缺字段时取缺省）
+var stance := ""
+var counters: Array = []         # [{id, n}]（identity_state.counters 中 n > 0 的计数，按 id 排序）
+var counter_flash := 0.0         # 计数变化 / counter_add 时的标记闪光
+var squash_t := 0.0              # 被击退：横向拉伸、纵向压扁后回弹
+var _squash_dir := Vector2.RIGHT
+var last_pips: Array = []        # 最近一次 draw_hp_bar 画出的计数标记（测试用）
 
 
 static func _g(u, key: String, fallback):
@@ -228,6 +236,8 @@ func update(delta: float, u) -> void:
 	_read_v5(u, delta, false)
 	evo_flash = maxf(0.0, evo_flash - delta)
 	evo_aura = maxf(0.0, evo_aura - delta)
+	counter_flash = maxf(0.0, counter_flash - delta)
+	squash_t = maxf(0.0, squash_t - delta)
 	var s: String = str(u.state)
 	if s != state:
 		_on_state_changed(state, s)
@@ -285,6 +295,8 @@ func _read_v3(u, delta: float) -> void:
 	var srcs = _g(u, "status_sources", {})
 	status_sources = srcs if srcs is Dictionary else {}
 	signature_cooldown = float(_g(u, "signature_cooldown", 0.0))
+	stance = str(_g(u, "stance", ""))
+	_read_counters(_g(u, "identity_state", {}))
 	var srt: float = float(_g(u, "signature_ready_time", 0.0))
 	if signature_charge < 0.999:
 		sig_ready_t = 0.0
@@ -295,6 +307,41 @@ func _read_v3(u, delta: float) -> void:
 	elif srt > 0.0:
 		# 两次快照之间本地推进；sim 侧尚未开始计时（srt == 0：入场中 / 未满级）时不推进
 		sig_ready_t += delta
+
+
+# identity_state.counters：{id: {n, t}}（也兼容 {id: n}）；只保留 n > 0 的计数。层数增加时短暂闪光。
+func _read_counters(state: Variant) -> void:
+	var out: Array = []
+	if state is Dictionary:
+		var raw: Variant = (state as Dictionary).get("counters", {})
+		if raw is Dictionary:
+			var ids: Array = (raw as Dictionary).keys()
+			ids.sort()
+			for cid in ids:
+				var v: Variant = (raw as Dictionary)[cid]
+				var n := 0
+				if v is Dictionary:
+					n = int((v as Dictionary).get("n", 0))
+				elif v is int or v is float:
+					n = int(v)
+				if n > 0:
+					out.append({"id": str(cid), "n": n})
+	if _counter_total(out) > _counter_total(counters):
+		counter_flash = 0.35
+	counters = out
+
+
+static func _counter_total(list: Array) -> int:
+	var n := 0
+	for e in list:
+		n += int((e as Dictionary)["n"])
+	return n
+
+
+func on_knockback(dir_disp: Vector2) -> void:
+	squash_t = SQUASH_TIME
+	if dir_disp.length_squared() > 0.0001:
+		_squash_dir = dir_disp.normalized()
 
 
 # v5：体型、半径、控制 / 保护、速度残影采样
@@ -537,6 +584,14 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 		return
 	var r := sprite_rect(tex, current_scale())
 	r.position += shake_offset(now)
+	if squash_t > 0.0:
+		# 被击退：沿推开方向横向拉伸、纵向压扁（脚底不动），随后回弹
+		var k := squash_t / SQUASH_TIME
+		var sx := 1.0 + 0.22 * k * absf(_squash_dir.x) + 0.08 * k
+		var sy := 1.0 - 0.18 * k
+		var foot := Vector2(r.get_center().x, r.end.y)
+		r = Rect2(foot.x - r.size.x * sx * 0.5, foot.y - r.size.y * sy, r.size.x * sx, r.size.y * sy)
+		r.position += _squash_dir * 3.0 * k
 	var mod := Color(1, 1, 1, a)
 	match control:
 		"paralysis":
@@ -556,6 +611,7 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 
 func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2")) -> void:
 	if faint_time >= 0.0 or enter_timer > ENTER_TIME * 0.6:
+		last_pips = []
 		return
 	var a := current_alpha()
 	var top := position.y - head_height()
@@ -566,11 +622,46 @@ func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 	# 阵营色小标记（伙伴为伙伴色）
 	ci.draw_rect(Rect2(bar.position + Vector2(-2.0, -5.0), Vector2(10.0, 3.0)), Color(partner_color if is_partner else side_color, a))
 	if role != "":
-		draw_role_badge(ci, Vector2(bar.position.x - 10.0, top + HP_BAR_H * 0.5), role, 7.0, a)
+		draw_role_badge(ci, Vector2(bar.position.x - 12.0, top + HP_BAR_H * 0.5), role, ROLE_BADGE_R, a)
 	if is_partner:
 		_draw_partner_badge(ci, Vector2(bar.end.x + 11.0, top + HP_BAR_H * 0.5), partner_color, a)
 	if max_stage > 1:
 		draw_stage_stars(ci, Vector2(position.x, top - 10.0), evolution_stage, max_stage, 6.5, a)
+	last_pips = draw_counter_pips(ci, Vector2(position.x, bar.end.y + 6.5), a)
+
+
+# 个性计数层数标记（血条下方）：每个计数一行实心小菱形，最多 COUNTER_PIPS_MAX 个；超出上限时最后一格加白边。
+# 返回实际画出的 [{id, n, shown}]（测试用）。
+func draw_counter_pips(ci: CanvasItem, center: Vector2, a: float) -> Array:
+	var drawn: Array = []
+	if counters.is_empty():
+		return drawn
+	var r := 2.6
+	var step := 7.0
+	var y := center.y
+	var flash := counter_flash / 0.35 if counter_flash > 0.0 else 0.0
+	for e in counters.slice(0, 2):
+		var n: int = int((e as Dictionary)["n"])
+		var shown: int = mini(n, COUNTER_PIPS_MAX)
+		var col := counter_color(str((e as Dictionary)["id"]))
+		var x0 := center.x - step * float(shown - 1) * 0.5
+		var plate := Rect2(x0 - r - 2.5, y - r - 2.0, step * float(shown - 1) + r * 2.0 + 5.0, r * 2.0 + 4.0)
+		ci.draw_rect(plate, Color(0.04, 0.07, 0.09, 0.8 * a))
+		for i in shown:
+			var c := Vector2(x0 + step * float(i), y)
+			var rr := r * (1.0 + 0.35 * flash)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -rr * 1.2), c + Vector2(rr, 0), c + Vector2(0, rr * 1.2), c + Vector2(-rr, 0)]), Color(col.lerp(Color.WHITE, 0.5 * flash), a))
+			if i == shown - 1 and n > COUNTER_PIPS_MAX:
+				ci.draw_arc(c, rr + 1.6, 0.0, TAU, 10, Color(1, 1, 1, a), 1.0, true)
+		drawn.append({"id": str((e as Dictionary)["id"]), "n": n, "shown": shown})
+		y += r * 2.0 + 5.0
+	return drawn
+
+
+# 计数标记颜色：按计数 id 稳定取色（同一计数在所有单位上颜色一致）
+static func counter_color(counter_id: String) -> Color:
+	const PALETTE: Array[Color] = [Color("ffd23f"), Color("7fe7ff"), Color("ff7ab8"), Color("9dff7a"), Color("c9a2ff")]
+	return PALETTE[absi(counter_id.hash()) % PALETTE.size()]
 
 
 # 伙伴徽章：伙伴色菱形 + 双点（"成对"），外圈为助战剩余时间环
@@ -643,26 +734,9 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 			ci.draw_circle(c, r * 0.3, w)
 
 
-# 职业徽章：远程 = 箭、近战 = 爪痕、肉盾 = 盾、辅助 = 十字
+# 定位徽章：五种 UNITE 定位（外形 + 颜色）与旧职业的回退样式见 role_badge.gd
 static func draw_role_badge(ci: CanvasItem, c: Vector2, p_role: String, r: float, a: float) -> void:
-	var col: Color = ROLE_COLORS.get(p_role, Color("c4ced5"))
-	ci.draw_circle(c, r + 1.5, Color(0.04, 0.07, 0.09, 0.85 * a))
-	ci.draw_arc(c, r, 0.0, TAU, 20, Color(col, a), 1.6, true)
-	var lw := maxf(1.2, r * 0.26)
-	var cc := Color(col, a)
-	match p_role:
-		"ranged":
-			ci.draw_line(c + Vector2(-r * 0.55, r * 0.55), c + Vector2(r * 0.5, -r * 0.5), cc, lw)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.65, -r * 0.65), c + Vector2(r * 0.05, -r * 0.5), c + Vector2(r * 0.5, -r * 0.05)]), cc)
-		"melee":
-			for k in 3:
-				var dx := (float(k) - 1.0) * r * 0.38
-				ci.draw_line(c + Vector2(dx - r * 0.25, -r * 0.55), c + Vector2(dx + r * 0.25, r * 0.55), cc, lw)
-		"tank":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.55), c + Vector2(r * 0.5, -r * 0.55), c + Vector2(r * 0.5, 0.0), c + Vector2(0, r * 0.65), c + Vector2(-r * 0.5, 0.0)]), cc)
-		"support":
-			ci.draw_line(c + Vector2(-r * 0.55, 0), c + Vector2(r * 0.55, 0), cc, lw * 1.3)
-			ci.draw_line(c + Vector2(0, -r * 0.55), c + Vector2(0, r * 0.55), cc, lw * 1.3)
+	RoleBadge.draw(ci, c, p_role, r, a)
 
 
 # 阶段星标：已达阶段实心金星，未达阶段空心暗星
