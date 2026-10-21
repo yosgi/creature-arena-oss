@@ -9,6 +9,8 @@ from pathlib import Path
 
 source = Path(sys.argv[1]).resolve()
 out = Path(sys.argv[2]).resolve()
+canvas_width = 540
+canvas_height = 960
 if not (source / "index.html").is_file():
     raise SystemExit(f"No Godot Web export at {source}")
 if out == source or source in out.parents:
@@ -79,7 +81,25 @@ loader_name = "cloudflare-loader." + hashlib.sha256(loader.encode()).hexdigest()
 html = (out / "index.html").read_text()
 if "<head>" not in html:
     raise SystemExit("Godot HTML head not found")
-html = html.replace("<head>", '<head>\n<base href="/">', 1)
+canvas_tag = '<canvas id="canvas">'
+if canvas_tag not in html:
+    raise SystemExit("Godot canvas tag not found")
+html = html.replace(canvas_tag, f'<canvas id="canvas" width="{canvas_width}" height="{canvas_height}">', 1)
+html = html.replace("<head>", '''<head>
+<base href="/">
+<style>
+/* Keep the WebGL back buffer at the project's portrait resolution. Godot's
+   adaptive canvas otherwise allocates a full landscape browser-sized buffer
+   even though the game occupies only a narrow strip in the middle. */
+#canvas {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: min(100vw, calc(100vh * 9 / 16)) !important;
+  height: min(100vh, calc(100vw * 16 / 9)) !important;
+  transform: translate(-50%, -50%);
+}
+</style>''', 1)
 needle = '<script src="index.js"></script>'
 if needle not in html:
     raise SystemExit("Godot loader script tag not found")
