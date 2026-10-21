@@ -1,12 +1,10 @@
 extends Control
 
-# 单人中心（接口约定 v6 第 6 节）：随机 AI 挑战三档难度、孵蛋进度、孵蛋 / 编队 / 图鉴 / 立即练习、存档导出 / 导入、返回主菜单。
+# 单人中心：难度选择 + 挑战、孵蛋进度、编队、图鉴。孵蛋和存档管理从主菜单进入。
 # 子页面（对手预览 pve_preview_screen.gd / 孵蛋 egg_screens.gd / 图鉴 / 编队）在本屏内切换。
 #
-# 主页布局（竖屏 720×1280 逻辑像素，360 CSS px 宽一屏内可见三档按钮）：
-#   标题 · 概况 · 存档提示 → 孵蛋进度 x/3（三个场次格：已计场次显示其难度）+"难度越高，稀有蛋机会越高"+ 可展开的概率详情
-#   （progress.next_egg_odds）→ 简单 / 普通 / 困难 三个大按钮（推荐强度、品质 +0/+1/+2；有 active_run 的那档显示"继续上一场"）
-#   →"放弃这一场"（仅有 active_run 时）→ 可滚动区（touch_list：孵蛋、编队、图鉴、立即练习、导出 / 导入）→ 返回主菜单。
+# 主页布局：概况与孵蛋进度 → 难度下拉框 + 开始挑战 → 编队 / 图鉴 → 返回主菜单。
+# 未完成对局默认选中其难度，可继续或选择另一难度并确认切换。
 #
 # 对外信号：
 #   battle_ready(begin_result)：玩家在对手预览页点"开战"。begin_result 为 progress.begin_pve 的返回值（ok 为 true），
@@ -42,7 +40,6 @@ const NEWLINE := "\n"
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const DIFFICULTY_COLORS := PvePreviewScreen.DIFFICULTY_COLORS
 const ODDS_TIERS: Array[String] = ["common", "uncommon", "rare"]
-const DIFF_BUTTON_HEIGHT := 112.0
 
 var progress = null
 var bridge = null
@@ -67,16 +64,18 @@ var odds_rows: Dictionary = {}     # difficulty -> Label
 var odds_note: Label
 var odds_open := false
 # 难度
-var diff_buttons: Dictionary = {}  # difficulty -> {button, title, hint}
+var diff_selector: OptionButton
+var challenge_button: Button
+var diff_hint: Label
+var selected_difficulty := "normal"
+var _difficulty_initialized := false
 var abandon_button: Button
 # 可滚动区
 var scroll: ScrollContainer
 var touch = null
 var entries: Dictionary = {}       # name -> {button, title, hint}
-var export_button: Button
-var import_button: Button
 var back_button: Button
-var _tick := 0.0
+var eggs_from_menu := false
 
 
 func setup(p_progress, p_bridge = null, p_icons = null) -> void:
@@ -220,29 +219,34 @@ func _build_egg_progress(col: VBoxContainer) -> void:
 
 
 func _build_difficulties(col: VBoxContainer) -> void:
-	var box := UiStyle.make_vbox(10)
-	box.name = "Difficulties"
-	col.add_child(box)
+	var row := UiStyle.make_hbox(12)
+	row.name = "DifficultyAndChallenge"
+	col.add_child(row)
+	diff_selector = OptionButton.new()
+	diff_selector.name = "Difficulty"
+	diff_selector.custom_minimum_size = Vector2(236, 92)
+	diff_selector.add_theme_font_override("font", Loc.font())
+	diff_selector.add_theme_font_size_override("font_size", 30)
+	diff_selector.add_theme_color_override("font_color", UiStyle.WHITE)
+	diff_selector.add_theme_stylebox_override("normal", UiStyle._box(UiStyle.BUTTON_BG, UiStyle.PANEL_EDGE, UiStyle.LINK_ACCENT, 3))
+	diff_selector.add_theme_stylebox_override("hover", UiStyle._box(UiStyle.BUTTON_BG.lightened(0.06), UiStyle.PANEL_EDGE, UiStyle.LINK_ACCENT, 3))
+	diff_selector.add_theme_stylebox_override("pressed", UiStyle._box(UiStyle.BUTTON_PRESSED, UiStyle.PANEL_EDGE, UiStyle.LINK_ACCENT, 3))
+	diff_selector.get_popup().add_theme_font_override("font", Loc.font())
+	diff_selector.get_popup().add_theme_font_size_override("font_size", 30)
+	diff_selector.get_popup().add_theme_constant_override("v_separation", 44)
 	for d in DIFFICULTIES:
-		var accent: Color = DIFFICULTY_COLORS[d]
-		var b := UiStyle.make_button("", accent, 34, DIFF_BUTTON_HEIGHT)
-		b.name = "Diff_" + d
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var center := CenterContainer.new()
-		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(center)
-		var v := UiStyle.make_vbox(4)
-		center.add_child(v)
-		var t := UiStyle.make_label("", 36, UiStyle.WHITE)
-		t.autowrap_mode = TextServer.AUTOWRAP_OFF
-		v.add_child(t)
-		var h := UiStyle.make_label("", 22, accent)
-		h.custom_minimum_size = Vector2(UiStyle.CONTENT_WIDTH - 60.0, 0)
-		v.add_child(h)
-		b.pressed.connect(choose_difficulty.bind(d))
-		box.add_child(b)
-		diff_buttons[d] = {"button": b, "title": t, "hint": h}
+		diff_selector.add_item(difficulty_name(d))
+	diff_selector.item_selected.connect(func(index: int) -> void:
+		selected_difficulty = DIFFICULTIES[index]
+		_refresh_difficulties())
+	row.add_child(diff_selector)
+	challenge_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 32, 92)
+	challenge_button.name = "StartChallenge"
+	challenge_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	challenge_button.pressed.connect(func() -> void: choose_difficulty(selected_difficulty))
+	row.add_child(challenge_button)
+	diff_hint = UiStyle.make_label("", 22, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	col.add_child(diff_hint)
 
 
 # 其余入口放在可滚动区（touch_list：从按钮上起滑只滚动，轻点才触发）
@@ -257,39 +261,13 @@ func _build_scroll(col: VBoxContainer) -> void:
 	var list := UiStyle.make_vbox(10)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	_entry(list, "Eggs", UiStyle.GOLD, show_eggs, 108.0)
-	var row1 := UiStyle.make_hbox(12)
-	list.add_child(row1)
-	_entry(row1, "Team", UiStyle.GREEN, show_team, 108.0, true)
-	_entry(row1, "Pokedex", UiStyle.LINK_ACCENT, show_pokedex, 108.0, true)
-	_entry(list, "Practice", UiStyle.RIVAL_ACCENT, func() -> void: start_practice.emit(progress.get_team()), 96.0)
-	var row := UiStyle.make_hbox(12)
-	list.add_child(row)
-	export_button = UiStyle.make_button("", UiStyle.DIM, 26, 80)
-	export_button.name = "Export"
-	export_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	export_button.pressed.connect(open_export)
-	row.add_child(export_button)
-	touch.add_item(export_button)
-	TouchList.enable_keyboard_focus(export_button)
-	import_button = UiStyle.make_button("", UiStyle.DIM, 26, 80)
-	import_button.name = "Import"
-	import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	import_button.pressed.connect(open_import)
-	row.add_child(import_button)
-	touch.add_item(import_button)
-	TouchList.enable_keyboard_focus(import_button)
+	_entry(list, "Team", UiStyle.GREEN, show_team, 112.0)
+	_entry(list, "Pokedex", UiStyle.LINK_ACCENT, show_pokedex, 112.0)
 
 
 func _process(delta: float) -> void:
 	if icons != null and icons.pending() > 0:
 		icons.pump()
-	# 孵化倒计时：主页可见时每秒刷新孵蛋入口文字
-	_tick += delta
-	if _tick >= 1.0:
-		_tick = 0.0
-		if page == null and title_label != null:
-			_refresh_egg_entry()
 	# 单写者锁：另一页关闭后本页自动接手（服务会重新加载存档并发 changed → refresh）
 	if progress != null and progress.has_method("poll"):
 		progress.poll(delta)
@@ -377,14 +355,6 @@ func refresh() -> void:
 	_refresh_difficulties()
 	_set_entry("Pokedex", Loc.t("progress.hub.dex"), Loc.t("progress.hub.dex_hint", {"unlocked": int(counts["unlocked"]), "seen": int(counts["seen"]), "total": content.forms.size()}))
 	_set_entry("Team", Loc.t("progress.hub.team"), Loc.t("progress.hub.team_hint", {"names": content.family_list_text(progress.get_team())}))
-	_set_entry("Practice", Loc.t("progress.hub.practice"), Loc.t("progress.hub.practice_hint"))
-	_refresh_egg_entry()
-	export_button.text = Loc.t("progress.hub.export")
-	# 存档来自更新版本（只读）时内存里只是占位新档，不允许导出
-	export_button.disabled = not progress.can_export()
-	import_button.text = Loc.t("progress.hub.import")
-	# 非写者（单人进度正在另一个页面使用）：AI 挑战与导入禁用，立即练习与导出可用
-	import_button.disabled = not progress.can_import()
 	back_button.text = Loc.t("progress.hub.back")
 	retry_button.text = Loc.t("progress.save.retry")
 	dismiss_button.text = Loc.t("progress.dialog.dismiss")
@@ -456,17 +426,21 @@ func _refresh_difficulties() -> void:
 	var can_play: bool = progress.can_play_pve()
 	var run := _active_run()
 	var run_diff: String = str(run.get("difficulty", ""))
-	for d in DIFFICULTIES:
-		var e: Dictionary = diff_buttons[d]
-		(e["title"] as Label).text = difficulty_name(d)
-		var hint: Label = e["hint"]
-		if not can_play:
-			hint.text = Loc.t("progress.hub.pve_readonly")
-		elif d == run_diff:
-			hint.text = Loc.t("progress.hub.diff_resume", {"npc": encounter_npc(run.get("encounter", {}))})
-		else:
-			hint.text = Loc.t("progress.hub.diff_hint", {"power": difficulty_power(d), "quality": _quality(d)})
-		(e["button"] as Button).disabled = not can_play
+	if not _difficulty_initialized:
+		selected_difficulty = run_diff if DIFFICULTIES.has(run_diff) else "normal"
+		_difficulty_initialized = true
+	for i in DIFFICULTIES.size():
+		diff_selector.set_item_text(i, difficulty_name(DIFFICULTIES[i]))
+	diff_selector.select(DIFFICULTIES.find(selected_difficulty))
+	diff_selector.disabled = not can_play
+	challenge_button.disabled = not can_play
+	challenge_button.text = Loc.t("progress.hub.challenge_resume" if selected_difficulty == run_diff else "progress.hub.challenge_start")
+	if not can_play:
+		diff_hint.text = Loc.t("progress.hub.pve_readonly")
+	elif selected_difficulty == run_diff:
+		diff_hint.text = Loc.t("progress.hub.diff_resume", {"npc": encounter_npc(run.get("encounter", {}))})
+	else:
+		diff_hint.text = Loc.t("progress.hub.diff_hint", {"power": difficulty_power(selected_difficulty), "quality": _quality(selected_difficulty)})
 	abandon_button.visible = can_play and run_diff != ""
 	abandon_button.text = Loc.t("progress.hub.abandon", {"difficulty": difficulty_name(run_diff)}) if run_diff != "" else ""
 
@@ -475,23 +449,6 @@ func _set_entry(id: String, title: String, hint: String) -> void:
 	var e: Dictionary = entries[id]
 	(e["title"] as Label).text = title
 	(e["hint"] as Label).text = hint
-
-
-# 孵蛋入口：印记 x/3 · 孵化中剩余 / 可孵化 / 背包；没有蛋时提示选上方难度
-func _refresh_egg_entry() -> void:
-	var sum: Dictionary = progress.egg_summary()
-	var parts: Array[String] = [Loc.t("progress.hub.eggs_marks", {"marks": int(sum["marks"])})]
-	var inc: Dictionary = sum["incubating"]
-	if int(sum["ready"]) > 0:
-		parts.append(Loc.t("progress.hub.eggs_ready", {"count": int(sum["ready"])}))
-	elif not inc.is_empty():
-		parts.append(Loc.t("progress.hub.eggs_incubating", {"time": EggUi.duration_text(int(inc["remaining_sec"]))}))
-	if int(sum["queued"]) > 0:
-		parts.append(Loc.t("progress.hub.eggs_bag", {"count": int(sum["queued"])}))
-	if inc.is_empty() and int(sum["queued"]) == 0:
-		parts.append(Loc.t("progress.hub.eggs_none"))
-		parts.append(Loc.t("progress.hub.eggs_pick"))
-	_set_entry("Eggs", Loc.t("progress.hub.eggs"), Loc.t("progress.hub.sep").join(parts))
 
 
 # 存档提示：保存失败（可重试）优先，其次损坏回退 / 合并 / 存储不可用等
@@ -643,7 +600,11 @@ func _close_page() -> void:
 func show_eggs() -> void:
 	var s: Control = EggScreens.new()
 	s.setup(progress, icons)
-	s.back_requested.connect(_close_page)
+	s.back_requested.connect(func() -> void:
+		if eggs_from_menu:
+			back_requested.emit()
+		else:
+			_close_page())
 	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
 	s.team_requested.connect(show_team)
 	s.dex_requested.connect(func(form_id: String) -> void:
