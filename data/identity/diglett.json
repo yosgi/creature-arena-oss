@@ -7,11 +7,29 @@
       "stage": 1,
       "role_source": "project",
       "stance": "flanker",
-      "identity_key": "",
+      "identity_key": "burrow_ambush",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.85,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.7,
+        "flank_bias": 0.9,
+        "commit_seconds": 2.0,
+        "wait_patience": 3.0,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_scratch",
+        "canon_mud_slap"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_dig",
+      "vfx": "identity_diglett",
+      "sfx": "identity_diglett",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +37,368 @@
       "stage": 2,
       "role_source": "project",
       "stance": "flanker",
-      "identity_key": "",
+      "identity_key": "triple_upheaval",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.8,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 1.1,
+        "defense": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.75,
+        "flank_bias": 0.9,
+        "commit_seconds": 2.2,
+        "wait_patience": 2.6,
+        "retreat_hp_ratio": 0.32
+      },
+      "moves": [
+        "canon_night_slash",
+        "canon_mud_slap"
+      ],
+      "signature": "canon_earthquake",
+      "partner_skill": "canon_sand_tomb",
+      "vfx": "identity_dugtrio",
+      "sfx": "identity_diglett",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "burrow_ambush": {
+      "counters": {
+        "surfaced": {
+          "max": 1,
+          "decay_seconds": 1.4,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "burrow",
+          "trigger": {
+            "on": "moved",
+            "distance": 340
+          },
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "burrow",
+              "duration": 0.7
+            },
+            {
+              "do": "blink",
+              "to": "flank",
+              "distance": 64
+            },
+            {
+              "do": "counter_set",
+              "id": "surfaced",
+              "n": 1
+            }
+          ],
+          "decision": "burrow_emerge",
+          "vfx": "identity_diglett",
+          "sfx": "identity_diglett"
+        },
+        {
+          "id": "erupt",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_scratch"
+            ],
+            "require": {
+              "counter": {
+                "id": "surfaced",
+                "min": 1
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "surfaced"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 11,
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "erupt",
+          "vfx": "identity_diglett",
+          "sfx": "identity_diglett"
+        }
+      ]
+    },
+    "triple_upheaval": {
+      "counters": {
+        "surfaced": {
+          "max": 1,
+          "decay_seconds": 1.4,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "burrow",
+          "trigger": {
+            "on": "moved",
+            "distance": 360
+          },
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "burrow",
+              "duration": 0.6
+            },
+            {
+              "do": "blink",
+              "to": "flank",
+              "distance": 70
+            },
+            {
+              "do": "counter_set",
+              "id": "surfaced",
+              "n": 1
+            }
+          ],
+          "decision": "burrow_emerge",
+          "vfx": "identity_dugtrio",
+          "sfx": "identity_diglett"
+        },
+        {
+          "id": "tri_erupt",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_night_slash"
+            ],
+            "require": {
+              "counter": {
+                "id": "surfaced",
+                "min": 1
+              }
+            }
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "surfaced"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 14,
+              "to": "target"
+            },
+            {
+              "do": "chain",
+              "count": 2,
+              "radius": 120,
+              "power": 6,
+              "falloff": 0.8
+            },
+            {
+              "do": "cooldown",
+              "moves": "basic",
+              "reduce": 1.0
+            }
+          ],
+          "decision": "erupt",
+          "vfx": "identity_dugtrio",
+          "sfx": "identity_diglett"
+        },
+        {
+          "id": "resurface",
+          "trigger": {
+            "on": "kill"
+          },
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "burrow",
+              "duration": 0.6
+            },
+            {
+              "do": "blink",
+              "to": "flank",
+              "distance": 70
+            },
+            {
+              "do": "counter_set",
+              "id": "surfaced",
+              "n": 1
+            }
+          ],
+          "decision": "retarget",
+          "vfx": "identity_dugtrio",
+          "sfx": "identity_diglett"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_diglett": {
+      "type": "ground",
+      "note": "地鼠个性：钻地时的土堆（dirt debris）与突起点地裂预警，突起命中时向上飞溅",
+      "cast": [
+        {
+          "p": "debris",
+          "at": "caster_feet",
+          "n": 8,
+          "style": "dirt",
+          "color": "#c79a63",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "dust",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 4,
+          "len": 30,
+          "color": "#c79a63",
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "rock",
+          "color": "#e0c08f"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "debris",
+            "at": "caster_feet",
+            "n": 8,
+            "style": "dirt",
+            "color": "#c79a63",
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 4,
+            "len": 30,
+            "color": "#c79a63",
+            "life": 0.5,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_dugtrio": {
+      "type": "ground",
+      "note": "三地鼠个性：三处并排的地裂与连锁土柱（cracks ×3 + 土块飞向附近目标）",
+      "cast": [
+        {
+          "p": "debris",
+          "at": "caster_feet",
+          "n": 12,
+          "style": "dirt",
+          "color": "#c79a63",
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 22,
+          "color": "#c79a63"
+        }
+      ],
+      "travel": {
+        "shape": "clod",
+        "trail": "dust",
+        "size": 1.1
+      },
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 6,
+          "len": 40,
+          "color": "#c79a63",
+          "life": 0.55,
+          "key": true
+        },
+        {
+          "p": "pillar",
+          "at": "target",
+          "color": "#e0c08f",
+          "life": 0.35
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 10,
+          "style": "rock",
+          "color": "#c79a63"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "debris",
+            "at": "caster_feet",
+            "n": 12,
+            "style": "dirt",
+            "color": "#c79a63",
+            "life": 0.45,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 6,
+            "len": 40,
+            "color": "#c79a63",
+            "life": 0.55,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_diglett": {
+      "path": "res://assets/audio/identity/diglett.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

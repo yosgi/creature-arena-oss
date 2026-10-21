@@ -7,11 +7,41 @@
       "stage": 1,
       "role_source": "project",
       "stance": "flanker",
-      "identity_key": "",
+      "identity_key": "fury_combo",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.65,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 1.1,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.75,
+        "flank_bias": 0.8,
+        "commit_seconds": 3.2,
+        "wait_patience": 2.8,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_scratch",
+        "canon_pay_day"
+      ],
+      "signature": "canon_play_rough",
+      "partner_skill": "canon_u_turn",
+      "move_tuning": {
+        "canon_scratch": {
+          "power": 11,
+          "windup": 0.26,
+          "cooldown": 0.8,
+          "notes": "抓改为连段轻击：威力 14 → 11、前摇 0.34 → 0.26 秒、CD 1.06 → 0.8 秒，配合出手节拍 ×0.65；伤害靠第三下的“聚宝功”兑现，连段被打断就拿不到。"
+        }
+      },
+      "vfx": "identity_meowth",
+      "sfx": "identity_meowth",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +49,392 @@
       "stage": 2,
       "role_source": "project",
       "stance": "flanker",
-      "identity_key": "",
+      "identity_key": "feint_combo",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.62,
+      "move_speed_multiplier": 1.05,
+      "stat_mult": {
+        "attack": 1.2,
+        "defense": 1.3
+      },
+      "ai_profile": {
+        "aggression": 0.78,
+        "flank_bias": 0.85,
+        "commit_seconds": 3.4,
+        "wait_patience": 2.6,
+        "retreat_hp_ratio": 0.32
+      },
+      "moves": [
+        "canon_slash",
+        "canon_pay_day"
+      ],
+      "signature": "canon_power_gem",
+      "partner_skill": "canon_u_turn",
+      "move_tuning": {
+        "canon_slash": {
+          "power": 14,
+          "windup": 0.28,
+          "cooldown": 0.9,
+          "notes": "劈开改为连段轻击：威力 17 → 14、前摇 0.34 → 0.28 秒、CD 1.32 → 0.9 秒；第三下绕背佯攻（feint_strike）兑现爆发。"
+        }
+      },
+      "vfx": "identity_persian",
+      "sfx": "identity_meowth",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "fury_combo": {
+      "counters": {
+        "combo": {
+          "max": 4,
+          "decay_seconds": 3.0,
+          "decay_step": true,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "combo_tick",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_scratch"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "combo",
+              "n": 1
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "canon_scratch"
+              ],
+              "reduce": 0.3
+            }
+          ],
+          "decision": "combo",
+          "vfx": "identity_meowth",
+          "sfx": "identity_meowth"
+        },
+        {
+          "id": "payday_cashout",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_scratch"
+            ],
+            "require": {
+              "counter": {
+                "id": "combo",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "combo",
+              "per_stack_power": 5
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 60,
+              "duration": 0.25
+            }
+          ],
+          "decision": "payday_cashout",
+          "vfx": "identity_meowth",
+          "sfx": "identity_meowth"
+        },
+        {
+          "id": "combo_break",
+          "trigger": {
+            "on": "damaged",
+            "moves": [
+              "signature"
+            ],
+            "require": {
+              "counter": {
+                "id": "combo",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "combo",
+              "n": 0
+            }
+          ],
+          "decision": "combo_break",
+          "vfx": "identity_meowth",
+          "sfx": "identity_meowth"
+        }
+      ]
+    },
+    "feint_combo": {
+      "counters": {
+        "combo": {
+          "max": 4,
+          "decay_seconds": 3.0,
+          "decay_step": true,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "combo_tick",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_slash"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "combo",
+              "n": 1
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "canon_slash"
+              ],
+              "reduce": 0.3
+            }
+          ],
+          "decision": "combo",
+          "vfx": "identity_persian",
+          "sfx": "identity_meowth"
+        },
+        {
+          "id": "feint_strike",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_slash"
+            ],
+            "require": {
+              "counter": {
+                "id": "combo",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "combo",
+              "per_stack_power": 7
+            },
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 60
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.0,
+              "to": "target"
+            }
+          ],
+          "decision": "feint_strike",
+          "vfx": "identity_persian",
+          "sfx": "identity_meowth"
+        },
+        {
+          "id": "combo_break",
+          "trigger": {
+            "on": "damaged",
+            "moves": [
+              "signature"
+            ],
+            "require": {
+              "counter": {
+                "id": "combo",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "combo",
+              "n": 0
+            }
+          ],
+          "decision": "combo_break",
+          "vfx": "identity_persian",
+          "sfx": "identity_meowth"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_meowth": {
+      "type": "normal",
+      "note": "喵喵个性：连段时的短爪痕（slash ×3）+ 兑现时飞散的金币（gold sparks + starburst）",
+      "cast": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 18,
+          "w": 3,
+          "angle": 30,
+          "color": "#f4f7f5",
+          "life": 0.2,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparkle",
+        "size": 0.8
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 6,
+          "r": 18,
+          "color": "#ffd23f",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 10,
+          "reach": 30,
+          "color": "#ffd23f"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 18,
+            "w": 3,
+            "angle": 30,
+            "color": "#f4f7f5",
+            "life": 0.2,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 6,
+            "r": 18,
+            "color": "#ffd23f",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_persian": {
+      "type": "normal",
+      "note": "猫老大个性：绕背佯攻的残影 + 交叉爪痕，兑现时金色宝石光",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 26,
+          "w": 4,
+          "cross": true,
+          "color": "#f4f7f5",
+          "life": 0.25
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "sparkle",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 30,
+          "w": 5,
+          "cross": true,
+          "color": "#ffd23f",
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 22,
+          "color": "#ffd23f"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 30,
+            "w": 5,
+            "cross": true,
+            "color": "#ffd23f",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_meowth": {
+      "path": "res://assets/audio/identity/meowth.ogg",
+      "volume_db": -10.0,
+      "pitch_jitter": 0.06,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

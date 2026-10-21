@@ -7,11 +7,32 @@
       "stage": 1,
       "role_source": "project",
       "stance": "controller",
-      "identity_key": "",
+      "identity_key": "compound_eye",
+      "preferred_range": 170,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.3,
+        "kite_bias": 0.65
+      },
+      "moves": [
+        "canon_confusion",
+        "canon_poison_powder"
+      ],
+      "signature": "canon_psychic",
+      "partner_skill": "canon_struggle_bug",
+      "move_tuning": {
+        "canon_poison_powder": {
+          "windup": 0.8,
+          "notes": "毒粉前摇 0.6 → 0.8 秒：毛球的粉末施放更容易被贴身打断或走出射程（反制点）。"
+        }
+      },
+      "vfx": "identity_venonat",
+      "sfx": "identity_venonat",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +40,341 @@
       "stage": 2,
       "role_source": "project",
       "stance": "controller",
-      "identity_key": "",
+      "identity_key": "scale_dust",
+      "preferred_range": 175,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.32,
+        "kite_bias": 0.7,
+        "strafe_bias": 0.6
+      },
+      "moves": [
+        "canon_air_slash",
+        "canon_poison_powder"
+      ],
+      "signature": "canon_bug_buzz",
+      "partner_skill": "canon_struggle_bug",
+      "move_tuning": {
+        "canon_poison_powder": {
+          "windup": 0.8,
+          "notes": "毒粉前摇 0.6 → 0.8 秒，与毛球一致：多目标减益的代价是更长的施放空档。"
+        }
+      },
+      "vfx": "identity_venomoth",
+      "sfx": "identity_venonat",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "compound_eye": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "compound_eye",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_confusion"
+            ],
+            "require": {
+              "distance_min": 100
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "compound_eye",
+          "vfx": "identity_venonat",
+          "sfx": "identity_venonat"
+        },
+        {
+          "id": "powder_harass",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_min": 100,
+              "target_status": "poisoned"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "to": "target"
+            }
+          ],
+          "decision": "powder_harass",
+          "vfx": "identity_venonat",
+          "sfx": "identity_venonat"
+        }
+      ]
+    },
+    "scale_dust": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "compound_eye",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_air_slash"
+            ],
+            "require": {
+              "distance_min": 100
+            }
+          },
+          "icd": 4.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "compound_eye",
+          "vfx": "identity_venomoth",
+          "sfx": "identity_venonat"
+        },
+        {
+          "id": "scale_dust",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_air_slash"
+            ],
+            "require": {
+              "distance_min": 90
+            }
+          },
+          "icd": 5.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "zone",
+              "id": "scale_dust",
+              "at": "target",
+              "radius": 95,
+              "duration": 3.0,
+              "interval": 0.75,
+              "affects": "enemy",
+              "status": "exposed",
+              "status_duration": 1.0
+            },
+            {
+              "do": "chain",
+              "count": 2,
+              "radius": 140,
+              "power": 4,
+              "falloff": 0.8
+            }
+          ],
+          "decision": "scale_dust",
+          "vfx": "identity_venomoth",
+          "sfx": "identity_venonat"
+        },
+        {
+          "id": "toxic_scales",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "poisoned"
+            ]
+          },
+          "icd": 5.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 4.0,
+              "to": "target"
+            }
+          ],
+          "decision": "toxic_scales",
+          "vfx": "identity_venomoth",
+          "sfx": "identity_venonat"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_venonat": {
+      "type": "bug",
+      "note": "毛球个性：复眼锁定的粉色眼睛符号 + 远程命中的细光线",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 14,
+          "color": "#ff7dc7",
+          "life": 0.5,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparkle",
+        "size": 0.9,
+        "beam": [
+          {
+            "p": "bolt",
+            "from": "caster",
+            "at": "target",
+            "w": 2,
+            "branches": 0,
+            "color": "#ff7dc7",
+            "life": 0.2
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "eye",
+          "size": 12,
+          "color": "#ff7dc7",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "powder",
+          "color": "#be67df"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "eye",
+            "size": 14,
+            "color": "#ff7dc7",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "eye",
+            "size": 12,
+            "color": "#ff7dc7",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_venomoth": {
+      "type": "bug",
+      "note": "摩鲁蛾个性：鳞粉在目标处大范围飘散（宽环 + 粉末），并在附近敌人之间拉出鳞粉细线",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 30,
+          "spin": 1.4,
+          "shape": "star",
+          "color": "#ff7dc7",
+          "life": 0.5,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "crescent",
+        "trail": "wind",
+        "size": 1.1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 20,
+          "r1": 95,
+          "w": 4,
+          "squash": 0.45,
+          "color": "#ff7dc7",
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 14,
+          "style": "powder",
+          "color": "#ffe9a0"
+        },
+        {
+          "p": "bolt",
+          "from": "caster",
+          "at": "target",
+          "w": 2,
+          "branches": 1,
+          "color": "#ff7dc7",
+          "life": 0.25
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 4,
+            "r": 30,
+            "spin": 1.4,
+            "shape": "star",
+            "color": "#ff7dc7",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 20,
+            "r1": 95,
+            "w": 4,
+            "squash": 0.45,
+            "color": "#ff7dc7",
+            "life": 0.7,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_venonat": {
+      "path": "res://assets/audio/identity/venonat.ogg",
+      "volume_db": -11.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.2,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

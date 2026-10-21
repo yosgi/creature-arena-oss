@@ -8,11 +8,35 @@
       "role_source": "project",
       "source_note": "UNITE 只收录阿罗拉九尾；关都六尾线为项目定义",
       "stance": "mobile_poke",
-      "identity_key": "",
+      "identity_key": "ember_scatter",
+      "preferred_range": 150,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.45,
+        "kite_bias": 0.7,
+        "strafe_bias": 0.7,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_ember",
+        "canon_will_o_wisp"
+      ],
+      "signature": "canon_flamethrower",
+      "partner_skill": "canon_incinerate",
+      "move_tuning": {
+        "canon_ember": {
+          "power": 9,
+          "cooldown": 1.5,
+          "notes": "火花威力 10 → 9、CD 1.8 → 1.5 秒：六尾靠落点留下的小火堆（ember_patch）铺开灼烧，单发略降，火堆持续伤害由灼烧状态承担。"
+        }
+      },
+      "vfx": "identity_vulpix",
+      "sfx": "identity_vulpix",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -21,16 +45,356 @@
       "role_source": "project",
       "source_note": "UNITE 只收录阿罗拉九尾；关都六尾线为项目定义",
       "stance": "artillery",
-      "identity_key": "",
+      "identity_key": "flame_lattice",
+      "preferred_range": 165,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.85,
+        "strafe_bias": 0.4,
+        "retreat_hp_ratio": 0.35
+      },
+      "moves": [
+        "canon_fire_spin",
+        "canon_nasty_plot"
+      ],
+      "signature": "canon_overheat",
+      "partner_skill": "canon_incinerate",
+      "move_tuning": {
+        "canon_fire_spin": {
+          "range": 225,
+          "notes": "火焰旋涡射程 210 → 225：九尾在 100 像素外命中才会封锁（lattice_seal），稍远的射程让它能在快速切入者到达前铺出火环；威力不变。"
+        }
+      },
+      "vfx": "identity_ninetales",
+      "sfx": "identity_vulpix",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "ember_scatter": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "ember_patch",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_ember"
+            ],
+            "require": {
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "zone",
+              "id": "ember_patch",
+              "at": "target",
+              "radius": 45,
+              "duration": 2.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "burn",
+              "status_duration": 2.0
+            }
+          ],
+          "decision": "ember_patch",
+          "vfx": "identity_vulpix",
+          "sfx": "identity_vulpix"
+        },
+        {
+          "id": "wisp_flare",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "burn"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "to": "target"
+            }
+          ],
+          "decision": "wisp_flare",
+          "vfx": "identity_vulpix",
+          "sfx": "identity_vulpix"
+        }
+      ]
+    },
+    "flame_lattice": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "fire_ring",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_fire_spin"
+            ]
+          },
+          "icd": 2.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "zone",
+              "id": "fire_ring",
+              "at": "target",
+              "radius": 55,
+              "duration": 3.5,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 3,
+              "status": "burn",
+              "status_duration": 2.0
+            }
+          ],
+          "decision": "fire_ring",
+          "vfx": "identity_ninetales",
+          "sfx": "identity_vulpix"
+        },
+        {
+          "id": "lattice_seal",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "target_status": "burn",
+              "distance_min": 100
+            }
+          },
+          "icd": 5.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            },
+            {
+              "do": "zone",
+              "id": "lattice",
+              "at": "target",
+              "radius": 75,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "lattice_seal",
+          "vfx": "identity_ninetales",
+          "sfx": "identity_vulpix"
+        },
+        {
+          "id": "overheat_field",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 1.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "fire_ring",
+              "at": "target",
+              "radius": 85,
+              "duration": 4.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 3,
+              "status": "burn",
+              "status_duration": 2.0
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
+            }
+          ],
+          "decision": "overheat_field",
+          "vfx": "identity_ninetales",
+          "sfx": "identity_vulpix"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_vulpix": {
+      "type": "fire",
+      "note": "六尾个性：火花落点的小火堆（地面橙色小圆 + 火苗符号），灼烧附加时的火焰绽开",
+      "cast": [
+        {
+          "p": "sparks",
+          "at": "caster",
+          "n": 6,
+          "reach": 18,
+          "color": "#ffb35e",
+          "life": 0.25,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "smoke",
+        "size": 0.9
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 45,
+          "w": 3,
+          "squash": 0.45,
+          "color": "#ff8a3d",
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 12
+        }
+      ],
+      "aura": {
+        "id": "flames"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "sparks",
+            "at": "caster",
+            "n": 6,
+            "reach": 18,
+            "color": "#ffb35e",
+            "life": 0.25,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 8,
+            "r1": 45,
+            "w": 3,
+            "squash": 0.45,
+            "color": "#ff8a3d",
+            "life": 0.5,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_ninetales": {
+      "type": "fire",
+      "note": "九尾个性：多个火环在走位路线上相继点燃（ring + 九条旋转火尾 orbit），封锁时目标脚下菱形网格",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 9,
+          "r": 30,
+          "spin": 1.2,
+          "shape": "orb",
+          "color": "#ff8a3d",
+          "life": 0.5,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "spiral",
+        "size": 1.2
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 14,
+          "r1": 60,
+          "w": 5,
+          "squash": 0.45,
+          "color": "#ff8a3d",
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 24,
+          "color": "#ffb35e",
+          "life": 0.5
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 8,
+          "reach": 26,
+          "color": "#ffb35e"
+        }
+      ],
+      "aura": {
+        "id": "flames"
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 9,
+            "r": 30,
+            "spin": 1.2,
+            "shape": "orb",
+            "color": "#ff8a3d",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 14,
+            "r1": 60,
+            "w": 5,
+            "squash": 0.45,
+            "color": "#ff8a3d",
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_vulpix": {
+      "path": "res://assets/audio/identity/vulpix.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

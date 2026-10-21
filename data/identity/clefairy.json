@@ -8,11 +8,37 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/clefable/",
       "stance": "healer",
-      "identity_key": "",
+      "identity_key": "moon_circle",
+      "preferred_range": 150,
+      "action_interval_multiplier": 0.9,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.3,
+        "guard_bias": 0.45,
+        "escort_px": 60,
+        "retreat_hp_ratio": 0.45
+      },
+      "moves": [
+        "canon_disarming_voice",
+        "canon_moonlight"
+      ],
+      "signature": "canon_moonblast",
+      "partner_skill": "canon_follow_me",
+      "move_tuning": {
+        "canon_moonlight": {
+          "cooldown": 11.0,
+          "notes": "月光 CD 13 → 11 秒：每次月光都会在脚下留下恢复月环（moon_circle），稍短的 CD 让“集火其站位”成为反制的主要方式，而不是等它没有恢复。"
+        }
+      },
+      "vfx": "identity_clefairy",
+      "sfx": "identity_clefairy",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -21,16 +47,365 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/clefable/",
       "stance": "healer",
-      "identity_key": "",
+      "identity_key": "moon_sanctuary",
+      "preferred_range": 150,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.35,
+        "guard_bias": 0.55,
+        "escort_px": 60,
+        "retreat_hp_ratio": 0.45
+      },
+      "moves": [
+        "canon_dazzling_gleam",
+        "canon_moonlight"
+      ],
+      "signature": "canon_moonblast",
+      "partner_skill": "canon_life_dew",
+      "move_tuning": {
+        "canon_moonlight": {
+          "cooldown": 11.0,
+          "notes": "月光 CD 13 → 11 秒：皮可西的月环更大并给范围内友方加“坚守”，CD 与皮皮一致，强化来自覆盖面而不是频率。"
+        }
+      },
+      "vfx": "identity_clefable",
+      "sfx": "identity_clefairy",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "moon_circle": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "moon_circle",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_moonlight"
+            ]
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "moon_circle",
+              "at": "trail",
+              "radius": 80,
+              "duration": 4.0,
+              "interval": 1.0,
+              "affects": "ally",
+              "heal_pct": 0.02
+            },
+            {
+              "do": "buff",
+              "status": "fortify",
+              "duration": 2.0
+            }
+          ],
+          "decision": "moon_circle",
+          "vfx": "identity_clefairy",
+          "sfx": "identity_clefairy"
+        },
+        {
+          "id": "lunar_ward",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.45
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "ally",
+              "pct": 0.05
+            },
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.0,
+              "reduction": 0.2
+            }
+          ],
+          "decision": "lunar_ward",
+          "vfx": "identity_clefairy",
+          "sfx": "identity_clefairy"
+        }
+      ]
+    },
+    "moon_sanctuary": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "moon_circle",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_moonlight"
+            ]
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "moon_circle",
+              "at": "trail",
+              "radius": 110,
+              "duration": 5.0,
+              "interval": 1.0,
+              "affects": "ally",
+              "heal_pct": 0.025
+            },
+            {
+              "do": "apply_status",
+              "status": "fortify",
+              "duration": 2.5,
+              "to": "area_ally",
+              "radius": 110
+            }
+          ],
+          "decision": "moon_circle",
+          "vfx": "identity_clefable",
+          "sfx": "identity_clefairy"
+        },
+        {
+          "id": "sanctuary_pulse",
+          "trigger": {
+            "on": "periodic",
+            "require": {
+              "ally_present": true
+            },
+            "interval": 9.0
+          },
+          "effects": [
+            {
+              "do": "zone",
+              "id": "sanctuary",
+              "at": "self",
+              "radius": 100,
+              "duration": 3.0,
+              "interval": 1.0,
+              "affects": "ally",
+              "heal_pct": 0.015
+            },
+            {
+              "do": "shield",
+              "to": "lowest_ally",
+              "duration": 2.0,
+              "reduction": 0.2
+            }
+          ],
+          "decision": "sanctuary",
+          "vfx": "identity_clefable",
+          "sfx": "identity_clefairy"
+        },
+        {
+          "id": "lunar_ward",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.5
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "ally",
+              "pct": 0.06
+            },
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.5,
+              "reduction": 0.25
+            }
+          ],
+          "decision": "lunar_ward",
+          "vfx": "identity_clefable",
+          "sfx": "identity_clefairy"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_clefairy": {
+      "type": "fairy",
+      "note": "皮皮个性：月光落地的新月符号 + 脚下浅粉月环（恢复区）",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "moon",
+          "size": 16,
+          "color": "#ffb6df",
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 24,
+          "spin": 1.0,
+          "shape": "star",
+          "color": "#ffe6f4",
+          "life": 0.6
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 20,
+          "r1": 80,
+          "w": 3,
+          "squash": 0.45,
+          "color": "#ffb6df",
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "target",
+          "n": 3,
+          "color": "#ffe6f4"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "moon",
+            "size": 16,
+            "color": "#ffb6df",
+            "life": 0.6,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 20,
+            "r1": 80,
+            "w": 3,
+            "squash": 0.45,
+            "color": "#ffb6df",
+            "life": 0.7,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_clefable": {
+      "type": "fairy",
+      "note": "皮可西个性：更大的双层月环 + 环绕星点的圣域，护盾时队友身上粉色护罩",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "moon",
+          "size": 20,
+          "color": "#ffb6df",
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 5,
+          "r": 30,
+          "spin": 0.8,
+          "shape": "star",
+          "color": "#ffe6f4",
+          "life": 0.8
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.2
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 30,
+          "r1": 110,
+          "w": 4,
+          "squash": 0.45,
+          "color": "#ffb6df",
+          "life": 0.8,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 60,
+          "w": 2,
+          "squash": 0.45,
+          "color": "#ffe6f4",
+          "life": 0.6,
+          "delay": 0.15
+        },
+        {
+          "p": "dome",
+          "at": "target",
+          "r": 28,
+          "color": "#ffb6df",
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "moon",
+            "size": 20,
+            "color": "#ffb6df",
+            "life": 0.7,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 30,
+            "r1": 110,
+            "w": 4,
+            "squash": 0.45,
+            "color": "#ffb6df",
+            "life": 0.8,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_clefairy": {
+      "path": "res://assets/audio/identity/clefairy.ogg",
+      "volume_db": -11.0,
+      "pitch_jitter": 0.03,
+      "min_interval": 0.3,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
