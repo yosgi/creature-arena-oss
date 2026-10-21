@@ -18,6 +18,7 @@ const TESTS := [
 	"res://tests/test_identity_core.gd",
 	"res://tests/test_identity_data.gd",
 	"res://tests/test_identity_a_ref.gd",
+	"res://tests/test_identity_c.gd",
 	"res://tests/test_identity_d.gd",
 	"res://tests/test_pve_rules.gd",
 	"res://tests/test_view_sprites.gd",

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
@@ -105,9 +106,15 @@ func _initialize() -> void:
 				cu.apply_stage(cc, stage)
 				var got: Array = []
 				for mid: String in cu.move_ids:
-					got.append(mid)
-				_check(got == entry.get("moves", []), "%s stage %d uses canon learnset moves" % [family, stage])
-				_check(cu.signature_move_id == str(entry.get("signature", "")) and cu.partner_skill_id == str(entry.get("partner_skill", "")), "%s stage %d canon signature / partner" % [family, stage])
+					got.append(config.base_move_id(mid))
+				# v7：战斗个性可按形态换成该形态可学的其他招式（可学性由 test_identity_data 校验），
+				# 也可派生 <move>@<form> 调参变体；按基础招式比较，期望值优先取个性数据的覆盖。
+				var ident: Dictionary = IdentityData.form_entry(family, stage)
+				var want_moves: Array = ident.get("moves", entry.get("moves", []))
+				var want_sig := str(ident.get("signature", entry.get("signature", "")))
+				var want_partner := str(ident.get("partner_skill", entry.get("partner_skill", "")))
+				_check(got == want_moves, "%s stage %d uses canon learnset / identity moves (%s vs %s)" % [family, stage, got, want_moves])
+				_check(config.base_move_id(cu.signature_move_id) == want_sig and config.base_move_id(cu.partner_skill_id) == want_partner, "%s stage %d canon signature / partner" % [family, stage])
 				var sig_now := "%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id]
 				if stage > 1:
 					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout" % [family, stage])
