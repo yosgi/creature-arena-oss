@@ -55,8 +55,8 @@ const RoleBadge := preload("res://scripts/view/role_badge.gd")
 const BASE_W := 720.0
 const BASE_H := 1280.0
 const PAD := 18.0
-const PANEL_H := 150.0        # 状态卡面板
-const TOP_H := 206.0          # 面板 + 场地信息带
+const PANEL_H := 0.0        # 状态卡面板
+const TOP_H := 62.0          # 面板 + 场地信息带
 const BOTTOM_H := 316.0       # 资源行 + 反馈行 + 卡牌行 + 底部安全边
 const RES_ROW_Y := 38.0       # 资源行中心（相对底部区域顶边）
 const FEED_Y := 96.0          # 反馈文字基线
@@ -433,14 +433,11 @@ func handle_event(ev: Dictionary) -> void:
 		"barrel_broken":
 			var pct: int = roundi(float(ev.get("amount", 0.5)) * 100.0)
 			if mine:
-				var key := "battle.feed.barrel_reward_ball" if str(ev.get("reward_kind", "")) == "pokeball" else "battle.feed.barrel_reward_draw"
+				var key := "battle.feed.barrel_reward_ball"
 				_feed(key, {"percent": pct}, GOLD, FEEDBACK_SECONDS, 1)
-				if str(ev.get("reward_kind", "")) == "pokeball":
-					_ball_flash_until = _clock + 0.5
+				_ball_flash_until = _clock + 0.5
 			elif mate:
 				_feed("battle.feed.mate_barrel", {}, TeamView.MATE, 1.8, 1)
-			elif side != "":
-				_feed("battle.feed.rival_barrel", {}, RIVAL_ACCENT, 1.8, 1)
 		"protect_blocked":
 			_feed("battle.feed.protected", {"name": _unit_ref(str(ev.get("unit_id", "")))}, KIND_COLORS["shield"], 1.4, 0)
 		"damage":
@@ -518,8 +515,8 @@ func get_status_card_rect(which: String) -> Rect2:
 				side = str(e[i]) if e.size() > i else ""
 		return get_player_card_rect(side)
 	if which == "you":
-		return Rect2(pad, 12.0 * s, card_w, 116.0 * s)
-	return Rect2(pad * 2.0 + card_w, 12.0 * s, card_w, 116.0 * s)
+		return Rect2(pad, 8.0 * s, card_w, 44.0 * s)
+	return Rect2(pad * 2.0 + card_w, 8.0 * s, card_w, 44.0 * s)
 
 
 # 某席位的状态卡矩形：1v1 为 YOU / RIVAL 卡；2v2 为紧凑卡（左列 我方 / 队友，右列 对手 1 / 2）
@@ -536,14 +533,14 @@ func _player_cards() -> Dictionary:
 	var pad: float = PAD * s
 	var card_w: float = (size.x - pad * 3.0) * 0.5
 	if not _team_mode():
-		out[viewer_side] = Rect2(pad, 12.0 * s, card_w, 116.0 * s)
-		out[_rival_side()] = Rect2(pad * 2.0 + card_w, 12.0 * s, card_w, 116.0 * s)
+		out[viewer_side] = Rect2(pad, 8.0 * s, card_w, 44.0 * s)
+		out[_rival_side()] = Rect2(pad * 2.0 + card_w, 8.0 * s, card_w, 44.0 * s)
 		return out
 	var cols: Array = [[viewer_side] + _mates(), _enemies()]
 	for col in 2:
 		var list: Array = cols[col]
 		for row in mini(2, list.size()):
-			out[str(list[row])] = Rect2(pad + float(col) * (card_w + pad), (8.0 + float(row) * MINI_CARD_STEP) * s, card_w, MINI_CARD_H * s)
+			out[str(list[row])] = Rect2(pad + float(col) * (card_w + pad) + float(row) * (card_w * 0.5), 8.0 * s, card_w * 0.5, 44.0 * s)
 	return out
 
 
@@ -841,7 +838,7 @@ func _on_pointer_up(kind: String, index: int, pos: Vector2) -> void:
 			_pending[cid] = {"until": _clock + PENDING_SECONDS, "pos": pos}
 			ui_sound.emit("card_drop")
 			card_play_requested.emit(cid, drop["target"])
-			if _is_fixed_swap(card):
+			if str(card.get("kind", "")) != "signature":
 				_flyback.erase(cid)   # 常驻换人牌：直接回到第 1 槽，不播飞回
 		else:
 			_flyback[cid] = {"from": pos, "t0": _clock}
@@ -863,7 +860,7 @@ func _on_pointer_up(kind: String, index: int, pos: Vector2) -> void:
 func _cancel_drag(sound: bool = true) -> void:
 	if not _press.is_empty():
 		var card: Dictionary = _press["card"]
-		if not _is_fixed_swap(card):   # 常驻换人牌：直接回到第 1 槽，不播飞回
+		if str(card.get("kind", "")) == "signature":
 			_flyback[str(card["card_id"])] = {"from": _press["pos"], "t0": _clock}
 		if sound and bool(_press.get("dragging", false)):
 			ui_sound.emit("card_return")
@@ -1023,7 +1020,7 @@ func _show_card_tip(card: Dictionary) -> void:
 			var pdef: Dictionary = _cfg_section("cards").get("partner", {})
 			# v5：伙伴削弱写进说明（时长、伤害倍率、抽牌进度倍率、召回冷却）
 			body = BattleText.loc_ref("battle.tip.partner", {"seconds": roundi(float(pdef.get("duration", 5.0))), "cooldown": roundi(float(pdef.get("recall_cooldown", 18.0))),
-				"atk": roundi(float(pdef.get("attack_mult", 0.8)) * 100.0), "draw": roundi(float(pdef.get("draw_progress_mult", 0.5)) * 100.0), "names": _target_names_ref(card)})
+				"atk": roundi(float(pdef.get("attack_mult", 0.8)) * 100.0), "names": _target_names_ref(card)})
 		"evolve":
 			var u = _display_unit(viewer_side)
 			var st := _unit_stage(u)
@@ -1111,7 +1108,7 @@ func _on_card_played(ev: Dictionary, rel: String) -> void:
 func _on_rejected(card_id: String, reason: String) -> void:
 	var p: Dictionary = _pending.get(card_id, {})
 	_pending.erase(card_id)
-	if not p.is_empty() and not _is_fixed_swap_id(card_id):
+	if not p.is_empty() and not card_id.begins_with("%s_" % viewer_side):
 		_flyback[card_id] = {"from": p["pos"], "t0": _clock}
 	_shake_start[card_id] = _clock
 	_feed_ref(BattleText.reject_ref(reason), RED, FEEDBACK_SECONDS, 2, true)
@@ -1320,7 +1317,7 @@ func _expire_card_anims() -> void:
 			_pending.erase(cid)
 		elif _clock >= float(p["until"]):
 			_pending.erase(cid)
-			if not _is_fixed_swap_id(cid):
+			if not cid.begins_with("%s_" % viewer_side):
 				_flyback[cid] = {"from": p["pos"], "t0": _clock}
 	for cid in _flyback.keys():
 		if _clock - float((_flyback[cid] as Dictionary)["t0"]) > FLYBACK_SECONDS or not in_hand.has(cid):
@@ -1786,8 +1783,6 @@ func _card_slots() -> Array:
 		if str(cd["kind"]) == "signature":
 			if str(cd.get("unit_id", "")) == active_id:
 				out.append({"card": cd, "rect": get_signature_slot_rect(), "mini": false, "sig": true})
-			else:
-				minis.append(cd)
 		elif fixed and not fixed_done and _is_fixed_swap(cd):
 			fixed_done = true
 			out.append({"card": cd, "rect": get_hand_slot_rect(0), "mini": false, "sig": false, "fixed": true})
@@ -2047,69 +2042,27 @@ func _draw_frame() -> void:
 
 
 func _draw_top(w: float) -> void:
-	var s: float = _scale
-	var pad: float = PAD * s
-	var panel_h: float = PANEL_H * s
-	var top_h: float = TOP_H * s
-	draw_rect(Rect2(0.0, 0.0, w, panel_h), PANEL)
-	var band := Rect2(0.0, panel_h, w, top_h - panel_h)
-	var terrain_id: String = str(_sim_get("terrain", "neutral"))
-	var tcolor: Color = _terrain_color(terrain_id)
+	var k: float = _scale
+	var band := Rect2(0.0, 0.0, w, TOP_H * k)
 	draw_rect(band, BAND)
-	if _clock < _terrain_pulse_until:
-		var k: float = (_terrain_pulse_until - _clock) / 0.8
-		draw_rect(band, Color(tcolor, 0.25 * k))
-	draw_line(Vector2(0.0, panel_h), Vector2(w, panel_h), PANEL_EDGE, 2.0 * s)
-	draw_line(Vector2(0.0, top_h), Vector2(w, top_h), PANEL_EDGE, 3.0 * s)
-
-	var rival := _rival_side()
-	var team_mode := _team_mode()
-	if team_mode:
-		var cards := _player_cards()
-		for side in cards:
-			_draw_compact_card(cards[side], str(side))
-	else:
-		_draw_status_card(get_status_card_rect("you"), viewer_side, Loc.t("battle.hud.you"), PLAYER_ACCENT)
-		_draw_status_card(get_status_card_rect("rival"), rival, Loc.t("battle.hud.rival"), RIVAL_ACCENT)
-
-	# 信息带：1v1 第一行左侧当前场地与剩余时间、右侧对手精灵球与手牌数（公开信息），第二行场地说明，计时器跨在面板分界；
-	# 2v2 精灵球数已在各状态卡上：一行内左侧场地、中间计时器、右侧场地说明
-	var side_w: float = w * 0.5 - 62.0 * s - pad
-	var fref := BattleText.terrain_ref(terrain_id, _cfg())
-	var terrain_text: String
-	if terrain_id != "neutral" and float(_sim_get("terrain_time_left", 0.0)) > 0.0:
-		terrain_text = BattleText.t("battle.hud.field_timed", {"field": fref, "seconds": ceili(float(_sim_get("terrain_time_left", 0.0)))})
-	else:
-		terrain_text = BattleText.t("battle.hud.field", {"field": fref})
-	var desc := BattleText.resolve(BattleText.terrain_desc_ref(terrain_id, _cfg()))
-	if team_mode:
-		_text(terrain_text, Vector2(pad, panel_h + 35.0 * s), 21.0 * s, tcolor, 0, side_w)
-		_text(desc, Vector2(w - pad, panel_h + 35.0 * s), 20.0 * s, Color(MUTED, 0.85), 2, side_w)
-	else:
-		_text(terrain_text, Vector2(pad, panel_h + 26.0 * s), 21.0 * s, tcolor, 0, side_w)
-		var rs := _side_state(rival)
-		_text(Loc.t("battle.hud.rival_res", {"balls": int(rs.get("pokeballs", 0)), "hand": int(rs.get("random_hand_count", rs.get("hand_count", 0)))}), Vector2(w - pad, panel_h + 26.0 * s), 21.0 * s, MUTED, 2, side_w)
-		_text(desc, Vector2(w * 0.5, panel_h + 50.0 * s), 20.0 * s, Color(MUTED, 0.85), 1, w - pad * 2.0)
-
-	# 跨界倒计时（剩余对战时间），接近上限变色
+	draw_line(Vector2(0.0, band.end.y), Vector2(w, band.end.y), PANEL_EDGE, 2.0 * k)
+	var cards := _player_cards()
+	for side in cards:
+		var r: Rect2 = cards[side]
+		var rel := _rel(str(side))
+		var accent: Color = TeamView.relation_color(rel)
+		var tag := BattleText.resolve(TeamView.tag_ref(sim, viewer_side, str(side)))
+		_text(tag, Vector2(r.position.x + 6.0 * k, r.position.y + 25.0 * k), 20.0 * k, accent, 0, r.size.x * 0.45)
+		for e in _team_dot_centers(str(side), r):
+			_draw_team_dot(e, str(side), accent)
 	var limit: float = _time_limit()
 	var elapsed: float = _sim_elapsed()
 	var remaining: float = maxf(0.0, limit - elapsed) if limit > 0.0 else elapsed
 	var shown_sec: int = ceili(remaining) if limit > 0.0 else int(elapsed)
-	var tcol := WHITE
-	var edge := PANEL_EDGE
-	if limit > 0.0 and remaining <= 10.0:
-		tcol = RED
-		edge = RED
-		if int(_clock * 4.0) % 2 == 0 and remaining > 0.0:
-			tcol = WHITE
-	elif limit > 0.0 and remaining <= 30.0:
-		tcol = GOLD
-		edge = GOLD
-	var timer_rect := Rect2(w * 0.5 - 54.0 * s, (panel_h + 8.0 * s) if team_mode else (panel_h - 20.0 * s), 108.0 * s, 40.0 * s)
+	var timer_rect := Rect2(w * 0.5 - 46.0 * k, 8.0 * k, 92.0 * k, 38.0 * k)
 	draw_rect(timer_rect, BASE)
-	draw_rect(timer_rect, edge, false, 2.0 * s)
-	_text("%02d:%02d" % [int(shown_sec / 60.0), shown_sec % 60], Vector2(timer_rect.get_center().x, timer_rect.position.y + 29.0 * s), 24.0 * s, tcol, 1, timer_rect.size.x - 8.0 * s)
+	draw_rect(timer_rect, PANEL_EDGE, false, 2.0 * k)
+	_text("%02d:%02d" % [int(shown_sec / 60.0), shown_sec % 60], Vector2(timer_rect.get_center().x, timer_rect.end.y - 8.0 * k), 22.0 * k, GOLD if limit > 0.0 and remaining <= 30.0 else WHITE, 1, timer_rect.size.x - 6.0 * k)
 
 
 func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) -> void:
@@ -2437,21 +2390,10 @@ func _draw_bottom(w: float, h: float) -> void:
 			_draw_ball(c, r, 0.0, false)
 	var bx: float = pad + float(bmax) * 40.0 * s
 	_text("%d/%d" % [balls, bmax], Vector2(bx, cy + 9.0 * s), 24.0 * s, GOLD, 0, 60.0 * s)
-	var hand_max: int = maxi(1, int((_cfg_section("resources").get("draw", {}) as Dictionary).get("hand_max", 3)))
-	# v5：资源行"手牌 x/3"只数随机普通牌（常驻换人与绝招不计）；hand_count 仍是协议里的实际实例数
-	var hc: int = _random_hand_count()
-	var fixed_slot := 1 if _has_fixed_swap(_hand()) else 0
-	var dprog: float = clampf(float(st.get("draw_progress", 0.0)), 0.0, 1.0)
 	var gear := get_settings_button_rect()
-	var dx0: float = bx + 66.0 * s
-	var count_w: float = 104.0 * s
-	var label_w := _text(Loc.t("battle.hud.draw"), Vector2(dx0, cy + 8.0 * s), 21.0 * s, MUTED, 0, 70.0 * s)
-	var bar_x: float = dx0 + label_w + 8.0 * s
-	var bar := Rect2(bar_x, cy - 9.0 * s, maxf(20.0 * s, gear.position.x - 14.0 * s - count_w - bar_x), 18.0 * s)
-	draw_rect(bar, BAR_BG)
-	var full: bool = hc >= hand_max
-	draw_rect(Rect2(bar.position + Vector2(2, 2) * s, Vector2((bar.size.x - 4.0 * s) * dprog, bar.size.y - 4.0 * s)), DIM if full else Color("8fd3ff"))
-	_text(Loc.t("battle.hud.hand_count", {"n": hc, "max": hand_max}), Vector2(gear.position.x - 10.0 * s, cy + 9.0 * s), 23.0 * s, WHITE if not full else ORANGE, 2, count_w)
+	var terrain_id: String = str(_sim_get("terrain", "neutral"))
+	var terrain_label := BattleText.t("battle.hud.field", {"field": BattleText.terrain_ref(terrain_id, _cfg())})
+	_text(terrain_label, Vector2(gear.position.x - 12.0 * s, cy + 8.0 * s), 20.0 * s, _terrain_color(terrain_id), 2, maxf(20.0 * s, gear.position.x - bx - 90.0 * s))
 
 	# 反馈行（为后备的绝招小卡让出右侧空间）
 	var minis := 0
@@ -2479,7 +2421,7 @@ func _draw_bottom(w: float, h: float) -> void:
 	for i in 4:
 		var rr := get_hand_slot_rect(i)
 		if not used.has(rr.position.x):
-			_draw_empty_slot(rr, i == hc + fixed_slot and not full, dprog)
+			_draw_empty_slot(rr, false, 0.0)
 	var has_sig := false
 	for e in slots:
 		var d: Dictionary = e
@@ -2491,7 +2433,7 @@ func _draw_bottom(w: float, h: float) -> void:
 		var d: Dictionary = e
 		var card: Dictionary = d["card"]
 		var cid: String = str(card["card_id"])
-		var fixed: bool = bool(d.get("fixed", false))
+		var fixed: bool = str(card.get("kind", "")) != "signature"
 		if _pending.has(cid) and not fixed:
 			continue
 		if is_dragging() and str((_press["card"] as Dictionary)["card_id"]) == cid:
@@ -2513,7 +2455,11 @@ func _draw_bottom(w: float, h: float) -> void:
 		if bool(d["mini"]):
 			_draw_mini_card(rect, card)
 		elif bool(d["sig"]):
-			_draw_signature_card(rect, card, 1.0)
+			var u = _display_unit(viewer_side)
+			if u != null and _unit_charge(u) < 1.0:
+				_draw_signature_charging(rect)
+			else:
+				_draw_signature_card(rect, card, 1.0)
 		else:
 			# 常驻换人牌出牌请求未结算时原地变暗（不隐藏、不飞回）
 			_draw_card(rect, card, 0.6 if (fixed and _pending.has(cid)) else 1.0)
@@ -2599,7 +2545,7 @@ func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 		edge = RED
 	draw_rect(rect, edge, false, 3.0 * s)
 	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 8.0 * s)), Color(accent, a))
-	var fixed := _is_fixed_swap(card)
+	var fixed := str(card.get("kind", "")) != "signature"
 	if fixed:
 		# 常驻：内框双线 + 顶条上的钉形标记
 		draw_rect(rect.grow(-6.0 * s), Color(accent, a * 0.6), false, 1.5 * s)

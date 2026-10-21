@@ -78,8 +78,6 @@ func setup(p_session, p_sprites) -> void:
 		_build_coop_ui()
 		if session.has_signal("coop_reward_changed"):
 			session.connect("coop_reward_changed", _refresh_coop_ui)
-	elif _is_pve():
-		_build_strip()
 	_bind_sim()
 
 

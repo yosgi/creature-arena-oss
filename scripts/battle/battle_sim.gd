@@ -1733,18 +1733,11 @@ func damage_barrel(barrel: Dictionary, amount: int, attacker) -> void:
 		return
 	barrels.erase(barrel)
 	var reward: Dictionary = config.section("barrels").get("reward", {}) if config.section("barrels").get("reward", {}) is Dictionary else {}
-	var kinds: Array = reward.get("kinds", []) if reward.get("kinds", []) is Array else []
-	var kind := ""
-	if not kinds.is_empty():
-		kind = String(kinds[rng.randi_range(0, kinds.size() - 1)])
+	var kind := "pokeball"
 	var amount_r: float = float(reward.get("amount", 0.0))
 	_emit("barrel_broken", {"barrel_id": String(barrel["id"]), "position": barrel["position"], "side": attacker.side,
 		"reward_kind": kind, "amount": amount_r})
-	match kind:
-		"draw":
-			rules.add_draw_progress(self, attacker.side, amount_r, "natural")
-		"pokeball":
-			rules.add_pokeball_progress(self, attacker.side, amount_r, "natural")
+	rules.add_pokeball_progress(self, attacker.side, amount_r, "barrel")
 
 
 func _update_barrels() -> void:

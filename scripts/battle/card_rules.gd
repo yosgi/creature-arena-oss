@@ -49,7 +49,7 @@ func ensure_sides(sim) -> void:
 		}
 		hidden_hand_count[side] = -1
 		hidden_random_count[side] = -1
-		ensure_swap(sim, side)
+		ensure_fixed_cards(sim, side)
 
 
 # 常驻换人牌实例 id（固定，跨快照 / 重连不变）。
@@ -75,18 +75,38 @@ func ensure_swap(sim, side: String) -> Dictionary:
 	return found
 
 
-# 开局发手牌（reason=start）：常驻换人牌已在首位，再按 start_hand 抽随机普通牌。
-# 需在双方首发单位派出之后调用（抽牌资格依赖后备与进化情况）。
+# 固定操作按席位唯一，旧存档里的随机牌在这里清理；绝招仍按自身 CD 生成。
+func ensure_fixed_cards(sim, side: String) -> void:
+	if not sides.has(side):
+		return
+	var hand: Array = sides[side]["hand"]
+	for i in range(hand.size() - 1, -1, -1):
+		if String((hand[i] as Dictionary).get("kind", "")) != "signature":
+			hand.remove_at(i)
+	for kind in ["swap", "shield", "partner", "evolve"]:
+		if sim.config.card(kind).is_empty():
+			continue
+		hand.insert(hand.size() if kind != "swap" else 0, {
+			"card_id": "%s_%s" % [side, kind], "def_id": kind, "kind": kind,
+			"arg": "", "unit_id": "", "move_id": ""})
+
+
 func deal_start_hands(sim) -> void:
-	var dr := _res(sim, "draw")
-	var n := mini(int(dr.get("start_hand", 0)), int(dr.get("hand_max", 0)))
 	for side in sim.sides:
-		ensure_swap(sim, side)
-		for i in n:
-			var def_id := _pick_draw(sim, side)
-			if def_id == "":
-				break
-			add_card(sim, side, def_id, "start")
+		ensure_fixed_cards(sim, side)
+		ensure_signature_cards(sim, side)
+
+
+func ensure_signature_cards(sim, side: String) -> void:
+	for uid in sim.teams.get(side, []):
+		var u = sim.units.get(uid)
+		if u == null or u.signature_move_id == "" or not u.is_alive():
+			continue
+		if not find_signature_card(side, u.id).is_empty():
+			continue
+		(sides[side]["hand"] as Array).append({
+			"card_id": "%s_sig_%s" % [side, u.id], "def_id": "signature",
+			"kind": "signature", "arg": "", "unit_id": u.id, "move_id": u.signature_move_id})
 
 
 # ---------------------------------------------------------------- 每 tick
@@ -99,8 +119,6 @@ func tick(sim, dt: float) -> void:
 		if cd > 0.0:
 			sides[side]["swap_cd_left"] = cd - dt if cd - dt > TIME_EPSILON else 0.0
 		_tick_pokeballs(sim, side, dt)
-		recycle_dead_cards(sim, side)
-		_tick_draw(sim, side, dt)
 		_tick_signature(sim, side, dt)
 		_tick_signature_ready_time(sim, side, dt)
 
@@ -189,7 +207,8 @@ func _tick_signature(sim, side: String, dt: float) -> void:
 		var rest: float = u.signature_cooldown - dt
 		u.signature_cooldown = rest if rest > TIME_EPSILON else 0.0
 		return
-	if find_signature_card(side, u.id).is_empty():
+	var was_ready: bool = u.signature_charge >= 1.0 - TIME_EPSILON
+	if not was_ready:
 		var sig: Dictionary = sim.config.card("signature")
 		var secs: float = float(sig.get("charge_seconds", 0.0))
 		var stages: Variant = sig.get("stage_cooldowns", [])
@@ -197,7 +216,7 @@ func _tick_signature(sim, side: String, dt: float) -> void:
 			secs = float((stages as Array)[mini(maxi(0, u.evolution_stage - 1), (stages as Array).size() - 1)])
 		if secs > 0.0:
 			u.signature_charge = minf(1.0, u.signature_charge + dt / secs)
-	_check_signature_ready(sim, u)
+		_check_signature_ready(sim, u)
 
 
 # 手动优先窗口计时：只在"专属牌在手 + 已解锁自动绝招（最终阶段）+ 作为主战在场且已完成入场"时累计。
@@ -208,7 +227,7 @@ func _tick_signature_ready_time(sim, side: String, dt: float) -> void:
 		var u = sim.units.get(uid)
 		if u == null:
 			continue
-		var counting: bool = not find_signature_card(side, u.id).is_empty() \
+		var counting: bool = u.signature_charge >= 1.0 - TIME_EPSILON and not find_signature_card(side, u.id).is_empty() \
 			and u.id == active_id and u.state != "entering" and u.is_alive() \
 			and int(u.evolution_stage) >= int(u.max_evolution_stage)
 		if counting:
@@ -221,9 +240,9 @@ func _check_signature_ready(sim, u) -> void:
 	if u.signature_charge < 1.0 - TIME_EPSILON:
 		return
 	u.signature_charge = 1.0
-	if not find_signature_card(u.side, u.id).is_empty():
+	var card := find_signature_card(u.side, u.id)
+	if card.is_empty():
 		return
-	var card := add_card(sim, u.side, "signature", "", u.id, u.signature_move_id)
 	u.signature_ready_time = 0.0
 	sim.emit_event("signature_ready", {"side": u.side, "unit_id": u.id, "card": card.duplicate()})
 
@@ -245,13 +264,6 @@ func on_damage(sim, attacker, target, amount: int, move_id: String, from_partner
 			_settle_pokeballs(sim, target.side, "damage_taken")
 	if attacker == null or sim.same_team(attacker.side, target.side):
 		return
-	var dr := _res(sim, "draw")
-	var draw_gain := minf(float(dr.get("per_hit_cap", 0.0)), ratio * float(dr.get("on_damage_dealt_per_hp_ratio", 0.0)))
-	if from_partner:
-		draw_gain *= maxf(0.0, float(sim.config.card("partner").get("draw_progress_mult", 1.0)))
-	if draw_gain > 0.0:
-		_add_draw_progress(sim, attacker.side, draw_gain, "hit")
-		_settle_draw(sim, attacker.side)
 	# 可选的命中加速：默认配置为 0，保留字段供特殊技能使用；绝招自身与 v7 个性伪招式（kind identity）不加速 CD
 	var dmg_kind := String(sim.config.move(move_id).get("kind", "")) if move_id != "" else ""
 	if move_id == "" or dmg_kind == "signature" or dmg_kind == "identity":
@@ -260,13 +272,13 @@ func on_damage(sim, attacker, target, amount: int, move_id: String, from_partner
 		return
 	if attacker.signature_move_id == "" or attacker.signature_cooldown > TIME_EPSILON:
 		return
-	if not find_signature_card(attacker.side, attacker.id).is_empty():
-		return
 	var sig: Dictionary = sim.config.card("signature")
 	var sig_gain := minf(float(sig.get("per_hit_cap", 0.0)), ratio * float(sig.get("on_damage_dealt_per_hp_ratio", 0.0)))
 	if sig_gain > 0.0:
+		var was_ready: bool = attacker.signature_charge >= 1.0 - TIME_EPSILON
 		attacker.signature_charge = minf(1.0, attacker.signature_charge + sig_gain)
-		_check_signature_ready(sim, attacker)
+		if not was_ready:
+			_check_signature_ready(sim, attacker)
 
 
 # 单位倒地后，它的专属牌永远无法打出：从手牌移除。
@@ -402,8 +414,12 @@ func _pick_draw(sim, side: String) -> String:
 
 # swap 定义不新建实例：返回（必要时补建）该席位唯一的常驻换人牌，不发事件。
 func add_card(sim, side: String, def_id: String, reason: String, unit_id: String = "", move_id: String = "") -> Dictionary:
-	if sim.config.card_kind(def_id) == "swap":
-		return ensure_swap(sim, side)
+	if ["swap", "shield", "partner", "evolve"].has(sim.config.card_kind(def_id)):
+		for c in sides[side]["hand"]:
+			if String((c as Dictionary).get("kind", "")) == sim.config.card_kind(def_id):
+				return c
+		ensure_fixed_cards(sim, side)
+		return find_card(side, "%s_%s" % [side, sim.config.card_kind(def_id)])
 	var st: Dictionary = sides[side]
 	st["next_card"] = int(st["next_card"]) + 1
 	var def: Dictionary = sim.config.card(def_id)
@@ -565,7 +581,7 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 				return "owner_not_active"
 			if owner.state == "entering" or owner.state == "channeling":
 				return "unit_busy"
-			if owner.signature_cooldown > TIME_EPSILON:
+			if owner.signature_cooldown > TIME_EPSILON or owner.signature_charge < 1.0 - TIME_EPSILON:
 				return "signature_cooldown"
 	if int(st["pokeballs"]) < cost:
 		return "insufficient_pokeballs"
@@ -622,11 +638,6 @@ func play(sim, side: String, card_id: String, target: Dictionary, auto: bool = f
 	if String(card["kind"]) == "swap":
 		# 常驻：不移除，进入最短间隔
 		st["swap_cd_left"] = maxf(0.0, float(sim.config.card("swap").get("min_interval", 0.0)))
-	else:
-		for i in hand.size():
-			if String((hand[i] as Dictionary)["card_id"]) == card_id:
-				hand.remove_at(i)
-				break
 	sim.emit_event("card_played", {
 		"side": side,
 		"card_id": card_id,
@@ -657,8 +668,6 @@ func play(sim, side: String, card_id: String, target: Dictionary, auto: bool = f
 			owner.signature_ready_time = 0.0
 			owner.signature_cooldown = maxf(0.0, float(def.get("cooldown_after_play", 0.0)))
 			sim.start_signature(owner, String(card["move_id"]), Vector2(resolved["point"]))
-	# 手牌满时停在 1.0 的抽牌进度：空出位置后立即抽
-	_settle_draw(sim, side)
 	return true
 
 
@@ -780,7 +789,8 @@ func load_snapshot(sim, sides_snap: Dictionary, viewer_side: String, hand_snap: 
 		sides[side] = st
 		if side == viewer_side:
 			# 去重并保证常驻换人牌在首位、ID 不变（旧快照没有时补建）
-			ensure_swap(sim, side)
+			ensure_fixed_cards(sim, side)
+			ensure_signature_cards(sim, side)
 
 
 # ---------------------------------------------------------------- 工具

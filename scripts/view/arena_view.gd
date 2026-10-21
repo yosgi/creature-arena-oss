@@ -42,6 +42,8 @@ extends Node2D
 # set_viewer_side(side)、world_to_screen(p)、screen_to_world(p)、handle_event(ev)、set_aim_preview(preview)、
 # set_remote_mode(on)。sim 按鸭子类型访问契约中的公开字段（v3：partner、barrels、单位 v3 字段）。
 
+const TRAINER_SELF: Texture2D = preload("res://assets/trainers/red-gen3.png")
+const TRAINER_RIVAL: Texture2D = preload("res://assets/trainers/blue-gen3.png")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
@@ -1661,13 +1663,9 @@ func _on_barrel_broken(ev: Dictionary) -> void:
 	_fx.spawn_debris(p + Vector2(0, -_barrel_radius), WOOD, 12, 0.8)
 	_fx.spawn_ring(p, 8.0, 44.0, Color(0.95, 0.85, 0.6), 4.0, 0.4, 0.45)
 	var side: String = str(ev.get("side", ""))
-	var kind: String = str(ev.get("reward_kind", "draw"))
-	var pct: int = roundi(float(ev.get("amount", 0.5)) * 100.0)
-	var col: Color = Color("8fd3ff") if kind == "draw" else Color("ff8f86")
-	if _rel(side) != "self":
-		col = col.darkened(0.25)
-	var key := "battle.fx.barrel_draw" if kind == "draw" else "battle.fx.barrel_ball"
-	_spawn_key(key, {"percent": pct}, p + Vector2(0, -_barrel_radius * 3.0), col, 30.0, 1.6, "draw" if kind == "draw" else "ball")
+	if _rel(side) == "self":
+		var pct: int = roundi(float(ev.get("amount", 0.5)) * 100.0)
+		_spawn_key("battle.fx.barrel_ball", {"percent": pct}, p + Vector2(0, -_barrel_radius * 3.0), Color("ff8f86"), 30.0, 1.6, "ball")
 
 
 # sim.barrels 为权威；本地副本让预警倒计时在快照之间连续，并保留落地 / 受击动画状态
@@ -1985,6 +1983,9 @@ func _draw_units() -> void:
 	if sim == null:
 		return
 	var ci := _units_layer
+	# 训练家站在战场边角，始终保持在观察者的下方 / 对手的上方。
+	ci.draw_texture_rect(TRAINER_SELF, Rect2(Vector2(10.0, 500.0), Vector2(62.0, 62.0)), false)
+	ci.draw_texture_rect(TRAINER_RIVAL, Rect2(Vector2(408.0, 14.0), Vector2(62.0, 62.0)), false)
 	# 1. 绝招预警区域（最底层，单位画在上面）
 	for id in _tele:
 		if not bool((_tele[id] as Dictionary)["gone"]):
