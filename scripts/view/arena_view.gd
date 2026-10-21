@@ -42,8 +42,6 @@ extends Node2D
 # set_viewer_side(side)、world_to_screen(p)、screen_to_world(p)、handle_event(ev)、set_aim_preview(preview)、
 # set_remote_mode(on)。sim 按鸭子类型访问契约中的公开字段（v3：partner、barrels、单位 v3 字段）。
 
-const TRAINER_SELF: Texture2D = preload("res://assets/trainers/red-gen3.png")
-const TRAINER_RIVAL: Texture2D = preload("res://assets/trainers/blue-gen3.png")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
@@ -1983,9 +1981,6 @@ func _draw_units() -> void:
 	if sim == null:
 		return
 	var ci := _units_layer
-	# 训练家站在战场边角，始终保持在观察者的下方 / 对手的上方。
-	ci.draw_texture_rect(TRAINER_SELF, Rect2(Vector2(10.0, 500.0), Vector2(62.0, 62.0)), false)
-	ci.draw_texture_rect(TRAINER_RIVAL, Rect2(Vector2(408.0, 14.0), Vector2(62.0, 62.0)), false)
 	# 1. 绝招预警区域（最底层，单位画在上面）
 	for id in _tele:
 		if not bool((_tele[id] as Dictionary)["gone"]):
