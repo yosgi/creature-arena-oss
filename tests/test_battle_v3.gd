@@ -51,6 +51,13 @@ const EVENT_FIELDS := {
 	# v5
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	# v7 个性与定位 AI
+	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
+	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
+	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
+	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
+	"blink": ["unit_id", "side", "from", "to", "mode"],
+	"ai_decision": ["unit_id", "side", "decision", "target_id"],
 }
 const PARTNER_RETURN_REASONS := ["timeout", "fainted", "battle_over", "promoted"]
 const RECYCLE_REASONS := ["no_bench", "max_stage"]
@@ -347,7 +354,9 @@ func _test_evolution_config() -> void:
 		_check(max_stage >= 1 and max_stage <= 3, "%s max_stage 1..3" % cid)
 		_check((evo["stages"] as Array).size() == max_stage, "%s stages listed" % cid)
 		var s1 := _stage_entry(cid, 1)
-		_check(is_equal_approx(float(s1["hp_mult"]), 1.0) and is_equal_approx(float(s1["attack_mult"]), 1.0), "%s stage 1 is base form" % cid)
+		# v7：个性层的 stat_mult 乘进阶段倍率（data/identity/<family>.json），去掉它之后阶段 1 仍是基础形态
+		var sm1: Dictionary = s1.get("identity_stat_mult", {}) if s1.get("identity_stat_mult", {}) is Dictionary else {}
+		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), 1.0) and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), 1.0), "%s stage 1 is base form" % cid)
 		var final := _stage_entry(cid, max_stage)
 		if max_stage == 1:
 			pass # 首批图鉴范围内无后续形态的宝可梦，无需进化牌。
@@ -366,7 +375,7 @@ func _test_evolution_config() -> void:
 			for k in ov:
 				_check(not (_base["moves"] as Dictionary).get(String(ov[k]), {}).is_empty(), "%s override %s -> %s defined" % [cid, k, ov[k]])
 		_check(not (_base["moves"] as Dictionary).get(String(c["partner_skill"]), {}).is_empty(), "%s partner skill defined" % cid)
-		_check((_base["roles"] as Dictionary).has(String(c["role"])), "%s role defined" % cid)
+		_check((_base["move_styles"] as Dictionary).has(String(c["role"])), "%s role defined" % cid)
 	_check(three_final > two_final, "three-stage final (%.2f) beats two-stage final (%.2f)" % [three_final, two_final])
 
 
@@ -378,6 +387,8 @@ func _test_two_stage() -> void:
 	var base: Dictionary = _base["creatures"]["pikachu"]
 	var s2 := _stage_entry("pikachu", 2)
 	pk.hp = 135
+	# v7：阶段 1 的最大 HP 含个性 stat_mult（皮卡丘 hp 0.95），已损 HP 以进化前的 max_hp 计
+	var lost_before: int = pk.max_hp - pk.hp
 	_set_balls(sim, "player", 5)
 	var ev := _give(sim, "player", "evolve")
 	_drain(sim)
@@ -392,9 +403,9 @@ func _test_two_stage() -> void:
 	var expect_max := int(round(float(base["max_hp"]) * float(s2["hp_mult"])))
 	_check(pk.max_hp == expect_max, "max_hp x%.2f = %d (got %d)" % [float(s2["hp_mult"]), expect_max, pk.max_hp])
 	_check(pk.attack == int(round(float(base["attack"]) * float(s2["attack_mult"]))) and pk.defense == int(round(float(base["defense"]) * float(s2["defense_mult"]))), "attack / defense multipliers")
-	_check(is_equal_approx(pk.speed, float(base["speed"]) * float(s2["speed_mult"])), "speed multiplier")
+	_check(is_equal_approx(pk.speed, float(base["speed"]) * float(s2["speed_mult"]) * float(s2.get("move_speed_mult", 1.0))), "speed multiplier")
 	# v5：保留已损 HP（不再保持比例）
-	_check(pk.hp == clampi(expect_max - (int(base["max_hp"]) - 135), 1, expect_max), "lost HP kept (%d -> %d)" % [int(base["max_hp"]) - 135, expect_max - pk.hp])
+	_check(pk.hp == clampi(expect_max - lost_before, 1, expect_max), "lost HP kept (%d -> %d)" % [lost_before, expect_max - pk.hp])
 	_check(pk.partner_skill_id == String(s2["partner_skill"]), "partner skill upgraded")
 	_check(pk.is_final_stage(), "final stage")
 	_check(_find(evs, "pokeballs_changed", {"side": "player", "delta": -int(_base["cards"]["evolve"]["cost"])}).size() == 1, "evolve cost paid")
@@ -742,7 +753,8 @@ func _test_double_faint() -> void:
 	var sim = _new_sim(13, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["teams"]["opponent"] = ["charmander", "squirtle"]
-		(d["moves"]["thunderbolt"] as Dictionary)["power"] = 5000
+		# v7：皮卡丘的绝招由个性层换成 canon 招式，按当前配置的绝招 id 加大威力
+		(d["moves"][String(d["creatures"]["pikachu"]["signature"])] as Dictionary)["power"] = 5000
 		(d["damage"] as Dictionary)["variance"] = 0.0)
 	_settle(sim)
 	_check(_play(sim, "opponent", "partner", {"unit_id": "opponent_1"}), "opponent partner")
@@ -918,13 +930,16 @@ func _test_partner_skills() -> void:
 	var evs: Array = []
 	_check(_play(sim, "player", "partner", {"unit_id": "player_1"}), "pikachu partner")
 	_step_seconds(sim, float(_base["cards"]["partner"]["duration"]), evs)
-	var used := _find(evs, "partner_skill_used", {"unit_id": "player_1", "move_id": "spark_volley"})
+	# v7：皮卡丘的伙伴技能由个性层换成 canon 招式（仍是 volley），按单位当前的伙伴技能 id 检查
+	var volley_id: String = sim.units["player_1"].partner_skill_id
+	_check(String(sim.config.move(volley_id).get("kind", "")) == "volley", "pikachu partner skill is a volley (%s)" % volley_id)
+	var used := _find(evs, "partner_skill_used", {"unit_id": "player_1", "move_id": volley_id})
 	if _check(used.size() == 1, "volley used once"):
 		var tick_used: int = int(used[0]["tick"])
 		var launched: Array = []
-		for ev in _find(evs, "projectile_launched", {"unit_id": "player_1", "move_id": "spark_volley"}):
+		for ev in _find(evs, "projectile_launched", {"unit_id": "player_1", "move_id": volley_id}):
 			launched.append(ev)
-		_check(launched.size() == int(_base["moves"]["spark_volley"]["count"]), "volley launches count projectiles (%d)" % launched.size())
+		_check(launched.size() == int(sim.config.move(volley_id)["count"]), "volley launches count projectiles (%d)" % launched.size())
 		_check(int(launched[0]["tick"]) > tick_used, "after windup")
 	# guard：杰尼龟伙伴给主战护盾并嘲讽
 	var sim2 = _new_sim(19, _quiet)
@@ -1659,5 +1674,8 @@ func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
 		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":
+			continue
+		# v7 个性 / 区域 / 击退 / 瞬移事件的覆盖在 test_identity_core 与 test_identity_a_ref（本套件的场景不一定触发）
+		if type in ["identity_proc", "zone_spawned", "zone_expired", "knockback", "blink"]:
 			continue
 		_check(_seen_types.has(type), "event type %s observed" % type)

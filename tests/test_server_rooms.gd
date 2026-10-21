@@ -7,7 +7,8 @@ extends SceneTree
 # 整体超时自检：超过 TEST_TIMEOUT 秒直接判失败、关闭端口并退出，避免挂住。
 
 # 协议版本跟随 data/server_config.json（房间协议 v5 起为 5）
-const PROTO := 5
+# v7 战斗个性：快照新增 role / stance / move_style / identity_state 与顶层 zones，房间协议 5 → 6
+const PROTO := 6
 const GameServer := preload("res://server/game_server.gd")
 const ServerConfig := preload("res://server/server_config.gd")
 const ServerLog := preload("res://server/server_log.gd")

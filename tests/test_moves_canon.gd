@@ -7,6 +7,7 @@ extends SceneTree
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
+const IdentityData := preload("res://scripts/battle/identity_data.gd")
 
 const CANON_PATH := "res://data/moves_canon.json"
 const I18N_PATH := "res://data/i18n/moves.json"
@@ -305,6 +306,10 @@ func _test_runtime_merge(learnsets: Dictionary, roster: Dictionary, config) -> v
 		for st in learnsets[fam]:
 			var stage: int = int(str(st))
 			var e: Dictionary = (learnsets[fam] as Dictionary)[st]
+			# v7：个性层（data/identity）显式覆盖配招 / 绝招 / 伙伴技或派生变体的形态不再等于 learnset（合并顺序 canon → roster → battle_config → identity）
+			var form_e: Dictionary = IdentityData.form_entry(str(fam), stage)
+			if form_e.has("moves") or form_e.has("signature") or form_e.has("partner_skill") or form_e.has("move_tuning"):
+				continue
 			unit.apply_stage(creature, stage)
 			var want: Array = e.get("moves", [])
 			var got: Array = []

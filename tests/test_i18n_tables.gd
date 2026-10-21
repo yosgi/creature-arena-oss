@@ -184,7 +184,7 @@ func _test_config_coverage() -> void:
 		_check(_has_both("card." + str(def_id)), "content key card.%s" % def_id)
 		_check(_has_both("card.%s.desc" % def_id), "content key card.%s.desc" % def_id)
 	_check(card_count >= 5, "config has swap / shield / partner / evolve / signature cards (%d)" % card_count)
-	for role in (cfg.get("roles", {}) as Dictionary):
+	for role in (cfg.get("move_styles", {}) as Dictionary):
 		_check(_has_both("role." + str(role)), "content key role.%s" % role)
 	for st in (cfg.get("statuses", {}) as Dictionary):
 		_check(_has_both("status." + str(st)), "content key status.%s" % st)

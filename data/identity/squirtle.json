@@ -8,11 +8,37 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/blastoise/",
       "stance": "bulwark",
-      "identity_key": "",
+      "identity_key": "shell_withdraw",
+      "preferred_range": 130,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 0.95,
+      "stat_mult": {
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.6,
+        "retreat_hp_ratio": 0.0,
+        "chase_seconds": 1.2
+      },
+      "moves": [
+        "canon_tackle",
+        "canon_water_gun"
+      ],
+      "signature": "canon_hydro_pump",
+      "move_tuning": {
+        "canon_tackle": {
+          "power": 13,
+          "windup": 0.3,
+          "notes": "杰尼龟靠缩壳换血：撞击威力 14 → 13、前摇 0.34 → 0.3 秒，缩壳结束后的短窗口里更容易反击；总输出不因缩壳无敌而上升。"
+        }
+      },
+      "vfx": "identity_squirtle",
+      "sfx": "identity_squirtle",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a_ref.gd",
         "phone_verified": false
       }
     },
@@ -21,11 +47,32 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/blastoise/",
       "stance": "guardian",
-      "identity_key": "",
+      "identity_key": "escort_guard",
+      "preferred_range": 135,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.4,
+        "guard_bias": 0.9,
+        "intercept_radius": 230
+      },
+      "moves": [
+        "canon_aqua_tail",
+        "canon_water_pulse"
+      ],
+      "signature": "canon_hydro_pump",
+      "move_tuning": {
+        "canon_water_pulse": {
+          "power": 11,
+          "cooldown": 1.8,
+          "notes": "卡咪龟以护卫为主：水之波动威力 12 → 11、CD 2.0 → 1.8 秒，保持稳定中距离骚扰，伤害窗口留给尾击。"
+        }
+      },
+      "vfx": "identity_wartortle",
+      "sfx": "identity_squirtle",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a_ref.gd",
         "phone_verified": false
       }
     },
@@ -34,16 +81,322 @@
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/blastoise/",
       "stance": "guardian",
-      "identity_key": "",
+      "identity_key": "cannon_bastion",
+      "preferred_range": 150,
+      "move_speed_multiplier": 0.95,
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.45,
+        "guard_bias": 0.95,
+        "intercept_radius": 250
+      },
+      "moves": [
+        "canon_aqua_tail",
+        "canon_water_pulse"
+      ],
+      "signature": "canon_hydro_cannon",
+      "move_tuning": {
+        "canon_water_pulse": {
+          "power": 12,
+          "projectile_speed": 330,
+          "notes": "水箭龟的水炮负责击退：弹速 300 → 330 让近身敌人更难躲开击退，威力保持 12；击退本身不加伤害。"
+        }
+      },
+      "vfx": "identity_blastoise",
+      "sfx": "identity_squirtle",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_a_ref.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "shell_withdraw": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "withdraw",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.65
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "shell",
+              "duration": 1.6
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.04
+            }
+          ],
+          "decision": "shell_withdraw",
+          "vfx": "identity_squirtle",
+          "sfx": "identity_squirtle"
+        },
+        {
+          "id": "shell_rebound",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "stance_temp": "shell"
+            }
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "reflect",
+              "fraction": 0.25
+            }
+          ],
+          "decision": "shell_rebound",
+          "vfx": "identity_squirtle",
+          "sfx": "identity_squirtle"
+        }
+      ]
+    },
+    "escort_guard": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "escort",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.55
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "redirect",
+              "fraction": 0.35,
+              "duration": 3.0,
+              "radius": 150
+            },
+            {
+              "do": "shield",
+              "to": "ally",
+              "duration": 2.0,
+              "reduction": 0.25
+            }
+          ],
+          "decision": "escort",
+          "vfx": "identity_wartortle",
+          "sfx": "identity_squirtle"
+        },
+        {
+          "id": "brace",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 150,
+            "min_power": 14
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 0.9
+            }
+          ],
+          "decision": "brace",
+          "vfx": "identity_wartortle",
+          "sfx": "identity_squirtle"
+        },
+        {
+          "id": "withdraw",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.4
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "shell",
+              "duration": 1.2
+            }
+          ],
+          "decision": "shell_withdraw",
+          "vfx": "identity_wartortle",
+          "sfx": "identity_squirtle"
+        }
+      ]
+    },
+    "cannon_bastion": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "cannon_push",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_water_pulse"
+            ],
+            "require": {
+              "distance_max": 110
+            }
+          },
+          "icd": 3.0,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 110,
+              "duration": 0.3
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "cannon_push",
+          "vfx": "identity_blastoise",
+          "sfx": "identity_squirtle"
+        },
+        {
+          "id": "bastion_escort",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.6
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "redirect",
+              "fraction": 0.4,
+              "duration": 3.5,
+              "radius": 170
+            },
+            {
+              "do": "zone",
+              "id": "tide_wall",
+              "at": "self",
+              "radius": 90,
+              "duration": 3.0,
+              "interval": 0.5,
+              "affects": "ally",
+              "heal_pct": 0.01
+            }
+          ],
+          "decision": "escort",
+          "vfx": "identity_blastoise",
+          "sfx": "identity_squirtle"
+        },
+        {
+          "id": "hydro_push",
+          "trigger": {
+            "on": "signature_hit"
+          },
+          "icd": 0.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 140,
+              "duration": 0.35
+            }
+          ],
+          "decision": "hydro_push",
+          "vfx": "identity_blastoise",
+          "sfx": "identity_squirtle"
+        },
+        {
+          "id": "brace",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 160,
+            "min_power": 16
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 0.9
+            }
+          ],
+          "decision": "brace",
+          "vfx": "identity_blastoise",
+          "sfx": "identity_squirtle"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_squirtle": {
+      "type": "water",
+      "note": "杰尼龟个性：缩壳时的半透明壳罩（dome）+ 反弹水花",
+      "cast": [
+        {"p": "dome", "at": "caster", "r": 30, "life": 0.6, "color": "#9fd8ff", "key": true}
+      ],
+      "travel": {"shape": "none", "trail": "none", "size": 1.0},
+      "impact": [
+        {"p": "debris", "at": "target", "n": 6, "style": "drops", "key": true}
+      ],
+      "aura": {"id": "guard_up", "color": "#9fd8ff"},
+      "low": {
+        "cast": [{"p": "dome", "at": "caster", "r": 30, "life": 0.6, "color": "#9fd8ff", "key": true}],
+        "impact": [{"p": "debris", "at": "target", "n": 6, "style": "drops", "key": true}]
+      }
+    },
+    "identity_wartortle": {
+      "type": "water",
+      "note": "卡咪龟个性：护卫连线（streak 从自身到队友）+ 队友护罩；架势时正面屏障",
+      "cast": [
+        {"p": "barrier", "at": "caster", "r": 34, "life": 0.5, "color": "#7fc4ff", "key": true}
+      ],
+      "travel": {"shape": "none", "trail": "none", "size": 1.0, "beam": [{"p": "streak", "from": "caster", "at": "target", "life": 0.35, "key": true}]},
+      "impact": [
+        {"p": "dome", "at": "target", "r": 32, "life": 0.5, "color": "#7fc4ff", "key": true}
+      ],
+      "low": {
+        "cast": [{"p": "barrier", "at": "caster", "r": 34, "life": 0.5, "color": "#7fc4ff", "key": true}],
+        "impact": [{"p": "dome", "at": "target", "r": 32, "life": 0.5, "color": "#7fc4ff", "key": true}]
+      }
+    },
+    "identity_blastoise": {
+      "type": "water",
+      "note": "水箭龟个性：水炮击退的直线水柱拖尾 + 落点水花；潮汐墙为友方脚下圆环",
+      "cast": [
+        {"p": "converge", "at": "caster", "n": 6, "r0": 46, "life": 0.35, "key": true}
+      ],
+      "travel": {"shape": "droplet", "trail": "bubbles", "size": 1.3},
+      "impact": [
+        {"p": "streak", "from": "caster", "at": "target", "life": 0.3, "key": true},
+        {"p": "debris", "at": "target", "n": 10, "style": "drops"},
+        {"p": "ring", "at": "target_feet", "r0": 16, "r1": 80, "w": 5, "squash": 0.5, "life": 0.5}
+      ],
+      "low": {
+        "cast": [{"p": "converge", "at": "caster", "n": 6, "r0": 46, "life": 0.35, "key": true}],
+        "impact": [{"p": "streak", "from": "caster", "at": "target", "life": 0.3, "key": true}]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_squirtle": {
+      "path": "res://assets/audio/identity/squirtle.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

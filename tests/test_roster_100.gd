@@ -54,10 +54,14 @@ func _initialize() -> void:
 		_check(unit.move_ids.size() == 2, "%s two normal moves" % family)
 		for stage in range(1, unit.max_evolution_stage + 1):
 			unit.apply_stage(creature, stage)
-			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(BattleUnit.stage_entry(creature, stage).get("speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
+			# v7：个性层的 move_speed_mult 乘进速度（stat_mult.speed 已乘进阶段 speed_mult）
+			var se: Dictionary = BattleUnit.stage_entry(creature, stage)
+			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(se.get("speed_mult", 1.0)) * float(se.get("move_speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
 			_check(is_equal_approx(unit.radius, float(creature["radius"]) * unit.visual_scale / float(creature["visual_scale"])), "%s stage %d collision size" % [family, stage])
-			var stage_role: String = str(BattleUnit.stage_entry(creature, stage).get("role", creature.get("role", "")))
-			_check(unit.role == stage_role, "%s stage %d role" % [family, stage])
+			# v7：共享移动画像 = 阶段 move_style（个性层按姿态写入，配招不匹配时回退旧职业），缺省旧职业；u.role 是五定位
+			var stage_role: String = str(se.get("move_style", se.get("role", creature.get("role", ""))))
+			_check(unit.move_style == stage_role, "%s stage %d role" % [family, stage])
+			_check(unit.role == str(creature.get("unite_role", "")), "%s stage %d UNITE role fixed per family" % [family, stage])
 			_check(unit.preferred_range > 0.0, "%s stage %d preferred range" % [family, stage])
 			_check(unit.move_ids[0] != unit.move_ids[1], "%s stage %d distinct skills" % [family, stage])
 			for move_id: String in unit.move_ids:
@@ -70,20 +74,20 @@ func _initialize() -> void:
 	var harden_id: String = "canon_harden" if canon_merged else "roster_harden"
 	var weedle := BattleUnit.new()
 	weedle.setup("weedle_test", "player", 0, "weedle", config.creature("weedle"))
-	_check(weedle.role == "melee", "Weedle enters as melee")
+	_check(weedle.move_style == "melee", "Weedle enters as melee")
 	weedle.apply_stage(config.creature("weedle"), 2)
-	_check(weedle.role == "tank" and weedle.move_ids.has(harden_id), "Kakuna becomes defensive tank")
+	_check(weedle.move_style == "tank" and weedle.move_ids.has(harden_id), "Kakuna becomes defensive tank")
 	weedle.apply_stage(config.creature("weedle"), 3)
-	_check(weedle.role == "melee" and not weedle.move_ids.has(harden_id), "Beedrill becomes melee attacker")
+	_check(weedle.move_style == "melee" and not weedle.move_ids.has(harden_id), "Beedrill becomes melee attacker")
 	# 合法招式只有近战 / 变化的形态改为近战职业（绿毛虫、烈雀线），保证 AI 能贴身出手
 	var caterpie := BattleUnit.new()
 	caterpie.setup("caterpie_test", "player", 0, "caterpie", config.creature("caterpie"))
-	_check(caterpie.role == "melee", "Caterpie enters as melee (only contact moves are legal)")
+	_check(caterpie.move_style == "melee", "Caterpie enters as melee (only contact moves are legal)")
 	var spearow := BattleUnit.new()
 	spearow.setup("spearow_test", "player", 0, "spearow", config.creature("spearow"))
-	_check(spearow.role == "melee", "Spearow is melee")
+	_check(spearow.move_style == "melee", "Spearow is melee")
 	spearow.apply_stage(config.creature("spearow"), 2)
-	_check(spearow.role == "melee", "Fearow is melee")
+	_check(spearow.move_style == "melee", "Fearow is melee")
 	# 每条 roster 进化线：合并后各阶段配招等于 moves_canon.json 的 learnset，且每次进化都有变化
 	if canon_merged:
 		var canon_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))

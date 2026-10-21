@@ -8,6 +8,7 @@ extends SceneTree
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleArena := preload("res://scripts/battle/battle_arena.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
 # 契约事件表：type -> 必填字段（type、time、tick 另行检查）
 const EVENT_FIELDS := {
@@ -50,6 +51,13 @@ const EVENT_FIELDS := {
 	# v5
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	# v7 个性与定位 AI
+	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
+	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
+	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
+	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
+	"blink": ["unit_id", "side", "from", "to", "mode"],
+	"ai_decision": ["unit_id", "side", "decision", "target_id"],
 }
 const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "fainted", "channeling"]
 const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range"]
@@ -256,7 +264,8 @@ func _test_shared_action_pacing() -> void:
 				_check(time - float(previous["time"]) >= float(previous["interval"]) - 1.0 / float(sim.tick_rate) - 0.001,
 					"%s cannot alternate moves faster than shared interval" % uid)
 			var mv: Dictionary = sim.config.move(String(ev["move_id"]))
-			starts[uid] = {"time": time, "interval": float(mv.get("action_start_interval", interval))}
+			# v7：形态 action_interval_multiplier 与 haste 等状态缩放共用节拍（sim.action_interval_multiplier）
+			starts[uid] = {"time": time, "interval": float(mv.get("action_start_interval", interval)) * sim.action_interval_multiplier(sim.units[uid])}
 			if not checked_snapshot:
 				var snap: Dictionary = sim.snapshot("player")
 				var restored = BattleSim.new(sim.config, 53)
@@ -318,7 +327,7 @@ func _test_config_accessors() -> void:
 	for side in ["player", "opponent"]:
 		_check((_base["teams"][side] as Array).size() == 3, "%s team has 3 creatures" % side)
 	for r in ["ranged", "melee", "tank", "support"]:
-		_check(not cfg.role(r).is_empty(), "role profile %s" % r)
+		_check(not cfg.move_style(r).is_empty() and cfg.role(r) == cfg.move_style(r), "move_style profile %s" % r)
 	for sid in ["atk_up", "def_up", "slow", "regen", "burn", "mark", "taunt"]:
 		_check(not cfg.status_def(sid).is_empty(), "status %s defined" % sid)
 	_check(is_equal_approx(cfg.type_multiplier("water", "fire"), 2.0), "type multiplier")
@@ -332,7 +341,10 @@ func _test_config_accessors() -> void:
 	for uid in sim.units:
 		var u = sim.units[uid]
 		_check(u.signature_move_id == String(_base["creatures"][u.creature_id]["signature"]), "%s signature move" % uid)
-		_check(u.role == String(_base["creatures"][u.creature_id]["role"]) and u.evolution_stage == 1, "%s role / stage 1" % uid)
+		# v7：u.role = 五定位（creature.unite_role），共享移动画像 = u.move_style（阶段 move_style，缺省旧职业）
+		var st1: Dictionary = BattleUnit.stage_entry(_base["creatures"][u.creature_id], 1)
+		_check(u.role == String(_base["creatures"][u.creature_id].get("unite_role", "")) and u.evolution_stage == 1, "%s role / stage 1" % uid)
+		_check(u.move_style == String(st1.get("move_style", _base["creatures"][u.creature_id]["role"])), "%s move_style" % uid)
 		_check(u.partner_skill_id == String(_base["creatures"][u.creature_id]["partner_skill"]), "%s partner skill" % uid)
 
 
@@ -427,7 +439,8 @@ func _test_time_limit() -> void:
 func _test_terrain_damage() -> void:
 	# 同种子同状态的两个 sim，只差地形；同一招对同一目标伤害不同
 	var cases := [
-		["water", "player", "water_gun", 1.5],
+		# v7：杰尼龟线的配招由个性层换成可学的 canon 招式（data/identity/squirtle.json）
+		["water", "player", "canon_water_gun", 1.5],
 		["water", "opponent", "ember", 0.5],
 		["grass", "opponent", "razor_leaf", 1.5],
 	]
@@ -830,20 +843,25 @@ func _test_smooth_movement() -> void:
 		var prev := {}
 		var trail := {}
 		while not sim.is_over and sim.elapsed < 90.0:
+			var forced_pre := {}
+			for u in sim.all_on_field_units():
+				forced_pre[u.id] = sim.identity.is_displaced(u)
 			sim.step()
 			_drain(sim)
 			for u in sim.all_on_field_units():
 				var pv = prev.get(u.id)
-				var moving_now: bool = MOVE_STATES.has(u.state) and u.velocity.length() > MIN_MOVE_SPEED
+				# v7：个性强制位移（击退 / 侧移突进）是刻意的爆发，不是转向，排除在突变统计之外
+				var forced: bool = bool(forced_pre.get(u.id, false)) or sim.identity.is_displaced(u)
+				var moving_now: bool = MOVE_STATES.has(u.state) and u.velocity.length() > MIN_MOVE_SPEED and not forced
 				if moving_now:
 					moving_ticks += 1
 					if sim.arena.is_blocked(u.position, u.radius + 0.5) and u.velocity.length() < u.speed * 0.2:
 						wall_push += 1
-				if pv != null and moving_now and MOVE_STATES.has(String(pv[1])) and (pv[0] as Vector2).length() > MIN_MOVE_SPEED:
+				if pv != null and moving_now and not bool(pv[2]) and MOVE_STATES.has(String(pv[1])) and (pv[0] as Vector2).length() > MIN_MOVE_SPEED:
 					pairs += 1
 					if rad_to_deg(absf((pv[0] as Vector2).angle_to(u.velocity))) > SHARP_TURN_DEG:
 						sharp += 1
-				prev[u.id] = [u.velocity, u.state]
+				prev[u.id] = [u.velocity, u.state, forced]
 				var tr: Array = trail.get(u.id, [])
 				tr.append(u.position)
 				if tr.size() > JITTER_WINDOW_TICKS:
