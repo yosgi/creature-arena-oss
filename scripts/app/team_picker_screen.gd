@@ -12,6 +12,7 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
+const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 
 signal team_confirmed(team: Array)
 signal back_requested()
@@ -29,10 +30,14 @@ var hint_label: Label
 var status_label: Label
 var slot_buttons: Array[Button] = []
 var entry_buttons: Dictionary = {}       # family id -> Button
+var detail_buttons: Dictionary = {}      # family id -> Button
 var save_button: Button
 var back_button: Button
 var scroll: ScrollContainer
 var touch = null
+var detail: Control = null
+var detail_form := ""
+var detail_scroll: ScrollContainer = null
 
 
 # p_icons：form_icons.gd（推荐）；传入其他对象（如旧调用方的 SpriteLibrary）时自建 form_icons
@@ -113,22 +118,35 @@ func _ready() -> void:
 	for form in entries:
 		var f: Dictionary = form
 		var id: String = str(f["family_id"])
+		var item := UiStyle.make_hbox(6)
+		item.custom_minimum_size.x = 300
+		grid.add_child(item)
 		var button := UiStyle.make_button("", UiStyle.LINK_ACCENT, 24, 104)
 		button.name = "Pick_" + id
-		button.custom_minimum_size.x = 300
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width", 64)
+		button.add_theme_constant_override("icon_max_width", 52)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		# 未解锁：头像显示为剪影（不剧透未遇见的形态，也更明确是锁定状态）
 		button.add_theme_color_override("icon_disabled_color", Color(0.05, 0.07, 0.1, 0.9))
 		button.pressed.connect(_select_species.bind(id))
 		icons.request(button, str(f.get("sprite_dir", "")))
-		grid.add_child(button)
+		item.add_child(button)
 		touch.add_item(button)
 		TouchList.enable_keyboard_focus(button)
 		entry_buttons[id] = button
+		if progress != null:
+			var info := UiStyle.make_button("", UiStyle.LINK_ACCENT, 20, 104)
+			info.name = "Info_" + id
+			info.custom_minimum_size.x = 96
+			info.pressed.connect(_open_detail.bind(id))
+			item.add_child(info)
+			touch.add_item(info)
+			TouchList.enable_keyboard_focus(info, UiStyle.LINK_ACCENT)
+			detail_buttons[id] = info
 	status_label = UiStyle.make_label("", 24, UiStyle.RED)
 	status_label.name = "Status"
 	col.add_child(status_label)
@@ -160,7 +178,77 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and is_visible_in_tree():
 		get_viewport().set_input_as_handled()
-		back_requested.emit()
+		if detail != null:
+			_close_detail()
+		else:
+			back_requested.emit()
+
+
+func _open_detail(family_id: String, with_sound: bool = true) -> void:
+	if progress == null:
+		return
+	_close_detail()
+	if with_sound:
+		ui_sound.emit("ui_click")
+	detail_form = content.stage1_form(family_id)
+	var overlay := Control.new()
+	overlay.name = "TeamDetail"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(overlay)
+	detail = overlay
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(dim)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 36)
+	margin.add_theme_constant_override("margin_bottom", 36)
+	overlay.add_child(margin)
+	var panel := UiStyle.make_panel()
+	margin.add_child(panel)
+	var outer := UiStyle.make_vbox(12)
+	panel.add_child(outer)
+	detail_scroll = ScrollContainer.new()
+	detail_scroll.name = "DetailScroll"
+	detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(detail_scroll)
+	TouchList.attach(detail_scroll)
+	var body := UiStyle.make_vbox(10)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_scroll.add_child(body)
+	# 复用图鉴的完整属性、配招与进化数据生成逻辑；不把整页图鉴加入场景树。
+	var renderer := PokedexScreen.new()
+	renderer.setup(progress, icons)
+	renderer.fill_detail_body(body, detail_form)
+	renderer.free()
+	var close := UiStyle.make_button(Loc.t("progress.dialog.close"), UiStyle.DIM, 30, 88)
+	close.name = "CloseDetail"
+	close.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		_close_detail())
+	outer.add_child(close)
+
+
+func _close_detail() -> void:
+	if detail != null and is_instance_valid(detail):
+		detail.queue_free()
+		remove_child(detail)
+	detail = null
+	detail_scroll = null
+
+
+func _restore_detail_scroll(value: int) -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if detail_scroll != null and is_instance_valid(detail_scroll):
+		detail_scroll.scroll_vertical = value
 
 
 func _choose_slot(index: int) -> void:
@@ -218,9 +306,16 @@ func refresh_texts() -> void:
 			var shown: String = progress.family_display_name(id) if progress != null else _name(id)
 			button.text = Loc.t("pokedex.team.entry_locked", {"dex": dex, "name": shown})
 			button.modulate = Color(1, 1, 1, 0.75)
+		if detail_buttons.has(id):
+			(detail_buttons[id] as Button).text = Loc.t("progress.team.info")
 	save_button.text = Loc.t("progress.team.save")
 	back_button.text = Loc.t("progress.back")
 
 
 func _on_locale_changed(_locale: String) -> void:
 	refresh_texts()
+	if detail != null and detail_form != "":
+		var family_id: String = content.family_of(detail_form)
+		var keep_scroll := detail_scroll.scroll_vertical if detail_scroll != null else 0
+		_open_detail(family_id, false)
+		_restore_detail_scroll.call_deferred(keep_scroll)
