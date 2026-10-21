@@ -13,6 +13,7 @@ const TESTS := [
 	"res://tests/test_battle_v3.gd",
 	"res://tests/test_battle_2v2.gd",
 	"res://tests/test_battle_v5.gd",
+	"res://tests/test_ultimate_patterns.gd",
 	"res://tests/test_combat_feel.gd",
 	"res://tests/test_positioning_pressure.gd",
 	"res://tests/test_identity_core.gd",

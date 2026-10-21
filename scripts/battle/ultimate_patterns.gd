@@ -1,0 +1,316 @@
+extends RefCounted
+
+# 可复用的大招机制。所有计时都在固定 tick 中推进，状态随房间快照同步。
+# 大招形状由原招式决定；pattern 决定命中后的追加阶段。投射物只记录发射方向，不追踪。
+const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "laser", "orb", "storm", "spikes", "ring"]
+const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
+const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff"}
+
+static func base_damage_scale(move: Dictionary) -> float:
+	var pattern: String = String(move.get("ultimate_pattern", ""))
+	if pattern == "delayed" or pattern == "orb": return 0.25
+	if pattern == "counter": return 0.35
+	if ["channel", "laser", "storm", "aura", "ring", "spikes", "clones", "ricochet", "slam", "dash"].has(pattern): return 0.45
+	return 1.0
+
+static func activate(sim, caster, tele: Dictionary) -> void:
+	var move_id: String = String(tele["move_id"])
+	var mv: Dictionary = sim.config.move(move_id)
+	var pattern: String = String(mv.get("ultimate_pattern", ""))
+	if not PATTERNS.has(pattern):
+		return
+	var center: Vector2 = tele["center"]
+	var direction: Vector2 = tele["direction"]
+	var effect := {"pattern": pattern, "owner_id": caster.id, "side": caster.side, "move_id": move_id,
+		"center": center, "direction": direction, "origin": caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
+		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
+		"age": 0.0, "duration": 0.0, "interval": 0.5, "next_pulse": 0.0, "pulse": 0}
+	match pattern:
+		"status":
+			for target in sim.enemy_on_field_units(caster.side):
+				if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
+					sim.apply_status(target, "slow", 2.0, caster.id, move_id)
+		"healing":
+			for ally in sim.allied_on_field_units(caster.side):
+				sim.heal_unit(ally, maxi(1, int(round(ally.max_hp * 0.18))), caster.id, move_id)
+				sim.apply_shield(ally, 1.6, 0.25)
+		"rage":
+			sim.apply_status(caster, "attack_up_2", 5.0, caster.id, move_id)
+			sim.apply_status(caster, "haste", 5.0, caster.id, move_id)
+		"counter":
+			sim.apply_shield(caster, 2.5, 0.5)
+			effect["duration"] = 2.5
+			effect["interval"] = 2.5
+		"channel", "laser":
+			effect["duration"] = 2.4
+			effect["interval"] = 0.6
+		"orbit":
+			effect["duration"] = 1.8
+			effect["interval"] = 0.45
+		"dash", "ricochet", "slam":
+			effect["duration"] = 1.8 if pattern == "dash" else 2.4
+			effect["interval"] = 0.36 if pattern == "ricochet" else 0.6
+		"delayed", "orb":
+			effect["duration"] = 1.5
+			effect["interval"] = 1.5
+		"aura", "storm", "spikes", "ring", "clones":
+			effect["duration"] = 3.0
+			effect["interval"] = 0.6
+			if pattern == "clones":
+				effect["charges"] = 2
+	if float(effect["duration"]) > 0.0:
+		effect["next_pulse"] = float(effect["interval"])
+		sim.ultimate_effects.append(effect)
+		if ["channel", "laser"].has(pattern):
+			sim.set_unit_state(caster, "channeling", "")
+	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
+	if field != "":
+		add_field(sim, field, caster, center, 108.0, 7.0)
+	sim.emit_event("ultimate_pattern_started", {"pattern": pattern, "unit_id": caster.id, "side": caster.side,
+		"move_id": move_id, "center": center, "duration": effect["duration"]})
+
+static func tick(sim) -> void:
+	for i in range(sim.field_zones.size() - 1, -1, -1):
+		var field: Dictionary = sim.field_zones[i]
+		field["time_left"] = float(field["time_left"]) - sim.tick_delta
+		if float(field["time_left"]) <= 0.0:
+			sim.field_zones.remove_at(i)
+			continue
+		if String(field["kind"]) == "grass":
+			for unit in sim.all_on_field_units():
+				if unit.is_alive() and unit.position.distance_to(field["center"]) <= float(field["radius"]):
+					unit.heal_carry += float(unit.max_hp) * 0.008 * sim.tick_delta
+					var n := int(floor(unit.heal_carry))
+					if n > 0:
+						unit.heal_carry -= float(n)
+						sim.heal_unit(unit, n, String(field["owner_id"]), "")
+		if String(field["kind"]) == "lava" and sim.tick % sim.tick_rate == 0:
+			for unit in sim.all_on_field_units():
+				if unit.is_alive() and not sim.same_team(unit.side, String(field["side"])) and unit.position.distance_to(field["center"]) <= float(field["radius"]):
+					sim.apply_status(unit, "burn", 1.5, String(field["owner_id"]), "")
+	for i in range(sim.ultimate_effects.size() - 1, -1, -1):
+		var e: Dictionary = sim.ultimate_effects[i]
+		var caster = sim.units.get(String(e["owner_id"]))
+		if caster == null or not caster.is_on_field() or not caster.is_alive():
+			sim.ultimate_effects.remove_at(i)
+			continue
+		if ["channel", "laser"].has(String(e["pattern"])) and sim.is_incapacitated(caster):
+			sim.emit_event("ultimate_pattern_interrupted", {"unit_id": caster.id, "move_id": e["move_id"], "pattern": e["pattern"]})
+			sim.set_unit_state(caster, "idle", "")
+			sim.ultimate_effects.remove_at(i)
+			continue
+		e["age"] = float(e["age"]) + sim.tick_delta
+		while float(e["age"]) + 0.000001 >= float(e["next_pulse"]) and float(e["next_pulse"]) <= float(e["duration"]) + 0.000001:
+			pulse(sim, caster, e)
+			e["next_pulse"] = float(e["next_pulse"]) + float(e["interval"])
+		if float(e["age"]) >= float(e["duration"]):
+			if ["channel", "laser"].has(String(e["pattern"])) and caster.state == "channeling":
+				sim.set_unit_state(caster, "idle", "")
+			sim.ultimate_effects.remove_at(i)
+
+static func pulse(sim, caster, e: Dictionary) -> void:
+	var pattern: String = String(e["pattern"])
+	var pulse_index: int = int(e["pulse"])
+	e["pulse"] = pulse_index + 1
+	var center: Vector2 = e["center"]
+	var radius: float = float(e["radius"])
+	var direction: Vector2 = e["direction"]
+	var line := false
+	var damage := true
+	match pattern:
+		"counter":
+			center = caster.position
+			radius = 88.0
+			if int(e.get("stored_damage", 0)) <= 0:
+				damage = false
+		"channel", "laser":
+			line = true
+			center = caster.position
+		"orbit":
+			# 周身四枚能量弹依次直线发射；目标位置只在发射瞬间决定。
+			var target = _nearest(sim, caster)
+			var aim: Vector2 = target.position if target != null else caster.position + caster.facing * 120.0
+			var mv: Dictionary = sim.config.move(String(e["move_id"]))
+			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), mv, 0.0, 0.24)
+			center = caster.position
+			damage = false
+		"dash", "ricochet":
+			var to: Vector2 = e["center"] if pattern == "dash" else Vector2(sim.arena.size.x * (0.82 if pulse_index % 2 == 0 else 0.18), sim.arena.size.y * (0.25 if pulse_index % 2 == 0 else 0.75))
+			var start: Vector2 = caster.position
+			caster.position = sim.arena.clamp_to_bounds(to, caster.radius)
+			center = start.lerp(caster.position, 0.5)
+			line = true
+			direction = (caster.position - start).normalized()
+			e["length"] = start.distance_to(caster.position)
+			e["origin"] = start
+		"slam":
+			center = Vector2(e["center"].x, sim.arena.size.y * (0.2 if pulse_index % 2 == 0 else 0.8))
+			caster.position = sim.arena.clamp_to_bounds(center, caster.radius)
+			radius = 80.0
+		"delayed", "orb":
+			radius = 105.0 if pattern == "delayed" else 125.0
+		"aura":
+			center = caster.position
+			radius = 82.0
+		"storm":
+			radius = 120.0
+		"spikes":
+			center = e["center"] + direction * (float(pulse_index) - 2.0) * 35.0
+			radius = 36.0
+		"ring":
+			center = caster.position
+			radius = 42.0 + float(pulse_index) * 24.0
+		"clones":
+			center = caster.position + Vector2.RIGHT.rotated(TAU * float(pulse_index) / 5.0) * 76.0
+			radius = 55.0
+	var hit_ids: Array = []
+	if damage:
+		for target in sim.enemy_on_field_units(caster.side):
+			if not target.is_targetable():
+				continue
+			var hit: bool = target.position.distance_to(center) <= radius + target.radius
+			if line:
+				var start: Vector2 = e["origin"] if ["dash", "ricochet"].has(pattern) else caster.position
+				var end: Vector2 = start + direction * float(e["length"])
+				var d := end - start
+				var projected := clampf((target.position - start).dot(d) / maxf(1.0, d.length_squared()), 0.0, 1.0)
+				hit = target.position.distance_to(start + d * projected) <= float(e["width"]) * 0.5 + target.radius
+			if hit:
+				hit_ids.append(target.id)
+				# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
+				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.24))
+				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale)
+				if amt > 0 and pattern == "storm":
+					if pulse_index == 2:
+						sim.apply_status(target, "stun", 0.45, caster.id, String(e["move_id"]))
+					elif pulse_index < 2:
+						sim.apply_status(target, "slow", 1.2, caster.id, String(e["move_id"]))
+		for barrel in sim.barrels.duplicate():
+			if String(barrel.get("state", "")) == "landed" and barrel["position"].distance_to(center) <= radius + sim.barrel_radius():
+				sim.damage_barrel(barrel, maxi(1, int(round(float(sim.barrel_damage(caster, String(e["move_id"]))) * 0.35))), caster)
+		sim._process_faints()
+	sim.emit_event("ultimate_pulse", {"pattern": pattern, "unit_id": caster.id, "side": caster.side, "move_id": e["move_id"],
+		"center": center, "origin": e["origin"] if ["dash", "ricochet"].has(pattern) else caster.position,
+		"radius": radius, "direction": direction, "length": e["length"], "width": e["width"], "line": line,
+		"pulse": pulse_index, "hit_ids": hit_ids})
+
+static func _nearest(sim, caster):
+	var best = null
+	var dist := INF
+	for target in sim.enemy_on_field_units(caster.side):
+		if target.is_targetable():
+			var d: float = caster.position.distance_squared_to(target.position)
+			if d < dist:
+				dist = d
+				best = target
+	return best
+
+static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float) -> void:
+	if sim.field_zones.size() >= 2:
+		sim.field_zones.pop_front()
+	var field := {"kind": kind, "owner_id": caster.id, "side": caster.side, "center": sim.arena.clamp_to_bounds(center, radius),
+		"radius": radius, "time_left": duration, "duration": duration}
+	sim.field_zones.append(field)
+	sim.emit_event("field_zone_started", field.duplicate())
+
+static func _field_at(sim, unit) -> String:
+	if unit == null:
+		return ""
+	for i in range(sim.field_zones.size() - 1, -1, -1):
+		var z: Dictionary = sim.field_zones[i]
+		if unit.position.distance_to(z["center"]) <= float(z["radius"]):
+			return String(z["kind"])
+	return ""
+
+static func speed_mult(sim, unit) -> float:
+	match _field_at(sim, unit):
+		"water": return 1.15
+		"ice": return 0.8
+		"lava": return 0.9
+	return 1.0
+
+static func dash_mult(sim, unit) -> float:
+	return 0.65 if _field_at(sim, unit) == "ice" else 1.0
+
+static func attack_mult(sim, attacker, move_type: String) -> float:
+	var kind := _field_at(sim, attacker)
+	if kind == "electric" and move_type == "electric": return 1.2
+	if kind == "lava" and move_type == "fire": return 1.18
+	if kind == "water" and move_type == "fire": return 0.8
+	if kind == "mist" and move_type == "psychic": return 1.18
+	return 1.0
+
+static func defense_mult(sim, target) -> float:
+	return 0.85 if _field_at(sim, target) == "rock" else 1.0
+
+static func status_duration_mult(sim, target, status_id: String) -> float:
+	var kind := _field_at(sim, target)
+	if kind == "water" and status_id == "burn": return 0.5
+	if kind == "rock" and ["stun", "sleep", "paralysis"].has(status_id): return 0.7
+	return 1.0
+
+static func target_penalty(sim, target, reacquiring: bool) -> float:
+	var penalty := 0.5 if reacquiring and _field_at(sim, target) == "mist" else 0.0
+	for e in sim.ultimate_effects:
+		if String(e["pattern"]) == "clones" and String(e["owner_id"]) == target.id:
+			penalty += 0.65
+	return penalty
+
+static func intercept_clone(sim, target, move_id: String, move: Dictionary) -> bool:
+	if String(move.get("kind", "")) == "signature":
+		return false
+	for e in sim.ultimate_effects:
+		if String(e["pattern"]) == "clones" and String(e["owner_id"]) == target.id and int(e.get("charges", 0)) > 0:
+			if sim.rng.randf() < 0.35:
+				e["charges"] = int(e["charges"]) - 1
+				sim.emit_event("clone_intercept", {"unit_id": target.id, "side": target.side, "move_id": move_id, "charges": e["charges"]})
+				return true
+	return false
+
+static func chain_hit(sim, attacker, first_target, move_id: String) -> void:
+	if _field_at(sim, attacker) != "electric" or String(sim.config.move(move_id).get("type", "")) != "electric":
+		return
+	var other = null
+	var dist := 110.0 * 110.0
+	for target in sim.enemy_on_field_units(attacker.side):
+		if target.id == first_target.id or not target.is_targetable():
+			continue
+		var d: float = first_target.position.distance_squared_to(target.position)
+		if d < dist:
+			dist = d
+			other = target
+	if other != null:
+		sim.apply_hit(attacker, other, move_id, true, -1, 0.22, false)
+		sim.emit_event("field_chain", {"from": first_target.position, "to": other.position, "move_id": move_id})
+
+static func record_damage(sim, target, amount: int) -> void:
+	for e in sim.ultimate_effects:
+		if String(e["pattern"]) == "counter" and String(e["owner_id"]) == target.id:
+			e["stored_damage"] = mini(200, int(e.get("stored_damage", 0)) + amount)
+
+static func restore_effects(raw: Variant) -> Array:
+	var out: Array = []
+	if raw is Array:
+		for item in raw:
+			if item is Dictionary and PATTERNS.has(String(item.get("pattern", ""))):
+				var e: Dictionary = item.duplicate()
+				for key in ["center", "direction", "origin"]:
+					e[key] = _vec(e.get(key))
+				out.append(e)
+	return out
+
+static func restore_fields(raw: Variant) -> Array:
+	var out: Array = []
+	if raw is Array:
+		for item in raw:
+			if item is Dictionary and FIELD_COLORS.has(String(item.get("kind", ""))):
+				var e: Dictionary = item.duplicate()
+				e["center"] = _vec(e.get("center"))
+				out.append(e)
+	return out
+
+static func _vec(v: Variant) -> Vector2:
+	if v is Vector2: return v
+	if v is Array and v.size() >= 2: return Vector2(float(v[0]), float(v[1]))
+	if v is Dictionary: return Vector2(float(v.get("x", 0.0)), float(v.get("y", 0.0)))
+	return Vector2.ZERO

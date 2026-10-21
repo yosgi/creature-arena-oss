@@ -16,6 +16,7 @@ const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
 # v7：战斗个性规则引擎（触发 / 效果原语、持续区域 sim.zones），见 identity_rules.gd 与 docs/v7_unite_contract.md 第 3 节。
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 # 1v1 席位（旧版默认）与 2v2 席位，顺序即 sides 的固定顺序（事件 / 结算顺序依赖它，保证确定性）。
 const SIDES: Array[String] = ["player", "opponent"]
@@ -80,6 +81,8 @@ var barrels: Array = []
 # v7 个性持续区域（非碰撞体）：id, def_id, owner, side, position, radius, time_left, interval, tick_left, affects(enemy|ally),
 # vfx, follow, power, type, dot_pct, status, status_duration, heal_pct, move_id, rule_id, partner。由 identity 维护。
 var zones: Array = []
+var ultimate_effects: Array = []       # 持续大招；每 tick 确定性推进
+var field_zones: Array = []            # 技能生成的局部场地（不参与碰撞）
 var identity                        # IdentityRules
 var is_over: bool = false
 # 1v1：获胜席位（player / opponent / draw）；2v2：等于 winner_team
@@ -424,6 +427,7 @@ func step() -> void:
 	tick += 1
 	elapsed += tick_delta
 	_tick_terrain()
+	UltimatePatterns.tick(self)
 	_tick_shields()
 	_tick_statuses()
 	_tick_partners()
@@ -750,7 +754,15 @@ func effective_defense(u) -> float:
 
 # 移动速度：基础 × 状态 × 地形。
 func effective_speed(u) -> float:
-	return u.speed * config.get_float("sim", "movement_speed_multiplier", 1.0) * stat_mult(u, "speed") * terrain_speed_multiplier()
+	return u.speed * config.get_float("sim", "movement_speed_multiplier", 1.0) * stat_mult(u, "speed") * terrain_speed_multiplier() * UltimatePatterns.speed_mult(self, u)
+
+
+func field_target_penalty(u, reacquiring: bool) -> float:
+	return UltimatePatterns.target_penalty(self, u, reacquiring)
+
+
+func field_dash_multiplier(u) -> float:
+	return UltimatePatterns.dash_mult(self, u)
 
 
 func is_taunting(u) -> bool:
@@ -831,6 +843,7 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	if def.is_empty():
 		return false
 	var dur := duration if duration > TIME_EPSILON else float(def.get("duration", 0.0))
+	dur *= UltimatePatterns.status_duration_mult(self, u, status_id)
 	if dur <= TIME_EPSILON:
 		return false
 	var control := String(def.get("control", ""))
@@ -1539,7 +1552,7 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 
 # 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
 # 记录发射时是否为伙伴（命中时按伙伴倍率结算，即使伙伴已退场）。
-func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0) -> void:
+func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0) -> void:
 	var speed: float = maxf(1.0, float(mv.get("projectile_speed", 300.0)))
 	var lead: float = clampf(config.get_float("projectiles", "aim_lead", 0.0), 0.0, 1.0)
 	var aim: Vector2 = aim_pos
@@ -1566,6 +1579,7 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"target_id": target_id,
 		"ended": false,
 		"partner": bool(u.is_partner),
+		"damage_scale": damage_scale,
 	})
 	_emit("projectile_launched", {
 		"projectile_id": pid,
@@ -1594,9 +1608,9 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 	var mv: Dictionary = config.move(move_id)
 	var mtype := String(override.get("type", mv.get("type", "normal")))
 	var effectiveness: float = config.type_multiplier(mtype, target.type)
-	var terrain_mult: float = config.terrain_type_multiplier(terrain, mtype)
+	var terrain_mult: float = config.terrain_type_multiplier(terrain, mtype) * UltimatePatterns.attack_mult(self, attacker, mtype)
 	var shield_mult: float = 1.0 - target.shield_reduction if target.has_shield() else 1.0
-	var taken_mult: float = damage_taken_mult(target, attacker)
+	var taken_mult: float = damage_taken_mult(target, attacker) * UltimatePatterns.defense_mult(self, target)
 	var pmult: float = partner_mult("attack_mult") if from_partner else 1.0
 	var variance: float = config.get_float("damage", "variance", 0.0)
 	var roll: float = rng.randf_range(1.0 - variance, 1.0 + variance)
@@ -1654,7 +1668,7 @@ func cancel_dash(u) -> void:
 # from_partner：-1 = 按攻击方当前是否为伙伴；0 / 1 = 调用方指定（投射物按发射时记录）。
 # v5：目标在保护屏障中 → 发 protect_blocked，不扣血不加状态；power <= 0 的招式只施加状态（不发 damage、
 # 不推进抽牌进度、不判暴击）；造成伤害会唤醒睡眠中的目标。status_chance（缺省 1.0）< 1 时用公开流掷附加状态。
-func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1) -> int:
+func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true) -> int:
 	if is_over or target == null or not target.is_targetable():
 		return 0
 	# 同队不互伤（各调用方已只选敌队，此处兜底）
@@ -1662,13 +1676,15 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		return 0
 	var fp: bool = (attacker != null and attacker.is_partner) if from_partner < 0 else from_partner == 1
 	var mv: Dictionary = config.move(move_id)
+	if UltimatePatterns.intercept_clone(self, target, move_id, mv):
+		return 0
 	if is_protected(target):
 		_emit("protect_blocked", {"unit_id": target.id, "side": target.side, "source_id": attacker.id if attacker != null else "", "move_id": move_id})
 		return 0
 	var amount := 0
 	if float(mv.get("power", 0.0)) > 0.0:
 		var dmg := compute_damage(attacker, target, move_id, fp)
-		amount = int(dmg["amount"])
+		amount = maxi(1, int(round(float(dmg["amount"]) * damage_scale)))
 		# v7：护卫转伤（redirect）先把一部分伤害转给同队护卫者
 		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
 		target.hp = maxi(0, target.hp - amount)
@@ -1699,6 +1715,9 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		identity.on_damaged(self, target, attacker, move_id, amount)
 		if target.hp <= 0:
 			identity.on_kill(self, attacker, target, move_id)
+		UltimatePatterns.record_damage(self, target, amount)
+		if allow_field_chain:
+			UltimatePatterns.chain_hit(self, attacker, target, move_id)
 	if not defer:
 		_process_faints()
 	return amount
@@ -1958,9 +1977,9 @@ func _update_projectiles() -> void:
 			if owner != null:
 				var fp: int = 1 if bool(p.get("partner", false)) else 0
 				if best_unit != null:
-					apply_hit(owner, best_unit, String(p["move_id"]), false, fp)
+					apply_hit(owner, best_unit, String(p["move_id"]), false, fp, float(p.get("damage_scale", 1.0)))
 				elif not best_barrel.is_empty():
-					damage_barrel(best_barrel, barrel_damage(owner, String(p["move_id"]), fp), owner)
+					damage_barrel(best_barrel, maxi(1, int(round(float(barrel_damage(owner, String(p["move_id"]), fp)) * float(p.get("damage_scale", 1.0))))), owner)
 			continue
 		p["position"] = next
 		p["travel_left"] = left - seg_len
@@ -2074,11 +2093,13 @@ func _resolve_signature(t: Dictionary) -> void:
 	if caster == null:
 		return
 	identity.on_cast(self, caster, String(t["move_id"]))
+	var base_scale: float = UltimatePatterns.base_damage_scale(config.move(String(t["move_id"])))
 	for h in hits:
-		if apply_hit(caster, h, String(t["move_id"]), true) > 0:
+		if apply_hit(caster, h, String(t["move_id"]), true, -1, base_scale) > 0:
 			identity.on_signature_hit(self, caster, h, String(t["move_id"]))
 	for b in hit_barrels:
 		damage_barrel(b, barrel_damage(caster, String(t["move_id"])), caster)
+	UltimatePatterns.activate(self, caster, t)
 	_process_faints()
 
 
@@ -2252,6 +2273,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			# v7：重连后命中结算一致（伙伴倍率、指定目标）
 			"target_id": String(p.get("target_id", "")),
 			"partner": bool(p.get("partner", false)),
+			"damage_scale": float(p.get("damage_scale", 1.0)),
 		})
 	var teles: Array = []
 	for t in telegraphs:
@@ -2286,6 +2308,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"telegraphs": teles,
 		"barrels": bars,
 		"zones": identity.zones_view(self),
+		"ultimate_effects": ultimate_effects.duplicate(true),
+		"field_zones": field_zones.duplicate(true),
 		"zones_next_id": identity.next_zone_id,
 		"sides": sides_out,
 		"hand": rules.get_hand(viewer) if viewer != "" else [],
@@ -2422,6 +2446,7 @@ func load_snapshot(snap: Dictionary) -> void:
 			"target_id": String(p.get("target_id", "")),
 			"ended": false,
 			"partner": bool(p.get("partner", false)),
+			"damage_scale": float(p.get("damage_scale", 1.0)),
 		})
 	telegraphs = []
 	for item in snap.get("telegraphs", []):
@@ -2453,6 +2478,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			"time_left": float(b.get("time_left", 0.0)),
 		})
 	identity.load_zones(self, snap.get("zones", []), int(snap.get("zones_next_id", 1)))
+	ultimate_effects = UltimatePatterns.restore_effects(snap.get("ultimate_effects", []))
+	field_zones = UltimatePatterns.restore_fields(snap.get("field_zones", []))
 	identity.reset_positions(self)
 	var hand_snap: Array = snap.get("hand", []) if snap.get("hand", []) is Array else []
 	var viewer := String(snap.get("viewer_side", ""))

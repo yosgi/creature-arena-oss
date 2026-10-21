@@ -374,6 +374,7 @@ func _pick_target(sim, u) -> Dictionary:
 		if not e.is_alive():
 			continue
 		var score: float = -u.position.distance_to(e.position) / TARGET_DIST_NORM + chase * (1.0 - e.hp_ratio())
+		score -= sim.field_target_penalty(e, e.id != String(mem["target"]))
 		if ally != null and guard > 0.0:
 			score += guard * (1.0 - clampf(ally.position.distance_to(e.position) / TARGET_DIST_NORM, 0.0, 1.0)) * 0.5
 		if e.id == String(mem["target"]):
@@ -817,7 +818,7 @@ func _dash_step(sim, u, dt: float) -> void:
 		return
 	var to_t: Vector2 = t.position - u.position
 	var edge: float = to_t.length() - u.radius - t.radius
-	var step: float = float(dash["speed"]) * dt
+	var step: float = float(dash["speed"]) * dt * sim.field_dash_multiplier(u)
 	if edge > DASH_HIT_EDGE:
 		var adv := minf(step, edge - DASH_HIT_EDGE * 0.5)
 		u.position = sim.arena.clamp_to_bounds(u.position + to_t.normalized() * adv, u.radius)

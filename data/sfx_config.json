@@ -303,6 +303,7 @@
       "sfx": "signature_ready"
     },
     "signature_telegraph": "signature_telegraph",
+    "ultimate_pulse": "signature_hit",
     "signature_resolved": {
       "cases": [
         {

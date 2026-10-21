@@ -1,0 +1,121 @@
+extends SceneTree
+
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const Serde := preload("res://scripts/net/serde.gd")
+
+func _initialize() -> void:
+	var cfg = BattleConfig.load_default()
+	var seen := {}
+	var count := 0
+	for move_id in cfg.section("moves"):
+		var mv: Dictionary = cfg.move(String(move_id))
+		if String(mv.get("kind", "")) == "signature":
+			count += 1
+			var pattern := String(mv.get("ultimate_pattern", ""))
+			if not UltimatePatterns.PATTERNS.has(pattern):
+				_fail("unmapped signature: " + String(move_id))
+				return
+			seen[pattern] = true
+	if seen.size() != UltimatePatterns.PATTERNS.size():
+		_fail("missing pattern archetypes")
+		return
+	var sim = BattleSim.new(cfg, 44)
+	sim.set_tactics_enabled("opponent", false)
+	var caster = sim.get_active_unit("player")
+	var enemy = sim.get_active_unit("opponent")
+	caster.position = Vector2(240, 340)
+	enemy.position = Vector2(240, 240)
+	var tele := {"unit_id": caster.id, "side": caster.side, "move_id": "thunderbolt", "center": enemy.position,
+		"direction": Vector2.UP, "origin": caster.position, "radius": 80.0, "length": 200.0, "width": 70.0}
+	UltimatePatterns.activate(sim, caster, tele)
+	if sim.field_zones.size() != 1 or String(sim.field_zones[0]["kind"]) != "electric":
+		_fail("electric terrain was not created")
+		return
+	if sim.ultimate_effects.size() != 1 or String(sim.ultimate_effects[0]["pattern"]) != "orbit":
+		_fail("orbit effect was not created")
+		return
+	var json := Serde.to_json(sim.snapshot("player"))
+	var snap: Dictionary = Serde.from_json(json)
+	var mirror = BattleSim.new(cfg, 44)
+	mirror.load_snapshot(snap)
+	if mirror.ultimate_effects.size() != 1 or mirror.field_zones.size() != 1:
+		_fail("effect snapshot was not restored")
+		return
+	for i in 20:
+		UltimatePatterns.tick(sim)
+	if sim.projectiles.is_empty():
+		_fail("orbit did not launch projectile")
+		return
+	for pattern in UltimatePatterns.PATTERNS:
+		var move_id := ""
+		for key in cfg.section("moves"):
+			if String(cfg.move(String(key)).get("ultimate_pattern", "")) == pattern:
+				move_id = String(key)
+				break
+		var trial = BattleSim.new(cfg, 50)
+		trial.set_tactics_enabled("opponent", false)
+		var unit = trial.get_active_unit("player")
+		var opponent = trial.get_active_unit("opponent")
+		unit.position = Vector2(240, 350)
+		opponent.position = Vector2(240, 260)
+		trial.set_unit_state(unit, "idle", "")
+		trial.set_unit_state(opponent, "idle", "")
+		if pattern == "healing":
+			unit.hp -= 40
+		var hp_before: int = unit.hp
+		var position_before: Vector2 = unit.position
+		var template := {"unit_id": unit.id, "side": unit.side, "move_id": move_id, "center": opponent.position,
+			"direction": Vector2.UP, "origin": unit.position, "radius": 80.0, "length": 160.0, "width": 80.0}
+		UltimatePatterns.activate(trial, unit, template)
+		if pattern == "healing" and unit.hp <= hp_before:
+			_fail("healing pattern did not heal")
+			return
+		if pattern == "rage" and not unit.has_status("attack_up_2"):
+			_fail("rage pattern did not grant attack")
+			return
+		if pattern == "status" and not opponent.has_status("slow"):
+			_fail("status pattern did not slow")
+			return
+		for i in 100:
+			UltimatePatterns.tick(trial)
+		if ["dash", "ricochet", "slam"].has(pattern) and unit.position == position_before:
+			_fail("movement pattern did not move: " + pattern)
+			return
+		var events := trial.drain_events()
+		var activated := false
+		var pulsed := false
+		for ev in events:
+			if String(ev.get("type", "")) == "ultimate_pattern_started" and String(ev.get("pattern", "")) == pattern:
+				activated = true
+			if String(ev.get("type", "")) == "ultimate_pulse" and String(ev.get("pattern", "")) == pattern:
+				pulsed = true
+		if not activated:
+			_fail("pattern did not activate: " + pattern)
+			return
+		if not ["status", "healing", "rage"].has(pattern) and not pulsed:
+			_fail("pattern did not pulse: " + pattern)
+			return
+	var wired = BattleSim.new(cfg, 102)
+	wired.set_tactics_enabled("opponent", false)
+	var player = wired.get_active_unit("player")
+	var rival = wired.get_active_unit("opponent")
+	wired.set_unit_state(rival, "channeling", "")
+	wired.start_signature(player, "thunderbolt", rival.position)
+	for i in 40:
+		wired.step()
+	var resolved := false
+	var patterned := false
+	for ev in wired.drain_events():
+		if String(ev.get("type", "")) == "signature_resolved": resolved = true
+		if String(ev.get("type", "")) == "ultimate_pattern_started": patterned = true
+	if not resolved or not patterned:
+		_fail("normal signature resolution was not wired to patterns")
+		return
+	print("PASS test_ultimate_patterns: %d signature moves, %d patterns, terrain and snapshot" % [count, seen.size()])
+	quit(0)
+
+func _fail(message: String) -> void:
+	printerr("FAIL test_ultimate_patterns: " + message)
+	quit(1)

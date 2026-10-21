@@ -10,6 +10,7 @@ const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const DEFAULT_PATH := "res://data/battle_config.json"
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const CANON_PATH := "res://data/moves_canon.json"
+const ULTIMATE_PATH := "res://data/ultimate_profiles.json"
 # 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
 const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
 # canon 招式缺省字段（只补缺，不覆盖内容方给出的值）。
@@ -73,6 +74,15 @@ static func load_default() -> RefCounted:
 	for msg in IdentityData.issues():
 		issues.append("identity data: " + msg)
 	issues.append_array(apply_identity(merged, IdentityData.bundle(), notes))
+	# 大招机制作为最后一层配置附加；未知 id 忽略，避免内容包缺失时阻断战斗。
+	var ultimate_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ULTIMATE_PATH))
+	if ultimate_data is Dictionary:
+		var profiles: Variant = (ultimate_data as Dictionary).get("moves", {})
+		if profiles is Dictionary:
+			for move_id in merged["moves"]:
+				var base_id: String = String(move_id).split("@")[0]
+				if String(merged["moves"][move_id].get("kind", "")) == "signature" and profiles.has(base_id):
+					merged["moves"][move_id]["ultimate_pattern"] = String(profiles[base_id])
 	if not issues.is_empty():
 		# 部署时文件缺失 / 截断 / 结构不对会让服务端静默改用模板招式：合并有问题时警告一次
 		push_warning("battle_config: %d moves merge issue(s), first: %s" % [issues.size(), issues[0]])

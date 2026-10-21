@@ -96,6 +96,11 @@ const TERRAIN_COLORS := {
 	"neutral": Color("e0c08f"),
 	"grass": Color("8fe36a"),
 	"water": Color("7fd6ff"),
+	"electric": Color("ffe14d"),
+	"ice": Color("9ee8ff"),
+	"lava": Color("ff7040"),
+	"rock": Color("b5aa8a"),
+	"mist": Color("d3a6ff"),
 }
 const SHIELD_VFX := "res://assets/effects/spells/pixelart_shield.png"
 const PROJECTILE_SIZE := 40.0       # 投射物显示边长（世界单位）
@@ -696,6 +701,23 @@ func handle_event(ev: Dictionary) -> void:
 			_on_signature_telegraph(ev)
 		"signature_resolved":
 			_on_signature_resolved(ev)
+		"ultimate_pulse":
+			_on_ultimate_pulse(ev)
+		"ultimate_pattern_started":
+			var point := to_display(_vec(ev.get("center", Vector2.ZERO)))
+			_fx.spawn_ring(point, 20.0, 90.0, _move_color(str(ev.get("move_id", ""))), 5.0, 0.7)
+		"field_chain":
+			var from := to_display(_vec(ev.get("from", Vector2.ZERO)))
+			var to := to_display(_vec(ev.get("to", Vector2.ZERO)))
+			_fx.spawn_ring(from, 4.0, 24.0, TERRAIN_COLORS["electric"], 3.0, 0.25)
+			_fx.spawn_ring(to, 4.0, 24.0, TERRAIN_COLORS["electric"], 3.0, 0.25)
+		"clone_intercept":
+			var clone_view = _views.get(str(ev.get("unit_id", "")))
+			if clone_view != null:
+				_fx.spawn_ring(clone_view.position, 8.0, 54.0, Color("a9e4ff"), 4.0, 0.4)
+		"field_zone_started":
+			var center := to_display(_vec(ev.get("center", Vector2.ZERO)))
+			_fx.spawn_field_wave(center, TERRAIN_COLORS.get(str(ev.get("kind", "")), Color.WHITE), 0.5)
 		"signature_cancelled":
 			_on_signature_cancelled(ev)
 		# v7 个性（docs/v7_unite_contract.md 3.2）：ai_decision 只用于日志 / 调试，画面不表现
@@ -1351,6 +1373,98 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	_flash_color = col.lightened(0.6)
 
 
+# 后续段独立演出；前摇仍由原招式预警提供，持续区域由快照绘制。
+func _on_ultimate_pulse(ev: Dictionary) -> void:
+	var col := _move_color(str(ev.get("move_id", "")))
+	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
+	var pattern := str(ev.get("pattern", ""))
+	if bool(ev.get("line", false)):
+		var direction := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
+		var start := to_display(_vec(ev.get("origin", Vector2.ZERO)))
+		_pfx.spawn_signature_line(start, direction,
+			float(ev.get("length", 100.0)), float(ev.get("width", 48.0)), col, {})
+	else:
+		_fx.spawn_ring(focus, 8.0, float(ev.get("radius", 70.0)), col, 5.0, 0.48)
+		if ["orb", "storm", "slam", "spikes", "ring"].has(pattern):
+			_pfx.spawn_elemental_impact(str(_move(str(ev.get("move_id", ""))).get("type", "normal")), focus, col, 1.4, 0.45)
+	if ["slam", "orb", "ricochet"].has(pattern):
+		_shake_t = 0.16
+		_shake_amp = SHAKE_AMP * 0.55
+
+
+func _draw_field_zones(ci: CanvasItem) -> void:
+	var source: Variant = sim.get("field_zones")
+	if not source is Array:
+		return
+	for field in source:
+		if not field is Dictionary:
+			continue
+		var kind := str(field.get("kind", ""))
+		var center := to_display(_vec(field.get("center", Vector2.ZERO)))
+		var radius := float(field.get("radius", 100.0))
+		var duration := maxf(0.1, float(field.get("duration", 7.0)))
+		var fraction := clampf(float(field.get("time_left", 0.0)) / duration, 0.0, 1.0)
+		var col: Color = TERRAIN_COLORS.get(kind, Color.WHITE)
+		ci.draw_circle(center, radius, Color(col, 0.11 * fraction))
+		ci.draw_arc(center, radius, 0.0, TAU, 48, Color(col, 0.65 * fraction), 3.0)
+		if kind == "electric" or kind == "ice" or kind == "lava":
+			for i in 8:
+				var angle := TAU * float(i) / 8.0 + _time * (0.5 if kind == "electric" else 0.15)
+				var p := center + Vector2.RIGHT.rotated(angle) * radius * 0.68
+				ci.draw_circle(p, 3.0, Color(col, 0.7 * fraction))
+
+
+func _draw_ultimate_clones(ci: CanvasItem) -> void:
+	var source: Variant = sim.get("ultimate_effects")
+	if not source is Array:
+		return
+	for effect in source:
+		if not effect is Dictionary or str(effect.get("pattern", "")) != "clones":
+			continue
+		var v = _views.get(str(effect.get("owner_id", "")))
+		if v == null or not v.visible or not v.is_drawable():
+			continue
+		var tex: Texture2D = v.current_texture()
+		if tex == null:
+			continue
+		var age := float(effect.get("age", 0.0))
+		for i in 3:
+			var angle := TAU * float(i) / 3.0 + age * 0.8
+			var offset := Vector2.RIGHT.rotated(angle) * 60.0
+			var rect: Rect2 = v.sprite_rect(tex, v.current_scale() * 0.88)
+			rect.position += offset
+			ci.draw_texture_rect(tex, rect, false, Color(0.75, 0.95, 1.0, 0.48))
+
+
+func _draw_ultimate_zones(ci: CanvasItem) -> void:
+	var source: Variant = sim.get("ultimate_effects")
+	if not source is Array:
+		return
+	for effect in source:
+		if not effect is Dictionary:
+			continue
+		var pattern := str(effect.get("pattern", ""))
+		if not ["delayed", "orb", "storm", "aura", "laser", "channel", "spikes", "ring", "counter"].has(pattern):
+			continue
+		var c := to_display(_vec(effect.get("center", Vector2.ZERO)))
+		if ["aura", "ring", "counter"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
+			c = _views[str(effect.get("owner_id", ""))].position
+		var col := _move_color(str(effect.get("move_id", "")))
+		var age := float(effect.get("age", 0.0))
+		var duration := maxf(0.1, float(effect.get("duration", 1.0)))
+		var pulse := 0.6 + 0.4 * sin(_time * 8.0)
+		if ["laser", "channel"].has(pattern):
+			var origin := to_display(_vec(effect.get("origin", Vector2.ZERO)))
+			var direction := dir_to_display(_vec(effect.get("direction", Vector2.UP)))
+			ci.draw_line(origin, origin + direction * float(effect.get("length", 180.0)), Color(col, 0.35 * pulse), float(effect.get("width", 48.0)))
+		else:
+			var radius := float(effect.get("radius", 80.0))
+			if ["delayed", "orb"].has(pattern):
+				radius = 105.0 if pattern == "delayed" else 125.0
+			ci.draw_circle(c, radius, Color(col, 0.08 + 0.1 * age / duration))
+			ci.draw_arc(c, radius, 0.0, TAU, 40, Color(col, 0.4 + 0.35 * pulse), 3.0)
+
+
 func _on_signature_cancelled(ev: Dictionary) -> void:
 	var id: String = str(ev.get("telegraph_id", ""))
 	var entry: Dictionary = _tele.get(id, {})
@@ -1981,6 +2095,8 @@ func _draw_units() -> void:
 	if sim == null:
 		return
 	var ci := _units_layer
+	_draw_field_zones(ci)
+	_draw_ultimate_zones(ci)
 	# 1. 绝招预警区域（最底层，单位画在上面）
 	for id in _tele:
 		if not bool((_tele[id] as Dictionary)["gone"]):
@@ -2028,6 +2144,7 @@ func _draw_units() -> void:
 		_order[b + 1] = item
 	for v in _order:
 		v.draw_sprite(ci, _time)
+	_draw_ultimate_clones(ci)
 	# 7. 换下单位的残影：收缩、闪白、淡出
 	for g in _ghosts:
 		var p: float = float(g["t"]) / GHOST_LIFE
