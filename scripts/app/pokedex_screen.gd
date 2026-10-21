@@ -447,6 +447,11 @@ func open_detail(fid: String, with_sound: bool = true) -> void:
 	outer.add_child(close)
 
 
+# 允许编队页在不创建完整图鉴列表的情况下复用同一份详情内容。
+func fill_detail_body(v: VBoxContainer, fid: String) -> void:
+	_fill_detail(v, fid)
+
+
 func _fill_detail(v: VBoxContainer, fid: String) -> void:
 	var content = progress.content
 	var st: String = progress.dex_state(fid)
