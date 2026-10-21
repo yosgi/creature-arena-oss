@@ -182,7 +182,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale)
 				if amt > 0 and pattern == "storm":
 					if pulse_index == 2:
-						sim.apply_status(target, "stun", 0.45, caster.id, String(e["move_id"]))
+						sim.apply_status(target, "freeze", 0.45, caster.id, String(e["move_id"]))
 					elif pulse_index < 2:
 						sim.apply_status(target, "slow", 1.2, caster.id, String(e["move_id"]))
 		for barrel in sim.barrels.duplicate():
@@ -246,7 +246,7 @@ static func defense_mult(sim, target) -> float:
 static func status_duration_mult(sim, target, status_id: String) -> float:
 	var kind := _field_at(sim, target)
 	if kind == "water" and status_id == "burn": return 0.5
-	if kind == "rock" and ["stun", "sleep", "paralysis"].has(status_id): return 0.7
+	if kind == "rock" and ["stun", "freeze", "sleep", "paralysis"].has(status_id): return 0.7
 	return 1.0
 
 static func target_penalty(sim, target, reacquiring: bool) -> float:

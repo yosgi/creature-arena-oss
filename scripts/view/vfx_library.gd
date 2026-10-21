@@ -21,7 +21,7 @@ const CATEGORY_BY_ID := {
 	"crit_up": "crit_up", "focus_energy": "crit_up", "focus": "crit_up", "crit_stage_up": "crit_up",
 	"slow": "speed_down", "speed_down": "speed_down",
 	"atk_down": "attack_down", "attack_down": "attack_down", "def_down": "defense_down", "defense_down": "defense_down",
-	"paralysis": "paralysis", "paralyzed": "paralysis", "sleep": "sleep", "asleep": "sleep", "stun": "stun", "flinch": "stun", "stunned": "stun",
+	"paralysis": "paralysis", "paralyzed": "paralysis", "sleep": "sleep", "asleep": "sleep", "stun": "stun", "freeze": "stun", "flinch": "stun", "stunned": "stun",
 	"protect": "protect", "protected": "protect", "protecting": "protect",
 	"regen": "heal", "heal": "heal", "burn": "burn", "poisoned": "poison", "poison": "poison", "toxic": "poison",
 	"mark": "mark", "taunt": "taunt", "crit_guard": "defense_up",

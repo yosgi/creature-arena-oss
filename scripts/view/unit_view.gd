@@ -600,7 +600,7 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 		"sleep":
 			mod = Color(0.62, 0.66, 0.9, a)
 		"stun":
-			mod = Color(1.1, 0.95, 0.75, a)
+			mod = Color(0.66, 0.9, 1.3, a) if statuses.has("freeze") else Color(1.1, 0.95, 0.75, a)
 	if evo_flash > EVO_FLASH_TIME * 0.35:
 		mod = Color(4.0, 3.6, 2.2, a)
 	elif flash_timer > 0.0 or enter_timer > ENTER_TIME * 0.5:

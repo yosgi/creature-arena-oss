@@ -86,16 +86,22 @@ func _initialize() -> void:
 		var events := trial.drain_events()
 		var activated := false
 		var pulsed := false
+		var froze := false
 		for ev in events:
 			if String(ev.get("type", "")) == "ultimate_pattern_started" and String(ev.get("pattern", "")) == pattern:
 				activated = true
 			if String(ev.get("type", "")) == "ultimate_pulse" and String(ev.get("pattern", "")) == pattern:
 				pulsed = true
+			if String(ev.get("type", "")) == "status_applied" and String(ev.get("status", "")) == "freeze":
+				froze = true
 		if not activated:
 			_fail("pattern did not activate: " + pattern)
 			return
 		if not ["status", "healing", "rage"].has(pattern) and not pulsed:
 			_fail("pattern did not pulse: " + pattern)
+			return
+		if pattern == "storm" and not froze:
+			_fail("ice storm did not freeze")
 			return
 	var wired = BattleSim.new(cfg, 102)
 	wired.set_tactics_enabled("opponent", false)
