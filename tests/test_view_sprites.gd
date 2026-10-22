@@ -158,11 +158,13 @@ func _test_real_assets() -> void:
 	for creature: String in EXPECTED:
 		var sset = lib.get_sprite_set("res://assets/pokemon/" + creature, Color.RED)
 		_check(not sset.is_placeholder, "%s should load real sprites" % creature)
+		_check(sset.anims.size() == 1 and sset.anims.has("idle"), "%s starts with only idle atlas decoded" % creature)
 		var expected: Dictionary = EXPECTED[creature]
 		for anim_name: String in expected:
 			var want: Array = expected[anim_name]
 			var anim = sset.get_anim(anim_name)
 			_check(anim != null, "%s/%s exists" % [creature, anim_name])
+			_check(sset.anims.has(anim_name) and not sset.lazy_anims.has(anim_name), "%s/%s decodes on first use" % [creature, anim_name])
 			if anim == null:
 				continue
 			var tag := "%s/%s" % [creature, anim_name]

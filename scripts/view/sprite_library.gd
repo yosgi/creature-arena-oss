@@ -3,7 +3,7 @@ extends RefCounted
 # 角色精灵库：读取 PMD SpriteCollab 格式（<sprite_dir>/AnimData.xml + *-Anim.png），
 # 切出 idle / walk / attack / hurt / faint 五种八方向动画。
 # 目录、XML、PNG 任一缺失或尺寸不符时，退回程序生成的占位角色（不输出任何 error/warning）。
-# 所有结果按 sprite_dir + 占位色缓存；AtlasTexture 只在加载时创建一次。
+# 每只角色只在首次出现时加载待机图集；其他动作首次播放时才解码，并按对局缓存。
 
 # 契约中的动画名 → 按优先级尝试的 SpriteCollab 动作。
 # PMD 新旧角色的动作集不同，缺少受击/倒地时不能让整只角色变成占位图。
@@ -16,7 +16,6 @@ const ANIM_FILES := {
 }
 const ANIM_NAMES: Array[String] = ["idle", "walk", "attack", "hurt", "faint"]
 const LOOPING := {"idle": true, "walk": true, "attack": false, "hurt": false, "faint": false}
-const TICKS_PER_SECOND := 60.0
 const DIR_COUNT := 8
 # PMD 帧内脚底（阴影中心）相对帧中心的偏移，单位为源像素；四只测试角色实测一致
 const PMD_FOOT_OFFSET := Vector2(0, 4)
@@ -84,12 +83,59 @@ class SpriteSet extends RefCounted:
 	var is_placeholder: bool = false
 	var color: Color = Color.WHITE
 	var anims: Dictionary = {}   # anim name -> SpriteAnim
+	var lazy_anims: Dictionary = {} # anim name -> candidate XML entries; decode on first use
 	var foot_offset: Vector2 = Vector2(0, 4)   # 脚底相对帧中心（源像素）
 
 	func get_anim(anim_name: String) -> SpriteAnim:
 		if anims.has(anim_name):
 			return anims[anim_name]
+		if lazy_anims.has(anim_name):
+			var candidates: Array = lazy_anims[anim_name]
+			lazy_anims.erase(anim_name)
+			for entry in candidates:
+				var anim: SpriteAnim = build_real_anim(sprite_dir, anim_name, entry)
+				if anim != null:
+					anims[anim_name] = anim
+					return anim
 		return anims.get("idle")
+
+	static func build_real_anim(base: String, anim_name: String, entry: Dictionary) -> SpriteAnim:
+		var fw: int = int(entry["frame_width"])
+		var fh: int = int(entry["frame_height"])
+		if fw <= 0 or fh <= 0:
+			return null
+		var png := "%s/%s-Anim.png" % [base, str(entry["source"])]
+		if not ResourceLoader.exists(png):
+			return null
+		var tex := load(png) as Texture2D
+		if tex == null:
+			return null
+		var cols: int = tex.get_width() / fw
+		var rows: int = tex.get_height() / fh
+		if cols <= 0 or rows <= 0:
+			return null
+		var ticks: PackedInt32Array = entry["durations"]
+		var count: int = mini(cols, ticks.size()) if ticks.size() > 0 else cols
+		var secs := PackedFloat32Array()
+		for i in count:
+			var tick: int = ticks[i] if i < ticks.size() else 6
+			secs.append(maxf(1.0, float(tick)) / 60.0)
+		var anim := SpriteAnim.new()
+		anim.name = anim_name
+		anim.frame_size = Vector2i(fw, fh)
+		anim.frame_count = count
+		anim.loop = anim_name == "idle" or anim_name == "walk"
+		anim.set_durations(secs)
+		anim.dir_count = 8 if rows >= 8 else 1
+		for row in anim.dir_count:
+			var row_frames: Array = []
+			for col in count:
+				var at := AtlasTexture.new()
+				at.atlas = tex
+				at.region = Rect2(col * fw, row * fh, fw, fh)
+				row_frames.append(at)
+			anim.frames.append(row_frames)
+		return anim
 
 
 # 朝向向量 → 八方向索引（0 下、1 右下、2 右、3 右上、4 上、5 左上、6 左、7 左下）
@@ -225,56 +271,26 @@ func _load_real(sprite_dir: String) -> SpriteSet:
 	sset.sprite_dir = base
 	sset.foot_offset = PMD_FOOT_OFFSET
 	for anim_name: String in ANIM_NAMES:
-		var anim: SpriteAnim = null
+		var candidates: Array = []
 		for file_name: String in ANIM_FILES[anim_name]:
 			if info.has(file_name):
-				anim = _build_real_anim(base, anim_name, info[file_name])
-				if anim != null:
-					break
-		if anim == null:
+				var entry: Dictionary = info[file_name]
+				var png := "%s/%s-Anim.png" % [base, str(entry["source"])]
+				if ResourceLoader.exists(png):
+					candidates.append(entry)
+		if candidates.is_empty():
 			return null
-		sset.anims[anim_name] = anim
+		if anim_name == "idle":
+			for entry in candidates:
+				var anim := SpriteSet.build_real_anim(base, anim_name, entry)
+				if anim != null:
+					sset.anims[anim_name] = anim
+					break
+			if not sset.anims.has("idle"):
+				return null
+		else:
+			sset.lazy_anims[anim_name] = candidates
 	return sset
-
-
-func _build_real_anim(base: String, anim_name: String, entry: Dictionary) -> SpriteAnim:
-	var fw: int = int(entry["frame_width"])
-	var fh: int = int(entry["frame_height"])
-	if fw <= 0 or fh <= 0:
-		return null
-	var png := "%s/%s-Anim.png" % [base, str(entry["source"])]
-	if not ResourceLoader.exists(png):
-		return null
-	var tex := load(png) as Texture2D
-	if tex == null:
-		return null
-	var cols: int = tex.get_width() / fw
-	var rows: int = tex.get_height() / fh
-	if cols <= 0 or rows <= 0:
-		return null
-	var ticks: PackedInt32Array = entry["durations"]
-	var count: int = mini(cols, ticks.size()) if ticks.size() > 0 else cols
-	var secs := PackedFloat32Array()
-	for i in count:
-		var tick: int = ticks[i] if i < ticks.size() else 6
-		secs.append(maxf(1.0, float(tick)) / TICKS_PER_SECOND)
-	var anim := SpriteAnim.new()
-	anim.name = anim_name
-	anim.frame_size = Vector2i(fw, fh)
-	anim.frame_count = count
-	anim.loop = bool(LOOPING[anim_name])
-	anim.set_durations(secs)
-	# 8 行对应 8 方向；只有 1 行（如 HitGround）时所有方向共用第 0 行
-	anim.dir_count = DIR_COUNT if rows >= DIR_COUNT else 1
-	for row in anim.dir_count:
-		var row_frames: Array = []
-		for col in count:
-			var at := AtlasTexture.new()
-			at.atlas = tex
-			at.region = Rect2(col * fw, row * fh, fw, fh)
-			row_frames.append(at)
-		anim.frames.append(row_frames)
-	return anim
 
 
 # ---------------------------------------------------------------- 占位角色
