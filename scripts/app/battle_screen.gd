@@ -25,6 +25,8 @@ const UiStyle := preload("res://scripts/app/ui_style.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 
 signal settings_requested()
+signal match_started()
+signal match_result(result: String, fresh: bool)
 
 const BACKGROUND := Color("17232f")
 const SFX_STALE_SECONDS := 0.75
@@ -117,6 +119,7 @@ func _bind_sim() -> void:
 	hud.set_status_banner(str(session.get_banner()))
 	_layout_coop_ui(hud.get_field_rect())
 	_refresh_coop_ui()
+	match_started.emit()
 
 
 func _dispatch_events() -> void:
@@ -132,6 +135,10 @@ func _dispatch_events() -> void:
 		hud.handle_event(ev)
 		if sfx != null and ev is Dictionary and _sfx_fresh(ev as Dictionary, now):
 			sfx.play_event(_sfx_event(ev as Dictionary, side), side)
+		if ev is Dictionary and str((ev as Dictionary).get("type", "")) == "battle_ended":
+			var result_ev := _sfx_event(ev as Dictionary, side)
+			var winner: String = str(result_ev.get("winner", ""))
+			match_result.emit("draw" if winner in ["", "draw"] else "victory" if winner == side else "defeat", _sfx_fresh(ev as Dictionary, now))
 
 
 # 音效规则（data/sfx_config.json）用 battle_ended.winner 与观察者 side 比较判断胜利；2v2 的 winner 是队伍 id。

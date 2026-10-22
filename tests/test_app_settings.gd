@@ -12,6 +12,7 @@ const SettingsStore := preload("res://scripts/app/settings_store.gd")
 const SettingsPanel := preload("res://scripts/app/settings_panel.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
+const MusicPlayer := preload("res://scripts/audio/music_player.gd")
 const AppMain := preload("res://scripts/app/app_main.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
 
@@ -159,6 +160,7 @@ func _test_web_detection_and_persistence() -> void:
 	# 保存后"刷新"（新 store、同一 localStorage）保留
 	store.set_language("en")
 	store.set_sfx_volume(0.35)
+	store.set_music_volume(0.25)
 	store.set_muted(true)
 	store.set_preferred_difficulty("hard")
 	_check(bridge.local.has(SettingsStore.STORAGE_KEY), "web: saved to localStorage")
@@ -167,6 +169,7 @@ func _test_web_detection_and_persistence() -> void:
 	reloaded.load_settings()
 	_check(reloaded.language == "en" and not reloaded.language_was_detected, "web: saved language survives refresh (beats browser language)")
 	_check(is_equal_approx(reloaded.sfx_volume, 0.35) and reloaded.muted, "web: volume and mute survive refresh")
+	_check(is_equal_approx(reloaded.music_volume, 0.25), "web: music volume survives refresh")
 	_check(reloaded.preferred_difficulty == "hard", "web: chosen solo difficulty survives refresh")
 	reloaded.set_preferred_difficulty("invalid")
 	_check(reloaded.preferred_difficulty == "hard", "web: invalid solo difficulty is ignored")
@@ -241,8 +244,22 @@ func _test_settings_panel() -> void:
 	var sfx = SfxPlayer.new()
 	sfx.unlocked = true
 	root.add_child(sfx)
+	var music = MusicPlayer.new()
+	music.unlocked = true
+	root.add_child(music)
+	music.set_track("menu")
+	_check(music.current_track == "menu" and music._players[music._active].playing, "menu music starts")
+	var menu_player: AudioStreamPlayer = music._players[music._active]
+	music.set_track("menu")
+	_check(music._players[music._active] == menu_player, "requesting same track does not restart it")
+	music.set_track("battle")
+	_check(music.current_track == "battle" and music._players[music._active].playing, "battle music replaces menu music")
+	music.play_result(true)
+	_check(music.current_track == "victory" and music._result.playing and not music._players[0].playing and not music._players[1].playing, "victory cue replaces battle loop")
+	music.set_track("menu")
+	_check(music.current_track == "menu" and music._players[music._active].playing and not music._result.playing, "returning to menu stops result cue")
 	var panel = SettingsPanel.new()
-	panel.setup(store, sfx, true)
+	panel.setup(store, sfx, true, false, music)
 	root.add_child(panel)
 	await process_frame
 	_check(panel.title_label.text == "Settings" and panel.note_label.visible, "panel in English, battle note shown")
@@ -253,14 +270,17 @@ func _test_settings_panel() -> void:
 	_check(panel.title_label.text == "设置" and panel.close_button.text == "完成", "panel refreshed in Chinese immediately")
 	_check(str(bridge.local.get(SettingsStore.STORAGE_KEY, "")).contains("zh_CN"), "language choice persisted")
 	panel.volume_slider.value = 40
+	panel.music_slider.value = 20
 	_check(is_equal_approx(store.sfx_volume, 0.4) and is_equal_approx(sfx.volume, 0.4), "slider updates store and player volume")
+	_check(is_equal_approx(store.music_volume, 0.2) and is_equal_approx(music.volume, 0.2), "music slider updates store and player")
 	_check(panel.volume_value_label.text == "40%", "volume value label")
 	panel.mute_check.button_pressed = true
 	_check(store.muted and sfx.muted, "mute toggle updates store and player")
+	_check(music.muted and music._players[music._active].stream_paused, "mute pauses music")
 	_check(not sfx.play_ui("ui_click"), "muted player stays silent")
 	var reloaded = SettingsStore.new(bridge)
 	reloaded.load_settings()
-	_check(reloaded.language == "zh_CN" and is_equal_approx(reloaded.sfx_volume, 0.4) and reloaded.muted, "all three settings persisted")
+	_check(reloaded.language == "zh_CN" and is_equal_approx(reloaded.sfx_volume, 0.4) and is_equal_approx(reloaded.music_volume, 0.2) and reloaded.muted, "audio settings persisted")
 	var closed := [0]
 	panel.closed.connect(func() -> void: closed[0] += 1)
 	panel.close_button.pressed.emit()
@@ -278,6 +298,7 @@ func _test_settings_panel() -> void:
 	_check(quits[0] == 1, "solo leave button requests exit")
 	await process_frame
 	sfx.queue_free()
+	music.queue_free()
 	Loc.set_locale("en")
 	await process_frame
 
@@ -322,6 +343,7 @@ func _test_app_main_settings() -> void:
 	_check(Loc.get_locale() == "zh_CN", "app applies detected language at startup")
 	_check(app.screen != null and app.screen.get_script() == MenuScreen, "app starts at the menu")
 	_check(app.sfx != null and is_equal_approx(app.sfx.volume, store.sfx_volume), "app sfx player uses stored volume")
+	_check(app.music != null and app.music.current_track == "menu", "app starts menu music")
 	app.screen.settings_button.pressed.emit()
 	await process_frame
 	_check(app.settings_panel != null and is_instance_valid(app.settings_panel), "menu settings entry opens overlay")

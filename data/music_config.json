@@ -1,0 +1,7 @@
+{
+  "menu": "res://assets/audio/music/menu.mp3",
+  "battle": "res://assets/audio/music/battle.mp3",
+  "battle_hard": "res://assets/audio/music/battle_hard.mp3",
+  "victory": "res://assets/audio/music/victory.ogg",
+  "defeat": "res://assets/audio/music/defeat.ogg"
+}
