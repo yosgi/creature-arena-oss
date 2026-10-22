@@ -648,7 +648,11 @@ func _show_battle() -> void:
 	battle.match_result.connect(_on_music_match_result)
 	battle.settings_requested.connect(open_settings.bind(true))
 	_set_screen(battle)
-	battle.setup(session, sprites)
+	# The app-wide preview library must not retain every animation seen across matches.
+	# BattleScreen owns this library; all its atlases can be released with the screen.
+	var battle_sprites := SpriteLibrary.new()
+	battle_sprites.force_placeholders = sprites.force_placeholders
+	battle.setup(session, battle_sprites)
 
 
 func _on_music_match_started() -> void:

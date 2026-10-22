@@ -75,6 +75,7 @@ func _process(delta: float) -> void:
 	_players[old].volume_db = _db() + linear_to_db(maxf(1.0 - t, 0.0001))
 	if t >= 1.0:
 		_players[old].stop()
+		_players[old].stream = null
 		_fading = false
 		_apply_volume()
 
@@ -86,6 +87,7 @@ func set_track(key: String) -> void:
 	_result_played = false
 	if _result != null:
 		_result.stop()
+		_result.stream = null
 	_start_requested()
 
 
@@ -94,6 +96,7 @@ func play_result(won: bool) -> void:
 	_result_played = false
 	for player in _players:
 		player.stop()
+		player.stream = null
 	_active = -1
 	_fading = false
 	_start_requested()
@@ -106,8 +109,10 @@ func stop() -> void:
 	_active = -1
 	for player in _players:
 		player.stop()
+		player.stream = null
 	if _result != null:
 		_result.stop()
+		_result.stream = null
 
 
 func set_volume(linear: float) -> void:

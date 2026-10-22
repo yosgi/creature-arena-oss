@@ -115,6 +115,9 @@ var _sig_ready_sim := -1.0
 var evo_flash := 0.0
 var evo_aura := 0.0
 var stage_sprites: Dictionary = {}   # stage -> SpriteSet（配置给出阶段 sprite_dir 时）
+var stage_sprite_dirs: Dictionary = {} # stage -> sprite_dir；到达该阶段才解码
+var sprite_library = null
+var placeholder_color := Color("c4ced5")
 var base_sprites = null
 # v5 体型与控制
 var visual_scale := 1.0          # 目标体型（快照 visual_scale）
@@ -290,6 +293,11 @@ func _read_v3(u, delta: float) -> void:
 	if stage != evolution_stage:
 		evolution_stage = stage
 		var alt = stage_sprites.get(stage)
+		if alt == null and sprite_library != null and stage_sprite_dirs.has(stage):
+			var loaded = sprite_library.get_sprite_set(str(stage_sprite_dirs[stage]), placeholder_color)
+			if loaded != null and not loaded.is_placeholder:
+				alt = loaded
+				stage_sprites[stage] = loaded
 		sprites = alt if alt != null else base_sprites
 	statuses = VfxLibrary.normalize_statuses(_g(u, "statuses", {}), _g(u, "status_stacks", null))
 	var srcs = _g(u, "status_sources", {})

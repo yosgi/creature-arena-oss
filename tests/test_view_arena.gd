@@ -377,6 +377,8 @@ func _test_v3_events() -> void:
 	var view := _make_view(sim)
 	view.set_field_rect(Rect2(0, 206, 720, 758))
 	_tick_view(view, DT)
+	var starting_view = view.get_unit_view("player_0")
+	_check(starting_view != null and starting_view.stage_sprite_dirs.has(2) and not starting_view.stage_sprites.has(2), "future evolution atlas stays unloaded before evolution")
 	# 进化：阶段、闪光 / 光环、光柱特效、飘字
 	sim.evolve_unit("player_0")
 	var texts_before: int = view.floating_text_count()
@@ -388,6 +390,7 @@ func _test_v3_events() -> void:
 	_tick_view(view, DT)
 	_check(v0.evolution_stage == 2 and v0.max_stage == 2, "evolved: stage %d/%d" % [v0.evolution_stage, v0.max_stage])
 	_check(v0.sprites.sprite_dir == "res://assets/pokemon/raichu", "evolved: stage 2 uses Raichu sprite")
+	_check(v0.stage_sprites.has(2), "evolved: Raichu atlas loads when evolution happens")
 	_check(v0.current_scale() > 1.0, "evolved: slightly larger body (no evolved sprite needed)")
 	var joined := " ".join(view.get_floating_texts())
 	_check(joined.contains(Loc.t("battle.fx.auto_unlocked")), "evolved: auto unlocked text shown (%s)" % joined)

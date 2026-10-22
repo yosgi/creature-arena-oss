@@ -1763,6 +1763,7 @@ func _test_solo_hub_entry() -> void:
 	app.screen.emit_signal("start_practice", ["bulbasaur", "pikachu", "squirtle"])
 	await process_frame
 	_check(app.session != null and not app.session.is_remote() and app.screen.get_script() == BattleScreen, "start_practice -> local battle")
+	_check(app.screen.sprites != app.sprites, "battle owns a disposable sprite atlas cache")
 	if app.session != null and app.session.config != null:
 		_check(app.session.config.section("teams").get("player", []) == ["bulbasaur", "pikachu", "squirtle"], "practice uses the chosen team")
 		app.session.leave()
