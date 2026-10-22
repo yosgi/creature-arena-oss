@@ -953,6 +953,12 @@ func _test_vfx_profiles() -> void:
 	var lib = view.get_vfx_library()
 	var ids: Array = lib.profile_ids()
 	_check(ids.size() >= 100, "vfx profiles loaded (%d)" % ids.size())
+	view.set_effect_density(1.0)
+	_check(float(view.call("_regular_vfx_scale", "tackle")) > 1.0, "basic attack VFX is enlarged")
+	_check(float(view.call("_regular_vfx_scale", "ember")) > float(view.call("_regular_vfx_scale", "tackle")), "strong skill VFX is larger than basic attack")
+	_check(is_equal_approx(float(view.call("_regular_vfx_scale", "thunderbolt")), 1.0), "signature VFX scale stays unchanged")
+	view.set_effect_density(0.3)
+	_check(float(view.call("_regular_vfx_scale", "ember")) < 1.2, "low effects mode limits skill size")
 	var prim_names: Dictionary = EffectLayer.PRIM_KINDS
 	var from := Vector2(240, 430)
 	var to := Vector2(240, 160)
