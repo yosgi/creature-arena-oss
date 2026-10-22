@@ -1174,10 +1174,7 @@ func _on_evolved(ev: Dictionary, rel: String) -> void:
 	if str(ev.get("name_key", "")) != "":
 		name_ref = BattleText.content_ref(str(ev["name_key"]), str(name_ref.get("fb", "")))
 	if mine:
-		if bool(ev.get("auto_signature_unlocked", false)):
-			_feed("battle.feed.evolved_auto", {"name": name_ref, "stage": stage}, GOLD, FEEDBACK_SECONDS + 0.6, 2, true)
-		else:
-			_feed("battle.feed.evolved", {"name": name_ref, "stage": stage}, GOLD, FEEDBACK_SECONDS, 2, true)
+		_feed("battle.feed.evolved", {"name": name_ref, "stage": stage}, GOLD, FEEDBACK_SECONDS, 2, true)
 	elif rel == "mate":
 		_feed("battle.feed.mate_evolved", {"name": name_ref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 	else:

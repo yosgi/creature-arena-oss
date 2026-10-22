@@ -1003,7 +1003,7 @@ func _test_event_feedback() -> void:
 	# v3：进化
 	reset.call()
 	_check(feed.call({"type": "evolved", "side": "player", "unit_id": "player_1", "stage": 2, "max_stage": 3, "name_key": "pokemon.squirtle.stage2", "auto_signature_unlocked": false, "max_hp": 230, "hp": 200}) == T.call("battle.feed.evolved", {"name": BattleText.content_ref("pokemon.squirtle.stage2", "Squirtle"), "stage": 2}), "own evolved")
-	_check(feed.call({"type": "evolved", "side": "player", "unit_id": "player_0", "stage": 2, "max_stage": 2, "name_key": "pokemon.pikachu.stage2", "auto_signature_unlocked": true, "max_hp": 212, "hp": 200}) == T.call("battle.feed.evolved_auto", {"name": BattleText.content_ref("pokemon.pikachu.stage2", "Pikachu"), "stage": 2}), "own evolved + auto unlocked")
+	_check(feed.call({"type": "evolved", "side": "player", "unit_id": "player_0", "stage": 2, "max_stage": 2, "name_key": "pokemon.pikachu.stage2", "auto_signature_unlocked": true, "max_hp": 212, "hp": 200}) == T.call("battle.feed.evolved", {"name": BattleText.content_ref("pokemon.pikachu.stage2", "Pikachu"), "stage": 2}), "own evolved without redundant auto-unlock text")
 	_check(feed.call({"type": "evolved", "side": "opponent", "unit_id": "opponent_0", "stage": 2, "max_stage": 3, "name_key": "pokemon.charmander.stage2", "auto_signature_unlocked": false, "max_hp": 218, "hp": 200}) == T.call("battle.feed.rival_evolved", {"name": BattleText.content_ref("pokemon.charmander.stage2", "Charmander"), "stage": 2}), "rival evolved (alert)")
 	_check(int(h.get("_feedback_priority")) == 3, "rival evolve is an alert")
 	# v3：状态 / 技能 / 场地技能

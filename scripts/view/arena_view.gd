@@ -66,6 +66,9 @@ const SHIELD_COLOR := Color("8fe3ff")
 const PARTNER_ALLY := TeamView.PARTNER_TEAM     # 本队伙伴描边 / 徽章
 const PARTNER_ENEMY := TeamView.PARTNER_ENEMY   # 敌队伙伴
 const HEAL_COLOR := Color("7dff9a")
+const ALLY_DAMAGE_COLOR := Color("79e6ff")
+const ENEMY_DAMAGE_COLOR := Color("ff756b")
+const NEUTRAL_DAMAGE_COLOR := Color("d7dfe5")
 const GOLD := Color("f4cb61")
 const WOOD := Color("a8743f")
 const WOOD_DARK := Color("6b4423")
@@ -1229,6 +1232,21 @@ static func is_heavy_hit(ev: Dictionary) -> bool:
 	return bool(ev.get("critical", false)) or float(amount) / float(maxi(1, int(ev.get("max_hp", 1)))) >= HEAVY_HIT_HP_RATIO
 
 
+func _damage_number_color(source_id: String, effectiveness: float) -> Color:
+	var source = _views.get(source_id)
+	if source == null:
+		source = _unit(source_id)
+	var side: String = str(source.side) if source != null else ""
+	var base: Color = NEUTRAL_DAMAGE_COLOR
+	if side != "":
+		base = ENEMY_DAMAGE_COLOR if _is_enemy(side) else ALLY_DAMAGE_COLOR
+	if effectiveness > 1.01:
+		return base.lightened(0.22)
+	if effectiveness < 0.99:
+		return base.darkened(0.24)
+	return base
+
+
 func _on_damage(ev: Dictionary) -> void:
 	var target_id: String = str(ev.get("target_id", ""))
 	var v = _ensure_view(target_id)
@@ -1267,28 +1285,28 @@ func _on_damage(ev: Dictionary) -> void:
 	if v.shield_left > 0.0:
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
+	var damage_color := _damage_number_color(str(ev.get("source_id", "")), eff)
 	var base: Vector2 = _body(v, 2.2)
 	var big := 1.25 if kind == "signature" else 1.0
 	if str(ev.get("status", "")) in ["burn", "poisoned", "poison"] or (move_id == "" and str(ev.get("source_id", "")) == ""):
 		# 持续伤害（灼伤等）：小号橙色数字
-		var dot_cat := _status_cat(str(ev.get("status", "burn")))
-		_spawn_raw(str(amount), base, UnitView.CATEGORY_COLORS.get(dot_cat, UnitView.STATUS_COLORS["burn"]), 28.0)
+		_spawn_raw(str(amount), base, damage_color, 28.0)
 		return
 	var crit: bool = bool(ev.get("critical", false))
 	if crit:
-		# v5 暴击：白闪星形冲击 + 更大的金色数字 + "暴击！"，轻微震屏
+		# 暴击保留金色标签和星形冲击；数字仍以来源队伍配色区分敌我。
 		_fx.spawn_crit(hit_pos, CRIT_COLOR, v.scale_shown)
-		_spawn_raw(str(amount), base, CRIT_COLOR, 60.0 * big)
+		_spawn_raw(str(amount), base, damage_color.lightened(0.12), 60.0 * big)
 		_spawn_key("battle.fx.crit", {}, base + Vector2(0, -30), Color("fff1a8"), 34.0, 1.1)
 		if _shake_t < SHAKE_LIFE * 0.5:
 			_shake_t = SHAKE_LIFE * 0.5
 			_shake_amp = SHAKE_AMP * 0.45
 	elif eff > 1.01:
-		_spawn_raw(str(amount), base, Color("ffb22e"), 54.0 * big)
+		_spawn_raw(str(amount), base, damage_color, 54.0 * big)
 	elif eff < 0.99:
-		_spawn_raw(str(amount), base, Color("c3ccd2"), 32.0 * big)
+		_spawn_raw(str(amount), base, damage_color, 32.0 * big)
 	else:
-		_spawn_raw(str(amount), base, Color.WHITE, 42.0 * big)
+		_spawn_raw(str(amount), base, damage_color, 42.0 * big)
 	if eff > 1.01:
 		_spawn_key("battle.fx.super", {}, base + Vector2(0, -26 - (30 if crit else 0)), Color("ffe08a"), 28.0)
 	elif eff < 0.99:
@@ -1707,8 +1725,6 @@ func _on_evolved(ev: Dictionary) -> void:
 	if nk != "":
 		name_ref = BattleText.content_ref(nk, str(name_ref.get("fb", "")))
 	_spawn_key("battle.fx.evolved", {"name": name_ref, "stage": stage}, c + Vector2(0, -BODY_HEIGHT * 4.4), GOLD, 40.0, 1.6)
-	if bool(ev.get("auto_signature_unlocked", false)):
-		_spawn_key("battle.fx.auto_unlocked", {}, c + Vector2(0, -BODY_HEIGHT * 2.8), GOLD.lightened(0.3), 26.0, 1.8)
 	_flash_t = FLASH_LIFE * 0.6
 	_flash_color = GOLD.lightened(0.5)
 
