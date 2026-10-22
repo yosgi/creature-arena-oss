@@ -402,12 +402,13 @@ func handle_event(ev: Dictionary) -> void:
 		"evolved":
 			_on_evolved(ev, rel)
 		"status_applied":
-			var stref := BattleText.status_ref(str(ev.get("status", "")))
-			var tname := _unit_ref(str(ev.get("unit_id", "")))
-			if mine or mate:
-				_feed("battle.feed.status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
-			else:
-				_feed("battle.feed.rival_status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
+			if not bool(ev.get("refreshed", false)):
+				var stref := BattleText.status_ref(str(ev.get("status", "")))
+				var tname := _unit_ref(str(ev.get("unit_id", "")))
+				if mine or mate:
+					_feed("battle.feed.status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
+				else:
+					_feed("battle.feed.rival_status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
 		"skill_used":
 			if str(ev.get("kind", "")) != "field":
 				var kref := _move_ref(str(ev.get("move_id", "")))
@@ -445,7 +446,7 @@ func handle_event(ev: Dictionary) -> void:
 			_feed("battle.feed.protected", {"name": _unit_ref(str(ev.get("unit_id", "")))}, KIND_COLORS["shield"], 1.4, 0)
 		"damage":
 			var target_side: String = _side_of(str(ev.get("target_id", "")))
-			if target_side != "" and int(ev.get("amount", 1)) > 0:
+			if target_side != "" and int(ev.get("amount", 1)) > 0 and not bool(ev.get("periodic", false)):
 				_hit_flash_until[target_side] = _clock + 0.25
 			# v5：暴击 / 守住挡下
 			var src_id: String = str(ev.get("source_id", ""))

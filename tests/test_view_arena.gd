@@ -1067,6 +1067,10 @@ func _test_v5_status_and_effects() -> void:
 	var sim = UiMock.new()
 	sim.drain_events()
 	var view := _make_view(sim)
+	_check(view.call("_show_tick_feedback", {"periodic": true, "unit_id": "player_0", "time": 1.0}, "heal"), "first periodic heal displays")
+	_check(not view.call("_show_tick_feedback", {"periodic": true, "unit_id": "player_0", "time": 1.2}, "heal"), "rapid periodic heal hidden")
+	_check(view.call("_show_tick_feedback", {"periodic": true, "unit_id": "player_0", "time": 1.8}, "heal"), "later periodic heal displays")
+	_check(view.call("_show_tick_feedback", {"unit_id": "player_0", "time": 1.9}, "heal"), "direct heal always displays")
 	view.set_field_rect(Rect2(0, 206, 720, 758))
 	_tick_view(view, DT)
 	# 变化招式：高速移动（cast = 速度线 + 残影）
