@@ -47,7 +47,8 @@
   }
   const mb = (bytes) => Math.round(bytes / 1048576);
   const wasmMB = () => memory ? mb(memory.buffer.byteLength) : 0;
-  const jsMB = () => performance.memory ? mb(performance.memory.usedJSHeapSize) : 0;
+  const jsMB = () => performance.memory ? mb(performance.memory.usedJSHeapSize) : null;
+  const engineMetrics = () => window.__creatureArenaEngineMetrics || {};
   const previous = read(sessionKey, null);
   const now = Date.now();
   if (previous && !previous.ended) {
@@ -55,13 +56,14 @@
       previous.visible ? 'unknown' : 'background';
     record('previous-session-interrupted', `${state}; build ${previous.build}; ` +
       `ran ${Math.max(0, Math.round((previous.beat - previous.start) / 1000))}s; ` +
-      `wasm peak ${previous.wasmPeak || 0} MB; JS peak ${previous.jsPeak || 0} MB`);
+      `wasm peak ${previous.wasmPeak || 0} MB; JS peak ${previous.jsPeak || 'n/a'} MB; ` +
+      `GPU texture peak ${previous.texturePeak || 'n/a'} MB; FPS min ${previous.fpsMin || 'n/a'}`);
   } else if (previous && previous.ended) {
     record('previous-session-ended', previous.ended);
   }
   const canvas = document.getElementById('canvas');
   const session = { build, start: now, beat: now, visible: document.visibilityState === 'visible',
-    ended: '', wasmPeak: 0, jsPeak: 0, canvas: '' };
+    ended: '', wasmPeak: 0, jsPeak: 0, texturePeak: 0, fpsMin: 0, canvas: '' };
   const show = new URLSearchParams(location.search).get('diag') === '1';
   let panel = null;
   if (show) {
@@ -75,13 +77,19 @@
     session.beat = Date.now();
     session.visible = document.visibilityState === 'visible';
     session.wasmPeak = Math.max(session.wasmPeak, wasmMB());
-    session.jsPeak = Math.max(session.jsPeak, jsMB());
+    const js = jsMB();
+    if (js !== null) session.jsPeak = Math.max(session.jsPeak, js);
+    const engine = engineMetrics();
+    if (engine.textureMB > 0) session.texturePeak = Math.max(session.texturePeak, engine.textureMB);
+    if (session.visible && engine.fps > 0) session.fpsMin = session.fpsMin ? Math.min(session.fpsMin, engine.fps) : engine.fps;
     session.canvas = `${canvas.width}x${canvas.height}`;
     write(sessionKey, session);
     if (panel) {
       const lines = journal.slice(-8).map(e => `${new Date(e.time).toLocaleTimeString()} ${e.kind} ${e.detail}`);
-      panel.textContent = `build ${build.slice(0, 8)} | canvas ${session.canvas} | ` +
-        `wasm ${wasmMB()} MB (peak ${session.wasmPeak}) | JS ${jsMB()} MB (peak ${session.jsPeak})\n` + lines.join('\n');
+      panel.textContent = `build ${build.slice(0, 8)} | canvas ${session.canvas}\n` +
+        `wasm ${wasmMB()} MB (peak ${session.wasmPeak}) | JS ${js ?? 'n/a'} MB (peak ${session.jsPeak || 'n/a'})\n` +
+        `GPU tex ${engine.textureMB || 'n/a'} MB (peak ${session.texturePeak || 'n/a'}) | ` +
+        `FPS ${engine.fps || 'n/a'} (min ${session.fpsMin || 'n/a'}) | draw ${engine.drawCalls || 'n/a'}\n` + lines.join('\n');
     }
   };
   window.__creatureArenaDiagnostics = () => ({ session: { ...session }, journal: journal.slice() });

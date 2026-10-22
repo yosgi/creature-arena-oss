@@ -80,6 +80,7 @@ var _pve_begin: Dictionary = {}   # 预览页等待"开战"时的 begin_pve 结�
 var _was_progress_writer := false
 var _seen_inbox_imported := 0
 var _reclaim_timer := 0.0
+var _web_diag_timer := 0.0
 const RECLAIM_RETRY_SECONDS := 120.0
 
 
@@ -132,6 +133,16 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if OS.has_feature("web"):
+		_web_diag_timer += delta
+		if _web_diag_timer >= 5.0:
+			_web_diag_timer = 0.0
+			var metrics := {
+				"textureMB": roundi(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0),
+				"fps": roundi(Performance.get_monitor(Performance.TIME_FPS)),
+				"drawCalls": roundi(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+			}
+			JavaScriptBridge.eval("window.__creatureArenaEngineMetrics = %s" % JSON.stringify(metrics), true)
 	# 单人进度写者锁：在任何屏幕都轮询，保证另一页关闭后及时接手、租约及时续期
 	if progress != null and (progress as Object).has_method("poll"):
 		(progress as Object).call("poll", delta)
