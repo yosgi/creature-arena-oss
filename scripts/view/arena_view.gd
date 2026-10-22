@@ -103,9 +103,9 @@ const TERRAIN_COLORS := {
 	"mist": Color("d3a6ff"),
 }
 const SHIELD_VFX := "res://assets/effects/spells/pixelart_shield.png"
-const PROJECTILE_SIZE := 40.0       # 投射物显示边长（世界单位）
+const PROJECTILE_SIZE := 46.0       # 投射物显示边长（世界单位）
 const PROJECTILE_FPS := 14.0
-const MELEE_VFX_SIZE := 78.0
+const MELEE_VFX_SIZE := 96.0
 const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
 const BODY_HEIGHT := 22.0           # 身体中心相对脚底的高度，用于特效/飘字定位
 const TEXT_LIFE := 0.95
@@ -640,11 +640,13 @@ func handle_event(ev: Dictionary) -> void:
 				var amid: String = str(ev.get("move_id", ""))
 				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)))
 				# v5：招式起手（cast）
-				_play_phase(get_vfx_profile_id(amid), "cast", _ctx(v, _views.get(str(ev.get("target_id", "")))))
+				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
+				cast_ctx["k"] = _regular_vfx_scale(amid)
+				_play_phase(get_vfx_profile_id(amid), "cast", cast_ctx)
 		"projectile_launched":
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
-			_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT), 4.0, 20.0, col, 3.0, 0.2)
+			_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT), 5.0, 29.0 if not is_low_effects() else 22.0, col, 3.5, 0.24)
 		"projectile_ended":
 			_on_projectile_ended(ev)
 		"damage":
@@ -749,6 +751,17 @@ func _head_pos(v) -> Vector2:
 
 
 # 特效上下文：施放者 / 目标（视图）或目标点（显示坐标）
+func _regular_vfx_scale(move_id: String) -> float:
+	var m := _move(move_id)
+	if str(m.get("kind", "")) == "signature":
+		return 1.0
+	if is_low_effects():
+		return 1.1
+	if str(m.get("kind", "")) in ["heal", "status", "field", "protect", "guard"] or float(m.get("power", 0.0)) >= 16.0:
+		return 1.45
+	return 1.28
+
+
 func _ctx(caster_v, target_v, point = null) -> Dictionary:
 	var ctx: Dictionary = {"k": 1.0}
 	var c: Vector2 = arena_size * 0.5
@@ -1188,7 +1201,7 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	var col := _move_color(str(ev.get("move_id", "")))
 	match reason:
 		"unit":
-			_fx.spawn_sparks(pos, col, 8, 30.0, 0.28)
+			_fx.spawn_sparks(pos, col, 9, 41.0 if not is_low_effects() else 31.0, 0.32)
 		"barrel":
 			# 命中木桶：木屑火花（木桶受击闪烁由 barrel_damaged 负责）
 			_fx.spawn_sparks(pos, WOOD.lightened(0.3), 7, 24.0, 0.25)
@@ -1235,9 +1248,13 @@ func _on_damage(ev: Dictionary) -> void:
 		# v5：按招式的命中冲击（近战 / 冲刺另画施放者 → 目标的 beam）
 		var pid := get_vfx_profile_id(move_id)
 		var dctx := _ctx(src if src != null else v, v)
+		dctx["k"] = _regular_vfx_scale(move_id)
 		if kind == "melee" or kind == "dash":
 			_play_phase(pid, "beam", dctx)
 		_play_phase(pid, "impact", dctx)
+		# 强招式的第二道冲击波与属性色一致；低特效模式只保留 profile 的关键轮廓。
+		if not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
+			_fx.spawn_ring(hit_pos, 8.0, 53.0, Color(col, 0.8), 3.5, 0.32)
 	if v.shield_left > 0.0:
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
@@ -1765,18 +1782,22 @@ func _on_skill_used(ev: Dictionary) -> void:
 	var move_id: String = str(ev.get("move_id", ""))
 	var col := _move_color(move_id)
 	var kind: String = str(ev.get("kind", _move(move_id).get("kind", "")))
-	_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)
+	if kind == "signature":
+		_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)
+	else:
+		_fx.spawn_ring(v.position, 8.0, 72.0 if not is_low_effects() else 54.0, col, 4.5, 0.5, 0.45)
 	var tv = _views.get(str(ev.get("target_id", "")))
 	# v5：变化 / 治疗 / 保护 / 场地招式的完整演出（攻击招式的起手由 attack_started 负责，避免重复）
 	if not (kind in ["melee", "projectile", "volley", "dash", "signature"]):
 		var pid := get_vfx_profile_id(move_id)
 		var sctx := _ctx(v, tv if tv != null else v)
+		sctx["k"] = _regular_vfx_scale(move_id)
 		_play_phase(pid, "cast", sctx)
 		if tv != null and tv != v:
 			_play_phase(pid, "beam", sctx)
 		_play_phase(pid, "impact", sctx)
 	if kind == "heal":
-		_fx.spawn_plus(_body(tv if tv != null else v), HEAL_COLOR, 6, 0.9)
+		_fx.spawn_plus(_body(tv if tv != null else v), HEAL_COLOR, 8, 1.0)
 	_spawn_ref(_move_ref(move_id), _body(v, 3.8), col.lightened(0.3), 28.0, 1.1)
 
 
@@ -2574,7 +2595,7 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		var travel: Dictionary = get_vfx_library().travel(get_vfx_profile_id(mid))
 		var shape: String = str(travel.get("shape", "orb"))
 		var trail: String = str(travel.get("trail", "line"))
-		var size_k: float = float(travel.get("size", 1.0))
+		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26)
 		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
 		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
 		# 地面投影 + 发光底 + 运动拖尾（非追踪，拖尾即飞行方向）
