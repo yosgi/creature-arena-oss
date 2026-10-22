@@ -1314,5 +1314,21 @@ func _test_visual_scale() -> void:
 	for i in 30:
 		_tick_view(view, DT)
 	_check(is_equal_approx(v.scale_shown, 1.3), "snapshot visual_scale applied (%.3f)" % v.scale_shown)
+	_check(is_equal_approx(float(view.call("_body_vfx_scale", v)), 1.3), "skill size follows shown body size")
+	_check(is_equal_approx(float(view.call("_regular_vfx_scale", "ember", v)), 1.45 * 1.3), "regular move profile grows with caster")
+	_check(is_equal_approx(float(view.call("_regular_vfx_scale", "thunderbolt", v)), 1.0), "signature keeps its own size")
+	var fx = view.get_effect_layer()
+	view.handle_event({"type": "projectile_launched", "unit_id": "player_0", "move_id": "ember", "from": u.position})
+	var launch_ring_found := false
+	for effect in fx.get("_effects"):
+		if int(effect.get("kind", -1)) == EffectLayer.Kind.RING and is_equal_approx(float(effect.get("r1", 0.0)), 29.0 * 1.3):
+			launch_ring_found = true
+	_check(launch_ring_found, "projectile launch ring grows with caster")
+	view.handle_event({"type": "skill_used", "unit_id": "player_0", "move_id": "agility", "kind": "status"})
+	var skill_ring_found := false
+	for effect in fx.get("_effects"):
+		if int(effect.get("kind", -1)) == EffectLayer.Kind.RING and is_equal_approx(float(effect.get("r1", 0.0)), 72.0 * 1.3):
+			skill_ring_found = true
+	_check(skill_ring_found, "support skill ring grows with caster")
 	await process_frame
 	view.free()

@@ -1875,7 +1875,7 @@ func _step_projectiles(dt: float) -> void:
 			i += 1
 			continue
 		projectiles.remove_at(i)
-		var ev := {"type": "projectile_ended", "projectile_id": p["id"], "position": pos, "hit": reason == "unit", "reason": reason, "move_id": p["move_id"], "unit_id": hit_id}
+		var ev := {"type": "projectile_ended", "projectile_id": p["id"], "position": pos, "hit": reason == "unit", "reason": reason, "move_id": p["move_id"], "owner_id": p["owner_id"], "unit_id": hit_id}
 		if not hit_barrel.is_empty():
 			ev["barrel_id"] = hit_barrel["id"]
 		_emit(ev)
