@@ -1707,8 +1707,6 @@ func _on_evolved(ev: Dictionary) -> void:
 	if nk != "":
 		name_ref = BattleText.content_ref(nk, str(name_ref.get("fb", "")))
 	_spawn_key("battle.fx.evolved", {"name": name_ref, "stage": stage}, c + Vector2(0, -BODY_HEIGHT * 4.4), GOLD, 40.0, 1.6)
-	if bool(ev.get("auto_signature_unlocked", false)):
-		_spawn_key("battle.fx.auto_unlocked", {}, c + Vector2(0, -BODY_HEIGHT * 2.8), GOLD.lightened(0.3), 26.0, 1.8)
 	_flash_t = FLASH_LIFE * 0.6
 	_flash_color = GOLD.lightened(0.5)
 
