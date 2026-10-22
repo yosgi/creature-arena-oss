@@ -774,6 +774,10 @@ func _test_2v2_flip_and_colors() -> void:
 		_check(view.is_flipped() == viewer.begins_with("b"), tag + ": B team viewer flipped (%s)" % view.is_flipped())
 		var ar: Rect2 = view.get_arena_screen_rect()
 		var mate: String = str(sim.teammates(viewer)[0])
+		var ally_damage: Color = view.call("_damage_number_color", str(sim.active[mate]), 1.0)
+		var enemy_side: String = str(sim.enemy_sides(viewer)[0])
+		var enemy_damage: Color = view.call("_damage_number_color", str(sim.active[enemy_side]), 1.0)
+		_check(ally_damage == ArenaView.ALLY_DAMAGE_COLOR and enemy_damage == ArenaView.ENEMY_DAMAGE_COLOR, tag + ": teammate and enemy damage use team colors")
 		for side: String in sim.sides:
 			var y: float = view.get_unit_screen_position(str(sim.active[side])).y
 			var own_team: bool = sim.team_of(side) == sim.team_of(viewer)
@@ -1240,8 +1244,13 @@ func _test_crit_feedback() -> void:
 		sim._apply_damage(sim.units["player_0"], sim.units["opponent_0"], "thunder_shock", 0.1)
 		_drain(sim, view)
 		var normal_size := 0.0
+		var outgoing_color_found := false
 		for e in view.get_floating_text_entries():
 			normal_size = maxf(normal_size, float((e as Dictionary)["size"]))
+			if str((e as Dictionary)["text"]).is_valid_int() and (e as Dictionary)["color"] == view.call("_damage_number_color", "player_0", 1.0):
+				outgoing_color_found = true
+		_check(outgoing_color_found, "%s: own damage number uses ally color" % locale)
+		_check(view.call("_damage_number_color", "opponent_0", 1.0) == ArenaView.ENEMY_DAMAGE_COLOR, "%s: enemy damage uses enemy color" % locale)
 		sim.force_crit_next = true
 		var evs: Array = sim.drain_events()
 		sim._apply_damage(sim.units["player_0"], sim.units["opponent_0"], "thunder_shock", 0.1)
