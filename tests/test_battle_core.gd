@@ -534,7 +534,9 @@ func _test_grass_heal() -> void:
 		var expected: int = int(floor(float(ub.max_hp) * float(_base["terrains"]["grass"]["heal_per_second_pct"]) * secs))
 		_check(ua.hp == ua.max_hp / 2, "%s no heal in neutral" % side)
 		_check(ub.hp >= ub.max_hp / 2 + maxi(1, expected - 1), "%s heals on grass (%d -> %d)" % [side, ub.max_hp / 2, ub.hp])
-		_check(not _find(evs_b, "heal", {"unit_id": ub.id}).is_empty(), "%s heal event" % side)
+		var terrain_heals := _find(evs_b, "heal", {"unit_id": ub.id})
+		_check(not terrain_heals.is_empty(), "%s heal event" % side)
+		_check(not terrain_heals.is_empty() and bool(terrain_heals[0].get("periodic", false)), "%s terrain heal tagged periodic" % side)
 	_check(_find(evs_a, "heal").is_empty(), "no heal events in neutral")
 
 

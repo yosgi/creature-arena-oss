@@ -269,7 +269,7 @@ func _pulse(sim, z: Dictionary, owner) -> void:
 			if not a.is_alive() or a.state == "entering" or a.position.distance_to(pos) > r + a.radius:
 				continue
 			if float(z.get("heal_pct", 0.0)) > 0.0:
-				_heal(sim, owner, a, float(z["heal_pct"]), pid, fp)
+				_heal(sim, owner, a, float(z["heal_pct"]), pid, fp, true)
 			if String(z.get("status", "")) != "":
 				sim.apply_status(a, String(z["status"]), float(z.get("status_duration", 0.0)), owner.id, pid)
 	else:
@@ -277,9 +277,9 @@ func _pulse(sim, z: Dictionary, owner) -> void:
 			if e.position.distance_to(pos) > r + e.radius:
 				continue
 			if float(z.get("power", 0.0)) > 0.0:
-				deal_damage(sim, owner, e, pid, float(z["power"]), String(z.get("type", "")), fp)
+				deal_damage(sim, owner, e, pid, float(z["power"]), String(z.get("type", "")), fp, true)
 			if float(z.get("dot_pct", 0.0)) > 0.0 and e.is_targetable():
-				deal_fixed(sim, owner, e, pid, maxi(1, int(round(float(e.max_hp) * float(z["dot_pct"])))), fp)
+				deal_fixed(sim, owner, e, pid, maxi(1, int(round(float(e.max_hp) * float(z["dot_pct"])))), fp, true)
 			if String(z.get("status", "")) != "" and e.is_alive():
 				sim.apply_status(e, String(z["status"]), float(z.get("status_duration", 0.0)), owner.id, pid)
 	_depth -= 1
@@ -1128,20 +1128,20 @@ func counter_change(sim, u, cid: String, n: int, set_value: bool) -> void:
 	counters[cid] = {"n": nv, "t": float(cdef.get("decay_seconds", 0.0))}
 
 
-func _heal(sim, src, tgt, pct: float, pid: String, partner_other: bool) -> void:
+func _heal(sim, src, tgt, pct: float, pid: String, partner_other: bool, periodic: bool = false) -> void:
 	var amount := float(tgt.max_hp) * pct
 	if partner_other:
 		amount = minf(amount * sim.partner_mult("support_mult"), float(tgt.max_hp) * lim(sim, "partner_support_cap"))
 	var n := int(round(amount))
 	if n >= 1:
-		sim.heal_unit(tgt, n, src.id, pid)
+		sim.heal_unit(tgt, n, src.id, pid, periodic)
 
 
 # ---------------------------------------------------------------- 伤害
 
 # 个性伤害：伪招式 pid 的 power / type 可由效果覆盖；经 compute_damage（相克、地形、护盾、受伤倍率、伙伴倍率、浮动、暴击）
 # 与 rules.on_damage（受击方得球、攻击方按实际伤害推进抽牌，伙伴 × draw_progress_mult）。保护屏障挡住时发 protect_blocked。
-func deal_damage(sim, src, target, pid: String, power: float, mtype: String, fp: bool) -> int:
+func deal_damage(sim, src, target, pid: String, power: float, mtype: String, fp: bool, periodic: bool = false) -> int:
 	if sim.is_over or src == null or target == null or not target.is_targetable() or sim.same_team(src.side, target.side) or power <= 0.0:
 		return 0
 	if sim.is_protected(target):
@@ -1152,11 +1152,11 @@ func deal_damage(sim, src, target, pid: String, power: float, mtype: String, fp:
 		over["type"] = mtype
 	var dmg: Dictionary = sim.compute_damage(src, target, pid, fp, over)
 	return _apply(sim, src, target, pid, int(dmg["amount"]), float(dmg["effectiveness"]), float(dmg["terrain_multiplier"]),
-		float(dmg["shield_multiplier"]) < 1.0, bool(dmg["critical"]), fp)
+		float(dmg["shield_multiplier"]) < 1.0, bool(dmg["critical"]), fp, periodic)
 
 
 # 固定量个性伤害（反伤、区域 dot_pct）：只受目标护盾减免，不判相克 / 暴击。
-func deal_fixed(sim, src, target, pid: String, amount: int, fp: bool) -> int:
+func deal_fixed(sim, src, target, pid: String, amount: int, fp: bool, periodic: bool = false) -> int:
 	if sim.is_over or src == null or target == null or not target.is_targetable() or sim.same_team(src.side, target.side) or amount <= 0:
 		return 0
 	if sim.is_protected(target):
@@ -1164,17 +1164,20 @@ func deal_fixed(sim, src, target, pid: String, amount: int, fp: bool) -> int:
 		return 0
 	var shielded: bool = target.has_shield()
 	var n := maxi(1, int(round(float(amount) * (1.0 - target.shield_reduction if shielded else 1.0))))
-	return _apply(sim, src, target, pid, n, 1.0, 1.0, shielded, false, fp)
+	return _apply(sim, src, target, pid, n, 1.0, 1.0, shielded, false, fp, periodic)
 
 
-func _apply(sim, src, target, pid: String, amount: int, eff: float, terr: float, shielded: bool, crit: bool, fp: bool) -> int:
+func _apply(sim, src, target, pid: String, amount: int, eff: float, terr: float, shielded: bool, crit: bool, fp: bool, periodic: bool = false) -> int:
 	amount = mini(amount, target.hp)
 	if amount <= 0:
 		return 0
 	target.hp -= amount
-	sim.emit_event("damage", {"source_id": src.id, "target_id": target.id, "move_id": pid, "amount": amount, "hp": target.hp,
+	var fields := {"source_id": src.id, "target_id": target.id, "move_id": pid, "amount": amount, "hp": target.hp,
 		"max_hp": target.max_hp, "effectiveness": eff, "terrain_multiplier": terr, "shielded": shielded, "critical": crit,
-		"by_partner": fp, "identity": true})
+		"by_partner": fp, "identity": true}
+	if periodic:
+		fields["periodic"] = true
+	sim.emit_event("damage", fields)
 	sim.rules.on_damage(sim, src, target, amount, pid, fp)
 	if target.hp > 0 and sim.control_kind(target) == "sleep":
 		sim.remove_status(target, sim.control_status(target), "woke")

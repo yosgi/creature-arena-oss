@@ -114,6 +114,7 @@ const BODY_HEIGHT := 22.0           # 身体中心相对脚底的高度，用于
 const TEXT_LIFE := 0.95
 const TEXT_RISE := 46.0             # 飘字上升距离（基准像素）
 const MAX_TEXTS := 24
+const PERIODIC_FEEDBACK_INTERVAL := 0.7
 const GHOST_LIFE := 0.4
 const MIN_TEXT_PX := 10             # 屏幕文字下限（物理像素）
 const EXTRAPOLATE_MAX := 0.35       # 远程模式投射物外推上限（秒），防止快照长时间不到时飞出太远
@@ -163,6 +164,7 @@ var _views: Dictionary = {}         # unit_id -> UnitView
 var _order: Array = []              # 复用的绘制顺序数组
 var _ghosts: Array[Dictionary] = []
 var _texts: Array[Dictionary] = []
+var _last_periodic_feedback: Dictionary = {} # unit_id:type -> last display time
 var _cone := PackedVector2Array()
 var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 # 绝招预警本地副本：id -> {data(世界坐标字典), time_left, sim_tl, seen, gone, gone_t}。
@@ -285,6 +287,7 @@ func setup(p_sim, p_sprites) -> void:
 	_views.clear()
 	_ghosts.clear()
 	_texts.clear()
+	_last_periodic_feedback.clear()
 	_tele.clear()
 	_proj_track.clear()
 	_barrels.clear()
@@ -660,7 +663,7 @@ func handle_event(ev: Dictionary) -> void:
 			_on_damage(ev)
 		"heal":
 			var v = _views.get(str(ev.get("unit_id", "")))
-			if v != null and int(ev.get("amount", 0)) > 0:
+			if v != null and int(ev.get("amount", 0)) > 0 and _show_tick_feedback(ev, "heal"):
 				_spawn_raw("+%d" % int(ev.get("amount", 0)), v.position + Vector2(14, -BODY_HEIGHT * 2.0), HEAL_COLOR, 34.0)
 				_fx.spawn_plus(_body(v), HEAL_COLOR, 5, 0.8)
 		"unit_fainted":
@@ -741,6 +744,19 @@ func handle_event(ev: Dictionary) -> void:
 			_identity.on_blink(ev)
 		_:
 			pass
+
+
+func _show_tick_feedback(ev: Dictionary, kind: String) -> bool:
+	if not bool(ev.get("periodic", false)):
+		return true
+	var unit_id := str(ev.get("unit_id", ev.get("target_id", "")))
+	var key := unit_id + ":" + kind
+	var at := float(ev.get("time", _time))
+	var last := float(_last_periodic_feedback.get(key, -1000.0))
+	if at >= last and at - last < PERIODIC_FEEDBACK_INTERVAL:
+		return false
+	_last_periodic_feedback[key] = at
+	return true
 
 
 # ---------------------------------------------------------------- v5：招式特效组合
@@ -1263,6 +1279,10 @@ func _on_damage(ev: Dictionary) -> void:
 		return
 	var amount: int = int(ev.get("amount", 0))
 	var move_id: String = str(ev.get("move_id", ""))
+	if bool(ev.get("periodic", false)):
+		if _show_tick_feedback(ev, "damage"):
+			_spawn_raw(str(amount), _body(v, 2.2), _damage_number_color(str(ev.get("source_id", "")), 1.0), 28.0)
+		return
 	var m := _move(move_id)
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 	var hit_pos: Vector2 = _body(v)
@@ -1299,7 +1319,8 @@ func _on_damage(ev: Dictionary) -> void:
 	var big := 1.25 if kind == "signature" else 1.0
 	if str(ev.get("status", "")) in ["burn", "poisoned", "poison"] or (move_id == "" and str(ev.get("source_id", "")) == ""):
 		# 持续伤害（灼伤等）：小号橙色数字
-		_spawn_raw(str(amount), base, damage_color, 28.0)
+		if _show_tick_feedback(ev, "damage"):
+			_spawn_raw(str(amount), base, damage_color, 28.0)
 		return
 	var crit: bool = bool(ev.get("critical", false))
 	if crit:
@@ -1742,6 +1763,8 @@ func _on_status_applied(ev: Dictionary) -> void:
 	var uid: String = str(ev.get("unit_id", ""))
 	var sid: String = str(ev.get("status", ""))
 	_record_aura(uid, sid, str(ev.get("move_id", ev.get("source_move_id", ""))))
+	if bool(ev.get("refreshed", false)):
+		return
 	var v = _views.get(uid)
 	if v == null or not v.visible:
 		return

@@ -83,7 +83,7 @@ static func tick(sim) -> void:
 					var n := int(floor(unit.heal_carry))
 					if n > 0:
 						unit.heal_carry -= float(n)
-						sim.heal_unit(unit, n, String(field["owner_id"]), "")
+						sim.heal_unit(unit, n, String(field["owner_id"]), "", true)
 		if String(field["kind"]) == "lava" and sim.tick % sim.tick_rate == 0:
 			for unit in sim.all_on_field_units():
 				if unit.is_alive() and not sim.same_team(unit.side, String(field["side"])) and unit.position.distance_to(field["center"]) <= float(field["radius"]):

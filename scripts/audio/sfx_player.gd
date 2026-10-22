@@ -176,6 +176,11 @@ func play_event(ev: Dictionary, viewer_side: String) -> bool:
 
 # 纯映射（不播放）：按事件类型与条件选 sfx id；不该播放时返回 ""
 func resolve_event(ev: Dictionary, viewer_side: String) -> String:
+	# 持续伤害与恢复会在四人战中频繁跳数；保留施放和直接命中的声音。
+	if bool(ev.get("periodic", false)) and str(ev.get("type", "")) in ["heal", "damage"]:
+		return ""
+	if bool(ev.get("refreshed", false)) and str(ev.get("type", "")) == "status_applied":
+		return ""
 	var entry: Variant = event_map.get(str(ev.get("type", "")), null)
 	if entry == null:
 		return ""

@@ -881,7 +881,7 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 			identity.on_status_applied(self, src, u, status_id, move_id)
 			return true
 		_emit("status_applied", {"unit_id": u.id, "side": u.side, "status": status_id, "duration": float(u.statuses[status_id]),
-			"source_id": source_id, "stacks": n, "move_id": move_id})
+			"source_id": source_id, "stacks": n, "move_id": move_id, "refreshed": true})
 		identity.on_status_applied(self, src, u, status_id, move_id)
 		return true
 	u.statuses[status_id] = dur
@@ -982,7 +982,7 @@ func _tick_statuses() -> void:
 				u.status_carry[status_id] = carry - float(amount)
 				if amount >= 1 and u.is_alive():
 					if heal_pct > 0.0:
-						heal_unit(u, amount, String(src.get("source_id", "")), String(src.get("move_id", "")))
+						heal_unit(u, amount, String(src.get("source_id", "")), String(src.get("move_id", "")), true)
 					else:
 						_status_damage(u, status_id, amount, String(src.get("source_id", "")), by_partner)
 			if String(def.get("control", "")) == "paralysis":
@@ -1023,20 +1023,24 @@ func _status_damage(u, status_id: String, amount: int, source_id: String, by_par
 		"critical": false,
 		"by_partner": by_partner,
 		"status": status_id,
+		"periodic": true,
 	})
 	var src = units.get(source_id)
 	rules.on_damage(self, src, u, amount, "", by_partner)
 
 
 # 治疗（技能 / 地形 / regen）：不超过 max_hp，0 点不发事件。
-func heal_unit(u, amount: int, source_id: String, move_id: String) -> int:
+func heal_unit(u, amount: int, source_id: String, move_id: String, periodic: bool = false) -> int:
 	if u == null or not u.is_alive():
 		return 0
 	amount = mini(amount, u.max_hp - u.hp)
 	if amount <= 0:
 		return 0
 	u.hp += amount
-	_emit("heal", {"unit_id": u.id, "amount": amount, "hp": u.hp, "max_hp": u.max_hp, "source_id": source_id, "move_id": move_id})
+	var fields := {"unit_id": u.id, "amount": amount, "hp": u.hp, "max_hp": u.max_hp, "source_id": source_id, "move_id": move_id}
+	if periodic:
+		fields["periodic"] = true
+	_emit("heal", fields)
 	return amount
 
 
@@ -2119,7 +2123,7 @@ func _apply_terrain_heal() -> void:
 		if amount < 1:
 			continue
 		u.heal_carry -= float(amount)
-		heal_unit(u, amount, "", "")
+		heal_unit(u, amount, "", "", true)
 
 
 # velocity = 上一 tick 位移 / dt；不在场的单位为零。
