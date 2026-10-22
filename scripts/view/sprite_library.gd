@@ -84,6 +84,7 @@ class SpriteSet extends RefCounted:
 	var color: Color = Color.WHITE
 	var anims: Dictionary = {}   # anim name -> SpriteAnim
 	var lazy_anims: Dictionary = {} # anim name -> candidate XML entries; decode on first use
+	var reload_anims: Dictionary = {} # loaded non-idle anims can be decoded again after a web cache trim
 	var foot_offset: Vector2 = Vector2(0, 4)   # 脚底相对帧中心（源像素）
 
 	func get_anim(anim_name: String) -> SpriteAnim:
@@ -96,8 +97,14 @@ class SpriteSet extends RefCounted:
 				var anim: SpriteAnim = build_real_anim(sprite_dir, anim_name, entry)
 				if anim != null:
 					anims[anim_name] = anim
+					reload_anims[anim_name] = candidates
 					return anim
 		return anims.get("idle")
+
+	func release_non_idle() -> void:
+		for anim_name in reload_anims:
+			anims.erase(anim_name)
+			lazy_anims[anim_name] = reload_anims[anim_name]
 
 	static func build_real_anim(base: String, anim_name: String, entry: Dictionary) -> SpriteAnim:
 		var fw: int = int(entry["frame_width"])
@@ -155,6 +162,14 @@ static func dir_vector(index: int) -> Vector2:
 func clear_cache() -> void:
 	_cache.clear()
 	_placeholder_cache.clear()
+
+
+# Web 对局中只保留当前在场角色的动作图集。待机图仍供换人卡头像使用；
+# 下次使用已释放的动作时，SpriteSet 会按原来的 XML 候选重新加载。
+func trim_inactive_animations(active_sets: Array) -> void:
+	for sset in _cache.values():
+		if sset is SpriteSet and not active_sets.has(sset):
+			(sset as SpriteSet).release_non_idle()
 
 
 # 按 creatures 配置项取精灵（读取 sprite_dir 与 placeholder_color）

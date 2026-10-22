@@ -151,6 +151,7 @@ var _barrel_radius := 16.0
 var _barrels: Dictionary = {}
 var _partner_fx_at: Dictionary = {}   # unit_id -> _time（伙伴入场特效去重：partner_summoned 与 unit_spawned 都可能到达）
 var _time := 0.0
+var _sprite_trim_at := 0.0
 var _world: Node2D
 var _terrain: Node2D
 var _units_layer: Node2D
@@ -293,6 +294,7 @@ func setup(p_sim, p_sprites) -> void:
 	_shake_t = 0.0
 	_flash_t = 0.0
 	_time = 0.0
+	_sprite_trim_at = 0.0
 	_sync_units(0.0)
 	_apply_layout()
 
@@ -1070,6 +1072,13 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_sync_units(delta)
+	if OS.has_feature("web") and _time >= _sprite_trim_at + 5.0 and sprites != null:
+		_sprite_trim_at = _time
+		var active_sprite_sets: Array = []
+		for v in _views.values():
+			if v.visible and v.sprites != null and not active_sprite_sets.has(v.sprites):
+				active_sprite_sets.append(v.sprites)
+		sprites.trim_inactive_animations(active_sprite_sets)
 	_sync_telegraphs(delta)
 	_sync_barrels(delta)
 	_identity.sync(delta, sim)
