@@ -57,6 +57,9 @@ const BASE_H := 1280.0
 const PAD := 18.0
 const PANEL_H := 0.0        # 状态卡面板
 const TOP_H := 62.0          # 面板 + 场地信息带
+const TOP_H_2V2 := 110.0     # 四席位分两行，避免名称和精灵球与计时器重叠
+const TOP_TIMER_W := 92.0
+const TOP_TIMER_GAP := 14.0
 const BOTTOM_H := 316.0       # 资源行 + 反馈行 + 卡牌行 + 底部安全边
 const RES_ROW_Y := 38.0       # 资源行中心（相对底部区域顶边）
 const FEED_Y := 96.0          # 反馈文字基线
@@ -498,9 +501,6 @@ func is_dragging() -> bool:
 
 # 状态卡矩形。which：1v1 为 "you" / "rival"；2v2 另有 "mate"、"foe1"（= "rival"）、"foe2"。不存在返回空矩形。
 func get_status_card_rect(which: String) -> Rect2:
-	var s: float = _scale
-	var pad: float = PAD * s
-	var card_w: float = (size.x - pad * 3.0) * 0.5
 	if _team_mode():
 		var side := ""
 		match which:
@@ -515,8 +515,8 @@ func get_status_card_rect(which: String) -> Rect2:
 				side = str(e[i]) if e.size() > i else ""
 		return get_player_card_rect(side)
 	if which == "you":
-		return Rect2(pad, 8.0 * s, card_w, 44.0 * s)
-	return Rect2(pad * 2.0 + card_w, 8.0 * s, card_w, 44.0 * s)
+		return get_player_card_rect(viewer_side)
+	return get_player_card_rect(_rival_side())
 
 
 # 某席位的状态卡矩形：1v1 为 YOU / RIVAL 卡；2v2 为紧凑卡（左列 我方 / 队友，右列 对手 1 / 2）
@@ -531,17 +531,28 @@ func _player_cards() -> Dictionary:
 		return out
 	var s: float = _scale
 	var pad: float = PAD * s
-	var card_w: float = (size.x - pad * 3.0) * 0.5
+	var timer := _top_timer_rect()
+	var left := Rect2(pad, 8.0 * s, maxf(0.0, timer.position.x - TOP_TIMER_GAP * s - pad), 44.0 * s)
+	var right_x := timer.end.x + TOP_TIMER_GAP * s
+	var right := Rect2(right_x, 8.0 * s, maxf(0.0, size.x - pad - right_x), 44.0 * s)
 	if not _team_mode():
-		out[viewer_side] = Rect2(pad, 8.0 * s, card_w, 44.0 * s)
-		out[_rival_side()] = Rect2(pad * 2.0 + card_w, 8.0 * s, card_w, 44.0 * s)
+		out[viewer_side] = left
+		out[_rival_side()] = right
 		return out
 	var cols: Array = [[viewer_side] + _mates(), _enemies()]
+	var zones: Array[Rect2] = [left, right]
 	for col in 2:
 		var list: Array = cols[col]
 		for row in mini(2, list.size()):
-			out[str(list[row])] = Rect2(pad + float(col) * (card_w + pad) + float(row) * (card_w * 0.5), 8.0 * s, card_w * 0.5, 44.0 * s)
+			var zone: Rect2 = zones[col]
+			out[str(list[row])] = Rect2(zone.position.x, (8.0 + 48.0 * row) * s, zone.size.x, 44.0 * s)
 	return out
+
+
+func _top_timer_rect() -> Rect2:
+	var s: float = _scale
+	var y := 36.0 * s if _team_mode() else 8.0 * s
+	return Rect2(size.x * 0.5 - TOP_TIMER_W * s * 0.5, y, TOP_TIMER_W * s, 38.0 * s)
 
 
 # 状态卡上某队员圆点的中心（任一席位）；不存在返回 (-1, -1)
@@ -696,7 +707,7 @@ func _update_layout() -> void:
 		return
 	_scale = minf(w / BASE_W, h / BASE_H)
 	var s: float = _scale
-	var top: float = TOP_H * s
+	var top: float = (TOP_H_2V2 if _team_mode() else TOP_H) * s
 	var bottom: float = BOTTOM_H * s
 	_field_rect = Rect2(0.0, top, w, maxf(0.0, h - top - bottom))
 	if _field_rect != _last_emitted_rect:
@@ -2040,7 +2051,7 @@ func _draw_frame() -> void:
 
 func _draw_top(w: float) -> void:
 	var k: float = _scale
-	var band := Rect2(0.0, 0.0, w, TOP_H * k)
+	var band := Rect2(0.0, 0.0, w, _field_rect.position.y)
 	draw_rect(band, BAND)
 	draw_line(Vector2(0.0, band.end.y), Vector2(w, band.end.y), PANEL_EDGE, 2.0 * k)
 	var cards := _player_cards()
@@ -2060,7 +2071,7 @@ func _draw_top(w: float) -> void:
 	var elapsed: float = _sim_elapsed()
 	var remaining: float = maxf(0.0, limit - elapsed) if limit > 0.0 else elapsed
 	var shown_sec: int = ceili(remaining) if limit > 0.0 else int(elapsed)
-	var timer_rect := Rect2(w * 0.5 - 46.0 * k, 8.0 * k, 92.0 * k, 38.0 * k)
+	var timer_rect := _top_timer_rect()
 	draw_rect(timer_rect, BASE)
 	draw_rect(timer_rect, PANEL_EDGE, false, 2.0 * k)
 	_text("%02d:%02d" % [int(shown_sec / 60.0), shown_sec % 60], Vector2(timer_rect.get_center().x, timer_rect.end.y - 8.0 * k), 22.0 * k, GOLD if limit > 0.0 and remaining <= 30.0 else WHITE, 1, timer_rect.size.x - 6.0 * k)
