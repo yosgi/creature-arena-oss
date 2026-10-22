@@ -178,7 +178,7 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var in_lof := String(m["mode"]) == "line_of_fire"
 	var out_of_range: bool = dist > reach * (LOF_EXIT if in_lof else LOF_ENTER)
 	if blocked or out_of_range:
-		var want: float = clampf(u.preferred_range, 0.0, reach * 0.8) + u.radius + e.radius
+		var want: float = minf(u.preferred_range + u.radius + e.radius, reach * 0.85)
 		var goal2 := _pick_point(sim, u, ai, e.position, away, want)
 		if blocked:
 			# 绕开遮挡：沿切向偏转，侧向由 sign 决定（进入模式时固定）
@@ -275,9 +275,7 @@ func _all_rounder(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var m := _m(u)
 	var tick: int = sim.tick
 	if String(m["mode"]) == "tactical_retreat" and tick < int(m["retreat_until"]):
-		var away: Vector2 = u.position - e.position
-		away = away.normalized() if away.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
-		return {"mode": "tactical_retreat", "goal": _pick_point(sim, u, ai, u.position, away, 90.0)}
+		return {"mode": "tactical_retreat", "goal": Vector2(m["goal"])}
 	var ready := false
 	for mid in u.move_ids:
 		if float(sim.config.move(mid).get("power", 0.0)) > 0.0 and float(u.move_cooldowns.get(mid, 0.0)) <= TIME_EPSILON:
@@ -291,7 +289,8 @@ func _all_rounder(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		_set_mode(sim, u, "tactical_retreat", e.id)
 		var away2: Vector2 = u.position - e.position
 		away2 = away2.normalized() if away2.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
-		return {"mode": "tactical_retreat", "goal": _pick_point(sim, u, ai, u.position, away2, 90.0)}
+		m["goal"] = _pick_point(sim, u, ai, u.position, away2, 90.0)
+		return {"mode": "tactical_retreat", "goal": Vector2(m["goal"])}
 	_set_mode(sim, u, "trade_commit", e.id)
 	return {"mode": "trade_commit", "no_retreat": true}
 
