@@ -641,12 +641,14 @@ func handle_event(ev: Dictionary) -> void:
 				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)))
 				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
-				cast_ctx["k"] = _regular_vfx_scale(amid)
+				cast_ctx["k"] = _regular_vfx_scale(amid, v)
 				_play_phase(get_vfx_profile_id(amid), "cast", cast_ctx)
 		"projectile_launched":
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
-			_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT), 5.0, 29.0 if not is_low_effects() else 22.0, col, 3.5, 0.24)
+			var owner = _views.get(str(ev.get("unit_id", "")))
+			var body_k := _body_vfx_scale(owner)
+			_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT * body_k), 5.0 * body_k, (29.0 if not is_low_effects() else 22.0) * body_k, col, 3.5, 0.24)
 		"projectile_ended":
 			_on_projectile_ended(ev)
 		"damage":
@@ -751,15 +753,20 @@ func _head_pos(v) -> Vector2:
 
 
 # 特效上下文：施放者 / 目标（视图）或目标点（显示坐标）
-func _regular_vfx_scale(move_id: String) -> float:
+func _body_vfx_scale(v) -> float:
+	return clampf(float(v.scale_shown), 0.75, 1.45) if v != null else 1.0
+
+
+func _regular_vfx_scale(move_id: String, caster_v = null) -> float:
 	var m := _move(move_id)
 	if str(m.get("kind", "")) == "signature":
 		return 1.0
+	var body_k := _body_vfx_scale(caster_v)
 	if is_low_effects():
-		return 1.1
+		return minf(1.45, 1.1 * body_k)
 	if str(m.get("kind", "")) in ["heal", "status", "field", "protect", "guard"] or float(m.get("power", 0.0)) >= 16.0:
-		return 1.45
-	return 1.28
+		return minf(1.9, 1.45 * body_k)
+	return minf(1.9, 1.28 * body_k)
 
 
 func _ctx(caster_v, target_v, point = null) -> Dictionary:
@@ -1196,12 +1203,13 @@ func _projectile_world_pos(pd: Dictionary) -> Vector2:
 # ---------------------------------------------------------------- 事件细节
 
 func _on_projectile_ended(ev: Dictionary) -> void:
-	var pos: Vector2 = to_display(_vec(ev.get("position", Vector2.ZERO))) + Vector2(0, -BODY_HEIGHT)
+	var body_k := _body_vfx_scale(_views.get(str(ev.get("owner_id", ""))))
+	var pos: Vector2 = to_display(_vec(ev.get("position", Vector2.ZERO))) + Vector2(0, -BODY_HEIGHT * body_k)
 	var reason: String = str(ev.get("reason", "unit" if bool(ev.get("hit", false)) else "range"))
 	var col := _move_color(str(ev.get("move_id", "")))
 	match reason:
 		"unit":
-			_fx.spawn_sparks(pos, col, 9, 41.0 if not is_low_effects() else 31.0, 0.32)
+			_fx.spawn_sparks(pos, col, 9, (41.0 if not is_low_effects() else 31.0) * body_k, 0.32)
 		"barrel":
 			# 命中木桶：木屑火花（木桶受击闪烁由 barrel_damaged 负责）
 			_fx.spawn_sparks(pos, WOOD.lightened(0.3), 7, 24.0, 0.25)
@@ -1239,22 +1247,23 @@ func _on_damage(ev: Dictionary) -> void:
 	if move_id != "":
 		v.on_damaged(is_heavy_hit(ev))
 	var src = _views.get(str(ev.get("source_id", "")))
+	var body_k := _body_vfx_scale(src)
 	if (kind == "melee" or kind == "dash") and not is_low_effects():
 		var ang := 0.0
 		if src != null:
 			ang = (v.position - src.position).angle()
-		_fx.spawn_particle(str(m.get("vfx", "")), hit_pos, ang, MELEE_VFX_SIZE, col)
+		_fx.spawn_particle(str(m.get("vfx", "")), hit_pos, ang, MELEE_VFX_SIZE * body_k, col)
 	if kind != "signature" and move_id != "":
 		# v5：按招式的命中冲击（近战 / 冲刺另画施放者 → 目标的 beam）
 		var pid := get_vfx_profile_id(move_id)
 		var dctx := _ctx(src if src != null else v, v)
-		dctx["k"] = _regular_vfx_scale(move_id)
+		dctx["k"] = _regular_vfx_scale(move_id, src)
 		if kind == "melee" or kind == "dash":
 			_play_phase(pid, "beam", dctx)
 		_play_phase(pid, "impact", dctx)
 		# 强招式的第二道冲击波与属性色一致；低特效模式只保留 profile 的关键轮廓。
 		if not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
-			_fx.spawn_ring(hit_pos, 8.0, 53.0, Color(col, 0.8), 3.5, 0.32)
+			_fx.spawn_ring(hit_pos, 8.0 * body_k, 53.0 * body_k, Color(col, 0.8), 3.5, 0.32)
 	if v.shield_left > 0.0:
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
@@ -1640,6 +1649,7 @@ func _on_partner_skill(ev: Dictionary) -> void:
 	var kind: String = str(m.get("kind", ""))
 	var col := _move_color(move_id)
 	var pcol := _partner_color(v.side)
+	var body_k := _body_vfx_scale(v)
 	var tv = _views.get(str(ev.get("target_id", "")))
 	var from: Vector2 = v.position
 	# 契约：position 为技能目标位置（目标单位视图不存在时用它）
@@ -1654,21 +1664,22 @@ func _on_partner_skill(ev: Dictionary) -> void:
 			_fx.spawn_fan(from + Vector2(0, -BODY_HEIGHT), dir, deg_to_rad(float(m.get("spread_deg", 18.0))), int(m.get("count", 3)), minf(float(m.get("range", 200.0)), dir.length() + 20.0), col)
 		"dash":
 			_fx.spawn_streak(from + Vector2(0, -BODY_HEIGHT * 0.6), to + Vector2(0, -BODY_HEIGHT * 0.6), col)
-			_fx.spawn_ring(to + Vector2(0, -BODY_HEIGHT), 8.0, 48.0, col, 5.0, 0.4)
+			_fx.spawn_ring(to + Vector2(0, -BODY_HEIGHT), 8.0 * body_k, 48.0 * body_k, col, 5.0, 0.4)
 		"guard":
 			if tv != null:
-				_fx.spawn_dome(_body(tv), 44.0, SHIELD_COLOR, 0.9)
-			_fx.spawn_ring(from, 10.0, 56.0, UnitView.STATUS_COLORS["taunt"], 4.0, 0.5, 0.45)
+				_fx.spawn_dome(_body(tv), 44.0 * body_k, SHIELD_COLOR, 0.9)
+			_fx.spawn_ring(from, 10.0 * body_k, 56.0 * body_k, UnitView.STATUS_COLORS["taunt"], 4.0, 0.5, 0.45)
 		"heal":
 			if tv != null:
 				_fx.spawn_plus(_body(tv), HEAL_COLOR, 8, 1.0)
-				_fx.spawn_ring(tv.position, 8.0, 50.0, HEAL_COLOR, 4.0, 0.5, 0.45)
+				_fx.spawn_ring(tv.position, 8.0 * body_k, 50.0 * body_k, HEAL_COLOR, 4.0, 0.5, 0.45)
 			_fx.spawn_streak(from + Vector2(0, -BODY_HEIGHT), to + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 0.35)
 		_:
-			_fx.spawn_ring(from, 8.0, 50.0, col, 4.0, 0.4, 0.45)
-	_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT), 6.0, 34.0, pcol, 4.0, 0.35)
+			_fx.spawn_ring(from, 8.0 * body_k, 50.0 * body_k, col, 4.0, 0.4, 0.45)
+	_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT * body_k), 6.0 * body_k, 34.0 * body_k, pcol, 4.0, 0.35)
 	# v5：伙伴技能也走招式 profile（起手；辅助类直接给目标命中表现，攻击类由 damage 事件负责）
 	var pctx := _ctx(v, tv, null if tv != null else to)
+	pctx["k"] = _regular_vfx_scale(move_id, v)
 	var ppid := get_vfx_profile_id(move_id)
 	_play_phase(ppid, "cast", pctx)
 	if kind == "guard" or kind == "heal":
@@ -1782,16 +1793,17 @@ func _on_skill_used(ev: Dictionary) -> void:
 	var move_id: String = str(ev.get("move_id", ""))
 	var col := _move_color(move_id)
 	var kind: String = str(ev.get("kind", _move(move_id).get("kind", "")))
+	var body_k := _body_vfx_scale(v)
 	if kind == "signature":
 		_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)
 	else:
-		_fx.spawn_ring(v.position, 8.0, 72.0 if not is_low_effects() else 54.0, col, 4.5, 0.5, 0.45)
+		_fx.spawn_ring(v.position, 8.0 * body_k, (72.0 if not is_low_effects() else 54.0) * body_k, col, 4.5, 0.5, 0.45)
 	var tv = _views.get(str(ev.get("target_id", "")))
 	# v5：变化 / 治疗 / 保护 / 场地招式的完整演出（攻击招式的起手由 attack_started 负责，避免重复）
 	if not (kind in ["melee", "projectile", "volley", "dash", "signature"]):
 		var pid := get_vfx_profile_id(move_id)
 		var sctx := _ctx(v, tv if tv != null else v)
-		sctx["k"] = _regular_vfx_scale(move_id)
+		sctx["k"] = _regular_vfx_scale(move_id, v)
 		_play_phase(pid, "cast", sctx)
 		if tv != null and tv != v:
 			_play_phase(pid, "beam", sctx)
@@ -2586,7 +2598,9 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		if not (p is Dictionary):
 			continue
 		var pd: Dictionary = p
-		var pos: Vector2 = to_display(_projectile_world_pos(pd)) + Vector2(0, -BODY_HEIGHT)
+		var owner = _views.get(str(pd.get("owner_id", "")))
+		var body_k := _body_vfx_scale(owner)
+		var pos: Vector2 = to_display(_projectile_world_pos(pd)) + Vector2(0, -BODY_HEIGHT * body_k)
 		var vel: Vector2 = dir_to_display(_vec(pd.get("velocity", Vector2.RIGHT)))
 		var mid: String = str(pd.get("move_id", ""))
 		var m := _move(mid)
@@ -2595,7 +2609,7 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		var travel: Dictionary = get_vfx_library().travel(get_vfx_profile_id(mid))
 		var shape: String = str(travel.get("shape", "orb"))
 		var trail: String = str(travel.get("trail", "line"))
-		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26)
+		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k
 		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
 		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
 		# 地面投影 + 发光底 + 运动拖尾（非追踪，拖尾即飞行方向）
