@@ -33,6 +33,14 @@ const MIN_SPEED_SCALE := 0.35
 const BODY_GAP := 2.0
 # 软避让区宽度（像素）：在此范围内逐渐削弱朝向其他单位的速度分量，避免逐 tick 开关造成抖动。
 const BODY_SOFT := 14.0
+# 贴着其他单位推不动时沿侧面绕行一小段，避免一直原地踏步。
+const BLOCKED_SECONDS := 0.2
+const DETOUR_SECONDS := 0.65
+const HOLD_HYSTERESIS := 12.0
+# 远程单位在等待下一次出手时偶尔沿攻击距离侧移；目标固定一小段时间，不逐帧重抽。
+const HOLD_STEP_DEG := 32.0
+const HOLD_STEP_GAP := 2.4
+const HOLD_STEP_LIMIT := 0.9
 # 目标点离边界的最小距离（在单位半径之外，像素）。
 const WALL_MARGIN := 14.0
 # 侧移弧（度）：strafe_weight × 此值叠加到随机角度上；每次决策换向的概率。
@@ -91,6 +99,10 @@ func _mem(u) -> Dictionary:
 	if not _memory.has(u.id):
 		_memory[u.id] = {
 			"heading": Vector2.ZERO, "moving": false,
+			"blocked_time": 0.0, "detour_until": -1, "detour_dir": Vector2.ZERO,
+			"holding": false, "hold_target": "",
+			"direct_holding": false, "direct_target": "", "direct_mode": "",
+			"step_goal": Vector2.ZERO, "step_until": -1, "next_step_tick": -1,
 			"anchor": "", "goal_rel": Vector2.ZERO, "has_goal": false,
 			"decide_tick": -1, "retarget_tick": -1, "target": "",
 			"strafe_sign": 1.0 if u.team == "A" else -1.0,
@@ -892,6 +904,16 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 			r_edge = minf(r_edge, float(sim.config.move(proj_id).get("range", 0.0)) * 0.6)
 		elif melee_id != "":
 			r_edge = float(sim.config.move(melee_id).get("range", 0.0)) * ENGAGE_RATIO
+	# preferred_range 可以比实际招式射程远；否则到达目标点后会站在打不到敌人的位置。
+	var shot_id := _pick_move(sim, u, "projectile")
+	var close_id := _pick_move(sim, u, "melee")
+	if (u.move_style == "melee" or u.move_style == "tank") and close_id != "":
+		r_edge = minf(r_edge, float(sim.config.move(close_id).get("range", 0.0)) * 0.75)
+	elif shot_id != "":
+		var shot_range: float = float(sim.config.move(shot_id).get("range", 0.0))
+		r_edge = minf(r_edge, maxf(0.0, shot_range - u.radius - trad - 12.0))
+	elif close_id != "":
+		r_edge = minf(r_edge, float(sim.config.move(close_id).get("range", 0.0)) * 0.75)
 	var wander: float = float(prof.get("wander_angle_deg", 0.0))
 	var angle: float = sim.rng.randf_range(-wander, wander)
 	if sim.rng.randf() < STRAFE_FLIP_CHANCE:
@@ -950,6 +972,8 @@ func _goal_in_telegraph(sim, u, p: Vector2) -> bool:
 
 func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	var tpos: Vector2 = t["pos"]
+	var mem := _mem(u)
+	var already_holding: bool = bool(mem["holding"]) and String(mem["hold_target"]) == String(t["id"])
 	# 已站在合适的攻击距离时停下来读招式；危险预警与投射物闪避在上层优先处理。
 	# 近战依招式实际射程，远程依站位偏好，避免每次重选随机位置后绕着目标不停走。
 	var edge_now: float = u.position.distance_to(tpos) - u.radius - float(t["radius"])
@@ -957,7 +981,7 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	if u.move_style == "melee" or u.move_style == "tank":
 		var hold_melee := _pick_move(sim, u, "melee")
 		if hold_melee != "":
-			hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8
+			hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8 + (HOLD_HYSTERESIS if already_holding else 0.0)
 	else:
 		var hold_proj := _pick_move(sim, u, "projectile")
 		if hold_proj != "":
@@ -969,13 +993,31 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 				else:
 					hold = edge_now <= u.preferred_range * 0.6
 			else:
-				hold = edge_now >= maxf(retreat_at, u.preferred_range * 0.65) and edge_now <= u.preferred_range * 1.1 \
+				hold = edge_now >= maxf(retreat_at, u.preferred_range * 0.65) - (HOLD_HYSTERESIS if already_holding else 0.0) and edge_now <= u.preferred_range * 1.1 + (HOLD_HYSTERESIS if already_holding else 0.0) \
 					and u.position.distance_to(tpos) <= float(sim.config.move(hold_proj).get("range", 0.0)) * 0.95
 		else:
 			var hold_melee := _pick_move(sim, u, "melee")
 			if hold_melee != "":
-				hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8
+				hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8 + (HOLD_HYSTERESIS if already_holding else 0.0)
+	mem["holding"] = hold
+	mem["hold_target"] = String(t["id"])
 	if hold and not _goal_in_telegraph(sim, u, u.position):
+		if u.move_style == "ranged" or u.move_style == "support":
+			if int(sim.tick) < int(mem["step_until"]) and u.position.distance_to(Vector2(mem["step_goal"])) > ARRIVE_RADIUS:
+				_move_direct(sim, u, t, Vector2(mem["step_goal"]), dt)
+				return
+			if int(sim.tick) >= int(mem["next_step_tick"]) and _attack_wait(sim, u) > 0.8 and (t["barrel"] as Dictionary).is_empty():
+				var radial: Vector2 = u.position - tpos
+				if radial.length_squared() > 0.01:
+					var sign: float = float(mem["strafe_sign"])
+					var side_goal: Vector2 = sim.arena.clamp_to_bounds(tpos + radial.rotated(deg_to_rad(HOLD_STEP_DEG) * sign), u.radius + WALL_MARGIN)
+					if side_goal.distance_to(u.position) > ARRIVE_RADIUS * 2.0 and not _goal_in_telegraph(sim, u, side_goal):
+						mem["step_goal"] = side_goal
+						mem["step_until"] = int(sim.tick) + maxi(1, int(round(HOLD_STEP_LIMIT * float(sim.tick_rate))))
+						mem["next_step_tick"] = int(sim.tick) + maxi(1, int(round(HOLD_STEP_GAP * float(sim.tick_rate))))
+						mem["strafe_sign"] = -sign
+						_move_direct(sim, u, t, side_goal, dt)
+						return
 		_stop(u)
 		sim.set_unit_state(u, "idle", String(t["id"]))
 		_face(u, tpos)
@@ -1018,17 +1060,36 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 		_face(u, tpos)
 
 
+# 下次有伤害招式可出手还要等多久；包括公共出手间隔。
+func _attack_wait(sim, u) -> float:
+	var move_wait := INF
+	for mid in u.move_ids:
+		var mv: Dictionary = sim.config.move(mid)
+		if String(mv.get("kind", "")) in ["melee", "projectile", "volley", "dash"] and float(mv.get("power", 0.0)) > 0.0:
+			move_wait = minf(move_wait, _cooldown_left(u, mid))
+	return maxf(u.action_cooldown, move_wait if move_wait < INF else 0.0)
+
+
 # v7：定位战术包给出的目标点（每 tick 按目标位置重算，平滑移动；到达后停下面向目标）。
 func _move_direct(sim, u, t: Dictionary, goal: Vector2, dt: float) -> void:
 	var tpos: Vector2 = t["pos"]
 	var tid := String(t["id"])
+	var mem := _mem(u)
+	var mode := roles.mode_of(u)
+	var same_goal_context: bool = String(mem["direct_target"]) == tid and String(mem["direct_mode"]) == mode
+	if not same_goal_context:
+		mem["direct_holding"] = false
+	mem["direct_target"] = tid
+	mem["direct_mode"] = mode
 	var to_goal: Vector2 = goal - u.position
 	var dist: float = to_goal.length()
-	if dist < ARRIVE_RADIUS:
+	if dist < ARRIVE_RADIUS + (HOLD_HYSTERESIS if bool(mem["direct_holding"]) else 0.0):
+		mem["direct_holding"] = true
 		_stop(u)
 		sim.set_unit_state(u, "idle", tid)
 		_face(u, tpos)
 		return
+	mem["direct_holding"] = false
 	var state := "seeking"
 	var d_now: float = u.position.distance_to(tpos)
 	var d_goal: float = goal.distance_to(tpos)
@@ -1051,6 +1112,8 @@ func _steer(sim, u, desired: Vector2, speed_scale: float, max_step: float, dt: f
 		_stop(u)
 		return 0.0
 	desired = desired.normalized()
+	if int(sim.tick) < int(mem["detour_until"]):
+		desired = Vector2(mem["detour_dir"])
 	if bool(mem["moving"]) and heading.length_squared() > 0.5:
 		var ang: float = heading.angle_to(desired)
 		var max_turn: float = deg_to_rad(MAX_TURN_DEG_PER_SEC) * dt
@@ -1059,6 +1122,36 @@ func _steer(sim, u, desired: Vector2, speed_scale: float, max_step: float, dt: f
 		heading = desired
 	var step: float = minf(sim.effective_speed(u) * dt * speed_scale, max_step)
 	var delta: Vector2 = heading * step
+	var new_pos: Vector2 = _separated_position(sim, u, delta)
+	var moved: float = new_pos.distance_to(u.position)
+	if moved < step * 0.15 and step > 0.01:
+		mem["blocked_time"] = float(mem["blocked_time"]) + dt
+	else:
+		mem["blocked_time"] = 0.0
+	if float(mem["blocked_time"]) >= BLOCKED_SECONDS and int(sim.tick) >= int(mem["detour_until"]):
+		var side := Vector2(-desired.y, desired.x)
+		var first: Vector2 = _separated_position(sim, u, side * step)
+		var second: Vector2 = _separated_position(sim, u, -side * step)
+		if first.distance_to(u.position) >= second.distance_to(u.position):
+			heading = side
+			new_pos = first
+		else:
+			heading = -side
+			new_pos = second
+		moved = new_pos.distance_to(u.position)
+		if moved > step * 0.15:
+			mem["detour_dir"] = heading
+			mem["detour_until"] = int(sim.tick) + maxi(1, int(round(DETOUR_SECONDS * float(sim.tick_rate))))
+		mem["blocked_time"] = 0.0
+	mem["heading"] = heading
+	mem["moving"] = moved > 0.01
+	if moved > 0.0001:
+		u.facing = (new_pos - u.position) / moved
+	u.position = new_pos
+	return moved
+
+
+func _separated_position(sim, u, delta: Vector2) -> Vector2:
 	for o in sim.all_on_field_units():
 		if o.id == u.id:
 			continue
@@ -1076,14 +1169,7 @@ func _steer(sim, u, desired: Vector2, speed_scale: float, max_step: float, dt: f
 		if (u.position + delta).distance_to(o.position) < min_d:
 			factor = 1.0
 		delta += n * into * factor
-	var new_pos: Vector2 = sim.arena.clamp_to_bounds(u.position + delta, u.radius)
-	var moved: float = new_pos.distance_to(u.position)
-	mem["heading"] = heading
-	mem["moving"] = moved > 0.01
-	if moved > 0.0001:
-		u.facing = (new_pos - u.position) / moved
-	u.position = new_pos
-	return moved
+	return sim.arena.clamp_to_bounds(u.position + delta, u.radius)
 
 
 func _stop(u) -> void:
