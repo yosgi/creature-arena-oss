@@ -163,9 +163,10 @@
               "to": "target"
             },
             {
-              "do": "knockback",
-              "distance": 70,
-              "duration": 0.25
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
             }
           ],
           "decision": "horn_drive",
@@ -229,9 +230,10 @@
               "per_stack_power": 4
             },
             {
-              "do": "knockback",
-              "distance": 80,
-              "duration": 0.25
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.5,
+              "to": "target"
             },
             {
               "do": "apply_status",

@@ -1013,7 +1013,7 @@ func _t_krabby() -> void:
 	evs = sim.drain_events()
 	var burst := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:krabby:crab_burst"})
 	_check(_find(evs, "identity_proc", {"rule_id": "crab_burst", "decision": "crab_burst"}).size() == 1 and burst >= 10 and me.counter("primed") == 0, "next hit bursts (+%d)" % burst)
-	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "burst knocks the target back")
+	_check(en.has_status("stun") and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).is_empty(), "burst briefly stuns without pushing the target away")
 	# 反制：看到蓄力就拉开距离，等蓄力消散
 	var s2 = _duel("krabby", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
 	var k2 = s2.get_active_unit("player")

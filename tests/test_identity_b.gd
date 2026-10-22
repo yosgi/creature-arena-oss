@@ -430,7 +430,7 @@ func _t_nidoran_m() -> void:
 	sim.apply_hit(me, en, horn)
 	evs = sim.drain_events()
 	_check(_proc(evs, "horn_drive", me.id).size() == 1 and me.counter("press") == 0, "third hit: horn_drive consumes the stacks")
-	_check(_find(evs, "damage", {"target_id": en.id, "move_id": "identity:nidoran-m:horn_drive"}).size() == 1 and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "horn_drive deals bonus damage and knocks back")
+	_check(_find(evs, "damage", {"target_id": en.id, "move_id": "identity:nidoran-m:horn_drive"}).size() == 1 and en.has_status("slow") and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).is_empty(), "horn_drive deals bonus damage and holds target close")
 	# 反制：脱离接触让压制层数衰减
 	_steps(sim, 0.9)
 	sim.drain_events()
@@ -453,7 +453,7 @@ func _t_nidorino() -> void:
 	sim.apply_hit(me, en, jab)
 	var evs: Array = sim.drain_events()
 	# 毒击自带中毒（先于规则结算），满层后即刻毒顶
-	_check(_proc(evs, "venom_drive", me.id).size() == 1 and en.has_status("slow"), "venom_drive on a poisoned target: slow + push")
+	_check(_proc(evs, "venom_drive", me.id).size() == 1 and en.has_status("slow") and en.has_status("stun"), "venom_drive on a poisoned target: slow + brief stun")
 	var d := _find(evs, "damage", {"target_id": en.id, "move_id": "identity:nidoran-m:venom_drive"})
 	_check(d.size() == 1, "venom_drive pays out per press stack")
 	# 反制：目标没中毒时不会毒顶（只叠层）

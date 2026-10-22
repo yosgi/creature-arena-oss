@@ -30,7 +30,7 @@
     "identity.nidoqueen.evolve": "The rampart adds damage and a damage-sharing guard for allies.",
     "identity.nidoran-f.queen_rampart.name": "Queen's Rampart",
     "identity.nidoran-m.playstyle": "Pushy brawler: each hit steps in, the third launches the foe.",
-    "identity.nidoran-m.strength": "Sticks to targets and gets a bonus knockback every third hit.",
+    "identity.nidoran-m.strength": "Sticks to targets and slows them every third hit.",
     "identity.nidoran-m.weakness": "Its press stacks fade if the fight breaks off.",
     "identity.nidoran-m.counter": "Step away between hits to reset the press.",
     "identity.nidoran-m.ai_loop": "Keeps trading; retreats only when losing and out of moves.",

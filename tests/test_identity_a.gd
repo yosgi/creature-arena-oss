@@ -899,7 +899,7 @@ func _t_pidgey() -> void:
 
 
 func _t_pidgeot() -> void:
-	# 比比鸟：俯冲变成范围 + 击退；第二个敌人在 70 半径外不受影响，大比鸟的 110 半径能覆盖
+	# 比比鸟：俯冲变成范围 + 减速；第二个敌人在 70 半径外不受影响，大比鸟的 110 半径能覆盖
 	for stage in [2, 3]:
 		var sim = _sim(_cfg(), 21, _match2("pidgey", stage))
 		_freeze(sim)
@@ -922,7 +922,7 @@ func _t_pidgeot() -> void:
 		_check(qa != "" and _move_of_kind(sim, me, "projectile") != "", "%s keeps Quick Attack for the swoop (plus a ranged poke)" % form)
 		sim.identity.counter_change(sim, me, "dive", 1, true)
 		var evs := _hit(sim, me, b1, qa)
-		_check(_procs(evs, "swoop").size() == 1 and _find(evs, "knockback", {"unit_id": b1.id, "kind": "knockback"}).size() == 1, "%s swoop knocks the target back" % form)
+		_check(_procs(evs, "swoop").size() == 1 and b1.has_status("slow") and _find(evs, "knockback", {"unit_id": b1.id, "kind": "knockback"}).is_empty(), "%s swoop keeps the slowed target close" % form)
 		var splash := _dmg(evs, b2.id, "identity:pidgey:swoop")
 		if stage == 2:
 			_check(splash == 0, "pidgeotto's swoop (70 px) misses an enemy 100 px away")
@@ -1055,7 +1055,7 @@ func _t_spearow() -> void:
 	ev1 = _hit(s1, m1, e1, peck)
 	var short := _dmg(ev1, e1.id, "identity:spearow:peck_strike")
 	_check(_procs(ev1, "peck_strike").size() == 1 and short > 0, "peck_strike after a short run (%d)" % short)
-	# 长助跑：3 层 → 贯穿啄击 + 击退
+	# 长助跑：3 层 → 贯穿啄击 + 减速
 	var s2 = _duel("spearow", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -1066,7 +1066,7 @@ func _t_spearow() -> void:
 	e2.position = m2.position + Vector2(0, -(m2.radius + e2.radius + 20.0))
 	ev2 = _hit(s2, m2, e2, peck)
 	var long := _dmg(ev2, e2.id, "identity:spearow:skewer")
-	_check(_procs(ev2, "skewer").size() == 1 and _find(ev2, "knockback", {"unit_id": e2.id, "kind": "knockback"}).size() == 1, "full momentum: skewer knocks back")
+	_check(_procs(ev2, "skewer").size() == 1 and e2.has_status("slow") and _find(ev2, "knockback", {"unit_id": e2.id, "kind": "knockback"}).is_empty(), "full momentum: skewer slows without pushing away")
 	_check(long > short * 2, "the farther the run, the harder the peck (%d vs %d)" % [long, short])
 	_check(m2.counter("momentum") == 0, "momentum spent")
 	# 反制：横向躲开、逼它停下——动量一层层衰减
@@ -1094,7 +1094,7 @@ func _t_fearow() -> void:
 	sim.drain_events()
 	sim.identity.counter_change(sim, me, "momentum", 4, true)
 	evs = _hit(sim, me, en, drill)
-	_check(_procs(evs, "skewer").size() == 1 and en.has_status("defense_down_1") and _find(evs, "knockback", {"unit_id": en.id}).size() == 1, "4 momentum: armor-breaking skewer")
+	_check(_procs(evs, "skewer").size() == 1 and en.has_status("defense_down_1") and en.has_status("slow") and _find(evs, "knockback", {"unit_id": en.id}).is_empty(), "4 momentum: armor-breaking skewer holds target in reach")
 	var ev_walk: Array = []
 	var s2 = _duel("spearow", 2)
 	var m2 = s2.get_active_unit("player")

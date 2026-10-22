@@ -272,9 +272,10 @@
               "type": "fighting"
             },
             {
-              "do": "knockback",
-              "distance": 110,
-              "duration": 0.3
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.2,
+              "to": "target"
             }
           ],
           "decision": "four_arm_slam",

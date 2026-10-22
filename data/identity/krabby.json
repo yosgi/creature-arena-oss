@@ -113,9 +113,10 @@
               "to": "target"
             },
             {
-              "do": "knockback",
-              "distance": 50,
-              "duration": 0.2
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.5,
+              "to": "target"
             }
           ],
           "decision": "crab_burst",
