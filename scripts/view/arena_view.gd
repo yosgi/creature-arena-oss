@@ -122,7 +122,7 @@ const SHAKE_AMP := 9.0              # 基准像素（随 view_scale / 1.5 缩放
 const FLASH_LIFE := 0.16
 const FLASH_ALPHA := 0.5
 const BIG_TEXT_LIFE := 1.0
-const CROWDED_DENSITY := 0.6        # 2v2 / 同屏 5 个以上单位时的特效密度
+const CROWDED_DENSITY := 0.4        # 2v2 / 同屏 5 个以上单位：改走低特效轮廓并限制同时绘制数
 const LABEL_GAP := 4.0              # 标签避让的最小间距（屏幕像素）
 const LOW_DENSITY := 0.45           # 特效密度不高于该值 = 低特效模式（只保留 profile.low 关键轮廓）
 const CRIT_COLOR := Color("ffb22e")
@@ -477,7 +477,7 @@ func get_effect_density() -> float:
 	return _fx.density
 
 
-# 低特效模式：固定密度 ≤ LOW_DENSITY（低端机 / 设置）。只保留 profile.low 的关键轮廓、预警与命中。
+# 低特效模式：自动拥挤密度或手动密度 ≤ LOW_DENSITY。只保留 profile.low 的关键轮廓、预警与命中。
 func is_low_effects() -> bool:
 	var d: float = _density_override if _density_override > 0.0 else _fx.density
 	return d <= LOW_DENSITY + 0.001

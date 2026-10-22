@@ -78,6 +78,10 @@ loader = r'''(() => {
 '''.replace("ASSET_MANIFEST", json.dumps(manifest, separators=(",", ":")))
 loader_name = "cloudflare-loader." + hashlib.sha256(loader.encode()).hexdigest()[:16] + ".js"
 (out / loader_name).write_text(loader)
+diagnostics = (Path(__file__).with_name("browser_diagnostics.js").read_text()
+               .replace("ARENA_BUILD_ID", json.dumps(os.environ.get("ARENA_SOURCE_COMMIT", "unknown"))))
+diagnostics_name = "browser-diagnostics." + hashlib.sha256(diagnostics.encode()).hexdigest()[:16] + ".js"
+(out / diagnostics_name).write_text(diagnostics)
 html = (out / "index.html").read_text()
 if "<head>" not in html:
     raise SystemExit("Godot HTML head not found")
@@ -102,11 +106,12 @@ html = html.replace("<head>", '''<head>
 needle = '<script src="index.js"></script>'
 if needle not in html:
     raise SystemExit("Godot loader script tag not found")
-(out / "index.html").write_text(html.replace(needle, f'<script src="{loader_name}"></script>\n{needle}'))
+(out / "index.html").write_text(html.replace(needle, f'<script src="{loader_name}"></script>\n<script src="{diagnostics_name}"></script>\n{needle}'))
 (out / "version.json").write_text(json.dumps({"source_commit": os.environ.get("ARENA_SOURCE_COMMIT", "unknown")}) + "\n")
 (out / "_headers").write_text(
     "/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/"
     + loader_name + "\n  Cache-Control: public, max-age=31536000, immutable\n"
+    + "/" + diagnostics_name + "\n  Cache-Control: public, max-age=31536000, immutable\n"
     + "/version.json\n  Cache-Control: no-store\n"
     + "/parts/*\n  Cache-Control: public, max-age=31536000, immutable\n"
     + "/*.wasm\n  Content-Type: application/wasm\n"

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Long local battle with real sprites and effects. Run manually with:
-# godot --headless --path . -s res://tests/test_battle_soak.gd
+# godot --headless --path . -s res://tests/test_battle_soak.gd -- --mode=2v2
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
@@ -17,11 +17,23 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var cfg = BattleConfig.load_default()
-	var match := {"mode": "1v1", "seats": [
+	var mode := "2v2" if OS.get_cmdline_user_args().has("--mode=2v2") else "1v1"
+	var match_data := {"mode": "1v1", "seats": [
 		{"side": "player", "team": "A", "roster": ["onix", "magikarp", "lapras"]},
 		{"side": "opponent", "team": "B", "roster": ["moltres", "articuno", "weedle"]},
 	]}
-	var sim = BattleSim.new(cfg, 2206, {}, match)
+	if mode == "2v2":
+		match_data = {"mode": "2v2", "seats": [
+			{"side": "a1", "team": "A", "roster": ["onix", "magikarp", "lapras"]},
+			{"side": "a2", "team": "A", "roster": ["pikachu", "charmander", "bulbasaur"]},
+			{"side": "b1", "team": "B", "roster": ["moltres", "articuno", "weedle"]},
+			{"side": "b2", "team": "B", "roster": ["snorlax", "zapdos", "squirtle"]},
+		]}
+	var sim = BattleSim.new(cfg, 2206, {}, match_data)
+	if not sim.match_issues.is_empty() or sim.sides.size() != (4 if mode == "2v2" else 2):
+		printerr("battle soak: invalid roster or seat count: %s" % [sim.match_issues])
+		quit(1)
+		return
 	for unit in sim.units.values():
 		unit.max_hp = 1000000
 		unit.hp = unit.max_hp
@@ -49,5 +61,5 @@ func _run() -> void:
 		printerr("battle soak: 8-minute time limit did not end the match")
 		quit(1)
 		return
-	print("battle soak: OK, memory MiB at each minute: %s" % [samples.map(func(x: int) -> int: return x / 1048576)])
+	print("battle soak %s: OK, memory MiB at each minute: %s" % [mode, samples.map(func(x: int) -> int: return x / 1048576)])
 	quit(0)

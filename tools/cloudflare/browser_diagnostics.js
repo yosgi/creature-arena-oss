@@ -1,0 +1,99 @@
+// Small per-tab journal for mobile browser reloads. Stores only build, timing,
+// visibility, memory sizes, canvas size, and browser error names on this device.
+(() => {
+  const build = ARENA_BUILD_ID;
+  const tabKey = 'creature-arena-diag-tab';
+  let tabId;
+  try {
+    tabId = sessionStorage.getItem(tabKey);
+    if (!tabId) {
+      tabId = Math.random().toString(36).slice(2);
+      sessionStorage.setItem(tabKey, tabId);
+    }
+  } catch (_) {
+    tabId = 'fallback';
+  }
+  const journalKey = 'creature-arena-diag-journal-' + tabId;
+  const sessionKey = 'creature-arena-diag-session-' + tabId;
+  const read = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; }
+    catch (_) { return fallback; }
+  };
+  const write = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
+  };
+  let journal = read(journalKey, []);
+  if (!Array.isArray(journal)) journal = [];
+  const record = (kind, detail = '') => {
+    journal.push({ time: Date.now(), kind, detail: String(detail).slice(0, 240) });
+    journal = journal.slice(-40);
+    write(journalKey, journal);
+  };
+  let memory = null;
+  const captureMemory = (result) => {
+    try {
+      const exports = (result.instance || result).exports;
+      for (const key in exports) {
+        if (exports[key] instanceof WebAssembly.Memory) memory = exports[key];
+      }
+    } catch (_) {}
+    return result;
+  };
+  const instantiate = WebAssembly.instantiate.bind(WebAssembly);
+  WebAssembly.instantiate = (...args) => instantiate(...args).then(captureMemory);
+  if (WebAssembly.instantiateStreaming) {
+    const streaming = WebAssembly.instantiateStreaming.bind(WebAssembly);
+    WebAssembly.instantiateStreaming = (...args) => streaming(...args).then(captureMemory);
+  }
+  const mb = (bytes) => Math.round(bytes / 1048576);
+  const wasmMB = () => memory ? mb(memory.buffer.byteLength) : 0;
+  const jsMB = () => performance.memory ? mb(performance.memory.usedJSHeapSize) : 0;
+  const previous = read(sessionKey, null);
+  const now = Date.now();
+  if (previous && !previous.ended) {
+    const state = previous.visible && now - previous.beat < 15000 ? 'foreground' :
+      previous.visible ? 'unknown' : 'background';
+    record('previous-session-interrupted', `${state}; build ${previous.build}; ` +
+      `ran ${Math.max(0, Math.round((previous.beat - previous.start) / 1000))}s; ` +
+      `wasm peak ${previous.wasmPeak || 0} MB; JS peak ${previous.jsPeak || 0} MB`);
+  } else if (previous && previous.ended) {
+    record('previous-session-ended', previous.ended);
+  }
+  const canvas = document.getElementById('canvas');
+  const session = { build, start: now, beat: now, visible: document.visibilityState === 'visible',
+    ended: '', wasmPeak: 0, jsPeak: 0, canvas: '' };
+  const show = new URLSearchParams(location.search).get('diag') === '1';
+  let panel = null;
+  if (show) {
+    panel = document.createElement('pre');
+    panel.style.cssText = 'position:fixed;z-index:99999;left:0;right:0;bottom:0;max-height:38vh;overflow:auto;' +
+      'margin:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));color:#c9faff;' +
+      'background:#07121eea;font:11px/1.4 monospace;white-space:pre-wrap;pointer-events:none';
+    document.body.appendChild(panel);
+  }
+  const beat = () => {
+    session.beat = Date.now();
+    session.visible = document.visibilityState === 'visible';
+    session.wasmPeak = Math.max(session.wasmPeak, wasmMB());
+    session.jsPeak = Math.max(session.jsPeak, jsMB());
+    session.canvas = `${canvas.width}x${canvas.height}`;
+    write(sessionKey, session);
+    if (panel) {
+      const lines = journal.slice(-8).map(e => `${new Date(e.time).toLocaleTimeString()} ${e.kind} ${e.detail}`);
+      panel.textContent = `build ${build.slice(0, 8)} | canvas ${session.canvas} | ` +
+        `wasm ${wasmMB()} MB (peak ${session.wasmPeak}) | JS ${jsMB()} MB (peak ${session.jsPeak})\n` + lines.join('\n');
+    }
+  };
+  window.__creatureArenaDiagnostics = () => ({ session: { ...session }, journal: journal.slice() });
+  record('load', performance.getEntriesByType('navigation')[0]?.type || 'unknown');
+  beat();
+  setInterval(beat, 5000);
+  const end = (reason) => { if (!session.ended) session.ended = reason; beat(); };
+  window.addEventListener('pagehide', () => { record('pagehide'); end('pagehide'); });
+  window.addEventListener('beforeunload', () => end('beforeunload'));
+  window.addEventListener('pageshow', event => { if (event.persisted) { session.ended = ''; record('pageshow', 'bfcache'); beat(); } });
+  document.addEventListener('visibilitychange', () => { record('visibility', document.visibilityState); beat(); });
+  window.addEventListener('error', event => record('error', event.message || 'unknown'));
+  window.addEventListener('unhandledrejection', event => record('rejection', String(event.reason)));
+  canvas.addEventListener('webglcontextlost', () => record('webglcontextlost', `wasm ${wasmMB()} MB`));
+})();

@@ -802,6 +802,7 @@ func _test_2v2_flip_and_colors() -> void:
 		_check(view.get_unit_screen_position(own_pid).y > ar.get_center().y, tag + ": own team partner in lower half")
 		# 2v2 特效密度降级；1v1 少量单位不降级；可手动覆盖
 		_check(is_equal_approx(view.get_effect_density(), ArenaView.CROWDED_DENSITY), tag + ": 2v2 effect density lowered (%.2f)" % view.get_effect_density())
+		_check(view.is_low_effects(), tag + ": 2v2 uses lightweight move profiles")
 		view.set_effect_density(0.4)
 		_tick_view(view, DT)
 		_check(is_equal_approx(view.get_effect_density(), 0.4), tag + ": density override")
