@@ -205,6 +205,10 @@ func send_set_difficulty(difficulty: String) -> int:
 	return _send_intent("set_difficulty", {"difficulty": difficulty})
 
 
+func send_set_team(team: Array) -> int:
+	return _send_intent("set_team", {"team": team.duplicate()})
+
+
 func send_rematch() -> int:
 	return _send_intent("rematch", {})
 

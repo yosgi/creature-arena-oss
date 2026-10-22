@@ -118,8 +118,8 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 		room_id = Secure.random_hex(16)
 	var room := Room.new(room_id, config, log, sim_factory, now, mode)
 	room.creator_ip = ip
+	room.catalog = catalog
 	if mode == Room.COOP:
-		room.catalog = catalog
 		room.results_store = results_store
 		room.setup_coop(difficulty, host_team)
 	elif not host_team.is_empty():

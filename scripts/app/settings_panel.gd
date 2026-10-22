@@ -8,6 +8,7 @@ const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 signal closed()
+signal quit_solo_requested()
 
 const DIM_COLOR := Color(0.03, 0.05, 0.07, 0.72)
 
@@ -23,13 +24,16 @@ var volume_slider: HSlider
 var mute_check: CheckButton
 var note_label: Label
 var close_button: Button
+var quit_solo_button: Button
 var show_battle_note := false
+var can_quit_solo := false
 
 
-func setup(p_settings, p_sfx = null, p_battle: bool = false) -> void:
+func setup(p_settings, p_sfx = null, p_battle: bool = false, p_quit_solo: bool = false) -> void:
 	settings = p_settings
 	sfx = p_sfx
 	show_battle_note = p_battle
+	can_quit_solo = p_quit_solo
 
 
 func _ready() -> void:
@@ -114,6 +118,14 @@ func _ready() -> void:
 	note_label = UiStyle.make_label("", 24, UiStyle.DIM)
 	note_label.visible = show_battle_note
 	col.add_child(note_label)
+	quit_solo_button = UiStyle.make_button("", UiStyle.RED, 30, 88.0)
+	quit_solo_button.name = "QuitSoloBattle"
+	quit_solo_button.visible = can_quit_solo
+	quit_solo_button.pressed.connect(func() -> void:
+		_click()
+		quit_solo_requested.emit()
+		close())
+	col.add_child(quit_solo_button)
 
 	close_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 34, 100.0)
 	close_button.pressed.connect(close)
@@ -142,6 +154,7 @@ func refresh_texts() -> void:
 	volume_value_label.text = Loc.t("settings.volume_value", {"percent": int(round(volume_slider.value))})
 	mute_check.text = Loc.t("settings.mute")
 	note_label.text = Loc.t("settings.battle_note")
+	quit_solo_button.text = Loc.t("settings.quit_solo")
 	close_button.text = Loc.t("settings.close")
 
 

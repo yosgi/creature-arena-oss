@@ -24,6 +24,7 @@ var system_locale_override := "" # 测试用：覆盖 OS.get_locale()
 var language := "en"
 var sfx_volume := DEFAULT_VOLUME
 var muted := false
+var preferred_difficulty := "normal"
 var language_was_detected := false   # 本次语言来自自动检测（未保存过）
 
 
@@ -49,6 +50,8 @@ func load_settings() -> void:
 	sfx_volume = clampf(float(vol), 0.0, 1.0) if vol_ok else DEFAULT_VOLUME
 	var mute: Variant = raw.get("muted", false)
 	muted = bool(mute) if typeof(mute) == TYPE_BOOL else false
+	var difficulty: Variant = raw.get("preferred_difficulty", "normal")
+	preferred_difficulty = str(difficulty) if str(difficulty) in ["easy", "normal", "hard"] else "normal"
 
 
 # 首选语言：Web 用浏览器语言（取不到时退回 OS 语言），桌面用 OS 语言
@@ -91,8 +94,16 @@ func set_muted(on: bool) -> void:
 	changed.emit()
 
 
+func set_preferred_difficulty(value: String) -> void:
+	if value not in ["easy", "normal", "hard"] or preferred_difficulty == value:
+		return
+	preferred_difficulty = value
+	save_settings()
+	changed.emit()
+
+
 func to_dict() -> Dictionary:
-	return {"language": language, "sfx_volume": sfx_volume, "muted": muted}
+	return {"language": language, "sfx_volume": sfx_volume, "muted": muted, "preferred_difficulty": preferred_difficulty}
 
 
 func save_settings() -> void:
@@ -123,7 +134,7 @@ func _read_raw() -> Dictionary:
 	if cfg.load(path) != OK:
 		return {}
 	var out := {}
-	for k in ["language", "sfx_volume", "muted"]:
+	for k in ["language", "sfx_volume", "muted", "preferred_difficulty"]:
 		if cfg.has_section_key(SECTION, k):
 			out[k] = cfg.get_value(SECTION, k)
 	return out

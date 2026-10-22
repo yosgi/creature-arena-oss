@@ -32,6 +32,7 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
+const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const SaveManagementScreen := preload("res://scripts/app/save_management_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
@@ -189,7 +190,7 @@ func show_menu() -> void:
 	menu.solo_requested.connect(show_solo_hub)
 	menu.resume_requested.connect(resume_room_from_ticket)
 	menu.friend_requested.connect(show_mode_select)
-	menu.online_team_requested.connect(show_online_team)
+	menu.pokedex_requested.connect(show_pokedex_home)
 	menu.eggs_requested.connect(show_eggs_home)
 	menu.saves_requested.connect(show_save_management)
 	menu.settings_requested.connect(open_settings)
@@ -210,6 +211,20 @@ func show_eggs_home() -> void:
 		screen.call("show_eggs")
 
 
+func show_pokedex_home() -> void:
+	_end_session()
+	var svc = _get_progress()
+	if svc == null:
+		show_menu()
+		return
+	var dex := PokedexScreen.new()
+	dex.name = "PokedexScreen"
+	dex.setup(svc)
+	dex.back_requested.connect(show_menu)
+	dex.ui_sound.connect(_on_ui_sound)
+	_set_screen(dex)
+
+
 func show_save_management() -> void:
 	_end_session()
 	var saves := SaveManagementScreen.new()
@@ -222,7 +237,9 @@ func show_save_management() -> void:
 
 
 func show_online_team() -> void:
-	_end_session()
+	if session == null or session.is_remote() == false:
+		show_menu()
+		return
 	var svc = _get_progress()
 	if svc == null:
 		show_menu()
@@ -234,12 +251,15 @@ func show_online_team() -> void:
 	picker.team_confirmed.connect(func(team: Array) -> void:
 		var saved: Dictionary = svc.set_online_team(team)
 		if bool(saved.get("ok", false)):
-			show_menu()
+			if session.change_team(team):
+				_show_room()
+			else:
+				picker.set_status(Loc.t("room.team.update_failed"))
 		else:
 			var code := str(saved.get("error", "write_failed"))
 			picker.set_status(Loc.t("progress.team.error." + code) if svc.is_team_error(code) else Loc.t("progress.save.failed"))
 	)
-	picker.back_requested.connect(show_menu)
+	picker.back_requested.connect(_show_room)
 	picker.ui_sound.connect(_on_ui_sound)
 	_set_screen(picker)
 
@@ -261,6 +281,8 @@ func show_solo_hub() -> void:
 	hub.name = "SoloHubScreen"
 	if hub.has_method("setup"):
 		hub.call("setup", _get_progress(), bridge)
+	if hub.has_method("set_preferences"):
+		hub.call("set_preferences", settings)
 	if hub.has_signal("settings_imported"):
 		hub.connect("settings_imported", _on_settings_imported)
 	_wire_hub_pve(hub)
@@ -601,6 +623,7 @@ func _show_room() -> void:
 	room.name = "RoomScreen"
 	room.setup(session, bridge)
 	room.menu_requested.connect(show_menu)
+	room.team_requested.connect(show_online_team)
 	room.recreate_requested.connect(func(mode: String) -> void:
 		if mode == AppSettings.MODE_COOP:
 			show_coop_select()
@@ -649,7 +672,11 @@ func open_settings(in_battle: bool = false) -> void:
 		return
 	var panel: Control = SettingsPanel.new()
 	panel.name = "SettingsPanel"
-	panel.setup(settings, sfx, in_battle)
+	var solo_battle: bool = in_battle and session != null and not session.is_remote()
+	panel.setup(settings, sfx, in_battle, solo_battle)
+	panel.quit_solo_requested.connect(func() -> void:
+		if session != null and not session.is_remote():
+			session.leave())
 	panel.closed.connect(func() -> void: settings_panel = null)
 	settings_panel = panel
 	add_child(panel)

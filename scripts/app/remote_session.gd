@@ -59,6 +59,7 @@ signal rematch_rejected(reason: String)
 signal coop_reward_changed()
 # 房主改难度（set_difficulty）被拒或未送达：room_screen 在大厅提示
 signal difficulty_change_rejected(reason: String)
+signal team_change_rejected(reason: String)
 
 # 合作大厅提示（服务端非致命错误，如 encounter_unavailable：没能抽到合格的随机对手，双方已回到未准备）。
 # 进入倒计时 / 开战时清除。界面用 Loc 的 error.<code> 显示，不显示原始码。
@@ -132,6 +133,7 @@ var difficulty := ""         # 合作难度（建房选择，或 create / join �
 var encounter: Dictionary = {}   # 本场遭遇 {template_id, npc_name_key, terrain}；开战前为 {}（RoomState.encounter 为 null）
 var difficulty_pending := ""  # 房主已发出、尚未确认的改难度（界面高亮用；ack / RoomState 到达后清除）
 var local_team: Array = []   # 本机队伍（建房 / 加入时提交）
+var _team_pending: Array = []
 var join_team: Array = []    # 加入时提交的本机队伍（app_main 设置；为空则不带）
 var coop_claims = null       # CoopClaims：本会话的合作结算领取
 var _claim_token := ""       # 本局本席位的 claim_token（只在内存与进度服务暂存中）
@@ -857,6 +859,16 @@ func change_difficulty(new_difficulty: String) -> bool:
 	return true
 
 
+func change_team(team_ids: Array) -> bool:
+	var checked := AppSettings.normalize_coop_team(team_ids)
+	if checked.is_empty() or phase != PHASE_LOBBY or not socket.has_method("send_set_team"):
+		return false
+	if socket.send_set_team(checked) < 0:
+		return false
+	_team_pending = checked.duplicate()
+	return true
+
+
 # 房主、开战前（等待 / 已就位 / 倒计时）才能改难度
 func can_change_difficulty() -> bool:
 	if not is_coop() or not is_host_seat(seat) or phase != PHASE_LOBBY:
@@ -1030,6 +1042,13 @@ func _on_ack(seq: int, ok: bool, reason: String, intent: String) -> void:
 		if not ok:
 			difficulty_change_rejected.emit(reason if reason != "" else "rejected")
 		room_changed.emit(room)
+		return
+	if intent == "set_team":
+		if ok:
+			local_team = _team_pending.duplicate()
+		else:
+			team_change_rejected.emit(reason if reason != "" else "rejected")
+		_team_pending.clear()
 		return
 	if intent != "play_card" or not _card_by_seq.has(seq):
 		return

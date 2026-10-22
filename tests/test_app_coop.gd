@@ -709,10 +709,15 @@ func _test_lobby_host_view() -> void:
 	_check(screen.coop_panel.visible and screen.coop_diff_label.text == Loc.t("room.coop.difficulty_line", {"difficulty": Loc.t("room.coop.difficulty.normal"), "quality": 1}), "difficulty line (%s)" % screen.coop_diff_label.text)
 	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_random"), "opponent random before start")
 	_check(screen.seat_rows.keys() == ["s0", "s1", "b1", "b2"], "two humans then two AI rows (%s)" % [screen.seat_rows.keys()])
-	_check(_row_text(screen, "b1", "name").contains("AI 1") and _row_text(screen, "b2", "name").contains("AI 2") and _row_text(screen, "b1", "status") == Loc.t("room.coop.ai_status"), "AI seats rendered")
+	_check(_row_text(screen, "b1", "name").contains(Loc.t("room.coop.ai_n", {"n": 1})) and _row_text(screen, "b2", "name").contains(Loc.t("room.coop.ai_n", {"n": 2})) and _row_text(screen, "b1", "status") == Loc.t("room.coop.ai_status"), "computer seats rendered")
 	_check(_row_text(screen, "b1", "detail").contains(Loc.t("room.coop.random_opponent")) and not _row_text(screen, "b1", "detail").contains("Caterpie"), "AI shown as random opponent before start (%s)" % _row_text(screen, "b1", "detail"))
 	_check(_row_text(screen, "s0", "detail").contains("Bulbasaur") and _row_text(screen, "s1", "detail").contains("Pikachu"), "human rosters shown")
 	_check(not screen.ready_button.disabled and screen.ready_button.visible, "both joined -> can ready (no requirement checks)")
+	var team_edits := [0]
+	screen.team_requested.connect(func() -> void: team_edits[0] += 1)
+	_check(screen.team_button.visible and screen.team_button.text == Loc.t("room.team.edit"), "online team editor is in the room lobby")
+	screen.team_button.pressed.emit()
+	_check(team_edits[0] == 1, "room team editor emits a selection request")
 	_check(screen.lobby_diff_row.visible and (screen.lobby_diff_buttons["normal"] as Button).text == Loc.t("room.coop.difficulty.current", {"name": Loc.t("room.coop.difficulty.normal")}), "host sees difficulty buttons, current marked")
 	_check(remote.count_joined() == 2 and remote.get_seat_ids() == ["s0", "s1"], "AI seats don't count as players")
 	var touch = screen.lobby_touch
@@ -1106,7 +1111,7 @@ func _test_battle_ui_and_spectate() -> void:
 	screen.setup(remote, null)
 	await process_frame
 	var strip_text: String = screen.coop_strip.text
-	_check(strip_text.contains(Loc.t("room.coop.difficulty.normal")) and strip_text.contains(Loc.t("progress.npc.bug_catcher")) and strip_text.contains("AI 1") and strip_text.contains("AI 2"), "battle strip: difficulty, encounter and both AI (%s)" % strip_text)
+	_check(strip_text.contains(Loc.t("room.coop.difficulty.normal")) and strip_text.contains(Loc.t("progress.npc.bug_catcher")) and strip_text.contains(Loc.t("room.coop.ai_n", {"n": 1})) and strip_text.contains(Loc.t("room.coop.ai_n", {"n": 2})), "battle strip: difficulty, encounter and opponents (%s)" % strip_text)
 	_check(not screen.reward_panel.visible, "no reward panel before the result")
 	# 本席位全灭、队友仍在作战 → 横幅，画面照常
 	_push({"t": "snapshot", "tick": 40, "state": {"tick": 40, "elapsed": 1.3, "alive": {"a1": false, "a2": true, "b1": true, "b2": true}}}, remote)

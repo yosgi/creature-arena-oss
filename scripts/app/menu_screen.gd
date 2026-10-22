@@ -1,6 +1,6 @@
 extends Control
 
-# 主菜单：创建房间、在线编队、单人挑战、孵蛋、存档管理与设置。
+# 主菜单：单人冒险、创建房间、孵蛋、图鉴、存档管理与设置；在线编队在房间大厅。
 # 本机有未过期的房间恢复票据时显示"回到房间"（resume_requested）：不在启动时自动恢复，
 # 以免新开标签页把正在对战的旧标签页顶下线。单人与在线分别编队（均受解锁限制）。
 # 合作结算补领提示（set_coop_notice，app_main 启动补领后设置）：入口下方一行小字，无提示时隐藏。
@@ -11,7 +11,7 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 
 signal solo_requested()
 signal friend_requested()
-signal online_team_requested()
+signal pokedex_requested()
 signal resume_requested()
 signal eggs_requested()
 signal saves_requested()
@@ -20,7 +20,7 @@ signal ui_sound(ui_id: String)
 
 var solo_button: Button
 var friend_button: Button
-var online_team_button: Button
+var pokedex_button: Button
 var resume_button: Button
 var settings_button: Button
 var eggs_button: Button
@@ -64,24 +64,20 @@ func _ready() -> void:
 	col.add_child(title_label)
 	subtitle_label = UiStyle.make_label("", 28, UiStyle.MUTED)
 	col.add_child(subtitle_label)
+	title_label.visible = false
+	subtitle_label.visible = false
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 24)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(gap)
-	friend_button = _entry(col, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
-	friend_button.pressed.connect(func() -> void:
-		ui_sound.emit("ui_click")
-		friend_requested.emit())
-	online_team_button = UiStyle.make_button("", UiStyle.GREEN, 34, 104)
-	online_team_button.name = "OnlineTeam"
-	online_team_button.pressed.connect(func() -> void:
-		ui_sound.emit("ui_click")
-		online_team_requested.emit())
-	col.add_child(online_team_button)
 	solo_button = _entry(col, "SoloPractice", "menu.solo", "menu.solo.hint", UiStyle.PLAYER_ACCENT)
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		solo_requested.emit())
+	friend_button = _entry(col, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
+	friend_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		friend_requested.emit())
 	resume_button = _entry(col, "ResumeRoom", "menu.resume", "menu.resume.hint", UiStyle.LINK_ACCENT)
 	resume_button.visible = false
 	resume_button.pressed.connect(func() -> void:
@@ -96,13 +92,22 @@ func _ready() -> void:
 		ui_sound.emit("ui_click")
 		eggs_requested.emit())
 	links.add_child(eggs_button)
+	pokedex_button = UiStyle.make_button("", UiStyle.GREEN, 30, 96)
+	pokedex_button.name = "Pokedex"
+	pokedex_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pokedex_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		pokedex_requested.emit())
+	links.add_child(pokedex_button)
+	var save_row := UiStyle.make_hbox(12)
+	col.add_child(save_row)
 	saves_button = UiStyle.make_button("", UiStyle.LINK_ACCENT, 30, 96)
 	saves_button.name = "SaveManagement"
 	saves_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	saves_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		saves_requested.emit())
-	links.add_child(saves_button)
+	save_row.add_child(saves_button)
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
 	coop_notice_label.name = "CoopNotice"
 	coop_notice_label.visible = false
@@ -152,7 +157,7 @@ func refresh_texts() -> void:
 		(parts[0] as Label).text = Loc.t(str(parts[2]))
 		(parts[1] as Label).text = Loc.t(str(parts[3]))
 	settings_button.text = Loc.t("menu.settings")
-	online_team_button.text = Loc.t("menu.online_team")
+	pokedex_button.text = Loc.t("menu.pokedex")
 	eggs_button.text = Loc.t("menu.eggs_ready", {"count": _egg_ready}) if _egg_ready > 0 else Loc.t("menu.eggs", {"marks": _egg_marks})
 	saves_button.text = Loc.t("menu.saves")
 	coop_notice_label.visible = _coop_notice_key != ""

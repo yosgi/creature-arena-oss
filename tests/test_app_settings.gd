@@ -160,12 +160,16 @@ func _test_web_detection_and_persistence() -> void:
 	store.set_language("en")
 	store.set_sfx_volume(0.35)
 	store.set_muted(true)
+	store.set_preferred_difficulty("hard")
 	_check(bridge.local.has(SettingsStore.STORAGE_KEY), "web: saved to localStorage")
 	bridge.browser_language = "zh-CN"
 	var reloaded = SettingsStore.new(bridge)
 	reloaded.load_settings()
 	_check(reloaded.language == "en" and not reloaded.language_was_detected, "web: saved language survives refresh (beats browser language)")
 	_check(is_equal_approx(reloaded.sfx_volume, 0.35) and reloaded.muted, "web: volume and mute survive refresh")
+	_check(reloaded.preferred_difficulty == "hard", "web: chosen solo difficulty survives refresh")
+	reloaded.set_preferred_difficulty("invalid")
+	_check(reloaded.preferred_difficulty == "hard", "web: invalid solo difficulty is ignored")
 	# 损坏的存储 → 默认值 + 自动检测
 	bridge.local[SettingsStore.STORAGE_KEY] = "{not json"
 	var broken = SettingsStore.new(bridge)
@@ -263,6 +267,16 @@ func _test_settings_panel() -> void:
 	_check(closed[0] == 1, "close emits closed")
 	await process_frame
 	_check(not is_instance_valid(panel), "panel freed on close")
+	var solo_panel = SettingsPanel.new()
+	solo_panel.setup(store, sfx, true, true)
+	root.add_child(solo_panel)
+	await process_frame
+	var quits := [0]
+	solo_panel.quit_solo_requested.connect(func() -> void: quits[0] += 1)
+	_check(solo_panel.quit_solo_button.visible and solo_panel.quit_solo_button.text == "退出对战", "solo settings show leave battle")
+	solo_panel.quit_solo_button.pressed.emit()
+	_check(quits[0] == 1, "solo leave button requests exit")
+	await process_frame
 	sfx.queue_free()
 	Loc.set_locale("en")
 	await process_frame
@@ -275,7 +289,8 @@ func _test_menu_live_refresh() -> void:
 	await process_frame
 	var title_en: String = menu.title_label.text
 	var solo_label: Label = (menu._entry_labels[menu.solo_button] as Array)[0]
-	_check(title_en == Loc.t("menu.title") and solo_label.text == "Solo Challenge", "menu in English")
+	_check(title_en == Loc.t("menu.title") and solo_label.text == "Solo Adventure" and not menu.title_label.visible, "menu in English without header")
+	_check(menu.solo_button.get_index() < menu.friend_button.get_index() and menu.pokedex_button != null and menu.find_child("OnlineTeam", true, false) == null, "solo adventure first, room second, Pokédex on home")
 	_check(menu.settings_button.text == "Settings", "menu settings entry")
 	var sounds: Array = []
 	menu.ui_sound.connect(func(id: String) -> void: sounds.append(id))
@@ -284,7 +299,7 @@ func _test_menu_live_refresh() -> void:
 	menu.settings_button.pressed.emit()
 	_check(asked[0] == 1 and sounds == ["ui_click"], "settings entry requests settings with a click sound")
 	Loc.set_locale("zh_CN")
-	_check(solo_label.text == "单人挑战" and menu.settings_button.text == "设置" and menu.title_label.text == "精灵竞技场", "menu refreshed in Chinese without rebuilding")
+	_check(solo_label.text == "单人冒险" and menu.settings_button.text == "设置" and not menu.title_label.visible, "menu refreshed in Chinese without rebuilding")
 	_check(menu.solo_button.get_theme_font("font") == Loc.font(), "menu buttons use Loc.font()")
 	menu.queue_free()
 	await process_frame

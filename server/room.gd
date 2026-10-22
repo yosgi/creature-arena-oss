@@ -806,9 +806,9 @@ func _on_set_difficulty(seat: Seat, seq: int, msg: Dictionary, now: float) -> vo
 	_broadcast_room()
 
 
-# coop_pve：席位改队伍（本机编队变化）。仅开战前；本席位取消准备。ack 拒绝原因：invalid_state、invalid_team
+# 席位赛前改队伍（本机编队变化）；本席位取消准备。ack 拒绝原因：invalid_state、invalid_team
 func _on_set_team(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
-	if not is_coop() or not (state == "waiting_for_guest" or state == "both_joined" or state == "countdown"):
+	if not PRE_GAME_STATES.has(state):
 		_commit_ack(seat, seq, false, "invalid_state")
 		return
 	var checked: Dictionary = catalog.validate_team(msg.get("team", null)) if catalog != null else {"ok": false}

@@ -31,6 +31,7 @@ signal mode_chosen(mode: String)
 signal recreate_requested(mode: String)
 signal coop_difficulty_chosen(difficulty: String)
 signal mode_select_requested()
+signal team_requested()
 signal ui_sound(ui_id: String)
 
 const COPY_RESULT_SECONDS := 4.0
@@ -64,6 +65,7 @@ var share_button: Button
 var copy_result_label: Label
 var countdown_label: Label
 var ready_button: Button
+var team_button: Button
 var rematch_button: Button
 var leave_button: Button
 var cancel_button: Button
@@ -95,6 +97,7 @@ var coop_change_label: Label
 var lobby_diff_row: HBoxContainer
 var lobby_diff_buttons: Dictionary = {}   # difficulty -> Button（大厅内房主改难度）
 var _diff_failed := ""          # 最近一次改难度被拒的原因（"" 表示无）
+var _team_failed := false
 var _last_difficulty := ""
 var _seat_order: Array[String] = []
 var _mode_labels: Dictionary = {}   # mode -> [title Label, hint Label]
@@ -129,6 +132,10 @@ func _ready() -> void:
 		session.room_changed.connect(_on_session_changed)
 		if session.has_signal("difficulty_change_rejected"):
 			session.difficulty_change_rejected.connect(_on_difficulty_change_rejected)
+		if session.has_signal("team_change_rejected"):
+			session.team_change_rejected.connect(func(_reason: String) -> void:
+				_team_failed = true
+				refresh())
 	if bridge != null:
 		bridge.copy_finished.connect(_on_copy_finished)
 		bridge.share_finished.connect(_on_share_finished)
@@ -270,6 +277,12 @@ func _build() -> void:
 
 	countdown_label = UiStyle.make_label("", 120, UiStyle.GOLD)
 	lobby_box.add_child(countdown_label)
+	team_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 32, 96)
+	team_button.name = "RoomTeam"
+	team_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		team_requested.emit())
+	lobby_box.add_child(team_button)
 	ready_button = UiStyle.make_button("", UiStyle.GREEN, 40)
 	ready_button.pressed.connect(_on_ready_pressed)
 	lobby_box.add_child(ready_button)
@@ -281,7 +294,7 @@ func _build() -> void:
 	lobby_box.add_child(leave_button)
 	# U-1：大厅里所有按钮都登记到 touch_list（含房主改难度的三个按钮）
 	var lobby_buttons: Array = [lobby_diff_buttons["easy"], lobby_diff_buttons["normal"], lobby_diff_buttons["hard"],
-		copy_button, share_button, ready_button, rematch_button, leave_button]
+		copy_button, share_button, team_button, ready_button, rematch_button, leave_button]
 	for b in lobby_buttons:
 		lobby_touch.add_item(b)
 		TouchList.enable_keyboard_focus(b)
@@ -514,6 +527,9 @@ func _refresh_lobby() -> void:
 	ready_button.visible = full or rs == "ready" or rs == "countdown"
 	ready_button.disabled = not online
 	ready_button.text = Loc.t("room.cancel_ready" if my_ready else "room.ready")
+	team_button.visible = rs != "playing" and rs != "finished" and rs != "closed"
+	team_button.disabled = not online
+	team_button.text = Loc.t("room.team.edit")
 	coop_panel.visible = coop
 	if coop:
 		_refresh_coop_panel()
@@ -567,6 +583,8 @@ func _refresh_lobby() -> void:
 	if not online:
 		status = Loc.t("room.state.offline")
 		sub = Loc.t("room.state.offline.sub")
+	if _team_failed:
+		sub = Loc.t("room.team.update_failed")
 	status_label.text = status
 	sub_label.text = sub
 	_update_countdown()

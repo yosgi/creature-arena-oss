@@ -2054,7 +2054,11 @@ func _draw_top(w: float) -> void:
 		var tag := BattleText.resolve(TeamView.tag_ref(sim, viewer_side, str(side)))
 		_text(tag, Vector2(r.position.x + 6.0 * k, r.position.y + 25.0 * k), 20.0 * k, accent, 0, r.size.x * 0.45)
 		for e in _team_dot_centers(str(side), r):
-			_draw_team_dot(e, str(side), accent)
+			if rel == "enemy":
+				var unit = _units().get(str(e["unit_id"]))
+				_draw_ball(e["center"], 8.5 * k, 1.0 if unit != null and unit.is_alive() else 0.0, false)
+			else:
+				_draw_team_dot(e, str(side), accent)
 	var limit: float = _time_limit()
 	var elapsed: float = _sim_elapsed()
 	var remaining: float = maxf(0.0, limit - elapsed) if limit > 0.0 else elapsed

@@ -69,6 +69,7 @@ var challenge_button: Button
 var diff_hint: Label
 var selected_difficulty := "normal"
 var _difficulty_initialized := false
+var preferences = null
 var abandon_button: Button
 # 可滚动区
 var scroll: ScrollContainer
@@ -82,6 +83,13 @@ func setup(p_progress, p_bridge = null, p_icons = null) -> void:
 	progress = p_progress
 	bridge = p_bridge
 	icons = p_icons if p_icons != null else FormIcons.new()
+
+
+func set_preferences(p_preferences) -> void:
+	preferences = p_preferences
+	if preferences != null and str(preferences.preferred_difficulty) in DIFFICULTIES:
+		selected_difficulty = str(preferences.preferred_difficulty)
+		_difficulty_initialized = true
 
 
 func _enter_tree() -> void:
@@ -238,6 +246,8 @@ func _build_difficulties(col: VBoxContainer) -> void:
 		diff_selector.add_item(difficulty_name(d))
 	diff_selector.item_selected.connect(func(index: int) -> void:
 		selected_difficulty = DIFFICULTIES[index]
+		if preferences != null:
+			preferences.set_preferred_difficulty(selected_difficulty)
 		_refresh_difficulties())
 	row.add_child(diff_selector)
 	challenge_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 32, 92)
