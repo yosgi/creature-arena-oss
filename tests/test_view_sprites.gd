@@ -56,6 +56,7 @@ func _initialize() -> void:
 	_test_placeholders()
 	_test_missing_paths()
 	_test_cache()
+	_test_trim_inactive_animations()
 	OS.remove_logger(logger)
 	_check(logger.lines.is_empty(), "no engine errors/warnings: %s" % [logger.lines])
 	if failures.is_empty():
@@ -261,6 +262,23 @@ func _test_cache() -> void:
 	var p1 = lib.get_placeholder(Color("7ed39c"))
 	var p2 = lib.get_placeholder(Color("7ed39c"))
 	_check(p1 == p2, "placeholder cached")
+
+
+func _test_trim_inactive_animations() -> void:
+	var lib := SpriteLibrary.new()
+	var active = lib.get_sprite_set("res://assets/pokemon/pikachu", Color.YELLOW)
+	var bench = lib.get_sprite_set("res://assets/pokemon/charizard", Color.RED)
+	if active.is_placeholder or bench.is_placeholder:
+		return
+	var active_attack = active.get_anim("attack")
+	var bench_attack = bench.get_anim("attack")
+	_check(active_attack != null and bench_attack != null, "trim setup loads attacks")
+	lib.trim_inactive_animations([active])
+	_check(active.anims.has("attack"), "active attack remains loaded")
+	_check(not bench.anims.has("attack") and bench.lazy_anims.has("attack"), "bench attack atlas released")
+	var restored = bench.get_anim("attack")
+	_check(restored != null and restored.frame_size == bench_attack.frame_size and restored.frame_count == bench_attack.frame_count,
+		"bench attack reloads with original frame layout")
 
 
 func _load_config() -> Dictionary:
