@@ -986,15 +986,13 @@ func _ensure_view(unit_id: String):
 		return null
 	var v := UnitView.new()
 	var creature: Dictionary = _creatures.get(str(u.creature_id), {})
-	# 进化阶段可选的独立精灵（stages[i].sprite_dir）；缺图时 UnitView 保持基础形态并靠星标 / 体型 / 光环区分
+	# Register evolution sources without decoding all future forms at spawn.
+	v.sprite_library = sprites
+	v.placeholder_color = Color.from_string(str(creature.get("placeholder_color", "")), SpriteLibrary.DEFAULT_COLOR)
 	var stages: Array = (creature.get("evolution", {}) as Dictionary).get("stages", [])
 	for st in stages:
 		if st is Dictionary and str((st as Dictionary).get("sprite_dir", "")) != "":
-			var alt: Dictionary = creature.duplicate()
-			alt["sprite_dir"] = str((st as Dictionary)["sprite_dir"])
-			var sset = sprites.get_for_creature(alt)
-			if sset != null and not sset.is_placeholder:
-				v.stage_sprites[int((st as Dictionary).get("stage", 1))] = sset
+			v.stage_sprite_dirs[int((st as Dictionary).get("stage", 1))] = str((st as Dictionary)["sprite_dir"])
 	v.status_defs = _status_defs
 	v.init_from_unit(u, sprites.get_for_creature(creature), _flip, arena_size, _team_of(str(u.side)))
 	v.remote = remote_mode

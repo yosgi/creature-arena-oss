@@ -106,6 +106,10 @@ func _on_locale_changed(_locale: String) -> void:
 func _bind_sim() -> void:
 	if session == null or session.sim == null:
 		return
+	# A rematch can have a new roster while this room screen remains open.
+	# Old views still hold their frames until arena_view.setup replaces them.
+	if sprites != null and sprites.has_method("clear_cache"):
+		sprites.clear_cache()
 	var sim = session.sim
 	var side: String = str(session.viewer_side)
 	var remote: bool = session.is_remote()

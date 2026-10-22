@@ -255,7 +255,7 @@ func _test_settings_panel() -> void:
 	music.set_track("battle")
 	_check(music.current_track == "battle" and music._players[music._active].playing, "battle music replaces menu music")
 	music.play_result(true)
-	_check(music.current_track == "victory" and music._result.playing and not music._players[0].playing and not music._players[1].playing, "victory cue replaces battle loop")
+	_check(music.current_track == "victory" and music._result.playing and music._players[0].stream == null and music._players[1].stream == null, "victory cue releases battle loop data")
 	music.set_track("menu")
 	_check(music.current_track == "menu" and music._players[music._active].playing and not music._result.playing, "returning to menu stops result cue")
 	var panel = SettingsPanel.new()
