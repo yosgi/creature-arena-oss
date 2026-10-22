@@ -16,6 +16,7 @@ const STORAGE_KEY := "creature_arena.settings"
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "settings"
 const DEFAULT_VOLUME := 0.7
+const DEFAULT_MUSIC_VOLUME := 0.45
 
 var bridge = null                # web_bridge.gd 或测试替身；null 视为桌面
 var path := DEFAULT_PATH         # 桌面配置文件路径（测试可改到临时文件）
@@ -23,6 +24,7 @@ var system_locale_override := "" # 测试用：覆盖 OS.get_locale()
 
 var language := "en"
 var sfx_volume := DEFAULT_VOLUME
+var music_volume := DEFAULT_MUSIC_VOLUME
 var muted := false
 var preferred_difficulty := "normal"
 var language_was_detected := false   # 本次语言来自自动检测（未保存过）
@@ -48,6 +50,9 @@ func load_settings() -> void:
 	var vol: Variant = raw.get("sfx_volume", DEFAULT_VOLUME)
 	var vol_ok: bool = (typeof(vol) == TYPE_FLOAT or typeof(vol) == TYPE_INT) and is_finite(float(vol))
 	sfx_volume = clampf(float(vol), 0.0, 1.0) if vol_ok else DEFAULT_VOLUME
+	var music_vol: Variant = raw.get("music_volume", DEFAULT_MUSIC_VOLUME)
+	var music_ok: bool = (typeof(music_vol) == TYPE_FLOAT or typeof(music_vol) == TYPE_INT) and is_finite(float(music_vol))
+	music_volume = clampf(float(music_vol), 0.0, 1.0) if music_ok else DEFAULT_MUSIC_VOLUME
 	var mute: Variant = raw.get("muted", false)
 	muted = bool(mute) if typeof(mute) == TYPE_BOOL else false
 	var difficulty: Variant = raw.get("preferred_difficulty", "normal")
@@ -86,6 +91,15 @@ func set_sfx_volume(linear: float) -> void:
 	changed.emit()
 
 
+func set_music_volume(linear: float) -> void:
+	var v := clampf(linear, 0.0, 1.0)
+	if is_equal_approx(v, music_volume):
+		return
+	music_volume = v
+	save_settings()
+	changed.emit()
+
+
 func set_muted(on: bool) -> void:
 	if on == muted:
 		return
@@ -103,7 +117,7 @@ func set_preferred_difficulty(value: String) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"language": language, "sfx_volume": sfx_volume, "muted": muted, "preferred_difficulty": preferred_difficulty}
+	return {"language": language, "sfx_volume": sfx_volume, "music_volume": music_volume, "muted": muted, "preferred_difficulty": preferred_difficulty}
 
 
 func save_settings() -> void:
@@ -134,7 +148,7 @@ func _read_raw() -> Dictionary:
 	if cfg.load(path) != OK:
 		return {}
 	var out := {}
-	for k in ["language", "sfx_volume", "muted", "preferred_difficulty"]:
+	for k in ["language", "sfx_volume", "music_volume", "muted", "preferred_difficulty"]:
 		if cfg.has_section_key(SECTION, k):
 			out[k] = cfg.get_value(SECTION, k)
 	return out

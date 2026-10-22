@@ -14,6 +14,7 @@ const DIM_COLOR := Color(0.03, 0.05, 0.07, 0.72)
 
 var settings = null      # settings_store.gd
 var sfx = null           # sfx_player.gd（可空）
+var music = null         # music_player.gd（可空）
 
 var title_label: Label
 var language_label: Label
@@ -21,6 +22,9 @@ var lang_buttons: Dictionary = {}    # locale -> Button
 var volume_label: Label
 var volume_value_label: Label
 var volume_slider: HSlider
+var music_label: Label
+var music_value_label: Label
+var music_slider: HSlider
 var mute_check: CheckButton
 var note_label: Label
 var close_button: Button
@@ -29,9 +33,10 @@ var show_battle_note := false
 var can_quit_solo := false
 
 
-func setup(p_settings, p_sfx = null, p_battle: bool = false, p_quit_solo: bool = false) -> void:
+func setup(p_settings, p_sfx = null, p_battle: bool = false, p_quit_solo: bool = false, p_music = null) -> void:
 	settings = p_settings
 	sfx = p_sfx
+	music = p_music
 	show_battle_note = p_battle
 	can_quit_solo = p_quit_solo
 
@@ -102,6 +107,26 @@ func _ready() -> void:
 	volume_slider.add_theme_stylebox_override("grabber_area_highlight", fill)
 	volume_slider.value_changed.connect(_on_volume_changed)
 	col.add_child(volume_slider)
+	var music_row := UiStyle.make_hbox(12)
+	col.add_child(music_row)
+	music_label = UiStyle.make_label("", 28, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	music_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	music_row.add_child(music_label)
+	music_value_label = UiStyle.make_label("", 28, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	music_row.add_child(music_value_label)
+	music_slider = HSlider.new()
+	music_slider.min_value = 0
+	music_slider.max_value = 100
+	music_slider.step = 5
+	music_slider.custom_minimum_size = Vector2(0, 64)
+	music_slider.focus_mode = Control.FOCUS_NONE
+	music_slider.add_theme_icon_override("grabber", _knob_texture(UiStyle.PLAYER_ACCENT))
+	music_slider.add_theme_icon_override("grabber_highlight", _knob_texture(UiStyle.GOLD))
+	music_slider.add_theme_stylebox_override("slider", track)
+	music_slider.add_theme_stylebox_override("grabber_area", fill)
+	music_slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	music_slider.value_changed.connect(_on_music_volume_changed)
+	col.add_child(music_slider)
 
 	mute_check = CheckButton.new()
 	mute_check.focus_mode = Control.FOCUS_NONE
@@ -152,6 +177,8 @@ func refresh_texts() -> void:
 		(lang_buttons[code] as Button).text = Loc.language_name(str(code))
 	volume_label.text = Loc.t("settings.sfx_volume")
 	volume_value_label.text = Loc.t("settings.volume_value", {"percent": int(round(volume_slider.value))})
+	music_label.text = Loc.t("settings.music_volume")
+	music_value_label.text = Loc.t("settings.volume_value", {"percent": int(round(music_slider.value))})
 	mute_check.text = Loc.t("settings.mute")
 	note_label.text = Loc.t("settings.battle_note")
 	quit_solo_button.text = Loc.t("settings.quit_solo")
@@ -175,6 +202,7 @@ func _sync_controls() -> void:
 	for code in lang_buttons:
 		(lang_buttons[code] as Button).set_pressed_no_signal(str(code) == lang)
 	volume_slider.set_value_no_signal(round(vol * 100.0))
+	music_slider.set_value_no_signal(round(float(settings.music_volume if settings != null else 0.45) * 100.0))
 	mute_check.set_pressed_no_signal(is_muted)
 
 
@@ -209,7 +237,18 @@ func _on_mute_toggled(on: bool) -> void:
 		settings.set_muted(on)
 	if sfx != null:
 		sfx.set_muted(on)
+	if music != null:
+		music.set_muted(on)
 	_click()
+
+
+func _on_music_volume_changed(value: float) -> void:
+	var linear := clampf(value / 100.0, 0.0, 1.0)
+	if settings != null:
+		settings.set_music_volume(linear)
+	if music != null:
+		music.set_volume(linear)
+	music_value_label.text = Loc.t("settings.volume_value", {"percent": int(round(value))})
 
 
 func _click() -> void:

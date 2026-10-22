@@ -39,6 +39,7 @@ const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const SettingsStore := preload("res://scripts/app/settings_store.gd")
 const SettingsPanel := preload("res://scripts/app/settings_panel.gd")
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
+const MusicPlayer := preload("res://scripts/audio/music_player.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const BACKGROUND := Color("17232f")
@@ -72,6 +73,7 @@ var session = null
 var screen: Control = null
 var settings = null          # settings_store.gd；测试可在加入场景树前注入
 var sfx = null               # sfx_player.gd
+var music = null             # music_player.gd
 var settings_panel: Control = null
 var coop_reclaim = null      # RemoteSession.CoopClaims：启动补领（可空）
 var _pve_begin: Dictionary = {}   # 预览页等待"开战"时的 begin_pve 结果
@@ -106,6 +108,11 @@ func _ready() -> void:
 	sfx.set_volume(float(settings.sfx_volume))
 	sfx.set_muted(bool(settings.muted))
 	add_child(sfx)
+	music = MusicPlayer.new()
+	music.name = "MusicPlayer"
+	music.set_volume(float(settings.music_volume))
+	music.set_muted(bool(settings.muted))
+	add_child(music)
 	protocol_version = AppSettings.protocol_version()
 	server_url = AppSettings.resolve_server_url(bridge, args)
 	sprites = SpriteLibrary.new()
@@ -637,9 +644,27 @@ func _show_battle() -> void:
 	var battle: Control = BattleScreen.new()
 	battle.name = "BattleScreen"
 	battle.sfx = sfx
+	battle.match_started.connect(_on_music_match_started)
+	battle.match_result.connect(_on_music_match_result)
 	battle.settings_requested.connect(open_settings.bind(true))
 	_set_screen(battle)
 	battle.setup(session, sprites)
+
+
+func _on_music_match_started() -> void:
+	if music == null:
+		return
+	var hard: bool = (session != null and session.is_remote()) or str(settings.preferred_difficulty) == "hard"
+	music.set_track("battle_hard" if hard else "battle")
+
+
+func _on_music_match_result(result: String, fresh: bool) -> void:
+	if music == null:
+		return
+	if not fresh or result == "draw":
+		music.stop()
+	else:
+		music.play_result(result == "victory")
 
 
 func _on_remote_phase(phase: String) -> void:
@@ -659,6 +684,8 @@ func _set_screen(next: Control) -> void:
 		screen.queue_free()
 	screen = next
 	add_child(screen)
+	if music != null and next.get_script() != BattleScreen:
+		music.set_track("menu")
 	# 设置覆盖层始终在最上层
 	if settings_panel != null and is_instance_valid(settings_panel):
 		move_child(settings_panel, get_child_count() - 1)
@@ -673,7 +700,7 @@ func open_settings(in_battle: bool = false) -> void:
 	var panel: Control = SettingsPanel.new()
 	panel.name = "SettingsPanel"
 	var solo_battle: bool = in_battle and session != null and not session.is_remote()
-	panel.setup(settings, sfx, in_battle, solo_battle)
+	panel.setup(settings, sfx, in_battle, solo_battle, music)
 	panel.quit_solo_requested.connect(func() -> void:
 		if session != null and not session.is_remote():
 			session.leave())
