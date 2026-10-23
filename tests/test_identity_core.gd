@@ -104,8 +104,10 @@ func _quiet(d: Dictionary) -> void:
 	var res: Dictionary = d["resources"]
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
 	(res["pokeballs"] as Dictionary)["on_damage_taken_per_hp_ratio"] = 0.0
-	(res["draw"] as Dictionary)["natural_interval"] = 0.0
-	(res["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
+	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
+	if res.has("draw"):
+		(res["draw"] as Dictionary)["natural_interval"] = 0.0
+		(res["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
 	(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
@@ -844,8 +846,9 @@ func _t_spam() -> void:
 
 func _t_draw() -> void:
 	var mutate := func(d: Dictionary) -> void:
-		(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 1.4
-		(d["resources"]["draw"] as Dictionary)["per_hit_cap"] = 0.35
+		if (d["resources"] as Dictionary).has("draw"):
+			(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 1.4
+			(d["resources"]["draw"] as Dictionary)["per_hit_cap"] = 0.35
 		(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 2.0
 		(d["cards"]["signature"] as Dictionary)["per_hit_cap"] = 0.5
 		(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [30.0, 30.0, 30.0]
@@ -862,7 +865,11 @@ func _t_draw() -> void:
 	_check(float(st["draw_progress"]) == 0.0, "no-damage effects give no draw progress")
 	var evs := _fire(sim, me, [{"do": "bonus_damage", "power": 20}], {"target": en})
 	var dmg := _find(evs, "damage", {"target_id": en.id})
-	var expect := minf(0.35, float(dmg[0]["amount"]) / float(en.max_hp) * 1.4) if not dmg.is_empty() else -1.0
+	# 行动改为常驻后没有 resources.draw，造成伤害不再推进抽牌进度
+	var draws_on_damage: bool = (sim.config.section("resources") as Dictionary).has("draw")
+	var expect := -1.0
+	if not dmg.is_empty():
+		expect = minf(0.35, float(dmg[0]["amount"]) / float(en.max_hp) * 1.4) if draws_on_damage else 0.0
 	_check(not dmg.is_empty() and is_equal_approx(float(st["draw_progress"]), expect), "draw progress = actual damage / max HP (%.5f vs %.5f)" % [float(st["draw_progress"]), expect])
 	_check(me.signature_charge == 0.0, "identity damage does not charge the signature")
 	sim.apply_hit(me, en, "thunder_shock")
