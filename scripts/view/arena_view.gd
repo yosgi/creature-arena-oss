@@ -81,6 +81,7 @@ const TYPE_COLORS := {
 	"water": Color("4aa8ff"),
 	"grass": Color("6cd36c"),
 	"electric": Color("ffe14d"),
+	"sand": Color("d9bc84"),
 	"bug": Color("a8e04f"),
 	"poison": Color("be67df"),
 	"ground": Color("c79a63"),
@@ -626,6 +627,8 @@ func handle_event(ev: Dictionary) -> void:
 			_on_partner_summoned(ev)
 		"partner_skill_used":
 			_on_partner_skill(ev)
+		"partner_support_triggered":
+			_on_partner_support(ev)
 		"partner_returned":
 			_on_partner_returned(ev)
 		"evolved":
@@ -1685,6 +1688,44 @@ func _on_partner_returned(ev: Dictionary) -> void:
 		_spawn_key("battle.fx.partner_out", {}, _body(v, 3.4), col, 28.0, 1.0)
 	v.visible = false
 	v.shield_left = 0.0
+
+
+func _on_partner_support(ev: Dictionary) -> void:
+	var uid := str(ev.get("unit_id", ""))
+	var v = _views.get(uid)
+	if v == null:
+		return
+	var profile_id := str(ev.get("profile_id", ""))
+	var profile: Dictionary = (_cfg.get("partner_support", {}) as Dictionary).get("profiles", {}).get(profile_id, {})
+	var effects: Array = profile.get("effects", [])
+	var col := _partner_color(v.side)
+	var show_heal := false
+	var show_shield := false
+	for raw in effects:
+		if not raw is Dictionary:
+			continue
+		match str(raw.get("kind", "")):
+			"terrain":
+				col = TERRAIN_COLORS.get(str(raw.get("terrain", "")), col)
+			"heal":
+				show_heal = true
+				col = HEAL_COLOR
+			"shield":
+				show_shield = true
+				col = SHIELD_COLOR
+			"status":
+				if str(raw.get("target", "")) == "enemy":
+					col = Color("bd8bff")
+	var tv = _views.get(str(ev.get("target_id", "")))
+	var pos: Vector2 = tv.position if tv != null else to_display(_vec(ev.get("position", v.position)))
+	_fx.spawn_ring(v.position, 8.0, 56.0, col, 4.0, 0.45, 0.5)
+	if pos.distance_squared_to(v.position) > 64.0:
+		_fx.spawn_ring(pos, 6.0, 42.0, col, 3.0, 0.4, 0.5)
+	if show_heal:
+		_fx.spawn_plus(pos + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 6, 0.7)
+	elif show_shield:
+		_fx.spawn_dome(pos + Vector2(0, -BODY_HEIGHT), 38.0, SHIELD_COLOR, 0.6)
+	_spawn_ref(BattleText.loc_ref("partner.%s" % profile_id), _body(v, 4.0), col, 27.0, 1.0)
 
 
 func _on_partner_skill(ev: Dictionary) -> void:

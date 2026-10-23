@@ -38,6 +38,7 @@ const EVENT_FIELDS := {
 	"signature_cancelled": ["telegraph_id", "unit_id", "side", "reason"],
 	"partner_summoned": ["side", "unit_id", "duration"],
 	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
+	"partner_support_triggered": ["side", "unit_id", "profile_id", "target_id", "position"],
 	"partner_returned": ["side", "unit_id", "reason"],
 	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
 	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
