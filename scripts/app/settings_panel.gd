@@ -15,6 +15,7 @@ const DIM_COLOR := Color(0.03, 0.05, 0.07, 0.72)
 var settings = null      # settings_store.gd
 var sfx = null           # sfx_player.gd（可空）
 var music = null         # music_player.gd（可空）
+var bridge = null        # web_bridge.gd（可空）
 
 var title_label: Label
 var language_label: Label
@@ -29,14 +30,22 @@ var mute_check: CheckButton
 var note_label: Label
 var close_button: Button
 var quit_solo_button: Button
+var log_button: Button
+var log_overlay: Control
+var log_title: Label
+var log_text: TextEdit
+var log_copy_button: Button
+var log_back_button: Button
+var log_status: Label
 var show_battle_note := false
 var can_quit_solo := false
 
 
-func setup(p_settings, p_sfx = null, p_battle: bool = false, p_quit_solo: bool = false, p_music = null) -> void:
+func setup(p_settings, p_sfx = null, p_battle: bool = false, p_quit_solo: bool = false, p_music = null, p_bridge = null) -> void:
 	settings = p_settings
 	sfx = p_sfx
 	music = p_music
+	bridge = p_bridge
 	show_battle_note = p_battle
 	can_quit_solo = p_quit_solo
 
@@ -152,9 +161,17 @@ func _ready() -> void:
 		close())
 	col.add_child(quit_solo_button)
 
+	var bottom_row := UiStyle.make_hbox(12)
+	col.add_child(bottom_row)
+	log_button = UiStyle.make_button("", UiStyle.LINK_ACCENT, 30, 100.0)
+	log_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_button.pressed.connect(_open_log)
+	bottom_row.add_child(log_button)
 	close_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 34, 100.0)
+	close_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close_button.pressed.connect(close)
-	col.add_child(close_button)
+	bottom_row.add_child(close_button)
+	_build_log_overlay()
 
 	_sync_controls()
 	refresh_texts()
@@ -183,6 +200,76 @@ func refresh_texts() -> void:
 	note_label.text = Loc.t("settings.battle_note")
 	quit_solo_button.text = Loc.t("settings.quit_solo")
 	close_button.text = Loc.t("settings.close")
+	log_button.text = Loc.t("settings.log")
+	log_title.text = Loc.t("settings.log_title")
+	log_copy_button.text = Loc.t("settings.log_copy")
+	log_back_button.text = Loc.t("settings.log_back")
+
+
+func _build_log_overlay() -> void:
+	log_overlay = Control.new()
+	log_overlay.name = "DiagnosticLog"
+	log_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	log_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(log_overlay)
+	var bg := ColorRect.new()
+	bg.color = DIM_COLOR
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	log_overlay.add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	log_overlay.add_child(margin)
+	var panel := UiStyle.make_panel()
+	margin.add_child(panel)
+	var col := UiStyle.make_vbox(16)
+	panel.add_child(col)
+	log_title = UiStyle.make_label("", 36, UiStyle.WHITE)
+	col.add_child(log_title)
+	log_text = TextEdit.new()
+	log_text.name = "DiagnosticText"
+	log_text.editable = false
+	log_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	log_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	log_text.add_theme_font_override("font", Loc.font())
+	log_text.add_theme_font_size_override("font_size", 22)
+	col.add_child(log_text)
+	log_status = UiStyle.make_label("", 24, UiStyle.MUTED)
+	col.add_child(log_status)
+	var row := UiStyle.make_hbox(12)
+	col.add_child(row)
+	log_copy_button = UiStyle.make_button("", UiStyle.LINK_ACCENT, 30, 88.0)
+	log_copy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_copy_button.pressed.connect(_copy_log)
+	row.add_child(log_copy_button)
+	log_back_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 30, 88.0)
+	log_back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	log_back_button.pressed.connect(func() -> void: log_overlay.visible = false)
+	row.add_child(log_back_button)
+	log_overlay.visible = false
+
+
+func _open_log() -> void:
+	_click()
+	log_status.text = ""
+	log_text.text = str(bridge.call("diagnostic_text")) if bridge != null and bridge.has_method("diagnostic_text") else ""
+	log_overlay.visible = true
+
+
+func _copy_log() -> void:
+	_click()
+	if bridge == null or not bridge.has_method("copy_to_clipboard"):
+		log_status.text = Loc.t("settings.log_copy_failed")
+		return
+	if bridge.has_signal("copy_finished"):
+		bridge.copy_finished.connect(_on_log_copy_finished, CONNECT_ONE_SHOT)
+	bridge.call("copy_to_clipboard", log_text.text)
+
+
+func _on_log_copy_finished(ok: bool) -> void:
+	log_status.text = Loc.t("settings.log_copied" if ok else "settings.log_copy_failed")
 
 
 func close() -> void:

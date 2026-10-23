@@ -15,6 +15,7 @@ const HEX_CHARS := "0123456789abcdefABCDEF"
 # 非 Web 平台的存储（只在内存中，进程结束即失效）
 var _memory_storage: Dictionary = {}
 var _memory_local: Dictionary = {}
+var _diagnostic_events: Array[String] = []
 # 必须持有 JavaScript 回调对象，否则会被回收
 var _copy_callback = null
 var _share_callback = null
@@ -105,6 +106,22 @@ func local_remove(key: String) -> void:
 # 某个 localStorage 键当前是否有值（测试与诊断用；不返回内容）
 func local_has(key: String) -> bool:
 	return local_get(key) != ""
+
+
+# 只记录调用者提供的简短状态，不传房间凭证、邀请链接或玩家名称。
+func log_diagnostic(kind: String, detail: String = "") -> void:
+	if not is_web():
+		_diagnostic_events.append("%s %s %s" % [Time.get_datetime_string_from_system(), kind, detail])
+		if _diagnostic_events.size() > 160:
+			_diagnostic_events.pop_front()
+		return
+	JavaScriptBridge.eval("if (window.__creatureArenaLog) window.__creatureArenaLog(%s,%s)" % [JSON.stringify(kind), JSON.stringify(detail)], true)
+
+
+func diagnostic_text() -> String:
+	if is_web():
+		return _js_string("window.__creatureArenaDiagnosticText ? window.__creatureArenaDiagnosticText() : 'Diagnostics unavailable'")
+	return "Creature Arena diagnostic log\n" + "\n".join(_diagnostic_events)
 
 
 # 浏览器首选语言（navigator.languages[0] / navigator.language）；非 Web 返回 ""
