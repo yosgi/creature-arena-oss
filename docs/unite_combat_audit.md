@@ -21,12 +21,12 @@
 | 5 | weedle | kakuna | 敏捷型 | 项目 | bulwark | barbed_cocoon | damaged[distance_max]→apply_status+reflect<br>damaged[self_hp_below]→shield+buff<br>hit[target_status]→apply_status | ✅ | ✅ | `tests/test_identity_a.gd` | — |
 | 5 | weedle | beedrill | 敏捷型 | 项目 | flanker | stinger_raid | hit[target_status_stacks]→bonus_damage+self_dash+buff<br>hit[target_status]→apply_status | ✅ | ✅ | `tests/test_identity_a.gd` | — |
 | 6 | pidgey | pidgey | 敏捷型 | 项目 | flanker | circling_swoop | moved→counter_set<br>hit[counter]→counter_consume+bonus_damage+self_dash | ✅ | ✅ | `tests/test_identity_a.gd` | — |
-| 6 | pidgey | pidgeotto | 敏捷型 | 项目 | flanker | gale_swoop | moved→counter_set<br>hit[counter]→counter_consume+bonus_damage+knockback+self_dash | ✅ | ✅ | `tests/test_identity_a.gd` | — |
-| 6 | pidgey | pidgeot | 敏捷型 | 项目 | flanker | hurricane_dive | moved→counter_set<br>hit[counter]→counter_consume+bonus_damage+knockback+apply_status+self_dash<br>signature_hit→counter_set | ✅ | ✅ | `tests/test_identity_a.gd` | — |
+| 6 | pidgey | pidgeotto | 敏捷型 | 项目 | flanker | gale_swoop | moved→counter_set<br>hit[counter]→counter_consume+bonus_damage+apply_status+self_dash | ✅ | ✅ | `tests/test_identity_a.gd` | — |
+| 6 | pidgey | pidgeot | 敏捷型 | 项目 | flanker | hurricane_dive | moved→counter_set<br>hit[counter]→counter_consume+bonus_damage+apply_status+apply_status+self_dash<br>signature_hit→counter_set | ✅ | ✅ | `tests/test_identity_a.gd` | — |
 | 7 | rattata | rattata | 敏捷型 | 项目 | flanker | nibble_probe | hit[target_hp_below]→buff+temp_stance<br>hit[counter,target_status_not]→counter_consume+apply_status<br>hit→self_dash+counter_add | ✅ | ✅ | `tests/test_identity_a.gd` | — |
 | 7 | rattata | raticate | 敏捷型 | 项目 | flanker | hyper_hunt | hit[target_hp_below]→bonus_damage+buff+temp_stance<br>hit[counter,target_status_not]→counter_consume+apply_status<br>hit→self_dash+counter_add<br>kill→heal+buff | ✅ | ✅ | `tests/test_identity_a.gd` | — |
-| 8 | spearow | spearow | 敏捷型 | 项目 | charger | runup_peck | moved→counter_add<br>hit[counter]→counter_consume+knockback<br>hit[counter]→counter_consume | ✅ | ✅ | `tests/test_identity_a.gd` | — |
-| 8 | spearow | fearow | 敏捷型 | 项目 | charger | drill_lance | moved→counter_add<br>hit[counter]→counter_consume+knockback+apply_status<br>hit[counter]→counter_consume | ✅ | ✅ | `tests/test_identity_a.gd` | — |
+| 8 | spearow | spearow | 敏捷型 | 项目 | charger | runup_peck | moved→counter_add<br>hit[counter]→counter_consume+apply_status<br>hit[counter]→counter_consume | ✅ | ✅ | `tests/test_identity_a.gd` | — |
+| 8 | spearow | fearow | 敏捷型 | 项目 | charger | drill_lance | moved→counter_add<br>hit[counter]→counter_consume+apply_status+apply_status<br>hit[counter]→counter_consume | ✅ | ✅ | `tests/test_identity_a.gd` | — |
 | 9 | ekans | ekans | 平衡型 | 项目 | grappler | coil_squeeze | hit[counter,target_status]→bonus_damage+buff<br>hit[distance_max,target_status_not]→apply_status+counter_add | ✅ | ✅ | `tests/test_identity_a.gd` | — |
 | 9 | ekans | arbok | 平衡型 | 项目 | grappler | constrictor_zone | hit[counter,target_status]→bonus_damage+buff<br>hit[distance_max,target_status_not]→apply_status+counter_add<br>status_applied→zone+buff | ✅ | ✅ | `tests/test_identity_a.gd` | — |
 | 10 | pikachu | pikachu | 攻击型 | 官方 | mobile_poke | electric_strafe_pressure | hit→self_dash+temp_stance+counter_add<br>hit[counter]→counter_consume+apply_status | ✅ | ✅ | `tests/test_identity_a_ref.gd` | — |
@@ -36,8 +36,8 @@
 | 12 | nidoran-f | nidoran-f | 防御型 | 项目 | bulwark | poison_point_guard | damaged[distance_max,target_status_not]→apply_status<br>hit[self_hp_below,target_status]→knockback+heal | ✅ | ✅ | `tests/test_identity_b.gd` | — |
 | 12 | nidoran-f | nidorina | 防御型 | 项目 | guardian | barb_escort | damaged[distance_max,target_status_not]→apply_status<br>enemy_windup→knockback+apply_status<br>ally_low[ally_hp_below]→shield+apply_status | ✅ | ✅ | `tests/test_identity_b.gd` | — |
 | 12 | nidoran-f | nidoqueen | 防御型 | 项目 | guardian | queen_rampart | damaged[distance_max,target_status_not]→apply_status<br>enemy_windup[distance_max]→knockback+bonus_damage<br>ally_low[ally_hp_below]→redirect+knockback+apply_status | ✅ | ✅ | `tests/test_identity_b.gd` | — |
-| 13 | nidoran-m | nidoran-m | 平衡型 | 项目 | bruiser | horn_press | hit→counter_add+self_dash<br>hit[counter]→counter_consume+bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_b.gd` | — |
-| 13 | nidoran-m | nidorino | 平衡型 | 项目 | charger | venom_press | hit→counter_add+self_dash<br>hit[counter,target_status]→counter_consume+knockback+apply_status | ✅ | ✅ | `tests/test_identity_b.gd` | — |
+| 13 | nidoran-m | nidoran-m | 平衡型 | 项目 | bruiser | horn_press | hit→counter_add+self_dash<br>hit[counter]→counter_consume+bonus_damage+apply_status | ✅ | ✅ | `tests/test_identity_b.gd` | — |
+| 13 | nidoran-m | nidorino | 平衡型 | 项目 | charger | venom_press | hit→counter_add+self_dash<br>hit[counter,target_status]→counter_consume+apply_status+apply_status | ✅ | ✅ | `tests/test_identity_b.gd` | — |
 | 13 | nidoran-m | nidoking | 平衡型 | 项目 | charger | king_rampage | hit→counter_add+self_dash<br>hit[counter]→counter_consume+bonus_damage+buff<br>signature_hit→apply_status+counter_set | ✅ | ✅ | `tests/test_identity_b.gd` | — |
 | 14 | clefairy | clefairy | 辅助型 | 官方 | healer | moon_circle | cast→zone+buff<br>ally_low[ally_hp_below]→heal+shield | ✅ | ✅ | `tests/test_identity_b.gd` | — |
 | 14 | clefairy | clefable | 辅助型 | 官方 | healer | moon_sanctuary | cast→zone+apply_status<br>periodic[ally_present]→zone+shield<br>ally_low[ally_hp_below]→heal+shield | ✅ | ✅ | `tests/test_identity_b.gd` | — |
@@ -65,14 +65,14 @@
 | 25 | growlithe | growlithe | 平衡型 | 项目 | charger | howl_charge_burn | cast→self_dash+counter_set<br>hit[counter]→counter_consume+apply_status+bonus_damage | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 25 | growlithe | arcanine | 平衡型 | 项目 | charger | flank_flare | cast→self_dash+counter_set<br>moved→counter_set<br>hit[counter]→counter_consume+apply_status+bonus_damage+self_dash | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 26 | poliwag | poliwag | 平衡型 | 项目 | skirmisher | bubble_harass | hit[distance_min]→apply_status+self_dash | ✅ | ✅ | `tests/test_identity_c.gd` | — |
-| 26 | poliwag | poliwhirl | 平衡型 | 项目 | bruiser | bubble_slam | hit→apply_status<br>hit[target_status]→bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_c.gd` | — |
-| 26 | poliwag | poliwrath | 平衡型 | 项目 | grappler | brawl_flow | hit[distance_max]→counter_add+heal<br>hit[counter]→counter_consume+knockback+buff | ✅ | ✅ | `tests/test_identity_c.gd` | — |
+| 26 | poliwag | poliwhirl | 平衡型 | 项目 | bruiser | bubble_slam | hit→apply_status<br>hit[target_status]→bonus_damage+apply_status | ✅ | ✅ | `tests/test_identity_c.gd` | — |
+| 26 | poliwag | poliwrath | 平衡型 | 项目 | grappler | brawl_flow | hit[distance_max]→counter_add+heal<br>hit[counter]→counter_consume+apply_status+buff | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 27 | abra | abra | 攻击型 | 项目 | mobile_poke | panic_teleport | damaged[distance_max]→blink | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 27 | abra | kadabra | 攻击型 | 项目 | artillery | spoon_reposition | damaged[distance_max]→blink+cooldown<br>hit[distance_min]→bonus_damage | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 27 | abra | alakazam | 攻击型 | 项目 | artillery | foresight_array | enemy_windup→blink+counter_add<br>damaged[distance_max]→blink+cooldown<br>hit→bonus_damage<br>hit[counter]→counter_consume+apply_status | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 28 | machop | machop | 平衡型 | 官方 | grappler | combo_grab | hit→counter_add<br>hit[counter]→counter_consume+grab+bonus_damage | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 28 | machop | machoke | 平衡型 | 官方 | grappler | telegraph_throw | hit[target_status_not]→grab+bonus_damage | ✅ | ✅ | `tests/test_identity_c.gd` | — |
-| 28 | machop | machamp | 平衡型 | 官方 | grappler | four_arm_lock | hit[target_status_not]→grab+counter_set+buff<br>hit[counter,target_status]→counter_consume+bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_c.gd` | — |
+| 28 | machop | machamp | 平衡型 | 官方 | grappler | four_arm_lock | hit[target_status_not]→grab+counter_set+buff<br>hit[counter,target_status]→counter_consume+bonus_damage+apply_status | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 29 | bellsprout | bellsprout | 辅助型 | 项目 | controller | vine_snare | hit[target_status_not]→apply_status+zone | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 29 | bellsprout | weepinbell | 辅助型 | 项目 | controller | snare_pit | hit[target_status_not]→apply_status+zone<br>hit[target_status]→bonus_damage+apply_status | ✅ | ✅ | `tests/test_identity_c.gd` | — |
 | 29 | bellsprout | victreebel | 辅助型 | 项目 | controller | exit_guard | ally_low[ally_hp_below]→apply_status+zone<br>damaged[distance_max]→zone+self_dash<br>hit[target_status_not]→apply_status+zone | ✅ | ✅ | `tests/test_identity_c.gd` | — |
@@ -102,7 +102,7 @@
 | 41 | onix | onix | 防御型 | 项目 | guardian | quake_body | hit→knockback+zone<br>moved→bonus_damage+apply_status | ✅ | ✅ | `tests/test_identity_d.gd` | — |
 | 42 | drowzee | drowzee | 辅助型 | 项目 | controller | dream_sap | hit→apply_status+heal<br>status_applied→heal+apply_status<br>ally_low[ally_hp_below]→apply_status+shield | ✅ | ✅ | `tests/test_identity_d.gd` | — |
 | 42 | drowzee | hypno | 辅助型 | 项目 | controller | pendulum_guard | hit→apply_status+heal<br>status_applied→zone+heal<br>ally_low[ally_hp_below]→apply_status+shield+zone | ✅ | ✅ | `tests/test_identity_d.gd` | — |
-| 43 | krabby | krabby | 平衡型 | 项目 | bruiser | claw_charge | hit[counter]→counter_consume+bonus_damage+knockback<br>hit[counter_below]→counter_add<br>hit[counter]→counter_consume+counter_set+temp_stance | ✅ | ✅ | `tests/test_identity_d.gd` | — |
+| 43 | krabby | krabby | 平衡型 | 项目 | bruiser | claw_charge | hit[counter]→counter_consume+bonus_damage+apply_status<br>hit[counter_below]→counter_add<br>hit[counter]→counter_consume+counter_set+temp_stance | ✅ | ✅ | `tests/test_identity_d.gd` | — |
 | 43 | krabby | kingler | 平衡型 | 项目 | bruiser | crabhammer_break | hit[counter]→counter_consume+bonus_damage+apply_status+apply_status<br>hit[counter_below]→counter_add<br>hit[counter]→counter_consume+counter_set+temp_stance<br>signature_hit→apply_status | ✅ | ✅ | `tests/test_identity_d.gd` | — |
 | 44 | voltorb | voltorb | 敏捷型 | 项目 | charger | roll_blast | moved→counter_add<br>hit[counter]→counter_consume+bonus_damage+temp_stance | ✅ | ✅ | `tests/test_identity_d.gd` | — |
 | 44 | voltorb | electrode | 敏捷型 | 项目 | skirmisher | — | — | — | — | — | — |
@@ -119,18 +119,18 @@
 | 51 | rhyhorn | rhydon | 防御型 | 项目 | guardian | — | — | — | — | — | — |
 | 52 | chansey | chansey | 辅助型 | 项目 | controller | — | — | — | — | — | — |
 | 53 | tangela | tangela | 防御型 | 项目 | guardian | — | — | — | — | — | — |
-| 54 | kangaskhan | kangaskhan | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 55 | horsea | horsea | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 55 | horsea | seadra | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 56 | goldeen | goldeen | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 56 | goldeen | seaking | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 57 | staryu | staryu | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 57 | staryu | starmie | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 58 | mr-mime | mr-mime | 辅助型 | 项目 | controller | — | — | — | — | — | — |
-| 59 | scyther | scyther | 敏捷型 | 项目 | bruiser | — | — | — | — | — | — |
-| 60 | jynx | jynx | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 61 | electabuzz | electabuzz | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 62 | magmar | magmar | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
+| 54 | kangaskhan | kangaskhan | 平衡型 | 项目 | bruiser | parental_bond | hit[self_hp_above]→bonus_damage<br>damaged[self_hp_below]→temp_stance+shield | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 55 | horsea | horsea | 攻击型 | 项目 | mobile_poke | ink_backstroke | hit[distance_max]→apply_status+self_dash | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 55 | horsea | seadra | 攻击型 | 项目 | artillery | sniper_current | hit[counter]→counter_consume+bonus_damage+apply_status<br>hit[distance_min]→counter_add<br>hit[distance_max]→apply_status+self_dash | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 56 | goldeen | goldeen | 攻击型 | 项目 | charger | horn_lunge | cast→self_dash+counter_set+buff<br>hit[counter]→counter_consume+bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 56 | goldeen | seaking | 攻击型 | 项目 | charger | waterfall_horn | cast→self_dash+counter_set+buff<br>hit[counter]→counter_consume+bonus_damage+knockback+apply_status | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 57 | staryu | staryu | 攻击型 | 项目 | mobile_poke | star_spin | hit[counter]→counter_consume+bonus_damage+self_dash<br>hit→counter_add<br>damaged[counter,self_hp_below]→counter_consume+heal | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 57 | staryu | starmie | 攻击型 | 项目 | skirmisher | prism_core | hit[counter]→counter_consume+bonus_damage+blink<br>hit→counter_add<br>damaged[counter,self_hp_below]→counter_consume+heal | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 58 | mr-mime | mr-mime | 辅助型 | 官方 | controller | mime_wall | enemy_windup→shield+apply_status<br>enemy_windup→temp_stance<br>damaged[stance_temp]→reflect+apply_status | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 59 | scyther | scyther | 敏捷型 | 项目 | flanker | blade_dance | hit[counter]→counter_consume+blink<br>hit→counter_add<br>enemy_windup→self_dash+counter_add | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 60 | jynx | jynx | 攻击型 | 项目 | skirmisher | frost_waltz | status_applied→counter_set+buff<br>hit[counter]→counter_consume+bonus_damage+apply_status<br>hit[target_status_stacks]→bonus_damage | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 61 | electabuzz | electabuzz | 攻击型 | 项目 | mobile_poke | static_overload | hit[self_status]→bonus_damage<br>damaged[distance_max]→apply_status+knockback | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
+| 62 | magmar | magmar | 攻击型 | 项目 | artillery | magma_heat | hit[counter,target_status]→counter_consume+knockback+apply_status<br>hit[counter,target_status_not]→counter_consume+apply_status<br>hit→counter_add<br>damaged[distance_max,target_status_not]→apply_status | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
 | 63 | pinsir | pinsir | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
 | 64 | tauros | tauros | 敏捷型 | 项目 | bruiser | — | — | — | — | — | — |
 | 65 | magikarp | magikarp | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
@@ -157,4 +157,4 @@
 | 80 | mewtwo | mewtwo | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
 | 81 | mew | mew | 辅助型 | 项目 | controller | — | — | — | — | — | — |
 
-合计：151 个形态；设计 100，实现 100，自动验证 100，手机实机 0。
+合计：151 个形态；设计 112，实现 112，自动验证 112，手机实机 0。
