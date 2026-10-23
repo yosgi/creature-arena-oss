@@ -1918,7 +1918,13 @@ func _face_targets(card: Dictionary) -> Array:
 func _target_names_ref(card: Dictionary) -> Dictionary:
 	var parts: Array = []
 	for t in _face_targets(card):
-		parts.append(BattleText.resolve(_unit_ref(str((t as Dictionary)["unit_id"]))))
+		var uid := str((t as Dictionary)["unit_id"])
+		var name := BattleText.resolve(_unit_ref(uid))
+		if str(card.get("kind", "")) == "partner":
+			var effect := _partner_profile_ref(uid)
+			if not effect.is_empty():
+				name += " · " + BattleText.resolve(effect)
+		parts.append(name)
 	if parts.is_empty():
 		return BattleText.loc_ref("battle.tip.no_names")
 	return {"content": "", "fb": Loc.t("battle.tip.list_sep").join(PackedStringArray(parts))}
@@ -1930,12 +1936,32 @@ func _target_text_ref(card: Dictionary, uid: String) -> Dictionary:
 		"swap":
 			return BattleText.loc_ref("battle.hint.swap_to", {"name": _unit_ref(uid)})
 		"partner":
+			var effect := _partner_profile_desc_ref(uid)
+			if not effect.is_empty():
+				return BattleText.loc_ref("battle.hint.partner_profile_to", {"name": _unit_ref(uid), "effect": effect})
 			return BattleText.loc_ref("battle.hint.partner_to", {"name": _unit_ref(uid)})
 		"evolve":
 			return BattleText.loc_ref("battle.hint.evolve_to", {"from": _unit_ref(uid), "to": BattleText.next_form_ref(_units().get(uid), _cfg())})
 		"shield":
 			return BattleText.loc_ref("battle.hint.shield_to", {"card": BattleText.card_ref("shield", _cfg()), "name": _unit_ref(uid)})
 	return {}
+
+
+func _partner_profile_ref(uid: String) -> Dictionary:
+	var unit = _units().get(uid)
+	if unit == null:
+		return {}
+	var support := _cfg_section("partner_support")
+	var forms: Dictionary = support.get("forms", {})
+	var profile_id := str(forms.get(str(_ug(unit, "form_id", "")), ""))
+	return BattleText.loc_ref("partner.%s" % profile_id) if profile_id != "" else {}
+
+
+func _partner_profile_desc_ref(uid: String) -> Dictionary:
+	var profile := _partner_profile_ref(uid)
+	if profile.is_empty():
+		return {}
+	return BattleText.loc_ref(str(profile["loc"]) + ".desc")
 
 
 func _card_face_name_ref(card: Dictionary) -> Dictionary:
@@ -2004,7 +2030,9 @@ func _strip_chips(card: Dictionary) -> Array:
 				"shield":
 					label = BattleText.card_ref("shield", _cfg())
 				"partner":
-					label = BattleText.loc_ref("battle.chip.partner")
+					label = _partner_profile_ref(uid)
+					if label.is_empty():
+						label = BattleText.loc_ref("battle.chip.partner")
 				"evolve":
 					label = BattleText.loc_ref("battle.chip.evolve", {"from": _unit_ref(uid), "to": BattleText.next_form_ref(u, _cfg(), int(e.get("next_stage", 0)))})
 				_:

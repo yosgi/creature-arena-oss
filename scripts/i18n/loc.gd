@@ -8,7 +8,7 @@ const LOCALES: Array[String] = ["en", "zh_CN"]
 # 设置界面语言按钮的顺序
 const LOCALES_ORDER_FOR_UI: Array[String] = ["zh_CN", "en"]
 const FALLBACK := "en"
-const AREAS: Array[String] = ["common", "content", "app", "battle", "progress", "pokedex", "moves", "identity_a", "identity_b", "identity_c", "identity_d"]
+const AREAS: Array[String] = ["common", "content", "app", "battle", "progress", "pokedex", "moves", "identity_a", "identity_b", "identity_c", "identity_d", "partner"]
 const TABLE_DIR := "res://data/i18n/"
 const FONT_PATH := "res://assets/fonts/NotoSansSC-Subset.otf"
 

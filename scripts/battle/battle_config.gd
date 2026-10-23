@@ -13,6 +13,7 @@ const CANON_PATH := "res://data/moves_canon.json"
 const ULTIMATE_PATH := "res://data/ultimate_profiles.json"
 const CURATED_MOVES_PATH := "res://data/curated_moves.json"
 const CURATED_LOADOUTS_PATH := "res://data/curated_loadouts_151.json"
+const PARTNER_SUPPORT_PATH := "res://data/partner_support.json"
 # 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
 const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
 # canon 招式缺省字段（只补缺，不覆盖内容方给出的值）。
@@ -90,6 +91,11 @@ static func load_default() -> RefCounted:
 		issues.append_array(apply_curated_loadouts(merged, roster_data as Dictionary, (curated as Dictionary)["forms"]))
 	else:
 		issues.append("curated_loadouts_151.json missing or invalid")
+	var partner_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PARTNER_SUPPORT_PATH))
+	if partner_data is Dictionary and (partner_data as Dictionary).get("profiles") is Dictionary and (partner_data as Dictionary).get("forms") is Dictionary:
+		merged["partner_support"] = partner_data
+	else:
+		issues.append("partner_support.json missing or invalid")
 	# 大招机制作为最后一层配置附加；未知 id 忽略，避免内容包缺失时阻断战斗。
 	var ultimate_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ULTIMATE_PATH))
 	if ultimate_data is Dictionary:
@@ -690,6 +696,17 @@ func card(id: String) -> Dictionary:
 # v3：状态定义（statuses 段）。
 func status_def(id: String) -> Dictionary:
 	return _entry("statuses", id)
+
+
+func partner_profile(form_id: String) -> Dictionary:
+	var support: Dictionary = section("partner_support")
+	var profile_id := String(_dict(support.get("forms")).get(form_id, ""))
+	var profile := _dict(_dict(support.get("profiles")).get(profile_id))
+	if profile.is_empty():
+		return {}
+	var out := profile.duplicate(true)
+	out["id"] = profile_id
+	return out
 
 
 # v7：共享移动层画像（move_styles 段，原 roles 段：ranged / melee / tank / support）。

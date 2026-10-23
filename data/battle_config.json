@@ -34,6 +34,38 @@
       },
       "speed_multiplier": 0.8,
       "heal_per_second_pct": 0.0
+    },
+    "electric": {
+      "display_name": "ELECTRIC",
+      "description": "Electric moves x1.25",
+      "duration": 4.0,
+      "type_multiplier": {"electric": 1.25},
+      "speed_multiplier": 1.0,
+      "heal_per_second_pct": 0.0
+    },
+    "sand": {
+      "display_name": "SAND",
+      "description": "Ground and Rock moves x1.2, movement -10%",
+      "duration": 4.0,
+      "type_multiplier": {"ground": 1.2, "rock": 1.2},
+      "speed_multiplier": 0.9,
+      "heal_per_second_pct": 0.0
+    },
+    "ice": {
+      "display_name": "ICE",
+      "description": "Ice moves x1.25, movement -10%",
+      "duration": 4.0,
+      "type_multiplier": {"ice": 1.25},
+      "speed_multiplier": 0.9,
+      "heal_per_second_pct": 0.0
+    },
+    "lava": {
+      "display_name": "LAVA",
+      "description": "Fire moves x1.25",
+      "duration": 4.0,
+      "type_multiplier": {"fire": 1.25},
+      "speed_multiplier": 1.0,
+      "heal_per_second_pct": 0.0
     }
   },
   "type_chart": {
@@ -1135,6 +1167,33 @@
     "haste": {
       "action_interval_mult": 0.7,
       "duration": 3.0,
+      "refresh": "refresh_duration"
+    },
+    "partner_speed": {
+      "speed_mult": 1.2,
+      "duration": 2.8,
+      "refresh": "refresh_duration"
+    },
+    "partner_attack": {
+      "attack_mult": 1.2,
+      "duration": 2.8,
+      "refresh": "refresh_duration"
+    },
+    "partner_haste": {
+      "action_interval_mult": 0.85,
+      "duration": 2.8,
+      "refresh": "refresh_duration"
+    },
+    "partner_crit": {
+      "stat": "crit_stage",
+      "stage_delta": 1,
+      "duration": 3.0,
+      "max_stacks": 1,
+      "refresh": "refresh_duration"
+    },
+    "partner_guard": {
+      "damage_taken_mult": 0.85,
+      "duration": 2.6,
       "refresh": "refresh_duration"
     },
     "fortify": {

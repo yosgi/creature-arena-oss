@@ -27,6 +27,10 @@ const FALLBACK := {
 	"neutral": [Color("a3845f"), Color("97795a")],
 	"grass": [Color("78b04a"), Color("6aa040")],
 	"water": [Color("5bb7d1"), Color("52abc6")],
+	"electric": [Color("c7ad46"), Color("b7a03e")],
+	"sand": [Color("c9af7a"), Color("bea36f")],
+	"ice": [Color("a2d4de"), Color("91c9d5")],
+	"lava": [Color("b15b46"), Color("a64c3d")],
 }
 const BORDER_FALLBACK := Color("6c7479")
 const TERRAIN_TINT := {
@@ -61,7 +65,7 @@ func setup(p_arena_size: Vector2, p_tile_size: float) -> void:
 	_textures.clear()
 	_atlas_img = _load_atlas_image() if use_atlas else null
 	_using_atlas = _atlas_img != null
-	for t: String in ["neutral", "grass", "water"]:
+	for t: String in ["neutral", "grass", "water", "electric", "sand", "ice", "lava"]:
 		_textures[t] = _bake(t)
 	_atlas_img = null   # 烘焙完成后释放 CPU 侧图集
 	_current = "neutral"
@@ -223,7 +227,7 @@ func _grid_size() -> Vector2i:
 func _bake(terrain: String) -> Texture2D:
 	var grid := _grid_size()
 	var img := Image.create_empty(grid.x * SRC_TILE, grid.y * SRC_TILE, false, Image.FORMAT_RGBA8)
-	if _atlas_img != null:
+	if _atlas_img != null and terrain in ["neutral", "grass", "water"]:
 		_bake_atlas(img, terrain, grid)
 	else:
 		_bake_fallback(img, terrain, grid)

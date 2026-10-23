@@ -10,6 +10,7 @@ extends RefCounted
 # 不依赖任何 Node / 场景树 / 贴图 / 输入 / 网络，可 headless 运行；服务端与单人共用。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
+const PartnerSupport := preload("res://scripts/battle/partner_support.gd")
 const BattleArena := preload("res://scripts/battle/battle_arena.gd")
 const CardRules := preload("res://scripts/battle/card_rules.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
@@ -1168,6 +1169,7 @@ func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	_emit("partner_summoned", {"side": side, "unit_id": unit_id, "duration": duration})
 	_emit("unit_spawned", {"side": side, "unit_id": unit_id, "creature_id": u.creature_id, "position": u.position, "is_partner": true})
 	set_unit_state(u, "entering", "")
+	PartnerSupport.apply(self, u)
 
 
 # 出生点被在场单位占住时（换人发生在本 tick 的 _separate_units 之后），就近找不重叠的位置：

@@ -1,0 +1,639 @@
+{
+  "version": 1,
+  "profiles": {
+    "verdant_mend": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "grass",
+          "duration": 4.0
+        },
+        {
+          "kind": "heal",
+          "target": "ally",
+          "pct": 0.06
+        }
+      ]
+    },
+    "root_trap": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "grass",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.2
+        }
+      ]
+    },
+    "rain_stride": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "water",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.8
+        }
+      ]
+    },
+    "tidal_guard": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "water",
+          "duration": 4.0
+        },
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.22,
+          "duration": 2.6
+        }
+      ]
+    },
+    "static_net": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "electric",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.2
+        }
+      ]
+    },
+    "storm_haste": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "electric",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_haste",
+          "duration": 2.8
+        }
+      ]
+    },
+    "sand_snare": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "sand",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.2
+        }
+      ]
+    },
+    "stone_guard": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "sand",
+          "duration": 4.0
+        },
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.22,
+          "duration": 2.6
+        }
+      ]
+    },
+    "frost_hold": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "ice",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.2
+        }
+      ]
+    },
+    "frost_guard": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "ice",
+          "duration": 4.0
+        },
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.22,
+          "duration": 2.6
+        }
+      ]
+    },
+    "flame_rally": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "lava",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.8
+        }
+      ]
+    },
+    "scorch_mark": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "lava",
+          "duration": 4.0
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "mark",
+          "duration": 2.0
+        }
+      ]
+    },
+    "sleep_spore": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "sleep",
+          "duration": 0.8
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.5
+        }
+      ]
+    },
+    "dream_lock": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "sleep",
+          "duration": 0.7
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "mark",
+          "duration": 2.0
+        }
+      ]
+    },
+    "venom_bind": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "poisoned",
+          "duration": 3.0
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.0
+        }
+      ]
+    },
+    "toxic_veil": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "poisoned",
+          "duration": 3.0
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 2.6
+        }
+      ]
+    },
+    "swift_assault": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.8
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.8
+        }
+      ]
+    },
+    "battle_focus": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_crit",
+          "duration": 3.0
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_haste",
+          "duration": 2.6
+        }
+      ]
+    },
+    "tailwind_cover": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.8
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 2.5
+        }
+      ]
+    },
+    "wind_chase": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.8
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.0
+        }
+      ]
+    },
+    "light_screen": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.28,
+          "duration": 2.7
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "crit_guard",
+          "duration": 2.7
+        }
+      ]
+    },
+    "reflect_counter": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.24,
+          "duration": 2.7
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.7
+        }
+      ]
+    },
+    "decoy_guard": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.24,
+          "duration": 2.6
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.0
+        }
+      ]
+    },
+    "vital_pulse": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "ally",
+          "pct": 0.08
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "partner_speed",
+          "duration": 2.6
+        }
+      ]
+    },
+    "safe_haven": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "ally",
+          "pct": 0.06
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "partner_guard",
+          "duration": 2.6
+        }
+      ]
+    },
+    "mind_bind": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.2
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "mark",
+          "duration": 2.0
+        }
+      ]
+    },
+    "shadow_hunt": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "mark",
+          "duration": 2.2
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_crit",
+          "duration": 3.0
+        }
+      ]
+    },
+    "dragon_press": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.8
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.2
+        }
+      ]
+    },
+    "rock_break": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "defense_down_1",
+          "duration": 2.5
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 2.5
+        }
+      ]
+    },
+    "sea_hold": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 2.6
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.0
+        }
+      ]
+    },
+    "mystic_boost": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.8
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_crit",
+          "duration": 3.0
+        }
+      ]
+    }
+  },
+  "forms": {
+    "ivysaur": "verdant_mend",
+    "gloom": "verdant_mend",
+    "exeggutor": "verdant_mend",
+    "bulbasaur": "root_trap",
+    "vileplume": "root_trap",
+    "bellsprout": "root_trap",
+    "exeggcute": "root_trap",
+    "tangela": "root_trap",
+    "golduck": "rain_stride",
+    "poliwag": "rain_stride",
+    "horsea": "rain_stride",
+    "seaking": "rain_stride",
+    "magikarp": "rain_stride",
+    "squirtle": "tidal_guard",
+    "blastoise": "tidal_guard",
+    "poliwrath": "tidal_guard",
+    "kingler": "tidal_guard",
+    "pikachu": "static_net",
+    "magneton": "static_net",
+    "voltorb": "static_net",
+    "jolteon": "static_net",
+    "raichu": "storm_haste",
+    "electrode": "storm_haste",
+    "electabuzz": "storm_haste",
+    "zapdos": "storm_haste",
+    "sandshrew": "sand_snare",
+    "diglett": "sand_snare",
+    "graveler": "sand_snare",
+    "cubone": "sand_snare",
+    "rhyhorn": "sand_snare",
+    "omastar": "sand_snare",
+    "sandslash": "stone_guard",
+    "nidoqueen": "stone_guard",
+    "geodude": "stone_guard",
+    "onix": "stone_guard",
+    "omanyte": "stone_guard",
+    "dewgong": "frost_hold",
+    "shellder": "frost_hold",
+    "articuno": "frost_hold",
+    "seel": "frost_guard",
+    "cloyster": "frost_guard",
+    "lapras": "frost_guard",
+    "charmander": "flame_rally",
+    "ninetales": "flame_rally",
+    "growlithe": "flame_rally",
+    "ponyta": "flame_rally",
+    "magmar": "flame_rally",
+    "moltres": "flame_rally",
+    "charmeleon": "scorch_mark",
+    "charizard": "scorch_mark",
+    "vulpix": "scorch_mark",
+    "arcanine": "scorch_mark",
+    "flareon": "scorch_mark",
+    "butterfree": "sleep_spore",
+    "wigglytuff": "sleep_spore",
+    "oddish": "sleep_spore",
+    "parasect": "sleep_spore",
+    "weepinbell": "sleep_spore",
+    "hypno": "sleep_spore",
+    "jynx": "sleep_spore",
+    "jigglypuff": "dream_lock",
+    "venomoth": "dream_lock",
+    "victreebel": "dream_lock",
+    "haunter": "dream_lock",
+    "drowzee": "dream_lock",
+    "weedle": "venom_bind",
+    "beedrill": "venom_bind",
+    "ekans": "venom_bind",
+    "nidoran-m": "venom_bind",
+    "golbat": "venom_bind",
+    "venonat": "venom_bind",
+    "tentacool": "venom_bind",
+    "muk": "venom_bind",
+    "koffing": "venom_bind",
+    "kakuna": "toxic_veil",
+    "arbok": "toxic_veil",
+    "nidoran-f": "toxic_veil",
+    "zubat": "toxic_veil",
+    "tentacruel": "toxic_veil",
+    "grimer": "toxic_veil",
+    "weezing": "toxic_veil",
+    "rattata": "swift_assault",
+    "meowth": "swift_assault",
+    "machop": "swift_assault",
+    "dodrio": "swift_assault",
+    "hitmonlee": "swift_assault",
+    "tauros": "swift_assault",
+    "kabutops": "swift_assault",
+    "raticate": "battle_focus",
+    "fearow": "battle_focus",
+    "persian": "battle_focus",
+    "mankey": "battle_focus",
+    "alakazam": "battle_focus",
+    "farfetchd": "battle_focus",
+    "pidgey": "tailwind_cover",
+    "pidgeot": "tailwind_cover",
+    "caterpie": "wind_chase",
+    "pidgeotto": "wind_chase",
+    "spearow": "wind_chase",
+    "rapidash": "wind_chase",
+    "doduo": "wind_chase",
+    "scyther": "wind_chase",
+    "aerodactyl": "wind_chase",
+    "kadabra": "light_screen",
+    "magnemite": "light_screen",
+    "staryu": "light_screen",
+    "porygon": "light_screen",
+    "dratini": "light_screen",
+    "mewtwo": "light_screen",
+    "abra": "reflect_counter",
+    "mr-mime": "reflect_counter",
+    "metapod": "decoy_guard",
+    "nidorina": "decoy_guard",
+    "clefairy": "decoy_guard",
+    "machoke": "decoy_guard",
+    "hitmonchan": "decoy_guard",
+    "lickitung": "decoy_guard",
+    "snorlax": "decoy_guard",
+    "clefable": "vital_pulse",
+    "slowpoke": "vital_pulse",
+    "chansey": "vital_pulse",
+    "vaporeon": "vital_pulse",
+    "venusaur": "safe_haven",
+    "paras": "safe_haven",
+    "slowbro": "safe_haven",
+    "kangaskhan": "safe_haven",
+    "psyduck": "mind_bind",
+    "starmie": "mind_bind",
+    "gastly": "shadow_hunt",
+    "gengar": "shadow_hunt",
+    "nidorino": "dragon_press",
+    "primeape": "dragon_press",
+    "machamp": "dragon_press",
+    "gyarados": "dragon_press",
+    "dragonite": "dragon_press",
+    "nidoking": "rock_break",
+    "dugtrio": "rock_break",
+    "golem": "rock_break",
+    "marowak": "rock_break",
+    "pinsir": "rock_break",
+    "rhydon": "rock_break",
+    "wartortle": "sea_hold",
+    "poliwhirl": "sea_hold",
+    "krabby": "sea_hold",
+    "goldeen": "sea_hold",
+    "seadra": "sea_hold",
+    "kabuto": "sea_hold",
+    "ditto": "mystic_boost",
+    "eevee": "mystic_boost",
+    "dragonair": "mystic_boost",
+    "mew": "mystic_boost"
+  }
+}
