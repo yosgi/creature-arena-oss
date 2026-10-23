@@ -200,13 +200,21 @@ func _test_resume_after_content_update() -> void:
 		var td: Dictionary = t
 		if str(td.get("difficulty", "")) == "hard":
 			td["weight_solo"] = 0.001 if str(td.get("id", "")) == tid else 100
+	(changed["procedural"]["pools"] as Dictionary)["rare"] = ["mewtwo"]
+	(changed["procedural"]["terrains"] as Dictionary)["hard"] = ["lava"]
 	var svc2 = ProgressService.new(mem, null, Callable(), _next_id, null)
 	svc2.pve_rules = real_rules
 	svc2.pve_data = changed
 	svc2.accepted_sim_scripts.append(OutcomeSim)
 	svc2.load_progress()
 	var r2: Dictionary = svc2.begin_pve("hard")
-	_check(bool(r2["ok"]) and bool(r2["resumed"]) and str((r2["encounter"] as Dictionary).get("template_id", "")) == tid and str(r2["run_id"]) == str(b["run_id"]), "resume after content update keeps the issued template (%s)" % str((r2["encounter"] as Dictionary).get("template_id", "")))
+	var original: Dictionary = b["encounter"]
+	var restored: Dictionary = r2["encounter"]
+	_check(bool(r2["ok"]) and bool(r2["resumed"]) and str(r2["run_id"]) == str(b["run_id"])
+		and str(restored.get("template_id", "")) == tid and str(restored.get("terrain", "")) == str(original.get("terrain", ""))
+		and (restored.get("solo", {}) as Dictionary).get("team", []) == (original.get("solo", {}) as Dictionary).get("team", [])
+		and str((restored.get("solo", {}) as Dictionary).get("profile", "")) == str((original.get("solo", {}) as Dictionary).get("profile", "")),
+		"resume after content update keeps the generated opponent, terrain and tactics")
 
 
 func _setup(svc) -> void:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": "2026-10-21",
+  "content_version": "2026-10-23-procedural-v1",
   "difficulties": {
     "easy": {
       "quality": 0,
@@ -773,5 +773,174 @@
         }
       }
     }
-  ]
+  ],
+  "procedural": {
+    "pools": {
+      "common": [
+        "caterpie",
+        "weedle",
+        "pidgey",
+        "rattata",
+        "spearow",
+        "ekans",
+        "sandshrew",
+        "nidoran-f",
+        "nidoran-m",
+        "zubat",
+        "oddish",
+        "diglett",
+        "meowth",
+        "poliwag",
+        "bellsprout",
+        "geodude",
+        "krabby",
+        "exeggcute",
+        "cubone",
+        "koffing",
+        "rhyhorn",
+        "horsea",
+        "goldeen",
+        "staryu",
+        "magikarp"
+      ],
+      "uncommon": [
+        "pikachu",
+        "vulpix",
+        "jigglypuff",
+        "paras",
+        "venonat",
+        "psyduck",
+        "mankey",
+        "growlithe",
+        "machop",
+        "tentacool",
+        "ponyta",
+        "slowpoke",
+        "magnemite",
+        "doduo",
+        "seel",
+        "grimer",
+        "shellder",
+        "drowzee",
+        "voltorb",
+        "hitmonlee",
+        "hitmonchan",
+        "lickitung",
+        "tangela",
+        "mr-mime",
+        "jynx",
+        "electabuzz",
+        "magmar",
+        "tauros"
+      ],
+      "rare": [
+        "clefairy",
+        "abra",
+        "farfetchd",
+        "gastly",
+        "onix",
+        "chansey",
+        "kangaskhan",
+        "scyther",
+        "pinsir",
+        "lapras",
+        "ditto",
+        "eevee",
+        "jolteon",
+        "flareon",
+        "porygon",
+        "omanyte",
+        "kabuto",
+        "aerodactyl",
+        "snorlax",
+        "dratini"
+      ],
+      "legendary": [
+        "articuno",
+        "zapdos",
+        "moltres",
+        "mewtwo",
+        "mew"
+      ]
+    },
+    "tier_weights": {
+      "easy": {
+        "common": 90,
+        "uncommon": 10
+      },
+      "normal": {
+        "common": 45,
+        "uncommon": 45,
+        "rare": 10
+      },
+      "hard": {
+        "common": 15,
+        "uncommon": 45,
+        "rare": 39,
+        "legendary": 1
+      }
+    },
+    "terrains": {
+      "easy": [
+        "",
+        "grass",
+        "water"
+      ],
+      "normal": [
+        "",
+        "grass",
+        "water",
+        "electric",
+        "sand",
+        "ice"
+      ],
+      "hard": [
+        "",
+        "grass",
+        "water",
+        "electric",
+        "sand",
+        "ice",
+        "lava"
+      ]
+    },
+    "profiles": {
+      "easy": [
+        "default",
+        "defensive"
+      ],
+      "normal": [
+        "default",
+        "defensive",
+        "aggressive",
+        "evolver"
+      ],
+      "hard": [
+        "aggressive",
+        "tactician",
+        "evolver"
+      ]
+    },
+    "bonus_floor": {
+      "solo": {
+        "normal": {
+          "hp": 1.03,
+          "attack": 1.03,
+          "defense": 1.0
+        }
+      },
+      "coop": {
+        "normal": {
+          "hp": 1.12,
+          "attack": 1.08,
+          "defense": 1.04
+        },
+        "hard": {
+          "hp": 1.12,
+          "attack": 1.08,
+          "defense": 1.04
+        }
+      }
+    }
+  }
 }

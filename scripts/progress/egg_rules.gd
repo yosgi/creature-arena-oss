@@ -752,9 +752,19 @@ static func sanitize_active_run(v: Variant) -> Variant:
 		seed_text = str(int(raw_seed))
 	var tid: Variant = d.get("template_id", "")
 	var started: Variant = _time_or_null(d.get("started_at_utc", null))
-	return {"run_id": str(rid), "seq": seq, "difficulty": str(diff), "seed": seed_text,
+	var out := {"run_id": str(rid), "seq": seq, "difficulty": str(diff), "seed": seed_text,
 		"template_id": str(tid) if tid is String and is_safe_id(str(tid)) else "",
 		"started_at_utc": started if started != null else UNKNOWN_TIME}
+	var packed: Variant = d.get("encounter_json", "")
+	if packed is String and str(packed).length() <= 4096 and str(packed) != "":
+		var enc: Variant = JSON.parse_string(str(packed))
+		if enc is Dictionary and str(enc.get("difficulty", "")) == str(diff) \
+				and str(enc.get("template_id", "")) == out["template_id"]:
+			var solo: Variant = enc.get("solo", {})
+			if solo is Dictionary and (solo as Dictionary).get("team", null) is Array \
+					and ((solo as Dictionary)["team"] as Array).size() == 3:
+				out["encounter_json"] = str(packed)
+	return out
 
 
 static func _is_hex32(text: String) -> bool:
