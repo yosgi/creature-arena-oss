@@ -58,6 +58,13 @@ const EVENT_FIELDS := {
 	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
 	"blink": ["unit_id", "side", "from", "to", "mode"],
 	"ai_decision": ["unit_id", "side", "decision", "target_id"],
+	# 终极招式模式与场地（覆盖在 test_ultimate_patterns.gd）
+	"ultimate_pattern_started": ["pattern", "unit_id", "side", "move_id", "center", "duration"],
+	"ultimate_pulse": ["pattern", "unit_id", "side", "move_id", "center", "origin", "radius", "direction", "length", "width", "line", "pulse", "hit_ids"],
+	"ultimate_pattern_interrupted": ["unit_id", "move_id", "pattern"],
+	"field_zone_started": ["kind", "owner_id", "side", "center", "radius", "time_left", "duration"],
+	"field_chain": ["from", "to", "move_id"],
+	"clone_intercept": ["unit_id", "side", "move_id", "charges"],
 }
 const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "fainted", "channeling"]
 const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range"]

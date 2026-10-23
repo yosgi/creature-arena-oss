@@ -83,12 +83,15 @@ func ensure_fixed_cards(sim, side: String) -> void:
 	for i in range(hand.size() - 1, -1, -1):
 		if String((hand[i] as Dictionary).get("kind", "")) != "signature":
 			hand.remove_at(i)
+	# 固定操作排在绝招牌之前，与开局发牌顺序一致（快照载入后手牌顺序不变）
+	var at := 0
 	for kind in ["swap", "shield", "partner", "evolve"]:
 		if sim.config.card(kind).is_empty():
 			continue
-		hand.insert(hand.size() if kind != "swap" else 0, {
+		hand.insert(at, {
 			"card_id": "%s_%s" % [side, kind], "def_id": kind, "kind": kind,
 			"arg": "", "unit_id": "", "move_id": ""})
+		at += 1
 
 
 func deal_start_hands(sim) -> void:

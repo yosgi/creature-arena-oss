@@ -59,6 +59,13 @@ const EVENT_FIELDS := {
 	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
 	"blink": ["unit_id", "side", "from", "to", "mode"],
 	"ai_decision": ["unit_id", "side", "decision", "target_id"],
+	# 终极招式模式与场地（覆盖在 test_ultimate_patterns.gd）
+	"ultimate_pattern_started": ["pattern", "unit_id", "side", "move_id", "center", "duration"],
+	"ultimate_pulse": ["pattern", "unit_id", "side", "move_id", "center", "origin", "radius", "direction", "length", "width", "line", "pulse", "hit_ids"],
+	"ultimate_pattern_interrupted": ["unit_id", "move_id", "pattern"],
+	"field_zone_started": ["kind", "owner_id", "side", "center", "radius", "time_left", "duration"],
+	"field_chain": ["from", "to", "move_id"],
+	"clone_intercept": ["unit_id", "side", "move_id", "charges"],
 }
 const PARTNER_RETURN_REASONS := ["timeout", "fainted", "battle_over", "promoted"]
 const RECYCLE_REASONS := ["no_bench", "max_stage"]
@@ -1449,11 +1456,8 @@ func _bot_play_card(sim, card: Dictionary, target: Dictionary) -> bool:
 	return sim.play_card("player", String(card["card_id"]), target)
 
 
-# 满手且全部普通牌当前不可打（按缺省目标判断）。
+# 全部固定操作当前不可打（按缺省目标判断）。行动常驻后手牌恒为固定操作，不再有"满手"前提。
 func _hand_stuck(sim, side: String) -> bool:
-	var hand_max: int = int(_base["resources"]["draw"]["hand_max"])
-	if sim.rules.normal_hand_count(side) < hand_max:
-		return false
 	for c in sim.get_hand(side):
 		if String(c["kind"]) == "signature":
 			continue
@@ -1682,5 +1686,8 @@ func _test_all_events_seen() -> void:
 			continue
 		# v7 个性 / 区域 / 击退 / 瞬移事件的覆盖在 test_identity_core 与 test_identity_a_ref（本套件的场景不一定触发）
 		if type in ["identity_proc", "zone_spawned", "zone_expired", "knockback", "blink"]:
+			continue
+		# 终极招式模式与场地事件的覆盖在 test_ultimate_patterns
+		if type in ["ultimate_pattern_started", "ultimate_pulse", "ultimate_pattern_interrupted", "field_zone_started", "field_chain", "clone_intercept"]:
 			continue
 		_check(_seen_types.has(type), "event type %s observed" % type)
