@@ -1,22 +1,170 @@
 {
   "family_id": "moltres",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "moltres": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "skirmisher",
+      "identity_key": "blazing_wings",
+      "preferred_range": 160,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.92
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "strafe_bias": 0.6,
+        "kite_bias": 0.6,
+        "retreat_hp_ratio": 0.3
+      },
+      "vfx": "identity_moltres",
+      "sfx": "identity_moltres",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "blazing_wings": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "fan_the_flames",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_air_slash"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "fire",
+              "to": "target"
+            },
+            {
+              "do": "zone",
+              "id": "embers",
+              "at": "target",
+              "radius": 55,
+              "duration": 2.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 2,
+              "type": "fire"
+            }
+          ],
+          "decision": "fan_the_flames",
+          "vfx": "identity_moltres",
+          "sfx": "identity_moltres"
+        },
+        {
+          "id": "flame_body",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 60
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 2.0,
+              "to": "target"
+            }
+          ],
+          "decision": "flame_body",
+          "vfx": "identity_moltres",
+          "sfx": "identity_moltres"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_moltres": {
+      "type": "fire",
+      "note": "火焰鸟个性：翅膀扇起的火焰扇面（fan）把灼烧点燃成余烬区（ring + sparks）",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 6,
+          "spread": 100,
+          "len": 56,
+          "life": 0.3,
+          "color": "#ff8a3d",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 22,
+          "color": "#ffb35e",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 8,
+          "reach": 26,
+          "color": "#ff8a3d"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 6,
+            "spread": 100,
+            "len": 56,
+            "life": 0.3,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 22,
+            "color": "#ffb35e",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_moltres": {
+      "path": "res://assets/audio/identity/moltres.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

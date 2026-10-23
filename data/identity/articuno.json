@@ -1,22 +1,210 @@
 {
   "family_id": "articuno",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "articuno": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "artillery",
+      "identity_key": "frozen_wings",
+      "preferred_range": 180,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.9
+      },
+      "ai_profile": {
+        "kite_bias": 0.8,
+        "strafe_bias": 0.5
+      },
+      "vfx": "identity_articuno",
+      "sfx": "identity_articuno",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "frozen_wings": {
+      "counters": {
+        "chill": {
+          "max": 3,
+          "decay_seconds": 3.5,
+          "decay_step": true,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "frost_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_icy_wind"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "chill",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_articuno",
+          "sfx": ""
+        },
+        {
+          "id": "deep_freeze",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "chill",
+                "min": 3
+              }
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "chill"
+            },
+            {
+              "do": "apply_status",
+              "status": "freeze",
+              "duration": 0.45,
+              "to": "target"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "ice",
+              "to": "target"
+            },
+            {
+              "do": "zone",
+              "id": "ice_patch",
+              "at": "target",
+              "radius": 60,
+              "duration": 2.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 1,
+              "type": "ice",
+              "status": "slow",
+              "status_duration": 0.6
+            }
+          ],
+          "decision": "deep_freeze",
+          "vfx": "identity_articuno",
+          "sfx": "identity_articuno"
+        },
+        {
+          "id": "frost_glide",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 100,
+            "min_power": 18
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 60,
+              "duration": 0.3
+            }
+          ],
+          "decision": "frost_glide",
+          "vfx": "identity_articuno",
+          "sfx": "identity_articuno"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_articuno": {
+      "type": "ice",
+      "note": "急冻鸟个性：三层寒气后目标冻结（lattice 冰晶）并在脚下留冰面（ring）；滑翔后撤带雪花",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "spread": 60,
+          "len": 50,
+          "life": 0.3,
+          "color": "#cfe8ff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 26,
+          "life": 0.6,
+          "color": "#cfe8ff",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 14,
+          "r1": 60,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#cfe8ff"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "spread": 60,
+            "len": 50,
+            "life": 0.3,
+            "color": "#cfe8ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target",
+            "r": 26,
+            "life": 0.6,
+            "color": "#cfe8ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_articuno": {
+      "path": "res://assets/audio/identity/articuno.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

@@ -1,22 +1,183 @@
 {
   "family_id": "mew",
   "role": "supporter",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "mew": {
       "stage": 1,
       "role_source": "project",
       "stance": "controller",
-      "preferred_range": 145,
+      "identity_key": "gene_play",
+      "preferred_range": 160,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.75,
+        "hp": 0.85
+      },
+      "ai_profile": {
+        "aggression": 0.35,
+        "kite_bias": 0.6,
+        "retreat_hp_ratio": 0.4,
+        "escort_px": 70
+      },
+      "vfx": "identity_mew",
+      "sfx": "identity_mew",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "gene_play": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "playful_aura",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_calm_mind"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "dew_aura",
+              "at": "self",
+              "radius": 90,
+              "duration": 3.0,
+              "interval": 1.0,
+              "affects": "ally",
+              "heal_pct": 0.008
+            }
+          ],
+          "decision": "playful_aura",
+          "vfx": "identity_mew",
+          "sfx": "identity_mew"
+        },
+        {
+          "id": "playful_dodge",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 140,
+            "min_power": 16
+          },
+          "icd": 12.0,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "flank",
+              "distance": 120
+            }
+          ],
+          "decision": "playful_dodge",
+          "vfx": "identity_mew",
+          "sfx": "identity_mew"
+        },
+        {
+          "id": "bubble_guard",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.45
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "lowest_ally",
+              "duration": 2.5,
+              "reduction": 0.3
+            }
+          ],
+          "decision": "bubble_guard",
+          "vfx": "identity_mew",
+          "sfx": "identity_mew"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_mew": {
+      "type": "psychic",
+      "note": "梦幻个性：调皮地瞬移到侧面（afterimage）；冥想时粉色泡泡光环（ring + plus）持续回复同伴",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 16,
+          "r1": 90,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.6,
+          "color": "#ffb6df"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "dome",
+          "at": "target",
+          "r": 28,
+          "color": "#ffb6df",
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "target",
+          "n": 3,
+          "color": "#ffe6f4"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "dome",
+            "at": "target",
+            "r": 28,
+            "color": "#ffb6df",
+            "life": 0.5,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_mew": {
+      "path": "res://assets/audio/identity/mew.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
