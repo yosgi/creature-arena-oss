@@ -106,19 +106,19 @@
 | 43 | krabby | kingler | 平衡型 | 项目 | bruiser | crabhammer_break | hit[counter]→counter_consume+bonus_damage+apply_status+apply_status<br>hit[counter_below]→counter_add<br>hit[counter]→counter_consume+counter_set+temp_stance<br>signature_hit→apply_status | ✅ | ✅ | `tests/test_identity_d.gd` | — |
 | 44 | voltorb | voltorb | 敏捷型 | 项目 | charger | roll_blast | moved→counter_add<br>hit[counter]→counter_consume+bonus_damage+temp_stance | ✅ | ✅ | `tests/test_identity_d.gd` | — |
 | 44 | voltorb | electrode | 敏捷型 | 项目 | skirmisher | — | — | — | — | — | — |
-| 45 | exeggcute | exeggcute | 辅助型 | 项目 | controller | — | — | — | — | — | — |
-| 45 | exeggcute | exeggutor | 辅助型 | 项目 | controller | — | — | — | — | — | — |
-| 46 | cubone | cubone | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 46 | cubone | marowak | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 47 | hitmonlee | hitmonlee | 敏捷型 | 项目 | bruiser | — | — | — | — | — | — |
-| 48 | hitmonchan | hitmonchan | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 49 | lickitung | lickitung | 防御型 | 项目 | guardian | — | — | — | — | — | — |
-| 50 | koffing | koffing | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 50 | koffing | weezing | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 51 | rhyhorn | rhyhorn | 防御型 | 项目 | guardian | — | — | — | — | — | — |
-| 51 | rhyhorn | rhydon | 防御型 | 项目 | guardian | — | — | — | — | — | — |
-| 52 | chansey | chansey | 辅助型 | 项目 | controller | — | — | — | — | — | — |
-| 53 | tangela | tangela | 防御型 | 项目 | guardian | — | — | — | — | — | — |
+| 45 | exeggcute | exeggcute | 辅助型 | 项目 | controller | egg_scatter | damaged[distance_max,self_hp_below]→self_dash+zone<br>status_applied→apply_status | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 45 | exeggcute | exeggutor | 辅助型 | 项目 | controller | coconut_canopy | hit[distance_min]→bonus_damage+apply_status<br>ally_low[ally_hp_below]→zone+shield<br>status_applied→apply_status | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 46 | cubone | cubone | 攻击型 | 项目 | bruiser | bone_toss | moved→bonus_damage+counter_set<br>hit[counter]→counter_consume+bonus_damage | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 46 | cubone | marowak | 攻击型 | 项目 | charger | thick_club | moved→bonus_damage+counter_set<br>hit[counter]→counter_consume+bonus_damage+knockback<br>damaged[self_hp_below]→buff | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 47 | hitmonlee | hitmonlee | 敏捷型 | 项目 | flanker | high_jump_kick | moved→counter_set<br>cast[counter,distance_min]→counter_consume+temp_stance<br>hit[counter]→counter_consume+bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 48 | hitmonchan | hitmonchan | 平衡型 | 项目 | bruiser | cross_counter | enemy_windup[distance_max]→self_dash+counter_set<br>hit[counter]→counter_consume+bonus_damage+apply_status | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 49 | lickitung | lickitung | 防御型 | 项目 | guardian | tongue_lash | hit[distance_max,distance_min]→grab<br>ally_low[ally_hp_below,distance_max]→grab+apply_status<br>hit[target_status]→bonus_damage | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 50 | koffing | koffing | 攻击型 | 项目 | mobile_poke | smog_leak | status_applied→zone<br>damaged[distance_max,self_hp_below]→bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 50 | koffing | weezing | 攻击型 | 项目 | artillery | twin_fumes | status_applied→zone<br>damaged[distance_max]→zone<br>damaged[distance_max,self_hp_below]→bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 51 | rhyhorn | rhyhorn | 防御型 | 项目 | bulwark | rhino_rush | hit[distance_min]→self_dash+counter_set<br>hit[counter]→counter_consume+knockback+apply_status | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 51 | rhyhorn | rhydon | 防御型 | 项目 | guardian | drill_rush | hit[distance_min]→self_dash+counter_set<br>hit[counter]→counter_consume+knockback+apply_status | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 52 | chansey | chansey | 辅助型 | 项目 | healer | lucky_egg | hit→counter_add<br>hit[counter]→counter_consume+bonus_damage+heal<br>ally_low[ally_hp_below]→shield+heal | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
+| 53 | tangela | tangela | 防御型 | 项目 | zone_holder | vine_tangle | hit→counter_add<br>hit[counter]→counter_consume+grab+apply_status<br>damaged[self_hp_below]→temp_stance+zone | ✅ | ✅ | `tests/test_identity_e1.gd` | — |
 | 54 | kangaskhan | kangaskhan | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
 | 55 | horsea | horsea | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
 | 55 | horsea | seadra | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
@@ -157,4 +157,4 @@
 | 80 | mewtwo | mewtwo | 攻击型 | 项目 | artillery | psystrike | hit[counter_below]→counter_add<br>hit[counter]→counter_consume+bonus_damage+knockback<br>enemy_windup→shield | ✅ | ✅ | `tests/test_identity_e4.gd` | — |
 | 81 | mew | mew | 辅助型 | 项目 | controller | gene_play | cast→zone<br>enemy_windup→blink<br>ally_low[ally_hp_below]→shield | ✅ | ✅ | `tests/test_identity_e4.gd` | — |
 
-合计：151 个形态；设计 114，实现 114，自动验证 114，手机实机 0。
+合计：151 个形态；设计 127，实现 127，自动验证 127，手机实机 0。

@@ -1,34 +1,393 @@
 {
   "family_id": "cubone",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e1",
   "forms": {
     "cubone": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "bruiser",
+      "identity_key": "bone_toss",
+      "preferred_range": 60,
+      "stat_mult": {
+        "hp": 1.05,
+        "attack": 1.0,
+        "defense": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.65,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.0
+      },
+      "vfx": "identity_cubone",
+      "sfx": "identity_cubone",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     },
     "marowak": {
       "stage": 2,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "charger",
+      "identity_key": "thick_club",
+      "preferred_range": 60,
+      "stat_mult": {
+        "hp": 1.0,
+        "attack": 0.95,
+        "defense": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.75,
+        "retreat_hp_ratio": 0.25,
+        "chase_seconds": 2.4
+      },
+      "vfx": "identity_marowak",
+      "sfx": "identity_cubone",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "bone_toss": {
+      "counters": {
+        "bone": {
+          "max": 1,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "bone_toss",
+          "trigger": {
+            "on": "moved",
+            "distance": 200
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "type": "ground",
+              "to": "area",
+              "at": "self",
+              "radius": 170
+            },
+            {
+              "do": "counter_set",
+              "id": "bone",
+              "n": 1
+            }
+          ],
+          "decision": "bone_toss",
+          "vfx": "identity_cubone",
+          "sfx": "identity_cubone"
+        },
+        {
+          "id": "bone_return",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_headbutt"
+            ],
+            "require": {
+              "counter": {
+                "id": "bone",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "bone"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "type": "ground",
+              "to": "target"
+            }
+          ],
+          "decision": "bone_return",
+          "vfx": "identity_cubone",
+          "sfx": "identity_cubone"
+        }
+      ]
+    },
+    "thick_club": {
+      "counters": {
+        "bone": {
+          "max": 1,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "bone_toss",
+          "trigger": {
+            "on": "moved",
+            "distance": 200
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "ground",
+              "to": "area",
+              "at": "self",
+              "radius": 170
+            },
+            {
+              "do": "counter_set",
+              "id": "bone",
+              "n": 1
+            }
+          ],
+          "decision": "bone_toss",
+          "vfx": "identity_marowak",
+          "sfx": "identity_cubone"
+        },
+        {
+          "id": "club_return",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_headbutt"
+            ],
+            "require": {
+              "counter": {
+                "id": "bone",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "bone"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "ground",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.2
+            }
+          ],
+          "decision": "club_return",
+          "vfx": "identity_marowak",
+          "sfx": "identity_cubone"
+        },
+        {
+          "id": "bone_keeper",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.35
+            }
+          },
+          "icd": 20.0,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "attack_up_1",
+              "duration": 5.0
+            }
+          ],
+          "decision": "bone_keeper",
+          "vfx": "identity_marowak",
+          "sfx": "identity_cubone"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_cubone": {
+      "type": "ground",
+      "note": "卡拉卡拉个性：接近时掷出骨头（棕色直线拖尾 + 旋转骨片），回旋骨头在头锤命中时砸回（slash）",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "n": 2,
+          "r": 16,
+          "turns": 1.5,
+          "color": "#e8e0c8",
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#e8e0c8",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 1,
+          "len": 30,
+          "w": 6,
+          "color": "#e8e0c8",
+          "life": 0.25,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 4,
+          "style": "dirt"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "n": 2,
+            "r": 16,
+            "turns": 1.5,
+            "color": "#e8e0c8",
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 1,
+            "len": 30,
+            "w": 6,
+            "color": "#e8e0c8",
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_marowak": {
+      "type": "ground",
+      "note": "嘎啦嘎啦个性：更粗的骨棒回旋（交叉斩痕）与击退尘土；濒危时头上出现骷髅符号（守骨之怒）",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "n": 3,
+          "r": 20,
+          "turns": 2.0,
+          "color": "#e8e0c8",
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0,
+        "beam": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#d8c79a",
+            "life": 0.35,
+            "key": true
+          }
+        ]
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 40,
+          "w": 8,
+          "cross": true,
+          "color": "#e8e0c8",
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 6,
+          "style": "dirt"
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "skull",
+          "size": 14,
+          "life": 0.6
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "n": 3,
+            "r": 20,
+            "turns": 2.0,
+            "color": "#e8e0c8",
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 40,
+            "w": 8,
+            "cross": true,
+            "color": "#e8e0c8",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_cubone": {
+      "path": "res://assets/audio/identity/cubone.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

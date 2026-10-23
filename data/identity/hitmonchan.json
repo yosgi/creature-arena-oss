@@ -1,22 +1,199 @@
 {
   "family_id": "hitmonchan",
   "role": "all_rounder",
-  "batch": "e",
+  "batch": "e1",
   "forms": {
     "hitmonchan": {
       "stage": 1,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "cross_counter",
+      "preferred_range": 55,
+      "stat_mult": {
+        "hp": 1.1,
+        "attack": 1.05,
+        "defense": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.7,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 2.6
+      },
+      "vfx": "identity_hitmonchan",
+      "sfx": "identity_hitmonchan",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "cross_counter": {
+      "counters": {
+        "cross": {
+          "max": 1,
+          "decay_seconds": 2.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "slip",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 120,
+            "min_power": 10,
+            "require": {
+              "distance_max": 80
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 45,
+              "duration": 0.2
+            },
+            {
+              "do": "counter_set",
+              "id": "cross",
+              "n": 1
+            }
+          ],
+          "decision": "slip",
+          "vfx": "identity_hitmonchan",
+          "sfx": ""
+        },
+        {
+          "id": "cross_counter",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "cross",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "cross"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "fighting",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.3,
+              "to": "target"
+            }
+          ],
+          "decision": "cross_counter",
+          "vfx": "identity_hitmonchan",
+          "sfx": "identity_hitmonchan"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_hitmonchan": {
+      "type": "fighting",
+      "note": "快拳郎个性：闪身时留下残影（afterimage）；交叉反击是一记十字斩痕 + 拳头符号 + 星形冲击",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 34,
+          "w": 7,
+          "cross": true,
+          "color": "#e0573a",
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fist",
+          "size": 15,
+          "life": 0.55,
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 18,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 2,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 34,
+            "w": 7,
+            "cross": true,
+            "color": "#e0573a",
+            "life": 0.3,
+            "key": true
+          },
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "fist",
+            "size": 15,
+            "life": 0.55,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_hitmonchan": {
+      "path": "res://assets/audio/identity/hitmonchan.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
