@@ -249,6 +249,10 @@ func play_sfx(sfx_id: String, volume_offset_db: float = 0.0) -> bool:
 	pitch = maxf(0.05, pitch)
 	var base_db: float = float(def.get("volume_db", 0.0)) + volume_offset_db
 	var p := AudioStreamPlayer.new()
+	# Frequent Web Audio sample playback can reload the page on iOS WebKit.
+	# Music already uses stream playback; use it for battle SFX as well.
+	if OS.has_feature("web"):
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	p.stream = stream
 	p.pitch_scale = pitch
 	add_child(p)
