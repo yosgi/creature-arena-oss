@@ -9,6 +9,17 @@ extends Control
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
+class MenuMedallion extends Control:
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_circle(c, 38.0, Color("0a191d"))
+		draw_arc(c, 38.0, 0, TAU, 48, Color("b79d60"), 3.0, true)
+		draw_arc(c, 32.0, PI, TAU, 24, Color("db6b59"), 20.0, true)
+		draw_arc(c, 32.0, 0, PI, 24, Color("e8e1ce"), 20.0, true)
+		draw_line(c + Vector2(-32, 0), c + Vector2(32, 0), Color("0a191d"), 7.0)
+		draw_circle(c, 11.0, Color("0a191d"))
+		draw_circle(c, 7.0, Color("f2cf70"))
+
 signal solo_requested()
 signal friend_requested()
 signal pokedex_requested()
@@ -66,10 +77,11 @@ func _ready() -> void:
 	col.add_child(subtitle_label)
 	title_label.visible = false
 	subtitle_label.visible = false
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 24)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(gap)
+	var emblem := MenuMedallion.new()
+	emblem.name = "MenuMedallion"
+	emblem.custom_minimum_size = Vector2(0, 88)
+	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(emblem)
 	solo_button = _entry(col, "SoloPractice", "menu.solo", "menu.solo.hint", UiStyle.PLAYER_ACCENT)
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")

@@ -45,6 +45,7 @@ extends Node2D
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
+const GroundFx := preload("res://scripts/view/ground_fx.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
@@ -156,6 +157,7 @@ var _time := 0.0
 var _sprite_trim_at := 0.0
 var _world: Node2D
 var _terrain: Node2D
+var _ground: Node2D
 var _units_layer: Node2D
 var _fx: Node2D
 var _pfx: Node2D
@@ -228,6 +230,9 @@ func _ensure_nodes() -> void:
 	_terrain = TerrainRenderer.new()
 	_terrain.name = "Terrain"
 	_world.add_child(_terrain)
+	_ground = GroundFx.new()
+	_ground.name = "GroundFx"
+	_world.add_child(_ground)
 	_units_layer = Node2D.new()
 	_units_layer.name = "Units"
 	_units_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -281,6 +286,7 @@ func setup(p_sim, p_sprites) -> void:
 	_rel_cache.clear()
 	_flip = TeamView.viewer_flipped(sim, viewer_side)
 	_setup_terrain()
+	_ground.clear()
 	_fx.arena_rect = Rect2(Vector2.ZERO, arena_size)
 	_fx.clear()
 	_pfx.arena_rect = Rect2(Vector2.ZERO, arena_size)
@@ -318,6 +324,7 @@ func set_viewer_side(side: String) -> void:
 		return
 	_flip = want
 	_setup_terrain()
+	_ground.clear()
 	# 已有画面状态全部换算到新显示坐标
 	for uid in _views:
 		var v = _views[uid]
@@ -1091,6 +1098,7 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_sync_units(delta)
+	_ground.track(_views, _sim_terrain(), delta, is_low_effects())
 	if OS.has_feature("web") and _time >= _sprite_trim_at + 5.0 and sprites != null:
 		_sprite_trim_at = _time
 		var active_sprite_sets: Array = []
@@ -1248,6 +1256,7 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 			# 撞墙：碎屑 + 扁圆尘环
 			_fx.spawn_sparks(pos, Color(0.85, 0.8, 0.7), 6, 22.0, 0.25)
 			_fx.spawn_ring(pos + Vector2(0, BODY_HEIGHT * 0.6), 4.0, 22.0, Color(0.85, 0.8, 0.7), 3.0, 0.3, 0.5)
+			_ground.impact(pos + Vector2(0, BODY_HEIGHT * 0.6), body_k)
 		_:
 			# 射程耗尽：淡出小环
 			_fx.spawn_ring(pos, 4.0, 16.0, Color(col, 0.7), 2.0, 0.3)
@@ -1296,6 +1305,9 @@ func _on_damage(ev: Dictionary) -> void:
 		return
 	if move_id != "":
 		v.on_damaged(is_heavy_hit(ev))
+		var element: String = str(m.get("type", ""))
+		if amount > 0 and kind != "signature" and (is_heavy_hit(ev) or element in ["fire", "electric", "grass", "water", "ice", "poison", "ground", "rock"]):
+			_ground.impact(v.position, v.scale_shown, element)
 	var src = _views.get(str(ev.get("source_id", "")))
 	var body_k := _body_vfx_scale(src)
 	if (kind == "melee" or kind == "dash") and not is_low_effects():
@@ -1887,6 +1899,8 @@ func _on_skill_used(ev: Dictionary) -> void:
 		_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)
 	else:
 		_fx.spawn_ring(v.position, 8.0 * body_k, (72.0 if not is_low_effects() else 54.0) * body_k, col, 4.5, 0.5, 0.45)
+		if kind == "dash" or str(_move(move_id).get("type", "")) in ["ground", "rock"]:
+			_ground.impact(v.position, body_k)
 	var tv = _views.get(str(ev.get("target_id", "")))
 	# v5：变化 / 治疗 / 保护 / 场地招式的完整演出（攻击招式的起手由 attack_started 负责，避免重复）
 	if not (kind in ["melee", "projectile", "volley", "dash", "signature"]):
@@ -1933,6 +1947,7 @@ func _land_local(b: Dictionary, hp: int) -> void:
 	b["hp"] = hp
 	b["max_hp"] = maxi(int(b["max_hp"]), hp)
 	b["shown_hp"] = 1.0
+	_ground.impact(to_display(b["pos"]), 1.3)
 
 
 func _on_barrel_damaged(ev: Dictionary) -> void:
@@ -1956,6 +1971,7 @@ func _on_barrel_broken(ev: Dictionary) -> void:
 		pos = b["pos"]
 	_barrels.erase(id)
 	var p := to_display(pos)
+	_ground.impact(p, 1.3)
 	_fx.spawn_debris(p + Vector2(0, -_barrel_radius), WOOD, 12, 0.8)
 	_fx.spawn_ring(p, 8.0, 44.0, Color(0.95, 0.85, 0.6), 4.0, 0.4, 0.45)
 	var side: String = str(ev.get("side", ""))

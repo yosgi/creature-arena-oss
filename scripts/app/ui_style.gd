@@ -7,16 +7,16 @@ extends RefCounted
 const Loc := preload("res://scripts/i18n/loc.gd")
 const RoleBadgeControl := preload("res://scripts/ui_kit/role_badge_control.gd")
 
-const BASE := Color("17232f")
-const PANEL := Color("17212b")
-const PANEL_EDGE := Color("526373")
-const BUTTON_BG := Color("2b3945")
-const BUTTON_PRESSED := Color("1d2832")
-const BAND := Color("121b23")
-const WHITE := Color("f4f7f5")
-const MUTED := Color("c4ced5")
+const BASE := Color("102225")
+const PANEL := Color("172c2d")
+const PANEL_EDGE := Color("89764b")
+const BUTTON_BG := Color("20383a")
+const BUTTON_PRESSED := Color("14292b")
+const BAND := Color("0d1c20")
+const WHITE := Color("f7eed9")
+const MUTED := Color("c9cbb9")
 const DIM := Color("7d8b96")
-const GOLD := Color("f4cb61")
+const GOLD := Color("f2cf70")
 const GREEN := Color("60df85")
 const RED := Color("ef6b5b")
 const PLAYER_ACCENT := Color("f2d664")
@@ -45,10 +45,12 @@ static func _box(bg: Color, edge: Color, accent: Color, border: int) -> StyleBox
 	sb.bg_color = bg
 	sb.border_color = edge
 	sb.set_border_width_all(border)
-	sb.border_width_top = 8 if accent.a > 0.0 else border
 	if accent.a > 0.0:
 		sb.border_color = accent
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(16)
+	sb.shadow_color = Color(0, 0, 0, 0.22)
+	sb.shadow_size = 5
+	sb.shadow_offset = Vector2(0, 3)
 	sb.content_margin_left = 20
 	sb.content_margin_right = 20
 	sb.content_margin_top = 12
@@ -56,7 +58,7 @@ static func _box(bg: Color, edge: Color, accent: Color, border: int) -> StyleBox
 	return sb
 
 
-# 大按钮：顶部色条 + 边框，按下变暗；禁用时降低不透明度。
+# 深色浮起按钮和金色描边，沿用远征队的触控层级。
 static func make_button(text: String, accent: Color, font_size: int = 36, height: float = BUTTON_HEIGHT) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -74,6 +76,12 @@ static func make_button(text: String, accent: Color, font_size: int = 36, height
 	b.add_theme_stylebox_override("pressed", _box(BUTTON_PRESSED, PANEL_EDGE, accent, 3))
 	b.add_theme_stylebox_override("disabled", _box(Color(BUTTON_BG, 0.5), Color(PANEL_EDGE, 0.5), Color(accent, 0.35), 3))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.button_down.connect(func() -> void:
+		if is_instance_valid(b):
+			b.self_modulate = Color(0.84, 0.9, 0.88))
+	b.button_up.connect(func() -> void:
+		if is_instance_valid(b):
+			b.self_modulate = Color.WHITE)
 	return b
 
 

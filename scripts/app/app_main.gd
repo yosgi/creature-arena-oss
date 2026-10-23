@@ -42,7 +42,7 @@ const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const MusicPlayer := preload("res://scripts/audio/music_player.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
-const BACKGROUND := Color("17232f")
+const BACKGROUND := Color("102225")
 const SOLO_TEAM_KEY := "creature_arena.solo_team"
 const SOLO_TEAM_PATH := "user://solo_team.json"
 # 单人中心（单人界面方提供；信号 start_pve(difficulty)、start_practice(team)、back_requested；docs/v6_contract.md 第 6 节）
