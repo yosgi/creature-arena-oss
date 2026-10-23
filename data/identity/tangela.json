@@ -1,22 +1,212 @@
 {
   "family_id": "tangela",
   "role": "defender",
-  "batch": "e",
+  "batch": "e1",
   "forms": {
     "tangela": {
       "stage": 1,
       "role_source": "project",
-      "stance": "guardian",
-      "preferred_range": 95,
+      "stance": "zone_holder",
+      "identity_key": "vine_tangle",
+      "preferred_range": 70,
+      "stat_mult": {
+        "hp": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "chase_seconds": 1.4
+      },
+      "vfx": "identity_tangela",
+      "sfx": "identity_tangela",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "vine_tangle": {
+      "counters": {
+        "vines": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "tangle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_vine_whip"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "vines",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_tangela",
+          "sfx": ""
+        },
+        {
+          "id": "bind",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_vine_whip"
+            ],
+            "require": {
+              "counter": {
+                "id": "vines",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "vines"
+            },
+            {
+              "do": "grab",
+              "duration": 0.5
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
+            }
+          ],
+          "decision": "bind",
+          "vfx": "identity_tangela",
+          "sfx": "identity_tangela"
+        },
+        {
+          "id": "ingrain",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.4
+            }
+          },
+          "icd": 20.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "ingrain",
+              "duration": 2.5,
+              "immobile": true,
+              "damage_taken_mult": 0.85
+            },
+            {
+              "do": "zone",
+              "id": "roots",
+              "radius": 40,
+              "duration": 2.5,
+              "at": "self",
+              "interval": 0.5,
+              "affects": "ally",
+              "heal_pct": 0.025
+            }
+          ],
+          "decision": "ingrain",
+          "vfx": "identity_tangela",
+          "sfx": "identity_tangela"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_tangela": {
+      "type": "grass",
+      "note": "蔓藤怪个性：第三次藤鞭把目标缠住拉回（叶片碎屑 + 绿色收紧环）；低血时扎根（地面裂纹般的根须 + 回复环）",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 34,
+          "color": "#4f9a4f",
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 40,
+          "r1": 14,
+          "w": 4,
+          "color": "#4f9a4f",
+          "life": 0.4,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "powder",
+          "color": "#6cd36c"
+        },
+        {
+          "p": "cracks",
+          "at": "caster_feet",
+          "n": 6,
+          "len": 30,
+          "color": "#3f7a3f"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 34,
+            "color": "#4f9a4f",
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target",
+            "r0": 40,
+            "r1": 14,
+            "w": 4,
+            "color": "#4f9a4f",
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_tangela": {
+      "path": "res://assets/audio/identity/tangela.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
