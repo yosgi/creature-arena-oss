@@ -410,7 +410,8 @@ def build_move(api):
         m["heal_pct"] = ov["heal_pct"]
         m["range"] = 260
         m["windup"] = 0.5
-        m["cooldown"] = 0.0
+        # 作伙伴技能时不读 cooldown；被编进常规招式栏时要有冷却，否则回复可无间隔连发
+        m["cooldown"] = ov.get("cooldown", 0.0)
     if status:
         m["status"] = status
         if "duration" not in m:

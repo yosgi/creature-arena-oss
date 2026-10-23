@@ -225,8 +225,15 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var away: Vector2 = u.position - e.position
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
 	var threat := _threat_dist(sim, u, e, prof)
+	# 加速状态（高速移动、顺风等）期间直接切入、不撤离：否则游走 / 撤离阶段近战不出手，加速只让它绕得更快
+	var hasted: bool = sim.stat_mult(u, "speed") > 1.0 + TIME_EPSILON and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5
+	if hasted and mode != "flank_commit":
+		m["commit_until"] = tick + _ticks(sim, maxf(0.5, float(prof["commit_seconds"])))
+		m["window"] = {}
+		_set_mode(sim, u, "flank_commit", e.id)
+		return {"mode": "flank_commit"}
 	if mode == "flank_commit":
-		if tick < int(m["commit_until"]) and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5:
+		if (tick < int(m["commit_until"]) or hasted) and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5:
 			return {"mode": mode}
 		m["disengage_until"] = tick + _ticks(sim, float(prof["disengage_seconds"]))
 		_set_mode(sim, u, "disengage", e.id)

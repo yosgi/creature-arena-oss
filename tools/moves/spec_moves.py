@@ -131,11 +131,11 @@ MOVES = {
     "rain-dance": ("F", "Summons heavy rain for five turns, powering up Water-type moves and weakening Fire-type moves.", "在 5 回合内降下大雨，水属性招式威力提高，火属性招式威力降低。", {"terrain": "water"}),
 
     # ---------------- 伙伴治疗
-    "life-dew": ("PH", "Scatters mysterious water that restores the HP of the user and its allies.", "喷洒出神奇的水，回复自己和场上同伴的 HP。", {"heal_pct": 0.15}),
-    "pollen-puff": ("PH", "Fires a pollen puff that explodes on an enemy or heals an ally.", "向对手发射会爆炸的花粉团；对同伴使用时则回复其 HP。", {"heal_pct": 0.2}),
-    "aromatherapy": ("PH", "Releases a soothing scent that heals all status conditions in the party.", "散发出安抚人心的香气，治愈同伴全员的异常状态。", {"heal_pct": 0.15}),
-    "heal-pulse": ("PH", "Emits a healing pulse that restores the target's HP by up to half.", "放出治愈波动，回复对象最多一半的最大 HP。", {"heal_pct": 0.2}),
-    "aqua-ring": ("PH", "Envelops itself in a veil of water that restores HP every turn.", "用水做成的面纱包裹自身，每回合回复 HP。", {"heal_pct": 0.1, "status": "regen", "duration": 6.0}),
+    "life-dew": ("PH", "Scatters mysterious water that restores the HP of the user and its allies.", "喷洒出神奇的水，回复自己和场上同伴的 HP。", {"cooldown": 14.0, "heal_pct": 0.15}),
+    "pollen-puff": ("PH", "Fires a pollen puff that explodes on an enemy or heals an ally.", "向对手发射会爆炸的花粉团；对同伴使用时则回复其 HP。", {"cooldown": 18.0, "heal_pct": 0.2}),
+    "aromatherapy": ("PH", "Releases a soothing scent that heals all status conditions in the party.", "散发出安抚人心的香气，治愈同伴全员的异常状态。", {"cooldown": 14.0, "heal_pct": 0.15}),
+    "heal-pulse": ("PH", "Emits a healing pulse that restores the target's HP by up to half.", "放出治愈波动，回复对象最多一半的最大 HP。", {"cooldown": 18.0, "heal_pct": 0.2}),
+    "aqua-ring": ("PH", "Envelops itself in a veil of water that restores HP every turn.", "用水做成的面纱包裹自身，每回合回复 HP。", {"cooldown": 20.0, "heal_pct": 0.1, "status": "regen", "duration": 6.0}),
 
     # ---------------- 绝招
     "solar-beam": ("SIG", "Absorbs light in one turn, then attacks in the next.", "第一回合收集满满的日光，第二回合发射光束攻击。", {"shape": "line", "width": 72, "range": 340}),
