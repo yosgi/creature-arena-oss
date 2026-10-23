@@ -1,22 +1,205 @@
 {
   "family_id": "ditto",
   "role": "all_rounder",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "ditto": {
       "stage": 1,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "imposter_copy",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.15,
+        "attack": 1.1,
+        "defense": 1.15
+      },
+      "ai_profile": {
+        "aggression": 0.62,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.2
+      },
+      "vfx": "identity_ditto",
+      "sfx": "identity_ditto",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "imposter_copy": {
+      "counters": {
+        "copy": {
+          "max": 3,
+          "decay_seconds": 6.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false,
+          "decay_step": true
+        }
+      },
+      "rules": [
+        {
+          "id": "mimic_read",
+          "trigger": {
+            "on": "enemy_windup",
+            "min_power": 12,
+            "radius": 220
+          },
+          "icd": 1.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "copy",
+              "n": 1
+            }
+          ],
+          "decision": "mimic_read",
+          "vfx": "identity_ditto",
+          "sfx": ""
+        },
+        {
+          "id": "transform_copy",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "curated_transform"
+            ]
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "copy",
+              "n": 2
+            }
+          ],
+          "decision": "transform_copy",
+          "vfx": "identity_ditto",
+          "sfx": "identity_ditto"
+        },
+        {
+          "id": "mimic_strike",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "curated_copy_strike"
+            ],
+            "require": {
+              "counter": {
+                "id": "copy",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "copy",
+              "per_stack_power": 3
+            }
+          ],
+          "decision": "mimic_strike",
+          "vfx": "identity_ditto",
+          "sfx": "identity_ditto"
+        },
+        {
+          "id": "mirror_body",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_status": "attack_up_2"
+            }
+          },
+          "icd": 0.8,
+          "effects": [
+            {
+              "do": "reflect",
+              "fraction": 0.15
+            }
+          ],
+          "decision": "mirror_body",
+          "vfx": "identity_ditto",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_ditto": {
+      "type": "normal",
+      "note": "百变怪个性：观察时头上出现眼睛标记；复制打击时身后残影 + 紫色晶格；镜面身体反伤一圈闪光",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.35,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 12,
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 20,
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 16,
+          "life": 0.12
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target",
+            "r": 20,
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_ditto": {
+      "path": "res://assets/audio/identity/ditto.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

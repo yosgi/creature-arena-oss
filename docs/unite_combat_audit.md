@@ -131,17 +131,17 @@
 | 60 | jynx | jynx | 攻击型 | 项目 | skirmisher | frost_waltz | status_applied→counter_set+buff<br>hit[counter]→counter_consume+bonus_damage+apply_status<br>hit[target_status_stacks]→bonus_damage | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
 | 61 | electabuzz | electabuzz | 攻击型 | 项目 | mobile_poke | static_overload | hit[self_status]→bonus_damage<br>damaged[distance_max]→apply_status+knockback | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
 | 62 | magmar | magmar | 攻击型 | 项目 | artillery | magma_heat | hit[counter,target_status]→counter_consume+knockback+apply_status<br>hit[counter,target_status_not]→counter_consume+apply_status<br>hit→counter_add<br>damaged[distance_max,target_status_not]→apply_status | ✅ | ✅ | `tests/test_identity_e2.gd` | — |
-| 63 | pinsir | pinsir | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 64 | tauros | tauros | 敏捷型 | 项目 | bruiser | — | — | — | — | — | — |
-| 65 | magikarp | magikarp | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 65 | magikarp | gyarados | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 66 | lapras | lapras | 防御型 | 项目 | guardian | — | — | — | — | — | — |
-| 67 | ditto | ditto | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 68 | eevee | eevee | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 68 | eevee | vaporeon | 平衡型 | 项目 | bruiser | — | — | — | — | — | — |
-| 69 | jolteon | jolteon | 敏捷型 | 项目 | bruiser | — | — | — | — | — | — |
-| 70 | flareon | flareon | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
-| 71 | porygon | porygon | 攻击型 | 项目 | mobile_poke | — | — | — | — | — | — |
+| 63 | pinsir | pinsir | 平衡型 | 项目 | bruiser | pincer_toss | hit[counter]→counter_consume+bonus_damage+knockback<br>hit[counter_below]→grab+counter_set | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 64 | tauros | tauros | 敏捷型 | 项目 | charger | anger_point | enter→apply_status<br>damaged→counter_add<br>hit[counter]→counter_consume+knockback | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 65 | magikarp | magikarp | 平衡型 | 项目 | bruiser | splash_flop | cast→self_dash<br>damaged→counter_add<br>hit[self_hp_below]→bonus_damage | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 65 | magikarp | gyarados | 平衡型 | 项目 | charger | wrathful_tide | evolve[counter]→counter_consume+buff+apply_status<br>enter→apply_status<br>hit→counter_set<br>hit[counter]→counter_consume+bonus_damage+knockback<br>damaged[self_hp_below]→buff+buff | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 66 | lapras | lapras | 防御型 | 项目 | bulwark | ferry_shell | damaged[self_hp_below]→shield+zone<br>ally_low[ally_hp_below]→shield+redirect<br>hit[target_status]→bonus_damage<br>hit[distance_max]→knockback | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 67 | ditto | ditto | 平衡型 | 项目 | bruiser | imposter_copy | enemy_windup→counter_add<br>cast→counter_set<br>hit[counter]→counter_consume<br>damaged[self_status]→reflect | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 68 | eevee | eevee | 平衡型 | 项目 | bruiser | adaptive_feint | hit[counter]→counter_consume+bonus_damage+apply_status<br>hit→self_dash+counter_set | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 68 | eevee | vaporeon | 平衡型 | 项目 | skirmisher | liquid_body | damaged[self_hp_below]→temp_stance+heal<br>hit→counter_add<br>hit[counter]→counter_consume+bonus_damage+apply_status | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 69 | jolteon | jolteon | 敏捷型 | 项目 | flanker | pin_volt | hit→counter_add+self_dash<br>hit[counter]→counter_consume+apply_status | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 70 | flareon | flareon | 攻击型 | 项目 | skirmisher | flame_sac | hit[counter]→counter_consume+bonus_damage+apply_status<br>hit[counter_below]→counter_add<br>damaged[distance_max]→zone | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
+| 71 | porygon | porygon | 攻击型 | 项目 | artillery | cyber_code | hit[counter_below]→counter_add<br>hit[counter]→counter_consume+apply_status<br>damaged[distance_max]→blink | ✅ | ✅ | `tests/test_identity_e3.gd` | — |
 | 72 | omanyte | omanyte | 防御型 | 项目 | bulwark | spiral_shell | cast→temp_stance<br>hit[self_status]→bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_e4.gd` | — |
 | 72 | omanyte | omastar | 防御型 | 项目 | guardian | tentacle_snare | cast→temp_stance<br>damaged[distance_max]→grab+bonus_damage<br>hit[self_status]→bonus_damage+knockback | ✅ | ✅ | `tests/test_identity_e4.gd` | — |
 | 73 | kabuto | kabuto | 敏捷型 | 项目 | flanker | shell_skitter | hit[counter]→counter_consume+bonus_damage+apply_status+self_dash<br>hit→counter_add+self_dash<br>damaged[distance_max,self_status]→reflect | ✅ | ✅ | `tests/test_identity_e4.gd` | — |
@@ -157,4 +157,4 @@
 | 80 | mewtwo | mewtwo | 攻击型 | 项目 | artillery | psystrike | hit[counter_below]→counter_add<br>hit[counter]→counter_consume+bonus_damage+knockback<br>enemy_windup→shield | ✅ | ✅ | `tests/test_identity_e4.gd` | — |
 | 81 | mew | mew | 辅助型 | 项目 | controller | gene_play | cast→zone<br>enemy_windup→blink<br>ally_low[ally_hp_below]→shield | ✅ | ✅ | `tests/test_identity_e4.gd` | — |
 
-合计：151 个形态；设计 139，实现 139，自动验证 139，手机实机 0。
+合计：151 个形态；设计 150，实现 150，自动验证 150，手机实机 0。

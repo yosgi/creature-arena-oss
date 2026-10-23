@@ -1,22 +1,203 @@
 {
   "family_id": "flareon",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "flareon": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "skirmisher",
+      "identity_key": "flame_sac",
+      "preferred_range": 120,
+      "action_interval_multiplier": 0.88,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 1.2
+      },
+      "ai_profile": {
+        "aggression": 0.55,
+        "strafe_bias": 0.55,
+        "kite_bias": 0.45,
+        "retreat_hp_ratio": 0.3
+      },
+      "vfx": "identity_flareon",
+      "sfx": "identity_flareon",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "flame_sac": {
+      "counters": {
+        "heat": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "flash_fire",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 14,
+              "type": "fire",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "flash_fire",
+          "vfx": "identity_flareon",
+          "sfx": "identity_flareon"
+        },
+        {
+          "id": "stoke",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_ember"
+            ],
+            "require": {
+              "counter_below": {
+                "id": "heat",
+                "max": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_flareon",
+          "sfx": ""
+        },
+        {
+          "id": "heat_vent",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 30
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "heat_haze",
+              "radius": 80,
+              "duration": 2.5,
+              "at": "self",
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 3,
+              "type": "fire"
+            }
+          ],
+          "decision": "heat_vent",
+          "vfx": "identity_flareon",
+          "sfx": "identity_flareon"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_flareon": {
+      "type": "fire",
+      "note": "火伊布个性：火囊蓄热（向身体聚拢的火光）；引火爆发是火焰标记 + 橙色星爆；贴身时脚下一圈热浪",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 34,
+          "life": 0.5,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 30,
+          "color": "#ff8a3d",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 14,
+          "life": 0.6
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 34,
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 30,
+            "color": "#ff8a3d",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_flareon": {
+      "path": "res://assets/audio/identity/flareon.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

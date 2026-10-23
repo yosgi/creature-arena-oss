@@ -1,34 +1,365 @@
 {
   "family_id": "eevee",
   "role": "all_rounder",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "eevee": {
       "stage": 1,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "adaptive_feint",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.66,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.2
+      },
+      "vfx": "identity_eevee",
+      "sfx": "identity_eevee",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     },
     "vaporeon": {
       "stage": 2,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "skirmisher",
+      "identity_key": "liquid_body",
+      "preferred_range": 150,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.92
+      },
+      "ai_profile": {
+        "aggression": 0.55,
+        "strafe_bias": 0.5,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 1.8
+      },
+      "vfx": "identity_vaporeon",
+      "sfx": "identity_eevee",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "adaptive_feint": {
+      "counters": {
+        "adapt": {
+          "max": 1,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "flinch_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_bite"
+            ],
+            "require": {
+              "counter": {
+                "id": "adapt",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "adapt"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "dark",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.3,
+              "to": "target"
+            }
+          ],
+          "decision": "flinch_bite",
+          "vfx": "identity_eevee",
+          "sfx": "identity_eevee"
+        },
+        {
+          "id": "quick_feint",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_quick_attack"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 50,
+              "duration": 0.2
+            },
+            {
+              "do": "counter_set",
+              "id": "adapt",
+              "n": 1
+            }
+          ],
+          "decision": "quick_feint",
+          "vfx": "identity_eevee",
+          "sfx": ""
+        }
+      ]
+    },
+    "liquid_body": {
+      "counters": {
+        "soak": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "acid_armor",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.45
+            }
+          },
+          "icd": 14.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "dissolve",
+              "duration": 1.0,
+              "untargetable": true,
+              "no_attack": true
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.05
+            }
+          ],
+          "decision": "acid_armor",
+          "vfx": "identity_vaporeon",
+          "sfx": "identity_eevee"
+        },
+        {
+          "id": "soak",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_water_pulse"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "soak",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_vaporeon",
+          "sfx": ""
+        },
+        {
+          "id": "tidal_burst",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_water_pulse"
+            ],
+            "require": {
+              "counter": {
+                "id": "soak",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "soak"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "water",
+              "to": "area",
+              "radius": 70
+            },
+            {
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "tidal_burst",
+          "vfx": "identity_vaporeon",
+          "sfx": "identity_eevee"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_eevee": {
+      "type": "normal",
+      "note": "伊布个性：电光一闪后侧步的速度线；咬住时獠牙标记 + 星星（畏缩）",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 22,
+          "life": 0.25,
+          "color": "#c9a36b",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fang",
+          "size": 14,
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 14,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 22,
+            "life": 0.25,
+            "color": "#c9a36b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "fang",
+            "size": 14,
+            "life": 0.5,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_vaporeon": {
+      "type": "water",
+      "note": "水伊布个性：溶化成水（水滴碎片 + 半透明残影）；三层浸湿后炸开一圈水环",
+      "cast": [
+        {
+          "p": "debris",
+          "at": "caster",
+          "n": 6,
+          "style": "drops",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.4
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 16,
+          "r1": 70,
+          "w": 4,
+          "squash": 0.45,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "bubbles"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "debris",
+            "at": "caster",
+            "n": 6,
+            "style": "drops",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 16,
+            "r1": 70,
+            "w": 4,
+            "squash": 0.45,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_eevee": {
+      "path": "res://assets/audio/identity/eevee.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

@@ -1,22 +1,221 @@
 {
   "family_id": "lapras",
   "role": "defender",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "lapras": {
       "stage": 1,
       "role_source": "project",
-      "stance": "guardian",
-      "preferred_range": 95,
+      "stance": "bulwark",
+      "identity_key": "ferry_shell",
+      "preferred_range": 110,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.85,
+        "chase_seconds": 1.4
+      },
+      "vfx": "identity_lapras",
+      "sfx": "identity_lapras",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "ferry_shell": {
+      "rules": [
+        {
+          "id": "shell_armor",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.55
+            }
+          },
+          "icd": 14.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 3.0,
+              "reduction": 0.4
+            },
+            {
+              "do": "zone",
+              "id": "ice_sheet",
+              "radius": 100,
+              "duration": 3.0,
+              "at": "self",
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "shell_armor",
+          "vfx": "identity_lapras",
+          "sfx": "identity_lapras"
+        },
+        {
+          "id": "ferry_guard",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.45
+            }
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "lowest_ally",
+              "duration": 3.0,
+              "reduction": 0.3
+            },
+            {
+              "do": "redirect",
+              "fraction": 0.3,
+              "duration": 3.0,
+              "radius": 140
+            }
+          ],
+          "decision": "ferry_guard",
+          "vfx": "identity_lapras",
+          "sfx": "identity_lapras"
+        },
+        {
+          "id": "ice_lance",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_water_pulse"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 1.5,
+          "icd_scope": "target",
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "ice",
+              "to": "target"
+            }
+          ],
+          "decision": "ice_lance",
+          "vfx": "identity_lapras",
+          "sfx": "identity_lapras"
+        },
+        {
+          "id": "wave_push",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_water_pulse"
+            ],
+            "require": {
+              "distance_max": 70
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "wave_push",
+          "vfx": "identity_lapras",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_lapras": {
+      "type": "ice",
+      "note": "拉普拉斯个性：甲壳护罩（淡蓝 dome）+ 脚下冰面圈；冰枪是一束冰晶碎片",
+      "cast": [
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 34,
+          "life": 0.6,
+          "color": "#9fd8ff",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 20,
+          "r1": 100,
+          "w": 4,
+          "squash": 0.45,
+          "life": 0.8
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "shards",
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 16,
+          "life": 0.12
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "dome",
+            "at": "caster",
+            "r": 34,
+            "life": 0.6,
+            "color": "#9fd8ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 6,
+            "style": "shards",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_lapras": {
+      "path": "res://assets/audio/identity/lapras.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
