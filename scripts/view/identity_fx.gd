@@ -557,6 +557,7 @@ func draw_zones(ci: CanvasItem, now: float) -> void:
 	if zones.is_empty():
 		return
 	var low := _low()
+	var crowded := low or zones.size() >= 3
 	var order: Array = zones.keys()
 	order.sort_custom(func(a, b) -> bool:
 		var ha := is_hostile((zones[a] as Dictionary)["data"])
@@ -578,23 +579,24 @@ func draw_zones(ci: CanvasItem, now: float) -> void:
 		var rr := r * (0.6 + 0.4 * grow)
 		var pulse := 0.5 + 0.5 * sin(now * (7.0 if hostile else 4.0) + float(str(id).hash() % 17))
 		# 柔和填充：外圈淡、内圈稍深
-		ci.draw_circle(center, rr, Color(col, (0.17 if hostile else 0.1) * a))
-		ci.draw_circle(center, rr * 0.62, Color(col, (0.09 if hostile else 0.05) * a))
+		ci.draw_circle(center, rr, Color(col, (0.17 if hostile else 0.1) * a * (0.75 if crowded else 1.0)))
+		if not crowded:
+			ci.draw_circle(center, rr * 0.62, Color(col, (0.09 if hostile else 0.05) * a))
 		# 脉动描边
 		var rim_w := 3.6 if hostile else 2.2
-		ci.draw_arc(center, rr, 0.0, TAU, 56, Color(col.lightened(0.15), (0.6 + 0.35 * pulse) * a), rim_w + pulse * (1.2 if hostile else 0.6), true)
+		ci.draw_arc(center, rr, 0.0, TAU, 24 if crowded else 48, Color(col.lightened(0.15), (0.6 + 0.35 * pulse) * a), rim_w + pulse * (1.2 if hostile else 0.6), true)
 		if hostile:
 			# 危险区：外侧旋转警示虚线环
-			var segs := 14
+			var segs := 8 if crowded else 12
 			var spin := fmod(now * 1.6, TAU)
 			for k in segs:
 				var a0 := spin + TAU * float(k) / float(segs)
-				ci.draw_arc(center, rr + 5.0, a0, a0 + TAU / float(segs) * 0.5, 4, Color(HAZARD_EDGE, 0.85 * a), 2.2, true)
+				ci.draw_arc(center, rr + 5.0, a0, a0 + TAU / float(segs) * 0.5, 3, Color(HAZARD_EDGE, 0.85 * a), 2.2, true)
 		# 剩余时间：内圈进度弧（从正上方顺时针减少）
 		var frac := clampf(float(e["time_left"]) / maxf(0.1, float(e["duration"])), 0.0, 1.0)
 		if frac > 0.0:
-			ci.draw_arc(center, maxf(4.0, rr - 5.0), -PI * 0.5, -PI * 0.5 + TAU * frac, 40, Color(1, 1, 1, 0.45 * a), 1.6, false)
-		var decor := not low
+			ci.draw_arc(center, maxf(4.0, rr - 5.0), -PI * 0.5, -PI * 0.5 + TAU * frac, 18 if crowded else 32, Color(1, 1, 1, 0.45 * a), 1.6, false)
+		var decor := not crowded
 		if decor:
 			# 装饰光点：缓慢环绕上浮（低特效模式省略，危险区本体不省略）
 			for k in 4:

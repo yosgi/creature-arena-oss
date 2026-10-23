@@ -31,6 +31,8 @@ const WALK_ANIM_RATE := 0.84
 const IDLE_ANIM_RATE := 0.9
 const REMOTE_RATE := 14.0        # 远程插值指数逼近速率（1/秒）：每帧 position += (目标 - position) × (1 - e^(-rate·dt))
 const REMOTE_SNAP_DIST := 96.0   # 超过该距离直接跳到目标（换人出生点等瞬移）
+const REMOTE_TURN_MARGIN := 0.14  # 八方向边界额外约 8°，抑制快照在边界两侧来回切换
+const REMOTE_TURN_HOLD := 0.09    # 非攻击转身后短暂保持；大幅转向仍立即响应
 const EVO_FLASH_TIME := 0.6
 const EVO_AURA_TIME := 2.2
 const STAGE_SCALE_STEP := 0.06   # 快照没有 visual_scale 时：每进化一阶体型放大（缺进化形态图时也能看出变化）
@@ -97,6 +99,7 @@ var flip := false                # 显示坐标是否旋转 180°
 var arena_size := Vector2(480, 576)
 var remote := false              # 远程模式：位置插值
 var target_position := Vector2.ZERO   # sim 位置换算到显示坐标后的目标
+var _remote_turn_hold := 0.0
 var shield_left := 0.0
 var signature_charge := 0.0
 # v3
@@ -228,7 +231,18 @@ func update(delta: float, u) -> void:
 		position = target_position
 	var f: Vector2 = _vec(u.facing)
 	if f.length_squared() > 0.0001:
-		dir = SpriteLibrary.dir_index(-f if flip else f)
+		var display_facing: Vector2 = -f if flip else f
+		if remote:
+			_remote_turn_hold = maxf(0.0, _remote_turn_hold - delta)
+			var desired := SpriteLibrary.dir_index(display_facing)
+			var turning_angle := absf(SpriteLibrary.dir_vector(dir).angle_to(display_facing))
+			var fast_turn := str(u.state) == "attacking" or str(u.state) == "channeling" or turning_angle >= PI * 0.5
+			if fast_turn or (desired != dir and _remote_turn_hold <= 0.0 and turning_angle >= PI * 0.125 + REMOTE_TURN_MARGIN):
+				dir = desired
+				_remote_turn_hold = 0.0 if fast_turn else REMOTE_TURN_HOLD
+		else:
+			dir = SpriteLibrary.dir_index(display_facing)
+			_remote_turn_hold = 0.0
 	var sl = u.get("shield_time_left")
 	shield_left = float(sl) if sl != null else 0.0
 	var sc = u.get("signature_charge")

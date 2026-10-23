@@ -5,7 +5,7 @@ extends Node2D
 # afterimage / slash / cracks / lattice 电网 / flash / spiral / starburst / stars / barrier 守住屏障 / crit 暴击冲击），支持 delay；
 # v2 增加绝招结算（圆形落雷 / 直线光束，使用 moves.*.vfx 序列帧放大）、取消碎裂、序列帧单次播放；
 # v3 增加木桶碎片（DEBRIS）、进化光柱（PILLARS）、突进残影（STREAK）、治疗十字（PLUS）、护盾罩（DOME）、齐射扇形（FAN）。
-# 粒子源图是 512×512 静态图，首次使用时缩到 128×128 并缓存，避免无 mipmap 的大比例缩小闪烁。
+# 粒子源图在 Godot 导入阶段限制到 128×128；非标准素材仍在首次读取时缩小。
 # pixel = true 的实例用最近邻过滤（像素序列帧放大不糊），arena_view 用它承载绝招与护盾特效。
 # 特效条目存在数组中逐帧推进，结束后原地交换删除；无特效时不重绘。
 
@@ -71,6 +71,11 @@ func get_frames(path: String) -> Dictionary:
 func clear() -> void:
 	_effects.clear()
 	queue_redraw()
+
+
+func clear_cache() -> void:
+	_tex_cache.clear()
+	_frames_cache.clear()
 
 
 func effect_count() -> int:

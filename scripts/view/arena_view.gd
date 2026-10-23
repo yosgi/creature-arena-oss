@@ -147,6 +147,9 @@ var _flip := false
 var _cfg: Dictionary = {}
 var _moves: Dictionary = {}
 var _creatures: Dictionary = {}
+var _effect_prewarm_queue: Array[String] = []
+var _effect_prewarm_seen: Dictionary = {}
+var _sprite_prewarm_queue: Array = []
 var _auto_window := 4.0            # cards.signature.manual_priority_window
 var _partner_duration := 8.0
 var _barrel_radius := 16.0
@@ -289,8 +292,11 @@ func setup(p_sim, p_sprites) -> void:
 	_ground.clear()
 	_fx.arena_rect = Rect2(Vector2.ZERO, arena_size)
 	_fx.clear()
+	_fx.clear_cache()
 	_pfx.arena_rect = Rect2(Vector2.ZERO, arena_size)
 	_pfx.clear()
+	_pfx.clear_cache()
+	_queue_match_effects()
 	_views.clear()
 	_ghosts.clear()
 	_texts.clear()
@@ -306,6 +312,10 @@ func setup(p_sim, p_sprites) -> void:
 	_time = 0.0
 	_sprite_trim_at = 0.0
 	_sync_units(0.0)
+	_sprite_prewarm_queue.clear()
+	for v in _views.values():
+		if v.visible:
+			_queue_sprite_prewarm(v)
 	_apply_layout()
 
 
@@ -1001,6 +1011,67 @@ func _move(move_id: String) -> Dictionary:
 	return b if b is Dictionary else {}
 
 
+func _queue_match_effects() -> void:
+	_effect_prewarm_queue.clear()
+	_effect_prewarm_seen.clear()
+	var units = sim.get("units") if sim != null else null
+	if not (units is Dictionary):
+		return
+	var ordered_ids: Array = []
+	var active = sim.get("active")
+	if active is Dictionary:
+		for uid in active.values():
+			if not ordered_ids.has(uid):
+				ordered_ids.append(uid)
+	for uid in units:
+		if not ordered_ids.has(uid):
+			ordered_ids.append(uid)
+	for uid in ordered_ids:
+		var u = units.get(uid)
+		if u == null:
+			continue
+		var creature: Dictionary = _creatures.get(str(u.creature_id), {})
+		var move_ids: Array = []
+		move_ids.append_array(creature.get("moves", []))
+		move_ids.append(creature.get("signature", ""))
+		move_ids.append(creature.get("partner_skill", ""))
+		for stage in (creature.get("evolution", {}) as Dictionary).get("stages", []):
+			if not stage is Dictionary:
+				continue
+			move_ids.append_array((stage.get("move_overrides", {}) as Dictionary).values())
+			move_ids.append(stage.get("signature", ""))
+			move_ids.append(stage.get("partner_skill", ""))
+		for move_id in move_ids:
+			var path := str(_move(str(move_id)).get("vfx", ""))
+			if path != "" and not _effect_prewarm_seen.has(path):
+				_effect_prewarm_seen[path] = true
+				_effect_prewarm_queue.append(path)
+	if ResourceLoader.exists(SHIELD_VFX) and not _effect_prewarm_seen.has(SHIELD_VFX):
+		_effect_prewarm_seen[SHIELD_VFX] = true
+		_effect_prewarm_queue.append(SHIELD_VFX)
+
+
+func _prewarm_effects() -> void:
+	# 每帧最多准备两张，避免加载纹理本身成为开场长帧。
+	for i in mini(2, _effect_prewarm_queue.size()):
+		var path: String = _effect_prewarm_queue.pop_front()
+		if path.begins_with("res://assets/effects/particles/"):
+			_fx.get_particle_texture(path)
+		else:
+			_fx.get_frames(path)
+			_pfx.get_frames(path)
+	if not _sprite_prewarm_queue.is_empty():
+		var next: Dictionary = _sprite_prewarm_queue.pop_front()
+		next["sprites"].get_anim(str(next["anim"]))
+
+
+func _queue_sprite_prewarm(v) -> void:
+	if v.sprites == null:
+		return
+	_sprite_prewarm_queue.append({"sprites": v.sprites, "anim": "attack"})
+	_sprite_prewarm_queue.append({"sprites": v.sprites, "anim": "walk"})
+
+
 func _move_color(move_id: String) -> Color:
 	var m := _move(move_id)
 	return TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
@@ -1096,6 +1167,8 @@ func _queue_all() -> void:
 func _process(delta: float) -> void:
 	if sim == null:
 		return
+	if not _effect_prewarm_queue.is_empty() or not _sprite_prewarm_queue.is_empty():
+		_prewarm_effects()
 	_time += delta
 	_sync_units(delta)
 	_ground.track(_views, _sim_terrain(), delta, is_low_effects())
@@ -1157,8 +1230,11 @@ func _sync_units(delta: float) -> void:
 			v = _ensure_view(str(uid))
 			if v == null:
 				continue
+		var was_visible: bool = v.visible
 		v.update(delta, u)
 		v.visible = on_field or (v.faint_time >= 0.0 and v.alive_view)
+		if on_field and not was_visible:
+			_queue_sprite_prewarm(v)
 
 
 # sim.telegraphs 是权威；本地副本让倒计时在快照之间连续，并在结算事件时还能拿到区域形状
