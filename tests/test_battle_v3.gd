@@ -344,9 +344,13 @@ func _stage_entry(cid: String, stage: int) -> Dictionary:
 
 # ---------------------------------------------------------------- 进化
 
+func _stage_hp_without_identity(cid: String, stage: int) -> float:
+	var e := _stage_entry(cid, stage)
+	var sm: Dictionary = e.get("identity_stat_mult", {}) if e.get("identity_stat_mult", {}) is Dictionary else {}
+	return float(e["hp_mult"]) / float(sm.get("hp", 1.0))
+
+
 func _test_evolution_config() -> void:
-	var two_final := 0.0
-	var three_final := 0.0
 	for cid in _base["creatures"]:
 		var c: Dictionary = _base["creatures"][cid]
 		var evo: Dictionary = c["evolution"]
@@ -358,12 +362,13 @@ func _test_evolution_config() -> void:
 		var sm1: Dictionary = s1.get("identity_stat_mult", {}) if s1.get("identity_stat_mult", {}) is Dictionary else {}
 		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), 1.0) and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), 1.0), "%s stage 1 is base form" % cid)
 		var final := _stage_entry(cid, max_stage)
-		if max_stage == 1:
-			pass # 首批图鉴范围内无后续形态的宝可梦，无需进化牌。
-		elif max_stage == 2:
-			two_final = maxf(two_final, float(final["hp_mult"]))
-		else:
-			three_final = float(final["hp_mult"]) if three_final == 0.0 else minf(three_final, float(final["hp_mult"]))
+		# 同一条进化线内逐阶段 HP 变高；不同线之间不比较（数值按原作种族值换算，各线成长幅度本就不同）。
+		# 去掉个性层 stat_mult 再比：个性层可以有意压低某个形态的 HP。
+		for st in range(2, max_stage + 1):
+			var prev_hp := _stage_hp_without_identity(cid, st - 1)
+			var cur_hp := _stage_hp_without_identity(cid, st)
+			_check(cur_hp > prev_hp, "%s stage %d hp_mult %.2f > stage %d %.2f" % [cid, st, cur_hp, st - 1, prev_hp])
+		if max_stage == 3:
 			var s2 := _stage_entry(cid, 2)
 			_check(not (s2["move_overrides"] as Dictionary).is_empty() or s2.has("partner_skill"), "%s stage 2 changes a skill" % cid)
 			_check(float(s2["hp_mult"]) < float(final["hp_mult"]) and float(s2["attack_mult"]) < float(final["attack_mult"]), "%s stage 3 is stronger than stage 2" % cid)
@@ -376,7 +381,6 @@ func _test_evolution_config() -> void:
 				_check(not (_base["moves"] as Dictionary).get(String(ov[k]), {}).is_empty(), "%s override %s -> %s defined" % [cid, k, ov[k]])
 		_check(not (_base["moves"] as Dictionary).get(String(c["partner_skill"]), {}).is_empty(), "%s partner skill defined" % cid)
 		_check((_base["move_styles"] as Dictionary).has(String(c["role"])), "%s role defined" % cid)
-	_check(three_final > two_final, "three-stage final (%.2f) beats two-stage final (%.2f)" % [three_final, two_final])
 
 
 func _test_two_stage() -> void:

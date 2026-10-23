@@ -92,7 +92,7 @@
       "vfx": "identity_beedrill",
       "sfx": "identity_weedle",
       "stat_mult": {
-        "hp": 1.25,
+        "hp": 1.39,
         "attack": 1.25
       },
       "audit": {
