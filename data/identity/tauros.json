@@ -1,22 +1,194 @@
 {
   "family_id": "tauros",
   "role": "speedster",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "tauros": {
       "stage": 1,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "charger",
+      "identity_key": "anger_point",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.92
+      },
+      "ai_profile": {
+        "aggression": 0.8,
+        "flank_bias": 0.55,
+        "retreat_hp_ratio": 0.3,
+        "commit_seconds": 3.0,
+        "chase_seconds": 1.8
+      },
+      "vfx": "identity_tauros",
+      "sfx": "identity_tauros",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "anger_point": {
+      "counters": {
+        "rage": {
+          "max": 4,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false,
+          "decay_step": true
+        }
+      },
+      "rules": [
+        {
+          "id": "intimidate",
+          "trigger": {
+            "on": "enter"
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 5.0,
+              "to": "area_enemy",
+              "radius": 200
+            }
+          ],
+          "decision": "intimidate",
+          "vfx": "identity_tauros",
+          "sfx": "identity_tauros"
+        },
+        {
+          "id": "rage_build",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "rage",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_tauros",
+          "sfx": ""
+        },
+        {
+          "id": "bull_rush",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_horn_attack"
+            ],
+            "require": {
+              "counter": {
+                "id": "rage",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "rage",
+              "per_stack_power": 3,
+              "type": "normal"
+            },
+            {
+              "do": "knockback",
+              "distance": 90,
+              "duration": 0.25
+            }
+          ],
+          "decision": "bull_rush",
+          "vfx": "identity_tauros",
+          "sfx": "identity_tauros"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_tauros": {
+      "type": "normal",
+      "note": "肯泰罗个性：怒气层数（向下的蹄印裂纹）；角撞时冲撞速度线 + 尘土 + 红色星爆",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 30,
+          "life": 0.3,
+          "color": "#c9a36b",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 30,
+          "color": "#d9534f",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "dirt"
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "chevrons",
+          "size": 14,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 30,
+            "life": 0.3,
+            "color": "#c9a36b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 30,
+            "color": "#d9534f",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_tauros": {
+      "path": "res://assets/audio/identity/tauros.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

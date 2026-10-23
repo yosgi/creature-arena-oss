@@ -1,22 +1,233 @@
 {
   "family_id": "scyther",
   "role": "speedster",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "scyther": {
       "stage": 1,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "flanker",
+      "identity_key": "blade_dance",
+      "preferred_range": 45,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "flank_bias": 0.85,
+        "commit_seconds": 3.0
+      },
+      "vfx": "identity_scyther",
+      "sfx": "identity_scyther",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "blade_dance": {
+      "counters": {
+        "edge": {
+          "max": 3,
+          "decay_seconds": 2.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false,
+          "decay_step": true
+        }
+      },
+      "rules": [
+        {
+          "id": "x_cross",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "edge",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "edge",
+              "per_stack_power": 6
+            },
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 60
+            }
+          ],
+          "decision": "x_cross",
+          "vfx": "identity_scyther",
+          "sfx": "identity_scyther"
+        },
+        {
+          "id": "cutter",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "edge",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_scyther",
+          "sfx": ""
+        },
+        {
+          "id": "double_team",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 120,
+            "min_power": 14
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 80,
+              "duration": 0.2
+            },
+            {
+              "do": "counter_add",
+              "id": "edge",
+              "n": 1
+            }
+          ],
+          "decision": "double_team",
+          "vfx": "identity_scyther_dodge",
+          "sfx": "identity_scyther"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_scyther": {
+      "type": "bug",
+      "note": "飞天螳螂个性：连斩积累刃气，第三刀交叉斩并瞬移到背后（X 形斩痕 + 残影）",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 50,
+          "w": 6,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "sword",
+          "size": 12,
+          "life": 0.4
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 50,
+            "w": 6,
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_scyther_dodge": {
+      "type": "bug",
+      "note": "影分身：读到大招式前摇就侧闪（残影 + 速度线）",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 4,
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 30,
+          "life": 0.25,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 4,
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 30,
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_scyther": {
+      "path": "res://assets/audio/identity/scyther.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
