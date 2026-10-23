@@ -1,22 +1,201 @@
 {
   "family_id": "porygon",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "porygon": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "artillery",
+      "identity_key": "cyber_code",
+      "preferred_range": 175,
+      "action_interval_multiplier": 0.92,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.2,
+        "attack": 1.1,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.4,
+        "kite_bias": 0.8,
+        "retreat_hp_ratio": 0.32
+      },
+      "vfx": "identity_porygon",
+      "sfx": "identity_porygon",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "cyber_code": {
+      "counters": {
+        "code": {
+          "max": 3,
+          "decay_seconds": 6.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "compile",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_psybeam"
+            ],
+            "require": {
+              "counter_below": {
+                "id": "code",
+                "max": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "code",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_porygon",
+          "sfx": ""
+        },
+        {
+          "id": "download",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_psybeam"
+            ],
+            "require": {
+              "counter": {
+                "id": "code",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "code",
+              "per_stack_power": 4
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "download",
+          "vfx": "identity_porygon",
+          "sfx": "identity_porygon"
+        },
+        {
+          "id": "cyber_warp",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 40
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "away",
+              "distance": 140
+            }
+          ],
+          "decision": "cyber_warp",
+          "vfx": "identity_porygon",
+          "sfx": "identity_porygon"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_porygon": {
+      "type": "normal",
+      "note": "多边菌个性：数据晶格（蓝粉方格）+ 代码标记；网络瞬移时起点终点各一圈残影",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster",
+          "r": 22,
+          "life": 0.45,
+          "color": "#7fd3ff",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.3
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "mark",
+          "size": 14,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 18,
+          "life": 0.4,
+          "color": "#ff7fb8"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster",
+            "r": 22,
+            "life": 0.45,
+            "color": "#7fd3ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "mark",
+            "size": 14,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_porygon": {
+      "path": "res://assets/audio/identity/porygon.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

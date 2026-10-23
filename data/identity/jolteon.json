@@ -1,22 +1,180 @@
 {
   "family_id": "jolteon",
   "role": "speedster",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "jolteon": {
       "stage": 1,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "flanker",
+      "identity_key": "pin_volt",
+      "preferred_range": 60,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 1.08
+      },
+      "ai_profile": {
+        "aggression": 0.72,
+        "flank_bias": 0.8,
+        "retreat_hp_ratio": 0.35,
+        "commit_seconds": 3.0
+      },
+      "vfx": "identity_jolteon",
+      "sfx": "identity_jolteon",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "pin_volt": {
+      "counters": {
+        "static": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "needle_dash",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_quick_attack"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "static",
+              "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "needle_dash",
+          "vfx": "identity_jolteon",
+          "sfx": ""
+        },
+        {
+          "id": "discharge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_thunderbolt"
+            ],
+            "require": {
+              "counter": {
+                "id": "static",
+                "min": 2
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "static",
+              "per_stack_power": 6,
+              "type": "electric"
+            },
+            {
+              "do": "apply_status",
+              "status": "paralysis",
+              "duration": 1.5,
+              "to": "target"
+            }
+          ],
+          "decision": "discharge",
+          "vfx": "identity_jolteon",
+          "sfx": "identity_jolteon"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_jolteon": {
+      "type": "electric",
+      "note": "雷伊布个性：针毛竖起（黄色扇形针）后撤；放电是一道分叉闪电 + 火花",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "spread": 140,
+          "len": 30,
+          "color": "#ffe14d",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "bolt",
+          "from": "caster",
+          "at": "target",
+          "w": 4,
+          "branches": 3,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 7,
+          "reach": 26,
+          "color": "#ffe14d"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "spread": 140,
+            "len": 30,
+            "color": "#ffe14d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "bolt",
+            "from": "caster",
+            "at": "target",
+            "w": 4,
+            "branches": 3,
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_jolteon": {
+      "path": "res://assets/audio/identity/jolteon.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
