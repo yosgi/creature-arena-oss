@@ -98,13 +98,13 @@
             {
               "do": "apply_status",
               "status": "attack_down_1",
-              "duration": 4.0,
+              "duration": 2.0,
               "to": "target"
             },
             {
               "do": "heal",
               "to": "self",
-              "pct": 0.03
+              "pct": 0.015
             }
           ],
           "decision": "mind_sap",
@@ -124,12 +124,12 @@
             {
               "do": "heal",
               "to": "self",
-              "pct": 0.05
+              "pct": 0.025
             },
             {
               "do": "apply_status",
               "status": "attack_down_1",
-              "duration": 4.0,
+              "duration": 2.0,
               "to": "target"
             }
           ],
@@ -183,13 +183,13 @@
             {
               "do": "apply_status",
               "status": "attack_down_1",
-              "duration": 4.0,
+              "duration": 2.0,
               "to": "target"
             },
             {
               "do": "heal",
               "to": "self",
-              "pct": 0.04
+              "pct": 0.02
             }
           ],
           "decision": "mind_sap",
@@ -220,7 +220,7 @@
             {
               "do": "heal",
               "to": "self",
-              "pct": 0.04
+              "pct": 0.02
             }
           ],
           "decision": "deep_trance",

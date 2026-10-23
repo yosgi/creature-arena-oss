@@ -1084,13 +1084,14 @@
     "speed_up_2": {
       "stat": "speed",
       "stage_delta": 2,
+      "action_interval_mult": 0.8,
       "duration": 8.0,
       "max_stacks": 3,
       "refresh": "add_stack"
     },
     "crit_up_2": {
       "stat": "crit_stage",
-      "stage_delta": 2,
+      "stage_delta": 3,
       "duration": 10.0,
       "max_stacks": 1,
       "refresh": "refresh_duration"

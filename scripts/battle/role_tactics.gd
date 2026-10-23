@@ -149,6 +149,11 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var tick: int = sim.tick
 	var away: Vector2 = u.position - e.position
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
+	# 没有伤害弹道（只有近战）的输出手不撤步：撤步时 hold_fire，近战永远贴不上去，只会一直后退
+	var reach := _shot_range(sim, u)
+	if reach <= 0.0:
+		_set_mode(sim, u, "", "")
+		return {}
 	# 撤步进行中
 	if String(m["mode"]) == "kite_step" and tick < int(m["until"]):
 		return {"mode": "kite_step", "goal": Vector2(m["goal"]), "hold_fire": true}
@@ -169,10 +174,6 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 			_set_mode(sim, u, "kite_step", e.id)
 			return {"mode": "kite_step", "goal": goal, "hold_fire": true}
 	# 射线 / 射程
-	var reach := _shot_range(sim, u)
-	if reach <= 0.0:
-		_set_mode(sim, u, "", "")
-		return {}
 	var dist: float = u.position.distance_to(e.position)
 	var blocked: bool = IdentityRules.line_blocked(sim, u, u.position, e)
 	var in_lof := String(m["mode"]) == "line_of_fire"
@@ -273,7 +274,8 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		return {"mode": "flank_commit"}
 	var ang := deg_to_rad(30.0 + 60.0 * clampf(float(prof["flank_bias"]), 0.0, 1.0)) * float(m["sign"])
 	var goal := _pick_point(sim, u, ai, e.position, away.rotated(ang), threat)
-	return {"mode": "wait_window", "goal": goal, "hold_fire": u.move_style != "ranged"}
+	# 等窗口时不压火：对手主动贴近就顺手出招（只在刚切入后的 disengage 阶段压火）
+	return {"mode": "wait_window", "goal": goal}
 
 
 # ---------------------------------------------------------------- All-Rounder
