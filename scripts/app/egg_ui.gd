@@ -73,6 +73,7 @@ class EggIcon extends Control:
 	var dim := false
 	var wobble := 0.0          # 揭晓动画的摇晃角度（弧度）
 	var crack := 0.0           # 0..1 裂纹进度
+	var glow := 0.0            # 临近孵化时的柔和光晕
 
 	func _init(p_tier: String = "common", min_size: Vector2 = Vector2(96, 120)) -> void:
 		tier = p_tier
@@ -91,6 +92,13 @@ class EggIcon extends Control:
 		var center := sz * 0.5 + Vector2(0, sz.y * 0.04)
 		var rx: float = minf(sz.x * 0.42, sz.y * 0.34)
 		var ry: float = minf(sz.y * 0.44, rx * 1.3)
+		if glow > 0.0:
+			for ring in 3:
+				var radius := rx * (1.12 + float(ring) * 0.14)
+				draw_arc(center, radius, 0.0, TAU, 32, Color(c, glow * (0.2 - float(ring) * 0.05)), 4.0, true)
+			draw_circle(center, rx * 1.06, Color(c, glow * 0.1))
+		# 深色投影让蛋在深色面板上有落点。
+		draw_ellipse_shadow(center + Vector2(0, ry * 0.96), rx)
 		var pts := PackedVector2Array()
 		var n := 40
 		for i in n:
@@ -100,6 +108,11 @@ class EggIcon extends Control:
 			var p := Vector2(cos(a) * rx * k, sin(a) * ry)
 			pts.append(center + p.rotated(wobble))
 		draw_colored_polygon(pts, c)
+		var sheen := PackedVector2Array()
+		for i in 11:
+			var a := PI * (1.08 + float(i) * 0.085)
+			sheen.append(center + Vector2(cos(a) * rx * 0.65, sin(a) * ry * 0.72).rotated(wobble))
+		draw_polyline(sheen, Color(1, 1, 1, 0.28 if not dim else 0.1), 5.0, true)
 		var outline := pts.duplicate()
 		outline.append(pts[0])
 		draw_polyline(outline, Color(1, 1, 1, 0.9) if selected else c.darkened(0.35), 4.0 if selected else 2.0, true)
@@ -121,5 +134,19 @@ class EggIcon extends Control:
 					draw_line(Vector2(center.x - half, y), Vector2(center.x + half, y), band_col, 5.0, true)
 		if crack > 0.0:
 			var top := center + Vector2(0, -ry * 0.9)
-			var zig := PackedVector2Array([top, top + Vector2(-8, 14) * crack * 2.0, top + Vector2(6, 26) * crack * 2.0, top + Vector2(-4, 40) * crack * 2.0])
-			draw_polyline(zig, Color(0.1, 0.1, 0.1, 0.85), 3.0, true)
+			var zig := PackedVector2Array([top, top + Vector2(-7, 14), top + Vector2(5, 25), top + Vector2(-4, 39), top + Vector2(8, 52)])
+			var count := clampi(ceili(crack * 4.0) + 1, 2, zig.size())
+			var shown := PackedVector2Array()
+			for i in count:
+				shown.append(zig[i])
+			draw_polyline(shown, Color(0.08, 0.13, 0.14, 0.9), 3.0, true)
+			if crack > 0.55:
+				draw_line(zig[2], zig[2] + Vector2(19, -5) * crack, Color(0.08, 0.13, 0.14, 0.85), 2.0, true)
+				draw_line(zig[3], zig[3] + Vector2(-18, 6) * crack, Color(0.08, 0.13, 0.14, 0.85), 2.0, true)
+
+	func draw_ellipse_shadow(center: Vector2, rx: float) -> void:
+		var points := PackedVector2Array()
+		for i in 20:
+			var a := TAU * float(i) / 20.0
+			points.append(center + Vector2(cos(a) * rx * 0.85, sin(a) * rx * 0.18))
+		draw_colored_polygon(points, Color(0, 0, 0, 0.22))

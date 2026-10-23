@@ -42,6 +42,7 @@ var bag_title: Label
 var bag_hint: Label
 var bag_more: Label
 var bag_empty: Label
+var empty_illustration = null
 var next_button: Button
 var scroll: ScrollContainer
 var grid: GridContainer
@@ -153,6 +154,11 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(grid)
+	empty_illustration = EggUi.EggIcon.new("common", Vector2(150, 172))
+	empty_illustration.name = "EmptyEgg"
+	empty_illustration.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	empty_illustration.dim = true
+	col.add_child(empty_illustration)
 	bag_empty = UiStyle.make_label("", 24, UiStyle.MUTED)
 	col.add_child(bag_empty)
 	next_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 28, 80)
@@ -297,6 +303,7 @@ func _rebuild_bag() -> void:
 	bag_more.text = Loc.t("progress.egg.bag_more", {"count": int(bag["hidden"])})
 	bag_more.visible = int(bag["hidden"]) > 0
 	var empty: bool = visible_eggs.is_empty()
+	empty_illustration.visible = empty
 	bag_empty.visible = empty
 	bag_empty.text = Loc.t("progress.egg.bag_empty")
 	next_button.visible = empty and progress.can_play_pve()
@@ -310,6 +317,7 @@ func _make_cell(e: Dictionary) -> Control:
 	var panel := UiStyle.make_panel()
 	panel.name = "Egg_%d" % int(e.get("seq", cells.size()))
 	panel.custom_minimum_size = CELL_SIZE
+	_style_cell(panel, tier, eid == selected)
 	var v := UiStyle.make_vbox(2)
 	panel.add_child(v)
 	var icon = EggUi.EggIcon.new(tier, Vector2(90, 100))
@@ -323,7 +331,7 @@ func _make_cell(e: Dictionary) -> Control:
 	var dl := UiStyle.make_label(Loc.t("progress.egg.ready"), 20, UiStyle.MUTED)
 	v.add_child(dl)
 	touch.add_item(panel, select_egg.bind(eid))
-	cells[eid] = {"panel": panel, "icon": icon, "tier": tl, "stars": sl, "time": dl}
+	cells[eid] = {"panel": panel, "icon": icon, "tier": tl, "tier_id": tier, "stars": sl, "time": dl}
 	return panel
 
 
@@ -338,11 +346,24 @@ func select_egg(egg_id: String) -> void:
 	ui_sound.emit("ui_click")
 	selected = egg_id if selected != egg_id else ""
 	for eid in cells:
-		var icon = (cells[eid] as Dictionary)["icon"]
+		var cell: Dictionary = cells[eid]
+		var icon = cell["icon"]
 		icon.selected = str(eid) == selected
 		icon.queue_redraw()
+		_style_cell(cell["panel"], str(cell["tier_id"]), str(eid) == selected)
 	status_label.text = ""
 	_refresh_place_button()
+
+
+func _style_cell(panel: PanelContainer, tier: String, is_selected: bool) -> void:
+	var color: Color = EggUi.tier_color(tier)
+	var style := UiStyle._box(UiStyle.PANEL.lightened(0.08) if is_selected else UiStyle.PANEL,
+		color if is_selected else Color(color, 0.56), Color.TRANSPARENT, 4 if is_selected else 2)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", style)
 
 
 func place_selected() -> void:

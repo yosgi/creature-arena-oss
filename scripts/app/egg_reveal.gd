@@ -17,6 +17,25 @@ signal ui_sound(ui_id: String)
 const ANIM_SECONDS := 2.4
 const PANEL_WIDTH := 640.0
 
+class CeremonyStage extends Control:
+	var progress := 0.0
+	var opened := false
+	var tint := Color.WHITE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var strength := (0.22 + 0.78 * progress) if not opened else 1.0
+		for i in 8:
+			var a := TAU * float(i) / 8.0 + progress * 0.4
+			var inner := c + Vector2.from_angle(a) * (72.0 + 15.0 * progress)
+			var outer := c + Vector2.from_angle(a) * (115.0 + 40.0 * progress)
+			draw_line(inner, outer, Color(tint, strength * (0.12 if not opened else 0.32)), 3.0, true)
+		for i in 12:
+			var a := TAU * float(i) / 12.0 + 0.27
+			var p := c + Vector2.from_angle(a) * (98.0 + 24.0 * sin(progress * 5.0 + float(i)))
+			draw_circle(p, 2.0 + float(i % 3), Color(tint, strength * 0.45))
+		draw_arc(c, 102.0, 0, TAU, 48, Color(tint, strength * 0.25), 2.0, true)
+
 var progress = null
 var icons = null
 var tier := "common"
@@ -24,6 +43,7 @@ var result: Dictionary = {}
 var elapsed := 0.0
 var revealed := false
 var egg_icon = null
+var ceremony_stage: CeremonyStage
 var wobble_label: Label
 var skip_button: Button
 var result_box: VBoxContainer
@@ -59,9 +79,17 @@ func _ready() -> void:
 	panel.add_child(col)
 	title_label = UiStyle.make_label(Loc.t("progress.egg.reveal.title"), 40, UiStyle.GOLD)
 	col.add_child(title_label)
+	ceremony_stage = CeremonyStage.new()
+	ceremony_stage.name = "CeremonyStage"
+	ceremony_stage.custom_minimum_size = Vector2(300, 280)
+	ceremony_stage.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ceremony_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ceremony_stage.tint = EggUi.tier_color(tier)
+	col.add_child(ceremony_stage)
 	egg_icon = EggUi.EggIcon.new(tier, Vector2(200, 250))
-	egg_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(egg_icon)
+	egg_icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	egg_icon.position = Vector2(50, 15)
+	ceremony_stage.add_child(egg_icon)
 	wobble_label = UiStyle.make_label(Loc.t("progress.egg.reveal.wobble"), 26, UiStyle.MUTED)
 	col.add_child(wobble_label)
 	skip_button = UiStyle.make_button(Loc.t("progress.egg.reveal.skip"), UiStyle.DIM, 28, 80)
@@ -84,9 +112,13 @@ func advance(delta: float) -> void:
 		return
 	elapsed += delta
 	var t: float = clampf(elapsed / ANIM_SECONDS, 0.0, 1.0)
-	egg_icon.wobble = sin(elapsed * 14.0) * 0.18 * t
-	egg_icon.crack = clampf((t - 0.45) / 0.55, 0.0, 1.0)
+	var intensity := 0.08 + 0.16 * t
+	egg_icon.wobble = sin(elapsed * (11.0 + 9.0 * t)) * intensity * sin(PI * t)
+	egg_icon.crack = clampf((t - 0.32) / 0.62, 0.0, 1.0)
+	egg_icon.glow = t * t
 	egg_icon.queue_redraw()
+	ceremony_stage.progress = t
+	ceremony_stage.queue_redraw()
 	if elapsed >= ANIM_SECONDS:
 		_reveal()
 
@@ -100,7 +132,7 @@ func skip() -> void:
 
 func _reveal() -> void:
 	revealed = true
-	egg_icon.visible = false
+	ceremony_stage.visible = false
 	wobble_label.visible = false
 	skip_button.visible = false
 	result_box.visible = true

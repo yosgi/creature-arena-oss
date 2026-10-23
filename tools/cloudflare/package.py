@@ -102,6 +102,16 @@ html = html.replace("<head>", '''<head>
   height: min(100vh, calc(100vw * 16 / 9)) !important;
   transform: translate(-50%, -50%);
 }
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  body {
+    background: radial-gradient(circle at 50% 45%, #25443e 0%, #102225 52%, #071518 100%) !important;
+  }
+  #canvas {
+    border-left: 2px solid #89764b !important;
+    border-right: 2px solid #89764b !important;
+    box-shadow: 0 0 48px #061013, 0 0 0 1px #0c1b1f !important;
+  }
+}
 </style>''', 1)
 needle = '<script src="index.js"></script>'
 if needle not in html:

@@ -28,7 +28,7 @@ signal settings_requested()
 signal match_started()
 signal match_result(result: String, fresh: bool)
 
-const BACKGROUND := Color("17232f")
+const BACKGROUND := Color("102225")
 const SFX_STALE_SECONDS := 0.75
 
 # 测试钩子：替换画面 / HUD 的构造（无效时使用真实 ArenaView / BattleHud）
