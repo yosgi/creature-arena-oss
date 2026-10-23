@@ -34,6 +34,7 @@ func _initialize() -> void:
 	var mode := "both"
 	var only := ""
 	var only_diff := ""
+	var generated := false
 	for a in OS.get_cmdline_user_args():
 		var s := String(a)
 		if s.begins_with("--seeds="):
@@ -46,6 +47,8 @@ func _initialize() -> void:
 			only = s.trim_prefix("--only=")
 		elif s.begins_with("--difficulty="):
 			only_diff = s.trim_prefix("--difficulty=")
+		elif s == "--generated":
+			generated = true
 	var loaded := PveRules.load_data(path)
 	_check(bool(loaded["ok"]), "load %s: %s" % [path, str(loaded["issues"])])
 	var data: Dictionary = loaded["data"]
@@ -57,9 +60,15 @@ func _initialize() -> void:
 	print("PVE file %s, seeds %d (base %d), player %s profile %s" % [path, seeds, SEED_BASE, str(PLAYER_TEAM), PLAYER_PROFILE])
 	var t0 := Time.get_ticks_msec()
 	if mode == "solo" or mode == "both":
-		_series(data, "solo", seeds, only, only_diff)
+		if generated:
+			_generated_series(data, "solo", seeds, only_diff)
+		else:
+			_series(data, "solo", seeds, only, only_diff)
 	if mode == "coop" or mode == "both":
-		_series(data, "coop", seeds, only, only_diff)
+		if generated:
+			_generated_series(data, "coop", seeds, only_diff)
+		else:
+			_series(data, "coop", seeds, only, only_diff)
 	print("elapsed %.1fs" % (float(Time.get_ticks_msec() - t0) / 1000.0))
 	if _failures.is_empty():
 		print("PASS test_pve_balance: %d checks, 0 failures" % _passes)
@@ -81,6 +90,30 @@ func _check(cond: bool, msg: String) -> bool:
 
 func _cfg():
 	return BattleConfig.from_dict(_base.duplicate(true))
+
+
+func _generated_series(data: Dictionary, mode: String, seeds: int, only_diff: String) -> void:
+	for diff in PveRules.DIFFICULTIES:
+		if only_diff != "" and diff != only_diff:
+			continue
+		var wins := 0
+		var time_sum := 0.0
+		var timeouts := 0
+		for i in seeds:
+			var seed := SEED_BASE + i
+			var enc := PveRules.pick(data, diff, mode, seed)
+			_check(not enc.is_empty(), "generated %s %s seed %d" % [mode, diff, seed])
+			if enc.is_empty():
+				continue
+			var result := _play(enc, mode, seed)
+			_check(bool(result["over"]), "generated %s %s seed %d ends" % [mode, diff, seed])
+			if str(result["winner_team"]) == "A":
+				wins += 1
+			time_sum += float(result["time"])
+			if str(result["reason"]) != "knockout":
+				timeouts += 1
+		print("%s GENERATED %-7s win %.1f%% (%d/%d), avg %.1fs, timeouts %d" % [mode.to_upper(), diff,
+			100.0 * float(wins) / float(seeds), wins, seeds, time_sum / float(seeds), timeouts])
 
 
 func _series(data: Dictionary, mode: String, seeds: int, only: String, only_diff: String) -> void:

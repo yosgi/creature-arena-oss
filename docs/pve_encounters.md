@@ -1,5 +1,7 @@
 # 随机 AI 挑战：对手模板与平衡
 
+> 2026-10-23：现行版本由 `data/pve_encounters.json.procedural` 按对局种子生成敌队、战术画像和开局场地。下文的模板阵容与旧胜率表是此前固定模板的基线，不再代表玩家实际遇到的阵容。模板现在只提供 NPC 身份、抽取权重与席位加成。完整现行规则见 [随机遭遇生成](procedural_pve.md)。
+
 更新：2026-10-21。接口以 [v6 契约](v6_contract.md) 第 2、3 节为准，产品规则见 [随机 AI 挑战与孵蛋交接](egg_hatching_progression.md) 第 1、4 节。本文记录 `data/pve_encounters.json` 的模板、校验规则、平衡方法与实测结果。
 
 ## 1. 文件与脚本

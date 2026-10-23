@@ -12,7 +12,7 @@ const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const QUALITY := {"easy": 0, "normal": 1, "hard": 2}
 const MODES: Array[String] = ["solo", "coop"]
 # 开局地形："" = 无；其余由对手方开局展开。
-const TERRAINS: Array[String] = ["", "grass", "water"]
+const TERRAINS: Array[String] = ["", "grass", "water", "electric", "sand", "ice", "lava"]
 # 席位加成数值倍率范围（与 battle_sim.SEAT_STAT_MULT_* 一致）。
 const STAT_MULT_MIN := 1.0
 const STAT_MULT_MAX := 1.25
@@ -148,6 +148,70 @@ static func validate(data: Dictionary, known_families: Dictionary, type_info: Di
 			issues.append("difficulty %s has %d solo templates (< %d)" % [d, int(solo_count[d]), MIN_SOLO_PER_DIFFICULTY])
 		if int(coop_count[d]) < MIN_COOP_PER_DIFFICULTY:
 			issues.append("difficulty %s has %d coop templates (< %d)" % [d, int(coop_count[d]), MIN_COOP_PER_DIFFICULTY])
+	issues.append_array(_procedural_issues(data, known_families))
+	return issues
+
+
+static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[String]:
+	var issues: Array[String] = []
+	if not data.has("procedural"):
+		return issues
+	var p: Variant = data["procedural"]
+	if not p is Dictionary:
+		return ["procedural must be an object"]
+	var pools: Variant = (p as Dictionary).get("pools", {})
+	var weights: Variant = (p as Dictionary).get("tier_weights", {})
+	var terrains: Variant = (p as Dictionary).get("terrains", {})
+	var profiles: Variant = (p as Dictionary).get("profiles", {})
+	if not pools is Dictionary or not weights is Dictionary or not terrains is Dictionary or not profiles is Dictionary:
+		return ["procedural pools, tier_weights, terrains and profiles must be objects"]
+	var seen := {}
+	for tier in pools:
+		var members: Variant = pools[tier]
+		if not members is Array or (members as Array).is_empty():
+			issues.append("procedural pool %s is empty" % tier)
+			continue
+		for family in members:
+			if not family is String or not known.has(String(family)):
+				issues.append("procedural pool %s has unknown family %s" % [tier, family])
+			elif seen.has(String(family)):
+				issues.append("procedural family %s is duplicated" % family)
+			else:
+				seen[String(family)] = true
+	var cfg = BattleConfig.load_default()
+	for d in DIFFICULTIES:
+		var row: Variant = (weights as Dictionary).get(d, {})
+		var total := 0
+		if row is Dictionary:
+			for tier in row:
+				if not (pools as Dictionary).has(tier) or (typeof(row[tier]) != TYPE_INT and typeof(row[tier]) != TYPE_FLOAT) or int(row[tier]) < 0:
+					issues.append("procedural %s has bad tier weight %s" % [d, tier])
+				else:
+					total += int(row[tier])
+		if total <= 0:
+			issues.append("procedural %s has no positive tier weights" % d)
+		for field in ["terrains", "profiles"]:
+			var choices: Variant = (p as Dictionary)[field].get(d, [])
+			if not choices is Array or (choices as Array).is_empty():
+				issues.append("procedural %s %s is empty" % [d, field])
+				continue
+			for choice in choices:
+				var id := String(choice)
+				if field == "terrains" and id != "" and cfg.terrain(id).is_empty():
+					issues.append("procedural %s unknown terrain %s" % [d, id])
+				elif field == "profiles" and id != "default" and cfg.section("tactics_profiles").get(id, {}).is_empty():
+					issues.append("procedural %s unknown profile %s" % [d, id])
+	var floors: Variant = (p as Dictionary).get("bonus_floor", {})
+	if floors is Dictionary:
+		for mode in floors:
+			if not MODES.has(String(mode)) or not (floors as Dictionary)[mode] is Dictionary:
+				issues.append("procedural bonus_floor bad mode %s" % mode)
+				continue
+			for difficulty in (floors as Dictionary)[mode]:
+				if not DIFFICULTIES.has(String(difficulty)):
+					issues.append("procedural bonus_floor bad difficulty %s" % difficulty)
+				else:
+					issues.append_array(_bonus_issues({"stat_mult": (floors as Dictionary)[mode][difficulty]}, "procedural bonus_floor %s %s" % [mode, difficulty]))
 	return issues
 
 
@@ -274,12 +338,15 @@ static func _default_types() -> Dictionary:
 	if _type_cache.is_empty():
 		var cfg = BattleConfig.load_default()
 		var types := {}
+		var roles := {}
 		var cr: Variant = cfg.data.get("creatures", {})
 		if cr is Dictionary:
 			for cid in cr:
 				if (cr as Dictionary)[cid] is Dictionary:
-					types[String(cid)] = String(((cr as Dictionary)[cid] as Dictionary).get("type", "normal"))
-		_type_cache = {"types": types, "type_chart": cfg.section("type_chart").duplicate(true)}
+					var creature: Dictionary = (cr as Dictionary)[cid]
+					types[String(cid)] = String(creature.get("type", "normal"))
+					roles[String(cid)] = String(creature.get("unite_role", creature.get("role", "")))
+		_type_cache = {"types": types, "roles": roles, "type_chart": cfg.section("type_chart").duplicate(true)}
 	return _type_cache
 
 
@@ -342,7 +409,126 @@ static func pick(data: Dictionary, difficulty: String, mode: String, seed: int, 
 		if roll < 0:
 			chosen = t
 			break
-	return encounter_of(data, chosen)
+	return encounter_for_template(data, chosen, mode, seed)
+
+
+# 旧模板仍提供 NPC、难度加成和合作 AI 配置；新内容将阵容、战术与场地分别随机生成。
+# 独立于抽模板的随机流，使已签发的 template_id + seed 可稳定重建同一场。
+static func encounter_for_template(data: Dictionary, template: Dictionary, mode: String, seed: int) -> Dictionary:
+	var result := encounter_of(data, template)
+	var procedural: Variant = data.get("procedural", null)
+	if not procedural is Dictionary:
+		return result
+	var difficulty := String(result.get("difficulty", ""))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _generation_seed(seed, difficulty, mode, String(template.get("id", "")))
+	var used: Array = []
+	var team_count := 2 if mode == "coop" else 1
+	var teams: Array = []
+	for i in team_count:
+		var team := _random_team(procedural, difficulty, rng, used)
+		if team.is_empty():
+			return {} # 内容池无有效组合时拒绝开战，避免静默退回固定模板。
+		teams.append(team)
+		used.append_array(team)
+	var terrain_choices: Array = (procedural as Dictionary).get("terrains", {}).get(difficulty, [])
+	var profile_choices: Array = (procedural as Dictionary).get("profiles", {}).get(difficulty, [])
+	if terrain_choices.is_empty() or profile_choices.is_empty():
+		return {}
+	result["terrain"] = String(terrain_choices[rng.randi_range(0, terrain_choices.size() - 1)])
+	if mode == "coop":
+		var coop: Array = result["coop"]
+		if coop.size() < 2:
+			return {}
+		for i in 2:
+			(coop[i] as Dictionary)["roster"] = teams[i]
+			(coop[i] as Dictionary)["profile"] = String(profile_choices[rng.randi_range(0, profile_choices.size() - 1)])
+			(coop[i] as Dictionary)["seat_bonus"] = _floor_bonus((coop[i] as Dictionary)["seat_bonus"], procedural, mode, difficulty)
+	else:
+		(result["solo"] as Dictionary)["team"] = teams[0]
+		(result["solo"] as Dictionary)["profile"] = String(profile_choices[rng.randi_range(0, profile_choices.size() - 1)])
+		(result["solo"] as Dictionary)["tactics_enabled"] = true
+		(result["solo"] as Dictionary)["seat_bonus"] = _floor_bonus((result["solo"] as Dictionary)["seat_bonus"], procedural, mode, difficulty)
+	return result
+
+
+static func _floor_bonus(raw: Dictionary, procedural: Dictionary, mode: String, difficulty: String) -> Dictionary:
+	var out := raw.duplicate(true)
+	var row: Dictionary = procedural.get("bonus_floor", {}).get(mode, {}).get(difficulty, {})
+	if row.is_empty():
+		return out
+	var mult: Dictionary = out.get("stat_mult", {})
+	for stat in STAT_KEYS:
+		mult[stat] = maxf(float(mult.get(stat, 1.0)), float(row.get(stat, 1.0)))
+	out["stat_mult"] = mult
+	return out
+
+
+static func _random_team(procedural: Dictionary, difficulty: String, rng: RandomNumberGenerator, used: Array) -> Array:
+	var pools: Dictionary = procedural.get("pools", {})
+	var weights: Dictionary = procedural.get("tier_weights", {}).get(difficulty, {})
+	var ctx := _default_types()
+	var types: Dictionary = ctx["types"]
+	var roles: Dictionary = ctx["roles"]
+	var chart: Dictionary = ctx["type_chart"]
+	var all_used := used.duplicate()
+	for attempt in 128:
+		var team: Array = []
+		for slot in TEAM_SIZE:
+			var options: Array = []
+			var option_weights: Array[int] = []
+			var total := 0
+			for tier in weights:
+				if String(tier) == "legendary":
+					var legendaries: Array = pools.get("legendary", [])
+					var already_legendary := false
+					for family in all_used + team:
+						if legendaries.has(family):
+							already_legendary = true
+							break
+					if already_legendary:
+						continue
+				var available: Array = []
+				for family in pools.get(tier, []):
+					if not all_used.has(family) and not team.has(family):
+						available.append(family)
+				var weight := int(weights[tier])
+				if not available.is_empty() and weight > 0:
+					options.append(available)
+					option_weights.append(weight)
+					total += weight
+			if total <= 0:
+				break
+			var roll := rng.randi_range(0, total - 1)
+			var chosen: Array = options[options.size() - 1]
+			for i in options.size():
+				roll -= option_weights[i]
+				if roll < 0:
+					chosen = options[i]
+					break
+			team.append(chosen[rng.randi_range(0, chosen.size() - 1)])
+		if team.size() != TEAM_SIZE:
+			continue
+		var team_types := {}
+		var team_roles := {}
+		for family in team:
+			team_types[String(types.get(String(family), ""))] = true
+			team_roles[String(roles.get(String(family), ""))] = true
+		if team_types.size() >= MIN_TEAM_TYPES and team_roles.size() >= 2 \
+				and not counters_all_starters(team, types, chart, STARTERS):
+			return team
+	return []
+
+
+static func _generation_seed(seed: int, difficulty: String, mode: String, template_id: String) -> int:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(("creature-arena/pve-generate/v1|%s|%s|%s|%d" % [difficulty, mode, template_id, seed]).to_utf8_buffer())
+	var bytes := ctx.finish()
+	var value := 0
+	for i in 8:
+		value = (value << 8) | int(bytes[i])
+	return value
 
 
 # 模板 → 遭遇（pick 的返回格式）。

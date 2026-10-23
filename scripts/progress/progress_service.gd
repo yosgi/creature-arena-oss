@@ -597,6 +597,16 @@ func _encounter_for(run: Dictionary) -> Dictionary:
 	var key := "%s:%s" % [rid, want]
 	if _encounter_cache.has(key):
 		return (_encounter_cache[key] as Dictionary).duplicate(true)
+	var packed := str(run.get("encounter_json", ""))
+	if packed != "":
+		var saved: Variant = JSON.parse_string(packed)
+		if saved is Dictionary and str(saved.get("template_id", "")) == want \
+				and str(saved.get("difficulty", "")) == str(run.get("difficulty", "")):
+			var solo: Variant = saved.get("solo", {})
+			if solo is Dictionary and (solo as Dictionary).get("team", null) is Array \
+					and ((solo as Dictionary)["team"] as Array).size() == 3:
+				_encounter_cache[key] = (saved as Dictionary).duplicate(true)
+				return (saved as Dictionary).duplicate(true)
 	var d: String = str(run.get("difficulty", ""))
 	# 签发时记下的模板仍在（同难度、单人可用）：直接按模板重建，不靠重抽碰运气（内容更新改了权重 / 增删模板也不换对手）
 	if want != "" and r.has_method("candidates") and r.has_method("encounter_of"):
@@ -714,6 +724,8 @@ func begin_pve(difficulty: String) -> Dictionary:
 			return {"abort": ERR_NO_ENCOUNTER}
 		var tid: String = str((enc as Dictionary).get("template_id", ""))
 		var run := {"run_id": new_run_id, "seq": seq, "difficulty": difficulty, "seed": str(seed_value), "template_id": tid, "started_at_utc": started}
+		if pdata.has("procedural"):
+			run["encounter_json"] = JSON.stringify(enc)
 		doc["active_run"] = run
 		doc["pve_run_seq"] = seq
 		if EggRules.is_safe_id(tid):

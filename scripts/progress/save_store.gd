@@ -72,7 +72,7 @@ const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "linea
 	"pending_win_quality", "pve_run_seq", "pve_settled_seq", "active_run", "last_template", "rewarded_run_ids", "rewarded_difficulty", "pve_stats", "legacy_v2"]
 const EGG_KEYS: Array[String] = ["egg_id", "seq", "source_reward_id", "tier", "family_id", "commemorative", "duration_sec", "awarded_at_utc", "started_at_utc", "ready_at_utc", "hatched_at_utc"]
 const COOP_KEYS: Array[String] = ["claim_token", "room_id", "stage_id", "battle_id", "seat", "difficulty", "created_at_utc", "settled"]
-const ACTIVE_RUN_KEYS: Array[String] = ["run_id", "seq", "difficulty", "seed", "template_id", "started_at_utc"]
+const ACTIVE_RUN_KEYS: Array[String] = ["run_id", "seq", "difficulty", "seed", "template_id", "started_at_utc", "encounter_json"]
 const STAT_KEYS: Array[String] = ["wins", "losses", "abandons"]
 const ANOMALY_KEYS: Array[String] = ["kind", "at_utc", "delta_sec"]
 
@@ -831,6 +831,8 @@ static func _active_run_out(v: Variant) -> Variant:
 	var rec := {}
 	for k in ACTIVE_RUN_KEYS:
 		var x: Variant = (v as Dictionary).get(k, null)
+		if k == "encounter_json" and not x is String:
+			continue
 		if k == "seq":
 			rec[k] = int(x) if (x is int or x is float) else 0
 		else:

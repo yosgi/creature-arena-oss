@@ -6,6 +6,7 @@ extends SceneTree
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const CoopCatalog := preload("res://server/coop_catalog.gd")
 
 const CONTRACT_ROWS := [
 	{"min": 0, "max": 1, "weights": {"common": 0.70, "uncommon": 0.25, "rare": 0.05}},
@@ -33,6 +34,8 @@ func _initialize() -> void:
 	_run("counter_check", _test_counter)
 	_run("run_seed", _test_run_seed)
 	_run("pick_deterministic_and_shape", _test_pick_shape)
+	_run("procedural_rosters", _test_procedural)
+	_run("procedural_server_catalog", _test_procedural_catalog)
 	_run("pick_avoid", _test_pick_avoid)
 	_run("pick_weights", _test_pick_weights)
 	_run("pick_no_global_rng", _test_pick_global_rng)
@@ -165,7 +168,7 @@ func _test_validate_bad() -> void:
 		["mult above cap", func(d): _template(d, "hard_0")["seat_bonus"]["stat_mult"]["hp"] = 1.3, "stat_mult.hp"],
 		["mult below 1", func(d): _template(d, "hard_0")["coop_seat_bonus"]["stat_mult"]["attack"] = 0.9, "stat_mult.attack"],
 		["start_stage 0", func(d): _template(d, "hard_0")["seat_bonus"]["start_stage"] = 0, "start_stage"],
-		["bad terrain", func(d): _template(d, "normal_0")["terrain"] = "lava", "bad terrain"],
+		["bad terrain", func(d): _template(d, "normal_0")["terrain"] = "void", "bad terrain"],
 		["bad difficulty", func(d): _template(d, "normal_0")["difficulty"] = "insane", "bad difficulty"],
 		["duplicate id", func(d): _template(d, "normal_1")["id"] = "normal_0", "duplicate id"],
 		["coop needs 2", func(d): (_template(d, "normal_0")["coop"] as Array).pop_back(), "exactly 2"],
@@ -241,6 +244,69 @@ func _test_pick_shape() -> void:
 					_check((a["coop"] as Array).size() == 2, "coop has two seats")
 					for c in a["coop"]:
 						_check((c["roster"] as Array).size() == 3 and String(c["profile"]) != "" and (c["seat_bonus"] as Dictionary).has("stat_mult"), "coop seat shape")
+
+
+func _test_procedural() -> void:
+	var types := {}
+	var roles := {}
+	for family in _known:
+		var cr: Dictionary = _cfg.data["creatures"][family]
+		types[family] = str(cr.get("type", "normal"))
+		roles[family] = str(cr.get("unite_role", cr.get("role", "")))
+	var chart: Dictionary = _cfg.section("type_chart")
+	var pool: Dictionary = _data["procedural"]["pools"]
+	var common: Array = pool["common"]
+	var uncommon: Array = pool["uncommon"]
+	var rare: Array = pool["rare"]
+	var legendary: Array = pool["legendary"]
+	var observed := {}
+	for difficulty in PveRules.DIFFICULTIES:
+		for mode in ["solo", "coop"]:
+			var teams_seen := {}
+			for seed in 100:
+				var enc := PveRules.pick(_data, difficulty, mode, seed)
+				_check(not enc.is_empty(), "%s %s seed %d generated" % [difficulty, mode, seed])
+				if enc.is_empty():
+					continue
+				var teams: Array = [enc["solo"]["team"]] if mode == "solo" else [enc["coop"][0]["roster"], enc["coop"][1]["roster"]]
+				var all: Array = []
+				for team in teams:
+					all.append_array(team)
+					var team_types := {}
+					var team_roles := {}
+					for family in team:
+						observed[str(family)] = true
+						team_types[str(types.get(family, ""))] = true
+						team_roles[str(roles.get(family, ""))] = true
+					_check(team_types.size() >= 2 and team_roles.size() >= 2, "generated team has varied types and roles")
+					_check(not PveRules.counters_all_starters(team, types, chart, PveRules.STARTERS), "generated team avoids starter hard counter")
+					var unique := {}
+					for family in all:
+						unique[str(family)] = true
+					_check(unique.size() == all.size(), "generated teams have no duplicate species")
+				var allowed: Array = common + uncommon
+				if difficulty == "normal":
+					allowed += rare
+				elif difficulty == "hard":
+					allowed += rare + legendary
+				_check(all.all(func(f): return allowed.has(f)), "difficulty pool respected")
+				_check((all.filter(func(f): return legendary.has(f))).size() <= 1, "at most one legendary")
+				teams_seen[JSON.stringify(teams)] = true
+			_check(teams_seen.size() >= 15, "%s %s has varied generated teams (%d)" % [difficulty, mode, teams_seen.size()])
+	_check(observed.size() >= 45, "generation uses broad Kanto roster (%d families seen)" % observed.size())
+
+
+func _test_procedural_catalog() -> void:
+	var catalog = CoopCatalog.new()
+	_check(catalog.load_default() and catalog.is_ready(), "server accepts procedural content (%s)" % catalog.error)
+	if not catalog.is_ready():
+		return
+	for difficulty in PveRules.DIFFICULTIES:
+		for seed in 60:
+			var enc := catalog.pick_encounter(difficulty, seed)
+			_check(not enc.is_empty(), "%s seed %d passes server validation" % [difficulty, seed])
+			if not enc.is_empty():
+				_check((enc["bots"] as Array).size() == 2 and (enc["bots"][0]["roster"] as Array).size() == 3, "server receives two full AI teams")
 	_check(PveRules.pick(_data, "insane", "solo", 1).is_empty(), "bad difficulty -> {}")
 	_check(PveRules.pick(_data, "easy", "ranked", 1).is_empty(), "bad mode -> {}")
 	_check(PveRules.pick({}, "easy", "solo", 1).is_empty(), "no data -> {}")
