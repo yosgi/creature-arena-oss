@@ -230,9 +230,10 @@
               "radius": 70
             },
             {
-              "do": "knockback",
-              "distance": 50,
-              "duration": 0.2
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.6,
+              "to": "target"
             },
             {
               "do": "self_dash",
@@ -303,9 +304,10 @@
               "radius": 110
             },
             {
-              "do": "knockback",
-              "distance": 70,
-              "duration": 0.25
+              "do": "apply_status",
+              "status": "mark",
+              "duration": 2.0,
+              "to": "target"
             },
             {
               "do": "apply_status",

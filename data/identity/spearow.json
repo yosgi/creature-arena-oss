@@ -122,9 +122,10 @@
               "per_stack_power": 6
             },
             {
-              "do": "knockback",
-              "distance": 50,
-              "duration": 0.2
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 1.5,
+              "to": "target"
             }
           ],
           "decision": "skewer",
@@ -212,9 +213,10 @@
               "per_stack_power": 6
             },
             {
-              "do": "knockback",
-              "distance": 80,
-              "duration": 0.25
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
             },
             {
               "do": "apply_status",
@@ -324,7 +326,7 @@
     },
     "identity_fearow": {
       "type": "flying",
-      "note": "大嘴雀个性：长喙钻击的螺旋 + 地裂，满动量贯穿时目标被推开",
+      "note": "大嘴雀个性：长喙钻击的螺旋 + 地裂，满动量贯穿时目标被减速",
       "cast": [
         {
           "p": "speedlines",

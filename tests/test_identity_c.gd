@@ -618,7 +618,8 @@ func _t_poliwhirl() -> void:
 	var want := _expect(sim, me, en, "poliwag", "belly_slam", 8, "water")
 	sim.apply_hit(me, en, slam)
 	evs = sim.drain_events()
-	_check(_procs(evs, "belly_slam", me.id).size() == 1 and _dmg_to(evs, en.id, _pid("poliwag", "belly_slam")) == want and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "slowed target: bonus damage (%d) + knockback" % want)
+	_check(_procs(evs, "belly_slam", me.id).size() == 1 and _dmg_to(evs, en.id, _pid("poliwag", "belly_slam")) == want, "slowed target: bonus damage (%d)" % want)
+	_check(en.has_status("stun") and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).is_empty(), "belly slam briefly stuns without pushing target away")
 	# 进化差异：蚊香君不再后跳
 	_check(_find(evs, "knockback", {"unit_id": me.id}).is_empty(), "poliwhirl does not hop back")
 
@@ -644,7 +645,7 @@ func _t_poliwrath() -> void:
 	_check(heals == 3 and _procs(evs, "brawl_stack", me.id).size() == 3, "each close hit heals a little and stacks brawl")
 	var thr := _procs(evs, "submission_throw", me.id)
 	_check(thr.size() == 1 and me.counter("brawl") == 0 and me.has_status("fortify"), "third stack: submission throw consumes the stacks and fortifies")
-	_check(_dmg_to(evs, en.id, _pid("poliwag", "submission_throw")) > 0 and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "throw deals bonus damage and knocks back")
+	_check(_dmg_to(evs, en.id, _pid("poliwag", "submission_throw")) > 0 and en.has_status("slow") and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).is_empty(), "throw deals bonus damage and keeps target close")
 	# 反制：保持距离——离开贴身就不叠层，已有层数逐层消退
 	var r2: Array = _duel("poliwag", 3, Vector2(240, 450), Vector2(240, 250))
 	var s2 = r2[0]
@@ -820,7 +821,8 @@ func _t_machamp() -> void:
 	# 抓取先给自己加攻，再重摔：按加攻后的攻击力计算预期
 	var want := _expect(sim, me, en, "machop", "four_arm_slam", 8, "fighting")
 	_check(_procs(evs, "lock_grab", me.id).size() == 1 and _procs(evs, "four_arm_slam", me.id).size() == 1, "grab is followed by the four-arm slam")
-	_check(_dmg_to(evs, en.id, _pid("machop", "four_arm_slam")) == want and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "slam bonus (%d) + throw knockback" % want)
+	_check(_dmg_to(evs, en.id, _pid("machop", "four_arm_slam")) == want, "slam bonus (%d)" % want)
+	_check(en.has_status("slow") and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).is_empty(), "four arm slam slows without pushing target away")
 	_check(me.has_status("atk_up") and me.counter("grip") == 0, "successful grab boosts Attack; grip consumed")
 	# 反制：抓取冷却中反打——5 秒内再摔不会再抓
 	_steps(sim, 1.0)

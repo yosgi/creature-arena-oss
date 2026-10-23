@@ -55,7 +55,7 @@
       "move_tuning": {
         "canon_body_slam": {
           "status_chance": 0.3,
-          "notes": "泰山压顶原为必定麻痹 0.8 秒；蚊香君的压制改由“泡沫减速 → 压顶击退”承担，麻痹概率降到 30%。"
+          "notes": "泰山压顶原为必定麻痹 0.8 秒；蚊香君的压制改由“泡沫减速 → 压顶眩晕”承担，麻痹概率降到 30%。"
         }
       },
       "vfx": "identity_poliwhirl",
@@ -183,9 +183,10 @@
               "type": "water"
             },
             {
-              "do": "knockback",
-              "distance": 70,
-              "duration": 0.25
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.5,
+              "to": "target"
             }
           ],
           "decision": "belly_slam",
@@ -251,9 +252,10 @@
               "per_stack_power": 5
             },
             {
-              "do": "knockback",
-              "distance": 90,
-              "duration": 0.3
+              "do": "apply_status",
+              "status": "slow",
+              "duration": 2.0,
+              "to": "target"
             },
             {
               "do": "buff",
@@ -330,7 +332,7 @@
     },
     "identity_poliwhirl": {
       "type": "water",
-      "note": "蚊香君个性：腹部漩涡纹 + 压顶落地冲击环，被击退方向拖出水痕",
+      "note": "蚊香君个性：腹部漩涡纹 + 压顶落地冲击环，目标脚下拖出水痕",
       "cast": [
         {
           "p": "spiral",
