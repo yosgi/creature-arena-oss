@@ -11,10 +11,6 @@
       "preferred_range": 160,
       "action_interval_multiplier": 1.0,
       "move_speed_multiplier": 1.0,
-      "stat_mult": {
-        "attack": 0.75,
-        "hp": 0.85
-      },
       "ai_profile": {
         "aggression": 0.35,
         "kite_bias": 0.6,

@@ -9,12 +9,8 @@
       "stance": "artillery",
       "identity_key": "psystrike",
       "preferred_range": 190,
-      "action_interval_multiplier": 1.1,
+      "action_interval_multiplier": 1.0,
       "move_speed_multiplier": 1.0,
-      "stat_mult": {
-        "attack": 0.75,
-        "hp": 0.8
-      },
       "ai_profile": {
         "aggression": 0.4,
         "kite_bias": 0.8,

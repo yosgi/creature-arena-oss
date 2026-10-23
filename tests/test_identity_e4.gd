@@ -562,6 +562,8 @@ func _t_articuno() -> void:
 	var sim = _duel("articuno", 1, "charmander", Vector2(240, 460), Vector2(240, 260))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
+	var roost := _move(sim, me, "canon_roost")
+	_check(roost == "canon_roost@articuno" and float(sim.config.move(roost)["cooldown"]) > float(sim.config.move("canon_roost")["cooldown"]), "Roost slot with a slower, form-tuned cooldown")
 	_check(me.form_id == "articuno" and me.role == "attacker" and me.stance == "artillery" and me.move_style == "ranged" and me.identity_key == "frozen_wings", "articuno identity fields")
 	for i in 2:
 		sim.apply_hit(me, en, "canon_icy_wind")
@@ -770,7 +772,6 @@ func _t_mewtwo() -> void:
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "mewtwo" and me.role == "attacker" and me.stance == "artillery" and me.identity_key == "psystrike", "mewtwo identity fields")
-	_check(float(IdentityData.family("mewtwo")["forms"]["mewtwo"]["stat_mult"]["attack"]) < 1.0, "legendary Attack is toned down")
 	for i in 2:
 		sim.apply_hit(me, en, "canon_psyshock")
 		_steps(sim, 0.6)

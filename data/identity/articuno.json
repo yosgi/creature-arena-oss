@@ -12,7 +12,7 @@
       "action_interval_multiplier": 1.0,
       "move_speed_multiplier": 1.0,
       "stat_mult": {
-        "attack": 0.9
+        "attack": 0.8
       },
       "ai_profile": {
         "kite_bias": 0.8,
@@ -25,6 +25,17 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_icy_wind",
+        "canon_roost"
+      ],
+      "move_tuning": {
+        "canon_roost": {
+          "cooldown": 18.0,
+          "heal_pct": 0.09,
+          "notes": "急冻鸟是远程狙击手，羽栖原样（14% / 13 秒）让它在拉扯中几乎回满：CD 13 → 18 秒，回复 14% → 9%。"
+        }
       }
     }
   },
