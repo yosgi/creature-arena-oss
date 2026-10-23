@@ -1,34 +1,371 @@
 {
   "family_id": "staryu",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "staryu": {
       "stage": 1,
       "role_source": "project",
       "stance": "mobile_poke",
-      "preferred_range": 145,
+      "identity_key": "star_spin",
+      "preferred_range": 150,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "strafe_bias": 0.75
+      },
+      "vfx": "identity_staryu",
+      "sfx": "identity_staryu",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     },
     "starmie": {
       "stage": 2,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "skirmisher",
+      "identity_key": "prism_core",
+      "preferred_range": 155,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "strafe_bias": 0.6,
+        "flank_bias": 0.4
+      },
+      "vfx": "identity_starmie",
+      "sfx": "identity_staryu",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "star_spin": {
+      "counters": {
+        "spin": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "star_shuriken",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "spin",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "spin"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 10,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "star_shuriken",
+          "vfx": "identity_staryu",
+          "sfx": "identity_staryu"
+        },
+        {
+          "id": "spin_up",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "spin",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_staryu",
+          "sfx": ""
+        },
+        {
+          "id": "core_regen",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5,
+              "counter": {
+                "id": "spin",
+                "min": 1
+              }
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "spin"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.05
+            }
+          ],
+          "decision": "core_regen",
+          "vfx": "identity_staryu",
+          "sfx": "identity_staryu"
+        }
+      ]
+    },
+    "prism_core": {
+      "counters": {
+        "spin": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "prism_flash",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "spin",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "spin"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 13,
+              "type": "psychic",
+              "to": "target"
+            },
+            {
+              "do": "blink",
+              "to": "line_of_fire",
+              "distance": 140
+            }
+          ],
+          "decision": "prism_flash",
+          "vfx": "identity_starmie",
+          "sfx": "identity_staryu"
+        },
+        {
+          "id": "spin_up",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "spin",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_starmie",
+          "sfx": ""
+        },
+        {
+          "id": "core_regen",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5,
+              "counter": {
+                "id": "spin",
+                "min": 1
+              }
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "spin"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.06
+            }
+          ],
+          "decision": "core_regen",
+          "vfx": "identity_starmie",
+          "sfx": "identity_staryu"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_staryu": {
+      "type": "water",
+      "note": "海星星个性：命中让身体旋转（环绕星点），三转后甩出星形手里剑并侧滑；核心闪光回血",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 5,
+          "r": 24,
+          "shape": "orb",
+          "spin": 10.0,
+          "life": 0.45,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 5,
+          "r": 18,
+          "life": 0.35,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 5,
+          "style": "drops"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 5,
+            "r": 24,
+            "shape": "orb",
+            "spin": 10.0,
+            "life": 0.45,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "stars",
+            "at": "target",
+            "n": 5,
+            "r": 18,
+            "life": 0.35,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_starmie": {
+      "type": "psychic",
+      "note": "宝石海星个性：三转后宝石核心闪光，瞬移到新射线（棱光闪 + 星点）",
+      "cast": [
+        {
+          "p": "flash",
+          "at": "caster",
+          "r": 30,
+          "color": "#ffb8e8",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 6,
+          "r": 28,
+          "shape": "orb",
+          "spin": 10.0,
+          "life": 0.45
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 26,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 6,
+          "r": 20,
+          "life": 0.4
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "flash",
+            "at": "caster",
+            "r": 30,
+            "color": "#ffb8e8",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 26,
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_staryu": {
+      "path": "res://assets/audio/identity/staryu.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

@@ -1,22 +1,247 @@
 {
   "family_id": "magmar",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "magmar": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "artillery",
+      "identity_key": "magma_heat",
+      "preferred_range": 155,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "kite_bias": 0.75,
+        "aggression": 0.4
+      },
+      "stat_mult": {
+        "attack": 1.3,
+        "hp": 1.25
+      },
+      "vfx": "identity_magmar",
+      "sfx": "identity_magmar",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "magma_heat": {
+      "counters": {
+        "heat": {
+          "max": 2,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "magma_burst",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 2
+              },
+              "target_status": "burn"
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat",
+              "per_stack_power": 7
+            },
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.2
+            },
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "magma_burst",
+          "vfx": "identity_magmar",
+          "sfx": "identity_magmar"
+        },
+        {
+          "id": "ignite",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 2
+              },
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat"
+            },
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "ignite",
+          "vfx": "identity_magmar_body",
+          "sfx": "identity_magmar"
+        },
+        {
+          "id": "stoke_heat",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic"
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_magmar",
+          "sfx": ""
+        },
+        {
+          "id": "flame_body",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 30,
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "burn",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "flame_body",
+          "vfx": "identity_magmar_body",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_magmar": {
+      "type": "fire",
+      "note": "鸭嘴火兽个性：烧伤目标上的火焰攒到三层后岩浆喷发（火柱 + 碎石 + 火焰符号）",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 30,
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "target_feet"
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "rock"
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 12,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 30,
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": []
+      }
+    },
+    "identity_magmar_body": {
+      "type": "fire",
+      "note": "火焰之躯：贴身攻击者被点燃（火焰符号）",
+      "cast": [],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 12,
+          "life": 0.5,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "flame",
+            "size": 12,
+            "life": 0.5,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_magmar": {
+      "path": "res://assets/audio/identity/magmar.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

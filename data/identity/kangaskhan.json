@@ -1,22 +1,187 @@
 {
   "family_id": "kangaskhan",
   "role": "all_rounder",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "kangaskhan": {
       "stage": 1,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "parental_bond",
+      "preferred_range": 55,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.7,
+        "retreat_hp_ratio": 0.25,
+        "chase_seconds": 2.6
+      },
+      "vfx": "identity_kangaskhan",
+      "sfx": "identity_kangaskhan",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "parental_bond": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "baby_jab",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "self_hp_above": 0.5
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "type": "normal",
+              "to": "target"
+            }
+          ],
+          "decision": "parental_bond",
+          "vfx": "identity_kangaskhan",
+          "sfx": "identity_kangaskhan"
+        },
+        {
+          "id": "pouch_guard",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5
+            }
+          },
+          "icd": 14.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 2.5
+            },
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 2.5,
+              "reduction": 0.25
+            }
+          ],
+          "decision": "pouch_guard",
+          "vfx": "identity_kangaskhan_guard",
+          "sfx": "identity_kangaskhan"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_kangaskhan": {
+      "type": "normal",
+      "note": "袋兽个性：母亲头锤后，袋中小宝宝跟一记小拳（小拳头符号 + 短星爆）",
+      "cast": [],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fist",
+          "size": 12,
+          "life": 0.4,
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 18,
+          "life": 0.25
+        }
+      ],
+      "low": {
+        "cast": [],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "fist",
+            "size": 12,
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_kangaskhan_guard": {
+      "type": "normal",
+      "note": "护袋：血量过半后转身护住育儿袋（正面护盾弧 + 盾牌符号）",
+      "cast": [
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 34,
+          "life": 0.8,
+          "color": "#f2e2b0",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "shield",
+          "size": 14,
+          "life": 0.6,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "barrier",
+            "at": "caster",
+            "r": 34,
+            "life": 0.8,
+            "color": "#f2e2b0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "shield",
+            "size": 14,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_kangaskhan": {
+      "path": "res://assets/audio/identity/kangaskhan.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
