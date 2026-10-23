@@ -1,22 +1,192 @@
 {
   "family_id": "snorlax",
   "role": "defender",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "snorlax": {
       "stage": 1,
       "role_source": "project",
       "stance": "guardian",
-      "preferred_range": 95,
+      "identity_key": "heavy_slumber",
+      "preferred_range": 60,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.55,
+        "guard_bias": 0.9,
+        "intercept_radius": 230,
+        "chase_seconds": 1.8
+      },
+      "vfx": "identity_snorlax",
+      "sfx": "identity_snorlax",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "heavy_slumber": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "rest",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.4
+            }
+          },
+          "icd": 40.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "rest",
+              "duration": 2.0,
+              "immobile": true,
+              "no_attack": true,
+              "damage_taken_mult": 0.7
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.1
+            }
+          ],
+          "decision": "rest",
+          "vfx": "identity_snorlax",
+          "sfx": "identity_snorlax"
+        },
+        {
+          "id": "belly_bounce",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 50
+            }
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "reflect",
+              "fraction": 0.1
+            },
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.2
+            }
+          ],
+          "decision": "belly_bounce",
+          "vfx": "identity_snorlax",
+          "sfx": "identity_snorlax"
+        },
+        {
+          "id": "crushing_weight",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_body_slam"
+            ],
+            "require": {
+              "target_status": "paralysis"
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "normal",
+              "to": "target"
+            }
+          ],
+          "decision": "crushing_weight",
+          "vfx": "identity_snorlax",
+          "sfx": "identity_snorlax"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_snorlax": {
+      "type": "normal",
+      "note": "卡比兽个性：肚皮弹开（ring 冲击波 + 推开）；打瞌睡时头上 Zzz（glyph）与回复十字；泰山压顶地裂",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "zzz",
+          "size": 14,
+          "life": 0.8,
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "caster",
+          "n": 3,
+          "color": "#8fe388"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 20,
+          "r1": 70,
+          "w": 6,
+          "squash": 0.5,
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 40
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "zzz",
+            "size": 14,
+            "life": 0.8,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 20,
+            "r1": 70,
+            "w": 6,
+            "squash": 0.5,
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_snorlax": {
+      "path": "res://assets/audio/identity/snorlax.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

@@ -1,34 +1,353 @@
 {
   "family_id": "kabuto",
   "role": "speedster",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "kabuto": {
       "stage": 1,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "flanker",
+      "identity_key": "shell_skitter",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.7,
+        "flank_bias": 0.8,
+        "commit_seconds": 2.6,
+        "retreat_hp_ratio": 0.35,
+        "wait_patience": 1.8
+      },
+      "vfx": "identity_kabuto",
+      "sfx": "identity_kabuto",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     },
     "kabutops": {
       "stage": 2,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "flanker",
+      "identity_key": "scythe_drain",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.75,
+        "flank_bias": 0.85,
+        "commit_seconds": 2.8,
+        "retreat_hp_ratio": 0.32,
+        "wait_patience": 1.6
+      },
+      "vfx": "identity_kabutops",
+      "sfx": "identity_kabuto",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "shell_skitter": {
+      "counters": {
+        "rake": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "fossil_rake",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_scratch"
+            ],
+            "require": {
+              "counter": {
+                "id": "rake",
+                "min": 2
+              }
+            }
+          },
+          "icd": 1.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "rake"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "rock",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "defense_down_1",
+              "duration": 3.0,
+              "to": "target"
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "fossil_rake",
+          "vfx": "identity_kabuto",
+          "sfx": "identity_kabuto"
+        },
+        {
+          "id": "skitter",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_scratch"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "rake",
+              "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 50,
+              "duration": 0.2
+            }
+          ],
+          "decision": "skitter",
+          "vfx": "identity_kabuto",
+          "sfx": ""
+        },
+        {
+          "id": "hard_shell",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_status": "defense_up_1",
+              "distance_max": 60
+            }
+          },
+          "icd": 1.5,
+          "effects": [
+            {
+              "do": "reflect",
+              "fraction": 0.2
+            }
+          ],
+          "decision": "hard_shell",
+          "vfx": "identity_kabuto",
+          "sfx": "identity_kabuto"
+        }
+      ]
+    },
+    "scythe_drain": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "scythe_drain",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_razor_shell"
+            ],
+            "require": {
+              "target_status": "defense_down_1"
+            }
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.015
+            }
+          ],
+          "decision": "scythe_drain",
+          "vfx": "identity_kabutops",
+          "sfx": "identity_kabuto"
+        },
+        {
+          "id": "swift_swim",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_swords_dance"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 150,
+              "duration": 0.35
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.0
+            }
+          ],
+          "decision": "swift_swim",
+          "vfx": "identity_kabutops",
+          "sfx": "identity_kabuto"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_kabuto": {
+      "type": "rock",
+      "note": "化石盔个性：每抓一下横向疾走的残影（afterimage）；第三下化石爪痕（slash cross）+ 碎石",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.25,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 34,
+          "w": 4,
+          "cross": true,
+          "color": "#c79a63",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "rock",
+          "color": "#c79a63"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "life": 0.25,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 34,
+            "w": 4,
+            "cross": true,
+            "color": "#c79a63",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_kabutops": {
+      "type": "water",
+      "note": "镰刀盔个性：双镰交叉斩（slash jaws）吸取体液（绿色 plus）；剑舞后水流冲刺的速度线",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 30,
+          "life": 0.3,
+          "color": "#7fc4ff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 46,
+          "w": 6,
+          "jaws": true,
+          "color": "#cfe8ff",
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "caster",
+          "n": 3,
+          "color": "#8fe388"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 30,
+            "life": 0.3,
+            "color": "#7fc4ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 46,
+            "w": 6,
+            "jaws": true,
+            "color": "#cfe8ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_kabuto": {
+      "path": "res://assets/audio/identity/kabuto.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
