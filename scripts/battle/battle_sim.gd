@@ -1138,7 +1138,7 @@ func _send_in(side: String, unit_id: String) -> void:
 	_unit_ai.forget(unit_id)
 	u.is_partner = false
 	u.partner_time_left = 0.0
-	u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
+	u.position = _free_spawn_point(u, arena.clamp_to_bounds(arena.spawn_point(side), u.radius))
 	_prev_positions[unit_id] = u.position
 	u.velocity = Vector2.ZERO
 	u.facing = _forward(side)
@@ -1158,7 +1158,7 @@ func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	u.partner_time_left = duration
 	u.partner_skill_used = false
 	u.partner_cooldown = 0.0
-	u.position = arena.clamp_to_bounds(arena.partner_spawn_point(side), u.radius)
+	u.position = _free_spawn_point(u, arena.clamp_to_bounds(arena.partner_spawn_point(side), u.radius))
 	_prev_positions[unit_id] = u.position
 	u.velocity = Vector2.ZERO
 	u.facing = _forward(side)
@@ -1168,6 +1168,30 @@ func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	_emit("partner_summoned", {"side": side, "unit_id": unit_id, "duration": duration})
 	_emit("unit_spawned", {"side": side, "unit_id": unit_id, "creature_id": u.creature_id, "position": u.position, "is_partner": true})
 	set_unit_state(u, "entering", "")
+
+
+# 出生点被在场单位占住时（换人发生在本 tick 的 _separate_units 之后），就近找不重叠的位置：
+# 先左右、再后退、再斜向，步长为自身半径，确定性、不用随机流；都找不到就用原出生点交给下一 tick 的安全网。
+func _free_spawn_point(u, base: Vector2) -> Vector2:
+	if _spawn_clear(u, base):
+		return base
+	var fwd := _forward(u.side)
+	var lateral := Vector2(-fwd.y, fwd.x)
+	var dirs := [lateral, -lateral, -fwd, (lateral - fwd).normalized(), (-lateral - fwd).normalized(), fwd,
+		(lateral + fwd).normalized(), (-lateral + fwd).normalized()]
+	for step in range(1, 7):
+		for dir in dirs:
+			var cand: Vector2 = arena.clamp_to_bounds(base + dir * u.radius * float(step), u.radius)
+			if _spawn_clear(u, cand):
+				return cand
+	return base
+
+
+func _spawn_clear(u, pos: Vector2) -> bool:
+	for o in all_on_field_units():
+		if o.id != u.id and o.position.distance_to(pos) < o.radius + u.radius:
+			return false
+	return true
 
 
 # 伙伴退场。reason：timeout / battle_over → 回 benched（保留 HP、清护盾与状态；timeout 进入召回冷却）；

@@ -104,6 +104,7 @@ func _initialize() -> void:
 	_run("draw_streams_isolated_from_public", _test_draw_stream_isolation)
 	_run("snapshot_has_no_rng_state", _test_snapshot_no_rng)
 	_run("match_always_ends", _test_match_always_ends)
+	_run("swap_in_avoids_occupied_spawn", _test_swap_in_avoids_occupied_spawn)
 	if _failures.is_empty():
 		print("PASS test_battle_core: %d checks, 0 failures" % _passes)
 		quit(0)
@@ -237,7 +238,9 @@ func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
 func _quiet(d: Dictionary) -> void:
 	var res: Dictionary = d["resources"]
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	(res["draw"] as Dictionary)["natural_interval"] = 0.0
+	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
+	if res.has("draw"):
+		(res["draw"] as Dictionary)["natural_interval"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
 	(d["barrels"] as Dictionary)["interval"] = 0.0
 
@@ -961,6 +964,34 @@ func _test_match_always_ends() -> void:
 		_check(float(r["time"]) <= limit + 0.1, "seed %d within time limit (%.1f)" % [100 + s, float(r["time"])])
 		_check(["player", "opponent", "draw"].has(sim.winner) and ["knockout", "time_limit"].has(sim.end_reason), "seed %d result fields" % (100 + s))
 
+
+
+# 换人时敌方单位站在出生点上：新单位就近避开，入场当 tick 不重叠。
+func _test_swap_in_avoids_occupied_spawn() -> void:
+	var sim = _new_sim(7)
+	var enemy = sim.units[String(sim.active["opponent"])]
+	var spawn: Vector2 = sim.arena.clamp_to_bounds(sim.arena.spawn_point("player"), enemy.radius)
+	enemy.position = spawn
+	var in_id := ""
+	for uid in sim.teams["player"]:
+		if String(uid) != String(sim.active["player"]):
+			in_id = String(uid)
+			break
+	sim.swap_in("player", in_id, false)
+	var u = sim.units[in_id]
+	var d: float = u.position.distance_to(enemy.position)
+	_check(d >= u.radius + enemy.radius - 0.01, "swapped-in unit clears occupied spawn (dist %.2f, min %.2f)" % [d, u.radius + enemy.radius])
+	_check(u.position.distance_to(spawn) <= u.radius * 2.0 + 0.01, "nudged spawn stays near the spawn point")
+	_check(enemy.position == spawn, "enemy on the spawn point is not moved")
+	# 出生点空着时位置不变
+	var sim2 = _new_sim(7)
+	var in2 := ""
+	for uid in sim2.teams["player"]:
+		if String(uid) != String(sim2.active["player"]):
+			in2 = String(uid)
+			break
+	sim2.swap_in("player", in2, false)
+	_check(sim2.units[in2].position == sim2.arena.clamp_to_bounds(sim2.arena.spawn_point("player"), sim2.units[in2].radius), "free spawn point unchanged")
 
 
 # N2：抽牌流与公开流隔离。双方都不出牌时，改变一方 draw seed 只改变该方手牌；

@@ -85,7 +85,9 @@ func _cfg(mutate: Callable = Callable()):
 	var d: Dictionary = cfg.data
 	var res: Dictionary = d["resources"]
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	(res["draw"] as Dictionary)["natural_interval"] = 0.0
+	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
+	if res.has("draw"):
+		(res["draw"] as Dictionary)["natural_interval"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
 	(d["barrels"] as Dictionary)["interval"] = 0.0
@@ -1301,6 +1303,8 @@ func _t_sandslash() -> void:
 # ---------------------------------------------------------------- 种子对战
 
 # 每条线：第一阶段与最终阶段各打种子 1v1（双方战术 AI），统计本线的定位决策事件与 identity_proc。
+# 对手皮卡丘 / 杰尼龟轮换，共 SEEDED_RUNS 场；只打两场时，一次闪避就可能让条件触发的规则整轮不出现。
+const SEEDED_RUNS := 6
 const SEEDED := {
 	"charmander": {"final": 3, "first": ["stoke"], "last": ["inferno_burst"]},
 	"bulbasaur": {"final": 3, "first": ["leech_mark"], "last": ["sun_gather"]},
@@ -1323,8 +1327,8 @@ func _t_seeded() -> void:
 			var stage: int = 1 if which == "first" else int(spec["final"])
 			var procs := {}
 			var decisions := {}
-			for s in 2:
-				var opp: String = ["pikachu", "squirtle"][s]
+			for s in SEEDED_RUNS:
+				var opp: String = ["pikachu", "squirtle"][s % 2]
 				var sim = BattleSim.new(cfg, 700 + s * 13 + stage, {}, _match([fam], [opp], stage, 1 if which == "first" else (2 if opp == "pikachu" else 3)))
 				sim.set_tactics("player", true)
 				sim.set_tactics("opponent", true)

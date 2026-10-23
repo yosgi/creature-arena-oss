@@ -123,8 +123,10 @@ func _quiet(d: Dictionary) -> void:
 	var res: Dictionary = d["resources"]
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
 	(res["pokeballs"] as Dictionary)["on_damage_taken_per_hp_ratio"] = 0.0
-	(res["draw"] as Dictionary)["natural_interval"] = 0.0
-	(res["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
+	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
+	if res.has("draw"):
+		(res["draw"] as Dictionary)["natural_interval"] = 0.0
+		(res["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
 	(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0

@@ -85,6 +85,7 @@ func _test_progress_mode(locale: String) -> void:
 	picker._select_species("vulpix")
 	_check(not picker.selected.has("vulpix"), "[%s] locked Vulpix cannot join" % locale)
 	_check_layout(picker, "[%s] team picker" % locale)
+	_check_entry_text_fits(picker, locale)
 
 	var touch = TouchList.of(picker.scroll)
 	_check(touch != null and touch.item_count() == picker.entries.size(), "[%s] list registers one tile per family" % locale)
@@ -272,6 +273,27 @@ func _drag(from: Vector2, to: Vector2, mode: String) -> void:
 		prev = p
 	now_ms += 150
 	_press(to, false, mode)
+
+
+# 条目文字只在词与词之间换行：每个词（含最长的已解锁名字）都放得进文字区，不会被拆字
+func _check_entry_text_fits(picker, locale: String) -> void:
+	var any: Button = picker.entry_buttons[picker.entry_buttons.keys()[0]]
+	var font: Font = any.get_theme_font("font")
+	var fs: int = any.get_theme_font_size("font_size")
+	var tight: Array = []
+	for fam in picker.entry_buttons:
+		var b: Button = picker.entry_buttons[fam]
+		var sb: StyleBox = b.get_theme_stylebox("disabled" if b.disabled else "normal")
+		var avail: float = b.size.x - sb.get_margin(SIDE_LEFT) - sb.get_margin(SIDE_RIGHT) \
+			- float(b.get_theme_constant("icon_max_width")) - float(b.get_theme_constant("h_separation"))
+		# 已解锁时显示的真名也要量：未解锁条目当前只显示 ???
+		var texts: Array = [b.text, Loc.t("progress.team.entry", {"dex": "000", "name": picker._name(fam)})]
+		for t in texts:
+			for word in String(t).split(" ", false):
+				var w: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				if w > avail:
+					tight.append("%s %.0f>%.0f" % [word, w, avail])
+	_check(tight.is_empty(), "[%s] no team entry word is wider than its text area (%s)" % [locale, tight.slice(0, 5)])
 
 
 func _check_layout(node: Node, where: String) -> void:
