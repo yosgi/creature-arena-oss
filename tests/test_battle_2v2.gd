@@ -59,6 +59,13 @@ const EVENT_FIELDS := {
 	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
 	"blink": ["unit_id", "side", "from", "to", "mode"],
 	"ai_decision": ["unit_id", "side", "decision", "target_id"],
+	# 终极招式模式与场地（覆盖在 test_ultimate_patterns.gd）
+	"ultimate_pattern_started": ["pattern", "unit_id", "side", "move_id", "center", "duration"],
+	"ultimate_pulse": ["pattern", "unit_id", "side", "move_id", "center", "origin", "radius", "direction", "length", "width", "line", "pulse", "hit_ids"],
+	"ultimate_pattern_interrupted": ["unit_id", "move_id", "pattern"],
+	"field_zone_started": ["kind", "owner_id", "side", "center", "radius", "time_left", "duration"],
+	"field_chain": ["from", "to", "move_id"],
+	"clone_intercept": ["unit_id", "side", "move_id", "charges"],
 }
 const SIDES_2V2 := ["a1", "a2", "b1", "b2"]
 const SNAPSHOT_UNIT_FIELDS := ["id", "side", "team", "slot", "creature_id", "hp", "max_hp", "position", "facing", "velocity", "state",
@@ -327,13 +334,13 @@ func _test_seats() -> void:
 		var roster: Array = sim.teams[side]
 		_check(roster.size() == 3 and String(roster[0]) == "%s_0" % side, "%s roster ids" % side)
 		_check(String(sim.active[side]) == "%s_0" % side, "%s first active" % side)
-		# v5：每席位一张常驻换人牌（首位）+ start_hand 张随机普通牌
-		_check(sim.get_hand(side).size() == int(_base["resources"]["draw"]["start_hand"]) + 1, "%s start hand" % side)
-		_check(String(sim.get_hand(side)[0]["card_id"]) == "%s_swap" % side, "%s persistent swap first" % side)
+		# v8：每席位四个固定操作（换人在首位），幼体没有绝招牌
+		var ids: Array = sim.get_hand(side).map(func(c: Dictionary) -> String: return String(c["card_id"]))
+		_check(ids == ["%s_swap" % side, "%s_shield" % side, "%s_partner" % side, "%s_evolve" % side], "%s start hand %s" % [side, str(ids)])
 		for uid in roster:
 			_check(sim.units[uid].team == sim.team_of(side), "unit %s team" % uid)
 		for c in sim.get_hand(side):
-			_check(String(c["card_id"]).begins_with(side + "_c") or String(c["card_id"]) == side + "_swap", "%s card id prefix" % side)
+			_check(String(c["card_id"]).begins_with(side + "_"), "%s card id prefix" % side)
 	# 1v1 默认构造
 	var legacy = BattleSim.new(_cfg(), 3)
 	_check(legacy.mode == "1v1" and legacy.sides == ["player", "opponent"], "legacy sides")
