@@ -77,6 +77,17 @@ func _trace(cfg, fam: String, opps: Array, seeds: int) -> void:
 		total += int(dealt[k])
 	print("TL %s: win %d/%d, avg %.0fs, dealt %d (%.1f/s), taken %d (%.1f/s), healed %d (%.1f/s), enemy controlled %.0f%%" % [
 		fam, wins, games, secs / games, total, total / secs, taken, taken / secs, healed, healed / secs, 100.0 * ctrl_ticks / maxf(1.0, ticks)])
+	if OS.get_environment("TL_JSON") != "":
+		var ident := 0
+		for k in dealt:
+			if String(k).begins_with("identity:"):
+				ident += int(dealt[k])
+		var share := {}
+		for k in states:
+			share[k] = float(states[k]) / maxf(1.0, ticks)
+		print("TLJSON " + JSON.stringify({"fam": fam, "win": float(wins) / games, "secs": secs / games, "dealt_ps": total / secs, "taken_ps": taken / secs,
+			"healed_ps": healed / secs, "control": float(ctrl_ticks) / maxf(1.0, ticks), "identity_share": float(ident) / maxf(1.0, total), "states": share}))
+		return
 	var keys := dealt.keys()
 	keys.sort_custom(func(x, y): return int(dealt[x]) > int(dealt[y]))
 	for k in keys:

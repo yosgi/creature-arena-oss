@@ -174,6 +174,10 @@ canon → roster → battle_config → **identity**。identity 只覆盖它写�
 | b | nidoran-f、nidoran-m、clefairy、vulpix、jigglypuff、zubat、oddish、paras、venonat、diglett、meowth |
 | c | psyduck、mankey、growlithe、poliwag、abra、machop、bellsprout、tentacool、geodude、ponyta、slowpoke |
 | d | magnemite、farfetchd、doduo、seel、grimer、shellder、gastly、onix、drowzee、krabby、voltorb |
+| e1 | exeggcute、cubone、hitmonlee、hitmonchan、lickitung、koffing、rhyhorn、chansey、tangela |
+| e2 | kangaskhan、horsea、goldeen、staryu、mr-mime、scyther、jynx、electabuzz、magmar |
+| e3 | pinsir、tauros、magikarp、lapras、ditto、eevee、jolteon、flareon、porygon |
+| e4 | omanyte、kabuto、aerodactyl、snorlax、articuno、zapdos、moltres、dratini、mewtwo、mew |
 
 内容 Agent 交付：
 
