@@ -420,6 +420,8 @@ def build_move(api):
             m["status_target"] = "enemy" if code in ("M", "P", "SIG", "D", "V") else "self"
     if ov.get("crit_stage"):
         m["crit_stage"] = ov["crit_stage"]
+    if ov.get("status_chance") is not None:
+        m["status_chance"] = ov["status_chance"]
     # 视觉与音效
     m["vfx_profile"] = api.replace("-", "_")
     if code in ("P", "V", "SIG"):

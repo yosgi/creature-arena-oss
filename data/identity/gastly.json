@@ -366,7 +366,7 @@
           "effects": [
             {
               "do": "bonus_damage",
-              "power": 20,
+              "power": 12,
               "type": "ghost",
               "to": "target"
             },

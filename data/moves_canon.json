@@ -4003,6 +4003,7 @@
       "windup": 0.34,
       "cooldown": 1.38,
       "status": "poisoned",
+      "status_chance": 0.3,
       "duration": 3.0,
       "status_target": "enemy",
       "vfx_profile": "poison_jab",

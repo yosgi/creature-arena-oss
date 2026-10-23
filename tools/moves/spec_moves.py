@@ -35,7 +35,7 @@ MOVES = {
     "electro-ball": ("P", "Hurls an electric orb; the faster the user is than the target, the greater the damage.", "投出电球，自己比对手速度越快威力越大。", {"projectile_speed": 400}),
     "flash-cannon": ("P", "Gathers light energy and releases it; may lower the target's Sp. Def stat.", "将光芒聚集在一点释放，有时会降低对手的特防。", {"range": 240}),
     "icy-wind": ("P", "A chilling wind that lowers the Speed of opposing Pokémon.", "用寒冷的风攻击，并降低对手的速度。", {"status": "speed_down_1", "duration": 1.8}),
-    "sludge": ("P", "Hurls unsanitary sludge that may poison the target.", "投掷污泥攻击，有时会让对手中毒。", {"status": "poisoned", "duration": 3.0}),
+    "sludge": ("P", "Hurls unsanitary sludge that may poison the target.", "投掷污泥攻击，有时会让对手中毒。", {"status": "poisoned", "duration": 3.0, "status_chance": 0.3}),
     "ice-shard": ("P", "Flash-freezes chunks of ice and hurls them; this move always goes first.", "瞬间冻结冰块投向对手，必定能够先制攻击。", {}),
     "night-shade": ("P", "Makes the target see a mirage; deals damage equal to the user's level.", "让对手看到幻影，造成与自身等级相同的伤害。", {}),
     "hex": ("P", "A relentless attack whose power doubles if the target has a status condition.", "接二连三地攻击，对处于异常状态的对手威力翻倍。", {}),

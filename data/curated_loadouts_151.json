@@ -1543,7 +1543,7 @@
     "lickitung": {
       "moves": [
         "canon_body_slam",
-        "canon_defense_curl"
+        "canon_icy_wind"
       ],
       "signature": "canon_power_whip",
       "partner_skill": "canon_helping_hand",
@@ -1556,11 +1556,6 @@
             "method": "machine",
             "level": 0
           },
-          "canon_defense_curl": {
-            "game": "sword-shield",
-            "method": "level-up",
-            "level": 1
-          },
           "canon_power_whip": {
             "game": "sword-shield",
             "method": "level-up",
@@ -1570,8 +1565,13 @@
             "game": "sword-shield",
             "method": "machine",
             "level": 0
+          },
+          "canon_icy_wind": {
+            "game": "gold-silver",
+            "method": "machine"
           }
-        }
+        },
+        "balance_note": "canon_defense_curl replaced with canon_icy_wind: a slow defender with only a melee move could not reach kiting opponents."
       }
     },
     "koffing": {
@@ -2984,7 +2984,7 @@
     "mew": {
       "moves": [
         "canon_psyshock",
-        "canon_life_dew"
+        "canon_calm_mind"
       ],
       "signature": "canon_future_sight",
       "partner_skill": "canon_helping_hand",
@@ -2992,11 +2992,6 @@
         "api": "https://pokeapi.co/api/v2/pokemon/mew/",
         "game": "scarlet-violet",
         "methods": {
-          "canon_life_dew": {
-            "game": "scarlet-violet",
-            "method": "level-up",
-            "level": 40
-          },
           "canon_future_sight": {
             "game": "scarlet-violet",
             "method": "machine",
@@ -3010,9 +3005,13 @@
           "canon_psyshock": {
             "game": "scarlet-violet",
             "method": "machine"
+          },
+          "canon_calm_mind": {
+            "game": "ruby-sapphire",
+            "method": "machine"
           }
         },
-        "balance_note": "canon_psychic replaced with canon_psyshock: canon_psychic is a signature / partner-kind move the regular-slot AI never uses."
+        "balance_note": "canon_psychic replaced with canon_psyshock: canon_psychic is a signature / partner-kind move the regular-slot AI never uses. canon_life_dew replaced with canon_calm_mind: all-100 stats plus a heal outlasted every opponent."
       }
     }
   }
