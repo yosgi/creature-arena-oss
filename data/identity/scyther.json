@@ -8,6 +8,13 @@
       "role_source": "project",
       "stance": "bruiser",
       "preferred_range": 65,
+      "moves": ["canon_quick_attack", "canon_swords_dance"],
+      "move_tuning": {
+        "canon_quick_attack": {
+          "power": 12,
+          "notes": "电光一闪威力 14 → 12：保留高机动近战，降低单挑稳定输出。"
+        }
+      },
       "audit": {
         "design": false,
         "implemented": false,

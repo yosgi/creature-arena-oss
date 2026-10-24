@@ -62,8 +62,8 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 14,
-          "notes": "臭臭泥同样靠毒沼输出：毒击威力 17 → 14；久战后 mire_flood 的大范围毒沼才是主要伤害来源。"
+          "power": 12,
+          "notes": "臭臭泥毒击威力 17 → 12；持续伤害仍由毒沼承担。"
         }
       },
       "vfx": "identity_muk",

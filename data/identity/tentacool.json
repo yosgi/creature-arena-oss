@@ -55,6 +55,13 @@
         "canon_water_pulse",
         "canon_poison_jab"
       ],
+      "move_tuning": {
+        "canon_poison_jab": {
+          "power": 9,
+          "cooldown": 1.7,
+          "notes": "毒击威力 17 → 9、CD 1.38 → 1.7 秒：减少高频直伤，保留中毒与近身压制。"
+        }
+      },
       "vfx": "identity_tentacruel",
       "sfx": "identity_tentacool",
       "audit": {
@@ -172,7 +179,7 @@
               "do": "temp_stance",
               "id": "tentacle_guard",
               "duration": 1.4,
-              "damage_taken_mult": 0.6,
+              "damage_taken_mult": 0.85,
               "front_arc_deg": 150
             },
             {

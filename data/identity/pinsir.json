@@ -8,6 +8,14 @@
       "role_source": "project",
       "stance": "bruiser",
       "preferred_range": 65,
+      "moves": ["canon_vital_throw", "canon_swords_dance"],
+      "move_tuning": {
+        "canon_vital_throw": {
+          "power": 13,
+          "cooldown": 1.8,
+          "notes": "借力摔威力 17 → 13、CD 1.47 → 1.8 秒：保留近身摔投，降低高胜率的稳定伤害。"
+        }
+      },
       "audit": {
         "design": false,
         "implemented": false,

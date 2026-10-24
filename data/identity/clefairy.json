@@ -29,8 +29,8 @@
       "partner_skill": "canon_follow_me",
       "move_tuning": {
         "canon_moonlight": {
-          "cooldown": 13.0,
-          "notes": "月光 CD 保持 13 秒（与其他回复技能同一回复速率）：每次月光都会在脚下留下恢复月环（moon_circle），反制方式是集火其站位。"
+          "cooldown": 16.0,
+          "notes": "月光 CD 13 → 16 秒：恢复月环仍在脚下留下，降低重复治疗频率。"
         }
       },
       "vfx": "identity_clefairy",
@@ -64,9 +64,14 @@
       "signature": "canon_moonblast",
       "partner_skill": "canon_life_dew",
       "move_tuning": {
+        "canon_dazzling_gleam": {
+          "power": 10,
+          "cooldown": 2.85,
+          "notes": "魔法闪耀威力 13 → 10、CD 2.46 → 2.85 秒：降低治疗型角色的持续输出。"
+        },
         "canon_moonlight": {
-          "cooldown": 13.0,
-          "notes": "月光 CD 保持 13 秒（与其他回复技能同一回复速率）：皮可西的强化来自更大的月环与范围内友方的“坚守”，不靠频率。"
+          "cooldown": 16.0,
+          "notes": "月光 CD 13 → 16 秒：保留大范围恢复月环，降低持续自疗频率。"
         }
       },
       "vfx": "identity_clefable",

@@ -57,8 +57,9 @@
       ],
       "move_tuning": {
         "canon_hammer_arm": {
-          "power": 17,
-          "notes": "巨钳蟹的大钳更重但靠蓄力兑现：臂锤威力 19 → 17；两次钳击就能蓄力，爆发附带破甲（exposed + 防御下降）。"
+          "power": 12,
+          "cooldown": 2.05,
+          "notes": "臂锤威力 19 → 12、CD 1.7 → 2.05 秒；保留蓄力爆发和破甲，降低持续重击伤害。"
         }
       },
       "vfx": "identity_kingler",

@@ -48,8 +48,8 @@
       },
       "move_tuning": {
         "canon_crunch": {
-          "power": 15,
-          "notes": "咬碎威力 17 → 15：阿柏怪的收益来自更大范围的缠绕减速与互瞪后的压迫区。"
+          "power": 13,
+          "notes": "咬碎威力 17 → 13：阿柏怪保留缠绕与压迫区，降低直伤。"
         }
       },
       "vfx": "identity_arbok",

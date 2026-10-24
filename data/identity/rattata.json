@@ -54,9 +54,9 @@
       },
       "move_tuning": {
         "canon_crunch": {
-          "power": 14,
-          "cooldown": 1.1,
-          "notes": "咬碎更频繁：威力 17 → 14、CD 1.45 → 1.1 秒；对残血目标的猎杀追加才是爆发。"
+          "power": 10,
+          "cooldown": 1.4,
+          "notes": "咬碎威力 17 → 10、CD 1.45 → 1.4 秒；对残血目标的猎杀追加仍是爆发来源。"
         }
       },
       "vfx": "identity_raticate",

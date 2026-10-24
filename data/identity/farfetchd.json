@@ -31,9 +31,10 @@
       ],
       "move_tuning": {
         "canon_leaf_blade": {
-          "power": 17,
+          "power": 14,
+          "cooldown": 1.8,
           "windup": 0.4,
-          "notes": "大葱斩靠抓窗口：前摇 0.34 → 0.4 秒，给对手一个可读的后撤窗口（诱导空挥）；威力 18 → 17，伤害集中在 focused_slash 的强化斩击上。"
+          "notes": "叶刃威力 18 → 14、CD 1.52 → 1.8 秒；保留 focused_slash 强化斩击。"
         }
       },
       "vfx": "identity_farfetchd",
