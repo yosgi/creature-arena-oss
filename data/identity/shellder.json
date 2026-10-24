@@ -93,7 +93,7 @@
               "id": "clamp",
               "duration": 1.2,
               "immobile": true,
-              "damage_taken_mult": 0.8,
+              "damage_taken_mult": 0.5,
               "front_arc_deg": 200
             }
           ],
@@ -146,7 +146,7 @@
               "id": "clamp",
               "duration": 1.3,
               "immobile": true,
-              "damage_taken_mult": 0.8,
+              "damage_taken_mult": 0.45,
               "front_arc_deg": 220
             }
           ],
