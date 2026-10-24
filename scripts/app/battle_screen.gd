@@ -40,6 +40,7 @@ var sprites = null
 var arena_view = null           # ArenaView（Node2D）
 var hud = null                  # BattleHud（Control）
 var sfx = null                  # sfx_player.gd（可空：无音频时战斗照常）
+var diagnostic_sink: Callable   # (kind, detail)；只记录异常的大额普通攻击
 # 顶部条（合作 / 单人随机挑战）与合作奖励面板
 var coop_strip: Label = null
 var reward_panel: PanelContainer = null
@@ -137,12 +138,35 @@ func _dispatch_events() -> void:
 	for ev in events:
 		arena_view.handle_event(ev)
 		hud.handle_event(ev)
+		if ev is Dictionary:
+			_log_large_basic_hit(ev as Dictionary)
 		if sfx != null and ev is Dictionary and _sfx_fresh(ev as Dictionary, now):
 			sfx.play_event(_sfx_event(ev as Dictionary, side), side)
 		if ev is Dictionary and str((ev as Dictionary).get("type", "")) == "battle_ended":
 			var result_ev := _sfx_event(ev as Dictionary, side)
 			var winner: String = str(result_ev.get("winner", ""))
 			match_result.emit("draw" if winner in ["", "draw"] else "victory" if winner == side else "defeat", _sfx_fresh(ev as Dictionary, now))
+
+
+func _log_large_basic_hit(ev: Dictionary) -> void:
+	if not diagnostic_sink.is_valid() or str(ev.get("type", "")) != "damage" or int(ev.get("amount", 0)) < 140:
+		return
+	var sim = session.sim
+	var move_id := str(ev.get("move_id", ""))
+	var move: Dictionary = sim.config.move(move_id)
+	if str(move.get("kind", "")) not in ["melee", "projectile", "dash", "volley"]:
+		return
+	var source = sim.units.get(str(ev.get("source_id", "")))
+	var target = sim.units.get(str(ev.get("target_id", "")))
+	if source == null or target == null:
+		return
+	diagnostic_sink.call("large-basic-hit", JSON.stringify({
+		"move": move_id, "amount": int(ev["amount"]), "source": source.form_id,
+		"target": target.form_id, "target_hp": int(ev.get("hp", 0)),
+		"attack": sim.effective_attack(source), "defense": sim.effective_defense(target),
+		"source_status": source.statuses.keys(), "target_status": target.statuses.keys(),
+		"critical": bool(ev.get("critical", false)), "terrain": str(sim.terrain)
+	}))
 
 
 # 音效规则（data/sfx_config.json）用 battle_ended.winner 与观察者 side 比较判断胜利；2v2 的 winner 是队伍 id。

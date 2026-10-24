@@ -1717,7 +1717,9 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		amount = maxi(1, int(round(float(dmg["amount"]) * damage_scale)))
 		# v7：护卫转伤（redirect）先把一部分伤害转给同队护卫者
 		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
-		target.hp = maxi(0, target.hp - amount)
+		# 事件、资源进度和飘字都应记录实际扣血；超出剩余 HP 的过量伤害不算入。
+		amount = mini(amount, target.hp)
+		target.hp -= amount
 		_emit("damage", {
 			"source_id": attacker.id,
 			"target_id": target.id,

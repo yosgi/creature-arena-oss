@@ -656,6 +656,7 @@ func _show_battle() -> void:
 	var battle: Control = BattleScreen.new()
 	battle.name = "BattleScreen"
 	battle.sfx = sfx
+	battle.diagnostic_sink = Callable(self, "_diag")
 	battle.match_started.connect(_on_music_match_started)
 	battle.match_result.connect(_on_music_match_result)
 	battle.settings_requested.connect(open_settings.bind(true))

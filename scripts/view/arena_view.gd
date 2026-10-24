@@ -2334,9 +2334,13 @@ func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: flo
 	var cap: int = MAX_TEXTS if _fx.density >= 0.999 else maxi(8, roundi(float(MAX_TEXTS) * _fx.density * 0.8))
 	while _texts.size() >= cap:
 		_texts.remove_at(0)
-	# 同一位置连续飘字时横向错开，避免重叠
-	var jitter := float((_texts.size() * 7) % 5 - 2) * 4.0
-	entry["pos"] = display_pos + Vector2(jitter, 0)
+	# 同一目标同一瞬间可能同时受到普通攻击、个性追加伤害和中毒；逐层错开数字。
+	var nearby := 0
+	for old in _texts:
+		if float(old.get("t", 1.0)) < 0.3 and (old.get("anchor", old["pos"]) as Vector2).distance_to(display_pos) < 18.0:
+			nearby += 1
+	entry["anchor"] = display_pos
+	entry["pos"] = display_pos + Vector2(float(nearby % 3) * 42.0, -float(nearby % 3) * 34.0)
 	entry["t"] = 0.0
 	entry["color"] = color
 	entry["size"] = size
