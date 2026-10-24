@@ -1,17 +1,31 @@
 {
   "family_id": "omanyte",
   "role": "defender",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "omanyte": {
       "stage": 1,
       "role_source": "project",
-      "stance": "guardian",
-      "preferred_range": 95,
+      "stance": "bulwark",
+      "identity_key": "spiral_shell",
+      "preferred_range": 110,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.1,
+        "defense": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "guard_bias": 0.6,
+        "chase_seconds": 1.4
+      },
+      "vfx": "identity_omanyte",
+      "sfx": "identity_omanyte",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     },
@@ -19,16 +33,313 @@
       "stage": 2,
       "role_source": "project",
       "stance": "guardian",
-      "preferred_range": 95,
+      "identity_key": "tentacle_snare",
+      "preferred_range": 100,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.25,
+        "defense": 1.1
+      },
+      "ai_profile": {
+        "aggression": 0.55,
+        "guard_bias": 0.85,
+        "intercept_radius": 230,
+        "chase_seconds": 1.6
+      },
+      "vfx": "identity_omastar",
+      "sfx": "identity_omanyte",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "spiral_shell": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "shell_coil",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_withdraw"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "coil",
+              "duration": 1.2,
+              "damage_taken_mult": 0.55,
+              "front_arc_deg": 200
+            }
+          ],
+          "decision": "shell_coil",
+          "vfx": "identity_omanyte",
+          "sfx": "identity_omanyte"
+        },
+        {
+          "id": "spiral_jet",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_water_gun"
+            ],
+            "require": {
+              "self_status": "defense_up_1"
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.2
+            }
+          ],
+          "decision": "spiral_jet",
+          "vfx": "identity_omanyte",
+          "sfx": "identity_omanyte"
+        }
+      ]
+    },
+    "tentacle_snare": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "shell_coil",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_withdraw"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "coil",
+              "duration": 1.4,
+              "damage_taken_mult": 0.5,
+              "front_arc_deg": 220
+            }
+          ],
+          "decision": "shell_coil",
+          "vfx": "identity_omastar",
+          "sfx": "identity_omanyte"
+        },
+        {
+          "id": "tentacle_snare",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 60
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "grab",
+              "duration": 0.5
+            },
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "rock",
+              "to": "target"
+            }
+          ],
+          "decision": "tentacle_snare",
+          "vfx": "identity_omastar",
+          "sfx": "identity_omanyte"
+        },
+        {
+          "id": "spiral_jet",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_water_pulse"
+            ],
+            "require": {
+              "self_status": "defense_up_1"
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 60,
+              "duration": 0.2
+            }
+          ],
+          "decision": "spiral_jet",
+          "vfx": "identity_omastar",
+          "sfx": "identity_omanyte"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_omanyte": {
+      "type": "water",
+      "note": "菊石兽个性：缩壳时螺旋外壳（spiral）+ 护罩；螺旋水流命中时水花与推开的冲击线",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 24,
+          "turns": 1.5,
+          "n": 3,
+          "color": "#7fc4ff",
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 26,
+          "life": 0.5,
+          "color": "#c9a36b"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "streak",
+          "from": "caster",
+          "at": "target",
+          "color": "#7fc4ff",
+          "life": 0.25,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "drops"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 24,
+            "turns": 1.5,
+            "n": 3,
+            "color": "#7fc4ff",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#7fc4ff",
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_omastar": {
+      "type": "rock",
+      "note": "多刺菊石兽个性：触手把贴身者拽到嘴前（fan 触手）+ 尖嘴钻击碎石；缩壳时更大的螺旋壳",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 30,
+          "turns": 2.0,
+          "n": 3,
+          "color": "#c9a36b",
+          "life": 0.55,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 6,
+          "spread": 90,
+          "len": 54,
+          "life": 0.3,
+          "color": "#7fc4ff",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "rock",
+          "color": "#c79a63"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 30,
+            "turns": 2.0,
+            "n": 3,
+            "color": "#c9a36b",
+            "life": 0.55,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 6,
+            "spread": 90,
+            "len": 54,
+            "life": 0.3,
+            "color": "#7fc4ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_omanyte": {
+      "path": "res://assets/audio/identity/omanyte.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

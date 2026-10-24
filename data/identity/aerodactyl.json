@@ -1,22 +1,217 @@
 {
   "family_id": "aerodactyl",
   "role": "speedster",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "aerodactyl": {
       "stage": 1,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "flanker",
+      "identity_key": "sky_raid",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.95,
+      "move_speed_multiplier": 1.1,
+      "ai_profile": {
+        "aggression": 0.8,
+        "flank_bias": 0.85,
+        "commit_seconds": 3.0,
+        "retreat_hp_ratio": 0.3,
+        "wait_patience": 1.4
+      },
+      "vfx": "identity_aerodactyl",
+      "sfx": "identity_aerodactyl",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "sky_raid": {
+      "counters": {
+        "dive": {
+          "max": 1,
+          "decay_seconds": 2.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "sky_dive",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_agility"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "behind_target",
+              "distance": 200
+            },
+            {
+              "do": "counter_set",
+              "id": "dive",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "sky_dive",
+          "vfx": "identity_aerodactyl",
+          "sfx": "identity_aerodactyl"
+        },
+        {
+          "id": "dive_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_bite"
+            ],
+            "require": {
+              "counter": {
+                "id": "dive",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "dive"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 9,
+              "type": "rock",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.4,
+              "to": "target"
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 90,
+              "duration": 0.25
+            }
+          ],
+          "decision": "dive_bite",
+          "vfx": "identity_aerodactyl",
+          "sfx": "identity_aerodactyl"
+        },
+        {
+          "id": "ancient_fang",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_bite"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": "canon_agility",
+              "reduce": 1.5
+            }
+          ],
+          "vfx": "identity_aerodactyl",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_aerodactyl": {
+      "type": "rock",
+      "note": "化石翼龙个性：从高空俯冲到目标背后（afterimage + speedlines）；俯冲咬击是一对岩石色獠牙合拢 + 眩晕星",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 4,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 34,
+          "life": 0.3,
+          "color": "#b9a6d8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 44,
+          "w": 7,
+          "jaws": true,
+          "color": "#c9a36b",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 14,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 4,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 44,
+            "w": 7,
+            "jaws": true,
+            "color": "#c9a36b",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_aerodactyl": {
+      "path": "res://assets/audio/identity/aerodactyl.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

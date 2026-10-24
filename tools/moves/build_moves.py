@@ -410,7 +410,8 @@ def build_move(api):
         m["heal_pct"] = ov["heal_pct"]
         m["range"] = 260
         m["windup"] = 0.5
-        m["cooldown"] = 0.0
+        # 作伙伴技能时不读 cooldown；被编进常规招式栏时要有冷却，否则回复可无间隔连发
+        m["cooldown"] = ov.get("cooldown", 0.0)
     if status:
         m["status"] = status
         if "duration" not in m:
@@ -419,6 +420,8 @@ def build_move(api):
             m["status_target"] = "enemy" if code in ("M", "P", "SIG", "D", "V") else "self"
     if ov.get("crit_stage"):
         m["crit_stage"] = ov["crit_stage"]
+    if ov.get("status_chance") is not None:
+        m["status_chance"] = ov["status_chance"]
     # 视觉与音效
     m["vfx_profile"] = api.replace("-", "_")
     if code in ("P", "V", "SIG"):

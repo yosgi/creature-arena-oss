@@ -1543,7 +1543,7 @@
     "lickitung": {
       "moves": [
         "canon_body_slam",
-        "canon_defense_curl"
+        "canon_icy_wind"
       ],
       "signature": "canon_power_whip",
       "partner_skill": "canon_helping_hand",
@@ -1556,11 +1556,6 @@
             "method": "machine",
             "level": 0
           },
-          "canon_defense_curl": {
-            "game": "sword-shield",
-            "method": "level-up",
-            "level": 1
-          },
           "canon_power_whip": {
             "game": "sword-shield",
             "method": "level-up",
@@ -1570,8 +1565,13 @@
             "game": "sword-shield",
             "method": "machine",
             "level": 0
+          },
+          "canon_icy_wind": {
+            "game": "gold-silver",
+            "method": "machine"
           }
-        }
+        },
+        "balance_note": "canon_defense_curl replaced with canon_icy_wind: a slow defender with only a melee move could not reach kiting opponents."
       }
     },
     "koffing": {
@@ -1984,7 +1984,7 @@
     },
     "starmie": {
       "moves": [
-        "canon_rapid_spin",
+        "canon_psyshock",
         "canon_recover"
       ],
       "signature": "canon_hydro_pump",
@@ -1993,11 +1993,6 @@
         "api": "https://pokeapi.co/api/v2/pokemon/starmie/",
         "game": "brilliant-diamond-shining-pearl",
         "methods": {
-          "canon_rapid_spin": {
-            "game": "brilliant-diamond-shining-pearl",
-            "method": "level-up",
-            "level": 1
-          },
           "canon_recover": {
             "game": "brilliant-diamond-shining-pearl",
             "method": "level-up",
@@ -2012,8 +2007,13 @@
             "game": "brilliant-diamond-shining-pearl",
             "method": "level-up",
             "level": 1
+          },
+          "canon_psyshock": {
+            "game": "champions",
+            "method": "train"
           }
-        }
+        },
+        "balance_note": "canon_rapid_spin replaced with canon_psyshock: canon_rapid_spin is a signature / partner-kind move the regular-slot AI never uses."
       }
     },
     "mr-mime": {
@@ -2154,7 +2154,7 @@
     },
     "magmar": {
       "moves": [
-        "canon_flamethrower",
+        "canon_ember",
         "canon_will_o_wisp"
       ],
       "signature": "canon_fire_blast",
@@ -2163,11 +2163,6 @@
         "api": "https://pokeapi.co/api/v2/pokemon/magmar/",
         "game": "scarlet-violet",
         "methods": {
-          "canon_flamethrower": {
-            "game": "scarlet-violet",
-            "method": "level-up",
-            "level": 46
-          },
           "canon_will_o_wisp": {
             "game": "scarlet-violet",
             "method": "machine",
@@ -2182,13 +2177,19 @@
             "game": "scarlet-violet",
             "method": "machine",
             "level": 0
+          },
+          "canon_ember": {
+            "game": "platinum",
+            "method": "level-up",
+            "level": 7
           }
-        }
+        },
+        "balance_note": "canon_flamethrower replaced with canon_ember: canon_flamethrower is a signature / partner-kind move the regular-slot AI never uses."
       }
     },
     "pinsir": {
       "moves": [
-        "canon_bug_bite",
+        "canon_vital_throw",
         "canon_swords_dance"
       ],
       "signature": "canon_close_combat",
@@ -2197,11 +2198,6 @@
         "api": "https://pokeapi.co/api/v2/pokemon/pinsir/",
         "game": "sword-shield",
         "methods": {
-          "canon_bug_bite": {
-            "game": "sword-shield",
-            "method": "level-up",
-            "level": 16
-          },
           "canon_swords_dance": {
             "game": "sword-shield",
             "method": "level-up",
@@ -2216,8 +2212,14 @@
             "game": "sword-shield",
             "method": "machine",
             "level": 0
+          },
+          "canon_vital_throw": {
+            "game": "brilliant-diamond-shining-pearl",
+            "method": "level-up",
+            "level": 28
           }
-        }
+        },
+        "balance_note": "canon_bug_bite replaced with canon_vital_throw: canon_bug_bite is a signature / partner-kind move the regular-slot AI never uses."
       }
     },
     "tauros": {
@@ -2475,7 +2477,7 @@
     "flareon": {
       "moves": [
         "canon_fire_fang",
-        "canon_flamethrower"
+        "canon_ember"
       ],
       "signature": "canon_flare_blitz",
       "partner_skill": "canon_helping_hand",
@@ -2488,11 +2490,6 @@
             "method": "level-up",
             "level": 30
           },
-          "canon_flamethrower": {
-            "game": "scarlet-violet",
-            "method": "machine",
-            "level": 0
-          },
           "canon_flare_blitz": {
             "game": "scarlet-violet",
             "method": "level-up",
@@ -2502,8 +2499,14 @@
             "game": "scarlet-violet",
             "method": "level-up",
             "level": 1
+          },
+          "canon_ember": {
+            "game": "blue-japan",
+            "method": "level-up",
+            "level": 31
           }
-        }
+        },
+        "balance_note": "canon_flamethrower replaced with canon_ember: canon_flamethrower is a signature / partner-kind move the regular-slot AI never uses."
       }
     },
     "porygon": {
@@ -2742,7 +2745,7 @@
     "articuno": {
       "moves": [
         "canon_icy_wind",
-        "canon_ice_shard"
+        "canon_roost"
       ],
       "signature": "canon_ice_beam",
       "partner_skill": "canon_tailwind",
@@ -2755,11 +2758,6 @@
             "method": "machine",
             "level": 0
           },
-          "canon_ice_shard": {
-            "game": "scarlet-violet",
-            "method": "level-up",
-            "level": 15
-          },
           "canon_ice_beam": {
             "game": "scarlet-violet",
             "method": "level-up",
@@ -2769,8 +2767,14 @@
             "game": "scarlet-violet",
             "method": "level-up",
             "level": 30
+          },
+          "canon_roost": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
           }
-        }
+        },
+        "balance_note": "canon_ice_shard replaced with canon_roost: Icy Wind + Ice Shard were both projectiles (the AI only ever fired Icy Wind); Roost gives the frost sniper a self-heal slot instead."
       }
     },
     "zapdos": {
@@ -2809,8 +2813,8 @@
     },
     "moltres": {
       "moves": [
-        "canon_flamethrower",
-        "canon_fire_spin"
+        "canon_air_slash",
+        "canon_will_o_wisp"
       ],
       "signature": "canon_heat_wave",
       "partner_skill": "canon_tailwind",
@@ -2818,16 +2822,6 @@
         "api": "https://pokeapi.co/api/v2/pokemon/moltres/",
         "game": "scarlet-violet",
         "methods": {
-          "canon_flamethrower": {
-            "game": "scarlet-violet",
-            "method": "machine",
-            "level": 0
-          },
-          "canon_fire_spin": {
-            "game": "scarlet-violet",
-            "method": "machine",
-            "level": 0
-          },
           "canon_heat_wave": {
             "game": "scarlet-violet",
             "method": "level-up",
@@ -2837,8 +2831,19 @@
             "game": "scarlet-violet",
             "method": "machine",
             "level": 0
+          },
+          "canon_air_slash": {
+            "game": "platinum",
+            "method": "level-up",
+            "level": 50
+          },
+          "canon_will_o_wisp": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
           }
-        }
+        },
+        "balance_note": "canon_flamethrower replaced with canon_air_slash: canon_flamethrower is a signature / partner-kind move the regular-slot AI never uses. canon_fire_spin replaced with canon_will_o_wisp: Air Slash + Fire Spin were both projectiles (Fire Spin was almost never cast); Will-O-Wisp is the burn setup that Air Slash's fan_the_flames identity cashes in."
       }
     },
     "dratini": {
@@ -2979,8 +2984,8 @@
     },
     "mew": {
       "moves": [
-        "canon_psychic",
-        "canon_life_dew"
+        "canon_psyshock",
+        "canon_calm_mind"
       ],
       "signature": "canon_future_sight",
       "partner_skill": "canon_helping_hand",
@@ -2988,16 +2993,6 @@
         "api": "https://pokeapi.co/api/v2/pokemon/mew/",
         "game": "scarlet-violet",
         "methods": {
-          "canon_psychic": {
-            "game": "scarlet-violet",
-            "method": "level-up",
-            "level": 100
-          },
-          "canon_life_dew": {
-            "game": "scarlet-violet",
-            "method": "level-up",
-            "level": 40
-          },
           "canon_future_sight": {
             "game": "scarlet-violet",
             "method": "machine",
@@ -3007,8 +3002,17 @@
             "game": "scarlet-violet",
             "method": "machine",
             "level": 0
+          },
+          "canon_psyshock": {
+            "game": "scarlet-violet",
+            "method": "machine"
+          },
+          "canon_calm_mind": {
+            "game": "ruby-sapphire",
+            "method": "machine"
           }
-        }
+        },
+        "balance_note": "canon_psychic replaced with canon_psyshock: canon_psychic is a signature / partner-kind move the regular-slot AI never uses. canon_life_dew replaced with canon_calm_mind: all-100 stats plus a heal outlasted every opponent."
       }
     }
   }

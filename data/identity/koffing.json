@@ -1,34 +1,350 @@
 {
   "family_id": "koffing",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e1",
   "forms": {
     "koffing": {
       "stage": 1,
       "role_source": "project",
       "stance": "mobile_poke",
-      "preferred_range": 145,
+      "identity_key": "smog_leak",
+      "preferred_range": 150,
+      "ai_profile": {
+        "aggression": 0.45,
+        "strafe_bias": 0.6
+      },
+      "vfx": "identity_koffing",
+      "sfx": "identity_koffing",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     },
     "weezing": {
       "stage": 2,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "artillery",
+      "identity_key": "twin_fumes",
+      "preferred_range": 165,
+      "ai_profile": {
+        "aggression": 0.4,
+        "strafe_bias": 0.5
+      },
+      "vfx": "identity_weezing",
+      "sfx": "identity_koffing",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "smog_leak": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "smog_cloud",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "poisoned"
+            ]
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "smog",
+              "radius": 60,
+              "duration": 3.0,
+              "at": "target",
+              "interval": 0.75,
+              "affects": "enemy",
+              "dot_pct": 0.004,
+              "status": "speed_down_1",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "smog_cloud",
+          "vfx": "identity_koffing",
+          "sfx": "identity_koffing"
+        },
+        {
+          "id": "self_destruct",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.3,
+              "distance_max": 80
+            }
+          },
+          "icd": 30.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 12,
+              "type": "poison",
+              "to": "area",
+              "at": "self",
+              "radius": 80
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "self_destruct",
+          "vfx": "identity_koffing",
+          "sfx": "identity_koffing"
+        }
+      ]
+    },
+    "twin_fumes": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "smog_cloud",
+          "trigger": {
+            "on": "status_applied",
+            "statuses": [
+              "poisoned"
+            ]
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "smog",
+              "radius": 75,
+              "duration": 3.0,
+              "at": "target",
+              "interval": 0.75,
+              "affects": "enemy",
+              "dot_pct": 0.005,
+              "status": "speed_down_1",
+              "status_duration": 1.0
+            }
+          ],
+          "decision": "smog_cloud",
+          "vfx": "identity_weezing",
+          "sfx": "identity_koffing"
+        },
+        {
+          "id": "gas_shroud",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 70
+            }
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "shroud",
+              "radius": 70,
+              "duration": 3.0,
+              "at": "self",
+              "interval": 0.5,
+              "affects": "enemy",
+              "status": "slow",
+              "status_duration": 0.6
+            }
+          ],
+          "decision": "gas_shroud",
+          "vfx": "identity_weezing",
+          "sfx": "identity_koffing"
+        },
+        {
+          "id": "self_destruct",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.3,
+              "distance_max": 80
+            }
+          },
+          "icd": 30.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 14,
+              "type": "poison",
+              "to": "area",
+              "at": "self",
+              "radius": 80
+            },
+            {
+              "do": "knockback",
+              "distance": 90,
+              "duration": 0.25
+            }
+          ],
+          "decision": "self_destruct",
+          "vfx": "identity_weezing",
+          "sfx": "identity_koffing"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_koffing": {
+      "type": "poison",
+      "note": "瓦斯弹个性：中毒处鼓起一团紫色毒雾（ring + powder）；濒危被贴身时自爆（大环 + 碎片 + 骷髅）",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 10,
+          "r1": 40,
+          "w": 4,
+          "color": "#9b6bc4",
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 8,
+          "style": "powder",
+          "color": "#9b6bc4",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "skull",
+          "size": 12,
+          "color": "#9b6bc4",
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 10,
+            "r1": 40,
+            "w": 4,
+            "color": "#9b6bc4",
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "n": 8,
+            "style": "powder",
+            "color": "#9b6bc4",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_weezing": {
+      "type": "poison",
+      "note": "双弹瓦斯个性：两团更大的毒雾（双环）与随身瓦斯护罩（dome）；自爆冲击更大",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 14,
+          "r1": 56,
+          "w": 5,
+          "color": "#8b5bb4",
+          "life": 0.4,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 8,
+          "r1": 36,
+          "w": 3,
+          "color": "#b98bd8",
+          "life": 0.35,
+          "delay": 0.1
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 10,
+          "style": "powder",
+          "color": "#8b5bb4",
+          "key": true
+        },
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 60,
+          "color": "#8b5bb4",
+          "life": 0.5
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "skull",
+          "size": 14,
+          "color": "#8b5bb4",
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 14,
+            "r1": 56,
+            "w": 5,
+            "color": "#8b5bb4",
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "n": 10,
+            "style": "powder",
+            "color": "#8b5bb4",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_koffing": {
+      "path": "res://assets/audio/identity/koffing.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

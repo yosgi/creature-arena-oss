@@ -1,22 +1,214 @@
 {
   "family_id": "chansey",
   "role": "supporter",
-  "batch": "e",
+  "batch": "e1",
   "forms": {
     "chansey": {
       "stage": 1,
       "role_source": "project",
-      "stance": "controller",
-      "preferred_range": 145,
+      "stance": "healer",
+      "identity_key": "lucky_egg",
+      "preferred_range": 150,
+      "stat_mult": {
+        "hp": 0.78
+      },
+      "ai_profile": {
+        "aggression": 0.3,
+        "retreat_hp_ratio": 0.45
+      },
+      "vfx": "identity_chansey",
+      "sfx": "identity_chansey",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "lucky_egg": {
+      "counters": {
+        "egg": {
+          "max": 3,
+          "decay_seconds": 6.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "egg_gather",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_dazzling_gleam"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "egg",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_chansey",
+          "sfx": ""
+        },
+        {
+          "id": "egg_bomb",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_dazzling_gleam"
+            ],
+            "require": {
+              "counter": {
+                "id": "egg",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "egg"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "normal",
+              "to": "area",
+              "at": "target",
+              "radius": 55
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.02
+            }
+          ],
+          "decision": "egg_bomb",
+          "vfx": "identity_chansey",
+          "sfx": "identity_chansey"
+        },
+        {
+          "id": "soft_cushion",
+          "trigger": {
+            "on": "ally_low",
+            "require": {
+              "ally_hp_below": 0.35
+            }
+          },
+          "icd": 15.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "lowest_ally",
+              "duration": 2.5,
+              "reduction": 0.3
+            },
+            {
+              "do": "heal",
+              "to": "lowest_ally",
+              "pct": 0.05
+            }
+          ],
+          "decision": "soft_cushion",
+          "vfx": "identity_chansey",
+          "sfx": "identity_chansey"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_chansey": {
+      "type": "normal",
+      "note": "吉利蛋个性：育儿袋里的蛋逐个发光（orbit 计数），第三发掷出蛋爆弹（白色爆环 + 蛋壳碎片 + 爱心）",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 20,
+          "shape": "dot",
+          "spin": 1.0,
+          "color": "#fff3d6",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 12,
+          "r1": 55,
+          "w": 5,
+          "color": "#fff3d6",
+          "life": 0.4,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "powder",
+          "color": "#fff3d6"
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "heart",
+          "size": 12,
+          "color": "#ff9ec4",
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 20,
+            "shape": "dot",
+            "spin": 1.0,
+            "color": "#fff3d6",
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target",
+            "r0": 12,
+            "r1": 55,
+            "w": 5,
+            "color": "#fff3d6",
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_chansey": {
+      "path": "res://assets/audio/identity/chansey.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

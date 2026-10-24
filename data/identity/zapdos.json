@@ -1,22 +1,167 @@
 {
   "family_id": "zapdos",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "zapdos": {
       "stage": 1,
       "role_source": "project",
       "stance": "mobile_poke",
-      "preferred_range": 145,
+      "identity_key": "storm_herald",
+      "preferred_range": 170,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.78
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "strafe_bias": 0.75,
+        "kite_bias": 0.65,
+        "retreat_hp_ratio": 0.3
+      },
+      "vfx": "identity_zapdos",
+      "sfx": "identity_zapdos",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "storm_herald": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "thundercloud",
+          "trigger": {
+            "on": "periodic",
+            "interval": 10.0
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "thundercloud",
+              "at": "target",
+              "radius": 70,
+              "duration": 2.0,
+              "interval": 0.5,
+              "affects": "enemy",
+              "power": 2,
+              "type": "electric"
+            }
+          ],
+          "decision": "thundercloud",
+          "vfx": "identity_zapdos",
+          "sfx": "identity_zapdos"
+        },
+        {
+          "id": "static",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 50
+            }
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "paralysis",
+              "duration": 1.0,
+              "to": "target"
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "static",
+          "vfx": "identity_zapdos",
+          "sfx": "identity_zapdos"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_zapdos": {
+      "type": "electric",
+      "note": "闪电鸟个性：头顶雷云落雷（bolt from sky）+ 地面电圈；贴身者被静电麻痹（sparks）",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 4,
+          "spread": 120,
+          "len": 50,
+          "color": "#ffd23f",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "bolt",
+          "from": "sky",
+          "at": "target",
+          "n": 2,
+          "w": 4,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 8,
+          "reach": 26,
+          "color": "#ffd23f"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 4,
+            "spread": 120,
+            "len": 50,
+            "color": "#ffd23f",
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "bolt",
+            "from": "sky",
+            "at": "target",
+            "n": 2,
+            "w": 4,
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_zapdos": {
+      "path": "res://assets/audio/identity/zapdos.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

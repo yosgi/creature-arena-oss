@@ -163,11 +163,11 @@
               "distance_max": 90
             }
           },
-          "icd": 1.0,
+          "icd": 2.5,
           "effects": [
             {
               "do": "reflect",
-              "fraction": 0.35
+              "fraction": 0.25
             },
             {
               "do": "bonus_damage",
@@ -193,7 +193,7 @@
               "distance_max": 60
             }
           },
-          "icd": 1.5,
+          "icd": 2.5,
           "effects": [
             {
               "do": "bonus_damage",

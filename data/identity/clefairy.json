@@ -29,8 +29,8 @@
       "partner_skill": "canon_follow_me",
       "move_tuning": {
         "canon_moonlight": {
-          "cooldown": 11.0,
-          "notes": "月光 CD 13 → 11 秒：每次月光都会在脚下留下恢复月环（moon_circle），稍短的 CD 让“集火其站位”成为反制的主要方式，而不是等它没有恢复。"
+          "cooldown": 13.0,
+          "notes": "月光 CD 保持 13 秒（与其他回复技能同一回复速率）：每次月光都会在脚下留下恢复月环（moon_circle），反制方式是集火其站位。"
         }
       },
       "vfx": "identity_clefairy",
@@ -65,8 +65,8 @@
       "partner_skill": "canon_life_dew",
       "move_tuning": {
         "canon_moonlight": {
-          "cooldown": 11.0,
-          "notes": "月光 CD 13 → 11 秒：皮可西的月环更大并给范围内友方加“坚守”，CD 与皮皮一致，强化来自覆盖面而不是频率。"
+          "cooldown": 13.0,
+          "notes": "月光 CD 保持 13 秒（与其他回复技能同一回复速率）：皮可西的强化来自更大的月环与范围内友方的“坚守”，不靠频率。"
         }
       },
       "vfx": "identity_clefable",

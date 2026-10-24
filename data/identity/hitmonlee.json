@@ -1,22 +1,210 @@
 {
   "family_id": "hitmonlee",
   "role": "speedster",
-  "batch": "e",
+  "batch": "e1",
   "forms": {
     "hitmonlee": {
       "stage": 1,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "flanker",
+      "identity_key": "high_jump_kick",
+      "preferred_range": 55,
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.75,
+        "commit_seconds": 3.0,
+        "retreat_hp_ratio": 0.35
+      },
+      "vfx": "identity_hitmonlee",
+      "sfx": "identity_hitmonlee",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "high_jump_kick": {
+      "counters": {
+        "spring": {
+          "max": 1,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "spring_up",
+          "trigger": {
+            "on": "moved",
+            "distance": 180
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "spring",
+              "n": 1
+            }
+          ],
+          "decision": "spring_up",
+          "vfx": "identity_hitmonlee",
+          "sfx": ""
+        },
+        {
+          "id": "jump_crash",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_low_kick"
+            ],
+            "require": {
+              "counter": {
+                "id": "spring",
+                "min": 1
+              },
+              "distance_min": 60
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "spring"
+            },
+            {
+              "do": "temp_stance",
+              "id": "crash",
+              "duration": 0.8,
+              "immobile": true,
+              "no_attack": true,
+              "damage_taken_mult": 1.25
+            }
+          ],
+          "decision": "jump_crash",
+          "vfx": "identity_hitmonlee",
+          "sfx": "identity_hitmonlee"
+        },
+        {
+          "id": "high_jump_kick",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_low_kick"
+            ],
+            "require": {
+              "counter": {
+                "id": "spring",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "spring"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 7,
+              "type": "fighting",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 60,
+              "duration": 0.2
+            }
+          ],
+          "decision": "high_jump_kick",
+          "vfx": "identity_hitmonlee",
+          "sfx": "identity_hitmonlee"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_hitmonlee": {
+      "type": "fighting",
+      "note": "沙瓦郎个性：助跑后飞膝（速度线 + 星形冲击 + 拳脚符号）；落空时摔落（地面裂纹）",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 34,
+          "life": 0.25,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 30,
+          "color": "#e0573a",
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fist",
+          "size": 14,
+          "life": 0.5
+        },
+        {
+          "p": "cracks",
+          "at": "caster_feet",
+          "n": 4,
+          "len": 28
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 34,
+            "life": 0.25,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 30,
+            "color": "#e0573a",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_hitmonlee": {
+      "path": "res://assets/audio/identity/hitmonlee.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

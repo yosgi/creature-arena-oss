@@ -144,7 +144,7 @@
               "canon_fire_spin"
             ]
           },
-          "icd": 2.5,
+          "icd": 4.0,
           "icd_scope": "target",
           "effects": [
             {
@@ -155,7 +155,7 @@
               "duration": 3.5,
               "interval": 0.5,
               "affects": "enemy",
-              "power": 3,
+              "power": 2,
               "status": "burn",
               "status_duration": 2.0
             }

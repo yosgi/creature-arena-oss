@@ -1,22 +1,216 @@
 {
   "family_id": "electabuzz",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "electabuzz": {
       "stage": 1,
       "role_source": "project",
       "stance": "mobile_poke",
-      "preferred_range": 145,
+      "identity_key": "static_overload",
+      "preferred_range": 150,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "strafe_bias": 0.65,
+        "kite_bias": 0.55
+      },
+      "vfx": "identity_electabuzz",
+      "sfx": "identity_electabuzz",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "static_overload": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "overcharge",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "self_status": "attack_up_1"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 4,
+              "type": "electric",
+              "to": "target"
+            }
+          ],
+          "decision": "overcharge",
+          "vfx": "identity_electabuzz",
+          "sfx": "identity_electabuzz"
+        },
+        {
+          "id": "static_guard",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "distance_max": 30
+            }
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "paralysis",
+              "duration": 0.8,
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 60,
+              "duration": 0.2
+            }
+          ],
+          "decision": "static_guard",
+          "vfx": "identity_electabuzz_static",
+          "sfx": "identity_electabuzz"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_electabuzz": {
+      "type": "electric",
+      "note": "电击兽个性：健美蓄能期间每发十万伏特多一道电弧（电弧 + 火花）",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "from": "caster",
+          "n": 3,
+          "spread": 50,
+          "len": 50,
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "bolt",
+          "from": "caster",
+          "at": "target",
+          "w": 4,
+          "branches": 2,
+          "life": 0.25,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 6,
+          "reach": 22,
+          "life": 0.3
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "from": "caster",
+            "n": 3,
+            "spread": 50,
+            "len": 50,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "bolt",
+            "from": "caster",
+            "at": "target",
+            "w": 4,
+            "branches": 2,
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_electabuzz_static": {
+      "type": "electric",
+      "note": "静电：贴身打它会被电麻并弹开（环形电弧 + 冲击线）",
+      "cast": [],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 10,
+          "r1": 46,
+          "w": 6,
+          "squash": 0.35,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "target",
+          "from": "caster",
+          "n": 3,
+          "spread": 40,
+          "len": 40,
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 10,
+            "r1": 46,
+            "w": 6,
+            "squash": 0.35,
+            "life": 0.3,
+            "key": true
+          },
+          {
+            "p": "arcs",
+            "at": "target",
+            "from": "caster",
+            "n": 3,
+            "spread": 40,
+            "len": 40,
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_electabuzz": {
+      "path": "res://assets/audio/identity/electabuzz.ogg",
+      "volume_db": -10.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }
