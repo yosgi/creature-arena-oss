@@ -111,7 +111,7 @@
               "do": "temp_stance",
               "id": "tentacle_guard",
               "duration": 1.2,
-              "damage_taken_mult": 0.65,
+              "damage_taken_mult": 0.8,
               "front_arc_deg": 140
             },
             {
@@ -172,7 +172,7 @@
               "do": "temp_stance",
               "id": "tentacle_guard",
               "duration": 1.4,
-              "damage_taken_mult": 0.6,
+              "damage_taken_mult": 0.8,
               "front_arc_deg": 150
             },
             {
