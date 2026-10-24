@@ -225,6 +225,10 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var away: Vector2 = u.position - e.position
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
 	var threat := _threat_dist(sim, u, e, prof)
+	# 有远程小技能的敏捷型可以在盘旋时骚扰；站位不能超过自身射程。
+	var poke_range := _shot_range(sim, u)
+	if poke_range > 0.0:
+		threat = minf(threat, maxf(60.0, poke_range - 24.0))
 	if mode == "flank_commit":
 		if tick < int(m["commit_until"]) and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5:
 			return {"mode": mode}
@@ -233,7 +237,7 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		mode = "disengage"
 	if mode == "disengage":
 		if tick < int(m["disengage_until"]):
-			return {"mode": mode, "goal": _pick_point(sim, u, ai, e.position, away, threat * 1.1), "hold_fire": u.move_style != "ranged"}
+			return {"mode": mode, "goal": _pick_point(sim, u, ai, e.position, away, threat * 1.1), "hold_fire": u.move_style != "ranged" and poke_range <= 0.0}
 		m["window"] = {}
 		m["wait_since"] = tick
 	# wait_window：在威胁距离边缘侧翼游走，读到窗口（反应延迟后、未误判）切入
@@ -266,7 +270,7 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		return {"mode": "flank_commit"}
 	var ang := deg_to_rad(30.0 + 60.0 * clampf(float(prof["flank_bias"]), 0.0, 1.0)) * float(m["sign"])
 	var goal := _pick_point(sim, u, ai, e.position, away.rotated(ang), threat)
-	return {"mode": "wait_window", "goal": goal, "hold_fire": u.move_style != "ranged"}
+	return {"mode": "wait_window", "goal": goal, "hold_fire": u.move_style != "ranged" and poke_range <= 0.0}
 
 
 # ---------------------------------------------------------------- All-Rounder

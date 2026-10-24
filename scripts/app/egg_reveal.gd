@@ -87,7 +87,8 @@ func _ready() -> void:
 	ceremony_stage.tint = EggUi.tier_color(tier)
 	col.add_child(ceremony_stage)
 	egg_icon = EggUi.EggIcon.new(tier, Vector2(200, 250))
-	egg_icon.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	# Stage is 300×280; the top-left offset centers the 200×250 egg.
+	# Center anchors plus this offset pushed it to the right on phones.
 	egg_icon.position = Vector2(50, 15)
 	ceremony_stage.add_child(egg_icon)
 	wobble_label = UiStyle.make_label(Loc.t("progress.egg.reveal.wobble"), 26, UiStyle.MUTED)
