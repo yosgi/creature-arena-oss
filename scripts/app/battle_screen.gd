@@ -273,27 +273,15 @@ func _build_coop_ui() -> void:
 
 
 func _build_strip() -> void:
-	coop_strip = UiStyle.make_label("", 22, UiStyle.MUTED)
-	coop_strip.name = "CoopStrip"
-	var strip_bg := StyleBoxFlat.new()
-	strip_bg.bg_color = Color(0.07, 0.11, 0.15, 0.78)
-	strip_bg.set_corner_radius_all(8)
-	strip_bg.content_margin_left = 10
-	strip_bg.content_margin_right = 10
-	coop_strip.add_theme_stylebox_override("normal", strip_bg)
-	add_child(coop_strip)
+	# 对手与队伍信息由 HUD 左侧抽屉显示，战场不再悬浮一条遇敌横幅。
+	coop_strip = null
 
 
 # 顶部条在状态横幅（战场顶部 10～64 逻辑像素 × 缩放）下方；奖励面板再往下
 func _layout_coop_ui(field: Rect2) -> void:
-	if coop_strip == null:
-		return
 	var s := maxf(0.5, size.x / 720.0) if size.x > 0.0 else 1.0
 	var pad := 16.0 * s
 	var w := maxf(100.0, field.size.x - pad * 2.0) if field.size.x > 0.0 else maxf(100.0, size.x - pad * 2.0)
-	coop_strip.add_theme_font_size_override("font_size", maxi(12, int(round(22.0 * s))))
-	coop_strip.position = Vector2(field.position.x + pad, field.position.y + 70.0 * s)
-	coop_strip.size = Vector2(w, 36.0 * s)
 	if reward_panel == null:
 		return
 	reward_label.add_theme_font_size_override("font_size", maxi(12, int(round(24.0 * s))))
@@ -305,22 +293,10 @@ func _layout_coop_ui(field: Rect2) -> void:
 
 
 func _refresh_coop_ui() -> void:
-	if coop_strip == null or session == null:
+	if session == null:
 		return
 	if reward_panel == null:
-		# 单人随机挑战：重赛后对手可能变化，每次装配新 sim 时重新取文案
-		coop_strip.text = str(session.pve_strip_text()) if session.has_method("pve_strip_text") else ""
-		coop_strip.visible = coop_strip.text != ""
 		return
-	var ais := PackedStringArray()
-	for b in session.get_bot_seat_ids():
-		ais.append(str(session.seat_label(b)))
-	var encounter_name := ""
-	if session.has_method("get_encounter_name"):
-		encounter_name = str(session.get_encounter_name())
-	elif session.has_method("get_stage_name"):
-		encounter_name = str(session.get_stage_name())
-	coop_strip.text = Loc.t("room.coop.battle_strip", {"stage": encounter_name, "ai": Loc.t("room.coop.list_sep").join(ais)})
 	var claims = session.coop_claims
 	var st: String = str(claims.state) if claims != null else ""
 	reward_panel.visible = st != ""

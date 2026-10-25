@@ -1110,8 +1110,7 @@ func _test_battle_ui_and_spectate() -> void:
 	root.add_child(screen)
 	screen.setup(remote, null)
 	await process_frame
-	var strip_text: String = screen.coop_strip.text
-	_check(strip_text.contains(Loc.t("room.coop.difficulty.normal")) and strip_text.contains(Loc.t("progress.npc.bug_catcher")) and strip_text.contains(Loc.t("room.coop.ai_n", {"n": 1})) and strip_text.contains(Loc.t("room.coop.ai_n", {"n": 2})), "battle strip: difficulty, encounter and opponents (%s)" % strip_text)
+	_check(screen.coop_strip == null, "battle has no encounter strip over the field")
 	_check(not screen.reward_panel.visible, "no reward panel before the result")
 	# 本席位全灭、队友仍在作战 → 横幅，画面照常
 	_push({"t": "snapshot", "tick": 40, "state": {"tick": 40, "elapsed": 1.3, "alive": {"a1": false, "a2": true, "b1": true, "b2": true}}}, remote)
@@ -1123,7 +1122,7 @@ func _test_battle_ui_and_spectate() -> void:
 	screen.reward_retry_button.pressed.emit()
 	_check(not screen.reward_retry_button.visible and screen.reward_panel.visible and screen.reward_label.text != "" and str(remote.coop_claims.state) == "settled", "retry -> rewards shown (%s)" % screen.reward_label.text)
 	Loc.set_locale("zh_CN")
-	_check(screen.coop_strip.text.contains("普通") and screen.coop_strip.text.contains("捕虫少年阿力"), "strip follows language (%s)" % screen.coop_strip.text)
+	_check(screen.coop_strip == null, "language switch does not restore encounter strip")
 	Loc.set_locale("en")
 	screen.queue_free()
 	await process_frame

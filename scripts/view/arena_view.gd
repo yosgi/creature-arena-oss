@@ -2331,7 +2331,13 @@ func _spawn_ref(ref: Dictionary, display_pos: Vector2, color: Color, size: float
 
 func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: float, life: float, icon: String) -> void:
 	# 2v2 / 拥挤时同时存在的飘字减半（特效密度降级的一部分）
-	var cap: int = MAX_TEXTS if _fx.density >= 0.999 else maxi(8, roundi(float(MAX_TEXTS) * _fx.density * 0.8))
+	var cap: int = 12 if _crowded() else (MAX_TEXTS if _fx.density >= 0.999 else maxi(8, roundi(float(MAX_TEXTS) * _fx.density * 0.8)))
+	# 持续恢复与状态每帧会生成相同字样；同一单位短时间内只保留一次。
+	if entry.has("ref") or (entry.has("text") and str(entry["text"]).begins_with("+")):
+		for old in _texts:
+			if float(old.get("t", 1.0)) < 0.45 and old.get("ref", {}) == entry.get("ref", {}) and old.get("text", "") == entry.get("text", "") \
+					and (old.get("anchor", old["pos"]) as Vector2).distance_to(display_pos) < 42.0:
+				return
 	while _texts.size() >= cap:
 		_texts.remove_at(0)
 	# 同一目标同一瞬间可能同时受到普通攻击、个性追加伤害和中毒；逐层错开数字。

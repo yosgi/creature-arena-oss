@@ -703,7 +703,7 @@ func _test_own_only() -> void:
 	var ev := _give(sim, "a1", "evolve")
 	var sh := _give(sim, "a1", "shield")
 	var pa := _give(sim, "a1", "partner")
-	for pair in [[sw, {"unit_id": "a2_1"}], [sw, {"unit_id": "b1_1"}], [ev, {"unit_id": "a2_0"}], [sh, {"unit_id": "a2_0"}],
+	for pair in [[sw, {"unit_id": "a2_1"}], [sw, {"unit_id": "b1_1"}], [ev, {"unit_id": "a2_0"}],
 			[sh, {"unit_id": "b1_0"}], [pa, {"unit_id": "a2_2"}], [pa, {"unit_id": "b2_1"}]]:
 		var r: Dictionary = sim.can_play_card("a1", String(pair[0]), pair[1])
 		_check(not bool(r["ok"]) and String(r["reason"]) == "invalid_target", "a1 cannot target %s (%s)" % [str(pair[1]), r["reason"]])
@@ -714,6 +714,12 @@ func _test_own_only() -> void:
 	_check(sim.can_play_card("z9", sw, {})["reason"] == "card_not_in_hand", "unknown side rejected")
 	# 自己的目标可以
 	_check(bool(sim.can_play_card("a1", sw, {"unit_id": "a1_1"})["ok"]) and bool(sim.can_play_card("a1", sh, {})["ok"]), "own targets ok")
+	_check(bool(sim.can_play_card("a1", sh, {"unit_id": "a2_0"})["ok"]), "shield may target teammate active")
+	_check(sim.play_card("a1", sh, {"unit_id": "a2_0"}), "shield teammate active")
+	_check(sim.units["a2_0"].shield_time_left > 0.0, "teammate receives shield")
+	_check(int(sim.get_side_state("a1")["pokeballs"]) == 5 - int(_base["cards"]["shield"]["cost"]), "caster pays teammate shield cost")
+	_set_balls(sim, "a1", 5)
+	_check(not bool(sim.can_play_card("a1", sh, {"unit_id": "a2_1"})["ok"]), "shield rejects teammate reserve")
 	_check(sim.play_card("a1", ev, {}), "evolve own active")
 	_check(sim.units["a1_0"].evolution_stage == 2 and sim.units["a2_0"].evolution_stage == 1, "only own active evolved")
 	# 资源独立：a1 出牌只扣 a1 的球
