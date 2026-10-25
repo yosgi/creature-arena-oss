@@ -157,14 +157,14 @@ func _ensure_visible(scroll: ScrollContainer, item: Control) -> void:
 		scroll.scroll_vertical = maxi(0, int(scroll.scroll_vertical + ir.position.y - sr.position.y - 4.0))
 
 
-# 房间大厅：超出一屏时，从"离开"按钮上起滑只滚动列表、不触发离开；轻点触发一次
+# 房间大厅：超出一屏时，从"房间设置"按钮上起滑只滚动列表；离开操作在设置弹窗内。
 func _test_room_lobby() -> void:
 	var screen = RoomScreen.new()
 	screen.setup(null, null)
 	vp.add_child(screen)
 	await _frames()
 	screen._show_only(screen.lobby_box)
-	for b in [screen.ready_button, screen.rematch_button, screen.leave_button]:
+	for b in [screen.ready_button, screen.rematch_button, screen.options_button]:
 		(b as Control).visible = true
 	var filler := Control.new()
 	filler.custom_minimum_size = Vector2(10, 2400)
@@ -172,24 +172,28 @@ func _test_room_lobby() -> void:
 	screen.lobby_scroll.custom_minimum_size = Vector2(0, 600)
 	await _frames(3)
 	var lobby_top: float = screen.lobby_scroll.get_global_rect().position.y
-	screen.lobby_scroll.scroll_vertical = int(screen.leave_button.get_global_rect().position.y - lobby_top - 200.0)
+	screen.lobby_scroll.scroll_vertical = int(screen.options_button.get_global_rect().position.y - lobby_top - 200.0)
 	await _frames(2)
 	var touch = screen.lobby_touch
-	_check(touch != null and touch.item_count() >= 7, "lobby buttons registered with touch_list (%s)" % [touch.item_count() if touch != null else -1])
+	_check(touch != null and touch.item_count() >= 5, "visible lobby buttons registered with touch_list (%s)" % [touch.item_count() if touch != null else -1])
 	touch.clock_msec = func() -> int: return now_ms
 	var leaves: Array = []
 	screen.leave_button.pressed.disconnect(screen._on_leave_pressed)
 	screen.leave_button.pressed.connect(func() -> void: leaves.append(1))
-	var c: Vector2 = screen.leave_button.get_global_rect().get_center()
+	var c: Vector2 = screen.options_button.get_global_rect().get_center()
 	var before: int = screen.lobby_scroll.scroll_vertical
 	_drag(c, c - Vector2(0, 220), "touch")
 	await _frames()
-	_check(leaves.is_empty() and screen.lobby_scroll.scroll_vertical > before, "swipe starting on Leave scrolls the lobby and does not leave (scroll %d -> %d, presses %d)" % [before, screen.lobby_scroll.scroll_vertical, leaves.size()])
+	_check(leaves.is_empty() and screen.lobby_scroll.scroll_vertical > before and not screen.options_overlay.visible, "swipe on Room options scrolls without opening it")
 	touch._stop_fling(false)
 	touch.reset_dedupe()
 	now_ms += 5000
 	screen.lobby_scroll.scroll_vertical = before
 	await _frames()
+	c = screen.options_button.get_global_rect().get_center()
+	_tap(c, "touch")
+	await _frames()
+	_check(screen.options_overlay.visible, "tap opens room options")
 	c = screen.leave_button.get_global_rect().get_center()
 	_tap(c, "touch")
 	await _frames()

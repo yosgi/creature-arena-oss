@@ -2507,10 +2507,10 @@ func _draw_team_dot(e: Dictionary, side: String, accent: Color) -> void:
 
 func _draw_banner(w: float) -> void:
 	var s: float = _scale
-	var r := Rect2(PAD * s, _field_rect.position.y + 10.0 * s, w - PAD * s * 2.0, 54.0 * s)
+	var r := Rect2(PAD * s, _field_rect.position.y + 8.0 * s, w - PAD * s * 2.0, 36.0 * s)
 	draw_rect(r, Color(0.12, 0.09, 0.02, 0.92))
-	draw_rect(r, GOLD, false, 3.0 * s)
-	_text(_banner, Vector2(r.get_center().x, r.position.y + 36.0 * s), 26.0 * s, GOLD, 1, r.size.x - 20.0 * s)
+	draw_rect(r, GOLD, false, 2.0 * s)
+	_text(_banner, Vector2(r.get_center().x, r.position.y + 25.0 * s), 21.0 * s, GOLD, 1, r.size.x - 16.0 * s)
 
 
 func _draw_bottom(w: float, h: float) -> void:

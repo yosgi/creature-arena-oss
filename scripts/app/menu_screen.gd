@@ -34,6 +34,13 @@ var friend_button: Button
 var pokedex_button: Button
 var resume_button: Button
 var settings_button: Button
+var guide_button: Button
+var guide_overlay: ColorRect
+var guide_panel: PanelContainer
+var guide_title: Label
+var guide_body: Label
+var guide_start_button: Button
+var guide_close_button: Button
 var eggs_button: Button
 var saves_button: Button
 var title_label: Label
@@ -124,13 +131,70 @@ func _ready() -> void:
 	coop_notice_label.name = "CoopNotice"
 	coop_notice_label.visible = false
 	col.add_child(coop_notice_label)
-	settings_button = UiStyle.make_button("", UiStyle.DIM, 32, 80.0)
+	var help_row := UiStyle.make_hbox(12)
+	col.add_child(help_row)
+	guide_button = UiStyle.make_button("", UiStyle.GOLD, 30, 80.0)
+	guide_button.name = "HowToPlay"
+	guide_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guide_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		guide_overlay.visible = true)
+	help_row.add_child(guide_button)
+	settings_button = UiStyle.make_button("", UiStyle.DIM, 30, 80.0)
 	settings_button.name = "Settings"
+	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		settings_requested.emit())
-	col.add_child(settings_button)
+	help_row.add_child(settings_button)
+	_build_guide_overlay()
 	refresh_texts()
+
+
+func _build_guide_overlay() -> void:
+	guide_overlay = ColorRect.new()
+	guide_overlay.name = "GuideOverlay"
+	guide_overlay.color = Color(0.02, 0.05, 0.07, 0.9)
+	guide_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	guide_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	guide_overlay.visible = false
+	add_child(guide_overlay)
+	guide_panel = UiStyle.make_panel()
+	guide_panel.name = "GuidePanel"
+	guide_overlay.add_child(guide_panel)
+	var guide_scroll := ScrollContainer.new()
+	guide_scroll.name = "GuideScroll"
+	guide_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	guide_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	guide_panel.add_child(guide_scroll)
+	var v := UiStyle.make_vbox(20)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	guide_scroll.add_child(v)
+	guide_title = UiStyle.make_label("", 42, UiStyle.WHITE)
+	v.add_child(guide_title)
+	guide_body = UiStyle.make_label("", 30, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	v.add_child(guide_body)
+	guide_start_button = UiStyle.make_button("", UiStyle.GREEN, 32, 102.0)
+	guide_start_button.pressed.connect(func() -> void:
+		guide_overlay.visible = false
+		ui_sound.emit("ui_click")
+		solo_requested.emit())
+	v.add_child(guide_start_button)
+	guide_close_button = UiStyle.make_button("", UiStyle.DIM, 30, 80.0)
+	guide_close_button.pressed.connect(func() -> void:
+		guide_overlay.visible = false
+		ui_sound.emit("ui_click"))
+	v.add_child(guide_close_button)
+	guide_overlay.resized.connect(_fit_guide)
+	_fit_guide()
+
+
+func _fit_guide() -> void:
+	if guide_panel == null:
+		return
+	var area := guide_overlay.size
+	guide_panel.size = Vector2(minf(620.0, area.x - 40.0), minf(700.0, area.y - 80.0))
+	guide_panel.position = (area - guide_panel.size) * 0.5
 
 
 func set_resume_available(on: bool) -> void:
@@ -169,6 +233,11 @@ func refresh_texts() -> void:
 		(parts[0] as Label).text = Loc.t(str(parts[2]))
 		(parts[1] as Label).text = Loc.t(str(parts[3]))
 	settings_button.text = Loc.t("menu.settings")
+	guide_button.text = Loc.t("menu.guide")
+	guide_title.text = Loc.t("menu.guide.title")
+	guide_body.text = Loc.t("menu.guide.body")
+	guide_start_button.text = Loc.t("menu.guide.start")
+	guide_close_button.text = Loc.t("menu.guide.close")
 	pokedex_button.text = Loc.t("menu.pokedex")
 	eggs_button.text = Loc.t("menu.eggs_ready", {"count": _egg_ready}) if _egg_ready > 0 else Loc.t("menu.eggs", {"marks": _egg_marks})
 	saves_button.text = Loc.t("menu.saves")

@@ -607,7 +607,7 @@ func show_coop_select(notice_key: String = "") -> void:
 	var picker: Control = RoomScreen.new()
 	picker.name = "RoomScreen"
 	picker.setup(null, bridge)
-	picker.setup_coop_select(_get_progress(), notice_key)
+	picker.setup_coop_select(_get_progress(), notice_key, str(settings.preferred_difficulty))
 	picker.coop_difficulty_chosen.connect(start_create_coop)
 	picker.mode_select_requested.connect(show_mode_select)
 	picker.menu_requested.connect(show_menu)
@@ -617,6 +617,7 @@ func show_coop_select(notice_key: String = "") -> void:
 
 # 合作建房：难度 + 在线编队
 func start_create_coop(difficulty: String) -> void:
+	settings.set_preferred_difficulty(difficulty)
 	var team: Array = RemoteSession.CoopClaims.local_team(_get_progress())
 	_start_remote().start_create_coop(difficulty, team)
 
