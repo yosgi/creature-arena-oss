@@ -775,10 +775,13 @@ func _test_room_screen() -> void:
 	_check(guest_status.text == Loc.t("room.seat.empty"), "guest seat empty")
 	_check((room_screen.seat_rows["s0"]["name"] as Label).text.contains(Loc.t("room.seat.you")) and (room_screen.seat_rows["s1"]["name"] as Label).text.contains(Loc.t("room.seat.rival")), "you / rival markers")
 	_check((room_screen.seat_rows["s0"]["detail"] as Label).text == Loc.t("room.seat.detail_host", {"team": Loc.t("room.team.A")}), "host badge and team on seat 1")
+	var invite_height_before: float = room_screen.invite_panel.get_combined_minimum_size().y
 	room_screen.copy_button.pressed.emit()
 	_check(bridge2.copied == ["https://arena.test/join/" + TOKEN] and room_screen.copy_result_label.text == Loc.t("room.link_copied"), "COPY LINK shows result")
+	_check(room_screen.invite_panel.get_combined_minimum_size().y == invite_height_before, "copy feedback keeps invitation layout stable")
 	room_screen.share_button.pressed.emit()
 	_check(room_screen.copy_result_label.text == Loc.t("room.share_cancelled"), "SHARE shows result")
+	_check(room_screen.invite_panel.get_combined_minimum_size().y == invite_height_before, "share feedback keeps invitation layout stable")
 	var joined := _room("both_joined")
 	(joined["seats"] as Dictionary)["s1"]["ready"] = true
 	_cur().push({"t": "room", "room": joined})

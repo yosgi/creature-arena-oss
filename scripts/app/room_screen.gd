@@ -38,7 +38,7 @@ const NL := "\n"   # 多行文案的换行（文字本身都来自 Loc）
 const DOT := " · "  # 同一行内的分隔
 # 竖屏逻辑高度（720×1280；360×640 时等比缩小）：大厅内容超出时在 lobby_scroll 内滚动，标题区保持可见
 const LOGICAL_HEIGHT := 1280.0
-const SCREEN_MARGIN := 48.0
+const SCREEN_MARGIN := 64.0 # make_screen_column: 28 top + 36 bottom
 
 var session = null
 var bridge = null
@@ -155,7 +155,6 @@ func _process(delta: float) -> void:
 		if _copy_result_left <= 0.0:
 			_copy_result_key = ""
 			copy_result_label.text = ""
-			copy_result_label.visible = false
 	if session != null and session.get_room_state() in ["countdown", "planning"]:
 		_update_countdown()
 
@@ -277,8 +276,11 @@ func _build() -> void:
 	share_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	share_button.pressed.connect(_on_share_pressed)
 	link_buttons.add_child(share_button)
-	copy_result_label = UiStyle.make_label(" ", 26, UiStyle.GREEN)
-	copy_result_label.visible = false
+	# Reserve one line so a copy/share result cannot resize the lobby or reveal a scrollbar.
+	copy_result_label = UiStyle.make_label("", 26, UiStyle.GREEN)
+	copy_result_label.custom_minimum_size.y = 40.0
+	copy_result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	copy_result_label.clip_contents = true
 	invite_col.add_child(copy_result_label)
 	options_button = UiStyle.make_button("", UiStyle.DIM, 30, 88.0)
 	options_button.name = "RoomOptions"
@@ -538,7 +540,7 @@ func _fit_lobby_scroll() -> void:
 		var c := l as Control
 		if c.visible:
 			header += c.get_combined_minimum_size().y + sep
-	var avail := maxf(320.0, LOGICAL_HEIGHT - SCREEN_MARGIN - header)
+	var avail := maxf(240.0, minf(LOGICAL_HEIGHT, size.y) - SCREEN_MARGIN - header - 8.0)
 	lobby_scroll.custom_minimum_size = Vector2(0, minf(lobby_box.get_combined_minimum_size().y, avail))
 
 
@@ -611,7 +613,7 @@ func _refresh_lobby() -> void:
 	link_label.text = invite_url
 	link_label.visible = false
 	share_button.visible = bridge != null and bridge.can_share()
-	copy_result_label.visible = _copy_result_key != ""
+	copy_result_label.visible = true
 	countdown_label.visible = rs == "countdown" or rs == "ready" or rs == "planning"
 	ready_button.visible = full or rs == "ready" or rs == "countdown" or rs == "planning"
 	if coop:

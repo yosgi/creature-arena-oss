@@ -100,6 +100,15 @@ html = html.replace("</head>", '<meta name="viewport" content="width=device-widt
 html = html.replace("<head>", '''<head>
 <base href="/">
 <style>
+/* iOS clipboard fallback can focus a temporary field. Keep browser scrolling
+   disabled; scrolling inside Godot panels remains available. */
+html, body {
+  margin: 0 !important;
+  width: 100%;
+  height: 100%;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
 /* Render portrait content sharply on high-density phones while keeping the
    WebGL back buffer below the old adaptive desktop allocation. The visual
    viewport excludes mobile browser toolbars; safe-area insets exclude the
@@ -172,6 +181,7 @@ if needle not in html:
     raise SystemExit("Godot loader script tag not found")
 (out / "index.html").write_text(html.replace(needle, f'<script src="{loader_name}"></script>\n<script src="{diagnostics_name}"></script>\n{needle}'))
 (out / "version.json").write_text(json.dumps({"source_commit": os.environ.get("ARENA_SOURCE_COMMIT", "unknown")}) + "\n")
+(out / "_redirects").write_text("/join/* /index.html 200\n")
 (out / "_headers").write_text(
     "/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/"
     + loader_name + "\n  Cache-Control: public, max-age=31536000, immutable\n"

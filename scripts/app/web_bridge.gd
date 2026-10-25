@@ -146,15 +146,35 @@ func copy_to_clipboard(text: String) -> void:
 	var js := """(function(t){
 		var done = window.__creatureArenaCopyDone;
 		function fallback(){
+			var ta = null;
+			var selection = window.getSelection();
+			var ranges = [];
+			if (selection) for (var i = 0; i < selection.rangeCount; i++) ranges.push(selection.getRangeAt(i));
+			var active = document.activeElement;
+			var scrollX = window.scrollX, scrollY = window.scrollY;
+			var ok = false;
 			try {
-				var ta = document.createElement('textarea');
+				ta = document.createElement('textarea');
 				ta.value = t; ta.setAttribute('readonly', '');
-				ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
-				document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
-				var ok = document.execCommand('copy');
-				document.body.removeChild(ta);
+				ta.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px;';
+				document.body.appendChild(ta);
+				ta.focus({preventScroll:true});
+				ta.select(); ta.setSelectionRange(0, t.length);
+				ok = document.execCommand('copy');
+			} catch (e) {
+				ok = false;
+			} finally {
+				if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+				try {
+					if (selection) {
+						selection.removeAllRanges();
+						for (var j = 0; j < ranges.length; j++) selection.addRange(ranges[j]);
+					}
+					if (active && active.focus) active.focus({preventScroll:true});
+					window.scrollTo(scrollX, scrollY);
+				} catch (e) {}
 				done(!!ok);
-			} catch (e) { done(false); }
+			}
 		}
 		try {
 			if (navigator.clipboard && window.isSecureContext) {
