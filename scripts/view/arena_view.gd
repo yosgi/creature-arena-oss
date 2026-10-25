@@ -1235,6 +1235,15 @@ func _sync_units(delta: float) -> void:
 				continue
 		var was_visible: bool = v.visible
 		v.update(delta, u)
+		v.hop_height = 0.0
+		var effects = sim.get("ultimate_effects")
+		if effects is Array:
+			for effect in effects:
+				if effect is Dictionary and str(effect.get("pattern", "")) == "quake" and str(effect.get("owner_id", "")) == str(uid):
+					var interval := maxf(0.1, float(effect.get("interval", 0.9)))
+					var phase := fposmod(float(effect.get("age", 0.0)), interval) / interval
+					v.hop_height = 30.0 * sin(PI * phase)
+					break
 		v.visible = on_field or (v.faint_time >= 0.0 and v.alive_view)
 		if on_field and not was_visible:
 			_queue_sprite_prewarm(v)
@@ -1503,6 +1512,13 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var move_id: String = str(ev.get("move_id", ""))
 	var m := _move(move_id)
 	var col := _move_color(move_id)
+	if str(m.get("ultimate_pattern", "")) == "quake":
+		_tele.erase(id)
+		var caster = _views.get(str(ev.get("unit_id", "")))
+		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
+		_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
+		_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, at + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
+		return
 	var frames: Dictionary = _pfx.get_frames(str(m.get("vfx", "")))
 	var entry: Dictionary = _tele.get(id, {})
 	var focus := arena_size * 0.5
@@ -1566,7 +1582,7 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 			_fx.spawn_prim("cracks", focus, focus, col, {"r": 75.0, "life": 0.8})
 		"clones":
 			_fx.spawn_prim("afterimage", at, focus, col, {"n": 3, "r": 70.0, "life": 0.7})
-		"slam":
+		"slam", "quake":
 			_fx.spawn_pillars(at, col, 0.65)
 		"ring", "aura":
 			_fx.spawn_prim("spiral", at, focus, col, {"r": 65.0, "life": 0.7})
@@ -1602,7 +1618,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			"spikes":
 				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
 				_fx.spawn_pillars(focus, col, 0.4)
-			"slam":
+			"slam", "quake":
 				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.6})
 				_fx.spawn_debris(focus, col, 7, 0.55)
 			"clones":
@@ -1617,7 +1633,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 				_fx.spawn_prim("orbit", focus, focus, col, {"r": 44.0, "n": 4, "life": 0.55})
 			_:
 				_fx.spawn_ring(focus, 8.0, float(ev.get("radius", 70.0)), col, 5.0, 0.48)
-	if ["slam", "orb", "ricochet"].has(pattern):
+	if ["slam", "quake", "orb", "ricochet"].has(pattern):
 		_shake_t = 0.16
 		_shake_amp = SHAKE_AMP * 0.55
 

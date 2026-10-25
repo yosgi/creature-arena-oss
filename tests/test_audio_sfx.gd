@@ -172,6 +172,7 @@ func _test_mapping() -> void:
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "speed_up", "refreshed": true}, "player") == "", "duration refresh has no repeated status sound")
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "hit_ids": ["opponent_0"]}, "player") == "signature_hit", "signature hit")
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "hit_ids": []}, "player") == "signature_miss", "signature miss")
+	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "move_id": "canon_earthquake", "hit_ids": []}, "player") == "signature_cast", "quake starts a sequence rather than playing a miss sound")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "signature"}, "player") == "signature_cast", "signature card cast")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "evolve"}, "player") == "card_play", "normal card play")
 	_check(p.resolve_event({"type": "battle_ended", "winner": "opponent"}, "opponent") == "battle_win", "guest wins -> win sting")

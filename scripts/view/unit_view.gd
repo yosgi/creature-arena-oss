@@ -72,6 +72,7 @@ var team := ""                   # "A"（世界下方）| "B"（世界上方）�
 var creature_id := ""
 var sprites = null               # SpriteLibrary.SpriteSet
 var position := Vector2.ZERO
+var hop_height := 0.0              # Visual lift above the ground marker during Earthquake.
 var radius := 18.0
 var dir := 0
 var state := ""
@@ -533,7 +534,7 @@ func current_texture() -> Texture2D:
 func sprite_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
 	var foot: Vector2 = sprites.foot_offset if sprites != null else Vector2(0, 4)
 	var size := tex.get_size() * SPRITE_SCALE * extra_scale
-	var center := position - foot * SPRITE_SCALE * extra_scale
+	var center := position - foot * SPRITE_SCALE * extra_scale - Vector2(0, hop_height)
 	return Rect2(center - size * 0.5, size)
 
 

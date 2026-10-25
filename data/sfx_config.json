@@ -307,6 +307,10 @@
     "signature_resolved": {
       "cases": [
         {
+          "equals": {"move_id": "canon_earthquake"},
+          "sfx": "signature_cast"
+        },
+        {
           "nonempty": "hit_ids",
           "sfx": "signature_hit"
         }
