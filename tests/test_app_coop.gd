@@ -602,13 +602,12 @@ func _test_difficulty_page() -> void:
 	root.add_child(screen)
 	await process_frame
 	_check(screen.coop_box.visible and not screen.mode_box.visible, "difficulty page shown")
-	_check(screen.coop_difficulty_buttons.keys() == ["easy", "normal", "hard"], "three difficulties in order")
-	_check(screen.coop_touch != null and screen.coop_touch.item_count() == 3, "difficulty buttons registered with touch_list")
+	_check(screen.coop_difficulty_selector.item_count == 3 and screen.coop_selected_difficulty == "normal", "compact difficulty selector defaults to normal")
 	screen.refresh()
-	_check(screen.coop_touch.item_count() == 3, "refresh does not re-register")
-	for d in ["easy", "normal", "hard"]:
-		var b: Button = screen.coop_difficulty_buttons[d]
-		_check(not b.disabled and b.text.contains(Loc.t("room.coop.difficulty." + d)) and b.text.contains("+%d" % int(AppSettings.DIFFICULTY_QUALITY[d])), "%s button: name + quality (%s)" % [d, b.text])
+	_check(screen.coop_difficulty_selector.item_count == 3, "refresh does not duplicate difficulty options")
+	for i in 3:
+		var d: String = ["easy", "normal", "hard"][i]
+		_check(screen.coop_difficulty_selector.get_item_text(i) == Loc.t("room.coop.difficulty." + d), "%s difficulty option" % d)
 	_check(screen.coop_note_label.text == Loc.t("room.coop.odds_hint"), "harder = rarer eggs explained")
 	_check(screen.coop_team_label.text.contains("Bulbasaur") and screen.coop_team_label.text.contains("Squirtle"), "local team shown")
 	_check(screen.status_label.text == Loc.t("room.coop.select_title"), "page title")
@@ -616,8 +615,8 @@ func _test_difficulty_page() -> void:
 	_check(col.size.y <= 1280.0, "difficulty page fits 720x1280 (%s)" % col.size)
 	Loc.set_locale("zh_CN")
 	var zh: Array = []
-	for d in ["easy", "normal", "hard"]:
-		zh.append((screen.coop_difficulty_buttons[d] as Button).text.split("\n")[0])
+	for i in 3:
+		zh.append(screen.coop_difficulty_selector.get_item_text(i))
 	_check(zh == ["简单", "普通", "困难"], "difficulties in Chinese (%s)" % [zh])
 	_check(col.size.y <= 1280.0, "difficulty page in Chinese fits (%s)" % col.size)
 	Loc.set_locale("en")
@@ -625,13 +624,15 @@ func _test_difficulty_page() -> void:
 	screen.coop_difficulty_chosen.connect(func(d: String) -> void: picked.append(d))
 	var back := [0]
 	screen.mode_select_requested.connect(func() -> void: back[0] += 1)
-	(screen.coop_difficulty_buttons["hard"] as Button).pressed.emit()
+	screen.coop_difficulty_selector.select(2)
+	screen.coop_difficulty_selector.item_selected.emit(2)
+	screen.coop_create_button.pressed.emit()
 	screen.coop_back_button.pressed.emit()
 	_check(picked == ["hard"] and back[0] == 1, "difficulty pick / back signals")
 	# 队伍不完整 → 全部禁用并说明
 	p.team = ["bulbasaur"]
 	screen.refresh()
-	_check((screen.coop_difficulty_buttons["easy"] as Button).disabled and screen.coop_team_label.text == Loc.t("room.coop.reason.team_invalid"), "invalid local team blocks creation")
+	_check(screen.coop_create_button.disabled and screen.coop_team_label.text == Loc.t("room.coop.reason.team_invalid"), "invalid local team blocks creation")
 	screen.queue_free()
 	# 无进度服务
 	var s3 = RoomScreen.new()
@@ -639,7 +640,7 @@ func _test_difficulty_page() -> void:
 	s3.setup_coop_select(null)
 	root.add_child(s3)
 	await process_frame
-	_check((s3.coop_difficulty_buttons["normal"] as Button).disabled and s3.coop_team_label.text == Loc.t("room.coop.reason.progress_unavailable"), "no progress service -> explained")
+	_check(s3.coop_create_button.disabled and s3.coop_team_label.text == Loc.t("room.coop.reason.progress_unavailable"), "no progress service -> explained")
 	s3.queue_free()
 	await process_frame
 
@@ -657,7 +658,9 @@ func _test_create_coop_from_app() -> void:
 	await process_frame
 	_check(app.screen.get_script() == RoomScreen and app.screen.coop_box.visible and api.calls.is_empty(), "co-op entry -> difficulty page, no room yet")
 	api.result = _create_ok("s0", "hard")
-	(app.screen.coop_difficulty_buttons["hard"] as Button).pressed.emit()
+	app.screen.coop_difficulty_selector.select(2)
+	app.screen.coop_difficulty_selector.item_selected.emit(2)
+	app.screen.coop_create_button.pressed.emit()
 	await process_frame
 	_check(api.calls == [["create", "coop_pve"]], "create request mode coop_pve")
 	_check(api.create_extra.size() == 1 and api.create_extra[0] == {"difficulty": "hard", "team": TEAM}, "create carries difficulty + local team (%s)" % [api.create_extra])
@@ -721,7 +724,7 @@ func _test_lobby_host_view() -> void:
 	_check(screen.lobby_diff_row.visible and (screen.lobby_diff_buttons["normal"] as Button).text == Loc.t("room.coop.difficulty.current", {"name": Loc.t("room.coop.difficulty.normal")}), "host sees difficulty buttons, current marked")
 	_check(remote.count_joined() == 2 and remote.get_seat_ids() == ["s0", "s1"], "AI seats don't count as players")
 	var touch = screen.lobby_touch
-	_check(touch != null and touch.item_count() >= 8, "all lobby buttons registered with touch_list (%d)" % (touch.item_count() if touch != null else -1))
+	_check(touch != null and touch.item_count() >= 5, "visible lobby buttons registered with touch_list (%d)" % (touch.item_count() if touch != null else -1))
 	var all_text := ""
 	for l in [screen.status_label, screen.sub_label, screen.coop_diff_label, screen.coop_enc_label, screen.coop_rule_label, screen.coop_change_label]:
 		all_text += (l as Label).text + "\n"
@@ -814,7 +817,7 @@ func _test_guest_lobby() -> void:
 	root.add_child(screen)
 	await process_frame
 	_check(not screen.lobby_diff_row.visible and not remote.can_change_difficulty(), "guest cannot change difficulty")
-	_check(screen.coop_change_label.text == Loc.t("room.coop.difficulty_guest_hint"), "guest told the host picks")
+	_check(screen.coop_change_label.text == "", "guest sees uncluttered lobby")
 	_check(not remote.change_difficulty("hard") and _cur().sent_of_type("set_difficulty").is_empty(), "guest change_difficulty sends nothing")
 	_check(not screen.ready_button.disabled, "guest can ready right away")
 	screen.ready_button.pressed.emit()
@@ -1110,8 +1113,7 @@ func _test_battle_ui_and_spectate() -> void:
 	root.add_child(screen)
 	screen.setup(remote, null)
 	await process_frame
-	var strip_text: String = screen.coop_strip.text
-	_check(strip_text.contains(Loc.t("room.coop.difficulty.normal")) and strip_text.contains(Loc.t("progress.npc.bug_catcher")) and strip_text.contains(Loc.t("room.coop.ai_n", {"n": 1})) and strip_text.contains(Loc.t("room.coop.ai_n", {"n": 2})), "battle strip: difficulty, encounter and opponents (%s)" % strip_text)
+	_check(screen.coop_strip == null, "battle has no encounter strip over the field")
 	_check(not screen.reward_panel.visible, "no reward panel before the result")
 	# 本席位全灭、队友仍在作战 → 横幅，画面照常
 	_push({"t": "snapshot", "tick": 40, "state": {"tick": 40, "elapsed": 1.3, "alive": {"a1": false, "a2": true, "b1": true, "b2": true}}}, remote)
@@ -1123,7 +1125,7 @@ func _test_battle_ui_and_spectate() -> void:
 	screen.reward_retry_button.pressed.emit()
 	_check(not screen.reward_retry_button.visible and screen.reward_panel.visible and screen.reward_label.text != "" and str(remote.coop_claims.state) == "settled", "retry -> rewards shown (%s)" % screen.reward_label.text)
 	Loc.set_locale("zh_CN")
-	_check(screen.coop_strip.text.contains("普通") and screen.coop_strip.text.contains("捕虫少年阿力"), "strip follows language (%s)" % screen.coop_strip.text)
+	_check(screen.coop_strip == null, "language switch does not restore encounter strip")
 	Loc.set_locale("en")
 	screen.queue_free()
 	await process_frame

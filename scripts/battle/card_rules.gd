@@ -632,7 +632,18 @@ func resolve_target(sim, side: String, card: Dictionary, target: Dictionary) -> 
 				return {"unit_id": uid}
 			var auto_id: String = sim.get_swap_target(side)
 			return {"unit_id": auto_id} if auto_id != "" else {}
-		"shield", "evolve":
+		"shield":
+			var uid := String(target.get("unit_id", ""))
+			if uid == "":
+				uid = String(sim.active.get(side, ""))
+			for ally in sim.sides:
+				if not sim.same_team(side, String(ally)) or String(sim.active.get(ally, "")) != uid:
+					continue
+				var protected_unit = sim.get_active_unit(String(ally))
+				if protected_unit != null and protected_unit.is_alive() and protected_unit.is_on_field():
+					return {"unit_id": uid}
+			return {}
+		"evolve":
 			var cur = sim.get_active_unit(side)
 			if cur == null or not cur.is_alive() or not cur.is_on_field():
 				return {}
@@ -741,6 +752,13 @@ func card_targets(sim, side: String, card_id: String, preview: bool = false) -> 
 					e["max_stage"] = a.max_evolution_stage
 					e["next_name_key"] = _stage_name_key(sim, a, nxt)
 				out.append(e)
+			if String(card["kind"]) == "shield":
+				for ally in sim.sides:
+					if String(ally) == side or not sim.same_team(side, String(ally)):
+						continue
+					var protected_unit = sim.get_active_unit(String(ally))
+					if protected_unit != null:
+						out.append(_target_entry(sim, protected_unit, _check(sim, side, card, {"unit_id": protected_unit.id}, cost, false)))
 		"signature":
 			var owner = sim.units.get(String(card["unit_id"]))
 			if owner != null:

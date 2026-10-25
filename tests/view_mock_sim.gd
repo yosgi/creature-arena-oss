@@ -422,6 +422,11 @@ func card_targets(side: String, card_id: String) -> Array:
 			var a = get_active_unit(side)
 			if a != null:
 				units_list = [a]
+			if kind == "shield":
+				for mate in teammates(side):
+					var ally = get_active_unit(str(mate))
+					if ally != null:
+						units_list.append(ally)
 		"signature":
 			var o = units.get(str(c.get("unit_id", "")))
 			if o != null:
@@ -518,7 +523,13 @@ func can_play_card(side: String, card_id: String, target: Dictionary = {}) -> Di
 			if act == null or not act.is_on_field():
 				state_reason = "swap_in_progress"
 			elif target.has("unit_id") and str(target["unit_id"]) != act.id:
-				target_reason = "invalid_target"
+				var valid_ally := false
+				for mate in teammates(side):
+					var ally = get_active_unit(str(mate))
+					if ally != null and ally.is_alive() and ally.is_on_field() and str(target["unit_id"]) == ally.id:
+						valid_ally = true
+				if not valid_ally:
+					target_reason = "invalid_target"
 		"partner":
 			var tu2: MockUnit = units.get(str(target.get("unit_id", ""))) if target.has("unit_id") else null
 			if get_bench_units(side).is_empty() and _team_partner_id(side) == "":

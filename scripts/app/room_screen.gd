@@ -3,8 +3,8 @@ extends Control
 # 好友房间页（协议 v5，docs/v6_contract.md 第 7 节）：
 # - 模式选择（未传会话时）：显式三个入口"1v1 好友对战""2v2 四人对战""双人合作挑战" + 返回 → mode_chosen(mode) / menu_requested。
 #   服务器协议低于 v5 时合作入口禁用并说明（set_coop_supported）。
-# - 合作难度选择（setup_coop_select(progress)）：三个大按钮 简单 / 普通 / 困难（各写明品质 +0 / +1 / +2）、"难度越高稀有蛋机会越高"、
-#   本机编队；没有资格检查。选中 → coop_difficulty_chosen(difficulty)；返回 → mode_select_requested。
+# - 合作建房：一个难度选择器和一个创建房间按钮；沿用本机编队。
+#   创建 → coop_difficulty_chosen(difficulty)；返回 → mode_select_requested。
 # - 合作大厅：难度、对手（开战前"随机对手"，开战后本场 NPC 与地形）、两名真人（队伍、准备）与两个 AI 席位
 #  （开战前"随机对手"，开战后本场阵容）；房主开战前可在大厅直接改难度（session.change_difficulty → set_difficulty，
 #   成功后双方需重新准备；被拒 / 未送达时在面板里说明）。
@@ -23,7 +23,7 @@ const AppErrors := preload("res://scripts/app/app_errors.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
-# 可滚动列表的"轻点 vs 滑动"判定（v5 第 3 节）：合作难度列表与大厅里的按钮都登记为条目（U-1：大厅按钮全部 add_item）
+# 可滚动列表的"轻点 vs 滑动"判定（v5 第 3 节）：大厅里的按钮登记为条目
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 
 signal menu_requested()
@@ -84,10 +84,9 @@ var coop_box: VBoxContainer
 var coop_note_label: Label
 var coop_team_label: Label
 var coop_notice_label: Label
-var coop_list: VBoxContainer
-var coop_scroll: ScrollContainer
-var coop_touch = null       # touch_list.gd（合作难度列表）
-var coop_difficulty_buttons: Dictionary = {}   # difficulty -> Button（难度选择页）
+var coop_difficulty_selector: OptionButton
+var coop_create_button: Button
+var coop_selected_difficulty := "normal"
 var coop_back_button: Button
 var coop_panel: PanelContainer
 var coop_diff_label: Label
@@ -96,6 +95,11 @@ var coop_rule_label: Label
 var coop_change_label: Label
 var lobby_diff_row: HBoxContainer
 var lobby_diff_buttons: Dictionary = {}   # difficulty -> Button（大厅内房主改难度）
+var options_button: Button
+var options_overlay: ColorRect
+var options_panel: PanelContainer
+var options_close_button: Button
+var options_title_label: Label
 var _diff_failed := ""          # 最近一次改难度被拒的原因（"" 表示无）
 var _team_failed := false
 var _last_difficulty := ""
@@ -117,10 +121,11 @@ func set_coop_supported(on: bool) -> void:
 
 
 # 合作选关页（无会话）：progress 为进度服务（可空：显示"本机进度不可用"）；notice_key 为顶部提示（如改选后需重新邀请）
-func setup_coop_select(p_progress, notice_key: String = "") -> void:
+func setup_coop_select(p_progress, notice_key: String = "", preferred_difficulty: String = "normal") -> void:
 	coop_select_mode = true
 	coop_progress = p_progress
 	coop_notice_key = notice_key
+	coop_selected_difficulty = preferred_difficulty if preferred_difficulty in ["easy", "normal", "hard"] else "normal"
 	refresh()
 
 
@@ -147,7 +152,8 @@ func _process(delta: float) -> void:
 		_copy_result_left -= delta
 		if _copy_result_left <= 0.0:
 			_copy_result_key = ""
-			copy_result_label.text = " "
+			copy_result_label.text = ""
+			copy_result_label.visible = false
 	if session != null and session.get_room_state() == "countdown":
 		_update_countdown()
 
@@ -175,7 +181,7 @@ func _build() -> void:
 	mode_back_button.pressed.connect(_on_menu_pressed)
 	mode_box.add_child(mode_back_button)
 
-	# 合作难度选择：三个大按钮（一屏放得下；仍放在 touch_list 滚动区里，小屏 / 大字号时可滑动且不误触）
+	# 建房只需要选难度和一个主要操作；其他规则留给房间设置。
 	coop_box = UiStyle.make_vbox(16)
 	col.add_child(coop_box)
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
@@ -184,25 +190,22 @@ func _build() -> void:
 	coop_box.add_child(coop_note_label)
 	coop_team_label = UiStyle.make_label("", 26, UiStyle.PLAYER_ACCENT)
 	coop_box.add_child(coop_team_label)
-	coop_scroll = ScrollContainer.new()
-	coop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	coop_scroll.custom_minimum_size = Vector2(0, 560)
-	coop_box.add_child(coop_scroll)
-	coop_list = UiStyle.make_vbox(16)
-	coop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	coop_scroll.add_child(coop_list)
-	coop_touch = TouchList.attach(coop_scroll)
-	for pair in [["easy", UiStyle.GREEN], ["normal", UiStyle.GOLD], ["hard", UiStyle.RED]]:
-		var d: String = pair[0]
-		var b := UiStyle.make_button("", pair[1], 34, 168.0)
-		b.name = "Difficulty_" + d
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_on_coop_difficulty_pressed.bind(d))
-		coop_list.add_child(b)
-		coop_difficulty_buttons[d] = b
-		# 轻点触发 pressed（禁用的条目不触发）；从条目上起滑则滚动列表
-		coop_touch.add_item(b)
-		TouchList.enable_keyboard_focus(b)
+	coop_difficulty_selector = OptionButton.new()
+	coop_difficulty_selector.name = "CoopDifficulty"
+	coop_difficulty_selector.custom_minimum_size = Vector2(0, 100)
+	coop_difficulty_selector.add_theme_font_override("font", Loc.font())
+	coop_difficulty_selector.add_theme_font_size_override("font_size", 32)
+	coop_difficulty_selector.add_theme_stylebox_override("normal", UiStyle._box(UiStyle.BUTTON_BG, UiStyle.PANEL_EDGE, UiStyle.GOLD, 3))
+	coop_difficulty_selector.get_popup().add_theme_font_override("font", Loc.font())
+	coop_difficulty_selector.get_popup().add_theme_font_size_override("font_size", 30)
+	coop_difficulty_selector.item_selected.connect(func(index: int) -> void:
+		coop_selected_difficulty = ["easy", "normal", "hard"][index]
+		ui_sound.emit("ui_click"))
+	coop_box.add_child(coop_difficulty_selector)
+	coop_create_button = UiStyle.make_button("", UiStyle.GREEN, 38, 116.0)
+	coop_create_button.name = "CreateCoopRoom"
+	coop_create_button.pressed.connect(func() -> void: _on_coop_difficulty_pressed(coop_selected_difficulty))
+	coop_box.add_child(coop_create_button)
 	coop_back_button = UiStyle.make_button("", UiStyle.DIM, 34, 100.0)
 	coop_back_button.pressed.connect(_on_coop_back_pressed)
 	coop_box.add_child(coop_back_button)
@@ -232,9 +235,9 @@ func _build() -> void:
 	coop_enc_label = UiStyle.make_label("", 26, UiStyle.RIVAL_ACCENT)
 	coop_col.add_child(coop_enc_label)
 	coop_rule_label = UiStyle.make_label("", 24, UiStyle.DIM)
-	coop_col.add_child(coop_rule_label)
+	coop_rule_label.visible = false
 	lobby_diff_row = UiStyle.make_hbox(10)
-	coop_col.add_child(lobby_diff_row)
+	lobby_diff_row.visible = false
 	for pair in [["easy", UiStyle.GREEN], ["normal", UiStyle.GOLD], ["hard", UiStyle.RED]]:
 		var d: String = pair[0]
 		var b := UiStyle.make_button("", pair[1], 28, 84.0)
@@ -273,7 +276,11 @@ func _build() -> void:
 	share_button.pressed.connect(_on_share_pressed)
 	link_buttons.add_child(share_button)
 	copy_result_label = UiStyle.make_label(" ", 26, UiStyle.GREEN)
+	copy_result_label.visible = false
 	invite_col.add_child(copy_result_label)
+	options_button = UiStyle.make_button("", UiStyle.DIM, 30, 88.0)
+	options_button.name = "RoomOptions"
+	options_button.pressed.connect(_open_options)
 
 	countdown_label = UiStyle.make_label("", 120, UiStyle.GOLD)
 	lobby_box.add_child(countdown_label)
@@ -282,19 +289,19 @@ func _build() -> void:
 	team_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		team_requested.emit())
-	lobby_box.add_child(team_button)
+	# 编队、改难度、离开房间统一放进设置弹窗。
 	ready_button = UiStyle.make_button("", UiStyle.GREEN, 40)
 	ready_button.pressed.connect(_on_ready_pressed)
 	lobby_box.add_child(ready_button)
+	lobby_box.add_child(options_button)
 	rematch_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 40)
 	rematch_button.pressed.connect(_on_rematch_pressed)
 	lobby_box.add_child(rematch_button)
 	leave_button = UiStyle.make_button("", UiStyle.RED, 36)
 	leave_button.pressed.connect(_on_leave_pressed)
-	lobby_box.add_child(leave_button)
+	_build_options_overlay()
 	# U-1：大厅里所有按钮都登记到 touch_list（含房主改难度的三个按钮）
-	var lobby_buttons: Array = [lobby_diff_buttons["easy"], lobby_diff_buttons["normal"], lobby_diff_buttons["hard"],
-		copy_button, share_button, team_button, ready_button, rematch_button, leave_button]
+	var lobby_buttons: Array = [copy_button, share_button, options_button, ready_button, rematch_button]
 	for b in lobby_buttons:
 		lobby_touch.add_item(b)
 		TouchList.enable_keyboard_focus(b)
@@ -311,6 +318,61 @@ func _build() -> void:
 	menu_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 38)
 	menu_button.pressed.connect(_on_menu_pressed)
 	error_box.add_child(menu_button)
+
+
+func _build_options_overlay() -> void:
+	options_overlay = ColorRect.new()
+	options_overlay.name = "RoomOptionsOverlay"
+	options_overlay.color = Color(0.02, 0.05, 0.07, 0.88)
+	options_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	options_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	options_overlay.visible = false
+	add_child(options_overlay)
+	options_panel = UiStyle.make_panel()
+	options_panel.name = "RoomOptionsPanel"
+	options_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	options_panel.position = Vector2(-310, -360)
+	options_panel.size = Vector2(620, 720)
+	options_overlay.add_child(options_panel)
+	var scroll := ScrollContainer.new()
+	scroll.name = "OptionsScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	options_panel.add_child(scroll)
+	var content := UiStyle.make_vbox(16)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	options_title_label = UiStyle.make_label("", 38, UiStyle.WHITE)
+	content.add_child(options_title_label)
+	content.add_child(team_button)
+	content.add_child(coop_rule_label)
+	content.add_child(lobby_diff_row)
+	content.add_child(leave_button)
+	options_close_button = UiStyle.make_button("", UiStyle.GOLD, 32, 88.0)
+	options_close_button.name = "RoomOptionsClose"
+	options_close_button.pressed.connect(_close_options)
+	content.add_child(options_close_button)
+	options_overlay.resized.connect(_fit_options_overlay)
+	_fit_options_overlay()
+
+
+func _fit_options_overlay() -> void:
+	if options_panel == null:
+		return
+	var logical := options_overlay.size
+	options_panel.size = Vector2(minf(620.0, logical.x - 40.0), minf(720.0, logical.y - 80.0))
+	options_panel.position = (logical - options_panel.size) * 0.5
+
+
+func _open_options() -> void:
+	ui_sound.emit("ui_click")
+	options_overlay.visible = true
+	_fit_options_overlay()
+
+
+func _close_options() -> void:
+	ui_sound.emit("ui_click")
+	options_overlay.visible = false
 
 
 # 模式入口：大字标题 + 小字说明，标签不拦截点击（同主菜单入口）
@@ -394,6 +456,9 @@ func _refresh_static_texts() -> void:
 	draining_label.text = Loc.t("room.draining_notice")
 	coop_back_button.text = Loc.t("room.mode.back")
 	coop_rule_label.text = Loc.t("room.coop.rule_reward")
+	options_button.text = Loc.t("room.options")
+	options_title_label.text = Loc.t("room.options.title")
+	options_close_button.text = Loc.t("room.options.close")
 	for m in _mode_labels:
 		var parts: Array = _mode_labels[m]
 		(parts[0] as Label).text = Loc.t("room.mode." + str(m))
@@ -444,6 +509,8 @@ func _show_only(box: Control) -> void:
 	for b in [mode_box, coop_box, busy_box, lobby_box, error_box]:
 		(b as Control).visible = b == box
 	lobby_scroll.visible = box == lobby_box
+	if box != lobby_box and options_overlay != null:
+		options_overlay.visible = false
 
 
 # 大厅滚动区高度：内容高度与（逻辑屏高 − 标题区）取小；内容放得下时与不滚动时外观一致
@@ -461,7 +528,7 @@ func _fit_lobby_scroll() -> void:
 	lobby_scroll.custom_minimum_size = Vector2(0, minf(lobby_box.get_combined_minimum_size().y, avail))
 
 
-# 合作难度选择：三个难度按钮（文字按当前语言刷新）；本机编队来自进度服务。没有资格检查。
+# 合作建房：刷新难度选择器的翻译；本机编队来自进度服务。
 func _refresh_coop_select() -> void:
 	var p = coop_progress
 	status_label.text = Loc.t("room.coop.select_title")
@@ -469,6 +536,12 @@ func _refresh_coop_select() -> void:
 	coop_notice_label.visible = coop_notice_key != ""
 	coop_notice_label.text = Loc.t(coop_notice_key) if coop_notice_key != "" else ""
 	coop_note_label.text = Loc.t("room.coop.odds_hint")
+	coop_note_label.visible = false
+	coop_difficulty_selector.clear()
+	for d in ["easy", "normal", "hard"]:
+		coop_difficulty_selector.add_item(Loc.t("room.coop.difficulty." + d))
+	coop_difficulty_selector.select(["easy", "normal", "hard"].find(coop_selected_difficulty))
+	coop_create_button.text = Loc.t("room.coop.create_room")
 	var team: Array = RemoteSession.CoopClaims.local_team(p)
 	var blocked_key := ""
 	if p == null:
@@ -481,10 +554,8 @@ func _refresh_coop_select() -> void:
 	else:
 		coop_team_label.text = Loc.t("room.coop.your_team", {"team": RemoteSession.CoopClaims.family_names(p, team)})
 		coop_team_label.add_theme_color_override("font_color", UiStyle.PLAYER_ACCENT)
-	for d in coop_difficulty_buttons:
-		var b: Button = coop_difficulty_buttons[d]
-		b.text = Loc.t("room.coop.difficulty." + str(d)) + NL + Loc.t("room.coop.difficulty.%s.hint" % str(d))
-		b.disabled = blocked_key != ""
+	coop_create_button.disabled = blocked_key != ""
+	coop_difficulty_selector.disabled = blocked_key != ""
 
 
 func _refresh_error() -> void:
@@ -512,6 +583,8 @@ func _refresh_lobby() -> void:
 	var votes: Dictionary = session.get_rematch_votes()
 	for which in ids:
 		_refresh_seat_row(which, rs, votes)
+		if coop and session.relation_of(which) == "ai":
+			(seat_rows[which]["row"] as Control).visible = session.has_encounter()
 
 	var my_ready: bool = session.is_my_ready()
 	var invite_url: String = session.get_invite_url()
@@ -522,7 +595,9 @@ func _refresh_lobby() -> void:
 	# 邀请面板只对房主显示（邀请链接只随房主席位保存）
 	invite_panel.visible = waiting and invite_url != "" and not draining and session.is_host_seat(my_seat)
 	link_label.text = invite_url
+	link_label.visible = false
 	share_button.visible = bridge != null and bridge.can_share()
+	copy_result_label.visible = _copy_result_key != ""
 	countdown_label.visible = rs == "countdown" or rs == "ready"
 	ready_button.visible = full or rs == "ready" or rs == "countdown"
 	ready_button.disabled = not online
@@ -530,7 +605,11 @@ func _refresh_lobby() -> void:
 	team_button.visible = rs != "playing" and rs != "finished" and rs != "closed"
 	team_button.disabled = not online
 	team_button.text = Loc.t("room.team.edit")
+	options_button.visible = rs != "playing" and rs != "closed"
 	coop_panel.visible = coop
+	coop_rule_label.visible = coop
+	if not coop:
+		lobby_diff_row.visible = false
 	if coop:
 		_refresh_coop_panel()
 	rematch_button.visible = rs == "finished"
@@ -625,10 +704,7 @@ func _refresh_coop_panel() -> void:
 		color = UiStyle.RED
 	elif pending != "":
 		note = Loc.t("room.coop.difficulty_changing")
-	elif can_change:
-		note = Loc.t("room.coop.difficulty_host_hint")
-	elif not session.is_host_seat(str(session.seat)) and (session.is_waiting_state(session.get_room_state()) or session.is_full_state(session.get_room_state())):
-		note = Loc.t("room.coop.difficulty_guest_hint")
+	# 一般操作说明放在设置弹窗；主屏只显示等待、错误与状态变化。
 	coop_change_label.visible = note != ""
 	coop_change_label.text = note
 	coop_change_label.add_theme_color_override("font_color", color)
@@ -798,5 +874,6 @@ func _show_copy_result(key: String, ok: bool) -> void:
 		return
 	_copy_result_key = key
 	copy_result_label.text = Loc.t(key)
+	copy_result_label.visible = true
 	copy_result_label.add_theme_color_override("font_color", UiStyle.GREEN if ok else UiStyle.RED)
 	_copy_result_left = COPY_RESULT_SECONDS
