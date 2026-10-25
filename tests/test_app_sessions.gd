@@ -708,8 +708,10 @@ func _test_battle_screen() -> void:
 	_check(_cur().sent_of_type("rematch").size() == 1, "HUD restart -> rematch vote")
 	hud.exit_requested.emit()
 	_check(remote.phase == "ended" and _cur().sent_of_type("leave").size() == 1, "HUD exit -> leave")
+	var remote_binding: Callable = screen._bind_sim
 	screen.queue_free()
 	await process_frame
+	_check(not remote.is_connected("sim_changed", remote_binding), "finished battle releases its long-lived session callbacks")
 
 	# 单人：player 视角、非远程模式
 	var solo = SoloSession.new({}, func(_cfg, _seed: int) -> RefCounted: return MockSim.new())

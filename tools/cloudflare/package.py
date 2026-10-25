@@ -10,8 +10,11 @@ from pathlib import Path
 
 source = Path(sys.argv[1]).resolve()
 out = Path(sys.argv[2]).resolve()
-canvas_width = 1080
-canvas_height = 1920
+# The 1080x1920 back buffer adds substantial WebGL render-target pressure on
+# iPhone. 900x1600 still provides more than 2 physical pixels per CSS pixel on
+# the common 390px-wide portrait viewport while reducing its area by 31%.
+canvas_width = 900
+canvas_height = 1600
 if not (source / "index.html").is_file():
     raise SystemExit(f"No Godot Web export at {source}")
 if out == source or source in out.parents:
