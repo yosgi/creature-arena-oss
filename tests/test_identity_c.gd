@@ -375,7 +375,7 @@ func _t_golduck() -> void:
 	_check(me.form_id == "golduck" and me.identity_key == "psy_surge_cover" and me.role == "supporter", "golduck identity fields")
 	me.hp = 50000
 	sim.identity.counter_change(sim, me, "headache", 2, true)
-	var want := _expect(sim, me, en, "psyduck", "psy_surge", 14, "psychic")
+	var want := _expect(sim, me, en, "psyduck", "psy_surge", 12, "psychic")
 	var evs := _hit_me(sim, en, me)
 	_check(_procs(evs, "psy_surge", me.id).size() == 1 and _dmg_to(evs, en.id, _pid("psyduck", "psy_surge")) == want and en.has_status("attack_down_1"), "golduck's surge reaches an enemy 160 px away (%d dmg)" % want)
 	_check(_find(evs, "heal", {"unit_id": me.id}).size() == 1, "surge heals golduck")

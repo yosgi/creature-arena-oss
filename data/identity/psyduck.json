@@ -74,8 +74,9 @@
       "partner_skill": "canon_light_screen",
       "move_tuning": {
         "canon_water_pulse": {
-          "power": 13,
-          "notes": "哥达鸭的主伤害：水之波动威力 12 → 13，精神波之外仍能稳定收尾；精神波本身承担减益与自保。"
+          "power": 8,
+          "cooldown": 2.15,
+          "notes": "水之波动威力 13 → 8、CD 2.0 → 2.15 秒：保留精神波自保，降低持续远程输出。"
         }
       },
       "vfx": "identity_golduck",
@@ -209,7 +210,7 @@
             },
             {
               "do": "bonus_damage",
-              "power": 14,
+              "power": 12,
               "type": "psychic",
               "to": "area",
               "at": "self",

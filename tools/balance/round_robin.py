@@ -18,12 +18,12 @@ import tempfile
 import time
 
 
-def run(root, jobs, seeds, start_stage):
+def run(root, jobs, seeds, start_stage, focus=""):
 	tmp = tempfile.mkdtemp(prefix="rr_")
 	procs = []
 	t0 = time.time()
 	for shard in range(jobs):
-		env = dict(os.environ, RR_SHARD=str(shard), RR_SHARDS=str(jobs), RR_SEEDS=str(seeds), RR_START_STAGE=start_stage,
+		env = dict(os.environ, RR_SHARD=str(shard), RR_SHARDS=str(jobs), RR_SEEDS=str(seeds), RR_START_STAGE=start_stage, RR_FAMS=focus,
 			RR_OUT=os.path.join(tmp, "shard%d.json" % shard))
 		procs.append(subprocess.Popen(["godot", "--headless", "--path", root, "-s", "res://tools/balance/round_robin.gd"],
 			env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
@@ -62,19 +62,24 @@ def main():
 	p.add_argument("--seeds", type=int, default=1)
 	p.add_argument("--start-stage", choices=("1", "max"), default="1", help="开局阶段：默认 1；max 只用于最终形态专项对照")
 	p.add_argument("--out")
+	p.add_argument("--focus", default="", help="逗号分隔的进化线；只运行涉及这些进化线的对局")
 	p.add_argument("--quiet", action="store_true", help="只打印汇总行")
 	args = p.parse_args()
-	pairs, secs = run(os.path.abspath(args.root), args.jobs, args.seeds, args.start_stage)
+	pairs, secs = run(os.path.abspath(args.root), args.jobs, args.seeds, args.start_stage, args.focus)
 	rate, games = summarize(pairs)
-	v = sorted(rate.values())
-	print("round robin (start stage %s): %d battles, %d lines, %.0f s | stdev %.3f, min %.3f, max %.3f, in [0.45, 0.60]: %d" % (
-		args.start_stage, len(pairs), len(rate), secs, statistics.pstdev(v), v[0], v[-1], sum(0.45 <= x <= 0.60 for x in v)))
+	focus = [s.strip() for s in args.focus.split(",") if s.strip()]
+	reported = {k: rate[k] for k in focus if k in rate} if focus else rate
+	if not reported:
+		sys.exit("no battles matched --focus")
+	v = sorted(reported.values())
+	print("round robin (start stage %s): %d battles, %d lines%s, %.0f s | stdev %.3f, min %.3f, max %.3f, in [0.45, 0.60]: %d" % (
+		args.start_stage, len(pairs), len(reported), " (focus)" if focus else "", secs, statistics.pstdev(v), v[0], v[-1], sum(0.45 <= x <= 0.60 for x in v)))
 	print("pace: avg %.1fs, >200s %d | evolutions %d (%.2f per battle)" % (
 		statistics.mean(r["seconds"] for r in pairs), sum(r["seconds"] > 200 for r in pairs),
 		sum(r["a_evolutions"] + r["b_evolutions"] for r in pairs),
 		statistics.mean(r["a_evolutions"] + r["b_evolutions"] for r in pairs)))
 	if not args.quiet:
-		for i, (k, r) in enumerate(sorted(rate.items(), key=lambda kv: -kv[1]), 1):
+		for i, (k, r) in enumerate(sorted(reported.items(), key=lambda kv: -kv[1]), 1):
 			print("%3d %-12s %.3f (%d)" % (i, k, r, games[k]))
 	if args.out:
 		with open(args.out, "w") as f:

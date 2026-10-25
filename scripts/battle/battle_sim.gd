@@ -1637,7 +1637,9 @@ func basic_attack_multiplier(attacker, move_id: String, mv: Dictionary) -> float
 func compute_damage(attacker, target, move_id: String, from_partner: bool = false, override: Dictionary = {}) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	var mtype := String(override.get("type", mv.get("type", "normal")))
-	var effectiveness: float = config.type_multiplier(mtype, target.type)
+	var effectiveness: float = config.type_multiplier(mtype, target.type, target.secondary_type)
+	if effectiveness <= 0.0:
+		return {"amount": 0, "effectiveness": 0.0, "terrain_multiplier": 1.0, "shield_multiplier": 1.0, "critical": false}
 	var terrain_mult: float = config.terrain_type_multiplier(terrain, mtype) * UltimatePatterns.attack_mult(self, attacker, mtype)
 	var shield_mult: float = 1.0 - target.shield_reduction if target.has_shield() else 1.0
 	var taken_mult: float = damage_taken_mult(target, attacker) * UltimatePatterns.defense_mult(self, target)
@@ -1669,7 +1671,7 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 	var crit_cfg: Dictionary = config.section("combat").get("crit", {}) if config.section("combat").get("crit", {}) is Dictionary else {}
 	var crit_exp := 1.0 + crit_rate(attacker, target, move_id) * (maxf(1.0, float(crit_cfg.get("mult", 1.0))) - 1.0)
 	var pmult: float = partner_mult("attack_mult") if attacker.is_partner else 1.0
-	return power * basic_attack_multiplier(attacker, move_id, mv) * effective_attack(attacker) / effective_defense(target) * config.type_multiplier(mtype, target.type) \
+	return power * basic_attack_multiplier(attacker, move_id, mv) * effective_attack(attacker) / effective_defense(target) * config.type_multiplier(mtype, target.type, target.secondary_type) \
 		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
 
 
@@ -1706,6 +1708,9 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		return 0
 	var fp: bool = (attacker != null and attacker.is_partner) if from_partner < 0 else from_partner == 1
 	var mv: Dictionary = config.move(move_id)
+	# Main-series status moves generally ignore the damage type chart.
+	if float(mv.get("power", 0.0)) > 0.0 and config.type_multiplier(String(mv.get("type", "normal")), target.type, target.secondary_type) <= 0.0:
+		return 0
 	if UltimatePatterns.intercept_clone(self, target, move_id, mv):
 		return 0
 	if is_protected(target):
@@ -1714,7 +1719,7 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 	var amount := 0
 	if float(mv.get("power", 0.0)) > 0.0:
 		var dmg := compute_damage(attacker, target, move_id, fp)
-		amount = maxi(1, int(round(float(dmg["amount"]) * damage_scale)))
+		amount = maxi(0, int(round(float(dmg["amount"]) * damage_scale)))
 		# v7：护卫转伤（redirect）先把一部分伤害转给同队护卫者
 		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
 		# 事件、资源进度和飘字都应记录实际扣血；超出剩余 HP 的过量伤害不算入。

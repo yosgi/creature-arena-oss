@@ -55,6 +55,16 @@
         "canon_zen_headbutt",
         "canon_slack_off"
       ],
+      "move_tuning": {
+        "canon_zen_headbutt": {
+          "power": 14,
+          "notes": "意念头锤威力 17 → 14：降低自疗肉盾的持续近战输出。"
+        },
+        "canon_slack_off": {
+          "cooldown": 15.0,
+          "notes": "偷懒 CD 13 → 15 秒：延长自疗间隔。"
+        }
+      },
       "vfx": "identity_slowbro",
       "sfx": "identity_slowpoke",
       "audit": {

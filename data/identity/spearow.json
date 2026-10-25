@@ -50,8 +50,8 @@
       },
       "move_tuning": {
         "canon_drill_run": {
-          "power": 13,
-          "notes": "直冲钻威力 17 → 13：满动量的贯穿啄击承担爆发，短距离出手只剩基础伤害。"
+          "power": 11,
+          "notes": "直冲钻威力 17 → 11：满动量的贯穿啄击承担爆发，短距离出手只剩基础伤害。"
         }
       },
       "vfx": "identity_fearow",
@@ -210,7 +210,7 @@
               "do": "counter_consume",
               "id": "momentum",
               "n": 0,
-              "per_stack_power": 6
+              "per_stack_power": 4
             },
             {
               "do": "apply_status",
@@ -249,7 +249,7 @@
               "do": "counter_consume",
               "id": "momentum",
               "n": 0,
-              "per_stack_power": 5
+              "per_stack_power": 3
             }
           ],
           "decision": "peck_strike",

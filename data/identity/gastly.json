@@ -66,6 +66,10 @@
         "canon_hypnosis"
       ],
       "move_tuning": {
+        "canon_poison_jab": {
+          "power": 13,
+          "notes": "毒击威力 17 → 13：降低鬼斯通催眠切入后的普通伤害。"
+        },
         "canon_hypnosis": {
           "cooldown": 9.0,
           "notes": "鬼斯通同样以催眠开启切入：CD 12 → 9 秒；命中则瞬移到背后贴身爆发，失败则后撤重试。"
@@ -104,6 +108,10 @@
         "canon_hypnosis"
       ],
       "move_tuning": {
+        "canon_poison_jab": {
+          "power": 13,
+          "notes": "毒击威力 17 → 13：保留催眠突袭爆发，减少连续普攻压制。"
+        },
         "canon_hypnosis": {
           "cooldown": 8.0,
           "notes": "耿鬼的切入更频繁：CD 12 → 8 秒；中毒也能开启切入（venom_dive），催眠仍是最强的爆发开关。"

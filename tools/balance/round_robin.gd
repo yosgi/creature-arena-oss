@@ -2,6 +2,7 @@ extends SceneTree
 # 1v1 进化线循环赛的一个分片（由 round_robin.py 并行启动）。
 # 默认第 1 阶段开局，进化由真实手牌和战术 AI 决定；RR_START_STAGE=max 仅用于最终形态专项对照。
 # 环境变量：RR_SHARD / RR_SHARDS（分片序号 / 总数）、RR_SEEDS（每个对局每个座位的种子数）、RR_OUT（结果 JSON 路径）。
+# RR_FAMS 可限制为涉及指定进化线的对局，适合做局部改动的快速回归。
 # 每对宝可梦按种子 × 交换座位各打一场，双方都开战术 AI；结果按对局逐条写出。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
@@ -12,6 +13,7 @@ func _initialize() -> void:
 	var seeds := maxi(1, int(OS.get_environment("RR_SEEDS")))
 	var out_path := OS.get_environment("RR_OUT")
 	var opening_stage := OS.get_environment("RR_START_STAGE")
+	var focus: Array = OS.get_environment("RR_FAMS").split(",", false)
 	var cfg = BattleConfig.load_default()
 	var fams: Array = (cfg.data["creatures"] as Dictionary).keys()
 	fams.sort()
@@ -19,6 +21,8 @@ func _initialize() -> void:
 	var index := 0
 	for i in fams.size():
 		for j in range(i + 1, fams.size()):
+			if not focus.is_empty() and not focus.has(fams[i]) and not focus.has(fams[j]):
+				continue
 			index += 1
 			if index % shards != shard:
 				continue

@@ -63,8 +63,10 @@
       "partner_skill": "canon_incinerate",
       "move_tuning": {
         "canon_fire_spin": {
+          "power": 7,
           "range": 225,
-          "notes": "火焰旋涡射程 210 → 225：九尾在 100 像素外命中才会封锁（lattice_seal），稍远的射程让它能在快速切入者到达前铺出火环；威力不变。"
+          "cooldown": 2.2,
+          "notes": "火焰旋涡威力 10 → 7、射程 210 → 225、CD 1.84 → 2.2 秒：保留远程铺场，但降低直伤。"
         }
       },
       "vfx": "identity_ninetales",
@@ -155,7 +157,7 @@
               "duration": 3.5,
               "interval": 0.5,
               "affects": "enemy",
-              "power": 2,
+              "power": 1,
               "status": "burn",
               "status_duration": 2.0
             }
