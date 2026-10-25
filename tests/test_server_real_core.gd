@@ -126,92 +126,60 @@ func _test_real_2v2() -> void:
 # 席位加成（start_stage / stat_mult）真实作用在 AI 单位上、真人单位不受影响；模板地形由 b1 开局展开；
 # 两个 AI 都在行动；真人出牌；一人离开 → A 队判负并产生 coop_result（带 difficulty / template_id）。
 func _test_real_coop(srv) -> void:
-	_check(srv.manager.modes.has("coop_pve"), "real core + production encounters: coop_pve available (%s)" % [srv.catalog.error if srv.catalog != null else "no catalog"])
+	_check(srv.manager.modes.has("coop_pve"), "real core + production encounters: coop_pve available")
 	if not srv.manager.modes.has("coop_pve"):
 		return
-	var team_a1 := ["bulbasaur", "charmander", "squirtle"]
-	var team_a2 := ["pikachu", "geodude", "abra"]
-	var created := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": PROTO, "mode": "coop_pve", "difficulty": "hard", "team": team_a1})
+	var team_0 := ["bulbasaur", "charmander", "squirtle"]
+	var team_1 := ["pikachu", "geodude", "abra"]
+	var created := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": PROTO, "mode": "coop_pve", "difficulty": "hard", "team": team_0})
 	var cj: Dictionary = created.get("json", {})
-	_check(int(created["status"]) == 201 and str(cj.get("side", "")) == "a1" and str(cj.get("difficulty", "")) == "hard", "real core: coop room created (%s)" % [cj.get("error", "")])
+	_check(int(created["status"]) == 201, "real core: coop room created")
 	if int(created["status"]) != 201:
 		return
 	var room_id := str(cj.get("room_id", ""))
-	var jr := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": team_a2})
-	var jj: Dictionary = jr.get("json", {})
-	_check(int(jr["status"]) == 200 and str(jj.get("side", "")) == "a2", "real core: coop join -> a2")
+	var joined := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": team_1})
+	var jj: Dictionary = joined.get("json", {})
 	var h := await _ws_hello(WS_A, room_id, str(cj.get("session_token", "")))
 	var g := await _ws_hello(WS_A, room_id, str(jj.get("session_token", "")))
+	var preview := await _wait(func() -> bool: return str(h.last_room().get("state", "")) == "planning", 2.0)
+	var preview_room: Dictionary = h.last_room()
+	_check(preview and float(preview_room.get("planning_left", 0.0)) > 55.0 and (preview_room.get("seats", {}).get("b1", {}).get("roster", []) as Array).size() == 3 and (preview_room.get("seats", {}).get("b2", {}).get("roster", []) as Array).size() == 3, "real core: both AI rosters shown before 60-second planning")
 	h.send({"t": "ready", "seq": 1, "ready": true})
 	g.send({"t": "ready", "seq": 1, "ready": true})
-	var started := await _wait(func() -> bool: return h.has("start") and g.has("start") and not h.last_snapshot().is_empty(), 6.0)
-	_check(started, "real core: coop battle starts")
+	var started := await _wait(func() -> bool: return h.has("start") and g.has("start") and not h.last_snapshot().is_empty() and not g.last_snapshot().is_empty(), 6.0)
+	_check(started, "real core: both 1v1 matches start")
 	if not started:
 		return
 	var room = srv.manager.get_room(room_id)
-	var sim = room.runner.sim
-	var enc: Dictionary = room.encounter
-	var bots: Array = enc.get("bots", [])
-	var st: Dictionary = h.take("start")
-	_check(bots.size() == 2 and str(st.get("encounter", {}).get("template_id", "")) == str(enc.get("template_id", "")) and str(st.get("difficulty", "")) == "hard", "real core coop: start carries the generated encounter (%s)" % [st.get("encounter", {})])
-	_check(str(sim.mode) == "2v2" and not sim.is_tactics_enabled("a1") and not sim.is_tactics_enabled("a2") and sim.is_tactics_enabled("b1") and sim.is_tactics_enabled("b2"), "real core coop: tactics AI on for b1 / b2 only")
-	if bots.size() != 2:
-		return
-	_check(sim.tactics_profile("b1") == str((bots[0] as Dictionary)["profile"]) and sim.tactics_profile("b2") == str((bots[1] as Dictionary)["profile"]), "real core coop: AI seats use the encounter profiles")
-	var creatures := {}
-	for side in ["a1", "a2", "b1", "b2"]:
-		var ids: Array = []
-		for uid in sim.teams[side]:
-			ids.append(str(sim.units[uid].creature_id))
-		creatures[side] = ids
-	_check(creatures["a1"] == team_a1 and creatures["a2"] == team_a2 and creatures["b1"] == (bots[0] as Dictionary)["roster"] and creatures["b2"] == (bots[1] as Dictionary)["roster"], "real core coop: rosters from submitted teams and the encounter (%s)" % [creatures])
-	# 席位加成：AI 单位按 start_stage 登场（夹到该线最大阶段）、stat_mult 生效；真人单位保持阶段 1、无加成
-	var bonus_ok := true
-	for i in 2:
-		var side := "b1" if i == 0 else "b2"
-		var sb: Dictionary = (bots[i] as Dictionary).get("seat_bonus", {})
-		var want_stage := int(sb.get("start_stage", 1))
-		var sm: Dictionary = sb.get("stat_mult", {})
-		for uid in sim.teams[side]:
-			var u = sim.units[uid]
-			if int(u.evolution_stage) != mini(want_stage, int(u.max_evolution_stage)) or not is_equal_approx(float(u.bonus_hp_mult), float(sm.get("hp", 1.0))) or not is_equal_approx(float(u.bonus_attack_mult), float(sm.get("attack", 1.0))) or u.hp != u.max_hp:
-				bonus_ok = false
-				printerr("seat bonus mismatch on ", uid, ": stage ", u.evolution_stage, " want ", want_stage, " mult ", u.bonus_hp_mult, " ", sm)
-	for side in ["a1", "a2"]:
-		for uid in sim.teams[side]:
-			var u = sim.units[uid]
-			if int(u.evolution_stage) != 1 or not is_equal_approx(float(u.bonus_hp_mult), 1.0):
-				bonus_ok = false
-	_check(bonus_ok and sim.match_issues.is_empty(), "real core coop: seat bonus applied to AI units only, no match issues (%s)" % [sim.match_issues])
-	var terrain := str(enc.get("terrain", ""))
-	var tev := false
-	for ev in h.events:
-		var e: Dictionary = ev
-		if str(e.get("type", "")) == "terrain_changed" and str(e.get("by_side", "")) == "b1" and str(e.get("terrain", "")) == terrain:
-			tev = true
-	_check(tev if terrain != "" else true, "real core coop: template terrain '%s' opened by b1" % terrain)
-	var hand: Array = h.last_snapshot()["state"].get("hand", [])
-	var card := _pick_card(hand, ["shield", "terrain", "swap", "evolve", "partner"])
-	h.send({"t": "play_card", "seq": 2, "card_id": card.get("card_id", "none"), "target": _target_for(card)})
-	await _wait(func() -> bool: return h.has_ack(2), 2.0)
-	_check(h.has_ack(2), "real core coop: human play_card acked")
-	var acted := await _wait(func() -> bool: return _ai_acted(h, "b1") and _ai_acted(h, "b2"), 8.0)
-	_check(acted, "real core coop: both AI seats act (attack / skill events from b1 and b2)")
-	var cards := 0
-	for ev in h.events:
-		if str((ev as Dictionary).get("type", "")) == "card_played" and str((ev as Dictionary).get("side", "")) in ["b1", "b2"]:
-			cards += 1
-	print("real core coop: template %s, AI card plays seen by a1 = %d" % [enc.get("template_id", ""), cards])
-	var leak := false
-	for ev in h.events:
-		var e: Dictionary = ev
-		if str(e.get("type", "")) in ["card_drawn", "signature_ready"] and str(e.get("side", "")) != "a1" and e.has("card"):
-			leak = true
-	_check(not leak, "real core coop: no AI / teammate card faces in a1's events")
+	var lane_0 = room.coop_runners["s0"].sim
+	var lane_1 = room.coop_runners["s1"].sim
+	var bots: Array = room.encounter.get("bots", [])
+	_check(lane_0 != lane_1 and lane_0.mode == "1v1" and lane_1.mode == "1v1" and lane_0.sides == ["player", "opponent"] and lane_1.sides == ["player", "opponent"], "real core: independent 1v1 simulations")
+	_check(not lane_0.is_tactics_enabled("player") and lane_0.is_tactics_enabled("opponent") and not lane_1.is_tactics_enabled("player") and lane_1.is_tactics_enabled("opponent"), "real core: human control and AI tactics isolated")
+	var roster_ok := bots.size() == 2
+	if roster_ok:
+		for i in 2:
+			var sim = lane_0 if i == 0 else lane_1
+			var wanted: Array = team_0 if i == 0 else team_1
+			var got_human: Array = []
+			var got_bot: Array = []
+			for uid in sim.teams["player"]:
+				got_human.append(str(sim.units[uid].creature_id))
+			for uid in sim.teams["opponent"]:
+				got_bot.append(str(sim.units[uid].creature_id))
+			roster_ok = roster_ok and got_human == wanted and got_bot == (bots[i] as Dictionary)["roster"]
+	_check(roster_ok, "real core: each 1v1 has its own human and trainer roster")
+	var host_hand: Array = h.last_snapshot().get("state", {}).get("hand", [])
+	var guest_hand: Array = g.last_snapshot().get("state", {}).get("hand", [])
+	_check(not host_hand.is_empty() and not guest_hand.is_empty(), "real core: each player receives own hand")
+	if not host_hand.is_empty():
+		var card: Dictionary = host_hand[0]
+		h.send({"t": "play_card", "seq": 2, "card_id": str(card.get("card_id", "")), "target": _target_for(card)})
+		await _wait(func() -> bool: return h.has_ack(2), 2.0)
+		_check(h.has_ack(2), "real core: own 1v1 play_card acknowledged")
 	g.send({"t": "leave", "seq": 2})
-	var fin := await _wait(func() -> bool: return h.has("coop_result"), 3.0)
-	var cr: Dictionary = h.take("coop_result").get("result", {})
-	_check(fin and str(cr.get("winner_team", "")) == "B" and str(cr.get("reason", "")) == "teammate_forfeit" and str(cr.get("difficulty", "")) == "hard" and str(cr.get("template_id", "")) == str(enc.get("template_id", "")) and not bool(cr.get("rewardable", true)), "real core coop: teammate leaves -> forfeit, coop_result not rewardable (%s)" % [cr])
+	await _wait(func() -> bool: return str(h.last_room().get("state", "")) == "playing", 1.0)
+	_check(str(h.last_room().get("state", "")) == "playing", "real core: partner leaving does not stop surviving lane")
 	h.send({"t": "leave", "seq": 3})
 	await _wait(func() -> bool: return h.closed, 2.0)
 

@@ -712,10 +712,14 @@ func _test_lobby_host_view() -> void:
 	_check(screen.coop_panel.visible and screen.coop_diff_label.text == Loc.t("room.coop.difficulty_line", {"difficulty": Loc.t("room.coop.difficulty.normal"), "quality": 1}), "difficulty line (%s)" % screen.coop_diff_label.text)
 	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_random"), "opponent random before start")
 	_check(screen.seat_rows.keys() == ["s0", "s1", "b1", "b2"], "two humans then two AI rows (%s)" % [screen.seat_rows.keys()])
-	_check(_row_text(screen, "b1", "name").contains(Loc.t("room.coop.ai_n", {"n": 1})) and _row_text(screen, "b2", "name").contains(Loc.t("room.coop.ai_n", {"n": 2})) and _row_text(screen, "b1", "status") == Loc.t("room.coop.ai_status"), "computer seats rendered")
+	_check(_row_text(screen, "b1", "name").contains(Loc.t("room.coop.trainer_lane", {"number": "1"})) and _row_text(screen, "b2", "name").contains(Loc.t("room.coop.trainer_lane", {"number": "2"})) and _row_text(screen, "b1", "status") == Loc.t("room.coop.ai_status"), "computer seats rendered")
 	_check(_row_text(screen, "b1", "detail").contains(Loc.t("room.coop.random_opponent")) and not _row_text(screen, "b1", "detail").contains("Caterpie"), "AI shown as random opponent before start (%s)" % _row_text(screen, "b1", "detail"))
 	_check(_row_text(screen, "s0", "detail").contains("Bulbasaur") and _row_text(screen, "s1", "detail").contains("Pikachu"), "human rosters shown")
 	_check(not screen.ready_button.disabled and screen.ready_button.visible, "both joined -> can ready (no requirement checks)")
+	_push({"t": "room", "room": _coop_room("planning", {}, {"planning_left": 60, "match_seq": 0, "coop_round": 0}, true)}, remote)
+	await process_frame
+	_check(screen.ready_button.visible and screen.team_button.visible and screen.countdown_label.text == Loc.t("room.coop.planning.timer", {"seconds": 60}), "planning shows ready, team editor and 60-second timer")
+	_check(_row_text(screen, "b1", "detail").contains("Caterpie") and _row_text(screen, "b2", "detail").contains("Pidgey"), "both AI rosters visible before battle")
 	var team_edits := [0]
 	screen.team_requested.connect(func() -> void: team_edits[0] += 1)
 	_check(screen.team_button.visible and screen.team_button.text == Loc.t("room.team.edit"), "online team editor is in the room lobby")
@@ -736,7 +740,7 @@ func _test_lobby_host_view() -> void:
 	_check(screen.invite_panel.visible and col.size.y <= 1280.0, "coop lobby (waiting + invite) fits 720x1280 (%s)" % col.size)
 	Loc.set_locale("zh_CN")
 	await process_frame
-	_check(screen.coop_enc_label.text == "对手：随机对手（开战时抽取）" and col.size.y <= 1280.0, "coop lobby in Chinese (%s / %s)" % [screen.coop_enc_label.text, col.size])
+	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_random") and col.size.y <= 1280.0, "coop lobby in Chinese (%s / %s)" % [screen.coop_enc_label.text, col.size])
 	Loc.set_locale("en")
 	# 开战：RoomState 带本场遭遇与 AI 阵容 → 大厅（重连时可见）显示 NPC / 地形 / 阵容
 	_push({"t": "room", "room": _coop_room("playing", {}, {}, true)}, remote)
@@ -1119,6 +1123,14 @@ func _test_battle_ui_and_spectate() -> void:
 	_push({"t": "snapshot", "tick": 40, "state": {"tick": 40, "elapsed": 1.3, "alive": {"a1": false, "a2": true, "b1": true, "b2": true}}}, remote)
 	_check(remote.get_banner_key() == "banner.coop_spectating" and (screen.hud as MockHud).banner == Loc.t("banner.coop_spectating"), "teammate-still-fighting banner")
 	_check(remote.phase == "battle", "spectating keeps the battle screen")
+	_push({"t": "room", "room": _coop_room("playing", {}, {"match_seq": 2, "coop_round": 2, "coop_survivor": "s1"}, true)}, remote)
+	var second_start: Dictionary = _start_msg(2)
+	second_start.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 2, "spectating": true}, true)
+	_push(second_start, remote)
+	_push({"t": "snapshot", "tick": 1, "state": {"tick": 1, "elapsed": 0.1, "hand": []}}, remote)
+	var before_cards: int = _cur().sent_of_type("play_card").size()
+	remote.play_card("player_shield", {})
+	_check(remote.is_spectating() and remote.viewer_side == "player" and _cur().sent_of_type("play_card").size() == before_cards, "losing player watches survivor's second 1v1 without card control")
 	# 结算失败 → 重试按钮；重试成功 → 奖励
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(screen.reward_panel.visible and screen.reward_retry_button.visible and screen.reward_label.text == Loc.t("room.coop.reward.retry"), "write failure shows retry")

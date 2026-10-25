@@ -59,6 +59,7 @@ const TESTS := [
 	"res://tests/test_server_abuse.gd",
 	"res://tests/test_server_v3.gd",
 	"res://tests/test_server_coop.gd",
+	"res://tests/test_coop_duels.gd",
 	"res://tests/test_integration.gd",
 ]
 

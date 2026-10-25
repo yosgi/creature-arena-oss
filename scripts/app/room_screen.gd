@@ -5,9 +5,8 @@ extends Control
 #   服务器协议低于 v5 时合作入口禁用并说明（set_coop_supported）。
 # - 合作建房：一个难度选择器和一个创建房间按钮；沿用本机编队。
 #   创建 → coop_difficulty_chosen(difficulty)；返回 → mode_select_requested。
-# - 合作大厅：难度、对手（开战前"随机对手"，开战后本场 NPC 与地形）、两名真人（队伍、准备）与两个 AI 席位
-#  （开战前"随机对手"，开战后本场阵容）；房主开战前可在大厅直接改难度（session.change_difficulty → set_difficulty，
-#   成功后双方需重新准备；被拒 / 未送达时在面板里说明）。
+# - 合作大厅：两名真人进入后公开两个 AI 阵容；60 秒内各自编队、准备；房主可改难度重新抽取对手。
+#   改难度后双方重新准备；错误在面板里说明。
 # - 连接中（创建 / 加入 / 刷新重连 / 用恢复票据回到房间）。
 # - 大厅：房间模式标题、全部席位（1v1 两个、2v2 四个；本方队伍在前）——席位号、你 / 队友 / 对手、队伍 A / B、房主、
 #   在线 / 已准备 / 已断线 / 空位 状态（结束后显示想再来一局 / 已离开）；邀请链接复制 / 分享；准备、倒计时、再来一局（全员同意）、离开；
@@ -157,7 +156,7 @@ func _process(delta: float) -> void:
 			_copy_result_key = ""
 			copy_result_label.text = ""
 			copy_result_label.visible = false
-	if session != null and session.get_room_state() == "countdown":
+	if session != null and session.get_room_state() in ["countdown", "planning"]:
 		_update_countdown()
 
 
@@ -228,7 +227,7 @@ func _build() -> void:
 	lobby_scroll.add_child(lobby_box)
 	# 大厅超出一屏时可拖动滚动；大厅里的按钮都登记到 touch_list（纵向滑动不会误触"离开"等按钮）
 	lobby_touch = TouchList.attach(lobby_scroll)
-	# 合作大厅：难度、对手（开战前随机）、规则；房主开战前可直接改难度
+	# 合作大厅：难度、两名训练家的阵容、规则。
 	coop_panel = UiStyle.make_panel()
 	lobby_box.add_child(coop_panel)
 	var coop_col := UiStyle.make_vbox(8)
@@ -613,8 +612,10 @@ func _refresh_lobby() -> void:
 	link_label.visible = false
 	share_button.visible = bridge != null and bridge.can_share()
 	copy_result_label.visible = _copy_result_key != ""
-	countdown_label.visible = rs == "countdown" or rs == "ready"
-	ready_button.visible = full or rs == "ready" or rs == "countdown"
+	countdown_label.visible = rs == "countdown" or rs == "ready" or rs == "planning"
+	ready_button.visible = full or rs == "ready" or rs == "countdown" or rs == "planning"
+	if coop:
+		ready_button.visible = rs == "planning" or rs == "countdown" or (rs == "both_joined" and not session.has_encounter())
 	ready_button.disabled = not online
 	ready_button.text = Loc.t("room.cancel_ready" if my_ready else "room.ready")
 	team_button.visible = rs != "playing" and rs != "finished" and rs != "closed"
@@ -674,7 +675,10 @@ func _refresh_lobby() -> void:
 			else:
 				sub = Loc.t("room.state.waiting.guest")
 	elif full:
-		if team_mode:
+		if coop and rs == "planning":
+			status = Loc.t("room.coop.planning.title")
+			sub = Loc.t("room.coop.planning.wait" if my_ready else "room.coop.planning.edit")
+		elif team_mode:
 			status = Loc.t("room.state.all_joined")
 			sub = Loc.t("room.state.all_joined.wait_others", {"ready": session.count_ready(), "total": total}) if my_ready else Loc.t("room.state.both_joined.tap_ready")
 		else:
@@ -707,7 +711,7 @@ func _refresh_lobby() -> void:
 	_update_countdown()
 
 
-# 合作大厅面板：难度、对手（开战前随机）、房主改难度按钮与结果提示
+# 合作大厅面板：难度、对手、房主改难度按钮与结果提示。
 func _refresh_coop_panel() -> void:
 	var d: String = session.get_difficulty()
 	if d != _last_difficulty:
@@ -792,9 +796,10 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 	status_l.add_theme_color_override("font_color", status_color)
 
 
-# AI 席位行："AI 1（电脑）"；开战前"B 队 · 随机对手"，开战后附本场阵容；状态"电脑控制"
+# AI 席位行：训练家 1/2 分别对应玩家 1/2；准备阶段已显示阵容。
 func _refresh_bot_row(which: String, name_l: Label, detail_l: Label, status_l: Label) -> void:
-	name_l.text = Loc.t("room.seat.label", {"seat": session.seat_label(which), "who": Loc.t("room.coop.seat.ai")})
+	var trainer := "1" if which == "b1" else "2"
+	name_l.text = Loc.t("room.coop.trainer_lane", {"number": trainer})
 	name_l.add_theme_color_override("font_color", UiStyle.RIVAL_ACCENT)
 	var team_text := Loc.t("room.team." + str(session.get_seat_team(which)))
 	var roster: Array = session.get_seat_roster(which)
@@ -805,6 +810,9 @@ func _refresh_bot_row(which: String, name_l: Label, detail_l: Label, status_l: L
 
 func _update_countdown() -> void:
 	if session == null:
+		return
+	if session.get_room_state() == "planning":
+		countdown_label.text = Loc.t("room.coop.planning.timer", {"seconds": maxi(0, ceili(session.get_planning_left()))})
 		return
 	var left: float = session.get_countdown_left()
 	countdown_label.text = str(maxi(1, ceili(left))) if left > 0.0 else Loc.t("room.go")

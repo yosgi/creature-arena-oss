@@ -1,5 +1,7 @@
 # 房间服务端运行手册
 
+合作冒险的现行战斗流程以 [双线 1v1 设计](coop_duel_adventure.md) 为准。本手册后半部分的旧版合作 2v2 协议说明仅供迁移参考。
+
 更新：2026-10-21。实现 [联网协议](net_protocol.md)、[接口约定 v4](progression_2v2_contract.md) 第 3、4 节与 [接口约定 v6](v6_contract.md) 第 7 节中的权威服务端（headless Godot 进程）：房间协议 **v5**（`protocol_version` = 5；1v1、四人 2v2 PvP、**双人合作随机挑战 `coop_pve`**）、恢复票据、合作结算凭据（`claim_token` → `coop_result`，持久化，服务重启后可取回）、服务器重启处理与部署排空。代码在 `server/`，入口 `server/server_main.gd`。v4 及更早客户端（`protocol_version` ≤ 4）一律收到 `version_mismatch`；v4 的 `coop_story`（关卡 + 资格上报）已删除。
 
 ## 本地启动
@@ -25,9 +27,8 @@ godot --headless --path . -s res://tests/test_server_real_core.gd  # 真实 Batt
 godot --headless --path . -s res://tests/test_server_abuse.gd      # 对抗性：坏帧 / 洪泛 / 连接耗尽 / 每 IP 上限 / 席位释放 / 重赛离线 / 种子
 godot --headless --path . -s res://tests/test_server_v3.gd         # 协议 v3 起：2v2 四客户端全流程、断线暂停与队伍判负、双连接 4000、
                                                                    # 恢复票据、服务器重启、排空端点验签、drain_server.sh 跑通
-godot --headless --path . -s res://tests/test_server_coop.gd       # 协议 v5 coop_pve：素材 fail closed、难度 / 队伍校验、set_difficulty、每场随机对手
-                                                                   # （开战才公开、重赛重抽不重复、席位加成 / 地形透传）、胜负 / 断线 / 离开、
-                                                                   # coop_result 字段与隐私、claim 接口、重启后取回、ack、过期、并存回归
+godot --headless --path . -s res://tests/test_server_coop.gd       # coop_pve：素材校验、60 秒战术准备、双线 1v1、奖励与重连
+godot --headless --path . -s res://tests/test_coop_duels.gd        # 双胜、双败、分胜负补赛与观战出牌限制
 ```
 
 `test_server_rooms.gd` / `test_server_real_core.gd` 占用 18080–18085 端口（`test_server_real_core.gd` 另跑真实核心 + 生产素材的 coop_pve：席位加成作用在 AI 单位、两个 AI 同时行动），`test_server_abuse.gd` 占用 18086–18089，`test_server_v3.gd` 占用 18092–18095 与 19080/19081（`drain_server.sh` 对本地实例），`test_server_coop.gd` 占用 18100–18105（对手素材用测试自己写到 `user://test_server_pve_encounters.json` 的夹具，经配置 `pve_encounters_path` 指给服务端）；测试服务端的合作结算文件按端口写到 `user://test_coop_results_<port>.json` / `user://test_coop_store_*.json`，结束时删除，不碰本机的 `user://coop_results.json`；都自带整体超时（150 秒），结束时关闭所有端口，并断言全程零引擎 error / warning。`test_server_v3.gd` 需要本机有 `ssh-keygen`（OpenSSH ≥ 8.2，支持 `-Y sign/verify`）、`bash`、`curl`、`python3`；它在 `user://server_v3_keys/` 生成临时 ed25519 密钥与临时 allowed_signers（经配置 `deploy_signers_path` 指给服务端），结束时删除，不读写 `tools/ci/deploy_signers`。

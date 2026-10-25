@@ -266,7 +266,7 @@ static func _sorted_keys(d: Dictionary) -> Array:
 	return keys
 
 
-# 所有 room 消息里：countdown 状态时 encounter 为 null 且 AI 阵容为空（对手开战时才公开）
+# 战术准备开始时两名训练家的阵容都已公开。
 static func _countdown_hides_encounter(w: WsClient) -> bool:
 	var seen := false
 	for m in w.received:
@@ -274,11 +274,11 @@ static func _countdown_hides_encounter(w: WsClient) -> bool:
 		if str(msg.get("t", "")) != "room":
 			continue
 		var room: Dictionary = msg["room"]
-		if str(room.get("state", "")) != "countdown":
+		if str(room.get("state", "")) != "planning" and str(room.get("state", "")) != "countdown":
 			continue
 		seen = true
 		var seats: Dictionary = room.get("seats", {})
-		if room.get("encounter", "x") != null or not (seats.get("b1", {}).get("roster", [1]) as Array).is_empty() or str(seats.get("b2", {}).get("profile", "x")) != "":
+		if not room.get("encounter", null) is Dictionary or (seats.get("b1", {}).get("roster", []) as Array).is_empty() or (seats.get("b2", {}).get("roster", []) as Array).is_empty():
 			return false
 	return seen
 
@@ -303,25 +303,26 @@ func _encounter_matches(room: Dictionary, sim, start: Dictionary) -> String:
 	for s in sim.match_param.get("seats", []):
 		params[str(s["side"])] = s
 	var bonus: Dictionary = CoopCatalog.sanitize_seat_bonus(t["coop_seat_bonus"])
+	var matched_bot := -1
 	for i in 2:
 		var side := "b1" if i == 0 else "b2"
 		var entry: Dictionary = (t["coop"] as Array)[i]
 		var st: Dictionary = seats.get(side, {})
 		if st.get("roster", []) != entry["roster"] or str(st.get("profile", "")) != str(entry["profile"]) or not bool(st.get("bot", false)):
 			return "RoomState %s %s" % [side, st]
-		var p: Dictionary = params.get(side, {})
-		if p.get("roster", []) != entry["roster"] or str(p.get("team", "")) != "B":
-			return "match %s roster %s" % [side, p]
-		if p.get("start_stage", null) != bonus.get("start_stage", null) or p.get("stat_mult", null) != bonus.get("stat_mult", null):
-			return "match %s bonus %s (want %s)" % [side, p, bonus]
-		if not bool(sim.tactics_enabled[side]) or str(sim.tactics_profiles.get(side, "")) != str(entry["profile"]):
-			return "tactics %s" % side
-	for side in ["a1", "a2"]:
-		var p: Dictionary = params.get(side, {})
-		if bool(sim.tactics_enabled[side]) or p.has("start_stage") or p.has("stat_mult"):
-			return "human seat %s got AI / bonus" % side
+		if params.get("opponent", {}).get("roster", []) == entry["roster"]:
+			matched_bot = i
+	if matched_bot < 0 or str(sim.match_param.get("mode", "")) != "1v1":
+		return "1v1 opponent roster missing %s" % [params]
+	var opponent: Dictionary = params.get("opponent", {})
+	if opponent.get("start_stage", null) != bonus.get("start_stage", null) or opponent.get("stat_mult", null) != bonus.get("stat_mult", null):
+		return "opponent bonus %s (want %s)" % [opponent, bonus]
+	if not bool(sim.tactics_enabled["opponent"]) or str(sim.tactics_profiles.get("opponent", "")) != str(((t["coop"] as Array)[matched_bot] as Dictionary)["profile"]):
+		return "opponent tactics"
+	if bool(sim.tactics_enabled["player"]) or (params.get("player", {}) as Dictionary).has("start_stage"):
+		return "human got AI / bonus"
 	var want_terrain := str(t["terrain"]) if str(t["terrain"]) != "" else "neutral"
-	if str(sim.terrain) != want_terrain or (want_terrain != "neutral" and str(sim.terrain_by) != "b1"):
+	if str(sim.terrain) != want_terrain or (want_terrain != "neutral" and str(sim.terrain_by) != "opponent"):
 		return "terrain %s by %s (want %s)" % [sim.terrain, sim.terrain_by, want_terrain]
 	return ""
 
@@ -593,8 +594,8 @@ func _test_coop_win_rematch_leave(x) -> void:
 	_intent(s0, {"t": "ready", "ready": true})
 	_intent(s1, {"t": "ready", "ready": true, "eligible": false})
 	var started := await _wait(func() -> bool: return s0.has("start") and s1.has("start"), 3.0)
-	_check(started and sims.size() == sims_before + 1, "both ready (no eligibility) -> countdown -> start")
-	_check(_countdown_hides_encounter(s0), "countdown RoomState: encounter null, AI rosters empty (opponent revealed only at start)")
+	_check(started and sims.size() == sims_before + 2, "both ready -> two 1v1 matches")
+	_check(_countdown_hides_encounter(s0), "planning RoomState reveals both AI rosters")
 	var st0: Dictionary = s0.take("start")
 	var st1: Dictionary = s1.take("start")
 	var t0 := str(st0.get("claim_token", ""))
@@ -603,19 +604,20 @@ func _test_coop_win_rematch_leave(x) -> void:
 	_check(_is_hex(t0, 64) and _is_hex(t1, 64) and t0 != t1, "start carries a 32-byte claim_token per seat")
 	_check(int(st0.get("match_seq", 0)) == 1 and _is_hex(str(st0.get("battle_id", "")), 32) and str(st0.get("battle_id", "")) == str(st1.get("battle_id", "")) and str(st0.get("difficulty", "")) == "hard" and not st0.has("stage_id"), "start: match_seq 1, shared battle_id, difficulty, no stage_id")
 	_check(st0.get("encounter", null) is Dictionary and st0.get("encounter") == st1.get("encounter") and not st0.has("seed") and bool(st0.get("seed_hidden", false)), "start: same encounter for both seats, seed hidden")
-	var sim = sims[sims.size() - 1]
+	var sim = sims[sims.size() - 2]
+	var guest_sim = sims[sims.size() - 1]
 	var mp: Dictionary = sim.match_param
 	var rosters := {}
 	for s in mp.get("seats", []):
 		rosters[str(s["side"])] = s["roster"]
-	_check(str(mp.get("mode", "")) == "2v2" and rosters.get("a1", []) == TEAM_HOST and rosters.get("a2", []) == TEAM_GUEST, "coop match: a1 / a2 from submitted teams")
+	_check(str(mp.get("mode", "")) == "1v1" and rosters.get("player", []) == TEAM_HOST and guest_sim.match_param.seats[0].roster == TEAM_GUEST, "coop matches use each player's own roster")
 	await _wait(func() -> bool: return s0.last_room().get("encounter", null) is Dictionary, 1.0)
 	var room0: Dictionary = s0.last_room()
 	var why := _encounter_matches(room0, sim, st0)
 	_check(why == "", "encounter: RoomState / start / match params / tactics / terrain follow the picked template (%s)" % why)
 	var tid1 := str((room0["encounter"] as Dictionary).get("template_id", ""))
 	_check(_coop_pool("hard").has(tid1), "hard room picks a hard coop template (%s)" % tid1)
-	_check(sim.draw_seeds.size() == 4 and int(sim.draw_seeds["b1"]) != int(sim.draw_seeds["a1"]), "independent draw seeds for all four sides")
+	_check(sim.draw_seeds.size() == 2 and int(sim.draw_seeds["opponent"]) != int(sim.draw_seeds["player"]), "independent draw seeds in each lane")
 	var fin := await _wait(func() -> bool: return _state_of(s0) == "finished" and s0.has("coop_result") and s1.has("coop_result"), 4.0)
 	var res0: Dictionary = _last_coop_result(s0)
 	var res1: Dictionary = _last_coop_result(s1)
@@ -664,6 +666,9 @@ func _test_coop_win_rematch_leave(x) -> void:
 	await _sleep(0.2)
 	_check(_state_of(s0) == "finished", "host choice waits for guest confirmation")
 	_intent(s1, {"t": "rematch"})
+	await _wait(func() -> bool: return _state_of(s0) == "planning" and str(s0.last_room().get("encounter", {}).get("template_id", "")) == choice_id, 2.0)
+	_intent(s0, {"t": "ready", "ready": true})
+	_intent(s1, {"t": "ready", "ready": true})
 	var again := await _wait(func() -> bool: return s0.has("start") and s1.has("start"), 3.0)
 	var rs0: Dictionary = s0.take("start")
 	var rs1: Dictionary = s1.take("start")
@@ -673,7 +678,7 @@ func _test_coop_win_rematch_leave(x) -> void:
 	_check(again and int(rs0.get("match_seq", 0)) == 2 and str(rs0.get("battle_id", "")) != str(st0.get("battle_id", "")), "rematch -> match_seq 2 and a new battle_id")
 	_check(_is_hex(n0, 64) and n0 != t0 and n1 != t1 and n0 != n1, "rematch -> new claim tokens")
 	await _wait(func() -> bool: return int(s0.last_room().get("match_seq", 0)) == 2 and _state_of(s0) == "playing", 1.0)
-	var sim2 = sims[sims.size() - 1]
+	var sim2 = sims[sims.size() - 2]
 	var room2: Dictionary = s0.last_room()
 	var why2 := _encounter_matches(room2, sim2, rs0)
 	var tid2 := str(room2.get("encounter", {}).get("template_id", ""))
@@ -697,13 +702,17 @@ func _test_coop_win_rematch_leave(x) -> void:
 	var sd := _intent(s0, {"t": "set_difficulty", "difficulty": "easy"})
 	await _wait(func() -> bool: return s0.has_ack(sd), 2.0)
 	_check(str(s0.take_ack(sd).get("reason", "")) == "invalid_state", "set_difficulty while playing -> invalid_state")
-	# 房主对战中离开 → A 队判负；离开的席位 reason left，队友 teammate_forfeit
+	# 房主离开只输掉自己的 lane；另一名玩家继续完成其 1v1。
+	var guest_lane = sims[sims.size() - 1]
+	guest_lane.drain_a = 0.4
+	guest_lane.drain_b = 0.01
+	guest_lane.time_limit = guest_lane.elapsed + 0.3
 	_intent(s0, {"t": "leave"})
 	var ff := await _wait(func() -> bool: return _state_of(s1) == "finished" and str(_last_coop_result(s1).get("result", {}).get("battle_id", "")) == str(rs1.get("battle_id", "")), 3.0)
 	var fr: Dictionary = s1.last_room().get("result", {})
 	var cr1: Dictionary = _last_coop_result(s1).get("result", {})
 	_check(ff and str(fr.get("winner_team", "")) == "B" and str(fr.get("reason", "")) == "forfeit" and str(fr.get("forfeit_seat", "")) == "s0", "host leaves mid-battle -> team A forfeits")
-	_check(str(cr1.get("reason", "")) == "teammate_forfeit" and str(cr1.get("winner_team", "")) == "B" and str(cr1.get("template_id", "")) == tid2 and not bool(cr1.get("rewardable", true)), "teammate's coop_result: teammate_forfeit, not rewardable")
+	_check(str(cr1.get("reason", "")) == "knockout" and str(cr1.get("winner_team", "")) == "B" and str(cr1.get("template_id", "")) == tid2 and not bool(cr1.get("rewardable", true)), "partner finishes own lane after host leaves")
 	var hl := await _claim(HTTP_X, "/api/coop/result", n0)
 	var hr: Dictionary = hl.get("json", {}).get("result", {})
 	_check(int(hl["status"]) == 200 and str(hr.get("reason", "")) == "left" and not bool(hr.get("rewardable", true)), "leaving seat's result retrievable: reason left, not rewardable")
@@ -733,6 +742,9 @@ func _test_rematch_rotation() -> void:
 			break
 		_intent(s0, {"t": "rematch"})
 		_intent(s1, {"t": "rematch"})
+		await _wait(func() -> bool: return _state_of(s0) == "planning", 2.0)
+		_intent(s0, {"t": "ready", "ready": true})
+		_intent(s1, {"t": "ready", "ready": true})
 		await _wait(func() -> bool: return int(s0.last_room().get("match_seq", 0)) == round + 2, 3.0)
 	var adjacent_ok := true
 	for i in range(1, ids.size()):
@@ -751,6 +763,9 @@ func _test_rematch_rotation() -> void:
 	_check(bool(s0.take_ack(ch).get("ok", false)) and _state_of(s1) == "finished" and not bool(rm.get("rematch", {}).get("s0", true)) and rm.get("encounter", "x") == null and (rm.get("seats", {}).get("b1", {}).get("roster", [1]) as Array).is_empty(), "set_difficulty in finished -> rematch votes cleared, previous encounter cleared")
 	_intent(s0, {"t": "rematch"})
 	_intent(s1, {"t": "rematch"})
+	await _wait(func() -> bool: return _state_of(s0) == "planning", 2.0)
+	_intent(s0, {"t": "ready", "ready": true})
+	_intent(s1, {"t": "ready", "ready": true})
 	var fin5 := await _wait(func() -> bool: return int(_last_coop_result(s0).get("result", {}).get("match_seq", 0)) == 5, 4.0)
 	var r5: Dictionary = _last_coop_result(s0).get("result", {})
 	claim_tokens.append(str(_last_coop_result(s0).get("claim_token", "")))
@@ -781,6 +796,10 @@ func _test_coop_disconnect_forfeit() -> void:
 	var r := await _setup_coop(HTTP_X, WS_X, true)
 	var s0 := _client(r, "s0")
 	var t1 := str(((r["seats"]["s1"] as Dictionary)["start"] as Dictionary).get("claim_token", ""))
+	var host_lane = sims[sims.size() - 2]
+	host_lane.drain_a = 0.4
+	host_lane.drain_b = 0.01
+	host_lane.time_limit = host_lane.elapsed + 0.2
 	await _drop(_client(r, "s1"))
 	var paused := await _wait(func() -> bool: return s0.has("paused"), 2.0)
 	_check(paused and bool(s0.last_room().get("paused", false)), "human disconnect -> battle paused")
@@ -788,7 +807,7 @@ func _test_coop_disconnect_forfeit() -> void:
 	var res: Dictionary = s0.last_room().get("result", {})
 	var c0: Dictionary = _last_coop_result(s0).get("result", {})
 	_check(fin and str(res.get("winner_team", "")) == "B" and str(res.get("forfeit_seat", "")) == "s1", "grace expired -> team A forfeits")
-	_check(str(c0.get("reason", "")) == "teammate_forfeit" and not bool(c0.get("rewardable", true)), "online teammate: teammate_forfeit")
+	_check(str(c0.get("reason", "")) == "knockout" and not bool(c0.get("rewardable", true)), "online partner completes own lane without reward")
 	var g := await _claim(HTTP_X, "/api/coop/result", t1)
 	_check(str(g.get("json", {}).get("result", {}).get("reason", "")) == "disconnected", "disconnected seat's stored result: reason disconnected")
 	_intent(s0, {"t": "leave"})
@@ -809,8 +828,9 @@ func _test_coop_offline_at_finish() -> void:
 	await _drop(back)
 	await _wait(func() -> bool: return not bool(s0.last_room().get("seats", {}).get("s1", {}).get("connected", true)), 2.0)
 	_check(not bool(s0.last_room().get("paused", true)), "pauses used up -> second disconnect does not pause")
-	var sim = sims[sims.size() - 1]
-	sim.time_limit = sim.elapsed + 0.2
+	for i in 2:
+		var sim = sims[sims.size() - 1 - i]
+		sim.time_limit = sim.elapsed + 0.2
 	var fin := await _wait(func() -> bool: return s0.has("coop_result"), 1.2)
 	var c0: Dictionary = _last_coop_result(s0).get("result", {})
 	_check(fin and str(c0.get("winner_team", "")) == "A" and bool(c0.get("rewardable", false)), "online seat wins -> rewardable")
@@ -845,15 +865,16 @@ func _test_set_difficulty_team() -> void:
 	var c := _intent(s0, {"t": "set_difficulty", "difficulty": "hard"})
 	await _wait(func() -> bool: return s0.has_ack(c) and str(s1.last_room().get("difficulty", "")) == "hard", 2.0)
 	var room: Dictionary = s1.last_room()
-	_check(bool(s0.take_ack(c).get("ok", false)) and not bool(room.get("seats", {}).get("s0", {}).get("ready", true)) and room.get("encounter", "x") == null, "host changes difficulty -> readiness reset, RoomState difficulty updated")
-	# 倒计时中改难度：倒计时取消（回到 both_joined），两人都需重新准备
+	var changed: Dictionary = s0.take_ack(c)
+	_check(bool(changed.get("ok", false)) and not bool(room.get("seats", {}).get("s0", {}).get("ready", true)) and room.get("encounter", null) is Dictionary and _state_of(s1) == "planning", "host changes difficulty -> new opponent preview and readiness reset (%s / %s)" % [changed, room])
+	# 倒计时中改难度：倒计时取消，重新进入 60 秒战术准备。
 	_intent(s0, {"t": "ready", "ready": true})
 	_intent(s1, {"t": "ready", "ready": true})
 	await _wait(func() -> bool: return _state_of(s1) == "countdown", 2.0)
 	var d := _intent(s0, {"t": "set_difficulty", "difficulty": "normal"})
-	await _wait(func() -> bool: return s0.has_ack(d) and _state_of(s1) == "both_joined", 2.0)
+	await _wait(func() -> bool: return s0.has_ack(d) and _state_of(s1) == "planning", 2.0)
 	var rd: Dictionary = s1.last_room()
-	_check(bool(s0.take_ack(d).get("ok", false)) and _state_of(s1) == "both_joined" and str(rd.get("difficulty", "")) == "normal" and not bool(rd.get("seats", {}).get("s0", {}).get("ready", true)) and not bool(rd.get("seats", {}).get("s1", {}).get("ready", true)) and not s0.has("start"), "set_difficulty during countdown -> countdown cancelled, both unready")
+	_check(bool(s0.take_ack(d).get("ok", false)) and _state_of(s1) == "planning" and str(rd.get("difficulty", "")) == "normal" and not bool(rd.get("seats", {}).get("s0", {}).get("ready", true)) and not bool(rd.get("seats", {}).get("s1", {}).get("ready", true)) and not s0.has("start"), "set_difficulty during countdown -> planning, both unready")
 	var e := _intent(s1, {"t": "set_team", "team": ["bulbasaur", "ivysaur", "pidgey"]})
 	await _wait(func() -> bool: return s1.has_ack(e), 2.0)
 	_check(str(s1.take_ack(e).get("reason", "")) == "invalid_team", "set_team with evolved form -> invalid_team")
@@ -962,8 +983,9 @@ func _test_drain_coop(x) -> void:
 	_check(_state_of(p0) == "playing" and bool(p0.last_room().get("draining", false)), "drain lets a playing coop battle continue")
 	var refused := await _create_coop(HTTP_X, "hard", TEAM_HOST)
 	_check(int(refused["status"]) == 503 and _err_of(refused) == "server_draining", "draining -> coop create 503")
-	var sim = sims[sims.size() - 1]
-	sim.time_limit = sim.elapsed + 0.1
+	for i in 2:
+		var sim = sims[sims.size() - 1 - i]
+		sim.time_limit = sim.elapsed + 0.1
 	await _wait(func() -> bool: return p0.has("coop_result"), 2.0)
 	var rem := _intent(p0, {"t": "rematch"})
 	await _wait(func() -> bool: return p0.has_ack(rem), 2.0)

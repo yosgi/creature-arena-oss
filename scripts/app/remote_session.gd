@@ -20,15 +20,14 @@ extends RefCounted
 #   错误页显示"房间已结束"并提供重新开房；server_draining（503）与 room_closed reason server_update
 #   → 提示"服务器即将更新，请稍后再开房"。
 #
-# 双人合作随机挑战（mode "coop_pve"，两名真人对两名服务端 AI）：
+# 双人冒险（mode "coop_pve"，两人各自进行 1v1，胜负分歧时一人补赛、一人观战；详见 docs/coop_duel_adventure.md）：
 # - 建房带难度 difficulty（easy / normal / hard）与本机队伍（进度服务当前队伍）；加入带本机队伍（join_team，由 app_main 设置）。
 #   没有资格检查：两人都可从新档参加；ready 只带 ready。
 # - 房主可在开战前改难度：change_difficulty → WS set_difficulty（成功后服务端把两人 ready 清零，新难度随 RoomState 到达；
 #   被拒 not_host / invalid_difficulty / invalid_state 或未送达 → difficulty_change_rejected(reason)）。
 # - 席位：真人 s0→a1、s1→a2（A 队）；RoomState 中 bot: true 的伪席位为服务端 AI（B 队 b1 / b2），
 #   get_seat_ids() 只含真人席位（计数 / 重赛 / 断线横幅），get_display_seat_ids() 另附 AI 席位供大厅显示。
-#   开战前 AI 席位 roster 为 []、RoomState.encounter 为 null（大厅显示"随机对手"）；开战时服务端抽取本场遭遇
-#  （encounter {template_id, npc_name_key, terrain} 与 AI 阵容），重赛重新抽取。
+#   两人入房后在 60 秒 planning 阶段公开两名 AI 的阵容；双方分别编队并准备。补赛 start 会递增 match_seq。
 # - 结算：start 中本席位的 claim_token 只交给进度服务暂存（remember_coop_claim {room_id, battle_id, seat, difficulty, claim_token}）
 #   与内存，不进 sessionStorage / URL / 日志 / 恢复票据；收到 coop_result → CoopClaims：
 #   progress.settle_coop(result + claim_token)（是否发奖只由进度服务决定，幂等键 coop:<battle_id>）→ 写入成功后才展示
@@ -157,6 +156,8 @@ var _resync_same_match := false   # 对战中断线重连：服务端会补发 s
 var _peer_grace := -1.0        # 其他席位断线宽限剩余秒，<0 表示无
 var _pause_seat := ""          # 断线暂停的席位
 var _countdown_left := -1.0
+var _planning_left := -1.0
+var _coop_spectating := false
 var _banner_key := ""         # 横幅词条 key（"" 表示无横幅）；文案按当前语言在 get_banner() 生成
 var _banner_params: Dictionary = {}
 var _card_by_seq: Dictionary = {}
@@ -279,6 +280,8 @@ func update(delta: float) -> void:
 		_touch_ticket()
 	if _countdown_left > 0.0:
 		_countdown_left = maxf(0.0, _countdown_left - delta)
+	if _planning_left > 0.0:
+		_planning_left = maxf(0.0, _planning_left - delta)
 	if _peer_grace > 0.0:
 		_peer_grace = maxf(0.0, _peer_grace - delta)
 	_refresh_banner()
@@ -292,6 +295,9 @@ func drain_events() -> Array:
 
 func play_card(card_id: String, target: Dictionary) -> void:
 	if phase != PHASE_BATTLE:
+		return
+	if is_coop() and _coop_spectating:
+		_push_reject(card_id, "spectating")
 		return
 	var seq: int = socket.send_play_card(card_id, target)
 	if seq < 0:
@@ -386,7 +392,7 @@ func is_waiting_state(rs: String = "") -> bool:
 
 
 func is_full_state(rs: String = "") -> bool:
-	return (rs if rs != "" else get_room_state()) in FULL_STATES
+	return (rs if rs != "" else get_room_state()) in FULL_STATES or (is_coop() and (rs if rs != "" else get_room_state()) == "planning")
 
 
 func get_seat_info(which_seat: String) -> Dictionary:
@@ -570,6 +576,10 @@ func get_countdown_left() -> float:
 	return _countdown_left
 
 
+func get_planning_left() -> float:
+	return _planning_left
+
+
 func is_online() -> bool:
 	return socket.is_online()
 
@@ -580,6 +590,8 @@ func is_reconnecting() -> bool:
 
 # 合作：本席位宝可梦已全部倒下而对局未结束（队友仍在作战）
 func is_spectating() -> bool:
+	if is_coop() and _coop_spectating:
+		return true
 	if not is_coop() or sim == null or _sim_over() or not sim.has_method("side_has_alive"):
 		return false
 	return not bool(sim.side_has_alive(viewer_side))
@@ -765,6 +777,8 @@ func _on_room_updated(p_room: Dictionary) -> void:
 	if coop_notice != "" and (rs == "countdown" or rs == "playing"):
 		coop_notice = ""
 	_countdown_left = maxf(0.0, AppSettings.to_float(room.get("countdown_left", 0.0))) if rs == "countdown" else -1.0
+	_planning_left = maxf(0.0, AppSettings.to_float(room.get("planning_left", 0.0))) if rs == "planning" else -1.0
+	_coop_spectating = is_coop() and int(room.get("coop_round", 0)) == 2 and str(room.get("coop_survivor", "")) != seat
 	var room_pause_seat: String = str(room.get("pause_seat", ""))
 	if AppSettings.to_bool(room.get("paused", false), false) and room_pause_seat != seat:
 		_peer_grace = maxf(0.0, AppSettings.to_float(room.get("grace_left", 0.0)))
@@ -792,6 +806,9 @@ func _on_room_updated(p_room: Dictionary) -> void:
 #（新一局 tick 从 0 起，同一局 tick 单调递增）。断线跨局时重连补发的 start 因此不会被当作同一局。
 func _on_match_started(info: Dictionary) -> void:
 	_check_config_hash(info.get("config_hash", null))
+	if is_coop() and str(info.get("battle_mode", "")) == "1v1":
+		viewer_side = str(info.get("battle_side", "player"))
+		_coop_spectating = AppSettings.to_bool(info.get("spectating", false), false)
 	var seq_changed := _note_match_seq(info.get("match_seq", null))
 	# 重连补发的 start：继续使用同一镜像，只等完整快照覆盖（若其实已换局，快照 tick 回退会再判出）
 	var resync := _resync_same_match and not seq_changed
@@ -949,7 +966,7 @@ func get_stage_name() -> String:
 
 
 # 席位队伍（family 列表）：RoomState 的 seats.*.roster（或数组形式的 team）；本席位缺失时用本机队伍。
-# AI 席位开战前 roster 为 []（界面显示"随机对手"）
+# 两名玩家都入房后，AI 阵容在准备阶段公开。
 func get_seat_roster(which_seat: String) -> Array:
 	var info := get_seat_info(which_seat)
 	for k in ["roster", "team"]:
@@ -1062,6 +1079,8 @@ func _on_events(_tick: int, events: Array) -> void:
 			continue
 		var e: Dictionary = ev
 		if str(e.get("type", "")) == "battle_ended":
+			if is_coop() and get_room_state() == "playing":
+				continue # A lane is complete; the shared challenge is not settled yet.
 			if _result_shown:
 				continue   # 已按房间结果 / 快照合成过
 			_result_shown = true
@@ -1238,7 +1257,7 @@ func _sim_field(field: String, default: Variant) -> Variant:
 
 # 房间 finished 而镜像 sim 尚未结束（弃权：宽限到期 / 有人离开时服务端不发 battle_ended）：按 room.result 合成
 func _synth_result_from_room() -> void:
-	if _result_shown or phase != PHASE_BATTLE or sim == null or _sim_over():
+	if _result_shown or phase != PHASE_BATTLE or sim == null or (_sim_over() and not is_coop()):
 		return
 	var r := get_result()
 	if r.is_empty():
@@ -1312,10 +1331,16 @@ func _make_sim():
 
 # 镜像构造用的 match（战斗契约第 1 节）：1v1 返回 {}（默认构造与 v3 兼容）；
 # 2v2 按席位给出 side / team / roster（roster 取 RoomState 席位的 roster，否则 config.room_rosters / teams；快照随后覆盖单位）。
-# 合作挑战复用 2v2 match：真人 a1 / a2 + AI b1 / b2（v5 1.8），match.mode 为 "2v2"。
+# 合作挑战在每个客户端建立自己所在一局的 1v1 镜像。
 func build_match_info() -> Dictionary:
 	if not is_team_mode():
 		return {}
+	if is_coop() and int(room.get("coop_round", 0)) > 0:
+		var lane_seat := str(room.get("coop_survivor", "")) if int(room.get("coop_round", 0)) == 2 else seat
+		var bot_seat := "b2" if (int(room.get("coop_round", 0)) == 2 and lane_seat == "s0") or (int(room.get("coop_round", 0)) == 1 and lane_seat == "s1") else "b1"
+		return {"mode": "1v1", "seats": [
+			{"side": "player", "team": "A", "roster": get_seat_roster(lane_seat)},
+			{"side": "opponent", "team": "B", "roster": get_seat_roster(bot_seat)}]}
 	if _config == null:
 		_config = BattleConfig.load_default()
 	var rosters: Dictionary = _config.section("room_rosters")
@@ -1410,6 +1435,8 @@ func _compute_banner() -> Array:
 			others.append(s)
 	match rs:
 		"playing":
+			if is_coop() and int(room.get("coop_round", 0)) == 1 and (room.get("coop_outcomes", {}) as Dictionary).has(seat):
+				return ["banner.coop_lane_waiting", {}]
 			for s in others:
 				if not AppSettings.to_bool(get_seat_info(s).get("connected", true), true):
 					if team_mode:
