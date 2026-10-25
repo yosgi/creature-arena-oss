@@ -38,6 +38,9 @@ extends Control
 
 signal card_play_requested(card_id: String, target: Dictionary)
 signal restart_requested()
+signal next_opponent_requested()
+signal team_ping_requested(kind: String)
+signal tutorial_step_completed(bit: int)
 signal exit_requested()
 signal layout_changed(field_rect: Rect2)
 signal ui_sound(ui_id: String)
@@ -195,6 +198,14 @@ var _result_mode := "solo"
 var _result_team := ""                  # 2v2：win / lose / draw（队伍结果）；1v1 为空
 var _rematch_voted := false
 var _button_press_until: Dictionary = {}
+var _last_team_ping_at := -100.0
+var _tutorial_steps := 7
+var _tutorial_active := false
+var _next_idle_hint_at := 9.0
+var _idle_hint_until := -1.0
+var _idle_hint_key := ""
+var _battle_stats := {"damage": 0, "healing": 0, "cards": 0, "evolutions": 0}
+var _stats_seen := false
 
 var _min_font_px := 9999
 var _overflow_count := 0
@@ -262,6 +273,11 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	_armed_card = {}
 	_cancel_drag(false)
 	_result_team = ""
+	_next_idle_hint_at = _clock + 9.0
+	_idle_hint_until = -1.0
+	_idle_hint_key = ""
+	_battle_stats = {"damage": 0, "healing": 0, "cards": 0, "evolutions": 0}
+	_stats_seen = false
 	_avatar_cache.clear()
 	_avatar_crop.clear()
 	_status_strips.clear()
@@ -299,7 +315,7 @@ func get_field_rect() -> Rect2:
 # 结算覆盖层按钮："solo" → 再来一局 + 主菜单；"duo" → 再来一局（投票，按下后显示等待对手）+ 离开。
 # 兼容并行开发期的旧调用形式 set_result_actions("REMATCH", "LEAVE" | "MENU")：第二个参数为 LEAVE 视为 duo。
 func set_result_actions(mode: String, exit_label: String = "") -> void:
-	if mode == "duo" or mode == "solo":
+	if mode in ["duo", "solo", "coop"]:
 		_result_mode = mode
 	else:
 		_result_mode = "duo" if exit_label.to_upper() == "LEAVE" else "solo"
@@ -313,12 +329,41 @@ func set_status_banner(text: String) -> void:
 	queue_redraw()
 
 
+func set_tutorial_steps(bits: int, enabled: bool = true) -> void:
+	_tutorial_steps = clampi(bits, 0, 7)
+	_tutorial_active = enabled
+	queue_redraw()
+
+
+func show_team_ping(kind: String) -> void:
+	if kind in ["focus", "shield"]:
+		_feed("battle.ping.received." + kind, {}, TeamView.MATE, 2.5, 2, true)
+		queue_redraw()
+
+
+func show_team_ping_sent(kind: String) -> void:
+	if kind in ["focus", "shield"]:
+		_feed("battle.ping.sent." + kind, {}, TeamView.MATE, 1.8, 1)
+		queue_redraw()
+
+
+func show_reconnect_summary(info: Dictionary) -> void:
+	var seconds := maxi(0, int(info.get("seconds", 0)))
+	var clock_text := "%02d:%02d" % [seconds / 60, seconds % 60]
+	if int(info.get("our_loss", -1)) >= 0:
+		_feed("battle.reconnect.changes", {"time": clock_text, "ours": int(info.get("our_loss", 0)), "theirs": int(info.get("their_loss", 0))}, GOLD, 4.0, 2, true)
+	else:
+		_feed("battle.reconnect.current", {"time": clock_text}, GOLD, 4.0, 2, true)
+	queue_redraw()
+
+
 func handle_event(ev: Dictionary) -> void:
 	var type: String = str(ev.get("type", ""))
 	var side: String = str(ev.get("side", ""))
 	var rel: String = _rel(side)
 	var mine := rel == "self"
 	var mate := rel == "mate"     # 2v2 队友：友方文案，不当作"对手"
+	_track_battle_stats(ev, type)
 	match type:
 		"battle_started":
 			_overlay_visible = false
@@ -468,6 +513,64 @@ func handle_event(ev: Dictionary) -> void:
 		"battle_ended":
 			_show_result(str(ev.get("winner", "")), str(ev.get("reason", "")), float(ev.get("time", _sim_elapsed())), str(ev.get("winner_team", "")))
 	queue_redraw()
+
+
+func _track_battle_stats(ev: Dictionary, type: String) -> void:
+	if type == "battle_started":
+		_battle_stats = {"damage": 0, "healing": 0, "cards": 0, "evolutions": 0}
+		_stats_seen = true
+	elif type == "damage" and _rel(_side_of(str(ev.get("source_id", "")))) == "self":
+		_battle_stats["damage"] += maxi(0, int(ev.get("amount", 0)))
+		_stats_seen = true
+	elif type == "heal" and _rel(_side_of(str(ev.get("unit_id", "")))) == "self":
+		_battle_stats["healing"] += maxi(0, int(ev.get("amount", 0)))
+		_stats_seen = true
+	elif type == "card_played" and str(ev.get("side", "")) == viewer_side and not bool(ev.get("auto", false)):
+		_battle_stats["cards"] += 1
+		_stats_seen = true
+		var step: int = int({"shield": 1, "evolve": 2, "signature": 4}.get(str(ev.get("kind", "")), 0))
+		if step != 0 and (_tutorial_steps & step) == 0:
+			_tutorial_steps |= step
+			tutorial_step_completed.emit(step)
+	elif type == "evolved" and str(ev.get("side", "")) == viewer_side:
+		_battle_stats["evolutions"] += 1
+		_stats_seen = true
+
+
+func get_result_report_text() -> String:
+	if not _stats_seen:
+		return ""
+	return Loc.t("battle.result.report", _battle_stats)
+
+
+func get_result_advice_text() -> String:
+	if not _stats_seen or _result_title != "defeat":
+		return ""
+	if int(_battle_stats["cards"]) <= 1:
+		return Loc.t("battle.result.tip.cards")
+	if int(_battle_stats["evolutions"]) == 0:
+		return Loc.t("battle.result.tip.evolve")
+	return Loc.t("battle.result.tip.swap")
+
+
+func _tutorial_card() -> Dictionary:
+	if not _tutorial_active or _tutorial_steps == 7 or _overlay_visible:
+		return {}
+	for kind in ["shield", "evolve", "signature"]:
+		var bit: int = {"shield": 1, "evolve": 2, "signature": 4}[kind]
+		if (_tutorial_steps & bit) != 0:
+			continue
+		for slot in _card_slots():
+			var card: Dictionary = slot["card"]
+			if str(card.get("kind", "")) != kind or bool(slot.get("mini", false)):
+				continue
+			var active = _display_unit(viewer_side)
+			if active == null:
+				continue
+			var target: Dictionary = {"unit_id": _active_id(viewer_side)} if kind != "signature" else {"point": _vec(active.position)}
+			if bool(_can_play(card, target).get("ok", false)):
+				return {"kind": kind, "rect": slot["rect"]}
+	return {}
 
 
 # ---------------------------------------------------------------- 测试与演示用只读辅助（契约之外）
@@ -816,9 +919,19 @@ func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
 		ui_sound.emit("ui_click")
 		queue_redraw()
 		return
+	if _team_mode() and _info_open:
+		for ping_kind in _team_ping_rects():
+			if (_team_ping_rects()[ping_kind] as Rect2).has_point(pos):
+				if _clock - _last_team_ping_at >= 4.0:
+					_last_team_ping_at = _clock
+					team_ping_requested.emit(str(ping_kind))
+					ui_sound.emit("ui_click")
+				queue_redraw()
+				return
 	if not _armed_card.is_empty() and not _card_rect_at(pos):
 		var armed := _armed_card
 		_armed_card = {}
+		_clear_preview()
 		var picked := _drop_target(armed, pos)
 		if bool(picked.get("legal", false)):
 			_request_card(armed, picked["target"], pos)
@@ -891,6 +1004,7 @@ func _on_pointer_up(kind: String, index: int, pos: Vector2) -> void:
 				_show_card_tip(card)
 		else:
 			_armed_card = {} if str(_armed_card.get("card_id", "")) == cid else card
+			_update_armed_preview()
 			if _armed_card.is_empty():
 				_show_card_tip(card)
 	queue_redraw()
@@ -900,6 +1014,9 @@ func _request_card(card: Dictionary, target: Dictionary, pos: Vector2) -> void:
 	var cid: String = str(card["card_id"])
 	_pending[cid] = {"until": _clock + PENDING_SECONDS, "pos": pos}
 	_armed_card = {}
+	_clear_preview()
+	_idle_hint_until = -1.0
+	_next_idle_hint_at = _clock + 12.0
 	ui_sound.emit("card_drop")
 	card_play_requested.emit(cid, target)
 	if str(card.get("kind", "")) != "signature":
@@ -929,6 +1046,19 @@ func _clear_preview() -> void:
 	_hover_target = {}
 	if _arena_view != null:
 		_arena_view.set_aim_preview({})
+
+
+func _update_armed_preview() -> void:
+	if _arena_view == null:
+		return
+	if _armed_card.is_empty() or str(_armed_card.get("kind", "")) != "signature":
+		_clear_preview()
+		return
+	var enemies := _enemies()
+	var foe = _display_unit(str(enemies[0])) if not enemies.is_empty() else null
+	var point := _vec(foe.position) if foe != null else Vector2(240, 288)
+	_arena_view.set_aim_preview({"kind": "signature", "point": point,
+		"unit_id": str(_armed_card.get("unit_id", "")), "move_id": str(_armed_card.get("move_id", "")), "valid": true})
 
 
 # 落点判定：{legal, target, where, chip_unit, blocked_reason, blocked_ref}
@@ -1120,6 +1250,11 @@ func _press_result_button(pos: Vector2) -> void:
 	var rects := _result_button_rects()
 	if (rects["rematch"] as Rect2).has_point(pos):
 		_button_press_until["rematch"] = _clock + 0.14
+		if _result_mode == "coop":
+			ui_sound.emit("ui_click")
+			next_opponent_requested.emit()
+			queue_redraw()
+			return
 		if _result_mode == "duo":
 			if _rematch_voted:
 				return
@@ -1346,6 +1481,19 @@ func _end_frame_cache() -> void:
 
 func _process_frame(delta: float) -> void:
 	_clock += delta
+	if _clock >= _next_idle_hint_at and not _overlay_visible and _feedback_until < _clock:
+		_idle_hint_key = ""
+		var state := _side_state(viewer_side)
+		if int(state.get("pokeballs", 0)) >= 4:
+			_idle_hint_key = "battle.hint.balls_ready"
+		else:
+			var active = _display_unit(viewer_side)
+			if active != null:
+				var stage := _unit_stage(active)
+				if stage.x == stage.y and _unit_charge(active) >= 0.8:
+					_idle_hint_key = "battle.hint.ultimate_soon"
+		_idle_hint_until = _clock + 2.8 if _idle_hint_key != "" else -1.0
+		_next_idle_hint_at = _clock + 14.0
 	if not _armed_card.is_empty() and get_card_rect(str(_armed_card.get("card_id", ""))).size == Vector2.ZERO:
 		_armed_card = {}
 	if _feedback_until > 0.0 and _clock >= _feedback_until:
@@ -1743,7 +1891,11 @@ func _card_info(card: Dictionary) -> Dictionary:
 			status_ref = BattleText.loc_ref("battle.card.auto_in", {"seconds": "%.1f" % left})
 		elif left == 0.0:
 			status_ref = BattleText.loc_ref("battle.card.auto")
-	return {"ok": ok, "reason": reason, "short_ref": _short_ref(reason), "cost": _cost_of(card), "status_ref": status_ref}
+	var short_ref := _short_ref(reason)
+	if reason == "insufficient_pokeballs":
+		var missing := maxi(1, _cost_of(card) - int(_side_state(viewer_side).get("pokeballs", 0)))
+		short_ref = BattleText.loc_ref("battle.short.need_balls", {"count": missing})
+	return {"ok": ok, "reason": reason, "short_ref": short_ref, "cost": _cost_of(card), "status_ref": status_ref}
 
 
 # 目标不可用时的显示文案
@@ -2191,8 +2343,17 @@ func _info_toggle_rect() -> Rect2:
 
 
 func _info_panel_rect() -> Rect2:
-	var height: float = (78.0 + float(_all_sides().size()) * MINI_CARD_STEP) * _scale
+	var height: float = (140.0 + float(_all_sides().size()) * MINI_CARD_STEP) * _scale
 	return Rect2(0.0, _field_rect.position.y + 4.0 * _scale, minf(374.0 * _scale, size.x * 0.78), minf(height, _field_rect.size.y - 8.0 * _scale))
+
+
+func _team_ping_rects() -> Dictionary:
+	var panel := _info_panel_rect()
+	var s := _scale
+	var y := _field_rect.position.y + (72.0 + float(_all_sides().size()) * MINI_CARD_STEP) * s
+	var width := (panel.size.x - 30.0 * s) * 0.5
+	return {"focus": Rect2(10.0 * s, y, width, 52.0 * s),
+		"shield": Rect2(20.0 * s + width, y, width, 52.0 * s)}
 
 
 func _draw_info_drawer() -> void:
@@ -2204,6 +2365,11 @@ func _draw_info_drawer() -> void:
 		var cards := _player_cards()
 		for side in cards:
 			_draw_compact_card(cards[side], str(side))
+		for ping_kind in _team_ping_rects():
+			var ping_rect: Rect2 = _team_ping_rects()[ping_kind]
+			draw_rect(ping_rect, BUTTON_BG)
+			draw_rect(ping_rect, TeamView.MATE, false, 2.0 * s)
+			_text(Loc.t("battle.ping." + str(ping_kind)), Vector2(ping_rect.get_center().x, ping_rect.end.y - 14.0 * s), 22.0 * s, WHITE, 1, ping_rect.size.x - 8.0 * s)
 	var button := _info_toggle_rect()
 	if not _info_open:
 		draw_rect(button, Color(0.04, 0.09, 0.11, 0.88))
@@ -2553,12 +2719,20 @@ func _draw_bottom(w: float, h: float) -> void:
 	var fb_w: float = w - pad * 2.0 - (float(minis) * (MINI_W + 8.0) * s)
 	var fcol := _feedback_color
 	var ftext := BattleText.resolve(_feedback_ref())
+	var guide := _tutorial_card() if _clock >= _feedback_until else {}
 	if _feedback_blink and int(_clock * 6.0) % 2 == 0:
 		fcol = WHITE
 	if is_dragging():
 		var hint := _drag_hint()
 		ftext = str(hint[0])
 		fcol = hint[1]
+	elif _clock >= _feedback_until:
+		if not guide.is_empty():
+			ftext = Loc.t("battle.tutorial." + str(guide["kind"]))
+			fcol = GOLD
+		elif _clock < _idle_hint_until:
+			ftext = Loc.t(_idle_hint_key)
+			fcol = GOLD
 	_text(ftext, Vector2(pad, y0 + FEED_Y * s), 24.0 * s, fcol, 0, fb_w)
 
 	# 卡牌行
@@ -2613,6 +2787,8 @@ func _draw_bottom(w: float, h: float) -> void:
 		else:
 			# 常驻换人牌出牌请求未结算时原地变暗（不隐藏、不飞回）
 			_draw_card(rect, card, 0.6 if (fixed and _pending.has(cid)) else 1.0)
+		if not guide.is_empty() and str(guide.get("kind", "")) == str(card.get("kind", "")):
+			draw_rect(rect.grow(3.0 * s), Color(GOLD, 0.75 + 0.25 * sin(_clock * 4.0)), false, 4.0 * s)
 	# 回收消失动画：卡牌缩小、变灰、上浮淡出，画一个回收标记
 	for cid in _recycling:
 		var rc: Dictionary = _recycling[cid]
@@ -3134,7 +3310,7 @@ func _result_button_rects() -> Dictionary:
 	var bw: float = 250.0 * s
 	var bh: float = 100.0 * s
 	var gap: float = 24.0 * s
-	var y: float = h * 0.5 + 92.0 * s
+	var y: float = h * 0.5 + 140.0 * s
 	return {
 		"rematch": Rect2(w * 0.5 - gap * 0.5 - bw, y, bw, bh),
 		"exit": Rect2(w * 0.5 + gap * 0.5, y, bw, bh),
@@ -3145,26 +3321,32 @@ func _result_button_label(id: String) -> String:
 	if id == "rematch":
 		if _result_mode == "duo" and _rematch_voted:
 			return Loc.t("battle.result.waiting_all") if _team_mode() else Loc.t("battle.result.waiting")
-		return Loc.t("battle.result.rematch")
+		return Loc.t("battle.result.next_opponent") if _result_mode == "coop" else Loc.t("battle.result.rematch")
 	return Loc.t("battle.result.leave") if _result_mode == "duo" else Loc.t("battle.result.menu")
 
 
 func _draw_overlay(w: float, h: float) -> void:
 	var s: float = _scale
 	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.04, 0.07, 0.10, 0.78))
-	var panel := Rect2(w * 0.5 - 300.0 * s, h * 0.5 - 220.0 * s, 600.0 * s, 440.0 * s)
+	var panel := Rect2(w * 0.5 - 300.0 * s, h * 0.5 - 280.0 * s, 600.0 * s, 560.0 * s)
 	draw_rect(panel, PANEL)
 	draw_rect(panel, _result_color, false, 4.0 * s)
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 10.0 * s)), _result_color)
 	var cx: float = w * 0.5
-	_text(_result_title_text(), Vector2(cx, panel.position.y + 120.0 * s), 72.0 * s, _result_color, 1, panel.size.x - 40.0 * s)
-	_text(_result_reason_text(), Vector2(cx, panel.position.y + 178.0 * s), 30.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
+	_text(_result_title_text(), Vector2(cx, panel.position.y + 96.0 * s), 64.0 * s, _result_color, 1, panel.size.x - 40.0 * s)
+	_text(_result_reason_text(), Vector2(cx, panel.position.y + 150.0 * s), 30.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
 	var t: int = int(_result_time)
-	_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [int(t / 60.0), t % 60]}), Vector2(cx, panel.position.y + 222.0 * s), 24.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
+	_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [int(t / 60.0), t % 60]}), Vector2(cx, panel.position.y + 194.0 * s), 24.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
 	# 2v2：队伍结果 + 双方剩余宝可梦数
 	var team_line := get_result_team_text()
 	if team_line != "":
-		_text(team_line, Vector2(cx, panel.position.y + 266.0 * s), 26.0 * s, _result_color.lightened(0.25), 1, panel.size.x - 40.0 * s)
+		_text(team_line, Vector2(cx, panel.position.y + 232.0 * s), 26.0 * s, _result_color.lightened(0.25), 1, panel.size.x - 40.0 * s)
+	var report := get_result_report_text()
+	if report != "":
+		_text(report, Vector2(cx, panel.position.y + 282.0 * s), 24.0 * s, WHITE, 1, panel.size.x - 36.0 * s)
+	var advice := get_result_advice_text()
+	if advice != "":
+		_text(advice, Vector2(cx, panel.position.y + 332.0 * s), 23.0 * s, GOLD, 1, panel.size.x - 36.0 * s)
 	var rects := _result_button_rects()
 	for id in ["rematch", "exit"]:
 		var r: Rect2 = rects[id]

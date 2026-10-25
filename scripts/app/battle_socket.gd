@@ -42,6 +42,7 @@ signal fatal_error(code: String, message: String)
 signal reconnecting(attempt: int, delay: float)
 signal connection_lost()
 signal coop_result_received(result: Dictionary, claim_token: String)
+signal team_ping_received(seat: String, kind: String)
 
 enum State { IDLE, CONNECTING, AUTHENTICATING, ONLINE, WAITING_RETRY, CLOSED }
 
@@ -211,6 +212,16 @@ func send_set_team(team: Array) -> int:
 
 func send_rematch() -> int:
 	return _send_intent("rematch", {})
+
+
+func send_select_opponent(template_id: String) -> int:
+	return _send_intent("select_opponent", {"template_id": template_id})
+
+
+func send_team_ping(kind: String) -> int:
+	if kind not in ["focus", "shield"]:
+		return -1
+	return _send_intent("team_ping", {"kind": kind})
 
 
 func send_leave() -> int:
@@ -447,6 +458,10 @@ func _handle_text(text: String) -> void:
 			result.erase("t")
 			result.erase("claim_token")
 			coop_result_received.emit(result, AppSettings.str_of(msg.get("claim_token", "")))
+		"team_ping":
+			var kind := AppSettings.str_of(msg.get("kind", ""))
+			if kind in ["focus", "shield"]:
+				team_ping_received.emit(AppSettings.str_of(msg.get("seat", "")), kind)
 		"pong":
 			rtt_ms = maxi(0, int(_clock * 1000.0) - AppSettings.to_int(msg.get("ts", 0)))
 		"error":

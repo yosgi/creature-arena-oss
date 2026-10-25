@@ -67,6 +67,9 @@ var countdown_label: Label
 var ready_button: Button
 var team_button: Button
 var rematch_button: Button
+var next_opponents_box: VBoxContainer
+var next_opponents_title: Label
+var next_opponent_buttons: Array[Button] = []
 var leave_button: Button
 var cancel_button: Button
 var error_title_label: Label
@@ -294,6 +297,17 @@ func _build() -> void:
 	ready_button.pressed.connect(_on_ready_pressed)
 	lobby_box.add_child(ready_button)
 	lobby_box.add_child(options_button)
+	next_opponents_box = UiStyle.make_vbox(10)
+	next_opponents_box.name = "NextOpponents"
+	lobby_box.add_child(next_opponents_box)
+	next_opponents_title = UiStyle.make_label("", 27, UiStyle.GOLD)
+	next_opponents_box.add_child(next_opponents_title)
+	for i in 2:
+		var next_button := UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 28, 88)
+		next_button.name = "NextOpponent%d" % i
+		next_button.pressed.connect(_on_next_opponent_pressed.bind(i))
+		next_opponents_box.add_child(next_button)
+		next_opponent_buttons.append(next_button)
 	rematch_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 40)
 	rematch_button.pressed.connect(_on_rematch_pressed)
 	lobby_box.add_child(rematch_button)
@@ -302,6 +316,7 @@ func _build() -> void:
 	_build_options_overlay()
 	# U-1：大厅里所有按钮都登记到 touch_list（含房主改难度的三个按钮）
 	var lobby_buttons: Array = [copy_button, share_button, options_button, ready_button, rematch_button]
+	lobby_buttons.append_array(next_opponent_buttons)
 	for b in lobby_buttons:
 		lobby_touch.add_item(b)
 		TouchList.enable_keyboard_focus(b)
@@ -616,6 +631,29 @@ func _refresh_lobby() -> void:
 	var voted := AppSettings.to_bool(votes.get(my_seat, false), false)
 	rematch_button.disabled = not online or voted or draining
 	rematch_button.text = Loc.t("room.rematch_requested" if voted else "room.rematch")
+	next_opponents_box.visible = coop and rs == "finished" and not draining
+	if next_opponents_box.visible:
+		var candidates: Array = session.get_next_opponents()
+		var selected: String = session.get_selected_next_opponent()
+		var host: bool = session.is_host_seat(my_seat)
+		next_opponents_title.text = Loc.t("room.coop.next.host" if host else "room.coop.next.guest")
+		for i in next_opponent_buttons.size():
+			var button: Button = next_opponent_buttons[i]
+			button.visible = i < candidates.size()
+			if not button.visible:
+				continue
+			var candidate: Dictionary = candidates[i]
+			var cid := str(candidate.get("template_id", ""))
+			var npc_key := str(candidate.get("npc_name_key", ""))
+			var npc := Loc.t(npc_key) if Loc.has_key(npc_key) else Loc.t("room.coop.encounter_random")
+			var terrain := str(candidate.get("terrain", ""))
+			var terrain_key := "terrain." + (terrain if terrain != "" else "neutral")
+			button.text = Loc.t("room.coop.next.choice", {"number": i + 1, "name": npc, "terrain": Loc.t(terrain_key) if Loc.has_key(terrain_key) else ""})
+			button.disabled = not host or not online or cid == selected
+			button.modulate = UiStyle.GOLD if cid == selected else Color.WHITE
+		rematch_button.visible = candidates.is_empty() or (not host and selected != "")
+		if not candidates.is_empty():
+			rematch_button.text = Loc.t("room.coop.next.waiting" if voted else "room.coop.next.accept")
 
 	# 合作模式下 ids 含 AI 伪席位；人数 / 准备数只算真人席位
 	var total: int = session.get_seat_ids().size()
@@ -838,6 +876,14 @@ func _on_ready_pressed() -> void:
 func _on_rematch_pressed() -> void:
 	ui_sound.emit("ui_click")
 	session.rematch()
+
+
+func _on_next_opponent_pressed(index: int) -> void:
+	var candidates: Array = session.get_next_opponents()
+	if index < 0 or index >= candidates.size():
+		return
+	ui_sound.emit("ui_click")
+	session.select_opponent(str((candidates[index] as Dictionary).get("template_id", "")))
 
 
 func _on_leave_pressed() -> void:

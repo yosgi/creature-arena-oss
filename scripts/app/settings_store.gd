@@ -27,6 +27,7 @@ var sfx_volume := DEFAULT_VOLUME
 var music_volume := DEFAULT_MUSIC_VOLUME
 var muted := false
 var preferred_difficulty := "normal"
+var tutorial_steps := 0            # first-use tips: shield=1, evolve=2, ultimate=4
 var language_was_detected := false   # 本次语言来自自动检测（未保存过）
 
 
@@ -57,6 +58,8 @@ func load_settings() -> void:
 	muted = bool(mute) if typeof(mute) == TYPE_BOOL else false
 	var difficulty: Variant = raw.get("preferred_difficulty", "normal")
 	preferred_difficulty = str(difficulty) if str(difficulty) in ["easy", "normal", "hard"] else "normal"
+	var steps: Variant = raw.get("tutorial_steps", 0)
+	tutorial_steps = clampi(int(steps), 0, 7) if steps is int or steps is float else 0
 
 
 # 首选语言：Web 用浏览器语言（取不到时退回 OS 语言），桌面用 OS 语言
@@ -116,8 +119,16 @@ func set_preferred_difficulty(value: String) -> void:
 	changed.emit()
 
 
+func mark_tutorial_step(bit: int) -> void:
+	if bit not in [1, 2, 4] or (tutorial_steps & bit) != 0:
+		return
+	tutorial_steps |= bit
+	save_settings()
+	changed.emit()
+
+
 func to_dict() -> Dictionary:
-	return {"language": language, "sfx_volume": sfx_volume, "music_volume": music_volume, "muted": muted, "preferred_difficulty": preferred_difficulty}
+	return {"language": language, "sfx_volume": sfx_volume, "music_volume": music_volume, "muted": muted, "preferred_difficulty": preferred_difficulty, "tutorial_steps": tutorial_steps}
 
 
 func save_settings() -> void:
@@ -148,7 +159,7 @@ func _read_raw() -> Dictionary:
 	if cfg.load(path) != OK:
 		return {}
 	var out := {}
-	for k in ["language", "sfx_volume", "music_volume", "muted", "preferred_difficulty"]:
+	for k in ["language", "sfx_volume", "music_volume", "muted", "preferred_difficulty", "tutorial_steps"]:
 		if cfg.has_section_key(SECTION, k):
 			out[k] = cfg.get_value(SECTION, k)
 	return out

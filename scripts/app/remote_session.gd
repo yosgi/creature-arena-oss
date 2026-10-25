@@ -55,6 +55,8 @@ signal failed(code: String, message: String)
 signal ended()
 # 重赛投票未成功（ack 被拒或未连接）：battle_screen 据此让 HUD 的"再来一局"按钮恢复可按
 signal rematch_rejected(reason: String)
+signal team_ping_received(seat: String, kind: String)
+signal reconnect_summary(info: Dictionary)
 # 合作奖励领取状态变化（coop_claims.state）：battle_screen 刷新奖励面板
 signal coop_reward_changed()
 # 房主改难度（set_difficulty）被拒或未送达：room_screen 在大厅提示
@@ -146,6 +148,7 @@ var _ticket_ttl := AppSettings.RESUME_DEFAULT_TTL
 var _ticket_refresh_left := 0.0
 var _result_shown := false     # 本局结算（battle_ended）已交给画面 / HUD：服务端事件或本地合成，二者只取其一
 var _resyncing := false        # 重连后尚未收到第一份快照
+var _show_reconnect_summary := false
 var _synth_result: Dictionary = {}   # 本局本地合成的结算 {winner, end_reason, winner_team}
 var _match_seq := -1           # 服务端对局序号（start / RoomState 的 match_seq；服务端未提供时为 -1）
 var _last_snapshot_tick := -1  # 最近一份快照的 tick（换局回退判断）
@@ -178,6 +181,8 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 	socket.ack_received.connect(_on_ack)
 	socket.peer_paused.connect(_on_peer_paused)
 	socket.peer_resumed.connect(_on_peer_resumed)
+	if socket.has_signal("team_ping_received"):
+		socket.team_ping_received.connect(func(sender: String, kind: String) -> void: team_ping_received.emit(sender, kind))
 	socket.fatal_error.connect(_on_fatal_error)
 	socket.connection_lost.connect(_on_connection_lost)
 	socket.state_changed.connect(_on_socket_state)
@@ -226,6 +231,7 @@ func start_join(invite_token: String) -> void:
 
 # 用 sessionStorage 中的席位凭证重回原席位（同一标签页刷新后）：直接 WS hello，不走 HTTP
 func start_reconnect(creds: Dictionary) -> void:
+	_show_reconnect_summary = true
 	_set_busy("room.busy.reconnecting")
 	_adopt({"room_id": creds.get("room_id", ""), "seat": creds.get("seat", ""), "session_token": creds.get("session_token", ""), "ws_url": creds.get("ws_url", "")})
 	# 刷新前本标签页签发的恢复票据仍在 localStorage：继续在在线期间顺延它的本地到期时间
@@ -246,6 +252,7 @@ func start_resume(creds: Dictionary) -> void:
 
 # 用 localStorage 中未过期的恢复票据换取原席位的新会话（关闭标签后重开）。record 见 AppSettings.load_resume_ticket。
 func start_resume_ticket(record: Dictionary) -> void:
+	_show_reconnect_summary = true
 	_ticket_used = str(record.get("resume_ticket", ""))
 	room_id = str(record.get("room_id", ""))
 	ws_url = str(record.get("ws_url", ""))
@@ -296,6 +303,14 @@ func play_card(card_id: String, target: Dictionary) -> void:
 func rematch() -> void:
 	if socket.send_rematch() < 0:
 		rematch_rejected.emit("disconnected")
+
+
+func select_opponent(template_id: String) -> bool:
+	return is_coop() and socket.send_select_opponent(template_id) > 0
+
+
+func send_team_ping(kind: String) -> bool:
+	return phase == PHASE_BATTLE and socket.send_team_ping(kind) > 0
 
 
 # 准备 / 取消准备（协议 v5 合作也只带 ready，无资格字段）。未送达返回 false
@@ -529,6 +544,15 @@ func get_rematch_votes() -> Dictionary:
 	return v as Dictionary if v is Dictionary else {}
 
 
+func get_next_opponents() -> Array:
+	var v: Variant = room.get("next_opponents", [])
+	return v as Array if v is Array else []
+
+
+func get_selected_next_opponent() -> String:
+	return str(room.get("selected_next_opponent", ""))
+
+
 func count_rematch_votes() -> int:
 	var votes := get_rematch_votes()
 	var n := 0
@@ -703,6 +727,7 @@ func _on_welcomed(p_seat: String, p_side: String, p_room: Dictionary, reconnecte
 	# 此时 room 仍是断线前的状态（room_updated 在 welcomed 之后发出）
 	_resync_same_match = reconnected and sim != null and get_room_state() == "playing"
 	_resyncing = reconnected and sim != null
+	_show_reconnect_summary = _show_reconnect_summary or (reconnected and str(p_room.get("state", "")) == "playing")
 	if str(p_room.get("mode", "")) != "":
 		mode = AppSettings.normalize_mode(str(p_room.get("mode", "")))
 	elif str(socket.mode) != "":
@@ -735,6 +760,8 @@ func _on_room_updated(p_room: Dictionary) -> void:
 	if is_coop():
 		_note_coop_fields(room)
 	var rs := get_room_state()
+	if rs != "playing" and rs != "countdown":
+		_show_reconnect_summary = false
 	if coop_notice != "" and (rs == "countdown" or rs == "playing"):
 		coop_notice = ""
 	_countdown_left = maxf(0.0, AppSettings.to_float(room.get("countdown_left", 0.0))) if rs == "countdown" else -1.0
@@ -973,6 +1000,7 @@ func _on_snapshot(tick: int, state: Dictionary) -> void:
 	_resync_same_match = false
 	var resync := _resyncing
 	_resyncing = false
+	var before := _team_total_hp() if _show_reconnect_summary and sim != null else Vector2i(-1, -1)
 	# 快照 tick 回退：已是新的一局（start 可能在断线时错过，或被当作重连补发）
 	if sim != null and not _new_match_pending and _last_snapshot_tick >= 0 and tick < _last_snapshot_tick:
 		_begin_new_match()
@@ -1002,7 +1030,28 @@ func _on_snapshot(tick: int, state: Dictionary) -> void:
 	# 房间已 finished（如刷新进入、弃权结束）但快照仍未结束：按房间结果补结算
 	if get_room_state() == "finished" and not started_new:
 		_synth_result_from_room()
+	if _show_reconnect_summary and phase == PHASE_BATTLE and get_room_state() == "playing":
+		_show_reconnect_summary = false
+		var after := _team_total_hp()
+		reconnect_summary.emit({"seconds": int(_sim_field("elapsed", 0.0)),
+			"our_loss": maxi(0, before.x - after.x) if before.x >= 0 else -1,
+			"their_loss": maxi(0, before.y - after.y) if before.y >= 0 else -1})
 	_refresh_banner()
+
+
+func _team_total_hp() -> Vector2i:
+	if not sim is BattleSim:
+		return Vector2i(-1, -1)
+	var mine := get_my_team()
+	var ours := 0
+	var theirs := 0
+	for unit in sim.units.values():
+		var hp := maxi(0, int(unit.hp))
+		if str(unit.team) == mine:
+			ours += hp
+		else:
+			theirs += hp
+	return Vector2i(ours, theirs)
 
 
 func _on_events(_tick: int, events: Array) -> void:

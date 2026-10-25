@@ -27,6 +27,7 @@ const RemoteSession := preload("res://scripts/app/remote_session.gd")
 signal settings_requested()
 signal match_started()
 signal match_result(result: String, fresh: bool)
+signal next_opponent_requested()
 
 const BACKGROUND := Color("102225")
 const SFX_STALE_SECONDS := 0.75
@@ -41,6 +42,8 @@ var arena_view = null           # ArenaView（Node2D）
 var hud = null                  # BattleHud（Control）
 var sfx = null                  # sfx_player.gd（可空：无音频时战斗照常）
 var diagnostic_sink: Callable   # (kind, detail)；只记录异常的大额普通攻击
+var tutorial_steps := 7
+var tutorial_step_sink: Callable
 # 顶部条（合作 / 单人随机挑战）与合作奖励面板
 var coop_strip: Label = null
 var reward_panel: PanelContainer = null
@@ -65,7 +68,16 @@ func setup(p_session, p_sprites) -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(hud)
 	hud.card_play_requested.connect(_on_card_play_requested)
+	if hud.has_signal("team_ping_requested"):
+		hud.team_ping_requested.connect(func(kind: String) -> void:
+			if session != null and session.has_method("send_team_ping"):
+				if session.send_team_ping(kind) and hud.has_method("show_team_ping_sent"):
+					hud.show_team_ping_sent(kind))
+	if hud.has_signal("tutorial_step_completed") and tutorial_step_sink.is_valid():
+		hud.tutorial_step_completed.connect(func(bit: int) -> void: tutorial_step_sink.call(bit))
 	hud.restart_requested.connect(_on_restart_requested)
+	if hud.has_signal("next_opponent_requested"):
+		hud.next_opponent_requested.connect(func() -> void: next_opponent_requested.emit())
 	hud.exit_requested.connect(_on_exit_requested)
 	hud.layout_changed.connect(_on_layout_changed)
 	# v3 HUD 新信号；旧 HUD / 测试替身没有时跳过
@@ -77,6 +89,14 @@ func setup(p_session, p_sprites) -> void:
 	session.banner_changed.connect(_on_banner_changed)
 	if session.has_signal("rematch_rejected"):
 		session.connect("rematch_rejected", _on_rematch_rejected)
+	if session.has_signal("team_ping_received"):
+		session.team_ping_received.connect(func(_seat: String, kind: String) -> void:
+			if hud != null and hud.has_method("show_team_ping"):
+				hud.show_team_ping(kind))
+	if session.has_signal("reconnect_summary"):
+		session.reconnect_summary.connect(func(info: Dictionary) -> void:
+			if hud != null and hud.has_method("show_reconnect_summary"):
+				hud.show_reconnect_summary(info))
 	if _is_coop():
 		_build_coop_ui()
 		if session.has_signal("coop_reward_changed"):
@@ -118,6 +138,8 @@ func _bind_sim() -> void:
 	arena_view.set_remote_mode(remote)
 	arena_view.setup(sim, sprites)
 	hud.setup(sim, side)
+	if hud.has_method("set_tutorial_steps"):
+		hud.set_tutorial_steps(tutorial_steps, _is_pve())
 	hud.set_arena_view(arena_view)
 	_apply_result_actions(remote)
 	arena_view.set_field_rect(hud.get_field_rect())
@@ -208,7 +230,7 @@ static func _sfx_fresh(ev: Dictionary, now: float) -> bool:
 # 结算覆盖层按钮：单人 REMATCH / MENU，双人 REMATCH（投票）/ LEAVE。
 func _apply_result_actions(remote: bool) -> void:
 	if hud.has_method("set_result_actions"):
-		hud.call("set_result_actions", "duo" if remote else "solo")
+		hud.call("set_result_actions", "coop" if _is_coop() else "duo" if remote else "solo")
 
 
 func _on_card_play_requested(card_id: String, target: Dictionary) -> void:

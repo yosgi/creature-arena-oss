@@ -5,7 +5,7 @@ extends RefCounted
 # 鉴权前回 error bad_message 并关闭；鉴权后（已计入限流）带合法 seq 的意图回 ack{ok:false, reason:"bad_message"}，
 # 其余回 error bad_message。语义校验（状态、卡牌是否在手、目标是否在场内）仍由 Room / BattleSim 负责。
 
-const INTENTS: Array[String] = ["ready", "play_card", "rematch", "leave", "set_difficulty", "set_team"]
+const INTENTS: Array[String] = ["ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping"]
 const MAX_TEAM_ITEMS := 8
 const MAX_TYPE_LEN := 32
 const MAX_ID_LEN := 128
@@ -30,7 +30,7 @@ static func validate(msg: Dictionary) -> String:
 				var ts: Variant = msg["ts"]
 				if not (ts == null or _is_finite_number(ts) or _is_short_string(ts, MAX_TS_LEN)):
 					return "ping.ts must be a number or short string."
-		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team":
+		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping":
 			if parse_seq(msg.get("seq", null)) < 1:
 				return "Missing or invalid seq."
 			# v5：ready 只看 ready；v4 的 eligible 字段被忽略（不校验类型）
@@ -40,6 +40,10 @@ static func validate(msg: Dictionary) -> String:
 				return "set_difficulty.difficulty must be a string."
 			if t == "set_team" and not _is_short_string_array(msg.get("team", null), MAX_TEAM_ITEMS, MAX_ID_LEN):
 				return "set_team.team must be an array of strings."
+			if t == "select_opponent" and not _is_short_string(msg.get("template_id", null), MAX_ID_LEN):
+				return "select_opponent.template_id must be a string."
+			if t == "team_ping" and msg.get("kind", null) not in ["focus", "shield"]:
+				return "team_ping.kind must be focus or shield."
 			if t == "play_card":
 				if not _is_short_string(msg.get("card_id", null), MAX_ID_LEN):
 					return "play_card.card_id must be a string."

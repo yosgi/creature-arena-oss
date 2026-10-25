@@ -72,6 +72,7 @@ class Seat:
 	var grace_deadline: float = -1.0   # 对战中断线的宽限截止时刻；-1 表示无
 	var no_pause: bool = false         # 本次离线由 /resume 顶替旧连接造成：不暂停、不计 pauses_used（宽限照常）
 	var roster: Array = []             # 本席位提交的 3 个 family_id（已校验；旧 PvP 客户端可为空）
+	var last_team_ping_at: float = -100.0
 
 	func _init(p_name: String, p_side: String, p_team: String) -> void:
 		name = p_name
@@ -102,6 +103,7 @@ class Seat:
 		grace_deadline = -1.0
 		no_pause = false
 		roster = []
+		last_team_ping_at = -100.0
 
 	# grace_left：对战中离线席位距本队判负的秒数（含暂停次数用尽、未触发暂停的离线席位），否则 0
 	func to_state(now: float) -> Dictionary:
@@ -146,6 +148,8 @@ var results_store = null                 # server/coop_results.gd（结算凭据
 var bots: Array = []
 var encounter: Dictionary = {}           # 本场（playing / finished）对手：catalog.pick_encounter 的结果；开战前 {}
 var last_template_id: String = ""        # 上一场实际开战的模板 id（下一场抽取时避开）
+var next_opponents: Array[Dictionary] = [] # 赛后固定候选；重连后保持，避免反复刷新刷对手
+var selected_next_opponent := ""
 var _pending_encounter: Dictionary = {}  # 倒计时中已抽好、尚未公开的对手（开战时转为 encounter）
 var battle_id: String = ""               # 本局 id（16 字节 hex）；coop_result 与客户端幂等结算的依据
 var _claims: Dictionary = {}             # seat -> {digest: PackedByteArray, token: String（仅内存，供重连补发）, side}
@@ -403,6 +407,8 @@ func room_state() -> Dictionary:
 		"grace_left": snappedf(maxf(0.0, grace_left), 0.01) if paused else 0.0,
 		"result": result.duplicate(true),
 		"rematch": rematch,
+		"next_opponents": _public_next_opponents() if is_coop() and state == "finished" else [],
+		"selected_next_opponent": selected_next_opponent if is_coop() and state == "finished" else "",
 		"draining": draining,
 	}
 	if state == "countdown":
@@ -549,7 +555,7 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 				ts = null
 			_send(seat_name, {"t": "pong", "ts": ts})
 			return
-		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team":
+		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping":
 			pass
 		"hello":
 			_send(seat_name, {"t": "error", "code": "bad_message", "message": "Already authenticated."})
@@ -572,6 +578,10 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 			_on_play_card(seat, seq, msg, now)
 		"rematch":
 			_on_rematch(seat, seq, now)
+		"select_opponent":
+			_on_select_opponent(seat, seq, msg, now)
+		"team_ping":
+			_on_team_ping(seat, seq, msg, now)
 		"set_difficulty":
 			_on_set_difficulty(seat, seq, msg, now)
 		"set_team":
@@ -775,6 +785,76 @@ func _on_rematch(seat: Seat, seq: int, now: float) -> void:
 	_broadcast_room()
 
 
+func _on_select_opponent(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
+	if not is_coop() or state != "finished" or draining:
+		_commit_ack(seat, seq, false, "invalid_state")
+		return
+	if not seat.is_host:
+		_commit_ack(seat, seq, false, "not_host")
+		return
+	var template_id := str(msg.get("template_id", ""))
+	var found := false
+	for candidate in next_opponents:
+		if str(candidate.get("template_id", "")) == template_id:
+			found = true
+			break
+	if not found:
+		_commit_ack(seat, seq, false, "invalid_opponent")
+		return
+	_commit_ack(seat, seq, true, "")
+	last_activity = now
+	selected_next_opponent = template_id
+	for n in seat_order:
+		(seats[n] as Seat).rematch = false
+	seat.rematch = true
+	_broadcast_room()
+
+
+func _on_team_ping(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
+	if state != "playing" or mode == "1v1":
+		_commit_ack(seat, seq, false, "invalid_state")
+		return
+	if now - seat.last_team_ping_at < 4.0:
+		_commit_ack(seat, seq, false, "cooldown")
+		return
+	seat.last_team_ping_at = now
+	_commit_ack(seat, seq, true, "")
+	for n in seat_order:
+		var teammate: Seat = seats[n]
+		if teammate.team == seat.team and teammate.name != seat.name:
+			_send(n, {"t": "team_ping", "seat": seat.name, "kind": str(msg.get("kind", ""))})
+
+
+func _public_next_opponents() -> Array[Dictionary]:
+	var result_list: Array[Dictionary] = []
+	for candidate in next_opponents:
+		result_list.append({"template_id": str(candidate.get("template_id", "")),
+			"npc_name_key": str(candidate.get("npc_name_key", "")),
+			"terrain": str(candidate.get("terrain", ""))})
+	return result_list
+
+
+func _roll_next_opponents() -> void:
+	next_opponents.clear()
+	selected_next_opponent = ""
+	if catalog == null:
+		return
+	var avoid := last_template_id
+	for _i in 2:
+		var picked: Dictionary = {}
+		for _attempt in 8:
+			var roll: Dictionary = catalog.pick_encounter(difficulty, Secure.random_seed(), avoid)
+			var roll_id := str(roll.get("template_id", ""))
+			if _encounter_ok(roll) and roll_id != last_template_id and not next_opponents.any(func(c: Dictionary) -> bool: return str(c.get("template_id", "")) == roll_id):
+				picked = roll
+				break
+		if picked.is_empty():
+			break
+		var id := str(picked.get("template_id", ""))
+		next_opponents.append(picked)
+		avoid = id
+
+
 # coop_pve：房主改难度。开战前（waiting_for_guest / both_joined / countdown）与一场结束后（finished，换难度再来）可用；
 # 难度变化时：两个真人席位取消准备与重赛投票，倒计时取消（回到 both_joined），上一场对手信息清空（encounter → null）。
 # 难度不变：ack ok，不改任何状态。ack 拒绝原因：invalid_state（非 coop / 对战中 / 已关闭）、not_host、invalid_difficulty
@@ -795,6 +875,8 @@ func _on_set_difficulty(seat: Seat, seq: int, msg: Dictionary, now: float) -> vo
 	if new_difficulty == difficulty:
 		return
 	difficulty = new_difficulty
+	if state == "finished":
+		_roll_next_opponents()
 	for n in seat_order:
 		var s: Seat = seats[n]
 		s.is_ready = false
@@ -916,13 +998,21 @@ func _start_countdown(now: float) -> void:
 	# 因此取消准备 / 断线让倒计时作废不能用来"刷"对手。抽不出合格对手时不开局。
 	var enc := {}
 	if is_coop():
-		var picked: Variant = catalog.pick_encounter(difficulty, Secure.random_seed(), last_template_id) if catalog != null else {}
+		var picked: Variant = {}
+		for candidate in next_opponents:
+			if str(candidate.get("template_id", "")) == selected_next_opponent:
+				picked = candidate.duplicate(true)
+				break
+		if (picked as Dictionary).is_empty():
+			picked = catalog.pick_encounter(difficulty, Secure.random_seed(), last_template_id) if catalog != null else {}
 		enc = picked if picked is Dictionary else {}
 		if not _encounter_ok(enc):
 			_encounter_failed(now)
 			return
 		_clear_bots()
 	_pending_encounter = enc
+	next_opponents.clear()
+	selected_next_opponent = ""
 	# 主种子与每席位抽牌种子都是独立的 63 位 CSPRNG 正整数，只在服务端内存中，不进快照 / 事件 / 日志
 	var draw_seeds := {}
 	for n in seat_order:
@@ -1110,6 +1200,7 @@ func _finish(now: float, forfeit_seat: String = "", forfeit_why: String = "") ->
 	# coop_pve：按结束瞬间的在线状态判定各席位 reason（先于下面清理离线席位的准备状态）
 	if is_coop():
 		_record_coop_results(forfeit_seat, forfeit_why)
+		_roll_next_opponents()
 	for n in seat_order:
 		var s: Seat = seats[n]
 		s.rematch = false
