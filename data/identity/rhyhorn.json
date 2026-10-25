@@ -43,17 +43,6 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
-      },
-      "moves": [
-        "canon_megahorn",
-        "canon_rock_throw"
-      ],
-      "move_tuning": {
-        "canon_megahorn": {
-          "power": 14,
-          "cooldown": 2.25,
-          "notes": "超级角击威力 21 → 14、CD 1.85 → 2.25 秒：保留冲击感，降低连续重击伤害。"
-        }
       }
     }
   },

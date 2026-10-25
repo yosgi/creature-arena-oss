@@ -23,20 +23,6 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
-      },
-      "moves": [
-        "canon_dazzling_gleam",
-        "canon_life_dew"
-      ],
-      "move_tuning": {
-        "canon_dazzling_gleam": {
-          "power": 11,
-          "notes": "魔法闪耀威力 13 → 11：吉利蛋的主要职责是治疗，降低单挑持续伤害。"
-        },
-        "canon_life_dew": {
-          "cooldown": 17.0,
-          "notes": "生命水滴 CD 14 → 17 秒：减少高回复与持续输出同时存在的时间。"
-        }
       }
     }
   },

@@ -22,16 +22,6 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
-      },
-      "moves": [
-        "canon_quick_attack",
-        "canon_swords_dance"
-      ],
-      "move_tuning": {
-        "canon_quick_attack": {
-          "power": 12,
-          "notes": "电光一闪威力 14 → 12：保留高机动近战，降低单挑稳定输出。"
-        }
       }
     }
   },
