@@ -284,7 +284,7 @@ static func _best_multiplier(sim, attacker, defender) -> float:
 		var kind := String(mv.get("kind", ""))
 		if kind != "melee" and kind != "projectile":
 			continue
-		best = maxf(best, sim.config.type_multiplier(String(mv.get("type", "normal")), defender.type))
+		best = maxf(best, sim.config.type_multiplier(String(mv.get("type", "normal")), defender.type, defender.secondary_type))
 	return maxf(best, 0.01)
 
 

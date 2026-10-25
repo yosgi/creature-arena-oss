@@ -16,6 +16,7 @@ var slot: int = 0
 var creature_id: String = ""
 var display_name: String = ""
 var type: String = "normal"
+var secondary_type: String = ""
 # v7：role 改义为 UNITE 五定位（attacker / speedster / all_rounder / defender / supporter），由进化线固定
 #（creature.unite_role；缺失时按旧职业映射 LEGACY_ROLE_MAP）。共享移动层只读 move_style（ranged / melee / tank / support）。
 var role: String = ""
@@ -176,6 +177,7 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	evolution_stage = clampi(stage, 1, max_evolution_stage)
 	var entry := stage_entry(creature, evolution_stage)
 	type = String(entry.get("type", creature.get("type", "normal")))
+	secondary_type = String(entry.get("secondary_type", creature.get("secondary_type", "")))
 	# v7：旧职业只作移动画像回退；五定位 / 姿态 / 个性来自个性层写入的阶段条目（BattleConfig.apply_identity）
 	var legacy_style := String(entry.get("role", creature.get("role", "ranged")))
 	move_style = String(entry.get("move_style", legacy_style))

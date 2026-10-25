@@ -70,6 +70,7 @@ static func load_default() -> RefCounted:
 		canon_issue = "moves_canon.json missing; roster lines fall back to template moves"
 	var merged := (parsed as Dictionary).duplicate(true)
 	var issues := merge_sources(merged, roster_data as Dictionary, canon)
+	apply_roster_typing(merged, roster_data as Dictionary)
 	if canon_issue != "":
 		issues.append(canon_issue)
 	# v7 个性层：canon → roster → battle_config → identity
@@ -166,6 +167,31 @@ static func merge_sources(base: Dictionary, roster: Dictionary, canon: Variant) 
 		elif ls != null:
 			issues.append("moves_canon.learnsets is not a Dictionary")
 	return issues
+
+
+# The roster records the modern typing of each form; battle config stores families.
+# Copy both types onto every evolution stage so a form can gain a type on evolution.
+static func apply_roster_typing(base: Dictionary, roster: Dictionary) -> void:
+	var creatures: Dictionary = base.get("creatures", {})
+	for raw in roster.get("forms", []):
+		if not raw is Dictionary:
+			continue
+		var form: Dictionary = raw
+		var family := String(form.get("family_id", ""))
+		var stage := int(form.get("stage", 0))
+		if not creatures.has(family) or stage < 1:
+			continue
+		var creature: Dictionary = creatures[family]
+		if stage == 1:
+			creature["type"] = String(form.get("type", creature.get("type", "normal")))
+			creature["secondary_type"] = String(form.get("secondary_type", ""))
+		var evo: Dictionary = creature.get("evolution", {})
+		var stages: Array = evo.get("stages", [])
+		for entry in stages:
+			if entry is Dictionary and int(entry.get("stage", 0)) == stage:
+				entry["type"] = String(form.get("type", creature.get("type", "normal")))
+				entry["secondary_type"] = String(form.get("secondary_type", ""))
+				break
 
 
 static func apply_curated_loadouts(base: Dictionary, roster: Dictionary, forms: Dictionary) -> Array[String]:
@@ -751,9 +777,12 @@ func card_kind(id: String) -> String:
 
 
 # 属性相克倍率，缺省 1.0。
-func type_multiplier(atk_type: String, def_type: String) -> float:
+func type_multiplier(atk_type: String, def_type: String, secondary_type: String = "") -> float:
 	var row := _entry("type_chart", atk_type)
-	return float(row.get(def_type, 1.0))
+	var mult := float(row.get(def_type, 1.0))
+	if secondary_type != "" and secondary_type != def_type:
+		mult *= float(row.get(secondary_type, 1.0))
+	return mult
 
 
 # 地形对某招式属性的伤害倍率，缺省 1.0。
