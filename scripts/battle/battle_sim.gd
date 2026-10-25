@@ -75,6 +75,7 @@ var terrain: String = "neutral"
 var terrain_time_left: float = 0.0
 # Dictionary: id, move_id, owner_id, side, position, velocity, travel_left（+ 内部 target_id、ended）
 var projectiles: Array = []
+var bubble_bursts: Array = []       # Remaining Bubble Beam shots; each shot re-aims when fired.
 # Dictionary: id, unit_id, side, move_id, shape, center, origin, direction, radius, length, width, time_left, windup
 var telegraphs: Array = []
 # Dictionary: id, position, hp, max_hp, state("warning"|"landed"), time_left
@@ -441,6 +442,7 @@ func step() -> void:
 		if u.is_on_field() and not is_over:
 			_unit_ai.update(self, u, tick_delta)
 	_separate_units()
+	_tick_bubble_bursts()
 	_update_projectiles()
 	_update_telegraphs()
 	_update_barrels()
@@ -1502,7 +1504,10 @@ func resolve_attack(u) -> void:
 		target_radius = target.radius
 	match kind:
 		"projectile":
-			_launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id, move_id, mv)
+			if int(mv.get("burst_count", 1)) > 1:
+				_start_bubble_burst(u, aim, target, move_id, mv)
+			else:
+				_launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id, move_id, mv)
 		"volley":
 			var count := maxi(1, int(mv.get("count", 1)))
 			var spread: float = deg_to_rad(float(mv.get("spread_deg", 0.0)))
@@ -1582,7 +1587,7 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 
 # 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
 # 记录发射时是否为伙伴（命中时按伙伴倍率结算，即使伙伴已退场）。
-func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0) -> void:
+func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0) -> void:
 	var speed: float = maxf(1.0, float(mv.get("projectile_speed", 300.0)))
 	var lead: float = clampf(config.get_float("projectiles", "aim_lead", 0.0), 0.0, 1.0)
 	var aim: Vector2 = aim_pos
@@ -1610,6 +1615,7 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"ended": false,
 		"partner": bool(u.is_partner),
 		"damage_scale": damage_scale,
+		"hit_radius": hit_radius,
 	})
 	_emit("projectile_launched", {
 		"projectile_id": pid,
@@ -1621,6 +1627,61 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"to": aim,
 		"velocity": vel,
 	})
+
+
+func _start_bubble_burst(u, aim: Vector2, target, move_id: String, mv: Dictionary) -> void:
+	var burst := {"owner_id": u.id, "move_id": move_id, "target_id": u.target_id,
+		"target_unit": target != null, "aim": aim, "shot": 0,
+		"count": maxi(2, int(mv.get("burst_count", 4))),
+		"interval": maxf(tick_delta, float(mv.get("burst_interval", 0.24))), "time_left": 0.0}
+	_fire_bubble_shot(burst, u, mv)
+	if int(burst["shot"]) < int(burst["count"]):
+		burst["time_left"] = burst["interval"]
+		bubble_bursts.append(burst)
+
+
+func _tick_bubble_bursts() -> void:
+	for i in range(bubble_bursts.size() - 1, -1, -1):
+		var burst: Dictionary = bubble_bursts[i]
+		var caster = units.get(String(burst["owner_id"]))
+		if caster == null or not caster.is_alive() or not caster.is_on_field() or is_incapacitated(caster):
+			bubble_bursts.remove_at(i)
+			continue
+		burst["time_left"] = float(burst["time_left"]) - tick_delta
+		if float(burst["time_left"]) > 0.000001:
+			continue
+		var mv: Dictionary = config.move(String(burst["move_id"]))
+		_fire_bubble_shot(burst, caster, mv)
+		if int(burst["shot"]) >= int(burst["count"]):
+			bubble_bursts.remove_at(i)
+		else:
+			burst["time_left"] = float(burst["time_left"]) + float(burst["interval"])
+
+
+func _fire_bubble_shot(burst: Dictionary, caster, mv: Dictionary) -> void:
+	var aim: Vector2 = burst["aim"]
+	var velocity := Vector2.ZERO
+	var target_id: String = String(burst["target_id"])
+	if bool(burst["target_unit"]):
+		var target = units.get(target_id)
+		if target == null or not target.is_targetable():
+			target = null
+			var nearest := INF
+			for enemy in enemy_on_field_units(caster.side):
+				if enemy.is_targetable() and caster.position.distance_squared_to(enemy.position) < nearest:
+					nearest = caster.position.distance_squared_to(enemy.position)
+					target = enemy
+		if target != null:
+			target_id = target.id
+			aim = target.position
+			velocity = target.velocity
+	var shot: int = int(burst["shot"])
+	var count: int = int(burst["count"])
+	var step_deg: float = float(mv.get("burst_step_deg", 12.0))
+	var angle := deg_to_rad((float(shot) - float(count - 1) * 0.5) * step_deg) if bool(burst["target_unit"]) else 0.0
+	_launch_projectile(caster, aim, velocity, target_id, String(burst["move_id"]), mv, angle,
+		float(mv.get("burst_damage_scale", 0.45)), float(mv.get("projectile_hit_radius", 0.0)))
+	burst["shot"] = shot + 1
 
 
 # 普通伤害招式加重；绝招、伙伴技能和持续伤害保持原有倍率。
@@ -1985,7 +2046,7 @@ func _update_projectiles() -> void:
 				continue
 			if not hit_any and cand.id != String(p["target_id"]):
 				continue
-			var t := _segment_circle_t(pos, next, cand.position, cand.radius)
+			var t := _segment_circle_t(pos, next, cand.position, cand.radius + float(p.get("hit_radius", 0.0)))
 			if t >= 0.0 and t < best_t:
 				best_t = t
 				best_reason = "unit"
@@ -2114,9 +2175,11 @@ func _resolve_signature(t: Dictionary) -> void:
 	for b in barrels:
 		if String(b["state"]) == "landed" and telegraph_depth(t, b["position"], barrel_radius()) > 0.0:
 			hit_barrels.append(b)
+	var base_scale: float = UltimatePatterns.base_damage_scale(config.move(String(t["move_id"])))
 	var hit_ids: Array = []
-	for h in hits:
-		hit_ids.append(h.id)
+	if base_scale > 0.0:
+		for h in hits:
+			hit_ids.append(h.id)
 	if caster != null and caster.state == "channeling":
 		caster.current_move_id = ""
 		caster.action_time_left = 0.0
@@ -2131,12 +2194,12 @@ func _resolve_signature(t: Dictionary) -> void:
 	if caster == null:
 		return
 	identity.on_cast(self, caster, String(t["move_id"]))
-	var base_scale: float = UltimatePatterns.base_damage_scale(config.move(String(t["move_id"])))
-	for h in hits:
-		if apply_hit(caster, h, String(t["move_id"]), true, -1, base_scale) > 0:
-			identity.on_signature_hit(self, caster, h, String(t["move_id"]))
-	for b in hit_barrels:
-		damage_barrel(b, barrel_damage(caster, String(t["move_id"])), caster)
+	if base_scale > 0.0:
+		for h in hits:
+			if apply_hit(caster, h, String(t["move_id"]), true, -1, base_scale) > 0:
+				identity.on_signature_hit(self, caster, h, String(t["move_id"]))
+		for b in hit_barrels:
+			damage_barrel(b, barrel_damage(caster, String(t["move_id"])), caster)
 	UltimatePatterns.activate(self, caster, t)
 	_process_faints()
 
@@ -2214,6 +2277,7 @@ func _end(p_winner_team: String, reason: String) -> void:
 	for p in projectiles:
 		_end_projectile(p, p["position"], "range", "")
 	_prune_projectiles()
+	bubble_bursts.clear()
 	telegraphs = []
 	for side in sides:
 		if String(partner.get(side, "")) != "" and units[String(partner[side])].is_alive():
@@ -2312,6 +2376,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"target_id": String(p.get("target_id", "")),
 			"partner": bool(p.get("partner", false)),
 			"damage_scale": float(p.get("damage_scale", 1.0)),
+			"hit_radius": float(p.get("hit_radius", 0.0)),
 		})
 	var teles: Array = []
 	for t in telegraphs:
@@ -2343,6 +2408,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"partner": partner.duplicate(),
 		"units": us,
 		"projectiles": projs,
+		"bubble_bursts": bubble_bursts.duplicate(true),
 		"telegraphs": teles,
 		"barrels": bars,
 		"zones": identity.zones_view(self),
@@ -2471,6 +2537,15 @@ func load_snapshot(snap: Dictionary) -> void:
 				u.status_immune[String(tag)] = float((im_snap as Dictionary)[tag])
 		_prev_positions[uid] = u.position
 	projectiles = []
+	bubble_bursts = []
+	for item in snap.get("bubble_bursts", []):
+		if item is Dictionary:
+			var burst: Dictionary = item
+			bubble_bursts.append({"owner_id": String(burst.get("owner_id", "")), "move_id": String(burst.get("move_id", "")),
+				"target_id": String(burst.get("target_id", "")), "target_unit": bool(burst.get("target_unit", true)),
+				"aim": _vec(burst.get("aim")), "shot": int(burst.get("shot", 0)),
+				"count": int(burst.get("count", 4)), "interval": float(burst.get("interval", 0.24)),
+				"time_left": float(burst.get("time_left", 0.0))})
 	for item in snap.get("projectiles", []):
 		var p: Dictionary = item
 		projectiles.append({
@@ -2485,6 +2560,7 @@ func load_snapshot(snap: Dictionary) -> void:
 			"ended": false,
 			"partner": bool(p.get("partner", false)),
 			"damage_scale": float(p.get("damage_scale", 1.0)),
+			"hit_radius": float(p.get("hit_radius", 0.0)),
 		})
 	telegraphs = []
 	for item in snap.get("telegraphs", []):

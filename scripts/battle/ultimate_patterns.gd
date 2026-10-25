@@ -2,12 +2,13 @@ extends RefCounted
 
 # 可复用的大招机制。所有计时都在固定 tick 中推进，状态随房间快照同步。
 # 大招形状由原招式决定；pattern 决定命中后的追加阶段。投射物只记录发射方向，不追踪。
-const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "laser", "orb", "storm", "spikes", "ring"]
+const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
 const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff"}
 
 static func base_damage_scale(move: Dictionary) -> float:
 	var pattern: String = String(move.get("ultimate_pattern", ""))
+	if pattern == "quake": return 0.0
 	if pattern == "delayed" or pattern == "orb": return 0.25
 	if pattern == "counter": return 0.35
 	if ["channel", "laser", "storm", "aura", "ring", "spikes", "clones", "ricochet", "slam", "dash"].has(pattern): return 0.45
@@ -50,6 +51,11 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"dash", "ricochet", "slam":
 			effect["duration"] = 1.8 if pattern == "dash" else 2.4
 			effect["interval"] = 0.36 if pattern == "ricochet" else 0.6
+		"quake":
+			# Three deliberate landings travel toward the chosen point. Each landing
+			# emits its own damage pulse; the telegraph does no upfront damage.
+			effect["duration"] = 2.7
+			effect["interval"] = 0.9
 		"delayed", "orb":
 			effect["duration"] = 1.5
 			effect["interval"] = 1.5
@@ -61,7 +67,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 	if float(effect["duration"]) > 0.0:
 		effect["next_pulse"] = float(effect["interval"])
 		sim.ultimate_effects.append(effect)
-		if ["channel", "laser"].has(pattern):
+		if ["channel", "laser", "quake"].has(pattern):
 			sim.set_unit_state(caster, "channeling", "")
 	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
 	if field != "":
@@ -94,17 +100,25 @@ static func tick(sim) -> void:
 		if caster == null or not caster.is_on_field() or not caster.is_alive():
 			sim.ultimate_effects.remove_at(i)
 			continue
-		if ["channel", "laser"].has(String(e["pattern"])) and sim.is_incapacitated(caster):
+		if ["channel", "laser", "quake"].has(String(e["pattern"])) and sim.is_incapacitated(caster):
 			sim.emit_event("ultimate_pattern_interrupted", {"unit_id": caster.id, "move_id": e["move_id"], "pattern": e["pattern"]})
 			sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
 			continue
 		e["age"] = float(e["age"]) + sim.tick_delta
+		if String(e["pattern"]) == "quake":
+			var interval: float = float(e["interval"])
+			var hop: int = clampi(int(floor((float(e["age"]) - 0.000001) / interval)), 0, 2)
+			var phase: float = clampf((float(e["age"]) - float(hop) * interval) / interval, 0.0, 1.0)
+			var eased: float = smoothstep(0.0, 0.82, phase)
+			var origin: Vector2 = e["origin"]
+			var destination: Vector2 = e["center"]
+			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, (float(hop) + eased) / 3.0), caster.radius)
 		while float(e["age"]) + 0.000001 >= float(e["next_pulse"]) and float(e["next_pulse"]) <= float(e["duration"]) + 0.000001:
 			pulse(sim, caster, e)
 			e["next_pulse"] = float(e["next_pulse"]) + float(e["interval"])
 		if float(e["age"]) >= float(e["duration"]):
-			if ["channel", "laser"].has(String(e["pattern"])) and caster.state == "channeling":
+			if ["channel", "laser", "quake"].has(String(e["pattern"])) and caster.state == "channeling":
 				sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
 
@@ -147,6 +161,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			center = Vector2(e["center"].x, sim.arena.size.y * (0.2 if pulse_index % 2 == 0 else 0.8))
 			caster.position = sim.arena.clamp_to_bounds(center, caster.radius)
 			radius = 80.0
+		"quake":
+			center = caster.position
+			radius = 100.0
 		"delayed", "orb":
 			radius = 105.0 if pattern == "delayed" else 125.0
 		"aura":
@@ -178,7 +195,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			if hit:
 				hit_ids.append(target.id)
 				# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
-				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.24))
+				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
 				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale)
 				if amt > 0 and pattern == "storm":
 					# 风暴可由水、风或冰构成；只有冰属性能够冻结。
