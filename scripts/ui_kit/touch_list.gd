@@ -38,6 +38,9 @@ signal item_tapped(item: Control)
 signal item_rejected(item: Control)
 signal scroll_started()
 signal scroll_ended()
+signal item_drag_started(item: Control, pos: Vector2)
+signal item_drag_moved(item: Control, pos: Vector2)
+signal item_drag_ended(item: Control, pos: Vector2, canceled: bool)
 
 const META_KEY := "touch_list"
 # 轻点阈值：逻辑像素（CSS px），实际使用 tap_slop() 换算后的画布坐标
@@ -55,11 +58,12 @@ const FLING_DECAY := 4.0           # 每秒指数衰减系数
 const PRESSED_TINT := Color(0.82, 0.82, 0.82, 1.0)
 const LONG_PRESS_MS := 480
 
-enum Phase { IDLE, PENDING, SCROLLING, CANCELLED }
+enum Phase { IDLE, PENDING, SCROLLING, CANCELLED, DRAGGING }
 
 var scroll: ScrollContainer = null
 var clock_msec: Callable = Callable()
 var slop_override := -1.0
+var drag_handle_width := 0.0       # Opt-in: right edge of an enabled item can be dragged out of the list.
 var phase := Phase.IDLE
 
 var _items: Array = []              # [{control, action: Callable, long_action: Callable}]
@@ -67,6 +71,7 @@ var _kind := ""                     # 当前手势来源 "touch" | "mouse"
 var _touch_index := -1
 var _ignored_kind := ""
 var _press_item: Control = null
+var _drag_candidate: Control = null
 var _press_pos := Vector2.ZERO      # 画布坐标
 var _drag_origin := Vector2.ZERO
 var _scroll_origin := Vector2.ZERO
@@ -292,6 +297,11 @@ func _pointer_down(kind: String, index: int, pos: Vector2) -> void:
 	_stop_fling(true)
 	phase = Phase.PENDING
 	_press_item = null if _caught_fling else _item_at(pos)
+	_drag_candidate = null
+	if drag_handle_width > 0.0 and _press_item is BaseButton and not (_press_item as BaseButton).disabled:
+		var rect := _press_item.get_global_rect()
+		if pos.x >= rect.end.x - drag_handle_width:
+			_drag_candidate = _press_item
 	_tint(_press_item)
 	if _press_item != null and _long_action_for(_press_item).is_valid():
 		set_process(true)
@@ -305,6 +315,14 @@ func _pointer_move(kind: String, index: int, pos: Vector2) -> void:
 	if phase == Phase.PENDING:
 		var total := pos - _press_pos
 		if total.length() < tap_slop():
+			return
+		if _drag_candidate != null:
+			var grabbed := _drag_candidate
+			_untint()
+			_press_item = null
+			phase = Phase.DRAGGING
+			set_process(false)
+			item_drag_started.emit(grabbed, pos)
 			return
 		_cancel_tap()
 		_axis = 1 if absf(total.y) >= absf(total.x) else 0
@@ -323,6 +341,8 @@ func _pointer_move(kind: String, index: int, pos: Vector2) -> void:
 			_set_scroll(1, _scroll_origin.y - d.y)
 		else:
 			_set_scroll(0, _scroll_origin.x - d.x)
+	elif phase == Phase.DRAGGING and _drag_candidate != null:
+		item_drag_moved.emit(_drag_candidate, pos)
 
 
 func _pointer_up(kind: String, index: int, pos: Vector2) -> void:
@@ -345,6 +365,8 @@ func _pointer_up(kind: String, index: int, pos: Vector2) -> void:
 		_start_fling()
 		if not is_flinging():
 			scroll_ended.emit()
+	elif was == Phase.DRAGGING and _drag_candidate != null:
+		item_drag_ended.emit(_drag_candidate, pos, false)
 	_reset_gesture()
 
 
@@ -353,6 +375,18 @@ func _pointer_cancel(kind: String, index: int) -> void:
 		return
 	if phase == Phase.SCROLLING:
 		scroll_ended.emit()
+	elif phase == Phase.DRAGGING and _drag_candidate != null:
+		item_drag_ended.emit(_drag_candidate, _press_pos, true)
+	_reset_gesture()
+
+
+# Called by an opt-in screen when a drag leaves the ScrollContainer and ends
+# elsewhere. Without this, the list could remain stuck in DRAGGING after a drop.
+func finish_external_drag(pos: Vector2, canceled: bool = false) -> void:
+	if phase != Phase.DRAGGING:
+		return
+	if _drag_candidate != null:
+		item_drag_ended.emit(_drag_candidate, pos, canceled)
 	_reset_gesture()
 
 
@@ -368,6 +402,7 @@ func _reset_gesture() -> void:
 	_kind = ""
 	_touch_index = -1
 	_press_item = null
+	_drag_candidate = null
 	_caught_fling = false
 	_samples.clear()
 	set_process(is_flinging())

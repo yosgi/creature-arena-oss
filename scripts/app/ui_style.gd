@@ -25,6 +25,38 @@ const LINK_ACCENT := Color("83c5df")
 
 const BUTTON_HEIGHT := 116.0
 const CONTENT_WIDTH := 600.0
+const FANTASY_PANEL := preload("res://assets/ui/kenney_fantasy/panel-border.png")
+const FANTASY_CARD := preload("res://assets/ui/kenney_fantasy/card-border.png")
+
+class BorderedSurface extends StyleBox:
+	var base: StyleBoxFlat
+	var border: StyleBoxTexture
+	var raised := false
+	var pressed := false
+	func _draw(canvas: RID, rect: Rect2) -> void:
+		base.draw(canvas, rect)
+		if raised and rect.size.y > 16.0:
+			var inset: float = minf(12.0, rect.size.x * 0.1)
+			RenderingServer.canvas_item_add_rect(canvas, Rect2(rect.position + Vector2(inset, 4), Vector2(rect.size.x - inset * 2.0, 2)), Color(1, 0.95, 0.76, 0.18 if pressed else 0.32))
+			RenderingServer.canvas_item_add_rect(canvas, Rect2(rect.position + Vector2(inset, rect.size.y - 6), Vector2(rect.size.x - inset * 2.0, 2)), Color(0.01, 0.04, 0.04, 0.48))
+		border.draw(canvas, rect)
+
+
+static func _fantasy(base: StyleBoxFlat, tint: Color, card: bool = false, raised: bool = false, pressed: bool = false) -> StyleBox:
+	var edge := StyleBoxTexture.new()
+	edge.texture = FANTASY_CARD if card else FANTASY_PANEL
+	edge.modulate_color = tint
+	edge.draw_center = false
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		edge.set_texture_margin(side, 10.0)
+	var surface := BorderedSurface.new()
+	surface.base = base
+	surface.border = edge
+	surface.raised = raised
+	surface.pressed = pressed
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		surface.set_content_margin(side, base.get_margin(side))
+	return surface
 
 
 static func make_label(text: String, font_size: int, color: Color = WHITE, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -71,10 +103,10 @@ static func make_button(text: String, accent: Color, font_size: int = 36, height
 	b.add_theme_color_override("font_hover_color", WHITE)
 	b.add_theme_color_override("font_pressed_color", accent)
 	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.8))
-	b.add_theme_stylebox_override("normal", _box(BUTTON_BG, PANEL_EDGE, accent, 3))
-	b.add_theme_stylebox_override("hover", _box(BUTTON_BG.lightened(0.06), PANEL_EDGE, accent, 3))
-	b.add_theme_stylebox_override("pressed", _box(BUTTON_PRESSED, PANEL_EDGE, accent, 3))
-	b.add_theme_stylebox_override("disabled", _box(Color(BUTTON_BG, 0.5), Color(PANEL_EDGE, 0.5), Color(accent, 0.35), 3))
+	b.add_theme_stylebox_override("normal", _fantasy(_box(BUTTON_BG, PANEL_EDGE, accent, 3), Color(accent, 0.8), false, true))
+	b.add_theme_stylebox_override("hover", _fantasy(_box(BUTTON_BG.lightened(0.08), PANEL_EDGE, accent, 3), accent, false, true))
+	b.add_theme_stylebox_override("pressed", _fantasy(_box(BUTTON_PRESSED, PANEL_EDGE, accent, 3), Color(accent, 0.9), false, true, true))
+	b.add_theme_stylebox_override("disabled", _fantasy(_box(Color(BUTTON_BG, 0.5), Color(PANEL_EDGE, 0.5), Color(accent, 0.35), 3), Color(accent, 0.3)))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.button_down.connect(func() -> void:
 		if is_instance_valid(b):
@@ -98,7 +130,7 @@ static func make_pokemon_tile(text: String, font_size: int, height: float) -> Bu
 		sb.content_margin_right = 16
 		sb.content_margin_top = 10
 		sb.content_margin_bottom = 10
-		b.add_theme_stylebox_override(state, sb)
+		b.add_theme_stylebox_override(state, _fantasy(sb, Color(PANEL_EDGE, 0.78 if state != "disabled" else 0.35), true))
 	return b
 
 
@@ -109,7 +141,7 @@ static func make_panel() -> PanelContainer:
 	sb.content_margin_right = 24
 	sb.content_margin_top = 18
 	sb.content_margin_bottom = 18
-	p.add_theme_stylebox_override("panel", sb)
+	p.add_theme_stylebox_override("panel", _fantasy(sb, Color(PANEL_EDGE, 0.8)))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 

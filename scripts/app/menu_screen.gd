@@ -8,6 +8,9 @@ extends Control
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const EggUi := preload("res://scripts/app/egg_ui.gd")
+const DEX_ICON := preload("res://assets/ui/expedition/encyclopedia.png")
+const SETTINGS_ICON := preload("res://assets/ui/expedition/settings.png")
 
 class MenuMedallion extends Control:
 	func _draw() -> void:
@@ -107,6 +110,9 @@ func _ready() -> void:
 	eggs_button = UiStyle.make_button("", UiStyle.GOLD, 30, 96)
 	eggs_button.name = "Eggs"
 	eggs_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var egg_icon = EggUi.EggIcon.new("common", Vector2(48, 58))
+	egg_icon.position = Vector2(10, 18)
+	eggs_button.add_child(egg_icon)
 	eggs_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		eggs_requested.emit())
@@ -114,6 +120,8 @@ func _ready() -> void:
 	pokedex_button = UiStyle.make_button("", UiStyle.GREEN, 30, 96)
 	pokedex_button.name = "Pokedex"
 	pokedex_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pokedex_button.icon = DEX_ICON
+	pokedex_button.add_theme_constant_override("icon_max_width", 46)
 	pokedex_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		pokedex_requested.emit())
@@ -143,6 +151,8 @@ func _ready() -> void:
 	settings_button = UiStyle.make_button("", UiStyle.DIM, 30, 80.0)
 	settings_button.name = "Settings"
 	settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_button.icon = SETTINGS_ICON
+	settings_button.add_theme_constant_override("icon_max_width", 40)
 	settings_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		settings_requested.emit())

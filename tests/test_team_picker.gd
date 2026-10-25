@@ -79,6 +79,9 @@ func _test_progress_mode(locale: String) -> void:
 		if not (picker.entry_buttons[fam] as Button).disabled:
 			enabled += 1
 	_check(enabled == 3, "[%s] only 3 starter lines enabled (%d)" % [locale, enabled])
+	_check(picker.filter_state == "unlocked" and picker.filter_count.text.begins_with("3/"), "[%s] unlocked roster is visible first" % locale)
+	picker.filter_state = "all"
+	picker._apply_filters()
 	var vulpix: Button = picker.entry_buttons["vulpix"]
 	_check(vulpix.disabled and vulpix.text.contains(Loc.t("progress.dex.unknown_name")) and not vulpix.text.contains(Loc.pokemon_name("vulpix")), "[%s] unseen locked line hides its name (%s)" % [locale, vulpix.text])
 	_check(vulpix.text == Loc.t("pokedex.team.entry_locked", {"dex": "037", "name": Loc.t("progress.dex.unknown_name")}), "[%s] locked entry says it hatches from an egg" % locale)
@@ -132,6 +135,21 @@ func _test_progress_mode(locale: String) -> void:
 	_press(vc, false, "touch")
 	_check(picker.detail != null and picker.selected[0] == "vulpix", "[%s] holding a tile opens details without changing team" % locale)
 	picker._close_detail()
+	# Filter combinations keep the team fixed and only change the candidate list.
+	picker.filter_state = "unlocked"
+	picker.filter_type = "fire"
+	picker._apply_filters()
+	_check(vulpix.visible and not picker.entry_buttons["squirtle"].visible, "[%s] team type filter narrows unlocked candidates" % locale)
+	picker.filter_type = ""
+	picker.filter_role = str(picker.content.family_role("vulpix"))
+	picker._apply_filters()
+	_check(vulpix.visible and picker.selected[0] == "vulpix", "[%s] team role filter preserves selection" % locale)
+	picker.filter_role = ""
+	picker.filter_query = "vulpix" if locale == "en" else "六尾"
+	picker._apply_filters()
+	_check(vulpix.visible and not picker.entry_buttons["squirtle"].visible, "[%s] team name search works" % locale)
+	picker.filter_query = ""
+	picker._apply_filters()
 	# Reorder the three active Pokémon by dragging the portrait from slot one to slot three.
 	picker.slot_clock_msec = func() -> int: return now_ms
 	var slot_from: Vector2 = picker.slot_buttons[0].get_global_rect().get_center()
@@ -142,6 +160,32 @@ func _test_progress_mode(locale: String) -> void:
 	_check(picker.selected[0] == third and picker.selected[2] == first and picker.slot_index == 2, "[%s] dragging swaps team slots" % locale)
 	_drag(slot_to, slot_from, "touch")
 	_check(picker.selected[0] == first and picker.selected[2] == third, "[%s] dragging back restores order" % locale)
+	# An unlocked list tile can be dragged upward onto any team slot.
+	picker._begin_entry_drag(picker.entry_buttons["charmander"], picker.entry_buttons["charmander"].get_global_rect().get_center())
+	picker._end_entry_drag(slot_to)
+	_check(picker.selected[2] == "charmander", "[%s] list-to-slot drag replaces target" % locale)
+	# Drag a team member down onto a different unlocked tile to replace its slot.
+	picker.scroll.ensure_control_visible(picker.entry_buttons["squirtle"])
+	await _frames(2)
+	var squirtle_drop: Vector2 = picker.entry_buttons["squirtle"].get_global_rect().get_center()
+	now_ms += 800
+	picker._slot_down("touch", 0, slot_from)
+	picker._slot_move("touch", 0, squirtle_drop)
+	picker._slot_end("touch", 0, squirtle_drop)
+	_check(picker.selected[0] == "squirtle", "[%s] slot-to-list drag replaces source" % locale)
+	picker.slot_index = 0
+	picker._select_species(first)
+	# The visible grip must work through actual touch dispatch, including leaving the scroll area.
+	picker.scroll.ensure_control_visible(picker.entry_buttons["squirtle"])
+	await _frames(2)
+	now_ms += 800
+	touch.reset_dedupe()
+	var grip_pos: Vector2 = picker.entry_grips["squirtle"].get_global_rect().get_center()
+	_drag(grip_pos, slot_to, "touch")
+	_check(picker.selected[2] == "squirtle", "[%s] touch grip drag reaches team slot across scroll boundary" % locale)
+	_check(touch.phase == TouchList.Phase.IDLE, "[%s] list accepts new gestures after an external drop" % locale)
+	picker.slot_index = 2
+	picker._select_species("charmander")
 	_press(slot_from, true, "touch")
 	now_ms += picker.SLOT_LONG_PRESS_MS + 1
 	picker._poll_slot_long_press()
