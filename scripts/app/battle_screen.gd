@@ -69,15 +69,12 @@ func setup(p_session, p_sprites) -> void:
 	add_child(hud)
 	hud.card_play_requested.connect(_on_card_play_requested)
 	if hud.has_signal("team_ping_requested"):
-		hud.team_ping_requested.connect(func(kind: String) -> void:
-			if session != null and session.has_method("send_team_ping"):
-				if session.send_team_ping(kind) and hud.has_method("show_team_ping_sent"):
-					hud.show_team_ping_sent(kind))
+		hud.team_ping_requested.connect(_on_team_ping_requested)
 	if hud.has_signal("tutorial_step_completed") and tutorial_step_sink.is_valid():
-		hud.tutorial_step_completed.connect(func(bit: int) -> void: tutorial_step_sink.call(bit))
+		hud.tutorial_step_completed.connect(_on_tutorial_step_completed)
 	hud.restart_requested.connect(_on_restart_requested)
 	if hud.has_signal("next_opponent_requested"):
-		hud.next_opponent_requested.connect(func() -> void: next_opponent_requested.emit())
+		hud.next_opponent_requested.connect(_on_next_opponent_requested)
 	hud.exit_requested.connect(_on_exit_requested)
 	hud.layout_changed.connect(_on_layout_changed)
 	# v3 HUD 新信号；旧 HUD / 测试替身没有时跳过
@@ -90,13 +87,9 @@ func setup(p_session, p_sprites) -> void:
 	if session.has_signal("rematch_rejected"):
 		session.connect("rematch_rejected", _on_rematch_rejected)
 	if session.has_signal("team_ping_received"):
-		session.team_ping_received.connect(func(_seat: String, kind: String) -> void:
-			if hud != null and hud.has_method("show_team_ping"):
-				hud.show_team_ping(kind))
+		session.team_ping_received.connect(_on_team_ping_received)
 	if session.has_signal("reconnect_summary"):
-		session.reconnect_summary.connect(func(info: Dictionary) -> void:
-			if hud != null and hud.has_method("show_reconnect_summary"):
-				hud.show_reconnect_summary(info))
+		session.reconnect_summary.connect(_on_reconnect_summary)
 	if _is_coop():
 		_build_coop_ui()
 		if session.has_signal("coop_reward_changed"):
@@ -110,6 +103,46 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	Loc.unsubscribe(_on_locale_changed)
+	# The session outlives this screen across solo matches and co-op rounds.
+	# Remove every callback before freeing the texture-heavy arena and HUD.
+	if session != null:
+		for entry in [{"signal": "sim_changed", "callback": _bind_sim},
+			{"signal": "banner_changed", "callback": _on_banner_changed},
+			{"signal": "rematch_rejected", "callback": _on_rematch_rejected},
+			{"signal": "team_ping_received", "callback": _on_team_ping_received},
+			{"signal": "reconnect_summary", "callback": _on_reconnect_summary},
+			{"signal": "coop_reward_changed", "callback": _refresh_coop_ui}]:
+			var signal_name: String = entry["signal"]
+			var callback: Callable = entry["callback"]
+			if session.has_signal(signal_name) and session.is_connected(signal_name, callback):
+				session.disconnect(signal_name, callback)
+	if sprites != null and sprites.has_method("clear_cache"):
+		sprites.clear_cache()
+
+
+func _on_team_ping_requested(kind: String) -> void:
+	if session != null and session.has_method("send_team_ping"):
+		if session.send_team_ping(kind) and hud != null and hud.has_method("show_team_ping_sent"):
+			hud.show_team_ping_sent(kind)
+
+
+func _on_tutorial_step_completed(bit: int) -> void:
+	if tutorial_step_sink.is_valid():
+		tutorial_step_sink.call(bit)
+
+
+func _on_next_opponent_requested() -> void:
+	next_opponent_requested.emit()
+
+
+func _on_team_ping_received(_seat: String, kind: String) -> void:
+	if hud != null and hud.has_method("show_team_ping"):
+		hud.show_team_ping(kind)
+
+
+func _on_reconnect_summary(info: Dictionary) -> void:
+	if hud != null and hud.has_method("show_reconnect_summary"):
+		hud.show_reconnect_summary(info)
 
 
 func _process(_delta: float) -> void:

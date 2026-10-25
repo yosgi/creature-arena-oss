@@ -102,7 +102,15 @@
     }
   };
   window.__creatureArenaDiagnostics = () => ({ session: { ...session }, journal: journal.slice() });
-  window.__creatureArenaLog = (kind, detail) => record(kind, detail);
+  window.__creatureArenaLog = (kind, detail) => {
+    // Preserve per-match memory checkpoints so the next report can distinguish
+    // accumulation across matches from a spike inside one battle.
+    if (kind === 'battle-start' || kind === 'battle-result' || kind === 'screen') {
+      const engine = engineMetrics();
+      detail = `${detail}; wasm ${wasmMB()} MB; GPU tex ${engine.textureMB ?? 'n/a'} MB`;
+    }
+    record(kind, detail);
+  };
   window.__creatureArenaDiagnosticText = () => {
     const engine = engineMetrics();
     return [`Creature Arena diagnostic log`, `Build: ${build}`,
