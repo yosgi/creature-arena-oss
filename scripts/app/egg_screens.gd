@@ -157,7 +157,7 @@ func _ready() -> void:
 	empty_illustration = EggUi.EggIcon.new("common", Vector2(150, 172))
 	empty_illustration.name = "EmptyEgg"
 	empty_illustration.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	empty_illustration.dim = true
+	empty_illustration.dim = 1.0
 	col.add_child(empty_illustration)
 	bag_empty = UiStyle.make_label("", 24, UiStyle.MUTED)
 	col.add_child(bag_empty)
@@ -363,7 +363,7 @@ func _style_cell(panel: PanelContainer, tier: String, is_selected: bool) -> void
 	style.content_margin_right = 12
 	style.content_margin_top = 12
 	style.content_margin_bottom = 12
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UiStyle._fantasy(style, color if is_selected else Color(color, 0.66), true))
 
 
 func place_selected() -> void:

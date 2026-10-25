@@ -1,9 +1,9 @@
 extends Control
 
-# 三人编队：列出前 100 图鉴中 44 条进化线的阶段 1 形态；只有已解锁进化线可选，未解锁的显示锁定与解锁方式（v5：孵蛋获得）。
+# 三人编队：列出第一世代各进化线的阶段 1 形态；只有已解锁进化线可选，未解锁的显示锁定与解锁方式。
 # - setup(icons_or_sprites, team, progress = null)：progress 为 progress_service.gd 时按存档解锁状态限制；
 #   为 null 时是旧版选队预览（全部可选，兼容尚未接入单人中心的 app_main）。
-# - 轻点队伍位置再点宝可梦；拖动队伍位置换位；长按队伍或列表头像查看详情。确认后发 team_confirmed(team)。
+# - 轻点位置再点宝可梦，或拖队伍位置 / 列表卡右侧箭头换位；长按队伍或列表头像查看详情。
 # 头像按需加载（form_icons.gd），只取每个形态第一帧。
 # 列表手势：scripts/ui_kit/touch_list.gd（滑动滚动，短点选择，长按看详情；点未解锁条目播放拒绝音效）。
 # v7：每个条目右侧与队伍位置右上角显示五定位徽章（外形 + 颜色，见 role_badge.gd）；未遇见过的进化线不显示定位。
@@ -22,7 +22,7 @@ signal team_confirmed(team: Array)
 signal back_requested()
 signal ui_sound(ui_id: String)
 
-var entries: Array = []                  # 阶段 1 形态字典（44 个）
+var entries: Array = []                  # 阶段 1 形态字典
 var selected: Array[String] = ["pikachu", "squirtle", "bulbasaur"]
 var slot_index := 0
 var progress = null
@@ -40,11 +40,24 @@ var back_button: Button
 var scroll: ScrollContainer
 var touch = null
 var entry_badges: Dictionary = {}        # family id -> 定位徽章控件
+var entry_grips: Dictionary = {}
 var slot_badges: Array = []              # 队伍位置上的定位徽章
 var detail: Control = null
 var detail_form := ""
 var detail_scroll: ScrollContainer = null
 var slots_row: HBoxContainer
+var search_edit: LineEdit
+var state_option: OptionButton
+var type_option: OptionButton
+var role_option: OptionButton
+var filter_count: Label
+var _type_ids: Array[String] = []
+const ROLE_IDS: Array[String] = ["attacker", "speedster", "all_rounder", "defender", "supporter"]
+const TYPE_IDS: Array[String] = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"]
+var filter_state := "unlocked"
+var filter_type := ""
+var filter_role := ""
+var filter_query := ""
 var slot_clock_msec: Callable = Callable()
 var _slot_kind := ""
 var _slot_touch_index := -1
@@ -53,7 +66,9 @@ var _slot_press_pos := Vector2.ZERO
 var _slot_press_ms := 0
 var _slot_dragging := false
 var _slot_long_done := false
-var _slot_ghost: Label
+var _slot_ghost: Button
+var _entry_drag_id := ""
+var _entry_dragging := false
 var _slot_last_release := {"kind": "", "ms": -100000, "pos": Vector2.ZERO}
 const SLOT_LONG_PRESS_MS := 480
 const SLOT_DRAG_SLOP := 16.0
@@ -63,6 +78,7 @@ const SLOT_DRAG_SLOP := 16.0
 func setup(p_icons, team: Array, p_progress = null) -> void:
 	icons = p_icons if p_icons != null and p_icons.has_method("request") else FormIcons.new()
 	progress = p_progress
+	filter_state = "all" if progress == null else "unlocked"
 	content = progress.content if progress != null else ContentIndex.load_default()
 	for f in content.forms:
 		if int((f as Dictionary).get("stage", 0)) == 1:
@@ -129,6 +145,7 @@ func _ready() -> void:
 	team_advice_label = UiStyle.make_label("", 22, UiStyle.MUTED)
 	team_advice_label.name = "TeamAdvice"
 	col.add_child(team_advice_label)
+	_build_filters(col)
 	scroll = ScrollContainer.new()
 	scroll.name = "PickScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -162,14 +179,30 @@ func _ready() -> void:
 		icons.request(button, str(f.get("sprite_dir", "")))
 		# 右侧留出徽章位置，名字不与徽章重叠
 		for st in ["normal", "hover", "pressed", "disabled"]:
-			var sb := button.get_theme_stylebox(st).duplicate() as StyleBoxFlat
-			if sb != null:
-				sb.content_margin_right = BADGE_R * 2.0 + 26.0
-				button.add_theme_stylebox_override(st, sb)
-		entry_badges[id] = _attach_badge(button, str(content.family_role(id)), false)
+			var surface: StyleBox = button.get_theme_stylebox(st)
+			var flat: StyleBoxFlat = surface.get("base").duplicate() as StyleBoxFlat
+			flat.content_margin_right = BADGE_R * 2.0 + 38.0
+			button.add_theme_stylebox_override(st, UiStyle._fantasy(flat, Color(UiStyle.PANEL_EDGE, 0.78 if st != "disabled" else 0.35), true))
+		entry_badges[id] = _attach_badge(button, str(content.family_role(id)), true)
+		var grip := UiStyle.make_label("⇧", 30, UiStyle.GOLD)
+		grip.name = "DragGrip"
+		grip.anchor_left = 1.0
+		grip.anchor_right = 1.0
+		grip.anchor_top = 1.0
+		grip.anchor_bottom = 1.0
+		grip.offset_left = -62
+		grip.offset_right = -4
+		grip.offset_top = -57
+		grip.offset_bottom = -4
+		button.add_child(grip)
+		entry_grips[id] = grip
 		touch.add_item(button, Callable(), _open_detail.bind(id))
 		TouchList.enable_keyboard_focus(button)
 		entry_buttons[id] = button
+	touch.drag_handle_width = 62.0
+	touch.item_drag_started.connect(func(item: Control, pos: Vector2) -> void: _begin_entry_drag(item, pos))
+	touch.item_drag_moved.connect(func(_item: Control, pos: Vector2) -> void: _update_entry_drag(pos))
+	touch.item_drag_ended.connect(func(_item: Control, pos: Vector2, canceled: bool) -> void: _end_entry_drag(pos, canceled))
 	status_label = UiStyle.make_label("", 24, UiStyle.RED)
 	status_label.name = "Status"
 	col.add_child(status_label)
@@ -190,6 +223,113 @@ func _ready() -> void:
 		team_confirmed.emit(selected.duplicate()))
 	row.add_child(save_button)
 	refresh_texts()
+
+
+func _build_filters(col: VBoxContainer) -> void:
+	var search_row := UiStyle.make_hbox(8)
+	col.add_child(search_row)
+	search_edit = LineEdit.new()
+	search_edit.name = "TeamSearch"
+	search_edit.custom_minimum_size.y = 68
+	search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_edit.clear_button_enabled = true
+	search_edit.add_theme_font_override("font", Loc.font())
+	search_edit.add_theme_font_size_override("font_size", 24)
+	search_edit.add_theme_color_override("font_color", UiStyle.WHITE)
+	search_edit.add_theme_stylebox_override("normal", UiStyle._box(UiStyle.BAND, UiStyle.PANEL_EDGE, Color.TRANSPARENT, 2))
+	search_edit.add_theme_stylebox_override("focus", UiStyle._box(UiStyle.BAND, UiStyle.GOLD, Color.TRANSPARENT, 2))
+	search_edit.text_changed.connect(func(value: String) -> void:
+		filter_query = value
+		_apply_filters())
+	search_row.add_child(search_edit)
+	filter_count = UiStyle.make_label("", 22, UiStyle.MUTED)
+	filter_count.custom_minimum_size.x = 88
+	search_row.add_child(filter_count)
+	var filters := UiStyle.make_hbox(8)
+	col.add_child(filters)
+	state_option = _filter_option("TeamState")
+	state_option.item_selected.connect(func(index: int) -> void:
+		filter_state = ["all", "unlocked", "locked"][index]
+		_apply_filters())
+	filters.add_child(state_option)
+	type_option = _filter_option("TeamType")
+	for t in TYPE_IDS:
+		for f in entries:
+			if str((f as Dictionary).get("type", "")) == t or str((f as Dictionary).get("secondary_type", "")) == t:
+				_type_ids.append(t)
+				break
+	type_option.item_selected.connect(func(index: int) -> void:
+		filter_type = "" if index == 0 else _type_ids[index - 1]
+		_apply_filters())
+	filters.add_child(type_option)
+	role_option = _filter_option("TeamRole")
+	role_option.item_selected.connect(func(index: int) -> void:
+		filter_role = "" if index == 0 else ROLE_IDS[index - 1]
+		_apply_filters())
+	filters.add_child(role_option)
+
+
+func _filter_option(id: String) -> OptionButton:
+	var option := OptionButton.new()
+	option.name = id
+	option.custom_minimum_size = Vector2(80, 68)
+	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	option.fit_to_longest_item = false
+	option.clip_text = true
+	option.add_theme_font_override("font", Loc.font())
+	option.add_theme_font_size_override("font_size", 22)
+	option.add_theme_color_override("font_color", UiStyle.WHITE)
+	var button := UiStyle.make_button("", UiStyle.LINK_ACCENT, 22, 68)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		option.add_theme_stylebox_override(st, button.get_theme_stylebox(st))
+	button.free()
+	option.get_popup().add_theme_font_override("font", Loc.font())
+	option.get_popup().add_theme_font_size_override("font_size", 26)
+	return option
+
+
+func _refresh_filter_texts() -> void:
+	search_edit.placeholder_text = Loc.t("progress.team.search")
+	for option in [state_option, type_option, role_option]:
+		option.clear()
+	for state in ["all", "unlocked", "locked"]:
+		state_option.add_item(Loc.t("progress.team.filter." + state))
+	type_option.add_item(Loc.t("pokedex.filter.type.any"))
+	for t in _type_ids:
+		type_option.add_item(Loc.t("type." + t))
+	role_option.add_item(Loc.t("pokedex.filter.role.any"))
+	for role in ROLE_IDS:
+		role_option.add_item(Loc.role_name(role))
+	state_option.select(["all", "unlocked", "locked"].find(filter_state))
+	type_option.select(_type_ids.find(filter_type) + 1)
+	role_option.select(ROLE_IDS.find(filter_role) + 1)
+
+
+func _apply_filters() -> void:
+	if entry_buttons.is_empty():
+		return
+	var shown := 0
+	var query: String = filter_query.strip_edges().to_lower()
+	for f in entries:
+		var item: Dictionary = f
+		var id: String = str(item["family_id"])
+		var available := is_selectable(id)
+		var visible := (filter_state == "all" or (filter_state == "unlocked") == available)
+		if filter_type != "":
+			visible = visible and (available or _role_visible(id)) and (str(item.get("type", "")) == filter_type or str(item.get("secondary_type", "")) == filter_type)
+		if filter_role != "":
+			visible = visible and (available or _role_visible(id)) and content.family_role(id) == filter_role
+		if query != "":
+			var number := "%03d" % int(item["dex"])
+			var names := [str(item.get("name_en", "")), str(item.get("name_zh", "")), _name(id)] if available or _role_visible(id) else []
+			var match_query := number.contains(query)
+			for candidate in names:
+				match_query = match_query or candidate.to_lower().contains(query)
+			visible = visible and match_query
+		(entry_buttons[id] as Button).visible = visible
+		if visible:
+			shown += 1
+	filter_count.text = Loc.t("progress.team.filter_count", {"shown": shown, "total": entries.size()})
 
 
 # 定位徽章：条目为右侧居中，队伍位置为右上角；不拦截点击
@@ -239,7 +379,67 @@ func _slot_at(pos: Vector2) -> int:
 	for i in slot_buttons.size():
 		if slot_buttons[i].get_global_rect().has_point(pos):
 			return i
+	# Allow a finger to land in the space between slots or slightly above/below them.
+	var row_rect := slots_row.get_global_rect().grow(22.0)
+	if row_rect.has_point(pos):
+		var nearest := 0
+		var distance := INF
+		for i in slot_buttons.size():
+			var d := absf(slot_buttons[i].get_global_rect().get_center().x - pos.x)
+			if d < distance:
+				distance = d
+				nearest = i
+		return nearest
 	return -1
+
+
+func _entry_at(pos: Vector2) -> String:
+	if scroll == null or not scroll.get_global_rect().has_point(pos):
+		return ""
+	for id in entry_buttons:
+		var button: Button = entry_buttons[id]
+		if button.visible and not button.disabled and button.get_global_rect().has_point(pos):
+			return str(id)
+	return ""
+
+
+func _make_drag_ghost(id: String, pos: Vector2) -> void:
+	_clear_drag_ghost()
+	_slot_ghost = UiStyle.make_pokemon_tile(_name(id), 22, 92)
+	_slot_ghost.icon = icons.icon_for_dir(str(content.form(content.stage1_form(id)).get("sprite_dir", "")))
+	_slot_ghost.expand_icon = true
+	_slot_ghost.add_theme_constant_override("icon_max_width", 52)
+	_slot_ghost.custom_minimum_size.x = 176
+	_slot_ghost.size = Vector2(176, 92)
+	_slot_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slot_ghost.modulate.a = 0.92
+	_slot_ghost.z_index = 20
+	add_child(_slot_ghost)
+	_move_drag_ghost(pos)
+
+
+func _move_drag_ghost(pos: Vector2) -> void:
+	if _slot_ghost != null:
+		_slot_ghost.position = get_global_transform().affine_inverse() * pos + Vector2(18, -106)
+	var target := _slot_at(pos)
+	for i in slot_buttons.size():
+		var slot := slot_buttons[i]
+		slot.pivot_offset = slot.size * 0.5
+		slot.self_modulate = Color(1.12, 0.95, 0.58) if i == target else Color.WHITE
+		slot.scale = Vector2.ONE * (1.045 if i == target else 1.0)
+	for id in entry_buttons:
+		(entry_buttons[id] as Button).self_modulate = Color(1.12, 0.95, 0.58) if str(id) == _entry_at(pos) and _slot_dragging else Color.WHITE
+
+
+func _clear_drag_ghost() -> void:
+	if _slot_ghost != null:
+		_slot_ghost.queue_free()
+		_slot_ghost = null
+	for slot in slot_buttons:
+		slot.self_modulate = Color.WHITE
+		slot.scale = Vector2.ONE
+	for id in entry_buttons:
+		(entry_buttons[id] as Button).self_modulate = Color.WHITE
 
 
 func _on_slots_input(event: InputEvent) -> void:
@@ -295,14 +495,9 @@ func _slot_move(kind: String, index: int, pos: Vector2) -> void:
 	if not _slot_dragging and pos.distance_to(_slot_press_pos) >= SLOT_DRAG_SLOP:
 		_slot_dragging = true
 		_slot_long_done = false
-		_slot_ghost = UiStyle.make_label(_name(selected[_slot_start]), 24, UiStyle.WHITE)
-		_slot_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_slot_ghost.z_index = 20
-		add_child(_slot_ghost)
-	if _slot_dragging and _slot_ghost != null:
-		_slot_ghost.position = get_global_transform().affine_inverse() * pos + Vector2(12, -38)
-		for i in slot_buttons.size():
-			slot_buttons[i].self_modulate = Color(1, 0.85, 0.5) if i == _slot_at(pos) else Color.WHITE
+		_make_drag_ghost(selected[_slot_start], pos)
+	if _slot_dragging:
+		_move_drag_ghost(pos)
 
 
 func _slot_end(kind: String, index: int, pos: Vector2, canceled: bool = false) -> void:
@@ -314,19 +509,91 @@ func _slot_end(kind: String, index: int, pos: Vector2, canceled: bool = false) -
 			var target := _slot_at(pos)
 			if target >= 0 and target != _slot_start:
 				_swap_slots(_slot_start, target)
+			elif target < 0:
+				var entry := _entry_at(pos)
+				if entry != "":
+					slot_index = _slot_start
+					_select_species(entry)
 		elif not _slot_long_done and _slot_at(pos) == _slot_start:
 			if _slot_now() - _slot_press_ms >= SLOT_LONG_PRESS_MS:
 				_open_detail(selected[_slot_start])
 			else:
 				_choose_slot(_slot_start)
-	if _slot_ghost != null:
-		_slot_ghost.queue_free()
-		_slot_ghost = null
-	for slot in slot_buttons:
-		slot.self_modulate = Color.WHITE
+	_clear_drag_ghost()
 	_slot_kind = ""
 	_slot_start = -1
 	_slot_dragging = false
+
+
+func _begin_entry_drag(item: Control, pos: Vector2) -> void:
+	if not item is Button or (item as Button).disabled:
+		return
+	_entry_drag_id = str(item.name).trim_prefix("Pick_")
+	_entry_dragging = true
+	_make_drag_ghost(_entry_drag_id, pos)
+	_move_drag_ghost(pos)
+
+
+func _update_entry_drag(pos: Vector2) -> void:
+	if _entry_dragging:
+		_move_drag_ghost(pos)
+
+
+func _end_entry_drag(pos: Vector2, canceled: bool = false) -> void:
+	if not _entry_dragging:
+		return
+	if not canceled:
+		var target := _slot_at(pos)
+		if target >= 0:
+			slot_index = target
+			_select_species(_entry_drag_id)
+	_entry_dragging = false
+	_entry_drag_id = ""
+	_clear_drag_ghost()
+
+
+# List and slot Controls stop receiving gui_input after the pointer leaves them.
+# Continue active drags at viewport level so upward and downward drops both work.
+func _input(event: InputEvent) -> void:
+	if not _entry_dragging and _slot_kind == "":
+		return
+	var pos := Vector2.ZERO
+	var ending := false
+	var canceled := false
+	var kind := ""
+	var index := 0
+	if event is InputEventScreenDrag:
+		var e := event as InputEventScreenDrag
+		kind = "touch"
+		index = e.index
+		pos = e.position
+	elif event is InputEventScreenTouch:
+		var e := event as InputEventScreenTouch
+		kind = "touch"
+		index = e.index
+		pos = e.position
+		ending = not e.pressed
+		canceled = e.canceled
+	elif event is InputEventMouseMotion:
+		kind = "mouse"
+		pos = (event as InputEventMouseMotion).position
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		kind = "mouse"
+		pos = (event as InputEventMouseButton).position
+		ending = not (event as InputEventMouseButton).pressed
+	else:
+		return
+	if _slot_kind == kind and _slot_touch_index == index:
+		if ending:
+			_slot_end(kind, index, pos, canceled)
+		else:
+			_slot_move(kind, index, pos)
+	elif _entry_dragging:
+		if ending:
+			touch.finish_external_drag(pos, canceled)
+			_end_entry_drag(pos, canceled)
+		else:
+			_update_entry_drag(pos)
 
 
 func _poll_slot_long_press() -> void:
@@ -346,6 +613,20 @@ func _swap_slots(from_index: int, to_index: int) -> void:
 	slot_index = to_index
 	ui_sound.emit("ui_click")
 	refresh_texts()
+	_pulse_slot.call_deferred(from_index)
+	_pulse_slot.call_deferred(to_index)
+
+
+func _pulse_slot(index: int) -> void:
+	if index < 0 or index >= slot_buttons.size() or not is_inside_tree():
+		return
+	var slot: Button = slot_buttons[index]
+	slot.pivot_offset = slot.size * 0.5
+	slot.scale = Vector2.ONE * 1.08
+	slot.self_modulate = Color(1.22, 1.08, 0.66)
+	var tween := slot.create_tween().set_parallel(true)
+	tween.tween_property(slot, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(slot, "self_modulate", Color.WHITE, 0.24)
 
 
 # 返回 / Esc
@@ -443,6 +724,9 @@ func _select_species(id: String) -> void:
 	selected[slot_index] = id
 	ui_sound.emit("ui_click")
 	refresh_texts()
+	_pulse_slot.call_deferred(slot_index)
+	if old_index >= 0 and old_index != slot_index:
+		_pulse_slot.call_deferred(old_index)
 
 
 func set_status(text: String) -> void:
@@ -485,6 +769,7 @@ func refresh_texts() -> void:
 		var button: Button = entry_buttons[id]
 		var dex := "%03d" % int(f["dex"])
 		(entry_badges[id] as Control).visible = _role_visible(id)
+		(entry_grips[id] as Label).visible = is_selectable(id)
 		if is_selectable(id):
 			button.disabled = false
 			button.text = Loc.t("progress.team.entry", {"dex": dex, "name": _name(id)})
@@ -498,6 +783,8 @@ func refresh_texts() -> void:
 		_keep_badge_colors(entry_badges[id], button.modulate)
 	save_button.text = Loc.t("progress.team.save")
 	back_button.text = Loc.t("progress.back")
+	_refresh_filter_texts()
+	_apply_filters()
 
 
 func _on_locale_changed(_locale: String) -> void:
