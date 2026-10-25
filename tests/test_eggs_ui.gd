@@ -330,6 +330,8 @@ func _test_hub_and_eggs(locale: String) -> void:
 	_check(rv != null and not rv.revealed and not _texts(rv).contains(Loc.pokemon_name(fam)), "[%s] reveal animation starts without naming the Pokémon" % locale)
 	_check(svc.is_family_unlocked(fam), "[%s] family unlocked in the same write, before the reveal" % locale)
 	_check_layout(rv, "[%s] reveal (animating)" % locale, true)
+	_check(rv.egg_icon.get_global_rect().get_center().distance_to(rv.ceremony_stage.get_global_rect().get_center()) < 2.0,
+		"[%s] hatch egg stays centered on ceremony light (egg=%s, stage=%s)" % [locale, rv.egg_icon.get_global_rect(), rv.ceremony_stage.get_global_rect()])
 	rv.skip()
 	await _frames()
 	_check(rv.revealed and rv.name_label.text == Loc.t("progress.egg.reveal.got", {"name": svc.content.family_name(fam)}) and rv.buttons.has("Team") and rv.buttons.has("Dex"), "[%s] skip reveals name, team and dex buttons" % locale)

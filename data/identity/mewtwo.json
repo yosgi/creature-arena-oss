@@ -1,22 +1,207 @@
 {
   "family_id": "mewtwo",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "mewtwo": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "artillery",
+      "identity_key": "psystrike",
+      "preferred_range": 190,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.4,
+        "kite_bias": 0.8,
+        "strafe_bias": 0.4,
+        "retreat_hp_ratio": 0.3
+      },
+      "vfx": "identity_mewtwo",
+      "sfx": "identity_mewtwo",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "psystrike": {
+      "counters": {
+        "psy": {
+          "max": 3,
+          "decay_seconds": 4.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "psy_charge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_psyshock"
+            ],
+            "require": {
+              "counter_below": {
+                "id": "psy",
+                "max": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "psy",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_mewtwo",
+          "sfx": ""
+        },
+        {
+          "id": "psystrike",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_psyshock"
+            ],
+            "require": {
+              "counter": {
+                "id": "psy",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "psy"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "psychic",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "psystrike",
+          "vfx": "identity_mewtwo",
+          "sfx": "identity_mewtwo"
+        },
+        {
+          "id": "barrier",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 150,
+            "min_power": 14
+          },
+          "icd": 10.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 1.5,
+              "reduction": 0.35
+            }
+          ],
+          "decision": "barrier",
+          "vfx": "identity_mewtwo",
+          "sfx": "identity_mewtwo"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_mewtwo": {
+      "type": "psychic",
+      "note": "超梦个性：三层念力在身边环绕（orbit）后释放精神击破（starburst + 推开）；预判敌方大招时张开屏障（barrier）",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 30,
+          "shape": "orb",
+          "spin": 10.0,
+          "color": "#c7a0ff",
+          "life": 0.4,
+          "key": true
+        },
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 38,
+          "color": "#be67df",
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 8,
+          "r": 24,
+          "color": "#be67df",
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 22,
+          "life": 0.15
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 30,
+            "shape": "orb",
+            "spin": 10.0,
+            "color": "#c7a0ff",
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 8,
+            "r": 24,
+            "color": "#be67df",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_mewtwo": {
+      "path": "res://assets/audio/identity/mewtwo.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

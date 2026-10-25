@@ -1,34 +1,312 @@
 {
   "family_id": "horsea",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "horsea": {
       "stage": 1,
       "role_source": "project",
       "stance": "mobile_poke",
-      "preferred_range": 145,
+      "identity_key": "ink_backstroke",
+      "preferred_range": 150,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "kite_bias": 0.75,
+        "strafe_bias": 0.7
+      },
+      "stat_mult": {
+        "attack": 1.18,
+        "hp": 1.12
+      },
+      "vfx": "identity_horsea",
+      "sfx": "identity_horsea",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     },
     "seadra": {
       "stage": 2,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "artillery",
+      "identity_key": "sniper_current",
+      "preferred_range": 165,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "kite_bias": 0.8,
+        "strafe_bias": 0.4,
+        "aggression": 0.4
+      },
+      "stat_mult": {
+        "attack": 1.32,
+        "hp": 1.25
+      },
+      "vfx": "identity_seadra",
+      "sfx": "identity_horsea",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "ink_backstroke": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "backstroke",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_max": 90
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "speed_down_1",
+              "duration": 2.5,
+              "to": "target"
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 90,
+              "duration": 0.3
+            }
+          ],
+          "decision": "ink_backstroke",
+          "vfx": "identity_horsea",
+          "sfx": "identity_horsea"
+        }
+      ]
+    },
+    "sniper_current": {
+      "counters": {
+        "aim": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "sniper_shot",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "aim",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "aim"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 16,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "sniper_shot",
+          "vfx": "identity_seadra",
+          "sfx": "identity_horsea"
+        },
+        {
+          "id": "steady_aim",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_min": 60
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "aim",
+              "n": 1
+            }
+          ],
+          "decision": "steady_aim",
+          "vfx": "identity_seadra",
+          "sfx": ""
+        },
+        {
+          "id": "backstroke",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "distance_max": 90
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "speed_down_1",
+              "duration": 2.5,
+              "to": "target"
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 90,
+              "duration": 0.3
+            }
+          ],
+          "decision": "ink_backstroke",
+          "vfx": "identity_seadra",
+          "sfx": "identity_horsea"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_horsea": {
+      "type": "water",
+      "note": "墨海马个性：近身命中后喷墨倒游（墨滴 + 速度线），对手被墨减速",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 30,
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 7,
+          "style": "drops",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "drop",
+          "size": 12,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 30,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 7,
+            "style": "drops",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_seadra": {
+      "type": "water",
+      "note": "海刺龙个性：远距离命中积累瞄准，第三发是狙击水柱（聚光 + 准星标记 + 水柱）",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 30,
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "mark",
+          "size": 14,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "pillar",
+          "at": "target_feet"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 30,
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "mark",
+            "size": 14,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_horsea": {
+      "path": "res://assets/audio/identity/horsea.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

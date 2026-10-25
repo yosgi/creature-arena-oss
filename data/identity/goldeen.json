@@ -1,34 +1,341 @@
 {
   "family_id": "goldeen",
   "role": "attacker",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "goldeen": {
       "stage": 1,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "charger",
+      "identity_key": "horn_lunge",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.75,
+        "chase_seconds": 2.4
+      },
+      "vfx": "identity_goldeen",
+      "sfx": "identity_goldeen",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     },
     "seaking": {
       "stage": 2,
       "role_source": "project",
-      "stance": "mobile_poke",
-      "preferred_range": 145,
+      "stance": "charger",
+      "identity_key": "waterfall_horn",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.8,
+        "chase_seconds": 2.6
+      },
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "vfx": "identity_seaking",
+      "sfx": "identity_goldeen",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "horn_lunge": {
+      "counters": {
+        "horn": {
+          "max": 1,
+          "decay_seconds": 2.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "horn_lunge",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_agility"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 150,
+              "duration": 0.35
+            },
+            {
+              "do": "counter_set",
+              "id": "horn",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "horn_lunge",
+          "vfx": "identity_goldeen",
+          "sfx": "identity_goldeen"
+        },
+        {
+          "id": "horn_strike",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "horn",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "horn"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 12,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 60,
+              "duration": 0.25
+            }
+          ],
+          "decision": "horn_strike",
+          "vfx": "identity_goldeen",
+          "sfx": "identity_goldeen"
+        }
+      ]
+    },
+    "waterfall_horn": {
+      "counters": {
+        "horn": {
+          "max": 1,
+          "decay_seconds": 2.5,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "horn_lunge",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_agility"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 170,
+              "duration": 0.35
+            },
+            {
+              "do": "counter_set",
+              "id": "horn",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.5
+            }
+          ],
+          "decision": "horn_lunge",
+          "vfx": "identity_seaking",
+          "sfx": "identity_goldeen"
+        },
+        {
+          "id": "waterfall_strike",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "counter": {
+                "id": "horn",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "horn"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 14,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.4,
+              "to": "target"
+            }
+          ],
+          "decision": "horn_strike",
+          "vfx": "identity_seaking",
+          "sfx": "identity_goldeen"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_goldeen": {
+      "type": "water",
+      "note": "角金鱼个性：高速移动时角朝前猛冲（速度线），冲刺后的下一啄刺穿并击退（水花刺痕）",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 36,
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "streak",
+          "from": "caster",
+          "at": "target",
+          "life": 0.25,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "drops"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 36,
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_seaking": {
+      "type": "water",
+      "note": "金鱼王个性：逆流而上的角刺（更长的冲刺线 + 瀑布水柱），命中后目标短暂畏缩",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 8,
+          "len": 44,
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "streak",
+          "from": "caster",
+          "at": "target",
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "pillar",
+          "at": "target_feet"
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 16,
+          "life": 0.4
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 8,
+            "len": 44,
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_goldeen": {
+      "path": "res://assets/audio/identity/goldeen.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

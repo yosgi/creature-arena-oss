@@ -226,6 +226,10 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var away: Vector2 = u.position - e.position
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
 	var threat := _threat_dist(sim, u, e, prof)
+	# 有远程小技能的敏捷型可以在盘旋时骚扰；站位不能超过自身射程。
+	var poke_range := _shot_range(sim, u)
+	if poke_range > 0.0:
+		threat = minf(threat, maxf(60.0, poke_range - 24.0))
 	# 加速状态（高速移动、顺风等）期间直接切入、不撤离：否则游走 / 撤离阶段近战不出手，加速只让它绕得更快
 	var hasted: bool = sim.stat_mult(u, "speed") > 1.0 + TIME_EPSILON and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5
 	if hasted and mode != "flank_commit":
@@ -241,7 +245,7 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		mode = "disengage"
 	if mode == "disengage":
 		if tick < int(m["disengage_until"]):
-			return {"mode": mode, "goal": _pick_point(sim, u, ai, e.position, away, threat * 1.1), "hold_fire": u.move_style != "ranged"}
+			return {"mode": mode, "goal": _pick_point(sim, u, ai, e.position, away, threat * 1.1), "hold_fire": u.move_style != "ranged" and poke_range <= 0.0}
 		m["window"] = {}
 		m["wait_since"] = tick
 	# wait_window：在威胁距离边缘侧翼游走，读到窗口（反应延迟后、未误判）切入

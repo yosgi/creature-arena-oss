@@ -1,22 +1,177 @@
 {
   "family_id": "mr-mime",
   "role": "supporter",
-  "batch": "e",
+  "batch": "e2",
   "forms": {
     "mr-mime": {
       "stage": 1,
-      "role_source": "project",
+      "role_source": "unite",
       "stance": "controller",
-      "preferred_range": 145,
+      "identity_key": "mime_wall",
+      "preferred_range": 160,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "kite_bias": 0.55,
+        "guard_bias": 0.5
+      },
+      "vfx": "identity_mr_mime",
+      "sfx": "identity_mr_mime",
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/mr-mime/",
+      "source_note": "UNITE 官方 Supporter（2026-10-23 核对页面）",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "mime_wall": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "invisible_wall",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 220,
+            "min_power": 14
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "lowest_ally",
+              "duration": 1.6,
+              "reduction": 0.35
+            },
+            {
+              "do": "apply_status",
+              "status": "speed_down_1",
+              "duration": 2.0,
+              "to": "target"
+            }
+          ],
+          "decision": "mime_wall",
+          "vfx": "identity_mr_mime",
+          "sfx": "identity_mr_mime"
+        },
+        {
+          "id": "pantomime",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 140,
+            "min_power": 14
+          },
+          "icd": 9.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "brace",
+              "duration": 1.2,
+              "damage_taken_mult": 0.6,
+              "front_arc_deg": 140
+            }
+          ],
+          "decision": "pantomime",
+          "vfx": "identity_mr_mime",
+          "sfx": ""
+        },
+        {
+          "id": "wall_rebound",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "stance_temp": "brace"
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "reflect",
+              "fraction": 0.3
+            },
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 3.0,
+              "to": "target"
+            }
+          ],
+          "decision": "wall_rebound",
+          "vfx": "identity_mr_mime",
+          "sfx": "identity_mr_mime"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_mr_mime": {
+      "type": "psychic",
+      "note": "魔墙人偶个性：看到大招式前摇就“摸出”一面无形之墙（格子墙面 + 手掌符号），撞墙的攻击被弹回",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster",
+          "r": 36,
+          "life": 1.2,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 34,
+          "life": 0.5,
+          "color": "#e8c8ff",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 12,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster",
+            "r": 36,
+            "life": 1.2,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "barrier",
+            "at": "caster",
+            "r": 34,
+            "life": 0.5,
+            "color": "#e8c8ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_mr_mime": {
+      "path": "res://assets/audio/identity/mr-mime.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

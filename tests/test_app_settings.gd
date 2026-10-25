@@ -44,6 +44,18 @@ class FakeWebBridge extends RefCounted:
 	var session: Dictionary = {}
 	var browser_language := "zh-CN"
 	var web := true
+	var copied_text := ""
+	var diagnostic_lines: Array[String] = []
+
+	func log_diagnostic(kind: String, detail: String = "") -> void:
+		diagnostic_lines.append(kind + " " + detail)
+
+	func diagnostic_text() -> String:
+		return "DIAGNOSTIC MARKER\n" + "\n".join(diagnostic_lines)
+
+	func copy_to_clipboard(value: String) -> void:
+		copied_text = value
+		copy_finished.emit(true)
 
 	func is_web() -> bool:
 		return web
@@ -259,9 +271,16 @@ func _test_settings_panel() -> void:
 	music.set_track("menu")
 	_check(music.current_track == "menu" and music._players[music._active].playing and not music._result.playing, "returning to menu stops result cue")
 	var panel = SettingsPanel.new()
-	panel.setup(store, sfx, true, false, music)
+	bridge.log_diagnostic("viewport", "390x700")
+	panel.setup(store, sfx, true, false, music, bridge)
 	root.add_child(panel)
 	await process_frame
+	panel.log_button.pressed.emit()
+	_check(panel.log_overlay.visible and panel.log_text.text.contains("DIAGNOSTIC MARKER") and panel.log_text.text.contains("390x700"), "settings opens current diagnostic log")
+	panel.log_copy_button.pressed.emit()
+	_check(bridge.copied_text == panel.log_text.text and panel.log_status.text == "Log copied", "diagnostic log can be copied")
+	panel.log_back_button.pressed.emit()
+	_check(not panel.log_overlay.visible and is_instance_valid(panel), "back closes log but keeps settings open")
 	_check(panel.title_label.text == "Settings" and panel.note_label.visible, "panel in English, battle note shown")
 	_check((panel.lang_buttons["en"] as Button).button_pressed and not (panel.lang_buttons["zh_CN"] as Button).button_pressed, "current language highlighted")
 	_check((panel.lang_buttons["zh_CN"] as Button).text == "中文" and (panel.lang_buttons["en"] as Button).text == "English", "language buttons named in their own script")

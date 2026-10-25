@@ -2745,7 +2745,7 @@
     "articuno": {
       "moves": [
         "canon_icy_wind",
-        "canon_ice_shard"
+        "canon_roost"
       ],
       "signature": "canon_ice_beam",
       "partner_skill": "canon_tailwind",
@@ -2758,11 +2758,6 @@
             "method": "machine",
             "level": 0
           },
-          "canon_ice_shard": {
-            "game": "scarlet-violet",
-            "method": "level-up",
-            "level": 15
-          },
           "canon_ice_beam": {
             "game": "scarlet-violet",
             "method": "level-up",
@@ -2772,8 +2767,14 @@
             "game": "scarlet-violet",
             "method": "level-up",
             "level": 30
+          },
+          "canon_roost": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
           }
-        }
+        },
+        "balance_note": "canon_ice_shard replaced with canon_roost: Icy Wind + Ice Shard were both projectiles (the AI only ever fired Icy Wind); Roost gives the frost sniper a self-heal slot instead."
       }
     },
     "zapdos": {
@@ -2813,7 +2814,7 @@
     "moltres": {
       "moves": [
         "canon_air_slash",
-        "canon_fire_spin"
+        "canon_will_o_wisp"
       ],
       "signature": "canon_heat_wave",
       "partner_skill": "canon_tailwind",
@@ -2821,11 +2822,6 @@
         "api": "https://pokeapi.co/api/v2/pokemon/moltres/",
         "game": "scarlet-violet",
         "methods": {
-          "canon_fire_spin": {
-            "game": "scarlet-violet",
-            "method": "machine",
-            "level": 0
-          },
           "canon_heat_wave": {
             "game": "scarlet-violet",
             "method": "level-up",
@@ -2840,9 +2836,14 @@
             "game": "platinum",
             "method": "level-up",
             "level": 50
+          },
+          "canon_will_o_wisp": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
           }
         },
-        "balance_note": "canon_flamethrower replaced with canon_air_slash: canon_flamethrower is a signature / partner-kind move the regular-slot AI never uses."
+        "balance_note": "canon_flamethrower replaced with canon_air_slash: canon_flamethrower is a signature / partner-kind move the regular-slot AI never uses. canon_fire_spin replaced with canon_will_o_wisp: Air Slash + Fire Spin were both projectiles (Fire Spin was almost never cast); Will-O-Wisp is the burn setup that Air Slash's fan_the_flames identity cashes in."
       }
     },
     "dratini": {

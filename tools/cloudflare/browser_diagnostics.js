@@ -1,5 +1,4 @@
-// Small per-tab journal for mobile browser reloads. Stores only build, timing,
-// visibility, memory sizes, canvas size, and browser error names on this device.
+// Per-tab journal for mobile browser reloads. Never stores room links or tokens.
 (() => {
   const build = ARENA_BUILD_ID;
   const tabKey = 'creature-arena-diag-tab';
@@ -24,9 +23,11 @@
   };
   let journal = read(journalKey, []);
   if (!Array.isArray(journal)) journal = [];
+  const safe = value => String(value).replace(/https?:\/\/\S+/gi, '[url]')
+    .replace(/\/join\/[a-f0-9]{16,128}/gi, '/join/[token]').slice(0, 240);
   const record = (kind, detail = '') => {
-    journal.push({ time: Date.now(), kind, detail: String(detail).slice(0, 240) });
-    journal = journal.slice(-40);
+    journal.push({ time: Date.now(), kind: safe(kind).slice(0, 48), detail: safe(detail) });
+    journal = journal.slice(-160);
     write(journalKey, journal);
   };
   let memory = null;
@@ -62,6 +63,14 @@
     record('previous-session-ended', previous.ended);
   }
   const canvas = document.getElementById('canvas');
+  const viewport = () => {
+    const v = window.visualViewport;
+    const r = canvas.getBoundingClientRect();
+    return `visual ${Math.round(v?.width || innerWidth)}x${Math.round(v?.height || innerHeight)}` +
+      ` at ${Math.round(v?.offsetLeft || 0)},${Math.round(v?.offsetTop || 0)}; ` +
+      `layout ${innerWidth}x${innerHeight}; canvas CSS ${Math.round(r.width)}x${Math.round(r.height)}` +
+      ` at ${Math.round(r.left)},${Math.round(r.top)}; backing ${canvas.width}x${canvas.height}; DPR ${devicePixelRatio}`;
+  };
   const session = { build, start: now, beat: now, visible: document.visibilityState === 'visible',
     ended: '', wasmPeak: 0, jsPeak: 0, texturePeak: 0, fpsMin: 0, canvas: '' };
   const show = new URLSearchParams(location.search).get('diag') === '1';
@@ -93,7 +102,31 @@
     }
   };
   window.__creatureArenaDiagnostics = () => ({ session: { ...session }, journal: journal.slice() });
+  window.__creatureArenaLog = (kind, detail) => record(kind, detail);
+  window.__creatureArenaDiagnosticText = () => {
+    const engine = engineMetrics();
+    return [`Creature Arena diagnostic log`, `Build: ${build}`,
+      `Session: ${new Date(session.start).toISOString()}, ${session.visible ? 'foreground' : 'background'}`,
+      `Viewport: ${viewport()}`,
+      `Memory: wasm ${wasmMB()} MB (peak ${session.wasmPeak}); JS ${jsMB() ?? 'n/a'} MB (peak ${session.jsPeak || 'n/a'}); GPU textures peak ${session.texturePeak || 'n/a'} MB`,
+      `Render: FPS ${engine.fps || 'n/a'} (min ${session.fpsMin || 'n/a'}); draw calls ${engine.drawCalls || 'n/a'}`,
+      ...journal.map(e => `${new Date(e.time).toISOString()} ${e.kind} ${e.detail}`)].join('\n');
+  };
   record('load', performance.getEntriesByType('navigation')[0]?.type || 'unknown');
+  let lastViewport = '';
+  let viewportTimer = 0;
+  const recordViewport = () => {
+    clearTimeout(viewportTimer);
+    viewportTimer = setTimeout(() => {
+      const current = viewport();
+      if (current !== lastViewport) { record('viewport', current); lastViewport = current; }
+    }, 350);
+  };
+  recordViewport();
+  window.addEventListener('resize', recordViewport);
+  window.addEventListener('orientationchange', recordViewport);
+  window.visualViewport?.addEventListener('resize', recordViewport);
+  window.visualViewport?.addEventListener('scroll', recordViewport);
   beat();
   setInterval(beat, 5000);
   const end = (reason) => { if (!session.ended) session.ended = reason; beat(); };

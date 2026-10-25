@@ -1,17 +1,24 @@
 {
   "family_id": "rhyhorn",
   "role": "defender",
-  "batch": "e",
+  "batch": "e1",
   "forms": {
     "rhyhorn": {
       "stage": 1,
       "role_source": "project",
-      "stance": "guardian",
-      "preferred_range": 95,
+      "stance": "bulwark",
+      "identity_key": "rhino_rush",
+      "preferred_range": 80,
+      "ai_profile": {
+        "aggression": 0.55,
+        "chase_seconds": 1.4
+      },
+      "vfx": "identity_rhyhorn",
+      "sfx": "identity_rhyhorn",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
     },
@@ -19,24 +26,336 @@
       "stage": 2,
       "role_source": "project",
       "stance": "guardian",
-      "preferred_range": 95,
-      "moves": ["canon_megahorn", "canon_rock_throw"],
+      "identity_key": "drill_rush",
+      "preferred_range": 85,
+      "stat_mult": {
+        "hp": 0.9,
+        "attack": 0.85
+      },
+      "ai_profile": {
+        "aggression": 0.5,
+        "chase_seconds": 1.4
+      },
+      "vfx": "identity_rhydon",
+      "sfx": "identity_rhyhorn",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e1.gd",
+        "phone_verified": false
+      },
+      "moves": [
+        "canon_megahorn",
+        "canon_rock_throw"
+      ],
       "move_tuning": {
         "canon_megahorn": {
           "power": 14,
           "cooldown": 2.25,
           "notes": "超级角击威力 21 → 14、CD 1.85 → 2.25 秒：保留冲击感，降低连续重击伤害。"
         }
-      },
-      "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
-        "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "rhino_rush": {
+      "counters": {
+        "rush": {
+          "max": 1,
+          "decay_seconds": 2.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "rush",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_rock_throw"
+            ],
+            "require": {
+              "distance_min": 90
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 140,
+              "duration": 0.4
+            },
+            {
+              "do": "counter_set",
+              "id": "rush",
+              "n": 1
+            }
+          ],
+          "decision": "rush",
+          "vfx": "identity_rhyhorn",
+          "sfx": ""
+        },
+        {
+          "id": "horn_ram",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_horn_attack"
+            ],
+            "require": {
+              "counter": {
+                "id": "rush",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "rush"
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "stun",
+              "duration": 0.35,
+              "to": "target"
+            }
+          ],
+          "decision": "horn_ram",
+          "vfx": "identity_rhyhorn",
+          "sfx": "identity_rhyhorn"
+        }
+      ]
+    },
+    "drill_rush": {
+      "counters": {
+        "rush": {
+          "max": 1,
+          "decay_seconds": 2.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "rush",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_rock_throw"
+            ],
+            "require": {
+              "distance_min": 90
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 150,
+              "duration": 0.4
+            },
+            {
+              "do": "counter_set",
+              "id": "rush",
+              "n": 1
+            }
+          ],
+          "decision": "rush",
+          "vfx": "identity_rhydon",
+          "sfx": ""
+        },
+        {
+          "id": "drill_ram",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_megahorn"
+            ],
+            "require": {
+              "counter": {
+                "id": "rush",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "rush"
+            },
+            {
+              "do": "knockback",
+              "distance": 80,
+              "duration": 0.25
+            },
+            {
+              "do": "apply_status",
+              "status": "exposed",
+              "duration": 2.5,
+              "to": "target"
+            }
+          ],
+          "decision": "drill_ram",
+          "vfx": "identity_rhydon",
+          "sfx": "identity_rhyhorn"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_rhyhorn": {
+      "type": "rock",
+      "note": "独角犀牛个性：低头直线冲锋（速度线 + 尘土拖尾），角撞把目标顶飞（星形冲击 + 碎石）",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 36,
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "caster_feet",
+          "n": 4,
+          "style": "dirt"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 6,
+          "r": 28,
+          "color": "#c9a36b",
+          "life": 0.3,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "rock"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 36,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 6,
+            "r": 28,
+            "color": "#c9a36b",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_rhydon": {
+      "type": "rock",
+      "note": "钻角犀兽个性：钻头角旋转（spiral）撞穿护甲，目标头上出现向下箭头（暴露）",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 40,
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target",
+          "n": 3,
+          "r": 22,
+          "turns": 2.0,
+          "color": "#b0a090",
+          "life": 0.35,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "rock"
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 14,
+          "life": 0.6
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 40,
+            "life": 0.3,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target",
+            "n": 3,
+            "r": 22,
+            "turns": 2.0,
+            "color": "#b0a090",
+            "life": 0.35,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_rhyhorn": {
+      "path": "res://assets/audio/identity/rhyhorn.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

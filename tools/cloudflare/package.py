@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -89,18 +90,43 @@ canvas_tag = '<canvas id="canvas">'
 if canvas_tag not in html:
     raise SystemExit("Godot canvas tag not found")
 html = html.replace(canvas_tag, f'<canvas id="canvas" width="{canvas_width}" height="{canvas_height}">', 1)
+html, viewport_count = re.subn(r'<meta\s+name=["\']viewport["\'][^>]*>\s*', '', html, flags=re.IGNORECASE)
+if viewport_count == 0:
+    raise SystemExit("Godot HTML viewport meta not found")
+html = html.replace("</head>", '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">\n</head>', 1)
 html = html.replace("<head>", '''<head>
 <base href="/">
 <style>
 /* Render portrait content sharply on high-density phones while keeping the
-   WebGL back buffer below the old adaptive desktop allocation. */
+   WebGL back buffer below the old adaptive desktop allocation. The visual
+   viewport excludes mobile browser toolbars; safe-area insets exclude the
+   notch and home indicator when viewport-fit=cover is active. */
+:root {
+  --arena-vw: 100vw;
+  --arena-vh: 100vh;
+  --arena-vx: 0px;
+  --arena-vy: 0px;
+}
+@supports (height: 100dvh) {
+  :root { --arena-vh: 100dvh; }
+}
 #canvas {
+  --arena-safe-width: calc(var(--arena-vw) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  --arena-safe-height: calc(var(--arena-vh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   position: absolute !important;
-  left: 50% !important;
-  top: 50% !important;
-  width: min(100vw, calc(100vh * 9 / 16)) !important;
-  height: min(100vh, calc(100vw * 16 / 9)) !important;
+  left: calc(var(--arena-vx) + env(safe-area-inset-left, 0px) + var(--arena-safe-width) / 2) !important;
+  top: calc(var(--arena-vy) + env(safe-area-inset-top, 0px) + var(--arena-safe-height) / 2) !important;
+  width: min(var(--arena-safe-width), calc(var(--arena-safe-height) * 9 / 16)) !important;
+  height: min(var(--arena-safe-height), calc(var(--arena-safe-width) * 16 / 9)) !important;
   transform: translate(-50%, -50%);
+}
+#status {
+  left: var(--arena-vx) !important;
+  top: var(--arena-vy) !important;
+  width: var(--arena-vw) !important;
+  height: var(--arena-vh) !important;
+  right: auto !important;
+  bottom: auto !important;
 }
 @media (min-width: 700px) and (min-aspect-ratio: 1/1) {
   body {
@@ -113,6 +139,31 @@ html = html.replace("<head>", '''<head>
   }
 }
 </style>''', 1)
+viewport_fit = r'''<script>
+(() => {
+  const viewport = window.visualViewport;
+  if (!viewport) return; // 100dvh handles browsers without VisualViewport.
+  const root = document.documentElement;
+  let pending = false;
+  function fit() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      root.style.setProperty('--arena-vw', `${Math.max(1, viewport.width)}px`);
+      root.style.setProperty('--arena-vh', `${Math.max(1, viewport.height)}px`);
+      root.style.setProperty('--arena-vx', `${viewport.offsetLeft}px`);
+      root.style.setProperty('--arena-vy', `${viewport.offsetTop}px`);
+    });
+  }
+  fit();
+  viewport.addEventListener('resize', fit, { passive: true });
+  viewport.addEventListener('scroll', fit, { passive: true });
+  window.addEventListener('resize', fit, { passive: true });
+  window.addEventListener('orientationchange', fit, { passive: true });
+})();
+</script>'''
+html = html.replace("</head>", viewport_fit + "\n</head>", 1)
 needle = '<script src="index.js"></script>'
 if needle not in html:
     raise SystemExit("Godot loader script tag not found")

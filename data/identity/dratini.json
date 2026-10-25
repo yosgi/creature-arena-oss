@@ -1,17 +1,30 @@
 {
   "family_id": "dratini",
   "role": "all_rounder",
-  "batch": "e",
+  "batch": "e4",
   "forms": {
     "dratini": {
       "stage": 1,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "shed_skin",
+      "preferred_range": 70,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.6,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.0
+      },
+      "vfx": "identity_dratini",
+      "sfx": "identity_dratini",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     },
@@ -19,11 +32,24 @@
       "stage": 2,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "aura_orbs",
+      "preferred_range": 70,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.05
+      },
+      "ai_profile": {
+        "aggression": 0.62,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.2
+      },
+      "vfx": "identity_dragonair",
+      "sfx": "identity_dratini",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     },
@@ -31,16 +57,437 @@
       "stage": 3,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "multiscale",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "attack": 0.9
+      },
+      "ai_profile": {
+        "aggression": 0.72,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 2.6
+      },
+      "vfx": "identity_dragonite",
+      "sfx": "identity_dratini",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "shed_skin": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "shed_skin",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5
+            }
+          },
+          "icd": 15.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.08
+            },
+            {
+              "do": "buff",
+              "status": "fortify",
+              "duration": 2.0
+            }
+          ],
+          "decision": "shed_skin",
+          "vfx": "identity_dratini",
+          "sfx": "identity_dratini"
+        },
+        {
+          "id": "coil_breath",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_dragon_breath"
+            ],
+            "require": {
+              "target_status": "paralysis"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "dragon",
+              "to": "target"
+            }
+          ],
+          "decision": "coil_breath",
+          "vfx": "identity_dratini",
+          "sfx": "identity_dratini"
+        }
+      ]
+    },
+    "aura_orbs": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "crystal_aura",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_agility"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 3.0,
+              "reduction": 0.3
+            }
+          ],
+          "decision": "crystal_aura",
+          "vfx": "identity_dragonair",
+          "sfx": "identity_dratini"
+        },
+        {
+          "id": "weather_wind",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_dragon_breath"
+            ],
+            "require": {
+              "self_status": "speed_up_2"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 7,
+              "type": "dragon",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.2
+            }
+          ],
+          "decision": "weather_wind",
+          "vfx": "identity_dragonair",
+          "sfx": "identity_dratini"
+        },
+        {
+          "id": "shed_skin",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5
+            }
+          },
+          "icd": 15.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.08
+            },
+            {
+              "do": "buff",
+              "status": "fortify",
+              "duration": 2.0
+            }
+          ],
+          "decision": "shed_skin",
+          "vfx": "identity_dragonair",
+          "sfx": "identity_dratini"
+        }
+      ]
+    },
+    "multiscale": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "multiscale",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_above": 0.85
+            }
+          },
+          "icd": 12.0,
+          "effects": [
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 2.5,
+              "reduction": 0.25
+            }
+          ],
+          "decision": "multiscale",
+          "vfx": "identity_dragonite",
+          "sfx": "identity_dratini"
+        },
+        {
+          "id": "dragon_rush",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "canon_agility"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "toward",
+              "distance": 160,
+              "duration": 0.35
+            },
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.0
+            }
+          ],
+          "decision": "dragon_rush",
+          "vfx": "identity_dragonite",
+          "sfx": "identity_dratini"
+        },
+        {
+          "id": "rush_claw",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_dragon_claw"
+            ],
+            "require": {
+              "self_status": "speed_up_2"
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 4,
+              "type": "dragon",
+              "to": "target"
+            }
+          ],
+          "decision": "rush_claw",
+          "vfx": "identity_dragonite",
+          "sfx": "identity_dratini"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_dratini": {
+      "type": "dragon",
+      "note": "迷你龙个性：蜕皮时一圈脱落的鳞片（ring）+ 回复；龙息缠绕麻痹目标（spiral）",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 40,
+          "r1": 14,
+          "w": 3,
+          "squash": 0.5,
+          "life": 0.6,
+          "color": "#a58beb",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target",
+          "r": 20,
+          "turns": 1.5,
+          "n": 2,
+          "color": "#a58beb",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 40,
+            "r1": 14,
+            "w": 3,
+            "squash": 0.5,
+            "life": 0.6,
+            "color": "#a58beb",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target",
+            "r": 20,
+            "turns": 1.5,
+            "n": 2,
+            "color": "#a58beb",
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_dragonair": {
+      "type": "dragon",
+      "note": "哈克龙个性：颈部宝珠的光环护罩（orbit + dome）；顺风龙息把目标吹开（streak）",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 28,
+          "shape": "orb",
+          "spin": 6.0,
+          "color": "#7fc4ff",
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 28,
+          "life": 0.5,
+          "color": "#cfe8ff"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "streak",
+          "from": "caster",
+          "at": "target",
+          "color": "#a58beb",
+          "life": 0.3,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 28,
+            "shape": "orb",
+            "spin": 6.0,
+            "color": "#7fc4ff",
+            "life": 0.6,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "streak",
+            "from": "caster",
+            "at": "target",
+            "color": "#a58beb",
+            "life": 0.3,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_dragonite": {
+      "type": "dragon",
+      "note": "快龙个性：满血时鳞片护盾（barrier）；高速冲刺（speedlines）后的龙爪交叉斩",
+      "cast": [
+        {
+          "p": "barrier",
+          "at": "caster",
+          "r": 36,
+          "life": 0.5,
+          "color": "#ffb35e",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 32,
+          "life": 0.3
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 46,
+          "w": 6,
+          "cross": true,
+          "color": "#a58beb",
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "barrier",
+            "at": "caster",
+            "r": 36,
+            "life": 0.5,
+            "color": "#ffb35e",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 46,
+            "w": 6,
+            "cross": true,
+            "color": "#a58beb",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_dratini": {
+      "path": "res://assets/audio/identity/dratini.ogg",
+      "volume_db": -9.0,
+      "pitch_jitter": 0.04,
+      "min_interval": 0.15,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

@@ -1,34 +1,421 @@
 {
   "family_id": "magikarp",
   "role": "all_rounder",
-  "batch": "e",
+  "batch": "e3",
   "forms": {
     "magikarp": {
       "stage": 1,
       "role_source": "project",
       "stance": "bruiser",
-      "preferred_range": 65,
+      "identity_key": "splash_flop",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.6,
+        "retreat_hp_ratio": 0.3,
+        "chase_seconds": 2.0
+      },
+      "vfx": "identity_magikarp",
+      "sfx": "identity_magikarp",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     },
     "gyarados": {
       "stage": 2,
       "role_source": "project",
-      "stance": "bruiser",
-      "preferred_range": 65,
+      "stance": "charger",
+      "identity_key": "wrathful_tide",
+      "preferred_range": 55,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 0.92
+      },
+      "ai_profile": {
+        "aggression": 0.8,
+        "retreat_hp_ratio": 0.22,
+        "chase_seconds": 3.0,
+        "commit_seconds": 3.4
+      },
+      "vfx": "identity_gyarados",
+      "sfx": "identity_magikarp",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
     }
   },
-  "identities": {},
-  "vfx_profiles": {},
-  "sfx_sounds": {}
+  "identities": {
+    "splash_flop": {
+      "counters": {
+        "grit": {
+          "max": 5,
+          "decay_seconds": 0.0,
+          "keep_on_evolve": true,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "flop",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "curated_splash"
+            ]
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 80,
+              "duration": 0.3
+            }
+          ],
+          "decision": "flop",
+          "vfx": "identity_magikarp",
+          "sfx": "identity_magikarp"
+        },
+        {
+          "id": "grit",
+          "trigger": {
+            "on": "damaged"
+          },
+          "icd": 1.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "grit",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_magikarp",
+          "sfx": ""
+        },
+        {
+          "id": "flail",
+          "trigger": {
+            "on": "hit",
+            "moves": "basic",
+            "require": {
+              "self_hp_below": 0.35
+            }
+          },
+          "icd": 1.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "normal",
+              "to": "target"
+            }
+          ],
+          "decision": "flail",
+          "vfx": "identity_magikarp",
+          "sfx": "identity_magikarp"
+        }
+      ]
+    },
+    "wrathful_tide": {
+      "counters": {
+        "grit": {
+          "max": 5,
+          "decay_seconds": 0.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        },
+        "lash": {
+          "max": 1,
+          "decay_seconds": 3.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "wrath_awaken",
+          "trigger": {
+            "on": "evolve",
+            "require": {
+              "counter": {
+                "id": "grit",
+                "min": 3
+              }
+            }
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "grit"
+            },
+            {
+              "do": "buff",
+              "status": "attack_up_1",
+              "duration": 8.0
+            },
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 5.0,
+              "to": "area_enemy",
+              "radius": 220
+            }
+          ],
+          "decision": "wrath_awaken",
+          "vfx": "identity_gyarados",
+          "sfx": "identity_magikarp"
+        },
+        {
+          "id": "intimidate",
+          "trigger": {
+            "on": "enter"
+          },
+          "icd": 0.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "status": "attack_down_1",
+              "duration": 5.0,
+              "to": "area_enemy",
+              "radius": 200
+            }
+          ],
+          "decision": "intimidate",
+          "vfx": "identity_gyarados",
+          "sfx": "identity_magikarp"
+        },
+        {
+          "id": "breath_mark",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_dragon_breath"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "lash",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_gyarados",
+          "sfx": ""
+        },
+        {
+          "id": "tail_lash",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_aqua_tail"
+            ],
+            "require": {
+              "counter": {
+                "id": "lash",
+                "min": 1
+              }
+            }
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "lash"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 9,
+              "type": "water",
+              "to": "target"
+            },
+            {
+              "do": "knockback",
+              "distance": 70,
+              "duration": 0.25
+            }
+          ],
+          "decision": "tail_lash",
+          "vfx": "identity_gyarados",
+          "sfx": "identity_magikarp"
+        },
+        {
+          "id": "berserk",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.5
+            }
+          },
+          "icd": 12.0,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "haste",
+              "duration": 2.0
+            },
+            {
+              "do": "buff",
+              "status": "attack_up_1",
+              "duration": 4.0
+            }
+          ],
+          "decision": "berserk",
+          "vfx": "identity_gyarados",
+          "sfx": "identity_magikarp"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "identity_magikarp": {
+      "type": "water",
+      "note": "鲤鱼王个性：原地乱跳的水花（bubbles）与侧向速度线；残血拍打时一圈小水花",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 20,
+          "life": 0.25,
+          "color": "#ffb26b",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 5,
+          "style": "drops",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 40,
+          "w": 3,
+          "squash": 0.45,
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 20,
+            "life": 0.25,
+            "color": "#ffb26b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 5,
+            "style": "drops",
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_gyarados": {
+      "type": "water",
+      "note": "暴鲤龙个性：咆哮的威吓环（大红圈）；怒尾是一道水流尾痕 + 浪花碎片；狂暴时身上蓝红火花",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 20,
+          "r1": 120,
+          "w": 5,
+          "squash": 0.45,
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "caster",
+          "n": 8,
+          "reach": 30,
+          "color": "#4fa3ff"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1.0
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 1,
+          "len": 60,
+          "w": 9,
+          "life": 0.35,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "drops"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 20,
+            "r1": 120,
+            "w": 5,
+            "squash": 0.45,
+            "life": 0.7,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 1,
+            "len": 60,
+            "w": 9,
+            "life": 0.35,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {
+    "identity_magikarp": {
+      "path": "res://assets/audio/identity/magikarp.ogg",
+      "volume_db": -8.0,
+      "pitch_jitter": 0.05,
+      "min_interval": 0.14,
+      "max_concurrent": 2,
+      "priority": 1
+    }
+  }
 }

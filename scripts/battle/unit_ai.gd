@@ -456,7 +456,8 @@ func _try_attack(sim, u, t: Dictionary) -> bool:
 	if proj_ready and d <= float(sim.config.move(proj_id).get("range", 0.0)):
 		# 近战与肉盾先追到接触距离；追不上时每隔几秒允许一次远程补刀。
 		if melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
-			if (u.move_style == "melee" or u.move_style == "tank") and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
+			var poking_speedster: bool = u.role == "speedster" and roles.mode_of(u) in ["wait_window", "disengage"]
+			if (u.move_style == "melee" or u.move_style == "tank") and not poking_speedster and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
 				return false
 			if u.move_style == "ranged" and bool(_mem(u)["pressing"]):
 				return false

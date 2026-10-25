@@ -67,6 +67,8 @@ func _run() -> void:
 	await _test_auto_signature()
 	await _test_aim_preview_shapes()
 	await _test_remote_interpolation()
+	await _test_remote_turn_stability()
+	await _test_effect_prewarm()
 	await _test_locale_switch()
 	await _test_2v2_flip_and_colors()
 	await _test_2v2_label_avoidance()
@@ -327,7 +329,7 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 				saw["evolved_view"] = true
 			if not v.statuses.is_empty() and v.visible:
 				saw["status_icons"] = true
-			if u.is_on_field() and u.facing.length() > 0.1 and v.dir != SpriteLibrary.dir_index(-u.facing if viewer == "opponent" else u.facing):
+			if u.is_on_field() and u.facing.length() > 0.1 and not remote and v.dir != SpriteLibrary.dir_index(-u.facing if viewer == "opponent" else u.facing):
 				flip_dir_ok = false
 			# 伙伴与主战显示位置跟随 sim（远程模式下允许插值滞后）
 			if u.is_on_field() and v.visible and not remote:
@@ -720,6 +722,47 @@ func _test_remote_interpolation() -> void:
 	view.handle_event({"type": "signature_resolved", "telegraph_id": tg_id, "unit_id": caster.id, "side": "player", "move_id": str((saved[0] as Dictionary)["move_id"]), "hit_ids": []})
 	_check(view.get_pixel_effect_layer().effect_count() == before + 2 and view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.ELEMENTAL), "remote: late resolve plays area and elemental effects")
 	_check(view.get_shake_strength() > 0.0 and view.get_flash_alpha() > 0.0, "remote: late resolve shakes and flashes")
+	await process_frame
+	view.free()
+
+
+func _test_remote_turn_stability() -> void:
+	var sim = UiMock.new()
+	var view := _make_view(sim)
+	view.set_remote_mode(true)
+	var u = sim.get_active_unit("player")
+	var v = view.get_unit_view(u.id)
+	v.dir = 2
+	u.facing = Vector2.RIGHT.rotated(-deg_to_rad(25.0))
+	_tick_view(view, 1.0 / 60.0)
+	_check(v.dir == 2, "remote facing stays stable near an eight-way boundary")
+	u.facing = Vector2.RIGHT.rotated(-deg_to_rad(45.0))
+	_tick_view(view, 1.0 / 60.0)
+	_check(v.dir == 3, "remote facing follows a clear turn")
+	u.facing = Vector2.RIGHT
+	_tick_view(view, 1.0 / 60.0)
+	_check(v.dir == 3, "remote facing holds briefly after turning")
+	_tick_view(view, 0.1)
+	_check(v.dir == 2, "remote facing catches up after hold")
+	u.state = "attacking"
+	u.facing = Vector2.UP
+	_tick_view(view, 1.0 / 60.0)
+	_check(v.dir == 4, "attacks turn immediately")
+	await process_frame
+	view.free()
+
+
+func _test_effect_prewarm() -> void:
+	var sim = UiMock.new()
+	var view := _make_view(sim)
+	var slash := "res://assets/effects/particles/slash_02.png"
+	_check(view._effect_prewarm_queue.has(slash), "current roster particle queued before battle")
+	for i in 80:
+		_tick_view(view, 1.0 / 60.0)
+	_check(view._effect_prewarm_queue.is_empty(), "current roster effects prepared within the opening frames")
+	_check(view.get_effect_layer()._tex_cache.has(slash), "first hit particle is cached")
+	var tex := load(slash) as Texture2D
+	_check(tex != null and tex.get_width() == 128, "particle imported at gameplay size")
 	await process_frame
 	view.free()
 

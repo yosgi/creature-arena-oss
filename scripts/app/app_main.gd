@@ -98,6 +98,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if bridge == null:
 		bridge = WebBridge.new()
+	_diag("app-start", "web" if bridge.is_web() else "desktop")
 	if settings == null:
 		settings = SettingsStore.new(bridge)
 		settings.load_settings()
@@ -655,6 +656,7 @@ func _show_battle() -> void:
 	var battle: Control = BattleScreen.new()
 	battle.name = "BattleScreen"
 	battle.sfx = sfx
+	battle.diagnostic_sink = Callable(self, "_diag")
 	battle.match_started.connect(_on_music_match_started)
 	battle.match_result.connect(_on_music_match_result)
 	battle.settings_requested.connect(open_settings.bind(true))
@@ -667,6 +669,7 @@ func _show_battle() -> void:
 
 
 func _on_music_match_started() -> void:
+	_diag("battle-start", "online" if session != null and session.is_remote() else "solo")
 	if music == null:
 		return
 	var hard: bool = (session != null and session.is_remote()) or str(settings.preferred_difficulty) == "hard"
@@ -674,6 +677,8 @@ func _on_music_match_started() -> void:
 
 
 func _on_music_match_result(result: String, fresh: bool) -> void:
+	if fresh:
+		_diag("battle-result", result)
 	if music == null:
 		return
 	if not fresh or result == "draw":
@@ -683,6 +688,7 @@ func _on_music_match_result(result: String, fresh: bool) -> void:
 
 
 func _on_remote_phase(phase: String) -> void:
+	_diag("room-phase", phase)
 	match phase:
 		"battle":
 			_show_battle()
@@ -693,6 +699,7 @@ func _on_remote_phase(phase: String) -> void:
 
 # 旧屏幕可能正处于自身的输入回调中（如 HUD 的 LEAVE），只隐藏、停止处理并延迟释放
 func _set_screen(next: Control) -> void:
+	_diag("screen", next.name)
 	if screen != null:
 		screen.visible = false
 		screen.process_mode = Node.PROCESS_MODE_DISABLED
@@ -715,13 +722,18 @@ func open_settings(in_battle: bool = false) -> void:
 	var panel: Control = SettingsPanel.new()
 	panel.name = "SettingsPanel"
 	var solo_battle: bool = in_battle and session != null and not session.is_remote()
-	panel.setup(settings, sfx, in_battle, solo_battle, music)
+	panel.setup(settings, sfx, in_battle, solo_battle, music, bridge)
 	panel.quit_solo_requested.connect(func() -> void:
 		if session != null and not session.is_remote():
 			session.leave())
 	panel.closed.connect(func() -> void: settings_panel = null)
 	settings_panel = panel
 	add_child(panel)
+
+
+func _diag(kind: String, detail: String = "") -> void:
+	if bridge != null and bridge.has_method("log_diagnostic"):
+		bridge.call("log_diagnostic", kind, detail)
 
 
 func _on_ui_sound(ui_id: String) -> void:
