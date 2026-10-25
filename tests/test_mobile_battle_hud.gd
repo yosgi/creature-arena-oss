@@ -28,10 +28,18 @@ func _run() -> void:
 	var hud = BattleHud.new()
 	hud.size = Vector2(720, 1280)
 	hud.setup(solo, "player")
+	hud.set_tutorial_steps(0, true)
+	_check(str(hud.call("_tutorial_card").get("kind", "")) == "shield", "solo tutorial points to a playable shield")
+	var tutorial_bits: Array[int] = []
+	hud.tutorial_step_completed.connect(func(bit: int) -> void: tutorial_bits.append(bit))
 	var requests: Array = []
 	hud.card_play_requested.connect(func(id: String, target: Dictionary) -> void: requests.append([id, target]))
 	_tap(hud, hud.get_card_rect(str(shield["card_id"])).get_center())
 	_check(requests == [[str(shield["card_id"]), {"unit_id": str(solo.active["player"])}]], "solo shield tap plays on active")
+	hud.handle_event({"type": "card_played", "side": "player", "kind": "shield", "card_id": shield["card_id"]})
+	_check(tutorial_bits == [1] and hud.get_result_report_text().contains("Cards 1"), "successful card updates first-use tip and report")
+	hud.handle_event({"type": "battle_ended", "winner": "opponent", "reason": "knockout", "time": 80.0})
+	_check(hud.get_result_advice_text().contains("cards sooner"), "defeat report offers a contextual suggestion")
 	_check(is_equal_approx(hud.get_field_rect().position.y, 62.0), "solo compact header")
 
 	var duo = MockSim.new(1, 0.0, {}, MockSim.default_match_2v2())
@@ -46,6 +54,11 @@ func _run() -> void:
 	_check(is_equal_approx(duo_hud.get_field_rect().position.y, 31.0), "2v2 header fits one row on phone")
 	_tap(duo_hud, duo_hud.call("_info_toggle_rect").get_center())
 	_check(bool(duo_hud.get("_info_open")), "left drawer opens")
+	var pings: Array[String] = []
+	duo_hud.team_ping_requested.connect(func(kind: String) -> void: pings.append(kind))
+	_tap(duo_hud, (duo_hud.call("_team_ping_rects")["focus"] as Rect2).get_center())
+	_tap(duo_hud, (duo_hud.call("_team_ping_rects")["focus"] as Rect2).get_center())
+	_check(pings == ["focus"], "team ping button has local cooldown")
 	var mate_rect: Rect2 = duo_hud.get_status_card_rect("mate")
 	_check(mate_rect.end.x <= 360.0 and mate_rect.end.y < duo_hud.get_field_rect().end.y, "drawer cards fit field")
 	_tap(duo_hud, duo_hud.get_card_rect(str(duo_shield["card_id"])).get_center())

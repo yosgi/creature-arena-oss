@@ -658,8 +658,12 @@ func _show_battle() -> void:
 	battle.name = "BattleScreen"
 	battle.sfx = sfx
 	battle.diagnostic_sink = Callable(self, "_diag")
+	battle.tutorial_steps = int(settings.tutorial_steps) if "tutorial_steps" in settings else 7
+	if settings.has_method("mark_tutorial_step"):
+		battle.tutorial_step_sink = Callable(settings, "mark_tutorial_step")
 	battle.match_started.connect(_on_music_match_started)
 	battle.match_result.connect(_on_music_match_result)
+	battle.next_opponent_requested.connect(_show_room)
 	battle.settings_requested.connect(open_settings.bind(true))
 	_set_screen(battle)
 	# The app-wide preview library must not retain every animation seen across matches.

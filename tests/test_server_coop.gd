@@ -408,7 +408,7 @@ func _unit_catalog() -> void:
 	_check(c2.pick_encounter("normal", 7).is_empty(), "catalog: empty AI roster -> no encounter")
 	var ter: Dictionary = fixture.duplicate(true)
 	for t in ter["templates"]:
-		(t as Dictionary)["terrain"] = "lava"
+		(t as Dictionary)["terrain"] = "unknown_test_terrain"
 	c2.data = ter
 	_check(c2.pick_encounter("easy", 7).is_empty(), "catalog: unknown terrain -> no encounter")
 	var cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
@@ -648,11 +648,21 @@ func _test_coop_win_rematch_leave(x) -> void:
 	(r["seats"]["s1"] as Dictionary)["w"] = s1
 	await _wait(func() -> bool: return s1.has("coop_result"), 2.0)
 	_check(str(_last_coop_result(s1).get("claim_token", "")) == t1 and str(s1.last_room().get("encounter", {}).get("template_id", "")) == tid1, "reconnect in finished -> own coop_result re-sent, encounter still shown")
-	# 重赛：两人同意 → 重新生成对手（不与上一场同模板）、新 battle_id、新 claim_token、match_seq 2
+	# 下一场：候选固定且重连后保持；房主选择，队友确认，不重新建房。
 	stub_time_limit = 600.0
-	_intent(s0, {"t": "rematch"})
+	var choices: Array = s0.last_room().get("next_opponents", [])
+	_check(choices.size() >= 1 and str((choices[0] as Dictionary).get("template_id", "")) != tid1,
+		"finished coop room offers a different next opponent")
+	var choice_id := str((choices[0] as Dictionary).get("template_id", "")) if not choices.is_empty() else ""
+	var guest_select := _intent(s1, {"t": "select_opponent", "template_id": choice_id})
+	await _wait(func() -> bool: return s1.has_ack(guest_select), 2.0)
+	_check(str(s1.take_ack(guest_select).get("reason", "")) == "not_host", "only host selects next opponent")
+	var choose := _intent(s0, {"t": "select_opponent", "template_id": choice_id})
+	await _wait(func() -> bool: return s0.has_ack(choose) and str(s1.last_room().get("selected_next_opponent", "")) == choice_id, 2.0)
+	_check(bool(s0.take_ack(choose).get("ok", false)) and bool(s1.last_room().get("rematch", {}).get("s0", false)),
+		"host choice is shared and counts as host vote")
 	await _sleep(0.2)
-	_check(_state_of(s0) == "finished", "one rematch vote -> still finished")
+	_check(_state_of(s0) == "finished", "host choice waits for guest confirmation")
 	_intent(s1, {"t": "rematch"})
 	var again := await _wait(func() -> bool: return s0.has("start") and s1.has("start"), 3.0)
 	var rs0: Dictionary = s0.take("start")
@@ -667,7 +677,14 @@ func _test_coop_win_rematch_leave(x) -> void:
 	var room2: Dictionary = s0.last_room()
 	var why2 := _encounter_matches(room2, sim2, rs0)
 	var tid2 := str(room2.get("encounter", {}).get("template_id", ""))
-	_check(why2 == "" and tid2 != tid1 and _coop_pool("hard").has(tid2), "rematch regenerates the opponent, never the previous template (%s -> %s %s)" % [tid1, tid2, why2])
+	_check(why2 == "" and tid2 == choice_id and _coop_pool("hard").has(tid2), "next match uses selected opponent (%s -> %s %s)" % [tid1, tid2, why2])
+	var ping_seq := _intent(s0, {"t": "team_ping", "kind": "focus"})
+	await _wait(func() -> bool: return s0.has_ack(ping_seq) and s1.has("team_ping"), 2.0)
+	_check(bool(s0.take_ack(ping_seq).get("ok", false)) and str(s1.take("team_ping").get("kind", "")) == "focus",
+		"co-op focus signal reaches teammate")
+	var spam_seq := _intent(s0, {"t": "team_ping", "kind": "focus"})
+	await _wait(func() -> bool: return s0.has_ack(spam_seq), 2.0)
+	_check(str(s0.take_ack(spam_seq).get("reason", "")) == "cooldown", "team signals are rate limited")
 	# 对战中断线重连：start 补发同一个 claim_token 与本场 encounter
 	await _drop(s1)
 	await _wait(func() -> bool: return s0.has("paused"), 2.0)

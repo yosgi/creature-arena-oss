@@ -1023,9 +1023,12 @@ func _queue_match_effects() -> void:
 		for uid in active.values():
 			if not ordered_ids.has(uid):
 				ordered_ids.append(uid)
-	for uid in units:
-		if not ordered_ids.has(uid):
-			ordered_ids.append(uid)
+	# Mobile browsers can evict the entire tab under texture pressure. Prepare the
+	# on-field moves first; reserve moves load when those Pokémon actually appear.
+	if not OS.has_feature("web") or ordered_ids.is_empty():
+		for uid in units:
+			if not ordered_ids.has(uid):
+				ordered_ids.append(uid)
 	for uid in ordered_ids:
 		var u = units.get(uid)
 		if u == null:
@@ -2716,6 +2719,8 @@ func partner_spawn_world(side: String) -> Vector2:
 func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 	var m: Dictionary = _move(str(v.windup_move_id))
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
+	var kind := str(m.get("kind", ""))
+	var major := float(m.get("power", 0.0)) >= 18.0 or kind in ["heal", "status", "field", "guard", "protect"]
 	var tv = _views.get(v.windup_target_id)
 	var origin: Vector2 = v.position
 	var target: Vector2 = tv.position if tv != null else origin + SpriteLibrary.dir_vector(v.dir) * 80.0
@@ -2726,6 +2731,12 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 	if dirv.length_squared() < 1.0:
 		dirv = SpriteLibrary.dir_vector(v.dir)
 	dirv = dirv.normalized()
+	if major:
+		# 在现有前摇图形上加明确的危险 / 支援圈；不额外生成粒子。
+		var cue: Color = Color("ef6b5b") if _rel(v.side) == "enemy" else (HEAL_COLOR if kind in ["heal", "guard", "protect"] else ALLY_TELEGRAPH)
+		var radius := (25.0 - 8.0 * progress) * _body_vfx_scale(tv)
+		ci.draw_circle(target, radius, Color(cue, 0.09 + 0.12 * progress))
+		ci.draw_arc(target, radius, 0.0, TAU * progress, 24, Color(cue, 0.7), 3.0, true)
 	var rng: float = float(m.get("range", 44.0))
 	if str(m.get("kind", "melee")) == "melee":
 		# 近战：扇形范围，内圈随前摇填满

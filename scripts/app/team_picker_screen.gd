@@ -31,6 +31,7 @@ var content = null
 var icons = null
 var title_label: Label
 var hint_label: Label
+var team_advice_label: Label
 var status_label: Label
 var slot_buttons: Array[Button] = []
 var entry_buttons: Dictionary = {}       # family id -> Button
@@ -125,6 +126,9 @@ func _ready() -> void:
 		slots_row.add_child(slot)
 		slot_buttons.append(slot)
 		slot_badges.append(_attach_badge(slot, "", true))
+	team_advice_label = UiStyle.make_label("", 22, UiStyle.MUTED)
+	team_advice_label.name = "TeamAdvice"
+	col.add_child(team_advice_label)
 	scroll = ScrollContainer.new()
 	scroll.name = "PickScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -455,6 +459,18 @@ func refresh_texts() -> void:
 		return
 	title_label.text = Loc.t(title_key)
 	hint_label.text = Loc.t("progress.team.hint" if progress != null else "progress.team.hint_preview")
+	var selected_role := str(content.family_role(selected[slot_index]))
+	var role_key := "role.%s.desc" % selected_role
+	var role_text := Loc.t(role_key) if Loc.has_key(role_key) else ""
+	var roles: Array[String] = []
+	for family_id in selected:
+		roles.append(str(content.family_role(family_id)))
+	var gap_key := "progress.team.gap.balanced"
+	if not roles.has("defender"):
+		gap_key = "progress.team.gap.defender"
+	elif not roles.has("supporter"):
+		gap_key = "progress.team.gap.supporter"
+	team_advice_label.text = Loc.t("progress.team.advice", {"name": _name(selected[slot_index]), "role": role_text, "gap": Loc.t(gap_key)})
 	for i in 3:
 		var slot := slot_buttons[i]
 		slot.text = Loc.t("progress.team.slot", {"number": i + 1, "name": _name(selected[i])})
