@@ -32,8 +32,8 @@
         "canon_scratch": {
           "power": 11,
           "windup": 0.26,
-          "cooldown": 0.8,
-          "notes": "抓改为连段轻击：威力 14 → 11、前摇 0.34 → 0.26 秒、CD 1.06 → 0.8 秒，配合出手节拍 ×0.65；伤害靠第三下的“聚宝功”兑现，连段被打断就拿不到。"
+          "cooldown": 0.95,
+          "notes": "喵喵连段略慢，命中三次后仍可兑现聚宝功。"
         }
       },
       "vfx": "identity_meowth",
@@ -72,10 +72,10 @@
       "partner_skill": "canon_u_turn",
       "move_tuning": {
         "canon_slash": {
-          "power": 14,
+          "power": 13,
           "windup": 0.28,
-          "cooldown": 0.9,
-          "notes": "劈开改为连段轻击：威力 17 → 14、前摇 0.34 → 0.28 秒、CD 1.32 → 0.9 秒；第三下绕背佯攻（feint_strike）兑现爆发。"
+          "cooldown": 1.15,
+          "notes": "猫老大劈开节奏放慢，第三下绕背仍有明显爆发。"
         }
       },
       "vfx": "identity_persian",
@@ -120,7 +120,7 @@
               "moves": [
                 "canon_scratch"
               ],
-              "reduce": 0.3
+              "reduce": 0.15
             }
           ],
           "decision": "combo",
@@ -218,7 +218,7 @@
               "moves": [
                 "canon_slash"
               ],
-              "reduce": 0.3
+              "reduce": 0.15
             }
           ],
           "decision": "combo",
@@ -244,7 +244,7 @@
             {
               "do": "counter_consume",
               "id": "combo",
-              "per_stack_power": 7
+              "per_stack_power": 5
             },
             {
               "do": "blink",

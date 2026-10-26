@@ -62,7 +62,7 @@
             {
               "do": "buff",
               "status": "haste",
-              "duration": 2.5
+              "duration": 2.0
             }
           ],
           "decision": "sky_dive",
@@ -91,7 +91,7 @@
             },
             {
               "do": "bonus_damage",
-              "power": 9,
+              "power": 6,
               "type": "rock",
               "to": "target"
             },

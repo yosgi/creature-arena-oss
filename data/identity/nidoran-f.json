@@ -29,8 +29,10 @@
       "partner_skill": "canon_helping_hand",
       "move_tuning": {
         "canon_poison_sting": {
+          "power": 14,
+          "range": 65,
           "duration": 4.0,
-          "notes": "毒针中毒 3 → 4 秒：与“毒刺”反击（poison_point）错开，贴身换血时目标更常带毒，护身推开（barb_shove）才有条件触发。"
+          "notes": "雌性尼多朗毒针更容易命中，保留中毒换血特色。"
         }
       },
       "vfx": "identity_nidoran_f",
@@ -68,6 +70,12 @@
       "signature": "canon_sludge_bomb",
       "partner_skill": "canon_helping_hand",
       "move_tuning": {
+        "canon_poison_jab": {
+          "power": 20,
+          "cooldown": 1.2,
+          "range": 65,
+          "notes": "尼多娜毒击可从稍远处接近，弥补护卫站位造成的攻击空窗。"
+        },
         "canon_tail_whip": {
           "cooldown": 7.0,
           "notes": "摇尾巴 CD 9 → 7 秒：尼多娜的输出靠降防后的毒突，护卫期间更常给威胁目标挂降防。"
@@ -104,8 +112,10 @@
       "partner_skill": "canon_helping_hand",
       "move_tuning": {
         "canon_superpower": {
-          "cooldown": 1.8,
-          "notes": "蛮力 CD 2.06 → 1.8 秒：尼多后的伤害窗口在击退之后，缩短 CD 让推开后追上的那一下更稳定；威力不变。"
+          "power": 24,
+          "cooldown": 1.65,
+          "range": 70,
+          "notes": "尼多后蛮力追上被击退的目标时有更明确的重击回报。"
         }
       },
       "vfx": "identity_nidoqueen",

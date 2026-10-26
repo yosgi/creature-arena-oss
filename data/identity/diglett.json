@@ -56,6 +56,13 @@
         "canon_night_slash",
         "canon_mud_slap"
       ],
+      "move_tuning": {
+        "canon_night_slash": {
+          "power": 18,
+          "cooldown": 1.3,
+          "notes": "三地鼠的暗袭略强，弥补地面招式遇到飞行系时的空档。"
+        }
+      },
       "signature": "canon_earthquake",
       "partner_skill": "canon_sand_tomb",
       "vfx": "identity_dugtrio",

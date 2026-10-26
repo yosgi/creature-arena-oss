@@ -65,8 +65,8 @@
         "canon_fire_spin": {
           "power": 7,
           "range": 225,
-          "cooldown": 2.2,
-          "notes": "火焰旋涡威力 10 → 7、射程 210 → 225、CD 1.84 → 2.2 秒：保留远程铺场，但降低直伤。"
+          "cooldown": 2.5,
+          "notes": "九尾火焰旋涡铺场间隔略长，灼烧和火圈仍是核心。"
         }
       },
       "vfx": "identity_ninetales",
@@ -154,7 +154,7 @@
               "id": "fire_ring",
               "at": "target",
               "radius": 55,
-              "duration": 3.5,
+              "duration": 3.0,
               "interval": 0.5,
               "affects": "enemy",
               "power": 1,

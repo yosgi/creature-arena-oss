@@ -75,8 +75,8 @@
       "move_tuning": {
         "canon_water_pulse": {
           "power": 8,
-          "cooldown": 2.15,
-          "notes": "水之波动威力 13 → 8、CD 2.0 → 2.15 秒：保留精神波自保，降低持续远程输出。"
+          "cooldown": 2.5,
+          "notes": "哥达鸭水之波动间隔加长，让头痛精神波承担反击而非持续压制。"
         }
       },
       "vfx": "identity_golduck",
@@ -202,7 +202,7 @@
               }
             }
           },
-          "icd": 2.0,
+          "icd": 3.0,
           "effects": [
             {
               "do": "counter_consume",
@@ -210,7 +210,7 @@
             },
             {
               "do": "bonus_damage",
-              "power": 12,
+              "power": 10,
               "type": "psychic",
               "to": "area",
               "at": "self",
@@ -219,14 +219,14 @@
             {
               "do": "apply_status",
               "status": "attack_down_1",
-              "duration": 5.0,
+              "duration": 4.0,
               "to": "area_enemy",
               "radius": 175
             },
             {
               "do": "heal",
               "to": "self",
-              "pct": 0.06
+              "pct": 0.04
             },
             {
               "do": "temp_stance",

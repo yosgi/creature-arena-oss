@@ -42,6 +42,22 @@
         "chase_seconds": 3.0,
         "commit_seconds": 3.4
       },
+      "moves": [
+        "canon_aqua_tail",
+        "canon_dragon_breath"
+      ],
+      "move_tuning": {
+        "canon_aqua_tail": {
+          "power": 16,
+          "cooldown": 1.8,
+          "notes": "暴鲤龙水流尾保留重击感，连续压制略放缓。"
+        },
+        "canon_dragon_breath": {
+          "power": 11,
+          "cooldown": 2.2,
+          "notes": "龙息提供远程先手，主输出仍需贴身。"
+        }
+      },
       "vfx": "identity_gyarados",
       "sfx": "identity_magikarp",
       "audit": {
@@ -234,7 +250,7 @@
             },
             {
               "do": "bonus_damage",
-              "power": 9,
+              "power": 7,
               "type": "water",
               "to": "target"
             },

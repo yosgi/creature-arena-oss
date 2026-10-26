@@ -20,8 +20,10 @@
       },
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 10,
-          "notes": "毒针负责铺垫剧毒层：威力 12 → 10，伤害主要来自中毒 / 剧毒的持续伤害（不刷抽牌以外的收益）。"
+          "power": 13,
+          "cooldown": 0.85,
+          "range": 60,
+          "notes": "独角虫毒针更容易够到目标，保留剧毒叠层作为主要特色。"
         }
       },
       "vfx": "identity_weedle",
@@ -53,8 +55,10 @@
       },
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 11,
-          "notes": "铁壳蛹几乎不动：毒针威力 12 → 11（攻击倍率 ×1.1 补回），保命靠倒刺外壳与硬化，不靠输出。"
+          "power": 18,
+          "cooldown": 0.85,
+          "range": 60,
+          "notes": "铁壳蛹靠更可靠的毒针与剧毒撑过蛹期。"
         }
       },
       "vfx": "identity_kakuna",
@@ -84,9 +88,10 @@
       },
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 14,
-          "cooldown": 1.2,
-          "notes": "毒击更快叠剧毒：威力 17 → 14、CD 1.38 → 1.2 秒；爆发留给对剧毒目标的突刺。"
+          "power": 21,
+          "cooldown": 1.1,
+          "range": 58,
+          "notes": "大针蜂近身毒击命中后的伤害更明确，仍需连续贴身触发剧毒突刺。"
         }
       },
       "vfx": "identity_beedrill",

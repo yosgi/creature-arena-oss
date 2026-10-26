@@ -32,11 +32,11 @@
       "partner_skill": "canon_electroweb",
       "move_tuning": {
         "canon_thunder_shock": {
-          "power": 8,
+          "power": 10,
           "cooldown": 1.1,
           "windup": 0.28,
           "projectile_speed": 400,
-          "notes": "高频低伤：CD 1.71 → 1.1 秒、前摇 0.42 → 0.28 秒、威力 10 → 8；配合出手节拍 ×0.78，每分钟伤害与旧电击相近，但单发更轻，命中后触发侧移与停顿（反制窗口）。"
+          "notes": "皮卡丘电击保持快速出手，单发伤害略升以弥补高机动走位的空档。"
         }
       },
       "vfx": "identity_pikachu",
@@ -76,10 +76,10 @@
       "partner_skill": "canon_wild_charge",
       "move_tuning": {
         "canon_thunderbolt": {
-          "power": 11,
+          "power": 13,
           "cooldown": 1.8,
           "windup": 0.34,
-          "notes": "雷丘仍是低单发高频：威力 14 → 11、CD 2.42 → 1.8 秒、前摇 0.42 → 0.34 秒；伤害增量来自连锁电弧与静电场的覆盖面，而不是单发。"
+          "notes": "雷丘十万伏特单发略强，连锁电弧和静电场仍是范围特色。"
         }
       },
       "vfx": "identity_raichu",

@@ -29,8 +29,8 @@
       ],
       "move_tuning": {
         "canon_hypnosis": {
-          "cooldown": 9.0,
-          "notes": "鬼斯的切入由催眠是否命中决定：CD 12 → 9 秒，失败后撤开、等对手睡眠免疫结束再试；睡眠时长不变（1.8 秒，受控制免疫约束）。"
+          "cooldown": 11.0,
+          "notes": "鬼斯催眠成功仍能切入，但失败后有更明确的反击空档。"
         }
       },
       "vfx": "identity_gastly",
@@ -67,12 +67,13 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 13,
-          "notes": "毒击威力 17 → 13：降低鬼斯通催眠切入后的普通伤害。"
+          "power": 10,
+          "cooldown": 1.7,
+          "notes": "鬼斯通毒击轻一些，催眠切入才有主要爆发。"
         },
         "canon_hypnosis": {
-          "cooldown": 9.0,
-          "notes": "鬼斯通同样以催眠开启切入：CD 12 → 9 秒；命中则瞬移到背后贴身爆发，失败则后撤重试。"
+          "cooldown": 11.0,
+          "notes": "鬼斯通催眠间隔加长，保留命中后绕背。"
         }
       },
       "vfx": "identity_haunter",
@@ -109,12 +110,13 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 13,
-          "notes": "毒击威力 17 → 13：保留催眠突袭爆发，减少连续普攻压制。"
+          "power": 10,
+          "cooldown": 1.7,
+          "notes": "耿鬼毒击单发略降，催眠突袭仍是爆发窗口。"
         },
         "canon_hypnosis": {
-          "cooldown": 8.0,
-          "notes": "耿鬼的切入更频繁：CD 12 → 8 秒；中毒也能开启切入（venom_dive），催眠仍是最强的爆发开关。"
+          "cooldown": 10.0,
+          "notes": "耿鬼催眠保持主动进场能力，同时留给对手脱离窗口。"
         }
       },
       "vfx": "identity_gengar",
@@ -244,7 +246,7 @@
             {
               "do": "buff",
               "status": "haste",
-              "duration": 3.0
+              "duration": 2.5
             }
           ],
           "decision": "shadow_dive",
@@ -265,14 +267,14 @@
           "effects": [
             {
               "do": "bonus_damage",
-              "power": 12,
+              "power": 10,
               "type": "ghost",
               "to": "target"
             },
             {
               "do": "apply_status",
               "status": "exposed",
-              "duration": 2.5,
+              "duration": 2.0,
               "to": "target"
             }
           ],
@@ -324,7 +326,7 @@
             {
               "do": "buff",
               "status": "haste",
-              "duration": 3.5
+              "duration": 3.0
             }
           ],
           "decision": "shadow_dive",
@@ -374,14 +376,14 @@
           "effects": [
             {
               "do": "bonus_damage",
-              "power": 12,
+              "power": 10,
               "type": "ghost",
               "to": "target"
             },
             {
               "do": "apply_status",
               "status": "exposed",
-              "duration": 3.0,
+              "duration": 2.0,
               "to": "target"
             }
           ],

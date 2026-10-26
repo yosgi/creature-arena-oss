@@ -35,6 +35,22 @@
         "strafe_bias": 0.6,
         "flank_bias": 0.4
       },
+      "moves": [
+        "canon_psyshock",
+        "canon_recover"
+      ],
+      "move_tuning": {
+        "canon_psyshock": {
+          "power": 12,
+          "cooldown": 2.6,
+          "notes": "宝石海星精神冲击仍是主输出，降低持续远程压制。"
+        },
+        "canon_recover": {
+          "heal_pct": 0.10,
+          "cooldown": 16.0,
+          "notes": "自我再生的频率和单次治疗下降，给对手可见的击败窗口。"
+        }
+      },
       "vfx": "identity_starmie",
       "sfx": "identity_staryu",
       "audit": {
@@ -168,7 +184,7 @@
             },
             {
               "do": "bonus_damage",
-              "power": 13,
+              "power": 11,
               "type": "psychic",
               "to": "target"
             },

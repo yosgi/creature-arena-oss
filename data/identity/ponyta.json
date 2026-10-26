@@ -22,6 +22,14 @@
         "canon_flame_wheel",
         "canon_agility"
       ],
+      "move_tuning": {
+        "canon_flame_wheel": {
+          "power": 18,
+          "cooldown": 1.1,
+          "range": 60,
+          "notes": "小火马火焰轮更容易在冲刺后接上，提升贴身命中的回报。"
+        }
+      },
       "vfx": "identity_ponyta",
       "sfx": "identity_ponyta",
       "audit": {
@@ -53,6 +61,14 @@
         "canon_smart_strike",
         "canon_agility"
       ],
+      "move_tuning": {
+        "canon_smart_strike": {
+          "power": 22,
+          "cooldown": 1.25,
+          "range": 75,
+          "notes": "烈焰马冲锋后直击更有威胁，但仍需近身出手。"
+        }
+      },
       "vfx": "identity_rapidash",
       "sfx": "identity_ponyta",
       "audit": {

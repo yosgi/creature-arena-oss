@@ -21,9 +21,16 @@
         "canon_vine_whip"
       ],
       "move_tuning": {
+        "canon_acid": {
+          "power": 12,
+          "cooldown": 1.55,
+          "notes": "酸液作为喇叭芽的中距离主输出，减少只靠藤鞭命中的空窗。"
+        },
         "canon_vine_whip": {
-          "range": 85,
-          "notes": "藤鞭是中距离的捕获手段：射程 66 → 85，让喇叭芽在被贴近前就能甩出藤蔓减速并布下藤蔓区。"
+          "power": 19,
+          "cooldown": 1.05,
+          "range": 100,
+          "notes": "喇叭芽的藤鞭从中距离启动控场，命中时有足够的伤害回报。"
         }
       },
       "vfx": "identity_bellsprout",
@@ -53,9 +60,16 @@
         "canon_vine_whip"
       ],
       "move_tuning": {
+        "canon_acid": {
+          "power": 12,
+          "cooldown": 1.55,
+          "notes": "口呆花的酸液与藤鞭一起构成持续输出。"
+        },
         "canon_vine_whip": {
-          "range": 85,
-          "notes": "与喇叭芽一致：藤鞭射程 66 → 85，在中距离布下捕获坑。"
+          "power": 19,
+          "cooldown": 1.05,
+          "range": 100,
+          "notes": "口呆花的藤鞭可以更早限制对手走位。"
         }
       },
       "vfx": "identity_weepinbell",
@@ -90,8 +104,9 @@
       ],
       "move_tuning": {
         "canon_razor_leaf": {
-          "power": 10,
-          "notes": "大食花靠藤墙控场与自疗拖长交战：飞叶快刀威力 11 → 10，避免“减速 + 风筝”在 1v1 里压倒近战对手。"
+          "power": 13,
+          "cooldown": 1.75,
+          "notes": "大食花的飞叶快刀恢复为主要伤害来源，治疗仍需施放时间。"
         },
         "canon_synthesis": {
           "heal_pct": 0.09,

@@ -427,7 +427,7 @@
         "summary_zh": "如惊涛骇浪般挥舞大尾巴攻击。",
         "source_url": "https://pokeapi.co/api/v2/move/aqua-tail/"
       },
-      "learners": {"squirtle":"level-up","wartortle":"level-up","blastoise":"level-up","psyduck":"level-up","golduck":"level-up","seel":"level-up","dewgong":"level-up"},
+      "learners": {"squirtle":"level-up","wartortle":"level-up","blastoise":"level-up","psyduck":"level-up","golduck":"level-up","seel":"level-up","dewgong":"level-up","gyarados":"level-up"},
       "batch": 2
     },
     "canon_aromatherapy": {
@@ -1365,7 +1365,7 @@
         "summary_zh": "喷出强烈的气息攻击，有时会让对手麻痹。",
         "source_url": "https://pokeapi.co/api/v2/move/dragon-breath/"
       },
-      "learners": {"charmander":"level-up","charmeleon":"level-up","charizard":"level-up","onix":"level-up"},
+      "learners": {"charmander":"level-up","charmeleon":"level-up","charizard":"level-up","onix":"level-up","gyarados":"machine"},
       "batch": 2
     },
     "canon_dragon_claw": {
@@ -4321,7 +4321,7 @@
         "summary_zh": "将奇妙的念力波实体化攻击，以对手的物理防御计算伤害。",
         "source_url": "https://pokeapi.co/api/v2/move/psyshock/"
       },
-      "learners": {"clefairy":"machine","clefable":"machine","ninetales":"machine","jigglypuff":"machine","wigglytuff":"machine","psyduck":"machine","golduck":"machine","kadabra":"level-up","alakazam":"level-up","slowpoke":"machine","slowbro":"machine","drowzee":"level-up","hypno":"level-up"},
+      "learners": {"clefairy":"machine","clefable":"machine","ninetales":"machine","jigglypuff":"machine","wigglytuff":"machine","psyduck":"machine","golduck":"machine","kadabra":"level-up","alakazam":"level-up","slowpoke":"machine","slowbro":"machine","drowzee":"level-up","hypno":"level-up","starmie":"train"},
       "batch": 2
     },
     "canon_quick_attack": {
@@ -4638,7 +4638,7 @@
         "summary_zh": "让细胞再生，回复最多一半的最大 HP。",
         "source_url": "https://pokeapi.co/api/v2/move/recover/"
       },
-      "learners": {"kadabra":"level-up","alakazam":"level-up"},
+      "learners": {"kadabra":"level-up","alakazam":"level-up","starmie":"level-up"},
       "batch": 1
     },
     "canon_reflect": {

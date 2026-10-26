@@ -27,10 +27,16 @@
       ],
       "signature": "canon_hydro_pump",
       "move_tuning": {
+        "canon_water_gun": {
+          "power": 13,
+          "cooldown": 1.5,
+          "notes": "杰尼龟以水枪维持中距离反击，避免护盾型走位时长时间没有输出。"
+        },
         "canon_tackle": {
           "power": 13,
           "windup": 0.3,
-          "notes": "杰尼龟靠缩壳换血：撞击威力 14 → 13、前摇 0.34 → 0.3 秒，缩壳结束后的短窗口里更容易反击；总输出不因缩壳无敌而上升。"
+          "range": 78,
+          "notes": "杰尼龟撞击增加短突进距离，让水枪与贴身反击更容易衔接。"
         }
       },
       "vfx": "identity_squirtle",
@@ -61,10 +67,14 @@
       ],
       "signature": "canon_hydro_pump",
       "move_tuning": {
+        "canon_aqua_tail": {
+          "range": 78,
+          "notes": "卡咪龟水流尾可以从护卫位置跨步命中。"
+        },
         "canon_water_pulse": {
-          "power": 11,
-          "cooldown": 1.8,
-          "notes": "卡咪龟以护卫为主：水之波动威力 12 → 11、CD 2.0 → 1.8 秒，保持稳定中距离骚扰，伤害窗口留给尾击。"
+          "power": 14,
+          "cooldown": 1.65,
+          "notes": "卡咪龟水之波动承担稳定中距离输出，尾击仍需要贴近。"
         }
       },
       "vfx": "identity_wartortle",
@@ -98,10 +108,15 @@
       ],
       "signature": "canon_hydro_cannon",
       "move_tuning": {
+        "canon_aqua_tail": {
+          "range": 78,
+          "notes": "水箭龟水流尾有更长的扫击距离，减少远程对手面前的空转。"
+        },
         "canon_water_pulse": {
-          "power": 12,
+          "power": 15,
+          "cooldown": 1.7,
           "projectile_speed": 330,
-          "notes": "水箭龟的水炮负责击退：弹速 300 → 330 让近身敌人更难躲开击退，威力保持 12；击退本身不加伤害。"
+          "notes": "水箭龟水之波动在护卫站位下仍有输出；击退效果保持原样。"
         }
       },
       "vfx": "identity_blastoise",

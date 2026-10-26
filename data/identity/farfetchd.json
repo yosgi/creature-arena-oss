@@ -31,10 +31,10 @@
       ],
       "move_tuning": {
         "canon_leaf_blade": {
-          "power": 14,
-          "cooldown": 1.8,
+          "power": 15,
+          "cooldown": 1.7,
           "windup": 0.4,
-          "notes": "叶刃威力 18 → 14、CD 1.52 → 1.8 秒；保留 focused_slash 强化斩击。"
+          "notes": "大葱鸭叶刃小幅增强，核心仍是抓住强化斩击的窗口。"
         }
       },
       "vfx": "identity_farfetchd",
