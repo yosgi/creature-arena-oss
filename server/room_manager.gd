@@ -83,6 +83,8 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 		return _draining_err()
 	if not Room.MODES.has(mode):
 		return _err(400, "bad_request", "mode must be \"1v1\", \"2v2\" or \"coop_pve\".")
+	if mode == "2v2" and not bool(config.get("pvp_2v2_enabled", false)):
+		return _err(400, "mode_unavailable", "Four-player PvP rooms are temporarily unavailable.")
 	if not modes.has(mode) or (mode == Room.COOP and (catalog == null or not catalog.is_ready())):
 		return _err(400, "mode_unavailable", "This server does not support that mode yet.")
 	var host_team: Array = []

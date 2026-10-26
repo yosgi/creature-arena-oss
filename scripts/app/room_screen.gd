@@ -1,7 +1,7 @@
 extends Control
 
 # 好友房间页（协议 v5，docs/v6_contract.md 第 7 节）：
-# - 模式选择（未传会话时）：显式三个入口"1v1 好友对战""2v2 四人对战""双人合作挑战" + 返回 → mode_chosen(mode) / menu_requested。
+# - 模式选择（未传会话时）：1v1 好友对战与双人合作挑战；四人 PvP 暂停开放。
 #   服务器协议低于 v5 时合作入口禁用并说明（set_coop_supported）。
 # - 合作建房：一个难度选择器和一个创建房间按钮；沿用本机编队。
 #   创建 → coop_difficulty_chosen(difficulty)；返回 → mode_select_requested。
@@ -173,7 +173,7 @@ func _build() -> void:
 
 	mode_box = UiStyle.make_vbox(28)
 	col.add_child(mode_box)
-	for pair in [[AppSettings.MODE_1V1, UiStyle.PLAYER_ACCENT], [AppSettings.MODE_2V2, UiStyle.LINK_ACCENT], [AppSettings.MODE_COOP, UiStyle.GREEN]]:
+	for pair in [[AppSettings.MODE_1V1, UiStyle.PLAYER_ACCENT], [AppSettings.MODE_COOP, UiStyle.GREEN]]:
 		var m: String = pair[0]
 		var b := _mode_entry(m, pair[1])
 		b.pressed.connect(_on_mode_pressed.bind(m))

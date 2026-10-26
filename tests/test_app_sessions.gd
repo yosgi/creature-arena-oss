@@ -1156,24 +1156,21 @@ func _test_mode_select() -> void:
 	_check(screen.mode_box.visible and not screen.lobby_box.visible and not screen.busy_box.visible and not screen.error_box.visible, "no session -> mode select page")
 	_check(screen.status_label.text == Loc.t("room.mode.title"), "mode select heading")
 	var b1: Button = screen.mode_buttons["1v1"]
-	var b2: Button = screen.mode_buttons["2v2"]
 	var b3: Button = screen.mode_buttons["coop_pve"]
-	_check(b1.size.is_equal_approx(b2.size) and b2.size.is_equal_approx(b3.size) and b1.size.y >= 110.0, "three equal, large mode entries (%s / %s / %s)" % [b1.size, b2.size, b3.size])
-	var labels: Array = screen._mode_labels["2v2"]
-	_check((labels[0] as Label).text == Loc.t("room.mode.2v2") and (labels[1] as Label).text == Loc.t("room.mode.2v2.hint"), "2v2 entry explains four players in two teams")
+	_check(b1.size.is_equal_approx(b3.size) and b1.size.y >= 110.0 and not screen.mode_buttons.has("2v2"), "only 1v1 and co-op are available")
 	var col: Control = screen.status_label.get_parent()
 	_check(col.size.y <= 1280.0 and col.size.x <= 720.0, "mode select fits 720x1280 (%s)" % col.size)
 	var chosen: Array = []
 	screen.mode_chosen.connect(func(m: String) -> void: chosen.append(m))
 	var back := [0]
 	screen.menu_requested.connect(func() -> void: back[0] += 1)
-	b2.pressed.emit()
+	b3.pressed.emit()
 	b1.pressed.emit()
 	screen.mode_back_button.pressed.emit()
-	_check(chosen == ["2v2", "1v1"] and back[0] == 1, "mode entries emit mode_chosen, back returns to menu")
+	_check(chosen == ["coop_pve", "1v1"] and back[0] == 1, "mode entries emit mode_chosen, back returns to menu")
 	Loc.set_locale("zh_CN")
-	_check((labels[0] as Label).text == "2v2 四人对战" and screen.status_label.text == "选择对战模式", "mode page in Chinese")
-	_check((screen._mode_labels["1v1"][0] as Label).text == "1v1 好友对战" and (screen._mode_labels["coop_pve"][0] as Label).text == "双人合作挑战", "three explicit entries in Chinese")
+	_check(screen.status_label.text == "选择对战模式", "mode page in Chinese")
+	_check((screen._mode_labels["1v1"][0] as Label).text == "1v1 好友对战" and (screen._mode_labels["coop_pve"][0] as Label).text == "双人合作挑战", "two explicit entries in Chinese")
 	Loc.set_locale("en")
 	screen.queue_free()
 	# 建房请求带 mode
@@ -1630,14 +1627,14 @@ func _test_startup_routing() -> void:
 	await process_frame
 	_check(api4.calls.is_empty() and app4.session == null and app4.screen != null and app4.screen.get_script() == MenuScreen, "route 4: expired ticket ignored -> menu")
 	_check(b4.local_get(AppSettings.RESUME_KEY) == "", "expired ticket deleted")
-	# 菜单 → 好友对战 → 模式选择 → 2v2 建房
+	# 菜单 → 好友对战 → 模式选择 → 1v1 建房
 	api4.result = _err("network_error")
 	app4.screen.friend_button.pressed.emit()
 	await process_frame
 	_check(app4.screen.get_script() == RoomScreen and app4.screen.mode_box.visible, "friend entry opens the mode select page")
-	app4.screen.mode_buttons["2v2"].pressed.emit()
+	app4.screen.mode_buttons["1v1"].pressed.emit()
 	await process_frame
-	_check(api4.calls == [["create", "2v2"]], "mode select -> create 2v2")
+	_check(api4.calls == [["create", "1v1"]], "mode select -> create 1v1")
 	app4.queue_free()
 	await process_frame
 	# 5. 恢复失败（服务器重启）→ 房间已结束页 → 重新开房 → 模式选择

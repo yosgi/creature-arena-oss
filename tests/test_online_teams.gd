@@ -34,7 +34,9 @@ func _initialize() -> void:
 	_check(catalog.load_default(), "catalog loads")
 	var log = ServerLog.new()
 	log.echo = false
-	var mgr = RoomManager.new(ServerConfig.load_file(ServerConfig.DEFAULT_PATH), log, func(_seed: int, _draw: Dictionary, _match: Dictionary): return null)
+	var cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
+	cfg["pvp_2v2_enabled"] = true # Legacy four-player roster protocol remains covered while public creation is paused.
+	var mgr = RoomManager.new(cfg, log, func(_seed: int, _draw: Dictionary, _match: Dictionary): return null)
 	mgr.catalog = catalog
 	var host := ["bulbasaur", "charmander", "squirtle"]
 	var guest := ["caterpie", "weedle", "pidgey"]

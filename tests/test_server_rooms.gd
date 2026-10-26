@@ -10,6 +10,7 @@ extends SceneTree
 # v7 战斗个性：快照新增 role / stance / move_style / identity_state 与顶层 zones，房间协议 5 → 6
 const PROTO := 6
 const GameServer := preload("res://server/game_server.gd")
+const RoomManager := preload("res://server/room_manager.gd")
 const ServerConfig := preload("res://server/server_config.gd")
 const ServerLog := preload("res://server/server_log.gd")
 const BattleRunner := preload("res://server/battle_runner.gd")
@@ -258,6 +259,8 @@ func _shutdown() -> void:
 func _start_server(http_port: int, ws_port: int, overrides: Dictionary):
 	var base := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
 	var o := overrides.duplicate()
+	if not o.has("pvp_2v2_enabled"):
+		o["pvp_2v2_enabled"] = true # Legacy 2v2 protocol tests opt in explicitly.
 	o["http_port"] = http_port
 	o["ws_port"] = ws_port
 	# 合作结算凭据文件按端口隔离，不碰本机运行服务的 user://coop_results.json
@@ -500,6 +503,12 @@ func _unit_tests() -> void:
 	_check(errs.size() == 2, "unknown / malformed cli options reported: %s" % [errs])
 	var file_cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
 	_check(not file_cfg.has("error") and int(file_cfg["protocol_version"]) == PROTO, "server_config.json loads")
+	_check(file_cfg.get("pvp_2v2_enabled") == false and ServerConfig.coerce("true", false) == true and ServerConfig.coerce("false", false) == false, "four-player PvP is disabled by default but can be enabled explicitly")
+	var bool_cli := ServerConfig.parse_args(PackedStringArray(["--pvp-2v2-enabled=true", "--pvp-2v2-enabled=maybe"]))
+	_check(bool_cli["overrides"].get("pvp_2v2_enabled") == true and (bool_cli["errors"] as Array).size() == 1, "boolean room-mode override is validated")
+	var paused_manager = RoomManager.new(file_cfg, ServerLog.new(), func(_seed: int, _draw: Dictionary, _match: Dictionary): return null)
+	var paused: Dictionary = paused_manager.create_room("127.0.0.1", 1.0, "2v2")
+	_check(int(paused.get("status", 0)) == 400 and str((paused.get("body", {}) as Dictionary).get("error", "")) == "mode_unavailable", "new 2v2 PvP rooms are refused")
 
 	# 日志兜底脱敏
 	var lines: Array[String] = []

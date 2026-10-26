@@ -10,7 +10,7 @@ extends Control
 # 屏幕：MenuScreen → 单人挑战（难度选择 + 开始）、孵蛋、存档管理、好友对战。
 #                    → start_pve(difficulty) → progress.begin_pve → 对手预览页（pve_preview_screen.gd）
 #                      → 开战：SoloSession.setup_pve(progress, begin_result) → BattleScreen → 结束回单人中心；预览页返回 → 单人中心（不放弃本场）
-#                  → 好友：RoomScreen 模式选择（1v1 好友对战 / 2v2 四人对战 / 双人合作挑战）
+#                  → 好友：RoomScreen 模式选择（1v1 好友对战 / 双人合作挑战；四人 PvP 暂停开放）
 #                    → 1v1 / 2v2：RoomScreen(RemoteSession) 大厅 → BattleScreen(RemoteSession) → 结果 / 离开
 #                    → 合作：RoomScreen 合作难度选择 → 建房（difficulty + 本机队伍）→ 大厅（难度、随机对手、两名真人、两个 AI；
 #                      房主可改难度）→ BattleScreen（合作条、奖励领取面板）

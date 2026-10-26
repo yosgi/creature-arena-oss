@@ -35,6 +35,7 @@ const DEFAULTS := {
 	"trusted_proxies": "",
 	"resume_ticket_ttl": 900.0,
 	"room_weight_2v2": 3,
+	"pvp_2v2_enabled": false,
 	"drain_result_linger": 30.0,
 	"drain_max_seconds": 2700.0,
 	"deploy_signers_path": "tools/ci/deploy_signers",
@@ -72,6 +73,8 @@ static func coerce(value: Variant, template: Variant) -> Variant:
 			return int(float(str(value))) if typeof(value) == TYPE_STRING else int(value)
 		TYPE_FLOAT:
 			return float(str(value)) if typeof(value) == TYPE_STRING else float(value)
+		TYPE_BOOL:
+			return str(value).to_lower() in ["true", "1", "yes"] if value is String else bool(value)
 		_:
 			return str(value)
 
@@ -98,7 +101,10 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			if not DEFAULTS.has(key) or key == "protocol_version":
 				errors.append("unknown option: --%s" % name)
 				continue
-			if typeof(DEFAULTS[key]) != TYPE_STRING and not value.is_valid_float():
+			if typeof(DEFAULTS[key]) == TYPE_BOOL and not value.to_lower() in ["true", "false", "1", "0", "yes", "no"]:
+				errors.append("option --%s expects a boolean" % name)
+				continue
+			if typeof(DEFAULTS[key]) in [TYPE_INT, TYPE_FLOAT] and not value.is_valid_float():
 				errors.append("option --%s expects a number" % name)
 				continue
 			overrides[key] = coerce(value, DEFAULTS[key])

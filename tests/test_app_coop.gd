@@ -545,16 +545,16 @@ func _test_mode_entries() -> void:
 	root.add_child(screen)
 	await process_frame
 	var ids: Array = screen.mode_buttons.keys()
-	_check(ids == ["1v1", "2v2", "coop_pve"], "three mode entries in order (%s)" % [ids])
+	_check(ids == ["1v1", "coop_pve"], "four-player PvP has no public entry (%s)" % [ids])
 	var titles: Array = []
 	for m in ids:
 		titles.append((screen._mode_labels[m][0] as Label).text)
-	_check(titles == [Loc.t("room.mode.1v1"), Loc.t("room.mode.2v2"), Loc.t("room.mode.coop_pve")], "entry titles")
+	_check(titles == [Loc.t("room.mode.1v1"), Loc.t("room.mode.coop_pve")], "entry titles")
 	Loc.set_locale("zh_CN")
 	var zh: Array = []
 	for m in ids:
 		zh.append((screen._mode_labels[m][0] as Label).text)
-	_check(zh == ["1v1 好友对战", "2v2 四人对战", "双人合作挑战"], "entries in Chinese (%s)" % [zh])
+	_check(zh == ["1v1 好友对战", "双人合作挑战"], "entries in Chinese (%s)" % [zh])
 	Loc.set_locale("en")
 	var col: Control = screen.status_label.get_parent()
 	_check(col.size.y <= 1280.0 and col.size.x <= 720.0, "mode select fits 720x1280 (%s)" % col.size)
