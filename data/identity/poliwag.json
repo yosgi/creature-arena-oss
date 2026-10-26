@@ -25,6 +25,11 @@
         "canon_hypnosis": {
           "range": 130,
           "notes": "蝌蚪期是水弹骚扰而不是控场：催眠术射程 170 → 130，必须先被贴近才会用，给“早期近身压制”留出空间。"
+        },
+        "canon_bubble_beam": {
+          "power": 16,
+          "cooldown": 1.9,
+          "notes": "泡沫光线扫射仍可能落空，命中时提供更明确的伤害。"
         }
       },
       "vfx": "identity_poliwag",
@@ -55,7 +60,15 @@
       "move_tuning": {
         "canon_body_slam": {
           "status_chance": 0.3,
-          "notes": "泰山压顶原为必定麻痹 0.8 秒；蚊香君的压制改由“泡沫减速 → 压顶眩晕”承担，麻痹概率降到 30%。"
+          "notes": "蚊香君泰山压顶的接近距离与连击频率加强，麻痹仍是概率触发。",
+          "power": 24,
+          "cooldown": 1.1,
+          "range": 62
+        },
+        "canon_bubble_beam": {
+          "power": 17,
+          "cooldown": 1.8,
+          "notes": "蚊香君泡沫光线帮助先减速，再接压顶。"
         }
       },
       "vfx": "identity_poliwhirl",
@@ -91,7 +104,9 @@
       "move_tuning": {
         "canon_circle_throw": {
           "windup": 0.5,
-          "notes": "巴投前摇 0.69 → 0.5 秒：蚊香泳士要连续贴身出手才能叠格斗层数；前摇仍比踢倒长，可被拉开躲掉。"
+          "notes": "蚊香泳士贴身连击更顺畅，仍需要接近目标。",
+          "power": 19,
+          "cooldown": 1.25
         }
       },
       "vfx": "identity_poliwrath",

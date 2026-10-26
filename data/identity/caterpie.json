@@ -21,9 +21,14 @@
       },
       "move_tuning": {
         "canon_string_shot": {
-          "cooldown": 7.0,
+          "cooldown": 5.5,
           "windup": 0.4,
-          "notes": "吐丝是绿毛虫的循环起点：CD 9 → 7 秒、前摇 0.44 → 0.4 秒；减速本身不造成伤害，不刷抽牌。"
+          "notes": "吐丝更常用，提供早期逃生和追击窗口。"
+        },
+        "canon_tackle": {
+          "power": 14,
+          "cooldown": 1.06,
+          "notes": "初始形态以吐丝减速争取进化，撞击保持轻量输出。"
         }
       },
       "vfx": "identity_caterpie",
@@ -53,9 +58,15 @@
       },
       "move_tuning": {
         "canon_tackle": {
-          "power": 15,
+          "power": 21,
           "windup": 0.3,
-          "notes": "铁甲蛹只剩撞击能输出：威力 14 → 15、前摇 0.34 → 0.3 秒，保证蛹期也能打完一场 1v1。"
+          "notes": "铁甲蛹单一伤害招式加强，使防守期不至于只能挨打。",
+          "cooldown": 0.85
+        },
+        "canon_harden": {
+          "cooldown": 5.0,
+          "duration": 10.0,
+          "notes": "铁甲蛹保持坚硬状态的时间更长，帮助撑到巴大蝶。"
         }
       },
       "vfx": "identity_metapod",
@@ -85,9 +96,14 @@
       },
       "move_tuning": {
         "canon_sleep_powder": {
-          "cooldown": 11.0,
-          "windup": 0.7,
-          "notes": "催眠粉是控场核心：CD 13 → 11 秒，但前摇 0.6 → 0.7 秒，给对手更明确的打断 / 躲避窗口。"
+          "cooldown": 9.0,
+          "windup": 0.6,
+          "notes": "巴大蝶催眠粉维持可躲前摇，稍增控制频率。"
+        },
+        "canon_confusion": {
+          "power": 17,
+          "cooldown": 1.5,
+          "notes": "巴大蝶最终形态念力更有威胁，补偿铁甲蛹阶段的低输出。"
         }
       },
       "vfx": "identity_butterfree",

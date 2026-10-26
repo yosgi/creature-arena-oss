@@ -30,9 +30,14 @@
       "move_tuning": {
         "canon_electro_ball": {
           "power": 11,
-          "cooldown": 1.6,
+          "cooldown": 1.9,
           "windup": 0.34,
-          "notes": "电磁锁定靠连续命中维持火力：威力 13 → 11、CD 2.35 → 1.6 秒、前摇 0.42 → 0.34 秒；单发变轻；连续命中时 lock_on 的加速（haste，出手节拍 ×0.7）不断续上，断档（被躲开 / 对手撤离超过 2.5 秒）就回到原节奏。"
+          "notes": "锁定后的高速连射保留，但电球间隔略长。"
+        },
+        "canon_thunder_wave": {
+          "cooldown": 15.0,
+          "duration": 2.0,
+          "notes": "麻痹覆盖率偏高，延长冷却并缩短控制时间。"
         }
       },
       "vfx": "identity_magnemite",
@@ -70,9 +75,14 @@
       "move_tuning": {
         "canon_flash_cannon": {
           "power": 10,
-          "cooldown": 2.15,
+          "cooldown": 2.5,
           "windup": 0.36,
-          "notes": "加农光炮威力 13 → 10、CD 2.46 → 2.15 秒、前摇 0.42 → 0.36 秒；保留锁定后的加速连射，但单发更轻。"
+          "notes": "磁怪的锁定连射间隔略长，保留命中后的节奏增益。"
+        },
+        "canon_thunder_wave": {
+          "cooldown": 15.0,
+          "duration": 2.0,
+          "notes": "麻痹覆盖率偏高，延长冷却并缩短控制时间。"
         }
       },
       "vfx": "identity_magneton",

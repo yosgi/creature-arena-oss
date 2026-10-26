@@ -24,8 +24,9 @@
       "partner_skill": "canon_fury_attack",
       "move_tuning": {
         "canon_horn_attack": {
-          "power": 15,
-          "notes": "角撞威力 16 → 15：每次命中都会顶进一步并叠“压制”，第三下顶飞附带额外伤害；单发略降，避免顶进连击后总输出超出平衡型基线。"
+          "power": 18,
+          "notes": "初始形态角撞提速，增加近身压制回报。",
+          "cooldown": 1.1
         }
       },
       "vfx": "identity_nidoran_m",
@@ -63,6 +64,14 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_poison_jab": {
+          "power": 24,
+          "cooldown": 1.0,
+          "notes": "毒击允许短突进距离，改善二阶段近身困难。",
+          "range": 62
+        }
       }
     },
     "nidoking": {
@@ -87,11 +96,11 @@
       "partner_skill": "canon_fury_attack",
       "move_tuning": {
         "canon_megahorn": {
-          "power": 23,
-          "windup": 0.7,
+          "power": 27,
+          "windup": 0.65,
           "range": 52,
-          "cooldown": 2.2,
-          "notes": "超级角击改为明显的重击：前摇 0.42 → 0.7 秒、射程 60 → 52（判定 78 像素），对手可以在前摇时脱离；威力 21 → 23、CD 1.85 → 2.2 秒作为命中后的补偿。"
+          "cooldown": 1.9,
+          "notes": "尼多王重击命中更痛，前摇仍可反制。"
         }
       },
       "vfx": "identity_nidoking",

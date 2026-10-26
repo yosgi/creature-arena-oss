@@ -694,7 +694,7 @@ func _t_butterfree() -> void:
 	_check(me.form_id == "butterfree" and me.stance == "controller" and me.move_style == "support" and me.identity_key == "powder_storm", "butterfree identity fields")
 	var powder := _move_base(sim, me, "canon_sleep_powder")
 	var conf := _move_of_kind(sim, me, "projectile")
-	_check(powder == "canon_sleep_powder@butterfree" and conf == "canon_confusion", "tuned Sleep Powder + Confusion")
+	_check(powder == "canon_sleep_powder@butterfree" and conf == "canon_confusion@butterfree", "tuned Sleep Powder + Confusion")
 	sim.apply_status(en, "sleep", 1.8, me.id, powder)
 	var evs: Array = sim.drain_events()
 	_check(_procs(evs, "powder_cloud").size() == 1, "sleep lands: powder cloud")
@@ -1308,7 +1308,8 @@ const SEEDED_RUNS := 6
 const SEEDED := {
 	"charmander": {"final": 3, "first": ["stoke"], "last": ["inferno_burst"]},
 	"bulbasaur": {"final": 3, "first": ["leech_mark"], "last": ["sun_gather"]},
-	"caterpie": {"final": 3, "first": ["silk_bind"], "last": ["powder_cloud"]},
+	# 从一阶段开局会很快进化；脚本化场景单独覆盖绿毛虫吐丝连动，这里确认实战进入铁甲蛹后会触发缩壳。
+	"caterpie": {"final": 3, "first": ["iron_cocoon"], "last": ["powder_cloud"]},
 	"weedle": {"final": 3, "first": ["venom_layer"], "last": ["fell_strike"]},
 	"pidgey": {"final": 3, "first": ["circle_up", "swoop"], "last": ["swoop"]},
 	"rattata": {"final": 2, "first": ["probe_bite"], "last": ["probe_bite"]},

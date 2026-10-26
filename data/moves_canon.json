@@ -397,7 +397,7 @@
         "summary_zh": "用水做成的面纱包裹自身，每回合回复 HP。",
         "source_url": "https://pokeapi.co/api/v2/move/aqua-ring/"
       },
-      "learners": {"squirtle":"egg","wartortle":"egg","blastoise":"egg","tentacool":"egg","tentacruel":"egg","seel":"level-up","dewgong":"level-up","shellder":"egg"},
+      "learners": {"squirtle":"egg","wartortle":"egg","blastoise":"egg","tentacool":"egg","tentacruel":"egg","seel":"level-up","dewgong":"level-up","shellder":"egg","vaporeon":"level-up"},
       "batch": 2
     },
     "canon_aqua_tail": {
@@ -4352,7 +4352,7 @@
         "summary_zh": "以迅雷不及掩耳之势扑向对手，必定能够先制攻击。",
         "source_url": "https://pokeapi.co/api/v2/move/quick-attack/"
       },
-      "learners": {"pidgey":"level-up","pidgeotto":"level-up","pidgeot":"level-up","rattata":"level-up","raticate":"level-up","spearow":"egg","pikachu":"level-up","raichu":"level-up","vulpix":"level-up","ninetales":"level-up","zubat":"egg","rapidash":"level-up","farfetchd":"egg","doduo":"level-up","dodrio":"level-up"},
+      "learners": {"pidgey":"level-up","pidgeotto":"level-up","pidgeot":"level-up","rattata":"level-up","raticate":"level-up","spearow":"egg","pikachu":"level-up","raichu":"level-up","vulpix":"level-up","ninetales":"level-up","zubat":"egg","rapidash":"level-up","farfetchd":"egg","doduo":"level-up","dodrio":"level-up","jolteon":"level-up"},
       "batch": 2
     },
     "canon_quick_guard": {
@@ -6054,7 +6054,7 @@
         "summary_zh": "向对手发出强力电击，有时会让对手麻痹。",
         "source_url": "https://pokeapi.co/api/v2/move/thunderbolt/"
       },
-      "learners": {"rattata":"machine","raticate":"machine","pikachu":"level-up","raichu":"level-up","nidoran-f":"machine","nidorina":"machine","nidoqueen":"machine","nidoran-m":"machine","nidorino":"machine","nidoking":"machine","clefairy":"machine","clefable":"machine","jigglypuff":"machine","wigglytuff":"machine","meowth":"machine","persian":"machine","mankey":"machine","primeape":"machine","magnemite":"machine","magneton":"machine","grimer":"machine","muk":"machine","gastly":"machine","haunter":"machine","gengar":"machine","voltorb":"machine"},
+      "learners": {"rattata":"machine","raticate":"machine","pikachu":"level-up","raichu":"level-up","nidoran-f":"machine","nidorina":"machine","nidoqueen":"machine","nidoran-m":"machine","nidorino":"machine","nidoking":"machine","clefairy":"machine","clefable":"machine","jigglypuff":"machine","wigglytuff":"machine","meowth":"machine","persian":"machine","mankey":"machine","primeape":"machine","magnemite":"machine","magneton":"machine","grimer":"machine","muk":"machine","gastly":"machine","haunter":"machine","gengar":"machine","voltorb":"machine","jolteon":"machine"},
       "batch": 2
     },
     "canon_toxic": {
@@ -6339,7 +6339,7 @@
         "summary_zh": "用水的震动攻击，有时会使对手混乱。",
         "source_url": "https://pokeapi.co/api/v2/move/water-pulse/"
       },
-      "learners": {"squirtle":"level-up","wartortle":"level-up","blastoise":"level-up","nidoran-f":"machine","nidorina":"machine","nidoqueen":"machine","nidoran-m":"machine","nidorino":"machine","nidoking":"machine","clefairy":"machine","clefable":"machine","jigglypuff":"machine","wigglytuff":"machine","psyduck":"level-up","golduck":"level-up","poliwag":"egg","poliwhirl":"egg","poliwrath":"egg","tentacool":"level-up","tentacruel":"level-up","slowpoke":"level-up","slowbro":"level-up","seel":"machine","dewgong":"machine","shellder":"egg","cloyster":"machine","krabby":"machine","kingler":"machine"},
+      "learners": {"squirtle":"level-up","wartortle":"level-up","blastoise":"level-up","nidoran-f":"machine","nidorina":"machine","nidoqueen":"machine","nidoran-m":"machine","nidorino":"machine","nidoking":"machine","clefairy":"machine","clefable":"machine","jigglypuff":"machine","wigglytuff":"machine","psyduck":"level-up","golduck":"level-up","poliwag":"egg","poliwhirl":"egg","poliwrath":"egg","tentacool":"level-up","tentacruel":"level-up","slowpoke":"level-up","slowbro":"level-up","seel":"machine","dewgong":"machine","shellder":"egg","cloyster":"machine","krabby":"machine","kingler":"machine","vaporeon":"level-up"},
       "batch": 2
     },
     "canon_waterfall": {

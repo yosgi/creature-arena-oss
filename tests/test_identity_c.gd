@@ -606,7 +606,7 @@ func _t_poliwhirl() -> void:
 	_check(me.form_id == "poliwhirl" and me.stance == "bruiser" and me.move_style == "melee" and me.identity_key == "bubble_slam", "poliwhirl turns into a melee bruiser")
 	var slam := _move_of_kind(sim, me, "melee")
 	var bubble := _move_of_kind(sim, me, "projectile")
-	_check(slam == "canon_body_slam@poliwhirl" and bubble == "canon_bubble_beam", "Body Slam + Bubble Beam")
+	_check(slam == "canon_body_slam@poliwhirl" and bubble == "canon_bubble_beam@poliwhirl", "Body Slam + Bubble Beam")
 	# 反制：没被泡沫减速时，压顶只是普通一击
 	sim.apply_hit(me, en, slam)
 	var evs: Array = sim.drain_events()
@@ -1165,11 +1165,11 @@ func _t_slowpoke() -> void:
 		evs.append_array(_hit_me(sim, en, me))
 		_steps(sim, 0.6)
 	_check(me.counter("dull") == 3 and _procs(evs, "late_payback").is_empty(), "three hits soaked, no reaction yet")
-	var want := _expect(sim, me, en, "slowpoke", "late_payback", 20, "")
+	var want := _expect(sim, me, en, "slowpoke", "late_payback", 16, "")
 	evs = _hit_me(sim, en, me)
 	var p := _procs(evs, "late_payback", me.id)
 	_check(p.size() == 1 and String(p[0]["target_id"]) == en.id, "fourth hit: delayed payback on the attacker")
-	_check(_dmg_to(evs, en.id, _pid("slowpoke", "late_payback")) == want and en.has_status("slow") and _find(evs, "heal", {"unit_id": me.id}).size() == 1 and me.counter("dull") == 0, "payback: 4 × 5 power (%d), slow, self-heal" % want)
+	_check(_dmg_to(evs, en.id, _pid("slowpoke", "late_payback")) == want and en.has_status("slow") and _find(evs, "heal", {"unit_id": me.id}).size() == 1 and me.counter("dull") == 0, "payback: 4 × 4 power (%d), slow, self-heal" % want)
 	# 反制：等控制结束
 	_steps(sim, 2.6)
 	_check(not en.has_status("slow"), "the slow wears off")

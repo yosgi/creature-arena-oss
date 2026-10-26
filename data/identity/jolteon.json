@@ -14,6 +14,10 @@
       "stat_mult": {
         "attack": 1.08
       },
+      "moves": [
+        "canon_quick_attack",
+        "canon_thunderbolt"
+      ],
       "ai_profile": {
         "aggression": 0.72,
         "flank_bias": 0.8,
@@ -27,6 +31,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_quick_attack": {
+          "power": 10,
+          "cooldown": 1.45,
+          "notes": "维持快速突袭，但缩短连续命中带来的压制窗口。"
+        },
+        "canon_thunderbolt": {
+          "power": 10,
+          "cooldown": 3.3,
+          "notes": "十万伏特留出更清晰的躲避与反击空档。"
+        }
       }
     }
   },
@@ -86,7 +102,7 @@
             {
               "do": "counter_consume",
               "id": "static",
-              "per_stack_power": 6,
+              "per_stack_power": 5,
               "type": "electric"
             },
             {
