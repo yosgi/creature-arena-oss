@@ -718,13 +718,18 @@ func _test_lobby_host_view() -> void:
 	_check(not screen.ready_button.disabled and screen.ready_button.visible, "both joined -> can ready (no requirement checks)")
 	_push({"t": "room", "room": _coop_room("planning", {}, {"planning_left": 60, "match_seq": 0, "coop_round": 0}, true)}, remote)
 	await process_frame
-	_check(screen.ready_button.visible and screen.team_button.visible and screen.countdown_label.text == Loc.t("room.coop.planning.timer", {"seconds": 60}), "planning shows ready, team editor and 60-second timer")
+	_check(screen.ready_button.visible and screen.quick_team_button.visible and screen.countdown_label.text == Loc.t("room.coop.planning.timer", {"seconds": 60}), "planning shows ready, team editor and 60-second timer")
+	_check(not (screen.seat_rows["s0"]["row"] as Control).visible and not (screen.seat_rows["s1"]["row"] as Control).visible and (screen.seat_rows["b1"]["row"] as Control).visible and (screen.seat_rows["b2"]["row"] as Control).visible, "planning shows both opponents without duplicate player rows")
 	_check(_row_text(screen, "b1", "detail").contains("Caterpie") and _row_text(screen, "b2", "detail").contains("Pidgey"), "both AI rosters visible before battle")
 	var team_edits := [0]
 	screen.team_requested.connect(func() -> void: team_edits[0] += 1)
-	_check(screen.team_button.visible and screen.team_button.text == Loc.t("room.team.edit"), "online team editor is in the room lobby")
-	screen.team_button.pressed.emit()
+	_check(screen.quick_team_button.visible and screen.quick_team_button.text == Loc.t("room.team.edit"), "online team editor is in the room lobby")
+	screen.quick_team_button.pressed.emit()
 	_check(team_edits[0] == 1, "room team editor emits a selection request")
+	await process_frame
+	_check(not screen.lobby_scroll.get_v_scroll_bar().visible, "planning lobby fits without a scrollbar")
+	var outer_scroll := screen.status_label.get_parent().get_parent().get_parent() as ScrollContainer
+	_check(not outer_scroll.get_v_scroll_bar().visible, "planning screen fits without an outer scrollbar")
 	_check(screen.lobby_diff_row.visible and (screen.lobby_diff_buttons["normal"] as Button).text == Loc.t("room.coop.difficulty.current", {"name": Loc.t("room.coop.difficulty.normal")}), "host sees difficulty buttons, current marked")
 	_check(remote.count_joined() == 2 and remote.get_seat_ids() == ["s0", "s1"], "AI seats don't count as players")
 	var touch = screen.lobby_touch

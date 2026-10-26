@@ -65,6 +65,7 @@ var copy_result_label: Label
 var countdown_label: Label
 var ready_button: Button
 var team_button: Button
+var quick_team_button: Button
 var rematch_button: Button
 var next_opponents_box: VBoxContainer
 var next_opponents_title: Label
@@ -221,7 +222,7 @@ func _build() -> void:
 	lobby_scroll.name = "LobbyScroll"
 	lobby_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(lobby_scroll)
-	lobby_box = UiStyle.make_vbox(22)
+	lobby_box = UiStyle.make_vbox(14)
 	lobby_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lobby_scroll.add_child(lobby_box)
 	# 大厅超出一屏时可拖动滚动；大厅里的按钮都登记到 touch_list（纵向滑动不会误触"离开"等按钮）
@@ -286,18 +287,24 @@ func _build() -> void:
 	options_button.name = "RoomOptions"
 	options_button.pressed.connect(_open_options)
 
-	countdown_label = UiStyle.make_label("", 120, UiStyle.GOLD)
+	countdown_label = UiStyle.make_label("", 58, UiStyle.GOLD)
 	lobby_box.add_child(countdown_label)
 	team_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 32, 96)
 	team_button.name = "RoomTeam"
-	team_button.pressed.connect(func() -> void:
-		ui_sound.emit("ui_click")
-		team_requested.emit())
+	team_button.pressed.connect(_on_team_pressed)
+	quick_team_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 32, 92)
+	quick_team_button.name = "QuickRoomTeam"
+	quick_team_button.pressed.connect(_on_team_pressed)
+	lobby_box.add_child(quick_team_button)
 	# 编队、改难度、离开房间统一放进设置弹窗。
 	ready_button = UiStyle.make_button("", UiStyle.GREEN, 40)
 	ready_button.pressed.connect(_on_ready_pressed)
-	lobby_box.add_child(ready_button)
-	lobby_box.add_child(options_button)
+	var action_row := UiStyle.make_hbox(12)
+	lobby_box.add_child(action_row)
+	ready_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_row.add_child(ready_button)
+	options_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_row.add_child(options_button)
 	next_opponents_box = UiStyle.make_vbox(10)
 	next_opponents_box.name = "NextOpponents"
 	lobby_box.add_child(next_opponents_box)
@@ -316,7 +323,7 @@ func _build() -> void:
 	leave_button.pressed.connect(_on_leave_pressed)
 	_build_options_overlay()
 	# U-1：大厅里所有按钮都登记到 touch_list（含房主改难度的三个按钮）
-	var lobby_buttons: Array = [copy_button, share_button, options_button, ready_button, rematch_button]
+	var lobby_buttons: Array = [copy_button, share_button, quick_team_button, options_button, ready_button, rematch_button]
 	lobby_buttons.append_array(next_opponent_buttons)
 	for b in lobby_buttons:
 		lobby_touch.add_item(b)
@@ -473,6 +480,7 @@ func _refresh_static_texts() -> void:
 	coop_back_button.text = Loc.t("room.mode.back")
 	coop_rule_label.text = Loc.t("room.coop.rule_reward")
 	options_button.text = Loc.t("room.options")
+	quick_team_button.text = Loc.t("room.team.edit")
 	options_title_label.text = Loc.t("room.options.title")
 	options_close_button.text = Loc.t("room.options.close")
 	for m in _mode_labels:
@@ -599,8 +607,9 @@ func _refresh_lobby() -> void:
 	var votes: Dictionary = session.get_rematch_votes()
 	for which in ids:
 		_refresh_seat_row(which, rs, votes)
-		if coop and session.relation_of(which) == "ai":
-			(seat_rows[which]["row"] as Control).visible = session.has_encounter()
+		var ai: bool = coop and session.relation_of(which) == "ai"
+		(seat_rows[which]["row"] as Control).visible = (session.has_encounter() if ai else true) and not (coop and rs == "planning" and not ai)
+		(seat_rows[which]["status"] as Control).visible = not (coop and rs == "planning" and ai)
 
 	var my_ready: bool = session.is_my_ready()
 	var invite_url: String = session.get_invite_url()
@@ -615,15 +624,18 @@ func _refresh_lobby() -> void:
 	share_button.visible = bridge != null and bridge.can_share()
 	copy_result_label.visible = true
 	countdown_label.visible = rs == "countdown" or rs == "ready" or rs == "planning"
+	quick_team_button.visible = coop and rs == "planning"
+	quick_team_button.disabled = not online
 	ready_button.visible = full or rs == "ready" or rs == "countdown" or rs == "planning"
 	if coop:
 		ready_button.visible = rs == "planning" or rs == "countdown" or (rs == "both_joined" and not session.has_encounter())
 	ready_button.disabled = not online
 	ready_button.text = Loc.t("room.cancel_ready" if my_ready else "room.ready")
-	team_button.visible = rs != "playing" and rs != "finished" and rs != "closed"
+	team_button.visible = rs != "playing" and rs != "finished" and rs != "closed" and not (coop and rs == "planning")
 	team_button.disabled = not online
 	team_button.text = Loc.t("room.team.edit")
 	options_button.visible = rs != "playing" and rs != "closed"
+	options_button.add_theme_font_size_override("font_size", 26 if coop and rs == "planning" else 30)
 	coop_panel.visible = coop
 	coop_rule_label.visible = coop
 	if not coop:
@@ -679,7 +691,7 @@ func _refresh_lobby() -> void:
 	elif full:
 		if coop and rs == "planning":
 			status = Loc.t("room.coop.planning.title")
-			sub = Loc.t("room.coop.planning.wait" if my_ready else "room.coop.planning.edit")
+			sub = Loc.t("room.coop.planning.wait") if my_ready else ""
 		elif team_mode:
 			status = Loc.t("room.state.all_joined")
 			sub = Loc.t("room.state.all_joined.wait_others", {"ready": session.count_ready(), "total": total}) if my_ready else Loc.t("room.state.both_joined.tap_ready")
@@ -710,6 +722,8 @@ func _refresh_lobby() -> void:
 		sub = Loc.t("room.team.update_failed")
 	status_label.text = status
 	sub_label.text = sub
+	title_label.visible = not (coop and rs == "planning")
+	sub_label.visible = sub != ""
 	_update_countdown()
 
 
@@ -881,6 +895,11 @@ func _on_recreate_pressed() -> void:
 func _on_ready_pressed() -> void:
 	ui_sound.emit("ui_click")
 	session.set_ready(not session.is_my_ready())
+
+
+func _on_team_pressed() -> void:
+	ui_sound.emit("ui_click")
+	team_requested.emit()
 
 
 func _on_rematch_pressed() -> void:
