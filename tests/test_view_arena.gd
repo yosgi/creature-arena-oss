@@ -64,6 +64,7 @@ func _run() -> void:
 	await _run_battle(true, false, "opponent", false)
 	await _run_battle(false, true, "opponent", true)
 	await _test_v3_events()
+	await _test_evolution_low_effects()
 	await _test_auto_signature()
 	await _test_aim_preview_shapes()
 	await _test_remote_interpolation()
@@ -381,19 +382,32 @@ func _test_v3_events() -> void:
 	_tick_view(view, DT)
 	var starting_view = view.get_unit_view("player_0")
 	_check(starting_view != null and starting_view.stage_sprite_dirs.has(2) and not starting_view.stage_sprites.has(2), "future evolution atlas stays unloaded before evolution")
-	# 进化：阶段、闪光 / 光环、光柱特效、飘字
+	# 进化：先是新旧形态白色剪影交替（越切越快），结束瞬间揭晓：闪光 / 光环、光柱与爆光、飘字
 	sim.evolve_unit("player_0")
 	var texts_before: int = view.floating_text_count()
 	_drain(sim, view)
 	var v0 = view.get_unit_view("player_0")
-	_check(v0.evo_aura > 0.0 and v0.evo_flash > 0.0, "evolved: flash + aura started")
-	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evolved: light pillars")
-	_check(view.floating_text_count() >= texts_before + 1, "evolved: name text shown")
+	_check(v0.evo_morph > 0.0 and v0.evo_flash <= 0.0, "evolved: silhouette morph started before the reveal")
+	_check(v0.evo_old_sprites != null and v0.evo_old_sprites.sprite_dir == "res://assets/pokemon/pikachu", "evolved: old form kept for the morph")
+	_check(not view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evolved: no pillars until the reveal")
 	_tick_view(view, DT)
 	_check(v0.evolution_stage == 2 and v0.max_stage == 2, "evolved: stage %d/%d" % [v0.evolution_stage, v0.max_stage])
 	_check(v0.sprites.sprite_dir == "res://assets/pokemon/raichu", "evolved: stage 2 uses Raichu sprite")
+	_check(v0.evo_old_sprites != null and v0.evo_old_sprites != v0.sprites, "evolved: morph alternates old and new forms")
 	_check(v0.stage_sprites.has(2), "evolved: Raichu atlas loads when evolution happens")
 	_check(v0.current_scale() > 1.0, "evolved: slightly larger body (no evolved sprite needed)")
+	var seen_forms := {}
+	for i in 60:
+		if v0.evo_morph <= 0.0:
+			break
+		seen_forms[v0.evo_shows_new()] = true
+		_tick_view(view, DT)
+	_check(seen_forms.size() == 2, "evolved: both forms shown during the morph")
+	_check(v0.evo_morph <= 0.0 and v0.evo_old_sprites == null, "evolved: morph finishes and releases the old form")
+	_check(v0.evo_aura > 0.0 and v0.evo_flash > 0.0, "evolved: flash + aura start at the reveal")
+	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evolved: light pillars")
+	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.ASSET), "evolved: holy burst atlas sprites")
+	_check(view.floating_text_count() >= texts_before + 1, "evolved: name text shown")
 	var joined := " ".join(view.get_floating_texts())
 	_check(joined.contains("Raichu") and joined.contains("Evolved!"), "evolved: evolution text shown (%s)" % joined)
 	_check(not joined.contains(Loc.t("battle.fx.auto_unlocked")), "evolved: no redundant auto-unlock text (%s)" % joined)
@@ -765,6 +779,40 @@ func _test_effect_prewarm() -> void:
 	_check(tex != null and tex.get_width() == 128, "particle imported at gameplay size")
 	await process_frame
 	view.free()
+
+
+# 低特效模式的进化：不做剪影交替，事件当帧直接揭晓（闪光 + 光柱 + 爆光 + 飘字）；变形中倒下则不再揭晓
+func _test_evolution_low_effects() -> void:
+	var sim = UiMock.new()
+	sim.drain_events()
+	var view := _make_view(sim)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	view.set_effect_density(0.3)
+	_tick_view(view, DT)
+	_check(view.is_low_effects(), "evo low: low effects on")
+	var texts_before: int = view.floating_text_count()
+	sim.evolve_unit("player_0")
+	_drain(sim, view)
+	var v0 = view.get_unit_view("player_0")
+	_check(v0.evo_morph <= 0.0 and v0.evo_old_sprites == null, "evo low: no silhouette morph")
+	_check(v0.evo_flash > 0.0 and v0.evo_aura > 0.0, "evo low: reveal flash at once")
+	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evo low: pillars at once")
+	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.ASSET), "evo low: holy burst at once")
+	_check(view.floating_text_count() >= texts_before + 1, "evo low: name text at once")
+	await process_frame
+	# 正常特效：变形中倒下 → 收尾，不放揭晓特效
+	view.set_effect_density(1.0)
+	view.get_pixel_effect_layer().clear()
+	var v1 = view.get_unit_view("opponent_0")
+	view.handle_event({"type": "evolved", "unit_id": "opponent_0", "side": "opponent", "stage": 2})
+	_check(v1 != null and v1.evo_morph > 0.0, "evo: morph starts at full effects")
+	v1.start_faint()
+	for i in 40:
+		_tick_view(view, DT)
+	_check(v1.evo_morph <= 0.0 and v1.evo_flash <= 0.0 and v1.evo_old_sprites == null, "evo: fainting mid-morph cancels the reveal")
+	_check(not view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evo: no burst for a fainted unit")
+	view.queue_free()
+	await process_frame
 
 
 # 切换语言：在飞的飘字按新语言渲染；单位、木桶等画面状态不变
