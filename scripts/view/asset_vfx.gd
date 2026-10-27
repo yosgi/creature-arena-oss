@@ -6,8 +6,8 @@ const CATALOG := "res://assets/effects/layered/catalog.json"
 const SHEETS := {
 	"spell": "res://assets/effects/layered/spell_atlas.png",
 	"foozle": "res://assets/effects/layered/foozle_atlas.png",
-	# Neutral white hit sprites, tinted per type at draw time. Optional: until the
-	# sheet and its catalog rows land, contact hits keep the vector fallback.
+	# Neutral white hit sprites (greyscale, from SpritePilot and Cooked FX), tinted
+	# per type at draw time. Rows missing from the catalog fall back to vector arcs.
 	"hits": "res://assets/effects/layered/hit_atlas.png",
 }
 # The colour atlases have nothing neutral, so body blows of these types use the

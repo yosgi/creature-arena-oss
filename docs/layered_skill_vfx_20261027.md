@@ -25,6 +25,9 @@
 - [Foozle Pixel Magic Effects](https://foozlecc.itch.io/pixel-magic-sprite-effects)，CC0。10 组 64×64 动画已合为一个游戏图集。
 - [reodesuxz Pixel Spell and Magic FX](https://reodesuxz.itch.io/free-pixel-spell-and-magic-fx-sprites-animated-32x32)，可用于个人或商业游戏，不要求署名；授权禁止把素材单独作为素材包再分发。47 组 32×32 动画已合为游戏图集；仓库不包含原始 ZIP、独立逐帧文件、GIF 或 4 倍图。不得从本项目抽取图集作为独立素材库再分发。
 - 第三套 WsT 付费素材尚未购买，因此本次未纳入。
+- 中性命中图集 `hit_atlas.png`（一般、格斗、钢系接触攻击，绘制时按属性染色）由下面两套素材转为灰度后合成，64×64 一格：
+  - [SpritePilot 免费素材](https://spritepilot.com/free-game-assets)，CC0 1.0；包内 README 声明由程序逐像素绘制、非 AI 生成。用于命中火花 `hit_spark`、暴击 `hit_crit`。
+  - [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx)，The Cooked Works 授权：可在游戏中修改、组合并随游戏发布；禁止单独转售、再分发或上传到素材站、仓库；作者声明制作时借助生成式 AI 编写绘制代码。用于斩击 `hit_slash`、重击地裂 `hit_heavy`、落地扬尘 `dust_land`。仓库为私有，只包含合成后的灰度图集；不得从本项目抽取图集作为独立素材再分发。
 
 运行时只加载两个图集，各自约 2.0 MB 和 1.5 MB 的 RGBA 纹理上限。图集原始 PNG 合计约 135 KB。起手和命中每阶段最多新增一个贴图动画；地面残留有 0.35 秒同位置节流。所有一次性动画继续受 `EffectLayer` 的数量和同屏密度限制；低特效模式仅保留一个命中贴图，不播额外蓄力、光束或残留。大招预警始终保留。比赛开始时分帧预热当场宝可梦会用到的图集区域，减少首招加载停顿。
 

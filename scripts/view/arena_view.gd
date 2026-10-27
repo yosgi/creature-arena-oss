@@ -948,9 +948,14 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 				var tint := Color.WHITE
 				if AssetVfx.is_tintable(asset_id):
 					tint = base_col
-					if asset_id == "hit_heavy":
-						size *= 1.25
-				_pfx.spawn_asset(place, size, asset, 0.48 if phase == "cast" else 0.42, false, tint)
+				if asset_id == "hit_heavy":
+					# 重击素材是俯视的地面冲击环：压扁铺在目标脚下，身上另补一个命中火花，不盖住精灵
+					_ground_assets.spawn_asset(ctx["target_feet"], size * 1.15, asset, 0.5, true, tint)
+					var spark: Dictionary = AssetVfx.frames("hit_spark")
+					if not spark.is_empty():
+						_pfx.spawn_asset(place, size * 0.9, spark, 0.36, false, tint)
+				else:
+					_pfx.spawn_asset(place, size, asset, 0.48 if phase == "cast" else 0.42, false, tint)
 				n += 1
 		if phase == "impact" and not is_low_effects():
 			var ground_id: String = AssetVfx.pick(pid, profile, "ground")
