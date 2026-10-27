@@ -682,6 +682,7 @@ func handle_event(ev: Dictionary) -> void:
 				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
 				cast_ctx["k"] = _regular_vfx_scale(amid, v)
+				cast_ctx["windup"] = float(ev.get("windup", 0.68))
 				_play_phase(get_vfx_profile_id(amid), "cast", cast_ctx)
 		"projectile_launched":
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
@@ -909,6 +910,7 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 			_pfx.spawn_asset_beam(ctx["caster"], ctx["target"], 20.0 * k, AssetVfx.frames(beam_id))
 			n += 1
 	if phase in ["cast", "impact"]:
+		_play_move_choreography(pid, phase, ctx, base_col, k)
 		var asset_id: String = AssetVfx.pick(pid, profile, phase)
 		if asset_id != "" and (not is_low_effects() or phase == "impact"):
 			var asset: Dictionary = AssetVfx.frames(asset_id)
@@ -931,6 +933,35 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 	if _vfx_log.size() > 64:
 		_vfx_log.pop_front()
 	return n
+
+
+func _play_move_choreography(pid: String, phase: String, ctx: Dictionary, col: Color, scale: float) -> void:
+	var style := ""
+	if phase == "cast":
+		match pid:
+			"surf": style = "wave"
+			"rock_slide": style = "rocks"
+			"bubble_beam": style = "bubbles"
+			"petal_dance": style = "storm"
+	elif phase == "impact":
+		match pid:
+			"solar_beam", "hyper_beam": style = "beam"
+			"blizzard", "icy_wind", "ice_signature": style = "storm"
+			"psychic": style = "psychic"
+			"leech_seed": style = "drain"
+			"earthquake": style = "quake"
+	if style == "" or (is_low_effects() and style in ["storm", "bubbles"]):
+		return
+	var origin: Vector2 = ctx["caster"]
+	var target: Vector2 = ctx["target"]
+	if style in ["storm", "rocks", "quake"]:
+		target = ctx["point"]
+	var duration := 0.68 if style in ["wave", "rocks", "bubbles", "beam"] else 0.55
+	if phase == "cast" and style in ["wave", "rocks", "bubbles"]:
+		duration = maxf(0.45, float(ctx.get("windup", duration)))
+	if style == "storm":
+		duration = 1.0
+	_fx.spawn_move_choreography(style, origin, target, col, scale, duration)
 
 
 # 状态施加时记录持续特效（profile.aura 优先）；快照恢复时没有记录，按 status_auras / 类别推断
@@ -1554,6 +1585,7 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		# v5：大招起手仪式（profile cast，略放大）
 		var tctx := _ctx(v, null, to_display(_vec(ev.get("center", ev.get("origin", Vector2.ZERO)))))
 		tctx["k"] = 1.25
+		tctx["windup"] = float(ev.get("windup", 1.0))
 		_play_phase(get_vfx_profile_id(str(ev.get("move_id", ""))), "cast", tctx)
 
 
@@ -1671,6 +1703,8 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			"slam", "quake":
 				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.6})
 				_fx.spawn_debris(focus, col, 7, 0.55)
+				if pattern == "quake":
+					_fx.spawn_move_choreography("quake", focus, focus, col, 1.25, 0.42)
 			"clones":
 				_fx.spawn_prim("afterimage", focus, focus, col, {"n": 3, "r": 46.0, "life": 0.5})
 			"counter":

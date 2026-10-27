@@ -27,8 +27,8 @@ func _initialize() -> void:
 					quit(1)
 					return
 			used[name] = true
-	if AssetVfx.pick("earthquake", lib.profile("earthquake"), "impact") != "foozle_earth_spike":
-		push_error("Earthquake lost its earth spike impact")
+	if AssetVfx.pick("earthquake", lib.profile("earthquake"), "impact") != "":
+		push_error("Earthquake's timed pulse must remain visible")
 		quit(1)
 		return
 	if AssetVfx.pick("razor_leaf", lib.profile("razor_leaf"), "travel") != "":
@@ -50,10 +50,38 @@ func _initialize() -> void:
 		push_error("Layered asset effects did not spawn")
 		quit(1)
 		return
+	for style in ["wave", "beam", "rocks", "storm", "psychic", "drain", "bubbles", "quake"]:
+		layer.spawn_move_choreography(style, Vector2(20, 20), Vector2(90, 50), Color.WHITE)
+	if layer.effect_count() != 11:
+		push_error("Move choreography effects did not spawn")
+		quit(1)
+		return
 	layer.clear()
 	layer.queue_free()
 	var arena = ArenaView.new()
 	root.add_child(arena)
+	var choreography := {
+		"surf": ["cast", EffectLayer.Kind.MOVE_WAVE],
+		"rock_slide": ["cast", EffectLayer.Kind.MOVE_ROCKS],
+		"bubble_beam": ["cast", EffectLayer.Kind.MOVE_BUBBLES],
+		"petal_dance": ["cast", EffectLayer.Kind.MOVE_STORM],
+		"solar_beam": ["impact", EffectLayer.Kind.MOVE_BEAM],
+		"hyper_beam": ["impact", EffectLayer.Kind.MOVE_BEAM],
+		"blizzard": ["impact", EffectLayer.Kind.MOVE_STORM],
+		"icy_wind": ["impact", EffectLayer.Kind.MOVE_STORM],
+		"ice_signature": ["impact", EffectLayer.Kind.MOVE_STORM],
+		"psychic": ["impact", EffectLayer.Kind.MOVE_PSYCHIC],
+		"leech_seed": ["impact", EffectLayer.Kind.MOVE_DRAIN],
+		"earthquake": ["impact", EffectLayer.Kind.MOVE_QUAKE],
+	}
+	for move_id in choreography:
+		arena.get_effect_layer().clear()
+		var spec: Array = choreography[move_id]
+		arena.play_vfx(move_id, str(spec[0]), Vector2(40, 70), Vector2(180, 120))
+		if not arena.get_effect_layer().has_kind(int(spec[1])):
+			push_error("Missing move choreography: " + move_id)
+			quit(1)
+			return
 	arena.queue_free()
 	print("Asset VFX: %d profiles, %d atlas animations used" % [lib.profile_ids().size(), used.size()])
 	quit(0)

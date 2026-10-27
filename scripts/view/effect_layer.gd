@@ -15,7 +15,8 @@ const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 �
 
 enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL,
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
-	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM }
+	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
+	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE }
 
 # profile 基元名 → Kind（spawn_prim 用；未知名返回 false，不报错）
 const PRIM_KINDS := {
@@ -180,6 +181,19 @@ func spawn_asset_beam(origin: Vector2, target: Vector2, width: float, frames: Di
 	_push({"kind": Kind.ASSET_BEAM, "pos": (origin + target) * 0.5, "angle": (target - origin).angle(),
 		"length": origin.distance_to(target), "width": width, "frames": frames, "color": Color.WHITE,
 		"life": life, "t": 0.0})
+
+
+# Signature silhouettes for familiar moves. These draw from the same capped effect pool
+# as ordinary particles, so a crowded mobile battle cannot grow an unbounded scene tree.
+func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, color: Color,
+		scale: float = 1.0, life: float = 0.55) -> void:
+	var kinds := {"wave": Kind.MOVE_WAVE, "beam": Kind.MOVE_BEAM, "rocks": Kind.MOVE_ROCKS,
+		"storm": Kind.MOVE_STORM, "psychic": Kind.MOVE_PSYCHIC, "drain": Kind.MOVE_DRAIN,
+		"bubbles": Kind.MOVE_BUBBLES, "quake": Kind.MOVE_QUAKE}
+	if not kinds.has(style):
+		return
+	_push({"kind": kinds[style], "pos": origin, "to": target, "color": color,
+		"s": scale, "life": maxf(0.15, life), "t": 0.0, "seed": randi() % 997})
 
 
 # 全场波纹：从 origin 扩散，圆环被夹在场地矩形内，最终贴边成圆角矩形
@@ -419,6 +433,22 @@ func _draw() -> void:
 				draw_set_transform(pos, float(e["angle"]), Vector2.ONE)
 				draw_texture_rect_region(beam["tex"], Rect2(-length * 0.5, -width * 0.5, length, width), beam_cells[beam_frame], Color(1, 1, 1, minf(1.0, (1.0 - p) * 5.0)))
 				draw_set_transform_matrix(Transform2D.IDENTITY)
+			Kind.MOVE_WAVE:
+				_draw_move_wave(e, p)
+			Kind.MOVE_BEAM:
+				_draw_move_beam(e, p)
+			Kind.MOVE_ROCKS:
+				_draw_move_rocks(e, p)
+			Kind.MOVE_STORM:
+				_draw_move_storm(e, p)
+			Kind.MOVE_PSYCHIC:
+				_draw_move_psychic(e, p)
+			Kind.MOVE_DRAIN:
+				_draw_move_drain(e, p)
+			Kind.MOVE_BUBBLES:
+				_draw_move_bubbles(e, p)
+			Kind.MOVE_QUAKE:
+				_draw_move_quake(e, p)
 			Kind.DEBRIS:
 				_draw_debris(e, p)
 			Kind.PILLARS:
@@ -1163,3 +1193,156 @@ func _draw_fan(e: Dictionary, p: float) -> void:
 		draw_line(c + dir * 12.0, c + dir * length, Color(col, 0.7 * a), 4.0)
 		draw_circle(c + dir * length, 4.0, Color(1, 1, 1, a))
 	draw_arc(c, 20.0 + 20.0 * p, 0.0, TAU, 24, Color(col, a), 3.0, true)
+
+
+func _draw_move_wave(e: Dictionary, p: float) -> void:
+	var a: Vector2 = e["pos"]
+	var b: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var dir := (b - a).normalized() if a.distance_to(b) > 1.0 else Vector2.UP
+	var side := Vector2(-dir.y, dir.x)
+	var scale: float = float(e["s"])
+	var center := a.lerp(b, clampf(p * 1.1, 0.0, 1.0))
+	var fade := minf(1.0, (1.0 - p) * 4.0)
+	for band in 3:
+		var back := dir * float(band) * 13.0 * scale
+		var points := PackedVector2Array()
+		for i in 9:
+			var u := float(i) / 8.0 * 2.0 - 1.0
+			points.append(center - back + side * u * 52.0 * scale + dir * (1.0 - u * u) * 15.0 * scale)
+		draw_polyline(points, Color(col.lightened(0.25 * float(2 - band)), fade * (0.9 - 0.2 * float(band))),
+			(7.0 - float(band) * 1.5) * scale, true)
+	for i in 5:
+		var u := float(i) / 4.0 * 2.0 - 1.0
+		var q := center + side * u * 44.0 * scale + dir * (18.0 + 8.0 * sin(float(i) * 2.4)) * scale
+		draw_circle(q, (2.0 + float(i % 2)) * scale, Color(0.88, 0.98, 1.0, fade))
+
+
+func _draw_move_beam(e: Dictionary, p: float) -> void:
+	var a: Vector2 = e["pos"]
+	var b: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var scale: float = float(e["s"])
+	var reach := minf(1.0, p * 7.0)
+	var end := a.lerp(b, reach)
+	var glow := minf(1.0, p * 9.0) * minf(1.0, (1.0 - p) * 5.0)
+	draw_line(a, end, Color(col, 0.16 * glow), 35.0 * scale, true)
+	draw_line(a, end, Color(col, 0.68 * glow), 15.0 * scale, true)
+	draw_line(a, end, Color.WHITE * Color(1, 1, 1, glow), 5.0 * scale, true)
+	var dir := (b - a).normalized() if a.distance_to(b) > 1.0 else Vector2.RIGHT
+	var side := Vector2(-dir.y, dir.x)
+	for i in 5:
+		var t := fposmod(p * 3.0 + float(i) * 0.23, 1.0) * reach
+		var q := a.lerp(b, t) + side * sin(float(i) * 2.7 + p * 22.0) * 8.0 * scale
+		draw_circle(q, 2.5 * scale, Color(col.lightened(0.55), glow))
+	if reach > 0.98:
+		draw_arc(b, 12.0 * scale * (0.7 + 0.4 * sin(p * 25.0)), 0.0, TAU, 20, Color(col, glow), 3.0 * scale, true)
+
+
+func _draw_move_rocks(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var scale: float = float(e["s"])
+	for i in 5:
+		var phase := clampf(p * 1.35 - float(i) * 0.08, 0.0, 1.0)
+		if phase <= 0.0:
+			continue
+		var x := float((i * 41 + int(e["seed"])) % 90 - 45) * scale
+		var y := float((i * 23) % 35 - 17) * scale
+		var landing := c + Vector2(x, y)
+		var q := landing + Vector2(0, -85.0 * scale * (1.0 - phase) * (1.0 - phase))
+		var radius := (8.0 + float(i % 3) * 3.0) * scale
+		draw_arc(landing, radius * 1.4, 0.0, TAU, 16, Color(col.darkened(0.5), 0.45 * phase), 2.0, true)
+		if phase < 0.92:
+			var poly := PackedVector2Array([q + Vector2(-radius, -radius * 0.2), q + Vector2(-radius * 0.3, -radius),
+				q + Vector2(radius * 0.8, -radius * 0.8), q + Vector2(radius, radius * 0.5), q + Vector2(-radius * 0.5, radius)])
+			draw_colored_polygon(poly, Color(col.darkened(0.2), 1.0))
+			draw_polyline(PackedVector2Array([poly[0], poly[1], poly[2], poly[3], poly[4], poly[0]]), Color(col.lightened(0.25), 0.8), 2.0)
+		else:
+			draw_arc(landing, radius * (1.0 + (phase - 0.92) * 12.0), 0.0, TAU, 16, Color(col, (1.0 - phase) * 10.0), 3.0, true)
+
+
+func _draw_move_storm(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var scale: float = float(e["s"])
+	var alpha := minf(1.0, p * 5.0) * minf(1.0, (1.0 - p) * 4.0)
+	var radius := 70.0 * scale
+	draw_arc(c, radius, 0.0, TAU, 32, Color(col, 0.45 * alpha), 2.0, true)
+	for i in 15:
+		var theta := float(i) * 2.399 + p * (3.0 + float(i % 3) * 0.5)
+		var r := radius * (0.2 + 0.75 * float((i * 37) % 13) / 13.0)
+		var q := c + Vector2(cos(theta), sin(theta) * 0.55) * r
+		var tail := Vector2(cos(theta + 0.7), sin(theta + 0.7) * 0.55) * (7.0 + float(i % 4) * 3.0) * scale
+		draw_line(q - tail, q, Color(col.lightened(0.5), alpha), 2.0 * scale, true)
+		if i % 3 == 0:
+			draw_circle(q, 2.0 * scale, Color.WHITE * Color(1, 1, 1, alpha))
+
+
+func _draw_move_psychic(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var scale: float = float(e["s"])
+	var fade := minf(1.0, (1.0 - p) * 4.0)
+	for i in 3:
+		var r := (55.0 - p * 44.0 + float(i) * 10.0) * scale
+		draw_set_transform(c, p * (1.5 + float(i) * 0.4), Vector2(1.0, 0.65))
+		draw_arc(Vector2.ZERO, maxf(7.0, r), 0.0, TAU, 32, Color(col.lightened(float(i) * 0.16), fade * (0.9 - 0.18 * float(i))), 3.0 * scale, true)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if p > 0.63:
+		draw_line(c - Vector2(21, 0) * scale, c + Vector2(21, 0) * scale, Color.WHITE * Color(1, 1, 1, fade), 3.0 * scale)
+
+
+func _draw_move_drain(e: Dictionary, p: float) -> void:
+	var source: Vector2 = e["pos"]
+	var target: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var scale: float = float(e["s"])
+	var fade := minf(1.0, (1.0 - p) * 4.0)
+	draw_line(target, source, Color(col, fade * 0.24), 6.0 * scale, true)
+	for i in 7:
+		var t := fposmod(p * 1.8 + float(i) / 7.0, 1.0)
+		var q := target.lerp(source, t)
+		draw_circle(q, (2.5 + float(i % 3)) * scale, Color(col.lightened(0.45), fade))
+	draw_arc(target, 20.0 * scale, 0.0, TAU, 24, Color(col, fade * 0.7), 2.0, true)
+	draw_arc(source, (8.0 + 12.0 * p) * scale, 0.0, TAU, 24, Color(col.lightened(0.4), fade), 2.0, true)
+
+
+func _draw_move_bubbles(e: Dictionary, p: float) -> void:
+	var a: Vector2 = e["pos"]
+	var b: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var scale: float = float(e["s"])
+	var direction := (b - a).normalized() if a.distance_to(b) > 1.0 else Vector2.RIGHT
+	var side := Vector2(-direction.y, direction.x)
+	for i in 5:
+		var t := clampf(p * 1.55 - float(i) * 0.12, 0.0, 1.0)
+		if t <= 0.0 or t >= 1.0:
+			continue
+		var q := a.lerp(b, t) + side * sin(t * 8.0 + float(i) * 1.8) * 13.0 * scale
+		var r := (7.0 + float(i % 3) * 2.0) * scale
+		draw_circle(q, r, Color(col, 0.18))
+		draw_arc(q, r, -PI * 0.9, PI * 0.3, 14, Color(0.9, 1.0, 1.0, 0.9), 2.0 * scale, true)
+		draw_circle(q + Vector2(-r * 0.3, -r * 0.35), 2.0 * scale, Color.WHITE)
+
+
+func _draw_move_quake(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["to"]
+	var col: Color = e["color"]
+	var scale: float = float(e["s"])
+	for pulse in 1:
+		var t := (p - float(pulse) * 0.28) / 0.42
+		if t < 0.0 or t > 1.0:
+			continue
+		var r := (12.0 + 86.0 * t) * scale
+		var pts := PackedVector2Array()
+		for i in 25:
+			var ang := TAU * float(i) / 24.0
+			var jag := 1.0 + 0.08 * sin(float(i * 17 + pulse * 9))
+			pts.append(c + Vector2(cos(ang), sin(ang) * 0.55) * r * jag)
+		draw_polyline(pts, Color(col, (1.0 - t) * 0.85), 3.0 * scale, true)
+		for i in 6:
+			var ang := TAU * float(i) / 6.0 + float(pulse) * 0.28
+			var at := c + Vector2(cos(ang), sin(ang) * 0.55) * r * 0.6
+			draw_line(at, at + Vector2(cos(ang + 0.25), sin(ang + 0.25) * 0.55) * 15.0 * scale,
+				Color(col.darkened(0.35), (1.0 - t) * 0.8), 2.0 * scale)

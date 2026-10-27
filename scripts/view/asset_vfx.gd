@@ -37,6 +37,11 @@ static func frames(id: String) -> Dictionary:
 
 
 static func pick(profile_id: String, profile: Dictionary, phase: String) -> String:
+	# These moves have their own timed silhouettes in EffectLayer; a generic atlas
+	# circle on top would hide the direction or the individual damage pulses.
+	if profile_id in ["surf", "rock_slide", "earthquake", "solar_beam", "hyper_beam",
+			"blizzard", "psychic", "leech_seed", "petal_dance", "bubble_beam"] and phase in ["cast", "impact"]:
+		return ""
 	var type: String = str(profile.get("type", "normal"))
 	var travel: Dictionary = profile.get("travel", {})
 	var shape: String = str(travel.get("shape", "none"))

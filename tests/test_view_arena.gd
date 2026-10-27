@@ -720,7 +720,7 @@ func _test_remote_interpolation() -> void:
 	_check(not view.get_telegraph_ids().has(tg_id), "remote: telegraph hidden once snapshot drops it")
 	var before: int = view.get_pixel_effect_layer().effect_count()
 	view.handle_event({"type": "signature_resolved", "telegraph_id": tg_id, "unit_id": caster.id, "side": "player", "move_id": str((saved[0] as Dictionary)["move_id"]), "hit_ids": []})
-	_check(view.get_pixel_effect_layer().effect_count() == before + 2 and view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.ELEMENTAL), "remote: late resolve plays area and elemental effects")
+	_check(view.get_pixel_effect_layer().effect_count() >= before + 2 and view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.ELEMENTAL), "remote: late resolve plays area and elemental effects")
 	_check(view.get_shake_strength() > 0.0 and view.get_flash_alpha() > 0.0, "remote: late resolve shakes and flashes")
 	await process_frame
 	view.free()

@@ -269,9 +269,35 @@
       "min_interval": 0.3,
       "max_concurrent": 1,
       "priority": 1
-    }
+    },
+    "move_water_cast": {"path": "res://assets/audio/moves/bubble.ogg", "volume_db": -10.0, "pitch_jitter": 0.03, "min_interval": 0.18, "max_concurrent": 2, "priority": 1},
+    "move_water_hit": {"path": "res://assets/audio/moves/water_splash.ogg", "volume_db": -9.0, "pitch_jitter": 0.03, "min_interval": 0.22, "max_concurrent": 2, "priority": 2},
+    "move_earth_cast": {"path": "res://assets/audio/moves/earth.ogg", "volume_db": -9.0, "pitch": 1.12, "pitch_jitter": 0.02, "min_interval": 0.55, "max_duration": 0.9, "fade_out": 0.15, "max_concurrent": 1, "priority": 2},
+    "move_earth_hit": {"path": "res://assets/audio/moves/earth.ogg", "volume_db": -7.0, "pitch": 0.82, "pitch_jitter": 0.02, "min_interval": 0.38, "max_duration": 0.58, "fade_out": 0.1, "max_concurrent": 2, "priority": 2},
+    "move_beam_charge": {"path": "res://assets/audio/moves/magic.ogg", "volume_db": -10.0, "pitch": 0.82, "pitch_jitter": 0.0, "min_interval": 0.6, "max_concurrent": 1, "priority": 2},
+    "move_beam_fire": {"path": "res://assets/audio/moves/laser.mp3", "volume_db": -6.0, "pitch": 0.85, "pitch_jitter": 0.0, "min_interval": 0.42, "max_concurrent": 2, "priority": 3},
+    "move_ice": {"path": "res://assets/audio/moves/ice.wav", "volume_db": -12.0, "pitch_jitter": 0.02, "min_interval": 0.8, "max_concurrent": 1, "priority": 2},
+    "move_psychic": {"path": "res://assets/audio/moves/magic.ogg", "volume_db": -10.0, "pitch": 1.12, "pitch_jitter": 0.01, "min_interval": 0.5, "max_concurrent": 1, "priority": 2},
+    "move_drain": {"path": "res://assets/audio/moves/drain.ogg", "volume_db": -11.0, "pitch_jitter": 0.0, "min_interval": 1.2, "max_duration": 1.2, "fade_out": 0.2, "max_concurrent": 1, "priority": 2},
+    "move_petal": {"path": "res://assets/audio/moves/magic.ogg", "volume_db": -12.0, "pitch": 1.35, "pitch_jitter": 0.02, "min_interval": 0.5, "max_concurrent": 1, "priority": 2}
+  },
+  "move_sounds": {
+    "surf": {"cast": "move_water_cast", "impact": "move_water_hit"},
+    "bubble_beam": {"cast": "move_water_cast", "impact": "move_water_hit"},
+    "rock_slide": {"cast": "move_earth_cast", "impact": "move_earth_hit"},
+    "earthquake": {"cast": "move_earth_cast", "impact": "", "pulse": "move_earth_hit"},
+    "solar_beam": {"cast": "move_beam_charge", "impact": "move_beam_fire"},
+    "hyper_beam": {"cast": "move_beam_charge", "impact": "move_beam_fire"},
+    "blizzard": {"cast": "move_beam_charge", "impact": "move_ice"},
+    "icy_wind": {"cast": "move_beam_charge", "impact": "move_ice"},
+    "roster_ice_ultimate": {"cast": "move_beam_charge", "impact": "move_ice"},
+    "roster_ice_ultimate_plus": {"cast": "move_beam_charge", "impact": "move_ice"},
+    "psychic": {"cast": "move_psychic", "impact": "move_psychic"},
+    "leech_seed": {"cast": "move_petal", "impact": "move_drain"},
+    "petal_dance": {"cast": "move_petal", "impact": "move_petal"}
   },
   "events": {
+    "attack_started": {"side_from": "unit_id", "sfx": ""},
     "card_drawn": {
       "own_only": true,
       "sfx": "card_draw"

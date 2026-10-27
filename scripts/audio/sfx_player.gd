@@ -29,6 +29,7 @@ const SILENT_DB := -80.0
 var config: Dictionary = {}
 var sounds: Dictionary = {}       # sfx_id -> 定义
 var event_map: Dictionary = {}    # event type -> sfx id 或条件映射
+var move_sounds: Dictionary = {}  # move base id -> {cast, impact, pulse}; overrides generic combat events
 var ui_map: Dictionary = {}       # ui id -> sfx id
 var volume := 0.7                 # 线性 0..1
 var muted := false
@@ -74,6 +75,7 @@ func load_config(cfg: Dictionary) -> void:
 	config = cfg
 	sounds = _dict(cfg.get("sounds", {}))
 	event_map = _dict(cfg.get("events", {}))
+	move_sounds = _dict(cfg.get("move_sounds", {}))
 	ui_map = _dict(cfg.get("ui", {}))
 	var mix := _dict(cfg.get("mix", {}))
 	_opponent_db = float(mix.get("opponent_volume_db", -4.0))
@@ -181,6 +183,11 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 		return ""
 	if bool(ev.get("refreshed", false)) and str(ev.get("type", "")) == "status_applied":
 		return ""
+	if str(ev.get("type", "")) == "identity_proc" and str(ev.get("rule_id", "")) == "leech_drain":
+		return "move_drain"
+	var move_sound: Variant = _move_sound_for_event(ev)
+	if move_sound != null:
+		return str(move_sound)
 	var entry: Variant = event_map.get(str(ev.get("type", "")), null)
 	if entry == null:
 		return ""
@@ -198,6 +205,26 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 		if c is Dictionary and _case_matches(c as Dictionary, ev, viewer_side):
 			return str((c as Dictionary).get("sfx", ""))
 	return str(rule.get("sfx", ""))
+
+
+func _move_sound_for_event(ev: Dictionary) -> Variant:
+	if str(ev.get("type", "")) == "damage" and (bool(ev.get("critical", false)) or bool(ev.get("protected", false))):
+		return null
+	var move_id := str(ev.get("move_id", ""))
+	if move_id == "":
+		return null
+	move_id = move_id.get_slice("@", 0).trim_prefix("canon_")
+	var overrides: Dictionary = _dict(move_sounds.get(move_id, {}))
+	if overrides.is_empty():
+		return null
+	var stage := ""
+	match str(ev.get("type", "")):
+		"attack_started", "skill_used", "signature_telegraph": stage = "cast"
+		"damage", "signature_resolved": stage = "impact"
+		"ultimate_pulse": stage = "pulse"
+	if stage != "" and overrides.has(stage):
+		return overrides[stage]
+	return null
 
 
 # 事件归属方：优先 ev.side；否则按映射的 side_from 字段（单位 id 形如 <side>_<slot>）推出
@@ -259,7 +286,11 @@ func play_sfx(sfx_id: String, volume_offset_db: float = 0.0) -> bool:
 	var length: float = stream.get_length()
 	if length <= 0.0:
 		length = 1.0
-	var voice := {"sfx_id": sfx_id, "player": p, "end": _clock + length / pitch, "priority": priority, "base_db": base_db}
+	var max_duration: float = float(def.get("max_duration", 0.0))
+	if max_duration > 0.0:
+		length = minf(length, max_duration * pitch)
+	var voice := {"sfx_id": sfx_id, "player": p, "end": _clock + length / pitch, "priority": priority,
+		"base_db": base_db, "fade_out": float(def.get("fade_out", 0.0))}
 	_voices.append(voice)
 	_last_played[sfx_id] = _clock
 	if priority >= _duck_trigger:
@@ -377,6 +408,9 @@ func _voice_db(voice: Dictionary) -> float:
 	var db: float = float(voice["base_db"]) + linear_to_db(volume)
 	if is_ducking() and int(voice["priority"]) <= _duck_max_priority:
 		db += _duck_db
+	var fade: float = float(voice.get("fade_out", 0.0))
+	if fade > 0.0:
+		db += linear_to_db(clampf((float(voice["end"]) - _clock) / fade, 0.01, 1.0))
 	return maxf(SILENT_DB, db)
 
 

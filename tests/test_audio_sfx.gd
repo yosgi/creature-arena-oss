@@ -141,6 +141,11 @@ func _test_config_integrity() -> void:
 				referenced.append(str((c as Dictionary).get("sfx", "")))
 	for u in ui:
 		referenced.append(str(ui[u]))
+	for move_id in cfg.get("move_sounds", {}):
+		for stage in (cfg["move_sounds"][move_id] as Dictionary):
+			var sound_id := str(cfg["move_sounds"][move_id][stage])
+			if sound_id != "":
+				referenced.append(sound_id)
 	for sfx_id in referenced:
 		_check(sounds.has(sfx_id), "referenced sfx id %s defined in sounds" % sfx_id)
 	# 路径只出现在 sfx_config.json：音频路径不写在 app / ui / view 脚本里
@@ -172,7 +177,13 @@ func _test_mapping() -> void:
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "speed_up", "refreshed": true}, "player") == "", "duration refresh has no repeated status sound")
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "hit_ids": ["opponent_0"]}, "player") == "signature_hit", "signature hit")
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "hit_ids": []}, "player") == "signature_miss", "signature miss")
-	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "move_id": "canon_earthquake", "hit_ids": []}, "player") == "signature_cast", "quake starts a sequence rather than playing a miss sound")
+	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "move_id": "canon_earthquake", "hit_ids": []}, "player") == "", "quake resolution waits for audible pulses")
+	_check(p.resolve_event({"type": "ultimate_pulse", "side": "player", "move_id": "canon_earthquake"}, "player") == "move_earth_hit", "quake pulse has an earth impact")
+	_check(p.resolve_event({"type": "signature_telegraph", "side": "player", "move_id": "canon_solar_beam"}, "player") == "move_beam_charge", "solar beam charges audibly")
+	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "move_id": "canon_solar_beam"}, "player") == "move_beam_fire", "solar beam fires audibly")
+	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "canon_bubble_beam", "amount": 9}, "player") == "move_water_hit", "bubble beam uses a water impact")
+	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "canon_bubble_beam", "periodic": true, "amount": 2}, "player") == "", "periodic move damage remains silent")
+	_check(p.resolve_event({"type": "identity_proc", "family": "bulbasaur", "rule_id": "leech_drain", "unit_id": "player_0"}, "player") == "move_drain", "Bulbasaur leech drain has a distinct sound")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "signature"}, "player") == "signature_cast", "signature card cast")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "evolve"}, "player") == "card_play", "normal card play")
 	_check(p.resolve_event({"type": "battle_ended", "winner": "opponent"}, "opponent") == "battle_win", "guest wins -> win sting")
@@ -215,6 +226,11 @@ func _test_v5_throttle() -> void:
 	_check(p.play_event(crit_ev, "player"), "crit after interval plays")
 	var ctrl := {"type": "status_applied", "unit_id": "opponent_0", "status": "sleep"}
 	_check(p.play_event(ctrl, "player") and not p.play_event(ctrl, "player"), "control sound throttled")
+	p.stop_all()
+	p.reset_throttle()
+	_check(p.play_sfx("move_earth_hit"), "earth pulse plays")
+	p.advance(0.65)
+	_check(p.count_active("move_earth_hit") == 0, "earth pulse voice ends before next impact")
 	p.queue_free()
 	await process_frame
 

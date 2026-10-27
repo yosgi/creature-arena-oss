@@ -210,6 +210,9 @@ func on_identity_proc(ev: Dictionary) -> void:
 			(entry["prims"] as Array).append_array(names)
 		if effects.is_empty():
 			_spawn("sparks", pos_disp, pos_disp, _proc_color(ev, uid, {}), {"n": 6, "reach": 26.0}, entry["prims"])
+	if str(ev.get("rule_id", "")) == "leech_drain" and v != null and tv != null and not _low():
+		_fx().spawn_move_choreography("drain", _body(v), _body(tv), Color("78df90"), 0.75, 0.55)
+		(entry["prims"] as Array).append("drain")
 	proc_log.append(entry)
 	if proc_log.size() > LOG_MAX:
 		proc_log.pop_front()
