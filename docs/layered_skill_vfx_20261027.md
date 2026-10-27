@@ -29,6 +29,24 @@
   - [SpritePilot 免费素材](https://spritepilot.com/free-game-assets)，CC0 1.0；包内 README 声明由程序逐像素绘制、非 AI 生成。用于命中火花 `hit_spark`、暴击 `hit_crit`。
   - [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx)，The Cooked Works 授权：可在游戏中修改、组合并随游戏发布；禁止单独转售、再分发或上传到素材站、仓库；作者声明制作时借助生成式 AI 编写绘制代码。用于斩击 `hit_slash`、重击地裂 `hit_heavy`、落地扬尘 `dust_land`。仓库为私有，只包含合成后的灰度图集；不得从本项目抽取图集作为独立素材再分发。
 
-运行时只加载两个图集，各自约 2.0 MB 和 1.5 MB 的 RGBA 纹理上限。图集原始 PNG 合计约 135 KB。起手和命中每阶段最多新增一个贴图动画；地面残留有 0.35 秒同位置节流。所有一次性动画继续受 `EffectLayer` 的数量和同屏密度限制；低特效模式仅保留一个命中贴图，不播额外蓄力、光束或残留。大招预警始终保留。比赛开始时分帧预热当场宝可梦会用到的图集区域，减少首招加载停顿。
+- 状态图集 `status_atlas.png`（灼伤、中毒、睡眠、眩晕、能力提升、能力下降各一行，64×64 一格，共 1024×384）来自同一套 [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx) 的 status 动画，授权同上。由 `tools/vfx/build_status_atlas.py <解压后的 Pixel 目录> --catalog assets/effects/layered/catalog.json` 把 128 格最近邻缩成 64 格（源图为 4 像素一块，缩小无损、颜色不变）并写回 `status_*` 目录行；脚本不内嵌素材，原始 PNG 与 ZIP 不进仓库。
+
+## 状态特效
+
+状态 → 类别 → 持续特效 id 的归类不变（`VfxLibrary.AURA_BY_CATEGORY`），`VfxLibrary.AURA_SPRITE` 再把其中一部分换成状态图集：
+
+| 状态 | 图集行 | 说明 |
+| --- | --- | --- |
+| 灼伤 | `status_burn` | 右侧腰间火苗 |
+| 中毒、剧毒、寄生种子 | `status_poison` | 右侧毒泡 |
+| 睡眠 | `status_sleep` | 右上 Z |
+| 眩晕、冰冻、畏缩 | `status_stun` | 头顶绕星 |
+| 麻痹 | `status_stun` | 绕星之外保留黄色电花与电网，和眩晕区分 |
+| 攻击、防御、速度提升 | `status_buff` | 左肩上升箭头；同一单位只画一个，加速另保留残影 |
+| 攻击、防御、速度下降 | `status_debuff` | 左下下降箭头；减速另保留脚下漩涡 |
+
+守住屏障、准星、嘲讽、残影、回复、暴击聚焦仍为矢量绘制。常驻小图边长为体型的 30~40 倍（图案约 14~18 像素），约 80%~90% 不透明，摆在身体侧面和头顶、HP 条下方，不挡精灵正面；各单位错开动画相位。施加瞬间在同一侧放一次约两倍大的动画（60 × 体型，85% 不透明，0.6~1.1 秒，即一轮），睡眠和眩晕有图集时不再叠矢量 Zzz / 绕头星。低特效模式下常驻图只画第一帧静止图标，不循环；施加时的一次性动画照常播放。图集缺失时自动回到原来的矢量绘制。
+
+运行时只加载两个图集，各自约 2.0 MB 和 1.5 MB 的 RGBA 纹理上限。图集原始 PNG 合计约 135 KB。状态图集另占 1.5 MB RGBA 纹理（PNG 约 7 KB），开场预热时随其他图集一起加载。起手和命中每阶段最多新增一个贴图动画；地面残留有 0.35 秒同位置节流。所有一次性动画继续受 `EffectLayer` 的数量和同屏密度限制；低特效模式仅保留一个命中贴图，不播额外蓄力、光束或残留。大招预警始终保留。比赛开始时分帧预热当场宝可梦会用到的图集区域，减少首招加载停顿。
 
 映射规则在 `scripts/view/asset_vfx.gd`，图集索引在 `assets/effects/layered/catalog.json`。新增素材时给 `catalog.json` 加一行图集区域，再在 `AssetVfx.pick` 加语义规则；不要按宝可梦逐只硬编码。`tests/test_asset_vfx.gd` 验证全部现有 profile 引用到的图集区域都可加载，且 Foozle 10 组动画都已有招式入口。

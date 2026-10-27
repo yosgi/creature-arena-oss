@@ -33,6 +33,18 @@ const AURA_BY_CATEGORY := {
 	"attack_down": "debuff", "defense_down": "debuff", "paralysis": "static", "sleep": "zzz", "stun": "stars",
 	"protect": "barrier", "heal": "regen", "burn": "flames", "poison": "bubbles", "mark": "mark", "taunt": "taunt",
 }
+# 持续特效 id → 状态图集行（AssetVfx 的 status 图集）；不在表里的保留矢量绘制（屏障、准星、嘲讽、聚焦、回复）。
+# 残影（加速）照画矢量剪影、减速照画脚下漩涡，各叠一个箭头；麻痹与眩晕共用星星，麻痹另画电花区分。
+const AURA_SPRITE := {
+	"flames": "status_burn", "bubbles": "status_poison", "zzz": "status_sleep", "stars": "status_stun", "static": "status_stun",
+	"blades": "status_buff", "guard_up": "status_buff", "afterimage": "status_buff", "debuff": "status_debuff", "slow": "status_debuff",
+}
+# 类别 → 施加瞬间的一次性大图（同一套图集行；暴击提升仍用矢量聚焦）
+const CATEGORY_SPRITE := {
+	"burn": "status_burn", "poison": "status_poison", "sleep": "status_sleep", "paralysis": "status_stun", "stun": "status_stun",
+	"attack_up": "status_buff", "defense_up": "status_buff", "speed_up": "status_buff",
+	"attack_down": "status_debuff", "defense_down": "status_debuff", "speed_down": "status_debuff",
+}
 # 状态图标排序：控制 / 保护最先（最影响操作判断），其次减益、增益
 const CATEGORY_ORDER: Array[String] = ["paralysis", "sleep", "stun", "protect", "taunt", "mark", "burn", "poison", "speed_down",
 	"attack_down", "defense_down", "attack_up", "speed_up", "crit_up", "defense_up", "heal", "other"]

@@ -138,6 +138,19 @@ const SHAKE_LIFE := 0.35
 const SHAKE_AMP := 9.0              # 基准像素（随 view_scale / 1.5 缩放）
 const FLASH_LIFE := 0.16
 const FLASH_ALPHA := 0.5
+# 状态图集（AssetVfx status 行）在身体周围的位置：[相对身体中心的偏移（× 体型）, 边长（× 体型）, 不透明度]。
+# 64 格里图案只占中间约一半，边长 30~40 时图案约 14~18 像素，避开精灵正面和 HP 条（脚底上方 64）。
+const STATUS_SPRITE_SLOTS := {
+	"status_stun": [Vector2(0, -27), 40.0, 0.9],      # 头顶绕星
+	"status_sleep": [Vector2(20, -26), 34.0, 0.85],   # 右上 Z
+	"status_buff": [Vector2(-21, -16), 30.0, 0.8],    # 左肩上升箭头
+	"status_debuff": [Vector2(-21, 6), 30.0, 0.8],    # 左下下降箭头
+	"status_burn": [Vector2(15, 6), 32.0, 0.85],      # 右侧腰间火苗
+	"status_poison": [Vector2(17, -8), 32.0, 0.8],    # 右侧毒泡
+}
+const STATUS_SPRITE_ONESHOT := 60.0     # 施加瞬间一次性大图边长（× 体型），约为常驻图的两倍；略透明，不整块挡住精灵
+# 这些持续特效有图集时只画图集；不在此列的（麻痹电花、残影、减速漩涡）矢量与图集都画
+const STATUS_SPRITE_ONLY := ["flames", "bubbles", "zzz", "stars", "blades", "guard_up", "debuff"]
 const BIG_TEXT_LIFE := 1.0
 const CROWDED_DENSITY := 0.4        # 2v2 / 同屏 5 个以上单位：改走低特效轮廓并限制同时绘制数
 const LABEL_GAP := 4.0              # 标签避让的最小间距（屏幕像素）
@@ -215,6 +228,7 @@ var _vfx = null                     # VfxLibrary
 var _status_defs: Dictionary = {}   # config.statuses
 var _profile_cache: Dictionary = {} # move_id -> profile id
 var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}（施加时由 profile 记录；快照恢复时缺失则按状态推断）
+var _status_drawn: Dictionary = {}  # _draw_status_fx 每个单位复用的去重表（逐帧逐单位调用，不新建字典）
 var _status_rows: Array = []        # 最近一帧绘制的状态行（测试用）：[{unit_id, items: [{id, category, stacks, seconds, rect}]}]
 var _vfx_log: Array = []            # 最近触发的 profile 阶段（测试用）：[{profile, phase, count}]
 var _identity = null                # v7 个性表现（identity_fx.gd）：identity_proc / 区域 / 击退 / 瞬移
@@ -1172,6 +1186,10 @@ func _queue_match_effects() -> void:
 				if asset_id != "" and not _effect_prewarm_seen.has(asset_key):
 					_effect_prewarm_seen[asset_key] = true
 					_effect_prewarm_queue.append(asset_key)
+	# 状态图集只有一张纹理，任一行预热即可
+	if not _effect_prewarm_seen.has("asset:status_buff"):
+		_effect_prewarm_seen["asset:status_buff"] = true
+		_effect_prewarm_queue.append("asset:status_buff")
 	if ResourceLoader.exists(SHIELD_VFX) and not _effect_prewarm_seen.has(SHIELD_VFX):
 		_effect_prewarm_seen[SHIELD_VFX] = true
 		_effect_prewarm_queue.append(SHIELD_VFX)
@@ -2268,14 +2286,18 @@ func _on_status_applied(ev: Dictionary) -> void:
 	var col: Color = UnitView.CATEGORY_COLORS.get(cat, Color.WHITE)
 	var c: Vector2 = _body(v)
 	_fx.spawn_ring(c, 8.0, 36.0, col, 3.0, 0.35)
-	# 施加瞬间的类别轮廓：控制 = 电网 / Zzz / 绕头星，保护 = 屏障展开，增益 = 上浮符号
+	# 有图集行的类别先放一遍大号动画（灼伤 / 中毒 / 睡眠 / 麻痹与眩晕 / 能力升降），低特效模式也播：只此一次，不循环
+	var sprite := _status_sprite_oneshot(v, cat)
+	# 施加瞬间的类别轮廓：控制 = 电网 / Zzz / 绕头星，保护 = 屏障展开，增益 = 上浮符号（睡眠、眩晕有图集时不再叠矢量）
 	match cat:
 		"paralysis":
 			_fx.spawn_prim("lattice", c, c, col, {"r": 30.0 * v.scale_shown, "life": 0.6})
 		"sleep":
-			_fx.spawn_prim("glyph", c + Vector2(10, -20), c, col, {"g": "zzz", "size": 14.0, "life": 0.9})
+			if not sprite:
+				_fx.spawn_prim("glyph", c + Vector2(10, -20), c, col, {"g": "zzz", "size": 14.0, "life": 0.9})
 		"stun":
-			_fx.spawn_prim("stars", _body(v, 2.0), c, col, {"n": 3, "r": 18.0, "life": 0.8})
+			if not sprite:
+				_fx.spawn_prim("stars", _body(v, 2.0), c, col, {"n": 3, "r": 18.0, "life": 0.8})
 		"protect":
 			_fx.spawn_prim("barrier", c, c, col, {"r": 42.0 * v.scale_shown, "life": 0.5})
 		"attack_up":
@@ -2290,6 +2312,21 @@ func _on_status_applied(ev: Dictionary) -> void:
 		_spawn_key("battle.fx.status_stacks", {"status": name_ref, "stacks": stacks}, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 24.0, 1.0)
 	else:
 		_spawn_ref(name_ref, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 24.0, 1.0)
+
+
+# 施加瞬间的一次性状态动画：放在常驻小图的位置附近、放大约两倍，播完一轮（0.6~1.1 秒）后淡出；无图集行返回 false
+func _status_sprite_oneshot(v, cat: String) -> bool:
+	var sprite_id: String = str(VfxLibrary.CATEGORY_SPRITE.get(cat, ""))
+	var frames: Dictionary = AssetVfx.frames(sprite_id) if sprite_id != "" else {}
+	if frames.is_empty():
+		return false
+	var sc: float = v.scale_shown
+	var slot: Array = STATUS_SPRITE_SLOTS.get(sprite_id, [Vector2.ZERO, 32.0, 1.0])
+	# 偏移略收：大图从常驻位置向身体靠一点，读得出“落在哪”，又不压住精灵正中
+	var pos: Vector2 = _body(v) + (slot[0] as Vector2) * 0.8 * sc
+	var life := clampf(float((frames["regions"] as Array).size()) / float(frames["fps"]), 0.6, 1.1)
+	_pfx.spawn_asset(pos, STATUS_SPRITE_ONESHOT * sc, frames, life, false, Color(1, 1, 1, 0.85))
+	return true
 
 
 # 守住挡下攻击（核心 protect_blocked；旧版以 amount 0 的 damage + protected 表示）：屏障涟漪 + "守住！"
@@ -2545,10 +2582,34 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e0a050"))
 
 
+# 常驻状态小图：按 STATUS_SPRITE_SLOTS 摆在身体旁边，各单位错开相位；frames 由 AssetVfx 缓存，逐帧无分配
+func _draw_status_sprite(ci: CanvasItem, v, sprite_id: String, c: Vector2, sc: float, a: float, low: bool) -> bool:
+	var frames: Dictionary = AssetVfx.frames(sprite_id)
+	if frames.is_empty():
+		return false
+	var slot: Array = STATUS_SPRITE_SLOTS.get(sprite_id, [Vector2.ZERO, 32.0, 0.85])
+	var size: float = float(slot[1]) * sc
+	var pos: Vector2 = c + (slot[0] as Vector2) * sc
+	var cells: Array[Rect2] = frames["regions"]
+	var frame := _status_sprite_frame(frames, int(v.get_instance_id() % 997), low)
+	ci.draw_texture_rect_region(frames["tex"], Rect2(pos - Vector2(size, size) * 0.5, Vector2(size, size)), cells[frame], Color(1, 1, 1, float(slot[2]) * a))
+	return true
+
+
+# 常驻小图的当前帧：低特效模式固定第一帧（静止图标，不循环）
+func _status_sprite_frame(frames: Dictionary, phase: int, low: bool) -> int:
+	if low:
+		return 0
+	var n: int = (frames["regions"] as Array).size()
+	return (int(_time * float(frames["fps"])) + phase) % n
+
+
 # 单位持续状态表现（图标之外），按状态的持续特效 id 绘制（施加时 profile.aura 记录，快照恢复时按状态推断）：
 # afterimage 速度残影、blades 环绕剑影 + 攻击标记、focus 聚焦光晕 + 暴击标记、guard_up 防御闪光、static 麻痹电花 + 电网、
 # zzz 睡眠、stars 眩晕绕头星、barrier 守住屏障、regen 回复十字、flames 灼伤火苗、bubbles 中毒气泡、slow 减速漩涡、
 # debuff 下降箭头、mark 准星、taunt 嘲讽环。控制状态另画脚下虚线圈（无法行动）。低特效模式只画关键轮廓。
+# 有状态图集行的（VfxLibrary.AURA_SPRITE）改画小号循环动画，同一行只画一次（攻防速提升共用一个上升箭头）；
+# 低特效模式只画第一帧静止图标。图集缺失时回到下面的矢量绘制。
 func _draw_status_fx(ci: CanvasItem, v) -> void:
 	if v.statuses.is_empty() or v.faint_time >= 0.0:
 		return
@@ -2556,12 +2617,19 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 	var c: Vector2 = _body(v)
 	var sc: float = v.scale_shown
 	var low := is_low_effects()
-	var drawn: Dictionary = {}
+	var drawn := _status_drawn
+	drawn.clear()
 	for sid in v.statuses:
 		var aura := _aura_of(str(v.unit_id), str(sid))
 		if aura == "" or drawn.has(aura):
 			continue
 		drawn[aura] = true
+		var sprite_id: String = str(VfxLibrary.AURA_SPRITE.get(aura, ""))
+		if sprite_id != "":
+			var sprite_ok := drawn.has(sprite_id) or _draw_status_sprite(ci, v, sprite_id, c, sc, a, low)
+			drawn[sprite_id] = true
+			if sprite_ok and aura in STATUS_SPRITE_ONLY:
+				continue
 		var col: Color = UnitView.CATEGORY_COLORS.get(_status_cat(str(sid)), Color.WHITE)
 		match aura:
 			"afterimage":

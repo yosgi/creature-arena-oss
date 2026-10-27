@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Compact game atlases: 47 spell animations and 10 Foozle animations. Raw source
-# packs are deliberately not copied into the project.
+# Compact game atlases: 47 spell animations, 10 Foozle animations, neutral hits and
+# status loops. Raw source packs are deliberately not copied into the project.
 const CATALOG := "res://assets/effects/layered/catalog.json"
 const SHEETS := {
 	"spell": "res://assets/effects/layered/spell_atlas.png",
@@ -9,6 +9,9 @@ const SHEETS := {
 	# Neutral white hit sprites (greyscale, from SpritePilot and Cooked FX), tinted
 	# per type at draw time. Rows missing from the catalog fall back to vector arcs.
 	"hits": "res://assets/effects/layered/hit_atlas.png",
+	# Looping status icons (burn, poison, sleep, stun, buff, debuff) from Cooked FX,
+	# drawn small around a unit while the status lasts and large once when applied.
+	"status": "res://assets/effects/layered/status_atlas.png",
 }
 # The colour atlases have nothing neutral, so body blows of these types use the
 # white hit family (spark / slash / heavy) multiplied by the type colour.

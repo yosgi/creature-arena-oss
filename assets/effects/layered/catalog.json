@@ -495,6 +495,54 @@
       "cell": 64,
       "fps": 12,
       "loop": false
+    },
+    "status_buff": {
+      "sheet": "status",
+      "cell": 64,
+      "row": 0,
+      "frames": 12,
+      "fps": 12,
+      "loop": true
+    },
+    "status_burn": {
+      "sheet": "status",
+      "cell": 64,
+      "row": 1,
+      "frames": 8,
+      "fps": 12,
+      "loop": true
+    },
+    "status_debuff": {
+      "sheet": "status",
+      "cell": 64,
+      "row": 2,
+      "frames": 12,
+      "fps": 12,
+      "loop": true
+    },
+    "status_poison": {
+      "sheet": "status",
+      "cell": 64,
+      "row": 3,
+      "frames": 12,
+      "fps": 12,
+      "loop": true
+    },
+    "status_sleep": {
+      "sheet": "status",
+      "cell": 64,
+      "row": 4,
+      "frames": 16,
+      "fps": 12,
+      "loop": true
+    },
+    "status_stun": {
+      "sheet": "status",
+      "cell": 64,
+      "row": 5,
+      "frames": 12,
+      "fps": 12,
+      "loop": true
     }
   }
 }
