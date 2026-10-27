@@ -47,6 +47,7 @@ const UnitView := preload("res://scripts/view/unit_view.gd")
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
 const GroundFx := preload("res://scripts/view/ground_fx.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const AssetVfx := preload("res://scripts/view/asset_vfx.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -164,6 +165,8 @@ var _ground: Node2D
 var _units_layer: Node2D
 var _fx: Node2D
 var _pfx: Node2D
+var _ground_assets: Node2D
+var _ground_asset_times: Dictionary = {}
 var _overlay: Node2D
 var _flash_node: Node2D
 var _views: Dictionary = {}         # unit_id -> UnitView
@@ -236,6 +239,10 @@ func _ensure_nodes() -> void:
 	_ground = GroundFx.new()
 	_ground.name = "GroundFx"
 	_world.add_child(_ground)
+	_ground_assets = EffectLayer.new()
+	_ground_assets.name = "GroundAssets"
+	_ground_assets.pixel = true
+	_world.add_child(_ground_assets)
 	_units_layer = Node2D.new()
 	_units_layer.name = "Units"
 	_units_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -296,6 +303,8 @@ func setup(p_sim, p_sprites) -> void:
 	_pfx.arena_rect = Rect2(Vector2.ZERO, arena_size)
 	_pfx.clear()
 	_pfx.clear_cache()
+	_ground_assets.clear()
+	_ground_asset_times.clear()
 	_queue_match_effects()
 	_views.clear()
 	_ghosts.clear()
@@ -345,6 +354,8 @@ func set_viewer_side(side: String) -> void:
 	_texts.clear()
 	_fx.clear()
 	_pfx.clear()
+	_ground_assets.clear()
+	_ground_asset_times.clear()
 	_queue_all()
 
 
@@ -494,6 +505,7 @@ func set_effect_density(d: float) -> void:
 	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if sim != null and _crowded() else 1.0)
 	_fx.density = dens
 	_pfx.density = dens
+	_ground_assets.density = dens
 
 
 func get_effect_density() -> float:
@@ -862,7 +874,8 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 		return 0
 	var lib = get_vfx_library()
 	var specs: Array = lib.phase_specs(pid, phase, is_low_effects())
-	if specs.is_empty():
+	var profile: Dictionary = lib.profile(pid)
+	if specs.is_empty() and phase != "impact":
 		return 0
 	var type: String = lib.profile_type(pid)
 	var base_col: Color = TYPE_COLORS.get(type, Color.WHITE)
@@ -890,6 +903,30 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 		var layer: Node2D = _pfx if pname == "pillar" else _fx
 		if layer.spawn_prim(pname, pos, to, col, spec, k):
 			n += 1
+	if phase == "beam" and not is_low_effects():
+		var beam_id: String = AssetVfx.pick(pid, profile, "beam")
+		if beam_id != "":
+			_pfx.spawn_asset_beam(ctx["caster"], ctx["target"], 20.0 * k, AssetVfx.frames(beam_id))
+			n += 1
+	if phase in ["cast", "impact"]:
+		var asset_id: String = AssetVfx.pick(pid, profile, phase)
+		if asset_id != "" and (not is_low_effects() or phase == "impact"):
+			var asset: Dictionary = AssetVfx.frames(asset_id)
+			if not asset.is_empty():
+				var place: Vector2 = ctx["caster"] if phase == "cast" else ctx["target"]
+				var size: float = (54.0 if phase == "cast" else 72.0) * k
+				_pfx.spawn_asset(place, size, asset, 0.48 if phase == "cast" else 0.42)
+				n += 1
+		if phase == "impact" and not is_low_effects():
+			var ground_id: String = AssetVfx.pick(pid, profile, "ground")
+			if ground_id != "":
+				var feet: Vector2 = ctx["target_feet"]
+				var key := "%s:%d:%d" % [pid, roundi(feet.x / 32.0), roundi(feet.y / 32.0)]
+				if _time - float(_ground_asset_times.get(key, -10.0)) >= 0.35:
+					if _ground_asset_times.size() > 64:
+						_ground_asset_times.clear()
+					_ground_asset_times[key] = _time
+					_ground_assets.spawn_asset(feet, 86.0 * k, AssetVfx.frames(ground_id), 0.9, true)
 	_vfx_log.append({"profile": pid, "phase": phase, "count": n})
 	if _vfx_log.size() > 64:
 		_vfx_log.pop_front()
@@ -1045,10 +1082,20 @@ func _queue_match_effects() -> void:
 			move_ids.append(stage.get("signature", ""))
 			move_ids.append(stage.get("partner_skill", ""))
 		for move_id in move_ids:
+			if str(move_id) == "":
+				continue
 			var path := str(_move(str(move_id)).get("vfx", ""))
 			if path != "" and not _effect_prewarm_seen.has(path):
 				_effect_prewarm_seen[path] = true
 				_effect_prewarm_queue.append(path)
+			var pid: String = get_vfx_profile_id(str(move_id))
+			var profile: Dictionary = get_vfx_library().profile(pid)
+			for phase in ["cast", "travel", "beam", "impact", "ground"]:
+				var asset_id: String = AssetVfx.pick(pid, profile, phase)
+				var asset_key := "asset:" + asset_id
+				if asset_id != "" and not _effect_prewarm_seen.has(asset_key):
+					_effect_prewarm_seen[asset_key] = true
+					_effect_prewarm_queue.append(asset_key)
 	if ResourceLoader.exists(SHIELD_VFX) and not _effect_prewarm_seen.has(SHIELD_VFX):
 		_effect_prewarm_seen[SHIELD_VFX] = true
 		_effect_prewarm_queue.append(SHIELD_VFX)
@@ -1058,7 +1105,9 @@ func _prewarm_effects() -> void:
 	# 每帧最多准备两张，避免加载纹理本身成为开场长帧。
 	for i in mini(2, _effect_prewarm_queue.size()):
 		var path: String = _effect_prewarm_queue.pop_front()
-		if path.begins_with("res://assets/effects/particles/"):
+		if path.begins_with("asset:"):
+			AssetVfx.frames(path.trim_prefix("asset:"))
+		elif path.begins_with("res://assets/effects/particles/"):
 			_fx.get_particle_texture(path)
 		else:
 			_fx.get_frames(path)
@@ -1189,6 +1238,7 @@ func _process(delta: float) -> void:
 	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if _crowded() else 1.0)
 	_fx.density = dens
 	_pfx.density = dens
+	_ground_assets.density = dens
 	# 兜底：直接读 sim.terrain，漏掉事件时也能切换
 	var t := _sim_terrain()
 	if t != _terrain.get_terrain():
@@ -2824,7 +2874,9 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		var m := _move(mid)
 		var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 		# v5：弹道外观 / 拖尾来自招式 profile.travel（缺省按属性）
-		var travel: Dictionary = get_vfx_library().travel(get_vfx_profile_id(mid))
+		var profile_id: String = get_vfx_profile_id(mid)
+		var travel: Dictionary = get_vfx_library().travel(profile_id)
+		var asset_id: String = AssetVfx.pick(profile_id, get_vfx_library().profile(profile_id), "travel")
 		var shape: String = str(travel.get("shape", "orb"))
 		var trail: String = str(travel.get("trail", "line"))
 		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k
@@ -2836,6 +2888,16 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		_draw_trail(ci, trail if not low else "line", pos, dir, col, size_k, _time + seed_offset)
 		ci.draw_circle(pos, 13.0 * size_k, Color(col, 0.28))
+		if asset_id != "":
+			var asset: Dictionary = AssetVfx.frames(asset_id)
+			if not asset.is_empty():
+				var cells: Array[Rect2] = asset["regions"]
+				var frame := int((_time + seed_offset) * float(asset.get("fps", 12.0))) % cells.size()
+				var s := 35.0 * size_k
+				ci.draw_set_transform(pos, vel.angle(), Vector2.ONE)
+				ci.draw_texture_rect_region(asset["tex"], Rect2(-s * 0.5, -s * 0.5, s, s), cells[frame])
+				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+				continue
 		var info: Dictionary = _fx.get_frames(str(m.get("vfx", "")))
 		# 序列帧只用于"球形"类外观；其余外观（雷 / 环 / 星 / 针 / 岩块……）画矢量轮廓，保证同属性不同招式可辨
 		if shape in ["orb", "flame", "droplet", "leaf"] and not info.is_empty():

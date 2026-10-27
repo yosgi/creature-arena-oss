@@ -15,7 +15,7 @@ const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 �
 
 enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL,
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
-	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT }
+	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM }
 
 # profile 基元名 → Kind（spawn_prim 用；未知名返回 false，不报错）
 const PRIM_KINDS := {
@@ -164,6 +164,22 @@ func spawn_frames(pos: Vector2, size: float, frames: Dictionary, color: Color, l
 		spawn_ring(pos, size * 0.2, size * 0.5, color, 4.0, life)
 		return
 	_push({"kind": Kind.FRAMES, "pos": pos, "size": size, "frames": frames, "color": color, "life": life, "t": 0.0})
+
+
+# Atlas frame animation. Floor marks stay flattened beneath units and fade out.
+func spawn_asset(pos: Vector2, size: float, frames: Dictionary, life: float, floor_mark: bool = false) -> void:
+	if frames.is_empty():
+		return
+	_push({"kind": Kind.ASSET, "pos": pos, "size": size, "frames": frames, "color": Color.WHITE,
+		"life": life, "t": 0.0, "floor": floor_mark})
+
+
+func spawn_asset_beam(origin: Vector2, target: Vector2, width: float, frames: Dictionary, life: float = 0.42) -> void:
+	if frames.is_empty() or origin.distance_to(target) < 1.0:
+		return
+	_push({"kind": Kind.ASSET_BEAM, "pos": (origin + target) * 0.5, "angle": (target - origin).angle(),
+		"length": origin.distance_to(target), "width": width, "frames": frames, "color": Color.WHITE,
+		"life": life, "t": 0.0})
 
 
 # 全场波纹：从 origin 扩散，圆环被夹在场地矩形内，最终贴边成圆角矩形
@@ -380,6 +396,29 @@ func _draw() -> void:
 				var idx: int = mini(int(p * float(regions.size())), regions.size() - 1)
 				var sz: float = float(e["size"])
 				draw_texture_rect_region(fr["tex"], Rect2(pos - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), regions[idx], Color(1, 1, 1, 1.0 - p * p))
+			Kind.ASSET:
+				var asset: Dictionary = e["frames"]
+				var cells: Array[Rect2] = asset["regions"]
+				var frame: int = mini(int(float(e["t"]) * float(asset.get("fps", 12.0))), cells.size() - 1)
+				if bool(asset.get("loop", false)):
+					frame = frame % cells.size()
+				var size: float = float(e["size"])
+				var alpha: float = minf(1.0, (1.0 - p) * 4.0) if bool(e["floor"]) else minf(1.0, (1.0 - p) * 6.0)
+				if bool(e["floor"]):
+					draw_set_transform(pos, 0.0, Vector2(1.0, 0.42))
+					draw_texture_rect_region(asset["tex"], Rect2(-size * 0.5, -size * 0.5, size, size), cells[frame], Color(1, 1, 1, alpha * 0.68))
+					draw_set_transform_matrix(Transform2D.IDENTITY)
+				else:
+					draw_texture_rect_region(asset["tex"], Rect2(pos - Vector2(size, size) * 0.5, Vector2(size, size)), cells[frame], Color(1, 1, 1, alpha))
+			Kind.ASSET_BEAM:
+				var beam: Dictionary = e["frames"]
+				var beam_cells: Array[Rect2] = beam["regions"]
+				var beam_frame: int = int(float(e["t"]) * float(beam.get("fps", 12.0))) % beam_cells.size()
+				var length: float = float(e["length"])
+				var width: float = float(e["width"])
+				draw_set_transform(pos, float(e["angle"]), Vector2.ONE)
+				draw_texture_rect_region(beam["tex"], Rect2(-length * 0.5, -width * 0.5, length, width), beam_cells[beam_frame], Color(1, 1, 1, minf(1.0, (1.0 - p) * 5.0)))
+				draw_set_transform_matrix(Transform2D.IDENTITY)
 			Kind.DEBRIS:
 				_draw_debris(e, p)
 			Kind.PILLARS:
