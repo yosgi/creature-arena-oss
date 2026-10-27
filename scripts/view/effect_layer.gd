@@ -5,6 +5,7 @@ extends Node2D
 # afterimage / slash / cracks / lattice 电网 / flash / spiral / starburst / stars / barrier 守住屏障 / crit 暴击冲击），支持 delay；
 # v2 增加绝招结算（圆形落雷 / 直线光束，使用 moves.*.vfx 序列帧放大）、取消碎裂、序列帧单次播放；
 # v3 增加木桶碎片（DEBRIS）、进化光柱（PILLARS）、突进残影（STREAK）、治疗十字（PLUS）、护盾罩（DOME）、齐射扇形（FAN）。
+# 入场精灵球（BALL_ENTER）：红白球沿抛物线落到出生点，开球白爆 + 放射光线 + 阵营色短环，一条特效走完整段。
 # 粒子源图在 Godot 导入阶段限制到 128×128；非标准素材仍在首次读取时缩小。
 # pixel = true 的实例用最近邻过滤（像素序列帧放大不糊），arena_view 用它承载绝招与护盾特效。
 # 特效条目存在数组中逐帧推进，结束后原地交换删除；无特效时不重绘。
@@ -16,7 +17,11 @@ const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 �
 enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL,
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
 	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
-	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE }
+	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE,
+	BALL_ENTER }
+
+const BALL_RED := Color("ec3b35")
+const BALL_DARK := Color("1d1f24")
 
 # profile 基元名 → Kind（spawn_prim 用；未知名返回 false，不报错）
 const PRIM_KINDS := {
@@ -142,6 +147,13 @@ func spawn_elemental_impact(element: String, pos: Vector2, color: Color, scale: 
 # 出入场光柱
 func spawn_beam(pos: Vector2, color: Color, life: float = 0.45) -> void:
 	_push({"kind": Kind.BEAM, "pos": pos, "color": color, "life": life, "t": 0.0})
+
+
+# 入场精灵球：from → pos（脚底）抛物线飞行 ball_t 秒，落地开球：白爆 + 放射光线 + accent 色短环；
+# body_h = 身体中心离脚底的高度（白爆位置）。总时长 = ball_t + 开球段。
+func spawn_ball_enter(pos: Vector2, from: Vector2, accent: Color, ball_t: float, body_h: float = 22.0, life: float = 0.62) -> void:
+	_push({"kind": Kind.BALL_ENTER, "pos": pos, "from": from, "color": accent, "ball_t": clampf(ball_t, 0.05, life - 0.1),
+		"body_h": body_h, "n": _scaled(10), "life": life, "t": 0.0, "seed": randi() % 997})
 
 
 # 绝招结算：圆形区域（中心爆闪 + 冲击环 + 落雷折线 + 放大序列帧）
@@ -449,6 +461,8 @@ func _draw() -> void:
 				_draw_move_bubbles(e, p)
 			Kind.MOVE_QUAKE:
 				_draw_move_quake(e, p)
+			Kind.BALL_ENTER:
+				_draw_ball_enter(e)
 			Kind.DEBRIS:
 				_draw_debris(e, p)
 			Kind.PILLARS:
@@ -1085,7 +1099,7 @@ func _draw_debris(e: Dictionary, p: float) -> void:
 		draw_circle(c, 26.0 * (1.0 - k2 * 0.5), Color(1, 0.95, 0.8, 0.45 * k2))
 
 
-# 其他碎片样式：drops 水滴（抛物线）/ bubbles 上浮气泡 / powder 粉尘云 / dirt 泥块 / rock 棱角石块
+# 其他碎片样式：drops 水滴（抛物线）/ bubbles 上浮气泡 / powder 粉尘云 / dirt 泥块 / rock 棱角石块 / dust 贴地扬尘（倒地）
 func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
 	var c: Vector2 = e["pos"]
 	var col: Color = e["color"]
@@ -1106,6 +1120,13 @@ func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
 			"drops":
 				var q3 := c + Vector2(cos(ang) * spd * t, sin(ang) * spd * 0.4 * t - 120.0 * t + 320.0 * t * t)
 				draw_circle(q3, 3.5 * (1.0 - p * 0.4), Color(col.lightened(0.3), a))
+			"dust":
+				# 贴地向两侧散开的灰团：先快后慢、逐渐变大变淡，略微上飘
+				var side := 1.0 if k % 2 == 0 else -1.0
+				var ez := 1.0 - (1.0 - p) * (1.0 - p)
+				var spread := 10.0 + (18.0 + float((sd + k * 17) % 16)) * ez
+				var q5 := c + Vector2(side * spread * (0.7 + 0.3 * absf(cos(ang))), sin(ang) * 2.5 - (2.0 + 5.0 * float(k % 3)) * ez)
+				draw_circle(q5, (3.0 + float(k % 3)) * (1.0 + 1.2 * ez), Color(col, 0.6 * (1.0 - p) * (1.0 - p * 0.3)))
 			"rock", "dirt":
 				var q4 := c + Vector2(cos(ang) * spd * t, sin(ang) * spd * 0.5 * t - 140.0 * t + 360.0 * t * t)
 				var hw := 4.0 + float(k % 3)
@@ -1115,6 +1136,79 @@ func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
 					draw_circle(q4, hw * 0.7, Color(Color("8a6a45").darkened(0.1 * float(k % 3)), a))
 			_:
 				draw_circle(c + Vector2(cos(ang), sin(ang)) * 30.0 * p, 3.0, Color(col, a))
+
+
+# 入场精灵球：前段飞行（旋转 + 残影），后段开球（两半弹开、白爆、放射光线、阵营色地面短环）
+func _draw_ball_enter(e: Dictionary) -> void:
+	var t: float = float(e["t"])
+	var bt: float = float(e["ball_t"])
+	var feet: Vector2 = e["pos"]
+	var from: Vector2 = e["from"]
+	var accent: Color = e["color"]
+	var land := feet + Vector2(0, -6)
+	if t < bt:
+		var q := t / bt
+		# 抛物线：落点前略上扬，弧高随距离
+		var arc := minf(70.0, from.distance_to(land) * 0.55)
+		for k in 3:
+			var qk := maxf(0.0, q - 0.07 * float(k + 1))
+			var tp := from.lerp(land, qk) + Vector2(0, -arc * 4.0 * qk * (1.0 - qk))
+			draw_circle(tp, 6.5 - float(k), Color(accent.lerp(Color.WHITE, 0.4), 0.35 - 0.1 * float(k)))
+		var bp := from.lerp(land, q) + Vector2(0, -arc * 4.0 * q * (1.0 - q))
+		draw_ball(self, bp, 9.5, t * 16.0, 1.0)
+		return
+	var p := clampf((t - bt) / maxf(0.01, float(e["life"]) - bt), 0.0, 1.0)
+	var body := feet + Vector2(0, -float(e["body_h"]))
+	var fade := 1.0 - p
+	# 阵营色地面短环（压扁）
+	draw_set_transform(feet, 0.0, Vector2(1.0, 0.45))
+	draw_arc(Vector2.ZERO, lerpf(10.0, 54.0, 1.0 - fade * fade), 0.0, TAU, 32, Color(accent, fade), 4.5 * (1.0 - p * 0.5), true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	# 两半球壳向上 / 下弹开并淡出（前 40%）
+	if p < 0.4:
+		var hp := p / 0.4
+		var ha := 1.0 - hp
+		var top := land + Vector2(-4.0 * hp, -16.0 * hp)
+		var bot := land + Vector2(3.0 * hp, 4.0 * hp)
+		draw_colored_polygon(_half_disc(top, 9.5, PI - 0.9 * hp, TAU - 0.9 * hp), Color(BALL_RED, ha))
+		draw_colored_polygon(_half_disc(bot, 9.5, 0.4 * hp, PI + 0.4 * hp), Color(1, 1, 1, ha))
+	# 放射光线：细长尖刺由内向外推出
+	var n: int = int(e["n"])
+	var sd: int = int(e["seed"])
+	var r0 := 6.0 + 30.0 * p
+	var r1 := r0 + 30.0 * (1.0 - p * 0.6) * (0.75 + 0.25 * float((sd + 3) % 2))
+	for k in n:
+		var ang := TAU * float(k) / float(n) + float(sd % 31) * 0.05
+		var d := Vector2(cos(ang), sin(ang) * 0.85)
+		var nn := Vector2(-d.y, d.x) * (2.6 * fade + 0.4)
+		var len_k := r1 if k % 2 == 0 else lerpf(r0, r1, 0.65)
+		draw_colored_polygon(PackedVector2Array([body + d * r0 + nn, body + d * len_k, body + d * r0 - nn]), Color(Color.WHITE.lerp(accent, 0.25 * float(k % 2)), fade))
+	# 白爆：开球瞬间最亮，迅速缩回
+	var fa := fade * fade * fade
+	draw_circle(body, 12.0 + 22.0 * p, Color(accent.lerp(Color.WHITE, 0.7), 0.35 * fa))
+	draw_circle(body, 9.0 + 14.0 * p * (1.0 - p), Color(1, 1, 1, 0.95 * fa))
+
+
+# 半圆多边形（a0 → a1，含圆心弦）
+static func _half_disc(c: Vector2, r: float, a0: float, a1: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for k in 9:
+		var ang := lerpf(a0, a1, float(k) / 8.0)
+		pts.append(c + Vector2(cos(ang), sin(ang)) * r)
+	return pts
+
+
+# 矢量精灵球：上红下白、黑色腰线、中央白按钮；rot 为旋转角，a 为不透明度（换下单位回收时也用）
+static func draw_ball(ci: CanvasItem, c: Vector2, r: float, rot: float, a: float) -> void:
+	ci.draw_circle(c, r + 1.2, Color(BALL_DARK, a))
+	ci.draw_colored_polygon(_half_disc(c, r, PI + rot, TAU + rot), Color(BALL_RED, a))
+	ci.draw_colored_polygon(_half_disc(c, r, rot, PI + rot), Color(0.97, 0.97, 0.97, a))
+	var d := Vector2(cos(rot), sin(rot)) * r
+	ci.draw_line(c - d, c + d, Color(BALL_DARK, a), maxf(1.0, r * 0.22))
+	ci.draw_circle(c, r * 0.36, Color(BALL_DARK, a))
+	ci.draw_circle(c, r * 0.22, Color(1, 1, 1, a))
+	# 高光
+	ci.draw_circle(c + Vector2(-r * 0.4, -r * 0.45), r * 0.18, Color(1, 1, 1, 0.55 * a))
 
 
 func _draw_pillars(e: Dictionary, p: float) -> void:

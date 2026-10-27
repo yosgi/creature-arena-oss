@@ -22,6 +22,8 @@ const HURT_TIME := 0.32
 const FLASH_TIME := 0.10
 const SHAKE_TIME := 0.22
 const ENTER_TIME := 0.45
+const ENTER_BALL_TIME := 0.2      # 精灵球飞行段：精灵与血条隐藏，落地开球后才开始入场回弹（0.2 + 0.45 仍在 0.6 秒 entering 内基本完成）
+const FAINT_DIM := Color(0.5, 0.5, 0.56)   # 倒地时压暗 + 偏冷灰（兼容渲染器无着色器，用调制近似去饱和）
 const FAINT_FADE_TIME := 0.7
 const FAINT_HOLD_TIME := 0.25
 const HP_BAR_W := 44.0
@@ -88,6 +90,7 @@ var hurt_timer := 0.0
 var flash_timer := 0.0
 var shake_timer := 0.0
 var enter_timer := 0.0
+var enter_hold := 0.0            # >0：精灵球仍在飞，精灵隐藏，enter_timer 暂停
 var faint_time := -1.0           # >=0 表示正在播放倒地
 var hp_ratio := 1.0
 var hp_shown := 1.0              # 缓动显示的 HP
@@ -272,7 +275,12 @@ func update(delta: float, u) -> void:
 	hurt_timer = maxf(0.0, hurt_timer - delta)
 	flash_timer = maxf(0.0, flash_timer - delta)
 	shake_timer = maxf(0.0, shake_timer - delta)
-	enter_timer = maxf(0.0, enter_timer - delta)
+	if enter_hold > 0.0 and state != "entering":
+		enter_hold = 0.0   # 远程延迟：快照已离开 entering（可被攻击）时立刻现身，不再等精灵球
+	if enter_hold > 0.0:
+		enter_hold = maxf(0.0, enter_hold - delta)
+	else:
+		enter_timer = maxf(0.0, enter_timer - delta)
 	if windup_t >= 0.0:
 		windup_t += delta
 		if windup_t > windup_total + 0.08 or (state != "attacking" and windup_t > 0.05):
@@ -514,6 +522,11 @@ func _on_state_changed(old: String, s: String) -> void:
 		alive_view = true
 
 
+# 倒地动作中身体着地的时刻（脚下扬尘用）
+func faint_landing_time() -> float:
+	return clampf(_faint_total() * 0.6, 0.12, 0.45)
+
+
 func _faint_total() -> float:
 	if sprites == null:
 		return 0.6
@@ -528,8 +541,10 @@ func start_faint() -> void:
 		windup_t = -1.0
 
 
-func start_enter() -> void:
+# ball > 0：先隐藏 ball 秒（精灵球飞行），再播放入场回弹
+func start_enter(ball: float = 0.0) -> void:
 	enter_timer = ENTER_TIME
+	enter_hold = maxf(0.0, ball)
 	alive_view = true
 	faint_time = -1.0
 
@@ -596,6 +611,8 @@ func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) ->
 # 透明度：入场闪烁渐显、倒地淡出
 func current_alpha() -> float:
 	var a := 1.0
+	if enter_hold > 0.0:
+		return 0.0
 	if enter_timer > 0.0:
 		var p := 1.0 - enter_timer / ENTER_TIME
 		a = p
@@ -683,6 +700,10 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 			mod = Color(0.62, 0.66, 0.9, a)
 		"stun":
 			mod = Color(0.66, 0.9, 1.3, a) if statuses.has("freeze") else Color(1.1, 0.95, 0.75, a)
+	if faint_time >= 0.0:
+		# 倒地：随倒下动作逐渐压暗、褪色，淡出前定格在灰暗色
+		var dim := clampf(faint_time / (_faint_total() + FAINT_HOLD_TIME * 0.5), 0.0, 1.0)
+		mod = Color(Color.WHITE.lerp(FAINT_DIM, dim * (2.0 - dim)), a)
 	if flash_timer > 0.0 or enter_timer > ENTER_TIME * 0.5:
 		# 超过 1 的调制在兼容渲染器中会被夹到接近纯白，用作闪白
 		mod = Color(4.0, 4.0, 4.0, a)
@@ -749,7 +770,7 @@ func _draw_evo_morph(ci: CanvasItem, now: float, a: float) -> void:
 
 
 func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2")) -> void:
-	if faint_time >= 0.0 or enter_timer > ENTER_TIME * 0.6:
+	if faint_time >= 0.0 or enter_hold > 0.0 or enter_timer > ENTER_TIME * 0.6:
 		last_pips = []
 		return
 	var a := current_alpha()
