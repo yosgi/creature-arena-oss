@@ -94,7 +94,8 @@ static func _info(move: Dictionary) -> Dictionary:
 	# Strikes are body blows (contact moves and signatures); heavy ones get the big hit sprite.
 	var strike: bool = role == "contact" or (kind == "signature" and int(move.get("power", 0)) > 0)
 	var heavy: bool = kind == "signature" or float(move.get("power", 0.0)) >= HEAVY_POWER
-	return {"role": role, "status": str(move.get("status", "")), "strike": strike, "heavy": heavy}
+	return {"role": role, "status": str(move.get("status", "")), "strike": strike, "heavy": heavy,
+		"signature": kind == "signature"}
 
 
 static func _tinted(prefix: String, type: String, neutral: String = "") -> String:
@@ -176,6 +177,10 @@ static func pick(profile_id: String, profile: Dictionary, phase: String, move: D
 			return ""
 		if role == "heal":
 			return "circle_holy"
+		# Ordinary ranged attacks fire without a spell circle, pillar or portal: those read as
+		# ultimates. Ground and flying keep their small debris / gust puff.
+		if role == "ranged" and not bool(info.get("signature", true)):
+			return "foozle_rocks" if type in ["ground", "rock"] else ("foozle_wind" if type == "flying" else "")
 		for item in profile.get("cast", []):
 			if item is Dictionary and str(item.get("p", "")) == "pillar":
 				return _tinted("pillar", type)
