@@ -20,6 +20,9 @@ extends Node2D
 #   缺 profile 时按效果类型回退；快照 zones 画成地面区域（危险区优先、低特效只省略装饰）；knockback 拖尾 + 压扁、
 #   blink 起点残影 + 落点环；血条左侧为五定位徽章，血条下方为个性计数层数标记（最多 5 个）。
 #   派生招式 id（<id>@<form>）的特效 / 配置回退按基础招式（vfx_library.base_move_id）。
+# 打击感（只改画面，不碰 sim / 网络）：重击、暴击、绝招命中时攻守双方顿帧 50–80 ms（unit_view.hit_stop，按单位封顶），
+#   同一帧生成的命中特效在成形后定格同样时长（effect_layer.spawn_hold）；一般 / 格斗 / 钢的接触命中有白色命中素材
+#   （asset_vfx.NEUTRAL_HITS）时按属性色着色播放，否则画粗弧形斩痕 + 白色闪光；冲刺类招式起手与命中时在脚下扬尘。
 #
 # 坐标：
 #   世界坐标 —— sim 中的坐标（原点左上，player 在下方）。
@@ -133,6 +136,9 @@ const CRIT_COLOR := Color("ffb22e")
 const PROTECT_COLOR := Color("9fe6ff")
 const STATUS_ROW_MAX := 4           # 头顶状态行最多图标数（其余显示 +n）
 const MUTED_TEXT := Color("c4ced5")
+const HIT_STOP_MIN := 0.05          # 顿帧下限（秒）；上限见 UnitView.HIT_STOP_MAX
+const DUST_COLOR := Color("f3ead8")  # 冲刺扬尘（矢量尘团；atlas 的 tornado_dust 压扁后在土色地面上几乎看不见）
+const DUST_INTERVAL := 0.35         # 同一格扬尘的最短间隔（与地面残留共用节流表）
 
 var sim = null
 var sprites = null                  # SpriteLibrary 实例
@@ -686,6 +692,11 @@ func handle_event(ev: Dictionary) -> void:
 				cast_ctx["k"] = _regular_vfx_scale(amid, v)
 				cast_ctx["windup"] = float(ev.get("windup", 0.68))
 				_play_phase(get_vfx_profile_id(amid), "cast", cast_ctx)
+				# 冲刺类起手：脚下蹬地扬尘
+				if _is_dash_move(_move(amid), get_vfx_profile_id(amid)):
+					var tv = _views.get(str(ev.get("target_id", "")))
+					var run: Vector2 = tv.position - v.position if tv != null else SpriteLibrary.dir_vector(v.dir)
+					_dash_dust(v.position, run, _body_vfx_scale(v), true)
 		"projectile_launched":
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
@@ -919,7 +930,13 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 			if not asset.is_empty():
 				var place: Vector2 = ctx["caster"] if phase == "cast" else ctx["target"]
 				var size: float = (54.0 if phase == "cast" else 72.0) * k
-				_pfx.spawn_asset(place, size, asset, 0.48 if phase == "cast" else 0.42)
+				# 无色命中素材是白色的，按属性色乘色；其余彩色素材保持原色
+				var tint := Color.WHITE
+				if AssetVfx.is_tintable(asset_id):
+					tint = base_col
+					if asset_id == "hit_heavy":
+						size *= 1.25
+				_pfx.spawn_asset(place, size, asset, 0.48 if phase == "cast" else 0.42, false, tint)
 				n += 1
 		if phase == "impact" and not is_low_effects():
 			var ground_id: String = AssetVfx.pick(pid, profile, "ground")
@@ -1455,7 +1472,52 @@ func _damage_number_color(source_id: String, effectiveness: float) -> Color:
 	return base
 
 
+# 顿帧时长（秒）：重击 / 暴击 / 绝招命中按伤害占最大 HP 的比例在 HIT_STOP_MIN–HIT_STOP_MAX 间缩放；
+# 轻击、持续伤害、无招式伤害为 0。kind 为招式 kind（绝招 = signature）。
+static func hit_stop_time(ev: Dictionary, kind: String) -> float:
+	var amount: int = int(ev.get("amount", 0))
+	if amount <= 0 or bool(ev.get("periodic", false)) or str(ev.get("move_id", "")) == "":
+		return 0.0
+	if str(ev.get("status", "")) in ["burn", "poisoned", "poison"]:
+		return 0.0
+	var sig := kind == "signature"
+	if not sig and not is_heavy_hit(ev):
+		return 0.0
+	var ratio := float(amount) / float(maxi(1, int(ev.get("max_hp", 1))))
+	var t := lerpf(HIT_STOP_MIN, UnitView.HIT_STOP_MAX, clampf((ratio - HEAVY_HIT_HP_RATIO) / 0.3, 0.0, 1.0))
+	if sig or bool(ev.get("critical", false)):
+		t = maxf(t, 0.065)
+	return minf(t, UnitView.HIT_STOP_MAX)
+
+
+# 命中：先给攻守双方顿帧（低特效模式跳过），本次生成的命中特效随之定格，再播放受击表现与飘字。
 func _on_damage(ev: Dictionary) -> void:
+	var stop := _start_hit_stop(ev)
+	_fx.spawn_hold = stop
+	_pfx.spawn_hold = stop
+	_show_damage(ev)
+	_fx.spawn_hold = 0.0
+	_pfx.spawn_hold = 0.0
+
+
+# 返回实际定格时长（双方取大；各自受 UnitView 的单次 / 整串上限约束）
+func _start_hit_stop(ev: Dictionary) -> float:
+	if is_low_effects():
+		return 0.0
+	var v = _views.get(str(ev.get("target_id", "")))
+	if v == null:
+		return 0.0
+	var t := hit_stop_time(ev, str(_move(str(ev.get("move_id", ""))).get("kind", "")))
+	if t <= 0.0:
+		return 0.0
+	var held: float = v.hit_stop(t)
+	var src = _views.get(str(ev.get("source_id", "")))
+	if src != null and src != v:
+		held = maxf(held, src.hit_stop(t))
+	return held
+
+
+func _show_damage(ev: Dictionary) -> void:
 	var target_id: String = str(ev.get("target_id", ""))
 	var v = _ensure_view(target_id)
 	if v == null:
@@ -1494,6 +1556,8 @@ func _on_damage(ev: Dictionary) -> void:
 		if kind == "melee" or kind == "dash":
 			_play_phase(pid, "beam", dctx)
 		_play_phase(pid, "impact", dctx)
+		if kind == "melee" or kind == "dash":
+			_contact_hit_fx(pid, m, src, v, hit_pos, col, body_k)
 		# 强招式的第二道冲击波与属性色一致；低特效模式只保留 profile 的关键轮廓。
 		if not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
 			_fx.spawn_ring(hit_pos, 8.0 * body_k, 53.0 * body_k, Color(col, 0.8), 3.5, 0.32)
@@ -1533,6 +1597,53 @@ func _on_damage(ev: Dictionary) -> void:
 		_spawn_key("battle.fx.field_up", {}, base + Vector2(0, 14), TERRAIN_COLORS.get(_sim_terrain(), Color.WHITE), 22.0)
 	elif tm < 0.99:
 		_spawn_key("battle.fx.field_down", {}, base + Vector2(0, 14), Color("c3ccd2"), 22.0)
+
+
+# 无色接触命中（一般 / 格斗 / 钢）：白色命中素材到位时已由 impact 阶段着色播放；缺素材时画沿攻击方向的粗弧形斩痕
+# + 短促白色闪光，按威力与体型缩放（≥ HEAVY_POWER 再加一道反向斩痕）。冲刺类另在目标脚下扬尘。低特效模式不画。
+func _contact_hit_fx(pid: String, m: Dictionary, src, v, hit_pos: Vector2, col: Color, body_k: float) -> void:
+	if is_low_effects():
+		return
+	var power: float = float(m.get("power", 0.0))
+	var dir_hit: Vector2 = v.position - src.position if src != null and src != v else Vector2.UP
+	if str(m.get("type", "normal")) in AssetVfx.NEUTRAL_TYPES:
+		var aid: String = AssetVfx.pick(pid, get_vfx_library().profile(pid), "impact")
+		if aid == "" or AssetVfx.frames(aid).is_empty():
+			var pk: float = clampf(power / 18.0, 0.75, 1.5) * body_k
+			var mirror := int(_time * 60.0) % 2 == 0   # 交替扫向；不消耗全局随机数
+			_fx.spawn_hit_arc(hit_pos, dir_hit, 30.0 * pk, 8.0 + 8.0 * pk, col, 0.28, mirror)
+			if power >= AssetVfx.HEAVY_POWER:
+				_fx.spawn_hit_arc(hit_pos + dir_hit.normalized() * 8.0 * pk, dir_hit, 22.0 * pk, 6.0 + 5.0 * pk, col, 0.26, not mirror, 0.05)
+			_fx.spawn_prim("flash", hit_pos, hit_pos, Color.WHITE, {"r": 18.0 * pk, "life": 0.12})
+	if _is_dash_move(m, pid):
+		_dash_dust(v.position, dir_hit, _body_vfx_scale(v), false)
+
+
+# 冲刺类：kind = dash，或近战且起手带残影（电光一闪、神速等）；不造成伤害的加速技能不算
+func _is_dash_move(m: Dictionary, pid: String) -> bool:
+	var kind := str(m.get("kind", ""))
+	if kind == "dash":
+		return true
+	if kind != "melee" or float(m.get("power", 0.0)) <= 0.0:
+		return false
+	for item in get_vfx_library().phase_specs(pid, "cast", false):
+		if item is Dictionary and str(item.get("p", "")) == "afterimage":
+			return true
+	return false
+
+
+# 脚下扬尘（地面层，在单位之下）：kick = 起手向 run 反方向蹬出，否则命中时四散；同一格 DUST_INTERVAL 内只播一次
+# （与地面残留共用节流表）
+func _dash_dust(feet: Vector2, run: Vector2, k: float, kick: bool) -> void:
+	if is_low_effects():
+		return
+	var key := "dust:%d:%d" % [roundi(feet.x / 32.0), roundi(feet.y / 32.0)]
+	if _time - float(_ground_asset_times.get(key, -10.0)) < DUST_INTERVAL:
+		return
+	if _ground_asset_times.size() > 64:
+		_ground_asset_times.clear()
+	_ground_asset_times[key] = _time
+	_ground_assets.spawn_dust(feet, run, 60.0 * k, DUST_COLOR, kick, 0.42 if kick else 0.5)
 
 
 func _on_swapped(ev: Dictionary) -> void:

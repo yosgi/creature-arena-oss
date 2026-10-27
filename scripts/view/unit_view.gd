@@ -11,6 +11,9 @@ extends RefCounted
 # 朝向向量取反后再取八方向索引。remote 模式下 position 对 sim 位置做指数逼近（快照之间平滑）。
 # v7：血条左侧为五定位徽章（role_badge.gd，旧职业 id 仍按旧样式）；血条下方为个性计数层数标记（identity_state.counters，
 # 每个计数最多 5 个）；被击退时精灵短暂压扁回弹（on_knockback）。
+# 顿帧（hit_stop）：重击 / 暴击 / 绝招命中时攻守双方的精灵动画与受击计时（闪白、受击、抖动、压扁）短暂停住；
+# 只冻结画面时钟，位置、朝向、前摇与倒地仍按 sim 推进。单次 ≤ HIT_STOP_MAX，连续受击一串合计 ≤ HIT_STOP_CHAIN，
+# 解冻满 HIT_STOP_RECOVER 后才重新计串，密集命中不会叠成长时间定格。
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
@@ -65,6 +68,9 @@ const ROLE_COLORS := RoleBadge.LEGACY_COLORS   # 旧职业配色（兼容旧调�
 const ROLE_BADGE_R := 8.5       # 血条左侧定位徽章半径（世界单位；手机竖屏下约 6 物理像素，外形仍可辨）
 const COUNTER_PIPS_MAX := 5      # 个性计数（identity_state.counters）最多显示的层数标记
 const SQUASH_TIME := 0.22        # 被击退时的压扁回弹时长
+const HIT_STOP_MAX := 0.08       # 单次顿帧上限（秒）
+const HIT_STOP_CHAIN := 0.1      # 一串连续顿帧的合计上限
+const HIT_STOP_RECOVER := 0.2    # 解冻后恢复这么久才重新计串
 
 var unit_id := ""
 var side := ""
@@ -138,6 +144,9 @@ var stance := ""
 var counters: Array = []         # [{id, n}]（identity_state.counters 中 n > 0 的计数，按 id 排序）
 var counter_flash := 0.0         # 计数变化 / counter_add 时的标记闪光
 var squash_t := 0.0              # 被击退：横向拉伸、纵向压扁后回弹
+var hit_stop_left := 0.0         # 剩余顿帧（>0 时画面时钟停住）
+var _hit_stop_chain := 0.0       # 本串已累计的顿帧
+var _hit_stop_rest := 0.0        # 解冻后经过的时间
 var _squash_dir := Vector2.RIGHT
 var last_pips: Array = []        # 最近一次 draw_hp_bar 画出的计数标记（测试用）
 
@@ -252,17 +261,19 @@ func update(delta: float, u) -> void:
 	target_id = str(u.target_id)
 	_read_v3(u, delta)
 	_read_v5(u, delta, false)
+	# 顿帧期间受击相关的画面计时与动画停住（vd = 画面时钟增量）
+	var vd := tick_hit_stop(delta)
 	evo_flash = maxf(0.0, evo_flash - delta)
 	evo_aura = maxf(0.0, evo_aura - delta)
 	counter_flash = maxf(0.0, counter_flash - delta)
-	squash_t = maxf(0.0, squash_t - delta)
+	squash_t = maxf(0.0, squash_t - vd)
 	var s: String = str(u.state)
 	if s != state:
 		_on_state_changed(state, s)
 		state = s
-	hurt_timer = maxf(0.0, hurt_timer - delta)
-	flash_timer = maxf(0.0, flash_timer - delta)
-	shake_timer = maxf(0.0, shake_timer - delta)
+	hurt_timer = maxf(0.0, hurt_timer - vd)
+	flash_timer = maxf(0.0, flash_timer - vd)
+	shake_timer = maxf(0.0, shake_timer - vd)
 	enter_timer = maxf(0.0, enter_timer - delta)
 	if windup_t >= 0.0:
 		windup_t += delta
@@ -282,7 +293,7 @@ func update(delta: float, u) -> void:
 		ctrl_rate = 0.45
 	elif control == "stun":
 		ctrl_rate = 0.2
-	anim_time += delta * anim_rate * ctrl_rate * (WALK_ANIM_RATE if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
+	anim_time += vd * anim_rate * ctrl_rate * (WALK_ANIM_RATE if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
 	if faint_time >= 0.0:
 		faint_time += delta
 		if faint_time > _faint_total() + FAINT_HOLD_TIME + FAINT_FADE_TIME:
@@ -508,6 +519,28 @@ func on_damaged(heavy: bool = false) -> void:
 		shake_timer = SHAKE_TIME
 		if state != "fainted" and state != "attacking":
 			_set_anim("hurt", true)
+
+
+# 请求顿帧 duration 秒；返回本单位此刻实际的剩余定格（受单次与整串上限约束，可能为 0）。
+func hit_stop(duration: float) -> float:
+	var want := clampf(duration, 0.0, HIT_STOP_MAX)
+	var add := clampf(want - hit_stop_left, 0.0, maxf(0.0, HIT_STOP_CHAIN - _hit_stop_chain))
+	hit_stop_left += add
+	_hit_stop_chain += add
+	return hit_stop_left
+
+
+# 推进顿帧，返回本帧画面时钟应走的时间（定格中为 0，解冻那一帧只走剩余部分）
+func tick_hit_stop(delta: float) -> float:
+	if hit_stop_left > 0.0:
+		var used := minf(delta, hit_stop_left)
+		hit_stop_left -= used
+		_hit_stop_rest = 0.0
+		return delta - used
+	_hit_stop_rest += delta
+	if _hit_stop_rest >= HIT_STOP_RECOVER:
+		_hit_stop_chain = 0.0
+	return delta
 
 
 func windup_progress() -> float:
