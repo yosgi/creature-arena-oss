@@ -240,7 +240,7 @@
       "vfx_profile": "leech_seed",
       "vfx": "res://assets/effects/spells/plant_missle.png",
       "sfx": "hit_light",
-      "notes": "Ivysaur status move, delivered like the other powder moves (range 185, 0.6 s windup): drains the target over seven seconds and heals the seeder side active Pokémon by actual damage. Cooldown 10 s keeps the seed off for 3 s of each cycle.",
+      "notes": "Ivysaur status move, delivered like the other powder moves (range 185, 0.6 s windup): drains the target over seven seconds and heals the seeder side active Pokémon by actual damage. Cooldown 10 s keeps the seed off for 3 s of each cycle. Grass types are immune (statuses.seeded.immune_types), as in the main series.",
       "canon": {
         "game": "scarlet-violet",
         "api_id": "leech-seed",

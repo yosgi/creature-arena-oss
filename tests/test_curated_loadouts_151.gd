@@ -117,6 +117,32 @@ func _initialize() -> void:
 	if victim.hp >= 3 or seeder.hp - initial_hp != 3 - victim.hp:
 		_fail("leech seed did not transfer actual damage")
 		return
+	# Canon: Grass types (primary or secondary) cannot be seeded, and the AI does not spend the move on them.
+	for grass_family in ["oddish", "paras"]:
+		var grass_sim = BattleSim.new(cfg, 935, {}, {"mode": "1v1", "seats": [
+			{"side": "player", "roster": ["bulbasaur"], "start_stage": 2},
+			{"side": "opponent", "roster": [grass_family], "start_stage": 1}]})
+		var g_seeder = grass_sim.get_active_unit("player")
+		var g_victim = grass_sim.get_active_unit("opponent")
+		if g_victim.type != "grass" and g_victim.secondary_type != "grass":
+			_fail(grass_family + " is not grass-typed")
+			return
+		g_seeder.state = "idle"
+		g_victim.state = "idle"
+		g_victim.position = g_seeder.position + Vector2(120, 0)
+		g_seeder.target_id = g_victim.id
+		grass_sim.drain_events()
+		grass_sim._resolve_status_skill(g_seeder, "curated_leech_seed", cfg.move("curated_leech_seed"))
+		if g_victim.has_status("seeded") or grass_sim.apply_status(g_victim, "seeded", 0.0, g_seeder.id, "curated_leech_seed"):
+			_fail("leech seed applied to grass-type " + grass_family)
+			return
+		for ev in grass_sim.drain_events():
+			if String(ev.get("type", "")) == "status_applied":
+				_fail("grass immunity still emitted status_applied")
+				return
+		if grass_sim._unit_ai._status_useful(grass_sim, g_victim, "seeded", true):
+			_fail("AI still considers leech seed useful on grass-type " + grass_family)
+			return
 	print("PASS test_curated_loadouts_151: 151 forms, no generic moves, evolution unlock and snapshot")
 	quit(0)
 
