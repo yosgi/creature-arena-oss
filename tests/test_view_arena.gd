@@ -12,6 +12,8 @@ extends SceneTree
 # 解析顺序与安全回退、moves_canon 引用齐全；事件驱动的高速移动 / 剑舞 / 聚气 / 电磁波 / 十万伏特 / 守住表现、状态层数与剩余秒数
 # （主战与伙伴分行）、控制与守住视觉、快照恢复持续特效、低特效模式、暴击飘字与冲击、体型缩放的脚底锚点与过渡。
 # 入场精灵球（飞行期间精灵 / 血条隐藏，可被攻击前已显示）、换下红色回收剪影、倒地扬尘与压暗；低特效模式各自精简。
+# 场景时刻：场地切换（法阵 + 程序细节 + 动态点缀）、木桶落地 / 受击 / 碎裂、伙伴色精灵球入场与回收、胜负收尾
+# （慢动作、K.O. 横幅、胜利彩纸与跳跃、失败压暗、平局不演出）；全特效生成的特效多于低特效。
 # 每帧先手动推进 sim 与画面（固定 dt，可复现），再 await 一帧让 _draw 真正执行。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
@@ -82,6 +84,7 @@ func _run() -> void:
 	await _test_crit_feedback()
 	await _test_visual_scale()
 	await _test_enter_recall_faint_fx()
+	await _test_scene_moments()
 	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(draw_count > 100, "unit layer actually drawn (%d)" % draw_count)
@@ -1521,3 +1524,145 @@ func _test_enter_recall_faint_fx() -> void:
 		await process_frame
 		view.free()
 	_check(int(spawned["low"]) < int(spawned["full"]), "low effects spawn fewer enter/faint effects (%d < %d)" % [int(spawned["low"]), int(spawned["full"])])
+
+
+static func _layer_has(layer, kind: int, style: String = "") -> bool:
+	for e in (layer.get("_effects") as Array):
+		if int((e as Dictionary)["kind"]) == kind and (style == "" or str((e as Dictionary).get("style", "")) == style):
+			return true
+	return false
+
+
+func _effect_total(view: Node2D) -> int:
+	return view.get_effect_layer().effect_count() + view.get_pixel_effect_layer().effect_count() + (view.get("_ground_assets")).effect_count()
+
+
+func _clear_layers(view: Node2D) -> void:
+	view.get_effect_layer().clear()
+	view.get_pixel_effect_layer().clear()
+	(view.get("_ground_assets")).clear()
+
+
+# 场景时刻：场地切换 / 木桶 / 伙伴 / 胜负收尾；全特效加图集与彩纸，低特效只留关键轮廓
+func _test_scene_moments() -> void:
+	var spawned := {}
+	for low: bool in [false, true]:
+		var tag := "low" if low else "full"
+		var sim = UiMock.new()
+		sim.drain_events()
+		var view := _make_view(sim)
+		view.set_field_rect(Rect2(0, 206, 720, 758))
+		view.set_effect_density(0.3 if low else 1.0)
+		_tick_view(view, DT)
+		var fx = view.get_effect_layer()
+		var pfx = view.get_pixel_effect_layer()
+		var ga = view.get("_ground_assets")
+		var total := 0
+		# 场地切换：施放点法阵（地面层图集）+ 冲击环；地形层波前与逐格揭开同步，动态点缀只在全特效
+		_clear_layers(view)
+		sim._set_terrain("lava", "player", 8.0, "player_0")
+		_drain(sim, view)
+		_check(view.get_terrain_renderer().get_terrain() == "lava" and view.get_terrain_renderer().is_transitioning(), tag + " terrain: lava wipe")
+		_check(fx.has_kind(EffectLayer.Kind.RING), tag + " terrain: burst ring at the caster")
+		_check(not fx.has_kind(EffectLayer.Kind.FIELD_WAVE), tag + " terrain: no second, out-of-sync field wave")
+		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " terrain: summoning circle only in full effects")
+		total += _effect_total(view)
+		_tick_view(view, DT)
+		_check(bool(view.get_terrain_renderer().ambient) != low, tag + " terrain: ambient sparks follow effect density")
+		await process_frame
+		# 木桶：落地扬尘、受击命中星与木屑、碎裂冲击波 + 铁箍碎块
+		_clear_layers(view)
+		var b: Dictionary = sim.spawn_barrel(Vector2(240, 330))
+		var bid: String = str(b["id"])
+		_pump(sim, view, 45)
+		_check(str(view.get_barrel_state(bid).get("state", "")) == "landed", tag + " barrel: landed")
+		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel: landing dust ring only in full effects")
+		total += _effect_total(view)
+		_clear_layers(view)
+		sim.damage_barrel(bid, 12, "player", "player_0")
+		_drain(sim, view)
+		_check(fx.has_kind(EffectLayer.Kind.SPARKS), tag + " barrel hit: sparks")
+		_check(pfx.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel hit: hit star only in full effects")
+		total += _effect_total(view)
+		_clear_layers(view)
+		sim.damage_barrel(bid, 999, "player", "player_0")
+		_drain(sim, view)
+		_check(fx.has_kind(EffectLayer.Kind.DEBRIS), tag + " barrel break: planks")
+		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel break: flattened shockwave only in full effects")
+		total += _effect_total(view)
+		# 伙伴：伙伴色精灵球 + 召唤法阵（全特效，精灵等开球）；回收走伙伴色回收剪影
+		_clear_layers(view)
+		sim.summon_partner("player", "player_2")
+		_drain(sim, view)
+		var pv = view.get_unit_view("player_2")
+		_check(fx.has_kind(EffectLayer.Kind.BALL_ENTER) != low, tag + " partner: ball arc only in full effects")
+		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " partner: summoning circle only in full effects")
+		_check((pv.enter_hold > 0.0) != low, tag + " partner: hidden until the ball opens (full only)")
+		var balls: Array = []
+		for e in (fx.get("_effects") as Array):
+			if int((e as Dictionary)["kind"]) == EffectLayer.Kind.BALL_ENTER:
+				balls.append(e)
+		_check(low or (balls.size() == 1 and (balls[0] as Dictionary).get("ball", EffectLayer.BALL_RED) != EffectLayer.BALL_RED), tag + " partner: ball is partner-coloured, not the red switch-in ball")
+		total += _effect_total(view)
+		sim.settle()
+		for i in 20:
+			_tick_view(view, DT)
+		var ghosts_before: int = (view.get("_ghosts") as Array).size()
+		sim._return_partner("player", "timeout")
+		_drain(sim, view)
+		var ghosts: Array = view.get("_ghosts")
+		_check(ghosts.size() == ghosts_before + 1 and (ghosts[-1] as Dictionary).has("to") and (ghosts[-1] as Dictionary).has("recall"), tag + " partner return: pulled back into a partner-coloured ball")
+		await process_frame
+		# 胜利：击倒慢动作 + K.O. 横幅 + 金闪；全特效胜者脚下法阵、暴击星、彩纸；胜者跳两下；不拖慢结算（1 秒内结束）
+		_clear_layers(view)
+		var foe: String = str(sim.active["opponent"])
+		sim.units[foe].hp = 0
+		sim.units[foe].state = "fainted"
+		view.handle_event({"type": "unit_fainted", "unit_id": foe, "side": "opponent"})
+		sim.force_end("A")
+		_drain(sim, view)
+		var beat: Dictionary = view.get_end_beat()
+		_check(view.get_end_outcome() == "victory" and bool(beat.get("ko", false)), tag + " victory: outcome + K.O. banner (%s)" % beat)
+		_check(view.get_time_scale() < 0.5, tag + " victory: final hit plays in slow motion")
+		_check(view.get_flash_alpha() > 0.0, tag + " victory: flash")
+		_check((beat["winners"] as Array).has(str(sim.active["player"])), tag + " victory: viewer's active unit celebrates")
+		_check(_layer_has(fx, EffectLayer.Kind.DEBRIS, "confetti") != low, tag + " victory: confetti only in full effects")
+		total += _effect_total(view)
+		var winner_v = view.get_unit_view(str(sim.active["player"]))
+		var hopped := false
+		for i in 30:
+			_tick_view(view, DT)
+			hopped = hopped or winner_v.hop_height > 0.0
+		_check(hopped, tag + " victory: winner hops")
+		_check(is_equal_approx(view.get_time_scale(), 1.0), tag + " victory: slow motion ends within a second")
+		await process_frame
+		spawned[tag] = total
+		view.free()
+	# 失败：灰色 K.O.、无闪光 / 彩纸、战场压暗；平局 / 中止：不演出
+	var sim2 = UiMock.new()
+	sim2.drain_events()
+	var view2 := _make_view(sim2)
+	view2.set_field_rect(Rect2(0, 206, 720, 758))
+	_tick_view(view2, DT)
+	view2.get_effect_layer().clear()
+	sim2.force_end("B")
+	_drain(sim2, view2)
+	_check(view2.get_end_outcome() == "defeat", "defeat: outcome")
+	_check(view2.get_flash_alpha() <= 0.0 and not _layer_has(view2.get_effect_layer(), EffectLayer.Kind.DEBRIS, "confetti"), "defeat: muted (no flash, no confetti)")
+	_check((view2.get_end_beat()["winners"] as Array).is_empty(), "defeat: nobody celebrates")
+	for i in 10:
+		_tick_view(view2, DT)
+	await process_frame
+	view2.handle_event({"type": "battle_ended", "winner": "draw", "winner_team": "draw", "reason": "time_limit"})
+	_check(view2.get_end_outcome() == "draw" and is_equal_approx(view2.get_time_scale(), 1.0), "draw: no end beat")
+	view2.free()
+	# 2v2 观察者为 B 队：B 队获胜 = 胜利
+	var sim3 = UiMock.new(1, 0.0, {}, UiMock.default_match_2v2())
+	sim3.drain_events()
+	var view3 := _make_view(sim3)
+	view3.set_viewer_side("b1")
+	_tick_view(view3, DT)
+	view3.handle_event({"type": "battle_ended", "winner": "B", "winner_team": "B", "reason": "knockout"})
+	_check(view3.get_end_outcome() == "victory", "2v2 B viewer: team B win is a victory")
+	view3.free()
+	_check(int(spawned["low"]) < int(spawned["full"]), "low effects spawn fewer scene-moment effects (%d < %d)" % [int(spawned["low"]), int(spawned["full"])])

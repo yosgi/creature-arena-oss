@@ -23,6 +23,9 @@ extends Node2D
 # 打击感（只改画面，不碰 sim / 网络）：重击、暴击、绝招命中时攻守双方顿帧 50–80 ms（unit_view.hit_stop，按单位封顶），
 #   同一帧生成的命中特效在成形后定格同样时长（effect_layer.spawn_hold）；一般 / 格斗 / 钢的接触命中有白色命中素材
 #   （asset_vfx.NEUTRAL_HITS）时按属性色着色播放，否则画粗弧形斩痕 + 白色闪光；冲刺类招式起手与命中时在脚下扬尘。
+# 场景时刻：场地切换（施放点法阵 + 地形层波前光环，见 terrain_renderer）；木桶落地扬尘 / 受击木屑 / 碎裂冲击波；
+#   伙伴入场（伙伴色精灵球 + 召唤法阵）与回收（同主战回收，伙伴色光束与球）；battle_ended 收尾：击倒时终结慢动作
+#   （画面时间倍率 0.35 → 1，约 0.55 秒）+ K.O. 字样，胜利再加金闪、胜者跳跃、彩纸，失败只压暗战场（HUD 随后弹出结算面板）。
 #
 # 坐标：
 #   世界坐标 —— sim 中的坐标（原点左上，player 在下方）。
@@ -109,8 +112,14 @@ const TERRAIN_COLORS := {
 	"electric": Color("ffe14d"),
 	"ice": Color("9ee8ff"),
 	"lava": Color("ff7040"),
+	"sand": Color("e6c88a"),
 	"rock": Color("b5aa8a"),
 	"mist": Color("d3a6ff"),
+}
+# 场地切换时施放点脚下的法阵（layered 彩色图集）
+const TERRAIN_CIRCLES := {
+	"grass": "circle_toxic", "water": "circle_ice", "electric": "circle_holy",
+	"ice": "circle_ice", "lava": "circle_fire", "sand": "circle_holy",
 }
 const SHIELD_VFX := "res://assets/effects/spells/pixelart_shield.png"
 const PROJECTILE_SIZE := 46.0       # 投射物显示边长（世界单位）
@@ -144,6 +153,10 @@ const MUTED_TEXT := Color("c4ced5")
 const HIT_STOP_MIN := 0.05          # 顿帧下限（秒）；上限见 UnitView.HIT_STOP_MAX
 const DUST_COLOR := Color("f3ead8")  # 冲刺扬尘（矢量尘团；atlas 的 tornado_dust 压扁后在土色地面上几乎看不见）
 const DUST_INTERVAL := 0.35         # 同一格扬尘的最短间隔（与地面残留共用节流表）
+const SLOWMO_LIFE := 0.55           # 终结一击慢动作时长（真实秒）
+const SLOWMO_SCALE := 0.35          # 慢动作起始的画面时间倍率，随后缓回 1
+const VICTORY_GOLD := Color("ffd76a")
+const END_DIM := Color(0.04, 0.06, 0.09, 0.38)   # 失败收尾：战场压暗到该色（约 0.8 秒渐入）
 
 var sim = null
 var sprites = null                  # SpriteLibrary 实例
@@ -168,6 +181,8 @@ var _barrel_radius := 16.0
 # 木桶本地副本：id -> {pos(世界), state, time_left, sim_tl, warn, hp, max_hp, shown_hp, flash, land_t, wobble, seen}
 var _barrels: Dictionary = {}
 var _partner_fx_at: Dictionary = {}   # unit_id -> _time（伙伴入场特效去重：partner_summoned 与 unit_spawned 都可能到达）
+var _end_beat: Dictionary = {}        # battle_ended 收尾演出：{outcome: victory / defeat / draw, t: 真实秒, winners: [unit_id], ko: 击倒结束}
+var _slowmo_t := 0.0                  # 终结慢动作剩余（真实秒）
 var _time := 0.0
 var _sprite_trim_at := 0.0
 var _world: Node2D
@@ -335,6 +350,8 @@ func setup(p_sim, p_sprites) -> void:
 	_aim_shape = {}
 	_shake_t = 0.0
 	_flash_t = 0.0
+	_end_beat = {}
+	_slowmo_t = 0.0
 	_time = 0.0
 	_sprite_trim_at = 0.0
 	_sync_units(0.0)
@@ -666,7 +683,6 @@ func handle_event(ev: Dictionary) -> void:
 					v.snap_to(to_display(_vec(ev["position"])))
 				var u0 = _unit(uid0)
 				if bool(ev.get("is_partner", false)) or (u0 != null and bool(_ug(u0, "is_partner", false))):
-					v.start_enter()
 					_partner_enter_fx(v)
 				else:
 					_ball_enter_fx(v)
@@ -742,13 +758,13 @@ func handle_event(ev: Dictionary) -> void:
 				src_id = _active_id(str(ev.get("by_side", "")))
 			if src_id != "" and _views.has(src_id):
 				origin = (_views[src_id]).position
+			# 波前光环由地形层随逐格揭开一起画（与贴图同步）；这里只给施放点一个落地法阵 + 冲击环
 			_terrain.set_terrain(terrain, true, origin)
-			_fx.spawn_field_wave(origin, TERRAIN_COLORS.get(terrain, Color.WHITE), 0.9)
+			_terrain_burst(origin, terrain)
 			if terrain != "neutral":
 				_spawn_ref(BattleText.terrain_ref(terrain, _cfg), origin + Vector2(0, -BODY_HEIGHT * 3.6), TERRAIN_COLORS.get(terrain, Color.WHITE), 32.0, 1.3)
 		"terrain_expired":
 			_terrain.set_terrain(_sim_terrain(), true)
-			_fx.spawn_field_wave(arena_size * 0.5, TERRAIN_COLORS["neutral"], 0.7)
 		"card_played":
 			_on_card_played(ev)
 		"shield_applied":
@@ -791,6 +807,8 @@ func handle_event(ev: Dictionary) -> void:
 			_fx.spawn_field_wave(center, TERRAIN_COLORS.get(str(ev.get("kind", "")), Color.WHITE), 0.5)
 		"signature_cancelled":
 			_on_signature_cancelled(ev)
+		"battle_ended":
+			_on_battle_ended(ev)
 		# v7 个性（docs/v7_unite_contract.md 3.2）：ai_decision 只用于日志 / 调试，画面不表现
 		"identity_proc":
 			_identity.on_identity_proc(ev)
@@ -817,6 +835,18 @@ func _show_tick_feedback(ev: Dictionary, kind: String) -> bool:
 		return false
 	_last_periodic_feedback[key] = at
 	return true
+
+
+# 场地切换的施放点：脚下法阵（地面层，不压扁，图集本身是俯视椭圆）+ 地形色冲击环 + 火花；低特效只留冲击环
+func _terrain_burst(origin: Vector2, terrain: String) -> void:
+	var col: Color = TERRAIN_COLORS.get(terrain, Color.WHITE)
+	_fx.spawn_ring(origin, 8.0, 64.0, col, 4.5, 0.45, 0.45)
+	if is_low_effects():
+		return
+	var circle: String = TERRAIN_CIRCLES.get(terrain, "")
+	if circle != "":
+		_ground_assets.spawn_asset(origin, 104.0, AssetVfx.frames(circle), 0.75, false)
+	_fx.spawn_sparks(origin + Vector2(0, -BODY_HEIGHT), col, 10, 44.0, 0.4)
 
 
 # ---------------------------------------------------------------- v5：招式特效组合
@@ -1290,11 +1320,23 @@ func _process(delta: float) -> void:
 		return
 	if not _effect_prewarm_queue.is_empty() or not _sprite_prewarm_queue.is_empty():
 		_prewarm_effects()
+	# 终结慢动作：单位、飘字与三层特效按画面时间倍率推进；闪屏 / 震屏 / 收尾计时用真实时间
+	var real := delta
+	if not _end_beat.is_empty():
+		_end_beat["t"] = float(_end_beat["t"]) + real
+	var ts := get_time_scale()
+	if _slowmo_t > 0.0:
+		_slowmo_t = maxf(0.0, _slowmo_t - real)
+	delta *= ts
+	_fx.time_scale = ts
+	_pfx.time_scale = ts
+	_ground_assets.time_scale = ts
 	_time += delta
 	_sync_units(delta)
 	if not _evo_pending.is_empty():
 		_tick_evolutions()
 	_ground.track(_views, _sim_terrain(), delta, is_low_effects())
+	_terrain.ambient = not is_low_effects()
 	if OS.has_feature("web") and _time >= _sprite_trim_at + 5.0 and sprites != null:
 		_sprite_trim_at = _time
 		var active_sprite_sets: Array = []
@@ -1333,10 +1375,10 @@ func _process(delta: float) -> void:
 		else:
 			i += 1
 	if _shake_t > 0.0:
-		_shake_t = maxf(0.0, _shake_t - delta)
+		_shake_t = maxf(0.0, _shake_t - real)
 	_apply_world_transform()
 	if _flash_t > 0.0:
-		_flash_t = maxf(0.0, _flash_t - delta)
+		_flash_t = maxf(0.0, _flash_t - real)
 	_flash_node.queue_redraw()
 	_units_layer.queue_redraw()
 	_overlay.queue_redraw()
@@ -1367,6 +1409,8 @@ func _sync_units(delta: float) -> void:
 					var phase := fposmod(float(effect.get("age", 0.0)), interval) / interval
 					v.hop_height = 30.0 * sin(PI * phase)
 					break
+		if v.hop_height <= 0.0 and str(_end_beat.get("outcome", "")) == "victory" and (_end_beat["winners"] as Array).has(uid):
+			v.hop_height = _victory_hop(float(_end_beat["t"]))
 		v.visible = on_field or (v.faint_time >= 0.0 and v.alive_view)
 		if on_field and not was_visible:
 			_queue_sprite_prewarm(v)
@@ -1966,6 +2010,111 @@ func _on_signature_cancelled(ev: Dictionary) -> void:
 		_fx.spawn_sparks(_body(caster), Color("9aa4ab"), 10, 34.0, 0.4)
 
 
+# ---------------------------------------------------------------- 胜负收尾
+
+# 画面时间倍率（终结慢动作期间 < 1）
+func get_time_scale() -> float:
+	if _slowmo_t <= 0.0:
+		return 1.0
+	var p := 1.0 - _slowmo_t / SLOWMO_LIFE
+	return lerpf(SLOWMO_SCALE, 1.0, p * p)
+
+
+func get_end_outcome() -> String:
+	return str(_end_beat.get("outcome", ""))
+
+
+func get_end_beat() -> Dictionary:
+	return _end_beat.duplicate()
+
+
+# K.O. 横幅：战场中央横贯一条暗带，金色（胜）/ 灰色（负）大字砸入后停留，约 1 秒内淡出（HUD 面板 0.6–0.75 秒后盖上）
+func _draw_ko_banner(font: Font, k: float) -> void:
+	if not bool(_end_beat.get("ko", false)):
+		return
+	var t := float(_end_beat["t"])
+	if t >= 1.1:
+		return
+	var victory := str(_end_beat["outcome"]) == "victory"
+	var pop := 1.0 + 0.8 * maxf(0.0, 1.0 - t / 0.14)
+	var a := 1.0 if t < 0.8 else 1.0 - (t - 0.8) / 0.3
+	var px: int = maxi(_min_px(), roundi((72.0 if victory else 56.0) * k * pop))
+	var raw := BattleText.t("battle.fx.knockout")
+	var text := BattleText.shown(font, raw)
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var c := _disp_to_screen(arena_size * 0.5)
+	var band_h := float(px) * 1.25 / pop
+	_overlay.draw_rect(Rect2(field_rect.position.x, c.y - band_h * 0.5, field_rect.size.x, band_h), Color(0.04, 0.06, 0.09, (0.5 if victory else 0.4) * a))
+	if victory:
+		_overlay.draw_rect(Rect2(field_rect.position.x, c.y - band_h * 0.5, field_rect.size.x, 3.0), Color(VICTORY_GOLD, 0.8 * a))
+		_overlay.draw_rect(Rect2(field_rect.position.x, c.y + band_h * 0.5 - 3.0, field_rect.size.x, 3.0), Color(VICTORY_GOLD, 0.8 * a))
+	_note_text(px)
+	var col := CRIT_COLOR if victory else MUTED_TEXT
+	BattleText.draw_text(_overlay, font, Vector2(c.x - w * 0.5, c.y + float(px) * 0.36), text, px, Color(col, a), text != raw, maxi(4, px / 5), Color(0.05, 0.07, 0.1, a))
+
+
+# 观察者视角的胜负：有 winner_team 时与观察者队伍比较（2v2 的 winner 也是队伍 id）；平局 / 中止为 draw
+func _end_outcome(ev: Dictionary) -> String:
+	var wt := str(ev.get("winner_team", ""))
+	var w := str(ev.get("winner", ""))
+	if str(ev.get("reason", "")) == "aborted" or wt == "none" or wt == "draw" or w == "draw":
+		return "draw"
+	var mine := _team_of(viewer_side)
+	if wt != "":
+		return "victory" if wt == mine else "defeat"
+	if w == "":
+		return "draw"
+	if w == viewer_side or w == mine:
+		return "victory"
+	return "defeat"
+
+
+# battle_ended：击倒时终结慢动作 + 战场中央 K.O. 横幅；胜利 = 金闪 + 轻震 + 胜者脚下金环 / 法阵、暴击星、彩纸并跳两下，
+# 失败 = 灰色 K.O. + 战场渐暗，不闪不震。低特效：保留慢动作、K.O.、闪光与金环，省略图集与彩纸。
+# 结算面板由 HUD 在 RESULT_BEAT 秒后弹出，这里的演出都在 1 秒内完成。
+func _on_battle_ended(ev: Dictionary) -> void:
+	var outcome := _end_outcome(ev)
+	_end_beat = {"outcome": outcome, "t": 0.0, "winners": []}
+	_slowmo_t = 0.0
+	if outcome == "draw":
+		return
+	var low := is_low_effects()
+	var victory := outcome == "victory"
+	if str(ev.get("reason", "")) == "knockout":
+		_slowmo_t = SLOWMO_LIFE
+		_end_beat["ko"] = true
+	if not victory:
+		return
+	_flash_t = FLASH_LIFE
+	_flash_color = Color("fff1c4")
+	_shake_t = SHAKE_LIFE * 0.5
+	_shake_amp = SHAKE_AMP * 0.4
+	var mine := _team_of(viewer_side)
+	for side in TeamView.sides(sim):
+		if _team_of(str(side)) != mine:
+			continue
+		var w = _views.get(_active_id(str(side)))
+		if w == null or not w.is_drawable() or w.faint_time >= 0.0:
+			continue
+		(_end_beat["winners"] as Array).append(w.unit_id)
+		_fx.spawn_ring(w.position, 8.0, 72.0, VICTORY_GOLD, 4.5, 0.6, 0.45)
+		if low:
+			continue
+		_ground_assets.spawn_asset(w.position, 100.0, AssetVfx.frames("circle_holy"), 0.95, false)
+		_pfx.spawn_asset(_body(w, 1.4), 70.0, AssetVfx.frames("hit_crit"), 0.5, false, VICTORY_GOLD)
+		for k in 2:
+			var off := Vector2(-26.0 if k == 0 else 26.0, 0.0)
+			_fx.spawn_prim("debris", _body(w, 1.8) + off, w.position, VICTORY_GOLD, {"style": "confetti", "n": 16, "life": 1.3, "delay": 0.08 * float(k)})
+
+
+# 胜者跳两下（收尾开始 0.3 秒后，每下 0.34 秒）
+func _victory_hop(t: float) -> float:
+	var ht := t - 0.3
+	if ht <= 0.0 or ht >= 0.68:
+		return 0.0
+	return 16.0 * sin(PI * fposmod(ht, 0.34) / 0.34)
+
+
 # ---------------------------------------------------------------- 入场 / 回收精灵球
 
 # 本方出生点后方（屏幕上本方在下、对方在上）略偏一侧：入场精灵球从这里抛出，换下时剪影被拉回这里
@@ -1996,15 +2145,18 @@ func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 	var sc := maxf(0.04, 1.0 - 0.96 * pull)
 	var sz := Vector2(r.size.x * sc * (1.0 - 0.25 * p), r.size.y * sc)
 	var ball_a := minf(1.0, p * 6.0) * (1.0 - maxf(0.0, p - 0.85) / 0.15)
+	# 伙伴回收（recall = 伙伴色）：光束与球用伙伴色，剪影保持白色（剪影标记 r >= 8，无法表现薄荷色）
+	var partner := g.has("recall")
+	var rc: Color = g.get("recall", RECALL_RED)
 	if bool(g.get("beam", true)):
 		var ba := sin(minf(1.0, p * 1.15) * PI) * 0.5 + 0.5 * (1.0 - p)
-		ci.draw_line(to, c, Color(RECALL_RED, 0.35 * ba), 2.0 + 8.0 * (1.0 - p))
-		ci.draw_line(to, c, Color(1, 0.86, 0.82, 0.85 * ba), 2.0)
+		ci.draw_line(to, c, Color(rc, 0.35 * ba), 2.0 + 8.0 * (1.0 - p))
+		ci.draw_line(to, c, Color(1, 0.86, 0.82, 0.85 * ba) if not partner else Color(rc.lightened(0.6), 0.85 * ba), 2.0)
 	# 单位层材质的实色剪影标记（r >= 8）：白色剪影迅速转为纯红，饱和色精灵也不会残留原色
-	var red := minf(1.0, p * 5.0)
+	var red := 0.0 if partner else minf(1.0, p * 5.0)
 	var tint := Color(UnitView.EVO_SIL, lerpf(1.0, 0.28, red), lerpf(1.0, 0.25, red))
 	ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5, sz), false, Color(tint, 1.0 - maxf(0.0, p - 0.8) * 5.0))
-	EffectLayer.draw_ball(ci, to, 8.0, 0.0, ball_a)
+	EffectLayer.draw_ball(ci, to, 8.0, 0.0, ball_a, rc if partner else EffectLayer.BALL_RED)
 	if p > 0.75:
 		var k := (p - 0.75) / 0.25
 		ci.draw_circle(to, 5.0 + 9.0 * k, Color(1, 0.9, 0.88, 0.8 * (1.0 - k)))
@@ -2012,18 +2164,23 @@ func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 
 # ---------------------------------------------------------------- v3 事件：伙伴
 
+# 伙伴入场：与主战同一套抛球开球，但球上半是伙伴色（本队薄荷 / 敌队橙），落点先亮起伙伴色召唤法阵，
+# 精灵在开球时才出现；低特效：不抛球，只留伙伴色环 + 精灵自带闪白。partner_summoned 与 unit_spawned 都可能到达，0.3 秒内去重。
 func _partner_enter_fx(v) -> void:
 	var last: float = float(_partner_fx_at.get(v.unit_id, -10.0))
 	if _time - last < 0.3:
 		return
 	_partner_fx_at[v.unit_id] = _time
 	var col := _partner_color(v.side)
-	var c: Vector2 = _body(v)
-	_fx.spawn_beam(v.position, col, 0.55)
-	_fx.spawn_ring(v.position, 6.0, 58.0, col, 5.0, 0.55, 0.45)
-	_fx.spawn_ring(c, 4.0, 40.0, Color.WHITE, 3.0, 0.35)
-	_fx.spawn_sparks(c, col, 12, 46.0, 0.5)
 	_spawn_key("battle.fx.partner_in", {}, _body(v, 4.0), col, 34.0, 1.2)
+	if is_low_effects():
+		v.start_enter()
+		_fx.spawn_ring(v.position, 6.0, 52.0, col, 4.5, 0.5, 0.45)
+		return
+	v.start_enter(UnitView.ENTER_BALL_TIME)
+	_ground_assets.spawn_asset(v.position, 92.0, AssetVfx.frames("circle_fire" if _is_enemy(v.side) else "circle_toxic"), 0.85, false)
+	_fx.spawn_ring(v.position, 46.0, 30.0, col, 3.0, UnitView.ENTER_BALL_TIME + 0.1, 0.45)
+	_fx.spawn_ball_enter(v.position, _ball_point(v), col, UnitView.ENTER_BALL_TIME, v.body_height(BODY_HEIGHT), 0.62, col)
 
 
 func _on_partner_summoned(ev: Dictionary) -> void:
@@ -2035,7 +2192,6 @@ func _on_partner_summoned(ev: Dictionary) -> void:
 		v.snap_to(to_display(_vec(ev["position"])))
 	v.visible = true
 	v.partner_total = maxf(float(ev.get("duration", _partner_duration)), 0.1)
-	v.start_enter()
 	_partner_enter_fx(v)
 
 
@@ -2053,10 +2209,11 @@ func _on_partner_returned(ev: Dictionary) -> void:
 		_fx.spawn_ring(v.position, 8.0, 50.0, _side_color(v.side), 4.0, 0.45, 0.45)
 		return
 	if v.is_drawable() and v.faint_time < 0.0:
+		# 与主战换下同一套回收：白色剪影缩小被拉回伙伴色精灵球（光束 / 球为伙伴色）；低特效不画光束
 		var tex: Texture2D = v.current_texture()
 		if tex != null:
-			_ghosts.append({"tex": tex, "rect": v.sprite_rect(tex, v.current_scale()), "t": 0.0, "color": col})
-		_fx.spawn_beam(v.position, col, 0.45)
+			_ghosts.append({"tex": tex, "rect": v.sprite_rect(tex, v.current_scale()), "t": 0.0, "color": col,
+				"life": RECALL_LIFE, "to": _ball_point(v), "beam": not is_low_effects(), "recall": col})
 		_fx.spawn_ring(v.position, 30.0, 8.0, col, 4.0, 0.4, 0.45)
 		_spawn_key("battle.fx.partner_out", {}, _body(v, 3.4), col, 28.0, 1.0)
 	v.visible = false
@@ -2094,6 +2251,10 @@ func _on_partner_support(ev: Dictionary) -> void:
 	_fx.spawn_ring(v.position, 8.0, 56.0, col, 4.0, 0.45, 0.5)
 	if pos.distance_squared_to(v.position) > 64.0:
 		_fx.spawn_ring(pos, 6.0, 42.0, col, 3.0, 0.4, 0.5)
+		if not is_low_effects():
+			# 支援连线：伙伴 → 受益 / 受影响单位，落点一颗命中星
+			_fx.spawn_streak(_body(v), pos + Vector2(0, -BODY_HEIGHT), col, 0.35)
+			_pfx.spawn_asset(pos + Vector2(0, -BODY_HEIGHT), 52.0, AssetVfx.frames("hit_spark"), 0.32, false, col.lightened(0.3))
 	if show_heal:
 		_fx.spawn_plus(pos + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 6, 0.7)
 	elif show_shield:
@@ -2347,7 +2508,6 @@ func _land_local(b: Dictionary, hp: int) -> void:
 	b["hp"] = hp
 	b["max_hp"] = maxi(int(b["max_hp"]), hp)
 	b["shown_hp"] = 1.0
-	_ground.impact(to_display(b["pos"]), 1.3)
 
 
 func _on_barrel_damaged(ev: Dictionary) -> void:
@@ -2360,7 +2520,12 @@ func _on_barrel_damaged(ev: Dictionary) -> void:
 	b["wobble"] = 0.3
 	var p := to_display(b["pos"]) + Vector2(0, -_barrel_radius)
 	_fx.spawn_sparks(p, WOOD.lightened(0.35), 6, 22.0, 0.25)
-	_spawn_raw(str(int(ev.get("amount", 0))), p + Vector2(10, -30), Color("f3e2c0"), 26.0, 0.7)
+	if not is_low_effects():
+		# 受击：暖色命中星 + 几片木屑
+		_pfx.spawn_asset(p, 56.0, AssetVfx.frames("hit_spark"), 0.32, false, Color("ffe2a8"))
+		_fx.spawn_prim("debris", p, p, WOOD, {"style": "rock", "n": 4, "life": 0.42})
+	# 数字放在 HP 条上方，不压条
+	_spawn_raw(str(int(ev.get("amount", 0))), p + Vector2(18, -50), Color("f3e2c0"), 26.0, 0.7)
 
 
 func _on_barrel_broken(ev: Dictionary) -> void:
@@ -2372,8 +2537,16 @@ func _on_barrel_broken(ev: Dictionary) -> void:
 	_barrels.erase(id)
 	var p := to_display(pos)
 	_ground.impact(p, 1.3)
-	_fx.spawn_debris(p + Vector2(0, -_barrel_radius), WOOD, 12, 0.8)
+	_fx.spawn_debris(p + Vector2(0, -_barrel_radius), WOOD, 12 if is_low_effects() else 16, 0.8)
 	_fx.spawn_ring(p, 8.0, 44.0, Color(0.95, 0.85, 0.6), 4.0, 0.4, 0.45)
+	if not is_low_effects():
+		# 碎裂：脚下压扁冲击波 + 铁箍碎块 + 贴地扬尘 + 轻震
+		_ground_assets.spawn_asset(p, 124.0, AssetVfx.frames("hit_heavy"), 0.55, true, Color("f3d9a8"))
+		_fx.spawn_prim("debris", p + Vector2(0, -_barrel_radius), p, Color("8a949c"), {"style": "rock", "n": 4, "life": 0.7})
+		_fx.spawn_prim("debris", p + Vector2(0, -2), p, FAINT_DUST, {"style": "dust", "n": 10, "life": 0.6})
+		if _shake_t < SHAKE_LIFE * 0.45:
+			_shake_t = SHAKE_LIFE * 0.45
+			_shake_amp = SHAKE_AMP * 0.4
 	var side: String = str(ev.get("side", ""))
 	if _rel(side) == "self":
 		var pct: int = roundi(float(ev.get("amount", 0.5)) * 100.0)
@@ -2421,14 +2594,21 @@ func _sync_barrels(delta: float) -> void:
 			var before: float = float(b["land_t"])
 			b["land_t"] = before + delta
 			if before < BARREL_DROP_TIME and float(b["land_t"]) >= BARREL_DROP_TIME:
-				var p := to_display(b["pos"])
-				_fx.spawn_ring(p, 6.0, 40.0, Color(0.85, 0.75, 0.6), 4.0, 0.35, 0.45)
-				_fx.spawn_sparks(p, Color(0.85, 0.78, 0.65), 8, 28.0, 0.3)
-				if _shake_t < SHAKE_LIFE * 0.4:
-					_shake_t = SHAKE_LIFE * 0.4
-					_shake_amp = SHAKE_AMP * 0.35
+				_barrel_touchdown(to_display(b["pos"]))
 		var ratio := float(b["hp"]) / float(maxi(1, int(b["max_hp"])))
 		b["shown_hp"] = move_toward(float(b["shown_hp"]), ratio, delta * 2.5)
+
+
+# 木桶触地：地面划痕 + 冲击环 + 轻震；全特效再加压扁的落地尘圈（dust_land）与两侧尘团
+func _barrel_touchdown(p: Vector2) -> void:
+	_ground.impact(p, 1.3)
+	_fx.spawn_ring(p, 6.0, 44.0, Color(0.85, 0.75, 0.6), 4.0, 0.35, 0.45)
+	if not is_low_effects():
+		_ground_assets.spawn_asset(p, 96.0, AssetVfx.frames("dust_land"), 0.55, true, DUST_COLOR)
+		_fx.spawn_prim("debris", p + Vector2(0, -2), p, FAINT_DUST, {"style": "dust", "n": 8, "life": 0.5})
+	if _shake_t < SHAKE_LIFE * 0.4:
+		_shake_t = SHAKE_LIFE * 0.4
+		_shake_amp = SHAKE_AMP * 0.35
 
 
 func _draw_barrel_warning(ci: CanvasItem, b: Dictionary) -> void:
@@ -2468,9 +2648,10 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 		var k2 := (land_t - BARREL_DROP_TIME) / 0.2
 		squash = 1.0 - 0.18 * sin(k2 * PI)
 	var wob: float = sin(_time * 50.0) * 2.5 * (float(b["wobble"]) / 0.3)
-	# 阴影
+	# 阴影：下落中随高度从小到大
+	var fall_k := 1.0 if drop > -1.0 else clampf(land_t / BARREL_DROP_TIME, 0.0, 1.0)
 	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.42))
-	ci.draw_circle(Vector2.ZERO, r * (1.0 if drop > -1.0 else 0.6), Color(0, 0, 0, 0.35))
+	ci.draw_circle(Vector2.ZERO, r * (0.5 + 0.5 * fall_k), Color(0, 0, 0, 0.2 + 0.15 * fall_k))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 	var h := r * 2.1 * squash
 	var w := r * 1.7 * (2.0 - squash)
@@ -2478,6 +2659,12 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 	var body := Rect2(base.x - w * 0.5, base.y - h, w, h)
 	var flash: bool = float(b["flash"]) > 0.0
 	var wood: Color = Color(1.0, 0.95, 0.85) if flash else WOOD
+	# 下落速度线：桶身上方两道竖线，越接近地面越短越淡
+	if drop < -1.0:
+		var sl := minf(60.0, -drop * 0.5)
+		for sx in [-0.3, 0.3]:
+			var lx: float = base.x + w * float(sx)
+			ci.draw_line(Vector2(lx, body.position.y - 6.0 - sl), Vector2(lx, body.position.y - 6.0), Color(1, 0.95, 0.85, 0.55 * (sl / 60.0)), 2.0)
 	ci.draw_rect(body.grow(2.0), Color(0.12, 0.07, 0.03))
 	ci.draw_rect(body, wood)
 	# 木板竖纹
@@ -3395,6 +3582,7 @@ func _draw_overlay() -> void:
 			_draw_reward_icon(Vector2(at2.x - icon_w * 0.55, sp2.y - float(size_px) * 0.35), float(size_px) * 0.45, icon, a)
 		_note_text(size_px)
 		BattleText.draw_text(_overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
+	_draw_ko_banner(font, k)
 
 
 # 头顶状态行（每个在场单位一行，主战与伙伴各自一行）：类别图标 + 层数（×n，>1 时）+ 剩余整秒。
@@ -3684,6 +3872,9 @@ func _draw_flash() -> void:
 		var ar := get_arena_screen_rect()
 		var wpx := maxf(3.0, 6.0 * view_scale / 1.5)
 		_flash_node.draw_rect(ar.grow(-wpx * 0.5), Color(ENEMY_TELEGRAPH, 0.35 + 0.5 * pulse), false, wpx)
+	if str(_end_beat.get("outcome", "")) == "defeat":
+		var dk := clampf(float(_end_beat["t"]) / 0.8, 0.0, 1.0)
+		_flash_node.draw_rect(field_rect, Color(END_DIM, END_DIM.a * dk * (2.0 - dk)))
 	if _flash_t <= 0.0:
 		return
 	var a := get_flash_alpha()

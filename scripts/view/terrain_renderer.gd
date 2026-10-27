@@ -6,6 +6,9 @@ extends Node2D
 # （32 世界单位/格），nearest 过滤，避免逐格绘制的接缝与开销。
 # 图集缺失或无法读取像素时，烘焙为程序生成的纯色地块。
 # v3：移除固定障碍物（改为可破坏木桶，由 arena_view 绘制），这里只画地面、边界与场地标线。
+# 电气 / 冰 / 熔岩 / 沙地没有对应图集格：纯色地块上再烘焙程序细节（电路纹 / 冰裂 / 熔岩裂缝 / 沙纹），
+# 有图集时外圈仍用同一圈石地；场地生效期间叠一层少量动态点缀（电花 / 冰晶闪光 / 余烬 / 飞沙，ambient 关闭时不画）。
+# 切换时波前处画一圈地形色光环（夹在场地矩形内），与逐格揭开同步。
 
 const ATLAS_PATH := "res://assets/terrain/kenney_roguelike_16px.png"
 const SRC_TILE := 16
@@ -27,19 +30,32 @@ const FALLBACK := {
 	"neutral": [Color("a3845f"), Color("97795a")],
 	"grass": [Color("78b04a"), Color("6aa040")],
 	"water": [Color("5bb7d1"), Color("52abc6")],
-	"electric": [Color("c7ad46"), Color("b7a03e")],
-	"sand": [Color("c9af7a"), Color("bea36f")],
-	"ice": [Color("a2d4de"), Color("91c9d5")],
-	"lava": [Color("b15b46"), Color("a64c3d")],
+	"electric": [Color("696858"), Color("636153")],
+	"sand": [Color("d2b47c"), Color("c8a970")],
+	"ice": [Color("b4dfe8"), Color("a5d5e0")],
+	"lava": [Color("67443a"), Color("603e36")],
 }
+# 程序细节配色：[主线, 辅色]
+const DETAIL := {
+	"electric": [Color("f2d44a"), Color("fff3a6")],
+	"ice": [Color("eefcff"), Color("86c2d2")],
+	"lava": [Color("ff7a2e"), Color("ffc65a")],
+	"sand": [Color("b39260"), Color("e4cb98")],
+}
+const AMBIENT_TERRAINS := ["electric", "ice", "lava", "sand"]
 const BORDER_FALLBACK := Color("6c7479")
 const TERRAIN_TINT := {
 	"neutral": Color("d9b98a"),
 	"grass": Color("8fe36a"),
 	"water": Color("7fd6ff"),
+	"electric": Color("ffe14d"),
+	"sand": Color("e6c88a"),
+	"ice": Color("bff4ff"),
+	"lava": Color("ff7040"),
 }
 
 var use_atlas := true   # 测试可关闭，强制纯色
+var ambient := true     # 动态点缀（低特效模式由 arena_view 关闭）
 var arena_size := Vector2(480, 576)
 var tile_size := 32.0
 
@@ -53,10 +69,12 @@ var _origin := Vector2(240, 288)
 var _max_dist := 400.0
 var _time := 0.0
 var _court_color := Color(1, 1, 1, 0.16)
+var _front_points := PackedVector2Array()
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_front_points.resize(49)
 
 
 func setup(p_arena_size: Vector2, p_tile_size: float) -> void:
@@ -113,8 +131,10 @@ func _process(delta: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / TRANSITION_TIME)
 		dirty = true
-	# 水面高光在缓慢流动，只有水面可见时才逐帧重绘
+	# 水面高光在缓慢流动、电花 / 余烬等点缀在变化，只有它们可见时才逐帧重绘
 	if _current == "water" or (_previous == "water" and _blend < 1.0):
+		dirty = true
+	if ambient and _current in AMBIENT_TERRAINS:
 		dirty = true
 	if dirty:
 		queue_redraw()
@@ -136,6 +156,10 @@ func _draw() -> void:
 		if _current == "water" and _blend < 1.0:
 			a = _blend
 		_draw_water_shimmer(a)
+	if ambient and _current in AMBIENT_TERRAINS:
+		_draw_ambient(_current, _blend)
+	if _blend < 1.0 and _previous != "":
+		_draw_front()
 	_draw_court()
 	# 边框
 	draw_rect(rect, Color(0.05, 0.08, 0.1, 0.9), false, 4.0)
@@ -163,6 +187,85 @@ func _draw_wipe(cur_tex: Texture2D) -> void:
 
 func _ease(t: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
+
+
+# 波前光环：半径与 _draw_wipe 相同，外圈地形色宽线 + 内侧白芯；点夹在场地矩形内（贴边成圆角矩形），收尾淡出
+func _draw_front() -> void:
+	if _front_points.size() < 2:
+		_front_points.resize(49)
+	var radius := _ease(_blend) * (_max_dist + tile_size * 1.5)
+	if radius < 6.0:
+		return
+	var a := 1.0 - _blend * _blend
+	var col: Color = TERRAIN_TINT.get(_current, Color.WHITE)
+	var n := _front_points.size()
+	for ring in 2:
+		var r := radius - float(ring) * tile_size * 0.6
+		if r <= 4.0:
+			continue
+		for k in n:
+			var ang := TAU * float(k) / float(n - 1)
+			var pt := _origin + Vector2(cos(ang), sin(ang)) * r
+			_front_points[k] = Vector2(clampf(pt.x, 3.0, arena_size.x - 3.0), clampf(pt.y, 3.0, arena_size.y - 3.0))
+		if ring == 0:
+			draw_polyline(_front_points, Color(col, 0.75 * a), 7.0, true)
+			draw_polyline(_front_points, Color(col.lightened(0.6), 0.9 * a), 2.5, true)
+		else:
+			draw_polyline(_front_points, Color(col, 0.3 * a), 3.0, true)
+
+
+# 场地生效期间的动态点缀（固定数量，位置按序号哈希、随时间循环）；alpha 随过渡淡入
+func _draw_ambient(terrain: String, alpha: float) -> void:
+	var cols: Array = DETAIL.get(terrain, [Color.WHITE, Color.WHITE])
+	var c0: Color = cols[0]
+	var c1: Color = cols[1]
+	var inner := Rect2(Vector2(tile_size, tile_size), arena_size - Vector2(tile_size, tile_size) * 2.0)
+	match terrain:
+		"electric":
+			# 电花：每个点约 1.6 秒闪一次，持续 0.18 秒，三折线 + 白芯
+			for i in 7:
+				var period := 1.4 + float(i % 3) * 0.25
+				var ph := fposmod(_time + float(_hash(i, 3, 17) % 1000) / 1000.0 * period, period)
+				if ph > 0.18:
+					continue
+				var cyc := int(floor((_time + float(_hash(i, 3, 17) % 1000) / 1000.0 * period) / period))
+				var p := inner.position + Vector2(float(_hash(i, cyc, 21) % 1000) / 1000.0 * inner.size.x, float(_hash(i, cyc, 23) % 1000) / 1000.0 * inner.size.y)
+				var k := 1.0 - ph / 0.18
+				var dx := 7.0 if _hash(i, cyc, 29) % 2 == 0 else -7.0
+				var pts := PackedVector2Array([p + Vector2(-dx, -6), p + Vector2(dx * 0.3, -1), p + Vector2(-dx * 0.3, 1), p + Vector2(dx, 6)])
+				draw_polyline(pts, Color(c0, 0.85 * k * alpha), 4.0)
+				draw_polyline(pts, Color(c1, k * alpha), 1.5)
+		"ice":
+			# 冰晶闪光：四角星缓慢明灭
+			for i in 10:
+				var p := inner.position + Vector2(float(_hash(i, 5, 31) % 1000) / 1000.0 * inner.size.x, float(_hash(i, 5, 37) % 1000) / 1000.0 * inner.size.y)
+				var s := sin(_time * (1.6 + float(i % 4) * 0.35) + float(i) * 1.9)
+				if s < 0.55:
+					continue
+				var k := (s - 0.55) / 0.45
+				var r := 3.0 + 4.0 * k
+				draw_line(p - Vector2(r, 0), p + Vector2(r, 0), Color(c0, 0.9 * k * alpha), 2.0)
+				draw_line(p - Vector2(0, r), p + Vector2(0, r), Color(c0, 0.9 * k * alpha), 2.0)
+		"lava":
+			# 余烬：从地面缓慢上升、闪烁淡出
+			for i in 12:
+				var period := 1.8 + float(i % 4) * 0.3
+				var ph := fposmod(_time + float(i) * 0.37, period) / period
+				var cyc := int(floor((_time + float(i) * 0.37) / period))
+				var base := inner.position + Vector2(float(_hash(i, cyc, 41) % 1000) / 1000.0 * inner.size.x, float(_hash(i, cyc, 43) % 1000) / 1000.0 * inner.size.y)
+				var p := base + Vector2(sin(ph * 5.0 + float(i)) * 3.0, -26.0 * ph)
+				var k := sin(ph * PI)
+				draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color(c0, 0.75 * k * alpha))
+				draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Color(c1, k * alpha))
+		"sand":
+			# 飞沙：贴地横向漂过的短线
+			for i in 14:
+				var hx := float(_hash(i, 9, 47) % 1000) / 1000.0
+				var hy := float(_hash(i, 9, 53) % 1000) / 1000.0
+				var x := inner.position.x + fposmod(hx * inner.size.x + _time * (28.0 + float(i % 4) * 9.0), inner.size.x)
+				var y := inner.position.y + hy * inner.size.y + sin(_time * 2.0 + float(i)) * 3.0
+				var length := 8.0 + float(i % 3) * 4.0
+				draw_line(Vector2(x, y), Vector2(minf(x + length, inner.end.x), y), Color(c1, 0.45 * alpha), 2.0)
 
 
 # 场地标线：中线、中圈、双方出场圈（与样机一致，低透明度不抢角色）
@@ -298,7 +401,12 @@ func _bake_fallback(img: Image, terrain: String, grid: Vector2i) -> void:
 		for x in grid.x:
 			var r := Rect2i(x * SRC_TILE, y * SRC_TILE, SRC_TILE, SRC_TILE)
 			if _is_border(x, y, grid):
-				img.fill_rect(r, BORDER_FALLBACK if (x + y) % 2 == 0 else BORDER_FALLBACK.darkened(0.08))
+				if _atlas_img != null:
+					# 有图集：外圈与图集地形一致（压暗石地），切换场地时边界不跳变
+					_put(img, T_STONE[_hash(x, y, 1) % T_STONE.size()], Vector2i(x, y))
+					_darken_rect(img, r, 0.0, 0.32)
+				else:
+					img.fill_rect(r, BORDER_FALLBACK if (x + y) % 2 == 0 else BORDER_FALLBACK.darkened(0.08))
 				continue
 			var h := _hash(x, y, 1) % 100
 			img.fill_rect(r, c0 if h < 65 else c1)
@@ -308,3 +416,70 @@ func _bake_fallback(img: Image, terrain: String, grid: Vector2i) -> void:
 				var px := r.position + Vector2i(1 + hk % 13, 1 + (hk / 13) % 13)
 				var spot := c0.lightened(0.12) if k == 0 else c1.darkened(0.12)
 				img.fill_rect(Rect2i(px, Vector2i(2, 2)), spot)
+			if DETAIL.has(terrain):
+				_bake_detail(img, terrain, r, x, y)
+
+
+# 单格程序细节（源图 16px 一格，绘制时放大 2×）：电路纹 / 冰裂 / 熔岩裂缝与小熔池 / 沙纹与碎石
+func _bake_detail(img: Image, terrain: String, r: Rect2i, x: int, y: int) -> void:
+	var cols: Array = DETAIL[terrain]
+	var d0: Color = cols[0]
+	var d1: Color = cols[1]
+	var h := _hash(x, y, 61) % 100
+	var o := r.position
+	match terrain:
+		"electric":
+			if h < 24:
+				# 电路走线：一横一竖拐角 + 端点焊盘
+				var ty := 3 + _hash(x, y, 62) % 10
+				var tx := 3 + _hash(x, y, 63) % 10
+				img.fill_rect(Rect2i(o + Vector2i(0, ty), Vector2i(tx + 1, 1)), d0.darkened(0.25))
+				img.fill_rect(Rect2i(o + Vector2i(tx, ty), Vector2i(1, SRC_TILE - ty)), d0.darkened(0.25))
+				img.fill_rect(Rect2i(o + Vector2i(tx - 1, ty - 1), Vector2i(3, 3)), d0)
+				img.set_pixelv(o + Vector2i(tx, ty), d1)
+			elif h < 31:
+				# 小闪电符号
+				var bx := 4 + _hash(x, y, 64) % 7
+				for k in 4:
+					img.fill_rect(Rect2i(o + Vector2i(bx + (k % 2) * 2, 3 + k * 2), Vector2i(2, 2)), d0)
+		"ice":
+			if h < 30:
+				# 冰裂：一道斜线 + 一个短分叉
+				var sx := 2 + _hash(x, y, 65) % 6
+				var ln := 6 + _hash(x, y, 66) % 6
+				for k in ln:
+					img.set_pixelv(o + Vector2i(mini(15, sx + k), mini(15, 2 + k)), d0)
+				var mid := ln >> 1
+				for k in 3:
+					img.set_pixelv(o + Vector2i(mini(15, sx + mid + k), maxi(0, 2 + mid - k)), d1)
+			elif h < 40:
+				img.fill_rect(Rect2i(o + Vector2i(5 + h % 6, 6), Vector2i(3, 1)), d0)
+				img.fill_rect(Rect2i(o + Vector2i(6 + h % 6, 5), Vector2i(1, 3)), d0)
+		"lava":
+			if h < 26:
+				# 发光裂缝：折线，外层暗橙、芯亮橙
+				var cy := 3 + _hash(x, y, 67) % 10
+				var px := 0
+				while px < SRC_TILE:
+					var seg := 2 + _hash(x + px, y, 68) % 3
+					img.fill_rect(Rect2i(o + Vector2i(px, cy), Vector2i(mini(seg, SRC_TILE - px), 1)), d0)
+					px += seg
+					cy = clampi(cy + (1 if _hash(x, y + px, 69) % 2 == 0 else -1), 1, 14)
+			elif h < 32:
+				# 小熔池
+				var c := o + Vector2i(4 + _hash(x, y, 70) % 6, 4 + _hash(x, y, 71) % 6)
+				img.fill_rect(Rect2i(c - Vector2i(2, 1), Vector2i(5, 3)), d0.darkened(0.2))
+				img.fill_rect(Rect2i(c - Vector2i(1, 1), Vector2i(3, 2)), d0)
+				img.set_pixelv(c, d1)
+		"sand":
+			if h < 45:
+				# 风成沙纹：两道浅弧（中间高、两端低）
+				var by := 4 + _hash(x, y, 72) % 6
+				for row in 2:
+					var yy := by + row * 5
+					for k in 9:
+						var lift := 1 if k >= 3 and k <= 5 else 0
+						img.set_pixelv(o + Vector2i(3 + k, mini(15, yy - lift)), d0 if row == 0 else d0.lightened(0.08))
+			elif h < 53:
+				img.fill_rect(Rect2i(o + Vector2i(5 + h % 6, 9), Vector2i(2, 2)), d0.darkened(0.15))
+				img.set_pixelv(o + Vector2i(5 + h % 6, 9), d1)

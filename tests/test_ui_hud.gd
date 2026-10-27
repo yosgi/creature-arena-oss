@@ -877,6 +877,14 @@ func _test_overlay_and_passthrough() -> void:
 	# solo：再来一局 + 主菜单
 	hud.handle_event({"type": "battle_ended", "time": 95.0, "winner": "player", "reason": "knockout"})
 	_check(hud.is_overlay_visible(), "overlay visible after battle_ended")
+	# 击倒：先留给战场收尾演出，面板稍后入场；入场前点按只跳过、不触发按钮
+	_check(hud.get_result_intro_progress() < 1.0, "knockout result waits for the arena end beat")
+	_restarts = 0
+	await _settle()
+	var rr0: Rect2 = hud.get_result_button_rect("rematch")
+	_mouse(rr0.get_center(), true)
+	_mouse(rr0.get_center(), false)
+	_check(_restarts == 0 and is_equal_approx(hud.get_result_intro_progress(), 1.0), "tap during the end beat skips to the panel without pressing REMATCH")
 	_check(hud.get_result_text() == "%s|%s" % [Loc.t("battle.result.victory"), Loc.t("battle.result.reason.knockout")], "result text (got %s)" % hud.get_result_text())
 	_check(hud.get_result_button_label("rematch") == Loc.t("battle.result.rematch") and hud.get_result_button_label("exit") == Loc.t("battle.result.menu"), "solo labels")
 	_requests.clear()
@@ -910,6 +918,7 @@ func _test_overlay_and_passthrough() -> void:
 	_check(not hud.is_overlay_visible(), "setup() hides overlay")
 	hud.set_result_actions("duo")
 	hud.handle_event({"type": "battle_ended", "time": 50.0, "winner": "opponent", "reason": "forfeit"})
+	hud.skip_result_intro()
 	_check(hud.get_result_text() == "%s|%s" % [Loc.t("battle.result.defeat"), Loc.t("battle.result.reason.forfeit")], "duo defeat text (got %s)" % hud.get_result_text())
 	_check(hud.get_result_button_label("exit") == Loc.t("battle.result.leave"), "duo labels")
 	_restarts = 0
