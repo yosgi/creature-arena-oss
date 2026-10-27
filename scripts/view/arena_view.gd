@@ -44,6 +44,9 @@ extends Node2D
 # 公开接口（见 docs/battle_contract.md「画面、HUD、应用层接口」）：setup(sim, sprites)、set_field_rect(rect)、
 # set_viewer_side(side)、world_to_screen(p)、screen_to_world(p)、handle_event(ev)、set_aim_preview(preview)、
 # set_remote_mode(on)。sim 按鸭子类型访问契约中的公开字段（v3：partner、barrels、单位 v3 字段）。
+# 画面音效提示：信号 sfx_cue(ev) 发出只由画面时序决定的声音事件（不改 sim）——view_evolution_charge（剪影变形开始）、
+#   view_evolution_burst（揭晓爆发；低特效跳过变形时只有这一条）、view_ball_open（精灵球落地开球）、view_ball_recall（换下回收）。
+#   ev 带 unit_id / side；源事件有 time 时 time = 源事件时间 + 画面延迟，战斗屏按同一套过时规则决定是否发声，映射见 data/sfx_config.json。
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
@@ -57,6 +60,8 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const IdentityFx := preload("res://scripts/view/identity_fx.gd")
 const UnitSilhouette := preload("res://scripts/view/unit_silhouette.gdshader")
+
+signal sfx_cue(ev: Dictionary)
 
 const MARGIN_COLOR := Color("0d151c")
 const ALLY_COLOR := TeamView.SELF          # 观察者本人
@@ -185,6 +190,7 @@ var _order: Array = []              # 复用的绘制顺序数组
 var _ghosts: Array[Dictionary] = []
 var _texts: Array[Dictionary] = []
 var _evo_pending: Dictionary = {}   # unit_id -> evolved 事件：剪影变形结束时再放揭晓特效与飘字
+var _cue_pending: Array[Dictionary] = []   # 延迟发出的音效提示：{at（画面 _time）, ev}，按加入顺序
 var _last_periodic_feedback: Dictionary = {} # unit_id:type -> last display time
 var _cone := PackedVector2Array()
 var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
@@ -326,6 +332,7 @@ func setup(p_sim, p_sprites) -> void:
 	_ghosts.clear()
 	_texts.clear()
 	_evo_pending.clear()
+	_cue_pending.clear()
 	_last_periodic_feedback.clear()
 	_tele.clear()
 	_proj_track.clear()
@@ -669,7 +676,7 @@ func handle_event(ev: Dictionary) -> void:
 					v.start_enter()
 					_partner_enter_fx(v)
 				else:
-					_ball_enter_fx(v)
+					_ball_enter_fx(v, ev)
 		"partner_summoned":
 			_on_partner_summoned(ev)
 		"partner_skill_used":
@@ -1294,6 +1301,8 @@ func _process(delta: float) -> void:
 	_sync_units(delta)
 	if not _evo_pending.is_empty():
 		_tick_evolutions()
+	if not _cue_pending.is_empty():
+		_flush_sfx_cues()
 	_ground.track(_views, _sim_terrain(), delta, is_low_effects())
 	if OS.has_feature("web") and _time >= _sprite_trim_at + 5.0 and sprites != null:
 		_sprite_trim_at = _time
@@ -1680,6 +1689,7 @@ func _on_swapped(ev: Dictionary) -> void:
 			_ghosts.append({"tex": tex, "rect": out.sprite_rect(tex, out.current_scale()), "t": 0.0, "color": col,
 				"life": RECALL_LIFE, "to": _ball_point(out), "beam": not is_low_effects()})
 		_fx.spawn_ring(out.position, 6.0, 40.0, col, 3.5, 0.35, 0.45)
+		_sfx_cue("view_ball_recall", out, ev)
 		out.visible = false
 		out.shield_left = 0.0
 	# 入场表现由随后的 unit_spawned 统一处理（带出生点坐标），这里只确保视图存在
@@ -1976,14 +1986,42 @@ func _ball_point(v) -> Vector2:
 
 # 换人 / 开局入场：精灵球划弧落到出生点后开球（白爆 + 放射光线 + 阵营色短环），精灵在开球时才出现并回弹；
 # 低特效：不抛球，只留一道阵营色环 + 精灵自带闪白
-func _ball_enter_fx(v) -> void:
+func _ball_enter_fx(v, ev: Dictionary = {}) -> void:
 	var col := _side_color(v.side)
 	if is_low_effects():
 		v.start_enter()
 		_fx.spawn_ring(v.position, 8.0, 46.0, col, 4.0, 0.45, 0.45)
+		_sfx_cue("view_ball_open", v, ev)
 		return
 	v.start_enter(UnitView.ENTER_BALL_TIME)
 	_fx.spawn_ball_enter(v.position, _ball_point(v), col, UnitView.ENTER_BALL_TIME, v.body_height(BODY_HEIGHT))
+	# 开球声对准球落地开启的瞬间，而不是抛出时
+	_sfx_cue("view_ball_open", v, ev, UnitView.ENTER_BALL_TIME)
+
+
+# 画面音效提示（见文件头）：delay > 0 时在画面时钟走过 delay 后发出（同一时刻到期的按加入顺序）；
+# src_age = 源事件到现在画面已走过的时长（进化揭晓 = 变形时长），只用于给提示补上时间戳
+func _sfx_cue(type: String, v, src: Dictionary, delay: float = 0.0, src_age: float = 0.0) -> void:
+	var cue := {"type": type, "unit_id": str(v.unit_id), "side": str(v.side)}
+	if src.has("time"):
+		cue["time"] = float(src["time"]) + src_age + delay
+	if delay <= 0.0:
+		sfx_cue.emit(cue)
+	else:
+		_cue_pending.append({"at": _time + delay, "ev": cue})
+
+
+func _flush_sfx_cues() -> void:
+	var due: Array[Dictionary] = []
+	var keep: Array[Dictionary] = []
+	for c in _cue_pending:
+		if float(c["at"]) <= _time + 0.000001:
+			due.append(c["ev"])
+		else:
+			keep.append(c)
+	_cue_pending = keep
+	for cue in due:
+		sfx_cue.emit(cue)
 
 
 # 换下回收：剪影先闪白再转红，加速缩小并被拉向精灵球；红色光束连接两者，结束时球合上闪一下
@@ -2161,9 +2199,13 @@ func _on_evolved(ev: Dictionary) -> void:
 	var low := is_low_effects()
 	v.on_evolved(not low)
 	if low:
+		# 低特效：没有变形段，只放一次揭晓声
+		_sfx_cue("view_evolution_burst", v, ev)
 		_evo_burst(v, ev)
 		return
 	_evo_pending[uid] = ev
+	# 变形段配上升蓄力声，揭晓声留到 _tick_evolutions 放爆发时
+	_sfx_cue("view_evolution_charge", v, ev)
 	# 起手：金光向身体收拢，提示即将进化
 	var body_k := _body_vfx_scale(v)
 	_fx.spawn_prim("converge", _body(v), _body(v), GOLD, {"r": 46.0, "n": 10, "life": 0.55}, body_k)
@@ -2180,6 +2222,7 @@ func _tick_evolutions() -> void:
 			var ev: Dictionary = _evo_pending[uid]
 			_evo_pending.erase(uid)
 			if v.visible and v.faint_time < 0.0:
+				_sfx_cue("view_evolution_burst", v, ev, 0.0, UnitView.EVO_MORPH_TIME)
 				_evo_burst(v, ev)
 
 

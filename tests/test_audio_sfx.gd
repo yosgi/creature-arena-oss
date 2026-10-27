@@ -6,17 +6,27 @@ extends SceneTree
 # - 节流：同类最小间隔、同类并发上限、全局声部上限；高优先级短时压低普通命中。
 # - 静音 / 音量 0 不发声并停止正在播放的声音；音量与静音经 settings_store 持久化后重新应用。
 # - Web 首个手势前丢弃（不排队补播），手势后正常；切后台（失去焦点）停止全部声音。
+# - 声音修正：控制 / 暴击 / 倒下 / 护盾 / 守住 / 伙伴各用专属文件；胜负不配短音（结果音乐同帧开始），平局钟声；
+#   普通招式起手轻挥（节流）；灼伤 / 中毒 / 能力下降落地音，刷新静音；type_sounds 查找顺序；
+#   画面时序提示（ArenaView.sfx_cue）：进化先蓄力后揭晓、低特效只揭晓、开球对准落地、回收；音频文件体积与格式。
 # 运行：godot --headless --path . -s res://tests/test_audio_sfx.gd
 
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const SettingsStore := preload("res://scripts/app/settings_store.gd")
+const ArenaView := preload("res://scripts/view/arena_view.gd")
+const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const UnitView := preload("res://scripts/view/unit_view.gd")
+const UiMock := preload("res://tests/ui_mock_sim.gd")
 
 const REQUIRED_EVENTS: Array[String] = [
 	"card_drawn", "card_played", "pokeballs_changed", "signature_ready", "signature_telegraph",
 	"signature_resolved", "evolved", "partner_summoned", "partner_skill_used", "shield_applied", "heal", "damage",
 	"barrel_landed", "barrel_broken", "unit_fainted", "unit_swapped", "battle_ended",
-	"status_applied", "status_stacks_changed", "protect_blocked",
+	"status_applied", "status_stacks_changed", "protect_blocked", "attack_started",
+	"view_evolution_charge", "view_evolution_burst", "view_ball_open", "view_ball_recall",
 ]
+# 移动端：战斗音效单个文件上限（字节）；WAV 不进包
+const MAX_SFX_BYTES := 40000
 const REQUIRED_UI: Array[String] = ["ui_click", "card_pick", "card_drop", "card_reject", "card_return"]
 
 
@@ -73,7 +83,11 @@ func _run() -> void:
 	_test_config_integrity()
 	_test_mapping()
 	_test_v5_mapping()
+	_test_sound_design_mapping()
+	_test_type_sounds()
 	await _test_v5_throttle()
+	await _test_cast_throttle()
+	await _test_view_cues()
 	await _test_throttle_and_concurrency()
 	await _test_ducking_and_opponent_volume()
 	await _test_mute_volume_persistence()
@@ -119,6 +133,9 @@ func _test_config_integrity() -> void:
 		var def: Dictionary = sounds[sfx_id]
 		var path: String = str(def.get("path", ""))
 		_check(path.begins_with("res://assets/audio/") and FileAccess.file_exists(path), "sound %s file exists (%s)" % [sfx_id, path])
+		_check(not path.ends_with(".wav"), "sound %s is compressed, not WAV (%s)" % [sfx_id, path])
+		var f := FileAccess.open(path, FileAccess.READ)
+		_check(f != null and f.get_length() <= MAX_SFX_BYTES, "sound %s file small for mobile (%s)" % [sfx_id, path])
 		_check(ResourceLoader.exists(path) and load(path) is AudioStream, "sound %s loads as AudioStream" % sfx_id)
 		for field in ["volume_db", "pitch_jitter", "min_interval", "max_concurrent", "priority"]:
 			_check(def.has(field), "sound %s has %s" % [sfx_id, field])
@@ -146,8 +163,24 @@ func _test_config_integrity() -> void:
 			var sound_id := str(cfg["move_sounds"][move_id][stage])
 			if sound_id != "":
 				referenced.append(sound_id)
+	_check(cfg.get("type_sounds", null) is Dictionary, "type_sounds table present")
+	for t in (cfg.get("type_sounds", {}) as Dictionary):
+		for stage in (cfg["type_sounds"][t] as Dictionary):
+			var sound_id := str(cfg["type_sounds"][t][stage])
+			if sound_id != "":
+				referenced.append(sound_id)
 	for sfx_id in referenced:
 		_check(sounds.has(sfx_id), "referenced sfx id %s defined in sounds" % sfx_id)
+	# 不再误用的占位：错误提示音 / 卡牌落下 / 进化音只用于各自场景
+	var path_of := func(id: String) -> String: return str((sounds.get(id, {}) as Dictionary).get("path", ""))
+	_check(path_of.call("status_control") != path_of.call("card_reject"), "control landing no longer uses the error beep")
+	for id in ["shield", "protect"]:
+		_check(path_of.call(id) != path_of.call("card_play"), "%s no longer uses the card drop" % id)
+	var hit_paths := [path_of.call("hit_heavy"), path_of.call("hit_light")]
+	_check(not hit_paths.has(path_of.call("faint")) and not hit_paths.has(path_of.call("critical")) and path_of.call("faint") != path_of.call("critical"), "faint and critical have their own distinct files")
+	_check(path_of.call("partner_summon") != path_of.call("evolution") and path_of.call("evolution_charge") != path_of.call("evolution"), "evolution file only used for the reveal")
+	for gone in ["battle_win", "battle_end", "swap"]:
+		_check(not sounds.has(gone), "retired sfx id %s removed" % gone)
 	# 路径只出现在 sfx_config.json：音频路径不写在 app / ui / view 脚本里
 	for dir in ["res://scripts/app", "res://scripts/ui", "res://scripts/view", "res://scripts/audio"]:
 		var d := DirAccess.open(dir)
@@ -189,9 +222,13 @@ func _test_mapping() -> void:
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": "seeded", "move_id": "curated_leech_seed", "refreshed": true}, "player") == "", "Leech Seed refresh stays silent")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "signature"}, "player") == "signature_cast", "signature card cast")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "evolve"}, "player") == "card_play", "normal card play")
-	_check(p.resolve_event({"type": "battle_ended", "winner": "opponent"}, "opponent") == "battle_win", "guest wins -> win sting")
-	_check(p.resolve_event({"type": "battle_ended", "winner": "player"}, "opponent") == "battle_end", "guest loses -> end sting")
-	_check(p.resolve_event({"type": "evolved", "side": "player"}, "player") == "evolution", "evolved")
+	# 胜负：结果音乐同帧开始，不叠短音；平局（无结果音乐）放钟声
+	_check(p.resolve_event({"type": "battle_ended", "winner": "opponent"}, "opponent") == "", "guest wins -> victory music only")
+	_check(p.resolve_event({"type": "battle_ended", "winner": "player"}, "opponent") == "", "guest loses -> defeat music only")
+	_check(p.resolve_event({"type": "battle_ended", "winner": "draw"}, "player") == "battle_draw", "draw -> draw bell")
+	_check(p.resolve_event({"type": "battle_ended"}, "player") == "battle_draw", "no winner -> draw bell")
+	# 进化声由画面提示发出：sim 事件本身静音
+	_check(p.resolve_event({"type": "evolved", "side": "player", "unit_id": "player_0"}, "player") == "", "evolved sim event silent (view cues carry the sound)")
 	_check(p.resolve_event({"type": "partner_summoned", "side": "player"}, "player") == "partner_summon", "partner summoned")
 	_check(p.resolve_event({"type": "ai_state_changed"}, "player") == "", "unmapped event silent")
 	_check(p.event_side({"type": "damage", "target_id": "opponent_1"}) == "opponent" and p.event_side({"type": "heal", "unit_id": "player_2"}) == "player", "side derived from unit ids")
@@ -235,6 +272,194 @@ func _test_v5_throttle() -> void:
 	p.advance(0.65)
 	_check(p.count_active("move_earth_hit") == 0, "earth pulse voice ends before next impact")
 	p.queue_free()
+	await process_frame
+
+
+# 声音修正：新 / 改映射；状态落地音与刷新静音；普通招式起手
+func _test_sound_design_mapping() -> void:
+	var p = SfxPlayer.new()
+	var st := func(sid: String, extra: Dictionary = {}) -> String:
+		var ev := {"type": "status_applied", "unit_id": "opponent_0", "status": sid}
+		ev.merge(extra, true)
+		return p.resolve_event(ev, "player")
+	for sid in ["paralysis", "sleep", "stun", "freeze"]:
+		_check(st.call(sid) == "status_control", "control %s -> status_control" % sid)
+	_check(st.call("burn") == "status_burn", "burn -> crackle")
+	for sid in ["poisoned", "toxic", "poison", "seeded"]:
+		_check(st.call(sid) == "status_poison", "%s -> poison bubble" % sid)
+	for sid in ["attack_down_1", "defense_down_1", "speed_down_1", "attack_down", "slow"]:
+		_check(st.call(sid) == "status_debuff", "%s -> debuff down-tone" % sid)
+	for sid in ["attack_up_1", "defense_up_2", "speed_up_2", "crit_up_2"]:
+		_check(st.call(sid) == "buff", "tiered buff %s -> buff" % sid)
+	# 刷新（同一状态再次命中）一律静音
+	for sid in ["burn", "poisoned", "toxic", "seeded", "slow", "attack_down_1", "paralysis", "protect"]:
+		_check(st.call(sid, {"refreshed": true}) == "", "%s refresh silent" % sid)
+	_check(st.call("seeded", {"move_id": "curated_leech_seed"}) == "move_drain", "Leech Seed keeps its own move sound over the poison cue")
+	_check(st.call("mark") == "" and st.call("exposed") == "", "neutral statuses stay silent")
+	# 普通招式起手：没有 move_sounds 的招式放轻挥；有专属 cast 的仍用专属
+	_check(p.resolve_event({"type": "attack_started", "unit_id": "player_0", "move_id": "tackle"}, "player") == "cast_light", "basic move cast -> light swish")
+	_check(p.resolve_event({"type": "attack_started", "unit_id": "player_0", "move_id": "canon_surf@blastoise"}, "player") == "move_water_cast", "move with own cast keeps it")
+	_check(p.event_side({"type": "attack_started", "unit_id": "b1_0"}) == "b1", "cast side from unit id (opponent cast quieter)")
+	# 画面提示与对应 sim 事件
+	_check(p.resolve_event({"type": "view_evolution_charge", "unit_id": "player_0"}, "player") == "evolution_charge", "morph start -> rising charge")
+	_check(p.resolve_event({"type": "view_evolution_burst", "unit_id": "player_0"}, "player") == "evolution", "reveal burst -> evolution reveal")
+	_check(p.resolve_event({"type": "view_ball_open", "unit_id": "player_0"}, "player") == "ball_open", "ball opening -> pop")
+	_check(p.resolve_event({"type": "view_ball_recall", "unit_id": "player_0"}, "player") == "ball_recall", "recall -> zap")
+	_check(p.resolve_event({"type": "unit_swapped", "side": "player", "out_id": "player_0", "in_id": "player_1"}, "player") == "", "unit_swapped sim event silent (view cues carry the sound)")
+	_check(p.resolve_event({"type": "unit_spawned", "side": "player", "unit_id": "player_1"}, "player") == "", "unit_spawned sim event silent")
+	_check(p.resolve_event({"type": "unit_fainted", "unit_id": "player_0"}, "player") == "faint", "faint")
+	_check(p.resolve_event({"type": "shield_applied", "side": "player"}, "player") == "shield", "shield")
+	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "protect"}, "player") == "protect", "protect")
+	p.free()
+
+
+# type_sounds：move_sounds → type_sounds → 通用映射；暴击 / 守住不被属性覆盖；属性优先取事件字段，否则问 provider
+func _test_type_sounds() -> void:
+	var shipped = SfxPlayer.new()
+	_check(shipped.type_sounds.is_empty(), "shipped type_sounds empty until typed hit assets arrive")
+	var asked := [0]
+	shipped.move_type_provider = func(_mid: String) -> String:
+		asked[0] += 1
+		return "electric"
+	shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "amount": 5}, "player")
+	_check(asked[0] == 0, "empty type_sounds never asks for the move type")
+	shipped.free()
+	var cfg: Dictionary = SfxPlayer.read_config_file().duplicate(true)
+	cfg["type_sounds"] = {"electric": {"impact": "hit_heavy", "cast": "signature_ready"}, "water": {"impact": "hit_heavy"}}
+	var p = SfxPlayer.new(cfg)
+	var types := {"thunderbolt": "electric", "surf": "water", "canon_surf": "water", "tackle": "normal"}
+	var calls: Array = []
+	p.move_type_provider = func(mid: String) -> String:
+		calls.append(mid)
+		return str(types.get(mid, ""))
+	var dmg := func(mid: String, extra: Dictionary = {}) -> String:
+		var ev := {"type": "damage", "target_id": "opponent_0", "move_id": mid, "amount": 5, "effectiveness": 1.0}
+		ev.merge(extra, true)
+		return p.resolve_event(ev, "player")
+	_check(dmg.call("thunderbolt") == "hit_heavy", "type impact used before the generic light hit")
+	_check(calls == ["thunderbolt"], "provider asked with the raw move id (%s)" % [calls])
+	_check(dmg.call("canon_surf") == "move_water_hit", "move_sounds wins over type_sounds")
+	_check(dmg.call("tackle") == "hit_light", "type without entry falls back to the generic case")
+	_check(dmg.call("thunderbolt", {"critical": true}) == "critical", "critical still uses the crit cue")
+	_check(dmg.call("thunderbolt", {"protected": true}) == "protect_block", "protected hit still uses the block cue")
+	_check(dmg.call("thunderbolt", {"periodic": true}) == "", "periodic damage stays silent")
+	calls.clear()
+	_check(dmg.call("mystery", {"move_type": "electric"}) == "hit_heavy" and calls.is_empty(), "event move_type used without asking the provider")
+	_check(p.resolve_event({"type": "attack_started", "unit_id": "player_0", "move_id": "thunderbolt"}, "player") == "signature_ready", "type cast stage overrides the light swish")
+	_check(p.resolve_event({"type": "attack_started", "unit_id": "player_0", "move_id": "tackle"}, "player") == "cast_light", "untyped cast keeps the light swish")
+	p.move_type_provider = Callable()
+	_check(dmg.call("thunderbolt") == "hit_light", "no provider and no move_type -> generic")
+	p.free()
+
+
+# 普通招式起手声：2v2 四个单位连发也只留稀疏的一条轻声
+func _test_cast_throttle() -> void:
+	var p = _player()
+	var def: Dictionary = p.sounds["cast_light"]
+	_check(int(def["max_concurrent"]) == 1 and float(def["min_interval"]) >= 0.12 and int(def["priority"]) == 1, "cast cue tightly capped (%s)" % [def])
+	_check(float(def["volume_db"]) <= -14.0 and float(def.get("max_duration", 0.0)) > 0.0, "cast cue quiet and short")
+	var n := 0
+	var peak := 0
+	var units := ["a1_0", "a2_0", "b1_0", "b2_0"]
+	for i in 40:
+		if p.play_event({"type": "attack_started", "unit_id": units[i % 4], "move_id": "tackle"}, "a1"):
+			n += 1
+		peak = maxi(peak, p.count_active("cast_light"))
+		p.advance(0.025)
+	_check(n >= 2 and n <= ceili(1.0 / float(def["min_interval"])) + 1, "40 casts in 1 s thinned to %d" % n)
+	_check(peak <= 1, "cast cue never overlaps itself (peak %d)" % peak)
+	# 对方起手更轻
+	p.stop_all()
+	p.reset_throttle()
+	p.play_event({"type": "attack_started", "unit_id": "a1_0", "move_id": "tackle"}, "a1")
+	var own_db: float = float(p.history[-1][1])
+	p.stop_all()
+	p.reset_throttle()
+	p.play_event({"type": "attack_started", "unit_id": "b1_0", "move_id": "tackle"}, "a1")
+	_check(float(p.history[-1][1]) < own_db - 1.0, "rival cast quieter")
+	p.queue_free()
+	await process_frame
+
+
+# 画面时序提示：真实 ArenaView 发出 sfx_cue，经播放层映射
+func _test_view_cues() -> void:
+	var sim = UiMock.new()
+	sim.drain_events()
+	var view = ArenaView.new()
+	root.add_child(view)
+	view.setup(sim, SpriteLibrary.new())
+	view.set_process(false)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	var cues: Array = []
+	view.sfx_cue.connect(func(ev: Dictionary) -> void: cues.append(ev))
+	var p = SfxPlayer.new()
+	var ids := func() -> Array:
+		var out: Array = []
+		for c in cues:
+			out.append(p.resolve_event(c, "player"))
+		return out
+	view._process(1.0 / 30.0)
+	_check(view.get_unit_view("player_0") != null and view.get_unit_view("opponent_0") != null, "view cues: units present")
+	var dt := 1.0 / 30.0
+	# 进化（正常特效）：事件当帧只有蓄力声，变形结束放揭晓声，各一次
+	cues.clear()
+	view.handle_event({"type": "evolved", "unit_id": "player_0", "side": "player", "stage": 2, "time": 5.0})
+	_check(ids.call() == ["evolution_charge"], "evolution start -> charge only (%s)" % [ids.call()])
+	_check(float(cues[0].get("time", -1.0)) == 5.0 and str(cues[0].get("unit_id", "")) == "player_0" and str(cues[0].get("side", "")) == "player", "charge cue carries unit, side and event time")
+	var burst_frame := -1
+	for i in 60:
+		view._process(dt)
+		if burst_frame < 0 and cues.size() > 1:
+			burst_frame = i
+	_check(ids.call() == ["evolution_charge", "evolution"], "morph end -> reveal once (%s)" % [ids.call()])
+	_check(burst_frame >= int(UnitView.EVO_MORPH_TIME / dt) - 2, "reveal waits for the morph (frame %d)" % burst_frame)
+	_check(cues.size() > 1 and is_equal_approx(float(cues[1]["time"]), 5.0 + UnitView.EVO_MORPH_TIME), "reveal cue time = event time + morph")
+	# 低特效：没有变形段，只有一次揭晓声
+	view.set_effect_density(0.3)
+	cues.clear()
+	view.handle_event({"type": "evolved", "unit_id": "opponent_0", "side": "opponent", "stage": 2})
+	for i in 40:
+		view._process(dt)
+	_check(ids.call() == ["evolution"], "low effects: single reveal cue (%s)" % [ids.call()])
+	_check(not cues[0].has("time"), "cue without source time stays untimed")
+	view.set_effect_density(1.0)
+	# 换下回收：当帧回收声；入场开球声对准落地开球（ENTER_BALL_TIME 之后），伙伴入场不放开球声
+	var bench: Array = sim.get_bench_units("player")
+	_check(not bench.is_empty(), "view cues: player has a bench unit")
+	var in_id: String = str(bench[0].id) if not bench.is_empty() else "player_1"
+	cues.clear()
+	view.handle_event({"type": "unit_swapped", "side": "player", "out_id": "player_0", "in_id": in_id, "time": 7.0})
+	_check(ids.call() == ["ball_recall"], "swap out -> recall zap at once (%s)" % [ids.call()])
+	view.handle_event({"type": "unit_spawned", "side": "player", "unit_id": in_id, "is_partner": false, "position": Vector2(240, 480), "time": 7.0})
+	_check(ids.call() == ["ball_recall"], "ball still in flight: no pop yet")
+	var open_t := 0.0
+	while cues.size() < 2 and open_t < 1.0:
+		view._process(dt)
+		open_t += dt
+	_check(ids.call() == ["ball_recall", "ball_open"], "ball lands -> pop (%s)" % [ids.call()])
+	_check(open_t >= UnitView.ENTER_BALL_TIME - 0.001 and open_t <= UnitView.ENTER_BALL_TIME + dt + 0.001, "pop at the ball opening (%.3f s)" % open_t)
+	_check(cues.size() > 1 and is_equal_approx(float(cues[1]["time"]), 7.0 + UnitView.ENTER_BALL_TIME), "pop cue time = spawn time + flight")
+	cues.clear()
+	view.handle_event({"type": "unit_spawned", "side": "opponent", "unit_id": "opponent_0", "is_partner": true, "position": Vector2(240, 120)})
+	for i in 15:
+		view._process(dt)
+	_check(ids.call().is_empty(), "partner entry has no ball pop (%s)" % [ids.call()])
+	# 低特效入场：不抛球，开球声立即
+	view.set_effect_density(0.3)
+	cues.clear()
+	view.handle_event({"type": "unit_spawned", "side": "opponent", "unit_id": "opponent_0", "is_partner": false, "position": Vector2(240, 120)})
+	_check(ids.call() == ["ball_open"], "low effects: pop at once (%s)" % [ids.call()])
+	# 已倒下的单位被换下：没有回收画面，也没有回收声
+	view.set_effect_density(1.0)
+	var fv = view.get_unit_view(in_id)
+	_check(fv != null, "view cues: swapped-in unit has a view")
+	if fv != null:
+		fv.start_faint()
+	cues.clear()
+	view.handle_event({"type": "unit_swapped", "side": "player", "out_id": in_id, "in_id": "player_0", "forced": true})
+	_check(not ids.call().has("ball_recall"), "fainted unit swapped out: no recall zap")
+	p.free()
+	view.queue_free()
 	await process_frame
 
 
@@ -323,7 +548,7 @@ func _test_mute_volume_persistence() -> void:
 	store.set_muted(true)
 	p.set_muted(store.muted)
 	_check(p.count_active() == 0, "mute stops playing sounds")
-	_check(not p.play_ui("ui_click") and not p.play_event({"type": "evolved", "side": "player"}, "player"), "muted: nothing plays")
+	_check(not p.play_ui("ui_click") and not p.play_event({"type": "view_evolution_burst", "side": "player"}, "player"), "muted: nothing plays")
 	store.set_muted(false)
 	store.set_sfx_volume(0.0)
 	p.set_muted(store.muted)
@@ -351,7 +576,7 @@ func _test_mute_volume_persistence() -> void:
 func _test_unlock_and_background() -> void:
 	var p = _player()
 	p.unlocked = false
-	_check(not p.play_event({"type": "evolved", "side": "player"}, "player"), "before first gesture: dropped, not blocking")
+	_check(not p.play_event({"type": "view_evolution_burst", "side": "player"}, "player"), "before first gesture: dropped, not blocking")
 	_check(p.history.is_empty() and p.count_active() == 0, "nothing queued before unlock")
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true

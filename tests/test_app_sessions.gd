@@ -235,6 +235,7 @@ class MockSim extends RefCounted:
 
 
 class MockView extends Node2D:
+	signal sfx_cue(ev: Dictionary)
 	var calls: Array = []
 	var events: Array = []
 
@@ -1036,14 +1037,17 @@ func _test_remote_resync_no_sfx_replay() -> void:
 	_cur().push({"t": "snapshot", "tick": 270, "state": {"tick": 270, "elapsed": 9.0}})
 	# 快照之后：一条迟到的旧事件（时间远早于快照）与一条当前事件
 	_cur().push({"t": "events", "tick": 41, "events": [{"type": "barrel_broken", "barrel_id": "b1", "side": "player", "time": 1.4, "tick": 41}]})
-	_cur().push({"t": "events", "tick": 271, "events": [{"type": "evolved", "side": "player", "unit_id": "player_0", "time": 9.0, "tick": 271}]})
+	_cur().push({"t": "events", "tick": 271, "events": [{"type": "partner_summoned", "side": "player", "unit_id": "player_1", "time": 9.0, "tick": 271}]})
 	remote.update(0.016)
 	screen._dispatch_events()
 	_check(hud.events.size() == 3, "post-snapshot events still reach the HUD (%d)" % hud.events.size())
+	# 画面时序提示（进化揭晓等）走同一过时规则：旧时间戳不补播，当前的发声
+	view.sfx_cue.emit({"type": "view_evolution_burst", "unit_id": "player_0", "side": "player", "time": 1.4})
+	view.sfx_cue.emit({"type": "view_evolution_burst", "unit_id": "player_0", "side": "player", "time": 9.0})
 	var ids: Array = []
 	for h in sfx.history:
 		ids.append(str(h[0]))
-	_check(ids == ["barrel_land", "evolution"], "stale event not replayed, fresh event played (%s)" % [ids])
+	_check(ids == ["barrel_land", "partner_summon", "evolution"], "stale event / cue not replayed, fresh ones played (%s)" % [ids])
 	screen.queue_free()
 	sfx.queue_free()
 	await process_frame
@@ -2245,9 +2249,9 @@ func _test_malformed_result_texts() -> void:
 	await process_frame
 
 
-# X-5：2v2 胜利音效按观察者队伍判断（winner 为队伍 id）
+# X-5：2v2 结束音效按观察者队伍判断（winner 为队伍 id）：胜 / 负交给结果音乐，不叠短音；平局放钟声
 func _test_team_victory_sfx() -> void:
-	for spec in [["s0", "A", "battle_win"], ["s1", "A", "battle_end"], ["s0", "draw", "battle_end"]]:
+	for spec in [["s0", "A", ""], ["s1", "A", ""], ["s0", "draw", "battle_draw"]]:
 		var bridge := FakeBridge.new()
 		bridge.path = "/"
 		var seat_id: String = spec[0]
@@ -2271,7 +2275,8 @@ func _test_team_victory_sfx() -> void:
 		var ids: Array = []
 		for h in sfx.history:
 			ids.append(str(h[0]))
-		_check(ids.has(str(spec[2])) and (spec[2] == "battle_win") == ids.has("battle_win"), "%s on team %s, winner %s -> %s (%s)" % [seat_id, AppSettings.team_for_seat(seat_id, "2v2"), spec[1], spec[2], ids])
+		var want: String = str(spec[2])
+		_check(ids.has("battle_draw") == (want == "battle_draw") and not ids.has("battle_win") and not ids.has("battle_end"), "%s on team %s, winner %s -> %s (%s)" % [seat_id, AppSettings.team_for_seat(seat_id, "2v2"), spec[1], want if want != "" else "result music only", ids])
 		screen.queue_free()
 		sfx.queue_free()
 		await process_frame
