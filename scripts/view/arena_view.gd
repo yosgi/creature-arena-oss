@@ -119,6 +119,10 @@ const TEXT_RISE := 46.0             # 飘字上升距离（基准像素）
 const MAX_TEXTS := 24
 const PERIODIC_FEEDBACK_INTERVAL := 0.7
 const GHOST_LIFE := 0.4
+const RECALL_LIFE := 0.42           # 换下回收：红色剪影被拉回精灵球
+const RECALL_RED := Color("ff4136")
+const RECALL_REACH := 74.0          # 精灵球抛出 / 回收点在本方出生点后方的距离（基准像素）
+const FAINT_DUST := Color("b9ad98")
 const MIN_TEXT_PX := 10             # 屏幕文字下限（物理像素）
 const EXTRAPOLATE_MAX := 0.35       # 远程模式投射物外推上限（秒），防止快照长时间不到时飞出太远
 const SHAKE_LIFE := 0.35
@@ -647,13 +651,12 @@ func handle_event(ev: Dictionary) -> void:
 				# 换回曾下场的单位时，视图缓存的是旧位置；以事件中的出生点为准
 				if ev.has("position"):
 					v.snap_to(to_display(_vec(ev["position"])))
-				v.start_enter()
 				var u0 = _unit(uid0)
 				if bool(ev.get("is_partner", false)) or (u0 != null and bool(_ug(u0, "is_partner", false))):
+					v.start_enter()
 					_partner_enter_fx(v)
 				else:
-					_fx.spawn_beam(v.position, _side_color(v.side))
-					_fx.spawn_ring(v.position, 8.0, 46.0, _side_color(v.side), 4.0, 0.45, 0.45)
+					_ball_enter_fx(v)
 		"partner_summoned":
 			_on_partner_summoned(ev)
 		"partner_skill_used":
@@ -706,6 +709,10 @@ func handle_event(ev: Dictionary) -> void:
 			if v != null:
 				v.start_faint()
 				_fx.spawn_ring(v.position, 10.0, 44.0, Color(0.8, 0.75, 0.7), 4.0, 0.5, 0.45)
+				if not is_low_effects():
+					# 身体着地时脚下扬起一小团灰尘（低特效只留灰环）
+					_fx.spawn_prim("debris", v.position + Vector2(0, -2), v.position, FAINT_DUST,
+						{"style": "dust", "n": 8, "life": 0.55, "delay": v.faint_landing_time()})
 		"unit_swapped":
 			_on_swapped(ev)
 		"terrain_changed":
@@ -1280,7 +1287,7 @@ func _process(delta: float) -> void:
 	while i < _ghosts.size():
 		var g: Dictionary = _ghosts[i]
 		g["t"] = float(g["t"]) + delta
-		if float(g["t"]) >= GHOST_LIFE:
+		if float(g["t"]) >= float(g.get("life", GHOST_LIFE)):
 			_ghosts.remove_at(i)
 		else:
 			i += 1
@@ -1540,10 +1547,12 @@ func _on_swapped(ev: Dictionary) -> void:
 	var col := _side_color(side)
 	var out = _views.get(str(ev.get("out_id", "")))
 	if out != null and out.is_drawable() and out.faint_time < 0.0:
+		# 回收：红色剪影缩小并被拉向本方后方的精灵球（带 to 的残影走 _draw_recall_ghost）；低特效不画回收光束
 		var tex: Texture2D = out.current_texture()
 		if tex != null:
-			_ghosts.append({"tex": tex, "rect": out.sprite_rect(tex, out.current_scale()), "t": 0.0, "color": col})
-		_fx.spawn_beam(out.position, col, 0.4)
+			_ghosts.append({"tex": tex, "rect": out.sprite_rect(tex, out.current_scale()), "t": 0.0, "color": col,
+				"life": RECALL_LIFE, "to": _ball_point(out), "beam": not is_low_effects()})
+		_fx.spawn_ring(out.position, 6.0, 40.0, col, 3.5, 0.35, 0.45)
 		out.visible = false
 		out.shield_left = 0.0
 	# 入场表现由随后的 unit_spawned 统一处理（带出生点坐标），这里只确保视图存在
@@ -1828,6 +1837,49 @@ func _on_signature_cancelled(ev: Dictionary) -> void:
 	_spawn_key("battle.fx.cancelled", {}, at, Color("c3ccd2"), 34.0, 1.1)
 	if caster != null:
 		_fx.spawn_sparks(_body(caster), Color("9aa4ab"), 10, 34.0, 0.4)
+
+
+# ---------------------------------------------------------------- 入场 / 回收精灵球
+
+# 本方出生点后方（屏幕上本方在下、对方在上）略偏一侧：入场精灵球从这里抛出，换下时剪影被拉回这里
+func _ball_point(v) -> Vector2:
+	var dy := 1.0 if v.position.y >= arena_size.y * 0.5 else -1.0
+	return v.position + Vector2(-0.3 * dy, dy) * RECALL_REACH
+
+
+# 换人 / 开局入场：精灵球划弧落到出生点后开球（白爆 + 放射光线 + 阵营色短环），精灵在开球时才出现并回弹；
+# 低特效：不抛球，只留一道阵营色环 + 精灵自带闪白
+func _ball_enter_fx(v) -> void:
+	var col := _side_color(v.side)
+	if is_low_effects():
+		v.start_enter()
+		_fx.spawn_ring(v.position, 8.0, 46.0, col, 4.0, 0.45, 0.45)
+		return
+	v.start_enter(UnitView.ENTER_BALL_TIME)
+	_fx.spawn_ball_enter(v.position, _ball_point(v), col, UnitView.ENTER_BALL_TIME, v.body_height(BODY_HEIGHT))
+
+
+# 换下回收：剪影先闪白再转红，加速缩小并被拉向精灵球；红色光束连接两者，结束时球合上闪一下
+func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
+	var p: float = clampf(float(g["t"]) / float(g["life"]), 0.0, 1.0)
+	var r: Rect2 = g["rect"]
+	var to: Vector2 = g["to"]
+	var pull := p * p
+	var c := r.get_center().lerp(to, pull)
+	var sc := maxf(0.04, 1.0 - 0.96 * pull)
+	var sz := Vector2(r.size.x * sc * (1.0 - 0.25 * p), r.size.y * sc)
+	var ball_a := minf(1.0, p * 6.0) * (1.0 - maxf(0.0, p - 0.85) / 0.15)
+	if bool(g.get("beam", true)):
+		var ba := sin(minf(1.0, p * 1.15) * PI) * 0.5 + 0.5 * (1.0 - p)
+		ci.draw_line(to, c, Color(RECALL_RED, 0.35 * ba), 2.0 + 8.0 * (1.0 - p))
+		ci.draw_line(to, c, Color(1, 0.86, 0.82, 0.85 * ba), 2.0)
+	# 调制 > 1 时 R 通道被夹到 1、G/B 压低：得到带明暗的红色剪影
+	var tint := Color(4, 4, 4).lerp(Color(3.5, 0.28, 0.25), minf(1.0, p * 5.0))
+	ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5, sz), false, Color(tint, 1.0 - maxf(0.0, p - 0.8) * 5.0))
+	EffectLayer.draw_ball(ci, to, 8.0, 0.0, ball_a)
+	if p > 0.75:
+		var k := (p - 0.75) / 0.25
+		ci.draw_circle(to, 5.0 + 9.0 * k, Color(1, 0.9, 0.88, 0.8 * (1.0 - k)))
 
 
 # ---------------------------------------------------------------- v3 事件：伙伴
@@ -2536,8 +2588,11 @@ func _draw_units() -> void:
 	for v in _order:
 		v.draw_sprite(ci, _time)
 	_draw_ultimate_clones(ci)
-	# 7. 换下单位的残影：收缩、闪白、淡出
+	# 7. 换下单位的残影：收缩、闪白、淡出（换人回收为红色剪影被拉回精灵球）
 	for g in _ghosts:
+		if g.has("to"):
+			_draw_recall_ghost(ci, g)
+			continue
 		var p: float = float(g["t"]) / GHOST_LIFE
 		var r: Rect2 = g["rect"]
 		var sc := 1.0 - p * 0.8

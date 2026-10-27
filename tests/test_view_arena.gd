@@ -11,10 +11,12 @@ extends SceneTree
 # v5：每个 vfx_profile 全阶段 × 全 / 低特效都能实例化、基元都已实现、同属性具名招式轮廓互不相同（电磁波 ≠ 十万伏特）、
 # 解析顺序与安全回退、moves_canon 引用齐全；事件驱动的高速移动 / 剑舞 / 聚气 / 电磁波 / 十万伏特 / 守住表现、状态层数与剩余秒数
 # （主战与伙伴分行）、控制与守住视觉、快照恢复持续特效、低特效模式、暴击飘字与冲击、体型缩放的脚底锚点与过渡。
+# 入场精灵球（飞行期间精灵 / 血条隐藏，可被攻击前已显示）、换下红色回收剪影、倒地扬尘与压暗；低特效模式各自精简。
 # 每帧先手动推进 sim 与画面（固定 dt，可复现），再 await 一帧让 _draw 真正执行。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const UnitView := preload("res://scripts/view/unit_view.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const MockSim := preload("res://tests/view_mock_sim.gd")
 const UiMock := preload("res://tests/ui_mock_sim.gd")
@@ -78,6 +80,7 @@ func _run() -> void:
 	await _test_ultimate_pattern_visuals()
 	await _test_crit_feedback()
 	await _test_visual_scale()
+	await _test_enter_recall_faint_fx()
 	Loc.set_locale("en")
 	OS.remove_logger(logger)
 	_check(draw_count > 100, "unit layer actually drawn (%d)" % draw_count)
@@ -1390,3 +1393,62 @@ func _test_visual_scale() -> void:
 	_check(skill_ring_found, "support skill ring grows with caster")
 	await process_frame
 	view.free()
+
+
+# 入场精灵球 / 换下回收 / 倒地扬尘：全特效与低特效各走一遍，低特效生成的特效更少
+func _test_enter_recall_faint_fx() -> void:
+	var spawned := {}
+	for low: bool in [false, true]:
+		var tag := "low" if low else "full"
+		var sim = UiMock.new()
+		sim.drain_events()
+		var view := _make_view(sim)
+		view.set_field_rect(Rect2(0, 206, 720, 758))
+		view.set_effect_density(0.3 if low else 1.0)
+		_tick_view(view, DT)
+		var fx = view.get_effect_layer()
+		fx.clear()
+		var ghosts_before: int = (view.get("_ghosts") as Array).size()
+		sim._voluntary_swap("player", "player_1")
+		_drain(sim, view)
+		spawned[tag] = fx.effect_count()
+		var vin = view.get_unit_view("player_1")
+		var ghosts: Array = view.get("_ghosts")
+		_check(ghosts.size() == ghosts_before + 1 and (ghosts[-1] as Dictionary).has("to"), tag + " swap out: recall ghost pulled toward the ball")
+		_check(bool((ghosts[-1] as Dictionary).get("beam", false)) != low, tag + " swap out: recall beam only in full effects")
+		_check(fx.has_kind(EffectLayer.Kind.BALL_ENTER) != low, tag + " swap in: poke ball arc only in full effects")
+		_check(fx.has_kind(EffectLayer.Kind.RING), tag + " swap in/out: side-colour ring kept")
+		if low:
+			_check(vin.enter_hold <= 0.0 and is_equal_approx(vin.enter_timer, UnitView.ENTER_TIME), "low swap in: bounce starts at once (no ball hold)")
+		else:
+			_check(vin.enter_hold > 0.0 and vin.current_alpha() <= 0.0, "full swap in: unit hidden while the ball flies")
+		# 0.6 秒后 entering 结束（可被攻击）：精灵与血条必须已显示
+		for i in 18:
+			_tick_view(view, DT)
+		_check(vin.enter_hold <= 0.0 and vin.current_alpha() > 0.0, tag + " swap in: sprite visible once targetable")
+		_check(vin.enter_timer <= UnitView.ENTER_TIME * 0.6, tag + " swap in: HP bar shown once targetable (%.2f)" % vin.enter_timer)
+		for i in 10:
+			_tick_view(view, DT)
+		_check((view.get("_ghosts") as Array).size() == ghosts_before, tag + " recall ghost expires")
+		if not low:
+			# 远程延迟：事件到达时快照已离开 entering，精灵不再等精灵球
+			vin.start_enter(UnitView.ENTER_BALL_TIME)
+			sim.units["player_1"].state = "idle"
+			_tick_view(view, DT)
+			_check(vin.enter_hold <= 0.0, "late ball enter never hides a targetable unit")
+		# 倒地：灰环；全特效再加脚下扬尘，精灵随倒下压暗
+		fx.clear()
+		var fid: String = str(sim.active["opponent"])
+		sim.units[fid].hp = 0
+		sim.units[fid].state = "fainted"
+		view.handle_event({"type": "unit_fainted", "unit_id": fid, "side": "opponent"})
+		_check(fx.has_kind(EffectLayer.Kind.RING), tag + " faint: grey ring")
+		_check(fx.has_kind(EffectLayer.Kind.DEBRIS) != low, tag + " faint: dust puff only in full effects")
+		spawned[tag] = int(spawned[tag]) + fx.effect_count()
+		var fv = view.get_unit_view(fid)
+		for i in 12:
+			_tick_view(view, DT)
+		_check(fv.faint_time > 0.0 and fv.current_alpha() > 0.9, tag + " faint: still visible before the fade")
+		await process_frame
+		view.free()
+	_check(int(spawned["low"]) < int(spawned["full"]), "low effects spawn fewer enter/faint effects (%d < %d)" % [int(spawned["low"]), int(spawned["full"])])
