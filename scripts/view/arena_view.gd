@@ -162,6 +162,22 @@ const MUTED_TEXT := Color("c4ced5")
 const HIT_STOP_MIN := 0.05          # 顿帧下限（秒）；上限见 UnitView.HIT_STOP_MAX
 const DUST_COLOR := Color("f3ead8")  # 冲刺扬尘（矢量尘团；atlas 的 tornado_dust 压扁后在土色地面上几乎看不见）
 const DUST_INTERVAL := 0.35         # 同一格扬尘的最短间隔（与地面残留共用节流表）
+# 绝招分层演出：pattern → 家族（未列出的 orb / delayed / rage / ring / orbit / clones / status / dash / ricochet 归 blast）
+const ULT_FAMILY := {
+	"slam": "slam", "quake": "slam", "spikes": "slam",
+	"laser": "beam", "channel": "beam",
+	"storm": "storm", "aura": "storm",
+	"healing": "heal", "counter": "guard",
+}
+# 家族 → [结算震屏, 每段震屏]（× SHAKE_AMP）；治疗 / 守护只闪金 / 蓝光，不震
+const ULT_SHAKE := {"slam": [1.3, 0.7], "blast": [1.0, 0.45], "beam": [0.8, 0.3], "storm": [0.6, 0.25], "heal": [0.0, 0.0], "guard": [0.0, 0.0]}
+const ULT_SHAKE_MAX := 1.3          # 绝招震屏强度上限（× SHAKE_AMP），多段只取较大值不累加
+const ULT_SHAKE_REST := 0.12        # 多段震屏：上一次震完后至少静止这么久才再震（不会连成一片）
+const ULT_FLASH_REST := 0.3         # 多段闪白同理
+const ULT_HIT_STOP := 0.07          # 绝招命中顿帧（受 UnitView 单次 / 整串上限约束）
+const ULT_WHITE_FLASH := Color("fffaf0")
+const ULT_HEAL_FLASH := Color("ffe9a3")
+const ULT_GUARD_FLASH := Color("c4ecff")
 
 var sim = null
 var sprites = null                  # SpriteLibrary 实例
@@ -218,6 +234,9 @@ var _shake_t := 0.0
 var _shake_amp := 0.0
 var _flash_t := 0.0
 var _flash_color := Color.WHITE
+var _ult_shake_until := -10.0       # 绝招震屏 / 闪白最近一次结束的时刻（多段间隔闸门）
+var _ult_flash_until := -10.0
+var _ult_log: Array = []            # 最近的绝招分层演出（测试用）：[{phase, pattern, family, sprites}]
 var _min_text_px := 9999
 var _phys := 1.0                    # Overlay 本地像素 → 物理像素
 var _rel_cache: Dictionary = {}     # side -> self / mate / enemy（观察者关系，setup / 换视角时清空）
@@ -356,6 +375,9 @@ func setup(p_sim, p_sprites) -> void:
 	_aim_shape = {}
 	_shake_t = 0.0
 	_flash_t = 0.0
+	_ult_shake_until = -10.0
+	_ult_flash_until = -10.0
+	_ult_log.clear()
 	_time = 0.0
 	_sprite_trim_at = 0.0
 	_sync_units(0.0)
@@ -583,6 +605,11 @@ func play_vfx(profile_id: String, phase: String, from_disp: Vector2, to_disp: Ve
 # 最近触发的 profile 阶段：[{profile, phase, count}]（测试用，最多 64 条）
 func get_vfx_log() -> Array:
 	return _vfx_log
+
+
+# 最近的绝招分层演出：[{phase: telegraph / resolve / started / pulse, pattern, family, sprites}]（测试用，最多 32 条）
+func get_ultimate_log() -> Array:
+	return _ult_log
 
 
 # 最近一帧绘制的状态行：[{unit_id, items: [{id, category, stacks, seconds, rect}], more}]
@@ -1753,6 +1780,7 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		tctx["k"] = 1.25
 		tctx["windup"] = float(ev.get("windup", 1.0))
 		_play_phase(get_vfx_profile_id(str(ev.get("move_id", ""))), "cast", tctx)
+		_ult_charge(v, str(ev.get("move_id", "")), float(ev.get("windup", 1.0)))
 
 
 func _on_signature_resolved(ev: Dictionary) -> void:
@@ -1760,50 +1788,75 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var move_id: String = str(ev.get("move_id", ""))
 	var m := _move(move_id)
 	var col := _move_color(move_id)
-	if str(m.get("ultimate_pattern", "")) == "quake":
+	var pattern := str(m.get("ultimate_pattern", ""))
+	var family := _ult_family(pattern)
+	var hits: Array = ev.get("hit_ids", [])
+	var caster = _views.get(str(ev.get("unit_id", "")))
+	if pattern == "quake":
 		_tele.erase(id)
-		var caster = _views.get(str(ev.get("unit_id", "")))
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
 		_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
+		# 地震结算本身不伤害：只在起跳处扬一圈尘、轻震一下，三次落地（ultimate_pulse）才是重头
+		var n0 := _ult_spawn([["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]], at, at, 110.0, 0.5)
+		_ult_kick(0.5, 0.0, ULT_WHITE_FLASH, true)
+		_ult_note("resolve", pattern, family, n0)
 		_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, at + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
 		return
 	var frames: Dictionary = _pfx.get_frames(str(m.get("vfx", "")))
 	var entry: Dictionary = _tele.get(id, {})
 	var focus := arena_size * 0.5
+	var size := 150.0
+	var line := {}
 	if not entry.is_empty():
 		var d: Dictionary = entry["data"]
 		if str(d.get("shape", "circle")) == "line":
 			var o := to_display(_vec(d.get("origin", Vector2.ZERO)))
 			var dir := dir_to_display(_vec(d.get("direction", Vector2.UP)))
 			var length: float = float(d.get("length", m.get("range", 200.0)))
-			_pfx.spawn_signature_line(o + Vector2(0, -BODY_HEIGHT * 0.6), dir, length, float(d.get("width", 48.0)), col, frames)
+			var width: float = float(d.get("width", 48.0))
+			_pfx.spawn_signature_line(o + Vector2(0, -BODY_HEIGHT * 0.6), dir, length, width, col, frames)
 			focus = o + dir * length * 0.5
+			line = {"from": o + Vector2(0, -BODY_HEIGHT * 0.6), "to": o + dir * length + Vector2(0, -BODY_HEIGHT * 0.6),
+				"end": o + dir * length, "width": width}
+			size = clampf(width * 2.6, 110.0, 180.0)
 		else:
 			focus = to_display(_vec(d.get("center", Vector2.ZERO)))
-			_pfx.spawn_signature_circle(focus, float(d.get("radius", 64.0)), col, frames, 0.75, str(m.get("type", "normal")))
+			var radius: float = float(d.get("radius", 64.0))
+			_pfx.spawn_signature_circle(focus, radius, col, frames, 0.75, str(m.get("type", "normal")))
+			size = clampf(radius * 1.8, 120.0, 220.0)
 		_tele.erase(id)
 	else:
-		var caster = _views.get(str(ev.get("unit_id", "")))
 		if caster != null:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
 	_pfx.spawn_elemental_impact(str(m.get("type", "normal")), focus, col, 2.1, 0.8)
 	# v5：按招式的结算冲击（落点处放大）
-	var sctx := _ctx(_views.get(str(ev.get("unit_id", ""))), null, focus)
+	var sctx := _ctx(caster, null, focus)
 	sctx["target"] = focus
 	sctx["k"] = 1.6
 	_play_phase(get_vfx_profile_id(move_id), "impact", sctx)
+	# 绝招分层：按 pattern 家族叠 2–3 块属性色素材（低特效只留第一块），命中单位顿帧、素材随之定格
+	var held := _ult_hit_stop(hits)
+	_pfx.spawn_hold = held
+	_ground_assets.spawn_hold = held
+	var self_at: Vector2 = caster.position if caster != null else focus
+	var feet: Vector2 = line.get("end", focus)
+	var n := _ult_spawn(_ult_recipe(family, str(m.get("type", "normal")), col), feet, self_at, size, 0.62)
+	if not line.is_empty() and not is_low_effects():
+		n += _ult_beam(line, str(m.get("type", "normal")))
+	_pfx.spawn_hold = 0.0
+	_ground_assets.spawn_hold = 0.0
+	_ult_note("resolve", pattern, family, n)
 	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, focus + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
-	var hits: Array = ev.get("hit_ids", [])
-	if hits.is_empty():
+	# 治疗类绝招（威力 0）本来就不打人，不显示"未命中"
+	if hits.is_empty() and float(m.get("power", 1.0)) > 0.0:
 		_spawn_key("battle.fx.miss", {}, focus + Vector2(0, -6), Color("c3ccd2"), 30.0, BIG_TEXT_LIFE)
-	_shake_t = SHAKE_LIFE
-	_shake_amp = SHAKE_AMP * (1.0 if not hits.is_empty() else 0.6)
-	_flash_t = FLASH_LIFE
-	_flash_color = col.lightened(0.6)
+	var shake_k: float = float((ULT_SHAKE.get(family, ULT_SHAKE["blast"]) as Array)[0])
+	_ult_kick(shake_k * (1.0 if not hits.is_empty() else 0.6), 1.0, _ult_flash_color(family, col), true)
 
 
 # 大招机制各自的起手反馈；角色施放动作由 UnitView 按该宝可梦的 Attack 动画播放。
+# 与 signature_resolved 同一帧到达：结算的分层冲击已在上面播过，这里只补机制本身的标识（暴走额外一根火柱）。
 func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 	var pattern := str(ev.get("pattern", ""))
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
@@ -1818,6 +1871,8 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 			_fx.spawn_dome(at, 58.0, HEAL_COLOR, 0.65)
 		"rage":
 			_fx.spawn_prim("starburst", at, at, col, {"r": 55.0, "n": 9, "life": 0.65})
+			if not is_low_effects():
+				_ult_note("started", pattern, "blast", _ult_spawn([["pillar_fire", "stand", 1.0, Color.WHITE, "self"]], at, at, 120.0, 0.7))
 		"counter":
 			_fx.spawn_dome(at, 68.0, SHIELD_COLOR, 0.75)
 		"orbit":
@@ -1842,13 +1897,20 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 
 
 # 后续段独立演出；前摇仍由原招式预警提供，持续区域由快照绘制。
+# 每段按家族叠 1–2 块缩小的分层素材（orbit 的弹体另由投射物表现），震屏 / 闪白经 _ult_kick 闸门，多段不会连成一片。
 func _on_ultimate_pulse(ev: Dictionary) -> void:
-	var col := _move_color(str(ev.get("move_id", "")))
+	var move_id := str(ev.get("move_id", ""))
+	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
+	var hits: Array = ev.get("hit_ids", [])
+	var feet := focus
+	var size := clampf(float(ev.get("radius", 70.0)) * 1.5, 90.0, 170.0)
 	if bool(ev.get("line", false)):
 		var direction := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
 		var start := to_display(_vec(ev.get("origin", Vector2.ZERO)))
+		feet = start + direction * float(ev.get("length", 100.0))
+		size = clampf(float(ev.get("width", 48.0)) * 2.2, 90.0, 140.0)
 		if pattern == "dash" or pattern == "ricochet":
 			_fx.spawn_streak(start, start + direction * float(ev.get("length", 100.0)), col, 0.48)
 			_fx.spawn_prim("speedlines", focus, start, col, {"n": 6, "life": 0.4})
@@ -1859,8 +1921,8 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 		match pattern:
 			"orb", "delayed":
 				_pfx.spawn_signature_circle(focus, float(ev.get("radius", 100.0)), col,
-					_pfx.get_frames(str(_move(str(ev.get("move_id", ""))).get("vfx", ""))), 0.7,
-					str(_move(str(ev.get("move_id", ""))).get("type", "normal")))
+					_pfx.get_frames(str(_move(move_id).get("vfx", ""))), 0.7,
+					str(_move(move_id).get("type", "normal")))
 			"storm":
 				_fx.spawn_prim("lattice", focus, focus, Color("9ee8ff"), {"r": float(ev.get("radius", 100.0)), "life": 0.65})
 			"spikes":
@@ -1883,9 +1945,200 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 				_fx.spawn_prim("orbit", focus, focus, col, {"r": 44.0, "n": 4, "life": 0.55})
 			_:
 				_fx.spawn_ring(focus, 8.0, float(ev.get("radius", 70.0)), col, 5.0, 0.48)
-	if ["slam", "quake", "orb", "ricochet"].has(pattern):
-		_shake_t = 0.16
-		_shake_amp = SHAKE_AMP * 0.55
+	if pattern == "orbit":
+		return
+	# 反击：攒够伤害放出来的那一段按爆发处理（蓝色护盾色），没打中只闪一下护盾
+	var family := _ult_family(pattern)
+	if pattern == "counter" and not hits.is_empty():
+		family = "blast"
+		col = SHIELD_COLOR
+	var held := _ult_hit_stop(hits)
+	_pfx.spawn_hold = held
+	_ground_assets.spawn_hold = held
+	var recipe := _ult_recipe(family, str(_move(move_id).get("type", "normal")), col)
+	var caster = _views.get(str(ev.get("unit_id", "")))
+	var n := _ult_spawn(recipe.slice(0, 2), feet, caster.position if caster != null else feet, size, 0.45)
+	_pfx.spawn_hold = 0.0
+	_ground_assets.spawn_hold = 0.0
+	_ult_note("pulse", pattern, family, n)
+	var shake_k: float = float((ULT_SHAKE.get(family, ULT_SHAKE["blast"]) as Array)[1])
+	var flash_k := 0.0
+	if pattern in ["slam", "quake", "orb", "delayed"] and not hits.is_empty():
+		flash_k = 0.55
+	_ult_kick(shake_k * (1.0 if not hits.is_empty() else 0.5), flash_k, ULT_WHITE_FLASH, false)
+
+
+# ---------------------------------------------------------------- 绝招分层演出
+
+func _ult_family(pattern: String) -> String:
+	return str(ULT_FAMILY.get(pattern, "blast"))
+
+
+func _ult_flash_color(family: String, col: Color) -> Color:
+	match family:
+		"heal":
+			return ULT_HEAL_FLASH
+		"guard":
+			return ULT_GUARD_FLASH
+	return ULT_WHITE_FLASH.lerp(col, 0.18)
+
+
+# 家族 × 属性 → 分层素材清单 [id, mode, 尺寸倍率, 乘色, 锚点?]，按重要性排序（低特效只播第一块能用的）。
+# mode：floor = 压扁铺在脚下（地面层，不盖住精灵）/ stand = 底边落在脚下向上长 / body = 身体中心；
+# 锚点缺省为落点，"self" = 施放者脚下。彩色图集保持原色（乘白），白色 hits 图集乘属性色。
+# 没有对应色系的属性（一般 / 格斗 / 钢 / 地面 / 岩石 / 飞行）用白色命中图集或 Foozle 的岩石 / 龙卷。
+func _ult_recipe(family: String, type: String, col: Color) -> Array:
+	var tone: String = AssetVfx.PALETTE.get(type, "")
+	var earthy := type in ["ground", "rock"]
+	var w := Color.WHITE
+	var out: Array = []
+	match family:
+		"slam":
+			out.append(["hit_heavy", "floor", 1.35, col])
+			if earthy:
+				out.append(["foozle_earth_spike", "stand", 0.95, w])
+			elif tone != "":
+				out.append(["burst_" + tone, "body", 0.8, w])
+			else:
+				out.append(["hit_crit", "body", 0.75, col])
+			out.append(["dust_land", "floor", 1.0, col.lerp(DUST_COLOR, 0.5)])
+		"beam":
+			if tone in ["holy", "arcane", "fire", "toxic"]:
+				out.append(["pillar_" + tone, "stand", 1.05, w])
+			elif tone != "":
+				out.append(["burst_" + tone, "body", 0.9, w])
+			else:
+				out.append(["hit_crit", "body", 0.85, col])
+			out.append(["hit_heavy", "floor", 1.1, col])
+		"storm":
+			if tone in ["ice", "fire", "arcane", "dark"]:
+				out.append(["vortex_" + tone, "floor", 1.45, w])
+			elif type == "flying":
+				out.append(["foozle_tornado", "stand", 1.1, w])
+			else:
+				out.append(["tornado_wind", "stand", 0.95, col.lightened(0.25)])
+			if tone != "":
+				out.append(["circle_" + tone, "floor", 1.2, w])
+			else:
+				out.append(["dust_land", "floor", 1.1, col])
+		"heal":
+			out.append(["pillar_holy", "stand", 1.15, w, "self"])
+			out.append(["burst_holy", "body", 0.8, w, "self"])
+			out.append(["circle_holy", "floor", 1.2, w, "self"])
+		"guard":
+			var shield := "shield_blue"
+			if tone in ["arcane", "holy", "toxic"]:
+				shield = "shield_" + tone
+			out.append([shield, "body", 0.85, w, "self"])
+			out.append(["hit_heavy", "floor", 1.15, SHIELD_COLOR])
+			out.append(["circle_ice", "floor", 1.0, w, "self"])
+		_:
+			if tone != "":
+				# 火系也用 burst_fire：profile 命中阶段对 blast 类火招已放 foozle_explosion，重叠两份会把开头的暗色圆盘放大
+				out.append(["burst_" + tone, "body", 1.0, w])
+			elif earthy:
+				out.append(["foozle_rocks", "stand", 0.9, w])
+			else:
+				out.append(["hit_crit", "body", 0.9, col])
+			out.append(["hit_heavy", "floor", 1.2, col])
+			if tone in ["ice", "arcane", "holy", "toxic"]:
+				out.append(["shards_" + tone, "body", 0.75, w])
+	return out
+
+
+# 按清单生成分层素材（经 _pfx / _ground_assets 的上限池），返回实际生成块数；低特效模式只生成第一块能用的。
+func _ult_spawn(recipe: Array, at: Vector2, self_at: Vector2, size: float, life: float) -> int:
+	var n := 0
+	for item in recipe:
+		var piece: Array = item
+		var frames: Dictionary = AssetVfx.frames(str(piece[0]))
+		if frames.is_empty():
+			continue
+		var feet: Vector2 = self_at if piece.size() > 4 and str(piece[4]) == "self" else at
+		var s: float = size * float(piece[2])
+		var tint: Color = piece[3]
+		match str(piece[1]):
+			"floor":
+				_ground_assets.spawn_asset(feet, s, frames, life + 0.15, true, tint)
+			"stand":
+				_pfx.spawn_asset(feet - Vector2(0, s * 0.42), s, frames, life, false, tint)
+			_:
+				_pfx.spawn_asset(feet - Vector2(0, BODY_HEIGHT * 1.2), s, frames, life, false, tint)
+		n += 1
+		if is_low_effects():
+			break
+	return n
+
+
+# 直线绝招：沿光束铺一条属性色素材光带（只有火 / 冰 / 紫 / 毒色系有）；返回生成块数
+func _ult_beam(line: Dictionary, type: String) -> int:
+	var tone: String = AssetVfx.PALETTE.get(type, "")
+	if tone == "dark":
+		tone = "arcane"
+	var frames: Dictionary = AssetVfx.frames("beam_" + tone) if tone != "" else {}
+	if frames.is_empty():
+		return 0
+	_pfx.spawn_asset_beam(line["from"], line["to"], clampf(float(line["width"]) * 0.9, 30.0, 64.0), frames, 0.5)
+	return 1
+
+
+# 预警蓄力：施放者脚下属性色法阵（持续整个前摇）+ 属性色光柱 + 向身体汇聚的火花；低特效只留脚下法阵。
+func _ult_charge(v, move_id: String, windup: float) -> void:
+	var type := str(_move(move_id).get("type", "normal"))
+	var col := _move_color(move_id)
+	var tone: String = AssetVfx.PALETTE.get(type, "")
+	var bk := _body_vfx_scale(v)
+	var ring: Array = ["circle_" + tone, "floor", 1.0, Color.WHITE] if tone != "" else ["dust_land", "floor", 1.0, col]
+	var n := _ult_spawn([ring], v.position, v.position, 104.0 * bk, maxf(0.3, windup))
+	if not is_low_effects():
+		var pillar: Dictionary = AssetVfx.frames("pillar_" + tone) if tone != "" else {}
+		if not pillar.is_empty():
+			var ps := 96.0 * bk
+			_pfx.spawn_asset(v.position - Vector2(0, ps * 0.42), ps, pillar, minf(maxf(0.4, windup), 0.8))
+			n += 1
+		else:
+			_fx.spawn_pillars(v.position, col, minf(maxf(0.4, windup), 0.9))
+		_fx.spawn_prim("converge", _body(v), _body(v), col.lightened(0.2), {"r": 86.0 * bk, "n": 12, "life": maxf(0.3, windup)})
+	_ult_note("telegraph", str(_move(move_id).get("ultimate_pattern", "")), "", n)
+
+
+# 绝招命中顿帧：只作用于本段真正命中的单位（受 UnitView 单次 / 整串上限约束），返回定格时长；低特效不顿。
+func _ult_hit_stop(hits: Array) -> float:
+	if is_low_effects():
+		return 0.0
+	var held := 0.0
+	for uid in hits:
+		var v = _views.get(str(uid))
+		if v != null and v.is_drawable():
+			held = maxf(held, v.hit_stop(ULT_HIT_STOP))
+	return held
+
+
+# 绝招震屏 / 闪白：强度取较大值不累加；多段（ultimate_pulse）要等上一次震完 / 闪完再静止
+# ULT_SHAKE_REST / ULT_FLASH_REST 才能再来，连续多段不会糊成一片。force = 结算本身（每次施放只有一次），不受闸门限制。
+# 低特效模式不震不闪。
+func _ult_kick(shake_k: float, flash_k: float, flash_col: Color, force: bool) -> void:
+	if is_low_effects():
+		return
+	if shake_k > 0.0 and (force or _time >= _ult_shake_until + ULT_SHAKE_REST):
+		var amp := SHAKE_AMP * minf(shake_k, ULT_SHAKE_MAX)
+		var life := SHAKE_LIFE * clampf(0.4 + 0.5 * shake_k, 0.5, 1.0)
+		if amp * life / SHAKE_LIFE > get_shake_strength():
+			_shake_t = life
+			_shake_amp = amp
+			_ult_shake_until = _time + life
+	if flash_k > 0.0 and (force or _time >= _ult_flash_until + ULT_FLASH_REST):
+		var ft := FLASH_LIFE * clampf(flash_k, 0.0, 1.0)
+		if ft > _flash_t:
+			_flash_t = ft
+			_flash_color = flash_col
+			_ult_flash_until = _time + ft
+
+
+func _ult_note(phase: String, pattern: String, family: String, sprites: int) -> void:
+	_ult_log.append({"phase": phase, "pattern": pattern, "family": family, "sprites": sprites})
+	if _ult_log.size() > 32:
+		_ult_log.pop_front()
 
 
 func _draw_field_zones(ci: CanvasItem) -> void:

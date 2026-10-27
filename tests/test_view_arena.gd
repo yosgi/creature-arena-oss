@@ -81,6 +81,8 @@ func _run() -> void:
 	await _test_v5_status_and_effects()
 	await _test_status_sprites()
 	await _test_ultimate_pattern_visuals()
+	await _test_ultimate_layers()
+	await _test_ultimate_kick_cap()
 	await _test_crit_feedback()
 	await _test_visual_scale()
 	await _test_enter_recall_faint_fx()
@@ -165,6 +167,134 @@ func _test_ultimate_pattern_visuals() -> void:
 	_tick_view(view, DT)
 	await process_frame
 	view.queue_free()
+
+
+# 绝招分层演出：每个 pattern 的结算 / 后续段在全特效下叠 ≥2 块素材、命中单位顿帧、有震屏或闪光；
+# 低特效模式每次只 1 块素材，不震、不闪、不顿帧。治疗 / 守护只闪金 / 蓝光不震。
+const ULT_TYPES := {"slam": "ground", "quake": "ground", "spikes": "rock", "laser": "water", "channel": "fire",
+	"storm": "ice", "aura": "grass", "healing": "normal", "counter": "ghost", "rage": "normal", "dash": "fighting",
+	"ricochet": "flying", "clones": "bug", "ring": "poison", "orb": "fire", "delayed": "psychic", "status": "dark", "orbit": "electric"}
+
+
+func _ult_move(view: Node2D, pattern: String) -> String:
+	var id := "test_ult_" + pattern
+	var line := pattern in ["laser", "channel", "dash", "ricochet"]
+	view._moves[id] = {"type": ULT_TYPES[pattern], "kind": "signature", "power": 0 if pattern == "healing" else 40,
+		"ultimate_pattern": pattern, "shape": "line" if line else "circle", "radius": 80, "range": 220, "width": 56, "windup": 1.0}
+	return id
+
+
+func _ult_round(view: Node2D, pattern: String) -> Dictionary:
+	var mid := _ult_move(view, pattern)
+	var line := pattern in ["laser", "channel", "dash", "ricochet"]
+	var hits: Array = [] if pattern == "healing" else ["opponent_0"]
+	view.handle_event({"type": "signature_telegraph", "telegraph_id": "ul_" + pattern, "unit_id": "player_0", "side": "player",
+		"move_id": mid, "shape": "line" if line else "circle", "center": Vector2(240, 240), "origin": Vector2(240, 350),
+		"direction": Vector2.UP, "radius": 80.0, "length": 220.0, "width": 56.0, "windup": 1.0})
+	var tele: Dictionary = view.get_ultimate_log().back()
+	view.handle_event({"type": "signature_resolved", "telegraph_id": "ul_" + pattern, "unit_id": "player_0", "side": "player",
+		"move_id": mid, "hit_ids": hits})
+	var res: Dictionary = view.get_ultimate_log().back()
+	var out := {"tele": int(tele["sprites"]), "resolve": int(res["sprites"]), "family": str(res["family"]),
+		"shake": view.get_shake_strength(), "flash": view.get_flash_alpha(), "flash_color": view._flash_color,
+		"stop": float(view.get_unit_view("opponent_0").hit_stop_left)}
+	view.handle_event({"type": "ultimate_pattern_started", "unit_id": "player_0", "side": "player", "move_id": mid,
+		"pattern": pattern, "center": Vector2(240, 240), "duration": 2.0})
+	# 后续段：先让结算的震屏 / 闪光走完，再看这一段自己的分层
+	for i in 30:
+		_tick_view(view, DT)
+	view.get_ultimate_log().clear()
+	view.handle_event({"type": "ultimate_pulse", "unit_id": "player_0", "side": "player", "move_id": mid, "pattern": pattern,
+		"center": Vector2(240, 240), "origin": Vector2(240, 350), "direction": Vector2.UP, "radius": 90.0, "length": 200.0,
+		"width": 56.0, "line": line, "pulse": 0, "hit_ids": hits})
+	var log: Array = view.get_ultimate_log()
+	out["pulse"] = int((log.back() as Dictionary)["sprites"]) if not log.is_empty() else -1
+	out["pulse_shake"] = view.get_shake_strength()
+	for i in 30:
+		_tick_view(view, DT)
+	return out
+
+
+func _test_ultimate_layers() -> void:
+	for low in [false, true]:
+		var view := _make_view(MockSim.new())
+		view.set_effect_density(0.3 if low else 1.0)
+		_tick_view(view, DT)
+		var tag := "low" if low else "full"
+		for pattern in ULT_TYPES:
+			# 每个 pattern 一个新的顿帧串，避免上一轮的整串上限影响判断
+			var target = view.get_unit_view("opponent_0")
+			target.hit_stop_left = 0.0
+			target.set("_hit_stop_chain", 0.0)
+			var r := _ult_round(view, str(pattern))
+			var fam := str(r["family"])
+			if low:
+				_check(int(r["tele"]) == 1, "%s %s: telegraph keeps only the floor circle (%d)" % [tag, pattern, r["tele"]])
+				_check(int(r["resolve"]) == 1, "%s %s: resolve plays one impact sprite (%d)" % [tag, pattern, r["resolve"]])
+				_check(float(r["shake"]) == 0.0 and float(r["flash"]) == 0.0, "%s %s: no shake / flash" % [tag, pattern])
+				_check(float(r["stop"]) == 0.0, "%s %s: no hit-stop" % [tag, pattern])
+				_check(int(r["pulse"]) <= 1, "%s %s: pulse plays at most one sprite (%d)" % [tag, pattern, r["pulse"]])
+				_check(float(r["pulse_shake"]) == 0.0, "%s %s: pulse does not shake" % [tag, pattern])
+				continue
+			_check(int(r["tele"]) >= 1, "%s %s: telegraph charge sprite (%d)" % [tag, pattern, r["tele"]])
+			if pattern == "quake":
+				_check(int(r["resolve"]) >= 1, "full quake: take-off dust")
+			else:
+				_check(int(r["resolve"]) >= 2, "%s %s: resolve layers >= 2 sprites (%d)" % [tag, pattern, r["resolve"]])
+				_check(float(r["flash"]) > 0.0, "%s %s: resolve flashes" % [tag, pattern])
+			if pattern != "orbit":
+				_check(int(r["pulse"]) >= 2, "%s %s: pulse layers >= 2 sprites (%d)" % [tag, pattern, r["pulse"]])
+			if fam in ["heal", "guard"]:
+				_check(float(r["shake"]) == 0.0, "%s %s: defensive ultimate does not shake" % [tag, pattern])
+				var fc: Color = r["flash_color"]
+				_check(fc == ArenaView.ULT_HEAL_FLASH or fc == ArenaView.ULT_GUARD_FLASH, "%s %s: gold / blue flash" % [tag, pattern])
+			elif pattern != "quake":
+				_check(float(r["shake"]) > 0.0, "%s %s: resolve shakes" % [tag, pattern])
+			if pattern != "healing" and pattern != "quake":   # 地震结算本身不伤害（sim 不列命中），只有落地段顿帧
+				_check(float(r["stop"]) > 0.0, "%s %s: hit unit freezes" % [tag, pattern])
+		_check(view.get_pixel_effect_layer().effect_count() <= EffectLayer.MAX_EFFECTS, "%s: pixel pool stays capped" % tag)
+		view.queue_free()
+		await process_frame
+
+
+# 多段（地震 3 段、乱射每 0.36 秒一段）不会把震屏 / 闪白叠成一片：强度有上限，连续震 / 闪的时长不超过单次，中间有静止帧
+func _test_ultimate_kick_cap() -> void:
+	var view := _make_view(MockSim.new())
+	view.set_effect_density(1.0)
+	_tick_view(view, DT)
+	var mid := _ult_move(view, "slam")
+	view.handle_event({"type": "signature_resolved", "telegraph_id": "none", "unit_id": "player_0", "side": "player",
+		"move_id": mid, "hit_ids": ["opponent_0"]})
+	var peak := 0.0
+	var run_s := 0.0
+	var run_f := 0.0
+	var long_s := 0.0
+	var long_f := 0.0
+	var calm_s := 0
+	var calm_f := 0
+	for f in 180:
+		if f % 2 == 0:
+			view.handle_event({"type": "ultimate_pulse", "unit_id": "player_0", "side": "player", "move_id": mid, "pattern": "slam",
+				"center": Vector2(240, 240), "origin": Vector2(240, 350), "direction": Vector2.UP, "radius": 80.0, "length": 100.0,
+				"width": 56.0, "line": false, "pulse": f / 2, "hit_ids": ["opponent_0"]})
+		peak = maxf(peak, view.get_shake_strength())
+		run_s = run_s + DT if view.get_shake_strength() > 0.0 else 0.0
+		run_f = run_f + DT if view.get_flash_alpha() > 0.0 else 0.0
+		long_s = maxf(long_s, run_s)
+		long_f = maxf(long_f, run_f)
+		if view.get_shake_strength() == 0.0:
+			calm_s += 1
+		if view.get_flash_alpha() == 0.0:
+			calm_f += 1
+		_tick_view(view, DT)
+	_check(peak <= ArenaView.SHAKE_AMP * ArenaView.ULT_SHAKE_MAX + 0.001, "ult cap: shake strength capped (%.2f)" % peak)
+	_check(long_s <= ArenaView.SHAKE_LIFE + DT * 1.5, "ult cap: no continuous shake blur (%.2f s)" % long_s)
+	_check(long_f <= ArenaView.FLASH_LIFE + DT * 1.5, "ult cap: no continuous flash blur (%.2f s)" % long_f)
+	_check(calm_s > 30 and calm_f > 120, "ult cap: screen rests between pulses (still %d / unflashed %d of 180 frames)" % [calm_s, calm_f])
+	_check(view.get_effect_layer().effect_count() <= EffectLayer.MAX_EFFECTS and view.get_pixel_effect_layer().effect_count() <= EffectLayer.MAX_EFFECTS,
+		"ult cap: effect pools capped under 90 pulses")
+	view.queue_free()
+	await process_frame
 
 
 func _test_layout() -> void:
