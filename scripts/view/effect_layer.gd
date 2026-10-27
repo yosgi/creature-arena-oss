@@ -12,6 +12,7 @@ extends Node2D
 # 顿帧：spawn_hold > 0 时新生成的特效先播放 HOLD_AT 秒再定格 spawn_hold 秒（arena_view 在重击时设置，只影响画面）。
 # 无色命中（一般 / 格斗 / 钢）：spawn_hit_arc 沿攻击方向画粗弧形斩痕；atlas 动画可选 tint 乘色（白色素材按属性着色）。
 # 冲刺扬尘（spawn_dust）：脚下一圈压扁的尘团，起手向后蹬出、命中时向四周散开。
+# time_scale：画面时间倍率（arena_view 终结慢动作时 < 1），所有特效按它推进。碎片样式 confetti = 胜利彩纸。
 
 const PARTICLE_CACHE_SIZE := 128
 const MAX_EFFECTS := 64
@@ -27,6 +28,7 @@ enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHAR
 
 const BALL_RED := Color("ec3b35")
 const BALL_DARK := Color("1d1f24")
+const CONFETTI := [Color("ffd76a"), Color("7cf2c2"), Color("ff8fb8"), Color("8fd3ff"), Color("ffffff")]
 
 # profile 基元名 → Kind（spawn_prim 用；未知名返回 false，不报错）
 const PRIM_KINDS := {
@@ -41,6 +43,7 @@ var arena_rect := Rect2(0, 0, 480, 576)
 var pixel := false
 # 特效密度（0.3–1.0）：2v2 / 同屏单位多时由画面层降低，粒子数量与同时存在的特效上限按比例减少（低端手机帧率）
 var density := 1.0
+var time_scale := 1.0
 # 顿帧：> 0 时 _push 给新特效记录定格时长（调用方生成完命中特效后清零）
 var spawn_hold := 0.0
 
@@ -159,10 +162,11 @@ func spawn_beam(pos: Vector2, color: Color, life: float = 0.45) -> void:
 
 
 # 入场精灵球：from → pos（脚底）抛物线飞行 ball_t 秒，落地开球：白爆 + 放射光线 + accent 色短环；
-# body_h = 身体中心离脚底的高度（白爆位置）。总时长 = ball_t + 开球段。
-func spawn_ball_enter(pos: Vector2, from: Vector2, accent: Color, ball_t: float, body_h: float = 22.0, life: float = 0.62) -> void:
+# body_h = 身体中心离脚底的高度（白爆位置）。总时长 = ball_t + 开球段。ball_top = 球上半色（伙伴用伙伴色，主战为红）。
+func spawn_ball_enter(pos: Vector2, from: Vector2, accent: Color, ball_t: float, body_h: float = 22.0, life: float = 0.62,
+		ball_top: Color = BALL_RED) -> void:
 	_push({"kind": Kind.BALL_ENTER, "pos": pos, "from": from, "color": accent, "ball_t": clampf(ball_t, 0.05, life - 0.1),
-		"body_h": body_h, "n": _scaled(10), "life": life, "t": 0.0, "seed": randi() % 997})
+		"body_h": body_h, "n": _scaled(10), "life": life, "t": 0.0, "seed": randi() % 997, "ball": ball_top})
 
 
 # 绝招结算：圆形区域（中心爆闪 + 冲击环 + 落雷折线 + 放大序列帧）
@@ -383,6 +387,7 @@ func _process(delta: float) -> void:
 			queue_redraw()
 		return
 	_had_effects = true
+	delta *= time_scale
 	var i := 0
 	while i < _effects.size():
 		var e: Dictionary = _effects[i]
@@ -1252,6 +1257,14 @@ func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
 				var spread := 10.0 + (18.0 + float((sd + k * 17) % 16)) * ez
 				var q5 := c + Vector2(side * spread * (0.7 + 0.3 * absf(cos(ang))), sin(ang) * 2.5 - (2.0 + 5.0 * float(k % 3)) * ez)
 				draw_circle(q5, (3.0 + float(k % 3)) * (1.0 + 1.2 * ez), Color(col, 0.6 * (1.0 - p) * (1.0 - p * 0.3)))
+			"confetti":
+				# 彩纸：先向上 / 两侧抛出，再受重力缓慢飘落并左右摆动；矩形随翻转变窄，颜色按序号轮换（首色 = 调用色）
+				var pc: Color = col if k % CONFETTI.size() == 0 else CONFETTI[k % CONFETTI.size()]
+				var vx := cos(ang) * (50.0 + float((sd + k * 13) % 60))
+				var vy := -150.0 - float((sd + k * 7) % 80)
+				var q6 := c + Vector2(vx * t + sin(t * 7.0 + float(k)) * 6.0, vy * t + 230.0 * t * t)
+				var flip := absf(cos(t * (7.0 + float(k % 5)) + float(k)))
+				draw_rect(Rect2(q6 - Vector2(4.5, 0.8 + 2.6 * flip), Vector2(9.0, 1.6 + 5.2 * flip)), Color(pc, a))
 			"rock", "dirt":
 				var q4 := c + Vector2(cos(ang) * spd * t, sin(ang) * spd * 0.5 * t - 140.0 * t + 360.0 * t * t)
 				var hw := 4.0 + float(k % 3)
@@ -1280,7 +1293,7 @@ func _draw_ball_enter(e: Dictionary) -> void:
 			var tp := from.lerp(land, qk) + Vector2(0, -arc * 4.0 * qk * (1.0 - qk))
 			draw_circle(tp, 6.5 - float(k), Color(accent.lerp(Color.WHITE, 0.4), 0.35 - 0.1 * float(k)))
 		var bp := from.lerp(land, q) + Vector2(0, -arc * 4.0 * q * (1.0 - q))
-		draw_ball(self, bp, 9.5, t * 16.0, 1.0)
+		draw_ball(self, bp, 9.5, t * 16.0, 1.0, e.get("ball", BALL_RED))
 		return
 	var p := clampf((t - bt) / maxf(0.01, float(e["life"]) - bt), 0.0, 1.0)
 	var body := feet + Vector2(0, -float(e["body_h"]))
@@ -1295,7 +1308,7 @@ func _draw_ball_enter(e: Dictionary) -> void:
 		var ha := 1.0 - hp
 		var top := land + Vector2(-4.0 * hp, -16.0 * hp)
 		var bot := land + Vector2(3.0 * hp, 4.0 * hp)
-		draw_colored_polygon(_half_disc(top, 9.5, PI - 0.9 * hp, TAU - 0.9 * hp), Color(BALL_RED, ha))
+		draw_colored_polygon(_half_disc(top, 9.5, PI - 0.9 * hp, TAU - 0.9 * hp), Color(e.get("ball", BALL_RED), ha))
 		draw_colored_polygon(_half_disc(bot, 9.5, 0.4 * hp, PI + 0.4 * hp), Color(1, 1, 1, ha))
 	# 放射光线：细长尖刺由内向外推出
 	var n: int = int(e["n"])
@@ -1323,10 +1336,10 @@ static func _half_disc(c: Vector2, r: float, a0: float, a1: float) -> PackedVect
 	return pts
 
 
-# 矢量精灵球：上红下白、黑色腰线、中央白按钮；rot 为旋转角，a 为不透明度（换下单位回收时也用）
-static func draw_ball(ci: CanvasItem, c: Vector2, r: float, rot: float, a: float) -> void:
+# 矢量精灵球：上红（top）下白、黑色腰线、中央白按钮；rot 为旋转角，a 为不透明度（换下单位回收时也用）
+static func draw_ball(ci: CanvasItem, c: Vector2, r: float, rot: float, a: float, top: Color = BALL_RED) -> void:
 	ci.draw_circle(c, r + 1.2, Color(BALL_DARK, a))
-	ci.draw_colored_polygon(_half_disc(c, r, PI + rot, TAU + rot), Color(BALL_RED, a))
+	ci.draw_colored_polygon(_half_disc(c, r, PI + rot, TAU + rot), Color(top, a))
 	ci.draw_colored_polygon(_half_disc(c, r, rot, PI + rot), Color(0.97, 0.97, 0.97, a))
 	var d := Vector2(cos(rot), sin(rot)) * r
 	ci.draw_line(c - d, c + d, Color(BALL_DARK, a), maxf(1.0, r * 0.22))

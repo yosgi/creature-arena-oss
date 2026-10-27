@@ -28,6 +28,8 @@ extends Control
 # 2v2：顶部保留计时器和双方剩余宝可梦数；左侧箭头展开四席位的头像、HP、队员状态与精灵球。
 #   护盾可作用于队友当前主战，其他卡牌仍只能作用于自己的宝可梦。
 #   结算按 winner_team 与观察者队伍判断胜负，并显示队伍结果与双方剩余宝可梦数。1v1 外观与交互不变。
+# 结算面板：击倒结束时先留 RESULT_BEAT 秒给战场收尾演出（arena_view：终结慢动作、K.O.、胜利彩纸 / 失败压暗），
+#   再以 RESULT_INTRO 秒入场（胜利放大回弹 + 顶条高光，失败轻落）；面板就位前点按只跳过入场。
 # v5（docs/v5_contract.md 第 2 节）：第 1 卡槽固定渲染常驻换人牌 "<side>_swap"（卡面"常驻 · 每次 n 球"、内框标记；打出后不隐藏、
 #   不播消失 / 补抽 / 飞回动画；不可用时置灰写原因，含 swap_cooldown 剩余秒数），第 2–4 槽为随机牌；资源行"手牌 x/3"
 #   （random_hand_count，常驻换人与绝招不计）。进化卡与详情写明"进化增加最大 HP，已损 HP 保留"，伙伴详情写新时长与伤害 / 抽牌倍率。
@@ -133,6 +135,10 @@ const REASONS: Array[String] = ["battle_over", "card_not_in_hand", "unknown_card
 const BLOCKING_REASONS: Array[String] = ["max_stage", "partner_active", "partner_cooldown", "invalid_target", "no_bench",
 	"battle_over", "card_not_in_hand", "unknown_card", "owner_not_active", "fainted"]
 const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit", "aborted"]
+# 击倒结束时先留给战场收尾演出（终结慢动作、K.O. 字样、胜利彩纸 / 失败压暗）的时间，再弹出结算面板；
+# 其余原因（超时 / 弃权 / 中止）直接进入面板动画。期间覆盖层已拦截输入，点按立即跳到面板。
+const RESULT_BEAT := {"victory": 0.75, "defeat": 0.6}
+const RESULT_INTRO := 0.28              # 面板入场：遮罩渐深 + 面板放大回弹（胜利）/ 轻微下落（失败）
 
 var sim = null                # 鸭子类型：契约中的 BattleSim 公开字段与方法
 var viewer_side := "player"
@@ -196,6 +202,7 @@ var _result_time := 0.0
 var _result_color := WHITE
 var _result_mode := "solo"
 var _result_team := ""                  # 2v2：win / lose / draw（队伍结果）；1v1 为空
+var _result_at := -100.0                # 结算面板开始入场的 _clock（之前为战场收尾演出）
 var _rematch_voted := false
 var _button_press_until: Dictionary = {}
 var _last_team_ping_at := -100.0
@@ -294,7 +301,8 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 		_hit_flash_until[side] = -1.0
 	_shown_balls = float(_side_state(viewer_side).get("pokeballs", 0))
 	if sim != null and bool(sim.is_over):
-		_show_result(str(sim.winner), str(_sim_get("end_reason", "")), float(sim.elapsed), str(_sim_get("winner_team", "")))
+		# 接入已结束的对局（重连 / 换屏）：没有收尾演出，面板直接就位
+		_show_result(str(sim.winner), str(_sim_get("end_reason", "")), float(sim.elapsed), str(_sim_get("winner_team", "")), false)
 	_update_layout()
 	if is_inside_tree():
 		layout_changed.emit(_field_rect)
@@ -912,6 +920,10 @@ func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
 		queue_redraw()
 		return
 	if _overlay_visible:
+		# 面板未就位时点按只跳过入场，避免收尾演出期间误触"再来一局 / 主菜单"
+		if get_result_intro_progress() < 1.0:
+			skip_result_intro()
+			return
 		_press_result_button(pos)
 		return
 	if _team_mode() and _info_toggle_rect().has_point(pos):
@@ -1382,7 +1394,7 @@ func _on_evolved(ev: Dictionary, rel: String) -> void:
 
 
 # 胜负：有 winner_team（v4 核心；2v2 的 winner 本身就是队伍）时与观察者所在队伍比较；否则按旧 1v1 规则比较席位。
-func _show_result(winner: String, reason: String, time_sec: float, winner_team: String = "") -> void:
+func _show_result(winner: String, reason: String, time_sec: float, winner_team: String = "", intro: bool = true) -> void:
 	_overlay_visible = true
 	_cancel_drag(false)
 	_tip = {}
@@ -1409,6 +1421,24 @@ func _show_result(winner: String, reason: String, time_sec: float, winner_team: 
 		_result_team = {"victory": "win", "defeat": "lose"}.get(outcome, "draw")
 	_result_reason = reason
 	_result_time = time_sec
+	if not intro:
+		_result_at = _clock - RESULT_INTRO
+	else:
+		_result_at = _clock + (float(RESULT_BEAT.get(outcome, 0.0)) if reason == "knockout" else 0.0)
+
+
+# 结算面板入场进度：0 = 仍在战场收尾演出（不画覆盖层），1 = 面板完全就位（按钮可按）
+func get_result_intro_progress() -> float:
+	if not _overlay_visible:
+		return 0.0
+	return clampf((_clock - _result_at) / RESULT_INTRO, 0.0, 1.0)
+
+
+# 跳过收尾演出与面板入场（点按覆盖层 / 测试）
+func skip_result_intro() -> void:
+	if _overlay_visible:
+		_result_at = minf(_result_at, _clock - RESULT_INTRO)
+		queue_redraw()
 
 
 func _result_title_text() -> String:
@@ -3327,13 +3357,41 @@ func _result_button_label(id: String) -> String:
 
 func _draw_overlay(w: float, h: float) -> void:
 	var s: float = _scale
-	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.04, 0.07, 0.10, 0.78))
+	var p := get_result_intro_progress()
+	if p <= 0.0:
+		return   # 战场收尾演出中：不遮挡画面（输入仍被覆盖层拦截）
+	var e := 1.0 - (1.0 - p) * (1.0 - p)
+	var victory := _result_title == "victory"
+	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.04, 0.07, 0.10, 0.78 * e))
 	var panel := Rect2(w * 0.5 - 300.0 * s, h * 0.5 - 280.0 * s, 600.0 * s, 560.0 * s)
+	# 入场：胜利从 0.86 放大并略微回弹；失败 / 其他从上方轻轻落下，不回弹
+	var sc := 1.0
+	var drop := 0.0
+	if p < 1.0:
+		if victory:
+			var c1 := 1.70158
+			var q := p - 1.0
+			sc = 0.86 + 0.14 * (1.0 + (c1 + 1.0) * q * q * q + c1 * q * q)
+		else:
+			sc = 0.97 + 0.03 * e
+			drop = -26.0 * s * (1.0 - e)
+	var pc := panel.get_center()
+	draw_set_transform(pc * (1.0 - sc) + Vector2(0.0, drop), 0.0, Vector2(sc, sc))
 	draw_rect(panel, PANEL)
 	draw_rect(panel, _result_color, false, 4.0 * s)
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 10.0 * s)), _result_color)
+	# 胜利：面板就位后顶条扫过一道高光
+	var since := _clock - _result_at - RESULT_INTRO
+	if victory and since >= 0.0 and since < 0.6:
+		var sx: float = panel.position.x + panel.size.x * (since / 0.6)
+		var sw := 70.0 * s
+		var band := Rect2(maxf(panel.position.x, sx - sw * 0.5), panel.position.y, 0.0, 10.0 * s)
+		band.end = Vector2(minf(panel.end.x, sx + sw * 0.5), panel.position.y + 10.0 * s)
+		if band.size.x > 0.0:
+			draw_rect(band, Color(1, 1, 1, 0.75 * (1.0 - since / 0.6)))
 	var cx: float = w * 0.5
-	_text(_result_title_text(), Vector2(cx, panel.position.y + 96.0 * s), 64.0 * s, _result_color, 1, panel.size.x - 40.0 * s)
+	var title_k := 1.0 + (0.22 * (1.0 - e) if victory else 0.0)
+	_text(_result_title_text(), Vector2(cx, panel.position.y + 96.0 * s), 64.0 * s * title_k, _result_color, 1, panel.size.x - 40.0 * s)
 	_text(_result_reason_text(), Vector2(cx, panel.position.y + 150.0 * s), 30.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
 	var t: int = int(_result_time)
 	_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [int(t / 60.0), t % 60]}), Vector2(cx, panel.position.y + 194.0 * s), 24.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
@@ -3363,6 +3421,7 @@ func _draw_overlay(w: float, h: float) -> void:
 		if waiting:
 			col = Color(GOLD, 0.6 + 0.4 * sin(_clock * 4.0))
 		_text_box(label, r.get_center().x, r.position.y + 18.0 * s, r.size.y - 26.0 * s, fs * s, col, r.size.x - 16.0 * s)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 # ---------------------------------------------------------------- 文字排版
