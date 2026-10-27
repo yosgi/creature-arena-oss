@@ -43,7 +43,9 @@ func _initialize() -> void:
 		["canon_close_combat", "impact", "hit_heavy"], ["canon_take_down", "beam", ""],
 		["canon_leer", "beam", ""], ["canon_sing", "impact", "vortex_dark"],
 		["canon_feather_dance", "impact", "circle_dark"], ["canon_extreme_speed", "impact", "hit_heavy"],
-		["canon_petal_blizzard", "impact", "burst_toxic"], ["canon_thunderbolt", "cast", "circle_holy"],
+		["canon_petal_blizzard", "impact", "burst_toxic"], ["canon_thunderbolt", "cast", ""],
+		["canon_ember", "cast", ""], ["canon_water_gun", "cast", ""], ["canon_shadow_ball", "cast", ""],
+		["canon_mud_shot", "cast", "foozle_rocks"], ["canon_thunder", "cast", "circle_holy"], ["canon_sleep_powder", "cast", "circle_dark"],
 		["canon_thunderbolt", "impact", "shards_holy"], ["canon_thunderbolt", "beam", ""],
 		["canon_sludge_bomb", "travel", "orb_arcane"], ["canon_energy_ball", "travel", "orb_toxic"],
 		["canon_acid_armor", "ground", ""], ["canon_withdraw", "ground", ""],
@@ -59,6 +61,20 @@ func _initialize() -> void:
 			push_error("%s %s => %s, expected %s" % [row[0], row[1], got, row[2]])
 			quit(1)
 			return
+	# The arena asks by profile id only: a basic move noted on its own profile casts without a circle,
+	# and a profile shared with an ultimate keeps the circle whichever move was noted last.
+	AssetVfx.note_move("thunderbolt", cfg.move("canon_thunderbolt"))
+	if AssetVfx.pick("thunderbolt", lib.profile("thunderbolt"), "cast") != "":
+		push_error("Profile-only lookup of a basic ranged move still casts a circle")
+		quit(1)
+		return
+	AssetVfx.note_move("thunderbolt", {"kind": "signature", "power": 40, "type": "electric"})
+	AssetVfx.note_move("thunderbolt", cfg.move("canon_thunderbolt"))
+	if AssetVfx.pick("thunderbolt", lib.profile("thunderbolt"), "cast") != "circle_holy":
+		push_error("A profile shared with an ultimate lost its circle to load order")
+		quit(1)
+		return
+	AssetVfx._roles.erase("thunderbolt")
 	# Callers that only know the profile id get the role recorded when the move resolved.
 	AssetVfx.note_move("recover", cfg.move("canon_recover"))
 	if AssetVfx.pick("recover", lib.profile("recover"), "impact") != "pillar_holy":
