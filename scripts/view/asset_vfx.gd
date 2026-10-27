@@ -70,11 +70,11 @@ static func note_move(profile_id: String, move: Dictionary) -> void:
 	# Moves sharing a profile with different roles fall back to the plain hit rules,
 	# so the picture never depends on which form loaded first.
 	if _roles.has(profile_id) and _roles[profile_id]["role"] != info["role"]:
-		info = {"role": "ranged", "status": ""}
+		info = {"role": "ranged", "status": "", "signature": true}
 	elif _roles.has(profile_id):
-		# Same role: a strike or heavy flag from any user sticks, independent of load order.
-		info["strike"] = bool(info.get("strike", false)) or bool(_roles[profile_id].get("strike", false))
-		info["heavy"] = bool(info.get("heavy", false)) or bool(_roles[profile_id].get("heavy", false))
+		# Same role: a strike, heavy or signature flag from any user sticks, independent of load order.
+		for flag in ["strike", "heavy", "signature"]:
+			info[flag] = bool(info.get(flag, false)) or bool(_roles[profile_id].get(flag, false))
 	_roles[profile_id] = info
 
 

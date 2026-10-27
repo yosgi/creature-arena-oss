@@ -61,6 +61,20 @@ func _initialize() -> void:
 			push_error("%s %s => %s, expected %s" % [row[0], row[1], got, row[2]])
 			quit(1)
 			return
+	# The arena asks by profile id only: a basic move noted on its own profile casts without a circle,
+	# and a profile shared with an ultimate keeps the circle whichever move was noted last.
+	AssetVfx.note_move("thunderbolt", cfg.move("canon_thunderbolt"))
+	if AssetVfx.pick("thunderbolt", lib.profile("thunderbolt"), "cast") != "":
+		push_error("Profile-only lookup of a basic ranged move still casts a circle")
+		quit(1)
+		return
+	AssetVfx.note_move("thunderbolt", {"kind": "signature", "power": 40, "type": "electric"})
+	AssetVfx.note_move("thunderbolt", cfg.move("canon_thunderbolt"))
+	if AssetVfx.pick("thunderbolt", lib.profile("thunderbolt"), "cast") != "circle_holy":
+		push_error("A profile shared with an ultimate lost its circle to load order")
+		quit(1)
+		return
+	AssetVfx._roles.erase("thunderbolt")
 	# Callers that only know the profile id get the role recorded when the move resolved.
 	AssetVfx.note_move("recover", cfg.move("canon_recover"))
 	if AssetVfx.pick("recover", lib.profile("recover"), "impact") != "pillar_holy":
