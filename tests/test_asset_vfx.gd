@@ -4,6 +4,7 @@ const AssetVfx := preload("res://scripts/view/asset_vfx.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const ArenaView := preload("res://scripts/view/arena_view.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 
 
 func _initialize() -> void:
@@ -33,6 +34,35 @@ func _initialize() -> void:
 		return
 	if AssetVfx.pick("razor_leaf", lib.profile("razor_leaf"), "travel") != "":
 		push_error("Razor Leaf must retain its distinct leaf silhouette")
+		quit(1)
+		return
+	# Role and type decide the layer, not substrings of the move name.
+	var cfg = BattleConfig.load_default()
+	var expected := [
+		["canon_tackle", "cast", ""], ["canon_tackle", "impact", ""],
+		["canon_close_combat", "impact", ""], ["canon_take_down", "beam", ""],
+		["canon_leer", "beam", ""], ["canon_sing", "impact", "vortex_dark"],
+		["canon_feather_dance", "impact", "circle_dark"], ["canon_extreme_speed", "impact", ""],
+		["canon_petal_blizzard", "impact", "burst_toxic"], ["canon_thunderbolt", "cast", "circle_holy"],
+		["canon_thunderbolt", "impact", "shards_holy"], ["canon_thunderbolt", "beam", ""],
+		["canon_sludge_bomb", "travel", "orb_arcane"], ["canon_energy_ball", "travel", "orb_toxic"],
+		["canon_acid_armor", "ground", ""], ["canon_withdraw", "ground", ""],
+		["canon_protect", "cast", ""], ["canon_protect", "impact", "shield_blue"],
+		["canon_stun_spore", "impact", "shards_holy"], ["canon_string_shot", "impact", "circle_dark"],
+		["canon_sand_tomb", "impact", "foozle_rocks"], ["curated_soft_boiled", "impact", "pillar_holy"],
+	]
+	for row in expected:
+		var move: Dictionary = cfg.move(str(row[0]))
+		var pid: String = lib.resolve_id(str(row[0]), move)
+		var got: String = AssetVfx.pick(pid, lib.profile(pid), str(row[1]), move)
+		if got != str(row[2]):
+			push_error("%s %s => %s, expected %s" % [row[0], row[1], got, row[2]])
+			quit(1)
+			return
+	# Callers that only know the profile id get the role recorded when the move resolved.
+	AssetVfx.note_move("recover", cfg.move("canon_recover"))
+	if AssetVfx.pick("recover", lib.profile("recover"), "impact") != "pillar_holy":
+		push_error("Registered heal role is not used for profile-only lookups")
 		quit(1)
 		return
 	for key in ["foozle_earth_spike", "foozle_explosion", "foozle_fire_ball", "foozle_molten_spear",

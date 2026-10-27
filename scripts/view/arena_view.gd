@@ -528,8 +528,10 @@ func get_vfx_library():
 func get_vfx_profile_id(move_id: String) -> String:
 	if _profile_cache.has(move_id):
 		return str(_profile_cache[move_id])
-	var pid: String = str(get_vfx_library().resolve_id(move_id, _move(move_id)))
+	var move := _move(move_id)
+	var pid: String = str(get_vfx_library().resolve_id(move_id, move))
 	_profile_cache[move_id] = pid
+	AssetVfx.note_move(pid, move)
 	return pid
 
 
