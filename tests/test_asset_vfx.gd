@@ -65,13 +65,16 @@ func _initialize() -> void:
 		push_error("Registered heal role is not used for profile-only lookups")
 		quit(1)
 		return
-	# Neutral hit family: absent from the catalog, normal / fighting / steel contact hits
-	# stay on the vector fallback; once rows exist they are picked by strike size.
+	# Neutral hit family ships in the hits atlas. With its rows removed, normal / fighting /
+	# steel contact hits fall back to vector arcs; with them, they are picked by strike size.
+	var shipped := {}
 	for id in AssetVfx.NEUTRAL_HITS:
-		if AssetVfx._has(id):
-			push_error("Neutral hit sprites are not shipped yet; test assumes they are absent: " + id)
+		if not AssetVfx._has(id) or AssetVfx.frames(id).is_empty():
+			push_error("Neutral hit sprite missing from the hits atlas: " + id)
 			quit(1)
 			return
+		shipped[id] = AssetVfx._catalog[id]
+		AssetVfx._catalog.erase(id)
 	var neutral_rows := [
 		["canon_tackle", "hit_spark"], ["canon_metal_claw", "hit_slash"], ["canon_take_down", "hit_heavy"],
 		["canon_close_combat", "hit_heavy"], ["canon_flash_cannon", ""], ["canon_thunderbolt", "shards_holy"],
@@ -86,7 +89,7 @@ func _initialize() -> void:
 			return
 	var fake := {"sheet": "spell", "cell": 32, "row": 9, "frames": 8, "fps": 14, "loop": false}
 	for id in AssetVfx.NEUTRAL_HITS:
-		AssetVfx._catalog[id] = fake
+		AssetVfx._catalog[id] = shipped[id]
 	for row in neutral_rows:
 		var nmove: Dictionary = cfg.move(str(row[0]))
 		var npid: String = lib.resolve_id(str(row[0]), nmove)
