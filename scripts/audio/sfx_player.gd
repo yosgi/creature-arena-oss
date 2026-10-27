@@ -235,8 +235,15 @@ func _move_sound_for_event(ev: Dictionary) -> Variant:
 	var overrides: Dictionary = _dict(move_sounds.get(move_id, {}))
 	if overrides.has(stage):
 		return overrides[stage]
+	# 属性命中音只替换普通命中：绝招结算（落空 / 命中）和重击（与 events.damage 的重击门槛一致）保留通用音，
+	# 否则落空的绝招会放命中声，重击也会丢掉更响的 hit_heavy
 	if type_sounds.is_empty():
 		return null
+	if stage == "impact":
+		if str(ev.get("type", "")) != "damage":
+			return null
+		if int(ev.get("amount", 0)) >= 16 or float(ev.get("effectiveness", 1.0)) >= 1.5:
+			return null
 	var by_type: Dictionary = _dict(type_sounds.get(_move_type(ev, raw_id), {}))
 	if by_type.has(stage):
 		return by_type[stage]

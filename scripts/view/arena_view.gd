@@ -2656,7 +2656,8 @@ func _tick_evolutions() -> void:
 		elif v.evo_morph <= 0.0:
 			var ev: Dictionary = _evo_pending[uid]
 			_evo_pending.erase(uid)
-			if v.visible and v.faint_time < 0.0:
+			# 变形途中对战已结束（收尾演出开始）：只露出新形态，不再放揭晓爆光 / 音效盖过结果
+			if v.visible and v.faint_time < 0.0 and _end_beat.is_empty():
 				_sfx_cue("view_evolution_burst", v, ev, 0.0, UnitView.EVO_MORPH_TIME)
 				_evo_burst(v, ev)
 

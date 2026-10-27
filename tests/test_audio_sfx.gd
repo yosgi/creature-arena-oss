@@ -342,6 +342,9 @@ func _test_type_sounds() -> void:
 	for t in ["normal", "grass", "psychic", "ghost"]:
 		_check(not shipped.type_sounds.has(t), "%s keeps the generic hit" % t)
 	_check(shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "move_type": "electric", "amount": 5}, "player") == "hit_electric", "electric hit uses its own sound")
+	_check(shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "move_type": "electric", "amount": 30}, "player") == "hit_heavy", "heavy typed hit keeps hit_heavy")
+	_check(shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "move_type": "electric", "amount": 5, "effectiveness": 2.0}, "player") == "hit_heavy", "super-effective typed hit keeps hit_heavy")
+	_check(shipped.resolve_event({"type": "signature_resolved", "unit_id": "player_0", "move_id": "canon_thunder", "move_type": "electric", "hit_ids": []}, "player") == "signature_miss", "missed typed ultimate stays a miss")
 	_check(shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "move_type": "electric", "amount": 5, "critical": true}, "player") == "critical", "crit keeps its own sound")
 	shipped.free()
 	var empty_cfg: Dictionary = SfxPlayer.read_config_file().duplicate(true)
