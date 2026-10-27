@@ -195,5 +195,64 @@ func _initialize() -> void:
 			quit(1)
 			return
 	arena.queue_free()
+	if not _check_status_atlas(lib):
+		quit(1)
+		return
 	print("Asset VFX: %d profiles, %d atlas animations used" % [lib.profile_ids().size(), used.size()])
 	quit(0)
+
+
+# Status loops: every row sits inside the status atlas, and every status category
+# either names a loaded row or keeps a vector aura the arena already draws.
+func _check_status_atlas(lib) -> bool:
+	if not AssetVfx.SHEETS.has("status"):
+		push_error("Status atlas sheet is not registered")
+		return false
+	var rows := 0
+	for id in AssetVfx._catalog:
+		if not str(id).begins_with("status_"):
+			continue
+		var fs: Dictionary = AssetVfx.frames(str(id))
+		if fs.is_empty() or (fs["regions"] as Array).is_empty() or not bool(fs["loop"]):
+			push_error("Status row did not load as a loop: " + str(id))
+			return false
+		var tex: Texture2D = fs["tex"]
+		for region in fs["regions"]:
+			if region.position.x < 0 or region.position.y < 0 or region.end.x > tex.get_width() or region.end.y > tex.get_height():
+				push_error("Status frame outside atlas: %s %s" % [id, region])
+				return false
+		rows += 1
+	if rows != 6:
+		push_error("Expected 6 status rows, found %d" % rows)
+		return false
+	var vector_auras := ["afterimage", "blades", "focus", "guard_up", "slow", "debuff", "static", "zzz", "stars",
+		"barrier", "regen", "flames", "bubbles", "mark", "taunt"]
+	var auras: Array = VfxLibrary.AURA_BY_CATEGORY.values()
+	auras.append_array(lib.status_auras.values())
+	for aura in auras:
+		var sprite: String = str(VfxLibrary.AURA_SPRITE.get(aura, ""))
+		if sprite == "" and not str(aura) in vector_auras:
+			push_error("Aura has neither a sprite nor a vector drawing: " + str(aura))
+			return false
+		if sprite != "" and AssetVfx.frames(sprite).is_empty():
+			push_error("Aura sprite missing from the catalog: %s -> %s" % [aura, sprite])
+			return false
+	for cat in VfxLibrary.CATEGORY_ORDER:
+		var one_shot: String = str(VfxLibrary.CATEGORY_SPRITE.get(cat, ""))
+		if one_shot != "" and AssetVfx.frames(one_shot).is_empty():
+			push_error("Category sprite missing from the catalog: %s -> %s" % [cat, one_shot])
+			return false
+		if one_shot == "" and cat != "other" and not str(VfxLibrary.AURA_BY_CATEGORY.get(cat, "")) in vector_auras:
+			push_error("Category has no status picture: " + cat)
+			return false
+	var expected := {"burn": "status_burn", "poisoned": "status_poison", "toxic": "status_poison", "seeded": "status_poison",
+		"sleep": "status_sleep", "paralysis": "status_stun", "stun": "status_stun", "attack_up": "status_buff",
+		"defense_up": "status_buff", "speed_up": "status_buff", "slow": "status_debuff", "attack_down": "status_debuff",
+		"defense_down": "status_debuff", "protect": "", "mark": "", "taunt": "", "regen": "", "crit_up": ""}
+	for sid in expected:
+		var got: String = str(VfxLibrary.CATEGORY_SPRITE.get(VfxLibrary.status_category(str(sid)), ""))
+		var aura_got: String = str(VfxLibrary.AURA_SPRITE.get(lib.aura_for_status(str(sid), {}), ""))
+		if got != str(expected[sid]) or aura_got != str(expected[sid]):
+			push_error("%s => apply %s / aura %s, expected %s" % [sid, got, aura_got, expected[sid]])
+			return false
+	return true

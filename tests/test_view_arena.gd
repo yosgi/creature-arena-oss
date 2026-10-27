@@ -24,6 +24,7 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
+const AssetVfx := preload("res://scripts/view/asset_vfx.gd")
 
 const DT := 1.0 / 30.0
 
@@ -78,6 +79,7 @@ func _run() -> void:
 	await _test_2v2_battle()
 	await _test_vfx_profiles()
 	await _test_v5_status_and_effects()
+	await _test_status_sprites()
 	await _test_ultimate_pattern_visuals()
 	await _test_crit_feedback()
 	await _test_visual_scale()
@@ -1156,6 +1158,62 @@ func _test_vfx_profiles() -> void:
 
 
 # 事件驱动：攻击起手 / 变化招式 / 命中走 profile；状态层数与剩余秒数；控制与守住的视觉；快照恢复持续特效；低特效模式
+# 状态图集：施加时一次性大图（低特效也播），常驻小图循环；低特效模式常驻图固定第一帧（不循环）
+func _test_status_sprites() -> void:
+	var sim = UiMock.new()
+	sim.drain_events()
+	var view := _make_view(sim)
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	_tick_view(view, DT)
+	var cases := {"burn": "status_burn", "poisoned": "status_poison", "sleep": "status_sleep", "paralysis": "status_stun",
+		"atk_up": "status_buff", "slow": "status_debuff", "protect": ""}
+	for sid in cases:
+		view.get_pixel_effect_layer().clear()
+		view.handle_event({"type": "status_applied", "unit_id": "opponent_0", "status": sid, "stacks": 1})
+		var hit := false
+		var assets := 0
+		for e in view.get_pixel_effect_layer()._effects:
+			if int(e["kind"]) != EffectLayer.Kind.ASSET:
+				continue
+			assets += 1
+			if str(cases[sid]) != "" and (e["frames"] as Dictionary)["regions"] == AssetVfx.frames(str(cases[sid]))["regions"]:
+				hit = true
+		if str(cases[sid]) == "":
+			_check(assets == 0, "%s keeps its vector apply burst (assets %d)" % [sid, assets])
+		else:
+			_check(hit and assets == 1, "%s apply plays one %s sprite (assets %d)" % [sid, cases[sid], assets])
+	# 常驻：多种状态叠在同一单位上逐帧绘制，不报错（引擎错误由 logger 汇总）
+	for sid in ["burn", "poisoned", "sleep", "paralysis", "stun", "atk_up", "def_up", "slow", "protect", "mark"]:
+		sim.units["opponent_0"].statuses[sid] = {"time_left": 5.0, "stacks": 1}
+	for i in 4:
+		_tick_view(view, DT)
+		await process_frame
+	var fs: Dictionary = AssetVfx.frames("status_sleep")
+	var seen := {}
+	for i in 16:
+		view.set("_time", float(i) * 0.09)
+		seen[view.call("_status_sprite_frame", fs, 3, false)] = true
+	_check(seen.size() > 4, "status sprite loops when effects are full (%d frames)" % seen.size())
+	view.set_effect_density(0.3)
+	seen.clear()
+	for i in 16:
+		view.set("_time", float(i) * 0.09)
+		seen[view.call("_status_sprite_frame", fs, 3, true)] = true
+	_check(seen.size() == 1 and seen.has(0), "low effects: status sprite is a still icon (%s)" % [seen.keys()])
+	view.get_pixel_effect_layer().clear()
+	view.handle_event({"type": "status_applied", "unit_id": "player_0", "status": "burn", "stacks": 1})
+	var low_assets: Array = []
+	for e in view.get_pixel_effect_layer()._effects:
+		if int(e["kind"]) == EffectLayer.Kind.ASSET:
+			low_assets.append(e)
+	_check(low_assets.size() == 1 and float(low_assets[0]["life"]) <= 1.1, "low effects: apply sprite is a single finite one-shot")
+	for i in 3:
+		_tick_view(view, DT)
+		await process_frame
+	view.set_effect_density(-1.0)
+	view.free()
+
+
 func _test_v5_status_and_effects() -> void:
 	Loc.set_locale("en")
 	var sim = UiMock.new()
