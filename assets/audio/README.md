@@ -36,7 +36,7 @@
 | `status_control.ogg` | interface | `Audio/question_004.ogg` | 原样 | `status_control`：麻痹 / 睡眠 / 眩晕 / 冰冻落地（替换 error 提示音） |
 | ~~`status_debuff.ogg`~~ | interface | `Audio/minimize_009.ogg` | 原样 | 第三批已替换为下表同名文件 |
 | `status_poison.ogg` | interface | `Audio/drop_003.ogg` | 单声道 + 归一 | `status_poison`：中毒 / 剧毒 / 寄生种子的气泡声 |
-| `status_burn.ogg` | interface | `Audio/scratch_005.ogg` | 原样 | `status_burn`：灼伤的噼啪声 |
+| ~~`status_burn.ogg`~~ | interface | `Audio/scratch_005.ogg` | 原样 | 与 identity/kabuto.ogg 重复，第三批已替换为下表同名文件 |
 | `faint.ogg` | interface | `Audio/minimize_006.ogg` | 原样 | `faint`：倒下的下坠音（evolution.ogg 的反向） |
 | `critical.ogg` | impact | `Audio/impactPlate_heavy_000.ogg` | 单声道 + 归一 | `critical`：更亮更脆的暴击命中 |
 | `shield.ogg` | interface | `Audio/glass_001.ogg` | 原样 | `shield`：护盾展开 |
@@ -73,5 +73,6 @@
 | `status_debuff.ogg` | 同上 | `21_Debuff_01.wav` | `status_debuff`：能力下降、减速 |
 | `status_sleep.ogg` | 同上 | `44_Sleep_01.wav` | `status_sleep`：入睡 |
 | `heal.ogg` | 同上 | `02_Heal_02.wav` | `heal`：直接回复 |
+| `status_burn.ogg` | lentikula《Basic Spell Impacts》，CC0 | `Fire Spell Impact 1.wav`（截 0.35 秒） | `status_burn`：灼伤生效 |
 
 来源页面：[Junkala](https://opengameart.org/content/512-sound-effects-8-bit-style)（包内 `INFO.txt` 声明 CC0）、[lentikula](https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx)（CC0）、[leohpaz 8 magic attacks](https://opengameart.org/content/8-magic-attacks) 与 [8 heals and buffs](https://opengameart.org/content/8-heals-and-buffs-sfx)（CC-BY 4.0）。**leohpaz 的两套需要署名**：游戏内「设置 → 致谢」写明 "Sound effects by leohpaz (CC-BY 4.0)"；删除或替换这些文件时同步更新致谢。挑选时未试听，只按名称、时长和音高走向判断，需在游戏中试听后再调整。
