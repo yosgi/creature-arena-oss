@@ -6,7 +6,15 @@ const CATALOG := "res://assets/effects/layered/catalog.json"
 const SHEETS := {
 	"spell": "res://assets/effects/layered/spell_atlas.png",
 	"foozle": "res://assets/effects/layered/foozle_atlas.png",
+	# Neutral white hit sprites, tinted per type at draw time. Optional: until the
+	# sheet and its catalog rows land, contact hits keep the vector fallback.
+	"hits": "res://assets/effects/layered/hit_atlas.png",
 }
+# The colour atlases have nothing neutral, so body blows of these types use the
+# white hit family (spark / slash / heavy) multiplied by the type colour.
+const NEUTRAL_TYPES := ["normal", "fighting", "steel"]
+const NEUTRAL_HITS := ["hit_spark", "hit_slash", "hit_heavy"]
+const HEAVY_POWER := 16.0
 static var _catalog: Dictionary = {}
 static var _textures: Dictionary = {}
 static var _frames: Dictionary = {}
@@ -23,7 +31,8 @@ static func frames(id: String) -> Dictionary:
 		return {}
 	var sheet: String = entry.get("sheet", "")
 	if not _textures.has(sheet):
-		_textures[sheet] = load(SHEETS.get(sheet, "")) as Texture2D
+		var path: String = SHEETS.get(sheet, "")
+		_textures[sheet] = load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
 	var tex: Texture2D = _textures[sheet]
 	if tex == null:
 		return {}
@@ -59,6 +68,10 @@ static func note_move(profile_id: String, move: Dictionary) -> void:
 	# so the picture never depends on which form loaded first.
 	if _roles.has(profile_id) and _roles[profile_id]["role"] != info["role"]:
 		info = {"role": "ranged", "status": ""}
+	elif _roles.has(profile_id):
+		# Same role: a strike or heavy flag from any user sticks, independent of load order.
+		info["strike"] = bool(info.get("strike", false)) or bool(_roles[profile_id].get("strike", false))
+		info["heavy"] = bool(info.get("heavy", false)) or bool(_roles[profile_id].get("heavy", false))
 	_roles[profile_id] = info
 
 
@@ -75,7 +88,10 @@ static func _info(move: Dictionary) -> Dictionary:
 	elif kind == "status":
 		var target := str(move.get("target", move.get("status_target", "")))
 		role = "buff" if target in ["self", "ally", "active_ally"] else "debuff"
-	return {"role": role, "status": str(move.get("status", ""))}
+	# Strikes are body blows (contact moves and signatures); heavy ones get the big hit sprite.
+	var strike: bool = role == "contact" or (kind == "signature" and int(move.get("power", 0)) > 0)
+	var heavy: bool = kind == "signature" or float(move.get("power", 0.0)) >= HEAVY_POWER
+	return {"role": role, "status": str(move.get("status", "")), "strike": strike, "heavy": heavy}
 
 
 static func _tinted(prefix: String, type: String, neutral: String = "") -> String:
@@ -86,6 +102,23 @@ static func _tinted(prefix: String, type: String, neutral: String = "") -> Strin
 	if prefix == "shield" and tone in ["ice", "fire", "dark"]:
 		id = "shield_blue" if tone != "dark" else "shield_arcane"
 	return id if _has(id) else neutral
+
+
+# Neutral hit sprites are white and take the type colour as a draw tint.
+static func is_tintable(id: String) -> bool:
+	return id in NEUTRAL_HITS
+
+
+static func _neutral_hit(impacts: Array, heavy: bool) -> String:
+	var id := "hit_heavy" if heavy else "hit_spark"
+	if not heavy:
+		for item in impacts:
+			if item is Dictionary and str(item.get("p", "")) == "slash":
+				id = "hit_slash"
+				break
+	if _has(id):
+		return id
+	return "hit_spark" if _has("hit_spark") else ""
 
 
 static func _has(id: String) -> bool:
@@ -183,6 +216,8 @@ static func pick(profile_id: String, profile: Dictionary, phase: String, move: D
 			return "foozle_water_geyser"
 		if profile_id in ["ice_beam", "blizzard"]:
 			return "burst_ice"
+		if type in NEUTRAL_TYPES and bool(info.get("strike", false)):
+			return _neutral_hit(impacts, bool(info.get("heavy", false)))
 		var outline_only := true
 		for item in impacts:
 			if item is Dictionary and str(item.get("p", "")) in ["slash", "starburst", "elemental", "bolt", "debris", "cracks", "crit_marker", "flash"]:
@@ -201,7 +236,7 @@ static func pick(profile_id: String, profile: Dictionary, phase: String, move: D
 			"ghost", "dark": return "burst_dark"
 			"grass", "bug": return "burst_toxic"
 			"fairy": return "shards_arcane"
-		# Normal, fighting and steel hits already draw slashes and starbursts.
+		# Ranged normal, fighting and steel hits keep their slashes and starbursts.
 		return ""
 	if phase == "ground":
 		# Residue marks where damage landed; buffs and heals leave nothing under the user.

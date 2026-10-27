@@ -65,6 +65,69 @@ func _initialize() -> void:
 		push_error("Registered heal role is not used for profile-only lookups")
 		quit(1)
 		return
+	# Neutral hit family: absent from the catalog, normal / fighting / steel contact hits
+	# stay on the vector fallback; once rows exist they are picked by strike size.
+	for id in AssetVfx.NEUTRAL_HITS:
+		if AssetVfx._has(id):
+			push_error("Neutral hit sprites are not shipped yet; test assumes they are absent: " + id)
+			quit(1)
+			return
+	var neutral_rows := [
+		["canon_tackle", "hit_spark"], ["canon_metal_claw", "hit_slash"], ["canon_take_down", "hit_heavy"],
+		["canon_close_combat", "hit_heavy"], ["canon_flash_cannon", ""], ["canon_thunderbolt", "shards_holy"],
+	]
+	for row in neutral_rows:
+		var nmove: Dictionary = cfg.move(str(row[0]))
+		var npid: String = lib.resolve_id(str(row[0]), nmove)
+		var absent: String = AssetVfx.pick(npid, lib.profile(npid), "impact", nmove)
+		if absent != ("shards_holy" if str(row[0]) == "canon_thunderbolt" else ""):
+			push_error("%s without neutral sprites => %s" % [row[0], absent])
+			quit(1)
+			return
+	var fake := {"sheet": "spell", "cell": 32, "row": 9, "frames": 8, "fps": 14, "loop": false}
+	for id in AssetVfx.NEUTRAL_HITS:
+		AssetVfx._catalog[id] = fake
+	for row in neutral_rows:
+		var nmove: Dictionary = cfg.move(str(row[0]))
+		var npid: String = lib.resolve_id(str(row[0]), nmove)
+		var got_n: String = AssetVfx.pick(npid, lib.profile(npid), "impact", nmove)
+		if got_n != str(row[1]):
+			push_error("%s with neutral sprites => %s, expected %s" % [row[0], got_n, row[1]])
+			quit(1)
+			return
+	if AssetVfx.pick("tackle", lib.profile("tackle"), "cast", cfg.move("canon_tackle")) != "":
+		push_error("Neutral hit sprites must not appear on the cast")
+		quit(1)
+		return
+	# A missing heavy sprite falls back to the plain spark.
+	AssetVfx._catalog.erase("hit_heavy")
+	var td_move: Dictionary = cfg.move("canon_take_down")
+	if AssetVfx.pick("take_down", lib.profile("take_down"), "impact", td_move) != "hit_spark":
+		push_error("Missing hit_heavy must fall back to hit_spark")
+		quit(1)
+		return
+	AssetVfx._catalog["hit_heavy"] = fake
+	# The arena plays the injected sprite tinted with the move type colour.
+	AssetVfx.note_move("tackle", cfg.move("canon_tackle"))
+	var tint_arena = ArenaView.new()
+	root.add_child(tint_arena)
+	tint_arena.play_vfx("tackle", "impact", Vector2(40, 70), Vector2(120, 90))
+	var tinted := false
+	for e in tint_arena.get_pixel_effect_layer()._effects:
+		if int(e["kind"]) == EffectLayer.Kind.ASSET and (e["color"] as Color).is_equal_approx(ArenaView.TYPE_COLORS["normal"]):
+			tinted = true
+	tint_arena.queue_free()
+	if not tinted:
+		push_error("Neutral hit sprite was not tinted with the type colour")
+		quit(1)
+		return
+	for id in AssetVfx.NEUTRAL_HITS:
+		AssetVfx._catalog.erase(id)
+		AssetVfx._frames.erase(id)
+	if AssetVfx.pick("tackle", lib.profile("tackle"), "impact", cfg.move("canon_tackle")) != "":
+		push_error("Removing neutral sprites must restore the vector fallback")
+		quit(1)
+		return
 	for key in ["foozle_earth_spike", "foozle_explosion", "foozle_fire_ball", "foozle_molten_spear",
 		"foozle_portal", "foozle_rocks", "foozle_tornado", "foozle_water", "foozle_water_geyser", "foozle_wind"]:
 		if not used.has(key):
@@ -80,9 +143,25 @@ func _initialize() -> void:
 		push_error("Layered asset effects did not spawn")
 		quit(1)
 		return
+	# Default tint keeps the old untinted draw; an explicit tint is stored for the draw call.
+	var orange := Color(1.0, 0.55, 0.2, 0.9)
+	layer.spawn_asset(Vector2(60, 40), 48.0, AssetVfx.frames("burst_fire"), 0.4, false, orange)
+	layer.spawn_asset_beam(Vector2(10, 60), Vector2(90, 60), 16.0, AssetVfx.frames("beam_fire"), 0.4, orange)
+	var tints: Array = []
+	for e in layer._effects:
+		tints.append(e["color"])
+	if tints[0] != Color.WHITE or tints[1] != Color.WHITE or tints[3] != orange or tints[4] != orange:
+		push_error("Asset tint not stored: %s" % str(tints))
+		quit(1)
+		return
+	layer.spawn_hit_arc(Vector2(70, 70), Vector2(1, 0.3), 30.0, 12.0, Color("f2795d"))
+	if not layer.has_kind(EffectLayer.Kind.HIT_ARC):
+		push_error("Hit arc fallback did not spawn")
+		quit(1)
+		return
 	for style in ["wave", "beam", "rocks", "storm", "psychic", "drain", "bubbles", "quake"]:
 		layer.spawn_move_choreography(style, Vector2(20, 20), Vector2(90, 50), Color.WHITE)
-	if layer.effect_count() != 11:
+	if layer.effect_count() != 14:
 		push_error("Move choreography effects did not spawn")
 		quit(1)
 		return

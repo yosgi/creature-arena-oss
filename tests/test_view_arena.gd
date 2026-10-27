@@ -1372,6 +1372,27 @@ func _test_crit_feedback() -> void:
 		_check(crit_size > normal_size, "%s: crit number bigger (%.0f > %.0f)" % [locale, crit_size, normal_size])
 		_check(view.get_effect_layer().has_kind(EffectLayer.Kind.CRIT), "%s: crit burst effect" % locale)
 		_check(view.get_shake_strength() > 0.0, "%s: crit adds a small shake" % locale)
+		# 顿帧：暴击让攻守双方的画面时钟短暂停住（sim 位置不变），之后恢复
+		var hit_v = view.get_unit_view("opponent_0")
+		var src_v = view.get_unit_view("player_0")
+		_check(hit_v.hit_stop_left > 0.0 and src_v.hit_stop_left > 0.0, "%s: crit hit-stop on attacker and target" % locale)
+		_check(view.get_effect_layer().get("spawn_hold") == 0.0, "%s: effect hold is reset after the hit" % locale)
+		var frozen_anim: float = hit_v.anim_time
+		var frozen_pos: Vector2 = hit_v.position
+		_tick_view(view, DT)
+		_check(hit_v.anim_time == frozen_anim and hit_v.position == frozen_pos, "%s: hit-stop freezes the sprite clock only" % locale)
+		for f in 6:
+			_tick_view(view, DT)
+		_check(hit_v.hit_stop_left == 0.0 and hit_v.anim_time > frozen_anim, "%s: sprite clock resumes after hit-stop" % locale)
+		# 低特效模式不顿帧
+		view.set_effect_density(0.3)
+		for f in 12:
+			_tick_view(view, DT)
+		sim.force_crit_next = true
+		sim._apply_damage(sim.units["player_0"], sim.units["opponent_0"], "thunder_shock", 0.1)
+		_drain(sim, view)
+		_check(hit_v.hit_stop_left == 0.0, "%s: no hit-stop in low effects" % locale)
+		view.set_effect_density(0.0)
 		_tick_view(view, DT)
 		await process_frame
 		var px: int = view.take_min_text_px()

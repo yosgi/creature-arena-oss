@@ -9,16 +9,21 @@ extends Node2D
 # 粒子源图在 Godot 导入阶段限制到 128×128；非标准素材仍在首次读取时缩小。
 # pixel = true 的实例用最近邻过滤（像素序列帧放大不糊），arena_view 用它承载绝招与护盾特效。
 # 特效条目存在数组中逐帧推进，结束后原地交换删除；无特效时不重绘。
+# 顿帧：spawn_hold > 0 时新生成的特效先播放 HOLD_AT 秒再定格 spawn_hold 秒（arena_view 在重击时设置，只影响画面）。
+# 无色命中（一般 / 格斗 / 钢）：spawn_hit_arc 沿攻击方向画粗弧形斩痕；atlas 动画可选 tint 乘色（白色素材按属性着色）。
+# 冲刺扬尘（spawn_dust）：脚下一圈压扁的尘团，起手向后蹬出、命中时向四周散开。
 
 const PARTICLE_CACHE_SIZE := 128
 const MAX_EFFECTS := 64
 const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 的横条按"高 = 帧宽"切；更高的图按 64 网格切
+const HOLD_AT := 0.035            # 顿帧定格点：特效先播这么久（冲击已成形）再停住
+const HIT_ARC_SEGS := 12
 
 enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL,
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
 	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
 	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE,
-	BALL_ENTER }
+	BALL_ENTER, HIT_ARC, DUST }
 
 const BALL_RED := Color("ec3b35")
 const BALL_DARK := Color("1d1f24")
@@ -36,6 +41,8 @@ var arena_rect := Rect2(0, 0, 480, 576)
 var pixel := false
 # 特效密度（0.3–1.0）：2v2 / 同屏单位多时由画面层降低，粒子数量与同时存在的特效上限按比例减少（低端手机帧率）
 var density := 1.0
+# 顿帧：> 0 时 _push 给新特效记录定格时长（调用方生成完命中特效后清零）
+var spawn_hold := 0.0
 
 var _effects: Array[Dictionary] = []
 var _tex_cache: Dictionary = {}       # path -> Texture2D 或 null（缺失）
@@ -116,6 +123,8 @@ func _push(e: Dictionary) -> void:
 	var cap: int = maxi(16, roundi(float(MAX_EFFECTS) * clampf(density, 0.3, 1.0)))
 	while _effects.size() >= cap:
 		_effects.remove_at(0)
+	if spawn_hold > 0.0:
+		e["hold"] = spawn_hold
 	_effects.append(e)
 	queue_redraw()
 
@@ -180,19 +189,37 @@ func spawn_frames(pos: Vector2, size: float, frames: Dictionary, color: Color, l
 
 
 # Atlas frame animation. Floor marks stay flattened beneath units and fade out.
-func spawn_asset(pos: Vector2, size: float, frames: Dictionary, life: float, floor_mark: bool = false) -> void:
+# tint multiplies the sprite (white = untouched), so neutral white art can take a type colour.
+func spawn_asset(pos: Vector2, size: float, frames: Dictionary, life: float, floor_mark: bool = false,
+		tint: Color = Color.WHITE) -> void:
 	if frames.is_empty():
 		return
-	_push({"kind": Kind.ASSET, "pos": pos, "size": size, "frames": frames, "color": Color.WHITE,
+	_push({"kind": Kind.ASSET, "pos": pos, "size": size, "frames": frames, "color": tint,
 		"life": life, "t": 0.0, "floor": floor_mark})
 
 
-func spawn_asset_beam(origin: Vector2, target: Vector2, width: float, frames: Dictionary, life: float = 0.42) -> void:
+func spawn_asset_beam(origin: Vector2, target: Vector2, width: float, frames: Dictionary, life: float = 0.42,
+		tint: Color = Color.WHITE) -> void:
 	if frames.is_empty() or origin.distance_to(target) < 1.0:
 		return
 	_push({"kind": Kind.ASSET_BEAM, "pos": (origin + target) * 0.5, "angle": (target - origin).angle(),
-		"length": origin.distance_to(target), "width": width, "frames": frames, "color": Color.WHITE,
+		"length": origin.distance_to(target), "width": width, "frames": frames, "color": tint,
 		"life": life, "t": 0.0})
+
+
+# 无色接触命中：沿攻击方向（dir）鼓出的粗月牙斩痕，外层属性色、内层白芯，两端收尖；
+# radius / width 由调用方按威力与体型给出，mirror 翻转扫动方向，delay 用于重击的第二道。
+func spawn_hit_arc(pos: Vector2, dir: Vector2, radius: float, width: float, color: Color, life: float = 0.26,
+		mirror: bool = false, delay: float = 0.0) -> void:
+	_push({"kind": Kind.HIT_ARC, "pos": pos, "dir": dir.normalized() if dir.length_squared() > 0.0001 else Vector2.RIGHT,
+		"r": radius, "w": width, "color": color, "mirror": mirror, "life": maxf(0.08, life), "t": -delay})
+
+
+# 扬尘：pos 为脚底，dir 为移动 / 攻击方向；kick = 起手向后蹬出，否则命中时四散。尘团数随密度缩减。
+func spawn_dust(pos: Vector2, dir: Vector2, size: float, color: Color, kick: bool = true, life: float = 0.42) -> void:
+	_push({"kind": Kind.DUST, "pos": pos, "dir": dir.normalized() if dir.length_squared() > 0.0001 else Vector2.UP,
+		"size": size, "color": color, "kick": kick, "n": _scaled(6 if kick else 7), "life": maxf(0.1, life), "t": 0.0,
+		"seed": randi() % 997})
 
 
 # Signature silhouettes for familiar moves. These draw from the same capped effect pool
@@ -359,6 +386,12 @@ func _process(delta: float) -> void:
 	var i := 0
 	while i < _effects.size():
 		var e: Dictionary = _effects[i]
+		var hold: float = float(e.get("hold", 0.0))
+		if hold > 0.0 and float(e["t"]) >= HOLD_AT:
+			# 顿帧：定格在冲击成形的一帧，不推进 t（life 随之顺延）
+			e["hold"] = hold - delta
+			i += 1
+			continue
 		var t: float = float(e["t"]) + delta
 		e["t"] = t
 		if t >= float(e["life"]):
@@ -432,10 +465,10 @@ func _draw() -> void:
 				var alpha: float = minf(1.0, (1.0 - p) * 4.0) if bool(e["floor"]) else minf(1.0, (1.0 - p) * 6.0)
 				if bool(e["floor"]):
 					draw_set_transform(pos, 0.0, Vector2(1.0, 0.42))
-					draw_texture_rect_region(asset["tex"], Rect2(-size * 0.5, -size * 0.5, size, size), cells[frame], Color(1, 1, 1, alpha * 0.68))
+					draw_texture_rect_region(asset["tex"], Rect2(-size * 0.5, -size * 0.5, size, size), cells[frame], Color(color, color.a * alpha * 0.68))
 					draw_set_transform_matrix(Transform2D.IDENTITY)
 				else:
-					draw_texture_rect_region(asset["tex"], Rect2(pos - Vector2(size, size) * 0.5, Vector2(size, size)), cells[frame], Color(1, 1, 1, alpha))
+					draw_texture_rect_region(asset["tex"], Rect2(pos - Vector2(size, size) * 0.5, Vector2(size, size)), cells[frame], Color(color, color.a * alpha))
 			Kind.ASSET_BEAM:
 				var beam: Dictionary = e["frames"]
 				var beam_cells: Array[Rect2] = beam["regions"]
@@ -443,7 +476,7 @@ func _draw() -> void:
 				var length: float = float(e["length"])
 				var width: float = float(e["width"])
 				draw_set_transform(pos, float(e["angle"]), Vector2.ONE)
-				draw_texture_rect_region(beam["tex"], Rect2(-length * 0.5, -width * 0.5, length, width), beam_cells[beam_frame], Color(1, 1, 1, minf(1.0, (1.0 - p) * 5.0)))
+				draw_texture_rect_region(beam["tex"], Rect2(-length * 0.5, -width * 0.5, length, width), beam_cells[beam_frame], Color(color, color.a * minf(1.0, (1.0 - p) * 5.0)))
 				draw_set_transform_matrix(Transform2D.IDENTITY)
 			Kind.MOVE_WAVE:
 				_draw_move_wave(e, p)
@@ -463,6 +496,10 @@ func _draw() -> void:
 				_draw_move_quake(e, p)
 			Kind.BALL_ENTER:
 				_draw_ball_enter(e)
+			Kind.HIT_ARC:
+				_draw_hit_arc(e, p)
+			Kind.DUST:
+				_draw_dust(e, p)
 			Kind.DEBRIS:
 				_draw_debris(e, p)
 			Kind.PILLARS:
@@ -684,6 +721,93 @@ func _draw_slash(e: Dictionary, p: float) -> void:
 		var b0 := a0 + dk * l * reach
 		draw_line(a0, b0, Color(col, a * 0.6), w * 1.8)
 		draw_line(a0, b0, Color(1, 1, 1, a), maxf(1.0, w * 0.5))
+
+
+# 月牙斩痕：弧心在命中点后方，弧线鼓向攻击方向；前 12% 时间扫开（顿帧定格时已基本成形），随后整体前推并淡出。
+# 每段用 draw_primitive 画四边形（不走三角剖分，扫开初期的极窄段也不会报错）。
+func _draw_hit_arc(e: Dictionary, p: float) -> void:
+	var d: Vector2 = e["dir"]
+	var col: Color = e["color"]
+	var r: float = float(e["r"])
+	var w: float = float(e["w"])
+	var sweep := minf(1.0, p / 0.12)
+	var a := 1.0 if p < 0.4 else 1.0 - (p - 0.4) / 0.6
+	var half := deg_to_rad(62.0)
+	var c: Vector2 = e["pos"] - d * r * (0.6 - 0.35 * p)
+	var sgn := -1.0 if bool(e["mirror"]) else 1.0
+	var a0 := d.angle() - half * sgn
+	var span := half * 2.0 * sgn * sweep
+	var thick := w * (1.0 - 0.35 * p)
+	# 三层：深色描边（白闪的精灵上也看得清）、属性色主体、白芯
+	var rim := Color(col.darkened(0.55), a * 0.55)
+	var prev_ro := Vector2.ZERO
+	var prev_ri := Vector2.ZERO
+	var prev_o := Vector2.ZERO
+	var prev_i := Vector2.ZERO
+	var prev_co := Vector2.ZERO
+	var prev_ci := Vector2.ZERO
+	for k in HIT_ARC_SEGS + 1:
+		var u := float(k) / float(HIT_ARC_SEGS)
+		var ang := a0 + span * u
+		var rd := Vector2(cos(ang), sin(ang))
+		# 两端收尖：宽度按 sin 分布，扫动前沿最粗
+		var taper := 0.12 + 0.88 * sin(PI * clampf(u * 0.85 + 0.15 * sweep, 0.0, 1.0))
+		var hw := thick * 0.5 * taper
+		var ro := c + rd * (r + hw + 2.5)
+		var ri := c + rd * (r - hw - 2.5)
+		var o := c + rd * (r + hw)
+		var n := c + rd * (r - hw)
+		var co := c + rd * (r + hw * 0.32)
+		var ci := c + rd * (r - hw * 0.32)
+		if k > 0:
+			_quad[0] = prev_ro
+			_quad[1] = ro
+			_quad[2] = ri
+			_quad[3] = prev_ri
+			draw_primitive(_quad, PackedColorArray([rim]), PackedVector2Array())
+			_quad[0] = prev_o
+			_quad[1] = o
+			_quad[2] = n
+			_quad[3] = prev_i
+			draw_primitive(_quad, PackedColorArray([Color(col, a * 0.85)]), PackedVector2Array())
+			_quad[0] = prev_co
+			_quad[1] = co
+			_quad[2] = ci
+			_quad[3] = prev_ci
+			draw_primitive(_quad, PackedColorArray([Color(1, 1, 1, a)]), PackedVector2Array())
+		prev_ro = ro
+		prev_ri = ri
+		prev_o = o
+		prev_i = n
+		prev_co = co
+		prev_ci = ci
+
+
+# 尘团：压扁的圆团沿地面外扩、略微上浮并淡出；每团先画偏下的暗色底再画亮色主体，在浅色地面上也有轮廓。
+func _draw_dust(e: Dictionary, p: float) -> void:
+	var c: Vector2 = e["pos"]
+	var d: Vector2 = e["dir"]
+	var col: Color = e["color"]
+	var s: float = float(e["size"])
+	var n: int = maxi(1, int(e["n"]))
+	var sd: int = int(e["seed"])
+	var kick: bool = bool(e["kick"])
+	var ease := 1.0 - (1.0 - p) * (1.0 - p)
+	var a := (1.0 - p) * minf(1.0, p * 12.0 + 0.4)
+	var back := (-d).angle()
+	for k in n:
+		var u := (float(k) + 0.5) / float(n)
+		var jitter := float((sd + k * 31) % 40) * 0.02 - 0.4
+		var ang := (back + (u - 0.5) * deg_to_rad(140.0) + jitter * 0.4) if kick else (TAU * u + jitter)
+		var reach := s * (0.45 + 0.35 * float((sd + k * 17) % 10) / 10.0)
+		# 起点就离开脚底一段，避免整团被单位精灵与阴影盖住
+		var off := Vector2(cos(ang), sin(ang) * 0.5) * (s * 0.22 + reach * ease)
+		var r := s * (0.13 + 0.09 * float((sd + k * 13) % 5) / 5.0) * (0.6 + 0.7 * ease)
+		var q := c + off - Vector2(0, s * 0.12 * ease)
+		draw_set_transform(q, 0.0, Vector2(1.0, 0.7))
+		draw_circle(Vector2(0, r * 0.35), r, Color(col.darkened(0.45), 0.4 * a))
+		draw_circle(Vector2.ZERO, r * 0.86, Color(col, 0.75 * a))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _draw_cracks(e: Dictionary, p: float) -> void:
