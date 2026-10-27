@@ -10,6 +10,8 @@ extends Control
 #   （app_main 弹出设置覆盖层，不暂停战斗时钟）。会话横幅 → hud.set_status_banner；语言切换时重新取横幅文案。
 # - 音效：每个分发给画面 / HUD 的已结算事件同时交给 sfx.play_event(ev, viewer_side)（battle_ended 带 winner_team 时按观察者队伍判断胜负）；
 #   事件时间落后当前 sim 时间超过 SFX_STALE_SECONDS（切后台回来、重连后补到的旧事件）只更新画面，不补播声音。
+#   画面按自身时序发出的音效提示（arena_view.sfx_cue：进化蓄力 / 揭晓、开球 / 回收）同样交给 sfx.play_event，按同一过时规则；
+#   sfx.move_type_provider 指向本局配置的招式属性（data/sfx_config.json 的 type_sounds 按属性选命中声）。
 # - 单人随机 AI 挑战（会话 pve_strip_text() 非空）：战场顶部（状态横幅下方）一条"AI 挑战 · 难度 · NPC"；
 #   结算横幅（孵蛋进度 2/3：再赢 1 场获得蛋 / 获得的蛋 / 保存失败去重试）由会话在写入成功后给出，本屏只显示。
 # - 合作随机挑战（会话 is_coop()）：同一位置一条"合作 · 遭遇名 · 对手：AI 1、AI 2"（遭遇名取会话 get_encounter_name()，
@@ -63,6 +65,8 @@ func setup(p_session, p_sprites) -> void:
 	arena_view = view_factory.call() if view_factory.is_valid() else ArenaView.new()
 	arena_view.name = "ArenaView"
 	add_child(arena_view)
+	if arena_view.has_signal("sfx_cue"):
+		arena_view.connect("sfx_cue", _on_view_sfx_cue)
 	hud = hud_factory.call() if hud_factory.is_valid() else BattleHud.new()
 	hud.name = "BattleHud"
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -169,6 +173,8 @@ func _bind_sim() -> void:
 	var remote: bool = session.is_remote()
 	arena_view.set_viewer_side(side)
 	arena_view.set_remote_mode(remote)
+	if sfx != null and "move_type_provider" in sfx:
+		sfx.move_type_provider = _move_type_of
 	arena_view.setup(sim, sprites)
 	hud.setup(sim, side)
 	if hud.has_method("set_tutorial_steps"):
@@ -222,6 +228,26 @@ func _log_large_basic_hit(ev: Dictionary) -> void:
 		"source_status": source.statuses.keys(), "target_status": target.statuses.keys(),
 		"critical": bool(ev.get("critical", false)), "terrain": str(sim.terrain)
 	}))
+
+
+# 画面时序的音效提示：没有 time 的视为新；有 time 的与已结算事件一样按 SFX_STALE_SECONDS 判断
+func _on_view_sfx_cue(ev: Dictionary) -> void:
+	if sfx == null or session == null or session.sim == null:
+		return
+	var now: float = float(session.sim.elapsed) if "elapsed" in session.sim else 0.0
+	if _sfx_fresh(ev, now):
+		sfx.play_event(ev, str(session.viewer_side))
+
+
+# 招式 id → 属性（type_sounds 用）；当前对局没有该招式时返回 ""
+func _move_type_of(move_id: String) -> String:
+	if session == null or session.sim == null or not ("config" in session.sim):
+		return ""
+	var cfg = session.sim.config
+	if cfg == null or not cfg.has_method("move"):
+		return ""
+	var mv: Variant = cfg.move(move_id)
+	return str((mv as Dictionary).get("type", "")) if mv is Dictionary else ""
 
 
 # 音效规则（data/sfx_config.json）用 battle_ended.winner 与观察者 side 比较判断胜利；2v2 的 winner 是队伍 id。

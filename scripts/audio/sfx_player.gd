@@ -18,6 +18,11 @@ extends Node
 # - v7 动态音效（docs/v7_unite_contract.md 第 5 节）：映射写 sfx_from（事件里放 sfx id 的字段）与 family_from（进化线字段）时，
 #   先查该进化线 data/identity/<family>.json 的 sfx_sounds（经 IdentityData），登记为 "identity/<family>/<sfx>"（缺省字段取映射的
 #   defaults），再查全局 sounds；都没有、或进化线音频文件尚不存在时静音（不告警）。节流、并发、优先级、own_only 与普通事件一致。
+# - 招式覆盖顺序：move_sounds（按基础招式 id）→ type_sounds（按招式属性，{type: {cast / impact / pulse / status: sfx id}}）
+#   → events 通用映射。属性取事件的 move_type 字段，缺省时经 move_type_provider(move_id)（战斗屏指向本局配置）；
+#   type_sounds 为空时不查属性。暴击 / 守住挡下的伤害始终走通用映射。
+# - 画面时序的声音（进化蓄力 / 揭晓、开球 / 回收）由 ArenaView.sfx_cue 发出 view_* 事件，同样经 events 映射；
+#   对应的 sim 事件（evolved / unit_swapped）本身不配音，避免低特效跳过变形时重复。
 
 signal played(sfx_id: String, volume_db: float)
 
@@ -30,6 +35,7 @@ var config: Dictionary = {}
 var sounds: Dictionary = {}       # sfx_id -> 定义
 var event_map: Dictionary = {}    # event type -> sfx id 或条件映射
 var move_sounds: Dictionary = {}  # move base id -> {cast, impact, pulse}; overrides generic combat events
+var type_sounds: Dictionary = {}  # move type -> {cast, impact, pulse, status}; consulted after move_sounds
 var ui_map: Dictionary = {}       # ui id -> sfx id
 var volume := 0.7                 # 线性 0..1
 var muted := false
@@ -37,6 +43,8 @@ var unlocked := true              # Web 端首个手势前为 false
 var history: Array = []           # 测试 / 调试：最近播放的 [sfx_id, volume_db, time]
 # 进化线 sfx_sounds 的来源：Callable(family_id) -> Dictionary；为空时读 IdentityData（测试可注入）
 var family_sounds_provider: Callable = Callable()
+# 招式属性来源：Callable(move_id) -> String；事件没有 move_type 且 type_sounds 非空时才调用（无效时视为无属性）
+var move_type_provider: Callable = Callable()
 var _family_defs: Dictionary = {}   # "identity/<family>/<sfx>" -> 合并缺省字段后的定义（文件不存在时为 {}）
 const HISTORY_MAX := 64
 
@@ -76,6 +84,7 @@ func load_config(cfg: Dictionary) -> void:
 	sounds = _dict(cfg.get("sounds", {}))
 	event_map = _dict(cfg.get("events", {}))
 	move_sounds = _dict(cfg.get("move_sounds", {}))
+	type_sounds = _dict(cfg.get("type_sounds", {}))
 	ui_map = _dict(cfg.get("ui", {}))
 	var mix := _dict(cfg.get("mix", {}))
 	_opponent_db = float(mix.get("opponent_volume_db", -4.0))
@@ -207,15 +216,12 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 	return str(rule.get("sfx", ""))
 
 
+# 招式覆盖：move_sounds → type_sounds；都没有该阶段时返回 null（走通用映射）
 func _move_sound_for_event(ev: Dictionary) -> Variant:
 	if str(ev.get("type", "")) == "damage" and (bool(ev.get("critical", false)) or bool(ev.get("protected", false))):
 		return null
-	var move_id := str(ev.get("move_id", ""))
-	if move_id == "":
-		return null
-	move_id = move_id.get_slice("@", 0).trim_prefix("canon_").trim_prefix("curated_")
-	var overrides: Dictionary = _dict(move_sounds.get(move_id, {}))
-	if overrides.is_empty():
+	var raw_id := str(ev.get("move_id", ""))
+	if raw_id == "":
 		return null
 	var stage := ""
 	match str(ev.get("type", "")):
@@ -223,9 +229,27 @@ func _move_sound_for_event(ev: Dictionary) -> Variant:
 		"damage", "signature_resolved": stage = "impact"
 		"ultimate_pulse": stage = "pulse"
 		"status_applied": stage = "status"
-	if stage != "" and overrides.has(stage):
+	if stage == "":
+		return null
+	var move_id := raw_id.get_slice("@", 0).trim_prefix("canon_").trim_prefix("curated_")
+	var overrides: Dictionary = _dict(move_sounds.get(move_id, {}))
+	if overrides.has(stage):
 		return overrides[stage]
+	if type_sounds.is_empty():
+		return null
+	var by_type: Dictionary = _dict(type_sounds.get(_move_type(ev, raw_id), {}))
+	if by_type.has(stage):
+		return by_type[stage]
 	return null
+
+
+func _move_type(ev: Dictionary, move_id: String) -> String:
+	var t := str(ev.get("move_type", ""))
+	if t != "":
+		return t
+	if move_type_provider.is_valid():
+		return str(move_type_provider.call(move_id))
+	return ""
 
 
 # 事件归属方：优先 ev.side；否则按映射的 side_from 字段（单位 id 形如 <side>_<slot>）推出
