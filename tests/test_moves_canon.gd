@@ -133,6 +133,19 @@ func _test_i18n(moves: Dictionary, tables: Dictionary) -> void:
 		_check(str(zh.get("move." + mid, "")) == str(c.get("name_zh", "")), "%s zh name equals canon name_zh" % mid)
 		_check(str(en.get("move." + mid, "")) == str(c.get("name_en", "")), "%s en name equals canon name_en" % mid)
 		_check(str(zh.get("move.%s.canon" % mid, "")) == str(c.get("summary_zh", "")), "%s zh canon summary matches data" % mid)
+	# Curated forms add a small set of later Pokédex moves to this same language table.
+	var curated_v: Variant = _read_json("res://data/curated_moves.json")
+	if curated_v is Dictionary:
+		var curated_moves: Dictionary = (curated_v as Dictionary).get("moves", {})
+		for id in curated_moves:
+			var mid: String = str(id)
+			for key in ["move." + mid, "move.%s.desc" % mid]:
+				expected[key] = true
+				_check(str(en.get(key, "")).strip_edges() != "" and str(zh.get(key, "")).strip_edges() != "", "curated i18n %s in both languages" % key)
+			var canon_key := "move.%s.canon" % mid
+			if en.has(canon_key) or zh.has(canon_key):
+				expected[canon_key] = true
+				_check(str(en.get(canon_key, "")).strip_edges() != "" and str(zh.get(canon_key, "")).strip_edges() != "", "curated i18n %s in both languages" % canon_key)
 	for key in en_keys:
 		_check(expected.has(str(key)), "moves.json key %s belongs to a canon move" % key)
 

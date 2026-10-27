@@ -15,11 +15,12 @@ areas, targeting, or the three Earthquake damage pulses.
 | Petal Dance | Rotating pink storm over the target, alongside existing leaf sprites | Higher-pitched magic cue |
 | Bubble Beam | Five curved visual bubbles over the real four-shot gameplay burst | Bubble cue, splash on hit |
 
-`data/moves_canon.json` does not currently contain Hyper Beam, Blizzard, or
-Leech Seed as playable moves. Their profiles are ready for future learnsets. To
-make the same improvements visible now, Icy Wind and the ice ultimate use the
-storm treatment, and Bulbasaur's existing `leech_drain` identity event gets the
-reverse-flowing tether and drain sound.
+Hyper Beam, Blizzard and Leech Seed live in `data/curated_moves.json`: Snorlax's
+ultimate is Hyper Beam, Articuno's is Blizzard, and Ivysaur learns Leech Seed in
+place of Grassy Terrain. Curated move ids share the canon sound keys, and Leech
+Seed plays its drain cue when the seed lands, since it deals no direct damage.
+Icy Wind and the ice ultimate also use the storm treatment, and Bulbasaur's
+`leech_drain` identity event gets the reverse-flowing tether and drain sound.
 
 All custom shapes use the existing `EffectLayer` cap and no new VFX textures.
 Sound clips are limited by per-cue spacing and concurrent-voice counts. The

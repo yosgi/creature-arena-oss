@@ -293,7 +293,7 @@
     "roster_ice_ultimate": {"cast": "move_beam_charge", "impact": "move_ice"},
     "roster_ice_ultimate_plus": {"cast": "move_beam_charge", "impact": "move_ice"},
     "psychic": {"cast": "move_psychic", "impact": "move_psychic"},
-    "leech_seed": {"cast": "move_petal", "impact": "move_drain"},
+    "leech_seed": {"cast": "move_petal", "impact": "move_drain", "status": "move_drain"},
     "petal_dance": {"cast": "move_petal", "impact": "move_petal"}
   },
   "events": {

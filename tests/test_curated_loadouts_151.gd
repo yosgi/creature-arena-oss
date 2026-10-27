@@ -76,6 +76,47 @@ func _initialize() -> void:
 		if String(ev.get("type", "")) == "status_applied" and String(ev.get("status", "")) == "freeze":
 			_fail("water storm froze target")
 			return
+	# Three formerly visual-only profiles must resolve on the intended live forms.
+	for assignment in [
+		["snorlax", "curated_hyper_beam", "hyper_beam", "laser"],
+		["articuno", "curated_blizzard", "blizzard", "storm"],
+		["ivysaur", "curated_leech_seed", "leech_seed", ""],
+	]:
+		var form_id: String = assignment[0]
+		var family_id := "bulbasaur" if form_id == "ivysaur" else form_id
+		var unit = BattleUnit.new()
+		unit.setup("assigned", "player", 0, family_id, cfg.creature(family_id))
+		if form_id == "ivysaur":
+			unit.apply_stage(cfg.creature(family_id), 2)
+		var move_id: String = assignment[1]
+		if unit.signature_move_id != move_id and not unit.move_ids.has(move_id):
+			_fail(form_id + " has no assigned " + move_id)
+			return
+		var move: Dictionary = cfg.move(move_id)
+		if String(move.get("vfx_profile", "")) != assignment[2] or String(move.get("ultimate_pattern", "")) != assignment[3]:
+			_fail(form_id + " move visual or ultimate pattern")
+			return
+	# Seed damage restores only the damage actually dealt, including near faint.
+	var seed_sim = BattleSim.new(cfg, 934)
+	var seeder = seed_sim.get_active_unit("player")
+	var victim = seed_sim.get_active_unit("opponent")
+	seeder.state = "idle"
+	victim.state = "idle"
+	seeder.hp = seeder.max_hp - 30
+	victim.hp = 3
+	# Delivered like the other powder moves: the status cast path, within range of the target.
+	victim.position = seeder.position + Vector2(120, 0)
+	seeder.target_id = victim.id
+	seed_sim._resolve_status_skill(seeder, "curated_leech_seed", cfg.move("curated_leech_seed"))
+	if not victim.has_status("seeded") or victim.hp != 3:
+		_fail("leech seed did not apply")
+		return
+	var initial_hp: int = seeder.hp
+	for i in 30:
+		seed_sim._tick_statuses()
+	if victim.hp >= 3 or seeder.hp - initial_hp != 3 - victim.hp:
+		_fail("leech seed did not transfer actual damage")
+		return
 	print("PASS test_curated_loadouts_151: 151 forms, no generic moves, evolution unlock and snapshot")
 	quit(0)
 

@@ -95,6 +95,8 @@
     "curated_flail": "rage",
     "curated_soft_boiled": "healing",
     "curated_mirror_transform": "clones",
-    "curated_tri_attack_ultimate": "laser"
+    "curated_tri_attack_ultimate": "laser",
+    "curated_hyper_beam": "laser",
+    "curated_blizzard": "storm"
   }
 }

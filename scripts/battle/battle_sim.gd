@@ -987,7 +987,13 @@ func _tick_statuses() -> void:
 					if heal_pct > 0.0:
 						heal_unit(u, amount, String(src.get("source_id", "")), String(src.get("move_id", "")), true)
 					else:
-						_status_damage(u, status_id, amount, String(src.get("source_id", "")), by_partner)
+						var dealt := _status_damage(u, status_id, amount, String(src.get("source_id", "")), by_partner)
+						if dealt > 0 and bool(def.get("drain_to_source", false)):
+							var seed_owner = units.get(String(src.get("source_id", "")))
+							if seed_owner != null:
+								var beneficiary = get_active_unit(seed_owner.side)
+								if beneficiary != null and beneficiary.is_on_field():
+									heal_unit(beneficiary, dealt, seed_owner.id, String(src.get("move_id", "")), true)
 			if String(def.get("control", "")) == "paralysis":
 				u.para_check_left -= tick_delta
 				if u.para_check_left <= TIME_EPSILON:
@@ -1006,12 +1012,12 @@ func _tick_statuses() -> void:
 
 # 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度
 #（伙伴施加的 × draw_progress_mult，by_partner 取施加时的记录）。保护屏障不挡持续伤害；不唤醒睡眠。
-func _status_damage(u, status_id: String, amount: int, source_id: String, by_partner: bool = false) -> void:
+func _status_damage(u, status_id: String, amount: int, source_id: String, by_partner: bool = false) -> int:
 	if is_over or not u.is_targetable():
-		return
+		return 0
 	amount = mini(amount, u.hp)
 	if amount <= 0:
-		return
+		return 0
 	u.hp -= amount
 	_emit("damage", {
 		"source_id": source_id,
@@ -1030,6 +1036,7 @@ func _status_damage(u, status_id: String, amount: int, source_id: String, by_par
 	})
 	var src = units.get(source_id)
 	rules.on_damage(self, src, u, amount, "", by_partner)
+	return amount
 
 
 # 治疗（技能 / 地形 / regen）：不超过 max_hp，0 点不发事件。

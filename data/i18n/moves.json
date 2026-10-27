@@ -622,7 +622,16 @@
     "move.curated_mirror_transform": "Mirror Transform",
     "move.curated_mirror_transform.desc": "Creates temporary copies.",
     "move.curated_tri_attack_ultimate": "Tri Attack",
-    "move.curated_tri_attack_ultimate.desc": "Fires a large three-element beam."
+    "move.curated_tri_attack_ultimate.desc": "Fires a large three-element beam.",
+    "move.curated_hyper_beam": "Hyper Beam",
+    "move.curated_hyper_beam.desc": "Charges, then fires a wide beam.",
+    "move.curated_hyper_beam.canon": "Blasts the target with a powerful beam, then must recharge.",
+    "move.curated_blizzard": "Blizzard",
+    "move.curated_blizzard.desc": "Unleashes a wide ice storm that can briefly freeze enemies.",
+    "move.curated_blizzard.canon": "Summons a howling blizzard that may freeze opposing Pokémon.",
+    "move.curated_leech_seed": "Leech Seed",
+    "move.curated_leech_seed.desc": "Plants a seed on a nearby enemy. It drains HP for 7 seconds and heals your active Pokémon.",
+    "move.curated_leech_seed.canon": "Plants a seed on the target that drains HP and restores an ally."
   },
   "zh_CN": {
     "move.canon_acid": "溶解液",
@@ -1247,6 +1256,15 @@
     "move.curated_mirror_transform": "镜像变身",
     "move.curated_mirror_transform.desc": "制造短暂的分身。",
     "move.curated_tri_attack_ultimate": "三重攻击",
-    "move.curated_tri_attack_ultimate.desc": "发射强力三属性光束。"
+    "move.curated_tri_attack_ultimate.desc": "发射强力三属性光束。",
+    "move.curated_hyper_beam": "破坏光线",
+    "move.curated_hyper_beam.desc": "蓄力后发射宽幅光束。",
+    "move.curated_hyper_beam.canon": "向对手发射强力光线，随后需要蓄力恢复。",
+    "move.curated_blizzard": "暴风雪",
+    "move.curated_blizzard.desc": "释放大范围冰风暴，有机会短暂冰冻敌人。",
+    "move.curated_blizzard.canon": "刮起猛烈的暴风雪攻击对手，有时会使其冰冻。",
+    "move.curated_leech_seed": "寄生种子",
+    "move.curated_leech_seed.desc": "向近处敌人植入种子，持续7秒吸取体力，回复我方在场宝可梦。",
+    "move.curated_leech_seed.canon": "将种子植入对手体内，持续吸取体力并回复我方。"
   }
 }

@@ -18,14 +18,21 @@
     "ivysaur": {
       "moves": [
         "razor_leaf@ivysaur",
-        "grassy_terrain"
+        "curated_leech_seed"
       ],
       "signature": "solar_beam",
       "partner_skill": "heal_pulse_plus",
       "source": {
         "game": "scarlet-violet",
         "api": "https://pokeapi.co/api/v2/pokemon/ivysaur",
-        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves."
+        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves.",
+        "methods": {
+          "curated_leech_seed": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 9
+          }
+        }
       }
     },
     "venusaur": {
@@ -2713,7 +2720,7 @@
         "canon_body_slam",
         "canon_defense_curl"
       ],
-      "signature": "canon_earthquake",
+      "signature": "curated_hyper_beam",
       "partner_skill": "canon_helping_hand",
       "source": {
         "api": "https://pokeapi.co/api/v2/pokemon/snorlax/",
@@ -2729,12 +2736,12 @@
             "method": "level-up",
             "level": 1
           },
-          "canon_earthquake": {
+          "canon_helping_hand": {
             "game": "scarlet-violet",
             "method": "machine",
             "level": 0
           },
-          "canon_helping_hand": {
+          "curated_hyper_beam": {
             "game": "scarlet-violet",
             "method": "machine",
             "level": 0
@@ -2747,7 +2754,7 @@
         "canon_icy_wind",
         "canon_roost"
       ],
-      "signature": "canon_ice_beam",
+      "signature": "curated_blizzard",
       "partner_skill": "canon_tailwind",
       "source": {
         "api": "https://pokeapi.co/api/v2/pokemon/articuno/",
@@ -2758,11 +2765,6 @@
             "method": "machine",
             "level": 0
           },
-          "canon_ice_beam": {
-            "game": "scarlet-violet",
-            "method": "level-up",
-            "level": 45
-          },
           "canon_tailwind": {
             "game": "scarlet-violet",
             "method": "level-up",
@@ -2772,6 +2774,11 @@
             "game": "scarlet-violet",
             "method": "level-up",
             "level": 40
+          },
+          "curated_blizzard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 65
           }
         },
         "balance_note": "canon_ice_shard replaced with canon_roost: Icy Wind + Ice Shard were both projectiles (the AI only ever fired Icy Wind); Roost gives the frost sniper a self-heal slot instead."

@@ -1345,6 +1345,13 @@
     "exposed": {
       "damage_taken_mult": 1.15,
       "duration": 2.5
+    },
+    "seeded": {
+      "dot_pct": 0.015,
+      "drain_to_source": true,
+      "duration": 7.0,
+      "max_stacks": 1,
+      "refresh": "refresh_duration"
     }
   },
   "barrels": {

@@ -213,7 +213,7 @@ func _move_sound_for_event(ev: Dictionary) -> Variant:
 	var move_id := str(ev.get("move_id", ""))
 	if move_id == "":
 		return null
-	move_id = move_id.get_slice("@", 0).trim_prefix("canon_")
+	move_id = move_id.get_slice("@", 0).trim_prefix("canon_").trim_prefix("curated_")
 	var overrides: Dictionary = _dict(move_sounds.get(move_id, {}))
 	if overrides.is_empty():
 		return null
@@ -222,6 +222,7 @@ func _move_sound_for_event(ev: Dictionary) -> Variant:
 		"attack_started", "skill_used", "signature_telegraph": stage = "cast"
 		"damage", "signature_resolved": stage = "impact"
 		"ultimate_pulse": stage = "pulse"
+		"status_applied": stage = "status"
 	if stage != "" and overrides.has(stage):
 		return overrides[stage]
 	return null
