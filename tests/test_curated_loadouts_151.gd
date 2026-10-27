@@ -117,6 +117,21 @@ func _initialize() -> void:
 	if victim.hp >= 3 or seeder.hp - initial_hp != 3 - victim.hp:
 		_fail("leech seed did not transfer actual damage")
 		return
+	# immune_types must be an array of known lower-case type names; a typo would silently grant no immunity.
+	var known_types: Dictionary = {}
+	for fam in cfg.data.get("creatures", {}):
+		var c: Dictionary = cfg.creature(str(fam))
+		known_types[str(c.get("type", ""))] = true
+		known_types[str(c.get("secondary_type", ""))] = true
+	for sid in cfg.data.get("statuses", {}):
+		var imm: Variant = (cfg.data["statuses"][sid] as Dictionary).get("immune_types", [])
+		if not imm is Array:
+			_fail("status %s immune_types is not an array" % sid)
+			return
+		for t in imm:
+			if not known_types.has(str(t)) or str(t) == "":
+				_fail("status %s immune_types has unknown type %s" % [sid, t])
+				return
 	# Canon: Grass types (primary or secondary) cannot be seeded, and the AI does not spend the move on them.
 	for grass_family in ["oddish", "paras"]:
 		var grass_sim = BattleSim.new(cfg, 935, {}, {"mode": "1v1", "seats": [

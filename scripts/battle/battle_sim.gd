@@ -840,12 +840,16 @@ func crit_rate(attacker, target, move_id: String) -> float:
 func status_type_immune(u, status_id: String) -> bool:
 	if u == null:
 		return false
-	var types: Array = config.status_def(status_id).get("immune_types", [])
+	# 配置写错（不是数组）时视为无免疫，不在对战中报错；属性名格式由 test_curated_loadouts_151 校验
+	var raw: Variant = config.status_def(status_id).get("immune_types", [])
+	if not raw is Array:
+		return false
+	var types: Array = raw
 	return types.has(u.type) or (u.secondary_type != "" and types.has(u.secondary_type))
 
 
 # 施加状态，返回是否生效。时长 <= 0 时取状态定义的 duration；控制类时长夹到 combat.control_max_duration。
-# 拒绝：未定义 / 单位已倒地 / 处于同 immune_tag 免疫窗口 / 目标处于保护且来源是敌方 / 已有更高或同等优先级的其他控制 /
+# 拒绝：未定义 / 属性免疫（immune_types）/ 单位已倒地 / 处于同 immune_tag 免疫窗口 / 目标处于保护且来源是敌方 / 已有更高或同等优先级的其他控制 /
 # refresh=ignore 且已持有。refresh_duration：重置时长（层数不变，发 status_applied）；add_stack：层数 +1（到上限后只刷新时长），
 # 层数变化发 status_stacks_changed。睡眠 / 眩晕生效时打断前摇（施放中的绝招不受影响）。
 func apply_status(u, status_id: String, duration: float, source_id: String, move_id: String = "") -> bool:
