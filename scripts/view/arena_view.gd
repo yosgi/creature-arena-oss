@@ -2056,6 +2056,9 @@ func _ult_spawn(recipe: Array, at: Vector2, self_at: Vector2, size: float, life:
 			continue
 		var feet: Vector2 = self_at if piece.size() > 4 and str(piece[4]) == "self" else at
 		var s: float = size * float(piece[2])
+		# 像素素材放大有上限：按范围半径直接放大会把 32 px 原图拉到 6 倍以上，变成大色块；地面压扁的可以宽一些
+		var cell: float = (frames["regions"] as Array)[0].size.x
+		s = minf(s, maxf(128.0, cell * 2.6) * (1.4 if str(piece[1]) == "floor" else 1.0))
 		var tint: Color = piece[3]
 		match str(piece[1]):
 			"floor":

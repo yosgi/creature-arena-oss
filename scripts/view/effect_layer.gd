@@ -1105,7 +1105,8 @@ func _draw_sig_circle(e: Dictionary, p: float) -> void:
 		var fr: Dictionary = e["frames"]
 		var regions: Array[Rect2] = fr["regions"]
 		var idx := _frame_at(fr, t, 16.0)
-		var s := r * 2.5
+		# 像素序列帧最多放大到原尺寸 3 倍：按范围半径放大会把小图拉成大色块
+		var s := minf(r * 2.5, regions[idx].size.x * 3.0)
 		var a2 := 1.0 if p < 0.7 else 1.0 - (p - 0.7) / 0.3
 		draw_texture_rect_region(fr["tex"], Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), regions[idx], Color(1.4, 1.4, 1.4, a2))
 	else:
