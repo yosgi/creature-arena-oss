@@ -28,6 +28,7 @@ var music_value_label: Label
 var music_slider: HSlider
 var mute_check: CheckButton
 var note_label: Label
+var credits_label: Label
 var close_button: Button
 var quit_solo_button: Button
 var log_button: Button
@@ -161,6 +162,12 @@ func _ready() -> void:
 		close())
 	col.add_child(quit_solo_button)
 
+	# 素材致谢：leohpaz 音效为 CC-BY 4.0，必须在游戏内署名（来源见音频目录的 README）
+	credits_label = UiStyle.make_label("", 20, UiStyle.DIM)
+	credits_label.name = "Credits"
+	credits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(credits_label)
+
 	var bottom_row := UiStyle.make_hbox(12)
 	col.add_child(bottom_row)
 	log_button = UiStyle.make_button("", UiStyle.LINK_ACCENT, 30, 100.0)
@@ -198,6 +205,7 @@ func refresh_texts() -> void:
 	music_value_label.text = Loc.t("settings.volume_value", {"percent": int(round(music_slider.value))})
 	mute_check.text = Loc.t("settings.mute")
 	note_label.text = Loc.t("settings.battle_note")
+	credits_label.text = Loc.t("settings.credits")
 	quit_solo_button.text = Loc.t("settings.quit_solo")
 	close_button.text = Loc.t("settings.close")
 	log_button.text = Loc.t("settings.log")

@@ -121,7 +121,7 @@
       "max_concurrent": 2,
       "priority": 3
     },
-    "evolution_charge": {"path": "res://assets/audio/evolution_charge.ogg", "volume_db": -8.0, "pitch": 0.45, "pitch_jitter": 0.0, "min_interval": 0.3, "max_duration": 1.0, "fade_out": 0.08, "max_concurrent": 2, "priority": 2},
+    "evolution_charge": {"path": "res://assets/audio/evolution_charge.ogg", "volume_db": -9.0, "pitch_jitter": 0.0, "min_interval": 0.3, "max_duration": 1.0, "fade_out": 0.08, "max_concurrent": 2, "priority": 2},
     "partner_summon": {"path": "res://assets/audio/partner_summon.ogg", "volume_db": -7.0, "pitch": 1.1, "pitch_jitter": 0.02, "min_interval": 0.3, "max_concurrent": 2, "priority": 2},
     "partner_skill": {
       "path": "res://assets/audio/signature_ready.ogg",
@@ -134,10 +134,9 @@
     },
     "shield": {"path": "res://assets/audio/shield.ogg", "volume_db": -8.0, "pitch": 0.85, "pitch_jitter": 0.03, "min_interval": 0.2, "max_concurrent": 2, "priority": 2},
     "heal": {
-      "path": "res://assets/audio/resource_gain.ogg",
-      "volume_db": -9.0,
-      "pitch": 1.15,
-      "pitch_jitter": 0.05,
+      "path": "res://assets/audio/heal.ogg",
+      "volume_db": -11.0,
+      "pitch_jitter": 0.03,
       "min_interval": 0.35,
       "max_concurrent": 2,
       "priority": 2
@@ -191,18 +190,25 @@
     "protect": {"path": "res://assets/audio/protect.ogg", "volume_db": -7.0, "pitch": 0.85, "pitch_jitter": 0.02, "min_interval": 0.25, "max_concurrent": 1, "priority": 2},
     "status_control": {"path": "res://assets/audio/status_control.ogg", "volume_db": -8.0, "pitch": 0.95, "pitch_jitter": 0.03, "min_interval": 0.3, "max_concurrent": 1, "priority": 2},
     "buff": {
-      "path": "res://assets/audio/resource_gain.ogg",
-      "volume_db": -8.0,
-      "pitch": 1.35,
-      "pitch_jitter": 0.04,
+      "path": "res://assets/audio/status_buff.ogg",
+      "volume_db": -11.0,
+      "pitch_jitter": 0.03,
       "min_interval": 0.3,
       "max_concurrent": 1,
       "priority": 1
     },
-    "status_debuff": {"path": "res://assets/audio/status_debuff.ogg", "volume_db": -11.0, "pitch_jitter": 0.04, "min_interval": 0.35, "max_concurrent": 1, "priority": 1},
+    "status_sleep": {"path": "res://assets/audio/status_sleep.ogg", "volume_db": -12.0, "pitch_jitter": 0.02, "min_interval": 0.4, "max_concurrent": 1, "priority": 2},
+    "status_debuff": {"path": "res://assets/audio/status_debuff.ogg", "volume_db": -12.0, "pitch_jitter": 0.04, "min_interval": 0.35, "max_concurrent": 1, "priority": 1},
     "status_poison": {"path": "res://assets/audio/status_poison.ogg", "volume_db": -11.0, "pitch": 0.75, "pitch_jitter": 0.05, "min_interval": 0.35, "max_concurrent": 1, "priority": 1},
     "status_burn": {"path": "res://assets/audio/status_burn.ogg", "volume_db": -13.0, "pitch_jitter": 0.05, "min_interval": 0.35, "max_duration": 0.26, "fade_out": 0.08, "max_concurrent": 1, "priority": 1},
     "cast_light": {"path": "res://assets/audio/cast_swish.ogg", "volume_db": -17.0, "pitch": 1.15, "pitch_jitter": 0.08, "min_interval": 0.14, "max_duration": 0.28, "fade_out": 0.08, "max_concurrent": 1, "priority": 1},
+    "hit_electric": {"path": "res://assets/audio/types/hit_electric.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
+    "hit_fire": {"path": "res://assets/audio/types/hit_fire.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
+    "hit_ice": {"path": "res://assets/audio/types/hit_ice.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
+    "hit_water": {"path": "res://assets/audio/types/hit_water.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
+    "hit_poison": {"path": "res://assets/audio/types/hit_poison.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
+    "hit_ground": {"path": "res://assets/audio/types/hit_ground.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
+    "hit_flying": {"path": "res://assets/audio/types/hit_flying.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
     "move_water_cast": {"path": "res://assets/audio/moves/bubble.ogg", "volume_db": -10.0, "pitch_jitter": 0.03, "min_interval": 0.18, "max_concurrent": 2, "priority": 1},
     "move_water_hit": {"path": "res://assets/audio/moves/water_splash.ogg", "volume_db": -9.0, "pitch_jitter": 0.03, "min_interval": 0.22, "max_concurrent": 2, "priority": 2},
     "move_earth_cast": {"path": "res://assets/audio/moves/earth.ogg", "volume_db": -9.0, "pitch": 1.12, "pitch_jitter": 0.02, "min_interval": 0.55, "max_duration": 0.9, "fade_out": 0.15, "max_concurrent": 1, "priority": 2},
@@ -229,7 +235,16 @@
     "leech_seed": {"cast": "move_petal", "impact": "move_drain", "status": "move_drain"},
     "petal_dance": {"cast": "move_petal", "impact": "move_petal"}
   },
-  "type_sounds": {},
+  "type_sounds": {
+    "electric": {"impact": "hit_electric"},
+    "fire": {"impact": "hit_fire"},
+    "ice": {"impact": "hit_ice"},
+    "water": {"impact": "hit_water"},
+    "poison": {"impact": "hit_poison"},
+    "ground": {"impact": "hit_ground"},
+    "rock": {"impact": "hit_ground"},
+    "flying": {"impact": "hit_flying"}
+  },
   "events": {
     "attack_started": {"side_from": "unit_id", "sfx": "cast_light"},
     "card_drawn": {
@@ -338,13 +353,12 @@
     "status_applied": {
       "side_from": "unit_id",
       "cases": [
+        {"in": {"status": ["sleep", "asleep"]}, "sfx": "status_sleep"},
         {
           "in": {
             "status": [
               "paralysis",
               "paralyzed",
-              "sleep",
-              "asleep",
               "stun",
               "stunned",
               "flinch",

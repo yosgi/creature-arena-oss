@@ -85,6 +85,7 @@ func _run() -> void:
 	_test_v5_mapping()
 	_test_sound_design_mapping()
 	_test_type_sounds()
+	_test_attribution()
 	await _test_v5_throttle()
 	await _test_cast_throttle()
 	await _test_view_cues()
@@ -242,8 +243,9 @@ func _test_v5_mapping() -> void:
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 30, "effectiveness": 1.0, "critical": false}, "player") == "hit_heavy", "non-crit big hit still heavy")
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 0, "protected": true}, "player") == "protect_block", "protected hit -> protect_block")
 	_check(p.resolve_event({"type": "protect_blocked", "unit_id": "opponent_0", "source_id": "player_0"}, "player") == "protect_block", "protect_blocked event -> protect_block")
-	for sid in ["paralysis", "sleep", "stun"]:
+	for sid in ["paralysis", "stun"]:
 		_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": sid}, "player") == "status_control", "control %s -> status_control" % sid)
+	_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": "sleep"}, "player") == "status_sleep", "sleep -> its own lullaby cue")
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": "freeze_x", "control": "stun"}, "player") == "status_control", "unknown id with control field -> status_control")
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "protect"}, "player") == "protect", "protect -> protect")
 	for sid in ["speed_up", "attack_up", "crit_up"]:
@@ -282,8 +284,10 @@ func _test_sound_design_mapping() -> void:
 		var ev := {"type": "status_applied", "unit_id": "opponent_0", "status": sid}
 		ev.merge(extra, true)
 		return p.resolve_event(ev, "player")
-	for sid in ["paralysis", "sleep", "stun", "freeze"]:
+	for sid in ["paralysis", "stun", "freeze"]:
 		_check(st.call(sid) == "status_control", "control %s -> status_control" % sid)
+	for sid in ["sleep", "asleep"]:
+		_check(st.call(sid) == "status_sleep", "%s -> status_sleep" % sid)
 	_check(st.call("burn") == "status_burn", "burn -> crackle")
 	for sid in ["poisoned", "toxic", "poison", "seeded"]:
 		_check(st.call(sid) == "status_poison", "%s -> poison bubble" % sid)
@@ -314,16 +318,43 @@ func _test_sound_design_mapping() -> void:
 
 
 # type_sounds：move_sounds → type_sounds → 通用映射；暴击 / 守住不被属性覆盖；属性优先取事件字段，否则问 provider
+# leohpaz 的音效为 CC-BY 4.0：只要配置还引用这些文件，游戏内致谢（设置面板）两种语言都必须署名
+func _test_attribution() -> void:
+	var cfg: Dictionary = SfxPlayer.read_config_file()
+	var cc_by := ["types/hit_poison.ogg", "types/hit_ground.ogg", "types/hit_flying.ogg", "evolution_charge.ogg",
+		"status_buff.ogg", "status_debuff.ogg", "status_sleep.ogg", "heal.ogg"]
+	var used := false
+	for sid in cfg.get("sounds", {}):
+		for f in cc_by:
+			used = used or str(cfg["sounds"][sid].get("path", "")).ends_with("/" + f)
+	var app: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/i18n/app.json"))
+	for locale in ["en", "zh_CN"]:
+		var credits := str((app.get(locale, {}) as Dictionary).get("settings.credits", ""))
+		_check(not used or credits.contains("leohpaz"), "%s credits name leohpaz while CC-BY sounds ship" % locale)
+
+
 func _test_type_sounds() -> void:
 	var shipped = SfxPlayer.new()
-	_check(shipped.type_sounds.is_empty(), "shipped type_sounds empty until typed hit assets arrive")
+	# 发布配置：有素材的属性各自一个命中音，岩石与地面共用；没有素材的属性不在表里
+	for t in ["electric", "fire", "ice", "water", "poison", "ground", "rock", "flying"]:
+		var sid := str((shipped.type_sounds.get(t, {}) as Dictionary).get("impact", ""))
+		_check(sid != "" and shipped.sounds.has(sid), "shipped type_sounds %s impact -> %s" % [t, sid])
+	for t in ["normal", "grass", "psychic", "ghost"]:
+		_check(not shipped.type_sounds.has(t), "%s keeps the generic hit" % t)
+	_check(shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "move_type": "electric", "amount": 5}, "player") == "hit_electric", "electric hit uses its own sound")
+	_check(shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "move_type": "electric", "amount": 5, "critical": true}, "player") == "critical", "crit keeps its own sound")
+	shipped.free()
+	var empty_cfg: Dictionary = SfxPlayer.read_config_file().duplicate(true)
+	empty_cfg["type_sounds"] = {}
+	var empty = SfxPlayer.new()
+	empty.load_config(empty_cfg)
 	var asked := [0]
-	shipped.move_type_provider = func(_mid: String) -> String:
+	empty.move_type_provider = func(_mid: String) -> String:
 		asked[0] += 1
 		return "electric"
-	shipped.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "amount": 5}, "player")
+	empty.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "thunderbolt", "amount": 5}, "player")
 	_check(asked[0] == 0, "empty type_sounds never asks for the move type")
-	shipped.free()
+	empty.free()
 	var cfg: Dictionary = SfxPlayer.read_config_file().duplicate(true)
 	cfg["type_sounds"] = {"electric": {"impact": "hit_heavy", "cast": "signature_ready"}, "water": {"impact": "hit_heavy"}}
 	var p = SfxPlayer.new(cfg)

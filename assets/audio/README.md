@@ -10,7 +10,7 @@
 | `card_reject.ogg` | interface `error_002.ogg` | 出牌拒绝 |
 | `resource_gain.ogg` | interface `confirmation_002.ogg` | 得球或奖励进度 |
 | `signature_ready.ogg` | interface `bong_001.ogg` | 绝招蓄满 |
-| `evolution.ogg` | interface `maximize_006.ogg` | 进化完成 |
+| `evolution.ogg` | ~~interface `maximize_006.ogg`~~，第三批已替换，见下 | 进化揭晓 |
 | `hit_light.ogg` | impact `impactGeneric_light_001.ogg` | 轻攻击命中 |
 | `hit_heavy.ogg` | impact `impactPunch_heavy_000.ogg` | 重攻击或绝招命中 |
 | `barrel_land.ogg` | impact `impactPlank_medium_000.ogg` | 木桶落地 |
@@ -34,19 +34,44 @@
 | 文件 | 来源包 | 包内文件 | 处理 | 用途（sfx id） |
 | --- | --- | --- | --- | --- |
 | `status_control.ogg` | interface | `Audio/question_004.ogg` | 原样 | `status_control`：麻痹 / 睡眠 / 眩晕 / 冰冻落地（替换 error 提示音） |
-| `status_debuff.ogg` | interface | `Audio/minimize_009.ogg` | 原样 | `status_debuff`：攻击 / 防御 / 速度下降、减速的下行音 |
+| ~~`status_debuff.ogg`~~ | interface | `Audio/minimize_009.ogg` | 原样 | 第三批已替换为下表同名文件 |
 | `status_poison.ogg` | interface | `Audio/drop_003.ogg` | 单声道 + 归一 | `status_poison`：中毒 / 剧毒 / 寄生种子的气泡声 |
 | `status_burn.ogg` | interface | `Audio/scratch_005.ogg` | 原样 | `status_burn`：灼伤的噼啪声 |
 | `faint.ogg` | interface | `Audio/minimize_006.ogg` | 原样 | `faint`：倒下的下坠音（evolution.ogg 的反向） |
 | `critical.ogg` | impact | `Audio/impactPlate_heavy_000.ogg` | 单声道 + 归一 | `critical`：更亮更脆的暴击命中 |
 | `shield.ogg` | interface | `Audio/glass_001.ogg` | 原样 | `shield`：护盾展开 |
 | `protect.ogg` | interface | `Audio/maximize_007.ogg` | 原样 | `protect`：守住屏障升起 |
-| `evolution_charge.ogg` | interface | `Audio/maximize_004.ogg` | 原样（配置里 pitch 0.45 拉长到约 0.93 秒） | `evolution_charge`：进化剪影变形段的上升蓄力 |
-| `partner_summon.ogg` | interface | `Audio/maximize_009.ogg` | 原样 | `partner_summon`：伙伴登场 |
-| `ball_open.ogg` | interface | `Audio/pluck_002.ogg` | 单声道 + 归一 | `ball_open`：精灵球落地开球 |
-| `ball_recall.ogg` | interface | `Audio/minimize_004.ogg` | 原样 | `ball_recall`：换下时被吸回精灵球 |
+| ~~`evolution_charge.ogg`~~ | interface | `Audio/maximize_004.ogg` | 原样（配置里 pitch 0.45 拉长到约 0.93 秒） | 第三批已替换为下表同名文件 |
+| ~~`partner_summon.ogg`~~ | interface | `Audio/maximize_009.ogg` | 原样 | 第三批已替换为下表同名文件 |
+| ~~`ball_open.ogg`~~ | interface | `Audio/pluck_002.ogg` | 单声道 + 归一 | 第三批已替换为下表同名文件 |
+| ~~`ball_recall.ogg`~~ | interface | `Audio/minimize_004.ogg` | 原样 | 第三批已替换为下表同名文件 |
 | `cast_swish.ogg` | rpg | `cloth4.ogg` | 单声道 + 归一 | `cast_light`：没有专属音效的普通招式起手轻挥 |
 | `battle_draw.ogg` | impact | `Audio/impactBell_heavy_000.ogg` | 单声道 + 归一 | `battle_draw`：平局结束钟声（胜负由结果音乐负责） |
 
-`evolution.ogg` 现只用于进化揭晓（`evolution`）；`battle_win` / `battle_end` / `swap` 三个 sfx id 已删除。
+`evolution.ogg` 现只用于进化揭晓（`evolution`），文件已在第三批替换；`battle_win` / `battle_end` / `swap` 三个 sfx id 已删除。
 
+
+## 第三批：外部音效包（属性命中、精灵球、进化、状态）
+
+下载到独立目录检查授权与内容后，只取需要的片段：去掉开头空白、截取主体（0.3–1.0 秒）并淡出、混成单声道、峰值归一到约 -1.5 dB，再用 `oggenc -q 2 --resample 32000` 编为 OGG Vorbis。仓库只含处理后的片段，不含原始包。
+
+| 文件 | 来源 | 包内文件 | 用途（sfx id） |
+| --- | --- | --- | --- |
+| `types/hit_electric.ogg` | lentikula《Basic Spell Impacts》，CC0 | `Lightning Spell Impact 3.wav` | `hit_electric`：电系命中 |
+| `types/hit_fire.ogg` | 同上 | `Fire Spell Impact 3.wav` | `hit_fire`：火系命中 |
+| `types/hit_ice.ogg` | 同上 | `Ice Spell Impact 5.wav` | `hit_ice`：冰系命中 |
+| `types/hit_water.ogg` | 同上 | `Water Spell Impact 4.wav` | `hit_water`：水系命中 |
+| `types/hit_poison.ogg` | leohpaz《8 magic attacks》，CC-BY 4.0 | `46_Poison_01.wav` | `hit_poison`：毒系命中 |
+| `types/hit_ground.ogg` | 同上 | `30_Earth_02.wav` | `hit_ground`：地面 / 岩石系命中 |
+| `types/hit_flying.ogg` | 同上 | `25_Wind_01.wav` | `hit_flying`：飞行系命中 |
+| `evolution_charge.ogg` | 同上 | `45_Charge_05.wav`（截 1.0 秒） | `evolution_charge`：进化剪影段蓄力 |
+| `evolution.ogg` | Juhani Junkala《512 Sound Effects (8-bit style)》，CC0 | `General Sounds/Positive Sounds/sfx_sounds_powerup2.wav` | `evolution`：进化揭晓 |
+| `ball_open.ogg` | 同上 | `General Sounds/Pause Sounds/sfx_sounds_pause4_in.wav` | `ball_open`：精灵球开球（上行短音） |
+| `ball_recall.ogg` | 同上 | `General Sounds/Pause Sounds/sfx_sounds_pause4_out.wav` | `ball_recall`：吸回精灵球（下行短音） |
+| `partner_summon.ogg` | 同上 | `Movement/Portals and Transitions/sfx_movement_portal1.wav` | `partner_summon`：伙伴登场 |
+| `status_buff.ogg` | leohpaz《8 heals and buffs》，CC-BY 4.0 | `16_Atk_buff_04.wav` | `buff`：能力提升 |
+| `status_debuff.ogg` | 同上 | `21_Debuff_01.wav` | `status_debuff`：能力下降、减速 |
+| `status_sleep.ogg` | 同上 | `44_Sleep_01.wav` | `status_sleep`：入睡 |
+| `heal.ogg` | 同上 | `02_Heal_02.wav` | `heal`：直接回复 |
+
+来源页面：[Junkala](https://opengameart.org/content/512-sound-effects-8-bit-style)（包内 `INFO.txt` 声明 CC0）、[lentikula](https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx)（CC0）、[leohpaz 8 magic attacks](https://opengameart.org/content/8-magic-attacks) 与 [8 heals and buffs](https://opengameart.org/content/8-heals-and-buffs-sfx)（CC-BY 4.0）。**leohpaz 的两套需要署名**：游戏内「设置 → 致谢」写明 "Sound effects by leohpaz (CC-BY 4.0)"；删除或替换这些文件时同步更新致谢。挑选时未试听，只按名称、时长和音高走向判断，需在游戏中试听后再调整。
