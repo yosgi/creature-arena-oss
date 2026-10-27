@@ -1884,8 +1884,9 @@ func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 		var ba := sin(minf(1.0, p * 1.15) * PI) * 0.5 + 0.5 * (1.0 - p)
 		ci.draw_line(to, c, Color(RECALL_RED, 0.35 * ba), 2.0 + 8.0 * (1.0 - p))
 		ci.draw_line(to, c, Color(1, 0.86, 0.82, 0.85 * ba), 2.0)
-	# 调制 > 1 时 R 通道被夹到 1、G/B 压低：得到带明暗的红色剪影
-	var tint := Color(4, 4, 4).lerp(Color(3.5, 0.28, 0.25), minf(1.0, p * 5.0))
+	# 单位层材质的实色剪影标记（r >= 8）：白色剪影迅速转为纯红，饱和色精灵也不会残留原色
+	var red := minf(1.0, p * 5.0)
+	var tint := Color(UnitView.EVO_SIL, lerpf(1.0, 0.28, red), lerpf(1.0, 0.25, red))
 	ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5, sz), false, Color(tint, 1.0 - maxf(0.0, p - 0.8) * 5.0))
 	EffectLayer.draw_ball(ci, to, 8.0, 0.0, ball_a)
 	if p > 0.75:
