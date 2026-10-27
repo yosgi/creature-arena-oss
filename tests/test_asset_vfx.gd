@@ -39,10 +39,10 @@ func _initialize() -> void:
 	# Role and type decide the layer, not substrings of the move name.
 	var cfg = BattleConfig.load_default()
 	var expected := [
-		["canon_tackle", "cast", ""], ["canon_tackle", "impact", ""],
-		["canon_close_combat", "impact", ""], ["canon_take_down", "beam", ""],
+		["canon_tackle", "cast", ""], ["canon_tackle", "impact", "hit_spark"],
+		["canon_close_combat", "impact", "hit_heavy"], ["canon_take_down", "beam", ""],
 		["canon_leer", "beam", ""], ["canon_sing", "impact", "vortex_dark"],
-		["canon_feather_dance", "impact", "circle_dark"], ["canon_extreme_speed", "impact", ""],
+		["canon_feather_dance", "impact", "circle_dark"], ["canon_extreme_speed", "impact", "hit_heavy"],
 		["canon_petal_blizzard", "impact", "burst_toxic"], ["canon_thunderbolt", "cast", "circle_holy"],
 		["canon_thunderbolt", "impact", "shards_holy"], ["canon_thunderbolt", "beam", ""],
 		["canon_sludge_bomb", "travel", "orb_arcane"], ["canon_energy_ball", "travel", "orb_toxic"],
