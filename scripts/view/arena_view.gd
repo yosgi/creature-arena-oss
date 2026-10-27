@@ -53,6 +53,7 @@ const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const IdentityFx := preload("res://scripts/view/identity_fx.gd")
+const UnitSilhouette := preload("res://scripts/view/unit_silhouette.gdshader")
 
 const MARGIN_COLOR := Color("0d151c")
 const ALLY_COLOR := TeamView.SELF          # 观察者本人
@@ -173,6 +174,7 @@ var _views: Dictionary = {}         # unit_id -> UnitView
 var _order: Array = []              # 复用的绘制顺序数组
 var _ghosts: Array[Dictionary] = []
 var _texts: Array[Dictionary] = []
+var _evo_pending: Dictionary = {}   # unit_id -> evolved 事件：剪影变形结束时再放揭晓特效与飘字
 var _last_periodic_feedback: Dictionary = {} # unit_id:type -> last display time
 var _cone := PackedVector2Array()
 var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
@@ -246,6 +248,10 @@ func _ensure_nodes() -> void:
 	_units_layer = Node2D.new()
 	_units_layer.name = "Units"
 	_units_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# 实色剪影（进化变形）：调制色 r >= 8 时只取贴图 alpha，其余绘制不变
+	var sil := ShaderMaterial.new()
+	sil.shader = UnitSilhouette
+	_units_layer.material = sil
 	_units_layer.draw.connect(_draw_units)
 	_world.add_child(_units_layer)
 	_fx = EffectLayer.new()
@@ -309,6 +315,7 @@ func setup(p_sim, p_sprites) -> void:
 	_views.clear()
 	_ghosts.clear()
 	_texts.clear()
+	_evo_pending.clear()
 	_last_periodic_feedback.clear()
 	_tele.clear()
 	_proj_track.clear()
@@ -1256,6 +1263,8 @@ func _process(delta: float) -> void:
 		_prewarm_effects()
 	_time += delta
 	_sync_units(delta)
+	if not _evo_pending.is_empty():
+		_tick_evolutions()
 	_ground.track(_views, _sim_terrain(), delta, is_low_effects())
 	if OS.has_feature("web") and _time >= _sprite_trim_at + 5.0 and sprites != null:
 		_sprite_trim_at = _time
@@ -1263,6 +1272,8 @@ func _process(delta: float) -> void:
 		for v in _views.values():
 			if v.visible and v.sprites != null and not active_sprite_sets.has(v.sprites):
 				active_sprite_sets.append(v.sprites)
+			if v.visible and v.evo_old_sprites != null and not active_sprite_sets.has(v.evo_old_sprites):
+				active_sprite_sets.append(v.evo_old_sprites)   # 进化变形中仍要画旧形态
 		sprites.trim_inactive_animations(active_sprite_sets)
 	_sync_telegraphs(delta)
 	_sync_barrels(delta)
@@ -1971,17 +1982,56 @@ func _on_partner_skill(ev: Dictionary) -> void:
 
 # ---------------------------------------------------------------- v3 事件：进化 / 状态 / 技能
 
+# 进化分两段：先是单位自身的白色剪影新旧交替（UnitView，约 1 秒，越切越快），
+# 结束瞬间再放光柱 / 爆光 / 圆环 / 火花、飘字与闪屏。低特效模式跳过交替，立即揭晓。
 func _on_evolved(ev: Dictionary) -> void:
 	var uid: String = str(ev.get("unit_id", ""))
 	var v = _ensure_view(uid)
 	if v == null:
 		return
-	v.on_evolved()
+	var low := is_low_effects()
+	v.on_evolved(not low)
+	if low:
+		_evo_burst(v, ev)
+		return
+	_evo_pending[uid] = ev
+	# 起手：金光向身体收拢，提示即将进化
+	var body_k := _body_vfx_scale(v)
+	_fx.spawn_prim("converge", _body(v), _body(v), GOLD, {"r": 46.0, "n": 10, "life": 0.55}, body_k)
+	_fx.spawn_ring(v.position, 58.0 * body_k, 12.0 * body_k, GOLD, 3.0, 0.45, 0.45)
+
+
+# 剪影变形结束（evo_morph 归零）的单位放揭晓特效；中途倒下 / 下场则放弃
+func _tick_evolutions() -> void:
+	for uid in _evo_pending.keys():
+		var v = _views.get(uid)
+		if v == null:
+			_evo_pending.erase(uid)
+		elif v.evo_morph <= 0.0:
+			var ev: Dictionary = _evo_pending[uid]
+			_evo_pending.erase(uid)
+			if v.visible and v.faint_time < 0.0:
+				_evo_burst(v, ev)
+
+
+func _evo_burst(v, ev: Dictionary) -> void:
 	var c: Vector2 = v.position
+	var body := _body(v)
+	var body_k := _body_vfx_scale(v)
+	var low := is_low_effects()
 	_pfx.spawn_pillars(c, GOLD, 1.1)
-	_fx.spawn_ring(c + Vector2(0, -BODY_HEIGHT), 6.0, 72.0, GOLD, 6.0, 0.6)
-	_fx.spawn_ring(c, 10.0, 64.0, Color.WHITE, 4.0, 0.5, 0.45)
-	_fx.spawn_sparks(c + Vector2(0, -BODY_HEIGHT), GOLD, 14, 56.0, 0.6)
+	if not low:
+		# 两侧圣光柱夹住单位（不压在身上，新形态保持可见）；爆光只取前几帧亮的部分，不留烟
+		var side := (float(v.radius) + 16.0) * body_k
+		var size := 72.0 * body_k
+		var holy := AssetVfx.frames("pillar_holy")
+		for sx in [-1.0, 1.0]:
+			_pfx.spawn_asset(c + Vector2(sx * side, -size * 0.5 + 4.0), size, holy, 0.45)
+	_pfx.spawn_asset(body, 80.0 * body_k, AssetVfx.frames("burst_holy"), 0.26)
+	_fx.spawn_ring(body, 6.0, 72.0 * body_k, GOLD, 6.0, 0.6)
+	_fx.spawn_ring(c, 10.0, 64.0 * body_k, Color.WHITE, 4.0, 0.5, 0.45)
+	_fx.spawn_sparks(body, GOLD, 14, 56.0 * body_k, 0.6)
+	var uid: String = str(v.unit_id)
 	var u = _unit(uid)
 	var stage: int = int(ev.get("stage", 2))
 	var name_ref := BattleText.creature_ref(str(u.creature_id) if u != null else "", stage, _cfg)

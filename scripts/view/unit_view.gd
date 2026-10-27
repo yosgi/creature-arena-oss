@@ -33,8 +33,12 @@ const REMOTE_RATE := 14.0        # 远程插值指数逼近速率（1/秒）：�
 const REMOTE_SNAP_DIST := 96.0   # 超过该距离直接跳到目标（换人出生点等瞬移）
 const REMOTE_TURN_MARGIN := 0.14  # 八方向边界额外约 8°，抑制快照在边界两侧来回切换
 const REMOTE_TURN_HOLD := 0.09    # 非攻击转身后短暂保持；大幅转向仍立即响应
-const EVO_FLASH_TIME := 0.6
-const EVO_AURA_TIME := 2.2
+const EVO_FLASH_TIME := 0.45     # 进化揭晓：金白 → 新形态原色
+const EVO_AURA_TIME := 1.8
+const EVO_MORPH_TIME := 1.0      # 进化变形：新旧形态白色剪影交替的总时长
+const EVO_SWAPS := 9.0           # 变形期间的形态切换次数（越往后越快）
+const EVO_OLD_KEEP := 0.5        # 阶段先于进化事件切换时，旧形态保留多久等待事件
+const EVO_SIL := 12.0            # 调制色 r 取此值 = 实色剪影标记（arena_view 单位层材质，见 unit_silhouette.gdshader）
 const STAGE_SCALE_STEP := 0.06   # 快照没有 visual_scale 时：每进化一阶体型放大（缺进化形态图时也能看出变化）
 const SCALE_TRANSITION := 0.45   # 体型切换过渡时长（秒）
 const SCALE_BUMP := 0.12         # 过渡中的短暂额外放大
@@ -118,6 +122,10 @@ var sig_ready_t := 0.0           # 专属牌生成以来的秒数（快照之间
 var _sig_ready_sim := -1.0
 var evo_flash := 0.0
 var evo_aura := 0.0
+var evo_morph := 0.0             # >0：进化变形中（剩余秒数），结束时转入揭晓闪光
+var evo_old_sprites = null       # 变形期间的旧形态 SpriteSet（阶段切换前留下）
+var _evo_old_scale := 1.0
+var _evo_old_age := 0.0
 var stage_sprites: Dictionary = {}   # stage -> SpriteSet（配置给出阶段 sprite_dir 时）
 var stage_sprite_dirs: Dictionary = {} # stage -> sprite_dir；到达该阶段才解码
 var sprite_library = null
@@ -254,6 +262,7 @@ func update(delta: float, u) -> void:
 	_read_v5(u, delta, false)
 	evo_flash = maxf(0.0, evo_flash - delta)
 	evo_aura = maxf(0.0, evo_aura - delta)
+	_tick_evo_morph(delta)
 	counter_flash = maxf(0.0, counter_flash - delta)
 	squash_t = maxf(0.0, squash_t - delta)
 	var s: String = str(u.state)
@@ -307,6 +316,11 @@ func _read_v3(u, delta: float) -> void:
 	max_stage = maxi(stage, int(_g(u, "max_evolution_stage", 1)))
 	if stage != evolution_stage:
 		evolution_stage = stage
+		if evo_morph <= 0.0:
+			# 进化事件可能晚于快照到达：先留下旧形态，on_evolved 时取用
+			evo_old_sprites = sprites
+			_evo_old_scale = visual_scale
+			_evo_old_age = 0.0
 		var alt = stage_sprites.get(stage)
 		if alt == null and sprite_library != null and stage_sprite_dirs.has(stage):
 			var loaded = sprite_library.get_sprite_set(str(stage_sprite_dirs[stage]), placeholder_color)
@@ -442,9 +456,49 @@ func status_stacks(sid: String) -> int:
 	return int((e as Dictionary).get("stacks", 1)) if e is Dictionary else 0
 
 
-func on_evolved() -> void:
-	evo_flash = EVO_FLASH_TIME
-	evo_aura = EVO_AURA_TIME
+# morph = false（低特效）：跳过剪影交替，直接揭晓闪光
+func on_evolved(morph: bool = true) -> void:
+	if not morph:
+		evo_morph = 0.0
+		evo_old_sprites = null
+		evo_flash = EVO_FLASH_TIME
+		evo_aura = EVO_AURA_TIME
+		return
+	if evo_old_sprites == null or _evo_old_age > EVO_OLD_KEEP:
+		evo_old_sprites = sprites
+		_evo_old_scale = scale_shown
+	evo_morph = EVO_MORPH_TIME
+	evo_flash = 0.0
+
+
+# 变形倒计时；结束时转入揭晓闪光与光环（全屏特效由 arena_view 在同一时刻补上）
+func _tick_evo_morph(delta: float) -> void:
+	if evo_morph <= 0.0:
+		_evo_old_age += delta
+		if evo_old_sprites != null and _evo_old_age > EVO_OLD_KEEP:
+			evo_old_sprites = null
+		return
+	if faint_time >= 0.0:
+		# 变形中倒下：直接收尾，不再揭晓
+		evo_morph = 0.0
+		evo_old_sprites = null
+		return
+	evo_morph = maxf(0.0, evo_morph - delta)
+	if evo_morph <= 0.0:
+		evo_old_sprites = null
+		evo_flash = EVO_FLASH_TIME
+		evo_aura = EVO_AURA_TIME
+
+
+# 变形进度 0..1（未在变形时为 -1）
+func evo_morph_progress() -> float:
+	return 1.0 - evo_morph / EVO_MORPH_TIME if evo_morph > 0.0 else -1.0
+
+
+# 当前剪影显示新形态还是旧形态：切换点按 p² 分布，越往后切得越快
+func evo_shows_new() -> bool:
+	var p := evo_morph_progress()
+	return p < 0.0 or int(EVO_SWAPS * p * p) % 2 == 1
 
 
 func _on_state_changed(old: String, s: String) -> void:
@@ -531,8 +585,9 @@ func current_texture() -> Texture2D:
 	return a.get_frame(dir, anim_time, looping)
 
 
-func sprite_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
-	var foot: Vector2 = sprites.foot_offset if sprites != null else Vector2(0, 4)
+func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) -> Rect2:
+	var src = sprite_set if sprite_set != null else sprites
+	var foot: Vector2 = src.foot_offset if src != null else Vector2(0, 4)
 	var size := tex.get_size() * SPRITE_SCALE * extra_scale
 	var center := position - foot * SPRITE_SCALE * extra_scale - Vector2(0, hop_height)
 	return Rect2(center - size * 0.5, size)
@@ -614,16 +669,11 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 	var a := current_alpha()
 	if tex == null or a <= 0.01:
 		return
-	var r := sprite_rect(tex, current_scale())
+	if evo_morph > 0.0:
+		_draw_evo_morph(ci, now, a)
+		return
+	var r := _squashed(sprite_rect(tex, current_scale()))
 	r.position += shake_offset(now)
-	if squash_t > 0.0:
-		# 被击退：沿推开方向横向拉伸、纵向压扁（脚底不动），随后回弹
-		var k := squash_t / SQUASH_TIME
-		var sx := 1.0 + 0.22 * k * absf(_squash_dir.x) + 0.08 * k
-		var sy := 1.0 - 0.18 * k
-		var foot := Vector2(r.get_center().x, r.end.y)
-		r = Rect2(foot.x - r.size.x * sx * 0.5, foot.y - r.size.y * sy, r.size.x * sx, r.size.y * sy)
-		r.position += _squash_dir * 3.0 * k
 	var mod := Color(1, 1, 1, a)
 	match control:
 		"paralysis":
@@ -633,12 +683,69 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 			mod = Color(0.62, 0.66, 0.9, a)
 		"stun":
 			mod = Color(0.66, 0.9, 1.3, a) if statuses.has("freeze") else Color(1.1, 0.95, 0.75, a)
-	if evo_flash > EVO_FLASH_TIME * 0.35:
-		mod = Color(4.0, 3.6, 2.2, a)
-	elif flash_timer > 0.0 or enter_timer > ENTER_TIME * 0.5:
+	if flash_timer > 0.0 or enter_timer > ENTER_TIME * 0.5:
 		# 超过 1 的调制在兼容渲染器中会被夹到接近纯白，用作闪白
 		mod = Color(4.0, 4.0, 4.0, a)
+	elif evo_flash > 0.0:
+		# 进化揭晓：金白剪影迅速褪回新形态原色
+		var k := evo_flash / EVO_FLASH_TIME
+		mod = mod.lerp(Color(4.0, 3.6, 2.2, a), k * k)
 	ci.draw_texture_rect(tex, r, false, mod)
+
+
+# 被击退：沿推开方向横向拉伸、纵向压扁（脚底不动），随后回弹
+func _squashed(r: Rect2) -> Rect2:
+	if squash_t <= 0.0:
+		return r
+	var k := squash_t / SQUASH_TIME
+	var sx := 1.0 + 0.22 * k * absf(_squash_dir.x) + 0.08 * k
+	var sy := 1.0 - 0.18 * k
+	var foot := Vector2(r.get_center().x, r.end.y)
+	r = Rect2(foot.x - r.size.x * sx * 0.5, foot.y - r.size.y * sy, r.size.x * sx, r.size.y * sy)
+	r.position += _squash_dir * 3.0 * k
+	return r
+
+
+# 某一套精灵的当前帧（旧形态缺该动作时退回 idle）
+func _frame_of(sprite_set) -> Texture2D:
+	if sprite_set == null:
+		return null
+	var an = sprite_set.get_anim(anim_name)
+	if an == null:
+		an = sprite_set.get_anim("idle")
+	return an.get_frame(dir, anim_time, an.loop) if an != null else null
+
+
+# 进化变形：新旧形态的白色剪影越切越快，背后金色柔光与描边；体型由旧向新过渡。
+# 只换贴图与调制，位置、受击抖动 / 击退照常，HP 条不受影响。
+func _draw_evo_morph(ci: CanvasItem, now: float, a: float) -> void:
+	var p := evo_morph_progress()
+	var show_new := evo_shows_new() or evo_old_sprites == null
+	var src = sprites if show_new else evo_old_sprites
+	var tex := _frame_of(src)
+	if tex == null:
+		src = sprites
+		show_new = true
+		tex = current_texture()
+		if tex == null:
+			return
+	# 两种形态的体型逐步靠拢：旧形态从原体型略涨，新形态从略小涨到目标
+	var k := lerpf(0.6, 1.0, p) if show_new else lerpf(0.0, 0.4, p)
+	var sc := lerpf(_evo_old_scale, visual_scale, k) * (1.0 + 0.06 * sin(p * PI))
+	var r := _squashed(sprite_rect(tex, sc, src))
+	r.position += shake_offset(now)
+	var c := r.get_center()
+	var rad := maxf(r.size.x, r.size.y) * 0.42
+	var glow := (0.55 + 0.45 * p) * a
+	ci.draw_circle(c, rad * 1.25, Color(GOLD, 0.12 * glow))
+	ci.draw_circle(c, rad * 0.95, Color(GOLD, 0.18 * glow))
+	ci.draw_circle(c, rad * 0.6, Color(GOLD.lightened(0.4), 0.22 * glow))
+	ci.draw_texture_rect(tex, r.grow(4.0), false, Color(EVO_SIL, 0.8, 0.32, 0.8 * a))
+	# 开头 0.12 秒由原色渐白；受击时剪影偏红，保留命中反馈
+	var w := clampf(p / 0.12, 0.0, 1.0)
+	if w < 1.0:
+		ci.draw_texture_rect(tex, r, false, Color(1, 1, 1, a))
+	ci.draw_texture_rect(tex, r, false, Color(EVO_SIL, 0.55, 0.55, a) if flash_timer > 0.0 else Color(EVO_SIL, 1.0, 1.0, a * w))
 
 
 func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2")) -> void:
