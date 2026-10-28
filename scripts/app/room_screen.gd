@@ -680,7 +680,7 @@ func _refresh_lobby() -> void:
 			var candidate: Dictionary = candidates[i]
 			var cid := str(candidate.get("template_id", ""))
 			var npc_key := str(candidate.get("npc_name_key", ""))
-			var npc := Loc.t(npc_key) if Loc.has_key(npc_key) else Loc.t("room.coop.encounter_random")
+			var npc := Loc.t(npc_key) if Loc.has_key(npc_key) else Loc.t("room.coop.next.unknown")
 			var terrain := str(candidate.get("terrain", ""))
 			var terrain_key := "terrain." + (terrain if terrain != "" else "neutral")
 			button.text = Loc.t("room.coop.next.choice", {"number": i + 1, "name": npc, "terrain": Loc.t(terrain_key) if Loc.has_key(terrain_key) else ""})
@@ -769,7 +769,14 @@ func _refresh_coop_panel() -> void:
 		var npc: String = RemoteSession.CoopClaims.encounter_npc(enc)
 		coop_enc_label.text = Loc.t("room.coop.encounter_terrain", {"npc": npc, "terrain": terr}) if terr != "" else Loc.t("room.coop.encounter", {"npc": npc})
 	else:
-		coop_enc_label.text = Loc.t("room.coop.encounter_random")
+		# 还没有对手：等人时"队友加入后抽取"；结束后有候选时"在下方选择"；其余（抽取失败后两人都在等）"点准备后抽取"
+		var rs: String = session.get_room_state()
+		var enc_key := "room.coop.encounter_on_ready"
+		if session.is_waiting_state(rs):
+			enc_key = "room.coop.encounter_random"
+		elif rs == "finished" and not session.get_next_opponents().is_empty():
+			enc_key = "room.coop.encounter_next"
+		coop_enc_label.text = Loc.t(enc_key)
 	var can_change: bool = session.can_change_difficulty()
 	lobby_diff_row.visible = can_change
 	var pending: String = str(session.difficulty_pending)

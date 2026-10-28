@@ -735,7 +735,7 @@ func _test_lobby_host_view() -> void:
 	await process_frame
 	_check(screen.title_label.text == Loc.t("room.title.coop_pve", {"title": Loc.t("room.coop.difficulty.normal")}), "lobby title has the difficulty (%s)" % screen.title_label.text)
 	_check(screen.coop_panel.visible and screen.coop_diff_label.text == Loc.t("room.coop.difficulty_line", {"difficulty": Loc.t("room.coop.difficulty.normal"), "quality": 1}), "difficulty line (%s)" % screen.coop_diff_label.text)
-	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_random"), "opponent random before start")
+	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_on_ready"), "both here, no opponent yet -> drawn on Ready (%s)" % screen.coop_enc_label.text)
 	_check(screen.seat_rows.keys() == ["s0", "s1", "b1", "b2"], "two humans then two AI rows (%s)" % [screen.seat_rows.keys()])
 	_check(_row_text(screen, "b1", "name").contains(Loc.t("room.coop.trainer_lane", {"number": "1"})) and _row_text(screen, "b2", "name").contains(Loc.t("room.coop.trainer_lane", {"number": "2"})) and _row_text(screen, "b1", "status") == Loc.t("room.coop.ai_status"), "computer seats rendered")
 	_check(_row_text(screen, "b1", "detail").contains(Loc.t("room.coop.random_opponent")) and not _row_text(screen, "b1", "detail").contains("Caterpie"), "AI shown as random opponent before start (%s)" % _row_text(screen, "b1", "detail"))
@@ -1345,6 +1345,14 @@ func _test_coop_room_states_ui() -> void:
 			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index() and screen.rematch_button.get_index() < screen.seats_panel.get_index(), "%s: next-opponent actions come before the seat list" % tag)
 			_check(not (screen.seat_rows["b1"]["row"] as Control).visible and (screen.seat_rows["s0"]["row"] as Control).visible, "%s: finished shows players, not the past AI lanes" % tag)
 			_check(screen.sub_label.text == Loc.t("room.coop.result.win"), "%s: co-op result text (%s)" % [tag, screen.sub_label.text])
+			# 结束后换了难度（上一场对手清空）：对手行指向下方候选；候选 NPC 未知时不借用"对手："文案
+			var redrawn := fin.duplicate(true)
+			redrawn["encounter"] = null
+			redrawn["next_opponents"] = [{"template_id": "odd", "npc_name_key": "progress.npc.not_a_key", "terrain": ""}, cands[1]]
+			_push({"t": "room", "room": _coop_room("finished", {}, redrawn, false)}, remote)
+			await process_frame
+			_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_next"), "%s: finished without opponent points to the choices (%s)" % [tag, screen.coop_enc_label.text])
+			_check(screen.next_opponent_buttons[0].text.contains(Loc.t("room.coop.next.unknown")) and not screen.next_opponent_buttons[0].text.contains(Loc.t("room.coop.encounter_random")), "%s: unknown candidate name (%s)" % [tag, screen.next_opponent_buttons[0].text])
 			var sel := fin.duplicate(true)
 			sel["selected_next_opponent"] = "cave_rocks"
 			sel["rematch"] = {"s0": true, "s1": false}
@@ -1430,7 +1438,7 @@ func _test_texts_and_errors() -> void:
 	var keys := ["room.mode.coop_pve", "room.mode.coop_pve.hint", "room.mode.coop_pve.unsupported", "room.title.coop_pve", "room.coop.select_title", "room.coop.select_hint",
 		"room.coop.odds_hint", "room.coop.difficulty.easy", "room.coop.difficulty.normal", "room.coop.difficulty.hard", "room.coop.difficulty.unknown",
 		"room.coop.difficulty.easy.hint", "room.coop.difficulty.normal.hint", "room.coop.difficulty.hard.hint", "room.coop.difficulty.current",
-		"room.coop.difficulty_line", "room.coop.encounter_random", "room.coop.encounter", "room.coop.encounter_terrain", "room.coop.encounter_title",
+		"room.coop.difficulty_line", "room.coop.encounter_random", "room.coop.encounter_on_ready", "room.coop.encounter_next", "room.coop.next.unknown", "room.coop.encounter", "room.coop.encounter_terrain", "room.coop.encounter_title",
 		"room.coop.random_opponent", "room.coop.rule_reward", "room.coop.difficulty_host_hint", "room.coop.difficulty_guest_hint",
 		"room.coop.difficulty_changing", "room.coop.difficulty_failed", "room.coop.reward.progress", "room.coop.reward.egg",
 		"room.coop.reward.tier.common", "room.coop.reward.tier.uncommon", "room.coop.reward.tier.rare", "room.coop.reward.tier.unknown"]
