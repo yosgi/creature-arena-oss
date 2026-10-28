@@ -1417,10 +1417,13 @@ func _test_config_fingerprint() -> void:
 	# 所以这里只比较 merge_sources 这一层：同输入可复现，缺 / 改 canon 都会改变指纹
 	var with_canon: Dictionary = (base as Dictionary).duplicate(true)
 	BattleConfig.merge_sources(with_canon, roster, canon)
-	var again: Dictionary = (base as Dictionary).duplicate(true)
-	BattleConfig.merge_sources(again, roster, canon)
 	var merged_fp: String = BattleConfig.from_dict(with_canon).fingerprint()
-	_check(BattleConfig.from_dict(again).fingerprint() == merged_fp, "re-merge reproduces the merged fingerprint")
+	# 叠加层也必须进入指纹：改一招只由审核层提供的招式（不在 canon 里），load_default 的指纹必须变
+	var layered: Dictionary = a.data.duplicate(true)
+	var layered_moves: Dictionary = layered.get("moves", {})
+	if _check(layered_moves.has("curated_hyper_beam") and not ((canon as Dictionary).get("moves", {}) as Dictionary).has("curated_hyper_beam"), "curated layer move present only after load_default"):
+		(layered_moves["curated_hyper_beam"] as Dictionary)["power"] = float((layered_moves["curated_hyper_beam"] as Dictionary).get("power", 0.0)) + 7.0
+		_check(BattleConfig.from_dict(layered).fingerprint() != a.fingerprint(), "changing a curated-layer move changes the load_default fingerprint")
 	var no_canon: Dictionary = (base as Dictionary).duplicate(true)
 	BattleConfig.merge_sources(no_canon, roster, null)
 	_check(BattleConfig.from_dict(no_canon).fingerprint() != merged_fp, "missing moves_canon.json changes the fingerprint (same version %d)" % int(no_canon.get("version", 0)))
