@@ -34,7 +34,7 @@ func _check(ok: bool, label: String) -> void:
 	if not ok:
 		failures.append(label)
 
-func _make_room(outcomes: Array[String]) -> Dictionary:
+func _make_room(outcomes: Array[String], extra_config: Dictionary = {}) -> Dictionary:
 	var made: Array = []
 	var factory := func(seed: int, draw_seeds: Dictionary, match_info: Dictionary):
 		var sim = StubSim.new(seed, draw_seeds, match_info)
@@ -44,7 +44,9 @@ func _make_room(outcomes: Array[String]) -> Dictionary:
 		sim.drain_b = 0.4 if desired == "win" else 0.01
 		made.append(sim)
 		return sim
-	var room = Room.new("test", {"countdown_seconds": 0.1, "snapshot_hz": 8}, null, factory, 0.0, "coop_pve")
+	var config := {"countdown_seconds": 0.1, "snapshot_hz": 8}
+	config.merge(extra_config, true)
+	var room = Room.new("test", config, null, factory, 0.0, "coop_pve")
 	room.catalog = Catalog.new()
 	room.setup_coop("normal", ["bulbasaur", "charmander", "squirtle"])
 	room.open_for_host(0.0)
@@ -95,3 +97,29 @@ func _run() -> void:
 	_check((p.c1.sent.back() as Dictionary).get("reason", "") == "spectating", "spectator cannot play cards")
 	_advance(room, 1.0)
 	_check(room.state == "finished" and room.result.winner_team == "A", "survivor win completes challenge")
+	_test_intro()
+
+
+# 每场开局（第一轮与补赛）先展示 VS：期间两条线都不推进、不收出牌；start 带剩余秒数。
+func _test_intro() -> void:
+	var p := _make_room(["win", "lose", "win"], {"coop_intro_seconds": 1.0})
+	var room = p.room
+	room._on_ready(room.seats.s0, 1, {"ready": true}, 0.1)
+	room._on_ready(room.seats.s1, 1, {"ready": true}, 0.1)
+	_advance(room, 0.2)
+	_check(room.state == "playing" and room.intro_left > 0.0, "intro holds the first round")
+	var start: Dictionary = {}
+	for m in p.c0.sent:
+		if str((m as Dictionary).get("t", "")) == "start":
+			start = m
+	_check(float(start.get("intro_left", 0.0)) > 0.5, "start carries intro_left")
+	_advance(room, 0.6)
+	_check(p.sims[0].tick == 0 and p.sims[1].tick == 0, "lanes do not advance during intro")
+	room._on_play_card(room.seats.s0, 2, {"card_id": "player_c1"}, room._now)
+	_check((p.c0.sent.back() as Dictionary).get("reason", "") == "not_playing", "cards rejected during intro")
+	_advance(room, 0.6)
+	_check(room.intro_left == 0.0 and p.sims[0].tick > 0, "lanes start after intro")
+	_advance(room, 1.0)
+	_check(room.coop_round == 2 and room.intro_left > 0.0 and p.sims[2].tick == 0, "decider round gets its own intro")
+	_advance(room, 2.0)
+	_check(room.state == "finished" and room.result.winner_team == "A", "decider finishes after intro")

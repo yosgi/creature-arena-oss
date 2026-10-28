@@ -230,7 +230,13 @@
     "battle.status.toxic": "Badly Poisoned",
     "battle.result.aborted": "Match aborted",
     "battle.result.reason.aborted": "Server ended the match",
-    "battle.hint.partner_profile_to": "Call {name} · {effect}"
+    "battle.hint.partner_profile_to": "Call {name} · {effect}",
+    "battle.vs.you": "You",
+    "battle.vs.mate": "Teammate",
+    "battle.vs.trainer": "Trainer {number}",
+    "battle.vs.caption": "Co-op Adventure · {difficulty}",
+    "battle.vs.caption_decider": "Decider · win this one for both of you",
+    "battle.vs.caption_watch": "Decider · your teammate fights, you watch"
   },
   "zh_CN": {
     "battle.hud.you": "我方",
@@ -463,6 +469,12 @@
     "battle.status.toxic": "剧毒",
     "battle.result.aborted": "对局已中止",
     "battle.result.reason.aborted": "服务器结束了对局",
-    "battle.hint.partner_profile_to": "召唤 {name} · {effect}"
+    "battle.hint.partner_profile_to": "召唤 {name} · {effect}",
+    "battle.vs.you": "你",
+    "battle.vs.mate": "队友",
+    "battle.vs.trainer": "训练家 {number}",
+    "battle.vs.caption": "双人冒险 · {difficulty}",
+    "battle.vs.caption_decider": "决胜战 · 赢下这一场两人一起通关",
+    "battle.vs.caption_watch": "决胜战 · 队友出战，你来观战"
   }
 }
