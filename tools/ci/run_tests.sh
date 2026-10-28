@@ -43,11 +43,14 @@ if [[ ${SKIP_IMPORT:-0} != 1 ]]; then
 fi
 
 # test_pve_balance 是随机 PvE 胜率统计工具（20 个种子约 11 分钟），数值只供人工复核；门禁只需要它的健全性断言
-#（数据通过 PveRules.validate、全部对局结束），所以默认 3 个种子。FULL_BALANCE=1 跑完整统计。
+#（数据通过 PveRules.validate、全部对局结束），所以默认 3 个种子、只跑单人逐模板。
+# 合作（双线 1v1）由 test_coop_balance 覆盖：按服务端方式随机抽对手，默认 4 个种子 × 3 档。
+# FULL_BALANCE=1 跑完整统计（test_pve_balance 20 个种子单人 + 合作逐模板，test_coop_balance 12 个种子）。
 test_args() {
   [[ ${FULL_BALANCE:-0} == 1 ]] && return
   case "$(basename "$1" .gd)" in
-    test_pve_balance) echo "-- --seeds=3" ;;
+    test_pve_balance) echo "-- --seeds=3 --mode=solo" ;;
+    test_coop_balance) echo "-- --seeds=4" ;;
   esac
 }
 export -f test_args

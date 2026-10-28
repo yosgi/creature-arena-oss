@@ -15,6 +15,7 @@
 | `data/i18n/content.json` | 新 NPC 名 `pve.npc.channeler`、`pve.npc.ace_trainer`（中英文，字都在 GB2312 一级字内）。其余 NPC 复用 `progress.npc.*`。 |
 | `tests/test_pve_rules.gd` | 规则单测（进总控由主 Agent 决定）。 |
 | `tests/test_pve_balance.gd` | 平衡统计工具，**不进 run_all**。 |
+| `tests/test_coop_balance.gd`、`tests/coop_duel_proxy.gd` | 双人冒险（双线 1v1）平衡回归：按服务端方式随机抽合作对手，代理玩家跑完第一轮与补赛，按难度统计冒险胜率（CI 4 个种子，`FULL_BALANCE=1` 12 个）。 |
 
 ### 1.1 PveRules 要点
 
@@ -71,7 +72,7 @@
 
 - 工具：`godot --headless --path . -s res://tests/test_pve_balance.gd`（可选 `-- --seeds=N --file=<json> --mode=solo|coop|both --difficulty=<id> --only=<id,…>`）。工具先跑 `PveRules.validate`，再逐模板对局；数值不达标只打印 `WARN`，不判失败。
 - 玩家代理：初始队伍 bulbasaur、charmander、squirtle（均为阶段 1、无加成）坐 `player` 席，战术 AI `default` 画像出牌（代替真人）。对手按模板的阵容 / 画像 / `tactics_enabled` / 席位加成 / 开局地形。
-- 合作：`a1`、`a2` 各一支初始队伍（default 画像）对 `b1`、`b2` 两支合作阵容（各自画像、合作席位加成），地形由 `b1` 展开。
+- 合作：按双人冒险的双线 1v1（[coop_duel_adventure.md](coop_duel_adventure.md)）。两名代理玩家各带一支初始队伍（default 画像），第一轮分别对 `b1`、`b2`（各自画像、合作席位加成，地形由该线的 AI 展开）；一胜一败时胜者用满状态的队伍补赛另一名 AI。对手先经服务端 `coop_catalog` 的二次校验，逻辑在 `tests/coop_duel_proxy.gd`。本节和第 5 节的合作数据是旧同屏 2v2 模型（`a1`、`a2` 对 `b1`、`b2`）测得，与现模型不可直接比较；现模型的随机对手胜率见 [procedural_pve.md](procedural_pve.md)。
 - 种子：每个模板 20 个固定种子 7000–7019（构造 `BattleSim.new(cfg, seed, {}, match)`）。判负与平局都算玩家未胜。对局上限为战斗配置 `match_time_limit`（当前 480 秒）+ 5 秒。
 - 指标：胜率（主要）、平均时长、超时数、A 队剩余 HP 比之和。目标：单人 easy ≥ 85%（且每个 easy 模板 ≥ 70%）、normal 55–70%、hard 25–45%；合作 easy ≥ 80%、normal 50–70%、hard 20–45%。
 - “调整前”基线：把 `npc_stages.json` 的 14 关按 power 分档（1–2 简单、3–5 普通、6–9 困难）、12 个每日模板按 `band` 分档，原画像、无加成、关卡合作阵容原样，同样方法测得。基线有 22 处“单属性队伍”校验不通过。
