@@ -1229,13 +1229,23 @@ func _test_next_adventure_reteam() -> void:
 	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "coop_outcomes": outcomes, "next_opponents": cands,
 		"result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
-	# 结算层"下一位对手" → 房间
+	# 结算层"继续" → 房间：只有一个"继续"按钮，不列候选
+	_check((app.screen as BattleScreen).hud._result_button_label("rematch") == Loc.t("battle.result.next_opponent") and Loc.t("battle.result.next_opponent") == "CONTINUE", "co-op result card says Continue")
 	(app.screen as BattleScreen).next_opponent_requested.emit()
 	await process_frame
-	_check(app.screen.get_script() == RoomScreen and app.screen.next_opponents_box.visible, "next opponent -> room with candidates")
-	_check(remote.can_change_difficulty() and app.screen.lobby_diff_row.visible, "host can change difficulty before picking the next opponent")
-	app.screen.next_opponent_buttons[0].pressed.emit()
-	_check(_cur().sent_of_type("select_opponent").size() == 1, "host picks the next opponent")
+	_check(app.screen.get_script() == RoomScreen and app.screen.next_opponents_box.visible and app.screen.continue_button.visible, "continue -> room with the host's Continue")
+	_check(remote.can_change_difficulty() and app.screen.lobby_diff_row.visible, "host can change difficulty before continuing")
+	app.screen.continue_button.pressed.emit()
+	var picks := _cur().sent_of_type("select_opponent")
+	_check(picks.size() == 1 and str(picks[0].get("template_id", "")) == "cave_rocks", "host Continue sends the first candidate (%s)" % [picks])
+	# 房主已继续、队友还在结算层：横幅说"等待队友继续"，不说再来一局
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "coop_outcomes": outcomes, "next_opponents": cands, "selected_next_opponent": "cave_rocks",
+		"rematch": {"s0": true, "s1": false}, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	_check(remote.phase == "battle" and remote.get_banner_key() == "banner.coop_waiting_continue", "host waiting banner speaks of continuing (%s)" % remote.get_banner_key())
+	_check(not app.screen.continue_button.visible and app.screen.next_opponents_title.text == Loc.t("room.coop.next.host_waiting"), "host sees the waiting state after Continue")
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "coop_outcomes": outcomes, "next_opponents": cands, "selected_next_opponent": "cave_rocks",
+		"rematch": {"s0": false, "s1": true}, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	_check(remote.get_banner_key() == "banner.coop_partner_continue", "partner vote banner speaks of continuing (%s)" % remote.get_banner_key())
 	var enc2 := {"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}
 	var planning2 := _coop_room("planning", {}, {"planning_left": 60, "coop_round": 0, "match_seq": 1, "encounter": enc2}, true)
 	_push({"t": "room", "room": planning2}, remote)
@@ -1300,6 +1310,28 @@ func _test_next_adventure_reteam() -> void:
 	await process_frame
 
 
+# 屏上是否出现候选对手的名字（合作不再列候选）
+func _has_candidate_text(screen: Node, cands: Array) -> bool:
+	var names: Array[String] = []
+	for c in cands:
+		names.append(Loc.t(str((c as Dictionary).get("npc_name_key", ""))))
+	var stack: Array[Node] = [screen]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is CanvasItem and not (n as CanvasItem).is_visible_in_tree():
+			continue
+		var t := ""
+		if n is Label:
+			t = (n as Label).text
+		elif n is Button:
+			t = (n as Button).text
+		for nm in names:
+			if t.contains(nm):
+				return true
+		stack.append_array(n.get_children())
+	return false
+
+
 # 合作大厅各状态的界面：准备阶段两条对战线（玩家队伍 + 准备状态）、倒计时不被裁、结束后操作在上方、
 # 已选对手醒目、队友离开后不再提供下一位对手、结果文案按整场合作、不出现 PvP 的 A / B 队与"想再来一局"。
 func _test_coop_room_states_ui() -> void:
@@ -1342,29 +1374,48 @@ func _test_coop_room_states_ui() -> void:
 			var fin := {"match_seq": 1, "coop_round": 1, "coop_outcomes": {"s0": "win", "s1": "win"}, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}
 			_push({"t": "room", "room": _coop_room("finished", {}, fin, true)}, remote)
 			await process_frame
-			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index() and screen.rematch_button.get_index() < screen.seats_panel.get_index(), "%s: next-opponent actions come before the seat list" % tag)
+			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index() and screen.rematch_button.get_index() < screen.seats_panel.get_index(), "%s: continue actions come before the seat list" % tag)
+			var host: bool = my_seat == "s0"
+			# 不列候选：房主只有"继续"，队友等待房主继续
+			_check(not _has_candidate_text(screen, cands), "%s: no candidate list in co-op" % tag)
+			_check(screen.continue_button.visible == host and not screen.rematch_button.visible, "%s: only the host has Continue before continuing" % tag)
+			_check(screen.continue_button.text == Loc.t("room.coop.continue"), "%s: Continue label (%s)" % [tag, screen.continue_button.text])
+			_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_next"), "%s: the beaten opponent is not shown as if it were next (%s)" % [tag, screen.coop_enc_label.text])
+			_check(screen.next_opponents_title.text == Loc.t("room.coop.next.host" if host else "room.coop.next.guest"), "%s: title before continuing (%s)" % [tag, screen.next_opponents_title.text])
+			if host:
+				screen.continue_button.pressed.emit()
+				var picks: Array = _cur().sent_of_type("select_opponent")
+				_check(picks.size() == 1 and str(picks[0].get("template_id", "")) == "cave_rocks", "%s: Continue picks the first candidate (%s)" % [tag, picks])
 			_check(not (screen.seat_rows["b1"]["row"] as Control).visible and (screen.seat_rows["s0"]["row"] as Control).visible, "%s: finished shows players, not the past AI lanes" % tag)
 			_check(screen.sub_label.text == Loc.t("room.coop.result.win"), "%s: co-op result text (%s)" % [tag, screen.sub_label.text])
-			# 结束后换了难度（上一场对手清空）：对手行指向下方候选；候选 NPC 未知时不借用"对手："文案
+			# 结束后换了难度（上一场对手清空）：对手行写"继续后揭晓"
 			var redrawn := fin.duplicate(true)
 			redrawn["encounter"] = null
 			redrawn["next_opponents"] = [{"template_id": "odd", "npc_name_key": "progress.npc.not_a_key", "terrain": ""}, cands[1]]
 			_push({"t": "room", "room": _coop_room("finished", {}, redrawn, false)}, remote)
 			await process_frame
-			_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_next"), "%s: finished without opponent points to the choices (%s)" % [tag, screen.coop_enc_label.text])
-			_check(screen.next_opponent_buttons[0].text.contains(Loc.t("room.coop.next.unknown")) and not screen.next_opponent_buttons[0].text.contains(Loc.t("room.coop.encounter_random")), "%s: unknown candidate name (%s)" % [tag, screen.next_opponent_buttons[0].text])
+			_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_next"), "%s: finished without opponent says it is revealed on continue (%s)" % [tag, screen.coop_enc_label.text])
 			var sel := fin.duplicate(true)
 			sel["selected_next_opponent"] = "cave_rocks"
 			sel["rematch"] = {"s0": true, "s1": false}
 			_push({"t": "room", "room": _coop_room("finished", {}, sel, true)}, remote)
 			await process_frame
 			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index(), "%s: order stays stable across refreshes" % tag)
-			var chosen: Button = screen.next_opponent_buttons[0]
-			_check(chosen.text.begins_with("✓") and not screen.next_opponent_buttons[1].text.begins_with("✓"), "%s: picked opponent is marked (%s)" % [tag, chosen.text])
-			var title_key := "room.coop.next.host_waiting" if my_seat == "s0" else "room.coop.next.guest_chosen"
-			_check(screen.next_opponents_title.text == Loc.t(title_key), "%s: title follows the host's choice (%s)" % [tag, screen.next_opponents_title.text])
-			_check(_row_text(screen, "s0", "status") == Loc.t("room.coop.seat.next_ready"), "%s: co-op vote reads as ready for next, not rematch" % tag)
-			_check(screen.rematch_button.visible == (my_seat == "s1"), "%s: only the guest confirms the host's pick" % tag)
+			_check(not screen.continue_button.visible and not _has_candidate_text(screen, cands), "%s: no Continue or candidates after the host continued" % tag)
+			var title_key := "room.coop.next.host_waiting" if host else "room.coop.next.guest_chosen"
+			_check(screen.next_opponents_title.text == Loc.t(title_key), "%s: title follows the host's Continue (%s)" % [tag, screen.next_opponents_title.text])
+			_check(_row_text(screen, "s0", "status") == Loc.t("room.coop.seat.next_ready"), "%s: co-op vote reads as ready to continue, not rematch" % tag)
+			_check(screen.rematch_button.visible == (not host), "%s: only the guest confirms the host's Continue" % tag)
+			if not host:
+				_check(screen.rematch_button.text == Loc.t("room.coop.next.accept") and not screen.rematch_button.disabled, "%s: guest gets Ready to continue (%s)" % [tag, screen.rematch_button.text])
+				screen.rematch_button.pressed.emit()
+				_check(_cur().sent_of_type("rematch").size() == 1, "%s: guest Ready sends the continue vote" % tag)
+			# 没有候选（抽取失败）：两人各自点"继续"
+			var none := fin.duplicate(true)
+			none["next_opponents"] = []
+			_push({"t": "room", "room": _coop_room("finished", {}, none, true)}, remote)
+			await process_frame
+			_check(not screen.continue_button.visible and screen.rematch_button.visible and screen.rematch_button.text == Loc.t("room.coop.continue"), "%s: no candidates -> shared Continue vote (%s)" % [tag, screen.rematch_button.text])
 			# 失败（有人离开）与队友离开
 			var lost := fin.duplicate(true)
 			lost["result"] = {"winner_team": "B", "reason": "forfeit", "forfeit_seat": mate}
@@ -1372,8 +1423,9 @@ func _test_coop_room_states_ui() -> void:
 			_push({"t": "room", "room": _coop_room("finished", {mate: {"joined": false, "connected": false}}, lost, true)}, remote)
 			await process_frame
 			_check(screen.sub_label.text.contains(Loc.t("room.coop.result.left")) and screen.sub_label.text.contains(Loc.t("room.coop.partner_left")), "%s: partner left explained (%s)" % [tag, screen.sub_label.text])
-			_check(not screen.next_opponents_box.visible and not screen.rematch_button.visible, "%s: no next opponent once the partner left" % tag)
+			_check(not screen.next_opponents_box.visible and not screen.rematch_button.visible and not screen.continue_button.is_visible_in_tree(), "%s: no Continue once the partner left" % tag)
 			_check(not remote.can_change_difficulty() and not screen.lobby_diff_row.visible, "%s: no difficulty change once the partner left" % tag)
+			_check(screen.coop_enc_label.text != Loc.t("room.coop.encounter_next"), "%s: no reveal-on-continue hint once the partner left (%s)" % [tag, screen.coop_enc_label.text])
 			var col: Control = screen.status_label.get_parent()
 			_check(col.size.y <= 1280.0, "%s: finished screen fits 720x1280" % tag)
 			screen.queue_free()
@@ -1439,7 +1491,7 @@ func _test_texts_and_errors() -> void:
 	var keys := ["room.mode.coop_pve", "room.mode.coop_pve.hint", "room.mode.coop_pve.unsupported", "room.title.coop_pve", "room.coop.select_title", "room.coop.select_hint",
 		"room.coop.odds_hint", "room.coop.difficulty.easy", "room.coop.difficulty.normal", "room.coop.difficulty.hard", "room.coop.difficulty.unknown",
 		"room.coop.difficulty.easy.hint", "room.coop.difficulty.normal.hint", "room.coop.difficulty.hard.hint", "room.coop.difficulty.current",
-		"room.coop.difficulty_line", "room.coop.encounter_random", "room.coop.encounter_on_ready", "room.coop.encounter_next", "room.coop.next.unknown", "room.coop.encounter", "room.coop.encounter_terrain", "room.coop.encounter_title",
+		"room.coop.difficulty_line", "room.coop.encounter_random", "room.coop.encounter_on_ready", "room.coop.encounter_next", "room.coop.continue", "room.coop.next.waiting_friend", "banner.coop_waiting_continue", "banner.coop_partner_continue", "room.coop.encounter", "room.coop.encounter_terrain", "room.coop.encounter_title",
 		"room.coop.random_opponent", "room.coop.rule_reward", "room.coop.difficulty_host_hint", "room.coop.difficulty_guest_hint",
 		"room.coop.difficulty_changing", "room.coop.difficulty_failed", "room.coop.reward.progress", "room.coop.reward.egg",
 		"room.coop.reward.tier.common", "room.coop.reward.tier.uncommon", "room.coop.reward.tier.rare", "room.coop.reward.tier.unknown"]

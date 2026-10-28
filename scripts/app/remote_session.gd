@@ -1472,7 +1472,13 @@ func _compute_banner() -> Array:
 			var mine := AppSettings.to_bool(votes.get(seat, false), false)
 			var total := get_seat_ids().size()
 			var count := count_rematch_votes()
-			if team_mode:
+			# 合作：继续票不叫"再来一局"（房主点继续即记票，队友在结算层也能看到）
+			if is_coop():
+				if mine and count < total:
+					return ["banner.coop_waiting_continue", {}]
+				if not mine and count > 0:
+					return ["banner.coop_partner_continue", {}]
+			elif team_mode:
 				if mine and count < total:
 					return ["banner.waiting_rematch_all", {"votes": count, "total": total}]
 				if not mine and count > 0:
