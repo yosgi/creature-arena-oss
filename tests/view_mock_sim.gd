@@ -183,6 +183,34 @@ class MockUnit extends RefCounted:
 		return float(hp) / float(maxi(1, max_hp))
 
 
+# battle_config.json 只定义皮卡丘与御三家；默认阵容若含只在 roster / 个性层定义的宝可梦，
+# 从合并后的配置补进 creatures，连同其招式（含进化形态的换招），否则 mock 单位没有招式。
+static func _fill_layered_team_creatures(d: Dictionary) -> void:
+	var creatures: Dictionary = d.get("creatures", {})
+	var moves: Dictionary = d.get("moves", {})
+	var merged: Dictionary = {}
+	for side in (d.get("teams", {}) as Dictionary):
+		for cid in d["teams"][side]:
+			if creatures.has(str(cid)):
+				continue
+			if merged.is_empty():
+				merged = load("res://scripts/battle/battle_config.gd").load_default().data
+			var c: Dictionary = (merged["creatures"] as Dictionary).get(str(cid), {})
+			if c.is_empty():
+				continue
+			creatures[str(cid)] = c.duplicate(true)
+			var ids: Array = (c.get("moves", []) as Array).duplicate()
+			ids.append(c.get("signature", ""))
+			ids.append(c.get("partner_skill", ""))
+			for st in (c.get("evolution", {}) as Dictionary).get("stages", []):
+				ids.append_array((st.get("move_overrides", {}) as Dictionary).values())
+				ids.append(st.get("signature", ""))
+				ids.append(st.get("partner_skill", ""))
+			for mid in ids:
+				if str(mid) != "" and not moves.has(str(mid)) and (merged["moves"] as Dictionary).has(str(mid)):
+					moves[str(mid)] = (merged["moves"][str(mid)] as Dictionary).duplicate(true)
+
+
 # match 为空 = 旧版 1v1（player / opponent，队伍取 config.teams）；否则按契约 {mode, seats: [{side, team, roster}]}，
 # 2v2 缺省席位见 default_match_2v2()。
 func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionary = {}, p_match: Dictionary = {}) -> void:
@@ -194,6 +222,7 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/battle_config.json"))
 		if parsed is Dictionary:
 			d = parsed
+			_fill_layered_team_creatures(d)
 	_apply_v5_defaults(d)
 	config.data = d
 	elapsed = start_elapsed
