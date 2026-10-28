@@ -1258,7 +1258,16 @@ func _test_local_lane() -> void:
 		_check(remote.drain_events().any(func(e): return str(e.get("type", "")) == "card_played"), "local card plays immediately")
 	else:
 		_check(false, "a playable card exists")
-	# 本地期间的服务端快照不覆盖本机
+	_check(progress.all(func(m): return int(m.get("match_seq", -1)) == 1), "progress is labelled with match_seq")
+	# 队友断线暂停：本机不推进、不出牌
+	remote._peer_grace = 10.0
+	var paused_tick := int(remote.sim.tick)
+	var sent_before: int = _cur().sent_of_type("play_card").size()
+	remote.update(0.5)
+	remote.play_card(played, {})
+	_check(int(remote.sim.tick) == paused_tick and _cur().sent_of_type("play_card").size() == sent_before and remote.last_reject_reason == "paused", "paused lane neither steps nor plays")
+	remote._peer_grace = -1.0
+		# 本地期间的服务端快照不覆盖本机
 	var tick_now := int(remote.sim.tick)
 	_push({"t": "snapshot", "tick": 3, "state": {"tick": 3, "elapsed": 0.1}}, remote)
 	_check(remote.is_lane_local() and int(remote.sim.tick) >= tick_now, "snapshots ignored while local")

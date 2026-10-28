@@ -47,10 +47,12 @@ class FakeClient:
 	var hash := ""
 	var tamper := false
 	var silent := false
+	var match_seq := 0
 	func _init(p_room, p_name: String, cfg, wire: Variant) -> void:
 		room = p_room
 		name = p_name
 		sim = CoopLane.build(cfg, CoopLane.from_wire(wire))
+		match_seq = int(p_room.match_seq)
 		hash_tick = 0
 		hash = sim.state_hash()
 	func frame(delta: float, now: float) -> void:
@@ -64,7 +66,7 @@ class FakeClient:
 		progress_left -= delta
 		if progress_left <= 0.0 and not silent:
 			progress_left = 0.2
-			var msg := {"t": "lane", "tick": sim.tick}
+			var msg := {"t": "lane", "tick": sim.tick, "match_seq": match_seq}
 			if hash_tick >= 0:
 				msg["hash_tick"] = hash_tick
 				msg["hash"] = hash
@@ -81,7 +83,7 @@ class FakeClient:
 					var at: int = sim.tick
 					sim.play_card("player", cid, target)
 					seq += 1
-					room.handle_message(name, {"t": "play_card", "seq": seq, "card_id": cid, "target": target, "tick": at}, now)
+					room.handle_message(name, {"t": "play_card", "seq": seq, "card_id": cid, "target": target, "tick": at, "match_seq": match_seq}, now)
 					return true
 		return false
 
@@ -93,6 +95,7 @@ func _initialize() -> void:
 	_test_wire()
 	_test_room_local(cfg)
 	_test_room_fallbacks(cfg)
+	_test_room_review_cases(cfg)
 	for case in [
 		{"seed": 9123456789012345678, "player": ["charmander", "squirtle", "pikachu"], "bot": ["rattata", "spearow", "sandshrew"], "bonus": {}, "profile": "default", "terrain": ""},
 		{"seed": 4242, "player": ["bulbasaur", "geodude", "abra"], "bot": ["oddish", "paras", "venonat"], "bonus": {"start_stage": 2, "stat_mult": {"hp": 1.1, "attack": 1.05}}, "profile": "aggressive", "terrain": "grass"},
@@ -283,13 +286,15 @@ func _test_room_local(cfg) -> void:
 	_check(p.c0.of_type("lane_mode").is_empty(), "no fallback")
 
 
-func _run_frames(p: Dictionary, client: FakeClient, seconds: float) -> void:
+func _run_frames(p: Dictionary, client: FakeClient, seconds: float, also: Array = []) -> void:
 	var t := 0.0
 	while t < seconds:
 		t += 0.05
 		p["now"] = float(p["now"]) + 0.05
 		if client != null:
 			client.frame(0.05, p["now"])
+		for c in also:
+			(c as FakeClient).frame(0.05, p["now"])
 		p.room.tick(0.05, p["now"])
 
 
@@ -303,14 +308,14 @@ func _test_room_fallbacks(cfg) -> void:
 	var p := _make_room([Room.LANE_CAP], [Room.LANE_CAP])
 	var client := FakeClient.new(p.room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
 	var other := FakeClient.new(p.room, "s1", cfg, p.c1.of_type("start")[0]["lane"])
-	_run_frames(p, client, 2.0)
+	_run_frames(p, client, 2.0, [other])
 	_check(p.room.lanes["s0"].local and p.room.coop_runners["s0"].tick() >= 40, "lane follows client progress")
 	client.tamper = true
-	_run_frames(p, client, 1.5)
+	_run_frames(p, client, 1.5, [other])
 	_check(not p.room.lanes["s0"].local and _fallback_reason(p.c0) == "desync", "tampered hash -> desync fallback (%s)" % _fallback_reason(p.c0))
 	var snaps_before: int = p.c0.of_type("snapshot").size()
 	var tick_before: int = p.room.coop_runners["s0"].tick()
-	_run_frames(p, null, 1.0)
+	_run_frames(p, null, 1.0, [other])
 	_check(p.c0.of_type("snapshot").size() > snaps_before + 3 and p.room.coop_runners["s0"].tick() >= tick_before + 25, "fallback lane runs on server time with snapshots")
 	_check(p.room.lanes["s1"].local, "teammate's lane unaffected")
 	# 客户端不再上报 → 落后超过上限 → lag
@@ -331,14 +336,14 @@ func _test_room_fallbacks(cfg) -> void:
 	p = _make_room([Room.LANE_CAP], [])
 	client = FakeClient.new(p.room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
 	_run_frames(p, client, 1.0)
-	p.room.handle_message("s0", {"t": "play_card", "seq": 50, "card_id": "x", "target": {}, "tick": 1}, p["now"])
+	p.room.handle_message("s0", {"t": "play_card", "seq": 50, "card_id": "x", "target": {}, "tick": 1, "match_seq": p.room.match_seq}, p["now"])
 	_check(not p.room.lanes["s0"].local and _fallback_reason(p.c0) == "late_input", "late input -> fallback (%s)" % _fallback_reason(p.c0))
 	var late_ack: Array = p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 50)
 	_check(late_ack.size() == 1 and not bool(late_ack[0]["ok"]), "late input acked once, not ok")
 
 	# 客户端拒绝本地运行（配置不同 / spec 不合法）→ 立即改回服务端
 	p = _make_room([Room.LANE_CAP], [])
-	p.room.handle_message("s0", {"t": "lane", "tick": 0, "decline": true}, p["now"])
+	p.room.handle_message("s0", {"t": "lane", "tick": 0, "decline": true, "match_seq": p.room.match_seq}, p["now"])
 	_check(not p.room.lanes["s0"].local and _fallback_reason(p.c0) == "declined", "decline -> fallback")
 
 	# 开场 VS 期间本线不推进，客户端进度也不能让它提前跑
@@ -353,10 +358,54 @@ func _test_room_fallbacks(cfg) -> void:
 	room._on_ready(room.seats.s0, 1, {"ready": true}, 0.0)
 	room._on_ready(room.seats.s1, 1, {"ready": true}, 0.0)
 	room.tick(0.2, 0.2)
-	room.handle_message("s0", {"t": "lane", "tick": 200}, 0.3)
+	room.handle_message("s0", {"t": "lane", "tick": 200, "match_seq": room.match_seq}, 0.3)
 	room.tick(0.5, 0.8)
 	_check(room.state == "playing" and room.coop_runners["s0"].tick() == 0, "no lane progress during the intro")
 	room.tick(0.6, 1.4)
 	room.tick(0.1, 1.5)
 	var t0: int = room.coop_runners["s0"].tick()
 	_check(t0 > 0 and t0 <= Room.LANE_SLACK_TICKS + 6, "after intro the lane is capped by server time (%d)" % t0)
+
+
+# 评审补充：上一场的进度不影响本场；排队中的同一 seq 重发只得到一个 ack；暂停期间的本地出牌照常排队；单帧重放有上限
+func _test_room_review_cases(cfg) -> void:
+	var p := _make_room([Room.LANE_CAP], [])
+	var room = p.room
+	var client := FakeClient.new(room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
+	_run_frames(p, client, 1.0)
+	var ls = room.lanes["s0"]
+	var before: int = ls.confirmed
+	room.handle_message("s0", {"t": "lane", "tick": 3054, "over": true, "match_seq": room.match_seq - 1}, p["now"])
+	room.handle_message("s0", {"t": "lane", "tick": 3054, "over": true}, p["now"])
+	_check(ls.confirmed == before and ls.client_over_tick < 0, "stale or unlabelled progress is ignored")
+	# 排队中的 seq 重发：静默，生效时恰好一个 ack
+	var future: int = client.sim.tick + 20
+	var hand: Array = client.sim.get_hand("player")
+	room.handle_message("s0", {"t": "play_card", "seq": 90, "card_id": str(hand[0]["card_id"]), "target": {}, "tick": future, "match_seq": room.match_seq}, p["now"])
+	room.handle_message("s0", {"t": "play_card", "seq": 90, "card_id": str(hand[0]["card_id"]), "target": {}, "tick": future, "match_seq": room.match_seq}, p["now"])
+	_check(p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 90).is_empty(), "queued seq: no premature stale_seq")
+	_run_frames(p, client, 1.5)
+	_check(p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 90).size() == 1, "queued seq acked exactly once")
+	# 上一场的出牌晚到：不进入本线
+	var p2 := _make_room([Room.LANE_CAP], [])
+	p2.room.handle_message("s0", {"t": "play_card", "seq": 91, "card_id": "x", "target": {}, "tick": 5, "match_seq": p2.room.match_seq - 1}, p2["now"])
+	var a91: Array = p2.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 91)
+	_check(a91.size() == 1 and str(a91[0]["reason"]) == "not_playing" and p2.room.lanes["s0"].local, "previous-match card is refused without fallback")
+	# 暂停期间：本地出牌排队而不是回 paused
+	p2.room.paused = true
+	p2.room.handle_message("s0", {"t": "play_card", "seq": 92, "card_id": "y", "target": {}, "tick": 10, "match_seq": p2.room.match_seq}, p2["now"])
+	_check(p2.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 92).is_empty() and p2.room.lanes["s0"].input_count == 1, "local card during pause is queued")
+	p2.room.paused = false
+	# 单帧重放上限
+	var p3 := _make_room([Room.LANE_CAP], [])
+	var ls3 = p3.room.lanes["s0"]
+	ls3.clock = 10.0
+	p3.room.handle_message("s0", {"t": "lane", "tick": 300, "match_seq": p3.room.match_seq}, p3["now"])
+	p3.room.tick(0.01, float(p3["now"]) + 0.01)
+	_check(p3.room.coop_runners["s0"].tick() <= Room.LANE_MAX_STEPS, "replay per frame is capped (%d)" % p3.room.coop_runners["s0"].tick())
+	# 退回服务端模式时：排队中的出牌各回一个 ack
+	var p4 := _make_room([Room.LANE_CAP], [])
+	p4.room.handle_message("s0", {"t": "play_card", "seq": 93, "card_id": "z", "target": {}, "tick": 40, "match_seq": p4.room.match_seq}, p4["now"])
+	p4.room.handle_message("s0", {"t": "lane", "tick": 0, "decline": true, "match_seq": p4.room.match_seq}, p4["now"])
+	var a93: Array = p4.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 93)
+	_check(a93.size() == 1 and not bool(a93[0]["ok"]), "queued input acked on fallback")

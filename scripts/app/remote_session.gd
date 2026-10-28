@@ -51,7 +51,8 @@ const CoopLane := preload("res://scripts/battle/coop_lane.gd")
 const LANE_CAP := "coop_local_v1"
 const LANE_PROGRESS_INTERVAL := 0.2   # 进度上报间隔（秒）
 const LANE_HASH_EVERY := 30           # 每多少 tick 计算一次状态指纹
-const LANE_MAX_STEPS := 8             # 单帧最多补推的 tick；更多积压直接丢弃（设备过慢时本线落后，服务端会接管）
+const LANE_MAX_STEPS := 8             # 单帧最多补推的 tick；积压留到后续帧追（服务端按进度等待，追赶是安全的）
+const LANE_MAX_BACKLOG := 5.0         # 积压上限（秒）：超过时服务端早已改回权威模式，不必再追
 
 signal phase_changed(phase: String)
 signal room_changed(room: Dictionary)
@@ -1012,7 +1013,7 @@ func is_lane_local() -> bool:
 func _start_local_lane(wire: Variant) -> void:
 	var spec := CoopLane.from_wire(wire)
 	if spec.is_empty() or config_mismatch or _coop_spectating:
-		socket.send_lane_progress({"tick": 0, "decline": true})
+		socket.send_lane_progress({"tick": 0, "decline": true, "match_seq": maxi(0, _match_seq)})
 		return
 	if _config == null:
 		_config = BattleConfig.load_default()
@@ -1044,6 +1045,7 @@ func _update_local_lane(delta: float) -> void:
 	if not frozen and not bool(sim.is_over):
 		_lane_acc += delta
 		var steps := 0
+		_lane_acc = minf(_lane_acc, LANE_MAX_BACKLOG)
 		while _lane_acc >= sim.tick_delta and steps < LANE_MAX_STEPS and not bool(sim.is_over):
 			sim.step()
 			_lane_acc -= sim.tick_delta
@@ -1051,16 +1053,16 @@ func _update_local_lane(delta: float) -> void:
 			if int(sim.tick) % LANE_HASH_EVERY == 0 or bool(sim.is_over):
 				_lane_hash_tick = int(sim.tick)
 				_lane_hash = sim.state_hash()
-		if _lane_acc >= sim.tick_delta:
-			_lane_acc = 0.0
 		_collect_lane_events()
+	if _lane_over_sent:
+		return   # 本线已报告结束：服务端不再需要进度（也避免晚到的旧进度落到下一场）
 	_lane_progress_left -= delta
-	if _lane_progress_left <= 0.0 or (bool(sim.is_over) and not _lane_over_sent):
+	if _lane_progress_left <= 0.0 or bool(sim.is_over):
 		_send_lane_progress()
 
 
 func _send_lane_progress() -> void:
-	var msg := {"tick": int(sim.tick)}
+	var msg := {"tick": int(sim.tick), "match_seq": maxi(0, _match_seq)}
 	if _lane_hash_tick >= 0:
 		msg["hash_tick"] = _lane_hash_tick
 		msg["hash"] = _lane_hash
@@ -1079,11 +1081,14 @@ func _play_local_card(card_id: String, target: Dictionary) -> void:
 	if not socket.is_online():
 		_push_reject(card_id, "disconnected")
 		return
+	if _peer_grace >= 0.0:
+		_push_reject(card_id, "paused")   # 本线冻结中（服务端同样不推进）
+		return
 	if _intro_left > 0.0 or bool(sim.is_over):
 		return
 	var at_tick := int(sim.tick)
 	if sim.play_card(viewer_side, card_id, target):
-		socket.send_lane_input(card_id, target, at_tick)
+		socket.send_lane_input(card_id, target, at_tick, maxi(0, _match_seq))
 	_collect_lane_events()
 
 

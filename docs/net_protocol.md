@@ -104,7 +104,7 @@
 
 幂等与重放：每个席位的 `seq` 从 1 单调递增；服务端保存该席位已处理的最大 seq 及最近 64 个 ack。`seq <= last_seq` 的消息不执行，只重发缓存 ack（缓存外的回 `ok:false, reason:"stale_seq"`）。同一张卡第二次打出会因 `card_not_in_hand` 被拒绝。客户端重连后用 `welcome.last_seq` 决定下一条 seq。限流：每席位每秒超过 `max_messages_per_second` 条的消息丢弃并回 `error rate_limited`（ack 仍按 seq 规则）。
 
-`play_card` 的 ack `reason` 与战斗契约的拒绝原因一致，另有 `not_playing`、`paused`、`stale_seq`。
+`play_card` 的 ack `reason` 与战斗契约的拒绝原因一致，另有 `not_playing`、`paused`、`stale_seq`。合作本地对局的出牌另有 `invalid_tick`，且 ack 在服务端重放到该 tick 时才发出，可能晚于出牌超时（见 [合作本地对局](coop_local_lanes.md)）。
 
 ## 实现后的补充约定（2026-10-19）
 

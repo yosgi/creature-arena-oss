@@ -31,7 +31,7 @@ static func validate(msg: Dictionary) -> String:
 			if msg.has("caps") and not _is_short_string_array(msg["caps"], MAX_CAPS, MAX_TYPE_LEN):
 				return "hello.caps must be an array of short strings."
 		"lane":
-			# 合作本地对局进度（docs/coop_local_lanes.md）：{tick, hash_tick?, hash?, over?, decline?}；hash 与 hash_tick 成对出现
+			# 合作本地对局进度（docs/coop_local_lanes.md）：{match_seq, tick, hash_tick?, hash?, over?, decline?}；hash 与 hash_tick 成对出现
 			if not _is_tick(msg.get("tick", null)):
 				return "lane.tick must be a non-negative integer."
 			if msg.has("hash") or msg.has("hash_tick"):
@@ -43,6 +43,8 @@ static func validate(msg: Dictionary) -> String:
 				return "lane.over must be a boolean."
 			if msg.has("decline") and not msg["decline"] is bool:
 				return "lane.decline must be a boolean."
+			if msg.has("match_seq") and not _is_tick(msg["match_seq"]):
+				return "lane.match_seq must be a non-negative integer."
 		"ping":
 			if msg.has("ts"):
 				var ts: Variant = msg["ts"]
@@ -67,6 +69,8 @@ static func validate(msg: Dictionary) -> String:
 					return "play_card.card_id must be a string."
 				if msg.has("tick") and not _is_tick(msg["tick"]):
 					return "play_card.tick must be a non-negative integer."
+				if msg.has("match_seq") and not _is_tick(msg["match_seq"]):
+					return "play_card.match_seq must be a non-negative integer."
 				var problem := _target_problem(msg.get("target", null))
 				if problem != "":
 					return problem

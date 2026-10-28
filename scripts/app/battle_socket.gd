@@ -206,11 +206,11 @@ func send_play_card(card_id: String, target: Dictionary) -> int:
 
 # 合作本地对局的出牌：已在本机 tick 生效，服务端在本线到达同一 tick 时重放后才回 ack（可能晚于 play_card_timeout），
 # 因此不进出牌超时 / 作废流程，也不重发；ack 只用于诊断。
-func send_lane_input(card_id: String, target: Dictionary, at_tick: int) -> int:
-	return _send_intent("lane_input", {"card_id": card_id, "target": target, "tick": at_tick}, "play_card")
+func send_lane_input(card_id: String, target: Dictionary, at_tick: int, match_seq: int) -> int:
+	return _send_intent("lane_input", {"card_id": card_id, "target": target, "tick": at_tick, "match_seq": match_seq}, "play_card")
 
 
-# 合作本地对局进度（无 seq、无 ack）：{tick, hash_tick?, hash?, over?, decline?}
+# 合作本地对局进度（无 seq、无 ack）：{match_seq, tick, hash_tick?, hash?, over?, decline?}
 func send_lane_progress(fields: Dictionary) -> bool:
 	if state != State.ONLINE:
 		return false

@@ -217,7 +217,8 @@ func _test_real_coop_local(srv) -> void:
 	_check(h.last_snapshot().is_empty(), "local lane: no snapshot for the local client")
 	var sim = CoopLaneRef.build(BattleConfigRef.load_default(), spec)
 	var intro := float(start.get("intro_left", 0.0))
-	h.send({"t": "lane", "tick": 0, "hash_tick": 0, "hash": sim.state_hash()})
+	var mseq := int(start.get("match_seq", 0))
+	h.send({"t": "lane", "tick": 0, "hash_tick": 0, "hash": sim.state_hash(), "match_seq": mseq})
 	var last := Time.get_ticks_msec()
 	var acc := 0.0
 	var since_progress := 0.0
@@ -246,12 +247,12 @@ func _test_real_coop_local(srv) -> void:
 					var at: int = sim.tick
 					sim.play_card("player", cid, {})
 					played_seq = 2
-					h.send({"t": "play_card", "seq": 2, "card_id": cid, "target": {}, "tick": at})
+					h.send({"t": "play_card", "seq": 2, "card_id": cid, "target": {}, "tick": at, "match_seq": mseq})
 					break
 		since_progress += dt
 		if since_progress >= 0.2:
 			since_progress = 0.0
-			var msg := {"t": "lane", "tick": sim.tick}
+			var msg := {"t": "lane", "tick": sim.tick, "match_seq": mseq}
 			msg.merge(pending_hash)
 			pending_hash = {}
 			h.send(msg)
