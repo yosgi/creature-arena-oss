@@ -1263,6 +1263,23 @@ func _test_next_adventure_reteam() -> void:
 	_push({"t": "snapshot", "tick": int(snap2.get("tick", 0)), "state": snap2}, remote)
 	await process_frame
 	_check(app.screen.get_script() == BattleScreen and remote.phase == "battle", "second adventure starts -> battle screen (%s / %s)" % [app.screen.name, remote.phase])
+	# 断线错过准备 / 倒计时广播：在房间页时直接收到下一局的 playing + start + 快照 → 仍切回战斗屏
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "match_seq": 2, "encounter": enc2, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	(app.screen as BattleScreen).next_opponent_requested.emit()
+	await process_frame
+	_check(app.screen.get_script() == RoomScreen and remote.phase == "battle", "back on the room screen, session still in battle phase")
+	_push({"t": "room", "room": _coop_room("playing", {}, {"coop_round": 1, "match_seq": 3, "encounter": enc2}, true)}, remote)
+	_push(_coop_start(3, "bat3", CLAIM, enc2), remote)
+	var snap3 := _real_snapshot(new_team, BOT1)
+	_push({"t": "snapshot", "tick": int(snap3.get("tick", 0)), "state": snap3}, remote)
+	await process_frame
+	await process_frame
+	_check(app.screen.get_script() == BattleScreen, "new match after missed planning -> battle screen (%s)" % app.screen.name)
+	# 错过 planning、重连时已在倒计时：会话回到大厅阶段（之后的新局照常切屏）
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "match_seq": 3, "encounter": enc2, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	_push({"t": "room", "room": _coop_room("countdown", {"s0": {"ready": true}, "s1": {"ready": true}}, {"countdown_left": 2.0, "match_seq": 3, "encounter": enc2}, true)}, remote)
+	await process_frame
+	_check(remote.phase == "lobby" and app.screen.get_script() == RoomScreen, "countdown seen from battle phase -> lobby phase and room screen (%s)" % remote.phase)
 	app.queue_free()
 	await process_frame
 

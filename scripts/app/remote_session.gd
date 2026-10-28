@@ -791,7 +791,8 @@ func _on_room_updated(p_room: Dictionary) -> void:
 		_begin_new_match()
 	# 合作：赛后选好下一名对手，房间回到开战前（准备 / 等人）→ 会话回到大厅阶段。
 	# 否则 phase 停在 battle：改队伍 / 改难度在本地被拦下，下一局开战时 app 也不会切回战斗屏。
-	if is_coop() and phase == PHASE_BATTLE and (rs == "planning" or is_waiting_state(rs) or rs in FULL_STATES):
+	# 也包括 ready / countdown：断线期间错过了 planning 广播、重连时房间已在倒计时
+	if is_coop() and phase == PHASE_BATTLE and (rs == "planning" or rs == "ready" or rs == "countdown" or is_waiting_state(rs) or rs in FULL_STATES):
 		_set_phase(PHASE_LOBBY)
 	room_changed.emit(room)
 	if rs == "closed":

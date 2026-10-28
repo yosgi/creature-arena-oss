@@ -654,6 +654,7 @@ func _start_remote():
 	remote.progress = _get_progress()
 	remote.join_team = RemoteSession.CoopClaims.local_team(remote.progress)
 	remote.phase_changed.connect(_on_remote_phase)
+	remote.sim_changed.connect(_on_remote_sim_changed.bind(remote))
 	remote.ended.connect(show_menu)
 	session = remote
 	_show_room()
@@ -722,6 +723,21 @@ func _on_remote_phase(phase: String) -> void:
 		"error", "lobby", "connecting":
 			if screen == null or screen.get_script() != RoomScreen:
 				_show_room()
+
+
+# 远程会话开了新的一局（新镜像）但 phase 已是 battle（如断线错过了准备 / 倒计时的广播）：
+# phase_changed 不会再触发，这里补切回战斗屏；已在战斗屏时由战斗屏自己重新装配
+func _on_remote_sim_changed(remote) -> void:
+	if remote != session or str(remote.phase) != "battle":
+		return
+	if screen == null or screen.get_script() != BattleScreen:
+		# 延迟到本次信号分发之后再建战斗屏（战斗屏会自己连接 sim_changed）
+		_show_battle_if_still_needed.call_deferred(remote)
+
+
+func _show_battle_if_still_needed(remote) -> void:
+	if remote == session and str(remote.phase) == "battle" and (screen == null or screen.get_script() != BattleScreen):
+		_show_battle()
 
 
 # 旧屏幕可能正处于自身的输入回调中（如 HUD 的 LEAVE），只隐藏、停止处理并延迟释放
