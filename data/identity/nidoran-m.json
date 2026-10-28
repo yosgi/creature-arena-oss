@@ -331,7 +331,7 @@
           "trigger": {
             "on": "signature_hit"
           },
-          "icd": 1.0,
+          "icd": 2.5,
           "effects": [
             {
               "do": "apply_status",

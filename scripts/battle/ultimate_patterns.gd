@@ -182,6 +182,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			radius = 55.0
 	var hit_ids: Array = []
 	if damage:
+		var signature_hit_on_pulse: bool = base_damage_scale(sim.config.move(String(e["move_id"]))) <= 0.0
 		for target in sim.enemy_on_field_units(caster.side):
 			if not target.is_targetable():
 				continue
@@ -197,6 +198,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
 				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
 				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale)
+				# 预警本身不结算伤害的大招（地震）：落地脉冲才是“绝招命中”，由这里触发 signature_hit 个性规则；
+				# 预警有基础伤害的大招已在 _resolve_signature 触发过，脉冲不再重复触发。
+				if amt > 0 and signature_hit_on_pulse:
+					sim.identity.on_signature_hit(sim, caster, target, String(e["move_id"]))
 				if amt > 0 and pattern == "storm":
 					# 风暴可由水、风或冰构成；只有冰属性能够冻结。
 					if pulse_index == 2 and String(sim.config.move(String(e["move_id"])).get("type", "")) == "ice":

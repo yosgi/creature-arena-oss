@@ -2214,6 +2214,7 @@ func _resolve_signature(t: Dictionary) -> void:
 	if caster == null:
 		return
 	identity.on_cast(self, caster, String(t["move_id"]))
+	# 预警无基础伤害的大招（base_scale = 0，地震）在这里不触发 signature_hit，改由造成伤害的落地脉冲触发（UltimatePatterns.pulse）。
 	if base_scale > 0.0:
 		for h in hits:
 			if apply_hit(caster, h, String(t["move_id"]), true, -1, base_scale) > 0:
