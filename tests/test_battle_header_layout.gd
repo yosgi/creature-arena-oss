@@ -32,8 +32,13 @@ func _check_layout(dimensions: Vector2, mode: String) -> void:
 		var card: Rect2 = hud.get_player_card_rect(str(side))
 		_assert(card.size.x > 0.0 and card.position.x >= 0.0 and card.end.x <= dimensions.x,
 			"%s %s: %s card fits width" % [mode, dimensions, side])
-		_assert(card.end.y <= field.position.y and not card.intersects(timer),
-			"%s %s: %s stays clear of timer" % [mode, dimensions, side])
+		_assert(not card.intersects(timer), "%s %s: %s stays clear of timer" % [mode, dimensions, side])
+		if mode == "2v2":
+			# b176534（2v2 HUD 改版）：四席位状态卡移到场地左侧的可展开面板，位于顶栏之下、场地之内
+			_assert(card.position.y >= field.position.y and card.end.y <= field.end.y,
+				"%s %s: %s card sits inside the field below the header" % [mode, dimensions, side])
+		else:
+			_assert(card.end.y <= field.position.y, "%s %s: %s card stays in the header" % [mode, dimensions, side])
 		for unit_id in sim.teams[side]:
 			_assert(card.has_point(hud.get_team_dot_center(str(unit_id))),
 				"%s %s: %s ball stays in its card" % [mode, dimensions, unit_id])
