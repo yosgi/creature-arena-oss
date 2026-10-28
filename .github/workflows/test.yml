@@ -1,0 +1,45 @@
+name: Tests
+
+# PR 到 main 时运行；推送 main 时由 deploy.yml 以 workflow_call 调用，测试通过才部署（见 docs/continuous_deployment.md）
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  headless:
+    name: Godot tests (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # 非服务端测试在一个作业内并行；服务端测试绑定固定端口，单独一个作业内串行
+        group: [nonserver, server]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/creature-arena-godot
+          key: godot-editor-4.7.2-stable
+
+      - name: Install official Godot 4.7.2 (editor only)
+        run: bash tools/ci/install_godot_linux.sh --editor-only
+
+      - name: Run tests
+        env:
+          TEST_TIMEOUT: '600'
+          TEST_LOG_DIR: ${{ runner.temp }}/test-logs
+        run: tools/ci/run_tests.sh ${{ matrix.group }}
+
+      - name: Upload test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ matrix.group }}
+          path: ${{ runner.temp }}/test-logs
+          retention-days: 7

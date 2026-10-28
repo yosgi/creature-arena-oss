@@ -246,14 +246,22 @@ func _t_data() -> void:
 		order.sort()
 		var stances := {}
 		var keys := {}
+		var implemented_forms := 0
 		for pair in order:
 			var form_id: String = pair[1]
 			var e: Dictionary = forms[form_id]
 			stances[String(e.get("stance", ""))] = true
 			var audit: Dictionary = e.get("audit", {})
+			# 0508999（补全 151 名册）给霹雳电球线加了 electrode 占位形态：audit 全 false、没有个性。
+			# 与 test_identity_data 的约定一致：未实现的形态只断言它确实是诚实的占位，不做已实现形态的检查。
+			if not bool(audit.get("implemented", false)):
+				_check(not bool(audit.get("design", true)) and String(audit.get("auto_verified", "x")) == "" and not bool(audit.get("phone_verified", true)) \
+					and String(e.get("identity_key", "")) == "" and String(e.get("vfx", "")) == "" and String(e.get("sfx", "")) == "", "%s is an honest unimplemented placeholder" % form_id)
+				continue
 			_check(bool(audit.get("design", false)) and bool(audit.get("implemented", false)) and String(audit.get("auto_verified", "")) == "tests/test_identity_d.gd" and not bool(audit.get("phone_verified", true)), "%s audit flags" % form_id)
 			var key := String(e.get("identity_key", ""))
 			keys[key] = true
+			implemented_forms += 1
 			var ident: Dictionary = (fam.get("identities", {}) as Dictionary).get(key, {})
 			_check(key != "" and not (ident.get("rules", []) as Array).is_empty(), "%s identity with rules" % form_id)
 			for k in FORM_KEYS:
@@ -294,8 +302,8 @@ func _t_data() -> void:
 			u.setup("v", "player", 0, fam_id, c)
 			u.apply_stage(c, int(e["stage"]))
 			_check(u.role == String(fam["role"]) and u.form_id == form_id and u.stance == String(e["stance"]) and u.identity_key == key, "%s merged (role %s, stance %s)" % [form_id, u.role, u.stance])
-		if forms.size() > 1:
-			_check(keys.size() == forms.size(), "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
+		if implemented_forms > 1:
+			_check(keys.size() == implemented_forms, "%s: every implemented stage has its own identity (evolution changes the rules)" % fam_id)
 		var path := "res://assets/audio/identity/%s.ogg" % fam_id
 		_check(FileAccess.file_exists(path), "%s.ogg extracted" % fam_id)
 		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES_d.md" % fam_id)
@@ -798,6 +806,23 @@ func _t_gastly() -> void:
 	_check(_find(s3.drain_events(), "identity_proc", {"rule_id": "nightmare"}).is_empty(), "awake target: no nightmare burst")
 
 
+# 毒击命中直到本次命中让目标中毒（或刷新 / 叠层），每次命中前把目标血量设回 hp_ratio；返回中毒那次命中的事件。
+func _jab_until_poisoned(sim, src, tgt, jab: String, hp_ratio: float, tries: int = 60) -> Array:
+	var evs: Array = []
+	for i in tries:
+		tgt.hp = int(tgt.max_hp * hp_ratio)
+		sim.apply_hit(src, tgt, jab)
+		evs = sim.drain_events()
+		if _poisoned(evs, tgt):
+			return evs
+	return evs
+
+
+func _poisoned(evs: Array, tgt) -> bool:
+	return not _find(evs, "status_applied", {"unit_id": tgt.id, "status": "poisoned"}).is_empty() \
+		or not _find(evs, "status_stacks_changed", {"unit_id": tgt.id, "status": "poisoned"}).is_empty()
+
+
 func _t_haunter_gengar() -> void:
 	var sim = _duel("gastly", 2, "charmander", Vector2(240, 420), Vector2(240, 280))
 	var me = sim.get_active_unit("player")
@@ -819,14 +844,13 @@ func _t_haunter_gengar() -> void:
 	e2.hp = int(e2.max_hp * 0.8)
 	gg.position = Vector2(240, e2.position.y + gg.radius + e2.radius + 20.0)
 	var jab := _move(s2, gg, "canon_poison_jab")
-	s2.apply_hit(gg, e2, jab)
-	_check(_find(s2.drain_events(), "identity_proc", {"rule_id": "venom_dive"}).is_empty(), "poison on a healthy target does not open the dive")
-	e2.hp = int(e2.max_hp * 0.4)
+	# 0055837 起毒击按原作 30% 概率中毒（不再必中）：重复命中直到真的中毒，再看潜入是否触发
+	var ev1 := _jab_until_poisoned(s2, gg, e2, jab, 0.8)
+	_check(_poisoned(ev1, e2) and _find(ev1, "identity_proc", {"rule_id": "venom_dive"}).is_empty(), "poison on a healthy target does not open the dive")
 	_steps(s2, 0.6)
 	s2.drain_events()
-	s2.apply_hit(gg, e2, jab)
-	var ev2: Array = s2.drain_events()
-	_check(_find(ev2, "identity_proc", {"rule_id": "venom_dive", "decision": "venom_dive"}).size() == 1 and gg.has_status("haste"), "gengar: poison on a weakened target opens the dive")
+	var ev2 := _jab_until_poisoned(s2, gg, e2, jab, 0.4)
+	_check(_poisoned(ev2, e2) and _find(ev2, "identity_proc", {"rule_id": "venom_dive", "decision": "venom_dive"}).size() == 1 and gg.has_status("haste"), "gengar: poison on a weakened target opens the dive")
 	var s3 = _duel("gastly", 3, "charmander", Vector2(240, 420), Vector2(240, 300), false)
 	var g3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -1131,7 +1155,13 @@ func _t_seeded() -> void:
 	var n := 0
 	for fid in FAMILIES:
 		var c: Dictionary = cfg.creature(fid)
-		var stage := BattleUnit.max_stage_of(c)
+		# 用最高的“已实现个性”形态出战：0508999 给霹雳电球线加了无个性的 electrode 占位形态，满级出战看不到 roll_blast
+		var stage := 1
+		var fam_forms: Dictionary = IdentityData.family(fid).get("forms", {})
+		for form_id in fam_forms:
+			if bool((fam_forms[form_id].get("audit", {}) as Dictionary).get("implemented", false)):
+				stage = maxi(stage, int(fam_forms[form_id].get("stage", 1)))
+		stage = mini(stage, BattleUnit.max_stage_of(c))
 		var role := String(IdentityData.family(fid).get("role", ""))
 		var procs := {}
 		var ai := {}
@@ -1141,6 +1171,9 @@ func _t_seeded() -> void:
 			var sim = BattleSim.new(cfg, 700 + n, {}, {"mode": "1v1", "seats": [{"side": "player", "roster": [fid], "start_stage": stage}, {"side": "opponent", "roster": [o[0]], "start_stage": o[1]}]})
 			sim.set_tactics("player", true)
 			sim.set_tactics("opponent", true)
+			if stage < BattleUnit.max_stage_of(c):
+				# 更高阶段是无个性的占位形态（electrode）：战术 AI 会立刻进化过去、个性随之消失，所以本测试把出战单位停在已实现的形态
+				sim.get_active_unit("player").max_evolution_stage = stage
 			while not sim.is_over and sim.elapsed < 480.0:
 				sim.step()
 				for ev in sim.drain_events():

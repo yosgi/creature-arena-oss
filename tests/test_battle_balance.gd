@@ -135,7 +135,8 @@ func _play(sim, mode: String, rng_seed: int, with_bot: bool) -> Dictionary:
 	_bot_mem = {}
 	var bot_every := maxi(1, int(round(BOT_INTERVAL * float(sim.tick_rate))))
 	var limit: float = float(_base["sim"]["match_time_limit"]) + LIMIT_PAD
-	var dr: Dictionary = _base["resources"]["draw"]
+	# 8567ac4（v8 常驻行动）删除了 resources.draw：没有抽牌后抽牌进度统计恒为 0，旧配置仍能读出
+	var dr: Dictionary = (_base["resources"] as Dictionary).get("draw", {})
 	var draw_ratio: float = float(dr.get("on_damage_dealt_per_hp_ratio", 0.0))
 	var draw_cap: float = float(dr.get("per_hit_cap", 0.0))
 	var p_draw_mult: float = float(_base["cards"]["partner"].get("draw_progress_mult", 1.0))
