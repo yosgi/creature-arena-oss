@@ -1132,17 +1132,23 @@ func _on_events(_tick: int, events: Array) -> void:
 # 本地作废的出牌（reason "timeout"）与断线期间未送达的出牌（"disconnected"）同样经此处反馈，不当作成功；
 # 其迟到 ack 由 socket 吞掉，不会二次提示。
 func _on_ack(seq: int, ok: bool, reason: String, intent: String) -> void:
+	# 合作"继续"的 ack（含重连后服务端重放的缓存 ack，它不会再广播房间）：清掉待确认后必须刷新界面，
+	# 否则"继续"会一直禁用到下一条房间消息
 	if intent == "rematch":
-		if seq == _continue_seq:
+		var was_continue: bool = seq == _continue_seq
+		if was_continue:
 			_continue_seq = -1
 		if not ok:
 			rematch_rejected.emit(reason)
+		if was_continue:
+			room_changed.emit(room)
 		return
 	if intent == "select_opponent":
 		if seq == _continue_seq:
 			_continue_seq = -1
 		if not ok:
 			opponent_select_rejected.emit(reason if reason != "" else "rejected")
+		room_changed.emit(room)
 		return
 	if intent == "set_difficulty":
 		difficulty_pending = ""
@@ -1184,6 +1190,7 @@ func _on_peer_resumed() -> void:
 
 
 func _on_fatal_error(code: String, message: String) -> void:
+	_continue_seq = -1
 	if code == "room_closed":
 		_fail(_closed_code(str(socket.fatal_reason)), message)
 		return
@@ -1191,6 +1198,7 @@ func _on_fatal_error(code: String, message: String) -> void:
 
 
 func _on_connection_lost() -> void:
+	_continue_seq = -1
 	_fail("connection_lost", "could not reconnect")
 
 

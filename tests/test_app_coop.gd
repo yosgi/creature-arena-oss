@@ -1310,6 +1310,23 @@ func _test_next_adventure_reteam() -> void:
 	await process_frame
 
 
+# 断线 → 退避后重连 → welcome（last_seq 覆盖已发出的意图，socket 随后重发它）
+func _drop_and_rewelcome(remote: RefCounted, seat: String, room: Dictionary, last_seq: int) -> void:
+	var before := transports.size()
+	_cur().ready_state = 3
+	remote.update(0.016)
+	for i in 20:
+		if transports.size() > before:
+			break
+		remote.update(0.25)
+	_check(transports.size() > before, "reconnect opened a new transport")
+	_cur().ready_state = 1
+	remote.update(0.016)
+	_cur().push({"t": "welcome", "seat": seat, "side": "a1" if seat == "s0" else "a2", "team": "A", "mode": str(room.get("mode", "")), "last_seq": last_seq, "room": room})
+	remote.update(0.016)
+	await process_frame
+
+
 # 屏上是否出现候选对手的名字（合作不再列候选）
 func _has_candidate_text(screen: Node, cands: Array) -> bool:
 	var names: Array[String] = []
@@ -1444,6 +1461,36 @@ func _test_coop_room_states_ui() -> void:
 			else:
 				_check(not screen.continue_button.visible and screen.rematch_button.visible and not screen.rematch_button.disabled and screen.rematch_button.text == Loc.t("room.coop.next.accept"), "%s: guest still gets Ready to continue" % tag)
 				_check(screen.next_opponents_title.text == Loc.t("room.coop.next.guest_chosen"), "%s: guest title while the host re-votes (%s)" % [tag, screen.next_opponents_title.text])
+			# 已发出"继续"、服务端处理了但 ack 未到就断线：重连后 socket 重发，服务端只回缓存 ack、不广播房间。
+			# 界面必须随 ack 刷新，不能一直禁用。
+			if host:
+				var start_room := fin.duplicate(true)
+				_push({"t": "room", "room": _coop_room("finished", {}, start_room, true)}, remote)
+				await process_frame
+				screen.continue_button.pressed.emit()
+				var sel_sent: Array = _cur().sent_of_type("select_opponent")
+				var pending_seq: int = int(sel_sent[-1]["seq"]) if not sel_sent.is_empty() else -1
+				_check(pending_seq > 0 and screen.continue_button.disabled, "%s: replay: Continue sent and pending" % tag)
+				# 服务端已选定，房主断线时清掉了房主的票
+				await _drop_and_rewelcome(remote, my_seat, _coop_room("finished", {}, revote, true), pending_seq)
+				_check(_cur().sent_of_type("select_opponent").size() == 1 and screen.continue_button.disabled, "%s: replay: intent resent after welcome, still pending" % tag)
+				_push({"t": "ack", "seq": pending_seq, "ok": true}, remote)
+				_check(not remote.is_continue_pending() and screen.continue_button.visible and not screen.continue_button.disabled, "%s: replayed ack re-enables Continue without a room message" % tag)
+				_check(screen.next_opponents_title.text == Loc.t("room.coop.next.host"), "%s: replay: host title (%s)" % [tag, screen.next_opponents_title.text])
+			else:
+				var guest_room := revote.duplicate(true)
+				guest_room["rematch"] = {"s0": true, "s1": false}
+				_push({"t": "room", "room": _coop_room("finished", {}, guest_room, true)}, remote)
+				await process_frame
+				screen.rematch_button.pressed.emit()
+				var vote_sent: Array = _cur().sent_of_type("rematch")
+				var pending_seq: int = int(vote_sent[-1]["seq"]) if not vote_sent.is_empty() else -1
+				_check(pending_seq > 0 and screen.rematch_button.disabled, "%s: replay: Ready sent and pending" % tag)
+				# 服务端记了票，队友断线时又清掉（finished 断线清投票）
+				await _drop_and_rewelcome(remote, my_seat, _coop_room("finished", {}, guest_room, true), pending_seq)
+				_check(_cur().sent_of_type("rematch").size() == 1 and screen.rematch_button.disabled, "%s: replay: vote resent after welcome, still pending" % tag)
+				_push({"t": "ack", "seq": pending_seq, "ok": true}, remote)
+				_check(not remote.is_continue_pending() and screen.rematch_button.visible and not screen.rematch_button.disabled and screen.rematch_button.text == Loc.t("room.coop.next.accept"), "%s: replayed ack re-enables Ready to continue without a room message" % tag)
 			# 没有候选（抽取失败）：两人各自点"继续"
 			var none := fin.duplicate(true)
 			none["next_opponents"] = []
