@@ -690,7 +690,8 @@ func tactics_profile(side: String) -> String:
 #   duration（招式未给时长时的缺省）、max_stacks（缺省 1）、refresh（refresh_duration 缺省 | add_stack | ignore）、
 #   clear_on（缺省 ["swap", "faint"]；倒地总是清除）、control（paralysis | sleep | stun）、priority（控制互斥时的覆盖优先级）、
 #   dot_pct / heal_pct（每秒最大 HP 比例 × 层数）、protect（短时屏障：免疫直接伤害与敌方新状态）、
-#   immune_tag + immune_duration（自然结束 / 被唤醒 / 被覆盖后的同类免疫窗口）、crit_immune（免暴击）、taunt。
+#   immune_tag + immune_duration（自然结束 / 被唤醒 / 被覆盖后的同类免疫窗口）、crit_immune（免暴击）、taunt、
+#   immune_types（属性免疫：主 / 副属性在列表中的单位不会被施加，如寄生种子对草属性无效）。
 # 旧键（attack_mult / defense_mult / speed_mult / damage_taken_mult / heal_pct_per_second / damage_pct_per_second）继续有效。
 
 # 兼容旧接口：key 为 attack_mult / defense_mult / speed_mult / damage_taken_mult。
@@ -835,15 +836,27 @@ func crit_rate(attacker, target, move_id: String) -> float:
 	return clampf(float(crit.get("base_rate", 0.0)), 0.0, 1.0)
 
 
+# 属性免疫（状态定义 immune_types）：单位当前主属性或副属性在列表中时，该状态不能施加。
+func status_type_immune(u, status_id: String) -> bool:
+	if u == null:
+		return false
+	# 配置写错（不是数组）时视为无免疫，不在对战中报错；属性名格式由 test_curated_loadouts_151 校验
+	var raw: Variant = config.status_def(status_id).get("immune_types", [])
+	if not raw is Array:
+		return false
+	var types: Array = raw
+	return types.has(u.type) or (u.secondary_type != "" and types.has(u.secondary_type))
+
+
 # 施加状态，返回是否生效。时长 <= 0 时取状态定义的 duration；控制类时长夹到 combat.control_max_duration。
-# 拒绝：未定义 / 单位已倒地 / 处于同 immune_tag 免疫窗口 / 目标处于保护且来源是敌方 / 已有更高或同等优先级的其他控制 /
+# 拒绝：未定义 / 属性免疫（immune_types）/ 单位已倒地 / 处于同 immune_tag 免疫窗口 / 目标处于保护且来源是敌方 / 已有更高或同等优先级的其他控制 /
 # refresh=ignore 且已持有。refresh_duration：重置时长（层数不变，发 status_applied）；add_stack：层数 +1（到上限后只刷新时长），
 # 层数变化发 status_stacks_changed。睡眠 / 眩晕生效时打断前摇（施放中的绝招不受影响）。
 func apply_status(u, status_id: String, duration: float, source_id: String, move_id: String = "") -> bool:
 	if u == null or not u.is_alive() or status_id == "":
 		return false
 	var def: Dictionary = config.status_def(status_id)
-	if def.is_empty():
+	if def.is_empty() or status_type_immune(u, status_id):
 		return false
 	var dur := duration if duration > TIME_EPSILON else float(def.get("duration", 0.0))
 	dur *= UltimatePatterns.status_duration_mult(self, u, status_id)

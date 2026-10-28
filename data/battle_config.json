@@ -1350,6 +1350,9 @@
       "dot_pct": 0.015,
       "drain_to_source": true,
       "duration": 7.0,
+      "immune_types": [
+        "grass"
+      ],
       "max_stacks": 1,
       "refresh": "refresh_duration"
     }
