@@ -1,7 +1,8 @@
 extends SceneTree
 
-# 战斗平衡与性能统计（交接文档第 3、9 节）：20 个固定种子的单人（玩家 bot vs 战术 AI）与 2v2（四席位战术 AI），
-# 以及（核心提供 coop_match 且关卡带 coop 字段时）合作剧情代表关卡。只用事件与公开接口统计，旧版核心也能跑，
+# 战斗平衡与性能统计（交接文档第 3、9 节）：20 个固定种子的单人（玩家 bot vs 战术 AI）与 2v2（四席位战术 AI）。
+# 旧的合作剧情关卡统计依赖已删除的 data/npc_stages.json，已移除；双人冒险（双线 1v1）见 tests/test_coop_balance.gd。
+# 只用事件与公开接口统计，旧版核心也能跑，
 # 用于与上一版对比：时长、换人次数（手动 / 被迫）、来回换人、进化频率、伙伴出牌与在场时长、伙伴伤害 / 回血 / 护盾 /
 # 抽牌进度贡献占比、绝招（自动 / 手动）、暴击率。另测 1v1 / 2v2 每 step 与快照编码（scripts/net/serde.gd）耗时。
 #   godot --headless --path . -s res://tests/test_battle_balance.gd
@@ -47,7 +48,6 @@ func _initialize() -> void:
 	_report("ROOM1V1", room)
 	var duo := _series("2v2", seeds)
 	_report("2V2", duo)
-	_coop_series()
 	if perf:
 		_perf()
 	for r in solo + room + duo:
@@ -92,43 +92,6 @@ func _series(mode: String, n: int) -> Array:
 			sim = BattleSim.new(_cfg(), s)
 		rows.append(_play(sim, mode, s, mode == "1v1"))
 	return rows
-
-
-# 合作剧情代表关卡：首关 / 中段 / 末段（核心提供 coop_match 且关卡数据带 coop_enemy_teams 时）。
-func _coop_series() -> void:
-	var probe = BattleSim.new(_cfg(), 1)
-	if not probe.has_method("apply_coop"):
-		print("COOP skipped: core has no coop_match")
-		return
-	var text := FileAccess.get_file_as_string("res://data/npc_stages.json")
-	var parsed: Variant = JSON.parse_string(text) if text != "" else null
-	if not parsed is Dictionary:
-		print("COOP skipped: npc_stages.json unreadable")
-		return
-	var stages: Array = (parsed as Dictionary).get("stages", [])
-	var picks: Array = []
-	for i in [0, stages.size() / 2, stages.size() - 1]:
-		if i >= 0 and i < stages.size() and not picks.has(stages[i]):
-			picks.append(stages[i])
-	var starters: Array = (parsed as Dictionary).get("starter_families", ["bulbasaur", "charmander", "squirtle"])
-	var rows: Array = []
-	for st in picks:
-		var sd: Dictionary = st
-		var has_coop := sd.has("coop_enemy_teams")
-		for s in [1, 2, 3]:
-			# 动态调用：旧版核心没有 coop_match（本脚本需能在旧版上解析）
-			var sim_script: Variant = BattleSim
-			var coop: Dictionary = sim_script.call("coop_match", sd, starters, starters)
-			var sim = BattleSim.new(_cfg(), 900 + s, {}, coop["match"])
-			sim.apply_coop(coop)
-			var r := _play(sim, "coop", s, false)
-			r["stage"] = String(sd.get("id", "?")) + ("" if has_coop else " (no coop data: default B rosters)")
-			rows.append(r)
-	print("")
-	print("COOP stage | seed | time  winner reason   | evo | partners | faints A/B | A hp left")
-	for r in rows:
-		print("COOP %-40s | %d | %5.1f %-6s %-9s | %3d | %d | %d/%d | %.2f" % [r["stage"], int(r["seed"]), float(r["time"]), r["winner_team"], r["reason"],
-			int(r["evolutions"]), int(r["partners"]), int(r["faints_team"].get("A", 0)), int(r["faints_team"].get("B", 0)), float(r["hp_left_a"])])
 
 
 func _play(sim, mode: String, rng_seed: int, with_bot: bool) -> Dictionary:

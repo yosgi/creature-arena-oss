@@ -22,4 +22,4 @@
 
 ## 验收
 
-`tests/test_coop_duels.gd` 覆盖 60 秒准备、两场独立模拟、三种胜负分支与观战出牌限制。`tests/test_server_coop.gd` 覆盖房间协议、选下一位对手、重连、奖励和排空。`tests/test_server_real_core.gd` 用真实战斗核心验证两场 1v1 的阵容与 AI 战术。
+`tests/test_coop_duels.gd` 覆盖 60 秒准备、两场独立模拟、三种胜负分支与观战出牌限制。`tests/test_server_coop.gd` 覆盖房间协议、选下一位对手、重连、奖励和排空。`tests/test_server_real_core.gd` 用真实战斗核心验证两场 1v1 的阵容与 AI 战术。`tests/test_coop_balance.gd` 用服务端的对手抽取与同样的胜负推进，让 AI 代打两名玩家，按难度统计冒险胜率，并检查每条线都能结束、补赛只在一胜一败时出现。

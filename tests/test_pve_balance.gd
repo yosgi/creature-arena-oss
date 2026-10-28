@@ -3,14 +3,17 @@ extends SceneTree
 # 随机 AI 挑战平衡统计工具（不进 run_all）：对 data/pve_encounters.json 的每个模板，
 # 用初始队伍（妙蛙种子 / 小火龙 / 杰尼龟）在玩家席位、战术 AI default 画像作代理玩家，
 # 对手按模板的阵容 / 画像 / 是否开战术 / 席位加成 / 开局地形，跑固定种子统计胜率。
-# 合作：a1 / a2 各一支初始队伍（default 画像）对 b1 / b2 两支模板合作阵容。
+# 合作：双人冒险的双线 1v1（docs/coop_duel_adventure.md，tests/coop_duel_proxy.gd）：两名代理玩家各带一支初始队伍
+#（default 画像），第一轮分别对 b1 / b2，一胜一败时胜者补赛另一名 AI；对手经服务端 coop_catalog 同一套校验。
+#   CI 只跑单人（--mode=solo）；合作的门禁统计在 tests/test_coop_balance.gd（随机生成对手，与服务端一致）。
 #   godot --headless --path . -s res://tests/test_pve_balance.gd
-#   可选参数：-- --seeds=N  --file=<json 路径>  --mode=solo|coop|both  --only=<id,id,…>  --difficulty=<id>
+#   可选参数：-- --seeds=N  --file=<json 路径>  --mode=solo|coop|both  --only=<id,id,…>  --difficulty=<id>  --generated（按难度随机生成对手，代替逐模板）
 # 断言只做健全性检查（数据通过 PveRules.validate、全部对局结束）；胜率目标见 docs/pve_encounters.md，
 # 不达标时只打印 WARN，不判失败（数值随战斗调参变化，供人工复核）。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
+const CoopDuelProxy := preload("res://tests/coop_duel_proxy.gd")
 
 const DEFAULT_SEEDS := 20
 const SEED_BASE := 7000
@@ -23,6 +26,7 @@ const COOP_TARGETS := {"easy": [0.80, 1.0], "normal": [0.50, 0.70], "hard": [0.2
 const EASY_TEMPLATE_MIN := 0.70
 
 var _base: Dictionary = {}
+var _coop = null   # CoopDuelProxy（只在跑合作时创建）
 var _passes := 0
 var _failures: Array[String] = []
 
@@ -59,6 +63,10 @@ func _initialize() -> void:
 	_check(issues.is_empty(), "validate: %s" % str(issues))
 	print("PVE file %s, seeds %d (base %d), player %s profile %s" % [path, seeds, SEED_BASE, str(PLAYER_TEAM), PLAYER_PROFILE])
 	var t0 := Time.get_ticks_msec()
+	if mode == "coop" or mode == "both":
+		_coop = CoopDuelProxy.new(path, float(_base["sim"]["match_time_limit"]) + LIMIT_PAD)
+		if not _check(_coop.is_ready(), "coop catalog loads %s: %s" % [path, _coop.error]):
+			mode = "solo" if mode == "both" else ""
 	if mode == "solo" or mode == "both":
 		if generated:
 			_generated_series(data, "solo", seeds, only_diff)
@@ -101,7 +109,8 @@ func _generated_series(data: Dictionary, mode: String, seeds: int, only_diff: St
 		var timeouts := 0
 		for i in seeds:
 			var seed := SEED_BASE + i
-			var enc := PveRules.pick(data, diff, mode, seed)
+			# 合作与服务端开战时相同：coop_catalog.pick_encounter（PveRules.pick + 服务端校验）
+			var enc: Dictionary = PveRules.pick(data, diff, mode, seed) if mode == "solo" else _coop.generated(diff, seed)
 			_check(not enc.is_empty(), "generated %s %s seed %d" % [mode, diff, seed])
 			if enc.is_empty():
 				continue
@@ -129,12 +138,15 @@ func _series(data: Dictionary, mode: String, seeds: int, only: String, only_diff
 			if only != "" and not only.split(",").has(tid):
 				continue
 			var enc := PveRules.encounter_of(data, t)
+			var duel_enc: Dictionary = _coop.from_template(data, t, diff) if mode == "coop" else {}
+			if mode == "coop" and not _check(not duel_enc.is_empty(), "coop %s passes server checks" % tid):
+				continue
 			var wins := 0
 			var time_sum := 0.0
 			var timeouts := 0
 			var hp_sum := 0.0
 			for i in seeds:
-				var r := _play(enc, mode, SEED_BASE + i)
+				var r := _play(enc if mode == "solo" else duel_enc, mode, SEED_BASE + i)
 				_check(bool(r["over"]), "%s %s seed %d ends" % [mode, tid, SEED_BASE + i])
 				if String(r["winner_team"]) == "A":
 					wins += 1
@@ -165,46 +177,33 @@ func _series(data: Dictionary, mode: String, seeds: int, only: String, only_diff
 			float(tg[0]) * 100.0, float(tg[1]) * 100.0, "OK" if ok else "WARN"])
 
 
-# 一场对局。solo：player = 初始队伍（战术 default），opponent = 模板；coop：a1 / a2 = 初始队伍，b1 / b2 = 合作阵容。
+# 一场对局。solo：player = 初始队伍（战术 default），opponent = 模板；
+# coop：enc 为服务端格式的遭遇（bots），两名代理玩家各带初始队伍跑完双线 1v1（见 tests/coop_duel_proxy.gd），
+#   time = 第一轮较长一条 + 补赛，hp_left_a = 决胜轮玩家剩余 HP 比之和，任一条线超时则 reason = time_limit。
 func _play(enc: Dictionary, mode: String, rng_seed: int) -> Dictionary:
-	var sim
-	var terrain_side := ""
-	if mode == "solo":
-		var solo: Dictionary = enc["solo"]
-		var opp := {"side": "opponent", "team": "B", "roster": solo["team"]}
-		opp.merge(PveRules.seat_fields(solo["seat_bonus"]))
-		sim = BattleSim.new(_cfg(), rng_seed, {}, {"mode": "1v1", "seats": [
-			{"side": "player", "team": "A", "roster": PLAYER_TEAM.duplicate()}, opp]})
-		sim.set_tactics("player", true, PLAYER_PROFILE)
-		sim.set_tactics("opponent", bool(solo["tactics_enabled"]), String(solo["profile"]))
-		terrain_side = "opponent"
-	else:
-		var seats: Array = [
-			{"side": "a1", "team": "A", "roster": PLAYER_TEAM.duplicate()},
-			{"side": "a2", "team": "A", "roster": PLAYER_TEAM.duplicate()},
-		]
-		var coop: Array = enc["coop"]
-		for i in 2:
-			var seat := {"side": "b%d" % (i + 1), "team": "B", "roster": (coop[i] as Dictionary)["roster"]}
-			seat.merge(PveRules.seat_fields((coop[i] as Dictionary)["seat_bonus"]))
-			seats.append(seat)
-		sim = BattleSim.new(_cfg(), rng_seed, {}, {"mode": "2v2", "seats": seats})
-		sim.set_tactics("a1", true, PLAYER_PROFILE)
-		sim.set_tactics("a2", true, PLAYER_PROFILE)
-		sim.set_tactics("b1", true, String((coop[0] as Dictionary)["profile"]))
-		sim.set_tactics("b2", true, String((coop[1] as Dictionary)["profile"]))
-		terrain_side = "b1"
+	if mode == "coop":
+		var r: Dictionary = _coop.play(enc, [PLAYER_TEAM.duplicate(), PLAYER_TEAM.duplicate()], rng_seed)
+		_check((r["issues"] as Array).is_empty(), "coop %s seed %d: %s" % [enc.get("template_id", "?"), rng_seed, str(r["issues"])])
+		var over := not (r["lanes"] as Array).is_empty()
+		for l in r["lanes"]:
+			over = over and bool((l as Dictionary)["over"])
+		return {"over": over, "time": r["time"], "winner_team": r["winner_team"], "reason": r["reason"], "hp_left_a": r["hp_left_a"]}
+	var solo: Dictionary = enc["solo"]
+	var opp := {"side": "opponent", "team": "B", "roster": solo["team"]}
+	opp.merge(PveRules.seat_fields(solo["seat_bonus"]))
+	var sim = BattleSim.new(_cfg(), rng_seed, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "team": "A", "roster": PLAYER_TEAM.duplicate()}, opp]})
+	sim.set_tactics("player", true, PLAYER_PROFILE)
+	sim.set_tactics("opponent", bool(solo["tactics_enabled"]), String(solo["profile"]))
 	_check(sim.match_issues.is_empty(), "no match issues (%s %s): %s" % [mode, enc["template_id"], str(sim.match_issues)])
 	var terrain := String(enc["terrain"])
 	if terrain != "" and terrain != "neutral":
-		sim.set_terrain(terrain, terrain_side)
+		sim.set_terrain(terrain, "opponent")
 	var limit: float = float(_base["sim"]["match_time_limit"]) + LIMIT_PAD
 	while not sim.is_over and sim.elapsed < limit:
 		sim.step()
 		sim.drain_events()
 	var hp_a := 0.0
-	for side in sim.sides:
-		if String(sim.team_of(side)) == "A":
-			for uid in sim.teams[side]:
-				hp_a += sim.units[uid].hp_ratio()
+	for uid in sim.teams["player"]:
+		hp_a += sim.units[uid].hp_ratio()
 	return {"over": sim.is_over, "time": sim.elapsed, "winner_team": String(sim.winner_team), "reason": sim.end_reason, "hp_left_a": hp_a}
