@@ -47,6 +47,7 @@ func _initialize() -> void:
 	_run("krabby_claw_charge", _t_krabby)
 	_run("kingler_armor_break", _t_kingler)
 	_run("voltorb_roll_blast", _t_voltorb)
+	_run("electrode_volt_explosion", _t_electrode)
 	_run("seeded_1v1_battles_show_identity", _t_seeded)
 	if _failures.is_empty():
 		print("PASS test_identity_d: %d checks, 0 failures" % _passes)
@@ -252,12 +253,6 @@ func _t_data() -> void:
 			var e: Dictionary = forms[form_id]
 			stances[String(e.get("stance", ""))] = true
 			var audit: Dictionary = e.get("audit", {})
-			# 0508999（补全 151 名册）给霹雳电球线加了 electrode 占位形态：audit 全 false、没有个性。
-			# 与 test_identity_data 的约定一致：未实现的形态只断言它确实是诚实的占位，不做已实现形态的检查。
-			if not bool(audit.get("implemented", false)):
-				_check(not bool(audit.get("design", true)) and String(audit.get("auto_verified", "x")) == "" and not bool(audit.get("phone_verified", true)) \
-					and String(e.get("identity_key", "")) == "" and String(e.get("vfx", "")) == "" and String(e.get("sfx", "")) == "", "%s is an honest unimplemented placeholder" % form_id)
-				continue
 			_check(bool(audit.get("design", false)) and bool(audit.get("implemented", false)) and String(audit.get("auto_verified", "")) == "tests/test_identity_d.gd" and not bool(audit.get("phone_verified", true)), "%s audit flags" % form_id)
 			var key := String(e.get("identity_key", ""))
 			keys[key] = true
@@ -1134,6 +1129,122 @@ func _t_voltorb() -> void:
 	_check(v3.counter("spin") <= 1, "stopping drains Spin (%d)" % v3.counter("spin"))
 
 
+# 顽皮雷弹：十万伏特命中也积累转速，满 3 层撞击引发更大的爆炸（explosion），之后恢复空档更长
+func _t_electrode() -> void:
+	var sim = _duel("voltorb", 2, "squirtle", Vector2(240, 540), Vector2(240, 200))
+	var me = sim.get_active_unit("player")
+	var en = sim.get_active_unit("opponent")
+	_check(me.form_id == "electrode" and me.role == "speedster" and me.stance == "charger" and me.move_style == "melee" and me.identity_key == "volt_explosion", "electrode identity fields")
+	var tackle := _move(sim, me, "canon_tackle")
+	var bolt := _move(sim, me, "canon_thunderbolt")
+	_check(tackle == "canon_tackle@electrode" and bolt == "canon_thunderbolt@electrode" and sim.config.move(bolt)["kind"] == "projectile", "Tackle + Thunderbolt kit (both tuned)")
+	# 十万伏特命中积累转速（ICD 内只算一次）
+	sim.apply_hit(me, en, bolt)
+	var evs: Array = sim.drain_events()
+	_check(_find(evs, "identity_proc", {"rule_id": "volt_charge", "decision": "volt_charge"}).size() == 1 and me.counter("spin") == 1, "Thunderbolt hit charges 1 Spin")
+	sim.apply_hit(me, en, bolt)
+	sim.drain_events()
+	_check(me.counter("spin") == 1, "volt_charge respects its ICD")
+	# 滚动再加 2 层（每满 roll.distance 像素一层；_walk 每 tick 12 像素）
+	var roll_d := _electrode_rule("roll")["trigger"]["distance"] as float
+	_walk(sim, me, Vector2.UP, ceilf(roll_d / 12.0) * 12.0 * 2.0 + 2.0)
+	_check(me.counter("spin") == 3, "rolling 2 x %.0f px adds 2 Spin (%d)" % [roll_d, me.counter("spin")])
+	me.position = Vector2(240, en.position.y + me.radius + en.radius + 20.0)
+	sim.identity.reset_positions(sim)
+	sim.apply_hit(me, en, tackle)
+	evs = sim.drain_events()
+	_check(_find(evs, "identity_proc", {"rule_id": "explosion", "decision": "explosion"}).size() == 1 and me.counter("spin") == 0, "Tackle at 3 Spin sets off the Explosion")
+	var blast := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:voltorb:explosion"})
+	_check(blast >= 15, "Explosion damage from Spin + area (%d)" % blast)
+	_check(me.temp_stance() == "blast_recover" and sim.identity.blocks_attack(me) and sim.identity.blocks_movement(me), "recovery gap after the Explosion")
+	var punished: int = int(sim.compute_damage(en, me, "canon_water_gun")["amount"])
+	var rec: float = 0.0
+	for ef in _electrode_rule("explosion")["effects"]:
+		if String(ef["do"]) == "temp_stance":
+			rec = float(ef["duration"])
+	_steps(sim, rec - 0.2)
+	_check(rec > 0.8 and me.temp_stance() == "blast_recover", "the Explosion's recovery (%.1f s) outlasts Voltorb's 0.8 s" % rec)
+	_steps(sim, 0.4)
+	_check(me.temp_stance() == "", "recovery ends")
+	var normal: int = int(sim.compute_damage(en, me, "canon_water_gun")["amount"])
+	_check(punished > normal, "punish the recovery: more damage taken (%d > %d)" % [punished, normal])
+	# 反制：转速不足时撞击不会爆炸
+	var s1 = _duel("voltorb", 2, "squirtle", Vector2(240, 400), Vector2(240, 360))
+	var m1 = s1.get_active_unit("player")
+	s1.identity.counter_change(s1, m1, "spin", 2, true)
+	s1.apply_hit(m1, s1.get_active_unit("opponent"), tackle)
+	_check(_find(s1.drain_events(), "identity_proc", {"rule_id": "explosion"}).is_empty() and m1.counter("spin") == 2, "no Explosion below 3 Spin")
+	# 爆炸半径比霹雳电球大：90 像素外的敌人也会被炸到，横向拉开到 140 像素外才安全
+	var s2 = _sim(_cfg(), 19, _duo("voltorb", 2, "pikachu", "squirtle", "charmander"))
+	_freeze(s2); _mute(s2, s2.get_active_unit("a1"))
+	var v2 = s2.get_active_unit("a1")
+	var t2 = s2.get_active_unit("b1")
+	var near = s2.get_active_unit("b2")
+	v2.position = Vector2(240, 300)
+	t2.position = Vector2(240, 300 - v2.radius - t2.radius - 10.0)
+	near.position = Vector2(240 + 90.0, 300)
+	s2.get_active_unit("a2").position = Vector2(60, 540)
+	s2.identity.reset_positions(s2)
+	s2.identity.counter_change(s2, v2, "spin", 3, true)
+	s2.apply_hit(v2, t2, tackle)
+	var e2: Array = s2.drain_events()
+	_check(_find(e2, "damage", {"target_id": near.id, "move_id": "identity:voltorb:explosion"}).size() == 1, "an enemy 90 px away is caught by the wider Explosion")
+	_clear_icd(v2)
+	_steps(s2, 1.2)
+	s2.drain_events()
+	near.position = Vector2(240 + 140.0, 300)
+	s2.identity.counter_change(s2, v2, "spin", 3, true)
+	s2.apply_hit(v2, t2, tackle)
+	e2 = s2.drain_events()
+	_check(_find(e2, "identity_proc", {"rule_id": "explosion"}).size() == 1 and _find(e2, "damage", {"target_id": near.id}).is_empty(), "an enemy that spread out to 140 px is safe")
+	# 进化必须是升级：同一目标、同样 3 层转速，顽皮雷弹的大爆炸伤害不低于霹雳电球的滚动爆破，且半径更大
+	var blast_of := func(stage: int, rid: String) -> int:
+		var sx = _duel("voltorb", stage, "squirtle", Vector2(240, 400), Vector2(240, 360))
+		var ux = sx.get_active_unit("player")
+		sx.identity.counter_change(sx, ux, "spin", 3, true)
+		sx.apply_hit(ux, sx.get_active_unit("opponent"), _move(sx, ux, "canon_tackle"))
+		return _sum_damage(sx.drain_events(), {"move_id": "identity:voltorb:" + rid})
+	var v_blast: int = blast_of.call(1, "roll_blast")
+	var e_blast: int = blast_of.call(2, "explosion")
+	var v_radius := 0.0
+	var e_radius := 0.0
+	for ef in _voltorb_rule("roll_blast", "roll_blast")["effects"]:
+		if String(ef["do"]) == "bonus_damage":
+			v_radius = float(ef["radius"])
+	for ef in _electrode_rule("explosion")["effects"]:
+		if String(ef["do"]) == "bonus_damage":
+			e_radius = float(ef["radius"])
+	_check(v_blast > 0 and e_blast >= v_blast and e_radius > v_radius, "evolution upgrades the blast: Explosion %d >= Roll Blast %d at 3 Spin, radius %.0f > %.0f" % [e_blast, v_blast, e_radius, v_radius])
+	# 进化差异：霹雳电球的充电光束命中不积累转速
+	var s0 = _duel("voltorb", 1, "squirtle", Vector2(240, 400), Vector2(240, 250))
+	var v0 = s0.get_active_unit("player")
+	s0.apply_hit(v0, s0.get_active_unit("opponent"), _move(s0, v0, "canon_charge_beam"))
+	s0.drain_events()
+	_check(v0.counter("spin") == 0, "voltorb's Charge Beam does not charge Spin (evolution adds it)")
+	# 真实进化：个性切换、转速清零、最大 HP 不下降（占位形态曾因缺 stat_mult 进化后掉血）
+	var s3 = _duel("voltorb", 1, "squirtle", Vector2(240, 400), Vector2(240, 250))
+	var v3 = s3.get_active_unit("player")
+	var hp_before: int = v3.max_hp
+	s3.identity.counter_change(s3, v3, "spin", 2, true)
+	s3.evolve_unit(v3)
+	s3.drain_events()
+	_check(v3.form_id == "electrode" and v3.identity_key == "volt_explosion" and v3.counter("spin") == 0, "evolving switches to volt_explosion and resets Spin")
+	_check(v3.max_hp >= hp_before, "evolving into Electrode does not lower max HP (%d -> %d)" % [hp_before, v3.max_hp])
+
+
+
+func _electrode_rule(rule_id: String) -> Dictionary:
+	return _voltorb_rule("volt_explosion", rule_id)
+
+
+func _voltorb_rule(key: String, rule_id: String) -> Dictionary:
+	var ident: Dictionary = IdentityData.family("voltorb")["identities"][key]
+	for r in ident["rules"]:
+		if String(r["id"]) == rule_id:
+			return r
+	return {}
+
+
 # ---------------------------------------------------------------- 种子 1v1 对战
 
 func _t_seeded() -> void:
@@ -1150,18 +1261,12 @@ func _t_seeded() -> void:
 		"onix": ["quake_slam", "rumble"],
 		"drowzee": ["mind_sap", "deep_trance"],
 		"krabby": ["claw_charge", "crab_break"],
-		"voltorb": ["roll_blast"],
+		"voltorb": ["roll_blast", "explosion"],
 	}
 	var n := 0
 	for fid in FAMILIES:
 		var c: Dictionary = cfg.creature(fid)
-		# 用最高的“已实现个性”形态出战：0508999 给霹雳电球线加了无个性的 electrode 占位形态，满级出战看不到 roll_blast
-		var stage := 1
-		var fam_forms: Dictionary = IdentityData.family(fid).get("forms", {})
-		for form_id in fam_forms:
-			if bool((fam_forms[form_id].get("audit", {}) as Dictionary).get("implemented", false)):
-				stage = maxi(stage, int(fam_forms[form_id].get("stage", 1)))
-		stage = mini(stage, BattleUnit.max_stage_of(c))
+		var stage := BattleUnit.max_stage_of(c)
 		var role := String(IdentityData.family(fid).get("role", ""))
 		var procs := {}
 		var ai := {}
@@ -1171,9 +1276,6 @@ func _t_seeded() -> void:
 			var sim = BattleSim.new(cfg, 700 + n, {}, {"mode": "1v1", "seats": [{"side": "player", "roster": [fid], "start_stage": stage}, {"side": "opponent", "roster": [o[0]], "start_stage": o[1]}]})
 			sim.set_tactics("player", true)
 			sim.set_tactics("opponent", true)
-			if stage < BattleUnit.max_stage_of(c):
-				# 更高阶段是无个性的占位形态（electrode）：战术 AI 会立刻进化过去、个性随之消失，所以本测试把出战单位停在已实现的形态
-				sim.get_active_unit("player").max_evolution_stage = stage
 			while not sim.is_over and sim.elapsed < 480.0:
 				sim.step()
 				for ev in sim.drain_events():

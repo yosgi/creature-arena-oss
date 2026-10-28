@@ -519,20 +519,38 @@ func _t_nidoking() -> void:
 	s0.apply_hit(m0, s0.get_active_unit("opponent"), _mid(s0, m0, "canon_horn_attack"))
 	s0.drain_events()
 	_check(not m0.has_status("haste"), "nidoran-m has no rampage window")
-	# 绝招命中后预备下一次爆发
+	# 绝招命中后预备下一次爆发。ba28be9（#55）起地震的预警不结算伤害（base_damage_scale = 0），
+	# 伤害由三次落地冲击脉冲造成：signature_hit 改由造成伤害的落地脉冲触发（UltimatePatterns.pulse）。
 	var s3 = _duel("nidoran-m", 3, "charmander", 120.0)
 	var k = s3.get_active_unit("player")
 	var t = s3.get_active_unit("opponent")
+	t.status_immune.clear()
 	s3.start_signature(k, k.signature_move_id, t.position)
 	var e3: Array = []
-	_steps(s3, 1.6, e3)
-	# SKIP(nidoking-quake-follow): ba28be9（#55）让地震的预警不再直接结算伤害（base_damage_scale = 0，伤害改由三次落地冲击脉冲造成），
-	# _resolve_signature 因而不再对地震调用 identity.on_signature_hit，尼多王的 quake_follow（减速 + 预备爆发）在实战中永远不触发。
-	# 修复需要让脉冲命中触发 signature_hit，会改变战斗行为，待人工决定；决定后恢复下面的断言。
-	if _proc(e3, "quake_follow", k.id).is_empty():
-		print("SKIP(nidoking-quake-follow): Earthquake pulses never fire signature_hit since ba28be9; quake_follow is dead pending a design decision")
-	else:
-		_check(k.counter("press") == 2 and t.has_status("slow"), "Earthquake hit slows and primes the burst")
+	var first_tick := -1
+	for i in int(5.0 * float(s3.tick_rate)):
+		s3.step()
+		var batch: Array = s3.drain_events()
+		e3.append_array(batch)
+		if first_tick < 0 and not _proc(batch, "quake_follow", k.id).is_empty():
+			first_tick = s3.tick
+			# 断言放在触发当拍：之后的冲击 / 衰减不会掩盖结果
+			_check(k.counter("press") == 2 and t.has_status("slow"), "Earthquake shock slows and primes the burst (press %d)" % k.counter("press"))
+			var shock := _find(batch, "ultimate_pulse", {"unit_id": k.id, "pattern": "quake"})
+			_check(shock.size() == 1 and (shock[0]["hit_ids"] as Array).has(t.id) and _find(batch, "damage", {"target_id": t.id, "source_id": k.id}).size() >= 1, "quake_follow fires on the landing shock that dealt damage")
+	var resolved := _find(e3, "signature_resolved", {"unit_id": k.id})
+	_check(resolved.size() == 1 and (resolved[0]["hit_ids"] as Array).is_empty(), "the Earthquake telegraph itself deals no upfront damage")
+	_check(first_tick > 0 and _proc(e3, "quake_follow", k.id).size() == 1, "quake_follow fires once per Earthquake (%d procs over %d shocks)" % [_proc(e3, "quake_follow", k.id).size(), _find(e3, "ultimate_pulse", {"unit_id": k.id}).size()])
+	_check(_find(e3, "ultimate_pulse", {"unit_id": k.id, "pattern": "quake"}).size() == 3, "Earthquake still lands three shocks")
+	# 反制：冲击落空（目标离开冲击范围）不触发
+	var s4 = _duel("nidoran-m", 3, "charmander", 120.0)
+	var k4 = s4.get_active_unit("player")
+	var t4 = s4.get_active_unit("opponent")
+	s4.start_signature(k4, k4.signature_move_id, t4.position)
+	t4.position = Vector2(60, 60)
+	var e4: Array = []
+	_steps(s4, 5.0, e4)
+	_check(_proc(e4, "quake_follow", k4.id).is_empty() and k4.counter("press") == 0, "no quake_follow when every shock misses")
 
 
 # ---------------------------------------------------------------- 皮皮线（Supporter）
@@ -693,8 +711,11 @@ func _t_ninetales() -> void:
 	var t3 = s3.get_active_unit("opponent")
 	s3.start_signature(n3, n3.signature_move_id, t3.position)
 	var e3: Array = []
-	_steps(s3, 1.8, e3)
+	_steps(s3, 3.6, e3)
 	_check(_proc(e3, "overheat_field", n3.id).size() == 1 and _find(e3, "zone_spawned", {"unit_id": n3.id, "def_id": "fire_ring"}).size() >= 1, "Overheat leaves a fire ring")
+	# 预警已结算伤害的大招（orb）：后续爆炸脉冲命中不再重复触发 signature_hit（只有地震这类预警无伤害的才由脉冲触发）
+	var orb := _find(e3, "ultimate_pulse", {"unit_id": n3.id, "pattern": "orb"})
+	_check(orb.size() == 1 and (orb[0]["hit_ids"] as Array).has(t3.id), "Overheat's follow-up orb pulse hits without a second signature_hit proc")
 
 
 # ---------------------------------------------------------------- 胖丁线（Supporter）

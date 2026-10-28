@@ -45,12 +45,45 @@
     "electrode": {
       "stage": 2,
       "role_source": "project",
-      "stance": "skirmisher",
-      "preferred_range": 145,
+      "stance": "charger",
+      "identity_key": "volt_explosion",
+      "preferred_range": 55,
+      "action_interval_multiplier": 1.3,
+      "move_speed_multiplier": 1.0,
+      "stat_mult": {
+        "hp": 1.26,
+        "attack": 1.15,
+        "defense": 0.9
+      },
+      "ai_profile": {
+        "aggression": 0.82,
+        "flank_bias": 0.6,
+        "commit_seconds": 2.4,
+        "wait_patience": 2.4,
+        "retreat_hp_ratio": 0.3
+      },
+      "moves": [
+        "canon_tackle",
+        "canon_thunderbolt"
+      ],
+      "signature": "canon_discharge",
+      "partner_skill": "canon_rollout",
+      "move_tuning": {
+        "canon_tackle": {
+          "power": 10,
+          "notes": "顽皮雷弹的撞击只是引爆点：威力 14 → 10。伤害集中在 explosion 规则：滚动或十万伏特积累 3 层转速后撞击，半径 100 的大爆炸（每层 6 + 范围 18，强于霹雳电球的每层 6 + 16、半径 80），之后 1.2 秒恢复空档（站定、不能出手、受伤 ×1.3）。"
+        },
+        "canon_thunderbolt": {
+          "power": 8,
+          "notes": "十万伏特用于远程蓄电（命中积累 1 层转速），威力 14 → 8，避免顽皮雷弹靠普通招式压制；伤害集中在大爆炸。"
+        }
+      },
+      "vfx": "identity_electrode",
+      "sfx": "identity_voltorb",
       "audit": {
-        "design": false,
-        "implemented": false,
-        "auto_verified": "",
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
     }
@@ -123,6 +156,97 @@
           ],
           "decision": "roll_blast",
           "vfx": "identity_voltorb",
+          "sfx": "identity_voltorb"
+        }
+      ]
+    },
+    "volt_explosion": {
+      "counters": {
+        "spin": {
+          "max": 4,
+          "decay_seconds": 2.0,
+          "decay_step": true,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "roll",
+          "trigger": {
+            "on": "moved",
+            "distance": 110
+          },
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "spin",
+              "n": 1
+            }
+          ],
+          "vfx": "identity_electrode",
+          "sfx": ""
+        },
+        {
+          "id": "volt_charge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_thunderbolt"
+            ]
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "spin",
+              "n": 1
+            }
+          ],
+          "decision": "volt_charge",
+          "vfx": "identity_electrode",
+          "sfx": ""
+        },
+        {
+          "id": "explosion",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "canon_tackle"
+            ],
+            "require": {
+              "counter": {
+                "id": "spin",
+                "min": 3
+              }
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "spin",
+              "per_stack_power": 6
+            },
+            {
+              "do": "bonus_damage",
+              "power": 18,
+              "type": "electric",
+              "to": "area",
+              "at": "self",
+              "radius": 100
+            },
+            {
+              "do": "temp_stance",
+              "id": "blast_recover",
+              "duration": 1.2,
+              "immobile": true,
+              "no_attack": true,
+              "damage_taken_mult": 1.3
+            }
+          ],
+          "decision": "explosion",
+          "vfx": "identity_electrode",
           "sfx": "identity_voltorb"
         }
       ]
@@ -200,6 +324,93 @@
             "r0": 16,
             "r1": 90,
             "w": 7,
+            "squash": 0.5,
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      }
+    },
+    "identity_electrode": {
+      "type": "electric",
+      "note": "顽皮雷弹个性：滚动与十万伏特命中时螺旋电火花更密；爆炸是比霹雳电球更大的白色闪光 + 双层冲击环 + 放射电火花，之后头顶冒星星（更长的恢复空档）",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 26,
+          "turns": 2.0,
+          "n": 4,
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "sparks",
+        "size": 1.1
+      },
+      "impact": [
+        {
+          "p": "flash",
+          "at": "caster",
+          "r": 64,
+          "life": 0.25,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 16,
+          "r1": 112,
+          "w": 8,
+          "squash": 0.5,
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 10,
+          "r1": 70,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.35
+        },
+        {
+          "p": "starburst",
+          "at": "caster",
+          "n": 10,
+          "r": 52,
+          "life": 0.35
+        },
+        {
+          "p": "stars",
+          "at": "caster",
+          "n": 3,
+          "r": 14,
+          "life": 1.0
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 26,
+            "turns": 2.0,
+            "n": 4,
+            "life": 0.35,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 16,
+            "r1": 112,
+            "w": 8,
             "squash": 0.5,
             "life": 0.45,
             "key": true
