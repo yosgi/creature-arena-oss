@@ -62,7 +62,7 @@ func _run() -> void:
 	await _test_unavailable_server()
 	fake_wall_clock = func() -> float: return Time.get_unix_time_from_system() + wall_offset
 	var base := {
-		"countdown_seconds": 0.3, "reconnect_grace": GRACE, "max_pauses_per_seat": 1,
+		"countdown_seconds": 0.3, "coop_intro_seconds": 0.0, "reconnect_grace": GRACE, "max_pauses_per_seat": 1,
 		"max_messages_per_second": 100, "max_rooms_per_ip_per_minute": 1000, "max_rooms": 100,
 		"max_live_rooms_per_ip": 1000, "web_root": "user://does_not_exist_dir", "max_coop_claims_per_ip_per_minute": 1000,
 		"pve_encounters_path": FIXTURE,
