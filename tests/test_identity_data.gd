@@ -2,7 +2,7 @@ extends SceneTree
 
 # v7 个性数据校验器（docs/v7_unite_contract.md 第 8 节）。
 # STRICT = false（分批进行中）：只对 audit.implemented = true 的形态做完整性检查，骨架形态（implemented = false）
-# 只计数报告；STRICT = true（全部批次完成后由主 Agent 打开）：100 个形态都必须实现。
+# 只计数报告；STRICT = true（全部批次完成后由主 Agent 打开）：前 44 条进化线的 101 个形态都必须实现。
 # 结构性检查（定位、来源、姿态、数值限幅、引用存在、合并无问题）对所有形态始终生效。
 #   godot --headless --path . -s res://tests/test_identity_data.gd
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -12,7 +12,8 @@ const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 
 const STRICT := true
 const EXPECTED_FAMILIES := 44
-const EXPECTED_FORMS := 100
+# 前 100 号形态 + 顽皮雷弹（#101）：它是霹雳电球线（前 44 条之一）的第二形态，按同一份严格合同审核
+const EXPECTED_FORMS := 101
 const BATCHES: Array[String] = ["a", "b", "c", "d"]
 # 定位由主 Agent 按提案固定（内容 Agent 不得改动）。
 const ROLE_TABLE := {
@@ -140,10 +141,8 @@ func _test_families() -> Dictionary:
 		_check(not creature.is_empty(), "%s exists in battle config" % fid)
 		var identities: Dictionary = fam.get("identities", {})
 		var forms: Dictionary = (fam.get("forms", {}) as Dictionary).duplicate()
-		if fid == "voltorb":
-			forms.erase("electrode")  # Electrode belongs to the 101–151 extension.
 		var max_stage := BattleUnit.max_stage_of(creature)
-		_check(forms.size() == max_stage or (fid == "voltorb" and forms.size() == 1 and max_stage == 2), "%s authored v7 forms match stage count (%d / %d)" % [fid, forms.size(), max_stage])
+		_check(forms.size() == max_stage, "%s authored v7 forms match stage count (%d / %d)" % [fid, forms.size(), max_stage])
 		var order: Array = []
 		for form_id in forms:
 			order.append([int((forms[form_id] as Dictionary).get("stage", 0)), String(form_id)])
