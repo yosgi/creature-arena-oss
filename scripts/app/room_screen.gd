@@ -55,6 +55,7 @@ var lobby_scroll: ScrollContainer
 var lobby_touch = null                  # 大厅滚动区的 touch_list（滑动与轻点区分）
 var error_box: VBoxContainer
 var seats_col: VBoxContainer
+var seats_panel: PanelContainer
 var seat_rows: Dictionary = {}      # seat -> {row: HBoxContainer, name: Label, detail: Label, status: Label}
 var draining_label: Label
 var invite_panel: PanelContainer
@@ -225,6 +226,8 @@ func _build() -> void:
 	lobby_box = UiStyle.make_vbox(14)
 	lobby_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lobby_scroll.add_child(lobby_box)
+	# 行显隐变化（如准备 → 倒计时多出席位行）后内容变高：按新的最小高度重新适配，否则滚动区停在旧高度、内容被裁掉
+	lobby_box.minimum_size_changed.connect(func() -> void: _fit_lobby_scroll.call_deferred())
 	# 大厅超出一屏时可拖动滚动；大厅里的按钮都登记到 touch_list（纵向滑动不会误触"离开"等按钮）
 	lobby_touch = TouchList.attach(lobby_scroll)
 	# 合作大厅：难度、两名训练家的阵容、规则。
@@ -250,7 +253,7 @@ func _build() -> void:
 		lobby_diff_buttons[d] = b
 	coop_change_label = UiStyle.make_label("", 24, UiStyle.MUTED)
 	coop_col.add_child(coop_change_label)
-	var seats_panel := UiStyle.make_panel()
+	seats_panel = UiStyle.make_panel()
 	lobby_box.add_child(seats_panel)
 	seats_col = UiStyle.make_vbox(12)
 	seats_panel.add_child(seats_col)
@@ -601,15 +604,25 @@ func _refresh_lobby() -> void:
 	var rs: String = session.get_room_state()
 	var my_seat: String = str(session.seat)
 	var online: bool = session.is_online()
+	# 改队失败提示只属于这一次开战前；开战 / 结束后清掉，下一场准备时不再残留
+	if rs == "playing" or rs == "finished" or rs == "closed":
+		_team_failed = false
 	var team_mode: bool = session.is_two_vs_two()
 	var ids: Array[String] = session.get_display_seat_ids()
 	_ensure_seat_rows(ids)
 	var votes: Dictionary = session.get_rematch_votes()
+	# 合作：准备 / 倒计时只显示两条对战线（训练家 + 对应玩家的队伍与准备状态）；结束后只显示两名玩家（上一场的 AI 阵容已无用）
+	var lanes_only: bool = coop and (rs == "planning" or rs == "countdown")
 	for which in ids:
 		_refresh_seat_row(which, rs, votes)
 		var ai: bool = coop and session.relation_of(which) == "ai"
-		(seat_rows[which]["row"] as Control).visible = (session.has_encounter() if ai else true) and not (coop and rs == "planning" and not ai)
-		(seat_rows[which]["status"] as Control).visible = not (coop and rs == "planning" and ai)
+		var row_visible: bool = session.has_encounter() if ai else true
+		if lanes_only and not ai:
+			row_visible = false
+		elif coop and rs == "finished" and ai:
+			row_visible = false
+		(seat_rows[which]["row"] as Control).visible = row_visible
+	_place_next_actions(coop and rs == "finished")
 
 	var my_ready: bool = session.is_my_ready()
 	var invite_url: String = session.get_invite_url()
@@ -646,12 +659,19 @@ func _refresh_lobby() -> void:
 	var voted := AppSettings.to_bool(votes.get(my_seat, false), false)
 	rematch_button.disabled = not online or voted or draining
 	rematch_button.text = Loc.t("room.rematch_requested" if voted else "room.rematch")
-	next_opponents_box.visible = coop and rs == "finished" and not draining
+	# 合作：队友已离开时无法继续（服务端拒绝 rematch: opponent_left），不再显示选下一位对手
+	var partner_left: bool = coop and rs == "finished" and _partner_left(my_seat)
+	if partner_left:
+		rematch_button.visible = false
+	next_opponents_box.visible = coop and rs == "finished" and not draining and not partner_left
 	if next_opponents_box.visible:
 		var candidates: Array = session.get_next_opponents()
 		var selected: String = session.get_selected_next_opponent()
 		var host: bool = session.is_host_seat(my_seat)
-		next_opponents_title.text = Loc.t("room.coop.next.host" if host else "room.coop.next.guest")
+		var next_key := "room.coop.next.host" if host else "room.coop.next.guest"
+		if selected != "":
+			next_key = "room.coop.next.host_waiting" if host else "room.coop.next.guest_chosen"
+		next_opponents_title.text = Loc.t(next_key)
 		for i in next_opponent_buttons.size():
 			var button: Button = next_opponent_buttons[i]
 			button.visible = i < candidates.size()
@@ -665,7 +685,13 @@ func _refresh_lobby() -> void:
 			var terrain_key := "terrain." + (terrain if terrain != "" else "neutral")
 			button.text = Loc.t("room.coop.next.choice", {"number": i + 1, "name": npc, "terrain": Loc.t(terrain_key) if Loc.has_key(terrain_key) else ""})
 			button.disabled = not host or not online or cid == selected
-			button.modulate = UiStyle.GOLD if cid == selected else Color.WHITE
+			button.modulate = Color.WHITE
+			# 已选中的对手不可再点，但要比未选中的更醒目（禁用样式会把它变暗，看起来像没选中）
+			if cid == selected:
+				button.text = Loc.t("room.coop.difficulty.current", {"name": button.text})
+				button.add_theme_color_override("font_disabled_color", UiStyle.GOLD)
+			else:
+				button.remove_theme_color_override("font_disabled_color")
 		rematch_button.visible = candidates.is_empty() or (not host and selected != "")
 		if not candidates.is_empty():
 			rematch_button.text = Loc.t("room.coop.next.waiting" if voted else "room.coop.next.accept")
@@ -691,7 +717,7 @@ func _refresh_lobby() -> void:
 	elif full:
 		if coop and rs == "planning":
 			status = Loc.t("room.coop.planning.title")
-			sub = Loc.t("room.coop.planning.wait") if my_ready else ""
+			sub = Loc.t("room.coop.planning.wait" if my_ready else "room.coop.planning.edit")
 		elif team_mode:
 			status = Loc.t("room.state.all_joined")
 			sub = Loc.t("room.state.all_joined.wait_others", {"ready": session.count_ready(), "total": total}) if my_ready else Loc.t("room.state.both_joined.tap_ready")
@@ -710,7 +736,9 @@ func _refresh_lobby() -> void:
 				status = Loc.t("room.state.finished")
 				sub = _result_text()
 				var count: int = session.count_rematch_votes()
-				if team_mode and count > 0:
+				if coop and _partner_left(my_seat):
+					sub = Loc.t("room.coop.partner_left") if sub == "" else sub + "\n" + Loc.t("room.coop.partner_left")
+				elif team_mode and count > 0 and not coop:
 					var votes_text := Loc.t("room.state.finished.votes", {"votes": count, "total": total})
 					sub = votes_text if sub == "" else sub + "\n" + votes_text
 			"":
@@ -791,7 +819,15 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 	var team_text := Loc.t("room.team." + str(session.get_seat_team(which)))
 	detail_l.text = Loc.t("room.seat.detail_host" if session.is_host_seat(which) else "room.seat.detail", {"team": team_text})
 	var roster: Array = session.get_seat_roster(which)
-	if not roster.is_empty():
+	if session.is_coop():
+		# 合作两名玩家同队，A / B 队只对 PvP 有意义：只写房主与队伍
+		var parts := PackedStringArray()
+		if session.is_host_seat(which):
+			parts.append(Loc.t("room.seat.host"))
+		if not roster.is_empty():
+			parts.append(session.roster_text(roster))
+		detail_l.text = DOT.join(parts)
+	elif not roster.is_empty():
 		detail_l.text += DOT + session.roster_text(roster)
 	var status_text := Loc.t("room.seat.not_ready")
 	var status_color := UiStyle.MUTED
@@ -803,7 +839,7 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 		status_color = UiStyle.RED
 	elif rs == "finished" or rs == "playing":
 		var wants := rs == "finished" and AppSettings.to_bool(votes.get(which, false), false)
-		status_text = Loc.t("room.seat.wants_rematch" if wants else "room.seat.online")
+		status_text = Loc.t(("room.coop.seat.next_ready" if session.is_coop() else "room.seat.wants_rematch") if wants else "room.seat.online")
 		status_color = UiStyle.GOLD if wants else UiStyle.MUTED
 	elif AppSettings.to_bool(info.get("ready", false), false):
 		status_text = Loc.t("room.seat.ready")
@@ -812,16 +848,53 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 	status_l.add_theme_color_override("font_color", status_color)
 
 
-# AI 席位行：训练家 1/2 分别对应玩家 1/2；准备阶段已显示阵容。
+# AI 席位行 = 一条对战线：训练家 1/2 分别对应玩家 1/2。
+# 准备 / 倒计时：第二行写出该玩家当前队伍（改队后能看到），右侧是该玩家的准备状态；其他状态右侧为"电脑控制"。
 func _refresh_bot_row(which: String, name_l: Label, detail_l: Label, status_l: Label) -> void:
 	var trainer := "1" if which == "b1" else "2"
+	var human := "s0" if which == "b1" else "s1"
+	var rs: String = session.get_room_state()
+	var lane: bool = rs == "planning" or rs == "countdown"
 	name_l.text = Loc.t("room.coop.trainer_lane", {"number": trainer})
+	var rel: String = session.relation_of(human)
 	name_l.add_theme_color_override("font_color", UiStyle.RIVAL_ACCENT)
-	var team_text := Loc.t("room.team." + str(session.get_seat_team(which)))
 	var roster: Array = session.get_seat_roster(which)
-	detail_l.text = team_text + DOT + session.roster_text(roster) if not roster.is_empty() else Loc.t("room.coop.ai_detail", {"team": team_text, "opponent": Loc.t("room.coop.random_opponent")})
+	detail_l.text = session.roster_text(roster) if not roster.is_empty() else Loc.t("room.coop.random_opponent")
 	status_l.text = Loc.t("room.coop.ai_status")
 	status_l.add_theme_color_override("font_color", UiStyle.DIM)
+	if not lane:
+		return
+	var team: Array = session.get_seat_roster(human)
+	if not team.is_empty():
+		detail_l.text += NL + Loc.t("room.coop.lane_you" if rel == "you" else "room.coop.lane_mate", {"team": session.roster_text(team)})
+	var info: Dictionary = session.get_seat_info(human)
+	if not AppSettings.to_bool(info.get("connected", false), false):
+		status_l.text = Loc.t("room.seat.offline")
+		status_l.add_theme_color_override("font_color", UiStyle.RED)
+	elif AppSettings.to_bool(info.get("ready", false), false):
+		status_l.text = Loc.t("room.seat.ready")
+		status_l.add_theme_color_override("font_color", UiStyle.GREEN)
+	else:
+		status_l.text = Loc.t("room.coop.lane_not_ready")
+		status_l.add_theme_color_override("font_color", UiStyle.MUTED)
+
+
+# 合作结束后：另一名真人已离开房间（joined false）
+func _partner_left(my_seat: String) -> bool:
+	for which in session.get_seat_ids():
+		if which != my_seat and not AppSettings.to_bool(session.get_seat_info(which).get("joined", true), true):
+			return true
+	return false
+
+
+# 合作结束：下一位对手与确认按钮放在难度面板下方（不用先滚过席位列表）；其他状态放回操作行之后
+func _place_next_actions(top: bool) -> void:
+	if top:
+		lobby_box.move_child(next_opponents_box, coop_panel.get_index() + 1)
+		lobby_box.move_child(rematch_button, next_opponents_box.get_index() + 1)
+	else:
+		lobby_box.move_child(next_opponents_box, -1)
+		lobby_box.move_child(rematch_button, -1)
 
 
 func _update_countdown() -> void:
@@ -838,6 +911,14 @@ func _result_text() -> String:
 	var outcome: String = session.get_outcome()
 	if outcome == "":
 		return ""
+	if session.is_coop():
+		# 合作：结果属于两人整场挑战，不是"你赢了 / 对手弃权"
+		if outcome == "draw":
+			return Loc.t("result.draw")
+		if outcome == "win":
+			return Loc.t("room.coop.result.win")
+		var why: String = AppSettings.reason_of(session.get_result().get("reason", ""))
+		return Loc.t("room.coop.result.left" if why == "forfeit" else "room.coop.result.lose")
 	var head := Loc.t("result." + outcome)
 	var reason: String = AppSettings.reason_of(session.get_result().get("reason", ""))
 	var reason_key := "result.reason." + reason

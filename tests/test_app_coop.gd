@@ -395,6 +395,7 @@ func _run() -> void:
 	await _test_battle_ui_and_spectate()
 	_test_match_seq_new_match()
 	await _test_next_adventure_reteam()
+	await _test_coop_room_states_ui()
 	_test_real_progress_service()
 	_test_texts_and_errors()
 	_finish()
@@ -1261,6 +1262,78 @@ func _test_next_adventure_reteam() -> void:
 	_check(app.screen.get_script() == BattleScreen and remote.phase == "battle", "second adventure starts -> battle screen (%s / %s)" % [app.screen.name, remote.phase])
 	app.queue_free()
 	await process_frame
+
+
+# 合作大厅各状态的界面：准备阶段两条对战线（玩家队伍 + 准备状态）、倒计时不被裁、结束后操作在上方、
+# 已选对手醒目、队友离开后不再提供下一位对手、结果文案按整场合作、不出现 PvP 的 A / B 队与"想再来一局"。
+func _test_coop_room_states_ui() -> void:
+	for loc in ["en", "zh_CN"]:
+		Loc.set_locale(loc)
+		for my_seat in ["s0", "s1"]:
+			var api := FakeApi.new()
+			api.result = _create_ok(my_seat)
+			var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
+			if my_seat == "s0":
+				remote.start_create_coop("normal", TEAM)
+			else:
+				remote.join_team = FRIEND_TEAM.duplicate()
+				remote.start_join(INVITE)
+			var tag := "%s/%s" % [loc, my_seat]
+			var mate := "s1" if my_seat == "s0" else "s0"
+			var my_lane := "b1" if my_seat == "s0" else "b2"
+			var mate_lane := "b2" if my_seat == "s0" else "b1"
+			_welcome(remote, my_seat, _coop_room("planning", {mate: {"ready": true}}, {"planning_left": 42}, true))
+			var screen = RoomScreen.new()
+			screen.setup(remote, FakeBridge.new())
+			root.add_child(screen)
+			await process_frame
+			var mine_txt := (FakeProgress.new() as FakeProgress).family_display_name(TEAM[0] if my_seat == "s0" else FRIEND_TEAM[0])
+			_check(_row_text(screen, my_lane, "detail").contains(Loc.t("room.coop.lane_you", {"team": ""}).strip_edges()) and _row_text(screen, my_lane, "detail").contains(mine_txt), "%s: own lane shows your team (%s)" % [tag, _row_text(screen, my_lane, "detail")])
+			_check(_row_text(screen, my_lane, "status") == Loc.t("room.coop.lane_not_ready") and _row_text(screen, mate_lane, "status") == Loc.t("room.seat.ready"), "%s: lanes show both players' readiness" % tag)
+			_check(screen.sub_label.text == Loc.t("room.coop.planning.edit") and screen.countdown_label.text == Loc.t("room.coop.planning.timer", {"seconds": 42}), "%s: planning hint and auto-start timer (%s / %s)" % [tag, screen.sub_label.text, screen.countdown_label.text])
+			var all_rows := ""
+			for k in screen.seat_rows:
+				all_rows += _row_text(screen, k, "detail") + "|"
+			_check(not all_rows.contains(Loc.t("room.team.A")) and not all_rows.contains(Loc.t("room.team.B")), "%s: no PvP team letters in co-op rows (%s)" % [tag, all_rows])
+			# 倒计时：席位行增减后滚动区跟着内容高度，倒计时数字不被裁掉
+			_push({"t": "room", "room": _coop_room("countdown", {"s0": {"ready": true}, "s1": {"ready": true}}, {"countdown_left": 2.5}, true)}, remote)
+			for i in 3:
+				await process_frame
+			var need: float = screen.lobby_box.get_combined_minimum_size().y
+			_check(screen.lobby_scroll.size.y + 1.0 >= minf(need, screen.lobby_scroll.custom_minimum_size.y) and screen.lobby_scroll.custom_minimum_size.y + 1.0 >= minf(need, 900.0), "%s: countdown lobby is not clipped (%s of %s)" % [tag, screen.lobby_scroll.custom_minimum_size.y, need])
+			# 结束：操作在席位列表之前；AI 行隐藏
+			var cands := [{"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}, {"template_id": "sea_side", "npc_name_key": "progress.npc.swimmer", "terrain": "water"}]
+			var fin := {"match_seq": 1, "coop_round": 1, "coop_outcomes": {"s0": "win", "s1": "win"}, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}
+			_push({"t": "room", "room": _coop_room("finished", {}, fin, true)}, remote)
+			await process_frame
+			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index() and screen.rematch_button.get_index() < screen.seats_panel.get_index(), "%s: next-opponent actions come before the seat list" % tag)
+			_check(not (screen.seat_rows["b1"]["row"] as Control).visible and (screen.seat_rows["s0"]["row"] as Control).visible, "%s: finished shows players, not the past AI lanes" % tag)
+			_check(screen.sub_label.text == Loc.t("room.coop.result.win"), "%s: co-op result text (%s)" % [tag, screen.sub_label.text])
+			var sel := fin.duplicate(true)
+			sel["selected_next_opponent"] = "cave_rocks"
+			sel["rematch"] = {"s0": true, "s1": false}
+			_push({"t": "room", "room": _coop_room("finished", {}, sel, true)}, remote)
+			await process_frame
+			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index(), "%s: order stays stable across refreshes" % tag)
+			var chosen: Button = screen.next_opponent_buttons[0]
+			_check(chosen.text.begins_with("✓") and not screen.next_opponent_buttons[1].text.begins_with("✓"), "%s: picked opponent is marked (%s)" % [tag, chosen.text])
+			var title_key := "room.coop.next.host_waiting" if my_seat == "s0" else "room.coop.next.guest_chosen"
+			_check(screen.next_opponents_title.text == Loc.t(title_key), "%s: title follows the host's choice (%s)" % [tag, screen.next_opponents_title.text])
+			_check(_row_text(screen, "s0", "status") == Loc.t("room.coop.seat.next_ready"), "%s: co-op vote reads as ready for next, not rematch" % tag)
+			_check(screen.rematch_button.visible == (my_seat == "s1"), "%s: only the guest confirms the host's pick" % tag)
+			# 失败（有人离开）与队友离开
+			var lost := fin.duplicate(true)
+			lost["result"] = {"winner_team": "B", "reason": "forfeit", "forfeit_seat": mate}
+			lost["seats_extra"] = null
+			_push({"t": "room", "room": _coop_room("finished", {mate: {"joined": false, "connected": false}}, lost, true)}, remote)
+			await process_frame
+			_check(screen.sub_label.text.contains(Loc.t("room.coop.result.left")) and screen.sub_label.text.contains(Loc.t("room.coop.partner_left")), "%s: partner left explained (%s)" % [tag, screen.sub_label.text])
+			_check(not screen.next_opponents_box.visible and not screen.rematch_button.visible, "%s: no next opponent once the partner left" % tag)
+			var col: Control = screen.status_label.get_parent()
+			_check(col.size.y <= 1280.0, "%s: finished screen fits 720x1280" % tag)
+			screen.queue_free()
+			await process_frame
+	Loc.set_locale("en")
 
 
 # 与真实进度服务（内存存储）对接：凭据暂存 → 结算 → ack 删除。进度服务尚未提供 v6 接口（begin_pve）时跳过。
