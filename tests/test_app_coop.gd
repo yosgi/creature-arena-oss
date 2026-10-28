@@ -25,6 +25,10 @@ const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const AppMain := preload("res://scripts/app/app_main.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
+const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 
 const NOW := 1_800_000_000.0
 # v7：房间协议 6（合作入口门槛 COOP_MIN_PROTOCOL 仍为 5）
@@ -205,9 +209,24 @@ class FakeProgress extends RefCounted:
 	var next_egg: Dictionary = {"egg_id": "egg-1", "tier": "rare", "duration_sec": 14400}
 	var writer := true
 	var polls := 0
+	var online_team: Array = []
+	var content = null   # 在线编队页（team_picker_screen）需要内容目录；按需加载
 
 	func get_team() -> Array:
 		return team.duplicate()
+
+	func get_online_team() -> Array:
+		return (online_team if not online_team.is_empty() else team).duplicate()
+
+	func set_online_team(t: Array) -> Dictionary:
+		online_team = t.duplicate()
+		return {"ok": true, "error": ""}
+
+	func is_team_error(_code: String) -> bool:
+		return false
+
+	func is_family_unlocked(_f: String) -> bool:
+		return true
 
 	func family_display_name(f: String) -> String:
 		return f.capitalize()
@@ -375,6 +394,7 @@ func _run() -> void:
 	_test_claim_token_privacy()
 	await _test_battle_ui_and_spectate()
 	_test_match_seq_new_match()
+	await _test_next_adventure_reteam()
 	_test_real_progress_service()
 	_test_texts_and_errors()
 	_finish()
@@ -1163,6 +1183,84 @@ func _test_match_seq_new_match() -> void:
 	_check(remote.get_encounter() == enc2, "rematch re-drawn encounter (%s)" % [remote.get_encounter()])
 	_push({"t": "coop_result", "result": _result("A", "knockout", "bat2"), "claim_token": CLAIM2}, remote)
 	_check(p.settle_calls.size() == 2 and api.acks == [CLAIM, CLAIM2] and p.marks == 2, "second match settled with its own claim")
+
+
+# 第二次冒险（赛后选下一名对手 → 准备阶段）：会话已经过一场对战，仍须能重新编队、房主仍能改难度，
+# 新一局开战时 app 回到战斗屏。用真实战斗屏与真实镜像快照，走 app_main 的完整屏幕切换。
+func _real_snapshot(roster: Array, foe: Array) -> Dictionary:
+	var sim := BattleSim.new(BattleConfig.load_default(), 7, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "team": "A", "roster": roster.duplicate()}, {"side": "opponent", "team": "B", "roster": foe.duplicate()}]})
+	return sim.snapshot("player")
+
+
+func _coop_start(seq: int, battle_id: String, token: String, enc: Dictionary) -> Dictionary:
+	var m := _start_msg(seq, battle_id, token, enc)
+	m.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 1, "spectating": false}, true)
+	return m
+
+
+func _test_next_adventure_reteam() -> void:
+	var bridge := FakeBridge.new()
+	var api := FakeApi.new()
+	var p := FakeProgress.new()
+	p.content = ContentIndex.load_default()
+	var app := _make_app(bridge, api, p)
+	await process_frame
+	api.result = _create_ok()
+	app.start_create_coop("normal")
+	await process_frame
+	var remote = app.session
+	_welcome(remote, "s0", _coop_room("planning", {}, {"planning_left": 60, "coop_round": 0}, true))
+	await process_frame
+	# 第一场
+	_push({"t": "room", "room": _coop_room("playing", {}, {"coop_round": 1}, true)}, remote)
+	_push(_coop_start(1, "bat1", CLAIM, ENCOUNTER), remote)
+	var snap := _real_snapshot(TEAM, BOT1)
+	_push({"t": "snapshot", "tick": int(snap.get("tick", 0)), "state": snap}, remote)
+	await process_frame
+	_check(app.screen.get_script() == BattleScreen, "first duel -> battle screen")
+	var outcomes := {"s0": "won", "s1": "won"}
+	var cands := [{"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}, {"template_id": "sea_side", "npc_name_key": "progress.npc.swimmer", "terrain": "water"}]
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "coop_outcomes": outcomes, "next_opponents": cands,
+		"result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
+	# 结算层"下一位对手" → 房间
+	(app.screen as BattleScreen).next_opponent_requested.emit()
+	await process_frame
+	_check(app.screen.get_script() == RoomScreen and app.screen.next_opponents_box.visible, "next opponent -> room with candidates")
+	_check(remote.can_change_difficulty() and app.screen.lobby_diff_row.visible, "host can change difficulty before picking the next opponent")
+	app.screen.next_opponent_buttons[0].pressed.emit()
+	_check(_cur().sent_of_type("select_opponent").size() == 1, "host picks the next opponent")
+	var enc2 := {"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}
+	var planning2 := _coop_room("planning", {}, {"planning_left": 60, "coop_round": 0, "match_seq": 1, "encounter": enc2}, true)
+	_push({"t": "room", "room": planning2}, remote)
+	await process_frame
+	var room_screen = app.screen
+	_check(room_screen.get_script() == RoomScreen and room_screen.quick_team_button.visible and not room_screen.quick_team_button.disabled, "second planning: team editor visible")
+	_check(remote.can_change_difficulty() and room_screen.lobby_diff_row.visible, "second planning: host can still change difficulty")
+	room_screen.quick_team_button.pressed.emit()
+	await process_frame
+	_check(app.screen.get_script() == TeamPickerScreen, "team editor opens the online team picker")
+	var new_team := ["pikachu", "squirtle", "bulbasaur"]
+	if app.screen.get_script() == TeamPickerScreen:
+		app.screen.team_confirmed.emit(new_team)
+		await process_frame
+	var sets := _cur().sent_of_type("set_team")
+	_check(sets.size() == 1 and sets[0]["team"] == new_team, "second planning: set_team sent (%s)" % [sets])
+	_check(app.screen.get_script() == RoomScreen and not str(app.screen.sub_label.text).contains(Loc.t("room.team.update_failed")), "back to the room without a failure note")
+	_check(p.online_team == new_team, "online team saved locally")
+	if sets.size() == 1:
+		_push({"t": "ack", "seq": int(sets[0]["seq"]), "ok": true}, remote)
+	_check(remote.local_team == new_team, "acked team becomes the local team")
+	# 第二场开战 → 回到战斗屏
+	_push({"t": "room", "room": _coop_room("playing", {"s0": {"roster": new_team}}, {"coop_round": 1, "match_seq": 2, "encounter": enc2}, true)}, remote)
+	_push(_coop_start(2, "bat2", CLAIM2, enc2), remote)
+	var snap2 := _real_snapshot(new_team, BOT1)
+	_push({"t": "snapshot", "tick": int(snap2.get("tick", 0)), "state": snap2}, remote)
+	await process_frame
+	_check(app.screen.get_script() == BattleScreen and remote.phase == "battle", "second adventure starts -> battle screen (%s / %s)" % [app.screen.name, remote.phase])
+	app.queue_free()
+	await process_frame
 
 
 # 与真实进度服务（内存存储）对接：凭据暂存 → 结算 → ack 删除。进度服务尚未提供 v6 接口（begin_pve）时跳过。
