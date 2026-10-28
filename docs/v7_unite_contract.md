@@ -151,7 +151,7 @@ canon → roster → battle_config → **identity**。identity 只覆盖它写�
 ## 5. 表现层
 
 1. 定位徽章五种，颜色与形状都不同（色弱也能区分），出现在：单位血条、队伍选择、图鉴列表与详情、HUD 换人 / 伙伴牌、蛋孵化结果。图鉴可按五定位筛选。
-2. 图鉴详情显示：定位与来源（官方 / 官方起点·项目延伸 / 项目）、姿态，以及设计卡（打法、强项、弱点、反制、进化质变）。
+2. 图鉴详情只显示定位徽章与定位名；不显示定位说明、来源（官方 / 项目）、姿态和设计卡（打法、强项、弱点、反制、进化质变）。这些文案仍保留在内容表里供测试与后续使用。
 3. `identity_proc` 按 `vfx` 查找 profile，先查进化线文件的 `vfx_profiles`，再查全局。查不到时按效果类型回退：chain 用 bolt，knockback 用 streak，zone 画圆，shield 用 dome，counter 画层数标记，dash 和 blink 用速度线，charge 用 converge。区域按快照绘制，危险区优先于装饰。
 4. 音效：`identity_proc.sfx` 先查进化线文件的 `sfx_sounds`，再查全局 sounds，缺失时静音。音频文件取自 `asset_library/packs/` 内已收集的 Kenney CC0 包，复制到 `assets/audio/identity/`，并在 `assets/audio/README.md` 记录来源。**禁止从网络下载。**
 5. 手机竖屏 375×667 下技能预警和定位徽章清晰可辨，按钮不被特效遮挡。
