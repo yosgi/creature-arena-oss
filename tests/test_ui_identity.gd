@@ -682,8 +682,10 @@ func _test_hud_badges() -> void:
 	var by_where := {}
 	for b in badges:
 		by_where[str((b as Dictionary)["where"]) + ":" + str((b as Dictionary)["unit_id"])] = str((b as Dictionary)["role"])
-	_check(by_where.get("status_player:player_0", "") == "attacker", "1v1 status card shows own role badge (%s)" % [by_where])
-	_check(by_where.get("status_opponent:opponent_0", "") == "supporter", "1v1 status card shows rival role badge")
+	# 8567ac4（v8 开阔战场）：1v1 顶部不再有状态卡，主战定位徽章只画在战场血条左侧（unit_view）
+	var status_badges := by_where.keys().filter(func(k: String) -> bool: return k.begins_with("status_"))
+	_check(status_badges.is_empty(), "1v1 header draws no status-card role badges (%s)" % [by_where])
+	_check(view.get_unit_view("player_0").role == "attacker" and view.get_unit_view("opponent_0").role == "supporter", "1v1 arena HP bars carry own / rival roles")
 	var swap_roles: Array = []
 	for k in by_where:
 		if str(k).begins_with("card_swap:"):
@@ -704,7 +706,8 @@ func _test_team_picker() -> void:
 	vp.add_child(picker)
 	await _frames(3)
 	var badges: Dictionary = picker.entry_badges
-	_check(badges.size() == 44, "every team picker entry has a role badge (%d)" % badges.size())
+	# 0508999 起编队覆盖完整第一世代：每条进化线一个徽章
+	_check(badges.size() == picker.entry_buttons.size() and badges.size() == picker.content.families.size(), "every team picker entry has a role badge (%d)" % badges.size())
 	var bad: Array = []
 	for fam in badges:
 		var r := str((badges[fam] as Control).get("role"))
@@ -742,6 +745,11 @@ func _test_sfx() -> void:
 	_check(p.play_event(ev, "player"), "family identity sound plays")
 	_check(not p.play_event(ev, "player"), "family sound honours min_interval")
 	p.advance(0.6)
+	# 6470faa 把 buff 换成更长的 status_buff.ogg：等上一条（max_concurrent 1）放完再测对方事件
+	for i in 50:
+		if p.count_active() == 0:
+			break
+		p.advance(0.1)
 	_check(p.play_event(ev, "opponent"), "opponent's identity proc audible (not own_only)")
 	var last: Array = p.history[p.history.size() - 1]
 	_check(float(last[1]) < p.history[0][1], "opponent proc attenuated (%s vs %s)" % [last[1], p.history[0][1]])

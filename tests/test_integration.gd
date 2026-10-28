@@ -142,7 +142,8 @@ func _run_match(placeholders: bool) -> void:
 	var sim = main.session.sim
 	_check(sim != null and not main.session.is_remote(), tag + ": local sim")
 	var field: Rect2 = hud.get_field_rect()
-	_check(field.size.y > hud.size.y * 0.5 and field.position.y > 100, tag + ": field rect sane %s" % field)
+	# 8567ac4（v8 开阔战场）：顶部只剩计时与队伍圆点（TOP_H 206 → 62），场地从顶栏下方开始
+	_check(field.size.y > hud.size.y * 0.5 and field.position.y > 0.0 and field.end.y < hud.size.y, tag + ": field rect sane %s" % field)
 
 	# 无输入也推进：伤害、资源与手牌由战斗与时间产生
 	_tick(main, 12.0)
@@ -151,7 +152,13 @@ func _run_match(placeholders: bool) -> void:
 	for id in sim.units:
 		dmg += sim.units[id].max_hp - sim.units[id].hp
 	_check(dmg > 0, tag + ": units deal damage automatically")
-	_check(seen_events.has("card_drawn"), tag + ": cards drawn")
+	# 8567ac4（v8 固定操作）：不再自然抽牌；手牌常驻换人 / 护盾 / 助战 / 进化四个操作
+	_check(not seen_events.has("card_drawn"), tag + ": no natural card draws")
+	var kinds: Array = []
+	for c in sim.get_hand("player"):
+		kinds.append(str((c as Dictionary).get("kind", "")))
+	for kind in ["swap", "shield", "partner", "evolve"]:
+		_check(kinds.has(kind), tag + ": persistent %s action in hand" % kind)
 	_check(seen_events.has("projectile_launched"), tag + ": projectiles fired")
 
 	# 拒绝：不在手里的卡 → card_rejected，状态不变

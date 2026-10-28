@@ -309,7 +309,11 @@ func _test_hub(locale: String) -> void:
 	hub.settings_imported.connect(func(st: Dictionary) -> void: (events["settings"] as Array).append(st))
 	root.add_child(hub)
 	await _frames()
-	_check(hub.summary_label.text.contains("4") and hub.summary_label.text.contains("44") and hub.summary_label.text.contains("1"), "[%s] summary shows unlocked count and AI wins (%s)" % [locale, hub.summary_label.text])
+	# 0508999 起图鉴 / 编队覆盖完整第一世代（151 形态）：进化线总数取自内容索引，不再写死 44
+	var n_families: int = svc.content.families.size()
+	var n_forms: int = svc.content.forms.size()
+	_check(n_families > 44 and n_forms == 151, "[%s] content covers Gen 1 (%d lines, %d forms)" % [locale, n_families, n_forms])
+	_check(hub.summary_label.text == Loc.t("progress.hub.summary", {"unlocked": 4, "families": n_families, "wins": 1}), "[%s] summary shows unlocked count and AI wins (%s)" % [locale, hub.summary_label.text])
 	_check(not hub.notice_panel.visible, "[%s] no notice on a healthy save" % locale)
 	_check(hub.find_child("Stages", true, false) == null and hub.find_child("Daily", true, false) == null, "[%s] no stage list / daily entries" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
@@ -345,7 +349,7 @@ func _test_hub(locale: String) -> void:
 	(hub.entries["Pokedex"]["button"] as Button).pressed.emit()
 	await _frames()
 	var dex: Control = hub.page
-	_check(dex.cells.size() == 100, "[%s] pokedex lists 100 entries" % locale)
+	_check(dex.cells.size() == n_forms, "[%s] pokedex lists all %d forms (%d)" % [locale, n_forms, dex.cells.size()])
 	_check_layout(dex, "[%s] pokedex" % locale, false)
 	var cat: Dictionary = dex.cells["caterpie"]
 	var rat: Dictionary = dex.cells["rattata"]
@@ -377,13 +381,13 @@ func _test_hub(locale: String) -> void:
 	(hub.entries["Team"]["button"] as Button).pressed.emit()
 	await _frames()
 	var picker: Control = hub.page
-	_check(picker.entry_buttons.size() == 44, "[%s] team picker lists 44 lines" % locale)
+	_check(picker.entry_buttons.size() == n_families, "[%s] team picker lists all %d lines (%d)" % [locale, n_families, picker.entry_buttons.size()])
 	_check_layout(picker, "[%s] team picker" % locale, false)
 	var locked := 0
 	for fam in picker.entry_buttons:
 		if (picker.entry_buttons[fam] as Button).disabled:
 			locked += 1
-	_check(locked == 40, "[%s] 40 locked lines disabled (%d)" % [locale, locked])
+	_check(locked == n_families - 4, "[%s] %d locked lines disabled (%d)" % [locale, n_families - 4, locked])
 	_check((picker.entry_buttons["onix"] as Button).text == Loc.t("pokedex.team.entry_locked", {"dex": "095", "name": Loc.pokemon_name("onix")}), "[%s] locked entry says it hatches from an egg, no stage (%s)" % [locale, (picker.entry_buttons["onix"] as Button).text])
 	_check(not (picker.entry_buttons["abra"] as Button).text.contains(Loc.pokemon_name("abra")) and (picker.entry_buttons["abra"] as Button).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] team picker hides unseen locked lines" % locale)
 	var team_before_detail: Array = picker.selected.duplicate()
@@ -705,7 +709,8 @@ func _test_session(locale: String) -> void:
 	root.add_child(screen)
 	screen.setup(solo, null)
 	await _frames()
-	_check(screen.coop_strip != null and screen.coop_strip.visible and screen.coop_strip.text == solo.pve_strip_text() and screen.reward_panel == null, "[%s] battle screen shows the AI challenge strip" % locale)
+	# 8567ac4 / b176534：单人 AI 挑战不再在战场上悬浮信息条（对手信息在 HUD 左侧抽屉），也没有合作奖励面板
+	_check(screen.coop_strip == null and screen.reward_panel == null, "[%s] battle screen floats no AI challenge strip over the field" % locale)
 	# 对局中出场的敌方形态在对战结束时记为已遇见
 	var enemy0: String = str((solo_enc["team"] as Array)[0])
 	sim.queued.append({"type": "unit_spawned", "unit_id": "o1", "creature_id": enemy0})
@@ -725,7 +730,7 @@ func _test_session(locale: String) -> void:
 	var sim2: FakeSim = made[1]
 	_check(solo.run_id != old_run and solo.run_id == str(svc.active_run().get("run_id", "")) and solo.get_banner() == "", "[%s] rematch begins a new run (%s → %s)" % [locale, old_run, solo.run_id])
 	await _frames()
-	_check(screen.coop_strip.text == solo.pve_strip_text(), "[%s] strip follows the new opponent" % locale)
+	_check(screen.coop_strip == null and solo.pve_strip_text() != "", "[%s] rematch keeps the field clear; session still names the new opponent (%s)" % [locale, solo.pve_strip_text()])
 	# 失败：不计进度，清空 active_run
 	sim2.finish("B")
 	solo.update(0.1)
@@ -798,12 +803,13 @@ func _test_lazy_icons(locale: String) -> void:
 	var dex = PokedexScreen.new()
 	dex.setup(svc, icons)
 	root.add_child(dex)
-	_check(icons.loads == 0 and icons.pending() == 100, "[%s] pokedex decodes no sprite while building (loads %d, pending %d)" % [locale, icons.loads, icons.pending()])
+	var n_forms: int = svc.content.forms.size()
+	_check(icons.loads == 0 and icons.pending() == n_forms, "[%s] pokedex decodes no sprite while building (loads %d, pending %d)" % [locale, icons.loads, icons.pending()])
 	await process_frame
 	_check(icons.loads <= icons.per_frame, "[%s] icons load a few per frame (%d)" % [locale, icons.loads])
 	for i in 30:
 		await process_frame
-	_check(icons.pending() == 0 and icons.loads == 100, "[%s] all icons eventually loaded once (%d)" % [locale, icons.loads])
+	_check(icons.pending() == 0 and icons.loads == n_forms, "[%s] all icons eventually loaded once (%d)" % [locale, icons.loads])
 	var tex: Texture2D = (dex.cells["charmander"]["icon"] as TextureRect).texture
 	_check(tex is AtlasTexture and tex.get_width() <= 64, "[%s] icon is a single small frame (%s)" % [locale, tex])
 	dex.queue_free()
