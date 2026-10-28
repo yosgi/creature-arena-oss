@@ -26,7 +26,8 @@ func _initialize() -> void:
 		sim.step()
 		for event in sim.drain_events():
 			if str(event.get("unit_id", "")) == bird.id and str(event.get("type", "")) == "attack_started":
-				if str(event.get("move_id", "")) == "canon_gust":
+				# #61（1319b3d）给比比鸟的阵风加了 move_tuning，招式 id 变成派生的 canon_gust@pidgeotto
+				if str(event.get("move_id", "")).begins_with("canon_gust"):
 					gusts += 1
 				elif str(event.get("move_id", "")).begins_with("canon_quick_attack"):
 					dives += 1

@@ -38,6 +38,7 @@ const EVENT_FIELDS := {
 	# v3
 	"partner_summoned": ["side", "unit_id", "duration"],
 	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
+	"partner_support_triggered": ["side", "unit_id", "profile_id", "target_id", "position"],  # 883d78b 伙伴支援效果
 	"partner_returned": ["side", "unit_id", "reason"],
 	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
 	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
@@ -449,8 +450,9 @@ func _test_time_limit() -> void:
 func _test_terrain_damage() -> void:
 	# 同种子同状态的两个 sim，只差地形；同一招对同一目标伤害不同
 	var cases := [
-		# v7：杰尼龟线的配招由个性层换成可学的 canon 招式（data/identity/squirtle.json）
-		["water", "player", "canon_water_gun", 1.5],
+		# v7：杰尼龟线的配招由个性层换成可学的 canon 招式（data/identity/squirtle.json）；
+		# #62（cd6a69a）给杰尼龟的水枪加了 move_tuning，单位实际带的是派生招式 <id>@squirtle
+		["water", "player", "canon_water_gun@squirtle", 1.5],
 		["water", "opponent", "ember", 0.5],
 		["grass", "opponent", "razor_leaf", 1.5],
 	]
@@ -834,7 +836,16 @@ func _test_ai_flees_telegraph() -> void:
 	if _check(resolved.size() == 1, "signature resolved"):
 		_check((resolved[0]["hit_ids"] as Array).is_empty(), "player escaped the telegraph")
 	_check(_find(evs, "ai_state_changed", {"unit_id": p.id, "state": "retreating"}).size() >= 1, "player retreats out of zone")
-	_check(o.state != "channeling", "caster leaves channeling after resolve")
+	# ab3a2e8（大招模式）起 channel / laser / quake 模式在结算后继续引导（追加脉冲），模式结束后才离开 channeling
+	var pattern := String(sim.config.move(o.signature_move_id).get("ultimate_pattern", ""))
+	if ["channel", "laser", "quake"].has(pattern):
+		_check(o.state == "channeling", "caster keeps channeling during the %s pattern" % pattern)
+		for i in 4 * sim.tick_rate:
+			if sim.ultimate_effects.is_empty():
+				break
+			sim.step()
+			_drain(sim)
+	_check(o.state != "channeling", "caster leaves channeling after the ultimate ends")
 
 
 # 无障碍后的连续走位：统计每个在场单位相邻两 tick 的位移方向变化。
@@ -943,7 +954,8 @@ func _test_determinism() -> void:
 	var d1 := _play(7, true, seeds)
 	var d2 := _play(7, true, seeds.duplicate())
 	_check(d1["log"] == d2["log"] and d1["final"] == d2["final"] and d1["hands"] == d2["hands"], "same seed + same draw_seeds -> identical event sequence and hands")
-	_check(d1["log"] != a["log"], "explicit draw_seeds change the draws")
+	# 8567ac4 起四个行动常驻、不再抽牌：抽牌流不再被消耗，显式 draw_seeds 不改变对局
+	_check(d1["log"] == a["log"] and d1["hands"] == a["hands"], "explicit draw_seeds leave the match unchanged (no draws since fixed actions)")
 	var s1 = BattleSim.new(_cfg(), 9)
 	var s2 = BattleSim.new(_cfg(), 9)
 	for i in 300:
@@ -1015,17 +1027,20 @@ func _test_draw_stream_isolation() -> void:
 	_check(a["player_view"] == b["player_view"], "player-view snapshot identical every tick (incl. player hand and opponent hand_count)")
 	_check(a["public_events"] == b["public_events"], "public events identical (opponent card contents stripped)")
 	_check(a["player_draws"] == b["player_draws"], "player draws unchanged")
-	_check(a["opponent_draws"] != b["opponent_draws"], "opponent draws changed")
+	# 8567ac4 起不再抽牌：draw seed 对手牌没有可观察的影响（隔离仍由下方 derive_seed / draw_rng 检查覆盖）
+	_check(a["opponent_draws"] == b["opponent_draws"], "opponent draw seed has no observable effect on cards (no draws)")
 	_check((a["opponent_draws"] as Array).size() == (b["opponent_draws"] as Array).size(), "opponent draw count unchanged (only contents differ)")
 	# 改 player 的 draw seed：对称
 	var c := _run_public_trace(11, {"player": 4004, "opponent": 2002})
 	_check(c["damage"] == a["damage"] and c["motion"] == a["motion"], "player draw seed does not touch public stream")
 	_check(c["opponent_view"] == a["opponent_view"], "opponent-view snapshot identical every tick")
-	_check(c["player_draws"] != a["player_draws"] and c["opponent_draws"] == a["opponent_draws"], "only player draws changed")
+	_check(c["player_draws"] == a["player_draws"] and c["opponent_draws"] == a["opponent_draws"], "player draw seed has no observable effect on cards (no draws)")
 	# 缺省 draw_seeds（从主种子派生）与显式传入共用同一公开流
 	var d := _run_public_trace(11, {})
 	_check(d["damage"] == a["damage"] and d["motion"] == a["motion"], "public stream depends only on master seed")
-	_check(d["player_draws"] != a["player_draws"] or d["opponent_draws"] != a["opponent_draws"], "derived draw seeds differ from explicit ones")
+	var derived = BattleSim.new(_cfg(), 11)
+	var explicit = BattleSim.new(_cfg(), 11, seeds_a)
+	_check(derived.draw_rng["player"].seed != explicit.draw_rng["player"].seed and derived.draw_rng["opponent"].seed != explicit.draw_rng["opponent"].seed, "derived draw seeds differ from explicit ones")
 	# 只传一方：另一方从主种子派生
 	var e := _run_public_trace(11, {"opponent": 2002})
 	_check(e["player_draws"] == d["player_draws"] and e["opponent_draws"] == a["opponent_draws"], "partial draw_seeds: missing side falls back to master derivation")

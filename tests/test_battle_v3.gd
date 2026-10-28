@@ -107,7 +107,7 @@ func _initialize() -> void:
 	_run("two_stage_one_card_final", _test_two_stage)
 	_run("three_stage_two_cards", _test_three_stage)
 	_run("evolution_kept_on_swap", _test_evolution_kept)
-	_run("signature_manual_only_before_final", _test_manual_only_before_final)
+	_run("signature_locked_before_final", _test_manual_only_before_final)
 	_run("auto_signature_after_window", _test_auto_signature)
 	_run("window_resets_after_bench", _test_window_resets_after_bench)
 	_run("manual_preempts_auto_once", _test_manual_preempts)
@@ -125,7 +125,7 @@ func _initialize() -> void:
 	_run("barrel_spawn_and_land", _test_barrel_spawn)
 	_run("barrel_broken_by_normal_attack", _test_barrel_normal)
 	_run("barrel_broken_by_manual_signature", _test_barrel_signature)
-	_run("draw_eligibility_and_recycle", _test_draw_rules)
+	_run("fixed_actions_no_draw_or_recycle", _test_draw_rules)
 	_run("v3_reject_reasons", _test_v3_rejects)
 	_run("tactics_uses_new_cards", _test_tactics_v3)
 	_run("snapshot_v3_roundtrip", _test_snapshot_v3)
@@ -435,8 +435,9 @@ func _test_three_stage() -> void:
 	var ch = sim.get_active_unit("player")
 	var base: Dictionary = _base["creatures"]["charmander"]
 	_check(ch.max_evolution_stage == 3, "setup: charmander 3 stages")
+	# #25（ffe0639）：绝招只在最终形态解锁；未满级时照常蓄满，但不生成绝招牌
 	var sig_card := _ready_signature(sim, ch)
-	_check(sig_card != "", "setup: signature card in hand")
+	_check(sig_card == "" and is_equal_approx(ch.signature_charge, 1.0), "stage 1: charged but no ultimate card before the final form")
 	_check(ch.move_ids.has("scratch") and ch.signature_move_id == "flamethrower", "stage 1 moves")
 	_check(_play(sim, "player", "evolve"), "first evolve")
 	var evs := _drain(sim)
@@ -444,7 +445,13 @@ func _test_three_stage() -> void:
 	_check(ch.evolution_stage == 2 and not ch.is_final_stage(), "stage 2 (not final)")
 	_check(_find(evs, "evolved", {"unit_id": ch.id, "stage": 2, "auto_signature_unlocked": false}).size() == 1, "evolved stage 2, auto locked")
 	for k in s2["move_overrides"]:
-		_check(not ch.move_ids.has(String(k)) and ch.move_ids.has(String(s2["move_overrides"][k])), "stage 2 skill change %s -> %s" % [k, s2["move_overrides"][k]])
+		var to := String(s2["move_overrides"][k])
+		# 审核配招（#25）会把不换招的槽位写成 {k: k}：这时只要求招式保留
+		if to == String(k):
+			_check(ch.move_ids.has(to), "stage 2 keeps %s" % to)
+		else:
+			_check(not ch.move_ids.has(String(k)) and ch.move_ids.has(to), "stage 2 skill change %s -> %s" % [k, to])
+	_check(sim.rules.find_signature_card("player", ch.id).is_empty(), "stage 2 (not final): still no ultimate card")
 	_check(ch.max_hp == int(round(float(base["max_hp"]) * float(s2["hp_mult"]))), "stage 2 hp mult")
 	var hp2: int = ch.max_hp
 	_check(_play(sim, "player", "evolve"), "second evolve")
@@ -506,9 +513,16 @@ func _test_manual_only_before_final() -> void:
 	_check(not me.is_final_stage(), "setup: not final")
 	_check(_find(evs, "card_played", {"side": "player"}).is_empty(), "no auto signature before final stage")
 	_check(me.signature_ready_time < 0.001, "manual window does not count before final stage (%.2f)" % me.signature_ready_time)
-	_check(sim.play_card("player", sig, {"point": sim.get_active_unit("opponent").position}), "manual play works before final")
+	# #25（ffe0639）：未满级时绝招牌不存在，手动也打不出；蓄力保留到满级
+	_check(sig == "" and is_equal_approx(me.signature_charge, 1.0), "charged but no ultimate card before final")
+	_check(_find(evs, "signature_ready", {"unit_id": me.id}).is_empty(), "no signature_ready before final")
+	sim.evolve_unit(me)
 	evs = _drain(sim)
-	_check(_find(evs, "card_played", {"card_id": sig, "auto": false}).size() == 1, "manual card_played auto=false")
+	var card: Dictionary = sim.rules.find_signature_card("player", me.id)
+	_check(not card.is_empty() and _find(evs, "signature_ready", {"unit_id": me.id}).size() == 1, "final evolution unlocks the charged ultimate at once")
+	_check(sim.play_card("player", String(card.get("card_id", "")), {"point": sim.get_active_unit("opponent").position}), "manual play works after the final evolution")
+	evs = _drain(sim)
+	_check(_find(evs, "card_played", {"card_id": String(card.get("card_id", "")), "auto": false}).size() == 1, "manual card_played auto=false")
 
 
 # 评审 N3：满级单位带专属牌下场，再换回场后要重新获得完整的手动优先窗口
@@ -562,7 +576,9 @@ func _test_auto_signature() -> void:
 	_check(_find(evs, "card_rejected").is_empty(), "no card_rejected for auto")
 	_step_seconds(sim, 3.0, evs)
 	_check(_find(evs, "signature_telegraph", {"unit_id": me.id}).size() == 1 and _find(evs, "signature_resolved", {"unit_id": me.id}).size() == 1, "resolved exactly once")
-	_check(sim.rules.find_signature_card("player", me.id).is_empty() and me.signature_charge > 0.0 and me.signature_charge < 1.0, "card consumed and next cooldown started")
+	# 064e96e：绝招操作位常驻，释放后留在手里显示 CD；蓄力从 0 重新开始，CD 未好前不可打
+	_check(not sim.rules.find_signature_card("player", me.id).is_empty() and me.signature_charge > 0.0 and me.signature_charge < 1.0, "card stays in its slot and the next cooldown started")
+	_check(String(sim.can_play_card("player", sig, {"point": sim.get_active_unit("opponent").position})["reason"]) == "signature_cooldown", "replay blocked until the cooldown ends")
 	# auto_costs_pokeballs=true：同一张牌、扣球；不足时不自动出
 	var sim2 = _new_sim(5, func(d: Dictionary) -> void:
 		_quiet(d)
@@ -663,9 +679,9 @@ func _test_partner_rules() -> void:
 
 
 func _test_partner_damage() -> void:
+	# 8567ac4：行动常驻后没有 resources.draw（写它会让整个 mutate 报错中断）
 	var sim = _new_sim(9, func(d: Dictionary) -> void:
 		_quiet(d)
-		(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 2.5
 		(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 1.0)
 	_settle(sim)
 	_check(_play(sim, "player", "partner", {"unit_id": "player_1"}), "summon")
@@ -683,7 +699,8 @@ func _test_partner_damage() -> void:
 	var p_charge: float = p.signature_charge
 	sim.apply_hit(p, en, p.move_ids[0])
 	_drain(sim)
-	_check(float(sim.get_side_state("player")["draw_progress"]) > draw0, "partner damage advances draw progress")
+	# 8567ac4（docs/v8_fixed_actions.md）：不再因伤害抽牌，draw_progress 兼容字段恒为 0
+	_check(is_zero_approx(draw0) and is_zero_approx(float(sim.get_side_state("player")["draw_progress"])), "partner damage gives no draw progress (fixed actions)")
 	_check(is_equal_approx(p.signature_charge, p_charge) and is_equal_approx(me.signature_charge, me_charge), "partner damage does not charge signatures")
 	# 受击后退场仍保留 HP
 	var hp1: int = p.hp
@@ -767,8 +784,12 @@ func _test_double_faint() -> void:
 	var sim = _new_sim(13, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["teams"]["opponent"] = ["charmander", "squirtle"]
-		# v7：皮卡丘的绝招由个性层换成 canon 招式，按当前配置的绝招 id 加大威力
+		# v7：皮卡丘的绝招由个性层换成 canon 招式，按当前配置的绝招 id 加大威力；
+		# #25 起绝招只在最终形态可用，测试先进化，所以最终形态（雷丘）的绝招也加大
 		(d["moves"][String(d["creatures"]["pikachu"]["signature"])] as Dictionary)["power"] = 5000
+		for st in d["creatures"]["pikachu"]["evolution"]["stages"]:
+			if (st as Dictionary).has("signature"):
+				(d["moves"][String(st["signature"])] as Dictionary)["power"] = 5000
 		(d["damage"] as Dictionary)["variance"] = 0.0)
 	_settle(sim)
 	_check(_play(sim, "opponent", "partner", {"unit_id": "opponent_1"}), "opponent partner")
@@ -781,6 +802,8 @@ func _test_double_faint() -> void:
 	o0.position = Vector2(205, 220)
 	o1.position = Vector2(275, 220)
 	var me = sim.get_active_unit("player")
+	sim.evolve_unit(me)
+	_drain(sim)
 	me.position = Vector2(240, 420)
 	_set_balls(sim, "player", 5)
 	var sig := _ready_signature(sim, me)
@@ -919,11 +942,14 @@ func _test_support_skills() -> void:
 	_check(su.size() >= 1, "synthesis used at low HP")
 	_check(_find(evs, "heal", {"unit_id": bb.id, "source_id": bb.id, "move_id": "synthesis"}).size() >= 1, "heal event with source_id / move_id")
 	_check(_find(evs, "attack_started", {"move_id": "synthesis"}).is_empty(), "utility skills use skill_used, not attack_started")
-	# 阶段 2：synthesis -> grassy_terrain（field）
+	# aed646d：妙蛙草（阶段 2）把 synthesis 槽换成寄生种子，青草场地改到妙蛙花（阶段 3）
 	var cd_before: float = float(bb.move_cooldowns.get("synthesis", 0.0))
 	sim.evolve_unit(bb)
-	_check(bb.move_ids.has("grassy_terrain"), "stage 2 move override")
-	_check(is_equal_approx(float(bb.move_cooldowns.get("grassy_terrain", -1.0)), cd_before), "overridden move inherits the slot cooldown (no free reset)")
+	_check(bb.move_ids.has("curated_leech_seed") and not bb.move_ids.has("synthesis"), "stage 2 move override (synthesis -> leech seed)")
+	_check(is_equal_approx(float(bb.move_cooldowns.get("curated_leech_seed", -1.0)), cd_before), "overridden move inherits the slot cooldown (no free reset)")
+	sim.evolve_unit(bb)
+	_check(bb.move_ids.has("grassy_terrain") and not bb.move_ids.has("curated_leech_seed"), "stage 3 move override (leech seed -> grassy terrain)")
+	_check(is_equal_approx(float(bb.move_cooldowns.get("grassy_terrain", -1.0)), cd_before), "stage 3 override keeps the slot cooldown too")
 	bb.move_cooldowns["grassy_terrain"] = 0.0
 	var en = sim.get_active_unit("opponent")
 	en.position = bb.position + Vector2(0, -150)
@@ -959,14 +985,22 @@ func _test_partner_skills() -> void:
 	var sim2 = _new_sim(19, _quiet)
 	_settle(sim2)
 	_immortal(sim2)
+	# 主战低血（< GUARD_ALLY_HP）让护卫一入场就用：满血时只在最后 2 秒（last call）用，
+	# 而伙伴先出手普攻的话行动间隔会把护卫推到退场前、前摇来不及结算（见报告，属 AI 行为，非本测试关注点）
+	sim2.get_active_unit("player").hp = int(sim2.get_active_unit("player").max_hp * 0.5)
 	evs.clear()
 	_check(_play(sim2, "player", "partner", {"unit_id": "player_1"}), "squirtle partner")
 	_step_seconds(sim2, float(_base["cards"]["partner"]["duration"]), evs)
 	_check(_find(evs, "partner_skill_used", {"unit_id": "player_1", "move_id": "shell_guard"}).size() == 1, "guard used once")
 	# v5：伙伴护盾有效量 × cards.partner.support_mult
 	var guard_red: float = float(_base["moves"]["shell_guard"]["shield_reduction"]) * float(_base["cards"]["partner"]["support_mult"])
-	var shields := _find(evs, "shield_applied", {"unit_id": "player_0"})
-	_check(shields.size() == 1 and is_equal_approx(float(shields[0]["reduction"]), guard_red), "guard shields the main (x support_mult)")
+	# 883d78b：伙伴入场时的支援效果（杰尼龟 tidal_guard）另给一层护盾，这里只看护卫技能那一层
+	var shields: Array = []
+	for sh in _find(evs, "shield_applied", {"unit_id": "player_0"}):
+		if is_equal_approx(float(sh["reduction"]), guard_red):
+			shields.append(sh)
+	_check(shields.size() == 1, "guard shields the main (x support_mult)")
+	_check(_find(evs, "partner_support_triggered", {"unit_id": "player_1"}).size() == 1, "entry support effect fires once")
 	_check(_find(evs, "status_applied", {"unit_id": "player_1", "status": "taunt"}).size() == 1, "guard taunts")
 	# heal：妙蛙种子伙伴治疗低血主战
 	var sim3 = _new_sim(20, _quiet)
@@ -1039,9 +1073,7 @@ func _inject_barrel(sim, pos: Vector2, hp: int = -1) -> Dictionary:
 
 
 func _test_barrel_normal() -> void:
-	var sim = _new_sim(23, func(d: Dictionary) -> void:
-		_quiet(d)
-		(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 2.5)
+	var sim = _new_sim(23, _quiet)
 	_settle(sim)
 	var me = sim.get_active_unit("player")
 	var b := _inject_barrel(sim, Vector2(240, 300))
@@ -1070,12 +1102,11 @@ func _test_barrel_normal() -> void:
 		var amt: float = float(br[0]["amount"])
 		_check(is_equal_approx(amt, float(_base["barrels"]["reward"]["amount"])), "reward amount from config")
 		var st: Dictionary = sim.get_side_state("player")
-		if kind == "draw":
-			_check(absf(float(st["draw_progress"]) - draw0 - amt) < 0.0001, "draw progress reward only (no per-hit progress)")
-		else:
-			_check(absf(float(st["pokeball_progress"]) - balls0 - amt) < 0.0001 and is_equal_approx(float(st["draw_progress"]), draw0), "pokeball progress reward; barrel hits gave no draw progress")
+		# 8567ac4（docs/v8_fixed_actions.md）：木桶奖励恒为精灵球进度，不再有抽牌奖励
+		_check(kind == "pokeball", "reward kind is pokeball (%s)" % kind)
+		_check(absf(float(st["pokeball_progress"]) - balls0 - amt) < 0.0001 and is_equal_approx(float(st["draw_progress"]), draw0), "pokeball progress reward; barrel hits gave no draw progress")
 	_check(_find(evs, "damage").is_empty(), "no unit damage events for barrel hits")
-	# 奖励种类由 sim.rng 决定：多次破坏两种都会出现
+	# 8567ac4：奖励种类不再随机（不消耗 sim.rng），任何种子都只给精灵球进度
 	var kinds := {}
 	for s in range(30, 45):
 		var s2 = _new_sim(s, _quiet)
@@ -1088,13 +1119,16 @@ func _test_barrel_normal() -> void:
 		s2.resolve_attack(m2)
 		for ev in _find(_drain(s2), "barrel_broken"):
 			kinds[String(ev["reward_kind"])] = true
-	_check(kinds.size() == 2, "both reward kinds appear across seeds (%s)" % str(kinds.keys()))
+	_check(kinds.keys() == ["pokeball"], "only pokeball rewards across seeds (%s)" % str(kinds.keys()))
 
 
 func _test_barrel_signature() -> void:
 	var sim = _new_sim(24, _quiet)
 	_settle(sim)
 	var me = sim.get_active_unit("player")
+	# #25（ffe0639）：手动绝招需要最终形态
+	sim.evolve_unit(me)
+	_drain(sim)
 	me.position = Vector2(240, 420)
 	var b := _inject_barrel(sim, Vector2(240, 300))
 	_set_balls(sim, "player", 5)
@@ -1107,35 +1141,37 @@ func _test_barrel_signature() -> void:
 	_check(_find(evs, "barrel_broken", {"barrel_id": "barrel_77", "side": "player"}).size() == 1 and sim.barrels.is_empty(), "signature breaks barrel")
 
 
-# ---------------------------------------------------------------- 抽牌资格与废牌
+# ---------------------------------------------------------------- 固定操作（原抽牌资格与废牌）
 
-func _count_draws(sim, side: String, n: int) -> Dictionary:
-	var out := {}
-	for i in n:
-		var id: String = sim.rules._pick_draw(sim, side)
-		out[id] = int(out.get(id, 0)) + 1
+# 8567ac4（docs/v8_fixed_actions.md）起四个操作常驻：不再抽牌、不再回收废牌（card_drawn / card_recycled 不再发出），
+# 暂时或永久打不出的操作只置灰（can_play_card 给出原因），draw_progress 兼容字段恒为 0。
+const FIXED_KINDS := ["swap", "shield", "partner", "evolve"]
+
+
+func _fixed_ids(sim, side: String) -> Array:
+	var out: Array = []
+	for c in sim.get_hand(side):
+		if String(c["kind"]) != "signature":
+			out.append(String(c["card_id"]))
 	return out
 
 
 func _test_draw_rules() -> void:
-	var refund: float = float(_base["cards"]["draw_rules"]["recycle_draw_progress"])
-	# 全队最终阶段：不抽 evolve；手中 evolve 立即回收并返还进度
+	# 全队最终阶段：进化操作留在原位、置灰 max_stage，不回收、不返还进度
 	var sim = _new_sim(25, _quiet)
 	_settle(sim)
-	sim.rules.sides["player"]["hand"] = []
 	var ev := _give(sim, "player", "evolve")
+	_check(ev == "player_evolve", "evolve is the persistent fixed action")
 	for uid in sim.teams["player"]:
 		var u = sim.units[uid]
 		while not u.is_final_stage():
 			sim.evolve_unit(u)
 	_drain(sim)
-	sim.step()
-	var evs := _drain(sim)
-	var rc := _find(evs, "card_recycled", {"side": "player", "card_id": ev})
-	_check(rc.size() == 1 and String(rc[0]["reason"]) == "max_stage" and String(rc[0]["def_id"]) == "evolve" and is_equal_approx(float(rc[0]["refund"]), refund), "evolve recycled when team fully evolved")
-	_check(sim.rules.find_card("player", ev).is_empty() and absf(float(sim.get_side_state("player")["draw_progress"]) - refund) < 0.0001, "card removed, draw progress refunded (%.3f)" % float(sim.get_side_state("player")["draw_progress"]))
-	_check(not _count_draws(sim, "player", 2000).has("evolve"), "no evolve drawn when team fully evolved")
-	_check(_count_draws(sim, "opponent", 2000).has("evolve"), "other side still draws evolve")
+	var evs: Array = []
+	_step_seconds(sim, 1.0, evs)
+	_check(_find(evs, "card_recycled").is_empty() and _find(evs, "card_drawn").is_empty(), "no recycle / draw when team fully evolved")
+	_check(not sim.rules.find_card("player", ev).is_empty() and String(sim.can_play_card("player", ev, {})["reason"]) == "max_stage", "evolve stays, greyed with max_stage")
+	_check(is_zero_approx(float(sim.get_side_state("player")["draw_progress"])), "draw progress stays 0")
 	# 只有在场主战进化满、队友未满：evolve 暂时不可用但不回收
 	var simb = _new_sim(26, _quiet)
 	_settle(simb)
@@ -1144,7 +1180,7 @@ func _test_draw_rules() -> void:
 	simb.evolve_unit(pk)
 	_step_seconds(simb, 0.2)
 	_check(not simb.rules.find_card("player", evb).is_empty() and String(simb.can_play_card("player", evb, {})["reason"]) == "max_stage", "temporarily unusable evolve stays in hand")
-	# 伙伴在场：伙伴权重 × partner_weight_when_active；伙伴是唯一后备时伙伴牌暂留
+	# 伙伴是唯一后备且已在场：伙伴操作保留、置灰 partner_active
 	var sim2 = _new_sim(27, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["teams"]["player"] = ["pikachu", "squirtle"])
@@ -1152,10 +1188,8 @@ func _test_draw_rules() -> void:
 	_check(_play(sim2, "player", "partner", {"unit_id": "player_1"}), "summon only reserve")
 	var keep := _give(sim2, "player", "partner")
 	_step_seconds(sim2, 0.2)
-	_check(not sim2.rules.find_card("player", keep).is_empty(), "partner card kept while the reserve is out as partner")
-	var counts := _count_draws(sim2, "player", 2000)
-	_check(not counts.has("partner") and not counts.has("swap"), "no partner / swap drawn without benched reserve")
-	# 无存活后备：swap / partner 回收
+	_check(not sim2.rules.find_card("player", keep).is_empty() and String(sim2.can_play_card("player", keep, {})["reason"]) == "partner_active", "partner action kept while the reserve is out as partner")
+	# 无存活后备：换人 / 伙伴都保留，置灰 no_bench
 	var sim3 = _new_sim(28, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["teams"]["player"] = ["pikachu", "squirtle"])
@@ -1167,29 +1201,26 @@ func _test_draw_rules() -> void:
 	_drain(sim3)
 	sim3.step()
 	evs = _drain(sim3)
-	# v5：常驻换人牌永不回收（置灰 no_bench），伙伴牌照常回收
-	_check(sw == "player_swap" and _find(evs, "card_recycled", {"card_id": sw}).is_empty() and _find(evs, "card_recycled", {"card_id": pc, "reason": "no_bench"}).size() == 1, "partner recycled without reserve, persistent swap kept")
-	_check(not sim3.rules.find_card("player", sw).is_empty() and sim3.rules.find_card("player", pc).is_empty(), "recycled partner left the hand, swap stays")
-	_check(String(sim3.can_play_card("player", sw, {})["reason"]) == "no_bench", "swap greyed with no_bench")
-	# 伙伴在场时伙伴牌权重（默认 0 = 暂停）
+	_check(sw == "player_swap" and pc == "player_partner" and _find(evs, "card_recycled").is_empty(), "no recycle without reserve")
+	_check(not sim3.rules.find_card("player", sw).is_empty() and not sim3.rules.find_card("player", pc).is_empty(), "swap and partner stay in their slots")
+	_check(String(sim3.can_play_card("player", sw, {})["reason"]) == "no_bench" and String(sim3.can_play_card("player", pc, {})["reason"]) == "no_bench", "swap / partner greyed with no_bench")
+	# 伙伴在场时也不抽牌：手牌始终是四个固定操作
 	var sim4 = _new_sim(29, _quiet)
 	_settle(sim4)
 	_check(_play(sim4, "player", "partner", {"unit_id": "player_1"}), "partner active")
-	var c4 := _count_draws(sim4, "player", 2000)
-	var mult: float = float(_base["cards"]["draw_rules"]["partner_weight_when_active"])
-	if mult <= 0.0:
-		_check(not c4.has("partner"), "partner paused while a partner is active")
-	_check(not c4.has("swap") and c4.has("shield") and c4.has("evolve"), "other cards still drawn (swap never drawn)")
-	# 初始手牌也遵守资格
+	evs.clear()
+	_step_seconds(sim4, 3.0, evs)
+	_check(_find(evs, "card_drawn").is_empty() and _fixed_ids(sim4, "player") == ["player_swap", "player_shield", "player_partner", "player_evolve"], "no draws; hand is the four fixed actions")
+	# 初始手牌：单只宝可梦也拿到四个固定操作，伙伴 / 换人置灰
 	for s in [1, 2, 3, 4, 5]:
 		var solo = _new_sim(s, func(d: Dictionary) -> void:
 			d["teams"]["player"] = ["pikachu"])
-		var swaps := 0
+		var kinds: Array = []
 		for c in solo.get_hand("player"):
-			_check(String(c["kind"]) != "partner", "solo start hand has no partner (seed %d)" % s)
-			if String(c["kind"]) == "swap":
-				swaps += 1
-		_check(swaps == 1 and String(solo.get_hand("player")[0]["card_id"]) == "player_swap", "solo start hand has exactly the persistent swap (seed %d)" % s)
+			kinds.append(String(c["kind"]))
+		_check(kinds == FIXED_KINDS and String(solo.get_hand("player")[0]["card_id"]) == "player_swap", "solo start hand is the four fixed actions (seed %d: %s)" % [s, str(kinds)])
+		_set_balls(solo, "player", 5)
+		_check(String(solo.can_play_card("player", "player_partner", {})["reason"]) == "no_bench", "solo partner greyed (seed %d)" % s)
 
 
 func _test_v3_rejects() -> void:
@@ -1201,8 +1232,10 @@ func _test_v3_rejects() -> void:
 	_expect_reject(sim, "player", ev, {}, "unit_busy")
 	_settle(sim)
 	var me = sim.get_active_unit("player")
-	var sig := _ready_signature(sim, me)
-	_check(sim.play_card("player", sig, {"point": sim.get_active_unit("opponent").position}), "channeling")
+	# #25（ffe0639）：未满级不能手动放绝招；用内部入口让未满级单位进入引导（与 AI / 个性层释放同一路径），
+	# 只为覆盖 evolve 的 unit_busy 分支（满级后 evolve 先报 max_stage）
+	sim.start_signature(me, me.signature_move_id, sim.get_active_unit("opponent").position)
+	_check(me.state == "channeling" and not me.is_final_stage(), "channeling")
 	_expect_reject(sim, "player", ev, {}, "unit_busy")
 	_step_seconds(sim, 2.0)
 	sim.evolve_unit(me)
@@ -1286,7 +1319,8 @@ func _test_tactics_v3() -> void:
 	var osig3 := _ready_signature(sim3, o3)
 	evs.clear()
 	_step_seconds(sim3, 1.0, evs)
-	_check(_find(evs, "card_played", {"card_id": osig3, "auto": false}).size() == 1, "tactics plays signature manually before final stage")
+	# #25（ffe0639）：未满级没有绝招牌，战术 AI 也就不会出绝招
+	_check(osig3 == "" and _find(evs, "card_played", {"side": "opponent", "kind": "signature"}).is_empty(), "no ultimate card or play before final stage")
 
 
 # ---------------------------------------------------------------- 快照
@@ -1568,7 +1602,8 @@ func _test_replay() -> void:
 	_check(same, "same seed + same draw_seeds + same inputs -> identical event sequence")
 	_check(var_to_str(a["sim"].snapshot("player")) == var_to_str(b["sim"].snapshot("player")), "identical final snapshot")
 	var c := _play_match(7, {"player": 99, "opponent": -0x7777_0000_1111})
-	_check(c["log"] != a["log"], "different player draw seed changes the match (bot plays its cards)")
+	# 8567ac4：固定操作后不再抽牌，抽牌流（draw_seeds）不再影响对局；公开流仍由主种子决定
+	_check(c["log"] == a["log"], "different player draw seed no longer changes the match (no draws)")
 	var d := _play_match(8, seeds)
 	_check(d["log"] != a["log"], "different master seed -> different sequence")
 
@@ -1581,11 +1616,22 @@ func _median(values: Array) -> float:
 	return float(v[v.size() / 2])
 
 
+# 默认 1v1 两队不对称（player：皮卡丘首发；opponent：小火龙首发），阵容本身就偏向一方：
+# 偶数种子交换两队，胜率断言衡量的是"玩家 bot vs 战术 AI"，而不是两套默认阵容的强弱。
+static func _swap_teams(d: Dictionary) -> void:
+	var t: Variant = d["teams"]["player"]
+	d["teams"]["player"] = d["teams"]["opponent"]
+	d["teams"]["opponent"] = t
+
+
 # 跑 n 个种子并打印统计；返回汇总供断言。
 func _balance_report(n: int, validate: bool) -> Dictionary:
 	var rows: Array = []
 	for s in range(1, n + 1):
-		rows.append(_play_match(s, {}, Callable(), validate))
+		var swapped := s % 2 == 0
+		var r := _play_match(s, {}, _swap_teams if swapped else Callable(), validate)
+		r["swapped"] = swapped
+		rows.append(r)
 	print("")
 	print("BALANCE seed |  time winner   reason     | cards P/O | evo | 3-stage final | partner drawn/played | sig auto/manual | barrels (draw/ball) | stuck P/O s | proj hit")
 	var wins := {"player": 0, "opponent": 0, "draw": 0}
@@ -1636,6 +1682,14 @@ func _balance_report(n: int, validate: bool) -> Dictionary:
 	var hit_rate: float = float(tot["proj_hit"]) / float(maxi(1, int(tot["proj"])))
 	var sig_total: int = int(tot["auto"]) + int(tot["manual"])
 	print("BALANCE summary (%d seeds): bot wins P/O/D = %d/%d/%d" % [rows.size(), wins["player"], wins["opponent"], wins["draw"]])
+	var seat := {"default": [0, 0], "swapped": [0, 0]}
+	for r in rows:
+		var key := "swapped" if bool(r.get("swapped", false)) else "default"
+		seat[key][1] = int(seat[key][1]) + 1
+		if String(r["winner"]) == "player":
+			seat[key][0] = int(seat[key][0]) + 1
+	# 两种坐法的胜率差很大说明默认阵容不对称（数值供人工对比，不断言）
+	print("BALANCE bot wins by seating: default teams %d/%d, swapped teams %d/%d" % [seat["default"][0], seat["default"][1], seat["swapped"][0], seat["swapped"][1]])
 	print("BALANCE duration min/median/max = %.1f/%.1f/%.1f s, %d/%d in [%.0f, %.0f], knockouts %d" % [sorted_times[0], _median(times), sorted_times[-1], in_range, rows.size(), MATCH_MIN, MATCH_MAX, rows.size() - _count_time_limit(rows)])
 	print("BALANCE evolutions per match = %.2f, three-stage final share = %.0f%% (%d/%d creatures)" % [float(tot["evo"]) / fn, 100.0 * float(tot["three_final"]) / float(maxi(1, int(tot["three_total"]))), tot["three_final"], tot["three_total"]])
 	print("BALANCE partner cards drawn/played = %d/%d (usage %.0f%%), %.2f partners per match" % [tot["p_drawn"], tot["p_played"], 100.0 * float(tot["p_played"]) / float(maxi(1, int(tot["p_drawn"]))), float(tot["p_played"]) / fn])
@@ -1686,6 +1740,10 @@ func _test_all_events_seen() -> void:
 			continue
 		# v7 个性 / 区域 / 击退 / 瞬移事件的覆盖在 test_identity_core 与 test_identity_a_ref（本套件的场景不一定触发）
 		if type in ["identity_proc", "zone_spawned", "zone_expired", "knockback", "blink"]:
+			continue
+		# 8567ac4（docs/v8_fixed_actions.md）：不再抽牌 / 回收，这两个事件只为旧快照与契约保留，正常对局不会出现
+		if type in ["card_drawn", "card_recycled"]:
+			_check(not _seen_types.has(type), "retired event %s not emitted" % type)
 			continue
 		# 终极招式模式与场地事件的覆盖在 test_ultimate_patterns
 		if type in ["ultimate_pattern_started", "ultimate_pulse", "ultimate_pattern_interrupted", "field_zone_started", "field_chain", "clone_intercept"]:
