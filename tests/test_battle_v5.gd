@@ -317,12 +317,17 @@ func _test_swap_persistent() -> void:
 		if sim2.rules._pick_draw(sim2, "player") == "swap":
 			drew_swap = true
 	_check(not drew_swap, "swap never drawn (4000 picks)")
-	# 随机牌上限 3（不含 swap / signature）
-	var sim3 = _new_sim(10, func(d: Dictionary) -> void:
-		_quiet(d)
-		(d["resources"]["draw"] as Dictionary)["natural_interval"] = 0.5)
-	_step_seconds(sim3, 6.0)
-	_check(int(sim3.get_side_state("player")["random_hand_count"]) == 3 and _swap_slots(sim3, "player") == 1, "random hand capped at 3 (+ persistent swap)")
+	# 8567ac4（docs/v8_fixed_actions.md）：没有 resources.draw、不再抽随机牌；手牌只有常驻操作
+	var sim3 = _new_sim(10)
+	var evs3: Array = []
+	_step_seconds(sim3, 6.0, evs3)
+	_check(not _base["resources"].has("draw") and _find(evs3, "card_drawn").is_empty(), "no natural draws over time")
+	# random_hand_count 是旧字段名：现在数的是常驻的护盾 / 伙伴 / 进化三个操作（不含换人与绝招）
+	var kinds3: Array = []
+	for c in sim3.get_hand("player"):
+		if String(c["kind"]) != "signature":
+			kinds3.append(String(c["kind"]))
+	_check(kinds3 == ["swap", "shield", "partner", "evolve"] and int(sim3.get_side_state("player")["random_hand_count"]) == 3 and _swap_slots(sim3, "player") == 1, "hand stays the four fixed actions (%s)" % str(kinds3))
 
 
 func _test_swap_snapshot() -> void:
@@ -396,6 +401,13 @@ func _test_tactics_swap_gating() -> void:
 	_check(float(cfg["swap_gain_threshold"]) > 0.0 and interval > 0.0, "profile has swap_gain_threshold / swap_min_interval")
 	var me = sim.get_active_unit("player")
 	var other = sim.units["player_1"]
+	# 8567ac4：固定操作常驻，手里还有伙伴 / 进化 / 护盾；AI 会先把唯一后备召成伙伴（之后 no_bench）。
+	# 本测试只看换人门槛，所以和原先只有常驻换人牌时一样，只留换人操作
+	var only_swap: Array = []
+	for c in sim.get_hand("player"):
+		if String(c["kind"]) == "swap":
+			only_swap.append(c)
+	sim.rules.sides["player"]["hand"] = only_swap
 	other.max_hp = 1000
 	other.hp = 450
 	me.max_hp = 1000
@@ -650,7 +662,8 @@ func _test_evolve_ai() -> void:
 func _test_partner_config() -> void:
 	var p: Dictionary = _base["cards"]["partner"]
 	_check(is_equal_approx(float(p["duration"]), 5.0) and is_equal_approx(float(p["recall_cooldown"]), 18.0), "duration 5 / recall 18")
-	_check(is_equal_approx(float(p["attack_mult"]), 0.8) and is_equal_approx(float(p["support_mult"]), 0.8) and is_equal_approx(float(p["draw_progress_mult"]), 0.5), "attack 0.8 / support 0.8 / draw 0.5")
+	# 8567ac4：不再抽牌，draw_progress_mult 随 resources.draw 一起移除
+	_check(is_equal_approx(float(p["attack_mult"]), 0.8) and is_equal_approx(float(p["support_mult"]), 0.8) and not p.has("draw_progress_mult"), "attack 0.8 / support 0.8 / no draw mult")
 	_check(float(p["field_max_duration"]) > 0.0 and float(p["field_max_duration"]) <= float(p["duration"]) + 0.001, "field_max_duration <= duration")
 	_check(int(p["cost"]) == 2, "cost still 2")
 	var sim = _new_sim(12, _quiet)
@@ -677,8 +690,6 @@ func _test_partner_damage() -> void:
 		_exact(d)
 		d["teams"]["player"] = ["pikachu", "pikachu", "squirtle"]
 		(d["moves"]["quick_attack"] as Dictionary)["power"] = 100
-		(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 1.0
-		(d["resources"]["draw"] as Dictionary)["per_hit_cap"] = 10.0
 	var sim = _new_sim(13, mutate)
 	_settle(sim)
 	_check(_play(sim, "player", "partner", {"unit_id": "player_1"}), "summon twin")
@@ -701,8 +712,8 @@ func _test_partner_damage() -> void:
 		var ratio: float = float(dp[0]["amount"]) / float(dm[0]["amount"])
 		_check(absf(ratio - 0.8) < 0.02, "partner attack x0.8 (%d vs %d)" % [int(dp[0]["amount"]), int(dm[0]["amount"])])
 		_check(bool(dp[0]["by_partner"]) and not bool(dm[0]["by_partner"]), "damage.by_partner")
-		var expect_p: float = float(dp[0]["amount"]) / float(en.max_hp) * 0.5
-		_check(absf(d_part - expect_p) < 0.0001 and d_main > d_part, "partner draw progress x0.5 (%.5f vs %.5f)" % [d_part, expect_p])
+		# 8567ac4：命中不再推进抽牌（draw_progress 兼容字段恒为 0）
+		_check(is_zero_approx(d_main) and is_zero_approx(d_part), "hits give no draw progress (%.5f / %.5f)" % [d_main, d_part])
 	# 伙伴受到的伤害正常（同物种同防御，与主战受伤相同）
 	sim.apply_hit(en, main, "tackle")
 	sim.apply_hit(en, p, "tackle")
@@ -753,13 +764,11 @@ func _test_partner_support() -> void:
 
 
 # C-2：伙伴施加的持续伤害 / 持续治疗吃伙伴倍率（by_partner 在施加时定格：伙伴退场后继续结算仍 × 倍率），
-# 持续伤害的 damage.by_partner 为 true、抽牌进度 × draw_progress_mult；快照往返保留 by_partner。
+# 持续伤害的 damage.by_partner 为 true（v8 起不再推进抽牌）；快照往返保留 by_partner。
 func _test_partner_status_effects() -> void:
 	var mutate := func(d: Dictionary) -> void:
 		_exact(d)
 		d["teams"]["player"] = ["pikachu", "pikachu", "squirtle"]
-		(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 1.0
-		(d["resources"]["draw"] as Dictionary)["per_hit_cap"] = 10.0
 		d["statuses"]["t_dot"] = {"dot_pct": 0.02, "duration": 6.0, "clear_on": ["faint"]}
 		d["statuses"]["t_hot"] = {"heal_pct": 0.02, "duration": 6.0, "clear_on": ["faint"]}
 	var sim = _new_sim(15, mutate)
@@ -808,7 +817,8 @@ func _test_partner_status_effects() -> void:
 		for ev in d_main:
 			flags_ok = flags_ok and not bool(ev["by_partner"])
 		_check(flags_ok, "DOT damage.by_partner follows the applier")
-		_check(absf(draw_part / draw_main - 0.4) < 0.03, "partner DOT draw progress x0.8 dmg x0.5 (%.5f vs %.5f)" % [draw_part, draw_main])
+		# 8567ac4：持续伤害也不推进抽牌
+		_check(is_zero_approx(draw_main) and is_zero_approx(draw_part), "DOTs give no draw progress (%.5f / %.5f)" % [draw_main, draw_part])
 	sim.remove_status(en, "t_dot", "expired")
 	# 持续治疗：伙伴施加 × support_mult（伙伴退场后仍然）
 	_check(_play(sim, "player", "partner", {"unit_id": "player_2"}), "summon second partner")
@@ -910,11 +920,13 @@ func _test_crit() -> void:
 	var amounts: Dictionary = r[1]
 	if _check(amounts.has(true) and amounts.has(false), "both crit and normal hits"):
 		_check(absf(float(amounts[true]) - float(amounts[false]) * 1.5) <= 1.0, "crit x1.5 (%d vs %d)" % [int(amounts[true]), int(amounts[false])])
-	# 暴击阶段 +2 → stage_rates[2]
+	# 气合聚焦（crit_up_2）的阶段数按配置：7567bb2 起 +3 → stage_rates[3]（夹到 max_stage）
+	var fe_stage: int = mini(int(_base["statuses"]["crit_up_2"]["stage_delta"]), int(cr["max_stage"]))
+	_check(fe_stage >= 2, "focus energy raises crit by at least 2 stages (%d)" % fe_stage)
 	sim.apply_status(a, "crit_up_2", 30.0, a.id)
-	_check(sim.crit_stage(a) == 2 and is_equal_approx(sim.crit_rate(a, t, "tackle"), float(cr["stage_rates"][2])), "focus energy: stage 2 rate")
+	_check(sim.crit_stage(a) == fe_stage and is_equal_approx(sim.crit_rate(a, t, "tackle"), float(cr["stage_rates"][fe_stage])), "focus energy: stage %d rate" % fe_stage)
 	var r2: Array = _crit_count(sim, a, t, 1000)
-	_check(absf(float(r2[0]) / 1000.0 - float(cr["stage_rates"][2])) < 0.06, "stage-2 crit rate %.3f" % (float(r2[0]) / 1000.0))
+	_check(absf(float(r2[0]) / 1000.0 - float(cr["stage_rates"][fe_stage])) < 0.06, "stage-%d crit rate %.3f" % [fe_stage, float(r2[0]) / 1000.0])
 	# 招式 crit_stage 叠加并夹到 max_stage
 	sim.config.data["moves"]["tackle"]["crit_stage"] = 5
 	_check(is_equal_approx(sim.crit_rate(a, t, "tackle"), float(cr["stage_rates"][3])), "stage clamped to max_stage")
@@ -1292,9 +1304,8 @@ func _test_effect_moves_ai() -> void:
 
 
 func _test_effect_no_draw() -> void:
-	var sim = _new_sim(22, func(d: Dictionary) -> void:
-		_effect_cfg(["t_growl", "t_swords"]).call(d)
-		(d["resources"]["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 5.0)
+	# 8567ac4：resources.draw 已移除；draw_progress 恒为 0（这里确认效果招式也不改它）
+	var sim = _new_sim(22, _effect_cfg(["t_growl", "t_swords"]))
 	_settle(sim)
 	_pin(sim)
 	sim.rules.sides["player"]["draw_progress"] = 0.0
@@ -1402,18 +1413,23 @@ func _test_config_fingerprint() -> void:
 	var canon: Variant = JSON.parse_string(FileAccess.get_file_as_string(BattleConfig.CANON_PATH))
 	if not _check(base is Dictionary and roster is Dictionary and canon is Dictionary, "source files parse"):
 		return
+	# load_default 在 merge_sources 之后还叠加个性层（v7）、审核配招与招式（#25）、伙伴支援（883d78b）和大招模式，
+	# 所以这里只比较 merge_sources 这一层：同输入可复现，缺 / 改 canon 都会改变指纹
 	var with_canon: Dictionary = (base as Dictionary).duplicate(true)
 	BattleConfig.merge_sources(with_canon, roster, canon)
-	_check(BattleConfig.from_dict(with_canon).fingerprint() == a.fingerprint(), "re-merge reproduces load_default fingerprint")
+	var again: Dictionary = (base as Dictionary).duplicate(true)
+	BattleConfig.merge_sources(again, roster, canon)
+	var merged_fp: String = BattleConfig.from_dict(with_canon).fingerprint()
+	_check(BattleConfig.from_dict(again).fingerprint() == merged_fp, "re-merge reproduces the merged fingerprint")
 	var no_canon: Dictionary = (base as Dictionary).duplicate(true)
 	BattleConfig.merge_sources(no_canon, roster, null)
-	_check(BattleConfig.from_dict(no_canon).fingerprint() != a.fingerprint(), "missing moves_canon.json changes the fingerprint (same version %d)" % int(no_canon.get("version", 0)))
+	_check(BattleConfig.from_dict(no_canon).fingerprint() != merged_fp, "missing moves_canon.json changes the fingerprint (same version %d)" % int(no_canon.get("version", 0)))
 	var tweaked: Dictionary = (canon as Dictionary).duplicate(true)
 	var mid: String = String(((tweaked["moves"] as Dictionary).keys())[0])
 	((tweaked["moves"] as Dictionary)[mid] as Dictionary)["power"] = float(((tweaked["moves"] as Dictionary)[mid] as Dictionary).get("power", 0.0)) + 7.0
 	var with_tweak: Dictionary = (base as Dictionary).duplicate(true)
 	BattleConfig.merge_sources(with_tweak, roster, tweaked)
-	_check(BattleConfig.from_dict(with_tweak).fingerprint() != a.fingerprint(), "changing one canon move (%s) changes the fingerprint" % mid)
+	_check(BattleConfig.from_dict(with_tweak).fingerprint() != merged_fp, "changing one canon move (%s) changes the fingerprint" % mid)
 
 
 func _test_basic_attack_weight() -> void:
