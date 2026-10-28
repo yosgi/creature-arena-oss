@@ -218,7 +218,11 @@ class FakeProgress extends RefCounted:
 	func get_online_team() -> Array:
 		return (online_team if not online_team.is_empty() else team).duplicate()
 
+	var fail_online_team := false
+
 	func set_online_team(t: Array) -> Dictionary:
+		if fail_online_team:
+			return {"ok": false, "error": "write_failed"}
 		online_team = t.duplicate()
 		return {"ok": true, "error": ""}
 
@@ -1245,6 +1249,18 @@ func _test_next_adventure_reteam() -> void:
 	if app.screen.get_script() == TeamPickerScreen:
 		var st: Label = app.screen.status_label
 		_check(st.text == Loc.t("room.coop.picker_timer", {"seconds": 60}), "team picker shows the planning time left (%s)" % st.text)
+		# 保存失败：先显示错误，几秒后恢复计时（不会一直卡在错误上）
+		p.fail_online_team = true
+		app.screen.team_confirmed.emit(["pikachu", "squirtle", "bulbasaur"])
+		_check(st.text == Loc.t("progress.save.failed"), "failed save shows the error (%s)" % st.text)
+		var tick: Timer = null
+		for c in app.screen.get_children():
+			if c is Timer:
+				tick = c
+		for i in 20:
+			tick.timeout.emit()
+		_check(st.text == Loc.t("room.coop.picker_timer", {"seconds": 60}), "planning timer comes back after the error (%s)" % st.text)
+		p.fail_online_team = false
 	var new_team := ["pikachu", "squirtle", "bulbasaur"]
 	if app.screen.get_script() == TeamPickerScreen:
 		app.screen.team_confirmed.emit(new_team)

@@ -44,6 +44,7 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 
 const BACKGROUND := Color("102225")
+const PICKER_ERROR_HOLD := 4.0   # 在线编队页：保存失败提示保留的秒数，之后恢复显示合作准备计时
 const SOLO_TEAM_KEY := "creature_arena.solo_team"
 const SOLO_TEAM_PATH := "user://solo_team.json"
 # 单人中心（单人界面方提供；信号 start_pve(difficulty)、start_practice(team)、back_requested；docs/v6_contract.md 第 6 节）
@@ -268,15 +269,19 @@ func show_online_team() -> void:
 	picker.name = "OnlineTeamPicker"
 	picker.title_key = "menu.online_team"
 	picker.setup(null, svc.get_online_team(), svc)
-	# 合作准备阶段计时在服务端继续走：编队页底部显示剩余时间（出错提示优先，不被覆盖）
-	var failed := [false]
+	# 合作准备阶段计时在服务端继续走：编队页底部显示剩余时间。
+	# 出错提示先保留 ERROR_HOLD 秒（failed[0] 为剩余秒数），之后恢复计时；再次保存成功时立即清零
+	var failed := [0.0]
 	if session.is_coop():
 		var tick := Timer.new()
 		tick.wait_time = 0.25
 		tick.autostart = true
 		picker.add_child(tick)
 		var show_left := func() -> void:
-			if failed[0] or session == null or not session.is_remote():
+			if failed[0] > 0.0:
+				failed[0] = maxf(0.0, failed[0] - tick.wait_time)
+				return
+			if session == null or not session.is_remote():
 				return
 			match str(session.get_room_state()):
 				"planning":
@@ -288,15 +293,16 @@ func show_online_team() -> void:
 		tick.timeout.connect(show_left)
 		picker.ready.connect(show_left)
 	picker.team_confirmed.connect(func(team: Array) -> void:
+		failed[0] = 0.0
 		var saved: Dictionary = svc.set_online_team(team)
 		if bool(saved.get("ok", false)):
 			if session.change_team(team):
 				_show_room()
 			else:
-				failed[0] = true
+				failed[0] = PICKER_ERROR_HOLD
 				picker.set_status(Loc.t("room.team.update_failed"))
 		else:
-			failed[0] = true
+			failed[0] = PICKER_ERROR_HOLD
 			var code := str(saved.get("error", "write_failed"))
 			picker.set_status(Loc.t("progress.team.error." + code) if svc.is_team_error(code) else Loc.t("progress.save.failed"))
 	)
