@@ -82,6 +82,7 @@ const MATCH_MAX := 480.0
 const HIT_RATE_MIN := 0.45
 const HIT_RATE_MAX := 0.9
 const BOT_INTERVAL := 0.25
+const TEAM_SEAT_MIN_SHARE := 0.3   # 双方都用战术 AI 时，默认阵容每个席位至少赢这么多（20 种子 = 6 场）
 const BOT_SWAP_HP := 0.4
 const BOT_EVOLVE_MIN_HP := 0.3
 const STUCK_SAMPLE_TICKS := 6
@@ -131,6 +132,7 @@ func _initialize() -> void:
 	_run("snapshot_v3_roundtrip", _test_snapshot_v3)
 	_run("seed_replay_with_inputs", _test_replay)
 	_run("balance", _test_balance)
+	_run("default_teams_even_ai_vs_ai", _test_default_teams_even)
 	_run("all_event_types_seen", _test_all_events_seen)
 	if _failures.is_empty():
 		print("PASS test_battle_v3: %d checks, 0 failures" % _passes)
@@ -1614,22 +1616,12 @@ func _median(values: Array) -> float:
 	return float(v[v.size() / 2])
 
 
-# 默认 1v1 两队不对称（player：皮卡丘首发；opponent：小火龙首发），阵容本身就偏向一方：
-# 偶数种子交换两队，胜率断言衡量的是"玩家 bot vs 战术 AI"，而不是两套默认阵容的强弱。
-static func _swap_teams(d: Dictionary) -> void:
-	var t: Variant = d["teams"]["player"]
-	d["teams"]["player"] = d["teams"]["opponent"]
-	d["teams"]["opponent"] = t
-
-
-# 跑 n 个种子并打印统计；返回汇总供断言。
+# 跑 n 个种子并打印统计；返回汇总供断言。座位固定（默认阵容：player 席 bot、opponent 席战术 AI），
+# 不再交换两队：默认阵容偏向一方时要在这里暴露出来，而不是被换座抵消。
 func _balance_report(n: int, validate: bool) -> Dictionary:
 	var rows: Array = []
 	for s in range(1, n + 1):
-		var swapped := s % 2 == 0
-		var r := _play_match(s, {}, _swap_teams if swapped else Callable(), validate)
-		r["swapped"] = swapped
-		rows.append(r)
+		rows.append(_play_match(s, {}, Callable(), validate))
 	print("")
 	print("BALANCE seed |  time winner   reason     | cards P/O | evo | 3-stage final | partner drawn/played | sig auto/manual | barrels (draw/ball) | stuck P/O s | proj hit")
 	var wins := {"player": 0, "opponent": 0, "draw": 0}
@@ -1680,14 +1672,8 @@ func _balance_report(n: int, validate: bool) -> Dictionary:
 	var hit_rate: float = float(tot["proj_hit"]) / float(maxi(1, int(tot["proj"])))
 	var sig_total: int = int(tot["auto"]) + int(tot["manual"])
 	print("BALANCE summary (%d seeds): bot wins P/O/D = %d/%d/%d" % [rows.size(), wins["player"], wins["opponent"], wins["draw"]])
-	var seat := {"default": [0, 0], "swapped": [0, 0]}
-	for r in rows:
-		var key := "swapped" if bool(r.get("swapped", false)) else "default"
-		seat[key][1] = int(seat[key][1]) + 1
-		if String(r["winner"]) == "player":
-			seat[key][0] = int(seat[key][0]) + 1
-	# 两种坐法的胜率差很大说明默认阵容不对称（数值供人工对比，不断言）
-	print("BALANCE bot wins by seating: default teams %d/%d, swapped teams %d/%d" % [seat["default"][0], seat["default"][1], seat["swapped"][0], seat["swapped"][1]])
+	print("BALANCE wins by seat (fixed default teams): player seat [%s] %d, opponent seat [%s] %d, draw %d" % [
+		", ".join(_base["teams"]["player"]), wins["player"], ", ".join(_base["teams"]["opponent"]), wins["opponent"], wins["draw"]])
 	print("BALANCE duration min/median/max = %.1f/%.1f/%.1f s, %d/%d in [%.0f, %.0f], knockouts %d" % [sorted_times[0], _median(times), sorted_times[-1], in_range, rows.size(), MATCH_MIN, MATCH_MAX, rows.size() - _count_time_limit(rows)])
 	print("BALANCE evolutions per match = %.2f, three-stage final share = %.0f%% (%d/%d creatures)" % [float(tot["evo"]) / fn, 100.0 * float(tot["three_final"]) / float(maxi(1, int(tot["three_total"]))), tot["three_final"], tot["three_total"]])
 	print("BALANCE partner cards drawn/played = %d/%d (usage %.0f%%), %.2f partners per match" % [tot["p_drawn"], tot["p_played"], 100.0 * float(tot["p_played"]) / float(maxi(1, int(tot["p_drawn"]))), float(tot["p_played"]) / fn])
@@ -1729,6 +1715,26 @@ func _test_balance() -> void:
 	_check(float(tot["barrel_ticks"]) / float(maxi(1, int(tot["unit_ticks"]))) < 0.15, "AI does not fixate on barrels")
 	_check((float(tot["stuck_p"]) + float(tot["stuck_o"])) / (2.0 * float(tot["time"])) < 0.1, "hand rarely stuck")
 
+
+
+# 默认 1v1 阵容本身要大致对等：两席都交给战术 AI、座位固定，只比阵容。
+# 曾经 opponent 席（小火龙 / 杰尼龟 / 妙蛙种子）对 player 席（皮卡丘 / 杰尼龟 / 妙蛙种子）约 18:2——
+# 皮卡丘队没有克制妙蛙花的属性（电 / 水 / 草都被草毒抵抗），妙蛙种子一进化就碾压。
+func _test_default_teams_even() -> void:
+	var wins := {"player": 0, "opponent": 0, "draw": 0}
+	var limit: float = float(_base["sim"]["match_time_limit"]) + 5.0
+	for s in range(1, BALANCE_SEEDS + 1):
+		var sim = BattleSim.new(_cfg(), s)
+		sim.set_tactics_enabled("player", true)
+		sim.set_tactics_enabled("opponent", true)
+		while not sim.is_over and sim.elapsed < limit:
+			sim.step()
+			sim.drain_events()
+		wins[String(sim.winner)] = int(wins[String(sim.winner)]) + 1
+	print("BALANCE AI vs AI wins by seat (fixed default teams): player seat [%s] %d, opponent seat [%s] %d, draw %d" % [
+		", ".join(_base["teams"]["player"]), wins["player"], ", ".join(_base["teams"]["opponent"]), wins["opponent"], wins["draw"]])
+	var need := int(ceil(TEAM_SEAT_MIN_SHARE * float(BALANCE_SEEDS)))
+	_check(int(wins["player"]) >= need and int(wins["opponent"]) >= need, "default 1v1 teams are even with AI on both seats (P %d / O %d, need >= %d each)" % [int(wins["player"]), int(wins["opponent"]), need])
 
 # signature_cancelled 的覆盖在 test_battle_cards.gd。
 func _test_all_events_seen() -> void:

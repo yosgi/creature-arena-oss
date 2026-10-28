@@ -454,7 +454,7 @@ func _test_terrain_damage() -> void:
 		# #62（cd6a69a）给杰尼龟的水枪加了 move_tuning，单位实际带的是派生招式 <id>@squirtle
 		["water", "player", "canon_water_gun@squirtle", 1.5],
 		["water", "opponent", "ember", 0.5],
-		["grass", "opponent", "razor_leaf", 1.5],
+		["grass", "player", "razor_leaf", 1.5],  # 默认 opponent 阵容已不含妙蛙种子，由 player 席的妙蛙种子出招
 	]
 	for c in cases:
 		var terrain_id: String = c[0]
@@ -1127,7 +1127,8 @@ func _scan_for_rng(v: Variant, path: String, bad: Array) -> void:
 				var key := str(k).to_lower()
 				if RNG_SCAN_ALLOWED.has(key):
 					continue
-				if key.contains("rng") or key.contains("seed") or key.contains("random"):
+				# move_cooldowns 的键是招式 id（如 canon_bullet_seed / curated_leech_seed），不是随机状态字段名
+				if not path.ends_with(".move_cooldowns") and (key.contains("rng") or key.contains("seed") or key.contains("random")):
 					bad.append("%s.%s" % [path, k])
 				_scan_for_rng(v[k], "%s.%s" % [path, k], bad)
 		TYPE_ARRAY:
