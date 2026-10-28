@@ -1512,7 +1512,7 @@ func _play_match(rng_seed: int, draw_seeds: Dictionary = {}, mutate: Callable = 
 		"cards": {"player": 0, "opponent": 0},
 		"by_kind": {},
 		"evolutions": 0,
-		"partner_drawn": 0, "partner_played": 0,
+		"partner_drawn": 0, "partner_played": 0, "partner_by_side": {"player": 0, "opponent": 0},
 		"sig_auto": 0, "sig_manual": 0,
 		"barrels_broken": 0, "barrel_rewards": {"draw": 0, "pokeball": 0}, "barrel_by_side": {"player": 0, "opponent": 0},
 		"barrel_target_ticks": 0, "unit_ticks": 0,
@@ -1536,6 +1536,7 @@ func _play_match(rng_seed: int, draw_seeds: Dictionary = {}, mutate: Callable = 
 					st["by_kind"][k] = int(st["by_kind"].get(k, 0)) + 1
 					if k == "partner":
 						st["partner_played"] = int(st["partner_played"]) + 1
+						st["partner_by_side"][String(ev["side"])] = int(st["partner_by_side"][String(ev["side"])]) + 1
 					elif k == "signature":
 						if bool(ev["auto"]):
 							st["sig_auto"] = int(st["sig_auto"]) + 1
@@ -1626,7 +1627,7 @@ func _balance_report(n: int, validate: bool) -> Dictionary:
 	print("BALANCE seed |  time winner   reason     | cards P/O | evo | 3-stage final | partner drawn/played | sig auto/manual | barrels (draw/ball) | stuck P/O s | proj hit")
 	var wins := {"player": 0, "opponent": 0, "draw": 0}
 	var times: Array = []
-	var tot := {"evo": 0, "three_total": 0, "three_final": 0, "p_drawn": 0, "p_played": 0, "auto": 0, "manual": 0,
+	var tot := {"evo": 0, "three_total": 0, "three_final": 0, "p_drawn": 0, "p_played": 0, "p_player": 0, "p_opp": 0, "auto": 0, "manual": 0,
 		"barrels": 0, "b_draw": 0, "b_ball": 0, "b_player": 0, "b_opp": 0, "stuck_p": 0.0, "stuck_o": 0.0, "proj": 0, "proj_hit": 0,
 		"rejected": 0, "barrel_ticks": 0, "unit_ticks": 0, "time": 0.0, "faints": 0}
 	var kinds := {}
@@ -1645,6 +1646,8 @@ func _balance_report(n: int, validate: bool) -> Dictionary:
 		tot["three_final"] = int(tot["three_final"]) + int(r["three_final"])
 		tot["p_drawn"] = int(tot["p_drawn"]) + int(r["partner_drawn"])
 		tot["p_played"] = int(tot["p_played"]) + int(r["partner_played"])
+		tot["p_player"] = int(tot["p_player"]) + int(r["partner_by_side"]["player"])
+		tot["p_opp"] = int(tot["p_opp"]) + int(r["partner_by_side"]["opponent"])
 		tot["auto"] = int(tot["auto"]) + int(r["sig_auto"])
 		tot["manual"] = int(tot["manual"]) + int(r["sig_manual"])
 		tot["barrels"] = int(tot["barrels"]) + int(r["barrels_broken"])
@@ -1676,7 +1679,7 @@ func _balance_report(n: int, validate: bool) -> Dictionary:
 		", ".join(_base["teams"]["player"]), wins["player"], ", ".join(_base["teams"]["opponent"]), wins["opponent"], wins["draw"]])
 	print("BALANCE duration min/median/max = %.1f/%.1f/%.1f s, %d/%d in [%.0f, %.0f], knockouts %d" % [sorted_times[0], _median(times), sorted_times[-1], in_range, rows.size(), MATCH_MIN, MATCH_MAX, rows.size() - _count_time_limit(rows)])
 	print("BALANCE evolutions per match = %.2f, three-stage final share = %.0f%% (%d/%d creatures)" % [float(tot["evo"]) / fn, 100.0 * float(tot["three_final"]) / float(maxi(1, int(tot["three_total"]))), tot["three_final"], tot["three_total"]])
-	print("BALANCE partner cards drawn/played = %d/%d (usage %.0f%%), %.2f partners per match" % [tot["p_drawn"], tot["p_played"], 100.0 * float(tot["p_played"]) / float(maxi(1, int(tot["p_drawn"]))), float(tot["p_played"]) / fn])
+	print("BALANCE partner cards drawn/played = %d/%d (usage %.0f%%), %.2f partners per match (player %d / opponent %d)" % [tot["p_drawn"], tot["p_played"], 100.0 * float(tot["p_played"]) / float(maxi(1, int(tot["p_drawn"]))), float(tot["p_played"]) / fn, tot["p_player"], tot["p_opp"]])
 	print("BALANCE signatures auto/manual = %d/%d (auto %.0f%%)" % [tot["auto"], tot["manual"], 100.0 * float(tot["auto"]) / float(maxi(1, sig_total))])
 	print("BALANCE barrels broken = %.2f per match (draw %d / pokeball %d; player %d / opponent %d), barrel-target share %.1f%% of unit time" % [float(tot["barrels"]) / fn, tot["b_draw"], tot["b_ball"], tot["b_player"], tot["b_opp"], 100.0 * float(tot["barrel_ticks"]) / float(maxi(1, int(tot["unit_ticks"])))])
 	print("BALANCE hand stuck (full + nothing playable) P/O = %.1f/%.1f s per match (%.1f%%/%.1f%% of time)" % [float(tot["stuck_p"]) / fn, float(tot["stuck_o"]) / fn, 100.0 * float(tot["stuck_p"]) / float(tot["time"]), 100.0 * float(tot["stuck_o"]) / float(tot["time"])])
@@ -1709,7 +1712,9 @@ func _test_balance() -> void:
 	_check(int(wins["player"]) >= rows.size() / 5 and int(wins["opponent"]) >= rows.size() / 5, "win rate not one-sided (P %d / O %d)" % [int(wins["player"]), int(wins["opponent"])])
 	_check(int(tot["evo"]) >= rows.size(), "evolution happens (%d)" % int(tot["evo"]))
 	_check(int(tot["three_final"]) > 0, "three-stage creatures reach their final form sometimes")
-	_check(int(tot["p_played"]) >= rows.size(), "partner cards get played (%d)" % int(tot["p_played"]))
+	# 伙伴是否被用起来：两席（bot / 战术 AI）都要出伙伴。次数取决于对局长短——默认阵容没有妙蛙花拖长对局后
+	# 中位时长约 2 分钟、精灵球先用于进化 / 护盾，20 局约 12 次；不再按"每局至少 1 次"计
+	_check(int(tot["p_player"]) >= rows.size() / 5 and int(tot["p_opp"]) >= rows.size() / 5, "partner cards get played by both seats (player %d / opponent %d)" % [int(tot["p_player"]), int(tot["p_opp"])])
 	_check(int(tot["auto"]) > 0 and int(tot["manual"]) > 0, "both auto and manual signatures occur (%d/%d)" % [int(tot["auto"]), int(tot["manual"])])
 	_check(int(tot["barrels"]) >= rows.size(), "barrels get broken (%d)" % int(tot["barrels"]))
 	_check(float(tot["barrel_ticks"]) / float(maxi(1, int(tot["unit_ticks"]))) < 0.15, "AI does not fixate on barrels")

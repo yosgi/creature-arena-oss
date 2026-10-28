@@ -183,7 +183,7 @@ class MockUnit extends RefCounted:
 		return float(hp) / float(maxi(1, max_hp))
 
 
-# battle_config.json 只定义四只御三家；默认阵容里只在 roster / 个性层定义的宝可梦（如 exeggcute）
+# battle_config.json 只定义皮卡丘与御三家；默认阵容若含只在 roster / 个性层定义的宝可梦，
 # 从合并后的配置补进 creatures，连同其招式（含进化形态的换招），否则 mock 单位没有招式。
 static func _fill_layered_team_creatures(d: Dictionary) -> void:
 	var creatures: Dictionary = d.get("creatures", {})
