@@ -70,7 +70,8 @@ var quick_team_button: Button
 var rematch_button: Button
 var next_opponents_box: VBoxContainer
 var next_opponents_title: Label
-var next_opponent_buttons: Array[Button] = []
+var continue_button: Button # 合作结束：房主的"继续"（服务端候选取第一位，对手在下一场准备阶段揭晓）
+var _continue_failed := "" # "继续"被拒的原因；离开 finished 时清除
 var leave_button: Button
 var cancel_button: Button
 var error_title_label: Label
@@ -141,6 +142,11 @@ func _ready() -> void:
 		session.room_changed.connect(_on_session_changed)
 		if session.has_signal("difficulty_change_rejected"):
 			session.difficulty_change_rejected.connect(_on_difficulty_change_rejected)
+		# 合作"继续"被拒（select_opponent / rematch）：恢复按钮并提示
+		if session.has_signal("opponent_select_rejected"):
+			session.opponent_select_rejected.connect(_on_continue_rejected)
+		if session.has_signal("rematch_rejected"):
+			session.rematch_rejected.connect(_on_continue_rejected)
 		if session.has_signal("team_change_rejected"):
 			session.team_change_rejected.connect(func(_reason: String) -> void:
 				_team_failed = true
@@ -313,12 +319,10 @@ func _build() -> void:
 	lobby_box.add_child(next_opponents_box)
 	next_opponents_title = UiStyle.make_label("", 27, UiStyle.GOLD)
 	next_opponents_box.add_child(next_opponents_title)
-	for i in 2:
-		var next_button := UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 28, 88)
-		next_button.name = "NextOpponent%d" % i
-		next_button.pressed.connect(_on_next_opponent_pressed.bind(i))
-		next_opponents_box.add_child(next_button)
-		next_opponent_buttons.append(next_button)
+	continue_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 40)
+	continue_button.name = "CoopContinue"
+	continue_button.pressed.connect(_on_continue_pressed)
+	next_opponents_box.add_child(continue_button)
 	rematch_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 40)
 	rematch_button.pressed.connect(_on_rematch_pressed)
 	lobby_box.add_child(rematch_button)
@@ -326,8 +330,7 @@ func _build() -> void:
 	leave_button.pressed.connect(_on_leave_pressed)
 	_build_options_overlay()
 	# U-1：大厅里所有按钮都登记到 touch_list（含房主改难度的三个按钮）
-	var lobby_buttons: Array = [copy_button, share_button, quick_team_button, options_button, ready_button, rematch_button]
-	lobby_buttons.append_array(next_opponent_buttons)
+	var lobby_buttons: Array = [copy_button, share_button, quick_team_button, options_button, continue_button, ready_button, rematch_button]
 	for b in lobby_buttons:
 		lobby_touch.add_item(b)
 		TouchList.enable_keyboard_focus(b)
@@ -607,6 +610,9 @@ func _refresh_lobby() -> void:
 	# 改队失败提示只属于这一次开战前；开战 / 结束后清掉，下一场准备时不再残留
 	if rs == "playing" or rs == "finished" or rs == "closed":
 		_team_failed = false
+	# "继续"失败提示只属于这一次结束页
+	if rs != "finished":
+		_continue_failed = ""
 	var team_mode: bool = session.is_two_vs_two()
 	var ids: Array[String] = session.get_display_seat_ids()
 	_ensure_seat_rows(ids)
@@ -659,41 +665,37 @@ func _refresh_lobby() -> void:
 	var voted := AppSettings.to_bool(votes.get(my_seat, false), false)
 	rematch_button.disabled = not online or voted or draining
 	rematch_button.text = Loc.t("room.rematch_requested" if voted else "room.rematch")
-	# 合作：队友已离开时无法继续（服务端拒绝 rematch: opponent_left），不再显示选下一位对手
+	if coop:
+		rematch_button.text = Loc.t("room.coop.next.waiting_friend" if voted else "room.coop.continue")
+	# 合作：队友已离开时无法继续（服务端拒绝 rematch: opponent_left），不再显示"继续"
 	var partner_left: bool = coop and rs == "finished" and _partner_left(my_seat)
 	if partner_left:
 		rematch_button.visible = false
 	next_opponents_box.visible = coop and rs == "finished" and not draining and not partner_left
 	if next_opponents_box.visible:
+		# 合作不列候选：房主点"继续"（发 select_opponent，取第一位候选，同时记房主的继续票），
+		# 队友等房主继续后点"准备继续"（rematch）；对手在下一场准备阶段揭晓。
 		var candidates: Array = session.get_next_opponents()
 		var selected: String = session.get_selected_next_opponent()
 		var host: bool = session.is_host_seat(my_seat)
+		# 房主已选定但票被清掉（房主在 finished 断线重连，服务端清投票、保留选定）：仍给"继续"，改发 rematch 重新投票
+		var host_revote: bool = host and selected != "" and not voted
 		var next_key := "room.coop.next.host" if host else "room.coop.next.guest"
-		if selected != "":
+		if selected != "" and not host_revote:
 			next_key = "room.coop.next.host_waiting" if host else "room.coop.next.guest_chosen"
+		elif candidates.is_empty():
+			# 没有候选（抽取失败）：两人各自点"继续"，服务端开准备时再抽
+			next_key = "room.coop.next.host"
 		next_opponents_title.text = Loc.t(next_key)
-		for i in next_opponent_buttons.size():
-			var button: Button = next_opponent_buttons[i]
-			button.visible = i < candidates.size()
-			if not button.visible:
-				continue
-			var candidate: Dictionary = candidates[i]
-			var cid := str(candidate.get("template_id", ""))
-			var npc_key := str(candidate.get("npc_name_key", ""))
-			var npc := Loc.t(npc_key) if Loc.has_key(npc_key) else Loc.t("room.coop.next.unknown")
-			var terrain := str(candidate.get("terrain", ""))
-			var terrain_key := "terrain." + (terrain if terrain != "" else "neutral")
-			button.text = Loc.t("room.coop.next.choice", {"number": i + 1, "name": npc, "terrain": Loc.t(terrain_key) if Loc.has_key(terrain_key) else ""})
-			button.disabled = not host or not online or cid == selected
-			button.modulate = Color.WHITE
-			# 已选中的对手不可再点，但要比未选中的更醒目（禁用样式会把它变暗，看起来像没选中）
-			if cid == selected:
-				button.text = Loc.t("room.coop.difficulty.current", {"name": button.text})
-				button.add_theme_color_override("font_disabled_color", UiStyle.GOLD)
-			else:
-				button.remove_theme_color_override("font_disabled_color")
+		continue_button.visible = host and not candidates.is_empty() and (selected == "" or host_revote)
+		continue_button.disabled = not online or session.is_continue_pending()
+		continue_button.text = Loc.t("room.coop.continue")
 		rematch_button.visible = candidates.is_empty() or (not host and selected != "")
-		if not candidates.is_empty():
+		if session.is_continue_pending():
+			rematch_button.disabled = true
+		if candidates.is_empty():
+			rematch_button.text = Loc.t("room.coop.next.waiting_friend" if voted else "room.coop.continue")
+		else:
 			rematch_button.text = Loc.t("room.coop.next.waiting" if voted else "room.coop.next.accept")
 
 	# 合作模式下 ids 含 AI 伪席位；人数 / 准备数只算真人席位
@@ -748,6 +750,8 @@ func _refresh_lobby() -> void:
 		sub = Loc.t("room.state.offline.sub")
 	if _team_failed:
 		sub = Loc.t("room.team.update_failed")
+	elif coop and _continue_failed != "" and rs == "finished":
+		sub = Loc.t("room.coop.continue_failed") if sub == "" else sub + "\n" + Loc.t("room.coop.continue_failed")
 	status_label.text = status
 	sub_label.text = sub
 	title_label.visible = not (coop and rs == "planning")
@@ -763,18 +767,20 @@ func _refresh_coop_panel() -> void:
 		_diff_failed = ""
 	coop_diff_label.text = Loc.t("room.coop.difficulty_line", {"difficulty": RemoteSession.CoopClaims.difficulty_name(d),
 		"quality": int(AppSettings.DIFFICULTY_QUALITY.get(d, 0))}) if d != "" else Loc.t("room.coop.difficulty.unknown")
-	if session.has_encounter():
+	# 合作结束、可以继续时不再显示刚打完的对手（看起来像要再打一遍），下一位在准备阶段揭晓
+	var rs_now: String = session.get_room_state()
+	var continue_pending: bool = rs_now == "finished" and not session.get_next_opponents().is_empty() and not session.is_draining() and not _partner_left(str(session.seat))
+	if session.has_encounter() and not continue_pending:
 		var enc: Dictionary = session.get_encounter()
 		var terr: String = RemoteSession.CoopClaims.encounter_terrain(enc)
 		var npc: String = RemoteSession.CoopClaims.encounter_npc(enc)
 		coop_enc_label.text = Loc.t("room.coop.encounter_terrain", {"npc": npc, "terrain": terr}) if terr != "" else Loc.t("room.coop.encounter", {"npc": npc})
 	else:
-		# 还没有对手：等人时"队友加入后抽取"；结束后有候选时"在下方选择"；其余（抽取失败后两人都在等）"点准备后抽取"
-		var rs: String = session.get_room_state()
+		# 还没有对手 / 等着继续：等人时"队友加入后抽取"；结束后有候选时"继续后揭晓"；其余（抽取失败后两人都在等）"点准备后抽取"
 		var enc_key := "room.coop.encounter_on_ready"
-		if session.is_waiting_state(rs):
+		if session.is_waiting_state(rs_now):
 			enc_key = "room.coop.encounter_random"
-		elif rs == "finished" and not session.get_next_opponents().is_empty():
+		elif rs_now == "finished" and not session.get_next_opponents().is_empty():
 			enc_key = "room.coop.encounter_next"
 		coop_enc_label.text = Loc.t(enc_key)
 	var can_change: bool = session.can_change_difficulty()
@@ -894,7 +900,7 @@ func _partner_left(my_seat: String) -> bool:
 	return false
 
 
-# 合作结束：下一位对手与确认按钮放在难度面板下方（不用先滚过席位列表）；其他状态放回操作行之后
+# 合作结束："继续"与确认按钮放在难度面板下方（不用先滚过席位列表）；其他状态放回操作行之后
 func _place_next_actions(top: bool) -> void:
 	if top:
 		lobby_box.move_child(next_opponents_box, coop_panel.get_index() + 1)
@@ -991,16 +997,37 @@ func _on_team_pressed() -> void:
 
 
 func _on_rematch_pressed() -> void:
-	ui_sound.emit("ui_click")
-	session.rematch()
-
-
-func _on_next_opponent_pressed(index: int) -> void:
-	var candidates: Array = session.get_next_opponents()
-	if index < 0 or index >= candidates.size():
+	var coop: bool = session.is_coop()
+	if coop and session.is_continue_pending():
 		return
 	ui_sound.emit("ui_click")
-	session.select_opponent(str((candidates[index] as Dictionary).get("template_id", "")))
+	if coop:
+		_continue_failed = ""
+	session.rematch()
+	if coop:
+		refresh()
+
+
+# 房主"继续"：沿用 select_opponent 协议，取服务端候选的第一位（候选本身已由服务端随机抽取）；
+# 已选定但房主的票被清掉（断线重连）时改发 rematch 重新投票。发出后到服务端确认前按钮保持禁用。
+func _on_continue_pressed() -> void:
+	var candidates: Array = session.get_next_opponents()
+	if candidates.is_empty() or session.is_continue_pending():
+		return
+	ui_sound.emit("ui_click")
+	_continue_failed = ""
+	if session.get_selected_next_opponent() != "":
+		session.rematch()
+	else:
+		session.select_opponent(str((candidates[0] as Dictionary).get("template_id", "")))
+	refresh()
+
+
+func _on_continue_rejected(reason: String) -> void:
+	if session == null or not session.is_coop() or session.get_room_state() != "finished":
+		return
+	_continue_failed = reason if reason != "" else "rejected"
+	refresh()
 
 
 func _on_leave_pressed() -> void:

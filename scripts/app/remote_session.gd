@@ -61,10 +61,14 @@ signal coop_reward_changed()
 # 房主改难度（set_difficulty）被拒或未送达：room_screen 在大厅提示
 signal difficulty_change_rejected(reason: String)
 signal team_change_rejected(reason: String)
+# 合作"继续"的 select_opponent 被拒或未送达：room_screen 恢复"继续"并提示
+signal opponent_select_rejected(reason: String)
 
 # 合作大厅提示（服务端非致命错误，如 encounter_unavailable：没能抽到合格的随机对手，双方已回到未准备）。
 # 进入倒计时 / 开战时清除。界面用 Loc 的 error.<code> 显示，不显示原始码。
 var coop_notice := ""
+# 合作"继续"（select_opponent / rematch）待确认的 seq；确认前"继续"按钮保持禁用，避免连点重复发送
+var _continue_seq := -1
 
 const PHASE_IDLE := "idle"
 const PHASE_CONNECTING := "connecting"
@@ -307,12 +311,28 @@ func play_card(card_id: String, target: Dictionary) -> void:
 
 
 func rematch() -> void:
-	if socket.send_rematch() < 0:
+	var seq: int = socket.send_rematch()
+	if seq < 0:
 		rematch_rejected.emit("disconnected")
+		return
+	if is_coop():
+		_continue_seq = seq
 
 
 func select_opponent(template_id: String) -> bool:
-	return is_coop() and socket.send_select_opponent(template_id) > 0
+	if not is_coop():
+		return false
+	var seq: int = socket.send_select_opponent(template_id)
+	if seq <= 0:
+		opponent_select_rejected.emit("disconnected")
+		return false
+	_continue_seq = seq
+	return true
+
+
+# 合作"继续"已发出、服务端尚未确认（断线丢弃的待确认意图不算）
+func is_continue_pending() -> bool:
+	return _continue_seq > 0 and socket.pending_seqs().has(_continue_seq)
 
 
 func send_team_ping(kind: String) -> bool:
@@ -1112,9 +1132,23 @@ func _on_events(_tick: int, events: Array) -> void:
 # 本地作废的出牌（reason "timeout"）与断线期间未送达的出牌（"disconnected"）同样经此处反馈，不当作成功；
 # 其迟到 ack 由 socket 吞掉，不会二次提示。
 func _on_ack(seq: int, ok: bool, reason: String, intent: String) -> void:
+	# 合作"继续"的 ack（含重连后服务端重放的缓存 ack，它不会再广播房间）：清掉待确认后必须刷新界面，
+	# 否则"继续"会一直禁用到下一条房间消息
 	if intent == "rematch":
+		var was_continue: bool = seq == _continue_seq
+		if was_continue:
+			_continue_seq = -1
 		if not ok:
 			rematch_rejected.emit(reason)
+		if was_continue:
+			room_changed.emit(room)
+		return
+	if intent == "select_opponent":
+		if seq == _continue_seq:
+			_continue_seq = -1
+		if not ok:
+			opponent_select_rejected.emit(reason if reason != "" else "rejected")
+		room_changed.emit(room)
 		return
 	if intent == "set_difficulty":
 		difficulty_pending = ""
@@ -1156,6 +1190,7 @@ func _on_peer_resumed() -> void:
 
 
 func _on_fatal_error(code: String, message: String) -> void:
+	_continue_seq = -1
 	if code == "room_closed":
 		_fail(_closed_code(str(socket.fatal_reason)), message)
 		return
@@ -1163,6 +1198,7 @@ func _on_fatal_error(code: String, message: String) -> void:
 
 
 func _on_connection_lost() -> void:
+	_continue_seq = -1
 	_fail("connection_lost", "could not reconnect")
 
 
@@ -1472,7 +1508,13 @@ func _compute_banner() -> Array:
 			var mine := AppSettings.to_bool(votes.get(seat, false), false)
 			var total := get_seat_ids().size()
 			var count := count_rematch_votes()
-			if team_mode:
+			# 合作：继续票不叫"再来一局"（房主点继续即记票，队友在结算层也能看到）
+			if is_coop():
+				if mine and count < total:
+					return ["banner.coop_waiting_continue", {}]
+				if not mine and count > 0:
+					return ["banner.coop_partner_continue", {}]
+			elif team_mode:
 				if mine and count < total:
 					return ["banner.waiting_rematch_all", {"votes": count, "total": total}]
 				if not mine and count > 0:
