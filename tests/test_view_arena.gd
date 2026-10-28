@@ -628,6 +628,12 @@ func _test_v3_events() -> void:
 	_drain(sim, view)
 	_check(int(view.get_barrel_state(bid)["hp"]) == 28, "barrel: hp after hit (%s)" % str(view.get_barrel_state(bid)))
 	_check(float((view.get("_barrels") as Dictionary)[bid]["flash"]) > 0.0, "barrel: hit flash")
+	# 像素图条：4 格（完好 / 裂纹 / 重裂 / 白剪影），按剩余 HP 换裂纹帧
+	var btex: Texture2D = ArenaView.BARREL_SPRITE
+	_check(btex != null and is_equal_approx(btex.get_width(), ArenaView.BARREL_SPRITE_CELL * 4.0)
+		and btex.get_height() == int(ArenaView.BARREL_SPRITE_SIZE.y) + 2, "barrel: sprite strip size")
+	_check(ArenaView.barrel_frame(1.0) == 0 and ArenaView.barrel_frame(0.7) == 0 and ArenaView.barrel_frame(0.5) == 1
+		and ArenaView.barrel_frame(0.2) == 2 and ArenaView.barrel_frame(0.0) == 2, "barrel: crack frame by hp ratio")
 	# 单位以木桶为攻击目标：前摇指向木桶不报错
 	sim.auto_battle = true
 	var u0 = sim.get_active_unit("player")

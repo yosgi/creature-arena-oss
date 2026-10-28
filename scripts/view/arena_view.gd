@@ -85,10 +85,15 @@ const ENEMY_DAMAGE_COLOR := Color("ff756b")
 const NEUTRAL_DAMAGE_COLOR := Color("d7dfe5")
 const GOLD := Color("f4cb61")
 const WOOD := Color("a8743f")
-const WOOD_DARK := Color("6b4423")
 const BARREL_WARN := Color("ffd23f")
 const BARREL_DROP_TIME := 0.28      # 落地动画时长
 const BARREL_FLASH_TIME := 0.14
+# 木桶像素图条（tools/vfx/gen_barrel_sprite.py 生成）：4 格横排 = 完好 / 裂纹 / 重裂 / 白剪影（受击闪白）
+const BARREL_SPRITE := preload("res://assets/props/barrel.png")
+const BARREL_SPRITE_SIZE := Vector2(19, 25)   # 单帧像素（含描边）
+const BARREL_SPRITE_CELL := 21.0              # 格宽：图四周各留 1 像素透明边，防最近邻采样串格
+const BARREL_SPRITE_WAIST := 17.0             # 桶腰（最宽行）像素宽
+const BARREL_FRAME_FLASH := 3
 const TYPE_COLORS := {
 	"normal": Color("efe6d2"),
 	"fire": Color("ff8a3d"),
@@ -2975,8 +2980,12 @@ func _draw_barrel_warning(ci: CanvasItem, b: Dictionary) -> void:
 		var a0 := spin + TAU * float(k) / float(segs)
 		ci.draw_arc(Vector2.ZERO, r + 14.0 - 8.0 * p, a0, a0 + TAU / float(segs) * 0.5, 6, Color(BARREL_WARN, 0.7), 3.0, true)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# 下落箭头
-	var y0 := c.y - 70.0 + 30.0 * p
+	# 落点虚影：淡色桶身 + 随预警圈闪烁的黄色剪影，告诉玩家“这里要落木桶”，又不会被看成已落地
+	var ghost := _barrel_sprite_rect(c)
+	_draw_barrel_frame(ci, ghost, 0, Color(1.0, 0.92, 0.6, lerpf(0.16, 0.3, p)))
+	_draw_barrel_frame(ci, ghost, BARREL_FRAME_FLASH, Color(BARREL_WARN, 0.28 if blink else 0.1))
+	# 下落箭头：落在虚影上方，不压桶身
+	var y0 := c.y - 96.0 + 22.0 * p
 	for k in 2:
 		var yy := y0 + float(k) * 12.0
 		ci.draw_polyline(PackedVector2Array([Vector2(c.x - 9.0, yy - 6.0), Vector2(c.x, yy + 2.0), Vector2(c.x + 9.0, yy - 6.0)]), Color(BARREL_WARN, 0.9), 3.0)
@@ -3000,40 +3009,47 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.42))
 	ci.draw_circle(Vector2.ZERO, r * (0.5 + 0.5 * fall_k), Color(0, 0, 0, 0.2 + 0.15 * fall_k))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	var h := r * 2.1 * squash
-	var w := r * 1.7 * (2.0 - squash)
 	var base := c + Vector2(wob, drop)
-	var body := Rect2(base.x - w * 0.5, base.y - h, w, h)
-	var flash: bool = float(b["flash"]) > 0.0
-	var wood: Color = Color(1.0, 0.95, 0.85) if flash else WOOD
+	var body := _barrel_sprite_rect(base, squash)
+	var w := body.size.x
+	var ratio := float(b["hp"]) / float(maxi(1, int(b["max_hp"])))
 	# 下落速度线：桶身上方两道竖线，越接近地面越短越淡
 	if drop < -1.0:
 		var sl := minf(60.0, -drop * 0.5)
 		for sx in [-0.3, 0.3]:
 			var lx: float = base.x + w * float(sx)
 			ci.draw_line(Vector2(lx, body.position.y - 6.0 - sl), Vector2(lx, body.position.y - 6.0), Color(1, 0.95, 0.85, 0.55 * (sl / 60.0)), 2.0)
-	ci.draw_rect(body.grow(2.0), Color(0.12, 0.07, 0.03))
-	ci.draw_rect(body, wood)
-	# 木板竖纹
-	for k in 3:
-		var x := body.position.x + w * (0.25 + 0.25 * float(k))
-		ci.draw_line(Vector2(x, body.position.y + 3.0), Vector2(x, body.end.y - 3.0), Color(WOOD_DARK, 0.6), 1.5)
-	# 铁箍
-	for yk in [0.18, 0.82]:
-		var y: float = body.position.y + h * float(yk)
-		ci.draw_rect(Rect2(body.position.x - 1.0, y - 2.5, w + 2.0, 5.0), Color("5d6670") if not flash else Color.WHITE)
-	# 顶面
-	ci.draw_set_transform(Vector2(base.x, body.position.y), 0.0, Vector2(1.0, 0.32))
-	ci.draw_circle(Vector2.ZERO, w * 0.5, wood.lightened(0.15))
-	ci.draw_arc(Vector2.ZERO, w * 0.5, 0.0, TAU, 20, Color(0.12, 0.07, 0.03), 2.0, true)
-	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# 像素图：按剩余 HP 换裂纹帧；受击时叠白剪影闪一下
+	_draw_barrel_frame(ci, body, barrel_frame(ratio), Color.WHITE)
+	var flash: float = float(b["flash"])
+	if flash > 0.0:
+		_draw_barrel_frame(ci, body, BARREL_FRAME_FLASH, Color(1, 1, 1, 0.85 * flash / BARREL_FLASH_TIME))
 	# HP 条（落地后）
 	if land_t >= BARREL_DROP_TIME:
-		var bar := Rect2(base.x - 20.0, body.position.y - 14.0, 40.0, 5.0)
+		var bar := Rect2(base.x - 20.0, body.position.y - 10.0, 40.0, 5.0)
 		ci.draw_rect(bar.grow(1.5), Color(0.04, 0.07, 0.09, 0.85))
-		var ratio := float(b["hp"]) / float(maxi(1, int(b["max_hp"])))
 		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(b["shown_hp"]), bar.size.y)), Color(1, 0.95, 0.85, 0.85))
 		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e0a050"))
+
+
+# 剩余 HP 比例 → 图条帧：> 2/3 完好，> 1/3 裂纹，其余重裂
+static func barrel_frame(ratio: float) -> int:
+	if ratio > 0.67:
+		return 0
+	return 1 if ratio > 0.34 else 2
+
+
+# 木桶图在世界中的矩形：桶腰宽度沿用旧矢量桶的 _barrel_radius × 1.25 × 1.7 + 描边（默认半径约 2.2× 像素，
+# 与单位精灵 2.5× 接近），底边落在落点（base）；squash < 1 时压扁变宽（落地回弹）
+func _barrel_sprite_rect(base: Vector2, squash: float = 1.0) -> Rect2:
+	var s := (_barrel_radius * 1.25 * 1.7 + 4.0) / BARREL_SPRITE_WAIST
+	var sz := Vector2(BARREL_SPRITE_SIZE.x * s * (2.0 - squash), BARREL_SPRITE_SIZE.y * s * squash)
+	return Rect2(base.x - sz.x * 0.5, base.y + 2.0 - sz.y, sz.x, sz.y)
+
+
+func _draw_barrel_frame(ci: CanvasItem, rect: Rect2, frame: int, modulate_color: Color) -> void:
+	var src := Rect2(Vector2(BARREL_SPRITE_CELL * float(frame) + 1.0, 1.0), BARREL_SPRITE_SIZE)
+	ci.draw_texture_rect_region(BARREL_SPRITE, rect, src, modulate_color)
 
 
 # 常驻状态小图：按 STATUS_SPRITE_SLOTS 摆在身体旁边，各单位错开相位；frames 由 AssetVfx 缓存，逐帧无分配
@@ -3915,7 +3931,7 @@ func _draw_overlay() -> void:
 		if str(b["state"]) != "warning":
 			continue
 		var bt := "%.1f" % maxf(0.0, float(b["time_left"]))
-		specs.append({"kind": "barrel", "prio": 5, "anchor": _disp_to_screen(to_display(b["pos"]) + Vector2(0, -84.0)), "text": bt, "short": "",
+		specs.append({"kind": "barrel", "prio": 5, "anchor": _disp_to_screen(to_display(b["pos"]) + Vector2(0, -112.0)), "text": bt, "short": "",
 			"px": maxi(_min_px(), roundi(22.0 * k)), "bg": Color(0.3, 0.22, 0.02, 0.9), "fg": BARREL_WARN, "blink": true, "dirs": [0, -1, 1], "optional": true})
 	# 2v2：在场主战脚下的玩家标签（我方 / 队友 / 对手 n），与顶部状态卡头像下的小牌一致；放不下时省略
 	if team_mode:
