@@ -985,9 +985,7 @@ func _test_partner_skills() -> void:
 	var sim2 = _new_sim(19, _quiet)
 	_settle(sim2)
 	_immortal(sim2)
-	# 主战低血（< GUARD_ALLY_HP）让护卫一入场就用：满血时只在最后 2 秒（last call）用，
-	# 而伙伴先出手普攻的话行动间隔会把护卫推到退场前、前摇来不及结算（见报告，属 AI 行为，非本测试关注点）
-	sim2.get_active_unit("player").hp = int(sim2.get_active_unit("player").max_hp * 0.5)
+	# 主战满血：护卫在"再出一次普通行动就赶不上"时出手，退场前一定结算（unit_ai._guard_last_chance）
 	evs.clear()
 	_check(_play(sim2, "player", "partner", {"unit_id": "player_1"}), "squirtle partner")
 	_step_seconds(sim2, float(_base["cards"]["partner"]["duration"]), evs)

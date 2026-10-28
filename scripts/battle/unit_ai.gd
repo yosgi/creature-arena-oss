@@ -67,6 +67,8 @@ const SELF_HEAL_HP := 0.6
 const ALLY_HEAL_HP := 0.7
 const GUARD_ALLY_HP := 0.75
 const PARTNER_LAST_CALL := 2.0
+# 护卫前摇结束到伙伴退场之间至少留的余量（秒）：留一拍，保证护盾在退场前结算
+const GUARD_RESOLVE_MARGIN := 0.1
 const ENGAGED_RANGE := 300.0
 const DASH_MIN_EDGE := 30.0
 const DASH_HIT_EDGE := 6.0
@@ -742,7 +744,7 @@ func _try_partner_skill(sim, u) -> bool:
 		"guard":
 			var a = sim.get_active_unit(u.side)
 			if a != null and a.is_alive() and a.is_on_field() and a.state != "entering":
-				if last_call or a.hp_ratio() < GUARD_ALLY_HP or _ally_under_pressure(sim, a):
+				if last_call or _guard_last_chance(sim, u, mv) or a.hp_ratio() < GUARD_ALLY_HP or _ally_under_pressure(sim, a):
 					_start_skill(sim, u, move_id, a.id, a.position, true)
 					return true
 		"heal":
@@ -774,6 +776,18 @@ func _try_partner_skill(sim, u) -> bool:
 				_start_skill(sim, u, move_id, tgt3.id, tgt3.position, true)
 				return true
 	return false
+
+
+# 护卫只有一次，且只在伙伴在场时能结算：主战满血、没有压力时原本要等最后 PARTNER_LAST_CALL 秒，
+# 可伙伴先出手普攻的话行动间隔（如水枪 ≈2.35 秒）会把护卫推到退场前，前摇来不及结算，护卫白白浪费。
+# 这里判断"再出一次普通行动，护卫就赶不上了"：此刻就是护卫的最后机会，先放护卫（不改技能数值）。
+func _guard_last_chance(sim, u, guard_mv: Dictionary) -> bool:
+	var interval := 0.0
+	for move_id in u.move_ids:
+		var mv: Dictionary = sim.config.move(move_id)
+		interval = maxf(interval, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0))))
+	interval *= sim.action_interval_multiplier(u)
+	return u.partner_time_left - interval < float(guard_mv.get("windup", 0.0)) + GUARD_RESOLVE_MARGIN
 
 
 func _nearest_enemy_within(sim, u, reach: float):

@@ -74,6 +74,8 @@ func _initialize() -> void:
 	_check(teammate.hp > before and teammate.has_status("partner_speed"), "2v2 heal and speed reach weakest teammate")
 	_check(not sim.units["a1_0"].has_status("partner_speed"), "2v2 support uses selected teammate")
 
+	_test_guard_lands_at_full_hp(cfg)
+
 	var renderer = TerrainRenderer.new()
 	root.add_child(renderer)
 	renderer.use_atlas = false
@@ -90,6 +92,55 @@ func _initialize() -> void:
 		for failure in failures:
 			printerr("FAIL ", failure)
 		quit(1)
+
+
+# 主战满血、没有压力时，杰尼龟伙伴的护卫（shell_guard）也必须在伙伴退场前结算：
+# 以前满血只在最后 2 秒才放，伙伴先打一发水枪（行动间隔 ≈2.35 秒）就把护卫拖到退场前，前摇结算不了。
+func _test_guard_lands_at_full_hp(cfg) -> void:
+	var guard_red: float = float(cfg.move("shell_guard").get("shield_reduction", 0.0)) * float(cfg.section("cards")["partner"]["support_mult"])
+	var duration: float = float(cfg.section("cards")["partner"]["duration"])
+	var landed := 0
+	var seeds := [3, 11, 19, 23, 29, 31]
+	for rng_seed in seeds:
+		var sim = BattleSim.new(cfg, rng_seed, {}, {"mode": "1v1", "seats": [
+			{"side": "player", "team": "A", "roster": ["pikachu", "squirtle", "bulbasaur"]},
+			{"side": "opponent", "team": "B", "roster": ["charmander", "squirtle", "bulbasaur"]}
+		]})
+		sim.set_tactics_enabled("opponent", false)
+		for i in 600:
+			var busy := false
+			for u in sim.all_on_field_units():
+				busy = busy or u.state == "entering"
+			if not busy:
+				break
+			sim.step()
+		# 双方不死，主战血量比例始终 ≈1（低于 GUARD_ALLY_HP 的触发条件永远不成立）：护卫只能靠时机判断出手
+		for uid in sim.units:
+			sim.units[uid].max_hp = 100000
+			sim.units[uid].hp = 100000
+		sim.drain_events()
+		sim.summon_partner("player", "player_1", duration)
+		var used_tick := -1
+		var shield_tick := -1
+		var return_tick := -1
+		for i in int(round((duration + 1.0) * float(sim.tick_rate))):
+			sim.step()
+			for ev in sim.drain_events():
+				match str(ev.get("type", "")):
+					"partner_skill_used":
+						if str(ev.get("unit_id", "")) == "player_1" and str(ev.get("move_id", "")) == "shell_guard":
+							used_tick = int(ev.get("tick", -1))
+					"shield_applied":
+						if str(ev.get("unit_id", "")) == "player_0" and is_equal_approx(float(ev.get("reduction", 0.0)), guard_red) and shield_tick < 0:
+							shield_tick = int(ev.get("tick", -1))
+					"partner_returned":
+						if str(ev.get("unit_id", "")) == "player_1" and return_tick < 0:
+							return_tick = int(ev.get("tick", -1))
+		var ok: bool = used_tick >= 0 and shield_tick >= used_tick and return_tick > shield_tick
+		_check(ok, "seed %d: full-HP guard resolves before the partner leaves (used %d, shield %d, returned %d)" % [rng_seed, used_tick, shield_tick, return_tick])
+		if ok:
+			landed += 1
+	_check(landed == seeds.size(), "guard lands in every full-HP case (%d/%d)" % [landed, seeds.size()])
 
 
 func _sim(cfg, reserve: String):
