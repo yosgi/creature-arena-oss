@@ -1281,6 +1281,8 @@ func _check_battle_over(now: float) -> void:
 	_finish(now)
 
 
+# 第一轮与补赛的胜负推进规则另有离线副本 tests/coop_duel_proxy.gd 的 play()（平衡统计用，由 tests/test_coop_balance.gd 断言）；
+# 改这里或 _check_battle_over 的推进 / 结果 reason 时须同步该文件。
 func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: String = "") -> void:
 	if state != "playing" or coop_round != 1 or not coop_active.is_empty():
 		return

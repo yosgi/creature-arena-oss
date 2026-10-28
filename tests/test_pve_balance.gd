@@ -179,7 +179,7 @@ func _series(data: Dictionary, mode: String, seeds: int, only: String, only_diff
 
 # 一场对局。solo：player = 初始队伍（战术 default），opponent = 模板；
 # coop：enc 为服务端格式的遭遇（bots），两名代理玩家各带初始队伍跑完双线 1v1（见 tests/coop_duel_proxy.gd），
-#   time = 第一轮较长一条 + 补赛，hp_left_a = 决胜轮玩家剩余 HP 比之和，任一条线超时则 reason = time_limit。
+#   time = 第一轮较长一条 + 补赛，hp_left_a = 决胜轮玩家剩余 HP 比之和，reason 与 room.gd 的冒险结果一致。
 func _play(enc: Dictionary, mode: String, rng_seed: int) -> Dictionary:
 	if mode == "coop":
 		var r: Dictionary = _coop.play(enc, [PLAYER_TEAM.duplicate(), PLAYER_TEAM.duplicate()], rng_seed)

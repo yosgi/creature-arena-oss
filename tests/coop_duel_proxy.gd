@@ -4,7 +4,8 @@ extends RefCounted
 # 对手与服务端同源：server/coop_catalog.gd 的 pick_encounter（PveRules.pick + 服务端二次校验）。
 # 每条线与 server/room.gd 的 _prepare_coop_runner 一致：server/battle_runner.gd + battle_sim_factory.gd 建一场 1v1，
 # player = 玩家队伍，opponent = AI 阵容（并入席位加成），开启对手战术画像，开局地形由 opponent 展开。
-# 胜负推进与 room.gd 的 _check_battle_over / _check_coop_round 一致：
+# 胜负推进与 room.gd 的 _check_battle_over / _check_coop_round 一致（那两个函数改变房间状态、不是纯函数，这里是副本；
+# 改 room.gd 的推进规则时须同步本文件的 play()，tests/test_coop_balance.gd 的 _check_result 按同一规则断言）：
 #   第一轮 s0 对 b1、s1 对 b2 同时进行；两胜 → 冒险胜利，两败 → 失败（平局按败），
 #   一胜一败 → 胜者用自己的队伍（满状态新开一场）挑战另一名 AI，补赛胜负即冒险胜负。
 # 与服务端的差别（代理只为可复现统计）：玩家席位由战术 AI 代打；种子由 rng_seed 确定性派生（服务端用 CSPRNG）；
@@ -46,7 +47,8 @@ func from_template(data: Dictionary, template: Dictionary, difficulty: String) -
 # 跑完一次双人冒险。teams：[s0 队伍, s1 队伍]。返回：
 # {winner_team: "A" | "B", rounds: 1 | 2, round1: {s0: win/lose, s1: win/lose}, survivor: "" | "s0" | "s1",
 #  lanes: [{seat, bot, round, over, time, winner_team, reason, hp_left_a, rejected}],
-#  time: 第一轮较长一条 + 补赛时长, reason: 任一条线超时为 time_limit 否则 knockout,
+#  time: 第一轮较长一条 + 补赛时长,
+#  reason: 与 room.gd 一致——第一轮定胜负时两条线都超时才为 time_limit、否则 knockout；有补赛时取补赛线的 end_reason,
 #  hp_left_a: 决胜轮（第一轮两条 / 补赛一条）玩家剩余 HP 比之和, issues: [健全性问题]}
 func play(encounter: Dictionary, teams: Array, rng_seed: int) -> Dictionary:
 	var out := {"winner_team": "", "rounds": 1, "round1": {}, "survivor": "", "lanes": [], "time": 0.0,
@@ -70,6 +72,8 @@ func play(encounter: Dictionary, teams: Array, rng_seed: int) -> Dictionary:
 	if a == b:
 		out["winner_team"] = "A" if a == "win" else "B"
 		out["hp_left_a"] = round1_hp
+		var both_timed := String(out["lanes"][0]["reason"]) == "time_limit" and String(out["lanes"][1]["reason"]) == "time_limit"
+		out["reason"] = "time_limit" if both_timed else "knockout"
 	else:
 		# 补赛：获胜席位用自己的队伍挑战对方的 AI（s0 胜 → 打 b2，s1 胜 → 打 b1）
 		var survivor := "s0" if a == "win" else "s1"
@@ -82,9 +86,7 @@ func play(encounter: Dictionary, teams: Array, rng_seed: int) -> Dictionary:
 		out["winner_team"] = "A" if String(lane["winner_team"]) == "A" else "B"
 		out["time"] = round1_time + float(lane["time"])
 		out["hp_left_a"] = float(lane["hp_left_a"])
-	for l in out["lanes"]:
-		if String((l as Dictionary)["reason"]) == "time_limit":
-			out["reason"] = "time_limit"
+		out["reason"] = String(lane["reason"])
 	return out
 
 
