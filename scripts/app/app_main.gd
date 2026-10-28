@@ -41,6 +41,7 @@ const SettingsPanel := preload("res://scripts/app/settings_panel.gd")
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const MusicPlayer := preload("res://scripts/audio/music_player.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const UiStyle := preload("res://scripts/app/ui_style.gd")
 
 const BACKGROUND := Color("102225")
 const SOLO_TEAM_KEY := "creature_arena.solo_team"
@@ -267,14 +268,35 @@ func show_online_team() -> void:
 	picker.name = "OnlineTeamPicker"
 	picker.title_key = "menu.online_team"
 	picker.setup(null, svc.get_online_team(), svc)
+	# 合作准备阶段计时在服务端继续走：编队页底部显示剩余时间（出错提示优先，不被覆盖）
+	var failed := [false]
+	if session.is_coop():
+		var tick := Timer.new()
+		tick.wait_time = 0.25
+		tick.autostart = true
+		picker.add_child(tick)
+		var show_left := func() -> void:
+			if failed[0] or session == null or not session.is_remote():
+				return
+			match str(session.get_room_state()):
+				"planning":
+					picker.set_status(Loc.t("room.coop.picker_timer", {"seconds": maxi(0, ceili(session.get_planning_left()))}), UiStyle.GOLD)
+				"countdown":
+					picker.set_status(Loc.t("room.coop.picker_starting"), UiStyle.GOLD)
+				_:
+					picker.set_status("")
+		tick.timeout.connect(show_left)
+		picker.ready.connect(show_left)
 	picker.team_confirmed.connect(func(team: Array) -> void:
 		var saved: Dictionary = svc.set_online_team(team)
 		if bool(saved.get("ok", false)):
 			if session.change_team(team):
 				_show_room()
 			else:
+				failed[0] = true
 				picker.set_status(Loc.t("room.team.update_failed"))
 		else:
+			failed[0] = true
 			var code := str(saved.get("error", "write_failed"))
 			picker.set_status(Loc.t("progress.team.error." + code) if svc.is_team_error(code) else Loc.t("progress.save.failed"))
 	)

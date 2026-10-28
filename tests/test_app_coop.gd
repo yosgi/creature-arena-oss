@@ -1242,6 +1242,9 @@ func _test_next_adventure_reteam() -> void:
 	room_screen.quick_team_button.pressed.emit()
 	await process_frame
 	_check(app.screen.get_script() == TeamPickerScreen, "team editor opens the online team picker")
+	if app.screen.get_script() == TeamPickerScreen:
+		var st: Label = app.screen.status_label
+		_check(st.text == Loc.t("room.coop.picker_timer", {"seconds": 60}), "team picker shows the planning time left (%s)" % st.text)
 	var new_team := ["pikachu", "squirtle", "bulbasaur"]
 	if app.screen.get_script() == TeamPickerScreen:
 		app.screen.team_confirmed.emit(new_team)
