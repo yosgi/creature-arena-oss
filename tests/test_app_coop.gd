@@ -1373,6 +1373,7 @@ func _test_coop_room_states_ui() -> void:
 			await process_frame
 			_check(screen.sub_label.text.contains(Loc.t("room.coop.result.left")) and screen.sub_label.text.contains(Loc.t("room.coop.partner_left")), "%s: partner left explained (%s)" % [tag, screen.sub_label.text])
 			_check(not screen.next_opponents_box.visible and not screen.rematch_button.visible, "%s: no next opponent once the partner left" % tag)
+			_check(not remote.can_change_difficulty() and not screen.lobby_diff_row.visible, "%s: no difficulty change once the partner left" % tag)
 			var col: Control = screen.status_label.get_parent()
 			_check(col.size.y <= 1280.0, "%s: finished screen fits 720x1280" % tag)
 			screen.queue_free()

@@ -924,6 +924,10 @@ func can_change_difficulty() -> bool:
 		return false
 	var rs := get_room_state()
 	if rs == "finished":
+		# 队友已离开：房间无法再开下一场，改难度没有意义
+		for s in get_seat_ids():
+			if not AppSettings.to_bool(get_seat_info(s).get("joined", true), true):
+				return false
 		return (phase == PHASE_BATTLE or phase == PHASE_LOBBY) and not is_draining()
 	return phase == PHASE_LOBBY and (is_waiting_state(rs) or is_full_state(rs) or rs == "ready" or rs == "countdown")
 
