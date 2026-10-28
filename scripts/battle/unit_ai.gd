@@ -583,11 +583,11 @@ func _heal_target(sim, u, mv: Dictionary, threshold: float):
 	return cand
 
 
-# 状态对某单位是否有用：未持有（或 add_stack 未满层）、不在同类免疫窗口；对敌时目标不在保护中，
+# 状态对某单位是否有用：未持有（或 add_stack 未满层）、无属性免疫、不在同类免疫窗口；对敌时目标不在保护中，
 # 控制类不叠在已有控制上。
 func _status_useful(sim, o, sid: String, hostile: bool) -> bool:
 	var def: Dictionary = sim.config.status_def(sid)
-	if def.is_empty() or o == null or not o.is_alive():
+	if def.is_empty() or o == null or not o.is_alive() or sim.status_type_immune(o, sid):
 		return false
 	if o.has_status(sid):
 		if String(def.get("refresh", "refresh_duration")) != "add_stack" or o.stacks_of(sid) >= maxi(1, int(def.get("max_stacks", 1))):
