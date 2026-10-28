@@ -2914,7 +2914,11 @@ func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	_text(BattleText.resolve(_card_face_name_ref(card)), Vector2(cx, rect.position.y + 66.0 * s), 24.0 * s, Color(WHITE, maxf(a, 0.7)), 1, mw)
 	_text_box(BattleText.resolve(_card_effect_ref(card)), cx, rect.position.y + 72.0 * s, 50.0 * s, 20.0 * s, Color(PARTNER_COLOR if fixed else MUTED, maxf(a, 0.7)), mw)
 	if not ok:
-		_text(BattleText.resolve(info["short_ref"]), Vector2(cx, rect.position.y + 160.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
+		var reason_text := BattleText.resolve(info["short_ref"])
+		# "还差 N 球"在窄屏英文下放不下（会被省略号截断）：退回简短的"球不足"，详情气泡仍写明差几球
+		if str(info["reason"]) == "insufficient_pokeballs" and not _fits_line(reason_text, mw):
+			reason_text = BattleText.resolve(_short_ref("insufficient_pokeballs"))
+		_text(reason_text, Vector2(cx, rect.position.y + 160.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
 	else:
 		_draw_face_targets(Rect2(rect.position.x, rect.position.y + 124.0 * s, rect.size.x, 52.0 * s), card, s, a)
 
@@ -3432,6 +3436,11 @@ func _min_local_px() -> int:
 
 func _note_px(px: int) -> void:
 	_min_font_px = mini(_min_font_px, roundi(float(px) * _phys))
+
+
+# 单行文字缩到字号下限后能否不省略地放进 max_width
+func _fits_line(value: String, max_width: float) -> bool:
+	return _font.get_string_size(BattleText.shown(_font, value), HORIZONTAL_ALIGNMENT_LEFT, -1, _min_local_px()).x <= max_width
 
 
 # 单行文字。align: 0 左对齐 / 1 居中 / 2 右对齐；超过 max_width 时按比例缩小字号（不低于物理 MIN_FONT_PX），
