@@ -464,6 +464,8 @@ func _test_terrain_damage() -> void:
 		var expected: float = c[3]
 		var mutate := func(d: Dictionary) -> void:
 			(d["moves"][move_id] as Dictionary)["power"] = 60
+			# 用例按御三家对阵写（opponent 带小火龙的火花），不随默认阵容变化
+			d["teams"]["opponent"] = ["charmander", "squirtle", "bulbasaur"]
 		var a = _new_sim(11, mutate)
 		var b = _new_sim(11, mutate)
 		_settle(a)
@@ -1103,7 +1105,7 @@ func _test_snapshot_no_rng() -> void:
 	for viewer in ["player", "opponent", ""]:
 		var snap: Dictionary = sim.snapshot(viewer)
 		var bad: Array = []
-		_scan_for_rng(snap, "snap", bad)
+		_scan_for_rng(snap, "snap", bad, sim.config)
 		_check(bad.is_empty(), "snapshot(%s) has no rng/seed fields %s" % [viewer, str(bad)])
 		var text := var_to_str(snap)
 		for v in [sim.rng.seed, sim.rng.state, sim.draw_rng["player"].seed, sim.draw_rng["player"].state, sim.draw_rng["opponent"].seed, sim.draw_rng["opponent"].state]:
@@ -1119,7 +1121,7 @@ func _test_snapshot_no_rng() -> void:
 const RNG_SCAN_ALLOWED := ["random_hand_count"]
 
 
-func _scan_for_rng(v: Variant, path: String, bad: Array) -> void:
+func _scan_for_rng(v: Variant, path: String, bad: Array, cfg = null) -> void:
 	match typeof(v):
 		TYPE_OBJECT:
 			bad.append(path)
@@ -1128,9 +1130,11 @@ func _scan_for_rng(v: Variant, path: String, bad: Array) -> void:
 				var key := str(k).to_lower()
 				if RNG_SCAN_ALLOWED.has(key):
 					continue
-				if key.contains("rng") or key.contains("seed") or key.contains("random"):
+				# 招式 / 状态 id 作键（如 move_cooldowns 里的 canon_bullet_seed、statuses 里的 seeded）不是随机状态字段名
+				var is_config_id: bool = cfg != null and (not cfg.move(str(k)).is_empty() or not cfg.status_def(str(k)).is_empty())
+				if not is_config_id and (key.contains("rng") or key.contains("seed") or key.contains("random")):
 					bad.append("%s.%s" % [path, k])
-				_scan_for_rng(v[k], "%s.%s" % [path, k], bad)
+				_scan_for_rng(v[k], "%s.%s" % [path, k], bad, cfg)
 		TYPE_ARRAY:
 			for i in (v as Array).size():
-				_scan_for_rng(v[i], "%s[%d]" % [path, i], bad)
+				_scan_for_rng(v[i], "%s[%d]" % [path, i], bad, cfg)
