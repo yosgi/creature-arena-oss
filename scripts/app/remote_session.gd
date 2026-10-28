@@ -50,6 +50,7 @@ const CoopLane := preload("res://scripts/battle/coop_lane.gd")
 # 合作本地对局（docs/coop_local_lanes.md）
 const LANE_CAP := "coop_local_v1"
 const LANE_PROGRESS_INTERVAL := 0.2   # 进度上报间隔（秒）
+const LANE_OVER_RESEND := 1.0         # 本线结束后补发 over 的间隔（秒）
 const LANE_HASH_EVERY := 30           # 每多少 tick 计算一次状态指纹
 const LANE_MAX_STEPS := 8             # 单帧最多补推的 tick；积压留到后续帧追（服务端按进度等待，追赶是安全的）
 const LANE_MAX_BACKLOG := 5.0         # 积压上限（秒）：超过时服务端早已改回权威模式，不必再追
@@ -1054,10 +1055,8 @@ func _update_local_lane(delta: float) -> void:
 				_lane_hash_tick = int(sim.tick)
 				_lane_hash = sim.state_hash()
 		_collect_lane_events()
-	if _lane_over_sent:
-		return   # 本线已报告结束：服务端不再需要进度（也避免晚到的旧进度落到下一场）
 	_lane_progress_left -= delta
-	if _lane_progress_left <= 0.0 or bool(sim.is_over):
+	if _lane_progress_left <= 0.0 or (bool(sim.is_over) and not _lane_over_sent):
 		_send_lane_progress()
 
 
@@ -1069,7 +1068,8 @@ func _send_lane_progress() -> void:
 	if bool(sim.is_over):
 		msg["over"] = true
 	if socket.send_lane_progress(msg):
-		_lane_progress_left = LANE_PROGRESS_INTERVAL
+		# 结束后每秒补发一次 over（单条可能被限流丢弃）；带 match_seq，晚到也不会落到下一场
+		_lane_progress_left = LANE_OVER_RESEND if bool(sim.is_over) else LANE_PROGRESS_INTERVAL
 		_lane_hash_tick = -1
 		if bool(sim.is_over):
 			_lane_over_sent = true

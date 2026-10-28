@@ -96,6 +96,7 @@ func _initialize() -> void:
 	_test_room_local(cfg)
 	_test_room_fallbacks(cfg)
 	_test_room_review_cases(cfg)
+	_test_room_review2(cfg)
 	for case in [
 		{"seed": 9123456789012345678, "player": ["charmander", "squirtle", "pikachu"], "bot": ["rattata", "spearow", "sandshrew"], "bonus": {}, "profile": "default", "terrain": ""},
 		{"seed": 4242, "player": ["bulbasaur", "geodude", "abra"], "bot": ["oddish", "paras", "venonat"], "bonus": {"start_stage": 2, "stat_mult": {"hp": 1.1, "attack": 1.05}}, "profile": "aggressive", "terrain": "grass"},
@@ -409,3 +410,21 @@ func _test_room_review_cases(cfg) -> void:
 	p4.room.handle_message("s0", {"t": "lane", "tick": 0, "decline": true, "match_seq": p4.room.match_seq}, p4["now"])
 	var a93: Array = p4.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 93)
 	_check(a93.size() == 1 and not bool(a93[0]["ok"]), "queued input acked on fallback")
+
+
+# 复核补充：服务端自身卡顿后分帧追赶不触发 lag；带 tick 的出牌缺 match_seq 被拒
+func _test_room_review2(cfg) -> void:
+	var p := _make_room([Room.LANE_CAP], [])
+	var client := FakeClient.new(p.room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
+	_run_frames(p, client, 1.0)
+	# 服务端卡 6 秒：客户端照常推进并上报，服务端只在一帧里拿到 6 秒时间
+	for i in 120:
+		client.frame(0.05, float(p["now"]) + 0.05 * float(i + 1))
+	p["now"] = float(p["now"]) + 6.0
+	p.room.tick(6.0, p["now"])
+	_check(p.room.lanes["s0"].local, "server stall does not count as client lag")
+	_run_frames(p, client, 1.0)
+	_check(p.room.lanes["s0"].local and p.room.coop_runners["s0"].tick() >= client.sim.tick - 20, "server catches up after its stall")
+	p.room.handle_message("s0", {"t": "play_card", "seq": 95, "card_id": "z", "target": {}, "tick": client.sim.tick + 5}, p["now"])
+	var a95: Array = p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 95)
+	_check(a95.size() == 1 and str(a95[0]["reason"]) == "not_playing" and p.room.lanes["s0"].local, "tick without match_seq is refused")

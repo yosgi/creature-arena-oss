@@ -799,11 +799,11 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if is_coop() and (not coop_active.has(seat.name) or (coop_round == 2 and seat.name != coop_survivor)):
 		_commit_ack(seat, seq, false, "spectating")
 		return
+	# 本地对局的出牌（带 tick）必须带本场 match_seq：上一场晚到的出牌不进入本场（无论本线是否已退回服务端模式）
+	if is_coop() and msg.has("tick") and (not msg.has("match_seq") or int(msg["match_seq"]) != match_seq):
+		_commit_ack(seat, seq, false, "not_playing")
+		return
 	if _lane_is_local(seat.name):
-		if msg.get("match_seq", match_seq) is float or msg.get("match_seq", match_seq) is int:
-			if int(msg.get("match_seq", match_seq)) != match_seq:
-				_commit_ack(seat, seq, false, "not_playing")   # 上一场的出牌晚到：不属于本线
-				return
 		_queue_lane_input(seat, seq, str(card_v), target, msg.get("tick", null))
 		return
 	var active_runner = _runner_for(seat.name) if is_coop() else runner
@@ -1333,7 +1333,8 @@ func _run_local_lane(seat_name: String) -> void:
 		return
 	if ls.client_over_tick >= 0 and lane.tick() >= ls.client_over_tick:
 		_lane_fallback(seat_name, "desync_end")
-	elif clock_tick - lane.tick() > int(LANE_MAX_LAG * float(rate)):
+	elif clock_tick - ls.confirmed > int(LANE_MAX_LAG * float(rate)):
+		# 按客户端进度判断落后（服务端自身卡顿后的分帧追赶不算客户端落后）
 		_lane_fallback(seat_name, "lag")
 
 
