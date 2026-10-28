@@ -162,6 +162,7 @@ var _pause_seat := ""          # 断线暂停的席位
 var _countdown_left := -1.0
 var _planning_left := -1.0
 var _coop_spectating := false
+var _intro_left := 0.0           # 合作开场 VS 剩余秒（start.intro_left；服务端在此期间不推进本场；暂停 / 断线时不走）
 var _banner_key := ""         # 横幅词条 key（"" 表示无横幅）；文案按当前语言在 get_banner() 生成
 var _banner_params: Dictionary = {}
 var _card_by_seq: Dictionary = {}
@@ -288,6 +289,8 @@ func update(delta: float) -> void:
 		_planning_left = maxf(0.0, _planning_left - delta)
 	if _peer_grace > 0.0:
 		_peer_grace = maxf(0.0, _peer_grace - delta)
+	if _intro_left > 0.0 and _peer_grace < 0.0 and socket.is_online():
+		_intro_left = maxf(0.0, _intro_left - delta)
 	_refresh_banner()
 
 
@@ -843,6 +846,10 @@ func _on_match_started(info: Dictionary) -> void:
 	if is_coop():
 		_note_coop_fields(info)
 		_take_claim_token(info)
+		var intro: Variant = info.get("intro_left", 0.0)
+		_intro_left = clampf(float(intro), 0.0, 10.0) if (intro is float or intro is int) else 0.0
+	else:
+		_intro_left = 0.0
 
 
 # start 的 config_hash（服务端战斗内容指纹，含招式库）与本地配置指纹不同：本地镜像的招式 / 数值与服务端不一致
@@ -965,6 +972,26 @@ func retry_coop_reward() -> void:
 # 合作奖励文案（按当前语言；写入成功后为"孵蛋进度 x/3…"或获得的蛋）。battle_screen 可直接显示
 func get_coop_reward_text() -> String:
 	return CoopClaims.state_text(coop_claims)
+
+
+# ---------------------------------------------------------------- 合作：开场 VS
+
+func get_intro_left() -> float:
+	return _intro_left if phase == PHASE_BATTLE else 0.0
+
+
+# 开场 VS 画面文案（battle_hud.set_vs_intro）：上方为本场 AI 训练家，下方为本场出战的玩家（你 / 队友）。
+func get_vs_info() -> Dictionary:
+	if not is_coop():
+		return {}
+	var rnd := int(room.get("coop_round", 0))
+	var lane_seat := str(room.get("coop_survivor", "")) if rnd == 2 else seat
+	var trainer := "2" if (rnd == 2 and lane_seat == "s0") or (rnd != 2 and lane_seat == "s1") else "1"
+	var caption := Loc.t("battle.vs.caption", {"difficulty": CoopClaims.difficulty_name(difficulty)})
+	if rnd == 2:
+		caption = Loc.t("battle.vs.caption_watch" if _coop_spectating else "battle.vs.caption_decider")
+	return {"top": CoopClaims.encounter_npc(encounter), "top_sub": Loc.t("battle.vs.trainer", {"number": trainer}),
+		"bottom": Loc.t("battle.vs.mate" if lane_seat != seat else "battle.vs.you"), "bottom_sub": "", "caption": caption}
 
 
 # ---------------------------------------------------------------- 合作：难度与遭遇

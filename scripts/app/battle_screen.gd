@@ -151,6 +151,18 @@ func _on_reconnect_summary(info: Dictionary) -> void:
 
 func _process(_delta: float) -> void:
 	_dispatch_events()
+	_update_vs_intro()
+
+
+# 合作开场 VS：剩余时间以会话为准（服务端在此期间不推进本场），HUD 只负责画与吞输入。
+func _update_vs_intro() -> void:
+	if hud == null or not hud.has_method("set_vs_intro") or not _is_coop() or not session.has_method("get_intro_left"):
+		return
+	var left: float = float(session.get_intro_left())
+	if left > 0.0:
+		hud.set_vs_intro(session.get_vs_info(), left)
+	elif float(hud.get_vs_intro_left()) > 0.0:
+		hud.set_vs_intro({}, 0.0)
 
 
 # 语言切换：只刷新文案（横幅由会话按 key 重新生成），不触碰 sim、手牌或房间凭证

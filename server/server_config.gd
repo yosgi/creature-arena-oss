@@ -16,6 +16,7 @@ const DEFAULTS := {
 	"public_ws_url": "",
 	"snapshot_hz": 15,
 	"countdown_seconds": 3.0,
+	"coop_intro_seconds": 2.5,
 	"room_idle_timeout": 600.0,
 	"reconnect_grace": 30.0,
 	"max_pauses_per_seat": 3,

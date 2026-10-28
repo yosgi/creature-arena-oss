@@ -162,6 +162,7 @@ var coop_outcomes: Dictionary = {}       # seat -> win / lose / draw
 var coop_round: int = 0                 # 1 = two lanes; 2 = survivor versus other AI
 var coop_survivor: String = ""
 var coop_forfeits: Dictionary = {}       # seat -> left / disconnected, retained until shared result
+var intro_left: float = 0.0              # 合作每场开局的 VS 展示：期间所有对局不推进、不收出牌（暂停时同样冻结）
 var _coop_sim_factory: Callable
 
 
@@ -744,6 +745,9 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if paused:
 		_commit_ack(seat, seq, false, "paused")
 		return
+	if intro_left > 0.0:
+		_commit_ack(seat, seq, false, "not_playing")
+		return
 	var card_v: Variant = msg.get("card_id", null)
 	if not card_v is String or str(card_v).is_empty() or str(card_v).length() > 64:
 		_commit_ack(seat, seq, false, "card_not_in_hand")
@@ -1168,6 +1172,7 @@ func _begin_battle(now: float) -> void:
 		for n in seat_order:
 			_prepare_coop_runner(n, 0 if n == "s0" else 1)
 		_pending_encounter = {}
+		intro_left = _coop_intro_seconds()
 	_set_state("playing", now, "countdown_done")
 	_snap_acc = 0.0
 	var main_runner = _runner_for("s0") if is_coop() else runner
@@ -1199,6 +1204,10 @@ func _prepare_coop_runner(seat_name: String, bot_index: int) -> void:
 	lane.enable_tactics("opponent", str(b.get("profile", "")))
 	lane.apply_opening_terrain(str(encounter.get("terrain", "")), "opponent")
 	coop_runners[seat_name] = lane
+
+
+func _coop_intro_seconds() -> float:
+	return clampf(float(config.get("coop_intro_seconds", 0.0)), 0.0, 10.0)
 
 
 func _runner_for(seat_name: String):
@@ -1309,6 +1318,7 @@ func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: Strin
 	# The other trainer takes the defeated partner's lane as a fresh 1v1.
 	_prepare_coop_runner(coop_survivor, 1 if coop_survivor == "s0" else 0)
 	match_seq += 1
+	intro_left = _coop_intro_seconds()
 	_snap_acc = 0.0
 	_broadcast_room()
 	for n in seat_order:
@@ -1487,6 +1497,9 @@ func tick(delta: float, now: float) -> void:
 				var ps: Seat = seats[pause_seat]
 				grace_left = maxf(0.0, ps.grace_deadline - now)
 				return
+			if intro_left > 0.0:
+				intro_left = maxf(0.0, intro_left - delta)
+				return
 			if is_coop():
 				for n in coop_active:
 					(coop_runners[n] as BattleRunner).advance(delta)
@@ -1584,6 +1597,7 @@ func _send_start(seat: Seat) -> void:
 		msg["difficulty"] = match_difficulty()
 		msg["encounter"] = public_encounter()
 		msg["battle_id"] = battle_id
+		msg["intro_left"] = snappedf(intro_left, 0.01)
 		var claim: Dictionary = _claims.get(seat.name, {})
 		msg["claim_token"] = str(claim.get("token", ""))
 	_send(seat.name, msg)

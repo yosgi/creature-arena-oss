@@ -20,6 +20,7 @@ const AppErrors := preload("res://scripts/app/app_errors.gd")
 const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
+const BattleHud := preload("res://scripts/ui/battle_hud.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
@@ -397,6 +398,7 @@ func _run() -> void:
 	await _test_encounter_unavailable_notice()
 	_test_claim_token_privacy()
 	await _test_battle_ui_and_spectate()
+	_test_vs_intro()
 	_test_match_seq_new_match()
 	await _test_next_adventure_reteam()
 	await _test_coop_room_states_ui()
@@ -1171,6 +1173,44 @@ func _test_battle_ui_and_spectate() -> void:
 	Loc.set_locale("en")
 	screen.queue_free()
 	await process_frame
+
+
+# 开场 VS：start.intro_left 驱动剩余时间（断线时不走）；文案为 AI 训练家 vs 你；补赛观战写"队友"。
+func _test_vs_intro() -> void:
+	var api := FakeApi.new()
+	api.result = _create_ok()
+	var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
+	remote.start_create_coop("normal", TEAM)
+	_welcome(remote, "s0", _coop_room("both_joined"))
+	var start := _start_msg()
+	start["intro_left"] = 2.0
+	_push(start, remote)
+	_push({"t": "snapshot", "tick": 0, "state": {"tick": 0, "elapsed": 0.0}}, remote)
+	_check(absf(remote.get_intro_left() - 2.0) < 0.05, "start intro_left starts the VS timer")
+	var info: Dictionary = remote.get_vs_info()
+	_check(info.get("bottom", "") == Loc.t("battle.vs.you") and info.get("top_sub", "") == Loc.t("battle.vs.trainer", {"number": "1"}), "VS: you against trainer 1 (%s)" % str(info))
+	remote.update(0.5)
+	_check(absf(remote.get_intro_left() - 1.5) < 0.06, "VS timer counts down")
+	remote.update(3.0)
+	_check(remote.get_intro_left() == 0.0, "VS timer ends")
+	_push({"t": "room", "room": _coop_room("playing", {}, {"match_seq": 2, "coop_round": 2, "coop_survivor": "s1"}, true)}, remote)
+	var second := _start_msg(2)
+	second.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 2, "spectating": true, "intro_left": 2.5}, true)
+	_push(second, remote)
+	_push({"t": "snapshot", "tick": 0, "state": {"tick": 0, "elapsed": 0.0, "hand": []}}, remote)
+	info = remote.get_vs_info()
+	_check(remote.get_intro_left() > 2.0 and info.get("bottom", "") == Loc.t("battle.vs.mate") and info.get("top_sub", "") == Loc.t("battle.vs.trainer", {"number": "1"}) and info.get("caption", "") == Loc.t("battle.vs.caption_watch"), "decider VS for the spectator (%s)" % str(info))
+	var bad := _start_msg(3)
+	bad["intro_left"] = "soon"
+	_push(bad, remote)
+	_check(remote.get_intro_left() == 0.0, "malformed intro_left is ignored")
+	# HUD：显示期间吞掉指针输入，结束后恢复
+	var hud = BattleHud.new()
+	hud.set_vs_intro(info, 1.0)
+	_check(hud.get_vs_intro_left() == 1.0, "HUD shows VS")
+	hud.set_vs_intro({}, 0.0)
+	_check(hud.get_vs_intro_left() == 0.0, "HUD hides VS")
+	hud.free()
 
 
 func _test_match_seq_new_match() -> void:
