@@ -1386,6 +1386,17 @@ func _test_coop_room_states_ui() -> void:
 				screen.continue_button.pressed.emit()
 				var picks: Array = _cur().sent_of_type("select_opponent")
 				_check(picks.size() == 1 and str(picks[0].get("template_id", "")) == "cave_rocks", "%s: Continue picks the first candidate (%s)" % [tag, picks])
+				# 连点：确认前按钮禁用，不重复发送
+				_check(screen.continue_button.disabled, "%s: Continue disabled until the server answers" % tag)
+				screen.continue_button.pressed.emit()
+				_check(_cur().sent_of_type("select_opponent").size() == 1, "%s: double tap sends one select_opponent" % tag)
+				# 被拒：恢复可按并提示
+				_push({"t": "ack", "seq": int(picks[0]["seq"]), "ok": false, "reason": "invalid_state"}, remote)
+				_check(not screen.continue_button.disabled and screen.sub_label.text.contains(Loc.t("room.coop.continue_failed")), "%s: rejected Continue is surfaced and can be retried (%s)" % [tag, screen.sub_label.text])
+				screen.continue_button.pressed.emit()
+				var picks2: Array = _cur().sent_of_type("select_opponent")
+				_check(picks2.size() == 2 and not screen.sub_label.text.contains(Loc.t("room.coop.continue_failed")), "%s: retry clears the failure note" % tag)
+				_push({"t": "ack", "seq": int(picks2[1]["seq"]), "ok": true}, remote)
 			_check(not (screen.seat_rows["b1"]["row"] as Control).visible and (screen.seat_rows["s0"]["row"] as Control).visible, "%s: finished shows players, not the past AI lanes" % tag)
 			_check(screen.sub_label.text == Loc.t("room.coop.result.win"), "%s: co-op result text (%s)" % [tag, screen.sub_label.text])
 			# 结束后换了难度（上一场对手清空）：对手行写"继续后揭晓"
@@ -1409,7 +1420,30 @@ func _test_coop_room_states_ui() -> void:
 			if not host:
 				_check(screen.rematch_button.text == Loc.t("room.coop.next.accept") and not screen.rematch_button.disabled, "%s: guest gets Ready to continue (%s)" % [tag, screen.rematch_button.text])
 				screen.rematch_button.pressed.emit()
-				_check(_cur().sent_of_type("rematch").size() == 1, "%s: guest Ready sends the continue vote" % tag)
+				var votes_sent: Array = _cur().sent_of_type("rematch")
+				_check(votes_sent.size() == 1 and screen.rematch_button.disabled, "%s: guest Ready sends the continue vote once" % tag)
+				screen.rematch_button.pressed.emit()
+				_check(_cur().sent_of_type("rematch").size() == 1, "%s: guest double tap sends one vote" % tag)
+				_push({"t": "ack", "seq": int(votes_sent[0]["seq"]), "ok": true}, remote)
+			# 房主选定后断线重连：服务端清了投票、保留选定 → 房主仍有可按的"继续"（发 rematch 重新投票），队友仍等着准备
+			var revote := fin.duplicate(true)
+			revote["selected_next_opponent"] = "cave_rocks"
+			revote["rematch"] = {"s0": false, "s1": false}
+			_push({"t": "room", "room": _coop_room("finished", {}, revote, true)}, remote)
+			await process_frame
+			if host:
+				_check(screen.continue_button.visible and not screen.continue_button.disabled and screen.continue_button.text == Loc.t("room.coop.continue"), "%s: host can continue again after the vote was cleared" % tag)
+				_check(screen.next_opponents_title.text == Loc.t("room.coop.next.host"), "%s: host is not told to wait while unvoted (%s)" % [tag, screen.next_opponents_title.text])
+				var before_sel: int = _cur().sent_of_type("select_opponent").size()
+				screen.continue_button.pressed.emit()
+				var revotes: Array = _cur().sent_of_type("rematch")
+				_check(revotes.size() == 1 and _cur().sent_of_type("select_opponent").size() == before_sel, "%s: re-continue sends rematch, not another pick" % tag)
+				_check(screen.continue_button.disabled, "%s: re-continue disabled until acked" % tag)
+				if revotes.size() == 1:
+					_push({"t": "ack", "seq": int(revotes[0]["seq"]), "ok": true}, remote)
+			else:
+				_check(not screen.continue_button.visible and screen.rematch_button.visible and not screen.rematch_button.disabled and screen.rematch_button.text == Loc.t("room.coop.next.accept"), "%s: guest still gets Ready to continue" % tag)
+				_check(screen.next_opponents_title.text == Loc.t("room.coop.next.guest_chosen"), "%s: guest title while the host re-votes (%s)" % [tag, screen.next_opponents_title.text])
 			# 没有候选（抽取失败）：两人各自点"继续"
 			var none := fin.duplicate(true)
 			none["next_opponents"] = []

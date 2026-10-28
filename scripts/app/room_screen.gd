@@ -71,6 +71,7 @@ var rematch_button: Button
 var next_opponents_box: VBoxContainer
 var next_opponents_title: Label
 var continue_button: Button # 合作结束：房主的"继续"（服务端候选取第一位，对手在下一场准备阶段揭晓）
+var _continue_failed := "" # "继续"被拒的原因；离开 finished 时清除
 var leave_button: Button
 var cancel_button: Button
 var error_title_label: Label
@@ -141,6 +142,11 @@ func _ready() -> void:
 		session.room_changed.connect(_on_session_changed)
 		if session.has_signal("difficulty_change_rejected"):
 			session.difficulty_change_rejected.connect(_on_difficulty_change_rejected)
+		# 合作"继续"被拒（select_opponent / rematch）：恢复按钮并提示
+		if session.has_signal("opponent_select_rejected"):
+			session.opponent_select_rejected.connect(_on_continue_rejected)
+		if session.has_signal("rematch_rejected"):
+			session.rematch_rejected.connect(_on_continue_rejected)
 		if session.has_signal("team_change_rejected"):
 			session.team_change_rejected.connect(func(_reason: String) -> void:
 				_team_failed = true
@@ -604,6 +610,9 @@ func _refresh_lobby() -> void:
 	# 改队失败提示只属于这一次开战前；开战 / 结束后清掉，下一场准备时不再残留
 	if rs == "playing" or rs == "finished" or rs == "closed":
 		_team_failed = false
+	# "继续"失败提示只属于这一次结束页
+	if rs != "finished":
+		_continue_failed = ""
 	var team_mode: bool = session.is_two_vs_two()
 	var ids: Array[String] = session.get_display_seat_ids()
 	_ensure_seat_rows(ids)
@@ -669,17 +678,21 @@ func _refresh_lobby() -> void:
 		var candidates: Array = session.get_next_opponents()
 		var selected: String = session.get_selected_next_opponent()
 		var host: bool = session.is_host_seat(my_seat)
+		# 房主已选定但票被清掉（房主在 finished 断线重连，服务端清投票、保留选定）：仍给"继续"，改发 rematch 重新投票
+		var host_revote: bool = host and selected != "" and not voted
 		var next_key := "room.coop.next.host" if host else "room.coop.next.guest"
-		if selected != "":
+		if selected != "" and not host_revote:
 			next_key = "room.coop.next.host_waiting" if host else "room.coop.next.guest_chosen"
 		elif candidates.is_empty():
 			# 没有候选（抽取失败）：两人各自点"继续"，服务端开准备时再抽
 			next_key = "room.coop.next.host"
 		next_opponents_title.text = Loc.t(next_key)
-		continue_button.visible = host and selected == "" and not candidates.is_empty()
-		continue_button.disabled = not online
+		continue_button.visible = host and not candidates.is_empty() and (selected == "" or host_revote)
+		continue_button.disabled = not online or session.is_continue_pending()
 		continue_button.text = Loc.t("room.coop.continue")
 		rematch_button.visible = candidates.is_empty() or (not host and selected != "")
+		if session.is_continue_pending():
+			rematch_button.disabled = true
 		if candidates.is_empty():
 			rematch_button.text = Loc.t("room.coop.next.waiting_friend" if voted else "room.coop.continue")
 		else:
@@ -737,6 +750,8 @@ func _refresh_lobby() -> void:
 		sub = Loc.t("room.state.offline.sub")
 	if _team_failed:
 		sub = Loc.t("room.team.update_failed")
+	elif coop and _continue_failed != "" and rs == "finished":
+		sub = Loc.t("room.coop.continue_failed") if sub == "" else sub + "\n" + Loc.t("room.coop.continue_failed")
 	status_label.text = status
 	sub_label.text = sub
 	title_label.visible = not (coop and rs == "planning")
@@ -982,17 +997,37 @@ func _on_team_pressed() -> void:
 
 
 func _on_rematch_pressed() -> void:
-	ui_sound.emit("ui_click")
-	session.rematch()
-
-
-# 房主"继续"：沿用 select_opponent 协议，取服务端候选的第一位（候选本身已由服务端随机抽取）
-func _on_continue_pressed() -> void:
-	var candidates: Array = session.get_next_opponents()
-	if candidates.is_empty() or session.get_selected_next_opponent() != "":
+	var coop: bool = session.is_coop()
+	if coop and session.is_continue_pending():
 		return
 	ui_sound.emit("ui_click")
-	session.select_opponent(str((candidates[0] as Dictionary).get("template_id", "")))
+	if coop:
+		_continue_failed = ""
+	session.rematch()
+	if coop:
+		refresh()
+
+
+# 房主"继续"：沿用 select_opponent 协议，取服务端候选的第一位（候选本身已由服务端随机抽取）；
+# 已选定但房主的票被清掉（断线重连）时改发 rematch 重新投票。发出后到服务端确认前按钮保持禁用。
+func _on_continue_pressed() -> void:
+	var candidates: Array = session.get_next_opponents()
+	if candidates.is_empty() or session.is_continue_pending():
+		return
+	ui_sound.emit("ui_click")
+	_continue_failed = ""
+	if session.get_selected_next_opponent() != "":
+		session.rematch()
+	else:
+		session.select_opponent(str((candidates[0] as Dictionary).get("template_id", "")))
+	refresh()
+
+
+func _on_continue_rejected(reason: String) -> void:
+	if session == null or not session.is_coop() or session.get_room_state() != "finished":
+		return
+	_continue_failed = reason if reason != "" else "rejected"
+	refresh()
 
 
 func _on_leave_pressed() -> void:
