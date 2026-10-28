@@ -22,7 +22,7 @@ const REQUIRED_EVENTS: Array[String] = [
 	"card_drawn", "card_played", "pokeballs_changed", "signature_ready", "signature_telegraph",
 	"signature_resolved", "evolved", "partner_summoned", "partner_skill_used", "shield_applied", "heal", "damage",
 	"barrel_landed", "barrel_broken", "unit_fainted", "unit_swapped", "battle_ended",
-	"status_applied", "status_stacks_changed", "protect_blocked", "attack_started",
+	"status_applied", "status_stacks_changed", "protect_blocked", "status_no_effect", "attack_started",
 	"view_evolution_charge", "view_evolution_burst", "view_ball_open", "view_ball_recall",
 ]
 # 移动端：战斗音效单个文件上限（字节）；WAV 不进包
@@ -243,6 +243,13 @@ func _test_v5_mapping() -> void:
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 30, "effectiveness": 1.0, "critical": false}, "player") == "hit_heavy", "non-crit big hit still heavy")
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 0, "protected": true}, "player") == "protect_block", "protected hit -> protect_block")
 	_check(p.resolve_event({"type": "protect_blocked", "unit_id": "opponent_0", "source_id": "player_0"}, "player") == "protect_block", "protect_blocked event -> protect_block")
+	# 属性免疫（寄生种子对草属性）：低沉的轻音，不走 status 阶段的招式覆盖（move_drain 只给真正种下的种子）
+	var immune_ev := {"type": "status_no_effect", "unit_id": "opponent_0", "side": "opponent", "status": "seeded", "source_id": "player_0", "move_id": "curated_leech_seed"}
+	_check(p.resolve_event(immune_ev, "player") == "no_effect", "status_no_effect -> no_effect (%s)" % p.resolve_event(immune_ev, "player"))
+	_check(p.event_side({"type": "status_no_effect", "unit_id": "b1_0"}) == "b1", "status_no_effect side from target unit")
+	var soft: Dictionary = (SfxPlayer.read_config_file()["sounds"] as Dictionary)["no_effect"]
+	var miss: Dictionary = (SfxPlayer.read_config_file()["sounds"] as Dictionary)["signature_miss"]
+	_check(float(soft["volume_db"]) <= float(miss["volume_db"]) and int(soft["max_concurrent"]) == 1 and float(soft["min_interval"]) >= 0.3 and int(soft["priority"]) == 1, "no-effect cue is soft and capped")
 	for sid in ["paralysis", "stun"]:
 		_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": sid}, "player") == "status_control", "control %s -> status_control" % sid)
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": "sleep"}, "player") == "status_sleep", "sleep -> its own lullaby cue")
