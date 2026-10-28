@@ -25,6 +25,10 @@ const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const AppMain := preload("res://scripts/app/app_main.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
+const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 
 const NOW := 1_800_000_000.0
 # v7：房间协议 6（合作入口门槛 COOP_MIN_PROTOCOL 仍为 5）
@@ -205,9 +209,28 @@ class FakeProgress extends RefCounted:
 	var next_egg: Dictionary = {"egg_id": "egg-1", "tier": "rare", "duration_sec": 14400}
 	var writer := true
 	var polls := 0
+	var online_team: Array = []
+	var content = null   # 在线编队页（team_picker_screen）需要内容目录；按需加载
 
 	func get_team() -> Array:
 		return team.duplicate()
+
+	func get_online_team() -> Array:
+		return (online_team if not online_team.is_empty() else team).duplicate()
+
+	var fail_online_team := false
+
+	func set_online_team(t: Array) -> Dictionary:
+		if fail_online_team:
+			return {"ok": false, "error": "write_failed"}
+		online_team = t.duplicate()
+		return {"ok": true, "error": ""}
+
+	func is_team_error(_code: String) -> bool:
+		return false
+
+	func is_family_unlocked(_f: String) -> bool:
+		return true
 
 	func family_display_name(f: String) -> String:
 		return f.capitalize()
@@ -375,6 +398,8 @@ func _run() -> void:
 	_test_claim_token_privacy()
 	await _test_battle_ui_and_spectate()
 	_test_match_seq_new_match()
+	await _test_next_adventure_reteam()
+	await _test_coop_room_states_ui()
 	_test_real_progress_service()
 	_test_texts_and_errors()
 	_finish()
@@ -710,7 +735,7 @@ func _test_lobby_host_view() -> void:
 	await process_frame
 	_check(screen.title_label.text == Loc.t("room.title.coop_pve", {"title": Loc.t("room.coop.difficulty.normal")}), "lobby title has the difficulty (%s)" % screen.title_label.text)
 	_check(screen.coop_panel.visible and screen.coop_diff_label.text == Loc.t("room.coop.difficulty_line", {"difficulty": Loc.t("room.coop.difficulty.normal"), "quality": 1}), "difficulty line (%s)" % screen.coop_diff_label.text)
-	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_random"), "opponent random before start")
+	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_on_ready"), "both here, no opponent yet -> drawn on Ready (%s)" % screen.coop_enc_label.text)
 	_check(screen.seat_rows.keys() == ["s0", "s1", "b1", "b2"], "two humans then two AI rows (%s)" % [screen.seat_rows.keys()])
 	_check(_row_text(screen, "b1", "name").contains(Loc.t("room.coop.trainer_lane", {"number": "1"})) and _row_text(screen, "b2", "name").contains(Loc.t("room.coop.trainer_lane", {"number": "2"})) and _row_text(screen, "b1", "status") == Loc.t("room.coop.ai_status"), "computer seats rendered")
 	_check(_row_text(screen, "b1", "detail").contains(Loc.t("room.coop.random_opponent")) and not _row_text(screen, "b1", "detail").contains("Caterpie"), "AI shown as random opponent before start (%s)" % _row_text(screen, "b1", "detail"))
@@ -1165,6 +1190,197 @@ func _test_match_seq_new_match() -> void:
 	_check(p.settle_calls.size() == 2 and api.acks == [CLAIM, CLAIM2] and p.marks == 2, "second match settled with its own claim")
 
 
+# 第二次冒险（赛后选下一名对手 → 准备阶段）：会话已经过一场对战，仍须能重新编队、房主仍能改难度，
+# 新一局开战时 app 回到战斗屏。用真实战斗屏与真实镜像快照，走 app_main 的完整屏幕切换。
+func _real_snapshot(roster: Array, foe: Array) -> Dictionary:
+	var sim := BattleSim.new(BattleConfig.load_default(), 7, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "team": "A", "roster": roster.duplicate()}, {"side": "opponent", "team": "B", "roster": foe.duplicate()}]})
+	return sim.snapshot("player")
+
+
+func _coop_start(seq: int, battle_id: String, token: String, enc: Dictionary) -> Dictionary:
+	var m := _start_msg(seq, battle_id, token, enc)
+	m.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 1, "spectating": false}, true)
+	return m
+
+
+func _test_next_adventure_reteam() -> void:
+	var bridge := FakeBridge.new()
+	var api := FakeApi.new()
+	var p := FakeProgress.new()
+	p.content = ContentIndex.load_default()
+	var app := _make_app(bridge, api, p)
+	await process_frame
+	api.result = _create_ok()
+	app.start_create_coop("normal")
+	await process_frame
+	var remote = app.session
+	_welcome(remote, "s0", _coop_room("planning", {}, {"planning_left": 60, "coop_round": 0}, true))
+	await process_frame
+	# 第一场
+	_push({"t": "room", "room": _coop_room("playing", {}, {"coop_round": 1}, true)}, remote)
+	_push(_coop_start(1, "bat1", CLAIM, ENCOUNTER), remote)
+	var snap := _real_snapshot(TEAM, BOT1)
+	_push({"t": "snapshot", "tick": int(snap.get("tick", 0)), "state": snap}, remote)
+	await process_frame
+	_check(app.screen.get_script() == BattleScreen, "first duel -> battle screen")
+	var outcomes := {"s0": "won", "s1": "won"}
+	var cands := [{"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}, {"template_id": "sea_side", "npc_name_key": "progress.npc.swimmer", "terrain": "water"}]
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "coop_outcomes": outcomes, "next_opponents": cands,
+		"result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
+	# 结算层"下一位对手" → 房间
+	(app.screen as BattleScreen).next_opponent_requested.emit()
+	await process_frame
+	_check(app.screen.get_script() == RoomScreen and app.screen.next_opponents_box.visible, "next opponent -> room with candidates")
+	_check(remote.can_change_difficulty() and app.screen.lobby_diff_row.visible, "host can change difficulty before picking the next opponent")
+	app.screen.next_opponent_buttons[0].pressed.emit()
+	_check(_cur().sent_of_type("select_opponent").size() == 1, "host picks the next opponent")
+	var enc2 := {"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}
+	var planning2 := _coop_room("planning", {}, {"planning_left": 60, "coop_round": 0, "match_seq": 1, "encounter": enc2}, true)
+	_push({"t": "room", "room": planning2}, remote)
+	await process_frame
+	var room_screen = app.screen
+	_check(room_screen.get_script() == RoomScreen and room_screen.quick_team_button.visible and not room_screen.quick_team_button.disabled, "second planning: team editor visible")
+	_check(remote.can_change_difficulty() and room_screen.lobby_diff_row.visible, "second planning: host can still change difficulty")
+	room_screen.quick_team_button.pressed.emit()
+	await process_frame
+	_check(app.screen.get_script() == TeamPickerScreen, "team editor opens the online team picker")
+	if app.screen.get_script() == TeamPickerScreen:
+		var st: Label = app.screen.status_label
+		_check(st.text == Loc.t("room.coop.picker_timer", {"seconds": 60}), "team picker shows the planning time left (%s)" % st.text)
+		# 保存失败：先显示错误，几秒后恢复计时（不会一直卡在错误上）
+		p.fail_online_team = true
+		app.screen.team_confirmed.emit(["pikachu", "squirtle", "bulbasaur"])
+		_check(st.text == Loc.t("progress.save.failed"), "failed save shows the error (%s)" % st.text)
+		var tick: Timer = null
+		for c in app.screen.get_children():
+			if c is Timer:
+				tick = c
+		for i in 20:
+			tick.timeout.emit()
+		_check(st.text == Loc.t("room.coop.picker_timer", {"seconds": 60}), "planning timer comes back after the error (%s)" % st.text)
+		p.fail_online_team = false
+	var new_team := ["pikachu", "squirtle", "bulbasaur"]
+	if app.screen.get_script() == TeamPickerScreen:
+		app.screen.team_confirmed.emit(new_team)
+		await process_frame
+	var sets := _cur().sent_of_type("set_team")
+	_check(sets.size() == 1 and sets[0]["team"] == new_team, "second planning: set_team sent (%s)" % [sets])
+	_check(app.screen.get_script() == RoomScreen and not str(app.screen.sub_label.text).contains(Loc.t("room.team.update_failed")), "back to the room without a failure note")
+	_check(p.online_team == new_team, "online team saved locally")
+	if sets.size() == 1:
+		_push({"t": "ack", "seq": int(sets[0]["seq"]), "ok": true}, remote)
+	_check(remote.local_team == new_team, "acked team becomes the local team")
+	# 第二场开战 → 回到战斗屏
+	_push({"t": "room", "room": _coop_room("playing", {"s0": {"roster": new_team}}, {"coop_round": 1, "match_seq": 2, "encounter": enc2}, true)}, remote)
+	_push(_coop_start(2, "bat2", CLAIM2, enc2), remote)
+	var snap2 := _real_snapshot(new_team, BOT1)
+	_push({"t": "snapshot", "tick": int(snap2.get("tick", 0)), "state": snap2}, remote)
+	await process_frame
+	_check(app.screen.get_script() == BattleScreen and remote.phase == "battle", "second adventure starts -> battle screen (%s / %s)" % [app.screen.name, remote.phase])
+	# 断线错过准备 / 倒计时广播：在房间页时直接收到下一局的 playing + start + 快照 → 仍切回战斗屏
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "match_seq": 2, "encounter": enc2, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	(app.screen as BattleScreen).next_opponent_requested.emit()
+	await process_frame
+	_check(app.screen.get_script() == RoomScreen and remote.phase == "battle", "back on the room screen, session still in battle phase")
+	_push({"t": "room", "room": _coop_room("playing", {}, {"coop_round": 1, "match_seq": 3, "encounter": enc2}, true)}, remote)
+	_push(_coop_start(3, "bat3", CLAIM, enc2), remote)
+	var snap3 := _real_snapshot(new_team, BOT1)
+	_push({"t": "snapshot", "tick": int(snap3.get("tick", 0)), "state": snap3}, remote)
+	await process_frame
+	await process_frame
+	_check(app.screen.get_script() == BattleScreen, "new match after missed planning -> battle screen (%s)" % app.screen.name)
+	# 错过 planning、重连时已在倒计时：会话回到大厅阶段（之后的新局照常切屏）
+	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "match_seq": 3, "encounter": enc2, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
+	_push({"t": "room", "room": _coop_room("countdown", {"s0": {"ready": true}, "s1": {"ready": true}}, {"countdown_left": 2.0, "match_seq": 3, "encounter": enc2}, true)}, remote)
+	await process_frame
+	_check(remote.phase == "lobby" and app.screen.get_script() == RoomScreen, "countdown seen from battle phase -> lobby phase and room screen (%s)" % remote.phase)
+	app.queue_free()
+	await process_frame
+
+
+# 合作大厅各状态的界面：准备阶段两条对战线（玩家队伍 + 准备状态）、倒计时不被裁、结束后操作在上方、
+# 已选对手醒目、队友离开后不再提供下一位对手、结果文案按整场合作、不出现 PvP 的 A / B 队与"想再来一局"。
+func _test_coop_room_states_ui() -> void:
+	for loc in ["en", "zh_CN"]:
+		Loc.set_locale(loc)
+		for my_seat in ["s0", "s1"]:
+			var api := FakeApi.new()
+			api.result = _create_ok(my_seat)
+			var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
+			if my_seat == "s0":
+				remote.start_create_coop("normal", TEAM)
+			else:
+				remote.join_team = FRIEND_TEAM.duplicate()
+				remote.start_join(INVITE)
+			var tag := "%s/%s" % [loc, my_seat]
+			var mate := "s1" if my_seat == "s0" else "s0"
+			var my_lane := "b1" if my_seat == "s0" else "b2"
+			var mate_lane := "b2" if my_seat == "s0" else "b1"
+			_welcome(remote, my_seat, _coop_room("planning", {mate: {"ready": true}}, {"planning_left": 42}, true))
+			var screen = RoomScreen.new()
+			screen.setup(remote, FakeBridge.new())
+			root.add_child(screen)
+			await process_frame
+			var mine_txt := (FakeProgress.new() as FakeProgress).family_display_name(TEAM[0] if my_seat == "s0" else FRIEND_TEAM[0])
+			_check(_row_text(screen, my_lane, "detail").contains(Loc.t("room.coop.lane_you", {"team": ""}).strip_edges()) and _row_text(screen, my_lane, "detail").contains(mine_txt), "%s: own lane shows your team (%s)" % [tag, _row_text(screen, my_lane, "detail")])
+			_check(_row_text(screen, my_lane, "status") == Loc.t("room.coop.lane_not_ready") and _row_text(screen, mate_lane, "status") == Loc.t("room.seat.ready"), "%s: lanes show both players' readiness" % tag)
+			_check(screen.sub_label.text == Loc.t("room.coop.planning.edit") and screen.countdown_label.text == Loc.t("room.coop.planning.timer", {"seconds": 42}), "%s: planning hint and auto-start timer (%s / %s)" % [tag, screen.sub_label.text, screen.countdown_label.text])
+			var all_rows := ""
+			for k in screen.seat_rows:
+				all_rows += _row_text(screen, k, "detail") + "|"
+			_check(not all_rows.contains(Loc.t("room.team.A")) and not all_rows.contains(Loc.t("room.team.B")), "%s: no PvP team letters in co-op rows (%s)" % [tag, all_rows])
+			# 倒计时：席位行增减后滚动区跟着内容高度，倒计时数字不被裁掉
+			_push({"t": "room", "room": _coop_room("countdown", {"s0": {"ready": true}, "s1": {"ready": true}}, {"countdown_left": 2.5}, true)}, remote)
+			for i in 3:
+				await process_frame
+			var need: float = screen.lobby_box.get_combined_minimum_size().y
+			_check(screen.lobby_scroll.size.y + 1.0 >= minf(need, screen.lobby_scroll.custom_minimum_size.y) and screen.lobby_scroll.custom_minimum_size.y + 1.0 >= minf(need, 900.0), "%s: countdown lobby is not clipped (%s of %s)" % [tag, screen.lobby_scroll.custom_minimum_size.y, need])
+			# 结束：操作在席位列表之前；AI 行隐藏
+			var cands := [{"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}, {"template_id": "sea_side", "npc_name_key": "progress.npc.swimmer", "terrain": "water"}]
+			var fin := {"match_seq": 1, "coop_round": 1, "coop_outcomes": {"s0": "win", "s1": "win"}, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}
+			_push({"t": "room", "room": _coop_room("finished", {}, fin, true)}, remote)
+			await process_frame
+			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index() and screen.rematch_button.get_index() < screen.seats_panel.get_index(), "%s: next-opponent actions come before the seat list" % tag)
+			_check(not (screen.seat_rows["b1"]["row"] as Control).visible and (screen.seat_rows["s0"]["row"] as Control).visible, "%s: finished shows players, not the past AI lanes" % tag)
+			_check(screen.sub_label.text == Loc.t("room.coop.result.win"), "%s: co-op result text (%s)" % [tag, screen.sub_label.text])
+			# 结束后换了难度（上一场对手清空）：对手行指向下方候选；候选 NPC 未知时不借用"对手："文案
+			var redrawn := fin.duplicate(true)
+			redrawn["encounter"] = null
+			redrawn["next_opponents"] = [{"template_id": "odd", "npc_name_key": "progress.npc.not_a_key", "terrain": ""}, cands[1]]
+			_push({"t": "room", "room": _coop_room("finished", {}, redrawn, false)}, remote)
+			await process_frame
+			_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_next"), "%s: finished without opponent points to the choices (%s)" % [tag, screen.coop_enc_label.text])
+			_check(screen.next_opponent_buttons[0].text.contains(Loc.t("room.coop.next.unknown")) and not screen.next_opponent_buttons[0].text.contains(Loc.t("room.coop.encounter_random")), "%s: unknown candidate name (%s)" % [tag, screen.next_opponent_buttons[0].text])
+			var sel := fin.duplicate(true)
+			sel["selected_next_opponent"] = "cave_rocks"
+			sel["rematch"] = {"s0": true, "s1": false}
+			_push({"t": "room", "room": _coop_room("finished", {}, sel, true)}, remote)
+			await process_frame
+			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index(), "%s: order stays stable across refreshes" % tag)
+			var chosen: Button = screen.next_opponent_buttons[0]
+			_check(chosen.text.begins_with("✓") and not screen.next_opponent_buttons[1].text.begins_with("✓"), "%s: picked opponent is marked (%s)" % [tag, chosen.text])
+			var title_key := "room.coop.next.host_waiting" if my_seat == "s0" else "room.coop.next.guest_chosen"
+			_check(screen.next_opponents_title.text == Loc.t(title_key), "%s: title follows the host's choice (%s)" % [tag, screen.next_opponents_title.text])
+			_check(_row_text(screen, "s0", "status") == Loc.t("room.coop.seat.next_ready"), "%s: co-op vote reads as ready for next, not rematch" % tag)
+			_check(screen.rematch_button.visible == (my_seat == "s1"), "%s: only the guest confirms the host's pick" % tag)
+			# 失败（有人离开）与队友离开
+			var lost := fin.duplicate(true)
+			lost["result"] = {"winner_team": "B", "reason": "forfeit", "forfeit_seat": mate}
+			lost["seats_extra"] = null
+			_push({"t": "room", "room": _coop_room("finished", {mate: {"joined": false, "connected": false}}, lost, true)}, remote)
+			await process_frame
+			_check(screen.sub_label.text.contains(Loc.t("room.coop.result.left")) and screen.sub_label.text.contains(Loc.t("room.coop.partner_left")), "%s: partner left explained (%s)" % [tag, screen.sub_label.text])
+			_check(not screen.next_opponents_box.visible and not screen.rematch_button.visible, "%s: no next opponent once the partner left" % tag)
+			_check(not remote.can_change_difficulty() and not screen.lobby_diff_row.visible, "%s: no difficulty change once the partner left" % tag)
+			var col: Control = screen.status_label.get_parent()
+			_check(col.size.y <= 1280.0, "%s: finished screen fits 720x1280" % tag)
+			screen.queue_free()
+			await process_frame
+	Loc.set_locale("en")
+
+
 # 与真实进度服务（内存存储）对接：凭据暂存 → 结算 → ack 删除。进度服务尚未提供 v6 接口（begin_pve）时跳过。
 func _test_real_progress_service() -> void:
 	var script: Script = load("res://scripts/progress/progress_service.gd")
@@ -1223,7 +1439,7 @@ func _test_texts_and_errors() -> void:
 	var keys := ["room.mode.coop_pve", "room.mode.coop_pve.hint", "room.mode.coop_pve.unsupported", "room.title.coop_pve", "room.coop.select_title", "room.coop.select_hint",
 		"room.coop.odds_hint", "room.coop.difficulty.easy", "room.coop.difficulty.normal", "room.coop.difficulty.hard", "room.coop.difficulty.unknown",
 		"room.coop.difficulty.easy.hint", "room.coop.difficulty.normal.hint", "room.coop.difficulty.hard.hint", "room.coop.difficulty.current",
-		"room.coop.difficulty_line", "room.coop.encounter_random", "room.coop.encounter", "room.coop.encounter_terrain", "room.coop.encounter_title",
+		"room.coop.difficulty_line", "room.coop.encounter_random", "room.coop.encounter_on_ready", "room.coop.encounter_next", "room.coop.next.unknown", "room.coop.encounter", "room.coop.encounter_terrain", "room.coop.encounter_title",
 		"room.coop.random_opponent", "room.coop.rule_reward", "room.coop.difficulty_host_hint", "room.coop.difficulty_guest_hint",
 		"room.coop.difficulty_changing", "room.coop.difficulty_failed", "room.coop.reward.progress", "room.coop.reward.egg",
 		"room.coop.reward.tier.common", "room.coop.reward.tier.uncommon", "room.coop.reward.tier.rare", "room.coop.reward.tier.unknown"]

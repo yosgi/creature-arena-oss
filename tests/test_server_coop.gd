@@ -34,6 +34,7 @@ const FIXTURE := "user://test_server_pve_encounters.json"
 const BAD_FIXTURE := "user://test_server_pve_bad.json"
 const TEAM_HOST := ["bulbasaur", "charmander", "squirtle"]
 const TEAM_GUEST := ["caterpie", "weedle", "pidgey"]
+const NEXT_TEAM := ["abra", "machop", "geodude"]
 const DAY := 86400.0
 const HARD_BONUS := {"start_stage": 2, "stat_mult": {"hp": 1.1, "attack": 1.05, "defense": 1.0}}
 const PUBLIC_ENCOUNTER_KEYS := ["npc_name_key", "template_id", "terrain"]
@@ -85,6 +86,7 @@ func _run() -> void:
 		await _test_coop_disconnect_forfeit()
 		await _test_coop_offline_at_finish()
 		await _test_set_difficulty_team()
+		await _test_guest_leaves_planning()
 		await _test_encounter_unavailable(x)
 		await _test_coexist()
 		await _test_drain_coop(x)
@@ -665,11 +667,36 @@ func _test_coop_win_rematch_leave(x) -> void:
 		"host choice is shared and counts as host vote")
 	await _sleep(0.2)
 	_check(_state_of(s0) == "finished", "host choice waits for guest confirmation")
+	# 赛后（finished）还不能改队伍；进入下一场的准备阶段后可以重新编队，服务端照常校验
+	var early_team := _intent(s1, {"t": "set_team", "team": NEXT_TEAM})
+	await _wait(func() -> bool: return s1.has_ack(early_team), 2.0)
+	_check(str(s1.take_ack(early_team).get("reason", "")) == "invalid_state", "set_team while finished -> invalid_state")
 	_intent(s1, {"t": "rematch"})
 	await _wait(func() -> bool: return _state_of(s0) == "planning" and str(s0.last_room().get("encounter", {}).get("template_id", "")) == choice_id, 2.0)
+	var planning_room: Dictionary = s0.last_room()
+	_check(int(planning_room.get("coop_round", -1)) == 0 and (planning_room.get("coop_outcomes", {1: 1}) as Dictionary).is_empty() and str(planning_room.get("coop_survivor", "x")) == "",
+		"next planning clears the previous duel's round / outcomes / survivor (%s)" % [planning_room])
+	var bad_team := _intent(s1, {"t": "set_team", "team": ["bulbasaur", "bulbasaur", "pidgey"]})
+	await _wait(func() -> bool: return s1.has_ack(bad_team), 2.0)
+	_check(str(s1.take_ack(bad_team).get("reason", "")) == "invalid_team", "second planning still validates the team")
+	var short_team := _intent(s1, {"t": "set_team", "team": ["abra", "machop"]})
+	await _wait(func() -> bool: return s1.has_ack(short_team), 2.0)
+	_check(str(s1.take_ack(short_team).get("reason", "")) == "invalid_team", "second planning rejects a two-member team")
+	_intent(s1, {"t": "ready", "ready": true})
+	await _wait(func() -> bool: return bool(s0.last_room().get("seats", {}).get("s1", {}).get("ready", false)), 2.0)
+	var re_team := _intent(s1, {"t": "set_team", "team": NEXT_TEAM})
+	await _wait(func() -> bool: return s1.has_ack(re_team) and s0.last_room().get("seats", {}).get("s1", {}).get("roster", []) == NEXT_TEAM, 2.0)
+	var re_room: Dictionary = s0.last_room()
+	_check(bool(s1.take_ack(re_team).get("ok", false)) and not bool(re_room.get("seats", {}).get("s1", {}).get("ready", true)) and _state_of(s0) == "planning",
+		"second planning accepts a new team and clears that seat's ready")
 	_intent(s0, {"t": "ready", "ready": true})
 	_intent(s1, {"t": "ready", "ready": true})
 	var again := await _wait(func() -> bool: return s0.has("start") and s1.has("start"), 3.0)
+	_check(sims[sims.size() - 1].match_param.seats[0].roster == NEXT_TEAM and sims[sims.size() - 2].match_param.seats[0].roster == TEAM_HOST,
+		"second duel uses the re-formed guest team and the host's unchanged team")
+	var late_team := _intent(s1, {"t": "set_team", "team": TEAM_GUEST})
+	await _wait(func() -> bool: return s1.has_ack(late_team), 2.0)
+	_check(str(s1.take_ack(late_team).get("reason", "")) == "invalid_state", "set_team during the duel -> invalid_state")
 	var rs0: Dictionary = s0.take("start")
 	var rs1: Dictionary = s1.take("start")
 	var n0 := str(rs0.get("claim_token", ""))
@@ -903,6 +930,29 @@ func _test_set_difficulty_team() -> void:
 	_intent(one["guest"], {"t": "leave"})
 	_intent(h, {"t": "leave"})
 	await _wait(func() -> bool: return h.closed, 2.0)
+
+
+# 准备阶段队友主动离开：席位立即让出（不等掉线超时），房间回到等待；同一邀请可再加入并重新进入准备
+func _test_guest_leaves_planning() -> void:
+	var r := await _setup_coop(HTTP_X, WS_X, false, "hard")
+	var s0 := _client(r, "s0")
+	var s1 := _client(r, "s1")
+	await _wait(func() -> bool: return _state_of(s0) == "planning", 2.0)
+	_check(_state_of(s0) == "planning", "both joined -> planning")
+	_intent(s0, {"t": "ready", "ready": true})
+	_intent(s1, {"t": "leave"})
+	var vacated := await _wait(func() -> bool: return s1.closed and _state_of(s0) == "waiting_for_guest" and not bool(s0.last_room().get("seats", {}).get("s1", {}).get("joined", true)), 2.0)
+	var room: Dictionary = s0.last_room()
+	_check(vacated and s1.closed and not bool(room.get("seats", {}).get("s0", {}).get("ready", true)) and (room.get("seats", {}).get("b1", {}).get("roster", [1]) as Array).is_empty(),
+		"guest leaving during planning frees the seat at once, host back to waiting (%s)" % [room.get("state", "")])
+	var again := await _join_coop(HTTP_X, str(r["invite"]), TEAM_GUEST)
+	_check(int(again["status"]) == 200 or int(again["status"]) == 201, "same invite can be used again after leaving in planning (%s)" % again["status"])
+	var tok := str(again.get("json", {}).get("session_token", ""))
+	var s1b: WsClient = await _ws_hello(WS_X, str(r["room_id"]), tok)
+	(r["seats"]["s1"] as Dictionary)["w"] = s1b
+	var replanned := await _wait(func() -> bool: return _state_of(s0) == "planning", 2.0)
+	_check(replanned, "rejoined guest -> planning again")
+	await _leave_all(r)
 
 
 # 抽不出合格对手（素材被改坏 / AI 阵容含未知 creature）：不开局、取消准备、通知 encounter_unavailable；恢复后可正常开战

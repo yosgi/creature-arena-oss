@@ -789,6 +789,11 @@ func _on_room_updated(p_room: Dictionary) -> void:
 	if _note_match_seq(room.get("match_seq", null)) and sim != null:
 		_resync_same_match = false
 		_begin_new_match()
+	# 合作：赛后选好下一名对手，房间回到开战前（准备 / 等人）→ 会话回到大厅阶段。
+	# 否则 phase 停在 battle：改队伍 / 改难度在本地被拦下，下一局开战时 app 也不会切回战斗屏。
+	# 也包括 ready / countdown：断线期间错过了 planning 广播、重连时房间已在倒计时
+	if is_coop() and phase == PHASE_BATTLE and (rs == "planning" or rs == "ready" or rs == "countdown" or is_waiting_state(rs) or rs in FULL_STATES):
+		_set_phase(PHASE_LOBBY)
 	room_changed.emit(room)
 	if rs == "closed":
 		# 房间已结束：恢复票据与席位凭证都不再可用
@@ -913,12 +918,18 @@ func change_team(team_ids: Array) -> bool:
 	return true
 
 
-# 房主、开战前（等待 / 已就位 / 倒计时）才能改难度
+# 房主、开战前（等待 / 已就位 / 准备 / 倒计时）与一局结束后（finished，换难度会重抽候选对手）才能改难度
 func can_change_difficulty() -> bool:
-	if not is_coop() or not is_host_seat(seat) or phase != PHASE_LOBBY:
+	if not is_coop() or not is_host_seat(seat):
 		return false
 	var rs := get_room_state()
-	return is_waiting_state(rs) or is_full_state(rs) or rs == "ready" or rs == "countdown"
+	if rs == "finished":
+		# 队友已离开：房间无法再开下一场，改难度没有意义
+		for s in get_seat_ids():
+			if not AppSettings.to_bool(get_seat_info(s).get("joined", true), true):
+				return false
+		return (phase == PHASE_BATTLE or phase == PHASE_LOBBY) and not is_draining()
+	return phase == PHASE_LOBBY and (is_waiting_state(rs) or is_full_state(rs) or rs == "ready" or rs == "countdown")
 
 
 func _on_coop_claims_changed() -> void:

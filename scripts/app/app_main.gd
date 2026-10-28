@@ -41,8 +41,10 @@ const SettingsPanel := preload("res://scripts/app/settings_panel.gd")
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const MusicPlayer := preload("res://scripts/audio/music_player.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const UiStyle := preload("res://scripts/app/ui_style.gd")
 
 const BACKGROUND := Color("102225")
+const PICKER_ERROR_HOLD := 4.0   # 在线编队页：保存失败提示保留的秒数，之后恢复显示合作准备计时
 const SOLO_TEAM_KEY := "creature_arena.solo_team"
 const SOLO_TEAM_PATH := "user://solo_team.json"
 # 单人中心（单人界面方提供；信号 start_pve(difficulty)、start_practice(team)、back_requested；docs/v6_contract.md 第 6 节）
@@ -267,14 +269,40 @@ func show_online_team() -> void:
 	picker.name = "OnlineTeamPicker"
 	picker.title_key = "menu.online_team"
 	picker.setup(null, svc.get_online_team(), svc)
+	# 合作准备阶段计时在服务端继续走：编队页底部显示剩余时间。
+	# 出错提示先保留 ERROR_HOLD 秒（failed[0] 为剩余秒数），之后恢复计时；再次保存成功时立即清零
+	var failed := [0.0]
+	if session.is_coop():
+		var tick := Timer.new()
+		tick.wait_time = 0.25
+		tick.autostart = true
+		picker.add_child(tick)
+		var show_left := func() -> void:
+			if failed[0] > 0.0:
+				failed[0] = maxf(0.0, failed[0] - tick.wait_time)
+				return
+			if session == null or not session.is_remote():
+				return
+			match str(session.get_room_state()):
+				"planning":
+					picker.set_status(Loc.t("room.coop.picker_timer", {"seconds": maxi(0, ceili(session.get_planning_left()))}), UiStyle.GOLD)
+				"countdown":
+					picker.set_status(Loc.t("room.coop.picker_starting"), UiStyle.GOLD)
+				_:
+					picker.set_status("")
+		tick.timeout.connect(show_left)
+		picker.ready.connect(show_left)
 	picker.team_confirmed.connect(func(team: Array) -> void:
+		failed[0] = 0.0
 		var saved: Dictionary = svc.set_online_team(team)
 		if bool(saved.get("ok", false)):
 			if session.change_team(team):
 				_show_room()
 			else:
+				failed[0] = PICKER_ERROR_HOLD
 				picker.set_status(Loc.t("room.team.update_failed"))
 		else:
+			failed[0] = PICKER_ERROR_HOLD
 			var code := str(saved.get("error", "write_failed"))
 			picker.set_status(Loc.t("progress.team.error." + code) if svc.is_team_error(code) else Loc.t("progress.save.failed"))
 	)
@@ -632,6 +660,7 @@ func _start_remote():
 	remote.progress = _get_progress()
 	remote.join_team = RemoteSession.CoopClaims.local_team(remote.progress)
 	remote.phase_changed.connect(_on_remote_phase)
+	remote.sim_changed.connect(_on_remote_sim_changed.bind(remote))
 	remote.ended.connect(show_menu)
 	session = remote
 	_show_room()
@@ -700,6 +729,21 @@ func _on_remote_phase(phase: String) -> void:
 		"error", "lobby", "connecting":
 			if screen == null or screen.get_script() != RoomScreen:
 				_show_room()
+
+
+# 远程会话开了新的一局（新镜像）但 phase 已是 battle（如断线错过了准备 / 倒计时的广播）：
+# phase_changed 不会再触发，这里补切回战斗屏；已在战斗屏时由战斗屏自己重新装配
+func _on_remote_sim_changed(remote) -> void:
+	if remote != session or str(remote.phase) != "battle":
+		return
+	if screen == null or screen.get_script() != BattleScreen:
+		# 延迟到本次信号分发之后再建战斗屏（战斗屏会自己连接 sim_changed）
+		_show_battle_if_still_needed.call_deferred(remote)
+
+
+func _show_battle_if_still_needed(remote) -> void:
+	if remote == session and str(remote.phase) == "battle" and (screen == null or screen.get_script() != BattleScreen):
+		_show_battle()
 
 
 # 旧屏幕可能正处于自身的输入回调中（如 HUD 的 LEAVE），只隐藏、停止处理并延迟释放
