@@ -4,6 +4,7 @@ extends SceneTree
 # 解锁后可选；所选队伍能直接开战（1v1 match）。无进度服务时为旧版预览（全部可选，兼容旧调用方）。
 # 手势（经 SubViewport.push_input，触摸 + 引擎模拟鼠标）：从列表中部起滑能滑到底且不选中；短点只选一次；
 # 点未解锁条目只播放拒绝音效；横向划过两张卡不选中；鼠标点击仍可用。中英文 720×1280 布局与字号下限。
+# 队伍提示只给构成提示（不含定位职责）；详情不显示设计卡、姿态、定位来源与原作参考。
 # 运行：godot --headless --path . -s res://tests/test_team_picker.gd
 
 const TeamPicker := preload("res://scripts/app/team_picker_screen.gd")
@@ -74,6 +75,27 @@ func _test_progress_mode(locale: String) -> void:
 	vp.add_child(picker)
 	await _frames(3)
 	_check(picker.selected == svc.get_team(), "[%s] progress mode starts from the saved team" % locale)
+	# 队伍下方只给队伍构成提示，不显示所选宝可梦的定位职责说明
+	var advice: String = picker.team_advice_label.text
+	var duty_shown := false
+	for fam in picker.selected:
+		var role := str(picker.content.family_role(fam))
+		if Loc.has_key("role.%s.desc" % role) and advice.contains(Loc.t("role.%s.desc" % role)):
+			duty_shown = true
+	var gap_ok := false
+	for gap in ["defender", "supporter", "balanced"]:
+		gap_ok = gap_ok or advice == Loc.t("progress.team.gap." + gap)
+	_check(not duty_shown and gap_ok, "[%s] team advice is only the composition tip (%s)" % [locale, advice])
+	# 长按详情复用图鉴详情：不显示设计卡、定位职责、姿态、定位来源与原作参考
+	picker._open_detail(picker.selected[0], false)
+	await _frames(2)
+	var dtext := _detail_texts(picker.detail)
+	var leaked: Array[String] = []
+	for b in ["招牌特性", "打法", "设计卡", "姿态", "官方", "原作", "本游戏", "Signature trait", "Playstyle", "Design card", "Stance", "Official", "Original game", "this game"]:
+		if dtext.contains(b):
+			leaked.append(b)
+	_check(picker.detail != null and picker.detail.find_child("Stat_hp", true, false) != null and leaked.is_empty(), "[%s] team detail keeps stats, hides design / source notes (%s)" % [locale, leaked])
+	picker._close_detail()
 	var enabled := 0
 	for fam in picker.entry_buttons:
 		if not (picker.entry_buttons[fam] as Button).disabled:
@@ -361,3 +383,12 @@ func _walk(node: Node, bad_font: Array, overflow: Array) -> void:
 			overflow.append("%s x[%d,%d]" % [c.get_path(), int(r.position.x), int(r.end.x)])
 	for child in node.get_children():
 		_walk(child, bad_font, overflow)
+
+
+func _detail_texts(node: Node) -> String:
+	var out: Array[String] = []
+	if node is Label:
+		out.append((node as Label).text)
+	for c in node.get_children():
+		out.append(_detail_texts(c))
+	return "\n".join(out)

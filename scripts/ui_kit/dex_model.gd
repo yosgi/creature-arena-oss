@@ -5,7 +5,7 @@ extends RefCounted
 # - 筛选：state（all / unlocked / seen / unseen，互斥三态）+ type（含第二属性）+ role + stage + 搜索词，全部可组合。
 #   未遇见条目的属性 / 职业 / 阶段 / 名字都视为未知：不参与属性、职业、阶段筛选与名字搜索（编号仍可搜索），避免提前泄露。
 # - 战斗数据只读 BattleConfig.load_default()（与战斗相同的合并配置：moves_canon → roster → battle_config），
-#   并用战斗核心的 battle_unit.gd 按阶段计算属性与配招，保证与实战一致；原作资料（招式 canon 字段）只作参考展示。
+#   并用战斗核心的 battle_unit.gd 按阶段计算属性与配招，保证与实战一致；原作资料（招式 canon 字段）只在缺词条时回退招式名，界面不展示。
 # - 稀有度读 data/egg_pools.json（本游戏的孵蛋分级，不是官方稀有度）；文件不存在时不显示。
 
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -289,12 +289,6 @@ func signature_cooldown(stage: int) -> float:
 		var arr: Array = cds
 		return float(arr[clampi(stage - 1, 0, arr.size() - 1)])
 	return float(card.get("charge_seconds", 0.0))
-
-
-# 伙伴助战的削弱倍率（v5 cards.partner.attack_mult / support_mult；缺省 1.0）
-func partner_mults() -> Dictionary:
-	var card: Dictionary = config().card("partner")
-	return {"attack": float(card.get("attack_mult", 1.0)), "support": float(card.get("support_mult", 1.0))}
 
 
 # 招式定义；v7 形态派生招式（<id>@<form>）在配置中缺失时退回基础招式

@@ -7,6 +7,7 @@ extends Control
 # 头像按需加载（form_icons.gd），只取每个形态第一帧。
 # 列表手势：scripts/ui_kit/touch_list.gd（滑动滚动，短点选择，长按看详情；点未解锁条目播放拒绝音效）。
 # v7：每个条目右侧与队伍位置右上角显示五定位徽章（外形 + 颜色，见 role_badge.gd）；未遇见过的进化线不显示定位。
+# 队伍下方只显示队伍构成提示（缺防御 / 缺辅助）；详情复用图鉴详情，同样不显示设计说明与资料出处。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -745,9 +746,7 @@ func refresh_texts() -> void:
 		return
 	title_label.text = Loc.t(title_key)
 	hint_label.text = Loc.t("progress.team.hint" if progress != null else "progress.team.hint_preview")
-	var selected_role := str(content.family_role(selected[slot_index]))
-	var role_key := "role.%s.desc" % selected_role
-	var role_text := Loc.t(role_key) if Loc.has_key(role_key) else ""
+	# 只给队伍构成提示；不再显示所选宝可梦的定位职责说明
 	var roles: Array[String] = []
 	for family_id in selected:
 		roles.append(str(content.family_role(family_id)))
@@ -756,7 +755,7 @@ func refresh_texts() -> void:
 		gap_key = "progress.team.gap.defender"
 	elif not roles.has("supporter"):
 		gap_key = "progress.team.gap.supporter"
-	team_advice_label.text = Loc.t("progress.team.advice", {"name": _name(selected[slot_index]), "role": role_text, "gap": Loc.t(gap_key)})
+	team_advice_label.text = Loc.t(gap_key)
 	for i in 3:
 		var slot := slot_buttons[i]
 		slot.text = Loc.t("progress.team.slot", {"number": i + 1, "name": _name(selected[i])})

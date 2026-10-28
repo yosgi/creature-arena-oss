@@ -4,7 +4,7 @@ extends SceneTree
 # - 筛选：状态 / 属性（含第二属性）/ 职业 / 阶段可组合；结果数文字；一键清除；只切换变化条目的可见性，不重建
 # - 搜索：编号（含全角数字）/ 中文名 / 英文名；未遇见条目的真实名字不参与匹配、列表与详情都不泄露
 # - 详情：战斗数值、配招、绝招冷却、进化变化与战斗配置（BattleConfig.load_default + battle_unit）一致；
-#   已遇见只给基础资料 + 稀有度，未遇见剪影；详情可滚动，关闭按钮始终在屏幕内
+#   已遇见只给基础资料 + 蛋的稀有度（不附非官方稀有度说明），未遇见剪影；不显示原作参考与数值来源说明；详情可滚动，关闭按钮始终在屏幕内
 # - 切换语言：保留筛选、列表滚动位置、打开的条目与详情滚动位置
 # - 手势：从条目中心起滑能滚到第 100 条且不打开详情；短点只打开一次
 # - 布局：720×1280 逻辑像素（360×640 CSS px）内无横向溢出，字号 >= 20 逻辑像素
@@ -330,6 +330,7 @@ func _test_screen(locale: String) -> void:
 	text = _texts(dex.detail)
 	_check(text.contains(Loc.pokemon_name("rattata")) and dex.detail.find_child("Stats", true, false) == null and text.contains(Loc.t("pokedex.detail.locked_battle")), "[%s] seen: name, no battle stats" % locale)
 	_check(text.contains(Loc.t("pokedex.detail.source.egg")) and text.contains("★"), "[%s] seen: egg source + rarity" % locale)
+	_check(not text.contains("官方") and not text.to_lower().contains("official"), "[%s] seen: rarity has no official-rarity note" % locale)
 	_check_layout(dex.detail, "[%s] detail (seen)" % locale, true)
 	# 未遇见：剪影、无名字、无属性、无稀有度
 	dex.open_detail("pikachu", false)
@@ -439,7 +440,7 @@ func _test_gestures() -> void:
 	await _frames()
 
 
-# 原作参考（moves_canon 的 canon 字段）与本游戏战斗值分开展示；没有翻译 key 的新招式用 canon 名字
+# 原作参考（moves_canon 的 canon 字段）不在详情展示，数值也不附来源说明；没有翻译 key 的新招式仍用 canon 名字
 func _test_canon_reference(locale: String) -> void:
 	var data: Dictionary = cfg.data.duplicate(true)
 	var moves: Dictionary = data["moves"]
@@ -464,9 +465,14 @@ func _test_canon_reference(locale: String) -> void:
 	dex.open_detail("charmander", false)
 	await _frames()
 	var text := _texts(dex.detail)
-	var ref := Loc.t("pokedex.detail.canon", {"name": "火花" if locale == "zh_CN" else "Ember", "type": Loc.t("type.fire"), "category": Loc.t("pokedex.canon.category.special")})
-	_check(text.contains(ref), "[%s] original-game reference line for Ember (%s)" % [locale, ref])
-	_check(text.contains(Loc.t("pokedex.detail.canon_note")) and text.contains(Loc.t("pokedex.detail.battle_note")), "[%s] reference vs battle values explained" % locale)
+	# 原作参考行、"原作参考只用于说明"与"数值来自本游戏战斗配置"等解释都不显示
+	var banned: Array[String] = ["原作", "原作参考", "种族值", "本游戏", "官方", "Original game", "original base stats", "this game", "official", "Special", "特殊"]
+	var leaked: Array[String] = []
+	for b in banned:
+		if text.contains(b):
+			leaked.append(b)
+	_check(leaked.is_empty(), "[%s] no original-game reference or stat-source notes (%s)" % [locale, leaked])
+	_check(text.contains(Loc.t("pokedex.detail.section.battle", {"name": Loc.pokemon_name("charmander")})), "[%s] plain battle stats heading" % locale)
 	var eff: Label = dex.detail.find_child("Effect_move_canon_only_move", true, false)
 	_check(eff != null and eff.text.contains(Loc.t("pokedex.move.power", {"value": 30})) and eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": 3})), "[%s] game values come from the battle entry, not canon" % locale)
 	_check_layout(dex.detail, "[%s] detail with canon references" % locale, true)

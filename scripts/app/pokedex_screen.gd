@@ -7,13 +7,11 @@ extends Control
 #   筛选只切换已建条目的 visible（100 条只在进入时建一次，不每帧重建），逻辑在 scripts/ui_kit/dex_model.gd。
 # 列表手势：scripts/ui_kit/touch_list.gd（从条目中心 / 空隙起滑都滚动，短点才打开详情）。
 # 详情：可垂直滚动的长页，关闭按钮固定在面板底部始终可点；展示形态名与编号、属性 / 职业、进化线与解锁状态、可编队提示、
-#   解锁来源与稀有度（仅已遇见 / 已解锁）、本游戏战斗数值与配招（仅已解锁；读取与战斗相同的合并配置）、进化后变化、原作参考。
+#   解锁来源与蛋的稀有度（仅已遇见 / 已解锁）、战斗数值与配招（仅已解锁；读取与战斗相同的合并配置）、进化后变化。
 # 切换语言：保留筛选、列表滚动位置、打开的详情及其滚动位置。头像按需加载（form_icons.gd，每帧少量）。
-# v7（docs/v7_unite_contract.md 第 5 节）：列表格右上角为定位徽章（未遇见不显示）；定位筛选固定五定位；
-#   详情显示定位徽章 + 定位名与职责、来源（官方 / 官方起点·项目延伸 / 项目，附来源说明）、姿态，
-#   以及设计卡（打法 / 强项 / 弱点 / 反制 / 进化质变，读 identity.<form>.* 文案，缺失的条目隐藏，整卡缺失时不显示）。
-#   进化后变化显示姿态变化（定位在进化线内不变）。
-const DESIGN_FIELDS: Array[String] = ["playstyle", "strength", "weakness", "counter", "evolve"]
+# v7（docs/v7_unite_contract.md 第 5 节）：列表格右上角为定位徽章（未遇见不显示）；定位筛选固定五定位；详情只显示定位徽章 + 定位名。
+# 图鉴与编队详情不展示设计说明与资料出处：不显示定位职责、姿态、设计卡（招牌特性 / 打法 / 强项 / 弱点 / 反制 / 进化质变）、
+#   定位来源（官方 / 项目）、原作招式参考，也不附数值来源、助战倍率、"非官方稀有度"等解释。底层数据保留，其他系统仍在用。
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -21,7 +19,6 @@ const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 const DexModel := preload("res://scripts/ui_kit/dex_model.gd")
 const RoleBadgeControl := preload("res://scripts/ui_kit/role_badge_control.gd")
-const RoleBadge := preload("res://scripts/view/role_badge.gd")
 
 signal back_requested()
 signal ui_sound(ui_id: String)
@@ -521,7 +518,7 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 			_label(v, Loc.t("pokedex.detail.team.ready"), 24, UiStyle.GREEN)
 	elif known:
 		_label(v, Loc.t("pokedex.detail.team.locked"), 24, UiStyle.MUTED)
-	# 解锁来源（不泄露具体内容）与稀有度（仅已遇见 / 已解锁）：v6 起只有"初始伙伴"或"孵蛋获得"（旧关卡来源也按孵蛋显示，不再提关卡）
+	# 解锁来源（不泄露具体内容）与蛋的稀有度（仅已遇见 / 已解锁）：v6 起只有"初始伙伴"或"孵蛋获得"（旧关卡来源也按孵蛋显示，不再提关卡）
 	var src: Dictionary = model.unlock_source(fam)
 	if str(src["kind"]) == "starter":
 		_label(v, Loc.t("pokedex.detail.source.starter"), 24, UiStyle.GOLD)
@@ -531,96 +528,19 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 		var r: Dictionary = model.rarity(fam)
 		if not r.is_empty():
 			_label(v, Loc.t("pokedex.detail.rarity", {"rarity": DexModel.rarity_label(r), "stars": "★".repeat(maxi(0, int(r.get("stars", 0))))}), 24, UiStyle.GOLD)
-			_label(v, Loc.t("pokedex.detail.rarity_note"), 22, UiStyle.DIM)
-	if known:
-		_fill_design_card(v, fid)
 	if st == "seen":
 		_label(v, Loc.t("pokedex.detail.locked_battle"), 24, UiStyle.MUTED)
 	if st == "unlocked":
 		_fill_battle(v, fid)
 
 
-# 定位（徽章 + 名称 + 一句职责）、来源（附来源说明）、姿态
+# 定位：只显示徽章 + 定位名（职责说明、来源、姿态不在图鉴展示）
 func _fill_identity(v: VBoxContainer, fid: String) -> void:
-	var content = progress.content
-	var role: String = content.form_role(fid)
+	var role: String = progress.content.form_role(fid)
 	if role != "":
 		var tag := UiStyle.make_role_tag(role, 26, UiStyle.WHITE, Loc.t("progress.dex.detail.role", {"role": Loc.role_name(role)}))
 		tag.name = "RoleTag"
 		v.add_child(tag)
-		if Loc.has_key("role.%s.desc" % role):
-			var desc := _label(v, Loc.t("role.%s.desc" % role), 22, UiStyle.MUTED)
-			desc.name = "RoleDesc"
-	var src: String = content.form_role_source(fid) if content.has_method("form_role_source") else ""
-	if src != "" and Loc.has_key("role_source." + src):
-		var sl := _label(v, Loc.t("pokedex.detail.role_source", {"source": Loc.t("role_source." + src)}), 22, UiStyle.MUTED)
-		sl.name = "RoleSource"
-		var note := source_note_text(fid)
-		if note != "":
-			var nl := _label(v, note, 20, UiStyle.DIM)
-			nl.name = "RoleSourceNote"
-	var stance: String = content.form_stance(fid) if content.has_method("form_stance") else ""
-	if stance != "" and Loc.has_key("stance." + stance):
-		var stl := _label(v, Loc.t("pokedex.detail.stance", {"stance": Loc.t("stance." + stance)}), 22, UiStyle.MUTED)
-		stl.name = "Stance"
-
-
-# 来源说明：词表 role_source.note.<form> 优先；没有译文时，数据里的中文核对记录只在中文界面显示
-func source_note_text(fid: String) -> String:
-	var key := "role_source.note." + fid
-	if Loc.has_key(key):
-		return Loc.t(key)
-	var raw: String = progress.content.form_source_note(fid) if progress.content.has_method("form_source_note") else ""
-	return raw if raw != "" and Loc.get_locale() == "zh_CN" else ""
-
-
-# 设计卡的条目：[[字段, 文案]]，只含词表里存在的 identity.<form>.<字段>（第一阶段不显示进化质变）
-func design_entries(fid: String) -> Array:
-	var out: Array = []
-	for field in DESIGN_FIELDS:
-		if field == "evolve" and progress.content.form_stage(fid) <= 1:
-			continue
-		var key := "identity.%s.%s" % [fid, field]
-		if Loc.has_key(key):
-			out.append([field, Loc.t(key)])
-	return out
-
-
-# 设计卡：深色卡片，每条为强调色小标题 + 正文；没有任何条目时整卡不显示
-func _fill_design_card(v: VBoxContainer, fid: String) -> void:
-	var entries := design_entries(fid)
-	if entries.is_empty():
-		return
-	_section(v, Loc.t("pokedex.detail.section.design"))
-	var card := PanelContainer.new()
-	card.name = "DesignCard"
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UiStyle.BAND
-	sb.border_color = Color(RoleBadge.color(str(progress.content.form_role(fid))), 0.9)
-	sb.border_width_left = 6
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 18
-	sb.content_margin_right = 14
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 14
-	card.add_theme_stylebox_override("panel", sb)
-	v.add_child(card)
-	var box := UiStyle.make_vbox(4)
-	card.add_child(box)
-	var fam: String = progress.content.family_of(fid)
-	var ikey: String = str(progress.content.form_identity(fid).get("identity_key", "")) if progress.content.has_method("form_identity") else ""
-	var name_key := "identity.%s.%s.name" % [fam, ikey]
-	if ikey != "" and Loc.has_key(name_key):
-		var nl := _label(box, Loc.t("pokedex.detail.design.name", {"name": Loc.t(name_key)}), 24, UiStyle.GOLD)
-		nl.name = "Design_name"
-	for e in entries:
-		var field: String = str(e[0])
-		var head := _label(box, Loc.t("pokedex.detail.design." + field), 22, UiStyle.PLAYER_ACCENT)
-		head.name = "DesignHead_" + field
-		var body := _label(box, str(e[1]), 24, UiStyle.WHITE)
-		body.name = "Design_" + field
 
 
 func _fill_battle(v: VBoxContainer, fid: String) -> void:
@@ -640,19 +560,15 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 		var l := _label(grid, Loc.t("pokedex.detail.stat." + s, {"value": int(data[s])}), 28, UiStyle.WHITE)
 		l.name = "Stat_" + s
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(v, Loc.t("pokedex.detail.battle_note"), 22, UiStyle.DIM)
 	_section(v, Loc.t("pokedex.detail.section.moves"))
 	var stage: int = int(data["stage"])
-	var any_canon := false
 	var moves: Array = data["moves"]
 	for i in moves.size():
-		any_canon = _move_block(v, str(moves[i]), Loc.t("pokedex.detail.slot.move", {"n": i + 1, "name": model.move_name(str(moves[i]))}), "move", stage) or any_canon
+		_move_block(v, str(moves[i]), Loc.t("pokedex.detail.slot.move", {"n": i + 1, "name": model.move_name(str(moves[i]))}), "move", stage)
 	if str(data["signature"]) != "":
-		any_canon = _move_block(v, str(data["signature"]), Loc.t("pokedex.detail.slot.signature", {"name": model.move_name(str(data["signature"]))}), "signature", stage) or any_canon
+		_move_block(v, str(data["signature"]), Loc.t("pokedex.detail.slot.signature", {"name": model.move_name(str(data["signature"]))}), "signature", stage)
 	if str(data["partner_skill"]) != "":
-		any_canon = _move_block(v, str(data["partner_skill"]), Loc.t("pokedex.detail.slot.partner", {"name": model.move_name(str(data["partner_skill"]))}), "partner", stage) or any_canon
-	if any_canon:
-		_label(v, Loc.t("pokedex.detail.canon_note"), 22, UiStyle.DIM)
+		_move_block(v, str(data["partner_skill"]), Loc.t("pokedex.detail.slot.partner", {"name": model.move_name(str(data["partner_skill"]))}), "partner", stage)
 	# 进化后的变化
 	var delta: Dictionary = model.evolution_delta(fid)
 	if delta.is_empty():
@@ -668,11 +584,6 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 	var cd: Array = delta["signature_cooldown"]
 	if not is_equal_approx(float(cd[0]), float(cd[1])):
 		_label(v, Loc.t("pokedex.detail.evolve.signature_cd", {"old": _num(float(cd[0])), "new": _num(float(cd[1]))}), 24, UiStyle.GREEN)
-	# 定位在进化线内不变；姿态随形态变化（例如蛹期转为防守姿态）
-	var stances: Array = delta.get("stance", ["", ""])
-	if str(stances[0]) != str(stances[1]) and Loc.has_key("stance." + str(stances[0])) and Loc.has_key("stance." + str(stances[1])):
-		var sl := _label(v, Loc.t("pokedex.detail.evolve.stance", {"old": Loc.t("stance." + str(stances[0])), "new": Loc.t("stance." + str(stances[1]))}), 24, UiStyle.GREEN)
-		sl.name = "Evolve_stance"
 	var slots: Array = delta["slots"]
 	if slots.is_empty():
 		_label(v, Loc.t("pokedex.detail.evolve.moves_same"), 24, UiStyle.MUTED)
@@ -682,8 +593,8 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 		_label(v, Loc.t("pokedex.detail.evolve.slot", {"slot": slot_name, "old": model.move_name(str(e[1])), "new": model.move_name(str(e[2]))}), 24, UiStyle.GREEN)
 
 
-# 一个招式：标题 + 效果行（属性 · 类型 · 威力 · 状态 · 冷却）+ 说明 + 原作参考；返回是否有原作参考
-func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String, stage: int) -> bool:
+# 一个招式：标题 + 效果行（属性 · 类型 · 威力 · 状态 · 冷却）+ 一句招式说明
+func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String, stage: int) -> void:
 	var m: Dictionary = model.move_def(move_id)
 	var head := _label(v, title, 26, UiStyle.WHITE)
 	head.name = "Move_%s_%s" % [slot, move_id]
@@ -727,26 +638,10 @@ func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String,
 				parts.append(Loc.t("pokedex.move.cooldown", {"sec": _num(float(m["cooldown"]))}))
 	var eff := _label(v, Loc.t("pokedex.move.sep").join(parts), 24, UiStyle.MUTED)
 	eff.name = "Effect_%s_%s" % [slot, move_id]
-	if slot == "partner":
-		var mult: Dictionary = model.partner_mults()
-		if not is_equal_approx(float(mult["attack"]), 1.0) or not is_equal_approx(float(mult["support"]), 1.0):
-			_label(v, Loc.t("pokedex.move.partner_mult", {"attack": _num(float(mult["attack"])), "support": _num(float(mult["support"]))}), 22, UiStyle.MUTED)
 	var base_id: String = model.base_move_id(move_id)
 	if Loc.has_key("move.%s.desc" % base_id):
-		_label(v, Loc.t("move.%s.desc" % base_id), 22, UiStyle.MUTED)
-	var canon: Dictionary = model.move_canon(move_id)
-	if canon.is_empty():
-		return false
-	var zh := Loc.get_locale() == "zh_CN"
-	var cname: String = str(canon.get("name_zh" if zh else "name_en", canon.get("name_en", "")))
-	var ctype: String = str(canon.get("type", "")).to_lower()
-	var ccat: String = str(canon.get("category", ""))
-	_label(v, Loc.t("pokedex.detail.canon", {
-		"name": cname,
-		"type": Loc.t("type." + ctype) if Loc.has_key("type." + ctype) else ctype,
-		"category": Loc.t("pokedex.canon.category." + ccat) if Loc.has_key("pokedex.canon.category." + ccat) else ccat,
-	}), 22, UiStyle.LINK_ACCENT)
-	return true
+		var desc := _label(v, Loc.t("move.%s.desc" % base_id), 22, UiStyle.MUTED)
+		desc.name = "Desc_%s_%s" % [slot, move_id]
 
 
 static func _num(x: float) -> String:
