@@ -7,6 +7,7 @@
 | `terrain/*.png`、`../asset_library/catalog/terrain.csv` | 8 张俯视地图图集：草地、森林、城镇、农田、沙地、雪地、冰、水、熔岩等；16、20、32 像素规格 | Shade、Kenney、marionline、Spring Spring、Ogrebane；逐图来源见索引 | CC0；仓库内收录 |
 | `effects/spells/`、`effects/particles/`、`../asset_library/catalog/effects.csv` | 22 张像素技能动画图条、71 张粒子贴图，按属性和用途建立索引 | DevWizard、Kenney；逐图来源见索引 | CC0；仓库内收录 |
 | `effects/pixelated_lightning.png` | 像素电光效果 | 13rice，[Radial lightning effect](https://opengameart.org/content/radial-lightning-effect) | CC0；仓库内收录 |
+| `props/barrel.png` | 场上补给木桶像素图条（21×27 一格 × 4：完好 / 裂纹 / 重裂 / 受击白剪影） | 项目原创，`tools/vfx/gen_barrel_sprite.py` 逐像素生成；曾比对 Kenney Roguelike RPG 的木桶格，9×11 像素过小、与土色地面同色，未采用 | 项目自有；仓库内收录 |
 | `audio/*.ogg` | 11 个初版界面、卡牌、命中与木桶音效；映射见 [音效清单](audio/README.md) | Kenney `interface-sounds.zip`、`impact-sounds.zip` | CC0；仓库内收录，尚未接入运行代码 |
 | `pokemon/` | 第一世代全国图鉴 001–151 个形态的八方向动画；每只按需收录运行所需动作 | CHUNSOFT 与 SpriteCollab 投稿者；每只见 `credits.txt`，经 [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) 整理 | 个人原型使用；已收录进仓库与公开网页，见下方来源说明 |
 
