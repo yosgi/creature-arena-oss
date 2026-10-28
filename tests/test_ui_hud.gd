@@ -1894,6 +1894,8 @@ func _test_v5_font_floor(locale: String) -> void:
 	for i in 3:
 		await process_frame
 	hud.call("_process", 0.5)
+	# dd28bd1：入场精灵球飞行期间单位隐藏（不画状态行），按真实时间计；快机器上几帧不够 0.2 秒，先把战场画面推过入场
+	view.call("_process", 0.8)
 	_take_metrics()
 	view.take_min_text_px()
 	await process_frame
