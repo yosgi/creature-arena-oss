@@ -36,6 +36,7 @@ const EVENT_FIELDS := {
 	# v3
 	"partner_summoned": ["side", "unit_id", "duration"],
 	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
+	"partner_support_triggered": ["side", "unit_id", "profile_id", "target_id", "position"],  # 883d78b 伙伴支援效果
 	"partner_returned": ["side", "unit_id", "reason"],
 	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
 	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
@@ -286,8 +287,26 @@ func _balls(sim, side: String) -> int:
 	return int(sim.get_side_state(side)["pokeballs"])
 
 
-# 让某单位的专属牌就绪（蓄力置满后推进一 tick）。
+# #25（ffe0639）起绝招牌只在最终形态生成：把单位进化到最终阶段（已是最终阶段时不变）。
+# 进化会改变绝招招式（如皮卡丘 -> 雷丘），读取 signature_move_id 前先调用。
+func _to_final(sim, u) -> void:
+	while not u.is_final_stage():
+		sim.evolve_unit(u)
+	_drain(sim)
+
+
+# 单位当前阶段的绝招蓄力秒数：stage_cooldowns 存在时按阶段取值，覆盖 charge_seconds。
+func _sig_secs(u) -> float:
+	var sig: Dictionary = _base["cards"]["signature"]
+	var stages: Array = sig.get("stage_cooldowns", [])
+	if stages.is_empty():
+		return float(sig["charge_seconds"])
+	return float(stages[mini(maxi(0, int(u.evolution_stage) - 1), stages.size() - 1)])
+
+
+# 让某单位的专属牌就绪（进化到最终形态、蓄力置满后推进一 tick）。
 func _ready_signature(sim, u) -> String:
+	_to_final(sim, u)
 	u.signature_charge = 1.0
 	sim.step()
 	_drain(sim)
@@ -412,16 +431,16 @@ func _test_reject_invalid_target() -> void:
 	_expect_reject(sim, "player", pc, {"unit_id": me.id}, "invalid_target")
 	_expect_reject(sim, "player", pc, {"unit_id": enemy.id}, "invalid_target")
 	_expect_reject(sim, "player", pc, {"unit_id": "nobody"}, "invalid_target")
-	var sig := _ready_signature(sim, me)
-	_check(sig != "", "setup: signature card")
-	_expect_reject(sim, "player", sig, {}, "invalid_target")
-	_expect_reject(sim, "player", sig, {"point": Vector2(240, 9999)}, "invalid_target")
-	# 合法目标都能打出
+	# 合法目标都能打出（进化牌要在绝招准备把主战进化到最终形态之前检查）
 	_check(bool(sim.can_play_card("player", sw, {"unit_id": bench.id})["ok"]), "swap to bench ok")
 	_check(bool(sim.can_play_card("player", sw, {})["ok"]), "swap default target ok")
 	_check(bool(sim.can_play_card("player", sh, {"unit_id": me.id})["ok"]) and bool(sim.can_play_card("player", sh, {})["ok"]), "shield own active ok")
 	_check(bool(sim.can_play_card("player", ev, {"unit_id": me.id})["ok"]) and bool(sim.can_play_card("player", ev, {})["ok"]), "evolve own active ok")
 	_check(bool(sim.can_play_card("player", pc, {"unit_id": bench.id})["ok"]) and bool(sim.can_play_card("player", pc, {})["ok"]), "partner bench ok")
+	var sig := _ready_signature(sim, me)
+	_check(sig != "", "setup: signature card")
+	_expect_reject(sim, "player", sig, {}, "invalid_target")
+	_expect_reject(sim, "player", sig, {"point": Vector2(240, 9999)}, "invalid_target")
 	_check(bool(sim.can_play_card("player", sig, {"point": enemy.position})["ok"]), "signature point ok")
 
 
@@ -625,12 +644,13 @@ func _test_no_draw() -> void:
 # ---------------------------------------------------------------- 专属绝招
 
 func _test_signature_charge() -> void:
-	var secs: float = float(_base["cards"]["signature"]["charge_seconds"])
 	var enter_delay: float = float(_base["cards"]["swap"]["enter_delay"])
 	var sim = _new_sim(5, func(d: Dictionary) -> void:
 		(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0)
-	_immortal(sim)
 	var me = sim.get_active_unit("player")
+	_to_final(sim, me)
+	_immortal(sim)
+	var secs := _sig_secs(me)
 	var evs: Array = []
 	_step_seconds(sim, enter_delay * 0.8, evs)
 	_check(me.state == "entering" and is_zero_approx(me.signature_charge), "no charge while entering")
@@ -645,7 +665,8 @@ func _test_signature_charge() -> void:
 		_check(absf(float(ready[0]["time"]) - enter_delay - secs) < 0.2, "ready at enter_delay + charge_seconds (%.2f)" % float(ready[0]["time"]))
 		_check(_find(evs, "card_drawn", {"card": card}).is_empty(), "signature not reported as card_drawn")
 	_check(is_equal_approx(me.signature_charge, 1.0), "charge stays at 1.0")
-	_step_seconds(sim, secs, evs)
+	# 最终形态在手动优先窗口（manual_priority_window）过后会自动释放绝招：只在窗口内继续等待
+	_step_seconds(sim, float(_base["cards"]["signature"]["manual_priority_window"]) * 0.5, evs)
 	var mine := 0
 	for c in sim.get_hand("player"):
 		if String(c["kind"]) == "signature" and String(c["unit_id"]) == me.id:
@@ -663,7 +684,8 @@ func _test_signature_charge() -> void:
 	_check(int(sim.get_side_state("player")["pokeballs"]) == 0 and _find(evs2, "pokeballs_changed", {"side": "player"}).is_empty(), "signature costs no balls")
 	_check(_find(evs2, "signature_telegraph", {"unit_id": me.id}).size() == 1 and sim.telegraphs.size() == 1, "telegraph created")
 	_check(me.state == "channeling", "owner channeling")
-	_check(sim.rules.find_signature_card("player", me.id).is_empty(), "card consumed")
+	# 064e96e 起绝招牌常驻固定操作位：释放后留在手中，CD 重新转好前不能再打出
+	_check(sim.rules.find_signature_card("player", me.id).get("card_id", "") == sig and not bool(sim.can_play_card("player", sig, {"point": enemy.position})["ok"]), "card stays but cannot be replayed")
 
 
 func _test_signature_stage_cooldowns() -> void:
@@ -691,13 +713,14 @@ func _test_signature_stage_cooldowns() -> void:
 
 
 func _test_signature_pause() -> void:
-	var secs: float = float(_base["cards"]["signature"]["charge_seconds"])
 	var sim = _new_sim(5, func(d: Dictionary) -> void:
 		(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
 		(d["resources"]["pokeballs"] as Dictionary)["start"] = 5)
+	var me = sim.get_active_unit("player")
+	_to_final(sim, me)
 	_immortal(sim)
 	_settle(sim)
-	var me = sim.get_active_unit("player")
+	var secs := _sig_secs(me)
 	_step_seconds(sim, secs * 0.4)
 	var saved: float = me.signature_charge
 	sim.swap_in("player", sim.get_swap_target("player"), false)
@@ -760,6 +783,7 @@ func _test_signature_accel() -> void:
 	_check(absf(me.signature_charge - before - float(sig_cfg["per_hit_cap"])) < 0.0001, "per-hit cap on charge")
 	# 恢复攻击并让存活单位耐打：下面的冷却检查需要对战持续，不能依赖 RNG 决定的走位 / 伤害
 	me.attack = base_attack
+	_to_final(sim, me)  # 进化会重算 max_hp，先进化再设耐打
 	for uid in sim.units:
 		var u = sim.units[uid]
 		if u.is_alive():
@@ -804,13 +828,14 @@ func _test_signature_accel() -> void:
 
 
 func _test_signature_circle() -> void:
-	# pikachu 的 thunderbolt（circle）：区域内中、区域外不中
+	# 雷丘（皮卡丘线最终形态）的绝招是圆形：区域内中、区域外不中
 	for inside in [true, false]:
 		var sim = _new_sim(6, _quiet)
 		_settle(sim)
 		_set_balls(sim, "player", 5)
 		var me = sim.get_active_unit("player")
 		var enemy = sim.get_active_unit("opponent")
+		_to_final(sim, me)
 		var mv: Dictionary = _base["moves"][me.signature_move_id]
 		_check(String(mv["shape"]) == "circle", "setup: circle signature")
 		var sig := _ready_signature(sim, me)
@@ -859,13 +884,17 @@ func _test_signature_circle() -> void:
 
 
 func _test_signature_line() -> void:
-	# charmander 的 flamethrower（line）由对手打出，玩家原地不动被命中；侧面的不中
+	# 直线绝招由对手打出，玩家原地不动被命中；侧面的不中。
+	# #25（ffe0639）起绝招只在最终形态可用，喷火龙的绝招是圆形：对手首发换成杰尼龟线（水箭龟 hydro_cannon，line）
 	for inside in [true, false]:
-		var sim = _new_sim(7, _quiet)
+		var sim = _new_sim(7, func(d: Dictionary) -> void:
+			_quiet(d)
+			(d["teams"]["opponent"] as Array)[0] = "squirtle")
 		_settle(sim)
 		_set_balls(sim, "opponent", 5)
 		var caster = sim.get_active_unit("opponent")
 		var victim = sim.get_active_unit("player")
+		_to_final(sim, caster)
 		var mv: Dictionary = _base["moves"][caster.signature_move_id]
 		_check(String(mv["shape"]) == "line", "setup: line signature")
 		var sig := _ready_signature(sim, caster)
@@ -911,7 +940,11 @@ func _test_signature_cancel() -> void:
 		_check(sim.telegraphs.is_empty(), "telegraph removed (%s)" % reason)
 		_step_seconds(sim, 2.0, evs)
 		_check(_find(evs, "signature_resolved").is_empty() and _find(evs, "damage", {"move_id": me.signature_move_id}).is_empty(), "no resolve after cancel (%s)" % reason)
-		_check(sim.rules.find_card("player", sig).is_empty(), "card stays consumed (%s)" % reason)
+		# 064e96e 起绝招牌常驻：取消后不返还蓄力，牌留在手中但不能立即重放（倒地时随单位移除）
+		if reason == "swapped":
+			_check(not sim.rules.find_card("player", sig).is_empty() and not bool(sim.can_play_card("player", sig, {"point": enemy.position})["ok"]) and me.signature_charge < 1.0, "card kept, charge not refunded (%s)" % reason)
+		else:
+			_check(sim.rules.find_card("player", sig).is_empty(), "fainted owner's card removed (%s)" % reason)
 
 
 # ---------------------------------------------------------------- 护盾
@@ -984,14 +1017,19 @@ func _test_tactics() -> void:
 	evs.clear()
 	_step_seconds(sim, interval + 0.1, evs)
 	_check(_find(evs, "card_played", {"side": "opponent", "card_id": evc}).size() == 1 and cur.evolution_stage == 2, "opponent evolves its active")
-	# 伙伴：交战距离内 -> partner
-	sim.rules.sides["opponent"]["hand"] = []
-	_set_balls(sim, "opponent", 5)
-	var pc := _give(sim, "opponent", "partner")
-	sim.get_active_unit("player").position = cur.position + Vector2(0, 120)
+	# 伙伴：交战距离内 -> partner。8567ac4 起四个行动常驻（伙伴牌一直在手，上面的换人 / 进化阶段可能已顺带召唤伙伴），
+	# 且 default 画像先进化：用新对局并把画像优先级改成伙伴在前，隔离"交战时召唤伙伴"这一步
+	var simp = _new_sim(2, func(d: Dictionary) -> void:
+		_quiet(d)
+		(d["tactics_profiles"]["default"] as Dictionary)["priority"] = ["partner", "evolve", "signature"], true)
+	_settle(simp)
+	_set_balls(simp, "opponent", 5)
+	var op = simp.get_active_unit("opponent")
+	var pc := String(simp.rules.find_card("opponent", "opponent_partner").get("card_id", ""))
+	simp.get_active_unit("player").position = op.position + Vector2(0, 120)
 	evs.clear()
-	_step_seconds(sim, interval + 0.1, evs)
-	_check(_find(evs, "card_played", {"side": "opponent", "card_id": pc}).size() == 1 and String(sim.partner["opponent"]) != "", "opponent summons a partner when engaged")
+	_step_seconds(simp, interval + 0.1, evs)
+	_check(pc != "" and _find(evs, "card_played", {"side": "opponent", "card_id": pc}).size() == 1 and String(simp.partner["opponent"]) != "", "opponent summons a partner when engaged")
 	# 敌方绝招预警覆盖 -> 护盾
 	var sim2 = _new_sim(3, _quiet, true)
 	_settle(sim2)
@@ -1008,7 +1046,8 @@ func _test_tactics() -> void:
 	evs.clear()
 	_step_seconds(sim2, interval + 0.1, evs)
 	_check(_find(evs, "card_played", {"side": "opponent", "card_id": shc}).size() == 1, "opponent shields against telegraph")
-	# 绝招就绪且玩家在射程 -> 打出
+	# 绝招就绪且玩家在射程 -> 打出。#25（ffe0639）起绝招只在最终形态可用；最终形态的单目标绝招战术 AI 不抢先
+	#（命中数需达到 tactics manual_multi_hits），留给单位 AI 在手动优先窗口后自动释放
 	var sim3 = _new_sim(4, _quiet, true)
 	_settle(sim3)
 	_set_balls(sim3, "opponent", 5)
@@ -1021,10 +1060,13 @@ func _test_tactics() -> void:
 	p3.base_speed = 0.0
 	p3.speed = 0.0
 	var osig := _ready_signature(sim3, o3)
+	var window: float = float(_base["cards"]["signature"]["manual_priority_window"])
 	evs.clear()
 	_step_seconds(sim3, interval + 0.1, evs)
+	_check(_find(evs, "card_played", {"side": "opponent", "card_id": osig}).is_empty(), "single-target final-form signature not pre-empted by tactics")
+	_step_seconds(sim3, window, evs)
 	var played := _find(evs, "card_played", {"side": "opponent", "card_id": osig})
-	_check(played.size() == 1 and _find(evs, "signature_telegraph", {"side": "opponent"}).size() == 1, "opponent fires signature in range")
+	_check(played.size() == 1 and bool(played[0]["auto"]) and _find(evs, "signature_telegraph", {"side": "opponent"}).size() == 1, "opponent fires signature in range (auto after manual window)")
 	# 开关：player 打开后也会出牌；关闭两侧后不出牌
 	var sim4 = _new_sim(5, func(d: Dictionary) -> void:
 		(d["resources"]["pokeballs"] as Dictionary)["start"] = 5)

@@ -39,6 +39,7 @@ const EVENT_FIELDS := {
 	"signature_cancelled": ["telegraph_id", "unit_id", "side", "reason"],
 	"partner_summoned": ["side", "unit_id", "duration"],
 	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
+	"partner_support_triggered": ["side", "unit_id", "profile_id", "target_id", "position"],  # 883d78b 伙伴支援效果
 	"partner_returned": ["side", "unit_id", "reason"],
 	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
 	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
@@ -745,9 +746,10 @@ func _test_elimination() -> void:
 	for c in hand_before:
 		var r: Dictionary = sim.can_play_card("a1", String(c["card_id"]), {})
 		_check(not bool(r["ok"]) and String(r["reason"]) == "owner_not_active", "eliminated seat cannot play %s (%s)" % [c["def_id"], r["reason"]])
+	# 8567ac4 起护盾是常驻行动：_give 返回已有的那张，不新增手牌（旧版在这里 pop_back 会误删进化牌）
 	var extra := _give(sim, "a1", "shield")
 	_check(String(sim.can_play_card("a1", extra, {})["reason"]) == "owner_not_active", "eliminated seat shield -> owner_not_active")
-	(sim.rules.sides["a1"]["hand"] as Array).pop_back()
+	_check(var_to_str(sim.get_hand("a1")) == var_to_str(hand_before), "giving a persistent action adds no card")
 	_drain(sim)
 	evs.clear()
 	_immortal_team(sim, "A")
@@ -972,9 +974,10 @@ func _test_card_targets() -> void:
 		sim.evolve_unit(a)
 	var te2: Array = sim.card_targets("a1", evo)
 	_check(te2.size() == 1 and String(te2[0]["reason"]) == "max_stage" and int(te2[0]["next_stage"]) == a.max_evolution_stage, "final stage -> max_stage")
-	# 护盾：主战
+	# 护盾：自己的主战在前；b176534 起 2v2 护盾也可作用于队友当前主战
 	var ts: Array = sim.card_targets("a1", "shield", true)
-	_check(ts.size() == 1 and String(ts[0]["unit_id"]) == a.id and bool(ts[0]["ok"]), "shield lists active")
+	var mate = sim.get_active_unit("a2")
+	_check(ts.size() == 2 and String(ts[0]["unit_id"]) == a.id and bool(ts[0]["ok"]) and String(ts[1]["unit_id"]) == mate.id and bool(ts[1]["ok"]), "shield lists own active, then teammate's active")
 	# 绝招：所属单位与招式
 	a.signature_charge = 1.0
 	sim.step()
@@ -1149,8 +1152,11 @@ func _test_snapshot() -> void:
 
 # ---------------------------------------------------------------- 战术画像
 
-func _profile_sim(rng_seed: int, profile: String, hp_ratio: float = 1.0):
-	var sim = BattleSim.new(_cfg(_quiet), rng_seed)
+func _profile_sim(rng_seed: int, profile: String, hp_ratio: float = 1.0, opp_lead: String = ""):
+	var sim = BattleSim.new(_cfg(func(d: Dictionary) -> void:
+		_quiet(d)
+		if opp_lead != "":
+			(d["teams"]["opponent"] as Array)[0] = opp_lead), rng_seed)
 	sim.set_tactics_enabled("opponent", false)
 	_settle(sim)
 	_drain(sim)
@@ -1187,20 +1193,31 @@ func _test_profiles() -> void:
 		_check(played == (pid == "default"), "%s plays partner with 2 balls: %s" % [pid, played])
 		if pid == "defensive":
 			_set_balls(sim, "opponent", 3)
-			_check(sim._tactics["opponent"].decide(sim) and not _hand_ids(sim, "opponent").has(c), "defensive plays partner when a ball stays in reserve")
+			# 8567ac4 起伙伴牌常驻（打出后仍在手中）：以召唤结果判断
+			_check(sim._tactics["opponent"].decide(sim) and String(sim.partner["opponent"]) != "" and _hand_ids(sim, "opponent").has(c), "defensive plays partner when a ball stays in reserve")
 	# evolver：HP 20% 仍进化；default 不进化
 	for pid in ["default", "evolver"]:
 		var sim = _profile_sim(31, pid, 0.2)
 		_set_balls(sim, "opponent", 5)
-		_give(sim, "opponent", "evolve")
-		var played: bool = sim._tactics["opponent"].decide(sim)
-		_check(played == (pid == "evolver"), "%s evolves at 20%% HP: %s" % [pid, played])
-	# aggressive：绝招优先于进化；default 先进化
-	for pid in ["default", "aggressive"]:
-		var sim = _profile_sim(32, pid)
-		_set_balls(sim, "opponent", 5)
-		_give(sim, "opponent", "evolve")
 		var me = sim.get_active_unit("opponent")
+		# 8567ac4 起四个行动常驻，补进化牌会把换人 / 护盾 / 伙伴一并补回，低血时换人等规则会先触发：
+		# 手里只留进化牌，隔离"低血是否进化"这一判断
+		var evo := _give(sim, "opponent", "evolve")
+		sim.rules.sides["opponent"]["hand"] = [sim.rules.find_card("opponent", evo)]
+		_drain(sim)
+		sim._tactics["opponent"].decide(sim)
+		var evolved: bool = not _find(_drain(sim), "card_played", {"side": "opponent", "kind": "evolve"}).is_empty()
+		_check(evolved == (pid == "evolver") and (me.evolution_stage > 1) == evolved, "%s evolves at 20%% HP: %s" % [pid, evolved])
+	# aggressive：绝招优先于伙伴；default 先打伙伴（单目标绝招留给自动释放）。
+	# #25（ffe0639）起绝招只在最终形态可用，此时已不能进化，"绝招 vs 进化"的取舍不再存在：
+	# 改用单阶段的卡比兽（最终形态、属性对皮卡丘中性，不触发克制换人）比较绝招与伙伴的优先级
+	for pid in ["default", "aggressive"]:
+		var sim = _profile_sim(32, pid, 1.0, "snorlax")
+		_set_balls(sim, "opponent", 5)
+		var me = sim.get_active_unit("opponent")
+		_check(me.is_final_stage(), "setup: final-stage lead (%s)" % me.creature_id)
+		sim.rules.ensure_fixed_cards(sim, "opponent")
+		sim.rules.ensure_signature_cards(sim, "opponent")
 		me.signature_charge = 1.0
 		sim.rules._check_signature_ready(sim, me)
 		_drain(sim)
@@ -1208,7 +1225,7 @@ func _test_profiles() -> void:
 		var evs := _drain(sim)
 		var played := _find(evs, "card_played", {"side": "opponent"})
 		var kind := String(played[0]["kind"]) if not played.is_empty() else ""
-		_check(kind == ("signature" if pid == "aggressive" else "evolve"), "%s first card: %s" % [pid, kind])
+		_check(kind == ("signature" if pid == "aggressive" else "partner"), "%s first card: %s" % [pid, kind])
 	# 2v2：画像对每个席位独立
 	var s2 = _new_2v2(33)
 	s2.set_tactics("a1", true, "evolver")
@@ -1261,15 +1278,15 @@ func _test_determinism() -> void:
 	for side in SIDES_2V2 + [""]:
 		_check(var_to_str(a["sim"].snapshot(side)) == var_to_str(b["sim"].snapshot(side)), "identical final snapshot (%s)" % side)
 	var c := _play_2v2(7, {"a1": 5, "a2": -77, "b1": 0x4444, "b2": 987654321}, true)
-	_check(c["log"] != a["log"], "different a1 draw seed changes the match")
+	# 8567ac4 起四个行动常驻、不再抽牌：抽牌流不再被消耗，改 draw seed 不改变对局
+	_check(c["log"] == a["log"], "different a1 draw seed leaves the match unchanged (no draws since fixed actions)")
 	var d := _play_2v2(8, seeds, true)
 	_check(d["log"] != a["log"], "different master seed -> different sequence")
-	# 战术 AI 全关：只改 a2 的抽牌种子，公开事件逐条一致，只有 a2 手牌不同
+	# 战术 AI 全关：只改 a2 的抽牌种子，公开事件逐条一致；不再抽牌后四个席位手牌也都不变
 	var e := _play_2v2(9, seeds, false, 60.0)
 	var f := _play_2v2(9, {"a1": 0x1111_2222_3333, "a2": 31337, "b1": 0x4444, "b2": 987654321}, false, 60.0)
 	_check(e["pub"] == f["pub"], "public stream unaffected by a2 draw seed")
-	_check(var_to_str(e["sim"].get_hand("a2")) != var_to_str(f["sim"].get_hand("a2")), "a2 hand differs")
-	for side in ["a1", "b1", "b2"]:
+	for side in ["a1", "a2", "b1", "b2"]:
 		_check(var_to_str(e["sim"].get_hand(side)) == var_to_str(f["sim"].get_hand(side)), "%s hand unchanged" % side)
 	# 抽牌流按席位独立派生
 	var s1 = _new_2v2(1)
