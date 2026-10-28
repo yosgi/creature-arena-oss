@@ -45,6 +45,13 @@ const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const CoopLane := preload("res://scripts/battle/coop_lane.gd")
+
+# 合作本地对局（docs/coop_local_lanes.md）
+const LANE_CAP := "coop_local_v1"
+const LANE_PROGRESS_INTERVAL := 0.2   # 进度上报间隔（秒）
+const LANE_HASH_EVERY := 30           # 每多少 tick 计算一次状态指纹
+const LANE_MAX_STEPS := 8             # 单帧最多补推的 tick；更多积压直接丢弃（设备过慢时本线落后，服务端会接管）
 
 signal phase_changed(phase: String)
 signal room_changed(room: Dictionary)
@@ -162,6 +169,14 @@ var _pause_seat := ""          # 断线暂停的席位
 var _countdown_left := -1.0
 var _planning_left := -1.0
 var _coop_spectating := false
+# 合作本地对局：本人对局在本机推进（像单人一样流畅），服务端按进度重放校验；被改回服务端模式后按快照镜像显示
+var _lane_local := false
+var _lane_acc := 0.0
+var _lane_progress_left := 0.0
+var _lane_hash_tick := -1        # 待上报的指纹（下一条进度带上）
+var _lane_hash := ""
+var _lane_over_sent := false
+var lane_fallback_reason := ""   # 最近一次被改回服务端模式的原因（诊断 / 测试）
 var _intro_left := 0.0           # 合作开场 VS 剩余秒（start.intro_left；服务端在此期间不推进本场；暂停 / 断线时不走）
 var _banner_key := ""         # 横幅词条 key（"" 表示无横幅）；文案按当前语言在 get_banner() 生成
 var _banner_params: Dictionary = {}
@@ -183,6 +198,10 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 	socket.room_updated.connect(_on_room_updated)
 	socket.match_started.connect(_on_match_started)
 	socket.snapshot_received.connect(_on_snapshot)
+	if socket.has_signal("lane_mode_changed"):
+		socket.lane_mode_changed.connect(_on_lane_mode_changed)
+	if "caps" in socket:
+		socket.caps = [LANE_CAP]
 	socket.events_received.connect(_on_events)
 	socket.ack_received.connect(_on_ack)
 	socket.peer_paused.connect(_on_peer_paused)
@@ -291,6 +310,8 @@ func update(delta: float) -> void:
 		_peer_grace = maxf(0.0, _peer_grace - delta)
 	if _intro_left > 0.0 and _peer_grace < 0.0 and socket.is_online():
 		_intro_left = maxf(0.0, _intro_left - delta)
+	if _lane_local:
+		_update_local_lane(delta)
 	_refresh_banner()
 
 
@@ -305,6 +326,9 @@ func play_card(card_id: String, target: Dictionary) -> void:
 		return
 	if is_coop() and _coop_spectating:
 		_push_reject(card_id, "spectating")
+		return
+	if _lane_local:
+		_play_local_card(card_id, target)
 		return
 	var seq: int = socket.send_play_card(card_id, target)
 	if seq < 0:
@@ -850,6 +874,9 @@ func _on_match_started(info: Dictionary) -> void:
 		_intro_left = clampf(float(intro), 0.0, 10.0) if (intro is float or intro is int) else 0.0
 	else:
 		_intro_left = 0.0
+	_lane_local = false
+	if is_coop() and info.has("lane") and not resync:
+		_start_local_lane(info.get("lane", null))
 
 
 # start 的 config_hash（服务端战斗内容指纹，含招式库）与本地配置指纹不同：本地镜像的招式 / 数值与服务端不一致
@@ -974,6 +1001,111 @@ func get_coop_reward_text() -> String:
 	return CoopClaims.state_text(coop_claims)
 
 
+# ---------------------------------------------------------------- 合作：本地对局（docs/coop_local_lanes.md）
+
+func is_lane_local() -> bool:
+	return _lane_local
+
+
+# start.lane：用服务端给出的种子与参数在本机建同一局。参数不合法或本地战斗配置与服务端不同（网页缓存了旧版本）
+# → 回 decline，服务端立即改回权威快照模式，本局照旧按快照显示。
+func _start_local_lane(wire: Variant) -> void:
+	var spec := CoopLane.from_wire(wire)
+	if spec.is_empty() or config_mismatch or _coop_spectating:
+		socket.send_lane_progress({"tick": 0, "decline": true})
+		return
+	if _config == null:
+		_config = BattleConfig.load_default()
+	sim = CoopLane.build(_config, spec)
+	_lane_local = true
+	_lane_acc = 0.0
+	_lane_progress_left = 0.0
+	_lane_over_sent = false
+	lane_fallback_reason = ""
+	_new_match_pending = false
+	_last_snapshot_tick = 0
+	socket.awaiting_snapshot = false
+	_events.clear()
+	_collect_lane_events()
+	_lane_hash_tick = 0
+	_lane_hash = sim.state_hash()
+	_send_lane_progress()
+	if phase != PHASE_BATTLE:
+		_set_phase(PHASE_BATTLE)
+	else:
+		sim_changed.emit()
+
+
+# 开场 VS、任一席位断线暂停、本机离线时不推进（服务端此时同样不推进本线）
+func _update_local_lane(delta: float) -> void:
+	if sim == null or phase != PHASE_BATTLE:
+		return
+	var frozen: bool = _intro_left > 0.0 or _peer_grace >= 0.0 or not socket.is_online()
+	if not frozen and not bool(sim.is_over):
+		_lane_acc += delta
+		var steps := 0
+		while _lane_acc >= sim.tick_delta and steps < LANE_MAX_STEPS and not bool(sim.is_over):
+			sim.step()
+			_lane_acc -= sim.tick_delta
+			steps += 1
+			if int(sim.tick) % LANE_HASH_EVERY == 0 or bool(sim.is_over):
+				_lane_hash_tick = int(sim.tick)
+				_lane_hash = sim.state_hash()
+		if _lane_acc >= sim.tick_delta:
+			_lane_acc = 0.0
+		_collect_lane_events()
+	_lane_progress_left -= delta
+	if _lane_progress_left <= 0.0 or (bool(sim.is_over) and not _lane_over_sent):
+		_send_lane_progress()
+
+
+func _send_lane_progress() -> void:
+	var msg := {"tick": int(sim.tick)}
+	if _lane_hash_tick >= 0:
+		msg["hash_tick"] = _lane_hash_tick
+		msg["hash"] = _lane_hash
+	if bool(sim.is_over):
+		msg["over"] = true
+	if socket.send_lane_progress(msg):
+		_lane_progress_left = LANE_PROGRESS_INTERVAL
+		_lane_hash_tick = -1
+		if bool(sim.is_over):
+			_lane_over_sent = true
+
+
+# 与单人相同：本机校验并立即生效（失败时核心自己发 card_rejected），再把输入与生效 tick 发给服务端重放。
+# 离线时不出牌：服务端收不到这次输入，两边会分叉。
+func _play_local_card(card_id: String, target: Dictionary) -> void:
+	if not socket.is_online():
+		_push_reject(card_id, "disconnected")
+		return
+	if _intro_left > 0.0 or bool(sim.is_over):
+		return
+	var at_tick := int(sim.tick)
+	if sim.play_card(viewer_side, card_id, target):
+		socket.send_lane_input(card_id, target, at_tick)
+	_collect_lane_events()
+
+
+func _collect_lane_events() -> void:
+	for ev in sim.drain_events():
+		var e: Dictionary = ev
+		# 合作：一条线结束不等于整场结束，共同结算由房间 finished 决定（与服务端事件同一规则）
+		if str(e.get("type", "")) == "battle_ended" and is_coop() and get_room_state() == "playing":
+			continue
+		_events.append(e)
+
+
+# 服务端改回权威模式（指纹不一致 / 落后过多 / 输入被拒）：停止本机推进，之后按快照与服务端事件显示。
+func _on_lane_mode_changed(mode_name: String, reason: String, seq: int) -> void:
+	if mode_name != "server" or not _lane_local or (seq >= 0 and _match_seq >= 0 and seq != _match_seq):
+		return
+	_lane_local = false
+	lane_fallback_reason = reason
+	_discard_sim_events()
+	_events.clear()
+
+
 # ---------------------------------------------------------------- 合作：开场 VS
 
 func get_intro_left() -> float:
@@ -1072,6 +1204,8 @@ func _note_match_seq(v: Variant) -> bool:
 func _on_snapshot(tick: int, state: Dictionary) -> void:
 	if phase == PHASE_ERROR or phase == PHASE_ENDED:
 		return
+	if _lane_local:
+		return   # 本人对局在本机运行：服务端快照不覆盖（被改回服务端模式时先收到 lane_mode）
 	_resync_same_match = false
 	var resync := _resyncing
 	_resyncing = false
@@ -1130,7 +1264,7 @@ func _team_total_hp() -> Vector2i:
 
 
 func _on_events(_tick: int, events: Array) -> void:
-	if sim == null or phase != PHASE_BATTLE:
+	if sim == null or phase != PHASE_BATTLE or _lane_local:
 		return
 	for ev in events:
 		if not ev is Dictionary:
@@ -1159,6 +1293,8 @@ func _on_events(_tick: int, events: Array) -> void:
 # 本地作废的出牌（reason "timeout"）与断线期间未送达的出牌（"disconnected"）同样经此处反馈，不当作成功；
 # 其迟到 ack 由 socket 吞掉，不会二次提示。
 func _on_ack(seq: int, ok: bool, reason: String, intent: String) -> void:
+	if intent == "lane_input":
+		return   # 已在本机生效；服务端重放失败会另发 lane_mode
 	# 合作"继续"的 ack（含重连后服务端重放的缓存 ack，它不会再广播房间）：清掉待确认后必须刷新界面，
 	# 否则"继续"会一直禁用到下一条房间消息
 	if intent == "rematch":

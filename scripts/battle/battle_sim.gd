@@ -407,6 +407,27 @@ static func derive_seed(seed_value: int, label: String) -> int:
 	return digest.decode_s64(0)
 
 
+# 状态指纹（合作本地对局校验，docs/coop_local_lanes.md）：对胜负有影响的公开与隐藏状态逐位编码后取 SHA-256 前 16 位 hex。
+# 只读，不改变任何状态；同一构造参数与同一输入序列在任何平台上应得到相同结果。
+func state_hash() -> String:
+	var parts: Array = [tick, is_over, winner, terrain, terrain_time_left]
+	for side in sides:
+		var st: Dictionary = get_side_state(side)
+		parts.append([side, st, get_hand(side), String(partner.get(side, ""))])
+	for uid in units:
+		var u = units[uid]
+		parts.append([u.id, u.hp, u.max_hp, u.state, u.position, u.velocity, u.facing, u.target_id, u.current_move_id,
+			u.action_time_left, u.action_cooldown, u.move_cooldowns, u.shield_time_left, u.signature_charge,
+			u.signature_cooldown, u.evolution_stage, u.partner_time_left, u.status_view(), u.status_immune, u.identity_state])
+	for p in projectiles:
+		parts.append([String(p["id"]), p["position"], p["velocity"], float(p["travel_left"])])
+	parts.append([telegraphs.size(), barrels.size(), bubble_bursts.size()])
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(var_to_bytes(parts))
+	return ctx.finish().hex_encode().substr(0, 16)
+
+
 # ---------------------------------------------------------------- 时间推进
 
 func advance(delta: float) -> void:

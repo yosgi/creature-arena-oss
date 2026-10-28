@@ -4,7 +4,7 @@ extends Control
 # - 会话的 update(delta) 由 app_main 每帧调用；本屏每帧 drain_events 并分发给画面与 HUD。
 # - 视角：把会话的 viewer_side 原样交给 view.set_viewer_side / hud.setup(sim, viewer_side)。1v1 为 player / opponent；
 #   2v2 为本席位 side（a1 / a2 / b1 / b2，来自服务端），画面与 HUD 按 sim.team_of(viewer_side) 翻转（B 队观察者旋转 180°）。
-# - 远程会话开启 view.set_remote_mode(true)（单位插值、投射物外推）。
+# - 远程会话开启 view.set_remote_mode(true)（单位插值、投射物外推）；合作本地对局期间关闭（本机逐 tick 推进，同单人）。
 # - HUD 信号：card_play_requested → session.play_card；restart_requested → session.rematch；
 #   exit_requested → session.leave；会话 rematch_rejected（重赛被拒）→ 重新 set_result_actions，"再来一局"恢复可按；ui_sound(ui_id) → sfx.play_ui；settings_requested → 本屏 settings_requested
 #   （app_main 弹出设置覆盖层，不暂停战斗时钟）。会话横幅 → hud.set_status_banner；语言切换时重新取横幅文案。
@@ -152,6 +152,23 @@ func _on_reconnect_summary(info: Dictionary) -> void:
 func _process(_delta: float) -> void:
 	_dispatch_events()
 	_update_vs_intro()
+	_sync_view_mode()
+
+
+# 合作本地对局（docs/coop_local_lanes.md）在本机逐 tick 推进，画面直接跟随 sim（与单人相同）；
+# 被服务端改回快照模式后恢复远程插值 / 投射物外推。
+func _sync_view_mode() -> void:
+	if arena_view == null or session == null or not session.is_remote():
+		return
+	if not "remote_mode" in arena_view:
+		return
+	var want: bool = not _lane_local()
+	if arena_view.get("remote_mode") != want:
+		arena_view.set_remote_mode(want)
+
+
+func _lane_local() -> bool:
+	return session != null and session.has_method("is_lane_local") and bool(session.is_lane_local())
 
 
 # 合作开场 VS：剩余时间以会话为准（服务端在此期间不推进本场），HUD 只负责画与吞输入。
@@ -184,7 +201,7 @@ func _bind_sim() -> void:
 	var side: String = str(session.viewer_side)
 	var remote: bool = session.is_remote()
 	arena_view.set_viewer_side(side)
-	arena_view.set_remote_mode(remote)
+	arena_view.set_remote_mode(remote and not _lane_local())
 	if sfx != null and "move_type_provider" in sfx:
 		sfx.move_type_provider = _move_type_of
 	arena_view.setup(sim, sprites)

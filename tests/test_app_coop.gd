@@ -21,6 +21,7 @@ const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
+const CoopLane := preload("res://scripts/battle/coop_lane.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
@@ -399,6 +400,7 @@ func _run() -> void:
 	_test_claim_token_privacy()
 	await _test_battle_ui_and_spectate()
 	_test_vs_intro()
+	_test_local_lane()
 	_test_match_seq_new_match()
 	await _test_next_adventure_reteam()
 	await _test_coop_room_states_ui()
@@ -1211,6 +1213,80 @@ func _test_vs_intro() -> void:
 	hud.set_vs_intro({}, 0.0)
 	_check(hud.get_vs_intro_left() == 0.0, "HUD hides VS")
 	hud.free()
+
+
+# 合作本地对局（docs/coop_local_lanes.md）：hello 带能力；start.lane → 本机建同一局、开场 VS 后按帧推进、
+# 定期上报进度与指纹；出牌立即在本机生效并带 tick 发出；本地期间忽略服务端快照；lane_mode server 后回到快照镜像。
+func _test_local_lane() -> void:
+	var api := FakeApi.new()
+	api.result = _create_ok()
+	var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
+	remote.start_create_coop("normal", TEAM)
+	_welcome(remote, "s0", _coop_room("both_joined"))
+	var hellos: Array = _cur().sent_of_type("hello")
+	_check(not hellos.is_empty() and (hellos[-1].get("caps", []) as Array).has("coop_local_v1"), "hello advertises local lanes")
+	_push({"t": "room", "room": _coop_room("playing", {}, {"match_seq": 1, "coop_round": 1}, true)}, remote)
+	var spec := CoopLane.make_spec(77, {"player": 5, "opponent": 6}, {"mode": "1v1", "seats": [
+		{"side": "player", "team": "A", "roster": ["charmander", "squirtle", "pikachu"]},
+		{"side": "opponent", "team": "B", "roster": ["rattata", "spearow", "sandshrew"]}]}, "default", "")
+	var start := _start_msg()
+	start.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 1, "intro_left": 0.5, "lane": CoopLane.to_wire(spec)}, true)
+	_push(start, remote)
+	_check(remote.is_lane_local() and remote.sim is BattleSim and remote.phase == "battle", "start.lane builds a local sim")
+	var reference = CoopLane.build(BattleConfig.load_default(), spec)
+	var first: Array = _cur().sent_of_type("lane")
+	_check(first.size() == 1 and int(first[0].get("hash_tick", -1)) == 0 and str(first[0].get("hash", "")) == reference.state_hash(), "first progress carries the tick-0 hash")
+	_check(int(remote.sim.tick) == 0, "intro holds the local lane")
+	for i in 40:
+		remote.update(0.05)
+	_check(int(remote.sim.tick) >= 40 and int(remote.sim.tick) <= 46, "local lane advances on frame time after the intro (%d)" % int(remote.sim.tick))
+	var progress: Array = _cur().sent_of_type("lane")
+	_check(progress.size() >= 5 and progress.any(func(m): return int(m.get("hash_tick", -1)) == 30), "progress reports tick and the tick-30 hash")
+	# 本机出牌：立即生效，带生效 tick 发出
+	var hand: Array = remote.sim.get_hand("player")
+	var played := ""
+	var at := int(remote.sim.tick)
+	for card in hand:
+		var cid := str(card.get("card_id", ""))
+		if bool(remote.sim.can_play_card("player", cid, {}).get("ok", false)):
+			played = cid
+			break
+	if played != "":
+		remote.play_card(played, {})
+		var sent: Array = _cur().sent_of_type("play_card")
+		_check(not sent.is_empty() and str(sent[-1]["card_id"]) == played and int(sent[-1]["tick"]) == at, "local card is sent with its tick")
+		_check(remote.drain_events().any(func(e): return str(e.get("type", "")) == "card_played"), "local card plays immediately")
+	else:
+		_check(false, "a playable card exists")
+	# 本地期间的服务端快照不覆盖本机
+	var tick_now := int(remote.sim.tick)
+	_push({"t": "snapshot", "tick": 3, "state": {"tick": 3, "elapsed": 0.1}}, remote)
+	_check(remote.is_lane_local() and int(remote.sim.tick) >= tick_now, "snapshots ignored while local")
+	# 服务端改回权威：停止本机推进，之后快照覆盖
+	_push({"t": "lane_mode", "mode": "server", "reason": "desync", "match_seq": 1}, remote)
+	_check(not remote.is_lane_local() and remote.lane_fallback_reason == "desync", "lane_mode server stops local play")
+	var frozen := int(remote.sim.tick)
+	remote.update(0.5)
+	_check(int(remote.sim.tick) == frozen, "fallback lane no longer advances locally")
+	# 重连补发的同一局 start 不再本地运行
+	var resync := _start_msg()
+	resync.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 1, "lane": CoopLane.to_wire(spec)}, true)
+	remote._resync_same_match = true
+	_push(resync, remote)
+	_check(not remote.is_lane_local(), "a resync start does not restart a local lane")
+	# 配置与服务端不同：拒绝本地运行
+	var api2 := FakeApi.new()
+	api2.result = _create_ok()
+	var r2 := _make_remote(api2, FakeBridge.new(), FakeProgress.new())
+	r2.start_create_coop("normal", TEAM)
+	_welcome(r2, "s0", _coop_room("both_joined"))
+	_push({"t": "room", "room": _coop_room("playing", {}, {"match_seq": 1, "coop_round": 1}, true)}, r2)
+	var bad := _start_msg()
+	bad.merge({"battle_mode": "1v1", "battle_side": "player", "lane": CoopLane.to_wire(spec)}, true)
+	r2.config_mismatch = true   # 等同 start.config_hash 与本地不同（真实路径会 push_warning，测试框架把警告当失败）
+	_push(bad, r2)
+	var declines: Array = _cur().sent_of_type("lane").filter(func(m): return bool(m.get("decline", false)))
+	_check(not r2.is_lane_local() and declines.size() == 1, "config mismatch declines the local lane")
 
 
 func _test_match_seq_new_match() -> void:
