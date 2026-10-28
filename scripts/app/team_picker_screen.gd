@@ -729,9 +729,11 @@ func _select_species(id: String) -> void:
 		_pulse_slot.call_deferred(old_index)
 
 
-func set_status(text: String) -> void:
+# 底部状态行：默认红色（保存失败等）；合作准备倒计时等提示可传其他颜色
+func set_status(text: String, color: Color = UiStyle.RED) -> void:
 	if status_label != null:
 		status_label.text = text
+		status_label.add_theme_color_override("font_color", color)
 
 
 func _name(id: String) -> String:

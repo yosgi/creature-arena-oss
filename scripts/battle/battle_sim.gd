@@ -849,14 +849,22 @@ func status_type_immune(u, status_id: String) -> bool:
 
 
 # 施加状态，返回是否生效。时长 <= 0 时取状态定义的 duration；控制类时长夹到 combat.control_max_duration。
-# 拒绝：未定义 / 属性免疫（immune_types）/ 单位已倒地 / 处于同 immune_tag 免疫窗口 / 目标处于保护且来源是敌方 / 已有更高或同等优先级的其他控制 /
+# 拒绝：未定义 / 属性免疫（immune_types；来自招式时发 status_no_effect）/ 单位已倒地 / 处于同 immune_tag 免疫窗口 / 目标处于保护且来源是敌方 / 已有更高或同等优先级的其他控制 /
 # refresh=ignore 且已持有。refresh_duration：重置时长（层数不变，发 status_applied）；add_stack：层数 +1（到上限后只刷新时长），
 # 层数变化发 status_stacks_changed。睡眠 / 眩晕生效时打断前摇（施放中的绝招不受影响）。
 func apply_status(u, status_id: String, duration: float, source_id: String, move_id: String = "") -> bool:
 	if u == null or not u.is_alive() or status_id == "":
 		return false
 	var def: Dictionary = config.status_def(status_id)
-	if def.is_empty() or status_type_immune(u, status_id):
+	if def.is_empty():
+		return false
+	if status_type_immune(u, status_id):
+		# 状态本身就是招式主效果（kind status，或 power <= 0 的非个性招式）时发 status_no_effect（画面 / HUD / 音效提示“没有效果”）。
+		# 伤害招式的附带状态、大招脉冲的附带状态、个性伪招式（kind identity，含其区域脉冲）与无 move_id 的施加不发，
+		# 避免以后给烧伤 / 冰冻等加 immune_types 时每次命中都刷屏。属性免疫先于保护判断：保护中的免疫目标同样发。
+		# 防御性反馈：目前 AI 选目标已跳过属性免疫的目标（unit_ai._status_useful），正常对局基本不出现。只依赖配置与单位属性，保持确定性。
+		if _status_is_main_effect(move_id):
+			_emit("status_no_effect", {"unit_id": u.id, "side": u.side, "status": status_id, "source_id": source_id, "move_id": move_id})
 		return false
 	var dur := duration if duration > TIME_EPSILON else float(def.get("duration", 0.0))
 	dur *= UltimatePatterns.status_duration_mult(self, u, status_id)
@@ -912,6 +920,19 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	# v7：施加方的 status_applied 个性规则（规则自身施加的状态不触发，见 identity._depth）
 	identity.on_status_applied(self, src, u, status_id, move_id)
 	return true
+
+
+# 招式的主效果是否就是施加状态：真实招式且 kind 为 status，或 power <= 0（个性伪招式除外）。
+func _status_is_main_effect(move_id: String) -> bool:
+	if move_id == "":
+		return false
+	var mv: Dictionary = config.move(move_id)
+	if mv.is_empty():
+		return false
+	var kind := String(mv.get("kind", ""))
+	if kind == "identity":
+		return false
+	return kind == "status" or float(mv.get("power", 0.0)) <= 0.0
 
 
 # 状态来源记录。by_partner 在施加时定格（伙伴 5 s 后退场，持续效果还会继续结算）：

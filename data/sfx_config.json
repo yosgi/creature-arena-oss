@@ -187,6 +187,7 @@
       "max_concurrent": 2,
       "priority": 1
     },
+    "no_effect": {"path": "res://assets/audio/hit_light.ogg", "volume_db": -12.0, "pitch": 0.6, "pitch_jitter": 0.02, "min_interval": 0.5, "max_concurrent": 1, "priority": 1},
     "protect": {"path": "res://assets/audio/protect.ogg", "volume_db": -7.0, "pitch": 0.85, "pitch_jitter": 0.02, "min_interval": 0.25, "max_concurrent": 1, "priority": 2},
     "status_control": {"path": "res://assets/audio/status_control.ogg", "volume_db": -8.0, "pitch": 0.95, "pitch_jitter": 0.03, "min_interval": 0.3, "max_concurrent": 1, "priority": 2},
     "buff": {
@@ -427,6 +428,10 @@
     "protect_blocked": {
       "side_from": "unit_id",
       "sfx": "protect_block"
+    },
+    "status_no_effect": {
+      "side_from": "unit_id",
+      "sfx": "no_effect"
     },
     "identity_proc": {
       "side_from": "unit_id",

@@ -955,7 +955,8 @@ func leave(seat_name: String, now: float, via: String) -> void:
 	var conn = seat.conn
 	var team := seat.team
 	match state:
-		"waiting_for_guest", "both_joined", "ready", "countdown":
+		"waiting_for_guest", "both_joined", "planning", "ready", "countdown":
+			# planning（合作准备阶段）同样是开战前：离开即让出席位，不必等掉线超时才释放
 			seat.reset_session()
 			_close_conn(conn, CLOSE_NORMAL, "left")
 			if seat.is_host:
@@ -1050,6 +1051,12 @@ func _start_planning(now: float) -> void:
 	_pending_encounter = picked.duplicate(true)
 	next_opponents.clear()
 	selected_next_opponent = ""
+	# 上一场的轮次 / 胜负 / 补赛者只属于上一场；不清掉的话准备阶段的 RoomState 仍带 coop_round 2，
+	# 客户端会把上一场补赛的观战者当作"观战中"。
+	coop_round = 0
+	coop_outcomes.clear()
+	coop_forfeits.clear()
+	coop_survivor = ""
 	planning_left = 60.0
 	planning_deadline = now + 60.0
 	for n in seat_order:

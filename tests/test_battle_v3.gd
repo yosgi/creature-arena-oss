@@ -52,6 +52,7 @@ const EVENT_FIELDS := {
 	# v5
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	"status_no_effect": ["unit_id", "side", "status", "source_id", "move_id"],  # 招式状态被属性免疫拒绝（寄生种子对草属性）
 	# v7 个性与定位 AI
 	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
 	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
@@ -1746,6 +1747,9 @@ func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
 		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":
+			continue
+		# status_no_effect 只在招式状态被属性免疫拒绝时出现，覆盖在 test_status_no_effect
+		if type == "status_no_effect":
 			continue
 		# v7 个性 / 区域 / 击退 / 瞬移事件的覆盖在 test_identity_core 与 test_identity_a_ref（本套件的场景不一定触发）
 		if type in ["identity_proc", "zone_spawned", "zone_expired", "knockback", "blink"]:

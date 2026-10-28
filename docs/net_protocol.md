@@ -2,6 +2,8 @@
 
 > **当前基线**：房间协议 v6（1v1、四人 2v2 PvP、双人合作随机挑战 `coop_pve`）。下面的版本说明从新到旧排列；更早的正文按历史保留，与新版说明冲突处以新版为准。
 
+> **事件增量（2026-10-28，`protocol_version` 仍为 6）**：新增公开战斗事件 `status_no_effect {unit_id, side, status, source_id, move_id}`（状态招式被属性免疫拒绝，如寄生种子对草属性；防御性反馈，AI 不会主动对免疫目标施放，正常对局很少出现；字段语义见 [战斗系统接口约定](battle_contract.md)"事件增量：属性免疫"）。只扩充 `events` 内容，不改消息结构，服务端按席位过滤时原样发给全部席位。**不升协议版本**：客户端对 `events` 中的未知 `type` 一律忽略——`battle_socket` / `remote_session` 原样转发，`ArenaView.handle_event` 的 match 落到 `_: pass`，`BattleHud.handle_event` 无匹配分支，`SfxPlayer.resolve_event` 对未映射类型返回 ""（不播放），都不报错；旧客户端只是看不到"没有效果"提示。升版本会让所有在线旧客户端 `version_mismatch` 并强制刷新，收益不抵代价。
+
 > **协议 v6 更新（2026-10-21，`protocol_version` = 6）**：战斗个性（[v7 合同](v7_unite_contract.md) 第 3.2 节第 7 条）。HTTP / WS 消息结构不变，只有快照与事件扩充：`units.*` 新增 `role`（改义为 UNITE 五定位）、`stance`、`move_style`、`form`、`identity_key`、`identity_state`、`shield_reduction`，`units.*.statuses.*` 新增 `source_id`，`projectiles[*]` 新增 `target_id`、`partner`，顶层新增 `zones` 与 `zones_next_id`；新事件 `identity_proc`、`zone_spawned`、`zone_expired`、`knockback`、`blink`、`ai_decision`。v5 客户端一律 `version_mismatch`；合作入口门槛 `COOP_MIN_PROTOCOL` 仍为 5。字段语义见合同“引擎实现说明”。
 
 > **协议 v5 更新（2026-10-21，`protocol_version` = 5）**：合作模式改为**双人合作随机挑战 `coop_pve`**，`coop_story` 删除（v4 客户端一律 `version_mismatch`；用 v5 发 `mode: "coop_story"` → 400 `bad_request`）。1v1 / 2v2 不变。变化要点：

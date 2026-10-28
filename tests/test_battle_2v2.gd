@@ -53,6 +53,7 @@ const EVENT_FIELDS := {
 	# v5
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
+	"status_no_effect": ["unit_id", "side", "status", "source_id", "move_id"],  # 招式状态被属性免疫拒绝（寄生种子对草属性）
 	# v7 个性与定位 AI
 	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
 	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
@@ -420,7 +421,7 @@ func _test_1v1_compat() -> void:
 	var b = BattleSim.new(cfg, 5, ds.duplicate(), m)
 	a.set_tactics_enabled("player", true)
 	b.set_tactics_enabled("player", true)
-	# 跑到 match_time_limit（再留余量）：默认阵容的对局可能超过 200 秒，断言要求对局已结束
+	# 跑过整场时限（match_time_limit 480 s），保证按规则结束（击倒或超时判定），不因测试截断而未分胜负
 	var limit: float = float((_base.get("sim", {}) as Dictionary).get("match_time_limit", 480.0)) + 20.0
 	var la := _run_log(a, limit)
 	var lb := _run_log(b, limit)
