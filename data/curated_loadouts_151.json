@@ -1312,15 +1312,20 @@
     "electrode": {
       "moves": [
         "canon_tackle@electrode",
-        "canon_thunderbolt"
+        "canon_thunderbolt@electrode"
       ],
       "signature": "canon_discharge",
       "partner_skill": "canon_rollout",
       "source": {
         "api": "https://pokeapi.co/api/v2/pokemon/electrode/",
         "game": "scarlet-violet",
-        "note": "Effective identity loadout validated against local canonical move learners, including inherited moves (Tackle and Rollout via Voltorb).",
+        "note": "Effective identity loadout validated against local canonical move learners; methods checked against PokeAPI scarlet-violet learnsets (2026-10-28).",
         "methods": {
+          "canon_tackle": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
           "canon_thunderbolt": {
             "game": "scarlet-violet",
             "method": "machine",
@@ -1330,6 +1335,11 @@
             "game": "scarlet-violet",
             "method": "level-up",
             "level": 41
+          },
+          "canon_rollout": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 11
           }
         }
       }

@@ -9,6 +9,7 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const STRICT := true
 const EXPECTED_FAMILIES := 44
@@ -35,6 +36,10 @@ const AI_KEYS: Array[String] = ["aggression", "flank_bias", "strafe_bias", "retr
 const FORM_FIELDS: Array[String] = ["stage", "role_source", "source_url", "source_note", "stance", "identity_key", "preferred_range",
 	"action_interval_multiplier", "move_speed_multiplier", "stat_mult", "ai_profile", "moves", "signature", "partner_skill",
 	"move_tuning", "vfx", "sfx", "audit", "weakness_key"]
+# 预警无基础伤害（base_damage_scale = 0，如地震）的绝招由每次造成伤害的脉冲触发 signature_hit（UltimatePatterns.pulse），
+# 一次施放可能触发多次。只允许下列规则搭配这类绝招，且 ICD 必须盖过整段脉冲窗口（每次施放只触发一次）；
+# 新增组合需评审后加入此表。地震：三次冲击间隔 0.9 秒，首末冲击相距 1.8 秒。
+const ZERO_BASE_SIGNATURE_HIT_ALLOWED := {"nidoran-m:quake_follow": 1.8}
 const TEXT_KEYS: Array[String] = ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
 const STAT_RANGE := Vector2(0.7, 1.4)
 const ACTION_RANGE := Vector2(0.6, 1.5)
@@ -64,6 +69,7 @@ func _initialize() -> void:
 	_check(IdentityData.issues().is_empty(), "identity files load without issues: %s" % [IdentityData.issues()])
 	_check(_cfg.merge_issues.is_empty(), "battle config merges identity without issues: %s" % [_cfg.merge_issues])
 	_test_roles(roles)
+	_test_signature_hit_patterns()
 	var stats := _test_families()
 	print("test_identity_data: %d / %d forms implemented, %d skeleton form(s) (STRICT = %s)" % [stats["implemented"], stats["forms"], stats["skeleton"], str(STRICT)])
 	if _failures.is_empty():
@@ -118,6 +124,40 @@ func _test_roles(roles: Dictionary) -> void:
 	for t in _temp_stances:
 		for k in (_temp_stances[t] as Dictionary):
 			_check(IdentityRules.TEMP_FLAGS.has(String(k)), "temp_stance %s flag %s known" % [t, k])
+
+
+# ---------------------------------------------------------------- signature_hit × 绝招机制
+
+# 全部进化线（含 101–151 扩展）：带 signature_hit 规则的形态，其实际绝招若预警无基础伤害，必须在白名单内且 ICD 足够长。
+func _test_signature_hit_patterns() -> void:
+	var seen := 0
+	var allowed_seen := {}
+	for fid in IdentityData.family_ids():
+		var fam: Dictionary = IdentityData.family(fid)
+		var creature: Dictionary = _cfg.creature(fid)
+		if creature.is_empty():
+			continue
+		var forms: Dictionary = fam.get("forms", {})
+		for form_id in forms:
+			var e: Dictionary = forms[form_id]
+			var ident: Dictionary = (fam.get("identities", {}) as Dictionary).get(String(e.get("identity_key", "")), {})
+			var u := BattleUnit.new()
+			u.setup("v", "player", 0, fid, creature)
+			u.apply_stage(creature, int(e.get("stage", 1)))
+			var mv: Dictionary = _cfg.move(u.signature_move_id)
+			for r in (ident.get("rules", []) as Array):
+				if String(((r as Dictionary).get("trigger", {}) as Dictionary).get("on", "")) != "signature_hit":
+					continue
+				seen += 1
+				var key := "%s:%s" % [fid, String(r.get("id", ""))]
+				if UltimatePatterns.base_damage_scale(mv) > 0.0:
+					continue
+				allowed_seen[key] = true
+				_check(ZERO_BASE_SIGNATURE_HIT_ALLOWED.has(key), "%s/%s: signature_hit rule %s on a zero-base-damage ultimate (%s, %s) fires once per damaging pulse; add it to the reviewed allowlist" % [fid, form_id, key, u.signature_move_id, mv.get("ultimate_pattern", "")])
+				_check(float(r.get("icd", 0.0)) > float(ZERO_BASE_SIGNATURE_HIT_ALLOWED.get(key, INF)), "%s: icd %.1f covers the pulse window (one proc per cast)" % [key, float(r.get("icd", 0.0))])
+	_check(seen >= 9, "signature_hit rules found across all families (%d)" % seen)
+	for key in ZERO_BASE_SIGNATURE_HIT_ALLOWED:
+		_check(allowed_seen.has(key), "allowlisted %s still pairs signature_hit with a zero-base-damage ultimate (stale entry otherwise)" % key)
 
 
 # ---------------------------------------------------------------- 进化线 / 形态

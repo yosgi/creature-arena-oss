@@ -190,14 +190,14 @@
     "identity.voltorb.partner": "Rollout: a rolling dash.",
     "identity.voltorb.roll_blast.name": "Roll Blast",
     "identity.electrode.playstyle": "Overcharged bomb: rolling or a Thunderbolt hit builds Spin; at 3, Tackle sets off an Explosion.",
-    "identity.electrode.strength": "The fastest ball around; it charges from range and its Explosion covers a wide circle.",
-    "identity.electrode.weakness": "Each Explosion leaves it stalled for longer and taking more damage.",
+    "identity.electrode.strength": "The fastest ball around; it charges from range, and its Explosion hits harder and wider.",
+    "identity.electrode.weakness": "Weak basic attacks; each Explosion leaves it stalled for longer and taking more damage.",
     "identity.electrode.counter": "Spread out or sidestep the blast, then hit it while it recovers.",
     "identity.electrode.ai_loop": "Rolls and fires Thunderbolt from the edge, dives in once charged, then pulls out.",
     "identity.electrode.moves": "Tackle sets off the Explosion; Thunderbolt pokes and adds Spin.",
     "identity.electrode.ultimate": "Discharge: an electric burst that paralyzes.",
     "identity.electrode.partner": "Rollout: a rolling dash.",
-    "identity.electrode.evolve": "Thunderbolt hits now charge Spin too, and the blast becomes a wider Explosion.",
+    "identity.electrode.evolve": "Thunderbolt hits now charge Spin too, and the blast becomes a stronger, wider Explosion.",
     "identity.voltorb.volt_explosion.name": "Volt Explosion"
   },
   "zh_CN": {
@@ -391,14 +391,14 @@
     "identity.voltorb.partner": "滚动：滚动突进。",
     "identity.voltorb.roll_blast.name": "滚动爆破",
     "identity.electrode.playstyle": "过载炸弹：滚动或十万伏特命中都会积累转速，满三层后撞击引发大爆炸。",
-    "identity.electrode.strength": "速度极快，能在远处蓄电，大爆炸范围很大。",
-    "identity.electrode.weakness": "每次大爆炸后停顿更久，并受到更多伤害。",
+    "identity.electrode.strength": "速度极快，能在远处蓄电，大爆炸威力和范围都更大。",
+    "identity.electrode.weakness": "普通招式很弱；每次大爆炸后停顿更久，并受到更多伤害。",
     "identity.electrode.counter": "分散站位或横向躲开爆炸，趁它恢复时反打。",
     "identity.electrode.ai_loop": "在边缘滚动并发射十万伏特，蓄满后切入，然后撤出。",
     "identity.electrode.moves": "撞击引发大爆炸；十万伏特远程骚扰并积累转速。",
     "identity.electrode.ultimate": "放电：麻痹周围的电击爆发。",
     "identity.electrode.partner": "滚动：滚动突进。",
-    "identity.electrode.evolve": "进化后十万伏特命中也能积累转速，爆破变成范围更大的大爆炸。",
+    "identity.electrode.evolve": "进化后十万伏特命中也能积累转速，爆破变成威力和范围都更大的大爆炸。",
     "identity.voltorb.volt_explosion.name": "过载大爆炸"
   }
 }

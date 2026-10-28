@@ -1137,7 +1137,7 @@ func _t_electrode() -> void:
 	_check(me.form_id == "electrode" and me.role == "speedster" and me.stance == "charger" and me.move_style == "melee" and me.identity_key == "volt_explosion", "electrode identity fields")
 	var tackle := _move(sim, me, "canon_tackle")
 	var bolt := _move(sim, me, "canon_thunderbolt")
-	_check(tackle == "canon_tackle@electrode" and bolt == "canon_thunderbolt" and sim.config.move(bolt)["kind"] == "projectile", "Tackle (tuned) + Thunderbolt kit")
+	_check(tackle == "canon_tackle@electrode" and bolt == "canon_thunderbolt@electrode" and sim.config.move(bolt)["kind"] == "projectile", "Tackle + Thunderbolt kit (both tuned)")
 	# 十万伏特命中积累转速（ICD 内只算一次）
 	sim.apply_hit(me, en, bolt)
 	var evs: Array = sim.drain_events()
@@ -1197,6 +1197,24 @@ func _t_electrode() -> void:
 	s2.apply_hit(v2, t2, tackle)
 	e2 = s2.drain_events()
 	_check(_find(e2, "identity_proc", {"rule_id": "explosion"}).size() == 1 and _find(e2, "damage", {"target_id": near.id}).is_empty(), "an enemy that spread out to 140 px is safe")
+	# 进化必须是升级：同一目标、同样 3 层转速，顽皮雷弹的大爆炸伤害不低于霹雳电球的滚动爆破，且半径更大
+	var blast_of := func(stage: int, rid: String) -> int:
+		var sx = _duel("voltorb", stage, "squirtle", Vector2(240, 400), Vector2(240, 360))
+		var ux = sx.get_active_unit("player")
+		sx.identity.counter_change(sx, ux, "spin", 3, true)
+		sx.apply_hit(ux, sx.get_active_unit("opponent"), _move(sx, ux, "canon_tackle"))
+		return _sum_damage(sx.drain_events(), {"move_id": "identity:voltorb:" + rid})
+	var v_blast: int = blast_of.call(1, "roll_blast")
+	var e_blast: int = blast_of.call(2, "explosion")
+	var v_radius := 0.0
+	var e_radius := 0.0
+	for ef in _voltorb_rule("roll_blast", "roll_blast")["effects"]:
+		if String(ef["do"]) == "bonus_damage":
+			v_radius = float(ef["radius"])
+	for ef in _electrode_rule("explosion")["effects"]:
+		if String(ef["do"]) == "bonus_damage":
+			e_radius = float(ef["radius"])
+	_check(v_blast > 0 and e_blast >= v_blast and e_radius > v_radius, "evolution upgrades the blast: Explosion %d >= Roll Blast %d at 3 Spin, radius %.0f > %.0f" % [e_blast, v_blast, e_radius, v_radius])
 	# 进化差异：霹雳电球的充电光束命中不积累转速
 	var s0 = _duel("voltorb", 1, "squirtle", Vector2(240, 400), Vector2(240, 250))
 	var v0 = s0.get_active_unit("player")
@@ -1216,7 +1234,11 @@ func _t_electrode() -> void:
 
 
 func _electrode_rule(rule_id: String) -> Dictionary:
-	var ident: Dictionary = IdentityData.family("voltorb")["identities"]["volt_explosion"]
+	return _voltorb_rule("volt_explosion", rule_id)
+
+
+func _voltorb_rule(key: String, rule_id: String) -> Dictionary:
+	var ident: Dictionary = IdentityData.family("voltorb")["identities"][key]
 	for r in ident["rules"]:
 		if String(r["id"]) == rule_id:
 			return r
