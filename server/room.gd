@@ -1050,6 +1050,12 @@ func _start_planning(now: float) -> void:
 	_pending_encounter = picked.duplicate(true)
 	next_opponents.clear()
 	selected_next_opponent = ""
+	# 上一场的轮次 / 胜负 / 补赛者只属于上一场；不清掉的话准备阶段的 RoomState 仍带 coop_round 2，
+	# 客户端会把上一场补赛的观战者当作"观战中"。
+	coop_round = 0
+	coop_outcomes.clear()
+	coop_forfeits.clear()
+	coop_survivor = ""
 	planning_left = 60.0
 	planning_deadline = now + 60.0
 	for n in seat_order:
