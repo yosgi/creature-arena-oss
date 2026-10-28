@@ -469,6 +469,16 @@ func handle_event(ev: Dictionary) -> void:
 					_feed("battle.feed.status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
 				else:
 					_feed("battle.feed.rival_status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
+		"status_no_effect":
+			# 招式状态被属性免疫拒绝（寄生种子对草属性）：说明招式没有效果，免得施放方以为技能没放出去
+			var iref := _move_ref(str(ev.get("move_id", "")))
+			var iname := _unit_ref(str(ev.get("unit_id", "")))
+			# 本方施放的招式落空时提到普通优先级（不被抽牌等信息行盖掉）
+			var ipri := 1 if _rel(_side_of(str(ev.get("source_id", "")))) == "self" else 0
+			if mine or mate:
+				_feed("battle.feed.status_no_effect", {"name": iname, "move": iref}, MUTED, 1.6, ipri)
+			else:
+				_feed("battle.feed.rival_status_no_effect", {"name": iname, "move": iref}, MUTED, 1.6, ipri)
 		"skill_used":
 			if str(ev.get("kind", "")) != "field":
 				var kref := _move_ref(str(ev.get("move_id", "")))

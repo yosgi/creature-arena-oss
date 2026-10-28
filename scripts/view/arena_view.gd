@@ -833,6 +833,8 @@ func handle_event(ev: Dictionary) -> void:
 			_on_status_stacks(ev)
 		"protect_blocked":
 			_on_protect_blocked(ev)
+		"status_no_effect":
+			_on_status_no_effect(ev)
 		"signature_telegraph":
 			_on_signature_telegraph(ev)
 		"signature_resolved":
@@ -2756,6 +2758,14 @@ func _on_protect_blocked(ev: Dictionary) -> void:
 	_fx.spawn_prim("barrier", c, c, PROTECT_COLOR, {"r": 40.0 * v.scale_shown, "life": 0.35})
 	_fx.spawn_ring(c, 30.0 * v.scale_shown, 52.0 * v.scale_shown, Color.WHITE, 3.0, 0.3)
 	_spawn_key("battle.fx.protected", {}, _body(v, 2.6), PROTECT_COLOR, 30.0, 0.9)
+
+
+# 招式状态被属性免疫拒绝（status_no_effect，如寄生种子对草属性）：目标头顶灰色"没有效果"，配色与"效果不佳"一致
+func _on_status_no_effect(ev: Dictionary) -> void:
+	var v = _views.get(str(ev.get("unit_id", "")))
+	if v == null or not v.is_drawable():
+		return
+	_spawn_key("battle.fx.no_effect", {}, _body(v, 2.6), Color("c3ccd2"), 26.0, 1.0)
 
 
 # 叠层变化（同一状态再次施加且规则为 add_stack）：层数飘字 + 小圈

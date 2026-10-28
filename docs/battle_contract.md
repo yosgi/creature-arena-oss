@@ -67,6 +67,19 @@ func get_partner_targets(side: String) -> Array   # 可被伙伴牌指定的队�
 | `heal` 增加 | `source_id`、`move_id` |
 | `terrain_changed` 增加 | `by_unit`（技能施放者 id，可空） |
 
+## 事件增量：属性免疫（2026-10-28）
+
+| type | 字段 |
+| --- | --- |
+| `status_no_effect` | unit_id, side, status, source_id, move_id（公开事件；2v2 另带 team） |
+
+- 只在状态是招式**主效果**时发：`kind: status`，或 `power <= 0` 的非个性招式施加的状态被状态定义的 `immune_types` 拒绝（`BattleSim.apply_status` 的属性免疫分支，如妙蛙草的寄生种子对草属性的走路草 / 派拉斯）。`unit_id` / `side` 是免疫的目标，`source_id` 是施放者。不发 `status_applied`，状态不生效。伤害招式命中后的附带状态、大招脉冲的附带状态（如 storm 的冰冻 / 减速）、个性伪招式（`kind: identity`，含其区域脉冲）与无 `move_id` 的施加被免疫时都不发，避免以后给烧伤 / 冰冻等加 `immune_types` 时每次命中都提示。
+- 属性免疫的判断先于保护：目标处于保护中且属性免疫时**照样发** `status_no_effect`（保护语义不变，状态招式打保护目标本来就静默拒绝，不发 `protect_blocked`）。其他拒绝原因（目标倒地、同类免疫窗口、已有更高优先级控制、refresh=ignore 等）不发；伤害招式被保护挡下仍只发 `protect_blocked`。
+- **防御性反馈**：单位 AI 选目标时已跳过属性免疫的目标（`unit_ai._status_useful`），前摇期间目标不变、目标换下后招式落空，所以目前正常对局中基本不会出现；它为手动施放、范围状态招式（`area_enemy` 对范围内全部敌人施加）带上 `immune_types` 状态、以及其他施加来源预留，保证真出现时施放方看得到"没有效果"而不是毫无反馈。
+- 事件名不用 `status_immune`，以免与 `BattleUnit.status_immune`（同类免疫窗口）混淆。
+- 判断只依赖配置与单位当前属性，服务端与本地模拟一致。客户端表现：目标头顶"没有效果"飘字（`battle.fx.no_effect`）、HUD 反馈行（`battle.feed.status_no_effect` / `battle.feed.rival_status_no_effect`）、音效 `events.status_no_effect → no_effect`。
+- 网络兼容：新增事件类型，消息结构不变，`protocol_version` 不升；旧客户端的画面、HUD、音效对未知事件类型一律忽略（见 [联网协议](net_protocol.md) 顶部说明）。
+
 ## v3 快照增量
 
 `units.*` 增加：`role, evolution_stage, max_evolution_stage, is_partner, partner_time_left, partner_skill_used, partner_cooldown, statuses, signature_ready_time`；顶层增加 `partner`（side → id）、`barrels`；`sides.*` 增加 `partner_unit_id`。`load_snapshot` 须完整还原这些字段并保持 `can_play_card` 与服务端一致。
