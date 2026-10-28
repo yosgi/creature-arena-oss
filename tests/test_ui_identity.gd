@@ -2,8 +2,8 @@ extends SceneTree
 
 # v7 战斗个性表现层测试（docs/v7_unite_contract.md 第 5、6 节）：godot --headless --path . -s res://tests/test_ui_identity.gd
 # - 定位徽章：五定位外形 / 颜色两两不同、真正画出（SubViewport）、旧职业 id 与未知 id 仍能画；HUD 状态卡 / 换人牌与队伍选择显示徽章。
-# - 内容索引与图鉴：每个形态的定位 = 进化线定位且属于五定位，姿态属于 roles.json；定位筛选固定五项、按顺序；进化变化给出姿态变化。
-# - 图鉴详情：定位 + 来源 + 姿态；设计卡只显示词表里存在的条目（临时注入 Loc 词条），缺失时整卡隐藏，从不显示原始 key。
+# - 内容索引与图鉴：每个形态的定位 = 进化线定位且属于五定位，姿态属于 roles.json；定位筛选固定五项、按顺序；进化变化数据含姿态变化（图鉴不展示）。
+# - 图鉴详情：只显示定位徽章 + 定位名；即使词表有设计文案（临时注入 Loc 词条）也不显示设计卡、定位职责、姿态与定位来源，从不显示原始 key。
 # - 派生招式 id "<move>@<form>"：Loc.move_name / BattleText / VfxLibrary / DexModel 都按基础招式。
 # - identity_proc：每种效果类型的回退特效（全 / 低特效）都能生成且不报错；进化线 vfx_profiles 与全局 profile 的解析顺序。
 # - 区域：按快照 zones 绘制（危险区标记、绘制顺序、低特效省略装饰、消失后淡出），只有事件时本地倒计时；计数标记最多 5 个。
@@ -302,18 +302,9 @@ func _test_pokedex_detail() -> void:
 	for fam in ["bulbasaur", "pikachu", "weedle"]:
 		p.unlocked[fam] = true
 	p.seen["vulpix"] = true
-	# 内容批次已为妙蛙草写了完整设计卡：先摘掉它的真实词条，只留下面注入的三条（测试结束放回）
-	var ivy_stash := {}
-	for loc_code in ["en", "zh_CN"]:
-		var tb0: Dictionary = Loc.table(loc_code)
-		for k in tb0.keys():
-			if String(k).begins_with("identity.ivysaur."):
-				ivy_stash[[loc_code, k]] = tb0[k]
-				tb0.erase(k)
+	# 词表里有设计文案也不显示：额外注入几条，确认详情页一律不渲染（测试结束移除）
 	_inject("identity.ivysaur.playstyle", "Plants seeds, then cashes them in.", "先种下标记，再兑现。")
 	_inject("identity.ivysaur.counter", "Leave the warning area.", "离开预警区。")
-	_inject("identity.ivysaur.evolve", "Seeds last longer.", "标记持续更久。")
-	_inject("identity.bulbasaur.evolve", "Should never show on stage 1.", "第一阶段不显示。")
 	_inject("identity.bulbasaur.playstyle", "Seed marks.", "种子标记。")
 	for locale in ["en", "zh_CN"]:
 		Loc.set_locale(locale)
@@ -325,59 +316,58 @@ func _test_pokedex_detail() -> void:
 		_check(((cells["vulpix"] as Dictionary)["badge"] as Control).visible, "[%s] seen cell shows role badge" % locale)
 		_check(not ((cells["geodude"] as Dictionary)["badge"] as Control).visible, "[%s] unseen cell hides role badge" % locale)
 		_check(str(((cells["kakuna"] as Dictionary)["badge"] as Control).get("role")) == "speedster", "[%s] Kakuna cell badge = family role" % locale)
-		dex.open_detail("ivysaur", false)
-		await _frames(3)
-		var d: Control = dex.detail
-		var card := d.find_child("DesignCard", true, false)
-		_check(card != null, "[%s] design card shown when identity keys exist" % locale)
-		_check(d.find_child("Design_playstyle", true, false) != null and d.find_child("Design_counter", true, false) != null, "[%s] present design entries shown" % locale)
-		_check(d.find_child("Design_evolve", true, false) != null, "[%s] stage-2 form shows evolve entry" % locale)
-		_check(d.find_child("Design_strength", true, false) == null and d.find_child("Design_weakness", true, false) == null, "[%s] missing design entries hidden" % locale)
-		var all := _texts(d)
-		_check(not all.contains("identity."), "[%s] no raw identity keys shown" % locale)
-		_check(all.contains(Loc.t("identity.ivysaur.playstyle")), "[%s] design text rendered" % locale)
-		_check(d.find_child("RoleTag", true, false) != null and all.contains(Loc.role_name("attacker")), "[%s] role tag with name" % locale)
-		_check(all.contains(Loc.t("role.attacker.desc")), "[%s] role duty line" % locale)
-		_check(all.contains(Loc.t("pokedex.detail.role_source", {"source": Loc.t("role_source.unite")})), "[%s] official source label" % locale)
-		_check(all.contains(Loc.t("pokedex.detail.stance", {"stance": Loc.t("stance." + content.form_stance("ivysaur"))})), "[%s] stance label" % locale)
-		_check(_no_overflow(d), "[%s] detail fits 720 wide" % locale)
-		# 第一阶段：不显示进化质变
-		dex.open_detail("bulbasaur", false)
-		await _frames(2)
-		_check(dex.detail.find_child("Design_playstyle", true, false) != null and dex.detail.find_child("Design_evolve", true, false) == null, "[%s] stage-1 hides evolve entry" % locale)
-		# 没有任何设计文案：整卡隐藏
-		# 先临时摘掉皮卡丘的设计文案（内容批次会逐步补齐各形态的词条），检查后放回
-		var stash := {}
-		for loc_code in ["en", "zh_CN"]:
-			var tb: Dictionary = Loc.table(loc_code)
-			for k in tb.keys():
-				if String(k).begins_with("identity.pikachu."):
-					stash[[loc_code, k]] = tb[k]
-					tb.erase(k)
-		dex.open_detail("pikachu", false)
-		await _frames(2)
-		_check(dex.detail.find_child("DesignCard", true, false) == null, "[%s] no design card without keys" % locale)
-		for sk in stash:
-			(Loc.table(String(sk[0])) as Dictionary)[sk[1]] = stash[sk]
-		# 官方起点·项目延伸 + 来源说明
-		dex.open_detail("raichu", false)
-		await _frames(2)
-		var rt := _texts(dex.detail)
-		_check(rt.contains(Loc.t("role_source.unite_extended")) and rt.contains(Loc.t("role_source.note.raichu")), "[%s] Raichu source + note" % locale)
-		# 姿态变化（独角虫 → 铁壳蛹）
-		dex.open_detail("weedle", false)
-		await _frames(2)
-		_check(dex.detail.find_child("Evolve_stance", true, false) != null, "[%s] evolution shows the stance change" % locale)
-		# 未遇见：不显示定位与设计卡
+		for fid in ["ivysaur", "bulbasaur", "raichu", "weedle", "vulpix"]:
+			dex.open_detail(fid, false)
+			await _frames(2)
+			var d: Control = dex.detail
+			var all := _texts(d)
+			_check(d.find_child("RoleTag", true, false) != null and all.contains(Loc.role_name(content.form_role(fid))), "[%s] %s: role tag with name" % [locale, fid])
+			_check(not all.contains("identity."), "[%s] %s: no raw identity keys shown" % [locale, fid])
+			_check(_no_identity_text(d, fid), "[%s] %s: no design card / role duty / stance / role source shown" % [locale, fid])
+			_check(_no_overflow(d), "[%s] %s: detail fits 720 wide" % [locale, fid])
+		# 未遇见：不显示定位
 		dex.open_detail("geodude", false)
 		await _frames(2)
-		_check(dex.detail.find_child("RoleTag", true, false) == null and dex.detail.find_child("DesignCard", true, false) == null, "[%s] unseen detail hides role and design" % locale)
+		_check(dex.detail.find_child("RoleTag", true, false) == null, "[%s] unseen detail hides role" % locale)
 		dex.queue_free()
 		await _frames(1)
 	Loc.set_locale("en")
 	_clear_injected()
-	for sk in ivy_stash:
-		(Loc.table(String(sk[0])) as Dictionary)[sk[1]] = ivy_stash[sk]
+
+
+# 详情里不能出现定位职责、姿态、定位来源（官方 / 项目）、来源说明与设计卡（招牌特性 / 打法 / 强项 / 弱点 / 反制 / 进化质变）
+func _no_identity_text(d: Control, fid: String) -> bool:
+	for n in ["DesignCard", "RoleDesc", "RoleSource", "RoleSourceNote", "Stance", "Evolve_stance", "Design_name", "Design_playstyle"]:
+		if d.find_child(n, true, false) != null:
+			printerr("unexpected node ", n, " in ", fid)
+			return false
+	var content = ContentIndex.load_default()
+	var all := _texts(d)
+	var banned: Array[String] = []
+	var role: String = content.form_role(fid)
+	if Loc.has_key("role.%s.desc" % role):
+		banned.append(Loc.t("role.%s.desc" % role))
+	# 英文 "Project" 是 "Projectile" 的子串，单独按带前缀的写法判断
+	for src in ["unite", "unite_extended"]:
+		banned.append(Loc.t("role_source." + src))
+	if Loc.has_key("role_source.note." + fid):
+		banned.append(Loc.t("role_source.note." + fid))
+	if content.form_source_note(fid) != "":
+		banned.append(content.form_source_note(fid))
+	# 姿态名（如"治疗"）可能与招式效果文字重合，只按"姿态：" / "Stance:" 标签判断（见下方通用词）
+	for field in ["playstyle", "strength", "weakness", "counter", "evolve"]:
+		if Loc.has_key("identity.%s.%s" % [fid, field]):
+			banned.append(Loc.t("identity.%s.%s" % [fid, field]))
+	var ikey := str(content.form_identity(fid).get("identity_key", ""))
+	var name_key := "identity.%s.%s.name" % [content.family_of(fid), ikey]
+	if ikey != "" and Loc.has_key(name_key):
+		banned.append(Loc.t(name_key))
+	banned.append_array(["招牌特性", "打法", "设计卡", "姿态", "官方", "项目", "Signature trait", "Playstyle", "Design card", "Stance", "Official", "Source: Project"])
+	for b in banned:
+		if b != "" and all.contains(b):
+			printerr("unexpected text in ", fid, ": ", b)
+			return false
+	return true
 
 
 func _no_overflow(node: Node) -> bool:
