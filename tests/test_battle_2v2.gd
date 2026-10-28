@@ -421,8 +421,10 @@ func _test_1v1_compat() -> void:
 	var b = BattleSim.new(cfg, 5, ds.duplicate(), m)
 	a.set_tactics_enabled("player", true)
 	b.set_tactics_enabled("player", true)
-	var la := _run_log(a, 200.0)
-	var lb := _run_log(b, 200.0)
+	# 跑过整场时限（match_time_limit 480 s），保证按规则结束（击倒或超时判定），不因测试截断而未分胜负
+	var limit: float = float((_base.get("sim", {}) as Dictionary).get("match_time_limit", 480.0)) + 20.0
+	var la := _run_log(a, limit)
+	var lb := _run_log(b, limit)
 	_check(la.size() > 300 and la == lb, "explicit 1v1 match == legacy construction (%d events)" % la.size())
 	_check(var_to_str(a.snapshot("player")) == var_to_str(b.snapshot("player")), "same final snapshot")
 	_check(a.is_over and a.winner in ["player", "opponent", "draw"], "1v1 winner is a side id (%s)" % a.winner)
