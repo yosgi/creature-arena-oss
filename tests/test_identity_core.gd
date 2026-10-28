@@ -243,7 +243,10 @@ func _t_merge() -> void:
 	_check(String(s1.get("form_id", "")) == "pikachu" and String(s1.get("stance", "")) == "mobile_poke" and String(s1.get("move_style", "")) == "ranged", "stage 1 form / stance / move_style")
 	_check(String(s1.get("identity_key", "")) == "electric_strafe_pressure" and String(s2.get("identity_key", "")) == "arc_storm_coverage", "identity keys per form")
 	var derived: Dictionary = cfg.move("canon_thunder_shock@pikachu")
-	_check(not derived.is_empty() and String(derived.get("base_id", "")) == "canon_thunder_shock" and is_equal_approx(float(derived["power"]), 8.0) and String(derived.get("tuning_notes", "")) != "", "derived move with base_id, tuned power and notes")
+	# 调优数值以 identity 数据为准（#62 cd6a69a 把电击威力 8 → 10）：断言合并结果等于数据里的 move_tuning，而不是写死数值
+	var pk_id: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/identity/pikachu.json"))
+	var tuned_power := float(pk_id["forms"]["pikachu"]["move_tuning"]["canon_thunder_shock"]["power"]) if pk_id is Dictionary else -1.0
+	_check(not derived.is_empty() and String(derived.get("base_id", "")) == "canon_thunder_shock" and is_equal_approx(float(derived["power"]), tuned_power) and String(derived.get("tuning_notes", "")) != "", "derived move with base_id, tuned power (%.1f) and notes" % tuned_power)
 	_check(cfg.base_move_id("canon_thunder_shock@pikachu") == "canon_thunder_shock" and cfg.base_move_id("tackle") == "tackle" and cfg.base_move_id("x@y") == "x", "base_move_id")
 	_check((pk["moves"] as Array) == ["canon_quick_attack", "canon_thunder_shock@pikachu"], "stage 1 moves overridden (%s)" % [pk["moves"]])
 	var u := BattleUnit.new()
