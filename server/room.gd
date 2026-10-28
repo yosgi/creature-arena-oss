@@ -955,7 +955,8 @@ func leave(seat_name: String, now: float, via: String) -> void:
 	var conn = seat.conn
 	var team := seat.team
 	match state:
-		"waiting_for_guest", "both_joined", "ready", "countdown":
+		"waiting_for_guest", "both_joined", "planning", "ready", "countdown":
+			# planning（合作准备阶段）同样是开战前：离开即让出席位，不必等掉线超时才释放
 			seat.reset_session()
 			_close_conn(conn, CLOSE_NORMAL, "left")
 			if seat.is_host:

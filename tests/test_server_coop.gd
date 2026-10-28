@@ -86,6 +86,7 @@ func _run() -> void:
 		await _test_coop_disconnect_forfeit()
 		await _test_coop_offline_at_finish()
 		await _test_set_difficulty_team()
+		await _test_guest_leaves_planning()
 		await _test_encounter_unavailable(x)
 		await _test_coexist()
 		await _test_drain_coop(x)
@@ -929,6 +930,29 @@ func _test_set_difficulty_team() -> void:
 	_intent(one["guest"], {"t": "leave"})
 	_intent(h, {"t": "leave"})
 	await _wait(func() -> bool: return h.closed, 2.0)
+
+
+# 准备阶段队友主动离开：席位立即让出（不等掉线超时），房间回到等待；同一邀请可再加入并重新进入准备
+func _test_guest_leaves_planning() -> void:
+	var r := await _setup_coop(HTTP_X, WS_X, false, "hard")
+	var s0 := _client(r, "s0")
+	var s1 := _client(r, "s1")
+	await _wait(func() -> bool: return _state_of(s0) == "planning", 2.0)
+	_check(_state_of(s0) == "planning", "both joined -> planning")
+	_intent(s0, {"t": "ready", "ready": true})
+	_intent(s1, {"t": "leave"})
+	var vacated := await _wait(func() -> bool: return s1.closed and _state_of(s0) == "waiting_for_guest" and not bool(s0.last_room().get("seats", {}).get("s1", {}).get("joined", true)), 2.0)
+	var room: Dictionary = s0.last_room()
+	_check(vacated and s1.closed and not bool(room.get("seats", {}).get("s0", {}).get("ready", true)) and (room.get("seats", {}).get("b1", {}).get("roster", [1]) as Array).is_empty(),
+		"guest leaving during planning frees the seat at once, host back to waiting (%s)" % [room.get("state", "")])
+	var again := await _join_coop(HTTP_X, str(r["invite"]), TEAM_GUEST)
+	_check(int(again["status"]) == 200 or int(again["status"]) == 201, "same invite can be used again after leaving in planning (%s)" % again["status"])
+	var tok := str(again.get("json", {}).get("session_token", ""))
+	var s1b: WsClient = await _ws_hello(WS_X, str(r["room_id"]), tok)
+	(r["seats"]["s1"] as Dictionary)["w"] = s1b
+	var replanned := await _wait(func() -> bool: return _state_of(s0) == "planning", 2.0)
+	_check(replanned, "rejoined guest -> planning again")
+	await _leave_all(r)
 
 
 # 抽不出合格对手（素材被改坏 / AI 阵容含未知 creature）：不开局、取消准备、通知 encounter_unavailable；恢复后可正常开战
