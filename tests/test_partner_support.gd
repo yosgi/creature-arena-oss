@@ -74,7 +74,14 @@ func _initialize() -> void:
 	_check(teammate.hp > before and teammate.has_status("partner_speed"), "2v2 heal and speed reach weakest teammate")
 	_check(not sim.units["a1_0"].has_status("partner_speed"), "2v2 support uses selected teammate")
 
-	_test_guard_lands_at_full_hp(cfg)
+	var d10: Dictionary = cfg.data.duplicate(true)
+	d10["sim"]["tick_rate"] = 10
+	var cfg10 = BattleConfig.from_dict(d10)
+	_test_guard_lands_at_full_hp(cfg, 30)
+	_test_guard_lands_at_full_hp(cfg10, 10)
+	_test_last_call_margin_scales_with_tick(cfg, cfg10)
+	_test_guard_waits_for_entering_main(cfg)
+	_test_last_chance_heal_and_dash(cfg)
 
 	var renderer = TerrainRenderer.new()
 	root.add_child(renderer)
@@ -96,51 +103,146 @@ func _initialize() -> void:
 
 # 主战满血、没有压力时，杰尼龟伙伴的护卫（shell_guard）也必须在伙伴退场前结算：
 # 以前满血只在最后 2 秒才放，伙伴先打一发水枪（行动间隔 ≈2.35 秒）就把护卫拖到退场前，前摇结算不了。
-func _test_guard_lands_at_full_hp(cfg) -> void:
+# 30 Hz 与 10 Hz 各跑一遍：结算余量按 tick_delta 推导，换 tick_rate 也要成立。
+func _test_guard_lands_at_full_hp(cfg, hz: int) -> void:
 	var guard_red: float = float(cfg.move("shell_guard").get("shield_reduction", 0.0)) * float(cfg.section("cards")["partner"]["support_mult"])
 	var duration: float = float(cfg.section("cards")["partner"]["duration"])
 	var landed := 0
 	var seeds := [3, 11, 19, 23, 29, 31]
 	for rng_seed in seeds:
-		var sim = BattleSim.new(cfg, rng_seed, {}, {"mode": "1v1", "seats": [
-			{"side": "player", "team": "A", "roster": ["pikachu", "squirtle", "bulbasaur"]},
-			{"side": "opponent", "team": "B", "roster": ["charmander", "squirtle", "bulbasaur"]}
-		]})
-		sim.set_tactics_enabled("opponent", false)
-		for i in 600:
-			var busy := false
-			for u in sim.all_on_field_units():
-				busy = busy or u.state == "entering"
-			if not busy:
-				break
-			sim.step()
-		# 双方不死，主战血量比例始终 ≈1（低于 GUARD_ALLY_HP 的触发条件永远不成立）：护卫只能靠时机判断出手
-		for uid in sim.units:
-			sim.units[uid].max_hp = 100000
-			sim.units[uid].hp = 100000
-		sim.drain_events()
+		var sim = _partner_sim(cfg, rng_seed, ["pikachu", "squirtle", "bulbasaur"])
 		sim.summon_partner("player", "player_1", duration)
-		var used_tick := -1
-		var shield_tick := -1
-		var return_tick := -1
-		for i in int(round((duration + 1.0) * float(sim.tick_rate))):
-			sim.step()
-			for ev in sim.drain_events():
-				match str(ev.get("type", "")):
-					"partner_skill_used":
-						if str(ev.get("unit_id", "")) == "player_1" and str(ev.get("move_id", "")) == "shell_guard":
-							used_tick = int(ev.get("tick", -1))
-					"shield_applied":
-						if str(ev.get("unit_id", "")) == "player_0" and is_equal_approx(float(ev.get("reduction", 0.0)), guard_red) and shield_tick < 0:
-							shield_tick = int(ev.get("tick", -1))
-					"partner_returned":
-						if str(ev.get("unit_id", "")) == "player_1" and return_tick < 0:
-							return_tick = int(ev.get("tick", -1))
+		var evs := _step_collect(sim, duration + 1.0)
+		var used_tick := _first_tick(evs, "partner_skill_used", {"unit_id": "player_1", "move_id": "shell_guard"})
+		var shield_tick := _first_tick(evs, "shield_applied", {"unit_id": "player_0", "reduction": guard_red})
+		var return_tick := _first_tick(evs, "partner_returned", {"unit_id": "player_1"})
 		var ok: bool = used_tick >= 0 and shield_tick >= used_tick and return_tick > shield_tick
-		_check(ok, "seed %d: full-HP guard resolves before the partner leaves (used %d, shield %d, returned %d)" % [rng_seed, used_tick, shield_tick, return_tick])
+		_check(ok, "%d Hz seed %d: full-HP guard resolves before the partner leaves (used %d, shield %d, returned %d)" % [hz, rng_seed, used_tick, shield_tick, return_tick])
 		if ok:
 			landed += 1
-	_check(landed == seeds.size(), "guard lands in every full-HP case (%d/%d)" % [landed, seeds.size()])
+	_check(landed == seeds.size(), "%d Hz: guard lands in every full-HP case (%d/%d)" % [hz, landed, seeds.size()])
+
+
+# 最后机会的余量随 tick 变化：剩余 = 行动间隔 + 前摇 + 0.15 秒时，10 Hz（余量 2 拍 = 0.2 秒）已是最后机会，30 Hz 还不是。
+func _test_last_call_margin_scales_with_tick(cfg30, cfg10) -> void:
+	for pair in [[cfg30, false], [cfg10, true]]:
+		var sim = _partner_sim(pair[0], 3, ["pikachu", "squirtle", "bulbasaur"])
+		sim.summon_partner("player", "player_1", 5.0)
+		var p = sim.units["player_1"]
+		var mv: Dictionary = sim.config.move("shell_guard")
+		var interval: float = float(sim.config.section("combat").get("action_start_interval", 0.0))
+		for move_id in p.move_ids:
+			interval = maxf(interval, float(sim.config.move(move_id).get("action_start_interval", 0.0)))
+		p.partner_time_left = interval * sim.action_interval_multiplier(p) + float(mv.get("windup", 0.0)) + 0.15
+		_check(bool(sim._unit_ai._partner_last_call(sim, p, mv)) == bool(pair[1]), "%d Hz: last call at windup + 0.15 s spare is %s" % [sim.tick_rate, str(pair[1])])
+
+
+# 护卫到了最后机会、主战却刚换上（entering）：伙伴不能先打普攻（行动间隔会拖过退场），等主战入场后放护卫。
+func _test_guard_waits_for_entering_main(cfg) -> void:
+	var sim = _partner_sim(cfg, 3, ["pikachu", "squirtle", "bulbasaur"])
+	sim.summon_partner("player", "player_1", 5.0)
+	_step_collect(sim, 0.0, func() -> bool: return sim.units["player_1"].state != "entering")
+	var p = sim.units["player_1"]
+	var enemy = sim.get_active_unit("opponent")
+	enemy.position = p.position + Vector2(0, -120)   # 水枪射程内
+	sim.swap_in("player", "player_2", false)
+	var mv: Dictionary = sim.config.move("shell_guard")
+	p.partner_time_left = 2.6   # > 2 秒，但再打一发水枪（≈2.35 秒）护卫就来不及
+	p.action_cooldown = 0.0
+	_check(bool(sim._unit_ai._partner_last_call(sim, p, mv)), "setup: guard is at its last chance")
+	var evs := _step_collect(sim, 3.5)
+	var enter_end := _first_tick(evs, "ai_state_changed", {"unit_id": "player_2", "state": "seeking"})
+	var attack_tick := _first_tick(evs, "attack_started", {"unit_id": "player_1"})
+	var used_tick := _first_tick(evs, "partner_skill_used", {"unit_id": "player_1", "move_id": "shell_guard"})
+	var guard_red: float = float(mv.get("shield_reduction", 0.0)) * float(cfg.section("cards")["partner"]["support_mult"])
+	var shield_tick := _first_tick(evs, "shield_applied", {"unit_id": "player_2", "reduction": guard_red})
+	var return_tick := _first_tick(evs, "partner_returned", {"unit_id": "player_1"})
+	_check(used_tick >= 0 and (attack_tick < 0 or attack_tick > used_tick), "partner holds its attack until the guard is used (attack %d, guard %d, main state change %d)" % [attack_tick, used_tick, enter_end])
+	_check(shield_tick >= 0 and return_tick > shield_tick, "guard shields the swapped-in main before the partner leaves (shield %d, returned %d)" % [shield_tick, return_tick])
+
+
+# heal / dash 伙伴：技能在剩约 2.05 秒时就绪，以前不算 last call → 先打普攻 → 技能拖到退场后；现在按最后机会先放技能。
+func _test_last_chance_heal_and_dash(cfg) -> void:
+	# 妙蛙种子 heal_pulse：主战 90% HP（高于 ALLY_HEAL_HP，只有 last call 才会治疗）
+	var sim = _partner_sim(cfg, 5, ["pikachu", "bulbasaur", "squirtle"])
+	sim.summon_partner("player", "player_1", 5.0)
+	_step_collect(sim, 0.0, func() -> bool: return sim.units["player_1"].state != "entering")
+	var p = sim.units["player_1"]
+	var main = sim.get_active_unit("player")
+	main.hp = int(main.max_hp * 0.9)
+	sim.get_active_unit("opponent").position = p.position + Vector2(0, -140)
+	p.partner_time_left = 2.05
+	p.action_cooldown = 0.0
+	var heal_id: String = p.partner_skill_id
+	var evs := _step_collect(sim, 3.0)
+	var heal_tick := _first_tick(evs, "heal", {"unit_id": main.id, "source_id": "player_1", "move_id": heal_id})
+	var return_tick := _first_tick(evs, "partner_returned", {"unit_id": "player_1"})
+	_check(String(cfg.move(heal_id).get("kind", "")) == "heal", "setup: bulbasaur partner skill is a heal (%s)" % heal_id)
+	_check(heal_tick >= 0 and return_tick > heal_tick, "heal partner heals before leaving when ready at 2.05 s (heal %d, returned %d)" % [heal_tick, return_tick])
+	# 小火龙 flame_dash：敌人贴身（edge < DASH_MIN_EDGE，只有 last call 才突进）
+	sim = _partner_sim(cfg, 5, ["pikachu", "charmander", "squirtle"])
+	sim.summon_partner("player", "player_1", 5.0)
+	_step_collect(sim, 0.0, func() -> bool: return sim.units["player_1"].state != "entering")
+	p = sim.units["player_1"]
+	var enemy = sim.get_active_unit("opponent")
+	enemy.position = p.position + Vector2(0, -(p.radius + enemy.radius + 10.0))
+	p.partner_time_left = 2.05
+	p.action_cooldown = 0.0
+	var dash_id: String = p.partner_skill_id
+	evs = _step_collect(sim, 3.0)
+	var used_tick := _first_tick(evs, "partner_skill_used", {"unit_id": "player_1", "move_id": dash_id})
+	return_tick = _first_tick(evs, "partner_returned", {"unit_id": "player_1"})
+	var hit_tick := _first_tick(evs, "damage", {"source_id": "player_1", "move_id": dash_id})
+	_check(String(cfg.move(dash_id).get("kind", "")) == "dash", "setup: charmander partner skill is a dash (%s)" % dash_id)
+	_check(used_tick >= 0 and hit_tick >= used_tick and return_tick > hit_tick, "dash partner dashes before leaving when ready at 2.05 s (used %d, hit %d, returned %d)" % [used_tick, hit_tick, return_tick])
+
+
+# 1v1：player 用给定阵容，opponent 固定阵容；关战术 AI、等双方入场、双方不死，主战血量比例保持 ≈1。
+func _partner_sim(cfg, rng_seed: int, roster: Array):
+	var sim = BattleSim.new(cfg, rng_seed, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "team": "A", "roster": roster},
+		{"side": "opponent", "team": "B", "roster": ["charmander", "squirtle", "bulbasaur"]}
+	]})
+	sim.set_tactics_enabled("opponent", false)
+	for i in 600:
+		var busy := false
+		for u in sim.all_on_field_units():
+			busy = busy or u.state == "entering"
+		if not busy:
+			break
+		sim.step()
+	for uid in sim.units:
+		sim.units[uid].max_hp = 100000
+		sim.units[uid].hp = 100000
+	sim.drain_events()
+	return sim
+
+
+# 推进 seconds 秒（或直到 until 返回 true，最多 10 秒），返回期间的事件。
+func _step_collect(sim, seconds: float, until: Callable = Callable()) -> Array:
+	var evs: Array = []
+	var n := int(round((seconds if not until.is_valid() else 10.0) * float(sim.tick_rate)))
+	for i in n:
+		if until.is_valid() and bool(until.call()):
+			break
+		sim.step()
+		evs.append_array(sim.drain_events())
+	return evs
+
+
+func _first_tick(evs: Array, event_type: String, filter: Dictionary) -> int:
+	for ev in evs:
+		if str(ev.get("type", "")) != event_type:
+			continue
+		var ok := true
+		for k in filter:
+			var v: Variant = filter[k]
+			if (v is float and not is_equal_approx(float(ev.get(k, -1.0)), v)) or (not v is float and ev.get(k) != v):
+				ok = false
+				break
+		if ok:
+			return int(ev.get("tick", -1))
+	return -1
 
 
 func _sim(cfg, reserve: String):

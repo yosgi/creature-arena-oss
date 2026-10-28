@@ -67,8 +67,9 @@ const SELF_HEAL_HP := 0.6
 const ALLY_HEAL_HP := 0.7
 const GUARD_ALLY_HP := 0.75
 const PARTNER_LAST_CALL := 2.0
-# 护卫前摇结束到伙伴退场之间至少留的余量（秒）：留一拍，保证护盾在退场前结算
-const GUARD_RESOLVE_MARGIN := 0.1
+# 伙伴技能前摇结束到退场之间的余量 = 2 个 tick + 此值（秒）：在场时间与前摇都按 tick 扣减，
+# 取整后最坏差两拍；按 tick_delta 推导，换 tick_rate（如 10 Hz）时仍保证退场前结算
+const PARTNER_RESOLVE_EPSILON := 0.01
 const ENGAGED_RANGE := 300.0
 const DASH_MIN_EDGE := 30.0
 const DASH_HIT_EDGE := 6.0
@@ -264,7 +265,7 @@ func _think(sim, u, dt: float) -> void:
 	if not no_act and u.action_cooldown <= TIME_EPSILON and u.is_partner and not u.partner_skill_used and _try_partner_skill(sim, u):
 		return
 	# 3) 辅助小技能：治疗 / 状态 / 场地
-	if not no_act and u.action_cooldown <= TIME_EPSILON and _try_utility(sim, u):
+	if not no_act and u.action_cooldown <= TIME_EPSILON and not _partner_holding_for_guard(sim, u) and _try_utility(sim, u):
 		return
 	# 4) 目标：决策时刻重选，当前目标失效时立即重选
 	var t := _current_target(sim, u, dt)
@@ -281,7 +282,8 @@ func _think(sim, u, dt: float) -> void:
 	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
 	# 6) 出手
-	if not no_act and not bool(intent.get("hold_fire", false)) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) and _try_attack(sim, u, t):
+	if not no_act and not bool(intent.get("hold_fire", false)) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) \
+			and not _partner_holding_for_guard(sim, u) and _try_attack(sim, u, t):
 		return
 	if immobile:
 		_stop(u)
@@ -726,7 +728,7 @@ func _try_partner_skill(sim, u) -> bool:
 	var mv: Dictionary = sim.config.move(move_id)
 	if mv.is_empty():
 		return false
-	var last_call: bool = u.partner_time_left < PARTNER_LAST_CALL
+	var last_call: bool = _partner_last_call(sim, u, mv)
 	var rng_px: float = float(mv.get("range", 0.0))
 	match String(mv.get("kind", "")):
 		"volley":
@@ -744,7 +746,7 @@ func _try_partner_skill(sim, u) -> bool:
 		"guard":
 			var a = sim.get_active_unit(u.side)
 			if a != null and a.is_alive() and a.is_on_field() and a.state != "entering":
-				if last_call or _guard_last_chance(sim, u, mv) or a.hp_ratio() < GUARD_ALLY_HP or _ally_under_pressure(sim, a):
+				if last_call or a.hp_ratio() < GUARD_ALLY_HP or _ally_under_pressure(sim, a):
 					_start_skill(sim, u, move_id, a.id, a.position, true)
 					return true
 		"heal":
@@ -778,16 +780,33 @@ func _try_partner_skill(sim, u) -> bool:
 	return false
 
 
-# 护卫只有一次，且只在伙伴在场时能结算：主战满血、没有压力时原本要等最后 PARTNER_LAST_CALL 秒，
-# 可伙伴先出手普攻的话行动间隔（如水枪 ≈2.35 秒）会把护卫推到退场前，前摇来不及结算，护卫白白浪费。
-# 这里判断"再出一次普通行动，护卫就赶不上了"：此刻就是护卫的最后机会，先放护卫（不改技能数值）。
-func _guard_last_chance(sim, u, guard_mv: Dictionary) -> bool:
+# 伙伴技能的"最后机会"：剩余在场时间 < PARTNER_LAST_CALL，或再出一次普通行动后剩下的时间不够技能结算
+#（前摇 + 突进飞行 + 余量）。技能只有一次、只在伙伴在场时结算：以前只看固定的 2 秒，
+# 伙伴在剩约 2.05 秒时先打一发普攻（如水枪行动间隔 ≈2.35 秒）就会把技能拖到退场后，白白浪费。
+func _partner_last_call(sim, u, mv: Dictionary) -> bool:
+	if u.partner_time_left < PARTNER_LAST_CALL:
+		return true
 	var interval := 0.0
 	for move_id in u.move_ids:
-		var mv: Dictionary = sim.config.move(move_id)
-		interval = maxf(interval, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0))))
+		var m: Dictionary = sim.config.move(move_id)
+		interval = maxf(interval, float(m.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0))))
 	interval *= sim.action_interval_multiplier(u)
-	return u.partner_time_left - interval < float(guard_mv.get("windup", 0.0)) + GUARD_RESOLVE_MARGIN
+	var need: float = float(mv.get("windup", 0.0)) + 2.0 * sim.tick_delta + PARTNER_RESOLVE_EPSILON
+	if String(mv.get("kind", "")) == "dash":
+		need += float(mv.get("range", 0.0)) / maxf(1.0, float(mv.get("dash_speed", 400.0)))
+	return u.partner_time_left - interval < need
+
+
+# 护卫已到最后机会、只因主战正在入场（刚换上）而放不出：这一刻不开始普通行动 / 小技能，
+# 否则行动间隔会拖过退场；主战入场结束后立刻放护卫。
+func _partner_holding_for_guard(sim, u) -> bool:
+	if not u.is_partner or u.partner_skill_used:
+		return false
+	var mv: Dictionary = sim.config.move(u.partner_skill_id)
+	if String(mv.get("kind", "")) != "guard" or not _partner_last_call(sim, u, mv):
+		return false
+	var a = sim.get_active_unit(u.side)
+	return a != null and a.is_alive() and a.state == "entering"
 
 
 func _nearest_enemy_within(sim, u, reach: float):
