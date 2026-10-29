@@ -4,7 +4,7 @@ extends Control
 # - 会话的 update(delta) 由 app_main 每帧调用；本屏每帧 drain_events 并分发给画面与 HUD。
 # - 视角：把会话的 viewer_side 原样交给 view.set_viewer_side / hud.setup(sim, viewer_side)。1v1 为 player / opponent；
 #   2v2 为本席位 side（a1 / a2 / b1 / b2，来自服务端），画面与 HUD 按 sim.team_of(viewer_side) 翻转（B 队观察者旋转 180°）。
-# - 远程会话开启 view.set_remote_mode(true)（单位插值、投射物外推）。
+# - 远程会话开启 view.set_remote_mode(true)（单位插值、投射物外推）；合作本地对局期间关闭（本机逐 tick 推进，同单人）。
 # - HUD 信号：card_play_requested → session.play_card；restart_requested → session.rematch；
 #   exit_requested → session.leave；会话 rematch_rejected（重赛被拒）→ 重新 set_result_actions，"再来一局"恢复可按；ui_sound(ui_id) → sfx.play_ui；settings_requested → 本屏 settings_requested
 #   （app_main 弹出设置覆盖层，不暂停战斗时钟）。会话横幅 → hud.set_status_banner；语言切换时重新取横幅文案。
@@ -48,6 +48,13 @@ var tutorial_steps := 7
 var tutorial_step_sink: Callable
 # 顶部条（合作 / 单人随机挑战）与合作奖励面板
 var coop_strip: Label = null
+# 决胜战支援面板（只给失败方）：支援球、护盾、自己的宝可梦助战
+var support_panel: PanelContainer = null
+var support_balls_label: Label = null
+var support_shield_button: Button = null
+var support_guest_buttons: Array[Button] = []
+var _support_guest_ids: Array[String] = []
+var _support_refresh_left := 0.0
 var reward_panel: PanelContainer = null
 var reward_label: Label = null
 var reward_retry_button: Button = null
@@ -98,6 +105,8 @@ func setup(p_session, p_sprites) -> void:
 		_build_coop_ui()
 		if session.has_signal("coop_reward_changed"):
 			session.connect("coop_reward_changed", _refresh_coop_ui)
+		if session.has_signal("support_rejected"):
+			session.connect("support_rejected", _on_support_rejected)
 	_bind_sim()
 
 
@@ -115,7 +124,8 @@ func _exit_tree() -> void:
 			{"signal": "rematch_rejected", "callback": _on_rematch_rejected},
 			{"signal": "team_ping_received", "callback": _on_team_ping_received},
 			{"signal": "reconnect_summary", "callback": _on_reconnect_summary},
-			{"signal": "coop_reward_changed", "callback": _refresh_coop_ui}]:
+			{"signal": "coop_reward_changed", "callback": _refresh_coop_ui},
+			{"signal": "support_rejected", "callback": _on_support_rejected}]:
 			var signal_name: String = entry["signal"]
 			var callback: Callable = entry["callback"]
 			if session.has_signal(signal_name) and session.is_connected(signal_name, callback):
@@ -149,8 +159,38 @@ func _on_reconnect_summary(info: Dictionary) -> void:
 		hud.show_reconnect_summary(info)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_dispatch_events()
+	_update_support_panel(delta)
+	_update_vs_intro()
+	_sync_view_mode()
+
+
+# 合作本地对局（docs/coop_local_lanes.md）在本机逐 tick 推进，画面直接跟随 sim（与单人相同）；
+# 被服务端改回快照模式后恢复远程插值 / 投射物外推。
+func _sync_view_mode() -> void:
+	if arena_view == null or session == null or not session.is_remote():
+		return
+	if not "remote_mode" in arena_view:
+		return
+	var want: bool = not _lane_local()
+	if arena_view.get("remote_mode") != want:
+		arena_view.set_remote_mode(want)
+
+
+func _lane_local() -> bool:
+	return session != null and session.has_method("is_lane_local") and bool(session.is_lane_local())
+
+
+# 合作开场 VS：剩余时间以会话为准（服务端在此期间不推进本场），HUD 只负责画与吞输入。
+func _update_vs_intro() -> void:
+	if hud == null or not hud.has_method("set_vs_intro") or not _is_coop() or not session.has_method("get_intro_left"):
+		return
+	var left: float = float(session.get_intro_left())
+	if left > 0.0:
+		hud.set_vs_intro(session.get_vs_info(), left)
+	elif float(hud.get_vs_intro_left()) > 0.0:
+		hud.set_vs_intro({}, 0.0)
 
 
 # 语言切换：只刷新文案（横幅由会话按 key 重新生成），不触碰 sim、手牌或房间凭证
@@ -172,7 +212,7 @@ func _bind_sim() -> void:
 	var side: String = str(session.viewer_side)
 	var remote: bool = session.is_remote()
 	arena_view.set_viewer_side(side)
-	arena_view.set_remote_mode(remote)
+	arena_view.set_remote_mode(remote and not _lane_local())
 	if sfx != null and "move_type_provider" in sfx:
 		sfx.move_type_provider = _move_type_of
 	arena_view.setup(sim, sprites)
@@ -201,6 +241,7 @@ func _dispatch_events() -> void:
 		hud.handle_event(ev)
 		if ev is Dictionary:
 			_log_large_basic_hit(ev as Dictionary)
+			_support_feedback(ev as Dictionary)
 		if sfx != null and ev is Dictionary and _sfx_fresh(ev as Dictionary, now):
 			sfx.play_event(_sfx_event(ev as Dictionary, side), side)
 		if ev is Dictionary and str((ev as Dictionary).get("type", "")) == "battle_ended":
@@ -351,6 +392,111 @@ func _build_coop_ui() -> void:
 	reward_retry_button.name = "CoopRewardRetry"
 	reward_retry_button.pressed.connect(_on_reward_retry_pressed)
 	v.add_child(reward_retry_button)
+	_build_support_panel()
+
+
+func _build_support_panel() -> void:
+	support_panel = UiStyle.make_panel()
+	support_panel.name = "CoopSupport"
+	support_panel.visible = false
+	add_child(support_panel)
+	var v := UiStyle.make_vbox(6)
+	support_panel.add_child(v)
+	support_balls_label = UiStyle.make_label("", 22, UiStyle.GOLD)
+	v.add_child(support_balls_label)
+	var row := UiStyle.make_hbox(8)
+	v.add_child(row)
+	support_shield_button = UiStyle.make_button("", UiStyle.GOLD, 22, 72.0)
+	support_shield_button.name = "SupportShield"
+	support_shield_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	support_shield_button.pressed.connect(func() -> void: session.send_support("shield"))
+	row.add_child(support_shield_button)
+	support_guest_buttons.clear()
+	for i in 3:
+		var b := UiStyle.make_button("", UiStyle.GREEN, 22, 72.0)
+		b.name = "SupportGuest%d" % i
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		b.pressed.connect(_on_support_guest_pressed.bind(i))
+		row.add_child(b)
+		support_guest_buttons.append(b)
+
+
+# 决胜战支援面板：盖在 HUD 底部手牌区（观战者没有手牌）；约每 0.1 秒按镜像刷新文案与可按状态
+func _update_support_panel(delta: float) -> void:
+	if support_panel == null or session == null or not session.has_method("is_supporting"):
+		return
+	var on: bool = bool(session.is_supporting()) and (hud == null or not hud.has_method("get_vs_intro_left") or float(hud.get_vs_intro_left()) <= 0.0)
+	if support_panel.visible != on:
+		support_panel.visible = on
+		_support_refresh_left = 0.0
+	if not on:
+		return
+	_support_refresh_left -= delta
+	if _support_refresh_left > 0.0:
+		return
+	_support_refresh_left = 0.1
+	var st: Dictionary = session.get_support_state()
+	support_balls_label.text = Loc.t("battle.support.title") + "  ·  " + Loc.t("battle.support.balls", {"n": int(st.get("pokeballs", 0)), "max": int(st.get("max", 5))})
+	support_shield_button.text = Loc.t("battle.support.shield")
+	support_shield_button.disabled = not bool(session.can_send_support("shield").get("ok", false))
+	var guests: Array = session.get_support_guests()
+	_support_guest_ids.clear()
+	for i in support_guest_buttons.size():
+		var b: Button = support_guest_buttons[i]
+		b.visible = i < guests.size()
+		if i >= guests.size():
+			continue
+		var g: Dictionary = guests[i]
+		_support_guest_ids.append(str(g["unit_id"]))
+		var pname := str(session.roster_text([str(g["creature_id"])]))
+		if not bool(g["alive"]):
+			b.text = Loc.t("battle.support.down", {"name": pname})
+		elif bool(g["on_field"]):
+			b.text = Loc.t("battle.support.on_field", {"name": pname})
+		elif float(g["cooldown"]) > 0.0:
+			b.text = Loc.t("battle.support.cooldown", {"name": pname, "s": ceili(float(g["cooldown"]))})
+		else:
+			b.text = Loc.t("battle.support.partner", {"name": pname})
+		b.disabled = not bool(session.can_send_support("partner", str(g["unit_id"])).get("ok", false))
+	var field: Rect2 = hud.get_field_rect() if hud != null else Rect2(Vector2.ZERO, size)
+	var s := maxf(0.5, size.x / 720.0) if size.x > 0.0 else 1.0
+	var pad := 16.0 * s
+	support_panel.size = Vector2(maxf(100.0, size.x - pad * 2.0), 0)
+	support_panel.custom_minimum_size = support_panel.size
+	support_panel.position = Vector2(pad, field.end.y + 8.0 * s)
+
+
+func _on_support_guest_pressed(i: int) -> void:
+	if i < _support_guest_ids.size():
+		session.send_support("partner", _support_guest_ids[i])
+
+
+func _on_support_rejected(reason: String) -> void:
+	if hud != null and hud.has_method("show_support_feedback"):
+		var key := "battle.support.reason." + reason
+		hud.show_support_feedback("battle.support.failed", {"reason": Loc.t(key) if Loc.has_key(key) else reason}, false)
+
+
+# 支援生效 / 失败的提示：幸存者看到"队友支援了…"，支援方看到自己的反馈
+func _support_feedback(ev: Dictionary) -> void:
+	var type := str(ev.get("type", ""))
+	if (type != "support_used" and type != "support_failed") or hud == null or not hud.has_method("show_support_feedback"):
+		return
+	var supporting: bool = session.has_method("is_supporting") and bool(session.is_supporting())
+	var pname := ""
+	var uid := str(ev.get("unit_id", ""))
+	if uid != "" and session.sim != null and session.sim.units.has(uid):
+		pname = str(session.roster_text([str(session.sim.units[uid].creature_id)]))
+	if type == "support_failed":
+		if supporting:
+			_on_support_rejected(str(ev.get("reason", "rejected")))
+		return
+	var kind := str(ev.get("kind", ""))
+	if supporting:
+		hud.show_support_feedback("battle.support.sent_" + kind, {"name": pname}, false)
+	else:
+		hud.show_support_feedback("battle.support.recv_" + kind, {"name": pname}, true)
 
 
 func _build_strip() -> void:

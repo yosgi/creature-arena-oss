@@ -814,7 +814,7 @@ func _hello(c: WsConn, msg: Dictionary, now: float) -> void:
 	c.rate_window_start = -1.0
 	c.rate_count = 0
 	log.info("ws_hello", room.room_id, {"seat": c.seat, "ip": c.ip})
-	room.attach(c.seat, c, now)
+	room.attach(c.seat, c, now, msg.get("caps", []) if msg.get("caps", []) is Array else [])
 
 
 func _fail(c: WsConn, code: String, message: String, extra: Dictionary = {}) -> void:

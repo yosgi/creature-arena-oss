@@ -151,6 +151,10 @@ var _last_emitted_rect := Rect2(-1.0, -1.0, -1.0, -1.0)
 var _arena_view = null
 
 var _clock := 0.0                       # HUD 自身动画时钟（真实时间，与 sim 时间无关）
+# 合作开场 VS 画面：{top, top_sub, bottom, bottom_sub, caption}；剩余秒数由应用层每帧给出（服务端开场等待期间战斗不推进）
+var _vs: Dictionary = {}
+var _vs_left := 0.0
+var _vs_total := 0.0
 var _frame_cache: Dictionary = {}       # U-9：_process / _draw 期间的手牌与卡牌目标缓存（"hand" / "targets:<card_id>"）
 var _frame_cache_on := false
 var _feedback: Dictionary = {}          # 可翻译引用 {"loc", "params"}；空 = 默认提示
@@ -337,6 +341,25 @@ func set_status_banner(text: String) -> void:
 	queue_redraw()
 
 
+# 开场 VS 画面：info 为空或 seconds <= 0 时隐藏。同一场内重复调用只更新剩余时间（总时长取首次）。
+# 显示期间吞掉全部指针输入（开场不能出牌）。
+func set_vs_intro(info: Dictionary, seconds: float) -> void:
+	if info.is_empty() or seconds <= 0.0:
+		if _vs_left > 0.0:
+			queue_redraw()
+		_vs_left = 0.0
+		return
+	if _vs_left <= 0.0 or _vs != info:
+		_vs_total = maxf(seconds, 0.01)
+	_vs = info
+	_vs_left = minf(seconds, _vs_total)
+	queue_redraw()
+
+
+func get_vs_intro_left() -> float:
+	return _vs_left
+
+
 func set_tutorial_steps(bits: int, enabled: bool = true) -> void:
 	_tutorial_steps = clampi(bits, 0, 7)
 	_tutorial_active = enabled
@@ -353,6 +376,12 @@ func show_team_ping_sent(kind: String) -> void:
 	if kind in ["focus", "shield"]:
 		_feed("battle.ping.sent." + kind, {}, TeamView.MATE, 1.8, 1)
 		queue_redraw()
+
+
+# 决胜战支援的提示（文案由调用方给 key / 参数；mate = 队友支援我，否则为支援方自己的反馈）
+func show_support_feedback(key: String, params: Dictionary, mate: bool) -> void:
+	_feed(key, params, TeamView.MATE if mate else GOLD, 2.5, 2, true)
+	queue_redraw()
 
 
 func show_reconnect_summary(info: Dictionary) -> void:
@@ -871,6 +900,10 @@ func _has_point(point: Vector2) -> bool:
 # ---------------------------------------------------------------- 输入
 
 func _gui_input(event: InputEvent) -> void:
+	if _vs_left > 0.0:
+		if is_inside_tree():
+			accept_event()
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.canceled:
@@ -1521,6 +1554,8 @@ func _end_frame_cache() -> void:
 
 func _process_frame(delta: float) -> void:
 	_clock += delta
+	if _vs_left > 0.0:
+		queue_redraw()
 	if _clock >= _next_idle_hint_at and not _overlay_visible and _feedback_until < _clock:
 		_idle_hint_key = ""
 		var state := _side_state(viewer_side)
@@ -2336,6 +2371,9 @@ func _draw_frame() -> void:
 		_draw_tip(w)
 	if _overlay_visible:
 		_draw_overlay(w, h)
+	if _vs_left > 0.0:
+		_draw_vs_intro(w, h)
+		return
 	_draw_gear()
 
 
@@ -3026,6 +3064,55 @@ func _avatar_tex(creature_id: String, stage: int) -> Texture2D:
 	if tex != null or _arena_view != null:
 		_avatar_cache[key] = tex
 	return tex
+
+
+# 开场 VS：压暗战场；对手条从右侧滑入（上方，对应战场上方的对手），本方条从左侧滑入（下方），中间 "VS" 弹出；
+# 最后 0.3 秒整体淡出。每条：名字、副标题、该方全部宝可梦头像（按当前进化阶段）。
+func _draw_vs_intro(w: float, h: float) -> void:
+	var shown := _vs_total - _vs_left
+	var fade := clampf(_vs_left / 0.3, 0.0, 1.0)
+	var slide := 1.0 - pow(1.0 - clampf(shown / 0.35, 0.0, 1.0), 3.0)
+	draw_rect(Rect2(0, 0, w, h), Color(0.02, 0.03, 0.05, 0.62 * fade))
+	var s := _scale
+	var band_h := minf(h * 0.2, 150.0 * s)
+	var cy := h * 0.5
+	var gap := maxf(46.0 * s, band_h * 0.42)
+	var top := Rect2(lerpf(w, 0.0, slide), cy - gap - band_h, w, band_h)
+	var bottom := Rect2(lerpf(-w, 0.0, slide), cy + gap, w, band_h)
+	_draw_vs_band(top, str(_vs.get("top", "")), str(_vs.get("top_sub", "")), _rival_side(), TeamView.ENEMY, fade)
+	_draw_vs_band(bottom, str(_vs.get("bottom", "")), str(_vs.get("bottom_sub", "")), viewer_side, TeamView.SELF, fade)
+	var pop := clampf((shown - 0.25) / 0.2, 0.0, 1.0)
+	if pop > 0.0:
+		var vs_px := 64.0 * s * (1.0 + 0.35 * (1.0 - pop))
+		_text_outlined("VS", Vector2(w * 0.5, cy + vs_px * 0.35), vs_px, Color(GOLD, pop * fade), w)
+	var caption := str(_vs.get("caption", ""))
+	if caption != "":
+		_text(caption, Vector2(w * 0.5, top.position.y - 14.0 * s), 18.0 * s, Color(MUTED, fade), 1, w - 32.0 * s)
+
+
+func _draw_vs_band(r: Rect2, title: String, sub: String, side: String, accent: Color, alpha: float) -> void:
+	var s := _scale
+	draw_rect(r, Color(0.06, 0.08, 0.11, 0.88 * alpha))
+	draw_rect(Rect2(r.position, Vector2(r.size.x, 3.0 * s)), Color(accent, alpha))
+	draw_rect(Rect2(r.position + Vector2(0, r.size.y - 3.0 * s), Vector2(r.size.x, 3.0 * s)), Color(accent, alpha))
+	var pad := 16.0 * s
+	var ids: Array = _team_ids(side)
+	var units := _units()
+	var av_r := minf(r.size.y * 0.3, 30.0 * s)
+	var name_w := r.size.x - pad * 2.0 - av_r * 2.3 * float(maxi(1, ids.size()))
+	var title_px := minf(30.0 * s, r.size.y * 0.3)
+	var sub_px := title_px * 0.55
+	var base := r.position.y + r.size.y * 0.5 + (title_px * 0.35 if sub == "" else -sub_px * 0.2)
+	_text(title, Vector2(r.position.x + pad, base), title_px, Color(accent.lerp(WHITE, 0.35), alpha), 0, name_w)
+	if sub != "":
+		_text(sub, Vector2(r.position.x + pad, base + sub_px * 1.5), sub_px, Color(MUTED, alpha), 0, name_w)
+	var x := r.end.x - pad - av_r
+	for i in range(ids.size() - 1, -1, -1):
+		var u = units.get(str(ids[i]))
+		if u == null:
+			continue
+		_draw_avatar(Vector2(x, r.position.y + r.size.y * 0.5), av_r, str(_ug(u, "creature_id", "")), int(_ug(u, "evolution_stage", 1)), Color(accent, alpha), false, alpha)
+		x -= av_r * 2.3
 
 
 # 绝招卡（就绪）：金色发光边框；所属宝可梦名；就绪环（满级时为自动倒计时环）；招式名；一句效果（范围 / 直线伤害）；
