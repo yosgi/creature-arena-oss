@@ -21,6 +21,8 @@ var catalog = CoopCatalog.new()
 var error: String = ""
 var limit: float = 0.0          # 单条线的步进上限（秒）：核心时限 + 余量，超过仍未结束视为卡死
 var player_profile: String = "default"
+var support_enabled := true     # 决胜战中失败方是否支援（与服务端一致：失败方阵容作为客串单位，支援排在 1 秒后生效）
+const SUPPORT_LEAD_TICKS := 30  # 与 server/room.gd 的 SUPPORT_LEAD_TICKS 一致
 
 
 # encounters_path：与服务端相同的对手素材（默认 data/pve_encounters.json）；time_limit：单条线步进上限
@@ -79,7 +81,7 @@ func play(encounter: Dictionary, teams: Array, rng_seed: int) -> Dictionary:
 		var survivor := "s0" if a == "win" else "s1"
 		var idx := SEATS.find(survivor)
 		var other := 1 - idx
-		var lane := _lane(encounter, bots[other], teams[idx], rng_seed, 2, survivor, 2, out["issues"])
+		var lane := _lane(encounter, bots[other], teams[idx], rng_seed, 2, survivor, 2, out["issues"], teams[other] if support_enabled else [])
 		(out["lanes"] as Array).append(lane)
 		out["rounds"] = 2
 		out["survivor"] = survivor
@@ -91,11 +93,15 @@ func play(encounter: Dictionary, teams: Array, rng_seed: int) -> Dictionary:
 
 
 # 一条线（一场 1v1）。lane_no：0 / 1 = 第一轮两条，2 = 补赛；种子由 (rng_seed, lane_no) 确定性派生。
-func _lane(encounter: Dictionary, bot: Dictionary, team: Array, rng_seed: int, lane_no: int, seat: String, round_no: int, issues: Array) -> Dictionary:
+# guests：决胜战时失败方的阵容（代理失败方按 _support_policy 支援）
+func _lane(encounter: Dictionary, bot: Dictionary, team: Array, rng_seed: int, lane_no: int, seat: String, round_no: int, issues: Array, guests: Array = []) -> Dictionary:
 	var bot_entry := {"side": "opponent", "team": "B", "roster": (bot["roster"] as Array).duplicate()}
 	for k in (bot.get("seat_bonus", {}) as Dictionary):
 		bot_entry[k] = bot["seat_bonus"][k]
-	var match_info := {"mode": "1v1", "seats": [{"side": "player", "team": "A", "roster": team.duplicate()}, bot_entry]}
+	var player_entry := {"side": "player", "team": "A", "roster": team.duplicate()}
+	if not guests.is_empty():
+		player_entry["guests"] = guests.duplicate()
+	var match_info := {"mode": "1v1", "seats": [player_entry, bot_entry]}
 	# 与 game_server.gd 的生产工厂相同的调用方式
 	var runner := BattleRunner.new(func(s: int, d: Dictionary, m: Dictionary): return BattleSimFactory.create(s, d, m))
 	var base := "coop-duel|%d|%d" % [rng_seed, lane_no]
@@ -112,8 +118,18 @@ func _lane(encounter: Dictionary, bot: Dictionary, team: Array, rng_seed: int, l
 	for ev in runner.drain():
 		if String((ev as Dictionary).get("type", "")) == "card_rejected":
 			rejected += 1
+	var plan := {}
+	var supports := 0
 	while not sim.is_over and sim.elapsed < limit:
 		sim.step()
+		if plan.has(sim.tick):
+			if sim.play_support("player", String(plan[sim.tick][0]), String(plan[sim.tick][1])):
+				supports += 1
+			plan.erase(sim.tick)
+		if not guests.is_empty() and sim.tick % 15 == 0 and plan.is_empty():
+			var want := _support_policy(sim)
+			if not want.is_empty():
+				plan[sim.tick + SUPPORT_LEAD_TICKS] = want
 		for ev in sim.drain_events():
 			if String((ev as Dictionary).get("type", "")) == "card_rejected":
 				rejected += 1
@@ -126,7 +142,18 @@ func _lane(encounter: Dictionary, bot: Dictionary, team: Array, rng_seed: int, l
 	for uid in sim.teams["player"]:
 		hp_a += sim.units[uid].hp_ratio()
 	return {"seat": seat, "bot": String(bot.get("side", "")), "round": round_no, "over": sim.is_over, "time": sim.elapsed,
-		"winner_team": wt, "reason": runner.end_reason(), "hp_left_a": hp_a, "rejected": rejected}
+		"winner_team": wt, "reason": runner.end_reason(), "hp_left_a": hp_a, "rejected": rejected, "supports": supports}
+
+
+# 代理失败方：能派自己的宝可梦助战就派；否则队友主战残血（< 50%）且没有护盾时上护盾
+static func _support_policy(sim) -> Array:
+	for g in sim.guests.get("player", []):
+		if bool(sim.can_support("player", "partner", String(g))["ok"]):
+			return ["partner", String(g)]
+	var act = sim.get_active_unit("player")
+	if act != null and act.hp_ratio() < 0.5 and not act.has_shield() and bool(sim.can_support("player", "shield")["ok"]):
+		return ["shield", ""]
+	return []
 
 
 # 非负 63 位种子（SHA-256 前 8 字节），与 Godot 版本 / 平台无关

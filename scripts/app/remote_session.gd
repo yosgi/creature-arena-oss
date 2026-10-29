@@ -67,6 +67,8 @@ signal team_ping_received(seat: String, kind: String)
 signal reconnect_summary(info: Dictionary)
 # 合作奖励领取状态变化（coop_claims.state）：battle_screen 刷新奖励面板
 signal coop_reward_changed()
+# 决胜战支援请求被服务端拒绝（reason 同 BattleSim.can_support 或 not_supporting / disconnected）
+signal support_rejected(reason: String)
 # 房主改难度（set_difficulty）被拒或未送达：room_screen 在大厅提示
 signal difficulty_change_rejected(reason: String)
 signal team_change_rejected(reason: String)
@@ -179,6 +181,8 @@ var _lane_hash_tick := -1        # 待上报的指纹（下一条进度带上）
 var _lane_hash := ""
 var _lane_over_sent := false
 var lane_fallback_reason := ""   # 最近一次被改回服务端模式的原因（诊断 / 测试）
+var _pending_supports: Dictionary = {}   # tick -> Array[{kind, unit_id}]：队友支援，本线到达该 tick 时生效
+var _support_seqs: Dictionary = {}       # 支援请求 seq（ack 被拒时提示）
 var _intro_left := 0.0           # 合作开场 VS 剩余秒（start.intro_left；服务端在此期间不推进本场；暂停 / 断线时不走）
 var _banner_key := ""         # 横幅词条 key（"" 表示无横幅）；文案按当前语言在 get_banner() 生成
 var _banner_params: Dictionary = {}
@@ -202,6 +206,8 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 	socket.snapshot_received.connect(_on_snapshot)
 	if socket.has_signal("lane_mode_changed"):
 		socket.lane_mode_changed.connect(_on_lane_mode_changed)
+	if socket.has_signal("lane_support_received"):
+		socket.lane_support_received.connect(_on_lane_support)
 	if "caps" in socket:
 		socket.caps = [LANE_CAP]
 	socket.events_received.connect(_on_events)
@@ -1024,6 +1030,7 @@ func _start_local_lane(wire: Variant) -> void:
 	_lane_progress_left = 0.0
 	_lane_over_sent = false
 	lane_fallback_reason = ""
+	_pending_supports.clear()
 	_new_match_pending = false
 	_last_snapshot_tick = 0
 	socket.awaiting_snapshot = false
@@ -1054,6 +1061,11 @@ func _update_local_lane(delta: float) -> void:
 			if int(sim.tick) % LANE_HASH_EVERY == 0 or bool(sim.is_over):
 				_lane_hash_tick = int(sim.tick)
 				_lane_hash = sim.state_hash()
+			# 与服务端同序：到达 tick 先算指纹，再生效队友支援，再生效本人出牌（出牌发生在帧内推进之后）
+			if _pending_supports.has(int(sim.tick)):
+				for item in _pending_supports[int(sim.tick)]:
+					sim.play_support("player", str(item["kind"]), str(item["unit_id"]))
+				_pending_supports.erase(int(sim.tick))
 		_collect_lane_events()
 	_lane_progress_left -= delta
 	if _lane_progress_left <= 0.0 or (bool(sim.is_over) and not _lane_over_sent):
@@ -1101,12 +1113,81 @@ func _collect_lane_events() -> void:
 		_events.append(e)
 
 
+# 队友支援排在 tick 生效。必须晚于本机当前 tick（同 tick 本人可能已出过牌，顺序会与服务端不同）；
+# 已经错过 → 拒绝本地运行，服务端改回权威模式并立即让支援生效。
+func _on_lane_support(at_tick: int, kind: String, unit_id: String, seq: int) -> void:
+	if not _lane_local or sim == null or (seq >= 0 and _match_seq >= 0 and seq != _match_seq):
+		return
+	if at_tick <= int(sim.tick):
+		socket.send_lane_progress({"tick": int(sim.tick), "decline": true, "match_seq": maxi(0, _match_seq)})
+		return
+	if not _pending_supports.has(at_tick):
+		_pending_supports[at_tick] = []
+	(_pending_supports[at_tick] as Array).append({"kind": kind, "unit_id": unit_id})
+
+
+# ---------------------------------------------------------------- 合作：决胜战支援（失败方）
+
+# 本席位此刻是决胜战的支援方（输掉第一轮、正在看队友打决胜战）
+func is_supporting() -> bool:
+	return is_coop() and phase == PHASE_BATTLE and _coop_spectating and int(room.get("coop_round", 0)) == 2 \
+		and get_room_state() == "playing" and sim != null and "support" in sim and (sim.support as Dictionary).has("player")
+
+
+# {pokeballs, progress, max} 或 {}
+func get_support_state() -> Dictionary:
+	if not is_supporting():
+		return {}
+	var st: Dictionary = sim.support["player"]
+	var pb: Dictionary = sim.config.section("resources").get("pokeballs", {}) if sim.config != null else {}
+	return {"pokeballs": int(st.get("pokeballs", 0)), "progress": float(st.get("progress", 0.0)), "max": int(pb.get("max", 5))}
+
+
+# 支援方自己的宝可梦：[{unit_id, creature_id, alive, cooldown, on_field}]
+func get_support_guests() -> Array:
+	var out: Array = []
+	if not is_supporting():
+		return out
+	for uid in (sim.guests.get("player", []) as Array):
+		var u = sim.units.get(str(uid))
+		if u == null:
+			continue
+		out.append({"unit_id": str(uid), "creature_id": str(u.creature_id), "alive": bool(u.is_alive()),
+			"cooldown": float(u.partner_cooldown), "on_field": bool(u.is_on_field())})
+	return out
+
+
+# 本地预检（用快照镜像，服务端会再按本线实际状态判定）；{ok, reason}
+func can_send_support(kind: String, unit_id: String = "") -> Dictionary:
+	if not is_supporting():
+		return {"ok": false, "reason": "not_supporting"}
+	if not socket.is_online():
+		return {"ok": false, "reason": "disconnected"}
+	if _intro_left > 0.0 or _peer_grace >= 0.0:
+		return {"ok": false, "reason": "not_playing"}
+	return sim.can_support("player", kind, unit_id)
+
+
+func send_support(kind: String, unit_id: String = "") -> bool:
+	var check := can_send_support(kind, unit_id)
+	if not bool(check.get("ok", false)):
+		support_rejected.emit(str(check.get("reason", "rejected")))
+		return false
+	var seq: int = socket.send_support(kind, unit_id)
+	if seq < 0:
+		support_rejected.emit("disconnected")
+		return false
+	_support_seqs[seq] = true
+	return true
+
+
 # 服务端改回权威模式（指纹不一致 / 落后过多 / 输入被拒）：停止本机推进，之后按快照与服务端事件显示。
 func _on_lane_mode_changed(mode_name: String, reason: String, seq: int) -> void:
 	if mode_name != "server" or not _lane_local or (seq >= 0 and _match_seq >= 0 and seq != _match_seq):
 		return
 	_lane_local = false
 	lane_fallback_reason = reason
+	_pending_supports.clear()
 	_discard_sim_events()
 	_events.clear()
 
@@ -1260,6 +1341,8 @@ func _team_total_hp() -> Vector2i:
 	var ours := 0
 	var theirs := 0
 	for unit in sim.units.values():
+		if "guests" in sim and sim.is_guest(str(unit.id)):
+			continue   # 决胜战的客串单位不是本队队员
 		var hp := maxi(0, int(unit.hp))
 		if str(unit.team) == mine:
 			ours += hp
@@ -1300,6 +1383,12 @@ func _on_events(_tick: int, events: Array) -> void:
 func _on_ack(seq: int, ok: bool, reason: String, intent: String) -> void:
 	if intent == "lane_input":
 		return   # 已在本机生效；服务端重放失败会另发 lane_mode
+	if intent == "support":
+		if _support_seqs.has(seq):
+			_support_seqs.erase(seq)
+			if not ok:
+				support_rejected.emit(reason if reason != "" else "rejected")
+		return
 	# 合作"继续"的 ack（含重连后服务端重放的缓存 ack，它不会再广播房间）：清掉待确认后必须刷新界面，
 	# 否则"继续"会一直禁用到下一条房间消息
 	if intent == "rematch":

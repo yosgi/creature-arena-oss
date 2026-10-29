@@ -378,6 +378,12 @@ func show_team_ping_sent(kind: String) -> void:
 		queue_redraw()
 
 
+# 决胜战支援的提示（文案由调用方给 key / 参数；mate = 队友支援我，否则为支援方自己的反馈）
+func show_support_feedback(key: String, params: Dictionary, mate: bool) -> void:
+	_feed(key, params, TeamView.MATE if mate else GOLD, 2.5, 2, true)
+	queue_redraw()
+
+
 func show_reconnect_summary(info: Dictionary) -> void:
 	var seconds := maxi(0, int(info.get("seconds", 0)))
 	var clock_text := "%02d:%02d" % [seconds / 60, seconds % 60]
@@ -865,6 +871,11 @@ func _update_layout() -> void:
 		if _arena_view != null:
 			_arena_view.set_field_rect(_field_rect)
 		layout_changed.emit(_field_rect)
+
+
+# 底部区域里反馈文字行以下的起点（决胜战支援面板放在这里：盖住支援方用不到的手牌行，不挡反馈、资源行与齿轮）
+func get_bottom_free_top() -> float:
+	return _bottom_top() + (FEED_Y + 16.0) * _scale
 
 
 func _bottom_top() -> float:

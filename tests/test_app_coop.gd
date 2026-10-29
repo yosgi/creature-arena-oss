@@ -401,6 +401,7 @@ func _run() -> void:
 	await _test_battle_ui_and_spectate()
 	_test_vs_intro()
 	_test_local_lane()
+	_test_support_relay()
 	_test_match_seq_new_match()
 	await _test_next_adventure_reteam()
 	await _test_coop_room_states_ui()
@@ -1296,6 +1297,38 @@ func _test_local_lane() -> void:
 	_push(bad, r2)
 	var declines: Array = _cur().sent_of_type("lane").filter(func(m): return bool(m.get("decline", false)))
 	_check(not r2.is_lane_local() and declines.size() == 1, "config mismatch declines the local lane")
+
+
+# 决胜战支援在幸存者的本地对局里按转发的 tick 生效；错过 tick 时拒绝本地运行
+func _test_support_relay() -> void:
+	var api := FakeApi.new()
+	api.result = _create_ok()
+	var remote := _make_remote(api, FakeBridge.new(), FakeProgress.new())
+	remote.start_create_coop("normal", TEAM)
+	_welcome(remote, "s0", _coop_room("both_joined"))
+	_push({"t": "room", "room": _coop_room("playing", {}, {"match_seq": 2, "coop_round": 2, "coop_survivor": "s0"}, true)}, remote)
+	var spec := CoopLane.make_spec(91, {"player": 3, "opponent": 4}, {"mode": "1v1", "seats": [
+		{"side": "player", "team": "A", "roster": ["charmander", "squirtle", "pikachu"], "guests": ["bulbasaur", "geodude", "abra"]},
+		{"side": "opponent", "team": "B", "roster": ["rattata", "spearow", "sandshrew"]}]}, "default", "")
+	var start := _start_msg(2)
+	start.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 2, "lane": CoopLane.to_wire(spec)}, true)
+	_push(start, remote)
+	_check(remote.is_lane_local() and (remote.sim.guests.get("player", []) as Array).size() == 3, "decider lane builds the loser's guests")
+	for i in 20:
+		remote.update(0.05)
+	remote.drain_events()
+	var at := int(remote.sim.tick) + 10
+	_push({"t": "lane_support", "tick": at, "kind": "shield", "unit_id": "", "match_seq": 2}, remote)
+	for i in 10:
+		remote.update(0.05)
+	var used: Array = remote.drain_events().filter(func(e): return str(e.get("type", "")) == "support_used")
+	_check(used.size() == 1 and int(used[0].get("tick", -1)) == at, "relayed support applies at its tick (%s)" % str(used))
+	var declines_before: int = _cur().sent_of_type("lane").filter(func(m): return bool(m.get("decline", false))).size()
+	_push({"t": "lane_support", "tick": int(remote.sim.tick), "kind": "shield", "unit_id": "", "match_seq": 2}, remote)
+	var declines: Array = _cur().sent_of_type("lane").filter(func(m): return bool(m.get("decline", false)))
+	_check(declines.size() == declines_before + 1, "a relay for a passed tick declines the local lane")
+	_push({"t": "lane_support", "tick": int(remote.sim.tick) + 50, "kind": "shield", "unit_id": "", "match_seq": 1}, remote)
+	_check(remote._pending_supports.is_empty(), "relay from another match is ignored")
 
 
 func _test_match_seq_new_match() -> void:

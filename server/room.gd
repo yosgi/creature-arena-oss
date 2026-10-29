@@ -53,6 +53,8 @@ const LANE_MAX_STEPS := 30            # 每个服务端帧每条本地对局最�
 const LANE_MAX_INPUTS := 32           # 已收到、尚未到达生效 tick 的出牌上限
 const LANE_MAX_AHEAD := 600           # 出牌 tick 最多领先本线已确认进度的 tick 数
 const LANE_MAX_HASHES := 8
+const SUPPORT_LEAD_TICKS := 30        # 决胜战支援排在本线已确认进度 / 服务端时钟之后多少 tick 生效（给转发留出单程延迟）
+const SUPPORT_MAX_QUEUED := 8
 
 
 # 本人对局的本地运行状态（只用于 coop_pve 的真人对局）
@@ -66,6 +68,8 @@ class LaneSync:
 	var input_count := 0
 	var hashes: Dictionary = {}   # tick -> 客户端指纹（本线尚未到达）
 	var queued_seqs: Dictionary = {}  # 已排队、尚未回 ack 的出牌 seq（重发的同一 seq 静默忽略）
+	var supports: Dictionary = {}     # tick -> Array[{kind, unit_id}]：决胜战支援（先于同 tick 的出牌生效）
+	var support_count := 0
 	var checked_through := -1     # 已到达并比对过指纹的最大 tick
 	var client_over_tick := -1
 
@@ -608,7 +612,7 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 				ts = null
 			_send(seat_name, {"t": "pong", "ts": ts})
 			return
-		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping":
+		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping", "support":
 			pass
 		"lane":
 			_on_lane_progress(seat, msg)
@@ -638,6 +642,8 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 			_on_select_opponent(seat, seq, msg, now)
 		"team_ping":
 			_on_team_ping(seat, seq, msg, now)
+		"support":
+			_on_support(seat, seq, msg, now)
 		"set_difficulty":
 			_on_set_difficulty(seat, seq, msg, now)
 		"set_team":
@@ -1238,14 +1244,17 @@ func _begin_battle(now: float) -> void:
 	_flush_events()
 
 
-func _prepare_coop_runner(seat_name: String, bot_index: int) -> void:
+# guests：决胜战时失败方的阵容，作为客串单位建在幸存者一侧，供失败方支援（docs/coop_duel_adventure.md）
+func _prepare_coop_runner(seat_name: String, bot_index: int, guests: Array = []) -> void:
 	var b: Dictionary = encounter["bots"][bot_index]
 	var human: Seat = seats[seat_name]
 	var bot_entry := {"side": "opponent", "team": "B", "roster": (b["roster"] as Array).duplicate()}
 	for k in (b.get("seat_bonus", {}) as Dictionary):
 		bot_entry[k] = b["seat_bonus"][k]
-	var match_info := {"mode": "1v1", "seats": [
-		{"side": "player", "team": "A", "roster": human.roster.duplicate()}, bot_entry]}
+	var player_entry := {"side": "player", "team": "A", "roster": human.roster.duplicate()}
+	if not guests.is_empty():
+		player_entry["guests"] = guests.duplicate()
+	var match_info := {"mode": "1v1", "seats": [player_entry, bot_entry]}
 	var spec := CoopLane.make_spec(Secure.random_seed(), {"player": Secure.random_seed(), "opponent": Secure.random_seed()}, match_info,
 		str(b.get("profile", "")), str(encounter.get("terrain", "")))
 	var lane = BattleRunner.new(_coop_sim_factory)
@@ -1324,6 +1333,7 @@ func _run_local_lane(seat_name: String) -> void:
 					if expected != lane.state_hash():
 						_lane_fallback(seat_name, "desync")
 						return
+				_apply_lane_supports(seat_name, t)
 			if not _apply_lane_inputs(seat_name, t):
 				return
 			if t >= target or lane.is_over():
@@ -1362,6 +1372,55 @@ func _apply_lane_inputs(seat_name: String, t: int) -> bool:
 	return true
 
 
+# 决胜战支援（只给失败方）：{kind: shield | partner, unit_id?}。ack ok 表示已排期；能否生效由本线到达该 tick 时决定
+#（确定性，服务端与幸存者客户端结果相同；不能生效时本线发 support_failed 事件）。本线在生效 tick 之前结束时，排期的支援随之作废、不再提示。
+func _on_support(seat: Seat, seq: int, msg: Dictionary, _now: float) -> void:
+	if not is_coop() or state != "playing" or coop_round != 2 or seat.name == coop_survivor:
+		_commit_ack(seat, seq, false, "not_supporting")
+		return
+	if intro_left > 0.0 or paused:
+		_commit_ack(seat, seq, false, "not_playing")
+		return
+	var lane: BattleRunner = coop_runners.get(coop_survivor)
+	if lane == null or not coop_active.has(coop_survivor) or lane.is_over() or not lane.sim.has_method("can_support"):
+		_commit_ack(seat, seq, false, "not_supporting")
+		return
+	var kind := str(msg.get("kind", ""))
+	var unit_id := str(msg.get("unit_id", ""))
+	var check: Dictionary = lane.sim.can_support("player", kind, unit_id)
+	if not bool(check["ok"]):
+		_commit_ack(seat, seq, false, str(check["reason"]))
+		return
+	var ls: LaneSync = lanes.get(coop_survivor)
+	if ls != null and ls.local:
+		if ls.support_count >= SUPPORT_MAX_QUEUED:
+			_commit_ack(seat, seq, false, "rate_limited")
+			return
+		var rate := maxi(1, lane.tick_rate())
+		var t := maxi(maxi(ls.confirmed, lane.tick()), int(ls.clock * float(rate))) + SUPPORT_LEAD_TICKS
+		if not ls.supports.has(t):
+			ls.supports[t] = []
+		(ls.supports[t] as Array).append({"kind": kind, "unit_id": unit_id})
+		ls.support_count += 1
+		_commit_ack(seat, seq, true, "")
+		_send(coop_survivor, {"t": "lane_support", "tick": t, "kind": kind, "unit_id": unit_id, "match_seq": match_seq})
+		return
+	lane.sim.play_support("player", kind, unit_id)
+	_commit_ack(seat, seq, true, "")
+	_flush_events()
+
+
+func _apply_lane_supports(seat_name: String, t: int) -> void:
+	var ls: LaneSync = lanes[seat_name]
+	if not ls.supports.has(t):
+		return
+	var lane: BattleRunner = coop_runners[seat_name]
+	for item in ls.supports[t]:
+		lane.sim.play_support("player", str(item["kind"]), str(item["unit_id"]))
+	ls.support_count -= (ls.supports[t] as Array).size()
+	ls.supports.erase(t)
+
+
 # 本线不再重放时，排队中的出牌各回一个 ack（不生效）
 func _drop_lane_inputs(seat_name: String) -> void:
 	var ls: LaneSync = lanes.get(seat_name)
@@ -1389,6 +1448,14 @@ func _lane_fallback(seat_name: String, reason: String, notify: bool = true) -> v
 	var ls: LaneSync = lanes.get(seat_name)
 	if ls == null or not ls.local:
 		return
+	# 已排队的支援改为立即在服务端生效（客户端此后按快照显示）。先于下面的 flush：这些事件已包含在随后的快照里，不再发给本席位
+	var support_ticks := ls.supports.keys()
+	support_ticks.sort()
+	for t in support_ticks:
+		for item in ls.supports[t]:
+			(coop_runners[seat_name] as BattleRunner).sim.play_support("player", str(item["kind"]), str(item["unit_id"]))
+	ls.supports.clear()
+	ls.support_count = 0
 	# 先把本线已重放出的事件发给其他观看者（本席位仍按本地跳过），否则这些事件会在快照之后再发给本席位一次
 	_flush_events()
 	ls.local = false
@@ -1515,7 +1582,8 @@ func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: Strin
 	coop_active = [coop_survivor]
 	_retire_lanes()
 	# The other trainer takes the defeated partner's lane as a fresh 1v1.
-	_prepare_coop_runner(coop_survivor, 1 if coop_survivor == "s0" else 0)
+	var loser := "s1" if coop_survivor == "s0" else "s0"
+	_prepare_coop_runner(coop_survivor, 1 if coop_survivor == "s0" else 0, (seats[loser] as Seat).roster)
 	match_seq += 1
 	intro_left = _coop_intro_seconds()
 	_snap_acc = 0.0
