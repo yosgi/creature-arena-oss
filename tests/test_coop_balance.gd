@@ -5,7 +5,7 @@ extends SceneTree
 # 由 tests/coop_duel_proxy.gd 按 room.gd 的规则跑完第一轮两条线与可能的补赛，统计冒险胜率。
 # 取代旧的同屏 2v2 合作统计（npc_stages.json 删除后 test_battle_balance 的合作段一直被跳过）。
 #   godot --headless --path . -s res://tests/test_coop_balance.gd
-#   可选参数：-- --seeds=N  --file=<json 路径>  --difficulty=<id>
+#   可选参数：-- --seeds=N  --seed-base=N（默认 7000）  --file=<json 路径>  --difficulty=<id>
 # CI 默认 4 个种子（tools/ci/run_tests.sh 的 test_args），FULL_BALANCE=1 跑完整 12 个（7000–7011，与随机冒险代理同一组种子）。
 # 断言只做健全性检查：素材通过服务端校验、每个合作模板都能组成合法遭遇（不跑对局）、每局抽得出对手、
 # 每条线在时限内结束、补赛只在一胜一败时出现、冒险胜负与结果 reason 与 room.gd 一致、AI 无 card_rejected、
@@ -25,12 +25,14 @@ const LIMIT_PAD := 5.0
 const COOP_TARGETS := {"easy": [0.80, 1.0], "normal": [0.50, 0.70], "hard": [0.20, 0.45]}
 # 以击倒结束的 1v1 比例下限（全部难度合计）。12 种子实测 0 条超时；低于 75% 说明对局普遍拖到时限（AI 卡住或伤害失效）。
 const MIN_KNOCKOUT_SHARE := 0.75
-# “冒险 0 胜且第一轮单线 0 胜”判失败的难度。12 种子实测第一轮单线胜：简单 15/24、普通 8/24、困难 2/24。
-# 按实测单线胜率，CI 4 个种子（8 条线）全败的概率：简单约 0.04%、普通约 4%（种子固定，只有战斗数值变化才会改变结果）；
-# 困难约 50%（种子 7000–7003 实测正是 0/8），所以困难不设此下限。
-const FLOOR_DIFFICULTIES: Array[String] = ["easy", "normal"]
+# “冒险 0 胜且第一轮单线 0 胜”判失败的难度。2026-10-29 合作难度调整后（docs/balance_coop_difficulty_2026_10_29.md），
+# 160 种子（7000–7159）实测第一轮单线胜率：简单约 87%、普通约 68%、困难约 45%（12 种子：21/24、15/24、8/24）。
+# 按此估算 CI 4 个种子（8 条线）全败的概率：简单、普通 < 0.01%，困难约 1%（种子固定，只有战斗数值变化才会改变结果；
+# 种子 7000–7003 实测困难 4/8）。调整前困难单线约 8–19%，全败概率约 50%，所以当时困难不设此下限。
+const FLOOR_DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const FLOOR_MIN_LANES := 8
 
+var _seed_base := SEED_BASE   # --seed-base=N 覆盖（分段并行统计用）
 var _passes := 0
 var _duels := 0       # 本次运行全部 1v1（含补赛）
 var _knockouts := 0   # 其中以击倒结束的
@@ -46,13 +48,15 @@ func _initialize() -> void:
 		var s := String(a)
 		if s.begins_with("--seeds="):
 			seeds = maxi(1, int(s.trim_prefix("--seeds=")))
+		elif s.begins_with("--seed-base="):
+			_seed_base = int(s.trim_prefix("--seed-base="))
 		elif s.begins_with("--file="):
 			path = s.trim_prefix("--file=")
 		elif s.begins_with("--difficulty="):
 			only_diff = s.trim_prefix("--difficulty=")
 	var proxy := CoopDuelProxy.new(path, float(base["sim"]["match_time_limit"]) + LIMIT_PAD)
 	if _check(proxy.is_ready(), "coop catalog loads %s: %s %s" % [path, proxy.error, str(proxy.catalog.issues.slice(0, 5))]):
-		print("COOP file %s, seeds %d (base %d), both players %s profile %s" % [path, seeds, SEED_BASE, str(PLAYER_TEAM), proxy.player_profile])
+		print("COOP file %s, seeds %d (base %d), both players %s profile %s" % [path, seeds, _seed_base, str(PLAYER_TEAM), proxy.player_profile])
 		var t0 := Time.get_ticks_msec()
 		_check_templates(proxy)
 		var first := {}
@@ -94,7 +98,7 @@ func _difficulty(proxy, diff: String, seeds: int) -> Dictionary:
 	var agg := {"wins": 0, "n": 0, "lane_wins": 0, "lanes1": 0, "clean": 0, "split": 0, "split_won": 0, "wiped": 0,
 		"time": 0.0, "timeouts": 0}
 	for i in seeds:
-		var seed := SEED_BASE + i
+		var seed := _seed_base + i
 		var enc: Dictionary = proxy.generated(diff, seed)
 		if not _check(not enc.is_empty(), "%s seed %d: encounter generated" % [diff, seed]):
 			continue

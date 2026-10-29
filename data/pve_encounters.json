@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": "2026-10-23-procedural-v1",
+  "content_version": "2026-10-29-coop-difficulty",
   "difficulties": {
     "easy": {
       "quality": 0,
@@ -479,8 +479,8 @@
       "coop_seat_bonus": {
         "start_stage": 1,
         "stat_mult": {
-          "hp": 1.1,
-          "attack": 1.05,
+          "hp": 1.0,
+          "attack": 1.0,
           "defense": 1.0
         }
       }
@@ -528,9 +528,9 @@
       "coop_seat_bonus": {
         "start_stage": 1,
         "stat_mult": {
-          "hp": 1.15,
-          "attack": 1.1,
-          "defense": 1.1
+          "hp": 1.05,
+          "attack": 1.05,
+          "defense": 1.0
         }
       }
     },
@@ -626,8 +626,8 @@
       "coop_seat_bonus": {
         "start_stage": 1,
         "stat_mult": {
-          "hp": 1.05,
-          "attack": 1.05,
+          "hp": 1.0,
+          "attack": 1.0,
           "defense": 1.0
         }
       }
@@ -767,7 +767,7 @@
       "coop_seat_bonus": {
         "start_stage": 1,
         "stat_mult": {
-          "hp": 1.05,
+          "hp": 1.0,
           "attack": 1.0,
           "defense": 1.0
         }
@@ -928,17 +928,33 @@
           "attack": 1.03,
           "defense": 1.0
         }
-      },
+      }
+    },
+    "mode_overrides": {
       "coop": {
-        "normal": {
-          "hp": 1.12,
-          "attack": 1.08,
-          "defense": 1.04
+        "profiles": {
+          "easy": [
+            "defensive"
+          ],
+          "normal": [
+            "defensive",
+            "aggressive"
+          ]
         },
-        "hard": {
-          "hp": 1.12,
-          "attack": 1.08,
-          "defense": 1.04
+        "tier_weights": {
+          "easy": {
+            "common": 100
+          },
+          "normal": {
+            "common": 45,
+            "uncommon": 48,
+            "rare": 7
+          },
+          "hard": {
+            "common": 30,
+            "uncommon": 50,
+            "rare": 20
+          }
         }
       }
     }

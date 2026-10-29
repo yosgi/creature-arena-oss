@@ -7,7 +7,7 @@ extends SceneTree
 #（default 画像），第一轮分别对 b1 / b2，一胜一败时胜者补赛另一名 AI；对手经服务端 coop_catalog 同一套校验。
 #   CI 只跑单人（--mode=solo）；合作的门禁统计在 tests/test_coop_balance.gd（随机生成对手，与服务端一致）。
 #   godot --headless --path . -s res://tests/test_pve_balance.gd
-#   可选参数：-- --seeds=N  --file=<json 路径>  --mode=solo|coop|both  --only=<id,id,…>  --difficulty=<id>  --generated（按难度随机生成对手，代替逐模板）
+#   可选参数：-- --seeds=N  --seed-base=N（默认 7000）  --file=<json 路径>  --mode=solo|coop|both  --only=<id,id,…>  --difficulty=<id>  --generated（按难度随机生成对手，代替逐模板）
 # 断言只做健全性检查（数据通过 PveRules.validate、全部对局结束）；胜率目标见 docs/pve_encounters.md，
 # 不达标时只打印 WARN，不判失败（数值随战斗调参变化，供人工复核）。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -27,6 +27,7 @@ const EASY_TEMPLATE_MIN := 0.70
 
 var _base: Dictionary = {}
 var _coop = null   # CoopDuelProxy（只在跑合作时创建）
+var _seed_base := SEED_BASE   # --seed-base=N 覆盖（分段并行统计用）
 var _passes := 0
 var _failures: Array[String] = []
 
@@ -43,6 +44,8 @@ func _initialize() -> void:
 		var s := String(a)
 		if s.begins_with("--seeds="):
 			seeds = maxi(1, int(s.trim_prefix("--seeds=")))
+		elif s.begins_with("--seed-base="):
+			_seed_base = int(s.trim_prefix("--seed-base="))
 		elif s.begins_with("--file="):
 			path = s.trim_prefix("--file=")
 		elif s.begins_with("--mode="):
@@ -61,7 +64,7 @@ func _initialize() -> void:
 		known[String(cid)] = true
 	var issues := PveRules.validate(data, known)
 	_check(issues.is_empty(), "validate: %s" % str(issues))
-	print("PVE file %s, seeds %d (base %d), player %s profile %s" % [path, seeds, SEED_BASE, str(PLAYER_TEAM), PLAYER_PROFILE])
+	print("PVE file %s, seeds %d (base %d), player %s profile %s" % [path, seeds, _seed_base, str(PLAYER_TEAM), PLAYER_PROFILE])
 	var t0 := Time.get_ticks_msec()
 	if mode == "coop" or mode == "both":
 		_coop = CoopDuelProxy.new(path, float(_base["sim"]["match_time_limit"]) + LIMIT_PAD)
@@ -108,7 +111,7 @@ func _generated_series(data: Dictionary, mode: String, seeds: int, only_diff: St
 		var time_sum := 0.0
 		var timeouts := 0
 		for i in seeds:
-			var seed := SEED_BASE + i
+			var seed := _seed_base + i
 			# 合作与服务端开战时相同：coop_catalog.pick_encounter（PveRules.pick + 服务端校验）
 			var enc: Dictionary = PveRules.pick(data, diff, mode, seed) if mode == "solo" else _coop.generated(diff, seed)
 			_check(not enc.is_empty(), "generated %s %s seed %d" % [mode, diff, seed])
@@ -146,8 +149,8 @@ func _series(data: Dictionary, mode: String, seeds: int, only: String, only_diff
 			var timeouts := 0
 			var hp_sum := 0.0
 			for i in seeds:
-				var r := _play(enc if mode == "solo" else duel_enc, mode, SEED_BASE + i)
-				_check(bool(r["over"]), "%s %s seed %d ends" % [mode, tid, SEED_BASE + i])
+				var r := _play(enc if mode == "solo" else duel_enc, mode, _seed_base + i)
+				_check(bool(r["over"]), "%s %s seed %d ends" % [mode, tid, _seed_base + i])
 				if String(r["winner_team"]) == "A":
 					wins += 1
 				time_sum += float(r["time"])

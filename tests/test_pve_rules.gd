@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_run("pick_deterministic_and_shape", _test_pick_shape)
 	_run("procedural_rosters", _test_procedural)
 	_run("procedural_server_catalog", _test_procedural_catalog)
+	_run("procedural_mode_overrides", _test_mode_overrides)
 	_run("pick_avoid", _test_pick_avoid)
 	_run("pick_weights", _test_pick_weights)
 	_run("pick_no_global_rng", _test_pick_global_rng)
@@ -315,6 +316,57 @@ func _test_procedural_catalog() -> void:
 	for s in 200:
 		seen[String(PveRules.pick(_data, "normal", "solo", s)["template_id"])] = true
 	_check(seen.size() == PveRules.candidates(_data, "normal", "solo").size(), "all normal solo templates reachable (%d)" % seen.size())
+
+
+# procedural.mode_overrides：合作专用的画像 / 稀有度权重只影响合作抽取，单人逐种子与去掉覆盖时完全相同；坏覆盖被校验拒绝
+func _test_mode_overrides() -> void:
+	var proc: Dictionary = _data["procedural"]
+	_check(proc.get("mode_overrides", {}) is Dictionary and (proc["mode_overrides"] as Dictionary).has("coop"), "real data has coop overrides")
+	var plain: Dictionary = _data.duplicate(true)
+	(plain["procedural"] as Dictionary).erase("mode_overrides")
+	_check(PveRules.validate(plain, _known).is_empty(), "data without overrides still validates")
+	var coop_ov: Dictionary = proc["mode_overrides"]["coop"]
+	var pools: Dictionary = proc["pools"]
+	for d in PveRules.DIFFICULTIES:
+		var solo_same := true
+		var coop_diff := false
+		for seed in 60:
+			solo_same = solo_same and PveRules.pick(_data, d, "solo", seed) == PveRules.pick(plain, d, "solo", seed)
+			var enc := PveRules.pick(_data, d, "coop", seed)
+			coop_diff = coop_diff or enc != PveRules.pick(plain, d, "coop", seed)
+			var profiles: Array = coop_ov.get("profiles", {}).get(d, proc["profiles"][d])
+			var weights: Dictionary = coop_ov.get("tier_weights", {}).get(d, proc["tier_weights"][d])
+			var allowed: Array = []
+			for tier in weights:
+				if int(weights[tier]) > 0:
+					allowed.append_array(pools[tier])
+			for c in enc["coop"]:
+				_check(profiles.has(String(c["profile"])), "%s coop seed %d profile %s from coop row %s" % [d, seed, c["profile"], str(profiles)])
+				_check((c["roster"] as Array).all(func(f): return allowed.has(f)), "%s coop seed %d roster %s within coop tier weights" % [d, seed, str(c["roster"])])
+		_check(solo_same, "%s: solo generation identical with and without coop overrides" % d)
+		var touched := false
+		for field in coop_ov:
+			touched = touched or (coop_ov[field] as Dictionary).has(d)
+		if touched:
+			_check(coop_diff, "%s: coop override changes coop generation" % d)
+	var cases := [
+		["bad mode", func(o): o["ranked"] = {}, "bad mode ranked"],
+		["bad field", func(o): o["coop"]["pools"] = {"easy": {}}, "bad field pools"],
+		["bad difficulty", func(o): o["coop"]["profiles"]["insane"] = ["default"], "bad difficulty insane"],
+		["unknown profile", func(o): o["coop"]["profiles"]["easy"] = ["sleepy"], "unknown profile sleepy"],
+		["empty profiles", func(o): o["coop"]["profiles"]["normal"] = [], "profiles is empty"],
+		["unknown terrain", func(o): o["coop"]["terrains"] = {"hard": ["void"]}, "unknown terrain void"],
+		["unknown tier", func(o): o["coop"]["tier_weights"]["hard"] = {"mythic": 5}, "bad tier weight mythic"],
+		["zero weights", func(o): o["coop"]["tier_weights"]["easy"] = {"common": 0}, "no positive tier weights"],
+	]
+	for c in cases:
+		var d: Dictionary = _data.duplicate(true)
+		(c[1] as Callable).call(d["procedural"]["mode_overrides"])
+		var issues := PveRules.validate(d, _known)
+		_check(_has_issue(issues, String(c[2])), "override %s detected (%s)" % [c[0], str(issues)])
+	var bad: Dictionary = _data.duplicate(true)
+	bad["procedural"]["mode_overrides"] = []
+	_check(_has_issue(PveRules.validate(bad, _known), "mode_overrides must be an object"), "non-object mode_overrides detected")
 
 
 func _test_pick_avoid() -> void:
