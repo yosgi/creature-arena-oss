@@ -29,6 +29,8 @@ const HARD_COUNTER_ATTACK := 2.0
 const HARD_COUNTER_BACK := 1.0
 # 权重换算为整数时的精度（权重可写小数）。
 const WEIGHT_SCALE := 1000
+# procedural.mode_overrides.<mode> 可按难度覆盖的生成参数（未覆盖的难度沿用共用行）。
+const OVERRIDE_FIELDS: Array[String] = ["tier_weights", "terrains", "profiles"]
 
 # validate 缺省类型信息的缓存（来自默认战斗配置）。
 static var _type_cache: Dictionary = {}
@@ -180,27 +182,32 @@ static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[Str
 				seen[String(family)] = true
 	var cfg = BattleConfig.load_default()
 	for d in DIFFICULTIES:
-		var row: Variant = (weights as Dictionary).get(d, {})
-		var total := 0
-		if row is Dictionary:
-			for tier in row:
-				if not (pools as Dictionary).has(tier) or (typeof(row[tier]) != TYPE_INT and typeof(row[tier]) != TYPE_FLOAT) or int(row[tier]) < 0:
-					issues.append("procedural %s has bad tier weight %s" % [d, tier])
-				else:
-					total += int(row[tier])
-		if total <= 0:
-			issues.append("procedural %s has no positive tier weights" % d)
-		for field in ["terrains", "profiles"]:
-			var choices: Variant = (p as Dictionary)[field].get(d, [])
-			if not choices is Array or (choices as Array).is_empty():
-				issues.append("procedural %s %s is empty" % [d, field])
+		issues.append_array(_procedural_row_issues(p, d, "procedural %s" % d, cfg))
+	# 按模式覆盖（mode_overrides.<mode>.<tier_weights|terrains|profiles>.<difficulty>）：结构合法，且覆盖后的整行仍满足同一套检查
+	var overrides: Variant = (p as Dictionary).get("mode_overrides", {})
+	if not overrides is Dictionary:
+		issues.append("procedural mode_overrides must be an object")
+	else:
+		for mode in overrides:
+			var ov: Variant = (overrides as Dictionary)[mode]
+			if not MODES.has(String(mode)) or not ov is Dictionary:
+				issues.append("procedural mode_overrides bad mode %s" % mode)
 				continue
-			for choice in choices:
-				var id := String(choice)
-				if field == "terrains" and id != "" and cfg.terrain(id).is_empty():
-					issues.append("procedural %s unknown terrain %s" % [d, id])
-				elif field == "profiles" and id != "default" and cfg.section("tactics_profiles").get(id, {}).is_empty():
-					issues.append("procedural %s unknown profile %s" % [d, id])
+			var touched := {}
+			for field in ov:
+				var rows: Variant = (ov as Dictionary)[field]
+				if not OVERRIDE_FIELDS.has(String(field)) or not rows is Dictionary:
+					issues.append("procedural mode_overrides %s bad field %s" % [mode, field])
+					continue
+				for d in rows:
+					if not DIFFICULTIES.has(String(d)):
+						issues.append("procedural mode_overrides %s %s bad difficulty %s" % [mode, field, d])
+					else:
+						touched[String(d)] = true
+			var view := _mode_procedural(p, String(mode))
+			for d in DIFFICULTIES:
+				if touched.has(d):
+					issues.append_array(_procedural_row_issues(view, d, "procedural mode_overrides %s %s" % [mode, d], cfg))
 	var floors: Variant = (p as Dictionary).get("bonus_floor", {})
 	if floors is Dictionary:
 		for mode in floors:
@@ -212,6 +219,49 @@ static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[Str
 					issues.append("procedural bonus_floor bad difficulty %s" % difficulty)
 				else:
 					issues.append_array(_bonus_issues({"stat_mult": (floors as Dictionary)[mode][difficulty]}, "procedural bonus_floor %s %s" % [mode, difficulty]))
+	# 逐行检查通过后再确认每个模式 × 难度真的能生成遭遇（如稀有度权重只剩传说池、池子凑不够两支队伍）：
+	# 否则服务端 coop_catalog 会整体 fail closed、客户端单人则对该难度一直抽不出对手。
+	if issues.is_empty():
+		for mode in MODES:
+			for d in DIFFICULTIES:
+				var generated := false
+				for s in range(1, 9):
+					if not pick(data, d, mode, s).is_empty():
+						generated = true
+						break
+				if not generated:
+					issues.append("procedural %s %s cannot generate an encounter (pool too small for the tier weights?)" % [mode, d])
+	return issues
+
+
+# 某难度一行生成参数（稀有度权重、场地、画像）的检查；p 为 procedural 或某模式覆盖后的视图
+static func _procedural_row_issues(p: Dictionary, d: String, where: String, cfg) -> Array[String]:
+	var issues: Array[String] = []
+	var pools: Dictionary = p.get("pools", {})
+	var row: Variant = (p.get("tier_weights", {}) as Dictionary).get(d, {})
+	var total := 0
+	if row is Dictionary:
+		for tier in row:
+			if not pools.has(tier) or (typeof(row[tier]) != TYPE_INT and typeof(row[tier]) != TYPE_FLOAT) or int(row[tier]) < 0:
+				issues.append("%s has bad tier weight %s" % [where, tier])
+			else:
+				total += int(row[tier])
+	if total <= 0:
+		issues.append("%s has no positive tier weights" % where)
+	for field in ["terrains", "profiles"]:
+		var choices: Variant = (p.get(field, {}) as Dictionary).get(d, [])
+		if not choices is Array or (choices as Array).is_empty():
+			issues.append("%s %s is empty" % [where, field])
+			continue
+		for choice in choices:
+			if not choice is String:
+				issues.append("%s %s has non-string entry %s" % [where, field, str(choice)])
+				continue
+			var id := str(choice)
+			if field == "terrains" and id != "" and cfg.terrain(id).is_empty():
+				issues.append("%s unknown terrain %s" % [where, id])
+			elif field == "profiles" and id != "default" and cfg.section("tactics_profiles").get(id, {}).is_empty():
+				issues.append("%s unknown profile %s" % [where, id])
 	return issues
 
 
@@ -419,6 +469,7 @@ static func encounter_for_template(data: Dictionary, template: Dictionary, mode:
 	var procedural: Variant = data.get("procedural", null)
 	if not procedural is Dictionary:
 		return result
+	procedural = _mode_procedural(procedural, mode)
 	var difficulty := String(result.get("difficulty", ""))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _generation_seed(seed, difficulty, mode, String(template.get("id", "")))
@@ -450,6 +501,26 @@ static func encounter_for_template(data: Dictionary, template: Dictionary, mode:
 		(result["solo"] as Dictionary)["tactics_enabled"] = true
 		(result["solo"] as Dictionary)["seat_bonus"] = _floor_bonus((result["solo"] as Dictionary)["seat_bonus"], procedural, mode, difficulty)
 	return result
+
+
+# 某模式实际使用的生成参数：procedural.mode_overrides.<mode> 中写了的难度行替换共用行（整行替换，不逐项合并），
+# 其余字段（pools、bonus_floor 等）原样共用。没有覆盖时返回原字典。格式不对的覆盖忽略（validate 会报告）。
+static func _mode_procedural(procedural: Dictionary, mode: String) -> Dictionary:
+	var all: Variant = procedural.get("mode_overrides", {})
+	if not all is Dictionary or not (all as Dictionary).get(mode, null) is Dictionary:
+		return procedural
+	var ov: Dictionary = (all as Dictionary)[mode]
+	var out := procedural.duplicate()
+	for field in OVERRIDE_FIELDS:
+		var rows: Variant = ov.get(field, null)
+		var shared: Variant = procedural.get(field, {})
+		if not rows is Dictionary or (rows as Dictionary).is_empty() or not shared is Dictionary:
+			continue
+		var merged: Dictionary = (shared as Dictionary).duplicate()
+		for d in rows:
+			merged[d] = (rows as Dictionary)[d]
+		out[field] = merged
+	return out
 
 
 static func _floor_bonus(raw: Dictionary, procedural: Dictionary, mode: String, difficulty: String) -> Dictionary:
