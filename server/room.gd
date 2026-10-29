@@ -1373,10 +1373,13 @@ func _apply_lane_inputs(seat_name: String, t: int) -> bool:
 
 
 # 决胜战支援（只给失败方）：{kind: shield | partner, unit_id?}。ack ok 表示已排期；能否生效由本线到达该 tick 时决定
-#（确定性，服务端与幸存者客户端结果相同；不能生效时本线发 support_failed 事件）。
+#（确定性，服务端与幸存者客户端结果相同；不能生效时本线发 support_failed 事件）。本线在生效 tick 之前结束时，排期的支援随之作废、不再提示。
 func _on_support(seat: Seat, seq: int, msg: Dictionary, _now: float) -> void:
-	if not is_coop() or state != "playing" or coop_round != 2 or seat.name == coop_survivor or intro_left > 0.0:
+	if not is_coop() or state != "playing" or coop_round != 2 or seat.name == coop_survivor:
 		_commit_ack(seat, seq, false, "not_supporting")
+		return
+	if intro_left > 0.0 or paused:
+		_commit_ack(seat, seq, false, "not_playing")
 		return
 	var lane: BattleRunner = coop_runners.get(coop_survivor)
 	if lane == null or not coop_active.has(coop_survivor) or lane.is_over() or not lane.sim.has_method("can_support"):
@@ -1445,13 +1448,7 @@ func _lane_fallback(seat_name: String, reason: String, notify: bool = true) -> v
 	var ls: LaneSync = lanes.get(seat_name)
 	if ls == null or not ls.local:
 		return
-	# 先把本线已重放出的事件发给其他观看者（本席位仍按本地跳过），否则这些事件会在快照之后再发给本席位一次
-	_flush_events()
-	ls.local = false
-	var seat: Seat = seats[seat_name]
-	_drop_lane_inputs(seat_name)
-	ls.hashes.clear()
-	# 已排队的支援改为立即在服务端生效（客户端此后按快照显示）
+	# 已排队的支援改为立即在服务端生效（客户端此后按快照显示）。先于下面的 flush：这些事件已包含在随后的快照里，不再发给本席位
 	var support_ticks := ls.supports.keys()
 	support_ticks.sort()
 	for t in support_ticks:
@@ -1459,6 +1456,12 @@ func _lane_fallback(seat_name: String, reason: String, notify: bool = true) -> v
 			(coop_runners[seat_name] as BattleRunner).sim.play_support("player", str(item["kind"]), str(item["unit_id"]))
 	ls.supports.clear()
 	ls.support_count = 0
+	# 先把本线已重放出的事件发给其他观看者（本席位仍按本地跳过），否则这些事件会在快照之后再发给本席位一次
+	_flush_events()
+	ls.local = false
+	var seat: Seat = seats[seat_name]
+	_drop_lane_inputs(seat_name)
+	ls.hashes.clear()
 	var lane: BattleRunner = coop_runners.get(seat_name)
 	_log_info("coop_lane_fallback", {"seat": seat_name, "reason": reason, "tick": lane.tick() if lane != null else -1, "match_seq": match_seq})
 	if notify and seat.connected:

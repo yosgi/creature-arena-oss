@@ -493,7 +493,7 @@ func _tick_support() -> void:
 
 
 # 支援能否生效：kind = "shield"（护盾给本席位主战，花费同护盾卡）或 "partner"（召一只客串单位为伙伴，花费 / 时长同伙伴卡）。
-# 返回 {ok, reason}；reason 依次为：no_support / battle_over / bad_kind / no_target / not_guest / partner_active / fainted / cooldown / insufficient_pokeballs
+# 返回 {ok, reason}；reason 依次为：no_support / battle_over / bad_kind / no_target / not_guest / partner_active / fainted / on_field / cooldown / insufficient_pokeballs
 func can_support(side: String, kind: String, unit_id: String = "") -> Dictionary:
 	if not support.has(side):
 		return {"ok": false, "reason": "no_support"}
@@ -512,6 +512,8 @@ func can_support(side: String, kind: String, unit_id: String = "") -> Dictionary
 		var g = units[unit_id]
 		if not g.is_alive():
 			return {"ok": false, "reason": "fainted"}
+		if g.state != "benched" or unit_id == String(active.get(side, "")):
+			return {"ok": false, "reason": "on_field"}
 		if g.partner_cooldown > 0.0:
 			return {"ok": false, "reason": "cooldown"}
 	if int(support[side]["pokeballs"]) < int(config.card(kind).get("cost", 0)):
@@ -1267,7 +1269,8 @@ func pick_swap_target(side: String, arg: String) -> String:
 		if not units.has(arg):
 			return ""
 		var u = units[arg]
-		if u.side == side and arg != cur_id and u.state == "benched" and u.is_alive():
+		# 只能换上本席位队员（决胜战的客串单位不在 teams 中，不能换上场）
+		if u.side == side and roster.has(arg) and arg != cur_id and u.state == "benched" and u.is_alive():
 			return arg
 		return ""
 	if roster.is_empty():

@@ -259,7 +259,11 @@
     "battle.support.reason.disconnected": "disconnected",
     "battle.support.reason.battle_over": "the match is over",
     "battle.support.reason.rate_limited": "too fast",
-    "battle.support.reason.rejected": "rejected"
+    "battle.support.reason.rejected": "rejected",
+    "battle.support.reason.not_guest": "not one of your Pokémon",
+    "battle.support.reason.on_field": "already on the field",
+    "battle.support.reason.no_support": "support not available now",
+    "battle.support.reason.bad_kind": "rejected"
   },
   "zh_CN": {
     "battle.hud.you": "我方",
@@ -521,6 +525,10 @@
     "battle.support.reason.disconnected": "网络断开",
     "battle.support.reason.battle_over": "对局已结束",
     "battle.support.reason.rate_limited": "太快了",
-    "battle.support.reason.rejected": "被拒绝"
+    "battle.support.reason.rejected": "被拒绝",
+    "battle.support.reason.not_guest": "不是你的宝可梦",
+    "battle.support.reason.on_field": "已经在场上",
+    "battle.support.reason.no_support": "现在不能支援",
+    "battle.support.reason.bad_kind": "被拒绝"
   }
 }

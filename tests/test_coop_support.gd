@@ -82,6 +82,15 @@ func _test_core() -> void:
 	_check(guests.size() == 3 and not (sim.teams["player"] as Array).has(guests[0]), "guests are built but not team members")
 	_check(sim.support.has("player") and not sim.support.has("opponent"), "only the supported side has a support meter")
 	_check(sim.get_bench_units("player").all(func(u): return not guests.has(u.id)), "guests are not swappable bench units")
+	# 评审 B1：换人牌不能把客串单位换上场
+	var swap_seen := false
+	for card in sim.get_hand("player"):
+		if str((card as Dictionary).get("kind", "")) == "swap":
+			swap_seen = true
+			var r: Dictionary = sim.can_play_card("player", str(card["card_id"]), {"unit_id": guests[0]})
+			_check(not bool(r.get("ok", true)), "swap card cannot bring a guest in (%s)" % str(r))
+	_check(swap_seen, "the persistent swap card is in hand")
+	_check(sim.pick_swap_target("player", guests[0]) == "", "pick_swap_target refuses guests")
 	var no_guest = BattleSim.new(cfg, 5, {"player": 1, "opponent": 2}, _match([]))
 	_check(no_guest.guests.is_empty() and no_guest.support.is_empty(), "no guests -> no support")
 	_until(sim, func(): return sim.get_active_unit("player") != null and sim.get_active_unit("player").is_on_field() and sim.get_active_unit("player").state != "entering")
@@ -95,6 +104,9 @@ func _test_core() -> void:
 	_until(sim, func(): return int(sim.support["player"]["pokeballs"]) >= 2, 2000)
 	_check(sim.play_support("player", "partner", guests[0]) and str(sim.partner["player"]) == guests[0], "guest summoned as partner")
 	_check(str(sim.can_support("player", "partner", guests[1])["reason"]) == "partner_active", "one partner at a time")
+	sim.partner["player"] = ""
+	_check(str(sim.can_support("player", "partner", guests[0])["reason"]) == "on_field", "a guest already on the field cannot be summoned again")
+	sim.partner["player"] = guests[0]
 	sim.drain_events()
 	_until(sim, func(): return str(sim.partner["player"]) == "", 400)
 	_check(sim.units[guests[0]].partner_cooldown > 0.0 and str(sim.can_support("player", "partner", guests[0])["reason"]) in ["cooldown", "insufficient_pokeballs"], "guest goes on recall cooldown")
@@ -264,8 +276,18 @@ func _test_room() -> void:
 	var balls_before: int = int(lane_sim.support["player"]["pokeballs"])
 	lane_sim.support["player"]["pokeballs"] = maxi(balls_before, 2)
 	room.handle_message("s1", {"t": "support", "seq": 8, "kind": "shield"}, now)
+	var before_decline: int = p.c0.sent.size()
 	room.handle_message("s0", {"t": "lane", "tick": client.tick, "decline": true, "match_seq": mseq}, now)
 	_check(not room.lanes["s0"].local and room.lanes["s0"].supports.is_empty(), "late relay -> decline -> server mode with the support applied")
+	room.tick(0.05, now + 0.05)
+	var after: Array = p.c0.sent.slice(before_decline)
+	var dup := 0
+	for m in after:
+		if str(m.get("t", "")) == "events":
+			for e in m["events"]:
+				if str(e.get("type", "")) == "support_used":
+					dup += 1
+	_check(dup == 0, "support applied on fallback is not re-sent after the snapshot (%d)" % dup)
 
 	# 幸存者没有本地能力：支援立即在服务端生效
 	var q := _make_decider([])
@@ -274,6 +296,10 @@ func _test_room() -> void:
 	for i in 20:
 		qnow += 0.05
 		qroom.tick(0.05, qnow)
+	qroom.paused = true
+	qroom.handle_message("s1", {"t": "support", "seq": 4, "kind": "shield"}, qnow)
+	_check(str(q.c1.of_type("ack").filter(func(a): return int(a["seq"]) == 4)[0]["reason"]) == "not_playing", "no support while paused")
+	qroom.paused = false
 	qroom.handle_message("s1", {"t": "support", "seq": 5, "kind": "shield"}, qnow)
 	var qsim = qroom.coop_runners["s0"].sim
 	_check(qsim.get_active_unit("player") != null and qsim.get_active_unit("player").has_shield(), "server-mode lane applies support at once")
