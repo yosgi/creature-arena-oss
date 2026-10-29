@@ -873,6 +873,11 @@ func _update_layout() -> void:
 		layout_changed.emit(_field_rect)
 
 
+# 底部区域里反馈文字行以下的起点（决胜战支援面板放在这里：盖住支援方用不到的手牌行，不挡反馈、资源行与齿轮）
+func get_bottom_free_top() -> float:
+	return _bottom_top() + (FEED_Y + 16.0) * _scale
+
+
 func _bottom_top() -> float:
 	return size.y - BOTTOM_H * _scale
 

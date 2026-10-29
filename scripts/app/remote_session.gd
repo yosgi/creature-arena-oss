@@ -180,9 +180,9 @@ var _lane_progress_left := 0.0
 var _lane_hash_tick := -1        # 待上报的指纹（下一条进度带上）
 var _lane_hash := ""
 var _lane_over_sent := false
-var lane_fallback_reason := ""
+var lane_fallback_reason := ""   # 最近一次被改回服务端模式的原因（诊断 / 测试）
 var _pending_supports: Dictionary = {}   # tick -> Array[{kind, unit_id}]：队友支援，本线到达该 tick 时生效
-var _support_seqs: Dictionary = {}       # 支援请求 seq（ack 被拒时提示）   # 最近一次被改回服务端模式的原因（诊断 / 测试）
+var _support_seqs: Dictionary = {}       # 支援请求 seq（ack 被拒时提示）
 var _intro_left := 0.0           # 合作开场 VS 剩余秒（start.intro_left；服务端在此期间不推进本场；暂停 / 断线时不走）
 var _banner_key := ""         # 横幅词条 key（"" 表示无横幅）；文案按当前语言在 get_banner() 生成
 var _banner_params: Dictionary = {}
@@ -1161,7 +1161,9 @@ func get_support_guests() -> Array:
 func can_send_support(kind: String, unit_id: String = "") -> Dictionary:
 	if not is_supporting():
 		return {"ok": false, "reason": "not_supporting"}
-	if _intro_left > 0.0:
+	if not socket.is_online():
+		return {"ok": false, "reason": "disconnected"}
+	if _intro_left > 0.0 or _peer_grace >= 0.0:
 		return {"ok": false, "reason": "not_playing"}
 	return sim.can_support("player", kind, unit_id)
 
@@ -1339,6 +1341,8 @@ func _team_total_hp() -> Vector2i:
 	var ours := 0
 	var theirs := 0
 	for unit in sim.units.values():
+		if "guests" in sim and sim.is_guest(str(unit.id)):
+			continue   # 决胜战的客串单位不是本队队员
 		var hp := maxi(0, int(unit.hp))
 		if str(unit.team) == mine:
 			ours += hp

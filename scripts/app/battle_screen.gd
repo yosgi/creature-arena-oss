@@ -464,7 +464,8 @@ func _update_support_panel(delta: float) -> void:
 	var pad := 16.0 * s
 	support_panel.size = Vector2(maxf(100.0, size.x - pad * 2.0), 0)
 	support_panel.custom_minimum_size = support_panel.size
-	support_panel.position = Vector2(pad, field.end.y + 8.0 * s)
+	var top: float = float(hud.get_bottom_free_top()) if hud != null and hud.has_method("get_bottom_free_top") else field.end.y + 8.0 * s
+	support_panel.position = Vector2(pad, top)
 
 
 func _on_support_guest_pressed(i: int) -> void:
@@ -475,7 +476,7 @@ func _on_support_guest_pressed(i: int) -> void:
 func _on_support_rejected(reason: String) -> void:
 	if hud != null and hud.has_method("show_support_feedback"):
 		var key := "battle.support.reason." + reason
-		hud.show_support_feedback("battle.support.failed", {"reason": Loc.t(key) if Loc.has_key(key) else reason}, false)
+		hud.show_support_feedback("battle.support.failed", {"reason": Loc.t(key if Loc.has_key(key) else "battle.support.reason.rejected")}, false)
 
 
 # 支援生效 / 失败的提示：幸存者看到"队友支援了…"，支援方看到自己的反馈
