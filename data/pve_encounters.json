@@ -928,6 +928,18 @@
           "attack": 1.03,
           "defense": 1.0
         }
+      },
+      "coop": {
+        "normal": {
+          "hp": 1.05,
+          "attack": 1.04,
+          "defense": 1.0
+        },
+        "hard": {
+          "hp": 1.06,
+          "attack": 1.04,
+          "defense": 1.02
+        }
       }
     },
     "mode_overrides": {
