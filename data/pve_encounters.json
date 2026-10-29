@@ -528,8 +528,8 @@
       "coop_seat_bonus": {
         "start_stage": 1,
         "stat_mult": {
-          "hp": 1.05,
-          "attack": 1.05,
+          "hp": 1.0,
+          "attack": 1.0,
           "defense": 1.0
         }
       }

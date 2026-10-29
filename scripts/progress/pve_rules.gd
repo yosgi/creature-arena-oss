@@ -219,6 +219,18 @@ static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[Str
 					issues.append("procedural bonus_floor bad difficulty %s" % difficulty)
 				else:
 					issues.append_array(_bonus_issues({"stat_mult": (floors as Dictionary)[mode][difficulty]}, "procedural bonus_floor %s %s" % [mode, difficulty]))
+	# 逐行检查通过后再确认每个模式 × 难度真的能生成遭遇（如稀有度权重只剩传说池、池子凑不够两支队伍）：
+	# 否则服务端 coop_catalog 会整体 fail closed、客户端单人则对该难度一直抽不出对手。
+	if issues.is_empty():
+		for mode in MODES:
+			for d in DIFFICULTIES:
+				var generated := false
+				for s in range(1, 9):
+					if not pick(data, d, mode, s).is_empty():
+						generated = true
+						break
+				if not generated:
+					issues.append("procedural %s %s cannot generate an encounter (pool too small for the tier weights?)" % [mode, d])
 	return issues
 
 
@@ -242,7 +254,10 @@ static func _procedural_row_issues(p: Dictionary, d: String, where: String, cfg)
 			issues.append("%s %s is empty" % [where, field])
 			continue
 		for choice in choices:
-			var id := String(choice)
+			if not choice is String:
+				issues.append("%s %s has non-string entry %s" % [where, field, str(choice)])
+				continue
+			var id := str(choice)
 			if field == "terrains" and id != "" and cfg.terrain(id).is_empty():
 				issues.append("%s unknown terrain %s" % [where, id])
 			elif field == "profiles" and id != "default" and cfg.section("tactics_profiles").get(id, {}).is_empty():

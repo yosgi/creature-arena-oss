@@ -49,7 +49,13 @@ func _initialize() -> void:
 		if s.begins_with("--seeds="):
 			seeds = maxi(1, int(s.trim_prefix("--seeds=")))
 		elif s.begins_with("--seed-base="):
-			_seed_base = int(s.trim_prefix("--seed-base="))
+			var seed_arg := s.trim_prefix("--seed-base=")
+			if not seed_arg.is_valid_int():
+				# 分段并行统计时写错会静默变成 0、与其他段重叠重复计数：直接失败
+				printerr("bad --seed-base=%s (expected an integer)" % seed_arg)
+				quit(2)
+				return
+			_seed_base = seed_arg.to_int()
 		elif s.begins_with("--file="):
 			path = s.trim_prefix("--file=")
 		elif s.begins_with("--difficulty="):

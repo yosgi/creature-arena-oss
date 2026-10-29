@@ -358,6 +358,9 @@ func _test_mode_overrides() -> void:
 		["unknown terrain", func(o): o["coop"]["terrains"] = {"hard": ["void"]}, "unknown terrain void"],
 		["unknown tier", func(o): o["coop"]["tier_weights"]["hard"] = {"mythic": 5}, "bad tier weight mythic"],
 		["zero weights", func(o): o["coop"]["tier_weights"]["easy"] = {"common": 0}, "no positive tier weights"],
+		["non-string profile", func(o): o["coop"]["profiles"]["easy"] = [5], "non-string entry"],
+		["legendary-only coop", func(o): o["coop"]["tier_weights"]["easy"] = {"legendary": 100}, "coop easy cannot generate"],
+		["legendary-only solo", func(o): o["solo"] = {"tier_weights": {"easy": {"legendary": 100}}}, "solo easy cannot generate"],
 	]
 	for c in cases:
 		var d: Dictionary = _data.duplicate(true)
