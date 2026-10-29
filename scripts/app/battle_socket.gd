@@ -43,6 +43,8 @@ signal reconnecting(attempt: int, delay: float)
 signal connection_lost()
 signal coop_result_received(result: Dictionary, claim_token: String)
 signal team_ping_received(seat: String, kind: String)
+# 合作本地对局被服务端改回权威快照模式（docs/coop_local_lanes.md）
+signal lane_mode_changed(mode: String, reason: String, match_seq: int)
 
 enum State { IDLE, CONNECTING, AUTHENTICATING, ONLINE, WAITING_RETRY, CLOSED }
 
@@ -116,6 +118,7 @@ var url := ""
 var room_id := ""
 var session_token := ""
 var protocol_version := 1
+var caps: Array = []   # hello.caps：客户端能力（合作本地对局 "coop_local_v1"）
 var seat := ""
 var side := ""
 var team := ""                     # welcome 的 team（或 room.seats[seat].team）；旧服务端为 ""
@@ -201,6 +204,22 @@ func send_play_card(card_id: String, target: Dictionary) -> int:
 	return _send_intent("play_card", {"card_id": card_id, "target": target})
 
 
+# 合作本地对局的出牌：已在本机 tick 生效，服务端在本线到达同一 tick 时重放后才回 ack（可能晚于 play_card_timeout），
+# 因此不进出牌超时 / 作废流程，也不重发；ack 只用于诊断。
+func send_lane_input(card_id: String, target: Dictionary, at_tick: int, match_seq: int) -> int:
+	return _send_intent("lane_input", {"card_id": card_id, "target": target, "tick": at_tick, "match_seq": match_seq}, "play_card")
+
+
+# 合作本地对局进度（无 seq、无 ack）：{match_seq, tick, hash_tick?, hash?, over?, decline?}
+func send_lane_progress(fields: Dictionary) -> bool:
+	if state != State.ONLINE:
+		return false
+	var msg := fields.duplicate()
+	msg["t"] = "lane"
+	_send_raw(msg)
+	return true
+
+
 # 合作随机挑战：房主改难度（服务端仅开战前接受，倒计时中则取消倒计时；成功后两人 ready 清零）
 func send_set_difficulty(difficulty: String) -> int:
 	return _send_intent("set_difficulty", {"difficulty": difficulty})
@@ -264,7 +283,10 @@ func _poll_transport() -> void:
 		_set_state(State.AUTHENTICATING)
 		_phase_started = _clock
 		_last_rx = _clock
-		_send_raw({"t": "hello", "v": protocol_version, "room_id": room_id, "session_token": session_token})
+		var hello := {"t": "hello", "v": protocol_version, "room_id": room_id, "session_token": session_token}
+		if not caps.is_empty():
+			hello["caps"] = caps.duplicate()
+		_send_raw(hello)
 	while t == _transport and t.get_available_packet_count() > 0:
 		_handle_text(t.get_packet_text())
 	# 处理消息时可能已关闭或换了传输层
@@ -361,13 +383,14 @@ func _send_raw(msg: Dictionary) -> void:
 		_transport.send_text(Serde.to_json(msg))
 
 
-func _send_intent(intent: String, fields: Dictionary) -> int:
+# wire_type：线上的消息类型（默认同 intent）；intent 只用于本地 ack / 超时分流
+func _send_intent(intent: String, fields: Dictionary, wire_type: String = "") -> int:
 	if state != State.ONLINE:
 		return -1
 	var seq := next_seq
 	next_seq += 1
 	var msg := fields.duplicate(true)
-	msg["t"] = intent
+	msg["t"] = intent if wire_type == "" else wire_type
 	msg["seq"] = seq
 	_pending[seq] = {"msg": msg, "intent": intent, "sent_at": _clock, "first_sent_at": _clock}
 	_send_raw(msg)
@@ -377,8 +400,8 @@ func _send_intent(intent: String, fields: Dictionary) -> int:
 func _retransmit_overdue() -> void:
 	for seq in pending_seqs():
 		var p: Dictionary = _pending[seq]
-		if str(p["intent"]) == "play_card":
-			continue   # 出牌不重发：到期作废（_expire_play_cards）
+		if str(p["intent"]) == "play_card" or str(p["intent"]) == "lane_input":
+			continue   # 出牌不重发：到期作废（_expire_play_cards）；本地对局出牌只等 ack
 		if _clock - float(p["sent_at"]) >= ack_timeout:
 			p["sent_at"] = _clock
 			_send_raw(p["msg"])
@@ -458,6 +481,8 @@ func _handle_text(text: String) -> void:
 			result.erase("t")
 			result.erase("claim_token")
 			coop_result_received.emit(result, AppSettings.str_of(msg.get("claim_token", "")))
+		"lane_mode":
+			lane_mode_changed.emit(AppSettings.str_of(msg.get("mode", "")), AppSettings.str_of(msg.get("reason", "")), AppSettings.to_int(msg.get("match_seq", -1)))
 		"team_ping":
 			var kind := AppSettings.str_of(msg.get("kind", ""))
 			if kind in ["focus", "shield"]:

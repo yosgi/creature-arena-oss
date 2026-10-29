@@ -4,6 +4,8 @@
 
 > **事件增量（2026-10-28，`protocol_version` 仍为 6）**：新增公开战斗事件 `status_no_effect {unit_id, side, status, source_id, move_id}`（状态招式被属性免疫拒绝，如寄生种子对草属性；防御性反馈，AI 不会主动对免疫目标施放，正常对局很少出现；字段语义见 [战斗系统接口约定](battle_contract.md)"事件增量：属性免疫"）。只扩充 `events` 内容，不改消息结构，服务端按席位过滤时原样发给全部席位。**不升协议版本**：客户端对 `events` 中的未知 `type` 一律忽略——`battle_socket` / `remote_session` 原样转发，`ArenaView.handle_event` 的 match 落到 `_: pass`，`BattleHud.handle_event` 无匹配分支，`SfxPlayer.resolve_event` 对未映射类型返回 ""（不播放），都不报错；旧客户端只是看不到"没有效果"提示。升版本会让所有在线旧客户端 `version_mismatch` 并强制刷新，收益不抵代价。
 
+> **合作本地对局与开场 VS（2026-10-29，`protocol_version` 仍为 6，只增字段）**：`hello.caps`（可选，`"coop_local_v1"`）、`start.lane`、`start.intro_left`、客户端 → 服务端 `lane` 进度、`play_card.tick`、服务端 → 客户端 `lane_mode`。合作每场开局（含补赛）服务端先停 `coop_intro_seconds`（默认 2.5 秒）不推进、不收出牌，客户端显示 VS。支持本地对局的客户端在本机运行自己那一局，服务端按进度重放并比对指纹，不一致即退回快照模式。完整约定见 [合作本地对局](coop_local_lanes.md)。旧客户端不带 caps，行为不变。
+
 > **协议 v6 更新（2026-10-21，`protocol_version` = 6）**：战斗个性（[v7 合同](v7_unite_contract.md) 第 3.2 节第 7 条）。HTTP / WS 消息结构不变，只有快照与事件扩充：`units.*` 新增 `role`（改义为 UNITE 五定位）、`stance`、`move_style`、`form`、`identity_key`、`identity_state`、`shield_reduction`，`units.*.statuses.*` 新增 `source_id`，`projectiles[*]` 新增 `target_id`、`partner`，顶层新增 `zones` 与 `zones_next_id`；新事件 `identity_proc`、`zone_spawned`、`zone_expired`、`knockback`、`blink`、`ai_decision`。v5 客户端一律 `version_mismatch`；合作入口门槛 `COOP_MIN_PROTOCOL` 仍为 5。字段语义见合同“引擎实现说明”。
 
 > **协议 v5 更新（2026-10-21，`protocol_version` = 5）**：合作模式改为**双人合作随机挑战 `coop_pve`**，`coop_story` 删除（v4 客户端一律 `version_mismatch`；用 v5 发 `mode: "coop_story"` → 400 `bad_request`）。1v1 / 2v2 不变。变化要点：
@@ -102,7 +104,7 @@
 
 幂等与重放：每个席位的 `seq` 从 1 单调递增；服务端保存该席位已处理的最大 seq 及最近 64 个 ack。`seq <= last_seq` 的消息不执行，只重发缓存 ack（缓存外的回 `ok:false, reason:"stale_seq"`）。同一张卡第二次打出会因 `card_not_in_hand` 被拒绝。客户端重连后用 `welcome.last_seq` 决定下一条 seq。限流：每席位每秒超过 `max_messages_per_second` 条的消息丢弃并回 `error rate_limited`（ack 仍按 seq 规则）。
 
-`play_card` 的 ack `reason` 与战斗契约的拒绝原因一致，另有 `not_playing`、`paused`、`stale_seq`。
+`play_card` 的 ack `reason` 与战斗契约的拒绝原因一致，另有 `not_playing`、`paused`、`stale_seq`。合作本地对局的出牌另有 `invalid_tick`，且 ack 在服务端重放到该 tick 时才发出，可能晚于出牌超时（见 [合作本地对局](coop_local_lanes.md)）。
 
 ## 实现后的补充约定（2026-10-19）
 

@@ -78,6 +78,21 @@ func advance(delta: float) -> void:
 	sim.advance(minf(delta, MAX_ADVANCE))
 
 
+# 合作本地对局（docs/coop_local_lanes.md）：核心支持逐 tick 推进与状态指纹时，客户端才可在本机运行这一局
+func supports_local() -> bool:
+	return sim != null and sim.has_method("step") and sim.has_method("state_hash")
+
+
+# 推进恰好一个 tick（本地对局的服务端重放；与 advance 不共用累积时间）
+func step_tick() -> void:
+	if sim != null:
+		sim.step()
+
+
+func state_hash() -> String:
+	return "" if sim == null or not sim.has_method("state_hash") else str(sim.state_hash())
+
+
 # 取出全部待发事件（原始，未过滤）
 func drain() -> Array:
 	if sim == null:

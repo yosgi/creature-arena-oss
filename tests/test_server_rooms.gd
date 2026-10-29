@@ -424,9 +424,12 @@ func _ws_open(ws_port: int) -> WsClient:
 	return w
 
 
-func _ws_hello(ws_port: int, room_id: String, token: String) -> WsClient:
+func _ws_hello(ws_port: int, room_id: String, token: String, caps: Array = []) -> WsClient:
 	var w := await _ws_open(ws_port)
-	w.send({"t": "hello", "v": PROTO, "room_id": room_id, "session_token": token})
+	var hello := {"t": "hello", "v": PROTO, "room_id": room_id, "session_token": token}
+	if not caps.is_empty():
+		hello["caps"] = caps
+	w.send(hello)
 	var ok := await _wait(func() -> bool: return w.has("welcome") or w.closed, 3.0)
 	_check(ok and w.has("welcome"), "hello accepted for room %s" % room_id.left(6))
 	return w

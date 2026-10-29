@@ -6,6 +6,8 @@ extends "res://tests/test_server_rooms.gd"
 # 运行：godot --headless --path . -s res://tests/test_server_real_core.gd
 
 const RealFactory := preload("res://server/battle_sim_factory.gd")
+const CoopLaneRef := preload("res://scripts/battle/coop_lane.gd")
+const BattleConfigRef := preload("res://scripts/battle/battle_config.gd")
 
 
 func _run() -> void:
@@ -25,6 +27,7 @@ func _run() -> void:
 		await _test_grace_forfeit()
 		await _test_real_2v2()
 		await _test_real_coop(a)
+		await _test_real_coop_local(a)
 		_test_logs_real()
 	_finish()
 
@@ -180,6 +183,92 @@ func _test_real_coop(srv) -> void:
 	g.send({"t": "leave", "seq": 2})
 	await _wait(func() -> bool: return str(h.last_room().get("state", "")) == "playing", 1.0)
 	_check(str(h.last_room().get("state", "")) == "playing", "real core: partner leaving does not stop surviving lane")
+	h.send({"t": "leave", "seq": 3})
+	await _wait(func() -> bool: return h.closed, 2.0)
+
+
+# 合作本地对局端到端（docs/coop_local_lanes.md）：带能力的客户端经真实 WS 拿到 lane，开场 VS 后在本机推进、上报进度与指纹、
+# 带 tick 出牌；服务端逐 tick 重放，不改回权威模式，出牌 ack ok，本线进度跟上客户端。不带能力的队友照旧收快照。
+func _test_real_coop_local(srv) -> void:
+	var created := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": PROTO, "mode": "coop_pve", "difficulty": "easy", "team": ["bulbasaur", "charmander", "squirtle"]})
+	var cj: Dictionary = created.get("json", {})
+	_check(int(created["status"]) == 201, "local lane: coop room created")
+	if int(created["status"]) != 201:
+		return
+	var room_id := str(cj.get("room_id", ""))
+	var joined := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": ["pikachu", "geodude", "abra"]})
+	var h := await _ws_hello(WS_A, room_id, str(cj.get("session_token", "")), ["coop_local_v1"])
+	var g := await _ws_hello(WS_A, room_id, str((joined.get("json", {}) as Dictionary).get("session_token", "")))
+	await _wait(func() -> bool: return str(h.last_room().get("state", "")) == "planning", 2.0)
+	h.send({"t": "ready", "seq": 1, "ready": true})
+	g.send({"t": "ready", "seq": 1, "ready": true})
+	var started := await _wait(func() -> bool: return h.has("start") and g.has("start") and not g.last_snapshot().is_empty(), 6.0)
+	_check(started, "local lane: match starts")
+	if not started:
+		return
+	var start: Dictionary = {}
+	for m in h.inbox:
+		if str((m as Dictionary).get("t", "")) == "start":
+			start = m
+	var spec := CoopLaneRef.from_wire(start.get("lane", null))
+	_check(not spec.is_empty(), "local lane: capable client receives a lane spec")
+	if spec.is_empty():
+		return
+	_check(h.last_snapshot().is_empty(), "local lane: no snapshot for the local client")
+	var sim = CoopLaneRef.build(BattleConfigRef.load_default(), spec)
+	var intro := float(start.get("intro_left", 0.0))
+	var mseq := int(start.get("match_seq", 0))
+	h.send({"t": "lane", "tick": 0, "hash_tick": 0, "hash": sim.state_hash(), "match_seq": mseq})
+	var last := Time.get_ticks_msec()
+	var acc := 0.0
+	var since_progress := 0.0
+	var played_seq := -1
+	var pending_hash := {}
+	var end_at := Time.get_ticks_msec() + int((intro + 4.0) * 1000.0)
+	while Time.get_ticks_msec() < end_at:
+		await process_frame
+		_pump()
+		var now := Time.get_ticks_msec()
+		var dt := float(now - last) / 1000.0
+		last = now
+		if intro > 0.0:
+			intro -= dt
+			continue
+		acc += dt
+		while acc >= sim.tick_delta and not sim.is_over:
+			sim.step()
+			acc -= sim.tick_delta
+			if sim.tick % 30 == 0:
+				pending_hash = {"hash_tick": sim.tick, "hash": sim.state_hash()}
+		if played_seq < 0 and sim.tick >= 45:
+			for card in sim.get_hand("player"):
+				var cid := str((card as Dictionary).get("card_id", ""))
+				if bool(sim.can_play_card("player", cid, {}).get("ok", false)):
+					var at: int = sim.tick
+					sim.play_card("player", cid, {})
+					played_seq = 2
+					h.send({"t": "play_card", "seq": 2, "card_id": cid, "target": {}, "tick": at, "match_seq": mseq})
+					break
+		since_progress += dt
+		if since_progress >= 0.2:
+			since_progress = 0.0
+			var msg := {"t": "lane", "tick": sim.tick, "match_seq": mseq}
+			msg.merge(pending_hash)
+			pending_hash = {}
+			h.send(msg)
+	await _wait(func() -> bool: return played_seq < 0 or h.has_ack(played_seq), 2.0)
+	var room = srv.manager.get_room(room_id)
+	var server_tick: int = room.coop_runners["s0"].tick()
+	_check(not h.has("lane_mode") and room.lanes["s0"].local, "local lane: no fallback over a real socket")
+	_check(server_tick >= sim.tick - 15 and server_tick <= sim.tick, "local lane: server replay keeps up (server %d, client %d)" % [server_tick, sim.tick])
+	_check(played_seq > 0 and h.has_ack(played_seq), "local lane: local card replayed and acked")
+	var events_to_local := 0
+	for m in h.inbox:
+		if str((m as Dictionary).get("t", "")) == "events":
+			events_to_local += 1
+	_check(events_to_local == 0, "local lane: no lane events streamed to the local client")
+	_check(not g.last_snapshot().is_empty() and int(g.last_snapshot().get("tick", 0)) > 60, "local lane: snapshot teammate still streams")
+	g.send({"t": "leave", "seq": 2})
 	h.send({"t": "leave", "seq": 3})
 	await _wait(func() -> bool: return h.closed, 2.0)
 

@@ -11,6 +11,7 @@ extends RefCounted
 const Secure := preload("res://server/secure.gd")
 const BattleRunner := preload("res://server/battle_runner.gd")
 const WsSchema := preload("res://server/ws_schema.gd")
+const CoopLane := preload("res://scripts/battle/coop_lane.gd")
 
 const ACK_CACHE_SIZE := 64
 # 一个限流窗口内超过 max_messages_per_second × 该倍数时直接断开连接
@@ -43,6 +44,30 @@ const PRE_GAME_STATES: Array[String] = ["waiting_for_guest", "both_joined", "pla
 const CLOSE_NORMAL := 1000
 const CLOSE_POLICY := 1008
 const CLOSE_REPLACED := 4000
+# 合作本地对局（docs/coop_local_lanes.md）：客户端 hello.caps 带 LANE_CAP 时，本人对局在客户端运行，
+# 服务端按 lane 进度重放输入并比对指纹；任何不一致 / 落后过多 / 重连都退回服务端权威快照模式（lane_mode server）。
+const LANE_CAP := "coop_local_v1"
+const LANE_SLACK_TICKS := 15          # 客户端进度可领先本线服务端时钟的 tick（开场消息的单程延迟）
+const LANE_MAX_LAG := 4.0             # 本线落后服务端时钟超过该秒数（客户端卡死 / 切后台 / 设备过慢）→ 退回服务端模式
+const LANE_MAX_STEPS := 30            # 每个服务端帧每条本地对局最多重放的 tick（客户端憋住进度后一次追赶不会卡住整个进程）
+const LANE_MAX_INPUTS := 32           # 已收到、尚未到达生效 tick 的出牌上限
+const LANE_MAX_AHEAD := 600           # 出牌 tick 最多领先本线已确认进度的 tick 数
+const LANE_MAX_HASHES := 8
+
+
+# 本人对局的本地运行状态（只用于 coop_pve 的真人对局）
+class LaneSync:
+	extends RefCounted
+	var local := false
+	var spec: Dictionary = {}
+	var confirmed := -1           # 客户端报告已推进到的 tick；-1 = 尚未收到进度（本线不推进）
+	var clock := 0.0              # 本线已运行的服务端时间（开场 VS 与暂停不计）
+	var inputs: Dictionary = {}   # tick -> Array[{seq, card_id, target}]
+	var input_count := 0
+	var hashes: Dictionary = {}   # tick -> 客户端指纹（本线尚未到达）
+	var queued_seqs: Dictionary = {}  # 已排队、尚未回 ack 的出牌 seq（重发的同一 seq 静默忽略）
+	var checked_through := -1     # 已到达并比对过指纹的最大 tick
+	var client_over_tick := -1
 
 
 class Seat:
@@ -72,6 +97,7 @@ class Seat:
 	var grace_deadline: float = -1.0   # 对战中断线的宽限截止时刻；-1 表示无
 	var no_pause: bool = false         # 本次离线由 /resume 顶替旧连接造成：不暂停、不计 pauses_used（宽限照常）
 	var roster: Array = []             # 本席位提交的 3 个 family_id（已校验；旧 PvP 客户端可为空）
+	var caps: Array = []               # 本连接 hello.caps 中服务端认识的能力（每次 attach 更新）
 	var last_team_ping_at: float = -100.0
 
 	func _init(p_name: String, p_side: String, p_team: String) -> void:
@@ -162,6 +188,7 @@ var coop_outcomes: Dictionary = {}       # seat -> win / lose / draw
 var coop_round: int = 0                 # 1 = two lanes; 2 = survivor versus other AI
 var coop_survivor: String = ""
 var coop_forfeits: Dictionary = {}       # seat -> left / disconnected, retained until shared result
+var lanes: Dictionary = {}               # seat -> LaneSync（本局该席位自己的对局；补赛时只有幸存者）
 var intro_left: float = 0.0              # 合作每场开局的 VS 展示：期间所有对局不推进、不收出牌（暂停时同样冻结）
 var _coop_sim_factory: Callable
 
@@ -438,11 +465,12 @@ func room_state() -> Dictionary:
 # ---------------------------------------------------------------- 连接
 
 # hello 鉴权成功后挂上连接：发 welcome；战斗中补发 start 与完整快照；若是暂停方回来则恢复
-func attach(seat_name: String, conn, now: float) -> void:
+func attach(seat_name: String, conn, now: float, caps: Array = []) -> void:
 	var seat: Seat = seats[seat_name]
 	_now = now
 	var old = seat.conn
 	seat.conn = conn
+	seat.caps = [LANE_CAP] if caps.has(LANE_CAP) else []
 	seat.connected = true
 	seat.ever_connected = true
 	seat.grace_deadline = -1.0
@@ -464,6 +492,8 @@ func attach(seat_name: String, conn, now: float) -> void:
 	if is_coop() and state == "both_joined" and _all_connected() and encounter.is_empty():
 		_start_planning(now)
 	if is_coop() and state == "playing" and not coop_runners.is_empty():
+		# 重连的客户端已没有可信的本地对局：本线改由服务端推进
+		_lane_fallback(seat_name, "reconnect", false)
 		_send_start(seat)
 		_send_snapshot(seat)
 	elif state == "playing" and runner.has_sim():
@@ -580,6 +610,9 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 			return
 		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping":
 			pass
+		"lane":
+			_on_lane_progress(seat, msg)
+			return
 		"hello":
 			_send(seat_name, {"t": "error", "code": "bad_message", "message": "Already authenticated."})
 			return
@@ -616,6 +649,9 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 
 # 重放：不执行，只重发缓存的 ack（缓存外回 stale_seq）
 func _replay_ack(seat: Seat, seq: int) -> void:
+	var ls: LaneSync = lanes.get(seat.name)
+	if ls != null and ls.queued_seqs.has(seq):
+		return   # 本地对局排队中的出牌：生效时会回唯一一个 ack
 	if seat.acks.has(seq):
 		var cached: Dictionary = seat.acks[seq]
 		_send(seat.name, cached.duplicate(true))
@@ -742,10 +778,12 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if state != "playing":
 		_commit_ack(seat, seq, false, "not_playing")
 		return
-	if paused:
+	# 本地对局的出牌带明确的生效 tick：暂停 / 开场期间到达也照常排队（客户端可能在得知暂停之前已在本机打出）
+	var local_lane := _lane_is_local(seat.name) and msg.has("tick")
+	if paused and not local_lane:
 		_commit_ack(seat, seq, false, "paused")
 		return
-	if intro_left > 0.0:
+	if intro_left > 0.0 and not local_lane:
 		_commit_ack(seat, seq, false, "not_playing")
 		return
 	var card_v: Variant = msg.get("card_id", null)
@@ -760,6 +798,13 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	# 只能以本席位 side 出牌：side 来自鉴权后的席位，不来自消息
 	if is_coop() and (not coop_active.has(seat.name) or (coop_round == 2 and seat.name != coop_survivor)):
 		_commit_ack(seat, seq, false, "spectating")
+		return
+	# 本地对局的出牌（带 tick）必须带本场 match_seq：上一场晚到的出牌不进入本场（无论本线是否已退回服务端模式）
+	if is_coop() and msg.has("tick") and (not msg.has("match_seq") or int(msg["match_seq"]) != match_seq):
+		_commit_ack(seat, seq, false, "not_playing")
+		return
+	if _lane_is_local(seat.name):
+		_queue_lane_input(seat, seq, str(card_v), target, msg.get("tick", null))
 		return
 	var active_runner = _runner_for(seat.name) if is_coop() else runner
 	var r: Dictionary = active_runner.try_play("player" if is_coop() else seat.side, str(card_v), target)
@@ -1169,6 +1214,7 @@ func _begin_battle(now: float) -> void:
 		coop_forfeits.clear()
 		coop_survivor = ""
 		coop_active = seat_order.duplicate()
+		_retire_lanes()
 		for n in seat_order:
 			_prepare_coop_runner(n, 0 if n == "s0" else 1)
 		_pending_encounter = {}
@@ -1187,7 +1233,8 @@ func _begin_battle(now: float) -> void:
 		var s: Seat = seats[n]
 		if s.connected:
 			_send_start(s)
-			_send_snapshot(s)
+			if not _lane_is_local(n):
+				_send_snapshot(s)
 	_flush_events()
 
 
@@ -1199,11 +1246,160 @@ func _prepare_coop_runner(seat_name: String, bot_index: int) -> void:
 		bot_entry[k] = b["seat_bonus"][k]
 	var match_info := {"mode": "1v1", "seats": [
 		{"side": "player", "team": "A", "roster": human.roster.duplicate()}, bot_entry]}
+	var spec := CoopLane.make_spec(Secure.random_seed(), {"player": Secure.random_seed(), "opponent": Secure.random_seed()}, match_info,
+		str(b.get("profile", "")), str(encounter.get("terrain", "")))
 	var lane = BattleRunner.new(_coop_sim_factory)
-	lane.prepare(Secure.random_seed(), {"player": Secure.random_seed(), "opponent": Secure.random_seed()}, match_info)
-	lane.enable_tactics("opponent", str(b.get("profile", "")))
-	lane.apply_opening_terrain(str(encounter.get("terrain", "")), "opponent")
+	lane.prepare(int(spec["seed"]), spec["draw_seeds"], spec["match"])
+	lane.enable_tactics("opponent", str(spec["profile"]))
+	lane.apply_opening_terrain(str(spec["terrain"]), "opponent")
 	coop_runners[seat_name] = lane
+	var ls := LaneSync.new()
+	ls.spec = spec
+	ls.local = human.connected and human.caps.has(LANE_CAP) and lane.supports_local()
+	lanes[seat_name] = ls
+
+
+# ---------------------------------------------------------------- 合作本地对局
+
+# 该席位正在本地运行自己的对局（补赛的观战者不算）
+func _lane_is_local(seat_name: String) -> bool:
+	var ls: LaneSync = lanes.get(seat_name)
+	return ls != null and ls.local and coop_active.has(seat_name)
+
+
+# 客户端进度 {tick, hash_tick?, hash?, over?}：只记录，推进在 tick() 中进行（同一帧先处理消息再推进，输入顺序不变）
+func _on_lane_progress(seat: Seat, msg: Dictionary) -> void:
+	if not is_coop() or state != "playing" or not _lane_is_local(seat.name):
+		return
+	# 上一场（如补赛前第一轮）的进度可能晚到：只认本场
+	if not msg.has("match_seq") or int(msg["match_seq"]) != match_seq:
+		return
+	var ls: LaneSync = lanes[seat.name]
+	var lane: BattleRunner = coop_runners[seat.name]
+	if bool(msg.get("decline", false)):
+		_lane_fallback(seat.name, "declined")
+		return
+	var t := int(msg["tick"])
+	if t > ls.confirmed:
+		ls.confirmed = t
+	if msg.has("hash"):
+		var ht := int(msg["hash_tick"])
+		if ht >= lane.tick() and ht > ls.checked_through and ls.hashes.size() < LANE_MAX_HASHES:
+			ls.hashes[ht] = str(msg["hash"])
+	if bool(msg.get("over", false)) and ls.client_over_tick < 0:
+		ls.client_over_tick = t
+
+
+# 本地对局的出牌：客户端在推进到 tick 之后、推进到 tick+1 之前已生效；这里排队，本线到达该 tick 时同样生效后再回 ack。
+func _queue_lane_input(seat: Seat, seq: int, card_id: String, target: Dictionary, tick_v: Variant) -> void:
+	var ls: LaneSync = lanes[seat.name]
+	var lane: BattleRunner = coop_runners[seat.name]
+	var t := int(tick_v) if (tick_v is int or tick_v is float) else -1
+	if t < lane.tick() or t > maxi(ls.confirmed, lane.tick()) + LANE_MAX_AHEAD or ls.input_count >= LANE_MAX_INPUTS:
+		_commit_ack(seat, seq, false, "invalid_tick")
+		_lane_fallback(seat.name, "late_input" if t >= 0 and t < lane.tick() else "bad_input")
+		return
+	if not ls.inputs.has(t):
+		ls.inputs[t] = []
+	(ls.inputs[t] as Array).append({"seq": seq, "card_id": card_id, "target": target})
+	ls.input_count += 1
+	ls.queued_seqs[seq] = true
+
+
+# 按客户端进度逐 tick 推进本线：到达每个 tick 先比对指纹、再应用该 tick 的输入；不超过客户端进度，也不超过本线服务端时钟。
+func _run_local_lane(seat_name: String) -> void:
+	var ls: LaneSync = lanes[seat_name]
+	var lane: BattleRunner = coop_runners[seat_name]
+	var rate := maxi(1, lane.tick_rate())
+	var clock_tick := int(ls.clock * float(rate))
+	if ls.confirmed >= 0:
+		var target := mini(mini(ls.confirmed, clock_tick + LANE_SLACK_TICKS), lane.tick() + LANE_MAX_STEPS)
+		while true:
+			var t := lane.tick()
+			if ls.checked_through < t:
+				ls.checked_through = t
+				if ls.hashes.has(t):
+					var expected := str(ls.hashes[t])
+					ls.hashes.erase(t)
+					if expected != lane.state_hash():
+						_lane_fallback(seat_name, "desync")
+						return
+			if not _apply_lane_inputs(seat_name, t):
+				return
+			if t >= target or lane.is_over():
+				break
+			lane.step_tick()
+	if lane.is_over():
+		return
+	if ls.client_over_tick >= 0 and lane.tick() >= ls.client_over_tick:
+		_lane_fallback(seat_name, "desync_end")
+	elif clock_tick - ls.confirmed > int(LANE_MAX_LAG * float(rate)):
+		# 按客户端进度判断落后（服务端自身卡顿后的分帧追赶不算客户端落后）
+		_lane_fallback(seat_name, "lag")
+
+
+func _apply_lane_inputs(seat_name: String, t: int) -> bool:
+	var ls: LaneSync = lanes[seat_name]
+	if not ls.inputs.has(t):
+		return true
+	var seat: Seat = seats[seat_name]
+	var lane: BattleRunner = coop_runners[seat_name]
+	var queued: Array = ls.inputs[t]
+	ls.inputs.erase(t)
+	ls.input_count -= queued.size()
+	for i in queued.size():
+		var item: Dictionary = queued[i]
+		ls.queued_seqs.erase(int(item["seq"]))
+		var r: Dictionary = lane.try_play("player", str(item["card_id"]), item["target"])
+		_commit_ack(seat, int(item["seq"]), bool(r["ok"]), str(r["reason"]))
+		if not bool(r["ok"]):
+			# 客户端已当作打出：两边状态从这里分叉。同一 tick 剩下的出牌不再生效，各回一个 ack
+			for rest in queued.slice(i + 1):
+				ls.queued_seqs.erase(int(rest["seq"]))
+				_commit_ack(seat, int(rest["seq"]), false, "not_playing")
+			_lane_fallback(seat_name, "rejected_input")
+			return false
+	return true
+
+
+# 本线不再重放时，排队中的出牌各回一个 ack（不生效）
+func _drop_lane_inputs(seat_name: String) -> void:
+	var ls: LaneSync = lanes.get(seat_name)
+	if ls == null:
+		return
+	var seat: Seat = seats[seat_name]
+	var ticks := ls.inputs.keys()
+	ticks.sort()
+	for t in ticks:
+		for item in ls.inputs[t]:
+			_commit_ack(seat, int(item["seq"]), false, "not_playing")
+	ls.inputs.clear()
+	ls.input_count = 0
+	ls.queued_seqs.clear()
+
+
+func _retire_lanes() -> void:
+	for n in lanes:
+		_drop_lane_inputs(str(n))
+	lanes.clear()
+
+
+# 退回服务端权威：此后本线按真实时间推进，事件与快照照常发给该席位。notify = false 时由调用方随后补发 start + 快照（重连）。
+func _lane_fallback(seat_name: String, reason: String, notify: bool = true) -> void:
+	var ls: LaneSync = lanes.get(seat_name)
+	if ls == null or not ls.local:
+		return
+	# 先把本线已重放出的事件发给其他观看者（本席位仍按本地跳过），否则这些事件会在快照之后再发给本席位一次
+	_flush_events()
+	ls.local = false
+	var seat: Seat = seats[seat_name]
+	_drop_lane_inputs(seat_name)
+	ls.hashes.clear()
+	var lane: BattleRunner = coop_runners.get(seat_name)
+	_log_info("coop_lane_fallback", {"seat": seat_name, "reason": reason, "tick": lane.tick() if lane != null else -1, "match_seq": match_seq})
+	if notify and seat.connected:
+		_send(seat_name, {"t": "lane_mode", "mode": "server", "reason": reason, "match_seq": match_seq})
+		_send_snapshot(seat)
 
 
 func _coop_intro_seconds() -> float:
@@ -1248,6 +1444,7 @@ func _forfeit(loser_team: String, loser_seat: String, now: float, why: String = 
 			return
 		coop_outcomes[loser_seat] = "lose"
 		coop_active.erase(loser_seat)
+		_drop_lane_inputs(loser_seat)
 		_check_coop_round(now, loser_seat, why)
 		return
 	var winner_team := "B" if loser_team == "A" else "A"
@@ -1282,6 +1479,7 @@ func _check_battle_over(now: float) -> void:
 				return
 			coop_outcomes[n] = "win" if lane.winner_team() == "A" else "lose"
 			coop_active.erase(n)
+			_drop_lane_inputs(n)
 			_broadcast_room()
 		_check_coop_round(now)
 		return
@@ -1315,6 +1513,7 @@ func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: Strin
 	coop_survivor = "s0" if a == "win" else "s1"
 	coop_round = 2
 	coop_active = [coop_survivor]
+	_retire_lanes()
 	# The other trainer takes the defeated partner's lane as a fresh 1v1.
 	_prepare_coop_runner(coop_survivor, 1 if coop_survivor == "s0" else 0)
 	match_seq += 1
@@ -1325,13 +1524,16 @@ func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: Strin
 		var s: Seat = seats[n]
 		if s.connected:
 			_send_start(s)
-			_send_snapshot(s)
+			if not _lane_is_local(n):
+				_send_snapshot(s)
 	_flush_events()
 
 
 func _finish(now: float, forfeit_seat: String = "", forfeit_why: String = "") -> void:
 	# coop_pve：按结束瞬间的在线状态判定各席位 reason（先于下面清理离线席位的准备状态）
 	if is_coop():
+		for n in lanes:
+			_drop_lane_inputs(str(n))
 		_record_coop_results(forfeit_seat, forfeit_why)
 		_roll_next_opponents()
 	for n in seat_order:
@@ -1501,8 +1703,13 @@ func tick(delta: float, now: float) -> void:
 				intro_left = maxf(0.0, intro_left - delta)
 				return
 			if is_coop():
-				for n in coop_active:
-					(coop_runners[n] as BattleRunner).advance(delta)
+				for n in coop_active.duplicate():
+					var ls: LaneSync = lanes.get(n)
+					if ls != null and ls.local:
+						ls.clock += delta
+						_run_local_lane(n)
+					else:
+						(coop_runners[n] as BattleRunner).advance(delta)
 			else:
 				runner.advance(delta)
 			_flush_events()
@@ -1515,7 +1722,7 @@ func tick(delta: float, now: float) -> void:
 				_snap_acc = fmod(_snap_acc, 1.0 / hz)
 				for n in seat_order:
 					var s: Seat = seats[n]
-					if s.connected:
+					if s.connected and not _lane_is_local(n):
 						_send_snapshot(s)
 		"waiting_for_guest", "both_joined":
 			if _release_offline_seats(now):
@@ -1563,7 +1770,7 @@ func _flush_events() -> void:
 			if raw_lane.is_empty():
 				continue
 			for n in seat_order:
-				if _runner_for(n) != lane or not (seats[n] as Seat).connected:
+				if _runner_for(n) != lane or not (seats[n] as Seat).connected or _lane_is_local(n):
 					continue
 				var filtered_lane := BattleRunner.filter_events(raw_lane, "" if coop_round == 2 and n != coop_survivor else "player")
 				for g in BattleRunner.group_by_tick(filtered_lane, lane.tick()):
@@ -1598,6 +1805,8 @@ func _send_start(seat: Seat) -> void:
 		msg["encounter"] = public_encounter()
 		msg["battle_id"] = battle_id
 		msg["intro_left"] = snappedf(intro_left, 0.01)
+		if _lane_is_local(seat.name):
+			msg["lane"] = CoopLane.to_wire((lanes[seat.name] as LaneSync).spec)
 		var claim: Dictionary = _claims.get(seat.name, {})
 		msg["claim_token"] = str(claim.get("token", ""))
 	_send(seat.name, msg)
