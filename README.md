@@ -1,4 +1,6 @@
-# Creature Arena
+# Pokémon Rumblefield
+
+[Play in your browser](https://creature-arena.pages.dev/). Pokémon battle automatically while you command a three-member team with swaps, shields, evolution, partner support and Ultimates. Play solo, challenge a friend, or team up for co-op adventures.
 
 当前版本实现了 [下一版战斗与手机体验交接](docs/next_combat_mobile_handoff.md) 的 P0 + P1（常驻换人牌、进化保留已损 HP、伙伴削弱、原作招式与暴击 / 状态、逐招特效、触摸列表、图鉴、体型、双人合作剧情）与 [孵蛋养成](docs/egg_hatching_progression.md)（随机 AI 挑战、蛋池与保底、即得即孵、存档）；共享接口见 [接口约定 v5](docs/v5_contract.md)。
 

@@ -152,7 +152,7 @@
     "progress.import.check": "Check",
     "progress.import.confirm": "Overwrite",
     "progress.import.done": "Import complete",
-    "progress.import.error.bad_format": "This is not a Creature Arena save export.",
+    "progress.import.error.bad_format": "This is not a Pokémon Rumblefield save export.",
     "progress.import.error.bad_json": "This is not valid save text.",
     "progress.import.error.bad_payload": "The save content is damaged.",
     "progress.import.error.bad_version": "The save version is not supported.",

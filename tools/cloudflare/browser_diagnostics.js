@@ -113,7 +113,7 @@
   };
   window.__creatureArenaDiagnosticText = () => {
     const engine = engineMetrics();
-    return [`Creature Arena diagnostic log`, `Build: ${build}`,
+    return [`Pokémon Rumblefield diagnostic log`, `Build: ${build}`,
       `Session: ${new Date(session.start).toISOString()}, ${session.visible ? 'foreground' : 'background'}`,
       `Viewport: ${viewport()}`,
       `Memory: wasm ${wasmMB()} MB (peak ${session.wasmPeak}); JS ${jsMB() ?? 'n/a'} MB (peak ${session.jsPeak || 'n/a'}); GPU textures peak ${session.texturePeak || 'n/a'} MB`,

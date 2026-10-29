@@ -1,6 +1,6 @@
 {
   "en": {
-    "menu.title": "Creature Arena",
+    "menu.title": "Pokémon Rumblefield",
     "menu.subtitle": "Command your team with cards",
     "menu.solo": "Solo Adventure",
     "menu.solo.hint": "Random battles and team building",
@@ -233,7 +233,7 @@
     "room.coop.difficulty_failed.invalid_state": "The match has already started; the difficulty can no longer change."
   },
   "zh_CN": {
-    "menu.title": "精灵竞技场",
+    "menu.title": "Pokémon Rumblefield",
     "menu.subtitle": "用卡牌指挥你的队伍",
     "menu.solo": "单人冒险",
     "menu.solo.hint": "随机挑战与编队养成",
