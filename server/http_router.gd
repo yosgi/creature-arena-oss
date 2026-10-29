@@ -22,7 +22,7 @@ const MIME := {
 	"css": "text/css; charset=utf-8",
 	"txt": "text/plain; charset=utf-8",
 }
-const NO_WEB_ROOT_PAGE := "<!doctype html><html><head><meta charset=\"utf-8\"><title>Creature Arena server</title></head><body><h1>Creature Arena server</h1><p>The room API is running, but the web build was not found. Export the Web build to the configured web_root (default build/web) and restart.</p></body></html>"
+const NO_WEB_ROOT_PAGE := "<!doctype html><html><head><meta charset=\"utf-8\"><title>Pokémon Rumblefield server</title></head><body><h1>Pokémon Rumblefield server</h1><p>The room API is running, but the web build was not found. Export the Web build to the configured web_root (default build/web) and restart.</p></body></html>"
 
 var config: Dictionary = {}
 var config_hash: String = ""   # 战斗内容指纹（game_server 启动时填入；空 = 未知），/healthz 返回供部署冒烟比对

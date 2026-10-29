@@ -371,7 +371,7 @@ func _test_app_main_settings() -> void:
 	_check(app.get_children().filter(func(c: Node) -> bool: return c.get_script() == SettingsPanel).size() == 1, "overlay not duplicated")
 	(app.settings_panel.lang_buttons["en"] as Button).pressed.emit()
 	var menu_now = app.screen
-	_check(Loc.get_locale() == "en" and str(menu_now.title_label.text) == "Creature Arena", "language switch refreshes the menu behind the overlay")
+	_check(Loc.get_locale() == "en" and str(menu_now.title_label.text) == "Pokémon Rumblefield", "language switch refreshes the menu behind the overlay")
 	app.settings_panel.close_button.pressed.emit()
 	await process_frame
 	_check(app.settings_panel == null, "overlay closed")

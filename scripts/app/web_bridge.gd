@@ -121,7 +121,7 @@ func log_diagnostic(kind: String, detail: String = "") -> void:
 func diagnostic_text() -> String:
 	if is_web():
 		return _js_string("window.__creatureArenaDiagnosticText ? window.__creatureArenaDiagnosticText() : 'Diagnostics unavailable'")
-	return "Creature Arena diagnostic log\n" + "\n".join(_diagnostic_events)
+	return "Pokémon Rumblefield diagnostic log\n" + "\n".join(_diagnostic_events)
 
 
 # 浏览器首选语言（navigator.languages[0] / navigator.language）；非 Web 返回 ""
