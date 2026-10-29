@@ -45,6 +45,8 @@ signal coop_result_received(result: Dictionary, claim_token: String)
 signal team_ping_received(seat: String, kind: String)
 # 合作本地对局被服务端改回权威快照模式（docs/coop_local_lanes.md）
 signal lane_mode_changed(mode: String, reason: String, match_seq: int)
+# 决胜战：队友（失败方）的支援排在本地对局的某个 tick 生效
+signal lane_support_received(tick: int, kind: String, unit_id: String, match_seq: int)
 
 enum State { IDLE, CONNECTING, AUTHENTICATING, ONLINE, WAITING_RETRY, CLOSED }
 
@@ -218,6 +220,14 @@ func send_lane_progress(fields: Dictionary) -> bool:
 	msg["t"] = "lane"
 	_send_raw(msg)
 	return true
+
+
+# 决胜战支援（失败方）：kind = shield | partner（unit_id = 自己的客串单位）
+func send_support(kind: String, unit_id: String = "") -> int:
+	var fields := {"kind": kind}
+	if unit_id != "":
+		fields["unit_id"] = unit_id
+	return _send_intent("support", fields)
 
 
 # 合作随机挑战：房主改难度（服务端仅开战前接受，倒计时中则取消倒计时；成功后两人 ready 清零）
@@ -481,6 +491,8 @@ func _handle_text(text: String) -> void:
 			result.erase("t")
 			result.erase("claim_token")
 			coop_result_received.emit(result, AppSettings.str_of(msg.get("claim_token", "")))
+		"lane_support":
+			lane_support_received.emit(AppSettings.to_int(msg.get("tick", -1), -1), AppSettings.str_of(msg.get("kind", "")), AppSettings.str_of(msg.get("unit_id", "")), AppSettings.to_int(msg.get("match_seq", -1), -1))
 		"lane_mode":
 			lane_mode_changed.emit(AppSettings.str_of(msg.get("mode", "")), AppSettings.str_of(msg.get("reason", "")), AppSettings.to_int(msg.get("match_seq", -1)))
 		"team_ping":

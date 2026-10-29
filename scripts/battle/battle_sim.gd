@@ -71,6 +71,11 @@ var units: Dictionary = {}          # unit_id -> BattleUnit
 var teams: Dictionary = {}          # side -> Array[String]（roster 顺序）
 var active: Dictionary = {}         # side -> unit_id，无在场单位为 ""
 var partner: Dictionary = {}        # side -> 助战伙伴 unit_id 或 ""
+# 双人冒险决胜战的支援（docs/coop_duel_adventure.md）：match 席位的 guests 为失败方的宝可梦，作为"客串助战"建在本席位，
+# 只能由支援方经 play_support 召为伙伴；不在 teams 中（不能换上场、不计胜负与超时比分）。
+# support[side] = {pokeballs, progress}：支援方自己的精灵球（自然回复与上限同 resources.pokeballs），不花本席位的球。
+var guests: Dictionary = {}         # side -> Array[String] 客串单位 id
+var support: Dictionary = {}        # side -> {pokeballs: int, progress: float}
 var terrain: String = "neutral"
 var terrain_time_left: float = 0.0
 # Dictionary: id, move_id, owner_id, side, position, velocity, travel_left（+ 内部 target_id、ended）
@@ -163,6 +168,7 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_ma
 			roster.append(u.id)
 			slot += 1
 		teams[side] = roster
+	_setup_guests(p_match)
 	_emit("battle_started", {})
 	for side in sides:
 		var first := pick_swap_target(side, "")
@@ -415,7 +421,7 @@ func state_hash() -> String:
 		parts.append((draw_rng[side] as RandomNumberGenerator).state)
 	for side in sides:
 		var st: Dictionary = get_side_state(side)
-		parts.append([side, st, get_hand(side), String(partner.get(side, ""))])
+		parts.append([side, st, get_hand(side), String(partner.get(side, "")), support.get(side, {})])
 	for uid in units:
 		var u = units[uid]
 		parts.append([u.id, u.hp, u.max_hp, u.state, u.position, u.velocity, u.facing, u.target_id, u.current_move_id,
@@ -428,6 +434,105 @@ func state_hash() -> String:
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
 	return ctx.finish().hex_encode().substr(0, 16)
+
+
+# ---------------------------------------------------------------- 决胜战支援
+
+# match 席位的 guests（creature id 数组，最多 3 个，未知 id 跳过）→ 本席位的客串单位与支援精灵球
+func _setup_guests(p_match: Dictionary) -> void:
+	var seats: Variant = p_match.get("seats", [])
+	if not seats is Array:
+		return
+	var pb: Dictionary = config.section("resources").get("pokeballs", {})
+	for seat in seats:
+		if not seat is Dictionary or not sides.has(String((seat as Dictionary).get("side", ""))):
+			continue
+		var side := String(seat["side"])
+		var raw: Variant = (seat as Dictionary).get("guests", [])
+		if not raw is Array or (raw as Array).is_empty():
+			continue
+		var ids: Array[String] = []
+		for creature_id in raw:
+			var cid := String(creature_id)
+			if ids.size() >= 3 or config.creature(cid).is_empty():
+				continue
+			var u := BattleUnit.new()
+			u.setup("%s_g%d" % [side, ids.size()], side, 100 + ids.size(), cid, config.creature(cid), _scale_defaults())
+			u.team = team_of(side)
+			u.facing = _forward(side)
+			u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
+			units[u.id] = u
+			_prev_positions[u.id] = u.position
+			ids.append(u.id)
+		if not ids.is_empty():
+			guests[side] = ids
+			support[side] = {"pokeballs": int(pb.get("start", 0)), "progress": 0.0}
+
+
+func is_guest(unit_id: String) -> bool:
+	for side in guests:
+		if (guests[side] as Array).has(unit_id):
+			return true
+	return false
+
+
+func _tick_support() -> void:
+	var pb: Dictionary = config.section("resources").get("pokeballs", {})
+	var max_balls := int(pb.get("max", 0))
+	var interval := float(pb.get("natural_interval", 0.0))
+	for side in support:
+		var st: Dictionary = support[side]
+		if int(st["pokeballs"]) >= max_balls or interval <= 0.0:
+			st["progress"] = 0.0
+			continue
+		st["progress"] = float(st["progress"]) + tick_delta / interval
+		if float(st["progress"]) >= 1.0 - TIME_EPSILON:
+			st["progress"] = maxf(0.0, float(st["progress"]) - 1.0)
+			st["pokeballs"] = int(st["pokeballs"]) + 1
+			_emit("support_pokeballs_changed", {"side": side, "pokeballs": int(st["pokeballs"])})
+
+
+# 支援能否生效：kind = "shield"（护盾给本席位主战，花费同护盾卡）或 "partner"（召一只客串单位为伙伴，花费 / 时长同伙伴卡）。
+# 返回 {ok, reason}；reason 依次为：no_support / battle_over / bad_kind / no_target / not_guest / partner_active / fainted / cooldown / insufficient_pokeballs
+func can_support(side: String, kind: String, unit_id: String = "") -> Dictionary:
+	if not support.has(side):
+		return {"ok": false, "reason": "no_support"}
+	if is_over:
+		return {"ok": false, "reason": "battle_over"}
+	if kind != "shield" and kind != "partner":
+		return {"ok": false, "reason": "bad_kind"}
+	var act = get_active_unit(side)
+	if act == null or not act.is_alive() or not act.is_on_field():
+		return {"ok": false, "reason": "no_target"}
+	if kind == "partner":
+		if not (guests.get(side, []) as Array).has(unit_id):
+			return {"ok": false, "reason": "not_guest"}
+		if String(partner.get(side, "")) != "":
+			return {"ok": false, "reason": "partner_active"}
+		var g = units[unit_id]
+		if not g.is_alive():
+			return {"ok": false, "reason": "fainted"}
+		if g.partner_cooldown > 0.0:
+			return {"ok": false, "reason": "cooldown"}
+	if int(support[side]["pokeballs"]) < int(config.card(kind).get("cost", 0)):
+		return {"ok": false, "reason": "insufficient_pokeballs"}
+	return {"ok": true, "reason": ""}
+
+
+# 支援生效（确定性：服务端重放与客户端本地在同一 tick 调用得到相同结果；不能生效时什么都不改，发 support_failed）
+func play_support(side: String, kind: String, unit_id: String = "") -> bool:
+	var check := can_support(side, kind, unit_id)
+	if not bool(check["ok"]):
+		_emit("support_failed", {"side": side, "kind": kind, "unit_id": unit_id, "reason": String(check["reason"])})
+		return false
+	var def: Dictionary = config.card(kind)
+	support[side]["pokeballs"] = int(support[side]["pokeballs"]) - int(def.get("cost", 0))
+	_emit("support_used", {"side": side, "kind": kind, "unit_id": unit_id, "pokeballs": int(support[side]["pokeballs"])})
+	if kind == "shield":
+		apply_shield(get_active_unit(side), float(def.get("duration", 0.0)), float(def.get("damage_reduction", 0.0)))
+	else:
+		summon_partner(side, unit_id, float(def.get("duration", 0.0)))
+	return true
 
 
 # ---------------------------------------------------------------- 时间推进
@@ -456,6 +561,7 @@ func step() -> void:
 	_tick_shields()
 	_tick_statuses()
 	_tick_partners()
+	_tick_support()
 	rules.tick(self, tick_delta)
 	identity.tick(self, tick_delta)
 	for side in sides:
@@ -1996,7 +2102,7 @@ func _pick_barrel_position(cfg: Dictionary) -> Vector2:
 func _process_faints() -> void:
 	var newly: Array = []
 	for side in sides:
-		for uid in teams.get(side, []):
+		for uid in teams.get(side, []) + guests.get(side, []):
 			var u = units[uid]
 			if u.hp <= 0 and u.is_on_field():
 				newly.append(u)
@@ -2026,7 +2132,7 @@ func _process_faints() -> void:
 		var next_id := pick_swap_target(side, "")
 		if next_id != "":
 			swap_in(side, next_id, true)
-		elif String(partner.get(side, "")) != "":
+		elif String(partner.get(side, "")) != "" and not is_guest(String(partner[side])):
 			var pid := String(partner[side])
 			return_partner(side, "promoted")
 			swap_in(side, pid, true)
@@ -2471,6 +2577,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"teams": teams_out,
 		"active": active.duplicate(),
 		"partner": partner.duplicate(),
+		"guests": guests.duplicate(true),
+		"support": support.duplicate(true),
 		"units": us,
 		"projectiles": projs,
 		"bubble_bursts": bubble_bursts.duplicate(true),
@@ -2517,6 +2625,19 @@ func load_snapshot(snap: Dictionary) -> void:
 	for side in sides:
 		active[side] = String(active_snap.get(side, ""))
 		partner[side] = String(partner_snap.get(side, ""))
+	guests = {}
+	support = {}
+	var guests_snap: Dictionary = snap.get("guests", {}) if snap.get("guests", {}) is Dictionary else {}
+	var support_snap: Dictionary = snap.get("support", {}) if snap.get("support", {}) is Dictionary else {}
+	for side in sides:
+		if guests_snap.get(side, null) is Array:
+			var ids: Array[String] = []
+			for gid in guests_snap[side]:
+				ids.append(String(gid))
+			guests[side] = ids
+		if support_snap.get(side, null) is Dictionary:
+			var sp: Dictionary = support_snap[side]
+			support[side] = {"pokeballs": int(sp.get("pokeballs", 0)), "progress": float(sp.get("progress", 0.0))}
 	var units_snap: Dictionary = snap.get("units", {}) if snap.get("units", {}) is Dictionary else {}
 	var shield_cut: float = float(config.card("shield").get("damage_reduction", 0.0))
 	for uid in units.keys():

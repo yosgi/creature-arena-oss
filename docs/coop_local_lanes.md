@@ -39,6 +39,7 @@
 - `start.lane`：只发给支持本地对局、且本局由自己出战的合作席位。格式为 `{seed, draw_seeds: {player, opponent}, match, profile, terrain}`，种子用十进制字符串（JSON 数字会丢 63 位精度）。带 `lane` 的席位不再收到本局的快照和事件。
 - `lane`（客户端 → 服务端，无 seq、无 ack）：`{match_seq, tick, hash_tick?, hash?, over?, decline?}`，约每 0.2 秒一条；报告 `over` 后改为每秒补发一次（单条可能被限流丢弃）。`hash` 与 `hash_tick` 必须成对出现，且 `hash_tick` 不大于 `tick`。服务端只认 `match_seq` 等于本场的进度：第一轮晚到的进度不会落到补赛上。
 - `play_card.tick` 与 `play_card.match_seq`：本地对局的出牌两者都要带（带 `tick` 而缺 `match_seq` 或场次不符回 `not_playing`），本地对局的生效 tick 与场次。服务端排队，到达该 tick 时生效后再回 ack，所以这个 ack 可能晚于普通出牌的 1.5 秒超时，客户端不等它。排队期间重发同一 seq 会被静默忽略，每个 seq 仍然恰好一个 ack。暂停和开场期间到达的本地出牌也照常排队。ack 拒绝原因另有 `invalid_tick`（生效 tick 早于本线或超前太多），上一场的出牌回 `not_playing`。本线结束、退回服务端模式或进入下一场时，排队中的出牌各回一个 `not_playing`。
+- `lane_support`（服务端 → 本地运行的幸存者）：`{tick, kind, unit_id, match_seq}`，决胜战失败方的支援，必须在该 tick 生效；`tick` 不晚于本机当前 tick 时回 `decline`（见 [双人冒险](coop_duel_adventure.md) 的决胜战支援）。
 - `lane_mode`（服务端 → 客户端）：`{mode: "server", reason, match_seq}`，随后跟一份完整快照。
 
 ## 取舍
