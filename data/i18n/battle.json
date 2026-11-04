@@ -263,7 +263,19 @@
     "battle.support.reason.not_guest": "not one of your Pokémon",
     "battle.support.reason.on_field": "already on the field",
     "battle.support.reason.no_support": "support not available now",
-    "battle.support.reason.bad_kind": "rejected"
+    "battle.support.reason.bad_kind": "rejected",
+    "battle.result.details": "Battle data",
+    "battle.result.overview": "Overview",
+    "battle.result.seat_self": "You",
+    "battle.result.seat_mate": "Teammate",
+    "battle.result.seat_enemy": "Opponent {n}",
+    "battle.result.column.damage": "Damage",
+    "battle.result.column.healing": "Healing",
+    "battle.result.column.received": "Taken",
+    "battle.result.hit_casts": "Ultimate hits {hits}/{casts}",
+    "battle.result.no_offensive_casts": "Ultimates used {casts}",
+    "battle.result.data_unavailable": "Full battle data is unavailable for this match.",
+    "battle.result.data_note": "Actual HP lost/restored. Healing credited to its source. Damage ultimates count once per cast that hurts an enemy."
   },
   "zh_CN": {
     "battle.hud.you": "我方",
@@ -529,6 +541,18 @@
     "battle.support.reason.not_guest": "不是你的宝可梦",
     "battle.support.reason.on_field": "已经在场上",
     "battle.support.reason.no_support": "现在不能支援",
-    "battle.support.reason.bad_kind": "被拒绝"
+    "battle.support.reason.bad_kind": "被拒绝",
+    "battle.result.details": "战斗数据",
+    "battle.result.overview": "返回概览",
+    "battle.result.seat_self": "自己",
+    "battle.result.seat_mate": "队友",
+    "battle.result.seat_enemy": "对手 {n}",
+    "battle.result.column.damage": "伤害",
+    "battle.result.column.healing": "治疗",
+    "battle.result.column.received": "承伤",
+    "battle.result.hit_casts": "伤害绝招命中 {hits}/{casts} 次",
+    "battle.result.no_offensive_casts": "绝招释放 {casts} 次",
+    "battle.result.data_unavailable": "本场未记录完整战斗数据。",
+    "battle.result.data_note": "仅计实际扣血与恢复；治疗归施放者。伤害绝招每次释放造成伤害即计一次命中。"
   }
 }

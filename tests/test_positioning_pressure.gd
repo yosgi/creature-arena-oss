@@ -22,13 +22,13 @@ func _initialize() -> void:
 		printerr("FAIL setup: units are not far apart")
 		quit(1)
 		return
-	if ai._try_attack(sim, melee, _target(ranged)):
-		printerr("FAIL melee unit fired from long range immediately")
+	if not ai._try_attack(sim, melee, _target(ranged)) or melee.current_move_id != "ember":
+		printerr("FAIL ready ranged opportunity was suppressed by the old chase timer")
 		quit(1)
 		return
 	ai._decide_goal(sim, ranged, _target(melee))
-	if not bool(ai._mem(ranged)["pressing"]) or ai._try_attack(sim, ranged, _target(melee)):
-		printerr("FAIL ranged pressure did not suppress distance trading")
+	if not bool(ai._mem(ranged)["pressing"]) or not ai._try_attack(sim, ranged, _target(melee)):
+		printerr("FAIL ranged pressure suppressed an in-range attack")
 		quit(1)
 		return
 	var desired_edge: float = Vector2(ai._mem(ranged)["goal_rel"]).length() - ranged.radius - melee.radius
@@ -36,9 +36,10 @@ func _initialize() -> void:
 		printerr("FAIL pressured ranged goal is outside contact range")
 		quit(1)
 		return
-	ai._mem(melee)["chase_time"] = 3.1
+	melee.move_cooldowns["ember"] = 0.0
+	ai._mem(melee)["chase_time"] = 0.0
 	if not ai._try_attack(sim, melee, _target(ranged)) or melee.current_move_id != "ember":
-		printerr("FAIL long chase has no ranged fallback")
+		printerr("FAIL ready ranged fallback requires a chase delay")
 		quit(1)
 		return
 	var contact_attacks := 0
@@ -62,5 +63,5 @@ func _initialize() -> void:
 		quit(1)
 		return
 	print("Contact attacks %d, ranged fallback attacks %d" % [contact_attacks, ranged_attacks])
-	print("PASS test_positioning_pressure: close first, intermittent ranged pressure, chase fallback")
+	print("PASS test_positioning_pressure: ready shots during pressure and actual melee contact in stage-one matches")
 	quit(0)
