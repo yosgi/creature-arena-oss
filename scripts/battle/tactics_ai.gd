@@ -13,6 +13,8 @@ extends RefCounted
 # 进化增加的 HP 能扛住"（增量改变结局）时进化——进化是即时的，不会在前摇中被打断。
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const TIME_EPSILON := 0.000001
+# 直接命中后的短期受压窗口，覆盖默认决策轮询间隔；不要求恰好撞上敌方前摇。
+const RECENT_DAMAGE_SECONDS := 1.25
 # 进化：在场单位 HP 比例低于此值时不投资进化（更可能被换下或倒地）。
 const EVOLVE_MIN_HP := 0.35
 # 伙伴：敌我距离小于此值视为交战；在场单位 HP 比例低于此值时优先召肉盾 / 辅助。
@@ -374,6 +376,9 @@ func _under_telegraph(sim, u) -> bool:
 
 
 func _under_pressure(sim) -> bool:
+	var u = sim.get_active_unit(side)
+	if u != null and u.last_direct_hit_tick >= 0 and float(sim.tick - u.last_direct_hit_tick) / float(sim.tick_rate) <= RECENT_DAMAGE_SECONDS:
+		return true
 	for e in sim.enemy_on_field_units(side):
 		if e.state == "attacking" or e.state == "channeling":
 			return true

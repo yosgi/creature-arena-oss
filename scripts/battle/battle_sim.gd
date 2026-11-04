@@ -1310,6 +1310,7 @@ func swap_in(side: String, in_id: String, forced: bool) -> void:
 # 新单位在本方出生点入场，enter_delay 秒内为 entering（不可行动、不可被打）。
 func _send_in(side: String, unit_id: String) -> void:
 	var u = units[unit_id]
+	u.last_direct_hit_tick = -1
 	active[side] = unit_id
 	_unit_ai.forget(unit_id)
 	u.is_partner = false
@@ -1328,6 +1329,7 @@ func _send_in(side: String, unit_id: String) -> void:
 # 伙伴入场：本方主战出生点 + 偏移，entering 后独立行动；持续 duration 秒。
 func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	var u = units[unit_id]
+	u.last_direct_hit_tick = -1
 	partner[side] = unit_id
 	_unit_ai.forget(unit_id)
 	u.is_partner = true
@@ -2469,6 +2471,12 @@ func _end(p_winner_team: String, reason: String) -> void:
 
 # 2v2 中带 side 的事件附加 team（事件所属席位的队伍）；1v1 事件保持 v3 字段不变。
 func _emit(type: String, fields: Dictionary) -> void:
+	# 所有直接命中（含绝招、个性反击）统一留下短期记忆；毒/地形持续跳伤不刷新。
+	if type == "damage" and int(fields.get("amount", 0)) > 0 and not bool(fields.get("periodic", false)):
+		var target = units.get(String(fields.get("target_id", "")))
+		var source = units.get(String(fields.get("source_id", "")))
+		if target != null and source != null and not same_team(target.side, source.side):
+			target.last_direct_hit_tick = tick
 	var ev := {"type": type, "time": elapsed, "tick": tick}
 	ev.merge(fields)
 	if mode == "2v2" and ev.has("side") and not ev.has("team"):
@@ -2503,6 +2511,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"current_move_id": u.current_move_id,
 			"action_time_left": u.action_time_left,
 			"action_cooldown": u.action_cooldown,
+			"last_direct_hit_tick": u.last_direct_hit_tick,
 			"move_cooldowns": u.move_cooldowns.duplicate(),
 			"shield_time_left": u.shield_time_left,
 			"shield_reduction": u.shield_reduction if u.has_shield() else 0.0,
@@ -2685,6 +2694,7 @@ func load_snapshot(snap: Dictionary) -> void:
 		u.current_move_id = String(d.get("current_move_id", ""))
 		u.action_time_left = float(d.get("action_time_left", 0.0))
 		u.action_cooldown = maxf(0.0, float(d.get("action_cooldown", 0.0)))
+		u.last_direct_hit_tick = clampi(int(d.get("last_direct_hit_tick", -1)), -1, tick)
 		var move_cds: Variant = d.get("move_cooldowns", {})
 		if move_cds is Dictionary:
 			for move_id in u.move_ids:
