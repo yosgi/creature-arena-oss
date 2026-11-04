@@ -35,6 +35,9 @@ const DEFAULTS := {
 const WINDOW_CD_SECONDS := 0.8
 # all_rounder：两次战术撤离的最短间隔（秒）。
 const RETREAT_GAP := 4.0
+# 切入的接敌预算独立于输出窗口，避免追击时间吃掉整个窗口；仍限制追击时长。
+const COMMIT_APPROACH_MAX := 8.0
+const COMMIT_ATTACK_MARGIN := 0.35
 # attacker：进入 / 离开 line_of_fire 的射程比例（滞回，避免边界上反复进出）。
 const LOF_ENTER := 1.0
 const LOF_EXIT := 0.85
@@ -50,7 +53,7 @@ func _m(u) -> Dictionary:
 	if not _mem.has(u.id):
 		_mem[u.id] = {"mode": "", "until": -1, "kites": [], "kite_cd": -1, "window": {}, "wait_since": -1, "commit_until": -1,
 			"disengage_until": -1, "retreat_until": -1, "last_retreat": -100000, "sign": 1.0 if u.team == "A" else -1.0, "goal": Vector2.ZERO,
-			"guard": {}}
+			"guard": {}, "commit_target": "", "commit_attacked": false, "approach_until": -1}
 	return _mem[u.id]
 
 
@@ -219,6 +222,38 @@ func _threat_dist(sim, u, e, prof: Dictionary) -> float:
 	return minf(r, 260.0) + u.radius + e.radius + float(prof["threat_margin"]) * 0.5
 
 
+# 开始切入：接敌 + 当前收招 + 一次辅助行动各有预算；输出窗口从首次伤害招式起手算。
+func _begin_speedster_commit(sim, u, e, prof: Dictionary) -> void:
+	var m := _m(u)
+	var reach := 0.0
+	for mid in u.move_ids:
+		var mv: Dictionary = sim.config.move(mid)
+		if String(mv.get("kind", "")) in ["melee", "dash"] and float(mv.get("power", 0.0)) > 0.0:
+			reach = maxf(reach, float(mv.get("range", 0.0)))
+	var travel: float = maxf(0.0, _edge(u, e) - reach) / maxf(1.0, sim.effective_speed(u))
+	var beat: float = sim.config.get_float("combat", "action_start_interval", 2.35) * sim.action_interval_multiplier(u)
+	var budget := clampf(travel + u.action_cooldown + beat + 1.0, maxf(3.0, float(prof["chase_seconds"])), COMMIT_APPROACH_MAX)
+	m["approach_until"] = int(sim.tick) + _ticks(sim, budget)
+	m["commit_until"] = -1
+	m["commit_target"] = e.id
+	m["commit_attacked"] = false
+	m["window"] = {}
+	_set_mode(sim, u, "flank_commit", e.id)
+
+
+# 只由普通伤害招式起手通知；吐丝、聚气等辅助技能不能消耗切入的输出窗口。
+# 一次攻击尝试即可启动窗口，不以命中为条件，避免追着闪避/免疫目标永不撤离。
+func on_attack_started(sim, u, target_id: String) -> void:
+	if u.role != "speedster" or not _mem.has(u.id):
+		return
+	var m := _m(u)
+	if String(m["mode"]) != "flank_commit" or String(m["commit_target"]) != target_id or bool(m["commit_attacked"]):
+		return
+	var seconds := maxf(float(profile(sim, u)["commit_seconds"]), u.action_cooldown + COMMIT_ATTACK_MARGIN)
+	m["commit_attacked"] = true
+	m["commit_until"] = int(sim.tick) + _ticks(sim, seconds)
+
+
 func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var m := _m(u)
 	var tick: int = sim.tick
@@ -233,19 +268,26 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	# 加速状态（高速移动、顺风等）期间直接切入、不撤离：否则游走 / 撤离阶段近战不出手，加速只让它绕得更快
 	var hasted: bool = sim.stat_mult(u, "speed") > 1.0 + TIME_EPSILON and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5
 	if hasted and mode != "flank_commit":
-		m["commit_until"] = tick + _ticks(sim, maxf(0.5, float(prof["commit_seconds"])))
-		m["window"] = {}
-		_set_mode(sim, u, "flank_commit", e.id)
+		_begin_speedster_commit(sim, u, e, prof)
 		return {"mode": "flank_commit"}
 	if mode == "flank_commit":
-		if (tick < int(m["commit_until"]) or hasted) and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5:
+		if String(m["commit_target"]) != e.id:
+			_begin_speedster_commit(sim, u, e, prof)
+		var healthy: bool = u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5
+		if healthy and not bool(m["commit_attacked"]) and tick < int(m["approach_until"]):
 			return {"mode": mode}
+		if healthy and bool(m["commit_attacked"]):
+			# 加速期间维持窗口余量；加速结束后还能完成后续出手，不会下一拍立即强制撤离。
+			if hasted:
+				m["commit_until"] = maxi(int(m["commit_until"]), tick + _ticks(sim, maxf(0.5, float(prof["commit_seconds"]))))
+			if tick < int(m["commit_until"]):
+				return {"mode": mode}
 		m["disengage_until"] = tick + _ticks(sim, float(prof["disengage_seconds"]))
 		_set_mode(sim, u, "disengage", e.id)
 		mode = "disengage"
 	if mode == "disengage":
 		if tick < int(m["disengage_until"]):
-			return {"mode": mode, "goal": _pick_point(sim, u, ai, e.position, away, threat * 1.1), "hold_fire": u.move_style != "ranged" and poke_range <= 0.0}
+			return {"mode": mode, "goal": _pick_point(sim, u, ai, e.position, away, threat * 1.1), "hold_fire": u.hp_ratio() <= float(prof["retreat_hp_ratio"]) * 0.5}
 		m["window"] = {}
 		m["wait_since"] = tick
 	# wait_window：在威胁距离边缘侧翼游走，读到窗口（反应延迟后、未误判）切入
@@ -272,13 +314,11 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	if tick - int(m["wait_since"]) >= _ticks(sim, float(prof["wait_patience"])):
 		commit = true
 	if commit:
-		m["commit_until"] = tick + _ticks(sim, maxf(0.5, float(prof["commit_seconds"])))
-		m["window"] = {}
-		_set_mode(sim, u, "flank_commit", e.id)
+		_begin_speedster_commit(sim, u, e, prof)
 		return {"mode": "flank_commit"}
 	var ang := deg_to_rad(30.0 + 60.0 * clampf(float(prof["flank_bias"]), 0.0, 1.0)) * float(m["sign"])
 	var goal := _pick_point(sim, u, ai, e.position, away.rotated(ang), threat)
-	# 等窗口时不压火：对手主动贴近就顺手出招（只在刚切入后的 disengage 阶段压火）
+	# 等窗口时不压火：对手主动贴近就顺手出招（残血 disengage 阶段仍优先逃生）
 	return {"mode": "wait_window", "goal": goal}
 
 

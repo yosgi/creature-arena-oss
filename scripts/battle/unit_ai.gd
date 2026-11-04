@@ -501,6 +501,7 @@ func _start_attack(sim, u, t: Dictionary, move_id: String) -> void:
 		"move_id": move_id,
 		"windup": float(mv.get("windup", 0.0)),
 	})
+	roles.on_attack_started(sim, u, String(t["id"]))
 	sim.identity.on_windup(sim, u, move_id)
 
 
@@ -630,6 +631,51 @@ func _status_enemy_in_reach(sim, u, mv: Dictionary, sid: String):
 	return best
 
 
+# 自我增益按预计接敌时间释放：让前摇/出手节拍尽量发生在接近途中，保留大部分增益时长。
+# 治疗、嘲讽等非能力增益仍走原条件；不缩短公共节拍、不改变招式 CD。
+func _self_buff_ready(sim, u, mv: Dictionary) -> bool:
+	if not _engaged(sim, u):
+		return false
+	var def: Dictionary = sim.config.status_def(String(mv.get("status", "")))
+	var stat := String(def.get("stat", ""))
+	var stages := int(def.get("stage_delta", 0))
+	var speed_buff: bool = (stat == "speed" and stages > 0) or float(def.get("speed_mult", 1.0)) > 1.0
+	var defense_buff: bool = (stat == "defense" and stages > 0) or float(def.get("defense_mult", 1.0)) > 1.0 or float(def.get("damage_taken_mult", 1.0)) < 1.0
+	var offensive_buff: bool = (stat in ["attack", "crit_stage"] and stages > 0) or float(def.get("attack_mult", 1.0)) > 1.0
+	if not speed_buff and not defense_buff and not offensive_buff:
+		return true
+	var windup := maxf(0.0, float(mv.get("windup", 0.0)))
+	if defense_buff and _protect_threat(sim, u, windup + 0.6):
+		return true
+	var eta := INF
+	var speed: float = sim.effective_speed(u)
+	if speed_buff:
+		# 速度增益本身能帮助接敌；用提升后的保守速度估计，不改单位状态。
+		speed *= maxf(float(def.get("speed_mult", 1.0)), 1.0 + float(maxi(0, stages)) * float((sim.config.section("combat").get("stat_stage_step", {}) as Dictionary).get("speed", 0.2)))
+	for enemy in sim.targetable_enemies(u.side):
+		var direction: Vector2 = (enemy.position - u.position).normalized()
+		var closing: float = maxf(1.0, speed - enemy.velocity.dot(direction))
+		for mid in u.move_ids:
+			var attack: Dictionary = sim.config.move(mid)
+			var kind := String(attack.get("kind", ""))
+			if float(attack.get("power", 0.0)) <= 0.0 or kind not in ["melee", "dash", "projectile", "volley"]:
+				continue
+			if _movement_style(sim, u) in ["melee", "tank"] and _pick_move(sim, u, "melee") != "" and kind in ["projectile", "volley"]:
+				continue
+			var distance: float = u.position.distance_to(enemy.position)
+			if kind in ["melee", "dash"]:
+				distance -= u.radius + enemy.radius
+			eta = minf(eta, maxf(0.0, distance - float(attack.get("range", 0.0))) / closing)
+	if eta == INF:
+		return false
+	var beat: float = float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 2.35))) * sim.action_interval_multiplier(u)
+	var duration: float = float(mv.get("duration", def.get("duration", 5.0)))
+	if speed_buff and eta <= TIME_EPSILON:
+		# 已贴身且能直接攻击时，不为移动增益空耗一个节拍；残血逃生或伤害招式长 CD 时仍可用。
+		return u.hp_ratio() < float(u.ai_profile.get("retreat_hp_ratio", 0.3)) or _attack_wait(sim, u) > beat
+	return eta <= minf(beat, duration * 0.4) + windup
+
+
 func _status_target(sim, u, mv: Dictionary):
 	var sid := String(mv.get("status", ""))
 	match sim.status_target_type(mv):
@@ -643,7 +689,7 @@ func _status_target(sim, u, mv: Dictionary):
 						best = e
 			return best
 		"self":
-			return u if _status_useful(sim, u, sid, false) and _engaged(sim, u) else null
+			return u if _status_useful(sim, u, sid, false) and _self_buff_ready(sim, u, mv) else null
 		"area_enemy":
 			# 以自己为圆心：范围内至少一个敌人用得上才放
 			var r: float = sim.status_area_radius(mv)
