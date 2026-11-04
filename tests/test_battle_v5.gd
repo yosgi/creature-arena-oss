@@ -1306,13 +1306,18 @@ func _test_effect_moves_ai() -> void:
 
 func _test_effect_no_draw() -> void:
 	# 8567ac4：resources.draw 已移除；draw_progress 恒为 0（这里确认效果招式也不改它）
-	var sim = _new_sim(22, _effect_cfg(["t_growl", "t_swords"]))
+	# 攻击增益现在按伤害招式的接敌窗口释放。保留一招伤害招式提供有效窗口，
+	# 但让它在本段全程冷却，只观察效果招式，避免把不必要的增益施放当作前提。
+	var sim = _new_sim(22, _effect_cfg(["quick_attack", "t_growl", "t_swords"]))
 	_settle(sim)
 	_pin(sim)
+	var me = sim.get_active_unit("player")
+	me.move_cooldowns["quick_attack"] = 999.0
 	sim.rules.sides["player"]["draw_progress"] = 0.0
 	var evs: Array = []
 	_step_seconds(sim, 5.0, evs)
 	_check(not _find(evs, "skill_used", {"move_id": "t_growl"}).is_empty() and not _find(evs, "skill_used", {"move_id": "t_swords"}).is_empty(), "effect moves used")
+	_check(_find(evs, "damage", {"source_id": me.id}).is_empty() and _find(evs, "attack_started", {"unit_id": me.id}).is_empty(), "only effect moves contribute during no-draw check")
 	_check(is_equal_approx(float(sim.get_side_state("player")["draw_progress"]), 0.0), "effect-only moves give no hit draw progress")
 
 

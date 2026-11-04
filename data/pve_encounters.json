@@ -924,15 +924,15 @@
     "bonus_floor": {
       "solo": {
         "normal": {
-          "hp": 1.03,
-          "attack": 1.03,
+          "hp": 1.0,
+          "attack": 1.0,
           "defense": 1.0
         }
       },
       "coop": {
         "normal": {
-          "hp": 1.05,
-          "attack": 1.04,
+          "hp": 1.02,
+          "attack": 1.02,
           "defense": 1.0
         },
         "hard": {
@@ -951,6 +951,9 @@
           "normal": [
             "defensive",
             "aggressive"
+          ],
+          "hard": [
+            "aggressive"
           ]
         },
         "tier_weights": {
@@ -958,14 +961,31 @@
             "common": 100
           },
           "normal": {
-            "common": 45,
-            "uncommon": 48,
-            "rare": 7
+            "common": 55,
+            "uncommon": 42,
+            "rare": 3
           },
           "hard": {
             "common": 30,
             "uncommon": 50,
             "rare": 20
+          }
+        }
+      },
+      "solo": {
+        "profiles": {
+          "easy": [
+            "defensive"
+          ]
+        },
+        "tier_weights": {
+          "easy": {
+            "common": 100
+          },
+          "normal": {
+            "common": 60,
+            "uncommon": 35,
+            "rare": 5
           }
         }
       }
