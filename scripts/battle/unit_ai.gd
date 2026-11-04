@@ -21,6 +21,7 @@ extends RefCounted
 #   个性层：临时姿态 immobile / no_attack、强制位移（击退 / 自身突进）期间不转向不移动；出手节拍 × sim.action_interval_multiplier；
 #   入场结束、前摇开始、突进开始 / 结束时通知 sim.identity（enter / enemy_windup / cast / dash_end 触发）。
 const RoleTactics := preload("res://scripts/battle/role_tactics.gd")
+const MovementPlanner := preload("res://scripts/battle/movement_planner.gd")
 
 const TIME_EPSILON := 0.000001
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
@@ -82,13 +83,7 @@ const DODGE_MARGIN := 6.0
 const DODGE_CHANCE := 0.55
 const DODGE_REACT_MIN := 0.05
 const DODGE_REACT_MAX := 0.25
-# 敌方绝招预警：每个预警掷一次反应延迟（秒）后全速移出区域。
-const ZONE_REACT_MIN := 0.15
-const ZONE_REACT_MAX := 0.5
 const ZONE_EXIT_MARGIN := 4.0
-const ZONE_FLEE_DIRECTIONS := 16
-# 逃离方向评估的前瞻时长（秒）。
-const ZONE_LOOKAHEAD := 0.6
 # 保护：威胁预计在（保护前摇 + 此余量）秒内落到自己身上时开保护。
 const PROTECT_MARGIN := 0.2
 # 只对 power 不低于此值的敌方招式开保护（避免为轻攻击浪费保护）。
@@ -115,7 +110,7 @@ func _mem(u) -> Dictionary:
 			"barrel_focus": 0.0, "barrel_giveup": 0.0,
 			"dash": {},
 			"seen": {},   # 投射物 / 预警 id -> {react, at_tick, sign}
-			"flee": {},   # 预警 id -> 逃离方向
+			"zone_plan": {}, "pursuit": {},
 		}
 	return _memory[u.id]
 
@@ -267,8 +262,8 @@ func _think(sim, u, dt: float) -> void:
 	# 0) 位于敌方绝招预警区域内（反应延迟过后）：优先移出
 	var zone = _zone_threat(sim, u) if not immobile else null
 	if zone != null:
-		_flee_zone(sim, u, zone, dt)
-		return
+		if _flee_zone(sim, u, zone, dt):
+			return
 	# 1) 自动绝招（主战、最终阶段、手动优先窗口已过、有合适目标）
 	if not no_act and not u.is_partner and _try_auto_signature(sim, u):
 		return
@@ -293,10 +288,17 @@ func _think(sim, u, dt: float) -> void:
 	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
 	# 6) 出手
-	if not no_act and not bool(intent.get("hold_fire", false)) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) \
+	if not no_act and (zone != null or not bool(intent.get("hold_fire", false))) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) \
 			and not _partner_holding_for_guard(sim, u) and _try_attack(sim, u, t):
 		return
 	if immobile:
+		_stop(u)
+		sim.set_unit_state(u, "idle", String(t["id"]))
+		_face(u, t["pos"])
+		return
+	if zone != null:
+		# No safer reachable route: utilities/attacks above remain available,
+		# but do not waste the remaining warning time shuffling inside the blast.
 		_stop(u)
 		sim.set_unit_state(u, "idle", String(t["id"]))
 		_face(u, t["pos"])
@@ -1051,14 +1053,50 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 
 func _goal_pos(sim, u, t: Dictionary) -> Vector2:
 	var mem := _mem(u)
-	return sim.arena.clamp_to_bounds(Vector2(t["pos"]) + Vector2(mem["goal_rel"]), u.radius + WALL_MARGIN)
+	var center: Vector2 = t["pos"]
+	var enemy = t.get("unit")
+	if enemy != null:
+		center = _pursuit_point(sim, u, enemy)
+	var goal: Vector2 = sim.arena.clamp_to_bounds(center + Vector2(mem["goal_rel"]), u.radius + WALL_MARGIN)
+	if center != Vector2(t["pos"]) and _goal_in_telegraph(sim, u, goal):
+		goal = sim.arena.clamp_to_bounds(Vector2(t["pos"]) + Vector2(mem["goal_rel"]), u.radius + WALL_MARGIN)
+	return goal
 
 
 func _goal_in_telegraph(sim, u, p: Vector2) -> bool:
 	for tele in sim.telegraphs:
-		if not sim.same_team(String(tele["side"]), u.side) and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
+		if not sim.same_team(String(tele["side"]), u.side) and _noticed_zone(sim, u, tele) and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
 			return true
 	return false
+
+
+func _anticipate(sim, enemy, seconds: float) -> Vector2:
+	return MovementPlanner.observed_position(sim, enemy, seconds)
+
+
+func _pursuit_point(sim, u, enemy) -> Vector2:
+	var reach: float = u.radius + enemy.radius
+	var melee := _pick_move(sim, u, "melee")
+	if melee != "":
+		reach += float(sim.config.move(melee).get("range", 0.0)) * ENGAGE_RATIO
+	# Stay on the current target when already in contact. Ranged units only
+	# lead when closing a gap, never walk out of a usable firing position.
+	if u.position.distance_to(enemy.position) <= reach + 10.0:
+		return enemy.position
+	if _movement_style(sim, u) in ["ranged", "support"] and u.position.distance_to(enemy.position) <= u.preferred_range + u.radius + enemy.radius:
+		return enemy.position
+	var cached: Dictionary = _mem(u)["pursuit"]
+	if cached.get("target", "") == enemy.id and sim.tick < int(cached.get("until", -1)):
+		return Vector2(cached["point"])
+	var point := MovementPlanner.intercept_position(sim, u, enemy, reach)
+	# Do not knowingly cut through an imminent danger area to intercept.
+	for fraction in [0.33, 0.66, 1.0]:
+		if _goal_in_telegraph(sim, u, u.position.lerp(point, fraction)):
+			point = enemy.position
+			break
+	_mem(u)["pursuit"] = {"target": enemy.id, "point": point,
+		"until": sim.tick + maxi(1, int(round(MovementPlanner.PLAN_SECONDS * sim.tick_rate)))}
+	return point
 
 
 # ---------------------------------------------------------------- 走位（移动层）
@@ -1133,7 +1171,13 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 			if rel.length_squared() < 0.01:
 				rel = u.position - tpos
 			var reach: float = float(sim.config.move(melee_id).get("range", 0.0)) * ENGAGE_RATIO + u.radius + float(t["radius"])
-			var engage: Vector2 = sim.arena.clamp_to_bounds(tpos + rel.normalized() * reach, u.radius)
+			var enemy = t.get("unit")
+			var center: Vector2 = _pursuit_point(sim, u, enemy) if enemy != null else tpos
+			# Approach the predicted contact from our current side, rather than
+			# orbiting an outdated side of a moving opponent.
+			if enemy != null and center.distance_to(tpos) > 2.0:
+				rel = u.position - center
+			var engage: Vector2 = sim.arena.clamp_to_bounds(center + rel.normalized() * reach, u.radius)
 			if not _goal_in_telegraph(sim, u, engage):
 				goal = engage
 	var to_goal: Vector2 = goal - u.position
@@ -1302,8 +1346,7 @@ func _seen(sim, u, threat_id: String, chance: float, react_min: float, react_max
 func _forget_stale(sim, u) -> void:
 	var mem := _mem(u)
 	var seen: Dictionary = mem["seen"]
-	var flee: Dictionary = mem["flee"]
-	if seen.is_empty() and flee.is_empty():
+	if seen.is_empty() and (mem["zone_plan"] as Dictionary).is_empty():
 		return
 	var live := {}
 	for p in sim.projectiles:
@@ -1313,57 +1356,62 @@ func _forget_stale(sim, u) -> void:
 	for k in seen.keys():
 		if not live.has(k):
 			seen.erase(k)
-	for k in flee.keys():
-		if not live.has(k):
-			flee.erase(k)
+	var plan: Dictionary = mem["zone_plan"]
+	if not plan.is_empty() and not live.has(String(plan["id"])):
+		mem["zone_plan"] = {}
+
+
+func _noticed_zone(sim, u, tele: Dictionary) -> bool:
+	var id := String(tele["id"])
+	var info: Dictionary = (_mem(u)["seen"] as Dictionary).get(id, {})
+	if info.is_empty():
+		var p := MovementPlanner.profile(u)
+		info = _seen(sim, u, id, float(p["notice"]), float(p["react_min"]), float(p["react_max"]))
+	return bool(info["react"]) and sim.tick >= int(info["at_tick"])
 
 
 # 覆盖本单位的敌方绝招预警（已过反应延迟）；没有返回 null。
 func _zone_threat(sim, u):
+	var chosen = null
 	for t in sim.telegraphs:
 		if sim.same_team(String(t["side"]), u.side):
 			continue
+		var mv: Dictionary = sim.config.move(String(t["move_id"]))
+		if float(mv.get("power", 0.0)) <= 0.0 and String(mv.get("status", "")) == "":
+			continue
+		if not _noticed_zone(sim, u, t):
+			continue
 		if sim.telegraph_depth(t, u.position, u.radius + ZONE_EXIT_MARGIN) <= 0.0:
 			continue
-		var info := _seen(sim, u, String(t["id"]), 1.0, ZONE_REACT_MIN, ZONE_REACT_MAX)
-		if int(sim.tick) < int(info["at_tick"]):
-			continue
-		return t
-	return null
+		if chosen == null or float(t["time_left"]) < float(chosen["time_left"]):
+			chosen = t
+	return chosen
 
 
-# 逃离方向每个预警只选一次（前瞻 ZONE_LOOKAHEAD 秒后与区域重叠最浅、且考虑边界），之后平滑全速移动；
-# 被边界挡住时重选。
-func _flee_zone(sim, u, tele: Dictionary, dt: float) -> void:
+# Replan at most once per short commitment interval, considering all noticed
+# warnings and nearby projectiles. A hopeless escape does not suppress attacks.
+func _flee_zone(sim, u, tele: Dictionary, dt: float) -> bool:
 	var mem := _mem(u)
-	var flee: Dictionary = mem["flee"]
 	var tid := String(tele["id"])
+	var plan: Dictionary = mem["zone_plan"]
+	if plan.is_empty() or String(plan.get("id", "")) != tid or sim.tick >= int(plan.get("until", -1)):
+		plan = MovementPlanner.escape_plan(sim, u, tele, mem["seen"], mem["heading"])
+		plan["id"] = tid
+		plan["until"] = sim.tick + maxi(1, int(round(MovementPlanner.PLAN_SECONDS * sim.tick_rate)))
+		mem["zone_plan"] = plan
+	if not bool(plan["evade"]):
+		return false
+	var to_goal: Vector2 = Vector2(plan["goal"]) - u.position
+	if to_goal.length() < ARRIVE_RADIUS:
+		mem["zone_plan"] = {}
+		return false
 	var enemy = sim.units.get(String(tele["unit_id"]))
 	sim.set_unit_state(u, "retreating", enemy.id if enemy != null else "")
-	if not flee.has(tid):
-		flee[tid] = _pick_flee_dir(sim, u, tele)
-	var dir: Vector2 = flee[tid]
 	var want: float = sim.effective_speed(u) * dt
-	var moved := _steer(sim, u, dir, 1.0, INF, dt)
+	var moved := _steer(sim, u, to_goal.normalized(), 1.0, to_goal.length(), dt)
 	if moved < want * 0.3:
-		flee[tid] = _pick_flee_dir(sim, u, tele)
-
-
-func _pick_flee_dir(sim, u, tele: Dictionary) -> Vector2:
-	var look: float = sim.effective_speed(u) * ZONE_LOOKAHEAD
-	var heading: Vector2 = _mem(u)["heading"]
-	var best_dir := Vector2.ZERO
-	var best_score := INF
-	for i in ZONE_FLEE_DIRECTIONS:
-		var dir := Vector2.RIGHT.rotated(TAU * float(i) / float(ZONE_FLEE_DIRECTIONS))
-		var cand: Vector2 = sim.arena.clamp_to_bounds(u.position + dir * look, u.radius)
-		var score: float = sim.telegraph_depth(tele, cand, u.radius + ZONE_EXIT_MARGIN)
-		if bool(_mem(u)["moving"]) and heading.length_squared() > 0.5:
-			score -= heading.dot(dir) * 2.0
-		if score < best_score:
-			best_score = score
-			best_dir = dir
-	return best_dir
+		plan["until"] = mini(int(plan["until"]), sim.tick + maxi(1, int(round(BLOCKED_SECONDS * sim.tick_rate))))
+	return true
 
 
 # 来袭敌方投射物的横向闪避方向（单位向量）；无需闪避返回 ZERO。靠墙时选离墙的一侧。
