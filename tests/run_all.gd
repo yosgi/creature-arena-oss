@@ -16,6 +16,7 @@ const TESTS := [
 	"res://tests/test_ultimate_patterns.gd",
 	"res://tests/test_combat_feel.gd",
 	"res://tests/test_positioning_pressure.gd",
+	"res://tests/test_ai_foundations.gd",
 	"res://tests/test_identity_core.gd",
 	"res://tests/test_identity_data.gd",
 	"res://tests/test_identity_a_ref.gd",

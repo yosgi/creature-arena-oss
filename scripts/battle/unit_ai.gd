@@ -204,11 +204,13 @@ func _tick_move_cooldowns(u, dt: float) -> void:
 			u.move_cooldowns[move_id] = rest if rest > TIME_EPSILON else 0.0
 
 
-# 某 kind 的伤害招式（power > 0）；power <= 0 的同 kind 招式视为效果招式，不在此返回。
+# 某 kind 的伤害招式（power > 0）；projectile 包含同样按弹道射程出手的 volley。
+# power <= 0 的招式视为效果招式，不在此返回。
 func _pick_move(sim, u, kind: String) -> String:
 	for move_id in u.move_ids:
 		var mv: Dictionary = sim.config.move(move_id)
-		if String(mv.get("kind", "")) == kind and float(mv.get("power", 0.0)) > 0.0:
+		var move_kind := String(mv.get("kind", ""))
+		if (move_kind == kind or (kind == "projectile" and move_kind == "volley")) and float(mv.get("power", 0.0)) > 0.0:
 			return move_id
 	return ""
 
@@ -219,8 +221,16 @@ func _cooldown_left(u, move_id: String) -> float:
 	return float(u.move_cooldowns.get(move_id, 0.0))
 
 
+# 最终配招可能在姿态之后被覆盖；没有近战伤害招式时不沿用贴身画像。
+# 只修共享走位层，保留单位的定位、姿态与肉盾护卫等职业战术。
+func _movement_style(sim, u) -> String:
+	if u.move_style in ["melee", "tank"] and _pick_move(sim, u, "melee") == "" and _pick_move(sim, u, "dash") == "" and _pick_move(sim, u, "projectile") != "":
+		return "support" if u.role == "supporter" else "ranged"
+	return u.move_style
+
+
 func _profile(sim, u) -> Dictionary:
-	return sim.config.move_style(u.move_style)
+	return sim.config.move_style(_movement_style(sim, u))
 
 
 # 同队另一只在场单位：优先本席位（主战的伙伴 / 伙伴的主战），否则取最近的队友席位单位（2v2）。
@@ -239,6 +249,7 @@ func _ally(sim, u):
 # ---------------------------------------------------------------- 主流程
 
 func _think(sim, u, dt: float) -> void:
+	var style := _movement_style(sim, u)
 	_forget_stale(sim, u)
 	var mem := _mem(u)
 	# v7 临时姿态：immobile 不移动，no_attack 不发起新动作（缩壳 / 侧移后的停顿等）
@@ -296,7 +307,7 @@ func _think(sim, u, dt: float) -> void:
 	# 7) 走位：决策时刻选短期位置点，之后平滑移动
 	var edge: float = u.position.distance_to(t["pos"]) - u.radius - float(t["radius"])
 	var melee_id := _pick_move(sim, u, "melee")
-	if (u.move_style == "melee" or u.move_style == "tank") and melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
+	if (style == "melee" or style == "tank") and melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
 		mem["chase_time"] = float(mem["chase_time"]) + dt
 	else:
 		mem["chase_time"] = 0.0
@@ -448,6 +459,7 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 # ---------------------------------------------------------------- 出手
 
 func _try_attack(sim, u, t: Dictionary) -> bool:
+	var style := _movement_style(sim, u)
 	var d: float = u.position.distance_to(t["pos"])
 	var edge: float = d - u.radius - float(t["radius"])
 	var melee_id := _pick_move(sim, u, "melee")
@@ -461,9 +473,9 @@ func _try_attack(sim, u, t: Dictionary) -> bool:
 		# 近战与肉盾先追到接触距离；追不上时每隔几秒允许一次远程补刀。
 		if melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
 			var poking_speedster: bool = u.role == "speedster" and roles.mode_of(u) in ["wait_window", "disengage"]
-			if (u.move_style == "melee" or u.move_style == "tank") and not poking_speedster and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
+			if (style == "melee" or style == "tank") and not poking_speedster and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
 				return false
-			if u.move_style == "ranged" and bool(_mem(u)["pressing"]):
+			if style == "ranged" and bool(_mem(u)["pressing"]):
 				return false
 		# 远程画像在贴身且近战即将就绪时不急着发射（交给走位拉开）
 		var too_close: bool = d < u.preferred_range * MIN_FIRE_RATIO and melee_id != "" and _cooldown_left(u, melee_id) < 0.3
@@ -910,6 +922,7 @@ func _try_auto_signature(sim, u) -> bool:
 
 # 选一个锚定在目标上的短期位置点（goal_rel = 目标点 − 目标位置），随机只来自 sim.rng。
 func _decide_goal(sim, u, t: Dictionary) -> void:
+	var style := _movement_style(sim, u)
 	var mem := _mem(u)
 	var prof := _profile(sim, u)
 	var tpos: Vector2 = t["pos"]
@@ -920,11 +933,11 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 	var rf: Array = prof.get("range_factor", [1.0, 1.0]) if prof.get("range_factor", [1.0, 1.0]) is Array else [1.0, 1.0]
 	var r_edge: float = u.preferred_range * sim.rng.randf_range(float(rf[0]), float(rf[rf.size() - 1]))
 	# 远程单位间歇性压进，带近战招式时贴到近战射程；保持几秒，不会每次决策都反复横跳。
-	if u.move_style == "ranged" and int(sim.tick) >= int(mem["press_until_tick"]):
+	if style == "ranged" and int(sim.tick) >= int(mem["press_until_tick"]):
 		var pressure_chance: float = float(prof.get("pressure_chance_with_melee", 0.0)) if _pick_move(sim, u, "melee") != "" else float(prof.get("pressure_chance", 0.0))
 		mem["pressing"] = sim.rng.randf() < pressure_chance
 		mem["press_until_tick"] = int(sim.tick) + maxi(1, int(round(float(prof.get("pressure_seconds", 4.0)) * float(sim.tick_rate))))
-	if u.move_style == "ranged" and bool(mem["pressing"]):
+	if style == "ranged" and bool(mem["pressing"]):
 		var press_melee := _pick_move(sim, u, "melee")
 		if press_melee != "":
 			r_edge = minf(r_edge, float(sim.config.move(press_melee).get("range", 0.0)) * 0.65)
@@ -941,7 +954,7 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 	# preferred_range 可以比实际招式射程远；否则到达目标点后会站在打不到敌人的位置。
 	var shot_id := _pick_move(sim, u, "projectile")
 	var close_id := _pick_move(sim, u, "melee")
-	if (u.move_style == "melee" or u.move_style == "tank") and close_id != "":
+	if (style == "melee" or style == "tank") and close_id != "":
 		r_edge = minf(r_edge, float(sim.config.move(close_id).get("range", 0.0)) * 0.75)
 	elif shot_id != "":
 		var shot_range: float = float(sim.config.move(shot_id).get("range", 0.0))
@@ -969,7 +982,7 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 			var away: Vector2 = ally.position - tpos
 			away = away.normalized() if away.length_squared() > 0.01 else bearing
 			var guard_point: Vector2
-			if u.move_style == "tank":
+			if style == "tank":
 				guard_point = tpos + away * dist_c
 			else:
 				guard_point = ally.position + away * (ally.radius + u.radius + 40.0)
@@ -1004,7 +1017,13 @@ func _goal_in_telegraph(sim, u, p: Vector2) -> bool:
 
 # ---------------------------------------------------------------- 走位（移动层）
 
+# 停步滞回只能留在实际射程内；短招式不能因 +12px 的容差停在够不着的位置。
+func _melee_hold_edge(reach: float, already_holding: bool) -> float:
+	return minf(maxf(0.0, reach - 0.25), reach * 0.8 + (HOLD_HYSTERESIS if already_holding else 0.0))
+
+
 func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
+	var style := _movement_style(sim, u)
 	var tpos: Vector2 = t["pos"]
 	var mem := _mem(u)
 	var already_holding: bool = bool(mem["holding"]) and String(mem["hold_target"]) == String(t["id"])
@@ -1012,18 +1031,18 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	# 近战依招式实际射程，远程依站位偏好，避免每次重选随机位置后绕着目标不停走。
 	var edge_now: float = u.position.distance_to(tpos) - u.radius - float(t["radius"])
 	var hold: bool = false
-	if u.move_style == "melee" or u.move_style == "tank":
+	if style == "melee" or style == "tank":
 		var hold_melee := _pick_move(sim, u, "melee")
 		if hold_melee != "":
-			hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8 + (HOLD_HYSTERESIS if already_holding else 0.0)
+			hold = edge_now <= _melee_hold_edge(float(sim.config.move(hold_melee).get("range", 0.0)), already_holding)
 	else:
 		var hold_proj := _pick_move(sim, u, "projectile")
 		if hold_proj != "":
 			var retreat_at: float = u.preferred_range * float(_profile(sim, u).get("retreat_when_closer_than", 0.0))
-			if u.move_style == "ranged" and bool(_mem(u)["pressing"]):
+			if style == "ranged" and bool(_mem(u)["pressing"]):
 				var press_melee := _pick_move(sim, u, "melee")
 				if press_melee != "":
-					hold = edge_now <= float(sim.config.move(press_melee).get("range", 0.0)) * 0.8
+					hold = edge_now <= _melee_hold_edge(float(sim.config.move(press_melee).get("range", 0.0)), false)
 				else:
 					hold = edge_now <= u.preferred_range * 0.6
 			else:
@@ -1032,11 +1051,11 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 		else:
 			var hold_melee := _pick_move(sim, u, "melee")
 			if hold_melee != "":
-				hold = edge_now <= float(sim.config.move(hold_melee).get("range", 0.0)) * 0.8 + (HOLD_HYSTERESIS if already_holding else 0.0)
+				hold = edge_now <= _melee_hold_edge(float(sim.config.move(hold_melee).get("range", 0.0)), already_holding)
 	mem["holding"] = hold
 	mem["hold_target"] = String(t["id"])
 	if hold and not _goal_in_telegraph(sim, u, u.position):
-		if u.move_style == "ranged" or u.move_style == "support":
+		if style == "ranged" or style == "support":
 			if int(sim.tick) < int(mem["step_until"]) and u.position.distance_to(Vector2(mem["step_goal"])) > ARRIVE_RADIUS:
 				_move_direct(sim, u, t, Vector2(mem["step_goal"]), dt)
 				return
@@ -1060,7 +1079,7 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	# 近战 / 肉盾（或只能近战打木桶）在近战就绪时切入；保持当前方位角，不额外抽随机数
 	var melee_id := _pick_move(sim, u, "melee")
 	if bool(t["attackable"]) and melee_id != "" and _cooldown_left(u, melee_id) <= 0.0:
-		var wants_melee: bool = u.move_style == "melee" or u.move_style == "tank"
+		var wants_melee: bool = style == "melee" or style == "tank"
 		if not (t["barrel"] as Dictionary).is_empty() and _pick_move(sim, u, "projectile") == "":
 			wants_melee = true
 		if wants_melee:
