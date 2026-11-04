@@ -117,6 +117,9 @@ func _test_parse_copy_of() -> void:
 			<Index>1</Index>
 			<FrameWidth>48</FrameWidth>
 			<FrameHeight>56</FrameHeight>
+			<RushFrame>0</RushFrame>
+			<HitFrame>1</HitFrame>
+			<ReturnFrame>1</ReturnFrame>
 			<Durations>
 				<Duration>2</Duration>
 				<Duration>4</Duration>
@@ -141,6 +144,7 @@ func _test_parse_copy_of() -> void:
 		var s: Dictionary = info["Strike"]
 		_check(int(s["frame_width"]) == 48 and int(s["frame_height"]) == 56, "parse: CopyOf frame size")
 		_check(str(s["source"]) == "Attack", "parse: CopyOf source = Attack")
+		_check(int(s["hit_frame"]) == 1 and int(s["rush_frame"]) == 0 and int(s["return_frame"]) == 1, "parse: CopyOf carries attack timing markers")
 		var d: PackedInt32Array = s["durations"]
 		_check(d.size() == 3 and d[2] == 6, "parse: CopyOf durations %s" % [d])
 	if info.has("Walk"):

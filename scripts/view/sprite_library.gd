@@ -38,6 +38,9 @@ class SpriteAnim extends RefCounted:
 	var durations: PackedFloat32Array = PackedFloat32Array()   # 秒
 	var frame_ends: PackedFloat32Array = PackedFloat32Array()  # 累计结束时间
 	var total_time: float = 0.0
+	var rush_frame: int = -1
+	var hit_frame: int = -1
+	var return_frame: int = -1
 	var loop: bool = true
 	var frames: Array = []   # Array[Array[Texture2D]]，长度 dir_count
 
@@ -75,6 +78,12 @@ class SpriteAnim extends RefCounted:
 
 	func is_finished(t: float) -> bool:
 		return t >= total_time
+
+	func frame_start(index: int) -> float:
+		return frame_ends[clampi(index - 1, 0, frame_ends.size() - 1)] if index > 0 and not frame_ends.is_empty() else 0.0
+
+	func impact_time() -> float:
+		return frame_start(hit_frame) if hit_frame >= 0 else total_time * 0.45
 
 
 # 一只角色的全部动画
@@ -133,6 +142,15 @@ class SpriteSet extends RefCounted:
 		anim.frame_count = count
 		anim.loop = anim_name == "idle" or anim_name == "walk"
 		anim.set_durations(secs)
+		anim.rush_frame = int(entry.get("rush_frame", -1))
+		anim.hit_frame = int(entry.get("hit_frame", -1))
+		anim.return_frame = int(entry.get("return_frame", -1))
+		if anim.hit_frame < 0 or anim.hit_frame >= count:
+			anim.hit_frame = -1
+		if anim.rush_frame < 0 or anim.rush_frame > anim.hit_frame:
+			anim.rush_frame = -1
+		if anim.return_frame < anim.hit_frame or anim.return_frame >= count:
+			anim.return_frame = -1
 		anim.dir_count = 8 if rows >= 8 else 1
 		for row in anim.dir_count:
 			var row_frames: Array = []
@@ -213,6 +231,7 @@ static func parse_anim_data(path: String) -> Dictionary:
 	var a_fh := 0
 	var a_copy := ""
 	var a_durs := PackedInt32Array()
+	var a_marks: Dictionary = {}
 	while parser.read() == OK:
 		var node_type := parser.get_node_type()
 		if node_type == XMLParser.NODE_ELEMENT:
@@ -224,6 +243,7 @@ static func parse_anim_data(path: String) -> Dictionary:
 				a_fh = 0
 				a_copy = ""
 				a_durs = PackedInt32Array()
+				a_marks = {}
 				field = ""
 			elif in_anim:
 				field = "" if parser.is_empty() else n
@@ -244,12 +264,19 @@ static func parse_anim_data(path: String) -> Dictionary:
 					a_durs.append(txt.to_int())
 				"CopyOf":
 					a_copy = txt
+				"RushFrame":
+					a_marks["rush_frame"] = txt.to_int()
+				"HitFrame":
+					a_marks["hit_frame"] = txt.to_int()
+				"ReturnFrame":
+					a_marks["return_frame"] = txt.to_int()
 		elif node_type == XMLParser.NODE_ELEMENT_END:
 			var n := parser.get_node_name()
 			if n == "Anim" and in_anim:
 				in_anim = false
 				if a_name != "":
 					raw[a_name] = {"frame_width": a_fw, "frame_height": a_fh, "durations": a_durs, "copy_of": a_copy}
+					(raw[a_name] as Dictionary).merge(a_marks)
 			field = ""
 	# 展开 CopyOf（最多追 8 层，防循环）
 	var result: Dictionary = {}
@@ -271,6 +298,9 @@ static func parse_anim_data(path: String) -> Dictionary:
 			"frame_height": int(entry["frame_height"]),
 			"durations": entry["durations"],
 			"source": cur_name,
+			"rush_frame": int(entry.get("rush_frame", -1)),
+			"hit_frame": int(entry.get("hit_frame", -1)),
+			"return_frame": int(entry.get("return_frame", -1)),
 		}
 	return result
 
