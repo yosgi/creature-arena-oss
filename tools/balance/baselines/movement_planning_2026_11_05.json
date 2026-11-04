@@ -1,0 +1,261 @@
+{
+  "baseline_commit": "77d8ededb14908a0fe632c16206f8d31503fa086",
+  "revision": "2026-11-05-purposeful-movement",
+  "note": "Targeted behavior sample, not roster-wide strength or human win rate. Both sides start stage one and evolve through normal resources/tactics.",
+  "probe_source": "https://github.com/yosgi/creature-arena/blob/0c39bef0b6fbd1627150549d6365e58f09cb8518/tools/ai_audit/ai_behavior_probe.gd",
+  "samples": {
+    "before": {
+      "options": {
+        "matches": "36",
+        "only": "weedle,spearow,kabuto,rattata,ponyta,scyther",
+        "out": "/private/tmp/arena-movement-old.json",
+        "profile": "default",
+        "seed-base": "8100",
+        "size": "3",
+        "stage": "1",
+        "vs": "squirtle,machop,bulbasaur"
+      },
+      "global": {
+        "draws": 0.0,
+        "matches": 36,
+        "seconds": 2867.29999999993,
+        "wall_ms": 34980
+      },
+      "roles": {
+        "all": {
+          "totals": {
+            "active_s": 5490.900000000375,
+            "attacks": 1779,
+            "ready_out_range_s": 852.8666666666569,
+            "reversals": 194,
+            "approach_retreat_flips": 290,
+            "stuck_s": 0.0666666666666666
+          },
+          "attacks_per_min": 19.439,
+          "ready_outside_pct": 15.532,
+          "reversals_per_min": 2.12,
+          "approach_retreat_flips_per_min": 3.169
+        },
+        "speedster": {
+          "totals": {
+            "active_s": 2753.100000000244,
+            "attacks": 829,
+            "ready_out_range_s": 602.6999999999915,
+            "reversals": 192,
+            "approach_retreat_flips": 257,
+            "stuck_s": 0.0666666666666666
+          },
+          "attacks_per_min": 18.067,
+          "ready_outside_pct": 21.892,
+          "reversals_per_min": 4.184,
+          "approach_retreat_flips_per_min": 5.601
+        },
+        "all_rounder": {
+          "totals": {
+            "active_s": 675.166666666786,
+            "attacks": 223,
+            "ready_out_range_s": 83.26666666666651,
+            "reversals": 0,
+            "approach_retreat_flips": 4,
+            "stuck_s": 0.0
+          },
+          "attacks_per_min": 19.817,
+          "ready_outside_pct": 12.333,
+          "reversals_per_min": 0.0,
+          "approach_retreat_flips_per_min": 0.355
+        },
+        "defender": {
+          "totals": {
+            "active_s": 1060.799999999801,
+            "attacks": 417,
+            "ready_out_range_s": 88.7999999999985,
+            "reversals": 0,
+            "approach_retreat_flips": 1,
+            "stuck_s": 0.0
+          },
+          "attacks_per_min": 23.586,
+          "ready_outside_pct": 8.371,
+          "reversals_per_min": 0.0,
+          "approach_retreat_flips_per_min": 0.057
+        },
+        "attacker": {
+          "totals": {
+            "active_s": 1001.8333333335439,
+            "attacks": 310,
+            "ready_out_range_s": 78.1000000000003,
+            "reversals": 2,
+            "approach_retreat_flips": 28,
+            "stuck_s": 0.0
+          },
+          "attacks_per_min": 18.566,
+          "ready_outside_pct": 7.796,
+          "reversals_per_min": 0.12,
+          "approach_retreat_flips_per_min": 1.677
+        }
+      }
+    },
+    "after": {
+      "options": {
+        "matches": "36",
+        "only": "weedle,spearow,kabuto,rattata,ponyta,scyther",
+        "out": "/private/tmp/arena-movement-audit/final.json",
+        "profile": "default",
+        "seed-base": "8100",
+        "size": "3",
+        "stage": "1",
+        "vs": "squirtle,machop,bulbasaur"
+      },
+      "global": {
+        "draws": 0.0,
+        "matches": 36,
+        "seconds": 2842.99999999993,
+        "wall_ms": 30273
+      },
+      "roles": {
+        "all": {
+          "totals": {
+            "active_s": 5450.5666666670195,
+            "attacks": 1763,
+            "ready_out_range_s": 826.2333333333256,
+            "reversals": 203,
+            "approach_retreat_flips": 257,
+            "stuck_s": 0.09999999999999999
+          },
+          "attacks_per_min": 19.407,
+          "ready_outside_pct": 15.159,
+          "reversals_per_min": 2.235,
+          "approach_retreat_flips_per_min": 2.829
+        },
+        "speedster": {
+          "totals": {
+            "active_s": 2728.4666666669063,
+            "attacks": 810,
+            "ready_out_range_s": 573.9666666666608,
+            "reversals": 202,
+            "approach_retreat_flips": 210,
+            "stuck_s": 0.09999999999999999
+          },
+          "attacks_per_min": 17.812,
+          "ready_outside_pct": 21.036,
+          "reversals_per_min": 4.442,
+          "approach_retreat_flips_per_min": 4.618
+        },
+        "all_rounder": {
+          "totals": {
+            "active_s": 727.7000000001481,
+            "attacks": 252,
+            "ready_out_range_s": 72.2000000000002,
+            "reversals": 1,
+            "approach_retreat_flips": 3,
+            "stuck_s": 0.0
+          },
+          "attacks_per_min": 20.778,
+          "ready_outside_pct": 9.922,
+          "reversals_per_min": 0.082,
+          "approach_retreat_flips_per_min": 0.247
+        },
+        "defender": {
+          "totals": {
+            "active_s": 1086.4999999997465,
+            "attacks": 427,
+            "ready_out_range_s": 92.03333333333171,
+            "reversals": 0,
+            "approach_retreat_flips": 0,
+            "stuck_s": 0.0
+          },
+          "attacks_per_min": 23.58,
+          "ready_outside_pct": 8.471,
+          "reversals_per_min": 0.0,
+          "approach_retreat_flips_per_min": 0.0
+        },
+        "attacker": {
+          "totals": {
+            "active_s": 907.9000000002171,
+            "attacks": 274,
+            "ready_out_range_s": 88.03333333333293,
+            "reversals": 0,
+            "approach_retreat_flips": 44,
+            "stuck_s": 0.0
+          },
+          "attacks_per_min": 18.108,
+          "ready_outside_pct": 9.696,
+          "reversals_per_min": 0.0,
+          "approach_retreat_flips_per_min": 2.908
+        }
+      }
+    }
+  },
+  "controlled_warning_geometry": {
+    "note": "Synthetic warning geometry, NOT a matchup balance sample. 8 seeds per family, 3 windups, real stage-one move sets/speeds.",
+    "radius": 75,
+    "windups": [
+      0.9,
+      1.2,
+      1.6
+    ],
+    "before": [
+      {
+        "casts": 24,
+        "family": "pikachu",
+        "flee_ticks": 429,
+        "hits": 13
+      },
+      {
+        "casts": 24,
+        "family": "rattata",
+        "flee_ticks": 645,
+        "hits": 11
+      },
+      {
+        "casts": 24,
+        "family": "machop",
+        "flee_ticks": 576,
+        "hits": 24
+      },
+      {
+        "casts": 24,
+        "family": "snorlax",
+        "flee_ticks": 568,
+        "hits": 24
+      },
+      {
+        "casts": 24,
+        "family": "chansey",
+        "flee_ticks": 564,
+        "hits": 21
+      }
+    ],
+    "after": [
+      {
+        "casts": 24,
+        "family": "pikachu",
+        "flee_ticks": 137,
+        "hits": 18
+      },
+      {
+        "casts": 24,
+        "family": "rattata",
+        "flee_ticks": 278,
+        "hits": 19
+      },
+      {
+        "casts": 24,
+        "family": "machop",
+        "flee_ticks": 0,
+        "hits": 24
+      },
+      {
+        "casts": 24,
+        "family": "snorlax",
+        "flee_ticks": 0,
+        "hits": 24
+      },
+      {
+        "casts": 24,
+        "family": "chansey",
+        "flee_ticks": 0,
+        "hits": 24
+      }
+    ]
+  }
+}
