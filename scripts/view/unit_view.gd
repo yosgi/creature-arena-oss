@@ -19,6 +19,7 @@ const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
 const RoleBadge := preload("res://scripts/view/role_badge.gd")
+const CombatMotion := preload("res://scripts/view/combat_motion.gd")
 
 const SPRITE_SCALE := 2.5        # 源像素 → 世界单位（略大于地形的 2×，保证手机上角色可读）
 const HURT_TIME := 0.32
@@ -160,6 +161,7 @@ var _hit_stop_chain := 0.0       # 本串已累计的顿帧
 var _hit_stop_rest := 0.0        # 解冻后经过的时间
 var _squash_dir := Vector2.RIGHT
 var last_pips: Array = []        # 最近一次 draw_hp_bar 画出的计数标记（测试用）
+var motion = CombatMotion.new()
 
 
 static func _g(u, key: String, fallback):
@@ -200,6 +202,7 @@ func init_from_unit(u, sprite_set, p_flip: bool = false, p_arena_size: Vector2 =
 		alive_view = false
 	_read_v3(u, 0.0)
 	_read_v5(u, 0.0, true)
+	motion.clock = float(absi(unit_id.hash()) % 1000) * TAU / 1000.0
 
 
 func _ratio(u) -> float:
@@ -241,6 +244,7 @@ static func _vec(v) -> Vector2:
 func snap_to(display_pos: Vector2) -> void:
 	position = display_pos
 	target_position = display_pos
+	motion.cancel()
 
 
 # 每帧同步 sim 中的单位
@@ -296,12 +300,15 @@ func update(delta: float, u) -> void:
 		windup_t += delta
 		if windup_t > windup_total + 0.08 or (state != "attacking" and windup_t > 0.05):
 			windup_t = -1.0
+	motion.advance(delta, vd, state, control, SpriteLibrary.dir_vector(dir))
 	# 动画选择：倒地 > 受击短暂覆盖 > 状态
 	var want := _anim_for_state(state)
 	if state == "fainted":
 		want = "faint"
 	elif hurt_timer > 0.0 and state != "attacking":
 		want = "hurt"
+	elif motion.recovering() and motion.kind != "signature":
+		want = "attack" # Finish the existing return frames while position keeps updating.
 	_set_anim(want)
 	var ctrl_rate := 1.0
 	if control == "sleep":
@@ -310,7 +317,7 @@ func update(delta: float, u) -> void:
 		ctrl_rate = 0.45
 	elif control == "stun":
 		ctrl_rate = 0.2
-	anim_time += vd * anim_rate * ctrl_rate * (WALK_ANIM_RATE if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
+	anim_time += vd * anim_rate * ctrl_rate * (WALK_ANIM_RATE * float(motion.profile.walk_rate) if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
 	if faint_time >= 0.0:
 		faint_time += delta
 		if faint_time > _faint_total() + FAINT_HOLD_TIME + FAINT_FADE_TIME:
@@ -405,6 +412,8 @@ func _read_v5(u, delta: float, first: bool) -> void:
 	var r_v = u.get("radius")
 	if r_v != null:
 		radius = float(r_v)
+	var form := str(_g(u, "form_id", creature_id))
+	motion.configure(form if form != "" else creature_id, radius, str(_g(u, "type", "")), str(_g(u, "secondary_type", "")))
 	var vs_v = u.get("visual_scale")
 	var want := 1.0 + STAGE_SCALE_STEP * float(evolution_stage - 1)
 	_has_visual_scale = vs_v != null
@@ -445,7 +454,7 @@ func _read_v5(u, delta: float, first: bool) -> void:
 			_trail_acc = 0.0
 			var tex := current_texture()
 			if tex != null:
-				trail.append({"pos": position, "tex": tex, "rect": sprite_rect(tex, current_scale())})
+				trail.append({"pos": position, "tex": tex, "rect": posed_rect(tex, current_scale())})
 				while trail.size() > TRAIL_MAX:
 					trail.pop_front()
 	elif not fast and not trail.is_empty():
@@ -477,6 +486,7 @@ func status_stacks(sid: String) -> int:
 
 # morph = false（低特效）：跳过剪影交替，直接揭晓闪光
 func on_evolved(morph: bool = true) -> void:
+	motion.cancel()
 	if not morph:
 		evo_morph = 0.0
 		evo_old_sprites = null
@@ -521,6 +531,11 @@ func evo_shows_new() -> bool:
 
 
 func _on_state_changed(old: String, s: String) -> void:
+	if old in ["attacking", "channeling"] and s not in ["attacking", "channeling"]:
+		if s == "hurt" or control in ["sleep", "stun"]:
+			motion.cancel()
+		else:
+			motion.release()
 	if s == "entering":
 		enter_timer = ENTER_TIME
 		alive_view = true
@@ -547,6 +562,7 @@ func _faint_total() -> float:
 
 func start_faint() -> void:
 	if faint_time < 0.0:
+		motion.cancel()
 		faint_time = 0.0
 		_set_anim("faint", true)
 		windup_t = -1.0
@@ -554,17 +570,19 @@ func start_faint() -> void:
 
 # ball > 0：先隐藏 ball 秒（精灵球飞行），再播放入场回弹
 func start_enter(ball: float = 0.0) -> void:
+	motion.cancel()
 	enter_timer = ENTER_TIME
 	enter_hold = maxf(0.0, ball)
 	alive_view = true
 	faint_time = -1.0
 
 
-func on_attack_started(move_id: String, p_target_id: String, windup: float) -> void:
+func on_attack_started(move_id: String, p_target_id: String, windup: float, kind: String = "melee") -> void:
 	windup_move_id = move_id
 	windup_target_id = p_target_id
 	windup_total = maxf(0.05, windup)
 	windup_t = 0.0
+	motion.start(move_id, kind, windup, SpriteLibrary.dir_vector(dir))
 	_set_anim("attack", true)
 	# 攻击动画拉伸到前摇 + 少许收招时间
 	var a = sprites.get_anim("attack") if sprites != null else null
@@ -574,16 +592,22 @@ func on_attack_started(move_id: String, p_target_id: String, windup: float) -> v
 
 # 绝招没有独立的角色序列帧时，以该宝可梦自己的八方向 Attack 动作完成施放。
 # 动作时长对齐预警；持续技保持末帧，直到模拟器退出 channeling。
-func on_signature_started(windup: float) -> void:
+func on_signature_started(windup: float, move_id: String = "") -> void:
+	motion.start(move_id, "signature", windup, SpriteLibrary.dir_vector(dir))
 	_set_anim("attack", true)
 	var a = sprites.get_anim("attack") if sprites != null else null
 	if a != null and a.total_time > 0.0:
 		anim_rate = clampf(a.total_time / maxf(0.15, windup), 0.45, 2.0)
 
 
-func on_damaged(heavy: bool = false) -> void:
+func on_attack_released(move_id: String) -> void:
+	motion.release(move_id)
+
+
+func on_damaged(heavy: bool = false, away: Vector2 = Vector2.ZERO) -> void:
 	flash_timer = FLASH_TIME
 	if heavy:
+		motion.hit(away)
 		hurt_timer = HURT_TIME
 		shake_timer = SHAKE_TIME
 		if state != "fainted" and state != "attacking":
@@ -630,7 +654,23 @@ func current_texture() -> Texture2D:
 	if a == null:
 		return null
 	var looping: bool = a.loop
+	if anim_name == "attack" and a.name == "attack" and motion.phase != "" and motion.kind != "signature":
+		return a.get_frame(dir, _attack_frame_time(a), false)
 	return a.get_frame(dir, anim_time, looping)
+
+
+func _attack_frame_time(anim) -> float:
+	var hit: float = anim.impact_time()
+	if motion.phase == "prepare":
+		var p: float = motion.progress()
+		var rush: float = anim.frame_start(anim.rush_frame) if anim.rush_frame >= 0 else hit * 0.25
+		return lerpf(0.0, rush, p / 0.65) if p < 0.65 else lerpf(rush, hit, (p - 0.65) / 0.35)
+	if motion.phase == "active":
+		return hit
+	var p: float = motion.recovery_progress()
+	var back: float = anim.frame_start(anim.return_frame) if anim.return_frame >= 0 else lerpf(hit, anim.total_time, 0.5)
+	back = maxf(hit, back) # Partial/old metadata must never rewind the attack on release.
+	return lerpf(hit, back, p / 0.45) if p < 0.45 else lerpf(back, anim.total_time, (p - 0.45) / 0.55)
 
 
 func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) -> Rect2:
@@ -639,6 +679,11 @@ func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) ->
 	var size := tex.get_size() * SPRITE_SCALE * extra_scale
 	var center := position - foot * SPRITE_SCALE * extra_scale - Vector2(0, hop_height)
 	return Rect2(center - size * 0.5, size)
+
+
+func posed_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
+	var rect := sprite_rect(tex, extra_scale)
+	return motion.apply(rect, position - Vector2(0, hop_height)) if faint_time < 0.0 and evo_morph <= 0.0 else rect
 
 
 # 透明度：入场闪烁渐显、倒地淡出
@@ -689,7 +734,7 @@ func draw_ground(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 		return
 	var r := radius * 1.05
 	ci.draw_set_transform(position, 0.0, Vector2(1.0, 0.42))
-	ci.draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.32 * a))
+	ci.draw_circle(Vector2.ZERO, r * motion.shadow_scale * clampf(1.0 - hop_height / 250.0, 0.72, 1.0), Color(0, 0, 0, 0.32 * a))
 	if faint_time < 0.0:
 		if is_partner:
 			# 伙伴：底部柔光 + 旋转虚线双环，与主战的实线底圈区分
@@ -722,7 +767,7 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 	if evo_morph > 0.0:
 		_draw_evo_morph(ci, now, a)
 		return
-	var r := _squashed(sprite_rect(tex, current_scale()))
+	var r := _squashed(posed_rect(tex, current_scale()))
 	r.position += shake_offset(now)
 	var mod := Color(1, 1, 1, a)
 	match control:

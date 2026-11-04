@@ -765,7 +765,7 @@ func handle_event(ev: Dictionary) -> void:
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
 				var amid: String = str(ev.get("move_id", ""))
-				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)))
+				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), str(_move(amid).get("kind", "melee")))
 				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
 				cast_ctx["k"] = _regular_vfx_scale(amid, v)
@@ -780,6 +780,8 @@ func handle_event(ev: Dictionary) -> void:
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
 			var owner = _views.get(str(ev.get("unit_id", "")))
+			if owner != null:
+				owner.on_attack_released(str(ev.get("move_id", "")))
 			var body_k := _body_vfx_scale(owner)
 			_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT * body_k), 5.0 * body_k, (29.0 if not is_low_effects() else 22.0) * body_k, col, 3.5, 0.24)
 		"projectile_ended":
@@ -1660,16 +1662,18 @@ func _show_damage(ev: Dictionary) -> void:
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 	var hit_pos: Vector2 = _body(v)
 	var kind: String = str(m.get("kind", ""))
+	var src = _views.get(str(ev.get("source_id", "")))
+	if src != null and kind in ["melee", "dash"]:
+		src.on_attack_released(move_id)
 	# v5：守住（protect）挡下的伤害：屏障涟漪 + "守住！"，不播受击
 	if amount <= 0 and (bool(ev.get("protected", ev.get("blocked", false))) or v.protected):
 		_on_protect_blocked({"unit_id": target_id})
 		return
 	if move_id != "":
-		v.on_damaged(is_heavy_hit(ev))
+		v.on_damaged(is_heavy_hit(ev), v.position - src.position if src != null else Vector2.ZERO)
 		var element: String = str(m.get("type", ""))
 		if amount > 0 and kind != "signature" and (is_heavy_hit(ev) or element in ["fire", "electric", "grass", "water", "ice", "poison", "ground", "rock"]):
 			_ground.impact(v.position, v.scale_shown, element)
-	var src = _views.get(str(ev.get("source_id", "")))
 	var body_k := _body_vfx_scale(src)
 	if (kind == "melee" or kind == "dash") and not is_low_effects():
 		var ang := 0.0
@@ -1782,7 +1786,7 @@ func _on_swapped(ev: Dictionary) -> void:
 		# 回收：红色剪影缩小并被拉向本方后方的精灵球（带 to 的残影走 _draw_recall_ghost）；低特效不画回收光束
 		var tex: Texture2D = out.current_texture()
 		if tex != null:
-			_ghosts.append({"tex": tex, "rect": out.sprite_rect(tex, out.current_scale()), "t": 0.0, "color": col,
+			_ghosts.append({"tex": tex, "rect": out.posed_rect(tex, out.current_scale()), "t": 0.0, "color": col,
 				"life": RECALL_LIFE, "to": _ball_point(out), "beam": not is_low_effects()})
 		_fx.spawn_ring(out.position, 6.0, 40.0, col, 3.5, 0.35, 0.45)
 		_sfx_cue("view_ball_recall", out, ev)
@@ -1822,7 +1826,7 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		_tele[id] = {"data": data, "time_left": w, "sim_tl": w, "seen": false, "gone": false, "gone_t": 0.0}
 	var v = _views.get(str(ev.get("unit_id", "")))
 	if v != null:
-		v.on_signature_started(float(ev.get("windup", 1.0)))
+		v.on_signature_started(float(ev.get("windup", 1.0)), str(ev.get("move_id", "")))
 		var col := _move_color(str(ev.get("move_id", "")))
 		_fx.spawn_ring(v.position, 6.0, 60.0, col, 6.0, 0.5, 0.45)
 		_fx.spawn_beam(v.position, col, 0.5)
@@ -1843,6 +1847,8 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var family := _ult_family(pattern)
 	var hits: Array = ev.get("hit_ids", [])
 	var caster = _views.get(str(ev.get("unit_id", "")))
+	if caster != null:
+		caster.on_attack_released(move_id)
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
@@ -2234,7 +2240,7 @@ func _draw_ultimate_clones(ci: CanvasItem) -> void:
 		for i in 3:
 			var angle := TAU * float(i) / 3.0 + age * 0.8
 			var offset := Vector2.RIGHT.rotated(angle) * 60.0
-			var rect: Rect2 = v.sprite_rect(tex, v.current_scale() * 0.88)
+			var rect: Rect2 = v.posed_rect(tex, v.current_scale() * 0.88)
 			rect.position += offset
 			ci.draw_texture_rect(tex, rect, false, Color(0.75, 0.95, 1.0, 0.48))
 
@@ -2531,7 +2537,7 @@ func _on_partner_returned(ev: Dictionary) -> void:
 		# 与主战换下同一套回收：白色剪影缩小被拉回伙伴色精灵球（光束 / 球为伙伴色）；低特效不画光束
 		var tex: Texture2D = v.current_texture()
 		if tex != null:
-			_ghosts.append({"tex": tex, "rect": v.sprite_rect(tex, v.current_scale()), "t": 0.0, "color": col,
+			_ghosts.append({"tex": tex, "rect": v.posed_rect(tex, v.current_scale()), "t": 0.0, "color": col,
 				"life": RECALL_LIFE, "to": _ball_point(v), "beam": not is_low_effects(), "recall": col})
 		_fx.spawn_ring(v.position, 30.0, 8.0, col, 4.0, 0.4, 0.45)
 		_spawn_key("battle.fx.partner_out", {}, _body(v, 3.4), col, 28.0, 1.0)
@@ -2589,6 +2595,7 @@ func _on_partner_skill(ev: Dictionary) -> void:
 	var move_id: String = str(ev.get("move_id", ""))
 	var m := _move(move_id)
 	var kind: String = str(m.get("kind", ""))
+	v.on_attack_started(move_id, str(ev.get("target_id", "")), float(m.get("windup", 0.3)), kind)
 	var col := _move_color(move_id)
 	var pcol := _partner_color(v.side)
 	var body_k := _body_vfx_scale(v)
@@ -2807,6 +2814,8 @@ func _on_skill_used(ev: Dictionary) -> void:
 	var move_id: String = str(ev.get("move_id", ""))
 	var col := _move_color(move_id)
 	var kind: String = str(ev.get("kind", _move(move_id).get("kind", "")))
+	if kind not in ["melee", "projectile", "volley", "dash", "signature"]:
+		v.on_attack_started(move_id, str(ev.get("target_id", "")), float(ev.get("windup", _move(move_id).get("windup", 0.3))), kind)
 	var body_k := _body_vfx_scale(v)
 	if kind == "signature":
 		_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)

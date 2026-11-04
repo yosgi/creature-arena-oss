@@ -46,11 +46,17 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if unlocked:
-		return
 	if (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey) and event.is_pressed():
+		# iOS can return from an interruption without a matching focus-in event.
+		# An input on the visible game is also a foreground recovery opportunity.
+		if OS.has_feature("web") and not bool(JavaScriptBridge.eval("document.visibilityState === 'visible'", true)):
+			return
+		var recovering := not unlocked or _backgrounded or (not muted and volume > 0.0 and _active >= 0 and _players[_active].stream_paused)
 		unlocked = true
-		_start_requested()
+		_backgrounded = false
+		_update_output()
+		if recovering:
+			_log_state("gesture")
 
 
 func _notification(what: int) -> void:
@@ -58,11 +64,11 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			_backgrounded = true
 			_pause_players(true)
+			_log_state("background")
 		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_WM_WINDOW_FOCUS_IN:
 			_backgrounded = false
-			if unlocked and not muted and volume > 0.0:
-				_pause_players(false)
-				_start_requested()
+			_update_output()
+			_log_state("foreground")
 
 
 func _process(delta: float) -> void:
@@ -81,7 +87,10 @@ func _process(delta: float) -> void:
 
 
 func set_track(key: String) -> void:
-	if key == current_track or not _tracks.has(key) or key in ["victory", "defeat"]:
+	if not _tracks.has(key) or key in ["victory", "defeat"]:
+		return
+	if key == current_track:
+		_start_requested()
 		return
 	current_track = key
 	_result_played = false
@@ -126,7 +135,7 @@ func set_muted(on: bool) -> void:
 
 
 func _update_output() -> void:
-	if muted or volume <= 0.0:
+	if not unlocked or _backgrounded or muted or volume <= 0.0:
 		_pause_players(true)
 	else:
 		_pause_players(false)
@@ -185,3 +194,12 @@ func _pause_players(paused: bool) -> void:
 		player.stream_paused = paused
 	if _result != null:
 		_result.stream_paused = paused
+
+
+func _log_state(reason: String) -> void:
+	if not OS.has_feature("web"):
+		return
+	var detail := "%s; track %s; volume %.2f; muted %s; unlocked %s; background %s; playing %s; paused %s" % [
+		reason, current_track, volume, muted, unlocked, _backgrounded,
+		_active >= 0 and _players[_active].playing, _active >= 0 and _players[_active].stream_paused]
+	JavaScriptBridge.eval("if (window.__creatureArenaLog) window.__creatureArenaLog('music', %s)" % JSON.stringify(detail), true)

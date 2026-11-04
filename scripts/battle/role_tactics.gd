@@ -183,11 +183,12 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var out_of_range: bool = dist > reach * (LOF_EXIT if in_lof else LOF_ENTER)
 	if blocked or out_of_range:
 		var want: float = minf(u.preferred_range + u.radius + e.radius, reach * 0.85)
-		var goal2 := _pick_point(sim, u, ai, e.position, away, want)
+		var center: Vector2 = ai._pursuit_point(sim, u, e)
+		var goal2 := _pick_point(sim, u, ai, center, away, want)
 		if blocked:
 			# 绕开遮挡：沿切向偏转，侧向由 sign 决定（进入模式时固定）
 			var perp := Vector2(-away.y, away.x) * float(m["sign"])
-			goal2 = _pick_point(sim, u, ai, e.position, (away + perp * 0.9).normalized(), want)
+			goal2 = _pick_point(sim, u, ai, center, (away + perp * 0.9).normalized(), want)
 		_set_mode(sim, u, "line_of_fire", e.id)
 		return {"mode": "line_of_fire", "goal": goal2}
 	_set_mode(sim, u, "", "")
@@ -340,7 +341,7 @@ func _all_rounder(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		m["retreat_until"] = tick + _ticks(sim, float(prof["retreat_seconds"]))
 		m["last_retreat"] = tick
 		_set_mode(sim, u, "tactical_retreat", e.id)
-		var away2: Vector2 = u.position - e.position
+		var away2: Vector2 = u.position - ai._anticipate(sim, e, 0.4)
 		away2 = away2.normalized() if away2.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
 		m["goal"] = _pick_point(sim, u, ai, u.position, away2, 90.0)
 		return {"mode": "tactical_retreat", "goal": Vector2(m["goal"])}
@@ -370,10 +371,11 @@ func _defender(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 				g["id"] = threat.id
 				g["at"] = tick + _react_ticks(sim, prof)
 			if tick >= int(g["at"]):
-				var dir: Vector2 = threat.position - ally.position
+				var ally_next: Vector2 = ai._anticipate(sim, ally, 0.35)
+				var dir: Vector2 = ai._anticipate(sim, threat, 0.35) - ally_next
 				dir = dir.normalized() if dir.length_squared() > 0.0001 else Vector2.UP
 				var gap: float = ally.radius + u.radius + 24.0 + 30.0 * (1.0 - clampf(float(prof["guard_bias"]), 0.0, 1.0))
-				var goal: Vector2 = sim.arena.clamp_to_bounds(ally.position + dir * minf(gap, maxf(0.0, bd - threat.radius - u.radius)), u.radius + ai.WALL_MARGIN)
+				var goal: Vector2 = sim.arena.clamp_to_bounds(ally_next + dir * minf(gap, maxf(0.0, bd - threat.radius - u.radius)), u.radius + ai.WALL_MARGIN)
 				_set_mode(sim, u, "guard_intercept", threat.id)
 				return {"mode": "guard_intercept", "goal": goal, "no_retreat": true}
 			return {"mode": String(m["mode"]), "no_retreat": true}
