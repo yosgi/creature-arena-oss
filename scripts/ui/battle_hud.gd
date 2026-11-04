@@ -409,6 +409,9 @@ func handle_event(ev: Dictionary) -> void:
 	_track_battle_stats(ev, type)
 	match type:
 		"battle_started":
+			_final_report = {}
+			_report_open = false
+			_report_side = viewer_side
 			_overlay_visible = false
 			_set_feedback({}, MUTED, 0.0, 0, true)
 		"card_played":
@@ -596,6 +599,8 @@ func _track_battle_stats(ev: Dictionary, type: String) -> void:
 
 func get_result_report_text() -> String:
 	var report := _authoritative_report()
+	if report.has("available") and not bool(report.available):
+		return Loc.t("battle.result.data_unavailable")
 	if bool(report.get("available", false)):
 		var totals := {"damage": 0, "healing": 0, "cards": 0, "evolutions": 0}
 		for row in get_result_unit_rows(viewer_side):
@@ -612,6 +617,8 @@ func get_result_report_text() -> String:
 
 func get_result_advice_text() -> String:
 	var report := _authoritative_report()
+	if report.has("available") and not bool(report.available):
+		return ""
 	if (not _stats_seen and not bool(report.get("available", false))) or _result_title != "defeat":
 		return ""
 	var stats: Dictionary = report.get("seats", {}).get(viewer_side, _battle_stats) if bool(report.get("available", false)) else _battle_stats
