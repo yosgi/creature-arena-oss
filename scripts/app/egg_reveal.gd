@@ -152,7 +152,7 @@ func _reveal() -> void:
 		result_box.add_child(memo_text)
 		result_box.add_child(_button("Done", Loc.t("progress.egg.reveal.done"), UiStyle.GREEN, close))
 		return
-	var form_id: String = content.stage1_form(fam)
+	var form_id: String = content.team_form(fam)
 	var icon := TextureRect.new()
 	icon.name = "Portrait"
 	icon.custom_minimum_size = Vector2(160, 160)

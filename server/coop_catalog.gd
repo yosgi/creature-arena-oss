@@ -85,7 +85,7 @@ func load_from(p_encounters_path: String, roster_path: String = ROSTER_PATH, con
 	if ter is Dictionary:
 		for id in ter:
 			terrains[str(id)] = true
-	var forms: Variant = roster_d.get("forms", [])
+	var forms: Variant = RosterCatalog.battle_forms(roster_d)
 	if forms is Array:
 		for f in forms:
 			if not f is Dictionary:

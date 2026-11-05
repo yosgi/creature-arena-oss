@@ -22,6 +22,7 @@ static func packs() -> Array[Dictionary]:
 static func load_default() -> Dictionary:
 	var roster := read_json(BASE)
 	roster["evolution_starters"] = {}
+	roster["evolution_routes"] = {}
 	var seen := {}
 	var dex_seen := {}
 	for f in roster.get("forms", []):
@@ -45,8 +46,44 @@ static func load_default() -> Dictionary:
 			_append_evolution(roster, str(family), pack["evolution_additions"][family])
 		for family in pack.get("evolution_starters", {}):
 			_register_evolution_starter(roster, str(family), pack["evolution_starters"][family])
+		for route in pack.get("evolution_routes", {}):
+			_register_evolution_route(roster, str(route), pack["evolution_routes"][route])
 	roster["forms"].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.dex) < int(b.dex))
 	return roster
+
+
+# A route is a separate team slot and unlock, with a shared opening and its own final form.
+# Keep the canonical Pokédex rows unique. Expand shared rows only for family/stage consumers.
+static func battle_forms(roster: Dictionary) -> Array:
+	var raw: Variant = roster.get("forms", [])
+	if not raw is Array:
+		return []
+	var forms: Array = raw
+	var out := forms.duplicate()
+	for route in roster.get("evolution_routes", {}):
+		var spec: Dictionary = roster["evolution_routes"][route]
+		for form in forms:
+			if str(form.family_id) == str(spec.source) and int(form.stage) < int(spec.stage):
+				var shared: Dictionary = form.duplicate()
+				shared["family_id"] = route
+				shared["max_stage"] = spec.stage
+				out.append(shared)
+	return out
+
+
+static func _register_evolution_route(roster: Dictionary, route: String, source: String) -> void:
+	var terminal: Array = roster["forms"].filter(func(f: Dictionary) -> bool: return str(f.family_id) == route)
+	var stage := int(terminal[0].stage) if terminal.size() == 1 else 0
+	var prefix: Array = roster["forms"].filter(func(f: Dictionary) -> bool:
+		return str(f.family_id) == source and int(f.stage) < stage)
+	var creature: Dictionary = roster["creatures"].get(route, {})
+	var stages: Array = creature.get("evolution", {}).get("stages", [])
+	if route == source or stage < 2 or prefix.size() != stage - 1 or stages.size() != 1 \
+			or int(stages[0].get("stage", 0)) != stage or int(terminal[0].max_stage) != stage \
+			or roster["evolution_routes"].has(route):
+		push_error("roster catalog: invalid evolution route %s from %s" % [route, source])
+		return
+	roster["evolution_routes"][route] = {"source": source, "stage": stage}
 
 static func _append_evolution(roster: Dictionary, family: String, stage: Dictionary) -> void:
 	var creature: Dictionary = roster["creatures"].get(family, {})

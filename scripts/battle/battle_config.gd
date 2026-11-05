@@ -8,6 +8,7 @@ extends RefCounted
 # docs/v7_unite_contract.md 1.2 / “引擎实现说明”。identity 只覆盖它写出的字段；缺文件或条目不合法时回退旧数据并记入 merge_issues。
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const DEFAULT_PATH := "res://data/battle_config.json"
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const CANON_PATH := "res://data/moves_canon.json"
@@ -75,6 +76,7 @@ static func load_default() -> RefCounted:
 			RosterCatalog.prepend_evolution_stage(merged["creatures"][family], str(family),
 				roster_data["evolution_starters"][family], _dict(_dict(merged.get("body_scale")).get("stage_defaults")))
 	var issues := merge_sources(merged, roster_data as Dictionary, canon)
+	issues.append_array(_apply_evolution_routes(merged, roster_data as Dictionary))
 	apply_roster_typing(merged, roster_data as Dictionary)
 	if canon_issue != "":
 		issues.append(canon_issue)
@@ -82,7 +84,9 @@ static func load_default() -> RefCounted:
 	var notes: Array[String] = []
 	for msg in IdentityData.issues():
 		issues.append("identity data: " + msg)
-	issues.append_array(apply_identity(merged, IdentityData.bundle(), notes))
+	var identities := IdentityData.bundle()
+	_extend_route_identities(identities, roster_data as Dictionary)
+	issues.append_array(apply_identity(merged, identities, notes))
 	# 个性层之后按形态落实审核配招；同招的形态专属数值微调仍保留。
 	var curated_moves: Variant = JSON.parse_string(FileAccess.get_file_as_string(CURATED_MOVES_PATH))
 	if curated_moves is Dictionary and (curated_moves as Dictionary).get("moves") is Dictionary:
@@ -177,11 +181,56 @@ static func merge_sources(base: Dictionary, roster: Dictionary, canon: Variant) 
 	return issues
 
 
+static func _apply_evolution_routes(base: Dictionary, roster: Dictionary) -> Array[String]:
+	var issues: Array[String] = []
+	var creatures: Dictionary = base["creatures"]
+	var defaults := _dict(_dict(base.get("body_scale")).get("stage_defaults"))
+	for route in roster.get("evolution_routes", {}):
+		var spec: Dictionary = roster["evolution_routes"][route]
+		var source: Dictionary = creatures.get(spec.source, {})
+		var terminal := BattleUnit.stage_entry(creatures[route], int(spec.stage))
+		if source.is_empty() or BattleUnit.max_stage_of(source) < int(spec.stage) - 1:
+			issues.append("evolution route %s: missing source stages from %s" % [route, spec.source])
+			continue
+		var creature := source.duplicate(true)
+		var stages: Array = []
+		for stage in range(1, int(spec.stage)):
+			var entry := BattleUnit.stage_entry(source, stage).duplicate(true)
+			entry["stage"] = stage
+			if not entry.has("visual_scale"):
+				entry["visual_scale"] = float(source.get("visual_scale", 1.0)) * BattleUnit.default_scale(
+					defaults, BattleUnit.max_stage_of(source), stage)
+			stages.append(entry)
+		stages.append(terminal.duplicate(true))
+		creature["evolution"] = {"max_stage": spec.stage, "stages": stages}
+		creatures[route] = creature
+	return issues
+
+
+static func _extend_route_identities(bundle: Dictionary, roster: Dictionary) -> void:
+	var families: Dictionary = bundle["families"]
+	for route in roster.get("evolution_routes", {}):
+		var spec: Dictionary = roster["evolution_routes"][route]
+		var source: Dictionary = families.get(spec.source, {})
+		var route_data: Dictionary = families.get(route, {}).duplicate(true)
+		if route_data.is_empty() or source.is_empty():
+			continue
+		for form_id in source["forms"]:
+			var form: Dictionary = source["forms"][form_id]
+			if int(form.stage) >= int(spec.stage):
+				continue
+			route_data["forms"][form_id] = form
+			var key := str(form.get("identity_key", ""))
+			if key != "" and source["identities"].has(key):
+				route_data["identities"][key] = source["identities"][key]
+		families[route] = route_data
+
+
 # The roster records the modern typing of each form; battle config stores families.
 # Copy both types onto every evolution stage so a form can gain a type on evolution.
 static func apply_roster_typing(base: Dictionary, roster: Dictionary) -> void:
 	var creatures: Dictionary = base.get("creatures", {})
-	for raw in roster.get("forms", []):
+	for raw in RosterCatalog.battle_forms(roster):
 		if not raw is Dictionary:
 			continue
 		var form: Dictionary = raw
@@ -205,7 +254,7 @@ static func apply_roster_typing(base: Dictionary, roster: Dictionary) -> void:
 static func apply_curated_loadouts(base: Dictionary, roster: Dictionary, forms: Dictionary) -> Array[String]:
 	var issues: Array[String] = []
 	var families := {}
-	for form in roster.get("forms", []):
+	for form in RosterCatalog.battle_forms(roster):
 		if not form is Dictionary:
 			continue
 		var form_id := String(form.get("id", ""))

@@ -1057,7 +1057,7 @@ func hatch_egg(egg_id: String) -> Dictionary:
 	var r: Dictionary = res.get("result", {})
 	var fam: String = str(r.get("family_id", ""))
 	return {"ok": bool(res["ok"]), "error": code, "retryable": is_retryable(code), "already": bool(r.get("already", false)),
-		"family_id": fam, "form_id": content.stage1_form(fam) if fam != "" else "", "newly_unlocked": bool(r.get("newly_unlocked", false)),
+		"family_id": fam, "form_id": content.team_form(fam) if fam != "" else "", "newly_unlocked": bool(r.get("newly_unlocked", false)),
 		"commemorative": fam == "" and bool(res["ok"])}
 
 
@@ -1347,6 +1347,8 @@ func record_seen(form_ids: Array) -> Dictionary:
 func is_family_known(family_id: String) -> bool:
 	if is_family_unlocked(family_id):
 		return true
+	if content.evolution_routes.has(family_id):
+		return is_form_seen(content.team_form(family_id))
 	for fid in content.forms_of_family(family_id):
 		if is_form_seen(str(fid)):
 			return true
@@ -1379,6 +1381,9 @@ func dex_state(form_id: String) -> String:
 		return DEX_UNSEEN
 	if is_family_unlocked(content.family_of(form_id)):
 		return DEX_UNLOCKED
+	for route in content.evolution_routes:
+		if is_family_unlocked(str(route)) and content.forms_of_family(str(route)).has(form_id):
+			return DEX_UNLOCKED
 	return DEX_SEEN if is_form_seen(form_id) else DEX_UNSEEN
 
 
@@ -1415,7 +1420,7 @@ func unlocked_families() -> Array:
 func team_choices() -> Array:
 	var out: Array = []
 	for fam in content.families:
-		out.append({"family": fam, "form_id": content.stage1_form(fam), "unlocked": is_family_unlocked(fam), "source": unlock_source(fam)})
+		out.append({"family": fam, "form_id": content.team_form(fam), "unlocked": is_family_unlocked(fam), "source": unlock_source(fam)})
 	return out
 
 

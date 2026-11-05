@@ -34,6 +34,7 @@ var forms: Array = []                   # 按图鉴编号排序的 form 字典
 var form_by_id: Dictionary = {}         # form id -> form 字典
 var families: Array[String] = []        # 进化线 id，按阶段 1 形态的图鉴编号排序
 var family_forms: Dictionary = {}       # family -> Array[String]（按阶段排序的 form id）
+var evolution_routes: Dictionary = {}   # alternate team family -> source/stage
 var starter_families: Array[String] = []
 var reward_source: Dictionary = {}      # family -> 解锁来源："egg"（孵蛋获得）；初始进化线不在其中
 var egg_tiers: Dictionary = {}          # tier -> {weight, hatch_sec, stars, families}
@@ -99,8 +100,14 @@ func _build(roster: Dictionary, pools: Dictionary) -> void:
 		var fd: Dictionary = f
 		var fid: String = str(fd["id"])
 		form_by_id[fid] = fd
+	evolution_routes = roster.get("evolution_routes", {})
+	for raw in RosterCatalog.battle_forms(roster):
+		if not raw is Dictionary:
+			continue
+		var fd: Dictionary = raw
+		var fid := str(fd.get("id", ""))
 		var fam: String = str(fd.get("family_id", ""))
-		if fam == "":
+		if fam == "" or not form_by_id.has(fid):
 			continue
 		if not family_forms.has(fam):
 			family_forms[fam] = []
@@ -280,6 +287,13 @@ func forms_of_family(family_id: String) -> Array:
 	return (family_forms.get(family_id, []) as Array).duplicate()
 
 
+# Alternate routes use the destination form on selection tiles and egg reveals.
+func team_form(family_id: String) -> String:
+	if evolution_routes.has(family_id):
+		return form_for(family_id, int(evolution_routes[family_id].stage))
+	return stage1_form(family_id)
+
+
 # 战斗配置里的家族 id 集合（family -> true）：供 PveRules.validate 等内容校验使用
 func known_families() -> Dictionary:
 	var out := {}
@@ -377,6 +391,8 @@ func form_name(form_id: String) -> String:
 
 
 func family_name(family_id: String) -> String:
+	if evolution_routes.has(family_id):
+		return Loc.t("pokemon.%s.route" % family_id)
 	return Loc.pokemon_name(family_id, 1)
 
 

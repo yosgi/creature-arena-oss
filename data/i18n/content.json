@@ -415,7 +415,9 @@
     "pokemon.natu.stage2": "Xatu",
     "pokemon.mareep.stage1": "Mareep",
     "pokemon.mareep.stage2": "Flaaffy",
-    "pokemon.mareep.stage3": "Ampharos"
+    "pokemon.mareep.stage3": "Ampharos",
+    "pokemon.bellossom.stage3": "Bellossom",
+    "pokemon.bellossom.route": "Bellossom Route"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -833,6 +835,8 @@
     "pokemon.natu.stage2": "天然鸟",
     "pokemon.mareep.stage1": "咩利羊",
     "pokemon.mareep.stage2": "茸茸羊",
-    "pokemon.mareep.stage3": "电龙"
+    "pokemon.mareep.stage3": "电龙",
+    "pokemon.bellossom.stage3": "美丽花",
+    "pokemon.bellossom.route": "美丽花路线"
   }
 }

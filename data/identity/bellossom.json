@@ -1,0 +1,85 @@
+{
+  "family_id": "bellossom",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "bellossom": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "bloomstep",
+      "preferred_range": 139,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.43,
+        "kite_bias": 0.5,
+        "strafe_bias": 0.58,
+        "retreat_hp_ratio": 0.32
+      },
+      "vfx": "mega_drain",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_bellossom.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "bloomstep": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "bellossom_drain",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_bellossom_giga_drain"
+            ]
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "heal",
+              "pct": 0.055
+            }
+          ],
+          "decision": "bellossom_drain",
+          "vfx": "mega_drain",
+          "sfx": ""
+        },
+        {
+          "id": "bellossom_poised",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_bellossom_quiver_dance"
+            ]
+          },
+          "icd": 9.2,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_crit",
+              "duration": 2.35
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_bellossom_giga_drain"
+              ],
+              "reduce": 0.65
+            }
+          ],
+          "decision": "bellossom_poised",
+          "vfx": "quiver_dance",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
