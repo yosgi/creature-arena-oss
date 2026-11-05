@@ -1,0 +1,128 @@
+{
+  "family_id": "natu",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "natu": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "quick_perch",
+      "preferred_range": 133,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.56,
+        "strafe_bias": 0.58,
+        "retreat_hp_ratio": 0.28
+      },
+      "vfx": "night_shade",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_natu.gd",
+        "phone_verified": false
+      }
+    },
+    "xatu": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "new_angle",
+      "preferred_range": 146,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.5,
+        "kite_bias": 0.54,
+        "strafe_bias": 0.66,
+        "retreat_hp_ratio": 0.3
+      },
+      "vfx": "psyshock",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_natu.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "quick_perch": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "natu_peck_exit",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_natu_peck"
+            ]
+          },
+          "icd": 5.1,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.35
+            }
+          ],
+          "decision": "natu_peck_exit",
+          "vfx": "tailwind",
+          "sfx": ""
+        }
+      ]
+    },
+    "new_angle": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "xatu_turn_angle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_xatu_u_turn"
+            ]
+          },
+          "icd": 4.55,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "line_of_fire",
+              "distance": 63
+            }
+          ],
+          "decision": "xatu_turn_angle",
+          "vfx": "u_turn",
+          "sfx": ""
+        },
+        {
+          "id": "xatu_future_mark",
+          "trigger": {
+            "on": "signature_hit",
+            "moves": [
+              "johto_xatu_future_sight"
+            ]
+          },
+          "icd": 0.55,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "exposed",
+              "duration": 1.85
+            }
+          ],
+          "decision": "xatu_future_mark",
+          "vfx": "johto_xatu_future",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

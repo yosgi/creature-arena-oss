@@ -1,0 +1,386 @@
+{
+  "content_version": "2026-11-06-johto-0178",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 177,
+      "id": "natu",
+      "name_en": "Natu",
+      "name_zh": "天然雀",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "family_id": "natu",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/natu"
+    },
+    {
+      "dex": 178,
+      "id": "xatu",
+      "name_en": "Xatu",
+      "name_zh": "天然鸟",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "family_id": "natu",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/xatu"
+    }
+  ],
+  "creatures": {
+    "natu": {
+      "display_name": "NATU",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "max_hp": 187,
+      "attack": 13,
+      "defense": 10,
+      "speed": 76,
+      "radius": 14,
+      "placeholder_color": "86b582",
+      "visual_scale": 0.74,
+      "preferred_range": 133,
+      "moves": [
+        "johto_natu_night_shade",
+        "johto_natu_peck"
+      ],
+      "sprite_dir": "res://assets/pokemon/natu",
+      "signature": "johto_xatu_future_sight",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "johto_natu_tailwind",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "natu",
+            "name_key": "pokemon.natu.stage1",
+            "sprite_dir": "res://assets/pokemon/natu",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.74,
+            "role": "ranged",
+            "preferred_range": 133,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "xatu",
+            "name_key": "pokemon.natu.stage2",
+            "sprite_dir": "res://assets/pokemon/xatu",
+            "hp_mult": 1.28,
+            "attack_mult": 1.24,
+            "defense_mult": 1.15,
+            "speed_mult": 1.15,
+            "visual_scale": 1.04,
+            "role": "ranged",
+            "preferred_range": 146,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_natu_night_shade": {
+      "display_name": "NIGHT SHADE",
+      "type": "ghost",
+      "kind": "projectile",
+      "power": 13,
+      "range": 209,
+      "windup": 0.37,
+      "cooldown": 2.45,
+      "vfx_profile": "night_shade",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "night-shade",
+        "source_url": "https://pokeapi.co/api/v2/move/night-shade/",
+        "game": "cross-version",
+        "name_en": "Night Shade",
+        "name_zh": "黑夜魔影"
+      },
+      "action_start_interval": 1.95,
+      "projectile_speed": 313
+    },
+    "johto_natu_peck": {
+      "display_name": "PECK",
+      "type": "flying",
+      "kind": "melee",
+      "power": 12,
+      "range": 50,
+      "windup": 0.23,
+      "cooldown": 1.94,
+      "vfx_profile": "peck",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "peck",
+        "source_url": "https://pokeapi.co/api/v2/move/peck/",
+        "game": "cross-version",
+        "name_en": "Peck",
+        "name_zh": "啄"
+      },
+      "action_start_interval": 1.95
+    },
+    "johto_xatu_psyshock": {
+      "display_name": "PSYSHOCK",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 17,
+      "range": 214,
+      "windup": 0.42,
+      "cooldown": 2.58,
+      "vfx_profile": "psyshock",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "psyshock",
+        "source_url": "https://pokeapi.co/api/v2/move/psyshock/",
+        "game": "cross-version",
+        "name_en": "Psyshock",
+        "name_zh": "精神冲击"
+      },
+      "action_start_interval": 1.99,
+      "projectile_speed": 322
+    },
+    "johto_xatu_u_turn": {
+      "display_name": "U-TURN",
+      "type": "bug",
+      "kind": "melee",
+      "power": 14,
+      "range": 59,
+      "windup": 0.3,
+      "cooldown": 4.55,
+      "vfx_profile": "u_turn",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "u-turn",
+        "source_url": "https://pokeapi.co/api/v2/move/u-turn/",
+        "game": "cross-version",
+        "name_en": "U-turn",
+        "name_zh": "急速折返"
+      },
+      "action_start_interval": 1.99
+    },
+    "johto_xatu_future_sight": {
+      "display_name": "FUTURE SIGHT",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 32,
+      "range": 195,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_xatu_future",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "future-sight",
+        "source_url": "https://pokeapi.co/api/v2/move/future-sight/",
+        "game": "cross-version",
+        "name_en": "Future Sight",
+        "name_zh": "预知未来"
+      },
+      "shape": "circle",
+      "radius": 125
+    },
+    "johto_natu_tailwind": {
+      "display_name": "TAILWIND",
+      "type": "flying",
+      "kind": "status",
+      "power": 0,
+      "range": 105,
+      "windup": 0.35,
+      "cooldown": 0,
+      "vfx_profile": "tailwind",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "tailwind",
+        "source_url": "https://pokeapi.co/api/v2/move/tailwind/",
+        "game": "cross-version",
+        "name_en": "Tailwind",
+        "name_zh": "顺风"
+      },
+      "status": "partner_speed",
+      "duration": 1.5,
+      "status_target": "area_ally"
+    }
+  },
+  "loadouts": {
+    "natu": {
+      "moves": [
+        "johto_natu_night_shade",
+        "johto_natu_peck"
+      ],
+      "signature": "johto_xatu_future_sight",
+      "partner_skill": "johto_natu_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/natu/",
+        "methods": {
+          "night-shade": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 20
+          },
+          "peck": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 1
+          },
+          "future-sight": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 45
+          },
+          "tailwind": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "tutor",
+            "level": 0
+          }
+        },
+        "note": "Real-time adaptation: Xatu repositions after U-turn and Future Sight marks a fixed area."
+      }
+    },
+    "xatu": {
+      "moves": [
+        "johto_xatu_psyshock",
+        "johto_xatu_u_turn"
+      ],
+      "signature": "johto_xatu_future_sight",
+      "partner_skill": "johto_natu_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/xatu/",
+        "methods": {
+          "psyshock": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "u-turn": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "future-sight": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 55
+          },
+          "tailwind": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Real-time adaptation: Xatu repositions after U-turn and Future Sight marks a fixed area."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_xatu_future_sight": "orb"
+  },
+  "partner_profiles": {
+    "johto_natu_tailwind": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.55
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "natu": "johto_natu_tailwind",
+    "xatu": "johto_natu_tailwind"
+  },
+  "vfx_profiles": {
+    "johto_xatu_future": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "point",
+          "n": 6,
+          "r": 77,
+          "shape": "star",
+          "spin": 1.35,
+          "color": "#e0baf5",
+          "life": 0.93,
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 7,
+          "r0": 82,
+          "color": "#d9acf2",
+          "life": 0.68
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 114,
+          "life": 0.62,
+          "color": "#eac4fa",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 46,
+          "r1": 125,
+          "w": 4,
+          "life": 0.52,
+          "color": "#c2b0f4"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "point",
+            "n": 6,
+            "r": 77,
+            "shape": "star",
+            "spin": 1.35,
+            "color": "#e0baf5",
+            "life": 0.93,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 114,
+            "life": 0.62,
+            "color": "#eac4fa",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "natu"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "natu"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

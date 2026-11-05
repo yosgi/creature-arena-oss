@@ -410,7 +410,9 @@
     "pokemon.clefairy.stage3": "Clefable",
     "pokemon.jigglypuff.stage3": "Wigglytuff",
     "pokemon.togepi.stage1": "Togepi",
-    "pokemon.togepi.stage2": "Togetic"
+    "pokemon.togepi.stage2": "Togetic",
+    "pokemon.natu.stage1": "Natu",
+    "pokemon.natu.stage2": "Xatu"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -823,6 +825,8 @@
     "pokemon.clefairy.stage3": "皮可西",
     "pokemon.jigglypuff.stage3": "胖可丁",
     "pokemon.togepi.stage1": "波克比",
-    "pokemon.togepi.stage2": "波克基古"
+    "pokemon.togepi.stage2": "波克基古",
+    "pokemon.natu.stage1": "天然雀",
+    "pokemon.natu.stage2": "天然鸟"
   }
 }
