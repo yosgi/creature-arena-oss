@@ -275,7 +275,14 @@
     "battle.result.hit_casts": "Ultimate hits {hits}/{casts}",
     "battle.result.no_offensive_casts": "Ultimates used {casts}",
     "battle.result.data_unavailable": "Full battle data is unavailable for this match.",
-    "battle.result.data_note": "Actual HP lost/restored. Healing credited to its source. Damage ultimates count once per cast that hurts an enemy."
+    "battle.result.data_note": "Actual HP lost/restored. Healing credited to its source. Damage ultimates count once per cast that hurts an enemy.",
+    "battle.result.mvp": "MVP · TEAM CONTRIBUTION",
+    "battle.result.standout": "TEAM STANDOUT",
+    "battle.result.mvp_stats": "Damage {damage} · Healing {healing} · Taken {taken}",
+    "battle.result.mvp_basis": "Based on team shares: damage 50%, healing 30%, damage taken 20%.",
+    "battle.result.award.damage": "DAMAGE STAR",
+    "battle.result.award.healing": "HEALING STAR",
+    "battle.result.award.received": "TEAM BULWARK"
   },
   "zh_CN": {
     "battle.hud.you": "我方",
@@ -553,6 +560,13 @@
     "battle.result.hit_casts": "伤害绝招命中 {hits}/{casts} 次",
     "battle.result.no_offensive_casts": "绝招释放 {casts} 次",
     "battle.result.data_unavailable": "本场未记录完整战斗数据。",
-    "battle.result.data_note": "仅计实际扣血与恢复；治疗归施放者。伤害绝招每次释放造成伤害即计一次命中。"
+    "battle.result.data_note": "仅计实际扣血与恢复；治疗归施放者。伤害绝招每次释放造成伤害即计一次命中。",
+    "battle.result.mvp": "MVP · 全队综合贡献",
+    "battle.result.standout": "本方最佳表现",
+    "battle.result.mvp_stats": "伤害 {damage} · 治疗 {healing} · 承伤 {taken}",
+    "battle.result.mvp_basis": "按队内贡献占比评选：伤害 50%、治疗 30%、承伤 20%。",
+    "battle.result.award.damage": "伤害之星",
+    "battle.result.award.healing": "治愈之星",
+    "battle.result.award.received": "坚实壁垒"
   }
 }

@@ -19,6 +19,7 @@ const TESTS := [
 	"res://tests/test_combat_choices.gd",
 	"res://tests/test_combat_readability.gd",
 	"res://tests/test_battle_report.gd",
+	"res://tests/test_battle_awards.gd",
 	"res://tests/test_positioning_pressure.gd",
 	"res://tests/test_ai_foundations.gd",
 	"res://tests/test_ai_engagement.gd",

@@ -51,6 +51,13 @@ func _run() -> void:
 		for i in 3: await process_frame
 		await RenderingServer.frame_post_draw
 		vp.get_texture().get_image().save_png(out.path_join("overview-" + locale + ".png"))
+		if sim.winner in sim.sides:
+			hud.setup(sim, str(sim.winner))
+			arena.set_viewer_side(str(sim.winner))
+			hud.skip_result_intro()
+			for i in 4: await process_frame
+			await RenderingServer.frame_post_draw
+			vp.get_texture().get_image().save_png(out.path_join("victory-" + locale + ".png"))
 		vp.queue_free()
 		await process_frame
 	print("Saved actual battle reports to ", out)
