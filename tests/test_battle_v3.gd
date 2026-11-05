@@ -8,6 +8,7 @@ extends SceneTree
 # 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
 const Serde := preload("res://scripts/net/serde.gd")
 
@@ -369,6 +370,7 @@ func _stage_hp_without_identity(cid: String, stage: int) -> float:
 
 
 func _test_evolution_config() -> void:
+	var starters: Dictionary = RosterCatalog.load_default()["evolution_starters"]
 	for cid in _base["creatures"]:
 		var c: Dictionary = _base["creatures"][cid]
 		var evo: Dictionary = c["evolution"]
@@ -376,9 +378,12 @@ func _test_evolution_config() -> void:
 		_check(max_stage >= 1 and max_stage <= 3, "%s max_stage 1..3" % cid)
 		_check((evo["stages"] as Array).size() == max_stage, "%s stages listed" % cid)
 		var s1 := _stage_entry(cid, 1)
-		# v7：个性层的 stat_mult 乘进阶段倍率（data/identity/<family>.json），去掉它之后阶段 1 仍是基础形态
+		# 去掉个性层倍率后，幼年形态应保留扩展包倍率，其余开局使用基础数值。
 		var sm1: Dictionary = s1.get("identity_stat_mult", {}) if s1.get("identity_stat_mult", {}) is Dictionary else {}
-		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), 1.0) and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), 1.0), "%s stage 1 is base form" % cid)
+		var authored: Dictionary = starters.get(cid, {})
+		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), float(authored.get("hp_mult", 1.0)))
+			and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), float(authored.get("attack_mult", 1.0))),
+			"%s stage 1 preserves the authored opening multipliers" % cid)
 		var final := _stage_entry(cid, max_stage)
 		# 同一条进化线内逐阶段 HP 变高；不同线之间不比较（数值按原作种族值换算，各线成长幅度本就不同）。
 		# 去掉个性层 stat_mult 再比：个性层可以有意压低某个形态的 HP。

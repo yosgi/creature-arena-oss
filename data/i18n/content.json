@@ -417,7 +417,9 @@
     "pokemon.mareep.stage2": "Flaaffy",
     "pokemon.mareep.stage3": "Ampharos",
     "pokemon.bellossom.stage3": "Bellossom",
-    "pokemon.bellossom.route": "Bellossom Route"
+    "pokemon.bellossom.route": "Bellossom Route",
+    "pokemon.marill.stage1": "Marill",
+    "pokemon.marill.stage2": "Azumarill"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -837,6 +839,8 @@
     "pokemon.mareep.stage2": "茸茸羊",
     "pokemon.mareep.stage3": "电龙",
     "pokemon.bellossom.stage3": "美丽花",
-    "pokemon.bellossom.route": "美丽花路线"
+    "pokemon.bellossom.route": "美丽花路线",
+    "pokemon.marill.stage1": "玛力露",
+    "pokemon.marill.stage2": "玛力露丽"
   }
 }
