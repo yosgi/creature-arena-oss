@@ -422,7 +422,10 @@
     "pokemon.marill.stage2": "Azumarill",
     "pokemon.sudowoodo.stage1": "Sudowoodo",
     "pokemon.politoed.stage3": "Politoed",
-    "pokemon.politoed.route": "Politoed Route"
+    "pokemon.politoed.route": "Politoed Route",
+    "pokemon.hoppip.stage1": "Hoppip",
+    "pokemon.hoppip.stage2": "Skiploom",
+    "pokemon.hoppip.stage3": "Jumpluff"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -847,6 +850,9 @@
     "pokemon.marill.stage2": "玛力露丽",
     "pokemon.sudowoodo.stage1": "树才怪",
     "pokemon.politoed.stage3": "蚊香蛙皇",
-    "pokemon.politoed.route": "蚊香蛙皇路线"
+    "pokemon.politoed.route": "蚊香蛙皇路线",
+    "pokemon.hoppip.stage1": "毽子草",
+    "pokemon.hoppip.stage2": "毽子花",
+    "pokemon.hoppip.stage3": "毽子棉"
   }
 }

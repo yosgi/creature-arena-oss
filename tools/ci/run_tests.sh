@@ -25,6 +25,10 @@ mkdir -p "$TEST_LOG_DIR"
 if [[ $# -gt 0 ]]; then
   nonserver=(); server=()
   for t in "$@"; do
+    if [[ ! -f ${t#res://} ]]; then
+      echo "test script not found: $t" >&2
+      exit 2
+    fi
     if [[ $(basename "$t") == test_server_* ]]; then server+=("$t"); else nonserver+=("$t"); fi
   done
 else

@@ -1486,6 +1486,8 @@ func _on_recycled(ev: Dictionary) -> void:
 
 
 func _on_signature_resolved(ev: Dictionary, rel: String) -> void:
+	if bool(ev.get("deferred_impact", false)):
+		return
 	var mref := _move_ref(str(ev.get("move_id", "")))
 	var hits: Array = ev.get("hit_ids", [])
 	var move := _move_def(str(ev.get("move_id", "")))

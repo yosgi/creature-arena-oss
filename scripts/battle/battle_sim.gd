@@ -2386,6 +2386,7 @@ func _resolve_signature(t: Dictionary) -> void:
 		"side": String(t["side"]),
 		"move_id": String(t["move_id"]),
 		"hit_ids": hit_ids,
+		"deferred_impact": base_scale <= 0.0,
 	})
 	if caster == null:
 		return

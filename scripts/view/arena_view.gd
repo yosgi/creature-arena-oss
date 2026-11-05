@@ -1893,7 +1893,10 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
-		_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
+		if str(m.get("type", "")) == "flying":
+			_fx.spawn_ring(at, 12.0, 48.0, col, 4.0, 0.45, 0.55)
+		else:
+			_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
 		# 地震结算本身不伤害：只在起跳处扬一圈尘、轻震一下，三次落地（ultimate_pulse）才是重头
 		var n0 := _ult_spawn([["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]], at, at, 110.0, 0.5)
 		_ult_kick(0.5, 0.0, ULT_WHITE_FLASH, true)
@@ -1959,9 +1962,10 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 # 大招机制各自的起手反馈；角色施放动作由 UnitView 按该宝可梦的 Attack 动画播放。
 # 与 signature_resolved 同一帧到达：结算的分层冲击已在上面播过，这里只补机制本身的标识（暴走额外一根火柱）。
 func _on_ultimate_pattern_started(ev: Dictionary) -> void:
+	var move_id := str(ev.get("move_id", ""))
 	var pattern := str(ev.get("pattern", ""))
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
-	var col := _move_color(str(ev.get("move_id", "")))
+	var col := _move_color(move_id)
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var at: Vector2 = caster.position if caster != null else focus
 	match pattern:
@@ -1981,13 +1985,16 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 		"delayed", "orb":
 			_fx.spawn_prim("converge", focus, focus, col, {"r": 95.0 if pattern == "orb" else 72.0, "life": 0.9})
 		"storm":
-			_spawn_storm_shape(str(ev.get("move_id", "")), focus, 110.0, 0.8)
+			_spawn_storm_shape(move_id, focus, 110.0, 0.8)
 		"spikes":
 			_fx.spawn_prim("cracks", focus, focus, col, {"r": 75.0, "life": 0.8})
 		"clones":
 			_fx.spawn_prim("afterimage", at, focus, col, {"n": 3, "r": 70.0, "life": 0.7})
 		"slam", "quake":
-			_fx.spawn_pillars(at, col, 0.65)
+			if pattern == "quake" and str(_move(move_id).get("type", "")) == "flying":
+				_fx.spawn_prim("spiral", at, at, col, {"r": 35.0, "n": 2, "life": 0.55})
+			else:
+				_fx.spawn_pillars(at, col, 0.65)
 		"ring", "aura":
 			_fx.spawn_prim("spiral", at, focus, col, {"r": 65.0, "life": 0.7})
 		"laser", "channel":
@@ -2019,6 +2026,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
+	var air_hop := pattern == "quake" and str(move.get("type", "")) == "flying"
 	var hits: Array = ev.get("hit_ids", [])
 	var feet := focus
 	var size := clampf(float(ev.get("radius", 70.0)) * 1.5, 90.0, 170.0)
@@ -2047,10 +2055,14 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
 				_fx.spawn_pillars(focus, col, 0.4)
 			"slam", "quake":
-				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.6})
-				_fx.spawn_debris(focus, col, 7, 0.55)
-				if pattern == "quake":
-					_fx.spawn_move_choreography("quake", focus, focus, col, 1.25, 0.42)
+				if air_hop:
+					_fx.spawn_ring(focus, 24.0, float(ev.get("radius", 100.0)), col, 5.0, 0.55)
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
+				else:
+					_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.6})
+					_fx.spawn_debris(focus, col, 7, 0.55)
+					if pattern == "quake":
+						_fx.spawn_move_choreography("quake", focus, focus, col, 1.25, 0.42)
 			"clones":
 				_fx.spawn_prim("afterimage", focus, focus, col, {"n": 3, "r": 46.0, "life": 0.5})
 			"counter":
@@ -2070,7 +2082,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	if pattern == "orbit":
 		return
 	# 反击：攒够伤害放出来的那一段按爆发处理（蓝色护盾色），没打中只闪一下护盾
-	var family := _ult_family(pattern)
+	var family := "storm" if air_hop else _ult_family(pattern)
 	if pattern == "counter" and not hits.is_empty():
 		family = "blast"
 		col = SHIELD_COLOR
@@ -2078,7 +2090,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	_pfx.spawn_hold = held
 	_ground_assets.spawn_hold = held
 	var recipe := _ult_recipe(family, str(move.get("type", "normal")), col)
-	if sound_wave or web_pulse:
+	if sound_wave or web_pulse or air_hop:
 		recipe = [["dust_land", "floor", 0.8, col]]
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var n := _ult_spawn(recipe.slice(0, 2), feet, caster.position if caster != null else feet, size, 0.45)
