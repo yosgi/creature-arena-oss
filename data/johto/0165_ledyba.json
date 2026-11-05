@@ -1,0 +1,427 @@
+{
+  "content_version": "2026-11-05-johto-0166",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 165,
+      "id": "ledyba",
+      "name_en": "Ledyba",
+      "name_zh": "芭瓢虫",
+      "type": "bug",
+      "secondary_type": "flying",
+      "family_id": "ledyba",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/ledyba"
+    },
+    {
+      "dex": 166,
+      "id": "ledian",
+      "name_en": "Ledian",
+      "name_zh": "安瓢虫",
+      "type": "bug",
+      "secondary_type": "flying",
+      "family_id": "ledyba",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/ledian"
+    }
+  ],
+  "creatures": {
+    "ledyba": {
+      "display_name": "LEDYBA",
+      "type": "bug",
+      "secondary_type": "flying",
+      "max_hp": 185,
+      "attack": 12,
+      "defense": 11,
+      "speed": 74,
+      "radius": 15,
+      "placeholder_color": "d98069",
+      "visual_scale": 0.77,
+      "preferred_range": 143,
+      "moves": [
+        "johto_ledyba_silver_wind",
+        "johto_ledyba_reflect"
+      ],
+      "sprite_dir": "res://assets/pokemon/ledyba",
+      "signature": "johto_ledian_bug_buzz",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_ledyba_safeguard",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "ledyba",
+            "name_key": "pokemon.ledyba.stage1",
+            "sprite_dir": "res://assets/pokemon/ledyba",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.77,
+            "role": "support",
+            "preferred_range": 143,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "ledian",
+            "name_key": "pokemon.ledyba.stage2",
+            "sprite_dir": "res://assets/pokemon/ledian",
+            "hp_mult": 1.24,
+            "attack_mult": 1.2,
+            "defense_mult": 1.22,
+            "speed_mult": 1.14,
+            "visual_scale": 1.03,
+            "role": "support",
+            "preferred_range": 143,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_ledyba_silver_wind": {
+      "display_name": "SILVER WIND",
+      "type": "bug",
+      "kind": "projectile",
+      "power": 15,
+      "range": 207,
+      "windup": 0.42,
+      "cooldown": 2.5,
+      "vfx_profile": "johto_silver_wind",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "silver-wind",
+        "source_url": "https://pokeapi.co/api/v2/move/silver-wind/",
+        "game": "cross-version",
+        "name_en": "Silver Wind",
+        "name_zh": "银色旋风"
+      },
+      "action_start_interval": 2.0,
+      "projectile_speed": 330
+    },
+    "johto_ledyba_reflect": {
+      "display_name": "REFLECT",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 102,
+      "windup": 0.42,
+      "cooldown": 7.8,
+      "vfx_profile": "reflect",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "reflect",
+        "source_url": "https://pokeapi.co/api/v2/move/reflect/",
+        "game": "cross-version",
+        "name_en": "Reflect",
+        "name_zh": "反射壁"
+      },
+      "status": "defense_up_1",
+      "duration": 2.1,
+      "status_target": "area_ally",
+      "action_start_interval": 1.95
+    },
+    "johto_ledian_light_screen": {
+      "display_name": "LIGHT SCREEN",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 126,
+      "windup": 0.48,
+      "cooldown": 8.0,
+      "vfx_profile": "light_screen",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "light-screen",
+        "source_url": "https://pokeapi.co/api/v2/move/light-screen/",
+        "game": "cross-version",
+        "name_en": "Light Screen",
+        "name_zh": "光墙"
+      },
+      "status": "fortify",
+      "duration": 2.45,
+      "status_target": "area_ally",
+      "action_start_interval": 1.95
+    },
+    "johto_ledian_bug_buzz": {
+      "display_name": "BUG BUZZ",
+      "type": "bug",
+      "kind": "signature",
+      "power": 28,
+      "range": 238,
+      "windup": 1.05,
+      "cooldown": 0,
+      "vfx_profile": "johto_ledian_buzz",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "bug-buzz",
+        "source_url": "https://pokeapi.co/api/v2/move/bug-buzz/",
+        "game": "cross-version",
+        "name_en": "Bug Buzz",
+        "name_zh": "虫鸣"
+      },
+      "shape": "line",
+      "width": 100,
+      "channel_wave": "sound"
+    },
+    "johto_ledyba_safeguard": {
+      "display_name": "SAFEGUARD",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 105,
+      "windup": 0.42,
+      "cooldown": 0,
+      "vfx_profile": "reflect",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "safeguard",
+        "source_url": "https://pokeapi.co/api/v2/move/safeguard/",
+        "game": "cross-version",
+        "name_en": "Safeguard",
+        "name_zh": "神秘守护"
+      },
+      "status": "crit_guard",
+      "duration": 1.6,
+      "status_target": "area_ally"
+    }
+  },
+  "loadouts": {
+    "ledyba": {
+      "moves": [
+        "johto_ledyba_silver_wind",
+        "johto_ledyba_reflect"
+      ],
+      "signature": "johto_ledian_bug_buzz",
+      "partner_skill": "johto_ledyba_safeguard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/ledyba/",
+        "methods": {
+          "silver-wind": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 19
+          },
+          "reflect": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 12
+          },
+          "bug-buzz": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 33
+          },
+          "safeguard": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 12
+          }
+        },
+        "note": "Real-time adaptation: Silver Wind recovers barrier cooldown, Light Screen protects against unified damage and Bug Buzz is interruptible."
+      }
+    },
+    "ledian": {
+      "moves": [
+        "johto_ledyba_silver_wind",
+        "johto_ledian_light_screen"
+      ],
+      "signature": "johto_ledian_bug_buzz",
+      "partner_skill": "johto_ledyba_safeguard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/ledian/",
+        "methods": {
+          "silver-wind": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 20
+          },
+          "light-screen": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 12
+          },
+          "bug-buzz": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 38
+          },
+          "safeguard": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 12
+          }
+        },
+        "note": "Real-time adaptation: Silver Wind recovers barrier cooldown, Light Screen protects against unified damage and Bug Buzz is interruptible."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_ledian_bug_buzz": "channel"
+  },
+  "partner_profiles": {
+    "johto_ledyba_safeguard": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.26,
+          "duration": 2.45
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "crit_guard",
+          "duration": 2.45
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "ledyba": "johto_ledyba_safeguard",
+    "ledian": "johto_ledyba_safeguard"
+  },
+  "vfx_profiles": {
+    "johto_silver_wind": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 2,
+          "spread": 90,
+          "len": 22,
+          "color": "#e5f3c0",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "spread": 110,
+          "len": 37,
+          "life": 0.32,
+          "color": "#edf1d5",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 5,
+          "reach": 23,
+          "color": "#b9dd9a"
+        }
+      ],
+      "travel": {
+        "shape": "crescent",
+        "trail": "sparkle",
+        "size": 1.12
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 2,
+            "spread": 90,
+            "len": 22,
+            "color": "#e5f3c0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 3,
+            "spread": 110,
+            "len": 37,
+            "life": 0.32,
+            "color": "#edf1d5",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_ledian_buzz": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 5,
+          "r": 30,
+          "shape": "star",
+          "spin": 1.5,
+          "color": "#e8f0a3",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 5,
+          "spread": 130,
+          "len": 70,
+          "life": 0.55,
+          "color": "#e5f4b2",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 5,
+            "r": 30,
+            "shape": "star",
+            "spin": 1.5,
+            "color": "#e8f0a3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "point",
+            "n": 5,
+            "spread": 130,
+            "len": 70,
+            "life": 0.55,
+            "color": "#e5f4b2",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "ledyba"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "ledyba"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

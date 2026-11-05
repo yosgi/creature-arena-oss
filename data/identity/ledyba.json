@@ -1,0 +1,109 @@
+{
+  "family_id": "ledyba",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "ledyba": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "escort_wings",
+      "preferred_range": 143,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.34,
+        "kite_bias": 0.44,
+        "escort_px": 56
+      },
+      "vfx": "johto_silver_wind",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_ledyba.gd",
+        "phone_verified": false
+      }
+    },
+    "ledian": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "star_screen",
+      "preferred_range": 143,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.36,
+        "kite_bias": 0.42,
+        "escort_px": 58
+      },
+      "vfx": "johto_silver_wind",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_ledyba.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "escort_wings": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "ledyba_reflect_cycle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ledyba_silver_wind"
+            ]
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_ledyba_reflect"
+              ],
+              "reduce": 0.45
+            }
+          ],
+          "decision": "ledyba_reflect_cycle",
+          "vfx": "",
+          "sfx": ""
+        }
+      ]
+    },
+    "star_screen": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "ledian_screen_cycle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ledyba_silver_wind"
+            ]
+          },
+          "icd": 2.5,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_ledian_light_screen"
+              ],
+              "reduce": 0.72
+            }
+          ],
+          "decision": "ledian_screen_cycle",
+          "vfx": "",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

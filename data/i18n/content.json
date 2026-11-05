@@ -398,7 +398,9 @@
     "pokemon.sentret.stage1": "Sentret",
     "pokemon.sentret.stage2": "Furret",
     "pokemon.hoothoot.stage1": "Hoothoot",
-    "pokemon.hoothoot.stage2": "Noctowl"
+    "pokemon.hoothoot.stage2": "Noctowl",
+    "pokemon.ledyba.stage1": "Ledyba",
+    "pokemon.ledyba.stage2": "Ledian"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -799,6 +801,8 @@
     "pokemon.sentret.stage1": "尾立",
     "pokemon.sentret.stage2": "大尾立",
     "pokemon.hoothoot.stage1": "咕咕",
-    "pokemon.hoothoot.stage2": "猫头夜鹰"
+    "pokemon.hoothoot.stage2": "猫头夜鹰",
+    "pokemon.ledyba.stage1": "芭瓢虫",
+    "pokemon.ledyba.stage2": "安瓢虫"
   }
 }
