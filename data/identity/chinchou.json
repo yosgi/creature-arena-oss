@@ -1,0 +1,186 @@
+{
+  "family_id": "chinchou",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "chinchou": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "tide_cell",
+      "preferred_range": 137,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.4,
+        "kite_bias": 0.25,
+        "guard_bias": 0.7
+      },
+      "vfx": "water_gun",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_chinchou.gd",
+        "phone_verified": false
+      }
+    },
+    "lanturn": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "deep_current",
+      "preferred_range": 139,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.43,
+        "kite_bias": 0.23,
+        "guard_bias": 0.76
+      },
+      "vfx": "water_pulse",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_chinchou.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "tide_cell": {
+      "counters": {
+        "current": {
+          "max": 1,
+          "decay_seconds": 5.4,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "chinchou_bank_current",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_chinchou_water_gun"
+            ]
+          },
+          "icd": 0.55,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "current",
+              "n": 1
+            }
+          ],
+          "decision": "chinchou_bank_current",
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "chinchou_spend_current",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_chinchou_electro_ball"
+            ],
+            "require": {
+              "counter": {
+                "id": "current",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "current",
+              "n": 0
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.85
+            }
+          ],
+          "decision": "chinchou_spend_current",
+          "vfx": "electro_ball",
+          "sfx": ""
+        }
+      ]
+    },
+    "deep_current": {
+      "counters": {
+        "current": {
+          "max": 1,
+          "decay_seconds": 5.4,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "lanturn_bank_current",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_lanturn_water_pulse"
+            ]
+          },
+          "icd": 0.55,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "current",
+              "n": 1
+            }
+          ],
+          "decision": "lanturn_bank_current",
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "lanturn_spend_current",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_chinchou_electro_ball"
+            ],
+            "require": {
+              "counter": {
+                "id": "current",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "current",
+              "n": 0
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.85
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.024
+            }
+          ],
+          "decision": "lanturn_spend_current",
+          "vfx": "electro_ball",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -1,0 +1,374 @@
+{
+  "content_version": "2026-11-05-johto-0171",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 170,
+      "id": "chinchou",
+      "name_en": "Chinchou",
+      "name_zh": "灯笼鱼",
+      "type": "water",
+      "secondary_type": "electric",
+      "family_id": "chinchou",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/chinchou"
+    },
+    {
+      "dex": 171,
+      "id": "lanturn",
+      "name_en": "Lanturn",
+      "name_zh": "电灯怪",
+      "type": "water",
+      "secondary_type": "electric",
+      "family_id": "chinchou",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/lanturn"
+    }
+  ],
+  "creatures": {
+    "chinchou": {
+      "display_name": "CHINCHOU",
+      "type": "water",
+      "secondary_type": "electric",
+      "max_hp": 200,
+      "attack": 12,
+      "defense": 11,
+      "speed": 67,
+      "radius": 17,
+      "placeholder_color": "6a9dd8",
+      "visual_scale": 0.79,
+      "preferred_range": 137,
+      "moves": [
+        "johto_chinchou_water_gun",
+        "johto_chinchou_electro_ball"
+      ],
+      "sprite_dir": "res://assets/pokemon/chinchou",
+      "signature": "johto_lanturn_discharge",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_chinchou_aqua_ring",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "chinchou",
+            "name_key": "pokemon.chinchou.stage1",
+            "sprite_dir": "res://assets/pokemon/chinchou",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.79,
+            "role": "tank",
+            "preferred_range": 137,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "lanturn",
+            "name_key": "pokemon.chinchou.stage2",
+            "sprite_dir": "res://assets/pokemon/lanturn",
+            "hp_mult": 1.24,
+            "attack_mult": 1.2,
+            "defense_mult": 1.18,
+            "speed_mult": 1.03,
+            "visual_scale": 1.08,
+            "role": "tank",
+            "preferred_range": 139,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_chinchou_water_gun": {
+      "display_name": "WATER GUN",
+      "type": "water",
+      "kind": "projectile",
+      "power": 13,
+      "range": 193,
+      "windup": 0.35,
+      "cooldown": 2.15,
+      "vfx_profile": "water_gun",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "water-gun",
+        "source_url": "https://pokeapi.co/api/v2/move/water-gun/",
+        "game": "cross-version",
+        "name_en": "Water Gun",
+        "name_zh": "水枪"
+      },
+      "action_start_interval": 1.94,
+      "projectile_speed": 320
+    },
+    "johto_lanturn_water_pulse": {
+      "display_name": "WATER PULSE",
+      "type": "water",
+      "kind": "projectile",
+      "power": 14,
+      "range": 205,
+      "windup": 0.42,
+      "cooldown": 2.4,
+      "vfx_profile": "water_pulse",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "water-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/water-pulse/",
+        "game": "cross-version",
+        "name_en": "Water Pulse",
+        "name_zh": "水之波动"
+      },
+      "action_start_interval": 1.98,
+      "projectile_speed": 303
+    },
+    "johto_chinchou_electro_ball": {
+      "display_name": "ELECTRO BALL",
+      "type": "electric",
+      "kind": "projectile",
+      "power": 13,
+      "range": 190,
+      "windup": 0.36,
+      "cooldown": 2.85,
+      "vfx_profile": "electro_ball",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "electro-ball",
+        "source_url": "https://pokeapi.co/api/v2/move/electro-ball/",
+        "game": "cross-version",
+        "name_en": "Electro Ball",
+        "name_zh": "电球"
+      },
+      "action_start_interval": 1.96,
+      "projectile_speed": 345
+    },
+    "johto_lanturn_discharge": {
+      "display_name": "DISCHARGE",
+      "type": "electric",
+      "kind": "signature",
+      "power": 31,
+      "range": 0,
+      "windup": 1.08,
+      "cooldown": 0,
+      "vfx_profile": "johto_lanturn_discharge",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "discharge",
+        "source_url": "https://pokeapi.co/api/v2/move/discharge/",
+        "game": "cross-version",
+        "name_en": "Discharge",
+        "name_zh": "放电"
+      },
+      "shape": "circle",
+      "radius": 77,
+      "ultimate_target": "self_area",
+      "projectile_speed": 300
+    },
+    "johto_chinchou_aqua_ring": {
+      "display_name": "AQUA RING",
+      "type": "water",
+      "kind": "status",
+      "power": 0,
+      "range": 106,
+      "windup": 0.4,
+      "cooldown": 0,
+      "vfx_profile": "aqua_ring",
+      "sfx": "heal",
+      "canon": {
+        "api_id": "aqua-ring",
+        "source_url": "https://pokeapi.co/api/v2/move/aqua-ring/",
+        "game": "cross-version",
+        "name_en": "Aqua Ring",
+        "name_zh": "水流环"
+      },
+      "status": "regen",
+      "duration": 1.55,
+      "status_target": "area_ally"
+    }
+  },
+  "loadouts": {
+    "chinchou": {
+      "moves": [
+        "johto_chinchou_water_gun",
+        "johto_chinchou_electro_ball"
+      ],
+      "signature": "johto_lanturn_discharge",
+      "partner_skill": "johto_chinchou_aqua_ring",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/chinchou/",
+        "methods": {
+          "water-gun": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "electro-ball": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 4
+          },
+          "discharge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 28
+          },
+          "aqua-ring": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 32
+          }
+        },
+        "note": "Real-time adaptation: successful water and electric attacks alternate to provide bounded defense and recovery."
+      }
+    },
+    "lanturn": {
+      "moves": [
+        "johto_lanturn_water_pulse",
+        "johto_chinchou_electro_ball"
+      ],
+      "signature": "johto_lanturn_discharge",
+      "partner_skill": "johto_chinchou_aqua_ring",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/lanturn/",
+        "methods": {
+          "water-pulse": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "electro-ball": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "discharge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "aqua-ring": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 36
+          }
+        },
+        "note": "Real-time adaptation: successful water and electric attacks alternate to provide bounded defense and recovery."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_lanturn_discharge": "orbit"
+  },
+  "partner_profiles": {
+    "johto_chinchou_aqua_ring": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.05
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "regen",
+          "duration": 2.8
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "chinchou": "johto_chinchou_aqua_ring",
+    "lanturn": "johto_chinchou_aqua_ring"
+  },
+  "vfx_profiles": {
+    "johto_lanturn_discharge": {
+      "type": "electric",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 36,
+          "shape": "orb",
+          "spin": 2.5,
+          "color": "#a4e5ff",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 12,
+          "r1": 77,
+          "w": 4,
+          "color": "#ffe693",
+          "life": 0.62
+        }
+      ],
+      "impact": [
+        {
+          "p": "bolt",
+          "at": "target",
+          "n": 2,
+          "life": 0.3,
+          "color": "#fff2a1",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 20,
+          "r1": 82,
+          "w": 4,
+          "color": "#abe9ff",
+          "life": 0.55
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparks",
+        "size": 1.16
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 4,
+            "r": 36,
+            "shape": "orb",
+            "spin": 2.5,
+            "color": "#a4e5ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "bolt",
+            "at": "target",
+            "n": 2,
+            "life": 0.3,
+            "color": "#fff2a1",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "chinchou"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "chinchou"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

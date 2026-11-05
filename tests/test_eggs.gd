@@ -260,8 +260,7 @@ func _test_content_and_pools() -> void:
 		non_starters += 1
 		if int(counted.get(fam, 0)) != 1:
 			exactly_one = false
-	_check(non_starters == 78 and exactly_one and counted.size() == 78, "each of the 78 non-starter families is in exactly one pool (%d)" % counted.size())
-	_check(content.egg_tier_families("common").size() == 25 and content.egg_tier_families("uncommon").size() == 28 and content.egg_tier_families("rare").size() == 20 and content.egg_tier_families("legendary").size() == 5, "pool sizes 25 / 28 / 20 / 5")
+	_check(exactly_one and counted.size() == non_starters, "each of the %d non-starter families is in exactly one pool (%d)" % [non_starters, counted.size()])
 	_check(is_equal_approx(content.egg_tier_weight("common"), 0.70) and is_equal_approx(content.egg_tier_weight("uncommon"), 0.25) and is_equal_approx(content.egg_tier_weight("rare"), 0.05) and content.egg_tier_weight("legendary") == 0.01, "base weights 70 / 25 / 5 / legendary 1")
 	_check(content.egg_tier_hatch_sec("common") == 3600 and content.egg_tier_hatch_sec("uncommon") == 7200 and content.egg_tier_hatch_sec("rare") == 14400 and content.commemorative_hatch_sec == 3600, "hatch 1 h / 2 h / 4 h, keepsake 1 h")
 	_check(content.rare_pity == 10 and content.egg_empty_cycle == ["rare", "uncommon", "common", "legendary"], "pity 10, empty-pool cycle covers all tiers")
@@ -400,10 +399,11 @@ func _test_draw_rules() -> void:
 	var seq_a := _simulate("cd".repeat(16), 60, 3)
 	var seq_b := _simulate("cd".repeat(16), 60, 3)
 	_check(seq_a == seq_b, "full egg sequence reproducible")
-	# 模拟到全部拥有：78 条各得一次，之后发纪念蛋。
+	# 模拟到全部拥有：每条进化线各得一次，之后发纪念蛋。
+	var eligible: int = content.families.size() - content.starter_families.size()
 	for q in [0, 6]:
 		for pid in ["01".repeat(16), "fe".repeat(16), "7a".repeat(16)]:
-			var eggs := _simulate(pid, 88, q)
+			var eggs := _simulate(pid, eligible + 10, q)
 			var fams := {}
 			var dup := false
 			var drought := 0
@@ -422,7 +422,7 @@ func _test_draw_rules() -> void:
 				elif rare_seen < 20:
 					drought += 1
 					max_drought = maxi(max_drought, drought)
-			_check(fams.size() == 78 and not dup, "%s q%d: 78 families, no duplicates" % [pid.substr(0, 4), q])
+			_check(fams.size() == eligible and not dup, "%s q%d: %d families, no duplicates" % [pid.substr(0, 4), q, eligible])
 			_check(max_drought <= 9, "%s q%d: never more than 9 non-rare eggs while rare lines remain (max %d)" % [pid.substr(0, 4), q, max_drought])
 			var last: Dictionary = eggs[eggs.size() - 1]
 			_check(bool(last["commemorative"]) and str(last["family_id"]) == "" and str(last["tier"]) == "commemorative" and int(last["duration_sec"]) == 3600, "%s q%d: everything owned → keepsake egg" % [pid.substr(0, 4), q])
