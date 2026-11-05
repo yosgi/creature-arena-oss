@@ -1,9 +1,9 @@
 extends RefCounted
 
 # 单人内容索引（只读）：
-# - 图鉴条目 = data/roster_001_100.json 的 forms（100 个，主键 form id）；
-# - 可编队 / 可解锁单位 = 进化线 family_id（取阶段 1 形态 id，44 条）；
-# - 蛋池 = data/egg_pools.json（docs/v6_contract.md 第 1 节）：初始三家 starter_families（不入池）、
+# - 图鉴条目 = 原有第一世代 + RosterCatalog 登记的逐条进化线扩展，主键 form id；
+# - 可编队 / 可解锁单位 = 进化线 family_id（取阶段 1 形态 id）；
+# - 蛋池 = data/egg_pools.json + 扩展包；starter_families 为默认解锁集合（不入池），
 #   稀有度 → 权重 / 孵化秒数 / 星数 / 进化线、无空蛋循环、稀有保底、品质分概率表 quality_weights。
 # v6 起没有关卡 / 每日挑战（随机 AI 对手见 scripts/progress/pve_rules.gd + data/pve_encounters.json）；
 # 本文件不再读取 data/npc_stages.json。旧关卡相关查询只保留返回空值的兼容桩（has_stage 等），供尚未迁移的界面调用。
@@ -15,6 +15,7 @@ extends RefCounted
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
@@ -54,8 +55,10 @@ var daily_unlock_stage := ""
 
 
 static func load_default() -> RefCounted:
-	var roster: Variant = _read_json(ROSTER_PATH)
+	var roster: Variant = RosterCatalog.load_default()
 	var pools: Variant = _read_json(EGG_POOLS_PATH)
+	if pools is Dictionary:
+		pools = RosterCatalog.extend_pools(pools)
 	var idx = from_dicts(roster if roster is Dictionary else {}, pools if pools is Dictionary else {})
 	if not roster is Dictionary:
 		idx.load_errors.append("cannot read %s" % ROSTER_PATH)
@@ -386,11 +389,11 @@ func family_list_text(family_ids: Array) -> String:
 
 # ---------------------------------------------------------------- 内容校验
 
-# 返回全部问题（空数组 = 通过）：初始三家、蛋池分池（44 = 3 初始 + 41 入池且各在一个池）、品质分概率表。
+# 返回全部问题（空数组 = 通过）：默认解锁集合、蛋池唯一覆盖、品质分概率表。
 func validate() -> Array[String]:
 	var errors: Array[String] = load_errors.duplicate()
-	if starter_families.size() != TEAM_SIZE:
-		errors.append("starter_families must list %d families" % TEAM_SIZE)
+	if starter_families.size() < TEAM_SIZE:
+		errors.append("starter_families must list at least %d families" % TEAM_SIZE)
 	var starter_seen := {}
 	for fam in starter_families:
 		if not has_family(fam) or stage1_form(fam) != fam:

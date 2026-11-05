@@ -1,0 +1,77 @@
+extends RefCounted
+
+## Authored evolution lines are added in dex order. Both battle and collection
+## read the same catalog, while the original Gen 1 source stays reproducible.
+const BASE := "res://data/roster_001_151.json"
+const INDEX := "res://data/roster_expansions.json"
+
+static func read_json(path: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		push_error("roster catalog: invalid %s" % path)
+		return {}
+	return parsed
+
+static func packs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for path in read_json(INDEX).get("packs", []):
+		out.append(read_json(str(path)))
+	return out
+
+static func load_default() -> Dictionary:
+	var roster := read_json(BASE)
+	var seen := {}
+	var dex_seen := {}
+	for f in roster.get("forms", []):
+		seen[str(f.id)] = true
+		dex_seen[int(f.dex)] = true
+	for pack in packs():
+		for f in pack.get("forms", []):
+			if seen.has(str(f.id)) or dex_seen.has(int(f.dex)):
+				push_error("roster catalog: duplicate form %s" % str(f.id))
+				continue
+			seen[str(f.id)] = true
+			dex_seen[int(f.dex)] = true
+			roster["forms"].append(f)
+		for section in ["creatures", "moves"]:
+			for key in pack.get(section, {}):
+				if roster[section].has(key):
+					push_error("roster catalog: duplicate %s %s" % [section, key])
+					continue
+				roster[section][key] = pack[section][key]
+	roster["forms"].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.dex) < int(b.dex))
+	return roster
+
+static func extend_pools(base: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	for pack in packs():
+		for family in pack.get("default_unlocks", []):
+			if not out["starter_families"].has(family):
+				out["starter_families"].append(family)
+		for tier in pack.get("egg_tiers", {}):
+			for family in pack["egg_tiers"][tier]:
+				if not out["tiers"][tier]["families"].has(family):
+					out["tiers"][tier]["families"].append(family)
+		out["content_version"] = str(pack.get("content_version", out["content_version"]))
+	return out
+
+static func extend_section(base: Dictionary, section: String) -> Dictionary:
+	var out := base.duplicate(true)
+	for pack in packs():
+		out.merge(pack.get(section, {}), true)
+	return out
+
+static func extend_encounters(base: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	if not out.get("procedural") is Dictionary:
+		return out
+	for pack in packs():
+		for family in pack.get("default_unlocks", []):
+			if out.has("starter_families") and not out["starter_families"].has(family):
+				out["starter_families"].append(family)
+		for tier in pack.get("pve_pools", {}):
+			for family in pack["pve_pools"][tier]:
+				if not out["procedural"]["pools"][tier].has(family):
+					out["procedural"]["pools"][tier].append(family)
+		out["content_version"] = str(pack.get("content_version", out.get("content_version", "")))
+	return out

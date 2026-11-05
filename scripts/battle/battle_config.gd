@@ -7,6 +7,7 @@ extends RefCounted
 # v7：最后再合并战斗个性层（data/identity/*.json，经 identity_data.gd 读取），见 apply_identity 与
 # docs/v7_unite_contract.md 1.2 / “引擎实现说明”。identity 只覆盖它写出的字段；缺文件或条目不合法时回退旧数据并记入 merge_issues。
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const DEFAULT_PATH := "res://data/battle_config.json"
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const CANON_PATH := "res://data/moves_canon.json"
@@ -53,7 +54,7 @@ static func load_default() -> RefCounted:
 	if roster_text.is_empty():
 		push_error("battle_config: cannot read roster_001_151.json")
 		return from_dict(parsed as Dictionary)
-	var roster_data: Variant = JSON.parse_string(roster_text)
+	var roster_data: Variant = RosterCatalog.load_default()
 	if not roster_data is Dictionary:
 		push_error("battle_config: invalid roster_001_151.json")
 		return from_dict(parsed as Dictionary)
@@ -89,18 +90,20 @@ static func load_default() -> RefCounted:
 		issues.append("curated_moves.json missing or invalid")
 	var curated: Variant = JSON.parse_string(FileAccess.get_file_as_string(CURATED_LOADOUTS_PATH))
 	if curated is Dictionary and (curated as Dictionary).get("forms") is Dictionary:
-		issues.append_array(apply_curated_loadouts(merged, roster_data as Dictionary, (curated as Dictionary)["forms"]))
+		issues.append_array(apply_curated_loadouts(merged, roster_data as Dictionary, RosterCatalog.extend_section((curated as Dictionary)["forms"], "loadouts")))
 	else:
 		issues.append("curated_loadouts_151.json missing or invalid")
 	var partner_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PARTNER_SUPPORT_PATH))
 	if partner_data is Dictionary and (partner_data as Dictionary).get("profiles") is Dictionary and (partner_data as Dictionary).get("forms") is Dictionary:
+		partner_data["profiles"] = RosterCatalog.extend_section(partner_data["profiles"], "partner_profiles")
+		partner_data["forms"] = RosterCatalog.extend_section(partner_data["forms"], "partner_forms")
 		merged["partner_support"] = partner_data
 	else:
 		issues.append("partner_support.json missing or invalid")
 	# 大招机制作为最后一层配置附加；未知 id 忽略，避免内容包缺失时阻断战斗。
 	var ultimate_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ULTIMATE_PATH))
 	if ultimate_data is Dictionary:
-		var profiles: Variant = (ultimate_data as Dictionary).get("moves", {})
+		var profiles: Variant = RosterCatalog.extend_section((ultimate_data as Dictionary).get("moves", {}), "ultimate_profiles")
 		if profiles is Dictionary:
 			for move_id in merged["moves"]:
 				var base_id: String = String(move_id).split("@")[0]

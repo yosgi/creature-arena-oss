@@ -1,0 +1,593 @@
+{
+  "content_version": "2026-11-05-johto-0152-0160",
+  "default_unlocks": [
+    "totodile"
+  ],
+  "forms": [
+    {
+      "dex": 158,
+      "id": "totodile",
+      "name_en": "Totodile",
+      "name_zh": "小锯鳄",
+      "type": "water",
+      "secondary_type": "",
+      "family_id": "totodile",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/totodile"
+    },
+    {
+      "dex": 159,
+      "id": "croconaw",
+      "name_en": "Croconaw",
+      "name_zh": "蓝鳄",
+      "type": "water",
+      "secondary_type": "",
+      "family_id": "totodile",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/croconaw"
+    },
+    {
+      "dex": 160,
+      "id": "feraligatr",
+      "name_en": "Feraligatr",
+      "name_zh": "大力鳄",
+      "type": "water",
+      "secondary_type": "",
+      "family_id": "totodile",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/feraligatr"
+    }
+  ],
+  "creatures": {
+    "totodile": {
+      "display_name": "TOTODILE",
+      "type": "water",
+      "secondary_type": "",
+      "max_hp": 200,
+      "attack": 14,
+      "defense": 11,
+      "speed": 76,
+      "radius": 16,
+      "visual_scale": 0.84,
+      "preferred_range": 45,
+      "moves": [
+        "johto_totodile_bite",
+        "johto_totodile_water_gun"
+      ],
+      "sprite_dir": "res://assets/pokemon/totodile",
+      "placeholder_color": "83c5df",
+      "signature": "johto_feraligatr_thrash",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_totodile_dragon_dance",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "totodile",
+            "name_key": "pokemon.totodile.stage1",
+            "sprite_dir": "res://assets/pokemon/totodile",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.84,
+            "role": "melee",
+            "preferred_range": 45,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "croconaw",
+            "name_key": "pokemon.totodile.stage2",
+            "sprite_dir": "res://assets/pokemon/croconaw",
+            "hp_mult": 1.18,
+            "attack_mult": 1.16,
+            "defense_mult": 1.1,
+            "speed_mult": 1.03,
+            "visual_scale": 1.02,
+            "role": "melee",
+            "preferred_range": 48,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "feraligatr",
+            "name_key": "pokemon.totodile.stage3",
+            "sprite_dir": "res://assets/pokemon/feraligatr",
+            "hp_mult": 1.42,
+            "attack_mult": 1.35,
+            "defense_mult": 1.25,
+            "speed_mult": 1.07,
+            "visual_scale": 1.2,
+            "role": "melee",
+            "preferred_range": 52,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_totodile_bite": {
+      "display_name": "BITE",
+      "type": "dark",
+      "kind": "melee",
+      "power": 14,
+      "range": 48,
+      "windup": 0.3,
+      "cooldown": 1.8,
+      "action_start_interval": 1.95,
+      "vfx_profile": "bite",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "bite",
+        "source_url": "https://pokeapi.co/api/v2/move/bite/",
+        "game": "cross-version",
+        "name_en": "Bite",
+        "name_zh": "咬住"
+      }
+    },
+    "johto_totodile_water_gun": {
+      "display_name": "WATER GUN",
+      "type": "water",
+      "kind": "projectile",
+      "power": 11,
+      "range": 190,
+      "windup": 0.4,
+      "cooldown": 2.9,
+      "action_start_interval": 1.95,
+      "projectile_speed": 330,
+      "vfx_profile": "water_gun",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "water-gun",
+        "source_url": "https://pokeapi.co/api/v2/move/water-gun/",
+        "game": "cross-version",
+        "name_en": "Water Gun",
+        "name_zh": "水枪"
+      }
+    },
+    "johto_croconaw_ice_fang": {
+      "display_name": "ICE FANG",
+      "type": "ice",
+      "kind": "melee",
+      "power": 16,
+      "range": 52,
+      "windup": 0.32,
+      "cooldown": 2.0,
+      "action_start_interval": 1.9,
+      "vfx_profile": "johto_ice_fang",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "ice-fang",
+        "source_url": "https://pokeapi.co/api/v2/move/ice-fang/",
+        "game": "cross-version",
+        "name_en": "Ice Fang",
+        "name_zh": "冰冻牙"
+      }
+    },
+    "johto_croconaw_aqua_jet": {
+      "display_name": "AQUA JET",
+      "type": "water",
+      "kind": "dash",
+      "power": 12,
+      "range": 120,
+      "windup": 0.2,
+      "cooldown": 4.8,
+      "action_start_interval": 1.9,
+      "dash_speed": 470,
+      "dash_distance": 120,
+      "dash_contact_only": true,
+      "vfx_profile": "aqua_jet",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "aqua-jet",
+        "source_url": "https://pokeapi.co/api/v2/move/aqua-jet/",
+        "game": "cross-version",
+        "name_en": "Aqua Jet",
+        "name_zh": "水流喷射"
+      },
+      "dash_min_edge": 72
+    },
+    "johto_feraligatr_crunch": {
+      "display_name": "CRUNCH",
+      "type": "dark",
+      "kind": "melee",
+      "power": 19,
+      "range": 58,
+      "windup": 0.38,
+      "cooldown": 2.2,
+      "action_start_interval": 2.0,
+      "vfx_profile": "crunch",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "crunch",
+        "source_url": "https://pokeapi.co/api/v2/move/crunch/",
+        "game": "cross-version",
+        "name_en": "Crunch",
+        "name_zh": "咬碎"
+      }
+    },
+    "johto_feraligatr_waterfall": {
+      "display_name": "WATERFALL",
+      "type": "water",
+      "kind": "dash",
+      "power": 18,
+      "range": 145,
+      "windup": 0.28,
+      "cooldown": 5.4,
+      "action_start_interval": 2.0,
+      "dash_speed": 450,
+      "dash_distance": 145,
+      "dash_contact_only": true,
+      "vfx_profile": "waterfall",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "waterfall",
+        "source_url": "https://pokeapi.co/api/v2/move/waterfall/",
+        "game": "cross-version",
+        "name_en": "Waterfall",
+        "name_zh": "攀瀑"
+      },
+      "dash_min_edge": 72
+    },
+    "johto_feraligatr_thrash": {
+      "display_name": "THRASH",
+      "type": "normal",
+      "kind": "signature",
+      "power": 28,
+      "range": 110,
+      "radius": 90,
+      "shape": "circle",
+      "windup": 0.9,
+      "cooldown": 0,
+      "vfx_profile": "johto_thrash",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "thrash",
+        "source_url": "https://pokeapi.co/api/v2/move/thrash/",
+        "game": "cross-version",
+        "name_en": "Thrash",
+        "name_zh": "大闹一番"
+      }
+    },
+    "johto_totodile_dragon_dance": {
+      "display_name": "DRAGON DANCE",
+      "type": "dragon",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.4,
+      "cooldown": 0,
+      "status": "partner_attack",
+      "duration": 2.4,
+      "status_target": "active_ally",
+      "target": "active_ally",
+      "vfx_profile": "dragon_dance",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "dragon-dance",
+        "source_url": "https://pokeapi.co/api/v2/move/dragon-dance/",
+        "game": "cross-version",
+        "name_en": "Dragon Dance",
+        "name_zh": "龙之舞"
+      }
+    }
+  },
+  "loadouts": {
+    "totodile": {
+      "moves": [
+        "johto_totodile_bite",
+        "johto_totodile_water_gun"
+      ],
+      "signature": "johto_feraligatr_thrash",
+      "partner_skill": "johto_totodile_dragon_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/totodile/",
+        "methods": {
+          "bite": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 9
+          },
+          "water-gun": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 6
+          },
+          "thrash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 37
+          },
+          "dragon-dance": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Authored real-time adaptation: bounded contact dashes, no automatic knockback."
+      }
+    },
+    "croconaw": {
+      "moves": [
+        "johto_croconaw_ice_fang",
+        "johto_croconaw_aqua_jet"
+      ],
+      "signature": "johto_feraligatr_thrash",
+      "partner_skill": "johto_totodile_dragon_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/croconaw/",
+        "methods": {
+          "ice-fang": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "aqua-jet": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "thrash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 42
+          },
+          "dragon-dance": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Authored real-time adaptation: bounded contact dashes, no automatic knockback."
+      }
+    },
+    "feraligatr": {
+      "moves": [
+        "johto_feraligatr_crunch",
+        "johto_feraligatr_waterfall"
+      ],
+      "signature": "johto_feraligatr_thrash",
+      "partner_skill": "johto_totodile_dragon_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/feraligatr/",
+        "methods": {
+          "crunch": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "waterfall": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "thrash": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "dragon-dance": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          }
+        },
+        "note": "Authored real-time adaptation: bounded contact dashes, no automatic knockback."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_feraligatr_thrash": "rage"
+  },
+  "partner_profiles": {
+    "johto_dragon_dance": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.4
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.4
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "totodile": "johto_dragon_dance",
+    "croconaw": "johto_dragon_dance",
+    "feraligatr": "johto_dragon_dance"
+  },
+  "vfx_profiles": {
+    "johto_ice_fang": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 13,
+          "life": 0.3
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 44,
+          "w": 5,
+          "color": "#b9f4ff",
+          "life": 0.25,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 4,
+          "style": "rock",
+          "color": "#bcf0fa",
+          "life": 0.35
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "fang",
+            "size": 13,
+            "life": 0.3
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 44,
+            "w": 5,
+            "color": "#b9f4ff",
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_thrash": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 45,
+          "color": "#71c9ef",
+          "life": 0.8,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 25,
+          "life": 0.8,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 12,
+          "r1": 90,
+          "w": 5,
+          "color": "#78dbed",
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 62,
+          "w": 6,
+          "color": "#d7f7ff",
+          "life": 0.35,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 45,
+            "color": "#71c9ef",
+            "life": 0.8,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 12,
+            "r1": 90,
+            "w": 5,
+            "color": "#78dbed",
+            "life": 0.7,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_jaw": {
+      "type": "water",
+      "cast": [],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 27,
+          "w": 3,
+          "color": "#7edaf4",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 8,
+            "r1": 27,
+            "w": 3,
+            "color": "#7edaf4",
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "pve_pools": {
+    "uncommon": [
+      "totodile"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

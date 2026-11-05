@@ -29,12 +29,12 @@ func _initialize() -> void:
 	var idx = ContentIndex.load_default()
 	var errors: Array[String] = idx.validate()
 	_check(errors.is_empty(), "content validates: %s" % [errors])
-	_check(idx.forms.size() == 151 and idx.families.size() == 81, "151 forms in 81 families")
-	_check(idx.starter_families == ["bulbasaur", "charmander", "squirtle"], "starters from egg_pools.json: Bulbasaur / Charmander / Squirtle (%s)" % [idx.starter_families])
+	_check(idx.forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size() and idx.families.size() >= 81, "runtime catalog retains Gen 1 and includes authored expansions")
+	_check(idx.starter_families.slice(0, 3) == ["bulbasaur", "charmander", "squirtle"], "starters from egg_pools.json: Bulbasaur / Charmander / Squirtle (%s)" % [idx.starter_families])
 	var pooled := 0
 	for tier in idx.egg_tier_order:
 		pooled += idx.egg_tier_families(tier).size()
-	_check(pooled + 3 == 81, "egg pools + starters cover exactly 81 families (%d + 3)" % pooled)
+	_check(pooled + idx.starter_families.size() == idx.families.size(), "egg pools + starters cover all playable families (%d pooled)" % pooled)
 	for fam in idx.families:
 		_check(idx.starter_families.has(fam) or str(idx.reward_source.get(fam, "")) == "egg", "%s has an unlock source" % fam)
 	_check(idx.egg_tier_weight("legendary") == 0.01 and idx.egg_tier_families("legendary").size() == 5, "five legendary families can hatch")

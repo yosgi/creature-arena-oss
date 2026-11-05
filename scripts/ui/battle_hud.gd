@@ -1486,6 +1486,11 @@ func _on_recycled(ev: Dictionary) -> void:
 func _on_signature_resolved(ev: Dictionary, rel: String) -> void:
 	var mref := _move_ref(str(ev.get("move_id", "")))
 	var hits: Array = ev.get("hit_ids", [])
+	var move := _move_def(str(ev.get("move_id", "")))
+	if float(move.get("power", 1.0)) <= 0.0 or (str(move.get("ultimate_pattern", "")) == "rage" and hits.is_empty()):
+		var friendly := rel in ["self", "mate"]
+		_feed("battle.feed.support_sig" if friendly else "battle.feed.rival_support_sig", {"move": mref}, GREEN if friendly else RIVAL_ACCENT, FEEDBACK_SECONDS, 2, true)
+		return
 	if rel == "mate":
 		_feed("battle.feed.mate_sig_miss" if hits.is_empty() else "battle.feed.mate_sig_hit", {"move": mref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 		return
@@ -2384,6 +2389,10 @@ func _card_effect_ref(card: Dictionary) -> Dictionary:
 			return BattleText.loc_ref("battle.card.effect.evolve")
 		"signature":
 			var m := _move_def(str(card.get("move_id", "")))
+			if str(m.get("ultimate_pattern", "")) == "healing":
+				return BattleText.loc_ref("battle.card.effect.signature_healing")
+			if str(m.get("ultimate_pattern", "")) == "rage":
+				return BattleText.loc_ref("battle.card.effect.signature_rage")
 			return BattleText.loc_ref("battle.card.effect.signature_line" if str(m.get("shape", "")) == "line" else "battle.card.effect.signature_circle")
 	return {}
 

@@ -246,7 +246,7 @@ static func _stat_wins(doc: Dictionary) -> int:
 
 func _test_content_and_pools() -> void:
 	_check(content.validate().is_empty(), "content validates: %s" % [content.validate()])
-	_check(content.starter_families == ["bulbasaur", "charmander", "squirtle"], "starters are Bulbasaur / Charmander / Squirtle (%s)" % [content.starter_families])
+	_check(content.starter_families.slice(0, 3) == ["bulbasaur", "charmander", "squirtle"], "starters are Bulbasaur / Charmander / Squirtle (%s)" % [content.starter_families])
 	var counted := {}
 	for tier in content.egg_tier_order:
 		for fam in content.egg_tier_families(tier):
@@ -272,7 +272,7 @@ func _test_content_and_pools() -> void:
 
 func _test_pve_marks() -> void:
 	var svc = _service()
-	_check(svc.egg_marks() == 0 and _eggs(svc).is_empty() and svc.data()["unlocked"] == ["bulbasaur", "charmander", "squirtle"], "new save: 0 marks, no eggs, 3 starters")
+	_check(svc.egg_marks() == 0 and _eggs(svc).is_empty() and svc.data()["unlocked"] == Array(content.starter_families), "new save: 0 marks, no eggs, 3 starters")
 	for d in ["easy", "normal", "hard"]:
 		var b: Dictionary = svc.begin_pve(d)
 		_check(bool(b["ok"]) and (b["encounter"]["solo"]["team"] as Array).size() == 3, "new save can start %s directly (no stages / dailies)" % d)

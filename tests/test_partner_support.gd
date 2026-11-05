@@ -14,7 +14,7 @@ func _initialize() -> void:
 	var support: Dictionary = cfg.section("partner_support")
 	var forms: Dictionary = support.get("forms", {})
 	var profiles: Dictionary = support.get("profiles", {})
-	_check(forms.size() == 151, "all 151 forms have a support profile")
+	_check(forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size(), "all catalog forms have a support profile")
 	_check(profiles.size() >= 25, "support profiles are varied")
 	for form_id in forms:
 		var profile: Dictionary = cfg.partner_profile(str(form_id))

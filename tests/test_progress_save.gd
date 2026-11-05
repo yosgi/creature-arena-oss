@@ -159,7 +159,7 @@ func _test_new_save_and_write_order() -> void:
 	var res: Dictionary = store.load_save()
 	_check(bool(res["ok"]) and (res["notices"] as Array).is_empty(), "new save loads without notices (%s)" % [res])
 	var d: Dictionary = store.data
-	_check(d["unlocked"] == ["bulbasaur", "charmander", "squirtle"], "new save unlocks the 3 starters in content order (%s)" % [d["unlocked"]])
+	_check(d["unlocked"] == Array(content.starter_families), "new save unlocks the 3 starters in content order (%s)" % [d["unlocked"]])
 	_check(d["team"] == ["bulbasaur", "charmander", "squirtle"], "new save team = starters (%s)" % [d["team"]])
 	_check(SaveStore.is_hex(str(d["player_id"]), 32), "player_id is 128-bit hex")
 	_check(str(d["updated_at"]).ends_with("Z") and str(d["updated_at"]).length() == 20, "updated_at is UTC ISO8601 with Z (%s)" % d["updated_at"])
@@ -271,7 +271,7 @@ func _test_both_corrupt() -> void:
 	var store = _store(mem)
 	var res: Dictionary = store.load_save()
 	_check((res["notices"] as Array).has("reset_corrupt"), "both corrupt -> reset_corrupt notice (not silent)")
-	_check(store.data["unlocked"] == ["bulbasaur", "charmander", "squirtle"], "both corrupt -> fresh save")
+	_check(store.data["unlocked"] == Array(content.starter_families), "both corrupt -> fresh save")
 	var q := _quarantined(mem)
 	_check(str(q.get("main", "")) == "broken-main" and str(q.get("backup", "")) == "broken-backup" and str(q.get("quarantined_at", "")).ends_with("Z"), "damaged main and backup both kept aside (%s)" % [q])
 	_check(_parse(str(mem.data[SaveStore.MAIN_KEY])) is Dictionary, "fresh save written")
@@ -451,7 +451,7 @@ func _test_export_import() -> void:
 	dst.load_save()
 	var before_rev: int = int(dst.data["revision"])
 	var pv: Dictionary = dst.preview_import(str(ex["text"]))
-	_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == 5 and int((pv["summary"] as Dictionary)["cleared"]) == 1, "preview shows summary (%s)" % [pv])
+	_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == content.starter_families.size() + 2 and int((pv["summary"] as Dictionary)["cleared"]) == 1, "preview shows summary (%s)" % [pv])
 	_check(not (dst.data["unlocked"] as Array).has("caterpie"), "preview does not change progress before confirmation")
 	var cf: Dictionary = dst.confirm_import()
 	_check(bool(cf["ok"]), "confirm import writes")
@@ -854,7 +854,7 @@ func _test_final_b6_deep_nesting() -> void:
 		var pv: Dictionary = st2.preview_import(JSON.stringify(env))
 		# 超过 JSON 解析器自身的嵌套上限（约 1024 层）时整段文本无法解析 → bad_payload；两种结果都不产生引擎错误
 		if depth < 1000:
-			_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == 5, "B-6 / X-8: depth %d element inside a known array dropped, import ok (%s)" % [depth, pv])
+			_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == content.starter_families.size() + 2, "B-6 / X-8: depth %d element inside a known array dropped, import ok (%s)" % [depth, pv])
 		else:
 			_check(str(pv["error"]) == "bad_payload", "B-6: depth %d beyond the JSON parser limit -> bad_payload" % depth)
 		var legacy = HookBackend.new()

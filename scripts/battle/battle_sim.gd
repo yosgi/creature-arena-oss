@@ -1577,6 +1577,14 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	if mv.is_empty():
 		return {}
+	# Authored recovery ultimates aim at the caster and wait for useful healing,
+	# rather than aiming at an enemy and spending a full-health recovery cast.
+	if String(mv.get("ultimate_target", "")) == "ally":
+		var wounded := 0
+		for ally in allied_on_field_units(u.side):
+			if ally.is_alive() and ally.state != "entering" and ally.hp_ratio() <= 0.82:
+				wounded += 1
+		return {"point": u.position, "hits": wounded} if wounded > 0 else {}
 	var reach: float = float(mv.get("range", 0.0))
 	if String(mv.get("shape", "circle")) == "line":
 		reach += float(mv.get("width", 0.0)) * 0.5

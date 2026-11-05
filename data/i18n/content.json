@@ -385,7 +385,16 @@
     "status.partner_attack": "Partner Attack",
     "status.partner_haste": "Partner Haste",
     "status.partner_crit": "Partner Focus",
-    "status.partner_guard": "Partner Guard"
+    "status.partner_guard": "Partner Guard",
+    "pokemon.chikorita.stage1": "Chikorita",
+    "pokemon.chikorita.stage2": "Bayleef",
+    "pokemon.chikorita.stage3": "Meganium",
+    "pokemon.cyndaquil.stage1": "Cyndaquil",
+    "pokemon.cyndaquil.stage2": "Quilava",
+    "pokemon.cyndaquil.stage3": "Typhlosion",
+    "pokemon.totodile.stage1": "Totodile",
+    "pokemon.totodile.stage2": "Croconaw",
+    "pokemon.totodile.stage3": "Feraligatr"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -773,6 +782,15 @@
     "status.partner_attack": "伙伴攻击提升",
     "status.partner_haste": "伙伴出招加速",
     "status.partner_crit": "伙伴会心提升",
-    "status.partner_guard": "伙伴减伤"
+    "status.partner_guard": "伙伴减伤",
+    "pokemon.chikorita.stage1": "菊草叶",
+    "pokemon.chikorita.stage2": "月桂叶",
+    "pokemon.chikorita.stage3": "大竺葵",
+    "pokemon.cyndaquil.stage1": "火球鼠",
+    "pokemon.cyndaquil.stage2": "火岩鼠",
+    "pokemon.cyndaquil.stage3": "火暴兽",
+    "pokemon.totodile.stage1": "小锯鳄",
+    "pokemon.totodile.stage2": "蓝鳄",
+    "pokemon.totodile.stage3": "大力鳄"
   }
 }

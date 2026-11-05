@@ -34,7 +34,9 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"healing":
 			for ally in sim.allied_on_field_units(caster.side):
 				sim.heal_unit(ally, maxi(1, int(round(ally.max_hp * 0.18))), caster.id, move_id)
-				sim.apply_shield(ally, 1.6, 0.25)
+				if not ally.has_shield() or ally.shield_reduction < 0.25 \
+						or (is_equal_approx(ally.shield_reduction, 0.25) and ally.shield_time_left < 1.6):
+					sim.apply_shield(ally, 1.6, 0.25)
 		"rage":
 			sim.apply_status(caster, "attack_up_2", 5.0, caster.id, move_id)
 			sim.apply_status(caster, "haste", 5.0, caster.id, move_id)

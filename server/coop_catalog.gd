@@ -13,6 +13,7 @@ extends RefCounted
 # 客户端自报的进度不在这里校验（合作无资格门槛，奖励只按难度与胜负由客户端本机结算）。
 
 const ROSTER_PATH := "res://data/roster_001_151.json"
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
 const DEFAULT_ENCOUNTERS_PATH := "res://data/pve_encounters.json"
 const PVE_RULES_PATH := "res://scripts/progress/pve_rules.gd"
@@ -62,6 +63,8 @@ func load_from(p_encounters_path: String, roster_path: String = ROSTER_PATH, con
 	rules = null
 	encounters_path = p_encounters_path
 	var roster: Variant = _read_json(roster_path)
+	if roster_path == ROSTER_PATH and roster is Dictionary:
+		roster = RosterCatalog.load_default()
 	var cfg: Variant = _read_json(config_path)
 	if not roster is Dictionary:
 		error = "cannot read %s" % roster_path

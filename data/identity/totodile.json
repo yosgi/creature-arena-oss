@@ -1,0 +1,325 @@
+{
+  "family_id": "totodile",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "totodile": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "playful_jaws",
+      "preferred_range": 45,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.75,
+        "chase_seconds": 3.2,
+        "retreat_hp_ratio": 0.22,
+        "retreat_seconds": 1.2,
+        "strafe_bias": 0.1
+      },
+      "vfx": "johto_jaw",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_totodile.gd",
+        "phone_verified": false
+      }
+    },
+    "croconaw": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "grappler",
+      "identity_key": "icy_pursuit",
+      "preferred_range": 48,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.75,
+        "chase_seconds": 3.2,
+        "retreat_hp_ratio": 0.22,
+        "retreat_seconds": 1.2,
+        "strafe_bias": 0.1
+      },
+      "vfx": "johto_jaw",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_totodile.gd",
+        "phone_verified": false
+      }
+    },
+    "feraligatr": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "grappler",
+      "identity_key": "river_predator",
+      "preferred_range": 52,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.75,
+        "chase_seconds": 3.2,
+        "retreat_hp_ratio": 0.22,
+        "retreat_seconds": 1.2,
+        "strafe_bias": 0.1
+      },
+      "vfx": "johto_jaw",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_totodile.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "playful_jaws": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "playful_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_totodile_bite"
+            ]
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 0.65
+            }
+          ],
+          "decision": "playful_bite",
+          "vfx": "johto_jaw",
+          "sfx": ""
+        },
+        {
+          "id": "playful_jaws_torrent",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_totodile_water_gun"
+            ],
+            "require": {
+              "self_hp_below": 0.33
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "water"
+            }
+          ],
+          "decision": "playful_jaws_torrent",
+          "vfx": "johto_jaw",
+          "sfx": ""
+        }
+      ]
+    },
+    "icy_pursuit": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "icy_pursuit_catch",
+          "trigger": {
+            "on": "dash_end",
+            "moves": [
+              "johto_croconaw_aqua_jet"
+            ],
+            "require": {
+              "dash_hit": true
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.2
+            }
+          ],
+          "decision": "icy_pursuit_catch",
+          "vfx": "johto_jaw",
+          "sfx": ""
+        },
+        {
+          "id": "icy_pursuit_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_croconaw_ice_fang"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "ice"
+            }
+          ],
+          "decision": "icy_pursuit_bite",
+          "vfx": "johto_jaw",
+          "sfx": "hit_light"
+        },
+        {
+          "id": "icy_pursuit_torrent",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_croconaw_aqua_jet"
+            ],
+            "require": {
+              "self_hp_below": 0.33
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "water"
+            }
+          ],
+          "decision": "icy_pursuit_torrent",
+          "vfx": "johto_jaw",
+          "sfx": ""
+        }
+      ]
+    },
+    "river_predator": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "river_predator_catch",
+          "trigger": {
+            "on": "dash_end",
+            "moves": [
+              "johto_feraligatr_waterfall"
+            ],
+            "require": {
+              "dash_hit": true
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.3
+            }
+          ],
+          "decision": "river_predator_catch",
+          "vfx": "johto_jaw",
+          "sfx": ""
+        },
+        {
+          "id": "river_predator_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_feraligatr_crunch"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 4,
+              "type": "dark"
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "defense_down_1",
+              "duration": 2.0
+            }
+          ],
+          "decision": "river_predator_bite",
+          "vfx": "johto_jaw",
+          "sfx": "hit_light"
+        },
+        {
+          "id": "river_predator_torrent",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_feraligatr_waterfall"
+            ],
+            "require": {
+              "self_hp_below": 0.33
+            }
+          },
+          "icd": 2.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "water"
+            }
+          ],
+          "decision": "river_predator_torrent",
+          "vfx": "johto_jaw",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "johto_jaw": {
+      "type": "water",
+      "cast": [],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 27,
+          "w": 3,
+          "color": "#7edaf4",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 8,
+            "r1": 27,
+            "w": 3,
+            "color": "#7edaf4",
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {}
+}

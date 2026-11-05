@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "packs": [
+    "res://data/johto/0152_chikorita.json",
+    "res://data/johto/0155_cyndaquil.json",
+    "res://data/johto/0158_totodile.json"
+  ]
+}

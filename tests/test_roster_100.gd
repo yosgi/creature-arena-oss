@@ -20,7 +20,7 @@ func _initialize() -> void:
 	var config = BattleConfig.load_default()
 	var creatures: Dictionary = config.section("creatures")
 	_check(forms.size() == 151, "151 numbered forms")
-	_check(creatures.size() == 81, "81 playable families")
+	_check(catalog.forms.filter(func(f): return f.stage == 1).size() == 81, "81 playable families")
 	var sprites := SpriteLibrary.new()
 	var seen: Dictionary = {}
 	for form in forms:
@@ -134,7 +134,7 @@ func _initialize() -> void:
 	# v7：图鉴定位按进化线固定（UNITE 五定位），姿态随形态变化
 	_check(idx.form_role("weedle") == "speedster" and idx.form_role("kakuna") == "speedster" and idx.form_role("beedrill") == "speedster", "dex shows the Weedle line role on every stage")
 	_check(idx.form_stance("kakuna") != "" and idx.form_stance("kakuna") != idx.form_stance("beedrill"), "Kakuna stance differs from Beedrill (%s / %s)" % [idx.form_stance("kakuna"), idx.form_stance("beedrill")])
-	_check(idx.forms.size() == 151 and idx.families.size() == creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
+	_check(idx.forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size() and idx.families.size() == config.data.creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
 	for family: String in creatures:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)
 		_check(idx.stage1_form(family) == family, "%s stage-1 form id equals family id" % family)

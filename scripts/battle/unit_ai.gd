@@ -482,6 +482,10 @@ func _attack_choice(sim, u, t: Dictionary) -> String:
 		var kind := String(mv.get("kind", ""))
 		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0 or _cooldown_left(u, mid) > TIME_EPSILON:
 			continue
+		if kind == "dash" and enemy == null:
+			continue # Body dashes need a unit target; choose another move for barrels.
+		if kind == "dash" and edge < float(mv.get("dash_min_edge", -INF)):
+			continue # Authored approach moves can reserve their cooldown at contact.
 		if (edge if kind in ["melee", "dash"] else distance) > float(mv.get("range", 0.0)):
 			continue
 		var damage: float = sim.estimate_damage(u, enemy, mid, false) if enemy != null else float(sim.barrel_damage(u, mid))
@@ -996,7 +1000,8 @@ func _start_dash(sim, u, mv: Dictionary) -> void:
 		u.current_move_id = ""
 		return
 	var spd: float = maxf(1.0, float(mv.get("dash_speed", 400.0)))
-	_mem(u)["dash"] = {"move_id": u.current_move_id, "time_left": float(mv.get("range", 0.0)) / spd + 0.25, "speed": spd}
+	_mem(u)["dash"] = {"move_id": u.current_move_id, "time_left": float(mv.get("range", 0.0)) / spd + 0.25, "speed": spd,
+		"distance_left": maxf(0.0, float(mv.get("dash_distance", INF)))}
 	sim.identity.on_cast(sim, u, u.current_move_id)
 
 
@@ -1014,16 +1019,19 @@ func _dash_step(sim, u, dt: float) -> void:
 	var to_t: Vector2 = t.position - u.position
 	var edge: float = to_t.length() - u.radius - t.radius
 	var step: float = float(dash["speed"]) * dt * sim.field_dash_multiplier(u)
+	step = minf(step, float(dash["distance_left"]))
 	if edge > DASH_HIT_EDGE:
 		var adv := minf(step, edge - DASH_HIT_EDGE * 0.5)
+		var before: Vector2 = u.position
 		u.position = sim.arena.clamp_to_bounds(u.position + to_t.normalized() * adv, u.radius)
+		dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - before.distance_to(u.position))
 		u.facing = to_t.normalized()
 		edge = u.position.distance_to(t.position) - u.radius - t.radius
-	if edge <= DASH_HIT_EDGE or float(dash["time_left"]) <= TIME_EPSILON:
+	if edge <= DASH_HIT_EDGE or float(dash["time_left"]) <= TIME_EPSILON or float(dash["distance_left"]) <= TIME_EPSILON:
 		# 超时仍未贴身：在近战容差内也算命中，否则落空
 		var reach: float = float(sim.config.move(_pick_move(sim, u, "melee")).get("range", 0.0)) * DASH_REACH_TOLERANCE
 		var dealt := 0
-		if not mv.is_empty() and (edge <= DASH_HIT_EDGE or edge <= reach):
+		if not mv.is_empty() and (edge <= DASH_HIT_EDGE or (not bool(mv.get("dash_contact_only", false)) and edge <= reach)):
 			dealt = sim.apply_hit(u, t, move_id)
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, t, move_id, dealt > 0)

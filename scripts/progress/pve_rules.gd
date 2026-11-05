@@ -1,5 +1,7 @@
 extends RefCounted
 
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
+
 # 随机 AI 挑战：对手模板读取、校验与确定性抽取（契约 v6 第 2 节）。
 # 纯静态逻辑：只 preload、无 class_name、不依赖场景树；客户端单人与服务端合作共用。
 # 随机性只来自调用方给的 seed（经 SHA-256 加域分隔派生后喂给自己的 RandomNumberGenerator），不碰全局 RNG。
@@ -50,6 +52,8 @@ static func load_data(path: String = DEFAULT_PATH) -> Dictionary:
 		issues.append("pve encounters file is not a JSON object: %s" % path)
 		return {"ok": false, "data": {}, "issues": issues}
 	var data: Dictionary = parsed
+	if path == DEFAULT_PATH:
+		data = RosterCatalog.extend_encounters(data)
 	issues.append_array(_structure_issues(data))
 	return {"ok": issues.is_empty(), "data": data, "issues": issues}
 

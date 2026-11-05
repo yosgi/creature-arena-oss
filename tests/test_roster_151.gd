@@ -18,8 +18,8 @@ func _initialize() -> void:
 	var idx = ContentIndex.load_default()
 	var sprites = SpriteLibrary.new()
 	_check(forms.size() == 151, "151 forms")
-	_check(idx.forms.size() == 151, "151 dex entries")
-	_check(idx.families.size() == 81, "81 playable families")
+	_check(idx.forms.filter(func(f): return int(f.dex) <= 151).size() == 151, "151 dex entries")
+	_check(idx.families.filter(func(f): return idx.form(idx.stage1_form(f)).dex <= 151).size() == 81, "81 playable families")
 	_check(idx.validate().is_empty(), "content and egg pools: %s" % [idx.validate()])
 	_check(cfg.merge_issues.is_empty(), "battle merge: %s" % [cfg.merge_issues])
 	var seen := {}
