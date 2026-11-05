@@ -725,7 +725,7 @@ func _t_ninetales() -> void:
 # ---------------------------------------------------------------- 胖丁线（Supporter）
 
 func _t_jigglypuff() -> void:
-	var sim = _duel("jigglypuff", 1, "charmander", 100.0)
+	var sim = _duel("jigglypuff", 2, "charmander", 100.0)
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "jigglypuff" and me.role == "supporter" and me.stance == "close_controller" and me.identity_key == "lullaby_echo", "jigglypuff identity fields")
@@ -753,7 +753,7 @@ func _t_jigglypuff() -> void:
 	_check(en.has_status("sleep") and _proc(evs, "lullaby", me.id).is_empty() and _proc(evs, "lullaby_rest", me.id).size() == 1, "Sing lands up close: lullaby_rest")
 	_check(en.has_status("exposed") and me.hp > hp0 and _find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1, "sleep exposes the target, heals and draws jigglypuff in")
 	# 反制：前摇时退出射程 → 唱歌落空
-	var s2 = _duel("jigglypuff", 1, "charmander", 100.0)
+	var s2 = _duel("jigglypuff", 2, "charmander", 100.0)
 	var me2 = s2.get_active_unit("player")
 	var en2 = s2.get_active_unit("opponent")
 	_begin_attack(s2, me2, en2, sing)
@@ -765,7 +765,7 @@ func _t_jigglypuff() -> void:
 
 
 func _t_wigglytuff() -> void:
-	var sim = _duel("jigglypuff", 2, "charmander", 100.0)
+	var sim = _duel("jigglypuff", 3, "charmander", 100.0)
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "wigglytuff" and me.identity_key == "inflated_lullaby", "wigglytuff identity fields")

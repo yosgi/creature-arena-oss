@@ -225,7 +225,22 @@
     "identity.cleffa.moves": "Disarming Voice and Wish.",
     "identity.cleffa.ultimate": "Banks charge for Moonblast, which unlocks at Clefable.",
     "identity.cleffa.partner": "Heal Pulse restores the weakest ally and gives brief damage reduction.",
-    "identity.clefairy.little_wish.name": "Little Wish"
+    "identity.clefairy.little_wish.name": "Little Wish",
+    "move.johto_igglybuff_dazzling_gleam": "Dazzling Gleam",
+    "move.johto_igglybuff_dazzling_gleam.desc": "Fires three small fairy flashes in a fan.",
+    "move.johto_igglybuff_sing": "Sing",
+    "move.johto_igglybuff_sing.desc": "After a visible windup, puts nearby enemies to sleep for 0.82s. If it works, the lowest-health ally briefly takes less damage.",
+    "move.johto_igglybuff_fake_tears": "Fake Tears",
+    "move.johto_igglybuff_fake_tears.desc": "Partner. The nearest opposing battler takes 15% more damage for a short time.",
+    "identity.igglybuff.playstyle": "A close-range controller that creates short openings for teammates.",
+    "identity.igglybuff.strength": "Fans out fairy bolts and briefly puts nearby enemies to sleep.",
+    "identity.igglybuff.weakness": "Slow and dependent on getting close for Sing.",
+    "identity.igglybuff.counter": "Leave the pink ring during Sing and sidestep the fairy shots.",
+    "identity.igglybuff.ai_loop": "Closes the distance to Sing, then follows with a short-range fan.",
+    "identity.igglybuff.moves": "Dazzling Gleam and Sing.",
+    "identity.igglybuff.ultimate": "Banks charge for Play Rough, which unlocks at Wigglytuff.",
+    "identity.igglybuff.partner": "Fake Tears briefly leaves an opposing battler vulnerable.",
+    "identity.jigglypuff.pocket_lullaby.name": "Pocket Lullaby"
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -453,6 +468,21 @@
     "identity.cleffa.moves": "魅惑之声和祈愿。",
     "identity.cleffa.ultimate": "可积攒绝招值，进化为皮可西后解锁月亮之力。",
     "identity.cleffa.partner": "治愈波动恢复血量比例最低的队友，并提供短暂减伤。",
-    "identity.clefairy.little_wish.name": "小小心愿"
+    "identity.clefairy.little_wish.name": "小小心愿",
+    "move.johto_igglybuff_dazzling_gleam": "魔法闪耀",
+    "move.johto_igglybuff_dazzling_gleam.desc": "扇形发射三枚直线妖精闪光。",
+    "move.johto_igglybuff_sing": "唱歌",
+    "move.johto_igglybuff_sing.desc": "明显蓄力后，让附近敌人睡眠 0.82 秒。成功时，血量比例最低的队友短暂获得减伤。",
+    "move.johto_igglybuff_fake_tears": "假哭",
+    "move.johto_igglybuff_fake_tears.desc": "助战。最近的敌方主战短暂多承受 15% 伤害。",
+    "identity.igglybuff.playstyle": "近距离控场，为队友争取短暂进攻机会。",
+    "identity.igglybuff.strength": "用扇形妖精弹牵制，能短暂催眠附近敌人。",
+    "identity.igglybuff.weakness": "移动慢，需要靠近才能唱歌。",
+    "identity.igglybuff.counter": "看到粉色预警圈就撤出去，侧移躲开闪光。",
+    "identity.igglybuff.ai_loop": "先靠近施放唱歌，再用短距离扇形闪光跟进。",
+    "identity.igglybuff.moves": "魔法闪耀和唱歌。",
+    "identity.igglybuff.ultimate": "可积攒绝招值，进化为胖可丁后解锁嬉闹。",
+    "identity.igglybuff.partner": "假哭让一名敌方主战短暂易伤。",
+    "identity.jigglypuff.pocket_lullaby.name": "小小摇篮曲"
   }
 }
