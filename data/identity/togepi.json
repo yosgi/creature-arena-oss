@@ -1,0 +1,134 @@
+{
+  "family_id": "togepi",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "togepi": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "shell_luck",
+      "preferred_range": 141,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.32,
+        "kite_bias": 0.48,
+        "escort_px": 61
+      },
+      "vfx": "confusion",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_togepi.gd",
+        "phone_verified": false
+      }
+    },
+    "togetic": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "guiding_wind",
+      "preferred_range": 149,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.38,
+        "kite_bias": 0.43,
+        "escort_px": 65
+      },
+      "vfx": "fairy_wind",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_togepi.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "shell_luck": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "togepi_shell_luck",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_togepi_extrasensory"
+            ],
+            "require": {
+              "self_hp_below": 0.5
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.85
+            }
+          ],
+          "decision": "togepi_shell_luck",
+          "vfx": "johto_togepi_ward",
+          "sfx": ""
+        }
+      ]
+    },
+    "guiding_wind": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "togetic_wind_guidance",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_togetic_fairy_wind"
+            ],
+            "require": {
+              "ally_present": true
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "lowest_ally",
+              "status": "partner_speed",
+              "duration": 1.85
+            }
+          ],
+          "decision": "togetic_wind_guidance",
+          "vfx": "fairy_wind",
+          "sfx": ""
+        },
+        {
+          "id": "togetic_ward_cover",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_togepi_safeguard"
+            ]
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "area_ally",
+              "radius": 114,
+              "status": "partner_guard",
+              "duration": 1.65
+            }
+          ],
+          "decision": "togetic_ward_cover",
+          "vfx": "johto_togepi_ward",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

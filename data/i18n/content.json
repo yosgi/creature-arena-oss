@@ -408,7 +408,9 @@
     "pokemon.chinchou.stage2": "Lanturn",
     "pokemon.pikachu.stage3": "Raichu",
     "pokemon.clefairy.stage3": "Clefable",
-    "pokemon.jigglypuff.stage3": "Wigglytuff"
+    "pokemon.jigglypuff.stage3": "Wigglytuff",
+    "pokemon.togepi.stage1": "Togepi",
+    "pokemon.togepi.stage2": "Togetic"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -819,6 +821,8 @@
     "pokemon.chinchou.stage2": "电灯怪",
     "pokemon.pikachu.stage3": "雷丘",
     "pokemon.clefairy.stage3": "皮可西",
-    "pokemon.jigglypuff.stage3": "胖可丁"
+    "pokemon.jigglypuff.stage3": "胖可丁",
+    "pokemon.togepi.stage1": "波克比",
+    "pokemon.togepi.stage2": "波克基古"
   }
 }
