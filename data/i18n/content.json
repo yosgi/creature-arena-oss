@@ -402,7 +402,8 @@
     "pokemon.ledyba.stage1": "Ledyba",
     "pokemon.ledyba.stage2": "Ledian",
     "pokemon.spinarak.stage1": "Spinarak",
-    "pokemon.spinarak.stage2": "Ariados"
+    "pokemon.spinarak.stage2": "Ariados",
+    "pokemon.zubat.stage3": "Crobat"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -807,6 +808,7 @@
     "pokemon.ledyba.stage1": "芭瓢虫",
     "pokemon.ledyba.stage2": "安瓢虫",
     "pokemon.spinarak.stage1": "圆丝蛛",
-    "pokemon.spinarak.stage2": "阿利多斯"
+    "pokemon.spinarak.stage2": "阿利多斯",
+    "pokemon.zubat.stage3": "叉字蝠"
   }
 }

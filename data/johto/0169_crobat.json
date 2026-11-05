@@ -1,0 +1,313 @@
+{
+  "content_version": "2026-11-05-johto-0169",
+  "forms": [
+    {
+      "dex": 169,
+      "id": "crobat",
+      "name_en": "Crobat",
+      "name_zh": "叉字蝠",
+      "type": "poison",
+      "secondary_type": "flying",
+      "family_id": "zubat",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/crobat"
+    }
+  ],
+  "evolution_additions": {
+    "zubat": {
+      "stage": 3,
+      "form_id": "crobat",
+      "name_key": "pokemon.zubat.stage3",
+      "sprite_dir": "res://assets/pokemon/crobat",
+      "hp_mult": 1.39,
+      "attack_mult": 1.43,
+      "defense_mult": 1.4,
+      "speed_mult": 1.52,
+      "visual_scale": 1.22,
+      "role": "melee",
+      "preferred_range": 50,
+      "move_overrides": {}
+    }
+  },
+  "moves": {
+    "johto_crobat_acrobatics": {
+      "display_name": "ACROBATICS",
+      "type": "flying",
+      "kind": "dash",
+      "power": 15,
+      "range": 132,
+      "windup": 0.23,
+      "cooldown": 5.1,
+      "vfx_profile": "johto_crobat_flight",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "acrobatics",
+        "source_url": "https://pokeapi.co/api/v2/move/acrobatics/",
+        "game": "cross-version",
+        "name_en": "Acrobatics",
+        "name_zh": "杂技"
+      },
+      "action_start_interval": 1.95,
+      "dash_speed": 480,
+      "dash_distance": 132,
+      "dash_min_edge": 69,
+      "dash_contact_only": true
+    },
+    "johto_crobat_poison_fang": {
+      "display_name": "POISON FANG",
+      "type": "poison",
+      "kind": "melee",
+      "power": 16,
+      "range": 54,
+      "windup": 0.31,
+      "cooldown": 2.18,
+      "vfx_profile": "poison_fang",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "poison-fang",
+        "source_url": "https://pokeapi.co/api/v2/move/poison-fang/",
+        "game": "cross-version",
+        "name_en": "Poison Fang",
+        "name_zh": "剧毒牙"
+      },
+      "action_start_interval": 1.95,
+      "status": "toxic",
+      "duration": 3.2,
+      "status_target": "enemy"
+    },
+    "johto_crobat_venoshock": {
+      "display_name": "VENOSHOCK",
+      "type": "poison",
+      "kind": "signature",
+      "power": 38,
+      "range": 200,
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_crobat_venoshock",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "venoshock",
+        "source_url": "https://pokeapi.co/api/v2/move/venoshock/",
+        "game": "cross-version",
+        "name_en": "Venoshock",
+        "name_zh": "毒液冲击"
+      },
+      "shape": "circle",
+      "radius": 105
+    },
+    "johto_crobat_quick_guard": {
+      "display_name": "QUICK GUARD",
+      "type": "fighting",
+      "kind": "guard",
+      "power": 0,
+      "range": 0,
+      "windup": 0.2,
+      "cooldown": 0,
+      "vfx_profile": "quick_guard",
+      "sfx": "shield",
+      "canon": {
+        "api_id": "quick-guard",
+        "source_url": "https://pokeapi.co/api/v2/move/quick-guard/",
+        "game": "cross-version",
+        "name_en": "Quick Guard",
+        "name_zh": "快速防守"
+      },
+      "shield_reduction": 0.42,
+      "duration": 1.65
+    }
+  },
+  "loadouts": {
+    "crobat": {
+      "moves": [
+        "johto_crobat_poison_fang",
+        "johto_crobat_acrobatics"
+      ],
+      "signature": "johto_crobat_venoshock",
+      "partner_skill": "johto_crobat_quick_guard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/crobat/",
+        "methods": {
+          "acrobatics": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "poison-fang": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 15
+          },
+          "venoshock": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 48
+          },
+          "quick-guard": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 20
+          }
+        },
+        "note": "Crobat extends the existing Zubat family. Acrobatics is a capped contact dash and Venoshock rewards a poisoned target."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_crobat_venoshock": "delayed"
+  },
+  "partner_profiles": {
+    "johto_crobat_quick_guard": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.25,
+          "duration": 2.3
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 1.6
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "crobat": "johto_crobat_quick_guard"
+  },
+  "vfx_profiles": {
+    "johto_crobat_flight": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "wing",
+          "size": 19,
+          "color": "#e2d2ff",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.28,
+          "color": "#bfa9e5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "cross": true,
+          "len": 45,
+          "w": 5,
+          "color": "#e7d2ff",
+          "life": 0.25,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "wing",
+            "size": 19,
+            "color": "#e2d2ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "cross": true,
+            "len": 45,
+            "w": 5,
+            "color": "#e7d2ff",
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_crobat_venoshock": {
+      "type": "poison",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 10,
+          "r0": 88,
+          "color": "#de9aff",
+          "life": 0.75,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "r": 78,
+          "n": 3,
+          "turns": 2.0,
+          "color": "#ba6ddf",
+          "life": 0.55,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 9,
+          "style": "powder",
+          "color": "#8751ae",
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "point",
+            "n": 10,
+            "r0": 88,
+            "color": "#de9aff",
+            "life": 0.75,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "r": 78,
+            "n": 3,
+            "turns": 2.0,
+            "color": "#ba6ddf",
+            "life": 0.55,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

@@ -39,8 +39,25 @@ static func load_default() -> Dictionary:
 					push_error("roster catalog: duplicate %s %s" % [section, key])
 					continue
 				roster[section][key] = pack[section][key]
+		for family in pack.get("evolution_additions", {}):
+			_append_evolution(roster, str(family), pack["evolution_additions"][family])
 	roster["forms"].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.dex) < int(b.dex))
 	return roster
+
+static func _append_evolution(roster: Dictionary, family: String, stage: Dictionary) -> void:
+	var creature: Dictionary = roster["creatures"].get(family, {})
+	var evolution: Dictionary = creature.get("evolution", {})
+	var next_stage := int(evolution.get("max_stage", 0)) + 1
+	var form_id := str(stage.get("form_id", ""))
+	var family_forms: Array = roster["forms"].filter(func(form: Dictionary) -> bool: return str(form.family_id) == family)
+	var matching: Array = family_forms.filter(func(form: Dictionary) -> bool: return str(form.id) == form_id and int(form.stage) == next_stage)
+	if evolution.is_empty() or int(stage.get("stage", 0)) != next_stage or matching.size() != 1:
+		push_error("roster catalog: invalid next evolution %s for %s" % [form_id, family])
+		return
+	evolution["stages"].append(stage)
+	evolution["max_stage"] = next_stage
+	for form in family_forms:
+		form["max_stage"] = next_stage
 
 static func extend_pools(base: Dictionary) -> Dictionary:
 	var out := base.duplicate(true)

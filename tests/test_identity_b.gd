@@ -11,6 +11,7 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const FAMILIES := ["nidoran-f", "nidoran-m", "clefairy", "vulpix", "jigglypuff", "zubat", "oddish", "paras", "venonat", "diglett", "meowth"]
@@ -240,6 +241,7 @@ func _begin_attack(sim, u, target, move_id: String) -> void:
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
+	var index = ContentIndex.load_default()
 	_check(cfg.merge_issues.is_empty(), "no merge issues: %s" % [cfg.merge_issues])
 	var canon: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
 	var canon_moves: Dictionary = canon["moves"]
@@ -257,6 +259,8 @@ func _t_data() -> void:
 		var forms: Dictionary = fam.get("forms", {})
 		var order: Array = []
 		for form_id in forms:
+			if int(index.form(form_id).get("dex", 0)) > 151:
+				continue # Cross-generation forms use their own content and audit suite.
 			order.append([int(forms[form_id]["stage"]), String(form_id)])
 		order.sort()
 		var keys_seen := {}
