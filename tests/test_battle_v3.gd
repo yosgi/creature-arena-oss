@@ -381,6 +381,8 @@ func _test_evolution_config() -> void:
 		# 去掉个性层倍率后，幼年形态应保留扩展包倍率，其余开局使用基础数值。
 		var sm1: Dictionary = s1.get("identity_stat_mult", {}) if s1.get("identity_stat_mult", {}) is Dictionary else {}
 		var authored: Dictionary = starters.get(cid, {})
+		if authored.get("form_id", "") != s1.get("form_id", ""):
+			authored = {} # This suite starts the Pikachu fixture one form later.
 		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), float(authored.get("hp_mult", 1.0)))
 			and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), float(authored.get("attack_mult", 1.0))),
 			"%s stage 1 preserves the authored opening multipliers" % cid)

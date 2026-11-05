@@ -219,7 +219,9 @@ static func _extend_route_identities(bundle: Dictionary, roster: Dictionary) -> 
 			var form: Dictionary = source["forms"][form_id]
 			if int(form.stage) >= int(spec.stage):
 				continue
-			route_data["forms"][form_id] = form
+			var shared := form.duplicate()
+			shared["shared_role"] = source["role"]
+			route_data["forms"][form_id] = shared
 			var key := str(form.get("identity_key", ""))
 			if key != "" and source["identities"].has(key):
 				route_data["identities"][key] = source["identities"][key]
@@ -509,7 +511,10 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 				st["identity_key"] = key
 			else:
 				issues.append("%s: identity_key '%s' not in identities" % [where, key])
-		var ai: Dictionary = _dict(profiles.get(role)).duplicate(true)
+		var stage_role := String(fe.get("shared_role", role))
+		if stage_role != role:
+			st["unite_role"] = stage_role
+		var ai: Dictionary = _dict(profiles.get(stage_role)).duplicate(true)
 		ai.merge(_dict(stance_def.get("ai_profile")), true)
 		ai.merge(_dict(fe.get("ai_profile")), true)
 		st["ai_profile"] = ai

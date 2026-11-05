@@ -64,7 +64,9 @@ func _initialize() -> void:
 			# v7：共享移动画像 = 阶段 move_style（个性层按姿态写入，配招不匹配时回退旧职业），缺省旧职业；u.role 是五定位
 			var stage_role: String = str(se.get("move_style", se.get("role", creature.get("role", ""))))
 			_check(unit.move_style == stage_role, "%s stage %d role" % [family, stage])
-			_check(unit.role == str(creature.get("unite_role", "")), "%s stage %d UNITE role fixed per family" % [family, stage])
+			var route: Dictionary = idx.evolution_routes.get(family, {})
+			var role_family := str(route.source) if not route.is_empty() and stage < int(route.stage) else family
+			_check(unit.role == idx.family_role(role_family), "%s stage %d uses its route's UNITE role" % [family, stage])
 			_check(unit.preferred_range > 0.0, "%s stage %d preferred range" % [family, stage])
 			_check(unit.move_ids[0] != unit.move_ids[1], "%s stage %d distinct skills" % [family, stage])
 			for move_id: String in unit.move_ids:
@@ -139,7 +141,8 @@ func _initialize() -> void:
 	_check(idx.forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size() and idx.families.size() == config.data.creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
 	for family: String in creatures:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)
-		_check(idx.family_of(idx.stage1_form(family)) == family, "%s opening form belongs to its family" % family)
+		var route: Dictionary = idx.evolution_routes.get(family, {})
+		_check(idx.family_of(idx.stage1_form(family)) == str(route.get("source", family)), "%s opening form belongs to its source family" % family)
 	# 通用属性招式不能再是同一组数值和一张贴图的换色版。
 	var signatures := {}
 	for element: String in ["normal", "fire", "water", "grass", "electric", "bug", "poison", "ground", "rock", "psychic", "ghost", "fairy", "fighting"]:

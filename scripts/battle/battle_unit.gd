@@ -183,7 +183,7 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	# v7：旧职业只作移动画像回退；五定位 / 姿态 / 个性来自个性层写入的阶段条目（BattleConfig.apply_identity）
 	var legacy_style := String(entry.get("role", creature.get("role", "ranged")))
 	move_style = String(entry.get("move_style", legacy_style))
-	role = String(creature.get("unite_role", ""))
+	role = String(entry.get("unite_role", creature.get("unite_role", "")))
 	if role == "":
 		role = String(LEGACY_ROLE_MAP.get(String(creature.get("role", legacy_style)), "attacker"))
 	stance = String(entry.get("stance", ""))
