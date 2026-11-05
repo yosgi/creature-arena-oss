@@ -1,0 +1,127 @@
+{
+  "family_id": "sudowoodo",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "sudowoodo": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "bark_counter",
+      "preferred_range": 52,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.57,
+        "kite_bias": 0.14,
+        "strafe_bias": 0.2,
+        "chase_seconds": 3.1,
+        "retreat_hp_ratio": 0.23
+      },
+      "vfx": "johto_sudowoodo_hammer",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_sudowoodo.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "bark_counter": {
+      "counters": {
+        "braced": {
+          "max": 1,
+          "decay_seconds": 4.2,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "sudowoodo_brace_hit",
+          "trigger": {
+            "on": "damaged",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "distance_max": 85
+            }
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "braced",
+              "n": 1
+            }
+          ],
+          "decision": "sudowoodo_brace_hit",
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "sudowoodo_branch_counter",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sudowoodo_wood_hammer"
+            ],
+            "require": {
+              "counter": {
+                "id": "braced",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "braced",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "type": "grass"
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.55
+            }
+          ],
+          "decision": "sudowoodo_branch_counter",
+          "vfx": "johto_sudowoodo_hammer",
+          "sfx": ""
+        },
+        {
+          "id": "sudowoodo_tomb_slow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sudowoodo_rock_tomb"
+            ]
+          },
+          "icd": 3.2,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.6
+            }
+          ],
+          "decision": "sudowoodo_tomb_slow",
+          "vfx": "rock_tomb",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

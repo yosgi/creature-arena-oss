@@ -419,7 +419,8 @@
     "pokemon.bellossom.stage3": "Bellossom",
     "pokemon.bellossom.route": "Bellossom Route",
     "pokemon.marill.stage1": "Marill",
-    "pokemon.marill.stage2": "Azumarill"
+    "pokemon.marill.stage2": "Azumarill",
+    "pokemon.sudowoodo.stage1": "Sudowoodo"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -841,6 +842,7 @@
     "pokemon.bellossom.stage3": "美丽花",
     "pokemon.bellossom.route": "美丽花路线",
     "pokemon.marill.stage1": "玛力露",
-    "pokemon.marill.stage2": "玛力露丽"
+    "pokemon.marill.stage2": "玛力露丽",
+    "pokemon.sudowoodo.stage1": "树才怪"
   }
 }
