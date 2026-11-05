@@ -34,7 +34,9 @@ func duel():
 	return sim
 func _test_forms_and_unlocks() -> void:
 	var idx = CI.load_default()
-	check(idx.forms.size() == 160 and idx.families.size() == 84, "first batch adds precisely dex 152–160, with no placeholders beyond them")
+	var expected := ["chikorita", "bayleef", "meganium", "cyndaquil", "quilava", "typhlosion", "totodile", "croconaw", "feraligatr"]
+	for i in expected.size():
+		check(String(idx.forms[151+i].get("id", "")) == expected[i], "Johto starter %s remains in dex order" % expected[i])
 	check(idx.starter_families == ["bulbasaur","charmander","squirtle","chikorita","cyndaquil","totodile"], "all six starters auto-unlock in stable order")
 	var old := {"unlocked":["pikachu"],"team":["pikachu","charmander","squirtle"],"online_team":["squirtle","pikachu","bulbasaur"]}
 	var upgraded: Dictionary = Store.sanitize(old,idx)

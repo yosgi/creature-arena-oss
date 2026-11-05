@@ -62,6 +62,7 @@ const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const IdentityFx := preload("res://scripts/view/identity_fx.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const UnitSilhouette := preload("res://scripts/view/unit_silhouette.gdshader")
 
 signal sfx_cue(ev: Dictionary)
@@ -2310,6 +2311,8 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 			var radius := float(effect.get("radius", 80.0))
 			if ["delayed", "orb"].has(pattern):
 				radius = 105.0 if pattern == "delayed" else 125.0
+			elif pattern == "ring":
+				radius = UltimatePatterns.ring_pulse_radius(int(effect.get("pulse", 0)))
 			ci.draw_circle(c, radius, Color(col, 0.08 + 0.1 * age / duration))
 			ci.draw_arc(c, radius, 0.0, TAU, 40, Color(col, 0.4 + 0.35 * pulse), 3.0)
 

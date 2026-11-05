@@ -1585,6 +1585,14 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 			if ally.is_alive() and ally.state != "entering" and ally.hp_ratio() <= 0.82:
 				wounded += 1
 		return {"point": u.position, "hits": wounded} if wounded > 0 else {}
+	if String(mv.get("ultimate_target", "")) == "self_area":
+		var tele := _preview_telegraph(u, mv, u.position)
+		var hits := 0
+		for enemy in targetable_enemies(u.side):
+			if config.type_multiplier(String(mv.get("type", "")), enemy.type, enemy.secondary_type) > 0.0 \
+					and telegraph_depth(tele, enemy.position, enemy.radius) > 0.0:
+				hits += 1
+		return {"point": u.position, "hits": hits} if hits > 0 else {}
 	var reach: float = float(mv.get("range", 0.0))
 	if String(mv.get("shape", "circle")) == "line":
 		reach += float(mv.get("width", 0.0)) * 0.5

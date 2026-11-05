@@ -6,6 +6,9 @@ const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "del
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
 const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff"}
 
+static func ring_pulse_radius(pulse_index: int) -> float:
+	return 42.0 + float(pulse_index) * 24.0
+
 static func base_damage_scale(move: Dictionary) -> float:
 	var pattern: String = String(move.get("ultimate_pattern", ""))
 	if pattern == "quake": return 0.0
@@ -178,7 +181,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			radius = 36.0
 		"ring":
 			center = caster.position
-			radius = 42.0 + float(pulse_index) * 24.0
+			radius = ring_pulse_radius(pulse_index)
 		"clones":
 			center = caster.position + Vector2.RIGHT.rotated(TAU * float(pulse_index) / 5.0) * 76.0
 			radius = 55.0

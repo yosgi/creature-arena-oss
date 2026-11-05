@@ -394,7 +394,9 @@
     "pokemon.cyndaquil.stage3": "Typhlosion",
     "pokemon.totodile.stage1": "Totodile",
     "pokemon.totodile.stage2": "Croconaw",
-    "pokemon.totodile.stage3": "Feraligatr"
+    "pokemon.totodile.stage3": "Feraligatr",
+    "pokemon.sentret.stage1": "Sentret",
+    "pokemon.sentret.stage2": "Furret"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -791,6 +793,8 @@
     "pokemon.cyndaquil.stage3": "火暴兽",
     "pokemon.totodile.stage1": "小锯鳄",
     "pokemon.totodile.stage2": "蓝鳄",
-    "pokemon.totodile.stage3": "大力鳄"
+    "pokemon.totodile.stage3": "大力鳄",
+    "pokemon.sentret.stage1": "尾立",
+    "pokemon.sentret.stage2": "大尾立"
   }
 }

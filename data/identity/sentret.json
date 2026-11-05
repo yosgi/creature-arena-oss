@@ -1,0 +1,158 @@
+{
+  "family_id": "sentret",
+  "role": "speedster",
+  "batch": "johto",
+  "forms": {
+    "sentret": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "watchful_step",
+      "preferred_range": 44,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.65,
+        "flank_bias": 0.45,
+        "commit_seconds": 2.7,
+        "chase_seconds": 2.5,
+        "wait_patience": 1.9,
+        "retreat_hp_ratio": 0.26
+      },
+      "vfx": "quick_attack",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_sentret.gd",
+        "phone_verified": false
+      }
+    },
+    "furret": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "side_step",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.7,
+        "flank_bias": 0.73,
+        "commit_seconds": 3.0,
+        "chase_seconds": 2.7,
+        "wait_patience": 1.65,
+        "disengage_seconds": 1.1,
+        "retreat_hp_ratio": 0.28
+      },
+      "vfx": "u_turn",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_sentret.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "watchful_step": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "sentret_mud_check",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sentret_mud_slap"
+            ]
+          },
+          "icd": 3.6,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.4
+            }
+          ],
+          "decision": "sentret_mud_check",
+          "vfx": "mud_slap",
+          "sfx": ""
+        },
+        {
+          "id": "sentret_mud_followup",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sentret_quick_attack"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 3.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 3,
+              "type": "normal"
+            }
+          ],
+          "decision": "sentret_mud_followup",
+          "vfx": "quick_attack",
+          "sfx": ""
+        }
+      ]
+    },
+    "side_step": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "furret_side_step",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_furret_u_turn"
+            ]
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 54,
+              "duration": 0.22
+            }
+          ],
+          "decision": "furret_side_step",
+          "vfx": "u_turn",
+          "sfx": ""
+        },
+        {
+          "id": "furret_knock_off",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_furret_knock_off"
+            ]
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 1.8
+            }
+          ],
+          "decision": "furret_knock_off",
+          "vfx": "johto_furret_knock",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

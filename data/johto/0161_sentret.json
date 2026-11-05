@@ -1,0 +1,446 @@
+{
+  "content_version": "2026-11-05-johto-0162",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 161,
+      "id": "sentret",
+      "name_en": "Sentret",
+      "name_zh": "尾立",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "sentret",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/sentret"
+    },
+    {
+      "dex": 162,
+      "id": "furret",
+      "name_en": "Furret",
+      "name_zh": "大尾立",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "sentret",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/furret"
+    }
+  ],
+  "creatures": {
+    "sentret": {
+      "display_name": "SENTRET",
+      "type": "normal",
+      "secondary_type": "",
+      "max_hp": 183,
+      "attack": 13,
+      "defense": 10,
+      "speed": 73,
+      "radius": 15,
+      "visual_scale": 0.76,
+      "preferred_range": 44,
+      "moves": [
+        "johto_sentret_quick_attack",
+        "johto_sentret_mud_slap"
+      ],
+      "sprite_dir": "res://assets/pokemon/sentret",
+      "placeholder_color": "c99a6d",
+      "signature": "johto_furret_hyper_voice",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "johto_sentret_baton_pass",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "sentret",
+            "name_key": "pokemon.sentret.stage1",
+            "sprite_dir": "res://assets/pokemon/sentret",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.76,
+            "role": "melee",
+            "preferred_range": 44,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "furret",
+            "name_key": "pokemon.sentret.stage2",
+            "sprite_dir": "res://assets/pokemon/furret",
+            "hp_mult": 1.35,
+            "attack_mult": 1.29,
+            "defense_mult": 1.2,
+            "speed_mult": 1.23,
+            "visual_scale": 1.0,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_sentret_quick_attack": {
+      "display_name": "QUICK ATTACK",
+      "type": "normal",
+      "kind": "melee",
+      "power": 13,
+      "range": 50,
+      "windup": 0.2,
+      "cooldown": 1.75,
+      "vfx_profile": "quick_attack",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "quick-attack",
+        "source_url": "https://pokeapi.co/api/v2/move/quick-attack/",
+        "game": "scarlet-violet",
+        "name_en": "Quick Attack",
+        "name_zh": "电光一闪"
+      },
+      "action_start_interval": 1.72
+    },
+    "johto_sentret_mud_slap": {
+      "display_name": "MUD-SLAP",
+      "type": "ground",
+      "kind": "projectile",
+      "power": 9,
+      "range": 165,
+      "windup": 0.34,
+      "cooldown": 3.6,
+      "vfx_profile": "mud_slap",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "mud-slap",
+        "source_url": "https://pokeapi.co/api/v2/move/mud-slap/",
+        "game": "scarlet-violet",
+        "name_en": "Mud-Slap",
+        "name_zh": "掷泥"
+      },
+      "action_start_interval": 1.72,
+      "projectile_speed": 280
+    },
+    "johto_furret_knock_off": {
+      "display_name": "KNOCK OFF",
+      "type": "dark",
+      "kind": "melee",
+      "power": 16,
+      "range": 58,
+      "windup": 0.29,
+      "cooldown": 1.9,
+      "vfx_profile": "johto_furret_knock",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "knock-off",
+        "source_url": "https://pokeapi.co/api/v2/move/knock-off/",
+        "game": "scarlet-violet",
+        "name_en": "Knock Off",
+        "name_zh": "拍落"
+      },
+      "action_start_interval": 1.78
+    },
+    "johto_furret_u_turn": {
+      "display_name": "U-TURN",
+      "type": "bug",
+      "kind": "melee",
+      "power": 13,
+      "range": 66,
+      "windup": 0.28,
+      "cooldown": 5.2,
+      "vfx_profile": "u_turn",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "u-turn",
+        "source_url": "https://pokeapi.co/api/v2/move/u-turn/",
+        "game": "scarlet-violet",
+        "name_en": "U-turn",
+        "name_zh": "急速折返"
+      },
+      "action_start_interval": 1.78
+    },
+    "johto_furret_hyper_voice": {
+      "display_name": "HYPER VOICE",
+      "type": "normal",
+      "kind": "signature",
+      "power": 27,
+      "range": 0,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_furret_voice",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "hyper-voice",
+        "source_url": "https://pokeapi.co/api/v2/move/hyper-voice/",
+        "game": "scarlet-violet",
+        "name_en": "Hyper Voice",
+        "name_zh": "巨声"
+      },
+      "radius": 84,
+      "ultimate_target": "self_area",
+      "shape": "circle"
+    },
+    "johto_sentret_baton_pass": {
+      "display_name": "BATON PASS",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.35,
+      "cooldown": 0,
+      "vfx_profile": "agility",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "baton-pass",
+        "source_url": "https://pokeapi.co/api/v2/move/baton-pass/",
+        "game": "scarlet-violet",
+        "name_en": "Baton Pass",
+        "name_zh": "接棒"
+      },
+      "status": "partner_speed",
+      "duration": 1.4,
+      "status_target": "active_ally",
+      "target": "active_ally"
+    }
+  },
+  "loadouts": {
+    "sentret": {
+      "moves": [
+        "johto_sentret_quick_attack",
+        "johto_sentret_mud_slap"
+      ],
+      "signature": "johto_furret_hyper_voice",
+      "partner_skill": "johto_sentret_baton_pass",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/sentret/",
+        "methods": {
+          "quick-attack": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 7
+          },
+          "mud-slap": {
+            "game": "heartgold-soulsilver",
+            "method": "tutor",
+            "level": 0
+          },
+          "hyper-voice": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 47
+          },
+          "baton-pass": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 39
+          }
+        },
+        "note": "Real-time adaptation: Mud-Slap slows instead of changing accuracy; Knock Off weakens Attack instead of removing held items; U-turn moves Furret sideways; Baton Pass does not swap."
+      }
+    },
+    "furret": {
+      "moves": [
+        "johto_furret_knock_off",
+        "johto_furret_u_turn"
+      ],
+      "signature": "johto_furret_hyper_voice",
+      "partner_skill": "johto_sentret_baton_pass",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/furret/",
+        "methods": {
+          "knock-off": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "u-turn": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "hyper-voice": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 56
+          },
+          "baton-pass": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 46
+          }
+        },
+        "note": "Real-time adaptation: Mud-Slap slows instead of changing accuracy; Knock Off weakens Attack instead of removing held items; U-turn moves Furret sideways; Baton Pass does not swap."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_furret_hyper_voice": "ring"
+  },
+  "partner_profiles": {
+    "johto_baton_pass": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.8
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_haste",
+          "duration": 2.8
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "sentret": "johto_baton_pass",
+    "furret": "johto_baton_pass"
+  },
+  "vfx_profiles": {
+    "johto_furret_knock": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "arrow_down",
+          "size": 13,
+          "color": "#c599f4",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 1,
+          "len": 46,
+          "w": 6,
+          "color": "#e0b8ff",
+          "life": 0.24,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 5,
+          "reach": 25,
+          "color": "#ac6de0"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "arrow_down",
+            "size": 13,
+            "color": "#c599f4",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 1,
+            "len": 46,
+            "w": 6,
+            "color": "#e0b8ff",
+            "life": 0.24,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_furret_voice": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 9,
+          "r0": 45,
+          "color": "#ffe2a1",
+          "life": 0.42,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 22,
+          "r1": 84,
+          "w": 5,
+          "color": "#fff1c8",
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 4,
+          "spread": 360,
+          "len": 76,
+          "color": "#eeb468",
+          "life": 0.38
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 9,
+            "r0": 45,
+            "color": "#ffe2a1",
+            "life": 0.42,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 22,
+            "r1": 84,
+            "w": 5,
+            "color": "#fff1c8",
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "sentret"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "sentret"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}
