@@ -9,6 +9,7 @@ extends RefCounted
 # 状态框架（能力阶段 / 层数 / 刷新规则 / 控制与免疫窗口 / 保护屏障）、效果类招式、阶段体型半径、合作剧情 match 辅助。
 # 不依赖任何 Node / 场景树 / 贴图 / 输入 / 网络，可 headless 运行；服务端与单人共用。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleReport := preload("res://scripts/battle/battle_report.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const PartnerSupport := preload("res://scripts/battle/partner_support.gd")
 const BattleArena := preload("res://scripts/battle/battle_arena.gd")
@@ -97,6 +98,7 @@ var winner: String = ""
 var winner_team: String = ""        # "A" | "B" | "draw"，未结束为 ""
 var end_reason: String = ""
 
+var battle_report = BattleReport.new()
 var _events: Array = []
 var _accumulator: float = 0.0
 var _next_projectile_id: int = 1
@@ -169,6 +171,7 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_ma
 			slot += 1
 		teams[side] = roster
 	_setup_guests(p_match)
+	battle_report.setup(units, sides)
 	_emit("battle_started", {})
 	for side in sides:
 		var first := pick_swap_target(side, "")
@@ -1762,7 +1765,7 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 
 # 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
 # 记录发射时是否为伙伴（命中时按伙伴倍率结算，即使伙伴已退场）。
-func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0) -> void:
+func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "") -> void:
 	var speed: float = maxf(1.0, float(mv.get("projectile_speed", 300.0)))
 	var lead: float = clampf(config.get_float("projectiles", "aim_lead", 0.0), 0.0, 1.0)
 	var aim: Vector2 = aim_pos
@@ -1791,6 +1794,7 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"partner": bool(u.is_partner),
 		"damage_scale": damage_scale,
 		"hit_radius": hit_radius,
+		"signature_cast_id": signature_cast_id,
 	})
 	_emit("projectile_launched", {
 		"projectile_id": pid,
@@ -1936,7 +1940,7 @@ func cancel_dash(u) -> void:
 # from_partner：-1 = 按攻击方当前是否为伙伴；0 / 1 = 调用方指定（投射物按发射时记录）。
 # v5：目标在保护屏障中 → 发 protect_blocked，不扣血不加状态；power <= 0 的招式只施加状态（不发 damage、
 # 不推进抽牌进度、不判暴击）；造成伤害会唤醒睡眠中的目标。status_chance（缺省 1.0）< 1 时用公开流掷附加状态。
-func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true) -> int:
+func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "") -> int:
 	if is_over or target == null or not target.is_targetable():
 		return 0
 	# 同队不互伤（各调用方已只选敌队，此处兜底）
@@ -1973,6 +1977,7 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 			"shielded": float(dmg["shield_multiplier"]) < 1.0,
 			"critical": bool(dmg["critical"]),
 			"by_partner": fp,
+			"signature_cast_id": signature_cast_id,
 		})
 		rules.on_damage(self, attacker, target, amount, move_id, fp)
 		if amount > 0 and target.hp > 0 and control_kind(target) == "sleep":
@@ -2250,7 +2255,7 @@ func _update_projectiles() -> void:
 			if owner != null:
 				var fp: int = 1 if bool(p.get("partner", false)) else 0
 				if best_unit != null:
-					apply_hit(owner, best_unit, String(p["move_id"]), false, fp, float(p.get("damage_scale", 1.0)))
+					apply_hit(owner, best_unit, String(p["move_id"]), false, fp, float(p.get("damage_scale", 1.0)), true, String(p.get("signature_cast_id", "")))
 				elif not best_barrel.is_empty():
 					damage_barrel(best_barrel, maxi(1, int(round(float(barrel_damage(owner, String(p["move_id"]), fp)) * float(p.get("damage_scale", 1.0))))), owner)
 			continue
@@ -2372,7 +2377,7 @@ func _resolve_signature(t: Dictionary) -> void:
 	# 预警无基础伤害的大招（base_scale = 0，地震）在这里不触发 signature_hit，改由造成伤害的落地脉冲触发（UltimatePatterns.pulse）。
 	if base_scale > 0.0:
 		for h in hits:
-			if apply_hit(caster, h, String(t["move_id"]), true, -1, base_scale) > 0:
+			if apply_hit(caster, h, String(t["move_id"]), true, -1, base_scale, true, String(t["id"])) > 0:
 				identity.on_signature_hit(self, caster, h, String(t["move_id"]))
 		for b in hit_barrels:
 			damage_barrel(b, barrel_damage(caster, String(t["move_id"])), caster)
@@ -2471,6 +2476,7 @@ func _end(p_winner_team: String, reason: String) -> void:
 
 # 2v2 中带 side 的事件附加 team（事件所属席位的队伍）；1v1 事件保持 v3 字段不变。
 func _emit(type: String, fields: Dictionary) -> void:
+	battle_report.record(type, fields, config)
 	# 所有直接命中（含绝招、个性反击）统一留下短期记忆；毒/地形持续跳伤不刷新。
 	if type == "damage" and int(fields.get("amount", 0)) > 0 and not bool(fields.get("periodic", false)):
 		var target = units.get(String(fields.get("target_id", "")))
@@ -2479,6 +2485,8 @@ func _emit(type: String, fields: Dictionary) -> void:
 			target.last_direct_hit_tick = tick
 	var ev := {"type": type, "time": elapsed, "tick": tick}
 	ev.merge(fields)
+	if type == "battle_ended":
+		ev["battle_report"] = battle_report.summary().duplicate(true)
 	if mode == "2v2" and ev.has("side") and not ev.has("team"):
 		ev["team"] = team_of(String(ev["side"]))
 	_events.append(ev)
@@ -2560,6 +2568,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"partner": bool(p.get("partner", false)),
 			"damage_scale": float(p.get("damage_scale", 1.0)),
 			"hit_radius": float(p.get("hit_radius", 0.0)),
+			"signature_cast_id": String(p.get("signature_cast_id", "")),
 		})
 	var teles: Array = []
 	for t in telegraphs:
@@ -2586,6 +2595,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"winner": winner,
 		"winner_team": winner_team,
 		"end_reason": end_reason,
+		"battle_report": battle_report.snapshot(),
 		"teams": teams_out,
 		"active": active.duplicate(),
 		"partner": partner.duplicate(),
@@ -2760,6 +2770,7 @@ func load_snapshot(snap: Dictionary) -> void:
 			"partner": bool(p.get("partner", false)),
 			"damage_scale": float(p.get("damage_scale", 1.0)),
 			"hit_radius": float(p.get("hit_radius", 0.0)),
+			"signature_cast_id": String(p.get("signature_cast_id", "")),
 		})
 	telegraphs = []
 	for item in snap.get("telegraphs", []):
@@ -2805,6 +2816,7 @@ func load_snapshot(snap: Dictionary) -> void:
 	if not sides.has(viewer):
 		viewer = ""
 	var sides_snap: Dictionary = snap.get("sides", {}) if snap.get("sides", {}) is Dictionary else {}
+	battle_report.restore(snap.get("battle_report"), units, sides)
 	rules.load_snapshot(self, sides_snap, viewer, hand_snap)
 	_events = []
 	_accumulator = 0.0

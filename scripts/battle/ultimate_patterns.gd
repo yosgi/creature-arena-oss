@@ -22,7 +22,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		return
 	var center: Vector2 = tele["center"]
 	var direction: Vector2 = tele["direction"]
-	var effect := {"pattern": pattern, "owner_id": caster.id, "side": caster.side, "move_id": move_id,
+	var effect := {"cast_id": String(tele.get("id", "")), "pattern": pattern, "owner_id": caster.id, "side": caster.side, "move_id": move_id,
 		"center": center, "direction": direction, "origin": caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
 		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
 		"age": 0.0, "duration": 0.0, "interval": 0.5, "next_pulse": 0.0, "pulse": 0}
@@ -145,7 +145,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			var target = _nearest(sim, caster)
 			var aim: Vector2 = target.position if target != null else caster.position + caster.facing * 120.0
 			var mv: Dictionary = sim.config.move(String(e["move_id"]))
-			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), mv, 0.0, 0.24)
+			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), mv, 0.0, 0.24, 0.0, String(e.get("cast_id", "")))
 			center = caster.position
 			damage = false
 		"dash", "ricochet":
@@ -197,7 +197,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				hit_ids.append(target.id)
 				# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
 				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
-				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale)
+				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale, true, String(e.get("cast_id", "")))
 				# 预警本身不结算伤害的大招（地震）：落地脉冲才是“绝招命中”，由这里触发 signature_hit 个性规则；
 				# 预警有基础伤害的大招已在 _resolve_signature 触发过，脉冲不再重复触发。
 				if amt > 0 and signature_hit_on_pulse:

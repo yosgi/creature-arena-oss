@@ -69,4 +69,4 @@
 
 `sim.behavior_revision` 更新为 `2026-11-05-purposeful-movement`，进入现有配置指纹；旧客户端沿用配置不一致时的服务端快照回退，不混用两套本地合作模拟。
 
-汇总与原始计数：`tools/balance/baselines/movement_planning_2026_11_05.json`。行为探针来源、参数和基线提交也记录在其中。未进行 iPhone 真机验证，尚未部署。
+汇总与原始计数：`tools/balance/baselines/movement_planning_2026_11_05.json`。行为探针来源、参数和基线提交也记录在其中。未进行 iPhone 真机验证。已随 PR #90 合并上线，发布提交 `73812a2`。

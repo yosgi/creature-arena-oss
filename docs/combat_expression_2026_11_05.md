@@ -48,4 +48,4 @@
 godot --path . --max-fps 30 -s res://tests/combat_expression_demo.gd -- --out=/tmp/combat-expression
 ```
 
-尚未部署，未进行 iPhone 真机验证。与移动优化 PR #88、音乐恢复 PR #87 分开提交。
+已与移动优化 PR #88、音乐恢复 PR #87 一起随 PR #90 合并上线，发布提交 `73812a2`。未进行 iPhone 真机验证。

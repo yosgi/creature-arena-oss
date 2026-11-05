@@ -240,7 +240,8 @@ var _ghosts: Array[Dictionary] = []
 var _texts: Array[Dictionary] = []
 var _evo_pending: Dictionary = {}   # unit_id -> evolved 事件：剪影变形结束时再放揭晓特效与飘字
 var _cue_pending: Array[Dictionary] = []   # 延迟发出的音效提示：{at（画面 _time）, ev}，按加入顺序
-var _last_periodic_feedback: Dictionary = {} # unit_id:type -> last display time
+var _last_periodic_feedback: Dictionary = {} # legacy tick feedback gate
+var _periodic_totals: Dictionary = {} # unit/type/source relation -> one bounded display window
 var _cone := PackedVector2Array()
 var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 # 绝招预警本地副本：id -> {data(世界坐标字典), time_left, sim_tl, seen, gone, gone_t}。
@@ -387,6 +388,7 @@ func setup(p_sim, p_sprites) -> void:
 	_evo_pending.clear()
 	_cue_pending.clear()
 	_last_periodic_feedback.clear()
+	_periodic_totals.clear()
 	_tele.clear()
 	_proj_track.clear()
 	_barrels.clear()
@@ -790,10 +792,15 @@ func handle_event(ev: Dictionary) -> void:
 			_on_damage(ev)
 		"heal":
 			var v = _views.get(str(ev.get("unit_id", "")))
-			if v != null and int(ev.get("amount", 0)) > 0 and _show_tick_feedback(ev, "heal"):
-				_spawn_raw("+%d" % int(ev.get("amount", 0)), v.position + Vector2(14, -BODY_HEIGHT * 2.0), HEAL_COLOR, 34.0)
-				_fx.spawn_plus(_body(v), HEAL_COLOR, 5, 0.8)
+			if v != null and int(ev.get("amount", 0)) > 0:
+				if bool(ev.get("periodic", false)):
+					_accumulate_periodic(ev, "heal")
+				else:
+					_spawn_raw("+%d" % int(ev.get("amount", 0)), v.position + Vector2(14, -BODY_HEIGHT * 2.0), HEAL_COLOR, 34.0)
+					_fx.spawn_plus(_body(v), HEAL_COLOR, 5, 0.8)
+
 		"unit_fainted":
+			_flush_periodic_totals(true, str(ev.get("unit_id", "")))
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
 				v.start_faint()
@@ -865,6 +872,7 @@ func handle_event(ev: Dictionary) -> void:
 		"signature_cancelled":
 			_on_signature_cancelled(ev)
 		"battle_ended":
+			_flush_periodic_totals(true)
 			_on_battle_ended(ev)
 		# v7 个性（docs/v7_unite_contract.md 3.2）：ai_decision 只用于日志 / 调试，画面不表现
 		"identity_proc":
@@ -879,6 +887,38 @@ func handle_event(ev: Dictionary) -> void:
 			_identity.on_blink(ev)
 		_:
 			pass
+
+
+# Accumulate the actual HP changes, rather than showing one tick and silently
+# discarding the remaining ticks. At most two categories per source relation/unit.
+func _accumulate_periodic(ev: Dictionary, kind: String) -> void:
+	var uid := str(ev.get("unit_id", "")) if kind == "heal" else str(ev.get("target_id", ""))
+	var amount := maxi(0, int(ev.get("amount", 0)))
+	if amount == 0 or not _views.has(uid):
+		return
+	var source := str(ev.get("source_id", ""))
+	var source_unit = _unit(source)
+	var key := uid + ":" + kind + ":" + _rel(str(source_unit.side) if source_unit != null else "")
+	if not _periodic_totals.has(key):
+		_periodic_totals[key] = {"unit_id": uid, "source_id": source, "kind": kind, "amount": 0, "at": _time}
+	_periodic_totals[key]["amount"] += amount
+
+
+func _flush_periodic_totals(force: bool = false, only_unit: String = "") -> void:
+	for key in _periodic_totals.keys():
+		var item: Dictionary = _periodic_totals[key]
+		if only_unit != "" and str(item.unit_id) != only_unit:
+			continue
+		if not force and _time - float(item.at) < PERIODIC_FEEDBACK_INTERVAL:
+			continue
+		_periodic_totals.erase(key)
+		var v = _views.get(str(item.unit_id))
+		if v == null:
+			continue
+		var healing := str(item.kind) == "heal"
+		var col: Color = HEAL_COLOR if healing else _damage_number_color(str(item.source_id), 1.0)
+		var text := ("+" if healing else "") + str(int(item.amount))
+		_push_text({"text": text, "priority": 0, "periodic": true}, _body(v, 2.2) + Vector2(18 if healing else -18, 0), col, 28.0, 0.85, "")
 
 
 func _show_tick_feedback(ev: Dictionary, kind: String) -> bool:
@@ -1394,6 +1434,7 @@ func _process(delta: float) -> void:
 	_ground_assets.time_scale = ts
 	_time += delta
 	_sync_units(delta)
+	_flush_periodic_totals()
 	if not _evo_pending.is_empty():
 		_tick_evolutions()
 	if not _cue_pending.is_empty():
@@ -1655,8 +1696,7 @@ func _show_damage(ev: Dictionary) -> void:
 	var amount: int = int(ev.get("amount", 0))
 	var move_id: String = str(ev.get("move_id", ""))
 	if bool(ev.get("periodic", false)):
-		if _show_tick_feedback(ev, "damage"):
-			_spawn_raw(str(amount), _body(v, 2.2), _damage_number_color(str(ev.get("source_id", "")), 1.0), 28.0)
+		_accumulate_periodic(ev, "damage")
 		return
 	var m := _move(move_id)
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
@@ -1719,15 +1759,15 @@ func _show_damage(ev: Dictionary) -> void:
 		_spawn_raw(str(amount), base, damage_color, 32.0 * big)
 	else:
 		_spawn_raw(str(amount), base, damage_color, 42.0 * big)
-	if eff > 1.01:
+	if not crit and eff > 1.01:
 		_spawn_key("battle.fx.super", {}, base + Vector2(0, -26 - (30 if crit else 0)), Color("ffe08a"), 28.0)
-	elif eff < 0.99:
+	elif not crit and eff < 0.99:
 		_spawn_key("battle.fx.resist", {}, base + Vector2(0, -20 - (30 if crit else 0)), Color("c3ccd2"), 22.0)
 	# 场地加成：飘字下方小字提示
 	var tm: float = float(ev.get("terrain_multiplier", 1.0))
-	if tm > 1.01:
+	if not crit and is_equal_approx(eff, 1.0) and tm > 1.01:
 		_spawn_key("battle.fx.field_up", {}, base + Vector2(0, 14), TERRAIN_COLORS.get(_sim_terrain(), Color.WHITE), 22.0)
-	elif tm < 0.99:
+	elif not crit and is_equal_approx(eff, 1.0) and tm < 0.99:
 		_spawn_key("battle.fx.field_down", {}, base + Vector2(0, 14), Color("c3ccd2"), 22.0)
 
 
@@ -2739,11 +2779,12 @@ func _on_status_applied(ev: Dictionary) -> void:
 		"crit_up":
 			_fx.spawn_prim("glyph", c + Vector2(0, -24), c, col, {"g": "crit", "size": 13.0, "life": 0.8})
 	var stacks: int = int(ev.get("stacks", 1))
-	var name_ref := BattleText.status_ref(sid)
+	var ref := BattleText.status_ref(sid)
 	if stacks > 1:
-		_spawn_key("battle.fx.status_stacks", {"status": name_ref, "stacks": stacks}, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 24.0, 1.0)
-	else:
-		_spawn_ref(name_ref, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 24.0, 1.0)
+		ref = BattleText.loc_ref("battle.fx.status_stacks", {"status": ref, "stacks": stacks})
+	var control := cat in ["sleep", "stun", "freeze", "paralysis", "protect"]
+	_push_text({"ref": ref, "priority": 2 if control else 1}, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 28.0 if control else 24.0, 1.0, "")
+
 
 
 # 施加瞬间的一次性状态动画：放在常驻小图的位置附近、放大约两倍，播完一轮（0.6~1.1 秒）后淡出；无图集行返回 false
@@ -3252,8 +3293,18 @@ func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: flo
 			if float(old.get("t", 1.0)) < 0.45 and old.get("ref", {}) == entry.get("ref", {}) and old.get("text", "") == entry.get("text", "") \
 					and (old.get("anchor", old["pos"]) as Vector2).distance_to(display_pos) < 42.0:
 				return
+	var ref: Dictionary = entry.get("ref", {})
+	var key := str(ref.get("loc", ""))
+	var major := size >= 48.0 or key in ["battle.fx.protected", "battle.fx.crit", "battle.fx.evolved"]
+	entry["priority"] = int(entry.get("priority", 2 if major else 1))
 	while _texts.size() >= cap:
-		_texts.remove_at(0)
+		var victim := 0
+		for i in range(1, _texts.size()):
+			if int(_texts[i].get("priority", 1)) < int(_texts[victim].get("priority", 1)):
+				victim = i
+		if int(entry.priority) < int(_texts[victim].get("priority", 1)):
+			return
+		_texts.remove_at(victim)
 	# 同一目标同一瞬间可能同时受到普通攻击、个性追加伤害和中毒；逐层错开数字。
 	var nearby := 0
 	for old in _texts:

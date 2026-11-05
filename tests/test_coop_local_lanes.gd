@@ -256,6 +256,9 @@ func _test_room_local(cfg) -> void:
 	_check(start1.size() == 1 and not (start1[0] as Dictionary).has("lane"), "old client stays on server snapshots")
 	_check(p.c0.of_type("snapshot").is_empty() and not p.c1.of_type("snapshot").is_empty(), "no initial snapshot for the local lane")
 	var client := FakeClient.new(room, "s0", cfg, start0[0]["lane"])
+	# A split result may install the next decider runner before this loop exits.
+	# Retain the exact replay whose inputs/end tick this client is reporting.
+	var replay_runner = room.coop_runners["s0"]
 	var now: float = p.now
 	var plays := 0
 	var frames := 0
@@ -274,12 +277,12 @@ func _test_room_local(cfg) -> void:
 		if client.sim.is_over and room.coop_outcomes.has("s0"):
 			break
 	var ls = room.lanes.get("s0")
-	print("local lane: plays=%d end_tick=%d server_tick=%d outcome=%s" % [plays, client.sim.tick, room.coop_runners["s0"].tick(), str(room.coop_outcomes.get("s0", ""))])
+	print("local lane: plays=%d end_tick=%d server_tick=%d outcome=%s" % [plays, client.sim.tick, replay_runner.tick(), str(room.coop_outcomes.get("s0", ""))])
 	_check(ls != null and ls.local, "lane stays local through the match (plays %d)" % plays)
 	_check(plays >= 5, "client played several cards (%d)" % plays)
 	_check(client.sim.is_over and room.coop_outcomes.has("s0"), "server finished the replayed lane")
 	_check(str(room.coop_outcomes.get("s0", "")) == ("win" if str(client.sim.winner_team) == "A" else "lose"), "server outcome matches the client")
-	_check(room.coop_runners["s0"].tick() == client.sim.tick, "server ended on the client's end tick")
+	_check(replay_runner.is_over() and replay_runner.tick() == client.sim.tick, "server ended on the client's end tick")
 	var acks: Array = p.c0.of_type("ack").filter(func(a): return int(a["seq"]) > 10)
 	_check(acks.size() == plays and acks.all(func(a): return bool(a["ok"])), "every local input acked ok (%d/%d)" % [acks.size(), plays])
 	var lane_events: Array = p.c0.of_type("events")

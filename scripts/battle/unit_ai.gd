@@ -199,15 +199,24 @@ func _tick_move_cooldowns(u, dt: float) -> void:
 			u.move_cooldowns[move_id] = rest if rest > TIME_EPSILON else 0.0
 
 
-# 某 kind 的伤害招式（power > 0）；projectile 包含同样按弹道射程出手的 volley。
-# power <= 0 的招式视为效果招式，不在此返回。
+# Structural callers also see a usable later move instead of a cooling first slot.
+# When none is ready, plan around the earliest cooldown; ties prefer usable reach.
 func _pick_move(sim, u, kind: String) -> String:
+	var best := ""
+	var wait := INF
+	var reach := -1.0
 	for move_id in u.move_ids:
 		var mv: Dictionary = sim.config.move(move_id)
 		var move_kind := String(mv.get("kind", ""))
-		if (move_kind == kind or (kind == "projectile" and move_kind == "volley")) and float(mv.get("power", 0.0)) > 0.0:
-			return move_id
-	return ""
+		if not (move_kind == kind or (kind == "projectile" and move_kind == "volley")) or float(mv.get("power", 0.0)) <= 0.0:
+			continue
+		var left := _cooldown_left(u, move_id)
+		var r := float(mv.get("range", 0.0))
+		if left < wait - TIME_EPSILON or (absf(left - wait) <= TIME_EPSILON and r > reach):
+			best = move_id
+			wait = left
+			reach = r
+	return best
 
 
 func _cooldown_left(u, move_id: String) -> float:
@@ -288,7 +297,7 @@ func _think(sim, u, dt: float) -> void:
 	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
 	# 6) 出手
-	if not no_act and (zone != null or not bool(intent.get("hold_fire", false))) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) \
+	if not no_act and (zone != null or not bool(intent.get("hold_fire", false)) or _can_fire_before_reposition(sim, u, t, intent)) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) \
 			and not _partner_holding_for_guard(sim, u) and _try_attack(sim, u, t):
 		return
 	if immobile:
@@ -460,32 +469,112 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 
 # ---------------------------------------------------------------- 出手
 
+# Score only ready, reachable damage moves. Stable loadout order breaks ties;
+# no extra RNG and no damage/cooldown changes. Projectiles remain non-homing.
+func _attack_choice(sim, u, t: Dictionary) -> String:
+	var distance: float = u.position.distance_to(t["pos"])
+	var edge: float = distance - u.radius - float(t["radius"])
+	var enemy = t.get("unit")
+	var best := ""
+	var best_score := -INF
+	for mid in u.move_ids:
+		var mv: Dictionary = sim.config.move(mid)
+		var kind := String(mv.get("kind", ""))
+		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0 or _cooldown_left(u, mid) > TIME_EPSILON:
+			continue
+		if (edge if kind in ["melee", "dash"] else distance) > float(mv.get("range", 0.0)):
+			continue
+		var damage: float = sim.estimate_damage(u, enemy, mid, false) if enemy != null else float(sim.barrel_damage(u, mid))
+		if damage <= 0.0:
+			continue # Do not throw a damage move into a known type immunity.
+		var windup := maxf(0.05, float(mv.get("windup", 0.0)))
+		var impact := windup
+		if kind in ["projectile", "volley"]:
+			impact += maxf(0.0, distance - u.radius) / maxf(1.0, float(mv.get("projectile_speed", 300.0)))
+		elif kind == "dash":
+			impact += maxf(0.0, edge) / maxf(1.0, float(mv.get("dash_speed", 300.0)))
+		var score := damage / (0.8 + impact)
+		if kind == "melee":
+			score *= 1.15 # Prefer contact attacks when already beside the target.
+		var status := String(mv.get("status", ""))
+		if enemy != null and status != "" and _status_useful(sim, enemy, status, true):
+			score *= 1.2
+		if enemy != null:
+			score *= 1.0 + _ready_combo_bonus(sim, u, enemy, mid, mv)
+		# A conservative single-hit finisher beats speculative multi-shot damage.
+		if enemy != null:
+			var crit: Dictionary = sim.config.section("combat").get("crit", {})
+			var expectation: float = 1.0 + sim.crit_rate(u, enemy, mid) * (maxf(1.0, float(crit.get("mult", 1.5))) - 1.0)
+			var conservative: float = damage / expectation * maxf(0.0, 1.0 - sim.config.get_float("damage", "variance", 0.0))
+			if conservative >= enemy.hp:
+				score += 10000.0 / (1.0 + impact)
+		if score > best_score + TIME_EPSILON:
+			best = mid
+			best_score = score
+	return best
+
+
+# Read existing, conditional move-specific combos (e.g. Eevee's feint -> Bite).
+# This only values ready effects; it does not fire rules, spend counters, set
+# ICDs, or roll proc chances while considering a move.
+func _ready_combo_bonus(sim, u, enemy, mid: String, mv: Dictionary) -> float:
+	var ident: Dictionary = sim.identity.identity_of(sim, u)
+	var bonus := 0.0
+	for rule in ident.get("rules", []):
+		var trigger: Dictionary = rule.get("trigger", {})
+		var required: Dictionary = trigger.get("require", {})
+		var filter: Variant = trigger.get("moves")
+		if str(trigger.get("on", "")) != "hit" or required.is_empty() or filter == null:
+			continue
+		var names: Array = filter if filter is Array else [filter]
+		if not (names.has(mid) or names.has(sim.config.base_move_id(mid))):
+			continue
+		if not sim.identity.requires_ok(sim, u, required, {"target": enemy, "move_id": mid}):
+			continue
+		var icd := str(rule.get("id", ""))
+		if str(rule.get("icd_scope", "self")) == "target":
+			icd += "|" + str(enemy.id)
+		if float(u.identity_state.get("icd", {}).get(icd, 0.0)) > TIME_EPSILON:
+			continue
+		var value := 0.0
+		for effect in rule.get("effects", []):
+			if str(effect.get("do", "")) == "bonus_damage":
+				value += minf(0.5, float(effect.get("power", 0.0)) / maxf(1.0, float(mv.get("power", 0.0))))
+			elif str(effect.get("do", "")) == "apply_status" and str(effect.get("to", "target")) == "target" and _status_useful(sim, enemy, str(effect.get("status", "")), true):
+				value += 0.35
+		bonus += value * clampf(float(rule.get("chance", 1.0)), 0.0, 1.0)
+	return minf(bonus, 0.9)
+
+
 func _try_attack(sim, u, t: Dictionary) -> bool:
-	var style := _movement_style(sim, u)
-	var d: float = u.position.distance_to(t["pos"])
-	var edge: float = d - u.radius - float(t["radius"])
-	var melee_id := _pick_move(sim, u, "melee")
-	var proj_id := _pick_move(sim, u, "projectile")
-	var melee_ready := melee_id != "" and _cooldown_left(u, melee_id) <= 0.0
-	var proj_ready := proj_id != "" and _cooldown_left(u, proj_id) <= 0.0
-	if melee_ready and edge <= float(sim.config.move(melee_id).get("range", 0.0)):
-		_start_attack(sim, u, t, melee_id)
-		return true
-	if proj_ready and d <= float(sim.config.move(proj_id).get("range", 0.0)):
-		# 近战与肉盾先追到接触距离；追不上时每隔几秒允许一次远程补刀。
-		if melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
-			var poking_speedster: bool = u.role == "speedster" and roles.mode_of(u) in ["wait_window", "disengage"]
-			if (style == "melee" or style == "tank") and not poking_speedster and float(_mem(u)["chase_time"]) < sim.config.get_float("combat", "melee_projectile_fallback_seconds", 3.0):
-				return false
-			if style == "ranged" and bool(_mem(u)["pressing"]):
-				return false
-		# 远程画像在贴身且近战即将就绪时不急着发射（交给走位拉开）
-		var too_close: bool = d < u.preferred_range * MIN_FIRE_RATIO and melee_id != "" and _cooldown_left(u, melee_id) < 0.3
-		if not too_close:
-			_start_attack(sim, u, t, proj_id)
-			_mem(u)["chase_time"] = 0.0
-			return true
-	return false
+	var mid := _attack_choice(sim, u, t)
+	if mid == "":
+		return false
+	_start_attack(sim, u, t, mid)
+	return true
+
+
+# Keep emergency retreat/dodges intact. A ranged attacker may fire before its
+# discretionary kite step if a contact enemy cannot reach it during the windup.
+func _can_fire_before_reposition(sim, u, t: Dictionary, intent: Dictionary) -> bool:
+	if u.role != "attacker" or String(intent.get("mode", "")) != "kite_step" or u.hp_ratio() < 0.35:
+		return false
+	var enemy = t.get("unit")
+	if enemy == null or _goal_in_telegraph(sim, u, u.position):
+		return false
+	var mid := _attack_choice(sim, u, t)
+	if mid == "" or String(sim.config.move(mid).get("kind", "")) not in ["projectile", "volley"]:
+		return false
+	var windup := float(sim.config.move(mid).get("windup", 0.0))
+	var edge: float = u.position.distance_to(enemy.position) - u.radius - enemy.radius
+	var contact := 0.0
+	for enemy_mid in enemy.move_ids:
+		var mv: Dictionary = sim.config.move(enemy_mid)
+		if String(mv.get("kind", "")) in ["melee", "dash"]:
+			contact = maxf(contact, float(mv.get("range", 0.0)))
+	# Incoming active shots are handled before this branch; do not pause in an
+	# enemy's already-started attack even if its body remains far away.
+	return enemy.state not in ["attacking", "channeling"] and edge > contact + sim.effective_speed(enemy) * windup + 12.0
 
 
 func _start_attack(sim, u, t: Dictionary, move_id: String) -> void:

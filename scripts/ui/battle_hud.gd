@@ -138,6 +138,7 @@ const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit", "abo
 # 击倒结束时先留给战场收尾演出（终结慢动作、K.O. 字样、胜利彩纸 / 失败压暗）的时间，再弹出结算面板；
 # 其余原因（超时 / 弃权 / 中止）直接进入面板动画。期间覆盖层已拦截输入，点按立即跳到面板。
 const RESULT_BEAT := {"victory": 0.75, "defeat": 0.6}
+const BattleAwards := preload("res://scripts/ui/battle_awards.gd")
 const RESULT_INTRO := 0.28              # 面板入场：遮罩渐深 + 面板放大回弹（胜利）/ 轻微下落（失败）
 
 var sim = null                # 鸭子类型：契约中的 BattleSim 公开字段与方法
@@ -217,6 +218,10 @@ var _idle_hint_until := -1.0
 var _idle_hint_key := ""
 var _battle_stats := {"damage": 0, "healing": 0, "cards": 0, "evolutions": 0}
 var _stats_seen := false
+var _final_report: Dictionary = {}
+var _report_open := false
+var _report_side := ""
+var _skip_award_animation := false
 
 var _min_font_px := 9999
 var _overflow_count := 0
@@ -266,6 +271,10 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	viewer_side = p_viewer_side if p_viewer_side != "" else "player"
 	_overlay_visible = false
 	_result_title = ""
+	_final_report = {}
+	_report_open = false
+	_skip_award_animation = false
+	_report_side = viewer_side
 	_rematch_voted = false
 	_feedback = {}
 	_feedback_color = MUTED
@@ -403,6 +412,9 @@ func handle_event(ev: Dictionary) -> void:
 	_track_battle_stats(ev, type)
 	match type:
 		"battle_started":
+			_final_report = {}
+			_report_open = false
+			_report_side = viewer_side
 			_overlay_visible = false
 			_set_feedback({}, MUTED, 0.0, 0, true)
 		"card_played":
@@ -494,10 +506,12 @@ func handle_event(ev: Dictionary) -> void:
 			if not bool(ev.get("refreshed", false)):
 				var stref := BattleText.status_ref(str(ev.get("status", "")))
 				var tname := _unit_ref(str(ev.get("unit_id", "")))
+				var sdef: Dictionary = (_cfg_section("statuses").get(str(ev.get("status", "")), {}) as Dictionary)
+				var importance := 2 if str(sdef.get("control", "")) != "" else 0
 				if mine or mate:
-					_feed("battle.feed.status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
+					_feed("battle.feed.status", {"name": tname, "status": stref}, MUTED, 1.4, importance)
 				else:
-					_feed("battle.feed.rival_status", {"name": tname, "status": stref}, MUTED, 1.4, 0)
+					_feed("battle.feed.rival_status", {"name": tname, "status": stref}, MUTED, 1.4, importance)
 		"status_no_effect":
 			# 招式状态被属性免疫拒绝（寄生种子对草属性）：说明招式没有效果，免得施放方以为技能没放出去
 			var iref := _move_ref(str(ev.get("move_id", "")))
@@ -558,6 +572,8 @@ func handle_event(ev: Dictionary) -> void:
 			elif int(ev.get("amount", 1)) <= 0 and bool(ev.get("protected", ev.get("blocked", false))):
 				_feed("battle.feed.protected", {"name": _unit_ref(str(ev.get("target_id", "")))}, KIND_COLORS["shield"], 1.4, 0)
 		"battle_ended":
+			if ev.get("battle_report") is Dictionary:
+				_final_report = ev["battle_report"].duplicate(true)
 			_show_result(str(ev.get("winner", "")), str(ev.get("reason", "")), float(ev.get("time", _sim_elapsed())), str(ev.get("winner_team", "")))
 	queue_redraw()
 
@@ -585,19 +601,87 @@ func _track_battle_stats(ev: Dictionary, type: String) -> void:
 
 
 func get_result_report_text() -> String:
+	var report := _authoritative_report()
+	if report.has("available") and not bool(report.available):
+		return Loc.t("battle.result.data_unavailable")
+	if bool(report.get("available", false)):
+		var totals := {"damage": 0, "healing": 0, "cards": 0, "evolutions": 0}
+		for row in get_result_unit_rows(viewer_side):
+			totals.damage += int(row.damage)
+			totals.healing += int(row.healing)
+		var seat: Dictionary = report.get("seats", {}).get(viewer_side, {})
+		totals.cards = int(seat.get("cards", 0))
+		totals.evolutions = int(seat.get("evolutions", 0))
+		return Loc.t("battle.result.report", totals)
 	if not _stats_seen:
 		return ""
 	return Loc.t("battle.result.report", _battle_stats)
 
 
 func get_result_advice_text() -> String:
-	if not _stats_seen or _result_title != "defeat":
+	var report := _authoritative_report()
+	if report.has("available") and not bool(report.available):
 		return ""
-	if int(_battle_stats["cards"]) <= 1:
+	if (not _stats_seen and not bool(report.get("available", false))) or _result_title != "defeat":
+		return ""
+	var stats: Dictionary = report.get("seats", {}).get(viewer_side, _battle_stats) if bool(report.get("available", false)) else _battle_stats
+	if int(stats.get("cards", 0)) <= 1:
 		return Loc.t("battle.result.tip.cards")
-	if int(_battle_stats["evolutions"]) == 0:
+	if int(stats.get("evolutions", 0)) == 0:
 		return Loc.t("battle.result.tip.evolve")
 	return Loc.t("battle.result.tip.swap")
+
+
+func _authoritative_report() -> Dictionary:
+	if not _final_report.is_empty():
+		return _final_report
+	var report = _sim_get("battle_report")
+	return report.summary() if report != null and report.has_method("summary") else {}
+
+
+# Each evolution line retains one row; guest partners get their own row. This
+# reads the current snapshot, not HUD event history, so reconnects are complete.
+func get_result_unit_rows(side: String = "") -> Array:
+	var report := _authoritative_report()
+	if not bool(report.get("available", false)):
+		return []
+	var wanted := side if side != "" else viewer_side
+	var rows: Array = []
+	var counters: Dictionary = report.get("units", {})
+	for uid in _units():
+		var u = _units()[uid]
+		if str(u.side) != wanted or not counters.has(str(uid)):
+			continue
+		var row: Dictionary = counters[str(uid)].duplicate()
+		row["unit_id"] = str(uid)
+		row["name"] = BattleText.resolve(_unit_ref(str(uid)))
+		row["ultimate"] = Loc.t("battle.result.hit_casts", {"hits": int(row.get("hit_casts", 0)), "casts": int(row.get("attempts", 0))}) if int(row.get("attempts", 0)) > 0 else Loc.t("battle.result.no_offensive_casts", {"casts": int(row.get("casts", 0))})
+		rows.append(row)
+	return rows
+
+
+# Award only the viewer's team; defeat uses "team standout", never a victory
+# MVP label. Draw/aborted or incomplete data cannot fabricate an award.
+func get_result_awards() -> Dictionary:
+	if _result_title not in ["victory", "defeat"]:
+		return {}
+	var report := _authoritative_report()
+	if not bool(report.get("available", false)):
+		return {}
+	var rows: Array = []
+	var counters: Dictionary = report.get("units", {})
+	for uid in counters:
+		var u = _units().get(str(uid))
+		if u == null or TeamView.team_of(sim, str(u.side)) != TeamView.team_of(sim, viewer_side):
+			continue
+		var row: Dictionary = counters[uid].duplicate()
+		row["unit_id"] = str(uid)
+		rows.append(row)
+	return BattleAwards.select(rows)
+
+
+func get_award_reveal_progress() -> float:
+	return 1.0 if _skip_award_animation else clampf((_clock - _result_at - RESULT_INTRO - 0.08) / 0.55, 0.0, 1.0)
 
 
 func _tutorial_card() -> Dictionary:
@@ -961,7 +1045,7 @@ func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
 	_ignored_kind = ""
 	_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
 	# 设置齿轮：任何时候可用（含结算覆盖层）
-	if get_settings_button_rect().grow(6.0 * _scale).has_point(pos):
+	if not (_overlay_visible and (_report_open or not get_result_awards().is_empty())) and get_settings_button_rect().grow(6.0 * _scale).has_point(pos):
 		_button_press_until["gear"] = _clock + 0.14
 		ui_sound.emit("ui_click")
 		settings_requested.emit()
@@ -1307,6 +1391,18 @@ func _show_charge_tip() -> void:
 
 
 func _press_result_button(pos: Vector2) -> void:
+	if get_result_details_rect().has_point(pos):
+		_report_open = not _report_open
+		ui_sound.emit("ui_click")
+		queue_redraw()
+		return
+	if _report_open:
+		for side in _report_seat_rects():
+			if (_report_seat_rects()[side] as Rect2).has_point(pos):
+				_report_side = str(side)
+				ui_sound.emit("ui_click")
+				queue_redraw()
+				return
 	var rects := _result_button_rects()
 	if (rects["rematch"] as Rect2).has_point(pos):
 		_button_press_until["rematch"] = _clock + 0.14
@@ -1469,6 +1565,7 @@ func _show_result(winner: String, reason: String, time_sec: float, winner_team: 
 		_result_team = {"victory": "win", "defeat": "lose"}.get(outcome, "draw")
 	_result_reason = reason
 	_result_time = time_sec
+	_skip_award_animation = not intro
 	if not intro:
 		_result_at = _clock - RESULT_INTRO
 	else:
@@ -1486,6 +1583,7 @@ func get_result_intro_progress() -> float:
 func skip_result_intro() -> void:
 	if _overlay_visible:
 		_result_at = minf(_result_at, _clock - RESULT_INTRO)
+		_skip_award_animation = true
 		queue_redraw()
 
 
@@ -1519,8 +1617,13 @@ func _set_feedback(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECO
 			return
 		if ref == _feedback_last_ref and _clock - _feedback_last_at < 1.25:
 			return
-	if not force and _feedback_until > 0.0 and _clock < _feedback_until and priority < _feedback_priority:
-		return
+	if not force and _feedback_until > _clock:
+		if priority < _feedback_priority:
+			return
+		# Routine events must remain readable instead of replacing each other
+		# several times in one frame. Urgent alerts still replace immediately.
+		if priority == 0 and _feedback_priority == 0 and _clock - _feedback_last_at < 0.9:
+			return
 	_feedback_last_ref = ref.duplicate(true)
 	_feedback_last_at = _clock
 	_feedback = ref
@@ -2379,7 +2482,8 @@ func _draw_frame() -> void:
 	if _vs_left > 0.0:
 		_draw_vs_intro(w, h)
 		return
-	_draw_gear()
+	if not (_overlay_visible and (_report_open or not get_result_awards().is_empty())):
+		_draw_gear()
 
 
 func _draw_top(w: float) -> void:
@@ -3446,11 +3550,143 @@ func _result_button_rects() -> Dictionary:
 	var bw: float = 250.0 * s
 	var bh: float = 100.0 * s
 	var gap: float = 24.0 * s
-	var y: float = h * 0.5 + 140.0 * s
+	var y: float = _report_panel_rect().end.y - 120.0 * s if _report_open else _award_panel_rect().end.y - 120.0 * s if not get_result_awards().is_empty() else h * 0.5 + 140.0 * s
 	return {
 		"rematch": Rect2(w * 0.5 - gap * 0.5 - bw, y, bw, bh),
 		"exit": Rect2(w * 0.5 + gap * 0.5, y, bw, bh),
 	}
+
+
+func _award_panel_rect() -> Rect2:
+	return Rect2(size.x * 0.5 - 330.0 * _scale, size.y * 0.5 - 480.0 * _scale, 660.0 * _scale, 960.0 * _scale)
+
+
+func _report_panel_rect() -> Rect2:
+	var counts := {}
+	var count := 3
+	for u in _units().values():
+		var side := str(u.side)
+		counts[side] = int(counts.get(side, 0)) + 1
+		count = maxi(count, int(counts[side]))
+	var height := (440.0 + 96.0 * mini(count, 6)) * _scale
+	return Rect2(size.x * 0.5 - 330.0 * _scale, (size.y - height) * 0.5, 660.0 * _scale, height)
+
+
+func get_result_details_rect() -> Rect2:
+	if _report_open:
+		return Rect2(_report_panel_rect().position + Vector2(16, 18) * _scale, Vector2(154, 68) * _scale)
+	if not get_result_awards().is_empty():
+		var panel := _award_panel_rect()
+		return Rect2(panel.get_center().x - 150.0 * _scale, panel.position.y + 758.0 * _scale, 300.0 * _scale, 58.0 * _scale)
+	return Rect2(size.x * 0.5 - 150.0 * _scale, size.y * 0.5 + 68.0 * _scale, 300.0 * _scale, 54.0 * _scale)
+
+
+func _report_seat_rects() -> Dictionary:
+	var out := {}
+	var sides: Array = [viewer_side] + _mates() + _enemies()
+	var panel := _report_panel_rect()
+	var width: float = (panel.size.x - 40.0 * _scale) / maxf(1.0, sides.size())
+	for i in sides.size():
+		out[str(sides[i])] = Rect2(panel.position + Vector2(20.0 * _scale + i * width, 104.0 * _scale), Vector2(width - 6.0 * _scale, 70.0 * _scale))
+	return out
+
+
+func _draw_report_data(panel: Rect2) -> void:
+	var s := _scale
+	var cx := panel.get_center().x
+	_text(Loc.t("battle.result.details"), Vector2(cx + 50.0 * s, panel.position.y + 62.0 * s), 32.0 * s, WHITE, 1, 380.0 * s)
+	for side in _report_seat_rects():
+		var r: Rect2 = _report_seat_rects()[side]
+		var selected: bool = str(side) == _report_side
+		draw_rect(r, BUTTON_BG)
+		draw_rect(r, GOLD if selected else DIM, false, 2.0 * s)
+		var relation := _rel(str(side))
+		var key := "battle.result.seat_self" if relation == "self" else "battle.result.seat_mate" if relation == "mate" else "battle.result.seat_enemy"
+		var enemies := _enemies()
+		var label := Loc.t(key, {"n": enemies.find(str(side)) + 1})
+		_text_box(label, r.get_center().x, r.position.y + 12.0 * s, 46.0 * s, 24.0 * s, GOLD if selected else WHITE, r.size.x - 10.0 * s)
+	var left := panel.position.x
+	for col in [["damage", 330.0], ["healing", 450.0], ["received", 570.0]]:
+		_text(Loc.t("battle.result.column." + str(col[0])), Vector2(left + float(col[1]) * s, panel.position.y + 209.0 * s), 23.0 * s, MUTED, 1, 110.0 * s)
+	var rows := get_result_unit_rows(_report_side)
+	if rows.is_empty():
+		_text_box(Loc.t("battle.result.data_unavailable"), cx, panel.position.y + 260.0 * s, 220.0 * s, 28.0 * s, MUTED, panel.size.x - 60.0 * s)
+	for i in mini(rows.size(), 6):
+		var row: Dictionary = rows[i]
+		var y: float = panel.position.y + (252.0 + 96.0 * i) * s
+		var u = _units().get(str(row.unit_id))
+		if u != null:
+			var st := _unit_stage(u)
+			_draw_avatar(Vector2(left + 44.0 * s, y + 6.0 * s), 21.0 * s, str(u.creature_id), st.x, GOLD, false)
+		_text(str(row.name), Vector2(left + 76.0 * s, y + 12.0 * s), 24.0 * s, WHITE, 0, 180.0 * s)
+		for col in [["damage", 330.0], ["healing", 450.0], ["received", 570.0]]:
+			_text(str(int(row.get(col[0], 0))), Vector2(left + float(col[1]) * s, y + 12.0 * s), 27.0 * s, WHITE, 1, 110.0 * s)
+		_text(str(row.ultimate), Vector2(left + 76.0 * s, y + 47.0 * s), 22.0 * s, GOLD, 0, 540.0 * s)
+		draw_line(Vector2(left + 22.0 * s, y + 65.0 * s), Vector2(panel.end.x - 22.0 * s, y + 65.0 * s), DIM, 1.0)
+	_text_box(Loc.t("battle.result.data_note"), cx, panel.end.y - 186.0 * s, 58.0 * s, 21.0 * s, MUTED, panel.size.x - 44.0 * s)
+
+
+func _draw_award_overview(panel: Rect2, intro: float) -> void:
+	var s := _scale
+	var cx := panel.get_center().x
+	var victory := _result_title == "victory"
+	var awards := get_result_awards()
+	var uid := str(awards.get("mvp", ""))
+	var u = _units().get(uid)
+	if u == null:
+		return
+	_text(_result_title_text(), Vector2(cx, panel.position.y + 82.0 * s), 62.0 * s * (1.0 + 0.1 * (1.0 - intro)), _result_color, 1, panel.size.x - 36.0 * s)
+	_text(_result_reason_text(), Vector2(cx, panel.position.y + 125.0 * s), 26.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
+	var seconds := maxi(0, int(_result_time))
+	_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [seconds / 60, seconds % 60]}), Vector2(cx, panel.position.y + 164.0 * s), 23.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
+	_text(get_result_team_text(), Vector2(cx, panel.position.y + 185.0 * s), 24.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
+	var reveal := get_award_reveal_progress()
+	var ease := 1.0 - pow(1.0 - reveal, 3.0)
+	var center := Vector2(cx, panel.position.y + (342.0 + 12.0 * (1.0 - ease)) * s)
+	var low: bool = _arena_view != null and _arena_view.has_method("is_low_effects") and bool(_arena_view.is_low_effects())
+	var color := GOLD if victory else MUTED
+	# Fixed geometry, no particle nodes or new texture sheets. Rays settle after
+	# the reveal; low effects draws only the static halo.
+	if victory and not low:
+		var turn := 0.12 * minf(1.0, maxf(0.0, _clock - _result_at - RESULT_INTRO)) if not _skip_award_animation else 0.12
+		for i in 8:
+			var angle := TAU * float(i) / 8.0 + turn
+			var points := PackedVector2Array([center + Vector2.RIGHT.rotated(angle - 0.05) * 82.0 * s,
+				center + Vector2.RIGHT.rotated(angle - 0.12) * 124.0 * s,
+				center + Vector2.RIGHT.rotated(angle + 0.12) * 124.0 * s,
+				center + Vector2.RIGHT.rotated(angle + 0.05) * 82.0 * s])
+			draw_colored_polygon(points, Color(GOLD, 0.11 * ease))
+	draw_circle(center, (82.0 + 5.0 * ease) * s, Color(color, 0.08 * ease))
+	draw_arc(center, 80.0 * s, 0, TAU, 40, Color(color, 0.65 * ease), 2.5 * s, true)
+	_text(Loc.t("battle.result.mvp" if victory else "battle.result.standout"), Vector2(cx, panel.position.y + 228.0 * s), 30.0 * s, Color(color, maxf(0.2, ease)), 1, panel.size.x - 60.0 * s)
+	var stage := _unit_stage(u)
+	_draw_avatar(center, (52.0 + 18.0 * ease) * s, str(u.creature_id), stage.x, color, false, maxf(0.15, ease))
+	if victory:
+		var crown := PackedVector2Array([Vector2(-18, 0), Vector2(-23, -23), Vector2(-9, -13), Vector2(0, -30), Vector2(9, -13), Vector2(23, -23), Vector2(18, 0)])
+		for i in crown.size(): crown[i] = center + (crown[i] + Vector2(0, -80)) * s
+		draw_colored_polygon(crown, Color(GOLD, ease))
+	_text(BattleText.resolve(_unit_ref(uid)), Vector2(cx, panel.position.y + 453.0 * s), 35.0 * s, Color(WHITE, maxf(0.2, ease)), 1, panel.size.x - 46.0 * s)
+	var own := str(u.side) == viewer_side
+	_text(Loc.t("battle.result.seat_self" if own else "battle.result.seat_mate"), Vector2(cx, panel.position.y + 484.0 * s), 22.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
+	var row: Dictionary = _authoritative_report().get("units", {}).get(uid, {})
+	_text(Loc.t("battle.result.mvp_stats", {"damage": int(row.get("damage", 0)), "healing": int(row.get("healing", 0)), "taken": int(row.get("received", 0))}), Vector2(cx, panel.position.y + 520.0 * s), 24.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
+	var leaders: Dictionary = awards.get("leaders", {})
+	var categories: Array = []
+	for metric in BattleAwards.WEIGHTS:
+		if leaders.has(metric): categories.append(metric)
+	var chip_width := (panel.size.x - 40.0 * s) / maxf(1.0, categories.size())
+	for i in categories.size():
+		var metric: String = str(categories[i])
+		var leader: Dictionary = leaders[metric]
+		var chip := Rect2(panel.position.x + 20.0 * s + i * chip_width, panel.position.y + 548.0 * s, chip_width - 6.0 * s, 102.0 * s)
+		draw_rect(chip, BUTTON_BG)
+		draw_rect(chip, Color(color, 0.5), false, 1.5 * s)
+		_text(Loc.t("battle.result.award." + metric), Vector2(chip.get_center().x, chip.position.y + 27.0 * s), 22.0 * s, color, 1, chip.size.x - 12.0 * s)
+		_text(BattleText.resolve(_unit_ref(str(leader.unit_id))), Vector2(chip.get_center().x, chip.position.y + 59.0 * s), 22.0 * s, WHITE, 1, chip.size.x - 12.0 * s)
+		_text(str(int(leader.amount)), Vector2(chip.get_center().x, chip.position.y + 88.0 * s), 23.0 * s, MUTED, 1, chip.size.x - 12.0 * s)
+	_text_box(Loc.t("battle.result.mvp_basis"), cx, panel.position.y + 670.0 * s, 52.0 * s, 21.0 * s, MUTED, panel.size.x - 46.0 * s)
+	# Keep the advice concise; the complete team totals are in Battle data.
+	_text(get_result_advice_text(), Vector2(cx, panel.position.y + 741.0 * s), 22.0 * s, GOLD, 1, panel.size.x - 40.0 * s)
 
 
 func _result_button_label(id: String) -> String:
@@ -3469,7 +3705,7 @@ func _draw_overlay(w: float, h: float) -> void:
 	var e := 1.0 - (1.0 - p) * (1.0 - p)
 	var victory := _result_title == "victory"
 	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.04, 0.07, 0.10, 0.78 * e))
-	var panel := Rect2(w * 0.5 - 300.0 * s, h * 0.5 - 280.0 * s, 600.0 * s, 560.0 * s)
+	var panel := _report_panel_rect() if _report_open else _award_panel_rect() if not get_result_awards().is_empty() else Rect2(w * 0.5 - 300.0 * s, h * 0.5 - 280.0 * s, 600.0 * s, 560.0 * s)
 	# 入场：胜利从 0.86 放大并略微回弹；失败 / 其他从上方轻轻落下，不回弹
 	var sc := 1.0
 	var drop := 0.0
@@ -3495,22 +3731,31 @@ func _draw_overlay(w: float, h: float) -> void:
 		band.end = Vector2(minf(panel.end.x, sx + sw * 0.5), panel.position.y + 10.0 * s)
 		if band.size.x > 0.0:
 			draw_rect(band, Color(1, 1, 1, 0.75 * (1.0 - since / 0.6)))
-	var cx: float = w * 0.5
-	var title_k := 1.0 + (0.22 * (1.0 - e) if victory else 0.0)
-	_text(_result_title_text(), Vector2(cx, panel.position.y + 96.0 * s), 64.0 * s * title_k, _result_color, 1, panel.size.x - 40.0 * s)
-	_text(_result_reason_text(), Vector2(cx, panel.position.y + 150.0 * s), 30.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
-	var t: int = int(_result_time)
-	_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [int(t / 60.0), t % 60]}), Vector2(cx, panel.position.y + 194.0 * s), 24.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
-	# 2v2：队伍结果 + 双方剩余宝可梦数
-	var team_line := get_result_team_text()
-	if team_line != "":
-		_text(team_line, Vector2(cx, panel.position.y + 232.0 * s), 26.0 * s, _result_color.lightened(0.25), 1, panel.size.x - 40.0 * s)
-	var report := get_result_report_text()
-	if report != "":
-		_text(report, Vector2(cx, panel.position.y + 282.0 * s), 24.0 * s, WHITE, 1, panel.size.x - 36.0 * s)
-	var advice := get_result_advice_text()
-	if advice != "":
-		_text(advice, Vector2(cx, panel.position.y + 332.0 * s), 23.0 * s, GOLD, 1, panel.size.x - 36.0 * s)
+	if _report_open:
+		_draw_report_data(panel)
+	elif not get_result_awards().is_empty():
+		_draw_award_overview(panel, e)
+	else:
+		var cx: float = w * 0.5
+		var title_k := 1.0 + (0.22 * (1.0 - e) if victory else 0.0)
+		_text(_result_title_text(), Vector2(cx, panel.position.y + 96.0 * s), 64.0 * s * title_k, _result_color, 1, panel.size.x - 40.0 * s)
+		_text(_result_reason_text(), Vector2(cx, panel.position.y + 150.0 * s), 30.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
+		var t: int = int(_result_time)
+		_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [int(t / 60.0), t % 60]}), Vector2(cx, panel.position.y + 194.0 * s), 24.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
+		# 2v2：队伍结果 + 双方剩余宝可梦数
+		var team_line := get_result_team_text()
+		if team_line != "":
+			_text(team_line, Vector2(cx, panel.position.y + 232.0 * s), 26.0 * s, _result_color.lightened(0.25), 1, panel.size.x - 40.0 * s)
+		var report := get_result_report_text()
+		if report != "":
+			_text(report, Vector2(cx, panel.position.y + 282.0 * s), 24.0 * s, WHITE, 1, panel.size.x - 36.0 * s)
+		var advice := get_result_advice_text()
+		if advice != "":
+			_text(advice, Vector2(cx, panel.position.y + 332.0 * s), 23.0 * s, GOLD, 1, panel.size.x - 36.0 * s)
+	var details := get_result_details_rect()
+	draw_rect(details, BUTTON_BG)
+	draw_rect(details, GOLD, false, 2.0 * s)
+	_text_box(Loc.t("battle.result.overview" if _report_open else "battle.result.details"), details.get_center().x, details.position.y + 9.0 * s, details.size.y - 14.0 * s, 24.0 * s, GOLD, details.size.x - 16.0 * s)
 	var rects := _result_button_rects()
 	for id in ["rematch", "exit"]:
 		var r: Rect2 = rects[id]

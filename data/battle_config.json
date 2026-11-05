@@ -4,7 +4,7 @@
     "tick_rate": 30,
     "match_time_limit": 480.0,
     "movement_speed_multiplier": 0.88,
-    "behavior_revision": "2026-11-05-purposeful-movement"
+    "behavior_revision": "2026-11-05-combat-choices-report"
   },
   "terrains": {
     "neutral": {
