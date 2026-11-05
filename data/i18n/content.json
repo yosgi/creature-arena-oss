@@ -425,7 +425,8 @@
     "pokemon.politoed.route": "Politoed Route",
     "pokemon.hoppip.stage1": "Hoppip",
     "pokemon.hoppip.stage2": "Skiploom",
-    "pokemon.hoppip.stage3": "Jumpluff"
+    "pokemon.hoppip.stage3": "Jumpluff",
+    "pokemon.aipom.stage1": "Aipom"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -853,6 +854,7 @@
     "pokemon.politoed.route": "蚊香蛙皇路线",
     "pokemon.hoppip.stage1": "毽子草",
     "pokemon.hoppip.stage2": "毽子花",
-    "pokemon.hoppip.stage3": "毽子棉"
+    "pokemon.hoppip.stage3": "毽子棉",
+    "pokemon.aipom.stage1": "长尾怪手"
   }
 }

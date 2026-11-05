@@ -1,0 +1,123 @@
+{
+  "family_id": "aipom",
+  "role": "speedster",
+  "batch": "johto",
+  "forms": {
+    "aipom": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "tail_footwork",
+      "preferred_range": 42,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.76,
+        "kite_bias": 0.1,
+        "flank_bias": 0.79,
+        "strafe_bias": 0.52,
+        "retreat_hp_ratio": 0.26,
+        "commit_seconds": 3.4,
+        "chase_seconds": 3.25,
+        "wait_patience": 1.0,
+        "threat_margin": 50
+      },
+      "vfx": "double_hit",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_aipom.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "tail_footwork": {
+      "counters": {
+        "pivot_angle": {
+          "max": 1,
+          "decay_seconds": 4.6,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "aipom_second_strike",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_aipom_double_hit"
+            ]
+          },
+          "icd": 2.2,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 7,
+              "type": "normal"
+            }
+          ],
+          "decision": "aipom_second_strike",
+          "vfx": "double_hit",
+          "sfx": ""
+        },
+        {
+          "id": "aipom_pivot_angle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_aipom_u_turn"
+            ]
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "pivot_angle",
+              "n": 1
+            }
+          ],
+          "decision": "aipom_pivot_angle",
+          "vfx": "johto_aipom_pivot",
+          "sfx": ""
+        },
+        {
+          "id": "aipom_tail_step",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_aipom_double_hit"
+            ],
+            "require": {
+              "counter": {
+                "id": "pivot_angle",
+                "min": 1
+              }
+            }
+          },
+          "icd": 3.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "pivot_angle",
+              "n": 0
+            },
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 48,
+              "duration": 0.19
+            }
+          ],
+          "decision": "aipom_tail_step",
+          "vfx": "johto_aipom_pivot",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
