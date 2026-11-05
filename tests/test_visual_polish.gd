@@ -42,5 +42,18 @@ func _run_checks() -> void:
 	assert(reveal.ceremony_stage != null and reveal.egg_icon != null, "ceremony is built")
 	reveal.advance(1.4)
 	assert(reveal.egg_icon.crack > 0.0 and reveal.egg_icon.glow > 0.0, "egg cracks and glows")
+	var egg: Control = reveal.egg_icon
+	for dimensions in [Vector2(200, 250), Vector2(240, 300)]:
+		egg.size = dimensions
+		var outline: PackedVector2Array = egg._outline(dimensions * 0.5, dimensions.x * 0.4, dimensions.y * 0.44)
+		var bottom: Vector2 = outline[20]
+		var top: Vector2 = outline[0]
+		for angle in [-0.18, 0.0, 0.18]:
+			egg.wobble = angle
+			var motion: Transform2D = egg.shell_transform()
+			assert((motion * bottom).distance_to(bottom) < 0.001, "hatch shell keeps its bottom planted after resizing")
+			assert(is_zero_approx(egg.rotation), "hatch does not rotate its layout or ground shadow")
+			if angle != 0.0:
+				assert(absf((motion * top).x - top.x) > 20.0, "hatch still visibly rocks its upper shell")
 	print("test_visual_polish: OK")
 	quit(0)
