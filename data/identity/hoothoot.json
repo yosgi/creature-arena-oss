@@ -1,0 +1,112 @@
+{
+  "family_id": "hoothoot",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "hoothoot": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "night_watch",
+      "preferred_range": 145,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.38,
+        "kite_bias": 0.45,
+        "escort_px": 66
+      },
+      "vfx": "air_cutter",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_hoothoot.gd",
+        "phone_verified": false
+      }
+    },
+    "noctowl": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "wing_screen",
+      "preferred_range": 151,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.38,
+        "kite_bias": 0.45,
+        "escort_px": 72
+      },
+      "vfx": "air_slash",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_hoothoot.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "night_watch": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "hoothoot_safe_window",
+          "trigger": {
+            "on": "status_applied",
+            "moves": [
+              "johto_hoothoot_hypnosis"
+            ],
+            "require": {
+              "target_status": "sleep"
+            }
+          },
+          "icd": 8.5,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.35
+            }
+          ],
+          "decision": "hoothoot_safe_window",
+          "vfx": "tailwind",
+          "sfx": ""
+        }
+      ]
+    },
+    "wing_screen": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "noctowl_close_wind",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_noctowl_air_slash"
+            ],
+            "require": {
+              "distance_max": 102
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.1
+            }
+          ],
+          "decision": "noctowl_close_wind",
+          "vfx": "air_slash",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

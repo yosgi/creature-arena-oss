@@ -396,7 +396,9 @@
     "pokemon.totodile.stage2": "Croconaw",
     "pokemon.totodile.stage3": "Feraligatr",
     "pokemon.sentret.stage1": "Sentret",
-    "pokemon.sentret.stage2": "Furret"
+    "pokemon.sentret.stage2": "Furret",
+    "pokemon.hoothoot.stage1": "Hoothoot",
+    "pokemon.hoothoot.stage2": "Noctowl"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -795,6 +797,8 @@
     "pokemon.totodile.stage2": "蓝鳄",
     "pokemon.totodile.stage3": "大力鳄",
     "pokemon.sentret.stage1": "尾立",
-    "pokemon.sentret.stage2": "大尾立"
+    "pokemon.sentret.stage2": "大尾立",
+    "pokemon.hoothoot.stage1": "咕咕",
+    "pokemon.hoothoot.stage2": "猫头夜鹰"
   }
 }

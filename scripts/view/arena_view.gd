@@ -1978,7 +1978,7 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 		"delayed", "orb":
 			_fx.spawn_prim("converge", focus, focus, col, {"r": 95.0 if pattern == "orb" else 72.0, "life": 0.9})
 		"storm":
-			_fx.spawn_prim("lattice", focus, focus, Color("9ee8ff"), {"r": 110.0, "life": 0.8})
+			_spawn_storm_shape(str(ev.get("move_id", "")), focus, 110.0, 0.8)
 		"spikes":
 			_fx.spawn_prim("cracks", focus, focus, col, {"r": 75.0, "life": 0.8})
 		"clones":
@@ -1992,6 +1992,13 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 		"dash", "ricochet":
 			_fx.spawn_prim("speedlines", at, focus, col, {"n": 7, "life": 0.55})
 	_fx.spawn_ring(at, 8.0, 52.0, col, 4.0, 0.45)
+
+
+func _spawn_storm_shape(move_id: String, center: Vector2, radius: float, life: float) -> void:
+	if str(_move(move_id).get("type", "")) == "flying":
+		_fx.spawn_prim("spiral", center, center, Color("d8f9e3"), {"r": radius, "n": 2, "turns": 1.8, "life": life})
+	else:
+		_fx.spawn_prim("lattice", center, center, Color("9ee8ff"), {"r": radius, "life": life})
 
 
 # 后续段独立演出；前摇仍由原招式预警提供，持续区域由快照绘制。
@@ -2022,7 +2029,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 					_pfx.get_frames(str(_move(move_id).get("vfx", ""))), 0.7,
 					str(_move(move_id).get("type", "normal")))
 			"storm":
-				_fx.spawn_prim("lattice", focus, focus, Color("9ee8ff"), {"r": float(ev.get("radius", 100.0)), "life": 0.65})
+				_spawn_storm_shape(move_id, focus, float(ev.get("radius", 100.0)), 0.65)
 			"spikes":
 				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
 				_fx.spawn_pillars(focus, col, 0.4)

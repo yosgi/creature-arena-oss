@@ -1,0 +1,380 @@
+{
+  "content_version": "2026-11-05-johto-0164",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 163,
+      "id": "hoothoot",
+      "name_en": "Hoothoot",
+      "name_zh": "咕咕",
+      "type": "normal",
+      "secondary_type": "flying",
+      "family_id": "hoothoot",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/hoothoot"
+    },
+    {
+      "dex": 164,
+      "id": "noctowl",
+      "name_en": "Noctowl",
+      "name_zh": "猫头夜鹰",
+      "type": "normal",
+      "secondary_type": "flying",
+      "family_id": "hoothoot",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/noctowl"
+    }
+  ],
+  "creatures": {
+    "hoothoot": {
+      "display_name": "HOOTHOOT",
+      "type": "normal",
+      "secondary_type": "flying",
+      "max_hp": 197,
+      "attack": 13,
+      "defense": 11,
+      "speed": 72,
+      "radius": 16,
+      "visual_scale": 0.77,
+      "preferred_range": 145,
+      "moves": [
+        "johto_hoothoot_air_cutter",
+        "johto_hoothoot_hypnosis"
+      ],
+      "sprite_dir": "res://assets/pokemon/hoothoot",
+      "placeholder_color": "bb9e78",
+      "signature": "johto_noctowl_hurricane",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_hoothoot_feather_dance",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "hoothoot",
+            "name_key": "pokemon.hoothoot.stage1",
+            "sprite_dir": "res://assets/pokemon/hoothoot",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.77,
+            "role": "support",
+            "preferred_range": 145,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "noctowl",
+            "name_key": "pokemon.hoothoot.stage2",
+            "sprite_dir": "res://assets/pokemon/noctowl",
+            "hp_mult": 1.25,
+            "attack_mult": 1.28,
+            "defense_mult": 1.14,
+            "speed_mult": 1.08,
+            "visual_scale": 1.08,
+            "role": "support",
+            "preferred_range": 151,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_hoothoot_air_cutter": {
+      "display_name": "AIR CUTTER",
+      "type": "flying",
+      "kind": "projectile",
+      "power": 14,
+      "range": 205,
+      "windup": 0.37,
+      "cooldown": 2.35,
+      "vfx_profile": "air_cutter",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "air-cutter",
+        "source_url": "https://pokeapi.co/api/v2/move/air-cutter/",
+        "game": "scarlet-violet",
+        "name_en": "Air Cutter",
+        "name_zh": "空气利刃"
+      },
+      "action_start_interval": 1.9,
+      "projectile_speed": 325
+    },
+    "johto_hoothoot_hypnosis": {
+      "display_name": "HYPNOSIS",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 155,
+      "windup": 0.85,
+      "cooldown": 11.2,
+      "vfx_profile": "hypnosis",
+      "sfx": "status_sleep",
+      "canon": {
+        "api_id": "hypnosis",
+        "source_url": "https://pokeapi.co/api/v2/move/hypnosis/",
+        "game": "scarlet-violet",
+        "name_en": "Hypnosis",
+        "name_zh": "催眠术"
+      },
+      "action_start_interval": 1.9,
+      "status": "sleep",
+      "duration": 0.85,
+      "status_target": "enemy",
+      "target": "enemy"
+    },
+    "johto_noctowl_air_slash": {
+      "display_name": "AIR SLASH",
+      "type": "flying",
+      "kind": "projectile",
+      "power": 17,
+      "range": 220,
+      "windup": 0.4,
+      "cooldown": 2.75,
+      "vfx_profile": "air_slash",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "air-slash",
+        "source_url": "https://pokeapi.co/api/v2/move/air-slash/",
+        "game": "scarlet-violet",
+        "name_en": "Air Slash",
+        "name_zh": "空气斩"
+      },
+      "action_start_interval": 1.95,
+      "projectile_speed": 345
+    },
+    "johto_noctowl_hurricane": {
+      "display_name": "HURRICANE",
+      "type": "flying",
+      "kind": "signature",
+      "power": 26,
+      "range": 165,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_noctowl_hurricane",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "hurricane",
+        "source_url": "https://pokeapi.co/api/v2/move/hurricane/",
+        "game": "scarlet-violet",
+        "name_en": "Hurricane",
+        "name_zh": "暴风"
+      },
+      "shape": "circle",
+      "radius": 120
+    },
+    "johto_hoothoot_feather_dance": {
+      "display_name": "FEATHER DANCE",
+      "type": "flying",
+      "kind": "status",
+      "power": 0,
+      "range": 160,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "feather_dance",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "feather-dance",
+        "source_url": "https://pokeapi.co/api/v2/move/feather-dance/",
+        "game": "scarlet-violet",
+        "name_en": "Feather Dance",
+        "name_zh": "羽毛舞"
+      },
+      "status": "attack_down_1",
+      "duration": 1.55,
+      "status_target": "enemy",
+      "target": "enemy"
+    }
+  },
+  "loadouts": {
+    "hoothoot": {
+      "moves": [
+        "johto_hoothoot_air_cutter",
+        "johto_hoothoot_hypnosis"
+      ],
+      "signature": "johto_noctowl_hurricane",
+      "partner_skill": "johto_hoothoot_feather_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/hoothoot/",
+        "methods": {
+          "air-cutter": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "hypnosis": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 36
+          },
+          "hurricane": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "feather-dance": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Real-time adaptation: short interruptible Hypnosis, straight wind blades, stationary windstorm, and single-target Attack reduction."
+      }
+    },
+    "noctowl": {
+      "moves": [
+        "johto_noctowl_air_slash",
+        "johto_hoothoot_hypnosis"
+      ],
+      "signature": "johto_noctowl_hurricane",
+      "partner_skill": "johto_hoothoot_feather_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/noctowl/",
+        "methods": {
+          "air-slash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 18
+          },
+          "hypnosis": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 48
+          },
+          "hurricane": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "feather-dance": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Real-time adaptation: short interruptible Hypnosis, straight wind blades, stationary windstorm, and single-target Attack reduction."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_noctowl_hurricane": "storm"
+  },
+  "partner_profiles": {
+    "johto_feather_dance": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "attack_down_1",
+          "duration": 2.2
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.15
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "hoothoot": "johto_feather_dance",
+    "noctowl": "johto_feather_dance"
+  },
+  "vfx_profiles": {
+    "johto_noctowl_hurricane": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 28,
+          "turns": 1.8,
+          "n": 2,
+          "life": 0.75,
+          "color": "#d8f9e3",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "r": 120,
+          "turns": 2.0,
+          "n": 2,
+          "life": 0.9,
+          "color": "#b9f2d7",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 8,
+          "style": "powder",
+          "color": "#e5d4a8",
+          "life": 0.6
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 74,
+          "r1": 120,
+          "w": 4,
+          "color": "#edf8e5",
+          "life": 0.55
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "r": 28,
+            "turns": 1.8,
+            "n": 2,
+            "life": 0.75,
+            "color": "#d8f9e3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "r": 120,
+            "turns": 2.0,
+            "n": 2,
+            "life": 0.9,
+            "color": "#b9f2d7",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "hoothoot"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "hoothoot"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}
