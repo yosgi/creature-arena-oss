@@ -32,6 +32,12 @@ func _initialize() -> void:
 	var sim = _sim(cfg, "pikachu")
 	var ally = sim.units["player_0"]
 	var enemy = sim.units["opponent_0"]
+	sim.summon_partner("player", "player_1", 5.0)
+	_check(ally.has_status("partner_haste") and ally.has_status("partner_guard"), "Pichu helps the main battler act faster and take less damage")
+	sim = _sim(cfg, "pikachu")
+	ally = sim.units["player_0"]
+	enemy = sim.units["opponent_0"]
+	sim.evolve_unit(sim.units["player_1"])
 	sim.drain_events()
 	sim.summon_partner("player", "player_1", 5.0)
 	_check(sim.terrain == "electric", "Pikachu changes electric field")

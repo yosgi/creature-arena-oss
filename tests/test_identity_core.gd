@@ -1,5 +1,7 @@
 extends SceneTree
 
+const EvolutionFixture := preload("res://tests/evolution_fixture.gd")
+
 # v7 战斗个性引擎核心测试（docs/v7_unite_contract.md 第 2、3、4 节与“引擎实现说明”）：
 # - 每种触发 / 条件 / 效果原语单独验证（夹具数据经 IdentityData.override_for_tests 注入，再 BattleConfig.load_default 合并）；
 # - 不变量：确定性、无递归、hit 类规则最小 ICD、抽牌只按实际伤害、伙伴收益上限、不改地形；
@@ -82,8 +84,8 @@ func _fam(rules: Array, counters: Dictionary = {}, rules2: Array = [], counters2
 	return {
 		"family_id": "pikachu", "role": "attacker", "batch": "a",
 		"forms": {
-			"pikachu": {"stage": 1, "role_source": "unite", "source_url": "https://example.invalid/p", "stance": "mobile_poke", "identity_key": "fx", "audit": AUDIT_OFF},
-			"raichu": {"stage": 2, "role_source": "unite_extended", "source_url": "https://example.invalid/r", "stance": "mobile_poke", "identity_key": "fx2", "audit": AUDIT_OFF},
+			"pikachu": {"stage": 2, "role_source": "unite", "source_url": "https://example.invalid/p", "stance": "mobile_poke", "identity_key": "fx", "audit": AUDIT_OFF},
+			"raichu": {"stage": 3, "role_source": "unite_extended", "source_url": "https://example.invalid/r", "stance": "mobile_poke", "identity_key": "fx2", "audit": AUDIT_OFF},
 		},
 		"identities": {"fx": {"counters": counters, "rules": r1}, "fx2": {"counters": counters2, "rules": rules2}},
 		"vfx_profiles": {}, "sfx_sounds": {},
@@ -94,6 +96,7 @@ func _cfg(fams: Dictionary, mutate: Callable = Callable(), roles_override: Dicti
 	IdentityData.override_for_tests(fams, roles_override)
 	var cfg = BattleConfig.load_default()
 	IdentityData.reload()
+	EvolutionFixture.begin_at_form(cfg, "pikachu", "pikachu")
 	_quiet(cfg.data)
 	if mutate.is_valid():
 		mutate.call(cfg.data)
@@ -237,8 +240,8 @@ func _t_merge() -> void:
 	_check(cfg.merge_issues.is_empty(), "real data merges without issues: %s" % [cfg.merge_issues])
 	_check(BattleConfig.MOVE_KINDS.has("identity"), "MOVE_KINDS has identity")
 	var pk: Dictionary = cfg.creature("pikachu")
-	var s1: Dictionary = BattleUnit.stage_entry(pk, 1)
-	var s2: Dictionary = BattleUnit.stage_entry(pk, 2)
+	var s1: Dictionary = BattleUnit.stage_entry(pk, 2)
+	var s2: Dictionary = BattleUnit.stage_entry(pk, 3)
 	_check(String(pk.get("unite_role", "")) == "attacker" and String(pk.get("family_id", "")) == "pikachu", "creature unite_role / family_id")
 	_check(String(s1.get("form_id", "")) == "pikachu" and String(s1.get("stance", "")) == "mobile_poke" and String(s1.get("move_style", "")) == "ranged", "stage 1 form / stance / move_style")
 	_check(String(s1.get("identity_key", "")) == "electric_strafe_pressure" and String(s2.get("identity_key", "")) == "arc_storm_coverage", "identity keys per form")
@@ -248,14 +251,15 @@ func _t_merge() -> void:
 	var tuned_power := float(pk_id["forms"]["pikachu"]["move_tuning"]["canon_thunder_shock"]["power"]) if pk_id is Dictionary else -1.0
 	_check(not derived.is_empty() and String(derived.get("base_id", "")) == "canon_thunder_shock" and is_equal_approx(float(derived["power"]), tuned_power) and String(derived.get("tuning_notes", "")) != "", "derived move with base_id, tuned power (%.1f) and notes" % tuned_power)
 	_check(cfg.base_move_id("canon_thunder_shock@pikachu") == "canon_thunder_shock" and cfg.base_move_id("tackle") == "tackle" and cfg.base_move_id("x@y") == "x", "base_move_id")
-	_check((pk["moves"] as Array) == ["canon_quick_attack", "canon_thunder_shock@pikachu"], "stage 1 moves overridden (%s)" % [pk["moves"]])
 	var u := BattleUnit.new()
 	u.setup("t", "player", 0, "pikachu", pk)
+	u.apply_stage(pk, 2)
+	_check(u.move_ids == ["canon_quick_attack", "canon_thunder_shock@pikachu"], "Pikachu keeps its tuned moves")
 	_check(u.role == "attacker" and u.stance == "mobile_poke" and u.move_style == "ranged" and u.form_id == "pikachu" and is_equal_approx(u.action_interval_mult, 0.78), "unit identity fields stage 1")
 	_check(u.signature_move_id == "canon_discharge" and u.partner_skill_id == "canon_electroweb", "signature / partner overridden")
 	_check(float(u.ai_profile.get("strafe_bias", 0.0)) == 0.85 and float(u.ai_profile.get("kite_step_px", 0.0)) == 80.0 and float(u.ai_profile.get("react_min", -1.0)) >= 0.0, "ai_profile merged role -> stance -> form")
 	_check(is_equal_approx(u.speed, float(pk["speed"]) * float(s1["speed_mult"]) * 1.1), "move_speed_multiplier applied")
-	u.apply_stage(pk, 2)
+	u.apply_stage(pk, 3)
 	_check(u.role == "attacker" and u.stance == "skirmisher" and u.form_id == "raichu" and u.move_ids.has("canon_thunderbolt@raichu") and u.signature_move_id == "canon_thunder", "stage 2 recomputed")
 	var pid: String = BattleConfig.identity_move_id("pikachu", "strafe_shot")
 	_check(String(cfg.move(pid).get("kind", "")) == "identity" and pid == "identity:pikachu:strafe_shot", "pseudo move registered")
@@ -271,13 +275,13 @@ func _t_merge() -> void:
 	f1["move_tuning"] = {"canon_tackle": {"power": 1, "notes": "x"}, "canon_quick_attack": {"bogus": 1}}
 	f1["action_interval_multiplier"] = 0.1
 	var d: Dictionary = BattleConfig.load_default().data
-	var hp_before := float(BattleUnit.stage_entry(d["creatures"]["pikachu"], 1)["hp_mult"])
+	var hp_before := float(BattleUnit.stage_entry(d["creatures"]["pikachu"], 2)["hp_mult"])
 	var notes: Array[String] = []
 	var issues := BattleConfig.apply_identity(d, {"roles": IdentityData.roles(), "families": {"pikachu": bad, "not_a_family": {"role": "attacker"}}}, notes)
 	var joined := " | ".join(issues)
 	for needle in ["unknown stance", "identity_key 'missing_key'", "moves", "stat_mult.hp", "unknown stat_mult key", "not used by this form", "not tunable", "action_interval_multiplier", "unknown family"]:
 		_check(joined.contains(needle), "issue recorded: %s" % needle)
-	var st: Dictionary = BattleUnit.stage_entry(d["creatures"]["pikachu"], 1)
+	var st: Dictionary = BattleUnit.stage_entry(d["creatures"]["pikachu"], 2)
 	_check(is_equal_approx(float(st["hp_mult"]), hp_before * 1.4) and is_equal_approx(float(st["action_interval_mult"]), 0.6), "out-of-range values clamped (stat_mult multiplies the stage multiplier)")
 	var sim = BattleSim.new(BattleConfig.from_dict(d), 2)
 	_steps(sim, 2.0)
@@ -367,6 +371,7 @@ func _t_evolve() -> void:
 	_quiet(real.data)
 	var rs = _sim(real, 4)
 	var pk = rs.get_active_unit("player")
+	rs.evolve_unit(pk)
 	pk.hp = pk.max_hp - 41
 	rs.identity.counter_change(rs, pk, "static", 2, true)
 	rs.evolve_unit(pk)

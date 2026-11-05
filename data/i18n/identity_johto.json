@@ -195,7 +195,22 @@
     "identity.chinchou.partner": "Aqua Ring gives a short recovery window to the weakest ally.",
     "identity.chinchou.tide_cell.name": "Tide Cell",
     "identity.chinchou.deep_current.name": "Deep Current",
-    "identity.chinchou.current.name": "Charge"
+    "identity.chinchou.current.name": "Charge",
+    "move.johto_pichu_thunder_shock": "Thunder Shock",
+    "move.johto_pichu_thunder_shock.desc": "Fires a straight spark. Two damaging hits earn a short action speed boost.",
+    "move.johto_pichu_helping_hand": "Helping Hand",
+    "move.johto_pichu_helping_hand.desc": "Partner. Briefly gives the main battler faster actions and modest damage reduction.",
+    "identity.pichu.playstyle": "A small ranged attacker who can interrupt an enemy that gets close.",
+    "identity.pichu.strength": "Two landed sparks earn a brief action speed boost.",
+    "identity.pichu.weakness": "Fragile, and must get close to damage Ground types.",
+    "identity.pichu.counter": "Sidestep the sparks or bait the close-range interrupt before committing.",
+    "identity.pichu.ai_loop": "Holds mid-range and uses a quick strike when cornered.",
+    "identity.pichu.moves": "Thunder Shock and Fake Out.",
+    "identity.pichu.ultimate": "Banks charge for Thunder, which unlocks at Raichu.",
+    "identity.pichu.partner": "Helping Hand gives the main battler brief action speed and protection.",
+    "identity.pikachu.small_sparks.name": "Small Sparks",
+    "move.johto_pichu_fake_out": "Fake Out",
+    "move.johto_pichu_fake_out.desc": "A quick close-range hit. The first hit briefly interrupts the target, with a 7.2s internal cooldown."
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -393,6 +408,21 @@
     "identity.chinchou.partner": "水流环给血量比例最低的队友短暂恢复。",
     "identity.chinchou.tide_cell.name": "潮汐蓄能",
     "identity.chinchou.deep_current.name": "深海电流",
-    "identity.chinchou.current.name": "蓄能"
+    "identity.chinchou.current.name": "蓄能",
+    "move.johto_pichu_thunder_shock": "电击",
+    "move.johto_pichu_thunder_shock.desc": "发射直线电火花，两次有效命中可短暂加快出手。",
+    "move.johto_pichu_helping_hand": "帮助",
+    "move.johto_pichu_helping_hand.desc": "助战。短暂加快本席位主战的出手，并提供少量减伤。",
+    "identity.pichu.playstyle": "小体型远程输出，近身时可短暂打断对手。",
+    "identity.pichu.strength": "两次电击命中后可以短暂加快出手。",
+    "identity.pichu.weakness": "身板薄，对地面系必须贴近才有伤害。",
+    "identity.pichu.counter": "侧移躲电击，或骗出近身打断后再切入。",
+    "identity.pichu.ai_loop": "保持中距离，被逼近时用快速拍击反制。",
+    "identity.pichu.moves": "电击和击掌奇袭。",
+    "identity.pichu.ultimate": "可以积攒绝招值，进化为雷丘后解锁打雷。",
+    "identity.pichu.partner": "帮助短暂加快本席位主战的出手，并提供少量减伤。",
+    "identity.pikachu.small_sparks.name": "小小火花",
+    "move.johto_pichu_fake_out": "击掌奇袭",
+    "move.johto_pichu_fake_out.desc": "近身快速拍击。首次命中可短暂打断目标，每 7.2 秒最多触发一次。"
   }
 }

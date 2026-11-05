@@ -1383,10 +1383,12 @@ func _show_charge_tip() -> void:
 	var u = _display_unit(viewer_side)
 	if u == null:
 		return
-	var move_id := _unit_signature_move(str(u.id))
+	var stage := _unit_stage(u)
+	var locked := stage.x < stage.y
+	var move_id := _charging_signature_move(u, stage)
 	var charge := _unit_charge(u)
 	_tip = {"title": BattleText.loc_ref("battle.tip.charge_title", {"name": _unit_ref(str(u.id)), "move": _move_ref(move_id)}),
-		"body": BattleText.loc_ref("battle.tip.charge", {"pct": roundi(charge * 100.0)}),
+		"body": BattleText.loc_ref("battle.tip.charge_locked" if locked else "battle.tip.charge", {"pct": roundi(charge * 100.0)}),
 		"until": _clock + TIP_SECONDS, "rect": get_signature_slot_rect()}
 
 
@@ -1937,6 +1939,16 @@ func _unit_signature_move(unit_id: String) -> String:
 func _unit_charge(unit) -> float:
 	var c = unit.get("signature_charge")
 	return clampf(float(c), 0.0, 1.0) if c != null else 0.0
+
+
+func _charging_signature_move(unit, stage: Vector2i) -> String:
+	if stage.x < stage.y:
+		var creature: Dictionary = _cfg_section("creatures").get(str(unit.creature_id), {})
+		var evolution: Dictionary = creature.get("evolution", {})
+		for form in evolution.get("stages", []):
+			if int(form.get("stage", 0)) == stage.y and str(form.get("signature", "")) != "":
+				return str(form["signature"])
+	return _unit_signature_move(str(unit.id))
 
 
 func _signature_cycle_seconds(unit) -> float:
@@ -3299,10 +3311,12 @@ func _draw_signature_charging(rect: Rect2) -> void:
 		draw_arc(rc, 34.0 * s, -PI * 0.5, -PI * 0.5 + TAU * charge, 40, Color(GOLD, 0.85), 7.0 * s, false)
 	var cd: float = float(_ug(u, "signature_cooldown", 0.0))
 	var remaining := cd + (1.0 - charge) * _signature_cycle_seconds(u)
-	var center_text := Loc.t("battle.sig.seconds", {"seconds": ceili(remaining)})
+	var stage := _unit_stage(u)
+	var locked := stage.x < stage.y
+	var center_text := "%d%%" % roundi(charge * 100.0) if locked else Loc.t("battle.sig.seconds", {"seconds": ceili(remaining)})
 	_text(center_text, Vector2(cx, rc.y + 8.0 * s), 23.0 * s, WHITE, 1, 60.0 * s)
-	_text_box(BattleText.resolve(_move_ref(_unit_signature_move(str(u.id)))), cx, rect.position.y + 122.0 * s, 32.0 * s, 22.0 * s, Color(GOLD, 0.7), mw)
-	_text(Loc.t("battle.sig.cooldown"), Vector2(cx, rect.position.y + 171.0 * s), 20.0 * s, DIM.lightened(0.2), 1, mw)
+	_text_box(BattleText.resolve(_move_ref(_charging_signature_move(u, stage))), cx, rect.position.y + 122.0 * s, 32.0 * s, 22.0 * s, Color(GOLD, 0.7), mw)
+	_text(Loc.t("battle.sig.evolve" if locked else "battle.sig.cooldown"), Vector2(cx, rect.position.y + 171.0 * s), 20.0 * s, DIM.lightened(0.2), 1, mw)
 
 
 # 后备宝可梦已生成的绝招小卡（禁用）

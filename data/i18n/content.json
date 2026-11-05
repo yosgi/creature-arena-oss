@@ -1,7 +1,7 @@
 {
   "en": {
-    "pokemon.pikachu.stage1": "Pikachu",
-    "pokemon.pikachu.stage2": "Raichu",
+    "pokemon.pikachu.stage1": "Pichu",
+    "pokemon.pikachu.stage2": "Pikachu",
     "pokemon.charmander.stage1": "Charmander",
     "pokemon.charmander.stage2": "Charmeleon",
     "pokemon.charmander.stage3": "Charizard",
@@ -405,11 +405,12 @@
     "pokemon.spinarak.stage2": "Ariados",
     "pokemon.zubat.stage3": "Crobat",
     "pokemon.chinchou.stage1": "Chinchou",
-    "pokemon.chinchou.stage2": "Lanturn"
+    "pokemon.chinchou.stage2": "Lanturn",
+    "pokemon.pikachu.stage3": "Raichu"
   },
   "zh_CN": {
-    "pokemon.pikachu.stage1": "皮卡丘",
-    "pokemon.pikachu.stage2": "雷丘",
+    "pokemon.pikachu.stage1": "皮丘",
+    "pokemon.pikachu.stage2": "皮卡丘",
     "pokemon.charmander.stage1": "小火龙",
     "pokemon.charmander.stage2": "火恐龙",
     "pokemon.charmander.stage3": "喷火龙",
@@ -813,6 +814,7 @@
     "pokemon.spinarak.stage2": "阿利多斯",
     "pokemon.zubat.stage3": "叉字蝠",
     "pokemon.chinchou.stage1": "灯笼鱼",
-    "pokemon.chinchou.stage2": "电灯怪"
+    "pokemon.chinchou.stage2": "电灯怪",
+    "pokemon.pikachu.stage3": "雷丘"
   }
 }

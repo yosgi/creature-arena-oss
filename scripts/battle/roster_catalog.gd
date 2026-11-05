@@ -4,6 +4,7 @@ extends RefCounted
 ## read the same catalog, while the original Gen 1 source stays reproducible.
 const BASE := "res://data/roster_001_151.json"
 const INDEX := "res://data/roster_expansions.json"
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
 static func read_json(path: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -20,6 +21,7 @@ static func packs() -> Array[Dictionary]:
 
 static func load_default() -> Dictionary:
 	var roster := read_json(BASE)
+	roster["evolution_starters"] = {}
 	var seen := {}
 	var dex_seen := {}
 	for f in roster.get("forms", []):
@@ -41,6 +43,8 @@ static func load_default() -> Dictionary:
 				roster[section][key] = pack[section][key]
 		for family in pack.get("evolution_additions", {}):
 			_append_evolution(roster, str(family), pack["evolution_additions"][family])
+		for family in pack.get("evolution_starters", {}):
+			_register_evolution_starter(roster, str(family), pack["evolution_starters"][family])
 	roster["forms"].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.dex) < int(b.dex))
 	return roster
 
@@ -58,6 +62,37 @@ static func _append_evolution(roster: Dictionary, family: String, stage: Diction
 	evolution["max_stage"] = next_stage
 	for form in family_forms:
 		form["max_stage"] = next_stage
+
+
+static func _register_evolution_starter(roster: Dictionary, family: String, starter: Dictionary) -> void:
+	var form_id := str(starter.get("form_id", ""))
+	var family_forms: Array = roster["forms"].filter(func(form: Dictionary) -> bool: return str(form.family_id) == family)
+	var added: Array = family_forms.filter(func(form: Dictionary) -> bool: return str(form.id) == form_id)
+	if family_forms.size() < 2 or added.size() != 1 or int(starter.get("stage", 0)) != 1 or roster["evolution_starters"].has(family):
+		push_error("roster catalog: invalid starting evolution %s for %s" % [form_id, family])
+		return
+	roster["evolution_starters"][family] = starter
+	for form in family_forms:
+		if str(form.id) != form_id:
+			form["stage"] = int(form.stage) + 1
+		form["max_stage"] = family_forms.size()
+	if roster["creatures"].has(family):
+		prepend_evolution_stage(roster["creatures"][family], family, starter)
+
+
+## Older forms keep their original size and explicit sprites even though their stage numbers move.
+static func prepend_evolution_stage(creature: Dictionary, family: String, starter: Dictionary, scale_defaults: Dictionary = {}) -> void:
+	var evolution: Dictionary = creature["evolution"]
+	var old_max := int(evolution["max_stage"])
+	var base_scale := float(creature.get("visual_scale", 1.0))
+	for form in evolution["stages"]:
+		var old_stage := int(form["stage"])
+		if not form.has("visual_scale"):
+			form["visual_scale"] = base_scale * BattleUnit.default_scale(scale_defaults, old_max, old_stage)
+		form["stage"] = old_stage + 1
+		form["name_key"] = "pokemon.%s.stage%d" % [family, old_stage + 1]
+	evolution["stages"].push_front(starter.duplicate(true))
+	evolution["max_stage"] = old_max + 1
 
 static func extend_pools(base: Dictionary) -> Dictionary:
 	var out := base.duplicate(true)

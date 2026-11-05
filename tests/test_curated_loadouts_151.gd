@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
+
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
@@ -16,12 +18,13 @@ func _initialize() -> void:
 		_fail("expected 151 curated forms")
 		return
 	var roster: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_151.json"))
+	var index = ContentIndex.load_default()
 	for form in roster["forms"]:
 		var id := String(form["id"])
 		var c: Dictionary = cfg.creature(String(form["family_id"]))
 		var unit = BattleUnit.new()
 		unit.setup("audit", "player", 0, String(form["family_id"]), c)
-		unit.apply_stage(c, int(form["stage"]))
+		unit.apply_stage(c, index.form_stage(id))
 		if unit.form_id != id or unit.move_ids.size() != 2:
 			_fail(id + " form or move count")
 			return

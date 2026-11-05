@@ -70,6 +70,10 @@ static func load_default() -> RefCounted:
 	else:
 		canon_issue = "moves_canon.json missing; roster lines fall back to template moves"
 	var merged := (parsed as Dictionary).duplicate(true)
+	for family in roster_data.get("evolution_starters", {}):
+		if merged["creatures"].has(family):
+			RosterCatalog.prepend_evolution_stage(merged["creatures"][family], str(family),
+				roster_data["evolution_starters"][family], _dict(_dict(merged.get("body_scale")).get("stage_defaults")))
 	var issues := merge_sources(merged, roster_data as Dictionary, canon)
 	apply_roster_typing(merged, roster_data as Dictionary)
 	if canon_issue != "":

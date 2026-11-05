@@ -2,8 +2,7 @@ extends RefCounted
 
 # 合作随机挑战（coop_pve，房间协议 v5）的只读内容目录：合法阶段 1 进化线、难度列表与随机对手素材。
 # 只读 JSON 文件，不 preload 战斗核心（桩测试不受核心并行开发中的解析状态影响）。
-# - 合法队伍成员：data/roster_001_100.json 中 stage == 1 且 id == family_id 的形态，并且战斗配置
-#   （data/battle_config.json 的 creatures ∪ roster 的 creatures，与 BattleConfig 的合并规则一致）里有该 id。
+# - 合法队伍成员：共享图鉴中有第一阶段的进化线，且其 family_id 存在于战斗配置。
 # - 对手素材：pve_encounters_path（默认 res://data/pve_encounters.json），由客户端单人与服务端共用的
 #   scripts/progress/pve_rules.gd（PveRules）读取、校验与抽取（docs/v6_contract.md 第 2 节）。
 #   PveRules 用 load() 动态加载：脚本缺失 / 接口不全 / 数据缺失或非法 / 任一难度抽不出合作对手 → error 非空，
@@ -92,12 +91,12 @@ func load_from(p_encounters_path: String, roster_path: String = ROSTER_PATH, con
 			if not f is Dictionary:
 				continue
 			var form: Dictionary = f
-			var id := str(form.get("id", ""))
-			if id.is_empty() or str(form.get("family_id", "")) != id:
+			var family := str(form.get("family_id", ""))
+			if str(form.get("id", "")).is_empty() or family.is_empty():
 				continue
-			if int(form.get("stage", 0)) != 1 or not creatures.has(id):
+			if int(form.get("stage", 0)) != 1 or not creatures.has(family):
 				continue
-			families[id] = true
+			families[family] = true
 	if families.is_empty():
 		error = "no stage-1 families in %s" % roster_path
 		return false

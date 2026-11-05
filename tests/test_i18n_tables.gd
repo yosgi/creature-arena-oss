@@ -192,7 +192,7 @@ func _test_config_coverage() -> void:
 		_check(_has_both("terrain." + str(tr)), "content key terrain.%s" % tr)
 	# 中文名用官方常见译名
 	Loc.set_locale("zh_CN")
-	_check(Loc.pokemon_name("pikachu", 2) == "雷丘" and Loc.pokemon_name("charmander", 3) == "喷火龙", "official Chinese names")
+	_check(Loc.pokemon_name("pikachu", 1) == "皮丘" and Loc.pokemon_name("pikachu", 2) == "皮卡丘" and Loc.pokemon_name("pikachu", 3) == "雷丘" and Loc.pokemon_name("charmander", 3) == "喷火龙", "official Chinese names")
 	_check(Loc.move_name("thunderbolt") == "十万伏特" and Loc.card_name("partner") == "伙伴助战" and Loc.card_name("evolve") == "进化", "move / card Chinese names")
 	Loc.set_locale("en")
 	_check(Loc.pokemon_name("squirtle", 3) == "Blastoise" and Loc.pokemon_name("bulbasaur", 9) == "Bulbasaur", "official English names, stage fallback")

@@ -396,7 +396,7 @@ func validate() -> Array[String]:
 		errors.append("starter_families must list at least %d families" % TEAM_SIZE)
 	var starter_seen := {}
 	for fam in starter_families:
-		if not has_family(fam) or stage1_form(fam) != fam:
+		if not has_family(fam) or stage1_form(fam).is_empty():
 			errors.append("starter %s is not a roster stage-1 family" % fam)
 		if starter_seen.has(fam):
 			errors.append("starter %s duplicated" % fam)
@@ -423,7 +423,7 @@ func _validate_pools(errors: Array[String], starter_seen: Dictionary) -> void:
 			errors.append("egg tier %s has weight but no families" % tier)
 		for fam in egg_tier_families(tier):
 			var f: String = str(fam)
-			if not has_family(f) or stage1_form(f) != f:
+			if not has_family(f) or stage1_form(f).is_empty():
 				errors.append("egg tier %s lists unknown family %s" % [tier, f])
 			if starter_seen.has(f):
 				errors.append("egg tier %s lists starter %s" % [tier, f])

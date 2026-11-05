@@ -19,6 +19,7 @@ func _initialize() -> void:
 	var first100: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_100.json"))
 	var config = BattleConfig.load_default()
 	var creatures: Dictionary = config.section("creatures")
+	var idx = ContentIndex.load_default()
 	_check(forms.size() == 151, "151 numbered forms")
 	_check(catalog.forms.filter(func(f): return f.stage == 1).size() == 81, "81 playable families")
 	var sprites := SpriteLibrary.new()
@@ -28,7 +29,7 @@ func _initialize() -> void:
 		var dex: int = int(f.get("dex", 0))
 		var fid: String = str(f.get("id", ""))
 		var family: String = str(f.get("family_id", ""))
-		var stage: int = int(f.get("stage", 0))
+		var stage: int = idx.form_stage(fid)
 		_check(dex >= 1 and dex <= 151 and not seen.has(dex), "unique dex %d" % dex)
 		seen[dex] = true
 		_check(str(f.get("name_en", "")) != "" and str(f.get("name_zh", "")) != "", "names %s" % fid)
@@ -43,7 +44,7 @@ func _initialize() -> void:
 		var stage_info: Dictionary = BattleUnit.stage_entry(creature, stage)
 		_check(not stage_info.is_empty(), "%s stage config" % fid)
 		if stage > 1:
-			_check(str(stage_info.get("sprite_dir", "")) == sprite_dir, "%s stage sprite" % fid)
+			_check(str(stage_info.get("sprite_dir", creature.get("sprite_dir", ""))) == sprite_dir, "%s stage sprite" % fid)
 	var initial_sizes := {}
 	var initial_speeds := {}
 	for family: String in creatures:
@@ -128,8 +129,7 @@ func _initialize() -> void:
 				prev_sig = sig_now
 	else:
 		print("test_roster_100: moves_canon.json 未合并，跳过原作配招检查")
-	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每个形态都进图鉴且阶段 1 形态 id 即进化线 id
-	var idx = ContentIndex.load_default()
+	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每条进化线均有可用的第一阶段
 	_check(idx.validate().is_empty(), "npc stages validate: %s" % [idx.validate()])
 	# v7：图鉴定位按进化线固定（UNITE 五定位），姿态随形态变化
 	_check(idx.form_role("weedle") == "speedster" and idx.form_role("kakuna") == "speedster" and idx.form_role("beedrill") == "speedster", "dex shows the Weedle line role on every stage")
@@ -137,7 +137,7 @@ func _initialize() -> void:
 	_check(idx.forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size() and idx.families.size() == config.data.creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
 	for family: String in creatures:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)
-		_check(idx.stage1_form(family) == family, "%s stage-1 form id equals family id" % family)
+		_check(idx.family_of(idx.stage1_form(family)) == family, "%s opening form belongs to its family" % family)
 	# 通用属性招式不能再是同一组数值和一张贴图的换色版。
 	var signatures := {}
 	for element: String in ["normal", "fire", "water", "grass", "electric", "bug", "poison", "ground", "rock", "psychic", "ghost", "fairy", "fighting"]:

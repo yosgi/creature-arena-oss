@@ -88,6 +88,8 @@ const BOT_SWAP_HP := 0.4
 const BOT_EVOLVE_MIN_HP := 0.3
 const STUCK_SAMPLE_TICKS := 6
 
+const EvolutionFixture := preload("res://tests/evolution_fixture.gd")
+
 var _base: Dictionary = {}
 var _passes: int = 0
 var _failures: Array[String] = []
@@ -97,7 +99,9 @@ var _bot_mem: Dictionary = {}
 
 
 func _initialize() -> void:
-	_base = BattleConfig.load_default().data
+	var config = BattleConfig.load_default()
+	EvolutionFixture.begin_at_form(config, "pikachu", "pikachu")
+	_base = config.data
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--balance-seeds="):
 			var n := int(String(a).trim_prefix("--balance-seeds="))
