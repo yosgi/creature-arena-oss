@@ -170,7 +170,8 @@ static func merge_sources(base: Dictionary, roster: Dictionary, canon: Variant) 
 				if not roster_ids.has(fid) and not override_handcrafted:
 					# 第一批手工配置缺省不被 learnset 覆盖（契约 1.6）；canon_merge.override_handcrafted = true 时也覆盖
 					continue
-				apply_learnset(creatures[fid], (ls as Dictionary)[fam], moves, fid, issues)
+				var stage_offset := 1 if roster.get("evolution_starters", {}).has(fid) else 0
+				apply_learnset(creatures[fid], (ls as Dictionary)[fam], moves, fid, issues, stage_offset)
 		elif ls != null:
 			issues.append("moves_canon.learnsets is not a Dictionary")
 	return issues
@@ -259,7 +260,7 @@ static func normalize_canon_move(id: String, src: Variant, issues: Array[String]
 
 # 阶段 n 的有效配招 = 基础两招经阶段 1..n 的 move_overrides 累积替换；learnset 覆盖指定阶段后，
 # 重写 moves（阶段 1）与每个阶段的 move_overrides（完整映射，含不变的槽位）。招式不存在的阶段条目整条跳过。
-static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary, fid: String, issues: Array[String]) -> void:
+static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary, fid: String, issues: Array[String], stage_offset: int = 0) -> void:
 	if not src is Dictionary:
 		issues.append("learnset %s is not a Dictionary" % fid)
 		return
@@ -284,9 +285,10 @@ static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary
 	for key in src:
 		var stage := _parse_stage_key(String(key))
 		var entry_src: Variant = (src as Dictionary)[key]
-		if stage < 1 or stage > max_stage or not entry_src is Dictionary:
+		if stage < 1 or stage + stage_offset > max_stage or not entry_src is Dictionary:
 			issues.append("learnset %s: bad stage key '%s'" % [fid, String(key)])
 			continue
+		stage += stage_offset
 		var ent: Dictionary = entry_src
 		var e2 := _stage_of(stages, stage)
 		if e2.is_empty() and stage > 1:

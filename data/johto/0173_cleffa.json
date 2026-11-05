@@ -1,0 +1,216 @@
+{
+  "content_version": "2026-11-06-johto-0173",
+  "forms": [
+    {
+      "dex": 173,
+      "id": "cleffa",
+      "name_en": "Cleffa",
+      "name_zh": "皮宝宝",
+      "type": "fairy",
+      "secondary_type": "",
+      "family_id": "clefairy",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/cleffa"
+    }
+  ],
+  "evolution_starters": {
+    "clefairy": {
+      "stage": 1,
+      "form_id": "cleffa",
+      "name_key": "pokemon.clefairy.stage1",
+      "sprite_dir": "res://assets/pokemon/cleffa",
+      "hp_mult": 0.88,
+      "attack_mult": 0.92,
+      "defense_mult": 0.91,
+      "speed_mult": 0.98,
+      "visual_scale": 0.73,
+      "role": "support",
+      "preferred_range": 141,
+      "move_overrides": {}
+    }
+  },
+  "moves": {
+    "johto_cleffa_disarming_voice": {
+      "display_name": "DISARMING VOICE",
+      "type": "fairy",
+      "kind": "projectile",
+      "power": 12,
+      "range": 197,
+      "windup": 0.35,
+      "cooldown": 2.5,
+      "vfx_profile": "disarming_voice",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "disarming-voice",
+        "source_url": "https://pokeapi.co/api/v2/move/disarming-voice/",
+        "game": "cross-version",
+        "name_en": "Disarming Voice",
+        "name_zh": "魅惑之声"
+      },
+      "action_start_interval": 1.97,
+      "projectile_speed": 320
+    },
+    "johto_cleffa_wish": {
+      "display_name": "WISH",
+      "type": "normal",
+      "kind": "heal",
+      "power": 0,
+      "range": 142,
+      "windup": 0.92,
+      "cooldown": 14,
+      "vfx_profile": "johto_cleffa_wish",
+      "sfx": "heal",
+      "canon": {
+        "api_id": "wish",
+        "source_url": "https://pokeapi.co/api/v2/move/wish/",
+        "game": "cross-version",
+        "name_en": "Wish",
+        "name_zh": "祈愿"
+      },
+      "heal_pct": 0.1,
+      "status_target": "ally",
+      "action_start_interval": 1.98
+    },
+    "johto_cleffa_heal_pulse": {
+      "display_name": "HEAL PULSE",
+      "type": "psychic",
+      "kind": "heal",
+      "power": 0,
+      "range": 125,
+      "windup": 0.42,
+      "cooldown": 0,
+      "vfx_profile": "heal_pulse",
+      "sfx": "heal",
+      "canon": {
+        "api_id": "heal-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/heal-pulse/",
+        "game": "cross-version",
+        "name_en": "Heal Pulse",
+        "name_zh": "治愈波动"
+      },
+      "heal_pct": 0.035,
+      "status_target": "ally"
+    }
+  },
+  "loadouts": {
+    "cleffa": {
+      "moves": [
+        "johto_cleffa_disarming_voice",
+        "johto_cleffa_wish"
+      ],
+      "signature": "canon_moonblast",
+      "partner_skill": "johto_cleffa_heal_pulse",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/cleffa/",
+        "methods": {
+          "disarming-voice": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          },
+          "wish": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "heal-pulse": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Moonblast is the inherited family signature and cannot be used by Cleffa. Wish is a single-target heal after a long windup."
+      }
+    }
+  },
+  "partner_profiles": {
+    "johto_cleffa_heal_pulse": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.065
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "partner_guard",
+          "duration": 1.9
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "cleffa": "johto_cleffa_heal_pulse"
+  },
+  "vfx_profiles": {
+    "johto_cleffa_wish": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 26,
+          "shape": "star",
+          "spin": 1.4,
+          "color": "#fbe6ac",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 32,
+          "color": "#fff0bc",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 7,
+          "r1": 37,
+          "w": 3,
+          "color": "#b8f6c2",
+          "life": 0.42
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 26,
+            "shape": "star",
+            "spin": 1.4,
+            "color": "#fbe6ac",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 5,
+            "r": 32,
+            "color": "#fff0bc",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

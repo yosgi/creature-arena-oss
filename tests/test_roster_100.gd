@@ -106,8 +106,10 @@ func _initialize() -> void:
 			var cc: Dictionary = config.creature(family)
 			cu.setup("canon_" + family, "player", 0, family, cc)
 			var prev_sig := ""
-			for stage in range(1, cu.max_evolution_stage + 1):
-				var entry: Dictionary = (learnsets[family] as Dictionary).get(str(stage), {})
+			var original_count: int = forms.filter(func(f): return str(f.family_id) == family).size()
+			var offset: int = idx.form_stage(family) - 1
+			for stage in range(offset + 1, offset + original_count + 1):
+				var entry: Dictionary = (learnsets[family] as Dictionary).get(str(stage - offset), {})
 				if entry.is_empty():
 					continue
 				cu.apply_stage(cc, stage)
@@ -124,7 +126,7 @@ func _initialize() -> void:
 				_check(config.base_move_id(cu.signature_move_id) == want_sig and config.base_move_id(cu.partner_skill_id) == want_partner, "%s stage %d canon signature / partner" % [family, stage])
 				# v7：进化的玩法变化可以来自配招，也可以来自战斗个性（identity_key / 姿态）
 				var sig_now := "%s|%s|%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id, cu.identity_key, cu.stance]
-				if stage > 1:
+				if not prev_sig.is_empty():
 					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout or identity" % [family, stage])
 				prev_sig = sig_now
 	else:

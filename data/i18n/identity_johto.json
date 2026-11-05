@@ -210,7 +210,22 @@
     "identity.pichu.partner": "Helping Hand gives the main battler brief action speed and protection.",
     "identity.pikachu.small_sparks.name": "Small Sparks",
     "move.johto_pichu_fake_out": "Fake Out",
-    "move.johto_pichu_fake_out.desc": "A quick close-range hit. The first hit briefly interrupts the target, with a 7.2s internal cooldown."
+    "move.johto_pichu_fake_out.desc": "A quick close-range hit. The first hit briefly interrupts the target, with a 7.2s internal cooldown.",
+    "move.johto_cleffa_disarming_voice": "Disarming Voice",
+    "move.johto_cleffa_disarming_voice.desc": "Fires a straight sound wave. A hit briefly protects Cleffa if its health is below 45%.",
+    "move.johto_cleffa_wish": "Wish",
+    "move.johto_cleffa_wish.desc": "After a visible windup, heals one nearby ally or Cleffa itself for 10% of max HP.",
+    "move.johto_cleffa_heal_pulse": "Heal Pulse",
+    "move.johto_cleffa_heal_pulse.desc": "Partner. Heals the weakest ally and briefly reduces the damage it takes.",
+    "identity.cleffa.playstyle": "A small healer that supports one nearby ally at a time.",
+    "identity.cleffa.strength": "Wish provides single-target recovery, while voice hits briefly protect a wounded Cleffa.",
+    "identity.cleffa.weakness": "Wish has a long windup and allies can move out of range.",
+    "identity.cleffa.counter": "Interrupt Wish or dodge the straight sound wave.",
+    "identity.cleffa.ai_loop": "Stays near the front line and saves Wish for an injured ally.",
+    "identity.cleffa.moves": "Disarming Voice and Wish.",
+    "identity.cleffa.ultimate": "Banks charge for Moonblast, which unlocks at Clefable.",
+    "identity.cleffa.partner": "Heal Pulse restores the weakest ally and gives brief damage reduction.",
+    "identity.clefairy.little_wish.name": "Little Wish"
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -423,6 +438,21 @@
     "identity.pichu.partner": "帮助短暂加快本席位主战的出手，并提供少量减伤。",
     "identity.pikachu.small_sparks.name": "小小火花",
     "move.johto_pichu_fake_out": "击掌奇袭",
-    "move.johto_pichu_fake_out.desc": "近身快速拍击。首次命中可短暂打断目标，每 7.2 秒最多触发一次。"
+    "move.johto_pichu_fake_out.desc": "近身快速拍击。首次命中可短暂打断目标，每 7.2 秒最多触发一次。",
+    "move.johto_cleffa_disarming_voice": "魅惑之声",
+    "move.johto_cleffa_disarming_voice.desc": "发射直线声波。皮宝宝低于 45% 体力时，命中能给自己短暂减伤。",
+    "move.johto_cleffa_wish": "祈愿",
+    "move.johto_cleffa_wish.desc": "明显蓄力后，为附近一名队友或自己恢复 10% 最大体力。",
+    "move.johto_cleffa_heal_pulse": "治愈波动",
+    "move.johto_cleffa_heal_pulse.desc": "助战。为血量比例最低的队友恢复少量体力，并提供短暂减伤。",
+    "identity.cleffa.playstyle": "小体型治疗者，一次照顾一名附近队友。",
+    "identity.cleffa.strength": "祈愿提供单体回复，皮宝宝残血时命中声波还能短暂自保。",
+    "identity.cleffa.weakness": "祈愿前摇较长，队友走出范围后无法收到治疗。",
+    "identity.cleffa.counter": "打断祈愿，或横移躲开声波。",
+    "identity.cleffa.ai_loop": "靠近前排，把祈愿留给受伤的队友。",
+    "identity.cleffa.moves": "魅惑之声和祈愿。",
+    "identity.cleffa.ultimate": "可积攒绝招值，进化为皮可西后解锁月亮之力。",
+    "identity.cleffa.partner": "治愈波动恢复血量比例最低的队友，并提供短暂减伤。",
+    "identity.clefairy.little_wish.name": "小小心愿"
   }
 }

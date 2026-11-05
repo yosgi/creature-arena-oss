@@ -567,7 +567,7 @@ func _cast_heal(sim, u, move_id: String) -> Array:
 
 
 func _t_clefairy() -> void:
-	var sim = _duel("clefairy", 1, "charmander", 160.0)
+	var sim = _duel("clefairy", 2, "charmander", 160.0)
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "clefairy" and me.role == "supporter" and me.stance == "healer" and me.identity_key == "moon_circle", "clefairy identity fields")
@@ -590,7 +590,7 @@ func _t_clefairy() -> void:
 	_check(_find(tick, "heal", {"unit_id": me.id, "move_id": "identity:clefairy:moon_circle"}).is_empty(), "no healing once pushed out of the circle")
 	_check(not en.has_status("fortify"), "the circle only helps its own team")
 	# 队友低血：治疗 + 护盾
-	var s2 = _duo("clefairy", 1)
+	var s2 = _duo("clefairy", 2)
 	var c = s2.get_active_unit("a1")
 	var mate = s2.get_active_unit("a2")
 	c.position = Vector2(200, 420)
@@ -603,7 +603,7 @@ func _t_clefairy() -> void:
 
 
 func _t_clefable() -> void:
-	var sim = _duo("clefairy", 2)
+	var sim = _duo("clefairy", 3)
 	var me = sim.get_active_unit("a1")
 	var mate = sim.get_active_unit("a2")
 	var foe = sim.get_active_unit("b1")
@@ -621,7 +621,7 @@ func _t_clefable() -> void:
 	_steps(sim, 9.3, evs)
 	_check(_proc(evs, "sanctuary_pulse", me.id).size() >= 1 and _find(evs, "zone_spawned", {"unit_id": me.id, "def_id": "sanctuary", "follow": true}).size() >= 1, "sanctuary pulses with an ally present")
 	# 反制 / 1v1：独自在场时没有圣域
-	var s2 = _duel("clefairy", 2, "charmander", 200.0)
+	var s2 = _duel("clefairy", 3, "charmander", 200.0)
 	var e2: Array = []
 	_steps(s2, 9.5, e2)
 	_check(_proc(e2, "sanctuary_pulse").is_empty(), "no sanctuary when alone")

@@ -4,7 +4,7 @@
   "batch": "b",
   "forms": {
     "clefairy": {
-      "stage": 1,
+      "stage": 2,
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/clefable/",
       "stance": "healer",
@@ -43,7 +43,7 @@
       }
     },
     "clefable": {
-      "stage": 2,
+      "stage": 3,
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/clefable/",
       "stance": "healer",
@@ -80,6 +80,33 @@
         "design": true,
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "cleffa": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "healer",
+      "identity_key": "little_wish",
+      "preferred_range": 141,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.35,
+        "guard_bias": 0.39,
+        "escort_px": 52,
+        "retreat_hp_ratio": 0.4
+      },
+      "moves": [
+        "johto_cleffa_disarming_voice",
+        "johto_cleffa_wish"
+      ],
+      "vfx": "johto_cleffa_wish",
+      "sfx": "identity_clefairy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_cleffa.gd",
         "phone_verified": false
       }
     }
@@ -235,6 +262,34 @@
           "decision": "lunar_ward",
           "vfx": "identity_clefable",
           "sfx": "identity_clefairy"
+        }
+      ]
+    },
+    "little_wish": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "cleffa_courage",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_cleffa_disarming_voice"
+            ],
+            "require": {
+              "self_hp_below": 0.45
+            }
+          },
+          "icd": 7.2,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.5
+            }
+          ],
+          "decision": "cleffa_courage",
+          "vfx": "johto_cleffa_wish",
+          "sfx": ""
         }
       ]
     }

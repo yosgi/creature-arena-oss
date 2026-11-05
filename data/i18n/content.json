@@ -126,8 +126,8 @@
     "pokemon.nidoran-m.stage1": "Nidoran♂",
     "pokemon.nidoran-m.stage2": "Nidorino",
     "pokemon.nidoran-m.stage3": "Nidoking",
-    "pokemon.clefairy.stage1": "Clefairy",
-    "pokemon.clefairy.stage2": "Clefable",
+    "pokemon.clefairy.stage1": "Cleffa",
+    "pokemon.clefairy.stage2": "Clefairy",
     "pokemon.vulpix.stage1": "Vulpix",
     "pokemon.vulpix.stage2": "Ninetales",
     "pokemon.jigglypuff.stage1": "Jigglypuff",
@@ -406,7 +406,8 @@
     "pokemon.zubat.stage3": "Crobat",
     "pokemon.chinchou.stage1": "Chinchou",
     "pokemon.chinchou.stage2": "Lanturn",
-    "pokemon.pikachu.stage3": "Raichu"
+    "pokemon.pikachu.stage3": "Raichu",
+    "pokemon.clefairy.stage3": "Clefable"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -535,8 +536,8 @@
     "pokemon.nidoran-m.stage1": "尼多朗",
     "pokemon.nidoran-m.stage2": "尼多力诺",
     "pokemon.nidoran-m.stage3": "尼多王",
-    "pokemon.clefairy.stage1": "皮皮",
-    "pokemon.clefairy.stage2": "皮可西",
+    "pokemon.clefairy.stage1": "皮宝宝",
+    "pokemon.clefairy.stage2": "皮皮",
     "pokemon.vulpix.stage1": "六尾",
     "pokemon.vulpix.stage2": "九尾",
     "pokemon.jigglypuff.stage1": "胖丁",
@@ -815,6 +816,7 @@
     "pokemon.zubat.stage3": "叉字蝠",
     "pokemon.chinchou.stage1": "灯笼鱼",
     "pokemon.chinchou.stage2": "电灯怪",
-    "pokemon.pikachu.stage3": "雷丘"
+    "pokemon.pikachu.stage3": "雷丘",
+    "pokemon.clefairy.stage3": "皮可西"
   }
 }
