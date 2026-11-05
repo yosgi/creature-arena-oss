@@ -1,0 +1,157 @@
+{
+  "family_id": "spinarak",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "spinarak": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "silk_hunter",
+      "preferred_range": 113,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.57,
+        "kite_bias": 0.25,
+        "retreat_hp_ratio": 0.25,
+        "chase_seconds": 2.05
+      },
+      "vfx": "poison_sting",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_spinarak.gd",
+        "phone_verified": false
+      }
+    },
+    "ariados": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "grappler",
+      "identity_key": "closing_web",
+      "preferred_range": 48,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.7,
+        "kite_bias": 0.13,
+        "retreat_hp_ratio": 0.22,
+        "chase_seconds": 2.7
+      },
+      "vfx": "johto_cross_poison",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_spinarak.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "silk_hunter": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "spinarak_silk_venom",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_spinarak_poison_sting"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "poisoned",
+              "duration": 2.8
+            }
+          ],
+          "decision": "spinarak_silk_venom",
+          "vfx": "poison_sting",
+          "sfx": ""
+        }
+      ]
+    },
+    "closing_web": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "ariados_pin_bind",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ariados_pin_missile"
+            ]
+          },
+          "icd": 3.9,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.15
+            }
+          ],
+          "decision": "ariados_pin_bind",
+          "vfx": "string_shot",
+          "sfx": ""
+        },
+        {
+          "id": "ariados_venom_cross",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ariados_cross_poison"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "poisoned",
+              "duration": 3.0
+            }
+          ],
+          "decision": "ariados_venom_cross",
+          "vfx": "johto_cross_poison",
+          "sfx": ""
+        },
+        {
+          "id": "ariados_infest_slow",
+          "trigger": {
+            "on": "signature_hit",
+            "moves": [
+              "johto_ariados_infestation"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.45
+            }
+          ],
+          "decision": "ariados_infest_slow",
+          "vfx": "johto_infestation",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

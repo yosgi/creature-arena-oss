@@ -1,0 +1,445 @@
+{
+  "content_version": "2026-11-05-johto-0168",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 167,
+      "id": "spinarak",
+      "name_en": "Spinarak",
+      "name_zh": "圆丝蛛",
+      "type": "bug",
+      "secondary_type": "poison",
+      "family_id": "spinarak",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/spinarak"
+    },
+    {
+      "dex": 168,
+      "id": "ariados",
+      "name_en": "Ariados",
+      "name_zh": "阿利多斯",
+      "type": "bug",
+      "secondary_type": "poison",
+      "family_id": "spinarak",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/ariados"
+    }
+  ],
+  "creatures": {
+    "spinarak": {
+      "display_name": "SPINARAK",
+      "type": "bug",
+      "secondary_type": "poison",
+      "max_hp": 190,
+      "attack": 14,
+      "defense": 11,
+      "speed": 68,
+      "radius": 15,
+      "placeholder_color": "97b469",
+      "visual_scale": 0.76,
+      "preferred_range": 113,
+      "moves": [
+        "johto_spinarak_poison_sting",
+        "johto_spinarak_string_shot"
+      ],
+      "sprite_dir": "res://assets/pokemon/spinarak",
+      "signature": "johto_ariados_infestation",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_spinarak_sticky_web",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "spinarak",
+            "name_key": "pokemon.spinarak.stage1",
+            "sprite_dir": "res://assets/pokemon/spinarak",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.76,
+            "role": "melee",
+            "preferred_range": 113,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "ariados",
+            "name_key": "pokemon.spinarak.stage2",
+            "sprite_dir": "res://assets/pokemon/ariados",
+            "hp_mult": 1.29,
+            "attack_mult": 1.24,
+            "defense_mult": 1.17,
+            "speed_mult": 1.09,
+            "visual_scale": 1.05,
+            "role": "melee",
+            "preferred_range": 48,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_spinarak_poison_sting": {
+      "display_name": "POISON STING",
+      "type": "poison",
+      "kind": "projectile",
+      "power": 13,
+      "range": 195,
+      "windup": 0.29,
+      "cooldown": 2.1,
+      "vfx_profile": "poison_sting",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "poison-sting",
+        "source_url": "https://pokeapi.co/api/v2/move/poison-sting/",
+        "game": "cross-version",
+        "name_en": "Poison Sting",
+        "name_zh": "毒针"
+      },
+      "action_start_interval": 1.9,
+      "projectile_speed": 360
+    },
+    "johto_spinarak_string_shot": {
+      "display_name": "STRING SHOT",
+      "type": "bug",
+      "kind": "status",
+      "power": 0,
+      "range": 123,
+      "windup": 0.47,
+      "cooldown": 6.8,
+      "vfx_profile": "string_shot",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "string-shot",
+        "source_url": "https://pokeapi.co/api/v2/move/string-shot/",
+        "game": "cross-version",
+        "name_en": "String Shot",
+        "name_zh": "吐丝"
+      },
+      "status": "slow",
+      "duration": 2.6,
+      "status_target": "enemy",
+      "action_start_interval": 1.9
+    },
+    "johto_ariados_cross_poison": {
+      "display_name": "CROSS POISON",
+      "type": "poison",
+      "kind": "melee",
+      "power": 17,
+      "range": 56,
+      "windup": 0.31,
+      "cooldown": 2.0,
+      "vfx_profile": "johto_cross_poison",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "cross-poison",
+        "source_url": "https://pokeapi.co/api/v2/move/cross-poison/",
+        "game": "cross-version",
+        "name_en": "Cross Poison",
+        "name_zh": "十字毒刃"
+      },
+      "action_start_interval": 1.93
+    },
+    "johto_ariados_pin_missile": {
+      "display_name": "PIN MISSILE",
+      "type": "bug",
+      "kind": "volley",
+      "power": 6,
+      "range": 166,
+      "windup": 0.37,
+      "cooldown": 3.9,
+      "vfx_profile": "pin_missile",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "pin-missile",
+        "source_url": "https://pokeapi.co/api/v2/move/pin-missile/",
+        "game": "cross-version",
+        "name_en": "Pin Missile",
+        "name_zh": "飞弹针"
+      },
+      "action_start_interval": 1.93,
+      "projectile_speed": 345,
+      "count": 3,
+      "spread_deg": 32
+    },
+    "johto_ariados_infestation": {
+      "display_name": "INFESTATION",
+      "type": "bug",
+      "kind": "signature",
+      "power": 26,
+      "range": 0,
+      "windup": 0.95,
+      "cooldown": 0,
+      "vfx_profile": "johto_infestation",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "infestation",
+        "source_url": "https://pokeapi.co/api/v2/move/infestation/",
+        "game": "cross-version",
+        "name_en": "Infestation",
+        "name_zh": "死缠烂打"
+      },
+      "shape": "circle",
+      "radius": 82,
+      "ultimate_target": "self_area",
+      "pulse_fx": "web"
+    },
+    "johto_spinarak_sticky_web": {
+      "display_name": "STICKY WEB",
+      "type": "bug",
+      "kind": "status",
+      "power": 0,
+      "range": 96,
+      "windup": 0.44,
+      "cooldown": 0,
+      "vfx_profile": "string_shot",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "sticky-web",
+        "source_url": "https://pokeapi.co/api/v2/move/sticky-web/",
+        "game": "cross-version",
+        "name_en": "Sticky Web",
+        "name_zh": "黏黏网"
+      },
+      "status": "slow",
+      "duration": 1.4,
+      "status_target": "area_enemy"
+    }
+  },
+  "loadouts": {
+    "spinarak": {
+      "moves": [
+        "johto_spinarak_poison_sting",
+        "johto_spinarak_string_shot"
+      ],
+      "signature": "johto_ariados_infestation",
+      "partner_skill": "johto_spinarak_sticky_web",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/spinarak/",
+        "methods": {
+          "poison-sting": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "string-shot": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "infestation": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 8
+          },
+          "sticky-web": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 47
+          }
+        },
+        "note": "Real-time adaptation: silk slows, poison is a conditional follow-up, and Infestation travels with Ariados."
+      }
+    },
+    "ariados": {
+      "moves": [
+        "johto_ariados_cross_poison",
+        "johto_ariados_pin_missile"
+      ],
+      "signature": "johto_ariados_infestation",
+      "partner_skill": "johto_spinarak_sticky_web",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/ariados/",
+        "methods": {
+          "cross-poison": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 50
+          },
+          "pin-missile": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 35
+          },
+          "infestation": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 8
+          },
+          "sticky-web": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 54
+          }
+        },
+        "note": "Real-time adaptation: silk slows, poison is a conditional follow-up, and Infestation travels with Ariados."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_ariados_infestation": "aura"
+  },
+  "partner_profiles": {
+    "johto_spinarak_sticky_web": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 2.45
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "spinarak": "johto_spinarak_sticky_web",
+    "ariados": "johto_spinarak_sticky_web"
+  },
+  "vfx_profiles": {
+    "johto_cross_poison": {
+      "type": "poison",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 1,
+          "spread": 80,
+          "len": 16,
+          "color": "#c17ee2",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "cross": true,
+          "n": 2,
+          "len": 50,
+          "w": 5,
+          "color": "#efb8ff",
+          "life": 0.29,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "powder",
+          "color": "#9f62b5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 1,
+            "spread": 80,
+            "len": 16,
+            "color": "#c17ee2",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "cross": true,
+            "n": 2,
+            "len": 50,
+            "w": 5,
+            "color": "#efb8ff",
+            "life": 0.29,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_infestation": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 40,
+          "life": 0.68,
+          "color": "#f0dab6",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 82,
+          "life": 0.65,
+          "color": "#f2e2c1",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster_feet",
+          "n": 6,
+          "r": 72,
+          "shape": "star",
+          "spin": 3.0,
+          "color": "#9bb06c",
+          "life": 0.78
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster_feet",
+            "r": 40,
+            "life": 0.68,
+            "color": "#f0dab6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 82,
+            "life": 0.65,
+            "color": "#f2e2c1",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "spinarak"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "spinarak"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

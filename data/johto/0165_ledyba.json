@@ -168,7 +168,7 @@
       },
       "shape": "line",
       "width": 100,
-      "channel_wave": "sound"
+      "pulse_fx": "sound"
     },
     "johto_ledyba_safeguard": {
       "display_name": "SAFEGUARD",

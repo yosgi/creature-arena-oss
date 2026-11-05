@@ -1912,7 +1912,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			var dir := dir_to_display(_vec(d.get("direction", Vector2.UP)))
 			var length: float = float(d.get("length", m.get("range", 200.0)))
 			var width: float = float(d.get("width", 48.0))
-			if str(m.get("channel_wave", "")) == "sound":
+			if str(m.get("pulse_fx", "")) == "sound":
 				_spawn_sound_wave(o, o + dir * length, width, col)
 			else:
 				_pfx.spawn_signature_line(o + Vector2(0, -BODY_HEIGHT * 0.6), dir, length, width, col, frames)
@@ -1943,7 +1943,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var self_at: Vector2 = caster.position if caster != null else focus
 	var feet: Vector2 = line.get("end", focus)
 	var n := _ult_spawn(_ult_recipe(family, str(m.get("type", "normal")), col), feet, self_at, size, 0.62)
-	if not line.is_empty() and str(m.get("channel_wave", "")) != "sound" and not is_low_effects():
+	if not line.is_empty() and str(m.get("pulse_fx", "")) != "sound" and not is_low_effects():
 		n += _ult_beam(line, str(m.get("type", "normal")))
 	_pfx.spawn_hold = 0.0
 	_ground_assets.spawn_hold = 0.0
@@ -2013,7 +2013,9 @@ func _spawn_sound_wave(start: Vector2, end: Vector2, width: float, color: Color)
 # 每段按家族叠 1–2 块缩小的分层素材（orbit 的弹体另由投射物表现），震屏 / 闪白经 _ult_kick 闸门，多段不会连成一片。
 func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var move_id := str(ev.get("move_id", ""))
-	var sound_wave := str(_move(move_id).get("channel_wave", "")) == "sound"
+	var move := _move(move_id)
+	var sound_wave := str(move.get("pulse_fx", "")) == "sound"
+	var web_pulse := str(move.get("pulse_fx", "")) == "web"
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
@@ -2056,7 +2058,11 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			"ring":
 				_fx.spawn_ring(focus, float(ev.get("radius", 70.0)) * 0.7, float(ev.get("radius", 70.0)), col, 7.0, 0.48)
 			"aura":
-				_fx.spawn_prim("spiral", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.55})
+				var radius := float(ev.get("radius", 80.0))
+				if web_pulse:
+					_fx.spawn_prim("lattice", focus, focus, Color("f2e2c1"), {"r": radius, "life": 0.55})
+				else:
+					_fx.spawn_prim("spiral", focus, focus, col, {"r": radius, "life": 0.55})
 			"orbit":
 				_fx.spawn_prim("orbit", focus, focus, col, {"r": 44.0, "n": 4, "life": 0.55})
 			_:
@@ -2071,8 +2077,8 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var held := _ult_hit_stop(hits)
 	_pfx.spawn_hold = held
 	_ground_assets.spawn_hold = held
-	var recipe := _ult_recipe(family, str(_move(move_id).get("type", "normal")), col)
-	if sound_wave:
+	var recipe := _ult_recipe(family, str(move.get("type", "normal")), col)
+	if sound_wave or web_pulse:
 		recipe = [["dust_land", "floor", 0.8, col]]
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var n := _ult_spawn(recipe.slice(0, 2), feet, caster.position if caster != null else feet, size, 0.45)
@@ -2327,7 +2333,7 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		if ["laser", "channel"].has(pattern):
 			var origin := to_display(_vec(effect.get("origin", Vector2.ZERO)))
 			var direction := dir_to_display(_vec(effect.get("direction", Vector2.UP)))
-			var alpha := 0.10 if str(_move(move_id).get("channel_wave", "")) == "sound" else 0.35
+			var alpha := 0.10 if str(_move(move_id).get("pulse_fx", "")) == "sound" else 0.35
 			ci.draw_line(origin, origin + direction * float(effect.get("length", 180.0)), Color(col, alpha * pulse), float(effect.get("width", 48.0)))
 		else:
 			var radius := float(effect.get("radius", 80.0))

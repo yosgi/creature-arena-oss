@@ -400,7 +400,9 @@
     "pokemon.hoothoot.stage1": "Hoothoot",
     "pokemon.hoothoot.stage2": "Noctowl",
     "pokemon.ledyba.stage1": "Ledyba",
-    "pokemon.ledyba.stage2": "Ledian"
+    "pokemon.ledyba.stage2": "Ledian",
+    "pokemon.spinarak.stage1": "Spinarak",
+    "pokemon.spinarak.stage2": "Ariados"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮卡丘",
@@ -803,6 +805,8 @@
     "pokemon.hoothoot.stage1": "咕咕",
     "pokemon.hoothoot.stage2": "猫头夜鹰",
     "pokemon.ledyba.stage1": "芭瓢虫",
-    "pokemon.ledyba.stage2": "安瓢虫"
+    "pokemon.ledyba.stage2": "安瓢虫",
+    "pokemon.spinarak.stage1": "圆丝蛛",
+    "pokemon.spinarak.stage2": "阿利多斯"
   }
 }
