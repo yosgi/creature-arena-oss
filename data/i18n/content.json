@@ -457,7 +457,8 @@
     "pokemon.scizor.stage2": "Scizor",
     "pokemon.scizor.route": "Scyther → Scizor",
     "pokemon.shuckle.stage1": "Shuckle",
-    "pokemon.heracross.stage1": "Heracross"
+    "pokemon.heracross.stage1": "Heracross",
+    "pokemon.sneasel.stage1": "Sneasel"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -917,6 +918,7 @@
     "pokemon.scizor.stage2": "巨钳螳螂",
     "pokemon.scizor.route": "飞天螳螂 → 巨钳螳螂",
     "pokemon.shuckle.stage1": "壶壶",
-    "pokemon.heracross.stage1": "赫拉克罗斯"
+    "pokemon.heracross.stage1": "赫拉克罗斯",
+    "pokemon.sneasel.stage1": "狃拉"
   }
 }

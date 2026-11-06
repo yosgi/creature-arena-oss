@@ -1902,12 +1902,15 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
-		if str(m.get("type", "")) == "flying":
+		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) == "skate":
 			_fx.spawn_ring(at, 12.0, 48.0, col, 4.0, 0.45, 0.55)
 		else:
 			_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
 		# 地震结算本身不伤害：只在起跳处扬一圈尘、轻震一下，三次落地（ultimate_pulse）才是重头
-		var n0 := _ult_spawn([["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]], at, at, 110.0, 0.5)
+		var takeoff := ["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]
+		if str(m.get("pulse_fx", "")) == "skate":
+			takeoff = ["circle_ice", "floor", 0.8, Color.WHITE]
+		var n0 := _ult_spawn([takeoff], at, at, 110.0, 0.5)
 		_ult_kick(0.5, 0.0, ULT_WHITE_FLASH, true)
 		_ult_note("resolve", pattern, family, n0)
 		_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, at + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
@@ -2039,6 +2042,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
+	var skate := pattern == "quake" and str(move.get("pulse_fx", "")) == "skate"
 	var air_hop := pattern == "quake" and str(move.get("type", "")) == "flying"
 	var hits: Array = ev.get("hit_ids", [])
 	var feet := focus
@@ -2068,7 +2072,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
 				_fx.spawn_pillars(focus, col, 0.4)
 			"slam", "quake":
-				if air_hop:
+				if air_hop or skate:
 					_fx.spawn_ring(focus, 24.0, float(ev.get("radius", 100.0)), col, 5.0, 0.55)
 					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
 				else:
@@ -2105,6 +2109,8 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var recipe := _ult_recipe(family, visual_type, col)
 	if sound_wave or web_pulse or air_hop:
 		recipe = [["dust_land", "floor", 0.8, col]]
+	elif skate:
+		recipe = [["shards_ice", "body", 0.78, Color.WHITE], ["circle_ice", "floor", 0.72, Color.WHITE]]
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var n := _ult_spawn(recipe.slice(0, 2), feet, caster.position if caster != null else feet, size, 0.45)
 	_pfx.spawn_hold = 0.0

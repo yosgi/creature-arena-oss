@@ -1,0 +1,92 @@
+{
+  "family_id": "sneasel",
+  "role": "speedster",
+  "batch": "johto",
+  "forms": {
+    "sneasel": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "ice_ambush",
+      "preferred_range": 42,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.68,
+        "kite_bias": 0.13,
+        "flank_bias": 0.81,
+        "strafe_bias": 0.42,
+        "retreat_hp_ratio": 0.27,
+        "commit_seconds": 2.4,
+        "chase_seconds": 3.5
+      },
+      "vfx": "johto_sneasel_shard",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_sneasel.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "ice_ambush": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "sneasel_chill_shard",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sneasel_ice_shard"
+            ]
+          },
+          "icd": 3.65,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.25
+            }
+          ],
+          "decision": "sneasel_chill_shard",
+          "vfx": "johto_sneasel_shard",
+          "sfx": ""
+        },
+        {
+          "id": "sneasel_cut_away",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sneasel_feint_attack"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.7,
+          "effects": [
+            {
+              "do": "blink",
+              "to": "flank",
+              "distance": 45
+            },
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_speed",
+              "duration": 1.05
+            }
+          ],
+          "decision": "sneasel_cut_away",
+          "vfx": "johto_sneasel_sneak",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -140,6 +140,7 @@ static func _channels(effect: Dictionary) -> bool:
 
 static func pulse(sim, caster, e: Dictionary) -> void:
 	var pattern: String = String(e["pattern"])
+	var move: Dictionary = sim.config.move(String(e["move_id"]))
 	var pulse_index: int = int(e["pulse"])
 	e["pulse"] = pulse_index + 1
 	var center: Vector2 = e["center"]
@@ -160,8 +161,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			# 周身四枚能量弹依次直线发射；目标位置只在发射瞬间决定。
 			var target = _nearest(sim, caster)
 			var aim: Vector2 = target.position if target != null else caster.position + caster.facing * 120.0
-			var mv: Dictionary = sim.config.move(String(e["move_id"]))
-			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), mv, 0.0, 0.24, 0.0, String(e.get("cast_id", "")))
+			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), move, 0.0, 0.24, 0.0, String(e.get("cast_id", "")))
 			center = caster.position
 			damage = false
 		"dash", "ricochet":
@@ -179,7 +179,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			radius = 80.0
 		"quake":
 			center = caster.position
-			radius = 100.0
+			radius = clampf(float(move.get("pulse_radius", 100.0)), 32.0, 120.0)
 		"delayed", "orb":
 			radius = 105.0 if pattern == "delayed" else 125.0
 		"aura":
@@ -198,7 +198,12 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			radius = 55.0
 	var hit_ids: Array = []
 	if damage:
-		var signature_hit_on_pulse: bool = base_damage_scale(sim.config.move(String(e["move_id"]))) <= 0.0
+		var signature_hit_on_pulse: bool = base_damage_scale(move) <= 0.0
+		# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
+		var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
+		var scales: Variant = move.get("pulse_damage_scales", [])
+		if pattern == "quake" and scales is Array and pulse_index < scales.size():
+			scale = clampf(float(scales[pulse_index]), 0.0, 1.0)
 		for target in sim.enemy_on_field_units(caster.side):
 			if not target.is_targetable():
 				continue
@@ -211,8 +216,6 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				hit = target.position.distance_to(start + d * projected) <= float(e["width"]) * 0.5 + target.radius
 			if hit:
 				hit_ids.append(target.id)
-				# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
-				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
 				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale, true, String(e.get("cast_id", "")))
 				# 预警本身不结算伤害的大招（地震）：落地脉冲才是“绝招命中”，由这里触发 signature_hit 个性规则；
 				# 预警有基础伤害的大招已在 _resolve_signature 触发过，脉冲不再重复触发。
@@ -220,7 +223,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 					sim.identity.on_signature_hit(sim, caster, target, String(e["move_id"]))
 				if amt > 0 and pattern == "storm":
 					# 风暴可由水、风或冰构成；只有冰属性能够冻结。
-					if pulse_index == 2 and String(sim.config.move(String(e["move_id"])).get("type", "")) == "ice":
+					if pulse_index == 2 and String(move.get("type", "")) == "ice":
 						sim.apply_status(target, "freeze", 0.45, caster.id, String(e["move_id"]))
 					elif pulse_index <= 2:
 						sim.apply_status(target, "slow", 1.2, caster.id, String(e["move_id"]))
