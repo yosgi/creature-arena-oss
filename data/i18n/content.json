@@ -426,7 +426,9 @@
     "pokemon.hoppip.stage1": "Hoppip",
     "pokemon.hoppip.stage2": "Skiploom",
     "pokemon.hoppip.stage3": "Jumpluff",
-    "pokemon.aipom.stage1": "Aipom"
+    "pokemon.aipom.stage1": "Aipom",
+    "pokemon.sunkern.stage1": "Sunkern",
+    "pokemon.sunkern.stage2": "Sunflora"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -855,6 +857,8 @@
     "pokemon.hoppip.stage1": "毽子草",
     "pokemon.hoppip.stage2": "毽子花",
     "pokemon.hoppip.stage3": "毽子棉",
-    "pokemon.aipom.stage1": "长尾怪手"
+    "pokemon.aipom.stage1": "长尾怪手",
+    "pokemon.sunkern.stage1": "向日种子",
+    "pokemon.sunkern.stage2": "向日花怪"
   }
 }

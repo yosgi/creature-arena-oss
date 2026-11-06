@@ -1,0 +1,158 @@
+{
+  "family_id": "sunkern",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "sunkern": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "sun_seed",
+      "preferred_range": 141,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.42,
+        "kite_bias": 0.55,
+        "strafe_bias": 0.47,
+        "retreat_hp_ratio": 0.34
+      },
+      "vfx": "mega_drain",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_sunkern.gd",
+        "phone_verified": false
+      }
+    },
+    "sunflora": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "artillery",
+      "identity_key": "sun_anchor",
+      "preferred_range": 175,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.42,
+        "kite_bias": 0.4,
+        "strafe_bias": 0.19,
+        "retreat_hp_ratio": 0.28
+      },
+      "vfx": "energy_ball",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_sunkern.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "sun_seed": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "sunkern_absorb_sap",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sunkern_absorb"
+            ]
+          },
+          "icd": 4.55,
+          "effects": [
+            {
+              "do": "heal",
+              "pct": 0.045
+            }
+          ],
+          "decision": "sunkern_absorb_sap",
+          "vfx": "mega_drain",
+          "sfx": ""
+        },
+        {
+          "id": "sunkern_growth_ready",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_sunkern_growth"
+            ]
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_sunkern_absorb"
+              ],
+              "reduce": 0.72
+            }
+          ],
+          "decision": "sunkern_growth_ready",
+          "vfx": "sunny_day",
+          "sfx": ""
+        }
+      ]
+    },
+    "sun_anchor": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "sunflora_hold_ground",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_sunflora_ingrain"
+            ]
+          },
+          "icd": 9.1,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "sunflower_roots",
+              "duration": 2.25,
+              "immobile": true
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 2.1
+            }
+          ],
+          "decision": "sunflora_hold_ground",
+          "vfx": "johto_sunflora_roots",
+          "sfx": ""
+        },
+        {
+          "id": "sunflora_ripe_seed",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_sunflora_energy_ball"
+            ],
+            "require": {
+              "stance_temp": "sunflower_roots"
+            }
+          },
+          "icd": 4.7,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.25
+            }
+          ],
+          "decision": "sunflora_ripe_seed",
+          "vfx": "energy_ball",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

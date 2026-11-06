@@ -1,0 +1,453 @@
+{
+  "content_version": "2026-11-06-johto-0192",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 191,
+      "id": "sunkern",
+      "name_en": "Sunkern",
+      "name_zh": "向日种子",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "sunkern",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/sunkern"
+    },
+    {
+      "dex": 192,
+      "id": "sunflora",
+      "name_en": "Sunflora",
+      "name_zh": "向日花怪",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "sunkern",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/sunflora"
+    }
+  ],
+  "creatures": {
+    "sunkern": {
+      "display_name": "SUNKERN",
+      "type": "grass",
+      "secondary_type": "",
+      "max_hp": 179,
+      "attack": 13,
+      "defense": 9,
+      "speed": 59,
+      "radius": 14,
+      "placeholder_color": "dec574",
+      "visual_scale": 0.7,
+      "preferred_range": 141,
+      "moves": [
+        "johto_sunkern_absorb",
+        "johto_sunkern_growth"
+      ],
+      "sprite_dir": "res://assets/pokemon/sunkern",
+      "signature": "johto_sunflora_solar_beam",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "johto_sunkern_grassy_terrain",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "sunkern",
+            "name_key": "pokemon.sunkern.stage1",
+            "sprite_dir": "res://assets/pokemon/sunkern",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.7,
+            "role": "ranged",
+            "preferred_range": 141,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "sunflora",
+            "name_key": "pokemon.sunkern.stage2",
+            "sprite_dir": "res://assets/pokemon/sunflora",
+            "hp_mult": 1.26,
+            "attack_mult": 1.35,
+            "defense_mult": 1.17,
+            "speed_mult": 0.94,
+            "visual_scale": 1.06,
+            "role": "ranged",
+            "preferred_range": 175,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_sunkern_absorb": {
+      "display_name": "ABSORB",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 14,
+      "range": 183,
+      "windup": 0.42,
+      "cooldown": 2.78,
+      "vfx_profile": "mega_drain",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "absorb",
+        "source_url": "https://pokeapi.co/api/v2/move/absorb/",
+        "game": "cross-version",
+        "name_en": "Absorb",
+        "name_zh": "吸取"
+      },
+      "projectile_speed": 310,
+      "action_start_interval": 2.08
+    },
+    "johto_sunkern_growth": {
+      "display_name": "GROWTH",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.36,
+      "cooldown": 8.2,
+      "vfx_profile": "sunny_day",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "growth",
+        "source_url": "https://pokeapi.co/api/v2/move/growth/",
+        "game": "cross-version",
+        "name_en": "Growth",
+        "name_zh": "生长"
+      },
+      "status_target": "self",
+      "status": "partner_attack",
+      "duration": 3.9
+    },
+    "johto_sunflora_energy_ball": {
+      "display_name": "ENERGY BALL",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 24,
+      "range": 232,
+      "windup": 0.56,
+      "cooldown": 3.38,
+      "vfx_profile": "energy_ball",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "energy-ball",
+        "source_url": "https://pokeapi.co/api/v2/move/energy-ball/",
+        "game": "cross-version",
+        "name_en": "Energy Ball",
+        "name_zh": "能量球"
+      },
+      "projectile_speed": 303,
+      "action_start_interval": 2.16
+    },
+    "johto_sunflora_ingrain": {
+      "display_name": "INGRAIN",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.36,
+      "cooldown": 9.3,
+      "vfx_profile": "johto_sunflora_roots",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "ingrain",
+        "source_url": "https://pokeapi.co/api/v2/move/ingrain/",
+        "game": "cross-version",
+        "name_en": "Ingrain",
+        "name_zh": "扎根"
+      },
+      "status_target": "self",
+      "status": "regen",
+      "duration": 2.8,
+      "action_start_interval": 0.92
+    },
+    "johto_sunflora_solar_beam": {
+      "display_name": "SOLAR BEAM",
+      "type": "grass",
+      "kind": "signature",
+      "power": 46,
+      "range": 281,
+      "windup": 1.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_sunflora_sunlight",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "solar-beam",
+        "source_url": "https://pokeapi.co/api/v2/move/solar-beam/",
+        "game": "cross-version",
+        "name_en": "Solar Beam",
+        "name_zh": "日光束"
+      },
+      "shape": "line",
+      "width": 76
+    },
+    "johto_sunkern_grassy_terrain": {
+      "display_name": "GRASSY TERRAIN",
+      "type": "grass",
+      "kind": "field",
+      "power": 0,
+      "range": 0,
+      "windup": 0.48,
+      "cooldown": 0,
+      "vfx_profile": "johto_sunflora_roots",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "grassy-terrain",
+        "source_url": "https://pokeapi.co/api/v2/move/grassy-terrain/",
+        "game": "cross-version",
+        "name_en": "Grassy Terrain",
+        "name_zh": "青草场地"
+      },
+      "terrain": "grass"
+    }
+  },
+  "loadouts": {
+    "sunkern": {
+      "moves": [
+        "johto_sunkern_absorb",
+        "johto_sunkern_growth"
+      ],
+      "signature": "johto_sunflora_solar_beam",
+      "partner_skill": "johto_sunkern_grassy_terrain",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/sunkern/",
+        "methods": {
+          "absorb": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 7
+          },
+          "growth": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "solar-beam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 31
+          },
+          "grassy-terrain": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Solar Beam is a single line strike, not a channel. Ingrain prevents movement briefly without disabling ordinary attacks."
+      }
+    },
+    "sunflora": {
+      "moves": [
+        "johto_sunflora_energy_ball",
+        "johto_sunflora_ingrain"
+      ],
+      "signature": "johto_sunflora_solar_beam",
+      "partner_skill": "johto_sunkern_grassy_terrain",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/sunflora/",
+        "methods": {
+          "energy-ball": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "ingrain": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 4
+          },
+          "solar-beam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 31
+          },
+          "grassy-terrain": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Solar Beam is a single line strike, not a channel. Ingrain prevents movement briefly without disabling ordinary attacks."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_sunflora_solar_beam": "status"
+  },
+  "partner_profiles": {
+    "johto_sunkern_grassy_terrain": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "grass",
+          "duration": 3.2
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "sunkern": "johto_sunkern_grassy_terrain",
+    "sunflora": "johto_sunkern_grassy_terrain"
+  },
+  "vfx_profiles": {
+    "johto_sunflora_roots": {
+      "type": "grass",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster_feet",
+          "n": 8,
+          "r0": 30,
+          "life": 0.52,
+          "color": "#c1e590",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 9,
+          "r1": 43,
+          "w": 4,
+          "squash": 0.52,
+          "color": "#a5d989",
+          "life": 0.54,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster_feet",
+          "n": 6,
+          "r": 33,
+          "shape": "leaf",
+          "spin": 1.3,
+          "life": 0.68,
+          "color": "#b3dc83"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster_feet",
+            "n": 8,
+            "r0": 30,
+            "life": 0.52,
+            "color": "#c1e590",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 9,
+            "r1": 43,
+            "w": 4,
+            "squash": 0.52,
+            "color": "#a5d989",
+            "life": 0.54,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_sunflora_sunlight": {
+      "type": "grass",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 12,
+          "r0": 58,
+          "life": 0.81,
+          "color": "#ffeb91",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 16,
+          "r1": 47,
+          "w": 4,
+          "life": 0.63,
+          "color": "#d9f3a2"
+        }
+      ],
+      "impact": [
+        {
+          "p": "flash",
+          "at": "point",
+          "r": 36,
+          "life": 0.46,
+          "color": "#fff8c9",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 19,
+          "r1": 54,
+          "w": 5,
+          "life": 0.46,
+          "color": "#e0ee83"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 12,
+            "r0": 58,
+            "life": 0.81,
+            "color": "#ffeb91",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "flash",
+            "at": "point",
+            "r": 36,
+            "life": 0.46,
+            "color": "#fff8c9",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "sunkern"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "sunkern"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}
