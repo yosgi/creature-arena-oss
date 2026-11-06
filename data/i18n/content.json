@@ -444,7 +444,8 @@
     "pokemon.slowking.route": "Slowking Route",
     "pokemon.misdreavus.stage1": "Misdreavus",
     "pokemon.unown.stage1": "Unown",
-    "pokemon.wobbuffet.stage1": "Wobbuffet"
+    "pokemon.wobbuffet.stage1": "Wobbuffet",
+    "pokemon.girafarig.stage1": "Girafarig"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -891,6 +892,7 @@
     "pokemon.slowking.route": "呆呆王路线",
     "pokemon.misdreavus.stage1": "梦妖",
     "pokemon.unown.stage1": "未知图腾",
-    "pokemon.wobbuffet.stage1": "果然翁"
+    "pokemon.wobbuffet.stage1": "果然翁",
+    "pokemon.girafarig.stage1": "麒麟奇"
   }
 }

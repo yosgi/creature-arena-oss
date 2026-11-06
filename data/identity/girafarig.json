@@ -1,0 +1,91 @@
+{
+  "family_id": "girafarig",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "girafarig": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "two_heads",
+      "preferred_range": 99,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.58,
+        "kite_bias": 0.31,
+        "strafe_bias": 0.42,
+        "retreat_hp_ratio": 0.27,
+        "chase_seconds": 2.4
+      },
+      "vfx": "psybeam",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_girafarig.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "two_heads": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "girafarig_rear_step",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_girafarig_psybeam"
+            ],
+            "require": {
+              "distance_min": 94
+            }
+          },
+          "icd": 4.15,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.5
+            }
+          ],
+          "decision": "girafarig_rear_step",
+          "vfx": "psybeam",
+          "sfx": ""
+        },
+        {
+          "id": "girafarig_hoof_follow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_girafarig_stomp"
+            ]
+          },
+          "icd": 4.1,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.2
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_girafarig_psybeam"
+              ],
+              "reduce": 0.8
+            }
+          ],
+          "decision": "girafarig_hoof_follow",
+          "vfx": "johto_girafarig_hoof",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -48,8 +48,10 @@ static func apply(sim, partner) -> bool:
 				if target != null and _clear_positive_stages(sim, target):
 					applied += 1
 					target_id = target.id
-			"extend_cooldown":
-				if target != null and _extend_cooldown(target, float(effect.get("seconds", 0.0))):
+			"extend_cooldown", "advance_cooldown":
+				var seconds := clampf(float(effect.get("seconds", 0.0)), 0.0, 1.2)
+				var delta := seconds if kind == "extend_cooldown" else -seconds
+				if target != null and _shift_cooldown(target, delta):
 					applied += 1
 					target_id = target.id
 			"clear_control":
@@ -83,7 +85,7 @@ static func _clear_positive_stages(sim, target) -> bool:
 	return cleared
 
 
-static func _extend_cooldown(target, seconds: float) -> bool:
+static func _shift_cooldown(target, delta: float) -> bool:
 	var chosen := ""
 	var remaining := 0.0
 	for move_id in target.move_ids:
@@ -91,10 +93,9 @@ static func _extend_cooldown(target, seconds: float) -> bool:
 		if cooldown > remaining:
 			chosen = move_id
 			remaining = cooldown
-	var delay := clampf(seconds, 0.0, 1.2)
-	if chosen.is_empty() or delay <= 0.0:
+	if chosen.is_empty() or is_zero_approx(delta):
 		return false
-	target.move_cooldowns[chosen] = remaining + delay
+	target.move_cooldowns[chosen] = maxf(0.0, remaining + delta)
 	return true
 
 

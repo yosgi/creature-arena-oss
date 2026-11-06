@@ -48,8 +48,9 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			effect["duration"] = 2.5
 			effect["interval"] = 2.5
 		"channel", "laser":
-			effect["duration"] = 2.4
-			effect["interval"] = 0.6
+			var interval := clampf(float(mv.get("pulse_interval", 0.6)), 0.35, 0.95)
+			effect["duration"] = interval * clampi(int(mv.get("pulse_count", 4)), 1, 5)
+			effect["interval"] = interval
 		"orbit":
 			effect["duration"] = 1.8
 			effect["interval"] = 0.45

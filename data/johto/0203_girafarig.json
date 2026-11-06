@@ -1,0 +1,353 @@
+{
+  "content_version": "2026-11-06-johto-0203",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 203,
+      "id": "girafarig",
+      "name_en": "Girafarig",
+      "name_zh": "麒麟奇",
+      "type": "normal",
+      "secondary_type": "psychic",
+      "family_id": "girafarig",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/girafarig"
+    }
+  ],
+  "creatures": {
+    "girafarig": {
+      "display_name": "GIRAFARIG",
+      "type": "normal",
+      "secondary_type": "psychic",
+      "max_hp": 201,
+      "attack": 14,
+      "defense": 10,
+      "speed": 77,
+      "radius": 15,
+      "placeholder_color": "dec184",
+      "visual_scale": 1.07,
+      "preferred_range": 99,
+      "moves": [
+        "johto_girafarig_psybeam",
+        "johto_girafarig_stomp"
+      ],
+      "sprite_dir": "res://assets/pokemon/girafarig",
+      "signature": "johto_girafarig_twin_beam",
+      "role": "ranged",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_girafarig_baton_pass",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "girafarig",
+            "name_key": "pokemon.girafarig.stage1",
+            "sprite_dir": "res://assets/pokemon/girafarig",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.07,
+            "role": "ranged",
+            "preferred_range": 99,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_girafarig_psybeam": {
+      "display_name": "PSYBEAM",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 17,
+      "range": 199,
+      "windup": 0.37,
+      "cooldown": 2.82,
+      "vfx_profile": "psybeam",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "psybeam",
+        "source_url": "https://pokeapi.co/api/v2/move/psybeam/",
+        "game": "cross-version",
+        "name_en": "Psybeam",
+        "name_zh": "幻象光线"
+      },
+      "projectile_speed": 333,
+      "action_start_interval": 2.09
+    },
+    "johto_girafarig_stomp": {
+      "display_name": "STOMP",
+      "type": "normal",
+      "kind": "melee",
+      "power": 17,
+      "range": 52,
+      "windup": 0.29,
+      "cooldown": 2.74,
+      "vfx_profile": "johto_girafarig_hoof",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "stomp",
+        "source_url": "https://pokeapi.co/api/v2/move/stomp/",
+        "game": "cross-version",
+        "name_en": "Stomp",
+        "name_zh": "踩踏"
+      },
+      "action_start_interval": 2.06
+    },
+    "johto_girafarig_twin_beam": {
+      "display_name": "TWIN BEAM",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 53,
+      "range": 256,
+      "windup": 1.12,
+      "cooldown": 0,
+      "vfx_profile": "johto_girafarig_dual_beam",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "twin-beam",
+        "source_url": "https://pokeapi.co/api/v2/move/twin-beam/",
+        "game": "cross-version",
+        "name_en": "Twin Beam",
+        "name_zh": "双光束"
+      },
+      "shape": "line",
+      "width": 76,
+      "pulse_interval": 0.72,
+      "pulse_count": 1
+    },
+    "johto_girafarig_baton_pass": {
+      "display_name": "BATON PASS",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "helping_hand",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "baton-pass",
+        "source_url": "https://pokeapi.co/api/v2/move/baton-pass/",
+        "game": "cross-version",
+        "name_en": "Baton Pass",
+        "name_zh": "接棒"
+      },
+      "status_target": "active_ally",
+      "status": "partner_haste",
+      "duration": 1.5
+    }
+  },
+  "loadouts": {
+    "girafarig": {
+      "moves": [
+        "johto_girafarig_psybeam",
+        "johto_girafarig_stomp"
+      ],
+      "signature": "johto_girafarig_twin_beam",
+      "partner_skill": "johto_girafarig_baton_pass",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/girafarig/",
+        "methods": {
+          "psybeam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 19
+          },
+          "stomp": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 14
+          },
+          "twin-beam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 32
+          },
+          "baton-pass": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 41
+          }
+        },
+        "note": "The Johto roster includes Girafarig without its later evolution. Twin Beam is two directional beam impacts."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_girafarig_twin_beam": "laser"
+  },
+  "partner_profiles": {
+    "johto_girafarig_baton_pass": {
+      "effects": [
+        {
+          "kind": "advance_cooldown",
+          "target": "ally",
+          "seconds": 1.1
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "girafarig": "johto_girafarig_baton_pass"
+  },
+  "vfx_profiles": {
+    "johto_girafarig_hoof": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 3,
+          "len": 30,
+          "life": 0.38,
+          "color": "#f4cf95",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 11,
+          "r1": 38,
+          "w": 5,
+          "squash": 0.45,
+          "color": "#f5d5a8",
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "dust",
+          "life": 0.38,
+          "color": "#dec6a0"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 3,
+            "len": 30,
+            "life": 0.38,
+            "color": "#f4cf95",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 11,
+            "r1": 38,
+            "w": 5,
+            "squash": 0.45,
+            "color": "#f5d5a8",
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_girafarig_dual_beam": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 2,
+          "r": 39,
+          "shape": "orb",
+          "spin": 3.5,
+          "life": 0.73,
+          "color": "#f1bbff",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 47,
+          "life": 0.63,
+          "color": "#c3a6f0"
+        }
+      ],
+      "impact": [
+        {
+          "p": "flash",
+          "at": "point",
+          "r": 34,
+          "life": 0.42,
+          "color": "#ffe1fc",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 15,
+          "r1": 52,
+          "w": 4,
+          "life": 0.46,
+          "color": "#cc9be8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 2,
+            "r": 39,
+            "shape": "orb",
+            "spin": 3.5,
+            "life": 0.73,
+            "color": "#f1bbff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "flash",
+            "at": "point",
+            "r": 34,
+            "life": 0.42,
+            "color": "#ffe1fc",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "girafarig"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "girafarig"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}
