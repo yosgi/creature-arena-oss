@@ -1,0 +1,601 @@
+{
+  "content_version": "2026-11-05-johto-0210",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 209,
+      "id": "snubbull",
+      "name_en": "Snubbull",
+      "name_zh": "布鲁",
+      "type": "fairy",
+      "secondary_type": "",
+      "family_id": "snubbull",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/snubbull"
+    },
+    {
+      "dex": 210,
+      "id": "granbull",
+      "name_en": "Granbull",
+      "name_zh": "布鲁皇",
+      "type": "fairy",
+      "secondary_type": "",
+      "family_id": "snubbull",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/granbull"
+    }
+  ],
+  "creatures": {
+    "snubbull": {
+      "display_name": "SNUBBULL",
+      "type": "fairy",
+      "secondary_type": "",
+      "max_hp": 133,
+      "attack": 12,
+      "defense": 12,
+      "speed": 113,
+      "radius": 18,
+      "placeholder_color": "c287ab",
+      "visual_scale": 0.81,
+      "preferred_range": 36,
+      "moves": [
+        "johto_snubbull_headbutt",
+        "johto_snubbull_lick"
+      ],
+      "sprite_dir": "res://assets/pokemon/snubbull",
+      "signature": "johto_granbull_play_rough",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_snubbull_scary_face",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "snubbull",
+            "name_key": "pokemon.snubbull.stage1",
+            "sprite_dir": "res://assets/pokemon/snubbull",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.81,
+            "role": "melee",
+            "preferred_range": 36,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "granbull",
+            "name_key": "pokemon.snubbull.stage2",
+            "sprite_dir": "res://assets/pokemon/granbull",
+            "hp_mult": 1.23,
+            "attack_mult": 1.24,
+            "defense_mult": 1.11,
+            "speed_mult": 0.92,
+            "visual_scale": 1.14,
+            "role": "melee",
+            "preferred_range": 42,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_snubbull_headbutt": {
+      "display_name": "HEADBUTT",
+      "type": "normal",
+      "kind": "melee",
+      "power": 19,
+      "range": 49,
+      "windup": 0.27,
+      "cooldown": 2.75,
+      "vfx_profile": "headbutt",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "headbutt",
+        "source_url": "https://pokeapi.co/api/v2/move/headbutt/",
+        "game": "cross-version",
+        "name_en": "Headbutt",
+        "name_zh": "头锤"
+      },
+      "action_start_interval": 1.94
+    },
+    "johto_snubbull_lick": {
+      "display_name": "LICK",
+      "type": "ghost",
+      "kind": "melee",
+      "power": 13,
+      "range": 54,
+      "windup": 0.26,
+      "cooldown": 3.3,
+      "vfx_profile": "johto_snubbull_tongue",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "lick",
+        "source_url": "https://pokeapi.co/api/v2/move/lick/",
+        "game": "cross-version",
+        "name_en": "Lick",
+        "name_zh": "舌舔"
+      },
+      "action_start_interval": 1.92
+    },
+    "johto_granbull_crunch": {
+      "display_name": "CRUNCH",
+      "type": "dark",
+      "kind": "melee",
+      "power": 23,
+      "range": 57,
+      "windup": 0.31,
+      "cooldown": 3.0,
+      "vfx_profile": "crunch",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "crunch",
+        "source_url": "https://pokeapi.co/api/v2/move/crunch/",
+        "game": "cross-version",
+        "name_en": "Crunch",
+        "name_zh": "咬碎"
+      },
+      "action_start_interval": 2.1
+    },
+    "johto_granbull_stomping_tantrum": {
+      "display_name": "STOMPING TANTRUM",
+      "type": "ground",
+      "kind": "dash",
+      "power": 18,
+      "range": 116,
+      "windup": 0.38,
+      "cooldown": 4.7,
+      "vfx_profile": "johto_granbull_stomp",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "stomping-tantrum",
+        "source_url": "https://pokeapi.co/api/v2/move/stomping-tantrum/",
+        "game": "cross-version",
+        "name_en": "Stomping Tantrum",
+        "name_zh": "跺脚"
+      },
+      "dash_distance": 101,
+      "dash_speed": 365,
+      "dash_contact_only": true,
+      "dash_min_edge": 17,
+      "action_start_interval": 2.04
+    },
+    "johto_granbull_play_rough": {
+      "display_name": "PLAY ROUGH",
+      "type": "fairy",
+      "kind": "signature",
+      "power": 48,
+      "range": 90,
+      "windup": 1.07,
+      "cooldown": 0,
+      "vfx_profile": "johto_granbull_rough",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "play-rough",
+        "source_url": "https://pokeapi.co/api/v2/move/play-rough/",
+        "game": "cross-version",
+        "name_en": "Play Rough",
+        "name_zh": "嬉闹"
+      },
+      "shape": "circle",
+      "radius": 78
+    },
+    "johto_snubbull_scary_face": {
+      "display_name": "SCARY FACE",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 139,
+      "windup": 0.42,
+      "cooldown": 0,
+      "vfx_profile": "johto_snubbull_glare",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "scary-face",
+        "source_url": "https://pokeapi.co/api/v2/move/scary-face/",
+        "game": "cross-version",
+        "name_en": "Scary Face",
+        "name_zh": "鬼面"
+      },
+      "status": "slow",
+      "duration": 1.55,
+      "status_target": "enemy"
+    }
+  },
+  "loadouts": {
+    "snubbull": {
+      "moves": [
+        "johto_snubbull_headbutt",
+        "johto_snubbull_lick"
+      ],
+      "signature": "johto_granbull_play_rough",
+      "partner_skill": "johto_snubbull_scary_face",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/snubbull/",
+        "methods": {
+          "headbutt": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 19
+          },
+          "lick": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 13
+          },
+          "play-rough": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 37
+          },
+          "scary-face": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Modern Fairy typing. Ordinary moves, the signature and the partner move are verified independently per form."
+      }
+    },
+    "granbull": {
+      "moves": [
+        "johto_granbull_crunch",
+        "johto_granbull_stomping_tantrum"
+      ],
+      "signature": "johto_granbull_play_rough",
+      "partner_skill": "johto_snubbull_scary_face",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/granbull/",
+        "methods": {
+          "crunch": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 59
+          },
+          "stomping-tantrum": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "play-rough": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 43
+          },
+          "scary-face": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Modern Fairy typing. Ordinary moves, the signature and the partner move are verified independently per form."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_granbull_play_rough": "rage"
+  },
+  "partner_profiles": {
+    "johto_snubbull_scary_face": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.55
+        },
+        {
+          "kind": "extend_cooldown",
+          "target": "enemy",
+          "seconds": 0.6
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "snubbull": "johto_snubbull_scary_face",
+    "granbull": "johto_snubbull_scary_face"
+  },
+  "vfx_profiles": {
+    "johto_snubbull_tongue": {
+      "type": "ghost",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 12,
+          "life": 0.32,
+          "color": "#c6a1fc",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 2,
+          "r": 21,
+          "w": 5,
+          "life": 0.31,
+          "color": "#b47bf5",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 5,
+          "life": 0.24,
+          "color": "#eed7ff"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "eye",
+            "size": 12,
+            "life": 0.32,
+            "color": "#c6a1fc",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 2,
+            "r": 21,
+            "w": 5,
+            "life": 0.31,
+            "color": "#b47bf5",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_granbull_stomp": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 44,
+          "life": 0.38,
+          "color": "#b69368",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 7,
+          "life": 0.41,
+          "color": "#c6a17b",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 4,
+          "len": 34,
+          "life": 0.45,
+          "color": "#ab765c"
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 9,
+          "r1": 39,
+          "w": 4,
+          "life": 0.39,
+          "color": "#ddbc92"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 44,
+            "life": 0.38,
+            "color": "#b69368",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "n": 7,
+            "life": 0.41,
+            "color": "#c6a17b",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_granbull_rough": {
+      "type": "fairy",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 54,
+          "life": 0.72,
+          "color": "#f99ccf",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 5,
+          "r": 33,
+          "life": 0.62,
+          "color": "#f8d2e5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 5,
+          "len": 43,
+          "life": 0.52,
+          "color": "#ffa5d0",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "crit",
+          "size": 20,
+          "life": 0.62,
+          "color": "#fff0bd"
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 13,
+          "r1": 72,
+          "w": 6,
+          "life": 0.54,
+          "color": "#e282b0"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 8,
+            "r0": 54,
+            "life": 0.72,
+            "color": "#f99ccf",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 5,
+            "len": 43,
+            "life": 0.52,
+            "color": "#ffa5d0",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_snubbull_glare": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 19,
+          "life": 0.47,
+          "color": "#edd5b9",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 19,
+          "life": 0.3,
+          "color": "#c99994"
+        }
+      ],
+      "impact": [
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 25,
+          "life": 0.3,
+          "color": "#e6b7aa",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 29,
+          "r1": 13,
+          "w": 4,
+          "life": 0.42,
+          "color": "#e3c5ba",
+          "squash": 0.54
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "eye",
+            "size": 19,
+            "life": 0.47,
+            "color": "#edd5b9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "flash",
+            "at": "target",
+            "r": 25,
+            "life": 0.3,
+            "color": "#e6b7aa",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "snubbull"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "snubbull"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

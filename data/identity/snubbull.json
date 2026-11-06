@@ -1,0 +1,187 @@
+{
+  "family_id": "snubbull",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "snubbull": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "steady_charge",
+      "preferred_range": 36,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.56,
+        "kite_bias": 0.05,
+        "strafe_bias": 0.36,
+        "retreat_hp_ratio": 0.19,
+        "guard_bias": 0.47,
+        "chase_seconds": 3.8
+      },
+      "vfx": "headbutt",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_snubbull.gd",
+        "phone_verified": false
+      }
+    },
+    "granbull": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "intimidating_jaw",
+      "preferred_range": 42,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.68,
+        "kite_bias": 0.04,
+        "strafe_bias": 0.24,
+        "retreat_hp_ratio": 0.13,
+        "guard_bias": 0.58,
+        "chase_seconds": 3.8
+      },
+      "vfx": "crunch",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_snubbull.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "steady_charge": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "snubbull_linger",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_snubbull_lick"
+            ]
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.45
+            }
+          ],
+          "decision": "snubbull_linger",
+          "vfx": "johto_snubbull_tongue",
+          "sfx": ""
+        },
+        {
+          "id": "snubbull_steady",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_snubbull_headbutt"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.45
+            }
+          ],
+          "decision": "snubbull_steady",
+          "vfx": "headbutt",
+          "sfx": ""
+        }
+      ]
+    },
+    "intimidating_jaw": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "granbull_intimidate",
+          "trigger": {
+            "on": "enemy_windup",
+            "moves": [
+              "any"
+            ],
+            "radius": 82,
+            "min_power": 17,
+            "require": {
+              "target_status_not": "attack_down_1"
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 1.9
+            }
+          ],
+          "decision": "granbull_intimidate",
+          "vfx": "johto_snubbull_glare",
+          "sfx": ""
+        },
+        {
+          "id": "granbull_ground_shock",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_granbull_stomping_tantrum"
+            ]
+          },
+          "icd": 4.7,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.55
+            }
+          ],
+          "decision": "granbull_ground_shock",
+          "vfx": "johto_granbull_stomp",
+          "sfx": ""
+        },
+        {
+          "id": "granbull_lockjaw",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_granbull_crunch"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 5.2,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "defense_down_1",
+              "duration": 2.0
+            }
+          ],
+          "decision": "granbull_lockjaw",
+          "vfx": "crunch",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
