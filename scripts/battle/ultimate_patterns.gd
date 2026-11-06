@@ -54,8 +54,14 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"orbit":
 			effect["duration"] = 1.8
 			effect["interval"] = 0.45
-		"dash", "ricochet", "slam":
-			effect["duration"] = 1.8 if pattern == "dash" else 2.4
+		"dash":
+			var interval := clampf(float(mv.get("pulse_interval", 0.6)), 0.35, 0.95)
+			effect["duration"] = interval * clampi(int(mv.get("pulse_count", 3)), 1, 5)
+			effect["interval"] = interval
+			if bool(mv.get("dash_to_line_end", false)) and String(tele["shape"]) == "line":
+				effect["dash_destination"] = Vector2(tele["origin"]) + direction * float(tele["length"])
+		"ricochet", "slam":
+			effect["duration"] = 2.4
 			effect["interval"] = 0.36 if pattern == "ricochet" else 0.6
 		"quake":
 			# Three deliberate landings travel toward the chosen point. Each landing
@@ -73,7 +79,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 	if float(effect["duration"]) > 0.0:
 		effect["next_pulse"] = float(effect["interval"])
 		sim.ultimate_effects.append(effect)
-		if ["channel", "laser", "quake"].has(pattern):
+		if _channels(effect):
 			sim.set_unit_state(caster, "channeling", "")
 	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
 	if field != "":
@@ -106,7 +112,7 @@ static func tick(sim) -> void:
 		if caster == null or not caster.is_on_field() or not caster.is_alive():
 			sim.ultimate_effects.remove_at(i)
 			continue
-		if ["channel", "laser", "quake"].has(String(e["pattern"])) and sim.is_incapacitated(caster):
+		if _channels(e) and sim.is_incapacitated(caster):
 			sim.emit_event("ultimate_pattern_interrupted", {"unit_id": caster.id, "move_id": e["move_id"], "pattern": e["pattern"]})
 			sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
@@ -124,9 +130,13 @@ static func tick(sim) -> void:
 			pulse(sim, caster, e)
 			e["next_pulse"] = float(e["next_pulse"]) + float(e["interval"])
 		if float(e["age"]) >= float(e["duration"]):
-			if ["channel", "laser", "quake"].has(String(e["pattern"])) and caster.state == "channeling":
+			if _channels(e) and caster.state == "channeling":
 				sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
+
+static func _channels(effect: Dictionary) -> bool:
+	return ["channel", "laser", "quake"].has(String(effect["pattern"])) or effect.has("dash_destination")
+
 
 static func pulse(sim, caster, e: Dictionary) -> void:
 	var pattern: String = String(e["pattern"])
@@ -155,7 +165,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			center = caster.position
 			damage = false
 		"dash", "ricochet":
-			var to: Vector2 = e["center"] if pattern == "dash" else Vector2(sim.arena.size.x * (0.82 if pulse_index % 2 == 0 else 0.18), sim.arena.size.y * (0.25 if pulse_index % 2 == 0 else 0.75))
+			var to: Vector2 = e.get("dash_destination", e["center"]) if pattern == "dash" else Vector2(sim.arena.size.x * (0.82 if pulse_index % 2 == 0 else 0.18), sim.arena.size.y * (0.25 if pulse_index % 2 == 0 else 0.75))
 			var start: Vector2 = caster.position
 			caster.position = sim.arena.clamp_to_bounds(to, caster.radius)
 			center = start.lerp(caster.position, 0.5)
@@ -325,6 +335,8 @@ static func restore_effects(raw: Variant) -> Array:
 				var e: Dictionary = item.duplicate()
 				for key in ["center", "direction", "origin"]:
 					e[key] = _vec(e.get(key))
+				if e.has("dash_destination"):
+					e["dash_destination"] = _vec(e["dash_destination"])
 				out.append(e)
 	return out
 

@@ -1331,6 +1331,10 @@ func _move_color(move_id: String) -> Color:
 	return Color.from_string(str(m.get("vfx_color", "")), element_color)
 
 
+func _move_palette(move: Dictionary) -> String:
+	return str(move.get("vfx_palette_type", move.get("type", "normal")))
+
+
 func _move_ref(move_id: String) -> Dictionary:
 	return BattleText.move_ref(move_id, _cfg)
 
@@ -1884,6 +1888,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var id: String = str(ev.get("telegraph_id", ""))
 	var move_id: String = str(ev.get("move_id", ""))
 	var m := _move(move_id)
+	var visual_type := _move_palette(m)
 	var col := _move_color(move_id)
 	var pattern := str(m.get("ultimate_pattern", ""))
 	var family := _ult_family(pattern)
@@ -1930,14 +1935,14 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 		else:
 			focus = to_display(_vec(d.get("center", Vector2.ZERO)))
 			var radius: float = float(d.get("radius", 64.0))
-			_pfx.spawn_signature_circle(focus, radius, col, frames, 0.75, str(m.get("type", "normal")))
+			_pfx.spawn_signature_circle(focus, radius, col, frames, 0.75, visual_type)
 			size = clampf(radius * 1.8, 120.0, 220.0)
 		_tele.erase(id)
 	else:
 		if caster != null:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
-	_pfx.spawn_elemental_impact(str(m.get("type", "normal")), focus, col, 2.1, 0.8)
+	_pfx.spawn_elemental_impact(visual_type, focus, col, 2.1, 0.8)
 	# v5：按招式的结算冲击（落点处放大）
 	var sctx := _ctx(caster, null, focus)
 	sctx["target"] = focus
@@ -1949,7 +1954,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	_ground_assets.spawn_hold = held
 	var self_at: Vector2 = caster.position if caster != null else focus
 	var feet: Vector2 = line.get("end", focus)
-	var n := _ult_spawn(_ult_recipe(family, str(m.get("type", "normal")), col), feet, self_at, size, 0.62)
+	var n := _ult_spawn(_ult_recipe(family, visual_type, col), feet, self_at, size, 0.62)
 	if not line.is_empty() and str(m.get("pulse_fx", "")) != "sound" and not is_low_effects():
 		n += _ult_beam(line, str(m.get("type", "normal")))
 	_pfx.spawn_hold = 0.0
@@ -2028,6 +2033,7 @@ func _spawn_sound_wave(start: Vector2, end: Vector2, width: float, color: Color)
 func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var move_id := str(ev.get("move_id", ""))
 	var move := _move(move_id)
+	var visual_type := _move_palette(move)
 	var sound_wave := str(move.get("pulse_fx", "")) == "sound"
 	var web_pulse := str(move.get("pulse_fx", "")) == "web"
 	var col := _move_color(move_id)
@@ -2096,7 +2102,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var held := _ult_hit_stop(hits)
 	_pfx.spawn_hold = held
 	_ground_assets.spawn_hold = held
-	var recipe := _ult_recipe(family, str(move.get("type", "normal")), col)
+	var recipe := _ult_recipe(family, visual_type, col)
 	if sound_wave or web_pulse or air_hop:
 		recipe = [["dust_land", "floor", 0.8, col]]
 	var caster = _views.get(str(ev.get("unit_id", "")))
@@ -2230,7 +2236,7 @@ func _ult_beam(line: Dictionary, type: String) -> int:
 
 # 预警蓄力：施放者脚下属性色法阵（持续整个前摇）+ 属性色光柱 + 向身体汇聚的火花；低特效只留脚下法阵。
 func _ult_charge(v, move_id: String, windup: float) -> void:
-	var type := str(_move(move_id).get("type", "normal"))
+	var type := _move_palette(_move(move_id))
 	var col := _move_color(move_id)
 	var tone: String = AssetVfx.PALETTE.get(type, "")
 	var bk := _body_vfx_scale(v)

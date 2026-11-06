@@ -27,6 +27,8 @@ func _initialize() -> void:
 					_check(not cfg.status_def(str(effect.get("status", ""))).is_empty(), "%s status exists" % form_id)
 				"clear_positive_stages":
 					_check(str(effect.get("target", "")) == "enemy", "%s stage cleanse targets an enemy" % form_id)
+				"shorten_shield":
+					_check(str(effect.get("target", "")) == "enemy" and float(effect.get("seconds", 0.0)) > 0.0, "%s shield shortening targets an enemy with a positive duration" % form_id)
 				"extend_cooldown":
 					_check(str(effect.get("target", "")) == "enemy" and float(effect.get("seconds", 0.0)) > 0.0, "%s cooldown delay has an enemy target and positive duration" % form_id)
 				"advance_cooldown":

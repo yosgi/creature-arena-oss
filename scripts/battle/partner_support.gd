@@ -46,6 +46,11 @@ static func apply(sim, partner) -> bool:
 						sim.apply_shield(target, clampf(float(effect.get("duration", 0.0)), 0.1, 2.7), reduction)
 						applied += 1
 						target_id = target.id
+			"shorten_shield":
+				var seconds := clampf(float(effect.get("seconds", 0.0)), 0.0, 1.2)
+				if target != null and sim.shorten_shield(target, seconds):
+					applied += 1
+					target_id = target.id
 			"clear_positive_stages":
 				if target != null and _clear_positive_stages(sim, target):
 					applied += 1

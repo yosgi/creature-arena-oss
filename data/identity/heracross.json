@@ -1,0 +1,148 @@
+{
+  "family_id": "heracross",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "heracross": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "grappler",
+      "identity_key": "guts_grappler",
+      "preferred_range": 43,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.68,
+        "kite_bias": 0.05,
+        "strafe_bias": 0.19,
+        "retreat_hp_ratio": 0.19,
+        "guard_bias": 0.27,
+        "chase_seconds": 3.4
+      },
+      "vfx": "johto_heracross_ace",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_heracross.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "guts_grappler": {
+      "counters": {
+        "horn_entry": {
+          "max": 1,
+          "decay_seconds": 2.7,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "heracross_horn_entry",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_heracross_aerial_ace"
+            ]
+          },
+          "icd": 3.1,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "horn_entry",
+              "n": 1
+            }
+          ],
+          "decision": "heracross_horn_entry",
+          "vfx": "johto_heracross_ace",
+          "sfx": ""
+        },
+        {
+          "id": "heracross_anchored_thrust",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_heracross_arm_thrust"
+            ],
+            "require": {
+              "counter": {
+                "id": "horn_entry",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.9,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "horn_entry",
+              "n": 0
+            },
+            {
+              "do": "grab",
+              "duration": 0.45
+            }
+          ],
+          "decision": "heracross_anchored_thrust",
+          "vfx": "johto_heracross_palm",
+          "sfx": ""
+        },
+        {
+          "id": "heracross_burn_guts",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "basic"
+            ],
+            "require": {
+              "self_status": "burn",
+              "self_status_not": "attack_up_1"
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "attack_up_1",
+              "duration": 2.5
+            }
+          ],
+          "decision": "heracross_burn_guts",
+          "vfx": "johto_heracross_palm",
+          "sfx": ""
+        },
+        {
+          "id": "heracross_poison_guts",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "basic"
+            ],
+            "require": {
+              "self_status": "poisoned",
+              "self_status_not": "attack_up_1"
+            }
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "attack_up_1",
+              "duration": 2.5
+            }
+          ],
+          "decision": "heracross_poison_guts",
+          "vfx": "johto_heracross_palm",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

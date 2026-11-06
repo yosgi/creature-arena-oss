@@ -1463,6 +1463,16 @@ func apply_shield(u, duration: float, reduction: float) -> void:
 	_emit("shield_applied", {"unit_id": u.id, "side": u.side, "duration": duration, "reduction": u.shield_reduction})
 
 
+func shorten_shield(u, seconds: float) -> bool:
+	if not u.has_shield() or seconds <= 0.0:
+		return false
+	if u.shield_time_left <= seconds:
+		_clear_shield(u)
+	else:
+		u.shield_time_left -= seconds
+	return true
+
+
 func _clear_shield(u) -> void:
 	if not u.has_shield():
 		u.shield_time_left = 0.0
