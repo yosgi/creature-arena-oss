@@ -1,0 +1,170 @@
+{
+  "family_id": "pineco",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "pineco": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "braced_needles",
+      "preferred_range": 121,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.4,
+        "kite_bias": 0.3,
+        "strafe_bias": 0.12,
+        "retreat_hp_ratio": 0.26
+      },
+      "vfx": "pin_missile",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_pineco.gd",
+        "phone_verified": false
+      }
+    },
+    "forretress": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "armored_gyro",
+      "preferred_range": 75,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.49,
+        "kite_bias": 0.16,
+        "strafe_bias": 0.15,
+        "retreat_hp_ratio": 0.21
+      },
+      "vfx": "johto_forretress_gyro",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_pineco.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "braced_needles": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "pineco_braced_shell",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_pineco_iron_defense"
+            ]
+          },
+          "icd": 8.6,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "pineco_shell",
+              "duration": 2.0,
+              "immobile": true
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_pineco_pin_missile"
+              ],
+              "reduce": 0.75
+            }
+          ],
+          "decision": "pineco_braced_shell",
+          "vfx": "johto_pineco_shell",
+          "sfx": ""
+        },
+        {
+          "id": "pineco_braced_needle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_pineco_pin_missile"
+            ],
+            "require": {
+              "stance_temp": "pineco_shell"
+            }
+          },
+          "icd": 4.1,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.15
+            }
+          ],
+          "decision": "pineco_braced_needle",
+          "vfx": "pin_missile",
+          "sfx": ""
+        }
+      ]
+    },
+    "armored_gyro": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "forretress_spin_follow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_forretress_rapid_spin"
+            ]
+          },
+          "icd": 4.25,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.6
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_forretress_gyro_ball"
+              ],
+              "reduce": 0.6
+            }
+          ],
+          "decision": "forretress_spin_follow",
+          "vfx": "rapid_spin",
+          "sfx": ""
+        },
+        {
+          "id": "forretress_gyro_pressure",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_forretress_gyro_ball"
+            ],
+            "require": {
+              "distance_max": 72
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 1.5
+            }
+          ],
+          "decision": "forretress_gyro_pressure",
+          "vfx": "johto_forretress_gyro",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

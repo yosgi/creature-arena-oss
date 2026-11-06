@@ -323,12 +323,11 @@
           "key": true
         },
         {
-          "p": "orbit",
+          "p": "spiral",
           "at": "caster_feet",
-          "n": 6,
+          "n": 3,
           "r": 33,
-          "shape": "leaf",
-          "spin": 1.3,
+          "turns": 1.4,
           "life": 0.68,
           "color": "#b3dc83"
         }

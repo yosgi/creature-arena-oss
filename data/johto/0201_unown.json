@@ -225,7 +225,7 @@
       ],
       "travel": {
         "shape": "orb",
-        "trail": "ring",
+        "trail": "sparkle",
         "size": 1.0
       },
       "low": {
@@ -348,7 +348,7 @@
       ],
       "travel": {
         "shape": "orb",
-        "trail": "ring",
+        "trail": "spiral",
         "size": 1.2
       },
       "low": {

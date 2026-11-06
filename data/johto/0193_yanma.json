@@ -232,7 +232,7 @@
       ],
       "travel": {
         "shape": "crescent",
-        "trail": "ring",
+        "trail": "wind",
         "size": 1.0
       },
       "low": {

@@ -1890,6 +1890,9 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	if caster != null:
 		caster.on_attack_released(move_id)
+		var recoil := int(ev.get("self_recoil", 0))
+		if recoil > 0:
+			_spawn_raw("-%d" % recoil, _body(caster, 2.2), Color("f0a06e"), 32.0)
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5

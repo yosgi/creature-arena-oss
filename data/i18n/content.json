@@ -445,7 +445,9 @@
     "pokemon.misdreavus.stage1": "Misdreavus",
     "pokemon.unown.stage1": "Unown",
     "pokemon.wobbuffet.stage1": "Wobbuffet",
-    "pokemon.girafarig.stage1": "Girafarig"
+    "pokemon.girafarig.stage1": "Girafarig",
+    "pokemon.pineco.stage1": "Pineco",
+    "pokemon.pineco.stage2": "Forretress"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -893,6 +895,8 @@
     "pokemon.misdreavus.stage1": "梦妖",
     "pokemon.unown.stage1": "未知图腾",
     "pokemon.wobbuffet.stage1": "果然翁",
-    "pokemon.girafarig.stage1": "麒麟奇"
+    "pokemon.girafarig.stage1": "麒麟奇",
+    "pokemon.pineco.stage1": "榛果球",
+    "pokemon.pineco.stage2": "佛烈托斯"
   }
 }

@@ -1,0 +1,577 @@
+{
+  "content_version": "2026-11-06-johto-0205",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 204,
+      "id": "pineco",
+      "name_en": "Pineco",
+      "name_zh": "榛果球",
+      "type": "bug",
+      "secondary_type": "",
+      "family_id": "pineco",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/pineco"
+    },
+    {
+      "dex": 205,
+      "id": "forretress",
+      "name_en": "Forretress",
+      "name_zh": "佛烈托斯",
+      "type": "bug",
+      "secondary_type": "steel",
+      "family_id": "pineco",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/forretress"
+    }
+  ],
+  "creatures": {
+    "pineco": {
+      "display_name": "PINECO",
+      "type": "bug",
+      "secondary_type": "",
+      "max_hp": 211,
+      "attack": 12,
+      "defense": 13,
+      "speed": 55,
+      "radius": 15,
+      "placeholder_color": "aaba9d",
+      "visual_scale": 0.85,
+      "preferred_range": 121,
+      "moves": [
+        "johto_pineco_pin_missile",
+        "johto_pineco_iron_defense"
+      ],
+      "sprite_dir": "res://assets/pokemon/pineco",
+      "signature": "johto_forretress_explosion",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_pineco_sandstorm",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "pineco",
+            "name_key": "pokemon.pineco.stage1",
+            "sprite_dir": "res://assets/pokemon/pineco",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.85,
+            "role": "tank",
+            "preferred_range": 121,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "forretress",
+            "name_key": "pokemon.pineco.stage2",
+            "sprite_dir": "res://assets/pokemon/forretress",
+            "hp_mult": 1.23,
+            "attack_mult": 1.28,
+            "defense_mult": 1.34,
+            "speed_mult": 1.04,
+            "visual_scale": 1.13,
+            "role": "tank",
+            "preferred_range": 75,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_pineco_pin_missile": {
+      "display_name": "PIN MISSILE",
+      "type": "bug",
+      "kind": "volley",
+      "power": 9,
+      "range": 175,
+      "windup": 0.44,
+      "cooldown": 2.96,
+      "vfx_profile": "pin_missile",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "pin-missile",
+        "source_url": "https://pokeapi.co/api/v2/move/pin-missile/",
+        "game": "cross-version",
+        "name_en": "Pin Missile",
+        "name_zh": "飞弹针"
+      },
+      "projectile_speed": 320,
+      "count": 3,
+      "spread_deg": 28,
+      "action_start_interval": 2.16
+    },
+    "johto_pineco_iron_defense": {
+      "display_name": "IRON DEFENSE",
+      "type": "steel",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.37,
+      "cooldown": 8.8,
+      "vfx_profile": "iron_defense",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "iron-defense",
+        "source_url": "https://pokeapi.co/api/v2/move/iron-defense/",
+        "game": "cross-version",
+        "name_en": "Iron Defense",
+        "name_zh": "铁壁"
+      },
+      "status_target": "self",
+      "status": "fortify",
+      "duration": 2.45,
+      "action_start_interval": 1.12
+    },
+    "johto_forretress_gyro_ball": {
+      "display_name": "GYRO BALL",
+      "type": "steel",
+      "kind": "projectile",
+      "power": 17,
+      "range": 181,
+      "windup": 0.5,
+      "cooldown": 3.45,
+      "vfx_profile": "johto_forretress_gyro",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "gyro-ball",
+        "source_url": "https://pokeapi.co/api/v2/move/gyro-ball/",
+        "game": "cross-version",
+        "name_en": "Gyro Ball",
+        "name_zh": "陀螺球"
+      },
+      "projectile_speed": 282,
+      "action_start_interval": 2.17
+    },
+    "johto_forretress_rapid_spin": {
+      "display_name": "RAPID SPIN",
+      "type": "normal",
+      "kind": "melee",
+      "power": 14,
+      "range": 59,
+      "windup": 0.32,
+      "cooldown": 2.82,
+      "vfx_profile": "rapid_spin",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "rapid-spin",
+        "source_url": "https://pokeapi.co/api/v2/move/rapid-spin/",
+        "game": "cross-version",
+        "name_en": "Rapid Spin",
+        "name_zh": "高速旋转"
+      },
+      "action_start_interval": 2.08
+    },
+    "johto_forretress_explosion": {
+      "display_name": "EXPLOSION",
+      "type": "normal",
+      "kind": "signature",
+      "power": 55,
+      "range": 0,
+      "windup": 1.29,
+      "cooldown": 0,
+      "vfx_profile": "johto_forretress_blast",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "explosion",
+        "source_url": "https://pokeapi.co/api/v2/move/explosion/",
+        "game": "cross-version",
+        "name_en": "Explosion",
+        "name_zh": "大爆炸"
+      },
+      "shape": "circle",
+      "radius": 125,
+      "ultimate_target": "self_area",
+      "self_recoil_pct": 0.15
+    },
+    "johto_pineco_sandstorm": {
+      "display_name": "SANDSTORM",
+      "type": "rock",
+      "kind": "field",
+      "power": 0,
+      "range": 0,
+      "windup": 0.46,
+      "cooldown": 0,
+      "vfx_profile": "johto_pineco_dust",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "sandstorm",
+        "source_url": "https://pokeapi.co/api/v2/move/sandstorm/",
+        "game": "cross-version",
+        "name_en": "Sandstorm",
+        "name_zh": "沙暴"
+      },
+      "terrain": "sand"
+    }
+  },
+  "loadouts": {
+    "pineco": {
+      "moves": [
+        "johto_pineco_pin_missile",
+        "johto_pineco_iron_defense"
+      ],
+      "signature": "johto_forretress_explosion",
+      "partner_skill": "johto_pineco_sandstorm",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/pineco/",
+        "methods": {
+          "pin-missile": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "iron-defense": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 39
+          },
+          "explosion": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 34
+          },
+          "sandstorm": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Explosion has a bounded nonlethal HP cost on release; all knockouts otherwise follow normal damage rules."
+      }
+    },
+    "forretress": {
+      "moves": [
+        "johto_forretress_gyro_ball",
+        "johto_forretress_rapid_spin"
+      ],
+      "signature": "johto_forretress_explosion",
+      "partner_skill": "johto_pineco_sandstorm",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/forretress/",
+        "methods": {
+          "gyro-ball": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 46
+          },
+          "rapid-spin": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 17
+          },
+          "explosion": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 36
+          },
+          "sandstorm": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Explosion has a bounded nonlethal HP cost on release; all knockouts otherwise follow normal damage rules."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_forretress_explosion": "orb"
+  },
+  "partner_profiles": {
+    "johto_pineco_sandstorm": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "sand",
+          "duration": 3.3
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "pineco": "johto_pineco_sandstorm",
+    "forretress": "johto_pineco_sandstorm"
+  },
+  "vfx_profiles": {
+    "johto_pineco_shell": {
+      "type": "steel",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster_feet",
+          "n": 6,
+          "r0": 32,
+          "life": 0.44,
+          "color": "#acd1b8",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 14,
+          "r1": 38,
+          "w": 4,
+          "squash": 0.54,
+          "life": 0.47,
+          "color": "#c6dfc4",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster_feet",
+            "n": 6,
+            "r0": 32,
+            "life": 0.44,
+            "color": "#acd1b8",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 14,
+            "r1": 38,
+            "w": 4,
+            "squash": 0.54,
+            "life": 0.47,
+            "color": "#c6dfc4",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_forretress_gyro": {
+      "type": "steel",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 25,
+          "shape": "orb",
+          "spin": 4.3,
+          "life": 0.49,
+          "color": "#d7e1e2",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "rock",
+          "life": 0.44,
+          "color": "#d1d9da",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 9,
+          "r1": 38,
+          "w": 4,
+          "color": "#d1cfe1",
+          "life": 0.45
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparks",
+        "size": 1.1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 25,
+            "shape": "orb",
+            "spin": 4.3,
+            "life": 0.49,
+            "color": "#d7e1e2",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 6,
+            "style": "rock",
+            "life": 0.44,
+            "color": "#d1d9da",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_forretress_blast": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 12,
+          "r0": 56,
+          "life": 0.75,
+          "color": "#f8ad6d",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 23,
+          "r1": 49,
+          "w": 5,
+          "squash": 0.58,
+          "life": 0.66,
+          "color": "#f7c17e"
+        }
+      ],
+      "impact": [
+        {
+          "p": "flash",
+          "at": "point",
+          "r": 45,
+          "life": 0.45,
+          "color": "#ffefb4",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 16,
+          "r1": 81,
+          "w": 5,
+          "life": 0.57,
+          "color": "#ffbd87"
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 8,
+          "style": "dust",
+          "life": 0.55,
+          "color": "#d5a47a"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 12,
+            "r0": 56,
+            "life": 0.75,
+            "color": "#f8ad6d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "flash",
+            "at": "point",
+            "r": 45,
+            "life": 0.45,
+            "color": "#ffefb4",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_pineco_dust": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "n": 3,
+          "r": 42,
+          "turns": 1.8,
+          "life": 0.52,
+          "color": "#d4b58c",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 6,
+          "style": "dust",
+          "life": 0.47,
+          "color": "#c8ab83",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "n": 3,
+            "r": 42,
+            "turns": 1.8,
+            "life": 0.52,
+            "color": "#d4b58c",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "point",
+            "n": 6,
+            "style": "dust",
+            "life": 0.47,
+            "color": "#c8ab83",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "pineco"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "pineco"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

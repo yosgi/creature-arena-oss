@@ -2371,7 +2371,8 @@ func _resolve_signature(t: Dictionary) -> void:
 	for b in barrels:
 		if String(b["state"]) == "landed" and telegraph_depth(t, b["position"], barrel_radius()) > 0.0:
 			hit_barrels.append(b)
-	var base_scale: float = UltimatePatterns.base_damage_scale(config.move(String(t["move_id"])))
+	var move: Dictionary = config.move(String(t["move_id"]))
+	var base_scale: float = UltimatePatterns.base_damage_scale(move)
 	var hit_ids: Array = []
 	if base_scale > 0.0:
 		for h in hits:
@@ -2380,6 +2381,12 @@ func _resolve_signature(t: Dictionary) -> void:
 		caster.current_move_id = ""
 		caster.action_time_left = 0.0
 		set_unit_state(caster, "idle", "")
+	var recoil := 0
+	if caster != null and caster.is_alive():
+		var fraction := clampf(float(move.get("self_recoil_pct", 0.0)), 0.0, 0.35)
+		if fraction > 0.0:
+			recoil = mini(caster.hp - 1, roundi(float(caster.max_hp) * fraction))
+			caster.hp -= recoil
 	_emit("signature_resolved", {
 		"telegraph_id": String(t["id"]),
 		"unit_id": String(t["unit_id"]),
@@ -2387,6 +2394,7 @@ func _resolve_signature(t: Dictionary) -> void:
 		"move_id": String(t["move_id"]),
 		"hit_ids": hit_ids,
 		"deferred_impact": base_scale <= 0.0,
+		"self_recoil": recoil,
 	})
 	if caster == null:
 		return
