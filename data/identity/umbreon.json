@@ -1,0 +1,119 @@
+{
+  "family_id": "umbreon",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "umbreon": {
+      "stage": 2,
+      "role_source": "unite",
+      "stance": "guardian",
+      "identity_key": "moon_guard",
+      "preferred_range": 49,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.54,
+        "kite_bias": 0.06,
+        "strafe_bias": 0.18,
+        "retreat_hp_ratio": 0.18,
+        "guard_bias": 0.78,
+        "chase_seconds": 3.4
+      },
+      "vfx": "bite",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_umbreon.gd",
+        "phone_verified": false
+      },
+      "moves": [
+        "johto_umbreon_foul_play",
+        "johto_umbreon_mean_look"
+      ],
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/umbreon/"
+    }
+  },
+  "identities": {
+    "moon_guard": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "umbreon_gaze_counter",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_umbreon_foul_play"
+            ],
+            "require": {
+              "target_status": "gaze_lock"
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 5,
+              "type": "dark"
+            },
+            {
+              "do": "heal",
+              "pct": 0.042
+            }
+          ],
+          "decision": "umbreon_gaze_counter",
+          "vfx": "johto_umbreon_gaze",
+          "sfx": ""
+        },
+        {
+          "id": "umbreon_guard_stare",
+          "trigger": {
+            "on": "enemy_windup",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "target_status": "gaze_lock"
+            },
+            "radius": 100
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.55
+            }
+          ],
+          "decision": "umbreon_guard_stare",
+          "vfx": "johto_umbreon_gaze",
+          "sfx": ""
+        },
+        {
+          "id": "umbreon_night_call",
+          "trigger": {
+            "on": "signature_hit",
+            "moves": [
+              "johto_umbreon_snarl"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 2.25
+            }
+          ],
+          "decision": "umbreon_night_call",
+          "vfx": "johto_umbreon_nightwave",
+          "sfx": "",
+          "icd_scope": "target"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

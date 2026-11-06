@@ -302,6 +302,7 @@
     "status.untargetable": "Untargetable",
     "status.exposed": "Exposed",
     "status.heal_block": "Healing blocked",
+    "status.gaze_lock": "Marked by Mean Look",
     "status.seeded": "Seeded",
     "pokemon.voltorb.stage2": "Electrode",
     "pokemon.exeggcute.stage1": "Exeggcute",
@@ -434,7 +435,9 @@
     "pokemon.wooper.stage1": "Wooper",
     "pokemon.wooper.stage2": "Quagsire",
     "pokemon.espeon.stage2": "Espeon",
-    "pokemon.espeon.route": "Espeon Route"
+    "pokemon.espeon.route": "Espeon Route",
+    "pokemon.umbreon.stage2": "Umbreon",
+    "pokemon.umbreon.route": "Umbreon Route"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -739,6 +742,7 @@
     "status.untargetable": "无法选中",
     "status.exposed": "破绽",
     "status.heal_block": "治疗封锁",
+    "status.gaze_lock": "受到黑色目光",
     "status.seeded": "寄生",
     "pokemon.voltorb.stage2": "顽皮雷弹",
     "pokemon.exeggcute.stage1": "蛋蛋",
@@ -871,6 +875,8 @@
     "pokemon.wooper.stage1": "乌波",
     "pokemon.wooper.stage2": "沼王",
     "pokemon.espeon.stage2": "太阳伊布",
-    "pokemon.espeon.route": "太阳伊布路线"
+    "pokemon.espeon.route": "太阳伊布路线",
+    "pokemon.umbreon.stage2": "月亮伊布",
+    "pokemon.umbreon.route": "月亮伊布路线"
   }
 }

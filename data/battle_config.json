@@ -1181,6 +1181,11 @@
       "duration": 1.8,
       "refresh": "refresh_duration"
     },
+    "gaze_lock": {
+      "speed_mult": 0.55,
+      "duration": 2.55,
+      "refresh": "refresh_duration"
+    },
     "burn": {
       "damage_pct_per_second": 0.015
     },
