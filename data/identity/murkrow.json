@@ -1,0 +1,107 @@
+{
+  "family_id": "murkrow",
+  "role": "speedster",
+  "batch": "johto",
+  "forms": {
+    "murkrow": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "prankster_window",
+      "preferred_range": 103,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.67,
+        "kite_bias": 0.28,
+        "flank_bias": 0.63,
+        "strafe_bias": 0.61,
+        "retreat_hp_ratio": 0.28,
+        "wait_patience": 1.15,
+        "threat_margin": 53,
+        "commit_seconds": 3.25
+      },
+      "vfx": "air_cutter",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_murkrow.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "prankster_window": {
+      "counters": {
+        "opening": {
+          "max": 1,
+          "decay_seconds": 1.9,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "murkrow_reads_windup",
+          "trigger": {
+            "on": "enemy_windup",
+            "moves": [
+              "basic"
+            ],
+            "radius": 113
+          },
+          "icd": 2.7,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "opening",
+              "n": 1
+            }
+          ],
+          "decision": "murkrow_reads_windup",
+          "vfx": "johto_murkrow_wing_cut",
+          "sfx": ""
+        },
+        {
+          "id": "murkrow_prankster",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_murkrow_sucker_punch"
+            ],
+            "require": {
+              "counter": {
+                "id": "opening",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.55,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "opening",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "dark"
+            },
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.55
+            }
+          ],
+          "decision": "murkrow_prankster",
+          "vfx": "johto_murkrow_wing_cut",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

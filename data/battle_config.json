@@ -1186,6 +1186,11 @@
       "duration": 2.55,
       "refresh": "refresh_duration"
     },
+    "quashed": {
+      "action_interval_mult": 1.32,
+      "duration": 2.4,
+      "refresh": "refresh_duration"
+    },
     "burn": {
       "damage_pct_per_second": 0.015
     },
