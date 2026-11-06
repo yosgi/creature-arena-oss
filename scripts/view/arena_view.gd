@@ -2039,6 +2039,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var visual_type := _move_palette(move)
 	var sound_wave := str(move.get("pulse_fx", "")) == "sound"
 	var web_pulse := str(move.get("pulse_fx", "")) == "web"
+	var profile_pulse := str(move.get("pulse_fx", "")) == "profile"
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
@@ -2090,6 +2091,8 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 				var radius := float(ev.get("radius", 80.0))
 				if web_pulse:
 					_fx.spawn_prim("lattice", focus, focus, Color("f2e2c1"), {"r": radius, "life": 0.55})
+				elif profile_pulse:
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
 				else:
 					_fx.spawn_prim("spiral", focus, focus, col, {"r": radius, "life": 0.55})
 			"orbit":

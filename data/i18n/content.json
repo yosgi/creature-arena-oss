@@ -458,7 +458,9 @@
     "pokemon.scizor.route": "Scyther → Scizor",
     "pokemon.shuckle.stage1": "Shuckle",
     "pokemon.heracross.stage1": "Heracross",
-    "pokemon.sneasel.stage1": "Sneasel"
+    "pokemon.sneasel.stage1": "Sneasel",
+    "pokemon.teddiursa.stage1": "Teddiursa",
+    "pokemon.teddiursa.stage2": "Ursaring"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -919,6 +921,8 @@
     "pokemon.scizor.route": "飞天螳螂 → 巨钳螳螂",
     "pokemon.shuckle.stage1": "壶壶",
     "pokemon.heracross.stage1": "赫拉克罗斯",
-    "pokemon.sneasel.stage1": "狃拉"
+    "pokemon.sneasel.stage1": "狃拉",
+    "pokemon.teddiursa.stage1": "熊宝宝",
+    "pokemon.teddiursa.stage2": "圈圈熊"
   }
 }

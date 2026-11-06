@@ -1,0 +1,205 @@
+{
+  "family_id": "teddiursa",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "teddiursa": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "honey_paws",
+      "preferred_range": 40,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.55,
+        "kite_bias": 0.1,
+        "strafe_bias": 0.28,
+        "retreat_hp_ratio": 0.22,
+        "chase_seconds": 3.1
+      },
+      "vfx": "crunch",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_teddiursa.gd",
+        "phone_verified": false
+      }
+    },
+    "ursaring": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "charger",
+      "identity_key": "heavy_paws",
+      "preferred_range": 49,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.7,
+        "kite_bias": 0.04,
+        "strafe_bias": 0.22,
+        "retreat_hp_ratio": 0.12,
+        "chase_seconds": 3.6
+      },
+      "vfx": "hammer_arm",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_teddiursa.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "honey_paws": {
+      "counters": {
+        "honey": {
+          "max": 1,
+          "decay_seconds": 11.0,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "teddiursa_honey_walk",
+          "trigger": {
+            "on": "moved",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "counter_below": {
+                "id": "honey",
+                "max": 1
+              }
+            },
+            "distance": 100
+          },
+          "icd": 2.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "honey",
+              "n": 1
+            }
+          ],
+          "decision": "teddiursa_honey_walk",
+          "vfx": "johto_teddiursa_honey",
+          "sfx": ""
+        },
+        {
+          "id": "teddiursa_honey_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_teddiursa_crunch"
+            ],
+            "require": {
+              "counter": {
+                "id": "honey",
+                "min": 1
+              },
+              "self_hp_below": 0.78
+            }
+          },
+          "icd": 5.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "honey",
+              "n": 0
+            },
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.065
+            }
+          ],
+          "decision": "teddiursa_honey_bite",
+          "vfx": "johto_teddiursa_honey",
+          "sfx": ""
+        }
+      ]
+    },
+    "heavy_paws": {
+      "counters": {
+        "hammer_weight": {
+          "max": 1,
+          "decay_seconds": 3.7,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "ursaring_hammer_follow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ursaring_hammer_arm"
+            ]
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "slow",
+              "duration": 1.35
+            },
+            {
+              "do": "counter_set",
+              "id": "hammer_weight",
+              "n": 1
+            }
+          ],
+          "decision": "ursaring_hammer_follow",
+          "vfx": "hammer_arm",
+          "sfx": ""
+        },
+        {
+          "id": "ursaring_weighted_charge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ursaring_high_horsepower"
+            ],
+            "require": {
+              "counter": {
+                "id": "hammer_weight",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "hammer_weight",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "ground"
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.3
+            }
+          ],
+          "decision": "ursaring_weighted_charge",
+          "vfx": "johto_ursaring_heavy_charge",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

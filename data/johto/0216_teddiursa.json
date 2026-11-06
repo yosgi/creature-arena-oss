@@ -1,0 +1,709 @@
+{
+  "content_version": "2026-11-06-johto-0217",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 216,
+      "id": "teddiursa",
+      "name_en": "Teddiursa",
+      "name_zh": "熊宝宝",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "teddiursa",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/teddiursa"
+    },
+    {
+      "dex": 217,
+      "id": "ursaring",
+      "name_en": "Ursaring",
+      "name_zh": "圈圈熊",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "teddiursa",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/ursaring"
+    }
+  ],
+  "creatures": {
+    "teddiursa": {
+      "display_name": "TEDDIURSA",
+      "type": "normal",
+      "secondary_type": "",
+      "max_hp": 146,
+      "attack": 13,
+      "defense": 11,
+      "speed": 109,
+      "radius": 18,
+      "placeholder_color": "c98a58",
+      "visual_scale": 0.72,
+      "preferred_range": 40,
+      "moves": [
+        "johto_teddiursa_crunch",
+        "johto_teddiursa_baby_doll_eyes"
+      ],
+      "sprite_dir": "res://assets/pokemon/teddiursa",
+      "signature": "johto_ursaring_thrash",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_teddiursa_sweet_scent",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "teddiursa",
+            "name_key": "pokemon.teddiursa.stage1",
+            "sprite_dir": "res://assets/pokemon/teddiursa",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.72,
+            "role": "melee",
+            "preferred_range": 40,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "ursaring",
+            "name_key": "pokemon.teddiursa.stage2",
+            "sprite_dir": "res://assets/pokemon/ursaring",
+            "hp_mult": 1.3,
+            "attack_mult": 1.18,
+            "defense_mult": 1.14,
+            "speed_mult": 0.86,
+            "visual_scale": 1.21,
+            "role": "melee",
+            "preferred_range": 49,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_teddiursa_crunch": {
+      "display_name": "CRUNCH",
+      "type": "dark",
+      "kind": "melee",
+      "power": 18,
+      "range": 55,
+      "windup": 0.31,
+      "cooldown": 2.8,
+      "vfx_profile": "crunch",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "crunch",
+        "source_url": "https://pokeapi.co/api/v2/move/crunch/",
+        "game": "cross-version",
+        "name_en": "Crunch",
+        "name_zh": "咬碎"
+      },
+      "action_start_interval": 2.02
+    },
+    "johto_teddiursa_baby_doll_eyes": {
+      "display_name": "BABY-DOLL EYES",
+      "type": "fairy",
+      "kind": "status",
+      "power": 0,
+      "range": 109,
+      "windup": 0.29,
+      "cooldown": 6.2,
+      "vfx_profile": "johto_teddiursa_eyes",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "baby-doll-eyes",
+        "source_url": "https://pokeapi.co/api/v2/move/baby-doll-eyes/",
+        "game": "cross-version",
+        "name_en": "Baby-Doll Eyes",
+        "name_zh": "圆瞳"
+      },
+      "status_target": "enemy",
+      "status": "attack_down_1",
+      "duration": 2.6
+    },
+    "johto_ursaring_hammer_arm": {
+      "display_name": "HAMMER ARM",
+      "type": "fighting",
+      "kind": "melee",
+      "power": 25,
+      "range": 65,
+      "windup": 0.5,
+      "cooldown": 3.52,
+      "vfx_profile": "hammer_arm",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "hammer-arm",
+        "source_url": "https://pokeapi.co/api/v2/move/hammer-arm/",
+        "game": "cross-version",
+        "name_en": "Hammer Arm",
+        "name_zh": "臂锤"
+      },
+      "action_start_interval": 2.35
+    },
+    "johto_ursaring_high_horsepower": {
+      "display_name": "HIGH HORSEPOWER",
+      "type": "ground",
+      "kind": "dash",
+      "power": 21,
+      "range": 121,
+      "windup": 0.34,
+      "cooldown": 4.65,
+      "vfx_profile": "johto_ursaring_heavy_charge",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "high-horsepower",
+        "source_url": "https://pokeapi.co/api/v2/move/high-horsepower/",
+        "game": "cross-version",
+        "name_en": "High Horsepower",
+        "name_zh": "十万马力"
+      },
+      "dash_speed": 371,
+      "dash_distance": 116,
+      "dash_min_edge": 19,
+      "dash_contact_only": true,
+      "action_start_interval": 2.19
+    },
+    "johto_ursaring_thrash": {
+      "display_name": "THRASH",
+      "type": "normal",
+      "kind": "signature",
+      "power": 45,
+      "range": 0,
+      "windup": 1.14,
+      "cooldown": 0,
+      "vfx_profile": "johto_ursaring_claw_flurry",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "thrash",
+        "source_url": "https://pokeapi.co/api/v2/move/thrash/",
+        "game": "cross-version",
+        "name_en": "Thrash",
+        "name_zh": "大闹一番"
+      },
+      "shape": "circle",
+      "radius": 78,
+      "ultimate_target": "self_area",
+      "pulse_fx": "profile",
+      "vfx_color": "#e4a765"
+    },
+    "johto_teddiursa_sweet_scent": {
+      "display_name": "SWEET SCENT",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 120,
+      "windup": 0.4,
+      "cooldown": 0,
+      "vfx_profile": "johto_teddiursa_honey",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "sweet-scent",
+        "source_url": "https://pokeapi.co/api/v2/move/sweet-scent/",
+        "game": "cross-version",
+        "name_en": "Sweet Scent",
+        "name_zh": "甜甜香气"
+      },
+      "status_target": "enemy",
+      "status": "slow",
+      "duration": 1.25
+    },
+    "johto_ursaring_scary_face": {
+      "display_name": "SCARY FACE",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 132,
+      "windup": 0.48,
+      "cooldown": 0,
+      "vfx_profile": "johto_ursaring_warning",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "scary-face",
+        "source_url": "https://pokeapi.co/api/v2/move/scary-face/",
+        "game": "cross-version",
+        "name_en": "Scary Face",
+        "name_zh": "鬼面"
+      },
+      "status_target": "enemy",
+      "status": "slow",
+      "duration": 1.45
+    }
+  },
+  "loadouts": {
+    "teddiursa": {
+      "moves": [
+        "johto_teddiursa_crunch",
+        "johto_teddiursa_baby_doll_eyes"
+      ],
+      "signature": "johto_ursaring_thrash",
+      "partner_skill": "johto_teddiursa_sweet_scent",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/teddiursa/",
+        "methods": {
+          "crunch": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "baby-doll-eyes": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "thrash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 41
+          },
+          "sweet-scent": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 17
+          }
+        },
+        "note": "Normal-type Johto line. Ursaluna is outside the Johto dex range."
+      }
+    },
+    "ursaring": {
+      "moves": [
+        "johto_ursaring_hammer_arm",
+        "johto_ursaring_high_horsepower"
+      ],
+      "signature": "johto_ursaring_thrash",
+      "partner_skill": "johto_ursaring_scary_face",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/ursaring/",
+        "methods": {
+          "hammer-arm": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 64
+          },
+          "high-horsepower": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 48
+          },
+          "thrash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 56
+          },
+          "scary-face": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 35
+          }
+        },
+        "note": "Normal-type Johto line. Ursaluna is outside the Johto dex range."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_ursaring_thrash": "aura"
+  },
+  "partner_profiles": {
+    "johto_teddiursa_sweet_scent": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.055
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.25
+        }
+      ]
+    },
+    "johto_ursaring_scary_face": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "heal_block",
+          "duration": 2.15
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "teddiursa": "johto_teddiursa_sweet_scent",
+    "ursaring": "johto_ursaring_scary_face"
+  },
+  "vfx_profiles": {
+    "johto_teddiursa_honey": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 25,
+          "life": 0.46,
+          "color": "#f6c66d",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "drop",
+          "size": 14,
+          "life": 0.38,
+          "color": "#ef9d39"
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target_feet",
+          "r": 33,
+          "n": 2,
+          "life": 0.48,
+          "color": "#ebb254",
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "caster",
+          "n": 4,
+          "life": 0.46,
+          "color": "#ffe8a2"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 25,
+            "life": 0.46,
+            "color": "#f6c66d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target_feet",
+            "r": 33,
+            "n": 2,
+            "life": 0.48,
+            "color": "#ebb254",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_teddiursa_eyes": {
+      "type": "fairy",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 15,
+          "life": 0.35,
+          "color": "#f2c1b5",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "r": 28,
+          "life": 0.39,
+          "color": "#ffd4c2"
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 14,
+          "life": 0.44,
+          "color": "#e1a4bc",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 27,
+          "r1": 12,
+          "w": 4,
+          "life": 0.43,
+          "color": "#f8c6d2"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "eye",
+            "size": 15,
+            "life": 0.35,
+            "color": "#f2c1b5",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "arrow_down",
+            "size": 14,
+            "life": 0.44,
+            "color": "#e1a4bc",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_ursaring_heavy_charge": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "r": 32,
+          "life": 0.42,
+          "color": "#d6b796",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 4,
+          "r0": 37,
+          "life": 0.35,
+          "color": "#cb9668"
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 43,
+          "w": 5,
+          "life": 0.48,
+          "color": "#e1b982",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 7,
+          "style": "rock",
+          "life": 0.45,
+          "color": "#ad8159"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "r": 32,
+            "life": 0.42,
+            "color": "#d6b796",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 8,
+            "r1": 43,
+            "w": 5,
+            "life": 0.48,
+            "color": "#e1b982",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_ursaring_claw_flurry": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 20,
+          "life": 0.65,
+          "color": "#f4c494",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 5,
+          "r": 47,
+          "life": 0.64,
+          "color": "#eeb187"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 4,
+          "r": 52,
+          "w": 6,
+          "life": 0.47,
+          "color": "#f3ae75",
+          "key": true
+        },
+        {
+          "p": "slash",
+          "at": "point",
+          "n": 3,
+          "len": 51,
+          "life": 0.42,
+          "color": "#fff0c5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "fang",
+            "size": 20,
+            "life": 0.65,
+            "color": "#f4c494",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "point",
+            "n": 4,
+            "r": 52,
+            "w": 6,
+            "life": 0.47,
+            "color": "#f3ae75",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_ursaring_warning": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "starburst",
+          "at": "caster",
+          "n": 5,
+          "r": 34,
+          "life": 0.43,
+          "color": "#f3b586",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 17,
+          "life": 0.42,
+          "color": "#f4d6bd"
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fang",
+          "size": 13,
+          "life": 0.46,
+          "color": "#dbaa92",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target_feet",
+          "r": 33,
+          "life": 0.46,
+          "color": "#c08e79"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "starburst",
+            "at": "caster",
+            "n": 5,
+            "r": 34,
+            "life": 0.43,
+            "color": "#f3b586",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "fang",
+            "size": 13,
+            "life": 0.46,
+            "color": "#dbaa92",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "teddiursa"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "teddiursa"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}
