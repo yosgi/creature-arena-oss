@@ -19,6 +19,8 @@ static func apply(sim, partner) -> bool:
 		var kind := String(effect.get("kind", ""))
 		var scope := String(effect.get("target", "ally"))
 		var target = enemy if scope == "enemy" else (weakest if scope == "weakest_ally" else ally)
+		if scope == "self":
+			target = partner
 		if (kind == "heal" or kind == "shield") and scope == "ally":
 			target = weakest
 		match kind:

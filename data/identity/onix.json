@@ -39,6 +39,31 @@
         "auto_verified": "tests/test_identity_d.gd",
         "phone_verified": false
       }
+    },
+    "steelix": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "steel_coil",
+      "preferred_range": 66,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.05,
+        "strafe_bias": 0.1,
+        "retreat_hp_ratio": 0.12,
+        "guard_bias": 0.87,
+        "chase_seconds": 2.4
+      },
+      "vfx": "iron_tail",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_steelix.gd",
+        "phone_verified": false
+      }
     }
   },
   "identities": {
@@ -106,6 +131,59 @@
           "sfx": "identity_onix"
         }
       ]
+    },
+    "steel_coil": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "steelix_front_brace",
+          "trigger": {
+            "on": "enemy_windup",
+            "moves": [
+              "any"
+            ],
+            "radius": 98,
+            "min_power": 17
+          },
+          "icd": 7.0,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "steelix_front",
+              "duration": 1.75,
+              "damage_taken_mult": 0.78,
+              "front_arc_deg": 110
+            }
+          ],
+          "decision": "steelix_front_brace",
+          "vfx": "johto_steelix_coil",
+          "sfx": ""
+        },
+        {
+          "id": "steelix_far_breath",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_steelix_dragon_breath"
+            ],
+            "require": {
+              "distance_min": 73
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.35
+            }
+          ],
+          "decision": "steelix_far_breath",
+          "vfx": "dragon_breath",
+          "sfx": ""
+        }
+      ]
     }
   },
   "vfx_profiles": {
@@ -113,17 +191,63 @@
       "type": "rock",
       "note": "大岩蛇个性：以自身为中心的地裂（cracks）+ 扁平震荡环；石块飞溅。震荡区只是地面预警，不生成碰撞",
       "cast": [
-        {"p": "cracks", "at": "caster_feet", "n": 7, "len": 70, "key": true},
-        {"p": "ring", "at": "caster_feet", "r0": 20, "r1": 95, "w": 6, "squash": 0.4, "life": 0.6}
+        {
+          "p": "cracks",
+          "at": "caster_feet",
+          "n": 7,
+          "len": 70,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 20,
+          "r1": 95,
+          "w": 6,
+          "squash": 0.4,
+          "life": 0.6
+        }
       ],
-      "travel": {"shape": "rock", "trail": "dust", "size": 1.2},
+      "travel": {
+        "shape": "rock",
+        "trail": "dust",
+        "size": 1.2
+      },
       "impact": [
-        {"p": "debris", "at": "target", "n": 8, "style": "rock", "key": true},
-        {"p": "stars", "at": "target", "n": 3, "r": 14, "life": 0.5}
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "rock",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 3,
+          "r": 14,
+          "life": 0.5
+        }
       ],
       "low": {
-        "cast": [{"p": "cracks", "at": "caster_feet", "n": 7, "len": 70, "key": true}],
-        "impact": [{"p": "debris", "at": "target", "n": 8, "style": "rock", "key": true}]
+        "cast": [
+          {
+            "p": "cracks",
+            "at": "caster_feet",
+            "n": 7,
+            "len": 70,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 8,
+            "style": "rock",
+            "key": true
+          }
+        ]
       }
     }
   },
