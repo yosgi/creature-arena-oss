@@ -1,0 +1,197 @@
+{
+  "family_id": "slugma",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "slugma": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "smoldering_shell",
+      "preferred_range": 109,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.48,
+        "kite_bias": 0.24,
+        "strafe_bias": 0.17,
+        "guard_bias": 0.56,
+        "retreat_hp_ratio": 0.22,
+        "chase_seconds": 2.4
+      },
+      "vfx": "johto_slugma_coal",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_slugma.gd",
+        "phone_verified": false
+      }
+    },
+    "magcargo": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "basalt_armor",
+      "preferred_range": 121,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.44,
+        "kite_bias": 0.23,
+        "strafe_bias": 0.19,
+        "guard_bias": 0.69,
+        "retreat_hp_ratio": 0.15,
+        "chase_seconds": 2.5
+      },
+      "vfx": "johto_magcargo_basalt",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_slugma.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "smoldering_shell": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "slugma_sparks_burn",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_slugma_flame_burst"
+            ],
+            "require": {
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 4.1,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 3.0
+            }
+          ],
+          "decision": "slugma_sparks_burn",
+          "vfx": "johto_slugma_coal",
+          "sfx": ""
+        },
+        {
+          "id": "slugma_smoke_baffle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_slugma_smog"
+            ],
+            "require": {
+              "target_status": "burn",
+              "target_status_not": "attack_down_1"
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 2.2
+            }
+          ],
+          "decision": "slugma_smoke_baffle",
+          "vfx": "johto_slugma_haze",
+          "sfx": ""
+        }
+      ]
+    },
+    "basalt_armor": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "magcargo_armor_rock",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_magcargo_ancient_power"
+            ],
+            "require": {
+              "distance_min": 81
+            }
+          },
+          "icd": 5.3,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.65
+            }
+          ],
+          "decision": "magcargo_armor_rock",
+          "vfx": "johto_magcargo_relic",
+          "sfx": ""
+        },
+        {
+          "id": "magcargo_molten_pool",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_magcargo_lava_plume"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 5.3,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "magcargo_melt",
+              "at": "target",
+              "radius": 46,
+              "duration": 1.9,
+              "interval": 0.55,
+              "power": 3,
+              "type": "fire",
+              "vfx": "johto_magcargo_basalt"
+            }
+          ],
+          "decision": "magcargo_molten_pool",
+          "vfx": "johto_magcargo_basalt",
+          "sfx": ""
+        },
+        {
+          "id": "magcargo_heat_burn",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_magcargo_lava_plume"
+            ],
+            "require": {
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 5.0
+            }
+          ],
+          "decision": "magcargo_heat_burn",
+          "vfx": "johto_magcargo_basalt",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
