@@ -52,6 +52,12 @@ static func apply(sim, partner) -> bool:
 				if target != null and _extend_cooldown(target, float(effect.get("seconds", 0.0))):
 					applied += 1
 					target_id = target.id
+			"clear_control":
+				var control: String = sim.control_status(target) if target != null else ""
+				if control != "":
+					sim.remove_status(target, control, "partner_cleanse")
+					applied += 1
+					target_id = target.id
 			"terrain":
 				var tid := String(effect.get("terrain", ""))
 				if not sim.config.terrain(tid).is_empty():

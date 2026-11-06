@@ -1,0 +1,401 @@
+{
+  "content_version": "2026-11-06-johto-0202",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 202,
+      "id": "wobbuffet",
+      "name_en": "Wobbuffet",
+      "name_zh": "果然翁",
+      "type": "psychic",
+      "secondary_type": "",
+      "family_id": "wobbuffet",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/wobbuffet"
+    }
+  ],
+  "creatures": {
+    "wobbuffet": {
+      "display_name": "WOBBUFFET",
+      "type": "psychic",
+      "secondary_type": "",
+      "max_hp": 264,
+      "attack": 11,
+      "defense": 10,
+      "speed": 56,
+      "radius": 16,
+      "placeholder_color": "87b4e4",
+      "visual_scale": 1.14,
+      "preferred_range": 72,
+      "moves": [
+        "johto_wobbuffet_counter",
+        "johto_wobbuffet_mirror_coat"
+      ],
+      "sprite_dir": "res://assets/pokemon/wobbuffet",
+      "signature": "johto_wobbuffet_destiny_bond",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_wobbuffet_safeguard",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "wobbuffet",
+            "name_key": "pokemon.wobbuffet.stage1",
+            "sprite_dir": "res://assets/pokemon/wobbuffet",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.14,
+            "role": "tank",
+            "preferred_range": 72,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_wobbuffet_counter": {
+      "display_name": "COUNTER",
+      "type": "fighting",
+      "kind": "melee",
+      "power": 14,
+      "range": 57,
+      "windup": 0.34,
+      "cooldown": 2.78,
+      "vfx_profile": "johto_wobbuffet_rebound",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "counter",
+        "source_url": "https://pokeapi.co/api/v2/move/counter/",
+        "game": "cross-version",
+        "name_en": "Counter",
+        "name_zh": "双倍奉还"
+      },
+      "action_start_interval": 2.09
+    },
+    "johto_wobbuffet_mirror_coat": {
+      "display_name": "MIRROR COAT",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 14,
+      "range": 184,
+      "windup": 0.4,
+      "cooldown": 3.25,
+      "vfx_profile": "johto_wobbuffet_mirror",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "mirror-coat",
+        "source_url": "https://pokeapi.co/api/v2/move/mirror-coat/",
+        "game": "cross-version",
+        "name_en": "Mirror Coat",
+        "name_zh": "镜面反射"
+      },
+      "projectile_speed": 309,
+      "action_start_interval": 2.18
+    },
+    "johto_wobbuffet_destiny_bond": {
+      "display_name": "DESTINY BOND",
+      "type": "ghost",
+      "kind": "signature",
+      "power": 40,
+      "range": 0,
+      "windup": 1.04,
+      "cooldown": 0,
+      "vfx_profile": "johto_wobbuffet_bond",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "destiny-bond",
+        "source_url": "https://pokeapi.co/api/v2/move/destiny-bond/",
+        "game": "cross-version",
+        "name_en": "Destiny Bond",
+        "name_zh": "同命"
+      },
+      "shape": "circle",
+      "radius": 88,
+      "ultimate_target": "self_area"
+    },
+    "johto_wobbuffet_safeguard": {
+      "display_name": "SAFEGUARD",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.47,
+      "cooldown": 0,
+      "vfx_profile": "johto_wobbuffet_mirror",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "safeguard",
+        "source_url": "https://pokeapi.co/api/v2/move/safeguard/",
+        "game": "cross-version",
+        "name_en": "Safeguard",
+        "name_zh": "神秘守护"
+      },
+      "status_target": "active_ally",
+      "status": "crit_guard",
+      "duration": 1.7
+    }
+  },
+  "loadouts": {
+    "wobbuffet": {
+      "moves": [
+        "johto_wobbuffet_counter",
+        "johto_wobbuffet_mirror_coat"
+      ],
+      "signature": "johto_wobbuffet_destiny_bond",
+      "partner_skill": "johto_wobbuffet_safeguard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/wobbuffet/",
+        "methods": {
+          "counter": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 0
+          },
+          "mirror-coat": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 0
+          },
+          "destiny-bond": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 0
+          },
+          "safeguard": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 0
+          }
+        },
+        "note": "This Johto build uses Wobbuffet as the opening form. Destiny Bond is a guarded return pulse with no forced knockout."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_wobbuffet_destiny_bond": "counter"
+  },
+  "partner_profiles": {
+    "johto_wobbuffet_safeguard": {
+      "effects": [
+        {
+          "kind": "clear_control",
+          "target": "ally"
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 1.75
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "wobbuffet": "johto_wobbuffet_safeguard"
+  },
+  "vfx_profiles": {
+    "johto_wobbuffet_rebound": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 27,
+          "life": 0.42,
+          "color": "#f5c68a",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 36,
+          "w": 5,
+          "life": 0.46,
+          "color": "#ffd7a5",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 27,
+            "life": 0.42,
+            "color": "#f5c68a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 36,
+            "w": 5,
+            "life": 0.46,
+            "color": "#ffd7a5",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_wobbuffet_mirror": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 13,
+          "r1": 30,
+          "w": 4,
+          "life": 0.38,
+          "color": "#a8e6f7",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 10,
+          "r1": 40,
+          "w": 4,
+          "life": 0.44,
+          "color": "#c8f2ff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "ring",
+        "size": 1.05
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 13,
+            "r1": 30,
+            "w": 4,
+            "life": 0.38,
+            "color": "#a8e6f7",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target",
+            "r0": 10,
+            "r1": 40,
+            "w": 4,
+            "life": 0.44,
+            "color": "#c8f2ff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_wobbuffet_bond": {
+      "type": "ghost",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 8,
+          "r": 45,
+          "shape": "orb",
+          "spin": 2.1,
+          "life": 0.78,
+          "color": "#a1bdf0",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 15,
+          "r1": 75,
+          "w": 6,
+          "life": 0.53,
+          "color": "#b2d7f3",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 4,
+          "spread": 360,
+          "len": 54,
+          "life": 0.5,
+          "color": "#adb3e8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 8,
+            "r": 45,
+            "shape": "orb",
+            "spin": 2.1,
+            "life": 0.78,
+            "color": "#a1bdf0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "point",
+            "r0": 15,
+            "r1": 75,
+            "w": 6,
+            "life": 0.53,
+            "color": "#b2d7f3",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "wobbuffet"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "wobbuffet"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "family_id": "wobbuffet",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "wobbuffet": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "impact_stock",
+      "preferred_range": 72,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.37,
+        "kite_bias": 0.12,
+        "strafe_bias": 0.13,
+        "retreat_hp_ratio": 0.1,
+        "guard_bias": 0.86
+      },
+      "vfx": "johto_wobbuffet_rebound",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_wobbuffet.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "impact_stock": {
+      "counters": {
+        "impact_stock": {
+          "max": 2,
+          "decay_seconds": 5.8,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "wobbuffet_store_impact",
+          "trigger": {
+            "on": "damaged",
+            "moves": [
+              "any"
+            ]
+          },
+          "icd": 0.8,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "impact_stock",
+              "n": 1
+            }
+          ],
+          "decision": "wobbuffet_store_impact",
+          "vfx": "johto_wobbuffet_mirror",
+          "sfx": ""
+        },
+        {
+          "id": "wobbuffet_release_impact",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_wobbuffet_counter"
+            ],
+            "require": {
+              "counter": {
+                "id": "impact_stock",
+                "min": 1
+              }
+            }
+          },
+          "icd": 3.1,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "impact_stock",
+              "per_stack_power": 6,
+              "type": "fighting"
+            }
+          ],
+          "decision": "wobbuffet_release_impact",
+          "vfx": "johto_wobbuffet_rebound",
+          "sfx": ""
+        },
+        {
+          "id": "wobbuffet_mirror_guard",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_wobbuffet_mirror_coat"
+            ],
+            "require": {
+              "counter": {
+                "id": "impact_stock",
+                "min": 1
+              }
+            }
+          },
+          "icd": 3.8,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "impact_stock",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.9
+            }
+          ],
+          "decision": "wobbuffet_mirror_guard",
+          "vfx": "johto_wobbuffet_mirror",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
