@@ -471,6 +471,11 @@ func _show_pve_preview(begin_result: Dictionary) -> void:
 	_pve_begin = begin_result.duplicate(true)
 	preview.connect(start_sig, _on_pve_ready, CONNECT_ONE_SHOT)
 	preview.connect(back_sig, show_solo_hub, CONNECT_ONE_SHOT)
+	if preview.has_signal("team_requested"):
+		preview.connect("team_requested", func() -> void:
+			show_solo_hub()
+			if screen != null and screen.has_method("show_team"):
+				screen.call("show_team", begin_result))
 	if preview.has_signal("ui_sound"):
 		preview.connect("ui_sound", _on_ui_sound)
 	_set_screen(preview)

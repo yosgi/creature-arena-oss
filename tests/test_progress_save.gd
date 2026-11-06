@@ -159,8 +159,8 @@ func _test_new_save_and_write_order() -> void:
 	var res: Dictionary = store.load_save()
 	_check(bool(res["ok"]) and (res["notices"] as Array).is_empty(), "new save loads without notices (%s)" % [res])
 	var d: Dictionary = store.data
-	_check(d["unlocked"] == ["bulbasaur", "charmander", "squirtle"], "new save unlocks the 3 starters in content order (%s)" % [d["unlocked"]])
-	_check(d["team"] == ["bulbasaur", "charmander", "squirtle"], "new save team = starters (%s)" % [d["team"]])
+	_check((d["unlocked"] as Array).is_empty(), "new save awaits starter choice (%s)" % [d["unlocked"]])
+	_check((d["team"] as Array).is_empty(), "new save team awaits egg hatches (%s)" % [d["team"]])
 	_check(SaveStore.is_hex(str(d["player_id"]), 32), "player_id is 128-bit hex")
 	_check(str(d["updated_at"]).ends_with("Z") and str(d["updated_at"]).length() == 20, "updated_at is UTC ISO8601 with Z (%s)" % d["updated_at"])
 	_check(int(d["revision"]) == 1 and store.baseline_revision == 1, "creation write -> revision 1")
@@ -226,7 +226,7 @@ func _test_v0_migration() -> void:
 	mem3.data[SaveStore.LEGACY_TEAM_KEY] = "{not json"
 	var st3 = _store(mem3)
 	var r3: Dictionary = st3.load_save()
-	_check((r3["notices"] as Array).is_empty() and st3.data["team"] == ["bulbasaur", "charmander", "squirtle"], "unreadable legacy team ignored")
+	_check((r3["notices"] as Array).is_empty() and (st3.data["team"] as Array).is_empty(), "unreadable legacy team ignored")
 
 
 # ---------------------------------------------------------------- 损坏回退
@@ -271,7 +271,7 @@ func _test_both_corrupt() -> void:
 	var store = _store(mem)
 	var res: Dictionary = store.load_save()
 	_check((res["notices"] as Array).has("reset_corrupt"), "both corrupt -> reset_corrupt notice (not silent)")
-	_check(store.data["unlocked"] == ["bulbasaur", "charmander", "squirtle"], "both corrupt -> fresh save")
+	_check((store.data["unlocked"] as Array).is_empty(), "both corrupt -> fresh save")
 	var q := _quarantined(mem)
 	_check(str(q.get("main", "")) == "broken-main" and str(q.get("backup", "")) == "broken-backup" and str(q.get("quarantined_at", "")).ends_with("Z"), "damaged main and backup both kept aside (%s)" % [q])
 	_check(_parse(str(mem.data[SaveStore.MAIN_KEY])) is Dictionary, "fresh save written")
@@ -323,7 +323,7 @@ func _test_storage_unavailable() -> void:
 	var store = _store(mem)
 	var res: Dictionary = store.load_save()
 	_check(not bool(res["ok"]) and (res["notices"] as Array).has("storage_unavailable"), "unreadable storage -> storage_unavailable")
-	_check(store.data["team"].size() == 3, "unavailable storage still gives a playable in-memory save")
+	_check(store.data["team"].size() == 0, "unavailable storage keeps the new-player state")
 	var w: Dictionary = _unlock(store, "caterpie")
 	_check(not bool(w["ok"]) and str(w["error"]) == "unavailable", "writes fail honestly when storage unavailable")
 	# Web：local_set 吞掉异常（隐私模式）→ 探测写入读不回来
@@ -395,7 +395,7 @@ func _test_multi_tab_merge() -> void:
 	var rb2: Dictionary = b.transact(func(doc: Dictionary) -> Dictionary:
 		(doc["seen"] as Array).append("kakuna")
 		return {})
-	_check(bool(rb2["ok"]) and b.data["team"] == ["weedle", "charmander", "squirtle"], "team taken from the newer save on merge (%s)" % [b.data["team"]])
+	_check(bool(rb2["ok"]) and b.data["team"] == ["weedle", "caterpie"], "team taken from the newer save on merge (%s)" % [b.data["team"]])
 	_check((b.data["stage_clears"] as Dictionary).has("stage_01") and (b.data["seen"] as Array).has("kakuna"), "stage clears and local change kept")
 	# 合并不会降低已结算集合
 	var rset: Dictionary = a.transact(func(doc: Dictionary) -> Dictionary:
@@ -451,7 +451,7 @@ func _test_export_import() -> void:
 	dst.load_save()
 	var before_rev: int = int(dst.data["revision"])
 	var pv: Dictionary = dst.preview_import(str(ex["text"]))
-	_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == 5 and int((pv["summary"] as Dictionary)["cleared"]) == 1, "preview shows summary (%s)" % [pv])
+	_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == 2 and int((pv["summary"] as Dictionary)["cleared"]) == 1, "preview shows summary (%s)" % [pv])
 	_check(not (dst.data["unlocked"] as Array).has("caterpie"), "preview does not change progress before confirmation")
 	var cf: Dictionary = dst.confirm_import()
 	_check(bool(cf["ok"]), "confirm import writes")
@@ -539,7 +539,7 @@ func _test_sanitize() -> void:
 	_check(not (s["unlocked"] as Array).has("rattata") and (s["claimed_egg_sources"] as Array).is_empty() and int(s["egg_marks"]) == 0, "v5: old claimed stage rewards neither unlock families nor grant egg marks")
 	_check(s["seen"] == ["metapod"], "unknown forms dropped (%s)" % [s["seen"]])
 	_check((s["stage_clears"] as Dictionary).has("stage_02") and (s["stage_clears"] as Dictionary).has("removed_stage") and s["claimed_rewards"] == ["stage:stage_02:first_clear", "stage:removed_stage:first_clear"], "v6: old stage clears / claimed rewards kept as history, malformed entries dropped (%s)" % [s["claimed_rewards"]])
-	_check(s["team"] == ["caterpie", "bulbasaur", "charmander"], "team keeps unlocked members, fills from starters (%s)" % [s["team"]])
+	_check(s["team"] == ["caterpie"], "team keeps only unlocked members (%s)" % [s["team"]])
 	_check((s["settled_battles"] as Array).size() == 64 and str((s["settled_battles"] as Array)[0]) == "b16", "settled battles keep the latest 64")
 	var st: Dictionary = s["settings"]
 	_check(st.is_empty(), "invalid settings fields dropped, no defaults injected (%s)" % [st])
@@ -854,13 +854,13 @@ func _test_final_b6_deep_nesting() -> void:
 		var pv: Dictionary = st2.preview_import(JSON.stringify(env))
 		# 超过 JSON 解析器自身的嵌套上限（约 1024 层）时整段文本无法解析 → bad_payload；两种结果都不产生引擎错误
 		if depth < 1000:
-			_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == 5, "B-6 / X-8: depth %d element inside a known array dropped, import ok (%s)" % [depth, pv])
+			_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == 2, "B-6 / X-8: depth %d element inside a known array dropped, import ok (%s)" % [depth, pv])
 		else:
 			_check(str(pv["error"]) == "bad_payload", "B-6: depth %d beyond the JSON parser limit -> bad_payload" % depth)
 		var legacy = HookBackend.new()
 		legacy.data[SaveStore.LEGACY_TEAM_KEY] = "[" + deep + "]"
 		var st3 = _store(legacy)
-		_check(bool(st3.load_save()["ok"]) and st3.data["team"].size() == 3, "B-6: depth %d legacy team ignored safely" % depth)
+		_check(bool(st3.load_save()["ok"]) and st3.data["team"].size() == (3 if depth < 1000 else 0), "B-6: depth %d legacy team ignored safely" % depth)
 	_check(SaveStore.too_deep([[[[[[[[[1]]]]]]]]]) and not SaveStore.too_deep({"a": {"b": [1]}}), "B-6: depth checker")
 
 
@@ -931,7 +931,7 @@ func _test_round3_b6_every_field() -> void:
 		st.load_save()
 		# 字段整体被替换成深嵌套：标量 / 结构字段 → 判损坏回退备份；数组字段 → 元素被丢弃（该字段内容本身已不可用）
 		if field == "unlocked":
-			_check(st.data["team"].size() == 3, "B-6: deep '%s' in main -> loads without engine errors" % field)
+			_check(st.data["team"].is_empty(), "B-6: deep '%s' in main -> loads without engine errors" % field)
 		else:
 			_check((st.data["unlocked"] as Array).has("weedle"), "B-6: deep '%s' in main -> progress kept (backup or projection)" % field)
 		var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": 1, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(text), "payload": text}

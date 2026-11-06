@@ -191,6 +191,7 @@ func _test_resume_after_content_update() -> void:
 	svc.pve_data = (loaded["data"] as Dictionary).duplicate(true)
 	svc.accepted_sim_scripts.append(OutcomeSim)
 	svc.load_progress()
+	_activate_existing(svc)
 	var b: Dictionary = svc.begin_pve("hard")
 	var tid: String = str((b["encounter"] as Dictionary).get("template_id", ""))
 	_check(bool(b["ok"]) and tid != "", "real rules: hard run issued (%s)" % tid)
@@ -223,11 +224,22 @@ func _setup(svc) -> void:
 	svc.accepted_sim_scripts.append(OutcomeSim)
 
 
+func _activate_existing(svc) -> void:
+	if not svc.unlocked_families().is_empty():
+		return
+	svc._commit(func(doc: Dictionary) -> Dictionary:
+		doc["unlocked"] = Array(svc.content.starter_families)
+		doc["team"] = Array(svc.content.starter_families)
+		doc["online_team"] = Array(svc.content.starter_families)
+		return {})
+
+
 func _service(mem = null, p_lock = null, clock: Callable = Callable()):
 	var backend = mem if mem != null else Backends.MemoryBackend.new()
 	var svc = ProgressService.new(backend, null, clock, _next_id, p_lock)
 	_setup(svc)
 	svc.load_progress()
+	_activate_existing(svc)
 	return svc
 
 
@@ -288,6 +300,7 @@ func _test_begin_new_save() -> void:
 	empty.pve_rules = StubRules
 	empty.pve_data = {"templates": []}
 	empty.load_progress()
+	_activate_existing(empty)
 	_check(str(empty.begin_pve("easy")["error"]) == "no_encounter" and empty.data()["active_run"] == null, "no encounter -> no_encounter, nothing written")
 	var no_rules = ProgressService.new(Backends.MemoryBackend.new(), null, Callable(), _next_id)
 	no_rules.pve_rules = null
@@ -404,8 +417,10 @@ func _test_settle_rules() -> void:
 	_check(int(w2["egg_marks"]) == 2 and w2["pending_quality"] == [2, 0], "second win 2/3")
 	var egg: Dictionary = w3["egg"]
 	_check(bool(w3["mark_gained"]) and int(w3["egg_marks"]) == 0 and (w3["pending_quality"] as Array).is_empty() and not egg.is_empty() and not egg.has("family_id") and (fresh.data()["eggs"] as Array).size() == 1, "third win -> exactly 1 egg, marks and pending quality reset")
-	var expect: Dictionary = EggRules.draw_egg({"player_id": fresh.data()["player_id"], "unlocked": ["bulbasaur", "charmander", "squirtle"], "eggs": [], "egg_awards_count": 0, "rare_drought": 0}, fresh.content, "", "", 3)
-	_check(str(egg["tier"]) == str(expect["egg"]["tier"]) and str((fresh.data()["eggs"] as Array)[0]["family_id"]) == str(expect["egg"]["family_id"]), "egg drawn deterministically with quality sum 3")
+	var saved_egg: Dictionary = (fresh.data()["eggs"] as Array)[0]
+	var reloaded_egg: Dictionary = (_service(mem).data()["eggs"] as Array)[0]
+	_check(str(saved_egg["tier"]) == fresh.content.tier_of_family(str(saved_egg["family_id"])) and saved_egg == reloaded_egg,
+		"egg tier and family persist after encounter-weighted draw")
 	_check(_invariant(fresh.data()), "invariant: wins = 3 x eggs + marks, pending quality size = marks")
 	_check(fresh.pending_tips() == ["incubator"], "first egg -> incubator tip")
 
@@ -585,6 +600,7 @@ func _test_review_regressions() -> void:
 	strict.pve_rules = StubRules
 	strict.pve_data = ENCOUNTERS.duplicate(true)
 	strict.load_progress()
+	_activate_existing(strict)
 	var bs: Dictionary = strict.begin_pve("easy")
 	_check(not strict.bind_battle(str(bs["run_id"]), OutcomeSim.new()), "non-BattleSim object cannot be bound")
 	var BattleSim := load("res://scripts/battle/battle_sim.gd")
@@ -661,6 +677,7 @@ func _test_lease_fallback() -> void:
 	ms[0] += 200
 	a.poll(0.2)
 	_check(a.is_writer(), "lease: claim confirmed after the delay")
+	_activate_existing(a)
 	var b = mk.call("b")
 	ms[0] += 200
 	b.poll(0.2)
@@ -688,6 +705,7 @@ func _test_lease_fallback() -> void:
 	var d = mk.call("d", mem7)
 	ms[0] += 200
 	d.poll(0.2)
+	_activate_existing(d)
 	var run: Dictionary = d.begin_pve("hard")
 	var sim := _sim(d, str(run["run_id"]))
 	# 另一标签抢到租约（d 后台未续期）
@@ -731,6 +749,7 @@ func _test_lease_fallback() -> void:
 	var solo_svc = mk.call("solo", mem2)
 	ms[0] += 200
 	solo_svc.poll(0.2)
+	_activate_existing(solo_svc)
 	var r: Dictionary = solo_svc.begin_pve("easy")
 	var s := _sim(solo_svc, str(r["run_id"]))
 	now[0] += 60
@@ -747,6 +766,7 @@ func _test_real_rules() -> void:
 	svc.pve_data = ENCOUNTERS.duplicate(true)
 	svc.accepted_sim_scripts.append(OutcomeSim)
 	svc.load_progress()
+	_activate_existing(svc)
 	var b: Dictionary = svc.begin_pve("hard")
 	_check(bool(b["ok"]) and str(b["encounter"].get("template_id", "")) in ["h_ghost", "h_rock"], "real PveRules: hard solo pick from solo templates (%s)" % [b.get("encounter", {}).get("template_id", "")])
 	var fresh = ProgressService.new(mem, null, Callable(), _next_id)

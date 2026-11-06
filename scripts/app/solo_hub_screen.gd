@@ -145,6 +145,26 @@ func _ready() -> void:
 		progress.changed.connect(refresh)
 	refresh()
 	_show_pending_rewards()
+	if progress.unlocked_families().is_empty():
+		_show_starter_choice.call_deferred()
+
+
+func _show_starter_choice() -> void:
+	if not is_inside_tree() or not progress.unlocked_families().is_empty():
+		return
+	var choices: Array = []
+	for fam in progress.content.starter_families:
+		choices.append({"name": str(fam), "text": progress.content.family_name(str(fam)),
+			"accent": UiStyle.GREEN, "action": _choose_starter.bind(str(fam))})
+	_open_dialog().show_message(Loc.t("progress.starter.title"), Loc.t("progress.starter.body"), choices)
+
+
+func _choose_starter(fam: String) -> void:
+	var result: Dictionary = progress.choose_starter(fam)
+	if bool(result.get("ok", false)):
+		show_eggs.call_deferred()
+	else:
+		_open_dialog().show_message(Loc.t("progress.save.failed"), error_text(str(result.get("error", "write_failed"))))
 
 
 func _build_notice(col: VBoxContainer) -> void:
@@ -272,6 +292,7 @@ func _build_scroll(col: VBoxContainer) -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	_entry(list, "Team", UiStyle.GREEN, show_team, 112.0)
+	_entry(list, "Eggs", UiStyle.GOLD, show_eggs, 112.0)
 	_entry(list, "Pokedex", UiStyle.LINK_ACCENT, show_pokedex, 112.0)
 
 
@@ -365,6 +386,7 @@ func refresh() -> void:
 	_refresh_difficulties()
 	_set_entry("Pokedex", Loc.t("progress.hub.dex"), Loc.t("progress.hub.dex_hint", {"unlocked": int(counts["unlocked"]), "seen": int(counts["seen"]), "total": content.forms.size()}))
 	_set_entry("Team", Loc.t("progress.hub.team"), Loc.t("progress.hub.team_hint", {"names": content.family_list_text(progress.get_team())}))
+	_set_entry("Eggs", Loc.t("progress.hub.eggs"), Loc.t("progress.hub.eggs_bag", {"count": int(progress.egg_summary().get("queued", 0))}))
 	back_button.text = Loc.t("progress.hub.back")
 	retry_button.text = Loc.t("progress.save.retry")
 	dismiss_button.text = Loc.t("progress.dialog.dismiss")
@@ -446,7 +468,7 @@ func _refresh_difficulties() -> void:
 	challenge_button.disabled = not can_play
 	challenge_button.text = Loc.t("progress.hub.challenge_resume" if selected_difficulty == run_diff else "progress.hub.challenge_start")
 	if not can_play:
-		diff_hint.text = Loc.t("progress.hub.pve_readonly")
+		diff_hint.text = Loc.t("progress.starter.hatch_hint") if progress.unlocked_families().size() < 3 else Loc.t("progress.hub.pve_readonly")
 	elif selected_difficulty == run_diff:
 		diff_hint.text = Loc.t("progress.hub.diff_resume", {"npc": encounter_npc(run.get("encounter", {}))})
 	else:
@@ -559,6 +581,7 @@ func show_preview(begin_result: Dictionary) -> void:
 	s.name = "PvePreview"
 	s.setup(progress, icons, begin_result)
 	s.fight_requested.connect(_on_fight_requested)
+	s.team_requested.connect(func() -> void: show_team(begin_result))
 	# 返回不放弃：active_run 保留，主页对应难度显示"继续上一场"
 	s.back_requested.connect(_close_page)
 	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
@@ -635,20 +658,27 @@ func show_pokedex() -> void:
 	_open_page(s)
 
 
-func show_team() -> void:
+func show_team(return_to_preview: Dictionary = {}) -> void:
 	var s: Control = TeamPickerScreen.new()
 	s.name = "TeamPicker"
 	s.setup(icons, progress.get_team(), progress)
-	s.team_confirmed.connect(_on_team_confirmed.bind(s))
-	s.back_requested.connect(_close_page)
+	s.team_confirmed.connect(_on_team_confirmed.bind(s, return_to_preview))
+	s.back_requested.connect(func() -> void:
+		if return_to_preview.is_empty():
+			_close_page()
+		else:
+			show_preview(return_to_preview))
 	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
 	_open_page(s)
 
 
-func _on_team_confirmed(team: Array, picker: Control) -> void:
+func _on_team_confirmed(team: Array, picker: Control, return_to_preview: Dictionary = {}) -> void:
 	var res: Dictionary = progress.set_team(team)
 	if bool(res.get("ok", false)):
-		_close_page()
+		if return_to_preview.is_empty():
+			_close_page()
+		else:
+			show_preview(return_to_preview)
 		return
 	var code: String = str(res.get("error", "write_failed"))
 	if progress.is_team_error(code):

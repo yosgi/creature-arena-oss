@@ -192,7 +192,42 @@ func is_waiting_for_other_tab() -> bool:
 
 # 只有写者能开始随机挑战（非写者打完也无法结算），且存档必须可写
 func can_play_pve() -> bool:
-	return is_writer() and can_save()
+	return is_writer() and can_save() and get_team().size() == ContentIndex.TEAM_SIZE
+
+
+# 新档选择一只初始伙伴，并一次发放五颗可立即孵化的入门蛋。
+func choose_starter(family_id: String) -> Dictionary:
+	if not content.starter_families.has(family_id):
+		return {"ok": false, "error": "unknown_family"}
+	var at: String = EggRules.iso_utc(now_floor())
+	var mutate := func(doc: Dictionary) -> Dictionary:
+		if not (doc.get("unlocked", []) as Array).is_empty() or not (doc.get("eggs", []) as Array).is_empty():
+			return {"abort": "already_started"}
+		doc["unlocked"] = [family_id]
+		doc["team"] = [family_id]
+		doc["online_team"] = [family_id]
+		var pid: String = str(doc["player_id"])
+		var rng := EggRules.DigestRng.new(pid + ":starter_eggs")
+		var reserved := {}
+		reserved[family_id] = true
+		for tier in ["rare", "common", "common", "common", "common"]:
+			var choices: Array = []
+			for fam in content.egg_tier_families(tier):
+				if not reserved.has(str(fam)):
+					choices.append(str(fam))
+			if choices.is_empty():
+				return {"abort": "no_encounter"}
+			var fam: String = str(choices[EggRules.pick_index(rng.next_unit(), choices.size())])
+			reserved[fam] = true
+			var seq: int = (doc["eggs"] as Array).size()
+			(doc["eggs"] as Array).append({"egg_id": EggRules.egg_id_for(pid, seq), "seq": seq,
+				"source_reward_id": "stage:starter_bonus_%d:first_clear" % seq, "tier": tier,
+				"family_id": fam, "commemorative": false, "duration_sec": int(content.egg_tier_hatch_sec(tier)),
+				"awarded_at_utc": at, "started_at_utc": null, "ready_at_utc": null, "hatched_at_utc": null})
+		doc["egg_awards_count"] = 5
+		return {}
+	var res := _commit(mutate)
+	return {"ok": bool(res["ok"]), "error": str(res.get("error", ""))}
 
 
 func can_import() -> bool:
@@ -699,6 +734,8 @@ func begin_pve(difficulty: String) -> Dictionary:
 	var pdata := _encounters()
 	if r == null or pdata.is_empty():
 		return fail.call(ERR_NO_ENCOUNTER)
+	if get_team().size() != ContentIndex.TEAM_SIZE:
+		return fail.call("team_size")
 	if not _flush_unsettled():
 		return fail.call(ERR_UNSETTLED_PENDING)
 	var cur := _active_run_raw()
@@ -865,7 +902,10 @@ func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictiona
 				_bump_stat(doc, d, "losses")
 				return {"won": false, "difficulty": d}
 			_bump_stat(doc, d, "wins")
-			var aw: Dictionary = EggRules.award_win(doc, src, d, content, at)
+			var encounter := _encounter_for(run)
+			var solo: Variant = encounter.get("solo", {})
+			var opponents: Array = (solo as Dictionary).get("team", []) if solo is Dictionary else []
+			var aw: Dictionary = EggRules.award_win(doc, src, d, content, at, opponents)
 			if bool(aw["gained"]):
 				var show: Array = doc["unannounced_rewards"]
 				if not show.has(src):

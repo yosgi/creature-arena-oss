@@ -70,6 +70,11 @@ func _test_progress_mode(locale: String) -> void:
 	# 接入进度：只有初始 3 条可选
 	var svc = ProgressService.new(Backends.MemoryBackend.new())
 	svc.load_progress()
+	svc._commit(func(doc: Dictionary) -> Dictionary:
+		doc["unlocked"] = Array(svc.content.starter_families)
+		doc["team"] = Array(svc.content.starter_families)
+		doc["online_team"] = Array(svc.content.starter_families)
+		return {})
 	var picker := TeamPicker.new()
 	picker.setup(null, [], svc)
 	vp.add_child(picker)

@@ -20,9 +20,10 @@ func _initialize() -> void:
 	var idx = ContentIndex.load_default()
 	var store = SaveStore.new(null, idx)
 	var doc: Dictionary = store.fresh_doc()
-	_check(doc.has("online_team") and (doc["online_team"] as Array).size() == 3, "new save has online team")
+	_check(doc.has("online_team") and (doc["online_team"] as Array).is_empty(), "new save waits for starter and egg hatches")
 	var solo := ["bulbasaur", "charmander", "squirtle"]
 	var online := ["squirtle", "bulbasaur", "charmander"]
+	doc["unlocked"] = solo.duplicate()
 	doc["team"] = solo
 	doc["online_team"] = online
 	var normalized: Dictionary = SaveStore.sanitize(doc, idx)

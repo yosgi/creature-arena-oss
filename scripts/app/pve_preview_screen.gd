@@ -14,6 +14,7 @@ const FormIcons := preload("res://scripts/progress/form_icons.gd")
 
 signal fight_requested(begin_result: Dictionary)
 signal back_requested()
+signal team_requested()
 signal ui_sound(ui_id: String)
 
 const ICON_SIZE := 120.0
@@ -32,10 +33,14 @@ var resumed_label: Label
 var team_title: Label
 var team_names: Array[Label] = []
 var team_icons: Array[TextureRect] = []
+var own_team_title: Label
+var own_team_names: Array[Label] = []
+var own_team_icons: Array[TextureRect] = []
 var terrain_label: Label
 var reward_label: Label
 var back_note: Label
 var fight_button: Button
+var edit_button: Button
 var back_button: Button
 var _fired := false
 
@@ -127,6 +132,31 @@ func _ready() -> void:
 		name_label.set_meta("family", str(fam))
 		cell.add_child(name_label)
 		team_names.append(name_label)
+	var own_panel := UiStyle.make_panel()
+	own_panel.name = "OwnTeam"
+	col.add_child(own_panel)
+	var own_col := UiStyle.make_vbox(10)
+	own_panel.add_child(own_col)
+	own_team_title = UiStyle.make_label("", 28, UiStyle.WHITE)
+	own_col.add_child(own_team_title)
+	var own_row := UiStyle.make_hbox(8)
+	own_col.add_child(own_row)
+	for fam in progress.get_team():
+		var cell := UiStyle.make_vbox(4)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		own_row.add_child(cell)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cell.add_child(icon)
+		icons.request(icon, str(progress.content.form(progress.content.stage1_form(str(fam))).get("sprite_dir", "")))
+		own_team_icons.append(icon)
+		var label := UiStyle.make_label("", 24, UiStyle.WHITE)
+		label.set_meta("family", str(fam))
+		cell.add_child(label)
+		own_team_names.append(label)
 	terrain_label = UiStyle.make_label("", 24, UiStyle.MUTED)
 	terrain_label.name = "Terrain"
 	col.add_child(terrain_label)
@@ -140,7 +170,17 @@ func _ready() -> void:
 	fight_button = UiStyle.make_button("", DIFFICULTY_COLORS.get(d, UiStyle.PLAYER_ACCENT), 38, 124)
 	fight_button.name = "Fight"
 	fight_button.pressed.connect(fight)
-	col.add_child(fight_button)
+	var actions := UiStyle.make_hbox(10)
+	col.add_child(actions)
+	fight_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(fight_button)
+	edit_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 30, 124)
+	edit_button.name = "EditTeam"
+	edit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		team_requested.emit())
+	actions.add_child(edit_button)
 	back_note = UiStyle.make_label("", 22, UiStyle.DIM)
 	col.add_child(back_note)
 	back_button = UiStyle.make_button("", UiStyle.DIM, 30, 88)
@@ -193,6 +233,9 @@ func refresh() -> void:
 	difficulty_label.text = Loc.t("progress.preview.difficulty", {"difficulty": dname, "power": power, "quality": quality})
 	resumed_label.text = Loc.t("progress.preview.resumed")
 	team_title.text = Loc.t("progress.preview.team")
+	own_team_title.text = Loc.t("progress.preview.own_team")
+	for l in own_team_names:
+		l.text = progress.content.family_name(str(l.get_meta("family")))
 	# 未遇见过的进化线不剧透：剪影 + ？？？（对战中见过或解锁后才显示）
 	for l in team_names:
 		l.text = progress.family_display_name(str(l.get_meta("family")))
@@ -205,6 +248,7 @@ func refresh() -> void:
 		terrain_label.text = Loc.t("progress.preview.terrain_none")
 	reward_label.text = Loc.t("progress.preview.reward", {"marks": int(progress.egg_marks())})
 	fight_button.text = Loc.t("progress.preview.start")
+	edit_button.text = Loc.t("progress.preview.edit_team")
 	back_note.text = Loc.t("progress.preview.back_note")
 	back_button.text = Loc.t("progress.back")
 
@@ -215,7 +259,9 @@ func fight() -> void:
 		return
 	_fired = true
 	ui_sound.emit("ui_click")
-	fight_requested.emit(begin.duplicate(true))
+	var result := begin.duplicate(true)
+	result["player_team"] = progress.get_team()
+	fight_requested.emit(result)
 
 
 func go_back() -> void:

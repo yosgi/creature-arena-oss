@@ -108,6 +108,12 @@ func _service(mem):
 	svc.ticks = _ticks
 	svc.accepted_sim_scripts.append(OutcomeSim)
 	svc.load_progress()
+	if svc.unlocked_families().is_empty():
+		svc._commit(func(doc: Dictionary) -> Dictionary:
+			doc["unlocked"] = Array(svc.content.starter_families)
+			doc["team"] = Array(svc.content.starter_families)
+			doc["online_team"] = Array(svc.content.starter_families)
+			return {})
 	_inject_pve(svc)
 	return svc
 

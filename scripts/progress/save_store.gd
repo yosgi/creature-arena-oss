@@ -69,7 +69,7 @@ const MAX_DOC_DEPTH := 8            # 存档 / 导入 JSON 的最大嵌套层数
 const MAX_QUARANTINE_ENTRIES := 4
 const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "online_team", "settings",
 	"egg_marks", "egg_awards_count", "eggs", "claimed_egg_sources", "incubator_egg_id", "rare_drought", "time_floor_utc", "time_anomalies", "pending_coop_results", "tips_shown", "legacy_v1",
-	"pending_win_quality", "pve_run_seq", "pve_settled_seq", "active_run", "last_template", "rewarded_run_ids", "rewarded_difficulty", "pve_stats", "legacy_v2"]
+	"pending_win_quality", "pending_encounter_families", "pve_run_seq", "pve_settled_seq", "active_run", "last_template", "rewarded_run_ids", "rewarded_difficulty", "pve_stats", "legacy_v2"]
 const EGG_KEYS: Array[String] = ["egg_id", "seq", "source_reward_id", "tier", "family_id", "commemorative", "duration_sec", "awarded_at_utc", "started_at_utc", "ready_at_utc", "hatched_at_utc"]
 const COOP_KEYS: Array[String] = ["claim_token", "room_id", "stage_id", "battle_id", "seat", "difficulty", "created_at_utc", "settled"]
 const ACTIVE_RUN_KEYS: Array[String] = ["run_id", "seq", "difficulty", "seed", "template_id", "started_at_utc", "encounter_json"]
@@ -270,6 +270,7 @@ func fresh_doc() -> Dictionary:
 		"tips_shown": [],
 		"legacy_v1": false,
 		"pending_win_quality": [],
+		"pending_encounter_families": [],
 		"pve_run_seq": 0,
 		"pve_settled_seq": 0,
 		"active_run": null,
@@ -645,10 +646,8 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	# 孵蛋字段（v2）与随机 AI 挑战字段（v3）：蛋、奖励源、印记、品质分、保底、孵化槽、时间下限、合作凭据、单人对局…；
 	# 返回已孵出的进化线
 	var hatched_families: Array = EggRules.sanitize_into(doc, out, idx)
-	# 解锁集合：起始 + 存档 + 已孵出的蛋
+	# 旧档保留自身解锁；新档从选择一只初始伙伴开始。
 	var unlocked_set := {}
-	for fam in idx.starter_families:
-		unlocked_set[str(fam)] = true
 	for fam in _strings(doc.get("unlocked", [])):
 		unlocked_set[idx.map_family(fam)] = true
 	for fam in hatched_families:
@@ -690,6 +689,12 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	out["team"] = repair_team(_strings(doc.get("team", [])), unlocked, idx)
 	out["online_team"] = repair_team(_strings(doc.get("online_team", doc.get("team", []))), unlocked, idx)
 	out["settings"] = sanitize_settings(doc.get("settings", {}))
+	var pending_encounters: Array = []
+	if int(out.get("egg_marks", 0)) > 0:
+		for fam in _strings(doc.get("pending_encounter_families", [])):
+			if idx.tier_of_family(fam) != "" and not pending_encounters.has(fam):
+				pending_encounters.append(fam)
+	out["pending_encounter_families"] = pending_encounters.slice(0, 9)
 	return out
 
 
@@ -784,6 +789,7 @@ static func serialize(doc: Dictionary) -> String:
 		"tips_shown": _strings(doc.get("tips_shown", [])),
 		"legacy_v1": bool(doc.get("legacy_v1", false)),
 		"pending_win_quality": _ints(doc.get("pending_win_quality", [])),
+		"pending_encounter_families": _strings(doc.get("pending_encounter_families", [])),
 		"pve_run_seq": int(doc.get("pve_run_seq", 0)),
 		"pve_settled_seq": int(doc.get("pve_settled_seq", 0)),
 		"active_run": _active_run_out(doc.get("active_run", null)),
@@ -916,6 +922,14 @@ static func merge(stored: Dictionary, mine: Dictionary, idx = null) -> Dictionar
 			clears[sid] = {"first_clear_at": earlier_time(str((clears[sid] as Dictionary).get("first_clear_at", "")), at) if clears.has(sid) else at}
 	out["stage_clears"] = clears
 	EggRules.merge_into(out, mine, idx if idx != null else ContentIndex.load_default())
+	if int(out.get("egg_marks", 0)) > 0:
+		var candidates: Array = _strings(out.get("pending_encounter_families", []))
+		for fam in _strings(mine.get("pending_encounter_families", [])):
+			if not candidates.has(fam):
+				candidates.append(fam)
+		out["pending_encounter_families"] = candidates.slice(0, 9)
+	else:
+		out["pending_encounter_families"] = []
 	return out
 
 

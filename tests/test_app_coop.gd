@@ -1685,6 +1685,11 @@ func _test_real_progress_service() -> void:
 			print("skip real progress coop check: missing ", m)
 			return
 	svc.load_progress()
+	svc._commit(func(doc: Dictionary) -> Dictionary:
+		doc["unlocked"] = Array(svc.content.starter_families)
+		doc["team"] = Array(svc.content.starter_families)
+		doc["online_team"] = Array(svc.content.starter_families)
+		return {})
 	var C = RemoteSession.CoopClaims
 	_check(C.local_team(svc).size() == 3, "real: local team from progress")
 	var bid := "b0123456789abcdef"

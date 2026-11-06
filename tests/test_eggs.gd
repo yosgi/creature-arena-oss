@@ -192,6 +192,13 @@ func _service(mem = null, p_lock = null):
 	svc.pve_data = ENCOUNTERS.duplicate(true)
 	svc.accepted_sim_scripts.append(OutcomeSim)
 	svc.load_progress()
+	# Most progression cases exercise an established three-member save. New-player onboarding is covered separately.
+	if svc.unlocked_families().is_empty():
+		svc._commit(func(doc: Dictionary) -> Dictionary:
+			doc["unlocked"] = Array(content.starter_families)
+			doc["team"] = Array(content.starter_families)
+			doc["online_team"] = Array(content.starter_families)
+			return {})
 	return svc
 
 
@@ -777,7 +784,7 @@ func _test_legacy_upgrade() -> void:
 	for fam in _v1_doc()["unlocked"]:
 		if not (d["unlocked"] as Array).has(fam):
 			keep_ok = false
-	_check(keep_ok and (d["unlocked"] as Array).has("charmander"), "all old unlocks kept, new starter added (%s)" % [d["unlocked"]])
+	_check(keep_ok, "all old unlocks kept (%s)" % [d["unlocked"]])
 	_check(d["team"] == ["caterpie", "pikachu", "squirtle"] and (d["stage_clears"] as Dictionary).size() == 2 and (d["seen"] as Array).has("onix") and str(d["player_id"]) == "12".repeat(16), "team, old clears (history), seen and player id kept")
 	_check(int(d["egg_marks"]) == 0 and (d["eggs"] as Array).is_empty() and (d["pending_win_quality"] as Array).is_empty() and (d["rewarded_run_ids"] as Array).is_empty(), "old clears never turn into wins")
 	_check((d["unannounced_rewards"] as Array).is_empty() and svc.take_unshown_rewards().is_empty(), "old unannounced stage rewards dropped")

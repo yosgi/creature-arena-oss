@@ -77,6 +77,11 @@ func _run() -> void:
 func _service():
 	var svc = ProgressService.new(Backends.MemoryBackend.new())
 	svc.load_progress()
+	svc._commit(func(doc: Dictionary) -> Dictionary:
+		doc["unlocked"] = Array(svc.content.starter_families)
+		doc["team"] = Array(svc.content.starter_families)
+		doc["online_team"] = Array(svc.content.starter_families)
+		return {})
 	_inject_pve(svc)
 	return svc
 
@@ -121,7 +126,7 @@ func _test_hub_list(locale: String) -> void:
 	await _frames(3)
 	sounds.clear()
 	var touch = TouchList.of(hub.scroll)
-	_check(touch != null and touch.item_count() == 2, "[%s] hub team and dex entries use touch_list (%d)" % [locale, touch.item_count() if touch != null else -1])
+	_check(touch != null and touch.item_count() == 3, "[%s] hub team, eggs and dex entries use touch_list (%d)" % [locale, touch.item_count() if touch != null else -1])
 	touch.clock_msec = func() -> int: return now_ms
 	_check_layout(hub, "[%s] hub" % locale)
 	for b in [hub.diff_selector, hub.challenge_button]:

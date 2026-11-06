@@ -365,13 +365,14 @@ static func _cycle_tier(idx, tier: String, avail: Dictionary) -> String:
 
 
 # 确定性抽一颗蛋（不修改 doc）：quality_sum 为三场品质分之和（0..6）。返回 {egg, drought_after, pity}
-static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, quality_sum: int = 0) -> Dictionary:
+static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, quality_sum: int = 0, encountered: Array = []) -> Dictionary:
 	var seq: int = int(doc.get("egg_awards_count", 0))
 	var pid: String = str(doc.get("player_id", ""))
 	var rng := rng_for(pid, seq)
 	# 两个随机数总是都取：结果只取决于 player_id、序号与品质分之和
 	var u_tier := rng.next_unit()
 	var u_pick := rng.next_unit()
+	var u_encounter := rng.next_unit()
 	var avail := available_by_tier(doc, idx)
 	var drought: int = int(doc.get("rare_drought", 0))
 	var rare_left: int = (avail.get(TIER_RARE, []) as Array).size()
@@ -389,6 +390,18 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, qu
 			tier = _weighted_tier(idx, u_tier, tier_weights(idx, quality_sum))
 			if (avail.get(tier, []) as Array).is_empty():
 				tier = _cycle_tier(idx, tier, avail)
+	# 本场真正遇到的、尚未拥有的对手有 35% 定向机会；抽中时仍按其真实稀有度展示。
+	# 这项加成不改变第十颗稀有保底。
+	var bonus_families: Array = []
+	for raw in encountered:
+		var fam: String = str(raw)
+		var family_tier: String = idx.tier_of_family(fam)
+		if family_tier != "" and (avail.get(family_tier, []) as Array).has(fam) and not bonus_families.has(fam):
+			bonus_families.append(fam)
+	var bonus_family := ""
+	if not pity and not bonus_families.is_empty() and u_encounter < 0.35:
+		bonus_family = str(bonus_families[pick_index(u_pick, bonus_families.size())])
+		tier = idx.tier_of_family(bonus_family)
 	var egg := {
 		"egg_id": egg_id_for(pid, seq),
 		"seq": seq,
@@ -405,7 +418,7 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, qu
 	if tier != "":
 		var list: Array = avail[tier]
 		egg["tier"] = tier
-		egg["family_id"] = str(list[pick_index(u_pick, list.size())])
+		egg["family_id"] = bonus_family if bonus_family != "" else str(list[pick_index(u_pick, list.size())])
 		egg["commemorative"] = false
 		egg["duration_sec"] = int(idx.egg_tier_hatch_sec(tier))
 	# 保底计数：抽到稀有或稀有池已空 → 清零；否则 +1
@@ -435,7 +448,7 @@ static func is_rewarded(doc: Dictionary, source_id: String) -> bool:
 
 # 记一场胜利（在同一次存档修改中完成：奖励源 / 印记 / 品质分 / 第三场抽蛋 / 计数 / 保底）。
 # 返回 {gained: 本次新记, already: 之前已记, egg_marks, pending_quality: 修改后的待计品质分, quality, egg: 本次获得的蛋（可能为空）}
-static func award_win(doc: Dictionary, source_id: String, difficulty: String, idx, at_iso: String) -> Dictionary:
+static func award_win(doc: Dictionary, source_id: String, difficulty: String, idx, at_iso: String, encountered: Array = []) -> Dictionary:
 	var q := quality_of(difficulty)
 	if is_rewarded(doc, source_id):
 		return {"gained": false, "already": true, "egg_marks": int(doc.get("egg_marks", 0)), "pending_quality": pending_quality_of(doc).duplicate(),
@@ -454,17 +467,24 @@ static func award_win(doc: Dictionary, source_id: String, difficulty: String, id
 		diffs.erase(str(rewarded.pop_front()))
 	var pending: Array = doc["pending_win_quality"]
 	pending.append(q)
+	var candidates: Array = doc.get("pending_encounter_families", [])
+	for raw in encountered:
+		var fam: String = str(raw)
+		if idx.tier_of_family(fam) != "" and not candidates.has(fam):
+			candidates.append(fam)
+	doc["pending_encounter_families"] = candidates
 	var marks: int = int(doc.get("egg_marks", 0)) + 1
 	var egg := {}
 	if marks >= MARKS_PER_EGG:
 		var total := quality_sum(pending)
-		var d := draw_egg(doc, idx, source_id, at_iso, total)
+		var d := draw_egg(doc, idx, source_id, at_iso, total, candidates)
 		egg = d["egg"]
 		(doc["eggs"] as Array).append(egg)
 		doc["egg_awards_count"] = int(doc.get("egg_awards_count", 0)) + 1
 		doc["rare_drought"] = int(d["drought_after"])
 		marks = 0
 		pending.clear()
+		candidates.clear()
 	doc["egg_marks"] = marks
 	return {"gained": true, "already": false, "egg_marks": marks, "pending_quality": pending.duplicate(), "quality": q, "egg": egg.duplicate()}
 
