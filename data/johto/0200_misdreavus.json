@@ -1,0 +1,346 @@
+{
+  "content_version": "2026-11-06-johto-0200",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 200,
+      "id": "misdreavus",
+      "name_en": "Misdreavus",
+      "name_zh": "梦妖",
+      "type": "ghost",
+      "secondary_type": "",
+      "family_id": "misdreavus",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/misdreavus"
+    }
+  ],
+  "creatures": {
+    "misdreavus": {
+      "display_name": "MISDREAVUS",
+      "type": "ghost",
+      "secondary_type": "",
+      "max_hp": 193,
+      "attack": 14,
+      "defense": 9,
+      "speed": 83,
+      "radius": 14,
+      "placeholder_color": "a5a0d3",
+      "visual_scale": 0.93,
+      "preferred_range": 142,
+      "moves": [
+        "johto_misdreavus_hex",
+        "johto_misdreavus_psybeam"
+      ],
+      "sprite_dir": "res://assets/pokemon/misdreavus",
+      "signature": "johto_misdreavus_shadow_ball",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "johto_misdreavus_spite",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "misdreavus",
+            "name_key": "pokemon.misdreavus.stage1",
+            "sprite_dir": "res://assets/pokemon/misdreavus",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.93,
+            "role": "ranged",
+            "preferred_range": 142,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_misdreavus_hex": {
+      "display_name": "HEX",
+      "type": "ghost",
+      "kind": "projectile",
+      "power": 16,
+      "range": 193,
+      "windup": 0.4,
+      "cooldown": 2.82,
+      "vfx_profile": "hex",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "hex",
+        "source_url": "https://pokeapi.co/api/v2/move/hex/",
+        "game": "cross-version",
+        "name_en": "Hex",
+        "name_zh": "祸不单行"
+      },
+      "projectile_speed": 319,
+      "action_start_interval": 2.07
+    },
+    "johto_misdreavus_psybeam": {
+      "display_name": "PSYBEAM",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 15,
+      "range": 182,
+      "windup": 0.37,
+      "cooldown": 3.05,
+      "vfx_profile": "psybeam",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "psybeam",
+        "source_url": "https://pokeapi.co/api/v2/move/psybeam/",
+        "game": "cross-version",
+        "name_en": "Psybeam",
+        "name_zh": "幻象光线"
+      },
+      "projectile_speed": 341,
+      "action_start_interval": 2.08
+    },
+    "johto_misdreavus_shadow_ball": {
+      "display_name": "SHADOW BALL",
+      "type": "ghost",
+      "kind": "signature",
+      "power": 44,
+      "range": 186,
+      "windup": 1.12,
+      "cooldown": 0,
+      "vfx_profile": "johto_misdreavus_shadow",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "shadow-ball",
+        "source_url": "https://pokeapi.co/api/v2/move/shadow-ball/",
+        "game": "cross-version",
+        "name_en": "Shadow Ball",
+        "name_zh": "暗影球"
+      },
+      "shape": "circle",
+      "radius": 125
+    },
+    "johto_misdreavus_spite": {
+      "display_name": "SPITE",
+      "type": "ghost",
+      "kind": "status",
+      "power": 0,
+      "range": 150,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_misdreavus_spite_fx",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "spite",
+        "source_url": "https://pokeapi.co/api/v2/move/spite/",
+        "game": "cross-version",
+        "name_en": "Spite",
+        "name_zh": "怨恨"
+      },
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 1.55
+    }
+  },
+  "loadouts": {
+    "misdreavus": {
+      "moves": [
+        "johto_misdreavus_hex",
+        "johto_misdreavus_psybeam"
+      ],
+      "signature": "johto_misdreavus_shadow_ball",
+      "partner_skill": "johto_misdreavus_spite",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/misdreavus/",
+        "methods": {
+          "hex": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 23
+          },
+          "psybeam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 28
+          },
+          "shadow-ball": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 41
+          },
+          "spite": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Only the Johto form is included. Spite extends one active ordinary cooldown and cannot start one from zero."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_misdreavus_shadow_ball": "orb"
+  },
+  "partner_profiles": {
+    "johto_misdreavus_spite": {
+      "effects": [
+        {
+          "kind": "extend_cooldown",
+          "target": "enemy",
+          "seconds": 1.0
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "misdreavus": "johto_misdreavus_spite"
+  },
+  "vfx_profiles": {
+    "johto_misdreavus_shadow": {
+      "type": "ghost",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 10,
+          "r0": 58,
+          "life": 0.7,
+          "color": "#b99cf0",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 5,
+          "r": 33,
+          "shape": "orb",
+          "spin": 3.8,
+          "life": 0.62,
+          "color": "#7e62ad"
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 13,
+          "r1": 75,
+          "w": 5,
+          "life": 0.57,
+          "color": "#c09be9",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 4,
+          "spread": 360,
+          "len": 56,
+          "life": 0.52,
+          "color": "#8554be"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 10,
+            "r0": 58,
+            "life": 0.7,
+            "color": "#b99cf0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "point",
+            "r0": 13,
+            "r1": 75,
+            "w": 5,
+            "life": 0.57,
+            "color": "#c09be9",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_misdreavus_spite_fx": {
+      "type": "ghost",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 31,
+          "life": 0.39,
+          "color": "#c1a2dd",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "orbit",
+          "at": "target",
+          "n": 4,
+          "r": 29,
+          "shape": "orb",
+          "spin": 2.4,
+          "life": 0.53,
+          "color": "#bb96d9",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 31,
+            "life": 0.39,
+            "color": "#c1a2dd",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "orbit",
+            "at": "target",
+            "n": 4,
+            "r": 29,
+            "shape": "orb",
+            "spin": 2.4,
+            "life": 0.53,
+            "color": "#bb96d9",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "misdreavus"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "misdreavus"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

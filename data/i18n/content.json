@@ -441,7 +441,8 @@
     "pokemon.umbreon.route": "Umbreon Route",
     "pokemon.murkrow.stage1": "Murkrow",
     "pokemon.slowking.stage2": "Slowking",
-    "pokemon.slowking.route": "Slowking Route"
+    "pokemon.slowking.route": "Slowking Route",
+    "pokemon.misdreavus.stage1": "Misdreavus"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -885,6 +886,7 @@
     "pokemon.umbreon.route": "月亮伊布路线",
     "pokemon.murkrow.stage1": "黑暗鸦",
     "pokemon.slowking.stage2": "呆呆王",
-    "pokemon.slowking.route": "呆呆王路线"
+    "pokemon.slowking.route": "呆呆王路线",
+    "pokemon.misdreavus.stage1": "梦妖"
   }
 }

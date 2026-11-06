@@ -48,6 +48,10 @@ static func apply(sim, partner) -> bool:
 				if target != null and _clear_positive_stages(sim, target):
 					applied += 1
 					target_id = target.id
+			"extend_cooldown":
+				if target != null and _extend_cooldown(target, float(effect.get("seconds", 0.0))):
+					applied += 1
+					target_id = target.id
 			"terrain":
 				var tid := String(effect.get("terrain", ""))
 				if not sim.config.terrain(tid).is_empty():
@@ -71,6 +75,21 @@ static func _clear_positive_stages(sim, target) -> bool:
 			sim.remove_status(target, str(status_id), "haze")
 			cleared = true
 	return cleared
+
+
+static func _extend_cooldown(target, seconds: float) -> bool:
+	var chosen := ""
+	var remaining := 0.0
+	for move_id in target.move_ids:
+		var cooldown := float(target.move_cooldowns.get(move_id, 0.0))
+		if cooldown > remaining:
+			chosen = move_id
+			remaining = cooldown
+	var delay := clampf(seconds, 0.0, 1.2)
+	if chosen.is_empty() or delay <= 0.0:
+		return false
+	target.move_cooldowns[chosen] = remaining + delay
+	return true
 
 
 static func _ally(sim, partner):
