@@ -2008,7 +2008,10 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 
 
 func _spawn_storm_shape(move_id: String, center: Vector2, radius: float, life: float) -> void:
-	if str(_move(move_id).get("type", "")) == "flying":
+	var move := _move(move_id)
+	if str(move.get("pulse_fx", "")) == "sand":
+		_fx.spawn_prim("spiral", center, center, DUST_COLOR, {"r": radius, "n": 3, "turns": 1.35, "life": life})
+	elif str(move.get("type", "")) == "flying":
 		_fx.spawn_prim("spiral", center, center, Color("d8f9e3"), {"r": radius, "n": 2, "turns": 1.8, "life": life})
 	else:
 		_fx.spawn_prim("lattice", center, center, Color("9ee8ff"), {"r": radius, "life": life})

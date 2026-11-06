@@ -1,0 +1,107 @@
+{
+  "family_id": "gligar",
+  "role": "speedster",
+  "batch": "johto",
+  "forms": {
+    "gligar": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "venom_glide",
+      "preferred_range": 47,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.7,
+        "kite_bias": 0.12,
+        "strafe_bias": 0.45,
+        "flank_bias": 0.73,
+        "retreat_hp_ratio": 0.25,
+        "wait_patience": 1.05,
+        "threat_margin": 47,
+        "commit_seconds": 3.4
+      },
+      "vfx": "poison_jab",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_gligar.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "venom_glide": {
+      "counters": {
+        "glide_line": {
+          "max": 1,
+          "decay_seconds": 4.1,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "gligar_glide_tag",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_gligar_acrobatics"
+            ]
+          },
+          "icd": 4.2,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "glide_line",
+              "n": 1
+            }
+          ],
+          "decision": "gligar_glide_tag",
+          "vfx": "johto_gligar_wing",
+          "sfx": ""
+        },
+        {
+          "id": "gligar_venom_follow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_gligar_poison_jab"
+            ],
+            "require": {
+              "counter": {
+                "id": "glide_line",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "glide_line",
+              "n": 0
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "poisoned",
+              "duration": 3.15
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.4
+            }
+          ],
+          "decision": "gligar_venom_follow",
+          "vfx": "poison_jab",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
