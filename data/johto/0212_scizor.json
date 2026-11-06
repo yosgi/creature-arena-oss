@@ -1,0 +1,477 @@
+{
+  "content_version": "2026-11-06-johto-0212",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 212,
+      "id": "scizor",
+      "name_en": "Scizor",
+      "name_zh": "巨钳螳螂",
+      "type": "bug",
+      "secondary_type": "steel",
+      "family_id": "scizor",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/scizor"
+    }
+  ],
+  "creatures": {
+    "scizor": {
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 2,
+            "form_id": "scizor",
+            "name_key": "pokemon.scizor.stage2",
+            "sprite_dir": "res://assets/pokemon/scizor",
+            "hp_mult": 1.06,
+            "attack_mult": 1.0,
+            "defense_mult": 1.17,
+            "speed_mult": 0.8,
+            "visual_scale": 1.11,
+            "role": "melee",
+            "preferred_range": 45,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_scizor_bullet_punch": {
+      "display_name": "BULLET PUNCH",
+      "type": "steel",
+      "kind": "dash",
+      "power": 15,
+      "range": 110,
+      "windup": 0.25,
+      "cooldown": 4.12,
+      "vfx_profile": "johto_scizor_jet_pincer",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "bullet-punch",
+        "source_url": "https://pokeapi.co/api/v2/move/bullet-punch/",
+        "game": "cross-version",
+        "name_en": "Bullet Punch",
+        "name_zh": "子弹拳"
+      },
+      "dash_speed": 415,
+      "dash_distance": 110,
+      "dash_min_edge": 16,
+      "dash_contact_only": true,
+      "action_start_interval": 1.91
+    },
+    "johto_scizor_fury_cutter": {
+      "display_name": "FURY CUTTER",
+      "type": "bug",
+      "kind": "melee",
+      "power": 15,
+      "range": 57,
+      "windup": 0.3,
+      "cooldown": 2.65,
+      "vfx_profile": "johto_scizor_cutter",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "fury-cutter",
+        "source_url": "https://pokeapi.co/api/v2/move/fury-cutter/",
+        "game": "cross-version",
+        "name_en": "Fury Cutter",
+        "name_zh": "连斩"
+      },
+      "action_start_interval": 1.96
+    },
+    "johto_scizor_x_scissor": {
+      "display_name": "X-SCISSOR",
+      "type": "bug",
+      "kind": "signature",
+      "power": 48,
+      "range": 136,
+      "windup": 1.11,
+      "cooldown": 0,
+      "vfx_profile": "johto_scizor_cross_echo",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "x-scissor",
+        "source_url": "https://pokeapi.co/api/v2/move/x-scissor/",
+        "game": "cross-version",
+        "name_en": "X-Scissor",
+        "name_zh": "十字剪"
+      },
+      "shape": "circle",
+      "radius": 76,
+      "vfx_color": "#ef6d63"
+    },
+    "johto_scizor_focus_energy": {
+      "display_name": "FOCUS ENERGY",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.46,
+      "cooldown": 0,
+      "vfx_profile": "johto_scizor_steel_focus",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "focus-energy",
+        "source_url": "https://pokeapi.co/api/v2/move/focus-energy/",
+        "game": "cross-version",
+        "name_en": "Focus Energy",
+        "name_zh": "聚气"
+      },
+      "status_target": "self",
+      "status": "partner_crit",
+      "duration": 2.5
+    }
+  },
+  "loadouts": {
+    "scizor": {
+      "moves": [
+        "johto_scizor_bullet_punch",
+        "johto_scizor_fury_cutter"
+      ],
+      "signature": "johto_scizor_x_scissor",
+      "partner_skill": "johto_scizor_focus_energy",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/scizor/",
+        "methods": {
+          "bullet-punch": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 0
+          },
+          "fury-cutter": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "x-scissor": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          },
+          "focus-energy": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 28
+          }
+        },
+        "note": "Scizor is a branch selectable separately from the original Scyther speedster, based on the two choices in Pokémon UNITE."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_scizor_x_scissor": "clones"
+  },
+  "partner_profiles": {
+    "johto_scizor_focus_energy": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_crit",
+          "duration": 2.5
+        },
+        {
+          "kind": "advance_cooldown",
+          "target": "ally",
+          "seconds": 0.5
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "scizor": "johto_scizor_focus_energy"
+  },
+  "vfx_profiles": {
+    "johto_scizor_jet_pincer": {
+      "type": "steel",
+      "cast": [
+        {
+          "p": "streak",
+          "at": "caster",
+          "len": 41,
+          "life": 0.29,
+          "color": "#ffb3ac",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 37,
+          "life": 0.29,
+          "color": "#f0e6e5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fist",
+          "size": 18,
+          "life": 0.37,
+          "color": "#f5b5aa",
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 34,
+          "life": 0.4,
+          "color": "#f3dfce"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "streak",
+            "at": "caster",
+            "len": 41,
+            "life": 0.29,
+            "color": "#ffb3ac",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "fist",
+            "size": 18,
+            "life": 0.37,
+            "color": "#f5b5aa",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_scizor_cutter": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 2,
+          "r": 26,
+          "w": 4,
+          "life": 0.28,
+          "color": "#f8a97f",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 33,
+          "life": 0.35,
+          "color": "#ffa174",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 4,
+          "life": 0.32,
+          "color": "#ffd29c"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 2,
+            "r": 26,
+            "w": 4,
+            "life": 0.28,
+            "color": "#f8a97f",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 33,
+            "life": 0.35,
+            "color": "#ffa174",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_scizor_cross_echo": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 5,
+          "r": 58,
+          "life": 0.72,
+          "color": "#f2635d",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 61,
+          "life": 0.68,
+          "color": "#fbc69b"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "point",
+          "n": 4,
+          "len": 67,
+          "life": 0.51,
+          "color": "#fb746a",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "point",
+          "n": 4,
+          "r": 55,
+          "life": 0.54,
+          "color": "#e65562"
+        },
+        {
+          "p": "starburst",
+          "at": "point",
+          "n": 8,
+          "r": 58,
+          "life": 0.5,
+          "color": "#ffc19a"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 5,
+            "r": 58,
+            "life": 0.72,
+            "color": "#f2635d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "point",
+            "n": 4,
+            "len": 67,
+            "life": 0.51,
+            "color": "#fb746a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_scizor_steel_focus": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "crit",
+          "size": 17,
+          "life": 0.43,
+          "color": "#ffc481",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 7,
+          "r": 24,
+          "life": 0.45,
+          "color": "#ffe19e",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "target",
+          "n": 5,
+          "r0": 31,
+          "life": 0.43,
+          "color": "#f8a77b"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "crit",
+            "size": 17,
+            "life": 0.43,
+            "color": "#ffc481",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 7,
+            "r": 24,
+            "life": 0.45,
+            "color": "#ffe19e",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "rare": [
+      "scizor"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "scizor"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "unite_role": "https://unite.pokemon.com/en-us/pokemon/scizor/"
+  },
+  "evolution_routes": {
+    "scizor": "scyther"
+  }
+}

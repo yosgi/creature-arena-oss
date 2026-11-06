@@ -1327,7 +1327,8 @@ func _queue_sprite_prewarm(v) -> void:
 
 func _move_color(move_id: String) -> Color:
 	var m := _move(move_id)
-	return TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
+	var element_color: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
+	return Color.from_string(str(m.get("vfx_color", "")), element_color)
 
 
 func _move_ref(move_id: String) -> Dictionary:

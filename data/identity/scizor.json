@@ -1,0 +1,111 @@
+{
+  "family_id": "scizor",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "scizor": {
+      "stage": 2,
+      "role_source": "unite",
+      "stance": "bruiser",
+      "identity_key": "technician_pincers",
+      "preferred_range": 45,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.63,
+        "kite_bias": 0.05,
+        "flank_bias": 0.16,
+        "strafe_bias": 0.25,
+        "guard_bias": 0.31,
+        "retreat_hp_ratio": 0.18,
+        "chase_seconds": 3.4
+      },
+      "vfx": "johto_scizor_jet_pincer",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_scizor.gd",
+        "phone_verified": false
+      },
+      "moves": [
+        "johto_scizor_bullet_punch",
+        "johto_scizor_fury_cutter"
+      ],
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/scizor/"
+    }
+  },
+  "identities": {
+    "technician_pincers": {
+      "counters": {
+        "technician_window": {
+          "max": 1,
+          "decay_seconds": 2.8,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "scizor_technician_setup",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_scizor_bullet_punch"
+            ]
+          },
+          "icd": 2.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "technician_window",
+              "n": 1
+            }
+          ],
+          "decision": "scizor_technician_setup",
+          "vfx": "johto_scizor_jet_pincer",
+          "sfx": ""
+        },
+        {
+          "id": "scizor_technician_rally",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_scizor_fury_cutter"
+            ],
+            "require": {
+              "counter": {
+                "id": "technician_window",
+                "min": 1
+              }
+            }
+          },
+          "icd": 3.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "technician_window",
+              "n": 0
+            },
+            {
+              "do": "heal",
+              "pct": 0.022,
+              "to": "self"
+            },
+            {
+              "do": "apply_status",
+              "status": "defense_up_1",
+              "duration": 1.8,
+              "to": "self"
+            }
+          ],
+          "decision": "scizor_technician_rally",
+          "vfx": "johto_scizor_cutter",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
