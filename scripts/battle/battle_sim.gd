@@ -1585,6 +1585,13 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 			if ally.is_alive() and ally.state != "entering" and ally.hp_ratio() <= 0.82:
 				wounded += 1
 		return {"point": u.position, "hits": wounded} if wounded > 0 else {}
+	# Self buffs aim at the caster, but wait until an opponent is close enough to engage.
+	if String(mv.get("ultimate_target", "")) == "self_buff":
+		var buff_range := maxf(0.0, float(mv.get("auto_use_range", 0.0)))
+		for enemy in targetable_enemies(u.side):
+			if u.position.distance_to(enemy.position) <= buff_range:
+				return {"point": u.position, "hits": 1}
+		return {}
 	if String(mv.get("ultimate_target", "")) == "self_area":
 		var tele := _preview_telegraph(u, mv, u.position)
 		var hits := 0
@@ -2373,6 +2380,9 @@ func _resolve_signature(t: Dictionary) -> void:
 			hit_barrels.append(b)
 	var move: Dictionary = config.move(String(t["move_id"]))
 	var base_scale: float = UltimatePatterns.base_damage_scale(move)
+	if String(move.get("ultimate_target", "")) == "self_buff":
+		hits.clear()
+		hit_barrels.clear()
 	var hit_ids: Array = []
 	if base_scale > 0.0:
 		for h in hits:

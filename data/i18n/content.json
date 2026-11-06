@@ -455,7 +455,8 @@
     "pokemon.snubbull.stage2": "Granbull",
     "pokemon.qwilfish.stage1": "Qwilfish",
     "pokemon.scizor.stage2": "Scizor",
-    "pokemon.scizor.route": "Scyther → Scizor"
+    "pokemon.scizor.route": "Scyther → Scizor",
+    "pokemon.shuckle.stage1": "Shuckle"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -913,6 +914,7 @@
     "pokemon.snubbull.stage2": "布鲁皇",
     "pokemon.qwilfish.stage1": "千针鱼",
     "pokemon.scizor.stage2": "巨钳螳螂",
-    "pokemon.scizor.route": "飞天螳螂 → 巨钳螳螂"
+    "pokemon.scizor.route": "飞天螳螂 → 巨钳螳螂",
+    "pokemon.shuckle.stage1": "壶壶"
   }
 }
