@@ -2066,7 +2066,9 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			"orb", "delayed":
 				_pfx.spawn_signature_circle(focus, float(ev.get("radius", 100.0)), col,
 					_pfx.get_frames(str(_move(move_id).get("vfx", ""))), 0.7,
-					str(_move(move_id).get("type", "normal")))
+					visual_type)
+				if profile_pulse:
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
 			"storm":
 				_spawn_storm_shape(move_id, focus, float(ev.get("radius", 100.0)), 0.65)
 			"spikes":

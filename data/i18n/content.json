@@ -462,7 +462,9 @@
     "pokemon.teddiursa.stage1": "Teddiursa",
     "pokemon.teddiursa.stage2": "Ursaring",
     "pokemon.slugma.stage1": "Slugma",
-    "pokemon.slugma.stage2": "Magcargo"
+    "pokemon.slugma.stage2": "Magcargo",
+    "pokemon.swinub.stage1": "Swinub",
+    "pokemon.swinub.stage2": "Piloswine"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -927,6 +929,8 @@
     "pokemon.teddiursa.stage1": "熊宝宝",
     "pokemon.teddiursa.stage2": "圈圈熊",
     "pokemon.slugma.stage1": "熔岩虫",
-    "pokemon.slugma.stage2": "熔岩蜗牛"
+    "pokemon.slugma.stage2": "熔岩蜗牛",
+    "pokemon.swinub.stage1": "小山猪",
+    "pokemon.swinub.stage2": "长毛猪"
   }
 }
