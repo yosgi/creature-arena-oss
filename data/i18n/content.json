@@ -447,7 +447,8 @@
     "pokemon.wobbuffet.stage1": "Wobbuffet",
     "pokemon.girafarig.stage1": "Girafarig",
     "pokemon.pineco.stage1": "Pineco",
-    "pokemon.pineco.stage2": "Forretress"
+    "pokemon.pineco.stage2": "Forretress",
+    "pokemon.dunsparce.stage1": "Dunsparce"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -897,6 +898,7 @@
     "pokemon.wobbuffet.stage1": "果然翁",
     "pokemon.girafarig.stage1": "麒麟奇",
     "pokemon.pineco.stage1": "榛果球",
-    "pokemon.pineco.stage2": "佛烈托斯"
+    "pokemon.pineco.stage2": "佛烈托斯",
+    "pokemon.dunsparce.stage1": "土龙弟弟"
   }
 }
