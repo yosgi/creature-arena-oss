@@ -452,7 +452,8 @@
     "pokemon.gligar.stage1": "Gligar",
     "pokemon.onix.stage2": "Steelix",
     "pokemon.snubbull.stage1": "Snubbull",
-    "pokemon.snubbull.stage2": "Granbull"
+    "pokemon.snubbull.stage2": "Granbull",
+    "pokemon.qwilfish.stage1": "Qwilfish"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -907,6 +908,7 @@
     "pokemon.gligar.stage1": "天蝎",
     "pokemon.onix.stage2": "大钢蛇",
     "pokemon.snubbull.stage1": "布鲁",
-    "pokemon.snubbull.stage2": "布鲁皇"
+    "pokemon.snubbull.stage2": "布鲁皇",
+    "pokemon.qwilfish.stage1": "千针鱼"
   }
 }

@@ -1,0 +1,478 @@
+{
+  "content_version": "2026-11-05-johto-0211",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 211,
+      "id": "qwilfish",
+      "name_en": "Qwilfish",
+      "name_zh": "千针鱼",
+      "type": "water",
+      "secondary_type": "poison",
+      "family_id": "qwilfish",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/qwilfish"
+    }
+  ],
+  "creatures": {
+    "qwilfish": {
+      "display_name": "QWILFISH",
+      "type": "water",
+      "secondary_type": "poison",
+      "max_hp": 133,
+      "attack": 12,
+      "defense": 13,
+      "speed": 103,
+      "radius": 18,
+      "placeholder_color": "5d9d82",
+      "visual_scale": 0.86,
+      "preferred_range": 109,
+      "moves": [
+        "johto_qwilfish_barb_barrage",
+        "johto_qwilfish_brine"
+      ],
+      "sprite_dir": "res://assets/pokemon/qwilfish",
+      "signature": "johto_qwilfish_toxic_spikes",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "johto_qwilfish_stockpile",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "qwilfish",
+            "name_key": "pokemon.qwilfish.stage1",
+            "sprite_dir": "res://assets/pokemon/qwilfish",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.86,
+            "role": "ranged",
+            "preferred_range": 109,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_qwilfish_barb_barrage": {
+      "display_name": "BARB BARRAGE",
+      "type": "poison",
+      "kind": "projectile",
+      "power": 17,
+      "range": 153,
+      "windup": 0.36,
+      "cooldown": 3.05,
+      "vfx_profile": "johto_qwilfish_venom_barb",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "barb-barrage",
+        "source_url": "https://pokeapi.co/api/v2/move/barb-barrage/",
+        "game": "cross-version",
+        "name_en": "Barb Barrage",
+        "name_zh": "毒千针"
+      },
+      "projectile_speed": 335,
+      "action_start_interval": 2.07
+    },
+    "johto_qwilfish_brine": {
+      "display_name": "BRINE",
+      "type": "water",
+      "kind": "projectile",
+      "power": 20,
+      "range": 132,
+      "windup": 0.43,
+      "cooldown": 3.3,
+      "vfx_profile": "johto_qwilfish_salt_spray",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "brine",
+        "source_url": "https://pokeapi.co/api/v2/move/brine/",
+        "game": "cross-version",
+        "name_en": "Brine",
+        "name_zh": "盐水"
+      },
+      "projectile_speed": 273,
+      "action_start_interval": 2.26
+    },
+    "johto_qwilfish_toxic_spikes": {
+      "display_name": "TOXIC SPIKES",
+      "type": "poison",
+      "kind": "signature",
+      "power": 33,
+      "range": 212,
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_qwilfish_spike_bed",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "toxic-spikes",
+        "source_url": "https://pokeapi.co/api/v2/move/toxic-spikes/",
+        "game": "cross-version",
+        "name_en": "Toxic Spikes",
+        "name_zh": "毒菱"
+      },
+      "shape": "line",
+      "width": 76,
+      "status": "poisoned",
+      "duration": 2.75
+    },
+    "johto_qwilfish_stockpile": {
+      "display_name": "STOCKPILE",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.49,
+      "cooldown": 0,
+      "vfx_profile": "johto_qwilfish_puff",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "stockpile",
+        "source_url": "https://pokeapi.co/api/v2/move/stockpile/",
+        "game": "cross-version",
+        "name_en": "Stockpile",
+        "name_zh": "蓄力"
+      },
+      "status": "defense_up_1",
+      "duration": 2.6,
+      "status_target": "self"
+    }
+  },
+  "loadouts": {
+    "qwilfish": {
+      "moves": [
+        "johto_qwilfish_barb_barrage",
+        "johto_qwilfish_brine"
+      ],
+      "signature": "johto_qwilfish_toxic_spikes",
+      "partner_skill": "johto_qwilfish_stockpile",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/qwilfish/",
+        "methods": {
+          "barb-barrage": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "brine": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 24
+          },
+          "toxic-spikes": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 36
+          },
+          "stockpile": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          }
+        },
+        "note": "Standard Johto Water/Poison Qwilfish. Barb Barrage is documented as a Scarlet/Violet egg move. Toxic Spikes is a timed real-time adaptation."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_qwilfish_toxic_spikes": "spikes"
+  },
+  "partner_profiles": {
+    "johto_qwilfish_stockpile": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "defense_up_1",
+          "duration": 2.6
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "qwilfish": "johto_qwilfish_stockpile"
+  },
+  "vfx_profiles": {
+    "johto_qwilfish_venom_barb": {
+      "type": "poison",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 3,
+          "r": 28,
+          "life": 0.34,
+          "color": "#e1a1ea",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "streak",
+          "at": "target",
+          "len": 18,
+          "life": 0.32,
+          "color": "#efb8f5",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 5,
+          "style": "crystal",
+          "life": 0.35,
+          "color": "#9d4fa6"
+        }
+      ],
+      "travel": {
+        "shape": "needle",
+        "trail": "line",
+        "size": 1.12
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 3,
+            "r": 28,
+            "life": 0.34,
+            "color": "#e1a1ea",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "streak",
+            "at": "target",
+            "len": 18,
+            "life": 0.32,
+            "color": "#efb8f5",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_qwilfish_salt_spray": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 34,
+          "life": 0.37,
+          "color": "#c2f2ff",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target",
+          "n": 7,
+          "r": 36,
+          "life": 0.42,
+          "color": "#bfe9e3",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 5,
+          "life": 0.35,
+          "color": "#fbffff"
+        }
+      ],
+      "travel": {
+        "shape": "droplet",
+        "trail": "bubbles",
+        "size": 1.1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 34,
+            "life": 0.37,
+            "color": "#c2f2ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target",
+            "n": 7,
+            "r": 36,
+            "life": 0.42,
+            "color": "#bfe9e3",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_qwilfish_spike_bed": {
+      "type": "poison",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 54,
+          "life": 0.73,
+          "color": "#ca83e0",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 18,
+          "life": 0.64,
+          "color": "#ebc4f0"
+        }
+      ],
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "point",
+          "n": 6,
+          "life": 0.57,
+          "color": "#d88ad8",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 6,
+          "len": 35,
+          "life": 0.55,
+          "color": "#a46aba"
+        },
+        {
+          "p": "sparks",
+          "at": "point",
+          "n": 6,
+          "life": 0.49,
+          "color": "#e5b3f0"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 54,
+            "life": 0.73,
+            "color": "#ca83e0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "pillar",
+            "at": "point",
+            "n": 6,
+            "life": 0.57,
+            "color": "#d88ad8",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_qwilfish_puff": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 28,
+          "life": 0.44,
+          "color": "#dee2aa",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 4,
+          "r0": 30,
+          "life": 0.38,
+          "color": "#f2e9b8"
+        }
+      ],
+      "impact": [
+        {
+          "p": "dome",
+          "at": "target",
+          "r": 28,
+          "life": 0.51,
+          "color": "#eee6b1",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "chevrons",
+          "size": 11,
+          "life": 0.49,
+          "color": "#fff0cd"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 4,
+            "r": 28,
+            "life": 0.44,
+            "color": "#dee2aa",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "dome",
+            "at": "target",
+            "r": 28,
+            "life": 0.51,
+            "color": "#eee6b1",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "qwilfish"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "qwilfish"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}
