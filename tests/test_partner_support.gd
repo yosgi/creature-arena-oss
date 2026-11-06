@@ -25,6 +25,8 @@ func _initialize() -> void:
 					_check(not cfg.terrain(str(effect.get("terrain", ""))).is_empty(), "%s terrain exists" % form_id)
 				"status":
 					_check(not cfg.status_def(str(effect.get("status", ""))).is_empty(), "%s status exists" % form_id)
+				"clear_positive_stages":
+					_check(str(effect.get("target", "")) == "enemy", "%s stage cleanse targets an enemy" % form_id)
 				"heal", "shield":
 					pass
 				_:

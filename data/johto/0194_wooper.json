@@ -1,0 +1,506 @@
+{
+  "content_version": "2026-11-06-johto-0195",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 194,
+      "id": "wooper",
+      "name_en": "Wooper",
+      "name_zh": "乌波",
+      "type": "water",
+      "secondary_type": "ground",
+      "family_id": "wooper",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/wooper"
+    },
+    {
+      "dex": 195,
+      "id": "quagsire",
+      "name_en": "Quagsire",
+      "name_zh": "沼王",
+      "type": "water",
+      "secondary_type": "ground",
+      "family_id": "wooper",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/quagsire"
+    }
+  ],
+  "creatures": {
+    "wooper": {
+      "display_name": "WOOPER",
+      "type": "water",
+      "secondary_type": "ground",
+      "max_hp": 213,
+      "attack": 13,
+      "defense": 12,
+      "speed": 63,
+      "radius": 15,
+      "placeholder_color": "90bacf",
+      "visual_scale": 0.78,
+      "preferred_range": 85,
+      "moves": [
+        "johto_wooper_mud_bomb",
+        "johto_wooper_aqua_tail"
+      ],
+      "sprite_dir": "res://assets/pokemon/wooper",
+      "signature": "johto_quagsire_earth_power",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_wooper_haze",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "wooper",
+            "name_key": "pokemon.wooper.stage1",
+            "sprite_dir": "res://assets/pokemon/wooper",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.78,
+            "role": "tank",
+            "preferred_range": 85,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "quagsire",
+            "name_key": "pokemon.wooper.stage2",
+            "sprite_dir": "res://assets/pokemon/quagsire",
+            "hp_mult": 1.24,
+            "attack_mult": 1.25,
+            "defense_mult": 1.23,
+            "speed_mult": 0.97,
+            "visual_scale": 1.1,
+            "role": "tank",
+            "preferred_range": 121,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_wooper_mud_bomb": {
+      "display_name": "MUD BOMB",
+      "type": "ground",
+      "kind": "projectile",
+      "power": 14,
+      "range": 174,
+      "windup": 0.43,
+      "cooldown": 2.95,
+      "vfx_profile": "johto_wooper_mud",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "mud-bomb",
+        "source_url": "https://pokeapi.co/api/v2/move/mud-bomb/",
+        "game": "cross-version",
+        "name_en": "Mud Bomb",
+        "name_zh": "泥巴炸弹"
+      },
+      "projectile_speed": 292,
+      "action_start_interval": 2.1
+    },
+    "johto_wooper_aqua_tail": {
+      "display_name": "AQUA TAIL",
+      "type": "water",
+      "kind": "melee",
+      "power": 16,
+      "range": 54,
+      "windup": 0.32,
+      "cooldown": 2.51,
+      "vfx_profile": "aqua_tail",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "aqua-tail",
+        "source_url": "https://pokeapi.co/api/v2/move/aqua-tail/",
+        "game": "cross-version",
+        "name_en": "Aqua Tail",
+        "name_zh": "水流尾"
+      },
+      "action_start_interval": 2.05
+    },
+    "johto_quagsire_muddy_water": {
+      "display_name": "MUDDY WATER",
+      "type": "water",
+      "kind": "volley",
+      "power": 13,
+      "range": 188,
+      "windup": 0.52,
+      "cooldown": 3.03,
+      "vfx_profile": "johto_quagsire_silt_wave",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "muddy-water",
+        "source_url": "https://pokeapi.co/api/v2/move/muddy-water/",
+        "game": "cross-version",
+        "name_en": "Muddy Water",
+        "name_zh": "浊流"
+      },
+      "projectile_speed": 308,
+      "count": 2,
+      "spread_deg": 19,
+      "action_start_interval": 2.15
+    },
+    "johto_quagsire_amnesia": {
+      "display_name": "AMNESIA",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.38,
+      "cooldown": 8.8,
+      "vfx_profile": "amnesia",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "amnesia",
+        "source_url": "https://pokeapi.co/api/v2/move/amnesia/",
+        "game": "cross-version",
+        "name_en": "Amnesia",
+        "name_zh": "瞬间失忆"
+      },
+      "status_target": "self",
+      "status": "fortify",
+      "duration": 2.45,
+      "action_start_interval": 1.15
+    },
+    "johto_quagsire_earth_power": {
+      "display_name": "EARTH POWER",
+      "type": "ground",
+      "kind": "signature",
+      "power": 37,
+      "range": 154,
+      "windup": 1.16,
+      "cooldown": 0,
+      "vfx_profile": "earth_power",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "earth-power",
+        "source_url": "https://pokeapi.co/api/v2/move/earth-power/",
+        "game": "cross-version",
+        "name_en": "Earth Power",
+        "name_zh": "大地之力"
+      },
+      "shape": "circle",
+      "radius": 86
+    },
+    "johto_wooper_haze": {
+      "display_name": "HAZE",
+      "type": "ice",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_wooper_dark_mist",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "haze",
+        "source_url": "https://pokeapi.co/api/v2/move/haze/",
+        "game": "cross-version",
+        "name_en": "Haze",
+        "name_zh": "黑雾"
+      },
+      "status_target": "active_ally",
+      "status": "crit_guard",
+      "duration": 1.25
+    }
+  },
+  "loadouts": {
+    "wooper": {
+      "moves": [
+        "johto_wooper_mud_bomb",
+        "johto_wooper_aqua_tail"
+      ],
+      "signature": "johto_quagsire_earth_power",
+      "partner_skill": "johto_wooper_haze",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/wooper/",
+        "methods": {
+          "mud-bomb": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 19
+          },
+          "aqua-tail": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 24
+          },
+          "earth-power": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "haze": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          }
+        },
+        "note": "Uses the Johto Water/Ground form only. Haze removes positive enemy stat stages while leaving shield cards and non-stage statuses alone."
+      }
+    },
+    "quagsire": {
+      "moves": [
+        "johto_quagsire_muddy_water",
+        "johto_quagsire_amnesia"
+      ],
+      "signature": "johto_quagsire_earth_power",
+      "partner_skill": "johto_wooper_haze",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/quagsire/",
+        "methods": {
+          "muddy-water": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 34
+          },
+          "amnesia": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          },
+          "earth-power": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "haze": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          }
+        },
+        "note": "Uses the Johto Water/Ground form only. Haze removes positive enemy stat stages while leaving shield cards and non-stage statuses alone."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_quagsire_earth_power": "spikes"
+  },
+  "partner_profiles": {
+    "johto_wooper_haze": {
+      "effects": [
+        {
+          "kind": "clear_positive_stages",
+          "target": "enemy"
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "wooper": "johto_wooper_haze",
+    "quagsire": "johto_wooper_haze"
+  },
+  "vfx_profiles": {
+    "johto_wooper_mud": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 28,
+          "life": 0.37,
+          "color": "#c2a27f",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 6,
+          "style": "rock",
+          "life": 0.47,
+          "color": "#b58860",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 34,
+          "w": 4,
+          "squash": 0.46,
+          "color": "#a57b53",
+          "life": 0.39
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparks",
+        "size": 1.05
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 28,
+            "life": 0.37,
+            "color": "#c2a27f",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 6,
+            "style": "rock",
+            "life": 0.47,
+            "color": "#b58860",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_quagsire_silt_wave": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "spread": 85,
+          "len": 37,
+          "life": 0.45,
+          "color": "#9dc5ca",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 7,
+          "style": "drops",
+          "life": 0.52,
+          "color": "#a6c9cc",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 12,
+          "r1": 40,
+          "w": 4,
+          "squash": 0.5,
+          "color": "#a18f77",
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "droplet",
+        "trail": "bubbles",
+        "size": 1.12
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "spread": 85,
+            "len": 37,
+            "life": 0.45,
+            "color": "#9dc5ca",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 7,
+            "style": "drops",
+            "life": 0.52,
+            "color": "#a6c9cc",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_wooper_dark_mist": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "n": 3,
+          "r": 37,
+          "turns": 1.4,
+          "life": 0.54,
+          "color": "#9ba5b5",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 13,
+          "r1": 44,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.5,
+          "color": "#bfc6da",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "n": 3,
+            "r": 37,
+            "turns": 1.4,
+            "life": 0.54,
+            "color": "#9ba5b5",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 13,
+            "r1": 44,
+            "w": 4,
+            "squash": 0.5,
+            "life": 0.5,
+            "color": "#bfc6da",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "wooper"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "wooper"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

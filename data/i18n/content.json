@@ -429,7 +429,9 @@
     "pokemon.aipom.stage1": "Aipom",
     "pokemon.sunkern.stage1": "Sunkern",
     "pokemon.sunkern.stage2": "Sunflora",
-    "pokemon.yanma.stage1": "Yanma"
+    "pokemon.yanma.stage1": "Yanma",
+    "pokemon.wooper.stage1": "Wooper",
+    "pokemon.wooper.stage2": "Quagsire"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -861,6 +863,8 @@
     "pokemon.aipom.stage1": "长尾怪手",
     "pokemon.sunkern.stage1": "向日种子",
     "pokemon.sunkern.stage2": "向日花怪",
-    "pokemon.yanma.stage1": "蜻蜻蜓"
+    "pokemon.yanma.stage1": "蜻蜻蜓",
+    "pokemon.wooper.stage1": "乌波",
+    "pokemon.wooper.stage2": "沼王"
   }
 }

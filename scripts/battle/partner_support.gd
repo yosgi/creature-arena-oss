@@ -44,6 +44,10 @@ static func apply(sim, partner) -> bool:
 						sim.apply_shield(target, clampf(float(effect.get("duration", 0.0)), 0.1, 2.7), reduction)
 						applied += 1
 						target_id = target.id
+			"clear_positive_stages":
+				if target != null and _clear_positive_stages(sim, target):
+					applied += 1
+					target_id = target.id
 			"terrain":
 				var tid := String(effect.get("terrain", ""))
 				if not sim.config.terrain(tid).is_empty():
@@ -57,6 +61,16 @@ static func apply(sim, partner) -> bool:
 			"profile_id": String(profile["id"]), "target_id": target_id,
 			"position": focus.position if focus != null else partner.position})
 	return applied > 0
+
+
+static func _clear_positive_stages(sim, target) -> bool:
+	var cleared := false
+	for status_id in target.statuses.keys():
+		var definition: Dictionary = sim.config.status_def(str(status_id))
+		if not str(definition.get("stat", "")).is_empty() and int(definition.get("stage_delta", 0)) > 0:
+			sim.remove_status(target, str(status_id), "haze")
+			cleared = true
+	return cleared
 
 
 static func _ally(sim, partner):
