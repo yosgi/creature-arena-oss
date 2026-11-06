@@ -1,0 +1,108 @@
+{
+  "family_id": "yanma",
+  "role": "speedster",
+  "batch": "johto",
+  "forms": {
+    "yanma": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "wingbeat_link",
+      "preferred_range": 145,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.63,
+        "kite_bias": 0.48,
+        "flank_bias": 0.69,
+        "strafe_bias": 0.72,
+        "retreat_hp_ratio": 0.27,
+        "wait_patience": 1.0,
+        "threat_margin": 44,
+        "commit_seconds": 3.3
+      },
+      "vfx": "johto_yanma_wave",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_yanma.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "wingbeat_link": {
+      "counters": {
+        "wingbeat": {
+          "max": 1,
+          "decay_seconds": 4.9,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "yanma_wingbeat",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_yanma_sonic_boom"
+            ]
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wingbeat",
+              "n": 1
+            }
+          ],
+          "decision": "yanma_wingbeat",
+          "vfx": "johto_yanma_wave",
+          "sfx": ""
+        },
+        {
+          "id": "yanma_speed_boost",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_yanma_air_cutter"
+            ],
+            "require": {
+              "counter": {
+                "id": "wingbeat",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wingbeat",
+              "n": 0
+            },
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 2.2
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_yanma_sonic_boom"
+              ],
+              "reduce": 0.6
+            }
+          ],
+          "decision": "yanma_speed_boost",
+          "vfx": "air_cutter",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
