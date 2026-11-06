@@ -1,0 +1,135 @@
+{
+  "family_id": "unown",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "unown": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "traced_glyph",
+      "preferred_range": 137,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.43,
+        "kite_bias": 0.45,
+        "strafe_bias": 0.64,
+        "retreat_hp_ratio": 0.35
+      },
+      "vfx": "johto_unown_runes",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_unown.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "traced_glyph": {
+      "counters": {
+        "glyph_charge": {
+          "max": 1,
+          "decay_seconds": 5.4,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "unown_trace_glyph",
+          "trigger": {
+            "on": "moved",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "counter_below": {
+                "id": "glyph_charge",
+                "max": 1
+              }
+            },
+            "distance": 78
+          },
+          "icd": 2.4,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "glyph_charge",
+              "n": 1
+            }
+          ],
+          "decision": "unown_trace_glyph",
+          "vfx": "johto_unown_runes",
+          "sfx": ""
+        },
+        {
+          "id": "unown_focus_pulse",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_unown_hidden_power_pulse"
+            ],
+            "require": {
+              "counter": {
+                "id": "glyph_charge",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.2,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "glyph_charge",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "psychic"
+            }
+          ],
+          "decision": "unown_focus_pulse",
+          "vfx": "johto_unown_runes",
+          "sfx": ""
+        },
+        {
+          "id": "unown_focus_fan",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_unown_hidden_power_fan"
+            ],
+            "require": {
+              "counter": {
+                "id": "glyph_charge",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.2,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "glyph_charge",
+              "n": 0
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.6
+            }
+          ],
+          "decision": "unown_focus_fan",
+          "vfx": "johto_unown_breaker",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
