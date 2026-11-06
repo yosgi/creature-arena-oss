@@ -1,0 +1,101 @@
+{
+  "family_id": "slowking",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "slowking": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "healer",
+      "identity_key": "royal_tempo",
+      "preferred_range": 143,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.4,
+        "kite_bias": 0.46,
+        "guard_bias": 0.53,
+        "strafe_bias": 0.31,
+        "retreat_hp_ratio": 0.34
+      },
+      "vfx": "water_pulse",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_slowking.gd",
+        "phone_verified": false
+      },
+      "moves": [
+        "johto_slowking_chilling_water",
+        "johto_slowking_heal_pulse"
+      ]
+    }
+  },
+  "identities": {
+    "royal_tempo": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "slowking_chill_control",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_slowking_chilling_water"
+            ]
+          },
+          "icd": 4.25,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 1.6
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_slowking_heal_pulse"
+              ],
+              "reduce": 0.65
+            }
+          ],
+          "decision": "slowking_chill_control",
+          "vfx": "water_pulse",
+          "sfx": ""
+        },
+        {
+          "id": "slowking_space_tempo",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_slowking_trick_room"
+            ]
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "area_ally",
+              "status": "partner_haste",
+              "radius": 140,
+              "duration": 2.75
+            },
+            {
+              "do": "apply_status",
+              "to": "area_enemy",
+              "status": "quashed",
+              "radius": 140,
+              "duration": 2.75
+            }
+          ],
+          "decision": "slowking_space_tempo",
+          "vfx": "johto_slowking_room",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
