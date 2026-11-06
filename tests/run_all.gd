@@ -86,6 +86,7 @@ const TESTS := [
 	"res://tests/test_johto_sunkern.gd",
 	"res://tests/test_johto_yanma.gd",
 	"res://tests/test_johto_wooper.gd",
+	"res://tests/test_johto_espeon.gd",
 	"res://tests/test_johto_roster_audit.gd",
 	"res://tests/test_moves_canon.gd",
 	"res://tests/test_server_rooms.gd",

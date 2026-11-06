@@ -1209,7 +1209,7 @@ func _status_damage(u, status_id: String, amount: int, source_id: String, by_par
 
 # 治疗（技能 / 地形 / regen）：不超过 max_hp，0 点不发事件。
 func heal_unit(u, amount: int, source_id: String, move_id: String, periodic: bool = false) -> int:
-	if u == null or not u.is_alive():
+	if u == null or not u.is_alive() or u.has_status("heal_block"):
 		return 0
 	amount = mini(amount, u.max_hp - u.hp)
 	if amount <= 0:

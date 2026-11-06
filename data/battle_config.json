@@ -1177,6 +1177,10 @@
     "regen": {
       "heal_pct_per_second": 0.02
     },
+    "heal_block": {
+      "duration": 1.8,
+      "refresh": "refresh_duration"
+    },
     "burn": {
       "damage_pct_per_second": 0.015
     },

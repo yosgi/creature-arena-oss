@@ -301,6 +301,7 @@
     "status.fortify": "Fortified",
     "status.untargetable": "Untargetable",
     "status.exposed": "Exposed",
+    "status.heal_block": "Healing blocked",
     "status.seeded": "Seeded",
     "pokemon.voltorb.stage2": "Electrode",
     "pokemon.exeggcute.stage1": "Exeggcute",
@@ -431,7 +432,9 @@
     "pokemon.sunkern.stage2": "Sunflora",
     "pokemon.yanma.stage1": "Yanma",
     "pokemon.wooper.stage1": "Wooper",
-    "pokemon.wooper.stage2": "Quagsire"
+    "pokemon.wooper.stage2": "Quagsire",
+    "pokemon.espeon.stage2": "Espeon",
+    "pokemon.espeon.route": "Espeon Route"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -735,6 +738,7 @@
     "status.fortify": "坚守",
     "status.untargetable": "无法选中",
     "status.exposed": "破绽",
+    "status.heal_block": "治疗封锁",
     "status.seeded": "寄生",
     "pokemon.voltorb.stage2": "顽皮雷弹",
     "pokemon.exeggcute.stage1": "蛋蛋",
@@ -865,6 +869,8 @@
     "pokemon.sunkern.stage2": "向日花怪",
     "pokemon.yanma.stage1": "蜻蜻蜓",
     "pokemon.wooper.stage1": "乌波",
-    "pokemon.wooper.stage2": "沼王"
+    "pokemon.wooper.stage2": "沼王",
+    "pokemon.espeon.stage2": "太阳伊布",
+    "pokemon.espeon.route": "太阳伊布路线"
   }
 }
