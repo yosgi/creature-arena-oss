@@ -649,9 +649,15 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	# 旧档保留自身解锁；新档从选择一只初始伙伴开始。
 	var unlocked_set := {}
 	for fam in _strings(doc.get("unlocked", [])):
-		unlocked_set[idx.map_family(fam)] = true
+		var mapped: String = idx.map_family(fam)
+		if idx.has_family(mapped):
+			unlocked_set[mapped] = true
 	for fam in hatched_families:
 		unlocked_set[str(fam)] = true
+	# 完成原有的初始编队后，自动解锁新世代的初始伙伴。
+	if unlocked_set.size() >= ContentIndex.TEAM_SIZE:
+		for fam in idx.automatic_unlocks:
+			unlocked_set[fam] = true
 	var unlocked: Array = []
 	for fam in idx.families:
 		if unlocked_set.has(fam):

@@ -1,0 +1,139 @@
+{
+  "family_id": "shuckle",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "shuckle": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "sturdy_switch",
+      "preferred_range": 103,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.1,
+        "strafe_bias": 0.21,
+        "retreat_hp_ratio": 0.17,
+        "guard_bias": 0.69,
+        "chase_seconds": 2.3
+      },
+      "vfx": "rock_blast",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_shuckle.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "sturdy_switch": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "shuckle_sturdy_shell",
+          "trigger": {
+            "on": "enemy_windup",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "self_hp_above": 0.85,
+              "self_status_not": "attack_up_2"
+            },
+            "radius": 92,
+            "min_power": 17
+          },
+          "icd": 8.4,
+          "effects": [
+            {
+              "do": "temp_stance",
+              "id": "sturdy_shell",
+              "duration": 1.55,
+              "damage_taken_mult": 0.82,
+              "front_arc_deg": 0
+            }
+          ],
+          "decision": "shuckle_sturdy_shell",
+          "vfx": "johto_shuckle_shell_break",
+          "sfx": ""
+        },
+        {
+          "id": "shuckle_weaken",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_shuckle_struggle_bug"
+            ],
+            "require": {
+              "target_status_not": "attack_down_1"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 2.7
+            }
+          ],
+          "decision": "shuckle_weaken",
+          "vfx": "struggle_bug",
+          "sfx": ""
+        },
+        {
+          "id": "shuckle_rock_recycle",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_shuckle_rock_blast"
+            ],
+            "require": {
+              "target_status": "attack_down_1"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_shuckle_struggle_bug"
+              ],
+              "reduce": 0.75
+            }
+          ],
+          "decision": "shuckle_rock_recycle",
+          "vfx": "rock_blast",
+          "sfx": ""
+        },
+        {
+          "id": "shuckle_shell_loss",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_shuckle_shell_smash"
+            ]
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "defense_down_1",
+              "duration": 5.0
+            }
+          ],
+          "decision": "shuckle_shell_loss",
+          "vfx": "johto_shuckle_shell_break",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

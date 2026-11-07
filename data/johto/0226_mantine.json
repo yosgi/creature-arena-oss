@@ -1,0 +1,453 @@
+{
+  "content_version": "2026-11-07-johto-0226",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 226,
+      "id": "mantine",
+      "name_en": "Mantine",
+      "name_zh": "巨翅飞鱼",
+      "type": "water",
+      "secondary_type": "flying",
+      "family_id": "mantine",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/mantine"
+    }
+  ],
+  "creatures": {
+    "mantine": {
+      "display_name": "MANTINE",
+      "type": "water",
+      "secondary_type": "flying",
+      "max_hp": 153,
+      "attack": 12,
+      "defense": 13,
+      "speed": 111,
+      "radius": 21,
+      "placeholder_color": "7195bc",
+      "visual_scale": 1.12,
+      "preferred_range": 101,
+      "moves": [
+        "johto_mantine_air_slash",
+        "johto_mantine_waterfall"
+      ],
+      "sprite_dir": "res://assets/pokemon/mantine",
+      "signature": "johto_mantine_surf",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_mantine_wide_guard",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mantine",
+            "name_key": "pokemon.mantine.stage1",
+            "sprite_dir": "res://assets/pokemon/mantine",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.12,
+            "role": "tank",
+            "preferred_range": 101,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_mantine_air_slash": {
+      "display_name": "AIR SLASH",
+      "type": "flying",
+      "kind": "projectile",
+      "power": 17,
+      "range": 170,
+      "windup": 0.36,
+      "cooldown": 3.05,
+      "vfx_profile": "johto_mantine_crosswind",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "air-slash",
+        "source_url": "https://pokeapi.co/api/v2/move/air-slash/",
+        "game": "cross-version",
+        "name_en": "Air Slash",
+        "name_zh": "空气斩"
+      },
+      "projectile_speed": 341,
+      "action_start_interval": 2.09
+    },
+    "johto_mantine_waterfall": {
+      "display_name": "WATERFALL",
+      "type": "water",
+      "kind": "dash",
+      "power": 19,
+      "range": 115,
+      "windup": 0.31,
+      "cooldown": 4.52,
+      "vfx_profile": "johto_mantine_rise",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "waterfall",
+        "source_url": "https://pokeapi.co/api/v2/move/waterfall/",
+        "game": "cross-version",
+        "name_en": "Waterfall",
+        "name_zh": "攀瀑"
+      },
+      "dash_distance": 111,
+      "dash_speed": 389,
+      "dash_min_edge": 15,
+      "dash_contact_only": true,
+      "action_start_interval": 2.13
+    },
+    "johto_mantine_surf": {
+      "display_name": "SURF",
+      "type": "water",
+      "kind": "signature",
+      "power": 55,
+      "range": 155,
+      "windup": 1.05,
+      "cooldown": 0,
+      "vfx_profile": "johto_mantine_wave",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "surf",
+        "source_url": "https://pokeapi.co/api/v2/move/surf/",
+        "game": "cross-version",
+        "name_en": "Surf",
+        "name_zh": "冲浪"
+      },
+      "shape": "circle",
+      "radius": 77,
+      "pulse_radius": 77,
+      "pulse_interval": 0.65,
+      "continuous_travel": true,
+      "pulse_fx": "surf"
+    },
+    "johto_mantine_wide_guard": {
+      "display_name": "WIDE GUARD",
+      "type": "rock",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.42,
+      "cooldown": 0,
+      "vfx_profile": "wide_guard",
+      "sfx": "shield",
+      "canon": {
+        "api_id": "wide-guard",
+        "source_url": "https://pokeapi.co/api/v2/move/wide-guard/",
+        "game": "cross-version",
+        "name_en": "Wide Guard",
+        "name_zh": "广域防守"
+      },
+      "status_target": "self",
+      "status": "partner_guard",
+      "duration": 1.6
+    }
+  },
+  "loadouts": {
+    "mantine": {
+      "moves": [
+        "johto_mantine_air_slash",
+        "johto_mantine_waterfall"
+      ],
+      "signature": "johto_mantine_surf",
+      "partner_skill": "johto_mantine_wide_guard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/mantine/",
+        "methods": {
+          "air-slash": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 32
+          },
+          "waterfall": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "surf": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "wide-guard": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 16
+          }
+        },
+        "note": "Johto Water/Flying Mantine. Surf’s travelling waves are inspired by Mantine Surf in Ultra Sun / Ultra Moon."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_mantine_surf": "quake"
+  },
+  "partner_profiles": {
+    "johto_mantine_wide_guard": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.24,
+          "duration": 1.85
+        },
+        {
+          "kind": "status",
+          "target": "self",
+          "status": "partner_guard",
+          "duration": 1.6
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "mantine": "johto_mantine_wide_guard"
+  },
+  "vfx_profiles": {
+    "johto_mantine_crosswind": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "r": 25,
+          "life": 0.34,
+          "color": "#c2eced",
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "caster",
+          "len": 35,
+          "life": 0.31,
+          "color": "#d3f0f1"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 34,
+          "life": 0.4,
+          "color": "#a8dce8",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "target",
+          "n": 5,
+          "r": 34,
+          "life": 0.37,
+          "color": "#d7f3f2"
+        }
+      ],
+      "travel": {
+        "shape": "crescent",
+        "trail": "wind",
+        "size": 1.03
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "r": 25,
+            "life": 0.34,
+            "color": "#c2eced",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 34,
+            "life": 0.4,
+            "color": "#a8dce8",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_mantine_rise": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "pillar",
+          "at": "caster_feet",
+          "n": 4,
+          "life": 0.39,
+          "color": "#aee8f8",
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "caster",
+          "len": 34,
+          "life": 0.34,
+          "color": "#a9c9eb"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 4,
+          "r": 34,
+          "w": 5,
+          "life": 0.44,
+          "color": "#bbf0f8",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "style": "drops",
+          "n": 7,
+          "life": 0.46,
+          "color": "#77cfe7"
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "shield",
+          "size": 14,
+          "life": 0.36,
+          "color": "#c4eafa"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "pillar",
+            "at": "caster_feet",
+            "n": 4,
+            "life": 0.39,
+            "color": "#aee8f8",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 4,
+            "r": 34,
+            "w": 5,
+            "life": 0.44,
+            "color": "#bbf0f8",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_mantine_wave": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster_feet",
+          "n": 5,
+          "r": 63,
+          "w": 6,
+          "life": 0.66,
+          "color": "#a3e7f6",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 58,
+          "life": 0.71,
+          "color": "#c5f2f5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "point",
+          "n": 9,
+          "r": 72,
+          "life": 0.51,
+          "color": "#9de7f4",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 4,
+          "r": 57,
+          "w": 7,
+          "life": 0.55,
+          "color": "#caeff7"
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "style": "drops",
+          "n": 8,
+          "life": 0.5,
+          "color": "#73c9e5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster_feet",
+            "n": 5,
+            "r": 63,
+            "w": 6,
+            "life": 0.66,
+            "color": "#a3e7f6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "point",
+            "n": 9,
+            "r": 72,
+            "life": 0.51,
+            "color": "#9de7f4",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "mantine"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "mantine"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

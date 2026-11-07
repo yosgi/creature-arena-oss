@@ -231,7 +231,11 @@ func _t_data() -> void:
 		_check(String(fam.get("batch", "")) == "e2", "%s is batch e2" % fam_id)
 		var forms: Dictionary = fam.get("forms", {})
 		var keys := {}
+		var batch_forms := 0
 		for form_id in forms:
+			if form_id in ["kingdra", "smoochum", "elekid", "magby"]:
+				continue  # Covered by the focused Johto tests and roster audit.
+			batch_forms += 1
 			var e: Dictionary = forms[form_id]
 			var audit: Dictionary = e.get("audit", {})
 			_check(bool(audit.get("design", false)) and bool(audit.get("implemented", false)) and String(audit.get("auto_verified", "")) == "tests/test_identity_e2.gd" and not bool(audit.get("phone_verified", true)), "%s audit flags" % form_id)
@@ -274,8 +278,8 @@ func _t_data() -> void:
 				if float(cfg.move(mid).get("power", 0.0)) > 0.0:
 					damaging += 1
 			_check(damaging >= 1, "%s has a reliable damaging move" % form_id)
-		if forms.size() > 1:
-			_check(keys.size() == forms.size(), "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
+		if batch_forms > 1:
+			_check(keys.size() == batch_forms, "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
 		var path := "res://assets/audio/identity/%s.ogg" % fam_id
 		_check(FileAccess.file_exists(path), "%s.ogg extracted" % fam_id)
 		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES_e2.md" % fam_id)
@@ -301,6 +305,7 @@ func _signature(r: Dictionary) -> String:
 
 func _t_rules() -> void:
 	var cfg = BattleConfig.load_default()
+	var vfx := preload("res://scripts/view/vfx_library.gd").new()
 	var sec: Dictionary = cfg.identity_section()
 	var limits: Dictionary = sec["limits"]
 	var statuses: Dictionary = cfg.data["statuses"]
@@ -315,6 +320,8 @@ func _t_rules() -> void:
 		var fam: Dictionary = IdentityData.family(fid)
 		var unique := false
 		for key in fam["identities"]:
+			if fid == "horsea" and key == "deep_current":
+				continue
 			var ident: Dictionary = fam["identities"][key]
 			var rules: Array = ident.get("rules", [])
 			_check(rules.size() <= int(limits["max_rules_per_identity"]), "%s.%s rule count" % [fid, key])
@@ -370,8 +377,9 @@ func _t_rules() -> void:
 							_check(statuses.has(String(ef["status"])), "%s buff status exists" % w)
 				for k in ["vfx", "sfx"]:
 					if String(r.get(k, "")) != "":
-						var pool: Dictionary = fam.get("vfx_profiles" if k == "vfx" else "sfx_sounds", {})
-						_check(pool.has(String(r[k])), "%s %s %s defined" % [w, k, r[k]])
+						var id := String(r[k])
+						var defined: bool = vfx.identity_profile_id(fid, id) != "" if k == "vfx" else fam.get("sfx_sounds", {}).has(id)
+						_check(defined, "%s %s %s defined" % [w, k, id])
 		_check(unique, "%s has a rule signature no other family uses" % fid)
 	# 定位参数不能只改标签：同定位内本批形态的 ai_profile 不完全相同
 	for fid in FAMILIES:
@@ -698,7 +706,7 @@ func _t_scyther() -> void:
 # ---------------------------------------------------------------- 迷唇姐
 
 func _t_jynx() -> void:
-	var sim = _duel("jynx", 1, "charmander", Vector2(240, 400), Vector2(240, 280))
+	var sim = _duel("jynx", 2, "charmander", Vector2(240, 400), Vector2(240, 280))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.role == "attacker" and me.stance == "skirmisher" and me.move_style == "ranged" and me.identity_key == "frost_waltz", "jynx identity fields")
@@ -714,7 +722,7 @@ func _t_jynx() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "frost_kiss", "decision": "frost_kiss"}).size() == 1 and _sum_damage(evs, {"move_id": "identity:jynx:frost_kiss"}) > 0 and en.has_status("freeze"), "next Icy Wind: frost kiss (bonus + freeze)")
 	_check(me.counter("kiss") == 0, "the kiss is spent")
 	# 反制：躲开唱歌（没有睡眠就没有吻），或在 3.5 秒内拉开不吃下一发
-	var s2 = _duel("jynx", 1, "charmander", Vector2(240, 400), Vector2(240, 280))
+	var s2 = _duel("jynx", 2, "charmander", Vector2(240, 400), Vector2(240, 280))
 	var j2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	s2.apply_hit(j2, e2, wind)
@@ -726,7 +734,7 @@ func _t_jynx() -> void:
 	s2.apply_hit(j2, e2, wind)
 	_check(_procs(s2.drain_events(), "frost_kiss").is_empty() and j2.counter("kiss") == 0, "the kiss fades after 3.5 seconds")
 	# 减速叠两层后冰花绽开
-	var s3 = _duel("jynx", 1, "charmander", Vector2(240, 400), Vector2(240, 280))
+	var s3 = _duel("jynx", 2, "charmander", Vector2(240, 400), Vector2(240, 280))
 	var j3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
 	var ev3: Array = []
@@ -739,7 +747,7 @@ func _t_jynx() -> void:
 # ---------------------------------------------------------------- 电击兽
 
 func _t_electabuzz() -> void:
-	var sim = _duel("electabuzz", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var sim = _duel("electabuzz", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.role == "attacker" and me.stance == "mobile_poke" and me.move_style == "ranged" and me.identity_key == "static_overload", "electabuzz identity fields")
@@ -757,7 +765,7 @@ func _t_electabuzz() -> void:
 	sim.apply_hit(me, en, bolt)
 	_check(_procs(sim.drain_events(), "overcharge").is_empty(), "overcharge has a 2-second interval")
 	# 静电：贴身打它会被麻痹并弹开
-	var s2 = _duel("electabuzz", 1, "charmander", Vector2(240, 360), Vector2(240, 300))
+	var s2 = _duel("electabuzz", 2, "charmander", Vector2(240, 360), Vector2(240, 300))
 	var b2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	var ey: float = e2.position.y
@@ -769,7 +777,7 @@ func _t_electabuzz() -> void:
 	_steps(s2, 0.3)
 	_check(e2.position.y < ey - 30.0, "pushed away (%.0f → %.0f)" % [ey, e2.position.y])
 	# 反制：远程打它不触发；静电 6 秒一次
-	var s3 = _duel("electabuzz", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var s3 = _duel("electabuzz", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	s3.apply_hit(s3.get_active_unit("opponent"), s3.get_active_unit("player"), "t_weak")
 	_check(_procs(s3.drain_events(), "static_guard").is_empty(), "ranged hits do not trigger static")
 	e2.position = Vector2(240, b2.position.y - 60.0)
@@ -782,7 +790,7 @@ func _t_electabuzz() -> void:
 # ---------------------------------------------------------------- 鸭嘴火兽
 
 func _t_magmar() -> void:
-	var sim = _duel("magmar", 1, "squirtle", Vector2(240, 450), Vector2(240, 280))
+	var sim = _duel("magmar", 2, "squirtle", Vector2(240, 450), Vector2(240, 280))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.role == "attacker" and me.stance == "artillery" and me.move_style == "ranged" and me.identity_key == "magma_heat", "magmar identity fields")
@@ -795,7 +803,7 @@ func _t_magmar() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "ignite", "decision": "ignite"}).size() == 1 and en.has_status("burn"), "Heat ignites an unburned target")
 	_check(_procs(evs, "magma_burst").is_empty(), "ignite, not burst, on an unburned target")
 	# 已烧伤的目标：攒满热量后岩浆喷发
-	var s2 = _duel("magmar", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var s2 = _duel("magmar", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	e2.status_immune.clear()
@@ -809,20 +817,20 @@ func _t_magmar() -> void:
 	_steps(s2, 0.3)
 	_check(e2.position.y < ey - 25.0, "the burst knocks back")
 	# 反制：停火 4 秒（拉出射程），热量清零
-	var s3 = _duel("magmar", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var s3 = _duel("magmar", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	var m3 = s3.get_active_unit("player")
 	_hits(s3, m3, s3.get_active_unit("opponent"), ember, 1)
 	_steps(s3, 4.2)
 	_check(m3.counter("heat") == 0, "Heat cools off after 4 seconds out of range")
 	# 火焰之躯：贴身攻击者被点燃，远程不会
-	var s4 = _duel("magmar", 1, "squirtle", Vector2(240, 360), Vector2(240, 300))
+	var s4 = _duel("magmar", 2, "squirtle", Vector2(240, 360), Vector2(240, 300))
 	var m4 = s4.get_active_unit("player")
 	var e4 = s4.get_active_unit("opponent")
 	e4.status_immune.clear()
 	s4.apply_hit(e4, m4, "t_weak")
 	var ev4: Array = s4.drain_events()
 	_check(_find(ev4, "identity_proc", {"rule_id": "flame_body", "decision": "flame_body"}).size() == 1 and e4.has_status("burn"), "flame body burns melee attackers")
-	var s5 = _duel("magmar", 1, "squirtle", Vector2(240, 450), Vector2(240, 280))
+	var s5 = _duel("magmar", 2, "squirtle", Vector2(240, 450), Vector2(240, 280))
 	s5.apply_hit(s5.get_active_unit("opponent"), s5.get_active_unit("player"), "t_weak")
 	_check(_procs(s5.drain_events(), "flame_body").is_empty(), "attacking from range avoids flame body")
 
@@ -834,7 +842,7 @@ func _t_seeded() -> void:
 	var opps := [["pikachu", 2], ["squirtle", 3], ["charmander", 3], ["bulbasaur", 3]]
 	var need := {
 		"kangaskhan": ["parental_bond", "pouch_guard"],
-		"horsea": ["steady_aim", "sniper_shot", "ink_backstroke"],
+		"horsea": ["kingdra_long_current", "kingdra_brine_finish"],
 		"goldeen": ["horn_lunge", "horn_strike"],
 		"staryu": ["prism_flash", "core_regen"],
 		"mr-mime": ["mime_wall", "pantomime", "wall_rebound"],

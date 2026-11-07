@@ -19,6 +19,8 @@ static func apply(sim, partner) -> bool:
 		var kind := String(effect.get("kind", ""))
 		var scope := String(effect.get("target", "ally"))
 		var target = enemy if scope == "enemy" else (weakest if scope == "weakest_ally" else ally)
+		if scope == "self":
+			target = partner
 		if (kind == "heal" or kind == "shield") and scope == "ally":
 			target = weakest
 		match kind:
@@ -44,6 +46,29 @@ static func apply(sim, partner) -> bool:
 						sim.apply_shield(target, clampf(float(effect.get("duration", 0.0)), 0.1, 2.7), reduction)
 						applied += 1
 						target_id = target.id
+			"shorten_shield":
+				var seconds := clampf(float(effect.get("seconds", 0.0)), 0.0, 1.2)
+				if target != null and sim.shorten_shield(target, seconds):
+					applied += 1
+					target_id = target.id
+			"clear_positive_stages":
+				if target != null and sim.clear_positive_stages(target):
+					applied += 1
+					target_id = target.id
+			"extend_cooldown", "advance_cooldown":
+				var seconds := clampf(float(effect.get("seconds", 0.0)), 0.0, 1.2)
+				var delta := seconds if kind == "extend_cooldown" else -seconds
+				if target != null and _shift_cooldown(target, delta):
+					applied += 1
+					target_id = target.id
+			"clear_control", "clear_status":
+				if target == null:
+					continue
+				var sid: String = sim.control_status(target) if kind == "clear_control" else str(effect.get("status", ""))
+				if target.has_status(sid):
+					sim.remove_status(target, sid, "partner_cleanse")
+					applied += 1
+					target_id = target.id
 			"terrain":
 				var tid := String(effect.get("terrain", ""))
 				if not sim.config.terrain(tid).is_empty():
@@ -57,6 +82,20 @@ static func apply(sim, partner) -> bool:
 			"profile_id": String(profile["id"]), "target_id": target_id,
 			"position": focus.position if focus != null else partner.position})
 	return applied > 0
+
+
+static func _shift_cooldown(target, delta: float) -> bool:
+	var chosen := ""
+	var remaining := 0.0
+	for move_id in target.move_ids:
+		var cooldown := float(target.move_cooldowns.get(move_id, 0.0))
+		if cooldown > remaining:
+			chosen = move_id
+			remaining = cooldown
+	if chosen.is_empty() or is_zero_approx(delta):
+		return false
+	target.move_cooldowns[chosen] = maxf(0.0, remaining + delta)
+	return true
 
 
 static func _ally(sim, partner):

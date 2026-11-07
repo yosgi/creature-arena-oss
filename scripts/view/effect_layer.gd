@@ -958,6 +958,16 @@ static func draw_glyph(ci: CanvasItem, g: String, c: Vector2, s: float, col: Col
 			ci.draw_circle(c, s * 0.3, col)
 		"wing":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s, s * 0.4), c + Vector2(s * 0.8, -s * 0.8), c + Vector2(s * 0.4, 0), c + Vector2(s, s * 0.2)]), col)
+		"gift":
+			var box := Rect2(c + Vector2(-0.78, -0.42) * s, Vector2(1.56, 1.24) * s)
+			ci.draw_rect(box, Color(col, col.a * 0.34))
+			ci.draw_rect(box, col, false, w)
+			ci.draw_line(c + Vector2(0, -0.42) * s, c + Vector2(0, 0.82) * s, col, w)
+			ci.draw_line(c + Vector2(-0.78, 0.09) * s, c + Vector2(0.78, 0.09) * s, col, w)
+			for sign_x in [-1.0, 1.0]:
+				ci.draw_polyline(PackedVector2Array([c + Vector2(0, -0.42) * s,
+					c + Vector2(sign_x * 0.47, -0.92) * s, c + Vector2(sign_x * 0.54, -0.60) * s,
+					c + Vector2(0, -0.42) * s]), col, w)
 		"heart":
 			ci.draw_circle(c + Vector2(-s * 0.35, -s * 0.2), s * 0.4, col)
 			ci.draw_circle(c + Vector2(s * 0.35, -s * 0.2), s * 0.4, col)

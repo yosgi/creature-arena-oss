@@ -154,6 +154,8 @@ func _show_starter_choice() -> void:
 		return
 	var choices: Array = []
 	for fam in progress.content.starter_families:
+		if progress.content.automatic_unlocks.has(fam):
+			continue
 		choices.append({"name": str(fam), "text": progress.content.family_name(str(fam)),
 			"accent": UiStyle.GREEN, "action": _choose_starter.bind(str(fam))})
 	_open_dialog().show_message(Loc.t("progress.starter.title"), Loc.t("progress.starter.body"), choices)

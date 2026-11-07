@@ -1,0 +1,374 @@
+{
+  "content_version": "2026-11-07-johto-0240",
+  "forms": [
+    {
+      "dex": 240,
+      "id": "magby",
+      "name_en": "Magby",
+      "name_zh": "鸭嘴宝宝",
+      "type": "fire",
+      "secondary_type": "",
+      "family_id": "magmar",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/magby"
+    }
+  ],
+  "evolution_starters": {
+    "magmar": {
+      "stage": 1,
+      "form_id": "magby",
+      "name_key": "pokemon.magmar.stage1",
+      "sprite_dir": "res://assets/pokemon/magby",
+      "move_overrides": {},
+      "hp_mult": 0.81,
+      "attack_mult": 0.94,
+      "defense_mult": 0.87,
+      "speed_mult": 0.96,
+      "visual_scale": 0.78,
+      "role": "ranged",
+      "preferred_range": 104
+    }
+  },
+  "moves": {
+    "johto_magby_clear_smog": {
+      "display_name": "CLEAR SMOG",
+      "type": "poison",
+      "kind": "projectile",
+      "power": 15,
+      "range": 162,
+      "windup": 0.4,
+      "cooldown": 3.31,
+      "vfx_profile": "johto_magby_ash_wisp",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "clear-smog",
+        "source_url": "https://pokeapi.co/api/v2/move/clear-smog/",
+        "game": "cross-version",
+        "name_en": "Clear Smog",
+        "name_zh": "清除之烟"
+      },
+      "projectile_speed": 300,
+      "action_start_interval": 2.08,
+      "clear_positive_stages": true
+    },
+    "johto_magby_flame_wheel": {
+      "display_name": "FLAME WHEEL",
+      "type": "fire",
+      "kind": "dash",
+      "power": 19,
+      "range": 105,
+      "windup": 0.32,
+      "cooldown": 4.23,
+      "vfx_profile": "johto_magby_cinder_roll",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "flame-wheel",
+        "source_url": "https://pokeapi.co/api/v2/move/flame-wheel/",
+        "game": "cross-version",
+        "name_en": "Flame Wheel",
+        "name_zh": "火焰轮"
+      },
+      "dash_distance": 102,
+      "dash_speed": 381,
+      "dash_min_edge": 14,
+      "dash_contact_only": true,
+      "action_start_interval": 2.13
+    },
+    "johto_magby_smokescreen": {
+      "display_name": "SMOKESCREEN",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 120,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_magby_smoke_cover",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "smokescreen",
+        "source_url": "https://pokeapi.co/api/v2/move/smokescreen/",
+        "game": "cross-version",
+        "name_en": "Smokescreen",
+        "name_zh": "烟幕"
+      },
+      "status_target": "enemy",
+      "status": "slow",
+      "duration": 1.45
+    }
+  },
+  "loadouts": {
+    "magby": {
+      "moves": [
+        "johto_magby_clear_smog",
+        "johto_magby_flame_wheel"
+      ],
+      "signature": "canon_fire_blast",
+      "partner_skill": "johto_magby_smokescreen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/magby/",
+        "methods": {
+          "clear-smog": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          },
+          "flame-wheel": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 16
+          },
+          "smokescreen": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 8
+          },
+          "fire-blast": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 48
+          }
+        },
+        "note": "Magby begins the existing Magmar family. The signature stays locked until the final form in this roster."
+      }
+    }
+  },
+  "partner_profiles": {
+    "johto_magby_smokescreen": {
+      "effects": [
+        {
+          "kind": "clear_control",
+          "target": "weakest_ally"
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.65
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "magby": "johto_magby_smokescreen"
+  },
+  "vfx_profiles": {
+    "johto_magby_ash_wisp": {
+      "type": "poison",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 26,
+          "life": 0.41,
+          "color": "#cdbce3",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster_feet",
+          "n": 2,
+          "r": 28,
+          "w": 4,
+          "life": 0.39,
+          "color": "#e5ded9"
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target",
+          "n": 4,
+          "r": 38,
+          "life": 0.48,
+          "color": "#d4c8df",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 18,
+          "life": 0.44,
+          "color": "#ffe6be"
+        }
+      ],
+      "travel": {
+        "shape": "blob",
+        "trail": "smoke",
+        "size": 1.16
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 26,
+            "life": 0.41,
+            "color": "#cdbce3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target",
+            "n": 4,
+            "r": 38,
+            "life": 0.48,
+            "color": "#d4c8df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_magby_cinder_roll": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "n": 3,
+          "r": 34,
+          "life": 0.39,
+          "color": "#ffb96f",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.35
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target_feet",
+          "n": 4,
+          "r": 45,
+          "w": 5,
+          "life": 0.44,
+          "color": "#ffcf7a",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 6,
+          "style": "fire",
+          "life": 0.39,
+          "color": "#dd8864"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "n": 3,
+            "r": 34,
+            "life": 0.39,
+            "color": "#ffb96f",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target_feet",
+            "n": 4,
+            "r": 45,
+            "w": 5,
+            "life": 0.44,
+            "color": "#ffcf7a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_magby_smoke_cover": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "r": 38,
+          "life": 0.46,
+          "color": "#c3bdc3",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 14,
+          "r1": 34,
+          "w": 4,
+          "squash": 0.52,
+          "life": 0.39,
+          "color": "#e5c0a3"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 7,
+          "style": "dust",
+          "life": 0.48,
+          "color": "#a9a4ab",
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "target",
+          "n": 2,
+          "r": 31,
+          "life": 0.46,
+          "color": "#d0c6c9"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "r": 38,
+            "life": 0.46,
+            "color": "#c3bdc3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "n": 7,
+            "style": "dust",
+            "life": 0.48,
+            "color": "#a9a4ab",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/us/pokedex/magby",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

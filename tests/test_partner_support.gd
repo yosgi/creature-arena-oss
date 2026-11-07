@@ -14,7 +14,7 @@ func _initialize() -> void:
 	var support: Dictionary = cfg.section("partner_support")
 	var forms: Dictionary = support.get("forms", {})
 	var profiles: Dictionary = support.get("profiles", {})
-	_check(forms.size() == 151, "all 151 forms have a support profile")
+	_check(forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size(), "all catalog forms have a support profile")
 	_check(profiles.size() >= 25, "support profiles are varied")
 	for form_id in forms:
 		var profile: Dictionary = cfg.partner_profile(str(form_id))
@@ -25,6 +25,18 @@ func _initialize() -> void:
 					_check(not cfg.terrain(str(effect.get("terrain", ""))).is_empty(), "%s terrain exists" % form_id)
 				"status":
 					_check(not cfg.status_def(str(effect.get("status", ""))).is_empty(), "%s status exists" % form_id)
+				"clear_positive_stages":
+					_check(str(effect.get("target", "")) == "enemy", "%s stage cleanse targets an enemy" % form_id)
+				"shorten_shield":
+					_check(str(effect.get("target", "")) == "enemy" and float(effect.get("seconds", 0.0)) > 0.0, "%s shield shortening targets an enemy with a positive duration" % form_id)
+				"extend_cooldown":
+					_check(str(effect.get("target", "")) == "enemy" and float(effect.get("seconds", 0.0)) > 0.0, "%s cooldown delay has an enemy target and positive duration" % form_id)
+				"advance_cooldown":
+					_check(str(effect.get("target", "ally")) in ["ally", "weakest_ally"] and float(effect.get("seconds", 0.0)) > 0.0, "%s cooldown advance has an allied target and positive duration" % form_id)
+				"clear_control":
+					_check(str(effect.get("target", "ally")) in ["ally", "weakest_ally"], "%s control cleanse targets an ally" % form_id)
+				"clear_status":
+					_check(str(effect.get("target", "ally")) in ["ally", "weakest_ally"] and not cfg.status_def(str(effect.get("status", ""))).is_empty(), "%s targeted cleanse names an allied status" % form_id)
 				"heal", "shield":
 					pass
 				_:
@@ -32,6 +44,12 @@ func _initialize() -> void:
 	var sim = _sim(cfg, "pikachu")
 	var ally = sim.units["player_0"]
 	var enemy = sim.units["opponent_0"]
+	sim.summon_partner("player", "player_1", 5.0)
+	_check(ally.has_status("partner_haste") and ally.has_status("partner_guard"), "Pichu helps the main battler act faster and take less damage")
+	sim = _sim(cfg, "pikachu")
+	ally = sim.units["player_0"]
+	enemy = sim.units["opponent_0"]
+	sim.evolve_unit(sim.units["player_1"])
 	sim.drain_events()
 	sim.summon_partner("player", "player_1", 5.0)
 	_check(sim.terrain == "electric", "Pikachu changes electric field")

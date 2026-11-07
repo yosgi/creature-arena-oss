@@ -1,0 +1,353 @@
+{
+  "content_version": "2026-11-06-johto-0193",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 193,
+      "id": "yanma",
+      "name_en": "Yanma",
+      "name_zh": "蜻蜻蜓",
+      "type": "bug",
+      "secondary_type": "flying",
+      "family_id": "yanma",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/yanma"
+    }
+  ],
+  "creatures": {
+    "yanma": {
+      "display_name": "YANMA",
+      "type": "bug",
+      "secondary_type": "flying",
+      "max_hp": 192,
+      "attack": 14,
+      "defense": 9,
+      "speed": 94,
+      "radius": 15,
+      "placeholder_color": "c0e8b3",
+      "visual_scale": 0.99,
+      "preferred_range": 145,
+      "moves": [
+        "johto_yanma_sonic_boom",
+        "johto_yanma_air_cutter"
+      ],
+      "sprite_dir": "res://assets/pokemon/yanma",
+      "signature": "johto_yanma_u_turn",
+      "role": "ranged",
+      "unite_role": "speedster",
+      "partner_skill": "johto_yanma_supersonic",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "yanma",
+            "name_key": "pokemon.yanma.stage1",
+            "sprite_dir": "res://assets/pokemon/yanma",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.99,
+            "role": "ranged",
+            "preferred_range": 145,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_yanma_sonic_boom": {
+      "display_name": "SONIC BOOM",
+      "type": "normal",
+      "kind": "projectile",
+      "power": 14,
+      "range": 198,
+      "windup": 0.3,
+      "cooldown": 2.28,
+      "vfx_profile": "johto_yanma_wave",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "sonic-boom",
+        "source_url": "https://pokeapi.co/api/v2/move/sonic-boom/",
+        "game": "cross-version",
+        "name_en": "Sonic Boom",
+        "name_zh": "音爆"
+      },
+      "projectile_speed": 360,
+      "action_start_interval": 1.94
+    },
+    "johto_yanma_air_cutter": {
+      "display_name": "AIR CUTTER",
+      "type": "flying",
+      "kind": "volley",
+      "power": 10,
+      "range": 187,
+      "windup": 0.39,
+      "cooldown": 2.78,
+      "vfx_profile": "air_cutter",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "air-cutter",
+        "source_url": "https://pokeapi.co/api/v2/move/air-cutter/",
+        "game": "cross-version",
+        "name_en": "Air Cutter",
+        "name_zh": "空气利刃"
+      },
+      "projectile_speed": 341,
+      "count": 2,
+      "spread_deg": 20,
+      "action_start_interval": 2.03
+    },
+    "johto_yanma_u_turn": {
+      "display_name": "U-TURN",
+      "type": "bug",
+      "kind": "signature",
+      "power": 30,
+      "range": 216,
+      "windup": 1.06,
+      "cooldown": 0,
+      "vfx_profile": "johto_yanma_crosswind",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "u-turn",
+        "source_url": "https://pokeapi.co/api/v2/move/u-turn/",
+        "game": "cross-version",
+        "name_en": "U-turn",
+        "name_zh": "急速折返"
+      },
+      "shape": "line",
+      "width": 69
+    },
+    "johto_yanma_supersonic": {
+      "display_name": "SUPERSONIC",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 156,
+      "windup": 0.39,
+      "cooldown": 0,
+      "vfx_profile": "johto_yanma_wave",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "supersonic",
+        "source_url": "https://pokeapi.co/api/v2/move/supersonic/",
+        "game": "cross-version",
+        "name_en": "Supersonic",
+        "name_zh": "超音波"
+      },
+      "status_target": "enemy",
+      "status": "exposed",
+      "duration": 1.65
+    }
+  },
+  "loadouts": {
+    "yanma": {
+      "moves": [
+        "johto_yanma_sonic_boom",
+        "johto_yanma_air_cutter"
+      ],
+      "signature": "johto_yanma_u_turn",
+      "partner_skill": "johto_yanma_supersonic",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/yanma/",
+        "methods": {
+          "sonic-boom": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 14
+          },
+          "air-cutter": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 14
+          },
+          "u-turn": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 49
+          },
+          "supersonic": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 22
+          }
+        },
+        "note": "The Johto roster includes only Yanma. Sonic Boom is a dodgeable projectile and U-turn is a series of bounded crossing passes."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_yanma_u_turn": "ricochet"
+  },
+  "partner_profiles": {
+    "johto_yanma_supersonic": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.65
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "exposed",
+          "duration": 1.65
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "yanma": "johto_yanma_supersonic"
+  },
+  "vfx_profiles": {
+    "johto_yanma_wave": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "spread": 72,
+          "len": 42,
+          "color": "#c9e6ec",
+          "life": 0.41,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "spread": 160,
+          "len": 36,
+          "color": "#d6f6f9",
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "crescent",
+        "trail": "wind",
+        "size": 1.0
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "spread": 72,
+            "len": 42,
+            "color": "#c9e6ec",
+            "life": 0.41,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 3,
+            "spread": 160,
+            "len": 36,
+            "color": "#d6f6f9",
+            "life": 0.4,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_yanma_crosswind": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 50,
+          "life": 0.63,
+          "color": "#bcf4dc",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 7,
+          "r0": 39,
+          "color": "#c4f4f1",
+          "life": 0.51
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "point",
+          "n": 3,
+          "len": 49,
+          "w": 4,
+          "color": "#d5ffeb",
+          "life": 0.48,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 13,
+          "r1": 53,
+          "w": 4,
+          "color": "#8ddab8",
+          "life": 0.43
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 50,
+            "life": 0.63,
+            "color": "#bcf4dc",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "point",
+            "n": 3,
+            "len": 49,
+            "w": 4,
+            "color": "#d5ffeb",
+            "life": 0.48,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "yanma"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "yanma"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

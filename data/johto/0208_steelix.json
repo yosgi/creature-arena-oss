@@ -1,0 +1,323 @@
+{
+  "content_version": "2026-11-06-johto-0208",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 208,
+      "id": "steelix",
+      "name_en": "Steelix",
+      "name_zh": "大钢蛇",
+      "type": "steel",
+      "secondary_type": "ground",
+      "family_id": "onix",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/steelix"
+    }
+  ],
+  "moves": {
+    "johto_steelix_iron_tail": {
+      "display_name": "IRON TAIL",
+      "type": "steel",
+      "kind": "melee",
+      "power": 20,
+      "range": 69,
+      "windup": 0.43,
+      "cooldown": 3.11,
+      "vfx_profile": "iron_tail",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "iron-tail",
+        "source_url": "https://pokeapi.co/api/v2/move/iron-tail/",
+        "game": "cross-version",
+        "name_en": "Iron Tail",
+        "name_zh": "铁尾"
+      },
+      "action_start_interval": 2.24
+    },
+    "johto_steelix_dragon_breath": {
+      "display_name": "DRAGON BREATH",
+      "type": "dragon",
+      "kind": "projectile",
+      "power": 14,
+      "range": 172,
+      "windup": 0.46,
+      "cooldown": 3.5,
+      "vfx_profile": "dragon_breath",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "dragon-breath",
+        "source_url": "https://pokeapi.co/api/v2/move/dragon-breath/",
+        "game": "cross-version",
+        "name_en": "Dragon Breath",
+        "name_zh": "龙息"
+      },
+      "projectile_speed": 301,
+      "action_start_interval": 2.23
+    },
+    "johto_steelix_heavy_slam": {
+      "display_name": "HEAVY SLAM",
+      "type": "steel",
+      "kind": "signature",
+      "power": 44,
+      "range": 173,
+      "windup": 1.25,
+      "cooldown": 0,
+      "vfx_profile": "johto_steelix_impact",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "heavy-slam",
+        "source_url": "https://pokeapi.co/api/v2/move/heavy-slam/",
+        "game": "cross-version",
+        "name_en": "Heavy Slam",
+        "name_zh": "重磅冲撞"
+      },
+      "shape": "circle",
+      "radius": 80
+    },
+    "johto_steelix_block": {
+      "display_name": "BLOCK",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.48,
+      "cooldown": 0,
+      "vfx_profile": "johto_steelix_coil",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "block",
+        "source_url": "https://pokeapi.co/api/v2/move/block/",
+        "game": "cross-version",
+        "name_en": "Block",
+        "name_zh": "挡路"
+      },
+      "status_target": "active_ally",
+      "status": "partner_guard",
+      "duration": 1.5
+    }
+  },
+  "loadouts": {
+    "steelix": {
+      "moves": [
+        "johto_steelix_iron_tail",
+        "johto_steelix_dragon_breath"
+      ],
+      "signature": "johto_steelix_heavy_slam",
+      "partner_skill": "johto_steelix_block",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/steelix/",
+        "methods": {
+          "iron-tail": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 48
+          },
+          "dragon-breath": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 12
+          },
+          "heavy-slam": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "block": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "tutor",
+            "level": 0
+          }
+        },
+        "note": "Steelix extends the existing Onix family and inherits its team ID and egg unlock."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_steelix_heavy_slam": "slam"
+  },
+  "partner_profiles": {
+    "johto_steelix_block": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "self",
+          "status": "taunt",
+          "duration": 1.75
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 1.5
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "steelix": "johto_steelix_block"
+  },
+  "vfx_profiles": {
+    "johto_steelix_impact": {
+      "type": "steel",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 9,
+          "r0": 58,
+          "life": 0.71,
+          "color": "#d0dce8",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 44,
+          "life": 0.56,
+          "color": "#e0e8ef"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 5,
+          "len": 52,
+          "life": 0.58,
+          "color": "#cdd9df",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 8,
+          "style": "rock",
+          "life": 0.54,
+          "color": "#a5b0be"
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 16,
+          "r1": 76,
+          "w": 6,
+          "life": 0.52,
+          "color": "#d5dfe7"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 9,
+            "r0": 58,
+            "life": 0.71,
+            "color": "#d0dce8",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "point",
+            "n": 5,
+            "len": 52,
+            "life": 0.58,
+            "color": "#cdd9df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_steelix_coil": {
+      "type": "steel",
+      "cast": [
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 36,
+          "life": 0.47,
+          "color": "#c3e1eb",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "shield",
+          "size": 16,
+          "life": 0.49,
+          "color": "#bcd9e7",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 12,
+          "r1": 42,
+          "w": 4,
+          "squash": 0.54,
+          "life": 0.45,
+          "color": "#d4e3ea"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "dome",
+            "at": "caster",
+            "r": 36,
+            "life": 0.47,
+            "color": "#c3e1eb",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "shield",
+            "size": 16,
+            "life": 0.49,
+            "color": "#bcd9e7",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  },
+  "evolution_additions": {
+    "onix": {
+      "stage": 2,
+      "form_id": "steelix",
+      "name_key": "pokemon.onix.stage2",
+      "sprite_dir": "res://assets/pokemon/steelix",
+      "hp_mult": 1.36,
+      "attack_mult": 1.42,
+      "defense_mult": 1.28,
+      "speed_mult": 0.75,
+      "visual_scale": 1.19,
+      "role": "tank",
+      "preferred_range": 66,
+      "move_overrides": {}
+    }
+  }
+}

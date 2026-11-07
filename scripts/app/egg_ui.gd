@@ -79,7 +79,7 @@ class EggIcon extends ExpeditionEgg:
 	var wobble := 0.0:
 		set(value):
 			wobble = value
-			rotation = value
+			rock_angle = value
 
 	func _init(p_tier: String = "common", min_size: Vector2 = Vector2(96, 120)) -> void:
 		custom_minimum_size = min_size

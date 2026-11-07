@@ -1,0 +1,270 @@
+{
+  "content_version": "2026-11-06-johto-0196",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 196,
+      "id": "espeon",
+      "name_en": "Espeon",
+      "name_zh": "太阳伊布",
+      "type": "psychic",
+      "secondary_type": "",
+      "family_id": "espeon",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/espeon"
+    }
+  ],
+  "creatures": {
+    "espeon": {
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 2,
+            "form_id": "espeon",
+            "name_key": "pokemon.espeon.stage2",
+            "sprite_dir": "res://assets/pokemon/espeon",
+            "hp_mult": 1.21,
+            "attack_mult": 1.43,
+            "defense_mult": 1.12,
+            "speed_mult": 1.13,
+            "visual_scale": 0.99,
+            "role": "ranged",
+            "preferred_range": 161,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_espeon_psyshock": {
+      "display_name": "PSYSHOCK",
+      "type": "psychic",
+      "kind": "volley",
+      "power": 9,
+      "range": 212,
+      "windup": 0.42,
+      "cooldown": 2.8,
+      "vfx_profile": "psyshock",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "psyshock",
+        "source_url": "https://pokeapi.co/api/v2/move/psyshock/",
+        "game": "cross-version",
+        "name_en": "Psyshock",
+        "name_zh": "精神冲击"
+      },
+      "count": 3,
+      "spread_deg": 30,
+      "projectile_speed": 337,
+      "action_start_interval": 2.08
+    },
+    "johto_espeon_dazzling_gleam": {
+      "display_name": "DAZZLING GLEAM",
+      "type": "fairy",
+      "kind": "projectile",
+      "power": 16,
+      "range": 190,
+      "windup": 0.38,
+      "cooldown": 2.66,
+      "vfx_profile": "dazzling_gleam",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "dazzling-gleam",
+        "source_url": "https://pokeapi.co/api/v2/move/dazzling-gleam/",
+        "game": "cross-version",
+        "name_en": "Dazzling Gleam",
+        "name_zh": "魔法闪耀"
+      },
+      "projectile_speed": 324,
+      "action_start_interval": 2.06
+    },
+    "johto_espeon_psychic": {
+      "display_name": "PSYCHIC",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 42,
+      "range": 183,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_espeon_psychic_core",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "psychic",
+        "source_url": "https://pokeapi.co/api/v2/move/psychic/",
+        "game": "cross-version",
+        "name_en": "Psychic",
+        "name_zh": "精神强念"
+      },
+      "shape": "circle",
+      "radius": 105
+    },
+    "johto_espeon_psychic_noise": {
+      "display_name": "PSYCHIC NOISE",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 155,
+      "windup": 0.4,
+      "cooldown": 0,
+      "vfx_profile": "johto_espeon_psychic_core",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "psychic-noise",
+        "source_url": "https://pokeapi.co/api/v2/move/psychic-noise/",
+        "game": "cross-version",
+        "name_en": "Psychic Noise",
+        "name_zh": "精神噪音"
+      },
+      "status_target": "enemy",
+      "status": "heal_block",
+      "duration": 1.8
+    }
+  },
+  "loadouts": {
+    "espeon": {
+      "moves": [
+        "johto_espeon_psyshock",
+        "johto_espeon_dazzling_gleam"
+      ],
+      "signature": "johto_espeon_psychic",
+      "partner_skill": "johto_espeon_psychic_noise",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/espeon/",
+        "methods": {
+          "psyshock": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "dazzling-gleam": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "psychic": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          },
+          "psychic-noise": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Branches from Eevee. Uses the official UNITE ranged attacker role with a distinct two-stage Psychic area attack."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_espeon_psychic": "delayed"
+  },
+  "partner_profiles": {
+    "johto_espeon_psychic_noise": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "heal_block",
+          "duration": 1.8
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "espeon": "johto_espeon_psychic_noise"
+  },
+  "vfx_profiles": {
+    "johto_espeon_psychic_core": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 9,
+          "r0": 62,
+          "life": 0.76,
+          "color": "#f2b9f3",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 44,
+          "r1": 20,
+          "w": 4,
+          "life": 0.64,
+          "color": "#bd8bea"
+        }
+      ],
+      "impact": [
+        {
+          "p": "flash",
+          "at": "point",
+          "r": 34,
+          "life": 0.38,
+          "color": "#fae1ff",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 5,
+          "spread": 360,
+          "len": 61,
+          "life": 0.58,
+          "color": "#dfb5f4"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "point",
+            "n": 9,
+            "r0": 62,
+            "life": 0.76,
+            "color": "#f2b9f3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "flash",
+            "at": "point",
+            "r": 34,
+            "life": 0.38,
+            "color": "#fae1ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "rare": [
+      "espeon"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "espeon"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "unite_role": "https://unite.pokemon.com/en-us/pokemon/espeon/"
+  },
+  "evolution_routes": {
+    "espeon": "eevee"
+  }
+}

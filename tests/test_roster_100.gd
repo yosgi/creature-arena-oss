@@ -19,8 +19,9 @@ func _initialize() -> void:
 	var first100: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/roster_001_100.json"))
 	var config = BattleConfig.load_default()
 	var creatures: Dictionary = config.section("creatures")
+	var idx = ContentIndex.load_default()
 	_check(forms.size() == 151, "151 numbered forms")
-	_check(creatures.size() == 81, "81 playable families")
+	_check(catalog.forms.filter(func(f): return f.stage == 1).size() == 81, "81 playable families")
 	var sprites := SpriteLibrary.new()
 	var seen: Dictionary = {}
 	for form in forms:
@@ -28,7 +29,7 @@ func _initialize() -> void:
 		var dex: int = int(f.get("dex", 0))
 		var fid: String = str(f.get("id", ""))
 		var family: String = str(f.get("family_id", ""))
-		var stage: int = int(f.get("stage", 0))
+		var stage: int = idx.form_stage(fid)
 		_check(dex >= 1 and dex <= 151 and not seen.has(dex), "unique dex %d" % dex)
 		seen[dex] = true
 		_check(str(f.get("name_en", "")) != "" and str(f.get("name_zh", "")) != "", "names %s" % fid)
@@ -43,7 +44,7 @@ func _initialize() -> void:
 		var stage_info: Dictionary = BattleUnit.stage_entry(creature, stage)
 		_check(not stage_info.is_empty(), "%s stage config" % fid)
 		if stage > 1:
-			_check(str(stage_info.get("sprite_dir", "")) == sprite_dir, "%s stage sprite" % fid)
+			_check(str(stage_info.get("sprite_dir", creature.get("sprite_dir", ""))) == sprite_dir, "%s stage sprite" % fid)
 	var initial_sizes := {}
 	var initial_speeds := {}
 	for family: String in creatures:
@@ -59,11 +60,14 @@ func _initialize() -> void:
 			# v7：个性层的 move_speed_mult 乘进速度（stat_mult.speed 已乘进阶段 speed_mult）
 			var se: Dictionary = BattleUnit.stage_entry(creature, stage)
 			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(se.get("speed_mult", 1.0)) * float(se.get("move_speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
-			_check(is_equal_approx(unit.radius, float(creature["radius"]) * unit.visual_scale / float(creature["visual_scale"])), "%s stage %d collision size" % [family, stage])
+			var radius_mult := float(se.get("radius_mult", unit.visual_scale / float(creature["visual_scale"])))
+			_check(is_equal_approx(unit.radius, float(creature["radius"]) * radius_mult), "%s stage %d collision size" % [family, stage])
 			# v7：共享移动画像 = 阶段 move_style（个性层按姿态写入，配招不匹配时回退旧职业），缺省旧职业；u.role 是五定位
 			var stage_role: String = str(se.get("move_style", se.get("role", creature.get("role", ""))))
 			_check(unit.move_style == stage_role, "%s stage %d role" % [family, stage])
-			_check(unit.role == str(creature.get("unite_role", "")), "%s stage %d UNITE role fixed per family" % [family, stage])
+			var route: Dictionary = idx.evolution_routes.get(family, {})
+			var role_family := str(route.source) if not route.is_empty() and stage < int(route.stage) else family
+			_check(unit.role == idx.family_role(role_family), "%s stage %d uses its route's UNITE role" % [family, stage])
 			_check(unit.preferred_range > 0.0, "%s stage %d preferred range" % [family, stage])
 			_check(unit.move_ids[0] != unit.move_ids[1], "%s stage %d distinct skills" % [family, stage])
 			for move_id: String in unit.move_ids:
@@ -105,8 +109,10 @@ func _initialize() -> void:
 			var cc: Dictionary = config.creature(family)
 			cu.setup("canon_" + family, "player", 0, family, cc)
 			var prev_sig := ""
-			for stage in range(1, cu.max_evolution_stage + 1):
-				var entry: Dictionary = (learnsets[family] as Dictionary).get(str(stage), {})
+			var original_count: int = forms.filter(func(f): return str(f.family_id) == family).size()
+			var offset: int = idx.form_stage(family) - 1
+			for stage in range(offset + 1, offset + original_count + 1):
+				var entry: Dictionary = (learnsets[family] as Dictionary).get(str(stage - offset), {})
 				if entry.is_empty():
 					continue
 				cu.apply_stage(cc, stage)
@@ -123,21 +129,21 @@ func _initialize() -> void:
 				_check(config.base_move_id(cu.signature_move_id) == want_sig and config.base_move_id(cu.partner_skill_id) == want_partner, "%s stage %d canon signature / partner" % [family, stage])
 				# v7：进化的玩法变化可以来自配招，也可以来自战斗个性（identity_key / 姿态）
 				var sig_now := "%s|%s|%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id, cu.identity_key, cu.stance]
-				if stage > 1:
+				if not prev_sig.is_empty():
 					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout or identity" % [family, stage])
 				prev_sig = sig_now
 	else:
 		print("test_roster_100: moves_canon.json 未合并，跳过原作配招检查")
-	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每个形态都进图鉴且阶段 1 形态 id 即进化线 id
-	var idx = ContentIndex.load_default()
+	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每条进化线均有可用的第一阶段
 	_check(idx.validate().is_empty(), "npc stages validate: %s" % [idx.validate()])
 	# v7：图鉴定位按进化线固定（UNITE 五定位），姿态随形态变化
 	_check(idx.form_role("weedle") == "speedster" and idx.form_role("kakuna") == "speedster" and idx.form_role("beedrill") == "speedster", "dex shows the Weedle line role on every stage")
 	_check(idx.form_stance("kakuna") != "" and idx.form_stance("kakuna") != idx.form_stance("beedrill"), "Kakuna stance differs from Beedrill (%s / %s)" % [idx.form_stance("kakuna"), idx.form_stance("beedrill")])
-	_check(idx.forms.size() == 151 and idx.families.size() == creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
+	_check(idx.forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size() and idx.families.size() == config.data.creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
 	for family: String in creatures:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)
-		_check(idx.stage1_form(family) == family, "%s stage-1 form id equals family id" % family)
+		var route: Dictionary = idx.evolution_routes.get(family, {})
+		_check(idx.family_of(idx.stage1_form(family)) == str(route.get("source", family)), "%s opening form belongs to its source family" % family)
 	# 通用属性招式不能再是同一组数值和一张贴图的换色版。
 	var signatures := {}
 	for element: String in ["normal", "fire", "water", "grass", "electric", "bug", "poison", "ground", "rock", "psychic", "ghost", "fairy", "fighting"]:

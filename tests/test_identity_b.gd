@@ -11,6 +11,7 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const FAMILIES := ["nidoran-f", "nidoran-m", "clefairy", "vulpix", "jigglypuff", "zubat", "oddish", "paras", "venonat", "diglett", "meowth"]
@@ -240,6 +241,7 @@ func _begin_attack(sim, u, target, move_id: String) -> void:
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
+	var index = ContentIndex.load_default()
 	_check(cfg.merge_issues.is_empty(), "no merge issues: %s" % [cfg.merge_issues])
 	var canon: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
 	var canon_moves: Dictionary = canon["moves"]
@@ -257,6 +259,8 @@ func _t_data() -> void:
 		var forms: Dictionary = fam.get("forms", {})
 		var order: Array = []
 		for form_id in forms:
+			if int(index.form(form_id).get("dex", 0)) > 151:
+				continue # Cross-generation forms use their own content and audit suite.
 			order.append([int(forms[form_id]["stage"]), String(form_id)])
 		order.sort()
 		var keys_seen := {}
@@ -563,7 +567,7 @@ func _cast_heal(sim, u, move_id: String) -> Array:
 
 
 func _t_clefairy() -> void:
-	var sim = _duel("clefairy", 1, "charmander", 160.0)
+	var sim = _duel("clefairy", 2, "charmander", 160.0)
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "clefairy" and me.role == "supporter" and me.stance == "healer" and me.identity_key == "moon_circle", "clefairy identity fields")
@@ -586,7 +590,7 @@ func _t_clefairy() -> void:
 	_check(_find(tick, "heal", {"unit_id": me.id, "move_id": "identity:clefairy:moon_circle"}).is_empty(), "no healing once pushed out of the circle")
 	_check(not en.has_status("fortify"), "the circle only helps its own team")
 	# 队友低血：治疗 + 护盾
-	var s2 = _duo("clefairy", 1)
+	var s2 = _duo("clefairy", 2)
 	var c = s2.get_active_unit("a1")
 	var mate = s2.get_active_unit("a2")
 	c.position = Vector2(200, 420)
@@ -599,7 +603,7 @@ func _t_clefairy() -> void:
 
 
 func _t_clefable() -> void:
-	var sim = _duo("clefairy", 2)
+	var sim = _duo("clefairy", 3)
 	var me = sim.get_active_unit("a1")
 	var mate = sim.get_active_unit("a2")
 	var foe = sim.get_active_unit("b1")
@@ -617,7 +621,7 @@ func _t_clefable() -> void:
 	_steps(sim, 9.3, evs)
 	_check(_proc(evs, "sanctuary_pulse", me.id).size() >= 1 and _find(evs, "zone_spawned", {"unit_id": me.id, "def_id": "sanctuary", "follow": true}).size() >= 1, "sanctuary pulses with an ally present")
 	# 反制 / 1v1：独自在场时没有圣域
-	var s2 = _duel("clefairy", 2, "charmander", 200.0)
+	var s2 = _duel("clefairy", 3, "charmander", 200.0)
 	var e2: Array = []
 	_steps(s2, 9.5, e2)
 	_check(_proc(e2, "sanctuary_pulse").is_empty(), "no sanctuary when alone")
@@ -721,7 +725,7 @@ func _t_ninetales() -> void:
 # ---------------------------------------------------------------- 胖丁线（Supporter）
 
 func _t_jigglypuff() -> void:
-	var sim = _duel("jigglypuff", 1, "charmander", 100.0)
+	var sim = _duel("jigglypuff", 2, "charmander", 100.0)
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "jigglypuff" and me.role == "supporter" and me.stance == "close_controller" and me.identity_key == "lullaby_echo", "jigglypuff identity fields")
@@ -749,7 +753,7 @@ func _t_jigglypuff() -> void:
 	_check(en.has_status("sleep") and _proc(evs, "lullaby", me.id).is_empty() and _proc(evs, "lullaby_rest", me.id).size() == 1, "Sing lands up close: lullaby_rest")
 	_check(en.has_status("exposed") and me.hp > hp0 and _find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1, "sleep exposes the target, heals and draws jigglypuff in")
 	# 反制：前摇时退出射程 → 唱歌落空
-	var s2 = _duel("jigglypuff", 1, "charmander", 100.0)
+	var s2 = _duel("jigglypuff", 2, "charmander", 100.0)
 	var me2 = s2.get_active_unit("player")
 	var en2 = s2.get_active_unit("opponent")
 	_begin_attack(s2, me2, en2, sing)
@@ -761,7 +765,7 @@ func _t_jigglypuff() -> void:
 
 
 func _t_wigglytuff() -> void:
-	var sim = _duel("jigglypuff", 2, "charmander", 100.0)
+	var sim = _duel("jigglypuff", 3, "charmander", 100.0)
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "wigglytuff" and me.identity_key == "inflated_lullaby", "wigglytuff identity fields")

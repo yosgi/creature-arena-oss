@@ -1,0 +1,83 @@
+{
+  "family_id": "misdreavus",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "misdreavus": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "hex_follow",
+      "preferred_range": 142,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.55,
+        "strafe_bias": 0.69,
+        "retreat_hp_ratio": 0.34
+      },
+      "vfx": "hex",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_misdreavus.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "hex_follow": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "misdreavus_disorient",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_misdreavus_psybeam"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 2.7
+            }
+          ],
+          "decision": "misdreavus_disorient",
+          "vfx": "psybeam",
+          "sfx": ""
+        },
+        {
+          "id": "misdreavus_hex_follow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_misdreavus_hex"
+            ],
+            "require": {
+              "target_status": "attack_down_1"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 7,
+              "type": "ghost"
+            }
+          ],
+          "decision": "misdreavus_hex_follow",
+          "vfx": "hex",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -4,7 +4,7 @@
     "tick_rate": 30,
     "match_time_limit": 480.0,
     "movement_speed_multiplier": 0.88,
-    "behavior_revision": "2026-11-05-combat-choices-report"
+    "behavior_revision": "2026-11-05-johto-authored-content"
   },
   "terrains": {
     "neutral": {
@@ -1177,6 +1177,20 @@
     "regen": {
       "heal_pct_per_second": 0.02
     },
+    "heal_block": {
+      "duration": 1.8,
+      "refresh": "refresh_duration"
+    },
+    "gaze_lock": {
+      "speed_mult": 0.55,
+      "duration": 2.55,
+      "refresh": "refresh_duration"
+    },
+    "quashed": {
+      "action_interval_mult": 1.32,
+      "duration": 2.4,
+      "refresh": "refresh_duration"
+    },
     "burn": {
       "damage_pct_per_second": 0.015
     },
@@ -1300,6 +1314,9 @@
     "crit_guard": {
       "crit_immune": true,
       "duration": 8.0
+    },
+    "mist_ward": {
+      "duration": 2.1
     },
     "haste": {
       "action_interval_mult": 0.7,

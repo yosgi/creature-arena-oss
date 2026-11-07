@@ -1,0 +1,344 @@
+{
+  "content_version": "2026-11-06-johto-0190",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 190,
+      "id": "aipom",
+      "name_en": "Aipom",
+      "name_zh": "长尾怪手",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "aipom",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/aipom"
+    }
+  ],
+  "creatures": {
+    "aipom": {
+      "display_name": "AIPOM",
+      "type": "normal",
+      "secondary_type": "",
+      "max_hp": 196,
+      "attack": 15,
+      "defense": 10,
+      "speed": 90,
+      "radius": 15,
+      "placeholder_color": "c29de8",
+      "visual_scale": 0.87,
+      "preferred_range": 42,
+      "moves": [
+        "johto_aipom_double_hit",
+        "johto_aipom_u_turn"
+      ],
+      "sprite_dir": "res://assets/pokemon/aipom",
+      "signature": "johto_aipom_fury_swipes",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "johto_aipom_tickle",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "aipom",
+            "name_key": "pokemon.aipom.stage1",
+            "sprite_dir": "res://assets/pokemon/aipom",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.87,
+            "role": "melee",
+            "preferred_range": 42,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_aipom_double_hit": {
+      "display_name": "DOUBLE HIT",
+      "type": "normal",
+      "kind": "melee",
+      "power": 17,
+      "range": 50,
+      "windup": 0.23,
+      "cooldown": 2.35,
+      "vfx_profile": "double_hit",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "double-hit",
+        "source_url": "https://pokeapi.co/api/v2/move/double-hit/",
+        "game": "cross-version",
+        "name_en": "Double Hit",
+        "name_zh": "二连击"
+      },
+      "action_start_interval": 1.94
+    },
+    "johto_aipom_u_turn": {
+      "display_name": "U-TURN",
+      "type": "bug",
+      "kind": "dash",
+      "power": 15,
+      "range": 113,
+      "windup": 0.24,
+      "cooldown": 4.6,
+      "vfx_profile": "johto_aipom_pivot",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "u-turn",
+        "source_url": "https://pokeapi.co/api/v2/move/u-turn/",
+        "game": "cross-version",
+        "name_en": "U-turn",
+        "name_zh": "急速折返"
+      },
+      "dash_speed": 405,
+      "dash_distance": 113,
+      "dash_contact_only": true,
+      "dash_min_edge": 20,
+      "action_start_interval": 1.96
+    },
+    "johto_aipom_fury_swipes": {
+      "display_name": "FURY SWIPES",
+      "type": "normal",
+      "kind": "signature",
+      "power": 29,
+      "range": 0,
+      "windup": 0.83,
+      "cooldown": 0,
+      "vfx_profile": "johto_aipom_tail_swipes",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "fury-swipes",
+        "source_url": "https://pokeapi.co/api/v2/move/fury-swipes/",
+        "game": "cross-version",
+        "name_en": "Fury Swipes",
+        "name_zh": "乱抓"
+      },
+      "shape": "circle",
+      "radius": 82,
+      "ultimate_target": "self_area"
+    },
+    "johto_aipom_tickle": {
+      "display_name": "TICKLE",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 127,
+      "windup": 0.35,
+      "cooldown": 0,
+      "vfx_profile": "johto_aipom_pivot",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "tickle",
+        "source_url": "https://pokeapi.co/api/v2/move/tickle/",
+        "game": "cross-version",
+        "name_en": "Tickle",
+        "name_zh": "挠痒"
+      },
+      "status_target": "enemy",
+      "status": "attack_down_1",
+      "duration": 1.35
+    }
+  },
+  "loadouts": {
+    "aipom": {
+      "moves": [
+        "johto_aipom_double_hit",
+        "johto_aipom_u_turn"
+      ],
+      "signature": "johto_aipom_fury_swipes",
+      "partner_skill": "johto_aipom_tickle",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/aipom/",
+        "methods": {
+          "double-hit": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 32
+          },
+          "u-turn": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "fury-swipes": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 18
+          },
+          "tickle": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          }
+        },
+        "note": "This Johto-only roster starts and stays at Aipom. U-turn is a short contact approach and does not switch the team slot."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_aipom_fury_swipes": "aura"
+  },
+  "partner_profiles": {
+    "johto_aipom_tickle": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "attack_down_1",
+          "duration": 1.35
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.35
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "aipom": "johto_aipom_tickle"
+  },
+  "vfx_profiles": {
+    "johto_aipom_tail_swipes": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 44,
+          "life": 0.59,
+          "color": "#d1a5f9",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "point",
+          "n": 4,
+          "len": 55,
+          "w": 5,
+          "life": 0.43,
+          "color": "#ffe0f8",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 16,
+          "r1": 53,
+          "w": 4,
+          "life": 0.38,
+          "color": "#d7a8f7"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 8,
+            "r0": 44,
+            "life": 0.59,
+            "color": "#d1a5f9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "point",
+            "n": 4,
+            "len": 55,
+            "w": 5,
+            "life": 0.43,
+            "color": "#ffe0f8",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_aipom_pivot": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 28,
+          "life": 0.33,
+          "color": "#d8b1ff",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "spread": 80,
+          "len": 30,
+          "life": 0.39,
+          "color": "#ecbfff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 28,
+            "life": 0.33,
+            "color": "#d8b1ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 3,
+            "spread": 80,
+            "len": 30,
+            "life": 0.39,
+            "color": "#ecbfff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "aipom"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "aipom"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

@@ -1,0 +1,396 @@
+{
+  "content_version": "2026-11-06-johto-0201",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 201,
+      "id": "unown",
+      "name_en": "Unown",
+      "name_zh": "未知图腾",
+      "type": "psychic",
+      "secondary_type": "",
+      "family_id": "unown",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/unown"
+    }
+  ],
+  "creatures": {
+    "unown": {
+      "display_name": "UNOWN",
+      "type": "psychic",
+      "secondary_type": "",
+      "max_hp": 184,
+      "attack": 14,
+      "defense": 9,
+      "speed": 71,
+      "radius": 14,
+      "placeholder_color": "a8a0cb",
+      "visual_scale": 0.84,
+      "preferred_range": 137,
+      "moves": [
+        "johto_unown_hidden_power_pulse",
+        "johto_unown_hidden_power_fan"
+      ],
+      "sprite_dir": "res://assets/pokemon/unown",
+      "signature": "johto_unown_hidden_power_orbit",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "johto_unown_hidden_power_ward",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "unown",
+            "name_key": "pokemon.unown.stage1",
+            "sprite_dir": "res://assets/pokemon/unown",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.84,
+            "role": "ranged",
+            "preferred_range": 137,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_unown_hidden_power_pulse": {
+      "display_name": "HIDDEN POWER — PULSE",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 16,
+      "range": 190,
+      "windup": 0.34,
+      "cooldown": 2.69,
+      "vfx_profile": "johto_unown_runes",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "hidden-power",
+        "source_url": "https://pokeapi.co/api/v2/move/hidden-power/",
+        "game": "cross-version",
+        "name_en": "Hidden Power",
+        "name_zh": "觉醒力量"
+      },
+      "projectile_speed": 332,
+      "action_start_interval": 2.05
+    },
+    "johto_unown_hidden_power_fan": {
+      "display_name": "HIDDEN POWER — FAN",
+      "type": "fighting",
+      "kind": "volley",
+      "power": 9,
+      "range": 155,
+      "windup": 0.41,
+      "cooldown": 3.1,
+      "vfx_profile": "johto_unown_breaker",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "hidden-power",
+        "source_url": "https://pokeapi.co/api/v2/move/hidden-power/",
+        "game": "cross-version",
+        "name_en": "Hidden Power",
+        "name_zh": "觉醒力量"
+      },
+      "projectile_speed": 320,
+      "count": 2,
+      "spread_deg": 23,
+      "action_start_interval": 2.1
+    },
+    "johto_unown_hidden_power_orbit": {
+      "display_name": "HIDDEN POWER — ORBIT",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 33,
+      "range": 87,
+      "windup": 1.12,
+      "cooldown": 0,
+      "vfx_profile": "johto_unown_orbit_fx",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "hidden-power",
+        "source_url": "https://pokeapi.co/api/v2/move/hidden-power/",
+        "game": "cross-version",
+        "name_en": "Hidden Power",
+        "name_zh": "觉醒力量"
+      },
+      "shape": "circle",
+      "radius": 79,
+      "projectile_speed": 301
+    },
+    "johto_unown_hidden_power_ward": {
+      "display_name": "HIDDEN POWER — WARD",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.39,
+      "cooldown": 0,
+      "vfx_profile": "johto_unown_runes",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "hidden-power",
+        "source_url": "https://pokeapi.co/api/v2/move/hidden-power/",
+        "game": "cross-version",
+        "name_en": "Hidden Power",
+        "name_zh": "觉醒力量"
+      },
+      "status_target": "active_ally",
+      "status": "crit_guard",
+      "duration": 1.85
+    }
+  },
+  "loadouts": {
+    "unown": {
+      "moves": [
+        "johto_unown_hidden_power_pulse",
+        "johto_unown_hidden_power_fan"
+      ],
+      "signature": "johto_unown_hidden_power_orbit",
+      "partner_skill": "johto_unown_hidden_power_ward",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/unown/",
+        "methods": {
+          "hidden-power": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Hidden Power is the sole canonical learned move. Pulse, Fan, Orbit and Ward are Creature Arena patterns of that move. The default A glyph is the playable sprite."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_unown_hidden_power_orbit": "orbit"
+  },
+  "partner_profiles": {
+    "johto_unown_hidden_power_ward": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.25,
+          "duration": 2.35
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "crit_guard",
+          "duration": 2.15
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "unown": "johto_unown_hidden_power_ward"
+  },
+  "vfx_profiles": {
+    "johto_unown_runes": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 29,
+          "life": 0.42,
+          "color": "#c8b3f5",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "mark",
+          "size": 14,
+          "color": "#ebd6ff",
+          "life": 0.46,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 11,
+          "r1": 35,
+          "w": 3,
+          "color": "#bf9df1",
+          "life": 0.4
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparkle",
+        "size": 1.0
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 29,
+            "life": 0.42,
+            "color": "#c8b3f5",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "mark",
+            "size": 14,
+            "color": "#ebd6ff",
+            "life": 0.46,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_unown_breaker": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "spread": 75,
+          "len": 40,
+          "life": 0.4,
+          "color": "#ffc688",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 29,
+          "w": 4,
+          "life": 0.39,
+          "color": "#ffdbac",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "none",
+        "size": 1.05
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "spread": 75,
+            "len": 40,
+            "life": 0.4,
+            "color": "#ffc688",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 29,
+            "w": 4,
+            "life": 0.39,
+            "color": "#ffdbac",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_unown_orbit_fx": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 6,
+          "r": 44,
+          "shape": "orb",
+          "spin": 3.8,
+          "life": 0.76,
+          "color": "#cb9df5",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "point",
+          "g": "mark",
+          "size": 17,
+          "life": 0.48,
+          "color": "#e0b4ff",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 13,
+          "r1": 57,
+          "w": 5,
+          "life": 0.49,
+          "color": "#ca9cf1"
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "spiral",
+        "size": 1.2
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 6,
+            "r": 44,
+            "shape": "orb",
+            "spin": 3.8,
+            "life": 0.76,
+            "color": "#cb9df5",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "point",
+            "g": "mark",
+            "size": 17,
+            "life": 0.48,
+            "color": "#e0b4ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "unown"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "unown"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

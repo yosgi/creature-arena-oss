@@ -1,9 +1,9 @@
 extends RefCounted
 
 # 单人内容索引（只读）：
-# - 图鉴条目 = data/roster_001_100.json 的 forms（100 个，主键 form id）；
-# - 可编队 / 可解锁单位 = 进化线 family_id（取阶段 1 形态 id，44 条）；
-# - 蛋池 = data/egg_pools.json（docs/v6_contract.md 第 1 节）：初始三家 starter_families（不入池）、
+# - 图鉴条目 = 原有第一世代 + RosterCatalog 登记的逐条进化线扩展，主键 form id；
+# - 可编队 / 可解锁单位 = 进化线 family_id（取阶段 1 形态 id）；
+# - 蛋池 = data/egg_pools.json + 扩展包；starter_families 为默认解锁集合（不入池），
 #   稀有度 → 权重 / 孵化秒数 / 星数 / 进化线、无空蛋循环、稀有保底、品质分概率表 quality_weights。
 # v6 起没有关卡 / 每日挑战（随机 AI 对手见 scripts/progress/pve_rules.gd + data/pve_encounters.json）；
 # 本文件不再读取 data/npc_stages.json。旧关卡相关查询只保留返回空值的兼容桩（has_stage 等），供尚未迁移的界面调用。
@@ -15,6 +15,7 @@ extends RefCounted
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
@@ -33,7 +34,9 @@ var forms: Array = []                   # 按图鉴编号排序的 form 字典
 var form_by_id: Dictionary = {}         # form id -> form 字典
 var families: Array[String] = []        # 进化线 id，按阶段 1 形态的图鉴编号排序
 var family_forms: Dictionary = {}       # family -> Array[String]（按阶段排序的 form id）
+var evolution_routes: Dictionary = {}   # alternate team family -> source/stage
 var starter_families: Array[String] = []
+var automatic_unlocks: Array[String] = []
 var reward_source: Dictionary = {}      # family -> 解锁来源："egg"（孵蛋获得）；初始进化线不在其中
 var egg_tiers: Dictionary = {}          # tier -> {weight, hatch_sec, stars, families}
 var egg_tier_order: Array[String] = []  # 稀有度顺序（常见 → 珍稀 → 稀有 → 传说）
@@ -54,8 +57,10 @@ var daily_unlock_stage := ""
 
 
 static func load_default() -> RefCounted:
-	var roster: Variant = _read_json(ROSTER_PATH)
+	var roster: Variant = RosterCatalog.load_default()
 	var pools: Variant = _read_json(EGG_POOLS_PATH)
+	if pools is Dictionary:
+		pools = RosterCatalog.extend_pools(pools)
 	var idx = from_dicts(roster if roster is Dictionary else {}, pools if pools is Dictionary else {})
 	if not roster is Dictionary:
 		idx.load_errors.append("cannot read %s" % ROSTER_PATH)
@@ -96,8 +101,14 @@ func _build(roster: Dictionary, pools: Dictionary) -> void:
 		var fd: Dictionary = f
 		var fid: String = str(fd["id"])
 		form_by_id[fid] = fd
+	evolution_routes = roster.get("evolution_routes", {})
+	for raw in RosterCatalog.battle_forms(roster):
+		if not raw is Dictionary:
+			continue
+		var fd: Dictionary = raw
+		var fid := str(fd.get("id", ""))
 		var fam: String = str(fd.get("family_id", ""))
-		if fam == "":
+		if fam == "" or not form_by_id.has(fid):
 			continue
 		if not family_forms.has(fam):
 			family_forms[fam] = []
@@ -119,6 +130,9 @@ func _build_pools(pools: Dictionary) -> void:
 	if starters is Array:
 		for s in starters:
 			starter_families.append(str(s))
+	for family in pools.get("automatic_unlocks", []):
+		if starter_families.has(str(family)):
+			automatic_unlocks.append(str(family))
 	var tiers: Variant = pools.get("tiers", {})
 	if tiers is Dictionary:
 		for tier in TIER_ORDER:
@@ -277,6 +291,17 @@ func forms_of_family(family_id: String) -> Array:
 	return (family_forms.get(family_id, []) as Array).duplicate()
 
 
+# Alternate routes use the destination form on selection tiles and egg reveals.
+func team_form(family_id: String) -> String:
+	return form_for(family_id, _team_form_stage(family_id))
+
+
+func _team_form_stage(family_id: String) -> int:
+	if evolution_routes.has(family_id):
+		return int(evolution_routes[family_id].stage)
+	return int(_roster_creatures.get(family_id, {}).get("team_form_stage", 1))
+
+
 # 战斗配置里的家族 id 集合（family -> true）：供 PveRules.validate 等内容校验使用
 func known_families() -> Dictionary:
 	var out := {}
@@ -374,6 +399,8 @@ func form_name(form_id: String) -> String:
 
 
 func family_name(family_id: String) -> String:
+	if _team_form_stage(family_id) > 1:
+		return Loc.t("pokemon.%s.route" % family_id)
 	return Loc.pokemon_name(family_id, 1)
 
 
@@ -386,14 +413,14 @@ func family_list_text(family_ids: Array) -> String:
 
 # ---------------------------------------------------------------- 内容校验
 
-# 返回全部问题（空数组 = 通过）：初始三家、蛋池分池（44 = 3 初始 + 41 入池且各在一个池）、品质分概率表。
+# 返回全部问题（空数组 = 通过）：默认解锁集合、蛋池唯一覆盖、品质分概率表。
 func validate() -> Array[String]:
 	var errors: Array[String] = load_errors.duplicate()
-	if starter_families.size() != TEAM_SIZE:
-		errors.append("starter_families must list %d families" % TEAM_SIZE)
+	if starter_families.size() < TEAM_SIZE:
+		errors.append("starter_families must list at least %d families" % TEAM_SIZE)
 	var starter_seen := {}
 	for fam in starter_families:
-		if not has_family(fam) or stage1_form(fam) != fam:
+		if not has_family(fam) or stage1_form(fam).is_empty():
 			errors.append("starter %s is not a roster stage-1 family" % fam)
 		if starter_seen.has(fam):
 			errors.append("starter %s duplicated" % fam)
@@ -420,7 +447,7 @@ func _validate_pools(errors: Array[String], starter_seen: Dictionary) -> void:
 			errors.append("egg tier %s has weight but no families" % tier)
 		for fam in egg_tier_families(tier):
 			var f: String = str(fam)
-			if not has_family(f) or stage1_form(f) != f:
+			if not has_family(f) or stage1_form(f).is_empty():
 				errors.append("egg tier %s lists unknown family %s" % [tier, f])
 			if starter_seen.has(f):
 				errors.append("egg tier %s lists starter %s" % [tier, f])

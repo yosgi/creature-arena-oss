@@ -890,6 +890,10 @@ func effective_defense(u) -> float:
 	return maxf(0.01, float(u.defense) * stat_mult(u, "defense"))
 
 
+func _move_offense(u, move: Dictionary) -> float:
+	return effective_defense(u) if String(move.get("damage_stat", "")) == "defense" else effective_attack(u)
+
+
 # 移动速度：基础 × 状态 × 地形。
 func effective_speed(u) -> float:
 	return u.speed * config.get_float("sim", "movement_speed_multiplier", 1.0) * stat_mult(u, "speed") * terrain_speed_multiplier() * UltimatePatterns.speed_mult(self, u)
@@ -970,12 +974,15 @@ func crit_rate(attacker, target, move_id: String) -> float:
 	return clampf(float(crit.get("base_rate", 0.0)), 0.0, 1.0)
 
 
-# 属性免疫（状态定义 immune_types）：单位当前主属性或副属性在列表中时，该状态不能施加。
-func status_type_immune(u, status_id: String) -> bool:
+# 属性免疫或白雾保护：白雾只防止新施加的负向能力阶级。
+func status_application_immune(u, status_id: String) -> bool:
 	if u == null:
 		return false
+	var def: Dictionary = config.status_def(status_id)
+	if u.has_status("mist_ward") and int(def.get("stage_delta", 0)) < 0:
+		return true
 	# 配置写错（不是数组）时视为无免疫，不在对战中报错；属性名格式由 test_curated_loadouts_151 校验
-	var raw: Variant = config.status_def(status_id).get("immune_types", [])
+	var raw: Variant = def.get("immune_types", [])
 	if not raw is Array:
 		return false
 	var types: Array = raw
@@ -992,11 +999,11 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	var def: Dictionary = config.status_def(status_id)
 	if def.is_empty():
 		return false
-	if status_type_immune(u, status_id):
+	if status_application_immune(u, status_id):
 		# 状态本身就是招式主效果（kind status，或 power <= 0 的非个性招式）时发 status_no_effect（画面 / HUD / 音效提示“没有效果”）。
 		# 伤害招式的附带状态、大招脉冲的附带状态、个性伪招式（kind identity，含其区域脉冲）与无 move_id 的施加不发，
 		# 避免以后给烧伤 / 冰冻等加 immune_types 时每次命中都刷屏。属性免疫先于保护判断：保护中的免疫目标同样发。
-		# 防御性反馈：目前 AI 选目标已跳过属性免疫的目标（unit_ai._status_useful），正常对局基本不出现。只依赖配置与单位属性，保持确定性。
+		# AI 选目标时也会跳过免疫目标（unit_ai._status_useful）。
 		if _status_is_main_effect(move_id):
 			_emit("status_no_effect", {"unit_id": u.id, "side": u.side, "status": status_id, "source_id": source_id, "move_id": move_id})
 		return false
@@ -1106,6 +1113,16 @@ func remove_status(u, status_id: String, reason: String) -> void:
 			u.status_immune[tag] = secs
 
 
+func clear_positive_stages(target) -> bool:
+	var cleared := false
+	for status_id in target.statuses.keys():
+		var definition: Dictionary = config.status_def(str(status_id))
+		if not str(definition.get("stat", "")).is_empty() and int(definition.get("stage_delta", 0)) > 0:
+			remove_status(target, str(status_id), "haze")
+			cleared = true
+	return cleared
+
+
 # 离场 / 倒地时清除状态（逐个发 status_expired）。reason = "swap"（换下 / 伙伴退场）只清 clear_on 含 swap 的状态；
 # "faint" 全部清除（含免疫窗口）。
 func clear_statuses(u, reason: String = "faint") -> void:
@@ -1209,7 +1226,7 @@ func _status_damage(u, status_id: String, amount: int, source_id: String, by_par
 
 # 治疗（技能 / 地形 / regen）：不超过 max_hp，0 点不发事件。
 func heal_unit(u, amount: int, source_id: String, move_id: String, periodic: bool = false) -> int:
-	if u == null or not u.is_alive():
+	if u == null or not u.is_alive() or u.has_status("heal_block"):
 		return 0
 	amount = mini(amount, u.max_hp - u.hp)
 	if amount <= 0:
@@ -1463,6 +1480,16 @@ func apply_shield(u, duration: float, reduction: float) -> void:
 	_emit("shield_applied", {"unit_id": u.id, "side": u.side, "duration": duration, "reduction": u.shield_reduction})
 
 
+func shorten_shield(u, seconds: float) -> bool:
+	if not u.has_shield() or seconds <= 0.0:
+		return false
+	if u.shield_time_left <= seconds:
+		_clear_shield(u)
+	else:
+		u.shield_time_left -= seconds
+	return true
+
+
 func _clear_shield(u) -> void:
 	if not u.has_shield():
 		u.shield_time_left = 0.0
@@ -1486,6 +1513,10 @@ func set_terrain(terrain_id: String, by_side: String, by_unit: String = "", max_
 # 打出绝招：以目标点确定预警区域（打出瞬间固定），施放者进入 channeling（打断进行中的前摇）。
 func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
+	if bool(mv.get("clear_control_on_cast", false)):
+		var control := control_status(u)
+		if control != "":
+			remove_status(u, control, "signature_cleanse")
 	var shape := String(mv.get("shape", "circle"))
 	var max_range: float = float(mv.get("range", 0.0))
 	var windup: float = float(mv.get("windup", 0.0))
@@ -1577,6 +1608,33 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	if mv.is_empty():
 		return {}
+	# Authored recovery ultimates aim at the caster and wait for useful healing,
+	# rather than aiming at an enemy and spending a full-health recovery cast.
+	if String(mv.get("ultimate_target", "")) == "ally":
+		var wounded := 0
+		var pulse_radius := maxf(44.0, float(mv.get("radius", 0.0))) if int(mv.get("heal_pulse_count", 0)) > 0 else INF
+		for ally in allied_on_field_units(u.side):
+			if ally.is_alive() and ally.state != "entering" and ally.hp_ratio() <= 0.82 \
+					and ally.position.distance_to(u.position) <= pulse_radius and not ally.has_status("heal_block"):
+				wounded += 1
+		return {"point": u.position, "hits": wounded} if wounded > 0 else {}
+	# Self buffs aim at the caster, but wait until an opponent is close enough to engage.
+	if String(mv.get("ultimate_target", "")) == "self_buff":
+		var buff_range := maxf(0.0, float(mv.get("auto_use_range", 0.0)))
+		for enemy in targetable_enemies(u.side):
+			if u.position.distance_to(enemy.position) <= buff_range:
+				return {"point": u.position, "hits": 1}
+		return {}
+	if String(mv.get("ultimate_target", "")) == "self_area":
+		var tele := _preview_telegraph(u, mv, u.position)
+		var hits := 0
+		for enemy in targetable_enemies(u.side):
+			if config.type_multiplier(String(mv.get("type", "")), enemy.type, enemy.secondary_type) > 0.0 \
+					and telegraph_depth(tele, enemy.position, enemy.radius) > 0.0:
+				hits += 1
+		return {"point": u.position, "hits": hits} if hits > 0 else {}
+	if String(mv.get("ultimate_target", "")) == "time_room":
+		return _best_time_room_aim(u, mv)
 	var reach: float = float(mv.get("range", 0.0))
 	if String(mv.get("shape", "circle")) == "line":
 		reach += float(mv.get("width", 0.0)) * 0.5
@@ -1596,6 +1654,29 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 				hits += 1
 		if best.is_empty() or hits > int(best["hits"]):
 			best = {"point": aim, "hits": hits}
+	return best
+
+
+func _best_time_room_aim(caster, move: Dictionary) -> Dictionary:
+	var on_field := all_on_field_units()
+	var best := {}
+	var best_score := 0
+	for candidate in on_field:
+		if candidate.state == "entering" or not candidate.is_alive():
+			continue
+		var tele := _preview_telegraph(caster, move, candidate.position)
+		var center: Vector2 = tele["center"]
+		var radius: float = tele["radius"]
+		var score := 0
+		for unit in on_field:
+			if unit.state == "entering" or not unit.is_alive() or unit.position.distance_to(center) > radius:
+				continue
+			var enemy: bool = not same_team(caster.side, unit.side)
+			var fast: bool = unit.speed > UltimatePatterns.TIME_ROOM_SPEED
+			score += 1 if enemy == fast else -1
+		if score > best_score:
+			best_score = score
+			best = {"point": center, "hits": score}
 	return best
 
 
@@ -1682,10 +1763,17 @@ func resolve_attack(u) -> void:
 		target_radius = target.radius
 	match kind:
 		"projectile":
-			if int(mv.get("burst_count", 1)) > 1:
+			var copy_id := sketch_projectile_id(u, move_id, target)
+			if copy_id != move_id:
+				var shot: Dictionary = config.move(copy_id).duplicate()
+				shot["range"] = mv["range"]
+				u.identity_state.erase("sketch")
+				_launch_projectile(u, aim, target.velocity, u.target_id, copy_id, shot, 0.0, sketch_power_scale(mv, shot))
+			elif int(mv.get("burst_count", 1)) > 1:
 				_start_bubble_burst(u, aim, target, move_id, mv)
 			else:
 				_launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id, move_id, mv)
+				_observe_sketch_projectile(u, target, move_id, mv)
 		"volley":
 			var count := maxi(1, int(mv.get("count", 1)))
 			var spread: float = deg_to_rad(float(mv.get("spread_deg", 0.0)))
@@ -1808,6 +1896,42 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 	})
 
 
+func _is_sketchable_projectile(mv: Dictionary) -> bool:
+	return String(mv.get("kind", "")) == "projectile" and float(mv.get("power", 0.0)) > 0.0 \
+		and int(mv.get("burst_count", 1)) == 1 and not mv.has("ultimate_pattern") \
+		and String(mv.get("status", "")).is_empty() and not mv.has("status_options") and not mv.has("sketch_power_cap")
+
+
+func _observe_sketch_projectile(shooter, target, move_id: String, mv: Dictionary) -> void:
+	if target == null or target.is_partner or shooter.is_partner or not shooter.move_ids.has(move_id):
+		return
+	if same_team(shooter.side, target.side) or target.move_ids.has(move_id) or not _is_sketchable_projectile(mv):
+		return
+	for candidate in target.move_ids:
+		if config.move(candidate).has("sketch_power_cap"):
+			target.identity_state["sketch"] = {"move": move_id}
+			return
+
+
+# The same release and range rules apply to the ink shot and the observed shot.
+func sketch_projectile_id(u, move_id: String, target) -> String:
+	if target == null or u.is_partner or not config.move(move_id).has("sketch_power_cap"):
+		return move_id
+	var copied_id := String(u.identity_state.get("sketch", {}).get("move", ""))
+	if copied_id.is_empty():
+		return move_id
+	var copied: Dictionary = config.move(copied_id)
+	if not _is_sketchable_projectile(copied):
+		return move_id
+	if config.type_multiplier(String(copied.get("type", "normal")), target.type, target.secondary_type) <= 0.0:
+		return move_id
+	return copied_id
+
+
+func sketch_power_scale(sketch: Dictionary, copied: Dictionary) -> float:
+	return minf(0.86, float(sketch["sketch_power_cap"]) / maxf(1.0, float(copied["power"])))
+
+
 func _start_bubble_burst(u, aim: Vector2, target, move_id: String, mv: Dictionary) -> void:
 	var burst := {"owner_id": u.id, "move_id": move_id, "target_id": u.target_id,
 		"target_unit": target != null, "aim": aim, "shot": 0,
@@ -1894,7 +2018,7 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 		critical = rng.randf() < rate
 	var crit_mult: float = maxf(1.0, float((config.section("combat").get("crit", {}) as Dictionary).get("mult", 1.5))) if critical else 1.0
 	var basic_mult := basic_attack_multiplier(attacker, move_id, mv)
-	var raw: float = float(override.get("power", mv.get("power", 0.0))) * basic_mult * effective_attack(attacker) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
+	var raw: float = float(override.get("power", mv.get("power", 0.0))) * basic_mult * _move_offense(attacker, mv) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
 	var amount := maxi(config.get_int("damage", "min", 1), int(round(raw)))
 	return {"amount": amount, "effectiveness": effectiveness, "terrain_multiplier": terrain_mult, "shield_multiplier": shield_mult, "critical": critical}
 
@@ -1911,18 +2035,19 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 	var crit_cfg: Dictionary = config.section("combat").get("crit", {}) if config.section("combat").get("crit", {}) is Dictionary else {}
 	var crit_exp := 1.0 + crit_rate(attacker, target, move_id) * (maxf(1.0, float(crit_cfg.get("mult", 1.0))) - 1.0)
 	var pmult: float = partner_mult("attack_mult") if attacker.is_partner else 1.0
-	return power * basic_attack_multiplier(attacker, move_id, mv) * effective_attack(attacker) / effective_defense(target) * config.type_multiplier(mtype, target.type, target.secondary_type) \
+	return power * basic_attack_multiplier(attacker, move_id, mv) * _move_offense(attacker, mv) / effective_defense(target) * config.type_multiplier(mtype, target.type, target.secondary_type) \
 		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
 
 
-# 受伤倍率：状态（mark / fortify / exposed 等 damage_taken_mult）× 个性临时姿态（缩壳等，front_arc_deg 只挡正面）。
+# 受伤倍率：状态 × 个性临时姿态 × 满血减伤（如果形态配置了多重鳞片）。
 func damage_taken_mult(target, attacker = null) -> float:
-	return status_mult(target, "damage_taken_mult") * identity.damage_taken_mult(target, attacker)
+	var full_hp_mult: float = target.full_hp_damage_mult if target.hp == target.max_hp else 1.0
+	return status_mult(target, "damage_taken_mult") * identity.damage_taken_mult(target, attacker) * full_hp_mult
 
 
 # 出手节拍倍率：形态 action_interval_mult × 状态 action_interval_mult（haste 等）。
 func action_interval_multiplier(u) -> float:
-	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult"))
+	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult") * UltimatePatterns.action_interval_mult(self, u))
 
 
 # 取消进行中的突进（不结算），供个性击退 / 瞬移使用。
@@ -1982,11 +2107,19 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		rules.on_damage(self, attacker, target, amount, move_id, fp)
 		if amount > 0 and target.hp > 0 and control_kind(target) == "sleep":
 			remove_status(target, control_status(target), "woke")
+	if amount > 0 and target.hp > 0 and bool(mv.get("clear_positive_stages", false)):
+		clear_positive_stages(target)
 	var status_id := String(mv.get("status", ""))
 	if target.hp > 0 and status_id != "" and String(mv.get("kind", "")) != "heal":
 		var chance := float(mv.get("status_chance", 1.0))
 		if chance >= 1.0 or rng.randf() < chance:
 			apply_status(target, status_id, float(mv.get("duration", 0.0)), attacker.id, move_id)
+	var options: Variant = mv.get("status_options", [])
+	if amount > 0 and target.hp > 0 and options is Array and not options.is_empty():
+		if rng.randf() < clampf(float(mv.get("status_option_chance", 1.0)), 0.0, 1.0):
+			var option: Variant = options[rng.randi_range(0, options.size() - 1)]
+			if option is Dictionary and option.has("status") and option.has("duration"):
+				apply_status(target, String(option["status"]), float(option["duration"]), attacker.id, move_id)
 	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
 	if amount > 0 and attacker != null:
 		identity.on_hit(self, attacker, target, move_id, amount)
@@ -2010,13 +2143,14 @@ func barrel_radius() -> float:
 # 木桶受伤（无浮动、无相克、无暴击）：power × 攻击方有效攻击 / barrels.defense（伙伴 × attack_mult），下限 damage.min；
 # power <= 0 的招式不伤木桶（返回 0）。
 func barrel_damage(attacker, move_id: String, from_partner: int = -1) -> int:
-	var power: float = float(config.move(move_id).get("power", 0.0))
+	var move: Dictionary = config.move(move_id)
+	var power: float = float(move.get("power", 0.0))
 	if power <= 0.0:
 		return 0
 	var fp: bool = (attacker != null and attacker.is_partner) if from_partner < 0 else from_partner == 1
 	var def: float = maxf(0.01, float(config.section("barrels").get("defense", 10.0)))
 	var pmult: float = partner_mult("attack_mult") if fp else 1.0
-	return maxi(config.get_int("damage", "min", 1), int(round(power * effective_attack(attacker) * pmult / def)))
+	return maxi(config.get_int("damage", "min", 1), int(round(power * _move_offense(attacker, move) * pmult / def)))
 
 
 # 木桶伤害不计入"命中敌人"抽牌进度；HP 归零时最后一击方由 sim.rng 随机获得奖励进度。
@@ -2355,7 +2489,11 @@ func _resolve_signature(t: Dictionary) -> void:
 	for b in barrels:
 		if String(b["state"]) == "landed" and telegraph_depth(t, b["position"], barrel_radius()) > 0.0:
 			hit_barrels.append(b)
-	var base_scale: float = UltimatePatterns.base_damage_scale(config.move(String(t["move_id"])))
+	var move: Dictionary = config.move(String(t["move_id"]))
+	var base_scale: float = UltimatePatterns.base_damage_scale(move)
+	if String(move.get("ultimate_target", "")) in ["self_buff", "time_room"] or int(move.get("heal_pulse_count", 0)) > 0:
+		hits.clear()
+		hit_barrels.clear()
 	var hit_ids: Array = []
 	if base_scale > 0.0:
 		for h in hits:
@@ -2364,12 +2502,20 @@ func _resolve_signature(t: Dictionary) -> void:
 		caster.current_move_id = ""
 		caster.action_time_left = 0.0
 		set_unit_state(caster, "idle", "")
+	var recoil := 0
+	if caster != null and caster.is_alive():
+		var fraction := clampf(float(move.get("self_recoil_pct", 0.0)), 0.0, 0.35)
+		if fraction > 0.0:
+			recoil = mini(caster.hp - 1, roundi(float(caster.max_hp) * fraction))
+			caster.hp -= recoil
 	_emit("signature_resolved", {
 		"telegraph_id": String(t["id"]),
 		"unit_id": String(t["unit_id"]),
 		"side": String(t["side"]),
 		"move_id": String(t["move_id"]),
 		"hit_ids": hit_ids,
+		"deferred_impact": base_scale <= 0.0,
+		"self_recoil": recoil,
 	})
 	if caster == null:
 		return

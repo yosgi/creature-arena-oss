@@ -21,7 +21,9 @@ func _initialize() -> void:
 	var active = sim.get_active_unit("player")
 	active.signature_charge = 1.0
 	assert(sim.rules.find_signature_card("player", active.id).is_empty())
-	sim.evolve_unit(active)
+	while not active.is_final_stage():
+		assert(sim.rules.find_signature_card("player", active.id).is_empty())
+		sim.evolve_unit(active)
 	var sig_id: String = String(sim.rules.find_signature_card("player", active.id)["card_id"])
 	assert(not sig_id.is_empty())
 	for i in 40:

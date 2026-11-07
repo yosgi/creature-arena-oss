@@ -1,0 +1,459 @@
+{
+  "content_version": "2026-11-06-johto-0181",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 179,
+      "id": "mareep",
+      "name_en": "Mareep",
+      "name_zh": "咩利羊",
+      "type": "electric",
+      "secondary_type": "",
+      "family_id": "mareep",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/mareep"
+    },
+    {
+      "dex": 180,
+      "id": "flaaffy",
+      "name_en": "Flaaffy",
+      "name_zh": "茸茸羊",
+      "type": "electric",
+      "secondary_type": "",
+      "family_id": "mareep",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/flaaffy"
+    },
+    {
+      "dex": 181,
+      "id": "ampharos",
+      "name_en": "Ampharos",
+      "name_zh": "电龙",
+      "type": "electric",
+      "secondary_type": "",
+      "family_id": "mareep",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/ampharos"
+    }
+  ],
+  "creatures": {
+    "mareep": {
+      "display_name": "MAREEP",
+      "type": "electric",
+      "secondary_type": "",
+      "max_hp": 193,
+      "attack": 13,
+      "defense": 10,
+      "speed": 68,
+      "radius": 15,
+      "placeholder_color": "e7c676",
+      "visual_scale": 0.78,
+      "preferred_range": 145,
+      "moves": [
+        "johto_mareep_thunder_shock",
+        "johto_mareep_tackle"
+      ],
+      "sprite_dir": "res://assets/pokemon/mareep",
+      "signature": "johto_ampharos_zap_cannon",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "johto_mareep_electric_terrain",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mareep",
+            "name_key": "pokemon.mareep.stage1",
+            "sprite_dir": "res://assets/pokemon/mareep",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.78,
+            "role": "ranged",
+            "preferred_range": 145,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "flaaffy",
+            "name_key": "pokemon.mareep.stage2",
+            "sprite_dir": "res://assets/pokemon/flaaffy",
+            "hp_mult": 1.13,
+            "attack_mult": 1.15,
+            "defense_mult": 1.1,
+            "speed_mult": 1.02,
+            "visual_scale": 0.94,
+            "role": "ranged",
+            "preferred_range": 146,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "ampharos",
+            "name_key": "pokemon.mareep.stage3",
+            "sprite_dir": "res://assets/pokemon/ampharos",
+            "hp_mult": 1.36,
+            "attack_mult": 1.32,
+            "defense_mult": 1.22,
+            "speed_mult": 1.05,
+            "visual_scale": 1.14,
+            "role": "ranged",
+            "preferred_range": 163,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_mareep_thunder_shock": {
+      "display_name": "THUNDER SHOCK",
+      "type": "electric",
+      "kind": "projectile",
+      "power": 13,
+      "range": 205,
+      "windup": 0.34,
+      "cooldown": 2.3,
+      "vfx_profile": "thunder_shock",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "thunder-shock",
+        "source_url": "https://pokeapi.co/api/v2/move/thunder-shock/",
+        "game": "cross-version",
+        "name_en": "Thunder Shock",
+        "name_zh": "电击"
+      },
+      "action_start_interval": 1.97,
+      "projectile_speed": 355
+    },
+    "johto_mareep_tackle": {
+      "display_name": "TACKLE",
+      "type": "normal",
+      "kind": "melee",
+      "power": 12,
+      "range": 49,
+      "windup": 0.25,
+      "cooldown": 2.05,
+      "vfx_profile": "tackle",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "tackle",
+        "source_url": "https://pokeapi.co/api/v2/move/tackle/",
+        "game": "cross-version",
+        "name_en": "Tackle",
+        "name_zh": "撞击"
+      },
+      "action_start_interval": 1.95
+    },
+    "johto_flaaffy_thunder_punch": {
+      "display_name": "THUNDER PUNCH",
+      "type": "electric",
+      "kind": "melee",
+      "power": 17,
+      "range": 57,
+      "windup": 0.31,
+      "cooldown": 2.6,
+      "vfx_profile": "thunder_punch",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "thunder-punch",
+        "source_url": "https://pokeapi.co/api/v2/move/thunder-punch/",
+        "game": "cross-version",
+        "name_en": "Thunder Punch",
+        "name_zh": "雷电拳"
+      },
+      "action_start_interval": 1.98
+    },
+    "johto_mareep_power_gem": {
+      "display_name": "POWER GEM",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 15,
+      "range": 216,
+      "windup": 0.43,
+      "cooldown": 2.74,
+      "vfx_profile": "power_gem",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "power-gem",
+        "source_url": "https://pokeapi.co/api/v2/move/power-gem/",
+        "game": "cross-version",
+        "name_en": "Power Gem",
+        "name_zh": "力量宝石"
+      },
+      "action_start_interval": 2.02,
+      "projectile_speed": 315
+    },
+    "johto_ampharos_charge_beam": {
+      "display_name": "CHARGE BEAM",
+      "type": "electric",
+      "kind": "projectile",
+      "power": 17,
+      "range": 234,
+      "windup": 0.44,
+      "cooldown": 2.88,
+      "vfx_profile": "charge_beam",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "charge-beam",
+        "source_url": "https://pokeapi.co/api/v2/move/charge-beam/",
+        "game": "cross-version",
+        "name_en": "Charge Beam",
+        "name_zh": "充电光束"
+      },
+      "action_start_interval": 2.0,
+      "projectile_speed": 348
+    },
+    "johto_ampharos_zap_cannon": {
+      "display_name": "ZAP CANNON",
+      "type": "electric",
+      "kind": "signature",
+      "power": 30,
+      "range": 258,
+      "windup": 1.22,
+      "cooldown": 0,
+      "vfx_profile": "johto_ampharos_cannon",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "zap-cannon",
+        "source_url": "https://pokeapi.co/api/v2/move/zap-cannon/",
+        "game": "cross-version",
+        "name_en": "Zap Cannon",
+        "name_zh": "电磁炮"
+      },
+      "shape": "line",
+      "width": 88
+    },
+    "johto_mareep_electric_terrain": {
+      "display_name": "ELECTRIC TERRAIN",
+      "type": "electric",
+      "kind": "field",
+      "power": 0,
+      "range": 0,
+      "windup": 0.48,
+      "cooldown": 0,
+      "vfx_profile": "johto_ampharos_cannon",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "electric-terrain",
+        "source_url": "https://pokeapi.co/api/v2/move/electric-terrain/",
+        "game": "cross-version",
+        "name_en": "Electric Terrain",
+        "name_zh": "电气场地"
+      },
+      "terrain": "electric"
+    }
+  },
+  "loadouts": {
+    "mareep": {
+      "moves": [
+        "johto_mareep_thunder_shock",
+        "johto_mareep_tackle"
+      ],
+      "signature": "johto_ampharos_zap_cannon",
+      "partner_skill": "johto_mareep_electric_terrain",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/mareep/",
+        "methods": {
+          "thunder-shock": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 8
+          },
+          "tackle": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "zap-cannon": {
+            "game": "gold-silver",
+            "method": "machine",
+            "level": 0
+          },
+          "electric-terrain": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "A capped charge earns a different effect at each evolution; Zap Cannon uses a fixed, interruptible beam."
+      }
+    },
+    "flaaffy": {
+      "moves": [
+        "johto_mareep_power_gem",
+        "johto_flaaffy_thunder_punch"
+      ],
+      "signature": "johto_ampharos_zap_cannon",
+      "partner_skill": "johto_mareep_electric_terrain",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/flaaffy/",
+        "methods": {
+          "power-gem": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 34
+          },
+          "thunder-punch": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "zap-cannon": {
+            "game": "gold-silver",
+            "method": "machine",
+            "level": 0
+          },
+          "electric-terrain": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "A capped charge earns a different effect at each evolution; Zap Cannon uses a fixed, interruptible beam."
+      }
+    },
+    "ampharos": {
+      "moves": [
+        "johto_ampharos_charge_beam",
+        "johto_mareep_power_gem"
+      ],
+      "signature": "johto_ampharos_zap_cannon",
+      "partner_skill": "johto_mareep_electric_terrain",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/ampharos/",
+        "methods": {
+          "charge-beam": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "power-gem": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 35
+          },
+          "zap-cannon": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "electric-terrain": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "A capped charge earns a different effect at each evolution; Zap Cannon uses a fixed, interruptible beam."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_ampharos_zap_cannon": "laser"
+  },
+  "partner_profiles": {
+    "johto_mareep_electric_terrain": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "electric",
+          "duration": 3.1
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "mareep": "johto_mareep_electric_terrain",
+    "flaaffy": "johto_mareep_electric_terrain",
+    "ampharos": "johto_mareep_electric_terrain"
+  },
+  "vfx_profiles": {
+    "johto_ampharos_cannon": {
+      "type": "electric",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 9,
+          "r0": 51,
+          "life": 0.78,
+          "color": "#ffd66b",
+          "key": true
+        },
+        {
+          "p": "bolt",
+          "at": "caster",
+          "n": 3,
+          "life": 0.55,
+          "color": "#fff2a5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "bolt",
+          "at": "point",
+          "n": 4,
+          "life": 0.52,
+          "color": "#fff1a6",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 17,
+          "r1": 51,
+          "w": 4,
+          "life": 0.44,
+          "color": "#ffce51"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 9,
+            "r0": 51,
+            "life": 0.78,
+            "color": "#ffd66b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "bolt",
+            "at": "point",
+            "n": 4,
+            "life": 0.52,
+            "color": "#fff1a6",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "mareep"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "mareep"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

@@ -9,7 +9,7 @@ func _initialize() -> void:
 	var config = BattleConfig.load_default()
 	var match_data := {"mode": "1v1", "seats": [
 		{"side": "player", "roster": ["pidgey"], "start_stage": 2},
-		{"side": "opponent", "roster": ["pikachu"]},
+		{"side": "opponent", "roster": ["pikachu"], "start_stage": 2},
 	]}
 	var sim = BattleSim.new(config, 42, {}, match_data)
 	var bird = sim.get_active_unit("player")

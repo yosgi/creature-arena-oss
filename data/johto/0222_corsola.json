@@ -1,0 +1,508 @@
+{
+  "content_version": "2026-11-07-johto-0222",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 222,
+      "id": "corsola",
+      "name_en": "Corsola",
+      "name_zh": "太阳珊瑚",
+      "type": "water",
+      "secondary_type": "rock",
+      "family_id": "corsola",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/corsola"
+    }
+  ],
+  "creatures": {
+    "corsola": {
+      "display_name": "CORSOLA",
+      "type": "water",
+      "secondary_type": "rock",
+      "max_hp": 146,
+      "attack": 11,
+      "defense": 14,
+      "speed": 101,
+      "radius": 17,
+      "placeholder_color": "d9848d",
+      "visual_scale": 0.84,
+      "preferred_range": 124,
+      "moves": [
+        "johto_corsola_water_pulse",
+        "johto_corsola_power_gem"
+      ],
+      "sprite_dir": "res://assets/pokemon/corsola",
+      "signature": "johto_corsola_aqua_ring",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_corsola_life_dew",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "corsola",
+            "name_key": "pokemon.corsola.stage1",
+            "sprite_dir": "res://assets/pokemon/corsola",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.84,
+            "role": "support",
+            "preferred_range": 124,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_corsola_water_pulse": {
+      "display_name": "WATER PULSE",
+      "type": "water",
+      "kind": "projectile",
+      "power": 17,
+      "range": 157,
+      "windup": 0.39,
+      "cooldown": 3.17,
+      "vfx_profile": "johto_corsola_coral_wave",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "water-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/water-pulse/",
+        "game": "cross-version",
+        "name_en": "Water Pulse",
+        "name_zh": "水之波动"
+      },
+      "projectile_speed": 303,
+      "action_start_interval": 2.18
+    },
+    "johto_corsola_power_gem": {
+      "display_name": "POWER GEM",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 19,
+      "range": 170,
+      "windup": 0.47,
+      "cooldown": 3.44,
+      "vfx_profile": "johto_corsola_coral_gem",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "power-gem",
+        "source_url": "https://pokeapi.co/api/v2/move/power-gem/",
+        "game": "cross-version",
+        "name_en": "Power Gem",
+        "name_zh": "力量宝石"
+      },
+      "projectile_speed": 317,
+      "action_start_interval": 2.23
+    },
+    "johto_corsola_aqua_ring": {
+      "display_name": "AQUA RING",
+      "type": "water",
+      "kind": "signature",
+      "power": 0,
+      "range": 0,
+      "windup": 1.07,
+      "cooldown": 0,
+      "vfx_profile": "johto_corsola_aqua_reef",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "aqua-ring",
+        "source_url": "https://pokeapi.co/api/v2/move/aqua-ring/",
+        "game": "cross-version",
+        "name_en": "Aqua Ring",
+        "name_zh": "水流环"
+      },
+      "shape": "circle",
+      "radius": 93,
+      "ultimate_target": "ally",
+      "heal_pulse_count": 4,
+      "pulse_interval": 0.9,
+      "pulse_heal_pct": 0.035,
+      "vfx_color": "#8fd8d4"
+    },
+    "johto_corsola_life_dew": {
+      "display_name": "LIFE DEW",
+      "type": "water",
+      "kind": "heal",
+      "power": 0,
+      "range": 145,
+      "windup": 0.49,
+      "cooldown": 0,
+      "vfx_profile": "johto_corsola_dew",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "life-dew",
+        "source_url": "https://pokeapi.co/api/v2/move/life-dew/",
+        "game": "cross-version",
+        "name_en": "Life Dew",
+        "name_zh": "生命水滴"
+      },
+      "target": "active_ally",
+      "heal_pct": 0.06
+    }
+  },
+  "loadouts": {
+    "corsola": {
+      "moves": [
+        "johto_corsola_water_pulse",
+        "johto_corsola_power_gem"
+      ],
+      "signature": "johto_corsola_aqua_ring",
+      "partner_skill": "johto_corsola_life_dew",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/corsola/",
+        "methods": {
+          "water-pulse": {
+            "game": "sword-shield",
+            "method": "egg",
+            "level": 0
+          },
+          "power-gem": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 40
+          },
+          "aqua-ring": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 10
+          },
+          "life-dew": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 35
+          }
+        },
+        "note": "Standard Johto Water/Rock Corsola. Regenerator is the documented hidden ability and heals only on main-battler entry here."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_corsola_aqua_ring": "healing"
+  },
+  "partner_profiles": {
+    "johto_corsola_life_dew": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.05
+        },
+        {
+          "kind": "heal",
+          "target": "self",
+          "pct": 0.04
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "corsola": "johto_corsola_life_dew"
+  },
+  "vfx_profiles": {
+    "johto_corsola_coral_wave": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 2,
+          "r": 27,
+          "life": 0.34,
+          "color": "#a4e2ef",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "drop",
+          "size": 11,
+          "life": 0.32,
+          "color": "#c7f4f9"
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 9,
+          "r1": 35,
+          "w": 4,
+          "life": 0.42,
+          "color": "#8ed5e4",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "target",
+          "n": 5,
+          "r": 23,
+          "life": 0.37,
+          "color": "#d2faff"
+        }
+      ],
+      "travel": {
+        "shape": "ring",
+        "trail": "bubbles",
+        "size": 1.08
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 2,
+            "r": 27,
+            "life": 0.34,
+            "color": "#a4e2ef",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 9,
+            "r1": 35,
+            "w": 4,
+            "life": 0.42,
+            "color": "#8ed5e4",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_corsola_coral_gem": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "crit",
+          "size": 16,
+          "life": 0.39,
+          "color": "#ffd1cf",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "caster",
+          "r": 26,
+          "life": 0.38,
+          "color": "#d8afc2"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "style": "crystal",
+          "n": 6,
+          "life": 0.42,
+          "color": "#f3b9c3",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "r": 26,
+          "w": 4,
+          "life": 0.39,
+          "color": "#ffdae0"
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "sparkle",
+        "size": 1.1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "crit",
+            "size": 16,
+            "life": 0.39,
+            "color": "#ffd1cf",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "style": "crystal",
+            "n": 6,
+            "life": 0.42,
+            "color": "#f3b9c3",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_corsola_aqua_reef": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 7,
+          "r": 51,
+          "life": 0.68,
+          "color": "#a6e8dd",
+          "key": true
+        },
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 39,
+          "life": 0.57,
+          "color": "#b8f3ea"
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "r": 57,
+          "n": 3,
+          "life": 0.5,
+          "color": "#89e1d1",
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "point",
+          "n": 5,
+          "life": 0.51,
+          "color": "#caf6de"
+        },
+        {
+          "p": "glyph",
+          "at": "point",
+          "g": "drop",
+          "size": 17,
+          "life": 0.46,
+          "color": "#c0f7f4"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 7,
+            "r": 51,
+            "life": 0.68,
+            "color": "#a6e8dd",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "r": 57,
+            "n": 3,
+            "life": 0.5,
+            "color": "#89e1d1",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_corsola_dew": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "drop",
+          "size": 16,
+          "life": 0.43,
+          "color": "#d4f4ea",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "r": 26,
+          "life": 0.38,
+          "color": "#a5d6dd"
+        }
+      ],
+      "impact": [
+        {
+          "p": "plus",
+          "at": "target",
+          "n": 5,
+          "life": 0.46,
+          "color": "#c7f2cf",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "target",
+          "n": 4,
+          "r": 24,
+          "life": 0.46,
+          "color": "#9ce0d4"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "drop",
+            "size": 16,
+            "life": 0.43,
+            "color": "#d4f4ea",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "plus",
+            "at": "target",
+            "n": 5,
+            "life": 0.46,
+            "color": "#c7f2cf",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "corsola"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "corsola"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

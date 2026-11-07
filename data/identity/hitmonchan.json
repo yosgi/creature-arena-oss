@@ -4,7 +4,7 @@
   "batch": "e1",
   "forms": {
     "hitmonchan": {
-      "stage": 1,
+      "stage": 2,
       "role_source": "project",
       "stance": "bruiser",
       "identity_key": "cross_counter",

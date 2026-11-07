@@ -1,0 +1,277 @@
+{
+  "content_version": "2026-11-06-johto-0186",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 186,
+      "id": "politoed",
+      "name_en": "Politoed",
+      "name_zh": "蚊香蛙皇",
+      "type": "water",
+      "secondary_type": "",
+      "family_id": "politoed",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/politoed"
+    }
+  ],
+  "creatures": {
+    "politoed": {
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 3,
+            "form_id": "politoed",
+            "name_key": "pokemon.politoed.stage3",
+            "sprite_dir": "res://assets/pokemon/politoed",
+            "hp_mult": 1.29,
+            "attack_mult": 1.23,
+            "defense_mult": 1.39,
+            "speed_mult": 0.78,
+            "visual_scale": 1.14,
+            "role": "support",
+            "preferred_range": 148,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_politoed_mud_shot": {
+      "display_name": "MUD SHOT",
+      "type": "ground",
+      "kind": "projectile",
+      "power": 14,
+      "range": 183,
+      "windup": 0.43,
+      "cooldown": 3.2,
+      "vfx_profile": "mud_shot",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "mud-shot",
+        "source_url": "https://pokeapi.co/api/v2/move/mud-shot/",
+        "game": "cross-version",
+        "name_en": "Mud Shot",
+        "name_zh": "泥巴射击"
+      },
+      "projectile_speed": 288,
+      "action_start_interval": 2.12
+    },
+    "johto_politoed_water_pulse": {
+      "display_name": "WATER PULSE",
+      "type": "water",
+      "kind": "projectile",
+      "power": 18,
+      "range": 205,
+      "windup": 0.42,
+      "cooldown": 2.8,
+      "vfx_profile": "water_pulse",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "water-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/water-pulse/",
+        "game": "cross-version",
+        "name_en": "Water Pulse",
+        "name_zh": "水之波动"
+      },
+      "projectile_speed": 325,
+      "action_start_interval": 2.11
+    },
+    "johto_politoed_perish_song": {
+      "display_name": "PERISH SONG",
+      "type": "normal",
+      "kind": "signature",
+      "power": 39,
+      "range": 185,
+      "windup": 1.27,
+      "cooldown": 0,
+      "vfx_profile": "johto_politoed_chorus",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "perish-song",
+        "source_url": "https://pokeapi.co/api/v2/move/perish-song/",
+        "game": "cross-version",
+        "name_en": "Perish Song",
+        "name_zh": "灭亡之歌"
+      },
+      "shape": "circle",
+      "radius": 105
+    },
+    "johto_politoed_rain_dance": {
+      "display_name": "RAIN DANCE",
+      "type": "water",
+      "kind": "field",
+      "power": 0,
+      "range": 0,
+      "windup": 0.46,
+      "cooldown": 0,
+      "vfx_profile": "rain_dance",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "rain-dance",
+        "source_url": "https://pokeapi.co/api/v2/move/rain-dance/",
+        "game": "cross-version",
+        "name_en": "Rain Dance",
+        "name_zh": "求雨"
+      },
+      "terrain": "water"
+    }
+  },
+  "loadouts": {
+    "politoed": {
+      "moves": [
+        "johto_politoed_mud_shot",
+        "johto_politoed_water_pulse"
+      ],
+      "signature": "johto_politoed_perish_song",
+      "partner_skill": "johto_politoed_rain_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/politoed/",
+        "methods": {
+          "mud-shot": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "water-pulse": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "perish-song": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "rain-dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Politoed branches from Poliwhirl; this Perish Song deals delayed damage and has no guaranteed knockout."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_politoed_perish_song": "delayed"
+  },
+  "partner_profiles": {
+    "johto_politoed_rain_dance": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "water",
+          "duration": 3.4
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "politoed": "johto_politoed_rain_dance"
+  },
+  "vfx_profiles": {
+    "johto_politoed_chorus": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 4,
+          "spread": 160,
+          "len": 55,
+          "color": "#b7bdf8",
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 49,
+          "r1": 23,
+          "w": 4,
+          "color": "#a991ff",
+          "life": 0.72
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 28,
+          "r1": 82,
+          "w": 4,
+          "color": "#b290fb",
+          "life": 0.65,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 5,
+          "spread": 360,
+          "len": 70,
+          "color": "#e8c1ff",
+          "life": 0.6
+        },
+        {
+          "p": "flash",
+          "at": "point",
+          "r": 32,
+          "color": "#d0b5ff",
+          "life": 0.28
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 4,
+            "spread": 160,
+            "len": 55,
+            "color": "#b7bdf8",
+            "life": 0.6,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "point",
+            "r0": 28,
+            "r1": 82,
+            "w": 4,
+            "color": "#b290fb",
+            "life": 0.65,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "politoed"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "politoed"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  },
+  "evolution_routes": {
+    "politoed": "poliwag"
+  }
+}

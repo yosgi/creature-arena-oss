@@ -1,0 +1,280 @@
+{
+  "content_version": "2026-11-06-johto-0182",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 182,
+      "id": "bellossom",
+      "name_en": "Bellossom",
+      "name_zh": "美丽花",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "bellossom",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/bellossom"
+    }
+  ],
+  "creatures": {
+    "bellossom": {
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 3,
+            "form_id": "bellossom",
+            "name_key": "pokemon.bellossom.stage3",
+            "sprite_dir": "res://assets/pokemon/bellossom",
+            "hp_mult": 1.19,
+            "attack_mult": 1.22,
+            "defense_mult": 1.21,
+            "speed_mult": 1.36,
+            "visual_scale": 1.04,
+            "role": "support",
+            "preferred_range": 139,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_bellossom_giga_drain": {
+      "display_name": "GIGA DRAIN",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 21,
+      "range": 214,
+      "windup": 0.38,
+      "cooldown": 2.9,
+      "vfx_profile": "mega_drain",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "giga-drain",
+        "source_url": "https://pokeapi.co/api/v2/move/giga-drain/",
+        "game": "cross-version",
+        "name_en": "Giga Drain",
+        "name_zh": "终极吸取"
+      },
+      "action_start_interval": 2.02,
+      "projectile_speed": 322
+    },
+    "johto_bellossom_quiver_dance": {
+      "display_name": "QUIVER DANCE",
+      "type": "bug",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.5,
+      "cooldown": 9.2,
+      "vfx_profile": "quiver_dance",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "quiver-dance",
+        "source_url": "https://pokeapi.co/api/v2/move/quiver-dance/",
+        "game": "cross-version",
+        "name_en": "Quiver Dance",
+        "name_zh": "蝶舞"
+      },
+      "status_target": "self",
+      "status": "partner_speed",
+      "duration": 3.4
+    },
+    "johto_bellossom_petal_dance": {
+      "display_name": "PETAL DANCE",
+      "type": "grass",
+      "kind": "signature",
+      "power": 32,
+      "range": 130,
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_bellossom_petals",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "petal-dance",
+        "source_url": "https://pokeapi.co/api/v2/move/petal-dance/",
+        "game": "cross-version",
+        "name_en": "Petal Dance",
+        "name_zh": "花瓣舞"
+      },
+      "shape": "circle",
+      "radius": 92
+    },
+    "johto_bellossom_helping_hand": {
+      "display_name": "HELPING HAND",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 235,
+      "windup": 0.38,
+      "cooldown": 0,
+      "vfx_profile": "helping_hand",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "helping-hand",
+        "source_url": "https://pokeapi.co/api/v2/move/helping-hand/",
+        "game": "cross-version",
+        "name_en": "Helping Hand",
+        "name_zh": "帮助"
+      },
+      "status_target": "active_ally",
+      "status": "partner_attack",
+      "duration": 2.7
+    }
+  },
+  "loadouts": {
+    "bellossom": {
+      "moves": [
+        "johto_bellossom_giga_drain",
+        "johto_bellossom_quiver_dance"
+      ],
+      "signature": "johto_bellossom_petal_dance",
+      "partner_skill": "johto_bellossom_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/bellossom/",
+        "methods": {
+          "giga-drain": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "quiver-dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "petal-dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "helping-hand": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Bellossom branches from Gloom. Giga Drain is a dodgeable projectile and Petal Dance maps to a mobile area ultimate in Creature Arena."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_bellossom_petal_dance": "ring"
+  },
+  "partner_profiles": {
+    "johto_bellossom_helping_hand": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.7
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 1.6
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "bellossom": "johto_bellossom_helping_hand"
+  },
+  "vfx_profiles": {
+    "johto_bellossom_petals": {
+      "type": "grass",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 12,
+          "r0": 52,
+          "life": 0.75,
+          "color": "#ff9db6",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 22,
+          "r1": 48,
+          "w": 3,
+          "life": 0.52,
+          "color": "#9ce389"
+        }
+      ],
+      "impact": [
+        {
+          "p": "orbit",
+          "at": "point",
+          "n": 9,
+          "r": 43,
+          "shape": "leaf",
+          "spin": 5.5,
+          "life": 0.62,
+          "color": "#ffadc3",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 18,
+          "r1": 50,
+          "w": 4,
+          "life": 0.46,
+          "color": "#eabed7"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 12,
+            "r0": 52,
+            "life": 0.75,
+            "color": "#ff9db6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "orbit",
+            "at": "point",
+            "n": 9,
+            "r": 43,
+            "shape": "leaf",
+            "spin": 5.5,
+            "life": 0.62,
+            "color": "#ffadc3",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "bellossom"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "bellossom"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  },
+  "evolution_routes": {
+    "bellossom": "oddish"
+  }
+}

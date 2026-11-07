@@ -15,6 +15,13 @@ const SHELL := {
 	"S": {"base": Color("fff3d3"), "edge": Color("d4a64a"), "mark": Color("f3b6d4")},
 }
 const POINTS := 40
+const SHELL_HALF_HEIGHT := 0.44
+
+## Rock only the shell around its contact with the ground; the shadow stays still.
+var rock_angle := 0.0:
+	set(value):
+		rock_angle = value
+		queue_redraw()
 
 var tier: String = "C":
 	set(v):
@@ -40,6 +47,13 @@ var glow: float = 0.0:
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func shell_anchor() -> Vector2:
+	return Vector2(size.x * 0.5, size.y * (0.5 + SHELL_HALF_HEIGHT))
+
+func shell_transform() -> Transform2D:
+	var anchor := shell_anchor()
+	return Transform2D(rock_angle, anchor - anchor.rotated(rock_angle))
 
 ## Egg outline half-width factor at normalised height y (-1 top … +1 bottom): narrower at the top, rounder at the bottom.
 static func half_width(y: float) -> float:
@@ -89,7 +103,7 @@ func _draw() -> void:
 	if w < 8.0 or h < 8.0:
 		return
 	var rx: float = w * 0.40
-	var ry: float = h * 0.44
+	var ry: float = h * SHELL_HALF_HEIGHT
 	var centre := Vector2(w * 0.5, h * 0.5)
 	var fade: float = 1.0 - 0.62 * dim
 	var tint := func(c: Color) -> Color:
@@ -101,7 +115,8 @@ func _draw() -> void:
 		if tier == "S":
 			_glow(centre, minf(w, h) * 0.44, tint.call(Color(1.0, 0.86, 0.92, 1.0)), 0.16)
 	# soft ground shadow
-	draw_colored_polygon(_band(Vector2(centre.x, h * 0.94), rx * 0.78, h * 0.035, -1.0, 1.0), tint.call(Color(0, 0, 0, 0.20)))
+	draw_colored_polygon(_band(shell_anchor(), rx * 0.78, h * 0.035, -1.0, 1.0), tint.call(Color(0, 0, 0, 0.20)))
+	draw_set_transform_matrix(shell_transform())
 	var shell: PackedVector2Array = _outline(centre, rx, ry)
 	draw_colored_polygon(shell, tint.call(col["base"]))
 	# marks
@@ -155,3 +170,5 @@ func _draw() -> void:
 			draw_polyline(branch, Color(1.0, 0.97, 0.86, 0.80 * fade), maxf(0.9, w * 0.008), true)
 	if burst > 0.0:
 		draw_circle(centre, minf(w, h) * (0.20 + 0.34 * burst), Color(1.0, 0.98, 0.88, 0.55 * (1.0 - 0.55 * burst)))
+	# Keep overlays drawn by subclasses (such as the selection ring) stationary too.
+	draw_set_transform_matrix(Transform2D.IDENTITY)

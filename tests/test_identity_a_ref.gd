@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
+
 # v7 批次 a 参考实现（引擎 Agent）：皮卡丘 → 雷丘（Attacker）、杰尼龟 → 卡咪龟 → 水箭龟（Defender）。
 # 用真实数据（data/identity/pikachu.json、squirtle.json）证明：每个形态的招牌规则在脚本化场景中触发、
 # 反制条件生效（侧移后的停顿、贴身压力、分散站位 / 离开区域、绕侧翼、骗出架势后转火、在击退距离外作战），
@@ -132,6 +134,7 @@ func _move_of_kind(sim, u, kind: String) -> String:
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
+	var index = ContentIndex.load_default()
 	_check(cfg.merge_issues.is_empty(), "no merge issues: %s" % [cfg.merge_issues])
 	var canon: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
 	var canon_moves: Dictionary = canon["moves"]
@@ -142,6 +145,8 @@ func _t_data() -> void:
 		var forms: Dictionary = fam.get("forms", {})
 		var order: Array = []
 		for form_id in forms:
+			if int(index.form(form_id).get("dex", 0)) > 151:
+				continue
 			order.append([int(forms[form_id]["stage"]), String(form_id)])
 		order.sort()
 		for pair in order:
@@ -193,7 +198,7 @@ func _t_data() -> void:
 # ---------------------------------------------------------------- 皮卡丘
 
 func _pikachu_sim():
-	var sim = _sim(_cfg(), 3, _match(["pikachu", "squirtle"], ["charmander", "squirtle"]))
+	var sim = _sim(_cfg(), 3, _match(["pikachu", "squirtle"], ["charmander", "squirtle"], 2))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	me.position = Vector2(240, 380)
@@ -290,7 +295,7 @@ func _t_pikachu_counter() -> void:
 func _raichu_sim(spread: bool):
 	var cfg = _cfg()
 	var m := {"mode": "2v2", "seats": [
-		{"side": "a1", "roster": ["pikachu"], "start_stage": 2}, {"side": "a2", "roster": ["squirtle"]},
+		{"side": "a1", "roster": ["pikachu"], "start_stage": 3}, {"side": "a2", "roster": ["squirtle"]},
 		{"side": "b1", "roster": ["charmander"]}, {"side": "b2", "roster": ["bulbasaur"]}]}
 	var sim = _sim(cfg, 5, m)
 	_freeze(sim)
@@ -312,7 +317,7 @@ func _t_raichu() -> void:
 	var rc = sim.get_active_unit("a1")
 	var b1 = sim.get_active_unit("b1")
 	var b2 = sim.get_active_unit("b2")
-	_check(rc.form_id == "raichu" and rc.identity_key == "arc_storm_coverage" and rc.role == "attacker" and rc.stance == "skirmisher", "raichu identity fields (start_stage 2)")
+	_check(rc.form_id == "raichu" and rc.identity_key == "arc_storm_coverage" and rc.role == "attacker" and rc.stance == "skirmisher", "raichu identity fields (start_stage 3)")
 	var bolt := _move_of_kind(sim, rc, "projectile")
 	_check(bolt == "canon_thunderbolt@raichu", "tuned Thunderbolt")
 	sim.apply_hit(rc, b1, bolt)

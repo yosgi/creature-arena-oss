@@ -62,6 +62,30 @@
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
       }
+    },
+    "crobat": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "four_wing_pursuit",
+      "preferred_range": 50,
+      "action_interval_multiplier": 0.98,
+      "move_speed_multiplier": 1.05,
+      "ai_profile": {
+        "aggression": 0.78,
+        "flank_bias": 0.72,
+        "commit_seconds": 3.0,
+        "disengage_seconds": 0.9,
+        "retreat_hp_ratio": 0.27
+      },
+      "vfx": "johto_crobat_flight",
+      "sfx": "identity_zubat",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_crobat.gd",
+        "phone_verified": false
+      }
     }
   },
   "identities": {
@@ -155,6 +179,54 @@
           "decision": "venom_leech",
           "vfx": "identity_golbat",
           "sfx": "identity_zubat"
+        }
+      ]
+    },
+    "four_wing_pursuit": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "crobat_fang_sustain",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_crobat_poison_fang"
+            ]
+          },
+          "icd": 3.6,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.035
+            }
+          ],
+          "decision": "crobat_fang_sustain",
+          "vfx": "poison_fang",
+          "sfx": ""
+        },
+        {
+          "id": "crobat_venoshock_bonus",
+          "trigger": {
+            "on": "signature_hit",
+            "moves": [
+              "johto_crobat_venoshock"
+            ],
+            "require": {
+              "target_status": "toxic"
+            }
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "poison"
+            }
+          ],
+          "decision": "crobat_venoshock_bonus",
+          "vfx": "johto_crobat_venoshock",
+          "sfx": ""
         }
       ]
     }

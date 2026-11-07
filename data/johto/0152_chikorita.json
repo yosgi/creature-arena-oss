@@ -1,0 +1,456 @@
+{
+  "content_version": "2026-11-05-johto-0152-0154",
+  "default_unlocks": [
+    "chikorita"
+  ],
+  "forms": [
+    {
+      "dex": 152,
+      "id": "chikorita",
+      "name_en": "Chikorita",
+      "name_zh": "菊草叶",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "chikorita",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/chikorita"
+    },
+    {
+      "dex": 153,
+      "id": "bayleef",
+      "name_en": "Bayleef",
+      "name_zh": "月桂叶",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "chikorita",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/bayleef"
+    },
+    {
+      "dex": 154,
+      "id": "meganium",
+      "name_en": "Meganium",
+      "name_zh": "大竺葵",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "chikorita",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/meganium"
+    }
+  ],
+  "creatures": {
+    "chikorita": {
+      "display_name": "CHIKORITA",
+      "type": "grass",
+      "secondary_type": "",
+      "max_hp": 195,
+      "attack": 12,
+      "defense": 12,
+      "speed": 77,
+      "radius": 16,
+      "visual_scale": 0.83,
+      "preferred_range": 160,
+      "moves": [
+        "johto_chikorita_razor_leaf",
+        "johto_chikorita_reflect"
+      ],
+      "sprite_dir": "res://assets/pokemon/chikorita",
+      "placeholder_color": "8fca79",
+      "signature": "johto_meganium_synthesis",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_chikorita_safeguard",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "chikorita",
+            "name_key": "pokemon.chikorita.stage1",
+            "sprite_dir": "res://assets/pokemon/chikorita",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.83,
+            "role": "support",
+            "preferred_range": 160,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "bayleef",
+            "name_key": "pokemon.chikorita.stage2",
+            "sprite_dir": "res://assets/pokemon/bayleef",
+            "hp_mult": 1.16,
+            "attack_mult": 1.12,
+            "defense_mult": 1.12,
+            "speed_mult": 1.04,
+            "visual_scale": 1.02,
+            "role": "support",
+            "preferred_range": 165,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "meganium",
+            "name_key": "pokemon.chikorita.stage3",
+            "sprite_dir": "res://assets/pokemon/meganium",
+            "hp_mult": 1.36,
+            "attack_mult": 1.28,
+            "defense_mult": 1.26,
+            "speed_mult": 1.08,
+            "visual_scale": 1.18,
+            "role": "support",
+            "preferred_range": 170,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_chikorita_razor_leaf": {
+      "display_name": "RAZOR LEAF",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 12,
+      "range": 225,
+      "windup": 0.44,
+      "cooldown": 2.3,
+      "action_start_interval": 2.1,
+      "projectile_speed": 310,
+      "vfx_profile": "razor_leaf",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "razor-leaf",
+        "source_url": "https://pokeapi.co/api/v2/move/razor-leaf/",
+        "game": "cross-version",
+        "name_en": "Razor Leaf",
+        "name_zh": "飞叶快刀"
+      }
+    },
+    "johto_bayleef_magical_leaf": {
+      "display_name": "MAGICAL LEAF",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 15,
+      "range": 235,
+      "windup": 0.42,
+      "cooldown": 2.3,
+      "action_start_interval": 2.1,
+      "projectile_speed": 330,
+      "vfx_profile": "razor_leaf",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "magical-leaf",
+        "source_url": "https://pokeapi.co/api/v2/move/magical-leaf/",
+        "game": "cross-version",
+        "name_en": "Magical Leaf",
+        "name_zh": "魔法叶"
+      }
+    },
+    "johto_meganium_petal_blizzard": {
+      "display_name": "PETAL BLIZZARD",
+      "type": "grass",
+      "kind": "volley",
+      "power": 12,
+      "range": 245,
+      "windup": 0.52,
+      "cooldown": 2.7,
+      "action_start_interval": 2.25,
+      "projectile_speed": 300,
+      "count": 3,
+      "spread_deg": 26,
+      "vfx_profile": "petal_blizzard",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "petal-blizzard",
+        "source_url": "https://pokeapi.co/api/v2/move/petal-blizzard/",
+        "game": "cross-version",
+        "name_en": "Petal Blizzard",
+        "name_zh": "落英缤纷"
+      }
+    },
+    "johto_chikorita_reflect": {
+      "display_name": "REFLECT",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.4,
+      "cooldown": 10.0,
+      "status": "defense_up_1",
+      "duration": 2.8,
+      "status_target": "self",
+      "target": "self",
+      "vfx_profile": "reflect",
+      "sfx": "shield",
+      "canon": {
+        "api_id": "reflect",
+        "source_url": "https://pokeapi.co/api/v2/move/reflect/",
+        "game": "cross-version",
+        "name_en": "Reflect",
+        "name_zh": "反射壁"
+      }
+    },
+    "johto_meganium_synthesis": {
+      "display_name": "SYNTHESIS",
+      "type": "grass",
+      "kind": "signature",
+      "power": 0,
+      "range": 260,
+      "radius": 125,
+      "shape": "circle",
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_bloom",
+      "sfx": "heal",
+      "ultimate_target": "ally",
+      "notes": "Synthesis adapted into a final-form team recovery ultimate: existing healing pattern, no damaging hit.",
+      "canon": {
+        "api_id": "synthesis",
+        "source_url": "https://pokeapi.co/api/v2/move/synthesis/",
+        "game": "cross-version",
+        "name_en": "Synthesis",
+        "name_zh": "光合作用"
+      }
+    },
+    "johto_chikorita_safeguard": {
+      "display_name": "SAFEGUARD",
+      "type": "normal",
+      "kind": "protect",
+      "power": 0,
+      "range": 0,
+      "windup": 0.3,
+      "cooldown": 0,
+      "status": "protect",
+      "duration": 0.6,
+      "vfx_profile": "reflect",
+      "sfx": "shield",
+      "canon": {
+        "api_id": "safeguard",
+        "source_url": "https://pokeapi.co/api/v2/move/safeguard/",
+        "game": "cross-version",
+        "name_en": "Safeguard",
+        "name_zh": "神秘守护"
+      }
+    }
+  },
+  "loadouts": {
+    "chikorita": {
+      "moves": [
+        "johto_chikorita_razor_leaf",
+        "johto_chikorita_reflect"
+      ],
+      "signature": "johto_meganium_synthesis",
+      "partner_skill": "johto_chikorita_safeguard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/chikorita/",
+        "note": "Authored real-time adaptation; project parameters and non-homing trajectories.",
+        "methods": {
+          "razor-leaf": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 6
+          },
+          "reflect": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "synthesis": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          },
+          "safeguard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 39
+          }
+        }
+      }
+    },
+    "bayleef": {
+      "moves": [
+        "johto_bayleef_magical_leaf",
+        "johto_chikorita_reflect"
+      ],
+      "signature": "johto_meganium_synthesis",
+      "partner_skill": "johto_chikorita_safeguard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/bayleef/",
+        "note": "Authored real-time adaptation; project parameters and non-homing trajectories.",
+        "methods": {
+          "magical-leaf": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "reflect": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "synthesis": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          },
+          "safeguard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 46
+          }
+        }
+      }
+    },
+    "meganium": {
+      "moves": [
+        "johto_meganium_petal_blizzard",
+        "johto_chikorita_reflect"
+      ],
+      "signature": "johto_meganium_synthesis",
+      "partner_skill": "johto_chikorita_safeguard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/meganium/",
+        "note": "Authored real-time adaptation; project parameters and non-homing trajectories.",
+        "methods": {
+          "petal-blizzard": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "reflect": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "synthesis": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "safeguard": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          }
+        }
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_meganium_synthesis": "healing"
+  },
+  "partner_profiles": {
+    "johto_leaf_ward": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "ally",
+          "reduction": 0.24,
+          "duration": 2.4
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "regen",
+          "duration": 2.0
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "chikorita": "johto_leaf_ward",
+    "bayleef": "johto_leaf_ward",
+    "meganium": "johto_leaf_ward"
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "archive_sha256": "3807e8e532d3b2e99d9b1fe03f04e644e1e6e8f20e7a8a9c0ce13bd667acda52"
+  },
+  "vfx_profiles": {
+    "johto_bloom": {
+      "type": "grass",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 7,
+          "r0": 65,
+          "color": "#c9efa6",
+          "life": 1,
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "leaf",
+          "size": 23,
+          "life": 1,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 110,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.8,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 7,
+          "reach": 55,
+          "color": "#e8c9de",
+          "life": 0.65
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "leaf",
+            "size": 23,
+            "life": 1,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 8,
+            "r1": 100,
+            "w": 3,
+            "squash": 0.5,
+            "life": 0.7,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "pve_pools": {
+    "uncommon": [
+      "chikorita"
+    ]
+  }
+}

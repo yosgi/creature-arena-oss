@@ -1,0 +1,340 @@
+{
+  "content_version": "2026-11-06-johto-0198",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 198,
+      "id": "murkrow",
+      "name_en": "Murkrow",
+      "name_zh": "黑暗鸦",
+      "type": "dark",
+      "secondary_type": "flying",
+      "family_id": "murkrow",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/murkrow"
+    }
+  ],
+  "creatures": {
+    "murkrow": {
+      "display_name": "MURKROW",
+      "type": "dark",
+      "secondary_type": "flying",
+      "max_hp": 193,
+      "attack": 15,
+      "defense": 9,
+      "speed": 89,
+      "radius": 14,
+      "placeholder_color": "9085b4",
+      "visual_scale": 0.91,
+      "preferred_range": 103,
+      "moves": [
+        "johto_murkrow_air_cutter",
+        "johto_murkrow_sucker_punch"
+      ],
+      "sprite_dir": "res://assets/pokemon/murkrow",
+      "signature": "johto_murkrow_night_shade",
+      "role": "ranged",
+      "unite_role": "speedster",
+      "partner_skill": "johto_murkrow_quash",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "murkrow",
+            "name_key": "pokemon.murkrow.stage1",
+            "sprite_dir": "res://assets/pokemon/murkrow",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.91,
+            "role": "ranged",
+            "preferred_range": 103,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_murkrow_air_cutter": {
+      "display_name": "AIR CUTTER",
+      "type": "flying",
+      "kind": "projectile",
+      "power": 15,
+      "range": 183,
+      "windup": 0.34,
+      "cooldown": 2.56,
+      "vfx_profile": "air_cutter",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "air-cutter",
+        "source_url": "https://pokeapi.co/api/v2/move/air-cutter/",
+        "game": "cross-version",
+        "name_en": "Air Cutter",
+        "name_zh": "空气利刃"
+      },
+      "projectile_speed": 351,
+      "action_start_interval": 2.01
+    },
+    "johto_murkrow_sucker_punch": {
+      "display_name": "SUCKER PUNCH",
+      "type": "dark",
+      "kind": "dash",
+      "power": 16,
+      "range": 102,
+      "windup": 0.19,
+      "cooldown": 4.7,
+      "vfx_profile": "johto_murkrow_wing_cut",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "sucker-punch",
+        "source_url": "https://pokeapi.co/api/v2/move/sucker-punch/",
+        "game": "cross-version",
+        "name_en": "Sucker Punch",
+        "name_zh": "突袭"
+      },
+      "dash_speed": 440,
+      "dash_distance": 102,
+      "dash_contact_only": true,
+      "dash_min_edge": 18,
+      "action_start_interval": 2.05
+    },
+    "johto_murkrow_night_shade": {
+      "display_name": "NIGHT SHADE",
+      "type": "ghost",
+      "kind": "signature",
+      "power": 33,
+      "range": 112,
+      "windup": 1.07,
+      "cooldown": 0,
+      "vfx_profile": "johto_murkrow_flock",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "night-shade",
+        "source_url": "https://pokeapi.co/api/v2/move/night-shade/",
+        "game": "cross-version",
+        "name_en": "Night Shade",
+        "name_zh": "黑夜魔影"
+      },
+      "shape": "circle",
+      "radius": 85
+    },
+    "johto_murkrow_quash": {
+      "display_name": "QUASH",
+      "type": "dark",
+      "kind": "status",
+      "power": 0,
+      "range": 150,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_murkrow_flock",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "quash",
+        "source_url": "https://pokeapi.co/api/v2/move/quash/",
+        "game": "cross-version",
+        "name_en": "Quash",
+        "name_zh": "延后"
+      },
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 2.4
+    }
+  },
+  "loadouts": {
+    "murkrow": {
+      "moves": [
+        "johto_murkrow_air_cutter",
+        "johto_murkrow_sucker_punch"
+      ],
+      "signature": "johto_murkrow_night_shade",
+      "partner_skill": "johto_murkrow_quash",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/murkrow/",
+        "methods": {
+          "air-cutter": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "sucker-punch": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 50
+          },
+          "night-shade": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 21
+          },
+          "quash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 60
+          }
+        },
+        "note": "Only Murkrow is in the Johto roster. Quash affects action pacing and never rewinds a move already started."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_murkrow_night_shade": "clones"
+  },
+  "partner_profiles": {
+    "johto_murkrow_quash": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "quashed",
+          "duration": 2.4
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "murkrow": "johto_murkrow_quash"
+  },
+  "vfx_profiles": {
+    "johto_murkrow_flock": {
+      "type": "ghost",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 44,
+          "life": 0.64,
+          "color": "#b7a6ef",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "orbit",
+          "at": "point",
+          "n": 5,
+          "r": 36,
+          "shape": "crescent",
+          "spin": 4.4,
+          "life": 0.56,
+          "color": "#be9adc",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 13,
+          "r1": 49,
+          "w": 4,
+          "life": 0.47,
+          "color": "#d9c3e7"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 8,
+            "r0": 44,
+            "life": 0.64,
+            "color": "#b7a6ef",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "orbit",
+            "at": "point",
+            "n": 5,
+            "r": 36,
+            "shape": "crescent",
+            "spin": 4.4,
+            "life": 0.56,
+            "color": "#be9adc",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_murkrow_wing_cut": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 32,
+          "life": 0.39,
+          "color": "#bba7e8",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 37,
+          "w": 4,
+          "life": 0.43,
+          "color": "#d1c3f2",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 32,
+            "life": 0.39,
+            "color": "#bba7e8",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 37,
+            "w": 4,
+            "life": 0.43,
+            "color": "#d1c3f2",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "murkrow"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "murkrow"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

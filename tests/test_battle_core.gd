@@ -440,6 +440,8 @@ func _test_time_limit() -> void:
 		(d["sim"] as Dictionary)["match_time_limit"] = 3.0)
 	var evs: Array = []
 	_settle(sim, evs)
+	for unit in sim.all_on_field_units():
+		unit.move_ids.clear()
 	sim.units[sim.active["opponent"]].hp -= 30
 	_step_seconds(sim, 4.0, evs)
 	_check(sim.is_over and sim.end_reason == "time_limit", "time limit ends match")

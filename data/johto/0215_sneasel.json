@@ -1,0 +1,502 @@
+{
+  "content_version": "2026-11-05-johto-0215",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 215,
+      "id": "sneasel",
+      "name_en": "Sneasel",
+      "name_zh": "狃拉",
+      "type": "dark",
+      "secondary_type": "ice",
+      "family_id": "sneasel",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/sneasel"
+    }
+  ],
+  "creatures": {
+    "sneasel": {
+      "display_name": "SNEASEL",
+      "type": "dark",
+      "secondary_type": "ice",
+      "max_hp": 142,
+      "attack": 14,
+      "defense": 10,
+      "speed": 133,
+      "radius": 15,
+      "placeholder_color": "4c5d7e",
+      "visual_scale": 0.86,
+      "preferred_range": 42,
+      "moves": [
+        "johto_sneasel_ice_shard",
+        "johto_sneasel_feint_attack"
+      ],
+      "sprite_dir": "res://assets/pokemon/sneasel",
+      "signature": "johto_sneasel_triple_axel",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "johto_sneasel_snatch",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "sneasel",
+            "name_key": "pokemon.sneasel.stage1",
+            "sprite_dir": "res://assets/pokemon/sneasel",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.86,
+            "role": "melee",
+            "preferred_range": 42,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_sneasel_ice_shard": {
+      "display_name": "ICE SHARD",
+      "type": "ice",
+      "kind": "projectile",
+      "power": 12,
+      "range": 129,
+      "windup": 0.23,
+      "cooldown": 3.7,
+      "vfx_profile": "johto_sneasel_shard",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "ice-shard",
+        "source_url": "https://pokeapi.co/api/v2/move/ice-shard/",
+        "game": "cross-version",
+        "name_en": "Ice Shard",
+        "name_zh": "冰砾"
+      },
+      "projectile_speed": 390,
+      "action_start_interval": 1.89
+    },
+    "johto_sneasel_feint_attack": {
+      "display_name": "FEINT ATTACK",
+      "type": "dark",
+      "kind": "melee",
+      "power": 22,
+      "range": 55,
+      "windup": 0.28,
+      "cooldown": 2.72,
+      "vfx_profile": "johto_sneasel_sneak",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "feint-attack",
+        "source_url": "https://pokeapi.co/api/v2/move/feint-attack/",
+        "game": "cross-version",
+        "name_en": "Feint Attack",
+        "name_zh": "出奇一击"
+      },
+      "action_start_interval": 1.82
+    },
+    "johto_sneasel_triple_axel": {
+      "display_name": "TRIPLE AXEL",
+      "type": "ice",
+      "kind": "signature",
+      "power": 63,
+      "range": 141,
+      "windup": 1.06,
+      "cooldown": 0,
+      "vfx_profile": "johto_sneasel_skate",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "triple-axel",
+        "source_url": "https://pokeapi.co/api/v2/move/triple-axel/",
+        "game": "cross-version",
+        "name_en": "Triple Axel",
+        "name_zh": "三旋击"
+      },
+      "shape": "circle",
+      "radius": 75,
+      "pulse_radius": 75,
+      "pulse_damage_scales": [
+        0.17,
+        0.24,
+        0.34
+      ],
+      "pulse_fx": "skate"
+    },
+    "johto_sneasel_snatch": {
+      "display_name": "SNATCH",
+      "type": "dark",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.38,
+      "cooldown": 0,
+      "vfx_profile": "johto_sneasel_theft",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "snatch",
+        "source_url": "https://pokeapi.co/api/v2/move/snatch/",
+        "game": "cross-version",
+        "name_en": "Snatch",
+        "name_zh": "抢夺"
+      },
+      "status": "partner_speed",
+      "duration": 1.4,
+      "status_target": "self"
+    }
+  },
+  "loadouts": {
+    "sneasel": {
+      "moves": [
+        "johto_sneasel_ice_shard",
+        "johto_sneasel_feint_attack"
+      ],
+      "signature": "johto_sneasel_triple_axel",
+      "partner_skill": "johto_sneasel_snatch",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/sneasel/",
+        "methods": {
+          "ice-shard": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "feint-attack": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 10
+          },
+          "triple-axel": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "snatch": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 40
+          }
+        },
+        "note": "Johto Dark/Ice Sneasel is standalone in this rollout. Weavile and regional forms are beyond these dex numbers."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_sneasel_triple_axel": "quake"
+  },
+  "partner_profiles": {
+    "johto_sneasel_snatch": {
+      "effects": [
+        {
+          "kind": "clear_positive_stages",
+          "target": "enemy"
+        },
+        {
+          "kind": "status",
+          "target": "self",
+          "status": "partner_speed",
+          "duration": 1.4
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "sneasel": "johto_sneasel_snatch"
+  },
+  "vfx_profiles": {
+    "johto_sneasel_shard": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "starburst",
+          "at": "caster",
+          "n": 4,
+          "r": 23,
+          "life": 0.28,
+          "color": "#c4eaff",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target",
+          "n": 4,
+          "len": 24,
+          "life": 0.37,
+          "color": "#caeefd",
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 18,
+          "life": 0.3,
+          "color": "#e3fbff"
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "sparkle",
+        "size": 1.15
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "starburst",
+            "at": "caster",
+            "n": 4,
+            "r": 23,
+            "life": 0.28,
+            "color": "#c4eaff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target",
+            "n": 4,
+            "len": 24,
+            "life": 0.37,
+            "color": "#caeefd",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_sneasel_sneak": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "r": 25,
+          "life": 0.34,
+          "color": "#9e75b9",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 11,
+          "life": 0.29,
+          "color": "#d4a5d5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 40,
+          "life": 0.39,
+          "color": "#d1a0d1",
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "target",
+          "len": 35,
+          "life": 0.35,
+          "color": "#885ab5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "r": 25,
+            "life": 0.34,
+            "color": "#9e75b9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 40,
+            "life": 0.39,
+            "color": "#d1a0d1",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_sneasel_skate": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "r": 48,
+          "n": 3,
+          "life": 0.71,
+          "color": "#ade8ff",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "r": 33,
+          "n": 5,
+          "life": 0.66,
+          "color": "#d1f7ff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "point",
+          "r": 43,
+          "n": 3,
+          "w": 5,
+          "life": 0.54,
+          "color": "#d6faff",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "point",
+          "n": 7,
+          "life": 0.45,
+          "color": "#e9faff"
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "style": "crystal",
+          "n": 8,
+          "life": 0.55,
+          "color": "#80c8e8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "r": 48,
+            "n": 3,
+            "life": 0.71,
+            "color": "#ade8ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "point",
+            "r": 43,
+            "n": 3,
+            "w": 5,
+            "life": 0.54,
+            "color": "#d6faff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_sneasel_theft": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 34,
+          "life": 0.4,
+          "color": "#b791cf",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 3,
+          "r": 24,
+          "life": 0.34,
+          "color": "#d5a4e1"
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fang",
+          "size": 16,
+          "life": 0.4,
+          "color": "#dbb4e6",
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "target",
+          "len": 33,
+          "life": 0.38,
+          "color": "#8e60ad"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 34,
+            "life": 0.4,
+            "color": "#b791cf",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "fang",
+            "size": 16,
+            "life": 0.4,
+            "color": "#dbb4e6",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "sneasel"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "sneasel"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

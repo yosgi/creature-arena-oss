@@ -1,0 +1,812 @@
+{
+  "content_version": "2026-11-07-johto-0237",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 236,
+      "id": "tyrogue",
+      "name_en": "Tyrogue",
+      "name_zh": "无畏小子",
+      "type": "fighting",
+      "secondary_type": "",
+      "family_id": "hitmontop",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/tyrogue"
+    },
+    {
+      "dex": 237,
+      "id": "hitmontop",
+      "name_en": "Hitmontop",
+      "name_zh": "战舞郎",
+      "type": "fighting",
+      "secondary_type": "",
+      "family_id": "hitmontop",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/hitmontop"
+    }
+  ],
+  "creatures": {
+    "hitmontop": {
+      "display_name": "HITMONTOP",
+      "type": "fighting",
+      "secondary_type": "",
+      "max_hp": 159,
+      "attack": 13,
+      "defense": 11,
+      "speed": 94,
+      "radius": 13,
+      "placeholder_color": "ba836e",
+      "visual_scale": 0.82,
+      "preferred_range": 49,
+      "moves": [
+        "johto_tyrogue_mach_punch",
+        "johto_tyrogue_fake_out"
+      ],
+      "sprite_dir": "res://assets/pokemon/tyrogue",
+      "signature": "johto_hitmontop_triple_kick",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_tyrogue_focus_energy",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "tyrogue",
+            "name_key": "pokemon.hitmontop.stage1",
+            "sprite_dir": "res://assets/pokemon/tyrogue",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.82,
+            "role": "melee",
+            "preferred_range": 49,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "hitmontop",
+            "name_key": "pokemon.hitmontop.stage2",
+            "sprite_dir": "res://assets/pokemon/hitmontop",
+            "hp_mult": 1.23,
+            "attack_mult": 1.24,
+            "defense_mult": 1.27,
+            "speed_mult": 1.03,
+            "visual_scale": 1.05,
+            "role": "melee",
+            "preferred_range": 55,
+            "move_overrides": {}
+          }
+        ]
+      },
+      "team_form_stage": 2
+    }
+  },
+  "moves": {
+    "johto_tyrogue_mach_punch": {
+      "display_name": "MACH PUNCH",
+      "type": "fighting",
+      "kind": "dash",
+      "power": 15,
+      "range": 108,
+      "windup": 0.26,
+      "cooldown": 3.85,
+      "vfx_profile": "johto_tyrogue_footwork",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "mach-punch",
+        "source_url": "https://pokeapi.co/api/v2/move/mach-punch/",
+        "game": "cross-version",
+        "name_en": "Mach Punch",
+        "name_zh": "音速拳"
+      },
+      "dash_distance": 101,
+      "dash_speed": 415,
+      "dash_min_edge": 13,
+      "dash_contact_only": true,
+      "action_start_interval": 1.98
+    },
+    "johto_tyrogue_fake_out": {
+      "display_name": "FAKE OUT",
+      "type": "normal",
+      "kind": "melee",
+      "power": 15,
+      "range": 53,
+      "windup": 0.24,
+      "cooldown": 2.91,
+      "vfx_profile": "johto_tyrogue_clap",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "fake-out",
+        "source_url": "https://pokeapi.co/api/v2/move/fake-out/",
+        "game": "cross-version",
+        "name_en": "Fake Out",
+        "name_zh": "击掌奇袭"
+      },
+      "action_start_interval": 2.02
+    },
+    "johto_tyrogue_brick_break": {
+      "display_name": "BRICK BREAK",
+      "type": "fighting",
+      "kind": "signature",
+      "power": 34,
+      "range": 102,
+      "windup": 0.93,
+      "cooldown": 0,
+      "vfx_profile": "johto_tyrogue_footwork",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "brick-break",
+        "source_url": "https://pokeapi.co/api/v2/move/brick-break/",
+        "game": "cross-version",
+        "name_en": "Brick Break",
+        "name_zh": "劈瓦"
+      },
+      "shape": "line",
+      "width": 62
+    },
+    "johto_tyrogue_focus_energy": {
+      "display_name": "FOCUS ENERGY",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.41,
+      "cooldown": 0,
+      "vfx_profile": "focus_energy",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "focus-energy",
+        "source_url": "https://pokeapi.co/api/v2/move/focus-energy/",
+        "game": "cross-version",
+        "name_en": "Focus Energy",
+        "name_zh": "聚气"
+      },
+      "status_target": "active_ally",
+      "status": "partner_crit",
+      "duration": 1.7
+    },
+    "johto_hitmontop_rapid_spin": {
+      "display_name": "RAPID SPIN",
+      "type": "normal",
+      "kind": "melee",
+      "power": 17,
+      "range": 68,
+      "windup": 0.3,
+      "cooldown": 3.22,
+      "vfx_profile": "johto_hitmontop_rotor",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "rapid-spin",
+        "source_url": "https://pokeapi.co/api/v2/move/rapid-spin/",
+        "game": "cross-version",
+        "name_en": "Rapid Spin",
+        "name_zh": "高速旋转"
+      },
+      "action_start_interval": 2.06
+    },
+    "johto_hitmontop_low_sweep": {
+      "display_name": "LOW SWEEP",
+      "type": "fighting",
+      "kind": "melee",
+      "power": 19,
+      "range": 58,
+      "windup": 0.37,
+      "cooldown": 3.78,
+      "vfx_profile": "johto_hitmontop_leg_sweep",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "low-sweep",
+        "source_url": "https://pokeapi.co/api/v2/move/low-sweep/",
+        "game": "cross-version",
+        "name_en": "Low Sweep",
+        "name_zh": "下盘踢"
+      },
+      "action_start_interval": 2.19
+    },
+    "johto_hitmontop_triple_kick": {
+      "display_name": "TRIPLE KICK",
+      "type": "fighting",
+      "kind": "signature",
+      "power": 51,
+      "range": 144,
+      "windup": 1.08,
+      "cooldown": 0,
+      "vfx_profile": "johto_hitmontop_kick_trail",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "triple-kick",
+        "source_url": "https://pokeapi.co/api/v2/move/triple-kick/",
+        "game": "cross-version",
+        "name_en": "Triple Kick",
+        "name_zh": "三连踢"
+      },
+      "shape": "circle",
+      "radius": 67,
+      "pulse_radius": 67,
+      "pulse_interval": 0.6,
+      "pulse_damage_scales": [
+        0.2,
+        0.29,
+        0.38
+      ],
+      "continuous_travel": true,
+      "pulse_fx": "profile"
+    },
+    "johto_hitmontop_quick_guard": {
+      "display_name": "QUICK GUARD",
+      "type": "fighting",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.37,
+      "cooldown": 0,
+      "vfx_profile": "johto_hitmontop_cover",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "quick-guard",
+        "source_url": "https://pokeapi.co/api/v2/move/quick-guard/",
+        "game": "cross-version",
+        "name_en": "Quick Guard",
+        "name_zh": "快速防守"
+      },
+      "status_target": "active_ally",
+      "status": "partner_speed",
+      "duration": 1.65
+    }
+  },
+  "loadouts": {
+    "tyrogue": {
+      "moves": [
+        "johto_tyrogue_mach_punch",
+        "johto_tyrogue_fake_out"
+      ],
+      "signature": "johto_tyrogue_brick_break",
+      "partner_skill": "johto_tyrogue_focus_energy",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/tyrogue/",
+        "methods": {
+          "mach-punch": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "fake-out": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "brick-break": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "focus-energy": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Tyrogue is the shared opening. Team selection fixes the Hitmonlee, Hitmonchan, or Hitmontop destination; the original games branch on Attack and Defense."
+      }
+    },
+    "hitmontop": {
+      "moves": [
+        "johto_hitmontop_rapid_spin",
+        "johto_hitmontop_low_sweep"
+      ],
+      "signature": "johto_hitmontop_triple_kick",
+      "partner_skill": "johto_hitmontop_quick_guard",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/hitmontop/",
+        "methods": {
+          "rapid-spin": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 16
+          },
+          "low-sweep": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "triple-kick": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 0
+          },
+          "quick-guard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 21
+          }
+        },
+        "note": "Tyrogue is the shared opening. Team selection fixes the Hitmonlee, Hitmonchan, or Hitmontop destination; the original games branch on Attack and Defense."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_hitmontop_triple_kick": "quake",
+    "johto_tyrogue_brick_break": "dash"
+  },
+  "partner_profiles": {
+    "johto_tyrogue_focus_energy": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_crit",
+          "duration": 2.15
+        }
+      ]
+    },
+    "johto_hitmontop_quick_guard": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.26,
+          "duration": 2.1
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 1.7
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "tyrogue": "johto_tyrogue_focus_energy",
+    "hitmontop": "johto_hitmontop_quick_guard"
+  },
+  "vfx_profiles": {
+    "johto_tyrogue_footwork": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 39,
+          "life": 0.34,
+          "color": "#ffc589",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 2,
+          "life": 0.33
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "fist",
+          "size": 19,
+          "life": 0.38,
+          "color": "#ffd49a",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 5,
+          "life": 0.36,
+          "color": "#f5a572"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 39,
+            "life": 0.34,
+            "color": "#ffc589",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "fist",
+            "size": 19,
+            "life": 0.38,
+            "color": "#ffd49a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_tyrogue_clap": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 4,
+          "r0": 28,
+          "life": 0.34,
+          "color": "#f5cca1",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 30,
+          "life": 0.4,
+          "color": "#ffefbd",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 9,
+          "r1": 28,
+          "w": 3,
+          "life": 0.34,
+          "color": "#ffb978"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 4,
+            "r0": 28,
+            "life": 0.34,
+            "color": "#f5cca1",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 5,
+            "r": 30,
+            "life": 0.4,
+            "color": "#ffefbd",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_hitmontop_rotor": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "r": 40,
+          "n": 3,
+          "life": 0.4,
+          "color": "#a6caf1",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.33
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "caster_feet",
+          "n": 3,
+          "r": 44,
+          "w": 5,
+          "life": 0.42,
+          "color": "#d2e8ff",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 6,
+          "style": "dust",
+          "life": 0.38,
+          "color": "#d7ad8a"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "r": 40,
+            "n": 3,
+            "life": 0.4,
+            "color": "#a6caf1",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "caster_feet",
+            "n": 3,
+            "r": 44,
+            "w": 5,
+            "life": 0.42,
+            "color": "#d2e8ff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_hitmontop_leg_sweep": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster_feet",
+          "n": 2,
+          "r": 34,
+          "w": 5,
+          "life": 0.38,
+          "color": "#f7c48c",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 4,
+          "r": 25,
+          "life": 0.33,
+          "color": "#ffda9b"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target_feet",
+          "n": 2,
+          "r": 38,
+          "life": 0.43,
+          "color": "#ffc08b",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target_feet",
+          "n": 5,
+          "life": 0.39,
+          "color": "#ffde8c"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster_feet",
+            "n": 2,
+            "r": 34,
+            "w": 5,
+            "life": 0.38,
+            "color": "#f7c48c",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target_feet",
+            "n": 2,
+            "r": 38,
+            "life": 0.43,
+            "color": "#ffc08b",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_hitmontop_kick_trail": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 36,
+          "life": 0.73,
+          "color": "#ffe0a8",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 6,
+          "r0": 49,
+          "life": 0.65,
+          "color": "#eea67a"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "point",
+          "n": 3,
+          "r": 50,
+          "life": 0.44,
+          "color": "#ffd294",
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "point",
+          "n": 5,
+          "r": 48,
+          "life": 0.44,
+          "color": "#fff0b8"
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 6,
+          "style": "dust",
+          "life": 0.41,
+          "color": "#daba8f"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 36,
+            "life": 0.73,
+            "color": "#ffe0a8",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "point",
+            "n": 3,
+            "r": 50,
+            "life": 0.44,
+            "color": "#ffd294",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_hitmontop_cover": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 33,
+          "life": 0.41,
+          "color": "#c4e0f0",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "r": 32,
+          "w": 3,
+          "life": 0.4,
+          "color": "#fff2c4"
+        }
+      ],
+      "impact": [
+        {
+          "p": "barrier",
+          "at": "target",
+          "r": 32,
+          "life": 0.46,
+          "color": "#cdeeff",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "target_feet",
+          "n": 4,
+          "r": 30,
+          "life": 0.42,
+          "color": "#ffdfa6"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 33,
+            "life": 0.41,
+            "color": "#c4e0f0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "barrier",
+            "at": "target",
+            "r": 32,
+            "life": 0.46,
+            "color": "#cdeeff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "hitmontop"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "hitmontop"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "evolution": "https://www.pokemon.com/us/strategy/ten-cant-miss-activities-in-johto-and-beyond"
+  },
+  "evolution_routes": {
+    "hitmonlee": {
+      "source": "hitmontop",
+      "legacy_terminal": true
+    },
+    "hitmonchan": {
+      "source": "hitmontop",
+      "legacy_terminal": true
+    }
+  }
+}

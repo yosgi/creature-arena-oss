@@ -1,0 +1,797 @@
+{
+  "content_version": "2026-11-07-johto-0229",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 228,
+      "id": "houndour",
+      "name_en": "Houndour",
+      "name_zh": "戴鲁比",
+      "type": "dark",
+      "secondary_type": "fire",
+      "family_id": "houndour",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/houndour"
+    },
+    {
+      "dex": 229,
+      "id": "houndoom",
+      "name_en": "Houndoom",
+      "name_zh": "黑鲁加",
+      "type": "dark",
+      "secondary_type": "fire",
+      "family_id": "houndour",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/houndoom"
+    }
+  ],
+  "creatures": {
+    "houndour": {
+      "display_name": "HOUNDOUR",
+      "type": "dark",
+      "secondary_type": "fire",
+      "max_hp": 130,
+      "attack": 13,
+      "defense": 10,
+      "speed": 121,
+      "radius": 17,
+      "placeholder_color": "89606b",
+      "visual_scale": 0.77,
+      "preferred_range": 54,
+      "moves": [
+        "johto_houndour_ember",
+        "johto_houndour_bite"
+      ],
+      "sprite_dir": "res://assets/pokemon/houndour",
+      "signature": "johto_houndoom_inferno",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "johto_houndour_howl",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "houndour",
+            "name_key": "pokemon.houndour.stage1",
+            "sprite_dir": "res://assets/pokemon/houndour",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.77,
+            "role": "melee",
+            "preferred_range": 54,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "houndoom",
+            "name_key": "pokemon.houndour.stage2",
+            "sprite_dir": "res://assets/pokemon/houndoom",
+            "hp_mult": 1.25,
+            "attack_mult": 1.21,
+            "defense_mult": 1.14,
+            "speed_mult": 1.09,
+            "visual_scale": 1.15,
+            "role": "melee",
+            "preferred_range": 109,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_houndour_ember": {
+      "display_name": "EMBER",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 15,
+      "range": 157,
+      "windup": 0.33,
+      "cooldown": 3.08,
+      "vfx_profile": "johto_houndour_cinder",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "ember",
+        "source_url": "https://pokeapi.co/api/v2/move/ember/",
+        "game": "cross-version",
+        "name_en": "Ember",
+        "name_zh": "火花"
+      },
+      "projectile_speed": 336,
+      "action_start_interval": 1.97
+    },
+    "johto_houndour_bite": {
+      "display_name": "BITE",
+      "type": "dark",
+      "kind": "melee",
+      "power": 19,
+      "range": 55,
+      "windup": 0.28,
+      "cooldown": 2.82,
+      "vfx_profile": "bite",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "bite",
+        "source_url": "https://pokeapi.co/api/v2/move/bite/",
+        "game": "cross-version",
+        "name_en": "Bite",
+        "name_zh": "咬住"
+      },
+      "action_start_interval": 1.89
+    },
+    "johto_houndour_howl": {
+      "display_name": "HOWL",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.44,
+      "cooldown": 0,
+      "vfx_profile": "johto_houndour_pack_call",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "howl",
+        "source_url": "https://pokeapi.co/api/v2/move/howl/",
+        "game": "cross-version",
+        "name_en": "Howl",
+        "name_zh": "长嚎"
+      },
+      "status_target": "area_ally",
+      "radius": 108,
+      "status": "partner_attack",
+      "duration": 2.1
+    },
+    "johto_houndoom_fire_fang": {
+      "display_name": "FIRE FANG",
+      "type": "fire",
+      "kind": "dash",
+      "power": 17,
+      "range": 116,
+      "windup": 0.32,
+      "cooldown": 4.35,
+      "vfx_profile": "johto_houndoom_scorch_fang",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "fire-fang",
+        "source_url": "https://pokeapi.co/api/v2/move/fire-fang/",
+        "game": "cross-version",
+        "name_en": "Fire Fang",
+        "name_zh": "火焰牙"
+      },
+      "dash_speed": 405,
+      "dash_distance": 112,
+      "dash_min_edge": 16,
+      "dash_contact_only": true,
+      "action_start_interval": 2.05
+    },
+    "johto_houndoom_dark_pulse": {
+      "display_name": "DARK PULSE",
+      "type": "dark",
+      "kind": "projectile",
+      "power": 21,
+      "range": 178,
+      "windup": 0.45,
+      "cooldown": 3.33,
+      "vfx_profile": "johto_houndoom_dusk_bolt",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "dark-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/dark-pulse/",
+        "game": "cross-version",
+        "name_en": "Dark Pulse",
+        "name_zh": "恶之波动"
+      },
+      "projectile_speed": 306,
+      "action_start_interval": 2.17
+    },
+    "johto_houndoom_inferno": {
+      "display_name": "INFERNO",
+      "type": "fire",
+      "kind": "signature",
+      "power": 43,
+      "range": 200,
+      "windup": 1.12,
+      "cooldown": 0,
+      "vfx_profile": "johto_houndoom_inferno_corridor",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "inferno",
+        "source_url": "https://pokeapi.co/api/v2/move/inferno/",
+        "game": "cross-version",
+        "name_en": "Inferno",
+        "name_zh": "炼狱"
+      },
+      "shape": "line",
+      "width": 79,
+      "pulse_count": 3,
+      "pulse_interval": 0.66,
+      "status": "burn",
+      "duration": 2.25,
+      "vfx_color": "#f39475"
+    },
+    "johto_houndoom_embargo": {
+      "display_name": "EMBARGO",
+      "type": "dark",
+      "kind": "status",
+      "power": 0,
+      "range": 123,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_houndoom_lock",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "embargo",
+        "source_url": "https://pokeapi.co/api/v2/move/embargo/",
+        "game": "cross-version",
+        "name_en": "Embargo",
+        "name_zh": "查封"
+      },
+      "status_target": "enemy",
+      "status": "heal_block",
+      "duration": 1.65
+    }
+  },
+  "loadouts": {
+    "houndour": {
+      "moves": [
+        "johto_houndour_ember",
+        "johto_houndour_bite"
+      ],
+      "signature": "johto_houndoom_inferno",
+      "partner_skill": "johto_houndour_howl",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/houndour/",
+        "methods": {
+          "ember": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "bite": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 16
+          },
+          "inferno": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 56
+          },
+          "howl": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 4
+          }
+        },
+        "note": "Johto Dark/Fire line. The Flash Fire-inspired rule grants an Attack window after taking direct Fire damage."
+      }
+    },
+    "houndoom": {
+      "moves": [
+        "johto_houndoom_fire_fang",
+        "johto_houndoom_dark_pulse"
+      ],
+      "signature": "johto_houndoom_inferno",
+      "partner_skill": "johto_houndoom_embargo",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/houndoom/",
+        "methods": {
+          "fire-fang": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "dark-pulse": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "inferno": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 62
+          },
+          "embargo": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 41
+          }
+        },
+        "note": "Johto Dark/Fire line. The Flash Fire-inspired rule grants an Attack window after taking direct Fire damage."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_houndoom_inferno": "channel"
+  },
+  "partner_profiles": {
+    "johto_houndour_howl": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.1
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_haste",
+          "duration": 1.45
+        }
+      ]
+    },
+    "johto_houndoom_embargo": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "heal_block",
+          "duration": 1.65
+        },
+        {
+          "kind": "shorten_shield",
+          "target": "enemy",
+          "seconds": 0.7
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "houndour": "johto_houndour_howl",
+    "houndoom": "johto_houndoom_embargo"
+  },
+  "vfx_profiles": {
+    "johto_houndour_cinder": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "flame",
+          "size": 13,
+          "life": 0.31,
+          "color": "#fec188",
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "caster",
+          "len": 26,
+          "life": 0.31,
+          "color": "#ff9a72"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 2,
+          "r": 27,
+          "w": 4,
+          "life": 0.38,
+          "color": "#ef946f",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 7,
+          "life": 0.38,
+          "color": "#ffd79e"
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "sparks",
+        "size": 0.94
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "flame",
+            "size": 13,
+            "life": 0.31,
+            "color": "#fec188",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 2,
+            "r": 27,
+            "w": 4,
+            "life": 0.38,
+            "color": "#ef946f",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_houndour_pack_call": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "r": 29,
+          "w": 4,
+          "life": 0.39,
+          "color": "#e6ae92",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 15,
+          "life": 0.42,
+          "color": "#ecd5b9"
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 12,
+          "r1": 45,
+          "w": 4,
+          "life": 0.46,
+          "color": "#e5b48f",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "sword",
+          "size": 16,
+          "life": 0.42,
+          "color": "#f1c99e"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "r": 29,
+            "w": 4,
+            "life": 0.39,
+            "color": "#e6ae92",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 12,
+            "r1": 45,
+            "w": 4,
+            "life": 0.46,
+            "color": "#e5b48f",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_houndoom_scorch_fang": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 36,
+          "life": 0.37,
+          "color": "#ffb287",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 17,
+          "life": 0.38,
+          "color": "#ffceb0"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 36,
+          "life": 0.43,
+          "color": "#ee846c",
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 29,
+          "life": 0.41,
+          "color": "#fbb680"
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "rock",
+          "life": 0.4,
+          "color": "#c76854"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 36,
+            "life": 0.37,
+            "color": "#ffb287",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 36,
+            "life": 0.43,
+            "color": "#ee846c",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_houndoom_dusk_bolt": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 27,
+          "life": 0.39,
+          "color": "#bd91b0",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 24,
+          "life": 0.36,
+          "color": "#c4a5c8"
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target",
+          "r": 34,
+          "n": 3,
+          "life": 0.44,
+          "color": "#ad83b0",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 42,
+          "w": 5,
+          "life": 0.42,
+          "color": "#e6bcdd"
+        }
+      ],
+      "travel": {
+        "shape": "ring",
+        "trail": "ghost",
+        "size": 1.15
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 4,
+            "r": 27,
+            "life": 0.39,
+            "color": "#bd91b0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target",
+            "r": 34,
+            "n": 3,
+            "life": 0.44,
+            "color": "#ad83b0",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_houndoom_inferno_corridor": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 46,
+          "life": 0.72,
+          "color": "#ea8868",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 6,
+          "r": 40,
+          "life": 0.61,
+          "color": "#ffb98b"
+        }
+      ],
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "point",
+          "n": 6,
+          "life": 0.54,
+          "color": "#f69874",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 6,
+          "len": 48,
+          "life": 0.55,
+          "color": "#f77765"
+        },
+        {
+          "p": "sparks",
+          "at": "point",
+          "n": 9,
+          "life": 0.47,
+          "color": "#ffd0a0"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster_feet",
+            "r": 46,
+            "life": 0.72,
+            "color": "#ea8868",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "pillar",
+            "at": "point",
+            "n": 6,
+            "life": 0.54,
+            "color": "#f69874",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_houndoom_lock": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "skull",
+          "size": 17,
+          "life": 0.43,
+          "color": "#c7a5c9",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 27,
+          "life": 0.37,
+          "color": "#a18bb9"
+        }
+      ],
+      "impact": [
+        {
+          "p": "barrier",
+          "at": "target",
+          "r": 27,
+          "life": 0.45,
+          "color": "#b68dae",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target_feet",
+          "r": 28,
+          "life": 0.47,
+          "color": "#a18cbb"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "skull",
+            "size": 17,
+            "life": 0.43,
+            "color": "#c7a5c9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "barrier",
+            "at": "target",
+            "r": 27,
+            "life": 0.45,
+            "color": "#b68dae",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "houndour"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "houndour"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

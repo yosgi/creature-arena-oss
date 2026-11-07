@@ -22,6 +22,7 @@ extends RefCounted
 #   入场结束、前摇开始、突进开始 / 结束时通知 sim.identity（enter / enemy_windup / cast / dash_end 触发）。
 const RoleTactics := preload("res://scripts/battle/role_tactics.gd")
 const MovementPlanner := preload("res://scripts/battle/movement_planner.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const TIME_EPSILON := 0.000001
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
@@ -482,9 +483,17 @@ func _attack_choice(sim, u, t: Dictionary) -> String:
 		var kind := String(mv.get("kind", ""))
 		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0 or _cooldown_left(u, mid) > TIME_EPSILON:
 			continue
+		if kind == "dash" and enemy == null:
+			continue # Body dashes need a unit target; choose another move for barrels.
+		if kind == "dash" and edge < float(mv.get("dash_min_edge", -INF)):
+			continue # Authored approach moves can reserve their cooldown at contact.
 		if (edge if kind in ["melee", "dash"] else distance) > float(mv.get("range", 0.0)):
 			continue
 		var damage: float = sim.estimate_damage(u, enemy, mid, false) if enemy != null else float(sim.barrel_damage(u, mid))
+		if enemy != null and mv.has("sketch_power_cap"):
+			var copy_id: String = sim.sketch_projectile_id(u, mid, enemy)
+			if copy_id != mid:
+				damage = sim.estimate_damage(u, enemy, copy_id, false) * sim.sketch_power_scale(mv, sim.config.move(copy_id))
 		if damage <= 0.0:
 			continue # Do not throw a damage move into a known type immunity.
 		var windup := maxf(0.05, float(mv.get("windup", 0.0)))
@@ -691,11 +700,11 @@ func _heal_target(sim, u, mv: Dictionary, threshold: float):
 	return cand
 
 
-# 状态对某单位是否有用：未持有（或 add_stack 未满层）、无属性免疫、不在同类免疫窗口；对敌时目标不在保护中，
+# 状态对某单位是否有用：未持有（或 add_stack 未满层）、无免疫、不在同类免疫窗口；对敌时目标不在保护中，
 # 控制类不叠在已有控制上。
 func _status_useful(sim, o, sid: String, hostile: bool) -> bool:
 	var def: Dictionary = sim.config.status_def(sid)
-	if def.is_empty() or o == null or not o.is_alive() or sim.status_type_immune(o, sid):
+	if def.is_empty() or o == null or not o.is_alive() or sim.status_application_immune(o, sid):
 		return false
 	if o.has_status(sid):
 		if String(def.get("refresh", "refresh_duration")) != "add_stack" or o.stacks_of(sid) >= maxi(1, int(def.get("max_stacks", 1))):
@@ -842,6 +851,8 @@ func _try_protect(sim, u) -> bool:
 func _protect_threat(sim, u, lead: float) -> bool:
 	for t in sim.telegraphs:
 		if sim.same_team(String(t["side"]), u.side):
+			continue
+		if String(sim.config.move(String(t["move_id"])).get("ultimate_target", "")) == "time_room":
 			continue
 		if float(t["time_left"]) <= lead and sim.telegraph_depth(t, u.position, u.radius) > 0.0:
 			return true
@@ -996,7 +1007,8 @@ func _start_dash(sim, u, mv: Dictionary) -> void:
 		u.current_move_id = ""
 		return
 	var spd: float = maxf(1.0, float(mv.get("dash_speed", 400.0)))
-	_mem(u)["dash"] = {"move_id": u.current_move_id, "time_left": float(mv.get("range", 0.0)) / spd + 0.25, "speed": spd}
+	_mem(u)["dash"] = {"move_id": u.current_move_id, "time_left": float(mv.get("range", 0.0)) / spd + 0.25, "speed": spd,
+		"distance_left": maxf(0.0, float(mv.get("dash_distance", INF)))}
 	sim.identity.on_cast(sim, u, u.current_move_id)
 
 
@@ -1014,16 +1026,19 @@ func _dash_step(sim, u, dt: float) -> void:
 	var to_t: Vector2 = t.position - u.position
 	var edge: float = to_t.length() - u.radius - t.radius
 	var step: float = float(dash["speed"]) * dt * sim.field_dash_multiplier(u)
+	step = minf(step, float(dash["distance_left"]))
 	if edge > DASH_HIT_EDGE:
 		var adv := minf(step, edge - DASH_HIT_EDGE * 0.5)
+		var before: Vector2 = u.position
 		u.position = sim.arena.clamp_to_bounds(u.position + to_t.normalized() * adv, u.radius)
+		dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - before.distance_to(u.position))
 		u.facing = to_t.normalized()
 		edge = u.position.distance_to(t.position) - u.radius - t.radius
-	if edge <= DASH_HIT_EDGE or float(dash["time_left"]) <= TIME_EPSILON:
+	if edge <= DASH_HIT_EDGE or float(dash["time_left"]) <= TIME_EPSILON or float(dash["distance_left"]) <= TIME_EPSILON:
 		# 超时仍未贴身：在近战容差内也算命中，否则落空
 		var reach: float = float(sim.config.move(_pick_move(sim, u, "melee")).get("range", 0.0)) * DASH_REACH_TOLERANCE
 		var dealt := 0
-		if not mv.is_empty() and (edge <= DASH_HIT_EDGE or edge <= reach):
+		if not mv.is_empty() and (edge <= DASH_HIT_EDGE or (not bool(mv.get("dash_contact_only", false)) and edge <= reach)):
 			dealt = sim.apply_hit(u, t, move_id)
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, t, move_id, dealt > 0)
@@ -1154,7 +1169,12 @@ func _goal_pos(sim, u, t: Dictionary) -> Vector2:
 
 func _goal_in_telegraph(sim, u, p: Vector2) -> bool:
 	for tele in sim.telegraphs:
-		if not sim.same_team(String(tele["side"]), u.side) and _noticed_zone(sim, u, tele) and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
+		if sim.same_team(String(tele["side"]), u.side):
+			continue
+		var move: Dictionary = sim.config.move(String(tele["move_id"]))
+		if String(move.get("ultimate_target", "")) == "time_room" and u.speed <= UltimatePatterns.TIME_ROOM_SPEED:
+			continue
+		if _noticed_zone(sim, u, tele) and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
 			return true
 	return false
 
@@ -1466,7 +1486,10 @@ func _zone_threat(sim, u):
 		if sim.same_team(String(t["side"]), u.side):
 			continue
 		var mv: Dictionary = sim.config.move(String(t["move_id"]))
-		if float(mv.get("power", 0.0)) <= 0.0 and String(mv.get("status", "")) == "":
+		if String(mv.get("ultimate_target", "")) == "time_room":
+			if u.speed <= UltimatePatterns.TIME_ROOM_SPEED:
+				continue
+		elif float(mv.get("power", 0.0)) <= 0.0 and String(mv.get("status", "")) == "":
 			continue
 		if not _noticed_zone(sim, u, t):
 			continue

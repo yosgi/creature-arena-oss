@@ -1,0 +1,511 @@
+{
+  "content_version": "2026-11-07-johto-0234",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 234,
+      "id": "stantler",
+      "name_en": "Stantler",
+      "name_zh": "惊角鹿",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "stantler",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/stantler"
+    }
+  ],
+  "creatures": {
+    "stantler": {
+      "display_name": "STANTLER",
+      "type": "normal",
+      "secondary_type": "",
+      "max_hp": 202,
+      "attack": 14,
+      "defense": 10,
+      "speed": 81,
+      "radius": 16,
+      "placeholder_color": "c6a481",
+      "visual_scale": 1.11,
+      "preferred_range": 104,
+      "moves": [
+        "johto_stantler_confusion",
+        "johto_stantler_take_down"
+      ],
+      "sprite_dir": "res://assets/pokemon/stantler",
+      "signature": "johto_stantler_extrasensory",
+      "role": "ranged",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_stantler_imprison",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "stantler",
+            "name_key": "pokemon.stantler.stage1",
+            "sprite_dir": "res://assets/pokemon/stantler",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.11,
+            "role": "ranged",
+            "preferred_range": 104,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_stantler_confusion": {
+      "display_name": "CONFUSION",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 17,
+      "range": 164,
+      "windup": 0.35,
+      "cooldown": 3.12,
+      "vfx_profile": "johto_stantler_antler_ripple",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "confusion",
+        "source_url": "https://pokeapi.co/api/v2/move/confusion/",
+        "game": "cross-version",
+        "name_en": "Confusion",
+        "name_zh": "念力"
+      },
+      "projectile_speed": 297,
+      "action_start_interval": 2.07
+    },
+    "johto_stantler_take_down": {
+      "display_name": "TAKE DOWN",
+      "type": "normal",
+      "kind": "dash",
+      "power": 19,
+      "range": 112,
+      "windup": 0.31,
+      "cooldown": 4.39,
+      "vfx_profile": "johto_stantler_gallop",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "take-down",
+        "source_url": "https://pokeapi.co/api/v2/move/take-down/",
+        "game": "cross-version",
+        "name_en": "Take Down",
+        "name_zh": "猛撞"
+      },
+      "dash_distance": 106,
+      "dash_speed": 391,
+      "dash_min_edge": 15,
+      "dash_contact_only": true,
+      "action_start_interval": 2.12
+    },
+    "johto_stantler_extrasensory": {
+      "display_name": "EXTRASENSORY",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 47,
+      "range": 207,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_stantler_mirage_lane",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "extrasensory",
+        "source_url": "https://pokeapi.co/api/v2/move/extrasensory/",
+        "game": "cross-version",
+        "name_en": "Extrasensory",
+        "name_zh": "神通力"
+      },
+      "shape": "circle",
+      "radius": 78,
+      "pulse_fx": "profile"
+    },
+    "johto_stantler_imprison": {
+      "display_name": "IMPRISON",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 140,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_stantler_psychic_seal",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "imprison",
+        "source_url": "https://pokeapi.co/api/v2/move/imprison/",
+        "game": "cross-version",
+        "name_en": "Imprison",
+        "name_zh": "封印"
+      },
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 1.4
+    }
+  },
+  "loadouts": {
+    "stantler": {
+      "moves": [
+        "johto_stantler_confusion",
+        "johto_stantler_take_down"
+      ],
+      "signature": "johto_stantler_extrasensory",
+      "partner_skill": "johto_stantler_imprison",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/stantler/",
+        "methods": {
+          "confusion": {
+            "game": "legends-arceus",
+            "method": "level-up",
+            "level": 5
+          },
+          "take-down": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 21
+          },
+          "extrasensory": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "imprison": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 49
+          }
+        },
+        "note": "The Johto roster stops at Stantler. Confusion is learned in Legends: Arceus, and the other three moves are available in Scarlet/Violet."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_stantler_extrasensory": "spikes"
+  },
+  "partner_profiles": {
+    "johto_stantler_imprison": {
+      "effects": [
+        {
+          "kind": "extend_cooldown",
+          "target": "enemy",
+          "seconds": 1.15
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "stantler": "johto_stantler_imprison"
+  },
+  "vfx_profiles": {
+    "johto_stantler_antler_ripple": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 2,
+          "r": 27,
+          "w": 4,
+          "life": 0.38,
+          "color": "#f2c1ff",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 15,
+          "life": 0.37,
+          "color": "#eed7c9"
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target",
+          "n": 2,
+          "r": 30,
+          "life": 0.42,
+          "color": "#efc0fb",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 20,
+          "r1": 31,
+          "w": 3,
+          "squash": 0.5,
+          "life": 0.38,
+          "color": "#cf9bdd"
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "spiral",
+        "size": 1.04
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 2,
+            "r": 27,
+            "w": 4,
+            "life": 0.38,
+            "color": "#f2c1ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target",
+            "n": 2,
+            "r": 30,
+            "life": 0.42,
+            "color": "#efc0fb",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_stantler_gallop": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "debris",
+          "at": "caster_feet",
+          "n": 6,
+          "style": "dust",
+          "life": 0.41,
+          "color": "#e0ba93",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 37,
+          "life": 0.38,
+          "color": "#f4cda0"
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target",
+          "n": 4,
+          "r": 39,
+          "life": 0.37,
+          "color": "#ffd6ad",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 3,
+          "len": 22,
+          "life": 0.4,
+          "color": "#c59577"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "debris",
+            "at": "caster_feet",
+            "n": 6,
+            "style": "dust",
+            "life": 0.41,
+            "color": "#e0ba93",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target",
+            "n": 4,
+            "r": 39,
+            "life": 0.37,
+            "color": "#ffd6ad",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_stantler_mirage_lane": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 26,
+          "life": 0.75,
+          "color": "#ffd3f4",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 4,
+          "r": 62,
+          "w": 5,
+          "life": 0.67,
+          "color": "#d38dfe"
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 46,
+          "life": 0.44,
+          "color": "#ef9efc",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 12,
+          "r1": 42,
+          "w": 5,
+          "squash": 0.65,
+          "life": 0.38,
+          "color": "#fac5ef"
+        },
+        {
+          "p": "glyph",
+          "at": "point",
+          "g": "eye",
+          "size": 20,
+          "life": 0.35,
+          "color": "#ffcef2"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "eye",
+            "size": 26,
+            "life": 0.75,
+            "color": "#ffd3f4",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 46,
+            "life": 0.44,
+            "color": "#ef9efc",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_stantler_psychic_seal": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "mark",
+          "size": 23,
+          "life": 0.44,
+          "color": "#ff9fc7",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 4,
+          "r0": 33,
+          "life": 0.37,
+          "color": "#deaeec"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 4,
+          "r": 32,
+          "w": 4,
+          "life": 0.45,
+          "color": "#ffabd8",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "target_feet",
+          "r": 26,
+          "life": 0.43,
+          "color": "#c47bd8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "mark",
+            "size": 23,
+            "life": 0.44,
+            "color": "#ff9fc7",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 4,
+            "r": 32,
+            "w": 4,
+            "life": 0.45,
+            "color": "#ffabd8",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "stantler"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "stantler"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

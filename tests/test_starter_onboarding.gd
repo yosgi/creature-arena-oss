@@ -2,6 +2,7 @@ extends SceneTree
 
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
+const SaveStore := preload("res://scripts/progress/save_store.gd")
 const EggRules := preload("res://scripts/progress/egg_rules.gd")
 
 
@@ -11,6 +12,7 @@ func _initialize() -> void:
 	svc.load_progress()
 	assert(svc.unlocked_families().is_empty())
 	assert(not svc.can_play_pve())
+	assert(not bool(svc.choose_starter("chikorita").get("ok", false)))
 	assert(bool(svc.choose_starter("squirtle").get("ok", false)))
 	assert(svc.unlocked_families() == ["squirtle"])
 	assert(svc.get_team() == ["squirtle"])
@@ -29,12 +31,22 @@ func _initialize() -> void:
 	assert(not bool(svc.choose_starter("bulbasaur").get("ok", false)))
 	for i in 2:
 		assert(bool(svc.hatch_egg(str((eggs[i] as Dictionary)["egg_id"])).get("ok", false)))
+		if i == 0:
+			assert(svc.unlocked_families().size() == 2)
+			assert(not svc.can_play_pve())
 	assert(svc.get_team().size() == 3)
 	assert(svc.can_play_pve())
 	var reloaded := ProgressService.new(backend)
 	reloaded.load_progress()
-	assert(reloaded.unlocked_families().size() == 3)
+	assert(reloaded.unlocked_families().size() == 6)
+	for family in ["chikorita", "cyndaquil", "totodile"]:
+		assert(reloaded.unlocked_families().has(family))
 	assert(reloaded.get_team().size() == 3)
+	var old: Dictionary = SaveStore.sanitize({"unlocked": ["pikachu", "squirtle", "bulbasaur"],
+		"team": ["pikachu", "squirtle", "bulbasaur"], "online_team": ["squirtle", "pikachu", "bulbasaur"]}, svc.content)
+	assert(old.unlocked.size() == 6)
+	assert(old.team == ["pikachu", "squirtle", "bulbasaur"])
+	assert(old.online_team == ["squirtle", "pikachu", "bulbasaur"])
 	var doc: Dictionary = reloaded.data().duplicate(true)
 	var first := EggRules.draw_egg(doc, reloaded.content, "pve:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "2026-11-06T00:00:00Z", 0, ["mewtwo"])
 	var second := EggRules.draw_egg(doc, reloaded.content, "pve:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "2026-11-06T00:00:00Z", 0, ["mewtwo"])

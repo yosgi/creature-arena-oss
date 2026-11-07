@@ -1,0 +1,365 @@
+{
+  "content_version": "2026-11-06-johto-0185",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 185,
+      "id": "sudowoodo",
+      "name_en": "Sudowoodo",
+      "name_zh": "树才怪",
+      "type": "rock",
+      "secondary_type": "",
+      "family_id": "sudowoodo",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/sudowoodo"
+    }
+  ],
+  "creatures": {
+    "sudowoodo": {
+      "display_name": "SUDOWOODO",
+      "type": "rock",
+      "secondary_type": "",
+      "max_hp": 228,
+      "attack": 13,
+      "defense": 13,
+      "speed": 61,
+      "radius": 16,
+      "placeholder_color": "c7a478",
+      "visual_scale": 1.06,
+      "preferred_range": 52,
+      "moves": [
+        "johto_sudowoodo_wood_hammer",
+        "johto_sudowoodo_rock_tomb"
+      ],
+      "sprite_dir": "res://assets/pokemon/sudowoodo",
+      "signature": "johto_sudowoodo_counter",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_sudowoodo_block",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "sudowoodo",
+            "name_key": "pokemon.sudowoodo.stage1",
+            "sprite_dir": "res://assets/pokemon/sudowoodo",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.06,
+            "role": "tank",
+            "preferred_range": 52,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_sudowoodo_rock_tomb": {
+      "display_name": "ROCK TOMB",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 14,
+      "range": 170,
+      "windup": 0.48,
+      "cooldown": 3.4,
+      "vfx_profile": "rock_tomb",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "rock-tomb",
+        "source_url": "https://pokeapi.co/api/v2/move/rock-tomb/",
+        "game": "cross-version",
+        "name_en": "Rock Tomb",
+        "name_zh": "岩石封锁"
+      },
+      "projectile_speed": 288,
+      "action_start_interval": 2.35
+    },
+    "johto_sudowoodo_wood_hammer": {
+      "display_name": "WOOD HAMMER",
+      "type": "grass",
+      "kind": "melee",
+      "power": 19,
+      "range": 52,
+      "windup": 0.41,
+      "cooldown": 3.05,
+      "vfx_profile": "johto_sudowoodo_hammer",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "wood-hammer",
+        "source_url": "https://pokeapi.co/api/v2/move/wood-hammer/",
+        "game": "cross-version",
+        "name_en": "Wood Hammer",
+        "name_zh": "木槌"
+      },
+      "action_start_interval": 2.22
+    },
+    "johto_sudowoodo_counter": {
+      "display_name": "COUNTER",
+      "type": "fighting",
+      "kind": "signature",
+      "power": 31,
+      "range": 0,
+      "windup": 0.8,
+      "cooldown": 0,
+      "vfx_profile": "johto_sudowoodo_brace",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "counter",
+        "source_url": "https://pokeapi.co/api/v2/move/counter/",
+        "game": "cross-version",
+        "name_en": "Counter",
+        "name_zh": "双倍奉还"
+      },
+      "shape": "circle",
+      "radius": 88,
+      "ultimate_target": "self_area"
+    },
+    "johto_sudowoodo_block": {
+      "display_name": "BLOCK",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 125,
+      "windup": 0.48,
+      "cooldown": 0,
+      "vfx_profile": "johto_sudowoodo_brace",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "block",
+        "source_url": "https://pokeapi.co/api/v2/move/block/",
+        "game": "cross-version",
+        "name_en": "Block",
+        "name_zh": "挡路"
+      },
+      "status_target": "enemy",
+      "status": "slow",
+      "duration": 1.75
+    }
+  },
+  "loadouts": {
+    "sudowoodo": {
+      "moves": [
+        "johto_sudowoodo_wood_hammer",
+        "johto_sudowoodo_rock_tomb"
+      ],
+      "signature": "johto_sudowoodo_counter",
+      "partner_skill": "johto_sudowoodo_block",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/sudowoodo/",
+        "methods": {
+          "wood-hammer": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "rock-tomb": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "counter": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 40
+          },
+          "block": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 12
+          }
+        },
+        "note": "Sudowoodo starts and stays in its Johto form. Counter adapts damage return to a visible guarded area strike."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_sudowoodo_counter": "counter"
+  },
+  "partner_profiles": {
+    "johto_sudowoodo_block": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.75
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 2.0
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "sudowoodo": "johto_sudowoodo_block"
+  },
+  "vfx_profiles": {
+    "johto_sudowoodo_hammer": {
+      "type": "grass",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 3,
+          "len": 27,
+          "life": 0.34,
+          "color": "#bddc8a",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "len": 36,
+          "w": 5,
+          "life": 0.39,
+          "color": "#dcbd80",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 6,
+          "style": "rock",
+          "life": 0.43,
+          "color": "#c1a36e"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 3,
+            "len": 27,
+            "life": 0.34,
+            "color": "#bddc8a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "len": 36,
+            "w": 5,
+            "life": 0.39,
+            "color": "#dcbd80",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_sudowoodo_brace": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 15,
+          "r1": 48,
+          "w": 5,
+          "squash": 0.64,
+          "life": 0.54,
+          "color": "#e9b485",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 7,
+          "r0": 37,
+          "life": 0.52,
+          "color": "#fff3ba"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 5,
+          "len": 46,
+          "life": 0.53,
+          "color": "#d6b886",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 16,
+          "r1": 60,
+          "w": 4,
+          "life": 0.46,
+          "color": "#ffc68d"
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 6,
+          "style": "rock",
+          "life": 0.51,
+          "color": "#d7b78a"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 15,
+            "r1": 48,
+            "w": 5,
+            "squash": 0.64,
+            "life": 0.54,
+            "color": "#e9b485",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "point",
+            "n": 5,
+            "len": 46,
+            "life": 0.53,
+            "color": "#d6b886",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "sudowoodo"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "sudowoodo"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

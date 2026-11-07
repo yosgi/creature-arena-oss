@@ -1414,7 +1414,7 @@ func _test_evolve_partner_signature_names(locale: String) -> void:
 	var evo_text := BattleText.t("battle.chip.evolve", {"from": _uname("player_0"), "to": next_ref})
 	_check(str(chips[0]["label"]) == evo_text and evo_text.contains(BattleText.ARROW) and evo_text.contains(BattleText.resolve(_uname("player_0"))) and evo_text.contains(BattleText.resolve(next_ref)), "%s: evolve label 'current -> next' (%s)" % [tag, chips[0]["label"]])
 	if locale == "zh_CN":
-		_check(evo_text == "皮卡丘 → 雷丘", "zh evolve label reads 皮卡丘 → 雷丘 (%s)" % evo_text)
+		_check(evo_text == "皮丘 → 皮卡丘", "zh evolve label reads 皮丘 → 皮卡丘 (%s)" % evo_text)
 	await _tap_for_tip(cid)
 	var tip_body := BattleText.resolve((hud.get("_tip") as Dictionary).get("body", {}))
 	_check(tip_body.contains(BattleText.resolve(next_ref)), "%s: evolve tip names next form (%s)" % [tag, tip_body])

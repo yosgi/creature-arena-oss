@@ -1,0 +1,1182 @@
+{
+  "content_version": "2026-11-07-johto-0248",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 246,
+      "id": "larvitar",
+      "name_en": "Larvitar",
+      "name_zh": "幼基拉斯",
+      "type": "rock",
+      "secondary_type": "ground",
+      "family_id": "larvitar",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/larvitar"
+    },
+    {
+      "dex": 247,
+      "id": "pupitar",
+      "name_en": "Pupitar",
+      "name_zh": "沙基拉斯",
+      "type": "rock",
+      "secondary_type": "ground",
+      "family_id": "larvitar",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/pupitar"
+    },
+    {
+      "dex": 248,
+      "id": "tyranitar",
+      "name_en": "Tyranitar",
+      "name_zh": "班基拉斯",
+      "type": "rock",
+      "secondary_type": "dark",
+      "family_id": "larvitar",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/tyranitar"
+    }
+  ],
+  "creatures": {
+    "larvitar": {
+      "display_name": "LARVITAR",
+      "type": "rock",
+      "secondary_type": "ground",
+      "max_hp": 169,
+      "attack": 13,
+      "defense": 11,
+      "speed": 91,
+      "radius": 14,
+      "placeholder_color": "96a276",
+      "visual_scale": 0.79,
+      "preferred_range": 60,
+      "moves": [
+        "johto_larvitar_bite",
+        "johto_larvitar_rock_throw"
+      ],
+      "sprite_dir": "res://assets/pokemon/larvitar",
+      "signature": "johto_tyranitar_stone_edge",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_larvitar_screech",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "larvitar",
+            "name_key": "pokemon.larvitar.stage1",
+            "sprite_dir": "res://assets/pokemon/larvitar",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.79,
+            "role": "melee",
+            "preferred_range": 60,
+            "move_overrides": {},
+            "radius_mult": 1.0
+          },
+          {
+            "stage": 2,
+            "form_id": "pupitar",
+            "name_key": "pokemon.larvitar.stage2",
+            "sprite_dir": "res://assets/pokemon/pupitar",
+            "hp_mult": 1.16,
+            "attack_mult": 1.1,
+            "defense_mult": 1.14,
+            "speed_mult": 1.03,
+            "visual_scale": 0.97,
+            "role": "melee",
+            "preferred_range": 76,
+            "move_overrides": {},
+            "radius_mult": 1.23
+          },
+          {
+            "stage": 3,
+            "form_id": "tyranitar",
+            "name_key": "pokemon.larvitar.stage3",
+            "sprite_dir": "res://assets/pokemon/tyranitar",
+            "hp_mult": 1.4,
+            "attack_mult": 1.28,
+            "defense_mult": 1.25,
+            "speed_mult": 0.94,
+            "visual_scale": 1.34,
+            "role": "melee",
+            "preferred_range": 66,
+            "move_overrides": {},
+            "radius_mult": 1.64
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_larvitar_bite": {
+      "display_name": "BITE",
+      "type": "dark",
+      "kind": "melee",
+      "power": 16,
+      "range": 57,
+      "windup": 0.32,
+      "cooldown": 3.0,
+      "vfx_profile": "johto_larvitar_jaw_sparks",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "bite",
+        "source_url": "https://pokeapi.co/api/v2/move/bite/",
+        "game": "cross-version",
+        "name_en": "Bite",
+        "name_zh": "咬住"
+      },
+      "action_start_interval": 2.13
+    },
+    "johto_larvitar_rock_throw": {
+      "display_name": "ROCK THROW",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 14,
+      "range": 138,
+      "windup": 0.4,
+      "cooldown": 3.75,
+      "vfx_profile": "johto_larvitar_pebble_arc",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "rock-throw",
+        "source_url": "https://pokeapi.co/api/v2/move/rock-throw/",
+        "game": "cross-version",
+        "name_en": "Rock Throw",
+        "name_zh": "落石"
+      },
+      "projectile_speed": 275,
+      "action_start_interval": 2.22
+    },
+    "johto_pupitar_rock_slide": {
+      "display_name": "ROCK SLIDE",
+      "type": "rock",
+      "kind": "volley",
+      "power": 10,
+      "range": 136,
+      "windup": 0.44,
+      "cooldown": 3.5,
+      "vfx_profile": "johto_pupitar_shale_fan",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "rock-slide",
+        "source_url": "https://pokeapi.co/api/v2/move/rock-slide/",
+        "game": "cross-version",
+        "name_en": "Rock Slide",
+        "name_zh": "岩崩"
+      },
+      "count": 3,
+      "spread_deg": 32,
+      "projectile_speed": 285,
+      "action_start_interval": 2.18
+    },
+    "johto_pupitar_thrash": {
+      "display_name": "THRASH",
+      "type": "normal",
+      "kind": "dash",
+      "power": 16,
+      "range": 115,
+      "windup": 0.37,
+      "cooldown": 4.45,
+      "vfx_profile": "johto_pupitar_shell_burst",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "thrash",
+        "source_url": "https://pokeapi.co/api/v2/move/thrash/",
+        "game": "cross-version",
+        "name_en": "Thrash",
+        "name_zh": "大闹一番"
+      },
+      "dash_speed": 430,
+      "dash_distance": 110,
+      "dash_min_edge": 15,
+      "dash_contact_only": true,
+      "action_start_interval": 2.18
+    },
+    "johto_tyranitar_dark_pulse": {
+      "display_name": "DARK PULSE",
+      "type": "dark",
+      "kind": "projectile",
+      "power": 17,
+      "range": 150,
+      "windup": 0.39,
+      "cooldown": 3.34,
+      "vfx_profile": "johto_tyranitar_dusk_wave",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "dark-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/dark-pulse/",
+        "game": "cross-version",
+        "name_en": "Dark Pulse",
+        "name_zh": "恶之波动"
+      },
+      "projectile_speed": 333,
+      "action_start_interval": 2.13
+    },
+    "johto_tyranitar_sand_tomb": {
+      "display_name": "SAND TOMB",
+      "type": "ground",
+      "kind": "dash",
+      "power": 18,
+      "range": 107,
+      "windup": 0.47,
+      "cooldown": 4.26,
+      "vfx_profile": "johto_tyranitar_sand_trap",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "sand-tomb",
+        "source_url": "https://pokeapi.co/api/v2/move/sand-tomb/",
+        "game": "cross-version",
+        "name_en": "Sand Tomb",
+        "name_zh": "流沙地狱"
+      },
+      "dash_speed": 365,
+      "dash_distance": 103,
+      "dash_min_edge": 10,
+      "dash_contact_only": true,
+      "action_start_interval": 2.29
+    },
+    "johto_tyranitar_stone_edge": {
+      "display_name": "STONE EDGE",
+      "type": "rock",
+      "kind": "signature",
+      "power": 69,
+      "range": 255,
+      "windup": 1.18,
+      "cooldown": 0,
+      "vfx_profile": "johto_tyranitar_rising_monoliths",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "stone-edge",
+        "source_url": "https://pokeapi.co/api/v2/move/stone-edge/",
+        "game": "cross-version",
+        "name_en": "Stone Edge",
+        "name_zh": "尖石攻击"
+      },
+      "shape": "line",
+      "width": 64,
+      "pulse_count": 3,
+      "lane_strikes": true,
+      "pulse_fx": "profile",
+      "leave_field": false
+    },
+    "johto_larvitar_screech": {
+      "display_name": "SCREECH",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 125,
+      "windup": 0.36,
+      "cooldown": 0,
+      "vfx_profile": "johto_larvitar_scree_echo",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "screech",
+        "source_url": "https://pokeapi.co/api/v2/move/screech/",
+        "game": "cross-version",
+        "name_en": "Screech",
+        "name_zh": "刺耳声"
+      },
+      "status_target": "enemy",
+      "status": "defense_down_1",
+      "duration": 1.7
+    },
+    "johto_pupitar_iron_defense": {
+      "display_name": "IRON DEFENSE",
+      "type": "steel",
+      "kind": "status",
+      "power": 0,
+      "range": 95,
+      "windup": 0.4,
+      "cooldown": 0,
+      "vfx_profile": "johto_pupitar_iron_shell",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "iron-defense",
+        "source_url": "https://pokeapi.co/api/v2/move/iron-defense/",
+        "game": "cross-version",
+        "name_en": "Iron Defense",
+        "name_zh": "铁壁"
+      },
+      "status_target": "active_ally",
+      "status": "defense_up_1",
+      "duration": 1.55
+    },
+    "johto_tyranitar_sandstorm": {
+      "display_name": "SANDSTORM",
+      "type": "rock",
+      "kind": "status",
+      "power": 0,
+      "range": 106,
+      "windup": 0.47,
+      "cooldown": 0,
+      "vfx_profile": "johto_tyranitar_sand_canopy",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "sandstorm",
+        "source_url": "https://pokeapi.co/api/v2/move/sandstorm/",
+        "game": "cross-version",
+        "name_en": "Sandstorm",
+        "name_zh": "沙暴"
+      },
+      "status_target": "active_ally",
+      "status": "partner_guard",
+      "duration": 1.15
+    }
+  },
+  "loadouts": {
+    "larvitar": {
+      "moves": [
+        "johto_larvitar_bite",
+        "johto_larvitar_rock_throw"
+      ],
+      "signature": "johto_tyranitar_stone_edge",
+      "partner_skill": "johto_larvitar_screech",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/larvitar/",
+        "methods": {
+          "bite": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 9
+          },
+          "rock-throw": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 3
+          },
+          "stone-edge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 33
+          },
+          "screech": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 21
+          }
+        },
+        "note": "All selected moves are legal in the recorded core-series game. The widening UNITE rock assault is adapted into three telegraphed advancing strikes."
+      }
+    },
+    "pupitar": {
+      "moves": [
+        "johto_pupitar_rock_slide",
+        "johto_pupitar_thrash"
+      ],
+      "signature": "johto_tyranitar_stone_edge",
+      "partner_skill": "johto_pupitar_iron_defense",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/pupitar/",
+        "methods": {
+          "rock-slide": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          },
+          "thrash": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 42
+          },
+          "stone-edge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 37
+          },
+          "iron-defense": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 0
+          }
+        },
+        "note": "All selected moves are legal in the recorded core-series game. The widening UNITE rock assault is adapted into three telegraphed advancing strikes."
+      }
+    },
+    "tyranitar": {
+      "moves": [
+        "johto_tyranitar_dark_pulse",
+        "johto_tyranitar_sand_tomb"
+      ],
+      "signature": "johto_tyranitar_stone_edge",
+      "partner_skill": "johto_tyranitar_sandstorm",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/tyranitar/",
+        "methods": {
+          "dark-pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "sand-tomb": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "stone-edge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 37
+          },
+          "sandstorm": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 47
+          }
+        },
+        "note": "All selected moves are legal in the recorded core-series game. The widening UNITE rock assault is adapted into three telegraphed advancing strikes."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_tyranitar_stone_edge": "spikes"
+  },
+  "partner_profiles": {
+    "johto_larvitar_screech": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "defense_down_1",
+          "duration": 1.7
+        },
+        {
+          "kind": "extend_cooldown",
+          "target": "enemy",
+          "seconds": 0.55
+        }
+      ]
+    },
+    "johto_pupitar_iron_defense": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "defense_up_1",
+          "duration": 1.55
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "crit_guard",
+          "duration": 1.9
+        }
+      ]
+    },
+    "johto_tyranitar_sandstorm": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "sand",
+          "duration": 3.6
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 1.35
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "larvitar": "johto_larvitar_screech",
+    "pupitar": "johto_pupitar_iron_defense",
+    "tyranitar": "johto_tyranitar_sandstorm"
+  },
+  "vfx_profiles": {
+    "johto_larvitar_jaw_sparks": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "color": "#d69fb3",
+          "g": "chevrons",
+          "size": 23,
+          "life": 0.36,
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "color": "#885f73",
+          "n": 2,
+          "life": 0.32
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "color": "#ffe0aa",
+          "n": 2,
+          "r": 27,
+          "life": 0.39,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target_feet",
+          "color": "#d6a383",
+          "n": 5,
+          "life": 0.34
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "color": "#d69fb3",
+            "g": "chevrons",
+            "size": 23,
+            "life": 0.36,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "color": "#ffe0aa",
+            "n": 2,
+            "r": 27,
+            "life": 0.39,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_larvitar_pebble_arc": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster_feet",
+          "color": "#d7bb88",
+          "n": 3,
+          "r0": 29,
+          "life": 0.36,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "color": "#c4a48c",
+          "n": 6,
+          "r": 26,
+          "style": "rock",
+          "life": 0.42,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "color": "#ebca91",
+          "r": 24,
+          "life": 0.35
+        }
+      ],
+      "travel": {
+        "shape": "rock",
+        "trail": "dust",
+        "size": 0.87
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster_feet",
+            "color": "#d7bb88",
+            "n": 3,
+            "r0": 29,
+            "life": 0.36,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "color": "#c4a48c",
+            "n": 6,
+            "r": 26,
+            "style": "rock",
+            "life": 0.42,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_pupitar_shale_fan": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "color": "#bdcee6",
+          "n": 4,
+          "r": 37,
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "pillar",
+          "at": "caster_feet",
+          "color": "#8f9cb6",
+          "n": 3,
+          "r": 26,
+          "life": 0.42
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "color": "#a8afc5",
+          "n": 7,
+          "r": 32,
+          "style": "rock",
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "color": "#d0dae7",
+          "n": 3,
+          "len": 24,
+          "life": 0.37
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "dust",
+        "size": 1.02
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "color": "#bdcee6",
+            "n": 4,
+            "r": 37,
+            "life": 0.43,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "color": "#a8afc5",
+            "n": 7,
+            "r": 32,
+            "style": "rock",
+            "life": 0.43,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_pupitar_shell_burst": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "streak",
+          "at": "caster_feet",
+          "color": "#d6e0f2",
+          "len": 41,
+          "life": 0.4,
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "color": "#9fc9e9",
+          "n": 5,
+          "len": 39,
+          "life": 0.37
+        }
+      ],
+      "impact": [
+        {
+          "p": "dome",
+          "at": "caster",
+          "color": "#abcde6",
+          "r": 27,
+          "life": 0.48,
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "color": "#fff5de",
+          "r": 26,
+          "n": 6,
+          "life": 0.43
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "streak",
+            "at": "caster_feet",
+            "color": "#d6e0f2",
+            "len": 41,
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "dome",
+            "at": "caster",
+            "color": "#abcde6",
+            "r": 27,
+            "life": 0.48,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_tyranitar_dusk_wave": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "color": "#ac7ac4",
+          "n": 4,
+          "r": 29,
+          "life": 0.47,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#d08ed6",
+          "n": 3,
+          "r": 34,
+          "life": 0.41
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target",
+          "color": "#c193df",
+          "n": 2,
+          "r": 35,
+          "turns": 1.25,
+          "life": 0.44,
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "color": "#f2d0f0",
+          "r": 26,
+          "life": 0.28
+        }
+      ],
+      "travel": {
+        "shape": "ring",
+        "trail": "ghost",
+        "size": 1.15
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "color": "#ac7ac4",
+            "n": 4,
+            "r": 29,
+            "life": 0.47,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target",
+            "color": "#c193df",
+            "n": 2,
+            "r": 35,
+            "turns": 1.25,
+            "life": 0.44,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_tyranitar_sand_trap": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "cracks",
+          "at": "caster_feet",
+          "color": "#d5b48a",
+          "n": 4,
+          "len": 35,
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "color": "#ddc094",
+          "n": 5,
+          "len": 41,
+          "life": 0.43
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "target_feet",
+          "color": "#e5c991",
+          "n": 3,
+          "r": 53,
+          "turns": 1.4,
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "color": "#bc9676",
+          "n": 8,
+          "style": "dirt",
+          "life": 0.49
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "cracks",
+            "at": "caster_feet",
+            "color": "#d5b48a",
+            "n": 4,
+            "len": 35,
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "target_feet",
+            "color": "#e5c991",
+            "n": 3,
+            "r": 53,
+            "turns": 1.4,
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_tyranitar_rising_monoliths": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "color": "#efd5a6",
+          "r": 36,
+          "life": 0.66,
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster_feet",
+          "color": "#caad79",
+          "n": 5,
+          "r0": 46,
+          "life": 0.61
+        }
+      ],
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "point",
+          "color": "#e5c197",
+          "n": 5,
+          "r": 33,
+          "life": 0.59,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "color": "#c7a380",
+          "n": 8,
+          "r": 33,
+          "style": "rock",
+          "life": 0.55
+        },
+        {
+          "p": "cracks",
+          "at": "point",
+          "color": "#ffe2b2",
+          "n": 5,
+          "len": 34,
+          "life": 0.53
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "color": "#efd5a6",
+            "r": 36,
+            "life": 0.66,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "pillar",
+            "at": "point",
+            "color": "#e5c197",
+            "n": 5,
+            "r": 33,
+            "life": 0.59,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_larvitar_scree_echo": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#ffcbb1",
+          "n": 4,
+          "r": 35,
+          "life": 0.43,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "color": "#f9b7b5",
+          "g": "arrow_down",
+          "size": 23,
+          "life": 0.48,
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "target",
+          "color": "#f6d5bc",
+          "n": 2,
+          "r": 24,
+          "life": 0.41
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "color": "#ffcbb1",
+            "n": 4,
+            "r": 35,
+            "life": 0.43,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "color": "#f9b7b5",
+            "g": "arrow_down",
+            "size": 23,
+            "life": 0.48,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_pupitar_iron_shell": {
+      "type": "steel",
+      "cast": [
+        {
+          "p": "barrier",
+          "at": "caster",
+          "color": "#adcee6",
+          "r": 29,
+          "life": 0.41,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target",
+          "color": "#cbdef9",
+          "r": 29,
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "color": "#effaff",
+          "n": 5,
+          "life": 0.45
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "barrier",
+            "at": "caster",
+            "color": "#adcee6",
+            "r": 29,
+            "life": 0.41,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target",
+            "color": "#cbdef9",
+            "r": 29,
+            "life": 0.5,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_tyranitar_sand_canopy": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "color": "#dcb576",
+          "n": 3,
+          "r": 49,
+          "turns": 1.6,
+          "life": 0.53,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target_feet",
+          "color": "#ffdf9f",
+          "n": 4,
+          "r": 40,
+          "life": 0.56,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "color": "#e5c396",
+          "n": 6,
+          "style": "dirt",
+          "life": 0.48
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "color": "#dcb576",
+            "n": 3,
+            "r": 49,
+            "turns": 1.6,
+            "life": 0.53,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target_feet",
+            "color": "#ffdf9f",
+            "n": 4,
+            "r": 40,
+            "life": 0.56,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "rare": [
+      "larvitar"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "larvitar"
+    ]
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/us/pokedex/tyranitar",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "unite_role": "https://unite.pokemon.com/en-au/pokemon/tyranitar/",
+    "unite_abilities": "https://unite.pokemon.com/en-au/news/tyranitar-shows-off-ancient-power-in-pokemon-unite/"
+  }
+}

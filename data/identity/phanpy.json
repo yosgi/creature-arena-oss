@@ -1,0 +1,186 @@
+{
+  "family_id": "phanpy",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "phanpy": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "muddy_roll",
+      "preferred_range": 74,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.49,
+        "kite_bias": 0.16,
+        "strafe_bias": 0.25,
+        "guard_bias": 0.65,
+        "chase_seconds": 2.5
+      },
+      "vfx": "johto_phanpy_mud_arc",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_phanpy.gd",
+        "phone_verified": false
+      }
+    },
+    "donphan": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "armored_spin",
+      "preferred_range": 54,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.56,
+        "kite_bias": 0.05,
+        "strafe_bias": 0.19,
+        "guard_bias": 0.78,
+        "chase_seconds": 3.0
+      },
+      "vfx": "johto_donphan_tread",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_phanpy.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "muddy_roll": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "phanpy_mud_rut",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_phanpy_mud_slap"
+            ]
+          },
+          "icd": 3.6,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.15
+            }
+          ],
+          "decision": "phanpy_mud_rut",
+          "vfx": "johto_phanpy_mud_arc",
+          "sfx": ""
+        },
+        {
+          "id": "phanpy_roll_cover",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_phanpy_rollout"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.65
+            }
+          ],
+          "decision": "phanpy_roll_cover",
+          "vfx": "johto_phanpy_roll",
+          "sfx": ""
+        }
+      ]
+    },
+    "armored_spin": {
+      "counters": {
+        "spin_window": {
+          "max": 1,
+          "decay_seconds": 3.15,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "donphan_armor_charge",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_donphan_high_horsepower"
+            ]
+          },
+          "icd": 4.3,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "spin_window",
+              "n": 1
+            },
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.25
+            }
+          ],
+          "decision": "donphan_armor_charge",
+          "vfx": "johto_donphan_tread",
+          "sfx": ""
+        },
+        {
+          "id": "donphan_spin_follow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_donphan_rapid_spin"
+            ],
+            "require": {
+              "counter": {
+                "id": "spin_window",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.3,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "spin_window",
+              "n": 0
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_donphan_high_horsepower"
+              ],
+              "reduce": 0.9
+            },
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_speed",
+              "duration": 1.35
+            }
+          ],
+          "decision": "donphan_spin_follow",
+          "vfx": "rapid_spin",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

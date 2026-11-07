@@ -4,11 +4,26 @@ extends RefCounted
 # 大招形状由原招式决定；pattern 决定命中后的追加阶段。投射物只记录发射方向，不追踪。
 const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
-const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff"}
+const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba"}
+const TIME_ROOM_SPEED := 100.0
+
+static func ring_pulse_radius(pulse_index: int, band: float = 0.0) -> float:
+	if band > 0.0:
+		return 66.0 + float(pulse_index) * 32.0
+	return 42.0 + float(pulse_index) * 24.0
+
+static func lane_strike_count(move: Dictionary) -> int:
+	return clampi(int(move.get("pulse_count", 3)), 1, 5)
+
+static func lane_strike_center(origin: Vector2, direction: Vector2, length: float, index: int, count: int) -> Vector2:
+	return origin + direction * length * ((float(index) + 0.5) / float(count))
+
+static func lane_strike_radius(width: float) -> float:
+	return clampf(width * 0.5, 30.0, 54.0)
 
 static func base_damage_scale(move: Dictionary) -> float:
 	var pattern: String = String(move.get("ultimate_pattern", ""))
-	if pattern == "quake": return 0.0
+	if pattern == "quake" or bool(move.get("lane_strikes", false)): return 0.0
 	if pattern == "delayed" or pattern == "orb": return 0.25
 	if pattern == "counter": return 0.35
 	if ["channel", "laser", "storm", "aura", "ring", "spikes", "clones", "ricochet", "slam", "dash"].has(pattern): return 0.45
@@ -22,19 +37,33 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		return
 	var center: Vector2 = tele["center"]
 	var direction: Vector2 = tele["direction"]
+	if pattern == "quake" and String(tele.get("shape", "circle")) == "line":
+		center = Vector2(tele["origin"]) + direction * float(tele["length"])
 	var effect := {"cast_id": String(tele.get("id", "")), "pattern": pattern, "owner_id": caster.id, "side": caster.side, "move_id": move_id,
 		"center": center, "direction": direction, "origin": caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
 		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
 		"age": 0.0, "duration": 0.0, "interval": 0.5, "next_pulse": 0.0, "pulse": 0}
+	var healing_pulses := clampi(int(mv.get("heal_pulse_count", 0)), 0, 5) if pattern == "healing" else 0
 	match pattern:
 		"status":
-			for target in sim.enemy_on_field_units(caster.side):
-				if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
-					sim.apply_status(target, "slow", 2.0, caster.id, move_id)
+			if String(mv.get("ultimate_target", "")) == "time_room":
+				var radius: float = float(effect["radius"])
+				var duration := clampf(float(mv.get("field_duration", 5.0)), 1.0, 7.0)
+				add_field(sim, "time_room", caster, center, radius, duration)
+			else:
+				for target in sim.enemy_on_field_units(caster.side):
+					if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
+						sim.apply_status(target, "slow", 2.0, caster.id, move_id)
 		"healing":
-			for ally in sim.allied_on_field_units(caster.side):
-				sim.heal_unit(ally, maxi(1, int(round(ally.max_hp * 0.18))), caster.id, move_id)
-				sim.apply_shield(ally, 1.6, 0.25)
+			if healing_pulses > 0:
+				effect["interval"] = clampf(float(mv.get("pulse_interval", 0.9)), 0.6, 1.3)
+				effect["duration"] = float(effect["interval"]) * healing_pulses
+			else:
+				for ally in sim.allied_on_field_units(caster.side):
+					sim.heal_unit(ally, maxi(1, int(round(ally.max_hp * 0.18))), caster.id, move_id)
+					if not ally.has_shield() or ally.shield_reduction < 0.25 \
+							or (is_equal_approx(ally.shield_reduction, 0.25) and ally.shield_time_left < 1.6):
+						sim.apply_shield(ally, 1.6, 0.25)
 		"rage":
 			sim.apply_status(caster, "attack_up_2", 5.0, caster.id, move_id)
 			sim.apply_status(caster, "haste", 5.0, caster.id, move_id)
@@ -43,34 +72,47 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			effect["duration"] = 2.5
 			effect["interval"] = 2.5
 		"channel", "laser":
-			effect["duration"] = 2.4
-			effect["interval"] = 0.6
+			var interval := clampf(float(mv.get("pulse_interval", 0.6)), 0.35, 0.95)
+			effect["duration"] = interval * clampi(int(mv.get("pulse_count", 4)), 1, 5)
+			effect["interval"] = interval
 		"orbit":
 			effect["duration"] = 1.8
 			effect["interval"] = 0.45
-		"dash", "ricochet", "slam":
-			effect["duration"] = 1.8 if pattern == "dash" else 2.4
+		"dash":
+			var interval := clampf(float(mv.get("pulse_interval", 0.6)), 0.35, 0.95)
+			effect["duration"] = interval * clampi(int(mv.get("pulse_count", 3)), 1, 5)
+			effect["interval"] = interval
+			if bool(mv.get("dash_to_line_end", false)) and String(tele["shape"]) == "line":
+				effect["dash_destination"] = Vector2(tele["origin"]) + direction * float(tele["length"])
+		"ricochet", "slam":
+			effect["duration"] = 2.4
 			effect["interval"] = 0.36 if pattern == "ricochet" else 0.6
 		"quake":
-			# Three deliberate landings travel toward the chosen point. Each landing
+			# Timed impacts travel toward the chosen point. Each impact
 			# emits its own damage pulse; the telegraph does no upfront damage.
-			effect["duration"] = 2.7
-			effect["interval"] = 0.9
+			effect["interval"] = clampf(float(mv.get("pulse_interval", 0.9)), 0.5, 1.2)
+			effect["duration"] = clampi(int(mv.get("pulse_count", 3)), 1, 5) * float(effect["interval"])
+			if bool(mv.get("continuous_travel", false)):
+				effect["continuous_travel"] = true
 		"delayed", "orb":
 			effect["duration"] = 1.5
 			effect["interval"] = 1.5
 		"aura", "storm", "spikes", "ring", "clones":
 			effect["duration"] = 3.0
 			effect["interval"] = 0.6
+			if pattern == "spikes" and bool(mv.get("lane_strikes", false)):
+				effect["duration"] = 0.6 * lane_strike_count(mv)
+			if pattern == "ring" and float(mv.get("pulse_band_width", 0.0)) > 0.0:
+				effect["duration"] = 0.6 * clampi(int(mv.get("pulse_count", 3)), 1, 5)
 			if pattern == "clones":
 				effect["charges"] = 2
 	if float(effect["duration"]) > 0.0:
 		effect["next_pulse"] = float(effect["interval"])
 		sim.ultimate_effects.append(effect)
-		if ["channel", "laser", "quake"].has(pattern):
+		if _channels(effect):
 			sim.set_unit_state(caster, "channeling", "")
 	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
-	if field != "":
+	if field != "" and healing_pulses == 0 and bool(mv.get("leave_field", true)):
 		add_field(sim, field, caster, center, 108.0, 7.0)
 	sim.emit_event("ultimate_pattern_started", {"pattern": pattern, "unit_id": caster.id, "side": caster.side,
 		"move_id": move_id, "center": center, "duration": effect["duration"]})
@@ -100,7 +142,7 @@ static func tick(sim) -> void:
 		if caster == null or not caster.is_on_field() or not caster.is_alive():
 			sim.ultimate_effects.remove_at(i)
 			continue
-		if ["channel", "laser", "quake"].has(String(e["pattern"])) and sim.is_incapacitated(caster):
+		if _channels(e) and sim.is_incapacitated(caster):
 			sim.emit_event("ultimate_pattern_interrupted", {"unit_id": caster.id, "move_id": e["move_id"], "pattern": e["pattern"]})
 			sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
@@ -108,30 +150,47 @@ static func tick(sim) -> void:
 		e["age"] = float(e["age"]) + sim.tick_delta
 		if String(e["pattern"]) == "quake":
 			var interval: float = float(e["interval"])
-			var hop: int = clampi(int(floor((float(e["age"]) - 0.000001) / interval)), 0, 2)
+			var count := maxi(1, roundi(float(e["duration"]) / interval))
+			var hop: int = clampi(int(floor((float(e["age"]) - 0.000001) / interval)), 0, count - 1)
 			var phase: float = clampf((float(e["age"]) - float(hop) * interval) / interval, 0.0, 1.0)
 			var eased: float = smoothstep(0.0, 0.82, phase)
 			var origin: Vector2 = e["origin"]
 			var destination: Vector2 = e["center"]
-			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, (float(hop) + eased) / 3.0), caster.radius)
+			var travel := (float(hop) + eased) / float(count)
+			if bool(e.get("continuous_travel", false)):
+				travel = clampf(float(e["age"]) / float(e["duration"]), 0.0, 1.0)
+			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, travel), caster.radius)
 		while float(e["age"]) + 0.000001 >= float(e["next_pulse"]) and float(e["next_pulse"]) <= float(e["duration"]) + 0.000001:
 			pulse(sim, caster, e)
 			e["next_pulse"] = float(e["next_pulse"]) + float(e["interval"])
 		if float(e["age"]) >= float(e["duration"]):
-			if ["channel", "laser", "quake"].has(String(e["pattern"])) and caster.state == "channeling":
+			if _channels(e) and caster.state == "channeling":
 				sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
 
+static func _channels(effect: Dictionary) -> bool:
+	return ["channel", "laser", "quake"].has(String(effect["pattern"])) or effect.has("dash_destination")
+
+
 static func pulse(sim, caster, e: Dictionary) -> void:
 	var pattern: String = String(e["pattern"])
+	var move: Dictionary = sim.config.move(String(e["move_id"]))
 	var pulse_index: int = int(e["pulse"])
 	e["pulse"] = pulse_index + 1
 	var center: Vector2 = e["center"]
 	var radius: float = float(e["radius"])
+	var band := 0.0
 	var direction: Vector2 = e["direction"]
 	var line := false
 	var damage := true
 	match pattern:
+		"healing":
+			center = caster.position
+			damage = false
+			var pct := clampf(float(move.get("pulse_heal_pct", 0.0)), 0.0, 0.05)
+			for ally in sim.allied_on_field_units(caster.side):
+				if ally.state != "entering" and ally.position.distance_to(center) <= radius:
+					sim.heal_unit(ally, roundi(float(ally.max_hp) * pct), caster.id, String(e["move_id"]), true)
 		"counter":
 			center = caster.position
 			radius = 88.0
@@ -144,12 +203,11 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			# 周身四枚能量弹依次直线发射；目标位置只在发射瞬间决定。
 			var target = _nearest(sim, caster)
 			var aim: Vector2 = target.position if target != null else caster.position + caster.facing * 120.0
-			var mv: Dictionary = sim.config.move(String(e["move_id"]))
-			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), mv, 0.0, 0.24, 0.0, String(e.get("cast_id", "")))
+			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), move, 0.0, 0.24, 0.0, String(e.get("cast_id", "")))
 			center = caster.position
 			damage = false
 		"dash", "ricochet":
-			var to: Vector2 = e["center"] if pattern == "dash" else Vector2(sim.arena.size.x * (0.82 if pulse_index % 2 == 0 else 0.18), sim.arena.size.y * (0.25 if pulse_index % 2 == 0 else 0.75))
+			var to: Vector2 = e.get("dash_destination", e["center"]) if pattern == "dash" else Vector2(sim.arena.size.x * (0.82 if pulse_index % 2 == 0 else 0.18), sim.arena.size.y * (0.25 if pulse_index % 2 == 0 else 0.75))
 			var start: Vector2 = caster.position
 			caster.position = sim.arena.clamp_to_bounds(to, caster.radius)
 			center = start.lerp(caster.position, 0.5)
@@ -163,30 +221,49 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			radius = 80.0
 		"quake":
 			center = caster.position
-			radius = 100.0
+			radius = clampf(float(move.get("pulse_radius", 100.0)), 32.0, 120.0)
 		"delayed", "orb":
 			radius = 105.0 if pattern == "delayed" else 125.0
+			var ally_heal := clampf(float(move.get("pulse_ally_heal_pct", 0.0)), 0.0, 0.1)
+			if ally_heal > 0.0:
+				for ally in sim.allied_on_field_units(caster.side):
+					if ally.state != "entering" and ally.position.distance_to(center) <= radius:
+						sim.heal_unit(ally, roundi(float(ally.max_hp) * ally_heal), caster.id, String(e["move_id"]))
 		"aura":
 			center = caster.position
 			radius = 82.0
 		"storm":
 			radius = 120.0
 		"spikes":
-			center = e["center"] + direction * (float(pulse_index) - 2.0) * 35.0
-			radius = 36.0
+			if bool(move.get("lane_strikes", false)):
+				center = lane_strike_center(e["origin"], direction, float(e["length"]), pulse_index, lane_strike_count(move))
+				radius = lane_strike_radius(float(e["width"]))
+			else:
+				center = e["center"] + direction * (float(pulse_index) - 2.0) * 35.0
+				radius = 36.0
 		"ring":
-			center = caster.position
-			radius = 42.0 + float(pulse_index) * 24.0
+			band = clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
+			if band <= 0.0:
+				center = caster.position
+			radius = ring_pulse_radius(pulse_index, band)
 		"clones":
 			center = caster.position + Vector2.RIGHT.rotated(TAU * float(pulse_index) / 5.0) * 76.0
 			radius = 55.0
 	var hit_ids: Array = []
 	if damage:
-		var signature_hit_on_pulse: bool = base_damage_scale(sim.config.move(String(e["move_id"]))) <= 0.0
+		var signature_hit_on_pulse: bool = base_damage_scale(move) <= 0.0
+		# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
+		var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
+		var scales: Variant = move.get("pulse_damage_scales", [])
+		if pattern == "quake" and scales is Array and pulse_index < scales.size():
+			scale = clampf(float(scales[pulse_index]), 0.0, 1.0)
 		for target in sim.enemy_on_field_units(caster.side):
 			if not target.is_targetable():
 				continue
-			var hit: bool = target.position.distance_to(center) <= radius + target.radius
+			var distance: float = target.position.distance_to(center)
+			var hit: bool = distance <= radius + target.radius
+			if band > 0.0 and distance + target.radius < radius - band:
+				hit = false
 			if line:
 				var start: Vector2 = e["origin"] if ["dash", "ricochet"].has(pattern) else caster.position
 				var end: Vector2 = start + direction * float(e["length"])
@@ -195,21 +272,25 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				hit = target.position.distance_to(start + d * projected) <= float(e["width"]) * 0.5 + target.radius
 			if hit:
 				hit_ids.append(target.id)
-				# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
-				var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
 				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale, true, String(e.get("cast_id", "")))
 				# 预警本身不结算伤害的大招（地震）：落地脉冲才是“绝招命中”，由这里触发 signature_hit 个性规则；
 				# 预警有基础伤害的大招已在 _resolve_signature 触发过，脉冲不再重复触发。
 				if amt > 0 and signature_hit_on_pulse:
 					sim.identity.on_signature_hit(sim, caster, target, String(e["move_id"]))
 				if amt > 0 and pattern == "storm":
+					var pull := clampf(float(move.get("pulse_pull", 0.0)), 0.0, 18.0)
+					var inward: Vector2 = center - target.position
+					if pull > 0.0 and inward.length_squared() > 36.0 * 36.0:
+						sim.identity.push(sim, target, caster, inward.normalized(), pull, 0.15, "whirlpool")
 					# 风暴可由水、风或冰构成；只有冰属性能够冻结。
-					if pulse_index == 2 and String(sim.config.move(String(e["move_id"])).get("type", "")) == "ice":
+					if pulse_index == 2 and String(move.get("type", "")) == "ice":
 						sim.apply_status(target, "freeze", 0.45, caster.id, String(e["move_id"]))
 					elif pulse_index <= 2:
 						sim.apply_status(target, "slow", 1.2, caster.id, String(e["move_id"]))
 		for barrel in sim.barrels.duplicate():
-			if String(barrel.get("state", "")) == "landed" and barrel["position"].distance_to(center) <= radius + sim.barrel_radius():
+			var distance: float = barrel["position"].distance_to(center)
+			if String(barrel.get("state", "")) == "landed" and distance <= radius + sim.barrel_radius() \
+					and (band <= 0.0 or distance + sim.barrel_radius() >= radius - band):
 				sim.damage_barrel(barrel, maxi(1, int(round(float(sim.barrel_damage(caster, String(e["move_id"]))) * 0.35))), caster)
 		sim._process_faints()
 	sim.emit_event("ultimate_pulse", {"pattern": pattern, "unit_id": caster.id, "side": caster.side, "move_id": e["move_id"],
@@ -231,7 +312,8 @@ static func _nearest(sim, caster):
 static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float) -> void:
 	if sim.field_zones.size() >= 2:
 		sim.field_zones.pop_front()
-	var field := {"kind": kind, "owner_id": caster.id, "side": caster.side, "center": sim.arena.clamp_to_bounds(center, radius),
+	var field_center: Vector2 = center if kind == "time_room" else sim.arena.clamp_to_bounds(center, radius)
+	var field := {"kind": kind, "owner_id": caster.id, "side": caster.side, "center": field_center,
 		"radius": radius, "time_left": duration, "duration": duration}
 	sim.field_zones.append(field)
 	sim.emit_event("field_zone_started", field.duplicate())
@@ -254,6 +336,11 @@ static func speed_mult(sim, unit) -> float:
 
 static func dash_mult(sim, unit) -> float:
 	return 0.65 if _field_at(sim, unit) == "ice" else 1.0
+
+static func action_interval_mult(sim, unit) -> float:
+	if _field_at(sim, unit) != "time_room":
+		return 1.0
+	return 0.78 if unit.speed <= TIME_ROOM_SPEED else 1.22
 
 static func attack_mult(sim, attacker, move_type: String) -> float:
 	var kind := _field_at(sim, attacker)
@@ -319,6 +406,8 @@ static func restore_effects(raw: Variant) -> Array:
 				var e: Dictionary = item.duplicate()
 				for key in ["center", "direction", "origin"]:
 					e[key] = _vec(e.get(key))
+				if e.has("dash_destination"):
+					e["dash_destination"] = _vec(e["dash_destination"])
 				out.append(e)
 	return out
 

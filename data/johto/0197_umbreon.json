@@ -1,0 +1,337 @@
+{
+  "content_version": "2026-11-06-johto-0197",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 197,
+      "id": "umbreon",
+      "name_en": "Umbreon",
+      "name_zh": "月亮伊布",
+      "type": "dark",
+      "secondary_type": "",
+      "family_id": "umbreon",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/umbreon"
+    }
+  ],
+  "creatures": {
+    "umbreon": {
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 2,
+            "form_id": "umbreon",
+            "name_key": "pokemon.umbreon.stage2",
+            "sprite_dir": "res://assets/pokemon/umbreon",
+            "hp_mult": 1.42,
+            "attack_mult": 1.22,
+            "defense_mult": 1.4,
+            "speed_mult": 0.96,
+            "visual_scale": 1.05,
+            "role": "tank",
+            "preferred_range": 49,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_umbreon_foul_play": {
+      "display_name": "FOUL PLAY",
+      "type": "dark",
+      "kind": "melee",
+      "power": 17,
+      "range": 62,
+      "windup": 0.36,
+      "cooldown": 2.75,
+      "vfx_profile": "bite",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "foul-play",
+        "source_url": "https://pokeapi.co/api/v2/move/foul-play/",
+        "game": "cross-version",
+        "name_en": "Foul Play",
+        "name_zh": "欺诈"
+      },
+      "action_start_interval": 2.21
+    },
+    "johto_umbreon_mean_look": {
+      "display_name": "MEAN LOOK",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 137,
+      "windup": 0.43,
+      "cooldown": 7.8,
+      "vfx_profile": "johto_umbreon_gaze",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "mean-look",
+        "source_url": "https://pokeapi.co/api/v2/move/mean-look/",
+        "game": "cross-version",
+        "name_en": "Mean Look",
+        "name_zh": "黑色目光"
+      },
+      "status_target": "enemy",
+      "status": "gaze_lock",
+      "duration": 2.55,
+      "action_start_interval": 1.12
+    },
+    "johto_umbreon_snarl": {
+      "display_name": "SNARL",
+      "type": "dark",
+      "kind": "signature",
+      "power": 30,
+      "range": 0,
+      "windup": 1.07,
+      "cooldown": 0,
+      "vfx_profile": "johto_umbreon_nightwave",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "snarl",
+        "source_url": "https://pokeapi.co/api/v2/move/snarl/",
+        "game": "cross-version",
+        "name_en": "Snarl",
+        "name_zh": "大声咆哮"
+      },
+      "shape": "circle",
+      "radius": 82,
+      "ultimate_target": "self_area"
+    },
+    "johto_umbreon_wish": {
+      "display_name": "WISH",
+      "type": "normal",
+      "kind": "heal",
+      "power": 0,
+      "range": 198,
+      "windup": 0.72,
+      "cooldown": 0,
+      "vfx_profile": "moonlight",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "wish",
+        "source_url": "https://pokeapi.co/api/v2/move/wish/",
+        "game": "cross-version",
+        "name_en": "Wish",
+        "name_zh": "祈愿"
+      },
+      "status_target": "active_ally",
+      "heal_pct": 0.045
+    }
+  },
+  "loadouts": {
+    "umbreon": {
+      "moves": [
+        "johto_umbreon_foul_play",
+        "johto_umbreon_mean_look"
+      ],
+      "signature": "johto_umbreon_snarl",
+      "partner_skill": "johto_umbreon_wish",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/umbreon/",
+        "methods": {
+          "foul-play": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "mean-look": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 50
+          },
+          "snarl": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 0
+          },
+          "wish": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          }
+        },
+        "note": "Branches from Eevee. Uses the official UNITE melee defender role. Mean Look reduces movement without preventing attacks."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_umbreon_snarl": "aura"
+  },
+  "partner_profiles": {
+    "johto_umbreon_wish": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.052
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "regen",
+          "duration": 1.35
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "umbreon": "johto_umbreon_wish"
+  },
+  "vfx_profiles": {
+    "johto_umbreon_gaze": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 28,
+          "life": 0.45,
+          "color": "#d3acfc",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 29,
+          "r1": 18,
+          "w": 4,
+          "squash": 0.57,
+          "life": 0.58,
+          "color": "#ba92e9",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "target",
+          "n": 4,
+          "r": 24,
+          "shape": "orb",
+          "spin": 2.2,
+          "life": 0.5,
+          "color": "#dcb8f7"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 28,
+            "life": 0.45,
+            "color": "#d3acfc",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 29,
+            "r1": 18,
+            "w": 4,
+            "squash": 0.57,
+            "life": 0.58,
+            "color": "#ba92e9",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_umbreon_nightwave": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 10,
+          "r0": 51,
+          "life": 0.72,
+          "color": "#e0acf9",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 4,
+          "spread": 360,
+          "len": 66,
+          "life": 0.56,
+          "color": "#d4a3ec",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 12,
+          "r1": 61,
+          "w": 5,
+          "life": 0.55,
+          "color": "#6c559a"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 10,
+            "r0": 51,
+            "life": 0.72,
+            "color": "#e0acf9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "point",
+            "n": 4,
+            "spread": 360,
+            "len": 66,
+            "life": 0.56,
+            "color": "#d4a3ec",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "rare": [
+      "umbreon"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "umbreon"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "unite_role": "https://unite.pokemon.com/en-us/pokemon/umbreon/"
+  },
+  "evolution_routes": {
+    "umbreon": "eevee"
+  }
+}

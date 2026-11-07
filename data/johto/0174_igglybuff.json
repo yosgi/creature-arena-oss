@@ -1,0 +1,279 @@
+{
+  "content_version": "2026-11-06-johto-0174",
+  "forms": [
+    {
+      "dex": 174,
+      "id": "igglybuff",
+      "name_en": "Igglybuff",
+      "name_zh": "宝宝丁",
+      "type": "normal",
+      "secondary_type": "fairy",
+      "family_id": "jigglypuff",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/igglybuff"
+    }
+  ],
+  "evolution_starters": {
+    "jigglypuff": {
+      "stage": 1,
+      "form_id": "igglybuff",
+      "name_key": "pokemon.jigglypuff.stage1",
+      "sprite_dir": "res://assets/pokemon/igglybuff",
+      "hp_mult": 0.92,
+      "attack_mult": 1.0,
+      "defense_mult": 1.0,
+      "speed_mult": 1.0,
+      "visual_scale": 0.69,
+      "role": "melee",
+      "preferred_range": 84,
+      "move_overrides": {}
+    }
+  },
+  "moves": {
+    "johto_igglybuff_dazzling_gleam": {
+      "display_name": "DAZZLING GLEAM",
+      "type": "fairy",
+      "kind": "volley",
+      "power": 6,
+      "range": 172,
+      "windup": 0.37,
+      "cooldown": 2.5,
+      "vfx_profile": "dazzling_gleam",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "dazzling-gleam",
+        "source_url": "https://pokeapi.co/api/v2/move/dazzling-gleam/",
+        "game": "cross-version",
+        "name_en": "Dazzling Gleam",
+        "name_zh": "魔法闪耀"
+      },
+      "action_start_interval": 1.92,
+      "projectile_speed": 330,
+      "count": 3,
+      "spread_deg": 26
+    },
+    "johto_igglybuff_sing": {
+      "display_name": "SING",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 78,
+      "windup": 0.9,
+      "cooldown": 11.2,
+      "vfx_profile": "johto_igglybuff_sing",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "sing",
+        "source_url": "https://pokeapi.co/api/v2/move/sing/",
+        "game": "cross-version",
+        "name_en": "Sing",
+        "name_zh": "唱歌"
+      },
+      "action_start_interval": 1.95,
+      "status": "sleep",
+      "duration": 0.82,
+      "status_target": "area_enemy"
+    },
+    "johto_igglybuff_fake_tears": {
+      "display_name": "FAKE TEARS",
+      "type": "dark",
+      "kind": "status",
+      "power": 0,
+      "range": 145,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_igglybuff_fake_tears",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "fake-tears",
+        "source_url": "https://pokeapi.co/api/v2/move/fake-tears/",
+        "game": "cross-version",
+        "name_en": "Fake Tears",
+        "name_zh": "假哭"
+      },
+      "status": "exposed",
+      "duration": 1.35,
+      "status_target": "enemy"
+    }
+  },
+  "loadouts": {
+    "igglybuff": {
+      "moves": [
+        "johto_igglybuff_dazzling_gleam",
+        "johto_igglybuff_sing"
+      ],
+      "signature": "canon_play_rough",
+      "partner_skill": "johto_igglybuff_fake_tears",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/igglybuff/",
+        "methods": {
+          "dazzling-gleam": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "sing": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "fake-tears": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "The family signature remains locked until Wigglytuff. Sing has a short close-area sleep and Fake Tears increases damage taken in this real-time adaptation."
+      }
+    }
+  },
+  "partner_profiles": {
+    "johto_igglybuff_fake_tears": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "exposed",
+          "duration": 2.35
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "igglybuff": "johto_igglybuff_fake_tears"
+  },
+  "vfx_profiles": {
+    "johto_igglybuff_sing": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 12,
+          "r1": 90,
+          "w": 3,
+          "life": 0.82,
+          "color": "#f2b0dc",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "spread": 72,
+          "len": 34,
+          "color": "#f4cbef",
+          "life": 0.72
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 48,
+          "r1": 90,
+          "w": 4,
+          "life": 0.45,
+          "color": "#efb9df",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 12,
+            "r1": 90,
+            "w": 3,
+            "life": 0.82,
+            "color": "#f2b0dc",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 48,
+            "r1": 90,
+            "w": 4,
+            "life": 0.45,
+            "color": "#efb9df",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_igglybuff_fake_tears": {
+      "type": "dark",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "arrow_down",
+          "size": 14,
+          "color": "#c2b5f3",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 19,
+          "color": "#d5baff",
+          "life": 0.55,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "powder",
+          "color": "#d5baff",
+          "life": 0.39
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "arrow_down",
+            "size": 14,
+            "color": "#c2b5f3",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "arrow_down",
+            "size": 19,
+            "color": "#d5baff",
+            "life": 0.55,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

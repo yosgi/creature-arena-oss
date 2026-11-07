@@ -1,0 +1,110 @@
+{
+  "family_id": "mantine",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "mantine": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "guardian",
+      "identity_key": "tidal_escort",
+      "preferred_range": 101,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.48,
+        "kite_bias": 0.21,
+        "strafe_bias": 0.45,
+        "guard_bias": 0.8,
+        "retreat_hp_ratio": 0.19,
+        "chase_seconds": 2.6
+      },
+      "vfx": "johto_mantine_crosswind",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_mantine.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "tidal_escort": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "mantine_long_glide",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_mantine_air_slash"
+            ],
+            "require": {
+              "distance_min": 87
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_speed",
+              "duration": 1.8
+            }
+          ],
+          "decision": "mantine_long_glide",
+          "vfx": "johto_mantine_crosswind",
+          "sfx": ""
+        },
+        {
+          "id": "mantine_water_veil",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_mantine_waterfall"
+            ]
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.5
+            }
+          ],
+          "decision": "mantine_water_veil",
+          "vfx": "johto_mantine_rise",
+          "sfx": ""
+        },
+        {
+          "id": "mantine_escort",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_mantine_waterfall"
+            ],
+            "require": {
+              "ally_present": true
+            }
+          },
+          "icd": 6.2,
+          "effects": [
+            {
+              "do": "redirect",
+              "fraction": 0.25,
+              "radius": 86,
+              "duration": 1.9
+            }
+          ],
+          "decision": "mantine_escort",
+          "vfx": "johto_mantine_rise",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

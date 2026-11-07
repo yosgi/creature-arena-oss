@@ -1,0 +1,156 @@
+{
+  "content_version": "2026-11-05-johto-0172",
+  "forms": [
+    {
+      "dex": 172,
+      "id": "pichu",
+      "name_en": "Pichu",
+      "name_zh": "皮丘",
+      "type": "electric",
+      "secondary_type": "",
+      "family_id": "pikachu",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/pichu"
+    }
+  ],
+  "evolution_starters": {
+    "pikachu": {
+      "stage": 1,
+      "form_id": "pichu",
+      "name_key": "pokemon.pikachu.stage1",
+      "sprite_dir": "res://assets/pokemon/pichu",
+      "hp_mult": 0.91,
+      "attack_mult": 0.93,
+      "defense_mult": 1.0,
+      "speed_mult": 0.98,
+      "visual_scale": 0.68,
+      "role": "ranged",
+      "preferred_range": 123,
+      "move_overrides": {}
+    }
+  },
+  "moves": {
+    "johto_pichu_thunder_shock": {
+      "display_name": "THUNDER SHOCK",
+      "type": "electric",
+      "kind": "projectile",
+      "power": 13,
+      "range": 182,
+      "windup": 0.31,
+      "cooldown": 2.25,
+      "vfx_profile": "thunder_shock",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "thunder-shock",
+        "source_url": "https://pokeapi.co/api/v2/move/thunder-shock/",
+        "game": "cross-version",
+        "name_en": "Thunder Shock",
+        "name_zh": "电击"
+      },
+      "action_start_interval": 1.87,
+      "projectile_speed": 340
+    },
+    "johto_pichu_fake_out": {
+      "display_name": "FAKE OUT",
+      "type": "normal",
+      "kind": "melee",
+      "power": 12,
+      "range": 49,
+      "windup": 0.21,
+      "cooldown": 2.65,
+      "vfx_profile": "fake_out",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "fake-out",
+        "source_url": "https://pokeapi.co/api/v2/move/fake-out/",
+        "game": "cross-version",
+        "name_en": "Fake Out",
+        "name_zh": "击掌奇袭"
+      },
+      "action_start_interval": 1.9
+    },
+    "johto_pichu_helping_hand": {
+      "display_name": "HELPING HAND",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 95,
+      "windup": 0.36,
+      "cooldown": 0,
+      "vfx_profile": "helping_hand",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "helping-hand",
+        "source_url": "https://pokeapi.co/api/v2/move/helping-hand/",
+        "game": "cross-version",
+        "name_en": "Helping Hand",
+        "name_zh": "帮助"
+      },
+      "status": "partner_haste",
+      "duration": 1.15,
+      "status_target": "area_ally"
+    }
+  },
+  "loadouts": {
+    "pichu": {
+      "moves": [
+        "johto_pichu_thunder_shock",
+        "johto_pichu_fake_out"
+      ],
+      "signature": "canon_thunder",
+      "partner_skill": "johto_pichu_helping_hand",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/pichu/",
+        "methods": {
+          "thunder-shock": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "fake-out": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "helping-hand": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "thunder": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Pichu is the first battle form of the existing Pikachu family. Thunder remains locked until Raichu."
+      }
+    }
+  },
+  "partner_profiles": {
+    "johto_pichu_helping_hand": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_haste",
+          "duration": 2.2
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 1.6
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "pichu": "johto_pichu_helping_hand"
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

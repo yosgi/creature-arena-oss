@@ -1,0 +1,491 @@
+{
+  "content_version": "2026-11-05-johto-0214",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 214,
+      "id": "heracross",
+      "name_en": "Heracross",
+      "name_zh": "赫拉克罗斯",
+      "type": "bug",
+      "secondary_type": "fighting",
+      "family_id": "heracross",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/heracross"
+    }
+  ],
+  "creatures": {
+    "heracross": {
+      "display_name": "HERACROSS",
+      "type": "bug",
+      "secondary_type": "fighting",
+      "max_hp": 158,
+      "attack": 14,
+      "defense": 11,
+      "speed": 114,
+      "radius": 19,
+      "placeholder_color": "5b76b1",
+      "visual_scale": 1.04,
+      "preferred_range": 43,
+      "moves": [
+        "johto_heracross_aerial_ace",
+        "johto_heracross_arm_thrust"
+      ],
+      "sprite_dir": "res://assets/pokemon/heracross",
+      "signature": "johto_heracross_megahorn",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_heracross_feint",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "heracross",
+            "name_key": "pokemon.heracross.stage1",
+            "sprite_dir": "res://assets/pokemon/heracross",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.04,
+            "role": "melee",
+            "preferred_range": 43,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_heracross_aerial_ace": {
+      "display_name": "AERIAL ACE",
+      "type": "flying",
+      "kind": "dash",
+      "power": 16,
+      "range": 108,
+      "windup": 0.27,
+      "cooldown": 4.45,
+      "vfx_profile": "johto_heracross_ace",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "aerial-ace",
+        "source_url": "https://pokeapi.co/api/v2/move/aerial-ace/",
+        "game": "cross-version",
+        "name_en": "Aerial Ace",
+        "name_zh": "燕返"
+      },
+      "dash_speed": 415,
+      "dash_distance": 104,
+      "dash_min_edge": 16,
+      "dash_contact_only": true,
+      "action_start_interval": 1.97
+    },
+    "johto_heracross_arm_thrust": {
+      "display_name": "ARM THRUST",
+      "type": "fighting",
+      "kind": "melee",
+      "power": 21,
+      "range": 61,
+      "windup": 0.32,
+      "cooldown": 2.9,
+      "vfx_profile": "johto_heracross_palm",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "arm-thrust",
+        "source_url": "https://pokeapi.co/api/v2/move/arm-thrust/",
+        "game": "cross-version",
+        "name_en": "Arm Thrust",
+        "name_zh": "猛推"
+      },
+      "action_start_interval": 2.02
+    },
+    "johto_heracross_megahorn": {
+      "display_name": "MEGAHORN",
+      "type": "bug",
+      "kind": "signature",
+      "power": 65,
+      "range": 157,
+      "windup": 1.09,
+      "cooldown": 0,
+      "vfx_profile": "johto_heracross_horn",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "megahorn",
+        "source_url": "https://pokeapi.co/api/v2/move/megahorn/",
+        "game": "cross-version",
+        "name_en": "Megahorn",
+        "name_zh": "超级角击"
+      },
+      "shape": "line",
+      "width": 64,
+      "pulse_count": 1,
+      "pulse_interval": 0.48,
+      "dash_to_line_end": true,
+      "vfx_palette_type": "flying",
+      "vfx_color": "#9dbbfa"
+    },
+    "johto_heracross_feint": {
+      "display_name": "FEINT",
+      "type": "normal",
+      "kind": "melee",
+      "power": 15,
+      "range": 62,
+      "windup": 0.28,
+      "cooldown": 0,
+      "vfx_profile": "johto_heracross_feint_fx",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "feint",
+        "source_url": "https://pokeapi.co/api/v2/move/feint/",
+        "game": "cross-version",
+        "name_en": "Feint",
+        "name_zh": "佯攻"
+      }
+    }
+  },
+  "loadouts": {
+    "heracross": {
+      "moves": [
+        "johto_heracross_aerial_ace",
+        "johto_heracross_arm_thrust"
+      ],
+      "signature": "johto_heracross_megahorn",
+      "partner_skill": "johto_heracross_feint",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/heracross/",
+        "methods": {
+          "aerial-ace": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          },
+          "arm-thrust": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "megahorn": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 55
+          },
+          "feint": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Johto Bug/Fighting form. The single fixed Megahorn lunge and the shield-duration Feint are real-time adaptations."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_heracross_megahorn": "dash"
+  },
+  "partner_profiles": {
+    "johto_heracross_feint": {
+      "effects": [
+        {
+          "kind": "shorten_shield",
+          "target": "enemy",
+          "seconds": 0.9
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "heracross": "johto_heracross_feint"
+  },
+  "vfx_profiles": {
+    "johto_heracross_ace": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "streak",
+          "at": "caster",
+          "len": 44,
+          "life": 0.35,
+          "color": "#d3e4ff",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "r": 27,
+          "life": 0.3,
+          "color": "#86a5d5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "r": 32,
+          "w": 4,
+          "life": 0.38,
+          "color": "#cce4ff",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "target",
+          "n": 5,
+          "len": 30,
+          "life": 0.29,
+          "color": "#c0d7f6"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "streak",
+            "at": "caster",
+            "len": 44,
+            "life": 0.35,
+            "color": "#d3e4ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 3,
+            "r": 32,
+            "w": 4,
+            "life": 0.38,
+            "color": "#cce4ff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_heracross_palm": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 14,
+          "life": 0.31,
+          "color": "#f6ca9d",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target",
+          "n": 5,
+          "r": 28,
+          "life": 0.36,
+          "color": "#f5b377",
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 23,
+          "life": 0.31,
+          "color": "#ffe9c4"
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 10,
+          "r1": 37,
+          "w": 4,
+          "life": 0.36,
+          "color": "#dc956a"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "fist",
+            "size": 14,
+            "life": 0.31,
+            "color": "#f6ca9d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target",
+            "n": 5,
+            "r": 28,
+            "life": 0.36,
+            "color": "#f5b377",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_heracross_horn": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 8,
+          "len": 52,
+          "life": 0.73,
+          "color": "#9bb4ed",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 36,
+          "life": 0.67,
+          "color": "#a2beee"
+        }
+      ],
+      "impact": [
+        {
+          "p": "streak",
+          "at": "point",
+          "len": 60,
+          "life": 0.53,
+          "color": "#d7e4fe",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 5,
+          "len": 44,
+          "life": 0.54,
+          "color": "#93a9d8"
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 6,
+          "life": 0.49,
+          "color": "#b2c6e5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 8,
+            "len": 52,
+            "life": 0.73,
+            "color": "#9bb4ed",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "streak",
+            "at": "point",
+            "len": 60,
+            "life": 0.53,
+            "color": "#d7e4fe",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_heracross_feint_fx": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "r": 22,
+          "life": 0.33,
+          "color": "#cebbd8",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target",
+          "r": 25,
+          "life": 0.36,
+          "color": "#dbc8e4",
+          "key": true
+        },
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 29,
+          "life": 0.35,
+          "color": "#e7dafa"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 3,
+            "r": 22,
+            "life": 0.33,
+            "color": "#cebbd8",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target",
+            "r": 25,
+            "life": 0.36,
+            "color": "#dbc8e4",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "heracross"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "heracross"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

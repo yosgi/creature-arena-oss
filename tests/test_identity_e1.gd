@@ -243,6 +243,8 @@ func _t_data() -> void:
 		var forms: Dictionary = fam.get("forms", {})
 		var order: Array = []
 		for form_id in forms:
+			if form_id == "blissey":
+				continue  # Covered by the focused Johto test and roster audit.
 			order.append([int(forms[form_id]["stage"]), String(form_id)])
 		order.sort()
 		var keys := {}
@@ -281,8 +283,8 @@ func _t_data() -> void:
 				var mv: Dictionary = cfg.move(mid)
 				shot = shot or (String(mv.get("kind", "")) in ["projectile", "volley"] and float(mv.get("power", 0.0)) > 0.0)
 			_check(u.move_style == String(IdentityData.stance(String(e["stance"])).get("move_style", "")) and (shot or not (u.move_style in ["ranged", "support"])), "%s move_style %s fits its moves" % [form_id, u.move_style])
-		if forms.size() > 1:
-			_check(keys.size() == forms.size(), "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
+		if order.size() > 1:
+			_check(keys.size() == order.size(), "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
 		var path := "res://assets/audio/identity/%s.ogg" % fam_id
 		_check(FileAccess.file_exists(path), "%s.ogg extracted" % fam_id)
 		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES_e1.md" % fam_id)
@@ -447,7 +449,7 @@ func _t_marowak() -> void:
 # ---------------------------------------------------------------- 沙瓦郎
 
 func _t_hitmonlee() -> void:
-	var sim = _duel("hitmonlee", 1, "charmander", Vector2(240, 560), Vector2(240, 300))
+	var sim = _duel("hitmonlee", 2, "charmander", Vector2(240, 560), Vector2(240, 300))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "hitmonlee" and me.role == "speedster" and me.stance == "flanker" and me.move_style == "melee" and me.identity_key == "high_jump_kick", "hitmonlee identity fields")
@@ -470,7 +472,7 @@ func _t_hitmonlee() -> void:
 	sim.apply_hit(me, en, kick)
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "high_jump_kick"}).is_empty(), "no run-up, no jump kick")
 	# 反制：起跳时横向闪开 → 落空摔倒，站定且受伤更多
-	var s2 = _duel("hitmonlee", 1, "charmander", Vector2(240, 420), Vector2(240, 250))
+	var s2 = _duel("hitmonlee", 2, "charmander", Vector2(240, 420), Vector2(240, 250))
 	var h2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	s2.identity.counter_change(s2, h2, "spring", 1, true)
@@ -489,7 +491,7 @@ func _t_hitmonlee() -> void:
 # ---------------------------------------------------------------- 快拳郎
 
 func _t_hitmonchan() -> void:
-	var sim = _duel("hitmonchan", 1, "machop", Vector2(240, 400), Vector2(240, 340))
+	var sim = _duel("hitmonchan", 2, "machop", Vector2(240, 400), Vector2(240, 340))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "hitmonchan" and me.role == "all_rounder" and me.stance == "bruiser" and me.identity_key == "cross_counter", "hitmonchan identity fields")
@@ -515,7 +517,7 @@ func _t_hitmonchan() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "cross_counter", "decision": "cross_counter"}).size() == 1 and me.counter("cross") == 0, "cross_counter answers the slip")
 	_check(_sum_damage(evs, {"target_id": en.id, "move_id": "identity:hitmonchan:cross_counter"}) > 0 and en.has_status("stun"), "counter punch hits and stuns")
 	# 反制：从远处出招（或用小招），它无从闪避反击
-	var s2 = _duel("hitmonchan", 1, "machop", Vector2(240, 460), Vector2(240, 300))
+	var s2 = _duel("hitmonchan", 2, "machop", Vector2(240, 460), Vector2(240, 300))
 	var h2 = s2.get_active_unit("player")
 	h2.speed = 90.0
 	s2.identity.on_windup(s2, s2.get_active_unit("opponent"), "t_big")
@@ -814,7 +816,7 @@ func _t_seeded() -> void:
 		"lickitung": ["tongue_hook", "lick_numb"],
 		"koffing": ["smog_cloud", "gas_shroud", "self_destruct"],
 		"rhyhorn": ["rush", "drill_ram"],
-		"chansey": ["egg_bomb"],
+		"chansey": ["blissey_breathing_room"],
 		"tangela": ["bind", "ingrain"],
 	}
 	var n := 0

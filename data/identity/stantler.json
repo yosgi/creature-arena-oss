@@ -1,0 +1,95 @@
+{
+  "family_id": "stantler",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "stantler": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "distorted_depth",
+      "preferred_range": 104,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.57,
+        "kite_bias": 0.29,
+        "strafe_bias": 0.61,
+        "retreat_hp_ratio": 0.25,
+        "chase_seconds": 2.6
+      },
+      "vfx": "johto_stantler_antler_ripple",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_stantler.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "distorted_depth": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "stantler_antler_haze",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_stantler_confusion"
+            ],
+            "require": {
+              "distance_min": 67
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "quashed",
+              "duration": 2.05
+            }
+          ],
+          "decision": "stantler_antler_haze",
+          "vfx": "johto_stantler_antler_ripple",
+          "sfx": ""
+        },
+        {
+          "id": "stantler_commit",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_stantler_take_down"
+            ],
+            "require": {
+              "target_status": "quashed"
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.35
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_stantler_confusion"
+              ],
+              "reduce": 0.75
+            }
+          ],
+          "decision": "stantler_commit",
+          "vfx": "johto_stantler_gallop",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

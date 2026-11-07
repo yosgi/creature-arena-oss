@@ -1,0 +1,473 @@
+{
+  "content_version": "2026-11-07-johto-0230",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 230,
+      "id": "kingdra",
+      "name_en": "Kingdra",
+      "name_zh": "刺龙王",
+      "type": "water",
+      "secondary_type": "dragon",
+      "family_id": "horsea",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/kingdra"
+    }
+  ],
+  "moves": {
+    "johto_kingdra_brine": {
+      "display_name": "BRINE",
+      "type": "water",
+      "kind": "projectile",
+      "power": 15,
+      "range": 165,
+      "windup": 0.42,
+      "cooldown": 3.42,
+      "vfx_profile": "johto_kingdra_salt",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "brine",
+        "source_url": "https://pokeapi.co/api/v2/move/brine/",
+        "game": "cross-version",
+        "name_en": "Brine",
+        "name_zh": "盐水"
+      },
+      "projectile_speed": 312,
+      "action_start_interval": 2.13
+    },
+    "johto_kingdra_dragon_pulse": {
+      "display_name": "DRAGON PULSE",
+      "type": "dragon",
+      "kind": "projectile",
+      "power": 17,
+      "range": 194,
+      "windup": 0.47,
+      "cooldown": 3.72,
+      "vfx_profile": "johto_kingdra_dragon_line",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "dragon-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/dragon-pulse/",
+        "game": "cross-version",
+        "name_en": "Dragon Pulse",
+        "name_zh": "龙之波动"
+      },
+      "projectile_speed": 340,
+      "action_start_interval": 2.19
+    },
+    "johto_kingdra_whirlpool": {
+      "display_name": "WHIRLPOOL",
+      "type": "water",
+      "kind": "signature",
+      "power": 34,
+      "range": 198,
+      "windup": 1.18,
+      "cooldown": 0,
+      "vfx_profile": "johto_kingdra_eddy",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "whirlpool",
+        "source_url": "https://pokeapi.co/api/v2/move/whirlpool/",
+        "game": "cross-version",
+        "name_en": "Whirlpool",
+        "name_zh": "潮旋"
+      },
+      "shape": "circle",
+      "radius": 120,
+      "pulse_fx": "whirlpool",
+      "pulse_pull": 14
+    },
+    "johto_kingdra_dragon_dance": {
+      "display_name": "DRAGON DANCE",
+      "type": "dragon",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.47,
+      "cooldown": 0,
+      "vfx_profile": "johto_kingdra_dance",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "dragon-dance",
+        "source_url": "https://pokeapi.co/api/v2/move/dragon-dance/",
+        "game": "cross-version",
+        "name_en": "Dragon Dance",
+        "name_zh": "龙之舞"
+      },
+      "status_target": "self",
+      "status": "partner_speed",
+      "duration": 2.0
+    }
+  },
+  "loadouts": {
+    "kingdra": {
+      "moves": [
+        "johto_kingdra_brine",
+        "johto_kingdra_dragon_pulse"
+      ],
+      "signature": "johto_kingdra_whirlpool",
+      "partner_skill": "johto_kingdra_dragon_dance",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/kingdra/",
+        "methods": {
+          "brine": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "dragon-pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 44
+          },
+          "whirlpool": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "dragon-dance": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 58
+          }
+        },
+        "note": "Kingdra is the third form of the original Horsea family, which retains its existing unlock and team ID."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_kingdra_whirlpool": "storm"
+  },
+  "partner_profiles": {
+    "johto_kingdra_dragon_dance": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_attack",
+          "duration": 2.1
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.0
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "kingdra": "johto_kingdra_dragon_dance"
+  },
+  "vfx_profiles": {
+    "johto_kingdra_salt": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "r": 29,
+          "life": 0.34,
+          "color": "#bde5df",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "caster",
+          "n": 4,
+          "life": 0.34,
+          "color": "#f2fcf1"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "style": "drops",
+          "n": 7,
+          "life": 0.45,
+          "color": "#a4e0e5",
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 23,
+          "life": 0.37,
+          "color": "#f0f9df"
+        }
+      ],
+      "travel": {
+        "shape": "droplet",
+        "trail": "sparkle",
+        "size": 1.07
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "r": 29,
+            "life": 0.34,
+            "color": "#bde5df",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "style": "drops",
+            "n": 7,
+            "life": 0.45,
+            "color": "#a4e0e5",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_kingdra_dragon_line": {
+      "type": "dragon",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 7,
+          "r0": 38,
+          "life": 0.44,
+          "color": "#a2b0f6",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fang",
+          "size": 16,
+          "life": 0.42,
+          "color": "#cfc9ff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "r": 35,
+          "w": 5,
+          "life": 0.45,
+          "color": "#c4bbff",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 4,
+          "len": 32,
+          "life": 0.46,
+          "color": "#96bce6"
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 4,
+          "life": 0.36,
+          "color": "#e8daff"
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "spiral",
+        "size": 1.15
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 7,
+            "r0": 38,
+            "life": 0.44,
+            "color": "#a2b0f6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 3,
+            "r": 35,
+            "w": 5,
+            "life": 0.45,
+            "color": "#c4bbff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_kingdra_eddy": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 69,
+          "life": 0.75,
+          "color": "#9cddf0",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 8,
+          "r0": 74,
+          "life": 0.68,
+          "color": "#bcecf5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 5,
+          "r": 67,
+          "w": 6,
+          "life": 0.54,
+          "color": "#a0dff6",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 86,
+          "r1": 23,
+          "w": 6,
+          "life": 0.6,
+          "color": "#c9f6ff"
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "style": "drops",
+          "n": 9,
+          "life": 0.5,
+          "color": "#7ecce8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 69,
+            "life": 0.75,
+            "color": "#9cddf0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "point",
+            "n": 5,
+            "r": 67,
+            "w": 6,
+            "life": 0.54,
+            "color": "#a0dff6",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_kingdra_dance": {
+      "type": "dragon",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "r": 40,
+          "n": 3,
+          "life": 0.52,
+          "color": "#a5b9ec",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "chevrons",
+          "size": 16,
+          "life": 0.49,
+          "color": "#c6c9ff",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "target",
+          "n": 5,
+          "r": 27,
+          "life": 0.47,
+          "color": "#b7a7ea"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "r": 40,
+            "n": 3,
+            "life": 0.52,
+            "color": "#a5b9ec",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "chevrons",
+            "size": 16,
+            "life": 0.49,
+            "color": "#c6c9ff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  },
+  "evolution_additions": {
+    "horsea": {
+      "stage": 3,
+      "form_id": "kingdra",
+      "name_key": "pokemon.horsea.stage3",
+      "sprite_dir": "res://assets/pokemon/kingdra",
+      "hp_mult": 1.5,
+      "attack_mult": 1.57,
+      "defense_mult": 1.28,
+      "speed_mult": 1.32,
+      "visual_scale": 1.18,
+      "role": "ranged",
+      "preferred_range": 162,
+      "move_overrides": {}
+    }
+  }
+}

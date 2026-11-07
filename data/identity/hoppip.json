@@ -1,0 +1,184 @@
+{
+  "family_id": "hoppip",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "hoppip": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "breeze_step",
+      "preferred_range": 130,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.33,
+        "kite_bias": 0.6,
+        "strafe_bias": 0.69,
+        "retreat_hp_ratio": 0.34
+      },
+      "vfx": "fairy_wind",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_hoppip.gd",
+        "phone_verified": false
+      }
+    },
+    "skiploom": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "floating_seed",
+      "preferred_range": 143,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.38,
+        "kite_bias": 0.57,
+        "strafe_bias": 0.61,
+        "retreat_hp_ratio": 0.34
+      },
+      "vfx": "bullet_seed",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_hoppip.gd",
+        "phone_verified": false
+      }
+    },
+    "jumpluff": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "cotton_tumble",
+      "preferred_range": 148,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.4,
+        "kite_bias": 0.62,
+        "strafe_bias": 0.62,
+        "retreat_hp_ratio": 0.31
+      },
+      "vfx": "seed_bomb",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_hoppip.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "breeze_step": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "hoppip_drift",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_hoppip_fairy_wind"
+            ],
+            "require": {
+              "distance_max": 115
+            }
+          },
+          "icd": 4.3,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 29,
+              "duration": 0.2
+            }
+          ],
+          "decision": "hoppip_drift",
+          "vfx": "fairy_wind",
+          "sfx": ""
+        }
+      ]
+    },
+    "floating_seed": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "skiploom_ride",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_skiploom_bullet_seed"
+            ],
+            "require": {
+              "target_status": "seeded"
+            }
+          },
+          "icd": 4.7,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.7
+            }
+          ],
+          "decision": "skiploom_ride",
+          "vfx": "tailwind",
+          "sfx": ""
+        }
+      ]
+    },
+    "cotton_tumble": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "jumpluff_cover",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_jumpluff_seed_bomb"
+            ]
+          },
+          "icd": 4.9,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "lowest_ally",
+              "status": "partner_guard",
+              "duration": 1.8
+            }
+          ],
+          "decision": "jumpluff_cover",
+          "vfx": "seed_bomb",
+          "sfx": ""
+        },
+        {
+          "id": "jumpluff_tumble",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_jumpluff_acrobatics"
+            ]
+          },
+          "icd": 4.2,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 53,
+              "duration": 0.24
+            }
+          ],
+          "decision": "jumpluff_tumble",
+          "vfx": "johto_jumpluff_flip",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

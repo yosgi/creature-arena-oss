@@ -47,7 +47,7 @@ func _run() -> void:
 	preview.setup(SpriteLibrary.new(), ["pikachu", "squirtle", "bulbasaur"])
 	vp.add_child(preview)
 	await process_frame
-	_check(preview.entries.size() == 81 and preview.entry_buttons.size() == 81, "picker lists 81 families")
+	_check(preview.entries.size() == preload("res://scripts/progress/content_index.gd").load_default().families.size() and preview.entry_buttons.size() == preview.entries.size(), "picker lists every catalog family")
 	preview._select_species("vulpix")
 	_check(preview.selected[0] == "vulpix", "preview mode: any family selectable")
 	preview.queue_free()
@@ -67,7 +67,7 @@ func _run() -> void:
 
 
 func _test_progress_mode(locale: String) -> void:
-	# 接入进度：只有初始 3 条可选
+	# 接入进度：只有默认解锁的御三家可选
 	var svc = ProgressService.new(Backends.MemoryBackend.new())
 	svc.load_progress()
 	svc._commit(func(doc: Dictionary) -> Dictionary:
@@ -105,8 +105,8 @@ func _test_progress_mode(locale: String) -> void:
 	for fam in picker.entry_buttons:
 		if not (picker.entry_buttons[fam] as Button).disabled:
 			enabled += 1
-	_check(enabled == 3, "[%s] only 3 starter lines enabled (%d)" % [locale, enabled])
-	_check(picker.filter_state == "unlocked" and picker.filter_count.text.begins_with("3/"), "[%s] unlocked roster is visible first" % locale)
+	_check(enabled == svc.content.starter_families.size(), "[%s] only auto-unlocked starter lines enabled (%d)" % [locale, enabled])
+	_check(picker.filter_state == "unlocked" and picker.filter_count.text.begins_with("%d/" % svc.content.starter_families.size()), "[%s] unlocked roster is visible first" % locale)
 	picker.filter_state = "all"
 	picker._apply_filters()
 	var vulpix: Button = picker.entry_buttons["vulpix"]

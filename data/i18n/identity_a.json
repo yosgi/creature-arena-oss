@@ -6,7 +6,7 @@
     "identity.pikachu.counter": "Close in, deny space with zones, and punish the pause right after its sidestep.",
     "identity.pikachu.ai_loop": "Holds effective range with a clear line of fire, takes a limited number of retreat steps when rushed.",
     "identity.pikachu.moves": "Thunder Shock is a quick, light bolt that builds Static; Quick Attack covers enemies that get too close.",
-    "identity.pikachu.ultimate": "Discharge: a wide circle that paralyzes everything caught inside.",
+    "identity.pikachu.ultimate": "Charge Thunder now and unlock it on evolving into Raichu.",
     "identity.pikachu.partner": "Electroweb: a spread of webs that slows enemies around the main battler.",
     "identity.pikachu.electric_strafe_pressure.name": "Strafing Static",
     "identity.raichu.playstyle": "Arc-storm skirmisher: every Thunderbolt hit can jump to nearby enemies and barrels.",
@@ -268,7 +268,8 @@
     "identity.sandslash.partner": "Rapid Spin: a spinning dash into the nearest threat.",
     "identity.sandslash.evolve": "Evolving adds reflecting spikes and a guard roll that protects allies.",
     "identity.sandshrew.curl_roll.name": "Curl and Roll",
-    "identity.sandshrew.spike_roll_guard.name": "Spike Roll Guard"
+    "identity.sandshrew.spike_roll_guard.name": "Spike Roll Guard",
+    "identity.pikachu.evolve": "Evolves from Pichu and keeps its charge for Raichu."
   },
   "zh_CN": {
     "identity.pikachu.playstyle": "高频电系骚扰：轻而快的电击，每次电击命中后侧移一步。",
@@ -277,7 +278,7 @@
     "identity.pikachu.counter": "贴身、用范围技封路，并在它侧移后的停顿里反打。",
     "identity.pikachu.ai_loop": "保持有效射程并寻找无遮挡射线，被贴近时有限次数地撤步。",
     "identity.pikachu.moves": "电击是轻快的电弹并积累静电；电光一闪处理贴近的敌人。",
-    "identity.pikachu.ultimate": "放电：大范围圆形电击，麻痹范围内所有敌人。",
+    "identity.pikachu.ultimate": "可以积攒绝招值，进化成雷丘后解锁打雷。",
     "identity.pikachu.partner": "电网：扇形电网，减速主战身边的敌人。",
     "identity.pikachu.electric_strafe_pressure.name": "侧移静电",
     "identity.raichu.playstyle": "电弧风暴游击手：每次十万伏特命中都可能跳到附近的敌人和木桶。",
@@ -539,6 +540,7 @@
     "identity.sandslash.partner": "高速旋转：旋转着冲向最近的威胁。",
     "identity.sandslash.evolve": "进化后获得反弹尖刺与保护队友的护卫滚撞。",
     "identity.sandshrew.curl_roll.name": "缩团滚撞",
-    "identity.sandshrew.spike_roll_guard.name": "尖刺护卫"
+    "identity.sandshrew.spike_roll_guard.name": "尖刺护卫",
+    "identity.pikachu.evolve": "由皮丘进化而来，积攒的绝招值可留到雷丘。"
   }
 }

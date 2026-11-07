@@ -1,0 +1,517 @@
+{
+  "content_version": "2026-11-07-johto-0227",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 227,
+      "id": "skarmory",
+      "name_en": "Skarmory",
+      "name_zh": "盔甲鸟",
+      "type": "steel",
+      "secondary_type": "flying",
+      "family_id": "skarmory",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/skarmory"
+    }
+  ],
+  "creatures": {
+    "skarmory": {
+      "display_name": "SKARMORY",
+      "type": "steel",
+      "secondary_type": "flying",
+      "max_hp": 140,
+      "attack": 12,
+      "defense": 17,
+      "speed": 111,
+      "radius": 21,
+      "placeholder_color": "a3aebd",
+      "visual_scale": 1.08,
+      "preferred_range": 50,
+      "moves": [
+        "johto_skarmory_steel_wing",
+        "johto_skarmory_body_press"
+      ],
+      "sprite_dir": "res://assets/pokemon/skarmory",
+      "signature": "johto_skarmory_brave_bird",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_skarmory_tailwind",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "skarmory",
+            "name_key": "pokemon.skarmory.stage1",
+            "sprite_dir": "res://assets/pokemon/skarmory",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.08,
+            "role": "tank",
+            "preferred_range": 50,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_skarmory_steel_wing": {
+      "display_name": "STEEL WING",
+      "type": "steel",
+      "kind": "melee",
+      "power": 18,
+      "range": 65,
+      "windup": 0.38,
+      "cooldown": 3.03,
+      "vfx_profile": "johto_skarmory_clad_wing",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "steel-wing",
+        "source_url": "https://pokeapi.co/api/v2/move/steel-wing/",
+        "game": "cross-version",
+        "name_en": "Steel Wing",
+        "name_zh": "钢翼"
+      },
+      "action_start_interval": 2.1
+    },
+    "johto_skarmory_body_press": {
+      "display_name": "BODY PRESS",
+      "type": "fighting",
+      "kind": "melee",
+      "power": 12,
+      "range": 57,
+      "windup": 0.42,
+      "cooldown": 3.62,
+      "vfx_profile": "johto_skarmory_plate_press",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "body-press",
+        "source_url": "https://pokeapi.co/api/v2/move/body-press/",
+        "game": "cross-version",
+        "name_en": "Body Press",
+        "name_zh": "扑击"
+      },
+      "damage_stat": "defense",
+      "action_start_interval": 2.27
+    },
+    "johto_skarmory_brave_bird": {
+      "display_name": "BRAVE BIRD",
+      "type": "flying",
+      "kind": "signature",
+      "power": 67,
+      "range": 174,
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_skarmory_brave_dive",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "brave-bird",
+        "source_url": "https://pokeapi.co/api/v2/move/brave-bird/",
+        "game": "cross-version",
+        "name_en": "Brave Bird",
+        "name_zh": "勇鸟猛攻"
+      },
+      "shape": "line",
+      "width": 66,
+      "pulse_count": 1,
+      "pulse_interval": 0.48,
+      "dash_to_line_end": true,
+      "self_recoil_pct": 0.11,
+      "vfx_color": "#d7e4f0"
+    },
+    "johto_skarmory_tailwind": {
+      "display_name": "TAILWIND",
+      "type": "flying",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.46,
+      "cooldown": 0,
+      "vfx_profile": "johto_skarmory_tail_wake",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "tailwind",
+        "source_url": "https://pokeapi.co/api/v2/move/tailwind/",
+        "game": "cross-version",
+        "name_en": "Tailwind",
+        "name_zh": "顺风"
+      },
+      "status_target": "self",
+      "status": "partner_speed",
+      "duration": 1.8
+    }
+  },
+  "loadouts": {
+    "skarmory": {
+      "moves": [
+        "johto_skarmory_steel_wing",
+        "johto_skarmory_body_press"
+      ],
+      "signature": "johto_skarmory_brave_bird",
+      "partner_skill": "johto_skarmory_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/skarmory/",
+        "methods": {
+          "steel-wing": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 28
+          },
+          "body-press": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "brave-bird": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 52
+          },
+          "tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Johto Steel/Flying Skarmory. Body Press uses the Defense stat; Brave Bird has a nonlethal recoil cost."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_skarmory_brave_bird": "dash"
+  },
+  "partner_profiles": {
+    "johto_skarmory_tailwind": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.15
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_haste",
+          "duration": 1.8
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "skarmory": "johto_skarmory_tailwind"
+  },
+  "vfx_profiles": {
+    "johto_skarmory_clad_wing": {
+      "type": "steel",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "wing",
+          "size": 18,
+          "life": 0.36,
+          "color": "#e2ebf4",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "r": 27,
+          "life": 0.31,
+          "color": "#aab9ce"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 37,
+          "life": 0.39,
+          "color": "#d7e3e9",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "target",
+          "n": 5,
+          "life": 0.36,
+          "color": "#f2f2ff"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "wing",
+            "size": 18,
+            "life": 0.36,
+            "color": "#e2ebf4",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 37,
+            "life": 0.39,
+            "color": "#d7e3e9",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_skarmory_plate_press": {
+      "type": "fighting",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 27,
+          "life": 0.39,
+          "color": "#b6bac9",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "shield",
+          "size": 17,
+          "life": 0.4,
+          "color": "#f0dbca"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 41,
+          "life": 0.46,
+          "color": "#c99a7c",
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 6,
+          "r": 34,
+          "life": 0.41,
+          "color": "#f0ccb6"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster_feet",
+            "r": 27,
+            "life": 0.39,
+            "color": "#b6bac9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 5,
+            "len": 41,
+            "life": 0.46,
+            "color": "#c99a7c",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_skarmory_brave_dive": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 5,
+          "r": 52,
+          "life": 0.69,
+          "color": "#dceafa",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "wing",
+          "size": 27,
+          "life": 0.63,
+          "color": "#b9cfe1"
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 56,
+          "life": 0.65,
+          "color": "#efe6dc"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "point",
+          "n": 4,
+          "len": 57,
+          "life": 0.56,
+          "color": "#f4f3ff",
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "point",
+          "len": 63,
+          "life": 0.54,
+          "color": "#d1deeb"
+        },
+        {
+          "p": "sparks",
+          "at": "point",
+          "n": 8,
+          "life": 0.51,
+          "color": "#edcab1"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "afterimage",
+            "at": "caster",
+            "n": 5,
+            "r": 52,
+            "life": 0.69,
+            "color": "#dceafa",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "point",
+            "n": 4,
+            "len": 57,
+            "life": 0.56,
+            "color": "#f4f3ff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_skarmory_tail_wake": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "r": 32,
+          "w": 5,
+          "life": 0.42,
+          "color": "#d2eceb",
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 31,
+          "n": 2,
+          "life": 0.43,
+          "color": "#b3d8df"
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "chevrons",
+          "size": 15,
+          "life": 0.45,
+          "color": "#d2f1e3",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "target",
+          "n": 5,
+          "len": 33,
+          "life": 0.37,
+          "color": "#e1f2ee"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "r": 32,
+            "w": 5,
+            "life": 0.42,
+            "color": "#d2eceb",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "chevrons",
+            "size": 15,
+            "life": 0.45,
+            "color": "#d2f1e3",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "rare": [
+      "skarmory"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "skarmory"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

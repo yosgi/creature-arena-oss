@@ -12,6 +12,8 @@ const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 const FAMILIES := ["magnemite", "farfetchd", "doduo", "seel", "grimer", "shellder", "gastly", "onix", "drowzee", "krabby", "voltorb"]
+# Steelix is covered by the Johto roster audit and its own regression.
+const BATCH_D_STAGE_LIMITS := {"onix": 1}
 const FORM_KEYS := ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
 const ROLE_DECISIONS := {
 	"attacker": ["line_of_fire", "kite_step"],
@@ -243,7 +245,9 @@ func _t_data() -> void:
 		var forms: Dictionary = fam.get("forms", {})
 		var order: Array = []
 		for form_id in forms:
-			order.append([int(forms[form_id]["stage"]), String(form_id)])
+			var stage := int(forms[form_id]["stage"])
+			if stage <= int(BATCH_D_STAGE_LIMITS.get(fam_id, 99)):
+				order.append([stage, String(form_id)])
 		order.sort()
 		var stances := {}
 		var keys := {}
@@ -1258,7 +1262,7 @@ func _t_seeded() -> void:
 		"grimer": ["mire_aura", "mire_flood"],
 		"shellder": ["clamp", "spike_burst", "spike_skin"],
 		"gastly": ["shadow_dive", "phantom_strike", "venom_dive"],
-		"onix": ["quake_slam", "rumble"],
+		"onix": ["steelix_front_brace", "steelix_far_breath"],
 		"drowzee": ["mind_sap", "deep_trance"],
 		"krabby": ["claw_charge", "crab_break"],
 		"voltorb": ["roll_blast", "explosion"],

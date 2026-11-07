@@ -1,0 +1,97 @@
+{
+  "family_id": "espeon",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "espeon": {
+      "stage": 2,
+      "role_source": "unite",
+      "stance": "artillery",
+      "identity_key": "prism_step",
+      "preferred_range": 161,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.49,
+        "kite_bias": 0.6,
+        "strafe_bias": 0.62,
+        "retreat_hp_ratio": 0.35
+      },
+      "vfx": "psyshock",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_espeon.gd",
+        "phone_verified": false
+      },
+      "moves": [
+        "johto_espeon_psyshock",
+        "johto_espeon_dazzling_gleam"
+      ],
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/espeon/"
+    }
+  },
+  "identities": {
+    "prism_step": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "espeon_prism_step",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_espeon_dazzling_gleam"
+            ],
+            "require": {
+              "distance_min": 68
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 38,
+              "duration": 0.2
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_espeon_psyshock"
+              ],
+              "reduce": 0.55
+            }
+          ],
+          "decision": "espeon_prism_step",
+          "vfx": "dazzling_gleam",
+          "sfx": ""
+        },
+        {
+          "id": "espeon_suspension",
+          "trigger": {
+            "on": "signature_hit",
+            "moves": [
+              "johto_espeon_psychic"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "stun",
+              "duration": 0.48
+            }
+          ],
+          "decision": "espeon_suspension",
+          "vfx": "johto_espeon_psychic_core",
+          "sfx": "",
+          "icd_scope": "target"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

@@ -81,9 +81,8 @@ func setup(p_icons, team: Array, p_progress = null) -> void:
 	progress = p_progress
 	filter_state = "all" if progress == null else "unlocked"
 	content = progress.content if progress != null else ContentIndex.load_default()
-	for f in content.forms:
-		if int((f as Dictionary).get("stage", 0)) == 1:
-			entries.append(f)
+	for family_id in content.families:
+		entries.append(content.form(content.team_form(family_id)))
 	var initial: Array = team if team.size() == 3 else (progress.get_team() if progress != null else [])
 	if initial.size() == 3:
 		selected.clear()
@@ -407,7 +406,7 @@ func _entry_at(pos: Vector2) -> String:
 func _make_drag_ghost(id: String, pos: Vector2) -> void:
 	_clear_drag_ghost()
 	_slot_ghost = UiStyle.make_pokemon_tile(_name(id), 22, 92)
-	_slot_ghost.icon = icons.icon_for_dir(str(content.form(content.stage1_form(id)).get("sprite_dir", "")))
+	_slot_ghost.icon = icons.icon_for_dir(str(content.form(content.team_form(id)).get("sprite_dir", "")))
 	_slot_ghost.expand_icon = true
 	_slot_ghost.add_theme_constant_override("icon_max_width", 52)
 	_slot_ghost.custom_minimum_size.x = 176
@@ -646,7 +645,7 @@ func _open_detail(family_id: String, with_sound: bool = true) -> void:
 	_close_detail()
 	if with_sound:
 		ui_sound.emit("ui_click")
-	detail_form = content.stage1_form(family_id)
+	detail_form = content.team_form(family_id)
 	var overlay := Control.new()
 	overlay.name = "TeamDetail"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -760,7 +759,7 @@ func refresh_texts() -> void:
 		var slot := slot_buttons[i]
 		slot.text = Loc.t("progress.team.slot", {"number": i + 1, "name": _name(selected[i])})
 		slot.modulate = Color.WHITE if i == slot_index else Color(0.7, 0.7, 0.7)
-		var sf: Dictionary = content.form(content.stage1_form(selected[i]))
+		var sf: Dictionary = content.form(content.team_form(selected[i]))
 		slot.icon = icons.icon_for_dir(str(sf.get("sprite_dir", "")))
 		(slot_badges[i] as Control).call("set_role", str(content.family_role(selected[i])))
 		_keep_badge_colors(slot_badges[i], slot.modulate)

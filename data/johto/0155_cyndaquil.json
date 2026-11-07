@@ -1,0 +1,641 @@
+{
+  "content_version": "2026-11-05-johto-0152-0157",
+  "default_unlocks": [
+    "cyndaquil"
+  ],
+  "forms": [
+    {
+      "dex": 155,
+      "id": "cyndaquil",
+      "name_en": "Cyndaquil",
+      "name_zh": "火球鼠",
+      "type": "fire",
+      "secondary_type": "",
+      "family_id": "cyndaquil",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/cyndaquil"
+    },
+    {
+      "dex": 156,
+      "id": "quilava",
+      "name_en": "Quilava",
+      "name_zh": "火岩鼠",
+      "type": "fire",
+      "secondary_type": "",
+      "family_id": "cyndaquil",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/quilava"
+    },
+    {
+      "dex": 157,
+      "id": "typhlosion",
+      "name_en": "Typhlosion",
+      "name_zh": "火暴兽",
+      "type": "fire",
+      "secondary_type": "",
+      "family_id": "cyndaquil",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/typhlosion"
+    }
+  ],
+  "creatures": {
+    "cyndaquil": {
+      "display_name": "CYNDAQUIL",
+      "type": "fire",
+      "secondary_type": "",
+      "max_hp": 185,
+      "attack": 14,
+      "defense": 9,
+      "speed": 90,
+      "radius": 15,
+      "visual_scale": 0.75,
+      "preferred_range": 170,
+      "moves": [
+        "johto_cyndaquil_ember",
+        "johto_cyndaquil_swift"
+      ],
+      "sprite_dir": "res://assets/pokemon/cyndaquil",
+      "placeholder_color": "ee9d5a",
+      "signature": "johto_typhlosion_eruption",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "johto_cyndaquil_smokescreen",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "cyndaquil",
+            "name_key": "pokemon.cyndaquil.stage1",
+            "sprite_dir": "res://assets/pokemon/cyndaquil",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.75,
+            "role": "ranged",
+            "preferred_range": 170,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "quilava",
+            "name_key": "pokemon.cyndaquil.stage2",
+            "sprite_dir": "res://assets/pokemon/quilava",
+            "hp_mult": 1.18,
+            "attack_mult": 1.15,
+            "defense_mult": 1.1,
+            "speed_mult": 1.04,
+            "visual_scale": 0.95,
+            "role": "ranged",
+            "preferred_range": 145,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "typhlosion",
+            "name_key": "pokemon.cyndaquil.stage3",
+            "sprite_dir": "res://assets/pokemon/typhlosion",
+            "hp_mult": 1.38,
+            "attack_mult": 1.33,
+            "defense_mult": 1.2,
+            "speed_mult": 1.08,
+            "visual_scale": 1.13,
+            "role": "ranged",
+            "preferred_range": 165,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_cyndaquil_ember": {
+      "display_name": "EMBER",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 12,
+      "range": 230,
+      "windup": 0.43,
+      "cooldown": 2.25,
+      "action_start_interval": 2.05,
+      "projectile_speed": 300,
+      "vfx_profile": "ember",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "ember",
+        "source_url": "https://pokeapi.co/api/v2/move/ember/",
+        "game": "cross-version",
+        "name_en": "Ember",
+        "name_zh": "火花"
+      }
+    },
+    "johto_cyndaquil_swift": {
+      "display_name": "SWIFT",
+      "type": "normal",
+      "kind": "projectile",
+      "power": 11,
+      "range": 250,
+      "windup": 0.3,
+      "cooldown": 3.0,
+      "action_start_interval": 2.0,
+      "projectile_speed": 390,
+      "vfx_profile": "johto_swift",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "swift",
+        "source_url": "https://pokeapi.co/api/v2/move/swift/",
+        "game": "cross-version",
+        "name_en": "Swift",
+        "name_zh": "高速星星"
+      }
+    },
+    "johto_quilava_flame_wheel": {
+      "display_name": "FLAME WHEEL",
+      "type": "fire",
+      "kind": "dash",
+      "power": 16,
+      "range": 115,
+      "windup": 0.28,
+      "cooldown": 4.6,
+      "action_start_interval": 2.0,
+      "dash_speed": 430,
+      "vfx_profile": "flame_wheel",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "flame-wheel",
+        "source_url": "https://pokeapi.co/api/v2/move/flame-wheel/",
+        "game": "cross-version",
+        "name_en": "Flame Wheel",
+        "name_zh": "火焰轮"
+      },
+      "dash_distance": 115,
+      "dash_contact_only": true,
+      "dash_min_edge": 72
+    },
+    "johto_typhlosion_lava_plume": {
+      "display_name": "LAVA PLUME",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 19,
+      "range": 235,
+      "windup": 0.62,
+      "cooldown": 2.8,
+      "action_start_interval": 2.4,
+      "projectile_speed": 265,
+      "vfx_profile": "johto_lava_plume",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "lava-plume",
+        "source_url": "https://pokeapi.co/api/v2/move/lava-plume/",
+        "game": "cross-version",
+        "name_en": "Lava Plume",
+        "name_zh": "喷烟"
+      }
+    },
+    "johto_typhlosion_eruption": {
+      "display_name": "ERUPTION",
+      "type": "fire",
+      "kind": "signature",
+      "power": 37,
+      "range": 260,
+      "radius": 100,
+      "shape": "circle",
+      "windup": 1.4,
+      "cooldown": 0,
+      "vfx_profile": "johto_eruption",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "eruption",
+        "source_url": "https://pokeapi.co/api/v2/move/eruption/",
+        "game": "cross-version",
+        "name_en": "Eruption",
+        "name_zh": "喷火"
+      }
+    },
+    "johto_cyndaquil_smokescreen": {
+      "display_name": "SMOKESCREEN",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 260,
+      "windup": 0.4,
+      "cooldown": 0,
+      "status": "slow",
+      "duration": 1.0,
+      "status_target": "enemy",
+      "target": "enemy",
+      "vfx_profile": "johto_smoke",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "smokescreen",
+        "source_url": "https://pokeapi.co/api/v2/move/smokescreen/",
+        "game": "cross-version",
+        "name_en": "Smokescreen",
+        "name_zh": "烟幕"
+      }
+    }
+  },
+  "loadouts": {
+    "cyndaquil": {
+      "moves": [
+        "johto_cyndaquil_ember",
+        "johto_cyndaquil_swift"
+      ],
+      "signature": "johto_typhlosion_eruption",
+      "partner_skill": "johto_cyndaquil_smokescreen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/cyndaquil/",
+        "methods": {
+          "ember": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 10
+          },
+          "swift": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "eruption": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 64
+          },
+          "smokescreen": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 6
+          }
+        },
+        "note": "Real-time adaptation: non-homing Swift; smoke slows instead of adding a separate accuracy stat."
+      }
+    },
+    "quilava": {
+      "moves": [
+        "johto_cyndaquil_ember",
+        "johto_quilava_flame_wheel"
+      ],
+      "signature": "johto_typhlosion_eruption",
+      "partner_skill": "johto_cyndaquil_smokescreen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/quilava/",
+        "methods": {
+          "ember": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 10
+          },
+          "flame-wheel": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "eruption": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 75
+          },
+          "smokescreen": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Real-time adaptation: non-homing Swift; smoke slows instead of adding a separate accuracy stat."
+      }
+    },
+    "typhlosion": {
+      "moves": [
+        "johto_typhlosion_lava_plume",
+        "johto_cyndaquil_swift"
+      ],
+      "signature": "johto_typhlosion_eruption",
+      "partner_skill": "johto_cyndaquil_smokescreen",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/typhlosion/",
+        "methods": {
+          "lava-plume": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "swift": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "eruption": {
+            "game": "champions",
+            "method": "train",
+            "level": 0
+          },
+          "smokescreen": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Real-time adaptation: non-homing Swift; smoke slows instead of adding a separate accuracy stat."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_typhlosion_eruption": "storm"
+  },
+  "partner_profiles": {
+    "johto_smoke_escape": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "attack_down_1",
+          "duration": 2.0
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 2.0
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "cyndaquil": "johto_smoke_escape",
+    "quilava": "johto_smoke_escape",
+    "typhlosion": "johto_smoke_escape"
+  },
+  "vfx_profiles": {
+    "johto_swift": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "starburst",
+          "at": "caster",
+          "n": 4,
+          "r": 18,
+          "life": 0.25
+        }
+      ],
+      "travel": {
+        "shape": "star",
+        "trail": "sparks",
+        "size": 0.8
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 28,
+          "life": 0.25,
+          "key": true
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "starburst",
+            "at": "caster",
+            "n": 4,
+            "r": 18,
+            "life": 0.25
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 5,
+            "r": 28,
+            "life": 0.25,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_lava_plume": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 30,
+          "color": "#ffba63",
+          "life": 0.55,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "sparks",
+        "size": 0.85
+      },
+      "impact": [
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 32,
+          "color": "#ffb14e",
+          "life": 0.2,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "rock",
+          "life": 0.5,
+          "color": "#ff9850"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 30,
+            "color": "#ffba63",
+            "life": 0.55,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "flash",
+            "at": "target",
+            "r": 32,
+            "color": "#ffb14e",
+            "life": 0.2,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_eruption": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 12,
+          "r1": 55,
+          "w": 4,
+          "color": "#ffb767",
+          "life": 1.1,
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "target",
+          "n": 8,
+          "r0": 90,
+          "color": "#ffb664",
+          "life": 1.2,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 10,
+          "r": 90,
+          "color": "#ffb44e",
+          "life": 0.6,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 16,
+          "r1": 110,
+          "w": 5,
+          "squash": 0.5,
+          "color": "#ff7d35",
+          "life": 0.8,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 8,
+          "style": "rock",
+          "life": 0.7,
+          "color": "#ff9850"
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "r0": 12,
+            "r1": 55,
+            "w": 4,
+            "color": "#ffb767",
+            "life": 1.1,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 10,
+            "r": 90,
+            "color": "#ffb44e",
+            "life": 0.6,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_smoke": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 5,
+          "r1": 36,
+          "w": 6,
+          "color": "#aab3bd",
+          "life": 0.5,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 8,
+          "r1": 42,
+          "w": 8,
+          "color": "#909aa8",
+          "life": 0.7,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "dust",
+          "color": "#909aa8",
+          "life": 0.7
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 5,
+            "r1": 36,
+            "w": 6,
+            "color": "#aab3bd",
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target",
+            "r0": 8,
+            "r1": 42,
+            "w": 8,
+            "color": "#909aa8",
+            "life": 0.7,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "pve_pools": {
+    "uncommon": [
+      "cyndaquil"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

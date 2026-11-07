@@ -1,0 +1,521 @@
+{
+  "content_version": "2026-11-07-johto-0245",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 245,
+      "id": "suicune",
+      "name_en": "Suicune",
+      "name_zh": "水君",
+      "type": "water",
+      "secondary_type": "",
+      "family_id": "suicune",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/suicune"
+    }
+  ],
+  "creatures": {
+    "suicune": {
+      "display_name": "SUICUNE",
+      "type": "water",
+      "secondary_type": "",
+      "max_hp": 216,
+      "attack": 14,
+      "defense": 11,
+      "speed": 86,
+      "radius": 17,
+      "placeholder_color": "7db9d5",
+      "visual_scale": 1.19,
+      "preferred_range": 145,
+      "moves": [
+        "johto_suicune_aurora_beam",
+        "johto_suicune_water_pulse"
+      ],
+      "sprite_dir": "res://assets/pokemon/suicune",
+      "signature": "johto_suicune_blizzard",
+      "role": "ranged",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_suicune_mist",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "suicune",
+            "name_key": "pokemon.suicune.stage1",
+            "sprite_dir": "res://assets/pokemon/suicune",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.19,
+            "role": "ranged",
+            "preferred_range": 145,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_suicune_aurora_beam": {
+      "display_name": "AURORA BEAM",
+      "type": "ice",
+      "kind": "projectile",
+      "power": 18,
+      "range": 193,
+      "windup": 0.42,
+      "cooldown": 3.22,
+      "vfx_profile": "johto_suicune_aurora_lance",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "aurora-beam",
+        "source_url": "https://pokeapi.co/api/v2/move/aurora-beam/",
+        "game": "cross-version",
+        "name_en": "Aurora Beam",
+        "name_zh": "极光束"
+      },
+      "projectile_speed": 340,
+      "action_start_interval": 2.1
+    },
+    "johto_suicune_water_pulse": {
+      "display_name": "WATER PULSE",
+      "type": "water",
+      "kind": "volley",
+      "power": 12,
+      "range": 152,
+      "windup": 0.44,
+      "cooldown": 3.45,
+      "vfx_profile": "johto_suicune_water_duet",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "water-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/water-pulse/",
+        "game": "cross-version",
+        "name_en": "Water Pulse",
+        "name_zh": "水之波动"
+      },
+      "count": 2,
+      "spread_deg": 22,
+      "projectile_speed": 309,
+      "action_start_interval": 2.15
+    },
+    "johto_suicune_blizzard": {
+      "display_name": "BLIZZARD",
+      "type": "ice",
+      "kind": "signature",
+      "power": 46,
+      "range": 210,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_suicune_polar_squall",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "blizzard",
+        "source_url": "https://pokeapi.co/api/v2/move/blizzard/",
+        "game": "cross-version",
+        "name_en": "Blizzard",
+        "name_zh": "暴风雪"
+      },
+      "shape": "circle",
+      "radius": 106,
+      "pulse_fx": "profile",
+      "clear_control_on_cast": true
+    },
+    "johto_suicune_mist": {
+      "display_name": "MIST",
+      "type": "ice",
+      "kind": "status",
+      "power": 0,
+      "range": 100,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "johto_suicune_mist_veil",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "mist",
+        "source_url": "https://pokeapi.co/api/v2/move/mist/",
+        "game": "cross-version",
+        "name_en": "Mist",
+        "name_zh": "白雾"
+      },
+      "status_target": "active_ally",
+      "status": "mist_ward",
+      "duration": 1.6
+    }
+  },
+  "loadouts": {
+    "suicune": {
+      "moves": [
+        "johto_suicune_aurora_beam",
+        "johto_suicune_water_pulse"
+      ],
+      "signature": "johto_suicune_blizzard",
+      "partner_skill": "johto_suicune_mist",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/suicune/",
+        "methods": {
+          "aurora-beam": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 29
+          },
+          "water-pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 6
+          },
+          "blizzard": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 78
+          },
+          "mist": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Aurora Beam is a USUM level-up move. Blizzard borrows the interrupt escape from the official UNITE move; its fixed ice zone and timing are an arena adaptation."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_suicune_blizzard": "storm"
+  },
+  "partner_profiles": {
+    "johto_suicune_mist": {
+      "effects": [
+        {
+          "kind": "clear_status",
+          "target": "ally",
+          "status": "speed_down_1"
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "mist_ward",
+          "duration": 2.1
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "suicune": "johto_suicune_mist"
+  },
+  "vfx_profiles": {
+    "johto_suicune_aurora_lance": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#a8ffe3",
+          "n": 3,
+          "r": 30,
+          "w": 4,
+          "life": 0.4,
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "caster",
+          "color": "#bb9fff",
+          "len": 32,
+          "life": 0.4
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "color": "#b5f5ff",
+          "n": 6,
+          "r": 34,
+          "style": "ice",
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "target",
+          "color": "#d2a8ff",
+          "n": 3,
+          "r": 35,
+          "life": 0.42
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "sparkle",
+        "size": 1.14
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "color": "#a8ffe3",
+            "n": 3,
+            "r": 30,
+            "w": 4,
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "color": "#b5f5ff",
+            "n": 6,
+            "r": 34,
+            "style": "ice",
+            "life": 0.43,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_suicune_water_duet": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "color": "#7adfff",
+          "n": 3,
+          "r": 29,
+          "life": 0.44,
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "color": "#b7fffa",
+          "n": 3,
+          "r": 38,
+          "life": 0.41
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "color": "#93eeff",
+          "n": 3,
+          "r": 29,
+          "life": 0.47,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "color": "#aafff0",
+          "n": 6,
+          "r": 30,
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "ring",
+        "trail": "bubbles",
+        "size": 1.06
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster_feet",
+            "color": "#7adfff",
+            "n": 3,
+            "r": 29,
+            "life": 0.44,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "color": "#93eeff",
+            "n": 3,
+            "r": 29,
+            "life": 0.47,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_suicune_polar_squall": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "point",
+          "color": "#c9eaff",
+          "n": 7,
+          "r0": 98,
+          "life": 0.82,
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "point",
+          "color": "#a9fce7",
+          "r": 102,
+          "n": 2,
+          "turns": 1.2,
+          "life": 0.81
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "color": "#c2e9ff",
+          "r": 113,
+          "n": 3,
+          "turns": 1.35,
+          "life": 0.53,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "color": "#effbff",
+          "n": 8,
+          "r": 89,
+          "style": "ice",
+          "life": 0.5
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "color": "#b8a7ff",
+          "r": 103,
+          "n": 4,
+          "w": 4,
+          "life": 0.53
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "point",
+            "color": "#c9eaff",
+            "n": 7,
+            "r0": 98,
+            "life": 0.82,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "color": "#c2e9ff",
+            "r": 113,
+            "n": 3,
+            "turns": 1.35,
+            "life": 0.53,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_suicune_mist_veil": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "dome",
+          "at": "caster_feet",
+          "color": "#c9fbf3",
+          "n": 6,
+          "r": 40,
+          "life": 0.53,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#e8e4ff",
+          "n": 3,
+          "r": 34,
+          "w": 3,
+          "life": 0.45
+        }
+      ],
+      "impact": [
+        {
+          "p": "orbit",
+          "at": "target",
+          "color": "#c4fcf4",
+          "n": 4,
+          "r": 27,
+          "life": 0.59,
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "target",
+          "color": "#f4ffff",
+          "size": 18,
+          "life": 0.55
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "dome",
+            "at": "caster_feet",
+            "color": "#c9fbf3",
+            "n": 6,
+            "r": 40,
+            "life": 0.53,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "orbit",
+            "at": "target",
+            "color": "#c4fcf4",
+            "n": 4,
+            "r": 27,
+            "life": 0.59,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "legendary": [
+      "suicune"
+    ]
+  },
+  "pve_pools": {
+    "legendary": [
+      "suicune"
+    ]
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/us/pokedex/suicune",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "unite_role": "https://unite.pokemon.com/en-gb/pokemon/suicune/",
+    "pokken": "https://assets.pokemon.com/assets/cms2/pdf/video-game/pokken/Suicune_Chart_EN.pdf"
+  }
+}

@@ -1,0 +1,848 @@
+{
+  "content_version": "2026-11-06-johto-0219",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 218,
+      "id": "slugma",
+      "name_en": "Slugma",
+      "name_zh": "熔岩虫",
+      "type": "fire",
+      "secondary_type": "",
+      "family_id": "slugma",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/slugma"
+    },
+    {
+      "dex": 219,
+      "id": "magcargo",
+      "name_en": "Magcargo",
+      "name_zh": "熔岩蜗牛",
+      "type": "fire",
+      "secondary_type": "rock",
+      "family_id": "slugma",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/magcargo"
+    }
+  ],
+  "creatures": {
+    "slugma": {
+      "display_name": "SLUGMA",
+      "type": "fire",
+      "secondary_type": "",
+      "max_hp": 128,
+      "attack": 12,
+      "defense": 12,
+      "speed": 93,
+      "radius": 19,
+      "placeholder_color": "c77850",
+      "visual_scale": 0.8,
+      "preferred_range": 109,
+      "moves": [
+        "johto_slugma_flame_burst",
+        "johto_slugma_smog"
+      ],
+      "sprite_dir": "res://assets/pokemon/slugma",
+      "signature": "johto_magcargo_fire_spin",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_slugma_yawn",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "slugma",
+            "name_key": "pokemon.slugma.stage1",
+            "sprite_dir": "res://assets/pokemon/slugma",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.8,
+            "role": "tank",
+            "preferred_range": 109,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "magcargo",
+            "name_key": "pokemon.slugma.stage2",
+            "sprite_dir": "res://assets/pokemon/magcargo",
+            "hp_mult": 1.25,
+            "attack_mult": 1.18,
+            "defense_mult": 1.3,
+            "speed_mult": 0.87,
+            "visual_scale": 1.1,
+            "role": "tank",
+            "preferred_range": 121,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_slugma_flame_burst": {
+      "display_name": "FLAME BURST",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 17,
+      "range": 157,
+      "windup": 0.43,
+      "cooldown": 3.16,
+      "vfx_profile": "johto_slugma_coal",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "flame-burst",
+        "source_url": "https://pokeapi.co/api/v2/move/flame-burst/",
+        "game": "cross-version",
+        "name_en": "Flame Burst",
+        "name_zh": "烈焰溅射"
+      },
+      "projectile_speed": 291,
+      "action_start_interval": 2.22
+    },
+    "johto_slugma_smog": {
+      "display_name": "SMOG",
+      "type": "poison",
+      "kind": "volley",
+      "power": 9,
+      "range": 132,
+      "windup": 0.48,
+      "cooldown": 3.95,
+      "vfx_profile": "johto_slugma_haze",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "smog",
+        "source_url": "https://pokeapi.co/api/v2/move/smog/",
+        "game": "cross-version",
+        "name_en": "Smog",
+        "name_zh": "浊雾"
+      },
+      "projectile_speed": 252,
+      "count": 3,
+      "spread_deg": 31,
+      "action_start_interval": 2.36
+    },
+    "johto_magcargo_lava_plume": {
+      "display_name": "LAVA PLUME",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 20,
+      "range": 147,
+      "windup": 0.49,
+      "cooldown": 3.19,
+      "vfx_profile": "johto_magcargo_basalt",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "lava-plume",
+        "source_url": "https://pokeapi.co/api/v2/move/lava-plume/",
+        "game": "cross-version",
+        "name_en": "Lava Plume",
+        "name_zh": "喷烟"
+      },
+      "projectile_speed": 276,
+      "action_start_interval": 2.28
+    },
+    "johto_magcargo_ancient_power": {
+      "display_name": "ANCIENT POWER",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 18,
+      "range": 178,
+      "windup": 0.48,
+      "cooldown": 3.39,
+      "vfx_profile": "johto_magcargo_relic",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "ancient-power",
+        "source_url": "https://pokeapi.co/api/v2/move/ancient-power/",
+        "game": "cross-version",
+        "name_en": "Ancient Power",
+        "name_zh": "原始之力"
+      },
+      "projectile_speed": 314,
+      "action_start_interval": 2.22
+    },
+    "johto_magcargo_fire_spin": {
+      "display_name": "FIRE SPIN",
+      "type": "fire",
+      "kind": "signature",
+      "power": 43,
+      "range": 174,
+      "windup": 1.18,
+      "cooldown": 0,
+      "vfx_profile": "johto_magcargo_furnace",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "fire-spin",
+        "source_url": "https://pokeapi.co/api/v2/move/fire-spin/",
+        "game": "cross-version",
+        "name_en": "Fire Spin",
+        "name_zh": "火焰旋涡"
+      },
+      "shape": "circle",
+      "radius": 105
+    },
+    "johto_slugma_yawn": {
+      "display_name": "YAWN",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 117,
+      "windup": 0.49,
+      "cooldown": 0,
+      "vfx_profile": "johto_slugma_doze",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "yawn",
+        "source_url": "https://pokeapi.co/api/v2/move/yawn/",
+        "game": "cross-version",
+        "name_en": "Yawn",
+        "name_zh": "哈欠"
+      },
+      "status_target": "enemy",
+      "status": "sleep",
+      "duration": 0.72
+    },
+    "johto_magcargo_recover": {
+      "display_name": "RECOVER",
+      "type": "normal",
+      "kind": "heal",
+      "power": 0,
+      "range": 0,
+      "windup": 0.49,
+      "cooldown": 0,
+      "vfx_profile": "johto_magcargo_mend",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "recover",
+        "source_url": "https://pokeapi.co/api/v2/move/recover/",
+        "game": "cross-version",
+        "name_en": "Recover",
+        "name_zh": "自我再生"
+      },
+      "target": "self",
+      "heal_pct": 0.075
+    }
+  },
+  "loadouts": {
+    "slugma": {
+      "moves": [
+        "johto_slugma_flame_burst",
+        "johto_slugma_smog"
+      ],
+      "signature": "johto_magcargo_fire_spin",
+      "partner_skill": "johto_slugma_yawn",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/slugma/",
+        "methods": {
+          "flame-burst": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 27
+          },
+          "smog": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "fire-spin": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "yawn": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Fire Slugma evolves into Fire/Rock Magcargo. Flame Burst is a level move in Ultra Sun / Ultra Moon."
+      }
+    },
+    "magcargo": {
+      "moves": [
+        "johto_magcargo_lava_plume",
+        "johto_magcargo_ancient_power"
+      ],
+      "signature": "johto_magcargo_fire_spin",
+      "partner_skill": "johto_magcargo_recover",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/magcargo/",
+        "methods": {
+          "lava-plume": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 34
+          },
+          "ancient-power": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 22
+          },
+          "fire-spin": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "recover": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 47
+          }
+        },
+        "note": "Fire Slugma evolves into Fire/Rock Magcargo. Flame Burst is a level move in Ultra Sun / Ultra Moon."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_magcargo_fire_spin": "storm"
+  },
+  "partner_profiles": {
+    "johto_slugma_yawn": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "sleep",
+          "duration": 0.72
+        },
+        {
+          "kind": "advance_cooldown",
+          "target": "ally",
+          "seconds": 0.42
+        }
+      ]
+    },
+    "johto_magcargo_recover": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.065
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "partner_guard",
+          "duration": 1.25
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "slugma": "johto_slugma_yawn",
+    "magcargo": "johto_magcargo_recover"
+  },
+  "vfx_profiles": {
+    "johto_slugma_coal": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 32,
+          "life": 0.36,
+          "color": "#ffe092",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "flame",
+          "size": 12,
+          "life": 0.36,
+          "color": "#ffac72"
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 7,
+          "r": 31,
+          "life": 0.45,
+          "color": "#ffb077",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "style": "rock",
+          "n": 4,
+          "life": 0.38,
+          "color": "#b66348"
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "sparks",
+        "size": 1.12
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 32,
+            "life": 0.36,
+            "color": "#ffe092",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 7,
+            "r": 31,
+            "life": 0.45,
+            "color": "#ffb077",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_slugma_haze": {
+      "type": "poison",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "n": 2,
+          "r": 28,
+          "life": 0.44,
+          "color": "#c899aa",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target",
+          "n": 6,
+          "r": 29,
+          "life": 0.41,
+          "color": "#baa3bf",
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target_feet",
+          "r": 27,
+          "life": 0.42,
+          "color": "#dfb8ce"
+        }
+      ],
+      "travel": {
+        "shape": "blob",
+        "trail": "smoke",
+        "size": 0.9
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "n": 2,
+            "r": 28,
+            "life": 0.44,
+            "color": "#c899aa",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target",
+            "n": 6,
+            "r": 29,
+            "life": 0.41,
+            "color": "#baa3bf",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_magcargo_basalt": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "pillar",
+          "at": "caster_feet",
+          "n": 3,
+          "life": 0.43,
+          "color": "#f3a477",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 34,
+          "life": 0.45,
+          "color": "#d4855e"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "style": "rock",
+          "n": 7,
+          "life": 0.49,
+          "color": "#e28860",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 36,
+          "life": 0.51,
+          "color": "#ffa577"
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "flame",
+          "size": 13,
+          "life": 0.37,
+          "color": "#ffca8a"
+        }
+      ],
+      "travel": {
+        "shape": "clod",
+        "trail": "smoke",
+        "size": 1.23
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "pillar",
+            "at": "caster_feet",
+            "n": 3,
+            "life": 0.43,
+            "color": "#f3a477",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "style": "rock",
+            "n": 7,
+            "life": 0.49,
+            "color": "#e28860",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_magcargo_relic": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 7,
+          "r0": 38,
+          "life": 0.44,
+          "color": "#d0bc99",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 27,
+          "life": 0.39,
+          "color": "#dcc6a7"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 36,
+          "life": 0.49,
+          "color": "#d5b68d",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "shield",
+          "size": 13,
+          "life": 0.4,
+          "color": "#e8d4af"
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 5,
+          "life": 0.37,
+          "color": "#f2dcb7"
+        }
+      ],
+      "travel": {
+        "shape": "rock",
+        "trail": "dust",
+        "size": 1.1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 7,
+            "r0": 38,
+            "life": 0.44,
+            "color": "#d0bc99",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 5,
+            "len": 36,
+            "life": 0.49,
+            "color": "#d5b68d",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_magcargo_furnace": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "r": 62,
+          "n": 3,
+          "life": 0.75,
+          "color": "#f29167",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "flame",
+          "size": 21,
+          "life": 0.63,
+          "color": "#ffd181"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "point",
+          "r": 69,
+          "n": 3,
+          "w": 7,
+          "life": 0.56,
+          "color": "#f5a671",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "point",
+          "n": 9,
+          "life": 0.49,
+          "color": "#ffca7a"
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 19,
+          "r1": 88,
+          "w": 6,
+          "life": 0.54,
+          "color": "#dc694d"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "r": 62,
+            "n": 3,
+            "life": 0.75,
+            "color": "#f29167",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "point",
+            "r": 69,
+            "n": 3,
+            "w": 7,
+            "life": 0.56,
+            "color": "#f5a671",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_slugma_doze": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "zzz",
+          "size": 13,
+          "life": 0.4,
+          "color": "#ded5f1",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "orbit",
+          "at": "target",
+          "n": 3,
+          "r": 22,
+          "life": 0.41,
+          "color": "#d1bfed",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "zzz",
+          "size": 16,
+          "life": 0.47,
+          "color": "#ead7f2"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "zzz",
+            "size": 13,
+            "life": 0.4,
+            "color": "#ded5f1",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "orbit",
+            "at": "target",
+            "n": 3,
+            "r": 22,
+            "life": 0.41,
+            "color": "#d1bfed",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_magcargo_mend": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 28,
+          "life": 0.45,
+          "color": "#d2e4b6",
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "caster",
+          "r": 22,
+          "n": 2,
+          "life": 0.41,
+          "color": "#b0d9a7"
+        }
+      ],
+      "impact": [
+        {
+          "p": "plus",
+          "at": "target",
+          "n": 5,
+          "life": 0.47,
+          "color": "#c0e4ad",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "target_feet",
+          "r": 25,
+          "n": 4,
+          "life": 0.41,
+          "color": "#dcf0b1"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "dome",
+            "at": "caster",
+            "r": 28,
+            "life": 0.45,
+            "color": "#d2e4b6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "plus",
+            "at": "target",
+            "n": 5,
+            "life": 0.47,
+            "color": "#c0e4ad",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "slugma"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "slugma"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

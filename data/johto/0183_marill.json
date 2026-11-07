@@ -1,0 +1,481 @@
+{
+  "content_version": "2026-11-06-johto-0184",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 183,
+      "id": "marill",
+      "name_en": "Marill",
+      "name_zh": "玛力露",
+      "type": "water",
+      "secondary_type": "fairy",
+      "family_id": "marill",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/marill"
+    },
+    {
+      "dex": 184,
+      "id": "azumarill",
+      "name_en": "Azumarill",
+      "name_zh": "玛力露丽",
+      "type": "water",
+      "secondary_type": "fairy",
+      "family_id": "marill",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/azumarill"
+    }
+  ],
+  "creatures": {
+    "marill": {
+      "display_name": "MARILL",
+      "type": "water",
+      "secondary_type": "fairy",
+      "max_hp": 213,
+      "attack": 13,
+      "defense": 12,
+      "speed": 65,
+      "radius": 15,
+      "placeholder_color": "92cfee",
+      "visual_scale": 0.8,
+      "preferred_range": 105,
+      "moves": [
+        "johto_marill_bubble_beam",
+        "johto_marill_rollout"
+      ],
+      "sprite_dir": "res://assets/pokemon/marill",
+      "signature": "johto_azumarill_whirlpool",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_marill_aqua_ring",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "marill",
+            "name_key": "pokemon.marill.stage1",
+            "sprite_dir": "res://assets/pokemon/marill",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.8,
+            "role": "tank",
+            "preferred_range": 105,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "azumarill",
+            "name_key": "pokemon.marill.stage2",
+            "sprite_dir": "res://assets/pokemon/azumarill",
+            "hp_mult": 1.22,
+            "attack_mult": 1.24,
+            "defense_mult": 1.22,
+            "speed_mult": 1.09,
+            "visual_scale": 1.08,
+            "role": "tank",
+            "preferred_range": 46,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_marill_bubble_beam": {
+      "display_name": "BUBBLE BEAM",
+      "type": "water",
+      "kind": "projectile",
+      "power": 13,
+      "range": 183,
+      "windup": 0.4,
+      "cooldown": 2.8,
+      "vfx_profile": "bubble_beam",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "bubble-beam",
+        "source_url": "https://pokeapi.co/api/v2/move/bubble-beam/",
+        "game": "cross-version",
+        "name_en": "Bubble Beam",
+        "name_zh": "泡沫光线"
+      },
+      "projectile_speed": 306,
+      "action_start_interval": 2.02
+    },
+    "johto_marill_rollout": {
+      "display_name": "ROLLOUT",
+      "type": "rock",
+      "kind": "dash",
+      "power": 13,
+      "range": 104,
+      "windup": 0.28,
+      "cooldown": 4.9,
+      "vfx_profile": "rollout",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "rollout",
+        "source_url": "https://pokeapi.co/api/v2/move/rollout/",
+        "game": "cross-version",
+        "name_en": "Rollout",
+        "name_zh": "滚动"
+      },
+      "dash_speed": 345,
+      "dash_distance": 104,
+      "dash_contact_only": true,
+      "dash_min_edge": 14,
+      "action_start_interval": 2.1
+    },
+    "johto_azumarill_play_rough": {
+      "display_name": "PLAY ROUGH",
+      "type": "fairy",
+      "kind": "melee",
+      "power": 15,
+      "range": 52,
+      "windup": 0.31,
+      "cooldown": 3.2,
+      "vfx_profile": "play_rough",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "play-rough",
+        "source_url": "https://pokeapi.co/api/v2/move/play-rough/",
+        "game": "cross-version",
+        "name_en": "Play Rough",
+        "name_zh": "嬉闹"
+      },
+      "action_start_interval": 2.18
+    },
+    "johto_azumarill_liquidation": {
+      "display_name": "LIQUIDATION",
+      "type": "water",
+      "kind": "dash",
+      "power": 13,
+      "range": 128,
+      "windup": 0.34,
+      "cooldown": 5.6,
+      "vfx_profile": "johto_azumarill_surfbreak",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "liquidation",
+        "source_url": "https://pokeapi.co/api/v2/move/liquidation/",
+        "game": "cross-version",
+        "name_en": "Liquidation",
+        "name_zh": "水流裂破"
+      },
+      "dash_speed": 410,
+      "dash_distance": 128,
+      "dash_contact_only": true,
+      "dash_min_edge": 16,
+      "action_start_interval": 2.05
+    },
+    "johto_azumarill_whirlpool": {
+      "display_name": "WHIRLPOOL",
+      "type": "water",
+      "kind": "signature",
+      "power": 34,
+      "range": 153,
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_azumarill_vortex",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "whirlpool",
+        "source_url": "https://pokeapi.co/api/v2/move/whirlpool/",
+        "game": "cross-version",
+        "name_en": "Whirlpool",
+        "name_zh": "潮旋"
+      },
+      "shape": "circle",
+      "radius": 120
+    },
+    "johto_marill_aqua_ring": {
+      "display_name": "AQUA RING",
+      "type": "water",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "aqua_ring",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "aqua-ring",
+        "source_url": "https://pokeapi.co/api/v2/move/aqua-ring/",
+        "game": "cross-version",
+        "name_en": "Aqua Ring",
+        "name_zh": "水流环"
+      },
+      "status_target": "active_ally",
+      "status": "regen",
+      "duration": 2.4
+    }
+  },
+  "loadouts": {
+    "marill": {
+      "moves": [
+        "johto_marill_bubble_beam",
+        "johto_marill_rollout"
+      ],
+      "signature": "johto_azumarill_whirlpool",
+      "partner_skill": "johto_marill_aqua_ring",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/marill/",
+        "methods": {
+          "bubble-beam": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 6
+          },
+          "rollout": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "whirlpool": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "aqua-ring": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 24
+          }
+        },
+        "note": "Johto starts at Marill; the later-generation Azurill is not introduced. Liquidation is a bounded contact rush; Whirlpool is a fixed five-wave zone."
+      }
+    },
+    "azumarill": {
+      "moves": [
+        "johto_azumarill_play_rough",
+        "johto_azumarill_liquidation"
+      ],
+      "signature": "johto_azumarill_whirlpool",
+      "partner_skill": "johto_marill_aqua_ring",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/azumarill/",
+        "methods": {
+          "play-rough": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 25
+          },
+          "liquidation": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "whirlpool": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "aqua-ring": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          }
+        },
+        "note": "Johto starts at Marill; the later-generation Azurill is not introduced. Liquidation is a bounded contact rush; Whirlpool is a fixed five-wave zone."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_azumarill_whirlpool": "storm"
+  },
+  "partner_profiles": {
+    "johto_marill_aqua_ring": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.028
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "regen",
+          "duration": 2.4
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "marill": "johto_marill_aqua_ring",
+    "azumarill": "johto_marill_aqua_ring"
+  },
+  "vfx_profiles": {
+    "johto_azumarill_vortex": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 18,
+          "r1": 53,
+          "w": 3,
+          "life": 0.62,
+          "color": "#86e9ef",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 10,
+          "r0": 66,
+          "life": 0.66,
+          "color": "#99daff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "n": 5,
+          "r": 45,
+          "turns": 1.85,
+          "life": 0.7,
+          "color": "#7ae9ff",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 6,
+          "style": "drops",
+          "life": 0.45,
+          "color": "#b6eaff"
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 16,
+          "r1": 66,
+          "w": 4,
+          "life": 0.55,
+          "color": "#479bd9"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "point",
+            "r0": 18,
+            "r1": 53,
+            "w": 3,
+            "life": 0.62,
+            "color": "#86e9ef",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "n": 5,
+            "r": 45,
+            "turns": 1.85,
+            "life": 0.7,
+            "color": "#7ae9ff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_azumarill_surfbreak": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 32,
+          "life": 0.38,
+          "color": "#7adeff",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 12,
+          "r1": 35,
+          "w": 3,
+          "squash": 0.58,
+          "life": 0.37,
+          "color": "#88cfff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target",
+          "n": 8,
+          "style": "drops",
+          "life": 0.52,
+          "color": "#b2eeff",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 9,
+          "r1": 34,
+          "w": 4,
+          "life": 0.4,
+          "color": "#81bdf8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 32,
+            "life": 0.38,
+            "color": "#7adeff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target",
+            "n": 8,
+            "style": "drops",
+            "life": 0.52,
+            "color": "#b2eeff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "marill"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "marill"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

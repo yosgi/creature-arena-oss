@@ -1,0 +1,498 @@
+{
+  "content_version": "2026-11-07-johto-0249",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 249,
+      "id": "lugia",
+      "name_en": "Lugia",
+      "name_zh": "洛奇亚",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "family_id": "lugia",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/lugia"
+    }
+  ],
+  "creatures": {
+    "lugia": {
+      "display_name": "LUGIA",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "max_hp": 235,
+      "attack": 13,
+      "defense": 13,
+      "speed": 82,
+      "radius": 19,
+      "placeholder_color": "b3cadf",
+      "visual_scale": 1.3,
+      "preferred_range": 122,
+      "moves": [
+        "johto_lugia_extrasensory",
+        "johto_lugia_dragon_tail"
+      ],
+      "sprite_dir": "res://assets/pokemon/lugia",
+      "signature": "johto_lugia_aeroblast",
+      "role": "ranged",
+      "unite_role": "defender",
+      "partner_skill": "johto_lugia_recover",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "lugia",
+            "name_key": "pokemon.lugia.stage1",
+            "sprite_dir": "res://assets/pokemon/lugia",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.3,
+            "role": "ranged",
+            "preferred_range": 122,
+            "move_overrides": {},
+            "full_hp_damage_mult": 0.76
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_lugia_extrasensory": {
+      "display_name": "EXTRASENSORY",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 19,
+      "range": 177,
+      "windup": 0.45,
+      "cooldown": 3.34,
+      "vfx_profile": "johto_lugia_pressure_lens",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "extrasensory",
+        "source_url": "https://pokeapi.co/api/v2/move/extrasensory/",
+        "game": "cross-version",
+        "name_en": "Extrasensory",
+        "name_zh": "神通力"
+      },
+      "projectile_speed": 322,
+      "action_start_interval": 2.24
+    },
+    "johto_lugia_dragon_tail": {
+      "display_name": "DRAGON TAIL",
+      "type": "dragon",
+      "kind": "melee",
+      "power": 18,
+      "range": 59,
+      "windup": 0.38,
+      "cooldown": 4.15,
+      "vfx_profile": "johto_lugia_dragon_sweep",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "dragon-tail",
+        "source_url": "https://pokeapi.co/api/v2/move/dragon-tail/",
+        "game": "cross-version",
+        "name_en": "Dragon Tail",
+        "name_zh": "龙尾"
+      },
+      "action_start_interval": 2.25
+    },
+    "johto_lugia_aeroblast": {
+      "display_name": "AEROBLAST",
+      "type": "flying",
+      "kind": "signature",
+      "power": 46,
+      "range": 300,
+      "windup": 1.28,
+      "cooldown": 0,
+      "vfx_profile": "johto_lugia_white_gale",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "aeroblast",
+        "source_url": "https://pokeapi.co/api/v2/move/aeroblast/",
+        "game": "cross-version",
+        "name_en": "Aeroblast",
+        "name_zh": "气旋攻击"
+      },
+      "shape": "line",
+      "width": 85,
+      "pulse_interval": 0.59,
+      "pulse_count": 4,
+      "pulse_fx": "profile"
+    },
+    "johto_lugia_recover": {
+      "display_name": "RECOVER",
+      "type": "normal",
+      "kind": "heal",
+      "power": 0,
+      "range": 100,
+      "windup": 0.52,
+      "cooldown": 0,
+      "vfx_profile": "johto_lugia_silver_recovery",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "recover",
+        "source_url": "https://pokeapi.co/api/v2/move/recover/",
+        "game": "cross-version",
+        "name_en": "Recover",
+        "name_zh": "自我再生"
+      },
+      "target": "ally",
+      "heal_pct": 0.065
+    }
+  },
+  "loadouts": {
+    "lugia": {
+      "moves": [
+        "johto_lugia_extrasensory",
+        "johto_lugia_dragon_tail"
+      ],
+      "signature": "johto_lugia_aeroblast",
+      "partner_skill": "johto_lugia_recover",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/lugia/",
+        "methods": {
+          "extrasensory": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 36
+          },
+          "dragon-tail": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "aeroblast": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 54
+          },
+          "recover": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 45
+          }
+        },
+        "note": "Aeroblast, Extrasensory and Recover are level-up moves. Dragon Tail is a Scarlet/Violet TM. Multiscale follows the core-series full-HP condition with an arena-specific multiplier."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_lugia_aeroblast": "laser"
+  },
+  "partner_profiles": {
+    "johto_lugia_recover": {
+      "effects": [
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.065
+        },
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.18,
+          "duration": 1.6
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "lugia": "johto_lugia_recover"
+  },
+  "vfx_profiles": {
+    "johto_lugia_pressure_lens": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster",
+          "color": "#c6baff",
+          "r": 28,
+          "life": 0.42,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#cbd8fb",
+          "n": 3,
+          "r": 35,
+          "life": 0.42
+        }
+      ],
+      "impact": [
+        {
+          "p": "converge",
+          "at": "target",
+          "color": "#e2c8ff",
+          "n": 7,
+          "r0": 35,
+          "life": 0.49,
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "color": "#e0eaff",
+          "r": 25,
+          "life": 0.28
+        }
+      ],
+      "travel": {
+        "shape": "wisp",
+        "trail": "spiral",
+        "size": 1.14
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster",
+            "color": "#c6baff",
+            "r": 28,
+            "life": 0.42,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "converge",
+            "at": "target",
+            "color": "#e2c8ff",
+            "n": 7,
+            "r0": 35,
+            "life": 0.49,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_lugia_dragon_sweep": {
+      "type": "dragon",
+      "cast": [
+        {
+          "p": "slash",
+          "at": "caster_feet",
+          "color": "#9eb8eb",
+          "n": 2,
+          "r": 35,
+          "life": 0.4,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target_feet",
+          "color": "#b7d8ff",
+          "n": 4,
+          "r": 45,
+          "life": 0.44,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "target",
+          "color": "#bb9fff",
+          "n": 2,
+          "r": 34,
+          "life": 0.44
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "slash",
+            "at": "caster_feet",
+            "color": "#9eb8eb",
+            "n": 2,
+            "r": 35,
+            "life": 0.4,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target_feet",
+            "color": "#b7d8ff",
+            "n": 4,
+            "r": 45,
+            "life": 0.44,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_lugia_white_gale": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "dome",
+          "at": "caster",
+          "color": "#d5f7ff",
+          "r": 47,
+          "life": 0.75,
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "color": "#98dff2",
+          "n": 9,
+          "r0": 65,
+          "life": 0.75
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#f2f9ff",
+          "n": 4,
+          "r": 59,
+          "life": 0.67
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "color": "#c4f7ff",
+          "n": 3,
+          "r": 50,
+          "turns": 1.46,
+          "life": 0.54,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "color": "#ecf9ff",
+          "n": 4,
+          "r": 54,
+          "w": 4,
+          "life": 0.49
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "dome",
+            "at": "caster",
+            "color": "#d5f7ff",
+            "r": 47,
+            "life": 0.75,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "color": "#c4f7ff",
+            "n": 3,
+            "r": 50,
+            "turns": 1.46,
+            "life": 0.54,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_lugia_silver_recovery": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "plus",
+          "at": "caster",
+          "color": "#d5fffa",
+          "n": 4,
+          "r": 28,
+          "life": 0.5,
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "color": "#b7e9f5",
+          "n": 5,
+          "r0": 41,
+          "life": 0.47
+        }
+      ],
+      "impact": [
+        {
+          "p": "dome",
+          "at": "target",
+          "color": "#caeffa",
+          "r": 39,
+          "life": 0.56,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "target",
+          "color": "#e7fff5",
+          "n": 4,
+          "r": 33,
+          "life": 0.55
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "plus",
+            "at": "caster",
+            "color": "#d5fffa",
+            "n": 4,
+            "r": 28,
+            "life": 0.5,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "dome",
+            "at": "target",
+            "color": "#caeffa",
+            "r": 39,
+            "life": 0.56,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "legendary": [
+      "lugia"
+    ]
+  },
+  "pve_pools": {
+    "legendary": [
+      "lugia"
+    ]
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/us/features/lugia-pokemon-go-raid-battle-tips",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "battle_role": "https://www.pokemon.com/uk/features/a-guide-to-training-legendary-pokemon-in-pokemon-sword-and-pokemon-shield"
+  }
+}

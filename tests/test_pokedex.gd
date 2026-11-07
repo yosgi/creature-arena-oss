@@ -160,7 +160,7 @@ func _filter(overrides: Dictionary) -> Dictionary:
 func _test_model_filters() -> void:
 	var p := _progress()
 	var m = DexModel.new(p, cfg)
-	_check(m.filter_ids(DexModel.default_filter()).size() == 151, "no filter -> 151 entries")
+	_check(m.filter_ids(DexModel.default_filter()).size() == content.forms.size(), "no filter shows the complete catalog")
 	var ids_all: Array[String] = m.filter_ids(DexModel.default_filter())
 	var sorted := true
 	for i in range(1, ids_all.size()):
@@ -183,6 +183,8 @@ func _test_model_filters() -> void:
 	# 搜索
 	_check(m.filter_ids(_filter({"query": "025"})) == ["pikachu"], "number search 025 finds unseen #25 (number is public)")
 	_check(m.filter_ids(_filter({"query": "#25"})) == ["pikachu"], "number search #25")
+	_check(m.filter_ids(_filter({"query": "#251"})) == ["celebi"], "explicit Johto number finds only Celebi")
+	_check(m.filter_ids(_filter({"query": "25"})) == ["pikachu", "ho-oh", "celebi"], "plain numbers still support prefix search")
 	_check(m.filter_ids(_filter({"query": "０２５"})) == ["pikachu"], "full-width digits from IME")
 	_check(m.filter_ids(_filter({"query": "No. 4"})).has("charmander"), "'No. 4' prefix search")
 	_check(m.filter_ids(_filter({"query": "Pikachu"})).is_empty() and m.filter_ids(_filter({"query": "皮卡丘"})).is_empty(), "unseen name (en / zh) never matches")
@@ -229,9 +231,9 @@ func _test_screen(locale: String) -> void:
 	dex.setup(p, icons)
 	vp.add_child(dex)
 	await _frames()
-	_check(dex.cells.size() == 151, "[%s] 151 cells" % locale)
+	_check(dex.cells.size() == content.forms.size(), "[%s] all catalog cells" % locale)
 	_check_layout(dex, "[%s] pokedex" % locale, false)
-	_check(icons.pending() <= 151, "[%s] icons requested lazily" % locale)
+	_check(icons.pending() <= content.forms.size(), "[%s] icons requested lazily" % locale)
 	# 记录每格可见性变化次数，验证筛选只刷新必要条目
 	var toggles := {"n": 0}
 	var ids_before := {}
@@ -242,12 +244,12 @@ func _test_screen(locale: String) -> void:
 	dex.set_filter("type", "fire")
 	var fire: Array[String] = _expected(p, _filter({"type": "fire"}))
 	_check(dex.visible_ids == fire and _visible_cells(dex) == fire.size(), "[%s] type filter shows %d cells" % [locale, fire.size()])
-	_check(int(toggles["n"]) == 151 - fire.size(), "[%s] only changed cells toggled (%d)" % [locale, int(toggles["n"])])
+	_check(int(toggles["n"]) == content.forms.size() - fire.size(), "[%s] only changed cells toggled (%d)" % [locale, int(toggles["n"])])
 	toggles["n"] = 0
 	dex.set_filter("stage", 1)
 	var fire1: Array[String] = _expected(p, _filter({"type": "fire", "stage": 1}))
 	_check(dex.visible_ids == fire1 and int(toggles["n"]) == fire.size() - fire1.size(), "[%s] adding stage filter toggles only %d cells" % [locale, fire.size() - fire1.size()])
-	_check(dex.result_label.text == Loc.t("pokedex.filter.result", {"shown": fire1.size(), "total": 151}), "[%s] result count text (%s)" % [locale, dex.result_label.text])
+	_check(dex.result_label.text == Loc.t("pokedex.filter.result", {"shown": fire1.size(), "total": content.forms.size()}), "[%s] result count text (%s)" % [locale, dex.result_label.text])
 	_check(dex.type_option.get_item_text(dex.type_option.selected) == Loc.t("type.fire"), "[%s] type dropdown shows selection" % locale)
 	_check(not dex.clear_button.disabled and dex.hint_label.visible, "[%s] clear enabled; unseen-attribute hint shown" % locale)
 	_check_layout(dex, "[%s] pokedex filtered" % locale, false)
@@ -259,7 +261,7 @@ func _test_screen(locale: String) -> void:
 	_check(dex.visible_ids.is_empty() and dex.empty_label.visible, "[%s] unseen + attributes -> empty with message" % locale)
 	_check_layout(dex, "[%s] pokedex empty result" % locale, false)
 	dex.clear_button.pressed.emit()
-	_check(dex.visible_ids.size() == 151 and _visible_cells(dex) == 151 and dex.clear_button.disabled and dex.filter == DexModel.default_filter(), "[%s] clear resets all filters" % locale)
+	_check(dex.visible_ids.size() == content.forms.size() and _visible_cells(dex) == content.forms.size() and dex.clear_button.disabled and dex.filter == DexModel.default_filter(), "[%s] clear resets all filters" % locale)
 	_check(dex.type_option.selected == 0 and dex.role_option.selected == 0 and dex.stage_option.selected == 0 and (dex.state_buttons["all"] as Button).button_pressed, "[%s] controls reset" % locale)
 	# 搜索框（输入法提交后 text_changed）
 	dex.search_edit.text = "025"

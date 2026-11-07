@@ -1,0 +1,531 @@
+{
+  "content_version": "2026-11-07-johto-0250",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 250,
+      "id": "ho-oh",
+      "name_en": "Ho-Oh",
+      "name_zh": "凤王",
+      "type": "fire",
+      "secondary_type": "flying",
+      "family_id": "ho-oh",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/ho-oh"
+    }
+  ],
+  "creatures": {
+    "ho-oh": {
+      "display_name": "HO-OH",
+      "type": "fire",
+      "secondary_type": "flying",
+      "max_hp": 224,
+      "attack": 14,
+      "defense": 12,
+      "speed": 85,
+      "radius": 19,
+      "placeholder_color": "e4956c",
+      "visual_scale": 1.32,
+      "preferred_range": 133,
+      "moves": [
+        "johto_ho_oh_air_cutter",
+        "johto_ho_oh_flamethrower"
+      ],
+      "sprite_dir": "res://assets/pokemon/ho-oh",
+      "signature": "johto_ho_oh_sacred_fire",
+      "role": "ranged",
+      "unite_role": "defender",
+      "partner_skill": "johto_ho_oh_life_dew",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "ho-oh",
+            "name_key": "pokemon.ho-oh.stage1",
+            "sprite_dir": "res://assets/pokemon/ho-oh",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.32,
+            "role": "ranged",
+            "preferred_range": 133,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_ho_oh_air_cutter": {
+      "display_name": "AIR CUTTER",
+      "type": "flying",
+      "kind": "volley",
+      "power": 10,
+      "range": 154,
+      "windup": 0.39,
+      "cooldown": 3.4,
+      "vfx_profile": "johto_ho_oh_feather_shear",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "air-cutter",
+        "source_url": "https://pokeapi.co/api/v2/move/air-cutter/",
+        "game": "cross-version",
+        "name_en": "Air Cutter",
+        "name_zh": "空气利刃"
+      },
+      "count": 2,
+      "spread_deg": 19,
+      "projectile_speed": 346,
+      "action_start_interval": 2.13
+    },
+    "johto_ho_oh_flamethrower": {
+      "display_name": "FLAMETHROWER",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 18,
+      "range": 178,
+      "windup": 0.45,
+      "cooldown": 3.6,
+      "vfx_profile": "johto_ho_oh_rainbow_flare",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "flamethrower",
+        "source_url": "https://pokeapi.co/api/v2/move/flamethrower/",
+        "game": "cross-version",
+        "name_en": "Flamethrower",
+        "name_zh": "喷射火焰"
+      },
+      "projectile_speed": 320,
+      "action_start_interval": 2.24
+    },
+    "johto_ho_oh_sacred_fire": {
+      "display_name": "SACRED FIRE",
+      "type": "fire",
+      "kind": "signature",
+      "power": 54,
+      "range": 214,
+      "windup": 1.19,
+      "cooldown": 0,
+      "vfx_profile": "johto_ho_oh_sacred_crest",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "sacred-fire",
+        "source_url": "https://pokeapi.co/api/v2/move/sacred-fire/",
+        "game": "cross-version",
+        "name_en": "Sacred Fire",
+        "name_zh": "神圣之火"
+      },
+      "shape": "circle",
+      "radius": 92,
+      "pulse_fx": "profile",
+      "pulse_ally_heal_pct": 0.075,
+      "leave_field": false
+    },
+    "johto_ho_oh_life_dew": {
+      "display_name": "LIFE DEW",
+      "type": "water",
+      "kind": "heal",
+      "power": 0,
+      "range": 116,
+      "windup": 0.49,
+      "cooldown": 0,
+      "vfx_profile": "johto_ho_oh_dawn_dew",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "life-dew",
+        "source_url": "https://pokeapi.co/api/v2/move/life-dew/",
+        "game": "cross-version",
+        "name_en": "Life Dew",
+        "name_zh": "生命水滴"
+      },
+      "target": "ally",
+      "heal_pct": 0.07
+    }
+  },
+  "loadouts": {
+    "ho-oh": {
+      "moves": [
+        "johto_ho_oh_air_cutter",
+        "johto_ho_oh_flamethrower"
+      ],
+      "signature": "johto_ho_oh_sacred_fire",
+      "partner_skill": "johto_ho_oh_life_dew",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/ho-oh/",
+        "methods": {
+          "air-cutter": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "flamethrower": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "sacred-fire": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 54
+          },
+          "life-dew": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 9
+          }
+        },
+        "note": "Sacred Fire and Life Dew are level-up moves. Regenerator uses an active return trigger. Sacred Fire adds an ally heal at its delayed impact as an arena adaptation."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_ho_oh_sacred_fire": "delayed"
+  },
+  "partner_profiles": {
+    "johto_ho_oh_life_dew": {
+      "effects": [
+        {
+          "kind": "clear_status",
+          "target": "weakest_ally",
+          "status": "heal_block"
+        },
+        {
+          "kind": "heal",
+          "target": "weakest_ally",
+          "pct": 0.07
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "ho-oh": "johto_ho_oh_life_dew"
+  },
+  "vfx_profiles": {
+    "johto_ho_oh_feather_shear": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "color": "#fff4c5",
+          "n": 3,
+          "r": 34,
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#9ae1bf",
+          "n": 3,
+          "r": 33,
+          "life": 0.38
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "color": "#fffbd5",
+          "n": 3,
+          "r": 32,
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "target",
+          "color": "#a3e1c0",
+          "len": 23,
+          "life": 0.37
+        }
+      ],
+      "travel": {
+        "shape": "crescent",
+        "trail": "wind",
+        "size": 1.01
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "color": "#fff4c5",
+            "n": 3,
+            "r": 34,
+            "life": 0.43,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "color": "#fffbd5",
+            "n": 3,
+            "r": 32,
+            "life": 0.43,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_ho_oh_rainbow_flare": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "color": "#ff9c6d",
+          "n": 2,
+          "r": 29,
+          "turns": 1.5,
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "color": "#fce080",
+          "n": 4,
+          "len": 34,
+          "life": 0.42
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "color": "#fbe083",
+          "n": 6,
+          "r": 32,
+          "life": 0.44,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "target_feet",
+          "color": "#f46e6d",
+          "n": 5,
+          "r": 35,
+          "life": 0.41
+        }
+      ],
+      "travel": {
+        "shape": "flame",
+        "trail": "sparks",
+        "size": 1.16
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "color": "#ff9c6d",
+            "n": 2,
+            "r": 29,
+            "turns": 1.5,
+            "life": 0.43,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "color": "#fbe083",
+            "n": 6,
+            "r": 32,
+            "life": 0.44,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_ho_oh_sacred_crest": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "point",
+          "color": "#ffd575",
+          "n": 5,
+          "r": 75,
+          "w": 5,
+          "life": 0.78,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "point",
+          "color": "#8de7c7",
+          "n": 5,
+          "r": 71,
+          "life": 0.71
+        },
+        {
+          "p": "converge",
+          "at": "point",
+          "color": "#f9b9c6",
+          "n": 7,
+          "r0": 96,
+          "life": 0.76
+        }
+      ],
+      "impact": [
+        {
+          "p": "dome",
+          "at": "point",
+          "color": "#fff1aa",
+          "r": 92,
+          "life": 0.67,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "color": "#ff926b",
+          "n": 4,
+          "r": 99,
+          "w": 5,
+          "life": 0.6
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "color": "#a8e8ca",
+          "n": 5,
+          "r": 79,
+          "w": 4,
+          "life": 0.62
+        },
+        {
+          "p": "pillar",
+          "at": "point",
+          "color": "#ffe691",
+          "n": 5,
+          "r": 62,
+          "life": 0.58
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "point",
+            "color": "#ffd575",
+            "n": 5,
+            "r": 75,
+            "w": 5,
+            "life": 0.78,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "dome",
+            "at": "point",
+            "color": "#fff1aa",
+            "r": 92,
+            "life": 0.67,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_ho_oh_dawn_dew": {
+      "type": "water",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "color": "#bffbee",
+          "n": 5,
+          "r": 32,
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "caster",
+          "color": "#eafcff",
+          "n": 5,
+          "life": 0.44
+        }
+      ],
+      "impact": [
+        {
+          "p": "plus",
+          "at": "target",
+          "color": "#a7f1d6",
+          "n": 5,
+          "r": 33,
+          "life": 0.61,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "target_feet",
+          "color": "#b7edff",
+          "n": 3,
+          "r": 36,
+          "w": 3,
+          "life": 0.5
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "color": "#bffbee",
+            "n": 5,
+            "r": 32,
+            "life": 0.45,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "plus",
+            "at": "target",
+            "color": "#a7f1d6",
+            "n": 5,
+            "r": 33,
+            "life": 0.61,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "legendary": [
+      "ho-oh"
+    ]
+  },
+  "pve_pools": {
+    "legendary": [
+      "ho-oh"
+    ]
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/uk/features/ho-oh-pokemon-go-raid-battle-tips",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "unite_role": "https://unite.pokemon.com/en-us/pokemon/ho-oh/",
+    "core_series": "https://www.pokemon.com/uk/features/a-guide-to-training-legendary-pokemon-in-pokemon-sword-and-pokemon-shield"
+  }
+}

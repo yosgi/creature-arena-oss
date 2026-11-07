@@ -187,6 +187,8 @@ func play_event(ev: Dictionary, viewer_side: String) -> bool:
 
 # 纯映射（不播放）：按事件类型与条件选 sfx id；不该播放时返回 ""
 func resolve_event(ev: Dictionary, viewer_side: String) -> String:
+	if str(ev.get("type", "")) == "signature_resolved" and bool(ev.get("deferred_impact", false)):
+		return ""
 	# 持续伤害与恢复会在四人战中频繁跳数；保留施放和直接命中的声音。
 	if bool(ev.get("periodic", false)) and str(ev.get("type", "")) in ["heal", "damage"]:
 		return ""

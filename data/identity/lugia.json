@@ -1,0 +1,85 @@
+{
+  "family_id": "lugia",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "lugia": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "storm_guardian",
+      "preferred_range": 122,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.43,
+        "kite_bias": 0.41,
+        "strafe_bias": 0.36,
+        "guard_bias": 0.81,
+        "retreat_hp_ratio": 0.14,
+        "chase_seconds": 1.25
+      },
+      "vfx": "johto_lugia_pressure_lens",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_lugia.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "storm_guardian": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "lugia_distant_pressure",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_lugia_extrasensory"
+            ],
+            "require": {
+              "distance_min": 112
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "quashed",
+              "duration": 1.6
+            }
+          ],
+          "decision": "lugia_distant_pressure",
+          "vfx": "johto_lugia_pressure_lens",
+          "sfx": ""
+        },
+        {
+          "id": "lugia_tail_peel",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_lugia_dragon_tail"
+            ]
+          },
+          "icd": 4.35,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 50,
+              "duration": 0.24
+            }
+          ],
+          "decision": "lugia_tail_peel",
+          "vfx": "johto_lugia_dragon_sweep",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

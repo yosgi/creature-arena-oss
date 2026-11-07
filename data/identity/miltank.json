@@ -1,0 +1,71 @@
+{
+  "family_id": "miltank",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "miltank": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "steady_breath",
+      "preferred_range": 50,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.68,
+        "guard_bias": 0.38,
+        "kite_bias": 0.12,
+        "strafe_bias": 0.35,
+        "retreat_hp_ratio": 0.18,
+        "chase_seconds": 2.8
+      },
+      "vfx": "johto_miltank_hoof_check",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_miltank.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "steady_breath": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "miltank_steady_breath",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_miltank_play_rough"
+            ],
+            "require": {
+              "self_hp_below": 0.58
+            }
+          },
+          "icd": 5.2,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_miltank_milk_drink"
+              ],
+              "reduce": 1.35
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.05
+            }
+          ],
+          "decision": "miltank_steady_breath",
+          "vfx": "johto_miltank_hoof_check",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

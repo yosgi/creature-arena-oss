@@ -1,0 +1,406 @@
+{
+  "family_id": "cyndaquil",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "cyndaquil": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "timid_ember",
+      "preferred_range": 170,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "kite_bias": 0.65,
+        "kite_budget": 2,
+        "kite_step_px": 65,
+        "retreat_hp_ratio": 0.35
+      },
+      "vfx": "johto_lava_plume",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_cyndaquil.gd",
+        "phone_verified": false
+      }
+    },
+    "quilava": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "rolling_blaze",
+      "preferred_range": 145,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "kite_bias": 0.65,
+        "kite_budget": 2,
+        "kite_step_px": 65,
+        "retreat_hp_ratio": 0.35
+      },
+      "vfx": "johto_lava_plume",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_cyndaquil.gd",
+        "phone_verified": false
+      }
+    },
+    "typhlosion": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "artillery",
+      "identity_key": "volcanic_core",
+      "preferred_range": 165,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "kite_bias": 0.35,
+        "kite_budget": 2,
+        "kite_step_px": 65,
+        "retreat_hp_ratio": 0.35
+      },
+      "vfx": "johto_lava_plume",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_cyndaquil.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "timid_ember": {
+      "counters": {
+        "heat": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "timid_ember_warm",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_cyndaquil_ember",
+              "johto_cyndaquil_swift"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "timid_ember_ignite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_cyndaquil_ember",
+              "johto_cyndaquil_swift"
+            ],
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 3
+              }
+            }
+          },
+          "icd": 1.2,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat"
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 1.8
+            }
+          ],
+          "decision": "timid_ember_ignite",
+          "vfx": "johto_lava_plume",
+          "sfx": "hit_light"
+        },
+        {
+          "id": "timid_ember_blaze",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.33
+            }
+          },
+          "icd": 9,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "attack_up_1",
+              "duration": 3
+            }
+          ],
+          "decision": "timid_ember_blaze",
+          "vfx": "johto_lava_plume",
+          "sfx": "status_buff"
+        }
+      ]
+    },
+    "rolling_blaze": {
+      "counters": {
+        "heat": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "rolling_blaze_warm",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_cyndaquil_ember",
+              "johto_quilava_flame_wheel"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "rolling_blaze_ignite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_cyndaquil_ember",
+              "johto_quilava_flame_wheel"
+            ],
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 3
+              }
+            }
+          },
+          "icd": 1.2,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat"
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 2.1
+            },
+            {
+              "do": "buff",
+              "status": "speed_up_2",
+              "duration": 1.2
+            }
+          ],
+          "decision": "rolling_blaze_ignite",
+          "vfx": "johto_lava_plume",
+          "sfx": "hit_light"
+        },
+        {
+          "id": "rolling_blaze_blaze",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.33
+            }
+          },
+          "icd": 9,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "attack_up_1",
+              "duration": 3
+            }
+          ],
+          "decision": "rolling_blaze_blaze",
+          "vfx": "johto_lava_plume",
+          "sfx": "status_buff"
+        }
+      ]
+    },
+    "volcanic_core": {
+      "counters": {
+        "heat": {
+          "max": 3,
+          "decay_seconds": 5.0,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "volcanic_core_warm",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_typhlosion_lava_plume",
+              "johto_cyndaquil_swift"
+            ]
+          },
+          "icd": 0.5,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "heat",
+              "n": 1
+            }
+          ],
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "volcanic_core_ignite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_typhlosion_lava_plume",
+              "johto_cyndaquil_swift"
+            ],
+            "require": {
+              "counter": {
+                "id": "heat",
+                "min": 3
+              }
+            }
+          },
+          "icd": 1.2,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "heat"
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 2.4
+            },
+            {
+              "do": "zone",
+              "at": "target",
+              "radius": 48,
+              "duration": 1.2,
+              "interval": 0.6,
+              "power": 2,
+              "type": "fire"
+            }
+          ],
+          "decision": "volcanic_core_ignite",
+          "vfx": "johto_lava_plume",
+          "sfx": "hit_light"
+        },
+        {
+          "id": "volcanic_core_blaze",
+          "trigger": {
+            "on": "damaged",
+            "require": {
+              "self_hp_below": 0.33
+            }
+          },
+          "icd": 9,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "attack_up_1",
+              "duration": 3
+            }
+          ],
+          "decision": "volcanic_core_blaze",
+          "vfx": "johto_lava_plume",
+          "sfx": "status_buff"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {
+    "johto_lava_plume": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 30,
+          "color": "#ffba63",
+          "life": 0.55,
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "sparks",
+        "size": 0.85
+      },
+      "impact": [
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 32,
+          "color": "#ffb14e",
+          "life": 0.2,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "embers",
+          "life": 0.5
+        }
+      ],
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 30,
+            "color": "#ffba63",
+            "life": 0.55,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "flash",
+            "at": "target",
+            "r": 32,
+            "color": "#ffb14e",
+            "life": 0.2,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sfx_sounds": {}
+}

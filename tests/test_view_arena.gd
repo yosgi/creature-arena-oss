@@ -514,6 +514,8 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 # v3 事件逐项：进化、伙伴入场 / 技能 / 退场、木桶生命周期与奖励、状态、场地技能、木桶作为攻击目标
 func _test_v3_events() -> void:
 	var sim = UiMock.new()
+	# The visual mock keeps Pikachu → Raichu as a two-form sequence.
+	sim.config.creature("pikachu")["evolution"]["stages"][1]["name_key"] = "pokemon.pikachu.stage3"
 	sim.drain_events()   # 开局的 unit_spawned 等不参与本测试（入场缩放会干扰体型断言）
 	var view := _make_view(sim)
 	view.set_field_rect(Rect2(0, 206, 720, 758))

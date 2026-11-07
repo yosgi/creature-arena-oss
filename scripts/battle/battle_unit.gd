@@ -38,6 +38,7 @@ var max_hp: int = 1
 var hp: int = 1
 var attack: int = 1
 var defense: int = 1
+var full_hp_damage_mult: float = 1.0
 var speed: float = 0.0
 var radius: float = 16.0            # 当前阶段的碰撞 / 受击半径 = base_radius × radius_mult（v5）
 var preferred_range: float = 100.0
@@ -183,7 +184,7 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	# v7：旧职业只作移动画像回退；五定位 / 姿态 / 个性来自个性层写入的阶段条目（BattleConfig.apply_identity）
 	var legacy_style := String(entry.get("role", creature.get("role", "ranged")))
 	move_style = String(entry.get("move_style", legacy_style))
-	role = String(creature.get("unite_role", ""))
+	role = String(entry.get("unite_role", creature.get("unite_role", "")))
 	if role == "":
 		role = String(LEGACY_ROLE_MAP.get(String(creature.get("role", legacy_style)), "attacker"))
 	stance = String(entry.get("stance", ""))
@@ -198,6 +199,7 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 	max_hp = maxi(1, int(round(float(base_max_hp) * float(entry.get("hp_mult", 1.0)) * bonus_hp_mult)))
 	attack = maxi(1, int(round(float(base_attack) * float(entry.get("attack_mult", 1.0)) * bonus_attack_mult)))
 	defense = maxi(1, int(round(float(base_defense) * float(entry.get("defense_mult", 1.0)) * bonus_defense_mult)))
+	full_hp_damage_mult = clampf(float(entry.get("full_hp_damage_mult", 1.0)), 0.5, 1.0)
 	speed = base_speed * float(entry.get("speed_mult", 1.0)) * move_speed_mult
 	var base_visual_scale := maxf(0.1, float(creature.get("visual_scale", 1.0)))
 	var dflt := base_visual_scale * default_scale(scale_defaults, max_evolution_stage, evolution_stage)

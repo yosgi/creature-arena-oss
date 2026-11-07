@@ -1,0 +1,185 @@
+{
+  "family_id": "wooper",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "wooper": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark",
+      "identity_key": "mud_slick",
+      "preferred_range": 85,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.2,
+        "strafe_bias": 0.22,
+        "retreat_hp_ratio": 0.22,
+        "guard_bias": 0.69
+      },
+      "vfx": "johto_wooper_mud",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_wooper.gd",
+        "phone_verified": false
+      }
+    },
+    "quagsire": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "zone_holder",
+      "identity_key": "quiet_marsh",
+      "preferred_range": 121,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.43,
+        "kite_bias": 0.27,
+        "strafe_bias": 0.18,
+        "retreat_hp_ratio": 0.23,
+        "guard_bias": 0.75
+      },
+      "vfx": "johto_quagsire_silt_wave",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_wooper.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "mud_slick": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "wooper_mud_slow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_wooper_mud_bomb"
+            ]
+          },
+          "icd": 2.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.2
+            }
+          ],
+          "decision": "wooper_mud_slow",
+          "vfx": "johto_wooper_mud",
+          "sfx": ""
+        },
+        {
+          "id": "wooper_slick_counter",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_wooper_aqua_tail"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.2,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.75
+            }
+          ],
+          "decision": "wooper_slick_counter",
+          "vfx": "aqua_tail",
+          "sfx": ""
+        }
+      ]
+    },
+    "quiet_marsh": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "quagsire_heavy_silt",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_quagsire_muddy_water"
+            ]
+          },
+          "icd": 2.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.5
+            }
+          ],
+          "decision": "quagsire_heavy_silt",
+          "vfx": "johto_quagsire_silt_wave",
+          "sfx": "",
+          "icd_scope": "target"
+        },
+        {
+          "id": "quagsire_silt_counter",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_quagsire_muddy_water"
+            ],
+            "require": {
+              "self_status": "fortify"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "type": "ground",
+              "power": 7
+            }
+          ],
+          "decision": "quagsire_silt_counter",
+          "vfx": "johto_wooper_mud",
+          "sfx": ""
+        },
+        {
+          "id": "quagsire_amnesia_reset",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_quagsire_amnesia"
+            ]
+          },
+          "icd": 8.6,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "crit_guard",
+              "duration": 1.8
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_quagsire_muddy_water"
+              ],
+              "reduce": 0.8
+            }
+          ],
+          "decision": "quagsire_amnesia_reset",
+          "vfx": "amnesia",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

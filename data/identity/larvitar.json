@@ -1,0 +1,223 @@
+{
+  "family_id": "larvitar",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "larvitar": {
+      "stage": 1,
+      "role_source": "unite",
+      "stance": "bruiser",
+      "identity_key": "rock_guts",
+      "preferred_range": 60,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.64,
+        "kite_bias": 0.12,
+        "strafe_bias": 0.3,
+        "guard_bias": 0.39,
+        "retreat_hp_ratio": 0.2,
+        "chase_seconds": 2.8
+      },
+      "vfx": "johto_larvitar_jaw_sparks",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_larvitar.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-au/pokemon/tyranitar/"
+    },
+    "pupitar": {
+      "stage": 2,
+      "role_source": "unite",
+      "stance": "charger",
+      "identity_key": "shell_thrust",
+      "preferred_range": 76,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.61,
+        "kite_bias": 0.13,
+        "strafe_bias": 0.42,
+        "guard_bias": 0.55,
+        "retreat_hp_ratio": 0.23,
+        "chase_seconds": 2.55
+      },
+      "vfx": "johto_pupitar_shale_fan",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_larvitar.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-au/pokemon/tyranitar/"
+    },
+    "tyranitar": {
+      "stage": 3,
+      "role_source": "unite",
+      "stance": "close_controller",
+      "identity_key": "sand_stream",
+      "preferred_range": 66,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.71,
+        "kite_bias": 0.09,
+        "strafe_bias": 0.32,
+        "guard_bias": 0.48,
+        "retreat_hp_ratio": 0.21,
+        "chase_seconds": 2.8
+      },
+      "vfx": "johto_tyranitar_dusk_wave",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_larvitar.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-au/pokemon/tyranitar/"
+    }
+  },
+  "identities": {
+    "rock_guts": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "larvitar_guts",
+          "trigger": {
+            "on": "damaged",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "self_hp_below": 0.64
+            }
+          },
+          "icd": 8.0,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "attack_up_1",
+              "duration": 1.7
+            }
+          ],
+          "decision": "larvitar_guts",
+          "vfx": "johto_larvitar_jaw_sparks",
+          "sfx": ""
+        }
+      ]
+    },
+    "shell_thrust": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "pupitar_shell_contact",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_pupitar_thrash"
+            ]
+          },
+          "icd": 5.3,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.6
+            }
+          ],
+          "decision": "pupitar_shell_contact",
+          "vfx": "johto_pupitar_shell_burst",
+          "sfx": ""
+        },
+        {
+          "id": "pupitar_following_shale",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_pupitar_rock_slide"
+            ],
+            "require": {
+              "self_status": "partner_guard"
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_pupitar_thrash"
+              ],
+              "reduce": 0.65
+            }
+          ],
+          "decision": "pupitar_following_shale",
+          "vfx": "johto_pupitar_shale_fan",
+          "sfx": ""
+        }
+      ]
+    },
+    "sand_stream": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "tyranitar_sand_stream",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_tyranitar_sand_tomb"
+            ]
+          },
+          "icd": 4.1,
+          "effects": [
+            {
+              "do": "zone",
+              "id": "tyranitar_sand_trap",
+              "at": "target",
+              "type": "ground",
+              "radius": 57,
+              "duration": 1.85,
+              "interval": 0.64,
+              "status": "slow",
+              "status_duration": 0.75
+            }
+          ],
+          "decision": "tyranitar_sand_stream",
+          "vfx": "johto_tyranitar_sand_trap",
+          "sfx": ""
+        },
+        {
+          "id": "tyranitar_close_pulse",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_tyranitar_dark_pulse"
+            ],
+            "require": {
+              "distance_max": 68
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_tyranitar_sand_tomb"
+              ],
+              "reduce": 0.85
+            }
+          ],
+          "decision": "tyranitar_close_pulse",
+          "vfx": "johto_tyranitar_dusk_wave",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

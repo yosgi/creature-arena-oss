@@ -10,6 +10,8 @@ const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
 const STRICT := true
 const EXPECTED_FAMILIES := 44
@@ -59,10 +61,14 @@ var _temp_stances: Dictionary = {}
 func _initialize() -> void:
 	_cfg = BattleConfig.load_default()
 	_canon = _read("res://data/moves_canon.json")
-	_vfx_global = (_read("res://data/vfx_profiles.json").get("profiles", {}) as Dictionary)
+	_vfx_global = RosterCatalog.extend_section(_read("res://data/vfx_profiles.json").get("profiles", {}), "vfx_profiles")
 	_sfx_global = (_read("res://data/sfx_config.json").get("sounds", {}) as Dictionary)
 	for b in BATCHES:
 		_texts[b] = _read("res://data/i18n/identity_%s.json" % b)
+	var expansion_text := _read("res://data/i18n/identity_johto.json")
+	for batch in _texts:
+		for locale in ["en", "zh_CN"]:
+			_texts[batch][locale].merge(expansion_text.get(locale, {}))
 	var roles: Dictionary = IdentityData.roles()
 	_limits = roles.get("limits", {})
 	_temp_stances = roles.get("temp_stances", {})
@@ -164,6 +170,8 @@ func _test_signature_hit_patterns() -> void:
 
 func _test_families() -> Dictionary:
 	var stats := {"forms": 0, "implemented": 0, "skeleton": 0}
+	var content = ContentIndex.load_default()
+	var original_forms := 0
 	# The strict identity contract audits the first 100 authored forms; the
 	# additional Gen 1 role/stance baselines have their own roster test.
 	var ids := IdentityData.family_ids().slice(0, EXPECTED_FAMILIES)
@@ -194,6 +202,8 @@ func _test_families() -> Dictionary:
 			var e: Dictionary = forms[form_id]
 			prev_forms.append(form_id)
 			stats["forms"] = int(stats["forms"]) + 1
+			if int(content.form(form_id).get("dex", 0)) <= 151:
+				original_forms += 1
 			var implemented := bool((e.get("audit", {}) as Dictionary).get("implemented", false))
 			if implemented:
 				stats["implemented"] = int(stats["implemented"]) + 1
@@ -221,7 +231,7 @@ func _test_families() -> Dictionary:
 			if (sig_owner[s] as Dictionary).size() == 1:
 				unique = true
 		_check(unique, "%s has at least one rule signature (trigger + require keys + effects) no other family uses" % fid)
-	_check(int(stats["forms"]) == EXPECTED_FORMS, "%d forms in total (%d)" % [EXPECTED_FORMS, int(stats["forms"])])
+	_check(original_forms == EXPECTED_FORMS, "%d original forms (%d)" % [EXPECTED_FORMS, original_forms])
 	if STRICT:
 		_check(int(stats["skeleton"]) == 0, "STRICT: every form implemented (%d skeleton left)" % int(stats["skeleton"]))
 	return stats

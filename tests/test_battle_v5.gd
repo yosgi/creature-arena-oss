@@ -34,6 +34,8 @@ const EXPIRE_REASONS := ["expired", "woke", "replaced", "swap", "faint"]
 const COOP_A1 := ["pikachu", "squirtle", "bulbasaur"]
 const COOP_A2 := ["charmander", "geodude", "abra"]
 
+const EvolutionFixture := preload("res://tests/evolution_fixture.gd")
+
 var _base: Dictionary = {}
 var _passes: int = 0
 var _failures: Array[String] = []
@@ -41,7 +43,9 @@ var _current_test: String = ""
 
 
 func _initialize() -> void:
-	_base = BattleConfig.load_default().data
+	var config = BattleConfig.load_default()
+	EvolutionFixture.begin_at_form(config, "pikachu", "pikachu")
+	_base = config.data
 	_check(not _base.is_empty(), "config loads")
 	_run("persistent_swap_card", _test_swap_persistent)
 	_run("persistent_swap_snapshot_dedupe", _test_swap_snapshot)

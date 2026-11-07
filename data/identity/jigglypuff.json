@@ -4,7 +4,7 @@
   "batch": "b",
   "forms": {
     "jigglypuff": {
-      "stage": 1,
+      "stage": 2,
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/wigglytuff/",
       "stance": "close_controller",
@@ -46,7 +46,7 @@
       }
     },
     "wigglytuff": {
-      "stage": 2,
+      "stage": 3,
       "role_source": "unite",
       "source_url": "https://unite.pokemon.com/en-us/pokemon/wigglytuff/",
       "stance": "close_controller",
@@ -85,6 +85,33 @@
         "design": true,
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
+        "phone_verified": false
+      }
+    },
+    "igglybuff": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "close_controller",
+      "identity_key": "pocket_lullaby",
+      "preferred_range": 84,
+      "action_interval_multiplier": 1.0,
+      "move_speed_multiplier": 1.0,
+      "ai_profile": {
+        "aggression": 0.53,
+        "kite_bias": 0.18,
+        "escort_px": 46,
+        "retreat_hp_ratio": 0.31
+      },
+      "moves": [
+        "johto_igglybuff_dazzling_gleam",
+        "johto_igglybuff_sing"
+      ],
+      "vfx": "johto_igglybuff_sing",
+      "sfx": "identity_jigglypuff",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_igglybuff.gd",
         "phone_verified": false
       }
     }
@@ -298,6 +325,35 @@
           "decision": "puff_up",
           "vfx": "identity_wigglytuff",
           "sfx": "identity_jigglypuff"
+        }
+      ]
+    },
+    "pocket_lullaby": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "igglybuff_lullaby_guard",
+          "trigger": {
+            "on": "status_applied",
+            "moves": [
+              "johto_igglybuff_sing"
+            ],
+            "statuses": [
+              "sleep"
+            ]
+          },
+          "icd": 7.2,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "lowest_ally",
+              "status": "partner_guard",
+              "duration": 1.65
+            }
+          ],
+          "decision": "igglybuff_lullaby_guard",
+          "vfx": "johto_igglybuff_sing",
+          "sfx": ""
         }
       ]
     }

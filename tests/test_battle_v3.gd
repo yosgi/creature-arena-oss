@@ -8,6 +8,7 @@ extends SceneTree
 # 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
 const Serde := preload("res://scripts/net/serde.gd")
 
@@ -88,6 +89,8 @@ const BOT_SWAP_HP := 0.4
 const BOT_EVOLVE_MIN_HP := 0.3
 const STUCK_SAMPLE_TICKS := 6
 
+const EvolutionFixture := preload("res://tests/evolution_fixture.gd")
+
 var _base: Dictionary = {}
 var _passes: int = 0
 var _failures: Array[String] = []
@@ -97,7 +100,9 @@ var _bot_mem: Dictionary = {}
 
 
 func _initialize() -> void:
-	_base = BattleConfig.load_default().data
+	var config = BattleConfig.load_default()
+	EvolutionFixture.begin_at_form(config, "pikachu", "pikachu")
+	_base = config.data
 	for a in OS.get_cmdline_user_args():
 		if String(a).begins_with("--balance-seeds="):
 			var n := int(String(a).trim_prefix("--balance-seeds="))
@@ -365,6 +370,9 @@ func _stage_hp_without_identity(cid: String, stage: int) -> float:
 
 
 func _test_evolution_config() -> void:
+	var roster := RosterCatalog.load_default()
+	var starters: Dictionary = roster["evolution_starters"]
+	var routes: Dictionary = roster["evolution_routes"]
 	for cid in _base["creatures"]:
 		var c: Dictionary = _base["creatures"][cid]
 		var evo: Dictionary = c["evolution"]
@@ -372,15 +380,35 @@ func _test_evolution_config() -> void:
 		_check(max_stage >= 1 and max_stage <= 3, "%s max_stage 1..3" % cid)
 		_check((evo["stages"] as Array).size() == max_stage, "%s stages listed" % cid)
 		var s1 := _stage_entry(cid, 1)
-		# v7：个性层的 stat_mult 乘进阶段倍率（data/identity/<family>.json），去掉它之后阶段 1 仍是基础形态
+		# 去掉个性层倍率后，幼年形态应保留扩展包倍率，其余开局使用基础数值。
 		var sm1: Dictionary = s1.get("identity_stat_mult", {}) if s1.get("identity_stat_mult", {}) is Dictionary else {}
-		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), 1.0) and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), 1.0), "%s stage 1 is base form" % cid)
+		var authored: Dictionary = starters.get(cid, {})
+		if authored.get("form_id", "") != s1.get("form_id", ""):
+			authored = {} # This suite starts the Pikachu fixture one form later.
+		var expected_hp := float(authored.get("hp_mult", 1.0))
+		var expected_attack := float(authored.get("attack_mult", 1.0))
+		var route: Dictionary = routes.get(cid, {})
+		if bool(route.get("legacy_terminal", false)):
+			var source_id := str(route["source"])
+			var source: Dictionary = _base["creatures"][source_id]
+			var source_stage := _stage_entry(source_id, 1)
+			var source_identity: Dictionary = source_stage.get("identity_stat_mult", {})
+			expected_hp = _stage_hp_without_identity(source_id, 1) * float(source["max_hp"]) / float(c["max_hp"])
+			expected_attack = float(source_stage["attack_mult"]) / float(source_identity.get("attack", 1.0)) * float(source["attack"]) / float(c["attack"])
+		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), expected_hp)
+			and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), expected_attack),
+			"%s stage 1 preserves the authored opening multipliers" % cid)
 		var final := _stage_entry(cid, max_stage)
 		# 同一条进化线内逐阶段 HP 变高；不同线之间不比较（数值按原作种族值换算，各线成长幅度本就不同）。
 		# 去掉个性层 stat_mult 再比：个性层可以有意压低某个形态的 HP。
 		for st in range(2, max_stage + 1):
 			var prev_hp := _stage_hp_without_identity(cid, st - 1)
 			var cur_hp := _stage_hp_without_identity(cid, st)
+			if cid == "chansey":
+				# Chansey's existing identity reduces HP. Blissey's authored growth
+				# starts from that effective HP while retaining Chansey's original base.
+				prev_hp = float(_stage_entry(cid, st - 1)["hp_mult"])
+				cur_hp = float(_stage_entry(cid, st)["hp_mult"])
 			_check(cur_hp > prev_hp, "%s stage %d hp_mult %.2f > stage %d %.2f" % [cid, st, cur_hp, st - 1, prev_hp])
 		if max_stage == 3:
 			var s2 := _stage_entry(cid, 2)

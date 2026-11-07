@@ -1,0 +1,780 @@
+{
+  "content_version": "2026-11-06-johto-0221",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 220,
+      "id": "swinub",
+      "name_en": "Swinub",
+      "name_zh": "小山猪",
+      "type": "ice",
+      "secondary_type": "ground",
+      "family_id": "swinub",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/swinub"
+    },
+    {
+      "dex": 221,
+      "id": "piloswine",
+      "name_en": "Piloswine",
+      "name_zh": "长毛猪",
+      "type": "ice",
+      "secondary_type": "ground",
+      "family_id": "swinub",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/piloswine"
+    }
+  ],
+  "creatures": {
+    "swinub": {
+      "display_name": "SWINUB",
+      "type": "ice",
+      "secondary_type": "ground",
+      "max_hp": 138,
+      "attack": 12,
+      "defense": 13,
+      "speed": 100,
+      "radius": 18,
+      "placeholder_color": "a98465",
+      "visual_scale": 0.69,
+      "preferred_range": 104,
+      "moves": [
+        "johto_swinub_powder_snow",
+        "johto_swinub_mud_bomb"
+      ],
+      "sprite_dir": "res://assets/pokemon/swinub",
+      "signature": "johto_piloswine_icicle_crash",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_swinub_mist",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "swinub",
+            "name_key": "pokemon.swinub.stage1",
+            "sprite_dir": "res://assets/pokemon/swinub",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.69,
+            "role": "tank",
+            "preferred_range": 104,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "piloswine",
+            "name_key": "pokemon.swinub.stage2",
+            "sprite_dir": "res://assets/pokemon/piloswine",
+            "hp_mult": 1.32,
+            "attack_mult": 1.22,
+            "defense_mult": 1.23,
+            "speed_mult": 0.94,
+            "visual_scale": 1.19,
+            "role": "tank",
+            "preferred_range": 54,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_swinub_powder_snow": {
+      "display_name": "POWDER SNOW",
+      "type": "ice",
+      "kind": "volley",
+      "power": 8,
+      "range": 148,
+      "windup": 0.36,
+      "cooldown": 3.35,
+      "vfx_profile": "johto_swinub_snow_cloud",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "powder-snow",
+        "source_url": "https://pokeapi.co/api/v2/move/powder-snow/",
+        "game": "cross-version",
+        "name_en": "Powder Snow",
+        "name_zh": "细雪"
+      },
+      "projectile_speed": 307,
+      "count": 3,
+      "spread_deg": 27,
+      "action_start_interval": 2.08
+    },
+    "johto_swinub_mud_bomb": {
+      "display_name": "MUD BOMB",
+      "type": "ground",
+      "kind": "projectile",
+      "power": 18,
+      "range": 148,
+      "windup": 0.43,
+      "cooldown": 3.41,
+      "vfx_profile": "johto_swinub_mud_pop",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "mud-bomb",
+        "source_url": "https://pokeapi.co/api/v2/move/mud-bomb/",
+        "game": "cross-version",
+        "name_en": "Mud Bomb",
+        "name_zh": "泥巴炸弹"
+      },
+      "projectile_speed": 287,
+      "action_start_interval": 2.17
+    },
+    "johto_piloswine_ice_fang": {
+      "display_name": "ICE FANG",
+      "type": "ice",
+      "kind": "melee",
+      "power": 22,
+      "range": 59,
+      "windup": 0.35,
+      "cooldown": 3.04,
+      "vfx_profile": "ice_fang",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "ice-fang",
+        "source_url": "https://pokeapi.co/api/v2/move/ice-fang/",
+        "game": "cross-version",
+        "name_en": "Ice Fang",
+        "name_zh": "冰冻牙"
+      },
+      "action_start_interval": 2.11
+    },
+    "johto_piloswine_bulldoze": {
+      "display_name": "BULLDOZE",
+      "type": "ground",
+      "kind": "melee",
+      "power": 20,
+      "range": 77,
+      "windup": 0.46,
+      "cooldown": 3.72,
+      "vfx_profile": "johto_piloswine_tread",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "bulldoze",
+        "source_url": "https://pokeapi.co/api/v2/move/bulldoze/",
+        "game": "cross-version",
+        "name_en": "Bulldoze",
+        "name_zh": "重踏"
+      },
+      "action_start_interval": 2.22
+    },
+    "johto_piloswine_icicle_crash": {
+      "display_name": "ICICLE CRASH",
+      "type": "ice",
+      "kind": "signature",
+      "power": 48,
+      "range": 155,
+      "windup": 1.17,
+      "cooldown": 0,
+      "vfx_profile": "johto_piloswine_glacier",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "icicle-crash",
+        "source_url": "https://pokeapi.co/api/v2/move/icicle-crash/",
+        "game": "cross-version",
+        "name_en": "Icicle Crash",
+        "name_zh": "冰柱坠击"
+      },
+      "shape": "circle",
+      "radius": 105,
+      "status": "slow",
+      "duration": 1.05,
+      "pulse_fx": "profile"
+    },
+    "johto_swinub_mist": {
+      "display_name": "MIST",
+      "type": "ice",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.41,
+      "cooldown": 0,
+      "vfx_profile": "johto_swinub_screen",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "mist",
+        "source_url": "https://pokeapi.co/api/v2/move/mist/",
+        "game": "cross-version",
+        "name_en": "Mist",
+        "name_zh": "白雾"
+      },
+      "status_target": "self",
+      "status": "partner_guard",
+      "duration": 1.2
+    },
+    "johto_piloswine_snowscape": {
+      "display_name": "SNOWSCAPE",
+      "type": "ice",
+      "kind": "field",
+      "power": 0,
+      "range": 0,
+      "windup": 0.58,
+      "cooldown": 0,
+      "vfx_profile": "johto_piloswine_snowfield",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "snowscape",
+        "source_url": "https://pokeapi.co/api/v2/move/snowscape/",
+        "game": "cross-version",
+        "name_en": "Snowscape",
+        "name_zh": "雪景"
+      },
+      "terrain": "ice"
+    }
+  },
+  "loadouts": {
+    "swinub": {
+      "moves": [
+        "johto_swinub_powder_snow",
+        "johto_swinub_mud_bomb"
+      ],
+      "signature": "johto_piloswine_icicle_crash",
+      "partner_skill": "johto_swinub_mist",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/swinub/",
+        "methods": {
+          "powder-snow": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 5
+          },
+          "mud-bomb": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "level-up",
+            "level": 18
+          },
+          "icicle-crash": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "mist": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          }
+        },
+        "note": "Johto Swinub and Piloswine follow the Defender line in Pokémon UNITE. Mamoswine is beyond this dex range."
+      }
+    },
+    "piloswine": {
+      "moves": [
+        "johto_piloswine_ice_fang",
+        "johto_piloswine_bulldoze"
+      ],
+      "signature": "johto_piloswine_icicle_crash",
+      "partner_skill": "johto_piloswine_snowscape",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/piloswine/",
+        "methods": {
+          "ice-fang": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 0
+          },
+          "bulldoze": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "icicle-crash": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          },
+          "snowscape": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Johto Swinub and Piloswine follow the Defender line in Pokémon UNITE. Mamoswine is beyond this dex range."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_piloswine_icicle_crash": "delayed"
+  },
+  "partner_profiles": {
+    "johto_swinub_mist": {
+      "effects": [
+        {
+          "kind": "clear_control",
+          "target": "weakest_ally"
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "partner_guard",
+          "duration": 1.3
+        }
+      ]
+    },
+    "johto_piloswine_snowscape": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "ice",
+          "duration": 3.4
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 1.45
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "swinub": "johto_swinub_mist",
+    "piloswine": "johto_piloswine_snowscape"
+  },
+  "vfx_profiles": {
+    "johto_swinub_snow_cloud": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 6,
+          "r": 28,
+          "life": 0.37,
+          "color": "#d9f6ff",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "caster",
+          "n": 4,
+          "life": 0.35,
+          "color": "#ffffff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 6,
+          "life": 0.34,
+          "color": "#c1eafa",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 9,
+          "r1": 33,
+          "w": 3,
+          "life": 0.37,
+          "color": "#a9d4eb"
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "wind",
+        "size": 0.88
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 6,
+            "r": 28,
+            "life": 0.37,
+            "color": "#d9f6ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "sparks",
+            "at": "target",
+            "n": 6,
+            "life": 0.34,
+            "color": "#c1eafa",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_swinub_mud_pop": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "streak",
+          "at": "caster",
+          "len": 29,
+          "life": 0.34,
+          "color": "#c39d76",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "drop",
+          "size": 12,
+          "life": 0.35,
+          "color": "#aa7659"
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target_feet",
+          "n": 6,
+          "r": 29,
+          "life": 0.41,
+          "color": "#a87656",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "rock",
+          "life": 0.39,
+          "color": "#c09a71"
+        }
+      ],
+      "travel": {
+        "shape": "clod",
+        "trail": "dust",
+        "size": 1.13
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "streak",
+            "at": "caster",
+            "len": 29,
+            "life": 0.34,
+            "color": "#c39d76",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target_feet",
+            "n": 6,
+            "r": 29,
+            "life": 0.41,
+            "color": "#a87656",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_piloswine_tread": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "chevrons",
+          "size": 17,
+          "life": 0.42,
+          "color": "#dcb58b",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 31,
+          "life": 0.45,
+          "color": "#b4936b"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 41,
+          "life": 0.48,
+          "color": "#ac815a",
+          "key": true
+        },
+        {
+          "p": "pillar",
+          "at": "target_feet",
+          "n": 3,
+          "life": 0.37,
+          "color": "#c7a884"
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 11,
+          "r1": 42,
+          "w": 5,
+          "life": 0.41,
+          "color": "#d6a982"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "chevrons",
+            "size": 17,
+            "life": 0.42,
+            "color": "#dcb58b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 5,
+            "len": 41,
+            "life": 0.48,
+            "color": "#ac815a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_piloswine_glacier": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 67,
+          "life": 0.75,
+          "color": "#c2f3ff",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "point",
+          "n": 7,
+          "life": 0.69,
+          "color": "#effbff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "point",
+          "n": 7,
+          "life": 0.58,
+          "color": "#c5edff",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "style": "crystal",
+          "n": 9,
+          "life": 0.54,
+          "color": "#83bddc"
+        },
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 6,
+          "len": 51,
+          "life": 0.52,
+          "color": "#d8f5ff"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 67,
+            "life": 0.75,
+            "color": "#c2f3ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "pillar",
+            "at": "point",
+            "n": 7,
+            "life": 0.58,
+            "color": "#c5edff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_swinub_screen": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "dome",
+          "at": "caster",
+          "r": 28,
+          "life": 0.43,
+          "color": "#dbe9f2",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 4,
+          "r": 26,
+          "life": 0.38,
+          "color": "#e3f3fc"
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target_feet",
+          "r": 36,
+          "life": 0.54,
+          "color": "#d8edf9",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "shield",
+          "size": 13,
+          "life": 0.43,
+          "color": "#f0fbff"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "dome",
+            "at": "caster",
+            "r": 28,
+            "life": 0.43,
+            "color": "#dbe9f2",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target_feet",
+            "r": 36,
+            "life": 0.54,
+            "color": "#d8edf9",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_piloswine_snowfield": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 7,
+          "r": 36,
+          "life": 0.45,
+          "color": "#e4f8ff",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 8,
+          "r0": 38,
+          "life": 0.47,
+          "color": "#d2f2ff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "r": 53,
+          "n": 4,
+          "life": 0.54,
+          "color": "#e3faff",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 3,
+          "r": 44,
+          "w": 4,
+          "life": 0.51,
+          "color": "#a6d8ea"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 7,
+            "r": 36,
+            "life": 0.45,
+            "color": "#e4f8ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "r": 53,
+            "n": 4,
+            "life": 0.54,
+            "color": "#e3faff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "swinub"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "swinub"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "unite_role": "https://unite.pokemon.com/en-us/pokemon/mamoswine/"
+  }
+}

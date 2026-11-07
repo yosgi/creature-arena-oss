@@ -1,0 +1,112 @@
+{
+  "family_id": "qwilfish",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "qwilfish": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "saltwater_barbs",
+      "preferred_range": 109,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.51,
+        "kite_bias": 0.43,
+        "strafe_bias": 0.41,
+        "retreat_hp_ratio": 0.27,
+        "chase_seconds": 2.7
+      },
+      "vfx": "johto_qwilfish_venom_barb",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_qwilfish.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "saltwater_barbs": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "qwilfish_venom_bite",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_qwilfish_barb_barrage"
+            ],
+            "require": {
+              "target_status": "poisoned"
+            }
+          },
+          "icd": 3.05,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 8,
+              "type": "poison"
+            }
+          ],
+          "decision": "qwilfish_venom_bite",
+          "vfx": "johto_qwilfish_venom_barb",
+          "sfx": ""
+        },
+        {
+          "id": "qwilfish_barbs",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_qwilfish_barb_barrage"
+            ],
+            "require": {
+              "target_status_not": "poisoned"
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "poisoned",
+              "duration": 3.35
+            }
+          ],
+          "decision": "qwilfish_barbs",
+          "vfx": "johto_qwilfish_venom_barb",
+          "sfx": ""
+        },
+        {
+          "id": "qwilfish_salt_cut",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_qwilfish_brine"
+            ],
+            "require": {
+              "target_hp_below": 0.48
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_qwilfish_barb_barrage"
+              ],
+              "reduce": 0.85
+            }
+          ],
+          "decision": "qwilfish_salt_cut",
+          "vfx": "johto_qwilfish_salt_spray",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

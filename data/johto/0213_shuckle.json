@@ -1,0 +1,366 @@
+{
+  "content_version": "2026-11-05-johto-0213",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 213,
+      "id": "shuckle",
+      "name_en": "Shuckle",
+      "name_zh": "壶壶",
+      "type": "bug",
+      "secondary_type": "rock",
+      "family_id": "shuckle",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/shuckle"
+    }
+  ],
+  "creatures": {
+    "shuckle": {
+      "display_name": "SHUCKLE",
+      "type": "bug",
+      "secondary_type": "rock",
+      "max_hp": 108,
+      "attack": 10,
+      "defense": 21,
+      "speed": 79,
+      "radius": 16,
+      "placeholder_color": "b7855a",
+      "visual_scale": 0.74,
+      "preferred_range": 103,
+      "moves": [
+        "johto_shuckle_rock_blast",
+        "johto_shuckle_struggle_bug"
+      ],
+      "sprite_dir": "res://assets/pokemon/shuckle",
+      "signature": "johto_shuckle_shell_smash",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_shuckle_sticky_web",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "shuckle",
+            "name_key": "pokemon.shuckle.stage1",
+            "sprite_dir": "res://assets/pokemon/shuckle",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.74,
+            "role": "tank",
+            "preferred_range": 103,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_shuckle_rock_blast": {
+      "display_name": "ROCK BLAST",
+      "type": "rock",
+      "kind": "volley",
+      "power": 10,
+      "range": 151,
+      "windup": 0.46,
+      "cooldown": 3.54,
+      "vfx_profile": "rock_blast",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "rock-blast",
+        "source_url": "https://pokeapi.co/api/v2/move/rock-blast/",
+        "game": "cross-version",
+        "name_en": "Rock Blast",
+        "name_zh": "岩石爆击"
+      },
+      "count": 3,
+      "spread_deg": 22,
+      "projectile_speed": 284,
+      "action_start_interval": 2.27
+    },
+    "johto_shuckle_struggle_bug": {
+      "display_name": "STRUGGLE BUG",
+      "type": "bug",
+      "kind": "projectile",
+      "power": 15,
+      "range": 140,
+      "windup": 0.4,
+      "cooldown": 3.63,
+      "vfx_profile": "struggle_bug",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "struggle-bug",
+        "source_url": "https://pokeapi.co/api/v2/move/struggle-bug/",
+        "game": "cross-version",
+        "name_en": "Struggle Bug",
+        "name_zh": "虫之抵抗"
+      },
+      "projectile_speed": 307,
+      "action_start_interval": 2.24
+    },
+    "johto_shuckle_shell_smash": {
+      "display_name": "SHELL SMASH",
+      "type": "normal",
+      "kind": "signature",
+      "power": 0,
+      "range": 0,
+      "windup": 1.16,
+      "cooldown": 0,
+      "vfx_profile": "johto_shuckle_shell_break",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "shell-smash",
+        "source_url": "https://pokeapi.co/api/v2/move/shell-smash/",
+        "game": "cross-version",
+        "name_en": "Shell Smash",
+        "name_zh": "破壳"
+      },
+      "shape": "circle",
+      "radius": 28,
+      "ultimate_target": "self_buff",
+      "auto_use_range": 151,
+      "vfx_color": "#f5af77"
+    },
+    "johto_shuckle_sticky_web": {
+      "display_name": "STICKY WEB",
+      "type": "bug",
+      "kind": "status",
+      "power": 0,
+      "range": 138,
+      "windup": 0.5,
+      "cooldown": 0,
+      "vfx_profile": "johto_shuckle_silk_trap",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "sticky-web",
+        "source_url": "https://pokeapi.co/api/v2/move/sticky-web/",
+        "game": "cross-version",
+        "name_en": "Sticky Web",
+        "name_zh": "黏黏网"
+      },
+      "status": "slow",
+      "duration": 1.8,
+      "status_target": "enemy"
+    }
+  },
+  "loadouts": {
+    "shuckle": {
+      "moves": [
+        "johto_shuckle_rock_blast",
+        "johto_shuckle_struggle_bug"
+      ],
+      "signature": "johto_shuckle_shell_smash",
+      "partner_skill": "johto_shuckle_sticky_web",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/shuckle/",
+        "methods": {
+          "rock-blast": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "struggle-bug": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 10
+          },
+          "shell-smash": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 65
+          },
+          "sticky-web": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 50
+          }
+        },
+        "note": "Johto Bug/Rock defender. Shell Smash uses the game’s shared Attack and Speed buff, with a bespoke Defense cost."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_shuckle_shell_smash": "rage"
+  },
+  "partner_profiles": {
+    "johto_shuckle_sticky_web": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "slow",
+          "duration": 1.8
+        },
+        {
+          "kind": "advance_cooldown",
+          "target": "ally",
+          "seconds": 0.55
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "shuckle": "johto_shuckle_sticky_web"
+  },
+  "vfx_profiles": {
+    "johto_shuckle_shell_break": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster",
+          "r": 38,
+          "life": 0.69,
+          "color": "#f4d6a1",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 7,
+          "r0": 55,
+          "life": 0.66,
+          "color": "#ffc698"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "caster_feet",
+          "n": 10,
+          "style": "rock",
+          "life": 0.57,
+          "color": "#e99472",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "caster_feet",
+          "n": 5,
+          "len": 41,
+          "life": 0.49,
+          "color": "#ffe2a8"
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "chevrons",
+          "size": 21,
+          "life": 0.54,
+          "color": "#ffedb5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster",
+            "r": 38,
+            "life": 0.69,
+            "color": "#f4d6a1",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "caster_feet",
+            "n": 10,
+            "style": "rock",
+            "life": 0.57,
+            "color": "#e99472",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_shuckle_silk_trap": {
+      "type": "bug",
+      "cast": [
+        {
+          "p": "streak",
+          "at": "caster",
+          "len": 26,
+          "life": 0.36,
+          "color": "#f4e3b9",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 4,
+          "r": 25,
+          "life": 0.37,
+          "color": "#f1e7cc"
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "target_feet",
+          "r": 33,
+          "life": 0.64,
+          "color": "#f0e6c8",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 13,
+          "life": 0.44,
+          "color": "#f4d6a1"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "streak",
+            "at": "caster",
+            "len": 26,
+            "life": 0.36,
+            "color": "#f4e3b9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "target_feet",
+            "r": 33,
+            "life": 0.64,
+            "color": "#f0e6c8",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "shuckle"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "shuckle"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

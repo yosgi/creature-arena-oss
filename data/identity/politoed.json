@@ -1,0 +1,119 @@
+{
+  "family_id": "politoed",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "politoed": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "pond_chorus",
+      "preferred_range": 148,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.37,
+        "kite_bias": 0.47,
+        "strafe_bias": 0.55,
+        "retreat_hp_ratio": 0.34
+      },
+      "vfx": "mud_shot",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_politoed.gd",
+        "phone_verified": false
+      },
+      "moves": [
+        "johto_politoed_mud_shot",
+        "johto_politoed_water_pulse"
+      ]
+    }
+  },
+  "identities": {
+    "pond_chorus": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "politoed_silt",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_politoed_mud_shot"
+            ]
+          },
+          "icd": 2.9,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.25
+            }
+          ],
+          "decision": "politoed_silt",
+          "vfx": "mud_shot",
+          "sfx": "",
+          "icd_scope": "target"
+        },
+        {
+          "id": "politoed_ripple",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_politoed_water_pulse"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "chain",
+              "type": "water",
+              "power": 7,
+              "count": 1,
+              "radius": 78
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_politoed_mud_shot"
+              ],
+              "reduce": 0.6
+            }
+          ],
+          "decision": "politoed_ripple",
+          "vfx": "water_pulse",
+          "sfx": ""
+        },
+        {
+          "id": "politoed_ominous_note",
+          "trigger": {
+            "on": "signature_hit",
+            "moves": [
+              "johto_politoed_perish_song"
+            ]
+          },
+          "icd": 4.2,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 1.7
+            }
+          ],
+          "decision": "politoed_ominous_note",
+          "vfx": "johto_politoed_chorus",
+          "sfx": "",
+          "icd_scope": "target"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

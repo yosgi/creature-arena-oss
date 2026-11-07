@@ -1,0 +1,314 @@
+{
+  "content_version": "2026-11-06-johto-0199",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 199,
+      "id": "slowking",
+      "name_en": "Slowking",
+      "name_zh": "呆呆王",
+      "type": "water",
+      "secondary_type": "psychic",
+      "family_id": "slowking",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/slowking"
+    }
+  ],
+  "creatures": {
+    "slowking": {
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 2,
+            "form_id": "slowking",
+            "name_key": "pokemon.slowking.stage2",
+            "sprite_dir": "res://assets/pokemon/slowking",
+            "hp_mult": 1.34,
+            "attack_mult": 1.24,
+            "defense_mult": 1.34,
+            "speed_mult": 1.05,
+            "visual_scale": 1.14,
+            "role": "support",
+            "preferred_range": 143,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_slowking_chilling_water": {
+      "display_name": "CHILLING WATER",
+      "type": "water",
+      "kind": "projectile",
+      "power": 17,
+      "range": 193,
+      "windup": 0.48,
+      "cooldown": 2.95,
+      "vfx_profile": "water_pulse",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "chilling-water",
+        "source_url": "https://pokeapi.co/api/v2/move/chilling-water/",
+        "game": "cross-version",
+        "name_en": "Chilling Water",
+        "name_zh": "泼冷水"
+      },
+      "projectile_speed": 302,
+      "action_start_interval": 2.15
+    },
+    "johto_slowking_heal_pulse": {
+      "display_name": "HEAL PULSE",
+      "type": "psychic",
+      "kind": "heal",
+      "power": 0,
+      "range": 159,
+      "windup": 0.62,
+      "cooldown": 8.0,
+      "vfx_profile": "heal_pulse",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "heal-pulse",
+        "source_url": "https://pokeapi.co/api/v2/move/heal-pulse/",
+        "game": "cross-version",
+        "name_en": "Heal Pulse",
+        "name_zh": "治愈波动"
+      },
+      "status_target": "ally",
+      "heal_pct": 0.081
+    },
+    "johto_slowking_trick_room": {
+      "display_name": "TRICK ROOM",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 0,
+      "range": 0,
+      "windup": 1.04,
+      "cooldown": 0,
+      "vfx_profile": "johto_slowking_room",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "trick-room",
+        "source_url": "https://pokeapi.co/api/v2/move/trick-room/",
+        "game": "cross-version",
+        "name_en": "Trick Room",
+        "name_zh": "戏法空间"
+      },
+      "shape": "circle",
+      "radius": 140,
+      "ultimate_target": "self_area"
+    },
+    "johto_slowking_chilly_reception": {
+      "display_name": "CHILLY RECEPTION",
+      "type": "ice",
+      "kind": "field",
+      "power": 0,
+      "range": 0,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "johto_slowking_frost",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "chilly-reception",
+        "source_url": "https://pokeapi.co/api/v2/move/chilly-reception/",
+        "game": "cross-version",
+        "name_en": "Chilly Reception",
+        "name_zh": "冷笑话"
+      },
+      "terrain": "ice"
+    }
+  },
+  "loadouts": {
+    "slowking": {
+      "moves": [
+        "johto_slowking_chilling_water",
+        "johto_slowking_heal_pulse"
+      ],
+      "signature": "johto_slowking_trick_room",
+      "partner_skill": "johto_slowking_chilly_reception",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/slowking/",
+        "methods": {
+          "chilling-water": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "heal-pulse": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 45
+          },
+          "trick-room": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "chilly-reception": {
+            "game": "scarlet-violet",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Branches from Slowpoke. Trick Room maps speed order to a brief local action tempo difference without dealing damage."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_slowking_trick_room": "status"
+  },
+  "partner_profiles": {
+    "johto_slowking_chilly_reception": {
+      "effects": [
+        {
+          "kind": "terrain",
+          "terrain": "ice",
+          "duration": 3.4
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "slowking": "johto_slowking_chilly_reception"
+  },
+  "vfx_profiles": {
+    "johto_slowking_room": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 10,
+          "r0": 64,
+          "life": 0.69,
+          "color": "#d0a7ff",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 112,
+          "life": 0.64,
+          "color": "#c2a8ef",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 25,
+          "r1": 89,
+          "w": 4,
+          "life": 0.61,
+          "color": "#c7b2e8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 10,
+            "r0": 64,
+            "life": 0.69,
+            "color": "#d0a7ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 112,
+            "life": 0.64,
+            "color": "#c2a8ef",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_slowking_frost": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 6,
+          "r": 28,
+          "shape": "star",
+          "spin": 1.9,
+          "life": 0.5,
+          "color": "#bceeff",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 6,
+          "style": "shard",
+          "life": 0.55,
+          "color": "#c7eeff",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 6,
+            "r": 28,
+            "shape": "star",
+            "spin": 1.9,
+            "life": 0.5,
+            "color": "#bceeff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "point",
+            "n": 6,
+            "style": "shard",
+            "life": 0.55,
+            "color": "#c7eeff",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "rare": [
+      "slowking"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "slowking"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  },
+  "evolution_routes": {
+    "slowking": "slowpoke"
+  }
+}

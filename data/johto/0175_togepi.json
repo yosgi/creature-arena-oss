@@ -1,0 +1,413 @@
+{
+  "content_version": "2026-11-06-johto-0176",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 175,
+      "id": "togepi",
+      "name_en": "Togepi",
+      "name_zh": "波克比",
+      "type": "fairy",
+      "secondary_type": "",
+      "family_id": "togepi",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/togepi"
+    },
+    {
+      "dex": 176,
+      "id": "togetic",
+      "name_en": "Togetic",
+      "name_zh": "波克基古",
+      "type": "fairy",
+      "secondary_type": "flying",
+      "family_id": "togepi",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/togetic"
+    }
+  ],
+  "creatures": {
+    "togepi": {
+      "display_name": "TOGEPI",
+      "type": "fairy",
+      "secondary_type": "",
+      "max_hp": 196,
+      "attack": 12,
+      "defense": 12,
+      "speed": 60,
+      "radius": 15,
+      "placeholder_color": "dec79c",
+      "visual_scale": 0.74,
+      "preferred_range": 141,
+      "moves": [
+        "johto_togepi_extrasensory",
+        "johto_togepi_safeguard"
+      ],
+      "sprite_dir": "res://assets/pokemon/togepi",
+      "signature": "johto_togetic_ancient_power",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_togepi_follow_me",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "togepi",
+            "name_key": "pokemon.togepi.stage1",
+            "sprite_dir": "res://assets/pokemon/togepi",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.74,
+            "role": "support",
+            "preferred_range": 141,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "togetic",
+            "name_key": "pokemon.togepi.stage2",
+            "sprite_dir": "res://assets/pokemon/togetic",
+            "hp_mult": 1.25,
+            "attack_mult": 1.22,
+            "defense_mult": 1.18,
+            "speed_mult": 1.13,
+            "visual_scale": 1.0,
+            "role": "support",
+            "preferred_range": 149,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_togepi_extrasensory": {
+      "display_name": "EXTRASENSORY",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 13,
+      "range": 199,
+      "windup": 0.38,
+      "cooldown": 2.52,
+      "vfx_profile": "confusion",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "extrasensory",
+        "source_url": "https://pokeapi.co/api/v2/move/extrasensory/",
+        "game": "cross-version",
+        "name_en": "Extrasensory",
+        "name_zh": "神通力"
+      },
+      "action_start_interval": 1.98,
+      "projectile_speed": 335
+    },
+    "johto_togetic_fairy_wind": {
+      "display_name": "FAIRY WIND",
+      "type": "fairy",
+      "kind": "projectile",
+      "power": 16,
+      "range": 214,
+      "windup": 0.43,
+      "cooldown": 2.62,
+      "vfx_profile": "fairy_wind",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "fairy-wind",
+        "source_url": "https://pokeapi.co/api/v2/move/fairy-wind/",
+        "game": "cross-version",
+        "name_en": "Fairy Wind",
+        "name_zh": "妖精之风"
+      },
+      "action_start_interval": 2.0,
+      "projectile_speed": 324
+    },
+    "johto_togepi_safeguard": {
+      "display_name": "SAFEGUARD",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 114,
+      "windup": 0.52,
+      "cooldown": 8.65,
+      "vfx_profile": "johto_togepi_ward",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "safeguard",
+        "source_url": "https://pokeapi.co/api/v2/move/safeguard/",
+        "game": "cross-version",
+        "name_en": "Safeguard",
+        "name_zh": "神秘守护"
+      },
+      "action_start_interval": 1.98,
+      "status": "crit_guard",
+      "duration": 2.5,
+      "status_target": "area_ally"
+    },
+    "johto_togetic_ancient_power": {
+      "display_name": "ANCIENT POWER",
+      "type": "rock",
+      "kind": "signature",
+      "power": 31,
+      "range": 170,
+      "windup": 1.08,
+      "cooldown": 0,
+      "vfx_profile": "johto_togetic_ancient_power",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "ancient-power",
+        "source_url": "https://pokeapi.co/api/v2/move/ancient-power/",
+        "game": "cross-version",
+        "name_en": "Ancient Power",
+        "name_zh": "原始之力"
+      },
+      "shape": "circle",
+      "radius": 105
+    },
+    "johto_togepi_follow_me": {
+      "display_name": "FOLLOW ME",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.32,
+      "cooldown": 0,
+      "vfx_profile": "johto_togepi_ward",
+      "sfx": "shield",
+      "canon": {
+        "api_id": "follow-me",
+        "source_url": "https://pokeapi.co/api/v2/move/follow-me/",
+        "game": "cross-version",
+        "name_en": "Follow Me",
+        "name_zh": "看我嘛"
+      },
+      "status": "taunt",
+      "duration": 1.45,
+      "status_target": "self"
+    }
+  },
+  "loadouts": {
+    "togepi": {
+      "moves": [
+        "johto_togepi_extrasensory",
+        "johto_togepi_safeguard"
+      ],
+      "signature": "johto_togetic_ancient_power",
+      "partner_skill": "johto_togepi_follow_me",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/togepi/",
+        "methods": {
+          "extrasensory": {
+            "game": "sword-shield",
+            "method": "egg",
+            "level": 0
+          },
+          "safeguard": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 36
+          },
+          "ancient-power": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 16
+          },
+          "follow-me": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 40
+          }
+        },
+        "note": "Real-time adaptation: Safeguard blocks criticals and Follow Me draws enemy attention. Togetic is the final form in this Johto-only line."
+      }
+    },
+    "togetic": {
+      "moves": [
+        "johto_togetic_fairy_wind",
+        "johto_togepi_safeguard"
+      ],
+      "signature": "johto_togetic_ancient_power",
+      "partner_skill": "johto_togepi_follow_me",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/togetic/",
+        "methods": {
+          "fairy-wind": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 0
+          },
+          "safeguard": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 36
+          },
+          "ancient-power": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 16
+          },
+          "follow-me": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 40
+          }
+        },
+        "note": "Real-time adaptation: Safeguard blocks criticals and Follow Me draws enemy attention. Togetic is the final form in this Johto-only line."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_togetic_ancient_power": "delayed"
+  },
+  "partner_profiles": {
+    "johto_togepi_follow_me": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.24,
+          "duration": 2.55
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "togepi": "johto_togepi_follow_me",
+    "togetic": "johto_togepi_follow_me"
+  },
+  "vfx_profiles": {
+    "johto_togepi_ward": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 5,
+          "r": 29,
+          "shape": "star",
+          "spin": 1.8,
+          "color": "#fff0c2",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "dome",
+          "at": "target_feet",
+          "r": 39,
+          "life": 0.44,
+          "color": "#f1e5b1",
+          "key": true
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 5,
+            "r": 29,
+            "shape": "star",
+            "spin": 1.8,
+            "color": "#fff0c2",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "dome",
+            "at": "target_feet",
+            "r": 39,
+            "life": 0.44,
+            "color": "#f1e5b1",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_togetic_ancient_power": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 7,
+          "r0": 78,
+          "life": 0.72,
+          "color": "#e7b582",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 5,
+          "len": 62,
+          "color": "#f7d1a0",
+          "life": 0.55,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 10,
+          "style": "rock",
+          "color": "#b68860",
+          "life": 0.55
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "point",
+            "n": 7,
+            "r0": 78,
+            "life": 0.72,
+            "color": "#e7b582",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "point",
+            "n": 5,
+            "len": 62,
+            "color": "#f7d1a0",
+            "life": 0.55,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "rare": [
+      "togepi"
+    ]
+  },
+  "pve_pools": {
+    "rare": [
+      "togepi"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

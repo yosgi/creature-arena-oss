@@ -342,8 +342,8 @@ func _test_hub(locale: String) -> void:
 	# 0508999 起图鉴 / 编队覆盖完整第一世代（151 形态）：进化线总数取自内容索引，不再写死 44
 	var n_families: int = svc.content.families.size()
 	var n_forms: int = svc.content.forms.size()
-	_check(n_families > 44 and n_forms == 151, "[%s] content covers Gen 1 (%d lines, %d forms)" % [locale, n_families, n_forms])
-	_check(hub.summary_label.text == Loc.t("progress.hub.summary", {"unlocked": 4, "families": n_families, "wins": 1}), "[%s] summary shows unlocked count and AI wins (%s)" % [locale, hub.summary_label.text])
+	_check(n_families >= 81 and n_forms == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size(), "[%s] content covers Gen 1 (%d lines, %d forms)" % [locale, n_families, n_forms])
+	_check(hub.summary_label.text == Loc.t("progress.hub.summary", {"unlocked": svc.content.starter_families.size() + 1, "families": n_families, "wins": 1}), "[%s] summary shows unlocked count and AI wins (%s)" % [locale, hub.summary_label.text])
 	_check(not hub.notice_panel.visible, "[%s] no notice on a healthy save" % locale)
 	_check(hub.find_child("Stages", true, false) == null and hub.find_child("Daily", true, false) == null, "[%s] no stage list / daily entries" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
@@ -417,7 +417,7 @@ func _test_hub(locale: String) -> void:
 	for fam in picker.entry_buttons:
 		if (picker.entry_buttons[fam] as Button).disabled:
 			locked += 1
-	_check(locked == n_families - 4, "[%s] %d locked lines disabled (%d)" % [locale, n_families - 4, locked])
+	_check(locked == n_families - svc.content.starter_families.size() - 1, "[%s] %d locked lines disabled (%d)" % [locale, n_families - svc.content.starter_families.size() - 1, locked])
 	_check((picker.entry_buttons["onix"] as Button).text == Loc.t("pokedex.team.entry_locked", {"dex": "095", "name": Loc.pokemon_name("onix")}), "[%s] locked entry says it hatches from an egg, no stage (%s)" % [locale, (picker.entry_buttons["onix"] as Button).text])
 	_check(not (picker.entry_buttons["abra"] as Button).text.contains(Loc.pokemon_name("abra")) and (picker.entry_buttons["abra"] as Button).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] team picker hides unseen locked lines" % locale)
 	var team_before_detail: Array = picker.selected.duplicate()
@@ -847,9 +847,9 @@ func _test_lazy_icons(locale: String) -> void:
 	_check(icons.loads == 0 and icons.pending() == n_forms, "[%s] pokedex decodes no sprite while building (loads %d, pending %d)" % [locale, icons.loads, icons.pending()])
 	await process_frame
 	_check(icons.loads <= icons.per_frame, "[%s] icons load a few per frame (%d)" % [locale, icons.loads])
-	for i in 100:
+	for i in ceili(float(n_forms) / float(icons.per_frame)):
 		await process_frame
-	_check(icons.pending() == 0 and icons.loads > 0, "[%s] icon queue drains (%d loaded)" % [locale, icons.loads])
+	_check(icons.pending() == 0 and icons.loads == n_forms, "[%s] all icons eventually loaded once (%d)" % [locale, icons.loads])
 	var tex: Texture2D = (dex.cells["charmander"]["icon"] as TextureRect).texture
 	_check(tex is AtlasTexture and tex.get_width() <= 64, "[%s] icon is a single small frame (%s)" % [locale, tex])
 	dex.queue_free()

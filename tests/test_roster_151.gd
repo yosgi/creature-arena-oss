@@ -18,8 +18,11 @@ func _initialize() -> void:
 	var idx = ContentIndex.load_default()
 	var sprites = SpriteLibrary.new()
 	_check(forms.size() == 151, "151 forms")
-	_check(idx.forms.size() == 151, "151 dex entries")
-	_check(idx.families.size() == 81, "81 playable families")
+	_check(idx.forms.filter(func(f): return int(f.dex) <= 151).size() == 151, "151 dex entries")
+	var original_families := {}
+	for form in forms:
+		original_families[str(form["family_id"])] = true
+	_check(original_families.size() == 81 and original_families.keys().all(func(f): return idx.has_family(f)), "81 original families remain playable")
 	_check(idx.validate().is_empty(), "content and egg pools: %s" % [idx.validate()])
 	_check(cfg.merge_issues.is_empty(), "battle merge: %s" % [cfg.merge_issues])
 	var seen := {}
@@ -27,7 +30,7 @@ func _initialize() -> void:
 		var dex := int(f.get("dex", 0))
 		var fid := String(f.get("id", ""))
 		var family := String(f.get("family_id", ""))
-		var stage := int(f.get("stage", 0))
+		var stage: int = idx.form_stage(fid)
 		_check(dex >= 1 and dex <= 151 and not seen.has(dex), "unique dex %s" % dex)
 		seen[dex] = true
 		_check(not cfg.creature(family).is_empty(), "%s family exists" % fid)
@@ -37,7 +40,7 @@ func _initialize() -> void:
 		var entry: Dictionary = BattleUnit.stage_entry(creature, stage)
 		_check(not entry.is_empty(), "%s evolution stage" % fid)
 		if stage > 1:
-			_check(String(entry.get("sprite_dir", "")) == String(f.get("sprite_dir", "")), "%s evolution sprite" % fid)
+			_check(String(entry.get("sprite_dir", creature.get("sprite_dir", ""))) == String(f.get("sprite_dir", "")), "%s evolution sprite" % fid)
 		var ss = sprites.get_sprite_set(String(f.get("sprite_dir", "")), Color.WHITE)
 		_check(not ss.is_placeholder, "%s sprite" % fid)
 		for action in SpriteLibrary.ANIM_NAMES:

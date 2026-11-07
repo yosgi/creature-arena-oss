@@ -1,0 +1,225 @@
+{
+  "family_id": "hitmontop",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "tyrogue": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "eager_footwork",
+      "preferred_range": 49,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.68,
+        "flank_bias": 0.69,
+        "kite_bias": 0.16,
+        "retreat_hp_ratio": 0.25,
+        "commit_seconds": 2.7
+      },
+      "vfx": "johto_tyrogue_footwork",
+      "sfx": "hit_light",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_hitmontop.gd",
+        "phone_verified": false
+      }
+    },
+    "hitmontop": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "spinning_balance",
+      "preferred_range": 55,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.72,
+        "strafe_bias": 0.52,
+        "guard_bias": 0.36,
+        "kite_bias": 0.08,
+        "chase_seconds": 2.6
+      },
+      "vfx": "johto_hitmontop_rotor",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_hitmontop.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "eager_footwork": {
+      "counters": {
+        "momentum": {
+          "max": 1,
+          "decay_seconds": 3.25,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "tyrogue_momentum",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_tyrogue_mach_punch"
+            ]
+          },
+          "icd": 3.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "momentum",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.1
+            }
+          ],
+          "decision": "tyrogue_momentum",
+          "vfx": "johto_tyrogue_footwork",
+          "sfx": ""
+        },
+        {
+          "id": "tyrogue_interrupt",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_tyrogue_fake_out"
+            ],
+            "require": {
+              "counter": {
+                "id": "momentum",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.2,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "momentum",
+              "n": 0
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "stun",
+              "duration": 0.38
+            }
+          ],
+          "decision": "tyrogue_interrupt",
+          "vfx": "johto_tyrogue_clap",
+          "sfx": ""
+        }
+      ]
+    },
+    "spinning_balance": {
+      "counters": {
+        "balance": {
+          "max": 1,
+          "decay_seconds": 3.25,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "hitmontop_center_balance",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_hitmontop_rapid_spin"
+            ]
+          },
+          "icd": 3.7,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "balance",
+              "n": 1
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.25
+            }
+          ],
+          "decision": "hitmontop_center_balance",
+          "vfx": "johto_hitmontop_rotor",
+          "sfx": ""
+        },
+        {
+          "id": "hitmontop_low_hook",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_hitmontop_low_sweep"
+            ]
+          },
+          "icd": 3.6,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.65
+            }
+          ],
+          "decision": "hitmontop_low_hook",
+          "vfx": "johto_hitmontop_leg_sweep",
+          "sfx": ""
+        },
+        {
+          "id": "hitmontop_turning_step",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_hitmontop_low_sweep"
+            ],
+            "require": {
+              "counter": {
+                "id": "balance",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.05,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "balance",
+              "n": 0
+            },
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 34,
+              "duration": 0.18
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_hitmontop_rapid_spin"
+              ],
+              "reduce": 0.7
+            }
+          ],
+          "decision": "hitmontop_turning_step",
+          "vfx": "johto_hitmontop_leg_sweep",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

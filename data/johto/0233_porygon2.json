@@ -1,0 +1,485 @@
+{
+  "content_version": "2026-11-07-johto-0233",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 233,
+      "id": "porygon2",
+      "name_en": "Porygon2",
+      "name_zh": "多边兽２型",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "porygon",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/porygon2"
+    }
+  ],
+  "moves": {
+    "johto_porygon2_tri_attack": {
+      "display_name": "TRI ATTACK",
+      "type": "normal",
+      "kind": "projectile",
+      "power": 17,
+      "range": 182,
+      "windup": 0.4,
+      "cooldown": 3.32,
+      "vfx_profile": "johto_porygon2_trichrome",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "tri-attack",
+        "source_url": "https://pokeapi.co/api/v2/move/tri-attack/",
+        "game": "cross-version",
+        "name_en": "Tri Attack",
+        "name_zh": "三重攻击"
+      },
+      "projectile_speed": 337,
+      "action_start_interval": 2.1,
+      "status_option_chance": 0.27,
+      "status_options": [
+        {
+          "status": "burn",
+          "duration": 2.25
+        },
+        {
+          "status": "freeze",
+          "duration": 0.48
+        },
+        {
+          "status": "paralysis",
+          "duration": 1.55
+        }
+      ]
+    },
+    "johto_porygon2_shadow_ball": {
+      "display_name": "SHADOW BALL",
+      "type": "ghost",
+      "kind": "projectile",
+      "power": 16,
+      "range": 164,
+      "windup": 0.48,
+      "cooldown": 3.69,
+      "vfx_profile": "johto_porygon2_shadow_data",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "shadow-ball",
+        "source_url": "https://pokeapi.co/api/v2/move/shadow-ball/",
+        "game": "cross-version",
+        "name_en": "Shadow Ball",
+        "name_zh": "暗影球"
+      },
+      "projectile_speed": 278,
+      "action_start_interval": 2.24
+    },
+    "johto_porygon2_zap_cannon": {
+      "display_name": "ZAP CANNON",
+      "type": "electric",
+      "kind": "signature",
+      "power": 46,
+      "range": 205,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_porygon2_data_cannon",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "zap-cannon",
+        "source_url": "https://pokeapi.co/api/v2/move/zap-cannon/",
+        "game": "cross-version",
+        "name_en": "Zap Cannon",
+        "name_zh": "电磁炮"
+      },
+      "shape": "circle",
+      "radius": 125,
+      "status": "paralysis",
+      "duration": 1.4,
+      "pulse_fx": "profile"
+    },
+    "johto_porygon2_conversion2": {
+      "display_name": "CONVERSION 2",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_porygon2_patch",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "conversion-2",
+        "source_url": "https://pokeapi.co/api/v2/move/conversion-2/",
+        "game": "cross-version",
+        "name_en": "Conversion 2",
+        "name_zh": "纹理２"
+      },
+      "status_target": "self",
+      "status": "defense_up_1",
+      "duration": 1.7
+    }
+  },
+  "loadouts": {
+    "porygon2": {
+      "moves": [
+        "johto_porygon2_tri_attack",
+        "johto_porygon2_shadow_ball"
+      ],
+      "signature": "johto_porygon2_zap_cannon",
+      "partner_skill": "johto_porygon2_conversion2",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/porygon2/",
+        "methods": {
+          "tri-attack": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 45
+          },
+          "shadow-ball": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "zap-cannon": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 55
+          },
+          "conversion-2": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 25
+          }
+        },
+        "note": "Porygon2 is appended to the original Porygon family. Porygon-Z is outside the Johto dex range."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_porygon2_zap_cannon": "orb"
+  },
+  "partner_profiles": {
+    "johto_porygon2_conversion2": {
+      "effects": [
+        {
+          "kind": "clear_control",
+          "target": "weakest_ally"
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "defense_up_1",
+          "duration": 1.7
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "porygon2": "johto_porygon2_conversion2"
+  },
+  "vfx_profiles": {
+    "johto_porygon2_trichrome": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster",
+          "r": 29,
+          "life": 0.36,
+          "color": "#b4c4f0",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 22,
+          "life": 0.34,
+          "color": "#f2afbd"
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 3,
+          "r": 31,
+          "life": 0.43,
+          "color": "#fac885",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "r": 26,
+          "w": 4,
+          "life": 0.4,
+          "color": "#9cd7ee"
+        },
+        {
+          "p": "flash",
+          "at": "target",
+          "r": 21,
+          "life": 0.33,
+          "color": "#e9b2f0"
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "spiral",
+        "size": 1.12
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster",
+            "r": 29,
+            "life": 0.36,
+            "color": "#b4c4f0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 3,
+            "r": 31,
+            "life": 0.43,
+            "color": "#fac885",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_porygon2_shadow_data": {
+      "type": "ghost",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster",
+          "n": 3,
+          "r": 25,
+          "life": 0.41,
+          "color": "#b2a1e4",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "r": 30,
+          "life": 0.36,
+          "color": "#7168ad"
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 31,
+          "r1": 12,
+          "w": 5,
+          "life": 0.42,
+          "color": "#aa96d7",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "eye",
+          "size": 14,
+          "life": 0.4,
+          "color": "#e0caef"
+        }
+      ],
+      "travel": {
+        "shape": "orb",
+        "trail": "ghost",
+        "size": 1.14
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster",
+            "n": 3,
+            "r": 25,
+            "life": 0.41,
+            "color": "#b2a1e4",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target",
+            "r0": 31,
+            "r1": 12,
+            "w": 5,
+            "life": 0.42,
+            "color": "#aa96d7",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_porygon2_data_cannon": {
+      "type": "electric",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "r": 59,
+          "life": 0.72,
+          "color": "#c1bdf1",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 6,
+          "r": 43,
+          "life": 0.62,
+          "color": "#f6e88f"
+        }
+      ],
+      "impact": [
+        {
+          "p": "bolt",
+          "at": "point",
+          "life": 0.53,
+          "color": "#e5dc9d",
+          "key": true,
+          "from": "sky"
+        },
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 6,
+          "len": 46,
+          "life": 0.55,
+          "color": "#d8c78d"
+        },
+        {
+          "p": "sparks",
+          "at": "point",
+          "n": 11,
+          "life": 0.45,
+          "color": "#fff2b7"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "r": 59,
+            "life": 0.72,
+            "color": "#c1bdf1",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "bolt",
+            "at": "point",
+            "life": 0.53,
+            "color": "#e5dc9d",
+            "key": true,
+            "from": "sky"
+          }
+        ]
+      }
+    },
+    "johto_porygon2_patch": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster",
+          "r": 30,
+          "life": 0.45,
+          "color": "#c2b9e6",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 4,
+          "r": 26,
+          "life": 0.38,
+          "color": "#f2c7c5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "barrier",
+          "at": "target",
+          "r": 29,
+          "life": 0.48,
+          "color": "#c2d9f0",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "shield",
+          "size": 17,
+          "life": 0.42,
+          "color": "#e1dbf5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster",
+            "r": 30,
+            "life": 0.45,
+            "color": "#c2b9e6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "barrier",
+            "at": "target",
+            "r": 29,
+            "life": 0.48,
+            "color": "#c2d9f0",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  },
+  "evolution_additions": {
+    "porygon": {
+      "stage": 2,
+      "form_id": "porygon2",
+      "name_key": "pokemon.porygon.stage2",
+      "sprite_dir": "res://assets/pokemon/porygon2",
+      "hp_mult": 1.27,
+      "attack_mult": 1.17,
+      "defense_mult": 1.18,
+      "speed_mult": 1.18,
+      "visual_scale": 1.03,
+      "role": "ranged",
+      "preferred_range": 159,
+      "move_overrides": {}
+    }
+  }
+}

@@ -1,0 +1,426 @@
+{
+  "content_version": "2026-11-06-johto-0207",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 207,
+      "id": "gligar",
+      "name_en": "Gligar",
+      "name_zh": "天蝎",
+      "type": "ground",
+      "secondary_type": "flying",
+      "family_id": "gligar",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/gligar"
+    }
+  ],
+  "creatures": {
+    "gligar": {
+      "display_name": "GLIGAR",
+      "type": "ground",
+      "secondary_type": "flying",
+      "max_hp": 207,
+      "attack": 14,
+      "defense": 12,
+      "speed": 84,
+      "radius": 15,
+      "placeholder_color": "bfa7d2",
+      "visual_scale": 0.96,
+      "preferred_range": 47,
+      "moves": [
+        "johto_gligar_poison_jab",
+        "johto_gligar_acrobatics"
+      ],
+      "sprite_dir": "res://assets/pokemon/gligar",
+      "signature": "johto_gligar_sand_tomb",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "johto_gligar_screech",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "gligar",
+            "name_key": "pokemon.gligar.stage1",
+            "sprite_dir": "res://assets/pokemon/gligar",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.96,
+            "role": "melee",
+            "preferred_range": 47,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_gligar_acrobatics": {
+      "display_name": "ACROBATICS",
+      "type": "flying",
+      "kind": "dash",
+      "power": 14,
+      "range": 120,
+      "windup": 0.22,
+      "cooldown": 4.95,
+      "vfx_profile": "johto_gligar_wing",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "acrobatics",
+        "source_url": "https://pokeapi.co/api/v2/move/acrobatics/",
+        "game": "cross-version",
+        "name_en": "Acrobatics",
+        "name_zh": "杂技"
+      },
+      "dash_speed": 460,
+      "dash_distance": 120,
+      "dash_contact_only": true,
+      "dash_min_edge": 18,
+      "action_start_interval": 2.0
+    },
+    "johto_gligar_poison_jab": {
+      "display_name": "POISON JAB",
+      "type": "poison",
+      "kind": "melee",
+      "power": 18,
+      "range": 55,
+      "windup": 0.27,
+      "cooldown": 2.53,
+      "vfx_profile": "poison_jab",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "poison-jab",
+        "source_url": "https://pokeapi.co/api/v2/move/poison-jab/",
+        "game": "cross-version",
+        "name_en": "Poison Jab",
+        "name_zh": "毒击"
+      },
+      "action_start_interval": 2.01
+    },
+    "johto_gligar_sand_tomb": {
+      "display_name": "SAND TOMB",
+      "type": "ground",
+      "kind": "signature",
+      "power": 34,
+      "range": 154,
+      "windup": 1.12,
+      "cooldown": 0,
+      "vfx_profile": "johto_gligar_sand",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "sand-tomb",
+        "source_url": "https://pokeapi.co/api/v2/move/sand-tomb/",
+        "game": "cross-version",
+        "name_en": "Sand Tomb",
+        "name_zh": "流沙地狱"
+      },
+      "shape": "circle",
+      "radius": 120,
+      "pulse_fx": "sand"
+    },
+    "johto_gligar_screech": {
+      "display_name": "SCREECH",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 155,
+      "windup": 0.42,
+      "cooldown": 0,
+      "vfx_profile": "johto_gligar_call",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "screech",
+        "source_url": "https://pokeapi.co/api/v2/move/screech/",
+        "game": "cross-version",
+        "name_en": "Screech",
+        "name_zh": "刺耳声"
+      },
+      "status_target": "enemy",
+      "status": "defense_down_1",
+      "duration": 1.7
+    }
+  },
+  "loadouts": {
+    "gligar": {
+      "moves": [
+        "johto_gligar_poison_jab",
+        "johto_gligar_acrobatics"
+      ],
+      "signature": "johto_gligar_sand_tomb",
+      "partner_skill": "johto_gligar_screech",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/gligar/",
+        "methods": {
+          "poison-jab": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "acrobatics": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 22
+          },
+          "sand-tomb": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "screech": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 35
+          }
+        },
+        "note": "Johto Gligar is a single-stage flanker. Sand Tomb is a fixed, dodgeable sand vortex."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_gligar_sand_tomb": "storm"
+  },
+  "partner_profiles": {
+    "johto_gligar_screech": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "defense_down_1",
+          "duration": 1.7
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "gligar": "johto_gligar_screech"
+  },
+  "vfx_profiles": {
+    "johto_gligar_wing": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 5,
+          "len": 36,
+          "life": 0.4,
+          "color": "#c6d6ff",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "r": 28,
+          "life": 0.41,
+          "color": "#c3ade1"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 39,
+          "w": 4,
+          "life": 0.43,
+          "color": "#dacaff",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "caster_feet",
+          "n": 4,
+          "style": "dust",
+          "life": 0.36,
+          "color": "#dac5db"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 5,
+            "len": 36,
+            "life": 0.4,
+            "color": "#c6d6ff",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 39,
+            "w": 4,
+            "life": 0.43,
+            "color": "#dacaff",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_gligar_sand": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "point",
+          "n": 3,
+          "r": 52,
+          "turns": 1.4,
+          "life": 0.67,
+          "color": "#e6c598",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 7,
+          "r0": 52,
+          "life": 0.62,
+          "color": "#e1a873"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 5,
+          "len": 40,
+          "life": 0.5,
+          "color": "#cfb28c",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 7,
+          "style": "dirt",
+          "life": 0.5,
+          "color": "#d7ad78"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "point",
+            "n": 3,
+            "r": 52,
+            "turns": 1.4,
+            "life": 0.67,
+            "color": "#e6c598",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "point",
+            "n": 5,
+            "len": 40,
+            "life": 0.5,
+            "color": "#cfb28c",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_gligar_call": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "spread": 98,
+          "len": 48,
+          "life": 0.45,
+          "color": "#decaf6",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 15,
+          "life": 0.51,
+          "color": "#d4b7ee",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 11,
+          "r1": 35,
+          "w": 3,
+          "life": 0.4,
+          "color": "#c7a5e8"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "spread": 98,
+            "len": 48,
+            "life": 0.45,
+            "color": "#decaf6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "arrow_down",
+            "size": 15,
+            "life": 0.51,
+            "color": "#d4b7ee",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "gligar"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "gligar"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

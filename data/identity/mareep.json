@@ -1,0 +1,282 @@
+{
+  "family_id": "mareep",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "mareep": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "wool_battery",
+      "preferred_range": 145,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.45,
+        "kite_bias": 0.53,
+        "strafe_bias": 0.57,
+        "retreat_hp_ratio": 0.3
+      },
+      "vfx": "thunder_shock",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_mareep.gd",
+        "phone_verified": false
+      }
+    },
+    "flaaffy": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "conductive_counter",
+      "preferred_range": 146,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.55,
+        "kite_bias": 0.43,
+        "strafe_bias": 0.52,
+        "retreat_hp_ratio": 0.29
+      },
+      "vfx": "power_gem",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_mareep.gd",
+        "phone_verified": false
+      }
+    },
+    "ampharos": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "artillery",
+      "identity_key": "beacon_discharge",
+      "preferred_range": 163,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.57,
+        "strafe_bias": 0.38,
+        "retreat_hp_ratio": 0.31
+      },
+      "vfx": "charge_beam",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_mareep.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "wool_battery": {
+      "counters": {
+        "wool_charge": {
+          "max": 1,
+          "decay_seconds": 5.6,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "mareep_store",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_mareep_thunder_shock"
+            ]
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wool_charge",
+              "n": 1
+            }
+          ],
+          "decision": "mareep_store",
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "mareep_bumper",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_mareep_tackle"
+            ],
+            "require": {
+              "counter": {
+                "id": "wool_charge",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wool_charge",
+              "n": 0
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.9
+            }
+          ],
+          "decision": "mareep_bumper",
+          "vfx": "thunder_punch",
+          "sfx": ""
+        }
+      ]
+    },
+    "conductive_counter": {
+      "counters": {
+        "wool_charge": {
+          "max": 1,
+          "decay_seconds": 5.6,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "flaaffy_store",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_mareep_power_gem"
+            ]
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wool_charge",
+              "n": 1
+            }
+          ],
+          "decision": "flaaffy_store",
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "flaaffy_conduct",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_flaaffy_thunder_punch"
+            ],
+            "require": {
+              "counter": {
+                "id": "wool_charge",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wool_charge",
+              "n": 0
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.45
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.45
+            }
+          ],
+          "decision": "flaaffy_conduct",
+          "vfx": "thunder_punch",
+          "sfx": ""
+        }
+      ]
+    },
+    "beacon_discharge": {
+      "counters": {
+        "wool_charge": {
+          "max": 1,
+          "decay_seconds": 5.6,
+          "keep_on_evolve": false,
+          "keep_on_swap": false
+        }
+      },
+      "rules": [
+        {
+          "id": "ampharos_store",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ampharos_charge_beam"
+            ]
+          },
+          "icd": 0.6,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wool_charge",
+              "n": 1
+            }
+          ],
+          "decision": "ampharos_store",
+          "vfx": "",
+          "sfx": ""
+        },
+        {
+          "id": "ampharos_relay",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_mareep_power_gem"
+            ],
+            "require": {
+              "counter": {
+                "id": "wool_charge",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.9,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "wool_charge",
+              "n": 0
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_ampharos_charge_beam"
+              ],
+              "reduce": 0.85
+            },
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.25
+            }
+          ],
+          "decision": "ampharos_relay",
+          "vfx": "thunder_punch",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

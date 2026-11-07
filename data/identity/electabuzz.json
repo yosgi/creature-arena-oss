@@ -4,7 +4,7 @@
   "batch": "e2",
   "forms": {
     "electabuzz": {
-      "stage": 1,
+      "stage": 2,
       "role_source": "project",
       "stance": "mobile_poke",
       "identity_key": "static_overload",
@@ -21,6 +21,30 @@
         "design": true,
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
+        "phone_verified": false
+      }
+    },
+    "elekid": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "windmill_charge",
+      "preferred_range": 122,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.57,
+        "kite_bias": 0.36,
+        "strafe_bias": 0.57,
+        "retreat_hp_ratio": 0.26,
+        "chase_seconds": 2.4
+      },
+      "vfx": "johto_elekid_arc_burst",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_elekid.gd",
         "phone_verified": false
       }
     }
@@ -76,6 +100,99 @@
           "decision": "static_guard",
           "vfx": "identity_electabuzz_static",
           "sfx": "identity_electabuzz"
+        }
+      ]
+    },
+    "windmill_charge": {
+      "counters": {
+        "current": {
+          "max": 1,
+          "decay_seconds": 3.7,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "elekid_windmill",
+          "trigger": {
+            "on": "moved",
+            "distance": 116
+          },
+          "icd": 0.8,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "current",
+              "n": 1
+            }
+          ],
+          "decision": "elekid_windmill",
+          "vfx": "johto_elekid_coil",
+          "sfx": ""
+        },
+        {
+          "id": "elekid_current_break",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_elekid_shock_wave"
+            ],
+            "require": {
+              "counter": {
+                "id": "current",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.1,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "current",
+              "n": 0
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "quashed",
+              "duration": 1.55
+            },
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.15
+            }
+          ],
+          "decision": "elekid_current_break",
+          "vfx": "johto_elekid_arc_burst",
+          "sfx": ""
+        },
+        {
+          "id": "elekid_carry_current",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_elekid_quick_attack"
+            ],
+            "require": {
+              "counter": {
+                "id": "current",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.45
+            }
+          ],
+          "decision": "elekid_carry_current",
+          "vfx": "johto_elekid_dash_sparks",
+          "sfx": ""
         }
       ]
     }

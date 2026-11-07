@@ -1,0 +1,373 @@
+{
+  "content_version": "2026-11-07-johto-0239",
+  "forms": [
+    {
+      "dex": 239,
+      "id": "elekid",
+      "name_en": "Elekid",
+      "name_zh": "电击怪",
+      "type": "electric",
+      "secondary_type": "",
+      "family_id": "electabuzz",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/elekid"
+    }
+  ],
+  "evolution_starters": {
+    "electabuzz": {
+      "stage": 1,
+      "form_id": "elekid",
+      "name_key": "pokemon.electabuzz.stage1",
+      "sprite_dir": "res://assets/pokemon/elekid",
+      "move_overrides": {},
+      "hp_mult": 0.81,
+      "attack_mult": 0.88,
+      "defense_mult": 0.86,
+      "speed_mult": 0.93,
+      "visual_scale": 0.79,
+      "role": "ranged",
+      "preferred_range": 122
+    }
+  },
+  "moves": {
+    "johto_elekid_shock_wave": {
+      "display_name": "SHOCK WAVE",
+      "type": "electric",
+      "kind": "projectile",
+      "power": 16,
+      "range": 168,
+      "windup": 0.34,
+      "cooldown": 3.08,
+      "vfx_profile": "johto_elekid_arc_burst",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "shock-wave",
+        "source_url": "https://pokeapi.co/api/v2/move/shock-wave/",
+        "game": "cross-version",
+        "name_en": "Shock Wave",
+        "name_zh": "电击波"
+      },
+      "projectile_speed": 349,
+      "action_start_interval": 1.98
+    },
+    "johto_elekid_quick_attack": {
+      "display_name": "QUICK ATTACK",
+      "type": "normal",
+      "kind": "dash",
+      "power": 15,
+      "range": 102,
+      "windup": 0.23,
+      "cooldown": 4.12,
+      "vfx_profile": "johto_elekid_dash_sparks",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "quick-attack",
+        "source_url": "https://pokeapi.co/api/v2/move/quick-attack/",
+        "game": "cross-version",
+        "name_en": "Quick Attack",
+        "name_zh": "电光一闪"
+      },
+      "dash_distance": 98,
+      "dash_speed": 455,
+      "dash_min_edge": 15,
+      "dash_contact_only": true,
+      "action_start_interval": 2.05
+    },
+    "johto_elekid_charge": {
+      "display_name": "CHARGE",
+      "type": "electric",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.47,
+      "cooldown": 0,
+      "vfx_profile": "johto_elekid_coil",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "charge",
+        "source_url": "https://pokeapi.co/api/v2/move/charge/",
+        "game": "cross-version",
+        "name_en": "Charge",
+        "name_zh": "充电"
+      },
+      "status_target": "active_ally",
+      "status": "partner_guard",
+      "duration": 1.45
+    }
+  },
+  "loadouts": {
+    "elekid": {
+      "moves": [
+        "johto_elekid_shock_wave",
+        "johto_elekid_quick_attack"
+      ],
+      "signature": "canon_thunder",
+      "partner_skill": "johto_elekid_charge",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/elekid/",
+        "methods": {
+          "shock-wave": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 16
+          },
+          "quick-attack": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "charge": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 8
+          },
+          "thunder": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 48
+          }
+        },
+        "note": "Elekid begins the existing Electabuzz family. The signature stays locked until the final form in this roster."
+      }
+    }
+  },
+  "partner_profiles": {
+    "johto_elekid_charge": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 1.8
+        },
+        {
+          "kind": "advance_cooldown",
+          "target": "ally",
+          "seconds": 0.85
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "elekid": "johto_elekid_charge"
+  },
+  "vfx_profiles": {
+    "johto_elekid_arc_burst": {
+      "type": "electric",
+      "cast": [
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "r": 29,
+          "w": 5,
+          "life": 0.39,
+          "color": "#fff09e",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 4,
+          "r0": 35,
+          "life": 0.37,
+          "color": "#b8dafe"
+        }
+      ],
+      "impact": [
+        {
+          "p": "bolt",
+          "at": "target",
+          "life": 0.4,
+          "color": "#f9dc76",
+          "key": true,
+          "from": "caster"
+        },
+        {
+          "p": "sparks",
+          "at": "target_feet",
+          "n": 7,
+          "life": 0.38,
+          "color": "#fbefa4"
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 9,
+          "r1": 33,
+          "w": 4,
+          "squash": 0.55,
+          "life": 0.36,
+          "color": "#9fd8ff"
+        }
+      ],
+      "travel": {
+        "shape": "needle",
+        "trail": "sparks",
+        "size": 1.03
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "arcs",
+            "at": "caster",
+            "n": 3,
+            "r": 29,
+            "w": 5,
+            "life": 0.39,
+            "color": "#fff09e",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "bolt",
+            "at": "target",
+            "life": 0.4,
+            "color": "#f9dc76",
+            "key": true,
+            "from": "caster"
+          }
+        ]
+      }
+    },
+    "johto_elekid_dash_sparks": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 44,
+          "life": 0.34,
+          "color": "#fff1bf",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.37
+        }
+      ],
+      "impact": [
+        {
+          "p": "streak",
+          "at": "target",
+          "len": 29,
+          "life": 0.39,
+          "color": "#ffd297",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "dust",
+          "life": 0.34,
+          "color": "#edd2a4"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 44,
+            "life": 0.34,
+            "color": "#fff1bf",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "streak",
+            "at": "target",
+            "len": 29,
+            "life": 0.39,
+            "color": "#ffd297",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_elekid_coil": {
+      "type": "electric",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 28,
+          "life": 0.45,
+          "color": "#f4da72",
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "caster",
+          "n": 3,
+          "r": 25,
+          "life": 0.4,
+          "color": "#f7ec9c"
+        }
+      ],
+      "impact": [
+        {
+          "p": "barrier",
+          "at": "target",
+          "r": 29,
+          "life": 0.47,
+          "color": "#e4d8a1",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target",
+          "n": 5,
+          "life": 0.45,
+          "color": "#ffffbb"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 3,
+            "r": 28,
+            "life": 0.45,
+            "color": "#f4da72",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "barrier",
+            "at": "target",
+            "r": 29,
+            "life": 0.47,
+            "color": "#e4d8a1",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/it/pokedex/elekid",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

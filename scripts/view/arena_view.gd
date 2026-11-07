@@ -62,6 +62,7 @@ const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const IdentityFx := preload("res://scripts/view/identity_fx.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const UnitSilhouette := preload("res://scripts/view/unit_silhouette.gdshader")
 
 signal sfx_cue(ev: Dictionary)
@@ -125,6 +126,7 @@ const TERRAIN_COLORS := {
 	"sand": Color("e6c88a"),
 	"rock": Color("b5aa8a"),
 	"mist": Color("d3a6ff"),
+	"time_room": Color("88d6ba"),
 }
 # 场地切换时施放点脚下的法阵（layered 彩色图集）
 const TERRAIN_CIRCLES := {
@@ -1326,7 +1328,12 @@ func _queue_sprite_prewarm(v) -> void:
 
 func _move_color(move_id: String) -> Color:
 	var m := _move(move_id)
-	return TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
+	var element_color: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
+	return Color.from_string(str(m.get("vfx_color", "")), element_color)
+
+
+func _move_palette(move: Dictionary) -> String:
+	return str(move.get("vfx_palette_type", move.get("type", "normal")))
 
 
 func _move_ref(move_id: String) -> Dictionary:
@@ -1511,7 +1518,7 @@ func _sync_units(delta: float) -> void:
 				if effect is Dictionary and str(effect.get("pattern", "")) == "quake" and str(effect.get("owner_id", "")) == str(uid):
 					var interval := maxf(0.1, float(effect.get("interval", 0.9)))
 					var phase := fposmod(float(effect.get("age", 0.0)), interval) / interval
-					v.hop_height = 30.0 * sin(PI * phase)
+					v.hop_height = 11.0 if bool(effect.get("continuous_travel", false)) else 30.0 * sin(PI * phase)
 					break
 		if v.hop_height <= 0.0 and str(_end_beat.get("outcome", "")) == "victory" and (_end_beat["winners"] as Array).has(uid):
 			v.hop_height = _victory_hop(float(_end_beat["t"]))
@@ -1882,6 +1889,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var id: String = str(ev.get("telegraph_id", ""))
 	var move_id: String = str(ev.get("move_id", ""))
 	var m := _move(move_id)
+	var visual_type := _move_palette(m)
 	var col := _move_color(move_id)
 	var pattern := str(m.get("ultimate_pattern", ""))
 	var family := _ult_family(pattern)
@@ -1889,12 +1897,28 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	if caster != null:
 		caster.on_attack_released(move_id)
+		var recoil := int(ev.get("self_recoil", 0))
+		if recoil > 0:
+			_spawn_raw("-%d" % recoil, _body(caster, 2.2), Color("f0a06e"), 32.0)
+	if bool(m.get("lane_strikes", false)):
+		_tele.erase(id)
+		if caster != null:
+			_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, caster.position + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
+		return
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
-		_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
+		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) in ["skate", "surf", "profile"]:
+			_fx.spawn_ring(at, 12.0, 48.0, col, 4.0, 0.45, 0.55)
+		else:
+			_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
 		# 地震结算本身不伤害：只在起跳处扬一圈尘、轻震一下，三次落地（ultimate_pulse）才是重头
-		var n0 := _ult_spawn([["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]], at, at, 110.0, 0.5)
+		var takeoff := ["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]
+		if str(m.get("pulse_fx", "")) == "skate":
+			takeoff = ["circle_ice", "floor", 0.8, Color.WHITE]
+		elif str(m.get("pulse_fx", "")) == "surf":
+			takeoff = ["foozle_water", "floor", 0.8, Color.WHITE]
+		var n0 := _ult_spawn([takeoff], at, at, 110.0, 0.5)
 		_ult_kick(0.5, 0.0, ULT_WHITE_FLASH, true)
 		_ult_note("resolve", pattern, family, n0)
 		_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, at + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
@@ -1911,7 +1935,10 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			var dir := dir_to_display(_vec(d.get("direction", Vector2.UP)))
 			var length: float = float(d.get("length", m.get("range", 200.0)))
 			var width: float = float(d.get("width", 48.0))
-			_pfx.spawn_signature_line(o + Vector2(0, -BODY_HEIGHT * 0.6), dir, length, width, col, frames)
+			if str(m.get("pulse_fx", "")) == "sound":
+				_spawn_sound_wave(o, o + dir * length, width, col)
+			else:
+				_pfx.spawn_signature_line(o + Vector2(0, -BODY_HEIGHT * 0.6), dir, length, width, col, frames)
 			focus = o + dir * length * 0.5
 			line = {"from": o + Vector2(0, -BODY_HEIGHT * 0.6), "to": o + dir * length + Vector2(0, -BODY_HEIGHT * 0.6),
 				"end": o + dir * length, "width": width}
@@ -1919,14 +1946,14 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 		else:
 			focus = to_display(_vec(d.get("center", Vector2.ZERO)))
 			var radius: float = float(d.get("radius", 64.0))
-			_pfx.spawn_signature_circle(focus, radius, col, frames, 0.75, str(m.get("type", "normal")))
+			_pfx.spawn_signature_circle(focus, radius, col, frames, 0.75, visual_type)
 			size = clampf(radius * 1.8, 120.0, 220.0)
 		_tele.erase(id)
 	else:
 		if caster != null:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
-	_pfx.spawn_elemental_impact(str(m.get("type", "normal")), focus, col, 2.1, 0.8)
+	_pfx.spawn_elemental_impact(visual_type, focus, col, 2.1, 0.8)
 	# v5：按招式的结算冲击（落点处放大）
 	var sctx := _ctx(caster, null, focus)
 	sctx["target"] = focus
@@ -1938,8 +1965,8 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	_ground_assets.spawn_hold = held
 	var self_at: Vector2 = caster.position if caster != null else focus
 	var feet: Vector2 = line.get("end", focus)
-	var n := _ult_spawn(_ult_recipe(family, str(m.get("type", "normal")), col), feet, self_at, size, 0.62)
-	if not line.is_empty() and not is_low_effects():
+	var n := _ult_spawn(_ult_recipe(family, visual_type, col), feet, self_at, size, 0.62)
+	if not line.is_empty() and str(m.get("pulse_fx", "")) != "sound" and not is_low_effects():
 		n += _ult_beam(line, str(m.get("type", "normal")))
 	_pfx.spawn_hold = 0.0
 	_ground_assets.spawn_hold = 0.0
@@ -1955,9 +1982,10 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 # 大招机制各自的起手反馈；角色施放动作由 UnitView 按该宝可梦的 Attack 动画播放。
 # 与 signature_resolved 同一帧到达：结算的分层冲击已在上面播过，这里只补机制本身的标识（暴走额外一根火柱）。
 func _on_ultimate_pattern_started(ev: Dictionary) -> void:
+	var move_id := str(ev.get("move_id", ""))
 	var pattern := str(ev.get("pattern", ""))
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
-	var col := _move_color(str(ev.get("move_id", "")))
+	var col := _move_color(move_id)
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var at: Vector2 = caster.position if caster != null else focus
 	match pattern:
@@ -1977,13 +2005,16 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 		"delayed", "orb":
 			_fx.spawn_prim("converge", focus, focus, col, {"r": 95.0 if pattern == "orb" else 72.0, "life": 0.9})
 		"storm":
-			_fx.spawn_prim("lattice", focus, focus, Color("9ee8ff"), {"r": 110.0, "life": 0.8})
+			_spawn_storm_shape(move_id, focus, 110.0, 0.8)
 		"spikes":
 			_fx.spawn_prim("cracks", focus, focus, col, {"r": 75.0, "life": 0.8})
 		"clones":
 			_fx.spawn_prim("afterimage", at, focus, col, {"n": 3, "r": 70.0, "life": 0.7})
 		"slam", "quake":
-			_fx.spawn_pillars(at, col, 0.65)
+			if pattern == "quake" and str(_move(move_id).get("type", "")) == "flying":
+				_fx.spawn_prim("spiral", at, at, col, {"r": 35.0, "n": 2, "life": 0.55})
+			else:
+				_fx.spawn_pillars(at, col, 0.65)
 		"ring", "aura":
 			_fx.spawn_prim("spiral", at, focus, col, {"r": 65.0, "life": 0.7})
 		"laser", "channel":
@@ -1993,13 +2024,47 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 	_fx.spawn_ring(at, 8.0, 52.0, col, 4.0, 0.45)
 
 
+func _spawn_storm_shape(move_id: String, center: Vector2, radius: float, life: float) -> void:
+	var move := _move(move_id)
+	if str(move.get("pulse_fx", "")) == "whirlpool":
+		_fx.spawn_prim("spiral", center, center, Color("8edbfa"), {"r": radius, "n": 4, "turns": 1.65, "life": life})
+		_fx.spawn_prim("arcs", center, center, Color("ccf4ff"), {"r": radius * 0.7, "n": 4, "life": life})
+	elif str(move.get("pulse_fx", "")) == "sand":
+		_fx.spawn_prim("spiral", center, center, DUST_COLOR, {"r": radius, "n": 3, "turns": 1.35, "life": life})
+	elif str(move.get("pulse_fx", "")) == "profile":
+		_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, center))
+	elif str(move.get("type", "")) == "flying":
+		_fx.spawn_prim("spiral", center, center, Color("d8f9e3"), {"r": radius, "n": 2, "turns": 1.8, "life": life})
+	else:
+		_fx.spawn_prim("lattice", center, center, Color("9ee8ff"), {"r": radius, "life": life})
+
+
+func _spawn_sound_wave(start: Vector2, end: Vector2, width: float, color: Color) -> void:
+	_fx.spawn_prim("arcs", start, end, color.lightened(0.35),
+		{"n": 3, "scale": width / 70.0, "spread": 112.0, "life": 0.46})
+
+
 # 后续段独立演出；前摇仍由原招式预警提供，持续区域由快照绘制。
 # 每段按家族叠 1–2 块缩小的分层素材（orbit 的弹体另由投射物表现），震屏 / 闪白经 _ult_kick 闸门，多段不会连成一片。
 func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var move_id := str(ev.get("move_id", ""))
+	var move := _move(move_id)
+	var visual_type := _move_palette(move)
+	var sound_wave := str(move.get("pulse_fx", "")) == "sound"
+	var web_pulse := str(move.get("pulse_fx", "")) == "web"
+	var profile_pulse := str(move.get("pulse_fx", "")) == "profile"
+	var band := clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
+	if pattern == "healing" and int(move.get("heal_pulse_count", 0)) > 0:
+		_fx.spawn_ring(focus, 12.0, float(ev.get("radius", 90.0)), HEAL_COLOR, 4.0, 0.63)
+		_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
+		_ult_note("pulse", pattern, "heal", 0)
+		return
+	var skate := pattern == "quake" and str(move.get("pulse_fx", "")) == "skate"
+	var surf := pattern == "quake" and str(move.get("pulse_fx", "")) == "surf"
+	var air_hop := pattern == "quake" and str(move.get("type", "")) == "flying"
 	var hits: Array = ev.get("hit_ids", [])
 	var feet := focus
 	var size := clampf(float(ev.get("radius", 70.0)) * 1.5, 90.0, 170.0)
@@ -2011,6 +2076,11 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 		if pattern == "dash" or pattern == "ricochet":
 			_fx.spawn_streak(start, start + direction * float(ev.get("length", 100.0)), col, 0.48)
 			_fx.spawn_prim("speedlines", focus, start, col, {"n": 6, "life": 0.4})
+		elif sound_wave:
+			_spawn_sound_wave(start, feet, float(ev.get("width", 48.0)), col)
+		elif profile_pulse:
+			_fx.spawn_streak(start, feet, col, 0.48)
+			_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, start.lerp(feet, 0.44)))
 		else:
 			_pfx.spawn_signature_line(start, direction,
 				float(ev.get("length", 100.0)), float(ev.get("width", 48.0)), col, {}, 0.48 if pattern == "channel" else 0.7)
@@ -2019,25 +2089,42 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			"orb", "delayed":
 				_pfx.spawn_signature_circle(focus, float(ev.get("radius", 100.0)), col,
 					_pfx.get_frames(str(_move(move_id).get("vfx", ""))), 0.7,
-					str(_move(move_id).get("type", "normal")))
+					visual_type)
+				if profile_pulse:
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
 			"storm":
-				_fx.spawn_prim("lattice", focus, focus, Color("9ee8ff"), {"r": float(ev.get("radius", 100.0)), "life": 0.65})
+				_spawn_storm_shape(move_id, focus, float(ev.get("radius", 100.0)), 0.65)
 			"spikes":
-				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
-				_fx.spawn_pillars(focus, col, 0.4)
+				if profile_pulse:
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
+				else:
+					_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
+					_fx.spawn_pillars(focus, col, 0.4)
 			"slam", "quake":
-				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.6})
-				_fx.spawn_debris(focus, col, 7, 0.55)
-				if pattern == "quake":
-					_fx.spawn_move_choreography("quake", focus, focus, col, 1.25, 0.42)
+				if air_hop or skate or surf or profile_pulse:
+					_fx.spawn_ring(focus, 24.0, float(ev.get("radius", 100.0)), col, 5.0, 0.55)
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
+				else:
+					_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.6})
+					_fx.spawn_debris(focus, col, 7, 0.55)
+					if pattern == "quake":
+						_fx.spawn_move_choreography("quake", focus, focus, col, 1.25, 0.42)
 			"clones":
 				_fx.spawn_prim("afterimage", focus, focus, col, {"n": 3, "r": 46.0, "life": 0.5})
 			"counter":
 				_fx.spawn_dome(focus, float(ev.get("radius", 80.0)), col, 0.6)
 			"ring":
-				_fx.spawn_ring(focus, float(ev.get("radius", 70.0)) * 0.7, float(ev.get("radius", 70.0)), col, 7.0, 0.48)
+				var radius := float(ev.get("radius", 70.0))
+				var inner := radius - band if band > 0.0 else radius * 0.7
+				_fx.spawn_ring(focus, inner, radius, col, 10.0 if band > 0.0 else 7.0, 0.48)
 			"aura":
-				_fx.spawn_prim("spiral", focus, focus, col, {"r": float(ev.get("radius", 80.0)), "life": 0.55})
+				var radius := float(ev.get("radius", 80.0))
+				if web_pulse:
+					_fx.spawn_prim("lattice", focus, focus, Color("f2e2c1"), {"r": radius, "life": 0.55})
+				elif profile_pulse:
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
+				else:
+					_fx.spawn_prim("spiral", focus, focus, col, {"r": radius, "life": 0.55})
 			"orbit":
 				_fx.spawn_prim("orbit", focus, focus, col, {"r": 44.0, "n": 4, "life": 0.55})
 			_:
@@ -2045,14 +2132,20 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	if pattern == "orbit":
 		return
 	# 反击：攒够伤害放出来的那一段按爆发处理（蓝色护盾色），没打中只闪一下护盾
-	var family := _ult_family(pattern)
+	var family := "storm" if air_hop else _ult_family(pattern)
 	if pattern == "counter" and not hits.is_empty():
 		family = "blast"
 		col = SHIELD_COLOR
 	var held := _ult_hit_stop(hits)
 	_pfx.spawn_hold = held
 	_ground_assets.spawn_hold = held
-	var recipe := _ult_recipe(family, str(_move(move_id).get("type", "normal")), col)
+	var recipe := _ult_recipe(family, visual_type, col)
+	if sound_wave or web_pulse or air_hop or band > 0.0:
+		recipe = [["dust_land", "floor", 0.8, col]]
+	elif skate:
+		recipe = [["shards_ice", "body", 0.78, Color.WHITE], ["circle_ice", "floor", 0.72, Color.WHITE]]
+	elif surf:
+		recipe = [["foozle_water", "floor", 1.05, Color.WHITE]]
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var n := _ult_spawn(recipe.slice(0, 2), feet, caster.position if caster != null else feet, size, 0.45)
 	_pfx.spawn_hold = 0.0
@@ -2184,7 +2277,7 @@ func _ult_beam(line: Dictionary, type: String) -> int:
 
 # 预警蓄力：施放者脚下属性色法阵（持续整个前摇）+ 属性色光柱 + 向身体汇聚的火花；低特效只留脚下法阵。
 func _ult_charge(v, move_id: String, windup: float) -> void:
-	var type := str(_move(move_id).get("type", "normal"))
+	var type := _move_palette(_move(move_id))
 	var col := _move_color(move_id)
 	var tone: String = AssetVfx.PALETTE.get(type, "")
 	var bk := _body_vfx_scale(v)
@@ -2256,11 +2349,32 @@ func _draw_field_zones(ci: CanvasItem) -> void:
 		var col: Color = TERRAIN_COLORS.get(kind, Color.WHITE)
 		ci.draw_circle(center, radius, Color(col, 0.11 * fraction))
 		ci.draw_arc(center, radius, 0.0, TAU, 48, Color(col, 0.65 * fraction), 3.0)
-		if kind == "electric" or kind == "ice" or kind == "lava":
+		if kind == "time_room":
+			var dial := Color(col.lightened(0.25), 0.75 * fraction)
+			for i in 12:
+				var direction := Vector2.RIGHT.rotated(TAU * float(i) / 12.0)
+				ci.draw_line(center + direction * radius * 0.84, center + direction * radius * 0.94, dial, 2.0)
+			ci.draw_line(center, center + Vector2.UP.rotated(-_time * 1.8) * radius * 0.6, dial, 3.0)
+			ci.draw_line(center, center + Vector2.UP.rotated(-_time * 0.47) * radius * 0.38, dial, 4.0)
+		elif kind == "electric" or kind == "ice" or kind == "lava":
 			for i in 8:
 				var angle := TAU * float(i) / 8.0 + _time * (0.5 if kind == "electric" else 0.15)
 				var p := center + Vector2.RIGHT.rotated(angle) * radius * 0.68
 				ci.draw_circle(p, 3.0, Color(col, 0.7 * fraction))
+
+
+func _draw_healing_auras(ci: CanvasItem) -> void:
+	var source: Variant = sim.get("ultimate_effects")
+	if not source is Array:
+		return
+	for effect in source:
+		if not effect is Dictionary or str(effect.get("pattern", "")) != "healing":
+			continue
+		var view = _views.get(str(effect.get("owner_id", "")))
+		if view != null and view.visible:
+			var radius := float(effect.get("radius", 90.0))
+			ci.draw_circle(view.position, radius, Color(HEAL_COLOR, 0.06))
+			ci.draw_arc(view.position, radius, 0.0, TAU, 48, Color(HEAL_COLOR, 0.55), 2.0)
 
 
 func _draw_ultimate_clones(ci: CanvasItem) -> void:
@@ -2295,22 +2409,33 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		var pattern := str(effect.get("pattern", ""))
 		if not ["delayed", "orb", "storm", "aura", "laser", "channel", "spikes", "ring", "counter"].has(pattern):
 			continue
+		var move_id := str(effect.get("move_id", ""))
+		var move := _move(move_id)
+		var band := clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
 		var c := to_display(_vec(effect.get("center", Vector2.ZERO)))
-		if ["aura", "ring", "counter"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
+		if band <= 0.0 and ["aura", "ring", "counter"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
 			c = _views[str(effect.get("owner_id", ""))].position
-		var col := _move_color(str(effect.get("move_id", "")))
+		var col := _move_color(move_id)
 		var age := float(effect.get("age", 0.0))
 		var duration := maxf(0.1, float(effect.get("duration", 1.0)))
 		var pulse := 0.6 + 0.4 * sin(_time * 8.0)
-		if ["laser", "channel"].has(pattern):
+		if bool(move.get("lane_strikes", false)):
+			_draw_lane_strike_markers(ci, effect, move, col, int(effect.get("pulse", 0)))
+		elif ["laser", "channel"].has(pattern):
 			var origin := to_display(_vec(effect.get("origin", Vector2.ZERO)))
 			var direction := dir_to_display(_vec(effect.get("direction", Vector2.UP)))
-			ci.draw_line(origin, origin + direction * float(effect.get("length", 180.0)), Color(col, 0.35 * pulse), float(effect.get("width", 48.0)))
+			var alpha := 0.10 if str(_move(move_id).get("pulse_fx", "")) == "sound" else 0.35
+			ci.draw_line(origin, origin + direction * float(effect.get("length", 180.0)), Color(col, alpha * pulse), float(effect.get("width", 48.0)))
 		else:
 			var radius := float(effect.get("radius", 80.0))
 			if ["delayed", "orb"].has(pattern):
 				radius = 105.0 if pattern == "delayed" else 125.0
-			ci.draw_circle(c, radius, Color(col, 0.08 + 0.1 * age / duration))
+			elif pattern == "ring":
+				radius = UltimatePatterns.ring_pulse_radius(int(effect.get("pulse", 0)), band)
+			if band > 0.0:
+				ci.draw_arc(c, radius - band * 0.5, 0.0, TAU, 40, Color(col, 0.18), band)
+			else:
+				ci.draw_circle(c, radius, Color(col, 0.08 + 0.1 * age / duration))
 			ci.draw_arc(c, radius, 0.0, TAU, 40, Color(col, 0.4 + 0.35 * pulse), 3.0)
 
 
@@ -3395,6 +3520,7 @@ func _draw_units() -> void:
 		_order[b + 1] = item
 	for v in _order:
 		v.draw_sprite(ci, _time)
+	_draw_healing_auras(ci)
 	_draw_ultimate_clones(ci)
 	# 7. 换下单位的残影：收缩、闪白、淡出（换人回收为红色剪影被拉回精灵球）
 	for g in _ghosts:
@@ -3446,6 +3572,10 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 	var blink_hz := lerpf(3.0, 12.0, progress)
 	var blink := sin(_time * TAU * blink_hz) > 0.0
 	var edge_col := edge if blink else base
+	var move := _move(str(d.get("move_id", "")))
+	if bool(move.get("lane_strikes", false)):
+		_draw_lane_strike_markers(ci, d, move, edge_col)
+		return
 	if str(d.get("shape", "circle")) == "line":
 		var o := to_display(_vec(d.get("origin", Vector2.ZERO)))
 		var dir := dir_to_display(_vec(d.get("direction", Vector2.UP)))
@@ -3494,6 +3624,18 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 		var caster = _views.get(str(d.get("unit_id", "")))
 		if caster != null:
 			ci.draw_dashed_line(caster.position, c, Color(base, 0.6), 2.0, 8.0)
+
+
+func _draw_lane_strike_markers(ci: CanvasItem, shape: Dictionary, move: Dictionary, col: Color, first: int = 0) -> void:
+	var origin := to_display(_vec(shape.get("origin", Vector2.ZERO)))
+	var dir := dir_to_display(_vec(shape.get("direction", Vector2.UP)))
+	var length := float(shape.get("length", 200.0))
+	var radius := UltimatePatterns.lane_strike_radius(float(shape.get("width", 48.0)))
+	var count := UltimatePatterns.lane_strike_count(move)
+	for i in range(first, count):
+		var point := UltimatePatterns.lane_strike_center(origin, dir, length, i, count)
+		ci.draw_circle(point, radius, Color(col, 0.14))
+		ci.draw_arc(point, radius, 0.0, TAU, 24, Color(col, 0.75 if i == first else 0.45), 2.0)
 
 
 func _fill_rect_dir(ci: CanvasItem, o: Vector2, dir: Vector2, length: float, width: float, col: Color) -> void:

@@ -1,0 +1,641 @@
+{
+  "content_version": "2026-11-06-johto-0189",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 187,
+      "id": "hoppip",
+      "name_en": "Hoppip",
+      "name_zh": "毽子草",
+      "type": "grass",
+      "secondary_type": "flying",
+      "family_id": "hoppip",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/hoppip"
+    },
+    {
+      "dex": 188,
+      "id": "skiploom",
+      "name_en": "Skiploom",
+      "name_zh": "毽子花",
+      "type": "grass",
+      "secondary_type": "flying",
+      "family_id": "hoppip",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/skiploom"
+    },
+    {
+      "dex": 189,
+      "id": "jumpluff",
+      "name_en": "Jumpluff",
+      "name_zh": "毽子棉",
+      "type": "grass",
+      "secondary_type": "flying",
+      "family_id": "hoppip",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/jumpluff"
+    }
+  ],
+  "creatures": {
+    "hoppip": {
+      "display_name": "HOPPIP",
+      "type": "grass",
+      "secondary_type": "flying",
+      "max_hp": 176,
+      "attack": 12,
+      "defense": 9,
+      "speed": 79,
+      "radius": 14,
+      "placeholder_color": "cee2b0",
+      "visual_scale": 0.76,
+      "preferred_range": 130,
+      "moves": [
+        "johto_hoppip_fairy_wind",
+        "johto_hoppip_cotton_spore"
+      ],
+      "sprite_dir": "res://assets/pokemon/hoppip",
+      "signature": "johto_jumpluff_bounce",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_hoppip_tailwind",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "hoppip",
+            "name_key": "pokemon.hoppip.stage1",
+            "sprite_dir": "res://assets/pokemon/hoppip",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.76,
+            "role": "support",
+            "preferred_range": 130,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "skiploom",
+            "name_key": "pokemon.hoppip.stage2",
+            "sprite_dir": "res://assets/pokemon/skiploom",
+            "hp_mult": 1.13,
+            "attack_mult": 1.12,
+            "defense_mult": 1.13,
+            "speed_mult": 1.09,
+            "visual_scale": 0.93,
+            "role": "support",
+            "preferred_range": 143,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "jumpluff",
+            "name_key": "pokemon.hoppip.stage3",
+            "sprite_dir": "res://assets/pokemon/jumpluff",
+            "hp_mult": 1.31,
+            "attack_mult": 1.27,
+            "defense_mult": 1.2,
+            "speed_mult": 1.18,
+            "visual_scale": 1.05,
+            "role": "support",
+            "preferred_range": 148,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_hoppip_fairy_wind": {
+      "display_name": "FAIRY WIND",
+      "type": "fairy",
+      "kind": "projectile",
+      "power": 16,
+      "range": 183,
+      "windup": 0.35,
+      "cooldown": 2.55,
+      "vfx_profile": "fairy_wind",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "fairy-wind",
+        "source_url": "https://pokeapi.co/api/v2/move/fairy-wind/",
+        "game": "cross-version",
+        "name_en": "Fairy Wind",
+        "name_zh": "妖精之风"
+      },
+      "projectile_speed": 322,
+      "action_start_interval": 2.05
+    },
+    "johto_hoppip_cotton_spore": {
+      "display_name": "COTTON SPORE",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 130,
+      "windup": 0.44,
+      "cooldown": 7.2,
+      "vfx_profile": "johto_hoppip_cotton",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "cotton-spore",
+        "source_url": "https://pokeapi.co/api/v2/move/cotton-spore/",
+        "game": "cross-version",
+        "name_en": "Cotton Spore",
+        "name_zh": "棉孢子"
+      },
+      "status_target": "enemy",
+      "status": "slow",
+      "duration": 2.2
+    },
+    "johto_skiploom_bullet_seed": {
+      "display_name": "BULLET SEED",
+      "type": "grass",
+      "kind": "volley",
+      "power": 12,
+      "range": 188,
+      "windup": 0.36,
+      "cooldown": 2.6,
+      "vfx_profile": "bullet_seed",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "bullet-seed",
+        "source_url": "https://pokeapi.co/api/v2/move/bullet-seed/",
+        "game": "cross-version",
+        "name_en": "Bullet Seed",
+        "name_zh": "种子机关枪"
+      },
+      "projectile_speed": 352,
+      "count": 3,
+      "spread_deg": 30,
+      "action_start_interval": 2.1
+    },
+    "johto_skiploom_leech_seed": {
+      "display_name": "LEECH SEED",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 166,
+      "windup": 0.49,
+      "cooldown": 8.8,
+      "vfx_profile": "leech_seed",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "leech-seed",
+        "source_url": "https://pokeapi.co/api/v2/move/leech-seed/",
+        "game": "cross-version",
+        "name_en": "Leech Seed",
+        "name_zh": "寄生种子"
+      },
+      "status_target": "enemy",
+      "status": "seeded",
+      "duration": 4.1
+    },
+    "johto_jumpluff_seed_bomb": {
+      "display_name": "SEED BOMB",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 23,
+      "range": 210,
+      "windup": 0.4,
+      "cooldown": 2.64,
+      "vfx_profile": "seed_bomb",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "seed-bomb",
+        "source_url": "https://pokeapi.co/api/v2/move/seed-bomb/",
+        "game": "cross-version",
+        "name_en": "Seed Bomb",
+        "name_zh": "种子炸弹"
+      },
+      "projectile_speed": 330,
+      "action_start_interval": 2.04
+    },
+    "johto_jumpluff_acrobatics": {
+      "display_name": "ACROBATICS",
+      "type": "flying",
+      "kind": "melee",
+      "power": 15,
+      "range": 49,
+      "windup": 0.26,
+      "cooldown": 4.2,
+      "vfx_profile": "johto_jumpluff_flip",
+      "sfx": "hit_light",
+      "canon": {
+        "api_id": "acrobatics",
+        "source_url": "https://pokeapi.co/api/v2/move/acrobatics/",
+        "game": "cross-version",
+        "name_en": "Acrobatics",
+        "name_zh": "杂技"
+      },
+      "action_start_interval": 2.0
+    },
+    "johto_jumpluff_bounce": {
+      "display_name": "BOUNCE",
+      "type": "flying",
+      "kind": "signature",
+      "power": 44,
+      "range": 225,
+      "windup": 1.02,
+      "cooldown": 0,
+      "vfx_profile": "johto_jumpluff_leap",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "bounce",
+        "source_url": "https://pokeapi.co/api/v2/move/bounce/",
+        "game": "cross-version",
+        "name_en": "Bounce",
+        "name_zh": "弹跳"
+      },
+      "shape": "circle",
+      "radius": 100
+    },
+    "johto_hoppip_tailwind": {
+      "display_name": "TAILWIND",
+      "type": "flying",
+      "kind": "status",
+      "power": 0,
+      "range": 225,
+      "windup": 0.41,
+      "cooldown": 0,
+      "vfx_profile": "tailwind",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "tailwind",
+        "source_url": "https://pokeapi.co/api/v2/move/tailwind/",
+        "game": "cross-version",
+        "name_en": "Tailwind",
+        "name_zh": "顺风"
+      },
+      "status_target": "active_ally",
+      "status": "partner_speed",
+      "duration": 3.0
+    }
+  },
+  "loadouts": {
+    "hoppip": {
+      "moves": [
+        "johto_hoppip_fairy_wind",
+        "johto_hoppip_cotton_spore"
+      ],
+      "signature": "johto_jumpluff_bounce",
+      "partner_skill": "johto_hoppip_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/hoppip/",
+        "methods": {
+          "fairy-wind": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 8
+          },
+          "cotton-spore": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 27
+          },
+          "bounce": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 35
+          },
+          "tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Bounce is a three-landing Flying ultimate; mobility on small moves is bounded and can be controlled."
+      }
+    },
+    "skiploom": {
+      "moves": [
+        "johto_skiploom_bullet_seed",
+        "johto_skiploom_leech_seed"
+      ],
+      "signature": "johto_jumpluff_bounce",
+      "partner_skill": "johto_hoppip_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/skiploom/",
+        "methods": {
+          "bullet-seed": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 15
+          },
+          "leech-seed": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 20
+          },
+          "bounce": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 41
+          },
+          "tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Bounce is a three-landing Flying ultimate; mobility on small moves is bounded and can be controlled."
+      }
+    },
+    "jumpluff": {
+      "moves": [
+        "johto_jumpluff_seed_bomb",
+        "johto_jumpluff_acrobatics"
+      ],
+      "signature": "johto_jumpluff_bounce",
+      "partner_skill": "johto_hoppip_tailwind",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/jumpluff/",
+        "methods": {
+          "seed-bomb": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "acrobatics": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 30
+          },
+          "bounce": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 49
+          },
+          "tailwind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Bounce is a three-landing Flying ultimate; mobility on small moves is bounded and can be controlled."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_jumpluff_bounce": "quake"
+  },
+  "partner_profiles": {
+    "johto_hoppip_tailwind": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_speed",
+          "duration": 3.0
+        },
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_haste",
+          "duration": 2.55
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "hoppip": "johto_hoppip_tailwind",
+    "skiploom": "johto_hoppip_tailwind",
+    "jumpluff": "johto_hoppip_tailwind"
+  },
+  "vfx_profiles": {
+    "johto_hoppip_cotton": {
+      "type": "grass",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 6,
+          "r0": 30,
+          "color": "#d7e7c0",
+          "life": 0.46,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "orbit",
+          "at": "target",
+          "n": 6,
+          "r": 29,
+          "shape": "orb",
+          "spin": 2.2,
+          "color": "#ebf0d0",
+          "life": 0.57,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 12,
+          "r1": 36,
+          "w": 3,
+          "squash": 0.52,
+          "color": "#b9dba7",
+          "life": 0.44
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 6,
+            "r0": 30,
+            "color": "#d7e7c0",
+            "life": 0.46,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "orbit",
+            "at": "target",
+            "n": 6,
+            "r": 29,
+            "shape": "orb",
+            "spin": 2.2,
+            "color": "#ebf0d0",
+            "life": 0.57,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_jumpluff_flip": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 3,
+          "len": 30,
+          "color": "#bce8e8",
+          "life": 0.33,
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 2,
+          "len": 33,
+          "w": 4,
+          "color": "#dcf7e9",
+          "life": 0.38,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "caster_feet",
+          "n": 4,
+          "style": "dust",
+          "color": "#c0dad1",
+          "life": 0.37
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 3,
+            "len": 30,
+            "color": "#bce8e8",
+            "life": 0.33,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 2,
+            "len": 33,
+            "w": 4,
+            "color": "#dcf7e9",
+            "life": 0.38,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_jumpluff_leap": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 10,
+          "r0": 48,
+          "color": "#b4e6ee",
+          "life": 0.62,
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 10,
+          "r1": 36,
+          "w": 4,
+          "squash": 0.52,
+          "color": "#f4f1dc",
+          "life": 0.45
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 20,
+          "r1": 61,
+          "w": 5,
+          "color": "#e2f3d7",
+          "life": 0.52,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "point",
+          "n": 7,
+          "r": 40,
+          "shape": "orb",
+          "spin": 3.4,
+          "color": "#d8ebf2",
+          "life": 0.63
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 6,
+          "style": "dust",
+          "color": "#e3e6c7",
+          "life": 0.44
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 10,
+            "r0": 48,
+            "color": "#b4e6ee",
+            "life": 0.62,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "point",
+            "r0": 20,
+            "r1": 61,
+            "w": 5,
+            "color": "#e2f3d7",
+            "life": 0.52,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "hoppip"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "hoppip"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

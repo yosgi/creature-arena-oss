@@ -11,6 +11,7 @@
     "battle.sig.ready": "READY",
     "battle.sig.charging": "CHARGING",
     "battle.sig.cooldown": "COOLDOWN",
+    "battle.sig.evolve": "FINAL FORM",
     "battle.sig.seconds": "{seconds}s",
     "battle.card.auto_in": "AUTO IN {seconds}s",
     "battle.card.auto": "AUTO",
@@ -59,6 +60,7 @@
     "battle.tip.with_reason": "{reason} - {body}",
     "battle.tip.charge_title": "{name} - {move}",
     "battle.tip.charge": "Charging {pct}%. Grows while active and on hits.",
+    "battle.tip.charge_locked": "Charge {pct}%. You can use the ultimate after reaching the final form.",
     "battle.feed.default": "Drag a card to play",
     "battle.feed.drew": "Drew {card}",
     "battle.feed.ball_from_damage": "+1 Poké Ball from damage",
@@ -227,6 +229,7 @@
     "battle.status.freeze": "Frozen",
     "battle.status.protect": "Protected",
     "battle.status.crit_guard": "Crit Guard",
+    "battle.status.mist_ward": "Mist Ward",
     "battle.status.toxic": "Badly Poisoned",
     "battle.result.aborted": "Match aborted",
     "battle.result.reason.aborted": "Server ended the match",
@@ -282,7 +285,11 @@
     "battle.result.mvp_basis": "Based on team shares: damage 50%, healing 30%, damage taken 20%.",
     "battle.result.award.damage": "DAMAGE STAR",
     "battle.result.award.healing": "HEALING STAR",
-    "battle.result.award.received": "TEAM BULWARK"
+    "battle.result.award.received": "TEAM BULWARK",
+    "battle.feed.support_sig": "{move} took effect",
+    "battle.feed.rival_support_sig": "Enemy {move} took effect",
+    "battle.card.effect.signature_healing": "Team heal · shield",
+    "battle.card.effect.signature_rage": "Self boost · 5s"
   },
   "zh_CN": {
     "battle.hud.you": "我方",
@@ -296,6 +303,7 @@
     "battle.sig.ready": "就绪",
     "battle.sig.charging": "蓄力中",
     "battle.sig.cooldown": "冷却中",
+    "battle.sig.evolve": "最终形态",
     "battle.sig.seconds": "{seconds} 秒",
     "battle.card.auto_in": "{seconds} 秒后自动",
     "battle.card.auto": "自动释放",
@@ -344,6 +352,7 @@
     "battle.tip.with_reason": "{reason}：{body}",
     "battle.tip.charge_title": "{name} · {move}",
     "battle.tip.charge": "蓄力 {pct}%。在场时持续增长，命中加速。",
+    "battle.tip.charge_locked": "蓄力 {pct}%。进化到最终形态后可以释放绝招。",
     "battle.feed.default": "拖动卡牌出牌",
     "battle.feed.drew": "抽到 {card}",
     "battle.feed.ball_from_damage": "受击获得 1 个精灵球",
@@ -512,6 +521,7 @@
     "battle.status.freeze": "冰冻",
     "battle.status.protect": "守住",
     "battle.status.crit_guard": "防暴击",
+    "battle.status.mist_ward": "白雾守护",
     "battle.status.toxic": "剧毒",
     "battle.result.aborted": "对局已中止",
     "battle.result.reason.aborted": "服务器结束了对局",
@@ -567,6 +577,10 @@
     "battle.result.mvp_basis": "按队内贡献占比评选：伤害 50%、治疗 30%、承伤 20%。",
     "battle.result.award.damage": "伤害之星",
     "battle.result.award.healing": "治愈之星",
-    "battle.result.award.received": "坚实壁垒"
+    "battle.result.award.received": "坚实壁垒",
+    "battle.feed.support_sig": "{move}生效",
+    "battle.feed.rival_support_sig": "敌方{move}生效",
+    "battle.card.effect.signature_healing": "团队恢复·护盾",
+    "battle.card.effect.signature_rage": "自身强化·5秒"
   }
 }

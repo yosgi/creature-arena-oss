@@ -1,0 +1,162 @@
+{
+  "family_id": "swinub",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "swinub": {
+      "stage": 1,
+      "role_source": "unite",
+      "stance": "zone_holder",
+      "identity_key": "snowdrift_lookout",
+      "preferred_range": 104,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.45,
+        "kite_bias": 0.24,
+        "strafe_bias": 0.21,
+        "guard_bias": 0.65,
+        "retreat_hp_ratio": 0.22,
+        "chase_seconds": 2.4
+      },
+      "vfx": "johto_swinub_snow_cloud",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_swinub.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/mamoswine/"
+    },
+    "piloswine": {
+      "stage": 2,
+      "role_source": "unite",
+      "stance": "guardian",
+      "identity_key": "tusk_glacier",
+      "preferred_range": 54,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.57,
+        "kite_bias": 0.06,
+        "strafe_bias": 0.16,
+        "guard_bias": 0.79,
+        "retreat_hp_ratio": 0.14,
+        "chase_seconds": 3.3
+      },
+      "vfx": "ice_fang",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_swinub.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/mamoswine/"
+    }
+  },
+  "identities": {
+    "snowdrift_lookout": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "swinub_snow_brake",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_swinub_powder_snow"
+            ]
+          },
+          "icd": 3.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.25
+            }
+          ],
+          "decision": "swinub_snow_brake",
+          "vfx": "johto_swinub_snow_cloud",
+          "sfx": ""
+        },
+        {
+          "id": "swinub_mud_peel",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_swinub_mud_bomb"
+            ],
+            "require": {
+              "distance_max": 49
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "knockback",
+              "distance": 40,
+              "duration": 0.18
+            }
+          ],
+          "decision": "swinub_mud_peel",
+          "vfx": "johto_swinub_mud_pop",
+          "sfx": ""
+        }
+      ]
+    },
+    "tusk_glacier": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "piloswine_stomp_slow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_piloswine_bulldoze"
+            ]
+          },
+          "icd": 3.7,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.45
+            }
+          ],
+          "decision": "piloswine_stomp_slow",
+          "vfx": "johto_piloswine_tread",
+          "sfx": ""
+        },
+        {
+          "id": "piloswine_fang_freeze",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_piloswine_ice_fang"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 5.65,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "freeze",
+              "duration": 0.43
+            }
+          ],
+          "decision": "piloswine_fang_freeze",
+          "vfx": "ice_fang",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

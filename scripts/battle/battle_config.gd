@@ -7,6 +7,8 @@ extends RefCounted
 # v7：最后再合并战斗个性层（data/identity/*.json，经 identity_data.gd 读取），见 apply_identity 与
 # docs/v7_unite_contract.md 1.2 / “引擎实现说明”。identity 只覆盖它写出的字段；缺文件或条目不合法时回退旧数据并记入 merge_issues。
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const DEFAULT_PATH := "res://data/battle_config.json"
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const CANON_PATH := "res://data/moves_canon.json"
@@ -53,7 +55,7 @@ static func load_default() -> RefCounted:
 	if roster_text.is_empty():
 		push_error("battle_config: cannot read roster_001_151.json")
 		return from_dict(parsed as Dictionary)
-	var roster_data: Variant = JSON.parse_string(roster_text)
+	var roster_data: Variant = RosterCatalog.load_default()
 	if not roster_data is Dictionary:
 		push_error("battle_config: invalid roster_001_151.json")
 		return from_dict(parsed as Dictionary)
@@ -69,7 +71,12 @@ static func load_default() -> RefCounted:
 	else:
 		canon_issue = "moves_canon.json missing; roster lines fall back to template moves"
 	var merged := (parsed as Dictionary).duplicate(true)
+	for family in roster_data.get("evolution_starters", {}):
+		if merged["creatures"].has(family):
+			RosterCatalog.prepend_evolution_stage(merged["creatures"][family], str(family),
+				roster_data["evolution_starters"][family], _dict(_dict(merged.get("body_scale")).get("stage_defaults")))
 	var issues := merge_sources(merged, roster_data as Dictionary, canon)
+	issues.append_array(_apply_evolution_routes(merged, roster_data as Dictionary))
 	apply_roster_typing(merged, roster_data as Dictionary)
 	if canon_issue != "":
 		issues.append(canon_issue)
@@ -77,7 +84,9 @@ static func load_default() -> RefCounted:
 	var notes: Array[String] = []
 	for msg in IdentityData.issues():
 		issues.append("identity data: " + msg)
-	issues.append_array(apply_identity(merged, IdentityData.bundle(), notes))
+	var identities := IdentityData.bundle()
+	_extend_route_identities(identities, roster_data as Dictionary)
+	issues.append_array(apply_identity(merged, identities, notes))
 	# 个性层之后按形态落实审核配招；同招的形态专属数值微调仍保留。
 	var curated_moves: Variant = JSON.parse_string(FileAccess.get_file_as_string(CURATED_MOVES_PATH))
 	if curated_moves is Dictionary and (curated_moves as Dictionary).get("moves") is Dictionary:
@@ -89,18 +98,20 @@ static func load_default() -> RefCounted:
 		issues.append("curated_moves.json missing or invalid")
 	var curated: Variant = JSON.parse_string(FileAccess.get_file_as_string(CURATED_LOADOUTS_PATH))
 	if curated is Dictionary and (curated as Dictionary).get("forms") is Dictionary:
-		issues.append_array(apply_curated_loadouts(merged, roster_data as Dictionary, (curated as Dictionary)["forms"]))
+		issues.append_array(apply_curated_loadouts(merged, roster_data as Dictionary, RosterCatalog.extend_section((curated as Dictionary)["forms"], "loadouts")))
 	else:
 		issues.append("curated_loadouts_151.json missing or invalid")
 	var partner_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PARTNER_SUPPORT_PATH))
 	if partner_data is Dictionary and (partner_data as Dictionary).get("profiles") is Dictionary and (partner_data as Dictionary).get("forms") is Dictionary:
+		partner_data["profiles"] = RosterCatalog.extend_section(partner_data["profiles"], "partner_profiles")
+		partner_data["forms"] = RosterCatalog.extend_section(partner_data["forms"], "partner_forms")
 		merged["partner_support"] = partner_data
 	else:
 		issues.append("partner_support.json missing or invalid")
 	# 大招机制作为最后一层配置附加；未知 id 忽略，避免内容包缺失时阻断战斗。
 	var ultimate_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ULTIMATE_PATH))
 	if ultimate_data is Dictionary:
-		var profiles: Variant = (ultimate_data as Dictionary).get("moves", {})
+		var profiles: Variant = RosterCatalog.extend_section((ultimate_data as Dictionary).get("moves", {}), "ultimate_profiles")
 		if profiles is Dictionary:
 			for move_id in merged["moves"]:
 				var base_id: String = String(move_id).split("@")[0]
@@ -163,17 +174,84 @@ static func merge_sources(base: Dictionary, roster: Dictionary, canon: Variant) 
 				if not roster_ids.has(fid) and not override_handcrafted:
 					# 第一批手工配置缺省不被 learnset 覆盖（契约 1.6）；canon_merge.override_handcrafted = true 时也覆盖
 					continue
-				apply_learnset(creatures[fid], (ls as Dictionary)[fam], moves, fid, issues)
+				var stage_offset := 1 if roster.get("evolution_starters", {}).has(fid) else 0
+				apply_learnset(creatures[fid], (ls as Dictionary)[fam], moves, fid, issues, stage_offset)
 		elif ls != null:
 			issues.append("moves_canon.learnsets is not a Dictionary")
 	return issues
+
+
+static func _apply_evolution_routes(base: Dictionary, roster: Dictionary) -> Array[String]:
+	var issues: Array[String] = []
+	var creatures: Dictionary = base["creatures"]
+	var defaults := _dict(_dict(base.get("body_scale")).get("stage_defaults"))
+	for route in roster.get("evolution_routes", {}):
+		var spec: Dictionary = roster["evolution_routes"][route]
+		var source: Dictionary = creatures.get(spec.source, {})
+		if source.is_empty() or BattleUnit.max_stage_of(source) < int(spec.stage) - 1:
+			issues.append("evolution route %s: missing source stages from %s" % [route, spec.source])
+			continue
+		if spec.get("legacy_terminal", false):
+			_prepend_shared_opening(creatures[route], route, source, defaults)
+			continue
+		var terminal := BattleUnit.stage_entry(creatures[route], int(spec.stage))
+		var creature := source.duplicate(true)
+		var stages: Array = []
+		for stage in range(1, int(spec.stage)):
+			var entry := BattleUnit.stage_entry(source, stage).duplicate(true)
+			entry["stage"] = stage
+			if not entry.has("visual_scale"):
+				entry["visual_scale"] = float(source.get("visual_scale", 1.0)) * BattleUnit.default_scale(
+					defaults, BattleUnit.max_stage_of(source), stage)
+			stages.append(entry)
+		stages.append(terminal.duplicate(true))
+		creature["evolution"] = {"max_stage": spec.stage, "stages": stages}
+		creatures[route] = creature
+	return issues
+
+
+# The two branches retain their original base stats. Normalize the copied
+# stage's multipliers so the shared opening still has identical battle stats.
+static func _prepend_shared_opening(creature: Dictionary, route: String, source: Dictionary, defaults: Dictionary) -> void:
+	var opening := BattleUnit.stage_entry(source, 1).duplicate(true)
+	var keys := {"hp_mult": "max_hp", "attack_mult": "attack", "defense_mult": "defense", "speed_mult": "speed"}
+	for multiplier in keys:
+		var stat: String = keys[multiplier]
+		opening[multiplier] = float(opening.get(multiplier, 1.0)) * float(source[stat]) / float(creature[stat])
+	var source_scale := float(source.get("visual_scale", 1.0))
+	var visual_default := source_scale * BattleUnit.default_scale(defaults, BattleUnit.max_stage_of(source), 1)
+	opening["visual_scale"] = float(opening.get("visual_scale", visual_default))
+	var radius_scale := float(opening.get("radius_mult", float(opening["visual_scale"]) / source_scale))
+	opening["radius_mult"] = radius_scale * float(source.get("radius", 16.0)) / float(creature.get("radius", 16.0))
+	RosterCatalog.prepend_evolution_stage(creature, route, opening, defaults)
+
+
+static func _extend_route_identities(bundle: Dictionary, roster: Dictionary) -> void:
+	var families: Dictionary = bundle["families"]
+	for route in roster.get("evolution_routes", {}):
+		var spec: Dictionary = roster["evolution_routes"][route]
+		var source: Dictionary = families.get(spec.source, {})
+		var route_data: Dictionary = families.get(route, {}).duplicate(true)
+		if route_data.is_empty() or source.is_empty():
+			continue
+		for form_id in source["forms"]:
+			var form: Dictionary = source["forms"][form_id]
+			if int(form.stage) >= int(spec.stage):
+				continue
+			var shared := form.duplicate()
+			shared["shared_role"] = source["role"]
+			route_data["forms"][form_id] = shared
+			var key := str(form.get("identity_key", ""))
+			if key != "" and source["identities"].has(key):
+				route_data["identities"][key] = source["identities"][key]
+		families[route] = route_data
 
 
 # The roster records the modern typing of each form; battle config stores families.
 # Copy both types onto every evolution stage so a form can gain a type on evolution.
 static func apply_roster_typing(base: Dictionary, roster: Dictionary) -> void:
 	var creatures: Dictionary = base.get("creatures", {})
-	for raw in roster.get("forms", []):
+	for raw in RosterCatalog.battle_forms(roster):
 		if not raw is Dictionary:
 			continue
 		var form: Dictionary = raw
@@ -197,7 +275,7 @@ static func apply_roster_typing(base: Dictionary, roster: Dictionary) -> void:
 static func apply_curated_loadouts(base: Dictionary, roster: Dictionary, forms: Dictionary) -> Array[String]:
 	var issues: Array[String] = []
 	var families := {}
-	for form in roster.get("forms", []):
+	for form in RosterCatalog.battle_forms(roster):
 		if not form is Dictionary:
 			continue
 		var form_id := String(form.get("id", ""))
@@ -252,7 +330,7 @@ static func normalize_canon_move(id: String, src: Variant, issues: Array[String]
 
 # 阶段 n 的有效配招 = 基础两招经阶段 1..n 的 move_overrides 累积替换；learnset 覆盖指定阶段后，
 # 重写 moves（阶段 1）与每个阶段的 move_overrides（完整映射，含不变的槽位）。招式不存在的阶段条目整条跳过。
-static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary, fid: String, issues: Array[String]) -> void:
+static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary, fid: String, issues: Array[String], stage_offset: int = 0) -> void:
 	if not src is Dictionary:
 		issues.append("learnset %s is not a Dictionary" % fid)
 		return
@@ -277,9 +355,10 @@ static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary
 	for key in src:
 		var stage := _parse_stage_key(String(key))
 		var entry_src: Variant = (src as Dictionary)[key]
-		if stage < 1 or stage > max_stage or not entry_src is Dictionary:
+		if stage < 1 or stage + stage_offset > max_stage or not entry_src is Dictionary:
 			issues.append("learnset %s: bad stage key '%s'" % [fid, String(key)])
 			continue
+		stage += stage_offset
 		var ent: Dictionary = entry_src
 		var e2 := _stage_of(stages, stage)
 		if e2.is_empty() and stage > 1:
@@ -451,7 +530,10 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 				st["identity_key"] = key
 			else:
 				issues.append("%s: identity_key '%s' not in identities" % [where, key])
-		var ai: Dictionary = _dict(profiles.get(role)).duplicate(true)
+		var stage_role := String(fe.get("shared_role", role))
+		if stage_role != role:
+			st["unite_role"] = stage_role
+		var ai: Dictionary = _dict(profiles.get(stage_role)).duplicate(true)
 		ai.merge(_dict(stance_def.get("ai_profile")), true)
 		ai.merge(_dict(fe.get("ai_profile")), true)
 		st["ai_profile"] = ai

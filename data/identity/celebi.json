@@ -1,0 +1,99 @@
+{
+  "family_id": "celebi",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "celebi": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller",
+      "identity_key": "time_seed",
+      "preferred_range": 117,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.43,
+        "kite_bias": 0.47,
+        "strafe_bias": 0.56,
+        "guard_bias": 0.48,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 1.5
+      },
+      "vfx": "johto_celebi_clockleaf",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_celebi.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "time_seed": {
+      "counters": {
+        "seeds": {
+          "max": 2,
+          "decay_seconds": 6.0,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "celebi_clock_seed",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_celebi_magical_leaf"
+            ]
+          },
+          "icd": 0.75,
+          "effects": [
+            {
+              "do": "counter_add",
+              "id": "seeds",
+              "n": 1
+            }
+          ],
+          "decision": "celebi_clock_seed",
+          "vfx": "johto_celebi_clockleaf",
+          "sfx": ""
+        },
+        {
+          "id": "celebi_ancient_renewal",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_celebi_ancient_power"
+            ],
+            "require": {
+              "counter": {
+                "id": "seeds",
+                "min": 2
+              }
+            }
+          },
+          "icd": 5.2,
+          "effects": [
+            {
+              "do": "counter_consume",
+              "id": "seeds",
+              "n": 2
+            },
+            {
+              "do": "heal",
+              "to": "lowest_ally",
+              "pct": 0.05
+            }
+          ],
+          "decision": "celebi_ancient_renewal",
+          "vfx": "johto_celebi_amber_relic",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
