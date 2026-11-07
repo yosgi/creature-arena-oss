@@ -29,6 +29,30 @@
         "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
       }
+    },
+    "porygon2": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "error_correction",
+      "preferred_range": 159,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.6,
+        "strafe_bias": 0.56,
+        "retreat_hp_ratio": 0.28,
+        "chase_seconds": 2.0
+      },
+      "vfx": "johto_porygon2_trichrome",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_porygon2.gd",
+        "phone_verified": false
+      }
     }
   },
   "identities": {
@@ -118,6 +142,60 @@
           "decision": "cyber_warp",
           "vfx": "identity_porygon",
           "sfx": "identity_porygon"
+        }
+      ]
+    },
+    "error_correction": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "porygon2_range_download",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_porygon2_tri_attack"
+            ],
+            "require": {
+              "distance_min": 105
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_porygon2_shadow_ball"
+              ],
+              "reduce": 0.66
+            }
+          ],
+          "decision": "porygon2_range_download",
+          "vfx": "johto_porygon2_trichrome",
+          "sfx": ""
+        },
+        {
+          "id": "porygon2_corrective_shell",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_porygon2_shadow_ball"
+            ],
+            "require": {
+              "target_hp_above": 0.62
+            }
+          },
+          "icd": 5.2,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.55
+            }
+          ],
+          "decision": "porygon2_corrective_shell",
+          "vfx": "johto_porygon2_shadow_data",
+          "sfx": ""
         }
       ]
     }

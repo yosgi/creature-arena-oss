@@ -2026,6 +2026,12 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		var chance := float(mv.get("status_chance", 1.0))
 		if chance >= 1.0 or rng.randf() < chance:
 			apply_status(target, status_id, float(mv.get("duration", 0.0)), attacker.id, move_id)
+	var options: Variant = mv.get("status_options", [])
+	if amount > 0 and target.hp > 0 and options is Array and not options.is_empty():
+		if rng.randf() < clampf(float(mv.get("status_option_chance", 1.0)), 0.0, 1.0):
+			var option: Variant = options[rng.randi_range(0, options.size() - 1)]
+			if option is Dictionary and option.has("status") and option.has("duration"):
+				apply_status(target, String(option["status"]), float(option["duration"]), attacker.id, move_id)
 	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
 	if amount > 0 and attacker != null:
 		identity.on_hit(self, attacker, target, move_id, amount)

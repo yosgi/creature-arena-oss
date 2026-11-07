@@ -235,7 +235,8 @@ func _t_data() -> void:
 		var forms: Dictionary = fam.get("forms", {})
 		var order: Array = []
 		for form_id in forms:
-			order.append([int(forms[form_id]["stage"]), String(form_id)])
+			if form_id != "porygon2":  # The Johto audit covers the new form.
+				order.append([int(forms[form_id]["stage"]), String(form_id)])
 		order.sort()
 		var stances := {}
 		var keys := {}
@@ -287,8 +288,8 @@ func _t_data() -> void:
 			u.setup("v", "player", 0, fam_id, c)
 			u.apply_stage(c, int(e["stage"]))
 			_check(u.role == String(fam["role"]) and u.form_id == form_id and u.stance == String(e["stance"]) and u.identity_key == key, "%s merged (role %s, stance %s)" % [form_id, u.role, u.stance])
-		if forms.size() > 1:
-			_check(keys.size() == forms.size(), "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
+		if order.size() > 1:
+			_check(keys.size() == order.size(), "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
 		var path := "res://assets/audio/identity/%s.ogg" % fam_id
 		_check(FileAccess.file_exists(path), "%s.ogg extracted" % fam_id)
 		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES_e3.md" % fam_id)
@@ -791,7 +792,7 @@ func _t_seeded() -> void:
 		"eevee": ["tidal_burst", "acid_armor"],
 		"jolteon": ["discharge", "needle_dash"],
 		"flareon": ["flash_fire", "heat_vent"],
-		"porygon": ["download", "cyber_warp"],
+		"porygon": ["porygon2_range_download", "porygon2_corrective_shell"],
 	}
 	var n := 0
 	for fid in FAMILIES:

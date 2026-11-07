@@ -475,7 +475,8 @@
     "pokemon.houndour.stage2": "Houndoom",
     "pokemon.horsea.stage3": "Kingdra",
     "pokemon.phanpy.stage1": "Phanpy",
-    "pokemon.phanpy.stage2": "Donphan"
+    "pokemon.phanpy.stage2": "Donphan",
+    "pokemon.porygon.stage2": "Porygon2"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -953,6 +954,7 @@
     "pokemon.houndour.stage2": "黑鲁加",
     "pokemon.horsea.stage3": "刺龙王",
     "pokemon.phanpy.stage1": "小小象",
-    "pokemon.phanpy.stage2": "顿甲"
+    "pokemon.phanpy.stage2": "顿甲",
+    "pokemon.porygon.stage2": "多边兽２型"
   }
 }
