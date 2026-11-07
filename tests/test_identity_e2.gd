@@ -233,8 +233,8 @@ func _t_data() -> void:
 		var keys := {}
 		var batch_forms := 0
 		for form_id in forms:
-			if form_id == "kingdra":
-				continue  # Covered by test_johto_kingdra and the Johto asset audit.
+			if form_id in ["kingdra", "smoochum"]:
+				continue  # Covered by the focused Johto tests and roster audit.
 			batch_forms += 1
 			var e: Dictionary = forms[form_id]
 			var audit: Dictionary = e.get("audit", {})
@@ -305,6 +305,7 @@ func _signature(r: Dictionary) -> String:
 
 func _t_rules() -> void:
 	var cfg = BattleConfig.load_default()
+	var vfx := preload("res://scripts/view/vfx_library.gd").new()
 	var sec: Dictionary = cfg.identity_section()
 	var limits: Dictionary = sec["limits"]
 	var statuses: Dictionary = cfg.data["statuses"]
@@ -376,8 +377,9 @@ func _t_rules() -> void:
 							_check(statuses.has(String(ef["status"])), "%s buff status exists" % w)
 				for k in ["vfx", "sfx"]:
 					if String(r.get(k, "")) != "":
-						var pool: Dictionary = fam.get("vfx_profiles" if k == "vfx" else "sfx_sounds", {})
-						_check(pool.has(String(r[k])), "%s %s %s defined" % [w, k, r[k]])
+						var id := String(r[k])
+						var defined: bool = vfx.identity_profile_id(fid, id) != "" if k == "vfx" else fam.get("sfx_sounds", {}).has(id)
+						_check(defined, "%s %s %s defined" % [w, k, id])
 		_check(unique, "%s has a rule signature no other family uses" % fid)
 	# 定位参数不能只改标签：同定位内本批形态的 ai_profile 不完全相同
 	for fid in FAMILIES:
@@ -704,7 +706,7 @@ func _t_scyther() -> void:
 # ---------------------------------------------------------------- 迷唇姐
 
 func _t_jynx() -> void:
-	var sim = _duel("jynx", 1, "charmander", Vector2(240, 400), Vector2(240, 280))
+	var sim = _duel("jynx", 2, "charmander", Vector2(240, 400), Vector2(240, 280))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.role == "attacker" and me.stance == "skirmisher" and me.move_style == "ranged" and me.identity_key == "frost_waltz", "jynx identity fields")
@@ -720,7 +722,7 @@ func _t_jynx() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "frost_kiss", "decision": "frost_kiss"}).size() == 1 and _sum_damage(evs, {"move_id": "identity:jynx:frost_kiss"}) > 0 and en.has_status("freeze"), "next Icy Wind: frost kiss (bonus + freeze)")
 	_check(me.counter("kiss") == 0, "the kiss is spent")
 	# 反制：躲开唱歌（没有睡眠就没有吻），或在 3.5 秒内拉开不吃下一发
-	var s2 = _duel("jynx", 1, "charmander", Vector2(240, 400), Vector2(240, 280))
+	var s2 = _duel("jynx", 2, "charmander", Vector2(240, 400), Vector2(240, 280))
 	var j2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	s2.apply_hit(j2, e2, wind)
@@ -732,7 +734,7 @@ func _t_jynx() -> void:
 	s2.apply_hit(j2, e2, wind)
 	_check(_procs(s2.drain_events(), "frost_kiss").is_empty() and j2.counter("kiss") == 0, "the kiss fades after 3.5 seconds")
 	# 减速叠两层后冰花绽开
-	var s3 = _duel("jynx", 1, "charmander", Vector2(240, 400), Vector2(240, 280))
+	var s3 = _duel("jynx", 2, "charmander", Vector2(240, 400), Vector2(240, 280))
 	var j3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
 	var ev3: Array = []

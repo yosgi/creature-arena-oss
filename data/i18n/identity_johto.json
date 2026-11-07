@@ -1118,7 +1118,22 @@
     "identity.hitmonlee.eager_footwork.name": "Eager Footwork",
     "identity.hitmonchan.eager_footwork.name": "Eager Footwork",
     "identity.hitmontop.spinning_balance.name": "Spinning Balance",
-    "identity.hitmontop.evolve": "Evolves from Tyrogue on the Hitmontop route."
+    "identity.hitmontop.evolve": "Evolves from Tyrogue on the Hitmontop route.",
+    "move.johto_smoochum_powder_snow": "Powder Snow",
+    "move.johto_smoochum_powder_snow.desc": "Scatters three snow crystals in a short fan. A damaging hit briefly slows its target.",
+    "move.johto_smoochum_confusion": "Confusion",
+    "move.johto_smoochum_confusion.desc": "Fires a straight psychic crescent. Hitting a slowed foe lets Smoochum sidestep and advances Powder Snow by 0.65 seconds.",
+    "move.johto_smoochum_sweet_kiss": "Sweet Kiss",
+    "move.johto_smoochum_sweet_kiss.desc": "Partner. Briefly weakens the nearest enemy’s attacks and slows their actions.",
+    "identity.smoochum.playstyle": "A short-range snow fan sets up a longer psychic shot and a sideways escape.",
+    "identity.smoochum.strength": "Powder Snow opens a brief window to land the psychic follow-up.",
+    "identity.smoochum.weakness": "Has to approach to land multiple crystals, and Dark types ignore Confusion.",
+    "identity.smoochum.counter": "Step out of the snow fan or break the line before the follow-up shot.",
+    "identity.smoochum.ai_loop": "Looks for a close fan and then changes angles after a clean follow-up.",
+    "identity.smoochum.moves": "Powder Snow and Confusion.",
+    "identity.smoochum.ultimate": "Stores charge for Ice Beam. Jynx unlocks it.",
+    "identity.smoochum.partner": "Sweet Kiss briefly weakens enemy attacks and delays their next actions.",
+    "identity.jynx.snow_feint.name": "Snow Feint"
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -2239,6 +2254,21 @@
     "identity.hitmonlee.eager_footwork.name": "抢步",
     "identity.hitmonchan.eager_footwork.name": "抢步",
     "identity.hitmontop.spinning_balance.name": "旋转平衡",
-    "identity.hitmontop.evolve": "选择战舞郎路线时，无畏小子进化为战舞郎。"
+    "identity.hitmontop.evolve": "选择战舞郎路线时，无畏小子进化为战舞郎。",
+    "move.johto_smoochum_powder_snow": "细雪",
+    "move.johto_smoochum_powder_snow.desc": "近距离扇形打出三枚雪晶，有效命中后短暂减速。",
+    "move.johto_smoochum_confusion": "念力",
+    "move.johto_smoochum_confusion.desc": "发射直线念力弧。击伤减速目标后侧移，并缩短细雪冷却 0.65 秒。",
+    "move.johto_smoochum_sweet_kiss": "天使之吻",
+    "move.johto_smoochum_sweet_kiss.desc": "助战。短暂降低最近敌人的攻击，并延缓其出手。",
+    "identity.smoochum.playstyle": "先用短程扇形细雪铺垫，再用较远的念力命中并侧移脱身。",
+    "identity.smoochum.strength": "细雪能为后续念力打开一小段命中窗口。",
+    "identity.smoochum.weakness": "要靠近才能多中几枚雪晶。恶系免疫念力。",
+    "identity.smoochum.counter": "横移躲开细雪扇面，或在念力跟上前切开直线。",
+    "identity.smoochum.ai_loop": "靠近找细雪扇面角度，念力接上后尝试换位。",
+    "identity.smoochum.moves": "细雪和念力。",
+    "identity.smoochum.ultimate": "可以积攒绝招值，进化成迷唇姐后解锁冰冻光束。",
+    "identity.smoochum.partner": "天使之吻短暂降低敌方攻击并延缓其出手。",
+    "identity.jynx.snow_feint.name": "雪中佯动"
   }
 }

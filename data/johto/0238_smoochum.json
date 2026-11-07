@@ -1,0 +1,373 @@
+{
+  "content_version": "2026-11-07-johto-0238",
+  "forms": [
+    {
+      "dex": 238,
+      "id": "smoochum",
+      "name_en": "Smoochum",
+      "name_zh": "迷唇娃",
+      "type": "ice",
+      "secondary_type": "psychic",
+      "family_id": "jynx",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/smoochum"
+    }
+  ],
+  "evolution_starters": {
+    "jynx": {
+      "stage": 1,
+      "form_id": "smoochum",
+      "name_key": "pokemon.jynx.stage1",
+      "sprite_dir": "res://assets/pokemon/smoochum",
+      "hp_mult": 0.81,
+      "attack_mult": 0.85,
+      "defense_mult": 0.85,
+      "speed_mult": 0.91,
+      "visual_scale": 0.78,
+      "role": "ranged",
+      "preferred_range": 112,
+      "move_overrides": {}
+    }
+  },
+  "moves": {
+    "johto_smoochum_powder_snow": {
+      "display_name": "POWDER SNOW",
+      "type": "ice",
+      "kind": "volley",
+      "power": 9,
+      "range": 116,
+      "windup": 0.36,
+      "cooldown": 3.46,
+      "vfx_profile": "johto_smoochum_snow_fan",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "powder-snow",
+        "source_url": "https://pokeapi.co/api/v2/move/powder-snow/",
+        "game": "cross-version",
+        "name_en": "Powder Snow",
+        "name_zh": "细雪"
+      },
+      "projectile_speed": 289,
+      "count": 3,
+      "spread_deg": 36,
+      "action_start_interval": 2.05
+    },
+    "johto_smoochum_confusion": {
+      "display_name": "CONFUSION",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 16,
+      "range": 163,
+      "windup": 0.42,
+      "cooldown": 3.14,
+      "vfx_profile": "johto_smoochum_prism_echo",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "confusion",
+        "source_url": "https://pokeapi.co/api/v2/move/confusion/",
+        "game": "cross-version",
+        "name_en": "Confusion",
+        "name_zh": "念力"
+      },
+      "projectile_speed": 319,
+      "action_start_interval": 2.13
+    },
+    "johto_smoochum_sweet_kiss": {
+      "display_name": "SWEET KISS",
+      "type": "fairy",
+      "kind": "status",
+      "power": 0,
+      "range": 130,
+      "windup": 0.46,
+      "cooldown": 0,
+      "vfx_profile": "johto_smoochum_kiss_arc",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "sweet-kiss",
+        "source_url": "https://pokeapi.co/api/v2/move/sweet-kiss/",
+        "game": "cross-version",
+        "name_en": "Sweet Kiss",
+        "name_zh": "天使之吻"
+      },
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 1.45
+    }
+  },
+  "loadouts": {
+    "smoochum": {
+      "moves": [
+        "johto_smoochum_powder_snow",
+        "johto_smoochum_confusion"
+      ],
+      "signature": "canon_ice_beam",
+      "partner_skill": "johto_smoochum_sweet_kiss",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/smoochum/",
+        "methods": {
+          "powder-snow": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 4
+          },
+          "confusion": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 12
+          },
+          "sweet-kiss": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 36
+          },
+          "ice-beam": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Smoochum begins the existing Jynx family. Ice Beam stays locked until the final form."
+      }
+    }
+  },
+  "partner_profiles": {
+    "johto_smoochum_sweet_kiss": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "attack_down_1",
+          "duration": 1.6
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "quashed",
+          "duration": 1.55
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "smoochum": "johto_smoochum_sweet_kiss"
+  },
+  "vfx_profiles": {
+    "johto_smoochum_snow_fan": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 5,
+          "r": 27,
+          "life": 0.42,
+          "color": "#ccebf9",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "caster",
+          "n": 5,
+          "r": 22,
+          "life": 0.36,
+          "color": "#e9e9fd"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "ice",
+          "life": 0.44,
+          "color": "#b7d9f5",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "target_feet",
+          "n": 3,
+          "r": 31,
+          "w": 3,
+          "life": 0.41,
+          "color": "#d3eeff"
+        }
+      ],
+      "travel": {
+        "shape": "shard",
+        "trail": "sparkle",
+        "size": 0.92
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 5,
+            "r": 27,
+            "life": 0.42,
+            "color": "#ccebf9",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "n": 5,
+            "style": "ice",
+            "life": 0.44,
+            "color": "#b7d9f5",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_smoochum_prism_echo": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 31,
+          "life": 0.37,
+          "color": "#e9a7d5",
+          "key": true
+        },
+        {
+          "p": "lattice",
+          "at": "caster",
+          "r": 23,
+          "life": 0.35,
+          "color": "#f4caef"
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target",
+          "r0": 12,
+          "r1": 32,
+          "w": 4,
+          "life": 0.43,
+          "color": "#e0a7e6",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "eye",
+          "size": 15,
+          "life": 0.39,
+          "color": "#fff1fb"
+        }
+      ],
+      "travel": {
+        "shape": "crescent",
+        "trail": "spiral",
+        "size": 1.03
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster",
+            "n": 5,
+            "r0": 31,
+            "life": 0.37,
+            "color": "#e9a7d5",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target",
+            "r0": 12,
+            "r1": 32,
+            "w": 4,
+            "life": 0.43,
+            "color": "#e0a7e6",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_smoochum_kiss_arc": {
+      "type": "fairy",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "heart",
+          "size": 21,
+          "life": 0.45,
+          "color": "#ffa9bf",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 3,
+          "r": 23,
+          "life": 0.4,
+          "color": "#e9bfe5"
+        }
+      ],
+      "impact": [
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "heart",
+          "size": 21,
+          "life": 0.46,
+          "color": "#ffc2dc",
+          "key": true
+        },
+        {
+          "p": "spiral",
+          "at": "target",
+          "n": 3,
+          "r": 29,
+          "life": 0.43,
+          "color": "#e1b1e4"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "heart",
+            "size": 21,
+            "life": 0.45,
+            "color": "#ffa9bf",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "glyph",
+            "at": "target",
+            "g": "heart",
+            "size": 21,
+            "life": 0.46,
+            "color": "#ffc2dc",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/br/pokedex/smoochum",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

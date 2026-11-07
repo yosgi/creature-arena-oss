@@ -4,7 +4,7 @@
   "batch": "e2",
   "forms": {
     "jynx": {
-      "stage": 1,
+      "stage": 2,
       "role_source": "project",
       "stance": "skirmisher",
       "identity_key": "frost_waltz",
@@ -21,6 +21,30 @@
         "design": true,
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
+        "phone_verified": false
+      }
+    },
+    "smoochum": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "snow_feint",
+      "preferred_range": 112,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.47,
+        "kite_bias": 0.43,
+        "strafe_bias": 0.59,
+        "retreat_hp_ratio": 0.29,
+        "chase_seconds": 2.3
+      },
+      "vfx": "johto_smoochum_snow_fan",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_smoochum.gd",
         "phone_verified": false
       }
     }
@@ -118,6 +142,63 @@
           ],
           "decision": "frost_bloom",
           "vfx": "identity_jynx_kiss",
+          "sfx": ""
+        }
+      ]
+    },
+    "snow_feint": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "smoochum_powder_chill",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_smoochum_powder_snow"
+            ]
+          },
+          "icd": 3.55,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.85
+            }
+          ],
+          "decision": "smoochum_powder_chill",
+          "vfx": "johto_smoochum_snow_fan",
+          "sfx": ""
+        },
+        {
+          "id": "smoochum_prism_step",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_smoochum_confusion"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.25,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 38,
+              "duration": 0.18
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_smoochum_powder_snow"
+              ],
+              "reduce": 0.65
+            }
+          ],
+          "decision": "smoochum_prism_step",
+          "vfx": "johto_smoochum_prism_echo",
           "sfx": ""
         }
       ]
