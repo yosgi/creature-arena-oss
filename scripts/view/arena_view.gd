@@ -2083,8 +2083,11 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			"storm":
 				_spawn_storm_shape(move_id, focus, float(ev.get("radius", 100.0)), 0.65)
 			"spikes":
-				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
-				_fx.spawn_pillars(focus, col, 0.4)
+				if profile_pulse:
+					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
+				else:
+					_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
+					_fx.spawn_pillars(focus, col, 0.4)
 			"slam", "quake":
 				if air_hop or skate or surf:
 					_fx.spawn_ring(focus, 24.0, float(ev.get("radius", 100.0)), col, 5.0, 0.55)

@@ -476,7 +476,8 @@
     "pokemon.horsea.stage3": "Kingdra",
     "pokemon.phanpy.stage1": "Phanpy",
     "pokemon.phanpy.stage2": "Donphan",
-    "pokemon.porygon.stage2": "Porygon2"
+    "pokemon.porygon.stage2": "Porygon2",
+    "pokemon.stantler.stage1": "Stantler"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -955,6 +956,7 @@
     "pokemon.horsea.stage3": "刺龙王",
     "pokemon.phanpy.stage1": "小小象",
     "pokemon.phanpy.stage2": "顿甲",
-    "pokemon.porygon.stage2": "多边兽２型"
+    "pokemon.porygon.stage2": "多边兽２型",
+    "pokemon.stantler.stage1": "惊角鹿"
   }
 }
