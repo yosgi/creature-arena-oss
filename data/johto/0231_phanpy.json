@@ -1,0 +1,734 @@
+{
+  "content_version": "2026-11-07-johto-0232",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 231,
+      "id": "phanpy",
+      "name_en": "Phanpy",
+      "name_zh": "小小象",
+      "type": "ground",
+      "secondary_type": "",
+      "family_id": "phanpy",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/phanpy"
+    },
+    {
+      "dex": 232,
+      "id": "donphan",
+      "name_en": "Donphan",
+      "name_zh": "顿甲",
+      "type": "ground",
+      "secondary_type": "",
+      "family_id": "phanpy",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/donphan"
+    }
+  ],
+  "creatures": {
+    "phanpy": {
+      "display_name": "PHANPY",
+      "type": "ground",
+      "secondary_type": "",
+      "max_hp": 143,
+      "attack": 12,
+      "defense": 13,
+      "speed": 100,
+      "radius": 19,
+      "placeholder_color": "8b9ea8",
+      "visual_scale": 0.73,
+      "preferred_range": 74,
+      "moves": [
+        "johto_phanpy_mud_slap",
+        "johto_phanpy_rollout"
+      ],
+      "sprite_dir": "res://assets/pokemon/phanpy",
+      "signature": "johto_donphan_earthquake",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_phanpy_defense_curl",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "phanpy",
+            "name_key": "pokemon.phanpy.stage1",
+            "sprite_dir": "res://assets/pokemon/phanpy",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.73,
+            "role": "tank",
+            "preferred_range": 74,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "donphan",
+            "name_key": "pokemon.phanpy.stage2",
+            "sprite_dir": "res://assets/pokemon/donphan",
+            "hp_mult": 1.28,
+            "attack_mult": 1.19,
+            "defense_mult": 1.26,
+            "speed_mult": 0.95,
+            "visual_scale": 1.17,
+            "role": "tank",
+            "preferred_range": 54,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_phanpy_mud_slap": {
+      "display_name": "MUD-SLAP",
+      "type": "ground",
+      "kind": "projectile",
+      "power": 14,
+      "range": 142,
+      "windup": 0.39,
+      "cooldown": 3.16,
+      "vfx_profile": "johto_phanpy_mud_arc",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "mud-slap",
+        "source_url": "https://pokeapi.co/api/v2/move/mud-slap/",
+        "game": "cross-version",
+        "name_en": "Mud-Slap",
+        "name_zh": "掷泥"
+      },
+      "projectile_speed": 308,
+      "action_start_interval": 2.09
+    },
+    "johto_phanpy_rollout": {
+      "display_name": "ROLLOUT",
+      "type": "rock",
+      "kind": "dash",
+      "power": 18,
+      "range": 113,
+      "windup": 0.29,
+      "cooldown": 4.12,
+      "vfx_profile": "johto_phanpy_roll",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "rollout",
+        "source_url": "https://pokeapi.co/api/v2/move/rollout/",
+        "game": "cross-version",
+        "name_en": "Rollout",
+        "name_zh": "滚动"
+      },
+      "dash_distance": 106,
+      "dash_speed": 368,
+      "dash_min_edge": 14,
+      "dash_contact_only": true,
+      "action_start_interval": 2.01
+    },
+    "johto_phanpy_defense_curl": {
+      "display_name": "DEFENSE CURL",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.39,
+      "cooldown": 0,
+      "vfx_profile": "defense_curl",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "defense-curl",
+        "source_url": "https://pokeapi.co/api/v2/move/defense-curl/",
+        "game": "cross-version",
+        "name_en": "Defense Curl",
+        "name_zh": "变圆"
+      },
+      "status_target": "self",
+      "status": "defense_up_1",
+      "duration": 1.8
+    },
+    "johto_donphan_high_horsepower": {
+      "display_name": "HIGH HORSEPOWER",
+      "type": "ground",
+      "kind": "dash",
+      "power": 20,
+      "range": 123,
+      "windup": 0.36,
+      "cooldown": 4.44,
+      "vfx_profile": "johto_donphan_tread",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "high-horsepower",
+        "source_url": "https://pokeapi.co/api/v2/move/high-horsepower/",
+        "game": "cross-version",
+        "name_en": "High Horsepower",
+        "name_zh": "十万马力"
+      },
+      "dash_distance": 118,
+      "dash_speed": 381,
+      "dash_min_edge": 16,
+      "dash_contact_only": true,
+      "action_start_interval": 2.19
+    },
+    "johto_donphan_rapid_spin": {
+      "display_name": "RAPID SPIN",
+      "type": "normal",
+      "kind": "melee",
+      "power": 18,
+      "range": 62,
+      "windup": 0.3,
+      "cooldown": 2.95,
+      "vfx_profile": "rapid_spin",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "rapid-spin",
+        "source_url": "https://pokeapi.co/api/v2/move/rapid-spin/",
+        "game": "cross-version",
+        "name_en": "Rapid Spin",
+        "name_zh": "高速旋转"
+      },
+      "action_start_interval": 2.07
+    },
+    "johto_donphan_earthquake": {
+      "display_name": "EARTHQUAKE",
+      "type": "ground",
+      "kind": "signature",
+      "power": 57,
+      "range": 0,
+      "windup": 1.17,
+      "cooldown": 0,
+      "vfx_profile": "johto_donphan_stomp",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "earthquake",
+        "source_url": "https://pokeapi.co/api/v2/move/earthquake/",
+        "game": "cross-version",
+        "name_en": "Earthquake",
+        "name_zh": "地震"
+      },
+      "shape": "circle",
+      "radius": 102,
+      "pulse_radius": 102,
+      "ultimate_target": "self_area",
+      "pulse_damage_scales": [
+        0.24,
+        0.24,
+        0.24
+      ]
+    },
+    "johto_donphan_roar": {
+      "display_name": "ROAR",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 122,
+      "windup": 0.46,
+      "cooldown": 0,
+      "vfx_profile": "johto_donphan_roar_fx",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "roar",
+        "source_url": "https://pokeapi.co/api/v2/move/roar/",
+        "game": "cross-version",
+        "name_en": "Roar",
+        "name_zh": "吼叫"
+      },
+      "status_target": "enemy",
+      "status": "attack_down_1",
+      "duration": 1.85
+    }
+  },
+  "loadouts": {
+    "phanpy": {
+      "moves": [
+        "johto_phanpy_mud_slap",
+        "johto_phanpy_rollout"
+      ],
+      "signature": "johto_donphan_earthquake",
+      "partner_skill": "johto_phanpy_defense_curl",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/phanpy/",
+        "methods": {
+          "mud-slap": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "rollout": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 10
+          },
+          "earthquake": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "defense-curl": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Johto Ground line. The three tremors remain centered on Donphan."
+      }
+    },
+    "donphan": {
+      "moves": [
+        "johto_donphan_high_horsepower",
+        "johto_donphan_rapid_spin"
+      ],
+      "signature": "johto_donphan_earthquake",
+      "partner_skill": "johto_donphan_roar",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/donphan/",
+        "methods": {
+          "high-horsepower": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "rapid-spin": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 6
+          },
+          "earthquake": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 43
+          },
+          "roar": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          }
+        },
+        "note": "Johto Ground line. The three tremors remain centered on Donphan."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_donphan_earthquake": "quake"
+  },
+  "partner_profiles": {
+    "johto_phanpy_defense_curl": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.23,
+          "duration": 1.85
+        }
+      ]
+    },
+    "johto_donphan_roar": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "self",
+          "status": "taunt",
+          "duration": 1.75
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "attack_down_1",
+          "duration": 1.85
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "phanpy": "johto_phanpy_defense_curl",
+    "donphan": "johto_donphan_roar"
+  },
+  "vfx_profiles": {
+    "johto_phanpy_mud_arc": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 4,
+          "r": 24,
+          "life": 0.34,
+          "color": "#a78365",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "rock",
+          "life": 0.37,
+          "color": "#ad815e",
+          "key": true
+        },
+        {
+          "p": "flash",
+          "at": "target_feet",
+          "r": 24,
+          "life": 0.33,
+          "color": "#e2c1a2"
+        },
+        {
+          "p": "streak",
+          "at": "target",
+          "len": 24,
+          "life": 0.35,
+          "color": "#96735a"
+        }
+      ],
+      "travel": {
+        "shape": "clod",
+        "trail": "dust",
+        "size": 1.04
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 4,
+            "r": 24,
+            "life": 0.34,
+            "color": "#a78365",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "target_feet",
+            "n": 5,
+            "style": "rock",
+            "life": 0.37,
+            "color": "#ad815e",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_phanpy_roll": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "r": 27,
+          "n": 3,
+          "life": 0.38,
+          "color": "#c5a786",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "r": 30,
+          "life": 0.34,
+          "color": "#d0bda4"
+        }
+      ],
+      "impact": [
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 9,
+          "r1": 40,
+          "w": 5,
+          "life": 0.44,
+          "color": "#c8a988",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 6,
+          "style": "rock",
+          "life": 0.41,
+          "color": "#aa8c72"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "r": 27,
+            "n": 3,
+            "life": 0.38,
+            "color": "#c5a786",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "ring",
+            "at": "target_feet",
+            "r0": 9,
+            "r1": 40,
+            "w": 5,
+            "life": 0.44,
+            "color": "#c8a988",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_donphan_tread": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 40,
+          "life": 0.42,
+          "color": "#d8bc9a",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "shield",
+          "size": 17,
+          "life": 0.38,
+          "color": "#e3ccb0"
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target_feet",
+          "n": 6,
+          "r": 36,
+          "life": 0.45,
+          "color": "#cda783",
+          "key": true
+        },
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 37,
+          "life": 0.43,
+          "color": "#a9815f"
+        },
+        {
+          "p": "ring",
+          "at": "caster_feet",
+          "r0": 8,
+          "r1": 34,
+          "w": 4,
+          "life": 0.38,
+          "color": "#ead4a6"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 6,
+            "len": 40,
+            "life": 0.42,
+            "color": "#d8bc9a",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target_feet",
+            "n": 6,
+            "r": 36,
+            "life": 0.45,
+            "color": "#cda783",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_donphan_stomp": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "caster_feet",
+          "n": 8,
+          "r0": 58,
+          "life": 0.69,
+          "color": "#e6c79b",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 21,
+          "life": 0.64,
+          "color": "#d1aa84"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 7,
+          "len": 55,
+          "life": 0.54,
+          "color": "#c09b70",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "point",
+          "style": "rock",
+          "n": 11,
+          "life": 0.52,
+          "color": "#b28c64"
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 18,
+          "r1": 91,
+          "w": 7,
+          "life": 0.51,
+          "color": "#e2c39b"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "caster_feet",
+            "n": 8,
+            "r0": 58,
+            "life": 0.69,
+            "color": "#e6c79b",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "point",
+            "n": 7,
+            "len": 55,
+            "life": 0.54,
+            "color": "#c09b70",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_donphan_roar_fx": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 6,
+          "r": 34,
+          "life": 0.46,
+          "color": "#e5caad",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "fist",
+          "size": 14,
+          "life": 0.39,
+          "color": "#f1dabc"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 3,
+          "r": 27,
+          "w": 4,
+          "life": 0.48,
+          "color": "#d7b19e",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 14,
+          "life": 0.46,
+          "color": "#eee0cf"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 6,
+            "r": 34,
+            "life": 0.46,
+            "color": "#e5caad",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 3,
+            "r": 27,
+            "w": 4,
+            "life": 0.48,
+            "color": "#d7b19e",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "phanpy"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "phanpy"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

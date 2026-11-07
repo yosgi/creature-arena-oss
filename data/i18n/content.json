@@ -473,7 +473,9 @@
     "pokemon.skarmory.stage1": "Skarmory",
     "pokemon.houndour.stage1": "Houndour",
     "pokemon.houndour.stage2": "Houndoom",
-    "pokemon.horsea.stage3": "Kingdra"
+    "pokemon.horsea.stage3": "Kingdra",
+    "pokemon.phanpy.stage1": "Phanpy",
+    "pokemon.phanpy.stage2": "Donphan"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -949,6 +951,8 @@
     "pokemon.skarmory.stage1": "盔甲鸟",
     "pokemon.houndour.stage1": "戴鲁比",
     "pokemon.houndour.stage2": "黑鲁加",
-    "pokemon.horsea.stage3": "刺龙王"
+    "pokemon.horsea.stage3": "刺龙王",
+    "pokemon.phanpy.stage1": "小小象",
+    "pokemon.phanpy.stage2": "顿甲"
   }
 }
