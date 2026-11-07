@@ -1148,7 +1148,22 @@
     "identity.elekid.moves": "Shock Wave and Quick Attack.",
     "identity.elekid.ultimate": "Stores charge for Thunder. Electabuzz unlocks it in the Johto roster.",
     "identity.elekid.partner": "Charge protects the active ally and advances one running cooldown.",
-    "identity.electabuzz.windmill_charge.name": "Windmill Charge"
+    "identity.electabuzz.windmill_charge.name": "Windmill Charge",
+    "move.johto_magby_clear_smog": "Clear Smog",
+    "move.johto_magby_clear_smog.desc": "Throws a straight smoke ball. A damaging hit clears the foe’s positive stat stages.",
+    "move.johto_magby_flame_wheel": "Flame Wheel",
+    "move.johto_magby_flame_wheel.desc": "Rolls forward and burns on contact. Against an already burned foe, it instead speeds Magby up and advances Clear Smog.",
+    "move.johto_magby_smokescreen": "Smokescreen",
+    "move.johto_magby_smokescreen.desc": "Partner. Helps the most injured active ally break one control effect and slows the nearest foe.",
+    "identity.magby.playstyle": "A midrange disruptor who clears stat boosts before pressing with a short fire roll.",
+    "identity.magby.strength": "Clear Smog weakens boosted targets. Flame Wheel stays useful against an already burned foe.",
+    "identity.magby.weakness": "The smoke must actually damage the target. Steel ignores Poison.",
+    "identity.magby.counter": "Dodge the smoke ball and keep enough space to avoid contact with Flame Wheel.",
+    "identity.magby.ai_loop": "Opens at midrange and rolls in when the target moves within charge distance.",
+    "identity.magby.moves": "Clear Smog and Flame Wheel.",
+    "identity.magby.ultimate": "Stores charge for Fire Blast. Magmar unlocks it in the Johto roster.",
+    "identity.magby.partner": "Smokescreen breaks one control effect on a wounded ally and hinders an enemy’s movement.",
+    "identity.magmar.cinder_pressure.name": "Cinder Pressure"
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -2299,6 +2314,21 @@
     "identity.elekid.moves": "电击波和电光一闪。",
     "identity.elekid.ultimate": "可积攒绝招值，进化成电击兽后解锁打雷。",
     "identity.elekid.partner": "充电给主战短暂减伤，并缩短一项进行中的冷却。",
-    "identity.electabuzz.windmill_charge.name": "摇臂蓄电"
+    "identity.electabuzz.windmill_charge.name": "摇臂蓄电",
+    "move.johto_magby_clear_smog": "清除之烟",
+    "move.johto_magby_clear_smog.desc": "发射直线烟团。有效命中会清除敌人的正向能力阶级。",
+    "move.johto_magby_flame_wheel": "火焰轮",
+    "move.johto_magby_flame_wheel.desc": "向前滚动，命中会灼伤。撞中已灼伤的敌人时，改为提速并缩短清除之烟冷却。",
+    "move.johto_magby_smokescreen": "烟幕",
+    "move.johto_magby_smokescreen.desc": "助战。为最受伤的在场队友解除一种控制，并减速最近的对手。",
+    "identity.magby.playstyle": "中距离清掉能力增益，再用短程火焰轮施压。",
+    "identity.magby.strength": "清除之烟能削弱已有增益的目标。火焰轮撞中已灼伤的对手仍有收益。",
+    "identity.magby.weakness": "烟团要造成伤害才会驱散。钢系免疫毒系伤害。",
+    "identity.magby.counter": "躲开烟团，并留出距离防止火焰轮接触。",
+    "identity.magby.ai_loop": "中距离出烟团，敌人进入冲撞距离后用火焰轮接近。",
+    "identity.magby.moves": "清除之烟和火焰轮。",
+    "identity.magby.ultimate": "可积攒绝招值，进化成鸭嘴火兽后解锁大字爆炎。",
+    "identity.magby.partner": "烟幕帮受伤队友解开一种控制，并拖慢敌方移动。",
+    "identity.magmar.cinder_pressure.name": "余烬追击"
   }
 }

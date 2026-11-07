@@ -52,7 +52,7 @@ static func apply(sim, partner) -> bool:
 					applied += 1
 					target_id = target.id
 			"clear_positive_stages":
-				if target != null and _clear_positive_stages(sim, target):
+				if target != null and sim.clear_positive_stages(target):
 					applied += 1
 					target_id = target.id
 			"extend_cooldown", "advance_cooldown":
@@ -80,16 +80,6 @@ static func apply(sim, partner) -> bool:
 			"profile_id": String(profile["id"]), "target_id": target_id,
 			"position": focus.position if focus != null else partner.position})
 	return applied > 0
-
-
-static func _clear_positive_stages(sim, target) -> bool:
-	var cleared := false
-	for status_id in target.statuses.keys():
-		var definition: Dictionary = sim.config.status_def(str(status_id))
-		if not str(definition.get("stat", "")).is_empty() and int(definition.get("stage_delta", 0)) > 0:
-			sim.remove_status(target, str(status_id), "haze")
-			cleared = true
-	return cleared
 
 
 static func _shift_cooldown(target, delta: float) -> bool:

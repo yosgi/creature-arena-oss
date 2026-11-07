@@ -330,7 +330,7 @@
     "pokemon.scyther.stage1": "Scyther",
     "pokemon.jynx.stage1": "Smoochum",
     "pokemon.electabuzz.stage1": "Elekid",
-    "pokemon.magmar.stage1": "Magmar",
+    "pokemon.magmar.stage1": "Magby",
     "pokemon.pinsir.stage1": "Pinsir",
     "pokemon.tauros.stage1": "Tauros",
     "pokemon.magikarp.stage1": "Magikarp",
@@ -487,7 +487,8 @@
     "pokemon.hitmonchan.route": "Tyrogue → Hitmonchan",
     "pokemon.hitmontop.route": "Tyrogue → Hitmontop",
     "pokemon.jynx.stage2": "Jynx",
-    "pokemon.electabuzz.stage2": "Electabuzz"
+    "pokemon.electabuzz.stage2": "Electabuzz",
+    "pokemon.magmar.stage2": "Magmar"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -820,7 +821,7 @@
     "pokemon.scyther.stage1": "飞天螳螂",
     "pokemon.jynx.stage1": "迷唇娃",
     "pokemon.electabuzz.stage1": "电击怪",
-    "pokemon.magmar.stage1": "鸭嘴火兽",
+    "pokemon.magmar.stage1": "鸭嘴宝宝",
     "pokemon.pinsir.stage1": "凯罗斯",
     "pokemon.tauros.stage1": "肯泰罗",
     "pokemon.magikarp.stage1": "鲤鱼王",
@@ -977,6 +978,7 @@
     "pokemon.hitmonchan.route": "无畏小子 → 快拳郎",
     "pokemon.hitmontop.route": "无畏小子 → 战舞郎",
     "pokemon.jynx.stage2": "迷唇姐",
-    "pokemon.electabuzz.stage2": "电击兽"
+    "pokemon.electabuzz.stage2": "电击兽",
+    "pokemon.magmar.stage2": "鸭嘴火兽"
   }
 }

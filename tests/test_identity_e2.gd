@@ -233,7 +233,7 @@ func _t_data() -> void:
 		var keys := {}
 		var batch_forms := 0
 		for form_id in forms:
-			if form_id in ["kingdra", "smoochum", "elekid"]:
+			if form_id in ["kingdra", "smoochum", "elekid", "magby"]:
 				continue  # Covered by the focused Johto tests and roster audit.
 			batch_forms += 1
 			var e: Dictionary = forms[form_id]
@@ -790,7 +790,7 @@ func _t_electabuzz() -> void:
 # ---------------------------------------------------------------- 鸭嘴火兽
 
 func _t_magmar() -> void:
-	var sim = _duel("magmar", 1, "squirtle", Vector2(240, 450), Vector2(240, 280))
+	var sim = _duel("magmar", 2, "squirtle", Vector2(240, 450), Vector2(240, 280))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.role == "attacker" and me.stance == "artillery" and me.move_style == "ranged" and me.identity_key == "magma_heat", "magmar identity fields")
@@ -803,7 +803,7 @@ func _t_magmar() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "ignite", "decision": "ignite"}).size() == 1 and en.has_status("burn"), "Heat ignites an unburned target")
 	_check(_procs(evs, "magma_burst").is_empty(), "ignite, not burst, on an unburned target")
 	# 已烧伤的目标：攒满热量后岩浆喷发
-	var s2 = _duel("magmar", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var s2 = _duel("magmar", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	e2.status_immune.clear()
@@ -817,20 +817,20 @@ func _t_magmar() -> void:
 	_steps(s2, 0.3)
 	_check(e2.position.y < ey - 25.0, "the burst knocks back")
 	# 反制：停火 4 秒（拉出射程），热量清零
-	var s3 = _duel("magmar", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var s3 = _duel("magmar", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	var m3 = s3.get_active_unit("player")
 	_hits(s3, m3, s3.get_active_unit("opponent"), ember, 1)
 	_steps(s3, 4.2)
 	_check(m3.counter("heat") == 0, "Heat cools off after 4 seconds out of range")
 	# 火焰之躯：贴身攻击者被点燃，远程不会
-	var s4 = _duel("magmar", 1, "squirtle", Vector2(240, 360), Vector2(240, 300))
+	var s4 = _duel("magmar", 2, "squirtle", Vector2(240, 360), Vector2(240, 300))
 	var m4 = s4.get_active_unit("player")
 	var e4 = s4.get_active_unit("opponent")
 	e4.status_immune.clear()
 	s4.apply_hit(e4, m4, "t_weak")
 	var ev4: Array = s4.drain_events()
 	_check(_find(ev4, "identity_proc", {"rule_id": "flame_body", "decision": "flame_body"}).size() == 1 and e4.has_status("burn"), "flame body burns melee attackers")
-	var s5 = _duel("magmar", 1, "squirtle", Vector2(240, 450), Vector2(240, 280))
+	var s5 = _duel("magmar", 2, "squirtle", Vector2(240, 450), Vector2(240, 280))
 	s5.apply_hit(s5.get_active_unit("opponent"), s5.get_active_unit("player"), "t_weak")
 	_check(_procs(s5.drain_events(), "flame_body").is_empty(), "attacking from range avoids flame body")
 

@@ -4,7 +4,7 @@
   "batch": "e2",
   "forms": {
     "magmar": {
-      "stage": 1,
+      "stage": 2,
       "role_source": "project",
       "stance": "artillery",
       "identity_key": "magma_heat",
@@ -25,6 +25,30 @@
         "design": true,
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
+        "phone_verified": false
+      }
+    },
+    "magby": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher",
+      "identity_key": "cinder_pressure",
+      "preferred_range": 104,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.58,
+        "kite_bias": 0.3,
+        "strafe_bias": 0.47,
+        "retreat_hp_ratio": 0.26,
+        "chase_seconds": 2.7
+      },
+      "vfx": "johto_magby_ash_wisp",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_magby.gd",
         "phone_verified": false
       }
     }
@@ -143,6 +167,65 @@
           ],
           "decision": "flame_body",
           "vfx": "identity_magmar_body",
+          "sfx": ""
+        }
+      ]
+    },
+    "cinder_pressure": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "magby_cinder_pressure",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_magby_flame_wheel"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_magby_clear_smog"
+              ],
+              "reduce": 0.7
+            },
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.25
+            }
+          ],
+          "decision": "magby_cinder_pressure",
+          "vfx": "johto_magby_cinder_roll",
+          "sfx": ""
+        },
+        {
+          "id": "magby_hot_contact",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_magby_flame_wheel"
+            ],
+            "require": {
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 4.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 2.25
+            }
+          ],
+          "decision": "magby_hot_contact",
+          "vfx": "johto_magby_cinder_roll",
           "sfx": ""
         }
       ]

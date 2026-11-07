@@ -1110,6 +1110,16 @@ func remove_status(u, status_id: String, reason: String) -> void:
 			u.status_immune[tag] = secs
 
 
+func clear_positive_stages(target) -> bool:
+	var cleared := false
+	for status_id in target.statuses.keys():
+		var definition: Dictionary = config.status_def(str(status_id))
+		if not str(definition.get("stat", "")).is_empty() and int(definition.get("stage_delta", 0)) > 0:
+			remove_status(target, str(status_id), "haze")
+			cleared = true
+	return cleared
+
+
 # 离场 / 倒地时清除状态（逐个发 status_expired）。reason = "swap"（换下 / 伙伴退场）只清 clear_on 含 swap 的状态；
 # "faint" 全部清除（含免疫窗口）。
 func clear_statuses(u, reason: String = "faint") -> void:
@@ -2064,6 +2074,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		rules.on_damage(self, attacker, target, amount, move_id, fp)
 		if amount > 0 and target.hp > 0 and control_kind(target) == "sleep":
 			remove_status(target, control_status(target), "woke")
+	if amount > 0 and target.hp > 0 and bool(mv.get("clear_positive_stages", false)):
+		clear_positive_stages(target)
 	var status_id := String(mv.get("status", ""))
 	if target.hp > 0 and status_id != "" and String(mv.get("kind", "")) != "heal":
 		var chance := float(mv.get("status_chance", 1.0))
