@@ -974,12 +974,15 @@ func crit_rate(attacker, target, move_id: String) -> float:
 	return clampf(float(crit.get("base_rate", 0.0)), 0.0, 1.0)
 
 
-# 属性免疫（状态定义 immune_types）：单位当前主属性或副属性在列表中时，该状态不能施加。
-func status_type_immune(u, status_id: String) -> bool:
+# 属性免疫或白雾保护：白雾只防止新施加的负向能力阶级。
+func status_application_immune(u, status_id: String) -> bool:
 	if u == null:
 		return false
+	var def: Dictionary = config.status_def(status_id)
+	if u.has_status("mist_ward") and int(def.get("stage_delta", 0)) < 0:
+		return true
 	# 配置写错（不是数组）时视为无免疫，不在对战中报错；属性名格式由 test_curated_loadouts_151 校验
-	var raw: Variant = config.status_def(status_id).get("immune_types", [])
+	var raw: Variant = def.get("immune_types", [])
 	if not raw is Array:
 		return false
 	var types: Array = raw
@@ -996,11 +999,11 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	var def: Dictionary = config.status_def(status_id)
 	if def.is_empty():
 		return false
-	if status_type_immune(u, status_id):
+	if status_application_immune(u, status_id):
 		# 状态本身就是招式主效果（kind status，或 power <= 0 的非个性招式）时发 status_no_effect（画面 / HUD / 音效提示“没有效果”）。
 		# 伤害招式的附带状态、大招脉冲的附带状态、个性伪招式（kind identity，含其区域脉冲）与无 move_id 的施加不发，
 		# 避免以后给烧伤 / 冰冻等加 immune_types 时每次命中都刷屏。属性免疫先于保护判断：保护中的免疫目标同样发。
-		# 防御性反馈：目前 AI 选目标已跳过属性免疫的目标（unit_ai._status_useful），正常对局基本不出现。只依赖配置与单位属性，保持确定性。
+		# AI 选目标时也会跳过免疫目标（unit_ai._status_useful）。
 		if _status_is_main_effect(move_id):
 			_emit("status_no_effect", {"unit_id": u.id, "side": u.side, "status": status_id, "source_id": source_id, "move_id": move_id})
 		return false
@@ -1510,6 +1513,10 @@ func set_terrain(terrain_id: String, by_side: String, by_unit: String = "", max_
 # 打出绝招：以目标点确定预警区域（打出瞬间固定），施放者进入 channeling（打断进行中的前摇）。
 func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
+	if bool(mv.get("clear_control_on_cast", false)):
+		var control := control_status(u)
+		if control != "":
+			remove_status(u, control, "signature_cleanse")
 	var shape := String(mv.get("shape", "circle"))
 	var max_range: float = float(mv.get("range", 0.0))
 	var windup: float = float(mv.get("windup", 0.0))

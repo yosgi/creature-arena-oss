@@ -289,6 +289,7 @@
     "status.defense_down_1": "Defense Down",
     "status.crit_up_2": "Crit Up",
     "status.crit_guard": "Crit Guard",
+    "status.mist_ward": "Mist Ward",
     "status.paralysis": "Paralyzed",
     "status.sleep": "Asleep",
     "status.stun": "Stunned",
@@ -492,7 +493,8 @@
     "pokemon.miltank.stage1": "Miltank",
     "pokemon.chansey.stage2": "Blissey",
     "pokemon.raikou.stage1": "Raikou",
-    "pokemon.entei.stage1": "Entei"
+    "pokemon.entei.stage1": "Entei",
+    "pokemon.suicune.stage1": "Suicune"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -784,6 +786,7 @@
     "status.defense_down_1": "防御下降",
     "status.crit_up_2": "暴击率提升",
     "status.crit_guard": "防暴击",
+    "status.mist_ward": "白雾守护",
     "status.paralysis": "麻痹",
     "status.sleep": "睡眠",
     "status.stun": "眩晕",
@@ -987,6 +990,7 @@
     "pokemon.miltank.stage1": "大奶罐",
     "pokemon.chansey.stage2": "幸福蛋",
     "pokemon.raikou.stage1": "雷公",
-    "pokemon.entei.stage1": "炎帝"
+    "pokemon.entei.stage1": "炎帝",
+    "pokemon.suicune.stage1": "水君"
   }
 }

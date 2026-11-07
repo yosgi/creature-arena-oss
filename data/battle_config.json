@@ -1315,6 +1315,9 @@
       "crit_immune": true,
       "duration": 8.0
     },
+    "mist_ward": {
+      "duration": 2.1
+    },
     "haste": {
       "action_interval_mult": 0.7,
       "duration": 3.0,

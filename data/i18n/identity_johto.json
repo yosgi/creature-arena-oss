@@ -1232,7 +1232,16 @@
     "identity.entei.moves": "Fire Fang and Stomping Tantrum.",
     "identity.entei.ultimate": "Sacred Fire opens with a core burst, then burns through three expanding rings.",
     "identity.entei.partner": "Scary Face slows and shortens an existing enemy shield.",
-    "identity.entei.volcanic_temper.name": "Volcanic Temper"
+    "identity.entei.volcanic_temper.name": "Volcanic Temper",
+    "move.johto_suicune_aurora_beam": "Aurora Beam",
+    "move.johto_suicune_aurora_beam.desc": "Fire a straight ice ray. A damaging hit from far away briefly lowers Attack.",
+    "move.johto_suicune_water_pulse": "Water Pulse",
+    "move.johto_suicune_water_pulse.desc": "Fire two unguided water rings in a narrow fan. Hitting a target with lowered Attack briefly speeds Suicune up and advances Aurora Beam.",
+    "move.johto_suicune_blizzard": "Blizzard",
+    "move.johto_suicune_blizzard.desc": "Clear current hard control on cast. After a warning, a fixed ice storm pulses five times. The third damaging pulse briefly freezes.",
+    "move.johto_suicune_mist": "Mist",
+    "move.johto_suicune_mist.desc": "As a partner, clear Speed Down from the active ally and briefly prevent new negative stat stages.",
+    "identity.suicune.aurora_current": "Distant Aurora Beam lowers Attack, then Water Pulse converts the opening into movement and a faster next beam."
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -2467,6 +2476,15 @@
     "identity.entei.moves": "火焰牙和跺脚。",
     "identity.entei.ultimate": "神圣之火先爆发核心，再向外推出三道火环。",
     "identity.entei.partner": "可怕面孔减速，并缩短敌方已有护盾。",
-    "identity.entei.volcanic_temper.name": "火山怒意"
+    "identity.entei.volcanic_temper.name": "火山怒意",
+    "move.johto_suicune_aurora_beam": "极光束",
+    "move.johto_suicune_aurora_beam.desc": "发射直线冰光。远距有效命中会短暂降低对手的攻击。",
+    "move.johto_suicune_water_pulse": "水之波动",
+    "move.johto_suicune_water_pulse.desc": "以窄扇形发出两道不追踪的水环。击伤攻击已下降的目标会短暂加速，并缩短极光束冷却。",
+    "move.johto_suicune_blizzard": "暴风雪",
+    "move.johto_suicune_blizzard.desc": "启动时解除当前控制。预警后在固定区域刮起五段暴风雪，第三段造成伤害时短暂冰冻。",
+    "move.johto_suicune_mist": "白雾",
+    "move.johto_suicune_mist.desc": "助战时移除主战的速度下降，并短暂阻止新的负向能力阶级。",
+    "identity.suicune.aurora_current": "用远距极光束压低敌方攻击，再以水之波动换取走位速度和下一束极光。"
   }
 }

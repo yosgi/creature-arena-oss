@@ -1,0 +1,96 @@
+{
+  "family_id": "suicune",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "suicune": {
+      "stage": 1,
+      "role_source": "unite",
+      "stance": "skirmisher",
+      "identity_key": "aurora_current",
+      "preferred_range": 145,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.57,
+        "kite_bias": 0.62,
+        "strafe_bias": 0.53,
+        "guard_bias": 0.35,
+        "retreat_hp_ratio": 0.27,
+        "chase_seconds": 1.65
+      },
+      "vfx": "johto_suicune_aurora_lance",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_suicune.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-gb/pokemon/suicune/"
+    }
+  },
+  "identities": {
+    "aurora_current": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "suicune_distant_aurora",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_suicune_aurora_beam"
+            ],
+            "require": {
+              "distance_min": 95
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "attack_down_1",
+              "duration": 1.7
+            }
+          ],
+          "decision": "suicune_distant_aurora",
+          "vfx": "johto_suicune_aurora_lance",
+          "sfx": ""
+        },
+        {
+          "id": "suicune_pulse_cadence",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_suicune_water_pulse"
+            ],
+            "require": {
+              "target_status": "attack_down_1"
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_suicune_aurora_beam"
+              ],
+              "reduce": 0.65
+            },
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.1
+            }
+          ],
+          "decision": "suicune_pulse_cadence",
+          "vfx": "johto_suicune_water_duet",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

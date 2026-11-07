@@ -25,7 +25,7 @@ const CATEGORY_BY_ID := {
 	"paralysis": "paralysis", "paralyzed": "paralysis", "sleep": "sleep", "asleep": "sleep", "stun": "stun", "freeze": "stun", "flinch": "stun", "stunned": "stun",
 	"protect": "protect", "protected": "protect", "protecting": "protect",
 	"regen": "heal", "heal": "heal", "burn": "burn", "poisoned": "poison", "poison": "poison", "toxic": "poison", "seeded": "poison",
-	"mark": "mark", "taunt": "taunt", "crit_guard": "defense_up",
+	"mark": "mark", "taunt": "taunt", "crit_guard": "defense_up", "mist_ward": "defense_up",
 }
 const CONTROL_CATEGORIES: Array[String] = ["paralysis", "sleep", "stun"]
 # 类别 → 持续特效 id（profile.aura 或 status_auras 缺省时）
