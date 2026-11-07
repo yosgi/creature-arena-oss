@@ -469,7 +469,8 @@
     "pokemon.remoraid.stage1": "Remoraid",
     "pokemon.remoraid.stage2": "Octillery",
     "pokemon.delibird.stage1": "Delibird",
-    "pokemon.mantine.stage1": "Mantine"
+    "pokemon.mantine.stage1": "Mantine",
+    "pokemon.skarmory.stage1": "Skarmory"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -941,6 +942,7 @@
     "pokemon.remoraid.stage1": "铁炮鱼",
     "pokemon.remoraid.stage2": "章鱼桶",
     "pokemon.delibird.stage1": "信使鸟",
-    "pokemon.mantine.stage1": "巨翅飞鱼"
+    "pokemon.mantine.stage1": "巨翅飞鱼",
+    "pokemon.skarmory.stage1": "盔甲鸟"
   }
 }

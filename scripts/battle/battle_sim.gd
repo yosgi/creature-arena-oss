@@ -890,6 +890,10 @@ func effective_defense(u) -> float:
 	return maxf(0.01, float(u.defense) * stat_mult(u, "defense"))
 
 
+func _move_offense(u, move: Dictionary) -> float:
+	return effective_defense(u) if String(move.get("damage_stat", "")) == "defense" else effective_attack(u)
+
+
 # 移动速度：基础 × 状态 × 地形。
 func effective_speed(u) -> float:
 	return u.speed * config.get_float("sim", "movement_speed_multiplier", 1.0) * stat_mult(u, "speed") * terrain_speed_multiplier() * UltimatePatterns.speed_mult(self, u)
@@ -1929,7 +1933,7 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 		critical = rng.randf() < rate
 	var crit_mult: float = maxf(1.0, float((config.section("combat").get("crit", {}) as Dictionary).get("mult", 1.5))) if critical else 1.0
 	var basic_mult := basic_attack_multiplier(attacker, move_id, mv)
-	var raw: float = float(override.get("power", mv.get("power", 0.0))) * basic_mult * effective_attack(attacker) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
+	var raw: float = float(override.get("power", mv.get("power", 0.0))) * basic_mult * _move_offense(attacker, mv) / effective_defense(target) * effectiveness * terrain_mult * shield_mult * taken_mult * pmult * roll * crit_mult
 	var amount := maxi(config.get_int("damage", "min", 1), int(round(raw)))
 	return {"amount": amount, "effectiveness": effectiveness, "terrain_multiplier": terrain_mult, "shield_multiplier": shield_mult, "critical": critical}
 
@@ -1946,7 +1950,7 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 	var crit_cfg: Dictionary = config.section("combat").get("crit", {}) if config.section("combat").get("crit", {}) is Dictionary else {}
 	var crit_exp := 1.0 + crit_rate(attacker, target, move_id) * (maxf(1.0, float(crit_cfg.get("mult", 1.0))) - 1.0)
 	var pmult: float = partner_mult("attack_mult") if attacker.is_partner else 1.0
-	return power * basic_attack_multiplier(attacker, move_id, mv) * effective_attack(attacker) / effective_defense(target) * config.type_multiplier(mtype, target.type, target.secondary_type) \
+	return power * basic_attack_multiplier(attacker, move_id, mv) * _move_offense(attacker, mv) / effective_defense(target) * config.type_multiplier(mtype, target.type, target.secondary_type) \
 		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
 
 
@@ -2045,13 +2049,14 @@ func barrel_radius() -> float:
 # 木桶受伤（无浮动、无相克、无暴击）：power × 攻击方有效攻击 / barrels.defense（伙伴 × attack_mult），下限 damage.min；
 # power <= 0 的招式不伤木桶（返回 0）。
 func barrel_damage(attacker, move_id: String, from_partner: int = -1) -> int:
-	var power: float = float(config.move(move_id).get("power", 0.0))
+	var move: Dictionary = config.move(move_id)
+	var power: float = float(move.get("power", 0.0))
 	if power <= 0.0:
 		return 0
 	var fp: bool = (attacker != null and attacker.is_partner) if from_partner < 0 else from_partner == 1
 	var def: float = maxf(0.01, float(config.section("barrels").get("defense", 10.0)))
 	var pmult: float = partner_mult("attack_mult") if fp else 1.0
-	return maxi(config.get_int("damage", "min", 1), int(round(power * effective_attack(attacker) * pmult / def)))
+	return maxi(config.get_int("damage", "min", 1), int(round(power * _move_offense(attacker, move) * pmult / def)))
 
 
 # 木桶伤害不计入"命中敌人"抽牌进度；HP 归零时最后一击方由 sim.rng 随机获得奖励进度。
