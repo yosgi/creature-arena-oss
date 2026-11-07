@@ -28,7 +28,7 @@ func _initialize() -> void:
 	check(Loc.pokemon_name("pikachu", 1) == Loc.t("pokemon.pikachu.stage1") and index.form_name("raichu") == Loc.t("pokemon.pikachu.stage3"), "name lookups agree with shifted stages")
 	var sprite = SpriteLibrary.new().get_sprite_set(String(index.form("pichu").sprite_dir), Color.WHITE)
 	check(not sprite.is_placeholder and sprite.get_anim("walk").frame_count > 0, "Pichu has its own walk animation")
-	var old := {"unlocked":["pikachu"],"team":["pikachu","charmander","squirtle"],"online_team":["squirtle","pikachu","bulbasaur"]}
+	var old := {"unlocked":["pikachu","bulbasaur","charmander","squirtle"],"team":["pikachu","charmander","squirtle"],"online_team":["squirtle","pikachu","bulbasaur"]}
 	var clean: Dictionary = SaveStore.sanitize(old, index)
 	check(clean.unlocked.has("pikachu") and clean.team == old.team and clean.online_team == old.online_team, "old saves preserve both team orders and the existing family unlock")
 	var coop := CoopCatalog.new()

@@ -82,7 +82,7 @@ func _test_saves() -> void:
 	var old = Store.new(mem, old_idx, func(): return 1793840000, func(): return "15".repeat(16))
 	check(old.load_save().get("ok", false), "legacy Gen 1 save creates successfully")
 	old.transact(func(doc: Dictionary) -> Dictionary:
-		doc["unlocked"].append("pikachu")
+		doc["unlocked"] = ["pikachu", "charmander", "squirtle"]
 		doc["team"] = ["pikachu", "charmander", "squirtle"]
 		return {})
 	var upgraded = Store.new(mem, idx, func(): return 1793840001, func(): return "16".repeat(16))
@@ -91,7 +91,8 @@ func _test_saves() -> void:
 	check(upgraded.data.team == ["pikachu", "charmander", "squirtle"], "starter grant preserves the existing team")
 	var fresh = Store.new(Backends.MemoryBackend.new(), idx, func(): return 1793840002, func(): return "17".repeat(16))
 	fresh.load_save()
-	check(fresh.data.unlocked.has("chikorita") and fresh.data.team.size() == 3, "new save grants the line without making a four-member team")
+	check(fresh.data.unlocked.is_empty() and fresh.data.team.is_empty() and idx.automatic_unlocks.has("chikorita"),
+		"new save waits for initial team setup before the automatic grant")
 	for tier in idx.egg_tier_order:
 		check(not idx.egg_tier_families(tier).has("chikorita"), "free starter is excluded from the %s egg pool" % tier)
 

@@ -18,7 +18,7 @@ func _initialize() -> void:
 	var idx = ContentIndex.load_default()
 	check(cfg.merge_issues.is_empty() and idx.validate().is_empty(), "new opening resolves through shared content")
 	check(idx.forms_of_family("jigglypuff") == ["igglybuff","jigglypuff","wigglytuff"], "Igglybuff starts the existing family")
-	var old := {"unlocked":["jigglypuff"],"team":["jigglypuff","charmander","squirtle"],"online_team":["squirtle","jigglypuff","bulbasaur"]}
+	var old := {"unlocked":["jigglypuff","bulbasaur","charmander","squirtle"],"team":["jigglypuff","charmander","squirtle"],"online_team":["squirtle","jigglypuff","bulbasaur"]}
 	var clean: Dictionary = SaveStore.sanitize(old, idx)
 	check(clean.unlocked.has("jigglypuff") and clean.team == old.team and clean.online_team == old.online_team, "old saves preserve the family and both teams")
 	var sprite = SpriteLibrary.new().get_sprite_set(String(idx.form("igglybuff").sprite_dir), Color.WHITE)

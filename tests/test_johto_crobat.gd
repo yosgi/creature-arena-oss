@@ -33,7 +33,7 @@ func _initialize() -> void:
 		Loc.set_locale(locale)
 		for field in ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner", "evolve"]:
 			check(Loc.has_key("identity.crobat." + field), "Crobat has %s text in %s" % [field, locale])
-	var old := {"unlocked":["zubat", "pikachu"], "team":["zubat", "pikachu", "charmander"],
+	var old := {"unlocked":["zubat", "pikachu", "charmander", "squirtle"], "team":["zubat", "pikachu", "charmander"],
 		"online_team":["pikachu", "squirtle", "zubat"]}
 	var restored: Dictionary = SaveStore.sanitize(old, idx)
 	check(restored.unlocked.has("zubat") and restored.team == old.team and restored.online_team == old.online_team, "older Zubat unlock and both team orders survive")

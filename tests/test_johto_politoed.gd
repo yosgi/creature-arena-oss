@@ -19,7 +19,7 @@ func _initialize() -> void:
 	var content = ContentIndex.load_default()
 	check(config.merge_issues.is_empty() and content.validate().is_empty(), "Politoed route validates")
 	check(content.forms_of_family("politoed") == ["poliwag","poliwhirl","politoed"] and content.forms_of_family("poliwag") == ["poliwag","poliwhirl","poliwrath"], "route preserves both three-stage paths")
-	var saved := {"unlocked":["poliwag","sentret"], "team":["poliwag","totodile","sentret"], "online_team":["sentret","poliwag","bulbasaur"]}
+	var saved := {"unlocked":["poliwag","sentret","bulbasaur"], "team":["poliwag","totodile","sentret"], "online_team":["sentret","poliwag","bulbasaur"]}
 	var restored := SaveStore.sanitize(saved, content)
 	check(restored.team == saved.team and restored.online_team == saved.online_team and not restored.unlocked.has("politoed"), "old teams retain Poliwrath and the new route still needs its egg")
 	var coop := CoopCatalog.new()

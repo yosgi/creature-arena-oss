@@ -37,8 +37,8 @@ func _test_forms_and_unlocks() -> void:
 	var expected := ["chikorita", "bayleef", "meganium", "cyndaquil", "quilava", "typhlosion", "totodile", "croconaw", "feraligatr"]
 	for i in expected.size():
 		check(String(idx.forms[151+i].get("id", "")) == expected[i], "Johto starter %s remains in dex order" % expected[i])
-	check(idx.starter_families == ["bulbasaur","charmander","squirtle","chikorita","cyndaquil","totodile"], "all six starters auto-unlock in stable order")
-	var old := {"unlocked":["pikachu"],"team":["pikachu","charmander","squirtle"],"online_team":["squirtle","pikachu","bulbasaur"]}
+	check(idx.starter_families == ["bulbasaur","charmander","squirtle","chikorita","cyndaquil","totodile"], "the starter catalog includes Kanto choices and the automatic Johto unlocks")
+	var old := {"unlocked":["pikachu","bulbasaur","charmander","squirtle"],"team":["pikachu","charmander","squirtle"],"online_team":["squirtle","pikachu","bulbasaur"]}
 	var upgraded: Dictionary = Store.sanitize(old,idx)
 	for family in ["chikorita","cyndaquil","totodile"]:
 		check(upgraded.unlocked.has(family), "existing saves receive %s" % family)

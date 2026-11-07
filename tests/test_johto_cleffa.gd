@@ -23,7 +23,7 @@ func _initialize() -> void:
 	check(int(idx.form("cleffa").dex) == 173 and idx.tier_of_family("clefairy") == "rare", "original egg tier is unchanged")
 	var sprite = SpriteLibrary.new().get_sprite_set(String(idx.form("cleffa").sprite_dir), Color.WHITE)
 	check(not sprite.is_placeholder and sprite.get_anim("walk").frame_count > 0, "Cleffa uses its own animation")
-	var old := {"unlocked":["clefairy"],"team":["clefairy","charmander","squirtle"],"online_team":["squirtle","clefairy","bulbasaur"]}
+	var old := {"unlocked":["clefairy","bulbasaur","charmander","squirtle"],"team":["clefairy","charmander","squirtle"],"online_team":["squirtle","clefairy","bulbasaur"]}
 	var clean: Dictionary = SaveStore.sanitize(old, idx)
 	check(clean.unlocked.has("clefairy") and clean.team == old.team and clean.online_team == old.online_team, "existing saves keep the family and both team slots")
 	var coop := CoopCatalog.new()
