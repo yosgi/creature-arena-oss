@@ -349,6 +349,10 @@ static func normalize_state(v: Variant) -> Dictionary:
 	for key in out:
 		if d.get(key) is Dictionary:
 			out[key] = (d[key] as Dictionary).duplicate(true)
+	if d.get("sketch") is Dictionary:
+		var move: Variant = d["sketch"].get("move")
+		if move is String and not move.is_empty():
+			out["sketch"] = {"move": move}
 	var counters: Dictionary = out["counters"]
 	for cid in counters.keys():
 		var c: Variant = counters[cid]
@@ -453,6 +457,7 @@ func on_leave(sim, u, reason: String) -> void:
 		_filter_counters(u, identity_of(sim, u), "keep_on_swap")
 	for k in ["temp", "motion", "redirect", "timers", "moved"]:
 		u.identity_state[k] = {}
+	u.identity_state.erase("sketch")
 	expire_zones_of(sim, u.id, "owner_left")
 	_last_pos.erase(u.id)
 

@@ -1721,10 +1721,17 @@ func resolve_attack(u) -> void:
 		target_radius = target.radius
 	match kind:
 		"projectile":
-			if int(mv.get("burst_count", 1)) > 1:
+			var copy_id := sketch_projectile_id(u, move_id, target)
+			if copy_id != move_id:
+				var shot: Dictionary = config.move(copy_id).duplicate()
+				shot["range"] = mv["range"]
+				u.identity_state.erase("sketch")
+				_launch_projectile(u, aim, target.velocity, u.target_id, copy_id, shot, 0.0, sketch_power_scale(mv, shot))
+			elif int(mv.get("burst_count", 1)) > 1:
 				_start_bubble_burst(u, aim, target, move_id, mv)
 			else:
 				_launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id, move_id, mv)
+				_observe_sketch_projectile(u, target, move_id, mv)
 		"volley":
 			var count := maxi(1, int(mv.get("count", 1)))
 			var spread: float = deg_to_rad(float(mv.get("spread_deg", 0.0)))
@@ -1845,6 +1852,42 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"to": aim,
 		"velocity": vel,
 	})
+
+
+func _is_sketchable_projectile(mv: Dictionary) -> bool:
+	return String(mv.get("kind", "")) == "projectile" and float(mv.get("power", 0.0)) > 0.0 \
+		and int(mv.get("burst_count", 1)) == 1 and not mv.has("ultimate_pattern") \
+		and String(mv.get("status", "")).is_empty() and not mv.has("status_options") and not mv.has("sketch_power_cap")
+
+
+func _observe_sketch_projectile(shooter, target, move_id: String, mv: Dictionary) -> void:
+	if target == null or target.is_partner or shooter.is_partner or not shooter.move_ids.has(move_id):
+		return
+	if same_team(shooter.side, target.side) or target.move_ids.has(move_id) or not _is_sketchable_projectile(mv):
+		return
+	for candidate in target.move_ids:
+		if config.move(candidate).has("sketch_power_cap"):
+			target.identity_state["sketch"] = {"move": move_id}
+			return
+
+
+# The same release and range rules apply to the ink shot and the observed shot.
+func sketch_projectile_id(u, move_id: String, target) -> String:
+	if target == null or u.is_partner or not config.move(move_id).has("sketch_power_cap"):
+		return move_id
+	var copied_id := String(u.identity_state.get("sketch", {}).get("move", ""))
+	if copied_id.is_empty():
+		return move_id
+	var copied: Dictionary = config.move(copied_id)
+	if not _is_sketchable_projectile(copied):
+		return move_id
+	if config.type_multiplier(String(copied.get("type", "normal")), target.type, target.secondary_type) <= 0.0:
+		return move_id
+	return copied_id
+
+
+func sketch_power_scale(sketch: Dictionary, copied: Dictionary) -> float:
+	return minf(0.86, float(sketch["sketch_power_cap"]) / maxf(1.0, float(copied["power"])))
 
 
 func _start_bubble_burst(u, aim: Vector2, target, move_id: String, mv: Dictionary) -> void:

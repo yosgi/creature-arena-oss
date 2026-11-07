@@ -489,6 +489,10 @@ func _attack_choice(sim, u, t: Dictionary) -> String:
 		if (edge if kind in ["melee", "dash"] else distance) > float(mv.get("range", 0.0)):
 			continue
 		var damage: float = sim.estimate_damage(u, enemy, mid, false) if enemy != null else float(sim.barrel_damage(u, mid))
+		if enemy != null and mv.has("sketch_power_cap"):
+			var copy_id: String = sim.sketch_projectile_id(u, mid, enemy)
+			if copy_id != mid:
+				damage = sim.estimate_damage(u, enemy, copy_id, false) * sim.sketch_power_scale(mv, sim.config.move(copy_id))
 		if damage <= 0.0:
 			continue # Do not throw a damage move into a known type immunity.
 		var windup := maxf(0.05, float(mv.get("windup", 0.0)))

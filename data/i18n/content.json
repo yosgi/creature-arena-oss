@@ -477,7 +477,8 @@
     "pokemon.phanpy.stage1": "Phanpy",
     "pokemon.phanpy.stage2": "Donphan",
     "pokemon.porygon.stage2": "Porygon2",
-    "pokemon.stantler.stage1": "Stantler"
+    "pokemon.stantler.stage1": "Stantler",
+    "pokemon.smeargle.stage1": "Smeargle"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -957,6 +958,7 @@
     "pokemon.phanpy.stage1": "小小象",
     "pokemon.phanpy.stage2": "顿甲",
     "pokemon.porygon.stage2": "多边兽２型",
-    "pokemon.stantler.stage1": "惊角鹿"
+    "pokemon.stantler.stage1": "惊角鹿",
+    "pokemon.smeargle.stage1": "图图犬"
   }
 }

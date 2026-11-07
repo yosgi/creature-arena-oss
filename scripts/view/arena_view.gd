@@ -2025,6 +2025,8 @@ func _spawn_storm_shape(move_id: String, center: Vector2, radius: float, life: f
 		_fx.spawn_prim("arcs", center, center, Color("ccf4ff"), {"r": radius * 0.7, "n": 4, "life": life})
 	elif str(move.get("pulse_fx", "")) == "sand":
 		_fx.spawn_prim("spiral", center, center, DUST_COLOR, {"r": radius, "n": 3, "turns": 1.35, "life": life})
+	elif str(move.get("pulse_fx", "")) == "profile":
+		_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, center))
 	elif str(move.get("type", "")) == "flying":
 		_fx.spawn_prim("spiral", center, center, Color("d8f9e3"), {"r": radius, "n": 2, "turns": 1.8, "life": life})
 	else:

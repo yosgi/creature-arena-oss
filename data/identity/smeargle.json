@@ -1,0 +1,70 @@
+{
+  "family_id": "smeargle",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "smeargle": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "living_palette",
+      "preferred_range": 129,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.45,
+        "kite_bias": 0.46,
+        "strafe_bias": 0.62,
+        "retreat_hp_ratio": 0.27,
+        "chase_seconds": 2.5
+      },
+      "vfx": "johto_smeargle_ink",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_smeargle.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "living_palette": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "smeargle_negative_space",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_smeargle_night_shade"
+            ],
+            "require": {
+              "distance_min": 73
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_smeargle_sketch"
+              ],
+              "reduce": 0.65
+            },
+            {
+              "do": "buff",
+              "status": "partner_speed",
+              "duration": 1.1
+            }
+          ],
+          "decision": "smeargle_negative_space",
+          "vfx": "johto_smeargle_negative",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
