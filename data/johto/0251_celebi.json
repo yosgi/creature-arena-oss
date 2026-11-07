@@ -1,0 +1,519 @@
+{
+  "content_version": "2026-11-07-johto-0251",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 251,
+      "id": "celebi",
+      "name_en": "Celebi",
+      "name_zh": "时拉比",
+      "type": "psychic",
+      "secondary_type": "grass",
+      "family_id": "celebi",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/celebi"
+    }
+  ],
+  "creatures": {
+    "celebi": {
+      "display_name": "CELEBI",
+      "type": "psychic",
+      "secondary_type": "grass",
+      "max_hp": 188,
+      "attack": 13,
+      "defense": 10,
+      "speed": 107,
+      "radius": 13,
+      "placeholder_color": "89c995",
+      "visual_scale": 0.9,
+      "preferred_range": 117,
+      "moves": [
+        "johto_celebi_magical_leaf",
+        "johto_celebi_ancient_power"
+      ],
+      "sprite_dir": "res://assets/pokemon/celebi",
+      "signature": "johto_celebi_trick_room",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_celebi_heal_bell",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "celebi",
+            "name_key": "pokemon.celebi.stage1",
+            "sprite_dir": "res://assets/pokemon/celebi",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.9,
+            "role": "support",
+            "preferred_range": 117,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_celebi_magical_leaf": {
+      "display_name": "MAGICAL LEAF",
+      "type": "grass",
+      "kind": "volley",
+      "power": 9,
+      "range": 155,
+      "windup": 0.39,
+      "cooldown": 3.22,
+      "vfx_profile": "johto_celebi_clockleaf",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "magical-leaf",
+        "source_url": "https://pokeapi.co/api/v2/move/magical-leaf/",
+        "game": "cross-version",
+        "name_en": "Magical Leaf",
+        "name_zh": "魔法叶"
+      },
+      "count": 3,
+      "spread_deg": 28,
+      "projectile_speed": 320,
+      "action_start_interval": 2.16
+    },
+    "johto_celebi_ancient_power": {
+      "display_name": "ANCIENT POWER",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 16,
+      "range": 150,
+      "windup": 0.46,
+      "cooldown": 3.65,
+      "vfx_profile": "johto_celebi_amber_relic",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "ancient-power",
+        "source_url": "https://pokeapi.co/api/v2/move/ancient-power/",
+        "game": "cross-version",
+        "name_en": "Ancient Power",
+        "name_zh": "原始之力"
+      },
+      "projectile_speed": 280,
+      "action_start_interval": 2.18
+    },
+    "johto_celebi_trick_room": {
+      "display_name": "TRICK ROOM",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 0,
+      "range": 202,
+      "windup": 1.08,
+      "cooldown": 0,
+      "vfx_profile": "johto_celebi_reverse_dial",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "trick-room",
+        "source_url": "https://pokeapi.co/api/v2/move/trick-room/",
+        "game": "cross-version",
+        "name_en": "Trick Room",
+        "name_zh": "戏法空间"
+      },
+      "shape": "circle",
+      "radius": 106,
+      "ultimate_target": "time_room",
+      "field_duration": 5.3,
+      "leave_field": false
+    },
+    "johto_celebi_heal_bell": {
+      "display_name": "HEAL BELL",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 116,
+      "windup": 0.46,
+      "cooldown": 0,
+      "vfx_profile": "johto_celebi_time_chime",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "heal-bell",
+        "source_url": "https://pokeapi.co/api/v2/move/heal-bell/",
+        "game": "cross-version",
+        "name_en": "Heal Bell",
+        "name_zh": "治愈铃声"
+      },
+      "status_target": "active_ally",
+      "status": "haste",
+      "duration": 1.45
+    }
+  },
+  "loadouts": {
+    "celebi": {
+      "moves": [
+        "johto_celebi_magical_leaf",
+        "johto_celebi_ancient_power"
+      ],
+      "signature": "johto_celebi_trick_room",
+      "partner_skill": "johto_celebi_heal_bell",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/celebi/",
+        "methods": {
+          "magical-leaf": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 10
+          },
+          "ancient-power": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 30
+          },
+          "trick-room": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "heal-bell": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 1
+          }
+        },
+        "note": "Magical Leaf, Ancient Power and Heal Bell are Sword/Shield level-up moves. Trick Room is a Sword/Shield machine move with a speed-based arena adaptation."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_celebi_trick_room": "status"
+  },
+  "partner_profiles": {
+    "johto_celebi_heal_bell": {
+      "effects": [
+        {
+          "kind": "clear_control",
+          "target": "weakest_ally"
+        },
+        {
+          "kind": "clear_status",
+          "target": "weakest_ally",
+          "status": "poisoned"
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "haste",
+          "duration": 1.45
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "celebi": "johto_celebi_heal_bell"
+  },
+  "vfx_profiles": {
+    "johto_celebi_clockleaf": {
+      "type": "grass",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "color": "#a5eccb",
+          "n": 3,
+          "r": 27,
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "color": "#cbe880",
+          "n": 2,
+          "r": 33,
+          "life": 0.4
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "color": "#dbf6ad",
+          "n": 3,
+          "r": 34,
+          "life": 0.43,
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target_feet",
+          "color": "#9de9bd",
+          "n": 6,
+          "life": 0.39
+        }
+      ],
+      "travel": {
+        "shape": "leaf",
+        "trail": "leaves",
+        "size": 0.98
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "color": "#a5eccb",
+            "n": 3,
+            "r": 27,
+            "life": 0.43,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "color": "#dbf6ad",
+            "n": 3,
+            "r": 34,
+            "life": 0.43,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_celebi_amber_relic": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "lattice",
+          "at": "caster_feet",
+          "color": "#edc79b",
+          "r": 31,
+          "life": 0.48,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "color": "#a5e8ce",
+          "n": 4,
+          "r": 34,
+          "life": 0.43
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "color": "#ffe3ad",
+          "n": 5,
+          "r": 37,
+          "life": 0.45,
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "color": "#d4b69a",
+          "n": 5,
+          "style": "rock",
+          "life": 0.48
+        }
+      ],
+      "travel": {
+        "shape": "rock",
+        "trail": "sparkle",
+        "size": 1.11
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "lattice",
+            "at": "caster_feet",
+            "color": "#edc79b",
+            "r": 31,
+            "life": 0.48,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "color": "#ffe3ad",
+            "n": 5,
+            "r": 37,
+            "life": 0.45,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_celebi_reverse_dial": {
+      "type": "psychic",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "point",
+          "color": "#a4f4d6",
+          "n": 8,
+          "r": 93,
+          "life": 0.78,
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "point",
+          "color": "#e0caff",
+          "n": 8,
+          "r0": 104,
+          "life": 0.73
+        },
+        {
+          "p": "lattice",
+          "at": "point",
+          "color": "#a6eecf",
+          "r": 78,
+          "life": 0.74
+        }
+      ],
+      "impact": [
+        {
+          "p": "lattice",
+          "at": "point",
+          "color": "#c9f8e7",
+          "r": 99,
+          "life": 0.57,
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "color": "#beaadf",
+          "n": 5,
+          "r": 92,
+          "w": 4,
+          "life": 0.61
+        },
+        {
+          "p": "glyph",
+          "at": "point",
+          "color": "#d5fbea",
+          "g": "chevrons",
+          "size": 33,
+          "life": 0.59
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "point",
+            "color": "#a4f4d6",
+            "n": 8,
+            "r": 93,
+            "life": 0.78,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "lattice",
+            "at": "point",
+            "color": "#c9f8e7",
+            "r": 99,
+            "life": 0.57,
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_celebi_time_chime": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "color": "#f6dbaa",
+          "r": 32,
+          "life": 0.47,
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "color": "#a6efda",
+          "n": 4,
+          "r": 26,
+          "life": 0.43
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "color": "#d9fff0",
+          "n": 5,
+          "r": 35,
+          "w": 3,
+          "life": 0.54,
+          "key": true
+        },
+        {
+          "p": "plus",
+          "at": "target",
+          "color": "#d6f7b5",
+          "n": 4,
+          "life": 0.52
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "color": "#f6dbaa",
+            "r": 32,
+            "life": 0.47,
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "color": "#d9fff0",
+            "n": 5,
+            "r": 35,
+            "w": 3,
+            "life": 0.54,
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "legendary": [
+      "celebi"
+    ]
+  },
+  "pve_pools": {
+    "legendary": [
+      "celebi"
+    ]
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/us/pokedex/celebi",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "battle_role": "https://www.pokemon.com/us/strategy/mythical-pokemon-distribution-round-up-part-1/"
+  }
+}

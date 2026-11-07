@@ -1282,7 +1282,16 @@
     "move.johto_ho_oh_sacred_fire.desc": "Mark a circle with a light flare. The delayed rainbow fire damages and burns enemies, and heals living allies still inside.",
     "move.johto_ho_oh_life_dew": "Life Dew",
     "move.johto_ho_oh_life_dew.desc": "As a partner, clear Heal Block from the weakest active ally, then restore 7% of their max HP.",
-    "identity.ho-oh.rainbow_return": "Regenerator restores 7% of max HP when Ho-Oh returns as the active battler below 94% HP. It can trigger every 20 seconds."
+    "identity.ho-oh.rainbow_return": "Regenerator restores 7% of max HP when Ho-Oh returns as the active battler below 94% HP. It can trigger every 20 seconds.",
+    "move.johto_celebi_magical_leaf": "Magical Leaf",
+    "move.johto_celebi_magical_leaf.desc": "Send three unguided leaves. Damaging hits store up to two seeds, with a short lockout between seeds.",
+    "move.johto_celebi_ancient_power": "Ancient Power",
+    "move.johto_celebi_ancient_power.desc": "Launch a stone. At two seeds, a damaging hit spends them to heal the weakest active ally, including Celebi.",
+    "move.johto_celebi_trick_room": "Trick Room",
+    "move.johto_celebi_trick_room.desc": "Open a fixed time field for 5.3 seconds. Inside, base movement Speed up to 100 shortens the shared interval between attacks by 22%. Faster units wait 22% longer. Both teams are affected.",
+    "move.johto_celebi_heal_bell": "Heal Bell",
+    "move.johto_celebi_heal_bell.desc": "As a partner, clear current control and poison from the weakest active ally, then briefly speed up their attack cadence.",
+    "identity.celebi.time_seed": "Magical Leaf gathers seeds, and Ancient Power converts two seeds into a small heal. Trick Room changes attack cadence for both teams."
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -2567,6 +2576,15 @@
     "move.johto_ho_oh_sacred_fire.desc": "在选定圆形区域先轻击。延后燃起虹焰，对敌人造成伤害与灼伤，治疗仍在范围内的存活队友。",
     "move.johto_ho_oh_life_dew": "生命水滴",
     "move.johto_ho_oh_life_dew.desc": "助战时先解除体力比例最低的在场队友的回复封锁，再回复其 7% 最大体力。",
-    "identity.ho-oh.rainbow_return": "凤王以主战身份回场时，若体力低于 94%，再生力回复 7% 最大体力，每 20 秒最多触发一次。"
+    "identity.ho-oh.rainbow_return": "凤王以主战身份回场时，若体力低于 94%，再生力回复 7% 最大体力，每 20 秒最多触发一次。",
+    "move.johto_celebi_magical_leaf": "魔法叶",
+    "move.johto_celebi_magical_leaf.desc": "扇形发出三枚不追踪的叶片。有效命中蓄种，最多两枚，两次蓄种有短间隔。",
+    "move.johto_celebi_ancient_power": "原始之力",
+    "move.johto_celebi_ancient_power.desc": "投出岩石。存满两枚种子后有效命中会消耗种子，治疗在场体力比例最低的己方单位，含自身。",
+    "move.johto_celebi_trick_room": "戏法空间",
+    "move.johto_celebi_trick_room.desc": "展开固定戏法空间 5.3 秒。范围内基础移速不超过 100 的单位，通用出手间隔缩短 22%，更快的单位延长 22%。双方都受影响。",
+    "move.johto_celebi_heal_bell": "治愈铃声",
+    "move.johto_celebi_heal_bell.desc": "助战时解除体力比例最低的在场队友的当前控制与中毒，并短暂加快其出手。",
+    "identity.celebi.time_seed": "魔法叶蓄种，原始之力消耗两枚种子治疗。戏法空间改变双方的出手间隔。"
   }
 }

@@ -4,7 +4,8 @@ extends RefCounted
 # 大招形状由原招式决定；pattern 决定命中后的追加阶段。投射物只记录发射方向，不追踪。
 const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
-const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff"}
+const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba"}
+const TIME_ROOM_SPEED := 100.0
 
 static func ring_pulse_radius(pulse_index: int, band: float = 0.0) -> float:
 	if band > 0.0:
@@ -45,9 +46,14 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 	var healing_pulses := clampi(int(mv.get("heal_pulse_count", 0)), 0, 5) if pattern == "healing" else 0
 	match pattern:
 		"status":
-			for target in sim.enemy_on_field_units(caster.side):
-				if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
-					sim.apply_status(target, "slow", 2.0, caster.id, move_id)
+			if String(mv.get("ultimate_target", "")) == "time_room":
+				var radius: float = float(effect["radius"])
+				var duration := clampf(float(mv.get("field_duration", 5.0)), 1.0, 7.0)
+				add_field(sim, "time_room", caster, center, radius, duration)
+			else:
+				for target in sim.enemy_on_field_units(caster.side):
+					if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
+						sim.apply_status(target, "slow", 2.0, caster.id, move_id)
 		"healing":
 			if healing_pulses > 0:
 				effect["interval"] = clampf(float(mv.get("pulse_interval", 0.9)), 0.6, 1.3)
@@ -306,7 +312,8 @@ static func _nearest(sim, caster):
 static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float) -> void:
 	if sim.field_zones.size() >= 2:
 		sim.field_zones.pop_front()
-	var field := {"kind": kind, "owner_id": caster.id, "side": caster.side, "center": sim.arena.clamp_to_bounds(center, radius),
+	var field_center: Vector2 = center if kind == "time_room" else sim.arena.clamp_to_bounds(center, radius)
+	var field := {"kind": kind, "owner_id": caster.id, "side": caster.side, "center": field_center,
 		"radius": radius, "time_left": duration, "duration": duration}
 	sim.field_zones.append(field)
 	sim.emit_event("field_zone_started", field.duplicate())
@@ -329,6 +336,11 @@ static func speed_mult(sim, unit) -> float:
 
 static func dash_mult(sim, unit) -> float:
 	return 0.65 if _field_at(sim, unit) == "ice" else 1.0
+
+static func action_interval_mult(sim, unit) -> float:
+	if _field_at(sim, unit) != "time_room":
+		return 1.0
+	return 0.78 if unit.speed <= TIME_ROOM_SPEED else 1.22
 
 static func attack_mult(sim, attacker, move_type: String) -> float:
 	var kind := _field_at(sim, attacker)

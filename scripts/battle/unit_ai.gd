@@ -22,6 +22,7 @@ extends RefCounted
 #   入场结束、前摇开始、突进开始 / 结束时通知 sim.identity（enter / enemy_windup / cast / dash_end 触发）。
 const RoleTactics := preload("res://scripts/battle/role_tactics.gd")
 const MovementPlanner := preload("res://scripts/battle/movement_planner.gd")
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const TIME_EPSILON := 0.000001
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
@@ -851,6 +852,8 @@ func _protect_threat(sim, u, lead: float) -> bool:
 	for t in sim.telegraphs:
 		if sim.same_team(String(t["side"]), u.side):
 			continue
+		if String(sim.config.move(String(t["move_id"])).get("ultimate_target", "")) == "time_room":
+			continue
 		if float(t["time_left"]) <= lead and sim.telegraph_depth(t, u.position, u.radius) > 0.0:
 			return true
 	for e in sim.targetable_enemies(u.side):
@@ -1166,7 +1169,12 @@ func _goal_pos(sim, u, t: Dictionary) -> Vector2:
 
 func _goal_in_telegraph(sim, u, p: Vector2) -> bool:
 	for tele in sim.telegraphs:
-		if not sim.same_team(String(tele["side"]), u.side) and _noticed_zone(sim, u, tele) and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
+		if sim.same_team(String(tele["side"]), u.side):
+			continue
+		var move: Dictionary = sim.config.move(String(tele["move_id"]))
+		if String(move.get("ultimate_target", "")) == "time_room" and u.speed <= UltimatePatterns.TIME_ROOM_SPEED:
+			continue
+		if _noticed_zone(sim, u, tele) and sim.telegraph_depth(tele, p, u.radius + ZONE_EXIT_MARGIN) > 0.0:
 			return true
 	return false
 
@@ -1478,7 +1486,10 @@ func _zone_threat(sim, u):
 		if sim.same_team(String(t["side"]), u.side):
 			continue
 		var mv: Dictionary = sim.config.move(String(t["move_id"]))
-		if float(mv.get("power", 0.0)) <= 0.0 and String(mv.get("status", "")) == "":
+		if String(mv.get("ultimate_target", "")) == "time_room":
+			if u.speed <= UltimatePatterns.TIME_ROOM_SPEED:
+				continue
+		elif float(mv.get("power", 0.0)) <= 0.0 and String(mv.get("status", "")) == "":
 			continue
 		if not _noticed_zone(sim, u, t):
 			continue

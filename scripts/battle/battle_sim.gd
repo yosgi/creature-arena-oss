@@ -1633,6 +1633,8 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 					and telegraph_depth(tele, enemy.position, enemy.radius) > 0.0:
 				hits += 1
 		return {"point": u.position, "hits": hits} if hits > 0 else {}
+	if String(mv.get("ultimate_target", "")) == "time_room":
+		return _best_time_room_aim(u, mv)
 	var reach: float = float(mv.get("range", 0.0))
 	if String(mv.get("shape", "circle")) == "line":
 		reach += float(mv.get("width", 0.0)) * 0.5
@@ -1652,6 +1654,29 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 				hits += 1
 		if best.is_empty() or hits > int(best["hits"]):
 			best = {"point": aim, "hits": hits}
+	return best
+
+
+func _best_time_room_aim(caster, move: Dictionary) -> Dictionary:
+	var on_field := all_on_field_units()
+	var best := {}
+	var best_score := 0
+	for candidate in on_field:
+		if candidate.state == "entering" or not candidate.is_alive():
+			continue
+		var tele := _preview_telegraph(caster, move, candidate.position)
+		var center: Vector2 = tele["center"]
+		var radius: float = tele["radius"]
+		var score := 0
+		for unit in on_field:
+			if unit.state == "entering" or not unit.is_alive() or unit.position.distance_to(center) > radius:
+				continue
+			var enemy: bool = not same_team(caster.side, unit.side)
+			var fast: bool = unit.speed > UltimatePatterns.TIME_ROOM_SPEED
+			score += 1 if enemy == fast else -1
+		if score > best_score:
+			best_score = score
+			best = {"point": center, "hits": score}
 	return best
 
 
@@ -2022,7 +2047,7 @@ func damage_taken_mult(target, attacker = null) -> float:
 
 # 出手节拍倍率：形态 action_interval_mult × 状态 action_interval_mult（haste 等）。
 func action_interval_multiplier(u) -> float:
-	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult"))
+	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult") * UltimatePatterns.action_interval_mult(self, u))
 
 
 # 取消进行中的突进（不结算），供个性击退 / 瞬移使用。
@@ -2466,7 +2491,7 @@ func _resolve_signature(t: Dictionary) -> void:
 			hit_barrels.append(b)
 	var move: Dictionary = config.move(String(t["move_id"]))
 	var base_scale: float = UltimatePatterns.base_damage_scale(move)
-	if String(move.get("ultimate_target", "")) == "self_buff" or int(move.get("heal_pulse_count", 0)) > 0:
+	if String(move.get("ultimate_target", "")) in ["self_buff", "time_room"] or int(move.get("heal_pulse_count", 0)) > 0:
 		hits.clear()
 		hit_barrels.clear()
 	var hit_ids: Array = []

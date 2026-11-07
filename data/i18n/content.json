@@ -499,7 +499,8 @@
     "pokemon.larvitar.stage2": "Pupitar",
     "pokemon.larvitar.stage3": "Tyranitar",
     "pokemon.lugia.stage1": "Lugia",
-    "pokemon.ho-oh.stage1": "Ho-Oh"
+    "pokemon.ho-oh.stage1": "Ho-Oh",
+    "pokemon.celebi.stage1": "Celebi"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -1001,6 +1002,7 @@
     "pokemon.larvitar.stage2": "沙基拉斯",
     "pokemon.larvitar.stage3": "班基拉斯",
     "pokemon.lugia.stage1": "洛奇亚",
-    "pokemon.ho-oh.stage1": "凤王"
+    "pokemon.ho-oh.stage1": "凤王",
+    "pokemon.celebi.stage1": "时拉比"
   }
 }

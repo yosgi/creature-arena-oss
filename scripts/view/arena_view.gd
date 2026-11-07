@@ -126,6 +126,7 @@ const TERRAIN_COLORS := {
 	"sand": Color("e6c88a"),
 	"rock": Color("b5aa8a"),
 	"mist": Color("d3a6ff"),
+	"time_room": Color("88d6ba"),
 }
 # 场地切换时施放点脚下的法阵（layered 彩色图集）
 const TERRAIN_CIRCLES := {
@@ -2348,7 +2349,14 @@ func _draw_field_zones(ci: CanvasItem) -> void:
 		var col: Color = TERRAIN_COLORS.get(kind, Color.WHITE)
 		ci.draw_circle(center, radius, Color(col, 0.11 * fraction))
 		ci.draw_arc(center, radius, 0.0, TAU, 48, Color(col, 0.65 * fraction), 3.0)
-		if kind == "electric" or kind == "ice" or kind == "lava":
+		if kind == "time_room":
+			var dial := Color(col.lightened(0.25), 0.75 * fraction)
+			for i in 12:
+				var direction := Vector2.RIGHT.rotated(TAU * float(i) / 12.0)
+				ci.draw_line(center + direction * radius * 0.84, center + direction * radius * 0.94, dial, 2.0)
+			ci.draw_line(center, center + Vector2.UP.rotated(-_time * 1.8) * radius * 0.6, dial, 3.0)
+			ci.draw_line(center, center + Vector2.UP.rotated(-_time * 0.47) * radius * 0.38, dial, 4.0)
+		elif kind == "electric" or kind == "ice" or kind == "lava":
 			for i in 8:
 				var angle := TAU * float(i) / 8.0 + _time * (0.5 if kind == "electric" else 0.15)
 				var p := center + Vector2.RIGHT.rotated(angle) * radius * 0.68
