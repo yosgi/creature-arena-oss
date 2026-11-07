@@ -494,7 +494,10 @@
     "pokemon.chansey.stage2": "Blissey",
     "pokemon.raikou.stage1": "Raikou",
     "pokemon.entei.stage1": "Entei",
-    "pokemon.suicune.stage1": "Suicune"
+    "pokemon.suicune.stage1": "Suicune",
+    "pokemon.larvitar.stage1": "Larvitar",
+    "pokemon.larvitar.stage2": "Pupitar",
+    "pokemon.larvitar.stage3": "Tyranitar"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -991,6 +994,9 @@
     "pokemon.chansey.stage2": "幸福蛋",
     "pokemon.raikou.stage1": "雷公",
     "pokemon.entei.stage1": "炎帝",
-    "pokemon.suicune.stage1": "水君"
+    "pokemon.suicune.stage1": "水君",
+    "pokemon.larvitar.stage1": "幼基拉斯",
+    "pokemon.larvitar.stage2": "沙基拉斯",
+    "pokemon.larvitar.stage3": "班基拉斯"
   }
 }
