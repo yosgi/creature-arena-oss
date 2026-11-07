@@ -24,6 +24,33 @@
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
       }
+    },
+    "blissey": {
+      "stage": 2,
+      "role_source": "unite",
+      "stance": "healer",
+      "identity_key": "rescue_link",
+      "preferred_range": 148,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.39,
+        "kite_bias": 0.51,
+        "strafe_bias": 0.43,
+        "guard_bias": 0.44,
+        "escort_px": 62,
+        "retreat_hp_ratio": 0.36
+      },
+      "vfx": "johto_blissey_voice_notes",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_blissey.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/blissey/",
+      "source_note": "Pokémon UNITE 定位为辅助型。"
     }
   },
   "identities": {
@@ -119,6 +146,61 @@
           "decision": "soft_cushion",
           "vfx": "identity_chansey",
           "sfx": "identity_chansey"
+        }
+      ]
+    },
+    "rescue_link": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "blissey_rescue_link",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_blissey_soft_boiled"
+            ],
+            "require": {
+              "ally_present": true
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "redirect",
+              "fraction": 0.23,
+              "radius": 94,
+              "duration": 2.2
+            }
+          ],
+          "decision": "blissey_rescue_link",
+          "vfx": "johto_blissey_soft_nest",
+          "sfx": ""
+        },
+        {
+          "id": "blissey_breathing_room",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_blissey_disarming_voice"
+            ],
+            "require": {
+              "distance_min": 75,
+              "alone": true
+            }
+          },
+          "icd": 5.6,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_blissey_soft_boiled"
+              ],
+              "reduce": 0.8
+            }
+          ],
+          "decision": "blissey_breathing_room",
+          "vfx": "johto_blissey_voice_notes",
+          "sfx": ""
         }
       ]
     }
