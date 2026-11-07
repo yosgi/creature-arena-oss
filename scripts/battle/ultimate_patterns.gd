@@ -29,17 +29,22 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"center": center, "direction": direction, "origin": caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
 		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
 		"age": 0.0, "duration": 0.0, "interval": 0.5, "next_pulse": 0.0, "pulse": 0}
+	var healing_pulses := clampi(int(mv.get("heal_pulse_count", 0)), 0, 5) if pattern == "healing" else 0
 	match pattern:
 		"status":
 			for target in sim.enemy_on_field_units(caster.side):
 				if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
 					sim.apply_status(target, "slow", 2.0, caster.id, move_id)
 		"healing":
-			for ally in sim.allied_on_field_units(caster.side):
-				sim.heal_unit(ally, maxi(1, int(round(ally.max_hp * 0.18))), caster.id, move_id)
-				if not ally.has_shield() or ally.shield_reduction < 0.25 \
-						or (is_equal_approx(ally.shield_reduction, 0.25) and ally.shield_time_left < 1.6):
-					sim.apply_shield(ally, 1.6, 0.25)
+			if healing_pulses > 0:
+				effect["interval"] = clampf(float(mv.get("pulse_interval", 0.9)), 0.6, 1.3)
+				effect["duration"] = float(effect["interval"]) * healing_pulses
+			else:
+				for ally in sim.allied_on_field_units(caster.side):
+					sim.heal_unit(ally, maxi(1, int(round(ally.max_hp * 0.18))), caster.id, move_id)
+					if not ally.has_shield() or ally.shield_reduction < 0.25 \
+							or (is_equal_approx(ally.shield_reduction, 0.25) and ally.shield_time_left < 1.6):
+						sim.apply_shield(ally, 1.6, 0.25)
 		"rage":
 			sim.apply_status(caster, "attack_up_2", 5.0, caster.id, move_id)
 			sim.apply_status(caster, "haste", 5.0, caster.id, move_id)
@@ -82,7 +87,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		if _channels(effect):
 			sim.set_unit_state(caster, "channeling", "")
 	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
-	if field != "":
+	if field != "" and healing_pulses == 0:
 		add_field(sim, field, caster, center, 108.0, 7.0)
 	sim.emit_event("ultimate_pattern_started", {"pattern": pattern, "unit_id": caster.id, "side": caster.side,
 		"move_id": move_id, "center": center, "duration": effect["duration"]})
@@ -149,6 +154,13 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	var line := false
 	var damage := true
 	match pattern:
+		"healing":
+			center = caster.position
+			damage = false
+			var pct := clampf(float(move.get("pulse_heal_pct", 0.0)), 0.0, 0.05)
+			for ally in sim.allied_on_field_units(caster.side):
+				if ally.state != "entering" and ally.position.distance_to(center) <= radius:
+					sim.heal_unit(ally, roundi(float(ally.max_hp) * pct), caster.id, String(e["move_id"]), true)
 		"counter":
 			center = caster.position
 			radius = 88.0

@@ -1591,8 +1591,10 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 	# rather than aiming at an enemy and spending a full-health recovery cast.
 	if String(mv.get("ultimate_target", "")) == "ally":
 		var wounded := 0
+		var pulse_radius := maxf(44.0, float(mv.get("radius", 0.0))) if int(mv.get("heal_pulse_count", 0)) > 0 else INF
 		for ally in allied_on_field_units(u.side):
-			if ally.is_alive() and ally.state != "entering" and ally.hp_ratio() <= 0.82:
+			if ally.is_alive() and ally.state != "entering" and ally.hp_ratio() <= 0.82 \
+					and ally.position.distance_to(u.position) <= pulse_radius and not ally.has_status("heal_block"):
 				wounded += 1
 		return {"point": u.position, "hits": wounded} if wounded > 0 else {}
 	# Self buffs aim at the caster, but wait until an opponent is close enough to engage.
@@ -2390,7 +2392,7 @@ func _resolve_signature(t: Dictionary) -> void:
 			hit_barrels.append(b)
 	var move: Dictionary = config.move(String(t["move_id"]))
 	var base_scale: float = UltimatePatterns.base_damage_scale(move)
-	if String(move.get("ultimate_target", "")) == "self_buff":
+	if String(move.get("ultimate_target", "")) == "self_buff" or int(move.get("heal_pulse_count", 0)) > 0:
 		hits.clear()
 		hit_barrels.clear()
 	var hit_ids: Array = []

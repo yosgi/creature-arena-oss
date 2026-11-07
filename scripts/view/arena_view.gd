@@ -2043,6 +2043,11 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
+	if pattern == "healing" and int(move.get("heal_pulse_count", 0)) > 0:
+		_fx.spawn_ring(focus, 12.0, float(ev.get("radius", 90.0)), HEAL_COLOR, 4.0, 0.63)
+		_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
+		_ult_note("pulse", pattern, "heal", 0)
+		return
 	var skate := pattern == "quake" and str(move.get("pulse_fx", "")) == "skate"
 	var air_hop := pattern == "quake" and str(move.get("type", "")) == "flying"
 	var hits: Array = ev.get("hit_ids", [])
@@ -2324,6 +2329,20 @@ func _draw_field_zones(ci: CanvasItem) -> void:
 				var angle := TAU * float(i) / 8.0 + _time * (0.5 if kind == "electric" else 0.15)
 				var p := center + Vector2.RIGHT.rotated(angle) * radius * 0.68
 				ci.draw_circle(p, 3.0, Color(col, 0.7 * fraction))
+
+
+func _draw_healing_auras(ci: CanvasItem) -> void:
+	var source: Variant = sim.get("ultimate_effects")
+	if not source is Array:
+		return
+	for effect in source:
+		if not effect is Dictionary or str(effect.get("pattern", "")) != "healing":
+			continue
+		var view = _views.get(str(effect.get("owner_id", "")))
+		if view != null and view.visible:
+			var radius := float(effect.get("radius", 90.0))
+			ci.draw_circle(view.position, radius, Color(HEAL_COLOR, 0.06))
+			ci.draw_arc(view.position, radius, 0.0, TAU, 48, Color(HEAL_COLOR, 0.55), 2.0)
 
 
 func _draw_ultimate_clones(ci: CanvasItem) -> void:
@@ -3462,6 +3481,7 @@ func _draw_units() -> void:
 		_order[b + 1] = item
 	for v in _order:
 		v.draw_sprite(ci, _time)
+	_draw_healing_auras(ci)
 	_draw_ultimate_clones(ci)
 	# 7. 换下单位的残影：收缩、闪白、淡出（换人回收为红色剪影被拉回精灵球）
 	for g in _ghosts:

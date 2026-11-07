@@ -464,7 +464,8 @@
     "pokemon.slugma.stage1": "Slugma",
     "pokemon.slugma.stage2": "Magcargo",
     "pokemon.swinub.stage1": "Swinub",
-    "pokemon.swinub.stage2": "Piloswine"
+    "pokemon.swinub.stage2": "Piloswine",
+    "pokemon.corsola.stage1": "Corsola"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -931,6 +932,7 @@
     "pokemon.slugma.stage1": "熔岩虫",
     "pokemon.slugma.stage2": "熔岩蜗牛",
     "pokemon.swinub.stage1": "小山猪",
-    "pokemon.swinub.stage2": "长毛猪"
+    "pokemon.swinub.stage2": "长毛猪",
+    "pokemon.corsola.stage1": "太阳珊瑚"
   }
 }

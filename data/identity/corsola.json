@@ -1,0 +1,110 @@
+{
+  "family_id": "corsola",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "corsola": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "healer",
+      "identity_key": "regrowing_reef",
+      "preferred_range": 124,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.48,
+        "kite_bias": 0.43,
+        "strafe_bias": 0.45,
+        "guard_bias": 0.63,
+        "escort_px": 78,
+        "retreat_hp_ratio": 0.27
+      },
+      "vfx": "johto_corsola_coral_wave",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_corsola.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "regrowing_reef": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "corsola_returning_reef",
+          "trigger": {
+            "on": "enter",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "self_hp_below": 0.87,
+              "self_is_partner": false
+            }
+          },
+          "icd": 13.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.065
+            }
+          ],
+          "decision": "corsola_returning_reef",
+          "vfx": "johto_corsola_dew",
+          "sfx": ""
+        },
+        {
+          "id": "corsola_water_brake",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_corsola_water_pulse"
+            ]
+          },
+          "icd": 3.7,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 2.25
+            }
+          ],
+          "decision": "corsola_water_brake",
+          "vfx": "johto_corsola_coral_wave",
+          "sfx": ""
+        },
+        {
+          "id": "corsola_coral_cover",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_corsola_power_gem"
+            ],
+            "require": {
+              "target_status": "slow"
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.45
+            }
+          ],
+          "decision": "corsola_coral_cover",
+          "vfx": "johto_corsola_coral_gem",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
