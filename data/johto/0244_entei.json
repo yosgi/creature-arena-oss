@@ -1,0 +1,518 @@
+{
+  "content_version": "2026-11-07-johto-0244",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 244,
+      "id": "entei",
+      "name_en": "Entei",
+      "name_zh": "炎帝",
+      "type": "fire",
+      "secondary_type": "",
+      "family_id": "entei",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/entei"
+    }
+  ],
+  "creatures": {
+    "entei": {
+      "display_name": "ENTEI",
+      "type": "fire",
+      "secondary_type": "",
+      "max_hp": 221,
+      "attack": 15,
+      "defense": 11,
+      "speed": 91,
+      "radius": 18,
+      "placeholder_color": "c26f52",
+      "visual_scale": 1.27,
+      "preferred_range": 62,
+      "moves": [
+        "johto_entei_fire_fang",
+        "johto_entei_stomping_tantrum"
+      ],
+      "sprite_dir": "res://assets/pokemon/entei",
+      "signature": "johto_entei_sacred_fire",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "johto_entei_scary_face",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "entei",
+            "name_key": "pokemon.entei.stage1",
+            "sprite_dir": "res://assets/pokemon/entei",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.27,
+            "role": "melee",
+            "preferred_range": 62,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_entei_fire_fang": {
+      "display_name": "FIRE FANG",
+      "type": "fire",
+      "kind": "dash",
+      "power": 18,
+      "range": 116,
+      "windup": 0.31,
+      "cooldown": 4.25,
+      "vfx_profile": "johto_entei_ember_fang",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "fire-fang",
+        "source_url": "https://pokeapi.co/api/v2/move/fire-fang/",
+        "game": "cross-version",
+        "name_en": "Fire Fang",
+        "name_zh": "火焰牙"
+      },
+      "dash_speed": 398,
+      "dash_distance": 109,
+      "dash_min_edge": 16,
+      "dash_contact_only": true,
+      "action_start_interval": 2.12
+    },
+    "johto_entei_stomping_tantrum": {
+      "display_name": "STOMPING TANTRUM",
+      "type": "ground",
+      "kind": "melee",
+      "power": 20,
+      "range": 64,
+      "windup": 0.37,
+      "cooldown": 3.16,
+      "vfx_profile": "johto_entei_volcanic_step",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "stomping-tantrum",
+        "source_url": "https://pokeapi.co/api/v2/move/stomping-tantrum/",
+        "game": "cross-version",
+        "name_en": "Stomping Tantrum",
+        "name_zh": "跺脚"
+      },
+      "action_start_interval": 2.15
+    },
+    "johto_entei_sacred_fire": {
+      "display_name": "SACRED FIRE",
+      "type": "fire",
+      "kind": "signature",
+      "power": 57,
+      "range": 198,
+      "windup": 1.26,
+      "cooldown": 0,
+      "vfx_profile": "johto_entei_sacred_halo",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "sacred-fire",
+        "source_url": "https://pokeapi.co/api/v2/move/sacred-fire/",
+        "game": "cross-version",
+        "name_en": "Sacred Fire",
+        "name_zh": "神圣之火"
+      },
+      "shape": "circle",
+      "radius": 53,
+      "pulse_band_width": 34,
+      "pulse_count": 3,
+      "leave_field": false
+    },
+    "johto_entei_scary_face": {
+      "display_name": "SCARY FACE",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 138,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_entei_dread_gaze",
+      "sfx": "status_debuff",
+      "canon": {
+        "api_id": "scary-face",
+        "source_url": "https://pokeapi.co/api/v2/move/scary-face/",
+        "game": "cross-version",
+        "name_en": "Scary Face",
+        "name_zh": "可怕面孔"
+      },
+      "status_target": "enemy",
+      "status": "gaze_lock",
+      "duration": 1.5
+    }
+  },
+  "loadouts": {
+    "entei": {
+      "moves": [
+        "johto_entei_fire_fang",
+        "johto_entei_stomping_tantrum"
+      ],
+      "signature": "johto_entei_sacred_fire",
+      "partner_skill": "johto_entei_scary_face",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/entei/",
+        "methods": {
+          "fire-fang": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 30
+          },
+          "stomping-tantrum": {
+            "game": "sword-shield",
+            "method": "machine",
+            "level": 0
+          },
+          "sacred-fire": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 1
+          },
+          "scary-face": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 36
+          }
+        },
+        "note": "Sacred Fire is a level-up move in Sword/Shield. Its arena form uses a core eruption followed by separate flame fronts."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_entei_sacred_fire": "ring"
+  },
+  "partner_profiles": {
+    "johto_entei_scary_face": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "gaze_lock",
+          "duration": 1.5
+        },
+        {
+          "kind": "shorten_shield",
+          "target": "enemy",
+          "seconds": 0.8
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "entei": "johto_entei_scary_face"
+  },
+  "vfx_profiles": {
+    "johto_entei_ember_fang": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 38,
+          "life": 0.43,
+          "color": "#ff9a64",
+          "key": true
+        },
+        {
+          "p": "afterimage",
+          "at": "caster",
+          "n": 3,
+          "life": 0.38,
+          "color": "#eb724d"
+        }
+      ],
+      "impact": [
+        {
+          "p": "fan",
+          "at": "target",
+          "n": 4,
+          "r": 42,
+          "life": 0.46,
+          "color": "#ffc585",
+          "key": true
+        },
+        {
+          "p": "sparks",
+          "at": "target_feet",
+          "n": 7,
+          "life": 0.41,
+          "color": "#ff8e4b"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 38,
+            "life": 0.43,
+            "color": "#ff9a64",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "fan",
+            "at": "target",
+            "n": 4,
+            "r": 42,
+            "life": 0.46,
+            "color": "#ffc585",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_entei_volcanic_step": {
+      "type": "ground",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster_feet",
+          "n": 4,
+          "len": 27,
+          "life": 0.41,
+          "color": "#ffca96",
+          "key": true
+        },
+        {
+          "p": "streak",
+          "at": "caster_feet",
+          "len": 23,
+          "life": 0.36,
+          "color": "#be8966"
+        }
+      ],
+      "impact": [
+        {
+          "p": "cracks",
+          "at": "target_feet",
+          "n": 5,
+          "len": 44,
+          "life": 0.5,
+          "color": "#c88c64",
+          "key": true
+        },
+        {
+          "p": "pillar",
+          "at": "target_feet",
+          "n": 3,
+          "r": 19,
+          "life": 0.44,
+          "color": "#ffc183"
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 7,
+          "style": "rock",
+          "life": 0.43,
+          "color": "#bd986f"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster_feet",
+            "n": 4,
+            "len": 27,
+            "life": 0.41,
+            "color": "#ffca96",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "cracks",
+            "at": "target_feet",
+            "n": 5,
+            "len": 44,
+            "life": 0.5,
+            "color": "#c88c64",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_entei_sacred_halo": {
+      "type": "fire",
+      "cast": [
+        {
+          "p": "converge",
+          "at": "point",
+          "n": 8,
+          "r0": 69,
+          "life": 0.78,
+          "color": "#ffba61",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 41,
+          "life": 0.66,
+          "color": "#f58a63"
+        }
+      ],
+      "impact": [
+        {
+          "p": "pillar",
+          "at": "point",
+          "n": 4,
+          "r": 47,
+          "life": 0.57,
+          "color": "#ffd38a",
+          "key": true
+        },
+        {
+          "p": "starburst",
+          "at": "point",
+          "n": 7,
+          "r": 52,
+          "life": 0.52,
+          "color": "#ffab60"
+        },
+        {
+          "p": "cracks",
+          "at": "point",
+          "n": 5,
+          "len": 43,
+          "life": 0.5,
+          "color": "#ec805a"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "converge",
+            "at": "point",
+            "n": 8,
+            "r0": 69,
+            "life": 0.78,
+            "color": "#ffba61",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "pillar",
+            "at": "point",
+            "n": 4,
+            "r": 47,
+            "life": 0.57,
+            "color": "#ffd38a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_entei_dread_gaze": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "eye",
+          "size": 24,
+          "life": 0.45,
+          "color": "#f59b86",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "caster",
+          "n": 3,
+          "r": 30,
+          "w": 4,
+          "life": 0.42,
+          "color": "#df7773"
+        }
+      ],
+      "impact": [
+        {
+          "p": "converge",
+          "at": "target",
+          "n": 5,
+          "r0": 35,
+          "life": 0.46,
+          "color": "#f4b18b",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "arrow_down",
+          "size": 19,
+          "life": 0.42,
+          "color": "#ffdeab"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "eye",
+            "size": 24,
+            "life": 0.45,
+            "color": "#f59b86",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "converge",
+            "at": "target",
+            "n": 5,
+            "r0": 35,
+            "life": 0.46,
+            "color": "#f4b18b",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "legendary": [
+      "entei"
+    ]
+  },
+  "pve_pools": {
+    "legendary": [
+      "entei"
+    ]
+  },
+  "sources": {
+    "species": "https://www.pokemon.com/us/pokedex/entei",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

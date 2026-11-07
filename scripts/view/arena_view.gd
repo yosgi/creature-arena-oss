@@ -2052,6 +2052,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var sound_wave := str(move.get("pulse_fx", "")) == "sound"
 	var web_pulse := str(move.get("pulse_fx", "")) == "web"
 	var profile_pulse := str(move.get("pulse_fx", "")) == "profile"
+	var band := clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
@@ -2109,7 +2110,9 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			"counter":
 				_fx.spawn_dome(focus, float(ev.get("radius", 80.0)), col, 0.6)
 			"ring":
-				_fx.spawn_ring(focus, float(ev.get("radius", 70.0)) * 0.7, float(ev.get("radius", 70.0)), col, 7.0, 0.48)
+				var radius := float(ev.get("radius", 70.0))
+				var inner := radius - band if band > 0.0 else radius * 0.7
+				_fx.spawn_ring(focus, inner, radius, col, 10.0 if band > 0.0 else 7.0, 0.48)
 			"aura":
 				var radius := float(ev.get("radius", 80.0))
 				if web_pulse:
@@ -2133,7 +2136,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	_pfx.spawn_hold = held
 	_ground_assets.spawn_hold = held
 	var recipe := _ult_recipe(family, visual_type, col)
-	if sound_wave or web_pulse or air_hop:
+	if sound_wave or web_pulse or air_hop or band > 0.0:
 		recipe = [["dust_land", "floor", 0.8, col]]
 	elif skate:
 		recipe = [["shards_ice", "body", 0.78, Color.WHITE], ["circle_ice", "floor", 0.72, Color.WHITE]]
@@ -2395,11 +2398,12 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		var pattern := str(effect.get("pattern", ""))
 		if not ["delayed", "orb", "storm", "aura", "laser", "channel", "spikes", "ring", "counter"].has(pattern):
 			continue
-		var c := to_display(_vec(effect.get("center", Vector2.ZERO)))
-		if ["aura", "ring", "counter"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
-			c = _views[str(effect.get("owner_id", ""))].position
 		var move_id := str(effect.get("move_id", ""))
 		var move := _move(move_id)
+		var band := clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
+		var c := to_display(_vec(effect.get("center", Vector2.ZERO)))
+		if band <= 0.0 and ["aura", "ring", "counter"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
+			c = _views[str(effect.get("owner_id", ""))].position
 		var col := _move_color(move_id)
 		var age := float(effect.get("age", 0.0))
 		var duration := maxf(0.1, float(effect.get("duration", 1.0)))
@@ -2416,8 +2420,11 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 			if ["delayed", "orb"].has(pattern):
 				radius = 105.0 if pattern == "delayed" else 125.0
 			elif pattern == "ring":
-				radius = UltimatePatterns.ring_pulse_radius(int(effect.get("pulse", 0)))
-			ci.draw_circle(c, radius, Color(col, 0.08 + 0.1 * age / duration))
+				radius = UltimatePatterns.ring_pulse_radius(int(effect.get("pulse", 0)), band)
+			if band > 0.0:
+				ci.draw_arc(c, radius - band * 0.5, 0.0, TAU, 40, Color(col, 0.18), band)
+			else:
+				ci.draw_circle(c, radius, Color(col, 0.08 + 0.1 * age / duration))
 			ci.draw_arc(c, radius, 0.0, TAU, 40, Color(col, 0.4 + 0.35 * pulse), 3.0)
 
 

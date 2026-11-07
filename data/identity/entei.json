@@ -1,0 +1,150 @@
+{
+  "family_id": "entei",
+  "role": "all_rounder",
+  "batch": "johto",
+  "forms": {
+    "entei": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser",
+      "identity_key": "volcanic_temper",
+      "preferred_range": 62,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.68,
+        "kite_bias": 0.08,
+        "strafe_bias": 0.31,
+        "guard_bias": 0.42,
+        "retreat_hp_ratio": 0.21,
+        "chase_seconds": 2.8
+      },
+      "vfx": "johto_entei_ember_fang",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_entei.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "volcanic_temper": {
+      "counters": {
+        "temper": {
+          "max": 1,
+          "decay_seconds": 3.6,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "entei_banked_tantrum",
+          "trigger": {
+            "on": "dash_end",
+            "moves": [
+              "johto_entei_fire_fang"
+            ],
+            "require": {
+              "dash_hit": false
+            }
+          },
+          "icd": 4.7,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "temper",
+              "n": 1
+            }
+          ],
+          "decision": "entei_banked_tantrum",
+          "vfx": "johto_entei_ember_fang",
+          "sfx": ""
+        },
+        {
+          "id": "entei_tantrum_payback",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_entei_stomping_tantrum"
+            ],
+            "require": {
+              "counter": {
+                "id": "temper",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "temper",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "type": "ground",
+              "power": 6
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.35
+            }
+          ],
+          "decision": "entei_tantrum_payback",
+          "vfx": "johto_entei_volcanic_step",
+          "sfx": ""
+        },
+        {
+          "id": "entei_fang_brace",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_entei_fire_fang"
+            ]
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "buff",
+              "status": "partner_guard",
+              "duration": 1.3
+            }
+          ],
+          "decision": "entei_fang_brace",
+          "vfx": "johto_entei_ember_fang",
+          "sfx": ""
+        },
+        {
+          "id": "entei_sacred_embers",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_entei_sacred_fire"
+            ]
+          },
+          "icd": 5.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 2.3
+            }
+          ],
+          "decision": "entei_sacred_embers",
+          "vfx": "",
+          "sfx": "",
+          "icd_scope": "target"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

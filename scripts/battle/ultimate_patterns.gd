@@ -6,7 +6,9 @@ const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "del
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
 const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff"}
 
-static func ring_pulse_radius(pulse_index: int) -> float:
+static func ring_pulse_radius(pulse_index: int, band: float = 0.0) -> float:
+	if band > 0.0:
+		return 66.0 + float(pulse_index) * 32.0
 	return 42.0 + float(pulse_index) * 24.0
 
 static func lane_strike_count(move: Dictionary) -> int:
@@ -94,6 +96,8 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			effect["interval"] = 0.6
 			if pattern == "spikes" and bool(mv.get("lane_strikes", false)):
 				effect["duration"] = 0.6 * lane_strike_count(mv)
+			if pattern == "ring" and float(mv.get("pulse_band_width", 0.0)) > 0.0:
+				effect["duration"] = 0.6 * clampi(int(mv.get("pulse_count", 3)), 1, 5)
 			if pattern == "clones":
 				effect["charges"] = 2
 	if float(effect["duration"]) > 0.0:
@@ -102,7 +106,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		if _channels(effect):
 			sim.set_unit_state(caster, "channeling", "")
 	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
-	if field != "" and healing_pulses == 0:
+	if field != "" and healing_pulses == 0 and bool(mv.get("leave_field", true)):
 		add_field(sim, field, caster, center, 108.0, 7.0)
 	sim.emit_event("ultimate_pattern_started", {"pattern": pattern, "unit_id": caster.id, "side": caster.side,
 		"move_id": move_id, "center": center, "duration": effect["duration"]})
@@ -169,6 +173,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	e["pulse"] = pulse_index + 1
 	var center: Vector2 = e["center"]
 	var radius: float = float(e["radius"])
+	var band := 0.0
 	var direction: Vector2 = e["direction"]
 	var line := false
 	var damage := true
@@ -226,8 +231,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				center = e["center"] + direction * (float(pulse_index) - 2.0) * 35.0
 				radius = 36.0
 		"ring":
-			center = caster.position
-			radius = ring_pulse_radius(pulse_index)
+			band = clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
+			if band <= 0.0:
+				center = caster.position
+			radius = ring_pulse_radius(pulse_index, band)
 		"clones":
 			center = caster.position + Vector2.RIGHT.rotated(TAU * float(pulse_index) / 5.0) * 76.0
 			radius = 55.0
@@ -242,7 +249,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		for target in sim.enemy_on_field_units(caster.side):
 			if not target.is_targetable():
 				continue
-			var hit: bool = target.position.distance_to(center) <= radius + target.radius
+			var distance: float = target.position.distance_to(center)
+			var hit: bool = distance <= radius + target.radius
+			if band > 0.0 and distance + target.radius < radius - band:
+				hit = false
 			if line:
 				var start: Vector2 = e["origin"] if ["dash", "ricochet"].has(pattern) else caster.position
 				var end: Vector2 = start + direction * float(e["length"])
@@ -267,7 +277,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 					elif pulse_index <= 2:
 						sim.apply_status(target, "slow", 1.2, caster.id, String(e["move_id"]))
 		for barrel in sim.barrels.duplicate():
-			if String(barrel.get("state", "")) == "landed" and barrel["position"].distance_to(center) <= radius + sim.barrel_radius():
+			var distance: float = barrel["position"].distance_to(center)
+			if String(barrel.get("state", "")) == "landed" and distance <= radius + sim.barrel_radius() \
+					and (band <= 0.0 or distance + sim.barrel_radius() >= radius - band):
 				sim.damage_barrel(barrel, maxi(1, int(round(float(sim.barrel_damage(caster, String(e["move_id"]))) * 0.35))), caster)
 		sim._process_faints()
 	sim.emit_event("ultimate_pulse", {"pattern": pattern, "unit_id": caster.id, "side": caster.side, "move_id": e["move_id"],
