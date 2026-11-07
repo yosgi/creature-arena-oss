@@ -233,7 +233,7 @@ func _t_data() -> void:
 		var keys := {}
 		var batch_forms := 0
 		for form_id in forms:
-			if form_id in ["kingdra", "smoochum"]:
+			if form_id in ["kingdra", "smoochum", "elekid"]:
 				continue  # Covered by the focused Johto tests and roster audit.
 			batch_forms += 1
 			var e: Dictionary = forms[form_id]
@@ -747,7 +747,7 @@ func _t_jynx() -> void:
 # ---------------------------------------------------------------- 电击兽
 
 func _t_electabuzz() -> void:
-	var sim = _duel("electabuzz", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var sim = _duel("electabuzz", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.role == "attacker" and me.stance == "mobile_poke" and me.move_style == "ranged" and me.identity_key == "static_overload", "electabuzz identity fields")
@@ -765,7 +765,7 @@ func _t_electabuzz() -> void:
 	sim.apply_hit(me, en, bolt)
 	_check(_procs(sim.drain_events(), "overcharge").is_empty(), "overcharge has a 2-second interval")
 	# 静电：贴身打它会被麻痹并弹开
-	var s2 = _duel("electabuzz", 1, "charmander", Vector2(240, 360), Vector2(240, 300))
+	var s2 = _duel("electabuzz", 2, "charmander", Vector2(240, 360), Vector2(240, 300))
 	var b2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	var ey: float = e2.position.y
@@ -777,7 +777,7 @@ func _t_electabuzz() -> void:
 	_steps(s2, 0.3)
 	_check(e2.position.y < ey - 30.0, "pushed away (%.0f → %.0f)" % [ey, e2.position.y])
 	# 反制：远程打它不触发；静电 6 秒一次
-	var s3 = _duel("electabuzz", 1, "charmander", Vector2(240, 450), Vector2(240, 280))
+	var s3 = _duel("electabuzz", 2, "charmander", Vector2(240, 450), Vector2(240, 280))
 	s3.apply_hit(s3.get_active_unit("opponent"), s3.get_active_unit("player"), "t_weak")
 	_check(_procs(s3.drain_events(), "static_guard").is_empty(), "ranged hits do not trigger static")
 	e2.position = Vector2(240, b2.position.y - 60.0)

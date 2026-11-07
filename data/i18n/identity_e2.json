@@ -111,7 +111,8 @@
     "identity.magmar.ultimate": "Fire Blast: a big fiery blast.",
     "identity.magmar.partner": "Helping Hand: raises the main battler's attack.",
     "identity.magmar.magma_heat.name": "Magma Heat",
-    "identity.jynx.evolve": "Trades the snow fan for Icy Wind and Sing, and unlocks Ice Beam."
+    "identity.jynx.evolve": "Trades the snow fan for Icy Wind and Sing, and unlocks Ice Beam.",
+    "identity.electabuzz.evolve": "Trades running charge for Bulk Up and Thunderbolt, and unlocks Thunder."
   },
   "zh_CN": {
     "identity.kangaskhan.playstyle": "母子同心：每次头锤之后，袋中的小宝宝都会补一拳。",
@@ -225,6 +226,7 @@
     "identity.magmar.ultimate": "大字爆炎：大范围火焰爆炸。",
     "identity.magmar.partner": "帮助：提高主战的攻击。",
     "identity.magmar.magma_heat.name": "岩浆热量",
-    "identity.jynx.evolve": "换用冰冻之风与唱歌，并解锁冰冻光束。"
+    "identity.jynx.evolve": "换用冰冻之风与唱歌，并解锁冰冻光束。",
+    "identity.electabuzz.evolve": "从移动蓄电换成健美和十万伏特，并解锁打雷。"
   }
 }

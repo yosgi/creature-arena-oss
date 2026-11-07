@@ -1133,7 +1133,22 @@
     "identity.smoochum.moves": "Powder Snow and Confusion.",
     "identity.smoochum.ultimate": "Stores charge for Ice Beam. Jynx unlocks it.",
     "identity.smoochum.partner": "Sweet Kiss briefly weakens enemy attacks and delays their next actions.",
-    "identity.jynx.snow_feint.name": "Snow Feint"
+    "identity.jynx.snow_feint.name": "Snow Feint",
+    "move.johto_elekid_shock_wave": "Shock Wave",
+    "move.johto_elekid_shock_wave.desc": "Fires a straight electric shot. When charged, a damaging hit delays the target’s actions and briefly speeds Elekid up.",
+    "move.johto_elekid_quick_attack": "Quick Attack",
+    "move.johto_elekid_quick_attack.desc": "Dashes forward and damages on contact. Hitting while charged grants brief protection and keeps the charge.",
+    "move.johto_elekid_charge": "Charge",
+    "move.johto_elekid_charge.desc": "Partner. Briefly reduces the active ally’s damage taken and advances its longest running ordinary cooldown.",
+    "identity.elekid.playstyle": "An agile fighter that stores one charge by moving.",
+    "identity.elekid.strength": "Shock Wave spends the charge for tempo control. Quick Attack gives cover while keeping it.",
+    "identity.elekid.weakness": "Ground types ignore Shock Wave. Quick Attack needs actual contact.",
+    "identity.elekid.counter": "Step off the shot line to deny the charged hit.",
+    "identity.elekid.ai_loop": "Keeps moving to build charge and uses the dash when the target is close enough.",
+    "identity.elekid.moves": "Shock Wave and Quick Attack.",
+    "identity.elekid.ultimate": "Stores charge for Thunder. Electabuzz unlocks it in the Johto roster.",
+    "identity.elekid.partner": "Charge protects the active ally and advances one running cooldown.",
+    "identity.electabuzz.windmill_charge.name": "Windmill Charge"
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -2269,6 +2284,21 @@
     "identity.smoochum.moves": "细雪和念力。",
     "identity.smoochum.ultimate": "可以积攒绝招值，进化成迷唇姐后解锁冰冻光束。",
     "identity.smoochum.partner": "天使之吻短暂降低敌方攻击并延缓其出手。",
-    "identity.jynx.snow_feint.name": "雪中佯动"
+    "identity.jynx.snow_feint.name": "雪中佯动",
+    "move.johto_elekid_shock_wave": "电击波",
+    "move.johto_elekid_shock_wave.desc": "发射直线电击弹。蓄电后有效命中会延缓敌人出手，并让电击怪短暂提速。",
+    "move.johto_elekid_quick_attack": "电光一闪",
+    "move.johto_elekid_quick_attack.desc": "向前突进，接触才造成伤害。蓄电时命中获得短减伤，并保留蓄电。",
+    "move.johto_elekid_charge": "充电",
+    "move.johto_elekid_charge.desc": "助战。短暂减少主战受到的伤害，并缩短其剩余最长的小技能冷却。",
+    "identity.elekid.playstyle": "灵活的游击手，累计移动后存下一层电荷。",
+    "identity.elekid.strength": "电击波消耗电荷来延缓敌人出手，电光一闪可以自保并保留电荷。",
+    "identity.elekid.weakness": "地面系免疫电击波，电光一闪需要实际接触。",
+    "identity.elekid.counter": "横移躲开直线电击弹，让蓄电强化落空。",
+    "identity.elekid.ai_loop": "游走积攒电荷，对手进入冲撞距离后会尝试突进。",
+    "identity.elekid.moves": "电击波和电光一闪。",
+    "identity.elekid.ultimate": "可积攒绝招值，进化成电击兽后解锁打雷。",
+    "identity.elekid.partner": "充电给主战短暂减伤，并缩短一项进行中的冷却。",
+    "identity.electabuzz.windmill_charge.name": "摇臂蓄电"
   }
 }
