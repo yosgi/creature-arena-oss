@@ -1517,7 +1517,7 @@ func _sync_units(delta: float) -> void:
 				if effect is Dictionary and str(effect.get("pattern", "")) == "quake" and str(effect.get("owner_id", "")) == str(uid):
 					var interval := maxf(0.1, float(effect.get("interval", 0.9)))
 					var phase := fposmod(float(effect.get("age", 0.0)), interval) / interval
-					v.hop_height = 30.0 * sin(PI * phase)
+					v.hop_height = 11.0 if bool(effect.get("continuous_travel", false)) else 30.0 * sin(PI * phase)
 					break
 		if v.hop_height <= 0.0 and str(_end_beat.get("outcome", "")) == "victory" and (_end_beat["winners"] as Array).has(uid):
 			v.hop_height = _victory_hop(float(_end_beat["t"]))
@@ -1902,7 +1902,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
-		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) == "skate":
+		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) in ["skate", "surf"]:
 			_fx.spawn_ring(at, 12.0, 48.0, col, 4.0, 0.45, 0.55)
 		else:
 			_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
@@ -1910,6 +1910,8 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 		var takeoff := ["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]
 		if str(m.get("pulse_fx", "")) == "skate":
 			takeoff = ["circle_ice", "floor", 0.8, Color.WHITE]
+		elif str(m.get("pulse_fx", "")) == "surf":
+			takeoff = ["foozle_water", "floor", 0.8, Color.WHITE]
 		var n0 := _ult_spawn([takeoff], at, at, 110.0, 0.5)
 		_ult_kick(0.5, 0.0, ULT_WHITE_FLASH, true)
 		_ult_note("resolve", pattern, family, n0)
@@ -2049,6 +2051,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 		_ult_note("pulse", pattern, "heal", 0)
 		return
 	var skate := pattern == "quake" and str(move.get("pulse_fx", "")) == "skate"
+	var surf := pattern == "quake" and str(move.get("pulse_fx", "")) == "surf"
 	var air_hop := pattern == "quake" and str(move.get("type", "")) == "flying"
 	var hits: Array = ev.get("hit_ids", [])
 	var feet := focus
@@ -2080,7 +2083,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 				_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
 				_fx.spawn_pillars(focus, col, 0.4)
 			"slam", "quake":
-				if air_hop or skate:
+				if air_hop or skate or surf:
 					_fx.spawn_ring(focus, 24.0, float(ev.get("radius", 100.0)), col, 5.0, 0.55)
 					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
 				else:
@@ -2121,6 +2124,8 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 		recipe = [["dust_land", "floor", 0.8, col]]
 	elif skate:
 		recipe = [["shards_ice", "body", 0.78, Color.WHITE], ["circle_ice", "floor", 0.72, Color.WHITE]]
+	elif surf:
+		recipe = [["foozle_water", "floor", 1.05, Color.WHITE]]
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var n := _ult_spawn(recipe.slice(0, 2), feet, caster.position if caster != null else feet, size, 0.45)
 	_pfx.spawn_hold = 0.0

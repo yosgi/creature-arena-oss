@@ -468,7 +468,8 @@
     "pokemon.corsola.stage1": "Corsola",
     "pokemon.remoraid.stage1": "Remoraid",
     "pokemon.remoraid.stage2": "Octillery",
-    "pokemon.delibird.stage1": "Delibird"
+    "pokemon.delibird.stage1": "Delibird",
+    "pokemon.mantine.stage1": "Mantine"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -939,6 +940,7 @@
     "pokemon.corsola.stage1": "太阳珊瑚",
     "pokemon.remoraid.stage1": "铁炮鱼",
     "pokemon.remoraid.stage2": "章鱼桶",
-    "pokemon.delibird.stage1": "信使鸟"
+    "pokemon.delibird.stage1": "信使鸟",
+    "pokemon.mantine.stage1": "巨翅飞鱼"
   }
 }

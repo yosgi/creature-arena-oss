@@ -71,8 +71,10 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"quake":
 			# Three deliberate landings travel toward the chosen point. Each landing
 			# emits its own damage pulse; the telegraph does no upfront damage.
-			effect["duration"] = 2.7
-			effect["interval"] = 0.9
+			effect["interval"] = clampf(float(mv.get("pulse_interval", 0.9)), 0.5, 1.2)
+			effect["duration"] = 3.0 * float(effect["interval"])
+			if bool(mv.get("continuous_travel", false)):
+				effect["continuous_travel"] = true
 		"delayed", "orb":
 			effect["duration"] = 1.5
 			effect["interval"] = 1.5
@@ -130,7 +132,10 @@ static func tick(sim) -> void:
 			var eased: float = smoothstep(0.0, 0.82, phase)
 			var origin: Vector2 = e["origin"]
 			var destination: Vector2 = e["center"]
-			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, (float(hop) + eased) / 3.0), caster.radius)
+			var travel := (float(hop) + eased) / 3.0
+			if bool(e.get("continuous_travel", false)):
+				travel = clampf(float(e["age"]) / float(e["duration"]), 0.0, 1.0)
+			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, travel), caster.radius)
 		while float(e["age"]) + 0.000001 >= float(e["next_pulse"]) and float(e["next_pulse"]) <= float(e["duration"]) + 0.000001:
 			pulse(sim, caster, e)
 			e["next_pulse"] = float(e["next_pulse"]) + float(e["interval"])
