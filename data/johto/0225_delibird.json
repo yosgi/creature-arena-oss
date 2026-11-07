@@ -1,0 +1,507 @@
+{
+  "content_version": "2026-11-07-johto-0225",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 225,
+      "id": "delibird",
+      "name_en": "Delibird",
+      "name_zh": "信使鸟",
+      "type": "ice",
+      "secondary_type": "flying",
+      "family_id": "delibird",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/delibird"
+    }
+  ],
+  "creatures": {
+    "delibird": {
+      "display_name": "DELIBIRD",
+      "type": "ice",
+      "secondary_type": "flying",
+      "max_hp": 139,
+      "attack": 12,
+      "defense": 11,
+      "speed": 122,
+      "radius": 16,
+      "placeholder_color": "c25e67",
+      "visual_scale": 0.89,
+      "preferred_range": 105,
+      "moves": [
+        "johto_delibird_icy_wind",
+        "johto_delibird_drill_peck"
+      ],
+      "sprite_dir": "res://assets/pokemon/delibird",
+      "signature": "johto_delibird_present",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "johto_delibird_bestow",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "delibird",
+            "name_key": "pokemon.delibird.stage1",
+            "sprite_dir": "res://assets/pokemon/delibird",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.89,
+            "role": "support",
+            "preferred_range": 105,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_delibird_icy_wind": {
+      "display_name": "ICY WIND",
+      "type": "ice",
+      "kind": "volley",
+      "power": 9,
+      "range": 151,
+      "windup": 0.36,
+      "cooldown": 3.18,
+      "vfx_profile": "johto_delibird_snow_breeze",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "icy-wind",
+        "source_url": "https://pokeapi.co/api/v2/move/icy-wind/",
+        "game": "cross-version",
+        "name_en": "Icy Wind",
+        "name_zh": "冰冻之风"
+      },
+      "projectile_speed": 302,
+      "count": 3,
+      "spread_deg": 24,
+      "action_start_interval": 2.1
+    },
+    "johto_delibird_drill_peck": {
+      "display_name": "DRILL PECK",
+      "type": "flying",
+      "kind": "dash",
+      "power": 19,
+      "range": 110,
+      "windup": 0.28,
+      "cooldown": 4.4,
+      "vfx_profile": "johto_delibird_dive",
+      "sfx": "cast_swish",
+      "canon": {
+        "api_id": "drill-peck",
+        "source_url": "https://pokeapi.co/api/v2/move/drill-peck/",
+        "game": "cross-version",
+        "name_en": "Drill Peck",
+        "name_zh": "啄钻"
+      },
+      "dash_distance": 106,
+      "dash_speed": 390,
+      "dash_min_edge": 15,
+      "dash_contact_only": true,
+      "action_start_interval": 2.03
+    },
+    "johto_delibird_present": {
+      "display_name": "PRESENT",
+      "type": "normal",
+      "kind": "signature",
+      "power": 46,
+      "range": 153,
+      "windup": 1.16,
+      "cooldown": 0,
+      "vfx_profile": "johto_delibird_parcel",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "present",
+        "source_url": "https://pokeapi.co/api/v2/move/present/",
+        "game": "cross-version",
+        "name_en": "Present",
+        "name_zh": "礼物"
+      },
+      "shape": "circle",
+      "radius": 105,
+      "pulse_fx": "profile",
+      "vfx_color": "#f5a5a0"
+    },
+    "johto_delibird_bestow": {
+      "display_name": "BESTOW",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_delibird_ribbon",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "bestow",
+        "source_url": "https://pokeapi.co/api/v2/move/bestow/",
+        "game": "cross-version",
+        "name_en": "Bestow",
+        "name_zh": "传递礼物"
+      },
+      "status_target": "self",
+      "status": "crit_guard",
+      "duration": 2.2
+    }
+  },
+  "loadouts": {
+    "delibird": {
+      "moves": [
+        "johto_delibird_icy_wind",
+        "johto_delibird_drill_peck"
+      ],
+      "signature": "johto_delibird_present",
+      "partner_skill": "johto_delibird_bestow",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/delibird/",
+        "methods": {
+          "icy-wind": {
+            "game": "scarlet-violet",
+            "method": "machine",
+            "level": 0
+          },
+          "drill-peck": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 25
+          },
+          "present": {
+            "game": "scarlet-violet",
+            "method": "level-up",
+            "level": 1
+          },
+          "bestow": {
+            "game": "ultra-sun-ultra-moon",
+            "method": "egg",
+            "level": 0
+          }
+        },
+        "note": "Delibird’s Present is a deterministic supply delivery plus delayed explosion in real time. Bestow is a USUM egg move."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_delibird_present": "delayed"
+  },
+  "partner_profiles": {
+    "johto_delibird_bestow": {
+      "effects": [
+        {
+          "kind": "shield",
+          "target": "weakest_ally",
+          "reduction": 0.19,
+          "duration": 2.05
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "crit_guard",
+          "duration": 2.15
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "delibird": "johto_delibird_bestow"
+  },
+  "vfx_profiles": {
+    "johto_delibird_snow_breeze": {
+      "type": "ice",
+      "cast": [
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 4,
+          "len": 34,
+          "life": 0.35,
+          "color": "#cdeefa",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "wing",
+          "size": 13,
+          "life": 0.34,
+          "color": "#edf8ff"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target",
+          "n": 2,
+          "r": 29,
+          "w": 4,
+          "life": 0.39,
+          "color": "#c4effa",
+          "key": true
+        },
+        {
+          "p": "fan",
+          "at": "target_feet",
+          "n": 6,
+          "r": 27,
+          "life": 0.4,
+          "color": "#9fcee6"
+        }
+      ],
+      "travel": {
+        "shape": "crescent",
+        "trail": "wind",
+        "size": 0.89
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "speedlines",
+            "at": "caster",
+            "n": 4,
+            "len": 34,
+            "life": 0.35,
+            "color": "#cdeefa",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target",
+            "n": 2,
+            "r": 29,
+            "w": 4,
+            "life": 0.39,
+            "color": "#c4effa",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_delibird_dive": {
+      "type": "flying",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "wing",
+          "size": 17,
+          "life": 0.36,
+          "color": "#f4ddd0",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 5,
+          "r0": 33,
+          "life": 0.34,
+          "color": "#f5d3c6"
+        }
+      ],
+      "impact": [
+        {
+          "p": "slash",
+          "at": "target",
+          "n": 3,
+          "len": 36,
+          "life": 0.39,
+          "color": "#efb5ae",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 8,
+          "r1": 34,
+          "w": 3,
+          "life": 0.37,
+          "color": "#f2e4d6"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "wing",
+            "size": 17,
+            "life": 0.36,
+            "color": "#f4ddd0",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "slash",
+            "at": "target",
+            "n": 3,
+            "len": 36,
+            "life": 0.39,
+            "color": "#efb5ae",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_delibird_parcel": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "point",
+          "g": "gift",
+          "size": 31,
+          "life": 0.78,
+          "color": "#f7c77d",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "point",
+          "n": 6,
+          "r": 50,
+          "life": 0.66,
+          "color": "#f1a798"
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "point",
+          "n": 9,
+          "r": 69,
+          "life": 0.57,
+          "color": "#ffcd83",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "point",
+          "g": "gift",
+          "size": 22,
+          "life": 0.57,
+          "color": "#f3a19a"
+        },
+        {
+          "p": "stars",
+          "at": "point",
+          "n": 10,
+          "life": 0.6,
+          "color": "#ffebb5"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "point",
+            "g": "gift",
+            "size": 31,
+            "life": 0.78,
+            "color": "#f7c77d",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "point",
+            "n": 9,
+            "r": 69,
+            "life": 0.57,
+            "color": "#ffcd83",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_delibird_ribbon": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "glyph",
+          "at": "caster",
+          "g": "gift",
+          "size": 18,
+          "life": 0.48,
+          "color": "#edb2a6",
+          "key": true
+        }
+      ],
+      "impact": [
+        {
+          "p": "barrier",
+          "at": "target",
+          "r": 29,
+          "life": 0.45,
+          "color": "#ecc8ab",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "shield",
+          "size": 15,
+          "life": 0.43,
+          "color": "#ffd6a1"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "glyph",
+            "at": "caster",
+            "g": "gift",
+            "size": 18,
+            "life": 0.48,
+            "color": "#edb2a6",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "barrier",
+            "at": "target",
+            "r": 29,
+            "life": 0.45,
+            "color": "#ecc8ab",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "delibird"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "delibird"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab"
+  }
+}

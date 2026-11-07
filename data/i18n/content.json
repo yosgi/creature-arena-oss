@@ -467,7 +467,8 @@
     "pokemon.swinub.stage2": "Piloswine",
     "pokemon.corsola.stage1": "Corsola",
     "pokemon.remoraid.stage1": "Remoraid",
-    "pokemon.remoraid.stage2": "Octillery"
+    "pokemon.remoraid.stage2": "Octillery",
+    "pokemon.delibird.stage1": "Delibird"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -937,6 +938,7 @@
     "pokemon.swinub.stage2": "长毛猪",
     "pokemon.corsola.stage1": "太阳珊瑚",
     "pokemon.remoraid.stage1": "铁炮鱼",
-    "pokemon.remoraid.stage2": "章鱼桶"
+    "pokemon.remoraid.stage2": "章鱼桶",
+    "pokemon.delibird.stage1": "信使鸟"
   }
 }

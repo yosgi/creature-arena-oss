@@ -1,0 +1,113 @@
+{
+  "family_id": "delibird",
+  "role": "supporter",
+  "batch": "johto",
+  "forms": {
+    "delibird": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "close_controller",
+      "identity_key": "delivery_route",
+      "preferred_range": 105,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.52,
+        "kite_bias": 0.27,
+        "flank_bias": 0.24,
+        "strafe_bias": 0.5,
+        "escort_px": 96,
+        "retreat_hp_ratio": 0.28
+      },
+      "vfx": "johto_delibird_snow_breeze",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_delibird.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "delivery_route": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "delibird_cold_delivery",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_delibird_icy_wind"
+            ],
+            "require": {
+              "distance_min": 62
+            }
+          },
+          "icd": 4.05,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_speed",
+              "duration": 1.6
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.3
+            }
+          ],
+          "decision": "delibird_cold_delivery",
+          "vfx": "johto_delibird_snow_breeze",
+          "sfx": ""
+        },
+        {
+          "id": "delibird_dive_repack",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_delibird_drill_peck"
+            ]
+          },
+          "icd": 4.75,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_delibird_icy_wind"
+              ],
+              "reduce": 0.7
+            }
+          ],
+          "decision": "delibird_dive_repack",
+          "vfx": "johto_delibird_dive",
+          "sfx": ""
+        },
+        {
+          "id": "delibird_gift_supply",
+          "trigger": {
+            "on": "cast",
+            "moves": [
+              "johto_delibird_present"
+            ]
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "lowest_ally",
+              "pct": 0.065
+            }
+          ],
+          "decision": "delibird_gift_supply",
+          "vfx": "johto_delibird_ribbon",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
