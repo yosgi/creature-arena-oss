@@ -60,7 +60,8 @@ func _initialize() -> void:
 			# v7：个性层的 move_speed_mult 乘进速度（stat_mult.speed 已乘进阶段 speed_mult）
 			var se: Dictionary = BattleUnit.stage_entry(creature, stage)
 			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(se.get("speed_mult", 1.0)) * float(se.get("move_speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
-			_check(is_equal_approx(unit.radius, float(creature["radius"]) * unit.visual_scale / float(creature["visual_scale"])), "%s stage %d collision size" % [family, stage])
+			var radius_mult := float(se.get("radius_mult", unit.visual_scale / float(creature["visual_scale"])))
+			_check(is_equal_approx(unit.radius, float(creature["radius"]) * radius_mult), "%s stage %d collision size" % [family, stage])
 			# v7：共享移动画像 = 阶段 move_style（个性层按姿态写入，配招不匹配时回退旧职业），缺省旧职业；u.role 是五定位
 			var stage_role: String = str(se.get("move_style", se.get("role", creature.get("role", ""))))
 			_check(unit.move_style == stage_role, "%s stage %d role" % [family, stage])

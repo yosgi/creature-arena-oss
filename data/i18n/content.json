@@ -310,8 +310,8 @@
     "pokemon.exeggcute.stage2": "Exeggutor",
     "pokemon.cubone.stage1": "Cubone",
     "pokemon.cubone.stage2": "Marowak",
-    "pokemon.hitmonlee.stage1": "Hitmonlee",
-    "pokemon.hitmonchan.stage1": "Hitmonchan",
+    "pokemon.hitmonlee.stage1": "Tyrogue",
+    "pokemon.hitmonchan.stage1": "Tyrogue",
     "pokemon.lickitung.stage1": "Lickitung",
     "pokemon.koffing.stage1": "Koffing",
     "pokemon.koffing.stage2": "Weezing",
@@ -478,7 +478,14 @@
     "pokemon.phanpy.stage2": "Donphan",
     "pokemon.porygon.stage2": "Porygon2",
     "pokemon.stantler.stage1": "Stantler",
-    "pokemon.smeargle.stage1": "Smeargle"
+    "pokemon.smeargle.stage1": "Smeargle",
+    "pokemon.hitmontop.stage1": "Tyrogue",
+    "pokemon.hitmontop.stage2": "Hitmontop",
+    "pokemon.hitmonlee.stage2": "Hitmonlee",
+    "pokemon.hitmonlee.route": "Tyrogue → Hitmonlee",
+    "pokemon.hitmonchan.stage2": "Hitmonchan",
+    "pokemon.hitmonchan.route": "Tyrogue → Hitmonchan",
+    "pokemon.hitmontop.route": "Tyrogue → Hitmontop"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -791,8 +798,8 @@
     "pokemon.exeggcute.stage2": "椰蛋树",
     "pokemon.cubone.stage1": "卡拉卡拉",
     "pokemon.cubone.stage2": "嘎啦嘎啦",
-    "pokemon.hitmonlee.stage1": "飞腿郎",
-    "pokemon.hitmonchan.stage1": "快拳郎",
+    "pokemon.hitmonlee.stage1": "无畏小子",
+    "pokemon.hitmonchan.stage1": "无畏小子",
     "pokemon.lickitung.stage1": "大舌头",
     "pokemon.koffing.stage1": "瓦斯弹",
     "pokemon.koffing.stage2": "双弹瓦斯",
@@ -959,6 +966,13 @@
     "pokemon.phanpy.stage2": "顿甲",
     "pokemon.porygon.stage2": "多边兽２型",
     "pokemon.stantler.stage1": "惊角鹿",
-    "pokemon.smeargle.stage1": "图图犬"
+    "pokemon.smeargle.stage1": "图图犬",
+    "pokemon.hitmontop.stage1": "无畏小子",
+    "pokemon.hitmontop.stage2": "战舞郎",
+    "pokemon.hitmonlee.stage2": "飞腿郎",
+    "pokemon.hitmonlee.route": "无畏小子 → 飞腿郎",
+    "pokemon.hitmonchan.stage2": "快拳郎",
+    "pokemon.hitmonchan.route": "无畏小子 → 快拳郎",
+    "pokemon.hitmontop.route": "无畏小子 → 战舞郎"
   }
 }

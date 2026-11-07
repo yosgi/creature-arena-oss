@@ -1902,7 +1902,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
-		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) in ["skate", "surf"]:
+		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) in ["skate", "surf", "profile"]:
 			_fx.spawn_ring(at, 12.0, 48.0, col, 4.0, 0.45, 0.55)
 		else:
 			_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
@@ -2091,7 +2091,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 					_fx.spawn_prim("cracks", focus, focus, col, {"r": float(ev.get("radius", 38.0)), "life": 0.55})
 					_fx.spawn_pillars(focus, col, 0.4)
 			"slam", "quake":
-				if air_hop or skate or surf:
+				if air_hop or skate or surf or profile_pulse:
 					_fx.spawn_ring(focus, 24.0, float(ev.get("radius", 100.0)), col, 5.0, 0.55)
 					_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
 				else:

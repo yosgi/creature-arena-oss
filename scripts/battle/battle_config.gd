@@ -188,10 +188,13 @@ static func _apply_evolution_routes(base: Dictionary, roster: Dictionary) -> Arr
 	for route in roster.get("evolution_routes", {}):
 		var spec: Dictionary = roster["evolution_routes"][route]
 		var source: Dictionary = creatures.get(spec.source, {})
-		var terminal := BattleUnit.stage_entry(creatures[route], int(spec.stage))
 		if source.is_empty() or BattleUnit.max_stage_of(source) < int(spec.stage) - 1:
 			issues.append("evolution route %s: missing source stages from %s" % [route, spec.source])
 			continue
+		if spec.get("legacy_terminal", false):
+			_prepend_shared_opening(creatures[route], route, source, defaults)
+			continue
+		var terminal := BattleUnit.stage_entry(creatures[route], int(spec.stage))
 		var creature := source.duplicate(true)
 		var stages: Array = []
 		for stage in range(1, int(spec.stage)):
@@ -205,6 +208,22 @@ static func _apply_evolution_routes(base: Dictionary, roster: Dictionary) -> Arr
 		creature["evolution"] = {"max_stage": spec.stage, "stages": stages}
 		creatures[route] = creature
 	return issues
+
+
+# The two branches retain their original base stats. Normalize the copied
+# stage's multipliers so the shared opening still has identical battle stats.
+static func _prepend_shared_opening(creature: Dictionary, route: String, source: Dictionary, defaults: Dictionary) -> void:
+	var opening := BattleUnit.stage_entry(source, 1).duplicate(true)
+	var keys := {"hp_mult": "max_hp", "attack_mult": "attack", "defense_mult": "defense", "speed_mult": "speed"}
+	for multiplier in keys:
+		var stat: String = keys[multiplier]
+		opening[multiplier] = float(opening.get(multiplier, 1.0)) * float(source[stat]) / float(creature[stat])
+	var source_scale := float(source.get("visual_scale", 1.0))
+	var visual_default := source_scale * BattleUnit.default_scale(defaults, BattleUnit.max_stage_of(source), 1)
+	opening["visual_scale"] = float(opening.get("visual_scale", visual_default))
+	var radius_scale := float(opening.get("radius_mult", float(opening["visual_scale"]) / source_scale))
+	opening["radius_mult"] = radius_scale * float(source.get("radius", 16.0)) / float(creature.get("radius", 16.0))
+	RosterCatalog.prepend_evolution_stage(creature, route, opening, defaults)
 
 
 static func _extend_route_identities(bundle: Dictionary, roster: Dictionary) -> void:

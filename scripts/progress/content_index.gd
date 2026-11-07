@@ -289,9 +289,13 @@ func forms_of_family(family_id: String) -> Array:
 
 # Alternate routes use the destination form on selection tiles and egg reveals.
 func team_form(family_id: String) -> String:
+	return form_for(family_id, _team_form_stage(family_id))
+
+
+func _team_form_stage(family_id: String) -> int:
 	if evolution_routes.has(family_id):
-		return form_for(family_id, int(evolution_routes[family_id].stage))
-	return stage1_form(family_id)
+		return int(evolution_routes[family_id].stage)
+	return int(_roster_creatures.get(family_id, {}).get("team_form_stage", 1))
 
 
 # 战斗配置里的家族 id 集合（family -> true）：供 PveRules.validate 等内容校验使用
@@ -391,7 +395,7 @@ func form_name(form_id: String) -> String:
 
 
 func family_name(family_id: String) -> String:
-	if evolution_routes.has(family_id):
+	if _team_form_stage(family_id) > 1:
 		return Loc.t("pokemon.%s.route" % family_id)
 	return Loc.pokemon_name(family_id, 1)
 

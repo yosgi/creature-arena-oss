@@ -32,7 +32,7 @@ func _check_collection(content) -> void:
 	check(content.forms_of_family("oddish") == ["oddish", "gloom", "vileplume"], "old family stays on the Vileplume route")
 	check(content.forms_of_family("bellossom") == ["oddish", "gloom", "bellossom"], "new route shares two stages")
 	check(content.family_of("gloom") == "oddish" and content.team_form("bellossom") == "bellossom", "shared forms retain their dex IDs and route selection uses the destination")
-	var saved := {"unlocked":["oddish"], "team":["oddish","charmander","squirtle"], "online_team":["squirtle","oddish","bulbasaur"]}
+	var saved := {"unlocked":["oddish","charmander","squirtle","bulbasaur"], "team":["oddish","charmander","squirtle"], "online_team":["squirtle","oddish","bulbasaur"]}
 	var sanitized: Dictionary = SaveStore.sanitize(saved, content)
 	check(sanitized.team == saved.team and sanitized.online_team == saved.online_team, "existing saved routes are preserved")
 	var progress := ProgressService.new(StorageBackends.MemoryBackend.new(), content)

@@ -120,7 +120,9 @@
     "identity.rhyhorn.rhino_rush.name": "Rhino Rush",
     "identity.rhyhorn.drill_rush.name": "Drill Rush",
     "identity.chansey.lucky_egg.name": "Lucky Egg",
-    "identity.tangela.vine_tangle.name": "Vine Tangle"
+    "identity.tangela.vine_tangle.name": "Vine Tangle",
+    "identity.hitmonlee.evolve": "Evolves from Tyrogue on the Hitmonlee route.",
+    "identity.hitmonchan.evolve": "Evolves from Tyrogue on the Hitmonchan route."
   },
   "zh_CN": {
     "identity.exeggcute.playstyle": "蛋蛋群：用种子机关枪扫射并催眠对手；低血被近身时蛋群散开，留下回复蛋巢。",
@@ -243,6 +245,8 @@
     "identity.rhyhorn.rhino_rush.name": "犀牛冲锋",
     "identity.rhyhorn.drill_rush.name": "钻角冲锋",
     "identity.chansey.lucky_egg.name": "幸运蛋",
-    "identity.tangela.vine_tangle.name": "藤蔓缠绕"
+    "identity.tangela.vine_tangle.name": "藤蔓缠绕",
+    "identity.hitmonlee.evolve": "选择飞腿郎路线时，无畏小子进化为飞腿郎。",
+    "identity.hitmonchan.evolve": "选择快拳郎路线时，无畏小子进化为快拳郎。"
   }
 }

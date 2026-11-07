@@ -71,19 +71,27 @@ static func battle_forms(roster: Dictionary) -> Array:
 	return out
 
 
-static func _register_evolution_route(roster: Dictionary, route: String, source: String) -> void:
+static func _register_evolution_route(roster: Dictionary, route: String, source_spec: Variant) -> void:
+	var legacy_terminal := source_spec is Dictionary and bool(source_spec.get("legacy_terminal", false))
+	var source := str(source_spec.get("source", "")) if source_spec is Dictionary else str(source_spec)
 	var terminal: Array = roster["forms"].filter(func(f: Dictionary) -> bool: return str(f.family_id) == route)
-	var stage := int(terminal[0].stage) if terminal.size() == 1 else 0
+	var stored_stage := int(terminal[0].stage) if terminal.size() == 1 else 0
+	var stage := 2 if legacy_terminal and stored_stage == 1 else stored_stage
 	var prefix: Array = roster["forms"].filter(func(f: Dictionary) -> bool:
 		return str(f.family_id) == source and int(f.stage) < stage)
 	var creature: Dictionary = roster["creatures"].get(route, {})
 	var stages: Array = creature.get("evolution", {}).get("stages", [])
-	if route == source or stage < 2 or prefix.size() != stage - 1 or stages.size() != 1 \
-			or int(stages[0].get("stage", 0)) != stage or int(terminal[0].max_stage) != stage \
+	if route == source or stage < 2 or prefix.size() != stage - 1 or stages.size() != 1 or terminal.size() != 1 \
+			or int(stages[0].get("stage", 0)) != stored_stage or int(terminal[0].max_stage) != stored_stage \
+			or (legacy_terminal and stored_stage != 1) \
 			or roster["evolution_routes"].has(route):
 		push_error("roster catalog: invalid evolution route %s from %s" % [route, source])
 		return
 	roster["evolution_routes"][route] = {"source": source, "stage": stage}
+	if legacy_terminal:
+		terminal[0]["stage"] = stage
+		terminal[0]["max_stage"] = stage
+		roster["evolution_routes"][route]["legacy_terminal"] = true
 
 static func _append_evolution(roster: Dictionary, family: String, stage: Dictionary) -> void:
 	var creature: Dictionary = roster["creatures"].get(family, {})
