@@ -25,6 +25,8 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		return
 	var center: Vector2 = tele["center"]
 	var direction: Vector2 = tele["direction"]
+	if pattern == "quake" and String(tele.get("shape", "circle")) == "line":
+		center = Vector2(tele["origin"]) + direction * float(tele["length"])
 	var effect := {"cast_id": String(tele.get("id", "")), "pattern": pattern, "owner_id": caster.id, "side": caster.side, "move_id": move_id,
 		"center": center, "direction": direction, "origin": caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
 		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
@@ -69,10 +71,10 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			effect["duration"] = 2.4
 			effect["interval"] = 0.36 if pattern == "ricochet" else 0.6
 		"quake":
-			# Three deliberate landings travel toward the chosen point. Each landing
+			# Timed impacts travel toward the chosen point. Each impact
 			# emits its own damage pulse; the telegraph does no upfront damage.
 			effect["interval"] = clampf(float(mv.get("pulse_interval", 0.9)), 0.5, 1.2)
-			effect["duration"] = 3.0 * float(effect["interval"])
+			effect["duration"] = clampi(int(mv.get("pulse_count", 3)), 1, 5) * float(effect["interval"])
 			if bool(mv.get("continuous_travel", false)):
 				effect["continuous_travel"] = true
 		"delayed", "orb":
@@ -127,12 +129,13 @@ static func tick(sim) -> void:
 		e["age"] = float(e["age"]) + sim.tick_delta
 		if String(e["pattern"]) == "quake":
 			var interval: float = float(e["interval"])
-			var hop: int = clampi(int(floor((float(e["age"]) - 0.000001) / interval)), 0, 2)
+			var count := maxi(1, roundi(float(e["duration"]) / interval))
+			var hop: int = clampi(int(floor((float(e["age"]) - 0.000001) / interval)), 0, count - 1)
 			var phase: float = clampf((float(e["age"]) - float(hop) * interval) / interval, 0.0, 1.0)
 			var eased: float = smoothstep(0.0, 0.82, phase)
 			var origin: Vector2 = e["origin"]
 			var destination: Vector2 = e["center"]
-			var travel := (float(hop) + eased) / 3.0
+			var travel := (float(hop) + eased) / float(count)
 			if bool(e.get("continuous_travel", false)):
 				travel = clampf(float(e["age"]) / float(e["duration"]), 0.0, 1.0)
 			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, travel), caster.radius)

@@ -1,0 +1,533 @@
+{
+  "content_version": "2026-11-07-johto-0241",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 241,
+      "id": "miltank",
+      "name_en": "Miltank",
+      "name_zh": "大奶罐",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "miltank",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/miltank"
+    }
+  ],
+  "creatures": {
+    "miltank": {
+      "display_name": "MILTANK",
+      "type": "normal",
+      "secondary_type": "",
+      "max_hp": 212,
+      "attack": 14,
+      "defense": 12,
+      "speed": 82,
+      "radius": 16,
+      "placeholder_color": "e2a998",
+      "visual_scale": 1.15,
+      "preferred_range": 56,
+      "moves": [
+        "johto_miltank_play_rough",
+        "johto_miltank_milk_drink"
+      ],
+      "sprite_dir": "res://assets/pokemon/miltank",
+      "signature": "johto_miltank_rollout",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "johto_miltank_heal_bell",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "miltank",
+            "name_key": "pokemon.miltank.stage1",
+            "sprite_dir": "res://assets/pokemon/miltank",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.15,
+            "role": "tank",
+            "preferred_range": 56,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "johto_miltank_play_rough": {
+      "display_name": "PLAY ROUGH",
+      "type": "fairy",
+      "kind": "melee",
+      "power": 23,
+      "range": 61,
+      "windup": 0.32,
+      "cooldown": 2.55,
+      "vfx_profile": "johto_miltank_hoof_check",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "play-rough",
+        "source_url": "https://pokeapi.co/api/v2/move/play-rough/",
+        "game": "cross-version",
+        "name_en": "Play Rough",
+        "name_zh": "嬉闹"
+      },
+      "action_start_interval": 2.03
+    },
+    "johto_miltank_milk_drink": {
+      "display_name": "MILK DRINK",
+      "type": "normal",
+      "kind": "heal",
+      "power": 0,
+      "range": 0,
+      "windup": 0.91,
+      "cooldown": 13.3,
+      "vfx_profile": "johto_miltank_milk_foam",
+      "sfx": "heal",
+      "canon": {
+        "api_id": "milk-drink",
+        "source_url": "https://pokeapi.co/api/v2/move/milk-drink/",
+        "game": "cross-version",
+        "name_en": "Milk Drink",
+        "name_zh": "喝牛奶"
+      },
+      "heal_pct": 0.085,
+      "target": "self",
+      "action_start_interval": 2.28
+    },
+    "johto_miltank_rollout": {
+      "display_name": "ROLLOUT",
+      "type": "rock",
+      "kind": "signature",
+      "power": 48,
+      "range": 172,
+      "windup": 1.13,
+      "cooldown": 0,
+      "vfx_profile": "johto_miltank_roll_trail",
+      "sfx": "hit_heavy",
+      "canon": {
+        "api_id": "rollout",
+        "source_url": "https://pokeapi.co/api/v2/move/rollout/",
+        "game": "cross-version",
+        "name_en": "Rollout",
+        "name_zh": "滚动"
+      },
+      "shape": "line",
+      "width": 111,
+      "pulse_radius": 54,
+      "pulse_count": 4,
+      "pulse_interval": 0.56,
+      "pulse_damage_scales": [
+        0.16,
+        0.2,
+        0.24,
+        0.33
+      ],
+      "continuous_travel": true,
+      "pulse_fx": "profile"
+    },
+    "johto_miltank_heal_bell": {
+      "display_name": "HEAL BELL",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.47,
+      "cooldown": 0,
+      "vfx_profile": "johto_miltank_bell_chime",
+      "sfx": "status_buff",
+      "canon": {
+        "api_id": "heal-bell",
+        "source_url": "https://pokeapi.co/api/v2/move/heal-bell/",
+        "game": "cross-version",
+        "name_en": "Heal Bell",
+        "name_zh": "治愈铃声"
+      },
+      "status_target": "active_ally",
+      "status": "crit_guard",
+      "duration": 1.6
+    }
+  },
+  "loadouts": {
+    "miltank": {
+      "moves": [
+        "johto_miltank_play_rough",
+        "johto_miltank_milk_drink"
+      ],
+      "signature": "johto_miltank_rollout",
+      "partner_skill": "johto_miltank_heal_bell",
+      "source": {
+        "api": "https://pokeapi.co/api/v2/pokemon/miltank/",
+        "methods": {
+          "play-rough": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 45
+          },
+          "milk-drink": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 35
+          },
+          "rollout": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 5
+          },
+          "heal-bell": {
+            "game": "sword-shield",
+            "method": "level-up",
+            "level": 20
+          }
+        },
+        "note": "Miltank’s Rollout and Milk Drink are inspired by its Johto role. Play Rough gives ordinary damage against Ghost types."
+      }
+    }
+  },
+  "ultimate_profiles": {
+    "johto_miltank_rollout": "quake"
+  },
+  "partner_profiles": {
+    "johto_miltank_heal_bell": {
+      "effects": [
+        {
+          "kind": "clear_status",
+          "target": "weakest_ally",
+          "status": "burn"
+        },
+        {
+          "kind": "clear_status",
+          "target": "weakest_ally",
+          "status": "poisoned"
+        },
+        {
+          "kind": "status",
+          "target": "weakest_ally",
+          "status": "crit_guard",
+          "duration": 1.85
+        }
+      ]
+    }
+  },
+  "partner_forms": {
+    "miltank": "johto_miltank_heal_bell"
+  },
+  "vfx_profiles": {
+    "johto_miltank_hoof_check": {
+      "type": "fairy",
+      "cast": [
+        {
+          "p": "fan",
+          "at": "caster",
+          "n": 4,
+          "r": 32,
+          "life": 0.41,
+          "color": "#f2b6b2",
+          "key": true
+        },
+        {
+          "p": "stars",
+          "at": "caster",
+          "n": 3,
+          "r": 26,
+          "life": 0.36,
+          "color": "#ffedb7"
+        }
+      ],
+      "impact": [
+        {
+          "p": "arcs",
+          "at": "target_feet",
+          "n": 3,
+          "r": 38,
+          "w": 5,
+          "life": 0.43,
+          "color": "#ffcad5",
+          "key": true
+        },
+        {
+          "p": "debris",
+          "at": "target_feet",
+          "n": 5,
+          "style": "dust",
+          "life": 0.39,
+          "color": "#d6a990"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "fan",
+            "at": "caster",
+            "n": 4,
+            "r": 32,
+            "life": 0.41,
+            "color": "#f2b6b2",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "arcs",
+            "at": "target_feet",
+            "n": 3,
+            "r": 38,
+            "w": 5,
+            "life": 0.43,
+            "color": "#ffcad5",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_miltank_milk_foam": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 29,
+          "life": 0.6,
+          "color": "#f9e9cb",
+          "key": true
+        },
+        {
+          "p": "converge",
+          "at": "caster",
+          "n": 4,
+          "r0": 29,
+          "life": 0.56,
+          "color": "#bcf1d3"
+        }
+      ],
+      "impact": [
+        {
+          "p": "plus",
+          "at": "target",
+          "n": 3,
+          "r": 31,
+          "life": 0.54,
+          "color": "#f5f3d0",
+          "key": true
+        },
+        {
+          "p": "ring",
+          "at": "target_feet",
+          "r0": 9,
+          "r1": 39,
+          "w": 4,
+          "squash": 0.5,
+          "life": 0.48,
+          "color": "#a9dcca"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "orbit",
+            "at": "caster",
+            "n": 4,
+            "r": 29,
+            "life": 0.6,
+            "color": "#f9e9cb",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "plus",
+            "at": "target",
+            "n": 3,
+            "r": 31,
+            "life": 0.54,
+            "color": "#f5f3d0",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_miltank_roll_trail": {
+      "type": "rock",
+      "cast": [
+        {
+          "p": "spiral",
+          "at": "caster_feet",
+          "n": 4,
+          "r": 42,
+          "life": 0.72,
+          "color": "#dbba88",
+          "key": true
+        },
+        {
+          "p": "speedlines",
+          "at": "caster",
+          "n": 6,
+          "len": 43,
+          "life": 0.65,
+          "color": "#e5c898"
+        }
+      ],
+      "impact": [
+        {
+          "p": "debris",
+          "at": "point",
+          "n": 8,
+          "style": "dust",
+          "life": 0.51,
+          "color": "#d7ab7a",
+          "key": true
+        },
+        {
+          "p": "arcs",
+          "at": "point",
+          "n": 3,
+          "r": 47,
+          "w": 7,
+          "life": 0.43,
+          "color": "#ffe0a7"
+        },
+        {
+          "p": "ring",
+          "at": "point",
+          "r0": 16,
+          "r1": 48,
+          "w": 5,
+          "squash": 0.52,
+          "life": 0.47,
+          "color": "#dc9e71"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "spiral",
+            "at": "caster_feet",
+            "n": 4,
+            "r": 42,
+            "life": 0.72,
+            "color": "#dbba88",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "debris",
+            "at": "point",
+            "n": 8,
+            "style": "dust",
+            "life": 0.51,
+            "color": "#d7ab7a",
+            "key": true
+          }
+        ]
+      }
+    },
+    "johto_miltank_bell_chime": {
+      "type": "normal",
+      "cast": [
+        {
+          "p": "ring",
+          "at": "caster",
+          "r0": 14,
+          "r1": 42,
+          "w": 4,
+          "life": 0.53,
+          "color": "#fff1b7",
+          "key": true
+        },
+        {
+          "p": "orbit",
+          "at": "caster",
+          "n": 4,
+          "r": 29,
+          "life": 0.47,
+          "color": "#ffcab1"
+        }
+      ],
+      "impact": [
+        {
+          "p": "starburst",
+          "at": "target",
+          "n": 5,
+          "r": 32,
+          "life": 0.49,
+          "color": "#fff0b3",
+          "key": true
+        },
+        {
+          "p": "glyph",
+          "at": "target",
+          "g": "shield",
+          "size": 19,
+          "life": 0.44,
+          "color": "#b9e9db"
+        }
+      ],
+      "travel": {
+        "shape": "none",
+        "trail": "none",
+        "size": 1
+      },
+      "low": {
+        "cast": [
+          {
+            "p": "ring",
+            "at": "caster",
+            "r0": 14,
+            "r1": 42,
+            "w": 4,
+            "life": 0.53,
+            "color": "#fff1b7",
+            "key": true
+          }
+        ],
+        "impact": [
+          {
+            "p": "starburst",
+            "at": "target",
+            "n": 5,
+            "r": 32,
+            "life": 0.49,
+            "color": "#fff0b3",
+            "key": true
+          }
+        ]
+      }
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "miltank"
+    ]
+  },
+  "pve_pools": {
+    "uncommon": [
+      "miltank"
+    ]
+  },
+  "sources": {
+    "species": "https://pokeapi.co/docs/v2/#pokemon-species",
+    "sprites": "https://github.com/PMDCollab/SpriteCollab",
+    "design": "https://www.pokemon.com/us/news/celebrate-25-years-of-pokemon-with-memorable-moments-from-the-johto-region"
+  }
+}

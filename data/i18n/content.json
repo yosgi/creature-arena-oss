@@ -488,7 +488,8 @@
     "pokemon.hitmontop.route": "Tyrogue → Hitmontop",
     "pokemon.jynx.stage2": "Jynx",
     "pokemon.electabuzz.stage2": "Electabuzz",
-    "pokemon.magmar.stage2": "Magmar"
+    "pokemon.magmar.stage2": "Magmar",
+    "pokemon.miltank.stage1": "Miltank"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -979,6 +980,7 @@
     "pokemon.hitmontop.route": "无畏小子 → 战舞郎",
     "pokemon.jynx.stage2": "迷唇姐",
     "pokemon.electabuzz.stage2": "电击兽",
-    "pokemon.magmar.stage2": "鸭嘴火兽"
+    "pokemon.magmar.stage2": "鸭嘴火兽",
+    "pokemon.miltank.stage1": "大奶罐"
   }
 }

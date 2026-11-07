@@ -35,6 +35,8 @@ func _initialize() -> void:
 					_check(str(effect.get("target", "ally")) in ["ally", "weakest_ally"] and float(effect.get("seconds", 0.0)) > 0.0, "%s cooldown advance has an allied target and positive duration" % form_id)
 				"clear_control":
 					_check(str(effect.get("target", "ally")) in ["ally", "weakest_ally"], "%s control cleanse targets an ally" % form_id)
+				"clear_status":
+					_check(str(effect.get("target", "ally")) in ["ally", "weakest_ally"] and not cfg.status_def(str(effect.get("status", ""))).is_empty(), "%s targeted cleanse names an allied status" % form_id)
 				"heal", "shield":
 					pass
 				_:
