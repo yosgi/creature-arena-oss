@@ -53,6 +53,30 @@
         "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
       }
+    },
+    "kingdra": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "artillery",
+      "identity_key": "deep_current",
+      "preferred_range": 162,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.5,
+        "kite_bias": 0.65,
+        "strafe_bias": 0.47,
+        "retreat_hp_ratio": 0.29,
+        "chase_seconds": 1.95
+      },
+      "vfx": "johto_kingdra_salt",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_kingdra.gd",
+        "phone_verified": false
+      }
     }
   },
   "identities": {
@@ -182,6 +206,65 @@
           "decision": "ink_backstroke",
           "vfx": "identity_seadra",
           "sfx": "identity_horsea"
+        }
+      ]
+    },
+    "deep_current": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "kingdra_long_current",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_kingdra_dragon_pulse"
+            ],
+            "require": {
+              "distance_min": 105
+            }
+          },
+          "icd": 4.7,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_speed",
+              "duration": 1.65
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_kingdra_brine"
+              ],
+              "reduce": 0.66
+            }
+          ],
+          "decision": "kingdra_long_current",
+          "vfx": "johto_kingdra_dragon_line",
+          "sfx": ""
+        },
+        {
+          "id": "kingdra_brine_finish",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_kingdra_brine"
+            ],
+            "require": {
+              "target_hp_below": 0.45
+            }
+          },
+          "icd": 4.9,
+          "effects": [
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "water"
+            }
+          ],
+          "decision": "kingdra_brine_finish",
+          "vfx": "johto_kingdra_salt",
+          "sfx": ""
         }
       ]
     }

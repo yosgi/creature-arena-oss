@@ -472,7 +472,8 @@
     "pokemon.mantine.stage1": "Mantine",
     "pokemon.skarmory.stage1": "Skarmory",
     "pokemon.houndour.stage1": "Houndour",
-    "pokemon.houndour.stage2": "Houndoom"
+    "pokemon.houndour.stage2": "Houndoom",
+    "pokemon.horsea.stage3": "Kingdra"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -947,6 +948,7 @@
     "pokemon.mantine.stage1": "巨翅飞鱼",
     "pokemon.skarmory.stage1": "盔甲鸟",
     "pokemon.houndour.stage1": "戴鲁比",
-    "pokemon.houndour.stage2": "黑鲁加"
+    "pokemon.houndour.stage2": "黑鲁加",
+    "pokemon.horsea.stage3": "刺龙王"
   }
 }

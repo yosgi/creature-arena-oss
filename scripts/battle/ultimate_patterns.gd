@@ -239,6 +239,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				if amt > 0 and signature_hit_on_pulse:
 					sim.identity.on_signature_hit(sim, caster, target, String(e["move_id"]))
 				if amt > 0 and pattern == "storm":
+					var pull := clampf(float(move.get("pulse_pull", 0.0)), 0.0, 18.0)
+					var inward: Vector2 = center - target.position
+					if pull > 0.0 and inward.length_squared() > 36.0 * 36.0:
+						sim.identity.push(sim, target, caster, inward.normalized(), pull, 0.15, "whirlpool")
 					# 风暴可由水、风或冰构成；只有冰属性能够冻结。
 					if pulse_index == 2 and String(move.get("type", "")) == "ice":
 						sim.apply_status(target, "freeze", 0.45, caster.id, String(e["move_id"]))
