@@ -807,7 +807,7 @@ func _test_lazy_icons(locale: String) -> void:
 	_check(icons.loads == 0 and icons.pending() == n_forms, "[%s] pokedex decodes no sprite while building (loads %d, pending %d)" % [locale, icons.loads, icons.pending()])
 	await process_frame
 	_check(icons.loads <= icons.per_frame, "[%s] icons load a few per frame (%d)" % [locale, icons.loads])
-	for i in 30:
+	for i in ceili(float(n_forms) / float(icons.per_frame)):
 		await process_frame
 	_check(icons.pending() == 0 and icons.loads == n_forms, "[%s] all icons eventually loaded once (%d)" % [locale, icons.loads])
 	var tex: Texture2D = (dex.cells["charmander"]["icon"] as TextureRect).texture

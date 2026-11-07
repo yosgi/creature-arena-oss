@@ -370,7 +370,9 @@ func _stage_hp_without_identity(cid: String, stage: int) -> float:
 
 
 func _test_evolution_config() -> void:
-	var starters: Dictionary = RosterCatalog.load_default()["evolution_starters"]
+	var roster := RosterCatalog.load_default()
+	var starters: Dictionary = roster["evolution_starters"]
+	var routes: Dictionary = roster["evolution_routes"]
 	for cid in _base["creatures"]:
 		var c: Dictionary = _base["creatures"][cid]
 		var evo: Dictionary = c["evolution"]
@@ -383,8 +385,18 @@ func _test_evolution_config() -> void:
 		var authored: Dictionary = starters.get(cid, {})
 		if authored.get("form_id", "") != s1.get("form_id", ""):
 			authored = {} # This suite starts the Pikachu fixture one form later.
-		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), float(authored.get("hp_mult", 1.0)))
-			and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), float(authored.get("attack_mult", 1.0))),
+		var expected_hp := float(authored.get("hp_mult", 1.0))
+		var expected_attack := float(authored.get("attack_mult", 1.0))
+		var route: Dictionary = routes.get(cid, {})
+		if bool(route.get("legacy_terminal", false)):
+			var source_id := str(route["source"])
+			var source: Dictionary = _base["creatures"][source_id]
+			var source_stage := _stage_entry(source_id, 1)
+			var source_identity: Dictionary = source_stage.get("identity_stat_mult", {})
+			expected_hp = _stage_hp_without_identity(source_id, 1) * float(source["max_hp"]) / float(c["max_hp"])
+			expected_attack = float(source_stage["attack_mult"]) / float(source_identity.get("attack", 1.0)) * float(source["attack"]) / float(c["attack"])
+		_check(is_equal_approx(float(s1["hp_mult"]) / float(sm1.get("hp", 1.0)), expected_hp)
+			and is_equal_approx(float(s1["attack_mult"]) / float(sm1.get("attack", 1.0)), expected_attack),
 			"%s stage 1 preserves the authored opening multipliers" % cid)
 		var final := _stage_entry(cid, max_stage)
 		# 同一条进化线内逐阶段 HP 变高；不同线之间不比较（数值按原作种族值换算，各线成长幅度本就不同）。
@@ -392,6 +404,11 @@ func _test_evolution_config() -> void:
 		for st in range(2, max_stage + 1):
 			var prev_hp := _stage_hp_without_identity(cid, st - 1)
 			var cur_hp := _stage_hp_without_identity(cid, st)
+			if cid == "chansey":
+				# Chansey's existing identity reduces HP. Blissey's authored growth
+				# starts from that effective HP while retaining Chansey's original base.
+				prev_hp = float(_stage_entry(cid, st - 1)["hp_mult"])
+				cur_hp = float(_stage_entry(cid, st)["hp_mult"])
 			_check(cur_hp > prev_hp, "%s stage %d hp_mult %.2f > stage %d %.2f" % [cid, st, cur_hp, st - 1, prev_hp])
 		if max_stage == 3:
 			var s2 := _stage_entry(cid, 2)

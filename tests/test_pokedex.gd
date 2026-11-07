@@ -183,6 +183,8 @@ func _test_model_filters() -> void:
 	# 搜索
 	_check(m.filter_ids(_filter({"query": "025"})) == ["pikachu"], "number search 025 finds unseen #25 (number is public)")
 	_check(m.filter_ids(_filter({"query": "#25"})) == ["pikachu"], "number search #25")
+	_check(m.filter_ids(_filter({"query": "#251"})) == ["celebi"], "explicit Johto number finds only Celebi")
+	_check(m.filter_ids(_filter({"query": "25"})) == ["pikachu", "ho-oh", "celebi"], "plain numbers still support prefix search")
 	_check(m.filter_ids(_filter({"query": "０２５"})) == ["pikachu"], "full-width digits from IME")
 	_check(m.filter_ids(_filter({"query": "No. 4"})).has("charmander"), "'No. 4' prefix search")
 	_check(m.filter_ids(_filter({"query": "Pikachu"})).is_empty() and m.filter_ids(_filter({"query": "皮卡丘"})).is_empty(), "unseen name (en / zh) never matches")

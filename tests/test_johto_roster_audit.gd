@@ -22,6 +22,9 @@ func _initialize() -> void:
 	var idx = ContentIndex.load_default()
 	var authored := Catalog.extend_section({}, "loadouts")
 	var vfx := VfxLibrary.new()
+	var move_pairs := {}
+	var identities := {}
+	var support_families := {}
 	check(cfg.merge_issues.is_empty() and idx.validate().is_empty(), "shared runtime catalog validates")
 	var next := 152
 	for form in idx.forms:
@@ -48,11 +51,22 @@ func _initialize() -> void:
 		for move_id in unit.move_ids:
 			runtime_moves.append(cfg.base_move_id(move_id))
 		check(runtime_moves == loadout.get("moves", []), "%s uses its two sourced moves" % id)
+		var pair := JSON.stringify(runtime_moves)
+		check(not move_pairs.has(pair), "%s has a distinct ordinary move pair" % id)
+		move_pairs[pair] = id
 		check(cfg.base_move_id(unit.partner_skill_id) == loadout.get("partner_skill", ""), "%s uses its sourced partner move" % id)
 		if unit.is_final_stage():
 			check(cfg.base_move_id(unit.signature_move_id) == loadout.get("signature", ""), "%s uses its sourced final signature" % id)
 		check(not IdentityData.form(id).is_empty() and unit.identity_key != "", "%s has a battle identity" % id)
-		check(not cfg.partner_profile(id).is_empty(), "%s has a working support profile" % id)
+		var identity := "%s:%s" % [family, unit.identity_key]
+		check(not identities.has(identity), "%s has a distinct battle identity within its family" % id)
+		identities[identity] = id
+		var support: Dictionary = cfg.partner_profile(id)
+		var effects: Array = support.get("effects", [])
+		check(not effects.is_empty(), "%s has a working support profile" % id)
+		var recipe := JSON.stringify(effects)
+		check(support_families.get(recipe, family) == family, "%s does not duplicate an unrelated family's support effects" % id)
+		support_families[recipe] = family
 		check(UltimatePatterns.PATTERNS.has(str(cfg.move(unit.signature_move_id).get("ultimate_pattern", ""))), "%s has a mapped signature" % id)
 		var sprites := SpriteLibrary.new()
 		var sprite = sprites.get_sprite_set(str(form.sprite_dir), Color.WHITE)

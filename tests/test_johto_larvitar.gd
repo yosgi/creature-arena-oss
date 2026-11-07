@@ -53,8 +53,10 @@ func _initialize() -> void:
 
 	sim.swap_in("player", "player_1", false)
 	var ally = sim.get_active_unit("player")
+	var enemy_move: String = rival.move_ids[0]
+	rival.move_cooldowns[enemy_move] = 2.0
 	sim.summon_partner("player", unit.id, 5.0)
-	check(rival.has_status("defense_down_1") and not ally.has_status("defense_down_1"), "Screech exposes only the opponent")
+	check(rival.has_status("defense_down_1") and not ally.has_status("defense_down_1") and is_equal_approx(rival.move_cooldowns[enemy_move], 2.55), "Screech exposes the nearest opponent and delays its longest active cooldown")
 	sim.return_partner("player", "timeout")
 	var missing_hp: int = unit.max_hp - unit.hp
 	sim.evolve_unit(unit)

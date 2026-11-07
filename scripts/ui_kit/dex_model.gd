@@ -129,7 +129,7 @@ func _names_for(fd: Dictionary) -> Array:
 	return names
 
 
-# 编号搜索：纯数字（可带 # / No.）时按编号前缀匹配，"25" / "025" 都能找到 25 号
+# 编号搜索：带 # 时匹配确切编号，纯数字与 No. 保留前缀匹配。
 static func _number_query(q: String) -> String:
 	var s := q.trim_prefix("#").trim_prefix("no")
 	if s == "" or not s.is_valid_int() or s.begins_with("-") or s.begins_with("+"):
@@ -145,6 +145,8 @@ func search_match(form_id: String, query: String) -> bool:
 	var num := _number_query(q)
 	if num != "":
 		var dex := int(f.get("dex", 0))
+		if q.begins_with("#"):
+			return dex == int(num)
 		if ("%03d" % dex).begins_with(num) or str(dex).begins_with(num):
 			return true
 	# 未遇见：真实名字不参与匹配

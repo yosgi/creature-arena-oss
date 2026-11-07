@@ -37,7 +37,10 @@ func _initialize() -> void:
 	_check(pooled + idx.starter_families.size() == idx.families.size(), "egg pools + starters cover all playable families (%d pooled)" % pooled)
 	for fam in idx.families:
 		_check(idx.starter_families.has(fam) or str(idx.reward_source.get(fam, "")) == "egg", "%s has an unlock source" % fam)
-	_check(idx.egg_tier_weight("legendary") == 0.01 and idx.egg_tier_families("legendary").size() == 5, "five legendary families can hatch")
+	var legendary: Array = idx.egg_tier_families("legendary")
+	_check(idx.egg_tier_weight("legendary") == 0.01, "legendary eggs keep their original weight")
+	for family in ["articuno", "zapdos", "moltres", "mewtwo", "mew", "raikou", "entei", "suicune", "lugia", "ho-oh", "celebi"]:
+		_check(legendary.has(family), "%s is in the legendary egg tier" % family)
 	# 旧关卡兼容桩：没有关卡
 	_check(idx.stage_ids().is_empty() and not idx.has_stage("stage_01") and idx.stage_name("stage_01") == "" and idx.npc_name("stage_01") == "", "no stages any more (compat stubs return empty)")
 	_test_quality_table(idx)

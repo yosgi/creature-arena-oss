@@ -444,6 +444,11 @@
           "target": "enemy",
           "status": "defense_down_1",
           "duration": 1.7
+        },
+        {
+          "kind": "extend_cooldown",
+          "target": "enemy",
+          "seconds": 0.55
         }
       ]
     },
