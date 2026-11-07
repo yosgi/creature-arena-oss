@@ -17,7 +17,7 @@ const TRIGGERS: Array[String] = ["hit", "cast", "damaged", "dash_end", "status_a
 	"enter", "evolve", "kill", "signature_hit", "enemy_windup"]
 const HIT_TRIGGERS: Array[String] = ["hit", "status_applied", "damaged"]
 const MOVE_FILTERS: Array[String] = ["basic", "signature", "partner", "any"]
-const REQUIRE_KEYS: Array[String] = ["target_status", "target_status_not", "target_status_stacks", "self_status", "self_status_not",
+const REQUIRE_KEYS: Array[String] = ["move_type", "target_status", "target_status_not", "target_status_stacks", "self_status", "self_status_not",
 	"counter", "counter_below", "target_hp_below", "target_hp_above", "self_hp_below", "self_hp_above", "distance_min", "distance_max",
 	"dash_hit", "target_is_active", "ally_present", "alone", "stance_temp", "ally_hp_below", "self_is_partner"]
 const EFFECTS: Array[String] = ["bonus_damage", "chain", "apply_status", "knockback", "self_dash", "blink", "zone", "shield", "heal",
@@ -585,6 +585,10 @@ func requires_ok(sim, u, req: Dictionary, ctx: Dictionary) -> bool:
 	for k in req:
 		var v: Variant = req[k]
 		match String(k):
+			"move_type":
+				var move: Dictionary = sim.config.move(String(ctx.get("move_id", "")))
+				if String(move.get("type", "")) != String(v):
+					return false
 			"target_status":
 				if t == null or not t.has_status(String(v)):
 					return false

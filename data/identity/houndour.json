@@ -1,0 +1,192 @@
+{
+  "family_id": "houndour",
+  "role": "speedster",
+  "batch": "johto",
+  "forms": {
+    "houndour": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "pack_runner",
+      "preferred_range": 54,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.61,
+        "kite_bias": 0.12,
+        "flank_bias": 0.69,
+        "strafe_bias": 0.41,
+        "retreat_hp_ratio": 0.28,
+        "commit_seconds": 2.6,
+        "chase_seconds": 3.15
+      },
+      "vfx": "johto_houndour_cinder",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_houndour.gd",
+        "phone_verified": false
+      }
+    },
+    "houndoom": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker",
+      "identity_key": "flash_hunt",
+      "preferred_range": 109,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.64,
+        "kite_bias": 0.16,
+        "flank_bias": 0.72,
+        "strafe_bias": 0.46,
+        "retreat_hp_ratio": 0.25,
+        "commit_seconds": 2.7,
+        "chase_seconds": 3.3
+      },
+      "vfx": "johto_houndoom_scorch_fang",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_houndour.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "pack_runner": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "houndour_short_sparks",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_houndour_ember"
+            ],
+            "require": {
+              "distance_max": 75
+            }
+          },
+          "icd": 3.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.35
+            }
+          ],
+          "decision": "houndour_short_sparks",
+          "vfx": "johto_houndour_cinder",
+          "sfx": ""
+        },
+        {
+          "id": "houndour_pack_hunt",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_houndour_bite"
+            ],
+            "require": {
+              "target_hp_below": 0.62
+            }
+          },
+          "icd": 5.2,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "area_ally",
+              "radius": 85,
+              "status": "partner_speed",
+              "duration": 1.6
+            }
+          ],
+          "decision": "houndour_pack_hunt",
+          "vfx": "johto_houndour_pack_call",
+          "sfx": ""
+        }
+      ]
+    },
+    "flash_hunt": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "houndoom_fang_burn",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_houndoom_fire_fang"
+            ]
+          },
+          "icd": 4.25,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 4.05
+            }
+          ],
+          "decision": "houndoom_fang_burn",
+          "vfx": "johto_houndoom_scorch_fang",
+          "sfx": ""
+        },
+        {
+          "id": "houndoom_scorched_pulse",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_houndoom_dark_pulse"
+            ],
+            "require": {
+              "target_status": "burn"
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "heal_block",
+              "duration": 1.55
+            }
+          ],
+          "decision": "houndoom_scorched_pulse",
+          "vfx": "johto_houndoom_dusk_bolt",
+          "sfx": ""
+        },
+        {
+          "id": "houndoom_flash_fire",
+          "trigger": {
+            "on": "damaged",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "move_type": "fire",
+              "self_status_not": "attack_up_1"
+            }
+          },
+          "icd": 7.4,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "attack_up_1",
+              "duration": 2.5
+            }
+          ],
+          "decision": "houndoom_flash_fire",
+          "vfx": "johto_houndoom_scorch_fang",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
