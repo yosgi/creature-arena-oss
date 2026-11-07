@@ -1,0 +1,133 @@
+{
+  "family_id": "ho-oh",
+  "role": "defender",
+  "batch": "johto",
+  "forms": {
+    "ho-oh": {
+      "stage": 1,
+      "role_source": "unite",
+      "stance": "skirmisher",
+      "identity_key": "rainbow_return",
+      "preferred_range": 133,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.45,
+        "kite_bias": 0.5,
+        "strafe_bias": 0.49,
+        "guard_bias": 0.75,
+        "retreat_hp_ratio": 0.25,
+        "chase_seconds": 1.35
+      },
+      "vfx": "johto_ho_oh_feather_shear",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_ho_oh.gd",
+        "phone_verified": false
+      },
+      "source_url": "https://unite.pokemon.com/en-us/pokemon/ho-oh/"
+    }
+  },
+  "identities": {
+    "rainbow_return": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "ho_oh_regenerator",
+          "trigger": {
+            "on": "enter",
+            "moves": [
+              "any"
+            ],
+            "require": {
+              "self_hp_below": 0.94,
+              "self_is_partner": false
+            }
+          },
+          "icd": 20.0,
+          "effects": [
+            {
+              "do": "heal",
+              "to": "self",
+              "pct": 0.07
+            }
+          ],
+          "decision": "ho_oh_regenerator",
+          "vfx": "johto_ho_oh_dawn_dew",
+          "sfx": ""
+        },
+        {
+          "id": "ho_oh_feather_draft",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ho_oh_air_cutter"
+            ]
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "speed_down_1",
+              "duration": 1.55
+            }
+          ],
+          "decision": "ho_oh_feather_draft",
+          "vfx": "johto_ho_oh_feather_shear",
+          "sfx": ""
+        },
+        {
+          "id": "ho_oh_flame_catch",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ho_oh_flamethrower"
+            ],
+            "require": {
+              "target_status": "speed_down_1"
+            }
+          },
+          "icd": 5.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 2.0
+            }
+          ],
+          "decision": "ho_oh_flame_catch",
+          "vfx": "johto_ho_oh_rainbow_flare",
+          "sfx": ""
+        },
+        {
+          "id": "ho_oh_sacred_burn",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_ho_oh_sacred_fire"
+            ]
+          },
+          "icd": 4.0,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 2.55
+            }
+          ],
+          "decision": "ho_oh_sacred_burn",
+          "vfx": "",
+          "sfx": "",
+          "icd_scope": "target"
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

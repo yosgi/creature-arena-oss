@@ -1273,7 +1273,16 @@
     "move.johto_lugia_aeroblast.desc": "Aim a sustained wind beam. It hits on release and pulses four more times along the locked direction. Hard control interrupts the sustained beam.",
     "move.johto_lugia_recover": "Recover",
     "move.johto_lugia_recover.desc": "As a partner, heal the weakest active ally and give them a brief shield.",
-    "identity.lugia.storm_guardian": "Multiscale reduces direct damage by 24% at full HP. Push back close enemies and pressure those at range."
+    "identity.lugia.storm_guardian": "Multiscale reduces direct damage by 24% at full HP. Push back close enemies and pressure those at range.",
+    "move.johto_ho_oh_air_cutter": "Air Cutter",
+    "move.johto_ho_oh_air_cutter.desc": "Send two unguided feathers in a narrow fan. A damaging hit briefly lowers Speed.",
+    "move.johto_ho_oh_flamethrower": "Flamethrower",
+    "move.johto_ho_oh_flamethrower.desc": "Fire a straight plume. A damaging hit against a target with lowered Speed burns it.",
+    "move.johto_ho_oh_sacred_fire": "Sacred Fire",
+    "move.johto_ho_oh_sacred_fire.desc": "Mark a circle with a light flare. The delayed rainbow fire damages and burns enemies, and heals living allies still inside.",
+    "move.johto_ho_oh_life_dew": "Life Dew",
+    "move.johto_ho_oh_life_dew.desc": "As a partner, clear Heal Block from the weakest active ally, then restore 7% of their max HP.",
+    "identity.ho-oh.rainbow_return": "Regenerator restores 7% of max HP when Ho-Oh returns as the active battler below 94% HP. It can trigger every 20 seconds."
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -2549,6 +2558,15 @@
     "move.johto_lugia_aeroblast.desc": "瞄准后持续喷射气流，释放时命中一次，随后沿原方向追加四段。硬控可打断持续喷射。",
     "move.johto_lugia_recover": "自我再生",
     "move.johto_lugia_recover.desc": "助战时治疗体力比例最低的在场队友，并提供短暂护盾。",
-    "identity.lugia.storm_guardian": "多重鳞片在满血时减少 24% 的直接伤害。龙尾推开贴身敌人，神通力牵制远距对手。"
+    "identity.lugia.storm_guardian": "多重鳞片在满血时减少 24% 的直接伤害。龙尾推开贴身敌人，神通力牵制远距对手。",
+    "move.johto_ho_oh_air_cutter": "空气利刃",
+    "move.johto_ho_oh_air_cutter.desc": "窄扇形发出两道不追踪的羽刃，有效命中短暂降低速度。",
+    "move.johto_ho_oh_flamethrower": "喷射火焰",
+    "move.johto_ho_oh_flamethrower.desc": "直线喷射火焰，有效命中速度已下降的对手时施加灼伤。",
+    "move.johto_ho_oh_sacred_fire": "神圣之火",
+    "move.johto_ho_oh_sacred_fire.desc": "在选定圆形区域先轻击。延后燃起虹焰，对敌人造成伤害与灼伤，治疗仍在范围内的存活队友。",
+    "move.johto_ho_oh_life_dew": "生命水滴",
+    "move.johto_ho_oh_life_dew.desc": "助战时先解除体力比例最低的在场队友的回复封锁，再回复其 7% 最大体力。",
+    "identity.ho-oh.rainbow_return": "凤王以主战身份回场时，若体力低于 94%，再生力回复 7% 最大体力，每 20 秒最多触发一次。"
   }
 }

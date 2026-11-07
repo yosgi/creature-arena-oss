@@ -218,6 +218,11 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			radius = clampf(float(move.get("pulse_radius", 100.0)), 32.0, 120.0)
 		"delayed", "orb":
 			radius = 105.0 if pattern == "delayed" else 125.0
+			var ally_heal := clampf(float(move.get("pulse_ally_heal_pct", 0.0)), 0.0, 0.1)
+			if ally_heal > 0.0:
+				for ally in sim.allied_on_field_units(caster.side):
+					if ally.state != "entering" and ally.position.distance_to(center) <= radius:
+						sim.heal_unit(ally, roundi(float(ally.max_hp) * ally_heal), caster.id, String(e["move_id"]))
 		"aura":
 			center = caster.position
 			radius = 82.0
