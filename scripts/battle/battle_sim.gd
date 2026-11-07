@@ -2014,9 +2014,10 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
 
 
-# 受伤倍率：状态（mark / fortify / exposed 等 damage_taken_mult）× 个性临时姿态（缩壳等，front_arc_deg 只挡正面）。
+# 受伤倍率：状态 × 个性临时姿态 × 满血减伤（如果形态配置了多重鳞片）。
 func damage_taken_mult(target, attacker = null) -> float:
-	return status_mult(target, "damage_taken_mult") * identity.damage_taken_mult(target, attacker)
+	var full_hp_mult: float = target.full_hp_damage_mult if target.hp == target.max_hp else 1.0
+	return status_mult(target, "damage_taken_mult") * identity.damage_taken_mult(target, attacker) * full_hp_mult
 
 
 # 出手节拍倍率：形态 action_interval_mult × 状态 action_interval_mult（haste 等）。

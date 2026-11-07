@@ -497,7 +497,8 @@
     "pokemon.suicune.stage1": "Suicune",
     "pokemon.larvitar.stage1": "Larvitar",
     "pokemon.larvitar.stage2": "Pupitar",
-    "pokemon.larvitar.stage3": "Tyranitar"
+    "pokemon.larvitar.stage3": "Tyranitar",
+    "pokemon.lugia.stage1": "Lugia"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -997,6 +998,7 @@
     "pokemon.suicune.stage1": "水君",
     "pokemon.larvitar.stage1": "幼基拉斯",
     "pokemon.larvitar.stage2": "沙基拉斯",
-    "pokemon.larvitar.stage3": "班基拉斯"
+    "pokemon.larvitar.stage3": "班基拉斯",
+    "pokemon.lugia.stage1": "洛奇亚"
   }
 }

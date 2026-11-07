@@ -2077,6 +2077,9 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 			_fx.spawn_prim("speedlines", focus, start, col, {"n": 6, "life": 0.4})
 		elif sound_wave:
 			_spawn_sound_wave(start, feet, float(ev.get("width", 48.0)), col)
+		elif profile_pulse:
+			_fx.spawn_streak(start, feet, col, 0.48)
+			_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, start.lerp(feet, 0.44)))
 		else:
 			_pfx.spawn_signature_line(start, direction,
 				float(ev.get("length", 100.0)), float(ev.get("width", 48.0)), col, {}, 0.48 if pattern == "channel" else 0.7)

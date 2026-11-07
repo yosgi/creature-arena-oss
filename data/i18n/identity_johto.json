@@ -1264,7 +1264,16 @@
     "move.johto_tyranitar_sandstorm.desc": "As a partner, turn the arena to sand and briefly protect the active ally.",
     "identity.larvitar.rock_guts": "Taking a direct hit when below 64% HP grants a brief Attack boost with an eight-second cooldown.",
     "identity.larvitar.shell_thrust": "A successful shell charge grants a short guard window. A Rock Slide hit within that window advances the next charge.",
-    "identity.larvitar.sand_stream": "Sand Tomb controls the ground at the impact point. Stay close to land Dark Pulse and shorten the next lunge."
+    "identity.larvitar.sand_stream": "Sand Tomb controls the ground at the impact point. Stay close to land Dark Pulse and shorten the next lunge.",
+    "move.johto_lugia_extrasensory": "Extrasensory",
+    "move.johto_lugia_extrasensory.desc": "Launch a psychic pulse. A damaging hit at long range briefly slows the enemy’s attack cadence.",
+    "move.johto_lugia_dragon_tail": "Dragon Tail",
+    "move.johto_lugia_dragon_tail.desc": "Sweep the tail at melee range. A damaging hit pushes the enemy back.",
+    "move.johto_lugia_aeroblast": "Aeroblast",
+    "move.johto_lugia_aeroblast.desc": "Aim a sustained wind beam. It hits on release and pulses four more times along the locked direction. Hard control interrupts the sustained beam.",
+    "move.johto_lugia_recover": "Recover",
+    "move.johto_lugia_recover.desc": "As a partner, heal the weakest active ally and give them a brief shield.",
+    "identity.lugia.storm_guardian": "Multiscale reduces direct damage by 24% at full HP. Push back close enemies and pressure those at range."
   },
   "zh_CN": {
     "move.johto_chikorita_razor_leaf": "飞叶快刀",
@@ -2531,6 +2540,15 @@
     "move.johto_tyranitar_sandstorm.desc": "助战时短暂将场地变为沙地，并给己方主战提供短减伤。",
     "identity.larvitar.rock_guts": "体力低于 64% 时承受直接伤害，短暂提高攻击，冷却 8 秒。",
     "identity.larvitar.shell_thrust": "硬壳突进命中后打开短暂减伤窗口，期间岩崩有效命中可更快再突进。",
-    "identity.larvitar.sand_stream": "流沙地狱限制命中点附近的走位，贴身用恶之波动推进下一次突进。"
+    "identity.larvitar.sand_stream": "流沙地狱限制命中点附近的走位，贴身用恶之波动推进下一次突进。",
+    "move.johto_lugia_extrasensory": "神通力",
+    "move.johto_lugia_extrasensory.desc": "直线发射精神波。远距离有效命中会短暂拖慢敌人的出手节奏。",
+    "move.johto_lugia_dragon_tail": "龙尾",
+    "move.johto_lugia_dragon_tail.desc": "近身甩尾，有效命中会把对手推开。",
+    "move.johto_lugia_aeroblast": "气旋攻击",
+    "move.johto_lugia_aeroblast.desc": "瞄准后持续喷射气流，释放时命中一次，随后沿原方向追加四段。硬控可打断持续喷射。",
+    "move.johto_lugia_recover": "自我再生",
+    "move.johto_lugia_recover.desc": "助战时治疗体力比例最低的在场队友，并提供短暂护盾。",
+    "identity.lugia.storm_guardian": "多重鳞片在满血时减少 24% 的直接伤害。龙尾推开贴身敌人，神通力牵制远距对手。"
   }
 }
