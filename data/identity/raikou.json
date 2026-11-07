@@ -1,0 +1,89 @@
+{
+  "family_id": "raikou",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "raikou": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "lightning_pressure",
+      "preferred_range": 132,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.59,
+        "kite_bias": 0.45,
+        "strafe_bias": 0.66,
+        "flank_bias": 0.57,
+        "retreat_hp_ratio": 0.23,
+        "chase_seconds": 2.45
+      },
+      "vfx": "johto_raikou_switch_arc",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_raikou.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "lightning_pressure": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "raikou_voltage_step",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_raikou_volt_switch"
+            ],
+            "require": {
+              "distance_max": 66
+            }
+          },
+          "icd": 4.6,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 46,
+              "duration": 0.18
+            }
+          ],
+          "decision": "raikou_voltage_step",
+          "vfx": "johto_raikou_switch_arc",
+          "sfx": ""
+        },
+        {
+          "id": "raikou_pressure_sense",
+          "trigger": {
+            "on": "enemy_windup",
+            "radius": 138,
+            "min_power": 17,
+            "require": {
+              "distance_max": 102
+            }
+          },
+          "icd": 6.0,
+          "effects": [
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_raikou_extreme_speed"
+              ],
+              "reduce": 0.95
+            }
+          ],
+          "decision": "raikou_pressure_sense",
+          "vfx": "johto_raikou_lightning_run",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}

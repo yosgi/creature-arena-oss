@@ -9,9 +9,18 @@ const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d
 static func ring_pulse_radius(pulse_index: int) -> float:
 	return 42.0 + float(pulse_index) * 24.0
 
+static func lane_strike_count(move: Dictionary) -> int:
+	return clampi(int(move.get("pulse_count", 3)), 1, 5)
+
+static func lane_strike_center(origin: Vector2, direction: Vector2, length: float, index: int, count: int) -> Vector2:
+	return origin + direction * length * ((float(index) + 0.5) / float(count))
+
+static func lane_strike_radius(width: float) -> float:
+	return clampf(width * 0.5, 30.0, 54.0)
+
 static func base_damage_scale(move: Dictionary) -> float:
 	var pattern: String = String(move.get("ultimate_pattern", ""))
-	if pattern == "quake": return 0.0
+	if pattern == "quake" or bool(move.get("lane_strikes", false)): return 0.0
 	if pattern == "delayed" or pattern == "orb": return 0.25
 	if pattern == "counter": return 0.35
 	if ["channel", "laser", "storm", "aura", "ring", "spikes", "clones", "ricochet", "slam", "dash"].has(pattern): return 0.45
@@ -83,6 +92,8 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"aura", "storm", "spikes", "ring", "clones":
 			effect["duration"] = 3.0
 			effect["interval"] = 0.6
+			if pattern == "spikes" and bool(mv.get("lane_strikes", false)):
+				effect["duration"] = 0.6 * lane_strike_count(mv)
 			if pattern == "clones":
 				effect["charges"] = 2
 	if float(effect["duration"]) > 0.0:
@@ -208,8 +219,12 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		"storm":
 			radius = 120.0
 		"spikes":
-			center = e["center"] + direction * (float(pulse_index) - 2.0) * 35.0
-			radius = 36.0
+			if bool(move.get("lane_strikes", false)):
+				center = lane_strike_center(e["origin"], direction, float(e["length"]), pulse_index, lane_strike_count(move))
+				radius = lane_strike_radius(float(e["width"]))
+			else:
+				center = e["center"] + direction * (float(pulse_index) - 2.0) * 35.0
+				radius = 36.0
 		"ring":
 			center = caster.position
 			radius = ring_pulse_radius(pulse_index)

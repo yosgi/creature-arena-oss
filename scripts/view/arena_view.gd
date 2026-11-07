@@ -1899,6 +1899,11 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 		var recoil := int(ev.get("self_recoil", 0))
 		if recoil > 0:
 			_spawn_raw("-%d" % recoil, _body(caster, 2.2), Color("f0a06e"), 32.0)
+	if bool(m.get("lane_strikes", false)):
+		_tele.erase(id)
+		if caster != null:
+			_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, caster.position + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
+		return
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
@@ -2394,11 +2399,14 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		if ["aura", "ring", "counter"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
 			c = _views[str(effect.get("owner_id", ""))].position
 		var move_id := str(effect.get("move_id", ""))
+		var move := _move(move_id)
 		var col := _move_color(move_id)
 		var age := float(effect.get("age", 0.0))
 		var duration := maxf(0.1, float(effect.get("duration", 1.0)))
 		var pulse := 0.6 + 0.4 * sin(_time * 8.0)
-		if ["laser", "channel"].has(pattern):
+		if bool(move.get("lane_strikes", false)):
+			_draw_lane_strike_markers(ci, effect, move, col, int(effect.get("pulse", 0)))
+		elif ["laser", "channel"].has(pattern):
 			var origin := to_display(_vec(effect.get("origin", Vector2.ZERO)))
 			var direction := dir_to_display(_vec(effect.get("direction", Vector2.UP)))
 			var alpha := 0.10 if str(_move(move_id).get("pulse_fx", "")) == "sound" else 0.35
@@ -3546,6 +3554,10 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 	var blink_hz := lerpf(3.0, 12.0, progress)
 	var blink := sin(_time * TAU * blink_hz) > 0.0
 	var edge_col := edge if blink else base
+	var move := _move(str(d.get("move_id", "")))
+	if bool(move.get("lane_strikes", false)):
+		_draw_lane_strike_markers(ci, d, move, edge_col)
+		return
 	if str(d.get("shape", "circle")) == "line":
 		var o := to_display(_vec(d.get("origin", Vector2.ZERO)))
 		var dir := dir_to_display(_vec(d.get("direction", Vector2.UP)))
@@ -3594,6 +3606,18 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 		var caster = _views.get(str(d.get("unit_id", "")))
 		if caster != null:
 			ci.draw_dashed_line(caster.position, c, Color(base, 0.6), 2.0, 8.0)
+
+
+func _draw_lane_strike_markers(ci: CanvasItem, shape: Dictionary, move: Dictionary, col: Color, first: int = 0) -> void:
+	var origin := to_display(_vec(shape.get("origin", Vector2.ZERO)))
+	var dir := dir_to_display(_vec(shape.get("direction", Vector2.UP)))
+	var length := float(shape.get("length", 200.0))
+	var radius := UltimatePatterns.lane_strike_radius(float(shape.get("width", 48.0)))
+	var count := UltimatePatterns.lane_strike_count(move)
+	for i in range(first, count):
+		var point := UltimatePatterns.lane_strike_center(origin, dir, length, i, count)
+		ci.draw_circle(point, radius, Color(col, 0.14))
+		ci.draw_arc(point, radius, 0.0, TAU, 24, Color(col, 0.75 if i == first else 0.45), 2.0)
 
 
 func _fill_rect_dir(ci: CanvasItem, o: Vector2, dir: Vector2, length: float, width: float, col: Color) -> void:
