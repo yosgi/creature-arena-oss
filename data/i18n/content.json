@@ -465,7 +465,9 @@
     "pokemon.slugma.stage2": "Magcargo",
     "pokemon.swinub.stage1": "Swinub",
     "pokemon.swinub.stage2": "Piloswine",
-    "pokemon.corsola.stage1": "Corsola"
+    "pokemon.corsola.stage1": "Corsola",
+    "pokemon.remoraid.stage1": "Remoraid",
+    "pokemon.remoraid.stage2": "Octillery"
   },
   "zh_CN": {
     "pokemon.pikachu.stage1": "皮丘",
@@ -933,6 +935,8 @@
     "pokemon.slugma.stage2": "熔岩蜗牛",
     "pokemon.swinub.stage1": "小山猪",
     "pokemon.swinub.stage2": "长毛猪",
-    "pokemon.corsola.stage1": "太阳珊瑚"
+    "pokemon.corsola.stage1": "太阳珊瑚",
+    "pokemon.remoraid.stage1": "铁炮鱼",
+    "pokemon.remoraid.stage2": "章鱼桶"
   }
 }

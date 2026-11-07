@@ -1,0 +1,192 @@
+{
+  "family_id": "remoraid",
+  "role": "attacker",
+  "batch": "johto",
+  "forms": {
+    "remoraid": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke",
+      "identity_key": "far_sight",
+      "preferred_range": 154,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.48,
+        "kite_bias": 0.56,
+        "strafe_bias": 0.53,
+        "retreat_hp_ratio": 0.33,
+        "chase_seconds": 1.8
+      },
+      "vfx": "johto_remoraid_sightline",
+      "sfx": "cast_swish",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_remoraid.gd",
+        "phone_verified": false
+      }
+    },
+    "octillery": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "artillery",
+      "identity_key": "anchored_cannon",
+      "preferred_range": 165,
+      "action_interval_multiplier": 1,
+      "move_speed_multiplier": 1,
+      "ai_profile": {
+        "aggression": 0.43,
+        "kite_bias": 0.66,
+        "strafe_bias": 0.33,
+        "retreat_hp_ratio": 0.29,
+        "chase_seconds": 1.65
+      },
+      "vfx": "johto_octillery_steamshot",
+      "sfx": "hit_heavy",
+      "audit": {
+        "design": true,
+        "implemented": true,
+        "auto_verified": "tests/test_johto_remoraid.gd",
+        "phone_verified": false
+      }
+    }
+  },
+  "identities": {
+    "far_sight": {
+      "counters": {
+        "sight_round": {
+          "max": 1,
+          "decay_seconds": 4.6,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
+      "rules": [
+        {
+          "id": "remoraid_distant_sight",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_remoraid_water_gun"
+            ],
+            "require": {
+              "distance_min": 105
+            }
+          },
+          "icd": 3.4,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "sight_round",
+              "n": 1
+            }
+          ],
+          "decision": "remoraid_distant_sight",
+          "vfx": "johto_remoraid_sightline",
+          "sfx": ""
+        },
+        {
+          "id": "remoraid_aurora_follow",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_remoraid_aurora_beam"
+            ],
+            "require": {
+              "counter": {
+                "id": "sight_round",
+                "min": 1
+              }
+            }
+          },
+          "icd": 4.5,
+          "effects": [
+            {
+              "do": "counter_set",
+              "id": "sight_round",
+              "n": 0
+            },
+            {
+              "do": "bonus_damage",
+              "power": 6,
+              "type": "ice"
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "slow",
+              "duration": 1.3
+            }
+          ],
+          "decision": "remoraid_aurora_follow",
+          "vfx": "johto_remoraid_prism",
+          "sfx": ""
+        }
+      ]
+    },
+    "anchored_cannon": {
+      "counters": {},
+      "rules": [
+        {
+          "id": "octillery_long_scald",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_octillery_scald"
+            ],
+            "require": {
+              "distance_min": 92,
+              "target_status_not": "burn"
+            }
+          },
+          "icd": 4.8,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "burn",
+              "duration": 3.0
+            }
+          ],
+          "decision": "octillery_long_scald",
+          "vfx": "johto_octillery_steamshot",
+          "sfx": ""
+        },
+        {
+          "id": "octillery_seed_cover",
+          "trigger": {
+            "on": "hit",
+            "moves": [
+              "johto_octillery_bullet_seed"
+            ],
+            "require": {
+              "distance_max": 85
+            }
+          },
+          "icd": 4.9,
+          "effects": [
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "partner_guard",
+              "duration": 1.55
+            },
+            {
+              "do": "cooldown",
+              "moves": [
+                "johto_octillery_scald"
+              ],
+              "reduce": 0.6
+            }
+          ],
+          "decision": "octillery_seed_cover",
+          "vfx": "johto_octillery_seedshot",
+          "sfx": ""
+        }
+      ]
+    }
+  },
+  "vfx_profiles": {},
+  "sfx_sounds": {}
+}
