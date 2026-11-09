@@ -132,10 +132,10 @@
       "display_name": "PLAY ROUGH",
       "type": "fairy",
       "kind": "melee",
-      "power": 12.5,
+      "power": 11.5,
       "range": 52,
       "windup": 0.31,
-      "cooldown": 3.52,
+      "cooldown": 3.8,
       "vfx_profile": "play_rough",
       "sfx": "hit_heavy",
       "canon": {

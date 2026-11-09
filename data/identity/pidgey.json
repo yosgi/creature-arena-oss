@@ -65,7 +65,7 @@
           "range": 85
         },
         "canon_gust": {
-          "power": 18,
+          "power": 21,
           "cooldown": 1.2,
           "notes": "比比鸟以阵风构成稳定远程输出。"
         }

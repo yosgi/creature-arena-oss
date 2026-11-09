@@ -25,10 +25,11 @@
       "partner_skill": "canon_charm",
       "move_tuning": {
         "canon_echoed_voice": {
-          "power": 23,
+          "power": 27,
           "cooldown": 1.72,
           "notes": "提高胖丁回声的威力和弹速，唱歌的反制窗口维持不变。",
-          "projectile_speed": 375
+          "projectile_speed": 375,
+          "windup": 0.38
         },
         "canon_sing": {
           "range": 130,
@@ -75,7 +76,7 @@
           "notes": "胖可丁的唱歌覆盖更大：射程 165 → 150（比胖丁 130 远）、前摇 0.76 → 0.85 秒，CD 13 → 10 秒；仍可在前摇时退出射程躲开。"
         },
         "canon_echoed_voice": {
-          "power": 24,
+          "power": 28,
           "cooldown": 1.7,
           "notes": "胖可丁延续回声叠层打法，维持比胖丁略强的单发和更短的冷却。",
           "projectile_speed": 375

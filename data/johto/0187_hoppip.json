@@ -156,10 +156,10 @@
       "display_name": "BULLET SEED",
       "type": "grass",
       "kind": "volley",
-      "power": 12,
+      "power": 14,
       "range": 188,
       "windup": 0.36,
-      "cooldown": 2.6,
+      "cooldown": 2.42,
       "vfx_profile": "bullet_seed",
       "sfx": "cast_swish",
       "canon": {
@@ -169,7 +169,7 @@
         "name_en": "Bullet Seed",
         "name_zh": "种子机关枪"
       },
-      "projectile_speed": 352,
+      "projectile_speed": 337,
       "count": 3,
       "spread_deg": 30,
       "action_start_interval": 2.1

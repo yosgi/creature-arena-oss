@@ -84,10 +84,10 @@
       "display_name": "NIGHT SHADE",
       "type": "ghost",
       "kind": "projectile",
-      "power": 24,
+      "power": 26,
       "range": 172,
       "windup": 0.39,
-      "cooldown": 3.1,
+      "cooldown": 2.88,
       "vfx_profile": "johto_smeargle_negative",
       "sfx": "cast_swish",
       "canon": {
@@ -97,7 +97,7 @@
         "name_en": "Night Shade",
         "name_zh": "黑夜魔影"
       },
-      "projectile_speed": 315,
+      "projectile_speed": 345,
       "action_start_interval": 2.1
     },
     "johto_smeargle_muddy_water": {

@@ -23,7 +23,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_headbutt": {
+          "notes": "微调本形态的主要招式输出，保留原配招。",
+          "power": 15,
+          "cooldown": 1.62
+        }
+      },
+      "moves": [
+        "canon_headbutt",
+        "canon_focus_energy"
+      ]
     }
   },
   "identities": {

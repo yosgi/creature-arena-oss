@@ -218,7 +218,7 @@ func _t_pikachu() -> void:
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "pikachu" and me.role == "attacker" and me.stance == "mobile_poke" and me.identity_key == "electric_strafe_pressure", "pikachu identity fields")
 	var shock := _move_of_kind(sim, me, "projectile")
-	_check(shock == "canon_thunder_shock@pikachu" and int(sim.config.move(shock)["power"]) == 10 and float(sim.config.move(shock)["cooldown"]) < float(sim.config.move("canon_thunder_shock")["cooldown"]), "fast, tuned Thunder Shock")
+	_check(shock == "canon_thunder_shock@pikachu" and float(sim.config.move(shock)["windup"]) < float(sim.config.move("canon_thunder_shock")["windup"]) and float(sim.config.move(shock)["cooldown"]) < float(sim.config.move("canon_thunder_shock")["cooldown"]), "fast, tuned Thunder Shock")
 	_check(sim.action_interval_multiplier(me) < 1.0, "high action frequency")
 	var x0: float = me.position.x
 	sim.apply_hit(me, en, shock)

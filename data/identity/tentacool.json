@@ -57,15 +57,15 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 9,
-          "cooldown": 2.08,
-          "notes": "毒击间隔加长，中毒窗口缩短，保留贴身施毒能力。",
+          "power": 7.75,
+          "cooldown": 2.3,
+          "notes": "降低毒刺水母毒击的连续直伤，保留附带中毒。",
           "duration": 2.4
         },
         "canon_water_pulse": {
-          "power": 8.5,
-          "cooldown": 2.38,
-          "notes": "降低毒刺水母的远距离消耗，保留毒击的近身压制。"
+          "power": 7.75,
+          "cooldown": 2.58,
+          "notes": "降低该形态水之波动的持续消耗，保留射程和命中效果。"
         }
       },
       "vfx": "identity_tentacruel",

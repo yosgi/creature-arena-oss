@@ -63,10 +63,12 @@
       ],
       "move_tuning": {
         "canon_psybeam": {
-          "power": 17,
+          "power": 20.5,
           "windup": 0.7,
           "range": 240,
-          "notes": "勇基拉的狙击光线：前摇 0.42 → 0.7 秒、威力 12 → 17、射程 230 → 240；高伤但前摇明显。"
+          "notes": "勇基拉的狙击光线：前摇 0.42 → 0.7 秒、威力 12 → 17、射程 230 → 240；高伤但前摇明显。",
+          "projectile_speed": 355,
+          "cooldown": 1.95
         }
       },
       "vfx": "identity_kadabra",
@@ -101,7 +103,7 @@
       ],
       "move_tuning": {
         "canon_psyshock": {
-          "power": 15,
+          "power": 16.5,
           "windup": 0.65,
           "cooldown": 2.2,
           "notes": "胡地主炮：前摇 0.42 → 0.65 秒、威力 13 → 15、CD 2.46 → 2.2 秒；命中附带小范围精神爆裂，预知层数再追加破绽。"

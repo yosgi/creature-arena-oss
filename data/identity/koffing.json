@@ -39,7 +39,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_sludge": {
+          "notes": "微调本形态的主要招式输出，保留原配招。",
+          "power": 14,
+          "projectile_speed": 325
+        }
+      },
+      "moves": [
+        "canon_sludge",
+        "canon_poison_gas"
+      ]
     }
   },
   "identities": {

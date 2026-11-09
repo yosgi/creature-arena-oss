@@ -63,10 +63,10 @@
       "display_name": "HIDDEN POWER — PULSE",
       "type": "psychic",
       "kind": "projectile",
-      "power": 20,
+      "power": 23,
       "range": 190,
       "windup": 0.34,
-      "cooldown": 2.5,
+      "cooldown": 2.3,
       "vfx_profile": "johto_unown_runes",
       "sfx": "cast_swish",
       "canon": {
@@ -76,14 +76,14 @@
         "name_en": "Hidden Power",
         "name_zh": "觉醒力量"
       },
-      "projectile_speed": 332,
+      "projectile_speed": 347,
       "action_start_interval": 2.05
     },
     "johto_unown_hidden_power_fan": {
       "display_name": "HIDDEN POWER — FAN",
       "type": "fighting",
       "kind": "volley",
-      "power": 8,
+      "power": 8.75,
       "range": 155,
       "windup": 0.41,
       "cooldown": 3.1,

@@ -43,10 +43,10 @@
       "display_name": "CHILLING WATER",
       "type": "water",
       "kind": "projectile",
-      "power": 17,
+      "power": 14.5,
       "range": 193,
       "windup": 0.48,
-      "cooldown": 2.95,
+      "cooldown": 3.3,
       "vfx_profile": "water_pulse",
       "sfx": "cast_swish",
       "canon": {

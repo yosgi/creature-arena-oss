@@ -48,8 +48,8 @@
       ],
       "move_tuning": {
         "canon_aqua_tail": {
-          "power": 16,
-          "cooldown": 1.8,
+          "power": 15,
+          "cooldown": 1.93,
           "notes": "暴鲤龙水流尾保留重击感，连续压制略放缓。"
         },
         "canon_dragon_breath": {

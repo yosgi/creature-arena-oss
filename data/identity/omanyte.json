@@ -54,7 +54,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_water_pulse": {
+          "notes": "降低该形态水之波动的持续消耗，保留射程和命中效果。",
+          "power": 10.5,
+          "cooldown": 2.18
+        }
+      },
+      "moves": [
+        "canon_water_pulse",
+        "canon_withdraw"
+      ]
     }
   },
   "identities": {

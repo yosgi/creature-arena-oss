@@ -63,10 +63,10 @@
       "display_name": "ICY WIND",
       "type": "ice",
       "kind": "volley",
-      "power": 9,
+      "power": 10.5,
       "range": 151,
       "windup": 0.36,
-      "cooldown": 3.18,
+      "cooldown": 2.98,
       "vfx_profile": "johto_delibird_snow_breeze",
       "sfx": "cast_swish",
       "canon": {
@@ -88,7 +88,7 @@
       "power": 19,
       "range": 110,
       "windup": 0.28,
-      "cooldown": 4.4,
+      "cooldown": 4.12,
       "vfx_profile": "johto_delibird_dive",
       "sfx": "cast_swish",
       "canon": {

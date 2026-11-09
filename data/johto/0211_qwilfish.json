@@ -86,7 +86,7 @@
       "power": 22,
       "range": 148,
       "windup": 0.43,
-      "cooldown": 3.3,
+      "cooldown": 3.04,
       "vfx_profile": "johto_qwilfish_salt_spray",
       "sfx": "cast_swish",
       "canon": {

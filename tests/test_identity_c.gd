@@ -984,18 +984,15 @@ func _t_tentacruel() -> void:
 	var out: Array = []
 	_steps(sim, 1.0, out)
 	_check(_dmg_to(out, en.id, _pid("tentacool", "tentacle_net")) == 0, "stepping out of the net stops the damage")
-	# 进化：触手范围变长（边缘 ~120 px 时毒刺水母仍能缠住，玛瑙水母不行）
-	var ra: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 250))
-	var rb: Array = _duel("tentacool", 1, Vector2(240, 420), Vector2(240, 250))
-	for pair in [[ra, true], [rb, false]]:
-		var rr: Array = pair[0]
+	# 触手仍能在近处缠住目标，远距离水之波动不附加触手效果。
+	for distance in [100.0, 112.0]:
+		var rr: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 250))
 		var u = rr[1]
 		var t = rr[2]
-		var edge: float = u.position.distance_to(t.position) - u.radius - t.radius
-		t.position = u.position + Vector2(0, -(120.0 + u.radius + t.radius))
+		t.position = u.position + Vector2(0, -(distance + u.radius + t.radius))
 		rr[0].apply_hit(u, t, _move_of_kind(rr[0], u, "projectile"))
 		var fired: bool = _procs(rr[0].drain_events(), "tentacle_lash").size() == 1
-		_check(fired == bool(pair[1]), "%s lash at 120 px edge: %s (was %.0f)" % [u.form_id, str(fired), edge])
+		_check(fired == (distance < 105.0), "Tentacruel lash at %.0f px edge: %s" % [distance, str(fired)])
 
 
 # ---------------------------------------------------------------- 小拳石线

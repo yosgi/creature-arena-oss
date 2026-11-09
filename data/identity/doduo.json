@@ -71,9 +71,10 @@
       ],
       "move_tuning": {
         "canon_pluck": {
-          "power": 13,
+          "power": 16,
           "windup": 0.28,
-          "notes": "嘟嘟利啄食威力 16 → 13、前摇 0.34 → 0.28 秒；连段仍由势能与加速提供。"
+          "notes": "嘟嘟利啄食威力 16 → 13、前摇 0.34 → 0.28 秒；连段仍由势能与加速提供。",
+          "range": 54
         }
       },
       "vfx": "identity_dodrio",

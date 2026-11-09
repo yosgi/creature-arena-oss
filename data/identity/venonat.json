@@ -59,6 +59,11 @@
         "canon_poison_powder": {
           "windup": 0.8,
           "notes": "毒粉前摇 0.6 → 0.8 秒，与毛球一致：多目标减益的代价是更长的施放空档。"
+        },
+        "canon_air_slash": {
+          "notes": "微调本形态的主要招式输出，保留原配招。",
+          "power": 14.5,
+          "cooldown": 2.14
         }
       },
       "vfx": "identity_venomoth",

@@ -86,10 +86,10 @@
       "display_name": "STOMPING TANTRUM",
       "type": "ground",
       "kind": "melee",
-      "power": 20,
+      "power": 18.5,
       "range": 64,
       "windup": 0.37,
-      "cooldown": 3.16,
+      "cooldown": 3.36,
       "vfx_profile": "johto_entei_volcanic_step",
       "sfx": "hit_heavy",
       "canon": {
