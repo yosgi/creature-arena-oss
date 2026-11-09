@@ -64,8 +64,10 @@
       },
       "move_tuning": {
         "canon_dragon_breath": {
-          "power": 14,
-          "notes": "加强快龙之前两阶段的龙息输出，保留原有的麻痹效果。"
+          "power": 19,
+          "notes": "增强哈克龙靠龙息维持交战的能力，保留麻痹与最终形态的配招。",
+          "cooldown": 1.88,
+          "projectile_speed": 315
         }
       },
       "moves": [

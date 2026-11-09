@@ -109,10 +109,10 @@
       "display_name": "WATER PULSE",
       "type": "water",
       "kind": "projectile",
-      "power": 14,
+      "power": 12,
       "range": 205,
       "windup": 0.42,
-      "cooldown": 2.4,
+      "cooldown": 2.58,
       "vfx_profile": "water_pulse",
       "sfx": "cast_swish",
       "canon": {

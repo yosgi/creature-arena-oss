@@ -51,9 +51,10 @@
       ],
       "move_tuning": {
         "canon_seed_bomb": {
-          "power": 16,
-          "cooldown": 2.16,
-          "notes": "提升椰蛋树种子炸弹的输出，催眠机制保持原样。"
+          "power": 19,
+          "cooldown": 2.06,
+          "notes": "提升椰蛋树种子炸弹的输出，催眠机制保持原样。",
+          "projectile_speed": 330
         }
       }
     }

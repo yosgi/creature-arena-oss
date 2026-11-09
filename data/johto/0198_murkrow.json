@@ -63,10 +63,10 @@
       "display_name": "AIR CUTTER",
       "type": "flying",
       "kind": "projectile",
-      "power": 15,
+      "power": 16,
       "range": 183,
       "windup": 0.34,
-      "cooldown": 2.56,
+      "cooldown": 2.52,
       "vfx_profile": "air_cutter",
       "sfx": "cast_swish",
       "canon": {
