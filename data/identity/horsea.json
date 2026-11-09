@@ -52,7 +52,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_water_pulse": {
+          "power": 9.5,
+          "cooldown": 2.45,
+          "notes": "降低海刺龙的常态输出，保留远距狙击和刺龙王的进化收益。"
+        }
+      },
+      "moves": [
+        "canon_water_pulse",
+        "canon_agility"
+      ]
     },
     "kingdra": {
       "stage": 3,
@@ -193,7 +204,7 @@
             {
               "do": "apply_status",
               "status": "speed_down_1",
-              "duration": 2.5,
+              "duration": 1.75,
               "to": "target"
             },
             {

@@ -243,11 +243,13 @@ func _t_data() -> void:
 			_check(src in ["unite", "unite_extended", "project"], "%s role_source %s" % [form_id, src])
 			if src != "project":
 				_check(String(e.get("source_url", "")).begins_with("https://unite.pokemon.com/"), "%s official source has a UNITE url" % form_id)
-			# 多数形态直接使用 curated 配招；宝石海星显式写入相同两招，以便应用形态专属调参。
+			# 调整数值的形态显式写入相同两招，保留审核配招。
 			for f in ["signature", "partner_skill"]:
 				_check(not e.has(f), "%s keeps its curated %s" % [form_id, f])
 			if form_id == "starmie":
 				_check(e.get("moves", []) == ["canon_psyshock", "canon_recover"] and e.has("move_tuning"), "starmie tuned curated moves")
+			elif form_id == "seadra":
+				_check(e.get("moves", []) == ["canon_water_pulse", "canon_agility"] and e.get("move_tuning", {}).keys() == ["canon_water_pulse"], "seadra tunes Water Pulse while keeping the curated kit")
 			else:
 				_check(not e.has("moves") and not e.has("move_tuning"), "%s keeps curated moves without override" % form_id)
 			var key := String(e.get("identity_key", ""))

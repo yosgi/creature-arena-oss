@@ -26,7 +26,17 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_dragon_breath": {
+          "power": 14,
+          "notes": "加强快龙之前两阶段的龙息输出，保留原有的麻痹效果。"
+        }
+      },
+      "moves": [
+        "canon_dragon_breath",
+        "canon_agility"
+      ]
     },
     "dragonair": {
       "stage": 2,
@@ -51,7 +61,17 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_dragon_breath": {
+          "power": 14,
+          "notes": "加强快龙之前两阶段的龙息输出，保留原有的麻痹效果。"
+        }
+      },
+      "moves": [
+        "canon_dragon_breath",
+        "canon_agility"
+      ]
     },
     "dragonite": {
       "stage": 3,

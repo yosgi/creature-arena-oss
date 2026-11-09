@@ -102,7 +102,7 @@ func _check_routes(cfg) -> void:
 				and fighter.partner_skill_id == "canon_wide_guard", "legacy Hitmonlee keeps its original combat stats and kit")
 		elif route == "hitmonchan":
 			check(fighter.max_hp == 201 and fighter.attack == 16 and fighter.defense == 15 and is_equal_approx(fighter.speed, 90.0)
-				and is_equal_approx(fighter.radius, 18.0) and fighter.move_ids == ["canon_low_kick", "canon_bulk_up"]
+				and is_equal_approx(fighter.radius, 18.0) and fighter.move_ids == ["canon_low_kick@hitmonchan", "canon_bulk_up"]
 				and fighter.partner_skill_id == "canon_quick_guard", "legacy Hitmonchan keeps its original combat stats and kit")
 	check(openings[0] == openings[1] and openings[0] == openings[2], "all branches use the same opening stats and moves")
 

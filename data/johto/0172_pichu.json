@@ -56,7 +56,7 @@
       "type": "normal",
       "kind": "melee",
       "power": 12,
-      "range": 49,
+      "range": 57,
       "windup": 0.21,
       "cooldown": 2.65,
       "vfx_profile": "fake_out",

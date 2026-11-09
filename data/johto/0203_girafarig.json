@@ -63,10 +63,10 @@
       "display_name": "PSYBEAM",
       "type": "psychic",
       "kind": "projectile",
-      "power": 17,
+      "power": 21,
       "range": 199,
       "windup": 0.37,
-      "cooldown": 2.82,
+      "cooldown": 2.6,
       "vfx_profile": "psybeam",
       "sfx": "cast_swish",
       "canon": {
@@ -76,7 +76,7 @@
         "name_en": "Psybeam",
         "name_zh": "幻象光线"
       },
-      "projectile_speed": 333,
+      "projectile_speed": 350,
       "action_start_interval": 2.09
     },
     "johto_girafarig_stomp": {
@@ -84,7 +84,7 @@
       "type": "normal",
       "kind": "melee",
       "power": 17,
-      "range": 52,
+      "range": 61,
       "windup": 0.29,
       "cooldown": 2.74,
       "vfx_profile": "johto_girafarig_hoof",

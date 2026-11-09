@@ -75,7 +75,7 @@ func _test_kit(cfg) -> void:
 	unit.signature_charge = 1.0
 	check(sim.rules.find_signature_card("a1", unit.id).is_empty(), "Cleffa may charge but cannot cast")
 	sim.evolve_unit(unit)
-	check(unit.form_id == "clefairy" and unit.move_ids == ["canon_disarming_voice","canon_moonlight@clefairy"], "Clefairy retains the Moonlight kit")
+	check(unit.form_id == "clefairy" and unit.move_ids == ["canon_disarming_voice@clefairy","canon_moonlight@clefairy"], "Clefairy retains the Moonlight kit")
 	check(unit.signature_charge == 1.0 and sim.rules.find_signature_card("a1", unit.id).is_empty(), "Clefairy retains charge without an ultimate card")
 	sim.evolve_unit(unit)
 	check(unit.form_id == "clefable" and unit.move_ids == ["canon_dazzling_gleam@clefable","canon_moonlight@clefable"], "Clefable retains its previous skills")

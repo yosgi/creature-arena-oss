@@ -89,7 +89,7 @@
       "display_name": "SILVER WIND",
       "type": "bug",
       "kind": "projectile",
-      "power": 15,
+      "power": 18,
       "range": 207,
       "windup": 0.42,
       "cooldown": 2.5,

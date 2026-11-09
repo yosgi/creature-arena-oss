@@ -263,9 +263,12 @@ func _t_data() -> void:
 			if int(e["stage"]) > 1:
 				_check(en_t.has("identity.%s.evolve" % form_id) and zh_t.has("identity.%s.evolve" % form_id), "text identity.%s.evolve" % form_id)
 			_check(en_t.has("identity.%s.%s.name" % [fam_id, key]) and zh_t.has("identity.%s.%s.name" % [fam_id, key]), "identity name text for %s" % key)
-			# 101–151 形态不在 canon learners 里：本批不覆盖配招 / 不派生招式
-			for f in ["moves", "signature", "partner_skill", "move_tuning"]:
-				_check(not e.has(f), "%s keeps its curated %s (no override)" % [form_id, f])
+			for f in ["signature", "partner_skill"]:
+				_check(not e.has(f), "%s keeps its curated %s" % [form_id, f])
+			if form_id == "hitmonchan":
+				_check(e.get("moves", []) == ["canon_low_kick", "canon_bulk_up"] and e.get("move_tuning", {}).keys() == ["canon_low_kick"], "hitmonchan tunes Low Kick while keeping the curated kit")
+			else:
+				_check(not e.has("moves") and not e.has("move_tuning"), "%s keeps curated moves without override" % form_id)
 			var vfx := String(e.get("vfx", ""))
 			var prof: Dictionary = (fam.get("vfx_profiles", {}) as Dictionary).get(vfx, {})
 			_check(prof.has("cast") and prof.has("impact") and prof.has("low") and prof.has("travel") and prof.has("type"), "%s vfx profile %s complete" % [form_id, vfx])

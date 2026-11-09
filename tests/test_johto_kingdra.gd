@@ -41,7 +41,7 @@ func _initialize() -> void:
 	check(dragon.form_id == "horsea" and dragon.type == "water" and dragon.secondary_type == "" and dragon.move_ids == ["canon_water_gun","canon_agility"], "Horsea keeps its old kit and type")
 	dragon.signature_charge = 1.0
 	sim.evolve_unit(dragon)
-	check(dragon.form_id == "seadra" and dragon.identity_key == "sniper_current" and dragon.type == "water" and dragon.secondary_type == "" and dragon.move_ids == ["canon_water_pulse","canon_agility"], "Seadra retains its kit, identity, and type")
+	check(dragon.form_id == "seadra" and dragon.identity_key == "sniper_current" and dragon.type == "water" and dragon.secondary_type == "" and dragon.move_ids == ["canon_water_pulse@seadra","canon_agility"], "Seadra retains its kit, identity, and type")
 	check(sim.rules.find_signature_card("player", dragon.id).is_empty(), "the old second form now banks charge for Kingdra")
 	dragon.hp -= 33
 	var seadra_max_hp: int = dragon.max_hp

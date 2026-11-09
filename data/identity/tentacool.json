@@ -60,6 +60,11 @@
           "power": 9,
           "cooldown": 1.7,
           "notes": "毒击威力 17 → 9、CD 1.38 → 1.7 秒：减少高频直伤，保留中毒与近身压制。"
+        },
+        "canon_water_pulse": {
+          "power": 10.5,
+          "cooldown": 2.25,
+          "notes": "降低毒刺水母的远距离消耗，保留毒击的近身压制。"
         }
       },
       "vfx": "identity_tentacruel",

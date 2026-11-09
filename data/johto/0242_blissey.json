@@ -20,10 +20,10 @@
       "display_name": "DISARMING VOICE",
       "type": "fairy",
       "kind": "projectile",
-      "power": 17,
+      "power": 21,
       "range": 171,
       "windup": 0.4,
-      "cooldown": 3.24,
+      "cooldown": 3.05,
       "vfx_profile": "johto_blissey_voice_notes",
       "sfx": "cast_swish",
       "canon": {

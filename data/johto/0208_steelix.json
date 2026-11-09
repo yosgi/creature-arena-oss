@@ -20,7 +20,7 @@
       "display_name": "IRON TAIL",
       "type": "steel",
       "kind": "melee",
-      "power": 20,
+      "power": 17,
       "range": 69,
       "windup": 0.43,
       "cooldown": 3.11,

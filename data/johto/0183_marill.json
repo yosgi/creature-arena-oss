@@ -132,7 +132,7 @@
       "display_name": "PLAY ROUGH",
       "type": "fairy",
       "kind": "melee",
-      "power": 15,
+      "power": 14,
       "range": 52,
       "windup": 0.31,
       "cooldown": 3.2,

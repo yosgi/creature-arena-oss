@@ -1445,10 +1445,17 @@ func _snapshot_compare(sim, label: String) -> void:
 
 
 func _test_snapshot_v3() -> void:
+	# 木桶快照独立于对局中 AI 的出招和走位。
+	var barrel_sim = _new_sim(46, _quiet)
+	var barrel := _inject_barrel(barrel_sim, Vector2(240, 300))
+	barrel_sim.damage_barrel(barrel, 1, barrel_sim.get_active_unit("player"))
+	_check(int(barrel["hp"]) < int(barrel["max_hp"]), "captured damaged barrel state")
+	_snapshot_compare(barrel_sim, "barrel")
+
 	var sim = _new_sim(46, func(d: Dictionary) -> void:
 		(d["resources"]["pokeballs"] as Dictionary)["start"] = 5, true)
 	sim.set_tactics_enabled("player", true)
-	var got := {"partner": false, "barrel": false, "status": false, "evolved": false, "cooldown": false}
+	var got := {"partner": false, "status": false, "evolved": false, "cooldown": false}
 	while not sim.is_over and sim.elapsed < 175.0:
 		sim.step()
 		_drain(sim)
@@ -1457,9 +1464,6 @@ func _test_snapshot_v3() -> void:
 			if p.state != "entering":
 				got["partner"] = true
 				_snapshot_compare(sim, "partner")
-		if not got["barrel"] and not sim.barrels.is_empty() and String(sim.barrels[0]["state"]) == "landed" and int(sim.barrels[0]["hp"]) < int(sim.barrels[0]["max_hp"]):
-			got["barrel"] = true
-			_snapshot_compare(sim, "barrel")
 		if not got["status"]:
 			for u in sim.all_on_field_units():
 				if not u.statuses.is_empty():

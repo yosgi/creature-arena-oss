@@ -132,7 +132,7 @@
       "display_name": "AIR SLASH",
       "type": "flying",
       "kind": "projectile",
-      "power": 17,
+      "power": 15,
       "range": 220,
       "windup": 0.4,
       "cooldown": 2.75,

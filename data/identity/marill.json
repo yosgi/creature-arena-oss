@@ -139,7 +139,7 @@
             {
               "do": "bonus_damage",
               "type": "fairy",
-              "power": 6
+              "power": 4
             },
             {
               "do": "buff",

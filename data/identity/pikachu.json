@@ -32,11 +32,11 @@
       "partner_skill": "canon_electroweb",
       "move_tuning": {
         "canon_thunder_shock": {
-          "power": 10,
+          "power": 12,
           "cooldown": 1.1,
           "windup": 0.28,
           "projectile_speed": 400,
-          "notes": "皮卡丘电击保持快速出手，单发伤害略升以弥补高机动走位的空档。"
+          "notes": "提高皮卡丘电击的单发伤害，弥补高机动走位的输出空档。"
         }
       },
       "vfx": "identity_pikachu",
