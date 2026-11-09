@@ -32,7 +32,7 @@
       "partner_skill": "canon_electroweb",
       "move_tuning": {
         "canon_thunder_shock": {
-          "power": 12,
+          "power": 15,
           "cooldown": 1.1,
           "windup": 0.28,
           "projectile_speed": 400,
@@ -76,8 +76,8 @@
       "partner_skill": "canon_wild_charge",
       "move_tuning": {
         "canon_thunderbolt": {
-          "power": 13,
-          "cooldown": 1.8,
+          "power": 15,
+          "cooldown": 1.66,
           "windup": 0.34,
           "notes": "雷丘十万伏特单发略强，连锁电弧和静电场仍是范围特色。"
         }

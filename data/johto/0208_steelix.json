@@ -23,7 +23,7 @@
       "power": 17,
       "range": 69,
       "windup": 0.43,
-      "cooldown": 3.11,
+      "cooldown": 3.29,
       "vfx_profile": "iron_tail",
       "sfx": "hit_heavy",
       "canon": {
@@ -39,10 +39,10 @@
       "display_name": "DRAGON BREATH",
       "type": "dragon",
       "kind": "projectile",
-      "power": 14,
+      "power": 12,
       "range": 172,
       "windup": 0.46,
-      "cooldown": 3.5,
+      "cooldown": 3.75,
       "vfx_profile": "dragon_breath",
       "sfx": "cast_swish",
       "canon": {

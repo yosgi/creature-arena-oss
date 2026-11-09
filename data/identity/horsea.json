@@ -55,8 +55,8 @@
       },
       "move_tuning": {
         "canon_water_pulse": {
-          "power": 9.5,
-          "cooldown": 2.45,
+          "power": 9,
+          "cooldown": 2.68,
           "notes": "降低海刺龙的常态输出，保留远距狙击和刺龙王的进化收益。"
         }
       },

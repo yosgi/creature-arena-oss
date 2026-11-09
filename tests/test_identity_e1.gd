@@ -267,6 +267,8 @@ func _t_data() -> void:
 				_check(not e.has(f), "%s keeps its curated %s" % [form_id, f])
 			if form_id == "hitmonchan":
 				_check(e.get("moves", []) == ["canon_low_kick", "canon_bulk_up"] and e.get("move_tuning", {}).keys() == ["canon_low_kick"], "hitmonchan tunes Low Kick while keeping the curated kit")
+			elif form_id == "exeggutor":
+				_check(e.get("moves", []) == ["canon_seed_bomb", "canon_hypnosis"] and e.get("move_tuning", {}).keys() == ["canon_seed_bomb"], "exeggutor tunes Seed Bomb while keeping the curated kit")
 			else:
 				_check(not e.has("moves") and not e.has("move_tuning"), "%s keeps curated moves without override" % form_id)
 			var vfx := String(e.get("vfx", ""))

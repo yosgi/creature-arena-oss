@@ -63,10 +63,10 @@
       "display_name": "SONIC BOOM",
       "type": "normal",
       "kind": "projectile",
-      "power": 16,
+      "power": 18,
       "range": 198,
       "windup": 0.3,
-      "cooldown": 2.28,
+      "cooldown": 2.04,
       "vfx_profile": "johto_yanma_wave",
       "sfx": "cast_swish",
       "canon": {
@@ -83,7 +83,7 @@
       "display_name": "AIR CUTTER",
       "type": "flying",
       "kind": "volley",
-      "power": 11,
+      "power": 13,
       "range": 187,
       "windup": 0.39,
       "cooldown": 2.78,
@@ -96,7 +96,7 @@
         "name_en": "Air Cutter",
         "name_zh": "空气利刃"
       },
-      "projectile_speed": 341,
+      "projectile_speed": 390,
       "count": 2,
       "spread_deg": 20,
       "action_start_interval": 2.03

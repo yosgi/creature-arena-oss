@@ -33,8 +33,9 @@
           "notes": "月光 CD 13 → 16 秒：恢复月环仍在脚下留下，降低重复治疗频率。"
         },
         "canon_disarming_voice": {
-          "power": 12,
-          "notes": "增加皮皮的进攻回报，月光冷却维持不变。"
+          "power": 16,
+          "notes": "提高皮皮魅惑之声的威力和弹速，月光冷却维持不变。",
+          "projectile_speed": 370
         }
       },
       "vfx": "identity_clefairy",
@@ -69,9 +70,9 @@
       "partner_skill": "canon_life_dew",
       "move_tuning": {
         "canon_dazzling_gleam": {
-          "power": 11,
-          "cooldown": 2.85,
-          "notes": "魔法闪耀威力 11、CD 2.85 秒，月光冷却维持不变。"
+          "power": 13,
+          "cooldown": 2.5,
+          "notes": "提高皮可西魔法闪耀的威力，缩短冷却，月光冷却维持不变。"
         },
         "canon_moonlight": {
           "cooldown": 16.0,

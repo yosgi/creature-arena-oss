@@ -60,14 +60,15 @@
       ],
       "move_tuning": {
         "canon_razor_shell": {
-          "power": 10,
-          "cooldown": 1.8,
-          "notes": "贝壳刃威力 17 → 10、CD 1.51 → 1.8 秒：降低持续近战输出，保留刺甲贝的反击定位。"
+          "power": 9.5,
+          "cooldown": 2.38,
+          "duration": 1.25,
+          "notes": "缩短贝壳刃的破防窗口，让对手有机会在两次命中之间恢复防御。"
         },
         "canon_ice_shard": {
           "power": 10,
-          "cooldown": 1.9,
-          "notes": "刺甲贝改成近身贝壳刃 + 冰砾：冰砾 CD 1.71 → 1.9 秒，保留中距离补刀但不让它成为远程炮台；主要伤害来自对突进者的反刺。"
+          "cooldown": 2.1,
+          "notes": "拉长冰砾冷却，保留中距离补刀。"
         }
       },
       "vfx": "identity_cloyster",
