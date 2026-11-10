@@ -53,7 +53,7 @@
           "cooldown": 2.1,
           "range": 220,
           "notes": "妙蛙草更靠后压制：射程 205 → 220、CD 2.4 → 2.1 秒；荆棘区负责封路，单发威力不变。",
-          "power": 18,
+          "power": 18.5,
           "projectile_speed": 335
         }
       },
@@ -85,9 +85,10 @@
       "move_tuning": {
         "razor_leaf": {
           "cooldown": 2.0,
-          "power": 15.5,
+          "power": 16.25,
           "range": 225,
-          "notes": "妙蛙花靠蓄力绽放兑现标记：CD 2.4 → 2.0 秒更快攒日光，威力 16 → 14、射程 205 → 225，平时的单发更轻。"
+          "notes": "妙蛙花靠蓄力绽放兑现标记：CD 2.4 → 2.0 秒更快攒日光，威力 16 → 14、射程 205 → 225，平时的单发更轻。",
+          "projectile_speed": 275
         }
       },
       "vfx": "identity_venusaur",

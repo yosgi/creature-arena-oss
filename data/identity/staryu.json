@@ -43,10 +43,11 @@
         "canon_psyshock": {
           "power": 14,
           "cooldown": 2.48,
-          "notes": "宝石海星精神冲击仍是主输出，降低持续远程压制。"
+          "notes": "宝石海星精神冲击仍是主输出，降低持续远程压制。",
+          "projectile_speed": 335
         },
         "canon_recover": {
-          "heal_pct": 0.10,
+          "heal_pct": 0.1075,
           "cooldown": 16.0,
           "notes": "自我再生的频率和单次治疗下降，给对手可见的击败窗口。"
         }

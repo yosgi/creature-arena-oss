@@ -174,7 +174,7 @@
       "type": "dark",
       "kind": "projectile",
       "power": 21,
-      "range": 178,
+      "range": 190,
       "windup": 0.45,
       "cooldown": 3.33,
       "vfx_profile": "johto_houndoom_dusk_bolt",
@@ -186,7 +186,7 @@
         "name_en": "Dark Pulse",
         "name_zh": "恶之波动"
       },
-      "projectile_speed": 306,
+      "projectile_speed": 356,
       "action_start_interval": 2.17
     },
     "johto_houndoom_inferno": {

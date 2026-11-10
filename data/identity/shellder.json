@@ -60,10 +60,11 @@
       ],
       "move_tuning": {
         "canon_razor_shell": {
-          "power": 9.5,
+          "power": 11.5,
           "cooldown": 2.38,
           "duration": 1.25,
-          "notes": "缩短贝壳刃的破防窗口，让对手有机会在两次命中之间恢复防御。"
+          "notes": "缩短贝壳刃的破防窗口，让对手有机会在两次命中之间恢复防御。",
+          "range": 55
         },
         "canon_ice_shard": {
           "power": 11.5,
@@ -177,7 +178,7 @@
             },
             {
               "do": "bonus_damage",
-              "power": 5,
+              "power": 6.75,
               "type": "ice",
               "to": "target"
             },

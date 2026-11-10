@@ -32,10 +32,10 @@
       "partner_skill": "canon_electroweb",
       "move_tuning": {
         "canon_thunder_shock": {
-          "power": 17,
+          "power": 17.75,
           "cooldown": 1.1,
           "windup": 0.24,
-          "projectile_speed": 400,
+          "projectile_speed": 435,
           "notes": "缩短出手前摇并提高单发回报，保留皮卡丘的快速点射。"
         },
         "canon_quick_attack": {
@@ -82,7 +82,7 @@
         "canon_thunderbolt": {
           "power": 15,
           "cooldown": 1.66,
-          "windup": 0.34,
+          "windup": 0.31,
           "notes": "雷丘十万伏特单发略强，连锁电弧和静电场仍是范围特色。"
         }
       },
