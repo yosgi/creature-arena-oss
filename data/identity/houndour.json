@@ -152,7 +152,7 @@
               "do": "apply_status",
               "to": "target",
               "status": "heal_block",
-              "duration": 1.55
+              "duration": 1.82
             }
           ],
           "decision": "houndoom_scorched_pulse",

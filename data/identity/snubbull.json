@@ -166,7 +166,7 @@
               "target_status": "slow"
             }
           },
-          "icd": 5.2,
+          "icd": 4.85,
           "effects": [
             {
               "do": "apply_status",

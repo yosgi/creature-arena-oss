@@ -84,10 +84,10 @@
       "display_name": "DRAGON TAIL",
       "type": "dragon",
       "kind": "melee",
-      "power": 18,
+      "power": 20.5,
       "range": 59,
-      "windup": 0.38,
-      "cooldown": 4.15,
+      "windup": 0.335,
+      "cooldown": 3.96,
       "vfx_profile": "johto_lugia_dragon_sweep",
       "sfx": "hit_heavy",
       "canon": {

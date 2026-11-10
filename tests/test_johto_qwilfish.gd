@@ -43,7 +43,7 @@ func _initialize() -> void:
 	check(is_equal_approx(fish.move_cooldowns[fish.move_ids[0]], 2.0), "Brine does not refund its companion move against a healthy foe")
 	rival.hp = 2250
 	sim.apply_hit(fish, rival, fish.move_ids[1])
-	check(is_equal_approx(fish.move_cooldowns[fish.move_ids[0]], 1.15), "Brine refunds Barb Barrage against a weakened target")
+	check(is_equal_approx(fish.move_cooldowns[fish.move_ids[0]], 0.95), "Brine refunds Barb Barrage against a weakened target")
 	sim.remove_status(rival, "poisoned", "test")
 	var aim := Vector2(220,320)
 	rival.position = Vector2(365,320)

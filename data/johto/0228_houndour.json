@@ -150,10 +150,10 @@
       "display_name": "FIRE FANG",
       "type": "fire",
       "kind": "dash",
-      "power": 17,
+      "power": 19,
       "range": 116,
       "windup": 0.32,
-      "cooldown": 4.35,
+      "cooldown": 4.08,
       "vfx_profile": "johto_houndoom_scorch_fang",
       "sfx": "hit_heavy",
       "canon": {
