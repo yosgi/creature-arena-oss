@@ -50,7 +50,7 @@
       },
       "move_tuning": {
         "canon_drill_run": {
-          "power": 11,
+          "power": 12.5,
           "notes": "直冲钻威力 17 → 11：满动量的贯穿啄击承担爆发，短距离出手只剩基础伤害。"
         }
       },

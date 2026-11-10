@@ -147,7 +147,9 @@
           "id": "tentacle_lash",
           "trigger": {
             "on": "hit",
-            "moves": "basic",
+            "moves": [
+              "canon_poison_jab"
+            ],
             "require": {
               "distance_max": 105
             }

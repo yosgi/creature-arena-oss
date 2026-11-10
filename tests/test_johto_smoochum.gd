@@ -83,7 +83,7 @@ func _initialize() -> void:
 	sim.swap_in("player", child.id, false)
 	sim.evolve_unit(child)
 	check(child.form_id == "jynx" and child.identity_key == "frost_waltz" and child.max_hp - child.hp == 31, "evolution preserves damage and restores Jynx's Frost Waltz")
-	check(child.move_ids == ["canon_icy_wind", "canon_sing"] and child.partner_skill_id == "canon_light_screen", "Jynx keeps its previous kit")
+	check(child.move_ids.map(func(mid: String) -> String: return cfg.base_move_id(mid)) == ["canon_icy_wind", "canon_sing"] and child.partner_skill_id == "canon_light_screen", "Jynx keeps its previous kit")
 	check(sim.rules.find_signature_card("player", child.id).get("move_id") == "canon_ice_beam", "Jynx unlocks the stored Ice Beam")
 	if failures == 0:
 		print("PASS test_johto_smoochum")

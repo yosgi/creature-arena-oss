@@ -129,8 +129,8 @@
       "kind": "melee",
       "power": 23,
       "range": 57,
-      "windup": 0.31,
-      "cooldown": 3.0,
+      "windup": 0.27,
+      "cooldown": 2.88,
       "vfx_profile": "crunch",
       "sfx": "hit_heavy",
       "canon": {

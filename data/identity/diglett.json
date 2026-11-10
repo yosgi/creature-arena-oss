@@ -58,9 +58,10 @@
       ],
       "move_tuning": {
         "canon_night_slash": {
-          "power": 18,
+          "power": 19.25,
           "cooldown": 1.3,
-          "notes": "三地鼠的暗袭略强，弥补地面招式遇到飞行系时的空档。"
+          "notes": "三地鼠的暗袭略强，弥补地面招式遇到飞行系时的空档。",
+          "windup": 0.31
         }
       },
       "signature": "canon_earthquake",

@@ -129,7 +129,7 @@
       "display_name": "ELECTRO BALL",
       "type": "electric",
       "kind": "projectile",
-      "power": 13,
+      "power": 12.25,
       "range": 190,
       "windup": 0.36,
       "cooldown": 2.85,

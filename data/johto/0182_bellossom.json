@@ -46,7 +46,7 @@
       "power": 21,
       "range": 214,
       "windup": 0.38,
-      "cooldown": 2.9,
+      "cooldown": 2.53,
       "vfx_profile": "mega_drain",
       "sfx": "cast_swish",
       "canon": {
@@ -57,7 +57,7 @@
         "name_zh": "终极吸取"
       },
       "action_start_interval": 2.02,
-      "projectile_speed": 322
+      "projectile_speed": 345
     },
     "johto_bellossom_quiver_dance": {
       "display_name": "QUIVER DANCE",

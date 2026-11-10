@@ -63,10 +63,10 @@
       "display_name": "AURORA BEAM",
       "type": "ice",
       "kind": "projectile",
-      "power": 18,
+      "power": 19.5,
       "range": 193,
       "windup": 0.42,
-      "cooldown": 3.22,
+      "cooldown": 3.12,
       "vfx_profile": "johto_suicune_aurora_lance",
       "sfx": "cast_swish",
       "canon": {

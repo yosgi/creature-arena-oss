@@ -82,10 +82,10 @@
       "display_name": "MIRROR COAT",
       "type": "psychic",
       "kind": "projectile",
-      "power": 16,
+      "power": 18,
       "range": 184,
       "windup": 0.4,
-      "cooldown": 3.03,
+      "cooldown": 2.9,
       "vfx_profile": "johto_wobbuffet_mirror",
       "sfx": "cast_swish",
       "canon": {
@@ -95,7 +95,7 @@
         "name_en": "Mirror Coat",
         "name_zh": "镜面反射"
       },
-      "projectile_speed": 309,
+      "projectile_speed": 330,
       "action_start_interval": 2.18
     },
     "johto_wobbuffet_destiny_bond": {

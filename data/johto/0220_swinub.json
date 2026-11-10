@@ -131,10 +131,10 @@
       "display_name": "ICE FANG",
       "type": "ice",
       "kind": "melee",
-      "power": 22,
+      "power": 20.5,
       "range": 59,
       "windup": 0.35,
-      "cooldown": 3.04,
+      "cooldown": 3.18,
       "vfx_profile": "ice_fang",
       "sfx": "hit_heavy",
       "canon": {

@@ -156,10 +156,10 @@
       "display_name": "BULLET SEED",
       "type": "grass",
       "kind": "volley",
-      "power": 14,
+      "power": 15,
       "range": 188,
       "windup": 0.36,
-      "cooldown": 2.42,
+      "cooldown": 2.3,
       "vfx_profile": "bullet_seed",
       "sfx": "cast_swish",
       "canon": {
@@ -171,7 +171,7 @@
       },
       "projectile_speed": 337,
       "count": 3,
-      "spread_deg": 30,
+      "spread_deg": 23,
       "action_start_interval": 2.1
     },
     "johto_skiploom_leech_seed": {

@@ -67,9 +67,9 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 10,
+          "power": 12.25,
           "cooldown": 1.7,
-          "notes": "鬼斯通毒击轻一些，催眠切入才有主要爆发。"
+          "notes": "提高鬼斯通贴身毒击的回报，保留中毒持续时间和催眠机制。"
         },
         "canon_hypnosis": {
           "cooldown": 11.0,

@@ -98,7 +98,7 @@ func _check_routes(cfg) -> void:
 		check(sim.rules.find_signature_card("player", fighter.id).get("move_id") == SIGNATURES[i], route + " unlocks its own signature")
 		if route == "hitmonlee":
 			check(fighter.max_hp == 192 and fighter.attack == 16 and fighter.defense == 14 and is_equal_approx(fighter.speed, 99.0)
-				and is_equal_approx(fighter.radius, 19.0) and fighter.move_ids == ["canon_low_kick", "canon_focus_energy"]
+				and is_equal_approx(fighter.radius, 19.0) and fighter.move_ids.map(func(mid: String) -> String: return cfg.base_move_id(mid)) == ["canon_low_kick", "canon_focus_energy"]
 				and fighter.partner_skill_id == "canon_wide_guard", "legacy Hitmonlee keeps its original combat stats and kit")
 		elif route == "hitmonchan":
 			check(fighter.max_hp == 201 and fighter.attack == 16 and fighter.defense == 15 and is_equal_approx(fighter.speed, 90.0)

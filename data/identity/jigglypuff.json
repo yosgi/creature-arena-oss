@@ -28,7 +28,7 @@
           "power": 27,
           "cooldown": 1.72,
           "notes": "提高胖丁回声的威力和弹速，唱歌的反制窗口维持不变。",
-          "projectile_speed": 375,
+          "projectile_speed": 389,
           "windup": 0.38
         },
         "canon_sing": {

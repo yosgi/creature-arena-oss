@@ -107,7 +107,7 @@
           "effects": [
             {
               "do": "bonus_damage",
-              "power": 8,
+              "power": 5.5,
               "type": "ice",
               "to": "target"
             }

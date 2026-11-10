@@ -984,13 +984,16 @@ func _t_tentacruel() -> void:
 	var out: Array = []
 	_steps(sim, 1.0, out)
 	_check(_dmg_to(out, en.id, _pid("tentacool", "tentacle_net")) == 0, "stepping out of the net stops the damage")
-	# 触手仍能在近处缠住目标，远距离水之波动不附加触手效果。
-	for distance in [100.0, 112.0]:
-		var rr: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 250))
+	# 水之波动可以远程消耗，贴身毒击才会附加触手减速。
+	var ranged: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 340))
+	ranged[0].apply_hit(ranged[1], ranged[2], _move_of_kind(ranged[0], ranged[1], "projectile"))
+	_check(_procs(ranged[0].drain_events(), "tentacle_lash").is_empty(), "Water Pulse does not apply Tentacruel lash")
+	for distance in [45.0, 112.0]:
+		var rr: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 340))
 		var u = rr[1]
 		var t = rr[2]
 		t.position = u.position + Vector2(0, -(distance + u.radius + t.radius))
-		rr[0].apply_hit(u, t, _move_of_kind(rr[0], u, "projectile"))
+		rr[0].apply_hit(u, t, _move_of_kind(rr[0], u, "melee"))
 		var fired: bool = _procs(rr[0].drain_events(), "tentacle_lash").size() == 1
 		_check(fired == (distance < 105.0), "Tentacruel lash at %.0f px edge: %s" % [distance, str(fired)])
 

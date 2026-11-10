@@ -33,9 +33,10 @@
           "notes": "月光 CD 13 → 16 秒：恢复月环仍在脚下留下，降低重复治疗频率。"
         },
         "canon_disarming_voice": {
-          "power": 16,
+          "power": 17.25,
           "notes": "提高皮皮魅惑之声的威力和弹速，月光冷却维持不变。",
-          "projectile_speed": 370
+          "projectile_speed": 370,
+          "windup": 0.38
         }
       },
       "vfx": "identity_clefairy",

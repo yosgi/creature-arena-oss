@@ -66,7 +66,7 @@
       "power": 20,
       "range": 181,
       "windup": 0.43,
-      "cooldown": 2.7,
+      "cooldown": 2.5,
       "vfx_profile": "johto_smeargle_ink",
       "sfx": "cast_swish",
       "canon": {
@@ -76,7 +76,7 @@
         "name_en": "Sketch",
         "name_zh": "写生"
       },
-      "projectile_speed": 306,
+      "projectile_speed": 336,
       "action_start_interval": 2.08,
       "sketch_power_cap": 22
     },
@@ -86,7 +86,7 @@
       "kind": "projectile",
       "power": 26,
       "range": 172,
-      "windup": 0.39,
+      "windup": 0.36,
       "cooldown": 2.88,
       "vfx_profile": "johto_smeargle_negative",
       "sfx": "cast_swish",

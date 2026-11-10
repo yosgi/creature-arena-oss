@@ -66,9 +66,9 @@
       ],
       "move_tuning": {
         "canon_psybeam": {
-          "power": 9,
+          "power": 10,
           "cooldown": 2.4,
-          "notes": "精神光线威力 12 → 9、CD 2.05 → 2.4 秒：降低催眠控制期间的连续输出。"
+          "notes": "略增引梦貘人的幻象光线伤害，保留催眠反制窗口。"
         },
         "canon_hypnosis": {
           "cooldown": 12.0,

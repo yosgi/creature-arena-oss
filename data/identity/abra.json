@@ -63,10 +63,10 @@
       ],
       "move_tuning": {
         "canon_psybeam": {
-          "power": 20.5,
+          "power": 21.5,
           "windup": 0.7,
           "range": 240,
-          "notes": "勇基拉的狙击光线：前摇 0.42 → 0.7 秒、威力 12 → 17、射程 230 → 240；高伤但前摇明显。",
+          "notes": "勇基拉的狙击光线提高单发伤害，保留明显的蓄力前摇。",
           "projectile_speed": 355,
           "cooldown": 1.95
         }

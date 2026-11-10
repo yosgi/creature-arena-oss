@@ -124,7 +124,7 @@
             {
               "do": "buff",
               "status": "partner_guard",
-              "duration": 1.6
+              "duration": 1.22
             },
             {
               "do": "cooldown",
@@ -155,7 +155,7 @@
               "do": "apply_status",
               "to": "target",
               "status": "attack_down_1",
-              "duration": 1.5
+              "duration": 1.12
             }
           ],
           "decision": "forretress_gyro_pressure",

@@ -66,8 +66,8 @@
           "notes": "缩短贝壳刃的破防窗口，让对手有机会在两次命中之间恢复防御。"
         },
         "canon_ice_shard": {
-          "power": 10,
-          "cooldown": 2.1,
+          "power": 11.5,
+          "cooldown": 1.98,
           "notes": "拉长冰砾冷却，保留中距离补刀。"
         }
       },
