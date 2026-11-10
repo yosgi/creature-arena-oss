@@ -153,10 +153,10 @@
       "display_name": "RAPID SPIN",
       "type": "normal",
       "kind": "melee",
-      "power": 10.5,
+      "power": 9,
       "range": 59,
       "windup": 0.32,
-      "cooldown": 3.33,
+      "cooldown": 3.65,
       "vfx_profile": "rapid_spin",
       "sfx": "hit_light",
       "canon": {

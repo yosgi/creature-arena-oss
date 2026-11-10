@@ -129,10 +129,10 @@
       "display_name": "SCALD",
       "type": "water",
       "kind": "projectile",
-      "power": 23,
+      "power": 24.5,
       "range": 207,
       "windup": 0.48,
-      "cooldown": 3.59,
+      "cooldown": 3.19,
       "vfx_profile": "johto_octillery_steamshot",
       "sfx": "hit_heavy",
       "canon": {

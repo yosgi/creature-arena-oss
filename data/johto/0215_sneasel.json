@@ -63,10 +63,10 @@
       "display_name": "ICE SHARD",
       "type": "ice",
       "kind": "projectile",
-      "power": 19,
-      "range": 143,
+      "power": 21.5,
+      "range": 159,
       "windup": 0.23,
-      "cooldown": 3.35,
+      "cooldown": 3.08,
       "vfx_profile": "johto_sneasel_shard",
       "sfx": "cast_swish",
       "canon": {

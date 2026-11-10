@@ -25,11 +25,12 @@
       "partner_skill": "canon_charm",
       "move_tuning": {
         "canon_echoed_voice": {
-          "power": 27,
+          "power": 29,
           "cooldown": 1.72,
           "notes": "提高胖丁回声的威力和弹速，唱歌的反制窗口维持不变。",
           "projectile_speed": 389,
-          "windup": 0.38
+          "windup": 0.38,
+          "range": 224
         },
         "canon_sing": {
           "range": 130,

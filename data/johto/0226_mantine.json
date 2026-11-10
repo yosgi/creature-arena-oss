@@ -63,8 +63,8 @@
       "display_name": "AIR SLASH",
       "type": "flying",
       "kind": "projectile",
-      "power": 22,
-      "range": 170,
+      "power": 25,
+      "range": 182,
       "windup": 0.36,
       "cooldown": 3.05,
       "vfx_profile": "johto_mantine_crosswind",
@@ -76,7 +76,7 @@
         "name_en": "Air Slash",
         "name_zh": "空气斩"
       },
-      "projectile_speed": 341,
+      "projectile_speed": 365,
       "action_start_interval": 2.09
     },
     "johto_mantine_waterfall": {

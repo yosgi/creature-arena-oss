@@ -76,7 +76,7 @@
         "name_en": "Icy Wind",
         "name_zh": "冰冻之风"
       },
-      "projectile_speed": 323,
+      "projectile_speed": 349,
       "count": 3,
       "spread_deg": 24,
       "action_start_interval": 2.1
@@ -85,10 +85,10 @@
       "display_name": "DRILL PECK",
       "type": "flying",
       "kind": "dash",
-      "power": 23,
+      "power": 25,
       "range": 110,
       "windup": 0.28,
-      "cooldown": 3.95,
+      "cooldown": 3.62,
       "vfx_profile": "johto_delibird_dive",
       "sfx": "cast_swish",
       "canon": {

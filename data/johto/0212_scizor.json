@@ -43,10 +43,10 @@
       "display_name": "BULLET PUNCH",
       "type": "steel",
       "kind": "dash",
-      "power": 14,
+      "power": 11,
       "range": 110,
       "windup": 0.25,
-      "cooldown": 4.3,
+      "cooldown": 4.82,
       "vfx_profile": "johto_scizor_jet_pincer",
       "sfx": "hit_heavy",
       "canon": {

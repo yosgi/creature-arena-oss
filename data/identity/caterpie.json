@@ -59,11 +59,11 @@
       },
       "move_tuning": {
         "canon_tackle": {
-          "power": 22.5,
+          "power": 25,
           "windup": 0.27,
           "notes": "铁甲蛹单一伤害招式加强，使防守期不至于只能挨打。",
           "cooldown": 0.85,
-          "range": 56
+          "range": 63
         },
         "canon_harden": {
           "cooldown": 5.0,
@@ -78,7 +78,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_tackle",
+        "canon_harden"
+      ]
     },
     "butterfree": {
       "stage": 3,

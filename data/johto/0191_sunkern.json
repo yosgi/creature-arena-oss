@@ -130,8 +130,8 @@
       "display_name": "ENERGY BALL",
       "type": "grass",
       "kind": "projectile",
-      "power": 24,
-      "range": 232,
+      "power": 26,
+      "range": 246,
       "windup": 0.56,
       "cooldown": 3.38,
       "vfx_profile": "energy_ball",
@@ -143,7 +143,7 @@
         "name_en": "Energy Ball",
         "name_zh": "能量球"
       },
-      "projectile_speed": 303,
+      "projectile_speed": 350,
       "action_start_interval": 2.16
     },
     "johto_sunflora_ingrain": {
