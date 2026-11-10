@@ -63,7 +63,7 @@
       "display_name": "PSYBEAM",
       "type": "psychic",
       "kind": "projectile",
-      "power": 21,
+      "power": 23,
       "range": 199,
       "windup": 0.37,
       "cooldown": 2.6,
@@ -76,7 +76,7 @@
         "name_en": "Psybeam",
         "name_zh": "幻象光线"
       },
-      "projectile_speed": 350,
+      "projectile_speed": 367,
       "action_start_interval": 2.09
     },
     "johto_girafarig_stomp": {

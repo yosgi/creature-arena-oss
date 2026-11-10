@@ -55,10 +55,11 @@
       },
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 18,
+          "power": 20,
           "cooldown": 0.85,
           "range": 60,
-          "notes": "铁壳蛹靠更可靠的毒针与剧毒撑过蛹期。"
+          "notes": "铁壳蛹靠更可靠的毒针与剧毒撑过蛹期。",
+          "windup": 0.3
         }
       },
       "vfx": "identity_kakuna",

@@ -63,7 +63,7 @@
       "display_name": "SONIC BOOM",
       "type": "normal",
       "kind": "projectile",
-      "power": 19.5,
+      "power": 21.5,
       "range": 198,
       "windup": 0.3,
       "cooldown": 2.04,

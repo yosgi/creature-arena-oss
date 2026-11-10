@@ -63,7 +63,7 @@
       "display_name": "CONFUSION",
       "type": "psychic",
       "kind": "projectile",
-      "power": 23,
+      "power": 25,
       "range": 164,
       "windup": 0.35,
       "cooldown": 2.9,
@@ -76,7 +76,7 @@
         "name_en": "Confusion",
         "name_zh": "念力"
       },
-      "projectile_speed": 297,
+      "projectile_speed": 328,
       "action_start_interval": 2.07
     },
     "johto_stantler_take_down": {
