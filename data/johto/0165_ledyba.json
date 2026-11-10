@@ -89,10 +89,10 @@
       "display_name": "SILVER WIND",
       "type": "bug",
       "kind": "projectile",
-      "power": 20,
+      "power": 22.0,
       "range": 207,
       "windup": 0.42,
-      "cooldown": 2.28,
+      "cooldown": 2.18,
       "vfx_profile": "johto_silver_wind",
       "sfx": "cast_swish",
       "canon": {

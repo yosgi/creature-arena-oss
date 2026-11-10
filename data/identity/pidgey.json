@@ -59,15 +59,16 @@
       ],
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 19,
+          "power": 21.5,
           "notes": "比比鸟电光一闪可从中距离俯冲进入，命中后仍后撤。",
           "cooldown": 0.95,
           "range": 85
         },
         "canon_gust": {
-          "power": 21,
+          "power": 24,
           "cooldown": 1.2,
-          "notes": "比比鸟以阵风构成稳定远程输出。"
+          "notes": "比比鸟以阵风构成稳定远程输出。",
+          "projectile_speed": 350
         }
       },
       "vfx": "identity_pidgeot",

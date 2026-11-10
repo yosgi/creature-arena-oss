@@ -63,8 +63,8 @@
       "display_name": "AIR CUTTER",
       "type": "flying",
       "kind": "projectile",
-      "power": 16,
-      "range": 183,
+      "power": 19,
+      "range": 194,
       "windup": 0.34,
       "cooldown": 2.52,
       "vfx_profile": "air_cutter",
@@ -76,7 +76,7 @@
         "name_en": "Air Cutter",
         "name_zh": "空气利刃"
       },
-      "projectile_speed": 351,
+      "projectile_speed": 370,
       "action_start_interval": 2.01
     },
     "johto_murkrow_sucker_punch": {

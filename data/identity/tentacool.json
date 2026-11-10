@@ -57,8 +57,8 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 7.75,
-          "cooldown": 2.3,
+          "power": 7.0,
+          "cooldown": 2.41,
           "notes": "降低毒刺水母毒击的连续直伤，保留附带中毒。",
           "duration": 2.4
         },

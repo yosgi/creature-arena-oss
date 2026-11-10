@@ -67,7 +67,7 @@
       },
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 24,
+          "power": 26.5,
           "cooldown": 1.0,
           "notes": "毒击允许短突进距离，改善二阶段近身困难。",
           "range": 62

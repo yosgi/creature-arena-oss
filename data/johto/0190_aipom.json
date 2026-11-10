@@ -63,10 +63,10 @@
       "display_name": "DOUBLE HIT",
       "type": "normal",
       "kind": "melee",
-      "power": 23,
+      "power": 26.5,
       "range": 54,
       "windup": 0.23,
-      "cooldown": 2.05,
+      "cooldown": 1.89,
       "vfx_profile": "double_hit",
       "sfx": "hit_light",
       "canon": {

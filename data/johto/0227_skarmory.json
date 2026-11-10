@@ -82,10 +82,10 @@
       "display_name": "BODY PRESS",
       "type": "fighting",
       "kind": "melee",
-      "power": 11,
+      "power": 10.0,
       "range": 57,
       "windup": 0.42,
-      "cooldown": 3.82,
+      "cooldown": 3.92,
       "vfx_profile": "johto_skarmory_plate_press",
       "sfx": "hit_heavy",
       "canon": {

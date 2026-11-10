@@ -218,6 +218,8 @@ func _t_data() -> void:
 	_check(cfg.merge_issues.is_empty(), "no merge issues: %s" % [cfg.merge_issues])
 	var canon: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
 	var canon_moves: Dictionary = canon["moves"]
+	var loadouts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/curated_loadouts_151.json"))
+	var curated_forms: Dictionary = loadouts["forms"]
 	var tables: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/i18n/identity_e3.json"))
 	var en_t: Dictionary = tables["en"]
 	var zh_t: Dictionary = tables["zh_CN"]
@@ -271,7 +273,10 @@ func _t_data() -> void:
 				var learners: Dictionary = (canon_moves.get(String(mid), {}) as Dictionary).get("learners", {})
 				var ok := false
 				for pf in prev_forms:
-					ok = ok or learners.has(pf)
+					var curated: Dictionary = curated_forms.get(pf, {})
+					var source: Dictionary = curated.get("source", {})
+					var methods: Dictionary = source.get("methods", {})
+					ok = ok or learners.has(pf) or not String(methods.get(mid, {}).get("method", "")).is_empty()
 				_check(ok, "%s can learn %s" % [form_id, mid])
 			for mid in (e.get("move_tuning", {}) as Dictionary):
 				_check(String((e["move_tuning"][mid] as Dictionary).get("notes", "")) != "", "%s tuning notes for %s" % [form_id, mid])

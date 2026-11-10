@@ -82,10 +82,10 @@
       "display_name": "MIRROR COAT",
       "type": "psychic",
       "kind": "projectile",
-      "power": 18,
+      "power": 20.5,
       "range": 184,
       "windup": 0.4,
-      "cooldown": 2.9,
+      "cooldown": 2.75,
       "vfx_profile": "johto_wobbuffet_mirror",
       "sfx": "cast_swish",
       "canon": {

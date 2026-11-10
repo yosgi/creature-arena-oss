@@ -133,7 +133,7 @@
       "display_name": "GYRO BALL",
       "type": "steel",
       "kind": "projectile",
-      "power": 12,
+      "power": 11.25,
       "range": 181,
       "windup": 0.5,
       "cooldown": 4.05,

@@ -72,7 +72,7 @@
       "partner_skill": "canon_u_turn",
       "move_tuning": {
         "canon_slash": {
-          "power": 13,
+          "power": 12.25,
           "windup": 0.28,
           "cooldown": 1.15,
           "notes": "猫老大劈开节奏放慢，第三下绕背仍有明显爆发。"

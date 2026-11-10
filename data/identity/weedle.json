@@ -55,9 +55,9 @@
       },
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 20,
+          "power": 22,
           "cooldown": 0.85,
-          "range": 60,
+          "range": 68,
           "notes": "铁壳蛹靠更可靠的毒针与剧毒撑过蛹期。",
           "windup": 0.3
         }
@@ -69,7 +69,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_poison_sting",
+        "canon_harden"
+      ]
     },
     "beedrill": {
       "stage": 3,
