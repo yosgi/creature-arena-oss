@@ -57,7 +57,9 @@
       "move_tuning": {
         "canon_vital_throw": {
           "windup": 0.55,
-          "notes": "借力摔就是抓取预警：前摇 0.4 → 0.55 秒，看到前摇时拉开距离就能躲掉抓取。"
+          "notes": "借力摔就是抓取预警：前摇 0.4 → 0.55 秒，看到前摇时拉开距离就能躲掉抓取。",
+          "power": 18.0,
+          "range": 54.0
         }
       },
       "vfx": "identity_machoke",

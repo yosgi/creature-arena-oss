@@ -85,10 +85,10 @@
       "display_name": "FLAMETHROWER",
       "type": "fire",
       "kind": "projectile",
-      "power": 18,
+      "power": 20.25,
       "range": 178,
       "windup": 0.45,
-      "cooldown": 3.6,
+      "cooldown": 3.45,
       "vfx_profile": "johto_ho_oh_rainbow_flare",
       "sfx": "cast_swish",
       "canon": {

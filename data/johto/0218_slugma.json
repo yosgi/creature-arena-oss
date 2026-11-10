@@ -151,10 +151,10 @@
       "display_name": "ANCIENT POWER",
       "type": "rock",
       "kind": "projectile",
-      "power": 18,
+      "power": 17,
       "range": 178,
       "windup": 0.48,
-      "cooldown": 3.39,
+      "cooldown": 3.58,
       "vfx_profile": "johto_magcargo_relic",
       "sfx": "hit_heavy",
       "canon": {

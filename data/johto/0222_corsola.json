@@ -83,10 +83,10 @@
       "display_name": "POWER GEM",
       "type": "rock",
       "kind": "projectile",
-      "power": 20.5,
+      "power": 22.25,
       "range": 170,
       "windup": 0.47,
-      "cooldown": 3.2,
+      "cooldown": 3.05,
       "vfx_profile": "johto_corsola_coral_gem",
       "sfx": "hit_heavy",
       "canon": {

@@ -70,7 +70,7 @@
         "canon_aqua_tail": {
           "range": 78,
           "notes": "卡咪龟水流尾可以从护卫位置跨步命中。",
-          "power": 19.5,
+          "power": 18.75,
           "windup": 0.36
         },
         "canon_water_pulse": {

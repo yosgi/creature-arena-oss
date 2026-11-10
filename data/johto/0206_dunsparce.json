@@ -63,7 +63,7 @@
       "display_name": "HEADBUTT",
       "type": "normal",
       "kind": "melee",
-      "power": 20,
+      "power": 22.5,
       "range": 57,
       "windup": 0.3,
       "cooldown": 2.3,

@@ -84,10 +84,10 @@
       "display_name": "NIGHT SHADE",
       "type": "ghost",
       "kind": "projectile",
-      "power": 26,
+      "power": 28.25,
       "range": 172,
       "windup": 0.36,
-      "cooldown": 2.88,
+      "cooldown": 2.73,
       "vfx_profile": "johto_smeargle_negative",
       "sfx": "cast_swish",
       "canon": {

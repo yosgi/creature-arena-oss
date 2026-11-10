@@ -156,7 +156,7 @@
       "display_name": "ICE FANG",
       "type": "ice",
       "kind": "melee",
-      "power": 13,
+      "power": 14.25,
       "range": 52,
       "windup": 0.32,
       "cooldown": 2.22,

@@ -57,7 +57,7 @@
       "move_tuning": {
         "canon_razor_shell": {
           "power": 14.5,
-          "cooldown": 1.75,
+          "cooldown": 1.98,
           "duration": 1.65,
           "notes": "贝壳刃留出破防结束后的反打时间，保留吸血和剑舞循环。"
         }

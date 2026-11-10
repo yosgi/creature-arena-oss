@@ -157,7 +157,7 @@
       "display_name": "ROCK SLIDE",
       "type": "rock",
       "kind": "volley",
-      "power": 10,
+      "power": 10.75,
       "range": 136,
       "windup": 0.44,
       "cooldown": 3.5,
@@ -172,7 +172,7 @@
       },
       "count": 3,
       "spread_deg": 32,
-      "projectile_speed": 285,
+      "projectile_speed": 306,
       "action_start_interval": 2.18
     },
     "johto_pupitar_thrash": {

@@ -55,7 +55,7 @@
       },
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 22,
+          "power": 24.75,
           "cooldown": 0.85,
           "range": 68,
           "notes": "铁壳蛹靠更可靠的毒针与剧毒撑过蛹期。",

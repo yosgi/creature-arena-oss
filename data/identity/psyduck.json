@@ -74,9 +74,10 @@
       "partner_skill": "canon_light_screen",
       "move_tuning": {
         "canon_water_pulse": {
-          "power": 8,
+          "power": 8.5,
           "cooldown": 2.5,
-          "notes": "哥达鸭水之波动间隔加长，让头痛精神波承担反击而非持续压制。"
+          "notes": "哥达鸭水之波动间隔加长，让头痛精神波承担反击而非持续压制。",
+          "projectile_speed": 321
         }
       },
       "vfx": "identity_golduck",

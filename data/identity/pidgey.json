@@ -20,8 +20,9 @@
       },
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 12,
-          "notes": "电光一闪是俯冲的落点：威力 14 → 12，伤害主要来自盘旋蓄势后的俯冲追加。"
+          "power": 15,
+          "notes": "电光一闪是俯冲的落点：威力 14 → 12，伤害主要来自盘旋蓄势后的俯冲追加。",
+          "range": 63
         },
         "canon_gust": {
           "power": 13,
@@ -36,7 +37,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_gust",
+        "canon_quick_attack"
+      ]
     },
     "pidgeotto": {
       "stage": 2,
