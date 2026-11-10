@@ -83,7 +83,7 @@
       "display_name": "POWER GEM",
       "type": "rock",
       "kind": "projectile",
-      "power": 22.25,
+      "power": 22.75,
       "range": 170,
       "windup": 0.47,
       "cooldown": 3.05,

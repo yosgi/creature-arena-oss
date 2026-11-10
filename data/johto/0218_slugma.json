@@ -151,7 +151,7 @@
       "display_name": "ANCIENT POWER",
       "type": "rock",
       "kind": "projectile",
-      "power": 17,
+      "power": 16.5,
       "range": 178,
       "windup": 0.48,
       "cooldown": 3.58,
