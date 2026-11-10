@@ -196,7 +196,7 @@
       "dash_distance": 110,
       "dash_min_edge": 15,
       "dash_contact_only": true,
-      "action_start_interval": 2.18
+      "action_start_interval": 2.01
     },
     "johto_tyranitar_dark_pulse": {
       "display_name": "DARK PULSE",

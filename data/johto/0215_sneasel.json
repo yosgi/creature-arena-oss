@@ -64,9 +64,9 @@
       "type": "ice",
       "kind": "projectile",
       "power": 21.5,
-      "range": 159,
+      "range": 169,
       "windup": 0.23,
-      "cooldown": 3.08,
+      "cooldown": 2.9,
       "vfx_profile": "johto_sneasel_shard",
       "sfx": "cast_swish",
       "canon": {
@@ -76,7 +76,7 @@
         "name_en": "Ice Shard",
         "name_zh": "冰砾"
       },
-      "projectile_speed": 390,
+      "projectile_speed": 412,
       "action_start_interval": 1.89
     },
     "johto_sneasel_feint_attack": {
@@ -84,8 +84,8 @@
       "type": "dark",
       "kind": "melee",
       "power": 24,
-      "range": 67,
-      "windup": 0.28,
+      "range": 72,
+      "windup": 0.255,
       "cooldown": 2.55,
       "vfx_profile": "johto_sneasel_sneak",
       "sfx": "hit_heavy",
@@ -197,7 +197,7 @@
           "kind": "status",
           "target": "self",
           "status": "partner_speed",
-          "duration": 1.4
+          "duration": 1.02
         }
       ]
     }

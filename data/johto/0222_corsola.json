@@ -63,7 +63,7 @@
       "display_name": "WATER PULSE",
       "type": "water",
       "kind": "projectile",
-      "power": 17,
+      "power": 17.5,
       "range": 157,
       "windup": 0.39,
       "cooldown": 3.17,
