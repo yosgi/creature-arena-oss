@@ -73,7 +73,7 @@
           "power": 24,
           "cooldown": 1.2,
           "notes": "比比鸟以阵风构成稳定远程输出。",
-          "projectile_speed": 350
+          "projectile_speed": 384
         }
       },
       "vfx": "identity_pidgeot",
@@ -211,7 +211,7 @@
           "id": "circle_up",
           "trigger": {
             "on": "moved",
-            "distance": 200
+            "distance": 166
           },
           "icd": 0.0,
           "effects": [

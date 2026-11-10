@@ -179,10 +179,10 @@
       "display_name": "THRASH",
       "type": "normal",
       "kind": "dash",
-      "power": 16,
-      "range": 115,
+      "power": 17.5,
+      "range": 127,
       "windup": 0.37,
-      "cooldown": 4.45,
+      "cooldown": 4.24,
       "vfx_profile": "johto_pupitar_shell_burst",
       "sfx": "hit_heavy",
       "canon": {

@@ -149,9 +149,9 @@
       "type": "ground",
       "kind": "dash",
       "power": 21,
-      "range": 121,
+      "range": 131,
       "windup": 0.34,
-      "cooldown": 4.65,
+      "cooldown": 4.38,
       "vfx_profile": "johto_ursaring_heavy_charge",
       "sfx": "hit_heavy",
       "canon": {

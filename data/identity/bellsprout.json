@@ -66,9 +66,9 @@
           "notes": "口呆花的酸液与藤鞭一起构成持续输出。"
         },
         "canon_vine_whip": {
-          "power": 23,
+          "power": 24.5,
           "cooldown": 1.05,
-          "range": 108,
+          "range": 117,
           "notes": "口呆花的藤鞭可以更早限制对手走位。"
         }
       },
@@ -217,7 +217,7 @@
           "effects": [
             {
               "do": "bonus_damage",
-              "power": 6,
+              "power": 8.25,
               "type": "poison"
             },
             {

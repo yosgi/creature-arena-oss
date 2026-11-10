@@ -63,10 +63,10 @@
       "display_name": "ACROBATICS",
       "type": "flying",
       "kind": "dash",
-      "power": 15.5,
+      "power": 17.25,
       "range": 120,
       "windup": 0.22,
-      "cooldown": 4.95,
+      "cooldown": 4.64,
       "vfx_profile": "johto_gligar_wing",
       "sfx": "cast_swish",
       "canon": {

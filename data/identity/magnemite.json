@@ -74,8 +74,8 @@
       ],
       "move_tuning": {
         "canon_flash_cannon": {
-          "power": 10,
-          "cooldown": 2.5,
+          "power": 8.75,
+          "cooldown": 2.93,
           "windup": 0.36,
           "notes": "磁怪的锁定连射间隔略长，保留命中后的节奏增益。"
         },
@@ -223,7 +223,7 @@
             {
               "do": "buff",
               "status": "haste",
-              "duration": 3.0
+              "duration": 2.55
             }
           ],
           "decision": "lock_on",

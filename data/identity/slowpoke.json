@@ -57,8 +57,9 @@
       ],
       "move_tuning": {
         "canon_zen_headbutt": {
-          "power": 15.5,
-          "notes": "意念头锤威力 17 → 14：降低自疗肉盾的持续近战输出。"
+          "power": 16.25,
+          "notes": "意念头锤威力 17 → 14：降低自疗肉盾的持续近战输出。",
+          "range": 54
         },
         "canon_slack_off": {
           "cooldown": 18.0,

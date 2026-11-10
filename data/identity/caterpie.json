@@ -59,11 +59,11 @@
       },
       "move_tuning": {
         "canon_tackle": {
-          "power": 25,
+          "power": 26.5,
           "windup": 0.27,
           "notes": "铁甲蛹单一伤害招式加强，使防守期不至于只能挨打。",
           "cooldown": 0.85,
-          "range": 63
+          "range": 66
         },
         "canon_harden": {
           "cooldown": 5.0,
@@ -107,10 +107,10 @@
           "notes": "巴大蝶催眠粉维持可躲前摇，稍增控制频率。"
         },
         "canon_confusion": {
-          "power": 19,
+          "power": 21.5,
           "cooldown": 1.5,
           "notes": "巴大蝶最终形态念力更有威胁，补偿铁甲蛹阶段的低输出。",
-          "projectile_speed": 350,
+          "projectile_speed": 366,
           "windup": 0.37
         }
       },
@@ -121,7 +121,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_confusion",
+        "canon_sleep_powder"
+      ]
     }
   },
   "identities": {

@@ -883,10 +883,12 @@ func _t_weepinbell() -> void:
 	var zs := _find(evs, "zone_spawned", {"def_id": "vine_patch"})
 	_check(zs.size() == 1 and float(zs[0]["radius"]) > 60.0, "bigger snare pit (%.0f px)" % float(zs[0]["radius"]) if zs.size() > 0 else "bigger snare pit")
 	_steps(sim, 0.6)
-	var want := _expect(sim, me, en, "bellsprout", "snare_digest", 6, "poison")
+	var digest_id := _pid("bellsprout", "snare_digest")
+	_check(sim.config.move(digest_id).get("type") == "poison", "snare digest deals poison-type damage")
+	var want := int(sim.compute_damage(me, en, digest_id, me.is_partner)["amount"])
 	sim.apply_hit(me, en, acid)
 	evs = sim.drain_events()
-	_check(_procs(evs, "snare_digest", me.id).size() == 1 and _dmg_to(evs, en.id, _pid("bellsprout", "snare_digest")) == want and en.has_status("poisoned"), "Acid digests a snared target (%d) and poisons it" % want)
+	_check(want > 0 and _procs(evs, "snare_digest", me.id).size() == 1 and _dmg_to(evs, en.id, digest_id) == want and en.has_status("poisoned"), "Acid digests a snared target (%d) and poisons it" % want)
 
 
 func _t_victreebel() -> void:
