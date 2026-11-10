@@ -128,7 +128,7 @@
       "display_name": "PSYSHOCK",
       "type": "psychic",
       "kind": "projectile",
-      "power": 17,
+      "power": 18,
       "range": 214,
       "windup": 0.42,
       "cooldown": 2.58,
@@ -142,7 +142,7 @@
         "name_zh": "精神冲击"
       },
       "action_start_interval": 1.99,
-      "projectile_speed": 322
+      "projectile_speed": 342
     },
     "johto_xatu_u_turn": {
       "display_name": "U-TURN",
