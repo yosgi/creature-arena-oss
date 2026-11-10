@@ -68,7 +68,7 @@
       "move_tuning": {
         "canon_icy_wind": {
           "cooldown": 1.8,
-          "duration": 2.4,
+          "duration": 1.9,
           "notes": "白海狮的冰风负责铺冰面：CD 2.05 → 1.8 秒、减速时长 1.8 → 2.4 秒；命中时 ice_floe 在目标脚下留下减速冰面，威力不变。"
         }
       },

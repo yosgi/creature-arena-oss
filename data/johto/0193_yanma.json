@@ -63,7 +63,7 @@
       "display_name": "SONIC BOOM",
       "type": "normal",
       "kind": "projectile",
-      "power": 21.5,
+      "power": 20.75,
       "range": 198,
       "windup": 0.3,
       "cooldown": 2.04,
@@ -83,8 +83,8 @@
       "display_name": "AIR CUTTER",
       "type": "flying",
       "kind": "volley",
-      "power": 14.5,
-      "range": 187,
+      "power": 15.5,
+      "range": 193,
       "windup": 0.39,
       "cooldown": 2.78,
       "vfx_profile": "air_cutter",
@@ -195,7 +195,7 @@
           "kind": "status",
           "target": "enemy",
           "status": "exposed",
-          "duration": 1.65
+          "duration": 1.2
         }
       ]
     }

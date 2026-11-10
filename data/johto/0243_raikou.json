@@ -63,7 +63,7 @@
       "display_name": "VOLT SWITCH",
       "type": "electric",
       "kind": "projectile",
-      "power": 19,
+      "power": 20.5,
       "range": 182,
       "windup": 0.39,
       "cooldown": 3.16,

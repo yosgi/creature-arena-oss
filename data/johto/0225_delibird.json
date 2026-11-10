@@ -65,7 +65,7 @@
       "kind": "volley",
       "power": 13.75,
       "range": 168,
-      "windup": 0.36,
+      "windup": 0.32,
       "cooldown": 2.98,
       "vfx_profile": "johto_delibird_snow_breeze",
       "sfx": "cast_swish",
@@ -78,7 +78,7 @@
       },
       "projectile_speed": 349,
       "count": 3,
-      "spread_deg": 24,
+      "spread_deg": 19,
       "action_start_interval": 2.1
     },
     "johto_delibird_drill_peck": {
@@ -86,7 +86,7 @@
       "type": "flying",
       "kind": "dash",
       "power": 25,
-      "range": 110,
+      "range": 116,
       "windup": 0.28,
       "cooldown": 3.62,
       "vfx_profile": "johto_delibird_dive",

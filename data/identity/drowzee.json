@@ -66,9 +66,10 @@
       ],
       "move_tuning": {
         "canon_psybeam": {
-          "power": 10,
+          "power": 10.75,
           "cooldown": 2.4,
-          "notes": "略增引梦貘人的幻象光线伤害，保留催眠反制窗口。"
+          "notes": "略增引梦貘人的幻象光线伤害，保留催眠反制窗口。",
+          "projectile_speed": 332
         },
         "canon_hypnosis": {
           "cooldown": 12.0,

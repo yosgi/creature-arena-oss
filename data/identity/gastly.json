@@ -67,9 +67,10 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 12.25,
+          "power": 12.75,
           "cooldown": 1.7,
-          "notes": "提高鬼斯通贴身毒击的回报，保留中毒持续时间和催眠机制。"
+          "notes": "提高鬼斯通贴身毒击的回报，保留中毒持续时间和催眠机制。",
+          "range": 54.0
         },
         "canon_hypnosis": {
           "cooldown": 11.0,

@@ -62,10 +62,11 @@
       "partner_skill": "canon_rage_powder",
       "move_tuning": {
         "canon_energy_ball": {
-          "power": 19,
+          "power": 20.5,
           "notes": "能量球威力 14 → 16：略增派拉斯特的持续输出，保留睡眠招式原有反制窗口。",
           "projectile_speed": 338,
-          "cooldown": 2.45
+          "cooldown": 2.45,
+          "range": 244
         },
         "canon_spore": {
           "range": 120,
