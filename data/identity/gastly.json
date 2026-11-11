@@ -67,7 +67,7 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 12.75,
+          "power": 14.0,
           "cooldown": 1.7,
           "notes": "提高鬼斯通贴身毒击的回报，保留中毒持续时间和催眠机制。",
           "range": 54.0
@@ -111,7 +111,7 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 10,
+          "power": 10.75,
           "cooldown": 1.7,
           "notes": "耿鬼毒击单发略降，催眠突袭仍是爆发窗口。"
         },

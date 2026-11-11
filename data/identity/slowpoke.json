@@ -62,7 +62,7 @@
           "range": 54
         },
         "canon_slack_off": {
-          "cooldown": 18.0,
+          "cooldown": 18.5,
           "notes": "呆壳兽的自疗频率与单次回复下调，保留肉盾定位。",
           "heal_pct": 0.12
         }

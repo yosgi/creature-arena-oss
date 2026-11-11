@@ -63,7 +63,7 @@
         },
         "canon_air_slash": {
           "notes": "微调本形态的主要招式输出，保留原配招。",
-          "power": 16,
+          "power": 15.75,
           "cooldown": 2.14,
           "windup": 0.385
         }

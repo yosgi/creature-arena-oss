@@ -38,8 +38,9 @@
         },
         "canon_icy_wind": {
           "notes": "微调本形态的主要招式输出，保留原配招。",
-          "power": 12.5,
-          "cooldown": 1.96
+          "power": 15.0,
+          "cooldown": 1.96,
+          "range": 220
         }
       }
     }

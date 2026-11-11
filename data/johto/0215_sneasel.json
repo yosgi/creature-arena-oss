@@ -66,7 +66,7 @@
       "power": 21.5,
       "range": 169,
       "windup": 0.23,
-      "cooldown": 2.9,
+      "cooldown": 3.15,
       "vfx_profile": "johto_sneasel_shard",
       "sfx": "cast_swish",
       "canon": {
@@ -83,7 +83,7 @@
       "display_name": "FEINT ATTACK",
       "type": "dark",
       "kind": "melee",
-      "power": 24,
+      "power": 27.0,
       "range": 72,
       "windup": 0.255,
       "cooldown": 2.55,

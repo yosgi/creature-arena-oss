@@ -63,9 +63,9 @@
       ],
       "move_tuning": {
         "canon_smart_strike": {
-          "power": 23.25,
+          "power": 24.0,
           "cooldown": 1.25,
-          "range": 75,
+          "range": 78,
           "notes": "烈焰马冲锋后直击更有威胁，但仍需近身出手。"
         }
       },

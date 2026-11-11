@@ -71,9 +71,9 @@
       "partner_skill": "canon_helping_hand",
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 20,
+          "power": 20.25,
           "cooldown": 1.2,
-          "range": 65,
+          "range": 71,
           "notes": "尼多娜毒击可从稍远处接近，弥补护卫站位造成的攻击空窗。"
         },
         "canon_tail_whip": {

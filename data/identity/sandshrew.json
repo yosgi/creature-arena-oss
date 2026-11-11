@@ -49,7 +49,9 @@
         "canon_crush_claw": {
           "power": 16.5,
           "notes": "撕裂爪威力 17 → 14：降防会叠层，单发再高会让穿山王的单挑伤害越打越失控。",
-          "range": 57
+          "range": 57,
+          "windup": 0.34,
+          "cooldown": 1.44
         },
         "canon_swords_dance": {
           "cooldown": 14.0,

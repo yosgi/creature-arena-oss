@@ -63,7 +63,7 @@
       "display_name": "MAGICAL LEAF",
       "type": "grass",
       "kind": "volley",
-      "power": 9,
+      "power": 9.25,
       "range": 155,
       "windup": 0.39,
       "cooldown": 3.22,
@@ -78,7 +78,7 @@
       },
       "count": 3,
       "spread_deg": 28,
-      "projectile_speed": 320,
+      "projectile_speed": 355,
       "action_start_interval": 2.16
     },
     "johto_celebi_ancient_power": {
