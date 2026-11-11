@@ -1,0 +1,140 @@
+line_id,evolution_chain_zh,opening_form,opening_role,final_role,exempt,primary_a_pct,candidate_a_pct,candidate_e_pct,a_in_band,e_in_band,games_per_schedule
+rattata,小拉达 → 拉达,rattata,speedster,speedster,False,50.0,44.5652,48.5507,False,True,276
+weedle,独角虫 → 铁壳蛹 → 大针蜂,weedle,speedster,speedster,False,45.6522,48.913,45.2899,True,False,276
+clefairy,皮宝宝 → 皮皮 → 皮可西,cleffa,supporter,supporter,False,51.2681,46.0145,51.4493,False,True,276
+magmar,鸭嘴宝宝 → 鸭嘴火兽,magby,attacker,attacker,False,48.1884,50.3623,46.1957,True,False,276
+tangela,蔓藤怪,tangela,defender,defender,False,47.4638,49.6377,46.3768,True,False,276
+growlithe,卡蒂狗 → 风速狗,growlithe,all_rounder,all_rounder,False,50.0,48.913,46.7391,True,False,276
+ponyta,小火马 → 烈焰马,ponyta,speedster,speedster,False,51.4493,50.3623,46.7391,True,False,276
+teddiursa,熊宝宝 → 圈圈熊,teddiursa,all_rounder,all_rounder,False,48.3696,51.087,46.9203,True,False,276
+krabby,大钳蟹 → 巨钳蟹,krabby,all_rounder,all_rounder,False,48.1884,48.913,47.1014,True,False,276
+staryu,海星星 → 宝石海星,staryu,attacker,attacker,False,48.5507,47.1014,50.7246,False,True,276
+doduo,嘟嘟 → 嘟嘟利,doduo,speedster,speedster,False,48.1884,48.913,47.2826,True,False,276
+bulbasaur,妙蛙种子 → 妙蛙草 → 妙蛙花,bulbasaur,attacker,attacker,False,47.1014,49.2754,47.4638,True,False,276
+dratini,迷你龙 → 哈克龙 → 快龙,dratini,all_rounder,all_rounder,False,50.0,48.5507,47.4638,True,False,276
+dunsparce,土龙弟弟,dunsparce,all_rounder,all_rounder,False,51.6304,47.4638,49.8188,False,True,276
+eevee,伊布 → 水伊布,eevee,all_rounder,all_rounder,False,52.1739,47.4638,47.8261,False,False,276
+mankey,猴怪 → 火暴猴,mankey,all_rounder,all_rounder,False,48.5507,47.4638,52.1739,False,True,276
+omanyte,菊石兽 → 多刺菊石兽,omanyte,defender,defender,False,56.1594,48.1884,47.4638,True,False,276
+pikachu,皮丘 → 皮卡丘 → 雷丘,pichu,attacker,attacker,False,52.1739,51.087,47.4638,True,False,276
+pineco,榛果球 → 佛烈托斯,pineco,defender,defender,False,53.2609,48.1884,47.4638,True,False,276
+smeargle,图图犬,smeargle,supporter,supporter,False,48.913,49.2754,47.4638,True,False,276
+sneasel,狃拉,sneasel,speedster,speedster,False,46.7391,52.5362,47.4638,True,False,276
+tentacool,玛瑙水母 → 毒刺水母,tentacool,defender,defender,False,50.0,47.8261,47.4638,False,False,276
+aipom,长尾怪手,aipom,speedster,speedster,False,50.0,50.1812,47.6449,True,False,276
+aerodactyl,化石翼龙,aerodactyl,speedster,speedster,False,46.7391,47.8261,52.5362,False,True,276
+charmander,小火龙 → 火恐龙 → 喷火龙,charmander,all_rounder,all_rounder,False,50.3623,50.7246,47.8261,True,False,276
+flareon,火伊布,flareon,attacker,attacker,False,52.8986,50.1812,47.8261,True,False,276
+horsea,墨海马 → 海刺龙 → 刺龙王,horsea,attacker,attacker,False,50.0,49.2754,47.8261,True,False,276
+poliwag,蚊香蝌蚪 → 蚊香君 → 蚊香泳士,poliwag,all_rounder,all_rounder,False,48.1884,47.8261,49.6377,False,True,276
+rhyhorn,独角犀牛 → 钻角犀兽,rhyhorn,defender,defender,False,48.913,48.5507,47.8261,True,False,276
+suicune,水君,suicune,all_rounder,all_rounder,False,50.3623,48.5507,47.8261,True,False,276
+sunkern,向日种子 → 向日花怪,sunkern,attacker,attacker,False,49.2754,49.2754,47.8261,True,False,276
+zapdos,闪电鸟,zapdos,attacker,attacker,False,48.1884,47.8261,48.913,False,True,276
+ho-oh,凤王,ho-oh,defender,defender,False,48.3696,49.4565,48.0072,True,True,276
+kabuto,化石盔 → 镰刀盔,kabuto,speedster,speedster,False,56.5217,51.4493,48.0072,True,True,276
+qwilfish,千针鱼,qwilfish,attacker,attacker,False,51.8116,49.8188,48.0072,True,True,276
+snubbull,布鲁 → 布鲁皇,snubbull,all_rounder,all_rounder,False,50.0,51.087,48.0072,True,True,276
+venonat,毛球 → 摩鲁蛾,venonat,supporter,supporter,False,52.8986,51.4493,48.0072,True,True,276
+wooper,乌波 → 沼王,wooper,defender,defender,False,53.9855,50.7246,48.0072,True,True,276
+bellossom,走路草 → 臭臭花 → 美丽花,oddish,supporter,supporter,False,45.471,48.1884,49.0942,True,True,276
+chikorita,菊草叶 → 月桂叶 → 大竺葵,chikorita,supporter,supporter,False,51.8116,50.0,48.1884,True,True,276
+gastly,鬼斯 → 鬼斯通 → 耿鬼,gastly,speedster,speedster,False,50.7246,48.1884,51.4493,True,True,276
+grimer,臭泥 → 臭臭泥,grimer,defender,defender,False,48.0072,48.1884,48.1884,True,True,276
+hitmonchan,无畏小子 → 快拳郎,tyrogue,all_rounder,all_rounder,False,48.1884,48.1884,49.2754,True,True,276
+jynx,迷唇娃 → 迷唇姐,smoochum,attacker,attacker,False,46.1957,50.7246,48.1884,True,True,276
+lugia,洛奇亚,lugia,defender,defender,False,50.3623,50.7246,48.1884,True,True,276
+magnemite,小磁怪 → 三合一磁怪,magnemite,attacker,attacker,False,48.1884,48.1884,51.8116,True,True,276
+spinarak,圆丝蛛 → 阿利多斯,spinarak,all_rounder,all_rounder,False,52.1739,48.913,48.1884,True,True,276
+swinub,小山猪 → 长毛猪,swinub,defender,defender,False,55.7971,49.6377,48.1884,True,True,276
+togepi,波克比 → 波克基古,togepi,supporter,supporter,False,48.1884,48.5507,48.1884,True,True,276
+vulpix,六尾 → 九尾,vulpix,attacker,attacker,False,51.4493,49.6377,48.1884,True,True,276
+machop,腕力 → 豪力 → 怪力,machop,all_rounder,all_rounder,False,48.913,48.3696,51.8116,True,True,276
+marill,玛力露 → 玛力露丽,marill,defender,defender,False,52.1739,48.3696,49.6377,True,True,276
+miltank,大奶罐,miltank,defender,defender,False,50.0,48.3696,51.8116,True,True,276
+remoraid,铁炮鱼 → 章鱼桶,remoraid,attacker,attacker,False,48.5507,51.087,48.3696,True,True,276
+sudowoodo,树才怪,sudowoodo,defender,defender,False,48.913,49.6377,48.3696,True,True,276
+abra,凯西 → 勇基拉 → 胡地,abra,attacker,attacker,False,48.5507,50.5435,48.5507,True,True,276
+bellsprout,喇叭芽 → 口呆花 → 大食花,bellsprout,supporter,supporter,False,49.2754,50.7246,48.5507,True,True,276
+cyndaquil,火球鼠 → 火岩鼠 → 火暴兽,cyndaquil,attacker,attacker,False,40.2174,51.087,48.5507,True,True,276
+drowzee,催眠貘 → 引梦貘人,drowzee,supporter,supporter,False,50.3623,48.5507,48.5507,True,True,276
+espeon,伊布 → 太阳伊布,eevee,all_rounder,attacker,False,48.3696,48.5507,51.6304,True,True,276
+goldeen,角金鱼 → 金鱼王,goldeen,attacker,attacker,False,48.5507,50.3623,48.5507,True,True,276
+heracross,赫拉克罗斯,heracross,all_rounder,all_rounder,False,43.1159,48.5507,51.4493,True,True,276
+mareep,咩利羊 → 茸茸羊 → 电龙,mareep,attacker,attacker,False,48.913,50.0,48.5507,True,True,276
+raikou,雷公,raikou,attacker,attacker,False,48.5507,48.5507,48.5507,True,True,276
+sandshrew,穿山鼠 → 穿山王,sandshrew,defender,defender,False,48.5507,48.5507,55.2536,True,True,276
+voltorb,霹雳电球 → 顽皮雷弹,voltorb,speedster,speedster,False,48.5507,48.5507,50.0,True,True,276
+houndour,戴鲁比 → 黑鲁加,houndour,speedster,speedster,False,48.913,49.6377,48.7319,True,True,276
+lapras,拉普拉斯,lapras,defender,defender,False,50.3623,48.7319,50.5435,True,True,276
+tauros,肯泰罗,tauros,speedster,speedster,False,51.2681,50.5435,48.7319,True,True,276
+articuno,急冻鸟,articuno,attacker,attacker,False,48.3696,48.913,48.913,True,True,276
+entei,炎帝,entei,all_rounder,all_rounder,False,48.1884,48.913,48.913,True,True,276
+farfetchd,大葱鸭,farfetchd,all_rounder,all_rounder,False,48.1884,49.2754,48.913,True,True,276
+girafarig,麒麟奇,girafarig,all_rounder,all_rounder,False,40.7609,50.0,48.913,True,True,276
+gligar,天蝎,gligar,speedster,speedster,False,50.0,50.0,48.913,True,True,276
+hoothoot,咕咕 → 猫头夜鹰,hoothoot,supporter,supporter,False,48.1884,49.8188,48.913,True,True,276
+jigglypuff,宝宝丁 → 胖丁 → 胖可丁,igglybuff,supporter,supporter,False,46.9203,48.913,53.2609,True,True,276
+kangaskhan,袋兽,kangaskhan,all_rounder,all_rounder,False,49.2754,53.2609,48.913,True,True,276
+moltres,火焰鸟,moltres,attacker,attacker,False,45.6522,48.913,50.0,True,True,276
+paras,派拉斯 → 派拉斯特,paras,supporter,supporter,False,50.7246,48.913,48.913,True,True,276
+pidgey,波波 → 比比鸟 → 大比鸟,pidgey,speedster,speedster,False,48.0072,48.913,49.2754,True,True,276
+psyduck,可达鸭 → 哥达鸭,psyduck,supporter,supporter,False,47.6449,48.913,48.913,True,True,276
+seel,小海狮 → 白海狮,seel,defender,defender,False,55.4348,48.913,52.3551,True,True,276
+skarmory,盔甲鸟,skarmory,defender,defender,False,52.1739,51.087,48.913,True,True,276
+slowking,呆呆兽 → 呆呆王,slowpoke,defender,supporter,False,48.5507,48.913,50.0,True,True,276
+spearow,烈雀 → 大嘴雀,spearow,speedster,speedster,False,49.2754,48.913,54.3478,True,True,276
+totodile,小锯鳄 → 蓝鳄 → 大力鳄,totodile,all_rounder,all_rounder,False,50.7246,51.2681,48.913,True,True,276
+wobbuffet,果然翁,wobbuffet,defender,defender,False,42.3913,48.913,49.4565,True,True,276
+yanma,蜻蜻蜓,yanma,speedster,speedster,False,49.4565,48.913,49.6377,True,True,276
+chinchou,灯笼鱼 → 电灯怪,chinchou,defender,defender,False,51.4493,50.9058,49.0942,True,True,276
+delibird,信使鸟,delibird,supporter,supporter,False,50.7246,49.0942,49.6377,True,True,276
+mantine,巨翅飞鱼,mantine,defender,defender,False,48.5507,49.6377,49.0942,True,True,276
+murkrow,黑暗鸦,murkrow,speedster,speedster,False,44.0217,49.2754,49.0942,True,True,276
+stantler,惊角鹿,stantler,all_rounder,all_rounder,False,48.1884,50.0,49.0942,True,True,276
+caterpie,绿毛虫 → 铁甲蛹 → 巴大蝶,caterpie,supporter,supporter,False,51.087,51.4493,49.2754,True,True,276
+chansey,吉利蛋 → 幸福蛋,chansey,supporter,supporter,False,48.5507,49.6377,49.2754,True,True,276
+ekans,阿柏蛇 → 阿柏怪,ekans,all_rounder,all_rounder,False,48.5507,49.2754,50.0,True,True,276
+electabuzz,电击怪 → 电击兽,elekid,attacker,attacker,False,50.0,49.2754,49.8188,True,True,276
+hitmontop,无畏小子 → 战舞郎,tyrogue,all_rounder,all_rounder,False,53.0797,51.087,49.2754,True,True,276
+jolteon,雷伊布,jolteon,speedster,speedster,False,52.5362,49.2754,49.2754,True,True,276
+larvitar,幼基拉斯 → 沙基拉斯 → 班基拉斯,larvitar,all_rounder,all_rounder,False,48.1884,50.3623,49.2754,True,True,276
+politoed,蚊香蝌蚪 → 蚊香君 → 蚊香蛙皇,poliwag,all_rounder,supporter,False,50.3623,49.2754,49.6377,True,True,276
+scizor,飞天螳螂 → 巨钳螳螂,scyther,speedster,all_rounder,False,53.2609,49.2754,51.8116,True,True,276
+sentret,尾立 → 大尾立,sentret,speedster,speedster,False,50.0,49.2754,52.5362,True,True,276
+shellder,大舌贝 → 刺甲贝,shellder,defender,defender,False,50.3623,49.2754,49.2754,True,True,276
+slowpoke,呆呆兽 → 呆壳兽,slowpoke,defender,defender,False,51.4493,50.7246,49.2754,True,True,276
+zubat,超音蝠 → 大嘴蝠 → 叉字蝠,zubat,speedster,speedster,False,48.1884,49.2754,50.7246,True,True,276
+ditto,百变怪,ditto,all_rounder,all_rounder,False,48.7319,49.4565,51.9928,True,True,276
+shuckle,壶壶,shuckle,defender,defender,False,47.2826,49.4565,54.7101,True,True,276
+corsola,太阳珊瑚,corsola,supporter,supporter,False,50.0,51.087,49.6377,True,True,276
+exeggcute,蛋蛋 → 椰蛋树,exeggcute,supporter,supporter,False,54.1667,49.6377,53.2609,True,True,276
+lickitung,大舌头,lickitung,defender,defender,False,49.0942,49.6377,52.3551,True,True,276
+magikarp,鲤鱼王 → 暴鲤龙,magikarp,all_rounder,all_rounder,False,48.913,49.6377,50.0,True,True,276
+nidoran-f,尼多兰 → 尼多娜 → 尼多后,nidoran-f,defender,defender,False,49.0942,49.6377,51.2681,True,True,276
+oddish,走路草 → 臭臭花 → 霸王花,oddish,supporter,supporter,False,48.1884,49.6377,50.3623,True,True,276
+squirtle,杰尼龟 → 卡咪龟 → 水箭龟,squirtle,defender,defender,False,48.913,49.6377,53.9855,True,True,276
+ledyba,芭瓢虫 → 安瓢虫,ledyba,supporter,supporter,False,51.087,49.8188,53.0797,True,True,276
+meowth,喵喵 → 猫老大,meowth,speedster,speedster,False,50.0,49.8188,52.5362,True,True,276
+diglett,地鼠 → 三地鼠,diglett,speedster,speedster,False,49.2754,50.0,51.8116,True,True,276
+hitmonlee,无畏小子 → 飞腿郎,tyrogue,all_rounder,speedster,False,52.5362,50.0,50.3623,True,True,276
+hoppip,毽子草 → 毽子花 → 毽子棉,hoppip,supporter,supporter,False,49.0942,50.1812,50.0,True,True,276
+koffing,瓦斯弹 → 双弹瓦斯,koffing,attacker,attacker,False,48.913,50.3623,50.0,True,True,276
+misdreavus,梦妖,misdreavus,attacker,attacker,False,51.087,50.7246,50.0,True,True,276
+natu,天然雀 → 天然鸟,natu,attacker,attacker,False,51.6304,50.1812,50.0,True,True,276
+nidoran-m,尼多朗 → 尼多力诺 → 尼多王,nidoran-m,all_rounder,all_rounder,False,48.913,50.0,50.9058,True,True,276
+pinsir,凯罗斯,pinsir,all_rounder,all_rounder,False,48.0072,50.0,51.087,True,True,276
+porygon,多边兽 → 多边兽２型,porygon,attacker,attacker,False,50.0,50.0,52.8986,True,True,276
+unown,未知图腾,unown,attacker,attacker,False,48.5507,50.0,50.7246,True,True,276
+geodude,小拳石 → 隆隆石 → 隆隆岩,geodude,defender,defender,False,47.8261,50.3623,51.087,True,True,276
+phanpy,小小象 → 顿甲,phanpy,defender,defender,False,50.0,50.3623,51.087,True,True,276
+snorlax,卡比兽,snorlax,defender,defender,False,49.8188,51.087,50.3623,True,True,276
+slugma,熔岩虫 → 熔岩蜗牛,slugma,defender,defender,False,55.7971,51.087,50.7246,True,True,276
+mr-mime,魔墙人偶,mr-mime,supporter,supporter,False,54.1667,50.9058,50.9058,True,True,276
+celebi,时拉比,celebi,supporter,supporter,False,43.6594,52.1739,51.087,True,True,276
+scyther,飞天螳螂,scyther,speedster,speedster,False,48.1884,51.087,51.8116,True,True,276
+umbreon,伊布 → 月亮伊布,eevee,all_rounder,defender,False,51.4493,51.4493,51.4493,True,True,276
+onix,大岩蛇 → 大钢蛇,onix,defender,defender,False,57.2464,52.8986,52.1739,True,True,276
+cubone,卡拉卡拉 → 嘎啦嘎啦,cubone,attacker,attacker,False,52.8986,52.7174,53.2609,True,True,276
+mew,梦幻,mew,supporter,supporter,True,,77.8986,74.2754,False,False,276
+mewtwo,超梦,mewtwo,attacker,attacker,True,,76.8116,78.9855,False,False,276

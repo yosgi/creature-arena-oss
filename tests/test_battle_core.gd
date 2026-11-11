@@ -463,9 +463,13 @@ func _test_terrain_damage() -> void:
 		var terrain_id: String = c[0]
 		var atk_side: String = c[1]
 		var move_id: String = c[2]
+		var base_id: String = move_id.split("@")[0]
 		var expected: float = c[3]
 		var mutate := func(d: Dictionary) -> void:
-			(d["moves"][move_id] as Dictionary)["power"] = 60
+			for id in d["moves"]:
+				var move: Dictionary = d["moves"][id]
+				if String(move.get("base_id", String(id).split("@")[0])) == base_id:
+					move["power"] = 60
 			# 用例按御三家对阵写（opponent 带小火龙的火花），不随默认阵容变化
 			d["teams"]["opponent"] = ["charmander", "squirtle", "bulbasaur"]
 		var a = _new_sim(11, mutate)
@@ -477,9 +481,15 @@ func _test_terrain_damage() -> void:
 		_drain(b)
 		var atk_a = null
 		for uid in a.teams[atk_side]:
-			if a.units[uid].move_ids.has(move_id):
-				atk_a = a.units[uid]
+			for candidate in a.units[uid].move_ids:
+				if a.config.base_move_id(candidate) == base_id:
+					atk_a = a.units[uid]
+					move_id = candidate
+					break
+			if atk_a != null:
 				break
+		if not _check(atk_a != null, "team carries canonical move %s" % base_id):
+			continue
 		var atk_b = b.units[atk_a.id]
 		var tgt_a = a.get_active_unit(a.other_side(atk_side))
 		var tgt_b = b.get_active_unit(b.other_side(atk_side))

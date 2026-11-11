@@ -27,6 +27,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_water_gun",
+        "canon_withdraw"
+      ],
+      "move_tuning": {
+        "canon_water_gun": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 9.0
+        }
       }
     },
     "omastar": {
@@ -58,7 +68,7 @@
       "move_tuning": {
         "canon_water_pulse": {
           "notes": "降低该形态水之波动的持续消耗，保留射程和命中效果。",
-          "power": 10.5,
+          "power": 9.25,
           "cooldown": 2.18
         }
       },

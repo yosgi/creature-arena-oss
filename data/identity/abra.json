@@ -26,7 +26,7 @@
       ],
       "move_tuning": {
         "canon_confusion": {
-          "power": 14,
+          "power": 14.75,
           "windup": 0.6,
           "notes": "慢前摇高伤：念力前摇 0.42 → 0.6 秒、威力 11 → 14；前摇是对手可以抓的窗口。"
         }
@@ -63,7 +63,7 @@
       ],
       "move_tuning": {
         "canon_psybeam": {
-          "power": 24.5,
+          "power": 25.75,
           "windup": 0.7,
           "range": 240,
           "notes": "勇基拉的狙击光线提高单发伤害，保留明显的蓄力前摇。",
@@ -103,7 +103,7 @@
       ],
       "move_tuning": {
         "canon_psyshock": {
-          "power": 18.0,
+          "power": 19.0,
           "windup": 0.65,
           "cooldown": 2.2,
           "notes": "胡地主炮：前摇 0.42 → 0.65 秒、威力 13 → 15、CD 2.46 → 2.2 秒；命中附带小范围精神爆裂，预知层数再追加破绽。"

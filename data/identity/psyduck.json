@@ -32,8 +32,12 @@
       "partner_skill": "canon_light_screen",
       "move_tuning": {
         "canon_confusion": {
-          "power": 12,
+          "power": 13.5,
           "notes": "可达鸭唯一稳定的远程伤害：念力威力 11 → 12，保证 Supporter 独自在场也能打完 1v1；输出主要靠头痛精神波。"
+        },
+        "canon_fury_swipes": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 16.5
         }
       },
       "vfx": "identity_psyduck",
@@ -74,10 +78,14 @@
       "partner_skill": "canon_light_screen",
       "move_tuning": {
         "canon_water_pulse": {
-          "power": 8.5,
+          "power": 9.25,
           "cooldown": 2.5,
           "notes": "哥达鸭水之波动间隔加长，让头痛精神波承担反击而非持续压制。",
           "projectile_speed": 321
+        },
+        "canon_aqua_jet": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 15.5
         }
       },
       "vfx": "identity_golduck",

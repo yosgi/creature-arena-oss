@@ -25,6 +25,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_bite",
+        "canon_agility"
+      ],
+      "move_tuning": {
+        "canon_bite": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 17.25
+        }
       }
     }
   },

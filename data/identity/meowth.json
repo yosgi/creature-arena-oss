@@ -30,10 +30,14 @@
       "partner_skill": "canon_u_turn",
       "move_tuning": {
         "canon_scratch": {
-          "power": 11,
+          "power": 11.75,
           "windup": 0.26,
           "cooldown": 0.95,
           "notes": "喵喵连段略慢，命中三次后仍可兑现聚宝功。"
+        },
+        "canon_pay_day": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 10.75
         }
       },
       "vfx": "identity_meowth",
@@ -72,10 +76,14 @@
       "partner_skill": "canon_u_turn",
       "move_tuning": {
         "canon_slash": {
-          "power": 12.25,
+          "power": 13.0,
           "windup": 0.28,
           "cooldown": 1.15,
           "notes": "猫老大劈开节奏放慢，第三下绕背仍有明显爆发。"
+        },
+        "canon_pay_day": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 10.75
         }
       },
       "vfx": "identity_persian",

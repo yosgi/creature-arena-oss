@@ -20,7 +20,7 @@
       "display_name": "DISARMING VOICE",
       "type": "fairy",
       "kind": "projectile",
-      "power": 21,
+      "power": 22.75,
       "range": 171,
       "windup": 0.4,
       "cooldown": 3.05,

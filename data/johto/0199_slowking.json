@@ -43,7 +43,7 @@
       "display_name": "CHILLING WATER",
       "type": "water",
       "kind": "projectile",
-      "power": 14.5,
+      "power": 15.25,
       "range": 193,
       "windup": 0.48,
       "cooldown": 3.3,

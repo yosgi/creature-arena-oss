@@ -33,8 +33,12 @@
       "move_tuning": {
         "canon_body_slam": {
           "notes": "微调此形态的招式数值，保留招式类型和效果。",
-          "power": 16.5,
+          "power": 17.25,
           "cooldown": 1.9
+        },
+        "canon_icy_wind": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 11.5
         }
       }
     }

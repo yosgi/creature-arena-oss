@@ -31,6 +31,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_water_pulse": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.5
+        },
+        "canon_poison_sting": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.5
+        }
       }
     },
     "tentacruel": {
@@ -57,13 +67,13 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 7.0,
+          "power": 7.25,
           "cooldown": 2.41,
           "notes": "降低毒刺水母毒击的连续直伤，保留附带中毒。",
           "duration": 2.4
         },
         "canon_water_pulse": {
-          "power": 7.75,
+          "power": 8.0,
           "cooldown": 2.58,
           "notes": "降低该形态水之波动的持续消耗，保留射程和命中效果。"
         }

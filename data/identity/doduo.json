@@ -30,7 +30,7 @@
       ],
       "move_tuning": {
         "canon_pluck": {
-          "power": 15,
+          "power": 15.5,
           "windup": 0.3,
           "notes": "嘟嘟的啄击是冲锋收尾：前摇 0.34 → 0.3 秒，跑满势能后能及时出手；威力 16 → 15，额外伤害来自 charge_through 按势能层数结算。"
         }
@@ -71,7 +71,7 @@
       ],
       "move_tuning": {
         "canon_pluck": {
-          "power": 16,
+          "power": 16.75,
           "windup": 0.28,
           "notes": "嘟嘟利啄食威力 16 → 13、前摇 0.34 → 0.28 秒；连段仍由势能与加速提供。",
           "range": 54

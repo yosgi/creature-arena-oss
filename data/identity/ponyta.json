@@ -24,7 +24,7 @@
       ],
       "move_tuning": {
         "canon_flame_wheel": {
-          "power": 18,
+          "power": 18.25,
           "cooldown": 1.1,
           "range": 60,
           "notes": "小火马火焰轮更容易在冲刺后接上，提升贴身命中的回报。"
@@ -63,7 +63,7 @@
       ],
       "move_tuning": {
         "canon_smart_strike": {
-          "power": 24.0,
+          "power": 24.25,
           "cooldown": 1.25,
           "range": 78,
           "notes": "烈焰马冲锋后直击更有威胁，但仍需近身出手。"

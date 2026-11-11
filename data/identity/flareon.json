@@ -27,6 +27,20 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_fire_fang",
+        "canon_ember"
+      ],
+      "move_tuning": {
+        "canon_fire_fang": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 15.75
+        },
+        "canon_ember": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 10.0
+        }
       }
     }
   },

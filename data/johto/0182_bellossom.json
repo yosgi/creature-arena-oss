@@ -43,7 +43,7 @@
       "display_name": "GIGA DRAIN",
       "type": "grass",
       "kind": "projectile",
-      "power": 21,
+      "power": 25.0,
       "range": 214,
       "windup": 0.38,
       "cooldown": 2.53,

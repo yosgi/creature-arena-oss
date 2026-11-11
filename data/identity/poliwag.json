@@ -27,7 +27,7 @@
           "notes": "蝌蚪期是水弹骚扰而不是控场：催眠术射程 170 → 130，必须先被贴近才会用，给“早期近身压制”留出空间。"
         },
         "canon_bubble_beam": {
-          "power": 16,
+          "power": 16.75,
           "cooldown": 1.9,
           "notes": "泡沫光线扫射仍可能落空，命中时提供更明确的伤害。"
         }
@@ -61,12 +61,12 @@
         "canon_body_slam": {
           "status_chance": 0.3,
           "notes": "蚊香君泰山压顶的接近距离与连击频率加强，麻痹仍是概率触发。",
-          "power": 24,
+          "power": 25.0,
           "cooldown": 1.1,
           "range": 62
         },
         "canon_bubble_beam": {
-          "power": 17,
+          "power": 17.75,
           "cooldown": 1.8,
           "notes": "蚊香君泡沫光线帮助先减速，再接压顶。"
         }
@@ -105,7 +105,7 @@
         "canon_circle_throw": {
           "windup": 0.5,
           "notes": "蚊香泳士贴身连击更顺畅，仍需要接近目标。",
-          "power": 19,
+          "power": 20.0,
           "cooldown": 1.25
         }
       },

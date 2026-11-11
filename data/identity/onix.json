@@ -28,7 +28,12 @@
       "move_tuning": {
         "canon_slam": {
           "range": 66,
-          "notes": "大岩蛇身体巨大：摔打距离 60 → 66，前摇 0.47 秒不变（明显可读）；命中时 quake_slam 在身边形成短时震荡区。"
+          "notes": "大岩蛇身体巨大：摔打距离 60 → 66，前摇 0.47 秒不变（明显可读）；命中时 quake_slam 在身边形成短时震荡区。",
+          "power": 15.0
+        },
+        "canon_rock_throw": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 9.75
         }
       },
       "vfx": "identity_onix",

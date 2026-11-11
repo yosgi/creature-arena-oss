@@ -34,7 +34,7 @@
       "move_tuning": {
         "canon_water_pulse": {
           "notes": "微调此形态的招式数值，保留招式类型和效果。",
-          "power": 10.75
+          "power": 11.0
         }
       }
     }

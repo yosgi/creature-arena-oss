@@ -31,6 +31,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_air_cutter": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.75
+        },
+        "canon_poison_fang": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 16.25
+        }
       }
     },
     "golbat": {
@@ -61,6 +71,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_air_slash": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 13.75
+        },
+        "canon_poison_fang": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 16.25
+        }
       }
     },
     "crobat": {

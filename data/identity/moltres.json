@@ -34,7 +34,7 @@
       ],
       "move_tuning": {
         "canon_air_slash": {
-          "power": 12.5,
+          "power": 13.75,
           "cooldown": 2.55,
           "notes": "略降空气斩的持续输出，保留鬼火与引燃余烬。",
           "projectile_speed": 359

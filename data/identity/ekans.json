@@ -19,7 +19,7 @@
       },
       "move_tuning": {
         "canon_bite": {
-          "power": 14,
+          "power": 14.5,
           "notes": "咬住威力 16 → 14：缠绕后的绞紧追加与缩短 CD 才是持续压制的来源。"
         }
       },
@@ -30,7 +30,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_bite",
+        "canon_glare"
+      ]
     },
     "arbok": {
       "stage": 2,
@@ -48,7 +52,7 @@
       },
       "move_tuning": {
         "canon_crunch": {
-          "power": 13,
+          "power": 13.5,
           "notes": "咬碎威力 17 → 13：阿柏怪保留缠绕与压迫区，降低直伤。"
         }
       },
@@ -64,7 +68,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_crunch",
+        "canon_glare"
+      ]
     }
   },
   "identities": {

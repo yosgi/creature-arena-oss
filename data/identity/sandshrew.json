@@ -19,7 +19,8 @@
       "move_tuning": {
         "canon_slash": {
           "windup": 0.3,
-          "notes": "劈开前摇 0.34 → 0.3 秒：滚动撞开后能更快接上反击，威力不变。"
+          "notes": "劈开前摇 0.34 → 0.3 秒：滚动撞开后能更快接上反击，威力不变。",
+          "power": 17.5
         }
       },
       "vfx": "identity_sandshrew",
@@ -29,7 +30,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_slash",
+        "canon_swords_dance"
+      ]
     },
     "sandslash": {
       "stage": 2,
@@ -47,7 +52,7 @@
       },
       "move_tuning": {
         "canon_crush_claw": {
-          "power": 16.5,
+          "power": 17.0,
           "notes": "撕裂爪威力 17 → 14：降防会叠层，单发再高会让穿山王的单挑伤害越打越失控。",
           "range": 57,
           "windup": 0.34,

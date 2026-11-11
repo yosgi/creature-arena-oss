@@ -470,7 +470,10 @@ func _test_three_stage() -> void:
 	# #25（ffe0639）：绝招只在最终形态解锁；未满级时照常蓄满，但不生成绝招牌
 	var sig_card := _ready_signature(sim, ch)
 	_check(sig_card == "" and is_equal_approx(ch.signature_charge, 1.0), "stage 1: charged but no ultimate card before the final form")
-	_check(ch.move_ids.has("scratch") and ch.signature_move_id == "flamethrower", "stage 1 moves")
+	var has_scratch := false
+	for mid in ch.move_ids:
+		has_scratch = has_scratch or sim.config.base_move_id(mid) == "scratch"
+	_check(has_scratch and ch.signature_move_id == "flamethrower", "stage 1 canonical moves")
 	_check(_play(sim, "player", "evolve"), "first evolve")
 	var evs := _drain(sim)
 	var s2 := _stage_entry("charmander", 2)

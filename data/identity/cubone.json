@@ -26,6 +26,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_headbutt",
+        "canon_focus_energy"
+      ],
+      "move_tuning": {
+        "canon_headbutt": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 18.0
+        }
       }
     },
     "marowak": {
@@ -60,7 +70,7 @@
         "canon_headbutt": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
           "range": 54,
-          "power": 18
+          "power": 18.75
         },
         "canon_swords_dance": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",

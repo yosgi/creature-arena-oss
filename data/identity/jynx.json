@@ -26,7 +26,7 @@
       "move_tuning": {
         "canon_icy_wind": {
           "notes": "微调本形态的主要招式输出，保留原配招。",
-          "power": 12.5,
+          "power": 14.75,
           "projectile_speed": 340
         }
       },

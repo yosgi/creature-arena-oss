@@ -2266,7 +2266,7 @@
     },
     "magikarp": {
       "moves": [
-        "canon_tackle",
+        "curated_magikarp_tackle",
         "curated_splash"
       ],
       "signature": "curated_flail",

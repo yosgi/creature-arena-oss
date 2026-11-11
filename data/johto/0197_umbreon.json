@@ -43,7 +43,7 @@
       "display_name": "FOUL PLAY",
       "type": "dark",
       "kind": "melee",
-      "power": 16.25,
+      "power": 17.0,
       "range": 64,
       "windup": 0.36,
       "cooldown": 3.0,

@@ -22,7 +22,7 @@ func _initialize() -> void:
 		printerr("FAIL setup: units are not far apart")
 		quit(1)
 		return
-	if not ai._try_attack(sim, melee, _target(ranged)) or melee.current_move_id != "ember":
+	if not ai._try_attack(sim, melee, _target(ranged)) or cfg.base_move_id(melee.current_move_id) != "ember":
 		printerr("FAIL ready ranged opportunity was suppressed by the old chase timer")
 		quit(1)
 		return
@@ -36,9 +36,11 @@ func _initialize() -> void:
 		printerr("FAIL pressured ranged goal is outside contact range")
 		quit(1)
 		return
-	melee.move_cooldowns["ember"] = 0.0
+	for mid in melee.move_ids:
+		if cfg.base_move_id(mid) == "ember":
+			melee.move_cooldowns[mid] = 0.0
 	ai._mem(melee)["chase_time"] = 0.0
-	if not ai._try_attack(sim, melee, _target(ranged)) or melee.current_move_id != "ember":
+	if not ai._try_attack(sim, melee, _target(ranged)) or cfg.base_move_id(melee.current_move_id) != "ember":
 		printerr("FAIL ready ranged fallback requires a chase delay")
 		quit(1)
 		return
@@ -54,9 +56,9 @@ func _initialize() -> void:
 			for ev in match_sim.drain_events():
 				if String(ev.get("type", "")) != "attack_started" or String(ev.get("unit_id", "")) != "opponent_0":
 					continue
-				if String(ev.get("move_id", "")) == "scratch":
+				if match_sim.config.base_move_id(String(ev.get("move_id", ""))) == "scratch":
 					contact_attacks += 1
-				elif String(ev.get("move_id", "")) == "ember":
+				elif match_sim.config.base_move_id(String(ev.get("move_id", ""))) == "ember":
 					ranged_attacks += 1
 	if contact_attacks == 0:
 		printerr("FAIL melee starter never reached contact (projectiles %d)" % ranged_attacks)

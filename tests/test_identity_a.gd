@@ -269,7 +269,7 @@ func _t_data() -> void:
 				for pf in prev_forms:
 					ok = ok or learners.has(pf)
 				_check(ok, "%s can learn %s" % [form_id, mid])
-			# 小火龙 / 火恐龙的招式 id 被旧套件（core / v3 / positioning / pokedex）钉住，不派生变体
+			# 小火龙 / 火恐龙可按形态微调；下方行为检查通过 canonical base id 保留原配招约束。
 			_check(form_id == "charmander" or form_id == "charmeleon" or not (e.get("move_tuning", {}) as Dictionary).is_empty(), "%s has move_tuning" % form_id)
 			for mid in (e.get("move_tuning", {}) as Dictionary):
 				_check(String((e["move_tuning"][mid] as Dictionary).get("notes", "")) != "", "%s tuning notes for %s" % [form_id, mid])
@@ -303,7 +303,7 @@ func _t_charmander() -> void:
 	_check(me.form_id == "charmander" and me.role == "all_rounder" and me.stance == "bruiser" and me.move_style == "melee" and me.identity_key == "kindling_press", "charmander identity fields")
 	var scratch := _move_base(sim, me, "scratch")
 	var ember := _move_base(sim, me, "ember")
-	_check(scratch == "scratch" and ember == "ember", "charmander keeps the legacy Scratch / Ember ids (older suites pin them)")
+	_check(sim.config.base_move_id(scratch) == "scratch" and sim.config.base_move_id(ember) == "ember", "charmander retains Scratch / Ember with form-scoped balance tuning")
 	var evs := _hit(sim, me, en, scratch)
 	var p := _procs(evs, "stoke")
 	_check(p.size() == 1 and String(p[0].get("decision", "")) == "stoke" and String(p[0]["vfx"]) == "identity_charmander" and String(p[0]["sfx"]) == "identity_charmander", "Scratch stokes heat: proc with decision / vfx / sfx")
@@ -357,7 +357,7 @@ func _t_charmeleon() -> void:
 	var sim = _duel("charmander", 2)
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
-	_check(me.form_id == "charmeleon" and me.identity_key == "blazing_press" and _move_base(sim, me, "slash") == "slash" and me.signature_move_id == "flamethrower", "charmeleon identity fields (legacy move ids kept)")
+	_check(me.form_id == "charmeleon" and me.identity_key == "blazing_press" and sim.config.base_move_id(_move_base(sim, me, "slash")) == "slash" and me.signature_move_id == "flamethrower", "charmeleon identity fields and canonical Slash retained")
 	var ember := _move_base(sim, me, "ember")
 	var slash := _move_base(sim, me, "slash")
 	# 点燃：40 像素外的火花命中
@@ -482,7 +482,7 @@ func _t_bulbasaur() -> void:
 	en.position = me.position + Vector2(0, -170)
 	_check(me.form_id == "bulbasaur" and me.role == "attacker" and me.move_style == "ranged" and me.identity_key == "seed_mark", "bulbasaur identity fields")
 	var leaf := _move_of_kind(sim, me, "projectile")
-	_check(leaf == "razor_leaf" and me.signature_move_id == "solar_beam@bulbasaur", "Razor Leaf kept, tuned Solar Beam")
+	_check(sim.config.base_move_id(leaf) == "razor_leaf" and me.signature_move_id == "solar_beam@bulbasaur", "Razor Leaf kept, tuned Solar Beam")
 	var plain: int = int(sim.compute_damage(me, en, leaf)["amount"])
 	var evs := _hit(sim, me, en, leaf)
 	_check(_procs(evs, "leech_mark").size() == 1 and en.has_status("exposed"), "first leaf plants the seed (exposed)")

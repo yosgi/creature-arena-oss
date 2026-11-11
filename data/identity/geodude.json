@@ -27,7 +27,12 @@
       "move_tuning": {
         "canon_hammer_arm": {
           "windup": 0.6,
-          "notes": "重击打断：臂锤前摇 0.39 → 0.6 秒，作为“明显前摇”——躲开就不会被眩晕；威力 19 保持。"
+          "notes": "重击打断：臂锤前摇 0.39 → 0.6 秒，作为“明显前摇”——躲开就不会被眩晕；威力 19 保持。",
+          "power": 20.75
+        },
+        "canon_rock_throw": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.0
         }
       },
       "vfx": "identity_geodude",
@@ -63,7 +68,12 @@
       "move_tuning": {
         "canon_hammer_arm": {
           "windup": 0.6,
-          "notes": "同小拳石：臂锤前摇 0.39 → 0.6 秒的明显前摇。"
+          "notes": "同小拳石：臂锤前摇 0.39 → 0.6 秒的明显前摇。",
+          "power": 20.75
+        },
+        "canon_smack_down": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.0
         }
       },
       "vfx": "identity_graveler",
@@ -98,7 +108,12 @@
       "move_tuning": {
         "canon_heavy_slam": {
           "windup": 0.55,
-          "notes": "隆隆岩的重击：重磅冲撞前摇 0.34 → 0.55 秒（明显前摇），与前两阶段的臂锤节奏一致；威力 17 保持，强度来自岩石前线与打断。"
+          "notes": "隆隆岩的重击：重磅冲撞前摇 0.34 → 0.55 秒（明显前摇），与前两阶段的臂锤节奏一致；威力 17 保持，强度来自岩石前线与打断。",
+          "power": 18.5
+        },
+        "canon_rock_throw": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.0
         }
       },
       "vfx": "identity_golem",
