@@ -31,7 +31,7 @@
       },
       "move_tuning": {
         "canon_acid": {
-          "power": 16.75,
+          "power": 17.0,
           "notes": "提高走路草及臭臭花的酸液输出，两个进化分支共享此调整。"
         }
       }
@@ -64,7 +64,7 @@
       },
       "move_tuning": {
         "canon_acid": {
-          "power": 24.75,
+          "power": 25.0,
           "notes": "提高走路草及臭臭花的酸液输出，两个进化分支共享此调整。",
           "projectile_speed": 381,
           "range": 220

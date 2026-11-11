@@ -65,7 +65,7 @@
       "display_name": "DAZZLING GLEAM",
       "type": "fairy",
       "kind": "projectile",
-      "power": 16.75,
+      "power": 17.0,
       "range": 190,
       "windup": 0.38,
       "cooldown": 2.66,

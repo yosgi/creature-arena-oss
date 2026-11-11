@@ -31,6 +31,10 @@
         "canon_hypnosis": {
           "cooldown": 11.0,
           "notes": "鬼斯催眠成功仍能切入，但失败后有更明确的反击空档。"
+        },
+        "canon_night_shade": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 11.25
         }
       },
       "vfx": "identity_gastly",
@@ -67,7 +71,7 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 14.0,
+          "power": 14.25,
           "cooldown": 1.7,
           "notes": "提高鬼斯通贴身毒击的回报，保留中毒持续时间和催眠机制。",
           "range": 54.0
@@ -111,7 +115,7 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 10.75,
+          "power": 11.0,
           "cooldown": 1.7,
           "notes": "耿鬼毒击单发略降，催眠突袭仍是爆发窗口。"
         },

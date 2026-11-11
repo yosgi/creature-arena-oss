@@ -26,12 +26,12 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 16.25,
+          "power": 16.5,
           "notes": "臭泥贴身换血、主要伤害来自脚下的污泥：毒击威力 17 → 15，补偿 ooze_puddle 的持续伤害；保留中毒附加。"
         },
         "canon_sludge": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 12.75
+          "power": 13.0
         }
       },
       "vfx": "identity_grimer",
@@ -66,12 +66,12 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 12.75,
+          "power": 13.0,
           "notes": "臭臭泥毒击威力 17 → 12；持续伤害仍由毒沼承担。"
         },
         "canon_sludge": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 12.75
+          "power": 13.0
         }
       },
       "vfx": "identity_muk",

@@ -130,7 +130,7 @@
       "display_name": "ENERGY BALL",
       "type": "grass",
       "kind": "projectile",
-      "power": 27.5,
+      "power": 27.75,
       "range": 246,
       "windup": 0.56,
       "cooldown": 3.38,

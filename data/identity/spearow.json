@@ -20,7 +20,7 @@
       },
       "move_tuning": {
         "canon_peck": {
-          "power": 11.25,
+          "power": 11.5,
           "notes": "啄的基础威力 14 → 11：冲刺越远追加越多（每层动量 +5），原地啄击明显更弱。"
         }
       },
@@ -54,7 +54,7 @@
       },
       "move_tuning": {
         "canon_drill_run": {
-          "power": 13.0,
+          "power": 13.25,
           "notes": "直冲钻威力 17 → 11：满动量的贯穿啄击承担爆发，短距离出手只剩基础伤害。",
           "action_start_interval": 2.23
         }

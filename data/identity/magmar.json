@@ -34,7 +34,7 @@
       "move_tuning": {
         "canon_ember": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 12.0
+          "power": 12.25
         }
       }
     },

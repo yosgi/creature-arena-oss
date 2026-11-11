@@ -37,7 +37,7 @@
         },
         "canon_fury_swipes": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 16.5
+          "power": 16.75
         }
       },
       "vfx": "identity_psyduck",
@@ -85,7 +85,7 @@
         },
         "canon_aqua_jet": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 15.5
+          "power": 15.75
         }
       },
       "vfx": "identity_golduck",

@@ -35,7 +35,7 @@
       "move_tuning": {
         "canon_water_gun": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 9.0
+          "power": 9.25
         }
       }
     },
@@ -68,7 +68,7 @@
       "move_tuning": {
         "canon_water_pulse": {
           "notes": "降低该形态水之波动的持续消耗，保留射程和命中效果。",
-          "power": 9.25,
+          "power": 9.5,
           "cooldown": 2.18
         }
       },

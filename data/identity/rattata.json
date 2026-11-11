@@ -21,7 +21,7 @@
       },
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 9.75,
+          "power": 10.0,
           "cooldown": 0.8,
           "action_start_interval": 1.4,
           "notes": "高频试探：威力 14 → 10、CD 1.06 → 0.8 秒、出手间隔 1.8 → 1.4 秒；每口更轻，命中后小跳步再咬。"
@@ -58,7 +58,7 @@
       },
       "move_tuning": {
         "canon_crunch": {
-          "power": 9.75,
+          "power": 10.0,
           "cooldown": 1.4,
           "notes": "咬碎威力 17 → 10、CD 1.45 → 1.4 秒；对残血目标的猎杀追加仍是爆发来源。"
         }

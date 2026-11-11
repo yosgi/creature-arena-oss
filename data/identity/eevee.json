@@ -31,11 +31,11 @@
       "move_tuning": {
         "canon_quick_attack": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 15.5
+          "power": 15.75
         },
         "canon_bite": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 17.75
+          "power": 18.0
         }
       }
     },
@@ -76,7 +76,7 @@
         },
         "canon_water_pulse": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 12.5
+          "power": 12.75
         }
       }
     }

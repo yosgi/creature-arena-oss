@@ -33,7 +33,7 @@
           "notes": "月光 CD 13 → 16 秒：恢复月环仍在脚下留下，降低重复治疗频率。"
         },
         "canon_disarming_voice": {
-          "power": 20.0,
+          "power": 20.75,
           "notes": "提高皮皮魅惑之声的威力和弹速，月光冷却维持不变。",
           "projectile_speed": 390,
           "windup": 0.38
@@ -71,7 +71,7 @@
       "partner_skill": "canon_life_dew",
       "move_tuning": {
         "canon_dazzling_gleam": {
-          "power": 16.75,
+          "power": 17.25,
           "cooldown": 2.5,
           "notes": "提高皮可西魔法闪耀的威力，缩短冷却，月光冷却维持不变。"
         },

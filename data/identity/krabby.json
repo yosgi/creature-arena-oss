@@ -22,7 +22,7 @@
       ],
       "move_tuning": {
         "canon_metal_claw": {
-          "power": 15.0,
+          "power": 15.25,
           "notes": "大钳蟹的普通钳击只是在蓄能：威力 15 → 14；三次钳击后进入可见的蓄力（0.7 秒站定），下一击 crab_burst 才是爆发。"
         }
       },
@@ -57,7 +57,7 @@
       ],
       "move_tuning": {
         "canon_hammer_arm": {
-          "power": 13.0,
+          "power": 13.25,
           "cooldown": 2.05,
           "notes": "臂锤威力 19 → 12、CD 1.7 → 2.05 秒；保留蓄力爆发和破甲，降低持续重击伤害。"
         }

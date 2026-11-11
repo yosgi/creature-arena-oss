@@ -85,7 +85,7 @@
       "display_name": "DRILL PECK",
       "type": "flying",
       "kind": "dash",
-      "power": 26.25,
+      "power": 26.5,
       "range": 116,
       "windup": 0.28,
       "cooldown": 3.62,

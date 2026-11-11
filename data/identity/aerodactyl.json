@@ -33,7 +33,7 @@
       "move_tuning": {
         "canon_bite": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 17.25
+          "power": 17.5
         }
       }
     }
