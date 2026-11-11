@@ -83,7 +83,7 @@
       "display_name": "HIDDEN POWER — FAN",
       "type": "fighting",
       "kind": "volley",
-      "power": 9.75,
+      "power": 10.5,
       "range": 155,
       "windup": 0.41,
       "cooldown": 2.89,
@@ -96,7 +96,7 @@
         "name_en": "Hidden Power",
         "name_zh": "觉醒力量"
       },
-      "projectile_speed": 350,
+      "projectile_speed": 370,
       "count": 3,
       "spread_deg": 23,
       "action_start_interval": 2.1
