@@ -101,7 +101,8 @@
       "move_tuning": {
         "canon_petal_blizzard": {
           "notes": "微调本形态的主要招式输出，保留原配招。",
-          "power": 16
+          "power": 16.75,
+          "projectile_speed": 305
         }
       }
     }

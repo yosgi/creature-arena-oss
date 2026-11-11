@@ -96,9 +96,9 @@
         "name_en": "Air Cutter",
         "name_zh": "空气利刃"
       },
-      "projectile_speed": 390,
+      "projectile_speed": 413,
       "count": 2,
-      "spread_deg": 20,
+      "spread_deg": 16,
       "action_start_interval": 2.03
     },
     "johto_yanma_u_turn": {

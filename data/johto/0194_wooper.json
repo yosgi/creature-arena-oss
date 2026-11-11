@@ -128,10 +128,10 @@
       "display_name": "MUDDY WATER",
       "type": "water",
       "kind": "volley",
-      "power": 13,
+      "power": 12.25,
       "range": 188,
       "windup": 0.52,
-      "cooldown": 3.03,
+      "cooldown": 3.18,
       "vfx_profile": "johto_quagsire_silt_wave",
       "sfx": "cast_swish",
       "canon": {

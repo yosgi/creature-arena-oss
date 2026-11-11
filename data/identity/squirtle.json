@@ -74,9 +74,10 @@
           "windup": 0.36
         },
         "canon_water_pulse": {
-          "power": 14,
+          "power": 14.5,
           "cooldown": 1.65,
-          "notes": "卡咪龟水之波动承担稳定中距离输出，尾击仍需要贴近。"
+          "notes": "卡咪龟水之波动承担稳定中距离输出，尾击仍需要贴近。",
+          "projectile_speed": 322
         }
       },
       "vfx": "identity_wartortle",
