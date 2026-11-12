@@ -35,7 +35,7 @@
       "display_name": "THUNDER SHOCK",
       "type": "electric",
       "kind": "projectile",
-      "power": 15.75,
+      "power": 16.0,
       "range": 182,
       "windup": 0.31,
       "cooldown": 2.25,

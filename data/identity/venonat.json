@@ -28,7 +28,7 @@
         },
         "canon_confusion": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 11.25
+          "power": 11.5
         }
       },
       "vfx": "identity_venonat",
@@ -67,7 +67,7 @@
         },
         "canon_air_slash": {
           "notes": "微调本形态的主要招式输出，保留原配招。",
-          "power": 16.5,
+          "power": 16.75,
           "cooldown": 2.14,
           "windup": 0.385
         }

@@ -30,7 +30,7 @@
       "move_tuning": {
         "canon_thunderbolt": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 14.5
+          "power": 14.75
         }
       }
     },

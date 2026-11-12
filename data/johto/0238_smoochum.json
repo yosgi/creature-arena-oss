@@ -57,7 +57,7 @@
       "display_name": "CONFUSION",
       "type": "psychic",
       "kind": "projectile",
-      "power": 19.0,
+      "power": 19.25,
       "range": 163,
       "windup": 0.42,
       "cooldown": 3.14,

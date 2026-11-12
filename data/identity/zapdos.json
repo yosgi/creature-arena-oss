@@ -34,7 +34,7 @@
       ],
       "move_tuning": {
         "canon_thunderbolt": {
-          "power": 12.5,
+          "power": 12.75,
           "cooldown": 2.5,
           "notes": "降低十万伏特的持续消耗，保留高速移动和雷云机制。"
         }

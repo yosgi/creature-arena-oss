@@ -26,7 +26,7 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 16.5,
+          "power": 16.75,
           "notes": "臭泥贴身换血、主要伤害来自脚下的污泥：毒击威力 17 → 15，补偿 ooze_puddle 的持续伤害；保留中毒附加。"
         },
         "canon_sludge": {

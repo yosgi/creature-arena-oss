@@ -35,11 +35,11 @@
       "move_tuning": {
         "canon_water_pulse": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 12.75
+          "power": 13.0
         },
         "canon_poison_sting": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 12.75
+          "power": 13.0
         }
       }
     },

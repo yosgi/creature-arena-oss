@@ -32,7 +32,7 @@
       "partner_skill": "canon_electroweb",
       "move_tuning": {
         "canon_thunder_shock": {
-          "power": 18.5,
+          "power": 18.75,
           "cooldown": 1.1,
           "windup": 0.24,
           "projectile_speed": 435,
@@ -41,7 +41,7 @@
         "canon_quick_attack": {
           "notes": "增加这一形态电光一闪的接触距离，减少贴身却够不到的情况。",
           "range": 55,
-          "power": 14.5
+          "power": 14.75
         }
       },
       "vfx": "identity_pikachu",
@@ -81,14 +81,14 @@
       "partner_skill": "canon_wild_charge",
       "move_tuning": {
         "canon_thunderbolt": {
-          "power": 15.75,
+          "power": 16.0,
           "cooldown": 1.66,
           "windup": 0.31,
           "notes": "雷丘十万伏特单发略强，连锁电弧和静电场仍是范围特色。"
         },
         "canon_quick_attack": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 14.5
+          "power": 14.75
         }
       },
       "vfx": "identity_raichu",

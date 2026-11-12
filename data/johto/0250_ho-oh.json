@@ -85,7 +85,7 @@
       "display_name": "FLAMETHROWER",
       "type": "fire",
       "kind": "projectile",
-      "power": 21.75,
+      "power": 22.0,
       "range": 178,
       "windup": 0.45,
       "cooldown": 3.45,

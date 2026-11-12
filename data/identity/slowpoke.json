@@ -34,7 +34,7 @@
       "move_tuning": {
         "canon_headbutt": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 17.75
+          "power": 18.0
         }
       }
     },
@@ -63,7 +63,7 @@
       ],
       "move_tuning": {
         "canon_zen_headbutt": {
-          "power": 16.75,
+          "power": 17.25,
           "notes": "意念头锤威力 17 → 14：降低自疗肉盾的持续近战输出。",
           "range": 54
         },

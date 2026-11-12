@@ -29,7 +29,7 @@
       },
       "move_tuning": {
         "canon_dragon_breath": {
-          "power": 15.25,
+          "power": 15.5,
           "notes": "加强快龙之前两阶段的龙息输出，保留原有的麻痹效果。"
         }
       },
@@ -64,7 +64,7 @@
       },
       "move_tuning": {
         "canon_dragon_breath": {
-          "power": 20.25,
+          "power": 20.5,
           "notes": "增强哈克龙靠龙息维持交战的能力，保留麻痹与最终形态的配招。",
           "cooldown": 1.88,
           "projectile_speed": 315
@@ -106,7 +106,7 @@
       "move_tuning": {
         "canon_dragon_claw": {
           "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
-          "power": 18.25
+          "power": 18.5
         }
       }
     }

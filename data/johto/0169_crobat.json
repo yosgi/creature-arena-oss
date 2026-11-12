@@ -58,7 +58,7 @@
       "display_name": "POISON FANG",
       "type": "poison",
       "kind": "melee",
-      "power": 17.5,
+      "power": 17.75,
       "range": 54,
       "windup": 0.31,
       "cooldown": 2.18,
