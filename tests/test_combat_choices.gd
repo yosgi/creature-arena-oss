@@ -121,6 +121,6 @@ func _test_actual_eevee() -> void:
 		sim.step()
 		for ev in sim.drain_events():
 			if ev.type == "damage" and ev.source_id == me.id:
-				moves[str(ev.move_id)] = true
+				moves[cfg.base_move_id(str(ev.move_id))] = true
 	_check(me.evolution_stage == 1, "real Eevee test starts and stays at stage one")
 	_check(moves.has("canon_quick_attack") and moves.has("canon_bite"), "real stage-one Eevee actually uses and hits with both Quick Attack and Bite")

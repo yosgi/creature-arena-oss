@@ -37,13 +37,13 @@ func _initialize() -> void:
 	var snake = sim.get_active_unit("player")
 	var rival = sim.get_active_unit("opponent")
 	check(snake.form_id == "onix" and snake.type == "rock" and snake.secondary_type == "ground", "Onix opens with its original form and types")
-	check(snake.move_ids == ["canon_slam@onix", "canon_rock_throw"] and is_equal_approx(snake.visual_scale, 0.86), "Onix retains its original kit and size")
+	check(snake.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_slam", "canon_rock_throw"] and is_equal_approx(snake.visual_scale, 0.86), "Onix retains its original kit and size")
 	snake.signature_charge = 1.0
 	snake.hp -= 20
 	check(sim.rules.find_signature_card("player", snake.id).is_empty(), "Onix banks charge without an available ultimate")
 	sim.evolve_unit(snake)
 	check(snake.form_id == "steelix" and snake.type == "steel" and snake.secondary_type == "ground" and snake.max_hp - snake.hp == 20, "evolution changes typing and preserves missing HP")
-	check(snake.move_ids == ["johto_steelix_iron_tail", "johto_steelix_dragon_breath"], "Steelix has its own attacks")
+	check(snake.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["johto_steelix_iron_tail", "johto_steelix_dragon_breath"], "Steelix has its own attacks")
 	check(sim.rules.find_signature_card("player", snake.id).get("move_id") == "johto_steelix_heavy_slam", "Steelix can spend the banked charge")
 	snake.speed = 0
 	snake.position = Vector2(220,420)

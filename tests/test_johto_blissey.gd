@@ -43,7 +43,7 @@ func _initialize() -> void:
 	var medic = sim.get_active_unit("a1")
 	var ally = sim.get_active_unit("a2")
 	var rival = sim.get_active_unit("b1")
-	check(medic.form_id == "chansey" and medic.move_ids == ["canon_dazzling_gleam", "canon_life_dew"]
+	check(medic.form_id == "chansey" and medic.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_dazzling_gleam", "canon_life_dew"]
 		and medic.partner_skill_id == "canon_heal_pulse" and medic.identity_key == "lucky_egg", "Chansey keeps its kit and identity")
 	medic.signature_charge = 1.0
 	check(sim.rules.find_signature_card("a1", medic.id).is_empty(), "Chansey stores signature charge")
@@ -51,7 +51,7 @@ func _initialize() -> void:
 	var original_max: int = medic.max_hp
 	sim.evolve_unit(medic)
 	medic.speed = 0
-	check(medic.form_id == "blissey" and medic.role == "supporter" and medic.move_ids == [VOICE, HEAL], "Blissey evolves into the authored supporter")
+	check(medic.form_id == "blissey" and medic.role == "supporter" and medic.move_ids.map(func(mid): return cfg.base_move_id(mid)) == [VOICE, HEAL], "Blissey evolves into the authored supporter")
 	check(medic.max_hp > original_max and medic.max_hp - medic.hp == 44, "evolution preserves lost HP")
 	check(sim.rules.find_signature_card("a1", medic.id).get("move_id") == BOMB, "evolving unlocks Egg Bomb")
 

@@ -64,7 +64,7 @@ func _test_exeggcute_fires_volley() -> void:
 		for ev in sim.drain_events():
 			if ev.get("type") == "projectile_launched" and ev.get("unit_id") == me.id and _cfg.move(str(ev.get("move_id"))).get("kind") == "volley":
 				shots += 1
-			if ev.get("type") == "damage" and ev.get("source_id") == me.id and ev.get("move_id") == "canon_bullet_seed":
+			if ev.get("type") == "damage" and ev.get("source_id") == me.id and _cfg.base_move_id(str(ev.get("move_id"))) == "canon_bullet_seed":
 				hits += 1
 	_check(me.evolution_stage == 1, "Exeggcute attacks before evolution")
 	_check(shots > 0 and hits > 0, "stage-one Exeggcute autonomously fires and lands Bullet Seed (%d shots, %d hits)" % [shots, hits])

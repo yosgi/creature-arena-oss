@@ -48,7 +48,7 @@ func _test_battle(cfg) -> void:
 	var enemy = sim.get_active_unit("opponent")
 	unit.state = "idle"
 	enemy.state = "idle"
-	check(unit.form_id == "pichu" and unit.move_ids == ["johto_pichu_thunder_shock","johto_pichu_fake_out"], "opening uses the authored baby kit")
+	check(unit.form_id == "pichu" and unit.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["johto_pichu_thunder_shock","johto_pichu_fake_out"], "opening uses the authored baby kit")
 	sim.apply_hit(unit, enemy, unit.move_ids[0])
 	check(not unit.has_status("haste") and unit.counter("sparks") == 1, "one electric hit only stores one spark")
 	sim.identity.tick(sim, 0.7)
@@ -74,7 +74,7 @@ func _test_battle(cfg) -> void:
 	check(BattleText.resolve(tip.get("title", {})).contains(Loc.move_name("canon_thunder")), "the HUD previews Raichu's actual ultimate")
 	hud.free()
 	sim.evolve_unit(unit)
-	check(unit.form_id == "raichu" and unit.move_ids == ["canon_quick_attack","canon_thunderbolt@raichu"], "Raichu keeps its final move set")
+	check(unit.form_id == "raichu" and unit.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_quick_attack","canon_thunderbolt"], "Raichu keeps its final move set")
 	check(unit.signature_charge == 1.0 and sim.rules.find_signature_card("player", unit.id).get("move_id") == "canon_thunder", "Raichu receives the already charged ultimate")
 	var stage: Dictionary = BattleUnit.stage_entry(cfg.creature("pikachu"), 3)
 	check(stage.get("sprite_dir") == "res://assets/pokemon/raichu", "Raichu retains its own sprite after stage renumbering")

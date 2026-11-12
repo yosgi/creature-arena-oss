@@ -631,7 +631,10 @@
     "move.curated_blizzard.canon": "Summons a howling blizzard that may freeze opposing Pokémon.",
     "move.curated_leech_seed": "Leech Seed",
     "move.curated_leech_seed.desc": "Plants a seed on a nearby enemy. It drains HP for 7 seconds and heals your active Pokémon. Grass types are immune.",
-    "move.curated_leech_seed.canon": "Plants a seed on the target that drains HP and restores an ally."
+    "move.curated_leech_seed.canon": "Plants a seed on the target that drains HP and restores an ally.",
+    "move.curated_magikarp_tackle": "Tackle",
+    "move.curated_magikarp_tackle.desc": "Close-range strike.",
+    "move.curated_magikarp_tackle.canon": "Charges and slams into the target with its whole body."
   },
   "zh_CN": {
     "move.canon_acid": "溶解液",
@@ -1265,6 +1268,9 @@
     "move.curated_blizzard.canon": "刮起猛烈的暴风雪攻击对手，有时会使其冰冻。",
     "move.curated_leech_seed": "寄生种子",
     "move.curated_leech_seed.desc": "向近处敌人植入种子，持续7秒吸取体力，回复我方在场宝可梦。对草属性无效。",
-    "move.curated_leech_seed.canon": "将种子植入对手体内，持续吸取体力并回复我方。"
+    "move.curated_leech_seed.canon": "将种子植入对手体内，持续吸取体力并回复我方。",
+    "move.curated_magikarp_tackle": "撞击",
+    "move.curated_magikarp_tackle.desc": "近身攻击。",
+    "move.curated_magikarp_tackle.canon": "用整个身体撞向对手。"
   }
 }

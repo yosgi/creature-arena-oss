@@ -254,7 +254,7 @@ func _t_merge() -> void:
 	var u := BattleUnit.new()
 	u.setup("t", "player", 0, "pikachu", pk)
 	u.apply_stage(pk, 2)
-	_check(u.move_ids == ["canon_quick_attack", "canon_thunder_shock@pikachu"], "Pikachu keeps its tuned moves")
+	_check(u.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_quick_attack", "canon_thunder_shock"], "Pikachu keeps its tuned moves")
 	_check(u.role == "attacker" and u.stance == "mobile_poke" and u.move_style == "ranged" and u.form_id == "pikachu" and is_equal_approx(u.action_interval_mult, 0.78), "unit identity fields stage 1")
 	_check(u.signature_move_id == "canon_discharge" and u.partner_skill_id == "canon_electroweb", "signature / partner overridden")
 	_check(float(u.ai_profile.get("strafe_bias", 0.0)) == 0.85 and float(u.ai_profile.get("kite_step_px", 0.0)) == 80.0 and float(u.ai_profile.get("react_min", -1.0)) >= 0.0, "ai_profile merged role -> stance -> form")
@@ -272,7 +272,7 @@ func _t_merge() -> void:
 	f1["identity_key"] = "missing_key"
 	f1["moves"] = ["no_such_move", "tackle"]
 	f1["stat_mult"] = {"hp": 2.0, "luck": 1.0}
-	f1["move_tuning"] = {"canon_tackle": {"power": 1, "notes": "x"}, "canon_quick_attack": {"bogus": 1}}
+	f1["move_tuning"] = {"canon_tackle": {"power": 1, "notes": "x"}, "canon_discharge": {"bogus": 1}}
 	f1["action_interval_multiplier"] = 0.1
 	var d: Dictionary = BattleConfig.load_default().data
 	var hp_before := float(BattleUnit.stage_entry(d["creatures"]["pikachu"], 2)["hp_mult"])

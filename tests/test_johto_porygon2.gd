@@ -37,7 +37,7 @@ func _initialize() -> void:
 		unit.speed = 0
 	var model = sim.get_active_unit("player")
 	var rival = sim.get_active_unit("opponent")
-	check(model.form_id == "porygon" and model.identity_key == "cyber_code" and model.move_ids == ["canon_psybeam","canon_recover"] and model.partner_skill_id == "canon_reflect", "Porygon preserves the original kit")
+	check(model.form_id == "porygon" and model.identity_key == "cyber_code" and model.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_psybeam","canon_recover"] and model.partner_skill_id == "canon_reflect", "Porygon preserves the original kit")
 	model.signature_charge = 1.0
 	check(sim.rules.find_signature_card("player", model.id).is_empty(), "the first form banks charge")
 	model.hp -= 44

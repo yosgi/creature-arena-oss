@@ -50,10 +50,10 @@ func _test_battle() -> void:
 		sim.set_tactics(side, false)
 	var unit = sim.get_active_unit("player")
 	var rival = sim.get_active_unit("opponent")
-	check(unit.form_id == "zubat" and unit.move_ids.has("canon_air_cutter"), "Zubat retains its opening kit")
+	check(unit.form_id == "zubat" and unit.move_ids.any(func(mid): return cfg.base_move_id(mid) == "canon_air_cutter"), "Zubat retains its opening kit")
 	unit.signature_charge = 1.0
 	sim.evolve_unit(unit)
-	check(unit.form_id == "golbat" and unit.move_ids.has("canon_air_slash"), "Golbat retains its ordinary moves")
+	check(unit.form_id == "golbat" and unit.move_ids.any(func(mid): return cfg.base_move_id(mid) == "canon_air_slash"), "Golbat retains its ordinary moves")
 	check(unit.signature_charge == 1.0 and sim.rules.find_signature_card("player", unit.id).is_empty(), "Golbat holds its charge for Crobat")
 	var old_speed: float = unit.speed
 	sim.evolve_unit(unit)

@@ -46,7 +46,7 @@ func _initialize() -> void:
 	rival.position = Vector2(270, 350)
 	rival.max_hp = 5000
 	rival.hp = 5000
-	check(kid.form_id == "elekid" and kid.type == "electric" and kid.move_ids == [WAVE, DASH], "Elekid has its own electric and normal damage moves")
+	check(kid.form_id == "elekid" and kid.type == "electric" and kid.move_ids.map(func(mid): return cfg.base_move_id(mid)) == [WAVE, DASH], "Elekid has its own electric and normal damage moves")
 	kid.signature_charge = 1.0
 	check(sim.rules.find_signature_card("player", kid.id).is_empty(), "Elekid banks charge without exposing Thunder")
 	sim.apply_hit(kid, rival, WAVE)
@@ -86,7 +86,7 @@ func _initialize() -> void:
 	kid.hp = kid.max_hp - 36
 	sim.evolve_unit(kid)
 	check(kid.form_id == "electabuzz" and kid.identity_key == "static_overload" and kid.max_hp - kid.hp == 36, "evolution preserves damage and restores Static Overload")
-	check(kid.move_ids == ["canon_thunderbolt", "canon_bulk_up"] and kid.partner_skill_id == "canon_light_screen", "Electabuzz keeps its original loadout")
+	check(kid.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_thunderbolt", "canon_bulk_up"] and kid.partner_skill_id == "canon_light_screen", "Electabuzz keeps its original loadout")
 	check(sim.rules.find_signature_card("player", kid.id).get("move_id") == "canon_thunder", "Electabuzz can spend the banked charge")
 	if failures == 0:
 		print("PASS test_johto_elekid")

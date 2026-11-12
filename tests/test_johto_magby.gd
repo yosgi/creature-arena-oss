@@ -45,7 +45,7 @@ func _initialize() -> void:
 	rival.position = Vector2(220, 355)
 	rival.max_hp = 5000
 	rival.hp = 5000
-	check(kid.form_id == "magby" and kid.type == "fire" and kid.move_ids == [SMOG, WHEEL], "Magby has its own poison and fire moves")
+	check(kid.form_id == "magby" and kid.type == "fire" and kid.move_ids.map(func(mid): return cfg.base_move_id(mid)) == [SMOG, WHEEL], "Magby has its own poison and fire moves")
 	kid.signature_charge = 1.0
 	check(sim.rules.find_signature_card("player", kid.id).is_empty(), "Magby can bank charge before Fire Blast unlocks")
 
@@ -82,7 +82,7 @@ func _initialize() -> void:
 	kid.hp = kid.max_hp - 36
 	sim.evolve_unit(kid)
 	check(kid.form_id == "magmar" and kid.identity_key == "magma_heat" and kid.max_hp - kid.hp == 36, "evolution preserves damage and restores Magmar's identity")
-	check(kid.move_ids == ["canon_ember", "canon_will_o_wisp"] and kid.partner_skill_id == "canon_helping_hand", "Magmar keeps its original loadout")
+	check(kid.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_ember", "canon_will_o_wisp"] and kid.partner_skill_id == "canon_helping_hand", "Magmar keeps its original loadout")
 	check(sim.rules.find_signature_card("player", kid.id).get("move_id") == "canon_fire_blast", "Magmar unlocks the banked Fire Blast")
 	if failures == 0:
 		print("PASS test_johto_magby")
