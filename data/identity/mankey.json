@@ -26,7 +26,7 @@
       ],
       "move_tuning": {
         "canon_low_kick": {
-          "power": 15,
+          "power": 18.0,
           "notes": "猴怪的伤害靠怒气反击兑现：踢倒威力 16 → 15，单纯站桩互殴略亏，被打出怒气后的怒拳才是收益点。"
         }
       },
@@ -65,8 +65,9 @@
       "signature": "canon_rage_fist",
       "move_tuning": {
         "canon_low_kick": {
-          "power": 14,
-          "notes": "火暴猴踢倒威力 16 → 14；暴走增攻与怒拳仍是爆发窗口。"
+          "power": 18.25,
+          "notes": "火暴猴踢倒威力 16 → 14；暴走增攻与怒拳仍是爆发窗口。",
+          "windup": 0.31
         }
       },
       "vfx": "identity_primeape",

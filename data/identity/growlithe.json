@@ -25,6 +25,10 @@
           "cooldown": 8.0,
           "action_start_interval": 1.1,
           "notes": "长嚎是冲锋的起手：CD 9 → 8 秒；出手节拍 2.35 → 1.1 秒，让嚎叫冲锋后能立刻接火焰牙兑现灼烧。冲锋落空或冷却期就是对手的反打窗口。"
+        },
+        "canon_fire_fang": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 17.5
         }
       },
       "vfx": "identity_growlithe",
@@ -61,7 +65,7 @@
           "notes": "与卡蒂狗一致：长嚎 CD 9 → 8 秒、出手节拍 2.35 → 1.1 秒，冲锋后立刻接神速。"
         },
         "canon_extreme_speed": {
-          "power": 11,
+          "power": 11.25,
           "cooldown": 2.05,
           "notes": "神速威力 17 → 11、CD 1.73 → 2.05 秒：保留高速冲锋，降低连续命中的总伤害。"
         }

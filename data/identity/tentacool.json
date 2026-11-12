@@ -31,6 +31,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_c.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_water_pulse": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 13.5
+        },
+        "canon_poison_sting": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 13.5
+        }
       }
     },
     "tentacruel": {
@@ -57,9 +67,15 @@
       ],
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 9,
-          "cooldown": 1.7,
-          "notes": "毒击威力 17 → 9、CD 1.38 → 1.7 秒：减少高频直伤，保留中毒与近身压制。"
+          "power": 7.5,
+          "cooldown": 2.41,
+          "notes": "降低毒刺水母毒击的连续直伤，保留附带中毒。",
+          "duration": 2.4
+        },
+        "canon_water_pulse": {
+          "power": 8.5,
+          "cooldown": 2.58,
+          "notes": "降低该形态水之波动的持续消耗，保留射程和命中效果。"
         }
       },
       "vfx": "identity_tentacruel",
@@ -141,12 +157,14 @@
           "id": "tentacle_lash",
           "trigger": {
             "on": "hit",
-            "moves": "basic",
+            "moves": [
+              "canon_poison_jab"
+            ],
             "require": {
-              "distance_max": 130
+              "distance_max": 105
             }
           },
-          "icd": 2.5,
+          "icd": 3.5,
           "icd_scope": "target",
           "effects": [
             {
@@ -158,7 +176,7 @@
             {
               "do": "apply_status",
               "status": "slow",
-              "duration": 1.8,
+              "duration": 1.15,
               "to": "target"
             }
           ],

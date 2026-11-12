@@ -27,6 +27,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_air_slash",
+        "canon_will_o_wisp"
+      ],
+      "move_tuning": {
+        "canon_air_slash": {
+          "power": 13.75,
+          "cooldown": 2.55,
+          "notes": "略降空气斩的持续输出，保留鬼火与引燃余烬。",
+          "projectile_speed": 359
+        }
       }
     }
   },

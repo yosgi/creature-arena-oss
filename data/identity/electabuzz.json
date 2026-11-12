@@ -22,6 +22,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_thunderbolt",
+        "canon_bulk_up"
+      ],
+      "move_tuning": {
+        "canon_thunderbolt": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 15.75
+        }
       }
     },
     "elekid": {

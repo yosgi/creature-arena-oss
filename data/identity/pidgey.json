@@ -20,11 +20,12 @@
       },
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 12,
-          "notes": "电光一闪是俯冲的落点：威力 14 → 12，伤害主要来自盘旋蓄势后的俯冲追加。"
+          "power": 16.75,
+          "notes": "电光一闪是俯冲的落点：威力 14 → 12，伤害主要来自盘旋蓄势后的俯冲追加。",
+          "range": 63
         },
         "canon_gust": {
-          "power": 13,
+          "power": 14.5,
           "cooldown": 1.45,
           "notes": "波波远程起手更有威胁，帮助活到比比鸟阶段。"
         }
@@ -36,7 +37,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_gust",
+        "canon_quick_attack"
+      ]
     },
     "pidgeotto": {
       "stage": 2,
@@ -59,15 +64,16 @@
       ],
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 19,
+          "power": 23.75,
           "notes": "比比鸟电光一闪可从中距离俯冲进入，命中后仍后撤。",
           "cooldown": 0.95,
           "range": 85
         },
         "canon_gust": {
-          "power": 18,
+          "power": 26.75,
           "cooldown": 1.2,
-          "notes": "比比鸟以阵风构成稳定远程输出。"
+          "notes": "比比鸟以阵风构成稳定远程输出。",
+          "projectile_speed": 384
         }
       },
       "vfx": "identity_pidgeot",
@@ -100,12 +106,12 @@
       ],
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 14,
+          "power": 15.75,
           "windup": 0.14,
           "notes": "大比鸟的俯冲更利落：前摇 0.16 → 0.14 秒，威力保持 14；更宽的俯冲由个性规则提供。"
         },
         "canon_air_slash": {
-          "power": 18,
+          "power": 20.0,
           "cooldown": 1.85,
           "notes": "大比鸟的空气斩作为最终形态主输出。"
         }
@@ -205,7 +211,7 @@
           "id": "circle_up",
           "trigger": {
             "on": "moved",
-            "distance": 200
+            "distance": 166
           },
           "icd": 0.0,
           "effects": [

@@ -20,10 +20,10 @@
       "display_name": "IRON TAIL",
       "type": "steel",
       "kind": "melee",
-      "power": 20,
+      "power": 10.5,
       "range": 69,
       "windup": 0.43,
-      "cooldown": 3.11,
+      "cooldown": 3.65,
       "vfx_profile": "iron_tail",
       "sfx": "hit_heavy",
       "canon": {
@@ -39,10 +39,10 @@
       "display_name": "DRAGON BREATH",
       "type": "dragon",
       "kind": "projectile",
-      "power": 14,
+      "power": 7.75,
       "range": 172,
       "windup": 0.46,
-      "cooldown": 3.5,
+      "cooldown": 4.15,
       "vfx_profile": "dragon_breath",
       "sfx": "cast_swish",
       "canon": {
@@ -52,7 +52,7 @@
         "name_en": "Dragon Breath",
         "name_zh": "龙息"
       },
-      "projectile_speed": 301,
+      "projectile_speed": 291,
       "action_start_interval": 2.23
     },
     "johto_steelix_heavy_slam": {

@@ -7,6 +7,7 @@ const PveRules := preload("res://scripts/progress/pve_rules.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
+const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 
 const CONTRACT_ROWS := [
 	{"min": 0, "max": 1, "weights": {"common": 0.70, "uncommon": 0.25, "rare": 0.05}},
@@ -36,6 +37,7 @@ func _initialize() -> void:
 	_run("pick_deterministic_and_shape", _test_pick_shape)
 	_run("procedural_rosters", _test_procedural)
 	_run("procedural_server_catalog", _test_procedural_catalog)
+	_run("expanded_opponents", _test_expanded_opponents)
 	_run("procedural_mode_overrides", _test_mode_overrides)
 	_run("pick_avoid", _test_pick_avoid)
 	_run("pick_weights", _test_pick_weights)
@@ -114,6 +116,8 @@ func _test_load() -> void:
 	var r := PveRules.load_data()
 	_check(bool(r["ok"]) and (r["issues"] as Array).is_empty(), "default file loads (%s)" % str(r["issues"]))
 	_data = r["data"]
+	var absolute := PveRules.load_data(ProjectSettings.globalize_path(PveRules.DEFAULT_PATH))
+	_check(bool(absolute["ok"]) and absolute["data"] == _data, "absolute default path includes exactly the same expansion pools")
 	_check(int(_data.get("schema_version", 0)) == 1 and String(_data.get("content_version", "")) != "", "schema / content version")
 	var missing := PveRules.load_data("res://data/__no_such_file__.json")
 	_check(not bool(missing["ok"]) and not (missing["issues"] as Array).is_empty() and (missing["data"] as Dictionary).is_empty(), "missing file -> not ok")
@@ -295,6 +299,42 @@ func _test_procedural() -> void:
 				teams_seen[JSON.stringify(teams)] = true
 			_check(teams_seen.size() >= 15, "%s %s has varied generated teams (%d)" % [difficulty, mode, teams_seen.size()])
 	_check(observed.size() >= 45, "generation uses broad Kanto roster (%d families seen)" % observed.size())
+
+
+func _test_expanded_opponents() -> void:
+	var expansion: Array = _data["procedural"].get("expansion_families", [])
+	_check(expansion.size() >= 40, "complete Johto lines are registered for encounter diversity")
+	for form in RosterCatalog.battle_forms(RosterCatalog.load_default()):
+		if expansion.has(str(form.family_id)):
+			_check(int(form.dex) > 151, "expansion guarantee remains visible at every evolution stage")
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PveRules.DEFAULT_PATH))
+	_check(not raw["procedural"].has("expansion_families"), "catalog augmentation does not mutate raw encounter data")
+	for mode in ["solo", "coop"]:
+		var effective := PveRules._mode_procedural(_data["procedural"], mode)
+		_check(int(effective["tier_weights"]["easy"].get("uncommon", 0)) > 0, "%s easy can encounter Johto starters and uncommon lines" % mode)
+		for difficulty in PveRules.DIFFICULTIES:
+			for seed in 100:
+				var enc := PveRules.pick(_data, difficulty, mode, seed)
+				_check(not enc.is_empty(), "expanded encounter is available")
+				if enc.is_empty():
+					continue
+				var teams: Array = [enc["solo"]["team"]] if mode == "solo" else [enc["coop"][0]["roster"], enc["coop"][1]["roster"]]
+				for team in teams:
+					_check(team.any(func(f): return expansion.has(f)), "%s %s seed%d contains a Johto line" % [mode, difficulty, seed])
+	# Legacy/custom pools without any eligible expansion must still generate.
+	var legacy := _data.duplicate(true)
+	for tier in legacy["procedural"]["pools"]:
+		legacy["procedural"]["pools"][tier] = legacy["procedural"]["pools"][tier].filter(func(f): return not expansion.has(f))
+	_check(not PveRules.pick(legacy, "easy", "solo", 7).is_empty(), "no expansion available does not block a custom pool")
+	var absolute_catalog := CoopCatalog.new()
+	_check(absolute_catalog.load_from(ProjectSettings.globalize_path(PveRules.DEFAULT_PATH)), "co-op absolute-path catalog loads")
+	for difficulty in PveRules.DIFFICULTIES:
+		for seed in 20:
+			var enc := absolute_catalog.pick_encounter(difficulty, seed)
+			_check(not enc.is_empty(), "co-op expanded encounter passes server validation")
+			if not enc.is_empty():
+				for bot in enc["bots"]:
+					_check(bot["roster"].any(func(f): return expansion.has(f)), "server co-op bot includes a Johto line")
 
 
 func _test_procedural_catalog() -> void:

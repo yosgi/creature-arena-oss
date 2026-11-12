@@ -63,7 +63,7 @@
       "display_name": "AIR CUTTER",
       "type": "flying",
       "kind": "volley",
-      "power": 10,
+      "power": 10.25,
       "range": 154,
       "windup": 0.39,
       "cooldown": 3.4,
@@ -85,10 +85,10 @@
       "display_name": "FLAMETHROWER",
       "type": "fire",
       "kind": "projectile",
-      "power": 18,
+      "power": 22.0,
       "range": 178,
       "windup": 0.45,
-      "cooldown": 3.6,
+      "cooldown": 3.45,
       "vfx_profile": "johto_ho_oh_rainbow_flare",
       "sfx": "cast_swish",
       "canon": {
@@ -98,7 +98,7 @@
         "name_en": "Flamethrower",
         "name_zh": "喷射火焰"
       },
-      "projectile_speed": 320,
+      "projectile_speed": 335,
       "action_start_interval": 2.24
     },
     "johto_ho_oh_sacred_fire": {

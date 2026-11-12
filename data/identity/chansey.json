@@ -23,6 +23,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_dazzling_gleam",
+        "canon_life_dew"
+      ],
+      "move_tuning": {
+        "canon_dazzling_gleam": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 14.25
+        }
       }
     },
     "blissey": {

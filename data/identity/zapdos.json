@@ -27,6 +27,17 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_thunderbolt",
+        "canon_agility"
+      ],
+      "move_tuning": {
+        "canon_thunderbolt": {
+          "power": 14.0,
+          "cooldown": 2.5,
+          "notes": "降低十万伏特的持续消耗，保留高速移动和雷云机制。"
+        }
       }
     }
   },

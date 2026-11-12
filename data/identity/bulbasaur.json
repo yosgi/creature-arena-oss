@@ -22,6 +22,10 @@
         "solar_beam": {
           "windup": 1.3,
           "notes": "日光束前摇 1.4 → 1.3 秒：妙蛙种子身板脆，绝招需要更早出手来保护种子标记的压制节奏；威力不变。"
+        },
+        "razor_leaf": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 19.0
         }
       },
       "vfx": "identity_bulbasaur",
@@ -31,7 +35,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "razor_leaf",
+        "synthesis"
+      ]
     },
     "ivysaur": {
       "stage": 2,
@@ -52,7 +60,9 @@
         "razor_leaf": {
           "cooldown": 2.1,
           "range": 220,
-          "notes": "妙蛙草更靠后压制：射程 205 → 220、CD 2.4 → 2.1 秒；荆棘区负责封路，单发威力不变。"
+          "notes": "妙蛙草更靠后压制：射程 205 → 220、CD 2.4 → 2.1 秒；荆棘区负责封路，单发威力不变。",
+          "power": 22.0,
+          "projectile_speed": 335
         }
       },
       "vfx": "identity_ivysaur",
@@ -83,9 +93,10 @@
       "move_tuning": {
         "razor_leaf": {
           "cooldown": 2.0,
-          "power": 14,
+          "power": 19.25,
           "range": 225,
-          "notes": "妙蛙花靠蓄力绽放兑现标记：CD 2.4 → 2.0 秒更快攒日光，威力 16 → 14、射程 205 → 225，平时的单发更轻。"
+          "notes": "妙蛙花靠蓄力绽放兑现标记：CD 2.4 → 2.0 秒更快攒日光，威力 16 → 14、射程 205 → 225，平时的单发更轻。",
+          "projectile_speed": 275
         }
       },
       "vfx": "identity_venusaur",
@@ -95,7 +106,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "razor_leaf",
+        "grassy_terrain"
+      ]
     }
   },
   "identities": {

@@ -22,6 +22,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_peck",
+        "canon_agility"
+      ],
+      "move_tuning": {
+        "canon_peck": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 15.25
+        }
       }
     },
     "seaking": {
@@ -46,6 +56,17 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e2.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_smart_strike",
+        "canon_agility"
+      ],
+      "move_tuning": {
+        "canon_smart_strike": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 19.25,
+          "range": 64.0
+        }
       }
     }
   },

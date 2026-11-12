@@ -20,6 +20,20 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_horn_attack",
+        "canon_rock_throw"
+      ],
+      "move_tuning": {
+        "canon_horn_attack": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 17.25
+        },
+        "canon_rock_throw": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.0
+        }
       }
     },
     "rhydon": {
@@ -43,6 +57,20 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_megahorn",
+        "canon_rock_throw"
+      ],
+      "move_tuning": {
+        "canon_megahorn": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 22.75
+        },
+        "canon_rock_throw": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.0
+        }
       }
     }
   },

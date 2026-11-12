@@ -63,10 +63,10 @@
       "display_name": "AIR CUTTER",
       "type": "flying",
       "kind": "projectile",
-      "power": 15,
-      "range": 183,
+      "power": 21.75,
+      "range": 194,
       "windup": 0.34,
-      "cooldown": 2.56,
+      "cooldown": 2.52,
       "vfx_profile": "air_cutter",
       "sfx": "cast_swish",
       "canon": {
@@ -76,15 +76,15 @@
         "name_en": "Air Cutter",
         "name_zh": "空气利刃"
       },
-      "projectile_speed": 351,
+      "projectile_speed": 393,
       "action_start_interval": 2.01
     },
     "johto_murkrow_sucker_punch": {
       "display_name": "SUCKER PUNCH",
       "type": "dark",
       "kind": "dash",
-      "power": 16,
-      "range": 102,
+      "power": 19.5,
+      "range": 112,
       "windup": 0.19,
       "cooldown": 4.7,
       "vfx_profile": "johto_murkrow_wing_cut",

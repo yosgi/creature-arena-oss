@@ -26,7 +26,17 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_low_kick": {
+          "power": 16.5,
+          "notes": "略降下盘踢的高频直伤，保留近身连打和反击特色。"
+        }
+      },
+      "moves": [
+        "canon_low_kick",
+        "canon_bulk_up"
+      ]
     }
   },
   "identities": {

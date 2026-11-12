@@ -97,7 +97,7 @@
               "moves": [
                 "johto_qwilfish_barb_barrage"
               ],
-              "reduce": 0.85
+              "reduce": 1.05
             }
           ],
           "decision": "qwilfish_salt_cut",

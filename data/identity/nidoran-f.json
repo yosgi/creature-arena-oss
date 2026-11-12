@@ -29,7 +29,7 @@
       "partner_skill": "canon_helping_hand",
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 14,
+          "power": 14.75,
           "range": 65,
           "duration": 4.0,
           "notes": "雌性尼多朗毒针更容易命中，保留中毒换血特色。"
@@ -71,9 +71,9 @@
       "partner_skill": "canon_helping_hand",
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 20,
+          "power": 21.25,
           "cooldown": 1.2,
-          "range": 65,
+          "range": 71,
           "notes": "尼多娜毒击可从稍远处接近，弥补护卫站位造成的攻击空窗。"
         },
         "canon_tail_whip": {
@@ -112,7 +112,7 @@
       "partner_skill": "canon_helping_hand",
       "move_tuning": {
         "canon_superpower": {
-          "power": 24,
+          "power": 25.25,
           "cooldown": 1.65,
           "range": 70,
           "notes": "尼多后蛮力追上被击退的目标时有更明确的重击回报。"

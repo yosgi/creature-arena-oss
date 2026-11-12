@@ -31,6 +31,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_scratch": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 15.5
+        },
+        "canon_mud_slap": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 10.0
+        }
       }
     },
     "dugtrio": {
@@ -58,9 +68,15 @@
       ],
       "move_tuning": {
         "canon_night_slash": {
-          "power": 18,
+          "power": 22.25,
           "cooldown": 1.3,
-          "notes": "三地鼠的暗袭略强，弥补地面招式遇到飞行系时的空档。"
+          "notes": "三地鼠的暗袭略强，弥补地面招式遇到飞行系时的空档。",
+          "windup": 0.31,
+          "range": 54.0
+        },
+        "canon_mud_slap": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 10.0
         }
       },
       "signature": "canon_earthquake",

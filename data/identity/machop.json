@@ -23,7 +23,7 @@
       ],
       "move_tuning": {
         "canon_low_kick": {
-          "power": 13,
+          "power": 14.5,
           "notes": "腕力是贴身连击：配合出手节拍 ×0.85，踢倒威力 16 → 13，第三击的抓取才是爆点。"
         }
       },
@@ -57,7 +57,9 @@
       "move_tuning": {
         "canon_vital_throw": {
           "windup": 0.55,
-          "notes": "借力摔就是抓取预警：前摇 0.4 → 0.55 秒，看到前摇时拉开距离就能躲掉抓取。"
+          "notes": "借力摔就是抓取预警：前摇 0.4 → 0.55 秒，看到前摇时拉开距离就能躲掉抓取。",
+          "power": 19.75,
+          "range": 54.0
         }
       },
       "vfx": "identity_machoke",
@@ -94,7 +96,7 @@
       "move_tuning": {
         "canon_vital_throw": {
           "windup": 0.55,
-          "power": 16,
+          "power": 17.75,
           "notes": "同豪力：前摇 0.55 秒的抓取预警；成功抓到后的四臂重摔另有伤害，所以本体威力 17 → 16。"
         }
       },

@@ -25,6 +25,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_scratch",
+        "canon_harden"
+      ],
+      "move_tuning": {
+        "canon_scratch": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.75
+        }
       }
     },
     "kabutops": {
@@ -49,6 +59,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e4.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_razor_shell",
+        "canon_swords_dance"
+      ],
+      "move_tuning": {
+        "canon_razor_shell": {
+          "power": 13.25,
+          "cooldown": 1.98,
+          "duration": 1.65,
+          "notes": "贝壳刃留出破防结束后的反打时间，保留吸血和剑舞循环。"
+        }
       }
     }
   },

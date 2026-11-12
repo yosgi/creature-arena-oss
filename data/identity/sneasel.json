@@ -48,7 +48,7 @@
               "do": "apply_status",
               "to": "target",
               "status": "slow",
-              "duration": 2.25
+              "duration": 1.64
             }
           ],
           "decision": "sneasel_chill_shard",
@@ -77,7 +77,7 @@
               "do": "apply_status",
               "to": "self",
               "status": "partner_speed",
-              "duration": 1.05
+              "duration": 0.83
             }
           ],
           "decision": "sneasel_cut_away",

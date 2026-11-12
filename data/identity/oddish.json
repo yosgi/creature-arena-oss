@@ -28,6 +28,12 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_acid": {
+          "power": 17.0,
+          "notes": "提高走路草及臭臭花的酸液输出，两个进化分支共享此调整。"
+        }
       }
     },
     "gloom": {
@@ -55,6 +61,14 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_acid": {
+          "power": 25.0,
+          "notes": "提高走路草及臭臭花的酸液输出，两个进化分支共享此调整。",
+          "projectile_speed": 381,
+          "range": 220
+        }
       }
     },
     "vileplume": {
@@ -83,6 +97,13 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_b.gd",
         "phone_verified": false
+      },
+      "move_tuning": {
+        "canon_petal_blizzard": {
+          "notes": "微调本形态的主要招式输出，保留原配招。",
+          "power": 18.75,
+          "projectile_speed": 305
+        }
       }
     }
   },

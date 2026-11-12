@@ -222,6 +222,7 @@ func _near(a, b, gap: float = 6.0) -> Vector2:
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
+	var curated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/curated_loadouts_151.json"))["forms"]
 	_check(cfg.merge_issues.is_empty(), "no merge issues: %s" % [cfg.merge_issues])
 	var tables: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/i18n/identity_e1.json"))
 	var en_t: Dictionary = tables["en"]
@@ -263,9 +264,15 @@ func _t_data() -> void:
 			if int(e["stage"]) > 1:
 				_check(en_t.has("identity.%s.evolve" % form_id) and zh_t.has("identity.%s.evolve" % form_id), "text identity.%s.evolve" % form_id)
 			_check(en_t.has("identity.%s.%s.name" % [fam_id, key]) and zh_t.has("identity.%s.%s.name" % [fam_id, key]), "identity name text for %s" % key)
-			# 101–151 形态不在 canon learners 里：本批不覆盖配招 / 不派生招式
-			for f in ["moves", "signature", "partner_skill", "move_tuning"]:
-				_check(not e.has(f), "%s keeps its curated %s (no override)" % [form_id, f])
+			for f in ["signature", "partner_skill"]:
+				_check(not e.has(f), "%s keeps its curated %s" % [form_id, f])
+			if e.has("move_tuning"):
+				var kit: Array = curated[form_id]["moves"]
+				_check(e.get("moves", []) == kit, "%s tunes its existing curated moves" % form_id)
+				for mid in e["move_tuning"]:
+					_check(mid in kit, "%s tuning stays within its curated kit" % form_id)
+			else:
+				_check(not e.has("moves"), "%s keeps its curated moves" % form_id)
 			var vfx := String(e.get("vfx", ""))
 			var prof: Dictionary = (fam.get("vfx_profiles", {}) as Dictionary).get(vfx, {})
 			_check(prof.has("cast") and prof.has("impact") and prof.has("low") and prof.has("travel") and prof.has("type"), "%s vfx profile %s complete" % [form_id, vfx])

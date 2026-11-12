@@ -32,11 +32,16 @@
       "partner_skill": "canon_electroweb",
       "move_tuning": {
         "canon_thunder_shock": {
-          "power": 10,
+          "power": 18.75,
           "cooldown": 1.1,
-          "windup": 0.28,
-          "projectile_speed": 400,
-          "notes": "皮卡丘电击保持快速出手，单发伤害略升以弥补高机动走位的空档。"
+          "windup": 0.24,
+          "projectile_speed": 435,
+          "notes": "缩短出手前摇并提高单发回报，保留皮卡丘的快速点射。"
+        },
+        "canon_quick_attack": {
+          "notes": "增加这一形态电光一闪的接触距离，减少贴身却够不到的情况。",
+          "range": 55,
+          "power": 14.75
         }
       },
       "vfx": "identity_pikachu",
@@ -76,10 +81,14 @@
       "partner_skill": "canon_wild_charge",
       "move_tuning": {
         "canon_thunderbolt": {
-          "power": 13,
-          "cooldown": 1.8,
-          "windup": 0.34,
+          "power": 16.0,
+          "cooldown": 1.66,
+          "windup": 0.31,
           "notes": "雷丘十万伏特单发略强，连锁电弧和静电场仍是范围特色。"
+        },
+        "canon_quick_attack": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 14.75
         }
       },
       "vfx": "identity_raichu",

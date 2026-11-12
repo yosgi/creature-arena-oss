@@ -89,7 +89,7 @@
       "display_name": "POISON STING",
       "type": "poison",
       "kind": "projectile",
-      "power": 13,
+      "power": 13.75,
       "range": 195,
       "windup": 0.29,
       "cooldown": 2.1,
@@ -131,7 +131,7 @@
       "display_name": "CROSS POISON",
       "type": "poison",
       "kind": "melee",
-      "power": 17,
+      "power": 17.75,
       "range": 56,
       "windup": 0.31,
       "cooldown": 2.0,
@@ -150,7 +150,7 @@
       "display_name": "PIN MISSILE",
       "type": "bug",
       "kind": "volley",
-      "power": 6,
+      "power": 6.5,
       "range": 166,
       "windup": 0.37,
       "cooldown": 3.9,
@@ -166,7 +166,7 @@
       "action_start_interval": 1.93,
       "projectile_speed": 345,
       "count": 3,
-      "spread_deg": 32
+      "spread_deg": 28
     },
     "johto_ariados_infestation": {
       "display_name": "INFESTATION",

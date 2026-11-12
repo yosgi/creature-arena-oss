@@ -25,6 +25,20 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "scratch",
+        "ember"
+      ],
+      "move_tuning": {
+        "scratch": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 11.5
+        },
+        "ember": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 18.0
+        }
       }
     },
     "charmeleon": {
@@ -49,6 +63,20 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "slash",
+        "ember"
+      ],
+      "move_tuning": {
+        "slash": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 19.25
+        },
+        "ember": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 18.0
+        }
       }
     },
     "charizard": {
@@ -71,6 +99,14 @@
         "blaze_dash": {
           "power": 32,
           "notes": "伙伴技猛火突进威力 36 → 32：喷火龙的爆发留给满热量爆燃，伙伴助战不再一次性打出主战级伤害。"
+        },
+        "slash": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 19.25
+        },
+        "ember": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 18.0
         }
       },
       "vfx": "identity_charizard",
@@ -84,7 +120,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "slash",
+        "ember"
+      ]
     }
   },
   "identities": {

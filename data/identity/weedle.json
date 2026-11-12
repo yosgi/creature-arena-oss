@@ -20,7 +20,7 @@
       },
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 13,
+          "power": 16.25,
           "cooldown": 0.85,
           "range": 60,
           "notes": "独角虫毒针更容易够到目标，保留剧毒叠层作为主要特色。"
@@ -33,7 +33,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_poison_sting",
+        "canon_string_shot"
+      ]
     },
     "kakuna": {
       "stage": 2,
@@ -55,10 +59,11 @@
       },
       "move_tuning": {
         "canon_poison_sting": {
-          "power": 18,
+          "power": 31.25,
           "cooldown": 0.85,
-          "range": 60,
-          "notes": "铁壳蛹靠更可靠的毒针与剧毒撑过蛹期。"
+          "range": 68,
+          "notes": "铁壳蛹靠更可靠的毒针与剧毒撑过蛹期。",
+          "windup": 0.3
         }
       },
       "vfx": "identity_kakuna",
@@ -68,7 +73,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_poison_sting",
+        "canon_harden"
+      ]
     },
     "beedrill": {
       "stage": 3,
@@ -88,7 +97,7 @@
       },
       "move_tuning": {
         "canon_poison_jab": {
-          "power": 21,
+          "power": 26.5,
           "cooldown": 1.1,
           "range": 58,
           "notes": "大针蜂近身毒击命中后的伤害更明确，仍需连续贴身触发剧毒突刺。"
@@ -105,7 +114,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_poison_jab",
+        "canon_focus_energy"
+      ]
     }
   },
   "identities": {

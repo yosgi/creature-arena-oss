@@ -41,6 +41,16 @@ func _initialize() -> void:
 	check(sim.apply_hit(glyph, rival, glyph.move_ids[0]) == 0 and glyph.counter("glyph_charge") == 1, "Psychic immunity does not consume the glyph")
 	sim.apply_hit(glyph, rival, glyph.move_ids[1])
 	check(glyph.counter("glyph_charge") == 0 and glyph.has_status("partner_guard"), "Fighting coverage spends the glyph on protection")
+	glyph.position = Vector2(220, 440)
+	rival.position = Vector2(220, 300)
+	glyph.current_move_id = glyph.move_ids[1]
+	glyph.target_id = rival.id
+	sim.resolve_attack(glyph)
+	check(sim.projectiles.size() == 3, "Hidden Power Fan launches three separate shots")
+	if sim.projectiles.size() == 3:
+		var middle: Vector2 = sim.projectiles[1].velocity
+		check(middle.normalized().is_equal_approx(Vector2.UP), "the middle shot covers the aim line against a stationary target")
+	sim.projectiles.clear()
 	rival.type = "fire"
 	glyph.position = Vector2(220,410)
 	rival.position = Vector2(220,347)

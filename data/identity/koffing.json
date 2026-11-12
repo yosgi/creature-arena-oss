@@ -20,6 +20,16 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
+      },
+      "moves": [
+        "canon_sludge",
+        "canon_poison_gas"
+      ],
+      "move_tuning": {
+        "canon_sludge": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.5
+        }
       }
     },
     "weezing": {
@@ -39,7 +49,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_sludge": {
+          "notes": "微调本形态的主要招式输出，保留原配招。",
+          "power": 14.5,
+          "projectile_speed": 325
+        }
+      },
+      "moves": [
+        "canon_sludge",
+        "canon_poison_gas"
+      ]
     }
   },
   "identities": {

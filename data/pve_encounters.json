@@ -957,9 +957,6 @@
           ]
         },
         "tier_weights": {
-          "easy": {
-            "common": 100
-          },
           "normal": {
             "common": 55,
             "uncommon": 42,
@@ -979,9 +976,6 @@
           ]
         },
         "tier_weights": {
-          "easy": {
-            "common": 100
-          },
           "normal": {
             "common": 60,
             "uncommon": 35,

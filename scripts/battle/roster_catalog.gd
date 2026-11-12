@@ -175,4 +175,18 @@ static func extend_encounters(base: Dictionary) -> Dictionary:
 				if not out["procedural"]["pools"][tier].has(family):
 					out["procedural"]["pools"][tier].append(family)
 		out["content_version"] = str(pack.get("content_version", out.get("content_version", "")))
+	# A new encounter should visibly include the expanded roster even when the
+	# NPC starts evolved. Mixed Kanto/Johto routes remain eligible in other slots.
+	var expanded := {}
+	for form in battle_forms(load_default()):
+		var family := str(form.get("family_id", ""))
+		if not expanded.has(family):
+			expanded[family] = true
+		expanded[family] = bool(expanded[family]) and int(form.get("dex", 0)) > 151
+	var expansion_families: Array = []
+	for tier in out["procedural"]["pools"]:
+		for family in out["procedural"]["pools"][tier]:
+			if bool(expanded.get(str(family), false)) and not expansion_families.has(family):
+				expansion_families.append(family)
+	out["procedural"]["expansion_families"] = expansion_families
 	return out

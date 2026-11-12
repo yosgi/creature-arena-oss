@@ -89,7 +89,7 @@
       "display_name": "EXTRASENSORY",
       "type": "psychic",
       "kind": "projectile",
-      "power": 13,
+      "power": 13.75,
       "range": 199,
       "windup": 0.38,
       "cooldown": 2.52,
@@ -109,10 +109,10 @@
       "display_name": "FAIRY WIND",
       "type": "fairy",
       "kind": "projectile",
-      "power": 16,
+      "power": 19.5,
       "range": 214,
       "windup": 0.43,
-      "cooldown": 2.62,
+      "cooldown": 2.43,
       "vfx_profile": "fairy_wind",
       "sfx": "cast_swish",
       "canon": {
@@ -123,7 +123,7 @@
         "name_zh": "妖精之风"
       },
       "action_start_interval": 2.0,
-      "projectile_speed": 324
+      "projectile_speed": 347
     },
     "johto_togepi_safeguard": {
       "display_name": "SAFEGUARD",

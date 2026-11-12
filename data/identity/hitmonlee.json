@@ -24,7 +24,18 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e1.gd",
         "phone_verified": false
-      }
+      },
+      "move_tuning": {
+        "canon_low_kick": {
+          "notes": "微调本形态的主要招式输出，保留原配招。",
+          "power": 17.25,
+          "windup": 0.31
+        }
+      },
+      "moves": [
+        "canon_low_kick",
+        "canon_focus_energy"
+      ]
     }
   },
   "identities": {

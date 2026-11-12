@@ -21,7 +21,7 @@
       },
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 10,
+          "power": 10.0,
           "cooldown": 0.8,
           "action_start_interval": 1.4,
           "notes": "高频试探：威力 14 → 10、CD 1.06 → 0.8 秒、出手间隔 1.8 → 1.4 秒；每口更轻，命中后小跳步再咬。"
@@ -34,7 +34,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_quick_attack",
+        "canon_focus_energy"
+      ]
     },
     "raticate": {
       "stage": 2,
@@ -54,7 +58,7 @@
       },
       "move_tuning": {
         "canon_crunch": {
-          "power": 10,
+          "power": 10.0,
           "cooldown": 1.4,
           "notes": "咬碎威力 17 → 10、CD 1.45 → 1.4 秒；对残血目标的猎杀追加仍是爆发来源。"
         }
@@ -71,7 +75,11 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_a.gd",
         "phone_verified": false
-      }
+      },
+      "moves": [
+        "canon_crunch",
+        "canon_swords_dance"
+      ]
     }
   },
   "identities": {

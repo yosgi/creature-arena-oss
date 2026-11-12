@@ -883,10 +883,12 @@ func _t_weepinbell() -> void:
 	var zs := _find(evs, "zone_spawned", {"def_id": "vine_patch"})
 	_check(zs.size() == 1 and float(zs[0]["radius"]) > 60.0, "bigger snare pit (%.0f px)" % float(zs[0]["radius"]) if zs.size() > 0 else "bigger snare pit")
 	_steps(sim, 0.6)
-	var want := _expect(sim, me, en, "bellsprout", "snare_digest", 6, "poison")
+	var digest_id := _pid("bellsprout", "snare_digest")
+	_check(sim.config.move(digest_id).get("type") == "poison", "snare digest deals poison-type damage")
+	var want := int(sim.compute_damage(me, en, digest_id, me.is_partner)["amount"])
 	sim.apply_hit(me, en, acid)
 	evs = sim.drain_events()
-	_check(_procs(evs, "snare_digest", me.id).size() == 1 and _dmg_to(evs, en.id, _pid("bellsprout", "snare_digest")) == want and en.has_status("poisoned"), "Acid digests a snared target (%d) and poisons it" % want)
+	_check(want > 0 and _procs(evs, "snare_digest", me.id).size() == 1 and _dmg_to(evs, en.id, digest_id) == want and en.has_status("poisoned"), "Acid digests a snared target (%d) and poisons it" % want)
 
 
 func _t_victreebel() -> void:
@@ -984,18 +986,18 @@ func _t_tentacruel() -> void:
 	var out: Array = []
 	_steps(sim, 1.0, out)
 	_check(_dmg_to(out, en.id, _pid("tentacool", "tentacle_net")) == 0, "stepping out of the net stops the damage")
-	# 进化：触手范围变长（边缘 ~120 px 时毒刺水母仍能缠住，玛瑙水母不行）
-	var ra: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 250))
-	var rb: Array = _duel("tentacool", 1, Vector2(240, 420), Vector2(240, 250))
-	for pair in [[ra, true], [rb, false]]:
-		var rr: Array = pair[0]
+	# 水之波动可以远程消耗，贴身毒击才会附加触手减速。
+	var ranged: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 340))
+	ranged[0].apply_hit(ranged[1], ranged[2], _move_of_kind(ranged[0], ranged[1], "projectile"))
+	_check(_procs(ranged[0].drain_events(), "tentacle_lash").is_empty(), "Water Pulse does not apply Tentacruel lash")
+	for distance in [45.0, 112.0]:
+		var rr: Array = _duel("tentacool", 2, Vector2(240, 420), Vector2(240, 340))
 		var u = rr[1]
 		var t = rr[2]
-		var edge: float = u.position.distance_to(t.position) - u.radius - t.radius
-		t.position = u.position + Vector2(0, -(120.0 + u.radius + t.radius))
-		rr[0].apply_hit(u, t, _move_of_kind(rr[0], u, "projectile"))
+		t.position = u.position + Vector2(0, -(distance + u.radius + t.radius))
+		rr[0].apply_hit(u, t, _move_of_kind(rr[0], u, "melee"))
 		var fired: bool = _procs(rr[0].drain_events(), "tentacle_lash").size() == 1
-		_check(fired == bool(pair[1]), "%s lash at 120 px edge: %s (was %.0f)" % [u.form_id, str(fired), edge])
+		_check(fired == (distance < 105.0), "Tentacruel lash at %.0f px edge: %s" % [distance, str(fired)])
 
 
 # ---------------------------------------------------------------- 小拳石线

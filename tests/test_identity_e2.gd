@@ -208,6 +208,7 @@ func _hits(sim, me, en, move_id: String, n: int, sink: Array = []) -> void:
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
+	var curated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/curated_loadouts_151.json"))["forms"]
 	_check(cfg.merge_issues.is_empty(), "no merge issues: %s" % [cfg.merge_issues])
 	_check(cfg.identity_notes.is_empty(), "no skeleton notes: %s" % [cfg.identity_notes])
 	var tables: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/i18n/identity_e2.json"))
@@ -243,13 +244,16 @@ func _t_data() -> void:
 			_check(src in ["unite", "unite_extended", "project"], "%s role_source %s" % [form_id, src])
 			if src != "project":
 				_check(String(e.get("source_url", "")).begins_with("https://unite.pokemon.com/"), "%s official source has a UNITE url" % form_id)
-			# 多数形态直接使用 curated 配招；宝石海星显式写入相同两招，以便应用形态专属调参。
+			# 调整数值的形态显式写入相同两招，保留审核配招。
 			for f in ["signature", "partner_skill"]:
 				_check(not e.has(f), "%s keeps its curated %s" % [form_id, f])
-			if form_id == "starmie":
-				_check(e.get("moves", []) == ["canon_psyshock", "canon_recover"] and e.has("move_tuning"), "starmie tuned curated moves")
+			if e.has("move_tuning"):
+				var kit: Array = curated[form_id]["moves"]
+				_check(e.get("moves", []) == kit, "%s tunes its existing curated moves" % form_id)
+				for mid in e["move_tuning"]:
+					_check(mid in kit, "%s tuning stays within its curated kit" % form_id)
 			else:
-				_check(not e.has("moves") and not e.has("move_tuning"), "%s keeps curated moves without override" % form_id)
+				_check(not e.has("moves"), "%s keeps its curated moves" % form_id)
 			var key := String(e.get("identity_key", ""))
 			keys[key] = true
 			var ident: Dictionary = (fam.get("identities", {}) as Dictionary).get(key, {})

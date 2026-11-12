@@ -64,7 +64,7 @@ func _test_battle(cfg) -> void:
 	var prior_hp: int = unit.max_hp
 	sim.evolve_unit(unit)
 	check(unit.form_id == "pikachu" and unit.max_hp > prior_hp and is_equal_approx(unit.visual_scale, .88), "Pikachu retains its original scale after the extra stage")
-	check(unit.move_ids == ["canon_quick_attack","canon_thunder_shock@pikachu"], "Pikachu keeps its ordinary moves")
+	check(unit.move_ids.map(func(mid: String) -> String: return cfg.base_move_id(mid)) == ["canon_quick_attack","canon_thunder_shock"], "Pikachu keeps its ordinary moves")
 	check(unit.signature_charge == 1.0 and sim.rules.find_signature_card("player", unit.id).is_empty(), "Pikachu banks the ultimate charge for Raichu")
 	var hud := BattleHud.new()
 	hud.setup(sim)

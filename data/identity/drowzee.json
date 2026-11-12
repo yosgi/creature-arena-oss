@@ -30,6 +30,10 @@
         "canon_hypnosis": {
           "cooldown": 12.0,
           "notes": "催眠 CD 保持 12 秒：前摇 0.72 秒，留给对手打断或走出射程的窗口。"
+        },
+        "canon_confusion": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 11.5
         }
       },
       "vfx": "identity_drowzee",
@@ -66,9 +70,10 @@
       ],
       "move_tuning": {
         "canon_psybeam": {
-          "power": 9,
+          "power": 11.25,
           "cooldown": 2.4,
-          "notes": "精神光线威力 12 → 9、CD 2.05 → 2.4 秒：降低催眠控制期间的连续输出。"
+          "notes": "略增引梦貘人的幻象光线伤害，保留催眠反制窗口。",
+          "projectile_speed": 332
         },
         "canon_hypnosis": {
           "cooldown": 12.0,

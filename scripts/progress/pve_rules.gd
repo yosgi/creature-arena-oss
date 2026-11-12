@@ -52,7 +52,7 @@ static func load_data(path: String = DEFAULT_PATH) -> Dictionary:
 		issues.append("pve encounters file is not a JSON object: %s" % path)
 		return {"ok": false, "data": {}, "issues": issues}
 	var data: Dictionary = parsed
-	if path == DEFAULT_PATH:
+	if path == DEFAULT_PATH or path.simplify_path() == ProjectSettings.globalize_path(DEFAULT_PATH).simplify_path():
 		data = RosterCatalog.extend_encounters(data)
 	issues.append_array(_structure_issues(data))
 	return {"ok": issues.is_empty(), "data": data, "issues": issues}
@@ -184,6 +184,14 @@ static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[Str
 				issues.append("procedural family %s is duplicated" % family)
 			else:
 				seen[String(family)] = true
+	if p.has("expansion_families"):
+		var expansion: Variant = p["expansion_families"]
+		if not expansion is Array:
+			issues.append("procedural expansion_families must be an array")
+		else:
+			for family in expansion:
+				if not family is String or not seen.has(String(family)):
+					issues.append("procedural expansion family %s is not in the pools" % str(family))
 	var cfg = BattleConfig.load_default()
 	for d in DIFFICULTIES:
 		issues.append_array(_procedural_row_issues(p, d, "procedural %s" % d, cfg))
@@ -547,6 +555,17 @@ static func _random_team(procedural: Dictionary, difficulty: String, rng: Random
 	var roles: Dictionary = ctx["roles"]
 	var chart: Dictionary = ctx["type_chart"]
 	var all_used := used.duplicate()
+	# Require one full expansion line when the current difficulty still has one
+	# available. Custom/legacy pools with no eligible expansion keep working.
+	var expansion_available := {}
+	var expansion: Variant = procedural.get("expansion_families", [])
+	if expansion is Array:
+		for tier in weights:
+			if int(weights[tier]) <= 0:
+				continue
+			for family in pools.get(tier, []):
+				if expansion.has(family) and not all_used.has(family):
+					expansion_available[family] = true
 	for attempt in 128:
 		var team: Array = []
 		for slot in TEAM_SIZE:
@@ -589,7 +608,8 @@ static func _random_team(procedural: Dictionary, difficulty: String, rng: Random
 		for family in team:
 			team_types[String(types.get(String(family), ""))] = true
 			team_roles[String(roles.get(String(family), ""))] = true
-		if team_types.size() >= MIN_TEAM_TYPES and team_roles.size() >= 2 \
+		var includes_expansion := expansion_available.is_empty() or team.any(func(f): return expansion_available.has(f))
+		if includes_expansion and team_types.size() >= MIN_TEAM_TYPES and team_roles.size() >= 2 \
 				and not counters_all_starters(team, types, chart, STARTERS):
 			return team
 	return []

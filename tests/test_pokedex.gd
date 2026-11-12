@@ -296,10 +296,11 @@ func _test_screen(locale: String) -> void:
 	var stats_grid: Node = dex.detail.find_child("Stats", true, false)
 	_check(stats_grid != null and stats_grid.get_child_count() == 4, "[%s] exactly 4 battle stats (single attack / defense, no special split)" % locale)
 	for mid in u.move_ids:
-		var head: Label = dex.detail.find_child("Move_move_" + str(mid), true, false)
-		var eff: Label = dex.detail.find_child("Effect_move_" + str(mid), true, false)
+		var head: Label = dex.detail.find_child(("Move_move_" + str(mid)).validate_node_name(), true, false)
+		var eff: Label = dex.detail.find_child(("Effect_move_" + str(mid)).validate_node_name(), true, false)
 		var mdef: Dictionary = cfg.move(str(mid))
 		_check(head != null and eff != null, "[%s] move %s listed" % [locale, mid])
+		_check(head != null and head.text.contains(dex.model.move_name(str(mid))), "[%s] move %s localized by canonical identity" % [locale, mid])
 		if eff != null and float(mdef.get("cooldown", 0.0)) > 0.0:
 			_check(eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": PokedexScreen._num(float(mdef["cooldown"]))})), "[%s] move %s cooldown from config (%s)" % [locale, mid, eff.text])
 		if eff != null and float(mdef.get("power", 0.0)) > 0.0:

@@ -34,13 +34,13 @@
       },
       "move_tuning": {
         "canon_quick_attack": {
-          "power": 10,
+          "power": 10.25,
           "cooldown": 1.45,
           "notes": "维持快速突袭，但缩短连续命中带来的压制窗口。"
         },
         "canon_thunderbolt": {
-          "power": 10,
-          "cooldown": 3.3,
+          "power": 10.25,
+          "cooldown": 3.38,
           "notes": "十万伏特留出更清晰的躲避与反击空档。"
         }
       }

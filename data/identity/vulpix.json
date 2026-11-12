@@ -26,7 +26,7 @@
       "partner_skill": "canon_incinerate",
       "move_tuning": {
         "canon_ember": {
-          "power": 9,
+          "power": 9.25,
           "cooldown": 1.5,
           "notes": "火花威力 10 → 9、CD 1.8 → 1.5 秒：六尾靠落点留下的小火堆（ember_patch）铺开灼烧，单发略降，火堆持续伤害由灼烧状态承担。"
         }
@@ -63,7 +63,7 @@
       "partner_skill": "canon_incinerate",
       "move_tuning": {
         "canon_fire_spin": {
-          "power": 7,
+          "power": 7.25,
           "range": 225,
           "cooldown": 2.5,
           "notes": "九尾火焰旋涡铺场间隔略长，灼烧和火圈仍是核心。"

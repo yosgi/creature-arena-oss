@@ -35,7 +35,7 @@
       "display_name": "THUNDER SHOCK",
       "type": "electric",
       "kind": "projectile",
-      "power": 13,
+      "power": 16.0,
       "range": 182,
       "windup": 0.31,
       "cooldown": 2.25,
@@ -49,14 +49,14 @@
         "name_zh": "电击"
       },
       "action_start_interval": 1.87,
-      "projectile_speed": 340
+      "projectile_speed": 380
     },
     "johto_pichu_fake_out": {
       "display_name": "FAKE OUT",
       "type": "normal",
       "kind": "melee",
-      "power": 12,
-      "range": 49,
+      "power": 12.25,
+      "range": 57,
       "windup": 0.21,
       "cooldown": 2.65,
       "vfx_profile": "fake_out",

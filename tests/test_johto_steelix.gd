@@ -15,6 +15,7 @@ func check(ok: bool, why: String) -> void:
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
+	cfg.data["moves"]["test_heavy_windup"] = {"kind": "melee", "power": 20}
 	var content = ContentIndex.load_default()
 	check(content.forms_of_family("onix") == ["onix", "steelix"] and content.forms_of_family("steelix").is_empty(), "Steelix extends the existing Onix family")
 	var saved := {
@@ -48,7 +49,7 @@ func _initialize() -> void:
 	snake.position = Vector2(220,420)
 	snake.facing = Vector2.UP
 	rival.position = Vector2(220,350)
-	sim.identity.on_windup(sim, rival, "johto_steelix_iron_tail")
+	sim.identity.on_windup(sim, rival, "test_heavy_windup")
 	check(is_equal_approx(sim.identity.damage_taken_mult(snake, rival), 0.78), "nearby windups trigger frontal defense")
 	rival.position = Vector2(220,500)
 	check(is_equal_approx(sim.identity.damage_taken_mult(snake, rival), 1.0), "the brace leaves its rear open")

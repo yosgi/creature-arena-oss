@@ -43,10 +43,10 @@
       "display_name": "FOUL PLAY",
       "type": "dark",
       "kind": "melee",
-      "power": 17,
-      "range": 62,
+      "power": 16.75,
+      "range": 64,
       "windup": 0.36,
-      "cooldown": 2.75,
+      "cooldown": 3.0,
       "vfx_profile": "bite",
       "sfx": "hit_heavy",
       "canon": {

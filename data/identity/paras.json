@@ -26,6 +26,10 @@
         "canon_stun_spore": {
           "range": 110,
           "notes": "麻痹粉射程 185 → 110：派拉斯的孢子只在近距离生效，拉开距离即可避开（反制点）；其余参数不变。"
+        },
+        "canon_grass_knot": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 12.25
         }
       },
       "vfx": "identity_paras",
@@ -62,8 +66,11 @@
       "partner_skill": "canon_rage_powder",
       "move_tuning": {
         "canon_energy_ball": {
-          "power": 16,
-          "notes": "能量球威力 14 → 16：略增派拉斯特的持续输出，保留睡眠招式原有反制窗口。"
+          "power": 21.5,
+          "notes": "能量球威力 14 → 16：略增派拉斯特的持续输出，保留睡眠招式原有反制窗口。",
+          "projectile_speed": 338,
+          "cooldown": 2.45,
+          "range": 244
         },
         "canon_spore": {
           "range": 120,

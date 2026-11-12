@@ -63,10 +63,10 @@
       "display_name": "CONFUSION",
       "type": "psychic",
       "kind": "projectile",
-      "power": 17,
+      "power": 26.75,
       "range": 164,
       "windup": 0.35,
-      "cooldown": 3.12,
+      "cooldown": 2.9,
       "vfx_profile": "johto_stantler_antler_ripple",
       "sfx": "cast_swish",
       "canon": {
@@ -76,17 +76,17 @@
         "name_en": "Confusion",
         "name_zh": "念力"
       },
-      "projectile_speed": 297,
+      "projectile_speed": 350,
       "action_start_interval": 2.07
     },
     "johto_stantler_take_down": {
       "display_name": "TAKE DOWN",
       "type": "normal",
       "kind": "dash",
-      "power": 19,
+      "power": 23.25,
       "range": 112,
       "windup": 0.31,
-      "cooldown": 4.39,
+      "cooldown": 3.98,
       "vfx_profile": "johto_stantler_gallop",
       "sfx": "hit_heavy",
       "canon": {

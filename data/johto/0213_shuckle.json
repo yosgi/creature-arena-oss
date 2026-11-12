@@ -63,10 +63,10 @@
       "display_name": "ROCK BLAST",
       "type": "rock",
       "kind": "volley",
-      "power": 10,
-      "range": 151,
+      "power": 12.5,
+      "range": 164,
       "windup": 0.46,
-      "cooldown": 3.54,
+      "cooldown": 3.24,
       "vfx_profile": "rock_blast",
       "sfx": "hit_heavy",
       "canon": {
@@ -77,15 +77,15 @@
         "name_zh": "岩石爆击"
       },
       "count": 3,
-      "spread_deg": 22,
-      "projectile_speed": 284,
+      "spread_deg": 17,
+      "projectile_speed": 309,
       "action_start_interval": 2.27
     },
     "johto_shuckle_struggle_bug": {
       "display_name": "STRUGGLE BUG",
       "type": "bug",
       "kind": "projectile",
-      "power": 15,
+      "power": 18.5,
       "range": 140,
       "windup": 0.4,
       "cooldown": 3.63,

@@ -30,7 +30,12 @@
         "canon_icy_wind": {
           "cooldown": 1.8,
           "duration": 2.4,
-          "notes": "小海狮靠冰水减速拖住追击者：CD 2.05 → 1.8 秒、减速时长 1.8 → 2.4 秒，让被减速的敌人更常吃到 frost_headbutt；威力不变。"
+          "notes": "小海狮靠冰水减速拖住追击者：CD 2.05 → 1.8 秒、减速时长 1.8 → 2.4 秒，让被减速的敌人更常吃到 frost_headbutt；威力不变。",
+          "power": 10.5
+        },
+        "canon_headbutt": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 16.5
         }
       },
       "vfx": "identity_seel",
@@ -68,8 +73,13 @@
       "move_tuning": {
         "canon_icy_wind": {
           "cooldown": 1.8,
-          "duration": 2.4,
-          "notes": "白海狮的冰风负责铺冰面：CD 2.05 → 1.8 秒、减速时长 1.8 → 2.4 秒；命中时 ice_floe 在目标脚下留下减速冰面，威力不变。"
+          "duration": 1.9,
+          "notes": "白海狮的冰风负责铺冰面：CD 2.05 → 1.8 秒、减速时长 1.8 → 2.4 秒；命中时 ice_floe 在目标脚下留下减速冰面，威力不变。",
+          "power": 10.5
+        },
+        "canon_aqua_jet": {
+          "notes": "微调该形态的出招数值，保留招式类型与命中效果。",
+          "power": 13.5
         }
       },
       "vfx": "identity_dewgong",
