@@ -149,6 +149,9 @@ const MIN_TEXT_PX := 10             # 屏幕文字下限（物理像素）
 const EXTRAPOLATE_MAX := 0.35       # 远程模式投射物外推上限（秒），防止快照长时间不到时飞出太远
 const SHAKE_LIFE := 0.35
 const SHAKE_AMP := 9.0              # 基准像素（随 view_scale / 1.5 缩放）
+const CAMERA_PUSH_ZOOM := 1.105
+const CAMERA_HIT_ZOOM := 1.055
+const CAMERA_RETURN_SPEED := 7.5
 const FLASH_LIFE := 0.16
 const FLASH_ALPHA := 0.5
 # 状态图集（AssetVfx status 行）在身体周围的位置：[相对身体中心的偏移（× 体型）, 边长（× 体型）, 不透明度]。
@@ -252,6 +255,11 @@ var _aim: Dictionary = {}
 var _aim_shape: Dictionary = {}     # 最近一次计算的绝招瞄准区域（世界坐标），供测试核对
 var _shake_t := 0.0
 var _shake_amp := 0.0
+var _camera_zoom := 1.0
+var _camera_focus := Vector2.ZERO
+var _camera_hold := 0.0
+var _camera_target_zoom := 1.0
+var _camera_target_focus := Vector2.ZERO
 var _flash_t := 0.0
 var _flash_color := Color.WHITE
 var _ult_shake_until := -10.0       # 绝招震屏 / 闪白最近一次结束的时刻（多段间隔闸门）
@@ -395,6 +403,11 @@ func setup(p_sim, p_sprites) -> void:
 	_aim = {}
 	_aim_shape = {}
 	_shake_t = 0.0
+	_camera_zoom = 1.0
+	_camera_focus = arena_size * 0.5
+	_camera_target_zoom = 1.0
+	_camera_target_focus = _camera_focus
+	_camera_hold = 0.0
 	_flash_t = 0.0
 	_ult_shake_until = -10.0
 	_ult_flash_until = -10.0
@@ -455,11 +468,11 @@ func set_remote_mode(on: bool) -> void:
 
 
 func world_to_screen(p: Vector2) -> Vector2:
-	return view_origin + to_display(p) * view_scale
+	return view_origin + arena_size * view_scale * 0.5 + (to_display(p) - _camera_focus) * view_scale * _camera_zoom
 
 
 func screen_to_world(p: Vector2) -> Vector2:
-	return to_display((p - view_origin) / maxf(view_scale, 0.0001))
+	return to_display(_camera_focus + (p - view_origin - arena_size * view_scale * 0.5 - _shake_offset()) / maxf(view_scale * _camera_zoom, 0.0001))
 
 
 # 世界 ↔ 显示（翻转是对合变换，两个方向相同）
@@ -766,6 +779,8 @@ func handle_event(ev: Dictionary) -> void:
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
 				var amid: String = str(ev.get("move_id", ""))
+				if str(_move(amid).get("kind", "")) == "signature":
+					_camera_punch(v.position, CAMERA_PUSH_ZOOM, 0.42)
 				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), str(_move(amid).get("kind", "melee")))
 				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
@@ -1406,9 +1421,27 @@ func _apply_world_transform() -> void:
 	if _world == null:
 		return
 	var off := _shake_offset()
-	_world.position = view_origin + off
-	_world.scale = Vector2(view_scale, view_scale)
+	_world.position = view_origin + arena_size * view_scale * 0.5 - _camera_focus * view_scale * _camera_zoom + off
+	_world.scale = Vector2.ONE * view_scale * _camera_zoom
 	_overlay.position = off
+
+
+func _camera_punch(at: Vector2, zoom: float, seconds: float) -> void:
+	if is_low_effects():
+		return
+	_camera_target_focus = arena_size * 0.5 + (at - arena_size * 0.5).limit_length(150.0) * 0.15
+	_camera_target_zoom = maxf(_camera_target_zoom, zoom)
+	_camera_hold = maxf(_camera_hold, seconds)
+
+
+func _tick_camera(real_delta: float) -> void:
+	_camera_hold = maxf(0.0, _camera_hold - real_delta)
+	if _camera_hold <= 0.0:
+		_camera_target_zoom = 1.0
+		_camera_target_focus = arena_size * 0.5
+	var smoothing := 1.0 - exp(-CAMERA_RETURN_SPEED * real_delta)
+	_camera_zoom = lerpf(_camera_zoom, _camera_target_zoom, smoothing)
+	_camera_focus = _camera_focus.lerp(_camera_target_focus, smoothing)
 
 
 func _shake_offset() -> Vector2:
@@ -1491,6 +1524,7 @@ func _process(delta: float) -> void:
 			i += 1
 	if _shake_t > 0.0:
 		_shake_t = maxf(0.0, _shake_t - real)
+	_tick_camera(real)
 	_apply_world_transform()
 	if _flash_t > 0.0:
 		_flash_t = maxf(0.0, _flash_t - real)
@@ -1675,6 +1709,10 @@ static func hit_stop_time(ev: Dictionary, kind: String) -> float:
 # 命中：先给攻守双方顿帧（低特效模式跳过），本次生成的命中特效随之定格，再播放受击表现与飘字。
 func _on_damage(ev: Dictionary) -> void:
 	var stop := _start_hit_stop(ev)
+	if stop > 0.0:
+		var target = _views.get(str(ev.get("target_id", "")))
+		if target != null:
+			_camera_punch(target.position, CAMERA_HIT_ZOOM, 0.12)
 	_fx.spawn_hold = stop
 	_pfx.spawn_hold = stop
 	_show_damage(ev)
@@ -1753,6 +1791,10 @@ func _show_damage(ev: Dictionary) -> void:
 		# 强招式的第二道冲击波与属性色一致；低特效模式只保留 profile 的关键轮廓。
 		if not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
 			_fx.spawn_ring(hit_pos, 8.0 * body_k, 53.0 * body_k, Color(col, 0.8), 3.5, 0.32)
+			_fx.spawn_prim("starburst", hit_pos, hit_pos, col.lightened(0.35),
+				{"n": 8, "r": 42.0, "life": 0.23}, body_k)
+			_fx.spawn_prim("speedlines", hit_pos, hit_pos + (v.position - src.position).normalized() * 30.0 if src != null else hit_pos + Vector2.UP * 30.0,
+				col, {"n": 5, "len": 34.0, "life": 0.20}, body_k)
 	if v.shield_left > 0.0:
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
@@ -1968,6 +2010,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
 	_pfx.spawn_elemental_impact(visual_type, focus, col, 2.1, 0.8)
+	_camera_punch(focus, CAMERA_PUSH_ZOOM, 0.55)
 	# v5：按招式的结算冲击（落点处放大）
 	var sctx := _ctx(caster, null, focus)
 	sctx["target"] = focus

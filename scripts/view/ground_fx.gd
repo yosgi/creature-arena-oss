@@ -42,14 +42,19 @@ func track(views: Dictionary, field: String, delta: float, low_effects: bool) ->
 		var now: Vector2 = v.position
 		var old: Dictionary = tracks.get(uid, {})
 		if old.is_empty():
-			tracks[uid] = {"pos": now, "travel": 0.0, "age": 0.0}
+			tracks[uid] = {"pos": now, "travel": 0.0, "age": 0.0, "trail_age": 0.0}
 			continue
-		var distance: float = now.distance_to(old["pos"])
+		var previous: Vector2 = old["pos"]
+		var distance: float = now.distance_to(previous)
 		old["pos"] = now
 		old["age"] = float(old["age"]) + delta
+		old["trail_age"] = float(old["trail_age"]) + delta
 		# Teleports and snapshot corrections must not paint a line across the arena.
 		if distance < 2.0 or distance > 32.0:
 			continue
+		if not low_effects and delta > 0.0 and distance / delta > 105.0 and float(old["trail_age"]) >= 0.16:
+			old["trail_age"] = 0.0
+			_add_sprint(now, (now - previous).normalized(), float(v.scale_shown))
 		old["travel"] = float(old["travel"]) + distance
 		if float(old["travel"]) >= (STEP * (1.5 if low_effects else 1.0)) and float(old["age"]) >= 0.28:
 			old["travel"] = 0.0
@@ -72,12 +77,20 @@ func _add(pos: Vector2, scale: float, heavy: bool, element: String) -> void:
 	queue_redraw()
 
 
+func _add_sprint(pos: Vector2, direction: Vector2, scale: float) -> void:
+	while marks.size() >= int(MAX_MARKS * density):
+		marks.pop_front()
+	marks.append({"pos": pos, "scale": minf(scale, 2.2), "heavy": false,
+		"element": "", "age": 0.0, "life": 0.24, "sprint": true, "direction": direction, "seed": 0})
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
 	if marks.is_empty():
 		return
 	for i in range(marks.size() - 1, -1, -1):
 		marks[i]["age"] = float(marks[i]["age"]) + delta
-		if float(marks[i]["age"]) >= LIFE:
+		if float(marks[i]["age"]) >= float(marks[i].get("life", LIFE)):
 			marks.remove_at(i)
 	queue_redraw()
 
@@ -85,12 +98,19 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var base: Color = TERRAIN_COLORS.get(terrain, TERRAIN_COLORS["neutral"])
 	for mark in marks:
-		var t: float = float(mark["age"]) / LIFE
+		var t: float = float(mark["age"]) / float(mark.get("life", LIFE))
 		var alpha := (1.0 - t) * (0.34 if bool(mark["heavy"]) else 0.22)
 		var p: Vector2 = mark["pos"]
 		var k: float = float(mark["scale"])
 		var radius := (17.0 if bool(mark["heavy"]) else 8.0) * k
 		var col := Color(base, alpha)
+		if bool(mark.get("sprint", false)):
+			var back: Vector2 = -Vector2(mark["direction"])
+			var side := Vector2(-back.y, back.x)
+			for sign in [-1.0, 1.0]:
+				draw_line(p + side * 7.0 * sign * k, p + back * (20.0 + 12.0 * t) * k + side * 9.0 * sign * k,
+					Color(base.lightened(0.4), (1.0 - t) * 0.55), 2.2 * k, true)
+			continue
 		var element: String = str(mark["element"])
 		if element != "":
 			_draw_element(p, radius, element, alpha)

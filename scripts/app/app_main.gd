@@ -76,6 +76,7 @@ var screen: Control = null
 var settings = null          # settings_store.gd；测试可在加入场景树前注入
 var sfx = null               # sfx_player.gd
 var music = null             # music_player.gd
+var _battle_music_climax := false
 var settings_panel: Control = null
 var coop_reclaim = null      # RemoteSession.CoopClaims：启动补领（可空）
 var _pve_begin: Dictionary = {}   # 预览页等待"开战"时的 begin_pve 结果
@@ -167,6 +168,18 @@ func _process(delta: float) -> void:
 				_reclaim_coop_claims()
 	if session != null:
 		session.update(delta)
+		_update_battle_music()
+
+
+func _update_battle_music() -> void:
+	if _battle_music_climax or music == null or music.current_track != "battle" or session == null or session.sim == null:
+		return
+	var sim = session.sim
+	if bool(sim.is_over) or float(sim.elapsed) < 22.0:
+		return
+	if float(sim.team_hp_score("A")) + float(sim.team_hp_score("B")) <= 2.8:
+		_battle_music_climax = true
+		music.set_track("battle_hard")
 
 
 func _progress_is_writer() -> bool:
@@ -709,6 +722,7 @@ func _show_battle() -> void:
 
 func _on_music_match_started() -> void:
 	_diag("battle-start", "online" if session != null and session.is_remote() else "solo")
+	_battle_music_climax = false
 	if music == null:
 		return
 	var hard: bool = (session != null and session.is_remote()) or str(settings.preferred_difficulty) == "hard"

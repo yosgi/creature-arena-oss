@@ -63,6 +63,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_layout()
+	_test_camera_motion()
 	_test_flip_mapping()
 	await _test_barrel_partner_coords()
 	await _run_battle(false, true, "player", false)
@@ -299,6 +300,22 @@ func _test_ultimate_kick_cap() -> void:
 		"ult cap: effect pools capped under 90 pulses")
 	view.queue_free()
 	await process_frame
+
+
+func _test_camera_motion() -> void:
+	var view := _make_view(MockSim.new())
+	view.set_field_rect(Rect2(40, 60, 720, 864))
+	var before: Vector2 = view.world_to_screen(Vector2(300, 190))
+	view._camera_punch(Vector2(300, 190), ArenaView.CAMERA_PUSH_ZOOM, 0.4)
+	_tick_view(view, DT)
+	_check(view._camera_zoom > 1.0, "cinematic camera pushes in")
+	_check(view.world_to_screen(Vector2(300, 190)).distance_to(before) > 0.1, "camera reframes the clash")
+	for p in [Vector2(24, 36), Vector2(240, 288), Vector2(455, 550)]:
+		_check(view.screen_to_world(view.world_to_screen(p)).distance_to(p) < 0.001, "camera mapping stays reversible")
+	for i in 35:
+		_tick_view(view, DT)
+	_check(absf(view._camera_zoom - 1.0) < 0.01, "camera returns to the full field")
+	view.queue_free()
 
 
 func _test_layout() -> void:

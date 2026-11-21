@@ -26,11 +26,11 @@ const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const TIME_EPSILON := 0.000001
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
-const MAX_TURN_DEG_PER_SEC := 600.0
+const MAX_TURN_DEG_PER_SEC := 960.0
 # 到达目标点的判定距离、减速半径与最低速度比例（像素 / 比例）。
 const ARRIVE_RADIUS := 5.0
-const SLOW_RADIUS := 30.0
-const MIN_SPEED_SCALE := 0.35
+const SLOW_RADIUS := 22.0
+const MIN_SPEED_SCALE := 0.52
 # 与其他单位保持的额外间隙（像素）。
 const BODY_GAP := 2.0
 # 软避让区宽度（像素）：在此范围内逐渐削弱朝向其他单位的速度分量，避免逐 tick 开关造成抖动。
@@ -1372,7 +1372,9 @@ func _steer(sim, u, desired: Vector2, speed_scale: float, max_step: float, dt: f
 		heading = heading.rotated(clampf(ang, -max_turn, max_turn)).normalized()
 	else:
 		heading = desired
-	var step: float = minf(sim.effective_speed(u) * dt * speed_scale, max_step)
+	# Close the empty distance quickly, then return to readable footwork in range.
+	var travel_boost := lerpf(1.0, 1.45, smoothstep(75.0, 170.0, max_step))
+	var step: float = minf(sim.effective_speed(u) * dt * speed_scale * travel_boost, max_step)
 	var delta: Vector2 = heading * step
 	var new_pos: Vector2 = _separated_position(sim, u, delta)
 	var moved: float = new_pos.distance_to(u.position)
