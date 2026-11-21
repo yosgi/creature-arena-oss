@@ -133,7 +133,6 @@ const TERRAIN_CIRCLES := {
 	"grass": "circle_toxic", "water": "circle_ice", "electric": "circle_holy",
 	"ice": "circle_ice", "lava": "circle_fire", "sand": "circle_holy",
 }
-const SHIELD_VFX := "res://assets/effects/spells/pixelart_shield.png"
 const MELEE_VFX_SIZE := 96.0
 const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
 const BODY_HEIGHT := 22.0           # 身体中心相对脚底的高度，用于特效/飘字定位
@@ -840,7 +839,6 @@ func handle_event(ev: Dictionary) -> void:
 			if v != null:
 				v.shield_left = float(ev.get("duration", 2.0))
 				var c: Vector2 = _body(v)
-				_pfx.spawn_frames(c, 78.0, _pfx.get_frames(SHIELD_VFX), SHIELD_COLOR, 0.45)
 				_fx.spawn_ring(c, 10.0, 46.0, SHIELD_COLOR, 5.0, 0.4)
 		"shield_expired":
 			var v = _views.get(str(ev.get("unit_id", "")))
@@ -1307,9 +1305,6 @@ func _queue_match_effects() -> void:
 	if not _effect_prewarm_seen.has("asset:status_buff"):
 		_effect_prewarm_seen["asset:status_buff"] = true
 		_effect_prewarm_queue.append("asset:status_buff")
-	if ResourceLoader.exists(SHIELD_VFX) and not _effect_prewarm_seen.has(SHIELD_VFX):
-		_effect_prewarm_seen[SHIELD_VFX] = true
-		_effect_prewarm_queue.append(SHIELD_VFX)
 
 
 func _prewarm_effects() -> void:
