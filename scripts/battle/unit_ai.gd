@@ -26,7 +26,7 @@ const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const TIME_EPSILON := 0.000001
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
-const MAX_TURN_DEG_PER_SEC := 960.0
+const MAX_TURN_DEG_PER_SEC := 600.0
 # 到达目标点的判定距离、减速半径与最低速度比例（像素 / 比例）。
 const ARRIVE_RADIUS := 5.0
 const SLOW_RADIUS := 22.0
