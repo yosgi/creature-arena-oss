@@ -8,7 +8,7 @@
       "role_source": "project",
       "stance": "skirmisher",
       "identity_key": "drain_swoop",
-      "preferred_range": 120,
+      "preferred_range": 70,
       "action_interval_multiplier": 0.85,
       "move_speed_multiplier": 1.1,
       "ai_profile": {
