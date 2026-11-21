@@ -232,7 +232,7 @@
     "min": 1
   },
   "combat": {
-    "action_start_interval": 2.1,
+    "action_start_interval": 2.25,
     "crit": {
       "base_rate": 0.0625,
       "mult": 1.5,
@@ -253,7 +253,7 @@
     "control_max_duration": 4.0,
     "control_immune_seconds": 3.0,
     "status_default_duration": 6.0,
-    "basic_attack_damage_mult": 1.18,
+    "basic_attack_damage_mult": 1.25,
     "melee_projectile_fallback_seconds": 3.0
   },
   "body_scale": {

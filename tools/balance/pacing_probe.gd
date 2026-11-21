@@ -8,7 +8,7 @@ const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 func _initialize() -> void:
 	var base: Dictionary = BattleConfig.load_default().data
 	const SEEDS := 12
-	for candidate in [[2.35, 1.25], [2.1, 1.18]]:
+	for candidate in [[2.35, 1.25], [2.25, 1.25]]:
 		var interval: float = candidate[0]
 		var basic_mult: float = candidate[1]
 		for mode in ["1v1", "2v2"]:
