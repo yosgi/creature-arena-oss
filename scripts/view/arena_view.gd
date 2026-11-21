@@ -134,8 +134,6 @@ const TERRAIN_CIRCLES := {
 	"ice": "circle_ice", "lava": "circle_fire", "sand": "circle_holy",
 }
 const SHIELD_VFX := "res://assets/effects/spells/pixelart_shield.png"
-const PROJECTILE_SIZE := 46.0       # 投射物显示边长（世界单位）
-const PROJECTILE_FPS := 14.0
 const MELEE_VFX_SIZE := 96.0
 const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
 const BODY_HEIGHT := 22.0           # 身体中心相对脚底的高度，用于特效/飘字定位
@@ -787,7 +785,13 @@ func handle_event(ev: Dictionary) -> void:
 			if owner != null:
 				owner.on_attack_released(str(ev.get("move_id", "")))
 			var body_k := _body_vfx_scale(owner)
-			_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT * body_k), 5.0 * body_k, (29.0 if not is_low_effects() else 22.0) * body_k, col, 3.5, 0.24)
+			var launch: Vector2 = from + Vector2(0, -BODY_HEIGHT * body_k)
+			var aim: Vector2 = dir_to_display(_vec(ev.get("velocity", Vector2.UP))).normalized()
+			if aim.length_squared() < 0.01:
+				aim = Vector2.UP
+			_fx.spawn_prim("speedlines", launch - aim * 9.0 * body_k,
+				launch + aim * 21.0 * body_k, col,
+				{"n": 3 if not is_low_effects() else 2, "len": 18.0, "life": 0.18}, body_k)
 		"projectile_ended":
 			_on_projectile_ended(ev)
 		"damage":
@@ -1082,8 +1086,13 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 					_ground_assets.spawn_asset(ctx["target_feet"], size * 1.15, asset, 0.5, true, tint)
 					var spark: Dictionary = AssetVfx.frames("hit_spark")
 					if not spark.is_empty():
-						_pfx.spawn_asset(place, size * 0.9, spark, 0.36, false, tint)
+						_pfx.spawn_asset(place.lerp(ctx["caster"], 0.16), size * 0.6, spark,
+							0.30, false, Color(tint, 0.82))
 				else:
+					if AssetVfx.is_tintable(asset_id):
+						size *= 0.68
+						place = place.lerp(ctx["caster"], 0.16)
+						tint.a = 0.82
 					_pfx.spawn_asset(place, size, asset, 0.48 if phase == "cast" else 0.42, false, tint)
 				n += 1
 		if phase == "impact" and not is_low_effects():
@@ -1735,8 +1744,17 @@ func _show_damage(ev: Dictionary) -> void:
 		if kind == "melee" or kind == "dash":
 			_play_phase(pid, "beam", dctx)
 		_play_phase(pid, "impact", dctx)
-		if kind == "melee" or kind == "dash":
+		if (kind == "melee" or kind == "dash") and amount > 0:
 			_contact_hit_fx(pid, m, src, v, hit_pos, col, body_k)
+		elif kind in ["projectile", "volley"] and amount > 0 and not is_low_effects():
+			# A short directional burst gives ranged hits an arrival point rather than
+			# another expanding circle around the target.
+			var incoming: Vector2 = (v.position - src.position).normalized() if src != null else Vector2.UP
+			_fx.spawn_prim("speedlines", hit_pos - incoming * 7.0 * body_k,
+				hit_pos + incoming * 20.0 * body_k, col.lightened(0.3),
+				{"n": 3, "len": 18.0, "life": 0.16}, body_k)
+			_fx.spawn_prim("flash", hit_pos, hit_pos, Color.WHITE,
+				{"r": 10.0, "life": 0.11}, body_k)
 		# 强招式的第二道冲击波与属性色一致；低特效模式只保留 profile 的关键轮廓。
 		if not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
 			_fx.spawn_ring(hit_pos, 8.0 * body_k, 53.0 * body_k, Color(col, 0.8), 3.5, 0.32)
@@ -1760,6 +1778,9 @@ func _show_damage(ev: Dictionary) -> void:
 		if _shake_t < SHAKE_LIFE * 0.5:
 			_shake_t = SHAKE_LIFE * 0.5
 			_shake_amp = SHAKE_AMP * 0.45
+	elif is_heavy_hit(ev) and not is_low_effects() and _shake_t < SHAKE_LIFE * 0.28:
+		_shake_t = SHAKE_LIFE * 0.28
+		_shake_amp = SHAKE_AMP * 0.22
 	elif eff > 1.01:
 		_spawn_raw(str(amount), base, damage_color, 54.0 * big)
 	elif eff < 0.99:
@@ -1778,23 +1799,21 @@ func _show_damage(ev: Dictionary) -> void:
 		_spawn_key("battle.fx.field_down", {}, base + Vector2(0, 14), Color("c3ccd2"), 22.0)
 
 
-# 无色接触命中（一般 / 格斗 / 钢）：白色命中素材到位时已由 impact 阶段着色播放；缺素材时画沿攻击方向的粗弧形斩痕
-# + 短促白色闪光，按威力与体型缩放（≥ HEAVY_POWER 再加一道反向斩痕）。冲刺类另在目标脚下扬尘。低特效模式不画。
-func _contact_hit_fx(pid: String, m: Dictionary, src, v, hit_pos: Vector2, col: Color, body_k: float) -> void:
+# Contact moves share an attack-direction slash. Their profile and atlas remain
+# the elemental layer; this brief white-cored stroke makes the actual collision readable.
+func _contact_hit_fx(_pid: String, m: Dictionary, src, v, hit_pos: Vector2, col: Color, body_k: float) -> void:
 	if is_low_effects():
 		return
 	var power: float = float(m.get("power", 0.0))
 	var dir_hit: Vector2 = v.position - src.position if src != null and src != v else Vector2.UP
-	if str(m.get("type", "normal")) in AssetVfx.NEUTRAL_TYPES:
-		var aid: String = AssetVfx.pick(pid, get_vfx_library().profile(pid), "impact")
-		if aid == "" or AssetVfx.frames(aid).is_empty():
-			var pk: float = clampf(power / 18.0, 0.75, 1.5) * body_k
-			var mirror := int(_time * 60.0) % 2 == 0   # 交替扫向；不消耗全局随机数
-			_fx.spawn_hit_arc(hit_pos, dir_hit, 30.0 * pk, 8.0 + 8.0 * pk, col, 0.28, mirror)
-			if power >= AssetVfx.HEAVY_POWER:
-				_fx.spawn_hit_arc(hit_pos + dir_hit.normalized() * 8.0 * pk, dir_hit, 22.0 * pk, 6.0 + 5.0 * pk, col, 0.26, not mirror, 0.05)
-			_fx.spawn_prim("flash", hit_pos, hit_pos, Color.WHITE, {"r": 18.0 * pk, "life": 0.12})
-	if _is_dash_move(m, pid):
+	var pk: float = clampf(power / 18.0, 0.72, 1.35) * body_k
+	var mirror := int(_time * 60.0) % 2 == 0
+	_fx.spawn_hit_arc(hit_pos, dir_hit, 23.0 * pk, 6.0 + 5.0 * pk, col, 0.20, mirror)
+	if power >= AssetVfx.HEAVY_POWER:
+		_fx.spawn_hit_arc(hit_pos + dir_hit.normalized() * 7.0 * pk, dir_hit, 18.0 * pk,
+			5.0 + 4.0 * pk, col, 0.22, not mirror, 0.045)
+	_fx.spawn_prim("flash", hit_pos, hit_pos, Color.WHITE, {"r": 11.0 * pk, "life": 0.10})
+	if _is_dash_move(m, _pid):
 		_dash_dust(v.position, dir_hit, _body_vfx_scale(v), false)
 
 
@@ -2789,8 +2808,11 @@ func _on_partner_skill(ev: Dictionary) -> void:
 				_fx.spawn_ring(tv.position, 8.0 * body_k, 50.0 * body_k, HEAL_COLOR, 4.0, 0.5, 0.45)
 			_fx.spawn_streak(from + Vector2(0, -BODY_HEIGHT), to + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 0.35)
 		_:
-			_fx.spawn_ring(from, 8.0 * body_k, 50.0 * body_k, col, 4.0, 0.4, 0.45)
-	_fx.spawn_ring(from + Vector2(0, -BODY_HEIGHT * body_k), 6.0 * body_k, 34.0 * body_k, pcol, 4.0, 0.35)
+			_fx.spawn_prim("speedlines", _body(v), _body(v) + (to - from).normalized() * 24.0 * body_k,
+				col, {"n": 3, "len": 18.0, "life": 0.2}, body_k)
+	if kind in ["volley", "dash"]:
+		_fx.spawn_prim("speedlines", _body(v), _body(v) + (to - from).normalized() * 24.0 * body_k,
+			pcol, {"n": 2, "len": 16.0, "life": 0.18}, body_k)
 	# v5：伙伴技能也走招式 profile（起手；辅助类直接给目标命中表现，攻击类由 damage 事件负责）
 	var pctx := _ctx(v, tv, null if tv != null else to)
 	pctx["k"] = _regular_vfx_scale(move_id, v)
@@ -2985,10 +3007,12 @@ func _on_skill_used(ev: Dictionary) -> void:
 	var body_k := _body_vfx_scale(v)
 	if kind == "signature":
 		_fx.spawn_ring(v.position, 8.0, 52.0, col, 4.0, 0.45, 0.45)
-	else:
-		_fx.spawn_ring(v.position, 8.0 * body_k, (72.0 if not is_low_effects() else 54.0) * body_k, col, 4.5, 0.5, 0.45)
-		if kind == "dash" or str(_move(move_id).get("type", "")) in ["ground", "rock"]:
-			_ground.impact(v.position, body_k)
+	elif kind == "field":
+		_fx.spawn_ring(v.position, 8.0 * body_k, 48.0 * body_k, col, 3.0, 0.4, 0.45)
+	elif kind in ["guard", "protect"]:
+		_fx.spawn_dome(_body(v), 30.0 * body_k, col, 0.4)
+	if kind == "dash" or str(_move(move_id).get("type", "")) in ["ground", "rock"]:
+		_ground.impact(v.position, body_k)
 	var tv = _views.get(str(ev.get("target_id", "")))
 	# v5：变化 / 治疗 / 保护 / 场地招式的完整演出（攻击招式的起手由 attack_started 负责，避免重复）
 	if not (kind in ["melee", "projectile", "volley", "dash", "signature"]):
@@ -3917,39 +3941,35 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		# v5：弹道外观 / 拖尾来自招式 profile.travel（缺省按属性）
 		var profile_id: String = get_vfx_profile_id(mid)
 		var travel: Dictionary = get_vfx_library().travel(profile_id)
-		var asset_id: String = AssetVfx.pick(profile_id, get_vfx_library().profile(profile_id), "travel")
-		var shape: String = str(travel.get("shape", "orb"))
+		var shape: String = _projectile_shape(str(travel.get("shape", "orb")), str(m.get("type", "normal")))
 		var trail: String = str(travel.get("trail", "line"))
 		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k
 		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
 		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
-		# 地面投影 + 发光底 + 运动拖尾（非追踪，拖尾即飞行方向）
+		# Keep the projectile's silhouette readable. A universal glow and atlas orb
+		# made unrelated moves look like the same coloured ball.
 		ci.draw_set_transform(pos + Vector2(0, BODY_HEIGHT), 0.0, Vector2(1.0, 0.4))
-		ci.draw_circle(Vector2.ZERO, 9.0 * size_k, Color(0, 0, 0, 0.25))
+		ci.draw_circle(Vector2.ZERO, 6.0 * size_k, Color(0, 0, 0, 0.18))
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		_draw_trail(ci, trail if not low else "line", pos, dir, col, size_k, _time + seed_offset)
-		ci.draw_circle(pos, 13.0 * size_k, Color(col, 0.28))
-		if asset_id != "":
-			var asset: Dictionary = AssetVfx.frames(asset_id)
-			if not asset.is_empty():
-				var cells: Array[Rect2] = asset["regions"]
-				var frame := int((_time + seed_offset) * float(asset.get("fps", 12.0))) % cells.size()
-				var s := 35.0 * size_k
-				ci.draw_set_transform(pos, vel.angle(), Vector2.ONE)
-				ci.draw_texture_rect_region(asset["tex"], Rect2(-s * 0.5, -s * 0.5, s, s), cells[frame])
-				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-				continue
-		var info: Dictionary = _fx.get_frames(str(m.get("vfx", "")))
-		# 序列帧只用于"球形"类外观；其余外观（雷 / 环 / 星 / 针 / 岩块……）画矢量轮廓，保证同属性不同招式可辨
-		if shape in ["orb", "flame", "droplet", "leaf"] and not info.is_empty():
-			var regions: Array[Rect2] = info["regions"]
-			var idx := int((_time + seed_offset) * PROJECTILE_FPS) % regions.size()
-			var s := PROJECTILE_SIZE * size_k
-			ci.draw_set_transform(pos, vel.angle(), Vector2.ONE)
-			ci.draw_texture_rect_region(info["tex"], Rect2(-s * 0.5, -s * 0.5, s, s), regions[idx])
-			ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-			continue
 		_draw_travel_shape(ci, shape, pos, dir, col, size_k, _time + seed_offset)
+
+
+static func _projectile_shape(configured: String, type: String) -> String:
+	if configured != "orb":
+		return configured
+	match type:
+		"fire", "dragon": return "flame"
+		"water": return "droplet"
+		"grass": return "leaf"
+		"electric": return "bolt"
+		"ice", "steel": return "shard"
+		"rock": return "rock"
+		"ground": return "clod"
+		"flying", "psychic", "dark": return "crescent"
+		"ghost": return "wisp"
+		"bug", "poison": return "needle"
+		_: return "star"
 
 
 # 投射物矢量外观（显示坐标，pos = 弹体中心，dir = 飞行方向）

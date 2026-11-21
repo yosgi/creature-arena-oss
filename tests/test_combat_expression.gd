@@ -113,6 +113,10 @@ func _test_volley_and_interrupts() -> void:
 	unit.statuses.clear()
 	view.on_damaged(false)
 	check(view.motion._hurt == 0.0, "light damage does not add body recoil")
+	view.on_damaged(false, Vector2.LEFT)
+	view.update(0.01, unit)
+	check(view.motion.offset.x < 0.0 and view.hurt_timer == 0.0,
+		"light damage gives a small directional reaction without interrupting the action")
 	view.on_damaged(true, Vector2.LEFT)
 	view.update(0.01, unit)
 	check(view.motion.offset.x < 0.0, "heavy damage recoil follows the incoming attack direction")

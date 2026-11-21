@@ -61,6 +61,12 @@ func _initialize() -> void:
 			push_error("%s %s => %s, expected %s" % [row[0], row[1], got, row[2]])
 			quit(1)
 			return
+	var self_buff := {"kind": "status", "target": "self", "type": "psychic"}
+	if AssetVfx.pick("agility", lib.profile("agility"), "cast", self_buff) != "" or \
+			AssetVfx.pick("agility", lib.profile("agility"), "impact", self_buff) != "":
+		push_error("A self buff's profile shapes must remain visible without a second atlas circle")
+		quit(1)
+		return
 	# The arena asks by profile id only: a basic move noted on its own profile casts without a circle,
 	# and a profile shared with an ultimate keeps the circle whichever move was noted last.
 	AssetVfx.note_move("thunderbolt", cfg.move("canon_thunderbolt"))
@@ -133,7 +139,9 @@ func _initialize() -> void:
 	tint_arena.play_vfx("tackle", "impact", Vector2(40, 70), Vector2(120, 90))
 	var tinted := false
 	for e in tint_arena.get_pixel_effect_layer()._effects:
-		if int(e["kind"]) == EffectLayer.Kind.ASSET and (e["color"] as Color).is_equal_approx(ArenaView.TYPE_COLORS["normal"]):
+		if int(e["kind"]) == EffectLayer.Kind.ASSET and \
+				(e["color"] as Color).is_equal_approx(Color(ArenaView.TYPE_COLORS["normal"], 0.82)) and \
+				float(e["size"]) < 60.0:
 			tinted = true
 	tint_arena.queue_free()
 	if not tinted:

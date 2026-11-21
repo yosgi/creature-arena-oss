@@ -3,10 +3,10 @@ extends RefCounted
 # Small presentation-only poses. No Nodes, textures, tweens, particles, sim RNG
 # or changes to the unit's world position. One reusable controller per view.
 const PROFILES := {
-	"light": {"lean": 1.8, "reach": 4.5, "recoil": 2.4, "recover": 0.20, "breath": 0.008, "walk_rate": 1.05},
-	"heavy": {"lean": 2.0, "reach": 3.5, "recoil": 1.8, "recover": 0.30, "breath": 0.012, "walk_rate": 0.82},
-	"floating": {"lean": 1.0, "reach": 3.0, "recoil": 2.0, "recover": 0.25, "breath": 0.006, "walk_rate": 0.94},
-	"flying": {"lean": 1.2, "reach": 4.0, "recoil": 2.2, "recover": 0.22, "breath": 0.006, "walk_rate": 1.0},
+	"light": {"lean": 3.2, "reach": 7.0, "recoil": 4.0, "recover": 0.20, "breath": 0.008, "walk_rate": 1.05},
+	"heavy": {"lean": 3.0, "reach": 6.0, "recoil": 3.2, "recover": 0.30, "breath": 0.012, "walk_rate": 0.82},
+	"floating": {"lean": 2.0, "reach": 5.5, "recoil": 3.5, "recover": 0.25, "breath": 0.006, "walk_rate": 0.94},
+	"flying": {"lean": 2.5, "reach": 6.5, "recoil": 3.8, "recover": 0.22, "breath": 0.006, "walk_rate": 1.0},
 }
 const FLOATING := ["gastly", "haunter", "gengar", "magnemite", "magneton", "koffing", "weezing", "geodude", "horsea", "seadra", "goldeen", "seaking", "magikarp", "staryu", "starmie", "mew", "mewtwo"]
 const HEAVY := ["snorlax", "onix", "rhyhorn", "rhydon", "lapras", "kangaskhan", "nidoqueen", "nidoking", "machamp", "graveler", "golem", "venusaur", "blastoise", "exeggutor", "slowbro", "muk", "cloyster"]
@@ -29,6 +29,8 @@ var direction := Vector2.UP
 var _visual_scale := 1.0
 var _hurt := 0.0
 var _hurt_dir := Vector2.ZERO
+var _graze := 0.0
+var _graze_dir := Vector2.ZERO
 var _pulse := 0.0
 var _form := ""
 var _radius := -1.0
@@ -87,12 +89,20 @@ func cancel() -> void:
 	move_id = ""
 	_last_move_id = ""
 	_pulse = 0.0
+	_graze = 0.0
 	offset = Vector2.ZERO
 	stretch = Vector2.ONE
 
 func hit(from_direction: Vector2) -> void:
 	_hurt = 0.18
 	_hurt_dir = from_direction.normalized() if from_direction.length_squared() > 0.001 else Vector2.RIGHT
+	_graze = 0.0
+
+func graze(from_direction: Vector2) -> void:
+	if from_direction.length_squared() <= 0.001:
+		return
+	_graze = 0.10
+	_graze_dir = from_direction.normalized()
 
 func recovering() -> bool:
 	return phase == "recover"
@@ -106,6 +116,7 @@ func recovery_progress() -> float:
 func advance(real_delta: float, visual_delta: float, state: String, control: String, facing: Vector2) -> void:
 	clock += visual_delta
 	_hurt = maxf(0.0, _hurt - visual_delta)
+	_graze = maxf(0.0, _graze - visual_delta)
 	_pulse = maxf(0.0, _pulse - visual_delta)
 	if state in ["fainted", "entering", "benched", "hidden"] or control in ["sleep", "stun"]:
 		cancel()
@@ -158,6 +169,9 @@ func advance(real_delta: float, visual_delta: float, state: String, control: Str
 		var k := _hurt / 0.18
 		offset += _hurt_dir * (2.5 if style != "heavy" else 1.3) * k * k
 		stretch += Vector2(0.025, -0.025) * k
+	elif _graze > 0.0:
+		var g := _graze / 0.10
+		offset += _graze_dir * (1.8 if style != "heavy" else 1.1) * g * g
 	offset *= _visual_scale
 	offset = offset.limit_length(8.0)
 	stretch = stretch.clamp(Vector2(0.94, 0.94), Vector2(1.06, 1.06))

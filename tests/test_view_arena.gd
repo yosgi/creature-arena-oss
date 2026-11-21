@@ -85,6 +85,7 @@ func _run() -> void:
 	await _test_ultimate_pattern_visuals()
 	await _test_ultimate_layers()
 	await _test_ultimate_kick_cap()
+	await _test_impact_direction()
 	await _test_crit_feedback()
 	await _test_visual_scale()
 	await _test_enter_recall_faint_fx()
@@ -1530,6 +1531,23 @@ func _test_v5_status_and_effects() -> void:
 	view2.free()
 
 
+func _test_impact_direction() -> void:
+	var sim = UiMock.new()
+	sim.drain_events()
+	var view := _make_view(sim)
+	var fx = view.get_effect_layer()
+	for spec in [["tackle", EffectLayer.Kind.HIT_ARC], ["thunder_shock", EffectLayer.Kind.SPEEDLINES]]:
+		fx.clear()
+		view.handle_event({"type": "damage", "source_id": "player_0", "target_id": "opponent_0",
+			"move_id": spec[0], "amount": 8, "max_hp": 100, "effectiveness": 1.0})
+		_check(fx.has_kind(spec[1]), "%s: direct hit has directional impact" % spec[0])
+	_check(ArenaView._projectile_shape("orb", "electric") == "bolt" and
+		ArenaView._projectile_shape("orb", "water") == "droplet" and
+		ArenaView._projectile_shape("leaf", "grass") == "leaf", "travel silhouette follows move and type")
+	view.free()
+	await process_frame
+
+
 # 暴击飘字：更大、带"暴击 / CRIT"，并有暴击冲击特效
 func _test_crit_feedback() -> void:
 	for locale: String in ["en", "zh_CN"]:
@@ -1648,17 +1666,20 @@ func _test_visual_scale() -> void:
 	_check(is_equal_approx(float(view.call("_regular_vfx_scale", "thunderbolt", v)), 1.0), "signature keeps its own size")
 	var fx = view.get_effect_layer()
 	view.handle_event({"type": "projectile_launched", "unit_id": "player_0", "move_id": "ember", "from": u.position})
-	var launch_ring_found := false
+	var launch_streak_found := false
 	for effect in fx.get("_effects"):
-		if int(effect.get("kind", -1)) == EffectLayer.Kind.RING and is_equal_approx(float(effect.get("r1", 0.0)), 29.0 * 1.3):
-			launch_ring_found = true
-	_check(launch_ring_found, "projectile launch ring grows with caster")
+		if int(effect.get("kind", -1)) == EffectLayer.Kind.SPEEDLINES and is_equal_approx(float(effect.get("s", 0.0)), 1.3):
+			launch_streak_found = true
+	_check(launch_streak_found, "projectile launch streak grows with caster")
 	view.handle_event({"type": "skill_used", "unit_id": "player_0", "move_id": "agility", "kind": "status"})
-	var skill_ring_found := false
+	var agility_afterimage_found := false
+	var generic_skill_ring_found := false
 	for effect in fx.get("_effects"):
+		if int(effect.get("kind", -1)) == EffectLayer.Kind.AFTERIMAGE:
+			agility_afterimage_found = true
 		if int(effect.get("kind", -1)) == EffectLayer.Kind.RING and is_equal_approx(float(effect.get("r1", 0.0)), 72.0 * 1.3):
-			skill_ring_found = true
-	_check(skill_ring_found, "support skill ring grows with caster")
+			generic_skill_ring_found = true
+	_check(agility_afterimage_found and not generic_skill_ring_found, "support skill uses its own cast silhouette")
 	await process_frame
 	view.free()
 

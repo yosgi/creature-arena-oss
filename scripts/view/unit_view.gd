@@ -612,6 +612,8 @@ func on_damaged(heavy: bool = false, away: Vector2 = Vector2.ZERO) -> void:
 		shake_timer = SHAKE_TIME
 		if state != "fainted" and state != "attacking":
 			_set_anim("hurt", true)
+	else:
+		motion.graze(away)
 
 
 # 请求顿帧 duration 秒；返回本单位此刻实际的剩余定格（受单次与整串上限约束，可能为 0）。
