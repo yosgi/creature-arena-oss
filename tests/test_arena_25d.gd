@@ -37,6 +37,7 @@ func _run() -> void:
 	var me = screen.sim.get_active_unit("player")
 	var enemy = screen.sim.get_active_unit("opponent")
 	_check(me != null and enemy != null and me.is_final_stage() and enemy.is_final_stage(), "final forms are ready")
+	_check(me.signature_charge >= 1.0 and enemy.signature_charge <= 0.0, "player can lead with an ultimate before the opponent charges one")
 	_check(screen.arena_view.camera is Camera3D and screen.arena_view.world is Node3D, "battle is rendered in a 3D viewport")
 	_check(screen.arena_view._viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "3D viewport updates during the duel")
 	_check(screen.arena_view.world_point(Vector2(240, 288)) == Vector3.ZERO, "2D simulation center maps to the 3D floor center")
