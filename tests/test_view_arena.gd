@@ -150,6 +150,7 @@ func _test_ultimate_pattern_visuals() -> void:
 		"side": "player", "move_id": "thunderbolt", "shape": "circle", "center": Vector2(240, 240),
 		"origin": Vector2(240, 350), "direction": Vector2.UP, "radius": 70.0, "length": 110.0,
 		"width": 0.0, "windup": 1.0})
+	_check(view._camera_target_zoom > 1.0, "signature windup cues the camera push")
 	_check(caster.anim_name == "attack" and caster.call("_anim_for_state", "channeling") == "attack",
 		"signature uses the caster's attack sprite animation")
 	var patterns := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter",

@@ -1929,6 +1929,7 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		_tele[id] = {"data": data, "time_left": w, "sim_tl": w, "seen": false, "gone": false, "gone_t": 0.0}
 	var v = _views.get(str(ev.get("unit_id", "")))
 	if v != null:
+		_camera_punch(v.position, CAMERA_PUSH_ZOOM, 0.48)
 		v.on_signature_started(float(ev.get("windup", 1.0)), str(ev.get("move_id", "")))
 		var col := _move_color(str(ev.get("move_id", "")))
 		_fx.spawn_ring(v.position, 6.0, 60.0, col, 6.0, 0.5, 0.45)
