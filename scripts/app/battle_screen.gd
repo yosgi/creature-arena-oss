@@ -29,6 +29,7 @@ const RemoteSession := preload("res://scripts/app/remote_session.gd")
 signal settings_requested()
 signal match_started()
 signal match_result(result: String, fresh: bool)
+signal music_cue(kind: String)
 signal next_opponent_requested()
 
 const BACKGROUND := Color("102225")
@@ -244,6 +245,14 @@ func _dispatch_events() -> void:
 			_support_feedback(ev as Dictionary)
 		if sfx != null and ev is Dictionary and _sfx_fresh(ev as Dictionary, now):
 			sfx.play_event(_sfx_event(ev as Dictionary, side), side)
+		if ev is Dictionary and _sfx_fresh(ev as Dictionary, now):
+			match str((ev as Dictionary).get("type", "")):
+				"signature_telegraph":
+					music_cue.emit("charge")
+				"signature_resolved":
+					music_cue.emit("impact")
+				"signature_cancelled":
+					music_cue.emit("cancel")
 		if ev is Dictionary and str((ev as Dictionary).get("type", "")) == "battle_ended":
 			var result_ev := _sfx_event(ev as Dictionary, side)
 			var winner: String = str(result_ev.get("winner", ""))

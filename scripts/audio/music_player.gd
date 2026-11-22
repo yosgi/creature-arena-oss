@@ -6,6 +6,7 @@ const CONFIG_PATH := "res://data/music_config.json"
 const BASE_DB := -9.0
 const FADE_SECONDS := 0.55
 const SILENT_DB := -80.0
+const CUE_RECOVERY_SPEED := 7.0
 
 var volume := 0.45
 var muted := false
@@ -19,6 +20,9 @@ var _result: AudioStreamPlayer
 var _result_played := false
 var _backgrounded := false
 var _tracks: Dictionary = {}
+var _cue_db := 0.0
+var _cue_target_db := 0.0
+var _cue_hold := 0.0
 
 
 func _init() -> void:
@@ -72,7 +76,13 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _cue_hold > 0.0:
+		_cue_hold = maxf(0.0, _cue_hold - delta)
+		if _cue_hold <= 0.0:
+			_cue_target_db = 0.0
+	_cue_db = lerpf(_cue_db, _cue_target_db, 1.0 - exp(-CUE_RECOVERY_SPEED * delta))
 	if not _fading or _active < 0:
+		_apply_volume()
 		return
 	_fade_elapsed += delta
 	var t := minf(_fade_elapsed / FADE_SECONDS, 1.0)
@@ -93,6 +103,8 @@ func set_track(key: String) -> void:
 		_start_requested()
 		return
 	current_track = key
+	if not key.begins_with("battle"):
+		_reset_cue()
 	_result_played = false
 	if _result != null:
 		_result.stop()
@@ -101,6 +113,7 @@ func set_track(key: String) -> void:
 
 
 func play_result(won: bool) -> void:
+	_reset_cue()
 	current_track = "victory" if won else "defeat"
 	_result_played = false
 	for player in _players:
@@ -112,6 +125,7 @@ func play_result(won: bool) -> void:
 
 
 func stop() -> void:
+	_reset_cue()
 	current_track = ""
 	_result_played = false
 	_fading = false
@@ -132,6 +146,27 @@ func set_volume(linear: float) -> void:
 func set_muted(on: bool) -> void:
 	muted = on
 	_update_output()
+
+
+func battle_cue(kind: String) -> void:
+	if not current_track.begins_with("battle"):
+		return
+	match kind:
+		"charge":
+			_cue_target_db = -3.5
+			_cue_hold = 1.25
+		"impact":
+			_cue_target_db = 2.5
+			_cue_hold = 0.24
+		"cancel":
+			_cue_target_db = 0.0
+			_cue_hold = 0.0
+
+
+func _reset_cue() -> void:
+	_cue_db = 0.0
+	_cue_target_db = 0.0
+	_cue_hold = 0.0
 
 
 func _update_output() -> void:
@@ -179,7 +214,7 @@ func _load_stream(key: String, loop: bool) -> AudioStream:
 
 
 func _db() -> float:
-	return BASE_DB + linear_to_db(maxf(volume, 0.0001))
+	return BASE_DB + linear_to_db(maxf(volume, 0.0001)) + _cue_db
 
 
 func _apply_volume() -> void:

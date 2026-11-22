@@ -710,6 +710,7 @@ func _show_battle() -> void:
 		battle.tutorial_step_sink = Callable(settings, "mark_tutorial_step")
 	battle.match_started.connect(_on_music_match_started)
 	battle.match_result.connect(_on_music_match_result)
+	battle.music_cue.connect(_on_music_cue)
 	battle.next_opponent_requested.connect(_show_room)
 	battle.settings_requested.connect(open_settings.bind(true))
 	_set_screen(battle)
@@ -727,6 +728,11 @@ func _on_music_match_started() -> void:
 		return
 	var hard: bool = (session != null and session.is_remote()) or str(settings.preferred_difficulty) == "hard"
 	music.set_track("battle_hard" if hard else "battle")
+
+
+func _on_music_cue(kind: String) -> void:
+	if music != null:
+		music.battle_cue(kind)
 
 
 func _on_music_match_result(result: String, fresh: bool) -> void:

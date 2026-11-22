@@ -316,6 +316,24 @@ func _test_camera_motion() -> void:
 	for i in 35:
 		_tick_view(view, DT)
 	_check(absf(view._camera_zoom - 1.0) < 0.01, "camera returns to the full field")
+	view._camera_signature_charge(Vector2(100, 350), Vector2(390, 170), 0.6)
+	_tick_view(view, DT)
+	var opening_focus: Vector2 = view._camera_target_focus
+	for i in 12:
+		_tick_view(view, DT)
+	_check(view._camera_target_zoom == ArenaView.CAMERA_SIGNATURE_CHARGE_ZOOM, "signature holds a closer charge shot")
+	_check(view._camera_target_focus.x > opening_focus.x, "signature camera pans from caster toward target")
+	view._camera_signature_impact(Vector2(390, 170))
+	_check(view._camera_charge_left == 0.0 and view._camera_impact_left > 0.0, "impact cuts off charge and starts the hit shot")
+	_check(view._camera_target_zoom == ArenaView.CAMERA_SIGNATURE_IMPACT_ZOOM, "impact shot peaks on the hit")
+	view._camera_signature_charge(Vector2(100, 350), Vector2(390, 170), 0.6, "cancel_test")
+	view.handle_event({"type": "signature_cancelled", "telegraph_id": "cancel_test", "unit_id": "player_0"})
+	_check(view._camera_charge_left == 0.0 and view._camera_hold == 0.0, "cancelled signature releases the charge shot")
+	for p in [Vector2(24, 36), Vector2(240, 288), Vector2(455, 550)]:
+		_check(view.screen_to_world(view.world_to_screen(p)).distance_to(p) < 0.001, "signature camera keeps aim mapping reversible")
+	for i in 36:
+		_tick_view(view, DT)
+	_check(absf(view._camera_zoom - 1.0) < 0.01 and view._camera_impact_left == 0.0, "signature shot returns to full field")
 	view.queue_free()
 
 

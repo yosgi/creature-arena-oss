@@ -151,6 +151,8 @@ const SHAKE_LIFE := 0.35
 const SHAKE_AMP := 9.0              # 基准像素（随 view_scale / 1.5 缩放）
 const CAMERA_PUSH_ZOOM := 1.105
 const CAMERA_HIT_ZOOM := 1.055
+const CAMERA_SIGNATURE_CHARGE_ZOOM := 1.14
+const CAMERA_SIGNATURE_IMPACT_ZOOM := 1.18
 const CAMERA_RETURN_SPEED := 7.5
 const FLASH_LIFE := 0.16
 const FLASH_ALPHA := 0.5
@@ -260,6 +262,12 @@ var _camera_focus := Vector2.ZERO
 var _camera_hold := 0.0
 var _camera_target_zoom := 1.0
 var _camera_target_focus := Vector2.ZERO
+var _camera_charge_left := 0.0
+var _camera_charge_total := 0.0
+var _camera_charge_from := Vector2.ZERO
+var _camera_charge_to := Vector2.ZERO
+var _camera_charge_id := ""
+var _camera_impact_left := 0.0
 var _flash_t := 0.0
 var _flash_color := Color.WHITE
 var _ult_shake_until := -10.0       # 绝招震屏 / 闪白最近一次结束的时刻（多段间隔闸门）
@@ -408,6 +416,9 @@ func setup(p_sim, p_sprites) -> void:
 	_camera_target_zoom = 1.0
 	_camera_target_focus = _camera_focus
 	_camera_hold = 0.0
+	_camera_charge_left = 0.0
+	_camera_charge_id = ""
+	_camera_impact_left = 0.0
 	_flash_t = 0.0
 	_ult_shake_until = -10.0
 	_ult_flash_until = -10.0
@@ -1434,7 +1445,37 @@ func _camera_punch(at: Vector2, zoom: float, seconds: float) -> void:
 	_camera_hold = maxf(_camera_hold, seconds)
 
 
+func _camera_signature_charge(from: Vector2, to: Vector2, windup: float, id: String = "") -> void:
+	if is_low_effects():
+		return
+	_camera_charge_total = maxf(windup, 0.15)
+	_camera_charge_left = _camera_charge_total
+	_camera_charge_from = from
+	_camera_charge_to = to
+	_camera_charge_id = id
+	_camera_impact_left = 0.0
+	_camera_hold = maxf(_camera_hold, _camera_charge_total)
+	_camera_target_focus = arena_size * 0.5 + (from - arena_size * 0.5).limit_length(150.0) * 0.15
+	_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
+
+
+func _camera_signature_impact(at: Vector2) -> void:
+	_camera_charge_left = 0.0
+	_camera_charge_id = ""
+	if is_low_effects():
+		return
+	_camera_impact_left = 0.34
+	_camera_punch(at, CAMERA_SIGNATURE_IMPACT_ZOOM, 0.26)
+
+
 func _tick_camera(real_delta: float) -> void:
+	if _camera_charge_left > 0.0:
+		_camera_charge_left = maxf(0.0, _camera_charge_left - real_delta)
+		var progress := 1.0 - _camera_charge_left / _camera_charge_total
+		var focus := _camera_charge_from.lerp(_camera_charge_to, smoothstep(0.0, 1.0, progress))
+		_camera_target_focus = arena_size * 0.5 + (focus - arena_size * 0.5).limit_length(150.0) * 0.15
+		_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
+	_camera_impact_left = maxf(0.0, _camera_impact_left - real_delta)
 	_camera_hold = maxf(0.0, _camera_hold - real_delta)
 	if _camera_hold <= 0.0:
 		_camera_target_zoom = 1.0
@@ -1929,7 +1970,8 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		_tele[id] = {"data": data, "time_left": w, "sim_tl": w, "seen": false, "gone": false, "gone_t": 0.0}
 	var v = _views.get(str(ev.get("unit_id", "")))
 	if v != null:
-		_camera_punch(v.position, CAMERA_PUSH_ZOOM, 0.48)
+		var target: Vector2 = to_display(_vec(ev.get("center", ev.get("origin", Vector2.ZERO))))
+		_camera_signature_charge(v.position, target, float(ev.get("windup", 1.0)), id)
 		v.on_signature_started(float(ev.get("windup", 1.0)), str(ev.get("move_id", "")))
 		var col := _move_color(str(ev.get("move_id", "")))
 		_fx.spawn_ring(v.position, 6.0, 60.0, col, 6.0, 0.5, 0.45)
@@ -1952,6 +1994,10 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var family := _ult_family(pattern)
 	var hits: Array = ev.get("hit_ids", [])
 	var caster = _views.get(str(ev.get("unit_id", "")))
+	var impact_entry: Dictionary = _tele.get(id, {})
+	var impact_data: Dictionary = impact_entry.get("data", {})
+	var impact_at: Vector2 = to_display(_vec(impact_data["center"])) if impact_data.has("center") else (caster.position if caster != null else arena_size * 0.5)
+	_camera_signature_impact(impact_at)
 	if caster != null:
 		caster.on_attack_released(move_id)
 		var recoil := int(ev.get("self_recoil", 0))
@@ -2011,7 +2057,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
 	_pfx.spawn_elemental_impact(visual_type, focus, col, 2.1, 0.8)
-	_camera_punch(focus, CAMERA_PUSH_ZOOM, 0.55)
+	_camera_punch(focus, CAMERA_SIGNATURE_IMPACT_ZOOM, 0.26)
 	# v5：按招式的结算冲击（落点处放大）
 	var sctx := _ctx(caster, null, focus)
 	sctx["target"] = focus
@@ -2499,6 +2545,10 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 
 func _on_signature_cancelled(ev: Dictionary) -> void:
 	var id: String = str(ev.get("telegraph_id", ""))
+	if id == _camera_charge_id:
+		_camera_charge_left = 0.0
+		_camera_charge_id = ""
+		_camera_hold = 0.0
 	var entry: Dictionary = _tele.get(id, {})
 	var pts := PackedVector2Array()
 	var center := arena_size * 0.5
@@ -4521,6 +4571,12 @@ func _update_phys() -> void:
 
 
 func _draw_flash() -> void:
+	if (_camera_charge_left > 0.0 or _camera_impact_left > 0.0) and not is_low_effects():
+		var ar := get_arena_screen_rect()
+		var bar_height := maxf(5.0, 9.0 * view_scale)
+		var strength := 0.42 if _camera_charge_left > 0.0 else 0.55 * minf(_camera_impact_left / 0.12, 1.0)
+		_flash_node.draw_rect(Rect2(ar.position, Vector2(ar.size.x, bar_height)), Color(0.025, 0.035, 0.07, strength))
+		_flash_node.draw_rect(Rect2(Vector2(ar.position.x, ar.end.y - bar_height), Vector2(ar.size.x, bar_height)), Color(0.025, 0.035, 0.07, strength))
 	# 对方绝招预警期间：战场边框红色脉冲（不遮挡战场内部）
 	if has_enemy_telegraph():
 		var pulse := 0.5 + 0.5 * sin(_time * 14.0)
