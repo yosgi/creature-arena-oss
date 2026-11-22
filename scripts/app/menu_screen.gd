@@ -24,6 +24,7 @@ class MenuMedallion extends Control:
 		draw_circle(c, 7.0, Color("f2cf70"))
 
 signal solo_requested()
+signal arena25d_requested()
 signal friend_requested()
 signal pokedex_requested()
 signal resume_requested()
@@ -34,6 +35,7 @@ signal ui_sound(ui_id: String)
 
 var solo_button: Button
 var friend_button: Button
+var arena25d_button: Button
 var pokedex_button: Button
 var resume_button: Button
 var settings_button: Button
@@ -100,6 +102,10 @@ func _ready() -> void:
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		friend_requested.emit())
+	arena25d_button = _entry(col, "Arena25DPreview", "menu.arena25d", "menu.arena25d.hint", UiStyle.GOLD)
+	arena25d_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		arena25d_requested.emit())
 	resume_button = _entry(col, "ResumeRoom", "menu.resume", "menu.resume.hint", UiStyle.LINK_ACCENT)
 	resume_button.visible = false
 	resume_button.pressed.connect(func() -> void:

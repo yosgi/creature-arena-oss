@@ -36,6 +36,7 @@ const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const SaveManagementScreen := preload("res://scripts/app/save_management_screen.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
+const Arena25DScreen := preload("res://scripts/app/arena_25d_screen.gd")
 const SettingsStore := preload("res://scripts/app/settings_store.gd")
 const SettingsPanel := preload("res://scripts/app/settings_panel.gd")
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
@@ -222,6 +223,7 @@ func show_menu() -> void:
 	var menu: Control = MenuScreen.new()
 	menu.name = "MenuScreen"
 	menu.solo_requested.connect(show_solo_hub)
+	menu.arena25d_requested.connect(show_arena25d)
 	menu.resume_requested.connect(resume_room_from_ticket)
 	menu.friend_requested.connect(show_mode_select)
 	menu.pokedex_requested.connect(show_pokedex_home)
@@ -236,6 +238,19 @@ func show_menu() -> void:
 		var eggs: Dictionary = svc.egg_summary()
 		menu.set_egg_summary(int(eggs.get("marks", 0)), int(eggs.get("ready", 0)))
 	_update_menu_coop_notice()
+
+
+func show_arena25d() -> void:
+	_end_session()
+	var preview := Arena25DScreen.new()
+	preview.name = "Arena25DPreview"
+	preview.sfx = sfx
+	preview.back_requested.connect(show_menu)
+	preview.music_cue.connect(_on_music_cue)
+	_set_screen(preview)
+	preview.setup(SpriteLibrary.new())
+	if music != null:
+		music.set_track("battle_hard")
 
 
 func show_eggs_home() -> void:
