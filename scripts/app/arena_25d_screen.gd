@@ -138,7 +138,7 @@ func _start_match() -> void:
 		me.signature_charge = 1.0
 	var enemy = sim.get_active_unit("opponent")
 	if enemy != null:
-		enemy.signature_charge = 0.0
+		enemy.signature_charge = 1.0
 	if arena_view != null:
 		arena_view.setup(sim, sprites)
 	sim.drain_events()
