@@ -583,12 +583,13 @@ func _test_drag_each_kind() -> void:
 	var pv: Dictionary = view.get_aim_preview()
 	_check(str(pv.get("kind", "")) == "signature" and str(pv.get("unit_id", "")) == active_id and bool(pv.get("valid", false)), "signature drag shows valid preview (got %s)" % str(pv))
 	_check(not view.get_aim_shape().is_empty(), "signature preview shape computed")
+	var aimed_world: Vector2 = view.screen_to_world(sp)
 	_mouse(sp, false)
 	await process_frame
 	_check(_requests.size() == 1 and str(_requests[0][0]) == cid, "signature emits once (got %s)" % str(_requests))
 	if _requests.size() == 1:
 		var tgt2: Dictionary = _requests[0][1]
-		_check((tgt2.get("point", Vector2(-1, -1)) as Vector2).distance_to(view.screen_to_world(sp)) < 0.01, "signature target point (got %s)" % str(tgt2))
+		_check((tgt2.get("point", Vector2(-1, -1)) as Vector2).distance_to(aimed_world) < 0.01, "signature target point (got %s)" % str(tgt2))
 	_check(not sim.telegraphs.is_empty(), "mock started telegraph from HUD request")
 	await _teardown()
 
