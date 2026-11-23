@@ -274,6 +274,12 @@ func _think(sim, u, dt: float) -> void:
 	if zone != null:
 		if _flee_zone(sim, u, zone, dt):
 			return
+	# 突进前摇是可读的威胁，目标有机会横移脱离冲锋线。
+	var dash_dodge := _dash_dodge_dir(sim, u) if not immobile and sim.effective_speed(u) > TIME_EPSILON else Vector2.ZERO
+	if dash_dodge != Vector2.ZERO:
+		sim.set_unit_state(u, "seeking", u.target_id)
+		_steer(sim, u, dash_dodge, 1.55, INF, dt)
+		return
 	# 1) 自动绝招（主战、最终阶段、手动优先窗口已过、有合适目标）
 	if not no_act and not u.is_partner and _try_auto_signature(sim, u):
 		return
@@ -1002,6 +1008,10 @@ func _ally_under_pressure(sim, a) -> bool:
 
 # dash：前摇结束后以 dash_speed 冲向目标，贴身（或超时）时结算一次近战命中。
 func _start_dash(sim, u, mv: Dictionary) -> void:
+	if u.has_status("rooted"):
+		u.current_move_id = ""
+		sim.set_unit_state(u, "idle", u.target_id)
+		return
 	var t = sim.units.get(u.target_id)
 	if t == null or not t.is_targetable():
 		u.current_move_id = ""
@@ -1013,6 +1023,10 @@ func _start_dash(sim, u, mv: Dictionary) -> void:
 
 
 func _dash_step(sim, u, dt: float) -> void:
+	if u.has_status("rooted"):
+		_end_dash(u)
+		sim.set_unit_state(u, "idle", u.target_id)
+		return
 	var mem := _mem(u)
 	var dash: Dictionary = mem["dash"]
 	var move_id := String(dash["move_id"])
@@ -1464,6 +1478,9 @@ func _forget_stale(sim, u) -> void:
 		live[String(p["id"])] = true
 	for t in sim.telegraphs:
 		live[String(t["id"])] = true
+	for enemy in sim.units.values():
+		if enemy.state == "attacking" and String(sim.config.move(enemy.current_move_id).get("kind", "")) == "dash":
+			live["dash:" + enemy.id] = true
 	for k in seen.keys():
 		if not live.has(k):
 			seen.erase(k)
@@ -1526,6 +1543,28 @@ func _flee_zone(sim, u, tele: Dictionary, dt: float) -> bool:
 	if moved < want * 0.3:
 		plan["until"] = mini(int(plan["until"]), sim.tick + maxi(1, int(round(BLOCKED_SECONDS * sim.tick_rate))))
 	return true
+
+
+# 冲锋目标在前摇末段横移，读到方向后才做反应；靠墙时选可走的一侧。
+func _dash_dodge_dir(sim, u) -> Vector2:
+	for enemy in sim.units.values():
+		if sim.same_team(enemy.side, u.side) or enemy.state != "attacking" or enemy.target_id != u.id:
+			continue
+		var mv: Dictionary = sim.config.move(enemy.current_move_id)
+		if String(mv.get("kind", "")) != "dash" or enemy.action_time_left > 0.42:
+			continue
+		var toward: Vector2 = u.position - enemy.position
+		if toward.length() < 1.0 or toward.length() > float(mv.get("range", 0.0)) + 100.0:
+			continue
+		var info := _seen(sim, u, "dash:" + enemy.id, 0.8, 0.04, 0.14)
+		if not bool(info["react"]) or int(sim.tick) < int(info["at_tick"]):
+			continue
+		var perp := Vector2(-toward.y, toward.x).normalized()
+		var sign: float = float(info["sign"])
+		if sim.arena.is_blocked(u.position + perp * sign * 48.0, u.radius):
+			sign = -sign
+		return perp * sign
+	return Vector2.ZERO
 
 
 # 来袭敌方投射物的横向闪避方向（单位向量）；无需闪避返回 ZERO。靠墙时选离墙的一侧。

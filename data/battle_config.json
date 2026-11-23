@@ -1174,6 +1174,13 @@
     "slow": {
       "speed_mult": 0.7
     },
+    "rooted": {
+      "speed_mult": 0.0,
+      "duration": 0.9,
+      "refresh": "ignore",
+      "immune_tag": "rooted",
+      "immune_duration": 2.0
+    },
     "regen": {
       "heal_pct_per_second": 0.02
     },

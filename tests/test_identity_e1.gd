@@ -788,7 +788,8 @@ func _t_tangela() -> void:
 	sim.apply_hit(me, en, whip)
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "bind", "decision": "bind", "sfx": "identity_tangela"}).size() == 1 and me.counter("vines") == 0, "the third whip binds")
-	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "grab"}).size() == 1 and en.has_status("slow") and me.position.distance_to(en.position) < d0, "reeled in and slowed")
+	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "grab"}).size() == 1 and en.has_status("slow") and en.has_status("rooted") and me.position.distance_to(en.position) < d0, "reeled in, rooted and slowed")
+	_check(sim.effective_speed(en) <= 0.01, "root prevents movement")
 	# 反制：两次之后拉开 4 秒，藤蔓松开
 	var s2 = _duel("tangela", 1, "pikachu", Vector2(240, 400), Vector2(240, 330))
 	var t2 = s2.get_active_unit("player")

@@ -67,6 +67,7 @@ func _initialize() -> void:
 	_run("status_stages_and_stacks", _test_status_stages)
 	_run("status_clear_on_and_snapshot", _test_status_clear_snapshot)
 	_run("control_statuses", _test_control)
+	_run("rooted_movement_and_dash", _test_rooted)
 	_run("control_no_chain", _test_control_no_chain)
 	_run("protect_barrier", _test_protect)
 	_run("effect_moves_ai", _test_effect_moves_ai)
@@ -1118,6 +1119,29 @@ func _test_control_no_chain() -> void:
 	sim.apply_status(en, "attack_up_1", 5.0, me.id)
 	sim.apply_status(en, "attack_up_1", 1.0, me.id)
 	_check(float(en.statuses.get("attack_up_1", 0.0)) >= 4.9, "refresh never shortens the remaining duration (%.2f)" % float(en.statuses.get("attack_up_1", 0.0)))
+
+
+func _test_rooted() -> void:
+	var sim = _new_sim(19, _quiet)
+	_settle(sim)
+	var me = sim.get_active_unit("player")
+	var en = sim.get_active_unit("opponent")
+	var speed_before: float = sim.effective_speed(en)
+	_check(sim.apply_status(en, "rooted", 0.9, me.id), "root applies")
+	_check(sim.effective_speed(en) == 0.0 and sim.control_status(en) == "", "root stops movement but allows actions")
+	_check(not sim.apply_status(en, "rooted", 0.9, me.id), "root cannot chain while active")
+	_check(sim.apply_status(en, "stun", 0.4, me.id) and en.has_status("rooted"), "stun and root are distinct")
+	sim.remove_status(en, "stun", "expired")
+	sim.remove_status(en, "rooted", "expired")
+	_check(sim.effective_speed(en) == speed_before and not sim.apply_status(en, "rooted", 0.9, me.id), "speed returns and root immunity applies")
+	en.status_immune.clear()
+	var dash: Dictionary = sim.config.move("flame_dash")
+	en.current_move_id = "flame_dash"
+	sim.set_unit_state(en, "attacking", me.id)
+	sim._unit_ai._start_dash(sim, en, dash)
+	_check(not (sim._unit_ai._mem(en)["dash"] as Dictionary).is_empty(), "dash begins before root")
+	_check(sim.apply_status(en, "rooted", 0.9, me.id) and (sim._unit_ai._mem(en)["dash"] as Dictionary).is_empty(), "root cancels an active dash")
+	_check(en.current_move_id == "" and en.state == "idle", "rooted dash ends without a hit")
 
 
 func _test_control() -> void:

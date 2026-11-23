@@ -1053,6 +1053,10 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	u.status_stacks[status_id] = 1
 	u.status_sources[status_id] = _status_source(src, source_id, move_id)
 	u.status_carry[status_id] = 0.0
+	if status_id == "rooted":
+		cancel_dash(u)
+		if String(u.identity_state.get("motion", {}).get("kind", "")) == "self_dash":
+			u.identity_state["motion"] = {}
 	if control == "paralysis":
 		u.para_check_left = maxf(0.1, float(def.get("check_interval", 1.0)))
 	_emit("status_applied", {"unit_id": u.id, "side": u.side, "status": status_id, "duration": dur, "source_id": source_id, "stacks": 1, "move_id": move_id})

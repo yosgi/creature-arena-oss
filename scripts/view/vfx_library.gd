@@ -20,7 +20,7 @@ const CATEGORY_BY_ID := {
 	"def_up": "defense_up", "defense_up": "defense_up", "harden": "defense_up",
 	"speed_up": "speed_up", "agility": "speed_up", "haste": "speed_up",
 	"crit_up": "crit_up", "focus_energy": "crit_up", "focus": "crit_up", "crit_stage_up": "crit_up",
-	"slow": "speed_down", "speed_down": "speed_down",
+	"slow": "speed_down", "speed_down": "speed_down", "rooted": "rooted",
 	"atk_down": "attack_down", "attack_down": "attack_down", "def_down": "defense_down", "defense_down": "defense_down",
 	"paralysis": "paralysis", "paralyzed": "paralysis", "sleep": "sleep", "asleep": "sleep", "stun": "stun", "freeze": "stun", "flinch": "stun", "stunned": "stun",
 	"protect": "protect", "protected": "protect", "protecting": "protect",
@@ -30,7 +30,7 @@ const CATEGORY_BY_ID := {
 const CONTROL_CATEGORIES: Array[String] = ["paralysis", "sleep", "stun"]
 # 类别 → 持续特效 id（profile.aura 或 status_auras 缺省时）
 const AURA_BY_CATEGORY := {
-	"speed_up": "afterimage", "attack_up": "blades", "crit_up": "focus", "defense_up": "guard_up", "speed_down": "slow",
+	"speed_up": "afterimage", "attack_up": "blades", "crit_up": "focus", "defense_up": "guard_up", "speed_down": "slow", "rooted": "snare",
 	"attack_down": "debuff", "defense_down": "debuff", "paralysis": "static", "sleep": "zzz", "stun": "stars",
 	"protect": "barrier", "heal": "regen", "burn": "flames", "poison": "bubbles", "mark": "mark", "taunt": "taunt",
 }
@@ -47,7 +47,7 @@ const CATEGORY_SPRITE := {
 	"attack_down": "status_debuff", "defense_down": "status_debuff", "speed_down": "status_debuff",
 }
 # 状态图标排序：控制 / 保护最先（最影响操作判断），其次减益、增益
-const CATEGORY_ORDER: Array[String] = ["paralysis", "sleep", "stun", "protect", "taunt", "mark", "burn", "poison", "speed_down",
+const CATEGORY_ORDER: Array[String] = ["paralysis", "sleep", "stun", "rooted", "protect", "taunt", "mark", "burn", "poison", "speed_down",
 	"attack_down", "defense_down", "attack_up", "speed_up", "crit_up", "defense_up", "heal", "other"]
 
 static var _cache: Dictionary = {}       # path -> data

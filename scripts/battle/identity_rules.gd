@@ -224,6 +224,9 @@ func _tick_motion(sim, u, dt: float) -> void:
 	if u.state == "channeling" or not u.is_on_field():
 		u.identity_state["motion"] = {}
 		return
+	if String(m.get("kind", "")) == "self_dash" and u.has_status("rooted"):
+		u.identity_state["motion"] = {}
+		return
 	var step_t := minf(dt, float(m.get("t", 0.0)))
 	var v := Vector2(float(m.get("vx", 0.0)), float(m.get("vy", 0.0)))
 	u.position = sim.arena.clamp_to_bounds(u.position + v * step_t, u.radius)

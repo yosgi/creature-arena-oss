@@ -3078,6 +3078,8 @@ func _on_status_applied(ev: Dictionary) -> void:
 		"stun":
 			if not sprite:
 				_fx.spawn_prim("stars", _body(v, 2.0), c, col, {"n": 3, "r": 18.0, "life": 0.8})
+		"rooted":
+			_fx.spawn_prim("lattice", v.position, v.position, col, {"r": 28.0 * v.scale_shown, "life": 0.65})
 		"protect":
 			_fx.spawn_prim("barrier", c, c, col, {"r": 42.0 * v.scale_shown, "life": 0.5})
 		"attack_up":
@@ -3090,7 +3092,7 @@ func _on_status_applied(ev: Dictionary) -> void:
 	var ref := BattleText.status_ref(sid)
 	if stacks > 1:
 		ref = BattleText.loc_ref("battle.fx.status_stacks", {"status": ref, "stacks": stacks})
-	var control := cat in ["sleep", "stun", "freeze", "paralysis", "protect"]
+	var control := cat in ["sleep", "stun", "freeze", "paralysis", "rooted", "protect"]
 	_push_text({"ref": ref, "priority": 2 if control else 1}, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 28.0 if control else 24.0, 1.0, "")
 
 
@@ -3552,6 +3554,14 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 				ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
 				var sp := _time * 3.0
 				ci.draw_arc(Vector2.ZERO, v.radius + 4.0, sp, sp + PI, 16, Color(UnitView.STATUS_COLORS["slow"], 0.7 * a), 3.0, true)
+				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+			"snare":
+				ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.44))
+				ci.draw_arc(Vector2.ZERO, v.radius + 9.0, 0.0, TAU, 24, Color(col, 0.85 * a), 2.8, true)
+				for k in (3 if low else 5):
+					var ang_root := TAU * float(k) / float(3 if low else 5) + sin(_time * 2.0) * 0.08
+					var edge_root: Vector2 = Vector2(cos(ang_root), sin(ang_root)) * (v.radius + 9.0)
+					ci.draw_line(edge_root, edge_root * 0.48, Color(col.lightened(0.2), 0.8 * a), 2.2)
 				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 			"debuff":
 				var ph7 := fmod(_time * 1.2, 1.0)

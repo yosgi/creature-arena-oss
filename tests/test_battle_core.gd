@@ -106,6 +106,7 @@ func _initialize() -> void:
 	_run("projectile_survives_target_swap", _test_projectile_target_swap)
 	_run("projectile_aim_lead", _test_projectile_aim_lead)
 	_run("ai_dodges_some_projectiles", _test_ai_dodge_rate)
+	_run("ai_reacts_to_dash_windup", _test_ai_dash_dodge)
 	_run("ai_flees_telegraph_and_caster_still", _test_ai_flees_telegraph)
 	_run("shared_action_pacing_and_snapshot", _test_shared_action_pacing)
 	_run("smooth_continuous_movement", _test_smooth_movement)
@@ -818,6 +819,30 @@ func _test_ai_dodge_rate() -> void:
 	_check(launched > 20, "projectiles launched")
 	_check(rate > 0.3 and rate < 0.95, "hit rate neither always nor never (%.2f)" % rate)
 	_check(dodge_moves > 10, "lateral movement under fire observed")
+
+
+func _test_ai_dash_dodge() -> void:
+	var responded := 0
+	for seed in range(1, 9):
+		var sim = _new_sim(seed, _quiet)
+		_settle(sim)
+		var attacker = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		attacker.position = Vector2(240, 420)
+		target.position = Vector2(240, 270)
+		attacker.current_move_id = "flame_dash"
+		attacker.action_time_left = 0.3
+		sim.set_unit_state(attacker, "attacking", target.id)
+		var before: Vector2 = target.position
+		for i in 8:
+			sim.tick += 1
+			var dodge: Vector2 = sim._unit_ai._dash_dodge_dir(sim, target)
+			if dodge != Vector2.ZERO:
+				sim._unit_ai._steer(sim, target, dodge, 1.55, INF, 1.0 / float(sim.tick_rate))
+				responded += 1
+				break
+		_check(absf(target.position.y - before.y) < 0.01, "dash dodge stays lateral")
+	_check(responded >= 4, "most targets react to a dash warning (%d/8)" % responded)
 
 
 func _test_ai_flees_telegraph() -> void:

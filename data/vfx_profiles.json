@@ -94,6 +94,7 @@
     "poison": "bubbles",
     "poisoned": "bubbles",
     "slow": "slow",
+    "rooted": "snare",
     "speed_down": "slow",
     "mark": "mark",
     "taunt": "taunt",

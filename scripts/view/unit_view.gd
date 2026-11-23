@@ -67,7 +67,7 @@ const STATUS_COLORS := {
 const CATEGORY_COLORS := {
 	"attack_up": Color("ff6b5e"), "defense_up": Color("4fa3ff"), "speed_up": Color("4fe0ff"), "crit_up": Color("ffcf5a"),
 	"speed_down": Color("a88bff"), "attack_down": Color("c98a7e"), "defense_down": Color("7e98c9"),
-	"paralysis": Color("ffe14d"), "sleep": Color("9aa8ff"), "stun": Color("ffb347"), "protect": Color("9fe6ff"),
+	"paralysis": Color("ffe14d"), "sleep": Color("9aa8ff"), "stun": Color("ffb347"), "rooted": Color("86db71"), "protect": Color("9fe6ff"),
 	"heal": Color("6cd36c"), "burn": Color("ff8a3d"), "poison": Color("be67df"), "mark": Color("ff3b5c"), "taunt": Color("ffd23f"),
 	"other": Color("c4ced5"),
 }
@@ -953,6 +953,9 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 			EffectLayer.draw_glyph(ci, "zzz", c, r * 0.6, w)
 		"stun":
 			EffectLayer._draw_starburst_static(ci, c, r * 0.7, 5, ink, 0.45)
+		"rooted":
+			ci.draw_arc(c, r * 0.52, 0.0, TAU, 12, w, lw, true)
+			ci.draw_line(c + Vector2(-r * 0.7, r * 0.5), c + Vector2(r * 0.7, -r * 0.5), ink, lw)
 		"protect":
 			EffectLayer.draw_lattice_shape(ci, c, r * 0.6, Color(0.05, 0.2, 0.3, a), maxf(1.0, lw * 0.7))
 		"heal":
