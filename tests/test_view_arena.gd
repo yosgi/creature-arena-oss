@@ -1399,8 +1399,8 @@ func _test_status_sprites() -> void:
 	var view := _make_view(sim)
 	view.set_field_rect(Rect2(0, 206, 720, 758))
 	_tick_view(view, DT)
-	var cases := {"burn": "status_burn", "poisoned": "status_poison", "sleep": "status_sleep", "paralysis": "status_stun",
-		"atk_up": "status_buff", "slow": "status_debuff", "protect": ""}
+	var cases := {"burn": "status_burn", "poisoned": "status_poison", "sleep": "status_sleep",
+		"paralysis": "", "stun": "status_stun", "freeze": "", "atk_up": "status_buff", "slow": "status_debuff", "protect": ""}
 	for sid in cases:
 		view.get_pixel_effect_layer().clear()
 		view.handle_event({"type": "status_applied", "unit_id": "opponent_0", "status": sid, "stacks": 1})
@@ -1417,12 +1417,25 @@ func _test_status_sprites() -> void:
 		else:
 			_check(hit and assets == 1, "%s apply plays one %s sprite (assets %d)" % [sid, cases[sid], assets])
 	# 常驻：多种状态叠在同一单位上逐帧绘制，不报错（引擎错误由 logger 汇总）
-	for sid in ["burn", "poisoned", "sleep", "paralysis", "stun", "atk_up", "def_up", "slow", "protect", "mark"]:
+	for sid in ["burn", "poisoned", "sleep", "paralysis", "stun", "freeze", "rooted", "atk_up", "def_up", "slow", "protect", "mark", "partner_guard", "untargetable", "heal_block"]:
 		sim.units["opponent_0"].statuses[sid] = {"time_left": 5.0, "stacks": 1}
 	for i in 4:
 		_tick_view(view, DT)
 		await process_frame
+	var target = view.get_unit_view("opponent_0")
+	_check(target.control == "freeze" and view.call("_aura_of", "opponent_0", "freeze") == "ice", "freeze uses ice and stays distinct from stun")
+	_check(view.call("_aura_of", "opponent_0", "partner_guard") == "guard_plates", "damage mitigation uses the guard cue")
+	_check(target.ailment_tint.a < 1.0, "the untargetable status gives the sprite a translucent tint")
+	sim.units["opponent_0"].statuses.clear()
+	_tick_view(view, DT)
+	_check(target.ailment_tint == Color.WHITE and target.control == "", "the sprite returns to its own palette as soon as statuses clear")
 	var fs: Dictionary = AssetVfx.frames("status_sleep")
+	var moves: Dictionary = view.get("_moves")
+	moves["rage_test"] = {"kind": "signature", "ultimate_pattern": "rage"}
+	target.status_sources = {"haste": {"move_id": "rage_test"}}
+	_check(view.call("_aura_of", "opponent_0", "haste") == "rage", "a restored rage signature keeps its crimson aura")
+	target.status_sources = {}
+	_check(view.call("_aura_of", "opponent_0", "haste") == "afterimage", "ordinary haste keeps the speed cue")
 	var seen := {}
 	for i in 16:
 		view.set("_time", float(i) * 0.09)

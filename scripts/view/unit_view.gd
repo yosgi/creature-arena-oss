@@ -67,9 +67,16 @@ const STATUS_COLORS := {
 const CATEGORY_COLORS := {
 	"attack_up": Color("ff6b5e"), "defense_up": Color("4fa3ff"), "speed_up": Color("4fe0ff"), "crit_up": Color("ffcf5a"),
 	"speed_down": Color("a88bff"), "attack_down": Color("c98a7e"), "defense_down": Color("7e98c9"),
-	"paralysis": Color("ffe14d"), "sleep": Color("9aa8ff"), "stun": Color("ffb347"), "rooted": Color("86db71"), "protect": Color("9fe6ff"),
+	"paralysis": Color("ffe14d"), "sleep": Color("a6a5ff"), "stun": Color("ffb347"), "rooted": Color("9cdb76"), "protect": Color("a8ffe0"),
+	"freeze": Color("a7eaff"), "guard": Color("f1ce82"), "phasing": Color("c2d3ea"),
+	"heal_block": Color("fc7890"), "action_down": Color("bab4dc"),
 	"heal": Color("6cd36c"), "burn": Color("ff8a3d"), "poison": Color("be67df"), "mark": Color("ff3b5c"), "taunt": Color("ffd23f"),
 	"other": Color("c4ced5"),
+}
+const AILMENT_TINTS := {
+	"burn": Color(1.13, 0.83, 0.69),
+	"poison": Color(1.07, 0.76, 1.14),
+	"phasing": Color(0.72, 0.83, 1.02, 0.74),
 }
 const ROLE_COLORS := RoleBadge.LEGACY_COLORS   # 旧职业配色（兼容旧调用；五定位配色见 RoleBadge.COLORS）
 const ROLE_BADGE_R := 8.5       # 血条左侧定位徽章半径（世界单位；手机竖屏下约 6 物理像素，外形仍可辨）
@@ -81,6 +88,7 @@ const HIT_STOP_RECOVER := 0.2    # 解冻后恢复这么久才重新计串
 
 var unit_id := ""
 var side := ""
+var ailment_tint := Color.WHITE
 var team := ""                   # "A"（世界下方）| "B"（世界上方）；1v1 player = A、opponent = B
 var creature_id := ""
 var sprites = null               # SpriteLibrary.SpriteSet
@@ -316,7 +324,7 @@ func update(delta: float, u) -> void:
 		ctrl_rate = 0.0          # 睡眠：动作停住
 	elif control == "paralysis":
 		ctrl_rate = 0.45
-	elif control == "stun":
+	elif control in ["stun", "freeze"]:
 		ctrl_rate = 0.2
 	anim_time += vd * anim_rate * ctrl_rate * (WALK_ANIM_RATE * float(motion.profile.walk_rate) if anim_name == "walk" else (IDLE_ANIM_RATE if anim_name == "idle" else 1.0))
 	if faint_time >= 0.0:
@@ -439,15 +447,19 @@ func _read_v5(u, delta: float, first: bool) -> void:
 	control = ""
 	protected = false
 	var fast := false
+	var ailment := ""
 	for sid in statuses:
 		var dv: Variant = status_defs.get(sid)
 		var cat := VfxLibrary.status_category(str(sid), dv as Dictionary if dv is Dictionary else {})
-		if VfxLibrary.is_control(cat) and control == "":
+		if VfxLibrary.is_control(cat) and (control == "" or cat == "freeze"):
 			control = cat
 		elif cat == "protect":
 			protected = true
 		elif cat == "speed_up":
 			fast = true
+		if cat == "phasing" or (ailment != "phasing" and cat == "poison") or (ailment == "" and cat == "burn"):
+			ailment = cat
+	ailment_tint = AILMENT_TINTS.get(ailment, Color.WHITE)
 	# 速度增益：采样最近位置与帧，供残影（无增益时清空）
 	if fast and delta > 0.0 and faint_time < 0.0:
 		_trail_acc += delta
@@ -533,7 +545,7 @@ func evo_shows_new() -> bool:
 
 func _on_state_changed(old: String, s: String) -> void:
 	if old in ["attacking", "channeling"] and s not in ["attacking", "channeling"]:
-		if s == "hurt" or control in ["sleep", "stun"]:
+		if s == "hurt" or control in ["sleep", "stun", "freeze"]:
 			motion.cancel()
 		else:
 			motion.release()
@@ -773,15 +785,16 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 		return
 	var r := _squashed(posed_rect(tex, current_scale()))
 	r.position += shake_offset(now)
-	var mod := Color(1, 1, 1, a)
+	var mod := Color(ailment_tint, a * ailment_tint.a)
 	match control:
 		"paralysis":
-			# 麻痹：黄色闪烁着色
-			mod = Color(1.25, 1.2, 0.55, a) if int(now * 10.0) % 2 == 0 else Color(1, 1, 0.8, a)
+			mod = Color(1.11, 1.07, 0.68, mod.a)
 		"sleep":
-			mod = Color(0.62, 0.66, 0.9, a)
+			mod = Color(0.62, 0.66, 0.9, mod.a)
 		"stun":
-			mod = Color(0.66, 0.9, 1.3, a) if statuses.has("freeze") else Color(1.1, 0.95, 0.75, a)
+			mod = Color(1.1, 0.95, 0.75, mod.a)
+		"freeze":
+			mod = Color(0.65, 0.9, 1.22, mod.a)
 	if faint_time >= 0.0:
 		# 倒地：随倒下动作逐渐压暗、褪色，淡出前定格在灰暗色
 		var dim := clampf(faint_time / (_faint_total() + FAINT_HOLD_TIME * 0.5), 0.0, 1.0)
@@ -941,14 +954,14 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 	match cat:
 		"attack_up":
 			EffectLayer.draw_glyph(ci, "sword", c, r * 0.72, w)
-		"defense_up":
+		"defense_up", "guard":
 			var sh := PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.5), c + Vector2(r * 0.5, -r * 0.5), c + Vector2(r * 0.5, 0.0), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.5, 0.0), c + Vector2(-r * 0.5, -r * 0.5)])
 			ci.draw_polyline(sh, w, lw)
 		"speed_up":
 			EffectLayer.draw_glyph(ci, "chevrons", c, r * 0.6, w)
 		"crit_up":
 			EffectLayer.draw_glyph(ci, "crit", c, r * 0.72, ink)
-		"speed_down", "attack_down", "defense_down":
+		"speed_down", "attack_down", "defense_down", "action_down":
 			for k in 2:
 				var y := -r * 0.3 + float(k) * r * 0.45
 				ci.draw_polyline(PackedVector2Array([c + Vector2(-r * 0.45, y - r * 0.2), c + Vector2(0, y + r * 0.15), c + Vector2(r * 0.45, y - r * 0.2)]), w, lw)
@@ -958,11 +971,22 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 			EffectLayer.draw_glyph(ci, "zzz", c, r * 0.6, w)
 		"stun":
 			EffectLayer._draw_starburst_static(ci, c, r * 0.7, 5, ink, 0.45)
+		"freeze":
+			for i in 3:
+				var axis := Vector2.RIGHT.rotated(float(i) * PI / 3.0) * r * 0.65
+				ci.draw_line(c - axis, c + axis, ink, lw, true)
 		"rooted":
 			ci.draw_arc(c, r * 0.52, 0.0, TAU, 12, w, lw, true)
 			ci.draw_line(c + Vector2(-r * 0.7, r * 0.5), c + Vector2(r * 0.7, -r * 0.5), ink, lw)
 		"protect":
 			EffectLayer.draw_lattice_shape(ci, c, r * 0.6, Color(0.05, 0.2, 0.3, a), maxf(1.0, lw * 0.7))
+		"phasing":
+			ci.draw_arc(c, r * 0.55, 0.3, 2.7, 8, ink, lw, true)
+			ci.draw_arc(c, r * 0.55, 3.4, 5.8, 8, ink, lw, true)
+		"heal_block":
+			ci.draw_line(c - Vector2(r * 0.5, 0), c + Vector2(r * 0.5, 0), w, lw)
+			ci.draw_line(c - Vector2(0, r * 0.5), c + Vector2(0, r * 0.5), w, lw)
+			ci.draw_line(c + Vector2(-r * 0.7, r * 0.7), c + Vector2(r * 0.7, -r * 0.7), ink, lw)
 		"heal":
 			ci.draw_line(c + Vector2(-r * 0.55, 0), c + Vector2(r * 0.55, 0), w, lw * 1.2)
 			ci.draw_line(c + Vector2(0, -r * 0.55), c + Vector2(0, r * 0.55), w, lw * 1.2)

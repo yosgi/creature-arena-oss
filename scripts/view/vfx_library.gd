@@ -22,33 +22,39 @@ const CATEGORY_BY_ID := {
 	"crit_up": "crit_up", "focus_energy": "crit_up", "focus": "crit_up", "crit_stage_up": "crit_up",
 	"slow": "speed_down", "speed_down": "speed_down", "rooted": "rooted",
 	"atk_down": "attack_down", "attack_down": "attack_down", "def_down": "defense_down", "defense_down": "defense_down",
-	"paralysis": "paralysis", "paralyzed": "paralysis", "sleep": "sleep", "asleep": "sleep", "stun": "stun", "freeze": "stun", "flinch": "stun", "stunned": "stun",
+	"paralysis": "paralysis", "paralyzed": "paralysis", "sleep": "sleep", "asleep": "sleep", "stun": "stun", "freeze": "freeze", "flinch": "stun", "stunned": "stun",
 	"protect": "protect", "protected": "protect", "protecting": "protect",
 	"regen": "heal", "heal": "heal", "burn": "burn", "poisoned": "poison", "poison": "poison", "toxic": "poison", "seeded": "poison",
-	"mark": "mark", "taunt": "taunt", "crit_guard": "defense_up", "mist_ward": "defense_up",
+	"mark": "mark", "taunt": "taunt", "crit_guard": "defense_up", "mist_ward": "guard",
+	"partner_guard": "guard", "fortify": "guard", "untargetable": "phasing", "heal_block": "heal_block",
+	"partner_haste": "speed_up", "quashed": "action_down",
 }
-const CONTROL_CATEGORIES: Array[String] = ["paralysis", "sleep", "stun"]
+const CONTROL_CATEGORIES: Array[String] = ["paralysis", "sleep", "stun", "freeze"]
 # 类别 → 持续特效 id（profile.aura 或 status_auras 缺省时）
 const AURA_BY_CATEGORY := {
 	"speed_up": "afterimage", "attack_up": "blades", "crit_up": "focus", "defense_up": "guard_up", "speed_down": "slow", "rooted": "snare",
-	"attack_down": "debuff", "defense_down": "debuff", "paralysis": "static", "sleep": "zzz", "stun": "stars",
+	"attack_down": "debuff", "defense_down": "debuff", "action_down": "debuff", "paralysis": "static", "sleep": "zzz", "stun": "stars",
+	"freeze": "ice", "guard": "guard_plates", "phasing": "phase", "heal_block": "heal_block",
 	"protect": "barrier", "heal": "regen", "burn": "flames", "poison": "bubbles", "mark": "mark", "taunt": "taunt",
 }
+# Effects players react to keep the same silhouette regardless of the move that applied them.
+const FIXED_STATUS_AURAS := ["freeze", "sleep", "stun", "paralysis", "rooted", "speed_down", "protect", "guard",
+	"phasing", "heal_block", "burn", "poison"]
 # 持续特效 id → 状态图集行（AssetVfx 的 status 图集）；不在表里的保留矢量绘制（屏障、准星、嘲讽、聚焦、回复）。
-# 残影（加速）照画矢量剪影、减速照画脚下漩涡，各叠一个箭头；麻痹与眩晕共用星星，麻痹另画电花区分。
+# Reinforce stat changes with small atlas icons. Control and damage effects
+# keep their own visible silhouettes in the arena.
 const AURA_SPRITE := {
-	"flames": "status_burn", "bubbles": "status_poison", "zzz": "status_sleep", "stars": "status_stun", "static": "status_stun",
 	"blades": "status_buff", "guard_up": "status_buff", "afterimage": "status_buff", "debuff": "status_debuff", "slow": "status_debuff",
 }
 # 类别 → 施加瞬间的一次性大图（同一套图集行；暴击提升仍用矢量聚焦）
 const CATEGORY_SPRITE := {
-	"burn": "status_burn", "poison": "status_poison", "sleep": "status_sleep", "paralysis": "status_stun", "stun": "status_stun",
+	"burn": "status_burn", "poison": "status_poison", "sleep": "status_sleep", "stun": "status_stun",
 	"attack_up": "status_buff", "defense_up": "status_buff", "speed_up": "status_buff",
 	"attack_down": "status_debuff", "defense_down": "status_debuff", "speed_down": "status_debuff",
 }
 # 状态图标排序：控制 / 保护最先（最影响操作判断），其次减益、增益
-const CATEGORY_ORDER: Array[String] = ["paralysis", "sleep", "stun", "rooted", "protect", "taunt", "mark", "burn", "poison", "speed_down",
-	"attack_down", "defense_down", "attack_up", "speed_up", "crit_up", "defense_up", "heal", "other"]
+const CATEGORY_ORDER: Array[String] = ["freeze", "sleep", "stun", "paralysis", "rooted", "protect", "phasing", "taunt", "mark", "heal_block", "burn", "poison", "speed_down",
+	"action_down", "attack_down", "defense_down", "attack_up", "speed_up", "crit_up", "guard", "defense_up", "heal", "other"]
 
 static var _cache: Dictionary = {}       # path -> data
 
@@ -238,12 +244,15 @@ func outline_signature(id: String) -> String:
 
 # 状态持续特效 id：记录的 profile 特效优先，其次 status_auras[状态 id]，再按类别
 func aura_for_status(sid: String, def: Dictionary, recorded: String = "") -> String:
+	var category := status_category(sid, def)
+	if category in FIXED_STATUS_AURAS:
+		return str(AURA_BY_CATEGORY[category])
 	if recorded != "":
 		return recorded
 	var a := str(status_auras.get(sid, status_auras.get(base_status_id(sid), "")))
 	if a != "":
 		return a
-	return str(AURA_BY_CATEGORY.get(status_category(sid, def), ""))
+	return str(AURA_BY_CATEGORY.get(category, ""))
 
 
 # ---------------------------------------------------------------- 状态归类（画面与 HUD 共用）
@@ -261,6 +270,8 @@ static func status_category(sid: String, def: Dictionary = {}) -> String:
 		return control
 	if bool(def.get("protect", false)):
 		return "protect"
+	if bool(def.get("untargetable", false)):
+		return "phasing"
 	var stat := str(def.get("stat", ""))
 	if stat != "":
 		var up := float(def.get("mult", 1.0)) > 1.0 or float(def.get("stage_delta", 0.0)) > 0.0
@@ -284,7 +295,9 @@ static func status_category(sid: String, def: Dictionary = {}) -> String:
 	if def.has("speed_mult"):
 		return "speed_up" if float(def["speed_mult"]) > 1.0 else "speed_down"
 	if def.has("damage_taken_mult"):
-		return "mark"
+		return "guard" if float(def["damage_taken_mult"]) < 1.0 else "mark"
+	if def.has("action_interval_mult"):
+		return "speed_up" if float(def["action_interval_mult"]) < 1.0 else "action_down"
 	if bool(def.get("taunt", false)):
 		return "taunt"
 	for key in ["paraly", "sleep", "stun", "protect", "speed", "crit", "attack", "defense"]:

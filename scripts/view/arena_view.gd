@@ -174,13 +174,13 @@ const STATUS_SPRITE_SLOTS := {
 }
 const STATUS_SPRITE_ONESHOT := 60.0     # 施加瞬间一次性大图边长（× 体型），约为常驻图的两倍；略透明，不整块挡住精灵
 # 这些持续特效有图集时只画图集；不在此列的（麻痹电花、残影、减速漩涡）矢量与图集都画
-const STATUS_SPRITE_ONLY := ["flames", "bubbles", "zzz", "stars", "blades", "guard_up", "debuff"]
+const STATUS_SPRITE_ONLY := ["blades", "guard_up", "debuff"]
 const BIG_TEXT_LIFE := 1.0
 const CROWDED_DENSITY := 0.4        # 2v2 / 同屏 5 个以上单位：改走低特效轮廓并限制同时绘制数
 const LABEL_GAP := 4.0              # 标签避让的最小间距（屏幕像素）
 const LOW_DENSITY := 0.45           # 特效密度不高于该值 = 低特效模式（只保留 profile.low 关键轮廓）
 const CRIT_COLOR := Color("ffb22e")
-const PROTECT_COLOR := Color("9fe6ff")
+const PROTECT_COLOR := Color("a8ffe0")
 const STATUS_ROW_MAX := 4           # 头顶状态行最多图标数（其余显示 +n）
 const MUTED_TEXT := Color("c4ced5")
 const HIT_STOP_MIN := 0.05          # 顿帧下限（秒）；上限见 UnitView.HIT_STOP_MAX
@@ -1193,17 +1193,23 @@ func _play_move_choreography(pid: String, phase: String, ctx: Dictionary, col: C
 # 状态施加时记录持续特效（profile.aura 优先）；快照恢复时没有记录，按 status_auras / 类别推断
 func _record_aura(unit_id: String, sid: String, move_id: String) -> void:
 	if move_id == "":
-		return
-	var aura: String = str(get_vfx_library().profile_aura(get_vfx_profile_id(move_id)))
-	if aura == "":
+		var previous: Dictionary = _aura_rec.get(unit_id, {})
+		previous.erase(sid)
 		return
 	if not _aura_rec.has(unit_id):
 		_aura_rec[unit_id] = {}
-	(_aura_rec[unit_id] as Dictionary)[sid] = aura
+	(_aura_rec[unit_id] as Dictionary)[sid] = _source_aura(sid, move_id)
+
+
+func _source_aura(sid: String, move_id: String) -> String:
+	if sid == "haste" and str(_move(move_id).get("ultimate_pattern", "")) == "rage":
+		return "rage"
+	return str(get_vfx_library().profile_aura(get_vfx_profile_id(move_id)))
 
 
 func _aura_of(unit_id: String, sid: String) -> String:
 	var rec: Dictionary = _aura_rec.get(unit_id, {})
+	var aura := str(rec.get(sid, ""))
 	if not rec.has(sid):
 		# 本地核心在单位上记录了施加来源招式（status_sources）：重建画面时也能还原招式自己的持续特效
 		var v = _views.get(unit_id)
@@ -1211,11 +1217,9 @@ func _aura_of(unit_id: String, sid: String) -> String:
 			var src: Variant = v.status_sources[sid]
 			var mid: String = str((src as Dictionary).get("move_id", "")) if src is Dictionary else ""
 			if mid != "":
-				var aura: String = str(get_vfx_library().profile_aura(get_vfx_profile_id(mid)))
-				if aura != "":
-					return aura
+				aura = _source_aura(sid, mid)
 	var dv: Variant = _status_defs.get(sid)
-	return str(get_vfx_library().aura_for_status(sid, dv as Dictionary if dv is Dictionary else {}, str(rec.get(sid, ""))))
+	return str(get_vfx_library().aura_for_status(sid, dv as Dictionary if dv is Dictionary else {}, aura))
 
 
 func _status_cat(sid: String) -> String:
@@ -3079,7 +3083,7 @@ func _on_status_applied(ev: Dictionary) -> void:
 	_fx.spawn_ring(c, 8.0, 36.0, col, 3.0, 0.35)
 	# 有图集行的类别先放一遍大号动画（灼伤 / 中毒 / 睡眠 / 麻痹与眩晕 / 能力升降），低特效模式也播：只此一次，不循环
 	var sprite := _status_sprite_oneshot(v, cat)
-	# 施加瞬间的类别轮廓：控制 = 电网 / Zzz / 绕头星，保护 = 屏障展开，增益 = 上浮符号（睡眠、眩晕有图集时不再叠矢量）
+	# The application burst uses the same colors and shapes as the active status.
 	match cat:
 		"paralysis":
 			_fx.spawn_prim("lattice", c, c, col, {"r": 30.0 * v.scale_shown, "life": 0.6})
@@ -3089,6 +3093,11 @@ func _on_status_applied(ev: Dictionary) -> void:
 		"stun":
 			if not sprite:
 				_fx.spawn_prim("stars", _body(v, 2.0), c, col, {"n": 3, "r": 18.0, "life": 0.8})
+		"freeze":
+			var points := PackedVector2Array()
+			for k in 5:
+				points.append(c + Vector2.RIGHT.rotated(TAU * float(k) / 5.0) * 20.0 * v.scale_shown)
+			_fx.spawn_shards(points, c, col, 0.43)
 		"rooted":
 			_fx.spawn_prim("lattice", v.position, v.position, col, {"r": 28.0 * v.scale_shown, "life": 0.65})
 		"protect":
@@ -3449,10 +3458,9 @@ func _status_sprite_frame(frames: Dictionary, phase: int, low: bool) -> int:
 
 # 单位持续状态表现（图标之外），按状态的持续特效 id 绘制（施加时 profile.aura 记录，快照恢复时按状态推断）：
 # afterimage 速度残影、blades 环绕剑影 + 攻击标记、focus 聚焦光晕 + 暴击标记、guard_up 防御闪光、static 麻痹电花 + 电网、
-# zzz 睡眠、stars 眩晕绕头星、barrier 守住屏障、regen 回复十字、flames 灼伤火苗、bubbles 中毒气泡、slow 减速漩涡、
-# debuff 下降箭头、mark 准星、taunt 嘲讽环。控制状态另画脚下虚线圈（无法行动）。低特效模式只画关键轮廓。
-# 有状态图集行的（VfxLibrary.AURA_SPRITE）改画小号循环动画，同一行只画一次（攻防速提升共用一个上升箭头）；
-# 低特效模式只画第一帧静止图标。图集缺失时回到下面的矢量绘制。
+# Ground cues describe movement restrictions. Body and overhead cues describe
+# other conditions, so root, stun, and guard remain readable together.
+# Atlas rows are deduplicated. Low effects use static icons alongside key shapes.
 func _draw_status_fx(ci: CanvasItem, v) -> void:
 	if v.statuses.is_empty() or v.faint_time >= 0.0:
 		return
@@ -3465,6 +3473,8 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 	for sid in v.statuses:
 		var aura := _aura_of(str(v.unit_id), str(sid))
 		if aura == "" or drawn.has(aura):
+			continue
+		if aura == "slow" and v.statuses.has("rooted"):
 			continue
 		drawn[aura] = true
 		var sprite_id: String = str(VfxLibrary.AURA_SPRITE.get(aura, ""))
@@ -3520,30 +3530,41 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 				ci.draw_arc(c, 28.0 * sc, sw, sw + 1.0, 10, Color(col, 0.75 * a), 3.0, true)
 				ci.draw_arc(c, 28.0 * sc, sw + PI, sw + PI + 1.0, 10, Color(col, 0.75 * a), 3.0, true)
 			"static":
-				# 麻痹：身体周围闪烁折线电花 + 淡电网
-				if int(_time * 12.0) % 3 != 0:
-					for k in (2 if low else 4):
-						var ang3 := float((int(_time * 12.0) * 7 + k * 53) % 360) * PI / 180.0
-						var o3 := c + Vector2(cos(ang3), sin(ang3) * 0.8) * 22.0 * sc
-						var d3 := Vector2(cos(ang3 + 1.2), sin(ang3 + 1.2))
-						ci.draw_polyline(PackedVector2Array([o3, o3 + d3 * 6.0 * sc + Vector2(0, -4), o3 + d3 * 12.0 * sc]), Color(col.lightened(0.3), a), 2.5)
-				EffectLayer.draw_lattice_shape(ci, c, 26.0 * sc, Color(col, 0.35 * a), 1.5)
+				for side in [-1.0, 1.0]:
+					var x: float = side * (v.radius + 8.0)
+					var bob := sin(_time * 5.0 + side) * 3.5 * sc
+					EffectLayer.draw_glyph(ci, "bolt", c + Vector2(x, bob), 12.0 * sc, Color(col, a))
 			"zzz":
-				for k in (1 if low else 2):
-					var ph4 := fmod(_time * 0.7 + float(k) * 0.5, 1.0)
-					var o4 := c + Vector2(14.0 + 10.0 * ph4, -26.0 - 26.0 * ph4) * sc
-					EffectLayer.draw_glyph(ci, "zzz", o4, (7.0 + 5.0 * ph4) * sc, Color(col.lightened(0.3), (1.0 - ph4 * 0.7) * a))
+				var bob := sin(_time * 2.6) * 3.0 * sc
+				EffectLayer.draw_glyph(ci, "zzz", c + Vector2(v.radius + 10.0, -12.0 * sc + bob), 13.0 * sc, Color(col.lightened(0.3), a))
 			"stars":
 				for k in 3:
-					var ang5 := _time * 5.0 + TAU * float(k) / 3.0
-					var q5 := _body(v, 2.1) + Vector2(cos(ang5) * 16.0 * sc, sin(ang5) * 5.0 * sc)
-					EffectLayer._draw_starburst_static(ci, q5, 5.5 * sc, 5, Color(col.lightened(0.2), a), 0.45)
+					var ang5 := _time * 4.0 + TAU * float(k) / 3.0
+					var q5 := _body(v, 2.1) + Vector2(cos(ang5) * (v.radius + 5.0), sin(ang5) * 6.0 * sc)
+					EffectLayer._draw_starburst_static(ci, q5, 7.5 * sc, 5, Color(col.lightened(0.2), a), 0.45)
+			"ice":
+				_draw_status_ice(ci, v, Color(col, a), low)
 			"barrier":
-				var r6 := 38.0 * sc + sin(_time * 4.0) * 1.5
-				var blink := 1.0
-				if v.status_left(str(sid)) < 0.6 and int(_time * 10.0) % 2 == 0:
-					blink = 0.45
-				EffectLayer._draw_barrier(ci, c, r6, PROTECT_COLOR, a * blink, _time, not low)
+				var r6 := maxf(v.radius + 12.0, 33.0 * sc)
+				var fade := lerpf(0.50, 1.0, clampf(v.status_left(str(sid)) / 0.38, 0.0, 1.0))
+				EffectLayer._draw_barrier(ci, c, r6, PROTECT_COLOR, a * fade, _time, false)
+			"guard_plates":
+				for side in [-1.0, 1.0]:
+					var offset: float = side * (v.radius + 11.0)
+					var shield: Vector2 = c + Vector2(offset, -4.0)
+					var edge := PackedVector2Array([shield + Vector2(-8, -9) * sc, shield + Vector2(8, -9) * sc,
+						shield + Vector2(7, 5) * sc, shield + Vector2(0, 11) * sc, shield + Vector2(-7, 5) * sc])
+					ci.draw_colored_polygon(edge, Color(col.darkened(0.45), 0.80 * a))
+					edge.append(edge[0])
+					ci.draw_polyline(edge, Color(col, a), 2.8, true)
+			"phase":
+				var ellipse: float = v.radius + 8.0
+				ci.draw_arc(c, ellipse, _time * 0.85, _time * 0.85 + 1.02, 12, Color(col, 0.8 * a), 3.0, true)
+				ci.draw_arc(c, ellipse, _time * 0.85 + PI, _time * 0.85 + PI + 1.02, 12, Color(col, 0.8 * a), 3.0, true)
+			"heal_block":
+				UnitView.draw_status_icon(ci, c + Vector2(v.radius + 11.0, -8.0), "heal_block", 8.0 * sc, a)
+			"rage":
+				_draw_status_flare(ci, v, Color("ff5363", a), true, low)
 			"regen":
 				var ph3 := fmod(_time * 1.2, 1.0)
 				var p3 := Vector2(v.position.x + 14.0 * sc, v.position.y - (20.0 + ph3 * 30.0) * sc)
@@ -3551,29 +3572,17 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 				ci.draw_line(p3 - Vector2(4, 0), p3 + Vector2(4, 0), hc, 2.5)
 				ci.draw_line(p3 - Vector2(0, 4), p3 + Vector2(0, 4), hc, 2.5)
 			"flames":
-				for k in 3:
-					var ph5 := fmod(_time * 2.2 + float(k) * 0.33, 1.0)
-					var x: float = c.x + (float(k) - 1.0) * 10.0 * sc
-					var y: float = c.y + 6.0 - ph5 * 26.0 * sc
-					ci.draw_circle(Vector2(x, y), 4.0 * (1.0 - ph5) + 1.0, Color(UnitView.STATUS_COLORS["burn"], (1.0 - ph5) * 0.9 * a))
+				_draw_status_flare(ci, v, Color(col, a), false, low)
 			"bubbles":
-				for k in 3:
-					var ph6 := fmod(_time * 1.5 + float(k) * 0.33, 1.0)
-					var q6 := Vector2(c.x + (float(k) - 1.0) * 11.0 * sc, c.y + 4.0 - ph6 * 28.0 * sc)
-					ci.draw_arc(q6, 3.0 + 1.5 * float(k % 2), 0.0, TAU, 10, Color(UnitView.CATEGORY_COLORS["poison"], (1.0 - ph6) * a), 1.8, true)
-			"slow":
-				ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
-				var sp := _time * 3.0
-				ci.draw_arc(Vector2.ZERO, v.radius + 4.0, sp, sp + PI, 16, Color(UnitView.STATUS_COLORS["slow"], 0.7 * a), 3.0, true)
-				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-			"snare":
-				ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.44))
-				ci.draw_arc(Vector2.ZERO, v.radius + 9.0, 0.0, TAU, 24, Color(col, 0.85 * a), 2.8, true)
-				for k in (3 if low else 5):
-					var ang_root := TAU * float(k) / float(3 if low else 5) + sin(_time * 2.0) * 0.08
-					var edge_root: Vector2 = Vector2(cos(ang_root), sin(ang_root)) * (v.radius + 9.0)
-					ci.draw_line(edge_root, edge_root * 0.48, Color(col.lightened(0.2), 0.8 * a), 2.2)
-				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+				for k in (2 if low else 3):
+					var ph := fmod(_time * 0.85 + float(k) / 3.0, 1.0)
+					var side := 1.0 if k == 1 else -1.0
+					var q := c + Vector2(side * (v.radius + 8.0), (18.0 - ph * 33.0) * sc)
+					var r := (4.5 + float(k % 2) * 2.8) * sc
+					ci.draw_circle(q, r, Color(col.darkened(0.45), 0.72 * a))
+					ci.draw_arc(q, r, 0.0, TAU, 13, Color(col.lightened(0.28), 0.88 * a), 2.2, true)
+			"slow", "snare":
+				_draw_movement_status(ci, v, aura == "snare", Color(col, a))
 			"debuff":
 				var ph7 := fmod(_time * 1.2, 1.0)
 				var x7: float = v.position.x - 16.0 * sc
@@ -3590,15 +3599,53 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 				ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
 				ci.draw_arc(Vector2.ZERO, v.radius + 14.0 + pulse9 * 6.0, 0.0, TAU, 32, Color(UnitView.STATUS_COLORS["taunt"], 0.85 * a), 4.0, true)
 				ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# 控制中：脚下控制色虚线圈（无法正常行动）
-	if v.control != "":
-		var cc: Color = UnitView.CATEGORY_COLORS.get(v.control, Color.WHITE)
-		ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.42))
-		var segs := 12
-		for k in segs:
-			var a0 := _time * 1.2 + TAU * float(k) / float(segs)
-			ci.draw_arc(Vector2.ZERO, v.radius + 9.0, a0, a0 + TAU / float(segs) * 0.5, 4, Color(cc, 0.9 * a), 3.0, true)
-		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _draw_movement_status(ci: CanvasItem, v, rooted: bool, col: Color) -> void:
+	var radius: float = v.radius + 12.0
+	if rooted:
+		# Four anchored clamps sit outside the faction ring.
+		for side in [-1.0, 1.0]:
+			for depth in [-1.0, 1.0]:
+				var corner: Vector2 = v.position + Vector2(side * radius, depth * radius * 0.39)
+				var clamp_shape := PackedVector2Array([corner - Vector2(side * 9.0, 0), corner,
+					corner - Vector2(0, depth * 7.0), corner - Vector2(side * 3.0, depth * 13.0)])
+				ci.draw_polyline(clamp_shape, Color(col.darkened(0.62), col.a), 6.0, true)
+				ci.draw_polyline(clamp_shape, col, 3.3, true)
+		return
+	ci.draw_set_transform(v.position, 0.0, Vector2(1.0, 0.45))
+	for k in 3:
+		var start := _time * 1.3 + TAU * float(k) / 3.0
+		ci.draw_arc(Vector2.ZERO, radius, start, start + 1.18, 12, Color(col.darkened(0.55), col.a), 8.0, true)
+		ci.draw_arc(Vector2.ZERO, radius, start, start + 1.18, 12, col, 4.5, true)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _draw_status_ice(ci: CanvasItem, v, col: Color, low: bool) -> void:
+	var sc: float = v.scale_shown
+	for side in [-1.0, 1.0]:
+		var foot: Vector2 = v.position + Vector2(side * (v.radius + 4.0), 1.0)
+		var shard := PackedVector2Array([foot + Vector2(-8, 2) * sc, foot + Vector2(-6, -18) * sc,
+			foot + Vector2(side * 5.0, -34.0) * sc, foot + Vector2(8, -14) * sc, foot + Vector2(8, 2) * sc])
+		ci.draw_colored_polygon(shard, Color(col.darkened(0.25), 0.68 * col.a))
+		shard.append(shard[0])
+		ci.draw_polyline(shard, Color(col.lightened(0.3), col.a), 2.8, true)
+		if not low:
+			ci.draw_line(foot + Vector2(side * 5.0, -32.0) * sc, foot, Color(col, 0.75 * col.a), 2.0, true)
+
+
+func _draw_status_flare(ci: CanvasItem, v, col: Color, rage: bool, low: bool) -> void:
+	var sc: float = v.scale_shown
+	var radius: float = v.radius + (15.0 if rage else 5.0)
+	for side in [-1.0, 1.0]:
+		var foot: Vector2 = v.position + Vector2(side * radius, 4.0 if rage else -3.0)
+		var height := (35.0 if rage else 20.0) + sin(_time * 6.5 + side * 1.2) * (5.0 if rage else 3.0)
+		var plume := PackedVector2Array([foot + Vector2(-side * 7.0, 0.0) * sc, foot + Vector2(-side * 7.0, -height * 0.55) * sc,
+			foot + Vector2(-side * 2.0, -height * 0.43) * sc, foot + Vector2(-side * 1.0, -height) * sc,
+			foot + Vector2(side * 9.0, -height * 0.44) * sc, foot + Vector2(side * 6.0, 2.0) * sc])
+		ci.draw_colored_polygon(plume, Color(col, 0.90 * col.a))
+		if not low:
+			ci.draw_line(foot, foot + Vector2(side * 3.0, -height * 0.42) * sc, Color(col.lightened(0.52), 0.92 * col.a), 2.8, true)
 
 
 
@@ -3891,16 +3938,16 @@ func _channel_move(unit_id: String) -> String:
 
 
 func _draw_shield_bubble(ci: CanvasItem, v) -> void:
-	var a: float = v.current_alpha()
-	if v.shield_left < 0.6 and int(_time * 10.0) % 2 == 0:
-		a *= 0.4
+	var fade := lerpf(0.50, 1.0, clampf(v.shield_left / 0.45, 0.0, 1.0))
+	var a: float = v.current_alpha() * fade
 	var c: Vector2 = _body(v)
-	var r := 32.0 + sin(_time * 4.0) * 1.5
-	ci.draw_circle(c, r, Color(SHIELD_COLOR, 0.16 * a))
-	ci.draw_arc(c, r, 0.0, TAU, 40, Color(SHIELD_COLOR, 0.85 * a), 3.0, true)
-	ci.draw_arc(c, r - 6.0, PI * 1.1, PI * 1.45, 10, Color(1, 1, 1, 0.8 * a), 3.0, true)
-	var sweep := fmod(_time * 2.2, TAU)
-	ci.draw_arc(c, r + 3.0, sweep, sweep + 0.6, 8, Color(1, 1, 1, 0.5 * a), 2.0, true)
+	var r := maxf(v.radius + 13.0, 32.0 * v.scale_shown)
+	ci.draw_circle(c, r, Color(SHIELD_COLOR, 0.08 * a))
+	ci.draw_arc(c, r, 0.0, TAU, 40, Color(SHIELD_COLOR.darkened(0.56), 0.82 * a), 6.0, true)
+	ci.draw_arc(c, r, 0.0, TAU, 40, Color(SHIELD_COLOR, 0.93 * a), 3.5, true)
+	if not is_low_effects():
+		var sweep := fmod(_time * 2.0, TAU)
+		ci.draw_arc(c, r - 5.0, sweep, sweep + 0.70, 10, Color("e4f5ff", 0.78 * a), 2.8, true)
 
 
 func _compute_aim_shape(preview: Dictionary) -> Dictionary:

@@ -118,7 +118,7 @@ func advance(real_delta: float, visual_delta: float, state: String, control: Str
 	_hurt = maxf(0.0, _hurt - visual_delta)
 	_graze = maxf(0.0, _graze - visual_delta)
 	_pulse = maxf(0.0, _pulse - visual_delta)
-	if state in ["fainted", "entering", "benched", "hidden"] or control in ["sleep", "stun"]:
+	if state in ["fainted", "entering", "benched", "hidden"] or control in ["sleep", "stun", "freeze"]:
 		cancel()
 		_hurt = 0.0
 		shadow_scale = 1.0
