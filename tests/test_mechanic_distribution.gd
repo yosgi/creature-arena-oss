@@ -30,7 +30,7 @@ func has_pair(value: Variant, key: String, wanted: String) -> bool:
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
 	var roster: Dictionary = RosterCatalog.load_default()
-	var counts := {"rooted": 0, "shield": 0, "slow": 0, "stun": 0, "blink": 0, "rage": 0}
+	var counts := {"rooted": 0, "shield": 0, "protect": 0, "slow": 0, "stun": 0, "blink": 0, "rage": 0, "cleanse": 0}
 	var root_forms: Array[String] = []
 	for form in roster["forms"]:
 		var fid := String(form["id"])
@@ -56,7 +56,11 @@ func _initialize() -> void:
 					used = true
 				if kind == "shield" and String(move.get("kind", "")) in ["shield", "guard"]:
 					used = true
+				if kind == "protect" and String(move.get("kind", "")) == "protect":
+					used = true
 				if kind == "rage" and String(move.get("ultimate_pattern", "")) == "rage":
+					used = true
+				if kind == "cleanse" and bool(move.get("clear_control_on_cast", false)):
 					used = true
 			if kind in ["rooted", "slow", "stun"] and has_pair(identity, "status", String(kind)):
 				used = true
@@ -64,9 +68,13 @@ func _initialize() -> void:
 				used = true
 			if kind == "shield" and has_pair(identity, "do", "shield"):
 				used = true
+			if kind == "protect" and has_pair(identity, "status", "protect"):
+				used = true
 			if kind == "blink" and has_pair(identity, "do", "blink"):
 				used = true
 			if kind == "rage" and identity.has("counters") and (identity["counters"] as Dictionary).has("rage"):
+				used = true
+			if kind == "cleanse" and has_pair(cfg.partner_profile(fid), "kind", "clear_control"):
 				used = true
 			if used:
 				counts[kind] += 1
@@ -75,6 +83,8 @@ func _initialize() -> void:
 	check((roster["forms"] as Array).size() == 251, "expected complete 251 form roster")
 	check(counts["rooted"] >= 13, "root needs multiple themed users")
 	check(counts["shield"] >= 46, "shield needs defender and support coverage")
+	check(counts["protect"] >= 8, "brief protection needs defender coverage")
+	check(counts["cleanse"] >= 14, "control and root need support counters")
 	check(counts["slow"] >= 85 and counts["stun"] >= 20 and counts["blink"] >= 15 and counts["rage"] >= 5, "core effects remain available")
 	for fid in ["caterpie", "parasect", "victreebel", "spinarak", "ariados", "sudowoodo", "shuckle"]:
 		check(root_forms.has(fid), "%s can root" % fid)

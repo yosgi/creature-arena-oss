@@ -61,10 +61,14 @@ static func apply(sim, partner) -> bool:
 				if target != null and _shift_cooldown(target, delta):
 					applied += 1
 					target_id = target.id
-			"clear_control", "clear_status":
+			"clear_control":
+				if target != null and sim.clear_crowd_control(target, "partner_cleanse"):
+					applied += 1
+					target_id = target.id
+			"clear_status":
 				if target == null:
 					continue
-				var sid: String = sim.control_status(target) if kind == "clear_control" else str(effect.get("status", ""))
+				var sid: String = str(effect.get("status", ""))
 				if target.has_status(sid):
 					sim.remove_status(target, sid, "partner_cleanse")
 					applied += 1

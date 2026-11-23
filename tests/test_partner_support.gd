@@ -75,9 +75,19 @@ func _initialize() -> void:
 	ally = sim.units["player_0"]
 	ally.hp -= 40
 	var before: int = ally.hp
+	sim.apply_status(ally, "stun", 0.8, sim.units["opponent_0"].id)
+	sim.apply_status(ally, "rooted", 0.9, sim.units["opponent_0"].id)
+	sim.apply_status(ally, "burn", 2.0, sim.units["opponent_0"].id)
 	sim.summon_partner("player", "player_1", 5.0)
 	_check(ally.hp > before, "healing support restores HP")
 	_check(ally.has_status("partner_speed"), "healing support also speeds weakest ally")
+	_check(not ally.has_status("stun") and not ally.has_status("rooted") and ally.has_status("burn"), "vital pulse clears control and root while retaining burn")
+	sim = _sim(cfg, "paras")
+	ally = sim.units["player_0"]
+	sim.apply_status(ally, "sleep", 1.5, sim.units["opponent_0"].id)
+	sim.apply_status(ally, "rooted", 0.9, sim.units["opponent_0"].id)
+	sim.summon_partner("player", "player_1", 5.0)
+	_check(not ally.has_status("sleep") and not ally.has_status("rooted") and ally.has_status("partner_guard"), "safe haven frees the ally and grants cover")
 	var match_2v2 := {"mode": "2v2", "seats": [
 		{"side": "a1", "team": "A", "roster": ["charmander", "slowpoke", "squirtle"]},
 		{"side": "a2", "team": "A", "roster": ["bulbasaur", "pikachu", "squirtle"]},

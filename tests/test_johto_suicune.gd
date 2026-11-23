@@ -49,11 +49,12 @@ func _initialize() -> void:
 	var aim := Vector2(220, 320)
 	rival.position = aim + Vector2(157, 0)
 	sim.apply_status(beast, "stun", 2.0, rival.id)
+	sim.apply_status(beast, "rooted", 2.0, rival.id)
 	sim.apply_status(beast, "poisoned", 4.0, rival.id)
 	beast.signature_charge = 1.0
 	var card: Dictionary = sim.rules.find_signature_card("player", beast.id)
 	check(not card.is_empty() and sim.play_card("player", str(card.get("card_id", "")), {"point": aim}), "the actual signature card is playable while stunned")
-	check(beast.state == "channeling" and not beast.has_status("stun") and beast.has_status("poisoned"), "Blizzard cleanses control on cast and leaves independent statuses")
+	check(beast.state == "channeling" and not beast.has_status("stun") and not beast.has_status("rooted") and beast.has_status("poisoned"), "Blizzard cleanses stun and root on cast and leaves independent statuses")
 	var rival_hp: int = rival.hp
 	for i in 56:
 		sim.step()

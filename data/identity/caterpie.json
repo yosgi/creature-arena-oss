@@ -259,6 +259,12 @@
               "do": "heal",
               "to": "self",
               "pct": 0.04
+            },
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "protect",
+              "duration": 0.55
             }
           ],
           "decision": "cocoon_harden",

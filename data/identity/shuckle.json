@@ -55,6 +55,12 @@
               "duration": 1.55,
               "damage_taken_mult": 0.82,
               "front_arc_deg": 0
+            },
+            {
+              "do": "apply_status",
+              "to": "self",
+              "status": "protect",
+              "duration": 0.45
             }
           ],
           "decision": "shuckle_sturdy_shell",

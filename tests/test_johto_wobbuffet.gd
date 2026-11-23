@@ -57,10 +57,11 @@ func _initialize() -> void:
 	var ally = sim.get_active_unit("player")
 	ally.state = "idle"
 	sim.apply_status(ally, "sleep", 2.0, rival.id)
+	sim.apply_status(ally, "rooted", 2.0, rival.id)
 	sim.apply_status(ally, "burn", 2.0, rival.id)
 	check(ally.has_status("sleep"), "the ally is controlled before Safeguard")
 	sim.summon_partner("player", wall.id, 5.0)
-	check(not ally.has_status("sleep") and ally.has_status("burn") and ally.has_status("partner_guard"), "Safeguard clears control and leaves unrelated statuses alone")
+	check(not ally.has_status("sleep") and not ally.has_status("rooted") and ally.has_status("burn") and ally.has_status("partner_guard"), "Safeguard clears control and root while leaving burn alone")
 	if failures == 0:
 		print("PASS test_johto_wobbuffet")
 	quit(failures)

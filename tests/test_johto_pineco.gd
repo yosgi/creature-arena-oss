@@ -52,7 +52,7 @@ func _test_moves() -> void:
 	armor.move_cooldowns[armor.move_ids[0]] = 2.96
 	armor.current_move_id = armor.move_ids[1]
 	sim.resolve_attack(armor)
-	check(armor.has_status("fortify") and sim.identity.blocks_movement(armor) and not sim.identity.blocks_attack(armor), "Iron Defense anchors without locking attacks")
+	check(armor.has_status("fortify") and armor.has_status("protect") and sim.identity.blocks_movement(armor) and not sim.identity.blocks_attack(armor), "Iron Defense briefly protects and anchors without locking attacks")
 	check(is_equal_approx(float(armor.move_cooldowns[armor.move_ids[0]]), 2.21), "Iron Defense advances Pin Missile")
 	armor.current_move_id = armor.move_ids[0]
 	armor.target_id = rival.id

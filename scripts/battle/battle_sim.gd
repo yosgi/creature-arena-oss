@@ -1117,6 +1117,20 @@ func remove_status(u, status_id: String, reason: String) -> void:
 			u.status_immune[tag] = secs
 
 
+# Control cleanse also releases movement-only roots. Rooted units can still
+# attack, so rooted intentionally remains separate from control_status().
+func clear_crowd_control(u, reason: String) -> bool:
+	var cleared := false
+	var control := control_status(u)
+	if control != "":
+		remove_status(u, control, reason)
+		cleared = true
+	if u.has_status("rooted"):
+		remove_status(u, "rooted", reason)
+		cleared = true
+	return cleared
+
+
 func clear_positive_stages(target) -> bool:
 	var cleared := false
 	for status_id in target.statuses.keys():
@@ -1518,9 +1532,7 @@ func set_terrain(terrain_id: String, by_side: String, by_unit: String = "", max_
 func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	if bool(mv.get("clear_control_on_cast", false)):
-		var control := control_status(u)
-		if control != "":
-			remove_status(u, control, "signature_cleanse")
+		clear_crowd_control(u, "signature_cleanse")
 	var shape := String(mv.get("shape", "circle"))
 	var max_range: float = float(mv.get("range", 0.0))
 	var windup: float = float(mv.get("windup", 0.0))

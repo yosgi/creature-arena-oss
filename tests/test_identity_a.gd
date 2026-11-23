@@ -658,6 +658,7 @@ func _t_metapod() -> void:
 	var evs := _hit(sim, en, me, "canon_quick_attack")
 	_check(_procs(evs, "iron_cocoon").size() == 1 and me.temp_stance() == "cocoon" and me.counter("hard") == 0, "fifth hit locks it into the iron cocoon")
 	_check(_find(evs, "heal", {"unit_id": me.id}).size() == 1 and sim.identity.blocks_movement(me), "cocoon heals and roots metapod")
+	_check(me.has_status("protect"), "cocoon briefly protects metapod after the fifth hit")
 	var shut: int = int(sim.compute_damage(en, me, "canon_quick_attack")["amount"])
 	_check(shut * 2 <= open_dmg + 1, "cocoon halves damage (%d vs %d)" % [shut, open_dmg])
 	# 反制：停手让硬化层散掉

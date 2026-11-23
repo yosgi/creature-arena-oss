@@ -364,6 +364,10 @@
           "pct": 0.08
         },
         {
+          "kind": "clear_control",
+          "target": "ally"
+        },
+        {
           "kind": "status",
           "target": "weakest_ally",
           "status": "partner_speed",
@@ -377,6 +381,10 @@
           "kind": "heal",
           "target": "ally",
           "pct": 0.06
+        },
+        {
+          "kind": "clear_control",
+          "target": "ally"
         },
         {
           "kind": "status",

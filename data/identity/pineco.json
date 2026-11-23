@@ -71,6 +71,12 @@
               "immobile": true
             },
             {
+              "do": "apply_status",
+              "to": "self",
+              "status": "protect",
+              "duration": 0.55
+            },
+            {
               "do": "cooldown",
               "moves": [
                 "johto_pineco_pin_missile"

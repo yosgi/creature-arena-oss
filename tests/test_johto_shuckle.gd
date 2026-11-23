@@ -37,7 +37,7 @@ func _initialize() -> void:
 	check(is_equal_approx(sim.identity.damage_taken_mult(shell, rival), 1.0), "Sturdy does not trigger at low HP")
 	shell.hp = shell.max_hp
 	sim.identity.on_windup(sim, rival, "canon_body_slam")
-	check(is_equal_approx(sim.identity.damage_taken_mult(shell, rival), 0.82), "a nearby heavy windup triggers Sturdy while healthy")
+	check(is_equal_approx(sim.identity.damage_taken_mult(shell, rival), 0.82) and shell.has_status("protect"), "a nearby heavy windup triggers brief protection and Sturdy while healthy")
 	sim.apply_hit(shell, rival, shell.move_ids[1])
 	check(rival.has_status("attack_down_1"), "Struggle Bug weakens the opponent")
 	shell.move_cooldowns[shell.move_ids[1]] = 2.0
