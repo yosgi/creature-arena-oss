@@ -298,11 +298,7 @@ func _to_final(sim, u) -> void:
 
 # 单位当前阶段的绝招蓄力秒数：stage_cooldowns 存在时按阶段取值，覆盖 charge_seconds。
 func _sig_secs(u) -> float:
-	var sig: Dictionary = _base["cards"]["signature"]
-	var stages: Array = sig.get("stage_cooldowns", [])
-	if stages.is_empty():
-		return float(sig["charge_seconds"])
-	return float(stages[mini(maxi(0, int(u.evolution_stage) - 1), stages.size() - 1)])
+	return BattleConfig.signature_charge_seconds(_base["cards"]["signature"], _base["combat"], u.evolution_stage, u.speed)
 
 
 # 让某单位的专属牌就绪（进化到最终形态、蓄力置满后推进一 tick）。
@@ -698,11 +694,11 @@ func _test_signature_stage_cooldowns() -> void:
 	var me = sim.get_active_unit("player")
 	_step_seconds(sim, 5.0)
 	var first: float = me.signature_charge
-	_check(absf(first - 5.0 / float(stage_cds[0])) < 0.02, "stage 1 uses base cooldown")
+	_check(absf(first - 5.0 / _sig_secs(me)) < 0.02, "stage 1 uses its effective charge time")
 	sim.evolve_unit(me)
 	_check(is_equal_approx(me.signature_charge, first), "evolution preserves cooldown progress")
 	_step_seconds(sim, 5.0)
-	_check(absf(me.signature_charge - first - 5.0 / float(stage_cds[1])) < 0.02, "stage 2 cooldown advances faster")
+	_check(absf(me.signature_charge - first - 5.0 / _sig_secs(me)) < 0.02, "stage 2 cooldown advances at the new form's rate")
 	var other = sim.get_active_unit("opponent")
 	sim.evolve_unit(other)
 	sim.evolve_unit(other)
@@ -710,7 +706,7 @@ func _test_signature_stage_cooldowns() -> void:
 	_immortal(sim)
 	var before: float = other.signature_charge
 	_step_seconds(sim, 5.0)
-	_check(absf(other.signature_charge - before - 5.0 / float(stage_cds[2])) < 0.02, "stage 3 has shortest cooldown")
+	_check(absf(other.signature_charge - before - 5.0 / _sig_secs(other)) < 0.02, "stage 3 uses its effective charge time")
 
 
 func _test_signature_pause() -> void:

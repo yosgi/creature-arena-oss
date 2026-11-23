@@ -107,6 +107,7 @@ var visible := true
 var windup_total := 0.0
 var windup_t := -1.0             # <0 表示没有前摇
 var windup_move_id := ""
+var windup_direction := Vector2.ZERO
 var windup_target_id := ""
 var alive_view := true           # 倒地淡出完成后为 false
 # v2
@@ -577,12 +578,13 @@ func start_enter(ball: float = 0.0) -> void:
 	faint_time = -1.0
 
 
-func on_attack_started(move_id: String, p_target_id: String, windup: float, kind: String = "melee") -> void:
+func on_attack_started(move_id: String, p_target_id: String, windup: float, kind: String = "melee", direction: Vector2 = Vector2.ZERO) -> void:
 	windup_move_id = move_id
+	windup_direction = direction
 	windup_target_id = p_target_id
 	windup_total = maxf(0.05, windup)
 	windup_t = 0.0
-	motion.start(move_id, kind, windup, SpriteLibrary.dir_vector(dir))
+	motion.start(move_id, kind, windup, direction if direction != Vector2.ZERO else SpriteLibrary.dir_vector(dir))
 	_set_anim("attack", true)
 	# 攻击动画拉伸到前摇 + 少许收招时间
 	var a = sprites.get_anim("attack") if sprites != null else null

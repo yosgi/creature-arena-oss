@@ -9,6 +9,7 @@ extends RefCounted
 # 抽牌只用本方的 sim.draw_rng[side]（与公开流 sim.rng 隔离，输出不影响任何公开随机数），
 # 保证同种子同输入逐 tick 一致，且对手无法从公开快照 / 伤害数值反推本方手牌。
 
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const TIME_EPSILON := 0.000001
 const KINDS: Array[String] = ["swap", "shield", "partner", "evolve", "signature"]
 
@@ -221,11 +222,7 @@ func _tick_signature(sim, side: String, dt: float) -> void:
 		return
 	var was_ready: bool = u.signature_charge >= 1.0 - TIME_EPSILON
 	if not was_ready:
-		var sig: Dictionary = sim.config.card("signature")
-		var secs: float = float(sig.get("charge_seconds", 0.0))
-		var stages: Variant = sig.get("stage_cooldowns", [])
-		if stages is Array and not (stages as Array).is_empty():
-			secs = float((stages as Array)[mini(maxi(0, u.evolution_stage - 1), (stages as Array).size() - 1)])
+		var secs := BattleConfig.signature_charge_seconds(sim.config.card("signature"), sim.config.section("combat"), u.evolution_stage, u.speed)
 		if secs > 0.0:
 			u.signature_charge = minf(1.0, u.signature_charge + dt / secs)
 		_check_signature_ready(sim, u)

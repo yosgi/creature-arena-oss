@@ -16,6 +16,7 @@ const EVENT_FIELDS := {
 	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
 	"ai_state_changed": ["unit_id", "state", "target_id"],
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
+	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
@@ -68,7 +69,7 @@ const EVENT_FIELDS := {
 	"field_chain": ["from", "to", "move_id"],
 	"clone_intercept": ["unit_id", "side", "move_id", "charges"],
 }
-const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "fainted", "channeling"]
+const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "recovering", "hurt", "fainted", "channeling"]
 const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range"]
 # 平滑走位：移动态之间单 tick 方向变化超过此角度视为突变；突变比例与原地抖动窗口比例上限。
 const MOVE_STATES := ["approaching", "retreating", "seeking"]
@@ -109,6 +110,7 @@ func _initialize() -> void:
 	_run("ai_reacts_to_dash_windup", _test_ai_dash_dodge)
 	_run("ai_flees_telegraph_and_caster_still", _test_ai_flees_telegraph)
 	_run("shared_action_pacing_and_snapshot", _test_shared_action_pacing)
+	_run("speed_changes_reuse_and_charge", _test_speed_timing)
 	_run("smooth_continuous_movement", _test_smooth_movement)
 	_run("determinism", _test_determinism)
 	_run("draw_streams_isolated_from_public", _test_draw_stream_isolation)
@@ -272,7 +274,7 @@ func _test_shared_action_pacing() -> void:
 				continue
 			var uid := String(ev["unit_id"])
 			var time := float(ev["time"])
-			if starts.has(uid):
+			if starts.has(uid) and not bool(ev.get("counter", false)):
 				var previous: Dictionary = starts[uid]
 				_check(time - float(previous["time"]) >= float(previous["interval"]) - 1.0 / float(sim.tick_rate) - 0.001,
 					"%s cannot alternate moves faster than shared interval" % uid)
@@ -289,6 +291,30 @@ func _test_shared_action_pacing() -> void:
 				_check(live.move_cooldowns == copy.move_cooldowns, "individual move cooldowns survive snapshot")
 				checked_snapshot = true
 	_check(checked_snapshot and starts.size() >= 2, "both sides cast during pacing test")
+
+
+func _test_speed_timing() -> void:
+	var sim = _new_sim(55)
+	var fast = sim.get_active_unit("player")
+	var slow = sim.get_active_unit("opponent")
+	fast.speed = 200.0
+	slow.speed = 20.0
+	fast.state = "idle"
+	slow.state = "idle"
+	var mid: String = fast.move_ids[0]
+	var base := float(sim.config.move(mid)["cooldown"])
+	var ai = sim._unit_ai
+	ai._start_attack(sim, fast, ai._target_info(sim, slow.id), mid)
+	ai._start_attack(sim, slow, ai._target_info(sim, fast.id), mid)
+	_check(is_equal_approx(float(fast.move_cooldowns[mid]), base * 0.88), "fast unit reaches the ordinary cooldown floor")
+	_check(is_equal_approx(float(slow.move_cooldowns[mid]), base * 1.12), "slow unit reaches the ordinary cooldown ceiling")
+	sim.rules._tick_signature(sim, fast.side, 1.0)
+	sim.rules._tick_signature(sim, slow.side, 1.0)
+	_check(fast.signature_charge > slow.signature_charge, "the faster form gains more signature charge at the same stage")
+	var before: float = fast.signature_charge
+	sim.apply_status(fast, "rooted", 2.0, slow.id)
+	sim.rules._tick_signature(sim, fast.side, 1.0)
+	_check(is_equal_approx(float(fast.signature_charge) - before, before), "rooted movement does not slow passive charge")
 
 
 # 把一个单位的远程招式摆到发射前：设好前摇结束状态后调 resolve_attack 发射。

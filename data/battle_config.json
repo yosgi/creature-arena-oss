@@ -233,6 +233,12 @@
   },
   "combat": {
     "action_start_interval": 2.25,
+    "speed_timing": {
+      "reference_speed": 85.0,
+      "speed_span": 55.0,
+      "move_cooldown_adjustment": 0.12,
+      "signature_charge_adjustment": 0.18
+    },
     "crit": {
       "base_rate": 0.0625,
       "mult": 1.5,

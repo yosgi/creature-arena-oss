@@ -49,6 +49,7 @@ signal ui_sound(ui_id: String)
 signal settings_requested()
 
 const BattleText := preload("res://scripts/ui/battle_text.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
@@ -1954,12 +1955,10 @@ func _charging_signature_move(unit, stage: Vector2i) -> String:
 
 
 func _signature_cycle_seconds(unit) -> float:
-	var sig: Dictionary = (_cfg_section("cards").get("signature", {}) as Dictionary)
-	var secs: float = float(sig.get("charge_seconds", 30.0))
-	var stages: Variant = sig.get("stage_cooldowns", [])
-	if stages is Array and not (stages as Array).is_empty():
-		var stage: int = int(_ug(unit, "evolution_stage", 1))
-		secs = float((stages as Array)[mini(maxi(0, stage - 1), (stages as Array).size() - 1)])
+	var sig: Dictionary = _cfg_section("cards").get("signature", {"charge_seconds": 30.0})
+	var stage := int(_ug(unit, "evolution_stage", 1))
+	var speed := float(_ug(unit, "speed", 0.0))
+	var secs := BattleConfig.signature_charge_seconds(sig, _cfg_section("combat"), stage, speed)
 	return maxf(0.1, secs)
 
 

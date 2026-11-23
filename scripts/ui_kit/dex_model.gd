@@ -273,24 +273,15 @@ func form_battle(form_id: String) -> Dictionary:
 		"attack": int(u.attack),
 		"defense": int(u.defense),
 		"speed": int(round(float(u.speed))),
+		"move_speed": float(u.speed),
 		# v7：定位按进化线固定（content_index 读 identity 数据）；姿态是形态属性
 		"role": str(content.form_role(form_id)) if content.has_method("form_role") else str(u.role),
 		"stance": str(content.form_stance(form_id)) if content.has_method("form_stance") else "",
 		"moves": moves,
 		"signature": str(u.signature_move_id),
 		"partner_skill": str(u.partner_skill_id),
-		"signature_cooldown": signature_cooldown(int(u.evolution_stage)),
+		"signature_cooldown": BattleConfig.signature_charge_seconds(config().card("signature"), config().section("combat"), u.evolution_stage, u.speed),
 	}
-
-
-# 绝招冷却：cards.signature.stage_cooldowns[阶段-1]，缺省用 charge_seconds
-func signature_cooldown(stage: int) -> float:
-	var card: Dictionary = config().card("signature")
-	var cds: Variant = card.get("stage_cooldowns", [])
-	if cds is Array and (cds as Array).size() > 0:
-		var arr: Array = cds
-		return float(arr[clampi(stage - 1, 0, arr.size() - 1)])
-	return float(card.get("charge_seconds", 0.0))
 
 
 # 招式定义；v7 形态派生招式（<id>@<form>）在配置中缺失时退回基础招式

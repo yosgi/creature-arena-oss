@@ -24,7 +24,7 @@ static func profile(u) -> Dictionary:
 
 static func observed_position(sim, enemy, seconds: float) -> Vector2:
 	var velocity: Vector2 = enemy.velocity.limit_length(sim.effective_speed(enemy))
-	if enemy.state in ["attacking", "channeling", "hurt", "entering"] or sim.is_incapacitated(enemy):
+	if enemy.state in ["attacking", "recovering", "channeling", "hurt", "entering"] or sim.is_incapacitated(enemy):
 		velocity = Vector2.ZERO
 	var delta: Vector2 = (velocity * maxf(0.0, seconds)).limit_length(MAX_LEAD_PX)
 	return sim.arena.clamp_to_bounds(enemy.position + delta, enemy.radius)

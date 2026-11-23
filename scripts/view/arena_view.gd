@@ -807,7 +807,10 @@ func handle_event(ev: Dictionary) -> void:
 				var amid: String = str(ev.get("move_id", ""))
 				if str(_move(amid).get("kind", "")) == "signature":
 					_camera_punch(v.position, CAMERA_PUSH_ZOOM, 0.42)
-				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), str(_move(amid).get("kind", "melee")))
+				var aim := dir_to_display(_vec(ev.get("direction", Vector2.ZERO)))
+				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), str(_move(amid).get("kind", "melee")), aim)
+				if bool(ev.get("counter", false)):
+					_spawn_key("battle.fx.counter", {}, _body(v, 1.8), Color("fff0ae"), 29.0)
 				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
 				cast_ctx["k"] = _regular_vfx_scale(amid, v)
@@ -816,8 +819,16 @@ func handle_event(ev: Dictionary) -> void:
 				# 冲刺类起手：脚下蹬地扬尘
 				if _is_dash_move(_move(amid), get_vfx_profile_id(amid)):
 					var tv = _views.get(str(ev.get("target_id", "")))
-					var run: Vector2 = tv.position - v.position if tv != null else SpriteLibrary.dir_vector(v.dir)
+					var run: Vector2 = aim if aim != Vector2.ZERO else (tv.position - v.position if tv != null else SpriteLibrary.dir_vector(v.dir))
 					_dash_dust(v.position, run, _body_vfx_scale(v), true)
+		"dash_missed":
+			var v = _views.get(str(ev.get("unit_id", "")))
+			if v != null:
+				var feet := to_display(_vec(ev.get("position", Vector2.ZERO)))
+				var run := dir_to_display(_vec(ev.get("direction", Vector2.ZERO)))
+				v.on_attack_released(str(ev.get("move_id", "")))
+				_dash_dust(feet, run, _body_vfx_scale(v), false)
+				_spawn_key("battle.fx.miss", {}, feet + Vector2(0, -v.head_height()), Color("e3d8c8"), 29.0)
 		"projectile_launched":
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
@@ -1908,7 +1919,7 @@ func _show_damage(ev: Dictionary) -> void:
 				{"n": 8, "r": 42.0, "life": 0.23}, body_k)
 			_fx.spawn_prim("speedlines", hit_pos, hit_pos + (v.position - src.position).normalized() * 30.0 if src != null else hit_pos + Vector2.UP * 30.0,
 				col, {"n": 5, "len": 34.0, "life": 0.20}, body_k)
-	if v.shield_left > 0.0:
+	if bool(ev.get("shielded", v.shield_left > 0.0)):
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
 	var damage_color := _damage_number_color(str(ev.get("source_id", "")), eff)
@@ -4031,6 +4042,16 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 	var major := float(m.get("power", 0.0)) >= 18.0 or kind in ["heal", "status", "field", "guard", "protect"]
 	var tv = _views.get(v.windup_target_id)
 	var origin: Vector2 = v.position
+	if kind == "dash" and v.windup_direction != Vector2.ZERO:
+		var aim: Vector2 = v.windup_direction.normalized()
+		var limit: Vector2 = Vector2.ONE * v.radius
+		var tip: Vector2 = (origin + aim * float(m.get("dash_distance", m.get("range", 100.0)))).clamp(limit, arena_size - limit)
+		var start := origin.move_toward(tip, v.radius)
+		var side := aim.orthogonal() * 7.0
+		ci.draw_line(start, tip, Color(col, 0.3), 3.0, true)
+		ci.draw_line(start, start.lerp(tip, progress), Color(col.lightened(0.3), 0.92), 5.0, true)
+		ci.draw_colored_polygon(PackedVector2Array([tip, tip - aim * 13.0 + side, tip - aim * 13.0 - side]), Color(col.lightened(0.3), 0.8))
+		return
 	var target: Vector2 = tv.position if tv != null else origin + SpriteLibrary.dir_vector(v.dir) * 80.0
 	if tv == null and _barrels.has(str(v.windup_target_id)):
 		# v3：目标是木桶

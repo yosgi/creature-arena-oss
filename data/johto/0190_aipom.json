@@ -97,6 +97,7 @@
       },
       "dash_speed": 405,
       "dash_distance": 113,
+      "dash_miss_recovery": 0.66,
       "dash_contact_only": true,
       "dash_min_edge": 20,
       "action_start_interval": 1.96

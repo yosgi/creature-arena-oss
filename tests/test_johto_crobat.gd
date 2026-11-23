@@ -38,6 +38,7 @@ func _initialize() -> void:
 	var restored: Dictionary = SaveStore.sanitize(old, idx)
 	check(restored.unlocked.has("zubat") and restored.team == old.team and restored.online_team == old.online_team, "older Zubat unlock and both team orders survive")
 	_test_battle()
+	_test_dodge_and_counter()
 	if failures == 0:
 		print("PASS test_johto_crobat")
 	quit(failures)
@@ -93,3 +94,45 @@ func _test_battle() -> void:
 			if event.type == "ultimate_pulse" and event.move_id == unit.signature_move_id:
 				burst = true
 	check(bonus and burst, "marked poison gains the conditional first-hit bonus and delayed burst")
+
+
+func _test_dodge_and_counter() -> void:
+	var sim = BattleSim.new(cfg, 16912, {}, {"mode":"1v1","seats":[
+		{"side":"player","roster":["zubat","spinarak","ledyba"]},
+		{"side":"opponent","roster":["murkrow","bulbasaur","charmander"]}]})
+	for side in sim.sides:
+		sim.set_tactics(side, false)
+	var bat = sim.get_active_unit("player")
+	var bird = sim.get_active_unit("opponent")
+	sim.evolve_unit(bat)
+	sim.evolve_unit(bat)
+	bat.state = "idle"
+	bird.state = "idle"
+	bird.action_cooldown = 99.0
+	bat.position = Vector2(230, 380)
+	bird.position = Vector2(230, 255)
+	var ai = sim._unit_ai
+	ai._start_attack(sim, bat, ai._target_info(sim, bird.id), bat.move_ids[1])
+	# Move sideways during the windup, just outside the charge's contact width.
+	bird.position.x += bat.radius + bird.radius + 12.0
+	var bird_hp: int = bird.hp
+	var missed := false
+	for i in 40:
+		ai.update(sim, bat, sim.tick_delta)
+		for event in sim.drain_events():
+			missed = missed or (event.type == "dash_missed" and event.unit_id == bat.id)
+		if missed:
+			break
+	check(missed and bird.hp == bird_hp and is_equal_approx(bat.position.x, 230.0), "sidestep evades the fixed charge during windup")
+	check(bat.state == "recovering" and bat.is_targetable(), "a missed charge leaves a targetable recovery window")
+	if not missed:
+		return
+	bird.action_cooldown = 0.5
+	bird.position = bat.position + Vector2(bat.radius + bird.radius + 27.0, 0.0)
+	var bat_hp: int = bat.hp
+	var counter := false
+	for i in 16:
+		sim.step()
+		for event in sim.drain_events():
+			counter = counter or (event.type == "attack_started" and event.unit_id == bird.id and bool(event.get("counter", false)))
+	check(counter and bat.hp < bat_hp and bat.state == "recovering", "Murkrow chooses a follow-up that lands during recovery")

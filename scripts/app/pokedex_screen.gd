@@ -561,14 +561,13 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 		l.name = "Stat_" + s
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_section(v, Loc.t("pokedex.detail.section.moves"))
-	var stage: int = int(data["stage"])
 	var moves: Array = data["moves"]
 	for i in moves.size():
-		_move_block(v, str(moves[i]), Loc.t("pokedex.detail.slot.move", {"n": i + 1, "name": model.move_name(str(moves[i]))}), "move", stage)
+		_move_block(v, str(moves[i]), Loc.t("pokedex.detail.slot.move", {"n": i + 1, "name": model.move_name(str(moves[i]))}), "move", data)
 	if str(data["signature"]) != "":
-		_move_block(v, str(data["signature"]), Loc.t("pokedex.detail.slot.signature", {"name": model.move_name(str(data["signature"]))}), "signature", stage)
+		_move_block(v, str(data["signature"]), Loc.t("pokedex.detail.slot.signature", {"name": model.move_name(str(data["signature"]))}), "signature", data)
 	if str(data["partner_skill"]) != "":
-		_move_block(v, str(data["partner_skill"]), Loc.t("pokedex.detail.slot.partner", {"name": model.move_name(str(data["partner_skill"]))}), "partner", stage)
+		_move_block(v, str(data["partner_skill"]), Loc.t("pokedex.detail.slot.partner", {"name": model.move_name(str(data["partner_skill"]))}), "partner", data)
 	# 进化后的变化
 	var delta: Dictionary = model.evolution_delta(fid)
 	if delta.is_empty():
@@ -594,7 +593,7 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 
 
 # 一个招式：标题 + 效果行（属性 · 类型 · 威力 · 状态 · 冷却）+ 一句招式说明
-func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String, stage: int) -> void:
+func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String, unit_data: Dictionary) -> void:
 	var m: Dictionary = model.move_def(move_id)
 	var head := _label(v, title, 26, UiStyle.WHITE)
 	head.name = "Move_%s_%s" % [slot, move_id]
@@ -630,12 +629,13 @@ func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String,
 		parts.append(Loc.t("pokedex.move.range", {"value": _num(float(m["range"]))}))
 	match slot:
 		"signature":
-			parts.append(Loc.t("pokedex.move.signature_cd", {"sec": _num(model.signature_cooldown(stage))}))
+			parts.append(Loc.t("pokedex.move.signature_cd", {"sec": _num(float(unit_data["signature_cooldown"]))}))
 		"partner":
 			parts.append(Loc.t("pokedex.move.partner_once"))
 		_:
 			if float(m.get("cooldown", 0.0)) > 0.0:
-				parts.append(Loc.t("pokedex.move.cooldown", {"sec": _num(float(m["cooldown"]))}))
+				var seconds: float = model.config().move_cooldown_seconds(m, float(unit_data["move_speed"]))
+				parts.append(Loc.t("pokedex.move.cooldown", {"sec": _num(seconds)}))
 	var eff := _label(v, Loc.t("pokedex.move.sep").join(parts), 24, UiStyle.MUTED)
 	eff.name = "Effect_%s_%s" % [slot, move_id]
 	var base_id: String = model.base_move_id(move_id)

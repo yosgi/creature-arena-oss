@@ -77,6 +77,8 @@ const DASH_MIN_EDGE := 30.0
 const DASH_HIT_EDGE := 6.0
 # dash 超时仍未贴身时，按近战射程 × 此值判定是否命中（与 battle_sim.MELEE_REACH_TOLERANCE 一致）。
 const DASH_REACH_TOLERANCE := 1.5
+const DASH_COUNTER_GRACE := 0.65
+const DASH_DODGE_CHANCE := {"speedster": 0.65, "attacker": 0.55, "defender": 0.35, "supporter": 0.50, "all_rounder": 0.45}
 # v2 闪避：敌方投射物预计在此秒数内飞到、且最近距离 < 半径 + DODGE_MARGIN 的才视为威胁。
 const DODGE_HORIZON := 0.8
 const DODGE_MARGIN := 6.0
@@ -157,6 +159,11 @@ func update(sim, u, dt: float) -> void:
 			sim.set_unit_state(u, "idle", "")
 			sim.identity.on_enter(sim, u)
 		return
+	if u.state == "recovering":
+		u.action_time_left = maxf(0.0, u.action_time_left - dt)
+		if u.action_time_left > TIME_EPSILON:
+			return
+		sim.set_unit_state(u, "idle", u.target_id)
 	# 控制状态：原地不动、不出手（进行中的前摇在麻痹短停时照常完成；睡眠 / 眩晕施加时已被打断）
 	if u.state != "attacking" and sim.is_incapacitated(u):
 		mem["moving"] = false
@@ -173,14 +180,15 @@ func update(sim, u, dt: float) -> void:
 		if not (mem["dash"] as Dictionary).is_empty():
 			_dash_step(sim, u, dt)
 			return
-		var tpos := _target_pos(sim, u.target_id)
-		if tpos.x > -9000.0:
-			_face(u, tpos)
+		var mv: Dictionary = sim.config.move(u.current_move_id)
+		if float(mv.get("dash_miss_recovery", 0.0)) <= 0.0:
+			var tpos := _target_pos(sim, u.target_id)
+			if tpos.x > -9000.0:
+				_face(u, tpos)
 		u.action_time_left -= dt
 		if u.action_time_left > TIME_EPSILON:
 			return
 		u.action_time_left = 0.0
-		var mv: Dictionary = sim.config.move(u.current_move_id)
 		if String(mv.get("kind", "")) == "dash":
 			_start_dash(sim, u, mv)
 			return
@@ -300,6 +308,8 @@ func _think(sim, u, dt: float) -> void:
 	if dodge != Vector2.ZERO:
 		sim.set_unit_state(u, "seeking", String(t["id"]))
 		_steer(sim, u, dodge, 1.0, INF, dt)
+		return
+	if not no_act and bool(t["attackable"]) and _try_dash_counter(sim, u, t):
 		return
 	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
@@ -478,7 +488,7 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 
 # Score only ready, reachable damage moves. Stable loadout order breaks ties;
 # no extra RNG and no damage/cooldown changes. Projectiles remain non-homing.
-func _attack_choice(sim, u, t: Dictionary) -> String:
+func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF) -> String:
 	var distance: float = u.position.distance_to(t["pos"])
 	var edge: float = distance - u.radius - float(t["radius"])
 	var enemy = t.get("unit")
@@ -507,7 +517,10 @@ func _attack_choice(sim, u, t: Dictionary) -> String:
 		if kind in ["projectile", "volley"]:
 			impact += maxf(0.0, distance - u.radius) / maxf(1.0, float(mv.get("projectile_speed", 300.0)))
 		elif kind == "dash":
-			impact += maxf(0.0, edge) / maxf(1.0, float(mv.get("dash_speed", 300.0)))
+			var speed: float = float(mv.get("dash_speed", 300.0)) * sim.field_dash_multiplier(u)
+			impact += maxf(0.0, edge) / maxf(1.0, speed)
+		if impact > impact_limit:
+			continue
 		var score := damage / (0.8 + impact)
 		if kind == "melee":
 			score *= 1.15 # Prefer contact attacks when already beside the target.
@@ -569,6 +582,21 @@ func _try_attack(sim, u, t: Dictionary) -> bool:
 	return true
 
 
+func _try_dash_counter(sim, u, t: Dictionary) -> bool:
+	var enemy = t.get("unit")
+	if u.role not in ["speedster", "attacker"] or enemy == null or enemy.state != "recovering":
+		return false
+	# The target of the missed dash can act a little early if a move is ready.
+	var grace := DASH_COUNTER_GRACE if enemy.target_id == u.id else TIME_EPSILON
+	if u.action_cooldown > grace or sim.is_protected(enemy):
+		return false
+	var mid := _attack_choice(sim, u, t, enemy.action_time_left)
+	if mid == "":
+		return false
+	_start_attack(sim, u, t, mid, true)
+	return true
+
+
 # Keep emergency retreat/dodges intact. A ranged attacker may fire before its
 # discretionary kite step if a contact enemy cannot reach it during the windup.
 func _can_fire_before_reposition(sim, u, t: Dictionary, intent: Dictionary) -> bool:
@@ -592,13 +620,13 @@ func _can_fire_before_reposition(sim, u, t: Dictionary, intent: Dictionary) -> b
 	return enemy.state not in ["attacking", "channeling"] and edge > contact + sim.effective_speed(enemy) * windup + 12.0
 
 
-func _start_attack(sim, u, t: Dictionary, move_id: String) -> void:
+func _start_attack(sim, u, t: Dictionary, move_id: String, counter: bool = false) -> void:
 	var mv: Dictionary = sim.config.move(move_id)
 	_stop(u)
 	u.current_move_id = move_id
 	u.action_time_left = float(mv.get("windup", 0.0))
 	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0)))) * sim.action_interval_multiplier(u)
-	u.move_cooldowns[move_id] = float(mv.get("cooldown", 0.0))
+	u.move_cooldowns[move_id] = sim.config.move_cooldown_seconds(mv, u.speed)
 	_face(u, t["pos"])
 	sim.set_unit_state(u, "attacking", String(t["id"]))
 	sim.emit_event("attack_started", {
@@ -606,6 +634,8 @@ func _start_attack(sim, u, t: Dictionary, move_id: String) -> void:
 		"target_id": String(t["id"]),
 		"move_id": move_id,
 		"windup": float(mv.get("windup", 0.0)),
+		"direction": u.facing if float(mv.get("dash_miss_recovery", 0.0)) > 0.0 else Vector2.ZERO,
+		"counter": counter,
 	})
 	roles.on_attack_started(sim, u, String(t["id"]))
 	sim.identity.on_windup(sim, u, move_id)
@@ -619,7 +649,7 @@ func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector
 	u.action_time_left = float(mv.get("windup", 0.0))
 	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0)))) * sim.action_interval_multiplier(u)
 	if not partner_skill and u.move_cooldowns.has(move_id):
-		u.move_cooldowns[move_id] = float(mv.get("cooldown", 0.0))
+		u.move_cooldowns[move_id] = sim.config.move_cooldown_seconds(mv, u.speed)
 	if target_pos != u.position:
 		_face(u, target_pos)
 	sim.set_unit_state(u, "attacking", target_id)
@@ -1037,6 +1067,10 @@ func _dash_step(sim, u, dt: float) -> void:
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, t, move_id, false)
 		return
+	var recovery := float(mv.get("dash_miss_recovery", 0.0))
+	if recovery > 0.0:
+		_committed_dash_step(sim, u, t, dash, dt, recovery)
+		return
 	var to_t: Vector2 = t.position - u.position
 	var edge: float = to_t.length() - u.radius - t.radius
 	var step: float = float(dash["speed"]) * dt * sim.field_dash_multiplier(u)
@@ -1056,6 +1090,40 @@ func _dash_step(sim, u, dt: float) -> void:
 			dealt = sim.apply_hit(u, t, move_id)
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, t, move_id, dealt > 0)
+
+
+# The heading is fixed at windup. Check the swept segment so even a fast
+# dash can contact a target between two simulation ticks.
+func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery: float) -> void:
+	var move_id := String(dash["move_id"])
+	var start: Vector2 = u.position
+	var heading: Vector2 = u.facing
+	var distance := minf(float(dash["distance_left"]), float(dash["speed"]) * dt * sim.field_dash_multiplier(u))
+	var end: Vector2 = sim.arena.clamp_to_bounds(start + heading * distance, u.radius)
+	var contact: float = u.radius + target.radius + DASH_HIT_EDGE * 0.5
+	var closest := Geometry2D.get_closest_point_to_segment(target.position, start, end)
+	if closest.distance_squared_to(Vector2(target.position)) <= contact * contact:
+		# Stop at contact rather than overlapping the target at the end of the step.
+		var path := (end - start).normalized()
+		var offset: Vector2 = target.position - start
+		var along := offset.dot(path)
+		var sideways_sq := (offset - path * along).length_squared()
+		var entry := along - sqrt(maxf(0.0, contact * contact - sideways_sq))
+		u.position = start + path * clampf(entry, 0.0, start.distance_to(end))
+		var dealt: int = sim.apply_hit(u, target, move_id)
+		_end_dash(u)
+		sim.identity.on_dash_end(sim, u, target, move_id, dealt > 0)
+		return
+	u.position = end
+	dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - start.distance_to(end))
+	if float(dash["time_left"]) > TIME_EPSILON and float(dash["distance_left"]) > TIME_EPSILON and start != end:
+		return
+	_end_dash(u)
+	u.action_time_left = recovery
+	sim.set_unit_state(u, "recovering", u.target_id)
+	sim.emit_event("dash_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id,
+		"move_id": move_id, "position": u.position, "direction": heading})
+	sim.identity.on_dash_end(sim, u, target, move_id, false)
 
 
 func _end_dash(u) -> void:
@@ -1556,11 +1624,23 @@ func _dash_dodge_dir(sim, u) -> Vector2:
 		var toward: Vector2 = u.position - enemy.position
 		if toward.length() < 1.0 or toward.length() > float(mv.get("range", 0.0)) + 100.0:
 			continue
-		var info := _seen(sim, u, "dash:" + enemy.id, 0.8, 0.04, 0.14)
+		var committed := float(mv.get("dash_miss_recovery", 0.0)) > 0.0
+		if committed and u.role == "defender" and u.has_shield() and sim.estimate_damage(enemy, u, enemy.current_move_id, enemy.is_partner) < u.hp * 0.10:
+			continue
+		var chance := float(DASH_DODGE_CHANCE.get(u.role, 0.45)) if committed else 0.8
+		var info := _seen(sim, u, "dash:" + enemy.id, chance, 0.04, 0.14)
 		if not bool(info["react"]) or int(sim.tick) < int(info["at_tick"]):
 			continue
-		var perp := Vector2(-toward.y, toward.x).normalized()
+		var heading: Vector2 = enemy.facing if committed else toward.normalized()
+		var perp := Vector2(-heading.y, heading.x)
 		var sign: float = float(info["sign"])
+		if committed:
+			var lateral := toward.dot(perp)
+			var clearance: float = u.radius + enemy.radius + DASH_HIT_EDGE
+			if absf(lateral) >= clearance or toward.dot(heading) < 0.0:
+				continue
+			if absf(lateral) > 1.0:
+				sign = signf(lateral)
 		if sim.arena.is_blocked(u.position + perp * sign * 48.0, u.radius):
 			sign = -sign
 		return perp * sign

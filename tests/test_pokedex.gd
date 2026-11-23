@@ -302,13 +302,13 @@ func _test_screen(locale: String) -> void:
 		_check(head != null and eff != null, "[%s] move %s listed" % [locale, mid])
 		_check(head != null and head.text.contains(dex.model.move_name(str(mid))), "[%s] move %s localized by canonical identity" % [locale, mid])
 		if eff != null and float(mdef.get("cooldown", 0.0)) > 0.0:
-			_check(eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": PokedexScreen._num(float(mdef["cooldown"]))})), "[%s] move %s cooldown from config (%s)" % [locale, mid, eff.text])
+			var seconds: float = cfg.move_cooldown_seconds(mdef, u.speed)
+			_check(eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": PokedexScreen._num(seconds)})), "[%s] move %s shows its effective cooldown (%s)" % [locale, mid, eff.text])
 		if eff != null and float(mdef.get("power", 0.0)) > 0.0:
 			_check(eff.text.contains(Loc.t("pokedex.move.power", {"value": PokedexScreen._num(float(mdef["power"]))})), "[%s] move %s power from config" % [locale, mid])
 	var sig: Label = dex.detail.find_child("Effect_signature_" + str(u.signature_move_id), true, false)
-	var cds: Array = cfg.card("signature").get("stage_cooldowns", [])
-	if cds.size() >= 2:
-		_check(sig != null and sig.text.contains(Loc.t("pokedex.move.signature_cd", {"sec": PokedexScreen._num(float(cds[1]))})), "[%s] signature cooldown = stage 2 cooldown" % locale)
+	var charge_seconds := BattleConfig.signature_charge_seconds(cfg.card("signature"), cfg.section("combat"), 2, u.speed)
+	_check(sig != null and sig.text.contains(Loc.t("pokedex.move.signature_cd", {"sec": PokedexScreen._num(charge_seconds)})), "[%s] signature shows stage 2 charge time at this form's speed" % locale)
 	_check(dex.detail.find_child("Effect_partner_" + str(u.partner_skill_id), true, false) != null, "[%s] partner skill listed" % locale)
 	var u3 = _unit("charizard")
 	var ev_hp: Label = dex.detail.find_child("Evolve_hp", true, false)
@@ -477,7 +477,9 @@ func _test_canon_reference(locale: String) -> void:
 	_check(leaked.is_empty(), "[%s] no original-game reference or stat-source notes (%s)" % [locale, leaked])
 	_check(text.contains(Loc.t("pokedex.detail.section.battle", {"name": Loc.pokemon_name("charmander")})), "[%s] plain battle stats heading" % locale)
 	var eff: Label = dex.detail.find_child("Effect_move_canon_only_move", true, false)
-	_check(eff != null and eff.text.contains(Loc.t("pokedex.move.power", {"value": 30})) and eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": 3})), "[%s] game values come from the battle entry, not canon" % locale)
+	var speed := float(m.form_battle("charmander")["move_speed"])
+	var seconds: float = custom.move_cooldown_seconds(custom.move("canon_only_move"), speed)
+	_check(eff != null and eff.text.contains(Loc.t("pokedex.move.power", {"value": 30})) and eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": PokedexScreen._num(seconds)})), "[%s] battle values reflect the configured move and form speed" % locale)
 	_check_layout(dex.detail, "[%s] detail with canon references" % locale, true)
 	dex.queue_free()
 	await _frames()

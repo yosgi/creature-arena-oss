@@ -787,6 +787,30 @@ func move(id: String) -> Dictionary:
 	return _entry("moves", id)
 
 
+func move_cooldown_seconds(move_def: Dictionary, speed: float) -> float:
+	return float(move_def.get("cooldown", 0.0)) * _speed_timing_scale(section("combat"), speed, "move_cooldown_adjustment")
+
+
+static func signature_charge_seconds(card_def: Dictionary, combat: Dictionary, stage: int, speed: float) -> float:
+	var seconds := float(card_def.get("charge_seconds", 0.0))
+	var stages: Variant = card_def.get("stage_cooldowns", [])
+	if stages is Array and not stages.is_empty():
+		seconds = float(stages[clampi(stage - 1, 0, stages.size() - 1)])
+	return seconds * _speed_timing_scale(combat, speed, "signature_charge_adjustment")
+
+
+# Use the form's movement stat so a temporary slow, haste, or root does not
+# change a cooldown curve while a player is reading it.
+static func _speed_timing_scale(combat: Dictionary, speed: float, adjustment: String) -> float:
+	var tuning: Dictionary = _dict(combat.get("speed_timing"))
+	if speed <= 0.0:
+		return 1.0
+	var reference := float(tuning.get("reference_speed", 85.0))
+	var span := maxf(1.0, float(tuning.get("speed_span", 55.0)))
+	var relative := clampf((speed - reference) / span, -1.0, 1.0)
+	return 1.0 - relative * clampf(float(tuning.get(adjustment, 0.0)), 0.0, 0.5)
+
+
 func terrain(id: String) -> Dictionary:
 	return _entry("terrains", id)
 

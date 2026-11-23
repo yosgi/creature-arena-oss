@@ -1,7 +1,7 @@
 extends RefCounted
 
 # 单个战斗单位的状态。纯数据，行为由 unit_ai / battle_sim 驱动。
-const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "hurt", "channeling"]
+const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "recovering", "hurt", "channeling"]
 # 配置缺少 body_scale.stage_defaults 时的阶段体型缺省（契约 v5 1.7）。
 const DEFAULT_STAGE_SCALES := {"1": [1.0], "2": [1.0, 1.12], "3": [1.0, 1.1, 1.2]}
 # 没有个性数据（creature.unite_role 缺失，如测试夹具）时由旧职业推出五定位。
