@@ -97,4 +97,4 @@ func _test_web() -> void:
 	var support = duel(true)
 	var enemy = support.get_active_unit("opponent")
 	support.summon_partner("player", "player_1", 5.0)
-	check(enemy.has_status("slow") and not support.get_active_unit("player").has_status("slow"), "Sticky Web only slows the opposing battler")
+	check(enemy.has_status("slow") and enemy.has_status("rooted") and not support.get_active_unit("player").has_status("slow"), "Sticky Web slows and roots only the opposing battler")

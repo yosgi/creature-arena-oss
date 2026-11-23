@@ -57,7 +57,7 @@ func _initialize() -> void:
 	var ally = sim.get_active_unit("player")
 	ally.move_cooldowns[ally.move_ids[0]] = 2.0
 	sim.summon_partner("player", shell.id, 5.0)
-	check(rival.has_status("slow") and not ally.has_status("slow") and is_equal_approx(ally.move_cooldowns[ally.move_ids[0]], 1.45), "Sticky Web slows the opponent and advances the ally")
+	check(rival.has_status("slow") and rival.has_status("rooted") and not ally.has_status("slow") and is_equal_approx(ally.move_cooldowns[ally.move_ids[0]], 1.45), "Sticky Web slows and roots the opponent and advances the ally")
 	if failures == 0:
 		print("PASS test_johto_shuckle")
 	quit(failures)

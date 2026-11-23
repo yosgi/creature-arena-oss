@@ -139,6 +139,12 @@
               "status": "slow",
               "duration": 1.5,
               "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "rooted",
+              "duration": 0.65,
+              "to": "target"
             }
           ],
           "decision": "close_spores",
@@ -199,6 +205,12 @@
               "do": "buff",
               "status": "fortify",
               "duration": 2.0
+            },
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 2.0,
+              "reduction": 0.25
             }
           ],
           "decision": "spore_window",
@@ -231,6 +243,12 @@
               "do": "apply_status",
               "status": "exposed",
               "duration": 2.0,
+              "to": "target"
+            },
+            {
+              "do": "apply_status",
+              "status": "rooted",
+              "duration": 0.65,
               "to": "target"
             }
           ],

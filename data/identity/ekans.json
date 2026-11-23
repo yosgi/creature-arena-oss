@@ -139,6 +139,12 @@
               "to": "target"
             },
             {
+              "do": "apply_status",
+              "status": "rooted",
+              "duration": 0.7,
+              "to": "target"
+            },
+            {
               "do": "counter_add",
               "id": "coil",
               "n": 1
@@ -212,6 +218,12 @@
               "duration": 2.6,
               "to": "area_enemy",
               "radius": 95
+            },
+            {
+              "do": "apply_status",
+              "status": "rooted",
+              "duration": 0.75,
+              "to": "target"
             },
             {
               "do": "counter_add",

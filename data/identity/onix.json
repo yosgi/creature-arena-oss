@@ -91,6 +91,12 @@
               "duration": 0.25
             },
             {
+              "do": "shield",
+              "to": "self",
+              "duration": 1.5,
+              "reduction": 0.2
+            },
+            {
               "do": "zone",
               "id": "tremor",
               "at": "self",
@@ -158,6 +164,12 @@
               "duration": 1.75,
               "damage_taken_mult": 0.78,
               "front_arc_deg": 110
+            },
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 1.75,
+              "reduction": 0.25
             }
           ],
           "decision": "steelix_front_brace",

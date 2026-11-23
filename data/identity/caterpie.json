@@ -153,6 +153,12 @@
               "to": "target"
             },
             {
+              "do": "apply_status",
+              "status": "rooted",
+              "duration": 0.7,
+              "to": "target"
+            },
+            {
               "do": "buff",
               "status": "haste",
               "duration": 3.0

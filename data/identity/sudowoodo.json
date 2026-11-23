@@ -92,6 +92,12 @@
               "do": "buff",
               "status": "partner_guard",
               "duration": 1.55
+            },
+            {
+              "do": "shield",
+              "to": "self",
+              "duration": 1.8,
+              "reduction": 0.25
             }
           ],
           "decision": "sudowoodo_branch_counter",
@@ -113,6 +119,12 @@
               "to": "target",
               "status": "slow",
               "duration": 1.6
+            },
+            {
+              "do": "apply_status",
+              "to": "target",
+              "status": "rooted",
+              "duration": 0.7
             }
           ],
           "decision": "sudowoodo_tomb_slow",

@@ -141,8 +141,8 @@
         "name_en": "Sticky Web",
         "name_zh": "黏黏网"
       },
-      "status": "slow",
-      "duration": 1.8,
+      "status": "rooted",
+      "duration": 0.9,
       "status_target": "enemy"
     }
   },
@@ -193,6 +193,12 @@
           "target": "enemy",
           "status": "slow",
           "duration": 1.8
+        },
+        {
+          "kind": "status",
+          "target": "enemy",
+          "status": "rooted",
+          "duration": 0.9
         },
         {
           "kind": "advance_cooldown",
