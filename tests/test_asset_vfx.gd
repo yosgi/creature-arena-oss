@@ -250,7 +250,7 @@ func _check_status_atlas(lib) -> bool:
 		push_error("Expected 6 status rows, found %d" % rows)
 		return false
 	var vector_auras := ["afterimage", "blades", "focus", "guard_up", "slow", "snare", "debuff", "static", "zzz", "stars",
-		"barrier", "regen", "flames", "bubbles", "mark", "taunt"]
+		"ice", "barrier", "guard_plates", "phase", "heal_block", "regen", "flames", "bubbles", "mark", "taunt"]
 	var auras: Array = VfxLibrary.AURA_BY_CATEGORY.values()
 	auras.append_array(lib.status_auras.values())
 	for aura in auras:
@@ -270,13 +270,15 @@ func _check_status_atlas(lib) -> bool:
 			push_error("Category has no status picture: " + cat)
 			return false
 	var expected := {"burn": "status_burn", "poisoned": "status_poison", "toxic": "status_poison", "seeded": "status_poison",
-		"sleep": "status_sleep", "paralysis": "status_stun", "stun": "status_stun", "attack_up": "status_buff",
+		"sleep": "status_sleep", "paralysis": "", "stun": "status_stun", "freeze": "", "attack_up": "status_buff",
 		"defense_up": "status_buff", "speed_up": "status_buff", "slow": "status_debuff", "attack_down": "status_debuff",
 		"defense_down": "status_debuff", "protect": "", "mark": "", "taunt": "", "regen": "", "crit_up": ""}
+	var vector_only := ["burn", "poisoned", "toxic", "seeded", "sleep", "stun"]
 	for sid in expected:
+		var expected_aura := "" if sid in vector_only else str(expected[sid])
 		var got: String = str(VfxLibrary.CATEGORY_SPRITE.get(VfxLibrary.status_category(str(sid)), ""))
 		var aura_got: String = str(VfxLibrary.AURA_SPRITE.get(lib.aura_for_status(str(sid), {}), ""))
-		if got != str(expected[sid]) or aura_got != str(expected[sid]):
-			push_error("%s => apply %s / aura %s, expected %s" % [sid, got, aura_got, expected[sid]])
+		if got != str(expected[sid]) or aura_got != expected_aura:
+			push_error("%s => apply %s / aura %s, expected %s / %s" % [sid, got, aura_got, expected[sid], expected_aura])
 			return false
 	return true
