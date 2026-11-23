@@ -31,6 +31,7 @@ const MAX_CATCHUP_STEPS := 10
 const TIME_EPSILON := 0.000001
 # 近战结算时允许目标比出手时稍远（前摇期间目标可能移动）。
 const MELEE_REACH_TOLERANCE := 1.5
+const MELEE_CLASH_COOLDOWN := "@melee_clash"
 # 木桶刷新点与在场单位、其他木桶的最小间隙（像素，在双方半径之外）；找不到位置时多少秒后重试。
 const BARREL_UNIT_GAP := 24.0
 const BARREL_SPAWN_ATTEMPTS := 16
@@ -1734,6 +1735,8 @@ func resolve_attack(u) -> void:
 		return
 	var mv: Dictionary = config.move(move_id)
 	var kind := String(mv.get("kind", "melee"))
+	if mode == "1v1" and kind == "melee" and _try_melee_clash(u, mv):
+		return
 	# v7：cast 个性规则（招式结算时）
 	identity.on_cast(self, u, move_id)
 	if is_over or not u.is_on_field():
@@ -1798,11 +1801,80 @@ func resolve_attack(u) -> void:
 				_launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id, move_id, mv, off)
 		_:
 			var edge: float = u.position.distance_to(aim) - u.radius - target_radius
-			if edge <= float(mv.get("range", 0.0)) * MELEE_REACH_TOLERANCE:
+			if edge <= melee_reach(mv):
 				if target != null:
 					apply_hit(u, target, move_id)
 				else:
 					damage_barrel(barrel, barrel_damage(u, move_id), u)
+			elif target != null and is_close_melee_duel(u, target) and not same_team(u.side, target.side) and is_heavy_melee(mv):
+				var seconds := float(config.section("combat").get("melee_exchange", {}).get("miss_recovery", 0.70))
+				_begin_melee_recovery(u, seconds)
+				_emit("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id, "move_id": move_id, "position": u.position})
+
+
+func is_heavy_melee(move: Dictionary) -> bool:
+	var tuning: Dictionary = config.section("combat").get("melee_exchange", {})
+	return mode == "1v1" and String(move.get("kind", "")) == "melee" and float(move.get("power", 0.0)) >= float(tuning.get("heavy_power", INF)) \
+		and float(move.get("windup", 0.0)) >= 0.22
+
+
+func is_close_melee_duel(u, rival) -> bool:
+	return mode == "1v1" and not u.is_partner and not rival.is_partner \
+		and u.move_style in ["melee", "tank"] and rival.move_style in ["melee", "tank"]
+
+
+func melee_reach(move: Dictionary) -> float:
+	return float(move.get("range", 0.0)) * MELEE_REACH_TOLERANCE
+
+
+func _begin_melee_recovery(u, seconds: float) -> void:
+	_unit_ai.interrupt(u)
+	u.current_move_id = ""
+	u.action_time_left = seconds
+	set_unit_state(u, "recovering", u.target_id)
+
+
+func _try_melee_clash(u, move: Dictionary) -> bool:
+	if u.state != "attacking" or is_incapacitated(u):
+		return false
+	var rival = units.get(u.target_id)
+	if rival == null or rival.state != "attacking" or rival.target_id != u.id or same_team(u.side, rival.side) or not is_close_melee_duel(u, rival):
+		return false
+	if not u.is_targetable() or not rival.is_targetable() or is_protected(u) or is_protected(rival) or is_incapacitated(rival):
+		return false
+	var tuning: Dictionary = config.section("combat").get("melee_exchange", {})
+	if rival.action_time_left > float(tuning.get("clash_window", 0.10)) + TIME_EPSILON:
+		return false
+	var reply: Dictionary = config.move(rival.current_move_id)
+	var min_power := float(tuning.get("clash_power", INF))
+	if String(reply.get("kind", "")) != "melee" or minf(float(move.get("power", 0.0)), float(reply.get("power", 0.0))) < min_power:
+		return false
+	var first_timers: Dictionary = u.identity_state["icd"]
+	var reply_timers: Dictionary = rival.identity_state["icd"]
+	if first_timers.has(MELEE_CLASH_COOLDOWN) or reply_timers.has(MELEE_CLASH_COOLDOWN):
+		return false
+	var between: Vector2 = rival.position - u.position
+	var gap: float = between.length() - u.radius - rival.radius
+	if gap > minf(26.0, minf(melee_reach(move), melee_reach(reply))):
+		return false
+	if config.type_multiplier(str(move.get("type", "normal")), rival.type, rival.secondary_type) <= 0.0 \
+			or config.type_multiplier(str(reply.get("type", "normal")), u.type, u.secondary_type) <= 0.0:
+		return false
+	var first_move: String = u.current_move_id
+	var reply_move: String = rival.current_move_id
+	var dir := between.normalized() if between.length_squared() > TIME_EPSILON else Vector2.RIGHT
+	var contact: Vector2 = u.position.lerp(rival.position, u.radius / maxf(1.0, u.radius + rival.radius))
+	var recovery := float(tuning.get("clash_recovery", 0.28))
+	var cooldown := float(tuning.get("clash_cooldown", 3.5))
+	first_timers[MELEE_CLASH_COOLDOWN] = cooldown
+	reply_timers[MELEE_CLASH_COOLDOWN] = cooldown
+	_begin_melee_recovery(u, recovery)
+	_begin_melee_recovery(rival, recovery)
+	_emit("melee_clash", {"unit_id": u.id, "side": u.side, "target_id": rival.id, "move_id": first_move,
+		"reply_move_id": reply_move, "position": contact, "direction": dir})
+	identity.push(self, u, rival, -dir, 23.0, 0.16, "clash_recoil")
+	identity.push(self, rival, u, dir, 23.0, 0.16, "clash_recoil")
+	return true
 
 
 # 治疗目标：target / status_target = self | ally | active_ally（缺省 self）。

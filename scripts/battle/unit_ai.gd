@@ -79,6 +79,8 @@ const DASH_HIT_EDGE := 6.0
 const DASH_REACH_TOLERANCE := 1.5
 const DASH_COUNTER_GRACE := 0.65
 const DASH_DODGE_CHANCE := {"speedster": 0.65, "attacker": 0.55, "defender": 0.35, "supporter": 0.50, "all_rounder": 0.45}
+const MELEE_STEP_CHANCE := {"speedster": 0.62, "attacker": 0.46, "all_rounder": 0.42, "supporter": 0.37, "defender": 0.18}
+const MELEE_STEP_MAX := 78.0
 # v2 闪避：敌方投射物预计在此秒数内飞到、且最近距离 < 半径 + DODGE_MARGIN 的才视为威胁。
 const DODGE_HORIZON := 0.8
 const DODGE_MARGIN := 6.0
@@ -195,7 +197,7 @@ func update(sim, u, dt: float) -> void:
 		# 前摇结束：结算，然后同一 tick 内立即决定下一步
 		sim.resolve_attack(u)
 		u.current_move_id = ""
-		if sim.is_over or not u.is_on_field():
+		if sim.is_over or not u.is_on_field() or u.state == "recovering":
 			return
 	_think(sim, u, dt)
 
@@ -288,6 +290,8 @@ func _think(sim, u, dt: float) -> void:
 		sim.set_unit_state(u, "seeking", u.target_id)
 		_steer(sim, u, dash_dodge, 1.55, INF, dt)
 		return
+	if not immobile and _try_melee_backstep(sim, u):
+		return
 	# 1) 自动绝招（主战、最终阶段、手动优先窗口已过、有合适目标）
 	if not no_act and not u.is_partner and _try_auto_signature(sim, u):
 		return
@@ -309,7 +313,7 @@ func _think(sim, u, dt: float) -> void:
 		sim.set_unit_state(u, "seeking", String(t["id"]))
 		_steer(sim, u, dodge, 1.0, INF, dt)
 		return
-	if not no_act and bool(t["attackable"]) and _try_dash_counter(sim, u, t):
+	if not no_act and bool(t["attackable"]) and _try_counter(sim, u, t, dt, zone == null and not immobile):
 		return
 	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
@@ -503,7 +507,10 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF) -> String:
 			continue # Body dashes need a unit target; choose another move for barrels.
 		if kind == "dash" and edge < float(mv.get("dash_min_edge", -INF)):
 			continue # Authored approach moves can reserve their cooldown at contact.
-		if (edge if kind in ["melee", "dash"] else distance) > float(mv.get("range", 0.0)):
+		var reach := float(mv.get("range", 0.0))
+		if kind == "melee" and impact_limit < INF and enemy != null and sim.is_close_melee_duel(u, enemy):
+			reach = sim.melee_reach(mv) # A recovering enemy can be reached at the edge of contact.
+		if (edge if kind in ["melee", "dash"] else distance) > reach:
 			continue
 		var damage: float = sim.estimate_damage(u, enemy, mid, false) if enemy != null else float(sim.barrel_damage(u, mid))
 		if enemy != null and mv.has("sketch_power_cap"):
@@ -582,19 +589,42 @@ func _try_attack(sim, u, t: Dictionary) -> bool:
 	return true
 
 
-func _try_dash_counter(sim, u, t: Dictionary) -> bool:
+func _try_counter(sim, u, t: Dictionary, dt: float, can_move: bool) -> bool:
 	var enemy = t.get("unit")
-	if u.role not in ["speedster", "attacker"] or enemy == null or enemy.state != "recovering":
+	if enemy == null or enemy.state != "recovering":
 		return false
-	# The target of the missed dash can act a little early if a move is ready.
-	var grace := DASH_COUNTER_GRACE if enemy.target_id == u.id else TIME_EPSILON
+	var speed_role: bool = u.role in ["speedster", "attacker"]
+	var close_duel: bool = sim.is_close_melee_duel(u, enemy)
+	if not speed_role and not close_duel:
+		return false
+	# Faster roles can answer their own evasion a little early. Move-specific
+	# cooldowns still apply, and other roles can answer with ready attacks.
+	var grace := DASH_COUNTER_GRACE if enemy.target_id == u.id and (speed_role or (close_duel and u.move_style == "melee")) else TIME_EPSILON
 	if u.action_cooldown > grace or sim.is_protected(enemy):
 		return false
 	var mid := _attack_choice(sim, u, t, enemy.action_time_left)
-	if mid == "":
+	if mid != "":
+		_start_attack(sim, u, t, mid, true)
+		return true
+	if not can_move or not close_duel or enemy.target_id != u.id:
 		return false
-	_start_attack(sim, u, t, mid, true)
-	return true
+	var offset: Vector2 = enemy.position - u.position
+	var gap: float = offset.length() - enemy.radius - u.radius
+	var speed: float = sim.effective_speed(u) * 1.28
+	if speed <= TIME_EPSILON or gap <= 0.0:
+		return false
+	for move_id in u.move_ids:
+		var move: Dictionary = sim.config.move(move_id)
+		var step: float = gap - sim.melee_reach(move) + 2.0
+		var time := step / speed + float(move.get("windup", 0.0)) + dt
+		if String(move.get("kind", "")) != "melee" or step <= 0.0 or time > enemy.action_time_left:
+			continue
+		if _cooldown_left(u, move_id) > step / speed or sim.estimate_damage(u, enemy, move_id, u.is_partner) <= 0.0:
+			continue
+		sim.set_unit_state(u, "approaching", enemy.id)
+		_steer(sim, u, offset.normalized(), 1.28, step, dt)
+		return true
+	return false
 
 
 # Keep emergency retreat/dodges intact. A ranged attacker may fire before its
@@ -1549,6 +1579,8 @@ func _forget_stale(sim, u) -> void:
 	for enemy in sim.units.values():
 		if enemy.state == "attacking" and String(sim.config.move(enemy.current_move_id).get("kind", "")) == "dash":
 			live["dash:" + enemy.id] = true
+		if enemy.state == "attacking" and seen.has("melee:" + enemy.id) and sim.is_heavy_melee(sim.config.move(enemy.current_move_id)):
+			live["melee:" + enemy.id] = true
 	for k in seen.keys():
 		if not live.has(k):
 			seen.erase(k)
@@ -1611,6 +1643,49 @@ func _flee_zone(sim, u, tele: Dictionary, dt: float) -> bool:
 	if moved < want * 0.3:
 		plan["until"] = mini(int(plan["until"]), sim.tick + maxi(1, int(round(BLOCKED_SECONDS * sim.tick_rate))))
 	return true
+
+
+# Step just outside the swing, then face the attacker until it commits.
+func _try_melee_backstep(sim, u) -> bool:
+	if sim.mode != "1v1" or u.is_partner or not sim.identity.can_self_move(sim, u) or u.has_shield() or sim.is_protected(u):
+		return false
+	for enemy in sim.targetable_enemies(u.side):
+		if enemy.state != "attacking" or enemy.target_id != u.id or not sim.is_close_melee_duel(u, enemy):
+			continue
+		var move: Dictionary = sim.config.move(enemy.current_move_id)
+		var left: float = enemy.action_time_left
+		if not sim.is_heavy_melee(move):
+			continue
+		var away: Vector2 = u.position - enemy.position
+		var reach: float = sim.melee_reach(move) + u.radius + enemy.radius
+		var key: String = "melee:" + enemy.id
+		var noticed: Dictionary = _mem(u)["seen"].get(key, {})
+		if bool(noticed.get("used", false)) and away.length() > reach:
+			_stop(u)
+			_face(u, enemy.position)
+			return true
+		if u.action_cooldown <= TIME_EPSILON or left <= sim.tick_delta:
+			continue
+		var distance: float = reach - away.length() + 5.0
+		if distance < 6.0 or distance > MELEE_STEP_MAX or away.length_squared() < 1.0:
+			continue
+		var info := _seen(sim, u, key, float(MELEE_STEP_CHANCE.get(u.role, 0.36)), 0.04, 0.09)
+		if not bool(info["react"]) or bool(info.get("used", false)) or sim.tick < int(info["at_tick"]):
+			continue
+		var duration := clampf(distance / (sim.effective_speed(u) * 3.6), 0.12, 0.24)
+		if duration + sim.tick_delta > left:
+			continue
+		for angle in [0.0, deg_to_rad(33.0), deg_to_rad(-33.0)]:
+			var goal: Vector2 = sim.arena.clamp_to_bounds(u.position + away.normalized().rotated(angle) * distance, u.radius)
+			if goal.distance_to(enemy.position) <= reach + 1.0 or _goal_in_telegraph(sim, u, goal):
+				continue
+			info["used"] = true
+			_stop(u)
+			sim.set_unit_state(u, "retreating", enemy.id)
+			var step: Vector2 = goal - u.position
+			sim.identity.push(sim, u, u, step.normalized(), step.length(), duration, "self_dash")
+			return true
+	return false
 
 
 # 冲锋目标在前摇末段横移，读到方向后才做反应；靠墙时选可走的一侧。

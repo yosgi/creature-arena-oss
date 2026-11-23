@@ -18,6 +18,9 @@ const EVENT_FIELDS := {
 	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
 	"ai_state_changed": ["unit_id", "state", "target_id"],
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
+	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
+	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
+	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction"],
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason", "unit_id"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier", "shielded"],
@@ -1800,6 +1803,8 @@ func _test_default_teams_even() -> void:
 # signature_cancelled 的覆盖在 test_battle_cards.gd。
 func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
+		if type in ["dash_missed", "melee_missed", "melee_clash"]:
+			continue # Covered by the movement and melee fixtures.
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
 		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":
 			continue

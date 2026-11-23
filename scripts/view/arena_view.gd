@@ -829,6 +829,13 @@ func handle_event(ev: Dictionary) -> void:
 				v.on_attack_released(str(ev.get("move_id", "")))
 				_dash_dust(feet, run, _body_vfx_scale(v), false)
 				_spawn_key("battle.fx.miss", {}, feet + Vector2(0, -v.head_height()), Color("e3d8c8"), 29.0)
+		"melee_missed":
+			var v = _views.get(str(ev.get("unit_id", "")))
+			if v != null:
+				v.on_attack_released(str(ev.get("move_id", "")))
+				_spawn_key("battle.fx.miss", {}, _body(v, 2.1), Color("e3d8c8"), 29.0)
+		"melee_clash":
+			_show_melee_clash(ev)
 		"projectile_launched":
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
@@ -1835,6 +1842,29 @@ static func hit_stop_time(ev: Dictionary, kind: String) -> float:
 
 
 # 命中：先给攻守双方顿帧（低特效模式跳过），本次生成的命中特效随之定格，再播放受击表现与飘字。
+func _show_melee_clash(ev: Dictionary) -> void:
+	var first = _views.get(str(ev.get("unit_id", "")))
+	var reply = _views.get(str(ev.get("target_id", "")))
+	if first == null or reply == null:
+		return
+	var center := to_display(_vec(ev.get("position", Vector2.ZERO)))
+	var axis := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT))).normalized()
+	var impact: Vector2 = center - Vector2(0, (first.body_height() + reply.body_height()) * 0.5)
+	var scale := (_body_vfx_scale(first) + _body_vfx_scale(reply)) * 0.5
+	var gold := Color("fff0aa")
+	first.on_attack_released(str(ev.get("move_id", "")))
+	reply.on_attack_released(str(ev.get("reply_move_id", "")))
+	if not is_low_effects():
+		first.hit_stop(0.055)
+		reply.hit_stop(0.055)
+		_camera_punch(center, CAMERA_HIT_ZOOM, 0.14)
+	_fx.spawn_hit_arc(impact, axis, 24.0 * scale, 7.0, _move_color(str(ev.get("move_id", ""))).lightened(0.25), 0.22, false)
+	_fx.spawn_hit_arc(impact, -axis, 24.0 * scale, 7.0, _move_color(str(ev.get("reply_move_id", ""))).lightened(0.25), 0.22, true)
+	_fx.spawn_ring(impact, 8.0 * scale, 37.0 * scale, gold, 4.0, 0.27)
+	_fx.spawn_sparks(impact, gold, 5 if is_low_effects() else 10, 38.0 * scale, 0.26)
+	_spawn_key("battle.fx.clash", {}, impact - Vector2(0, 27), gold, 34.0)
+
+
 func _on_damage(ev: Dictionary) -> void:
 	var stop := _start_hit_stop(ev)
 	if stop > 0.0:

@@ -16,6 +16,8 @@ const EVENT_FIELDS := {
 	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
 	"ai_state_changed": ["unit_id", "state", "target_id"],
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
+	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
+	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction"],
 	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
@@ -108,6 +110,7 @@ func _initialize() -> void:
 	_run("projectile_aim_lead", _test_projectile_aim_lead)
 	_run("ai_dodges_some_projectiles", _test_ai_dodge_rate)
 	_run("ai_reacts_to_dash_windup", _test_ai_dash_dodge)
+	_run("close_melee_clash_and_counter", _test_melee_exchange)
 	_run("ai_flees_telegraph_and_caster_still", _test_ai_flees_telegraph)
 	_run("shared_action_pacing_and_snapshot", _test_shared_action_pacing)
 	_run("speed_changes_reuse_and_charge", _test_speed_timing)
@@ -315,6 +318,62 @@ func _test_speed_timing() -> void:
 	sim.apply_status(fast, "rooted", 2.0, slow.id)
 	sim.rules._tick_signature(sim, fast.side, 1.0)
 	_check(is_equal_approx(float(fast.signature_charge) - before, before), "rooted movement does not slow passive charge")
+
+
+func _close_exchange(seed: int):
+	var sim = _new_sim(seed, _quiet)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	for unit in [a, b]:
+		unit.state = "idle"
+		unit.identity_key = ""
+		unit.move_style = "melee"
+		unit.type = "normal"
+		unit.secondary_type = ""
+		unit.action_cooldown = 0.0
+	a.position = Vector2(235, 325)
+	b.position = a.position + Vector2(0, -a.radius - b.radius - 4.0)
+	return sim
+
+
+func _test_melee_exchange() -> void:
+	var sim = _close_exchange(17)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	var ai = sim._unit_ai
+	var slam := "canon_body_slam"
+	var start: float = a.position.distance_to(b.position)
+	ai._start_attack(sim, a, ai._target_info(sim, b.id), slam)
+	ai._start_attack(sim, b, ai._target_info(sim, a.id), slam)
+	b.action_time_left += 0.045
+	var clash_events: Array = []
+	_step_seconds(sim, 0.6, clash_events)
+	_check(_find(clash_events, "melee_clash").size() == 1 and _find(clash_events, "damage").is_empty(), "a close clash resolves once, without either hit")
+	_check(a.position.distance_to(b.position) > start + 30.0, "the clash breaks contact with recoil in both directions")
+	_check(a.current_move_id == "" and b.current_move_id == "", "the two interrupted heavy swings cannot resolve afterward")
+	b.position = a.position + Vector2(0, -a.radius - b.radius - 4.0)
+	ai._start_attack(sim, a, ai._target_info(sim, b.id), slam)
+	ai._start_attack(sim, b, ai._target_info(sim, a.id), slam)
+	var next_exchange: Array = []
+	_step_seconds(sim, 0.55, next_exchange)
+	_check(_find(next_exchange, "melee_clash").is_empty() and not _find(next_exchange, "damage").is_empty(), "repeated clashes cannot stall the next exchange")
+
+	sim = _close_exchange(18)
+	a = sim.get_active_unit("player")
+	b = sim.get_active_unit("opponent")
+	ai = sim._unit_ai
+	var replies: Array[String] = ["tackle"]
+	b.move_ids = replies
+	b.role = "speedster"
+	b.speed = 122.0
+	b.action_cooldown = 0.65
+	ai._start_attack(sim, a, ai._target_info(sim, b.id), slam)
+	ai._mem(b)["seen"]["melee:" + a.id] = {"react": true, "at_tick": 0, "sign": 1.0}
+	var exchange: Array = []
+	_step_seconds(sim, 0.93, exchange)
+	_check(_find(exchange, "melee_missed", {"unit_id": a.id}).size() == 1 and _find(exchange, "damage", {"source_id": a.id}).is_empty(), "the backstep clears a heavy hit and opens recovery")
+	_check(_find(exchange, "attack_started", {"unit_id": b.id, "counter": true}).size() == 1, "the defender answers the miss with a ready attack")
+	_check(not _find(exchange, "damage", {"source_id": b.id, "target_id": a.id}).is_empty(), "the close-range counter reconnects")
 
 
 # 把一个单位的远程招式摆到发射前：设好前摇结束状态后调 resolve_attack 发射。
