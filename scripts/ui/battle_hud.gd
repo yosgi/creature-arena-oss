@@ -2747,9 +2747,12 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 		draw_rect(Rect2(inner.position, Vector2(inner.size.x * shown, inner.size.y)), Color(WHITE, 0.45))
 	# 条内要写白色数值：填充色压暗，保证对比度
 	var hp_color := GREEN if actual > 0.5 else (GOLD if actual > 0.2 else RED)
+	var shielded := unit != null and float(_ug(unit, "shield_time_left", 0.0)) > 0.0
+	if shielded:
+		hp_color = KIND_COLORS["shield"]
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x * minf(actual, shown), inner.size.y)), hp_color.darkened(0.45))
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x * minf(actual, shown), 3.0 * s)), hp_color)
-	if unit != null and float(_ug(unit, "shield_time_left", 0.0)) > 0.0:
+	if shielded:
 		draw_rect(bar.grow(2.0 * s), KIND_COLORS["shield"], false, 2.0 * s)
 	_text_outlined(Loc.t("battle.hud.hp", {"hp": hp, "max": max_hp}), Vector2(bar.get_center().x, bar.end.y - 5.0 * s), 20.0 * s, WHITE, bar.size.x - 8.0 * s)
 

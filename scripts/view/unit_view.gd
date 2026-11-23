@@ -858,7 +858,10 @@ func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 	var bar := Rect2(position.x - HP_BAR_W * 0.5, top, HP_BAR_W, HP_BAR_H)
 	ci.draw_rect(bar.grow(2.0), Color(0.04, 0.07, 0.09, 0.85 * a))
 	ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp_lag, bar.size.y)), Color(1, 0.95, 0.85, 0.85 * a))
-	ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp_shown, bar.size.y)), Color(hp_color(hp_shown), a))
+	var fill_color := Color("8fd3ff") if shield_left > 0.0 else hp_color(hp_shown)
+	ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp_shown, bar.size.y)), Color(fill_color, a))
+	if shield_left > 0.0:
+		ci.draw_rect(bar.grow(1.0), Color("b9edff", 0.9 * a), false, 1.0)
 	# 阵营色小标记（伙伴为伙伴色）
 	ci.draw_rect(Rect2(bar.position + Vector2(-2.0, -5.0), Vector2(10.0, 3.0)), Color(partner_color if is_partner else side_color, a))
 	if role != "":
