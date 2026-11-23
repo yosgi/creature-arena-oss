@@ -64,6 +64,8 @@ func _initialize() -> void:
 func _run() -> void:
 	_test_layout()
 	_test_camera_motion()
+	_test_speed_trails()
+	_test_projectile_paths()
 	_test_flip_mapping()
 	await _test_barrel_partner_coords()
 	await _run_battle(false, true, "player", false)
@@ -334,6 +336,60 @@ func _test_camera_motion() -> void:
 	for i in 36:
 		_tick_view(view, DT)
 	_check(absf(view._camera_zoom - 1.0) < 0.01 and view._camera_impact_left == 0.0, "signature shot returns to full field")
+	view.queue_free()
+
+
+func _test_speed_trails() -> void:
+	var sim = UiMock.new()
+	var view := _make_view(sim)
+	var unit = sim.units["player_0"]
+	var sprite = view.get_unit_view("player_0")
+	sprite.enter_hold = 0.0
+	sprite.enter_timer = 0.0
+	unit.state = "seeking"
+	unit.position += Vector2(2, 0)
+	_tick_view(view, DT)
+	_check(view._speed_trails.is_empty(), "ordinary movement stays visually clean")
+	unit.position += Vector2(16, 0)
+	_tick_view(view, DT)
+	_check(view._speed_trails.size() == 1 and (view._speed_trails[0]["rect"] as Rect2).get_center().x < sprite.position.x,
+		"fast movement leaves the creature's previous pose behind")
+	for i in 7:
+		_tick_view(view, DT)
+	_check(view._speed_trails.is_empty(), "speed trail fades promptly")
+	unit.position += Vector2(150, 0)
+	_tick_view(view, DT)
+	_check(view._speed_trails.is_empty(), "teleport or delayed snapshot does not draw a streak")
+	view.set_effect_density(0.3)
+	unit.position += Vector2(16, 0)
+	_tick_view(view, DT)
+	_check(view._speed_trails.is_empty(), "low effects mode skips movement copies")
+	view.queue_free()
+
+
+func _test_projectile_paths() -> void:
+	var sim = UiMock.new()
+	var view := _make_view(sim)
+	sim.projectiles.append({"id": "curving_shot", "owner_id": "player_0", "move_id": "ember",
+		"position": Vector2(180, 330), "velocity": Vector2(260, -180)})
+	_tick_view(view, DT)
+	for point in [Vector2(188, 326), Vector2(198, 325), Vector2(209, 329)]:
+		sim.projectiles[0]["position"] = point
+		_tick_view(view, DT)
+	_check(view._projectile_paths["curving_shot"].size() == 4,
+		"projectile trail follows its actual curved path")
+	sim.projectiles[0]["position"] = Vector2(340, 400)
+	_tick_view(view, DT)
+	_check(view._projectile_paths["curving_shot"].size() == 1,
+		"snapshot jump resets the projectile path")
+	view.set_effect_density(0.3)
+	_tick_view(view, DT)
+	_check(view._projectile_paths.is_empty(), "low effects mode skips path history")
+	view.set_effect_density(1.0)
+	_tick_view(view, DT)
+	sim.projectiles.clear()
+	_tick_view(view, DT)
+	_check(view._projectile_paths.is_empty(), "finished projectiles release their path history")
 	view.queue_free()
 
 

@@ -141,6 +141,12 @@ const TEXT_RISE := 46.0             # 飘字上升距离（基准像素）
 const MAX_TEXTS := 24
 const PERIODIC_FEEDBACK_INTERVAL := 0.7
 const GHOST_LIFE := 0.4
+const SPEED_TRAIL_LIFE := 0.20
+const SPEED_TRAIL_MIN := 115.0
+const SPEED_TRAIL_SAMPLE := 0.055
+const SPEED_TRAIL_MAX := 18
+const PROJECTILE_PATH_POINTS := 6
+const PROJECTILE_PATH_MAX_STEP := 48.0
 const RECALL_LIFE := 0.42           # 换下回收：红色剪影被拉回精灵球
 const RECALL_RED := Color("ff4136")
 const RECALL_REACH := 74.0          # 精灵球抛出 / 回收点在本方出生点后方的距离（基准像素）
@@ -241,6 +247,8 @@ var _flash_node: Node2D
 var _views: Dictionary = {}         # unit_id -> UnitView
 var _order: Array = []              # 复用的绘制顺序数组
 var _ghosts: Array[Dictionary] = []
+var _speed_trails: Array[Dictionary] = []
+var _last_speed_trail: Dictionary = {}
 var _texts: Array[Dictionary] = []
 var _evo_pending: Dictionary = {}   # unit_id -> evolved 事件：剪影变形结束时再放揭晓特效与飘字
 var _cue_pending: Array[Dictionary] = []   # 延迟发出的音效提示：{at（画面 _time）, ev}，按加入顺序
@@ -253,6 +261,7 @@ var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vecto
 var _tele: Dictionary = {}
 # 远程投射物外推：id -> {pos(上次快照世界坐标), age}
 var _proj_track: Dictionary = {}
+var _projectile_paths: Dictionary = {}
 var _aim: Dictionary = {}
 var _aim_shape: Dictionary = {}     # 最近一次计算的绝招瞄准区域（世界坐标），供测试核对
 var _shake_t := 0.0
@@ -399,6 +408,8 @@ func setup(p_sim, p_sprites) -> void:
 	_queue_match_effects()
 	_views.clear()
 	_ghosts.clear()
+	_speed_trails.clear()
+	_last_speed_trail.clear()
 	_texts.clear()
 	_evo_pending.clear()
 	_cue_pending.clear()
@@ -406,6 +417,7 @@ func setup(p_sim, p_sprites) -> void:
 	_periodic_totals.clear()
 	_tele.clear()
 	_proj_track.clear()
+	_projectile_paths.clear()
 	_barrels.clear()
 	_partner_fx_at.clear()
 	_aim = {}
@@ -458,6 +470,9 @@ func set_viewer_side(side: String) -> void:
 		v.snap_to(arena_size - v.position)
 		v.dir = (int(v.dir) + 4) % 8
 	_ghosts.clear()
+	_speed_trails.clear()
+	_last_speed_trail.clear()
+	_projectile_paths.clear()
 	_texts.clear()
 	_fx.clear()
 	_pfx.clear()
@@ -1518,6 +1533,10 @@ func _process(delta: float) -> void:
 	_pfx.time_scale = ts
 	_ground_assets.time_scale = ts
 	_time += delta
+	for i in range(_speed_trails.size() - 1, -1, -1):
+		_speed_trails[i]["t"] = float(_speed_trails[i]["t"]) + delta
+		if float(_speed_trails[i]["t"]) >= SPEED_TRAIL_LIFE:
+			_speed_trails.remove_at(i)
 	_sync_units(delta)
 	_flush_periodic_totals()
 	if not _evo_pending.is_empty():
@@ -1539,6 +1558,7 @@ func _process(delta: float) -> void:
 	_sync_barrels(delta)
 	_identity.sync(delta, sim)
 	_track_projectiles(delta)
+	_sample_projectile_paths()
 	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if _crowded() else 1.0)
 	_fx.density = dens
 	_pfx.density = dens
@@ -1589,7 +1609,10 @@ func _sync_units(delta: float) -> void:
 			if v == null:
 				continue
 		var was_visible: bool = v.visible
+		var before_pos: Vector2 = v.position
 		v.update(delta, u)
+		if on_field and was_visible and v.faint_time < 0.0:
+			_sample_speed_trail(str(uid), v, before_pos, delta)
 		v.hop_height = 0.0
 		var effects = sim.get("ultimate_effects")
 		if effects is Array:
@@ -1604,6 +1627,26 @@ func _sync_units(delta: float) -> void:
 		v.visible = on_field or (v.faint_time >= 0.0 and v.alive_view)
 		if on_field and not was_visible:
 			_queue_sprite_prewarm(v)
+
+
+func _sample_speed_trail(uid: String, v, before_pos: Vector2, delta: float) -> void:
+	if delta <= 0.0 or is_low_effects() or v.enter_hold > 0.0 or v.enter_timer > 0.0:
+		return
+	var distance: float = before_pos.distance_to(v.position)
+	# A late network snapshot or swap must never leave a streak across the arena.
+	if distance < SPEED_TRAIL_MIN * delta or distance > maxf(36.0, 600.0 * delta):
+		return
+	if _time - float(_last_speed_trail.get(uid, -10.0)) < SPEED_TRAIL_SAMPLE:
+		return
+	var tex: Texture2D = v.current_texture()
+	if tex == null:
+		return
+	var rect: Rect2 = v.posed_rect(tex, v.current_scale())
+	rect.position += before_pos - v.position
+	_speed_trails.append({"tex": tex, "rect": rect, "t": 0.0, "color": Color.WHITE.lerp(_side_color(v.side), 0.45)})
+	if _speed_trails.size() > SPEED_TRAIL_MAX:
+		_speed_trails.remove_at(0)
+	_last_speed_trail[uid] = _time
 
 
 # sim.telegraphs 是权威；本地副本让倒计时在快照之间连续，并在结算事件时还能拿到区域形状
@@ -1682,6 +1725,35 @@ func _projectile_world_pos(pd: Dictionary) -> Vector2:
 		if step.length() > left:
 			step = step.normalized() * left
 	return pos + step
+
+
+func _sample_projectile_paths() -> void:
+	if is_low_effects():
+		_projectile_paths.clear()
+		return
+	var projs = sim.get("projectiles")
+	var present := {}
+	if projs is Array:
+		for projectile in projs:
+			if not (projectile is Dictionary):
+				continue
+			var pd: Dictionary = projectile
+			var id: String = str(pd.get("id", ""))
+			if id == "":
+				continue
+			present[id] = true
+			var pos: Vector2 = to_display(_projectile_world_pos(pd))
+			var path: Array = _projectile_paths.get(id, [])
+			if path.is_empty() or pos.distance_to(path.back()) > PROJECTILE_PATH_MAX_STEP:
+				path = [pos]
+			elif pos.distance_to(path.back()) >= 2.0:
+				path.append(pos)
+				if path.size() > PROJECTILE_PATH_POINTS:
+					path.remove_at(0)
+			_projectile_paths[id] = path
+	for id in _projectile_paths.keys():
+		if not present.has(id):
+			_projectile_paths.erase(id)
 
 
 # ---------------------------------------------------------------- 事件细节
@@ -3623,6 +3695,12 @@ func _draw_units() -> void:
 	for id in _barrels:
 		if str((_barrels[id] as Dictionary)["state"]) == "landed":
 			_draw_barrel(ci, _barrels[id])
+	# High-speed movement leaves a brief copy of the actual creature pose behind it.
+	# Draw it below live units so the combatants and their HP remain legible.
+	if not is_low_effects():
+		for trail in _speed_trails:
+			var fade: float = pow(1.0 - float(trail["t"]) / SPEED_TRAIL_LIFE, 1.5)
+			ci.draw_texture_rect(trail["tex"], trail["rect"], false, Color(trail["color"], 0.42 * fade))
 	# 6. 精灵按 y 排序（单位很少，插入排序无分配）
 	for a in range(1, _order.size()):
 		var item = _order[a]
@@ -4040,7 +4118,17 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		ci.draw_set_transform(pos + Vector2(0, BODY_HEIGHT), 0.0, Vector2(1.0, 0.4))
 		ci.draw_circle(Vector2.ZERO, 6.0 * size_k, Color(0, 0, 0, 0.18))
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-		_draw_trail(ci, trail if not low else "line", pos, dir, col, size_k, _time + seed_offset)
+		var path: Array = _projectile_paths.get(str(pd.get("id", "")), [])
+		if not low and trail != "none" and path.size() > 1:
+			for j in range(1, path.size()):
+				var fade: float = float(j) / float(path.size() - 1)
+				ci.draw_line(path[j - 1] + Vector2(0, -BODY_HEIGHT * body_k),
+					path[j] + Vector2(0, -BODY_HEIGHT * body_k), Color(col, 0.12 + 0.36 * fade),
+					(2.0 + 4.0 * fade) * size_k, true)
+		# The recorded arc replaces only the generic straight line; bubbles, leaves,
+		# smoke and other move-specific particles keep their own silhouette.
+		if trail != "line" or path.size() <= 1 or low:
+			_draw_trail(ci, trail if not low else "line", pos, dir, col, size_k, _time + seed_offset)
 		_draw_travel_shape(ci, shape, pos, dir, col, size_k, _time + seed_offset)
 
 
