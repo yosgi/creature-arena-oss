@@ -249,7 +249,7 @@ func _check_status_atlas(lib) -> bool:
 	if rows != 6:
 		push_error("Expected 6 status rows, found %d" % rows)
 		return false
-	var vector_auras := ["afterimage", "blades", "focus", "guard_up", "slow", "debuff", "static", "zzz", "stars",
+	var vector_auras := ["afterimage", "blades", "focus", "guard_up", "slow", "snare", "debuff", "static", "zzz", "stars",
 		"barrier", "regen", "flames", "bubbles", "mark", "taunt"]
 	var auras: Array = VfxLibrary.AURA_BY_CATEGORY.values()
 	auras.append_array(lib.status_auras.values())
