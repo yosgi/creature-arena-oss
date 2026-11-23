@@ -206,6 +206,30 @@
       "counters": {},
       "rules": [
         {
+          "id": "crobat_acrobatic_sweep",
+          "trigger": {
+            "on": "dash_end",
+            "moves": [
+              "johto_crobat_acrobatics"
+            ],
+            "require": {
+              "dash_hit": true
+            }
+          },
+          "icd": 3.8,
+          "effects": [
+            {
+              "do": "self_dash",
+              "dir": "strafe",
+              "distance": 38,
+              "duration": 0.18
+            }
+          ],
+          "decision": "crobat_acrobatic_sweep",
+          "vfx": "johto_crobat_flight",
+          "sfx": ""
+        },
+        {
           "id": "crobat_fang_sustain",
           "trigger": {
             "on": "hit",

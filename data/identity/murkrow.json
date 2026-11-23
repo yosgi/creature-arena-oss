@@ -93,6 +93,11 @@
               "do": "buff",
               "status": "partner_speed",
               "duration": 1.55
+            },
+            {
+              "do": "blink",
+              "to": "flank",
+              "distance": 48
             }
           ],
           "decision": "murkrow_prankster",

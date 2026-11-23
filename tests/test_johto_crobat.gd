@@ -72,6 +72,7 @@ func _test_battle() -> void:
 		if unit.current_move_id == "":
 			break
 	check(rival.hp < hp and unit.position.distance_to(rival.position) <= unit.radius + rival.radius + 10, "Acrobatics closes the distance and deals contact damage")
+	check(unit.identity_state.get("motion", {}).has("vx") and absf(float(unit.identity_state["motion"].get("vx", 0.0))) > 0.0, "Acrobatics sweeps sideways after contact")
 	sim.apply_hit(unit, rival, unit.move_ids[0])
 	check(rival.has_status("toxic"), "Poison Fang primes Venoshock")
 	unit.move_ids.clear()

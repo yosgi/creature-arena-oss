@@ -38,6 +38,11 @@ func _initialize() -> void:
 	check(bird.counter("opening") == 1 and not bird.has_status("partner_speed"), "Air Cutter does not consume the opportunity")
 	sim.apply_hit(bird, rival, bird.move_ids[1])
 	check(bird.counter("opening") == 0 and bird.has_status("partner_speed"), "a damaging Sucker Punch consumes the window")
+	var flank := false
+	for ev in sim.drain_events():
+		if ev.type == "blink" and ev.get("unit_id", "") == bird.id and ev.get("mode", "") == "flank":
+			flank = true
+	check(flank and absf(bird.position.x - rival.position.x) > 25.0, "Sucker Punch uses the opening to teleport to the flank")
 	bird.speed = 0
 	rival.speed = 0
 	sim.start_signature(bird, bird.signature_move_id, rival.position)

@@ -37,6 +37,7 @@ func _initialize() -> void:
 		if ape.current_move_id == "":
 			break
 	check(ape.counter("pivot_angle") == 1 and sim.get_active_unit("player") == ape, "U-turn contact banks a pivot without swapping")
+	check(float(ape.identity_state.get("motion", {}).get("vy", 0.0)) > 0.0, "U-turn contact rebounds away from the opponent")
 	sim.drain_events()
 	sim.apply_hit(ape, rival, ape.move_ids[0])
 	var packets := 0

@@ -77,6 +77,12 @@
               "do": "counter_set",
               "id": "pivot_angle",
               "n": 1
+            },
+            {
+              "do": "self_dash",
+              "dir": "away",
+              "distance": 62,
+              "duration": 0.22
             }
           ],
           "decision": "aipom_pivot_angle",
