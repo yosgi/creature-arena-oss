@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	var dir := "/private/tmp/creature-arena-cloud-test-%d" % OS.get_process_id()
+	var dir := "/tmp/creature-arena-cloud-test-%d" % OS.get_process_id()
 	var store = CloudSaves.new(dir)
 	var payload := JSON.stringify({"schema_version": 6, "settings": {"locale": "zh_CN"}})
 	var save := JSON.stringify({"format": "creature-arena-save-export", "schema_version": 6, "checksum": Secure.sha256(payload).hex_encode(), "payload": payload})

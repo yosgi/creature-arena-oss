@@ -45,7 +45,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	var dir := "/private/tmp/creature-arena-client-test-%d" % OS.get_process_id()
+	var dir := "/tmp/creature-arena-client-test-%d" % OS.get_process_id()
 	var store = CloudSaves.new(dir)
 	var api = FakeApi.new(store)
 	var bridge = FakeBridge.new()
