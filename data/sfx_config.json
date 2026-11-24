@@ -115,13 +115,14 @@
     },
     "evolution": {
       "path": "res://assets/audio/evolution.ogg",
-      "volume_db": -2.0,
+      "volume_db": -13.0,
       "pitch_jitter": 0.0,
       "min_interval": 0.3,
+      "max_duration": 0.28,
+      "fade_out": 0.07,
       "max_concurrent": 2,
-      "priority": 3
+      "priority": 2
     },
-    "evolution_charge": {"path": "res://assets/audio/evolution_charge.ogg", "volume_db": -9.0, "pitch_jitter": 0.0, "min_interval": 0.3, "max_duration": 1.0, "fade_out": 0.08, "max_concurrent": 2, "priority": 2},
     "partner_summon": {"path": "res://assets/audio/partner_summon.ogg", "volume_db": -7.0, "pitch": 1.1, "pitch_jitter": 0.02, "min_interval": 0.3, "max_concurrent": 2, "priority": 2},
     "partner_skill": {
       "path": "res://assets/audio/signature_ready.ogg",
@@ -302,8 +303,7 @@
       ],
       "sfx": "signature_miss"
     },
-    "evolved": {"side_from": "unit_id", "sfx": "", "note": "sound comes from view_evolution_charge / view_evolution_burst (ArenaView.sfx_cue)"},
-    "view_evolution_charge": {"side_from": "unit_id", "sfx": "evolution_charge"},
+    "evolved": {"side_from": "unit_id", "sfx": "", "note": "sound comes from the view evolution cue"},
     "view_evolution_burst": {"side_from": "unit_id", "sfx": "evolution"},
     "view_ball_open": {"side_from": "unit_id", "sfx": "ball_open"},
     "view_ball_recall": {"side_from": "unit_id", "sfx": "ball_recall"},

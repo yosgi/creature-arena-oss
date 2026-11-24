@@ -503,7 +503,7 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 	var seen: Dictionary = {}
 	var saw := {"texts": false, "effects": false, "pixel_fx": false, "grass": false, "faint": false, "telegraph": false,
 		"shake": false, "flash": false, "shield": false, "projectile": false, "barrel_warning": false, "barrel_landed": false,
-		"partner_view": false, "evolved_view": false, "status_icons": false, "auto_countdown": false, "debris": false, "pillars": false,
+		"partner_view": false, "evolved_view": false, "status_icons": false, "auto_countdown": false, "debris": false, "evolution_cue": false,
 		"auto_card": false}
 	var flip_dir_ok := true
 	var forced_faint := false
@@ -525,8 +525,6 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 				saw["debris"] = true
 		if view.get_pixel_effect_layer().effect_count() > 0:
 			saw["pixel_fx"] = true
-			if view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS):
-				saw["pillars"] = true
 		if view.get_terrain_renderer().get_terrain() == "grass":
 			saw["grass"] = true
 		if not view.get_telegraph_ids().is_empty():
@@ -559,6 +557,8 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 				saw["partner_view"] = true
 			if v.evolution_stage > 1:
 				saw["evolved_view"] = true
+			if v.evolution_cue > 0.0 and v.visible:
+				saw["evolution_cue"] = true
 			if not v.statuses.is_empty() and v.visible:
 				saw["status_icons"] = true
 			if u.is_on_field() and u.facing.length() > 0.1 and not remote and v.dir != SpriteLibrary.dir_index(-u.facing if viewer == "opponent" else u.facing):
@@ -615,39 +615,23 @@ func _test_v3_events() -> void:
 	_tick_view(view, DT)
 	var starting_view = view.get_unit_view("player_0")
 	_check(starting_view != null and starting_view.stage_sprite_dirs.has(2) and not starting_view.stage_sprites.has(2), "future evolution atlas stays unloaded before evolution")
-	# 进化：先是新旧形态白色剪影交替（越切越快），结束瞬间揭晓：闪光 / 光环、光柱与爆光、飘字
+	# 进化时继续显示当前动作，短提示与星级分别验证。
+	starting_view.on_attack_started("tackle", "opponent_0", 0.4)
 	sim.evolve_unit("player_0")
 	var texts_before: int = view.floating_text_count()
+	var effects_before: int = view.get_effect_layer().effect_count() + view.get_pixel_effect_layer().effect_count()
 	_drain(sim, view)
 	var v0 = view.get_unit_view("player_0")
-	_check(v0.evo_morph > 0.0 and v0.evo_flash <= 0.0, "evolved: silhouette morph started before the reveal")
-	_check(v0.evo_old_sprites != null and v0.evo_old_sprites.sprite_dir == "res://assets/pokemon/pikachu", "evolved: old form kept for the morph")
-	_check(not view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evolved: no pillars until the reveal")
+	_check(v0.evolution_cue > 0.0 and v0.motion.phase == "prepare", "evolved: local cue starts without cancelling the attack pose")
+	_check(view.get_flash_alpha() == 0.0 and view.floating_text_count() == texts_before, "evolved: preserves visibility of the battlefield")
+	_check(view.get_effect_layer().effect_count() + view.get_pixel_effect_layer().effect_count() == effects_before,
+		"evolved: all feedback stays on the unit")
 	_tick_view(view, DT)
 	_check(v0.evolution_stage == 2 and v0.max_stage == 2, "evolved: stage %d/%d" % [v0.evolution_stage, v0.max_stage])
-	_check(v0.sprites.sprite_dir == "res://assets/pokemon/raichu", "evolved: stage 2 uses Raichu sprite")
-	_check(v0.evo_old_sprites != null and v0.evo_old_sprites != v0.sprites, "evolved: morph alternates old and new forms")
+	_check(v0.sprites.sprite_dir == "res://assets/pokemon/raichu", "evolved: new form displayed on the next frame")
 	_check(v0.stage_sprites.has(2), "evolved: Raichu atlas loads when evolution happens")
-	_check(v0.current_scale() > 1.0, "evolved: slightly larger body (no evolved sprite needed)")
-	var seen_forms := {}
-	for i in 60:
-		if v0.evo_morph <= 0.0:
-			break
-		seen_forms[v0.evo_shows_new()] = true
-		_tick_view(view, DT)
-	_check(seen_forms.size() == 2, "evolved: both forms shown during the morph")
-	_check(v0.evo_morph <= 0.0 and v0.evo_old_sprites == null, "evolved: morph finishes and releases the old form")
-	_check(v0.evo_aura > 0.0 and v0.evo_flash > 0.0, "evolved: flash + aura start at the reveal")
-	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evolved: light pillars")
-	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.ASSET), "evolved: holy burst atlas sprites")
-	_check(view.floating_text_count() >= texts_before + 1, "evolved: name text shown")
-	var joined := " ".join(view.get_floating_texts())
-	_check(joined.contains("Raichu") and joined.contains("Evolved!"), "evolved: evolution text shown (%s)" % joined)
-	_check(not joined.contains(Loc.t("battle.fx.auto_unlocked")), "evolved: no redundant auto-unlock text (%s)" % joined)
-	for i in 90:
-		_tick_view(view, DT)
-	_check(v0.evo_aura <= 0.0, "evolved: aura is short-lived")
-	_check(v0.evolution_stage == 2, "evolved: stage marker persists")
+	_tick_view(view, 0.30)
+	_check(v0.evolution_cue == 0.0 and v0.evolution_stage == 2, "evolved: cue fades and stage marker persists")
 	# 伙伴：入场特效 + 徽章；技能演出；退场
 	sim.summon_partner("player", "player_2")
 	_drain(sim, view)
@@ -1029,27 +1013,14 @@ func _test_evolution_low_effects() -> void:
 	view.set_effect_density(0.3)
 	_tick_view(view, DT)
 	_check(view.is_low_effects(), "evo low: low effects on")
-	var texts_before: int = view.floating_text_count()
 	sim.evolve_unit("player_0")
 	_drain(sim, view)
 	var v0 = view.get_unit_view("player_0")
-	_check(v0.evo_morph <= 0.0 and v0.evo_old_sprites == null, "evo low: no silhouette morph")
-	_check(v0.evo_flash > 0.0 and v0.evo_aura > 0.0, "evo low: reveal flash at once")
-	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evo low: pillars at once")
-	_check(view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.ASSET), "evo low: holy burst at once")
-	_check(view.floating_text_count() >= texts_before + 1, "evo low: name text at once")
-	await process_frame
-	# 正常特效：变形中倒下 → 收尾，不放揭晓特效
-	view.set_effect_density(1.0)
-	view.get_pixel_effect_layer().clear()
-	var v1 = view.get_unit_view("opponent_0")
-	view.handle_event({"type": "evolved", "unit_id": "opponent_0", "side": "opponent", "stage": 2})
-	_check(v1 != null and v1.evo_morph > 0.0, "evo: morph starts at full effects")
-	v1.start_faint()
-	for i in 40:
-		_tick_view(view, DT)
-	_check(v1.evo_morph <= 0.0 and v1.evo_flash <= 0.0 and v1.evo_old_sprites == null, "evo: fainting mid-morph cancels the reveal")
-	_check(not view.get_pixel_effect_layer().has_kind(EffectLayer.Kind.PILLARS), "evo: no burst for a fainted unit")
+	_check(v0.evolution_cue > 0.0 and view.get_flash_alpha() == 0.0, "evo low: same small cue")
+	v0.start_faint()
+	_check(v0.evolution_cue == 0.0, "evo low: fainting clears the unit cue")
+	view.handle_event({"type": "evolved", "unit_id": "player_0", "side": "player", "stage": 2})
+	_check(v0.evolution_cue == 0.0, "evo low: a late evolution event does not relight a fainted unit")
 	view.queue_free()
 	await process_frame
 

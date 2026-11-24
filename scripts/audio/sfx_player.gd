@@ -22,7 +22,7 @@ extends Node
 #   → events 通用映射。属性取事件的 move_type 字段，缺省时经 move_type_provider(move_id)（战斗屏指向本局配置）；
 #   type_sounds 为空时不查属性。暴击 / 守住挡下的伤害始终走通用映射。
 # - 画面时序的声音（进化蓄力 / 揭晓、开球 / 回收）由 ArenaView.sfx_cue 发出 view_* 事件，同样经 events 映射；
-#   对应的 sim 事件（evolved / unit_swapped）本身不配音，避免低特效跳过变形时重复。
+#   对应的 sim 事件（evolved / unit_swapped）由画面提示触发音效。
 
 signal played(sfx_id: String, volume_db: float)
 

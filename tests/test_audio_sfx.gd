@@ -23,7 +23,7 @@ const REQUIRED_EVENTS: Array[String] = [
 	"signature_resolved", "evolved", "partner_summoned", "partner_skill_used", "shield_applied", "heal", "damage",
 	"barrel_landed", "barrel_broken", "unit_fainted", "unit_swapped", "battle_ended",
 	"status_applied", "status_stacks_changed", "protect_blocked", "status_no_effect", "attack_started",
-	"view_evolution_charge", "view_evolution_burst", "view_ball_open", "view_ball_recall",
+	"view_evolution_burst", "view_ball_open", "view_ball_recall",
 ]
 # 移动端：战斗音效单个文件上限（字节）；WAV 不进包
 const MAX_SFX_BYTES := 40000
@@ -179,8 +179,8 @@ func _test_config_integrity() -> void:
 		_check(path_of.call(id) != path_of.call("card_play"), "%s no longer uses the card drop" % id)
 	var hit_paths := [path_of.call("hit_heavy"), path_of.call("hit_light")]
 	_check(not hit_paths.has(path_of.call("faint")) and not hit_paths.has(path_of.call("critical")) and path_of.call("faint") != path_of.call("critical"), "faint and critical have their own distinct files")
-	_check(path_of.call("partner_summon") != path_of.call("evolution") and path_of.call("evolution_charge") != path_of.call("evolution"), "evolution file only used for the reveal")
-	for gone in ["battle_win", "battle_end", "swap"]:
+	_check(path_of.call("partner_summon") != path_of.call("evolution"), "evolution file only used for the reveal")
+	for gone in ["battle_win", "battle_end", "swap", "evolution_charge"]:
 		_check(not sounds.has(gone), "retired sfx id %s removed" % gone)
 	# 路径只出现在 sfx_config.json：音频路径不写在 app / ui / view 脚本里
 	for dir in ["res://scripts/app", "res://scripts/ui", "res://scripts/view", "res://scripts/audio"]:
@@ -312,7 +312,6 @@ func _test_sound_design_mapping() -> void:
 	_check(p.resolve_event({"type": "attack_started", "unit_id": "player_0", "move_id": "canon_surf@blastoise"}, "player") == "move_water_cast", "move with own cast keeps it")
 	_check(p.event_side({"type": "attack_started", "unit_id": "b1_0"}) == "b1", "cast side from unit id (opponent cast quieter)")
 	# 画面提示与对应 sim 事件
-	_check(p.resolve_event({"type": "view_evolution_charge", "unit_id": "player_0"}, "player") == "evolution_charge", "morph start -> rising charge")
 	_check(p.resolve_event({"type": "view_evolution_burst", "unit_id": "player_0"}, "player") == "evolution", "reveal burst -> evolution reveal")
 	_check(p.resolve_event({"type": "view_ball_open", "unit_id": "player_0"}, "player") == "ball_open", "ball opening -> pop")
 	_check(p.resolve_event({"type": "view_ball_recall", "unit_id": "player_0"}, "player") == "ball_recall", "recall -> zap")
@@ -442,27 +441,20 @@ func _test_view_cues() -> void:
 	view._process(1.0 / 30.0)
 	_check(view.get_unit_view("player_0") != null and view.get_unit_view("opponent_0") != null, "view cues: units present")
 	var dt := 1.0 / 30.0
-	# 进化（正常特效）：事件当帧只有蓄力声，变形结束放揭晓声，各一次
+	# 进化仅提示一次，正常与低特效都在换形态时发声。
 	cues.clear()
 	view.handle_event({"type": "evolved", "unit_id": "player_0", "side": "player", "stage": 2, "time": 5.0})
-	_check(ids.call() == ["evolution_charge"], "evolution start -> charge only (%s)" % [ids.call()])
-	_check(float(cues[0].get("time", -1.0)) == 5.0 and str(cues[0].get("unit_id", "")) == "player_0" and str(cues[0].get("side", "")) == "player", "charge cue carries unit, side and event time")
-	var burst_frame := -1
-	for i in 60:
+	_check(ids.call() == ["evolution"], "evolution has one quiet cue at the event")
+	_check(cues.size() == 1 and float(cues[0].get("time", -1.0)) == 5.0 and str(cues[0]["unit_id"]) == "player_0"
+		and str(cues[0]["side"]) == "player", "cue keeps unit, side and source time")
+	for i in 40:
 		view._process(dt)
-		if burst_frame < 0 and cues.size() > 1:
-			burst_frame = i
-	_check(ids.call() == ["evolution_charge", "evolution"], "morph end -> reveal once (%s)" % [ids.call()])
-	_check(burst_frame >= int(UnitView.EVO_MORPH_TIME / dt) - 2, "reveal waits for the morph (frame %d)" % burst_frame)
-	_check(cues.size() > 1 and is_equal_approx(float(cues[1]["time"]), 5.0 + UnitView.EVO_MORPH_TIME), "reveal cue time = event time + morph")
-	# 低特效：没有变形段，只有一次揭晓声
+	_check(ids.call() == ["evolution"], "no delayed cue after evolution")
 	view.set_effect_density(0.3)
 	cues.clear()
 	view.handle_event({"type": "evolved", "unit_id": "opponent_0", "side": "opponent", "stage": 2})
-	for i in 40:
-		view._process(dt)
-	_check(ids.call() == ["evolution"], "low effects: single reveal cue (%s)" % [ids.call()])
-	_check(not cues[0].has("time"), "cue without source time stays untimed")
+	_check(ids.call() == ["evolution"], "low effects: one immediate cue")
+	_check(cues.size() == 1 and not cues[0].has("time"), "cue without source time stays untimed")
 	view.set_effect_density(1.0)
 	# 换下回收：当帧回收声；入场开球声对准落地开球（ENTER_BALL_TIME 之后），伙伴入场不放开球声
 	var bench: Array = sim.get_bench_units("player")

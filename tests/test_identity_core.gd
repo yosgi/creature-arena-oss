@@ -552,7 +552,7 @@ func _t_eff_damage() -> void:
 	var area := _find(_fire(sim, me, [{"do": "bonus_damage", "power": 5, "to": "area", "at": "self", "radius": 180}]), "damage", {"target_id": en.id})
 	_check(area.size() == 1, "area bonus damage around self")
 	var typed := _find(_fire(sim, me, [{"do": "bonus_damage", "power": 10, "type": "water"}], {"target": en}), "damage", {"target_id": en.id})
-	_check(typed.size() == 1 and is_equal_approx(float(typed[0]["effectiveness"]), sim.config.type_multiplier("water", en.type)), "effect type overrides the pseudo move type")
+	_check(typed.size() == 1 and is_equal_approx(float(typed[0]["effectiveness"]), sim.config.type_damage_multiplier("water", en.type, en.secondary_type)), "effect type overrides the pseudo move type")
 	# apply_status：target / self / area_enemy
 	_fire(sim, me, [{"do": "apply_status", "status": "slow", "duration": 2.0, "to": "target"}, {"do": "apply_status", "status": "atk_up", "duration": 2.0, "to": "self"}], {"target": en})
 	_check(en.has_status("slow") and me.has_status("atk_up"), "apply_status to target / self")

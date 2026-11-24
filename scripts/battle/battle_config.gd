@@ -892,13 +892,21 @@ func card_kind(id: String) -> String:
 	return String(card(id).get("kind", id))
 
 
-# 属性相克倍率，缺省 1.0。
+# 标准属性相克倍率，缺省 1.0。
 func type_multiplier(atk_type: String, def_type: String, secondary_type: String = "") -> float:
 	var row := _entry("type_chart", atk_type)
 	var mult := float(row.get(def_type, 1.0))
 	if secondary_type != "" and secondary_type != def_type:
 		mult *= float(row.get(secondary_type, 1.0))
 	return mult
+
+
+# 把双属性先合并，再缩小高于中性的伤害加成。混合克制与免疫仍按原表结算。
+func type_damage_multiplier(atk_type: String, def_type: String, secondary_type: String = "") -> float:
+	var matchup := type_multiplier(atk_type, def_type, secondary_type)
+	if matchup <= 1.0:
+		return matchup
+	return lerpf(1.0, matchup, clampf(get_float("damage", "type_advantage_scale", 1.0), 0.0, 1.0))
 
 
 # 地形对某招式属性的伤害倍率，缺省 1.0。

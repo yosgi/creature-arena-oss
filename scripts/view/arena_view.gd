@@ -47,8 +47,7 @@ extends Node2D
 # 公开接口（见 docs/battle_contract.md「画面、HUD、应用层接口」）：setup(sim, sprites)、set_field_rect(rect)、
 # set_viewer_side(side)、world_to_screen(p)、screen_to_world(p)、handle_event(ev)、set_aim_preview(preview)、
 # set_remote_mode(on)。sim 按鸭子类型访问契约中的公开字段（v3：partner、barrels、单位 v3 字段）。
-# 画面音效提示：信号 sfx_cue(ev) 发出只由画面时序决定的声音事件（不改 sim）——view_evolution_charge（剪影变形开始）、
-#   view_evolution_burst（揭晓爆发；低特效跳过变形时只有这一条）、view_ball_open（精灵球落地开球）、view_ball_recall（换下回收）。
+# 画面音效提示：sfx_cue(ev) 用于进化提示和精灵球收放时序。
 #   ev 带 unit_id / side；源事件有 time 时 time = 源事件时间 + 画面延迟，战斗屏按同一套过时规则决定是否发声，映射见 data/sfx_config.json。
 
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
@@ -65,6 +64,7 @@ const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const IdentityFx := preload("res://scripts/view/identity_fx.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const UnitSilhouette := preload("res://scripts/view/unit_silhouette.gdshader")
+const SILHOUETTE_TINT := 12.0  # 单位层材质用该红色通道值标记实色剪影。
 
 signal sfx_cue(ev: Dictionary)
 
@@ -251,7 +251,6 @@ var _ghosts: Array[Dictionary] = []
 var _speed_trails: Array[Dictionary] = []
 var _last_speed_trail: Dictionary = {}
 var _texts: Array[Dictionary] = []
-var _evo_pending: Dictionary = {}   # unit_id -> evolved 事件：剪影变形结束时再放揭晓特效与飘字
 var _cue_pending: Array[Dictionary] = []   # 延迟发出的音效提示：{at（画面 _time）, ev}，按加入顺序
 var _last_periodic_feedback: Dictionary = {} # legacy tick feedback gate
 var _periodic_totals: Dictionary = {} # unit/type/source relation -> one bounded display window
@@ -412,7 +411,6 @@ func setup(p_sim, p_sprites) -> void:
 	_speed_trails.clear()
 	_last_speed_trail.clear()
 	_texts.clear()
-	_evo_pending.clear()
 	_cue_pending.clear()
 	_last_periodic_feedback.clear()
 	_periodic_totals.clear()
@@ -1578,8 +1576,6 @@ func _process(delta: float) -> void:
 			_speed_trails.remove_at(i)
 	_sync_units(delta)
 	_flush_periodic_totals()
-	if not _evo_pending.is_empty():
-		_tick_evolutions()
 	if not _cue_pending.is_empty():
 		_flush_sfx_cues()
 	_ground.track(_views, _sim_terrain(), delta, is_low_effects())
@@ -1590,8 +1586,6 @@ func _process(delta: float) -> void:
 		for v in _views.values():
 			if v.visible and v.sprites != null and not active_sprite_sets.has(v.sprites):
 				active_sprite_sets.append(v.sprites)
-			if v.visible and v.evo_old_sprites != null and not active_sprite_sets.has(v.evo_old_sprites):
-				active_sprite_sets.append(v.evo_old_sprites)   # 进化变形中仍要画旧形态
 		sprites.trim_inactive_animations(active_sprite_sets)
 	_sync_telegraphs(delta)
 	_sync_barrels(delta)
@@ -2917,12 +2911,11 @@ func _ball_enter_fx(v, ev: Dictionary = {}) -> void:
 	_sfx_cue("view_ball_open", v, ev, UnitView.ENTER_BALL_TIME)
 
 
-# 画面音效提示（见文件头）：delay > 0 时在画面时钟走过 delay 后发出（同一时刻到期的按加入顺序）；
-# src_age = 源事件到现在画面已走过的时长（进化揭晓 = 变形时长），只用于给提示补上时间戳
-func _sfx_cue(type: String, v, src: Dictionary, delay: float = 0.0, src_age: float = 0.0) -> void:
+# 画面音效提示：delay > 0 时按画面时钟延后发出。
+func _sfx_cue(type: String, v, src: Dictionary, delay: float = 0.0) -> void:
 	var cue := {"type": type, "unit_id": str(v.unit_id), "side": str(v.side)}
 	if src.has("time"):
-		cue["time"] = float(src["time"]) + src_age + delay
+		cue["time"] = float(src["time"]) + delay
 	if delay <= 0.0:
 		sfx_cue.emit(cue)
 	else:
@@ -2961,7 +2954,7 @@ func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 		ci.draw_line(to, c, Color(1, 0.86, 0.82, 0.85 * ba) if not partner else Color(rc.lightened(0.6), 0.85 * ba), 2.0)
 	# 单位层材质的实色剪影标记（r >= 8）：白色剪影迅速转为纯红，饱和色精灵也不会残留原色
 	var red := 0.0 if partner else minf(1.0, p * 5.0)
-	var tint := Color(UnitView.EVO_SIL, lerpf(1.0, 0.28, red), lerpf(1.0, 0.25, red))
+	var tint := Color(SILHOUETTE_TINT, lerpf(1.0, 0.28, red), lerpf(1.0, 0.25, red))
 	ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5, sz), false, Color(tint, 1.0 - maxf(0.0, p - 0.8) * 5.0))
 	EffectLayer.draw_ball(ci, to, 8.0, 0.0, ball_a, rc if partner else EffectLayer.BALL_RED)
 	if p > 0.75:
@@ -3123,71 +3116,12 @@ func _on_partner_skill(ev: Dictionary) -> void:
 
 # ---------------------------------------------------------------- v3 事件：进化 / 状态 / 技能
 
-# 进化分两段：先是单位自身的白色剪影新旧交替（UnitView，约 1 秒，越切越快），
-# 结束瞬间再放光柱 / 爆光 / 圆环 / 火花、飘字与闪屏。低特效模式跳过交替，立即揭晓。
 func _on_evolved(ev: Dictionary) -> void:
-	var uid: String = str(ev.get("unit_id", ""))
-	var v = _ensure_view(uid)
-	if v == null:
+	var v = _ensure_view(str(ev.get("unit_id", "")))
+	if v == null or not v.visible or v.faint_time >= 0.0 or not _end_beat.is_empty():
 		return
-	var low := is_low_effects()
-	v.on_evolved(not low)
-	if low:
-		# 低特效：没有变形段，只放一次揭晓声
-		_sfx_cue("view_evolution_burst", v, ev)
-		_evo_burst(v, ev)
-		return
-	_evo_pending[uid] = ev
-	# 变形段配上升蓄力声，揭晓声留到 _tick_evolutions 放爆发时
-	_sfx_cue("view_evolution_charge", v, ev)
-	# 起手：金光向身体收拢，提示即将进化
-	var body_k := _body_vfx_scale(v)
-	_fx.spawn_prim("converge", _body(v), _body(v), GOLD, {"r": 46.0, "n": 10, "life": 0.55}, body_k)
-	_fx.spawn_ring(v.position, 58.0 * body_k, 12.0 * body_k, GOLD, 3.0, 0.45, 0.45)
-
-
-# 剪影变形结束（evo_morph 归零）的单位放揭晓特效；中途倒下 / 下场则放弃
-func _tick_evolutions() -> void:
-	for uid in _evo_pending.keys():
-		var v = _views.get(uid)
-		if v == null:
-			_evo_pending.erase(uid)
-		elif v.evo_morph <= 0.0:
-			var ev: Dictionary = _evo_pending[uid]
-			_evo_pending.erase(uid)
-			# 变形途中对战已结束（收尾演出开始）：只露出新形态，不再放揭晓爆光 / 音效盖过结果
-			if v.visible and v.faint_time < 0.0 and _end_beat.is_empty():
-				_sfx_cue("view_evolution_burst", v, ev, 0.0, UnitView.EVO_MORPH_TIME)
-				_evo_burst(v, ev)
-
-
-func _evo_burst(v, ev: Dictionary) -> void:
-	var c: Vector2 = v.position
-	var body := _body(v)
-	var body_k := _body_vfx_scale(v)
-	var low := is_low_effects()
-	_pfx.spawn_pillars(c, GOLD, 1.1)
-	if not low:
-		# 两侧圣光柱夹住单位（不压在身上，新形态保持可见）；爆光只取前几帧亮的部分，不留烟
-		var side := (float(v.radius) + 16.0) * body_k
-		var size := 72.0 * body_k
-		var holy := AssetVfx.frames("pillar_holy")
-		for sx in [-1.0, 1.0]:
-			_pfx.spawn_asset(c + Vector2(sx * side, -size * 0.5 + 4.0), size, holy, 0.45)
-	_pfx.spawn_asset(body, 80.0 * body_k, AssetVfx.frames("burst_holy"), 0.26)
-	_fx.spawn_ring(body, 6.0, 72.0 * body_k, GOLD, 6.0, 0.6)
-	_fx.spawn_ring(c, 10.0, 64.0 * body_k, Color.WHITE, 4.0, 0.5, 0.45)
-	_fx.spawn_sparks(body, GOLD, 14, 56.0 * body_k, 0.6)
-	var uid: String = str(v.unit_id)
-	var u = _unit(uid)
-	var stage: int = int(ev.get("stage", 2))
-	var name_ref := BattleText.creature_ref(str(u.creature_id) if u != null else "", stage, _cfg)
-	var nk: String = str(ev.get("name_key", ""))
-	if nk != "":
-		name_ref = BattleText.content_ref(nk, str(name_ref.get("fb", "")))
-	_spawn_key("battle.fx.evolved", {"name": name_ref, "stage": stage}, c + Vector2(0, -BODY_HEIGHT * 4.4), GOLD, 40.0, 1.6)
-	_flash_t = FLASH_LIFE * 0.6
-	_flash_color = GOLD.lightened(0.5)
+	v.on_evolved()
+	_sfx_cue("view_evolution_burst", v, ev)
 
 
 func _on_status_applied(ev: Dictionary) -> void:
@@ -3795,7 +3729,7 @@ func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: flo
 				return
 	var ref: Dictionary = entry.get("ref", {})
 	var key := str(ref.get("loc", ""))
-	var major := size >= 48.0 or key in ["battle.fx.protected", "battle.fx.crit", "battle.fx.evolved"]
+	var major := size >= 48.0 or key in ["battle.fx.protected", "battle.fx.crit"]
 	entry["priority"] = int(entry.get("priority", 2 if major else 1))
 	while _texts.size() >= cap:
 		var victim := 0

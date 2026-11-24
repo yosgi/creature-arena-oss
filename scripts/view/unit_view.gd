@@ -39,12 +39,7 @@ const REMOTE_RATE := 14.0        # 远程插值指数逼近速率（1/秒）：�
 const REMOTE_SNAP_DIST := 96.0   # 超过该距离直接跳到目标（换人出生点等瞬移）
 const REMOTE_TURN_MARGIN := 0.14  # 八方向边界额外约 8°，抑制快照在边界两侧来回切换
 const REMOTE_TURN_HOLD := 0.09    # 非攻击转身后短暂保持；大幅转向仍立即响应
-const EVO_FLASH_TIME := 0.45     # 进化揭晓：金白 → 新形态原色
-const EVO_AURA_TIME := 1.8
-const EVO_MORPH_TIME := 1.0      # 进化变形：新旧形态白色剪影交替的总时长
-const EVO_SWAPS := 9.0           # 变形期间的形态切换次数（越往后越快）
-const EVO_OLD_KEEP := 0.5        # 阶段先于进化事件切换时，旧形态保留多久等待事件
-const EVO_SIL := 12.0            # 调制色 r 取此值 = 实色剪影标记（arena_view 单位层材质，见 unit_silhouette.gdshader）
+const EVOLUTION_CUE_TIME := 0.28
 const STAGE_SCALE_STEP := 0.06   # 快照没有 visual_scale 时：每进化一阶体型放大（缺进化形态图时也能看出变化）
 const SCALE_TRANSITION := 0.45   # 体型切换过渡时长（秒）
 const SCALE_BUMP := 0.12         # 过渡中的短暂额外放大
@@ -139,12 +134,7 @@ var status_sources: Dictionary = {}  # 本地核心的 status_sources（{id: {so
 var signature_cooldown := 0.0
 var sig_ready_t := 0.0           # 专属牌生成以来的秒数（快照之间本地连续递增）
 var _sig_ready_sim := -1.0
-var evo_flash := 0.0
-var evo_aura := 0.0
-var evo_morph := 0.0             # >0：进化变形中（剩余秒数），结束时转入揭晓闪光
-var evo_old_sprites = null       # 变形期间的旧形态 SpriteSet（阶段切换前留下）
-var _evo_old_scale := 1.0
-var _evo_old_age := 0.0
+var evolution_cue := 0.0
 var stage_sprites: Dictionary = {}   # stage -> SpriteSet（配置给出阶段 sprite_dir 时）
 var stage_sprite_dirs: Dictionary = {} # stage -> sprite_dir；到达该阶段才解码
 var sprite_library = null
@@ -287,9 +277,7 @@ func update(delta: float, u) -> void:
 	_read_v5(u, delta, false)
 	# 顿帧期间受击相关的画面计时与动画停住（vd = 画面时钟增量）
 	var vd := tick_hit_stop(delta)
-	evo_flash = maxf(0.0, evo_flash - delta)
-	evo_aura = maxf(0.0, evo_aura - delta)
-	_tick_evo_morph(delta)
+	evolution_cue = maxf(0.0, evolution_cue - delta)
 	counter_flash = maxf(0.0, counter_flash - delta)
 	squash_t = maxf(0.0, squash_t - vd)
 	var s: String = str(u.state)
@@ -351,11 +339,6 @@ func _read_v3(u, delta: float) -> void:
 	max_stage = maxi(stage, int(_g(u, "max_evolution_stage", 1)))
 	if stage != evolution_stage:
 		evolution_stage = stage
-		if evo_morph <= 0.0:
-			# 进化事件可能晚于快照到达：先留下旧形态，on_evolved 时取用
-			evo_old_sprites = sprites
-			_evo_old_scale = visual_scale
-			_evo_old_age = 0.0
 		var alt = stage_sprites.get(stage)
 		if alt == null and sprite_library != null and stage_sprite_dirs.has(stage):
 			var loaded = sprite_library.get_sprite_set(str(stage_sprite_dirs[stage]), placeholder_color)
@@ -497,50 +480,8 @@ func status_stacks(sid: String) -> int:
 	return int((e as Dictionary).get("stacks", 1)) if e is Dictionary else 0
 
 
-# morph = false（低特效）：跳过剪影交替，直接揭晓闪光
-func on_evolved(morph: bool = true) -> void:
-	motion.cancel()
-	if not morph:
-		evo_morph = 0.0
-		evo_old_sprites = null
-		evo_flash = EVO_FLASH_TIME
-		evo_aura = EVO_AURA_TIME
-		return
-	if evo_old_sprites == null or _evo_old_age > EVO_OLD_KEEP:
-		evo_old_sprites = sprites
-		_evo_old_scale = scale_shown
-	evo_morph = EVO_MORPH_TIME
-	evo_flash = 0.0
-
-
-# 变形倒计时；结束时转入揭晓闪光与光环（全屏特效由 arena_view 在同一时刻补上）
-func _tick_evo_morph(delta: float) -> void:
-	if evo_morph <= 0.0:
-		_evo_old_age += delta
-		if evo_old_sprites != null and _evo_old_age > EVO_OLD_KEEP:
-			evo_old_sprites = null
-		return
-	if faint_time >= 0.0:
-		# 变形中倒下：直接收尾，不再揭晓
-		evo_morph = 0.0
-		evo_old_sprites = null
-		return
-	evo_morph = maxf(0.0, evo_morph - delta)
-	if evo_morph <= 0.0:
-		evo_old_sprites = null
-		evo_flash = EVO_FLASH_TIME
-		evo_aura = EVO_AURA_TIME
-
-
-# 变形进度 0..1（未在变形时为 -1）
-func evo_morph_progress() -> float:
-	return 1.0 - evo_morph / EVO_MORPH_TIME if evo_morph > 0.0 else -1.0
-
-
-# 当前剪影显示新形态还是旧形态：切换点按 p² 分布，越往后切得越快
-func evo_shows_new() -> bool:
-	var p := evo_morph_progress()
-	return p < 0.0 or int(EVO_SWAPS * p * p) % 2 == 1
+func on_evolved() -> void:
+	evolution_cue = EVOLUTION_CUE_TIME
 
 
 func _on_state_changed(old: String, s: String) -> void:
@@ -577,6 +518,7 @@ func start_faint() -> void:
 	if faint_time < 0.0:
 		motion.cancel()
 		faint_time = 0.0
+		evolution_cue = 0.0
 		_set_anim("faint", true)
 		windup_t = -1.0
 
@@ -588,6 +530,7 @@ func start_enter(ball: float = 0.0) -> void:
 	enter_hold = maxf(0.0, ball)
 	alive_view = true
 	faint_time = -1.0
+	evolution_cue = 0.0
 
 
 func on_attack_started(move_id: String, p_target_id: String, windup: float, kind: String = "melee", direction: Vector2 = Vector2.ZERO) -> void:
@@ -699,7 +642,7 @@ func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) ->
 
 func posed_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
 	var rect := sprite_rect(tex, extra_scale)
-	return motion.apply(rect, position - Vector2(0, hop_height)) if faint_time < 0.0 and evo_morph <= 0.0 else rect
+	return motion.apply(rect, position - Vector2(0, hop_height)) if faint_time < 0.0 else rect
 
 
 # 透明度：入场闪烁渐显、倒地淡出
@@ -721,8 +664,6 @@ func current_alpha() -> float:
 
 func current_scale() -> float:
 	var base := scale_shown
-	if evo_flash > 0.0:
-		base *= 1.0 + 0.18 * sin((1.0 - evo_flash / EVO_FLASH_TIME) * PI)
 	if enter_timer > 0.0:
 		var p := 1.0 - enter_timer / ENTER_TIME
 		# 轻微回弹
@@ -767,11 +708,9 @@ func draw_ground(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 		if max_stage > 1 and evolution_stage >= max_stage:
 			# 最终形态：常驻细金环
 			ci.draw_arc(Vector2.ZERO, r + 11.0, 0.0, TAU, 40, Color(GOLD, 0.55 * a), 2.0, true)
-		if evo_aura > 0.0:
-			var k2 := evo_aura / EVO_AURA_TIME
-			var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.012)
-			ci.draw_circle(Vector2.ZERO, r + 14.0 + 6.0 * pulse, Color(GOLD, 0.22 * k2 * a))
-			ci.draw_arc(Vector2.ZERO, r + 16.0 + 6.0 * pulse, 0.0, TAU, 40, Color(GOLD, 0.8 * k2 * a), 3.0, true)
+		if evolution_cue > 0.0:
+			var fade := evolution_cue / EVOLUTION_CUE_TIME
+			ci.draw_arc(Vector2.ZERO, r + lerpf(14.0, 6.0, fade), 0.0, TAU, 32, Color(GOLD, 0.55 * fade * a), 2.0, true)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -779,9 +718,6 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 	var tex := current_texture()
 	var a := current_alpha()
 	if tex == null or a <= 0.01:
-		return
-	if evo_morph > 0.0:
-		_draw_evo_morph(ci, now, a)
 		return
 	var r := _squashed(posed_rect(tex, current_scale()))
 	r.position += shake_offset(now)
@@ -802,10 +738,8 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 	if flash_timer > 0.0 or enter_timer > ENTER_TIME * 0.5:
 		# 超过 1 的调制在兼容渲染器中会被夹到接近纯白，用作闪白
 		mod = Color(4.0, 4.0, 4.0, a)
-	elif evo_flash > 0.0:
-		# 进化揭晓：金白剪影迅速褪回新形态原色
-		var k := evo_flash / EVO_FLASH_TIME
-		mod = mod.lerp(Color(4.0, 3.6, 2.2, a), k * k)
+	elif evolution_cue > 0.0 and faint_time < 0.0:
+		mod *= Color(1.12, 1.06, 1.0).lerp(Color.WHITE, 1.0 - evolution_cue / EVOLUTION_CUE_TIME)
 	ci.draw_texture_rect(tex, r, false, mod)
 
 
@@ -820,48 +754,6 @@ func _squashed(r: Rect2) -> Rect2:
 	r = Rect2(foot.x - r.size.x * sx * 0.5, foot.y - r.size.y * sy, r.size.x * sx, r.size.y * sy)
 	r.position += _squash_dir * 3.0 * k
 	return r
-
-
-# 某一套精灵的当前帧（旧形态缺该动作时退回 idle）
-func _frame_of(sprite_set) -> Texture2D:
-	if sprite_set == null:
-		return null
-	var an = sprite_set.get_anim(anim_name)
-	if an == null:
-		an = sprite_set.get_anim("idle")
-	return an.get_frame(dir, anim_time, an.loop) if an != null else null
-
-
-# 进化变形：新旧形态的白色剪影越切越快，背后金色柔光与描边；体型由旧向新过渡。
-# 只换贴图与调制，位置、受击抖动 / 击退照常，HP 条不受影响。
-func _draw_evo_morph(ci: CanvasItem, now: float, a: float) -> void:
-	var p := evo_morph_progress()
-	var show_new := evo_shows_new() or evo_old_sprites == null
-	var src = sprites if show_new else evo_old_sprites
-	var tex := _frame_of(src)
-	if tex == null:
-		src = sprites
-		show_new = true
-		tex = current_texture()
-		if tex == null:
-			return
-	# 两种形态的体型逐步靠拢：旧形态从原体型略涨，新形态从略小涨到目标
-	var k := lerpf(0.6, 1.0, p) if show_new else lerpf(0.0, 0.4, p)
-	var sc := lerpf(_evo_old_scale, visual_scale, k) * (1.0 + 0.06 * sin(p * PI))
-	var r := _squashed(sprite_rect(tex, sc, src))
-	r.position += shake_offset(now)
-	var c := r.get_center()
-	var rad := maxf(r.size.x, r.size.y) * 0.42
-	var glow := (0.55 + 0.45 * p) * a
-	ci.draw_circle(c, rad * 1.25, Color(GOLD, 0.12 * glow))
-	ci.draw_circle(c, rad * 0.95, Color(GOLD, 0.18 * glow))
-	ci.draw_circle(c, rad * 0.6, Color(GOLD.lightened(0.4), 0.22 * glow))
-	ci.draw_texture_rect(tex, r.grow(4.0), false, Color(EVO_SIL, 0.8, 0.32, 0.8 * a))
-	# 开头 0.12 秒由原色渐白；受击时剪影偏红，保留命中反馈
-	var w := clampf(p / 0.12, 0.0, 1.0)
-	if w < 1.0:
-		ci.draw_texture_rect(tex, r, false, Color(1, 1, 1, a))
-	ci.draw_texture_rect(tex, r, false, Color(EVO_SIL, 0.55, 0.55, a) if flash_timer > 0.0 else Color(EVO_SIL, 1.0, 1.0, a * w))
 
 
 func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2")) -> void:

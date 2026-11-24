@@ -159,7 +159,8 @@ func get_partner_targets(side: String) -> Array   # 可被伙伴牌指定的队�
 - **精灵球与抽牌**：见上。初始手牌 `start_hand` 张由 sim RNG 抽取，开局发 `card_drawn`（reason=start）。
 - **专属绝招**：每只宝可梦一个蓄力进度 0..1，**只在该宝可梦在场（非 entering）时**按 `1/charge_seconds` 每秒和命中加速增长；下场时保留并暂停。满 1.0 时生成一张该宝可梦的 signature 卡（`card.unit_id` 为所属单位），进度停在 1.0，直到该卡被打出（同一宝可梦最多持有一张）。signature 卡**不计入 hand_max**，只在所属宝可梦在场且不在 entering / channeling 时可打出。打出后进度归 0 重新蓄力；`cooldown_after_play` > 0 时先等待该时长。
 - **绝招结算**：打出时以目标点确定预警区域（circle：中心 = 目标点，距施放者超过 range 时截到 range；line：起点 = 施放者当前位置，方向指向目标点，长度 = range），**区域在打出瞬间固定**。施放者进入 `channeling` 状态 `windup` 秒，期间发 `signature_telegraph`；结束时对区域内所有可被攻击的敌方单位按伤害公式结算（护盾、地形同样生效），发 `signature_resolved`。施放者在预警期间倒地或下场则取消，发 `signature_cancelled`（卡已消耗）。
-- **伤害公式**：`power × attack / defense × type_chart × terrain.type_multiplier × (1 − shield) × rng(1 ± variance)`，取整，下限 `damage.min`。
+- **伤害公式**：`power × attack / defense × type_damage_multiplier × terrain.type_multiplier × (1 − shield) × rng(1 ± variance)`，取整，下限 `damage.min`。
+- **属性伤害倍率**：按 `type_chart` 合并双属性，合并结果高于 1 时按 `damage.type_advantage_scale` 保留伤害加成。默认单弱点 1.4 倍，双弱点 2.2 倍。
 - **胜负**：同 v1（全灭判负、同 tick 全灭 draw、超时按剩余 HP 比例）。倒地自动派出后备（不消耗卡牌）。
 
 ## 核心类与公开接口

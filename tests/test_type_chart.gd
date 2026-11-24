@@ -35,6 +35,14 @@ func _initialize() -> void:
 		failures.append("dual resistance does not multiply to 0.25x")
 	if not is_zero_approx(cfg.type_multiplier("electric", "water", "ground")):
 		failures.append("dual immunity does not override weakness")
+	var damage_examples := [
+		["rock", "fire", "", 1.4], ["rock", "fire", "flying", 2.2], ["rock", "fire", "fighting", 1.0],
+		["grass", "grass", "poison", 0.25], ["electric", "water", "ground", 0.0],
+	]
+	for example in damage_examples:
+		var actual: float = cfg.type_damage_multiplier(example[0], example[1], example[2])
+		if not is_equal_approx(actual, example[3]):
+			failures.append("battle type multiplier %s -> %s/%s: %s" % [example[0], example[1], example[2], actual])
 	for creature in cfg.data["creatures"].values():
 		if not TYPES.has(String(creature.get("type", ""))):
 			failures.append("creature has unsupported primary type")
@@ -59,6 +67,26 @@ func _initialize() -> void:
 		unit.apply_stage(creature, int(form.get("stage", 1)))
 		if unit.type != String(form.get("type", "")) or unit.secondary_type != String(form.get("secondary_type", "")):
 			failures.append("wrong typing for %s" % form.get("id", ""))
+	# Reuse one attacker/target so the damage and estimates differ only by typing.
+	cfg.data["damage"]["variance"] = 0.0
+	cfg.data["combat"].erase("crit")
+	cfg.data["moves"]["tackle"]["type"] = "rock"
+	var matchup_sim = BattleSim.new(cfg, 21)
+	var source = matchup_sim.get_active_unit("player")
+	var defender = matchup_sim.get_active_unit("opponent")
+	defender.secondary_type = ""
+	defender.type = "normal"
+	var neutral: float = matchup_sim.estimate_damage(source, defender, "tackle")
+	defender.type = "fire"
+	var single: Dictionary = matchup_sim.compute_damage(source, defender, "tackle")
+	if not is_equal_approx(single["effectiveness"], 1.4) or single["amount"] != roundi(neutral * 1.4):
+		failures.append("single weakness combat damage")
+	defender.secondary_type = "flying"
+	var dual: Dictionary = matchup_sim.compute_damage(source, defender, "tackle")
+	if not is_equal_approx(dual["effectiveness"], 2.2) or dual["amount"] != roundi(neutral * 2.2) \
+			or not is_equal_approx(matchup_sim.estimate_damage(source, defender, "tackle"), neutral * 2.2):
+		failures.append("double weakness damage and AI estimate")
+	cfg.data["moves"]["tackle"]["type"] = "normal"
 	(cfg.data["moves"]["tackle"] as Dictionary)["status"] = "burn"
 	var sim = BattleSim.new(cfg, 17)
 	var attacker = sim.units[String(sim.active["player"])]

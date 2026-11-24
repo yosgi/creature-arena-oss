@@ -2139,7 +2139,7 @@ func basic_attack_multiplier(attacker, move_id: String, mv: Dictionary) -> float
 func compute_damage(attacker, target, move_id: String, from_partner: bool = false, override: Dictionary = {}) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	var mtype := String(override.get("type", mv.get("type", "normal")))
-	var effectiveness: float = config.type_multiplier(mtype, target.type, target.secondary_type)
+	var effectiveness: float = config.type_damage_multiplier(mtype, target.type, target.secondary_type)
 	if effectiveness <= 0.0:
 		return {"amount": 0, "effectiveness": 0.0, "terrain_multiplier": 1.0, "shield_multiplier": 1.0, "critical": false}
 	var terrain_mult: float = config.terrain_type_multiplier(terrain, mtype) * UltimatePatterns.attack_mult(self, attacker, mtype)
@@ -2173,7 +2173,7 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 	var crit_cfg: Dictionary = config.section("combat").get("crit", {}) if config.section("combat").get("crit", {}) is Dictionary else {}
 	var crit_exp := 1.0 + crit_rate(attacker, target, move_id) * (maxf(1.0, float(crit_cfg.get("mult", 1.0))) - 1.0)
 	var pmult: float = partner_mult("attack_mult") if attacker.is_partner else 1.0
-	return power * basic_attack_multiplier(attacker, move_id, mv) * _move_offense(attacker, mv) / effective_defense(target) * config.type_multiplier(mtype, target.type, target.secondary_type) \
+	return power * basic_attack_multiplier(attacker, move_id, mv) * _move_offense(attacker, mv) / effective_defense(target) * config.type_damage_multiplier(mtype, target.type, target.secondary_type) \
 		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
 
 

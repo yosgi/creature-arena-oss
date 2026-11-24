@@ -229,7 +229,8 @@
 },
   "damage": {
     "variance": 0.1,
-    "min": 1
+    "min": 1,
+    "type_advantage_scale": 0.4
   },
   "combat": {
     "action_start_interval": 2.25,
