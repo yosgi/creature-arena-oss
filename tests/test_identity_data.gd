@@ -41,7 +41,10 @@ const FORM_FIELDS: Array[String] = ["stage", "role_source", "source_url", "sourc
 # 预警无基础伤害（base_damage_scale = 0，如地震）的绝招由每次造成伤害的脉冲触发 signature_hit（UltimatePatterns.pulse），
 # 一次施放可能触发多次。只允许下列规则搭配这类绝招，且 ICD 必须盖过整段脉冲窗口（每次施放只触发一次）；
 # 新增组合需评审后加入此表。地震：三次冲击间隔 0.9 秒，首末冲击相距 1.8 秒。
-const ZERO_BASE_SIGNATURE_HIT_ALLOWED := {"nidoran-m:quake_follow": 1.8}
+const ZERO_BASE_SIGNATURE_HIT_ALLOWED := {
+	"nidoran-m:quake_follow": 1.8,
+	"bulbasaur:frenzy_mark": 1.2, # Three root strikes with a 0.6 s interval.
+}
 const TEXT_KEYS: Array[String] = ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
 const STAT_RANGE := Vector2(0.7, 1.4)
 const ACTION_RANGE := Vector2(0.6, 1.5)

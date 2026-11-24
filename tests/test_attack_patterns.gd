@@ -417,14 +417,23 @@ func _test_frenzy_plant_lane() -> void:
 		sim._update_telegraphs()
 	_check(warning["shape"] == "line" and target.hp == initial_hp, "Frenzy Plant warns along its lane before damage starts")
 	sim.drain_events()
+	var frenzy_marks := 0
 	for beat in 3:
 		var spot := Ultimate.lane_strike_center(warning["origin"], warning["direction"], warning["length"], beat, 3)
 		var radius := Ultimate.lane_strike_radius(float(warning["width"]))
 		target.position = spot + Vector2.DOWN * (radius + target.radius + 2.0) if beat == 1 else spot
+		var pulses: Array = []
 		for i in int(round(0.6 / sim.tick_delta)):
 			Ultimate.tick(sim)
-		var pulses := _events(sim, "ultimate_pulse")
+			sim.identity.tick(sim, sim.tick_delta)
+			for event in sim.drain_events():
+				if event["type"] == "ultimate_pulse":
+					pulses.append(event)
+				elif event["type"] == "identity_proc" and event["rule_id"] == "frenzy_mark":
+					frenzy_marks += 1
 		_check(pulses.size() == 1 and pulses[0]["center"].is_equal_approx(spot) and pulses[0]["radius"] == radius,
 			"each root erupts in the marked area")
 		if pulses.size() == 1:
 			_check(pulses[0]["hit_ids"].has(target.id) == (beat != 1), "the space immediately outside a root stays safe")
+
+	_check(frenzy_marks == 1, "the first and last root can hit the same target without granting the mark twice")

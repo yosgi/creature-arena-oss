@@ -96,7 +96,7 @@
           "trigger": {
             "on": "hit",
             "moves": [
-              "canon_water_pulse"
+              "curated_lapras_ice_beam"
             ],
             "require": {
               "target_status": "slow"
@@ -121,7 +121,7 @@
           "trigger": {
             "on": "hit",
             "moves": [
-              "canon_water_pulse"
+              "curated_lapras_ice_beam"
             ],
             "require": {
               "distance_max": 70

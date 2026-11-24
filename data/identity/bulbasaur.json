@@ -414,7 +414,7 @@
           "trigger": {
             "on": "signature_hit"
           },
-          "icd": 1.0,
+          "icd": 1.5,
           "icd_scope": "target",
           "effects": [
             {
