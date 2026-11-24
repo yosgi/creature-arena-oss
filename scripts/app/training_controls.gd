@@ -127,7 +127,7 @@ func _build_picker() -> void:
 func _build_form_rows() -> void:
 	for raw in session.content.forms:
 		var id := String(raw["id"])
-		if session.config.creature(session.content.family_of(id)).is_empty():
+		if not session.can_select_form(id):
 			continue
 		var dex := "%03d" % int(raw.get("dex", 0))
 		var button := _button(form_rows, "Pick_" + id, UiStyle.LINK_ACCENT, _select.bind(id))

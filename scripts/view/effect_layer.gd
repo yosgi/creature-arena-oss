@@ -1490,6 +1490,28 @@ func _draw_move_wave(e: Dictionary, p: float) -> void:
 		draw_circle(q, (2.0 + float(i % 2)) * scale, Color(0.88, 0.98, 1.0, fade))
 
 
+# Swept, pointed blade with a bright cutting edge and a thin red trail.
+func _draw_scissor_edge(center: Vector2, axis: Vector2, reach: float, progress: float, echo: bool) -> void:
+	if progress < 0.0:
+		return
+	var reveal := smoothstep(0.0, 0.25, progress)
+	var fade := 1.0 - smoothstep(0.47, 1.0, progress)
+	var width := (5.0 if echo else 15.0) * (0.55 + 0.45 * fade)
+	var side := axis.orthogonal()
+	var start := center - axis * reach
+	var tip := start.lerp(center + axis * reach, reveal)
+	var middle := start.lerp(tip, 0.53)
+	if reveal < 0.035:
+		return
+	draw_colored_polygon(PackedVector2Array([start, middle + side * width, tip, middle - side * width * 0.57]),
+		Color("bd342c", fade * (0.63 if echo else 0.97)))
+	draw_colored_polygon(PackedVector2Array([start, middle + side * width * 0.29, tip, middle - side * width * 0.21]),
+		Color("ffe7c8", fade))
+	if not echo:
+		draw_line(start.lerp(tip, 0.25) + side * width * 0.86, start.lerp(tip, 0.85) + side * width * 0.44,
+			Color("f87666", fade * 0.70), 2.0, true)
+
+
 func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	var start: Vector2 = e["pos"]
 	var end: Vector2 = e["to"]
@@ -1502,6 +1524,20 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	if alpha < 0.025:
 		return
 	match style:
+		"cross_cut":
+			if released:
+				var slope := clampf(axis.x * 0.16, -0.16, 0.16)
+				_draw_scissor_edge(start, Vector2.from_angle(PI * 0.25 + slope), radius, p, false)
+				_draw_scissor_edge(start, Vector2.from_angle(-PI * 0.25 + slope), radius * 0.94, p - 0.18, false)
+			else:
+				var glow := smoothstep(0.17, 0.79, p) * alpha
+				for sign_value in [-1.0, 1.0]:
+					var offset := side * float(sign_value) * lerpf(29.0, 19.0, p)
+					var tip := start + axis * 38.0 + offset * 0.35
+					draw_line(start - axis * 9.0 + offset, tip, Color("f77367", glow * 0.82), 3.0, true)
+					draw_line(tip - axis * 12.0, tip, Color("fff0db", glow), 2.0, true)
+		"cross_echo":
+			_draw_scissor_edge(start, axis.rotated(0.62), radius * 0.72, p, true)
 		"mew", "mewtwo":
 			draw_psychic_focus(self, start, radius, style == "mewtwo", p, p * 1.8)
 		"mew_impact", "mewtwo_impact":

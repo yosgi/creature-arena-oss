@@ -47,9 +47,12 @@ func _test_roster(training: TrainingSession) -> void:
 		"training starts with the selected final form")
 	_check(training.sim.get_active_unit("player").move_ids.has("adventure_flame_pounce"), "training includes adventure's third skill")
 	_check(training.set_fighter("opponent", "articuno"), "training can pick a form outside adventure without a save")
-	_check(training.set_fighter("player", "pichu"), "training can pick a starter stage independently")
-	_check(training.sim.get_active_unit("player").form_id == "pichu" and training.sim.get_active_unit("opponent").form_id == "articuno",
-		"changing one fighter keeps the other selection")
+	_check(not training.set_fighter("player", "pichu") and not training.set_fighter("opponent", "pikachu"),
+		"both seats reject non-final forms")
+	_check(training.set_fighter("player", "raichu") and training.sim.get_active_unit("player").form_id == "raichu" \
+		and training.sim.get_active_unit("opponent").form_id == "articuno", "one side can change to a final form independently")
+	for form in ["vaporeon", "jolteon", "flareon", "espeon", "umbreon", "scizor", "tauros"]:
+		_check(training.can_select_form(form), "%s stays available for training" % form)
 	_check(not training.set_fighter("player", "invalid"), "invalid form leaves match intact")
 
 
@@ -133,6 +136,8 @@ func _test_screen(training: TrainingSession) -> void:
 	var controls = screen.training_controls
 	_check(controls != null and controls.field_rect().size.y > 300.0, "training fits the arena independently of the ordinary HUD")
 	controls.player_button.pressed.emit()
+	_check(controls.find_child("Pick_charmander", true, false) == null and controls.find_child("Pick_charmeleon", true, false) == null \
+		and controls.find_child("Pick_charizard", true, false) != null, "the picker lists only final forms")
 	controls.search.text = "mewtwo"
 	controls.search.text_changed.emit("mewtwo")
 	var row: Button = controls.find_child("Pick_mewtwo", true, false)

@@ -1,6 +1,7 @@
 extends "res://scripts/app/solo_session.gd"
 
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
 var content = null
 var chosen: Dictionary = {"player": "charizard", "opponent": "blastoise"}
@@ -32,8 +33,15 @@ func _make_sim(rng_seed: int, match_config):
 	return battle
 
 
+func can_select_form(form_id: String) -> bool:
+	var creature: Dictionary = config.creature(content.family_of(form_id))
+	var stage := BattleUnit.max_stage_of(creature)
+	return not creature.is_empty() and content.form_stage(form_id) == stage \
+		and BattleUnit.stage_entry(creature, stage).get("form_id") == form_id
+
+
 func set_fighter(side: String, form_id: String) -> bool:
-	if not chosen.has(side) or content.form_stage(form_id) <= 0 or config.creature(content.family_of(form_id)).is_empty():
+	if not chosen.has(side) or not can_select_form(form_id):
 		return false
 	if chosen[side] != form_id:
 		chosen[side] = form_id

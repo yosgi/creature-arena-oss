@@ -87,6 +87,7 @@ func _run() -> void:
 	await _test_status_sprites()
 	await _test_ultimate_pattern_visuals()
 	await _test_ultimate_layers()
+	await _test_scizor_cross_cut()
 	await _test_ultimate_kick_cap()
 	await _test_impact_direction()
 	await _test_combat_circle_cues()
@@ -222,6 +223,39 @@ func _ult_round(view: Node2D, pattern: String) -> Dictionary:
 	for i in 30:
 		_tick_view(view, DT)
 	return out
+
+
+func _test_scizor_cross_cut() -> void:
+	var view := _make_view(MockSim.new())
+	var mid := "johto_scizor_x_scissor"
+	view._moves[mid] = {"kind": "signature", "type": "bug", "ultimate_pattern": "clones"}
+	var geometry := {"center": Vector2(220, 200), "origin": Vector2(220, 325), "direction": Vector2.UP, "radius": 76.0}
+	var warning := geometry.duplicate()
+	warning.merge({"type": "signature_telegraph", "telegraph_id": "scissor", "unit_id": "player_0", "side": "player",
+		"move_id": mid, "shape": "circle", "windup": 1.11})
+	for density in [1.0, 0.3]:
+		view.set_effect_density(density)
+		view.get_effect_layer().clear()
+		view.get_pixel_effect_layer().clear()
+		view.handle_event(warning)
+		view.handle_event({"type": "signature_resolved", "telegraph_id": "scissor", "unit_id": "player_0",
+			"move_id": mid, "geometry": geometry, "hit_ids": ["opponent_0"]})
+		var effects: Array = view.get_effect_layer().get("_effects")
+		_check(effects.size() == 1 and effects[0].get("style") == "cross_cut" and bool(effects[0].get("released")),
+			"X-Scissor replaces the generic burst with a cross cut at each effect setting")
+		_check(view.get_pixel_effect_layer().effect_count() == 0 and view.get_flash_alpha() == 0.0,
+			"X-Scissor does not use the generic elemental impact or a flash")
+		view.handle_event({"type": "ultimate_pulse", "unit_id": "player_0", "move_id": mid,
+			"pattern": "clones", "center": Vector2(260, 235), "origin": geometry["origin"],
+			"radius": 55.0, "hit_ids": []})
+		_check(effects.size() == 2 and effects[1].get("style") == "cross_echo", "clone pulses use a smaller follow-up blade")
+		view.handle_event({"type": "damage", "target_id": "opponent_0", "source_id": "player_0", "move_id": mid,
+			"amount": 32, "max_hp": 200, "critical": true})
+		_check(effects.size() == 2, "a critical X-Scissor leaves the blade silhouette free of the generic starburst")
+		for i in 8:
+			_tick_view(view, DT)
+			await process_frame
+	view.queue_free()
 
 
 func _test_ultimate_layers() -> void:

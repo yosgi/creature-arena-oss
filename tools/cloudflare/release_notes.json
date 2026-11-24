@@ -8,7 +8,8 @@
     "拼刀改用两边斩击各自的实际射程和朝向，长斩击在够得到彼此时也会迎击。",
     "单人冒险的 36 条进化路线各有第三个常规招式。喷火龙能突进贴身，水君会横滑闪避，巨钳螳螂可以用斩击截弹。图鉴里可查看每个形态的冒险招式。",
     "钢钳反切成功截弹后，巨钳螳螂能接连斩。水君横滑后能用极光束从新角度还手。皮卡丘的电网抓横移，束缚藤拦切入。",
-    "主菜单新增训练模式。双方都能从全图鉴换人并保持满血。对手可以仅走位、走位并攻击或原地静止。"
+    "主菜单新增训练模式。双方都能选择图鉴里的最终形态并保持满血。对手可以仅走位、走位并攻击或原地静止。",
+    "巨钳螳螂大招十字剪使用两道交叉的锋刃，后续残影各自斩出一道刀光。"
   ],
   "en": [
     "Spread shots show their fan and bursts have a beat for each shot. Guided shots leave curved trails, ricochets flash at the wall, and Mew's split shot highlights its three paths.",
@@ -19,6 +20,7 @@
     "Melee clashes use each swing’s real reach and direction, so longer swings can meet from farther apart.",
     "All 36 Solo Adventure evolution routes gain a third regular skill. Charizard can pounce in, Suicune can slide aside, and Scizor can cut incoming shots. Check each form’s Adventure skill in the Pokédex.",
     "Scizor can follow a successful parry with Fury Cutter. Suicune can answer a dodge with Aurora Beam. Volt Net catches lateral movement, and Binding Vine intercepts approaching foes.",
-    "Training Mode lets you choose either fighter from the full roster and practice with HP locked. Set the opponent to move only, move and attack, or stay still."
+    "Training Mode lets you choose either fighter from the final forms in the roster and practice with HP locked. Set the opponent to move only, move and attack, or stay still.",
+    "Scizor’s X-Scissor draws two sharp crossing blades, followed by quick slashes from its afterimages."
   ]
 }

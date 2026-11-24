@@ -2182,7 +2182,8 @@ func _show_damage(ev: Dictionary) -> void:
 	var crit: bool = bool(ev.get("critical", false))
 	if crit:
 		# 暴击保留金色标签和星形冲击；数字仍以来源队伍配色区分敌我。
-		_fx.spawn_crit(hit_pos, CRIT_COLOR, v.scale_shown)
+		if _signature_scene(move_id, src) != "cross_cut":
+			_fx.spawn_crit(hit_pos, CRIT_COLOR, v.scale_shown)
 		_spawn_raw(str(amount), base, damage_color.lightened(0.12), 60.0 * big)
 		_spawn_key("battle.fx.crit", {}, base + Vector2(0, -30), Color("fff1a8"), 34.0, 1.1)
 	elif eff > 1.01:
@@ -2301,6 +2302,8 @@ func _signature_scene(move_id: String, caster, form: String = "") -> String:
 			return "water"
 		"frenzy_plant":
 			return "vines"
+		"johto_scizor_x_scissor":
+			return "cross_cut"
 		"canon_future_sight":
 			if form.is_empty() and caster != null:
 				var unit = _unit(str(caster.unit_id))
@@ -2313,7 +2316,12 @@ func _signature_scene(move_id: String, caster, form: String = "") -> String:
 func _cast_signature_scene(caster, target: Vector2, style: String, windup: float, id: String) -> void:
 	var at: Vector2 = _body(caster)
 	var length: float = caster.position.distance_to(target)
-	if style in ["mew", "mewtwo"]:
+	if style == "cross_cut":
+		var direction: Vector2 = caster.position.direction_to(target)
+		if direction.is_zero_approx():
+			direction = SpriteLibrary.dir_vector(caster.dir)
+		_fx.spawn_signature_scene(style, at, at + direction * 40.0, 32.0, windup, false, id)
+	elif style in ["mew", "mewtwo"]:
 		_fx.spawn_signature_scene(style, target, target, 84.0, windup, false, id)
 		_fx.spawn_ring(caster.position, 17.0, 32.0, Color("bc9aeb"), 2.0, minf(0.55, windup), 0.42)
 	else:
@@ -2342,10 +2350,16 @@ func _resolve_signature_scene(style: String, move_id: String, caster, focus: Vec
 				float(geometry.get("width", 76.0)), float(geometry.get("clash_hold", 0.56)), true)
 			_signature_water_hits(hits, dir, col)
 			_ult_kick(0.48, 0.0, col, true)
+		"cross_cut":
+			var center := focus - Vector2(0, BODY_HEIGHT)
+			_fx.spawn_signature_scene(style, center, center + dir * 40.0, size * 1.38, 0.40, true)
+			_ult_hit_stop(hits)
+			_ult_kick(0.30 if not hits.is_empty() else 0.13, 0.0, col, true)
 		"mew", "mewtwo":
 			_fx.spawn_sparks(focus, col.lightened(0.4), 5, 26.0, 0.26)
 	_ult_note("resolve", str(_move(move_id).get("ultimate_pattern", "")), style, 1)
-	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, focus + Vector2(0, -60), col.lightened(0.35), 36.0)
+	var title_at: Vector2 = caster.position + Vector2(0, 24) if style == "cross_cut" and caster != null else focus + Vector2(0, -60)
+	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, title_at, col.lightened(0.35), 36.0)
 
 
 func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focus: Vector2) -> void:
@@ -2354,6 +2368,10 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 	var radius := float(ev.get("radius", 84.0))
 	var dir := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
 	match style:
+		"cross_cut":
+			var heading := to_display(_vec(ev.get("origin", Vector2.ZERO))).direction_to(focus)
+			var center := focus - Vector2(0, BODY_HEIGHT * 0.7)
+			_fx.spawn_signature_scene("cross_echo", center, center + heading * 24.0, radius, 0.28, true)
 		"vines":
 			_fx.spawn_signature_scene("vines", focus, focus + dir * radius, radius, 0.49, true)
 			_ground.impact(focus, radius / 50.0)
@@ -2364,7 +2382,8 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 			_camera_signature_impact(focus)
 	_ult_hit_stop(hits)
 	var major := style in ["fire", "mewtwo"]
-	_ult_kick((0.94 if major else 0.33) if not hits.is_empty() else 0.19, 0.25 if major and not hits.is_empty() else 0.0, col, false)
+	if style != "cross_cut":
+		_ult_kick((0.94 if major else 0.33) if not hits.is_empty() else 0.19, 0.25 if major and not hits.is_empty() else 0.0, col, false)
 	var pattern := str(ev.get("pattern", ""))
 	_ult_note("pulse", pattern, style, 1 if style != "water" or not hits.is_empty() else 0)
 
