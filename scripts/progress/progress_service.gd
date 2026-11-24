@@ -181,6 +181,8 @@ func _live_writer() -> bool:
 		if st != WriterLock.WRITER:
 			lock_state = st
 			store.exclusive_writer = false
+			if store.backend != null and store.backend.has_method("set_exclusive_cache"):
+				store.backend.set_exclusive_cache(false)
 			_push_notice(NOTICE_OTHER_TAB)
 			return false
 	return is_writer()
@@ -236,6 +238,8 @@ func can_import() -> bool:
 
 # keep_battles：重新成为写者时保留本标签已签发 / 待重试的对局（P-7：租约短暂丢失后仍能结算与重试）
 func load_progress(keep_battles: bool = false) -> Dictionary:
+	if store.backend != null and store.backend.has_method("set_exclusive_cache"):
+		store.backend.set_exclusive_cache(false)
 	# 重新加载存档：内存里的时间下限以新存档为准（避免旧标签停在未来的下限把已平移的计时再推一次）
 	_mem_floor = -1
 	_mem_floor_ms = 0
@@ -258,6 +262,8 @@ func load_progress(keep_battles: bool = false) -> Dictionary:
 	store.exclusive_writer = is_writer() and not is_soft_protection()
 	# 非写者只读加载：不探测、不修复、不写任何键
 	var res: Dictionary = store.load_save(not is_writer())
+	if store.backend != null and store.backend.has_method("set_exclusive_cache"):
+		store.backend.set_exclusive_cache(store.exclusive_writer)
 	notices.clear()
 	for kind in store.notices:
 		_push_notice(str(kind))
@@ -281,6 +287,8 @@ func poll(delta: float = 0.0) -> bool:
 		var was_writer := is_writer()
 		lock_state = st
 		store.exclusive_writer = is_writer() and not is_soft_protection()
+		if store.backend != null and store.backend.has_method("set_exclusive_cache"):
+			store.backend.set_exclusive_cache(store.exclusive_writer)
 		if is_writer() and not was_writer:
 			load_progress(true)
 			if not _unsettled.is_empty():

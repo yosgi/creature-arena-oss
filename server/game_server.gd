@@ -12,6 +12,7 @@ const WsServer := preload("res://server/ws_server.gd")
 const ClientIp := preload("res://server/client_ip.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const CoopResults := preload("res://server/coop_results.gd")
+const CloudSaves := preload("res://server/cloud_saves.gd")
 
 const SIM_FACTORY_PATH := "res://server/battle_sim_factory.gd"
 
@@ -29,6 +30,7 @@ var modes: Array[String] = ["1v1", "2v2", "coop_pve"]
 var wall_clock: Callable = Callable()   # Unix 秒；排空签名的 ts 窗口、coop_result 的 finished_at_utc 与保留期（测试可注入）
 var catalog = null                       # 合作随机挑战内容目录（server/coop_catalog.gd）
 var results = null                       # 合作随机挑战结算凭据存储（server/coop_results.gd）
+var cloud_saves = null
 var config_hash: String = ""             # 战斗内容指纹（真实核心启动探测时得到；注入桩时为 ""）
 var _last_now: float = -1.0
 
@@ -90,6 +92,8 @@ func start() -> Error:
 	manager.catalog = catalog
 	manager.results_store = results
 	router = HttpRouter.new(config, log, manager, clock, wall_clock)
+	cloud_saves = CloudSaves.new(str(config.get("cloud_saves_path", "user://cloud_saves")))
+	router.cloud_saves = cloud_saves
 	router.config_hash = config_hash
 	http = HttpServer.new()
 	http.handler = router

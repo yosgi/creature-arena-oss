@@ -3,7 +3,7 @@ extends Control
 # 单人中心的覆盖层对话框（铺满父控件，半透明遮罩 + 居中面板，拦截下层点击）：
 # - show_message(title, body, buttons)：通用提示；buttons 为 [{text, accent, action: Callable, name}]
 # - show_export(progress, bridge)：导出存档文本，可复制 / 下载（Web）/ 保存到 user://（桌面）
-# - show_import(progress)：粘贴 → 校验（格式 / 版本 / checksum）→ 摘要 → 二次确认覆盖 → 写入
+# - show_import(progress, bridge)：剪贴板 / 文件 → 校验 → 摘要 → 二次确认覆盖 → 写入
 # - show_rewards(progress, icons, rewards)：孵蛋奖励（每场胜利"AI 挑战胜利（难度）：孵蛋印记 +1" / 获得的蛋：蛋色 + 稀有度文字 +
 #   星数 + 孵化时长；只展示已写入成功的奖励）
 # - show_tip(tip_id)：一次性提示（pve_intro 随机挑战改版 / egg_rules 孵蛋规则 / incubator 孵化器）；关闭时发 tip_acknowledged(tip_id)
@@ -30,11 +30,12 @@ var col: VBoxContainer
 var title_label: Label
 var body_label: Label
 var status_label: Label
-var text_box: TextEdit
 var buttons: Dictionary = {}       # name -> Button
 var progress = null
 var bridge = null
 var export_text := ""
+var import_text := ""
+var file_dialog: FileDialog
 
 
 func _init() -> void:
@@ -90,17 +91,6 @@ func _add_status() -> void:
 	col.add_child(status_label)
 
 
-func _add_text_box(editable: bool) -> void:
-	text_box = TextEdit.new()
-	text_box.name = "SaveText"
-	text_box.custom_minimum_size = Vector2(PANEL_WIDTH - 60.0, 300)
-	text_box.editable = editable
-	text_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	text_box.add_theme_font_override("font", Loc.font())
-	text_box.add_theme_font_size_override("font_size", 22)
-	col.add_child(text_box)
-
-
 # 存档里的 UTC 时间（YYYY-MM-DDTHH:MM:SSZ）→ 人读文本：只在展示层转换为 UTC+8 并明确标注
 const DISPLAY_OFFSET_SECONDS := 8 * 3600
 
@@ -144,9 +134,9 @@ func show_export(p_progress, p_bridge = null) -> void:
 	body_label.text = Loc.t("progress.export.body")
 	var res: Dictionary = progress.export_text()
 	export_text = str(res.get("text", ""))
-	_add_text_box(false)
-	text_box.text = export_text
 	_add_status()
+	if bool(res.get("ok", false)):
+		status_label.text = Loc.t("progress.export.ready")
 	if not bool(res.get("ok", false)):
 		status_label.text = Loc.t("progress.export.readonly" if str(res.get("error", "")) == "newer_version" else "progress.export.failed")
 	var row := UiStyle.make_hbox(12)
@@ -193,14 +183,17 @@ func _download_export() -> void:
 
 # ---------------------------------------------------------------- 导入
 
-func show_import(p_progress) -> void:
+func show_import(p_progress, p_bridge = null) -> void:
 	kind = "import"
 	progress = p_progress
+	bridge = p_bridge
 	title_label.text = Loc.t("progress.import.title")
 	body_label.text = Loc.t("progress.import.body")
-	_add_text_box(true)
-	text_box.text_changed.connect(_on_import_text_changed)
 	_add_status()
+	var sources := UiStyle.make_hbox(12)
+	col.add_child(sources)
+	sources.add_child(_add_button("Paste", Loc.t("progress.import.paste"), UiStyle.LINK_ACCENT, _paste_import, 80))
+	sources.add_child(_add_button("ChooseFile", Loc.t("progress.import.choose_file"), UiStyle.GOLD, _choose_import_file, 80))
 	var row := UiStyle.make_hbox(12)
 	col.add_child(row)
 	row.add_child(_add_button("Check", Loc.t("progress.import.check"), UiStyle.LINK_ACCENT, check_import))
@@ -213,16 +206,75 @@ func show_import(p_progress) -> void:
 
 
 # 文本在校验之后又被改动：作废已校验的内容，必须重新检查才能覆盖
-func _on_import_text_changed() -> void:
+func set_import_text(text: String) -> void:
+	import_text = text
 	if buttons.has("Confirm") and not buttons["Confirm"].disabled:
 		buttons["Confirm"].disabled = true
 		progress.cancel_import()
 		status_label.text = ""
+	if import_text != "":
+		status_label.text = Loc.t("progress.import.loaded")
+
+
+func _paste_import() -> void:
+	if bridge != null and bridge.has_method("read_clipboard_text"):
+		if not bridge.is_connected("clipboard_read", _on_clipboard_read):
+			bridge.clipboard_read.connect(_on_clipboard_read, CONNECT_ONE_SHOT)
+		bridge.read_clipboard_text()
+	else:
+		_on_clipboard_read(DisplayServer.clipboard_get(), "")
+
+
+func _on_clipboard_read(text: String, error: String) -> void:
+	if error != "" or text == "":
+		status_label.text = Loc.t("progress.import.read_failed")
+		return
+	if text.to_utf8_buffer().size() > 1048576:
+		status_label.text = Loc.t("progress.import.error.too_large")
+		return
+	set_import_text(text)
+	check_import()
+
+
+func _choose_import_file() -> void:
+	if bridge != null and bridge.has_method("pick_text_file") and bridge.is_web():
+		if not bridge.is_connected("text_file_picked", _on_file_picked):
+			bridge.text_file_picked.connect(_on_file_picked, CONNECT_ONE_SHOT)
+		bridge.pick_text_file()
+		return
+	file_dialog = FileDialog.new()
+	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	file_dialog.filters = PackedStringArray(["*.json ; JSON"])
+	file_dialog.file_selected.connect(func(path: String) -> void:
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file == null:
+			_on_file_picked("", "unavailable")
+		elif file.get_length() > 1048576:
+			file.close()
+			_on_file_picked("", "too_large")
+		else:
+			var contents := file.get_as_text()
+			file.close()
+			_on_file_picked(contents, ""))
+	add_child(file_dialog)
+	file_dialog.popup_centered(Vector2i(720, 520))
+
+
+func _on_file_picked(text: String, error: String) -> void:
+	if error != "":
+		status_label.text = Loc.t("progress.import.error.too_large" if error == "too_large" else "progress.import.read_failed")
+		return
+	if text.to_utf8_buffer().size() > 1048576:
+		status_label.text = Loc.t("progress.import.error.too_large")
+		return
+	set_import_text(text)
+	check_import()
 
 
 # 第一步：校验并显示摘要；校验通过才允许"确认覆盖"
 func check_import() -> void:
-	var res: Dictionary = progress.preview_import(text_box.text)
+	var res: Dictionary = progress.preview_import(import_text)
 	if not bool(res.get("ok", false)):
 		buttons["Confirm"].disabled = true
 		status_label.add_theme_color_override("font_color", UiStyle.RED)
@@ -247,7 +299,8 @@ func confirm_import() -> void:
 	if bool(res.get("ok", false)):
 		status_label.add_theme_color_override("font_color", UiStyle.GREEN)
 		status_label.text = Loc.t("progress.import.done")
-		text_box.editable = false
+		buttons["Paste"].disabled = true
+		buttons["ChooseFile"].disabled = true
 		buttons["Check"].disabled = true
 		imported.emit()
 	else:

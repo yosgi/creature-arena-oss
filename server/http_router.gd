@@ -31,6 +31,8 @@ var manager = null
 var clock: Callable
 var web_root: String = ""        # 绝对路径；为空表示不存在
 var drain_auth = null
+var cloud_saves = null
+var _save_rate: Dictionary = {}
 var _ws_port: int = 0
 
 
@@ -124,6 +126,8 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 	var ip := str(req.get("ip", ""))
 	if segs.size() == 3 and segs[1] == "admin" and segs[2] == "drain":
 		return _handle_drain(method, req, ip, now)
+	if segs.size() == 3 and segs[1] == "saves" and segs[2] in ["create", "read", "update"]:
+		return _handle_cloud_save(method, segs[2], req, ip, now)
 	if segs.size() == 2 and segs[1] == "rooms":
 		if method != "POST":
 			return error_response(405, "method_not_allowed", "Method not allowed.")
@@ -189,6 +193,39 @@ func _handle_api(method: String, path: String, req: Dictionary) -> Dictionary:
 			room.leave(str(auth["seat"]), now, "http")
 		return _json(200, {"room": room.room_state()}, true)
 	return error_response(404, "not_found", "Not found.")
+
+
+func _handle_cloud_save(method: String, action: String, req: Dictionary, ip: String, now: float) -> Dictionary:
+	if method != "POST":
+		return error_response(405, "method_not_allowed", "Method not allowed.")
+	if cloud_saves == null:
+		return error_response(503, "storage_unavailable", "Cloud saves unavailable.")
+	# Limit unauthenticated creates and code guesses per IP without retaining secrets.
+	var bucket: Dictionary = _save_rate.get(ip, {"start": now, "count": 0})
+	if now - float(bucket["start"]) >= 60.0:
+		bucket = {"start": now, "count": 0}
+	bucket["count"] = int(bucket["count"]) + 1
+	_save_rate[ip] = bucket
+	if int(bucket["count"]) > 30:
+		return error_response(429, "rate_limited", "Too many save requests.")
+	if _save_rate.size() > 4096:
+		for key in _save_rate.keys():
+			if now - float((_save_rate[key] as Dictionary).get("start", now)) > 60.0:
+				_save_rate.erase(key)
+	var body := _parse_body(req)
+	if body.has("__bad"):
+		return error_response(400, "bad_request", "Request body must be a JSON object.")
+	var result: Dictionary
+	match action:
+		"create":
+			result = cloud_saves.create(str(body.get("save", "")) if body.get("save") is String else "")
+		"read":
+			result = cloud_saves.read(str(body.get("code", "")) if body.get("code") is String else "")
+		"update":
+			var gen: Variant = body.get("generation", -1)
+			var safe_gen := int(gen) if (gen is int or gen is float) and is_finite(float(gen)) and float(gen) == float(int(gen)) else -1
+			result = cloud_saves.update(str(body.get("code", "")) if body.get("code") is String else "", safe_gen, str(body.get("save", "")) if body.get("save") is String else "")
+	return _json(int(result["status"]), result["body"], true)
 
 
 # POST /api/admin/drain：SSH 签名鉴权后切换排空状态（无 CORS：只供 CI 调用）

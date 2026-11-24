@@ -67,6 +67,8 @@ class MemoryBackend extends RefCounted:
 
 class BridgeBackend extends RefCounted:
 	var bridge = null
+	var cache_enabled := false
+	var _cache: Dictionary = {}
 
 	func _init(p_bridge = null) -> void:
 		bridge = p_bridge
@@ -74,16 +76,29 @@ class BridgeBackend extends RefCounted:
 	func kind() -> String:
 		return "web"
 
+	func set_exclusive_cache(enabled: bool) -> void:
+		if cache_enabled != enabled:
+			_cache.clear()
+		cache_enabled = enabled
+
 	func read(key: String) -> Dictionary:
 		if bridge == null:
 			return {"ok": false, "text": "", "error": UNAVAILABLE}
+		if cache_enabled and _cache.has(key):
+			return {"ok": true, "text": str(_cache[key]), "error": ""}
 		# 兼容：若 web_bridge 提供 local_get_checked（返回 {ok, value}），可区分"无此键"与"存储被禁用"
 		if bridge.has_method("local_get_checked"):
 			var res: Variant = bridge.call("local_get_checked", key)
 			if res is Dictionary:
 				var d: Dictionary = res
-				return {"ok": bool(d.get("ok", false)), "text": str(d.get("value", "")), "error": "" if bool(d.get("ok", false)) else UNAVAILABLE}
-		return {"ok": true, "text": str(bridge.local_get(key)), "error": ""}
+				var checked := {"ok": bool(d.get("ok", false)), "text": str(d.get("value", "")), "error": "" if bool(d.get("ok", false)) else UNAVAILABLE}
+				if cache_enabled and bool(checked["ok"]):
+					_cache[key] = checked["text"]
+				return checked
+		var text := str(bridge.local_get(key))
+		if cache_enabled:
+			_cache[key] = text
+		return {"ok": true, "text": text, "error": ""}
 
 	func write(key: String, text: String) -> String:
 		if bridge == null:
@@ -91,11 +106,17 @@ class BridgeBackend extends RefCounted:
 		# 兼容：web_bridge 现有 local_set 吞掉 setItem 异常（配额满、隐私模式），只能靠读回比对发现；
 		# 若桥提供 local_set_checked（返回 "" / "quota_exceeded" / "unavailable"），直接用它的错误码。
 		if bridge.has_method("local_set_checked"):
-			return str(bridge.call("local_set_checked", key, text))
+			var err := str(bridge.call("local_set_checked", key, text))
+			if err == "" and cache_enabled:
+				_cache[key] = text
+			return err
 		bridge.local_set(key, text)
+		# Older bridges have no truthful write result; keep reading actual storage.
+		_cache.erase(key)
 		return ""
 
 	func remove(key: String) -> void:
+		_cache.erase(key)
 		if bridge != null:
 			bridge.local_remove(key)
 

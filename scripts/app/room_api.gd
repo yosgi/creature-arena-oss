@@ -43,6 +43,18 @@ func coop_ack(claim_token: String, cb: Callable) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/coop/ack", {"protocol_version": protocol_version, "claim_token": claim_token}, "", cb)
 
 
+func cloud_create(save_text: String, cb: Callable) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/saves/create", {"save": save_text}, "", cb)
+
+
+func cloud_read(code: String, cb: Callable) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/saves/read", {"code": code}, "", cb)
+
+
+func cloud_update(code: String, generation: int, save_text: String, cb: Callable) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/saves/update", {"code": code, "generation": generation, "save": save_text}, "", cb)
+
+
 # 建房请求体（纯函数，便于测试）
 static func build_create_body(version: int, mode: String, extra: Dictionary = {}) -> Dictionary:
 	var body := {"protocol_version": version, "mode": mode}

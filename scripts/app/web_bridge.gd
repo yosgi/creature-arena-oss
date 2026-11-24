@@ -6,6 +6,8 @@ extends RefCounted
 
 signal copy_finished(ok: bool)
 signal share_finished(ok: bool)
+signal clipboard_read(text: String, error: String)
+signal text_file_picked(text: String, error: String)
 
 const JOIN_PREFIX := "/join/"
 const TOKEN_MIN_LENGTH := 16
@@ -19,6 +21,8 @@ var _diagnostic_events: Array[String] = []
 # 必须持有 JavaScript 回调对象，否则会被回收
 var _copy_callback = null
 var _share_callback = null
+var _read_callback = null
+var _file_callback = null
 
 
 # 解析 /join/<token> 路径；不是邀请路径或 token 不合法时返回 ""。
@@ -93,6 +97,16 @@ func local_set(key: String, value: String) -> void:
 		_memory_local[key] = value
 		return
 	JavaScriptBridge.eval("(function(k,v){try{localStorage.setItem(k,v);}catch(e){}})(%s,%s)" % [JSON.stringify(key), JSON.stringify(value)], true)
+
+
+# The save backend needs a truthful result. Verify in the same JS call to avoid
+# copying a large save back across the Godot/JavaScript boundary on every write.
+func local_set_checked(key: String, value: String) -> String:
+	if not is_web():
+		_memory_local[key] = value
+		return ""
+	var result: Variant = JavaScriptBridge.eval("(function(k,v){try{localStorage.setItem(k,v);return localStorage.getItem(k)===v?'':'write_failed';}catch(e){return e&&e.name==='QuotaExceededError'?'quota_exceeded':'unavailable';}})(%s,%s)" % [JSON.stringify(key), JSON.stringify(value)], true)
+	return str(result) if result is String else "unavailable"
 
 
 # 删除 localStorage 中的键（恢复票据离开 / 失效时立即删除）
@@ -185,6 +199,25 @@ func copy_to_clipboard(text: String) -> void:
 	JavaScriptBridge.eval(js, true)
 
 
+# Import large saves without ever inserting their JSON into a TextEdit.
+func read_clipboard_text() -> void:
+	if not is_web():
+		clipboard_read.emit(DisplayServer.clipboard_get(), "")
+		return
+	_read_callback = JavaScriptBridge.create_callback(_on_js_clipboard_read)
+	JavaScriptBridge.get_interface("window").__creatureArenaReadDone = _read_callback
+	JavaScriptBridge.eval("(function(){var done=window.__creatureArenaReadDone;if(!navigator.clipboard||!navigator.clipboard.readText){done('','unavailable');return;}navigator.clipboard.readText().then(function(t){done(t,'');},function(){done('','unavailable');});})()", true)
+
+
+func pick_text_file() -> void:
+	if not is_web():
+		text_file_picked.emit("", "unavailable")
+		return
+	_file_callback = JavaScriptBridge.create_callback(_on_js_file_picked)
+	JavaScriptBridge.get_interface("window").__creatureArenaFileDone = _file_callback
+	JavaScriptBridge.eval("(function(){var done=window.__creatureArenaFileDone;var input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.style.display='none';document.body.appendChild(input);input.onchange=function(){var file=input.files&&input.files[0];if(!file){input.remove();return;}if(file.size>1048576){done('','too_large');input.remove();return;}var reader=new FileReader();reader.onload=function(){done(String(reader.result||''),'');input.remove();};reader.onerror=function(){done('','unavailable');input.remove();};reader.readAsText(file);};input.click();})()", true)
+
+
 func can_share() -> bool:
 	if not is_web():
 		return false
@@ -223,6 +256,14 @@ func _on_js_copy_done(args: Array) -> void:
 
 func _on_js_share_done(args: Array) -> void:
 	share_finished.emit(not args.is_empty() and bool(args[0]))
+
+
+func _on_js_clipboard_read(args: Array) -> void:
+	clipboard_read.emit(str(args[0]) if args.size() > 0 else "", str(args[1]) if args.size() > 1 else "unavailable")
+
+
+func _on_js_file_picked(args: Array) -> void:
+	text_file_picked.emit(str(args[0]) if args.size() > 0 else "", str(args[1]) if args.size() > 1 else "unavailable")
 
 
 func _js_string(expr: String) -> String:

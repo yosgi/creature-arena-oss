@@ -17,6 +17,8 @@ const Backends := preload("res://scripts/progress/storage_backends.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const SoloHub := preload("res://scripts/app/solo_hub_screen.gd")
 const SaveManagement := preload("res://scripts/app/save_management_screen.gd")
+const CloudSaveClient := preload("res://scripts/app/cloud_save_client.gd")
+const WebBridge := preload("res://scripts/app/web_bridge.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -459,17 +461,24 @@ func _test_hub(locale: String) -> void:
 	_check(hub.slot_chips[1].text == Loc.t("progress.difficulty.hard") and hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 2}), "[%s] hub shows 2/3 with easy + hard counted" % locale)
 
 	# 存档管理从最外层进入
+	var cloud = CloudSaveClient.new()
+	cloud.setup(null, WebBridge.new())
+	cloud.set_progress(svc)
+	root.add_child(cloud)
 	var saves = SaveManagement.new()
-	saves.setup(svc, null)
+	saves.setup(svc, null, cloud)
 	saves.settings_imported.connect(func(st: Dictionary) -> void: (events["settings"] as Array).append(st))
 	root.add_child(saves)
 	await _frames()
 	_check(saves.export_button.text == Loc.t("progress.hub.export") and saves.import_button.text == Loc.t("progress.hub.import"), "[%s] top-level save management has export/import" % locale)
+	_check(saves.cloud_button.text == Loc.t("progress.cloud.create") and saves.restore_button.text == Loc.t("progress.cloud.restore"), "[%s] cloud save controls shown" % locale)
+	_check_layout(saves, "[%s] save management" % locale, true)
 	saves._open_export()
 	await _frames()
 	var exp_dialog: Control = saves.dialog
-	var exported: String = exp_dialog.text_box.text
-	_check(JSON.parse_string(exported) is Dictionary and exported.contains("creature-arena-save-export"), "[%s] export dialog shows export JSON" % locale)
+	var exported: String = exp_dialog.export_text
+	_check(JSON.parse_string(exported) is Dictionary and exported.contains("creature-arena-save-export"), "[%s] export dialog has export JSON" % locale)
+	_check(_find(exp_dialog, "SaveText") == null, "[%s] export dialog does not render large save text" % locale)
 	_check_layout(exp_dialog, "[%s] export dialog" % locale, true)
 	(_find(exp_dialog, "Close") as Button).pressed.emit()
 	await _frames()
@@ -479,19 +488,19 @@ func _test_hub(locale: String) -> void:
 	await _frames()
 	var imp: Control = saves.dialog
 	_check(imp.buttons["Confirm"].disabled, "[%s] overwrite disabled before check" % locale)
-	imp.text_box.text = exported.replace("meowth", "onix")
+	_check(_find(imp, "SaveText") == null, "[%s] import dialog does not open a text input" % locale)
+	imp.set_import_text(exported.replace("meowth", "onix"))
 	imp.check_import()
 	_check(imp.buttons["Confirm"].disabled and imp.status_label.text == Loc.t("progress.import.error.checksum_mismatch"), "[%s] tampered import rejected (%s)" % [locale, imp.status_label.text])
-	imp.text_box.text = exported
+	imp.set_import_text(exported)
 	imp.check_import()
 	_check(not imp.buttons["Confirm"].disabled and imp.status_label.text.contains(Loc.t("progress.import.overwrite_warning")), "[%s] valid import asks to confirm overwrite" % locale)
 	# N10：校验后改动文本 → 作废已校验内容，必须重新检查
-	imp.text_box.text = exported + " "
-	imp.text_box.text_changed.emit()
+	imp.set_import_text(exported + " ")
 	_check(imp.buttons["Confirm"].disabled and svc.store.pending_import.is_empty(), "[%s] N10: edited text invalidates the checked import" % locale)
 	imp.confirm_import()
 	_check(imp.status_label.text != Loc.t("progress.import.done"), "[%s] N10: cannot overwrite without re-checking" % locale)
-	imp.text_box.text = exported
+	imp.set_import_text(exported)
 	imp.check_import()
 	_check_layout(imp, "[%s] import dialog" % locale, true)
 	imp.confirm_import()
@@ -499,6 +508,7 @@ func _test_hub(locale: String) -> void:
 	(_find(imp, "Close") as Button).pressed.emit()
 	await _frames()
 	saves.queue_free()
+	cloud.queue_free()
 
 	# N8：编队错误显示原因，不显示"存档失败"
 	(hub.entries["Team"]["button"] as Button).pressed.emit()

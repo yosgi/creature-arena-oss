@@ -34,6 +34,7 @@ const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const SaveManagementScreen := preload("res://scripts/app/save_management_screen.gd")
+const CloudSaveClient := preload("res://scripts/app/cloud_save_client.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const SettingsStore := preload("res://scripts/app/settings_store.gd")
@@ -68,6 +69,7 @@ var solo_hub_path := SOLO_HUB_PATH
 var pve_preview_path := PVE_PREVIEW_PATH
 var pve_session_factory: Callable  # (begin_result: Dictionary) -> 单人随机挑战会话（solo_session 接口）或 null；无效时用 SoloSession.setup_pve
 var progress = null          # progress_service.gd（懒加载，单人中心与关卡共用）；测试可注入
+var cloud_save = null
 var sprites = null
 var server_url := ""
 var protocol_version := 1
@@ -130,6 +132,12 @@ func _ready() -> void:
 		room_api.protocol_version = protocol_version
 		add_child(room_api)
 		api = room_api
+	cloud_save = CloudSaveClient.new()
+	cloud_save.name = "CloudSaveClient"
+	add_child(cloud_save)
+	cloud_save.setup(api, bridge)
+	if progress != null:
+		cloud_save.set_progress(progress)
 	_route_startup(args)
 	_reclaim_coop_claims()
 	# 启动时已是写者：上面已补领过，首帧不再因"刚成为写者"重复取回
@@ -264,7 +272,7 @@ func show_save_management() -> void:
 	_end_session()
 	var saves := SaveManagementScreen.new()
 	saves.name = "SaveManagementScreen"
-	saves.setup(_get_progress(), bridge)
+	saves.setup(_get_progress(), bridge, cloud_save)
 	saves.back_requested.connect(show_menu)
 	saves.settings_imported.connect(_on_settings_imported)
 	saves.ui_sound.connect(_on_ui_sound)
@@ -394,6 +402,8 @@ func _get_progress():
 	if (svc as Object).has_method("load_progress"):
 		(svc as Object).call("load_progress")
 	progress = svc
+	if cloud_save != null:
+		cloud_save.set_progress(progress)
 	_sync_settings_to_progress()
 	return progress
 

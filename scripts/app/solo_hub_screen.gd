@@ -719,7 +719,7 @@ func open_import() -> void:
 		return
 	ui_sound.emit("ui_click")
 	var dlg := _open_dialog()
-	dlg.show_import(progress)
+	dlg.show_import(progress, bridge)
 	dlg.imported.connect(func() -> void:
 		refresh()
 		settings_imported.emit(progress.get_settings()))

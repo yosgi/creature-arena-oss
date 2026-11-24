@@ -9,6 +9,8 @@ const ClientIp := preload("res://server/client_ip.gd")
 
 const MAX_HEADER_BYTES := 8192
 const MAX_BODY_BYTES := 16384
+const MAX_CLOUD_BODY_BYTES := 2100000
+const MAX_CLOUD_CONNECTIONS := 8
 const READ_CHUNK := 16384
 const FILE_CHUNK := 65536
 const WRITE_BUDGET_PER_POLL := 262144
@@ -111,7 +113,8 @@ func _poll_conn(c: Conn, now: float) -> void:
 		return
 	var avail := c.tcp.get_available_bytes()
 	if avail > 0:
-		var room := MAX_HEADER_BYTES + MAX_BODY_BYTES + 4 - c.buf.size()
+		var body_limit := MAX_CLOUD_BODY_BYTES if c.header_end >= 0 and str(c.request.get("target", "")).begins_with("/api/saves/") else MAX_BODY_BYTES
+		var room := MAX_HEADER_BYTES + body_limit + 4 - c.buf.size()
 		if room > 0:
 			var res: Array = c.tcp.get_partial_data(mini(mini(avail, READ_CHUNK), room))
 			var err: int = res[0]
@@ -134,7 +137,7 @@ func _poll_conn(c: Conn, now: float) -> void:
 			return
 		var parse_err := _parse_head(c)
 		if parse_err != 0:
-			var codes := {400: "bad_request", 413: "payload_too_large", 501: "not_implemented"}
+			var codes := {400: "bad_request", 413: "payload_too_large", 429: "rate_limited", 501: "not_implemented"}
 			_respond_error(c, parse_err, str(codes.get(parse_err, "bad_request")), "Malformed or unsupported request.", now)
 			return
 	var body_start := c.header_end + 4
@@ -181,6 +184,13 @@ func _parse_head(c: Conn) -> int:
 		return 400
 	if not target.begins_with("/") or target.length() > 2048:
 		return 400
+	if target.begins_with("/api/saves/"):
+		var cloud_count := 0
+		for other in _conns:
+			if other != c and str(other.request.get("target", "")).begins_with("/api/saves/") and not other.closed:
+				cloud_count += 1
+		if cloud_count >= MAX_CLOUD_CONNECTIONS:
+			return 429
 	var headers := {}
 	for i in range(1, lines.size()):
 		var line := lines[i]
@@ -206,7 +216,8 @@ func _parse_head(c: Conn) -> int:
 		if cl.is_empty() or not cl.is_valid_int() or cl.begins_with("-") or cl.begins_with("+"):
 			return 400
 		length = cl.to_int()
-		if length > MAX_BODY_BYTES:
+		var body_limit := MAX_CLOUD_BODY_BYTES if target.begins_with("/api/saves/") else MAX_BODY_BYTES
+		if length > body_limit:
 			return 413
 	c.content_length = length
 	c.request = {
