@@ -147,6 +147,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		var deflected := false
 		var cut_count := 0
 		var cut_at := Vector2.ZERO
+		var cut_source := ""
 		for i in mini(cut, clearable.size()):
 			var p: Dictionary = clearable[i]
 			if reflect > 0.0 and not deflected and not bool(p.get("deflected", false)):
@@ -155,12 +156,14 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			else:
 				if cut_count == 0:
 					cut_at = p["position"]
+					cut_source = String(p["owner_id"])
 				cut_count += 1
 				sim._end_projectile(p, p["position"], "cut", "")
 			hit_count += 1
 		if cut_count > 0:
 			sim.emit_event("projectile_cut", {"unit_id": u.id, "side": u.side, "move_id": move_id,
 				"position": cut_at, "direction": shape.get("direction", u.facing), "count": cut_count})
+			sim.note_projectile_cut(u, move_id, cut_source)
 	var event := shape.duplicate()
 	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
 	sim.emit_event("attack_pattern_resolved", event)

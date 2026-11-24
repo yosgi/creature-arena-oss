@@ -1834,6 +1834,12 @@ func is_heavy_melee(move: Dictionary) -> bool:
 		and float(move.get("windup", 0.0)) >= 0.22
 
 
+func note_projectile_cut(u, move_id: String, enemy_id: String) -> void:
+	var move: Dictionary = config.move(move_id)
+	if move.has("defense_followup"):
+		_unit_ai.note_defense_followup(self, u, enemy_id, String(move["defense_followup"]), "cut")
+
+
 func report_melee_miss(attacker, move_id: String) -> void:
 	var defender = units.get(attacker.target_id)
 	if defender != null:
@@ -1958,6 +1964,8 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 				identity.blink_to(self, u, u.position + u.facing * evade_distance, "evade")
 			else:
 				identity.push(self, u, u, u.facing, evade_distance, UnitAI.SKILL_EVADE_SLIDE, "self_dash")
+			if mv.has("defense_followup"):
+				_unit_ai.note_skill_evasion_moved(u)
 		return
 	var status_id := String(mv.get("status", ""))
 	var dur := float(mv.get("duration", 0.0))
@@ -2584,6 +2592,7 @@ func _report_projectile_dodges(p: Dictionary, from: Vector2, to: Vector2, hit_un
 		if absf((unit.position - to).cross(heading)) <= radius and (unit.position - to).dot(heading) > 0.0:
 			continue
 		origins.erase(id)
+		_unit_ai.note_skill_dodge(self, unit, String(p["owner_id"]), String(p["id"]))
 		_emit("projectile_dodged", {"unit_id": unit.id, "side": unit.side, "move_id": p["move_id"],
 			"position": start, "direction": (to - from).normalized()})
 	if origins.is_empty():
@@ -2850,7 +2859,15 @@ func _resolve_attack_pattern(tele: Dictionary) -> void:
 		return
 	var profile: Dictionary = config.attack_pattern(String(tele["form"]), String(tele["move_id"]))
 	if not profile.is_empty():
+		if kind == "beam":
+			_report_beam_dodges(tele)
 		AttackPatterns.strike(self, caster, String(tele["move_id"]), profile, tele, int(bool(tele.get("partner", false))))
+
+
+func _report_beam_dodges(lane: Dictionary) -> void:
+	for target in enemy_on_field_units(String(lane["side"])):
+		if target.is_targetable():
+			_unit_ai.note_beam_passed(self, target, lane)
 
 
 func _beam_caster(tele: Dictionary):
@@ -2976,6 +2993,8 @@ func _resolve_signature(t: Dictionary) -> void:
 	if caster == null:
 		return
 	identity.on_cast(self, caster, String(t["move_id"]))
+	if base_scale > 0.0 and _is_guardable_beam(t):
+		_report_beam_dodges(t)
 	# 预警无基础伤害的大招（base_scale = 0，地震）在这里不触发 signature_hit，改由造成伤害的落地脉冲触发（UltimatePatterns.pulse）。
 	if base_scale > 0.0:
 		for h in hits:

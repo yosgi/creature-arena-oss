@@ -68,6 +68,7 @@
       "vfx_profile": "ghost_projectile"
     },
     "adventure_binding_vine": {
+      "control_opportunity": "intercept",
       "display_name": "BINDING VINE",
       "type": "grass",
       "kind": "projectile",
@@ -85,6 +86,7 @@
       }
     },
     "adventure_volt_net": {
+      "control_opportunity": "strafe",
       "display_name": "VOLT NET",
       "type": "electric",
       "kind": "volley",
@@ -437,6 +439,7 @@
       }
     },
     "adventure_steel_reply": {
+      "defense_followup": "johto_scizor_fury_cutter",
       "display_name": "STEEL REPLY",
       "type": "steel",
       "kind": "melee",
@@ -491,6 +494,7 @@
       }
     },
     "adventure_current_step": {
+      "defense_followup": "johto_suicune_aurora_beam",
       "display_name": "CURRENT STEP",
       "type": "water",
       "kind": "status",

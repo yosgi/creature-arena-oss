@@ -259,9 +259,9 @@ func cancel_signature_charge(id: String) -> void:
 			_effects.remove_at(i)
 
 
-func spawn_clash_contact(pos: Vector2, axis: Vector2, first: Color, second: Color, life: float, scale: float) -> void:
+func spawn_clash_contact(pos: Vector2, axis: Vector2, first: Color, second: Color, life: float, scale: float, beam: bool = false) -> void:
 	_push({"kind": Kind.CLASH_CONTACT, "pos": pos, "axis": axis.normalized(), "color": first, "reply": second,
-		"life": life, "s": scale, "t": 0.0})
+		"life": life, "s": scale, "t": 0.0, "beam": beam})
 
 
 # 全场波纹：从 origin 扩散，圆环被夹在场地矩形内，最终贴边成圆角矩形
@@ -1664,6 +1664,12 @@ func _draw_clash_contact(e: Dictionary, p: float) -> void:
 	draw_line(point - axis * radius * 1.7, point, Color(first.lightened(0.2), alpha), 5.0 * scale, true)
 	draw_line(point, point + axis * radius * 1.7, Color(second.lightened(0.2), alpha), 5.0 * scale, true)
 	draw_circle(point, radius * 0.58, Color(1.0, 0.99, 0.92, alpha))
+	if bool(e.get("beam", false)) and p > 0.74:
+		var release := inverse_lerp(0.74, 1.0, p)
+		var ring_radius := lerpf(6.0, 22.0, release) * scale
+		var angle := axis.angle() + PI * 0.5
+		draw_arc(point, ring_radius, angle, angle + PI, 16, Color(first.lightened(0.45), 1.0 - release), 2.0, true)
+		draw_arc(point, ring_radius, angle + PI, angle + TAU, 16, Color(second.lightened(0.45), 1.0 - release), 2.0, true)
 	for i in _scaled(6):
 		var phase := fposmod(p * 2.4 + float(i) * 0.31, 1.0)
 		var sign := 1.0 if i % 2 == 0 else -1.0

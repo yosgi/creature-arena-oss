@@ -818,7 +818,10 @@ func handle_event(ev: Dictionary) -> void:
 					_camera_punch(v.position, CAMERA_PUSH_ZOOM, 0.42)
 				var aim := dir_to_display(_vec(ev.get("direction", Vector2.ZERO)))
 				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), kind, aim)
-				if bool(ev.get("counter", false)):
+				var reason := String(ev.get("reason", ""))
+				if reason in ["cut", "sidestep", "intercept", "strafe"]:
+					_spawn_key("battle.fx.exchange." + reason, {}, _body(v, 1.75), _move_color(amid).lightened(0.55), 28.0)
+				elif bool(ev.get("counter", false)):
 					_spawn_key("battle.fx.counter", {}, _body(v, 1.8), Color("fff0ae"), 29.0)
 				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
@@ -1931,8 +1934,8 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 	if kind == "beam_clash":
 		var hold := float(ev.get("hold", AttackPatterns.BEAM_CLASH_HOLD))
 		var axis := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
-		_fx.spawn_clash_contact(point, axis, color, _move_color(str(ev["reply_move_id"])), hold, 1.7)
-		_camera_interaction(ground, 3, hold)
+		_fx.spawn_clash_contact(point, axis, color, _move_color(str(ev["reply_move_id"])), hold, 1.7, true)
+		_camera_interaction(ground, 3, hold + 0.09)
 		return
 	if kind == "projectile_deflected":
 		var id := str(ev["projectile_id"])
@@ -4565,6 +4568,8 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		if primary:
 			col = col.lightened(0.43)
 		var edge := _side_color(str(pd.get("side", ""))) if reflected else col
+		if reflected:
+			col = edge.lightened(0.30)
 		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k * (1.0 + 0.22 * (weight - 1))
 		if pattern == "wave":
 			size_k *= 1.17
@@ -4580,7 +4585,7 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		ci.draw_circle(Vector2.ZERO, 6.0 * size_k, Color(0, 0, 0, 0.18))
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		var path: Array = _projectile_paths.get(str(pd.get("id", "")), [])
-		var show_path := (traced or (not low and trail != "none")) and path.size() > 1
+		var show_path := (reflected or traced or (not low and trail != "none")) and path.size() > 1
 		if show_path:
 			for j in range(1, path.size()):
 				var fade: float = float(j) / float(path.size() - 1)
