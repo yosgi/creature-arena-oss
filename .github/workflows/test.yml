@@ -11,14 +11,19 @@ permissions:
 
 jobs:
   headless:
-    name: Godot tests (${{ matrix.group }})
+    name: Godot tests (${{ matrix.group }}-${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        # 非服务端测试在一个作业内并行；服务端测试绑定固定端口，单独一个作业内串行
-        group: [nonserver, server]
+        # 将客户端测试分给 4 个 runner；服务端测试绑定固定端口，仍在一个作业内串行。
+        include:
+          - {group: nonserver, shard: 0, shard_count: 4}
+          - {group: nonserver, shard: 1, shard_count: 4}
+          - {group: nonserver, shard: 2, shard_count: 4}
+          - {group: nonserver, shard: 3, shard_count: 4}
+          - {group: server, shard: 0, shard_count: 1}
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +38,8 @@ jobs:
       - name: Run tests
         env:
           TEST_TIMEOUT: '600'
+          TEST_SHARD_INDEX: ${{ matrix.shard }}
+          TEST_SHARD_COUNT: ${{ matrix.shard_count }}
           TEST_LOG_DIR: ${{ runner.temp }}/test-logs
         run: tools/ci/run_tests.sh ${{ matrix.group }}
 
@@ -40,6 +47,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-logs-${{ matrix.group }}
+          name: test-logs-${{ matrix.group }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/test-logs
           retention-days: 7

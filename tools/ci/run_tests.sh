@@ -91,7 +91,7 @@ run_one() {
 export -f run_one
 
 if (( ${#nonserver[@]} > 0 )); then
-  echo "Running ${#nonserver[@]} non-server tests (jobs=$jobs, timeout=${TEST_TIMEOUT}s)..."
+  echo "Preparing ${#nonserver[@]} non-server tests (jobs=$jobs, timeout=${TEST_TIMEOUT}s)..."
   # 已知耗时最长的先启动，缩短并行总时长
   slow_first="test_battle_2v2 test_battle_v3 test_battle_balance test_pve_balance test_progress_interleave test_battle_core test_battle_v5 test_identity_a test_identity_c test_identity_core"
   ordered=()
@@ -102,7 +102,24 @@ if (( ${#nonserver[@]} > 0 )); then
     [[ " $slow_first " == *" $(basename "$t" .gd) "* ]] || ordered+=("$t")
   done
   # shellcheck disable=SC2016 # $1 由 xargs 启动的子 shell 展开
-  printf '%s\n' "${ordered[@]}" | xargs -P "$jobs" -I{} bash -c 'run_one "$1"' _ {}
+  shard_count=${TEST_SHARD_COUNT:-1}
+  shard_index=${TEST_SHARD_INDEX:-0}
+  if ! [[ $shard_count =~ ^[1-9][0-9]*$ && $shard_index =~ ^[0-9]+$ ]] || (( shard_index >= shard_count )); then
+    echo "Invalid test shard $shard_index/$shard_count" >&2
+    exit 2
+  fi
+  if (( shard_count > 1 )); then
+    selected=()
+    for i in "${!ordered[@]}"; do
+      (( i % shard_count == shard_index )) && selected+=("${ordered[$i]}")
+    done
+    ordered=("${selected[@]}")
+    nonserver=("${selected[@]}")
+    echo "Shard $((shard_index + 1))/$shard_count: ${#ordered[@]} non-server tests"
+  fi
+  if (( ${#ordered[@]} > 0 )); then
+    printf '%s\n' "${ordered[@]}" | xargs -P "$jobs" -I{} bash -c 'run_one "$1"' _ {}
+  fi
 fi
 if (( ${#server[@]} > 0 )); then
   echo "Running ${#server[@]} server tests sequentially..."
