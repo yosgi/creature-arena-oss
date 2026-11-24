@@ -20,6 +20,7 @@ const SaveManagement := preload("res://scripts/app/save_management_screen.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const TeamRecommendation := preload("res://scripts/app/team_recommendation.gd")
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const EggUi := preload("res://scripts/app/egg_ui.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -600,6 +601,9 @@ func _press_difficulty(hub: Control, d: String) -> void:
 func _test_pve_flow(locale: String) -> void:
 	var mem = Backends.MemoryBackend.new()
 	var svc = _service(mem)
+	var matched: Array = TeamRecommendation.recommend(svc.content, ["bulbasaur", "charmander", "squirtle"],
+		["charmander", "squirtle", "bulbasaur"], BattleConfig.load_default())
+	_check(matched == ["squirtle", "bulbasaur", "charmander"], "[%s] recommendation assigns distinct counters" % locale)
 	var hub = SoloHub.new()
 	hub.setup(svc, null, FormIcons.new())
 	var ready: Array = []
@@ -655,10 +659,16 @@ func _test_pve_flow(locale: String) -> void:
 	await _frames()
 	prev2 = hub.page
 	_check(prev2 != null and prev2.name == "PvePreview" and svc.get_team() == changed_team and prev2.own_team_names[0].text == svc.content.family_name("squirtle"), "[%s] preview refreshes the edited team" % locale)
+	(_find(prev2, "RecommendTeam") as Button).pressed.emit()
+	var recommended: Array = svc.get_team()
+	_check(svc.validate_team(recommended) == "", "[%s] recommendation saves an unlocked team" % locale)
+	_check(prev2.recommendation_status.text == Loc.t("progress.preview.recommend_applied"), "[%s] recommendation confirms the save" % locale)
+	for i in 3:
+		_check(prev2.own_team_names[i].text == svc.content.family_name(str(recommended[i])), "[%s] recommended slot %d refreshes" % [locale, i])
 	# 开战：发 battle_ready(begin_result) 一次（连点不重复）
 	(_find(prev2, "Fight") as Button).pressed.emit()
 	(_find(prev2, "Fight") as Button).pressed.emit()
-	_check(ready.size() == 1 and str((ready[0] as Dictionary)["run_id"]) == str(run["run_id"]) and bool((ready[0] as Dictionary)["ok"]) and (ready[0] as Dictionary)["player_team"] == changed_team, "[%s] fight emits the edited team once" % locale)
+	_check(ready.size() == 1 and str((ready[0] as Dictionary)["run_id"]) == str(run["run_id"]) and bool((ready[0] as Dictionary)["ok"]) and (ready[0] as Dictionary)["player_team"] == recommended, "[%s] fight emits the recommended team once" % locale)
 	hub._close_page()
 	await _frames()
 	# 切换到另一难度：先确认放弃上一场

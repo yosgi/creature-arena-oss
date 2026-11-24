@@ -2613,7 +2613,7 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 	var dots_left: float = rect.end.x - 20.0 * s
 	if not dots.is_empty():
 		dots_left = ((dots[0] as Dictionary)["center"] as Vector2).x - 14.0 * s
-	var label_w := _text(label, Vector2(x, y + 24.0 * s), 21.0 * s, accent, 0, maxf(10.0, dots_left - x - 4.0 * s))
+	_text(label, Vector2(x, y + 24.0 * s), 21.0 * s, accent, 0, maxf(10.0, dots_left - x - 4.0 * s))
 	for e in dots:
 		_draw_team_dot(e, side, accent)
 
@@ -2621,27 +2621,16 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 	var name_text := "---"
 	var hp := 0
 	var max_hp := 1
-	var st := Vector2i(1, 1)
 	if unit != null:
 		name_text = BattleText.resolve(_unit_ref(str(unit.id)))
 		hp = maxi(0, int(unit.hp))
 		max_hp = maxi(1, int(unit.max_hp))
-		st = _unit_stage(unit)
-	# 名字 + 阶段星标（星标宽度先预留）；名字行右侧为主战的状态图标条
-	var star_r: float = 7.0 * s
-	var stars_w: float = (star_r * 2.4) * float(st.y) if st.y > 1 else 0.0
+	# 名字行右侧为主战的状态图标条
 	var strips: Dictionary = {"active": [], "partner": []}
 	var strip_w: float = 0.0
 	if unit != null:
 		strip_w = _draw_status_strip(rect.end.x - 12.0 * s, y + 47.0 * s, unit, inner_w * 0.5, Color(0, 0, 0, 0), strips["active"])
-	var drawn_w := _text(name_text, Vector2(x, y + 56.0 * s), 27.0 * s, WHITE, 0, inner_w - stars_w - strip_w - 6.0 * s)
-	if st.y > 1:
-		_draw_stars(Vector2(x + drawn_w + 6.0 * s + star_r, y + 47.0 * s), st.x, st.y, star_r)
-	# 定位徽章：标签行（"你" / "对手"）文字之后，不占名字行宽度
-	var badge_r: float = 9.0 * s
-	var badge_x: float = x + label_w + 8.0 * s + badge_r
-	if badge_x + badge_r < dots_left - 4.0 * s:
-		_draw_unit_badge("status_" + side, unit, Vector2(badge_x, y + 17.0 * s), badge_r)
+	_text(name_text, Vector2(x, y + 56.0 * s), 27.0 * s, WHITE, 0, inner_w - strip_w - 6.0 * s)
 
 	var bar := Rect2(x, y + 66.0 * s, inner_w, 18.0 * s)
 	draw_rect(bar, BAR_BG)
@@ -2697,7 +2686,6 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 	var av_c := Vector2(rect.position.x + 34.0 * s, rect.position.y + 25.0 * s)
 	if unit != null:
 		_draw_avatar(av_c, av_r, str(unit.creature_id), st.x, accent, not alive)
-		_draw_unit_badge("compact_" + side, unit, av_c + Vector2(av_r * 0.78, -av_r * 0.62), 6.5 * s, 1.0 if alive else 0.55)
 	else:
 		draw_circle(av_c, av_r, BAR_BG)
 	# 玩家标签：压在头像下沿
@@ -2715,14 +2703,10 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 		dots_left = ((dots[0] as Dictionary)["center"] as Vector2).x - 12.0 * s
 	for e in dots:
 		_draw_team_dot(e, side, accent)
-	# 主战名 + 阶段星
+	# 主战名
 	var x: float = rect.position.x + 62.0 * s
-	var star_r: float = 5.5 * s
-	var stars_w: float = (star_r * 2.4) * float(st.y) if st.y > 1 else 0.0
 	var name_text := BattleText.resolve(_unit_ref(str(unit.id))) if unit != null else "---"
-	var nw := _text(name_text, Vector2(x, rect.position.y + 24.0 * s), 22.0 * s, WHITE if alive else MUTED, 0, maxf(10.0, dots_left - x - stars_w - 6.0 * s))
-	if st.y > 1:
-		_draw_stars(Vector2(x + nw + 5.0 * s + star_r, rect.position.y + 17.0 * s), st.x, st.y, star_r)
+	_text(name_text, Vector2(x, rect.position.y + 24.0 * s), 22.0 * s, WHITE if alive else MUTED, 0, maxf(10.0, dots_left - x - 6.0 * s))
 	# 他人：精灵球数（公开信息）
 	var res_w: float = 0.0
 	if rel != "self":
@@ -3529,14 +3513,8 @@ func _draw_chip(chip: Dictionary, kind: String, hover: bool) -> void:
 		_text(Loc.t("battle.chip.stage", {"from": st.x, "to": nxt}), Vector2(name_x, r.position.y + 60.0 * s), 20.0 * s, WHITE, 0, r.end.x - name_x - 8.0 * s)
 	else:
 		_draw_avatar(av_c, av_r, str(u.creature_id), st.x, accent if legal else DIM, not legal)
-		if kind == "swap" or kind == "partner":
-			_draw_unit_badge("chip_" + kind, u, av_c + Vector2(av_r * 0.78, av_r * 0.72), 6.5 * s, 1.0 if legal else 0.55)
 		var name_w: float = r.end.x - name_x - 8.0 * s
-		if st.y > 1:
-			name_w -= 5.0 * s * 2.4 * float(st.y)
-		var nw := _text(BattleText.resolve(_unit_ref(str(u.id))), Vector2(name_x, r.position.y + 60.0 * s), 24.0 * s, WHITE if legal else MUTED, 0, name_w)
-		if st.y > 1:
-			_draw_stars(Vector2(name_x + nw + 10.0 * s, r.position.y + 52.0 * s), st.x, st.y, 5.0 * s)
+		_text(BattleText.resolve(_unit_ref(str(u.id))), Vector2(name_x, r.position.y + 60.0 * s), 24.0 * s, WHITE if legal else MUTED, 0, name_w)
 	var ratio: float = float(u.hp) / float(maxi(1, int(u.max_hp)))
 	var bar := Rect2(r.position.x + 14.0 * s, r.position.y + 76.0 * s, r.size.x - 28.0 * s, 12.0 * s)
 	draw_rect(bar, BAR_BG)

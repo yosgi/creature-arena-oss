@@ -785,12 +785,8 @@ func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 		ci.draw_rect(bar.grow(1.0), Color("b9edff", 0.9 * a), false, 1.0)
 	# 阵营色小标记（伙伴为伙伴色）
 	ci.draw_rect(Rect2(bar.position + Vector2(-2.0, -5.0), Vector2(10.0, 3.0)), Color(partner_color if is_partner else side_color, a))
-	if role != "":
-		draw_role_badge(ci, Vector2(bar.position.x - 12.0, top + HP_BAR_H * 0.5), role, ROLE_BADGE_R, a)
 	if is_partner:
 		_draw_partner_badge(ci, Vector2(bar.end.x + 11.0, top + HP_BAR_H * 0.5), partner_color, a)
-	if max_stage > 1:
-		draw_stage_stars(ci, Vector2(position.x, top - 10.0), evolution_stage, max_stage, 6.5, a)
 	last_pips = draw_counter_pips(ci, Vector2(position.x, bar.end.y + 6.5), a)
 
 

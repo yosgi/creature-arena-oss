@@ -11,6 +11,8 @@ extends Control
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const FormIcons := preload("res://scripts/progress/form_icons.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const TeamRecommendation := preload("res://scripts/app/team_recommendation.gd")
 
 signal fight_requested(begin_result: Dictionary)
 signal back_requested()
@@ -41,6 +43,9 @@ var reward_label: Label
 var back_note: Label
 var fight_button: Button
 var edit_button: Button
+var recommend_button: Button
+var recommendation_status: Label
+var recommendation_status_key := ""
 var back_button: Button
 var _fired := false
 
@@ -176,11 +181,21 @@ func _ready() -> void:
 	actions.add_child(fight_button)
 	edit_button = UiStyle.make_button("", UiStyle.PLAYER_ACCENT, 30, 124)
 	edit_button.name = "EditTeam"
-	edit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	edit_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		team_requested.emit())
-	actions.add_child(edit_button)
+	var team_actions := UiStyle.make_vbox(6)
+	team_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(team_actions)
+	edit_button.custom_minimum_size.y = 59
+	team_actions.add_child(edit_button)
+	recommend_button = UiStyle.make_button("", UiStyle.GREEN, 26, 59)
+	recommend_button.name = "RecommendTeam"
+	recommend_button.pressed.connect(recommend_team)
+	team_actions.add_child(recommend_button)
+	recommendation_status = UiStyle.make_label("", 20, UiStyle.GOLD)
+	recommendation_status.name = "RecommendationStatus"
+	col.add_child(recommendation_status)
 	back_note = UiStyle.make_label("", 22, UiStyle.DIM)
 	col.add_child(back_note)
 	back_button = UiStyle.make_button("", UiStyle.DIM, 30, 88)
@@ -234,8 +249,7 @@ func refresh() -> void:
 	resumed_label.text = Loc.t("progress.preview.resumed")
 	team_title.text = Loc.t("progress.preview.team")
 	own_team_title.text = Loc.t("progress.preview.own_team")
-	for l in own_team_names:
-		l.text = progress.content.family_name(str(l.get_meta("family")))
+	_refresh_own_team()
 	# 未遇见过的进化线不剧透：剪影 + ？？？（对战中见过或解锁后才显示）
 	for l in team_names:
 		l.text = progress.family_display_name(str(l.get_meta("family")))
@@ -249,8 +263,42 @@ func refresh() -> void:
 	reward_label.text = Loc.t("progress.preview.reward", {"marks": int(progress.egg_marks())})
 	fight_button.text = Loc.t("progress.preview.start")
 	edit_button.text = Loc.t("progress.preview.edit_team")
+	recommend_button.text = Loc.t("progress.preview.recommend_team")
+	if recommendation_status_key != "":
+		recommendation_status.text = Loc.t(recommendation_status_key)
 	back_note.text = Loc.t("progress.preview.back_note")
 	back_button.text = Loc.t("progress.back")
+
+
+func _refresh_own_team() -> void:
+	var team: Array = progress.get_team()
+	for i in mini(team.size(), own_team_names.size()):
+		var family := str(team[i])
+		own_team_names[i].set_meta("family", family)
+		own_team_names[i].text = progress.content.family_name(family)
+		own_team_icons[i].set_meta("family", family)
+		icons.request(own_team_icons[i], str(progress.content.form(progress.content.team_form(family)).get("sprite_dir", "")))
+
+
+func recommend_team() -> void:
+	ui_sound.emit("ui_click")
+	var unlocked: Array = []
+	for family in progress.content.families:
+		if progress.is_family_unlocked(family):
+			unlocked.append(family)
+	var team: Array = TeamRecommendation.recommend(progress.content, unlocked, enemy_team(), BattleConfig.load_default(), progress.get_team())
+	if team.is_empty():
+		recommendation_status_key = "progress.preview.recommend_unavailable"
+		recommendation_status.text = Loc.t(recommendation_status_key)
+		return
+	var saved: Dictionary = progress.set_team(team)
+	if not bool(saved.get("ok", false)):
+		recommendation_status_key = "progress.save.failed"
+		recommendation_status.text = Loc.t(recommendation_status_key)
+		return
+	_refresh_own_team()
+	recommendation_status_key = "progress.preview.recommend_applied"
+	recommendation_status.text = Loc.t(recommendation_status_key)
 
 
 # 开战：只发一次（防连点）
