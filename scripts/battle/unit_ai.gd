@@ -283,7 +283,7 @@ func _think(sim, u, dt: float) -> void:
 	var mem := _mem(u)
 	# v7 临时姿态：immobile 不移动，no_attack 不发起新动作（缩壳 / 侧移后的停顿等）
 	var temp: Dictionary = sim.identity.temp_flags(u)
-	var no_act := bool(temp.get("no_attack", false))
+	var no_act: bool = bool(temp.get("no_attack", false)) or sim.training_actions_disabled(u)
 	var immobile := bool(temp.get("immobile", false))
 	if no_act and immobile:
 		_stop(u)

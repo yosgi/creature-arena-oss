@@ -47,8 +47,9 @@ var arena
 # 席位顺序、模式与席位 → 队伍（构造时确定；load_snapshot 可按快照重建）
 var sides: Array[String] = ["player", "opponent"]
 var mode: String = "1v1"
+enum TrainingOpponent { MOVE_ONLY, FIGHT, STATIONARY }
 var training_mode := false
-var training_opponent_attacks := false
+var training_opponent := TrainingOpponent.MOVE_ONLY
 var side_teams: Dictionary = {}     # side -> "A" | "B"
 # 构造时 match 的校验问题（空 = 无问题）；回落处理见 _setup_match。
 var match_issues: Array[String] = []
@@ -578,7 +579,8 @@ func step() -> void:
 		if bool(_tactics_enabled.get(side, false)) and not is_over:
 			_tactics[side].update(self, tick_delta)
 	for u in all_on_field_units():
-		if u.is_on_field() and not is_over and (u.state == "entering" or not is_training_dummy(u)):
+		var stationary: bool = training_mode and training_opponent == TrainingOpponent.STATIONARY and u.side == "opponent"
+		if u.is_on_field() and not is_over and (u.state == "entering" or not stationary):
 			_unit_ai.update(self, u, tick_delta)
 	_separate_units()
 	_tick_bubble_bursts()
@@ -1220,8 +1222,8 @@ func _tick_statuses() -> void:
 	_process_faints()
 
 
-func is_training_dummy(u) -> bool:
-	return training_mode and not training_opponent_attacks and u.side == "opponent"
+func training_actions_disabled(u) -> bool:
+	return training_mode and training_opponent != TrainingOpponent.FIGHT and u.side == "opponent"
 
 
 # Training preserves damage values for hit feedback, status effects and triggers.

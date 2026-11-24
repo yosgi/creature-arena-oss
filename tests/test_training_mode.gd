@@ -1,6 +1,7 @@
 extends SceneTree
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
@@ -26,6 +27,7 @@ func _run() -> void:
 	training.fixed_seed = 101
 	training.start()
 	_test_roster(training)
+	_test_movement(training)
 	_test_battle(training)
 	await _test_screen(training)
 	training.dispose()
@@ -51,9 +53,31 @@ func _test_roster(training: TrainingSession) -> void:
 	_check(not training.set_fighter("player", "invalid"), "invalid form leaves match intact")
 
 
+func _test_movement(training: TrainingSession) -> void:
+	_check(training.opponent_mode == BattleSim.TrainingOpponent.MOVE_ONLY, "the default opponent moves without attacking")
+	var sim = training.sim
+	var player = sim.get_active_unit("player")
+	var opponent = sim.get_active_unit("opponent")
+	var player_origin: Vector2 = player.position
+	var opponent_origin: Vector2 = opponent.position
+	var enemy_offense := false
+	for i in 240:
+		sim.step()
+		for event in sim.drain_events():
+			if event["type"] in ["attack_started", "skill_used", "signature_telegraph"] and event.get("unit_id") == opponent.id:
+				enemy_offense = true
+			if event["type"] == "damage" and event.get("source_id") == opponent.id:
+				enemy_offense = true
+	_check(player.position.distance_to(player_origin) > 30.0 and opponent.position.distance_to(opponent_origin) > 30.0,
+		"both fighters use their normal movement AI")
+	_check(not enemy_offense, "move-only opponent does not attack or cast offensive effects")
+	_check(player.hp == player.max_hp and opponent.hp == opponent.max_hp, "movement practice keeps both fighters at full HP")
+
+
 func _test_battle(training: TrainingSession) -> void:
 	training.set_fighter("player", "charizard")
 	training.set_fighter("opponent", "blastoise")
+	training.set_opponent_mode(BattleSim.TrainingOpponent.STATIONARY)
 	var sim = training.sim
 	var dummy = sim.get_active_unit("opponent")
 	var player = sim.get_active_unit("player")
@@ -71,7 +95,7 @@ func _test_battle(training: TrainingSession) -> void:
 				_check(int(event["hp"]) == int(event["max_hp"]), "hit event keeps full HP")
 	_check(dummy.position == position and saw_player_hit, "stationary dummy can be hit while keeping its position in this ranged fixture")
 
-	training.set_opponent_attacks(true)
+	training.set_opponent_mode(BattleSim.TrainingOpponent.FIGHT)
 	sim = training.sim
 	dummy = sim.get_active_unit("opponent")
 	player = sim.get_active_unit("player")
@@ -117,6 +141,13 @@ func _test_screen(training: TrainingSession) -> void:
 		row.pressed.emit()
 	_check(not controls.picker.visible and training.sim.get_active_unit("player").form_id == "mewtwo",
 		"picking from the active screen swaps the correct side immediately")
-	controls.attack_button.pressed.emit()
-	_check(not training.opponent_attacks and controls.attack_button.text == Loc.t("training.attack_off"), "the screen can return to a passive target")
+	controls.behavior_button.pressed.emit()
+	_check(training.opponent_mode == BattleSim.TrainingOpponent.STATIONARY and controls.behavior_button.text == Loc.t(
+		"training.behavior.stationary"), "the button can select a fixed target")
+	controls.behavior_button.pressed.emit()
+	_check(training.opponent_mode == BattleSim.TrainingOpponent.MOVE_ONLY and controls.behavior_button.text == Loc.t(
+		"training.behavior.move"), "the button can return to movement practice")
+	controls.behavior_button.pressed.emit()
+	_check(training.opponent_mode == BattleSim.TrainingOpponent.FIGHT and controls.behavior_button.text == Loc.t(
+		"training.behavior.fight"), "the button can return to sparring")
 	screen.free()

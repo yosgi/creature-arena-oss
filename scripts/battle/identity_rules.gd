@@ -506,7 +506,7 @@ func fire(sim, u, trigger: String, ctx: Dictionary) -> void:
 
 
 func _try_rule(sim, u, rule: Dictionary, trigger: String, ctx: Dictionary) -> bool:
-	if _depth > 0 or sim.is_over or sim.is_training_dummy(u):
+	if _depth > 0 or sim.is_over or sim.training_actions_disabled(u):
 		return false
 	var trig: Dictionary = rule.get("trigger", {}) if rule.get("trigger", {}) is Dictionary else {}
 	var filter_owner = ctx.get("target") if trigger == "enemy_windup" else u

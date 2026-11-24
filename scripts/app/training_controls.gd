@@ -1,6 +1,7 @@
 extends Control
 
 const Loc := preload("res://scripts/i18n/loc.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 
 signal field_changed(rect: Rect2)
@@ -11,7 +12,7 @@ var field: Control
 var title: Label
 var player_button: Button
 var opponent_button: Button
-var attack_button: Button
+var behavior_button: Button
 var ultimate_button: Button
 var back_button: Button
 var picker: ColorRect
@@ -51,9 +52,7 @@ func _ready() -> void:
 	opponent_button = _button(fighters, "ChooseOpponent", UiStyle.RIVAL_ACCENT, func(): _open_picker("opponent"))
 	var actions := UiStyle.make_hbox(10)
 	rows.add_child(actions)
-	attack_button = _button(actions, "ToggleOpponentAttack", UiStyle.RIVAL_ACCENT, func():
-		session.set_opponent_attacks(not session.opponent_attacks)
-		refresh())
+	behavior_button = _button(actions, "OpponentBehavior", UiStyle.RIVAL_ACCENT, session.cycle_opponent_mode)
 	ultimate_button = _button(actions, "TrainingUltimate", UiStyle.GOLD, session.cast_ultimate)
 	back_button = _button(actions, "TrainingBack", UiStyle.DIM, session.leave)
 	_build_picker()
@@ -174,7 +173,13 @@ func refresh() -> void:
 	title.text = Loc.t("training.header")
 	player_button.text = Loc.t("training.player", {"name": session.content.form_name(session.chosen["player"])})
 	opponent_button.text = Loc.t("training.opponent", {"name": session.content.form_name(session.chosen["opponent"])})
-	attack_button.text = Loc.t("training.attack_on" if session.opponent_attacks else "training.attack_off")
+	match session.opponent_mode:
+		BattleSim.TrainingOpponent.FIGHT:
+			behavior_button.text = Loc.t("training.behavior.fight")
+		BattleSim.TrainingOpponent.STATIONARY:
+			behavior_button.text = Loc.t("training.behavior.stationary")
+		_:
+			behavior_button.text = Loc.t("training.behavior.move")
 	ultimate_button.text = Loc.t("training.ultimate")
 	back_button.text = Loc.t("training.back")
 	picker_title.text = Loc.t("training.pick." + _side)

@@ -4,7 +4,7 @@ const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
 var content = null
 var chosen: Dictionary = {"player": "charizard", "opponent": "blastoise"}
-var opponent_attacks := false
+var opponent_mode := BattleSim.TrainingOpponent.MOVE_ONLY
 
 
 func _init(base_config, index = null) -> void:
@@ -27,7 +27,7 @@ func match_spec() -> Dictionary:
 func _make_sim(rng_seed: int, match_config):
 	var battle = super._make_sim(rng_seed, match_config)
 	battle.training_mode = true
-	battle.training_opponent_attacks = opponent_attacks
+	battle.training_opponent = opponent_mode
 	battle.set_tactics("opponent", false)
 	return battle
 
@@ -41,10 +41,20 @@ func set_fighter(side: String, form_id: String) -> bool:
 	return true
 
 
-func set_opponent_attacks(enabled: bool) -> void:
-	if opponent_attacks != enabled:
-		opponent_attacks = enabled
+func set_opponent_mode(mode: BattleSim.TrainingOpponent) -> void:
+	if opponent_mode != mode:
+		opponent_mode = mode
 		rematch()
+
+
+func cycle_opponent_mode() -> void:
+	match opponent_mode:
+		BattleSim.TrainingOpponent.MOVE_ONLY:
+			set_opponent_mode(BattleSim.TrainingOpponent.FIGHT)
+		BattleSim.TrainingOpponent.FIGHT:
+			set_opponent_mode(BattleSim.TrainingOpponent.STATIONARY)
+		BattleSim.TrainingOpponent.STATIONARY:
+			set_opponent_mode(BattleSim.TrainingOpponent.MOVE_ONLY)
 
 
 func can_cast_ultimate() -> bool:
