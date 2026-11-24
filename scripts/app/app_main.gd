@@ -222,6 +222,7 @@ func show_menu() -> void:
 	var menu: Control = MenuScreen.new()
 	menu.name = "MenuScreen"
 	menu.solo_requested.connect(show_solo_hub)
+	menu.random_requested.connect(start_random_battle)
 	menu.resume_requested.connect(resume_room_from_ticket)
 	menu.friend_requested.connect(show_mode_select)
 	menu.pokedex_requested.connect(show_pokedex_home)
@@ -565,6 +566,16 @@ static func _call_by_arg_names(obj: Object, method: String, by_name: Dictionary)
 				args.append(v)
 			break
 	obj.callv(method, args)
+
+
+func start_random_battle() -> void:
+	_end_session()
+	var solo = SoloSession.new(BattleConfig.load_default())
+	solo.setup_random()
+	solo.ended.connect(show_menu)
+	session = solo
+	solo.start()
+	_show_battle()
 
 
 func _start_practice_with(team: Array, on_ended: Callable) -> void:

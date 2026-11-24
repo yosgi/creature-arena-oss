@@ -74,7 +74,7 @@ const COOP_INBOX_SLOTS := 16
 const COOP_INBOX_POLL_SECONDS := 3.0
 const ERR_UNSETTLED_PENDING := "unsettled_pending"  # 已核验的结局还没写盘成功：先重试保存，不能恢复 / 放弃 / 换难度
 const SETTLE_ERRORS: Array[String] = [ERR_BAD_DIFFICULTY, ERR_NO_ENCOUNTER, ERR_SAVE_FAILED, ERR_UNKNOWN_BATTLE, ERR_NOT_VERIFIED, ERR_NOT_FINISHED, ERR_RUN_CLOSED, ERR_NOT_WON, ERR_NOT_REWARDABLE, ERR_BAD_REQUEST]
-const TEAM_ERRORS: Array[String] = ["team_size", "unknown_family", "duplicate", "locked"]
+const TEAM_ERRORS: Array[String] = ["team_size", "unknown_family", "duplicate", "locked", "outside_adventure"]
 # 可以"稍后重试"的写入错误
 const RETRYABLE_ERRORS: Array[String] = ["unavailable", "write_failed", "quota_exceeded", "verify_failed", "backup_failed", "write_conflict"]
 # 合作结果中视为"正常打完"的席位结束原因
@@ -212,7 +212,7 @@ func choose_starter(family_id: String) -> Dictionary:
 		reserved[family_id] = true
 		for tier in ["rare", "common", "common", "common", "common"]:
 			var choices: Array = []
-			for fam in content.egg_tier_families(tier):
+			for fam in content.adventure_families_from(content.egg_tier_families(tier)):
 				if not reserved.has(str(fam)):
 					choices.append(str(fam))
 			if choices.is_empty():
@@ -639,19 +639,20 @@ func _encounter_for(run: Dictionary) -> Dictionary:
 				and str(saved.get("difficulty", "")) == str(run.get("difficulty", "")):
 			var solo: Variant = saved.get("solo", {})
 			if solo is Dictionary and (solo as Dictionary).get("team", null) is Array \
-					and ((solo as Dictionary)["team"] as Array).size() == 3:
+					and ((solo as Dictionary)["team"] as Array).size() == 3 \
+					and content.adventure_families_from(solo["team"]).size() == 3:
 				_encounter_cache[key] = (saved as Dictionary).duplicate(true)
 				return (saved as Dictionary).duplicate(true)
 	var d: String = str(run.get("difficulty", ""))
+	var seed_value: int = _seed_of(run)
 	# 签发时记下的模板仍在（同难度、单人可用）：直接按模板重建，不靠重抽碰运气（内容更新改了权重 / 增删模板也不换对手）
-	if want != "" and r.has_method("candidates") and r.has_method("encounter_of"):
+	if want != "" and r.has_method("candidates") and r.has_method("encounter_for_template"):
 		for t in r.candidates(pdata, d, "solo"):
 			if t is Dictionary and str((t as Dictionary).get("id", "")) == want:
-				var direct: Variant = r.encounter_of(pdata, t)
+				var direct: Variant = r.encounter_for_template(pdata, t, "solo", seed_value)
 				if direct is Dictionary and not (direct as Dictionary).is_empty():
 					_encounter_cache[key] = (direct as Dictionary).duplicate(true)
 					return (direct as Dictionary).duplicate(true)
-	var seed_value: int = _seed_of(run)
 	var avoid_list: Array = [""]
 	var templates: Variant = pdata.get("templates", [])
 	if templates is Array:
@@ -1465,7 +1466,8 @@ func team_choices() -> Array:
 
 
 func get_team() -> Array:
-	return (store.data.get("team", []) as Array).duplicate()
+	var saved: Array = store.data.get("team", [])
+	return SaveStore.repair_team(saved, content.adventure_families_from(unlocked_families()), content)
 
 
 func get_online_team() -> Array:
@@ -1473,7 +1475,7 @@ func get_online_team() -> Array:
 
 
 # 只允许 3 只、互不重复、所属进化线已解锁的阶段 1 形态（family id）
-func validate_team(team: Array) -> String:
+func validate_team(team: Array, adventure_only: bool = false) -> String:
 	if team.size() != ContentIndex.TEAM_SIZE:
 		return "team_size"
 	var seen := {}
@@ -1481,6 +1483,8 @@ func validate_team(team: Array) -> String:
 		var fam: String = str(raw)
 		if not content.has_family(fam):
 			return "unknown_family"
+		if adventure_only and not content.adventure_allows(fam):
+			return "outside_adventure"
 		if seen.has(fam):
 			return "duplicate"
 		if not is_family_unlocked(fam):
@@ -1498,7 +1502,7 @@ func set_online_team(team: Array) -> Dictionary:
 
 
 func _set_saved_team(key: String, team: Array) -> Dictionary:
-	var err := validate_team(team)
+	var err := validate_team(team, key == "team")
 	if err != "":
 		return {"ok": false, "error": err, "retryable": false}
 	var next: Array = []

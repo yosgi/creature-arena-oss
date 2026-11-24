@@ -20,6 +20,7 @@ const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
 const EGG_POOLS_PATH := "res://data/egg_pools.json"
+const ADVENTURE_ROSTER_PATH := "res://data/adventure_roster.json"
 const TEAM_SIZE := 3
 const TIER_ORDER: Array[String] = ["common", "uncommon", "rare", "legendary"]
 const DRAW_TIERS: Array[String] = ["common", "uncommon", "rare", "legendary"]
@@ -36,6 +37,7 @@ var families: Array[String] = []        # 进化线 id，按阶段 1 形态的�
 var family_forms: Dictionary = {}       # family -> Array[String]（按阶段排序的 form id）
 var evolution_routes: Dictionary = {}   # alternate team family -> source/stage
 var starter_families: Array[String] = []
+var adventure_roster: Array = []
 var automatic_unlocks: Array[String] = []
 var reward_source: Dictionary = {}      # family -> 解锁来源："egg"（孵蛋获得）；初始进化线不在其中
 var egg_tiers: Dictionary = {}          # tier -> {weight, hatch_sec, stars, families}
@@ -62,11 +64,30 @@ static func load_default() -> RefCounted:
 	if pools is Dictionary:
 		pools = RosterCatalog.extend_pools(pools)
 	var idx = from_dicts(roster if roster is Dictionary else {}, pools if pools is Dictionary else {})
+	idx.adventure_roster = load_adventure_roster()
+	if idx.adventure_roster.is_empty():
+		idx.load_errors.append("cannot read %s" % ADVENTURE_ROSTER_PATH)
+	for family in idx.adventure_roster:
+		if not idx.has_family(str(family)):
+			idx.load_errors.append("unknown adventure family: %s" % family)
 	if not roster is Dictionary:
 		idx.load_errors.append("cannot read %s" % ROSTER_PATH)
 	if not pools is Dictionary:
 		idx.load_errors.append("cannot read %s" % EGG_POOLS_PATH)
 	return idx
+
+
+static func load_adventure_roster() -> Array:
+	var raw: Variant = _read_json(ADVENTURE_ROSTER_PATH)
+	return raw if raw is Array else []
+
+
+func adventure_allows(family: String) -> bool:
+	return adventure_roster.is_empty() or adventure_roster.has(family)
+
+
+func adventure_families_from(source: Array) -> Array:
+	return source.filter(func(family): return adventure_allows(str(family)))
 
 
 # pools 缺省（null）时读取 data/egg_pools.json

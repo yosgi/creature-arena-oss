@@ -1,6 +1,7 @@
 extends RefCounted
 
 const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
 # 随机 AI 挑战：对手模板读取、校验与确定性抽取（契约 v6 第 2 节）。
 # 纯静态逻辑：只 preload、无 class_name、不依赖场景树；客户端单人与服务端合作共用。
@@ -54,6 +55,8 @@ static func load_data(path: String = DEFAULT_PATH) -> Dictionary:
 	var data: Dictionary = parsed
 	if path == DEFAULT_PATH or path.simplify_path() == ProjectSettings.globalize_path(DEFAULT_PATH).simplify_path():
 		data = RosterCatalog.extend_encounters(data)
+		if data.get("procedural") is Dictionary:
+			data["procedural"]["adventure_roster"] = ContentIndex.load_adventure_roster()
 	issues.append_array(_structure_issues(data))
 	return {"ok": issues.is_empty(), "data": data, "issues": issues}
 
@@ -518,11 +521,30 @@ static func encounter_for_template(data: Dictionary, template: Dictionary, mode:
 # 某模式实际使用的生成参数：procedural.mode_overrides.<mode> 中写了的难度行替换共用行（整行替换，不逐项合并），
 # 其余字段（pools、bonus_floor 等）原样共用。没有覆盖时返回原字典。格式不对的覆盖忽略（validate 会报告）。
 static func _mode_procedural(procedural: Dictionary, mode: String) -> Dictionary:
-	var all: Variant = procedural.get("mode_overrides", {})
-	if not all is Dictionary or not (all as Dictionary).get(mode, null) is Dictionary:
+	var overrides: Variant = procedural.get("mode_overrides", {})
+	var raw_mode: Variant = overrides.get(mode, {}) if overrides is Dictionary else {}
+	var ov: Dictionary = raw_mode if raw_mode is Dictionary else {}
+	var roster: Array = procedural.get("adventure_roster", [])
+	var restrict_roster := mode == "solo" and not roster.is_empty()
+	if ov.is_empty() and not restrict_roster:
 		return procedural
-	var ov: Dictionary = (all as Dictionary)[mode]
 	var out := procedural.duplicate()
+	if restrict_roster:
+		var shared_pools: Variant = procedural.get("pools", {})
+		var pools: Dictionary = shared_pools.duplicate(true) if shared_pools is Dictionary else {}
+		var assigned := {}
+		for tier in pools:
+			if not pools[tier] is Array:
+				continue
+			pools[tier] = (pools[tier] as Array).filter(func(family): return roster.has(family))
+			for family in pools[tier]:
+				assigned[family] = true
+		# The original Kanto starters were absent from opponents' pools.
+		if pools.get("common") is Array:
+			for family in roster:
+				if not assigned.has(family):
+					pools["common"].append(family)
+		out["pools"] = pools
 	for field in OVERRIDE_FIELDS:
 		var rows: Variant = ov.get(field, null)
 		var shared: Variant = procedural.get(field, {})

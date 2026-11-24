@@ -654,6 +654,19 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 			unlocked_set[mapped] = true
 	for fam in hatched_families:
 		unlocked_set[str(fam)] = true
+	# Older onboarding saves can have too few eligible starter eggs to field
+	# an Adventure party. Completed parties already get the usual Johto starters.
+	if not unlocked_set.is_empty() and unlocked_set.size() < ContentIndex.TEAM_SIZE \
+			and not idx.adventure_roster.is_empty() and not out["eggs"].is_empty():
+		var owned := EggRules.owned_families(out)
+		owned.merge(unlocked_set)
+		var eligible: Array = idx.adventure_families_from(owned.keys())
+		for family in idx.starter_families:
+			if eligible.size() >= ContentIndex.TEAM_SIZE:
+				break
+			if idx.adventure_allows(family) and not eligible.has(family):
+				eligible.append(family)
+				unlocked_set[family] = true
 	# 完成原有的初始编队后，自动解锁新世代的初始伙伴。
 	if unlocked_set.size() >= ContentIndex.TEAM_SIZE:
 		for fam in idx.automatic_unlocks:

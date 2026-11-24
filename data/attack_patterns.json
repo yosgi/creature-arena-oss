@@ -52,7 +52,7 @@
     "johto_unown_hidden_power_pulse": {"kind": "ricochet", "bounces": 2, "offset": -12, "shape": "star", "reach": 314}
   },
   "charizard": {
-    "ember@charizard": {"kind": "bomb", "delay": 0.38, "radius": 38},
+    "ember@charizard": {"kind": "bomb", "delay": 0.38, "radius": 38, "field": "lava", "field_duration": 1.35},
     "slash@charizard": {"kind": "cleave", "arc": 132, "clear": 3}
   },
   "venusaur": {
@@ -87,7 +87,7 @@
     "johto_aipom_double_hit": {"kind": "combo", "count": 2, "interval": 0.13, "arc": 98, "swing": 32, "scale": 0.57, "recovery": 0.34}
   },
   "scyther": {
-    "canon_quick_attack@scyther": {"kind": "cleave", "arc": 154, "clear": 4, "reach": 60}
+    "canon_quick_attack@scyther": {"kind": "cleave", "arc": 154, "clear": 4, "reach": 60, "reflect": 0.68}
   },
   "scizor": {
     "johto_scizor_fury_cutter": {"kind": "combo", "count": 2, "interval": 0.16, "arc": 95, "swing": 38, "scale": 0.62, "clear": 2, "recovery": 0.36}
@@ -192,7 +192,8 @@
     "canon_icy_wind@jynx": {"kind": "fan", "count": 3, "spread": 48, "scale": 0.39, "speed": 280, "shape": "shard"}
   },
   "lapras": {
-    "canon_water_pulse@lapras": {"kind": "wave", "hit_radius": 17, "weight": 2, "speed": 270, "shape": "ring"}
+    "canon_water_pulse@lapras": {"kind": "wave", "hit_radius": 17, "weight": 2, "speed": 270, "shape": "ring"},
+    "canon_life_dew": {"kind": "ward", "duration": 1.35, "reduction": 0.28}
   },
   "tentacruel": {
     "canon_water_pulse@tentacruel": {"kind": "curve", "offset": -34, "turn": 145, "speed": 300, "hit_radius": 7, "shape": "droplet"}
@@ -207,7 +208,8 @@
     "johto_donphan_rapid_spin": {"kind": "spin", "reach": 59, "clear": 3, "push": 24}
   },
   "ampharos": {
-    "johto_ampharos_charge_beam": {"kind": "beam", "delay": 0.33, "width": 29, "reach": 248}
+    "johto_ampharos_charge_beam": {"kind": "beam", "delay": 0.33, "width": 29, "reach": 248},
+    "johto_mareep_power_gem": {"kind": "fork", "split_after": 0.19, "split_spread": 36, "split_scale": 0.64, "speed": 350, "shape": "shard"}
   },
   "xatu": {
     "johto_xatu_psyshock": {"kind": "ricochet", "bounces": 2, "offset": 25, "shape": "ring", "reach": 268}
@@ -274,5 +276,132 @@
   },
   "ditto": {
     "curated_copy_strike": {"kind": "combo", "count": 2, "interval": 0.18, "arc": 102, "swing": 26, "scale": 0.54, "recovery": 0.37}
+  },
+  "charmander": {
+    "scratch@charmander": {"kind": "cleave", "arc": 104, "clear": 1, "reach": 51}
+  },
+  "gastly": {
+    "canon_night_shade@gastly": {"kind": "return", "return_at": 0.24, "turn": 560, "offset": 19, "speed": 270, "shape": "wisp"}
+  },
+  "bulbasaur": {
+    "razor_leaf@bulbasaur": {"kind": "curve", "turn": 94, "offset": -18, "speed": 335, "shape": "leaf"}
+  },
+  "pichu": {
+    "johto_pichu_fake_out": {"kind": "combo", "count": 2, "interval": 0.13, "arc": 82, "swing": 21, "scale": 0.59, "clear": 1, "recovery": 0.24}
+  },
+  "eevee": {
+    "canon_quick_attack@eevee": {"kind": "thrust", "width": 25, "reach": 55, "clear": 1, "recovery": 0.22}
+  },
+  "dratini": {
+    "canon_dragon_breath@dratini": {"kind": "homing", "turn": 218, "seek": 0.4, "speed": 305, "hit_radius": 6, "shape": "wisp"}
+  },
+  "dragonair": {
+    "canon_dragon_breath@dragonair": {"kind": "wave", "weight": 2, "speed": 335, "hit_radius": 11, "shape": "crescent"}
+  },
+  "mew": {
+    "canon_psyshock": {"kind": "fork", "split_after": 0.21, "split_spread": 50, "split_scale": 0.6, "speed": 305, "shape": "ring"}
+  },
+  "growlithe": {
+    "canon_fire_fang@growlithe": {"kind": "thrust", "width": 29, "reach": 57, "push": 14}
+  },
+  "vulpix": {
+    "canon_ember@vulpix": {"kind": "stagger", "count": 3, "interval": 0.12, "spread": 31, "scale": 0.4, "shape": "wisp"}
+  },
+  "ninetales": {
+    "canon_fire_spin@ninetales": {"kind": "bomb", "delay": 0.33, "radius": 37}
+  },
+  "squirtle": {
+    "canon_water_gun@squirtle": {"kind": "fan", "count": 5, "spread": 44, "scale": 0.27, "speed": 345, "shape": "droplet"}
+  },
+  "psyduck": {
+    "canon_confusion@psyduck": {"kind": "curve", "turn": -184, "offset": 32, "speed": 310, "shape": "ring"}
+  },
+  "golduck": {
+    "canon_water_pulse@golduck": {"kind": "fork", "split_after": 0.18, "split_spread": 38, "split_scale": 0.61, "speed": 345, "shape": "droplet"}
+  },
+  "magnemite": {
+    "canon_electro_ball@magnemite": {"kind": "burst", "count": 2, "interval": 0.16, "scale": 0.55, "shape": "bolt"}
+  },
+  "umbreon": {
+    "johto_umbreon_foul_play": {"kind": "cleave", "arc": 112, "clear": 2, "reach": 64}
+  },
+  "larvitar": {
+    "johto_larvitar_rock_throw": {"kind": "ricochet", "bounces": 1, "speed": 285, "reach": 180, "weight": 2, "hit_radius": 8, "shape": "rock"}
+  },
+  "pupitar": {
+    "johto_pupitar_rock_slide": {"kind": "bomb", "delay": 0.41, "radius": 39, "push": 12}
+  },
+  "tyranitar": {
+    "johto_tyranitar_dark_pulse": {"kind": "wave", "weight": 3, "speed": 250, "hit_radius": 15, "shape": "wisp"}
+  },
+  "lugia": {
+    "johto_lugia_extrasensory": {"kind": "wave", "weight": 3, "speed": 320, "hit_radius": 15, "shape": "crescent"}
+  },
+  "cyndaquil": {
+    "johto_cyndaquil_swift": {"kind": "homing", "turn": 260, "seek": 0.48, "speed": 285, "shape": "shard"}
+  },
+  "quilava": {
+    "johto_cyndaquil_ember": {"kind": "burst", "count": 2, "interval": 0.085, "scale": 0.56, "speed": 375, "shape": "wisp"}
+  },
+  "typhlosion": {
+    "johto_typhlosion_lava_plume": {"kind": "bomb", "delay": 0.29, "radius": 45, "push": 15}
+  },
+  "flaaffy": {
+    "johto_mareep_power_gem": {"kind": "ricochet", "bounces": 1, "speed": 322, "reach": 196, "hit_radius": 7, "shape": "shard"}
+  },
+  "suicune": {
+    "johto_suicune_aurora_beam": {"kind": "beam", "delay": 0.28, "width": 24, "reach": 265},
+    "johto_suicune_water_pulse": {"kind": "fan", "count": 3, "spread": 29, "scale": 0.43, "speed": 325, "shape": "ring"}
+  },
+  "totodile": {
+    "johto_totodile_bite": {"kind": "combo", "count": 3, "interval": 0.125, "arc": 92, "swing": 19, "scale": 0.39, "clear": 1, "recovery": 0.33}
+  },
+  "croconaw": {
+    "johto_croconaw_ice_fang": {"kind": "cleave", "arc": 124, "reach": 56, "clear": 2, "push": 13}
+  },
+  "zubat": {
+    "canon_air_cutter@zubat": {"kind": "fan", "count": 2, "spread": 24, "scale": 0.56, "speed": 360, "shape": "crescent"}
+  },
+  "sentret": {
+    "johto_sentret_mud_slap": {"kind": "bomb", "delay": 0.24, "radius": 24, "push": 8}
+  },
+  "furret": {
+    "johto_furret_u_turn": {"kind": "combo", "count": 2, "interval": 0.105, "arc": 72, "swing": 22, "scale": 0.55, "recovery": 0.25}
+  },
+  "celebi": {
+    "johto_celebi_magical_leaf": {"kind": "fan", "count": 3, "spread": 42, "turn": 193, "seek": 0.46, "scale": 0.41, "shape": "leaf"}
+  },
+  "chikorita": {
+    "johto_chikorita_reflect": {"kind": "ward", "duration": 1.28, "reduction": 0.24}
+  },
+  "bayleef": {
+    "johto_bayleef_magical_leaf": {"kind": "homing", "turn": 180, "seek": 0.44, "speed": 320, "hit_radius": 5, "shape": "leaf"}
+  },
+  "meganium": {
+    "johto_meganium_petal_blizzard": {"kind": "fan", "count": 4, "spread": 62, "scale": 0.32, "speed": 260, "shape": "leaf"}
+  },
+  "togetic": {
+    "johto_togetic_fairy_wind": {"kind": "curve", "turn": 148, "offset": -24, "speed": 285, "shape": "crescent"}
+  },
+  "meowth": {
+    "canon_pay_day@meowth": {"kind": "ricochet", "bounces": 1, "count": 2, "spread": 19, "speed": 385, "reach": 185, "scale": 0.58, "shape": "shard"}
+  },
+  "persian": {
+    "canon_slash@persian": {"kind": "cleave", "arc": 123, "clear": 2, "reach": 58, "recovery": 0.26}
+  },
+  "igglybuff": {
+    "johto_igglybuff_dazzling_gleam": {"kind": "fan", "count": 3, "spread": 26, "turn": 127, "seek": 0.33, "scale": 0.41, "shape": "shard"}
+  },
+  "jigglypuff": {
+    "canon_echoed_voice@jigglypuff": {"kind": "burst", "count": 2, "interval": 0.21, "scale": 0.58, "speed": 285, "shape": "ring"}
+  },
+  "magikarp": {
+    "curated_magikarp_tackle": {"kind": "spin", "reach": 37, "push": 10, "recovery": 0.32}
+  },
+  "gyarados": {
+    "canon_dragon_breath@gyarados": {"kind": "wave", "weight": 3, "hit_radius": 14, "shape": "wisp", "speed": 345}
+  },
+  "onix": {
+    "canon_slam@onix": {"kind": "spin", "reach": 66, "clear": 2, "push": 25, "recovery": 0.43}
   }
 }

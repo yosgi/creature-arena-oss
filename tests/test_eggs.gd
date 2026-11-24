@@ -407,7 +407,8 @@ func _test_draw_rules() -> void:
 	var seq_b := _simulate("cd".repeat(16), 60, 3)
 	_check(seq_a == seq_b, "full egg sequence reproducible")
 	# 模拟到全部拥有：每条进化线各得一次，之后发纪念蛋。
-	var eligible: int = content.families.size() - content.starter_families.size()
+	var eligible: int = content.adventure_roster.size() - content.starter_families.size()
+	var rare_count: int = content.adventure_families_from(content.egg_tier_families("rare")).size()
 	for q in [0, 6]:
 		for pid in ["01".repeat(16), "fe".repeat(16), "7a".repeat(16)]:
 			var eggs := _simulate(pid, eligible + 10, q)
@@ -426,7 +427,7 @@ func _test_draw_rules() -> void:
 				if str(egg["tier"]) in ["rare", "legendary"]:
 					rare_seen += 1
 					drought = 0
-				elif rare_seen < 20:
+				elif rare_seen < rare_count:
 					drought += 1
 					max_drought = maxi(max_drought, drought)
 			_check(fams.size() == eligible and not dup, "%s q%d: %d families, no duplicates" % [pid.substr(0, 4), q, eligible])
@@ -843,7 +844,7 @@ func _test_coop() -> void:
 	_play(a, "easy")
 	var third: Dictionary = a.settle_coop(_coop("coop-2", "normal"))
 	_check(bool(third["mark_gained"]) and not (third["egg"] as Dictionary).is_empty() and a.egg_marks() == 0 and (third["egg"]["source_reward_id"] == "coop:coop-2"), "coop + solo share the 0/3 progress; third win → egg")
-	var want: Dictionary = EggRules.draw_egg({"player_id": a.data()["player_id"], "unlocked": content.starter_families.duplicate(), "eggs": [], "egg_awards_count": 0, "rare_drought": 0}, content, "", "", 3)
+	var want: Dictionary = EggRules.draw_egg({"player_id": a.data()["player_id"], "unlocked": content.starter_families.duplicate(), "eggs": [], "egg_awards_count": 0, "rare_drought": 0}, content, "coop:coop-2", "", 3)
 	_check(str(_eggs(a)[0]["family_id"]) == str(want["egg"]["family_id"]), "coop egg drawn with quality 2 + 0 + 1")
 	# 不发奖的结果
 	var marks: int = a.egg_marks()
@@ -995,7 +996,7 @@ func _test_multitab() -> void:
 		return {})
 	_check(bool(stale["ok"]) and bool(stale["merged"]), "stale tab write merges")
 	_check(int(x2.data["egg_marks"]) == 0 and (x2.data["eggs"] as Array).size() == 1 and _invariant(x2.data, 3), "merge replays the stale tab's win: 3 wins → 1 egg, 0 marks (not 2 + 1)")
-	var expect: Dictionary = EggRules.draw_egg({"player_id": x2.data["player_id"], "unlocked": content.starter_families.duplicate(), "eggs": [], "egg_awards_count": 0, "rare_drought": 0}, content, "", "", 4)
+	var expect: Dictionary = EggRules.draw_egg({"player_id": x2.data["player_id"], "unlocked": content.starter_families.duplicate(), "eggs": [], "egg_awards_count": 0, "rare_drought": 0}, content, "coop:room-x", "", 4)
 	_check(str(x2.data["eggs"][0]["family_id"]) == str(expect["egg"]["family_id"]) and int(x2.data["eggs"][0]["seq"]) == 0, "replayed draw uses the merged quality sum 2 + 2 + 0")
 	# x1（旧状态）开始孵化 → x2（旧状态）随后写别的东西：已开始的孵化不被覆盖
 	var egg_id: String = str(x2.data["eggs"][0]["egg_id"])

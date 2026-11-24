@@ -24,6 +24,7 @@ signal back_requested()
 signal ui_sound(ui_id: String)
 
 var entries: Array = []                  # 阶段 1 形态字典
+var adventure_only := false
 var selected: Array[String] = ["pikachu", "squirtle", "bulbasaur"]
 var slot_index := 0
 var progress = null
@@ -76,12 +77,14 @@ const SLOT_DRAG_SLOP := 16.0
 
 
 # p_icons：form_icons.gd（推荐）；传入其他对象（如旧调用方的 SpriteLibrary）时自建 form_icons
-func setup(p_icons, team: Array, p_progress = null) -> void:
+func setup(p_icons, team: Array, p_progress = null, p_adventure_only: bool = false) -> void:
 	icons = p_icons if p_icons != null and p_icons.has_method("request") else FormIcons.new()
 	progress = p_progress
+	adventure_only = p_adventure_only
 	filter_state = "all" if progress == null else "unlocked"
 	content = progress.content if progress != null else ContentIndex.load_default()
-	for family_id in content.families:
+	var families: Array = content.adventure_families_from(content.families) if adventure_only else content.families
+	for family_id in families:
 		entries.append(content.form(content.team_form(family_id)))
 	var initial: Array = team if team.size() == 3 else (progress.get_team() if progress != null else [])
 	if initial.size() == 3:
@@ -91,7 +94,8 @@ func setup(p_icons, team: Array, p_progress = null) -> void:
 
 
 func is_selectable(family_id: String) -> bool:
-	return progress == null or progress.is_family_unlocked(family_id)
+	return (not adventure_only or content.adventure_allows(family_id)) \
+		and (progress == null or progress.is_family_unlocked(family_id))
 
 
 func _enter_tree() -> void:

@@ -379,11 +379,10 @@ func refresh() -> void:
 	if title_label == null:
 		return
 	var content = progress.content
-	var d: Dictionary = progress.data()
-	var unlocked: int = (d.get("unlocked", []) as Array).size()
+	var unlocked: int = content.adventure_families_from(progress.unlocked_families()).size()
 	var counts: Dictionary = progress.dex_counts()
 	title_label.text = Loc.t("progress.hub.title")
-	summary_label.text = Loc.t("progress.hub.summary", {"unlocked": unlocked, "families": content.families.size(), "wins": _total_wins()})
+	summary_label.text = Loc.t("progress.hub.summary", {"unlocked": unlocked, "families": content.adventure_families_from(content.families).size(), "wins": _total_wins()})
 	_refresh_egg_progress()
 	_refresh_difficulties()
 	_set_entry("Pokedex", Loc.t("progress.hub.dex"), Loc.t("progress.hub.dex_hint", {"unlocked": int(counts["unlocked"]), "seen": int(counts["seen"]), "total": content.forms.size()}))
@@ -470,7 +469,7 @@ func _refresh_difficulties() -> void:
 	challenge_button.disabled = not can_play
 	challenge_button.text = Loc.t("progress.hub.challenge_resume" if selected_difficulty == run_diff else "progress.hub.challenge_start")
 	if not can_play:
-		diff_hint.text = Loc.t("progress.starter.hatch_hint") if progress.unlocked_families().size() < 3 else Loc.t("progress.hub.pve_readonly")
+		diff_hint.text = Loc.t("progress.starter.hatch_hint") if progress.get_team().size() < 3 else Loc.t("progress.hub.pve_readonly")
 	elif selected_difficulty == run_diff:
 		diff_hint.text = Loc.t("progress.hub.diff_resume", {"npc": encounter_npc(run.get("encounter", {}))})
 	else:
@@ -663,7 +662,7 @@ func show_pokedex() -> void:
 func show_team(return_to_preview: Dictionary = {}) -> void:
 	var s: Control = TeamPickerScreen.new()
 	s.name = "TeamPicker"
-	s.setup(icons, progress.get_team(), progress)
+	s.setup(icons, progress.get_team(), progress, true)
 	s.team_confirmed.connect(_on_team_confirmed.bind(s, return_to_preview))
 	s.back_requested.connect(func() -> void:
 		if return_to_preview.is_empty():

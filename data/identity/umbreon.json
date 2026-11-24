@@ -36,8 +36,37 @@
   },
   "identities": {
     "moon_guard": {
-      "counters": {},
+      "counters": {
+        "retaliation": {
+          "max": 2,
+          "decay_seconds": 4.5,
+          "keep_on_swap": false,
+          "keep_on_evolve": false
+        }
+      },
       "rules": [
+        {
+          "id": "umbreon_store_retaliation",
+          "trigger": {"on": "damaged", "moves": ["any"]},
+          "icd": 0.85,
+          "effects": [{"do": "counter_add", "id": "retaliation", "n": 1}],
+          "decision": "umbreon_store_retaliation",
+          "vfx": "johto_umbreon_gaze",
+          "sfx": ""
+        },
+        {
+          "id": "umbreon_release_retaliation",
+          "trigger": {
+            "on": "hit",
+            "moves": ["johto_umbreon_foul_play"],
+            "require": {"counter": {"id": "retaliation", "min": 1}}
+          },
+          "icd": 2.5,
+          "effects": [{"do": "counter_consume", "id": "retaliation", "per_stack_power": 4, "type": "dark"}],
+          "decision": "umbreon_release_retaliation",
+          "vfx": "johto_umbreon_nightwave",
+          "sfx": ""
+        },
         {
           "id": "umbreon_gaze_counter",
           "trigger": {

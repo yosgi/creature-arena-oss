@@ -339,7 +339,10 @@ static func _sfx_fresh(ev: Dictionary, now: float) -> bool:
 # 结算覆盖层按钮：单人 REMATCH / MENU，双人 REMATCH（投票）/ LEAVE。
 func _apply_result_actions(remote: bool) -> void:
 	if hud.has_method("set_result_actions"):
-		hud.call("set_result_actions", "coop" if _is_coop() else "duo" if remote else "solo")
+		var mode := "coop" if _is_coop() else "duo" if remote else "solo"
+		if session.has_method("is_random_battle") and session.is_random_battle():
+			mode = "random"
+		hud.call("set_result_actions", mode)
 
 
 func _on_card_play_requested(card_id: String, target: Dictionary) -> void:

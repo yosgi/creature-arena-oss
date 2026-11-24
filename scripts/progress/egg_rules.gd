@@ -292,12 +292,15 @@ static func owned_families(doc: Dictionary) -> Dictionary:
 	return owned
 
 
-static func available_by_tier(doc: Dictionary, idx) -> Dictionary:
+static func available_by_tier(doc: Dictionary, idx, adventure_only: bool = true) -> Dictionary:
 	var owned := owned_families(doc)
 	var out := {}
 	for tier in idx.egg_tier_order:
 		var list: Array = []
-		for fam in idx.egg_tier_families(str(tier)):
+		var families: Array = idx.egg_tier_families(str(tier))
+		if adventure_only:
+			families = idx.adventure_families_from(families)
+		for fam in families:
 			if not owned.has(str(fam)):
 				list.append(str(fam))
 		out[str(tier)] = list
@@ -373,7 +376,7 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, qu
 	var u_tier := rng.next_unit()
 	var u_pick := rng.next_unit()
 	var u_encounter := rng.next_unit()
-	var avail := available_by_tier(doc, idx)
+	var avail := available_by_tier(doc, idx, parse_source(source_id)["kind"] != KIND_COOP)
 	var drought: int = int(doc.get("rare_drought", 0))
 	var rare_left: int = (avail.get(TIER_RARE, []) as Array).size()
 	var any_left := false

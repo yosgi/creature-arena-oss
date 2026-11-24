@@ -537,16 +537,16 @@ func _test_team_rules() -> void:
 		if bool((c as Dictionary)["unlocked"]):
 			open += 1
 	_check(choices.size() == svc.content.families.size() and open == svc.content.starter_families.size(), "team choices cover the catalog and unlock exactly the starter lines")
-	_check(str(svc.set_team(["charmander", "squirtle", "caterpie"])["error"]) == "locked", "locked line rejected")
+	_check(str(svc.set_team(["charmander", "squirtle", "meowth"])["error"]) == "locked", "locked line rejected")
 	_check(str(svc.set_team(["charmander", "charmander", "squirtle"])["error"]) == "duplicate", "duplicate rejected")
 	_check(str(svc.set_team(["charmander", "squirtle"])["error"]) == "team_size", "two members rejected")
 	_check(str(svc.set_team(["charmander", "squirtle", "charmeleon"])["error"]) == "unknown_family", "evolved form is not a team member")
 	svc.store.transact(func(doc: Dictionary) -> Dictionary:
-		(doc["unlocked"] as Array).append_array(["caterpie", "venonat"])
+		(doc["unlocked"] as Array).append_array(["meowth", "sentret"])
 		return {})
-	var ok: Dictionary = svc.set_team(["caterpie", "charmander", "venonat"])
-	_check(bool(ok["ok"]) and svc.get_team() == ["caterpie", "charmander", "venonat"], "unlocked line can join the team")
-	_check(svc.begin_pve("easy")["player_team"] == ["caterpie", "charmander", "venonat"], "random battles use the saved team")
+	var ok: Dictionary = svc.set_team(["meowth", "charmander", "sentret"])
+	_check(bool(ok["ok"]) and svc.get_team() == ["meowth", "charmander", "sentret"], "unlocked line can join the team")
+	_check(svc.begin_pve("easy")["player_team"] == ["meowth", "charmander", "sentret"], "adventure uses the saved team")
 	_check(not svc.is_team_error("save_failed") and svc.is_team_error("locked"), "team error classification")
 
 

@@ -324,9 +324,9 @@ func _test_hub(locale: String) -> void:
 	_check(bool(r1.get("ok", false)) and bool(r1.get("mark_gained", false)), "[%s] a saved easy win gives a mark (%s)" % [locale, r1])
 	svc.take_unshown_rewards()
 	svc.record_seen(["rattata", "raticate", "onix"])
-	# 进化线只能孵蛋获得；这里直接写入一条已孵出的 Caterpie 进化线（等价于孵化完成）
+	# 模拟冒险里孵出喵喵。
 	svc.store.transact(func(doc: Dictionary) -> Dictionary:
-		(doc["unlocked"] as Array).append("caterpie")
+		(doc["unlocked"] as Array).append("meowth")
 		return {})
 	var hub = SoloHub.new()
 	hub.setup(svc, null, FormIcons.new())
@@ -341,9 +341,10 @@ func _test_hub(locale: String) -> void:
 	await _frames()
 	# 0508999 起图鉴 / 编队覆盖完整第一世代（151 形态）：进化线总数取自内容索引，不再写死 44
 	var n_families: int = svc.content.families.size()
+	var n_adventure: int = svc.content.adventure_roster.size()
 	var n_forms: int = svc.content.forms.size()
 	_check(n_families >= 81 and n_forms == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size(), "[%s] content covers Gen 1 (%d lines, %d forms)" % [locale, n_families, n_forms])
-	_check(hub.summary_label.text == Loc.t("progress.hub.summary", {"unlocked": svc.content.starter_families.size() + 1, "families": n_families, "wins": 1}), "[%s] summary shows unlocked count and AI wins (%s)" % [locale, hub.summary_label.text])
+	_check(hub.summary_label.text == Loc.t("progress.hub.summary", {"unlocked": svc.content.starter_families.size() + 1, "families": n_adventure, "wins": 1}), "[%s] summary shows unlocked count and AI wins (%s)" % [locale, hub.summary_label.text])
 	_check(not hub.notice_panel.visible, "[%s] no notice on a healthy save" % locale)
 	_check(hub.find_child("Stages", true, false) == null and hub.find_child("Daily", true, false) == null, "[%s] no stage list / daily entries" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
@@ -381,7 +382,7 @@ func _test_hub(locale: String) -> void:
 	var dex: Control = hub.page
 	_check(dex.cells.size() == n_forms, "[%s] pokedex lists all %d forms (%d)" % [locale, n_forms, dex.cells.size()])
 	_check_layout(dex, "[%s] pokedex" % locale, false)
-	var cat: Dictionary = dex.cells["caterpie"]
+	var cat: Dictionary = dex.cells["meowth"]
 	var rat: Dictionary = dex.cells["rattata"]
 	var abra: Dictionary = dex.cells["abra"]
 	_check((cat["state"] as Label).text == Loc.t("progress.dex.state.unlocked"), "[%s] unlocked state" % locale)
@@ -393,7 +394,7 @@ func _test_hub(locale: String) -> void:
 	_check(dex.detail != null and _find(dex.detail, "Close") != null, "[%s] detail opens" % locale)
 	_check_layout(dex.detail, "[%s] dex detail (unlocked, 3 stages)" % locale, true)
 	var detail_text := _texts(dex.detail)
-	_check(detail_text.contains(Loc.pokemon_name("caterpie")) and detail_text.contains(Loc.t("pokedex.detail.source.egg")), "[%s] unlocked detail shows the name and the egg source" % locale)
+	_check(detail_text.contains(Loc.pokemon_name("meowth")) and detail_text.contains(Loc.t("pokedex.detail.source.egg")), "[%s] unlocked detail shows the name and the egg source" % locale)
 	dex.open_detail("onix", false)
 	await _frames()
 	var onix_text := _texts(dex.detail)
@@ -411,15 +412,15 @@ func _test_hub(locale: String) -> void:
 	(hub.entries["Team"]["button"] as Button).pressed.emit()
 	await _frames()
 	var picker: Control = hub.page
-	_check(picker.entry_buttons.size() == n_families, "[%s] team picker lists all %d lines (%d)" % [locale, n_families, picker.entry_buttons.size()])
+	_check(picker.entry_buttons.size() == n_adventure and not picker.entry_buttons.has("abra"), "[%s] team picker lists its %d adventure lines (%d)" % [locale, n_adventure, picker.entry_buttons.size()])
 	_check_layout(picker, "[%s] team picker" % locale, false)
 	var locked := 0
 	for fam in picker.entry_buttons:
 		if (picker.entry_buttons[fam] as Button).disabled:
 			locked += 1
-	_check(locked == n_families - svc.content.starter_families.size() - 1, "[%s] %d locked lines disabled (%d)" % [locale, n_families - svc.content.starter_families.size() - 1, locked])
+	_check(locked == n_adventure - svc.content.starter_families.size() - 1, "[%s] %d locked lines disabled (%d)" % [locale, n_adventure - svc.content.starter_families.size() - 1, locked])
 	_check((picker.entry_buttons["onix"] as Button).text == Loc.t("pokedex.team.entry_locked", {"dex": "095", "name": Loc.pokemon_name("onix")}), "[%s] locked entry says it hatches from an egg, no stage (%s)" % [locale, (picker.entry_buttons["onix"] as Button).text])
-	_check(not (picker.entry_buttons["abra"] as Button).text.contains(Loc.pokemon_name("abra")) and (picker.entry_buttons["abra"] as Button).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] team picker hides unseen locked lines" % locale)
+	_check(not (picker.entry_buttons["gastly"] as Button).text.contains(Loc.pokemon_name("gastly")) and (picker.entry_buttons["gastly"] as Button).text.contains(Loc.t("progress.dex.unknown_name")), "[%s] team picker hides unseen locked lines" % locale)
 	var team_before_detail: Array = picker.selected.duplicate()
 	picker._open_detail("bulbasaur")
 	await _frames()
@@ -429,18 +430,18 @@ func _test_hub(locale: String) -> void:
 	(_find(picker.detail, "CloseDetail") as Button).pressed.emit()
 	await _frames()
 	_check(picker.detail == null, "[%s] team info closes back to picker" % locale)
-	picker._open_detail("abra")
+	picker._open_detail("gastly")
 	await _frames()
-	_check(picker.detail != null and _find(picker.detail, "Stat_hp") == null and not _texts(picker.detail).contains(Loc.pokemon_name("abra")), "[%s] locked unseen team info respects Pokédex visibility" % locale)
+	_check(picker.detail != null and _find(picker.detail, "Stat_hp") == null and not _texts(picker.detail).contains(Loc.pokemon_name("gastly")), "[%s] locked unseen team info respects Pokédex visibility" % locale)
 	picker._close_detail()
 	var before: Array = picker.selected.duplicate()
 	picker._select_species("onix")
 	_check(picker.selected == before, "[%s] locked line cannot be selected" % locale)
 	picker._choose_slot(2)
-	picker._select_species("caterpie")
+	picker._select_species("meowth")
 	(_find(picker, "Save") as Button).pressed.emit()
 	await _frames()
-	_check(svc.get_team()[2] == "caterpie" and hub.page == null, "[%s] team saved and picker closed (%s)" % [locale, svc.get_team()])
+	_check(svc.get_team()[2] == "meowth" and hub.page == null, "[%s] team saved and picker closed (%s)" % [locale, svc.get_team()])
 
 	# 奖励展示（写入成功后）：AI 挑战胜利（困难）：孵蛋印记 +1，当前 2/3
 	_play(svc, "hard")
@@ -477,7 +478,7 @@ func _test_hub(locale: String) -> void:
 	await _frames()
 	var imp: Control = saves.dialog
 	_check(imp.buttons["Confirm"].disabled, "[%s] overwrite disabled before check" % locale)
-	imp.text_box.text = exported.replace("caterpie", "onix")
+	imp.text_box.text = exported.replace("meowth", "onix")
 	imp.check_import()
 	_check(imp.buttons["Confirm"].disabled and imp.status_label.text == Loc.t("progress.import.error.checksum_mismatch"), "[%s] tampered import rejected (%s)" % [locale, imp.status_label.text])
 	imp.text_box.text = exported
@@ -509,7 +510,7 @@ func _test_hub(locale: String) -> void:
 
 	# 存档失败提示与重试
 	mem.fail_writes = "quota_exceeded"
-	var r: Dictionary = svc.set_team(["charmander", "squirtle", "caterpie"] if svc.get_team() != ["charmander", "squirtle", "caterpie"] else ["bulbasaur", "squirtle", "caterpie"])
+	var r: Dictionary = svc.set_team(["charmander", "squirtle", "meowth"] if svc.get_team() != ["charmander", "squirtle", "meowth"] else ["bulbasaur", "squirtle", "meowth"])
 	_check(not bool(r["ok"]), "[%s] write fails while storage full" % locale)
 	hub.refresh()
 	await _frames()

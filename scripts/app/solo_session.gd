@@ -37,6 +37,7 @@ var match_index := 0
 
 # 随机挑战 / 练习参数
 var progress = null           # progress_service.gd（随机挑战模式）
+var random_battle := false
 var pve_difficulty := ""      # 非空 = 随机挑战模式
 var run_id := ""
 var encounter: Dictionary = {}
@@ -67,16 +68,27 @@ func _init(p_config = null, p_sim_factory: Callable = Callable()) -> void:
 
 # 立即练习：使用编队结果，对手为配置中的默认队伍
 func setup_practice(team: Array) -> void:
+	random_battle = false
 	pve_difficulty = ""
 	progress = null
 	player_team = team.duplicate()
 
 
+func setup_random() -> void:
+	setup_practice([])
+	random_battle = true
+
+
 # 随机 AI 挑战：begin_result 为 progress.begin_pve(difficulty) 的成功结果（ok = true）
 func setup_pve(p_progress, begin_result: Dictionary) -> void:
+	random_battle = false
 	progress = p_progress
 	pve_difficulty = str(begin_result.get("difficulty", ""))
 	_pending_begin = begin_result.duplicate(true)
+
+
+func is_random_battle() -> bool:
+	return random_battle
 
 
 func is_pve() -> bool:
@@ -176,7 +188,20 @@ func _new_match() -> void:
 	if config == null and not sim_factory.is_valid():
 		config = BattleConfig.load_default()
 	var rng_seed: int = fixed_seed + match_index if fixed_seed != 0 else int(Time.get_unix_time_from_system()) + match_index
-	if is_pve():
+	if random_battle:
+		var rng := RandomNumberGenerator.new()
+		if fixed_seed == 0:
+			rng.randomize()
+			rng_seed = rng.seed
+		else:
+			rng.seed = rng_seed
+		var pool: Array = config.section("creatures").keys()
+		var picked: Array = []
+		for slot in mini(pool.size(), 6):
+			picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+		player_team = picked.slice(0, 3)
+		opponent_team = picked.slice(3, 6)
+	elif is_pve():
 		var begin: Dictionary = _pending_begin
 		_pending_begin = {}
 		if begin.is_empty():
@@ -287,7 +312,7 @@ func _apply_opening_terrain() -> void:
 
 
 func _apply_tactics() -> void:
-	if sim == null or (tactics_profile == "" and not is_pve()):
+	if sim == null or (tactics_profile == "" and not is_pve() and not random_battle):
 		return
 	if sim.has_method("set_tactics"):
 		sim.set_tactics("opponent", opponent_tactics, resolve_profile(tactics_profile))

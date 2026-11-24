@@ -58,6 +58,10 @@ func _initialize() -> void:
 	check(branch.has_status("partner_guard"), "a nearby marked enemy attack lets Umbreon brace")
 	sim.apply_hit(branch, rival, branch.move_ids[0])
 	check(branch.hp > hp, "marked Foul Play heals Umbreon")
+	sim.apply_hit(rival, branch, rival.move_ids[0])
+	check(branch.counter("retaliation") == 1, "taking damage stores a retaliation")
+	sim.apply_hit(branch, rival, branch.move_ids[0])
+	check(branch.counter("retaliation") == 0, "Foul Play releases the stored retaliation")
 	branch.speed = 0
 	branch.state = "idle"
 	sim.start_signature(branch, branch.signature_move_id, branch.position)

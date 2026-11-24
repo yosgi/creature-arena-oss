@@ -126,7 +126,7 @@ func _test_clashes() -> void:
 
 
 func _test_cut() -> void:
-	var sim = _duel("scyther", "cloyster", 166)
+	var sim = _duel("charizard", "cloyster", 166)
 	var a = sim.get_active_unit("player")
 	var b = sim.get_active_unit("opponent")
 	sim.projectiles = [
@@ -135,13 +135,13 @@ func _test_cut() -> void:
 		_shot("rear", b, a.position + Vector2(-46, 0), Vector2.RIGHT * 200),
 		_shot("friendly", a, a.position + Vector2(35, 0), Vector2.RIGHT * 200),
 	]
-	_cast(sim, a, "canon_quick_attack@scyther")
+	_cast(sim, a, "slash@charizard")
 	var ends := _events(sim, "projectile_ended")
 	_check(ends.size() == 1 and ends[0]["projectile_id"] == "light" and ends[0]["reason"] == "cut",
 		"blade clears only light hostile shots inside its cone")
 	var dodge_hp: int = b.hp
 	b.position = a.position + Vector2(-48, 0)
-	_cast(sim, a, "canon_quick_attack@scyther")
+	_cast(sim, a, "slash@charizard")
 	_check(b.hp == dodge_hp, "target can evade to the rear of a locked swing")
 
 

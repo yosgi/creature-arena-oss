@@ -290,6 +290,8 @@ func _test_procedural() -> void:
 						unique[str(family)] = true
 					_check(unique.size() == all.size(), "generated teams have no duplicate species")
 				var allowed: Array = common + uncommon
+				if mode == "solo":
+					allowed += PveRules.STARTERS
 				if difficulty == "normal":
 					allowed += rare
 				elif difficulty == "hard":
@@ -382,6 +384,8 @@ func _test_mode_overrides() -> void:
 				for tier in weights:
 					if int(weights[tier]) > 0:
 						allowed.append_array(pools[tier])
+						if mode == "solo" and tier == "common":
+							allowed.append_array(PveRules.STARTERS)
 				var lines: Array = enc["coop"] if mode == "coop" else [enc["solo"]]
 				for line in lines:
 					var roster: Array = line.get("roster", line.get("team", []))

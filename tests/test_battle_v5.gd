@@ -729,6 +729,8 @@ func _test_partner_damage() -> void:
 	en.position = p.position + Vector2(0, -120)
 	en.base_speed = 0.0
 	en.speed = 0.0
+	en.action_cooldown = 120.0
+	sim.set_unit_state(en, "idle", "")
 	var mv: Dictionary = sim.config.move("thunder_shock")
 	sim._launch_projectile(p, en.position, Vector2.ZERO, en.id, "thunder_shock", mv)
 	sim.return_partner("player", "timeout")
