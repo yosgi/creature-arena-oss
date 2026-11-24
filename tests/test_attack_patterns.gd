@@ -166,7 +166,10 @@ func _test_fork_and_reflection() -> void:
 	_cast(sim, b, "canon_leaf_blade@farfetchd")
 	_check(light["owner_id"] == b.id and light["velocity"].x < 0.0 and not light["ended"]
 		and not heavy["ended"] and heavy["owner_id"] == a.id, "reflecting cut returns one light shot and leaves heavy shots intact")
-	_check(_events(sim, "projectile_deflected").size() == 1, "reflection announces the redirected shot")
+	var deflection: Array = sim.drain_events()
+	var kinds := deflection.map(func(ev: Dictionary) -> String: return ev["type"])
+	_check(kinds.count("projectile_deflected") == 1 and not kinds.has("melee_missed"),
+		"a successful parry announces the redirected shot without a miss")
 	var restored = BattleSim.new(cfg)
 	restored.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
 	_check(restored.projectiles[0]["deflected"] and restored.projectiles[0]["side"] == b.side, "reflection ownership survives snapshot transport")

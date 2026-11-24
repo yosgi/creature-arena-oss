@@ -1240,19 +1240,20 @@ func _test_snapshot() -> void:
 	sim.set_tactics_enabled("player", true)
 	_step_seconds(sim, 8.0)
 	_snapshot_check(sim, "t8")
-	# 有投射物与预警在场时
-	var got_proj := false
-	var got_tele := false
-	while not sim.is_over and sim.elapsed < 170.0 and not (got_proj and got_tele):
-		sim.step()
-		_drain(sim)
-		if not got_proj and not sim.projectiles.is_empty():
-			got_proj = true
-			_snapshot_check(sim, "projectile")
-		if not got_tele and not sim.telegraphs.is_empty():
-			got_tele = true
-			_snapshot_check(sim, "telegraph")
-	_check(got_proj and got_tele, "captured projectile and telegraph states")
+	# Exercise in-flight state without relying on the random opponent to cast
+	# an ultimate before either team is knocked out.
+	var in_flight = _new_sim(6, _quiet)
+	_settle(in_flight)
+	var shooter = in_flight.get_active_unit("player")
+	var defender = in_flight.get_active_unit("opponent")
+	shooter.position = Vector2(220, 360)
+	defender.position = Vector2(220, 200)
+	var move_id := "thunder_shock"
+	in_flight._launch_projectile(shooter, defender.position, Vector2.ZERO, defender.id, move_id, in_flight.config.move(move_id))
+	in_flight.start_signature(defender, defender.signature_move_id, shooter.position)
+	_drain(in_flight)
+	_check(in_flight.projectiles.size() == 1 and in_flight.telegraphs.size() == 1, "captured projectile and telegraph states")
+	_snapshot_check(in_flight, "in flight")
 	while not sim.is_over:
 		sim.step()
 		_drain(sim)

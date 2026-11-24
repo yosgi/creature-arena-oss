@@ -463,10 +463,11 @@ func _test_identity_proc() -> void:
 	var chain := _proc(view, [{"do": "chain", "count": 2}], {"to": [Vector2(300, 160), Vector2(340, 120), Vector2(380, 160)]})
 	_check((chain["prims"] as Array).count("bolt") == 3, "chain: one bolt per hop (%s)" % [chain["prims"]])
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.BOLT), "chain: bolt on the effect layer")
-	# self_dash / blink：起点残影
+	# self_dash：速度线由事件驱动，精灵残影由实际高速位移驱动。
 	var ghosts_before: int = (view.get("_ghosts") as Array).size()
 	var dash := _proc(view, [{"do": "self_dash", "dir": "away", "distance": 80}], {"to": Vector2(120, 420)})
-	_check((dash["prims"] as Array).has("ghost") and (view.get("_ghosts") as Array).size() > ghosts_before, "self_dash leaves a ghost at the origin")
+	_check((dash["prims"] as Array).has("speedlines") and (view.get("_ghosts") as Array).size() == ghosts_before,
+		"self_dash event alone leaves speed lines")
 	# 全局 profile：vfx 指向全局同名 profile
 	var glob := _proc(view, [{"do": "chain"}], {"vfx": "thunderbolt"})
 	_check(str(glob["profile"]) == "thunderbolt" and str((glob["prims"] as Array)[0]).begins_with("profile:"), "global profile resolved (%s)" % [glob])

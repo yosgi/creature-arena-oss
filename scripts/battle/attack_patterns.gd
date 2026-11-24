@@ -133,6 +133,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 	var kind := String(profile["kind"])
 	var scale := float(profile.get("scale", 1.0))
 	var cut := int(profile.get("clear", 0))
+	var hit_count := 0
 	if cut > 0:
 		var clearable: Array = []
 		for p in sim.projectiles:
@@ -151,10 +152,10 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 				deflected = true
 			else:
 				sim._end_projectile(p, p["position"], "cut", "")
+			hit_count += 1
 	var event := shape.duplicate()
 	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
 	sim.emit_event("attack_pattern_resolved", event)
-	var hit_count := 0
 	for target in sim.enemy_on_field_units(u.side):
 		if not target.is_targetable() or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
 			continue

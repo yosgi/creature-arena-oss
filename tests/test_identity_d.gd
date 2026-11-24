@@ -215,6 +215,8 @@ func _clear_icd(u) -> void:
 func _resolve(sim, u, move_id: String, target) -> void:
 	u.current_move_id = move_id
 	u.target_id = target.id
+	if u.position.distance_squared_to(target.position) > 0.0001:
+		u.facing = u.position.direction_to(target.position)
 	sim.set_unit_state(u, "attacking", target.id)
 	sim.resolve_attack(u)
 	u.current_move_id = ""
