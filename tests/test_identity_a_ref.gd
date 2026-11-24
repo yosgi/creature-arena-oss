@@ -510,15 +510,21 @@ func _t_seeded() -> void:
 	var cfg = BattleConfig.load_default()
 	var proc_decisions := {}
 	var ai := {}
-	var rosters := [
-		[["pikachu", "squirtle", "bulbasaur"], ["charmander", "squirtle", "pikachu"]],
-		[["squirtle", "pikachu", "charmander"], ["pikachu", "bulbasaur", "squirtle"]],
+	var seats := [
+		[{"side": "player", "roster": ["pikachu", "squirtle", "bulbasaur"]},
+			{"side": "opponent", "roster": ["charmander", "squirtle", "pikachu"]}],
+		[{"side": "player", "roster": ["squirtle", "pikachu", "charmander"]},
+			{"side": "opponent", "roster": ["pikachu", "bulbasaur", "squirtle"]}],
+		# Seeded coverage for Raichu starts in the final form so changes to damage
+		# and card timing cannot prevent the match from exercising its identity.
+		[{"side": "player", "roster": ["pikachu"], "start_stage": 3},
+			{"side": "opponent", "roster": ["squirtle"]}],
 	]
 	var n := 0
-	for r in rosters:
+	for match_seats in seats:
 		for s in 3:
 			n += 1
-			var sim = BattleSim.new(cfg, 300 + n, {}, {"mode": "1v1", "seats": [{"side": "player", "roster": r[0]}, {"side": "opponent", "roster": r[1]}]})
+			var sim = BattleSim.new(cfg, 300 + n, {}, {"mode": "1v1", "seats": match_seats})
 			sim.set_tactics("player", true)
 			sim.set_tactics("opponent", true)
 			while not sim.is_over and sim.elapsed < 200.0:
