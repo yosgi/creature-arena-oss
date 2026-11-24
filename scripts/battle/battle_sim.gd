@@ -47,6 +47,8 @@ var arena
 # 席位顺序、模式与席位 → 队伍（构造时确定；load_snapshot 可按快照重建）
 var sides: Array[String] = ["player", "opponent"]
 var mode: String = "1v1"
+var training_mode := false
+var training_opponent_attacks := false
 var side_teams: Dictionary = {}     # side -> "A" | "B"
 # 构造时 match 的校验问题（空 = 无问题）；回落处理见 _setup_match。
 var match_issues: Array[String] = []
@@ -576,13 +578,14 @@ func step() -> void:
 		if bool(_tactics_enabled.get(side, false)) and not is_over:
 			_tactics[side].update(self, tick_delta)
 	for u in all_on_field_units():
-		if u.is_on_field() and not is_over:
+		if u.is_on_field() and not is_over and (u.state == "entering" or not is_training_dummy(u)):
 			_unit_ai.update(self, u, tick_delta)
 	_separate_units()
 	_tick_bubble_bursts()
 	_update_projectiles()
 	_update_telegraphs()
-	_update_barrels()
+	if not training_mode:
+		_update_barrels()
 	_apply_terrain_heal()
 	_update_velocities()
 	_check_end()
@@ -1217,15 +1220,26 @@ func _tick_statuses() -> void:
 	_process_faints()
 
 
+func is_training_dummy(u) -> bool:
+	return training_mode and not training_opponent_attacks and u.side == "opponent"
+
+
+# Training preserves damage values for hit feedback, status effects and triggers.
+func take_damage_hp(u, amount: int) -> int:
+	var damage := clampi(amount, 0, u.hp)
+	if not training_mode:
+		u.hp -= damage
+	return damage
+
+
 # 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度
 #（伙伴施加的 × draw_progress_mult，by_partner 取施加时的记录）。保护屏障不挡持续伤害；不唤醒睡眠。
 func _status_damage(u, status_id: String, amount: int, source_id: String, by_partner: bool = false) -> int:
 	if is_over or not u.is_targetable():
 		return 0
-	amount = mini(amount, u.hp)
+	amount = take_damage_hp(u, amount)
 	if amount <= 0:
 		return 0
-	u.hp -= amount
 	_emit("damage", {
 		"source_id": source_id,
 		"target_id": u.id,
@@ -2255,8 +2269,7 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		# v7：护卫转伤（redirect）先把一部分伤害转给同队护卫者
 		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
 		# 事件、资源进度和飘字都应记录实际扣血；超出剩余 HP 的过量伤害不算入。
-		amount = mini(amount, target.hp)
-		target.hp -= amount
+		amount = take_damage_hp(target, amount)
 		_emit("damage", {
 			"source_id": attacker.id,
 			"target_id": target.id,
@@ -2974,7 +2987,7 @@ func _resolve_signature(t: Dictionary) -> void:
 		caster.action_time_left = 0.0
 		set_unit_state(caster, "idle", "")
 	var recoil := 0
-	if caster != null and caster.is_alive():
+	if caster != null and caster.is_alive() and not training_mode:
 		var fraction := clampf(float(move.get("self_recoil_pct", 0.0)), 0.0, 0.35)
 		if fraction > 0.0:
 			recoil = mini(caster.hp - 1, roundi(float(caster.max_hp) * fraction))
@@ -3036,7 +3049,7 @@ func _update_velocities() -> void:
 # 胜负按队伍判定：一队所有席位都无存活队员 → 该队负（同 tick 两队全灭 → draw）；
 # 超时按队伍所有队员 HP 比例之和比较。
 func _check_end() -> void:
-	if is_over:
+	if is_over or training_mode:
 		return
 	var alive_a := team_has_alive("A")
 	var alive_b := team_has_alive("B")

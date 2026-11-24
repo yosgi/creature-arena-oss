@@ -22,6 +22,7 @@ extends Control
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
+const TrainingControls := preload("res://scripts/app/training_controls.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
@@ -43,6 +44,7 @@ var session = null
 var sprites = null
 var arena_view = null           # ArenaView（Node2D）
 var hud = null                  # BattleHud（Control）
+var training_controls: Control = null
 var sfx = null                  # sfx_player.gd（可空：无音频时战斗照常）
 var diagnostic_sink: Callable   # (kind, detail)；只记录异常的大额普通攻击
 var tutorial_steps := 7
@@ -75,6 +77,16 @@ func setup(p_session, p_sprites) -> void:
 	add_child(arena_view)
 	if arena_view.has_signal("sfx_cue"):
 		arena_view.connect("sfx_cue", _on_view_sfx_cue)
+	if session.has_method("is_training") and session.is_training():
+		var controls := TrainingControls.new()
+		training_controls = controls
+		controls.session = session
+		controls.field_changed.connect(_on_layout_changed)
+		controls.ui_sound.connect(_on_hud_ui_sound)
+		add_child(controls)
+		session.sim_changed.connect(_bind_sim)
+		_bind_sim()
+		return
 	hud = hud_factory.call() if hud_factory.is_valid() else BattleHud.new()
 	hud.name = "BattleHud"
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -198,6 +210,8 @@ func _update_vs_intro() -> void:
 func _on_locale_changed(_locale: String) -> void:
 	if hud != null and session != null:
 		hud.set_status_banner(str(session.get_banner()))
+	if training_controls != null:
+		training_controls.refresh()
 	_refresh_coop_ui()
 
 
@@ -217,6 +231,11 @@ func _bind_sim() -> void:
 	if sfx != null and "move_type_provider" in sfx:
 		sfx.move_type_provider = _move_type_of
 	arena_view.setup(sim, sprites)
+	if training_controls != null:
+		arena_view.set_field_rect(training_controls.field_rect())
+		training_controls.refresh()
+		match_started.emit()
+		return
 	hud.setup(sim, side)
 	if hud.has_method("set_tutorial_steps"):
 		hud.set_tutorial_steps(tutorial_steps, _is_pve())
@@ -239,7 +258,8 @@ func _dispatch_events() -> void:
 	var side: String = str(session.viewer_side)
 	for ev in events:
 		arena_view.handle_event(ev)
-		hud.handle_event(ev)
+		if hud != null:
+			hud.handle_event(ev)
 		if ev is Dictionary:
 			_log_large_basic_hit(ev as Dictionary)
 			_support_feedback(ev as Dictionary)
@@ -260,7 +280,7 @@ func _dispatch_events() -> void:
 
 
 func _log_large_basic_hit(ev: Dictionary) -> void:
-	if not diagnostic_sink.is_valid() or str(ev.get("type", "")) != "damage" or int(ev.get("amount", 0)) < 140:
+	if training_controls != null or not diagnostic_sink.is_valid() or str(ev.get("type", "")) != "damage" or int(ev.get("amount", 0)) < 140:
 		return
 	var sim = session.sim
 	var move_id := str(ev.get("move_id", ""))

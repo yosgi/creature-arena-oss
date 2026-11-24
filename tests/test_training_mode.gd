@@ -1,0 +1,122 @@
+extends SceneTree
+
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
+const BattleScreen := preload("res://scripts/app/battle_screen.gd")
+const MenuScreen := preload("res://scripts/app/menu_screen.gd")
+const TrainingSession := preload("res://scripts/app/training_session.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
+
+var failures := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL ", message)
+
+
+func _run() -> void:
+	var config = BattleConfig.load_default()
+	var training := TrainingSession.new(config)
+	training.fixed_seed = 101
+	training.start()
+	_test_roster(training)
+	_test_battle(training)
+	await _test_screen(training)
+	training.dispose()
+	if failures == 0:
+		print("PASS test_training_mode")
+	quit(failures)
+
+
+func _test_roster(training: TrainingSession) -> void:
+	for entry in training.content.forms:
+		var id: String = entry["id"]
+		var creature: Dictionary = training.config.creature(training.content.family_of(id))
+		var stage: int = training.content.form_stage(id)
+		var resolved := String(BattleUnit.stage_entry(creature, stage).get("form_id", ""))
+		_check(not creature.is_empty() and stage > 0 and resolved == id, "%s resolves to its exact form" % id)
+	_check(training.sim.match_issues.is_empty() and training.sim.get_active_unit("player").form_id == "charizard",
+		"training starts with the selected final form")
+	_check(training.sim.get_active_unit("player").move_ids.has("adventure_flame_pounce"), "training includes adventure's third skill")
+	_check(training.set_fighter("opponent", "articuno"), "training can pick a form outside adventure without a save")
+	_check(training.set_fighter("player", "pichu"), "training can pick a starter stage independently")
+	_check(training.sim.get_active_unit("player").form_id == "pichu" and training.sim.get_active_unit("opponent").form_id == "articuno",
+		"changing one fighter keeps the other selection")
+	_check(not training.set_fighter("player", "invalid"), "invalid form leaves match intact")
+
+
+func _test_battle(training: TrainingSession) -> void:
+	training.set_fighter("player", "charizard")
+	training.set_fighter("opponent", "blastoise")
+	var sim = training.sim
+	var dummy = sim.get_active_unit("opponent")
+	var player = sim.get_active_unit("player")
+	for i in 40:
+		sim.step()
+	var position: Vector2 = dummy.position
+	player.position = position + Vector2(0, 100)
+	var saw_player_hit := false
+	for i in 180:
+		sim.step()
+		for event in sim.drain_events():
+			_check(not (event["type"] == "attack_started" and event.get("unit_id") == dummy.id), "idle dummy does not attack")
+			if event["type"] == "damage" and event["target_id"] == dummy.id:
+				saw_player_hit = saw_player_hit or int(event["amount"]) > 0
+				_check(int(event["hp"]) == int(event["max_hp"]), "hit event keeps full HP")
+	_check(dummy.position == position and saw_player_hit, "stationary dummy can be hit while keeping its position in this ranged fixture")
+
+	training.set_opponent_attacks(true)
+	sim = training.sim
+	dummy = sim.get_active_unit("opponent")
+	player = sim.get_active_unit("player")
+	for i in 40:
+		sim.step()
+	dummy.position = player.position + Vector2(0, -85)
+	var saw_opponent_hit := false
+	for i in 270:
+		sim.step()
+		for event in sim.drain_events():
+			if event["type"] == "damage" and event["target_id"] == player.id:
+				saw_opponent_hit = saw_opponent_hit or int(event["amount"]) > 0
+	_check(saw_opponent_hit, "active opponent lands real hits")
+	_check(player.hp == player.max_hp and dummy.hp == dummy.max_hp, "both sides retain full HP while attacking")
+	_check(sim._status_damage(player, "burn", 50, dummy.id) == 50 and player.hp == player.max_hp, "periodic damage never drains health")
+	_check(sim.identity.deal_fixed(sim, player, dummy, "", 1000, false) > 0 and dummy.hp == dummy.max_hp,
+		"identity damage uses the same lock")
+	training.cast_ultimate()
+	_check(player.state == "channeling", "training ultimate launches an actual windup")
+	sim.elapsed = 10000.0
+	sim._check_end()
+	_check(not sim.is_over, "training never times out")
+
+
+func _test_screen(training: TrainingSession) -> void:
+	var menu := MenuScreen.new()
+	root.add_child(menu)
+	_check(menu.find_child("Training", true, false) is Button, "training is reachable from the main menu")
+	menu.free()
+	var screen := BattleScreen.new()
+	root.add_child(screen)
+	screen.setup(training, null)
+	await process_frame
+	await process_frame
+	var controls = screen.training_controls
+	_check(controls != null and controls.field_rect().size.y > 300.0, "training fits the arena independently of the ordinary HUD")
+	controls.player_button.pressed.emit()
+	controls.search.text = "mewtwo"
+	controls.search.text_changed.emit("mewtwo")
+	var row: Button = controls.find_child("Pick_mewtwo", true, false)
+	_check(controls.picker.visible and row != null and row.visible, "the picker can search the entire roster")
+	if row != null:
+		row.pressed.emit()
+	_check(not controls.picker.visible and training.sim.get_active_unit("player").form_id == "mewtwo",
+		"picking from the active screen swaps the correct side immediately")
+	controls.attack_button.pressed.emit()
+	_check(not training.opponent_attacks and controls.attack_button.text == Loc.t("training.attack_off"), "the screen can return to a passive target")
+	screen.free()

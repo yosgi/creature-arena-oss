@@ -28,6 +28,7 @@ const WebBridge := preload("res://scripts/app/web_bridge.gd")
 const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
+const TrainingSession := preload("res://scripts/app/training_session.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
@@ -223,6 +224,7 @@ func show_menu() -> void:
 	menu.name = "MenuScreen"
 	menu.solo_requested.connect(show_solo_hub)
 	menu.random_requested.connect(start_random_battle)
+	menu.training_requested.connect(start_training)
 	menu.resume_requested.connect(resume_room_from_ticket)
 	menu.friend_requested.connect(show_mode_select)
 	menu.pokedex_requested.connect(show_pokedex_home)
@@ -576,6 +578,15 @@ func start_random_battle() -> void:
 	solo.ended.connect(show_menu)
 	session = solo
 	solo.start()
+	_show_battle()
+
+
+func start_training() -> void:
+	_end_session()
+	var training := TrainingSession.new(BattleConfig.load_default())
+	training.ended.connect(show_menu)
+	session = training
+	training.start()
 	_show_battle()
 
 

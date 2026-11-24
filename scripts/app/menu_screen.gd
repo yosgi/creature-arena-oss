@@ -25,6 +25,7 @@ class MenuMedallion extends Control:
 
 signal solo_requested()
 signal random_requested()
+signal training_requested()
 signal friend_requested()
 signal pokedex_requested()
 signal resume_requested()
@@ -102,6 +103,10 @@ func _ready() -> void:
 	random_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		random_requested.emit())
+	var training_button := _entry(col, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
+	training_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		training_requested.emit())
 	friend_button = _entry(col, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")

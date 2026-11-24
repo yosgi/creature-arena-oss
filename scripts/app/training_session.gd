@@ -1,0 +1,63 @@
+extends "res://scripts/app/solo_session.gd"
+
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
+
+var content = null
+var chosen: Dictionary = {"player": "charizard", "opponent": "blastoise"}
+var opponent_attacks := false
+
+
+func _init(base_config, index = null) -> void:
+	super(base_config.for_adventure())
+	content = index if index != null else ContentIndex.load_default()
+
+
+func is_training() -> bool:
+	return true
+
+
+func match_spec() -> Dictionary:
+	var seats: Array = []
+	for side in chosen:
+		var form: String = chosen[side]
+		seats.append({"side": side, "roster": [content.family_of(form)], "start_stage": content.form_stage(form)})
+	return {"mode": "1v1", "seats": seats}
+
+
+func _make_sim(rng_seed: int, match_config):
+	var battle = super._make_sim(rng_seed, match_config)
+	battle.training_mode = true
+	battle.training_opponent_attacks = opponent_attacks
+	battle.set_tactics("opponent", false)
+	return battle
+
+
+func set_fighter(side: String, form_id: String) -> bool:
+	if not chosen.has(side) or content.form_stage(form_id) <= 0 or config.creature(content.family_of(form_id)).is_empty():
+		return false
+	if chosen[side] != form_id:
+		chosen[side] = form_id
+		rematch()
+	return true
+
+
+func set_opponent_attacks(enabled: bool) -> void:
+	if opponent_attacks != enabled:
+		opponent_attacks = enabled
+		rematch()
+
+
+func can_cast_ultimate() -> bool:
+	var unit = sim.get_active_unit("player") if sim != null else null
+	return unit != null and unit.is_targetable() and not sim.is_incapacitated(unit) \
+		and unit.state != "channeling" and not unit.signature_move_id.is_empty()
+
+
+func cast_ultimate() -> void:
+	if not can_cast_ultimate():
+		return
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	if target != null:
+		sim.start_signature(unit, unit.signature_move_id, target.position)
+		_collect()

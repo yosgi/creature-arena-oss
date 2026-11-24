@@ -506,7 +506,7 @@ func fire(sim, u, trigger: String, ctx: Dictionary) -> void:
 
 
 func _try_rule(sim, u, rule: Dictionary, trigger: String, ctx: Dictionary) -> bool:
-	if _depth > 0 or sim.is_over:
+	if _depth > 0 or sim.is_over or sim.is_training_dummy(u):
 		return false
 	var trig: Dictionary = rule.get("trigger", {}) if rule.get("trigger", {}) is Dictionary else {}
 	var filter_owner = ctx.get("target") if trigger == "enemy_windup" else u
@@ -1206,10 +1206,9 @@ func deal_fixed(sim, src, target, pid: String, amount: int, fp: bool, periodic: 
 
 
 func _apply(sim, src, target, pid: String, amount: int, eff: float, terr: float, shielded: bool, crit: bool, fp: bool, periodic: bool = false) -> int:
-	amount = mini(amount, target.hp)
+	amount = sim.take_damage_hp(target, amount)
 	if amount <= 0:
 		return 0
-	target.hp -= amount
 	var fields := {"source_id": src.id, "target_id": target.id, "move_id": pid, "amount": amount, "hp": target.hp,
 		"max_hp": target.max_hp, "effectiveness": eff, "terrain_multiplier": terr, "shielded": shielded, "critical": crit,
 		"by_partner": fp, "identity": true}
@@ -1239,10 +1238,9 @@ func redirect_damage(sim, attacker, target, move_id: String, amount: int, fp: bo
 		var moved := float(amount) * frac
 		if g.is_partner:
 			moved = minf(moved * sim.partner_mult("support_mult"), float(target.max_hp) * lim(sim, "partner_support_cap"))
-		var n := mini(mini(int(round(moved)), amount), g.hp)
+		var n: int = sim.take_damage_hp(g, mini(int(round(moved)), amount))
 		if n <= 0:
 			continue
-		g.hp -= n
 		sim.emit_event("damage", {"source_id": attacker.id if attacker != null else "", "target_id": g.id, "move_id": move_id, "amount": n,
 			"hp": g.hp, "max_hp": g.max_hp, "effectiveness": 1.0, "terrain_multiplier": 1.0, "shielded": false, "critical": false,
 			"by_partner": fp, "redirected_from": target.id})
