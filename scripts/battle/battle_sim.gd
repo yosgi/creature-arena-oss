@@ -1855,6 +1855,18 @@ func melee_reach(move: Dictionary) -> float:
 	return float(move.get("range", 0.0)) * MELEE_REACH_TOLERANCE
 
 
+# Use the same reach and shape that the normal melee hit uses.
+func melee_reaches(attacker, defender, move_id: String, move: Dictionary, facing: Vector2) -> bool:
+	var profile: Dictionary = config.attack_pattern(attacker.form_id, move_id)
+	if profile.is_empty():
+		var gap: float = attacker.position.distance_to(defender.position) - attacker.radius - defender.radius
+		return gap <= melee_reach(move)
+	if profile.get("kind") not in AttackPatterns.CONTACT:
+		return false
+	var area := AttackPatterns.area(attacker.position, facing, attacker.radius, move, profile)
+	return telegraph_depth(area, defender.position, defender.radius) > 0.0
+
+
 func _begin_recovery(u, seconds: float) -> void:
 	_unit_ai.interrupt(u)
 	u.current_move_id = ""
@@ -1881,27 +1893,15 @@ func _try_melee_clash(u, move: Dictionary) -> bool:
 	var reply_timers: Dictionary = rival.identity_state["icd"]
 	if not melee_clash_available(u, rival):
 		return false
-	var between: Vector2 = rival.position - u.position
-	var gap: float = between.length() - u.radius - rival.radius
-	if gap > minf(26.0, minf(melee_reach(move), melee_reach(reply))):
+	if not melee_reaches(u, rival, u.current_move_id, move, u.facing) \
+			or not melee_reaches(rival, u, rival.current_move_id, reply, rival.facing):
 		return false
 	if config.type_multiplier(str(move.get("type", "normal")), rival.type, rival.secondary_type) <= 0.0 \
 			or config.type_multiplier(str(reply.get("type", "normal")), u.type, u.secondary_type) <= 0.0:
 		return false
-	# Angled or narrow attacks can clash only if both swings would actually connect.
-	for exchange in [[u, rival, move], [rival, u, reply]]:
-		var attacker = exchange[0]
-		var defender = exchange[1]
-		var profile: Dictionary = config.attack_pattern(attacker.form_id, attacker.current_move_id)
-		var kind := String(profile.get("kind", ""))
-		if not profile.is_empty() and not kind in AttackPatterns.CONTACT:
-			return false
-		if kind in AttackPatterns.CONTACT:
-			var shape := AttackPatterns.area(attacker.position, attacker.facing, attacker.radius, exchange[2], profile)
-			if telegraph_depth(shape, defender.position, defender.radius) <= 0.0:
-				return false
 	var first_move: String = u.current_move_id
 	var reply_move: String = rival.current_move_id
+	var between: Vector2 = rival.position - u.position
 	var dir := between.normalized() if between.length_squared() > TIME_EPSILON else Vector2.RIGHT
 	var contact: Vector2 = u.position.lerp(rival.position, u.radius / maxf(1.0, u.radius + rival.radius))
 	var recovery := float(tuning.get("clash_recovery", 0.28))

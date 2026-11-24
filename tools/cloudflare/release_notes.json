@@ -4,13 +4,15 @@
     "近战连段按每一击的方向播放，收尾一击更重。突进、闪避和挥空都有独立提示。破盾有碎裂声，护盾受击从撞上的一侧亮起。",
     "重做爆炸烈焰、加农水炮、疯狂植物和预知未来的演出。疯狂植物沿瞄准方向分三段破土，梦幻与超梦有各自的念力特效。",
     "可对波的普通光束扩到 14 个形态。拉普拉斯用宽冰光，雷丘用快电光，超梦用念力束。普通光束现在能短暂顶住加农水炮。",
-    "近战会在能接住重招时尝试拼刀，闪过重击后优先反打。轻弹来得及拦下时才挥刀。"
+    "近战会在能接住重招时尝试拼刀，闪过重击后优先反打。轻弹来得及拦下时才挥刀。",
+    "拼刀改用两边斩击各自的实际射程和朝向，长斩击在够得到彼此时也会迎击。"
   ],
   "en": [
     "Spread shots show their fan and bursts have a beat for each shot. Guided shots leave curved trails, ricochets flash at the wall, and Mew's split shot highlights its three paths.",
     "Melee combos show each strike's direction and accent the final beat. Dashes, dodges, and misses have distinct cues. Shields flash on the side that takes the hit and crack when broken.",
     "Blast Burn, Hydro Cannon, Frenzy Plant, and Future Sight have new sequences. Frenzy Plant strikes three spots along its aim, while Mew and Mewtwo have different psychic effects.",
     "Fourteen forms now have basic attacks that can clash with beams. Lapras fires a wide ice ray, Raichu fires a quick electric beam, and Mewtwo fires a focused psychic beam. Basic beams can briefly hold back Hydro Cannon.",
-    "Melee fighters can meet a heavy attack with their own and answer a dodge with a quick counter. Blade users time their swings to intercept reachable light shots."
+    "Melee fighters can meet a heavy attack with their own and answer a dodge with a quick counter. Blade users time their swings to intercept reachable light shots.",
+    "Melee clashes use each swing’s real reach and direction, so longer swings can meet from farther apart."
   ]
 }

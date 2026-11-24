@@ -1814,23 +1814,18 @@ func _try_melee_reply(sim, u) -> bool:
 		var first: Dictionary = sim.config.move(enemy.current_move_id)
 		if first.get("kind") != "melee" or float(first.get("power", 0.0)) < power:
 			continue
-		var gap: float = u.position.distance_to(enemy.position) - u.radius - enemy.radius
-		if gap > 26.0 or gap > sim.melee_reach(first) or u.has_shield() or sim.is_protected(u):
+		if u.has_shield() or sim.is_protected(u) or not sim.melee_clash_available(u, enemy):
 			continue
-		var enemy_profile: Dictionary = sim.config.attack_pattern(enemy.form_id, enemy.current_move_id)
-		if not enemy_profile.is_empty() and (enemy_profile.get("kind") not in AttackPatterns.CONTACT or sim.telegraph_depth(
-				AttackPatterns.area(enemy.position, enemy.facing, enemy.radius, first, enemy_profile), u.position, u.radius) <= 0.0):
+		if not sim.melee_reaches(enemy, u, enemy.current_move_id, first, enemy.facing):
 			continue
+		var heading: Vector2 = u.position.direction_to(enemy.position)
 		for move_id in u.move_ids:
 			var reply: Dictionary = sim.config.move(move_id)
-			var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
 			if reply.get("kind") != "melee" or float(reply.get("power", 0.0)) < power or _cooldown_left(u, move_id) > TIME_EPSILON:
 				continue
-			if absf(float(reply.get("windup", 0.0)) - enemy.action_time_left) > timing - sim.tick_delta * 0.5 or gap > sim.melee_reach(reply):
+			if absf(float(reply.get("windup", 0.0)) - enemy.action_time_left) > timing - sim.tick_delta * 0.5:
 				continue
-			if not profile.is_empty() and (profile.get("kind") not in AttackPatterns.CONTACT or gap > AttackPatterns.reach(profile, reply)):
-				continue
-			if not sim.melee_clash_available(u, enemy) or sim.estimate_damage(u, enemy, move_id, false) <= 0.0:
+			if not sim.melee_reaches(u, enemy, move_id, reply, heading) or sim.estimate_damage(u, enemy, move_id, false) <= 0.0:
 				continue
 			_start_attack(sim, u, _target_info(sim, enemy.id), move_id, true)
 			return true

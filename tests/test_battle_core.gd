@@ -122,6 +122,7 @@ func _initialize() -> void:
 	_run("ai_dodges_some_projectiles", _test_ai_dodge_rate)
 	_run("ai_reacts_to_dash_windup", _test_ai_dash_dodge)
 	_run("close_melee_clash_and_counter", _test_melee_exchange)
+	_run("melee_clash_uses_both_attack_shapes", _test_melee_clash_reach)
 	_run("ai_flees_telegraph_and_caster_still", _test_ai_flees_telegraph)
 	_run("shared_action_pacing_and_snapshot", _test_shared_action_pacing)
 	_run("speed_changes_reuse_and_charge", _test_speed_timing)
@@ -397,6 +398,40 @@ func _test_melee_exchange() -> void:
 	_check(_find(exchange, "melee_missed", {"unit_id": a.id}).size() == 1 and _find(exchange, "damage", {"source_id": a.id}).is_empty(), "the backstep clears a heavy hit and opens recovery")
 	_check(_find(exchange, "attack_started", {"unit_id": b.id, "counter": true}).size() == 1, "the defender answers the miss with a ready attack")
 	_check(not _find(exchange, "damage", {"source_id": b.id, "target_id": a.id}).is_empty(), "the close-range counter reconnects")
+
+
+func _test_melee_clash_reach() -> void:
+	for reach in [52.0, 35.0]:
+		var sim = _close_exchange(19)
+		var a = sim.get_active_unit("player")
+		var b = sim.get_active_unit("opponent")
+		var ai = sim._unit_ai
+		var slam := "canon_body_slam"
+		var blade := "fixture_clash_blade"
+		var move: Dictionary = sim.config.move(slam).duplicate()
+		move["range"] = 20.0
+		sim.config.section("moves")[blade] = move
+		sim.config.section("attack_patterns")[b.form_id] = {
+			blade: {"kind": "cleave", "arc": 72.0, "reach": reach},
+		}
+		b.move_ids.assign([blade])
+		b.position = a.position + Vector2(0.0, -a.radius - b.radius - 45.0)
+		var can_reach: bool = reach > 45.0
+		if can_reach:
+			var forward: Vector2 = b.position.direction_to(a.position)
+			_check(sim.melee_reaches(b, a, blade, move, forward) and not sim.melee_reaches(b, a, blade, move, forward.orthogonal()),
+				"the authored swing reaches at the same distance only when it faces the target")
+		ai._start_attack(sim, a, ai._target_info(sim, b.id), slam)
+		var replied: bool = ai._try_melee_reply(sim, b)
+		_check(replied == can_reach, "the AI checks the authored reach outside the old body-gap limit")
+		if not replied:
+			ai._start_attack(sim, b, ai._target_info(sim, a.id), blade)
+		b.action_time_left += 0.045
+		var events: Array = []
+		_step_seconds(sim, 0.56, events)
+		_check(_find(events, "melee_clash").size() == int(can_reach), "both swings must reach across the actual gap")
+		var first_hit := _find(events, "damage", {"source_id": a.id, "target_id": b.id})
+		_check(first_hit.is_empty() == can_reach, "the longer attack lands when the shorter one cannot clash")
 
 
 # 把一个单位的远程招式摆到发射前：设好前摇结束状态后调 resolve_attack 发射。
