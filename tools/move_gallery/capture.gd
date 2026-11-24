@@ -4,10 +4,13 @@ const Training := preload("res://scripts/app/training_session.gd")
 const Config := preload("res://scripts/battle/battle_config.gd")
 const Arena := preload("res://scripts/view/arena_view.gd")
 const Sprites := preload("res://scripts/view/sprite_library.gd")
+const Attacks := preload("res://scripts/battle/attack_patterns.gd")
+const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const FRAME := Vector2i(440, 530)
 const FRAME_STRIDE := 2
+const INCOMING_SHOT := "johto_celebi_ancient_power"
 
 var output: String
 
@@ -32,7 +35,15 @@ func _run() -> void:
 		quit(1)
 		return
 	output = args[0]
-	var preview := args.slice(1)
+	var preview := Array(args.slice(1))
+	var regular_only := "--regular" in preview
+	var ultimates_only := "--ultimates" in preview
+	if regular_only and ultimates_only:
+		push_error("Use either --regular or --ultimates")
+		quit(1)
+		return
+	preview.erase("--regular")
+	preview.erase("--ultimates")
 	if DirAccess.make_dir_recursive_absolute(output) != OK:
 		push_error("Cannot create output directory " + output)
 		quit(1)
@@ -57,14 +68,22 @@ func _run() -> void:
 		if not training.can_select_form(id) or not training.content.adventure_allows(training.content.family_of(id)) \
 				or (not preview.is_empty() and id not in preview):
 			continue
-		var row := await _capture(entry, sprites)
-		if row.is_empty():
-			failed.append(id)
-		else:
-			rows.append(row)
-			print("%03d %s %s [%s] %d images" % [row["dex"], id, row["move"], row["pattern"], row["frames"]])
-		if rows.size() % 12 == 0:
-			await process_frame
+		training.set_fighter("player", id)
+		var unit = training.sim.get_active_unit("player")
+		if not regular_only:
+			await _record(entry, sprites, unit.signature_move_id, "ultimate", -1)
+		if not ultimates_only:
+			var basic_found := false
+			for slot in unit.move_ids.size():
+				var mid: String = unit.move_ids[slot]
+				var damaging := float(training.config.move(mid).get("power", 0.0)) > 0.0
+				var kind := "skill"
+				if not basic_found and damaging:
+					kind = "basic"
+					basic_found = true
+				elif mid.begins_with("adventure_"):
+					kind = "adventure"
+				await _record(entry, sprites, mid, kind, slot)
 	var file := FileAccess.open(output.path_join("render-manifest.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify({"rows": rows, "failed": failed}, "\t"))
 	file.close()
@@ -73,34 +92,33 @@ func _run() -> void:
 	quit(0 if failed.is_empty() and not rows.is_empty() else 1)
 
 
-func _capture(entry: Dictionary, sprites) -> Dictionary:
+func _record(entry: Dictionary, sprites, mid: String, kind: String, slot: int) -> void:
+	var row := await _capture(entry, sprites, mid, kind, slot)
+	if row.is_empty():
+		failed.append("%s/%s" % [entry["id"], mid])
+	else:
+		rows.append(row)
+		print("%03d %s %s [%s] %d images %s" % [row["dex"], row["id"], row["move"], row["pattern"], row["frames"], row["events"]])
+
+
+func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) -> Dictionary:
 	var id := String(entry["id"])
-	training.set_fighter("opponent", "blastoise" if id == "lapras" else "lapras")
-	training.set_fighter("player", id)
-	sim = training.sim
-	caster = sim.get_active_unit("player")
-	target = sim.get_active_unit("opponent")
-	var mid := String(caster.signature_move_id)
+	var ultimate := kind == "ultimate"
 	var move: Dictionary = training.config.move(mid)
 	if mid.is_empty() or move.is_empty():
 		return {}
-	var pattern := String(move.get("ultimate_pattern", ""))
-	var direction := Vector2(0.24, -0.97).normalized()
-	var distance := clampf(float(move.get("range", 150.0)) * 0.71, 86.0, 186.0)
-	if pattern in ["clones", "aura", "counter", "ring", "orbit"]:
-		distance = minf(distance, 89.0)
-	if pattern == "healing":
+	var reactive := _reaction(move)
+	training.set_fighter("opponent", "celebi" if reactive != "" else ("blastoise" if id == "lapras" else "lapras"))
+	training.rematch()
+	sim = training.sim
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	var profile: Dictionary = sim.config.attack_pattern(id, mid)
+	var pattern := String(move.get("ultimate_pattern", "")) if ultimate else String(profile.get("kind", move.get("kind", "")))
+	if pattern == "healing" or move.get("kind") == "heal":
 		# The restorative animation needs missing HP, while still using training damage protection.
 		caster.hp = int(caster.max_hp * 0.60)
-	caster.position = Vector2(264, 340) if id == "lugia" else Vector2(193, 403)
-	if id == "lugia":
-		direction = Vector2(0.96, -0.28).normalized()
-	if id == "venusaur":
-		distance = float(move.get("range", 250.0)) * 0.80
-		direction = Vector2(0.42, -0.91).normalized()
-	target.position = caster.position + direction * distance
-	caster.facing = direction
-	target.facing = -direction
+	_stage_fighters(mid, move, ultimate, reactive)
 	caster.state = "idle"
 	target.state = "idle"
 	sprites.clear_cache()
@@ -112,32 +130,53 @@ func _capture(entry: Dictionary, sprites) -> Dictionary:
 	for layer in layers:
 		layer.set_process(false)
 	sim.drain_events()
-	var case_dir := output.path_join(id)
+	var case_dir := output.path_join(id).path_join(mid)
 	if DirAccess.make_dir_recursive_absolute(case_dir) != OK:
 		return {}
 	var frame := 0
 	if not await _photo(case_dir, frame):
 		return {}
 
-	var point: Vector2 = caster.position if move.get("ultimate_target", "") in ["self_buff", "time_room"] or pattern == "healing" else target.position
-	var windup := float(move.get("windup", 1.0))
-	sim.start_signature(caster, mid, point)
-	_dispatch()
+	if ultimate:
+		var point: Vector2 = caster.position if move.get("ultimate_target", "") in ["self_buff", "time_room"] or pattern == "healing" else target.position
+		sim.start_signature(caster, mid, point)
+	elif not _start_regular(mid, move, reactive):
+		return {}
+	var events := {}
+	for event in _dispatch():
+		var type: String = event["type"]
+		events[type] = int(events.get(type, 0)) + 1
 	var impact_tick := -1
 	var last_pulse := -1
-	var max_ticks := int(ceil((windup + 6.8) / sim.tick_delta))
+	var max_ticks := int(ceil((float(move.get("windup", 0.0)) + (6.8 if ultimate else 3.1)) / sim.tick_delta))
+	var quiet_ticks := int(ceil(0.72 / sim.tick_delta))
+	var last_event := 0
 	for step in range(1, max_ticks + 1):
 		sim.tick += 1
 		sim.elapsed += sim.tick_delta
+		sim._tick_terrain()
 		Ultimate.tick(sim)
+		sim._tick_shields()
+		sim._tick_statuses()
 		sim.identity.tick(sim, sim.tick_delta)
+		if not ultimate and not caster.current_move_id.is_empty():
+			sim._unit_ai.update(sim, caster, sim.tick_delta)
+		elif reactive != "" and move.has("defense_followup") and not sim.identity.is_displaced(caster):
+			sim._unit_ai._try_defense_followup(sim, caster, sim.tick_delta, true)
+		sim._tick_bubble_bursts()
 		sim._update_projectiles()
 		sim._update_telegraphs()
+		sim._update_velocities()
 		for event in _dispatch():
-			if event["type"] == "signature_resolved" and event.get("move_id") == mid:
+			var type: String = event["type"]
+			events[type] = int(events.get(type, 0)) + 1
+			if type == "signature_resolved" and event.get("move_id") == mid:
 				impact_tick = step
-			elif event["type"] == "ultimate_pulse" and event.get("move_id") == mid:
+			elif type == "ultimate_pulse" and event.get("move_id") == mid:
 				last_pulse = step
+			if type in ["attack_started", "attack_pattern_resolved", "damage", "heal", "blink", "knockback", "protect_blocked",
+					"projectile_cut", "projectile_dodged", "projectile_ricochet", "projectile_launched", "status_applied", "terrain_changed"]:
+				last_event = step
 		if step == impact_tick and pattern == "counter":
 			sim.apply_hit(target, caster, String(target.move_ids[0]))
 			_dispatch()
@@ -146,10 +185,13 @@ func _capture(entry: Dictionary, sprites) -> Dictionary:
 			frame += 1
 			if not await _photo(case_dir, frame):
 				return {}
-		if impact_tick > 0 and sim.ultimate_effects.is_empty() \
-				and step - maxi(impact_tick, last_pulse) > 22:
+		if ultimate and impact_tick > 0 and sim.ultimate_effects.is_empty() \
+				and step - maxi(impact_tick, last_pulse) > quiet_ticks:
 			break
-	if impact_tick == -1:
+		if not ultimate and caster.current_move_id.is_empty() and sim.telegraphs.is_empty() \
+				and sim.projectiles.is_empty() and sim.bubble_bursts.is_empty() and step - last_event > quiet_ticks:
+			break
+	if (ultimate and impact_tick == -1) or not _shows_reaction(reactive, events):
 		return {}
 	var name_zh: String = training.content.form_name(id)
 	var move_zh := Loc.move_name(mid)
@@ -158,8 +200,97 @@ func _capture(entry: Dictionary, sprites) -> Dictionary:
 	var move_en := Loc.move_name(mid)
 	Loc.set_locale("zh_CN")
 	return {"id": id, "dex": int(entry["dex"]), "name": name_zh, "english": name_en, "move": move_zh,
-		"move_en": move_en, "move_id": mid, "pattern": pattern, "frames": frame + 1,
+		"move_en": move_en, "move_id": mid, "kind": kind, "slot": slot, "pattern": pattern, "events": events, "frames": frame + 1,
 		"frame_seconds": sim.tick_delta * float(FRAME_STRIDE)}
+
+
+func _reaction(move: Dictionary) -> String:
+	if move.has("evade_distance"):
+		return "evade"
+	if move.get("kind") == "protect":
+		return "protect"
+	if move.get("kind") == "melee" and move.has("defense_followup"):
+		return "cut"
+	return ""
+
+
+func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: String) -> void:
+	var direction := Vector2(0.32, -0.95).normalized()
+	var distance := clampf(float(move.get("range", 150.0)) * 0.71, 86.0, 186.0)
+	caster.position = Vector2(193, 403)
+	if ultimate:
+		if move.get("ultimate_pattern") in ["clones", "aura", "counter", "ring", "orbit"]:
+			distance = minf(distance, 89.0)
+		if caster.form_id == "venusaur":
+			distance = float(move.get("range", 250.0)) * 0.80
+			direction = Vector2(0.42, -0.91).normalized()
+		elif caster.form_id == "lugia":
+			caster.position = Vector2(264, 340)
+			direction = Vector2(0.96, -0.28).normalized()
+	else:
+		var profile: Dictionary = sim.config.attack_pattern(caster.form_id, mid)
+		var reach := Attacks.reach(profile, move)
+		var bodies: float = caster.radius + target.radius
+		match String(profile.get("kind", move.get("kind", ""))):
+			"melee", "cleave", "spin", "thrust", "combo":
+				distance = bodies + clampf(reach * 0.48, 9.0, 34.0)
+			"dash":
+				distance = bodies + minf(float(profile.get("distance", reach)), reach) * 0.72
+			"fan":
+				var count := int(profile.get("count", 1))
+				if count % 2 == 0:
+					var inner_angle := deg_to_rad(float(profile.get("spread", 0.0))) / (2.0 * float(count - 1))
+					distance = minf(distance, target.radius * 0.87 / maxf(0.01, sin(inner_angle)))
+			"ricochet":
+				caster.position = Vector2(sim.arena.size.x - 132.0, 370.0)
+				direction = Vector2(0.84, -0.54).normalized()
+				distance = 118.0
+	if reactive != "":
+		var windup := float(move["windup"])
+		var shot: Dictionary = sim.config.move(INCOMING_SHOT)
+		var after_windup := 0.078 if reactive == "cut" else 0.11
+		if reactive == "evade" and not bool(move.get("evade_blink", false)):
+			after_windup += UnitAI.SKILL_EVADE_SLIDE
+		distance = caster.radius + target.radius + float(shot["projectile_speed"]) * (windup + after_windup)
+	target.position = sim.arena.clamp_to_bounds(caster.position + direction * distance, target.radius)
+	caster.facing = caster.position.direction_to(target.position)
+	target.facing = -caster.facing
+
+
+func _start_regular(mid: String, move: Dictionary, reactive: String) -> bool:
+	var ai = sim._unit_ai
+	for candidate in caster.move_cooldowns:
+		if candidate != mid and candidate != move.get("defense_followup", ""):
+			caster.move_cooldowns[candidate] = 30.0
+	caster.target_id = target.id
+	if reactive != "":
+		var shot: Dictionary = sim.config.move(INCOMING_SHOT)
+		sim._launch_projectile(target, caster.position, Vector2.ZERO, caster.id, INCOMING_SHOT, shot)
+		match reactive:
+			"evade":
+				ai._try_skill_evasion(sim, caster)
+			"cut":
+				ai._try_cut_projectiles(sim, caster)
+			"protect":
+				ai._try_protect(sim, caster)
+	elif move.get("kind") in ["heal", "status", "field", "guard"]:
+		var recipient = target if move.get("kind") == "status" and sim.status_target_type(move) == "enemy" else caster
+		ai._start_skill(sim, caster, mid, recipient.id, recipient.position, false)
+	else:
+		ai._start_attack(sim, caster, ai._target_info(sim, target.id), mid)
+	caster.action_cooldown = 30.0
+	return caster.current_move_id == mid
+
+
+func _shows_reaction(reactive: String, events: Dictionary) -> bool:
+	match reactive:
+		"evade":
+			return events.has("projectile_dodged") and (events.has("blink") or events.has("knockback"))
+		"cut":
+			return events.has("projectile_cut")
+		"protect":
+			return events.has("protect_blocked")
+	return true
 
 
 func _dispatch() -> Array:

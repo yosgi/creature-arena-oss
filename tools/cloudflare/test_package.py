@@ -56,6 +56,8 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(len(forms), 36)
             self.assertTrue((gallery / "index.html").is_file())
             for form in forms:
+                self.assertEqual({move["kind"] for move in form["moves"]}, {"ultimate", "basic", "skill", "adventure"})
+                self.assertEqual([move.get("slot", -1) for move in form["moves"]], [-1, 0, 1, 2])
                 for move in form["moves"]:
                     self.assertTrue((gallery / move["still"]).is_file())
                     self.assertTrue((gallery / move["animation"]).is_file())

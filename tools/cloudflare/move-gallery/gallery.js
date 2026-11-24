@@ -8,13 +8,16 @@ const loadError = document.querySelector('#clip-error');
 const query = new URLSearchParams(location.search);
 const english = query.get('lang') === 'en';
 const nameKey = english ? 'english' : 'name';
-const kinds = english ? {ultimate: 'Ultimate', skill: 'Skill', basic: 'Basic attack'} : {ultimate: '大招', skill: '技能', basic: '普攻'};
+const kinds = english ? {ultimate: 'Ultimate', skill: 'Skill', basic: 'Basic attack', adventure: 'Adventure skill'}
+                      : {ultimate: '大招', skill: '常规技能', basic: '普攻', adventure: '冒险技能'};
 let forms;
+let selectedKind;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function showClip() {
   const form = forms[pokemon.selectedIndex];
   const move = form.moves[moves.selectedIndex];
+  selectedKind = move.kind;
   const number = String(form.dex).padStart(3, '0');
   document.querySelector('#fighter').textContent = `#${number} ${form[nameKey]}`;
   document.querySelector('#move-name').textContent = move[nameKey];
@@ -35,7 +38,7 @@ function showClip() {
 function selectMoves(preferred) {
   const entries = forms[pokemon.selectedIndex].moves;
   moves.replaceChildren(...entries.map(move => new Option(`${move[nameKey]} · ${kinds[move.kind] ?? (english ? 'Move' : '招式')}`, move.id)));
-  moves.value = preferred ?? '';
+  moves.value = preferred ?? entries.find(move => move.kind === selectedKind)?.id ?? '';
   if (moves.selectedIndex === -1) moves.selectedIndex = 0;
   showClip();
 }
