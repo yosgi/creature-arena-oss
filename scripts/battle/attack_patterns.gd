@@ -5,6 +5,7 @@ const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const CONTACT := ["thrust", "cleave", "spin", "combo"]
 const SHOTS := ["dart", "burst", "stagger", "fan", "wave", "homing", "curve", "return", "ricochet", "fork"]
 const BEAM_CLASH_WINDOW := 0.12
+const BEAM_CLASH_HOLD := 0.42
 
 
 static func locks_facing(profile: Dictionary) -> bool:
@@ -51,7 +52,7 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 			if limit >= 0.0:
 				shape["length"] *= limit
 			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
-			sim._begin_melee_recovery(u, float(profile["delay"]) + 0.06)
+			sim._begin_recovery(u, float(profile["delay"]) + 0.06)
 		else:
 			_contact(sim, u, move_id, move, profile, shape)
 		return true
@@ -122,9 +123,9 @@ static func _contact(sim, u, move_id: String, move: Dictionary, profile: Diction
 		for beat in range(1, count):
 			var follow := area(u.position, u.facing, u.radius, move, profile, beat)
 			sim.queue_attack_pattern(u, move_id, follow, profile, interval * beat)
-		sim._begin_melee_recovery(u, maxf(float(profile.get("recovery", 0.0)), interval * (count - 1) + 0.08))
+		sim._begin_recovery(u, maxf(float(profile.get("recovery", 0.0)), interval * (count - 1) + 0.08))
 	elif hits == 0 and profile.has("recovery"):
-		sim._begin_melee_recovery(u, float(profile["recovery"]))
+		sim._begin_recovery(u, float(profile["recovery"]))
 		sim.emit_event("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": u.target_id,
 			"move_id": move_id, "position": u.position})
 
@@ -145,14 +146,22 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			return origin.distance_squared_to(a["position"]) < origin.distance_squared_to(b["position"]))
 		var reflect := float(profile.get("reflect", 0.0))
 		var deflected := false
+		var cut_count := 0
+		var cut_at := Vector2.ZERO
 		for i in mini(cut, clearable.size()):
 			var p: Dictionary = clearable[i]
 			if reflect > 0.0 and not deflected and not bool(p.get("deflected", false)):
 				sim._deflect_projectile(p, u, move_id, reflect)
 				deflected = true
 			else:
+				if cut_count == 0:
+					cut_at = p["position"]
+				cut_count += 1
 				sim._end_projectile(p, p["position"], "cut", "")
 			hit_count += 1
+		if cut_count > 0:
+			sim.emit_event("projectile_cut", {"unit_id": u.id, "side": u.side, "move_id": move_id,
+				"position": cut_at, "direction": shape.get("direction", u.facing), "count": cut_count})
 	var event := shape.duplicate()
 	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
 	sim.emit_event("attack_pattern_resolved", event)

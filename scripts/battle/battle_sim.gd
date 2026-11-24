@@ -1824,7 +1824,7 @@ func resolve_attack(u) -> void:
 					damage_barrel(barrel, barrel_damage(u, move_id), u)
 			elif target != null and is_close_melee_duel(u, target) and not same_team(u.side, target.side) and is_heavy_melee(mv):
 				var seconds := float(config.section("combat").get("melee_exchange", {}).get("miss_recovery", 0.70))
-				_begin_melee_recovery(u, seconds)
+				_begin_recovery(u, seconds)
 				_emit("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id, "move_id": move_id, "position": u.position})
 
 
@@ -1843,7 +1843,7 @@ func melee_reach(move: Dictionary) -> float:
 	return float(move.get("range", 0.0)) * MELEE_REACH_TOLERANCE
 
 
-func _begin_melee_recovery(u, seconds: float) -> void:
+func _begin_recovery(u, seconds: float) -> void:
 	_unit_ai.interrupt(u)
 	u.current_move_id = ""
 	u.action_time_left = seconds
@@ -1893,15 +1893,16 @@ func _try_melee_clash(u, move: Dictionary) -> bool:
 	var dir := between.normalized() if between.length_squared() > TIME_EPSILON else Vector2.RIGHT
 	var contact: Vector2 = u.position.lerp(rival.position, u.radius / maxf(1.0, u.radius + rival.radius))
 	var recovery := float(tuning.get("clash_recovery", 0.28))
+	var hold := clampf(float(tuning.get("clash_hold", 0.16)), 0.0, maxf(0.0, recovery - 0.08))
 	var cooldown := float(tuning.get("clash_cooldown", 3.5))
 	first_timers[MELEE_CLASH_COOLDOWN] = cooldown
 	reply_timers[MELEE_CLASH_COOLDOWN] = cooldown
-	_begin_melee_recovery(u, recovery)
-	_begin_melee_recovery(rival, recovery)
+	_begin_recovery(u, recovery)
+	_begin_recovery(rival, recovery)
 	_emit("melee_clash", {"unit_id": u.id, "side": u.side, "target_id": rival.id, "move_id": first_move,
-		"reply_move_id": reply_move, "position": contact, "direction": dir})
-	identity.push(self, u, rival, -dir, 23.0, 0.16, "clash_recoil")
-	identity.push(self, rival, u, dir, 23.0, 0.16, "clash_recoil")
+		"reply_move_id": reply_move, "position": contact, "direction": dir, "hold": hold})
+	identity.push(self, u, rival, -dir, 23.0, recovery - hold, "clash_recoil", hold)
+	identity.push(self, rival, u, dir, 23.0, recovery - hold, "clash_recoil", hold)
 	return true
 
 
@@ -2809,8 +2810,16 @@ func _try_beam_clash(first: Dictionary, due: Array) -> void:
 			continue
 		var point_a: Vector2 = first["origin"] + first["direction"] * contact.x
 		var point_b: Vector2 = second["origin"] + second["direction"] * contact.y
+		var point := (point_a + point_b) * 0.5
+		var hold := AttackPatterns.BEAM_CLASH_HOLD
+		for unit in [caster, rival]:
+			if unit.state != "channeling" and unit.current_move_id.is_empty():
+				_begin_recovery(unit, maxf(hold, unit.action_time_left))
 		_emit("beam_clash", {"move_id": first["move_id"], "reply_move_id": second["move_id"],
-			"position": (point_a + point_b) * 0.5})
+			"position": point, "direction": first["direction"], "hold": hold})
+		for beam in [first, second]:
+			beam["clash_point"] = point
+			beam["clash_hold"] = hold
 		first["spent"] = true
 		second["spent"] = true
 		telegraphs.erase(second)

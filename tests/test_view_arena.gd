@@ -340,7 +340,17 @@ func _test_camera_motion() -> void:
 	view.handle_event({"type": "projectile_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(300, 200)})
 	var light_zoom: float = view._camera_target_zoom
 	_check(light_zoom > 1.0, "projectile collision gets a short camera beat")
-	view.handle_event({"type": "beam_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(162, 200)})
+	var contact := Vector2(162, 200)
+	var hold := 0.42
+	view.handle_event({"type": "beam_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": contact, "hold": hold})
+	for beam in [["ember", Vector2(80, 200), Vector2.RIGHT], ["water_gun", Vector2(270, 202), Vector2.LEFT]]:
+		view.handle_event({"type": "attack_pattern_resolved", "move_id": beam[0], "pattern": "beam",
+			"unit_id": "", "origin": beam[1], "direction": beam[2], "width": 20.0,
+			"clash_point": contact, "clash_hold": hold})
+	var effects: Array = view.get_effect_layer()._effects
+	var rays := effects.filter(func(e): return e["kind"] == EffectLayer.Kind.MOVE_BEAM)
+	_check(rays.size() == 2 and rays[0]["to"] == rays[1]["to"] and rays.all(func(e): return e["steady"] and e["life"] == hold),
+		"both rays hold their full length to a shared point")
 	var focus: Vector2 = view._camera_target_focus
 	_check(view._camera_target_zoom > light_zoom and focus.x < view.arena_size.x * 0.5, "beam exchange takes the camera to its clash point")
 	view.handle_event({"type": "projectile_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(350, 220)})

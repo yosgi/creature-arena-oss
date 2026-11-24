@@ -167,6 +167,38 @@
       "max_concurrent": 1,
       "priority": 2
     },
+    "projectile_cut": {
+      "path": "res://assets/audio/projectile_cut.ogg",
+      "volume_db": -3.0,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.075,
+      "max_concurrent": 1,
+      "priority": 2
+    },
+    "projectile_return": {
+      "path": "res://assets/audio/projectile_return.ogg",
+      "volume_db": -5.0,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.115,
+      "max_concurrent": 1,
+      "priority": 2
+    },
+    "beam_pressure": {
+      "path": "res://assets/audio/beam_pressure.ogg",
+      "volume_db": -6.0,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.34,
+      "max_concurrent": 1,
+      "priority": 3
+    },
+    "blade_lock": {
+      "path": "res://assets/audio/blade_lock.ogg",
+      "volume_db": -5.0,
+      "pitch_jitter": 0.0,
+      "min_interval": 0.23,
+      "max_concurrent": 1,
+      "priority": 2
+    },
     "barrel_land": {
       "path": "res://assets/audio/barrel_land.ogg",
       "volume_db": -6.0,
@@ -310,10 +342,11 @@
     "partner_summoned": "partner_summon",
     "partner_skill_used": "partner_skill",
     "shield_applied": "shield",
-    "melee_clash": "clash",
+    "melee_clash": "blade_lock",
     "projectile_clash": "clash",
-    "beam_clash": "clash",
-    "projectile_deflected": "clash",
+    "beam_clash": "beam_pressure",
+    "projectile_deflected": "projectile_return",
+    "projectile_cut": "projectile_cut",
     "heal": {
       "side_from": "unit_id",
       "sfx": "heal"

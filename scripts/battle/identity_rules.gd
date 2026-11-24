@@ -227,10 +227,18 @@ func _tick_motion(sim, u, dt: float) -> void:
 	if String(m.get("kind", "")) == "self_dash" and u.has_status("rooted"):
 		u.identity_state["motion"] = {}
 		return
-	var step_t := minf(dt, float(m.get("t", 0.0)))
-	var v := Vector2(float(m.get("vx", 0.0)), float(m.get("vy", 0.0)))
-	u.position = sim.arena.clamp_to_bounds(u.position + v * step_t, u.radius)
-	m["t"] = float(m.get("t", 0.0)) - dt
+	var remaining := float(m.get("t", 0.0))
+	var velocity := Vector2(float(m.get("vx", 0.0)), float(m.get("vy", 0.0)))
+	var delay := float(m.get("delay", 0.0))
+	if delay > 0.0:
+		if delay - dt > TIME_EPSILON:
+			m["delay"] = delay - dt
+			return
+		m.erase("delay")
+		dt = maxf(0.0, dt - delay)
+		_emit_knockback(sim, u, str(m["source_id"]), velocity * remaining, remaining, str(m["kind"]))
+	u.position = sim.arena.clamp_to_bounds(u.position + velocity * minf(dt, remaining), u.radius)
+	m["t"] = remaining - dt
 	if float(m["t"]) <= TIME_EPSILON:
 		u.identity_state["motion"] = {}
 
@@ -897,23 +905,36 @@ func _chain(sim, u, ef: Dictionary, ctx: Dictionary, pid: String, fp: bool, out:
 
 # 强制位移（击退 / 自身突进）：沿 dir 推 distance 像素，duration 秒内匀速完成（≤ motion_duration_max；0 = 瞬间），
 # 每 tick 夹在边界内。施放绝招中（channeling）的单位不受击退。目标正在突进时取消突进（不结算）。发 knockback 事件。
-func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String) -> void:
+func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String, delay: float = 0.0) -> void:
 	if target == null or distance <= 0.0 or not target.is_on_field() or not target.is_alive():
 		return
 	if target.state == "channeling":
 		return
 	var dur := clampf(duration, 0.0, lim(sim, "motion_duration_max"))
-	var from: Vector2 = target.position
-	var to: Vector2 = sim.arena.clamp_to_bounds(from + dir * distance, target.radius)
+	var offset := dir * distance
+	var source_id: String = source.id if source != null else ""
 	sim.cancel_dash(target)
+	if dur > TIME_EPSILON:
+		var velocity := offset / dur
+		var motion := {"vx": velocity.x, "vy": velocity.y, "t": dur, "kind": kind}
+		if delay > 0.0:
+			motion["delay"] = delay
+			motion["source_id"] = source_id
+		target.identity_state["motion"] = motion
+		if delay > 0.0:
+			return
+	var destination := _emit_knockback(sim, target, source_id, offset, dur, kind)
 	if dur <= TIME_EPSILON:
-		target.position = to
+		target.position = destination
 		target.identity_state["motion"] = {}
-	else:
-		var v: Vector2 = dir * (distance / dur)
-		target.identity_state["motion"] = {"vx": v.x, "vy": v.y, "t": dur, "kind": kind}
-	sim.emit_event("knockback", {"unit_id": target.id, "side": target.side, "source_id": source.id if source != null else "",
-		"from": from, "to": to, "distance": from.distance_to(to), "duration": dur, "kind": kind})
+
+
+func _emit_knockback(sim, target, source_id: String, offset: Vector2, duration: float, kind: String) -> Vector2:
+	var from: Vector2 = target.position
+	var to: Vector2 = sim.arena.clamp_to_bounds(from + offset, target.radius)
+	sim.emit_event("knockback", {"unit_id": target.id, "side": target.side, "source_id": source_id,
+		"from": from, "to": to, "distance": from.distance_to(to), "duration": duration, "kind": kind})
+	return to
 
 
 # 自身位移（self_dash / blink）不能绕过控制：睡眠 / 眩晕 / 麻痹短停中、或有效速度为 0（被定身）时不生效。

@@ -257,6 +257,8 @@ func load_snapshot(snap: Dictionary) -> void     # 客户端镜像：用快照�
 `data/attack_patterns.json` 按形态和现有招式 ID 指定普攻行为。出现对冲时，轻弹可被抵消或被指定刀弧切掉。重弹击穿轻弹后降低强度和伤害。技能预警和碰撞均以服务端的战斗坐标为准。
 
 - `projectile_clash` 与 `beam_clash` 提供 `move_id`、`reply_move_id` 和交汇的 `position`。`projectile_ricochet` 提供反弹点和招式 ID。
+- `beam_clash` 与 `melee_clash` 的 `hold` 以秒计，`direction` 为先手招式的方向。对波的两条 `attack_pattern_resolved` 共享 `clash_point` 和 `clash_hold`。拼刀在僵持结束时发出各自的 `knockback`。
+- `projectile_cut` 每次挥砍至多发出一条，携带 `count`、`direction` 和首枚被劈开弹幕的 `position`。各发弹幕仍有自己的结束事件。
 - `projectile_ended.reason` 新增 `clash`、`cut`、`returned` 和 `split`。这些情况的 `hit` 均为 `false`。
 - `projectile_split` 标出分裂点和原方向。两支弹道各发出一条带 `split_child` 标记的发射事件。
 - `projectile_deflected` 标出反弹点、招式和新的持有者。被拨回的弹沿反方向飞行，同一发只可反弹一次。

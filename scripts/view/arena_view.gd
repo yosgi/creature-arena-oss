@@ -868,6 +868,12 @@ func handle_event(ev: Dictionary) -> void:
 				{"n": 3 if not is_low_effects() else 2, "len": 18.0, "life": 0.18}, body_k)
 		"projectile_ended":
 			_on_projectile_ended(ev)
+		"projectile_cut":
+			var ground := to_display(_vec(ev["position"]))
+			var axis := dir_to_display(_vec(ev["direction"]))
+			_fx.spawn_hit_arc(ground - Vector2(0, BODY_HEIGHT), axis, 21.0, 5.0,
+				_move_color(str(ev["move_id"])).lightened(0.45), 0.16, false)
+			_camera_interaction(ground, 1)
 		"projectile_clash", "beam_clash", "projectile_ricochet", "projectile_deflected", "projectile_split":
 			_show_pattern_collision(ev)
 		"attack_pattern_warning":
@@ -1539,13 +1545,13 @@ func _camera_punch(at: Vector2, zoom: float, seconds: float) -> void:
 
 # A stronger exchange can take focus from scattered light collisions. Equal
 # exchanges cannot repeatedly move the camera across a crowded arena.
-func _camera_interaction(at: Vector2, level: int) -> void:
+func _camera_interaction(at: Vector2, level: int, hold: float = 0.0) -> void:
 	if is_low_effects() or not _end_beat.is_empty():
 		return
 	if _time < _interaction_camera_until and level <= _interaction_camera_level:
 		return
 	_interaction_camera_level = level
-	var seconds := 0.14 + 0.045 * level
+	var seconds := maxf(hold, 0.14 + 0.045 * level)
 	_interaction_camera_until = _time + seconds
 	var center := arena_size * 0.5
 	_camera_target_focus = center + (at - center).limit_length(125.0) * (0.20 + 0.10 * level)
@@ -1872,9 +1878,7 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	var col := _move_color(move_id)
 	match reason:
 		"cut":
-			_camera_interaction(to_display(_vec(ev["position"])), 1)
-			_fx.spawn_sparks(pos, col.lightened(0.48), 7, 31.0, 0.22)
-			_fx.spawn_ring(pos, 2.0, 22.0, Color.WHITE, 3.0, 0.21)
+			_fx.spawn_sparks(pos, col.lightened(0.48), 4, 24.0, 0.16)
 		"clash", "returned", "split":
 			pass
 		"unit":
@@ -1902,25 +1906,31 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 		_fx.spawn_fan(point, heading, 0.65, 2, 23.0, color.lightened(0.45), 0.16)
 		_fx.spawn_sparks(point, color, 5, 21.0, 0.20)
 		return
-	var beam := kind == "beam_clash"
-	var ricochet := kind == "projectile_ricochet"
-	var reflected := kind == "projectile_deflected"
-	var strong := reflected or bool(ev.get("heavy", false))
-	var size := 1.7 if beam else (0.65 if ricochet else (1.25 if strong else 1.0))
-	_fx.spawn_sparks(point, color.lightened(0.5), 12 if beam else 7, 30.0 * size, 0.28)
-	_fx.spawn_ring(point, 3.0, 25.0 * size, Color.WHITE, 3.0 * size, 0.23)
-	if beam or reflected:
-		_fx.spawn_prim("starburst", point, point, Color.WHITE, {"n": 7, "r": 26.0 * size, "life": 0.24})
-	if reflected:
+	if kind == "beam_clash":
+		var hold := float(ev.get("hold", AttackPatterns.BEAM_CLASH_HOLD))
+		var axis := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
+		_fx.spawn_clash_contact(point, axis, color, _move_color(str(ev["reply_move_id"])), hold, 1.7)
+		_camera_interaction(ground, 3, hold)
+		return
+	if kind == "projectile_deflected":
 		var id := str(ev["projectile_id"])
 		_proj_track.erase(id)
 		_projectile_paths.erase(id)
 		var heading := dir_to_display(_vec(ev["direction"]))
-		_fx.spawn_hit_arc(point, heading, 24.0, 5.0, color.lightened(0.55), 0.22, false)
+		var tint := _side_color(str(ev.get("side", "")))
+		_fx.spawn_hit_arc(point, heading, 24.0, 5.0, tint.lightened(0.2), 0.20, false)
+		_fx.spawn_sparks(point, tint.lightened(0.35), 7, 36.0, 0.20)
+		_camera_interaction(ground, 2)
+		return
+	var ricochet := kind == "projectile_ricochet"
+	var strong := bool(ev.get("heavy", false))
+	var size := 0.65 if ricochet else (1.25 if strong else 1.0)
+	_fx.spawn_sparks(point, color.lightened(0.5), 7, 30.0 * size, 0.28)
+	_fx.spawn_ring(point, 3.0, 25.0 * size, Color.WHITE, 3.0 * size, 0.23)
 	if not ricochet:
 		var reply := _move_color(str(ev["reply_move_id"]))
 		_fx.spawn_ring(point, 7.0, 34.0 * size, color.lerp(reply, 0.5), 4.0, 0.30)
-		_camera_interaction(ground, 3 if beam else (2 if strong else 1))
+		_camera_interaction(ground, 2 if strong else 1)
 
 
 func _on_attack_pattern_warning(ev: Dictionary) -> void:
@@ -1949,8 +1959,11 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	var shape := str(ev.get("shape", "circle"))
 	var reach := float(ev.get("length", 0.0))
 	if ev["pattern"] == "beam":
+		var hold := float(ev.get("clash_hold", 0.0))
 		var tip := origin + facing * reach
-		_fx.spawn_move_choreography("beam", origin, tip, col, float(ev["width"]) / 25.0, 0.35)
+		if hold > 0.0:
+			tip = to_display(_vec(ev["clash_point"])) - Vector2(0, BODY_HEIGHT)
+		_fx.spawn_move_choreography("beam", origin, tip, col, float(ev["width"]) / 25.0, hold if hold > 0.0 else 0.35, hold > 0.0)
 		_fx.spawn_sparks(origin, col.lightened(0.5), 8, 36.0, 0.28)
 	elif ev["pattern"] == "bomb":
 		var center := to_display(_vec(ev["center"]))
@@ -2020,17 +2033,21 @@ func _show_melee_clash(ev: Dictionary) -> void:
 	var impact: Vector2 = center - Vector2(0, (first.body_height() + reply.body_height()) * 0.5)
 	var scale := (_body_vfx_scale(first) + _body_vfx_scale(reply)) * 0.5
 	var gold := Color("fff0aa")
+	var hold := float(ev.get("hold", 0.16))
+	var first_color := _move_color(str(ev.get("move_id", ""))).lightened(0.25)
+	var reply_color := _move_color(str(ev.get("reply_move_id", ""))).lightened(0.25)
 	first.on_attack_released(str(ev.get("move_id", "")))
 	reply.on_attack_released(str(ev.get("reply_move_id", "")))
+	first.hold_clash_pose(hold)
+	reply.hold_clash_pose(hold)
 	if not is_low_effects():
-		first.hit_stop(0.055)
-		reply.hit_stop(0.055)
-		_camera_interaction(center, 2)
-	_fx.spawn_hit_arc(impact, axis, 24.0 * scale, 7.0, _move_color(str(ev.get("move_id", ""))).lightened(0.25), 0.22, false)
-	_fx.spawn_hit_arc(impact, -axis, 24.0 * scale, 7.0, _move_color(str(ev.get("reply_move_id", ""))).lightened(0.25), 0.22, true)
-	_fx.spawn_ring(impact, 8.0 * scale, 37.0 * scale, gold, 4.0, 0.27)
-	_fx.spawn_sparks(impact, gold, 5 if is_low_effects() else 10, 38.0 * scale, 0.26)
-	_spawn_key("battle.fx.clash", {}, impact - Vector2(0, 27), gold, 34.0)
+		first.hit_stop(0.035)
+		reply.hit_stop(0.035)
+		_camera_interaction(center, 2, hold)
+	_fx.spawn_hit_arc(impact, axis, 24.0 * scale, 5.0, first_color, 0.17, false)
+	_fx.spawn_hit_arc(impact, -axis, 24.0 * scale, 5.0, reply_color, 0.17, true)
+	_fx.spawn_clash_contact(impact, axis, first_color, reply_color, hold + 0.08, scale)
+	_spawn_key("battle.fx.clash", {}, impact - Vector2(0, 58.0 * scale), gold, 26.0)
 
 
 func _on_damage(ev: Dictionary) -> void:
@@ -4355,6 +4372,8 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		var shape := _projectile_shape(str(travel.get("shape", "orb")) if recipe.is_empty() else recipe, str(m.get("type", "normal")))
 		var trail: String = str(travel.get("trail", "line"))
 		var weight := int(pd.get("weight", 1))
+		var reflected := bool(pd.get("deflected", false))
+		var edge := _side_color(str(pd.get("side", ""))) if reflected else col
 		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k * (1.0 + 0.22 * (weight - 1))
 		if str(pd.get("pattern", "")) == "wave":
 			size_k *= 1.17
@@ -4370,13 +4389,19 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 			for j in range(1, path.size()):
 				var fade: float = float(j) / float(path.size() - 1)
 				ci.draw_line(path[j - 1] + Vector2(0, -BODY_HEIGHT * body_k),
-					path[j] + Vector2(0, -BODY_HEIGHT * body_k), Color(col, 0.12 + 0.36 * fade),
+					path[j] + Vector2(0, -BODY_HEIGHT * body_k), Color(edge, 0.12 + 0.36 * fade),
 					(2.0 + 4.0 * fade) * size_k, true)
 		# The recorded arc replaces only the generic straight line; bubbles, leaves,
 		# smoke and other move-specific particles keep their own silhouette.
 		if trail != "line" or path.size() <= 1 or low:
-			_draw_trail(ci, trail if not low else "line", pos, dir, col, size_k, _time + seed_offset)
-		_draw_travel_shape(ci, shape, pos, dir, col, size_k, _time + seed_offset)
+			_draw_trail(ci, trail if not low and not reflected else "line", pos, dir, edge, size_k, _time + seed_offset)
+		if reflected:
+			var side := dir.orthogonal() * 6.0 * size_k
+			var tail := pos - dir * 15.0 * size_k
+			ci.draw_polyline(PackedVector2Array([tail + side, pos, tail - side]), edge, 4.0 * size_k, true)
+		_draw_travel_shape(ci, shape, pos, dir, col.lerp(edge, 0.78), size_k, _time + seed_offset)
+		if reflected:
+			ci.draw_circle(pos, 2.5 * size_k, col.lightened(0.4))
 
 
 static func _projectile_shape(configured: String, type: String) -> String:

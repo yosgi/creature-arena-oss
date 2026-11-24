@@ -107,6 +107,7 @@ var hp_shown := 1.0              # 缓动显示的 HP
 var hp_lag := 1.0                # 受击后延迟下落的白色残影
 var visible := true
 # 攻击前摇
+var _clash_pose_left := 0.0
 var windup_total := 0.0
 var windup_t := -1.0             # <0 表示没有前摇
 var windup_move_id := ""
@@ -282,6 +283,7 @@ func update(delta: float, u) -> void:
 	if s != state:
 		_on_state_changed(state, s)
 		state = s
+	_clash_pose_left = maxf(0.0, _clash_pose_left - delta) if state in ["attacking", "recovering", "idle"] else 0.0
 	hurt_timer = maxf(0.0, hurt_timer - vd)
 	flash_timer = maxf(0.0, flash_timer - vd)
 	shake_timer = maxf(0.0, shake_timer - vd)
@@ -302,7 +304,7 @@ func update(delta: float, u) -> void:
 		want = "faint"
 	elif hurt_timer > 0.0 and state != "attacking":
 		want = "hurt"
-	elif motion.recovering() and motion.kind != "signature":
+	elif _clash_pose_left > 0.0 or (motion.recovering() and motion.kind != "signature"):
 		want = "attack" # Finish the existing return frames while position keeps updating.
 	_set_anim(want)
 	var ctrl_rate := 1.0
@@ -544,6 +546,12 @@ func on_attack_released(move_id: String) -> void:
 	motion.release(move_id)
 
 
+func hold_clash_pose(seconds: float) -> void:
+	windup_t = -1.0
+	_clash_pose_left = seconds
+	_set_anim("attack")
+
+
 func on_damaged(heavy: bool = false, away: Vector2 = Vector2.ZERO, soften_flash: bool = false) -> void:
 	# A normal hit during a special hit's flash must not cut it short.
 	if not soften_flash or flash_timer <= 0.0 or _soft_hit_flash:
@@ -599,13 +607,15 @@ func current_texture() -> Texture2D:
 	if a == null:
 		return null
 	var looping: bool = a.loop
-	if anim_name == "attack" and a.name == "attack" and motion.phase != "" and motion.kind != "signature":
+	if anim_name == "attack" and a.name == "attack" and (_clash_pose_left > 0.0 or (motion.phase != "" and motion.kind != "signature")):
 		return a.get_frame(dir, _attack_frame_time(a), false)
 	return a.get_frame(dir, anim_time, looping)
 
 
 func _attack_frame_time(anim) -> float:
 	var hit: float = anim.impact_time()
+	if _clash_pose_left > 0.0:
+		return hit
 	if motion.phase == "prepare":
 		var p: float = motion.progress()
 		var rush: float = anim.frame_start(anim.rush_frame) if anim.rush_frame >= 0 else hit * 0.25

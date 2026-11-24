@@ -17,7 +17,7 @@ const EVENT_FIELDS := {
 	"ai_state_changed": ["unit_id", "state", "target_id"],
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
 	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
-	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction"],
+	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction", "hold"],
 	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
@@ -25,7 +25,8 @@ const EVENT_FIELDS := {
 	"projectile_ricochet": ["move_id", "side", "position"],
 	"projectile_split": ["move_id", "side", "position", "direction"],
 	"projectile_deflected": ["projectile_id", "move_id", "reply_move_id", "unit_id", "side", "position", "direction"],
-	"beam_clash": ["move_id", "reply_move_id", "position"],
+	"beam_clash": ["move_id", "reply_move_id", "position", "direction", "hold"],
+	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
 	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
 	"attack_pattern_cancelled": ["id", "unit_id", "side"],
@@ -355,8 +356,20 @@ func _test_melee_exchange() -> void:
 	ai._start_attack(sim, b, ai._target_info(sim, a.id), slam)
 	b.action_time_left += 0.045
 	var clash_events: Array = []
-	_step_seconds(sim, 0.6, clash_events)
+	var dt := 1.0 / float(sim.tick_rate)
+	for i in range(int(0.6 / dt)):
+		_step_seconds(sim, dt, clash_events)
+		if not _find(clash_events, "melee_clash").is_empty():
+			var first: Vector2 = a.position
+			var reply: Vector2 = b.position
+			_step_seconds(sim, 0.08, clash_events)
+			_check(a.position == first and b.position == reply and _find(clash_events, "knockback").is_empty(),
+				"locked blades hold both fighters still before recoil")
+			_step_seconds(sim, 0.24, clash_events)
+			break
 	_check(_find(clash_events, "melee_clash").size() == 1 and _find(clash_events, "damage").is_empty(), "a close clash resolves once, without either hit")
+	var recoils := _find(clash_events, "knockback")
+	_check(recoils.size() == 2 and recoils[0]["tick"] == recoils[1]["tick"], "melee recoil fires once per fighter on the same tick")
 	_check(a.position.distance_to(b.position) > start + 30.0, "the clash breaks contact with recoil in both directions")
 	_check(a.current_move_id == "" and b.current_move_id == "", "the two interrupted heavy swings cannot resolve afterward")
 	b.position = a.position + Vector2(0, -a.radius - b.radius - 4.0)

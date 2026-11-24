@@ -24,7 +24,7 @@ enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHAR
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
 	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
 	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE, ATTACK_SWEEP,
-	BALL_ENTER, HIT_ARC, DUST }
+	BALL_ENTER, HIT_ARC, DUST, CLASH_CONTACT }
 
 const BALL_RED := Color("ec3b35")
 const BALL_DARK := Color("1d1f24")
@@ -230,18 +230,23 @@ func spawn_dust(pos: Vector2, dir: Vector2, size: float, color: Color, kick: boo
 # as ordinary particles, so a crowded mobile battle cannot grow an unbounded scene tree.
 func spawn_attack_sweep(origin: Vector2, direction: Vector2, radius: float, half_angle: float, color: Color) -> void:
 	_push({"kind": Kind.ATTACK_SWEEP, "pos": origin, "angle": direction.angle(), "half_angle": half_angle,
-		"r": radius, "color": color, "life": 0.26, "t": 0.0})
+		"r": radius, "color": color, "life": 0.18, "t": 0.0})
 
 
 func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, color: Color,
-		scale: float = 1.0, life: float = 0.55) -> void:
+		scale: float = 1.0, life: float = 0.55, steady: bool = false) -> void:
 	var kinds := {"wave": Kind.MOVE_WAVE, "beam": Kind.MOVE_BEAM, "rocks": Kind.MOVE_ROCKS,
 		"storm": Kind.MOVE_STORM, "psychic": Kind.MOVE_PSYCHIC, "drain": Kind.MOVE_DRAIN,
 		"bubbles": Kind.MOVE_BUBBLES, "quake": Kind.MOVE_QUAKE}
 	if not kinds.has(style):
 		return
 	_push({"kind": kinds[style], "pos": origin, "to": target, "color": color,
-		"s": scale, "life": maxf(0.15, life), "t": 0.0, "seed": randi() % 997})
+		"s": scale, "life": maxf(0.15, life), "t": 0.0, "seed": randi() % 997, "steady": steady})
+
+
+func spawn_clash_contact(pos: Vector2, axis: Vector2, first: Color, second: Color, life: float, scale: float) -> void:
+	_push({"kind": Kind.CLASH_CONTACT, "pos": pos, "axis": axis.normalized(), "color": first, "reply": second,
+		"life": life, "s": scale, "t": 0.0})
 
 
 # 全场波纹：从 origin 扩散，圆环被夹在场地矩形内，最终贴边成圆角矩形
@@ -489,13 +494,9 @@ func _draw() -> void:
 				draw_texture_rect_region(beam["tex"], Rect2(-length * 0.5, -width * 0.5, length, width), beam_cells[beam_frame], Color(color, color.a * minf(1.0, (1.0 - p) * 5.0)))
 				draw_set_transform_matrix(Transform2D.IDENTITY)
 			Kind.ATTACK_SWEEP:
-				var radius := float(e["r"])
-				var half := float(e["half_angle"])
-				var angle := float(e["angle"])
-				var tip := angle - half + 2.0 * half * minf(1.0, p * 5.0)
-				var alpha := minf(1.0, (1.0 - p) * 2.4)
-				draw_arc(pos, radius * 0.92, angle - half, tip, 28, Color(color, alpha * 0.28), 18.0, true)
-				draw_arc(pos, radius, angle - half, tip, 28, Color(color.lightened(0.58), alpha), 4.0, true)
+				_draw_attack_sweep(e, p)
+			Kind.CLASH_CONTACT:
+				_draw_clash_contact(e, p)
 			Kind.MOVE_WAVE:
 				_draw_move_wave(e, p)
 			Kind.MOVE_BEAM:
@@ -1472,14 +1473,62 @@ func _draw_move_wave(e: Dictionary, p: float) -> void:
 		draw_circle(q, (2.0 + float(i % 2)) * scale, Color(0.88, 0.98, 1.0, fade))
 
 
+func _draw_attack_sweep(e: Dictionary, p: float) -> void:
+	var position: Vector2 = e["pos"]
+	var color: Color = e["color"]
+	var radius := float(e["r"])
+	var half := float(e["half_angle"])
+	if radius <= 2.0 or half <= 0.0:
+		return
+	var start := float(e["angle"]) - half
+	var tip := start + 2.0 * half * minf(1.0, p * 2.8 + 0.08)
+	var tail := maxf(start, tip - 1.45)
+	var alpha := minf(1.0, (1.0 - p) * 2.1)
+	var edge := PackedVector2Array()
+	var blade := PackedVector2Array()
+	for i in 13:
+		var along := float(i) / 12.0
+		var ray := Vector2.from_angle(lerpf(tail, tip, along))
+		edge.append(position + ray * radius)
+		blade.append(position + ray * (radius - 2.0 - sin(PI * along) * 11.0))
+	blade.reverse()
+	blade.append_array(edge)
+	draw_colored_polygon(blade, Color(color, 0.65 * alpha))
+	draw_polyline(edge, Color(color.lightened(0.68), alpha), 2.2, true)
+
+
+func _draw_clash_contact(e: Dictionary, p: float) -> void:
+	var point: Vector2 = e["pos"]
+	var axis: Vector2 = e["axis"]
+	var side := axis.orthogonal()
+	var first: Color = e["color"]
+	var second: Color = e["reply"]
+	var scale := float(e["s"])
+	var alpha := minf(1.0, (1.0 - p) * 6.0)
+	var pulse := 0.5 + 0.5 * sin(p * TAU * 3.0)
+	var radius := (5.0 + 2.0 * pulse) * scale
+	draw_line(point - axis * radius * 1.7, point, Color(first.lightened(0.2), alpha), 5.0 * scale, true)
+	draw_line(point, point + axis * radius * 1.7, Color(second.lightened(0.2), alpha), 5.0 * scale, true)
+	draw_circle(point, radius * 0.58, Color(1.0, 0.99, 0.92, alpha))
+	for i in _scaled(6):
+		var phase := fposmod(p * 2.4 + float(i) * 0.31, 1.0)
+		var sign := 1.0 if i % 2 == 0 else -1.0
+		var ray := side * sign + axis * sin(float(i) * 2.3) * 0.75
+		var q := point + ray * (4.0 + 22.0 * phase) * scale
+		var color := first if sign > 0.0 else second
+		draw_line(q, q + ray * 5.0 * scale, Color(color.lightened(0.55), (1.0 - phase) * alpha), 1.8 * scale, true)
+
+
 func _draw_move_beam(e: Dictionary, p: float) -> void:
 	var a: Vector2 = e["pos"]
 	var b: Vector2 = e["to"]
 	var col: Color = e["color"]
 	var scale: float = float(e["s"])
-	var reach := minf(1.0, p * 7.0)
+	var steady := bool(e.get("steady", false))
+	var reach := 1.0 if steady else minf(1.0, p * 7.0)
 	var end := a.lerp(b, reach)
-	var glow := minf(1.0, p * 9.0) * minf(1.0, (1.0 - p) * 5.0)
+	var glow := (0.88 + 0.12 * sin(p * TAU * 4.0)) * minf(1.0, (1.0 - p) * 9.0) if steady \
+		else minf(1.0, p * 9.0) * minf(1.0, (1.0 - p) * 5.0)
 	draw_line(a, end, Color(col, 0.16 * glow), 35.0 * scale, true)
 	draw_line(a, end, Color(col, 0.68 * glow), 15.0 * scale, true)
 	draw_line(a, end, Color.WHITE * Color(1, 1, 1, glow), 5.0 * scale, true)
@@ -1489,7 +1538,7 @@ func _draw_move_beam(e: Dictionary, p: float) -> void:
 		var t := fposmod(p * 3.0 + float(i) * 0.23, 1.0) * reach
 		var q := a.lerp(b, t) + side * sin(float(i) * 2.7 + p * 22.0) * 8.0 * scale
 		draw_circle(q, 2.5 * scale, Color(col.lightened(0.55), glow))
-	if reach > 0.98:
+	if reach > 0.98 and not steady:
 		draw_arc(b, 12.0 * scale * (0.7 + 0.4 * sin(p * 25.0)), 0.0, TAU, 20, Color(col, glow), 3.0 * scale, true)
 
 

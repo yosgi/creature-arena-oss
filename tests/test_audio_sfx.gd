@@ -320,6 +320,12 @@ func _test_sound_design_mapping() -> void:
 	_check(p.resolve_event({"type": "unit_fainted", "unit_id": "player_0"}, "player") == "faint", "faint")
 	_check(p.resolve_event({"type": "shield_applied", "side": "player"}, "player") == "shield", "shield")
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "protect"}, "player") == "protect", "protect")
+	var clash_cues := {"projectile_cut": "projectile_cut", "projectile_deflected": "projectile_return",
+		"melee_clash": "blade_lock", "beam_clash": "beam_pressure"}
+	for event in clash_cues:
+		var cue: String = clash_cues[event]
+		_check(p.resolve_event({"type": event, "unit_id": "player_0"}, "player") == cue, "%s has its own cue" % event)
+		_check(load(p.sounds[cue]["path"]) is AudioStream, "%s audio is imported" % cue)
 	p.free()
 
 

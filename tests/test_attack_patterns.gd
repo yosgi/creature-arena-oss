@@ -132,14 +132,19 @@ func _test_cut() -> void:
 	var b = sim.get_active_unit("opponent")
 	sim.projectiles = [
 		_shot("light", b, a.position + Vector2(44, 0), Vector2.LEFT * 200),
+		_shot("light2", b, a.position + Vector2(47, -12), Vector2.LEFT * 200),
 		_shot("heavy", b, a.position + Vector2(50, 12), Vector2.LEFT * 200, 2),
 		_shot("rear", b, a.position + Vector2(-46, 0), Vector2.RIGHT * 200),
 		_shot("friendly", a, a.position + Vector2(35, 0), Vector2.RIGHT * 200),
 	]
 	_cast(sim, a, "slash@charizard")
-	var ends := _events(sim, "projectile_ended")
-	_check(ends.size() == 1 and ends[0]["projectile_id"] == "light" and ends[0]["reason"] == "cut",
+	var events: Array = sim.drain_events()
+	var ends := events.filter(func(ev): return ev["type"] == "projectile_ended" and ev["reason"] == "cut")
+	_check(ends.map(func(ev): return ev["projectile_id"]) == ["light", "light2"],
 		"blade clears only light hostile shots inside its cone")
+	var cuts := events.filter(func(ev): return ev["type"] == "projectile_cut")
+	_check(cuts.size() == 1 and cuts[0]["count"] == 2 and cuts[0]["direction"] == Vector2.RIGHT,
+		"one swing emits one cut cue for all cleared shots")
 	var dodge_hp: int = b.hp
 	b.position = a.position + Vector2(-48, 0)
 	_cast(sim, a, "slash@charizard")
@@ -251,8 +256,27 @@ func _test_beams_and_bombs() -> void:
 	_check(mirror.telegraphs.size() == 2 and mirror.telegraphs[0]["pattern"] == "beam", "wire snapshot keeps beam warnings")
 	for _i in 15:
 		sim._update_telegraphs()
-	_check(_events(sim, "beam_clash").size() == 1 and a.hp == a.max_hp and b.hp == b.max_hp,
+	var events: Array = sim.drain_events()
+	var clashes := events.filter(func(ev): return ev["type"] == "beam_clash")
+	_check(clashes.size() == 1 and a.hp == a.max_hp and b.hp == b.max_hp,
 		"overlapping opposing beams meet short of each caster")
+	if clashes.size() == 1:
+		var hold := float(clashes[0]["hold"])
+		_check(hold >= 0.4 and a.state == "recovering" and b.state == "recovering"
+			and a.action_time_left >= hold and b.action_time_left >= hold, "beam casters stay in place for the clash")
+		var beams := events.filter(func(ev): return ev["type"] == "attack_pattern_resolved" and ev["pattern"] == "beam")
+		_check(beams.size() == 2 and beams.all(func(ev): return ev["clash_point"] == clashes[0]["position"] and ev["clash_hold"] == hold),
+			"both beams persist to the same contact point")
+	sim = _duel("venusaur", "magneton", 210)
+	a = sim.get_active_unit("player")
+	b = sim.get_active_unit("opponent")
+	_cast(sim, a, "razor_leaf@venusaur")
+	_cast(sim, b, "canon_flash_cannon@magneton")
+	sim.start_signature(a, "frenzy_plant", b.position)
+	for _i in 15:
+		sim._update_telegraphs()
+	_check(_events(sim, "beam_clash").size() == 1 and a.state == "channeling" and a.current_move_id == "frenzy_plant",
+		"a queued beam clash preserves a signature already in progress")
 	sim = _duel("slugma", "pikachu", 100)
 	a = sim.get_active_unit("player")
 	b = sim.get_active_unit("opponent")
