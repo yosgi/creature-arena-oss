@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_clashes()
 	_test_cut()
 	_test_fork_and_reflection()
+	_test_mew_fork()
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
 	_test_combo_and_ward()
@@ -184,6 +185,34 @@ func _test_fork_and_reflection() -> void:
 	for _i in 10:
 		sim._update_projectiles()
 	_check(_events(sim, "projectile_split").is_empty(), "intercepting the center shot prevents the fork")
+
+
+func _test_mew_fork() -> void:
+	for lane in 3:
+		var sim = _duel("mew", "pichu", 190.0)
+		var caster = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		_cast(sim, caster, "canon_psyshock")
+		var first: Dictionary = sim.projectiles[0]
+		var center_id := str(first["id"])
+		for _tick in 10:
+			sim._update_projectiles()
+		_check(sim.projectiles.size() == 3, "Mew's split opens three lanes")
+		if sim.projectiles.size() != 3:
+			return
+		_check(str(sim.projectiles[0]["id"]) == center_id and str(sim.projectiles[0]["pattern"]) == "dart",
+			"Mew's center projectile keeps its original trajectory and only splits once")
+		var shot: Dictionary = sim.projectiles[lane]
+		if lane > 0:
+			# Dodge from the initial aim into one of the side lanes after the split.
+			target.position = Vector2(shot["position"]) + Vector2(shot["velocity"]).normalized() * 96.0
+		var hp: int = target.hp
+		sim.drain_events()
+		for _tick in 30:
+			sim._update_projectiles()
+		var hits: Array = _events(sim, "projectile_ended").filter(func(ev): return ev.get("reason") == "unit")
+		_check(target.hp < hp and hits.size() == 1 and hits[0]["projectile_id"] == shot["id"],
+			"Mew can connect on lane %d, even after the split" % lane)
 
 
 func _test_stagger_and_steering() -> void:

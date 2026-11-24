@@ -299,7 +299,7 @@
     "canon_dragon_breath@dragonair": {"kind": "wave", "weight": 2, "speed": 335, "hit_radius": 11, "shape": "crescent"}
   },
   "mew": {
-    "canon_psyshock": {"kind": "fork", "split_after": 0.21, "split_spread": 50, "split_scale": 0.6, "speed": 305, "shape": "ring"}
+    "canon_psyshock": {"kind": "fork", "split_after": 0.21, "split_spread": 50, "split_scale": 0.34, "split_center_scale": 0.82, "speed": 305, "shape": "ring"}
   },
   "growlithe": {
     "canon_fire_fang@growlithe": {"kind": "thrust", "width": 29, "reach": 57, "push": 14}

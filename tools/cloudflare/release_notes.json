@@ -1,10 +1,14 @@
 {
   "zh": [
     "优化 18 种属性的普攻命中。火花、水滴、电弧、叶片和近战斩痕更短，受击的宝可梦保留原色。",
-    "散射和连发合并重复光效，伤害仍逐发显示。对波、弹幕反弹和大招保留独立特效。"
+    "散射和连发合并重复光效，伤害仍逐发显示。对波、弹幕反弹和大招保留独立特效。",
+    "法阵留在光环与大招蓄力时的脚下。普攻用方向线、斩痕和边界刻度表示。",
+    "修正梦幻的精神冲击。分叉后保留中路主弹，两侧弹可以独立命中。"
   ],
   "en": [
     "Basic hits for all 18 types are easier to read. Sparks, droplets, arcs, leaves and melee slashes clear faster, and Pokémon keep their colours when hit.",
-    "Spread shots and bursts share repeated effects while each hit still displays damage. Beam clashes, deflections and ultimates retain their own effects."
+    "Spread shots and bursts share repeated effects while each hit still displays damage. Beam clashes, deflections and ultimates retain their own effects.",
+    "Spell circles appear under Pokémon during auras and ultimate windups. Basic attacks use aim lines, slashes and range markers.",
+    "Mew's Psyshock keeps its straight projectile after splitting. Both side shots can still hit independently."
   ]
 }

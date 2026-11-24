@@ -89,6 +89,7 @@ func _run() -> void:
 	await _test_ultimate_layers()
 	await _test_ultimate_kick_cap()
 	await _test_impact_direction()
+	await _test_combat_circle_cues()
 	await _test_crit_feedback()
 	await _test_visual_scale()
 	await _test_enter_recall_faint_fx()
@@ -1697,6 +1698,39 @@ func _test_impact_direction() -> void:
 	await process_frame
 
 
+func _test_combat_circle_cues() -> void:
+	var view := _make_view(UiMock.new())
+	var fx = view.get_effect_layer()
+	var floor = view._ground_assets
+	view._moves["test_basic_ring"] = {"kind": "projectile", "type": "fire", "power": 18.0}
+	view.handle_event({"type": "attack_started", "unit_id": "player_0", "target_id": "opponent_0",
+		"move_id": "test_basic_ring", "windup": 0.5})
+	_check(not fx.has_kind(EffectLayer.Kind.RING) and floor.effect_count() == 0,
+		"a basic windup does not use the default spell ring")
+	view.handle_event({"type": "attack_pattern_resolved", "unit_id": "player_0", "move_id": "tackle",
+		"pattern": "spin", "origin": Vector2(240, 300), "center": Vector2(240, 300),
+		"direction": Vector2.UP, "shape": "circle", "length": 60.0})
+	_check(fx.has_kind(EffectLayer.Kind.ATTACK_SWEEP) and not fx.has_kind(EffectLayer.Kind.RING),
+		"a spin draws open slashes instead of a floor ring")
+	fx.clear()
+	view.handle_event({"type": "identity_proc", "unit_id": "player_0", "family": "mew",
+		"trigger": "enemy_windup", "vfx": "identity_mew", "effects": ["blink"]})
+	_check(not fx.has_kind(EffectLayer.Kind.RING), "Mew's dodge does not draw the healing aura ring")
+	var feet: Vector2 = view.get_unit_view("player_0").position
+	fx.clear()
+	view.handle_event({"type": "identity_proc", "unit_id": "player_0", "family": "mew",
+		"trigger": "cast", "vfx": "identity_mew", "effects": ["zone"]})
+	_check(fx._effects.any(func(e): return e["kind"] == EffectLayer.Kind.RING and e["pos"] == feet),
+		"Mew's actual aura can show a ring at the caster's feet")
+	floor.clear()
+	view.handle_event({"type": "signature_telegraph", "unit_id": "player_0", "move_id": "thunderbolt",
+		"telegraph_id": "ritual_test", "side": "player", "windup": 0.7, "center": Vector2(240, 240)})
+	_check(floor._effects.any(func(e): return e["kind"] == EffectLayer.Kind.ASSET and e["pos"] == feet),
+		"an ultimate still lays a spell circle under the caster")
+	view.free()
+	await process_frame
+
+
 # 暴击飘字：更大、带"暴击 / CRIT"，并有暴击冲击特效
 func _test_crit_feedback() -> void:
 	for locale: String in ["en", "zh_CN"]:
@@ -1962,7 +1996,7 @@ func _test_scene_moments() -> void:
 		_drain(sim, view)
 		var pv = view.get_unit_view("player_2")
 		_check(fx.has_kind(EffectLayer.Kind.BALL_ENTER) != low, tag + " partner: ball arc only in full effects")
-		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " partner: summoning circle only in full effects")
+		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " partner: landing dust only in full effects")
 		_check((pv.enter_hold > 0.0) != low, tag + " partner: hidden until the ball opens (full only)")
 		var balls: Array = []
 		for e in (fx.get("_effects") as Array):

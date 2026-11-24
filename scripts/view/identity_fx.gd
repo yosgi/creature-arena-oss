@@ -194,6 +194,8 @@ func on_identity_proc(ev: Dictionary) -> void:
 		if tv == null:
 			point = (to_pts[0] as Vector2) + Vector2(0, BODY_HEIGHT) if not to_pts.is_empty() else pos_disp + Vector2(0, BODY_HEIGHT)
 		var ctx: Dictionary = arena._ctx(v, tv, point)
+		var has_zone := effects.any(func(effect): return effect.get("do", "") == "zone")
+		ctx["suppress_ritual"] = not has_zone and str(ev.get("trigger", "")) != "signature_hit"
 		var n: int = arena._play_phase(pid, "cast", ctx)
 		var targets: Array = to_pts if to_pts.size() > 1 else []
 		if targets.is_empty():
@@ -202,6 +204,7 @@ func on_identity_proc(ev: Dictionary) -> void:
 			# 多跳（连锁）：每个落点各播一次命中
 			for p in targets.slice(0, 4):
 				var c2: Dictionary = arena._ctx(v, null, (p as Vector2) + Vector2(0, BODY_HEIGHT))
+				c2["suppress_ritual"] = ctx["suppress_ritual"]
 				n += arena._play_phase(pid, "impact", c2)
 		(entry["prims"] as Array).append("profile:%d" % n)
 	else:

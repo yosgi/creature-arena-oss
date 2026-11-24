@@ -2543,8 +2543,8 @@ func _update_projectiles() -> void:
 	_prune_projectiles()
 
 
-# A split replaces the center shot. The two branches resume simulation on
-# the next tick and can independently hit, clash, or be cut.
+# Branches can hit, clash or be cut independently on the following tick.
+# Moves with a center scale keep a weaker straight shot through the split.
 func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 	var point: Vector2 = p["position"]
 	var velocity: Vector2 = p["velocity"]
@@ -2567,7 +2567,13 @@ func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 			"side": p["side"], "from": point, "to": point + Vector2(branch["velocity"]).normalized() * distance,
 			"velocity": branch["velocity"], "pattern": "dart", "split_child": true,
 		})
-	_end_projectile(p, point, "split", "")
+	var center_scale := float(profile.get("split_center_scale", 0.0))
+	if center_scale > 0.0:
+		p["damage_scale"] = float(p["damage_scale"]) * center_scale
+		p["pattern"] = "dart"
+		p["form"] = ""
+	else:
+		_end_projectile(p, point, "split", "")
 	_emit("projectile_split", {"move_id": p["move_id"], "side": p["side"], "position": point, "direction": velocity.normalized()})
 
 

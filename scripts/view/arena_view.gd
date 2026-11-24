@@ -134,6 +134,7 @@ const TERRAIN_CIRCLES := {
 	"grass": "circle_toxic", "water": "circle_ice", "electric": "circle_holy",
 	"ice": "circle_ice", "lava": "circle_fire", "sand": "circle_holy",
 }
+const BASIC_ATTACK_KINDS := ["melee", "dash", "projectile", "volley"]
 const BASIC_FX_INTERVAL := 0.075
 const BASIC_HIT_FX_LIFE := 0.22
 const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
@@ -812,15 +813,17 @@ func handle_event(ev: Dictionary) -> void:
 			var v = _ensure_view(str(ev.get("unit_id", "")))
 			if v != null:
 				var amid: String = str(ev.get("move_id", ""))
-				if str(_move(amid).get("kind", "")) == "signature":
+				var kind := str(_move(amid).get("kind", "melee"))
+				if kind == "signature":
 					_camera_punch(v.position, CAMERA_PUSH_ZOOM, 0.42)
 				var aim := dir_to_display(_vec(ev.get("direction", Vector2.ZERO)))
-				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), str(_move(amid).get("kind", "melee")), aim)
+				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), kind, aim)
 				if bool(ev.get("counter", false)):
 					_spawn_key("battle.fx.counter", {}, _body(v, 1.8), Color("fff0ae"), 29.0)
 				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
 				cast_ctx["k"] = _regular_vfx_scale(amid, v)
+				cast_ctx["basic_attack"] = kind in BASIC_ATTACK_KINDS
 				cast_ctx["windup"] = float(ev.get("windup", 0.68))
 				_play_phase(get_vfx_profile_id(amid), "cast", cast_ctx)
 				# 冲刺类起手：脚下蹬地扬尘
@@ -1119,7 +1122,9 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 	var type: String = lib.profile_type(pid)
 	var base_col: Color = TYPE_COLORS.get(type, Color.WHITE)
 	var k: float = float(ctx.get("k", 1.0))
-	var compact_impact := phase == "impact" and bool(ctx.get("compact_impact", false))
+	var basic_attack := bool(ctx.get("basic_attack", false))
+	var suppress_ritual := basic_attack or bool(ctx.get("suppress_ritual", false))
+	var compact_impact := phase == "impact" and basic_attack
 	var default_at := "caster" if phase == "cast" else "target"
 	var n := 0
 	for item in specs:
@@ -1129,10 +1134,14 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 		var pname: String = str(spec.get("p", ""))
 		if pname == "afterimage":
 			pname = "speedlines"
-		if compact_impact and (pname in ["flash", "starburst", "pillar"]
-				or (pname == "ring" and not bool(spec.get("key", false)))):
+		if basic_attack and pname in ["ring", "glyph", "pillar", "dome"]:
 			continue
-		var at := _anchor(str(spec.get("at", default_at)), ctx)
+		if compact_impact and pname in ["flash", "starburst"]:
+			continue
+		var anchor := str(spec.get("at", default_at))
+		if suppress_ritual and anchor.ends_with("_feet") and pname in ["ring", "glyph", "pillar", "lattice"]:
+			continue
+		var at := _anchor(anchor, ctx)
 		var pos := at
 		# 方向终点：施放阶段朝向目标；命中阶段沿施放者 → 目标方向继续
 		var tgt: Vector2 = ctx["target"]
@@ -1163,7 +1172,8 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 	if phase in ["cast", "impact"] and not compact_impact:
 		_play_move_choreography(pid, phase, ctx, base_col, k)
 		var asset_id: String = AssetVfx.pick(pid, profile, phase)
-		if asset_id != "" and (not is_low_effects() or phase == "impact"):
+		if asset_id != "" and not (suppress_ritual and asset_id.begins_with("circle_")) \
+				and (not is_low_effects() or phase == "impact"):
 			var asset: Dictionary = AssetVfx.frames(asset_id)
 			if not asset.is_empty():
 				var place: Vector2 = ctx["caster"] if phase == "cast" else ctx["target"]
@@ -1172,7 +1182,10 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 				var tint := Color.WHITE
 				if AssetVfx.is_tintable(asset_id):
 					tint = base_col
-				if asset_id == "hit_heavy":
+				if asset_id.begins_with("circle_"):
+					var feet: Vector2 = ctx["caster_feet"] if phase == "cast" else ctx["target_feet"]
+					_ground_assets.spawn_asset(feet, size, asset, 0.45, true, tint)
+				elif asset_id == "hit_heavy":
 					# 重击素材是俯视的地面冲击环：压扁铺在目标脚下，身上另补一个命中火花，不盖住精灵
 					_ground_assets.spawn_asset(ctx["target_feet"], size * 1.15, asset, 0.5, true, tint)
 					var spark: Dictionary = AssetVfx.frames("hit_spark")
@@ -1873,13 +1886,10 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 			# 命中木桶：木屑火花（木桶受击闪烁由 barrel_damaged 负责）
 			_fx.spawn_sparks(pos, WOOD.lightened(0.3), 7, 24.0, 0.25)
 		"obstacle", "bounds":
-			# 撞墙：碎屑 + 扁圆尘环
 			_fx.spawn_sparks(pos, Color(0.85, 0.8, 0.7), 6, 22.0, 0.25)
-			_fx.spawn_ring(pos + Vector2(0, BODY_HEIGHT * 0.6), 4.0, 22.0, Color(0.85, 0.8, 0.7), 3.0, 0.3, 0.5)
 			_ground.impact(pos + Vector2(0, BODY_HEIGHT * 0.6), body_k)
 		_:
-			# 射程耗尽：淡出小环
-			_fx.spawn_ring(pos, 4.0, 16.0, Color(col, 0.7), 2.0, 0.3)
+			_fx.spawn_sparks(pos, Color(col, 0.65), 2, 9.0, 0.13)
 
 
 func _show_pattern_collision(ev: Dictionary) -> void:
@@ -1889,7 +1899,7 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 	var color := _move_color(str(ev["move_id"]))
 	if kind == "projectile_split":
 		var heading := dir_to_display(_vec(ev["direction"]))
-		_fx.spawn_fan(point, heading, 0.65, 2, 26.0, color.lightened(0.45), 0.22)
+		_fx.spawn_fan(point, heading, 0.65, 2, 23.0, color.lightened(0.45), 0.16)
 		_fx.spawn_sparks(point, color, 5, 21.0, 0.20)
 		return
 	var beam := kind == "beam_clash"
@@ -1945,7 +1955,6 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	elif ev["pattern"] == "bomb":
 		var center := to_display(_vec(ev["center"]))
 		var radius := float(ev["radius"])
-		_fx.spawn_ring(center, 8.0, radius, col.lightened(0.42), 6.0, 0.36)
 		_fx.spawn_sparks(center + Vector2(0.0, -height * 0.5), col, 13, radius * 1.35, 0.36)
 		_fx.spawn_elemental_impact(str(_move(move_id).get("type", "normal")), center, col, radius / 33.0, 0.37)
 		_ground.impact(center, radius / 40.0)
@@ -1953,11 +1962,11 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 		_fx.spawn_prim("speedlines", origin, origin + facing * reach, col.lightened(0.42),
 			{"n": 5, "len": reach * 0.65, "life": 0.20}, 1.0)
 		_fx.spawn_streak(origin, origin + facing * reach, col, 0.20)
+	elif shape == "circle":
+		_fx.spawn_attack_sweep(origin, facing, reach, 1.05, col)
+		_fx.spawn_attack_sweep(origin, -facing, reach, 1.05, col)
 	else:
-		var half := PI if shape == "circle" else float(ev["half_angle"])
-		_fx.spawn_attack_sweep(origin, facing, reach, half, col)
-		if shape == "circle":
-			_fx.spawn_ring(feet, reach * 0.55, reach, col, 3.0, 0.24)
+		_fx.spawn_attack_sweep(origin, facing, reach, float(ev["half_angle"]), col)
 
 
 static func is_heavy_hit(ev: Dictionary) -> bool:
@@ -2072,7 +2081,7 @@ func _show_damage(ev: Dictionary) -> void:
 	if pattern in ["wave", "beam", "bomb"]:
 		kind = "projectile"
 	var contact := kind in AssetVfx.CONTACT_KINDS
-	var compact_impact := contact or kind in ["projectile", "volley"]
+	var compact_impact := kind in BASIC_ATTACK_KINDS
 	if src != null and not has_sweep and contact:
 		src.on_attack_released(move_id)
 	# Protect has its own visible barrier ripple, independent of hit decoration.
@@ -2088,7 +2097,7 @@ func _show_damage(ev: Dictionary) -> void:
 			var pid := get_vfx_profile_id(move_id)
 			var dctx := _ctx(src if src != null else v, v)
 			var body_k := _body_vfx_scale(src)
-			dctx["compact_impact"] = compact_impact
+			dctx["basic_attack"] = compact_impact
 			dctx["k"] = (0.82 if heavy else 0.7) * body_k if compact_impact else _regular_vfx_scale(move_id, src)
 			var effects := _play_phase(pid, "impact", dctx)
 			if compact_impact:
@@ -2212,7 +2221,6 @@ func _on_card_played(ev: Dictionary) -> void:
 			caster = _views.get(_active_id(side))
 		if caster != null:
 			_spawn_key("battle.fx.auto_cast", {}, _body(caster, 4.2), GOLD, 32.0, 1.2)
-			_fx.spawn_ring(caster.position, 10.0, 70.0, GOLD, 6.0, 0.5, 0.45)
 		return
 	if kind != "shield":
 		return   # 换人 / 伙伴 / 进化 / 绝招由各自的后续事件演出
@@ -2236,11 +2244,11 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		_camera_signature_charge(v.position, target, float(ev.get("windup", 1.0)), id)
 		v.on_signature_started(float(ev.get("windup", 1.0)), str(ev.get("move_id", "")))
 		var col := _move_color(str(ev.get("move_id", "")))
-		_fx.spawn_ring(v.position, 6.0, 60.0, col, 6.0, 0.5, 0.45)
 		_fx.spawn_beam(v.position, col, 0.5)
 		# v5：大招起手仪式（profile cast，略放大）
 		var tctx := _ctx(v, null, to_display(_vec(ev.get("center", ev.get("origin", Vector2.ZERO)))))
 		tctx["k"] = 1.25
+		tctx["suppress_ritual"] = true # The charge layer provides a single floor circle.
 		tctx["windup"] = float(ev.get("windup", 1.0))
 		_play_phase(get_vfx_profile_id(str(ev.get("move_id", ""))), "cast", tctx)
 		_ult_charge(v, str(ev.get("move_id", "")), float(ev.get("windup", 1.0)))
@@ -2647,7 +2655,7 @@ func _ult_charge(v, move_id: String, windup: float) -> void:
 	var col := _move_color(move_id)
 	var tone: String = AssetVfx.PALETTE.get(type, "")
 	var bk := _body_vfx_scale(v)
-	var ring: Array = ["circle_" + tone, "floor", 1.0, Color.WHITE] if tone != "" else ["dust_land", "floor", 1.0, col]
+	var ring: Array = ["circle_" + (tone if tone != "" else "holy"), "floor", 1.0, Color.WHITE]
 	var n := _ult_spawn([ring], v.position, v.position, 104.0 * bk, maxf(0.3, windup))
 	if not is_low_effects():
 		var pillar: Dictionary = AssetVfx.frames("pillar_" + tone) if tone != "" else {}
@@ -3037,7 +3045,7 @@ func _partner_enter_fx(v) -> void:
 		_fx.spawn_ring(v.position, 6.0, 52.0, col, 4.5, 0.5, 0.45)
 		return
 	v.start_enter(UnitView.ENTER_BALL_TIME)
-	_ground_assets.spawn_asset(v.position, 92.0, AssetVfx.frames("circle_fire" if _is_enemy(v.side) else "circle_toxic"), 0.85, false)
+	_ground_assets.spawn_asset(v.position, 56.0, AssetVfx.frames("dust_land"), 0.36, true, col)
 	_fx.spawn_ring(v.position, 46.0, 30.0, col, 3.0, UnitView.ENTER_BALL_TIME + 0.1, 0.45)
 	_fx.spawn_ball_enter(v.position, _ball_point(v), col, UnitView.ENTER_BALL_TIME, v.body_height(BODY_HEIGHT), 0.62, col)
 
@@ -3317,6 +3325,7 @@ func _on_skill_used(ev: Dictionary) -> void:
 		var pid := get_vfx_profile_id(move_id)
 		var sctx := _ctx(v, tv if tv != null else v)
 		sctx["k"] = _regular_vfx_scale(move_id, v)
+		sctx["suppress_ritual"] = kind != "field" and not get_vfx_library().profile(pid).has("aura")
 		_play_phase(pid, "cast", sctx)
 		if tv != null and tv != v:
 			_play_phase(pid, "beam", sctx)
@@ -4018,9 +4027,11 @@ func _draw_pattern_shape(ci: CanvasItem, data: Dictionary, col: Color, progress:
 		_:
 			var center: Vector2 = data["center"]
 			var radius := float(data["radius"])
-			ci.draw_circle(center, radius, Color(col, 0.17 + 0.21 * progress))
-			ci.draw_arc(center, radius, 0, TAU, 32, Color(col, 0.82), 2.0, true)
-			ci.draw_arc(center, radius - 4.0, -PI * 0.5, TAU * progress - PI * 0.5, 32, Color.WHITE, 2.5, true)
+			ci.draw_circle(center, radius, Color(col, 0.08 + 0.15 * progress))
+			# Open boundary marks show the damage area without forming a spell circle.
+			for segment in 8:
+				var angle := TAU * float(segment) / 8.0
+				ci.draw_arc(center, radius, angle, angle + 0.43, 6, Color(col, 0.5 + 0.32 * progress), 2.0, true)
 			if data.get("pattern", "") == "bomb":
 				var falling := center + Vector2(0.0, -75.0 * (1.0 - progress))
 				ci.draw_line(falling + Vector2(0.0, -20.0), falling, Color(col, 0.84), 4.0, true)
@@ -4228,7 +4239,6 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 	var m: Dictionary = _move(str(v.windup_move_id))
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 	var kind := str(m.get("kind", ""))
-	var major := float(m.get("power", 0.0)) >= 18.0 or kind in ["heal", "status", "field", "guard", "protect"]
 	var tv = _views.get(v.windup_target_id)
 	var origin: Vector2 = v.position
 	var profile := _attack_profile(v.unit_id, str(v.windup_move_id))
@@ -4251,12 +4261,6 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 	if dirv.length_squared() < 1.0:
 		dirv = SpriteLibrary.dir_vector(v.dir)
 	dirv = dirv.normalized()
-	if major:
-		# 在现有前摇图形上加明确的危险 / 支援圈；不额外生成粒子。
-		var cue: Color = Color("ef6b5b") if _rel(v.side) == "enemy" else (HEAL_COLOR if kind in ["heal", "guard", "protect"] else ALLY_TELEGRAPH)
-		var radius := (25.0 - 8.0 * progress) * _body_vfx_scale(tv)
-		ci.draw_circle(target, radius, Color(cue, 0.09 + 0.12 * progress))
-		ci.draw_arc(target, radius, 0.0, TAU * progress, 24, Color(cue, 0.7), 3.0, true)
 	var rng := AttackPatterns.reach(profile, m) if not m.is_empty() else 44.0
 	if pattern in AttackPatterns.CONTACT or pattern == "beam":
 		var facing: Vector2 = v.windup_direction if v.windup_direction != Vector2.ZERO else dirv
@@ -4290,7 +4294,7 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 		var w := 2.0 + 2.0 * progress
 		ci.draw_dashed_line(start, end, Color(col, 0.45 + 0.45 * progress), w, 8.0)
 		ci.draw_arc(origin, rng, dirv.angle() - 0.35, dirv.angle() + 0.35, 10, Color(col, 0.35), 2.0, true)
-		_draw_reticle(ci, target, col, progress)
+		_draw_target_mark(ci, target, col, 0.45 + 0.4 * progress)
 
 
 func _fill_cone(ci: CanvasItem, origin: Vector2, base_ang: float, half: float, reach: float, col: Color) -> void:

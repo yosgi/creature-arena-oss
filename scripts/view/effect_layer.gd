@@ -1447,7 +1447,6 @@ func _draw_fan(e: Dictionary, p: float) -> void:
 		var dir := d.rotated(ang)
 		draw_line(c + dir * 12.0, c + dir * length, Color(col, 0.7 * a), 4.0)
 		draw_circle(c + dir * length, 4.0, Color(1, 1, 1, a))
-	draw_arc(c, 20.0 + 20.0 * p, 0.0, TAU, 24, Color(col, a), 3.0, true)
 
 
 func _draw_move_wave(e: Dictionary, p: float) -> void:
