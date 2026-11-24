@@ -25,6 +25,8 @@ const EVENT_FIELDS := {
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason", "unit_id"],
 	"projectile_clash": ["move_id", "reply_move_id", "position", "heavy"],
 	"projectile_ricochet": ["move_id", "side", "position"],
+	"projectile_split": ["move_id", "side", "position", "direction"],
+	"projectile_deflected": ["projectile_id", "move_id", "reply_move_id", "unit_id", "side", "position", "direction"],
 	"beam_clash": ["move_id", "reply_move_id", "position"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
 	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
@@ -1626,7 +1628,7 @@ func _play_match(rng_seed: int, draw_seeds: Dictionary = {}, mutate: Callable = 
 				"projectile_ended":
 					if bool(ev["hit"]):
 						st["proj_hit"] = int(st["proj_hit"]) + 1
-					elif String(ev["reason"]) in ["cut", "clash"]:
+					elif String(ev["reason"]) in ["cut", "clash", "split"]:
 						# Accuracy samples shots that completed their path.
 						st["proj"] = int(st["proj"]) - 1
 				"unit_fainted":
@@ -1813,7 +1815,7 @@ func _test_default_teams_even() -> void:
 func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
 		if type in ["dash_missed", "melee_missed", "melee_clash", "projectile_clash", "projectile_ricochet",
-				"beam_clash", "attack_pattern_warning", "attack_pattern_resolved", "attack_pattern_cancelled"]:
+				"beam_clash", "projectile_split", "projectile_deflected", "attack_pattern_warning", "attack_pattern_resolved", "attack_pattern_cancelled"]:
 			continue # Covered by the movement and melee fixtures.
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
 		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":

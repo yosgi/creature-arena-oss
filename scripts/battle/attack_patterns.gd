@@ -3,7 +3,7 @@ extends RefCounted
 
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const CONTACT := ["thrust", "cleave", "spin", "combo"]
-const SHOTS := ["dart", "burst", "stagger", "fan", "wave", "homing", "curve", "return", "ricochet"]
+const SHOTS := ["dart", "burst", "stagger", "fan", "wave", "homing", "curve", "return", "ricochet", "fork"]
 const BEAM_CLASH_WINDOW := 0.12
 
 
@@ -142,9 +142,15 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		var origin: Vector2 = shape["origin"]
 		clearable.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return origin.distance_squared_to(a["position"]) < origin.distance_squared_to(b["position"]))
+		var reflect := float(profile.get("reflect", 0.0))
+		var deflected := false
 		for i in mini(cut, clearable.size()):
 			var p: Dictionary = clearable[i]
-			sim._end_projectile(p, p["position"], "cut", "")
+			if reflect > 0.0 and not deflected and not bool(p.get("deflected", false)):
+				sim._deflect_projectile(p, u, move_id, reflect)
+				deflected = true
+			else:
+				sim._end_projectile(p, p["position"], "cut", "")
 	var event := shape.duplicate()
 	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
 	sim.emit_event("attack_pattern_resolved", event)

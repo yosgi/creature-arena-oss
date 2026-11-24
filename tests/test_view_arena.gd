@@ -336,6 +336,14 @@ func _test_camera_motion() -> void:
 	for i in 36:
 		_tick_view(view, DT)
 	_check(absf(view._camera_zoom - 1.0) < 0.01 and view._camera_impact_left == 0.0, "signature shot returns to full field")
+	view.handle_event({"type": "projectile_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(300, 200)})
+	var light_zoom: float = view._camera_target_zoom
+	_check(light_zoom > 1.0, "projectile collision gets a short camera beat")
+	view.handle_event({"type": "beam_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(162, 200)})
+	var focus: Vector2 = view._camera_target_focus
+	_check(view._camera_target_zoom > light_zoom and focus.x < view.arena_size.x * 0.5, "beam exchange takes the camera to its clash point")
+	view.handle_event({"type": "projectile_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(350, 220)})
+	_check(view._camera_target_focus == focus, "nearby light collisions cannot steal beam focus")
 	view.queue_free()
 
 
@@ -350,6 +358,11 @@ func _test_speed_trails() -> void:
 	unit.position += Vector2(2, 0)
 	_tick_view(view, DT)
 	_check(view._speed_trails.is_empty(), "ordinary movement stays visually clean")
+	unit.velocity = Vector2(450, 0)
+	unit.position += Vector2(16, 0)
+	_tick_view(view, DT)
+	_check(view._speed_trails.is_empty(), "fast ordinary walk and position correction leave no sprite copies")
+	unit.identity_state["motion"] = {"kind": "self_dash", "t": 0.15}
 	unit.position += Vector2(16, 0)
 	_tick_view(view, DT)
 	_check(view._speed_trails.size() == 1 and (view._speed_trails[0]["rect"] as Rect2).get_center().x < sprite.position.x,
@@ -360,7 +373,12 @@ func _test_speed_trails() -> void:
 	unit.position += Vector2(150, 0)
 	_tick_view(view, DT)
 	_check(view._speed_trails.is_empty(), "teleport or delayed snapshot does not draw a streak")
+	unit.identity_state["motion"] = {"kind": "push"}
+	unit.position += Vector2(16, 0)
+	_tick_view(view, DT)
+	_check(view._speed_trails.is_empty(), "knockback leaves no self-propelled movement copies")
 	view.set_effect_density(0.3)
+	unit.identity_state["motion"] = {"kind": "self_dash", "t": 0.15}
 	unit.position += Vector2(16, 0)
 	_tick_view(view, DT)
 	_check(view._speed_trails.is_empty(), "low effects mode skips movement copies")
@@ -1452,7 +1470,7 @@ func _test_v5_status_and_effects() -> void:
 		if str(e["profile"]) == "agility" and str(e["phase"]) == "cast" and int(e["count"]) >= 2:
 			has_agility = true
 	_check(has_agility, "agility skill_used -> agility cast primitives (%s)" % str(log1))
-	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.SPEEDLINES) and view.get_effect_layer().has_kind(EffectLayer.Kind.AFTERIMAGE), "agility: speed lines + afterimage")
+	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.SPEEDLINES) and not view.get_effect_layer().has_kind(EffectLayer.Kind.AFTERIMAGE), "agility has speed lines and leaves sprite copies for real dashes")
 	var pv = view.get_unit_view("player_0")
 	_tick_view(view, DT)
 	_check(pv.statuses.has("speed_up") and pv.status_stacks("speed_up") == 1, "speed_up status on view (stacks 1)")
@@ -1461,7 +1479,7 @@ func _test_v5_status_and_effects() -> void:
 	for i in 10:
 		u0.position += Vector2(6, 0)
 		_tick_view(view, DT)
-	_check(pv.trail.size() >= 3, "speed_up: afterimage trail sampled (%d)" % pv.trail.size())
+	_check(view._speed_trails.is_empty(), "speed buff does not add copies to walking")
 	# 剑舞两次：环绕剑影 + 叠层
 	sim.use_skill("player_0", "swords_dance")
 	_drain(sim, view)
@@ -1664,7 +1682,7 @@ func _test_crit_feedback() -> void:
 		_check(crit_text, "%s: crit label shown (%s)" % [locale, str(view.get_floating_texts())])
 		_check(crit_size > normal_size, "%s: crit number bigger (%.0f > %.0f)" % [locale, crit_size, normal_size])
 		_check(view.get_effect_layer().has_kind(EffectLayer.Kind.CRIT), "%s: crit burst effect" % locale)
-		_check(view.get_shake_strength() > 0.0, "%s: crit adds a small shake" % locale)
+		_check(view.get_shake_strength() == 0.0 and view._camera_target_zoom == 1.0, "%s: crit leaves the camera stable" % locale)
 		# 顿帧：暴击让攻守双方的画面时钟短暂停住（sim 位置不变），之后恢复
 		var hit_v = view.get_unit_view("opponent_0")
 		var src_v = view.get_unit_view("player_0")
@@ -1755,7 +1773,7 @@ func _test_visual_scale() -> void:
 			agility_afterimage_found = true
 		if int(effect.get("kind", -1)) == EffectLayer.Kind.RING and is_equal_approx(float(effect.get("r1", 0.0)), 72.0 * 1.3):
 			generic_skill_ring_found = true
-	_check(agility_afterimage_found and not generic_skill_ring_found, "support skill uses its own cast silhouette")
+	_check(not agility_afterimage_found and not generic_skill_ring_found, "support skill cast uses speed cues without a movement copy")
 	await process_frame
 	view.free()
 

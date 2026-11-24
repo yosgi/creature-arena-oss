@@ -44,8 +44,6 @@ const STAGE_SCALE_STEP := 0.06   # 快照没有 visual_scale 时：每进化一�
 const SCALE_TRANSITION := 0.45   # 体型切换过渡时长（秒）
 const SCALE_BUMP := 0.12         # 过渡中的短暂额外放大
 const HEAD_H := 64.0             # 体型 1.0 时 HP 条相对脚底的高度
-const TRAIL_STEP := 0.05         # 残影采样间隔
-const TRAIL_MAX := 6
 const GOLD := Color("f4cb61")
 const STATUS_ORDER: Array[String] = ["taunt", "mark", "burn", "poisoned", "slow", "atk_up", "def_up", "regen"]
 const STATUS_COLORS := {
@@ -146,8 +144,6 @@ var scale_shown := 1.0           # 当前显示体型（过渡中）
 var _scale_from := 1.0
 var _scale_t := -1.0             # >=0 过渡中
 var _has_visual_scale := false
-var trail: Array = []            # 速度残影：[{pos, tex, rect, t}]（最新在后）
-var _trail_acc := 0.0
 var control := ""                # 当前控制类别：paralysis / sleep / stun / ""
 var protected := false
 # v7 个性（docs/v7_unite_contract.md 第 2 节；快照缺字段时取缺省）
@@ -429,7 +425,6 @@ func _read_v5(u, delta: float, first: bool) -> void:
 			scale_shown = visual_scale
 	control = ""
 	protected = false
-	var fast := false
 	var ailment := ""
 	for sid in statuses:
 		var dv: Variant = status_defs.get(sid)
@@ -438,23 +433,9 @@ func _read_v5(u, delta: float, first: bool) -> void:
 			control = cat
 		elif cat == "protect":
 			protected = true
-		elif cat == "speed_up":
-			fast = true
 		if cat == "phasing" or (ailment != "phasing" and cat == "poison") or (ailment == "" and cat == "burn"):
 			ailment = cat
 	ailment_tint = AILMENT_TINTS.get(ailment, Color.WHITE)
-	# 速度增益：采样最近位置与帧，供残影（无增益时清空）
-	if fast and delta > 0.0 and faint_time < 0.0:
-		_trail_acc += delta
-		if _trail_acc >= TRAIL_STEP:
-			_trail_acc = 0.0
-			var tex := current_texture()
-			if tex != null:
-				trail.append({"pos": position, "tex": tex, "rect": posed_rect(tex, current_scale())})
-				while trail.size() > TRAIL_MAX:
-					trail.pop_front()
-	elif not fast and not trail.is_empty():
-		trail.clear()
 
 
 func is_scaling() -> bool:

@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_roster()
 	_test_clashes()
 	_test_cut()
+	_test_fork_and_reflection()
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
 	_test_combo_and_ward()
@@ -59,7 +60,7 @@ func _events(sim, type: String) -> Array:
 
 func _test_roster() -> void:
 	var forms: Dictionary = cfg.section("attack_patterns")
-	_check(forms.size() >= 48, "first wave covers at least 48 forms")
+	_check(forms.size() >= 88, "two waves cover at least 88 forms")
 	var count := 0
 	var distinct := {}
 	for form in forms:
@@ -92,7 +93,7 @@ func _test_roster() -> void:
 			sim.telegraphs.clear()
 			sim.projectiles.clear()
 			sim.bubble_bursts.clear()
-	_check(count >= 60 and distinct.size() == count, "at least 60 distinct authored profiles")
+	_check(count >= 100 and distinct.size() == count, "at least 100 distinct authored profiles")
 	print("Attack patterns: %d forms, %d variants" % [forms.size(), count])
 
 
@@ -142,6 +143,44 @@ func _test_cut() -> void:
 	b.position = a.position + Vector2(-48, 0)
 	_cast(sim, a, "canon_quick_attack@scyther")
 	_check(b.hp == dodge_hp, "target can evade to the rear of a locked swing")
+
+
+func _test_fork_and_reflection() -> void:
+	var sim = _duel("golbat", "farfetchd", 210.0)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	_cast(sim, a, "canon_air_slash@golbat")
+	var original: Vector2 = sim.projectiles[0]["velocity"]
+	for _i in 8:
+		sim._update_projectiles()
+	_check(sim.projectiles.size() == 2, "a mature center shot is replaced by two branches")
+	if sim.projectiles.size() != 2:
+		return
+	var left: Vector2 = sim.projectiles[0]["velocity"]
+	var right: Vector2 = sim.projectiles[1]["velocity"]
+	_check(left.angle_to(original) > 0.2 and original.angle_to(right) > 0.2 and _events(sim, "projectile_split").size() == 1,
+		"split branches open independent flanking lanes")
+	var light := _shot("light", a, b.position - Vector2(44, 0), Vector2.RIGHT * 360.0)
+	var heavy := _shot("heavy", a, b.position - Vector2(38, 20), Vector2.RIGHT * 360.0, 2)
+	sim.projectiles = [light, heavy]
+	_cast(sim, b, "canon_leaf_blade@farfetchd")
+	_check(light["owner_id"] == b.id and light["velocity"].x < 0.0 and not light["ended"]
+		and not heavy["ended"] and heavy["owner_id"] == a.id, "reflecting cut returns one light shot and leaves heavy shots intact")
+	_check(_events(sim, "projectile_deflected").size() == 1, "reflection announces the redirected shot")
+	var restored = BattleSim.new(cfg)
+	restored.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+	_check(restored.projectiles[0]["deflected"] and restored.projectiles[0]["side"] == b.side, "reflection ownership survives snapshot transport")
+	var shooter_hp: int = a.hp
+	var defender_hp: int = b.hp
+	sim.projectiles = [light]
+	for _i in 16:
+		sim._update_projectiles()
+	_check(a.hp < shooter_hp and b.hp == defender_hp, "reflected shot can hit its previous owner")
+	sim.projectiles = [_shot("other", b, a.position + Vector2(52, 0), Vector2.LEFT * 360.0)]
+	_cast(sim, a, "canon_air_slash@golbat")
+	for _i in 10:
+		sim._update_projectiles()
+	_check(_events(sim, "projectile_split").is_empty(), "intercepting the center shot prevents the fork")
 
 
 func _test_stagger_and_steering() -> void:

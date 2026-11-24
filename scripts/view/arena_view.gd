@@ -143,7 +143,8 @@ const MAX_TEXTS := 24
 const PERIODIC_FEEDBACK_INTERVAL := 0.7
 const GHOST_LIFE := 0.4
 const SPEED_TRAIL_LIFE := 0.20
-const SPEED_TRAIL_MIN := 115.0
+const SPEED_TRAIL_MIN := 175.0
+const SPEED_TRAIL_DISPLAY_MIN := 75.0
 const SPEED_TRAIL_SAMPLE := 0.055
 const SPEED_TRAIL_MAX := 18
 const PROJECTILE_PATH_POINTS := 6
@@ -157,7 +158,6 @@ const EXTRAPOLATE_MAX := 0.35       # 远程模式投射物外推上限（秒）
 const SHAKE_LIFE := 0.35
 const SHAKE_AMP := 9.0              # 基准像素（随 view_scale / 1.5 缩放）
 const CAMERA_PUSH_ZOOM := 1.105
-const CAMERA_HIT_ZOOM := 1.055
 const CAMERA_SIGNATURE_CHARGE_ZOOM := 1.14
 const CAMERA_SIGNATURE_IMPACT_ZOOM := 1.18
 const CAMERA_RETURN_SPEED := 7.5
@@ -277,6 +277,8 @@ var _camera_charge_from := Vector2.ZERO
 var _camera_charge_to := Vector2.ZERO
 var _camera_charge_id := ""
 var _camera_impact_left := 0.0
+var _interaction_camera_until := 0.0
+var _interaction_camera_level := 0
 var _flash_t := 0.0
 var _flash_color := Color.WHITE
 var _ult_shake_until := -10.0       # 绝招震屏 / 闪白最近一次结束的时刻（多段间隔闸门）
@@ -430,6 +432,8 @@ func setup(p_sim, p_sprites) -> void:
 	_camera_charge_left = 0.0
 	_camera_charge_id = ""
 	_camera_impact_left = 0.0
+	_interaction_camera_until = 0.0
+	_interaction_camera_level = 0
 	_flash_t = 0.0
 	_ult_shake_until = -10.0
 	_ult_flash_until = -10.0
@@ -836,6 +840,8 @@ func handle_event(ev: Dictionary) -> void:
 		"melee_clash":
 			_show_melee_clash(ev)
 		"projectile_launched":
+			if bool(ev.get("split_child", false)):
+				return
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
 			var col := _move_color(str(ev.get("move_id", "")))
 			var owner = _views.get(str(ev.get("unit_id", "")))
@@ -851,7 +857,7 @@ func handle_event(ev: Dictionary) -> void:
 				{"n": 3 if not is_low_effects() else 2, "len": 18.0, "life": 0.18}, body_k)
 		"projectile_ended":
 			_on_projectile_ended(ev)
-		"projectile_clash", "beam_clash", "projectile_ricochet":
+		"projectile_clash", "beam_clash", "projectile_ricochet", "projectile_deflected", "projectile_split":
 			_show_pattern_collision(ev)
 		"attack_pattern_warning":
 			_on_attack_pattern_warning(ev)
@@ -1112,6 +1118,8 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 			continue
 		var spec: Dictionary = item
 		var pname: String = str(spec.get("p", ""))
+		if pname == "afterimage":
+			pname = "speedlines"
 		var at := _anchor(str(spec.get("at", default_at)), ctx)
 		var pos := at
 		# 方向终点：施放阶段朝向目标；命中阶段沿施放者 → 目标方向继续
@@ -1490,11 +1498,30 @@ func _apply_world_transform() -> void:
 
 
 func _camera_punch(at: Vector2, zoom: float, seconds: float) -> void:
-	if is_low_effects():
+	if is_low_effects() or _time < _interaction_camera_until:
 		return
 	_camera_target_focus = arena_size * 0.5 + (at - arena_size * 0.5).limit_length(150.0) * 0.15
 	_camera_target_zoom = maxf(_camera_target_zoom, zoom)
 	_camera_hold = maxf(_camera_hold, seconds)
+
+
+# A stronger exchange can take focus from scattered light collisions. Equal
+# exchanges cannot repeatedly move the camera across a crowded arena.
+func _camera_interaction(at: Vector2, level: int) -> void:
+	if is_low_effects() or not _end_beat.is_empty():
+		return
+	if _time < _interaction_camera_until and level <= _interaction_camera_level:
+		return
+	_interaction_camera_level = level
+	var seconds := 0.14 + 0.045 * level
+	_interaction_camera_until = _time + seconds
+	var center := arena_size * 0.5
+	_camera_target_focus = center + (at - center).limit_length(125.0) * (0.20 + 0.10 * level)
+	_camera_target_zoom = 1.025 + 0.021 * level
+	_camera_hold = seconds
+	if level >= 2 and _shake_t < SHAKE_LIFE * 0.26:
+		_shake_t = SHAKE_LIFE * 0.26
+		_shake_amp = SHAKE_AMP * (0.15 + 0.07 * level)
 
 
 func _camera_signature_charge(from: Vector2, to: Vector2, windup: float, id: String = "") -> void:
@@ -1507,8 +1534,9 @@ func _camera_signature_charge(from: Vector2, to: Vector2, windup: float, id: Str
 	_camera_charge_id = id
 	_camera_impact_left = 0.0
 	_camera_hold = maxf(_camera_hold, _camera_charge_total)
-	_camera_target_focus = arena_size * 0.5 + (from - arena_size * 0.5).limit_length(150.0) * 0.15
-	_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
+	if _time >= _interaction_camera_until:
+		_camera_target_focus = arena_size * 0.5 + (from - arena_size * 0.5).limit_length(150.0) * 0.15
+		_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
 
 
 func _camera_signature_impact(at: Vector2) -> void:
@@ -1525,8 +1553,10 @@ func _tick_camera(real_delta: float) -> void:
 		_camera_charge_left = maxf(0.0, _camera_charge_left - real_delta)
 		var progress := 1.0 - _camera_charge_left / _camera_charge_total
 		var focus := _camera_charge_from.lerp(_camera_charge_to, smoothstep(0.0, 1.0, progress))
-		_camera_target_focus = arena_size * 0.5 + (focus - arena_size * 0.5).limit_length(150.0) * 0.15
-		_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
+		if _time >= _interaction_camera_until:
+			_camera_target_focus = arena_size * 0.5 + (focus - arena_size * 0.5).limit_length(150.0) * 0.15
+			_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
+			_camera_hold = maxf(_camera_hold, _camera_charge_left)
 	_camera_impact_left = maxf(0.0, _camera_impact_left - real_delta)
 	_camera_hold = maxf(0.0, _camera_hold - real_delta)
 	if _camera_hold <= 0.0:
@@ -1644,7 +1674,7 @@ func _sync_units(delta: float) -> void:
 		var was_visible: bool = v.visible
 		var before_pos: Vector2 = v.position
 		v.update(delta, u)
-		if on_field and was_visible and v.faint_time < 0.0:
+		if on_field and was_visible and v.faint_time < 0.0 and _is_fast_movement(u):
 			_sample_speed_trail(str(uid), v, before_pos, delta)
 		v.hop_height = 0.0
 		var effects = sim.get("ultimate_effects")
@@ -1662,12 +1692,23 @@ func _sync_units(delta: float) -> void:
 			_queue_sprite_prewarm(v)
 
 
+func _is_fast_movement(u) -> bool:
+	var velocity := _vec(_ug(u, "velocity", Vector2.ZERO))
+	if velocity.length_squared() < SPEED_TRAIL_MIN * SPEED_TRAIL_MIN:
+		return false
+	var identity: Dictionary = _ug(u, "identity_state", {})
+	var displacement: Dictionary = identity.get("motion", {})
+	if not displacement.is_empty():
+		return displacement.get("kind", "") == "self_dash" and float(displacement.get("t", 0.0)) > 0.0
+	return str(_ug(u, "state", "")) == "attacking" and str(_move(str(_ug(u, "current_move_id", ""))).get("kind", "")) == "dash"
+
+
 func _sample_speed_trail(uid: String, v, before_pos: Vector2, delta: float) -> void:
 	if delta <= 0.0 or is_low_effects() or v.enter_hold > 0.0 or v.enter_timer > 0.0:
 		return
 	var distance: float = before_pos.distance_to(v.position)
 	# A late network snapshot or swap must never leave a streak across the arena.
-	if distance < SPEED_TRAIL_MIN * delta or distance > maxf(36.0, 600.0 * delta):
+	if distance < SPEED_TRAIL_DISPLAY_MIN * delta or distance > maxf(36.0, 600.0 * delta):
 		return
 	if _time - float(_last_speed_trail.get(uid, -10.0)) < SPEED_TRAIL_SAMPLE:
 		return
@@ -1798,9 +1839,10 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	var col := _move_color(str(ev.get("move_id", "")))
 	match reason:
 		"cut":
-			_fx.spawn_sparks(pos, col.lightened(0.48), 4, 26.0, 0.18)
-			_fx.spawn_ring(pos, 2.0, 18.0, Color.WHITE, 2.4, 0.16)
-		"clash", "returned":
+			_camera_interaction(to_display(_vec(ev["position"])), 1)
+			_fx.spawn_sparks(pos, col.lightened(0.48), 7, 31.0, 0.22)
+			_fx.spawn_ring(pos, 2.0, 22.0, Color.WHITE, 3.0, 0.21)
+		"clash", "returned", "split":
 			pass
 		"unit":
 			_fx.spawn_sparks(pos, col, 9, (41.0 if not is_low_effects() else 31.0) * body_k, 0.32)
@@ -1818,21 +1860,34 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 
 
 func _show_pattern_collision(ev: Dictionary) -> void:
-	var beam := str(ev["type"]) == "beam_clash"
-	var ricochet := str(ev["type"]) == "projectile_ricochet"
+	var kind := str(ev["type"])
 	var ground := to_display(_vec(ev["position"]))
 	var point := ground + Vector2(0, -BODY_HEIGHT)
 	var color := _move_color(str(ev["move_id"]))
-	var size := 1.7 if beam else (0.65 if ricochet else (1.25 if ev.get("heavy", false) else 1.0))
-	_fx.spawn_sparks(point, color.lightened(0.5), 12 if beam else 6, 27.0 * size, 0.28)
+	if kind == "projectile_split":
+		var heading := dir_to_display(_vec(ev["direction"]))
+		_fx.spawn_fan(point, heading, 0.65, 2, 26.0, color.lightened(0.45), 0.22)
+		_fx.spawn_sparks(point, color, 5, 21.0, 0.20)
+		return
+	var beam := kind == "beam_clash"
+	var ricochet := kind == "projectile_ricochet"
+	var reflected := kind == "projectile_deflected"
+	var strong := reflected or bool(ev.get("heavy", false))
+	var size := 1.7 if beam else (0.65 if ricochet else (1.25 if strong else 1.0))
+	_fx.spawn_sparks(point, color.lightened(0.5), 12 if beam else 7, 30.0 * size, 0.28)
 	_fx.spawn_ring(point, 3.0, 25.0 * size, Color.WHITE, 3.0 * size, 0.23)
-	if beam:
-		_fx.spawn_prim("starburst", point, point, Color.WHITE, {"n": 7, "r": 26.0, "life": 0.24})
+	if beam or reflected:
+		_fx.spawn_prim("starburst", point, point, Color.WHITE, {"n": 7, "r": 26.0 * size, "life": 0.24})
+	if reflected:
+		var id := str(ev["projectile_id"])
+		_proj_track.erase(id)
+		_projectile_paths.erase(id)
+		var heading := dir_to_display(_vec(ev["direction"]))
+		_fx.spawn_hit_arc(point, heading, 24.0, 5.0, color.lightened(0.55), 0.22, false)
 	if not ricochet:
 		var reply := _move_color(str(ev["reply_move_id"]))
 		_fx.spawn_ring(point, 7.0, 34.0 * size, color.lerp(reply, 0.5), 4.0, 0.30)
-	if beam and not is_low_effects():
-		_camera_punch(ground, 1.032, 0.22)
+		_camera_interaction(ground, 3 if beam else (2 if strong else 1))
 
 
 func _on_attack_pattern_warning(ev: Dictionary) -> void:
@@ -1938,7 +1993,7 @@ func _show_melee_clash(ev: Dictionary) -> void:
 	if not is_low_effects():
 		first.hit_stop(0.055)
 		reply.hit_stop(0.055)
-		_camera_punch(center, CAMERA_HIT_ZOOM, 0.14)
+		_camera_interaction(center, 2)
 	_fx.spawn_hit_arc(impact, axis, 24.0 * scale, 7.0, _move_color(str(ev.get("move_id", ""))).lightened(0.25), 0.22, false)
 	_fx.spawn_hit_arc(impact, -axis, 24.0 * scale, 7.0, _move_color(str(ev.get("reply_move_id", ""))).lightened(0.25), 0.22, true)
 	_fx.spawn_ring(impact, 8.0 * scale, 37.0 * scale, gold, 4.0, 0.27)
@@ -1948,10 +2003,6 @@ func _show_melee_clash(ev: Dictionary) -> void:
 
 func _on_damage(ev: Dictionary) -> void:
 	var stop := _start_hit_stop(ev)
-	if stop > 0.0:
-		var target = _views.get(str(ev.get("target_id", "")))
-		if target != null:
-			_camera_punch(target.position, CAMERA_HIT_ZOOM, 0.12)
 	_fx.spawn_hold = stop
 	_pfx.spawn_hold = stop
 	_show_damage(ev)
@@ -2056,12 +2107,6 @@ func _show_damage(ev: Dictionary) -> void:
 		_fx.spawn_crit(hit_pos, CRIT_COLOR, v.scale_shown)
 		_spawn_raw(str(amount), base, damage_color.lightened(0.12), 60.0 * big)
 		_spawn_key("battle.fx.crit", {}, base + Vector2(0, -30), Color("fff1a8"), 34.0, 1.1)
-		if _shake_t < SHAKE_LIFE * 0.5:
-			_shake_t = SHAKE_LIFE * 0.5
-			_shake_amp = SHAKE_AMP * 0.45
-	elif is_heavy_hit(ev) and not is_low_effects() and _shake_t < SHAKE_LIFE * 0.28:
-		_shake_t = SHAKE_LIFE * 0.28
-		_shake_amp = SHAKE_AMP * 0.22
 	elif eff > 1.01:
 		_spawn_raw(str(amount), base, damage_color, 54.0 * big)
 	elif eff < 0.99:
@@ -3513,7 +3558,7 @@ func _status_sprite_frame(frames: Dictionary, phase: int, low: bool) -> int:
 
 
 # 单位持续状态表现（图标之外），按状态的持续特效 id 绘制（施加时 profile.aura 记录，快照恢复时按状态推断）：
-# afterimage 速度残影、blades 环绕剑影 + 攻击标记、focus 聚焦光晕 + 暴击标记、guard_up 防御闪光、static 麻痹电花 + 电网、
+# afterimage 加速标记、blades 环绕剑影 + 攻击标记、focus 聚焦光晕 + 暴击标记、guard_up 防御闪光、static 麻痹电花 + 电网、
 # Ground cues describe movement restrictions. Body and overhead cues describe
 # other conditions, so root, stun, and guard remain readable together.
 # Atlas rows are deduplicated. Low effects use static icons alongside key shapes.
@@ -3542,27 +3587,12 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 		var col: Color = UnitView.CATEGORY_COLORS.get(_status_cat(str(sid)), Color.WHITE)
 		match aura:
 			"afterimage":
-				# 速度残影：最近几帧位置的青色剪影 + 身后速度线
-				var tr: Array = v.trail
-				var nn: int = tr.size()
-				var shown := 0
-				for i in range(nn - 1, -1, -1):
-					var e: Dictionary = tr[i]
-					if (e["pos"] as Vector2).distance_to(v.position) < 6.0:
-						continue
-					var ga := 0.45 - 0.12 * float(shown)
-					if ga <= 0.05:
-						break
-					ci.draw_texture_rect(e["tex"], e["rect"], false, Color(2.6, 3.4, 4.0, ga * a))   # 偏青白的剪影
-					shown += 1
-					if low and shown >= 1:
-						break
-				var fw: Vector2 = SpriteLibrary.dir_vector(v.dir)
-				var nrm := Vector2(-fw.y, fw.x)
-				for k in (2 if low else 3):
-					var ph := fmod(_time * 3.0 + float(k) * 0.33, 1.0)
-					var o := c - fw * (16.0 + 22.0 * ph) * sc + nrm * (float(k) - 1.0) * 9.0 * sc
-					ci.draw_line(o, o - fw * 14.0 * sc, Color(UnitView.CATEGORY_COLORS["speed_up"], (1.0 - ph) * 0.9 * a), 2.5)
+				var arrow := c + Vector2(19.0, -15.0) * sc
+				var ink := Color(col, 0.72 * a)
+				for i in 2:
+					var crest := arrow + Vector2(0.0, -6.0 * i * sc)
+					ci.draw_polyline(PackedVector2Array([crest + Vector2(-5.0, 3.0) * sc, crest,
+						crest + Vector2(5.0, 3.0) * sc]), ink, 2.0, true)
 			"blades":
 				for k in (2 if low else 3):
 					var ang := _time * 4.0 + TAU * float(k) / (2.0 if low else 3.0)

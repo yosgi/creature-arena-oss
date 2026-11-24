@@ -25,6 +25,8 @@ const EVENT_FIELDS := {
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
 	"projectile_clash": ["move_id", "reply_move_id", "position", "heavy"],
 	"projectile_ricochet": ["move_id", "side", "position"],
+	"projectile_split": ["move_id", "side", "position", "direction"],
+	"projectile_deflected": ["projectile_id", "move_id", "reply_move_id", "unit_id", "side", "position", "direction"],
 	"beam_clash": ["move_id", "reply_move_id", "position"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
 	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],

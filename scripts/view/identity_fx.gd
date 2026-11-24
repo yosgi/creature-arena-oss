@@ -5,7 +5,7 @@ extends RefCounted
 #   有 profile 时在施放者播 cast、在目标 / 落点播 impact；查不到时按 effects 的效果类型回退：
 #   chain = 折线电弧（position → to / 目标，多跳依次连）、knockback = 拖尾、zone = 地面圆环、shield = 护罩、
 #   counter_add / counter_set = 头顶层数标记闪光（计数本身由 unit_view 按 identity_state 常驻绘制）、counter_consume = 星爆、
-#   self_dash / blink = 速度线 + 起点残影、bonus_damage = 属性冲击、apply_status = 状态类别色圆环（持续特效由状态层绘制）、
+#   self_dash = 速度线，blink = 起点与落点光环、bonus_damage = 属性冲击、apply_status = 状态类别色圆环（持续特效由状态层绘制）、
 #   grab = 聚焦线 + 拉回拖尾、heal = 绿色十字、buff / cooldown / temp_stance / redirect / reflect 等有各自的小轮廓，未知效果 = 火花。
 # - 区域：以 sim.zones（快照顶层 zones）为准绘制柔和填充 + 脉动描边（属性色），对观察者有害的区域（敌方施放且 affects 为敌方）
 #   描边更粗、加警示虚线环与更高填充；剩余时间画成内圈进度弧。zone_spawned / zone_expired 事件只补出现 / 消失的一次性反馈，
@@ -300,8 +300,6 @@ func _fallback(e: Dictionary, ev: Dictionary, v, tv, pos_disp: Vector2, to_pts: 
 				var face: Vector2 = SpriteLibrary.dir_vector(v.dir) if v != null else Vector2.UP
 				dest = origin + face * clampf(float(e.get("distance", 60.0)), 20.0, 160.0)
 			_spawn("speedlines", origin, dest, col, {"n": 4, "len": 34.0}, names)
-			if v != null and add_ghost(v, origin + Vector2(0, BODY_HEIGHT)):
-				names.append("ghost")
 			if what == "blink":
 				var land := dest + Vector2(0, BODY_HEIGHT)
 				_fx().spawn_ring(land, 6.0, 30.0, col, 3.0, 0.35, 0.45)

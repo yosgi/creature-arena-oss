@@ -313,6 +313,7 @@
     "melee_clash": "clash",
     "projectile_clash": "clash",
     "beam_clash": "clash",
+    "projectile_deflected": "clash",
     "heal": {
       "side_from": "unit_id",
       "sfx": "heal"

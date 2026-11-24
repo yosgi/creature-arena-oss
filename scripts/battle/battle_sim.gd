@@ -434,7 +434,7 @@ func state_hash() -> String:
 			u.signature_cooldown, u.evolution_stage, u.partner_time_left, u.status_view(), u.status_immune, u.identity_state])
 	for p in projectiles:
 		parts.append([p["id"], p["position"], p["velocity"], p["travel_left"], p.get("weight", 1),
-			p.get("age", 0.0), p.get("bounces", 0), p.get("damage_scale", 1.0)])
+			p.get("age", 0.0), p.get("bounces", 0), p.get("damage_scale", 1.0), p["owner_id"], p.get("deflected", false)])
 	parts.append([telegraphs, barrels, bubble_bursts])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
@@ -2480,6 +2480,7 @@ func _update_projectiles() -> void:
 	if projectiles.is_empty():
 		return
 	var paths: Array = []
+	var forks: Array = []
 	var hit_any := bool(config.section("projectiles").get("hit_any_enemy", true))
 	for p in projectiles:
 		if p["ended"]:
@@ -2487,6 +2488,9 @@ func _update_projectiles() -> void:
 		var velocity: Vector2 = p["velocity"]
 		if String(p.get("form", "")) != "":
 			var profile: Dictionary = config.attack_pattern(String(p["form"]), String(p["move_id"]))
+			if p.get("pattern", "") == "fork" and float(p["age"]) + TIME_EPSILON >= float(profile["split_after"]):
+				forks.append({"shot": p, "profile": profile})
+				continue
 			velocity = AttackPatterns.steer(self, p, profile, tick_delta)
 			p["velocity"] = velocity
 			p["age"] = float(p.get("age", 0.0)) + tick_delta
@@ -2533,7 +2537,55 @@ func _update_projectiles() -> void:
 		p["travel_left"] = maxf(0.0, float(p["travel_left"]) - float(path["distance"]))
 		if float(p["travel_left"]) <= TIME_EPSILON:
 			_end_projectile(p, to, "range", "")
+	if not is_over:
+		for fork in forks:
+			_split_projectile(fork["shot"], fork["profile"])
 	_prune_projectiles()
+
+
+# A split replaces the center shot. The two branches resume simulation on
+# the next tick and can independently hit, clash, or be cut.
+func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
+	var point: Vector2 = p["position"]
+	var velocity: Vector2 = p["velocity"]
+	var angle := deg_to_rad(float(profile["split_spread"])) * 0.5
+	var distance := float(p["travel_left"])
+	for sign in [-1.0, 1.0]:
+		var branch := p.duplicate()
+		branch["id"] = "proj_%d" % _next_projectile_id
+		_next_projectile_id += 1
+		branch["velocity"] = velocity.rotated(angle * sign)
+		branch["damage_scale"] = float(p["damage_scale"]) * float(profile["split_scale"])
+		branch["hit_radius"] = float(p.get("hit_radius", 0.0)) * 0.75
+		branch["travel_left"] = distance
+		branch["pattern"] = "dart"
+		branch["form"] = ""
+		branch["weight"] = 1
+		projectiles.append(branch)
+		_emit("projectile_launched", {
+			"projectile_id": branch["id"], "unit_id": p["owner_id"], "target_id": p["target_id"], "move_id": p["move_id"],
+			"side": p["side"], "from": point, "to": point + Vector2(branch["velocity"]).normalized() * distance,
+			"velocity": branch["velocity"], "pattern": "dart", "split_child": true,
+		})
+	_end_projectile(p, point, "split", "")
+	_emit("projectile_split", {"move_id": p["move_id"], "side": p["side"], "position": point, "direction": velocity.normalized()})
+
+
+func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength: float) -> void:
+	var previous_owner: String = p["owner_id"]
+	p["owner_id"] = defender.id
+	p["target_id"] = previous_owner
+	p["side"] = defender.side
+	p["partner"] = defender.is_partner
+	p["velocity"] = -Vector2(p["velocity"]) * 0.9
+	p["travel_left"] = minf(160.0, maxf(65.0, float(p["travel_left"])))
+	p["damage_scale"] = float(p.get("damage_scale", 1.0)) * strength
+	p["pattern"] = "dart"
+	p["form"] = ""
+	p["bounces"] = 0
+	p["deflected"] = true
+	_emit("projectile_deflected", {"projectile_id": p["id"], "move_id": deflect_move, "reply_move_id": p["move_id"],
+		"unit_id": defender.id, "side": defender.side, "position": p["position"], "direction": Vector2(p["velocity"]).normalized()})
 
 
 func _trace_projectile(p: Dictionary, from: Vector2, to: Vector2, hit_any: bool) -> Dictionary:
@@ -3005,6 +3057,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"age": float(p.get("age", 0.0)),
 			"weight": int(p.get("weight", 1)),
 			"bounces": int(p.get("bounces", 0)),
+			"deflected": bool(p.get("deflected", false)),
 			"return_origin": p.get("return_origin", Vector2.ZERO),
 		})
 	var teles: Array = []
@@ -3219,6 +3272,7 @@ func load_snapshot(snap: Dictionary) -> void:
 			"age": float(p.get("age", 0.0)),
 			"weight": int(p.get("weight", 1)),
 			"bounces": int(p.get("bounces", 0)),
+			"deflected": bool(p.get("deflected", false)),
 			"return_origin": _vec(p.get("return_origin")),
 		})
 	telegraphs = []
