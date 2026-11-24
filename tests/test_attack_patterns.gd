@@ -4,6 +4,7 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Pattern := preload("res://scripts/battle/attack_patterns.gd")
+const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
 const Serde := preload("res://scripts/net/serde.gd")
 
 var cfg = BattleConfig.load_default()
@@ -20,6 +21,8 @@ func _initialize() -> void:
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
 	_test_combo_and_ward()
+	_test_dodge_cue()
+	_test_frenzy_plant_lane()
 	if failures == 0:
 		print("PASS test_attack_patterns")
 	quit(failures)
@@ -205,6 +208,10 @@ func _test_mew_fork() -> void:
 		_check(sim.projectiles.size() == 3, "Mew's split opens three lanes")
 		if sim.projectiles.size() != 3:
 			return
+		var replica := BattleSim.new(cfg)
+		replica.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+		_check(replica.projectiles[0]["split_center"] and replica.projectiles[1]["split_child"] and replica.projectiles[2]["split_child"],
+			"the primary and wings keep their visual roles after snapshot transport")
 		_check(str(sim.projectiles[0]["id"]) == center_id and str(sim.projectiles[0]["pattern"]) == "dart",
 			"Mew's center projectile keeps its original trajectory and only splits once")
 		var shot: Dictionary = sim.projectiles[lane]
@@ -296,7 +303,11 @@ func _test_combo_and_ward() -> void:
 	_cast(sim, a, "canon_low_kick@hitmonchan")
 	for _i in 10:
 		sim._update_telegraphs()
-	_check(_events(sim, "attack_pattern_resolved").size() == 3, "three-part combo uses three separate impact timings")
+	var beats := _events(sim, "attack_pattern_resolved")
+	_check(beats.size() == 3, "three-part combo uses three separate impact timings")
+	if beats.size() == 3:
+		_check(beats.map(func(e): return e["beat"]) == [0, 1, 2] and not beats[1]["finisher"] and beats[2]["finisher"],
+			"the final beat is marked for different animation and audio")
 	_cast(sim, a, "canon_low_kick@hitmonchan")
 	sim._interrupt(a)
 	for _i in 10:
@@ -308,3 +319,45 @@ func _test_combo_and_ward() -> void:
 	sim.apply_shield(a, 3.0, 0.65)
 	_cast(sim, a, "johto_togepi_safeguard")
 	_check(is_equal_approx(a.shield_reduction, 0.65), "ward does not replace an existing stronger shield")
+
+
+func _test_dodge_cue() -> void:
+	var sim = _duel("pikachu", "raichu", 160)
+	var defender = sim.get_active_unit("player")
+	var shooter = sim.get_active_unit("opponent")
+	var start: Vector2 = defender.position
+	for avoids in [true, false]:
+		defender.position = start + Vector2.DOWN * 25.0 if avoids else start
+		var shot := _shot("incoming", shooter, start + Vector2.RIGHT * 30.0, Vector2.LEFT * 480.0)
+		shot["dodge_origins"] = {defender.id: start}
+		sim.projectiles = [shot]
+		for i in 8:
+			sim._update_projectiles()
+		var cues := _events(sim, "projectile_dodged")
+		_check(cues.size() == int(avoids), "a graze cue plays once and only if the shot cleared the original position")
+		if not cues.is_empty():
+			_check(cues[0]["position"] == start, "the graze is pinned to the old position")
+
+
+func _test_frenzy_plant_lane() -> void:
+	var sim = _duel("venusaur", "snorlax", 170)
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var initial_hp: int = target.hp
+	var warning: Dictionary = sim.start_signature(caster, "frenzy_plant", target.position)
+	var move: Dictionary = cfg.move("frenzy_plant")
+	for i in int(ceil(float(move["windup"]) / sim.tick_delta)) + 1:
+		sim._update_telegraphs()
+	_check(warning["shape"] == "line" and target.hp == initial_hp, "Frenzy Plant warns along its lane before damage starts")
+	sim.drain_events()
+	for beat in 3:
+		var spot := Ultimate.lane_strike_center(warning["origin"], warning["direction"], warning["length"], beat, 3)
+		var radius := Ultimate.lane_strike_radius(float(warning["width"]))
+		target.position = spot + Vector2.DOWN * (radius + target.radius + 2.0) if beat == 1 else spot
+		for i in int(round(0.6 / sim.tick_delta)):
+			Ultimate.tick(sim)
+		var pulses := _events(sim, "ultimate_pulse")
+		_check(pulses.size() == 1 and pulses[0]["center"].is_equal_approx(spot) and pulses[0]["radius"] == radius,
+			"each root erupts in the marked area")
+		if pulses.size() == 1:
+			_check(pulses[0]["hit_ids"].has(target.id) == (beat != 1), "the space immediately outside a root stays safe")

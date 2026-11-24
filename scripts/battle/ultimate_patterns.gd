@@ -40,7 +40,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 	if pattern == "quake" and String(tele.get("shape", "circle")) == "line":
 		center = Vector2(tele["origin"]) + direction * float(tele["length"])
 	var effect := {"cast_id": String(tele.get("id", "")), "pattern": pattern, "owner_id": caster.id, "side": caster.side, "move_id": move_id,
-		"center": center, "direction": direction, "origin": caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
+		"center": center, "direction": direction, "origin": tele["origin"] if bool(mv.get("lane_strikes", false)) else caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
 		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
 		"age": 0.0, "duration": 0.0, "interval": 0.5, "next_pulse": 0.0, "pulse": 0}
 	var healing_pulses := clampi(int(mv.get("heal_pulse_count", 0)), 0, 5) if pattern == "healing" else 0
@@ -113,7 +113,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			sim.set_unit_state(caster, "channeling", "")
 	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
 	if field != "" and healing_pulses == 0 and bool(mv.get("leave_field", true)):
-		add_field(sim, field, caster, center, 108.0, 7.0)
+		add_field(sim, field, caster, center, 108.0, 7.0, move_id)
 	sim.emit_event("ultimate_pattern_started", {"pattern": pattern, "unit_id": caster.id, "side": caster.side,
 		"move_id": move_id, "center": center, "duration": effect["duration"]})
 
@@ -295,6 +295,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		sim._process_faints()
 	sim.emit_event("ultimate_pulse", {"pattern": pattern, "unit_id": caster.id, "side": caster.side, "move_id": e["move_id"],
 		"center": center, "origin": e["origin"] if ["dash", "ricochet"].has(pattern) else caster.position,
+		"form": caster.form_id,
 		"radius": radius, "direction": direction, "length": e["length"], "width": e["width"], "line": line,
 		"pulse": pulse_index, "hit_ids": hit_ids})
 
@@ -309,12 +310,12 @@ static func _nearest(sim, caster):
 				best = target
 	return best
 
-static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float) -> void:
+static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float, move_id: String = "") -> void:
 	if sim.field_zones.size() >= 2:
 		sim.field_zones.pop_front()
 	var field_center: Vector2 = center if kind == "time_room" else sim.arena.clamp_to_bounds(center, radius)
 	var field := {"kind": kind, "owner_id": caster.id, "side": caster.side, "center": field_center,
-		"radius": radius, "time_left": duration, "duration": duration}
+		"radius": radius, "time_left": duration, "duration": duration, "move_id": move_id}
 	sim.field_zones.append(field)
 	sim.emit_event("field_zone_started", field.duplicate())
 

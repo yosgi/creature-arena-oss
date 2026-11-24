@@ -419,8 +419,8 @@ func on_blink(ev: Dictionary) -> void:
 		if is_point(ev.get("to")):
 			v.snap_to(to_feet)
 	_fx().spawn_ring(to_feet, 6.0, 34.0, col, 3.0, 0.4, 0.45)
-	if not _low():
-		_fx().spawn_ring(from_feet, 26.0, 6.0, Color(col, 0.7), 2.0, 0.3, 0.45)
+	_fx().spawn_ring(from_feet, 26.0, 6.0, Color(col, 0.75), 2.0, 0.24, 0.45)
+	_fx().spawn_sparks(to_feet + lift, col.lightened(0.3), 4, 21.0, 0.19)
 
 
 # ---------------------------------------------------------------- 区域

@@ -1507,18 +1507,18 @@ func shorten_shield(u, seconds: float) -> bool:
 	if not u.has_shield() or seconds <= 0.0:
 		return false
 	if u.shield_time_left <= seconds:
-		_clear_shield(u)
+		_clear_shield(u, true)
 	else:
 		u.shield_time_left -= seconds
 	return true
 
 
-func _clear_shield(u) -> void:
+func _clear_shield(u, broken: bool = false) -> void:
 	if not u.has_shield():
 		u.shield_time_left = 0.0
 		return
 	u.shield_time_left = 0.0
-	_emit("shield_expired", {"unit_id": u.id, "side": u.side})
+	_emit("shield_expired", {"unit_id": u.id, "side": u.side, "broken": broken})
 
 
 # 地形由技能（moves.*.kind = "field"）触发；by_unit 为施放者 id。max_duration > 0 时持续时间不超过它
@@ -1825,7 +1825,7 @@ func resolve_attack(u) -> void:
 			elif target != null and is_close_melee_duel(u, target) and not same_team(u.side, target.side) and is_heavy_melee(mv):
 				var seconds := float(config.section("combat").get("melee_exchange", {}).get("miss_recovery", 0.70))
 				_begin_recovery(u, seconds)
-				_emit("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id, "move_id": move_id, "position": u.position})
+				_emit("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id, "move_id": move_id, "position": u.position, "recovery": seconds})
 
 
 func is_heavy_melee(move: Dictionary) -> bool:
@@ -2204,7 +2204,7 @@ func cancel_dash(u) -> void:
 # from_partner：-1 = 按攻击方当前是否为伙伴；0 / 1 = 调用方指定（投射物按发射时记录）。
 # v5：目标在保护屏障中 → 发 protect_blocked，不扣血不加状态；power <= 0 的招式只施加状态（不发 damage、
 # 不推进抽牌进度、不判暴击）；造成伤害会唤醒睡眠中的目标。status_chance（缺省 1.0）< 1 时用公开流掷附加状态。
-func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "") -> int:
+func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO) -> int:
 	if is_over or target == null or not target.is_targetable():
 		return 0
 	# 同队不互伤（各调用方已只选敌队，此处兜底）
@@ -2239,6 +2239,7 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 			"effectiveness": float(dmg["effectiveness"]),
 			"terrain_multiplier": float(dmg["terrain_multiplier"]),
 			"shielded": float(dmg["shield_multiplier"]) < 1.0,
+			"incoming": incoming.normalized(),
 			"critical": bool(dmg["critical"]),
 			"by_partner": fp,
 			"signature_cast_id": signature_cast_id,
@@ -2514,8 +2515,10 @@ func _update_projectiles() -> void:
 		# An earlier hit may have made a target or barrel unavailable.
 		var impact: Dictionary = _trace_projectile(p, from, to, hit_any) if targets_changed else path["impact"]
 		var reason: String = impact["reason"]
+		var point := from.lerp(to, float(impact["t"])) if reason != "" else to
+		if p.has("dodge_origins"):
+			_report_projectile_dodges(p, from, point, impact["unit"])
 		if reason != "":
-			var point := from.lerp(to, float(impact["t"]))
 			if reason == "bounds" and int(p.get("bounces", 0)) > 0:
 				_bounce_projectile(p, point)
 				continue
@@ -2528,7 +2531,7 @@ func _update_projectiles() -> void:
 				var scale := float(p.get("damage_scale", 1.0))
 				if target != null:
 					var units_before := all_on_field_units().size()
-					apply_hit(owner, target, String(p["move_id"]), false, fp, scale, true, String(p.get("signature_cast_id", "")))
+					apply_hit(owner, target, String(p["move_id"]), false, fp, scale, true, String(p.get("signature_cast_id", "")), to - from)
 					targets_changed = targets_changed or not target.is_targetable() or not owner.is_alive() or all_on_field_units().size() != units_before
 				elif not barrel.is_empty():
 					damage_barrel(barrel, maxi(1, roundi(float(barrel_damage(owner, String(p["move_id"]), fp)) * scale)), owner)
@@ -2544,6 +2547,29 @@ func _update_projectiles() -> void:
 	_prune_projectiles()
 
 
+func _report_projectile_dodges(p: Dictionary, from: Vector2, to: Vector2, hit_unit) -> void:
+	var origins: Dictionary = p["dodge_origins"]
+	for id in origins.keys():
+		var unit = units.get(id)
+		if unit == null or unit == hit_unit or not unit.is_targetable() or same_team(unit.side, p["side"]):
+			origins.erase(id)
+			continue
+		var start: Vector2 = origins[id]
+		var radius: float = unit.radius + float(p.get("hit_radius", 0.0))
+		if unit.position.distance_squared_to(start) < 36.0 or _segment_circle_t(from, to, start, radius) < 0.0:
+			continue
+		var heading := (to - from).normalized()
+		if (start - to).dot(heading) > 0.0:
+			continue
+		if absf((unit.position - to).cross(heading)) <= radius and (unit.position - to).dot(heading) > 0.0:
+			continue
+		origins.erase(id)
+		_emit("projectile_dodged", {"unit_id": unit.id, "side": unit.side, "move_id": p["move_id"],
+			"position": start, "direction": (to - from).normalized()})
+	if origins.is_empty():
+		p.erase("dodge_origins")
+
+
 # Branches can hit, clash or be cut independently on the following tick.
 # Moves with a center scale keep a weaker straight shot through the split.
 func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
@@ -2553,6 +2579,8 @@ func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 	var distance := float(p["travel_left"])
 	for sign in [-1.0, 1.0]:
 		var branch := p.duplicate()
+		branch.erase("dodge_origins")
+		branch["split_child"] = true
 		branch["id"] = "proj_%d" % _next_projectile_id
 		_next_projectile_id += 1
 		branch["velocity"] = velocity.rotated(angle * sign)
@@ -2571,6 +2599,7 @@ func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 	var center_scale := float(profile.get("split_center_scale", 0.0))
 	if center_scale > 0.0:
 		p["damage_scale"] = float(p["damage_scale"]) * center_scale
+		p["split_center"] = true
 		p["pattern"] = "dart"
 		p["form"] = ""
 	else:
@@ -2580,6 +2609,7 @@ func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 
 func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength: float) -> void:
 	var previous_owner: String = p["owner_id"]
+	p.erase("dodge_origins")
 	p["owner_id"] = defender.id
 	p["target_id"] = previous_owner
 	p["side"] = defender.side
@@ -2633,7 +2663,9 @@ func _bounce_projectile(p: Dictionary, point: Vector2) -> void:
 	p["position"] = point.clamp(Vector2.ZERO, arena.size)
 	p["velocity"] = velocity
 	p["bounces"] = int(p["bounces"]) - 1
-	_emit("projectile_ricochet", {"move_id": p["move_id"], "side": p["side"], "position": point})
+	p.erase("dodge_origins")
+	_emit("projectile_ricochet", {"move_id": p["move_id"], "side": p["side"], "position": point,
+		"direction": velocity.normalized()})
 
 
 func _resolve_projectile_clashes(paths: Array) -> void:
@@ -2865,6 +2897,8 @@ func _resolve_signature(t: Dictionary) -> void:
 		"side": String(t["side"]),
 		"move_id": String(t["move_id"]),
 		"hit_ids": hit_ids,
+		"form": caster.form_id if caster != null else "",
+		"geometry": t.duplicate(),
 		"deferred_impact": base_scale <= 0.0,
 		"self_recoil": recoil,
 	})
@@ -3065,6 +3099,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"partner": bool(p.get("partner", false)),
 			"damage_scale": float(p.get("damage_scale", 1.0)),
 			"hit_radius": float(p.get("hit_radius", 0.0)),
+			"split_child": bool(p.get("split_child", false)),
+			"split_center": bool(p.get("split_center", false)),
 			"signature_cast_id": String(p.get("signature_cast_id", "")),
 			"pattern": String(p.get("pattern", "")),
 			"form": String(p.get("form", "")),
@@ -3280,6 +3316,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			"partner": bool(p.get("partner", false)),
 			"damage_scale": float(p.get("damage_scale", 1.0)),
 			"hit_radius": float(p.get("hit_radius", 0.0)),
+			"split_child": bool(p.get("split_child", false)),
+			"split_center": bool(p.get("split_center", false)),
 			"signature_cast_id": String(p.get("signature_cast_id", "")),
 			"pattern": String(p.get("pattern", "")),
 			"form": String(p.get("form", "")),

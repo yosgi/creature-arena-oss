@@ -826,11 +826,30 @@ func handle_event(ev: Dictionary) -> void:
 				cast_ctx["basic_attack"] = kind in BASIC_ATTACK_KINDS
 				cast_ctx["windup"] = float(ev.get("windup", 0.68))
 				_play_phase(get_vfx_profile_id(amid), "cast", cast_ctx)
-				# 冲刺类起手：脚下蹬地扬尘
+				var profile := _attack_profile(str(v.unit_id), amid)
+				if profile.get("kind") == "fan" and not aim.is_zero_approx():
+					var spread := deg_to_rad(float(profile.get("spread", 0.0)))
+					_fx.spawn_fan(_body(v), aim, spread, int(profile["count"]), 46.0,
+						Color(_move_color(amid), 0.54), minf(0.28, float(ev.get("windup", 0.28))))
+				# A short guide precedes the launch dust.
 				if _is_dash_move(_move(amid), get_vfx_profile_id(amid)):
 					var tv = _views.get(str(ev.get("target_id", "")))
 					var run: Vector2 = aim if aim != Vector2.ZERO else (tv.position - v.position if tv != null else SpriteLibrary.dir_vector(v.dir))
-					_dash_dust(v.position, run, _body_vfx_scale(v), true)
+					var heading := run.normalized()
+					_fx.spawn_streak(v.position + heading * 8.0, v.position + heading * 42.0,
+						Color(_move_color(amid).lightened(0.22), 0.8), minf(0.25, float(ev.get("windup", 0.25))))
+		"dash_started":
+			var v = _views.get(str(ev.get("unit_id", "")))
+			_dash_dust(to_display(_vec(ev["position"])), dir_to_display(_vec(ev["direction"])), _body_vfx_scale(v), true)
+		"projectile_dodged":
+			var from := to_display(_vec(ev["position"]))
+			var direction := dir_to_display(_vec(ev["direction"]))
+			var v = _views.get(str(ev.get("unit_id", "")))
+			if v != null:
+				_identity.add_ghost(v, from)
+			var center := from - Vector2(0, BODY_HEIGHT)
+			_fx.spawn_streak(center - direction * 21.0, center + direction * 18.0,
+				Color(_move_color(str(ev["move_id"])).lightened(0.4), 0.84), 0.17)
 		"dash_missed":
 			var v = _views.get(str(ev.get("unit_id", "")))
 			if v != null:
@@ -838,12 +857,12 @@ func handle_event(ev: Dictionary) -> void:
 				var run := dir_to_display(_vec(ev.get("direction", Vector2.ZERO)))
 				v.on_attack_released(str(ev.get("move_id", "")))
 				_dash_dust(feet, run, _body_vfx_scale(v), false)
-				_spawn_key("battle.fx.miss", {}, feet + Vector2(0, -v.head_height()), Color("e3d8c8"), 29.0)
+				_show_whiff(v, feet, ev)
 		"melee_missed":
 			var v = _views.get(str(ev.get("unit_id", "")))
 			if v != null:
 				v.on_attack_released(str(ev.get("move_id", "")))
-				_spawn_key("battle.fx.miss", {}, _body(v, 2.1), Color("e3d8c8"), 29.0)
+				_show_whiff(v, v.position, ev)
 		"melee_clash":
 			_show_melee_clash(ev)
 		"projectile_launched":
@@ -933,7 +952,9 @@ func handle_event(ev: Dictionary) -> void:
 			var v = _views.get(str(ev.get("unit_id", "")))
 			if v != null and v.is_drawable():
 				v.shield_left = 0.0
-				_fx.spawn_ring(_body(v), 30.0, 44.0, Color(SHIELD_COLOR, 0.8), 3.0, 0.3)
+				if bool(ev.get("broken", false)):
+					_fx.spawn_prim("debris", _body(v), v.position, SHIELD_COLOR.lightened(0.45),
+						{"style": "ice", "n": 7, "r": 38.0, "life": 0.28})
 		"status_expired":
 			_on_status_expired(ev)
 		"status_stacks_changed":
@@ -960,8 +981,9 @@ func handle_event(ev: Dictionary) -> void:
 			if clone_view != null:
 				_fx.spawn_ring(clone_view.position, 8.0, 54.0, Color("a9e4ff"), 4.0, 0.4)
 		"field_zone_started":
-			var center := to_display(_vec(ev.get("center", Vector2.ZERO)))
-			_fx.spawn_field_wave(center, TERRAIN_COLORS.get(str(ev.get("kind", "")), Color.WHITE), 0.5)
+			if not _quiet_signature_field(str(ev.get("move_id", ""))):
+				var center := to_display(_vec(ev.get("center", Vector2.ZERO)))
+				_fx.spawn_field_wave(center, TERRAIN_COLORS.get(str(ev.get("kind", "")), Color.WHITE), 0.5)
 		"signature_cancelled":
 			_on_signature_cancelled(ev)
 		"battle_ended":
@@ -1840,9 +1862,7 @@ func _projectile_world_pos(pd: Dictionary) -> Vector2:
 
 
 func _sample_projectile_paths() -> void:
-	if is_low_effects():
-		_projectile_paths.clear()
-		return
+	var low := is_low_effects()
 	var projs = sim.get("projectiles")
 	var present := {}
 	if projs is Array:
@@ -1850,6 +1870,8 @@ func _sample_projectile_paths() -> void:
 			if not (projectile is Dictionary):
 				continue
 			var pd: Dictionary = projectile
+			if low and not str(pd.get("pattern", "")) in ["homing", "curve", "return", "ricochet"] and not pd.get("split_child", false) and not pd.get("split_center", false):
+				continue
 			var id: String = str(pd.get("id", ""))
 			if id == "":
 				continue
@@ -1922,15 +1944,18 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 		_fx.spawn_sparks(point, tint.lightened(0.35), 7, 36.0, 0.20)
 		_camera_interaction(ground, 2)
 		return
-	var ricochet := kind == "projectile_ricochet"
+	if kind == "projectile_ricochet":
+		var direction := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
+		_fx.spawn_sparks(point, color.lightened(0.6), 5, 23.0, 0.16)
+		_fx.spawn_streak(point, point + direction * 34.0, color.lightened(0.35), 0.21)
+		return
 	var strong := bool(ev.get("heavy", false))
-	var size := 0.65 if ricochet else (1.25 if strong else 1.0)
+	var size := 1.25 if strong else 1.0
 	_fx.spawn_sparks(point, color.lightened(0.5), 7, 30.0 * size, 0.28)
 	_fx.spawn_ring(point, 3.0, 25.0 * size, Color.WHITE, 3.0 * size, 0.23)
-	if not ricochet:
-		var reply := _move_color(str(ev["reply_move_id"]))
-		_fx.spawn_ring(point, 7.0, 34.0 * size, color.lerp(reply, 0.5), 4.0, 0.30)
-		_camera_interaction(ground, 2 if strong else 1)
+	var reply := _move_color(str(ev["reply_move_id"]))
+	_fx.spawn_ring(point, 7.0, 34.0 * size, color.lerp(reply, 0.5), 4.0, 0.30)
+	_camera_interaction(ground, 2 if strong else 1)
 
 
 func _on_attack_pattern_warning(ev: Dictionary) -> void:
@@ -1979,7 +2004,21 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 		_fx.spawn_attack_sweep(origin, facing, reach, 1.05, col)
 		_fx.spawn_attack_sweep(origin, -facing, reach, 1.05, col)
 	else:
-		_fx.spawn_attack_sweep(origin, facing, reach, float(ev["half_angle"]), col)
+		var finisher := bool(ev.get("finisher", false))
+		var beat := int(ev.get("beat", 0))
+		_fx.spawn_attack_sweep(origin, facing, reach, float(ev["half_angle"]), col, finisher, beat % 2 == 1)
+		if finisher:
+			var tip := origin + facing * reach * 0.76
+			_fx.spawn_sparks(tip, col.lightened(0.56), 5, 22.0, 0.21)
+
+
+func _show_whiff(v, at: Vector2, ev: Dictionary) -> void:
+	var recovery := float(ev.get("recovery", 0.0))
+	_spawn_key("battle.fx.miss", {}, at + Vector2(0, -v.head_height()), Color("e3d8c8"), 29.0,
+		clampf(recovery, 0.38, 0.70))
+	if recovery > 0.0:
+		v.recovery_cue_total = recovery
+		v.recovery_cue_left = recovery
 
 
 static func is_heavy_hit(ev: Dictionary) -> bool:
@@ -2122,8 +2161,12 @@ func _show_damage(ev: Dictionary) -> void:
 					_fx.spawn_elemental_impact(element, hit_pos, col, float(dctx["k"]), BASIC_HIT_FX_LIFE)
 				if amount > 0:
 					_basic_directional_impact(pid, m, src, v, hit_pos, col, body_k, contact)
-	if bool(ev.get("shielded", v.shield_left > 0.0)):
-		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
+	if bool(ev.get("shielded", v.shield_left > 0.0)) and amount > 0:
+		var side := -dir_to_display(_vec(ev.get("incoming", Vector2.ZERO)))
+		if side.is_zero_approx():
+			side = v.position.direction_to(src.position) if src != null else -SpriteLibrary.dir_vector(v.dir)
+		v.shield_hit_side = side if not side.is_zero_approx() else Vector2.UP
+		v.shield_hit_left = 0.17
 	var eff: float = float(ev.get("effectiveness", 1.0))
 	var damage_color := _damage_number_color(str(ev.get("source_id", "")), eff)
 	var base: Vector2 = _body(v, 2.2)
@@ -2247,6 +2290,90 @@ func _on_card_played(ev: Dictionary) -> void:
 	_spawn_ref(BattleText.card_ref(str(ev.get("def_id", "shield")), _cfg), _body(actor, 3.4), SHIELD_COLOR, 30.0, 1.2)
 
 
+func _signature_scene(move_id: String, caster, form: String = "") -> String:
+	match VfxLibrary.base_move_id(move_id, _move(move_id)):
+		"blast_burn":
+			return "fire"
+		"hydro_cannon", "canon_hydro_cannon":
+			return "water"
+		"frenzy_plant":
+			return "vines"
+		"canon_future_sight":
+			if form.is_empty() and caster != null:
+				var unit = _unit(str(caster.unit_id))
+				form = str(_ug(unit, "form_id", "")) if unit != null else ""
+			if form in ["mew", "mewtwo"]:
+				return form
+	return ""
+
+
+func _cast_signature_scene(caster, target: Vector2, style: String, windup: float, id: String) -> void:
+	var at: Vector2 = _body(caster)
+	var length: float = caster.position.distance_to(target)
+	if style in ["mew", "mewtwo"]:
+		_fx.spawn_signature_scene(style, target, target, 84.0, windup, false, id)
+		_fx.spawn_ring(caster.position, 17.0, 32.0, Color("bc9aeb"), 2.0, minf(0.55, windup), 0.42)
+	else:
+		var end: Vector2 = at + caster.position.direction_to(target) * minf(length, 45.0)
+		_fx.spawn_signature_scene(style, at, end, 36.0, windup, false, id)
+		_fx.spawn_ring(caster.position, 20.0, 36.0, _move_color(str(caster.windup_move_id)), 3.0, minf(0.6, windup), 0.42)
+
+
+func _resolve_signature_scene(style: String, move_id: String, caster, focus: Vector2, geometry: Dictionary, hits: Array) -> void:
+	var from := to_display(_vec(geometry.get("origin", Vector2.ZERO)))
+	var dir := dir_to_display(_vec(geometry.get("direction", Vector2.UP)))
+	var col := _move_color(move_id)
+	var size := float(geometry.get("radius", 84.0))
+	match style:
+		"fire":
+			_fx.spawn_signature_scene("fire", from - Vector2(0, BODY_HEIGHT), focus - Vector2(0, 8.0), size, 0.46, true)
+			_ult_hit_stop(hits)
+			_ult_kick(0.51, 0.0, col, true)
+		"water":
+			var end := from + dir * float(geometry.get("length", 320.0))
+			if caster != null:
+				caster.signature_recoil = -dir * 12.0
+			_fx.spawn_signature_scene("water", from - Vector2(0, BODY_HEIGHT), end - Vector2(0, BODY_HEIGHT),
+				float(geometry.get("width", 76.0)), 0.56, true)
+			_signature_water_hits(hits, dir, col)
+			_ult_kick(0.48, 0.0, col, true)
+		"mew", "mewtwo":
+			_fx.spawn_sparks(focus, col.lightened(0.4), 5, 26.0, 0.26)
+	_ult_note("resolve", str(_move(move_id).get("ultimate_pattern", "")), style, 1)
+	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, focus + Vector2(0, -60), col.lightened(0.35), 36.0)
+
+
+func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focus: Vector2) -> void:
+	var col := _move_color(move_id)
+	var hits: Array = ev.get("hit_ids", [])
+	var radius := float(ev.get("radius", 84.0))
+	var dir := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
+	match style:
+		"vines":
+			_fx.spawn_signature_scene("vines", focus, focus + dir * radius, radius, 0.49, true)
+			_ground.impact(focus, radius / 50.0)
+		"water":
+			_signature_water_hits(hits, dir, col)
+		"fire", "mew", "mewtwo":
+			_fx.spawn_signature_scene(style + "_impact", focus, focus + dir * radius, radius, 0.65, true)
+			_camera_signature_impact(focus)
+	_ult_hit_stop(hits)
+	var major := style in ["fire", "mewtwo"]
+	_ult_kick((0.94 if major else 0.33) if not hits.is_empty() else 0.19, 0.25 if major and not hits.is_empty() else 0.0, col, false)
+	var pattern := str(ev.get("pattern", ""))
+	_ult_note("pulse", pattern, style, 1 if style != "water" or not hits.is_empty() else 0)
+
+
+func _signature_water_hits(hits: Array, dir: Vector2, color: Color) -> void:
+	for uid in hits:
+		var target = _views.get(str(uid))
+		if target == null:
+			continue
+		var contact: Vector2 = _body(target) - dir * target.radius * 0.82
+		_fx.spawn_hit_arc(contact, -dir, 21.0, 5.0, color.lightened(0.43), 0.25)
+		_fx.spawn_sparks(contact, color.lightened(0.5), 8, 32.0, 0.32)
+
+
 func _on_signature_telegraph(ev: Dictionary) -> void:
 	var id: String = str(ev.get("telegraph_id", ""))
 	if id != "" and not _tele.has(id):
@@ -2260,7 +2387,13 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 		var target: Vector2 = to_display(_vec(ev.get("center", ev.get("origin", Vector2.ZERO))))
 		_camera_signature_charge(v.position, target, float(ev.get("windup", 1.0)), id)
 		v.on_signature_started(float(ev.get("windup", 1.0)), str(ev.get("move_id", "")))
-		var col := _move_color(str(ev.get("move_id", "")))
+		var move_id := str(ev.get("move_id", ""))
+		var style := _signature_scene(move_id, v)
+		if style != "":
+			_cast_signature_scene(v, target, style, float(ev.get("windup", 1.0)), id)
+			_ult_note("telegraph", str(_move(move_id).get("ultimate_pattern", "")), style, 1)
+			return
+		var col := _move_color(move_id)
 		_fx.spawn_beam(v.position, col, 0.5)
 		# v5：大招起手仪式（profile cast，略放大）
 		var tctx := _ctx(v, null, to_display(_vec(ev.get("center", ev.get("origin", Vector2.ZERO)))))
@@ -2282,7 +2415,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var hits: Array = ev.get("hit_ids", [])
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var impact_entry: Dictionary = _tele.get(id, {})
-	var impact_data: Dictionary = impact_entry.get("data", {})
+	var impact_data: Dictionary = ev.get("geometry", impact_entry.get("data", {}))
 	var impact_at: Vector2 = to_display(_vec(impact_data["center"])) if impact_data.has("center") else (caster.position if caster != null else arena_size * 0.5)
 	_camera_signature_impact(impact_at)
 	if caster != null:
@@ -2290,6 +2423,12 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 		var recoil := int(ev.get("self_recoil", 0))
 		if recoil > 0:
 			_spawn_raw("-%d" % recoil, _body(caster, 2.2), Color("f0a06e"), 32.0)
+	var scene := _signature_scene(move_id, caster, str(ev.get("form", "")))
+	if scene != "":
+		_tele.erase(id)
+		_fx.cancel_signature_charge(id)
+		_resolve_signature_scene(scene, move_id, caster, impact_at, impact_data, hits)
+		return
 	if bool(m.get("lane_strikes", false)):
 		_tele.erase(id)
 		if caster != null:
@@ -2379,6 +2518,8 @@ func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 	var col := _move_color(move_id)
 	var caster = _views.get(str(ev.get("unit_id", "")))
 	var at: Vector2 = caster.position if caster != null else focus
+	if _signature_scene(move_id, caster) != "":
+		return
 	match pattern:
 		"status":
 			_fx.spawn_prim("lattice", focus, focus, col, {"r": 62.0, "life": 0.65})
@@ -2448,6 +2589,10 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
 	var pattern := str(ev.get("pattern", ""))
+	var scene := _signature_scene(move_id, _views.get(str(ev.get("unit_id", ""))), str(ev.get("form", "")))
+	if scene != "":
+		_pulse_signature_scene(scene, move_id, ev, focus)
+		return
 	if pattern == "healing" and int(move.get("heal_pulse_count", 0)) > 0:
 		_fx.spawn_ring(focus, 12.0, float(ev.get("radius", 90.0)), HEAL_COLOR, 4.0, 0.63)
 		_play_phase(get_vfx_profile_id(move_id), "impact", _ctx(null, null, focus))
@@ -2725,6 +2870,10 @@ func _ult_note(phase: String, pattern: String, family: String, sprites: int) -> 
 		_ult_log.pop_front()
 
 
+static func _quiet_signature_field(move_id: String) -> bool:
+	return move_id.get_slice("@", 0) in ["blast_burn", "hydro_cannon", "canon_hydro_cannon", "frenzy_plant", "canon_future_sight"]
+
+
 func _draw_field_zones(ci: CanvasItem) -> void:
 	var source: Variant = sim.get("field_zones")
 	if not source is Array:
@@ -2738,6 +2887,12 @@ func _draw_field_zones(ci: CanvasItem) -> void:
 		var duration := maxf(0.1, float(field.get("duration", 7.0)))
 		var fraction := clampf(float(field.get("time_left", 0.0)) / duration, 0.0, 1.0)
 		var col: Color = TERRAIN_COLORS.get(kind, Color.WHITE)
+		if _quiet_signature_field(str(field.get("move_id", ""))):
+			ci.draw_circle(center, radius, Color(col, 0.045 * fraction))
+			for segment in 12:
+				var angle := TAU * float(segment) / 12.0
+				ci.draw_arc(center, radius, angle, angle + 0.18, 5, Color(col, 0.32 * fraction), 1.5, true)
+			continue
 		ci.draw_circle(center, radius, Color(col, 0.11 * fraction))
 		ci.draw_arc(center, radius, 0.0, TAU, 48, Color(col, 0.65 * fraction), 3.0)
 		if kind == "time_room":
@@ -2810,8 +2965,22 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		var age := float(effect.get("age", 0.0))
 		var duration := maxf(0.1, float(effect.get("duration", 1.0)))
 		var pulse := 0.6 + 0.4 * sin(_time * 8.0)
+		var style := _signature_scene(move_id, _views.get(str(effect.get("owner_id", ""))))
 		if bool(move.get("lane_strikes", false)):
 			_draw_lane_strike_markers(ci, effect, move, col, int(effect.get("pulse", 0)))
+		elif style == "water":
+			var origin := to_display(_vec(effect["origin"]))
+			var axis := dir_to_display(_vec(effect["direction"]))
+			var width := float(effect["width"])
+			_fill_rect_dir(ci, origin, axis, float(effect["length"]), width, Color(col, 0.12))
+			EffectLayer.draw_pressure_stream(ci, origin - Vector2(0, BODY_HEIGHT),
+				origin - Vector2(0, BODY_HEIGHT) + axis * float(effect["length"]), width, _time, 0.8)
+		elif style in ["fire", "mew", "mewtwo"]:
+			var radius := 125.0 if style == "fire" else 105.0
+			ci.draw_circle(c, radius, Color(col, 0.07))
+			ci.draw_arc(c, radius, 0.0, TAU, 44, Color(col.lightened(0.2), 0.58), 2.0, true)
+			if style != "fire":
+				EffectLayer.draw_psychic_focus(ci, c, radius, style == "mewtwo", clampf(age / duration, 0.0, 1.0), _time)
 		elif ["laser", "channel"].has(pattern):
 			var origin := to_display(_vec(effect.get("origin", Vector2.ZERO)))
 			var direction := dir_to_display(_vec(effect.get("direction", Vector2.UP)))
@@ -2832,6 +3001,7 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 
 func _on_signature_cancelled(ev: Dictionary) -> void:
 	var id: String = str(ev.get("telegraph_id", ""))
+	_fx.cancel_signature_charge(id)
 	if id == _camera_charge_id:
 		_camera_charge_left = 0.0
 		_camera_charge_id = ""
@@ -3220,7 +3390,8 @@ func _on_status_applied(ev: Dictionary) -> void:
 	var cat := _status_cat(sid)
 	var col: Color = UnitView.CATEGORY_COLORS.get(cat, Color.WHITE)
 	var c: Vector2 = _body(v)
-	_fx.spawn_ring(c, 8.0, 36.0, col, 3.0, 0.35)
+	if cat not in ["rooted", "stun"]:
+		_fx.spawn_ring(c, 8.0, 36.0, col, 3.0, 0.35)
 	# 有图集行的类别先放一遍大号动画（灼伤 / 中毒 / 睡眠 / 麻痹与眩晕 / 能力升降），低特效模式也播：只此一次，不循环
 	var sprite := _status_sprite_oneshot(v, cat)
 	# The application burst uses the same colors and shapes as the active status.
@@ -3232,14 +3403,15 @@ func _on_status_applied(ev: Dictionary) -> void:
 				_fx.spawn_prim("glyph", c + Vector2(10, -20), c, col, {"g": "zzz", "size": 14.0, "life": 0.9})
 		"stun":
 			if not sprite:
-				_fx.spawn_prim("stars", _body(v, 2.0), c, col, {"n": 3, "r": 18.0, "life": 0.8})
+				_fx.spawn_prim("stars", v.position - Vector2(0, v.head_height() + 8.0), c, col,
+					{"n": 3, "r": 13.0, "life": 0.36})
 		"freeze":
 			var points := PackedVector2Array()
 			for k in 5:
 				points.append(c + Vector2.RIGHT.rotated(TAU * float(k) / 5.0) * 20.0 * v.scale_shown)
 			_fx.spawn_shards(points, c, col, 0.43)
 		"rooted":
-			_fx.spawn_prim("lattice", v.position, v.position, col, {"r": 28.0 * v.scale_shown, "life": 0.65})
+			v.root_close_left = 0.25
 		"protect":
 			_fx.spawn_prim("barrier", c, c, col, {"r": 42.0 * v.scale_shown, "life": 0.5})
 		"attack_up":
@@ -3666,7 +3838,7 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 			"stars":
 				for k in 3:
 					var ang5 := _time * 4.0 + TAU * float(k) / 3.0
-					var q5 := _body(v, 2.1) + Vector2(cos(ang5) * (v.radius + 5.0), sin(ang5) * 6.0 * sc)
+					var q5: Vector2 = v.position - Vector2(0, v.head_height() + 6.0) + Vector2(cos(ang5) * (v.radius + 5.0), sin(ang5) * 6.0 * sc)
 					EffectLayer._draw_starburst_static(ci, q5, 7.5 * sc, 5, Color(col.lightened(0.2), a), 0.45)
 			"ice":
 				_draw_status_ice(ci, v, Color(col, a), low)
@@ -3730,6 +3902,7 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 func _draw_movement_status(ci: CanvasItem, v, rooted: bool, col: Color) -> void:
 	var radius: float = v.radius + 12.0
 	if rooted:
+		radius += 14.0 * pow(v.root_close_left / 0.25, 2.0)
 		# Four anchored clamps sit outside the faction ring.
 		for side in [-1.0, 1.0]:
 			for depth in [-1.0, 1.0]:
@@ -3922,6 +4095,11 @@ func _draw_units() -> void:
 	for v in _order:
 		if v.shield_left > 0.0 and v.faint_time < 0.0:
 			_draw_shield_bubble(ci, v)
+		if v.recovery_cue_left > 0.0 and v.faint_time < 0.0 and v.state in ["recovering", "attacking"]:
+			var width: float = minf(28.0, v.radius * 1.4)
+			var left: Vector2 = v.position + Vector2(-width * 0.5, 10.0)
+			ci.draw_line(left, left + Vector2.RIGHT * width, Color("4e372c"), 4.0, true)
+			ci.draw_line(left, left + Vector2.RIGHT * width * v.recovery_cue_left / v.recovery_cue_total, Color("ffe6b8"), 2.0, true)
 		_draw_status_fx(ci, v)
 	# 9. 投射物
 	_draw_projectiles(ci)
@@ -4115,9 +4293,11 @@ func _draw_shield_bubble(ci: CanvasItem, v) -> void:
 	ci.draw_circle(c, r, Color(SHIELD_COLOR, 0.08 * a))
 	ci.draw_arc(c, r, 0.0, TAU, 40, Color(SHIELD_COLOR.darkened(0.56), 0.82 * a), 6.0, true)
 	ci.draw_arc(c, r, 0.0, TAU, 40, Color(SHIELD_COLOR, 0.93 * a), 3.5, true)
-	if not is_low_effects():
-		var sweep := fmod(_time * 2.0, TAU)
-		ci.draw_arc(c, r - 5.0, sweep, sweep + 0.70, 10, Color("e4f5ff", 0.78 * a), 2.8, true)
+	if v.shield_hit_left > 0.0:
+		var angle: float = v.shield_hit_side.angle()
+		var flash: float = v.shield_hit_left / 0.17
+		ci.draw_arc(c, r, angle - 0.52, angle + 0.52, 12, Color("e4f5ff", a * flash), 6.0, true)
+		ci.draw_arc(c, r + 4.0, angle - 0.34, angle + 0.34, 10, Color(SHIELD_COLOR, a * flash * 0.58), 2.0, true)
 
 
 func _compute_aim_shape(preview: Dictionary) -> Dictionary:
@@ -4372,11 +4552,21 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		var shape := _projectile_shape(str(travel.get("shape", "orb")) if recipe.is_empty() else recipe, str(m.get("type", "normal")))
 		var trail: String = str(travel.get("trail", "line"))
 		var weight := int(pd.get("weight", 1))
+		var pattern := str(pd.get("pattern", ""))
+		var branch := bool(pd.get("split_child", false))
+		var primary := bool(pd.get("split_center", false))
+		var traced := pattern in ["homing", "curve", "return", "ricochet"] or branch or primary
 		var reflected := bool(pd.get("deflected", false))
+		if primary:
+			col = col.lightened(0.43)
 		var edge := _side_color(str(pd.get("side", ""))) if reflected else col
 		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k * (1.0 + 0.22 * (weight - 1))
-		if str(pd.get("pattern", "")) == "wave":
+		if pattern == "wave":
 			size_k *= 1.17
+		elif branch:
+			size_k *= 0.66
+		elif primary:
+			size_k *= 1.12
 		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
 		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
 		# Keep the projectile's silhouette readable. A universal glow and atlas orb
@@ -4385,22 +4575,24 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		ci.draw_circle(Vector2.ZERO, 6.0 * size_k, Color(0, 0, 0, 0.18))
 		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 		var path: Array = _projectile_paths.get(str(pd.get("id", "")), [])
-		if not low and trail != "none" and path.size() > 1:
+		var show_path := (traced or (not low and trail != "none")) and path.size() > 1
+		if show_path:
 			for j in range(1, path.size()):
 				var fade: float = float(j) / float(path.size() - 1)
+				var opacity := (0.22 + 0.58 * fade) if traced else (0.12 + 0.36 * fade)
 				ci.draw_line(path[j - 1] + Vector2(0, -BODY_HEIGHT * body_k),
-					path[j] + Vector2(0, -BODY_HEIGHT * body_k), Color(edge, 0.12 + 0.36 * fade),
-					(2.0 + 4.0 * fade) * size_k, true)
+					path[j] + Vector2(0, -BODY_HEIGHT * body_k), Color(edge, opacity),
+					(1.5 + 3.3 * fade) * size_k, true)
 		# The recorded arc replaces only the generic straight line; bubbles, leaves,
 		# smoke and other move-specific particles keep their own silhouette.
-		if trail != "line" or path.size() <= 1 or low:
+		if not show_path or (not traced and trail != "line"):
 			_draw_trail(ci, trail if not low and not reflected else "line", pos, dir, edge, size_k, _time + seed_offset)
 		if reflected:
 			var side := dir.orthogonal() * 6.0 * size_k
 			var tail := pos - dir * 15.0 * size_k
 			ci.draw_polyline(PackedVector2Array([tail + side, pos, tail - side]), edge, 4.0 * size_k, true)
 		_draw_travel_shape(ci, shape, pos, dir, col.lerp(edge, 0.78), size_k, _time + seed_offset)
-		if reflected:
+		if reflected or primary:
 			ci.draw_circle(pos, 2.5 * size_k, col.lightened(0.4))
 
 

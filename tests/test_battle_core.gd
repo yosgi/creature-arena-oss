@@ -18,6 +18,8 @@ const EVENT_FIELDS := {
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
 	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
 	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction", "hold"],
+	"dash_started": ["unit_id", "side", "move_id", "position", "direction"],
+	"projectile_dodged": ["unit_id", "side", "move_id", "position", "direction"],
 	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],

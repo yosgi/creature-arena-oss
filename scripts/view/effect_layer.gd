@@ -24,7 +24,7 @@ enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHAR
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
 	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
 	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE, ATTACK_SWEEP,
-	BALL_ENTER, HIT_ARC, DUST, CLASH_CONTACT }
+	BALL_ENTER, HIT_ARC, DUST, CLASH_CONTACT, SIGNATURE_SCENE }
 
 const BALL_RED := Color("ec3b35")
 const BALL_DARK := Color("1d1f24")
@@ -228,9 +228,11 @@ func spawn_dust(pos: Vector2, dir: Vector2, size: float, color: Color, kick: boo
 
 # Signature silhouettes for familiar moves. These draw from the same capped effect pool
 # as ordinary particles, so a crowded mobile battle cannot grow an unbounded scene tree.
-func spawn_attack_sweep(origin: Vector2, direction: Vector2, radius: float, half_angle: float, color: Color) -> void:
+func spawn_attack_sweep(origin: Vector2, direction: Vector2, radius: float, half_angle: float,
+		color: Color, finisher: bool = false, reverse: bool = false) -> void:
 	_push({"kind": Kind.ATTACK_SWEEP, "pos": origin, "angle": direction.angle(), "half_angle": half_angle,
-		"r": radius, "color": color, "life": 0.18, "t": 0.0})
+		"r": radius, "color": color, "life": 0.24 if finisher else 0.18, "t": 0.0,
+		"strength": 1.55 if finisher else 1.0, "reverse": reverse})
 
 
 func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, color: Color,
@@ -242,6 +244,19 @@ func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, co
 		return
 	_push({"kind": kinds[style], "pos": origin, "to": target, "color": color,
 		"s": scale, "life": maxf(0.15, life), "t": 0.0, "seed": randi() % 997, "steady": steady})
+
+
+func spawn_signature_scene(style: String, start: Vector2, end: Vector2, radius: float, life: float, released: bool, charge_id: String = "") -> void:
+	_push({"kind": Kind.SIGNATURE_SCENE, "pos": start, "to": end, "r": radius,
+		"life": maxf(life, 0.04), "t": 0.0, "color": Color.WHITE, "style": style, "released": released, "charge_id": charge_id})
+
+
+func cancel_signature_charge(id: String) -> void:
+	if id == "":
+		return
+	for i in range(_effects.size() - 1, -1, -1):
+		if _effects[i].get("charge_id") == id:
+			_effects.remove_at(i)
 
 
 func spawn_clash_contact(pos: Vector2, axis: Vector2, first: Color, second: Color, life: float, scale: float) -> void:
@@ -497,6 +512,8 @@ func _draw() -> void:
 				_draw_attack_sweep(e, p)
 			Kind.CLASH_CONTACT:
 				_draw_clash_contact(e, p)
+			Kind.SIGNATURE_SCENE:
+				_draw_signature_scene(e, p)
 			Kind.MOVE_WAVE:
 				_draw_move_wave(e, p)
 			Kind.MOVE_BEAM:
@@ -1473,6 +1490,141 @@ func _draw_move_wave(e: Dictionary, p: float) -> void:
 		draw_circle(q, (2.0 + float(i % 2)) * scale, Color(0.88, 0.98, 1.0, fade))
 
 
+func _draw_signature_scene(e: Dictionary, p: float) -> void:
+	var start: Vector2 = e["pos"]
+	var end: Vector2 = e["to"]
+	var radius := float(e["r"])
+	var style := str(e["style"])
+	var released := bool(e["released"])
+	var axis := start.direction_to(end) if start.distance_squared_to(end) > 1.0 else Vector2.UP
+	var side := axis.orthogonal()
+	var alpha := minf(1.0, (1.0 - p) * 4.0)
+	if alpha < 0.025:
+		return
+	match style:
+		"mew", "mewtwo":
+			draw_psychic_focus(self, start, radius, style == "mewtwo", p, p * 1.8)
+		"mew_impact", "mewtwo_impact":
+			var heavy := style == "mewtwo_impact"
+			var color := Color("be9aff") if heavy else Color("ffb8e8")
+			var spread := minf(1.0, p * 3.7 + 0.12)
+			draw_circle(start, radius * 0.29 * spread, Color(color, 0.21 * alpha))
+			var count := _scaled(8 if heavy else 6)
+			for i in count:
+				var a := TAU * float(i) / float(count) + 0.16 * sin(float(i) * 2.7)
+				var ray := Vector2.from_angle(a)
+				var q := start + ray * radius * (0.22 + 0.59 * spread)
+				var edge := ray.orthogonal() * (4.7 if heavy else 2.6) * alpha
+				draw_colored_polygon(PackedVector2Array([q + ray * 13.0, q + edge, q - ray * 18.0, q - edge]),
+					Color(color.lightened(0.38), alpha))
+			if heavy:
+				var top := start - Vector2(0, radius * 1.16 * alpha)
+				var foot := start + Vector2(0, 11.0)
+				var rim := Vector2(22.0 * alpha, 0)
+				draw_colored_polygon(PackedVector2Array([top, start - rim - Vector2(0, 15), foot, start + rim - Vector2(0, 15)]),
+					Color("7752d0", alpha * 0.8))
+				draw_colored_polygon(PackedVector2Array([top.lerp(start, 0.16), start - rim * 0.45, foot, start + rim * 0.45]),
+					Color("f1e6ff", alpha))
+			draw_arc(start, radius * spread, 0.0, TAU, 40, Color(color, alpha * 0.59), 3.0 if heavy else 2.0, true)
+		"fire":
+			if released:
+				var tip := start.lerp(end, minf(1.0, p * 4.1))
+				var tail := start.lerp(end, maxf(0.0, p * 1.5 - 0.45))
+				draw_line(tail, tip, Color("fc6a31", 0.54 * alpha), 33.0 * alpha, true)
+				draw_line(tail, tip, Color("ffd476", alpha), 12.0 * alpha, true)
+				for i in _scaled(6):
+					var along := fposmod(p * 3.0 + float(i) * 0.18, 1.0)
+					var q := tail.lerp(tip, along) + side * sin(float(i) * 3.4) * 12.0
+					draw_colored_polygon(PackedVector2Array([q + axis * 8.0, q - axis * 3.0 + side * 3.0,
+						q - axis * 21.0, q - axis * 3.0 - side * 3.0]), Color("fff0b4", alpha))
+			else:
+				_draw_muzzle_charge(start, axis, p, Color("ff8d3d"), false)
+		"fire_impact":
+			var burst := minf(1.0, p * 5.0 + 0.15)
+			var color := Color("ff8b40")
+			draw_circle(start, radius * 0.24 * burst, Color("ffe8a0", alpha * 0.5))
+			draw_arc(start, radius * burst, 0.0, TAU, 40, Color(color, alpha * 0.55), 3.0, true)
+			for i in _scaled(10):
+				var ray := Vector2.from_angle(float(i) * 2.4)
+				var root := start + ray * radius * (0.12 + 0.68 * burst)
+				var height := (20.0 + 32.0 * absf(sin(float(i) * 2.8))) * alpha
+				var tilt := 13.0 * ray.x
+				var tip := root + Vector2(tilt, -height)
+				var width := (7.0 + float(i % 3) * 2.0) * alpha
+				var bend := root + Vector2(tilt * 0.32, -height * 0.52)
+				var shoulder := Vector2(width * 0.77, 0.0)
+				draw_colored_polygon(PackedVector2Array([root - Vector2(width, 0.0), bend - shoulder, tip, bend + shoulder,
+					root + Vector2(width, 0.0)]), Color("fa522a", alpha))
+				draw_colored_polygon(PackedVector2Array([root - Vector2(width * 0.48, 0.0), root + Vector2(tilt * 0.45, -height * 0.65),
+					root + Vector2(width * 0.45, 0.0)]), Color("ffdf75", alpha))
+				var ember := root + ray * (10.0 + 13.0 * p) - Vector2(0, height + 13.0)
+				draw_circle(ember, 2.5 * alpha, Color("ffe8a0", alpha))
+		"water":
+			if released:
+				draw_pressure_stream(self, start, start.lerp(end, minf(1.0, 0.3 + p * 7.0)), radius, p * 0.56, alpha)
+			else:
+				_draw_muzzle_charge(start, axis, p, Color("80ddff"), true)
+		"vines":
+			if released:
+				var raise := minf(1.0, 0.03 + p * 5.0)
+				var green := Color("6bb74d", alpha)
+				var tip_color := Color("c6eb78", alpha)
+				for i in range(-1, 2):
+					var root := start + side * float(i) * radius * 0.34
+					var bend := Vector2(float(i) * 10.0, -radius * 0.64) * raise
+					var tip := root + bend + axis * radius * 0.26 * raise
+					var vine := PackedVector2Array([root, root + bend * 0.55 - axis * radius * 0.14 * raise, tip])
+					draw_polyline(vine, Color("304831", alpha), 12.0, true)
+					draw_polyline(vine, green, 7.0, true)
+					draw_line(vine[1], tip, tip_color, 3.0, true)
+					draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(10.0, -7.0) * raise,
+						tip + Vector2(19.0, -12.0) * raise, tip + Vector2(12.0, -1.0) * raise]), tip_color)
+				draw_arc(start, radius * (0.6 + p * 0.4), 0.0, TAU, 36, Color(green, alpha * 0.73), 3.0)
+			else:
+				_draw_muzzle_charge(start, axis, p, Color("aee16a"), false)
+
+
+func _draw_muzzle_charge(at: Vector2, axis: Vector2, p: float, color: Color, water: bool) -> void:
+	var shift := Vector2(0, 6.0 * p) if water else Vector2.ZERO
+	var focus := at + axis * (12.0 + 10.0 * p) + shift
+	var size := lerpf(3.0, 12.0, p)
+	draw_circle(focus, size, Color(color, 0.41))
+	draw_circle(focus, size * 0.49, color.lightened(0.52))
+	for i in _scaled(7):
+		var phase := fposmod(p * 3.0 + float(i) * 0.19, 1.0)
+		var ray := Vector2.from_angle(float(i) * 2.4)
+		var q := focus + ray * lerpf(39.0, size, phase)
+		draw_line(q, q - ray * 7.0, Color(color.lightened(0.2), 0.35 + 0.55 * phase), 2.0, true)
+
+
+static func draw_pressure_stream(ci: CanvasItem, start: Vector2, end: Vector2, width: float, clock: float, alpha: float) -> void:
+	var direction := start.direction_to(end)
+	var normal := direction.orthogonal()
+	ci.draw_line(start, end, Color("1671ad", 0.49 * alpha), width * 0.52, true)
+	ci.draw_line(start, end, Color("54c9ff", 0.75 * alpha), width * 0.36, true)
+	ci.draw_line(start, end, Color("d7f9ff", 0.85 * alpha), width * 0.13, true)
+	for i in 7:
+		var along := fposmod(clock * 3.9 + float(i) / 7.0, 1.0)
+		var at := start.lerp(end, along) + normal * sin(float(i) * 5.1) * width * 0.19
+		ci.draw_line(at - direction * minf(20.0, start.distance_to(at) * 0.5), at,
+			Color("e2faff", alpha * sin(PI * along)), 2.0, true)
+
+
+static func draw_psychic_focus(ci: CanvasItem, center: Vector2, radius: float, heavy: bool, progress: float, clock: float) -> void:
+	var color := Color("a280ed") if heavy else Color("ffaee6")
+	var reach := radius * lerpf(0.78, 0.13, progress)
+	for i in 6:
+		var angle := TAU * float(i) / 6.0 + clock * (0.9 if heavy else 3.6)
+		var ray := Vector2.from_angle(angle)
+		var q := center + ray * reach
+		if heavy:
+			ci.draw_line(q + ray * 13.0, q - ray * 5.0, Color(color, 0.76), 4.0, true)
+		else:
+			ci.draw_arc(center, reach, angle, angle + 0.42, 8, Color(color, 0.62), 2.2, true)
+			ci.draw_circle(q, 3.6, Color("ffe9ff", 0.82))
+	ci.draw_circle(center, lerpf(3.0, 11.0, progress), Color(color.lightened(0.36), 0.67))
+
+
 func _draw_attack_sweep(e: Dictionary, p: float) -> void:
 	var position: Vector2 = e["pos"]
 	var color: Color = e["color"]
@@ -1480,21 +1632,23 @@ func _draw_attack_sweep(e: Dictionary, p: float) -> void:
 	var half := float(e["half_angle"])
 	if radius <= 2.0 or half <= 0.0:
 		return
-	var start := float(e["angle"]) - half
-	var tip := start + 2.0 * half * minf(1.0, p * 2.8 + 0.08)
-	var tail := maxf(start, tip - 1.45)
+	var turn := -1.0 if bool(e["reverse"]) else 1.0
+	var start := float(e["angle"]) - half * turn
+	var tip := 2.0 * half * minf(1.0, p * 2.8 + 0.08)
+	var tail := maxf(0.0, tip - 1.45)
+	var strength := float(e["strength"])
 	var alpha := minf(1.0, (1.0 - p) * 2.1)
 	var edge := PackedVector2Array()
 	var blade := PackedVector2Array()
 	for i in 13:
 		var along := float(i) / 12.0
-		var ray := Vector2.from_angle(lerpf(tail, tip, along))
+		var ray := Vector2.from_angle(start + lerpf(tail, tip, along) * turn)
 		edge.append(position + ray * radius)
-		blade.append(position + ray * (radius - 2.0 - sin(PI * along) * 11.0))
+		blade.append(position + ray * (radius - 2.0 - sin(PI * along) * 11.0 * strength))
 	blade.reverse()
 	blade.append_array(edge)
 	draw_colored_polygon(blade, Color(color, 0.65 * alpha))
-	draw_polyline(edge, Color(color.lightened(0.68), alpha), 2.2, true)
+	draw_polyline(edge, Color(color.lightened(0.68), alpha), 2.2 * strength, true)
 
 
 func _draw_clash_contact(e: Dictionary, p: float) -> void:

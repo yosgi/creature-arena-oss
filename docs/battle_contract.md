@@ -263,6 +263,10 @@ func load_snapshot(snap: Dictionary) -> void     # 客户端镜像：用快照�
 - `projectile_split` 标出分裂点和原方向。两支弹道各发出一条带 `split_child` 标记的发射事件。
 - `projectile_deflected` 标出反弹点、招式和新的持有者。被拨回的弹沿反方向飞行，同一发只可反弹一次。
 - `attack_pattern_warning`、`attack_pattern_resolved` 和 `attack_pattern_cancelled` 表示普通招式的预警、释放和取消。定时攻击共享快照中的 `telegraphs`，以 `pattern` 字段区分。扇形还包含弧度制的 `half_angle`。
+- `dash_started` 包含突进起点 `position` 和 `direction`。发生硬直的 `dash_missed` 和 `melee_missed` 带秒数 `recovery`。
+- `projectile_dodged` 只在弹道已越过原站位时发送，`position` 是闪避前的位置。分叉弹的快照用 `split_center` 和 `split_child` 保留主弹与两翼的外观。
+- 连段的 `attack_pattern_resolved` 带从 0 开始的 `beat`，末段标注 `finisher`。主动破盾通过 `shield_expired.broken` 区别于到期。来自投射物的 `damage.incoming` 是弹道的实际方向。
+- 疯狂植物的预警与三次破土使用同一条路径。各段只在自己的标记范围内命中。
 - 快照额外携带投射物轨迹参数、剩余弹重和反弹次数。`bubble_bursts` 继续记录未发射的连射批次。
 
 ## 画面、HUD、应用层接口

@@ -322,6 +322,12 @@ func _test_sound_design_mapping() -> void:
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "protect"}, "player") == "protect", "protect")
 	var clash_cues := {"projectile_cut": "projectile_cut", "projectile_deflected": "projectile_return",
 		"melee_clash": "blade_lock", "beam_clash": "beam_pressure"}
+	_check(p.resolve_event({"type": "projectile_launched", "pattern": "burst"}, "player") == "burst_shot", "each burst shot has its own beat")
+	_check(p.resolve_event({"type": "projectile_launched", "pattern": "fan"}, "player") == "", "simultaneous pellets do not stack launch audio")
+	_check(p.resolve_event({"type": "attack_pattern_resolved", "pattern": "combo", "finisher": true}, "player") == "combo_finish", "combo finisher has a heavier sound")
+	_check(p.resolve_event({"type": "shield_expired", "broken": true}, "player") == "shield_break", "breaking a shield plays a crack")
+	_check(p.resolve_event({"type": "shield_expired"}, "player") == "", "an expired shield is silent")
+	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_hydro_cannon"}, "player") == "water_pressure", "Hydro Cannon releases with sustained pressure")
 	for event in clash_cues:
 		var cue: String = clash_cues[event]
 		_check(p.resolve_event({"type": event, "unit_id": "player_0"}, "player") == cue, "%s has its own cue" % event)

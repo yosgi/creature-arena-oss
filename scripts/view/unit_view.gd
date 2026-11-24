@@ -107,6 +107,12 @@ var hp_shown := 1.0              # 缓动显示的 HP
 var hp_lag := 1.0                # 受击后延迟下落的白色残影
 var visible := true
 # 攻击前摇
+var signature_recoil := Vector2.ZERO
+var root_close_left := 0.0
+var shield_hit_left := 0.0
+var shield_hit_side := Vector2.UP
+var recovery_cue_left := 0.0
+var recovery_cue_total := 0.0
 var _clash_pose_left := 0.0
 var windup_total := 0.0
 var windup_t := -1.0             # <0 表示没有前摇
@@ -284,6 +290,10 @@ func update(delta: float, u) -> void:
 		_on_state_changed(state, s)
 		state = s
 	_clash_pose_left = maxf(0.0, _clash_pose_left - delta) if state in ["attacking", "recovering", "idle"] else 0.0
+	signature_recoil = signature_recoil.move_toward(Vector2.ZERO, delta * 62.0)
+	root_close_left = maxf(0.0, root_close_left - delta)
+	shield_hit_left = maxf(0.0, shield_hit_left - delta)
+	recovery_cue_left = maxf(0.0, recovery_cue_left - delta)
 	hurt_timer = maxf(0.0, hurt_timer - vd)
 	flash_timer = maxf(0.0, flash_timer - vd)
 	shake_timer = maxf(0.0, shake_timer - vd)
@@ -638,7 +648,12 @@ func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) ->
 
 func posed_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
 	var rect := sprite_rect(tex, extra_scale)
-	return motion.apply(rect, position - Vector2(0, hop_height)) if faint_time < 0.0 else rect
+	if faint_time < 0.0:
+		rect = motion.apply(rect, position - Vector2(0, hop_height))
+		rect.position += signature_recoil
+		if state == "channeling" and motion.phase == "prepare" and windup_move_id.get_slice("@", 0) in ["hydro_cannon", "canon_hydro_cannon"]:
+			rect.position.y += 5.0 * smoothstep(0.0, 0.55, motion.progress())
+	return rect
 
 
 # 透明度：入场闪烁渐显、倒地淡出

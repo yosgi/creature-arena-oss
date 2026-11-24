@@ -18,6 +18,8 @@ const EVENT_FIELDS := {
 	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
 	"ai_state_changed": ["unit_id", "state", "target_id"],
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
+	"dash_started": ["unit_id", "side", "move_id", "position", "direction"],
+	"projectile_dodged": ["unit_id", "side", "move_id", "position", "direction"],
 	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
 	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
 	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction", "hold"],
@@ -1815,7 +1817,7 @@ func _test_default_teams_even() -> void:
 # signature_cancelled 的覆盖在 test_battle_cards.gd。
 func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
-		if type in ["dash_missed", "melee_missed", "melee_clash", "projectile_clash", "projectile_ricochet",
+		if type in ["dash_started", "projectile_dodged", "dash_missed", "melee_missed", "melee_clash", "projectile_clash", "projectile_ricochet",
 				"beam_clash", "projectile_split", "projectile_deflected", "projectile_cut", "attack_pattern_warning", "attack_pattern_resolved", "attack_pattern_cancelled"]:
 			continue # Covered by the movement and melee fixtures.
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5

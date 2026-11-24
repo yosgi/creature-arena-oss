@@ -314,7 +314,7 @@ func _think(sim, u, dt: float) -> void:
 	if not no_act and u.action_cooldown <= TIME_EPSILON and _try_cut_projectiles(sim, u, t):
 		return
 	# 5) 来袭投射物：横向闪避
-	var dodge := _projectile_dodge_dir(sim, u) if not immobile else Vector2.ZERO
+	var dodge := _projectile_dodge_dir(sim, u, true) if not immobile else Vector2.ZERO
 	if dodge != Vector2.ZERO:
 		sim.set_unit_state(u, "seeking", String(t["id"]))
 		_steer(sim, u, dodge, 1.0, INF, dt)
@@ -1155,6 +1155,9 @@ func _start_dash(sim, u, mv: Dictionary) -> void:
 	var spd: float = maxf(1.0, float(mv.get("dash_speed", 400.0)))
 	_mem(u)["dash"] = {"move_id": u.current_move_id, "time_left": float(mv.get("range", 0.0)) / spd + 0.25, "speed": spd,
 		"distance_left": maxf(0.0, float(profile.get("distance", mv.get("dash_distance", INF))))}
+	var heading: Vector2 = u.position.direction_to(t.position)
+	sim.emit_event("dash_started", {"unit_id": u.id, "side": u.side, "move_id": u.current_move_id,
+		"position": u.position, "direction": heading})
 	sim.identity.on_cast(sim, u, u.current_move_id)
 
 
@@ -1231,7 +1234,7 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 	u.action_time_left = recovery
 	sim.set_unit_state(u, "recovering", u.target_id)
 	sim.emit_event("dash_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id,
-		"move_id": move_id, "position": u.position, "direction": heading})
+		"move_id": move_id, "position": u.position, "direction": heading, "recovery": recovery})
 	sim.identity.on_dash_end(sim, u, target, move_id, false)
 
 
@@ -1827,7 +1830,7 @@ func _dash_dodge_dir(sim, u) -> Vector2:
 
 
 # 来袭敌方投射物的横向闪避方向（单位向量）；无需闪避返回 ZERO。靠墙时选离墙的一侧。
-func _projectile_dodge_dir(sim, u) -> Vector2:
+func _projectile_dodge_dir(sim, u, track: bool = false) -> Vector2:
 	for p in sim.projectiles:
 		if sim.same_team(String(p["side"]), u.side):
 			continue
@@ -1853,5 +1856,10 @@ func _projectile_dodge_dir(sim, u) -> Vector2:
 		var probe: Vector2 = u.position + perp * sign * 40.0
 		if sim.arena.is_blocked(probe, u.radius):
 			sign = -sign
+		if track and absf(side_off) < u.radius:
+			var origins: Dictionary = p.get("dodge_origins", {})
+			if not origins.has(u.id):
+				origins[u.id] = u.position
+				p["dodge_origins"] = origins
 		return perp * sign
 	return Vector2.ZERO

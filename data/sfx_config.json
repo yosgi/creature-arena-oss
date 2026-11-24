@@ -261,6 +261,14 @@
     "move_ice": {"path": "res://assets/audio/moves/ice.ogg", "volume_db": -12.0, "pitch_jitter": 0.02, "min_interval": 0.8, "max_concurrent": 1, "priority": 2},
     "move_psychic": {"path": "res://assets/audio/moves/magic.ogg", "volume_db": -10.0, "pitch": 1.12, "pitch_jitter": 0.01, "min_interval": 0.5, "max_concurrent": 1, "priority": 2},
     "move_drain": {"path": "res://assets/audio/moves/drain.ogg", "volume_db": -11.0, "pitch_jitter": 0.0, "min_interval": 1.2, "max_duration": 1.2, "fade_out": 0.2, "max_concurrent": 1, "priority": 2},
+    "burst_shot": {"path": "res://assets/audio/projectile_cut.ogg", "volume_db": -13.0, "pitch": 1.62, "pitch_jitter": 0.05, "min_interval": 0.054, "max_duration": 0.09, "max_concurrent": 3, "priority": 1},
+    "combo_tap": {"path": "res://assets/audio/projectile_cut.ogg", "volume_db": -11.0, "pitch": 1.27, "pitch_jitter": 0.06, "min_interval": 0.085, "max_concurrent": 2, "priority": 1},
+    "combo_finish": {"path": "res://assets/audio/blade_lock.ogg", "volume_db": -9.0, "pitch": 1.18, "pitch_jitter": 0.02, "min_interval": 0.16, "max_duration": 0.15, "max_concurrent": 2, "priority": 2},
+    "wall_ping": {"path": "res://assets/audio/projectile_return.ogg", "volume_db": -9.0, "pitch": 1.4, "pitch_jitter": 0.0, "min_interval": 0.14, "max_concurrent": 2, "priority": 2},
+    "shield_break": {"path": "res://assets/audio/shield_break.ogg", "volume_db": -5.0, "pitch_jitter": 0.0, "min_interval": 0.15, "max_concurrent": 2, "priority": 2},
+    "fire_charge": {"path": "res://assets/audio/ult_fire_charge.ogg", "volume_db": -9.0, "pitch_jitter": 0.0, "min_interval": 0.5, "max_concurrent": 1, "priority": 2},
+    "fire_ignite": {"path": "res://assets/audio/ult_fire_ignite.ogg", "volume_db": -7.0, "pitch_jitter": 0.0, "min_interval": 0.5, "max_concurrent": 1, "priority": 3},
+    "water_pressure": {"path": "res://assets/audio/ult_water_pressure.ogg", "volume_db": -8.0, "pitch_jitter": 0.0, "min_interval": 0.6, "max_concurrent": 1, "priority": 3},
     "move_petal": {"path": "res://assets/audio/moves/magic.ogg", "volume_db": -12.0, "pitch": 1.35, "pitch_jitter": 0.02, "min_interval": 0.5, "max_concurrent": 1, "priority": 2}
   },
   "move_sounds": {
@@ -276,7 +284,11 @@
     "roster_ice_ultimate_plus": {"cast": "move_beam_charge", "impact": "move_ice"},
     "psychic": {"cast": "move_psychic", "impact": "move_psychic"},
     "leech_seed": {"cast": "move_petal", "impact": "move_drain", "status": "move_drain"},
-    "petal_dance": {"cast": "move_petal", "impact": "move_petal"}
+    "petal_dance": {"cast": "move_petal", "impact": "move_petal"},
+    "blast_burn": {"cast": "fire_charge", "resolve": "fire_ignite", "pulse": "signature_hit"},
+    "hydro_cannon": {"cast": "move_water_cast", "resolve": "water_pressure", "pulse": ""},
+    "frenzy_plant": {"cast": "move_petal", "pulse": "move_earth_hit"},
+    "future_sight": {"cast": "move_psychic"}
   },
   "type_sounds": {
     "electric": {"impact": "hit_electric"},
@@ -321,7 +333,9 @@
       "sfx": "signature_ready"
     },
     "signature_telegraph": "signature_telegraph",
-    "ultimate_pulse": "signature_hit",
+    "ultimate_pulse": {"cases": [
+      {"equals": {"move_id": "canon_future_sight", "form": "mew"}, "sfx": "move_psychic"}
+    ], "sfx": "signature_hit"},
     "signature_resolved": {
       "cases": [
         {
@@ -347,6 +361,13 @@
     "beam_clash": "beam_pressure",
     "projectile_deflected": "projectile_return",
     "projectile_cut": "projectile_cut",
+    "projectile_launched": {"cases": [{"in": {"pattern": ["burst", "stagger"]}, "sfx": "burst_shot"}]},
+    "attack_pattern_resolved": {"cases": [
+      {"equals": {"pattern": "combo", "finisher": true}, "sfx": "combo_finish"},
+      {"equals": {"pattern": "combo"}, "sfx": "combo_tap"}
+    ]},
+    "projectile_ricochet": "wall_ping",
+    "shield_expired": {"cases": [{"equals": {"broken": true}, "sfx": "shield_break"}]},
     "heal": {
       "side_from": "unit_id",
       "sfx": "heal"

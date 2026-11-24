@@ -114,6 +114,8 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 
 static func _contact(sim, u, move_id: String, move: Dictionary, profile: Dictionary, shape: Dictionary) -> void:
 	var kind := String(profile["kind"])
+	if kind == "combo":
+		shape["beat"] = 0
 	var hits := strike(sim, u, move_id, profile, shape)
 	if not u.is_on_field() or not u.is_alive() or sim.is_over:
 		return
@@ -122,12 +124,14 @@ static func _contact(sim, u, move_id: String, move: Dictionary, profile: Diction
 		var interval := float(profile["interval"])
 		for beat in range(1, count):
 			var follow := area(u.position, u.facing, u.radius, move, profile, beat)
+			follow["beat"] = beat
+			follow["finisher"] = beat == count - 1
 			sim.queue_attack_pattern(u, move_id, follow, profile, interval * beat)
 		sim._begin_recovery(u, maxf(float(profile.get("recovery", 0.0)), interval * (count - 1) + 0.08))
 	elif hits == 0 and profile.has("recovery"):
 		sim._begin_recovery(u, float(profile["recovery"]))
 		sim.emit_event("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": u.target_id,
-			"move_id": move_id, "position": u.position})
+			"move_id": move_id, "position": u.position, "recovery": u.action_time_left})
 
 
 static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictionary, partner_hit: int = -1) -> int:

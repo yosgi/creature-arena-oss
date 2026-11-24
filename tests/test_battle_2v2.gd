@@ -18,6 +18,8 @@ const EVENT_FIELDS := {
 	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
 	"ai_state_changed": ["unit_id", "state", "target_id"],
 	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
+	"dash_started": ["unit_id", "side", "move_id", "position", "direction"],
+	"projectile_dodged": ["unit_id", "side", "move_id", "position", "direction"],
 	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
 	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
 	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction", "hold"],
