@@ -123,7 +123,8 @@ func _poll_conn(c: Conn, now: float) -> void:
 				return
 			var data: PackedByteArray = res[1]
 			c.buf.append_array(data)
-	if now - c.started > request_timeout:
+	var read_timeout := 40.0 if c.header_end >= 0 and str(c.request.get("target", "")).begins_with("/api/saves/") else request_timeout
+	if now - c.started > read_timeout:
 		_respond_error(c, 408, "request_timeout", "Request not received in time.", now)
 		return
 	if c.header_end < 0:

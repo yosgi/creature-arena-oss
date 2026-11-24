@@ -14,6 +14,7 @@ extends Node
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 
 const REQUEST_TIMEOUT := 10.0
+const CLOUD_REQUEST_TIMEOUT := 40.0
 
 var base_url := "http://localhost:8080"
 var protocol_version := 1
@@ -44,15 +45,15 @@ func coop_ack(claim_token: String, cb: Callable) -> void:
 
 
 func cloud_create(save_text: String, cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/saves/create", {"save": save_text}, "", cb)
+	_request(HTTPClient.METHOD_POST, "/api/saves/create", {"save": save_text}, "", cb, CLOUD_REQUEST_TIMEOUT)
 
 
 func cloud_read(code: String, cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/saves/read", {"code": code}, "", cb)
+	_request(HTTPClient.METHOD_POST, "/api/saves/read", {"code": code}, "", cb, CLOUD_REQUEST_TIMEOUT)
 
 
 func cloud_update(code: String, generation: int, save_text: String, cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/saves/update", {"code": code, "generation": generation, "save": save_text}, "", cb)
+	_request(HTTPClient.METHOD_POST, "/api/saves/update", {"code": code, "generation": generation, "save": save_text}, "", cb, CLOUD_REQUEST_TIMEOUT)
 
 
 # 建房请求体（纯函数，便于测试）
@@ -114,9 +115,9 @@ static func parse_response(result: int, status: int, body: PackedByteArray, expe
 	return out
 
 
-func _request(method: int, path: String, body: Dictionary, bearer: String, cb: Callable) -> void:
+func _request(method: int, path: String, body: Dictionary, bearer: String, cb: Callable, timeout: float = REQUEST_TIMEOUT) -> void:
 	var req := HTTPRequest.new()
-	req.timeout = REQUEST_TIMEOUT
+	req.timeout = timeout
 	add_child(req)
 	var headers := PackedStringArray(["Accept: application/json"])
 	var payload := ""

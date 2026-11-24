@@ -128,6 +128,7 @@ func _create_cloud() -> void:
 			_show_code(str(result["code"]))
 		else:
 			_open_dialog().show_message(Loc.t("progress.cloud.title"), _cloud_error(str(result.get("error", "network_error"))))
+	)
 
 
 func _show_code(code: String) -> void:
