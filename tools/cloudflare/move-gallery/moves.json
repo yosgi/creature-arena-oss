@@ -479,8 +479,9 @@
         "name": "水炮",
         "english": "Hydro Pump",
         "kind": "ultimate",
-        "animation": "clips/130-gyarados-canon_hydro_pump-4bf5b1e9cb4c.webp",
-        "still": "clips/130-gyarados-canon_hydro_pump-4bf5b1e9cb4c-still.webp"
+        "slot": -1,
+        "animation": "clips/130-gyarados-canon_hydro_pump-30aeb78897de.webp",
+        "still": "clips/130-gyarados-canon_hydro_pump-30aeb78897de-still.webp"
       },
       {
         "id": "canon_aqua_tail@gyarados",
@@ -488,8 +489,8 @@
         "english": "Aqua Tail",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/130-gyarados-canon_aqua_tail-gyarados-54cb22a8ce6c.webp",
-        "still": "clips/130-gyarados-canon_aqua_tail-gyarados-54cb22a8ce6c-still.webp"
+        "animation": "clips/130-gyarados-canon_aqua_tail-gyarados-6fd5bee2337c.webp",
+        "still": "clips/130-gyarados-canon_aqua_tail-gyarados-6fd5bee2337c-still.webp"
       },
       {
         "id": "canon_dragon_breath@gyarados",
@@ -497,8 +498,8 @@
         "english": "Dragon Breath",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/130-gyarados-canon_dragon_breath-gyarados-002c510a601f.webp",
-        "still": "clips/130-gyarados-canon_dragon_breath-gyarados-002c510a601f-still.webp"
+        "animation": "clips/130-gyarados-canon_dragon_breath-gyarados-4fe3f82eb97c.webp",
+        "still": "clips/130-gyarados-canon_dragon_breath-gyarados-4fe3f82eb97c-still.webp"
       },
       {
         "id": "adventure_undertow_fang",
@@ -506,8 +507,8 @@
         "english": "Undertow Fang",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/130-gyarados-adventure_undertow_fang-4d4000ad7ccc.webp",
-        "still": "clips/130-gyarados-adventure_undertow_fang-4d4000ad7ccc-still.webp"
+        "animation": "clips/130-gyarados-adventure_undertow_fang-c40a57180907.webp",
+        "still": "clips/130-gyarados-adventure_undertow_fang-c40a57180907-still.webp"
       }
     ],
     "id": "gyarados",
@@ -1253,8 +1254,9 @@
         "name": "重磅冲撞",
         "english": "Heavy Slam",
         "kind": "ultimate",
-        "animation": "clips/208-steelix-johto_steelix_heavy_slam-47bfbc5157d5.webp",
-        "still": "clips/208-steelix-johto_steelix_heavy_slam-47bfbc5157d5-still.webp"
+        "slot": -1,
+        "animation": "clips/208-steelix-johto_steelix_heavy_slam-cd4038f48ea7.webp",
+        "still": "clips/208-steelix-johto_steelix_heavy_slam-cd4038f48ea7-still.webp"
       },
       {
         "id": "johto_steelix_iron_tail",
@@ -1262,8 +1264,8 @@
         "english": "Iron Tail",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/208-steelix-johto_steelix_iron_tail-7b738d384013.webp",
-        "still": "clips/208-steelix-johto_steelix_iron_tail-7b738d384013-still.webp"
+        "animation": "clips/208-steelix-johto_steelix_iron_tail-cdf6f7392311.webp",
+        "still": "clips/208-steelix-johto_steelix_iron_tail-cdf6f7392311-still.webp"
       },
       {
         "id": "johto_steelix_dragon_breath",
@@ -1271,8 +1273,8 @@
         "english": "Dragon Breath",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/208-steelix-johto_steelix_dragon_breath-1efbc41bd917.webp",
-        "still": "clips/208-steelix-johto_steelix_dragon_breath-1efbc41bd917-still.webp"
+        "animation": "clips/208-steelix-johto_steelix_dragon_breath-efa36de51d4d.webp",
+        "still": "clips/208-steelix-johto_steelix_dragon_breath-efa36de51d4d-still.webp"
       },
       {
         "id": "adventure_stone_barricade",
@@ -1280,8 +1282,8 @@
         "english": "Stone Barricade",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/208-steelix-adventure_stone_barricade-bc9dfa3db407.webp",
-        "still": "clips/208-steelix-adventure_stone_barricade-bc9dfa3db407-still.webp"
+        "animation": "clips/208-steelix-adventure_stone_barricade-be0ed2fc03e4.webp",
+        "still": "clips/208-steelix-adventure_stone_barricade-be0ed2fc03e4-still.webp"
       }
     ],
     "id": "steelix",
@@ -1425,8 +1427,9 @@
         "name": "气旋攻击",
         "english": "Aeroblast",
         "kind": "ultimate",
-        "animation": "clips/249-lugia-johto_lugia_aeroblast-2301c908e087.webp",
-        "still": "clips/249-lugia-johto_lugia_aeroblast-2301c908e087-still.webp"
+        "slot": -1,
+        "animation": "clips/249-lugia-johto_lugia_aeroblast-500b1bafadbf.webp",
+        "still": "clips/249-lugia-johto_lugia_aeroblast-500b1bafadbf-still.webp"
       },
       {
         "id": "johto_lugia_extrasensory",
@@ -1434,8 +1437,8 @@
         "english": "Extrasensory",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/249-lugia-johto_lugia_extrasensory-f6e5afb73bdf.webp",
-        "still": "clips/249-lugia-johto_lugia_extrasensory-f6e5afb73bdf-still.webp"
+        "animation": "clips/249-lugia-johto_lugia_extrasensory-4d3aa2324d3f.webp",
+        "still": "clips/249-lugia-johto_lugia_extrasensory-4d3aa2324d3f-still.webp"
       },
       {
         "id": "johto_lugia_dragon_tail",
@@ -1443,8 +1446,8 @@
         "english": "Dragon Tail",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/249-lugia-johto_lugia_dragon_tail-a0680d9fd4d9.webp",
-        "still": "clips/249-lugia-johto_lugia_dragon_tail-a0680d9fd4d9-still.webp"
+        "animation": "clips/249-lugia-johto_lugia_dragon_tail-c92fad4840ea.webp",
+        "still": "clips/249-lugia-johto_lugia_dragon_tail-c92fad4840ea-still.webp"
       },
       {
         "id": "adventure_wind_break",
@@ -1452,8 +1455,8 @@
         "english": "Wind Break",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/249-lugia-adventure_wind_break-8ffd47fdf6ca.webp",
-        "still": "clips/249-lugia-adventure_wind_break-8ffd47fdf6ca-still.webp"
+        "animation": "clips/249-lugia-adventure_wind_break-6e63e2583c54.webp",
+        "still": "clips/249-lugia-adventure_wind_break-6e63e2583c54-still.webp"
       }
     ],
     "id": "lugia",
@@ -1468,8 +1471,9 @@
         "name": "神圣之火",
         "english": "Sacred Fire",
         "kind": "ultimate",
-        "animation": "clips/250-ho-oh-johto_ho_oh_sacred_fire-35d898dcdd3e.webp",
-        "still": "clips/250-ho-oh-johto_ho_oh_sacred_fire-35d898dcdd3e-still.webp"
+        "slot": -1,
+        "animation": "clips/250-ho-oh-johto_ho_oh_sacred_fire-2d56bb8f455a.webp",
+        "still": "clips/250-ho-oh-johto_ho_oh_sacred_fire-2d56bb8f455a-still.webp"
       },
       {
         "id": "johto_ho_oh_air_cutter",
@@ -1477,8 +1481,8 @@
         "english": "Air Cutter",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/250-ho-oh-johto_ho_oh_air_cutter-e05994b7d4aa.webp",
-        "still": "clips/250-ho-oh-johto_ho_oh_air_cutter-e05994b7d4aa-still.webp"
+        "animation": "clips/250-ho-oh-johto_ho_oh_air_cutter-e7f351b56907.webp",
+        "still": "clips/250-ho-oh-johto_ho_oh_air_cutter-e7f351b56907-still.webp"
       },
       {
         "id": "johto_ho_oh_flamethrower",
@@ -1486,8 +1490,8 @@
         "english": "Flamethrower",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/250-ho-oh-johto_ho_oh_flamethrower-f406ce3bd378.webp",
-        "still": "clips/250-ho-oh-johto_ho_oh_flamethrower-f406ce3bd378-still.webp"
+        "animation": "clips/250-ho-oh-johto_ho_oh_flamethrower-66c0cfe40b0d.webp",
+        "still": "clips/250-ho-oh-johto_ho_oh_flamethrower-66c0cfe40b0d-still.webp"
       },
       {
         "id": "adventure_sunfeather",
@@ -1495,8 +1499,8 @@
         "english": "Sunfeather",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/250-ho-oh-adventure_sunfeather-77c38ef27748.webp",
-        "still": "clips/250-ho-oh-adventure_sunfeather-77c38ef27748-still.webp"
+        "animation": "clips/250-ho-oh-adventure_sunfeather-bb0c41c98edf.webp",
+        "still": "clips/250-ho-oh-adventure_sunfeather-bb0c41c98edf-still.webp"
       }
     ],
     "id": "ho-oh",

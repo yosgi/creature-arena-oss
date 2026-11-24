@@ -93,6 +93,7 @@ func _run() -> void:
 	await _test_combat_circle_cues()
 	await _test_crit_feedback()
 	await _test_visual_scale()
+	_test_large_sprite_sizing()
 	await _test_enter_recall_faint_fx()
 	await _test_scene_moments()
 	Loc.set_locale("en")
@@ -113,6 +114,31 @@ func _check(cond: bool, msg: String) -> void:
 	checks += 1
 	if not cond:
 		failures.append(msg)
+
+
+func _test_large_sprite_sizing() -> void:
+	var lib := SpriteLibrary.new()
+	var v := UnitView.new()
+	v.position = Vector2(240, 340)
+	v.radius = 25.8
+	v.scale_shown = 1.55
+	v.sprites = lib.get_sprite_set("res://assets/pokemon/gyarados", Color.WHITE)
+	var tex: Texture2D = v.current_texture()
+	_check(tex != null and not v.sprites.is_placeholder, "sizing uses the real Gyarados sprite")
+	if tex == null:
+		return
+	var old_rect: Rect2 = v.sprite_rect(tex, v.current_scale(), lib.get_placeholder(Color.WHITE))
+	var new_rect: Rect2 = v.sprite_rect(tex, v.current_scale())
+	var foot: Vector2 = v.sprites.foot_offset / tex.get_size() + Vector2(0.5, 0.5)
+	_check(new_rect.size.x < old_rect.size.x * 0.60, "oversized silhouette takes up less arena space")
+	_check((new_rect.position + new_rect.size * foot).is_equal_approx(v.position), "oversized sprite keeps its foot anchor")
+	var silhouette: float = v.sprites.arena_standing_height * new_rect.size.y / tex.get_height()
+	_check(v.head_height() > silhouette and v.head_height() < silhouette + 16.0, "HP bar clears the scaled standing silhouette")
+	_check(is_equal_approx(v.radius, 25.8), "view resizing leaves the combat radius intact")
+	v.sprites = lib.get_sprite_set("res://assets/pokemon/pikachu", Color.WHITE)
+	tex = v.current_texture()
+	_check(tex != null and v.sprite_rect(tex, 1.0).size.is_equal_approx(tex.get_size() * UnitView.SPRITE_SCALE),
+		"ordinary sprites keep the standard draw scale")
 
 
 func _make_view(sim, lib = null) -> Node2D:

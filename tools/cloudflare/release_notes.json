@@ -11,7 +11,8 @@
     "主菜单新增训练模式。双方都能选择图鉴里的最终形态并保持满血。对手可以仅走位、走位并攻击或原地静止。",
     "巨钳螳螂大招十字剪使用两道交叉的锋刃，后续残影各自斩出一道刀光。",
     "单人冒险中，喷火龙可用地球上投抓起对手并砸向地面。水炮会限速扫射，水箭龟双炮齐发，电龙三束间断发射，洛奇亚的气旋攻击可弹墙。近距离对波会把双方推开，延长僵持。",
-    "网页主菜单新增招式图鉴，收录单人冒险 36 个最终形态的 144 段实机动画，包含普攻、常规技能、冒险技能和大招。妙蛙花每段疯狂植物会同时顶出三株藤蔓。"
+    "网页主菜单新增招式图鉴，收录单人冒险 36 个最终形态的 144 段实机动画，包含普攻、常规技能、冒险技能和大招。妙蛙花每段疯狂植物会同时顶出三株藤蔓。",
+    "缩小暴鲤龙、凤王、洛奇亚、大钢蛇等 9 个形态在战场上的贴图，并把血条对齐到新的轮廓上方。"
   ],
   "en": [
     "Spread shots show their fan and bursts have a beat for each shot. Guided shots leave curved trails, ricochets flash at the wall, and Mew's split shot highlights its three paths.",
@@ -25,6 +26,7 @@
     "Training Mode lets you choose either fighter from the final forms in the roster and practice with HP locked. Set the opponent to move only, move and attack, or stay still.",
     "Scizor’s X-Scissor draws two sharp crossing blades, followed by quick slashes from its afterimages.",
     "In Solo Adventure, Charizard grabs and slams foes with Seismic Toss. Hydro Pump sweeps at a capped speed, Blastoise fires twin jets, Ampharos fires in bursts, and Lugia can bank its beam off a wall. Close beam clashes push the two fighters apart and hold longer.",
-    "The web menu now has a Move Gallery with 144 in-game animations across the 36 Solo Adventure final forms, including basic attacks, regular skills, Adventure skills, and ultimates. Venusaur's Frenzy Plant sends up three vines on each strike."
+    "The web menu now has a Move Gallery with 144 in-game animations across the 36 Solo Adventure final forms, including basic attacks, regular skills, Adventure skills, and ultimates. Venusaur's Frenzy Plant sends up three vines on each strike.",
+    "Nine oversized battle sprites, including Gyarados, Ho-Oh, Lugia, and Steelix, have been resized, with their health bars aligned above the new silhouettes."
   ]
 }

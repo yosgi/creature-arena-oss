@@ -462,6 +462,8 @@ func body_height(base: float = 22.0) -> float:
 
 
 func head_height() -> float:
+	if sprites != null and sprites.arena_standing_height > 0.0:
+		return sprites.arena_standing_height * sprites.arena_draw_scale * SPRITE_SCALE * scale_shown + 9.0
 	return HEAD_H * maxf(1.0, scale_shown)
 
 
@@ -641,8 +643,9 @@ func _attack_frame_time(anim) -> float:
 func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) -> Rect2:
 	var src = sprite_set if sprite_set != null else sprites
 	var foot: Vector2 = src.foot_offset if src != null else Vector2(0, 4)
-	var size := tex.get_size() * SPRITE_SCALE * extra_scale
-	var center := position - foot * SPRITE_SCALE * extra_scale - Vector2(0, hop_height)
+	var draw_scale := SPRITE_SCALE * extra_scale * (float(src.arena_draw_scale) if src != null else 1.0)
+	var size := tex.get_size() * draw_scale
+	var center := position - foot * draw_scale - Vector2(0, hop_height)
 	return Rect2(center - size * 0.5, size)
 
 
