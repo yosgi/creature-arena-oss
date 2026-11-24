@@ -1614,22 +1614,56 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 				_draw_muzzle_charge(start, axis, p, Color("80ddff"), true)
 		"vines":
 			if released:
-				var raise := minf(1.0, 0.03 + p * 5.0)
-				var green := Color("6bb74d", alpha)
-				var tip_color := Color("c6eb78", alpha)
-				for i in range(-1, 2):
-					var root := start + side * float(i) * radius * 0.34
-					var bend := Vector2(float(i) * 10.0, -radius * 0.64) * raise
-					var tip := root + bend + axis * radius * 0.26 * raise
-					var vine := PackedVector2Array([root, root + bend * 0.55 - axis * radius * 0.14 * raise, tip])
-					draw_polyline(vine, Color("304831", alpha), 12.0, true)
-					draw_polyline(vine, green, 7.0, true)
-					draw_line(vine[1], tip, tip_color, 3.0, true)
-					draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(10.0, -7.0) * raise,
-						tip + Vector2(19.0, -12.0) * raise, tip + Vector2(12.0, -1.0) * raise]), tip_color)
-				draw_arc(start, radius * (0.6 + p * 0.4), 0.0, TAU, 36, Color(green, alpha * 0.73), 3.0)
+				_draw_vine_cluster(start, radius, p, alpha)
 			else:
 				_draw_muzzle_charge(start, axis, p, Color("aee16a"), false)
+
+
+func _draw_vine_cluster(center: Vector2, radius: float, progress: float, alpha: float) -> void:
+	var growth := smoothstep(0.0, 0.23, progress)
+	var earth_spread := smoothstep(0.0, 0.56, progress)
+	var earth_alpha := alpha * (1.0 - smoothstep(0.26, 0.9, progress))
+	var roots := [Vector2(0.0, -0.20), Vector2(-0.68, 0.15), Vector2(0.66, 0.29)]
+	var heights := [1.65, 1.23, 1.37]
+	var leans := [0.14, -0.36, 0.35]
+	for i in roots.size():
+		var base: Vector2 = center + roots[i] * radius
+		for j in 3:
+			var ray := Vector2.from_angle(float(j) * TAU / 3.0 + 0.4 + float(i) * 0.63)
+			var split := base + ray * radius * (0.08 + 0.20 * earth_spread)
+			var jag := split + ray.orthogonal() * radius * 0.07 * earth_spread
+			var edge := base + ray * radius * (0.14 + 0.38 * earth_spread)
+			draw_polyline(PackedVector2Array([base, split, jag, edge]), Color("583623", earth_alpha), 3.0, true)
+			var chip := split + ray * (5.0 + 11.0 * earth_spread) - Vector2(0, sin(earth_spread * PI) * (9.0 + float(j) * 5.0))
+			draw_colored_polygon(PackedVector2Array([chip + Vector2(-3, 1), chip + Vector2(1, -4),
+				chip + Vector2(5, -1), chip + Vector2(2, 4)]), Color("dbad6a", earth_alpha))
+	if growth <= 0.02:
+		return
+	for i in roots.size():
+		var base: Vector2 = center + roots[i] * radius
+		var sway := sin(progress * 10.0 + float(i) * 1.8) * 0.09 * growth
+		_draw_plant_vine(base, radius * float(heights[i]) * growth, radius * (float(leans[i]) + sway) * growth, growth, alpha)
+
+
+func _draw_plant_vine(base: Vector2, height: float, lean: float, growth: float, alpha: float) -> void:
+	var middle := base + Vector2(-lean * 0.33, -height * 0.42)
+	var shoulder := base + Vector2(lean * 0.45, -height * 0.74)
+	var tip := base + Vector2(lean, -height)
+	var wide := Vector2(9.0, 0.0) * growth
+	var edge := PackedVector2Array([base - wide, middle - wide, shoulder - wide * 0.56, tip,
+		shoulder + wide * 0.54, middle + wide * 0.72, base + wide])
+	draw_colored_polygon(edge, Color("293c25", alpha))
+	draw_colored_polygon(PackedVector2Array([base - wide * 0.62, middle - wide * 0.55,
+		shoulder - wide * 0.24, tip, shoulder + wide * 0.39, middle + wide * 0.44, base + wide * 0.66]), Color("62aa3c", alpha))
+	draw_polyline(PackedVector2Array([base - wide * 0.28, middle - wide * 0.22, shoulder, tip]), Color("b6dc64", alpha), 2.5 * growth, true)
+	for i in 2:
+		var joint := middle if i == 0 else shoulder
+		var sign_x := -1.0 if i == 0 else 1.0
+		var blade := Vector2(sign_x * (24.0 - float(i) * 4.0), -18.0) * growth
+		var bulge := blade.orthogonal().normalized() * 7.0 * growth
+		draw_colored_polygon(PackedVector2Array([joint, joint + blade * 0.54 + bulge, joint + blade,
+			joint + blade * 0.54 - bulge]), Color("3f7e34", alpha))
+		draw_line(joint, joint + blade * 0.85, Color("aada68", alpha), 2.0 * growth, true)
 
 
 func _draw_muzzle_charge(at: Vector2, axis: Vector2, p: float, color: Color, water: bool) -> void:

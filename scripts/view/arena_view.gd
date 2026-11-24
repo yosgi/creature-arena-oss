@@ -2405,8 +2405,8 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 			var center := focus - Vector2(0, BODY_HEIGHT * 0.7)
 			_fx.spawn_signature_scene("cross_echo", center, center + heading * 24.0, radius, 0.28, true)
 		"vines":
-			_fx.spawn_signature_scene("vines", focus, focus + dir * radius, radius, 0.49, true)
-			_ground.impact(focus, radius / 50.0)
+			_fx.spawn_signature_scene("vines", focus, focus + dir * radius, radius, 0.58, true)
+			_ground.impact(focus, radius / 42.0)
 		"water":
 			_signature_water_hits(hits, dir, col)
 		"fire", "mew", "mewtwo":
