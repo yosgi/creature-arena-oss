@@ -17,6 +17,7 @@ const ULTIMATE_PATH := "res://data/ultimate_profiles.json"
 const CURATED_MOVES_PATH := "res://data/curated_moves.json"
 const CURATED_LOADOUTS_PATH := "res://data/curated_loadouts_151.json"
 const ADVENTURE_MOVES_PATH := "res://data/adventure_moves.json"
+const ADVENTURE_ULTIMATES_PATH := "res://data/adventure_ultimates.json"
 const PARTNER_SUPPORT_PATH := "res://data/partner_support.json"
 # 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
 const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
@@ -785,7 +786,17 @@ func for_adventure() -> RefCounted:
 	cfg.merge_issues.assign(merge_issues)
 	cfg.identity_notes.assign(identity_notes)
 	var moves: Dictionary = cfg.section("moves")
+	var ultimates := _dict(JSON.parse_string(FileAccess.get_file_as_string(ADVENTURE_ULTIMATES_PATH)))
+	var signatures := _dict(ultimates.get("signatures"))
+	var sweeps := _dict(ultimates.get("sweeps"))
+	for id in sweeps:
+		for move_id in moves:
+			if String(move_id).get_slice("@", 0) == id and moves[move_id].get("kind") == "signature":
+				moves[move_id].merge(sweeps[id], true)
+				moves[move_id]["beam_guardable"] = true
+	cfg.data["adventure_ultimates"] = ultimates
 	var move_defs := _dict(doc.get("moves"))
+	move_defs.merge(_dict(ultimates.get("moves")))
 	var patterns: Dictionary = cfg.section("attack_patterns")
 	cfg.data["attack_patterns"] = patterns
 	for id in move_defs:
@@ -808,6 +819,8 @@ func for_adventure() -> RefCounted:
 		for stage in range(1, BattleUnit.max_stage_of(creature) + 1):
 			var entry := BattleUnit.stage_entry(creature, stage)
 			var form := String(entry.get("form_id", family))
+			if signatures.has(form) and moves.has(signatures[form]):
+				entry["signature"] = signatures[form]
 			var id := String(variants.get(form, base_id))
 			if not moves.has(id):
 				id = base_id

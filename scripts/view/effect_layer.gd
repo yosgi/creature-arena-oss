@@ -1524,6 +1524,18 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	if alpha < 0.025:
 		return
 	match style:
+		"toss_charge":
+			var f := smoothstep(0.12, 0.85, p)
+			for offset in [-1.0, 1.0]:
+				var claw := start + side * float(offset) * lerpf(34.0, 18.0, p)
+				draw_line(claw, claw + axis * (16.0 + 14.0 * f), Color("ffc78a", alpha * f), 3.0, true)
+		"toss_impact":
+			var spread := smoothstep(0.0, 0.78, p)
+			draw_arc(start, radius * maxf(0.06, spread), 0.0, TAU, 32, Color("c88356", alpha * 0.76), 4.0, true)
+			for i in _scaled(7):
+				var ray := Vector2.from_angle(TAU * float(i) / 7.0 + 0.21)
+				var at := start + ray * radius * spread
+				draw_line(at - ray * 10.0, at, Color("f6cc92", alpha), 3.0, true)
 		"cross_cut":
 			if released:
 				var slope := clampf(axis.x * 0.16, -0.16, 0.16)
@@ -1631,6 +1643,32 @@ func _draw_muzzle_charge(at: Vector2, axis: Vector2, p: float, color: Color, wat
 		var ray := Vector2.from_angle(float(i) * 2.4)
 		var q := focus + ray * lerpf(39.0, size, phase)
 		draw_line(q, q - ray * 7.0, Color(color.lightened(0.2), 0.35 + 0.55 * phase), 2.0, true)
+
+
+static func draw_tracking_stream(ci: CanvasItem, start: Vector2, end: Vector2, width: float, clock: float, color: Color, style: String) -> void:
+	if start.distance_squared_to(end) < 4.0:
+		return
+	if style == "water_cannon":
+		draw_pressure_stream(ci, start, end, width * 1.13, clock, 1.0)
+		return
+	var axis := start.direction_to(end)
+	var side := axis.orthogonal()
+	var tint := color if style != "energy" else color.lerp(Color("df95d6"), 0.6)
+	var core := width * (0.12 if style in ["wind", "electric"] else 0.25)
+	ci.draw_line(start, end, Color(tint, 0.32), width * 0.68, true)
+	ci.draw_line(start, end, Color(tint.lightened(0.55), 0.77), core, true)
+	if style != "wind":
+		ci.draw_line(start, end, Color("fff9e1", 0.83), core * 0.37, true)
+	for i in 7:
+		var along := fposmod(clock * (4.1 if style == "wind" else 3.0) + float(i) / 7.0, 1.0)
+		var point := start.lerp(end, along)
+		var across := side * sin(float(i) * 2.4 + clock * 16.0) * width * 0.28
+		var trail := minf(27.0, start.distance_to(point))
+		if style == "electric":
+			ci.draw_polyline(PackedVector2Array([point - axis * trail, point + across, point + axis * 10.0]),
+				Color(tint.lightened(0.62), 0.72), 2.0, true)
+		else:
+			ci.draw_line(point + across - axis * trail, point + across, Color(tint.lightened(0.75), 0.68), 2.0, true)
 
 
 static func draw_pressure_stream(ci: CanvasItem, start: Vector2, end: Vector2, width: float, clock: float, alpha: float) -> void:

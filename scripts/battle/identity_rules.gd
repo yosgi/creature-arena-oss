@@ -221,7 +221,7 @@ func _tick_motion(sim, u, dt: float) -> void:
 	var m := _st(u, "motion")
 	if m.is_empty():
 		return
-	if u.state == "channeling" or not u.is_on_field():
+	if (u.state == "channeling" and m.get("kind") != "beam_recoil") or not u.is_on_field() or sim.is_held_by_toss(u.id):
 		u.identity_state["motion"] = {}
 		return
 	if String(m.get("kind", "")) == "self_dash" and u.has_status("rooted"):
@@ -908,7 +908,7 @@ func _chain(sim, u, ef: Dictionary, ctx: Dictionary, pid: String, fp: bool, out:
 func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String, delay: float = 0.0) -> void:
 	if target == null or distance <= 0.0 or not target.is_on_field() or not target.is_alive():
 		return
-	if target.state == "channeling":
+	if target.state == "channeling" and kind != "beam_recoil":
 		return
 	var dur := clampf(duration, 0.0, lim(sim, "motion_duration_max"))
 	var offset := dir * distance

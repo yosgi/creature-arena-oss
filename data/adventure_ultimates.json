@@ -1,0 +1,32 @@
+{
+  "beam_clash_gap": 210.0,
+  "beam_clash_hold": 0.95,
+  "sweeps": {
+    "canon_hydro_pump": {"beam_turn_deg": 104.0, "beam_sweep_deg": 66.0, "beam_style": "water_jet"},
+    "hydro_cannon": {"beam_turn_deg": 60.0, "beam_sweep_deg": 42.0, "beam_style": "water_cannon", "beam_layout": "twin"},
+    "canon_hydro_cannon": {"beam_turn_deg": 60.0, "beam_sweep_deg": 42.0, "beam_style": "water_cannon", "beam_layout": "twin"},
+    "curated_hyper_beam": {"beam_turn_deg": 46.0, "beam_sweep_deg": 32.0, "beam_style": "energy"},
+    "johto_ampharos_zap_cannon": {"beam_turn_deg": 74.0, "beam_sweep_deg": 48.0, "beam_style": "electric", "beam_layout": "fan", "beam_burst_seconds": 0.24},
+    "johto_lugia_aeroblast": {"beam_turn_deg": 88.0, "beam_sweep_deg": 55.0, "beam_style": "wind", "beam_layout": "bounce", "beam_bounce_reach": 120.0}
+  },
+  "signatures": {
+    "charizard": "adventure_seismic_toss"
+  },
+  "moves": {
+    "adventure_seismic_toss": {
+      "display_name": "SEISMIC TOSS",
+      "kind": "signature",
+      "ultimate_pattern": "toss",
+      "type": "fighting",
+      "shape": "circle",
+      "range": 120.0,
+      "radius": 30.0,
+      "power": 49,
+      "windup": 0.72,
+      "toss_duration": 0.84,
+      "leave_field": false,
+      "vfx_color": "#ff9763",
+      "sfx": "hit_heavy"
+    }
+  }
+}

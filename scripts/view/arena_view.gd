@@ -282,6 +282,7 @@ var _camera_charge_id := ""
 var _camera_impact_left := 0.0
 var _interaction_camera_until := 0.0
 var _interaction_camera_level := 0
+var _beam_locks: Array[Dictionary] = []
 var _flash_t := 0.0
 var _flash_color := Color.WHITE
 var _ult_shake_until := -10.0       # 绝招震屏 / 闪白最近一次结束的时刻（多段间隔闸门）
@@ -438,6 +439,7 @@ func setup(p_sim, p_sprites) -> void:
 	_camera_impact_left = 0.0
 	_interaction_camera_until = 0.0
 	_interaction_camera_level = 0
+	_beam_locks.clear()
 	_flash_t = 0.0
 	_ult_shake_until = -10.0
 	_ult_flash_until = -10.0
@@ -1743,7 +1745,12 @@ func _sync_units(delta: float) -> void:
 		var effects = sim.get("ultimate_effects")
 		if effects is Array:
 			for effect in effects:
-				if effect is Dictionary and str(effect.get("pattern", "")) == "quake" and str(effect.get("owner_id", "")) == str(uid):
+				if not effect is Dictionary:
+					continue
+				if effect.get("pattern") == "toss" and str(uid) in [str(effect.get("owner_id", "")), str(effect.get("grabbed_id", ""))]:
+					v.hop_height = _toss_height(effect, str(uid))
+					break
+				if effect.get("pattern") == "quake" and str(effect.get("owner_id", "")) == str(uid):
 					var interval := maxf(0.1, float(effect.get("interval", 0.9)))
 					var phase := fposmod(float(effect.get("age", 0.0)), interval) / interval
 					v.hop_height = 11.0 if bool(effect.get("continuous_travel", false)) else 30.0 * sin(PI * phase)
@@ -1934,8 +1941,14 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 	if kind == "beam_clash":
 		var hold := float(ev.get("hold", AttackPatterns.BEAM_CLASH_HOLD))
 		var axis := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
-		_fx.spawn_clash_contact(point, axis, color, _move_color(str(ev["reply_move_id"])), hold, 1.7, true)
+		var caster = _views.get(str(ev.get("caster_id", "")))
+		var reply = _views.get(str(ev.get("reply_id", "")))
+		if caster != null and reply != null:
+			point = ground - Vector2(0, (caster.head_height() + reply.head_height()) * 0.38)
+		_fx.spawn_clash_contact(point, axis, color, _move_color(str(ev["reply_move_id"])), hold, 1.9 if ev.has("caster_id") else 1.7, true)
 		_camera_interaction(ground, 3, hold + 0.09)
+		if ev.has("caster_id") and ev.has("reply_id"):
+			_beam_locks.append({"event": ev.duplicate(), "end": _time + hold})
 		return
 	if kind == "projectile_deflected":
 		var id := str(ev["projectile_id"])
@@ -1987,6 +2000,8 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	var shape := str(ev.get("shape", "circle"))
 	var reach := float(ev.get("length", 0.0))
 	if ev["pattern"] == "beam":
+		if ev.get("clash_retreat", false):
+			return
 		var hold := float(ev.get("clash_hold", 0.0))
 		var tip := origin + facing * reach
 		if hold > 0.0:
@@ -2295,6 +2310,8 @@ func _on_card_played(ev: Dictionary) -> void:
 
 
 func _signature_scene(move_id: String, caster, form: String = "") -> String:
+	if _move(move_id).has("beam_style"):
+		return "sweep_beam"
 	match VfxLibrary.base_move_id(move_id, _move(move_id)):
 		"blast_burn":
 			return "fire"
@@ -2304,6 +2321,8 @@ func _signature_scene(move_id: String, caster, form: String = "") -> String:
 			return "vines"
 		"johto_scizor_x_scissor":
 			return "cross_cut"
+		"adventure_seismic_toss":
+			return "seismic_toss"
 		"canon_future_sight":
 			if form.is_empty() and caster != null:
 				var unit = _unit(str(caster.unit_id))
@@ -2316,7 +2335,10 @@ func _signature_scene(move_id: String, caster, form: String = "") -> String:
 func _cast_signature_scene(caster, target: Vector2, style: String, windup: float, id: String) -> void:
 	var at: Vector2 = _body(caster)
 	var length: float = caster.position.distance_to(target)
-	if style == "cross_cut":
+	if style == "seismic_toss":
+		var aim: Vector2 = caster.position.direction_to(target)
+		_fx.spawn_signature_scene("toss_charge", at, at + aim * 40.0, 35.0, windup, false, id)
+	elif style == "cross_cut":
 		var direction: Vector2 = caster.position.direction_to(target)
 		if direction.is_zero_approx():
 			direction = SpriteLibrary.dir_vector(caster.dir)
@@ -2336,6 +2358,9 @@ func _resolve_signature_scene(style: String, move_id: String, caster, focus: Vec
 	var col := _move_color(move_id)
 	var size := float(geometry.get("radius", 84.0))
 	match style:
+		"sweep_beam":
+			if not geometry.get("clash_retreat", false):
+				_fx.spawn_sparks(_beam_muzzle(caster, from, dir), col.lightened(0.45), 5, 24.0, 0.22)
 		"fire":
 			_fx.spawn_signature_scene("fire", from - Vector2(0, BODY_HEIGHT), focus - Vector2(0, 8.0), size, 0.46, true)
 			_ult_hit_stop(hits)
@@ -2368,6 +2393,13 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 	var radius := float(ev.get("radius", 84.0))
 	var dir := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
 	match style:
+		"sweep_beam":
+			if _move(move_id).get("beam_style") in ["water_jet", "water_cannon"]:
+				_signature_water_hits(hits, dir, col)
+		"seismic_toss":
+			_fx.spawn_signature_scene("toss_impact", focus, focus + dir * 35.0, 61.0, 0.46, true)
+			_ground.impact(focus, 1.35)
+			_camera_signature_impact(focus)
 		"cross_cut":
 			var heading := to_display(_vec(ev.get("origin", Vector2.ZERO))).direction_to(focus)
 			var center := focus - Vector2(0, BODY_HEIGHT * 0.7)
@@ -2382,7 +2414,7 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 			_camera_signature_impact(focus)
 	_ult_hit_stop(hits)
 	var major := style in ["fire", "mewtwo"]
-	if style != "cross_cut":
+	if style not in ["cross_cut", "sweep_beam"]:
 		_ult_kick((0.94 if major else 0.33) if not hits.is_empty() else 0.19, 0.25 if major and not hits.is_empty() else 0.0, col, false)
 	var pattern := str(ev.get("pattern", ""))
 	_ult_note("pulse", pattern, style, 1 if style != "water" or not hits.is_empty() else 0)
@@ -2969,6 +3001,104 @@ func _draw_ultimate_clones(ci: CanvasItem) -> void:
 			ci.draw_texture_rect(tex, rect, false, Color(0.75, 0.95, 1.0, 0.48))
 
 
+func _beam_muzzle(caster, feet: Vector2, axis: Vector2) -> Vector2:
+	var height := BODY_HEIGHT
+	var forward := 0.0
+	if caster != null:
+		height = caster.head_height() * 0.76
+		forward = caster.radius * 0.32
+	return feet - Vector2(0, height) + axis * forward
+
+
+func _draw_sweeping_beam(ci: CanvasItem, effect: Dictionary, move_id: String, color: Color) -> void:
+	if effect.get("clash_retreat", false) and UltimatePatterns.beam_guarded(effect):
+		return
+	var move := _move(move_id)
+	var burst := float(move.get("beam_burst_seconds", 0.0))
+	var since_flash := float(effect["age"]) - float(effect.get("last_beam_pulse", 0.0))
+	if burst > 0.0 and since_flash > burst and not UltimatePatterns.beam_guarded(effect):
+		return
+	var paths := UltimatePatterns.beam_paths(UltimatePatterns.beam_geometry(effect), move, arena_size)
+	var caster = _views.get(str(effect["owner_id"]))
+	var altitude := BODY_HEIGHT
+	for i in paths.size():
+		var ray := paths[i]
+		var feet := to_display(_vec(ray["origin"]))
+		var axis := dir_to_display(_vec(ray["direction"]))
+		var length := float(ray["length"])
+		var width := float(ray["width"])
+		var reflected: bool = i > 0 and move.get("beam_layout") == "bounce"
+		var muzzle := feet - Vector2(0, altitude) if reflected else _beam_muzzle(caster, feet, axis)
+		altitude = feet.y - muzzle.y
+		var tip := feet + axis * length - Vector2(0, altitude)
+		_fill_rect_dir(ci, feet, axis, length, width, Color(color, 0.10))
+		EffectLayer.draw_tracking_stream(ci, muzzle, tip, width, _time, color, String(move["beam_style"]))
+		if reflected:
+			ci.draw_arc(muzzle, 10.0 + 4.0 * sin(_time * 14.0), 0.0, TAU, 20, Color(color.lightened(0.60), 0.65), 2.5, true)
+
+
+func _draw_recoiling_beams(ci: CanvasItem) -> void:
+	for i in range(_beam_locks.size() - 1, -1, -1):
+		if float(_beam_locks[i]["end"]) <= _time:
+			_beam_locks.remove_at(i)
+			continue
+		var ev: Dictionary = _beam_locks[i]["event"]
+		var a = _views.get(str(ev["caster_id"]))
+		var b = _views.get(str(ev["reply_id"]))
+		if a == null or b == null or not a.visible or not b.visible:
+			continue
+		var point := to_display(_vec(ev["position"]))
+		var contact := point - Vector2(0.0, (a.head_height() + b.head_height()) * 0.38)
+		var ids := [String(ev["move_id"]), String(ev["reply_move_id"])]
+		var fighters := [a, b]
+		for side in 2:
+			var actor = fighters[side]
+			var axis: Vector2 = actor.position.direction_to(point)
+			var mid: String = ids[side]
+			var muzzle := _beam_muzzle(actor, actor.position, axis)
+			var move := _move(mid)
+			var style := String(move.get("beam_style", "energy"))
+			var color := _move_color(mid)
+			if move.get("beam_layout") == "twin":
+				var gap := axis.orthogonal() * 13.0
+				EffectLayer.draw_tracking_stream(ci, muzzle + gap, contact, 26.0, _time, color, style)
+				EffectLayer.draw_tracking_stream(ci, muzzle - gap, contact, 26.0, _time, color, style)
+			else:
+				EffectLayer.draw_tracking_stream(ci, muzzle, contact, 36.0, _time, color, style)
+
+
+func _toss_height(effect: Dictionary, uid: String) -> float:
+	var progress := clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
+	var rise := smoothstep(0.18, 0.57, progress)
+	var drop := 1.0 - smoothstep(0.66, 1.0, progress)
+	var height := 78.0 if uid == str(effect["owner_id"]) else 96.0
+	return rise * drop * height
+
+
+func _draw_toss_sprite(ci: CanvasItem, view, effect: Dictionary) -> void:
+	var p := clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
+	var angle := TAU * smoothstep(0.36, 0.88, p)
+	var pivot: Vector2 = (_body(view) + to_display(Vector2(effect["center"]))) * 0.5 - Vector2(0, view.hop_height)
+	ci.draw_set_transform(pivot - pivot.rotated(angle), angle)
+	view.draw_sprite(ci, _time)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _draw_toss_motion(ci: CanvasItem, effect: Dictionary) -> void:
+	var caster = _views.get(str(effect["owner_id"]))
+	var grabbed = _views.get(str(effect["grabbed_id"]))
+	if caster == null or grabbed == null or not caster.visible or not grabbed.visible:
+		return
+	var p := clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
+	if p < 0.22 or p > 0.94:
+		return
+	var center: Vector2 = (_body(caster) + _body(grabbed)) * 0.5 - Vector2(0, (caster.hop_height + grabbed.hop_height) * 0.5)
+	var fade := smoothstep(0.22, 0.44, p) * (1.0 - smoothstep(0.72, 0.95, p))
+	var angle := p * TAU * 2.0
+	ci.draw_arc(center, 37.0, angle, angle + PI * 0.87, 24, Color("ee9a5f", fade * 0.68), 4.0, true)
+	ci.draw_arc(center, 30.0, angle + 0.35, angle + PI * 0.73, 18, Color("ffe3ae", fade * 0.85), 2.0, true)
+
+
 func _draw_ultimate_zones(ci: CanvasItem) -> void:
 	var source: Variant = sim.get("ultimate_effects")
 	if not source is Array:
@@ -2977,6 +3107,9 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		if not effect is Dictionary:
 			continue
 		var pattern := str(effect.get("pattern", ""))
+		if pattern == "toss":
+			_draw_toss_motion(ci, effect)
+			continue
 		if not ["delayed", "orb", "storm", "aura", "laser", "channel", "spikes", "ring", "counter"].has(pattern):
 			continue
 		var move_id := str(effect.get("move_id", ""))
@@ -2990,7 +3123,9 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		var duration := maxf(0.1, float(effect.get("duration", 1.0)))
 		var pulse := 0.6 + 0.4 * sin(_time * 8.0)
 		var style := _signature_scene(move_id, _views.get(str(effect.get("owner_id", ""))))
-		if bool(move.get("lane_strikes", false)):
+		if style == "sweep_beam":
+			_draw_sweeping_beam(ci, effect, move_id, col)
+		elif bool(move.get("lane_strikes", false)):
 			_draw_lane_strike_markers(ci, effect, move, col, int(effect.get("pulse", 0)))
 		elif style == "water":
 			var origin := to_display(_vec(effect["origin"]))
@@ -4052,6 +4187,7 @@ func _draw_units() -> void:
 	var ci := _units_layer
 	_draw_field_zones(ci)
 	_draw_ultimate_zones(ci)
+	_draw_recoiling_beams(ci)
 	# 1. 绝招预警区域（最底层，单位画在上面）
 	for id in _tele:
 		if not bool((_tele[id] as Dictionary)["gone"]):
@@ -4104,7 +4240,11 @@ func _draw_units() -> void:
 			b -= 1
 		_order[b + 1] = item
 	for v in _order:
-		v.draw_sprite(ci, _time)
+		var toss := UltimatePatterns.toss_for_unit(sim, str(v.unit_id)) if v.hop_height > 0.0 else {}
+		if toss.is_empty():
+			v.draw_sprite(ci, _time)
+		else:
+			_draw_toss_sprite(ci, v, toss)
 	_draw_healing_auras(ci)
 	_draw_ultimate_clones(ci)
 	# 7. 换下单位的残影：收缩、闪白、淡出（换人回收为红色剪影被拉回精灵球）

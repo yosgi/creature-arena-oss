@@ -580,7 +580,8 @@ func step() -> void:
 			_tactics[side].update(self, tick_delta)
 	for u in all_on_field_units():
 		var stationary: bool = training_mode and training_opponent == TrainingOpponent.STATIONARY and u.side == "opponent"
-		if u.is_on_field() and not is_over and (u.state == "entering" or not stationary):
+		if u.is_on_field() and not is_over and (u.state == "entering" or not stationary) \
+				and not is_held_by_toss(u.id):
 			_unit_ai.update(self, u, tick_delta)
 	_separate_units()
 	_tick_bubble_bursts()
@@ -1222,6 +1223,10 @@ func _tick_statuses() -> void:
 	_process_faints()
 
 
+func is_held_by_toss(unit_id: String) -> bool:
+	return UltimatePatterns.toss_for_unit(self, unit_id).get("grabbed_id", "") == unit_id
+
+
 func training_actions_disabled(u) -> bool:
 	return training_mode and training_opponent != TrainingOpponent.FIGHT and u.side == "opponent"
 
@@ -1590,6 +1595,13 @@ func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 		"time_left": windup,
 		"windup": windup,
 	}
+	if float(mv.get("beam_turn_deg", 0.0)) > 0.0:
+		var closest := INF
+		for enemy in targetable_enemies(u.side):
+			var aim_error: float = enemy.position.distance_squared_to(point)
+			if aim_error < closest:
+				closest = aim_error
+				tele["beam_target"] = enemy.id
 	telegraphs.append(tele)
 	_unit_ai.cancel_dash(u)
 	u.current_move_id = move_id
@@ -1641,7 +1653,10 @@ static func telegraph_depth(tele: Dictionary, pos: Vector2, r: float) -> float:
 	if String(tele.get("shape", "circle")) == "line":
 		var origin: Vector2 = tele["origin"]
 		var dir: Vector2 = tele["direction"]
-		var s := clampf((pos - origin).dot(dir), 0.0, float(tele["length"]))
+		var along := (pos - origin).dot(dir)
+		if (tele.get("guarded", false) or tele.get("clash_retreat", false)) and along > float(tele["length"]):
+			return -INF
+		var s := clampf(along, 0.0, float(tele["length"]))
 		var closest: Vector2 = origin + dir * s
 		return float(tele["width"]) * 0.5 + r - pos.distance_to(closest)
 	var center: Vector2 = tele["center"]
@@ -2901,9 +2916,10 @@ func _try_beam_clash(first: Dictionary, due: Array) -> void:
 	if caster == null:
 		return
 	var first_ultimate := not first.has("pattern")
+	var adventure_clash: bool = not config.section("adventure_ultimates").is_empty()
 	for second in due + telegraphs:
 		var second_basic: bool = second.get("pattern") == "beam"
-		if (not second_basic and (first_ultimate or not _is_guardable_beam(second))) \
+		if (not second_basic and ((first_ultimate and not adventure_clash) or not _is_guardable_beam(second))) \
 				or second.get("spent", false) or same_team(first["side"], second["side"]):
 			continue
 		if float(second["time_left"]) > AttackPatterns.BEAM_CLASH_WINDOW + TIME_EPSILON:
@@ -2927,7 +2943,7 @@ func _try_beam_clash(first: Dictionary, due: Array) -> void:
 		_release_telegraph(first)
 		_release_telegraph(second)
 		return
-	if not first_ultimate:
+	if not first_ultimate or adventure_clash:
 		_try_guard_active_beam(first, caster)
 
 
@@ -2940,10 +2956,13 @@ func _try_guard_active_beam(beam: Dictionary, caster) -> void:
 			continue
 		if UltimatePatterns.beam_guarded(effect):
 			continue
-		var contact := AttackPatterns.beam_contact(beam, effect)
+		var geometry: Dictionary = UltimatePatterns.beam_geometry(effect) if effect.has("track_angle") else effect
+		var contact := AttackPatterns.beam_contact(beam, geometry)
 		if contact.x < 0.0 or contact.y < 0.0:
 			continue
 		_mark_beam_clash(beam, effect, caster, rival, contact, true)
+		if not beam.has("pattern"):
+			beam["channel_length"] = beam["length"]
 		beam["length"] = contact.x
 		effect["guard_length"] = contact.y
 		effect["guard_until"] = float(effect["age"]) + float(beam["clash_hold"])
@@ -2955,27 +2974,63 @@ func _mark_beam_clash(first: Dictionary, second: Dictionary, caster, rival, cont
 	var point_b: Vector2 = second["origin"] + second["direction"] * contact.y
 	var point := (point_a + point_b) * 0.5
 	var hold := AttackPatterns.BEAM_CLASH_HOLD
+	var tuning: Dictionary = config.section("adventure_ultimates")
+	var gap: float = caster.position.distance_to(rival.position)
+	var spread := float(tuning.get("beam_clash_gap", 0.0)) - gap
+	var retreat := spread > 1.0 and gap > 1.0
+	if retreat:
+		hold = float(tuning.get("beam_clash_hold", hold))
 	for unit in [caster, rival]:
 		if unit.state != "channeling" and unit.current_move_id.is_empty():
 			_begin_recovery(unit, maxf(hold, unit.action_time_left))
-	_emit("beam_clash", {"move_id": first["move_id"], "reply_move_id": second["move_id"],
-		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate})
+	var event := {"move_id": first["move_id"], "reply_move_id": second["move_id"],
+		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate}
+	if retreat:
+		var axis: Vector2 = caster.position.direction_to(rival.position)
+		var room_a := _beam_retreat_room(caster, -axis)
+		var room_b := _beam_retreat_room(rival, axis)
+		var a := minf(room_a, maxf(spread * 0.5, spread - room_b))
+		var b := minf(room_b, spread - a)
+		identity.push(self, caster, rival, -axis, a, hold * 0.72, "beam_recoil")
+		identity.push(self, rival, caster, axis, b, hold * 0.72, "beam_recoil")
+		event["caster_id"] = caster.id
+		event["reply_id"] = rival.id
+	_emit("beam_clash", event)
 	for lane in [first, second]:
 		lane["clash_point"] = point
 		lane["clash_hold"] = hold
+		if retreat:
+			lane["clash_retreat"] = true
+
+
+func _beam_retreat_room(unit, direction: Vector2) -> float:
+	var pos: Vector2 = unit.position
+	var radius: float = unit.radius
+	var limits: Vector2 = arena.size - Vector2.ONE * radius
+	var x := INF if absf(direction.x) < TIME_EPSILON else ((limits.x if direction.x > 0.0 else radius) - pos.x) / direction.x
+	var y := INF if absf(direction.y) < TIME_EPSILON else ((limits.y if direction.y > 0.0 else radius) - pos.y) / direction.y
+	return maxf(0.0, minf(x, y))
 
 
 func _resolve_signature(t: Dictionary) -> void:
 	var caster = units.get(String(t["unit_id"]))
+	var move: Dictionary = config.move(String(t["move_id"]))
+	var paths: Array[Dictionary] = []
+	var sweeps := move.has("beam_turn_deg")
+	if sweeps:
+		var lane := t.duplicate()
+		lane["guarded"] = lane.has("clash_point")
+		paths = UltimatePatterns.beam_paths(lane, move, arena.size)
 	var hits: Array = []
 	for target in enemy_on_field_units(String(t["side"])):
-		if target.is_targetable() and telegraph_depth(t, target.position, target.radius) > 0.0:
+		var hit := UltimatePatterns.beams_reach(self, paths, target.position, target.radius) if sweeps else telegraph_depth(t, target.position, target.radius) > 0.0
+		if target.is_targetable() and hit:
 			hits.append(target)
 	var hit_barrels: Array = []
 	for b in barrels:
-		if String(b["state"]) == "landed" and telegraph_depth(t, b["position"], barrel_radius()) > 0.0:
+		var hit := UltimatePatterns.beams_reach(self, paths, b["position"], barrel_radius()) if sweeps else telegraph_depth(t, b["position"], barrel_radius()) > 0.0
+		if String(b["state"]) == "landed" and hit:
 			hit_barrels.append(b)
-	var move: Dictionary = config.move(String(t["move_id"]))
 	var base_scale: float = UltimatePatterns.base_damage_scale(move)
 	if String(move.get("ultimate_target", "")) in ["self_buff", "time_room"] or int(move.get("heal_pulse_count", 0)) > 0:
 		hits.clear()

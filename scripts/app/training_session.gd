@@ -68,7 +68,7 @@ func cycle_opponent_mode() -> void:
 func can_cast_ultimate() -> bool:
 	var unit = sim.get_active_unit("player") if sim != null else null
 	return unit != null and unit.is_targetable() and not sim.is_incapacitated(unit) \
-		and unit.state != "channeling" and not unit.signature_move_id.is_empty()
+		and unit.state != "channeling" and not sim.is_held_by_toss(unit.id) and not unit.signature_move_id.is_empty()
 
 
 func cast_ultimate() -> void:

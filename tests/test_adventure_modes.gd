@@ -105,8 +105,9 @@ func _test_adventure_loadouts() -> void:
 			var expected: String = route.get("forms", {}).get(form, route["move"])
 			var valid := u.move_ids.size() == 3 and u.move_ids.slice(0, 2) == ordinary.move_ids and u.move_ids[2] == expected
 			_check(valid, "%s receives its third move without replacing slots" % form)
-			_check(u.signature_move_id == ordinary.signature_move_id and u.partner_skill_id == ordinary.partner_skill_id,
-				"%s keeps its ultimate and partner move" % form)
+			var expected_signature: String = "adventure_seismic_toss" if form == "charizard" else ordinary.signature_move_id
+			_check(u.signature_move_id == expected_signature and u.partner_skill_id == ordinary.partner_skill_id,
+				"%s has its adventure ultimate and the original partner move" % form)
 			var move: Dictionary = adventure.move(expected)
 			var pattern: Dictionary = doc["moves"][expected].get("pattern", {})
 			_check(not move.is_empty() and config.move(expected).is_empty() and Loc.has_key("move." + expected + ".desc"),

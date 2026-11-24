@@ -2,7 +2,7 @@ extends RefCounted
 
 # 可复用的大招机制。所有计时都在固定 tick 中推进，状态随房间快照同步。
 # 大招形状由原招式决定；pattern 决定命中后的追加阶段。投射物只记录发射方向，不追踪。
-const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring"]
+const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring", "toss"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
 const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba"}
 const TIME_ROOM_SPEED := 100.0
@@ -23,7 +23,7 @@ static func lane_strike_radius(width: float) -> float:
 
 static func base_damage_scale(move: Dictionary) -> float:
 	var pattern: String = String(move.get("ultimate_pattern", ""))
-	if pattern == "quake" or bool(move.get("lane_strikes", false)): return 0.0
+	if pattern in ["quake", "toss"] or bool(move.get("lane_strikes", false)): return 0.0
 	if pattern == "delayed" or pattern == "orb": return 0.25
 	if pattern == "counter": return 0.35
 	if ["channel", "laser", "storm", "aura", "ring", "spikes", "clones", "ricochet", "slam", "dash"].has(pattern): return 0.45
@@ -43,11 +43,17 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"center": center, "direction": direction, "origin": tele["origin"] if bool(mv.get("lane_strikes", false)) else caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
 		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
 		"age": 0.0, "duration": 0.0, "interval": 0.5, "next_pulse": 0.0, "pulse": 0}
+	if float(mv.get("beam_turn_deg", 0.0)) > 0.0 and pattern in ["channel", "laser"]:
+		effect["track_angle"] = direction.angle()
+		effect["beam_target"] = String(tele.get("beam_target", ""))
+		effect["width"] = float(tele["width"])
+		effect["length"] = float(tele["length"])
 	if tele.has("channel_length"):
 		effect["length"] = tele["channel_length"]
 		effect["guard_length"] = tele["length"]
 		effect["guard_until"] = tele["clash_hold"]
 		effect["clash_point"] = tele["clash_point"]
+		effect["clash_retreat"] = bool(tele.get("clash_retreat", false))
 	var healing_pulses := clampi(int(mv.get("heal_pulse_count", 0)), 0, 5) if pattern == "healing" else 0
 	match pattern:
 		"status":
@@ -59,6 +65,23 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				for target in sim.enemy_on_field_units(caster.side):
 					if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
 						sim.apply_status(target, "slow", 2.0, caster.id, move_id)
+		"toss":
+			var grabbed = null
+			for enemy in sim.targetable_enemies(caster.side):
+				if sim.is_protected(enemy) or sim.telegraph_depth(tele, enemy.position, enemy.radius) <= 0.0 \
+						or sim.config.type_multiplier(String(mv["type"]), enemy.type, enemy.secondary_type) <= 0.0 \
+						or toss_for_unit(sim, enemy.id).size() > 0:
+					continue
+				if grabbed == null or enemy.position.distance_to(center) < grabbed.position.distance_to(center):
+					grabbed = enemy
+			if grabbed != null:
+				effect["grabbed_id"] = grabbed.id
+				effect["center"] = grabbed.position
+				effect["duration"] = float(mv.get("toss_duration", 0.84))
+				effect["interval"] = effect["duration"]
+				sim.cancel_signature(grabbed, "grabbed")
+				sim.cancel_dash(grabbed)
+				sim.set_unit_state(grabbed, "idle", "")
 		"healing":
 			if healing_pulses > 0:
 				effect["interval"] = clampf(float(mv.get("pulse_interval", 0.9)), 0.6, 1.3)
@@ -112,7 +135,8 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			if pattern == "clones":
 				effect["charges"] = 2
 	if float(effect["duration"]) > 0.0:
-		effect["next_pulse"] = float(effect["interval"])
+		var burst := float(mv.get("beam_burst_seconds", 0.0))
+		effect["next_pulse"] = maxf(0.27, float(effect["interval"]) - burst * 0.8) if burst > 0.0 else float(effect["interval"])
 		sim.ultimate_effects.append(effect)
 		if _channels(effect):
 			sim.set_unit_state(caster, "channeling", "")
@@ -153,6 +177,17 @@ static func tick(sim) -> void:
 			sim.ultimate_effects.remove_at(i)
 			continue
 		e["age"] = float(e["age"]) + sim.tick_delta
+		if e.has("track_angle"):
+			_turn_beam(sim, caster, e)
+		if e["pattern"] == "toss":
+			var grabbed = sim.units.get(e["grabbed_id"])
+			if grabbed == null or not grabbed.is_targetable():
+				sim.set_unit_state(caster, "idle", "")
+				sim.ultimate_effects.remove_at(i)
+				continue
+			var progress := clampf(float(e["age"]) / float(e["duration"]), 0.0, 1.0)
+			var approach: Vector2 = Vector2(e["center"]) - Vector2(e["direction"]) * (caster.radius + grabbed.radius + 3.0)
+			caster.position = sim.arena.clamp_to_bounds(Vector2(e["origin"]).lerp(approach, smoothstep(0.0, 0.34, progress)), caster.radius)
 		if String(e["pattern"]) == "quake":
 			var interval: float = float(e["interval"])
 			var count := maxi(1, roundi(float(e["duration"]) / interval))
@@ -174,11 +209,99 @@ static func tick(sim) -> void:
 			sim.ultimate_effects.remove_at(i)
 
 static func _channels(effect: Dictionary) -> bool:
-	return ["channel", "laser", "quake"].has(String(effect["pattern"])) or effect.has("dash_destination")
+	return ["channel", "laser", "quake", "toss"].has(String(effect["pattern"])) or effect.has("dash_destination")
 
 
 static func beam_guarded(effect: Dictionary) -> bool:
 	return float(effect.get("guard_until", 0.0)) > float(effect.get("age", 0.0))
+
+
+static func toss_for_unit(sim, uid: String) -> Dictionary:
+	for e in sim.ultimate_effects:
+		if e.get("pattern") == "toss" and uid in [e.get("grabbed_id"), e["owner_id"]]:
+			return e
+	return {}
+
+
+static func _turn_beam(sim, caster, effect: Dictionary) -> void:
+	effect["origin"] = caster.position
+	if beam_guarded(effect):
+		return
+	var target = sim.units.get(effect["beam_target"])
+	if target == null or not target.is_targetable():
+		return
+	var offset: Vector2 = target.position - caster.position
+	if offset.length_squared() < 1.0:
+		return
+	var move: Dictionary = sim.config.move(effect["move_id"])
+	var initial := float(effect["track_angle"])
+	var sweep := deg_to_rad(float(move["beam_sweep_deg"]))
+	var wanted := initial + clampf(angle_difference(initial, offset.angle()), -sweep, sweep)
+	var previous := Vector2(effect["direction"]).angle()
+	var step: float = deg_to_rad(float(move["beam_turn_deg"])) * sim.tick_delta
+	var aim := Vector2.from_angle(previous + clampf(angle_difference(previous, wanted), -step, step))
+	effect["direction"] = aim
+	caster.facing = aim
+
+
+static func beam_geometry(effect: Dictionary) -> Dictionary:
+	var origin := Vector2(effect["origin"])
+	var direction := Vector2(effect["direction"])
+	var length := float(effect["length"])
+	if beam_guarded(effect):
+		var contact := Vector2(effect["clash_point"]) - origin
+		if contact.length_squared() > 0.001:
+			direction = contact.normalized()
+		length = contact.length()
+	return {"shape": "line", "origin": origin, "direction": direction,
+		"length": length, "width": float(effect["width"]), "guarded": beam_guarded(effect)}
+
+
+static func beam_paths(lane: Dictionary, move: Dictionary, arena_size: Vector2) -> Array[Dictionary]:
+	# All rays are returned in simulation space, so the renderer and hits follow the same route.
+	var origin := Vector2(lane["origin"])
+	var dir := Vector2(lane["direction"])
+	var length := float(lane["length"])
+	var width := float(lane["width"])
+	if bool(lane.get("guarded", false)):
+		return [lane]
+	var paths: Array[Dictionary] = []
+	match String(move.get("beam_layout", "")):
+		"twin":
+			var offset := dir.orthogonal() * width * 0.25
+			for start in [origin - offset, origin + offset]:
+				paths.append(_beam_segment(start, dir, length, width * 0.43, arena_size))
+		"fan":
+			for degrees in [-12.0, 0.0, 12.0]:
+				paths.append(_beam_segment(origin, dir.rotated(deg_to_rad(degrees)), length, width * 0.39, arena_size))
+		"bounce":
+			var first := _beam_segment(origin, dir, length, width, arena_size)
+			paths.append(first)
+			if float(first["length"]) < length - 1.0:
+				var edge := origin + dir * float(first["length"])
+				var reflected := dir
+				if edge.x < 0.25 or edge.x > arena_size.x - 0.25:
+					reflected.x = -reflected.x
+				if edge.y < 0.25 or edge.y > arena_size.y - 0.25:
+					reflected.y = -reflected.y
+				var remaining := length - float(first["length"]) + float(move.get("beam_bounce_reach", 0.0))
+				paths.append(_beam_segment(edge, reflected, remaining, width, arena_size))
+		_:
+			paths.append(_beam_segment(origin, dir, length, width, arena_size))
+	return paths
+
+
+static func _beam_segment(origin: Vector2, direction: Vector2, length: float, width: float, bounds: Vector2) -> Dictionary:
+	var x := INF if absf(direction.x) < 0.0001 else ((bounds.x if direction.x > 0.0 else 0.0) - origin.x) / direction.x
+	var y := INF if absf(direction.y) < 0.0001 else ((bounds.y if direction.y > 0.0 else 0.0) - origin.y) / direction.y
+	return {"shape": "line", "origin": origin, "direction": direction, "length": maxf(0.0, minf(length, minf(x, y))), "width": width}
+
+
+static func beams_reach(sim, paths: Array[Dictionary], target_pos: Vector2, radius: float) -> bool:
+	for path in paths:
+		if float(path["length"]) > 0.01 and sim.telegraph_depth(path, target_pos, radius) > 0.0:
+			return true
+	return false
 
 
 static func pulse(sim, caster, e: Dictionary) -> void:
@@ -187,6 +310,18 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	var pulse_index: int = int(e["pulse"])
 	e["pulse"] = pulse_index + 1
 	var center: Vector2 = e["center"]
+	if pattern == "toss":
+		var grabbed = sim.units.get(e["grabbed_id"])
+		var hits: Array = []
+		if grabbed != null and grabbed.is_targetable() \
+				and sim.apply_hit(caster, grabbed, String(e["move_id"]), true, -1, 1.0, true, String(e["cast_id"])) > 0:
+			hits.append(grabbed.id)
+			sim.identity.on_signature_hit(sim, caster, grabbed, String(e["move_id"]))
+		sim.emit_event("ultimate_pulse", {"pattern": pattern, "unit_id": caster.id, "side": caster.side,
+			"move_id": e["move_id"], "center": center, "origin": caster.position,
+			"direction": e["direction"], "radius": 50.0, "hit_ids": hits})
+		sim._process_faints()
+		return
 	var radius: float = float(e["radius"])
 	var band := 0.0
 	var guarded := beam_guarded(e)
@@ -260,6 +395,13 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			center = caster.position + Vector2.RIGHT.rotated(TAU * float(pulse_index) / 5.0) * 76.0
 			radius = 55.0
 	var cast_length := float(e.get("guard_length", e["length"])) if guarded else float(e["length"])
+	var sweep := beam_geometry(e) if e.has("track_angle") else {}
+	var paths: Array[Dictionary] = []
+	if not sweep.is_empty():
+		direction = sweep["direction"]
+		cast_length = sweep["length"]
+		paths = beam_paths(sweep, move, sim.arena.size)
+		e["last_beam_pulse"] = e["age"]
 	var hit_ids: Array = []
 	if damage:
 		var signature_hit_on_pulse: bool = base_damage_scale(move) <= 0.0
@@ -281,6 +423,8 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				var d := end - start
 				var projected := clampf((target.position - start).dot(d) / maxf(1.0, d.length_squared()), 0.0, 1.0)
 				hit = target.position.distance_to(start + d * projected) <= float(e["width"]) * 0.5 + target.radius
+				if not sweep.is_empty():
+					hit = beams_reach(sim, paths, target.position, target.radius)
 			if hit:
 				hit_ids.append(target.id)
 				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale, true, String(e.get("cast_id", "")))
@@ -301,7 +445,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		for barrel in sim.barrels.duplicate():
 			var distance: float = barrel["position"].distance_to(center)
 			var inside: bool = distance <= radius + sim.barrel_radius()
-			if guarded:
+			if not sweep.is_empty():
+				inside = beams_reach(sim, paths, barrel["position"], sim.barrel_radius())
+			elif guarded:
 				var start: Vector2 = caster.position
 				var touch := Geometry2D.get_closest_point_to_segment(barrel["position"], start, start + direction * cast_length)
 				inside = touch.distance_to(barrel["position"]) <= float(e["width"]) * 0.5 + sim.barrel_radius()

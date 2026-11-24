@@ -1,5 +1,7 @@
 {
   "en": {
+    "move.adventure_seismic_toss": "Seismic Toss",
+    "move.adventure_seismic_toss.desc": "Grabs a foe at the marked point, carries it into the air, then slams it into the arena.",
     "pokedex.slot.adventure": "Adventure skill 3",
     "pokedex.detail.slot.adventure": "Adventure skill 3 · {name}",
     "move.adventure_flame_pounce": "Flame Pounce",
@@ -86,6 +88,8 @@
     "move.adventure_stone_barricade.desc": "Sweep a ridge of stone through light projectiles and push enemies away."
   },
   "zh_CN": {
+    "move.adventure_seismic_toss": "地球上投",
+    "move.adventure_seismic_toss.desc": "抓住标记范围内的对手，带它升空翻转，再下坠砸向地面。",
     "pokedex.slot.adventure": "冒险招式 3",
     "pokedex.detail.slot.adventure": "冒险第 3 招 · {name}",
     "move.adventure_flame_pounce": "踏焰跃袭",
