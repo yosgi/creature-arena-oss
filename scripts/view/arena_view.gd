@@ -51,6 +51,7 @@ extends Node2D
 #   view_evolution_burst（揭晓爆发；低特效跳过变形时只有这一条）、view_ball_open（精灵球落地开球）、view_ball_recall（换下回收）。
 #   ev 带 unit_id / side；源事件有 time 时 time = 源事件时间 + 画面延迟，战斗屏按同一套过时规则决定是否发声，映射见 data/sfx_config.json。
 
+const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
@@ -852,6 +853,14 @@ func handle_event(ev: Dictionary) -> void:
 				{"n": 3 if not is_low_effects() else 2, "len": 18.0, "life": 0.18}, body_k)
 		"projectile_ended":
 			_on_projectile_ended(ev)
+		"projectile_clash", "beam_clash", "projectile_ricochet":
+			_show_pattern_collision(ev)
+		"attack_pattern_warning":
+			_on_attack_pattern_warning(ev)
+		"attack_pattern_resolved":
+			_show_attack_pattern(ev)
+		"attack_pattern_cancelled":
+			_tele.erase(str(ev.get("id", "")))
 		"damage":
 			_on_damage(ev)
 		"heal":
@@ -1314,6 +1323,14 @@ func _move(move_id: String) -> Dictionary:
 	var base := VfxLibrary.base_move_id(move_id)
 	var b = _moves.get(base) if base != move_id else null
 	return b if b is Dictionary else {}
+
+
+func _attack_profile(uid: String, move_id: String) -> Dictionary:
+	var unit = _unit(uid)
+	if unit == null:
+		return {}
+	var profiles: Dictionary = _cfg.get("attack_patterns", {})
+	return profiles.get(str(_ug(unit, "form_id", "")), {}).get(move_id, {})
 
 
 func _queue_match_effects() -> void:
@@ -1786,6 +1803,11 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	var reason: String = str(ev.get("reason", "unit" if bool(ev.get("hit", false)) else "range"))
 	var col := _move_color(str(ev.get("move_id", "")))
 	match reason:
+		"cut":
+			_fx.spawn_sparks(pos, col.lightened(0.48), 4, 26.0, 0.18)
+			_fx.spawn_ring(pos, 2.0, 18.0, Color.WHITE, 2.4, 0.16)
+		"clash", "returned":
+			pass
 		"unit":
 			_fx.spawn_sparks(pos, col, 9, (41.0 if not is_low_effects() else 31.0) * body_k, 0.32)
 		"barrel":
@@ -1799,6 +1821,71 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 		_:
 			# 射程耗尽：淡出小环
 			_fx.spawn_ring(pos, 4.0, 16.0, Color(col, 0.7), 2.0, 0.3)
+
+
+func _show_pattern_collision(ev: Dictionary) -> void:
+	var beam := str(ev["type"]) == "beam_clash"
+	var ricochet := str(ev["type"]) == "projectile_ricochet"
+	var ground := to_display(_vec(ev["position"]))
+	var point := ground + Vector2(0, -BODY_HEIGHT)
+	var color := _move_color(str(ev["move_id"]))
+	var size := 1.7 if beam else (0.65 if ricochet else (1.25 if ev.get("heavy", false) else 1.0))
+	_fx.spawn_sparks(point, color.lightened(0.5), 12 if beam else 6, 27.0 * size, 0.28)
+	_fx.spawn_ring(point, 3.0, 25.0 * size, Color.WHITE, 3.0 * size, 0.23)
+	if beam:
+		_fx.spawn_prim("starburst", point, point, Color.WHITE, {"n": 7, "r": 26.0, "life": 0.24})
+	if not ricochet:
+		var reply := _move_color(str(ev["reply_move_id"]))
+		_fx.spawn_ring(point, 7.0, 34.0 * size, color.lerp(reply, 0.5), 4.0, 0.30)
+	if beam and not is_low_effects():
+		_camera_punch(ground, 1.032, 0.22)
+
+
+func _on_attack_pattern_warning(ev: Dictionary) -> void:
+	var id := str(ev["id"])
+	if not _tele.has(id):
+		var life := float(ev["windup"])
+		_tele[id] = {"data": ev.duplicate(), "time_left": life, "sim_tl": life,
+			"seen": false, "gone": false, "gone_t": 0.0}
+	if ev["pattern"] == "bomb":
+		var owner = _views.get(str(ev["unit_id"]))
+		if owner != null:
+			owner.on_attack_released(str(ev["move_id"]))
+
+
+func _show_attack_pattern(ev: Dictionary) -> void:
+	_tele.erase(str(ev.get("id", "")))
+	var move_id := str(ev["move_id"])
+	var col := _move_color(move_id)
+	var owner = _views.get(str(ev["unit_id"]))
+	if owner != null and ev["pattern"] != "bomb":
+		owner.on_attack_released(move_id)
+	var feet := to_display(_vec(ev.get("origin", Vector2.ZERO)))
+	var height := BODY_HEIGHT * _body_vfx_scale(owner)
+	var origin := feet + Vector2(0.0, -height)
+	var facing := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
+	var shape := str(ev.get("shape", "circle"))
+	var reach := float(ev.get("length", 0.0))
+	if ev["pattern"] == "beam":
+		var tip := origin + facing * reach
+		_fx.spawn_move_choreography("beam", origin, tip, col, float(ev["width"]) / 25.0, 0.35)
+		_fx.spawn_sparks(origin, col.lightened(0.5), 8, 36.0, 0.28)
+	elif ev["pattern"] == "bomb":
+		var center := to_display(_vec(ev["center"]))
+		var radius := float(ev["radius"])
+		_fx.spawn_ring(center, 8.0, radius, col.lightened(0.42), 6.0, 0.36)
+		_fx.spawn_sparks(center + Vector2(0.0, -height * 0.5), col, 13, radius * 1.35, 0.36)
+		_fx.spawn_elemental_impact(str(_move(move_id).get("type", "normal")), center, col, radius / 33.0, 0.37)
+		_ground.impact(center, radius / 40.0)
+	elif shape == "line":
+		_fx.spawn_prim("speedlines", origin, origin + facing * reach, col.lightened(0.42),
+			{"n": 5, "len": reach * 0.65, "life": 0.20}, 1.0)
+		_fx.spawn_streak(origin, origin + facing * reach, col, 0.20)
+	else:
+		var half := PI if shape == "circle" else float(ev["half_angle"])
+		_fx.spawn_attack_sweep(origin, facing, reach, half, col)
+		if shape == "circle":
+			_fx.spawn_ring(feet, reach * 0.55, reach, col, 3.0, 0.24)
 
 
 static func is_heavy_hit(ev: Dictionary) -> bool:
@@ -1909,8 +1996,13 @@ func _show_damage(ev: Dictionary) -> void:
 	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
 	var hit_pos: Vector2 = _body(v)
 	var kind: String = str(m.get("kind", ""))
-	var src = _views.get(str(ev.get("source_id", "")))
-	if src != null and kind in ["melee", "dash"]:
+	var source_id := str(ev.get("source_id", ""))
+	var src = _views.get(source_id)
+	var pattern := str(_attack_profile(source_id, move_id).get("kind", ""))
+	var has_sweep := pattern in AttackPatterns.CONTACT
+	if pattern in ["wave", "beam", "bomb"]:
+		kind = "projectile"
+	if src != null and not has_sweep and kind in ["melee", "dash"]:
 		src.on_attack_released(move_id)
 	# v5：守住（protect）挡下的伤害：屏障涟漪 + "守住！"，不播受击
 	if amount <= 0 and (bool(ev.get("protected", ev.get("blocked", false))) or v.protected):
@@ -1932,7 +2024,7 @@ func _show_damage(ev: Dictionary) -> void:
 		var pid := get_vfx_profile_id(move_id)
 		var dctx := _ctx(src if src != null else v, v)
 		dctx["k"] = _regular_vfx_scale(move_id, src)
-		if kind == "melee" or kind == "dash":
+		if (kind == "melee" and not has_sweep) or kind == "dash":
 			_play_phase(pid, "beam", dctx)
 		_play_phase(pid, "impact", dctx)
 		if (kind == "melee" or kind == "dash") and amount > 0:
@@ -3858,6 +3950,9 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 	var base: Color = cols[0]
 	var edge: Color = cols[1]
 	var enemy := _is_enemy(str(d.get("side", "")))
+	if d.has("pattern"):
+		_draw_pattern_warning(ci, d, edge, progress)
+		return
 	var blink_hz := lerpf(3.0, 12.0, progress)
 	var blink := sin(_time * TAU * blink_hz) > 0.0
 	var edge_col := edge if blink else base
@@ -3915,6 +4010,45 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 			ci.draw_dashed_line(caster.position, c, Color(base, 0.6), 2.0, 8.0)
 
 
+func _draw_pattern_warning(ci: CanvasItem, data: Dictionary, col: Color, progress: float) -> void:
+	var origin := to_display(_vec(data["origin"]))
+	var facing := dir_to_display(_vec(data.get("direction", Vector2.RIGHT)))
+	var converted := data.duplicate()
+	converted["origin"] = origin
+	converted["direction"] = facing
+	if data.has("center"):
+		converted["center"] = to_display(_vec(data["center"]))
+	_draw_pattern_shape(ci, converted, col, progress)
+
+
+func _draw_pattern_shape(ci: CanvasItem, data: Dictionary, col: Color, progress: float) -> void:
+	var origin: Vector2 = data["origin"]
+	var facing: Vector2 = data["direction"] if data.has("direction") else Vector2.RIGHT
+	var reach := float(data.get("length", 0.0))
+	match str(data["shape"]):
+		"line":
+			var width := float(data["width"])
+			_fill_rect_dir(ci, origin, facing, reach, width, Color(col, 0.16 + 0.24 * progress))
+			_fill_rect_dir(ci, origin, facing, reach * progress, width * 0.48, Color(col, 0.38))
+			var side := facing.orthogonal() * width * 0.5
+			ci.draw_line(origin + side, origin + side + facing * reach, Color(col, 0.85), 2.0, true)
+			ci.draw_line(origin - side, origin - side + facing * reach, Color(col, 0.85), 2.0, true)
+		"cone":
+			var half := float(data["half_angle"])
+			_fill_cone(ci, origin, facing.angle(), half, reach, Color(col, 0.14 + progress * 0.19))
+			ci.draw_arc(origin, reach, facing.angle() - half, facing.angle() + half, 22, Color(col, 0.82), 2.5, true)
+		_:
+			var center: Vector2 = data["center"]
+			var radius := float(data["radius"])
+			ci.draw_circle(center, radius, Color(col, 0.17 + 0.21 * progress))
+			ci.draw_arc(center, radius, 0, TAU, 32, Color(col, 0.82), 2.0, true)
+			ci.draw_arc(center, radius - 4.0, -PI * 0.5, TAU * progress - PI * 0.5, 32, Color.WHITE, 2.5, true)
+			if data.get("pattern", "") == "bomb":
+				var falling := center + Vector2(0.0, -75.0 * (1.0 - progress))
+				ci.draw_line(falling + Vector2(0.0, -20.0), falling, Color(col, 0.84), 4.0, true)
+				ci.draw_circle(falling, 4.5, col.lightened(0.45))
+
+
 func _draw_lane_strike_markers(ci: CanvasItem, shape: Dictionary, move: Dictionary, col: Color, first: int = 0) -> void:
 	var origin := to_display(_vec(shape.get("origin", Vector2.ZERO)))
 	var dir := dir_to_display(_vec(shape.get("direction", Vector2.UP)))
@@ -3957,7 +4091,7 @@ func _draw_channel_aura(ci: CanvasItem, v) -> void:
 func _channel_move(unit_id: String) -> String:
 	for id in _tele:
 		var d: Dictionary = (_tele[id] as Dictionary)["data"]
-		if str(d.get("unit_id", "")) == unit_id:
+		if not d.has("pattern") and str(d.get("unit_id", "")) == unit_id:
 			return str(d.get("move_id", ""))
 	var u = _unit(unit_id)
 	if u != null:
@@ -4119,10 +4253,12 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 	var major := float(m.get("power", 0.0)) >= 18.0 or kind in ["heal", "status", "field", "guard", "protect"]
 	var tv = _views.get(v.windup_target_id)
 	var origin: Vector2 = v.position
+	var profile := _attack_profile(v.unit_id, str(v.windup_move_id))
+	var pattern := str(profile.get("kind", ""))
 	if kind == "dash" and v.windup_direction != Vector2.ZERO:
 		var aim: Vector2 = v.windup_direction.normalized()
 		var limit: Vector2 = Vector2.ONE * v.radius
-		var tip: Vector2 = (origin + aim * float(m.get("dash_distance", m.get("range", 100.0)))).clamp(limit, arena_size - limit)
+		var tip: Vector2 = (origin + aim * float(profile.get("distance", m.get("dash_distance", m.get("range", 100.0))))).clamp(limit, arena_size - limit)
 		var start := origin.move_toward(tip, v.radius)
 		var side := aim.orthogonal() * 7.0
 		ci.draw_line(start, tip, Color(col, 0.3), 3.0, true)
@@ -4143,8 +4279,25 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 		var radius := (25.0 - 8.0 * progress) * _body_vfx_scale(tv)
 		ci.draw_circle(target, radius, Color(cue, 0.09 + 0.12 * progress))
 		ci.draw_arc(target, radius, 0.0, TAU * progress, 24, Color(cue, 0.7), 3.0, true)
-	var rng: float = float(m.get("range", 44.0))
-	if str(m.get("kind", "melee")) == "melee":
+	var rng := AttackPatterns.reach(profile, m) if not m.is_empty() else 44.0
+	if pattern in AttackPatterns.CONTACT or pattern == "beam":
+		var facing: Vector2 = v.windup_direction if v.windup_direction != Vector2.ZERO else dirv
+		var shape := AttackPatterns.area(origin, facing, v.radius, m, profile)
+		shape["pattern"] = pattern
+		# The delayed beam gets its complete lane warning once the charge finishes.
+		if pattern == "beam":
+			ci.draw_line(origin + facing * v.radius, origin + facing * rng * progress, Color(col, 0.75), 2.5, true)
+		else:
+			_draw_pattern_shape(ci, shape, col, progress)
+		return
+	if pattern in ["fan", "stagger"] and float(profile.get("spread", 0.0)) > 0.0:
+		var half := deg_to_rad(float(profile["spread"]) * 0.5)
+		_fill_cone(ci, origin, dirv.angle(), half, rng, Color(col, 0.08 + progress * 0.10))
+		for angle in [-half, 0.0, half]:
+			var ray := dirv.rotated(angle)
+			ci.draw_dashed_line(origin + ray * v.radius, origin + ray * rng, Color(col, 0.3 + progress * 0.34), 2.0, 9.0)
+		return
+	if str(m.get("kind", "melee")) == "melee" and pattern != "wave":
 		# 近战：扇形范围，内圈随前摇填满
 		var reach: float = rng + v.radius
 		var half := deg_to_rad(42.0)
@@ -4216,9 +4369,13 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		# v5：弹道外观 / 拖尾来自招式 profile.travel（缺省按属性）
 		var profile_id: String = get_vfx_profile_id(mid)
 		var travel: Dictionary = get_vfx_library().travel(profile_id)
-		var shape: String = _projectile_shape(str(travel.get("shape", "orb")), str(m.get("type", "normal")))
+		var recipe := str(pd.get("shape", ""))
+		var shape := _projectile_shape(str(travel.get("shape", "orb")) if recipe.is_empty() else recipe, str(m.get("type", "normal")))
 		var trail: String = str(travel.get("trail", "line"))
-		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k
+		var weight := int(pd.get("weight", 1))
+		var size_k: float = float(travel.get("size", 1.0)) * (1.14 if low else 1.26) * body_k * (1.0 + 0.22 * (weight - 1))
+		if str(pd.get("pattern", "")) == "wave":
+			size_k *= 1.17
 		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
 		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
 		# Keep the projectile's silhouette readable. A universal glow and atlas orb
@@ -4393,6 +4550,8 @@ func _draw_overlay() -> void:
 		if bool(e["gone"]):
 			continue
 		var d: Dictionary = e["data"]
+		if d.has("pattern"):
+			continue
 		var v = _views.get(str(d.get("unit_id", "")))
 		if v == null or not v.visible:
 			continue

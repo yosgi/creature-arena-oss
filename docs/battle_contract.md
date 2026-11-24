@@ -251,6 +251,15 @@ func load_snapshot(snap: Dictionary) -> void     # 客户端镜像：用快照�
 - 绝招结算不考虑障碍遮挡；line 区域按两端圆头的胶囊判定，与单位身体圆重叠即命中。
 - **随机流隔离（评审 N2，覆盖上文"随机数只用 sim 自带 RNG"与 `_init` 签名）**：构造改为 `_init(config, rng_seed: int = 1, draw_seeds: Dictionary = {})`。sim 有三条独立 RNG 流：`sim.rng` 为公开流，只用于伤害浮动与单位 AI 走位（其输出会体现在快照与伤害数值中）；`sim.draw_rng["player"]`、`sim.draw_rng["opponent"]` 为每方抽牌流，只决定该方手牌内容，不影响任何公开状态。种子派生统一用 `BattleSim.derive_seed(seed, label)` = SHA-256(域分隔标签 + seed) 取前 8 字节：公开流 = `derive_seed(rng_seed, "public")`；抽牌流 = `derive_seed(draw_seeds[side], "draw:<side>")`，未传该方时 = `derive_seed(rng_seed, "draw:<side>")`（单人 / 测试，确定性）。`draw_seeds` 的值必须是 int。**服务端建 sim 时必须为每方传入独立的 64 位密码学随机种子**（与主种子互不相关），否则能推出主种子的攻击者可本地重放对手抽牌。同主种子 + 同 draw_seeds + 同输入整场事件序列一致；双方不出牌时，改变一方 draw seed 只改变该方手牌，公开流逐 tick 不变。快照与 `load_snapshot` 不含任何 RNG 状态或种子。
 
+#### 形态专属普攻
+
+`data/attack_patterns.json` 按形态和现有招式 ID 指定普攻行为。出现对冲时，轻弹可被抵消或被指定刀弧切掉。重弹击穿轻弹后降低强度和伤害。技能预警和碰撞均以服务端的战斗坐标为准。
+
+- `projectile_clash` 与 `beam_clash` 提供 `move_id`、`reply_move_id` 和交汇的 `position`。`projectile_ricochet` 提供反弹点和招式 ID。
+- `projectile_ended.reason` 新增 `clash`、`cut` 和 `returned`。这些情况的 `hit` 均为 `false`。
+- `attack_pattern_warning`、`attack_pattern_resolved` 和 `attack_pattern_cancelled` 表示普通招式的预警、释放和取消。定时攻击共享快照中的 `telegraphs`，以 `pattern` 字段区分。扇形还包含弧度制的 `half_angle`。
+- 快照额外携带投射物轨迹参数、剩余弹重和反弹次数。`bubble_bursts` 继续记录未发射的连射批次。
+
 ## 画面、HUD、应用层接口
 
 - `scripts/view/arena_view.gd`：v1 接口 + `set_viewer_side(side)`、`screen_to_world(p) -> Vector2`（含翻转）、`world_to_screen(p)`；绘制非追踪投射物、绝招预警区域与出招演出、护盾；拖拽瞄准预览 `set_aim_preview(preview: Dictionary)`（`{}` 清除；`{kind, point, unit_id, valid}`）；`set_remote_mode(on: bool)`：开启时对单位位置平滑插值、对投射物按 velocity 外推。

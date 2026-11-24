@@ -12,6 +12,7 @@ const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const DEFAULT_PATH := "res://data/battle_config.json"
 const ROSTER_PATH := "res://data/roster_001_151.json"
 const CANON_PATH := "res://data/moves_canon.json"
+const ATTACK_PATTERNS_PATH := "res://data/attack_patterns.json"
 const ULTIMATE_PATH := "res://data/ultimate_profiles.json"
 const CURATED_MOVES_PATH := "res://data/curated_moves.json"
 const CURATED_LOADOUTS_PATH := "res://data/curated_loadouts_151.json"
@@ -117,6 +118,11 @@ static func load_default() -> RefCounted:
 				var base_id: String = String(move_id).split("@")[0]
 				if String(merged["moves"][move_id].get("kind", "")) == "signature" and profiles.has(base_id):
 					merged["moves"][move_id]["ultimate_pattern"] = String(profiles[base_id])
+	var attack_profiles: Variant = JSON.parse_string(FileAccess.get_file_as_string(ATTACK_PATTERNS_PATH))
+	if attack_profiles is Dictionary:
+		merged["attack_patterns"] = attack_profiles
+	else:
+		issues.append("attack_patterns.json missing or invalid")
 	if not issues.is_empty():
 		# 部署时文件缺失 / 截断 / 结构不对会让服务端静默改用模板招式：合并有问题时警告一次
 		push_warning("battle_config: %d moves merge issue(s), first: %s" % [issues.size(), issues[0]])
@@ -785,6 +791,10 @@ func creature(id: String) -> Dictionary:
 
 func move(id: String) -> Dictionary:
 	return _entry("moves", id)
+
+
+func attack_pattern(form_id: String, move_id: String) -> Dictionary:
+	return _dict(_entry("attack_patterns", form_id).get(move_id, {}))
 
 
 func move_cooldown_seconds(move_def: Dictionary, speed: float) -> float:

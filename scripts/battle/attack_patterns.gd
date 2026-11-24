@@ -1,0 +1,210 @@
+extends RefCounted
+## Form-specific basic attack geometry. All positions and timers are in simulation space.
+
+const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const CONTACT := ["thrust", "cleave", "spin", "combo"]
+const SHOTS := ["dart", "burst", "stagger", "fan", "wave", "homing", "curve", "return", "ricochet"]
+const BEAM_CLASH_WINDOW := 0.12
+
+
+static func locks_facing(profile: Dictionary) -> bool:
+	return String(profile.get("kind", "")) in CONTACT + ["beam", "dash"]
+
+
+static func reach(profile: Dictionary, move: Dictionary) -> float:
+	return float(profile.get("reach", move.get("range", 0.0)))
+
+
+static func area(origin: Vector2, facing: Vector2, user_radius: float, move: Dictionary, profile: Dictionary, beat: int = 0) -> Dictionary:
+	var length := reach(profile, move) + user_radius
+	var half := deg_to_rad(float(profile.get("arc", 360.0)) * 0.5)
+	var shape := "line" if profile.has("width") else ("circle" if half >= PI else "cone")
+	if beat > 0 and profile.has("swing"):
+		facing = facing.rotated(deg_to_rad(float(profile["swing"])) * (1.0 if beat % 2 == 1 else -1.0))
+	return {"shape": shape, "origin": origin, "direction": facing, "center": origin,
+		"radius": length, "length": length, "width": float(profile.get("width", 0.0)), "half_angle": half}
+
+
+static func cone_depth(tele: Dictionary, point: Vector2, radius: float) -> float:
+	var offset: Vector2 = point - Vector2(tele["origin"])
+	var delta := absf(Vector2(tele["direction"]).angle_to(offset))
+	var half := float(tele["half_angle"])
+	var length := float(tele["length"])
+	var distance := offset.length()
+	if delta <= half:
+		return length + radius - distance
+	var edge := Vector2(tele["direction"]).rotated(half if Vector2(tele["direction"]).cross(offset) >= 0.0 else -half)
+	var closest := edge * clampf(offset.dot(edge), 0.0, length)
+	return radius - offset.distance_to(closest)
+
+
+static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictionary) -> bool:
+	var kind := String(profile.get("kind", ""))
+	if kind == "ward":
+		_ward(sim, u, move, profile)
+		return false # The original heal or status effect still resolves.
+	if kind in CONTACT or kind == "beam":
+		var shape := area(u.position, u.facing, u.radius, move, profile)
+		if kind == "beam":
+			shape["origin"] = u.position + u.facing * u.radius
+			var limit: float = sim._segment_exit_bounds_t(shape["origin"], shape["origin"] + u.facing * float(shape["length"]))
+			if limit >= 0.0:
+				shape["length"] *= limit
+			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
+			sim._begin_melee_recovery(u, float(profile["delay"]) + 0.06)
+		else:
+			_contact(sim, u, move_id, move, profile, shape)
+		return true
+	var target = sim.units.get(u.target_id)
+	var barrel: Dictionary = sim.find_barrel(u.target_id)
+	if kind == "bomb" or kind in SHOTS:
+		if (target == null or not target.is_targetable()) and String(barrel.get("state", "")) != "landed":
+			return true
+		var aim: Vector2 = target.position if target != null else barrel["position"]
+		if kind == "bomb":
+			var point: Vector2 = sim.arena.clamp_to_bounds(aim, 0.0)
+			var shape := {"shape": "circle", "center": point, "origin": u.position, "radius": float(profile["radius"])}
+			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
+		else:
+			_fire(sim, u, move_id, move, profile, aim, target)
+		return true
+	return false
+
+
+static func _ward(sim, u, move: Dictionary, profile: Dictionary) -> void:
+	var ally = sim.units.get(u.target_id)
+	var target_kind := String(move.get("target", move.get("status_target", "self")))
+	if target_kind == "active_ally":
+		ally = sim.get_active_unit(u.side)
+	elif target_kind == "area_ally":
+		ally = u
+		for candidate in sim.allied_on_field_units(u.side):
+			if candidate.is_targetable() and candidate.hp_ratio() < ally.hp_ratio() and u.position.distance_to(candidate.position) <= reach(profile, move):
+				ally = candidate
+	if ally == null or not ally.is_on_field() or not ally.is_alive() or not sim.same_team(u.side, ally.side):
+		ally = u
+	var duration := float(profile["duration"])
+	var reduction: float = float(profile["reduction"]) * (sim.partner_mult("support_mult") if u.is_partner else 1.0)
+	# A short cast should never replace a stronger shield.
+	if ally.has_shield() and ally.shield_reduction > reduction:
+		return
+	if ally != u and ally.position.distance_to(u.position) > reach(profile, move) + ally.radius + u.radius:
+		return
+	sim.apply_shield(ally, maxf(duration, ally.shield_time_left), reduction)
+
+
+static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> void:
+	var kind := String(profile["kind"])
+	var count := int(profile.get("count", 1))
+	sim._observe_sketch_projectile(u, target, move_id, move)
+	if kind in ["burst", "stagger"]:
+		sim._start_bubble_burst(u, aim, target, move_id, move, profile)
+		return
+	var spread := deg_to_rad(float(profile.get("spread", 0.0)))
+	var offset := deg_to_rad(float(profile.get("offset", 0.0)))
+	var velocity: Vector2 = target.velocity if target != null else Vector2.ZERO
+	for shot in count:
+		var angle := offset
+		if count > 1:
+			angle += spread * (float(shot) / float(count - 1) - 0.5)
+		sim._launch_projectile(u, aim, velocity, u.target_id, move_id, move, angle,
+			float(profile.get("scale", 1.0)), float(profile.get("hit_radius", 0.0)), "", profile)
+
+
+static func _contact(sim, u, move_id: String, move: Dictionary, profile: Dictionary, shape: Dictionary) -> void:
+	var kind := String(profile["kind"])
+	var hits := strike(sim, u, move_id, profile, shape)
+	if not u.is_on_field() or not u.is_alive() or sim.is_over:
+		return
+	if kind == "combo":
+		var count := int(profile["count"])
+		var interval := float(profile["interval"])
+		for beat in range(1, count):
+			var follow := area(u.position, u.facing, u.radius, move, profile, beat)
+			sim.queue_attack_pattern(u, move_id, follow, profile, interval * beat)
+		sim._begin_melee_recovery(u, maxf(float(profile.get("recovery", 0.0)), interval * (count - 1) + 0.08))
+	elif hits == 0 and profile.has("recovery"):
+		sim._begin_melee_recovery(u, float(profile["recovery"]))
+		sim.emit_event("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": u.target_id,
+			"move_id": move_id, "position": u.position})
+
+
+static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictionary, partner_hit: int = -1) -> int:
+	var kind := String(profile["kind"])
+	var scale := float(profile.get("scale", 1.0))
+	var cut := int(profile.get("clear", 0))
+	if cut > 0:
+		var clearable: Array = []
+		for p in sim.projectiles:
+			if not p["ended"] and int(p.get("weight", 1)) == 1 and String(p.get("signature_cast_id", "")) == "" \
+					and not sim.same_team(u.side, String(p["side"])) and sim.telegraph_depth(shape, p["position"], 2.0) > 0.0:
+				clearable.append(p)
+		var origin: Vector2 = shape["origin"]
+		clearable.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return origin.distance_squared_to(a["position"]) < origin.distance_squared_to(b["position"]))
+		for i in mini(cut, clearable.size()):
+			var p: Dictionary = clearable[i]
+			sim._end_projectile(p, p["position"], "cut", "")
+	var event := shape.duplicate()
+	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
+	sim.emit_event("attack_pattern_resolved", event)
+	var hit_count := 0
+	for target in sim.enemy_on_field_units(u.side):
+		if not target.is_targetable() or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
+			continue
+		if sim.apply_hit(u, target, move_id, true, partner_hit, scale) > 0:
+			hit_count += 1
+			var push := float(profile.get("push", 0.0))
+			if push > 0.0 and target.is_alive():
+				var direction: Vector2 = (target.position - Vector2(shape.get("center", u.position))).normalized()
+				sim.identity.push(sim, target, u, direction, push, 0.14, "push")
+	for barrel in sim.barrels.duplicate():
+		if barrel["state"] == "landed" and int(barrel["hp"]) > 0 and sim.telegraph_depth(shape, barrel["position"], sim.barrel_radius()) > 0.0:
+			hit_count += 1
+			sim.damage_barrel(barrel, maxi(1, roundi(float(sim.barrel_damage(u, move_id, partner_hit)) * scale)), u)
+	if kind == "bomb" and profile.has("field"):
+		UltimatePatterns.add_field(sim, String(profile["field"]), u, shape["center"], float(shape["radius"]), float(profile["field_duration"]))
+	sim._process_faints()
+	return hit_count
+
+
+static func steer(sim, p: Dictionary, profile: Dictionary, dt: float) -> Vector2:
+	var velocity: Vector2 = p["velocity"]
+	var age := float(p.get("age", 0.0))
+	var kind := String(profile.get("kind", ""))
+	var turn := deg_to_rad(float(profile.get("turn", 0.0))) * dt
+	if kind == "curve":
+		return velocity.rotated(turn) if age < 0.43 else velocity
+	if kind == "return" and age >= float(profile["return_at"]):
+		var destination: Vector2 = p["return_origin"]
+		if destination.distance_squared_to(p["position"]) < 64.0:
+			return Vector2.ZERO
+		return velocity.rotated(clampf(velocity.angle_to(destination - Vector2(p["position"])), -turn, turn))
+	if turn > 0.0 and age < float(profile.get("seek", 0.0)):
+		var target = sim.units.get(String(p["target_id"]))
+		if target != null and target.is_targetable():
+			var offset: Vector2 = target.position - Vector2(p["position"])
+			return velocity.rotated(clampf(velocity.angle_to(offset), -turn, turn))
+	return velocity
+
+
+# Return distance along both beam lanes to the crossing. Head-on beams also
+# meet when their center lines are parallel and their widths overlap.
+static func beam_contact(first: Dictionary, second: Dictionary) -> Vector2:
+	var a: Vector2 = first["origin"]
+	var b: Vector2 = second["origin"]
+	var da: Vector2 = first["direction"]
+	var db: Vector2 = second["direction"]
+	var al := float(first["length"])
+	var bl := float(second["length"])
+	var crossing: Variant = Geometry2D.segment_intersects_segment(a, a + da * al, b, b + db * bl)
+	if crossing != null:
+		return Vector2((Vector2(crossing) - a).dot(da), (Vector2(crossing) - b).dot(db))
+	if da.dot(db) > -0.985:
+		return Vector2(-1, -1)
+	var overlap := (b - a).dot(da)
+	var half_width := (float(first["width"]) + float(second["width"])) * 0.5
+	if absf((b - a).cross(da)) > half_width or overlap <= 0.0 or overlap > al + bl:
+		return Vector2(-1, -1)
+	var split := clampf(overlap * 0.5, maxf(0.0, overlap - bl), minf(al, overlap))
+	return Vector2(split, overlap - split)

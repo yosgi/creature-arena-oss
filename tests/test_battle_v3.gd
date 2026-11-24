@@ -23,6 +23,12 @@ const EVENT_FIELDS := {
 	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction"],
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason", "unit_id"],
+	"projectile_clash": ["move_id", "reply_move_id", "position", "heavy"],
+	"projectile_ricochet": ["move_id", "side", "position"],
+	"beam_clash": ["move_id", "reply_move_id", "position"],
+	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
+	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
+	"attack_pattern_cancelled": ["id", "unit_id", "side"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier", "shielded"],
 	"heal": ["unit_id", "amount", "hp", "max_hp", "source_id", "move_id"],
 	"unit_fainted": ["unit_id", "side"],
@@ -1620,6 +1626,9 @@ func _play_match(rng_seed: int, draw_seeds: Dictionary = {}, mutate: Callable = 
 				"projectile_ended":
 					if bool(ev["hit"]):
 						st["proj_hit"] = int(st["proj_hit"]) + 1
+					elif String(ev["reason"]) in ["cut", "clash"]:
+						# Accuracy samples shots that completed their path.
+						st["proj"] = int(st["proj"]) - 1
 				"unit_fainted":
 					st["faints"] = int(st["faints"]) + 1
 		for u in sim.all_on_field_units():
@@ -1686,7 +1695,7 @@ func _balance_report(n: int, validate: bool) -> Dictionary:
 	for s in range(1, n + 1):
 		rows.append(_play_match(s, {}, Callable(), validate))
 	print("")
-	print("BALANCE seed |  time winner   reason     | cards P/O | evo | 3-stage final | partner drawn/played | sig auto/manual | barrels (draw/ball) | stuck P/O s | proj hit")
+	print("BALANCE seed |  time winner   reason     | cards P/O | evo | 3-stage final | partner drawn/played | sig auto/manual | barrels (draw/ball) | stuck P/O s | unobstructed proj hit")
 	var wins := {"player": 0, "opponent": 0, "draw": 0}
 	var times: Array = []
 	var tot := {"evo": 0, "three_total": 0, "three_final": 0, "p_drawn": 0, "p_played": 0, "p_player": 0, "p_opp": 0, "auto": 0, "manual": 0,
@@ -1803,7 +1812,8 @@ func _test_default_teams_even() -> void:
 # signature_cancelled 的覆盖在 test_battle_cards.gd。
 func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
-		if type in ["dash_missed", "melee_missed", "melee_clash"]:
+		if type in ["dash_missed", "melee_missed", "melee_clash", "projectile_clash", "projectile_ricochet",
+				"beam_clash", "attack_pattern_warning", "attack_pattern_resolved", "attack_pattern_cancelled"]:
 			continue # Covered by the movement and melee fixtures.
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
 		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":

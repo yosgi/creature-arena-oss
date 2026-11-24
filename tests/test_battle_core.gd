@@ -21,6 +21,12 @@ const EVENT_FIELDS := {
 	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
 	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
 	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
+	"projectile_clash": ["move_id", "reply_move_id", "position", "heavy"],
+	"projectile_ricochet": ["move_id", "side", "position"],
+	"beam_clash": ["move_id", "reply_move_id", "position"],
+	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
+	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
+	"attack_pattern_cancelled": ["id", "unit_id", "side"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
 	"heal": ["unit_id", "amount", "hp", "max_hp", "source_id", "move_id"],
 	"unit_fainted": ["unit_id", "side"],
@@ -72,7 +78,7 @@ const EVENT_FIELDS := {
 	"clone_intercept": ["unit_id", "side", "move_id", "charges"],
 }
 const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "recovering", "hurt", "fainted", "channeling"]
-const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range"]
+const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range", "cut", "clash", "returned"]
 # 平滑走位：移动态之间单 tick 方向变化超过此角度视为突变；突变比例与原地抖动窗口比例上限。
 const MOVE_STATES := ["approaching", "retreating", "seeking"]
 const SHARP_TURN_DEG := 25.0

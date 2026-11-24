@@ -311,6 +311,8 @@
     "partner_skill_used": "partner_skill",
     "shield_applied": "shield",
     "melee_clash": "clash",
+    "projectile_clash": "clash",
+    "beam_clash": "clash",
     "heal": {
       "side_from": "unit_id",
       "sfx": "heal"

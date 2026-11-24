@@ -23,7 +23,7 @@ const HIT_ARC_SEGS := 12
 enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL,
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
 	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
-	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE,
+	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE, ATTACK_SWEEP,
 	BALL_ENTER, HIT_ARC, DUST }
 
 const BALL_RED := Color("ec3b35")
@@ -228,6 +228,11 @@ func spawn_dust(pos: Vector2, dir: Vector2, size: float, color: Color, kick: boo
 
 # Signature silhouettes for familiar moves. These draw from the same capped effect pool
 # as ordinary particles, so a crowded mobile battle cannot grow an unbounded scene tree.
+func spawn_attack_sweep(origin: Vector2, direction: Vector2, radius: float, half_angle: float, color: Color) -> void:
+	_push({"kind": Kind.ATTACK_SWEEP, "pos": origin, "angle": direction.angle(), "half_angle": half_angle,
+		"r": radius, "color": color, "life": 0.26, "t": 0.0})
+
+
 func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, color: Color,
 		scale: float = 1.0, life: float = 0.55) -> void:
 	var kinds := {"wave": Kind.MOVE_WAVE, "beam": Kind.MOVE_BEAM, "rocks": Kind.MOVE_ROCKS,
@@ -483,6 +488,14 @@ func _draw() -> void:
 				draw_set_transform(pos, float(e["angle"]), Vector2.ONE)
 				draw_texture_rect_region(beam["tex"], Rect2(-length * 0.5, -width * 0.5, length, width), beam_cells[beam_frame], Color(color, color.a * minf(1.0, (1.0 - p) * 5.0)))
 				draw_set_transform_matrix(Transform2D.IDENTITY)
+			Kind.ATTACK_SWEEP:
+				var radius := float(e["r"])
+				var half := float(e["half_angle"])
+				var angle := float(e["angle"])
+				var tip := angle - half + 2.0 * half * minf(1.0, p * 5.0)
+				var alpha := minf(1.0, (1.0 - p) * 2.4)
+				draw_arc(pos, radius * 0.92, angle - half, tip, 28, Color(color, alpha * 0.28), 18.0, true)
+				draw_arc(pos, radius, angle - half, tip, 28, Color(color.lightened(0.58), alpha), 4.0, true)
 			Kind.MOVE_WAVE:
 				_draw_move_wave(e, p)
 			Kind.MOVE_BEAM:

@@ -1,0 +1,215 @@
+extends SceneTree
+
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
+const Pattern := preload("res://scripts/battle/attack_patterns.gd")
+const Serde := preload("res://scripts/net/serde.gd")
+
+var cfg = BattleConfig.load_default()
+var index = ContentIndex.load_default()
+var failures := 0
+
+
+func _initialize() -> void:
+	_test_roster()
+	_test_clashes()
+	_test_cut()
+	_test_stagger_and_steering()
+	_test_beams_and_bombs()
+	_test_combo_and_ward()
+	if failures == 0:
+		print("PASS test_attack_patterns")
+	quit(failures)
+
+
+func _check(ok: bool, problem: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL ", problem)
+
+
+func _duel(first: String, second: String, distance: float = 145.0):
+	var sim = BattleSim.new(cfg, 81, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "roster": [index.family_of(first)], "start_stage": index.form_stage(first)},
+		{"side": "opponent", "roster": [index.family_of(second)], "start_stage": index.form_stage(second)},
+	]})
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	a.position = Vector2(100, 200)
+	b.position = Vector2(100 + distance, 200)
+	sim.set_unit_state(a, "idle", b.id)
+	sim.set_unit_state(b, "idle", a.id)
+	a.facing = Vector2.RIGHT
+	b.facing = Vector2.LEFT
+	sim.drain_events()
+	return sim
+
+
+func _cast(sim, u, move_id: String) -> void:
+	u.state = "attacking"
+	u.current_move_id = move_id
+	sim.resolve_attack(u)
+	u.current_move_id = ""
+
+
+func _events(sim, type: String) -> Array:
+	return sim.drain_events().filter(func(ev: Dictionary) -> bool: return ev["type"] == type)
+
+
+func _test_roster() -> void:
+	var forms: Dictionary = cfg.section("attack_patterns")
+	_check(forms.size() >= 48, "first wave covers at least 48 forms")
+	var count := 0
+	var distinct := {}
+	for form in forms:
+		var sim = _duel(form, "snorlax", 68)
+		var unit = sim.get_active_unit("player")
+		var foe = sim.get_active_unit("opponent")
+		_check(unit.form_id == form, "stage resolves to %s" % form)
+		for move_id in forms[form]:
+			count += 1
+			var profile: Dictionary = forms[form][move_id]
+			var kind: String = profile["kind"]
+			distinct[JSON.stringify(profile, "", true)] = true
+			_check(unit.move_ids.has(move_id), "%s can equip %s" % [form, move_id])
+			unit.target_id = unit.id if kind == "ward" else foe.id
+			_cast(sim, unit, move_id)
+			if kind in Pattern.SHOTS:
+				_check(not sim.projectiles.is_empty(), "%s creates a projectile" % move_id)
+			elif kind in ["beam", "bomb", "combo"]:
+				_check(not sim.telegraphs.is_empty(), "%s creates a timed strike" % move_id)
+			elif kind in Pattern.CONTACT:
+				_check(not _events(sim, "attack_pattern_resolved").is_empty(), "%s releases an area attack" % move_id)
+			elif kind == "ward":
+				_check(unit.has_shield(), "%s grants a shield" % move_id)
+			elif kind == "dash":
+				unit.current_move_id = move_id
+				sim._unit_ai._start_dash(sim, unit, cfg.move(move_id))
+				_check(not sim._unit_ai._mem(unit)["dash"].is_empty(), "%s starts its dash" % move_id)
+			else:
+				_check(false, "unknown pattern %s" % kind)
+			sim.telegraphs.clear()
+			sim.projectiles.clear()
+			sim.bubble_bursts.clear()
+	_check(count >= 60 and distinct.size() == count, "at least 60 distinct authored profiles")
+	print("Attack patterns: %d forms, %d variants" % [forms.size(), count])
+
+
+func _shot(id: String, owner, origin: Vector2, velocity: Vector2, weight: int = 1) -> Dictionary:
+	return {"id": id, "owner_id": owner.id, "side": owner.side, "move_id": owner.move_ids[0], "position": origin,
+		"velocity": velocity, "travel_left": 280.0, "target_id": "", "pattern": "dart", "weight": weight, "ended": false}
+
+
+func _test_clashes() -> void:
+	var sim = _duel("pikachu", "raichu", 240)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	var left := Vector2(180, 200)
+	var right := Vector2(220, 200)
+	var speed := Vector2(1350, 0)
+	sim.projectiles = [_shot("p1", a, left, speed), _shot("p2", b, right, -speed)]
+	sim._update_projectiles()
+	_check(sim.projectiles.is_empty() and _events(sim, "projectile_clash").size() == 1, "swept opposing light shots cancel")
+	sim.projectiles = [_shot("p3", a, left, speed, 3), _shot("p4", b, right, -speed)]
+	sim._update_projectiles()
+	_check(sim.projectiles.size() == 1 and sim.projectiles[0]["weight"] == 2
+		and is_equal_approx(sim.projectiles[0]["damage_scale"], 0.72), "heavy shot continues with reduced damage")
+	sim.projectiles = [_shot("p5", a, left, speed), _shot("p6", a, right, -speed)]
+	sim._update_projectiles()
+	_check(sim.projectiles.size() == 2 and _events(sim, "projectile_clash").size() == 1, "friendly shots pass (only previous clash logged)")
+	b.position = Vector2(220, 200)
+	sim.projectiles = [_shot("p7", a, left, speed), _shot("p8", b, right + Vector2(25, 0), -speed)]
+	sim._update_projectiles()
+	_check(_events(sim, "projectile_clash").is_empty(), "body impact beats a later crossing")
+
+
+func _test_cut() -> void:
+	var sim = _duel("scyther", "cloyster", 166)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	sim.projectiles = [
+		_shot("light", b, a.position + Vector2(44, 0), Vector2.LEFT * 200),
+		_shot("heavy", b, a.position + Vector2(50, 12), Vector2.LEFT * 200, 2),
+		_shot("rear", b, a.position + Vector2(-46, 0), Vector2.RIGHT * 200),
+		_shot("friendly", a, a.position + Vector2(35, 0), Vector2.RIGHT * 200),
+	]
+	_cast(sim, a, "canon_quick_attack@scyther")
+	var ends := _events(sim, "projectile_ended")
+	_check(ends.size() == 1 and ends[0]["projectile_id"] == "light" and ends[0]["reason"] == "cut",
+		"blade clears only light hostile shots inside its cone")
+	var dodge_hp: int = b.hp
+	b.position = a.position + Vector2(-48, 0)
+	_cast(sim, a, "canon_quick_attack@scyther")
+	_check(b.hp == dodge_hp, "target can evade to the rear of a locked swing")
+
+
+func _test_stagger_and_steering() -> void:
+	var sim = _duel("pikachu", "alakazam")
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	_cast(sim, a, "canon_thunder_shock@pikachu")
+	b.position += Vector2(0, 90)
+	for _i in 10:
+		sim._tick_bubble_bursts()
+	_check(sim.projectiles.size() == 3 and Vector2(sim.projectiles[0]["velocity"]).angle_to(sim.projectiles[1]["velocity"]) > 0.17,
+		"three-shot burst re-aims between beats")
+	sim.projectiles.clear()
+	b.facing = b.position.direction_to(a.position)
+	_cast(sim, b, "canon_psyshock@alakazam")
+	var original: Vector2 = sim.projectiles[0]["velocity"]
+	a.position += Vector2(0, 80)
+	sim._update_projectiles()
+	var direction: Vector2 = sim.projectiles[0]["velocity"]
+	_check(absf(original.angle_to(direction)) > 0.02 and absf(original.angle_to(direction)) < 0.16, "homing turns at a bounded rate")
+	var mirror = BattleSim.new(cfg)
+	var snap: Dictionary = Serde.from_json(Serde.to_json(sim.snapshot("player")))
+	mirror.load_snapshot(snap)
+	_check(mirror.projectiles.size() == 1 and mirror.projectiles[0]["pattern"] == "homing"
+		and is_equal_approx(mirror.projectiles[0]["age"], sim.projectiles[0]["age"]), "wire snapshot keeps steering state")
+
+
+func _test_beams_and_bombs() -> void:
+	var sim = _duel("venusaur", "magneton", 210)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	_cast(sim, a, "razor_leaf@venusaur")
+	_cast(sim, b, "canon_flash_cannon@magneton")
+	var mirror = BattleSim.new(cfg)
+	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+	_check(mirror.telegraphs.size() == 2 and mirror.telegraphs[0]["pattern"] == "beam", "wire snapshot keeps beam warnings")
+	for _i in 15:
+		sim._update_telegraphs()
+	_check(_events(sim, "beam_clash").size() == 1 and a.hp == a.max_hp and b.hp == b.max_hp,
+		"overlapping opposing beams meet short of each caster")
+	sim = _duel("slugma", "pikachu", 100)
+	a = sim.get_active_unit("player")
+	b = sim.get_active_unit("opponent")
+	var point: Vector2 = b.position
+	_cast(sim, a, "johto_slugma_flame_burst")
+	b.position += Vector2(0, 105)
+	sim._cancel_unit_telegraphs(a, "swapped", true)
+	for _i in 18:
+		sim._update_telegraphs()
+	_check(b.hp == b.max_hp and sim.field_zones.size() == 1 and sim.field_zones[0]["center"] == point,
+		"bomb uses the original marked point, survives the cast and leaves lava")
+
+
+func _test_combo_and_ward() -> void:
+	var sim = _duel("hitmonchan", "snorlax", 64)
+	var a = sim.get_active_unit("player")
+	_cast(sim, a, "canon_low_kick@hitmonchan")
+	for _i in 10:
+		sim._update_telegraphs()
+	_check(_events(sim, "attack_pattern_resolved").size() == 3, "three-part combo uses three separate impact timings")
+	_cast(sim, a, "canon_low_kick@hitmonchan")
+	sim._interrupt(a)
+	for _i in 10:
+		sim._update_telegraphs()
+	_check(_events(sim, "attack_pattern_resolved").size() == 1, "interrupt cancels the remaining combo beats")
+	sim = _duel("togepi", "pikachu")
+	a = sim.get_active_unit("player")
+	a.target_id = a.id
+	sim.apply_shield(a, 3.0, 0.65)
+	_cast(sim, a, "johto_togepi_safeguard")
+	_check(is_equal_approx(a.shield_reduction, 0.65), "ward does not replace an existing stronger shield")
