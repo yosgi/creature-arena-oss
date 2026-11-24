@@ -1,12 +1,8 @@
 {
   "zh": [
-    "首页显示正在运行的版本。发现新版时，可选择清理游戏缓存并更新，或稍后再说。",
-    "单人冒险采用 36 条进化路线，随机对战从全图鉴抽取双方队伍。",
-    "冒险招式加入更多散射、弹幕反弹、光束对波和近战连击。"
+    "草系普攻命中用更短的叶片碎屑和斩痕，散射连续命中时也能看清宝可梦。"
   ],
   "en": [
-    "The main menu shows the running version. When an update is ready, you can clear the game cache and update or come back later.",
-    "Solo Adventure uses 36 evolution lines. Random Battle draws both teams from the full roster.",
-    "Adventure moves feature more spread shots, projectile deflections, beam clashes and melee combos."
+    "Grass basic hits use shorter leaf fragments and slashes, keeping Pokémon visible even when several shots connect."
   ]
 }

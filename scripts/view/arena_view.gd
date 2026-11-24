@@ -1111,6 +1111,7 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 	var type: String = lib.profile_type(pid)
 	var base_col: Color = TYPE_COLORS.get(type, Color.WHITE)
 	var k: float = float(ctx.get("k", 1.0))
+	var compact_impact := phase == "impact" and bool(ctx.get("compact_impact", false))
 	var default_at := "caster" if phase == "cast" else "target"
 	var n := 0
 	for item in specs:
@@ -1129,9 +1130,14 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 		if str(spec.get("from", "")) == "caster":
 			pos = ctx["caster"]
 			to = at
-		if pname == "elemental" and not spec.has("element"):
+		if compact_impact or (pname == "elemental" and not spec.has("element")):
 			spec = spec.duplicate()
-			spec["element"] = type
+			if compact_impact:
+				spec["life"] = minf(float(spec.get("life", 0.22)), 0.22)
+				if spec.has("n"):
+					spec["n"] = mini(int(spec["n"]), 4)
+			if pname == "elemental" and not spec.has("element"):
+				spec["element"] = type
 		var col := _spec_color(spec.get("color"), base_col)
 		var layer: Node2D = _pfx if pname == "pillar" else _fx
 		if layer.spawn_prim(pname, pos, to, col, spec, k):
@@ -1143,6 +1149,7 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 			n += 1
 	if phase in ["cast", "impact"]:
 		_play_move_choreography(pid, phase, ctx, base_col, k)
+	if phase in ["cast", "impact"] and not compact_impact:
 		var asset_id: String = AssetVfx.pick(pid, profile, phase)
 		if asset_id != "" and (not is_low_effects() or phase == "impact"):
 			var asset: Dictionary = AssetVfx.frames(asset_id)
@@ -1836,7 +1843,8 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	var body_k := _body_vfx_scale(_views.get(str(ev.get("owner_id", ""))))
 	var pos: Vector2 = to_display(_vec(ev.get("position", Vector2.ZERO))) + Vector2(0, -BODY_HEIGHT * body_k)
 	var reason: String = str(ev.get("reason", "unit" if bool(ev.get("hit", false)) else "range"))
-	var col := _move_color(str(ev.get("move_id", "")))
+	var move_id := str(ev.get("move_id", ""))
+	var col := _move_color(move_id)
 	match reason:
 		"cut":
 			_camera_interaction(to_display(_vec(ev["position"])), 1)
@@ -1845,7 +1853,11 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 		"clash", "returned", "split":
 			pass
 		"unit":
-			_fx.spawn_sparks(pos, col, 9, (41.0 if not is_low_effects() else 31.0) * body_k, 0.32)
+			var move := _move(move_id)
+			if move.get("type", "") == "grass" and move.get("kind", "") != "signature":
+				_fx.spawn_sparks(pos, col, 4, 18.0 * body_k, 0.18)
+			else:
+				_fx.spawn_sparks(pos, col, 9, (41.0 if not is_low_effects() else 31.0) * body_k, 0.32)
 		"barrel":
 			# 命中木桶：木屑火花（木桶受击闪烁由 barrel_damaged 负责）
 			_fx.spawn_sparks(pos, WOOD.lightened(0.3), 7, 24.0, 0.25)
@@ -2038,7 +2050,8 @@ func _show_damage(ev: Dictionary) -> void:
 		_accumulate_periodic(ev, "damage")
 		return
 	var m := _move(move_id)
-	var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
+	var element := str(m.get("type", "normal"))
+	var col: Color = TYPE_COLORS.get(element, Color.WHITE)
 	var hit_pos: Vector2 = _body(v)
 	var kind: String = str(m.get("kind", ""))
 	var source_id := str(ev.get("source_id", ""))
@@ -2047,6 +2060,7 @@ func _show_damage(ev: Dictionary) -> void:
 	var has_sweep := pattern in AttackPatterns.CONTACT
 	if pattern in ["wave", "beam", "bomb"]:
 		kind = "projectile"
+	var compact_impact := element == "grass" and kind in ["projectile", "volley", "melee", "dash"]
 	if src != null and not has_sweep and kind in ["melee", "dash"]:
 		src.on_attack_released(move_id)
 	# v5：守住（protect）挡下的伤害：屏障涟漪 + "守住！"，不播受击
@@ -2055,11 +2069,10 @@ func _show_damage(ev: Dictionary) -> void:
 		return
 	if move_id != "":
 		v.on_damaged(is_heavy_hit(ev), v.position - src.position if src != null else Vector2.ZERO)
-		var element: String = str(m.get("type", ""))
-		if amount > 0 and kind != "signature" and (is_heavy_hit(ev) or element in ["fire", "electric", "grass", "water", "ice", "poison", "ground", "rock"]):
+		if amount > 0 and kind != "signature" and not compact_impact and (is_heavy_hit(ev) or element in ["fire", "electric", "grass", "water", "ice", "poison", "ground", "rock"]):
 			_ground.impact(v.position, v.scale_shown, element)
 	var body_k := _body_vfx_scale(src)
-	if (kind == "melee" or kind == "dash") and not is_low_effects():
+	if (kind == "melee" or kind == "dash") and not is_low_effects() and not compact_impact:
 		var ang := 0.0
 		if src != null:
 			ang = (v.position - src.position).angle()
@@ -2071,10 +2084,13 @@ func _show_damage(ev: Dictionary) -> void:
 		dctx["k"] = _regular_vfx_scale(move_id, src)
 		if (kind == "melee" and not has_sweep) or kind == "dash":
 			_play_phase(pid, "beam", dctx)
+		if compact_impact:
+			dctx["compact_impact"] = true
+			dctx["k"] = 0.7 * body_k
 		_play_phase(pid, "impact", dctx)
 		if (kind == "melee" or kind == "dash") and amount > 0:
 			_contact_hit_fx(pid, m, src, v, hit_pos, col, body_k)
-		elif kind in ["projectile", "volley"] and amount > 0 and not is_low_effects():
+		elif kind in ["projectile", "volley"] and amount > 0 and not is_low_effects() and not compact_impact:
 			# A short directional burst gives ranged hits an arrival point rather than
 			# another expanding circle around the target.
 			var incoming: Vector2 = (v.position - src.position).normalized() if src != null else Vector2.UP
@@ -2084,7 +2100,7 @@ func _show_damage(ev: Dictionary) -> void:
 			_fx.spawn_prim("flash", hit_pos, hit_pos, Color.WHITE,
 				{"r": 10.0, "life": 0.11}, body_k)
 		# 强招式的第二道冲击波与属性色一致；低特效模式只保留 profile 的关键轮廓。
-		if not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
+		if not compact_impact and not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
 			_fx.spawn_ring(hit_pos, 8.0 * body_k, 53.0 * body_k, Color(col, 0.8), 3.5, 0.32)
 			_fx.spawn_prim("starburst", hit_pos, hit_pos, col.lightened(0.35),
 				{"n": 8, "r": 42.0, "life": 0.23}, body_k)

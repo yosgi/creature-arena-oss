@@ -1635,6 +1635,24 @@ func _test_impact_direction() -> void:
 		view.handle_event({"type": "damage", "source_id": "player_0", "target_id": "opponent_0",
 			"move_id": spec[0], "amount": 8, "max_hp": 100, "effectiveness": 1.0})
 		_check(fx.has_kind(spec[1]), "%s: direct hit has directional impact" % spec[0])
+
+	fx.clear()
+	view.get_pixel_effect_layer().clear()
+	view._ground_assets.clear()
+	view.handle_event({"type": "damage", "source_id": "player_0", "target_id": "opponent_0",
+		"move_id": "razor_leaf", "amount": 8, "max_hp": 100, "effectiveness": 1.0})
+	_check(fx.has_kind(EffectLayer.Kind.SLASH) and fx.has_kind(EffectLayer.Kind.ELEMENTAL),
+		"Razor Leaf keeps its cut and leaf silhouettes")
+	_check(not fx.has_kind(EffectLayer.Kind.STARBURST) and not fx.has_kind(EffectLayer.Kind.FLASH)
+		and view.get_pixel_effect_layer().effect_count() == 0 and view._ground_assets.effect_count() == 0,
+		"ordinary Grass hit avoids layered explosions")
+	_check(fx._effects.all(func(effect): return float(effect["life"]) <= 0.22),
+		"Grass contact feedback clears quickly so follow-up hits remain readable")
+	view.handle_event({"type": "projectile_ended", "owner_id": "player_0", "position": Vector2(240, 240),
+		"move_id": "razor_leaf", "reason": "unit", "hit": true})
+	var sparks: Dictionary = fx._effects.back()
+	_check(int(sparks["kind"]) == EffectLayer.Kind.SPARKS and float(sparks["reach"]) <= 27.0,
+		"Grass projectile hit keeps a short arrival cue")
 	_check(ArenaView._projectile_shape("orb", "electric") == "bolt" and
 		ArenaView._projectile_shape("orb", "water") == "droplet" and
 		ArenaView._projectile_shape("leaf", "grass") == "leaf", "travel silhouette follows move and type")
