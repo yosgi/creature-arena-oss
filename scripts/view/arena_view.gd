@@ -21,8 +21,8 @@ extends Node2D
 #   blink 起点残影 + 落点环；血条左侧为五定位徽章，血条下方为个性计数层数标记（最多 5 个）。
 #   派生招式 id（<id>@<form>）的特效 / 配置回退按基础招式（vfx_library.base_move_id）。
 # 打击感（只改画面，不碰 sim / 网络）：重击、暴击、绝招命中时攻守双方顿帧 50–80 ms（unit_view.hit_stop，按单位封顶），
-#   同一帧生成的命中特效在成形后定格同样时长（effect_layer.spawn_hold）；一般 / 格斗 / 钢的接触命中有白色命中素材
-#   （asset_vfx.NEUTRAL_HITS）时按属性色着色播放，否则画粗弧形斩痕 + 白色闪光；冲刺类招式起手与命中时在脚下扬尘。
+#   同一帧生成的命中特效在成形后定格同样时长（effect_layer.spawn_hold）；普攻保留短促的属性轮廓与命中方向，
+#   连发和散射共用起手光效，极短间隔内的重复命中共用装饰。冲刺类招式起手与命中时在脚下扬尘。
 # 场景时刻：场地切换（施放点法阵 + 地形层波前光环，见 terrain_renderer）；木桶落地扬尘 / 受击木屑 / 碎裂冲击波；
 #   伙伴入场（伙伴色精灵球 + 召唤法阵）与回收（同主战回收，伙伴色光束与球）；battle_ended 收尾：击倒时终结慢动作
 #   （画面时间倍率 0.35 → 1，约 0.55 秒）+ K.O. 字样，胜利再加金闪、胜者跳跃、彩纸，失败只压暗战场（HUD 随后弹出结算面板）。
@@ -134,7 +134,8 @@ const TERRAIN_CIRCLES := {
 	"grass": "circle_toxic", "water": "circle_ice", "electric": "circle_holy",
 	"ice": "circle_ice", "lava": "circle_fire", "sand": "circle_holy",
 }
-const MELEE_VFX_SIZE := 96.0
+const BASIC_FX_INTERVAL := 0.075
+const BASIC_HIT_FX_LIFE := 0.22
 const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
 const BODY_HEIGHT := 22.0           # 身体中心相对脚底的高度，用于特效/飘字定位
 const TEXT_LIFE := 0.95
@@ -243,6 +244,7 @@ var _fx: Node2D
 var _pfx: Node2D
 var _ground_assets: Node2D
 var _ground_asset_times: Dictionary = {}
+var _basic_fx_times: Dictionary = {}
 var _overlay: Node2D
 var _flash_node: Node2D
 var _views: Dictionary = {}         # unit_id -> UnitView
@@ -407,6 +409,7 @@ func setup(p_sim, p_sprites) -> void:
 	_pfx.clear_cache()
 	_ground_assets.clear()
 	_ground_asset_times.clear()
+	_basic_fx_times.clear()
 	_queue_match_effects()
 	_views.clear()
 	_ghosts.clear()
@@ -481,6 +484,7 @@ func set_viewer_side(side: String) -> void:
 	_pfx.clear()
 	_ground_assets.clear()
 	_ground_asset_times.clear()
+	_basic_fx_times.clear()
 	_queue_all()
 
 
@@ -842,11 +846,15 @@ func handle_event(ev: Dictionary) -> void:
 		"projectile_launched":
 			if bool(ev.get("split_child", false)):
 				return
+			var move_id := str(ev.get("move_id", ""))
+			var unit_id := str(ev.get("unit_id", ""))
+			if _move(move_id).get("kind", "") != "signature" and not _allow_basic_fx("launch:%s:%s" % [unit_id, move_id]):
+				return # The projectiles still render independently from the sim state.
 			var from: Vector2 = to_display(_vec(ev.get("from", Vector2.ZERO)))
-			var col := _move_color(str(ev.get("move_id", "")))
-			var owner = _views.get(str(ev.get("unit_id", "")))
+			var col := _move_color(move_id)
+			var owner = _views.get(unit_id)
 			if owner != null:
-				owner.on_attack_released(str(ev.get("move_id", "")))
+				owner.on_attack_released(move_id)
 			var body_k := _body_vfx_scale(owner)
 			var launch: Vector2 = from + Vector2(0, -BODY_HEIGHT * body_k)
 			var aim: Vector2 = dir_to_display(_vec(ev.get("velocity", Vector2.UP))).normalized()
@@ -1121,6 +1129,9 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 		var pname: String = str(spec.get("p", ""))
 		if pname == "afterimage":
 			pname = "speedlines"
+		if compact_impact and (pname in ["flash", "starburst", "pillar"]
+				or (pname == "ring" and not bool(spec.get("key", false)))):
+			continue
 		var at := _anchor(str(spec.get("at", default_at)), ctx)
 		var pos := at
 		# 方向终点：施放阶段朝向目标；命中阶段沿施放者 → 目标方向继续
@@ -1133,7 +1144,7 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 		if compact_impact or (pname == "elemental" and not spec.has("element")):
 			spec = spec.duplicate()
 			if compact_impact:
-				spec["life"] = minf(float(spec.get("life", 0.22)), 0.22)
+				spec["life"] = minf(float(spec.get("life", BASIC_HIT_FX_LIFE)), BASIC_HIT_FX_LIFE)
 				if spec.has("n"):
 					spec["n"] = mini(int(spec["n"]), 4)
 			if pname == "elemental" and not spec.has("element"):
@@ -1142,14 +1153,15 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 		var layer: Node2D = _pfx if pname == "pillar" else _fx
 		if layer.spawn_prim(pname, pos, to, col, spec, k):
 			n += 1
+			if compact_impact and n >= 2:
+				break
 	if phase == "beam" and not is_low_effects():
 		var beam_id: String = AssetVfx.pick(pid, profile, "beam")
 		if beam_id != "":
 			_pfx.spawn_asset_beam(ctx["caster"], ctx["target"], 20.0 * k, AssetVfx.frames(beam_id))
 			n += 1
-	if phase in ["cast", "impact"]:
-		_play_move_choreography(pid, phase, ctx, base_col, k)
 	if phase in ["cast", "impact"] and not compact_impact:
+		_play_move_choreography(pid, phase, ctx, base_col, k)
 		var asset_id: String = AssetVfx.pick(pid, profile, phase)
 		if asset_id != "" and (not is_low_effects() or phase == "impact"):
 			var asset: Dictionary = AssetVfx.frames(asset_id)
@@ -1853,11 +1865,10 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 		"clash", "returned", "split":
 			pass
 		"unit":
-			var move := _move(move_id)
-			if move.get("type", "") == "grass" and move.get("kind", "") != "signature":
-				_fx.spawn_sparks(pos, col, 4, 18.0 * body_k, 0.18)
-			else:
+			if _move(move_id).get("kind", "") == "signature":
 				_fx.spawn_sparks(pos, col, 9, (41.0 if not is_low_effects() else 31.0) * body_k, 0.32)
+			else:
+				_fx.spawn_sparks(pos, col, 3, 17.0 * body_k, 0.15)
 		"barrel":
 			# 命中木桶：木屑火花（木桶受击闪烁由 barrel_damaged 负责）
 			_fx.spawn_sparks(pos, WOOD.lightened(0.3), 7, 24.0, 0.25)
@@ -2060,52 +2071,31 @@ func _show_damage(ev: Dictionary) -> void:
 	var has_sweep := pattern in AttackPatterns.CONTACT
 	if pattern in ["wave", "beam", "bomb"]:
 		kind = "projectile"
-	var compact_impact := element == "grass" and kind in ["projectile", "volley", "melee", "dash"]
-	if src != null and not has_sweep and kind in ["melee", "dash"]:
+	var contact := kind in AssetVfx.CONTACT_KINDS
+	var compact_impact := contact or kind in ["projectile", "volley"]
+	if src != null and not has_sweep and contact:
 		src.on_attack_released(move_id)
-	# v5：守住（protect）挡下的伤害：屏障涟漪 + "守住！"，不播受击
+	# Protect has its own visible barrier ripple, independent of hit decoration.
 	if amount <= 0 and (bool(ev.get("protected", ev.get("blocked", false))) or v.protected):
 		_on_protect_blocked({"unit_id": target_id})
 		return
 	if move_id != "":
-		v.on_damaged(is_heavy_hit(ev), v.position - src.position if src != null else Vector2.ZERO)
-		if amount > 0 and kind != "signature" and not compact_impact and (is_heavy_hit(ev) or element in ["fire", "electric", "grass", "water", "ice", "poison", "ground", "rock"]):
-			_ground.impact(v.position, v.scale_shown, element)
-	var body_k := _body_vfx_scale(src)
-	if (kind == "melee" or kind == "dash") and not is_low_effects() and not compact_impact:
-		var ang := 0.0
-		if src != null:
-			ang = (v.position - src.position).angle()
-		_fx.spawn_particle(str(m.get("vfx", "")), hit_pos, ang, MELEE_VFX_SIZE * body_k, col)
-	if kind != "signature" and move_id != "":
-		# v5：按招式的命中冲击（近战 / 冲刺另画施放者 → 目标的 beam）
-		var pid := get_vfx_profile_id(move_id)
-		var dctx := _ctx(src if src != null else v, v)
-		dctx["k"] = _regular_vfx_scale(move_id, src)
-		if (kind == "melee" and not has_sweep) or kind == "dash":
-			_play_phase(pid, "beam", dctx)
-		if compact_impact:
-			dctx["compact_impact"] = true
-			dctx["k"] = 0.7 * body_k
-		_play_phase(pid, "impact", dctx)
-		if (kind == "melee" or kind == "dash") and amount > 0:
-			_contact_hit_fx(pid, m, src, v, hit_pos, col, body_k)
-		elif kind in ["projectile", "volley"] and amount > 0 and not is_low_effects() and not compact_impact:
-			# A short directional burst gives ranged hits an arrival point rather than
-			# another expanding circle around the target.
-			var incoming: Vector2 = (v.position - src.position).normalized() if src != null else Vector2.UP
-			_fx.spawn_prim("speedlines", hit_pos - incoming * 7.0 * body_k,
-				hit_pos + incoming * 20.0 * body_k, col.lightened(0.3),
-				{"n": 3, "len": 18.0, "life": 0.16}, body_k)
-			_fx.spawn_prim("flash", hit_pos, hit_pos, Color.WHITE,
-				{"r": 10.0, "life": 0.11}, body_k)
-		# 强招式的第二道冲击波与属性色一致；低特效模式只保留 profile 的关键轮廓。
-		if not compact_impact and not is_low_effects() and float(m.get("power", 0.0)) >= 16.0:
-			_fx.spawn_ring(hit_pos, 8.0 * body_k, 53.0 * body_k, Color(col, 0.8), 3.5, 0.32)
-			_fx.spawn_prim("starburst", hit_pos, hit_pos, col.lightened(0.35),
-				{"n": 8, "r": 42.0, "life": 0.23}, body_k)
-			_fx.spawn_prim("speedlines", hit_pos, hit_pos + (v.position - src.position).normalized() * 30.0 if src != null else hit_pos + Vector2.UP * 30.0,
-				col, {"n": 5, "len": 34.0, "life": 0.20}, body_k)
+		var heavy := is_heavy_hit(ev)
+		v.on_damaged(heavy, v.position - src.position if src != null else Vector2.ZERO, compact_impact)
+		# Pellets arriving together share decoration while each damage number is still drawn.
+		var show_impact := not compact_impact or _allow_basic_fx("hit:%s:%s:%s" % [source_id, target_id, move_id])
+		if kind != "signature" and show_impact:
+			var pid := get_vfx_profile_id(move_id)
+			var dctx := _ctx(src if src != null else v, v)
+			var body_k := _body_vfx_scale(src)
+			dctx["compact_impact"] = compact_impact
+			dctx["k"] = (0.82 if heavy else 0.7) * body_k if compact_impact else _regular_vfx_scale(move_id, src)
+			var effects := _play_phase(pid, "impact", dctx)
+			if compact_impact:
+				if effects == 0:
+					_fx.spawn_elemental_impact(element, hit_pos, col, float(dctx["k"]), BASIC_HIT_FX_LIFE)
+				if amount > 0:
+					_basic_directional_impact(pid, m, src, v, hit_pos, col, body_k, contact)
 	if bool(ev.get("shielded", v.shield_left > 0.0)):
 		_fx.spawn_ring(hit_pos, 26.0, 34.0, SHIELD_COLOR, 4.0, 0.25)
 	var eff: float = float(ev.get("effectiveness", 1.0))
@@ -2141,22 +2131,30 @@ func _show_damage(ev: Dictionary) -> void:
 		_spawn_key("battle.fx.field_down", {}, base + Vector2(0, 14), Color("c3ccd2"), 22.0)
 
 
-# Contact moves share an attack-direction slash. Their profile and atlas remain
-# the elemental layer; this brief white-cored stroke makes the actual collision readable.
-func _contact_hit_fx(_pid: String, m: Dictionary, src, v, hit_pos: Vector2, col: Color, body_k: float) -> void:
+func _allow_basic_fx(key: String) -> bool:
+	if _time - float(_basic_fx_times.get(key, -1.0)) < BASIC_FX_INTERVAL:
+		return false
+	if _basic_fx_times.size() >= 128:
+		_basic_fx_times.clear()
+	_basic_fx_times[key] = _time
+	return true
+
+
+func _basic_directional_impact(pid: String, move: Dictionary, src, v, pos: Vector2, col: Color,
+		body_scale: float, contact: bool) -> void:
 	if is_low_effects():
 		return
-	var power: float = float(m.get("power", 0.0))
-	var dir_hit: Vector2 = v.position - src.position if src != null and src != v else Vector2.UP
-	var pk: float = clampf(power / 18.0, 0.72, 1.35) * body_k
-	var mirror := int(_time * 60.0) % 2 == 0
-	_fx.spawn_hit_arc(hit_pos, dir_hit, 23.0 * pk, 6.0 + 5.0 * pk, col, 0.20, mirror)
-	if power >= AssetVfx.HEAVY_POWER:
-		_fx.spawn_hit_arc(hit_pos + dir_hit.normalized() * 7.0 * pk, dir_hit, 18.0 * pk,
-			5.0 + 4.0 * pk, col, 0.22, not mirror, 0.045)
-	_fx.spawn_prim("flash", hit_pos, hit_pos, Color.WHITE, {"r": 11.0 * pk, "life": 0.10})
-	if _is_dash_move(m, _pid):
-		_dash_dust(v.position, dir_hit, _body_vfx_scale(v), false)
+	var incoming: Vector2 = (v.position - src.position).normalized() if src != null else Vector2.UP
+	if incoming.is_zero_approx():
+		incoming = Vector2.UP
+	if contact:
+		var force := clampf(float(move.get("power", 0.0)) / 18.0, 0.72, 1.18) * body_scale
+		_fx.spawn_hit_arc(pos, incoming, 21.0 * force, 3.6 + 3.0 * force, col, 0.19, int(_time * 60.0) % 2 == 0)
+		if _is_dash_move(move, pid):
+			_dash_dust(v.position, incoming, _body_vfx_scale(v), false)
+	elif move.get("type", "") != "grass":
+		_fx.spawn_prim("speedlines", pos, pos + incoming * 14.0 * body_scale, col.lightened(0.24),
+			{"n": 2, "len": 12.0, "life": 0.13}, body_scale)
 
 
 # 冲刺类：kind = dash，或近战且起手带残影（电光一闪、神速等）；不造成伤害的加速技能不算

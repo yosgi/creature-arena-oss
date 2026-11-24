@@ -1,8 +1,10 @@
 {
   "zh": [
-    "草系普攻命中用更短的叶片碎屑和斩痕，散射连续命中时也能看清宝可梦。"
+    "优化 18 种属性的普攻命中。火花、水滴、电弧、叶片和近战斩痕更短，受击的宝可梦保留原色。",
+    "散射和连发合并重复光效，伤害仍逐发显示。对波、弹幕反弹和大招保留独立特效。"
   ],
   "en": [
-    "Grass basic hits use shorter leaf fragments and slashes, keeping Pokémon visible even when several shots connect."
+    "Basic hits for all 18 types are easier to read. Sparks, droplets, arcs, leaves and melee slashes clear faster, and Pokémon keep their colours when hit.",
+    "Spread shots and bursts share repeated effects while each hit still displays damage. Beam clashes, deflections and ultimates retain their own effects."
   ]
 }

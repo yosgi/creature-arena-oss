@@ -1653,6 +1653,43 @@ func _test_impact_direction() -> void:
 	var sparks: Dictionary = fx._effects.back()
 	_check(int(sparks["kind"]) == EffectLayer.Kind.SPARKS and float(sparks["reach"]) <= 27.0,
 		"Grass projectile hit keeps a short arrival cue")
+	for element in ALL_TYPES:
+		fx.clear()
+		view._texts.clear()
+		var move_id := "test_ordinary_" + element
+		view._moves[move_id] = {"kind": "projectile", "type": element, "power": 18.0}
+		var hit := {"type": "damage", "source_id": "player_0", "target_id": "opponent_0",
+			"move_id": move_id, "amount": 4, "max_hp": 100, "effectiveness": 1.0}
+		view.handle_event(hit)
+		_check(fx._effects.any(func(effect): return effect.get("element", "") == element),
+			"%s keeps its elemental impact shape" % element)
+		_check(fx.effect_count() <= 3 and not fx.has_kind(EffectLayer.Kind.STARBURST)
+			and not fx.has_kind(EffectLayer.Kind.FLASH)
+			and view.get_pixel_effect_layer().effect_count() == 0,
+			"%s basic hit skips the explosion overlays" % element)
+		var effects: int = fx.effect_count()
+		var texts: int = view.get_floating_text_entries().size()
+		view.handle_event(hit)
+		_check(fx.effect_count() == effects and view.get_floating_text_entries().size() == texts + 1,
+			"%s overlapping hits share decoration and still display every damage number" % element)
+		view._time += 0.10
+		view.handle_event(hit)
+		_check(fx.effect_count() > effects, "%s follow-up hit can play its own impact" % element)
+	var receiver = view.get_unit_view("opponent_0")
+	_check(receiver._soft_hit_flash and is_equal_approx(receiver.flash_timer, UnitView.BASIC_FLASH_TIME),
+		"ordinary hits briefly brighten the sprite with its colours intact")
+	view.handle_event({"type": "damage", "source_id": "player_0", "target_id": "opponent_0",
+		"move_id": "thunderbolt", "amount": 20, "max_hp": 100, "effectiveness": 1.0})
+	_check(not receiver._soft_hit_flash and is_equal_approx(receiver.flash_timer, UnitView.FLASH_TIME),
+		"signature damage retains its brighter hit reaction")
+	fx.clear()
+	var launch := {"type": "projectile_launched", "from": Vector2(200, 350), "velocity": Vector2.UP * 300.0,
+		"unit_id": "player_0", "move_id": "water_gun", "pattern": "fan"}
+	for pellet in 5:
+		launch["projectile_id"] = "spread_%d" % pellet
+		view.handle_event(launch)
+	_check(fx.effect_count() == 1 and fx.has_kind(EffectLayer.Kind.SPEEDLINES),
+		"the five-shot volley plays one launch cue")
 	_check(ArenaView._projectile_shape("orb", "electric") == "bolt" and
 		ArenaView._projectile_shape("orb", "water") == "droplet" and
 		ArenaView._projectile_shape("leaf", "grass") == "leaf", "travel silhouette follows move and type")

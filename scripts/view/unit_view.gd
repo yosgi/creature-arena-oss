@@ -24,6 +24,7 @@ const CombatMotion := preload("res://scripts/view/combat_motion.gd")
 const SPRITE_SCALE := 2.5        # 源像素 → 世界单位（略大于地形的 2×，保证手机上角色可读）
 const HURT_TIME := 0.32
 const FLASH_TIME := 0.10
+const BASIC_FLASH_TIME := 0.07
 const SHAKE_TIME := 0.22
 const ENTER_TIME := 0.45
 const ENTER_BALL_TIME := 0.2      # 精灵球飞行段：精灵与血条隐藏，落地开球后才开始入场回弹（0.2 + 0.45 仍在 0.6 秒 entering 内基本完成）
@@ -96,6 +97,7 @@ var anim_time := 0.0
 var anim_rate := 1.0
 var hurt_timer := 0.0
 var flash_timer := 0.0
+var _soft_hit_flash := false
 var shake_timer := 0.0
 var enter_timer := 0.0
 var enter_hold := 0.0            # >0：精灵球仍在飞，精灵隐藏，enter_timer 暂停
@@ -542,8 +544,11 @@ func on_attack_released(move_id: String) -> void:
 	motion.release(move_id)
 
 
-func on_damaged(heavy: bool = false, away: Vector2 = Vector2.ZERO) -> void:
-	flash_timer = FLASH_TIME
+func on_damaged(heavy: bool = false, away: Vector2 = Vector2.ZERO, soften_flash: bool = false) -> void:
+	# A normal hit during a special hit's flash must not cut it short.
+	if not soften_flash or flash_timer <= 0.0 or _soft_hit_flash:
+		_soft_hit_flash = soften_flash
+		flash_timer = BASIC_FLASH_TIME if soften_flash else FLASH_TIME
 	if heavy:
 		motion.hit(away)
 		hurt_timer = HURT_TIME
@@ -716,9 +721,12 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 		# 倒地：随倒下动作逐渐压暗、褪色，淡出前定格在灰暗色
 		var dim := clampf(faint_time / (_faint_total() + FAINT_HOLD_TIME * 0.5), 0.0, 1.0)
 		mod = Color(Color.WHITE.lerp(FAINT_DIM, dim * (2.0 - dim)), a)
-	if flash_timer > 0.0 or enter_timer > ENTER_TIME * 0.5:
+	if (flash_timer > 0.0 and not _soft_hit_flash) or enter_timer > ENTER_TIME * 0.5:
 		# 超过 1 的调制在兼容渲染器中会被夹到接近纯白，用作闪白
 		mod = Color(4.0, 4.0, 4.0, a)
+	elif flash_timer > 0.0:
+		var brightness := 1.0 + 0.3 * flash_timer / BASIC_FLASH_TIME
+		mod *= Color(brightness, brightness, brightness, 1.0)
 	elif evolution_cue > 0.0 and faint_time < 0.0:
 		mod *= Color(1.12, 1.06, 1.0).lerp(Color.WHITE, 1.0 - evolution_cue / EVOLUTION_CUE_TIME)
 	ci.draw_texture_rect(tex, r, false, mod)
