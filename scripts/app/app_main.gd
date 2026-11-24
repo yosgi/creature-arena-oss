@@ -400,6 +400,7 @@ func _get_progress():
 
 # 设置变化同步进单人存档（存档 settings 字段）；进度服务尚未加载时跳过，加载后的首次写入会带上当前设置
 func _sync_settings_to_progress() -> void:
+	_sync_web_update_menu()
 	if progress != null and (progress as Object).has_method("update_settings"):
 		(progress as Object).call("update_settings", settings.to_dict())
 
@@ -791,11 +792,20 @@ func _set_screen(next: Control) -> void:
 		screen.queue_free()
 	screen = next
 	add_child(screen)
+	_sync_web_update_menu()
 	if music != null and next.get_script() != BattleScreen:
 		music.set_track("menu")
 	# 设置覆盖层始终在最上层
 	if settings_panel != null and is_instance_valid(settings_panel):
 		move_child(settings_panel, get_child_count() - 1)
+
+
+func _sync_web_update_menu() -> void:
+	if OS.has_feature("web"):
+		var on_menu: bool = screen != null and screen.get_script() == MenuScreen
+		JavaScriptBridge.eval("window.__creatureArenaUpdates?.setMenu(%s, %s)" % [
+			JSON.stringify(on_menu), JSON.stringify(Loc.get_locale()),
+		], true)
 
 
 # ---------------------------------------------------------------- 设置

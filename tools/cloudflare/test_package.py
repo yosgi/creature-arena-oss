@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+class PackageTests(unittest.TestCase):
+    def test_version_and_asset_urls_follow_the_build(self):
+        packager = Path(__file__).with_name("package.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "web"
+            source.mkdir()
+            (source / "index.html").write_text(
+                '<html><head><meta name="viewport" content="width=device-width"></head>'
+                '<body><canvas id="canvas"></canvas><script src="index.js"></script></body></html>'
+            )
+            (source / "index.js").write_text("old engine")
+            (source / "index.wasm").write_bytes(b"old wasm")
+            (source / "index.pck").write_bytes(b"old pack")
+
+            def package(commit, folder, notes):
+                output = root / folder
+                subprocess.run(
+                    [sys.executable, str(packager), str(source), str(output)],
+                    env={**os.environ, "ARENA_SOURCE_COMMIT": commit, "ARENA_RELEASE_NOTES_COMMIT": notes},
+                    check=True, capture_output=True, text=True,
+                )
+                return output
+
+            old = package("a" * 40, "old", "")
+            (source / "index.js").write_text("new engine")
+            (source / "index.pck").write_bytes(b"new pack")
+            new = package("b" * 40, "new", "b" * 40)
+            old_html = (old / "index.html").read_text()
+            new_html = (new / "index.html").read_text()
+            self.assertNotEqual(re.search(r'index\.[a-f0-9]+\.js', old_html)[0],
+                                re.search(r'index\.[a-f0-9]+\.js', new_html)[0])
+            self.assertNotEqual(next((old / "parts").glob("*.pck.*")).name,
+                                next((new / "parts").glob("*.pck.*")).name)
+            self.assertEqual(next((old / "parts").glob("*.wasm.*")).name,
+                             next((new / "parts").glob("*.wasm.*")).name)
+            self.assertIn("/version.json\n  Cache-Control: no-store", (new / "_headers").read_text())
+            self.assertEqual(json.loads((old / "version.json").read_text())["notes"], {})
+            release = json.loads((new / "version.json").read_text())
+            self.assertEqual(release["source_commit"], "b" * 40)
+            self.assertTrue(release["notes"]["zh"])
+            self.assertIn('"source_commit": "' + "b" * 40 + '"', next(new.glob("web-updates.*.js")).read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

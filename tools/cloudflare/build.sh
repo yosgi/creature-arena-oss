@@ -3,6 +3,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 source_ref="${1:-HEAD}"
 source_commit="$(git -C "$repo_root" rev-parse "$source_ref")"
+notes_commit="$(git -C "$repo_root" log -1 --format=%H "$source_commit" -- tools/cloudflare/release_notes.json)"
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/creature-arena-pages.XXXXXX")"
 trap 'rm -rf "$work_dir"' EXIT
 mkdir -p "$work_dir/source" "$work_dir/source/build/web"
@@ -16,4 +17,5 @@ godot --headless --path "$work_dir/source" --export-release "Web (Cloudflare Pag
   cat "$work_dir/export.log" >&2
   exit 1
 }
-ARENA_SOURCE_COMMIT="$source_commit" python3 "$repo_root/tools/cloudflare/package.py" "$work_dir/source/build/web" "$repo_root/build/cloudflare"
+ARENA_SOURCE_COMMIT="$source_commit" ARENA_RELEASE_NOTES_COMMIT="$notes_commit" \
+  python3 "$work_dir/source/tools/cloudflare/package.py" "$work_dir/source/build/web" "$repo_root/build/cloudflare"

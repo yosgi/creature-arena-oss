@@ -8,6 +8,13 @@ import shutil
 import sys
 from pathlib import Path
 
+tool_dir = Path(__file__).parent
+source_commit = os.environ.get("ARENA_SOURCE_COMMIT", "unknown")
+release = {"source_commit": source_commit, "notes": {}}
+notes_path = tool_dir / "release_notes.json"
+if os.environ.get("ARENA_RELEASE_NOTES_COMMIT") == source_commit and notes_path.is_file():
+    release["notes"] = json.loads(notes_path.read_text())
+
 source = Path(sys.argv[1]).resolve()
 out = Path(sys.argv[2]).resolve()
 # The 1080x1920 back buffer adds substantial WebGL render-target pressure on
@@ -27,7 +34,8 @@ chunk_size = 20 * 1024 * 1024
 for path in source.iterdir():
     if not path.is_file():
         continue
-    if path.stat().st_size <= chunk_size:
+    # Even a small game pack or engine binary gets a content-addressed URL.
+    if path.suffix not in {".pck", ".wasm"} and path.stat().st_size <= chunk_size:
         shutil.copy2(path, out / path.name)
         continue
     data = path.read_bytes()
@@ -80,12 +88,21 @@ loader = r'''(() => {
   };
 })();
 '''.replace("ASSET_MANIFEST", json.dumps(manifest, separators=(",", ":")))
-loader_name = "cloudflare-loader." + hashlib.sha256(loader.encode()).hexdigest()[:16] + ".js"
-(out / loader_name).write_text(loader)
-diagnostics = (Path(__file__).with_name("browser_diagnostics.js").read_text()
-               .replace("ARENA_BUILD_ID", json.dumps(os.environ.get("ARENA_SOURCE_COMMIT", "unknown"))))
-diagnostics_name = "browser-diagnostics." + hashlib.sha256(diagnostics.encode()).hexdigest()[:16] + ".js"
-(out / diagnostics_name).write_text(diagnostics)
+def fingerprint(name, data):
+    path = Path(name)
+    digest = hashlib.sha256(data).hexdigest()[:16]
+    filename = f"{path.stem}.{digest}{path.suffix}"
+    (out / filename).write_bytes(data)
+    return filename
+
+
+loader_name = fingerprint("cloudflare-loader.js", loader.encode())
+diagnostics = (tool_dir / "browser_diagnostics.js").read_text().replace("ARENA_BUILD_ID", json.dumps(source_commit))
+diagnostics_name = fingerprint("browser-diagnostics.js", diagnostics.encode())
+updates = (tool_dir / "web_updates.js").read_text().replace("ARENA_RELEASE", json.dumps(release))
+updates_name = fingerprint("web-updates.js", updates.encode())
+update_styles = fingerprint("web-updates.css", (tool_dir / "web_updates.css").read_bytes())
+engine_name = fingerprint("index.js", (source / "index.js").read_bytes())
 html = (out / "index.html").read_text()
 if "<head>" not in html:
     raise SystemExit("Godot HTML head not found")
@@ -179,17 +196,19 @@ html = html.replace("</head>", viewport_fit + "\n</head>", 1)
 needle = '<script src="index.js"></script>'
 if needle not in html:
     raise SystemExit("Godot loader script tag not found")
-(out / "index.html").write_text(html.replace(needle, f'<script src="{loader_name}"></script>\n<script src="{diagnostics_name}"></script>\n{needle}'))
-(out / "version.json").write_text(json.dumps({"source_commit": os.environ.get("ARENA_SOURCE_COMMIT", "unknown")}) + "\n")
+html = html.replace("</head>", f'<link rel="stylesheet" href="{update_styles}">\n</head>', 1)
+scripts = (loader_name, diagnostics_name, updates_name, engine_name)
+(out / "index.html").write_text(html.replace(needle, "\n".join(f'<script src="{name}"></script>' for name in scripts)))
+(out / "version.json").write_text(json.dumps(release) + "\n")
 (out / "_redirects").write_text("/join/* /index.html 200\n")
+immutable_assets = (*scripts, update_styles, "parts/*")
 (out / "_headers").write_text(
-    "/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/"
-    + loader_name + "\n  Cache-Control: public, max-age=31536000, immutable\n"
-    + "/" + diagnostics_name + "\n  Cache-Control: public, max-age=31536000, immutable\n"
+    "/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n"
+    + "/join/*\n  Cache-Control: no-cache\n/index.js\n  Cache-Control: no-cache\n"
     + "/version.json\n  Cache-Control: no-store\n"
-    + "/parts/*\n  Cache-Control: public, max-age=31536000, immutable\n"
+    + "".join(f"/{name}\n  Cache-Control: public, max-age=31536000, immutable\n" for name in immutable_assets)
     + "/*.wasm\n  Content-Type: application/wasm\n"
-    + "/*.worklet.js\n  Content-Type: application/javascript\n"
+    + "/*.worklet.js\n  Content-Type: application/javascript\n  Cache-Control: no-cache\n"
 )
 for path in out.rglob("*"):
     if path.is_file() and path.stat().st_size >= 25 * 1024 * 1024:
