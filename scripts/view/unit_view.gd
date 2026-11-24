@@ -643,7 +643,9 @@ func _attack_frame_time(anim) -> float:
 func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) -> Rect2:
 	var src = sprite_set if sprite_set != null else sprites
 	var foot: Vector2 = src.foot_offset if src != null else Vector2(0, 4)
-	var draw_scale := SPRITE_SCALE * extra_scale * (float(src.arena_draw_scale) if src != null else 1.0)
+	var draw_scale := Vector2.ONE * SPRITE_SCALE * extra_scale
+	if src != null:
+		draw_scale *= Vector2(src.arena_width_scale, 1.0) * float(src.arena_draw_scale)
 	var size := tex.get_size() * draw_scale
 	var center := position - foot * draw_scale - Vector2(0, hop_height)
 	return Rect2(center - size * 0.5, size)

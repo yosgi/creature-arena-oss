@@ -94,6 +94,7 @@ func _run() -> void:
 	await _test_crit_feedback()
 	await _test_visual_scale()
 	_test_large_sprite_sizing()
+	_test_charizard_silhouette()
 	await _test_enter_recall_faint_fx()
 	await _test_scene_moments()
 	Loc.set_locale("en")
@@ -139,6 +140,28 @@ func _test_large_sprite_sizing() -> void:
 	tex = v.current_texture()
 	_check(tex != null and v.sprite_rect(tex, 1.0).size.is_equal_approx(tex.get_size() * UnitView.SPRITE_SCALE),
 		"ordinary sprites keep the standard draw scale")
+
+
+func _test_charizard_silhouette() -> void:
+	var lib := SpriteLibrary.new()
+	var v := UnitView.new()
+	v.position = Vector2(220, 300)
+	v.sprites = lib.get_sprite_set("res://assets/pokemon/charizard", Color.WHITE)
+	var tex: Texture2D = v.current_texture()
+	_check(tex != null and not v.sprites.is_placeholder, "Charizard silhouette uses the real sprite")
+	if tex == null:
+		return
+	var standard := v.sprite_rect(tex, 1.0, lib.get_placeholder(Color.WHITE))
+	var slim := v.sprite_rect(tex)
+	_check(slim.size.x < standard.size.x and is_equal_approx(slim.size.y, standard.size.y), "Charizard is narrowed at the original height")
+	var feet := Vector2(0.5, 0.5) + Vector2(v.sprites.foot_offset) / tex.get_size()
+	_check((slim.position + slim.size * feet).is_equal_approx(v.position), "Charizard's narrower drawing retains its foot anchor")
+	v.motion.configure("charizard", 24.2, "fire", "flying")
+	v.motion.advance(DT, DT, "approaching", "", Vector2.RIGHT)
+	_check(v.motion.offset.x > 2.0 and float(v.motion.profile.walk_rate) > 1.0, "Charizard's movement pose leans forward and cycles faster")
+	v.motion.configure("pidgeot", 24.2, "normal", "flying")
+	v.motion.advance(DT, DT, "approaching", "", Vector2.RIGHT)
+	_check(is_zero_approx(v.motion.offset.x) and is_equal_approx(float(v.motion.profile.walk_rate), 1.0), "other flying forms keep their movement profile")
 
 
 func _make_view(sim, lib = null) -> Node2D:

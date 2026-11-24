@@ -49,8 +49,9 @@
         "name": "地球上投",
         "english": "Seismic Toss",
         "kind": "ultimate",
-        "animation": "clips/006-charizard-adventure_seismic_toss-56fb19353d67.webp",
-        "still": "clips/006-charizard-adventure_seismic_toss-56fb19353d67-still.webp"
+        "slot": -1,
+        "animation": "clips/006-charizard-adventure_seismic_toss-8210c9774a71.webp",
+        "still": "clips/006-charizard-adventure_seismic_toss-8210c9774a71-still.webp"
       },
       {
         "id": "slash@charizard",
@@ -58,8 +59,8 @@
         "english": "Slash",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/006-charizard-slash-charizard-7a121f368004.webp",
-        "still": "clips/006-charizard-slash-charizard-7a121f368004-still.webp"
+        "animation": "clips/006-charizard-slash-charizard-700e952746b9.webp",
+        "still": "clips/006-charizard-slash-charizard-700e952746b9-still.webp"
       },
       {
         "id": "ember@charizard",
@@ -67,8 +68,8 @@
         "english": "Ember",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/006-charizard-ember-charizard-ef777082bcf5.webp",
-        "still": "clips/006-charizard-ember-charizard-ef777082bcf5-still.webp"
+        "animation": "clips/006-charizard-ember-charizard-14c565ee2a1d.webp",
+        "still": "clips/006-charizard-ember-charizard-14c565ee2a1d-still.webp"
       },
       {
         "id": "adventure_flame_pounce",
@@ -76,8 +77,8 @@
         "english": "Flame Pounce",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/006-charizard-adventure_flame_pounce-62307a049b28.webp",
-        "still": "clips/006-charizard-adventure_flame_pounce-62307a049b28-still.webp"
+        "animation": "clips/006-charizard-adventure_flame_pounce-d1e1108e422e.webp",
+        "still": "clips/006-charizard-adventure_flame_pounce-d1e1108e422e-still.webp"
       }
     ],
     "id": "charizard",

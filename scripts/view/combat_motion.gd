@@ -8,6 +8,9 @@ const PROFILES := {
 	"floating": {"lean": 2.0, "reach": 5.5, "recoil": 3.5, "recover": 0.25, "breath": 0.006, "walk_rate": 0.94},
 	"flying": {"lean": 2.5, "reach": 6.5, "recoil": 3.8, "recover": 0.22, "breath": 0.006, "walk_rate": 1.0},
 }
+const FORM_TUNING := {
+	"charizard": {"walk_rate": 1.22, "walk_lean": 2.7, "lean": 2.3, "reach": 7.4, "recover": 0.17},
+}
 const FLOATING := ["gastly", "haunter", "gengar", "magnemite", "magneton", "koffing", "weezing", "geodude", "horsea", "seadra", "goldeen", "seaking", "magikarp", "staryu", "starmie", "mew", "mewtwo"]
 const HEAVY := ["snorlax", "onix", "rhyhorn", "rhydon", "lapras", "kangaskhan", "nidoqueen", "nidoking", "machamp", "graveler", "golem", "venusaur", "blastoise", "exeggutor", "slowbro", "muk", "cloyster"]
 const GROUNDED_BIRDS := ["doduo", "dodrio", "farfetchd"]
@@ -53,6 +56,8 @@ func configure(form: String, radius: float, primary: String, secondary: String) 
 	elif HEAVY.has(form) or radius >= 23.0:
 		style = "heavy"
 	profile = PROFILES[style]
+	if FORM_TUNING.has(form):
+		profile = profile.merged(FORM_TUNING[form], true)
 	_visual_scale = clampf(radius / 18.0, 0.75, 1.45)
 
 func start(id: String, move_kind: String, seconds: float, facing: Vector2) -> void:
@@ -143,8 +148,11 @@ func advance(real_delta: float, visual_delta: float, state: String, control: Str
 	if airborne:
 		offset.y = -1.3 - bob * 0.8
 	var walking := state in ["seeking", "approaching", "retreating"]
-	if not walking and phase == "":
-		stretch.y += sin(clock * 2.4) * float(profile.breath)
+	if phase == "":
+		if walking:
+			offset += facing * float(profile.get("walk_lean", 0.0))
+		else:
+			stretch.y += sin(clock * 2.4) * float(profile.breath)
 	if phase in ["prepare", "active"]:
 		var p := progress()
 		if kind in ["melee", "dash"]:

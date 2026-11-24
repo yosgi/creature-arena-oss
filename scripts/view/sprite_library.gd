@@ -21,6 +21,7 @@ const DIR_COUNT := 8
 const PMD_FOOT_OFFSET := Vector2(0, 4)
 const PLACEHOLDER_FRAME := 32
 const DEFAULT_COLOR := Color("c4ced5")
+const ARENA_WIDTH_SCALES := {"charizard": 0.88}
 # Draw multiplier and tallest idle/walk silhouette above the foot in source pixels.
 const ARENA_BODY_SIZING := {
 	"articuno": Vector2(0.77, 47.0),
@@ -108,6 +109,7 @@ class SpriteSet extends RefCounted:
 	var reload_anims: Dictionary = {} # loaded non-idle anims can be decoded again after a web cache trim
 	var foot_offset: Vector2 = Vector2(0, 4)   # 脚底相对帧中心（源像素）
 	var arena_draw_scale := 1.0
+	var arena_width_scale := 1.0
 	var arena_standing_height := 0.0
 
 	func get_anim(anim_name: String) -> SpriteAnim:
@@ -329,8 +331,10 @@ func _load_real(sprite_dir: String) -> SpriteSet:
 	var sset := SpriteSet.new()
 	sset.sprite_dir = base
 	sset.foot_offset = PMD_FOOT_OFFSET
-	var sizing: Vector2 = ARENA_BODY_SIZING.get(base.get_file(), Vector2(1.0, 0.0))
+	var form := base.get_file()
+	var sizing: Vector2 = ARENA_BODY_SIZING.get(form, Vector2(1.0, 0.0))
 	sset.arena_draw_scale = sizing.x
+	sset.arena_width_scale = float(ARENA_WIDTH_SCALES.get(form, 1.0))
 	sset.arena_standing_height = sizing.y
 	for anim_name: String in ANIM_NAMES:
 		var candidates: Array = []
