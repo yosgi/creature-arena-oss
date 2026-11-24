@@ -1,0 +1,718 @@
+{
+  "routes": {
+    "charmander": {"move": "adventure_flame_pounce"},
+    "gastly": {"move": "adventure_shadow_slip"},
+    "bulbasaur": {"move": "adventure_binding_vine"},
+    "pikachu": {"move": "adventure_volt_net"},
+    "eevee": {"move": "adventure_feint_step", "forms": {"vaporeon": "adventure_water_ribbon"}},
+    "dratini": {"move": "adventure_coil_lash", "forms": {"dragonite": "adventure_wing_rush"}},
+    "mew": {"move": "adventure_mirror_petal"},
+    "mewtwo": {"move": "adventure_gravity_crush"},
+    "growlithe": {"move": "adventure_warning_bark"},
+    "lapras": {"move": "adventure_ferry_wake"},
+    "snorlax": {"move": "adventure_belly_block"},
+    "vulpix": {"move": "adventure_wandering_ember"},
+    "squirtle": {"move": "adventure_shell_sweep"},
+    "ditto": {"move": "adventure_elastic_snap"},
+    "psyduck": {"move": "adventure_headache_ring", "forms": {"golduck": "adventure_stream_wedge"}},
+    "magnemite": {"move": "adventure_magnetic_marker"},
+    "umbreon": {"move": "adventure_feint_step", "forms": {"umbreon": "adventure_night_bulwark"}},
+    "larvitar": {"move": "adventure_shale_shrapnel"},
+    "lugia": {"move": "adventure_wind_break"},
+    "cyndaquil": {"move": "adventure_cinder_fan"},
+    "scizor": {"move": "adventure_razor_reply", "forms": {"scizor": "adventure_steel_reply"}},
+    "mareep": {"move": "adventure_static_loop"},
+    "espeon": {"move": "adventure_feint_step", "forms": {"espeon": "adventure_sunspot"}},
+    "suicune": {"move": "adventure_current_step"},
+    "totodile": {"move": "adventure_tail_rake"},
+    "zubat": {"move": "adventure_echo_probe"},
+    "sentret": {"move": "adventure_lookout_swerve"},
+    "celebi": {"move": "adventure_time_seed"},
+    "chikorita": {"move": "adventure_aroma_sweep"},
+    "ho-oh": {"move": "adventure_sunfeather"},
+    "togepi": {"move": "adventure_chime_shell"},
+    "wooper": {"move": "adventure_sticky_bank"},
+    "meowth": {"move": "adventure_coin_rattle"},
+    "jigglypuff": {"move": "adventure_offbeat_bounce"},
+    "magikarp": {"move": "adventure_skipping_splash", "forms": {"gyarados": "adventure_undertow_fang"}},
+    "onix": {"move": "adventure_stone_barricade"}
+  },
+  "moves": {
+    "adventure_flame_pounce": {
+      "display_name": "FLAME POUNCE",
+      "type": "fire",
+      "kind": "dash",
+      "cooldown": 4.4,
+      "windup": 0.22,
+      "power": 10,
+      "range": 112,
+      "dash_speed": 410,
+      "dash_min_edge": 32,
+      "pattern": {
+        "kind": "dash",
+        "distance": 116,
+        "recovery": 0.3
+      }
+    },
+    "adventure_shadow_slip": {
+      "display_name": "SHADOW SLIP",
+      "type": "ghost",
+      "kind": "status",
+      "cooldown": 8,
+      "windup": 0.1,
+      "power": 0,
+      "range": 0,
+      "evade_distance": 71,
+      "evade_blink": true,
+      "status_target": "self",
+      "vfx_profile": "ghost_projectile"
+    },
+    "adventure_binding_vine": {
+      "display_name": "BINDING VINE",
+      "type": "grass",
+      "kind": "projectile",
+      "cooldown": 5.4,
+      "windup": 0.28,
+      "power": 9,
+      "range": 211,
+      "status": "rooted",
+      "duration": 0.62,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "dart",
+        "speed": 422,
+        "shape": "leaf"
+      }
+    },
+    "adventure_volt_net": {
+      "display_name": "VOLT NET",
+      "type": "electric",
+      "kind": "volley",
+      "cooldown": 5,
+      "windup": 0.25,
+      "power": 11,
+      "range": 209,
+      "status": "slow",
+      "duration": 1.45,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "fan",
+        "count": 3,
+        "spread": 39,
+        "scale": 0.48,
+        "speed": 355,
+        "shape": "bolt"
+      }
+    },
+    "adventure_feint_step": {
+      "display_name": "FEINT STEP",
+      "type": "normal",
+      "kind": "dash",
+      "cooldown": 4.5,
+      "windup": 0.19,
+      "power": 8,
+      "range": 89,
+      "dash_speed": 396,
+      "pattern": {
+        "kind": "dash",
+        "distance": 92,
+        "retreat": 37,
+        "recovery": 0.28
+      }
+    },
+    "adventure_water_ribbon": {
+      "display_name": "WATER RIBBON",
+      "type": "water",
+      "kind": "projectile",
+      "cooldown": 5.4,
+      "windup": 0.29,
+      "power": 14,
+      "range": 218,
+      "status": "slow",
+      "duration": 1.55,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "return",
+        "return_at": 0.37,
+        "turn": 680,
+        "offset": 13,
+        "speed": 285,
+        "shape": "droplet"
+      }
+    },
+    "adventure_coil_lash": {
+      "display_name": "COIL LASH",
+      "type": "dragon",
+      "kind": "melee",
+      "cooldown": 4.9,
+      "windup": 0.29,
+      "power": 12,
+      "range": 56,
+      "pattern": {
+        "kind": "cleave",
+        "arc": 147,
+        "push": 25,
+        "recovery": 0.28
+      }
+    },
+    "adventure_wing_rush": {
+      "display_name": "WING RUSH",
+      "type": "flying",
+      "kind": "dash",
+      "cooldown": 4.9,
+      "windup": 0.24,
+      "power": 13,
+      "range": 134,
+      "dash_speed": 460,
+      "dash_min_edge": 38,
+      "pattern": {
+        "kind": "dash",
+        "distance": 128,
+        "push": 18,
+        "recovery": 0.29
+      }
+    },
+    "adventure_mirror_petal": {
+      "display_name": "MIRROR PETAL",
+      "type": "psychic",
+      "kind": "projectile",
+      "cooldown": 4.9,
+      "windup": 0.27,
+      "power": 10,
+      "range": 172,
+      "pattern": {
+        "kind": "return",
+        "return_at": 0.27,
+        "turn": 590,
+        "offset": -24,
+        "speed": 302,
+        "shape": "crescent"
+      }
+    },
+    "adventure_gravity_crush": {
+      "display_name": "GRAVITY CRUSH",
+      "type": "psychic",
+      "kind": "melee",
+      "cooldown": 5.5,
+      "windup": 0.22,
+      "power": 11,
+      "range": 46,
+      "pattern": {
+        "kind": "spin",
+        "reach": 46,
+        "push": 41,
+        "recovery": 0.25
+      }
+    },
+    "adventure_warning_bark": {
+      "display_name": "WARNING BARK",
+      "type": "normal",
+      "kind": "status",
+      "cooldown": 7.8,
+      "windup": 0.24,
+      "power": 0,
+      "range": 73,
+      "radius": 69,
+      "status": "attack_down_1",
+      "duration": 2.5,
+      "status_target": "area_enemy"
+    },
+    "adventure_ferry_wake": {
+      "display_name": "FERRY WAKE",
+      "type": "water",
+      "kind": "projectile",
+      "cooldown": 5.7,
+      "windup": 0.35,
+      "power": 9,
+      "range": 179,
+      "status": "slow",
+      "duration": 1.35,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "wave",
+        "weight": 3,
+        "hit_radius": 15,
+        "speed": 248,
+        "shape": "ring"
+      }
+    },
+    "adventure_belly_block": {
+      "display_name": "BELLY BLOCK",
+      "type": "normal",
+      "kind": "protect",
+      "cooldown": 10,
+      "windup": 0.14,
+      "power": 0,
+      "range": 0,
+      "status": "protect",
+      "duration": 0.52,
+      "status_target": "self"
+    },
+    "adventure_wandering_ember": {
+      "display_name": "WANDERING EMBER",
+      "type": "fire",
+      "kind": "projectile",
+      "cooldown": 5,
+      "windup": 0.28,
+      "power": 9,
+      "range": 184,
+      "status_chance": 0.62,
+      "status": "burn",
+      "duration": 2.6,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "curve",
+        "offset": 27,
+        "turn": -165,
+        "speed": 288,
+        "shape": "wisp"
+      }
+    },
+    "adventure_shell_sweep": {
+      "display_name": "SHELL SWEEP",
+      "type": "water",
+      "kind": "melee",
+      "cooldown": 4.2,
+      "windup": 0.21,
+      "power": 12,
+      "range": 56,
+      "pattern": {
+        "kind": "spin",
+        "reach": 56,
+        "clear": 3,
+        "push": 21,
+        "recovery": 0.26
+      }
+    },
+    "adventure_elastic_snap": {
+      "display_name": "ELASTIC SNAP",
+      "type": "normal",
+      "kind": "melee",
+      "cooldown": 4.5,
+      "windup": 0.21,
+      "power": 10,
+      "range": 60,
+      "pattern": {
+        "kind": "thrust",
+        "width": 25,
+        "reach": 62,
+        "clear": 1,
+        "reflect": 0.54,
+        "recovery": 0.23
+      }
+    },
+    "adventure_headache_ring": {
+      "display_name": "HEADACHE RING",
+      "type": "psychic",
+      "kind": "melee",
+      "cooldown": 5.1,
+      "windup": 0.22,
+      "power": 12,
+      "range": 68,
+      "status": "slow",
+      "duration": 1.32,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "spin",
+        "reach": 68,
+        "push": 29,
+        "recovery": 0.31
+      }
+    },
+    "adventure_stream_wedge": {
+      "display_name": "STREAM WEDGE",
+      "type": "water",
+      "kind": "melee",
+      "cooldown": 4.9,
+      "windup": 0.27,
+      "power": 11,
+      "range": 63,
+      "pattern": {
+        "kind": "thrust",
+        "width": 33,
+        "reach": 63,
+        "push": 27,
+        "recovery": 0.28
+      }
+    },
+    "adventure_magnetic_marker": {
+      "display_name": "MAGNETIC MARKER",
+      "type": "steel",
+      "kind": "projectile",
+      "cooldown": 5.5,
+      "windup": 0.28,
+      "power": 7,
+      "range": 193,
+      "status": "mark",
+      "duration": 2.2,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "curve",
+        "turn": 116,
+        "offset": -19,
+        "speed": 321,
+        "shape": "shard"
+      }
+    },
+    "adventure_night_bulwark": {
+      "display_name": "NIGHT BULWARK",
+      "type": "dark",
+      "kind": "protect",
+      "cooldown": 8.9,
+      "windup": 0.16,
+      "power": 0,
+      "range": 0,
+      "status": "protect",
+      "duration": 0.56,
+      "status_target": "self"
+    },
+    "adventure_shale_shrapnel": {
+      "display_name": "SHALE SHRAPNEL",
+      "type": "rock",
+      "kind": "projectile",
+      "cooldown": 5.25,
+      "windup": 0.27,
+      "power": 10,
+      "range": 168,
+      "status": "slow",
+      "duration": 1.28,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "bomb",
+        "delay": 0.29,
+        "radius": 37
+      }
+    },
+    "adventure_wind_break": {
+      "display_name": "WIND BREAK",
+      "type": "flying",
+      "kind": "projectile",
+      "cooldown": 5.7,
+      "windup": 0.42,
+      "power": 12,
+      "range": 227,
+      "pattern": {
+        "kind": "wave",
+        "weight": 3,
+        "hit_radius": 22,
+        "speed": 270,
+        "shape": "crescent"
+      }
+    },
+    "adventure_cinder_fan": {
+      "display_name": "CINDER FAN",
+      "type": "fire",
+      "kind": "volley",
+      "cooldown": 5.15,
+      "windup": 0.24,
+      "power": 11,
+      "range": 195,
+      "status_chance": 0.25,
+      "status": "burn",
+      "duration": 2.2,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "fan",
+        "count": 5,
+        "spread": 56,
+        "scale": 0.34,
+        "speed": 360,
+        "shape": "flame"
+      }
+    },
+    "adventure_razor_reply": {
+      "display_name": "RAZOR REPLY",
+      "type": "bug",
+      "kind": "melee",
+      "cooldown": 3.4,
+      "windup": 0.14,
+      "power": 15,
+      "range": 44,
+      "pattern": {
+        "kind": "cleave",
+        "arc": 96,
+        "reach": 47,
+        "clear": 2,
+        "recovery": 0.24
+      }
+    },
+    "adventure_steel_reply": {
+      "display_name": "STEEL REPLY",
+      "type": "steel",
+      "kind": "melee",
+      "cooldown": 3.6,
+      "windup": 0.14,
+      "power": 15,
+      "range": 42,
+      "pattern": {
+        "kind": "cleave",
+        "arc": 84,
+        "reach": 44,
+        "clear": 1,
+        "push": 13,
+        "recovery": 0.22
+      }
+    },
+    "adventure_static_loop": {
+      "display_name": "STATIC LOOP",
+      "type": "electric",
+      "kind": "volley",
+      "cooldown": 5.3,
+      "windup": 0.21,
+      "power": 8,
+      "range": 146,
+      "status": "slow",
+      "duration": 1.45,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "fan",
+        "count": 3,
+        "spread": 53,
+        "scale": 0.44,
+        "speed": 372,
+        "shape": "bolt"
+      }
+    },
+    "adventure_sunspot": {
+      "display_name": "SUNSPOT",
+      "type": "psychic",
+      "kind": "projectile",
+      "cooldown": 5.8,
+      "windup": 0.29,
+      "power": 8,
+      "range": 199,
+      "status": "attack_down_1",
+      "duration": 2.5,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "bomb",
+        "radius": 39,
+        "delay": 0.34
+      }
+    },
+    "adventure_current_step": {
+      "display_name": "CURRENT STEP",
+      "type": "water",
+      "kind": "status",
+      "cooldown": 7.2,
+      "windup": 0.1,
+      "power": 0,
+      "range": 0,
+      "evade_distance": 78,
+      "status_target": "self",
+      "vfx_profile": "water_projectile"
+    },
+    "adventure_tail_rake": {
+      "display_name": "TAIL RAKE",
+      "type": "water",
+      "kind": "melee",
+      "cooldown": 4.6,
+      "windup": 0.24,
+      "power": 11,
+      "range": 56,
+      "pattern": {
+        "kind": "cleave",
+        "arc": 180,
+        "reach": 55,
+        "push": 32,
+        "recovery": 0.27
+      }
+    },
+    "adventure_echo_probe": {
+      "display_name": "ECHO PROBE",
+      "type": "flying",
+      "kind": "volley",
+      "cooldown": 5.1,
+      "windup": 0.26,
+      "power": 8,
+      "range": 179,
+      "status": "mark",
+      "duration": 1.9,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "fan",
+        "count": 3,
+        "spread": 31,
+        "scale": 0.45,
+        "speed": 394,
+        "shape": "ring"
+      }
+    },
+    "adventure_lookout_swerve": {
+      "display_name": "LOOKOUT SWERVE",
+      "type": "normal",
+      "kind": "status",
+      "cooldown": 7.9,
+      "windup": 0.09,
+      "power": 0,
+      "range": 0,
+      "evade_distance": 63,
+      "status_target": "self"
+    },
+    "adventure_time_seed": {
+      "display_name": "TIME SEED",
+      "type": "grass",
+      "kind": "projectile",
+      "cooldown": 6.65,
+      "windup": 0.31,
+      "power": 7,
+      "range": 190,
+      "status": "rooted",
+      "duration": 0.72,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "bomb",
+        "radius": 34,
+        "delay": 0.4
+      }
+    },
+    "adventure_aroma_sweep": {
+      "display_name": "AROMA SWEEP",
+      "type": "grass",
+      "kind": "status",
+      "cooldown": 7.3,
+      "windup": 0.34,
+      "power": 0,
+      "range": 76,
+      "radius": 72,
+      "status": "attack_down_1",
+      "duration": 3.5,
+      "status_target": "area_enemy"
+    },
+    "adventure_sunfeather": {
+      "display_name": "SUNFEATHER",
+      "type": "fire",
+      "kind": "projectile",
+      "cooldown": 5.2,
+      "windup": 0.33,
+      "power": 12,
+      "range": 235,
+      "pattern": {
+        "kind": "ricochet",
+        "bounces": 1,
+        "offset": 19,
+        "speed": 353,
+        "shape": "flame"
+      }
+    },
+    "adventure_chime_shell": {
+      "display_name": "CHIME SHELL",
+      "type": "fairy",
+      "kind": "projectile",
+      "cooldown": 5.5,
+      "windup": 0.34,
+      "power": 8,
+      "range": 163,
+      "status": "attack_down_1",
+      "duration": 2.3,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "wave",
+        "weight": 2,
+        "hit_radius": 13,
+        "speed": 255,
+        "shape": "ring"
+      }
+    },
+    "adventure_sticky_bank": {
+      "display_name": "STICKY BANK",
+      "type": "ground",
+      "kind": "projectile",
+      "cooldown": 6.2,
+      "windup": 0.32,
+      "power": 8,
+      "range": 164,
+      "status": "rooted",
+      "duration": 0.68,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "bomb",
+        "radius": 34,
+        "delay": 0.31
+      }
+    },
+    "adventure_coin_rattle": {
+      "display_name": "COIN RATTLE",
+      "type": "normal",
+      "kind": "projectile",
+      "cooldown": 5,
+      "windup": 0.22,
+      "power": 10,
+      "range": 181,
+      "status_chance": 0.27,
+      "status": "defense_down_1",
+      "duration": 2.1,
+      "status_target": "enemy",
+      "pattern": {
+        "kind": "stagger",
+        "count": 3,
+        "interval": 0.095,
+        "spread": 19,
+        "scale": 0.43,
+        "speed": 428,
+        "shape": "shard"
+      }
+    },
+    "adventure_offbeat_bounce": {
+      "display_name": "OFFBEAT BOUNCE",
+      "type": "fairy",
+      "kind": "projectile",
+      "cooldown": 5.15,
+      "windup": 0.33,
+      "power": 13,
+      "range": 211,
+      "pattern": {
+        "kind": "ricochet",
+        "offset": -22,
+        "bounces": 1,
+        "speed": 291,
+        "shape": "ring"
+      }
+    },
+    "adventure_skipping_splash": {
+      "display_name": "SKIPPING SPLASH",
+      "type": "water",
+      "kind": "status",
+      "cooldown": 8.8,
+      "windup": 0.09,
+      "power": 0,
+      "range": 0,
+      "evade_distance": 55,
+      "status_target": "self"
+    },
+    "adventure_undertow_fang": {
+      "display_name": "UNDERTOW FANG",
+      "type": "dark",
+      "kind": "dash",
+      "cooldown": 5.15,
+      "windup": 0.27,
+      "power": 13,
+      "range": 132,
+      "dash_speed": 433,
+      "dash_min_edge": 35,
+      "pattern": {
+        "kind": "dash",
+        "distance": 132,
+        "push": 14,
+        "recovery": 0.36
+      }
+    },
+    "adventure_stone_barricade": {
+      "display_name": "STONE BARRICADE",
+      "type": "rock",
+      "kind": "melee",
+      "cooldown": 5.4,
+      "windup": 0.33,
+      "power": 14,
+      "range": 64,
+      "pattern": {
+        "kind": "cleave",
+        "arc": 161,
+        "reach": 64,
+        "clear": 4,
+        "push": 31,
+        "recovery": 0.39
+      }
+    }
+  }
+}

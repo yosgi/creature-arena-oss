@@ -7,7 +7,7 @@ extends RefCounted
 # - 移动层（每 tick）：朝目标点连续移动，方向变化受 MAX_TURN_DEG_PER_SEC 限制，接近时减速、到达后停下；
 #   与其他单位沿切向避让，不逐帧重抽方向。
 # - 保留 v2：来袭投射物横向闪避、敌方绝招预警区域内优先移出、施放绝招期间原地不动。
-# - 技能：两招小技能（melee / projectile / heal / status / field）按需使用；伙伴在助战期内最多一次伙伴技能；
+# - 技能：常规招式（melee / projectile / heal / status / field）按需使用；伙伴在助战期内最多一次伙伴技能；
 #   主战到最终阶段且专属牌超过手动优先窗口时自动释放同一张牌。
 # v5：控制状态（睡眠 / 眩晕 / 麻痹短停）下原地不动、不出手；保护招式在被瞄准 / 绝招预警将结算 / 投射物将命中时使用；
 #   效果类招式（自增益在交战时、对敌减益 / 控制在目标未持有且不免疫时、范围增益 / 减益在范围内有合适对象时）；
@@ -26,6 +26,9 @@ const MovementPlanner := preload("res://scripts/battle/movement_planner.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const TIME_EPSILON := 0.000001
+const SKILL_EVADE_LEAD := 0.19
+const SKILL_EVADE_GRACE := 0.22
+const SKILL_EVADE_SLIDE := 0.16
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
 const MAX_TURN_DEG_PER_SEC := 600.0
 # 到达目标点的判定距离、减速半径与最低速度比例（像素 / 比例）。
@@ -201,6 +204,10 @@ func update(sim, u, dt: float) -> void:
 		# 前摇结束：结算，然后同一 tick 内立即决定下一步
 		sim.resolve_attack(u)
 		u.current_move_id = ""
+		if mv.has("evade_distance"):
+			if u.state == "attacking":
+				sim.set_unit_state(u, "idle", "")
+			return
 		if sim.is_over or not u.is_on_field() or u.state == "recovering":
 			return
 	_think(sim, u, dt)
@@ -284,6 +291,8 @@ func _think(sim, u, dt: float) -> void:
 	if not no_act and _try_protect(sim, u):
 		return
 	if not no_act and u.action_cooldown <= 0.10 and _try_beam_reply(sim, u):
+		return
+	if not no_act and not immobile and u.action_cooldown <= SKILL_EVADE_GRACE and _try_skill_evasion(sim, u):
 		return
 	# 0) 位于敌方绝招预警区域内（反应延迟过后）：优先移出
 	var zone = _zone_threat(sim, u) if not immobile else null
@@ -658,6 +667,63 @@ func _incoming_beams(sim, u) -> Array:
 		if sim.telegraph_depth(tele, u.position, u.radius) > 0.0:
 			lanes.append(tele)
 	return lanes
+
+
+# Active dodges choose a reachable side of the incoming line before committing.
+func _try_skill_evasion(sim, u) -> bool:
+	for move_id in u.move_ids:
+		var move: Dictionary = sim.config.move(move_id)
+		var distance := float(move.get("evade_distance", 0.0))
+		if distance <= 0.0 or _cooldown_left(u, move_id) > TIME_EPSILON or not sim.identity.can_self_move(sim, u):
+			continue
+		var windup := float(move["windup"])
+		var slide := SKILL_EVADE_SLIDE if not bool(move.get("evade_blink", false)) else 0.0
+		var ready: float = windup + slide + sim.tick_delta
+		var horizon := ready + SKILL_EVADE_LEAD
+		for lane in _incoming_beams(sim, u):
+			var time_left := float(lane["time_left"])
+			if time_left > horizon or time_left < ready:
+				continue
+			var landing := _evasion_landing(sim, u, lane, distance)
+			if landing != u.position:
+				_start_skill(sim, u, move_id, u.id, landing, false)
+				return true
+		for shot in sim.projectiles:
+			if shot["ended"] or sim.same_team(u.side, shot["side"]):
+				continue
+			var velocity: Vector2 = shot["velocity"]
+			var speed := velocity.length()
+			if speed < 1.0:
+				continue
+			var from: Vector2 = shot["position"]
+			var direction := velocity / speed
+			var length := minf(float(shot["travel_left"]), speed * horizon)
+			var padding := float(shot.get("hit_radius", 0.0))
+			var time_hit: float = sim._segment_circle_t(from, from + direction * length, u.position, u.radius + padding) * length / speed
+			if time_hit < ready:
+				continue
+			var lane := {"shape": "line", "origin": from, "direction": direction, "length": length, "width": padding * 2.0}
+			var landing := _evasion_landing(sim, u, lane, distance)
+			if landing == u.position:
+				continue
+			var origins: Dictionary = shot.get("dodge_origins", {})
+			if not origins.has(u.id):
+				origins[u.id] = u.position
+				shot["dodge_origins"] = origins
+			_start_skill(sim, u, move_id, u.id, landing, false)
+			return true
+	return false
+
+
+func _evasion_landing(sim, u, lane: Dictionary, distance: float) -> Vector2:
+	var sideways := Vector2(lane["direction"]).orthogonal()
+	if (u.position - lane["origin"]).dot(sideways) < 0.0:
+		sideways = -sideways
+	for heading in [sideways, -sideways]:
+		var stop: Vector2 = sim.arena.clamp_to_bounds(u.position + heading * distance, u.radius)
+		if u.position.distance_to(stop) > 1.0 and sim.telegraph_depth(lane, stop, u.radius) < -2.0:
+			return stop
+	return u.position
 
 
 # Use a committed swing when a light shot will be inside its blade arc at

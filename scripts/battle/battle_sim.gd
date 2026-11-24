@@ -1951,6 +1951,14 @@ static func status_area_radius(mv: Dictionary) -> float:
 # 状态招式结算：enemy 类只对敌队（保护中的敌人免疫）、self / ally 类只对同队；area_* 以施放者为圆心、
 # 按 status_area_radius 选中全部合法单位。时长缺省取状态定义。
 func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
+	var evade_distance := float(mv.get("evade_distance", 0.0))
+	if evade_distance > 0.0:
+		if identity.can_self_move(self, u):
+			if bool(mv.get("evade_blink", false)):
+				identity.blink_to(self, u, u.position + u.facing * evade_distance, "evade")
+			else:
+				identity.push(self, u, u, u.facing, evade_distance, UnitAI.SKILL_EVADE_SLIDE, "self_dash")
+		return
 	var status_id := String(mv.get("status", ""))
 	var dur := float(mv.get("duration", 0.0))
 	var tt := status_target_type(mv)

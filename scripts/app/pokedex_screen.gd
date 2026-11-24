@@ -564,6 +564,9 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 	var moves: Array = data["moves"]
 	for i in moves.size():
 		_move_block(v, str(moves[i]), Loc.t("pokedex.detail.slot.move", {"n": i + 1, "name": model.move_name(str(moves[i]))}), "move", data)
+	var adventure_move := String(data["adventure_move"])
+	if adventure_move != "":
+		_move_block(v, adventure_move, Loc.t("pokedex.detail.slot.adventure", {"name": model.move_name(adventure_move)}), "adventure", data)
 	if str(data["signature"]) != "":
 		_move_block(v, str(data["signature"]), Loc.t("pokedex.detail.slot.signature", {"name": model.move_name(str(data["signature"]))}), "signature", data)
 	if str(data["partner_skill"]) != "":

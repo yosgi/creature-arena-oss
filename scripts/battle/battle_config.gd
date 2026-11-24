@@ -16,6 +16,7 @@ const ATTACK_PATTERNS_PATH := "res://data/attack_patterns.json"
 const ULTIMATE_PATH := "res://data/ultimate_profiles.json"
 const CURATED_MOVES_PATH := "res://data/curated_moves.json"
 const CURATED_LOADOUTS_PATH := "res://data/curated_loadouts_151.json"
+const ADVENTURE_MOVES_PATH := "res://data/adventure_moves.json"
 const PARTNER_SUPPORT_PATH := "res://data/partner_support.json"
 # 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
 const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
@@ -771,6 +772,55 @@ func fingerprint() -> String:
 static func from_dict(d: Dictionary) -> RefCounted:
 	var cfg := new()
 	cfg.data = d.duplicate(true)
+	return cfg
+
+
+# Solo adventure adds a regular slot to the curated routes.
+func for_adventure() -> RefCounted:
+	var doc := _dict(JSON.parse_string(FileAccess.get_file_as_string(ADVENTURE_MOVES_PATH)))
+	if doc.is_empty():
+		push_error("battle_config: missing adventure moves")
+		return self
+	var cfg := from_dict(data)
+	cfg.merge_issues.assign(merge_issues)
+	cfg.identity_notes.assign(identity_notes)
+	var moves: Dictionary = cfg.section("moves")
+	var move_defs := _dict(doc.get("moves"))
+	var patterns: Dictionary = cfg.section("attack_patterns")
+	cfg.data["attack_patterns"] = patterns
+	for id in move_defs:
+		var move := normalize_canon_move(id, move_defs[id], cfg.merge_issues)
+		if not move.is_empty():
+			move.erase("pattern")
+			moves[id] = move
+	for family in _dict(doc.get("routes")):
+		var creature: Dictionary = cfg.creature(family)
+		if creature.is_empty():
+			continue
+		var route: Dictionary = doc["routes"][family]
+		var base_id := String(route["move"])
+		var normal_moves: Array = creature.get("moves", [])
+		if not moves.has(base_id) or normal_moves.has(base_id):
+			continue
+		normal_moves.append(base_id)
+		creature["moves"] = normal_moves
+		var variants := _dict(route.get("forms"))
+		for stage in range(1, BattleUnit.max_stage_of(creature) + 1):
+			var entry := BattleUnit.stage_entry(creature, stage)
+			var form := String(entry.get("form_id", family))
+			var id := String(variants.get(form, base_id))
+			if not moves.has(id):
+				id = base_id
+			# Stage overrides accumulate, so a stage can also restore the route's move.
+			var overrides := _dict(entry.get("move_overrides"))
+			if id != base_id or stage > 1:
+				overrides[base_id] = id
+				entry["move_overrides"] = overrides
+			var pattern := _dict(move_defs[id].get("pattern"))
+			if not pattern.is_empty():
+				var form_patterns := _dict(patterns.get(form))
+				form_patterns[id] = pattern
+				patterns[form] = form_patterns
 	return cfg
 
 

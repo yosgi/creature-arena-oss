@@ -25,6 +25,7 @@ var content = null
 var cfg = null
 var pools: Dictionary = {}           # family -> {tier, stars, rank}
 var _canon_moves: Dictionary = {}    # move id -> canon 字典（合并配置缺 canon 时的回退）
+var _adventure_cfg = null
 var _search_names: Dictionary = {}   # form id -> 规范化名字数组（中英文）
 
 # 测试可注入；默认在首次需要时读取并在本进程内复用
@@ -252,6 +253,12 @@ func rarity(family_id: String) -> Dictionary:
 
 # ---------------------------------------------------------------- 战斗数据
 
+func _adventure_config():
+	if _adventure_cfg == null:
+		_adventure_cfg = config().for_adventure()
+	return _adventure_cfg
+
+
 # 当前形态的战斗属性与配招（与战斗核心同一计算）
 func form_battle(form_id: String) -> Dictionary:
 	var fam: String = content.family_of(form_id)
@@ -259,6 +266,9 @@ func form_battle(form_id: String) -> Dictionary:
 	var creature: Dictionary = config().creature(fam)
 	if creature.is_empty():
 		return {}
+	var regular_count: int = creature.get("moves", []).size()
+	if content.adventure_allows(fam):
+		creature = _adventure_config().creature(fam)
 	var u = BattleUnit.new()
 	u.setup("dex", "player", 0, fam, creature)
 	u.apply_stage(creature, stage)
@@ -277,7 +287,8 @@ func form_battle(form_id: String) -> Dictionary:
 		# v7：定位按进化线固定（content_index 读 identity 数据）；姿态是形态属性
 		"role": str(content.form_role(form_id)) if content.has_method("form_role") else str(u.role),
 		"stance": str(content.form_stance(form_id)) if content.has_method("form_stance") else "",
-		"moves": moves,
+		"moves": moves.slice(0, regular_count),
+		"adventure_move": moves[regular_count] if moves.size() > regular_count else "",
 		"signature": str(u.signature_move_id),
 		"partner_skill": str(u.partner_skill_id),
 		"signature_cooldown": BattleConfig.signature_charge_seconds(config().card("signature"), config().section("combat"), u.evolution_stage, u.speed),
@@ -286,6 +297,8 @@ func form_battle(form_id: String) -> Dictionary:
 
 # 招式定义；v7 形态派生招式（<id>@<form>）在配置中缺失时退回基础招式
 func move_def(move_id: String) -> Dictionary:
+	if move_id.begins_with("adventure_"):
+		return _adventure_config().move(move_id)
 	var m: Dictionary = config().move(move_id)
 	if m.is_empty() and base_move_id(move_id) != move_id:
 		m = config().move(base_move_id(move_id))
@@ -343,6 +356,8 @@ func evolution_delta(form_id: String) -> Dictionary:
 		var new_id: String = str(bm[i]) if i < bm.size() else ""
 		if old_id != new_id:
 			slots.append(["move", old_id, new_id, i + 1])
+	if a["adventure_move"] != b["adventure_move"]:
+		slots.append(["adventure", a["adventure_move"], b["adventure_move"], 0])
 	if str(a["signature"]) != str(b["signature"]):
 		slots.append(["signature", str(a["signature"]), str(b["signature"]), 0])
 	if str(a["partner_skill"]) != str(b["partner_skill"]):

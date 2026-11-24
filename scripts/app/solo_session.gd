@@ -216,7 +216,8 @@ func _new_match() -> void:
 		_apply_begin(begin)
 		if run_seed != 0:
 			rng_seed = run_seed
-	sim = sim_factory.call(config, rng_seed) if sim_factory.is_valid() else _make_sim(rng_seed)
+	var match_config = config.for_adventure() if is_pve() and config != null and config.has_method("for_adventure") else config
+	sim = sim_factory.call(match_config, rng_seed) if sim_factory.is_valid() else _make_sim(rng_seed, match_config)
 	if is_pve() and run_id != "" and sim != null:
 		# 结算凭证：本局 run_id 与这个本地战斗核心实例绑定，settle_pve 只读它的结局
 		progress.bind_battle(run_id, sim)
@@ -279,14 +280,14 @@ static func core_supports_match() -> bool:
 	return _match_support == 1
 
 
-func _make_sim(rng_seed: int):
+func _make_sim(rng_seed: int, match_config):
 	var spec := match_spec()
 	if spec.is_empty():
-		return BattleSim.new(config, rng_seed)
+		return BattleSim.new(match_config, rng_seed)
 	if core_supports_match():
-		return BattleSim.new(config, rng_seed, {}, spec)
+		return BattleSim.new(match_config, rng_seed, {}, spec)
 	# 旧核心：复制配置并改写 teams（不修改调用方传入的配置）
-	var d: Dictionary = (config.data as Dictionary).duplicate(false)
+	var d: Dictionary = (match_config.data as Dictionary).duplicate(false)
 	var teams: Dictionary = (d.get("teams", {}) as Dictionary).duplicate(true)
 	var seats: Array = spec["seats"]
 	teams["player"] = (seats[0] as Dictionary)["roster"]

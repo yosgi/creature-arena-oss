@@ -306,6 +306,10 @@ func _test_screen(locale: String) -> void:
 			_check(eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": PokedexScreen._num(seconds)})), "[%s] move %s shows its effective cooldown (%s)" % [locale, mid, eff.text])
 		if eff != null and float(mdef.get("power", 0.0)) > 0.0:
 			_check(eff.text.contains(Loc.t("pokedex.move.power", {"value": PokedexScreen._num(float(mdef["power"]))})), "[%s] move %s power from config" % [locale, mid])
+	var extra := String(dex.model.form_battle("charmeleon")["adventure_move"])
+	var adventure_heading: Label = dex.detail.find_child("Move_adventure_" + extra, true, false)
+	_check(extra == "adventure_flame_pounce" and adventure_heading != null and adventure_heading.text == Loc.t(
+		"pokedex.detail.slot.adventure", {"name": dex.model.move_name(extra)}), "[%s] third move is marked as an adventure skill" % locale)
 	var sig: Label = dex.detail.find_child("Effect_signature_" + str(u.signature_move_id), true, false)
 	var charge_seconds := BattleConfig.signature_charge_seconds(cfg.card("signature"), cfg.section("combat"), 2, u.speed)
 	_check(sig != null and sig.text.contains(Loc.t("pokedex.move.signature_cd", {"sec": PokedexScreen._num(charge_seconds)})), "[%s] signature shows stage 2 charge time at this form's speed" % locale)

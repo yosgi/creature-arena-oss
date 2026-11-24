@@ -1015,15 +1015,20 @@ func _blink(sim, u, ef: Dictionary, ctx: Dictionary, out: Dictionary) -> void:
 			dest = _line_of_fire_point(sim, u, t, dist)
 		_:
 			return
-	dest = sim.arena.clamp_to_bounds(dest, u.radius)
+	out["to"] = blink_to(sim, u, dest, mode)
+
+
+func blink_to(sim, u, point: Vector2, mode: String) -> Vector2:
+	var from: Vector2 = u.position
+	var dest: Vector2 = sim.arena.clamp_to_bounds(point, u.radius)
 	if from.distance_to(dest) > lim(sim, "blink_max") + 0.5:
 		dest = from + (dest - from).normalized() * lim(sim, "blink_max")
 	sim.cancel_dash(u)
 	u.position = dest
 	u.identity_state["motion"] = {}
 	_last_pos[u.id] = dest
-	out["to"] = dest
 	sim.emit_event("blink", {"unit_id": u.id, "side": u.side, "from": from, "to": dest, "mode": mode})
+	return dest
 
 
 # 射线落点：以自己为圆心 dist 半径上 12 个候选点，选到目标无其他敌方身体遮挡、且边缘距离最接近 preferred_range 的点。

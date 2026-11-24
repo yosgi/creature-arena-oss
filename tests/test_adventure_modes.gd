@@ -1,6 +1,9 @@
 extends SceneTree
 
 const Index := preload("res://scripts/progress/content_index.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
+const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const Config := preload("res://scripts/battle/battle_config.gd")
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
@@ -19,6 +22,8 @@ func _initialize() -> void:
 	_check(content.adventure_families_from(content.families).size() == 36, "all 36 are unique playable routes")
 	_check(config.section("creatures").keys().size() > content.adventure_roster.size(), "full roster includes further families")
 	_test_adventure_content()
+	_test_adventure_loadouts()
+	_test_active_evasion()
 	_test_saved_teams()
 	_test_random()
 	if failures == 0:
@@ -77,6 +82,79 @@ func _test_adventure_content() -> void:
 		_check(kinds.has(kind), "adventure keeps combat pattern: %s" % kind)
 
 
+func _test_adventure_loadouts() -> void:
+	var adventure = config.for_adventure()
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Config.ADVENTURE_MOVES_PATH))
+	var counted := {}
+	for family in content.adventure_roster:
+		var u := BattleUnit.new()
+		var ordinary := BattleUnit.new()
+		var creature: Dictionary = adventure.creature(family)
+		var base_creature: Dictionary = config.creature(family)
+		u.setup("adventure", "player", 0, family, creature)
+		ordinary.setup("ordinary", "player", 0, family, base_creature)
+		var forms: Array = content.forms_of_family(family)
+		var route: Dictionary = doc["routes"][family]
+		for i in forms.size():
+			u.apply_stage(creature, i + 1)
+			ordinary.apply_stage(base_creature, i + 1)
+			var form: String = forms[i]
+			var expected: String = route.get("forms", {}).get(form, route["move"])
+			var valid := u.move_ids.size() == 3 and u.move_ids.slice(0, 2) == ordinary.move_ids and u.move_ids[2] == expected
+			_check(valid, "%s receives its third move without replacing slots" % form)
+			_check(u.signature_move_id == ordinary.signature_move_id and u.partner_skill_id == ordinary.partner_skill_id,
+				"%s keeps its ultimate and partner move" % form)
+			var move: Dictionary = adventure.move(expected)
+			var pattern: Dictionary = doc["moves"][expected].get("pattern", {})
+			_check(not move.is_empty() and config.move(expected).is_empty() and Loc.has_key("move." + expected + ".desc"),
+				"%s has a mode-specific move definition and description" % form)
+			_check(adventure.attack_pattern(form, expected) == pattern, "%s has its authored attack geometry" % form)
+			var status := String(move.get("status", ""))
+			_check(status == "" or not adventure.status_def(status).is_empty(), "valid status for %s" % expected)
+			counted[expected] = true
+	_check(doc["routes"].size() == content.adventure_roster.size() and counted.size() == doc["moves"].size(),
+		"adventure move data covers exactly the playable routes and includes no unused moves")
+	_check(adventure.creature("caterpie") == config.creature("caterpie"), "non-adventure routes keep their original loadout")
+
+
+func _test_active_evasion() -> void:
+	var adventure = config.for_adventure()
+	for family in ["gastly", "suicune"]:
+		for rooted in [false, true]:
+			var sim = BattleSim.new(adventure, 17, {}, {"mode": "1v1", "seats": [
+				{"side": "player", "roster": [family]},
+				{"side": "opponent", "roster": ["pikachu"]},
+			]})
+			var dodger = sim.get_active_unit("player")
+			var shooter = sim.get_active_unit("opponent")
+			dodger.position = Vector2(150, 250)
+			shooter.position = Vector2(230 if family == "gastly" else 250, 250)
+			shooter.action_cooldown = 5.0
+			sim.set_tactics("opponent", false)
+			dodger.state = "idle"
+			shooter.state = "idle"
+			if rooted:
+				sim.apply_status(dodger, "rooted", 1.2, shooter.id)
+			var mid: String = dodger.move_ids[2]
+			var shot_id: String = shooter.move_ids[0]
+			var shot: Dictionary = config.move(shot_id).duplicate()
+			shot["range"] = 230
+			shot["projectile_speed"] = 220
+			sim._launch_projectile(shooter, dodger.position, Vector2.ZERO, dodger.id, shot_id, shot)
+			var cast := false
+			var moved := false
+			var missed := false
+			var movement := "blink" if family == "gastly" else "knockback"
+			for i in 32:
+				sim.step()
+				for event in sim.drain_events():
+					cast = cast or (event["type"] == "skill_used" and event.get("move_id") == mid)
+					moved = moved or (event["type"] == movement and event.get("unit_id") == dodger.id)
+					missed = missed or event["type"] == "projectile_dodged"
+			_check(cast != rooted and moved != rooted, "%s moves to evade only when mobile" % family)
+			_check(rooted or missed, "%s evades the shot and reports it at the origin" % family)
+
+
 func _test_saved_teams() -> void:
 	var legacy := ["caterpie", "venonat", "abra"]
 	var migrated := SaveStore.sanitize({"unlocked": legacy, "team": legacy}, content)
@@ -114,6 +192,13 @@ func _test_saved_teams() -> void:
 		_check(resumed["ok"] and resumed["run_id"] == begin["run_id"]
 			and content.adventure_families_from(resumed["encounter"]["solo"]["team"]).size() == 3,
 			"legacy encounter is rebuilt in the same run")
+		var solo := SoloSession.new(config)
+		solo.setup_pve(svc, resumed)
+		solo.start()
+		_check(solo.sim != null and solo.sim.match_issues.is_empty(), "saved solo adventure starts with the expanded configuration")
+		if solo.sim != null:
+			for fighter in solo.sim.units.values():
+				_check(fighter.move_ids.size() == 3, "%s gets a third slot in the real adventure session" % fighter.id)
 
 
 func _test_random() -> void:
@@ -123,6 +208,8 @@ func _test_random() -> void:
 	random.start()
 	_check(not random.is_pve() and random.progress == null and random.run_id == "", "random battle opens without a save")
 	_check(random.sim.match_issues.is_empty() and random.sim.is_tactics_enabled("opponent"), "random battle builds against active AI")
+	for fighter in random.sim.units.values():
+		_check(fighter.move_ids.size() == 2, "%s keeps two regular slots in random battle" % fighter.id)
 	var first: Array = random.player_team + random.opponent_team
 	random.rematch()
 	_check(first != random.player_team + random.opponent_team, "rematch rerolls the teams")
