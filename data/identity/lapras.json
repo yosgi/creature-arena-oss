@@ -26,16 +26,6 @@
         "implemented": true,
         "auto_verified": "tests/test_identity_e3.gd",
         "phone_verified": false
-      },
-      "moves": [
-        "canon_water_pulse",
-        "canon_life_dew"
-      ],
-      "move_tuning": {
-        "canon_water_pulse": {
-          "notes": "微调此形态的招式数值，保留招式类型和效果。",
-          "power": 11.0
-        }
       }
     }
   },

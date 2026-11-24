@@ -2838,6 +2838,7 @@
     },
     "canon_hydro_cannon": {
       "display_name": "HYDRO CANNON",
+      "beam_guardable": true,
       "type": "water",
       "kind": "signature",
       "power": 52,

@@ -20,6 +20,9 @@ func _initialize() -> void:
 	_test_mew_fork()
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
+	_test_beam_reply()
+	_test_hydro_guard()
+	_test_reactive_cut()
 	_test_combo_and_ward()
 	_test_dodge_cue()
 	_test_frenzy_plant_lane()
@@ -295,6 +298,70 @@ func _test_beams_and_bombs() -> void:
 		sim._update_telegraphs()
 	_check(b.hp == b.max_hp and sim.field_zones.size() == 1 and sim.field_zones[0]["center"] == point,
 		"bomb uses the original marked point, survives the cast and leaves lava")
+
+
+func _test_beam_reply() -> void:
+	var sim = _duel("lapras", "mewtwo", 182.0)
+	var lapras = sim.get_active_unit("player")
+	var mewtwo = sim.get_active_unit("opponent")
+	var ai = sim._unit_ai
+	ai._start_attack(sim, lapras, ai._target_info(sim, mewtwo.id), "curated_lapras_ice_beam")
+	mewtwo.move_cooldowns["canon_psyshock"] = 0.3
+	_check(not ai._try_beam_reply(sim, mewtwo), "a cooling beam cannot be used to answer")
+	mewtwo.move_cooldowns["canon_psyshock"] = 0.0
+	_check(ai._try_beam_reply(sim, mewtwo) and mewtwo.current_move_id == "canon_psyshock",
+		"a ready beam challenges a visible threatening lane")
+
+
+func _test_hydro_guard() -> void:
+	var sim = _duel("venusaur", "blastoise", 210)
+	var caster = sim.get_active_unit("player")
+	var turtle = sim.get_active_unit("opponent")
+	var water: Dictionary = sim.start_signature(turtle, "canon_hydro_cannon", caster.position)
+	water["time_left"] = 0.25
+	_cast(sim, caster, "razor_leaf@venusaur")
+	for i in 12:
+		sim._update_telegraphs()
+	var clashes := _events(sim, "beam_clash")
+	_check(clashes.size() == 1 and clashes[0]["ultimate"] and caster.hp == caster.max_hp,
+		"an incoming beam holds the opening Hydro Cannon impact")
+	if sim.ultimate_effects.is_empty():
+		_check(false, "Hydro Cannon stays active after the clash")
+		return
+	var effect: Dictionary = sim.ultimate_effects[0]
+	_check(Ultimate.beam_guarded(effect) and effect["guard_length"] < effect["length"], "Hydro Cannon stays aimed but is initially shortened")
+	var mirror := BattleSim.new(cfg)
+	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+	_check(mirror.ultimate_effects.size() == 1 and Ultimate.beam_guarded(mirror.ultimate_effects[0])
+		and mirror.ultimate_effects[0]["clash_point"] == effect["clash_point"], "a guarded channel keeps its timing and contact in a snapshot")
+	for i in 19:
+		Ultimate.tick(sim)
+	_check(not Ultimate.beam_guarded(effect) and caster.hp < caster.max_hp, "the next water pulse reaches again after the hold")
+	sim.drain_events()
+	for i in 9:
+		Ultimate.tick(sim)
+	_cast(sim, caster, "razor_leaf@venusaur")
+	for i in 11:
+		sim._update_telegraphs()
+	var hp: int = caster.hp
+	for i in 10:
+		Ultimate.tick(sim)
+	clashes = _events(sim, "beam_clash")
+	_check(clashes.size() == 1 and clashes[0]["ultimate"] and caster.hp == hp, "a reply to the running stream guards a pulse during its hold")
+
+
+func _test_reactive_cut() -> void:
+	var sim = _duel("charizard", "cloyster", 195)
+	var blade = sim.get_active_unit("player")
+	var shooter = sim.get_active_unit("opponent")
+	var speed := 300.0
+	var slash := "slash@charizard"
+	var windup := float(cfg.move(slash)["windup"])
+	var origin: Vector2 = blade.position + Vector2.RIGHT * (speed * windup + 43.0)
+	sim.projectiles = [_shot("heavy", shooter, origin, Vector2.LEFT * speed, 2)]
+	_check(not sim._unit_ai._try_cut_projectiles(sim, blade), "a heavy shot does not bait a blade parry")
+	sim.projectiles = [_shot("light", shooter, origin, Vector2.LEFT * speed)]
+	_check(sim._unit_ai._try_cut_projectiles(sim, blade) and blade.current_move_id == slash, "a blade intercepts a reachable incoming light shot")
 
 
 func _test_combo_and_ward() -> void:

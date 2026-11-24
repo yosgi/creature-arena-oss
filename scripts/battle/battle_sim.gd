@@ -1825,13 +1825,25 @@ func resolve_attack(u) -> void:
 			elif target != null and is_close_melee_duel(u, target) and not same_team(u.side, target.side) and is_heavy_melee(mv):
 				var seconds := float(config.section("combat").get("melee_exchange", {}).get("miss_recovery", 0.70))
 				_begin_recovery(u, seconds)
-				_emit("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id, "move_id": move_id, "position": u.position, "recovery": seconds})
+				report_melee_miss(u, move_id)
 
 
 func is_heavy_melee(move: Dictionary) -> bool:
 	var tuning: Dictionary = config.section("combat").get("melee_exchange", {})
 	return mode == "1v1" and String(move.get("kind", "")) == "melee" and float(move.get("power", 0.0)) >= float(tuning.get("heavy_power", INF)) \
 		and float(move.get("windup", 0.0)) >= 0.22
+
+
+func report_melee_miss(attacker, move_id: String) -> void:
+	var defender = units.get(attacker.target_id)
+	if defender != null:
+		_unit_ai.note_melee_miss(defender, attacker)
+	_emit("melee_missed", {"unit_id": attacker.id, "side": attacker.side, "target_id": attacker.target_id,
+		"move_id": move_id, "position": attacker.position, "recovery": attacker.action_time_left})
+
+
+func melee_clash_available(first, second) -> bool:
+	return not first.identity_state["icd"].has(MELEE_CLASH_COOLDOWN) and not second.identity_state["icd"].has(MELEE_CLASH_COOLDOWN)
 
 
 func is_close_melee_duel(u, rival) -> bool:
@@ -1867,7 +1879,7 @@ func _try_melee_clash(u, move: Dictionary) -> bool:
 		return false
 	var first_timers: Dictionary = u.identity_state["icd"]
 	var reply_timers: Dictionary = rival.identity_state["icd"]
-	if first_timers.has(MELEE_CLASH_COOLDOWN) or reply_timers.has(MELEE_CLASH_COOLDOWN):
+	if not melee_clash_available(u, rival):
 		return false
 	var between: Vector2 = rival.position - u.position
 	var gap: float = between.length() - u.radius - rival.radius
@@ -2802,13 +2814,21 @@ func _update_telegraphs() -> void:
 			return
 		if t.get("spent", false):
 			continue
-		if t.has("pattern"):
-			if t["pattern"] == "beam":
-				_try_beam_clash(t, due)
-			if not t.get("spent", false):
-				_resolve_attack_pattern(t)
-		else:
-			_resolve_signature(t)
+		if t.get("pattern") == "beam" or _is_guardable_beam(t):
+			_try_beam_clash(t, due)
+		if not t.get("spent", false):
+			_release_telegraph(t)
+
+
+func _is_guardable_beam(tele: Dictionary) -> bool:
+	return not tele.has("pattern") and tele.get("shape") == "line" and bool(config.move(tele["move_id"]).get("beam_guardable", false))
+
+
+func _release_telegraph(tele: Dictionary) -> void:
+	if tele.has("pattern"):
+		_resolve_attack_pattern(tele)
+	else:
+		_resolve_signature(tele)
 
 
 func _resolve_attack_pattern(tele: Dictionary) -> void:
@@ -2825,41 +2845,84 @@ func _resolve_attack_pattern(tele: Dictionary) -> void:
 		AttackPatterns.strike(self, caster, String(tele["move_id"]), profile, tele, int(bool(tele.get("partner", false))))
 
 
+func _beam_caster(tele: Dictionary):
+	var caster = units.get(String(tele["unit_id"]))
+	if caster == null or not caster.is_on_field() or is_incapacitated(caster):
+		return null
+	if tele.has("form") and caster.form_id != tele["form"]:
+		return null
+	if not tele.has("pattern") and caster.state != "channeling":
+		return null
+	return caster
+
+
 func _try_beam_clash(first: Dictionary, due: Array) -> void:
-	var caster = units.get(String(first["unit_id"]))
-	if caster == null or not caster.is_on_field() or is_incapacitated(caster) or caster.form_id != first["form"]:
+	var caster = _beam_caster(first)
+	if caster == null:
 		return
+	var first_ultimate := not first.has("pattern")
 	for second in due + telegraphs:
-		if second.get("pattern", "") != "beam" or second.get("spent", false) or same_team(first["side"], second["side"]):
+		var second_basic: bool = second.get("pattern") == "beam"
+		if (not second_basic and (first_ultimate or not _is_guardable_beam(second))) \
+				or second.get("spent", false) or same_team(first["side"], second["side"]):
 			continue
 		if float(second["time_left"]) > AttackPatterns.BEAM_CLASH_WINDOW + TIME_EPSILON:
 			continue
-		var rival = units.get(String(second["unit_id"]))
-		if rival == null or not rival.is_on_field() or is_incapacitated(rival) or rival.form_id != second["form"]:
+		var rival = _beam_caster(second)
+		if rival == null:
 			continue
 		var contact := AttackPatterns.beam_contact(first, second)
 		if contact.x < 0.0 or contact.y < 0.0:
 			continue
-		var point_a: Vector2 = first["origin"] + first["direction"] * contact.x
-		var point_b: Vector2 = second["origin"] + second["direction"] * contact.y
-		var point := (point_a + point_b) * 0.5
-		var hold := AttackPatterns.BEAM_CLASH_HOLD
-		for unit in [caster, rival]:
-			if unit.state != "channeling" and unit.current_move_id.is_empty():
-				_begin_recovery(unit, maxf(hold, unit.action_time_left))
-		_emit("beam_clash", {"move_id": first["move_id"], "reply_move_id": second["move_id"],
-			"position": point, "direction": first["direction"], "hold": hold})
-		for beam in [first, second]:
-			beam["clash_point"] = point
-			beam["clash_hold"] = hold
+		_mark_beam_clash(first, second, caster, rival, contact, first_ultimate or not second_basic)
+		if first_ultimate:
+			first["channel_length"] = first["length"]
+		if not second_basic:
+			second["channel_length"] = second["length"]
+		first["length"] = contact.x
+		second["length"] = contact.y
 		first["spent"] = true
 		second["spent"] = true
 		telegraphs.erase(second)
-		first["length"] = contact.x
-		second["length"] = contact.y
-		_resolve_attack_pattern(first)
-		_resolve_attack_pattern(second)
+		_release_telegraph(first)
+		_release_telegraph(second)
 		return
+	if not first_ultimate:
+		_try_guard_active_beam(first, caster)
+
+
+func _try_guard_active_beam(beam: Dictionary, caster) -> void:
+	for effect in ultimate_effects:
+		if not bool(config.move(effect["move_id"]).get("beam_guardable", false)) or same_team(beam["side"], effect["side"]):
+			continue
+		var rival = units.get(String(effect["owner_id"]))
+		if rival == null or not rival.is_on_field() or rival.state != "channeling" or is_incapacitated(rival):
+			continue
+		if UltimatePatterns.beam_guarded(effect):
+			continue
+		var contact := AttackPatterns.beam_contact(beam, effect)
+		if contact.x < 0.0 or contact.y < 0.0:
+			continue
+		_mark_beam_clash(beam, effect, caster, rival, contact, true)
+		beam["length"] = contact.x
+		effect["guard_length"] = contact.y
+		effect["guard_until"] = float(effect["age"]) + float(beam["clash_hold"])
+		return
+
+
+func _mark_beam_clash(first: Dictionary, second: Dictionary, caster, rival, contact: Vector2, ultimate: bool) -> void:
+	var point_a: Vector2 = first["origin"] + first["direction"] * contact.x
+	var point_b: Vector2 = second["origin"] + second["direction"] * contact.y
+	var point := (point_a + point_b) * 0.5
+	var hold := AttackPatterns.BEAM_CLASH_HOLD
+	for unit in [caster, rival]:
+		if unit.state != "channeling" and unit.current_move_id.is_empty():
+			_begin_recovery(unit, maxf(hold, unit.action_time_left))
+	_emit("beam_clash", {"move_id": first["move_id"], "reply_move_id": second["move_id"],
+		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate})
+	for lane in [first, second]:
+		lane["clash_point"] = point
+		lane["clash_hold"] = hold
 
 
 func _resolve_signature(t: Dictionary) -> void:

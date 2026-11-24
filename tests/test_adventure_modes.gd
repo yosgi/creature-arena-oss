@@ -63,12 +63,16 @@ func _test_adventure_content() -> void:
 		"starters and all current egg tiers unlock exactly the adventure roster")
 	var profiles: Dictionary = config.section("attack_patterns")
 	var kinds := {}
+	var beam_routes := {}
 	for family in content.adventure_roster:
 		var forms: Array = content.forms_of_family(family)
 		_check(profiles.has(forms[0]), "opening form has its own attack profile: %s" % family)
 		for form in forms:
 			for profile in profiles.get(form, {}).values():
 				kinds[profile["kind"]] = true
+				if profile["kind"] == "beam":
+					beam_routes[family] = true
+	_check(beam_routes.size() >= 10, "at least ten adventure routes can answer a beam")
 	for kind in ["fan", "homing", "ricochet", "fork", "wave", "beam", "bomb", "combo", "spin", "ward"]:
 		_check(kinds.has(kind), "adventure keeps combat pattern: %s" % kind)
 

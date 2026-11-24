@@ -2329,7 +2329,7 @@
     },
     "lapras": {
       "moves": [
-        "canon_water_pulse",
+        "curated_lapras_ice_beam",
         "canon_life_dew"
       ],
       "signature": "canon_ice_beam",

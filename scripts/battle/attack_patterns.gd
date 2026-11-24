@@ -4,7 +4,7 @@ extends RefCounted
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const CONTACT := ["thrust", "cleave", "spin", "combo"]
 const SHOTS := ["dart", "burst", "stagger", "fan", "wave", "homing", "curve", "return", "ricochet", "fork"]
-const BEAM_CLASH_WINDOW := 0.12
+const BEAM_CLASH_WINDOW := 0.20
 const BEAM_CLASH_HOLD := 0.42
 
 
@@ -45,16 +45,12 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 		_ward(sim, u, move, profile)
 		return false # The original heal or status effect still resolves.
 	if kind in CONTACT or kind == "beam":
-		var shape := area(u.position, u.facing, u.radius, move, profile)
 		if kind == "beam":
-			shape["origin"] = u.position + u.facing * u.radius
-			var limit: float = sim._segment_exit_bounds_t(shape["origin"], shape["origin"] + u.facing * float(shape["length"]))
-			if limit >= 0.0:
-				shape["length"] *= limit
-			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
+			var lane := beam_lane(sim, u, u.facing, move, profile)
+			sim.queue_attack_pattern(u, move_id, lane, profile, float(profile["delay"]))
 			sim._begin_recovery(u, float(profile["delay"]) + 0.06)
 		else:
-			_contact(sim, u, move_id, move, profile, shape)
+			_contact(sim, u, move_id, move, profile, area(u.position, u.facing, u.radius, move, profile))
 		return true
 	var target = sim.units.get(u.target_id)
 	var barrel: Dictionary = sim.find_barrel(u.target_id)
@@ -130,8 +126,7 @@ static func _contact(sim, u, move_id: String, move: Dictionary, profile: Diction
 		sim._begin_recovery(u, maxf(float(profile.get("recovery", 0.0)), interval * (count - 1) + 0.08))
 	elif hits == 0 and profile.has("recovery"):
 		sim._begin_recovery(u, float(profile["recovery"]))
-		sim.emit_event("melee_missed", {"unit_id": u.id, "side": u.side, "target_id": u.target_id,
-			"move_id": move_id, "position": u.position, "recovery": u.action_time_left})
+		sim.report_melee_miss(u, move_id)
 
 
 static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictionary, partner_hit: int = -1) -> int:
@@ -206,6 +201,16 @@ static func steer(sim, p: Dictionary, profile: Dictionary, dt: float) -> Vector2
 			var offset: Vector2 = target.position - Vector2(p["position"])
 			return velocity.rotated(clampf(velocity.angle_to(offset), -turn, turn))
 	return velocity
+
+
+static func beam_lane(sim, u, heading: Vector2, move: Dictionary, profile: Dictionary) -> Dictionary:
+	var shape := area(u.position, heading, u.radius, move, profile)
+	var origin: Vector2 = u.position + heading * u.radius
+	shape["origin"] = origin
+	var limit: float = sim._segment_exit_bounds_t(origin, origin + heading * float(shape["length"]))
+	if limit >= 0.0:
+		shape["length"] *= limit
+	return shape
 
 
 # Return distance along both beam lanes to the crossing. Head-on beams also

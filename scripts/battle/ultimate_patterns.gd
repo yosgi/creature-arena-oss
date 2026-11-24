@@ -43,6 +43,11 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"center": center, "direction": direction, "origin": tele["origin"] if bool(mv.get("lane_strikes", false)) else caster.position, "radius": maxf(44.0, float(tele.get("radius", 0.0))),
 		"length": maxf(100.0, float(tele.get("length", 0.0))), "width": maxf(44.0, float(tele.get("width", 0.0))),
 		"age": 0.0, "duration": 0.0, "interval": 0.5, "next_pulse": 0.0, "pulse": 0}
+	if tele.has("channel_length"):
+		effect["length"] = tele["channel_length"]
+		effect["guard_length"] = tele["length"]
+		effect["guard_until"] = tele["clash_hold"]
+		effect["clash_point"] = tele["clash_point"]
 	var healing_pulses := clampi(int(mv.get("heal_pulse_count", 0)), 0, 5) if pattern == "healing" else 0
 	match pattern:
 		"status":
@@ -172,6 +177,10 @@ static func _channels(effect: Dictionary) -> bool:
 	return ["channel", "laser", "quake"].has(String(effect["pattern"])) or effect.has("dash_destination")
 
 
+static func beam_guarded(effect: Dictionary) -> bool:
+	return float(effect.get("guard_until", 0.0)) > float(effect.get("age", 0.0))
+
+
 static func pulse(sim, caster, e: Dictionary) -> void:
 	var pattern: String = String(e["pattern"])
 	var move: Dictionary = sim.config.move(String(e["move_id"]))
@@ -180,6 +189,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	var center: Vector2 = e["center"]
 	var radius: float = float(e["radius"])
 	var band := 0.0
+	var guarded := beam_guarded(e)
 	var direction: Vector2 = e["direction"]
 	var line := false
 	var damage := true
@@ -249,6 +259,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		"clones":
 			center = caster.position + Vector2.RIGHT.rotated(TAU * float(pulse_index) / 5.0) * 76.0
 			radius = 55.0
+	var cast_length := float(e.get("guard_length", e["length"])) if guarded else float(e["length"])
 	var hit_ids: Array = []
 	if damage:
 		var signature_hit_on_pulse: bool = base_damage_scale(move) <= 0.0
@@ -266,7 +277,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				hit = false
 			if line:
 				var start: Vector2 = e["origin"] if ["dash", "ricochet"].has(pattern) else caster.position
-				var end: Vector2 = start + direction * float(e["length"])
+				var end: Vector2 = start + direction * cast_length
 				var d := end - start
 				var projected := clampf((target.position - start).dot(d) / maxf(1.0, d.length_squared()), 0.0, 1.0)
 				hit = target.position.distance_to(start + d * projected) <= float(e["width"]) * 0.5 + target.radius
@@ -289,14 +300,19 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 						sim.apply_status(target, "slow", 1.2, caster.id, String(e["move_id"]))
 		for barrel in sim.barrels.duplicate():
 			var distance: float = barrel["position"].distance_to(center)
-			if String(barrel.get("state", "")) == "landed" and distance <= radius + sim.barrel_radius() \
+			var inside: bool = distance <= radius + sim.barrel_radius()
+			if guarded:
+				var start: Vector2 = caster.position
+				var touch := Geometry2D.get_closest_point_to_segment(barrel["position"], start, start + direction * cast_length)
+				inside = touch.distance_to(barrel["position"]) <= float(e["width"]) * 0.5 + sim.barrel_radius()
+			if String(barrel.get("state", "")) == "landed" and inside \
 					and (band <= 0.0 or distance + sim.barrel_radius() >= radius - band):
 				sim.damage_barrel(barrel, maxi(1, int(round(float(sim.barrel_damage(caster, String(e["move_id"]))) * 0.35))), caster)
 		sim._process_faints()
 	sim.emit_event("ultimate_pulse", {"pattern": pattern, "unit_id": caster.id, "side": caster.side, "move_id": e["move_id"],
 		"center": center, "origin": e["origin"] if ["dash", "ricochet"].has(pattern) else caster.position,
 		"form": caster.form_id,
-		"radius": radius, "direction": direction, "length": e["length"], "width": e["width"], "line": line,
+		"radius": radius, "direction": direction, "length": cast_length, "width": e["width"], "line": line,
 		"pulse": pulse_index, "hit_ids": hit_ids})
 
 static func _nearest(sim, caster):
@@ -409,6 +425,8 @@ static func restore_effects(raw: Variant) -> Array:
 					e[key] = _vec(e.get(key))
 				if e.has("dash_destination"):
 					e["dash_destination"] = _vec(e["dash_destination"])
+				if e.has("clash_point"):
+					e["clash_point"] = _vec(e["clash_point"])
 				out.append(e)
 	return out
 

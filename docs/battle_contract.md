@@ -258,6 +258,7 @@ func load_snapshot(snap: Dictionary) -> void     # 客户端镜像：用快照�
 
 - `projectile_clash` 与 `beam_clash` 提供 `move_id`、`reply_move_id` 和交汇的 `position`。`projectile_ricochet` 提供反弹点和招式 ID。
 - `beam_clash` 与 `melee_clash` 的 `hold` 以秒计，`direction` 为先手招式的方向。对波的两条 `attack_pattern_resolved` 共享 `clash_point` 和 `clash_hold`。拼刀在僵持结束时发出各自的 `knockback`。
+- 普通光束互相对波的起手容差为 0.20 秒。可格挡的加农水炮遇到普通光束时，`beam_clash.ultimate` 为 true，持续水柱使用 `guard_length` 与 `guard_until` 暂时缩短命中范围；僵持结束后恢复原长。对应的落点 `clash_point` 随快照同步。
 - `projectile_cut` 每次挥砍至多发出一条，携带 `count`、`direction` 和首枚被劈开弹幕的 `position`。各发弹幕仍有自己的结束事件。
 - `projectile_ended.reason` 新增 `clash`、`cut`、`returned` 和 `split`。这些情况的 `hit` 均为 `false`。
 - `projectile_split` 标出分裂点和原方向。两支弹道各发出一条带 `split_child` 标记的发射事件。

@@ -2331,10 +2331,12 @@ func _resolve_signature_scene(style: String, move_id: String, caster, focus: Vec
 			_ult_kick(0.51, 0.0, col, true)
 		"water":
 			var end := from + dir * float(geometry.get("length", 320.0))
+			if geometry.has("clash_point"):
+				end = to_display(_vec(geometry["clash_point"]))
 			if caster != null:
 				caster.signature_recoil = -dir * 12.0
 			_fx.spawn_signature_scene("water", from - Vector2(0, BODY_HEIGHT), end - Vector2(0, BODY_HEIGHT),
-				float(geometry.get("width", 76.0)), 0.56, true)
+				float(geometry.get("width", 76.0)), float(geometry.get("clash_hold", 0.56)), true)
 			_signature_water_hits(hits, dir, col)
 			_ult_kick(0.48, 0.0, col, true)
 		"mew", "mewtwo":
@@ -2972,9 +2974,12 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 			var origin := to_display(_vec(effect["origin"]))
 			var axis := dir_to_display(_vec(effect["direction"]))
 			var width := float(effect["width"])
-			_fill_rect_dir(ci, origin, axis, float(effect["length"]), width, Color(col, 0.12))
+			var guarded := UltimatePatterns.beam_guarded(effect)
+			var length := float(effect["guard_length"]) if guarded else float(effect["length"])
+			var end := to_display(_vec(effect["clash_point"])) if guarded else origin + axis * length
+			_fill_rect_dir(ci, origin, axis, length, width, Color(col, 0.12))
 			EffectLayer.draw_pressure_stream(ci, origin - Vector2(0, BODY_HEIGHT),
-				origin - Vector2(0, BODY_HEIGHT) + axis * float(effect["length"]), width, _time, 0.8)
+				end - Vector2(0, BODY_HEIGHT), width, _time, 0.8)
 		elif style in ["fire", "mew", "mewtwo"]:
 			var radius := 125.0 if style == "fire" else 105.0
 			ci.draw_circle(c, radius, Color(col, 0.07))

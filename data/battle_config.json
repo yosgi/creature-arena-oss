@@ -237,7 +237,7 @@
     "melee_exchange": {
       "heavy_power": 17.0,
       "clash_power": 15.0,
-      "clash_window": 0.10,
+      "clash_window": 0.18,
       "clash_recovery": 0.28,
       "clash_hold": 0.16,
       "clash_cooldown": 3.5,
@@ -718,6 +718,7 @@
     },
     "hydro_cannon": {
       "display_name": "HYDRO CANNON",
+      "beam_guardable": true,
       "type": "water",
       "kind": "signature",
       "shape": "line",

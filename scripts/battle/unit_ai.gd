@@ -79,6 +79,8 @@ const DASH_HIT_EDGE := 6.0
 # dash 超时仍未贴身时，按近战射程 × 此值判定是否命中（与 battle_sim.MELEE_REACH_TOLERANCE 一致）。
 const DASH_REACH_TOLERANCE := 1.5
 const DASH_COUNTER_GRACE := 0.65
+const MELEE_REPLY_GRACE := 0.16
+const PARRY_GRACE := 0.24
 const DASH_DODGE_CHANCE := {"speedster": 0.65, "attacker": 0.55, "defender": 0.35, "supporter": 0.50, "all_rounder": 0.45}
 const MELEE_STEP_CHANCE := {"speedster": 0.62, "attacker": 0.46, "all_rounder": 0.42, "supporter": 0.37, "defender": 0.18}
 const MELEE_STEP_MAX := 78.0
@@ -116,7 +118,7 @@ func _mem(u) -> Dictionary:
 			"barrel_focus": 0.0, "barrel_giveup": 0.0,
 			"dash": {},
 			"seen": {},   # 投射物 / 预警 id -> {react, at_tick, sign}
-			"zone_plan": {}, "pursuit": {},
+			"zone_plan": {}, "pursuit": {}, "riposte": "",
 		}
 	return _memory[u.id]
 
@@ -294,13 +296,20 @@ func _think(sim, u, dt: float) -> void:
 		sim.set_unit_state(u, "seeking", u.target_id)
 		_steer(sim, u, dash_dodge, 1.55, INF, dt)
 		return
+	if not no_act and u.action_cooldown <= MELEE_REPLY_GRACE and _try_melee_reply(sim, u):
+		return
 	if not immobile and _try_melee_backstep(sim, u):
+		return
+	if not no_act and _try_riposte(sim, u, dt, zone == null and not immobile):
 		return
 	# 1) 自动绝招（主战、最终阶段、手动优先窗口已过、有合适目标）
 	if not no_act and not u.is_partner and _try_auto_signature(sim, u):
 		return
 	# 2) 伙伴技能（助战期内最多一次）
 	if not no_act and u.action_cooldown <= TIME_EPSILON and u.is_partner and not u.partner_skill_used and _try_partner_skill(sim, u):
+		return
+	# Let a ready blade answer incoming fire before the unit spends its next action on utility.
+	if not no_act and u.action_cooldown <= PARRY_GRACE and _try_cut_projectiles(sim, u):
 		return
 	# 3) 辅助小技能：治疗 / 状态 / 场地
 	if not no_act and u.action_cooldown <= TIME_EPSILON and not _partner_holding_for_guard(sim, u) and _try_utility(sim, u):
@@ -310,8 +319,6 @@ func _think(sim, u, dt: float) -> void:
 	if t.is_empty():
 		_stop(u)
 		sim.set_unit_state(u, "idle", "")
-		return
-	if not no_act and u.action_cooldown <= TIME_EPSILON and _try_cut_projectiles(sim, u, t):
 		return
 	# 5) 来袭投射物：横向闪避
 	var dodge := _projectile_dodge_dir(sim, u, true) if not immobile else Vector2.ZERO
@@ -498,7 +505,7 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 
 # Score only ready, reachable damage moves. Stable loadout order breaks ties;
 # no extra RNG and no damage/cooldown changes.
-func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF) -> String:
+func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: bool = false) -> String:
 	var distance: float = u.position.distance_to(t["pos"])
 	var edge: float = distance - u.radius - float(t["radius"])
 	var enemy = t.get("unit")
@@ -516,6 +523,8 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF) -> String:
 		var profile: Dictionary = sim.config.attack_pattern(u.form_id, mid)
 		var pattern := String(profile.get("kind", ""))
 		var contact := kind == "dash" or (kind == "melee" and pattern != "wave")
+		if riposte and (kind != "melee" or (not profile.is_empty() and pattern not in AttackPatterns.CONTACT)):
+			continue
 		var reach := AttackPatterns.reach(profile, mv)
 		if kind == "melee" and profile.is_empty() and impact_limit < INF and enemy != null and sim.is_close_melee_duel(u, enemy):
 			reach = sim.melee_reach(mv) # A recovering enemy can be reached at the edge of contact.
@@ -540,6 +549,8 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF) -> String:
 		if impact > impact_limit:
 			continue
 		var score := damage / (0.8 + impact)
+		if riposte:
+			score = 1.0 / maxf(0.05, impact)
 		if kind == "melee":
 			score *= 1.15 # Prefer contact attacks when already beside the target.
 		var status := String(mv.get("status", ""))
@@ -603,36 +614,57 @@ func _try_attack(sim, u, t: Dictionary) -> bool:
 # A beam user can challenge another beam during its visible windup, when the
 # two lanes and release timings will meet. Slow beams still need an early read.
 func _try_beam_reply(sim, u) -> bool:
+	var lanes: Array = []
 	for move_id in u.move_ids:
 		var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
-		if profile.get("kind", "") != "beam" or _cooldown_left(u, move_id) > TIME_EPSILON:
+		if profile.get("kind") != "beam" or _cooldown_left(u, move_id) > TIME_EPSILON:
 			continue
+		if lanes.is_empty():
+			lanes = _incoming_beams(sim, u)
+			if lanes.is_empty():
+				return false
 		var move: Dictionary = sim.config.move(move_id)
 		var release := float(move.get("windup", 0.0)) + float(profile["delay"])
-		for enemy in sim.targetable_enemies(u.side):
-			if enemy.state != "attacking" or enemy.target_id != u.id:
+		for opposing in lanes:
+			if absf(release - float(opposing["time_left"])) > AttackPatterns.BEAM_CLASH_WINDOW:
 				continue
-			var opposing: Dictionary = sim.config.attack_pattern(enemy.form_id, enemy.current_move_id)
-			if opposing.get("kind", "") != "beam":
+			var enemy = sim.units.get(opposing["unit_id"])
+			if enemy == null or not enemy.is_targetable() or sim.is_incapacitated(enemy):
 				continue
-			var until_enemy: float = enemy.action_time_left + float(opposing["delay"])
-			if absf(release - until_enemy) > AttackPatterns.BEAM_CLASH_WINDOW:
-				continue
-			var opposing_lane := AttackPatterns.area(enemy.position, enemy.facing, enemy.radius, sim.config.move(enemy.current_move_id), opposing)
-			if sim.telegraph_depth(opposing_lane, u.position, u.radius) <= 0.0:
-				continue
-			var facing: Vector2 = u.position.direction_to(enemy.position)
-			var lane := AttackPatterns.area(u.position, facing, u.radius, move, profile)
-			if AttackPatterns.beam_contact(lane, opposing_lane).x < 0.0:
+			var lane := AttackPatterns.beam_lane(sim, u, u.position.direction_to(enemy.position), move, profile)
+			if AttackPatterns.beam_contact(lane, opposing).x < 0.0:
 				continue
 			_start_attack(sim, u, _target_info(sim, enemy.id), move_id, true)
 			return true
 	return false
 
 
+func _incoming_beams(sim, u) -> Array:
+	var lanes: Array = []
+	for enemy in sim.targetable_enemies(u.side):
+		if enemy.state != "attacking" or enemy.target_id != u.id:
+			continue
+		var profile: Dictionary = sim.config.attack_pattern(enemy.form_id, enemy.current_move_id)
+		if profile.get("kind") != "beam":
+			continue
+		var beam := AttackPatterns.beam_lane(sim, enemy, enemy.facing, sim.config.move(enemy.current_move_id), profile)
+		if sim.telegraph_depth(beam, u.position, u.radius) > 0.0:
+			beam["time_left"] = enemy.action_time_left + float(profile["delay"])
+			beam["unit_id"] = enemy.id
+			lanes.append(beam)
+	for tele in sim.telegraphs:
+		if sim.same_team(u.side, tele["side"]) or (tele.get("pattern") != "beam" and not sim._is_guardable_beam(tele)):
+			continue
+		if sim.telegraph_depth(tele, u.position, u.radius) > 0.0:
+			lanes.append(tele)
+	return lanes
+
+
 # Use a committed swing when a light shot will be inside its blade arc at
 # release and would otherwise reach this unit. The same cooldown pays for it.
-func _try_cut_projectiles(sim, u, t: Dictionary) -> bool:
+func _try_cut_projectiles(sim, u) -> bool:
+	if sim.projectiles.is_empty():
+		return false
 	for move_id in u.move_ids:
 		var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
 		if int(profile.get("clear", 0)) <= 0 or _cooldown_left(u, move_id) > TIME_EPSILON:
@@ -648,22 +680,43 @@ func _try_cut_projectiles(sim, u, t: Dictionary) -> bool:
 			var start: Vector2 = p["position"]
 			var remaining: float = minf(float(p["travel_left"]), velocity.length() * (windup + 0.32))
 			var to := start + velocity.normalized() * remaining
-			var t_hit: float = sim._segment_circle_t(start, to, u.position, u.radius + float(p.get("hit_radius", 0.0)))
-			if t_hit < 0.0 or t_hit * remaining < velocity.length() * windup:
+			var hit_radius: float = u.radius + float(p.get("hit_radius", 0.0))
+			var guard_margin := 11.0 if int(profile["clear"]) >= 3 else 4.0
+			var t_hit: float = sim._segment_circle_t(start, to, u.position, hit_radius)
+			if t_hit >= 0.0 and t_hit * remaining < velocity.length() * windup:
+				continue
+			if (u.position - start).dot(velocity) <= 0.0 or sim._segment_circle_t(start, to, u.position, hit_radius + guard_margin) < 0.0:
 				continue
 			var aim := start + velocity * windup
 			var heading: Vector2 = u.position.direction_to(aim)
 			var area := AttackPatterns.area(u.position, heading, u.radius, move, profile)
 			if sim.telegraph_depth(area, aim, 2.0) <= 0.0:
 				continue
-			var intent := t.duplicate()
-			intent["pos"] = aim
-			_start_attack(sim, u, intent, move_id)
+			_start_attack(sim, u, {"id": u.target_id, "pos": aim}, move_id)
 			return true
 	return false
 
 
-func _try_counter(sim, u, t: Dictionary, dt: float, can_move: bool) -> bool:
+func note_melee_miss(defender, attacker) -> void:
+	var mem := _mem(defender)
+	var slip: Dictionary = mem["seen"].get("melee:" + attacker.id, {})
+	if bool(slip.get("used", false)):
+		mem["riposte"] = attacker.id
+
+
+func _try_riposte(sim, u, dt: float, can_move: bool) -> bool:
+	var mem := _mem(u)
+	var enemy_id := str(mem["riposte"])
+	if enemy_id == "":
+		return false
+	var enemy = sim.units.get(enemy_id)
+	if enemy == null or not enemy.is_targetable() or enemy.state != "recovering":
+		mem["riposte"] = ""
+		return false
+	return _try_counter(sim, u, _target_info(sim, enemy_id), dt, can_move, true)
+
+
+func _try_counter(sim, u, t: Dictionary, dt: float, can_move: bool, riposte: bool = false) -> bool:
 	var enemy = t.get("unit")
 	if enemy == null or enemy.state != "recovering":
 		return false
@@ -674,10 +727,13 @@ func _try_counter(sim, u, t: Dictionary, dt: float, can_move: bool) -> bool:
 	# Faster roles can answer their own evasion a little early. Move-specific
 	# cooldowns still apply, and other roles can answer with ready attacks.
 	var grace := DASH_COUNTER_GRACE if enemy.target_id == u.id and (speed_role or (close_duel and u.move_style == "melee")) else TIME_EPSILON
+	if riposte:
+		grace = maxf(grace, 0.9)
 	if u.action_cooldown > grace or sim.is_protected(enemy):
 		return false
-	var mid := _attack_choice(sim, u, t, enemy.action_time_left)
+	var mid := _attack_choice(sim, u, t, enemy.action_time_left, riposte)
 	if mid != "":
+		_mem(u)["riposte"] = ""
 		_start_attack(sim, u, t, mid, true)
 		return true
 	if not can_move or not close_duel or enemy.target_id != u.id:
@@ -689,9 +745,11 @@ func _try_counter(sim, u, t: Dictionary, dt: float, can_move: bool) -> bool:
 		return false
 	for move_id in u.move_ids:
 		var move: Dictionary = sim.config.move(move_id)
-		var step: float = gap - sim.melee_reach(move) + 2.0
+		var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
+		var reach: float = sim.melee_reach(move) if profile.is_empty() else AttackPatterns.reach(profile, move)
+		var step: float = gap - reach + 2.0
 		var time := step / speed + float(move.get("windup", 0.0)) + dt
-		if String(move.get("kind", "")) != "melee" or step <= 0.0 or time > enemy.action_time_left:
+		if String(move.get("kind", "")) != "melee" or (not profile.is_empty() and profile.get("kind") not in AttackPatterns.CONTACT) or step <= 0.0 or time > enemy.action_time_left:
 			continue
 		if _cooldown_left(u, move_id) > step / speed or sim.estimate_damage(u, enemy, move_id, u.is_partner) <= 0.0:
 			continue
@@ -1742,6 +1800,41 @@ func _flee_zone(sim, u, tele: Dictionary, dt: float) -> bool:
 	if moved < want * 0.3:
 		plan["until"] = mini(int(plan["until"]), sim.tick + maxi(1, int(round(BLOCKED_SECONDS * sim.tick_rate))))
 	return true
+
+
+func _try_melee_reply(sim, u) -> bool:
+	if sim.mode != "1v1" or u.is_partner:
+		return false
+	var tune: Dictionary = sim.config.section("combat").get("melee_exchange", {})
+	var timing := float(tune.get("clash_window", 0.18))
+	var power := float(tune.get("clash_power", INF))
+	for enemy in sim.targetable_enemies(u.side):
+		if enemy.state != "attacking" or enemy.target_id != u.id or not sim.is_close_melee_duel(u, enemy):
+			continue
+		var first: Dictionary = sim.config.move(enemy.current_move_id)
+		if first.get("kind") != "melee" or float(first.get("power", 0.0)) < power:
+			continue
+		var gap: float = u.position.distance_to(enemy.position) - u.radius - enemy.radius
+		if gap > 26.0 or gap > sim.melee_reach(first) or u.has_shield() or sim.is_protected(u):
+			continue
+		var enemy_profile: Dictionary = sim.config.attack_pattern(enemy.form_id, enemy.current_move_id)
+		if not enemy_profile.is_empty() and (enemy_profile.get("kind") not in AttackPatterns.CONTACT or sim.telegraph_depth(
+				AttackPatterns.area(enemy.position, enemy.facing, enemy.radius, first, enemy_profile), u.position, u.radius) <= 0.0):
+			continue
+		for move_id in u.move_ids:
+			var reply: Dictionary = sim.config.move(move_id)
+			var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
+			if reply.get("kind") != "melee" or float(reply.get("power", 0.0)) < power or _cooldown_left(u, move_id) > TIME_EPSILON:
+				continue
+			if absf(float(reply.get("windup", 0.0)) - enemy.action_time_left) > timing - sim.tick_delta * 0.5 or gap > sim.melee_reach(reply):
+				continue
+			if not profile.is_empty() and (profile.get("kind") not in AttackPatterns.CONTACT or gap > AttackPatterns.reach(profile, reply)):
+				continue
+			if not sim.melee_clash_available(u, enemy) or sim.estimate_damage(u, enemy, move_id, false) <= 0.0:
+				continue
+			_start_attack(sim, u, _target_info(sim, enemy.id), move_id, true)
+			return true
+	return false
 
 
 # Step just outside the swing, then face the attacker until it commits.

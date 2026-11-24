@@ -1,6 +1,21 @@
 {
   "version": 1,
   "moves": {
+    "curated_lapras_ice_beam": {
+      "display_name": "ICE BEAM",
+      "type": "ice",
+      "kind": "projectile",
+      "power": 11,
+      "range": 182,
+      "windup": 0.32,
+      "cooldown": 2.35,
+      "vfx_profile": "ice_beam",
+      "canon": {
+        "api_id": "ice-beam",
+        "name_en": "Ice Beam",
+        "name_zh": "冰冻光束"
+      }
+    },
     "curated_splash": {
       "display_name": "SPLASH",
       "type": "normal",
