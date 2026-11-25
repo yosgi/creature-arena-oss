@@ -231,7 +231,7 @@
     "variance": 0.1,
     "min": 1,
     "type_advantage_scale": 0.3,
-    "type_resistance_scale": 0.5,
+    "type_resistance_scale": 0.62,
     "type_min_multiplier": 0.5
   },
   "combat": {

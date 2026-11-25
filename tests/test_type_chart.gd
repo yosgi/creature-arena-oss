@@ -17,10 +17,10 @@ func _initialize() -> void:
 			continue
 		for defend in TYPES:
 			var mult: float = cfg.type_multiplier(attack, defend)
-			if not (is_equal_approx(mult, 0.5) or is_equal_approx(mult, 0.75) or is_equal_approx(mult, 1.0) or is_equal_approx(mult, 2.0)):
+			if not (is_equal_approx(mult, 0.5) or is_equal_approx(mult, 0.69) or is_equal_approx(mult, 1.0) or is_equal_approx(mult, 2.0)):
 				failures.append("bad %s -> %s: %s" % [attack, defend, mult])
 	var examples := [
-		["fire", "grass", 2.0], ["fire", "water", 0.75], ["fire", "normal", 1.0],
+		["fire", "grass", 2.0], ["fire", "water", 0.69], ["fire", "normal", 1.0],
 		["electric", "ground", 0.5], ["ground", "flying", 0.5],
 		["normal", "ghost", 0.5], ["fighting", "ghost", 0.5],
 		["psychic", "dark", 0.5], ["dragon", "fairy", 0.5], ["poison", "steel", 0.5],
@@ -31,13 +31,13 @@ func _initialize() -> void:
 			failures.append("wrong %s -> %s" % [example[0], example[1]])
 	if not is_equal_approx(cfg.type_multiplier("rock", "fire", "flying"), 4.0):
 		failures.append("dual weakness does not multiply to 4x")
-	if not is_equal_approx(cfg.type_multiplier("grass", "grass", "poison"), 0.625):
+	if not is_equal_approx(cfg.type_multiplier("grass", "grass", "poison"), 0.535):
 		failures.append("dual resistance is softened after combining the types")
 	if not is_equal_approx(cfg.type_multiplier("electric", "water", "ground"), 0.5):
 		failures.append("the floor applies after combining a weakness with a former immunity")
 	var damage_examples := [
 		["rock", "fire", "", 1.3], ["rock", "fire", "flying", 1.9], ["rock", "fire", "fighting", 1.0],
-		["grass", "grass", "poison", 0.625], ["electric", "water", "ground", 0.5],
+		["grass", "grass", "poison", 0.535], ["electric", "water", "ground", 0.5],
 	]
 	for example in damage_examples:
 		var actual: float = cfg.type_damage_multiplier(example[0], example[1], example[2])
