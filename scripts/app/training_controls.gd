@@ -1,5 +1,6 @@
 extends Control
 
+const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -32,7 +33,13 @@ func _ready() -> void:
 	var column := UiStyle.make_vbox(0)
 	column.mouse_filter = MOUSE_FILTER_IGNORE
 	column.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+
 	add_child(column)
+	var ticker_space := Control.new()
+	ticker_space.mouse_filter = MOUSE_FILTER_IGNORE
+	ticker_space.custom_minimum_size.y = BattleTicker.height_for(size)
+	column.add_child(ticker_space)
+	resized.connect(func(): ticker_space.custom_minimum_size.y = BattleTicker.height_for(size))
 	title = UiStyle.make_label("", 31, UiStyle.GOLD)
 	title.custom_minimum_size.y = 64
 	column.add_child(title)

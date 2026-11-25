@@ -15,6 +15,7 @@ extends SceneTree
 #   v5：常驻换人牌固定第 1 槽（连续两次换人仍在第 1 槽、ID 不变、只扣两次球、无消失 / 补抽 / 飞回动画、swap_cooldown 与无后备时置灰写原因、
 #   不回收）、"手牌 x/3"、进化 / 伙伴说明的新规则文案、状态条（层数 + 剩余秒，主战与伙伴分开）、360×640 两种语言字号下限。
 
+const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
@@ -404,7 +405,7 @@ func _test_layout_sizes() -> void:
 		var s: float = minf(sz.x / 720.0, sz.y / 1280.0)
 		_check(field.size.x > 0.0 and field.size.y > 0.0, tag + " field rect non-empty")
 		# 8567ac4（v8 开阔战场）：顶栏只剩计时与队伍圆点，TOP_H 206 → 62
-		_check(is_equal_approx(field.position.y, BattleHud.TOP_H * s), tag + " field starts below top band")
+		_check(is_equal_approx(field.position.y, BattleHud.TOP_H * s + BattleTicker.height_for(h.size)), tag + " field starts below the ticker and top band")
 		_check(field.end.y <= sz.y, tag + " field inside screen")
 		var rects: Array[Rect2] = [h.get_signature_slot_rect()]
 		for i in 4:
@@ -1001,7 +1002,7 @@ func _test_event_feedback() -> void:
 	var T := func(key: String, params: Dictionary = {}) -> String:
 		return BattleText.t(key, params)
 	_check(feed.call({"type": "signature_telegraph", "telegraph_id": "t1", "unit_id": "opponent_1", "side": "opponent", "move_id": "solar_beam", "windup": 1.4}) == T.call("battle.feed.rival_sig_charging", {"move": _mname("solar_beam")}), "rival telegraph text")
-	_check(bool(h.get("_feedback_blink")), "rival telegraph blinks")
+	_check(int(h.get("_feedback_priority")) == 3, "rival telegraph is an alert")
 	# 低优先级（抽牌 / 得球 / 木桶预警）不覆盖对方绝招警报
 	_check(feed.call({"type": "card_drawn", "side": "player", "card": {"card_id": "player_c9", "def_id": "shield", "kind": "shield", "arg": "", "unit_id": "", "move_id": ""}, "reason": "natural"}) == T.call("battle.feed.rival_sig_charging", {"move": _mname("solar_beam")}), "card_drawn does not override alert")
 	_check(feed.call({"type": "barrel_warning", "barrel_id": "b1", "position": Vector2(100, 100), "land_in": 1.0}) == T.call("battle.feed.rival_sig_charging", {"move": _mname("solar_beam")}), "barrel warning does not override alert")
@@ -1033,7 +1034,7 @@ func _test_event_feedback() -> void:
 	reset.call()
 	_check(feed.call({"type": "partner_summoned", "side": "player", "unit_id": "player_2", "duration": 8.0}) == T.call("battle.feed.partner_in", {"name": _uname("player_2")}), "own partner in")
 	_check(feed.call({"type": "partner_summoned", "side": "opponent", "unit_id": "opponent_1", "duration": 8.0}) == T.call("battle.feed.rival_partner_in", {"name": _uname("opponent_1")}), "rival partner in (alert)")
-	_check(int(h.get("_feedback_priority")) == 3 and bool(h.get("_feedback_blink")), "rival partner is an alert")
+	_check(int(h.get("_feedback_priority")) == 3, "rival partner is an alert")
 	_check(float((h.get("_alert_until") as Dictionary)["opponent"]) > float(h.get("_clock")), "rival partner flashes status card")
 	reset.call()
 	_check(feed.call({"type": "partner_skill_used", "side": "player", "unit_id": "player_2", "move_id": "heal_pulse", "target_id": "player_0", "position": Vector2(200, 400)}) == T.call("battle.feed.partner_skill", {"name": _uname("player_2"), "move": _mname("heal_pulse")}), "own partner skill")
@@ -1179,7 +1180,7 @@ func _test_font_floor(locale: String) -> void:
 	var tag := "360x640 %s" % locale
 	await _setup_scene(Vector2i(360, 640), "player")
 	# 8567ac4：顶栏 TOP_H 206 → 62（360 宽缩放 0.5）
-	_check(is_equal_approx(hud.get_field_rect().position.y, BattleHud.TOP_H * 0.5), tag + " field top")
+	_check(is_equal_approx(hud.get_field_rect().position.y, BattleHud.TOP_H * 0.5 + BattleTicker.height_for(hud.size)), tag + " field top")
 	sim.clear_hand("player")
 	sim.set_pokeballs("player", 1)
 	for def_id: String in ["partner", "evolve", "swap", "shield"]:
@@ -1483,7 +1484,7 @@ func _test_2v2_layout(viewer: String, locale: String) -> void:
 	var tag := "2v2 %s %s 360x640" % [viewer, locale]
 	await _setup_scene(Vector2i(360, 640), viewer, MockSim.default_match_2v2())
 	# b176534：2v2 顶栏只占一行（计时 + 双方剩余数），四席位详情移到场地左侧可展开的信息栏
-	_check(is_equal_approx(hud.get_field_rect().position.y, BattleHud.TOP_H_2V2 * 0.5), tag + ": one-row header (field top %.1f)" % hud.get_field_rect().position.y)
+	_check(is_equal_approx(hud.get_field_rect().position.y, BattleHud.TOP_H_2V2 * 0.5 + BattleTicker.height_for(hud.size)), tag + ": one-row scoreboard and ticker (field top %.1f)" % hud.get_field_rect().position.y)
 	var mate: String = str(sim.teammates(viewer)[0])
 	var foes: Array = sim.enemy_sides(viewer)
 	sim.summon_partner(mate, str(sim.teams[mate][1]))
@@ -1670,7 +1671,7 @@ func _test_2v2_feed_and_result() -> void:
 	h.handle_event({"type": "battle_ended", "time": 50.0, "winner": "player", "winner_team": "A", "reason": "knockout"})
 	_check(h.get_result_text().begins_with(Loc.t("battle.result.victory")), "1v1 player: victory")
 	# 8567ac4 顶栏压缩为计时 + 队伍圆点；6e8affb 让 YOU 卡止于计时左侧
-	_check(h.get_status_card_rect("you") == Rect2(18, 8, 282, 44), "1v1: YOU card layout unchanged (%s)" % h.get_status_card_rect("you"))
+	_check(h.get_status_card_rect("you") == Rect2(18, 8 + BattleTicker.height_for(h.size), 282, 44), "1v1: YOU card sits below the ticker (%s)" % h.get_status_card_rect("you"))
 	h.free()
 
 

@@ -789,6 +789,8 @@ func for_adventure() -> RefCounted:
 	var ultimates := _dict(JSON.parse_string(FileAccess.get_file_as_string(ADVENTURE_ULTIMATES_PATH)))
 	var signatures := _dict(ultimates.get("signatures"))
 	var sweeps := _dict(ultimates.get("sweeps"))
+	var form_signatures := _dict(ultimates.get("form_signatures"))
+	var regular_overrides := _dict(doc.get("regular_overrides"))
 	for id in sweeps:
 		for move_id in moves:
 			if String(move_id).get_slice("@", 0) == id and moves[move_id].get("kind") == "signature":
@@ -813,7 +815,10 @@ func for_adventure() -> RefCounted:
 		var normal_moves: Array = creature.get("moves", [])
 		if not moves.has(base_id) or normal_moves.has(base_id):
 			continue
-		normal_moves.append(base_id)
+		if family == "ditto":
+			normal_moves.push_front(base_id)
+		else:
+			normal_moves.append(base_id)
 		creature["moves"] = normal_moves
 		var variants := _dict(route.get("forms"))
 		for stage in range(1, BattleUnit.max_stage_of(creature) + 1):
@@ -821,6 +826,16 @@ func for_adventure() -> RefCounted:
 			var form := String(entry.get("form_id", family))
 			if signatures.has(form) and moves.has(signatures[form]):
 				entry["signature"] = signatures[form]
+			if form_signatures.has(form):
+				var source := String(entry.get("signature", creature.get("signature", "")))
+				var signature := _dict(moves.get(source)).duplicate(true)
+				if not signature.is_empty():
+					var variant_id := "%s@%s" % [source.get_slice("@", 0), form]
+					signature.merge(form_signatures[form], true)
+					if signature.has("beam_style"):
+						signature["beam_guardable"] = true
+					moves[variant_id] = signature
+					entry["signature"] = variant_id
 			var id := String(variants.get(form, base_id))
 			if not moves.has(id):
 				id = base_id
@@ -834,6 +849,19 @@ func for_adventure() -> RefCounted:
 				var form_patterns := _dict(patterns.get(form))
 				form_patterns[id] = pattern
 				patterns[form] = form_patterns
+	for form in regular_overrides:
+		var form_patterns := _dict(patterns.get(form))
+		for mid in regular_overrides[form]:
+			if not moves.has(mid):
+				continue
+			var adjustment := _dict(regular_overrides[form][mid]).duplicate()
+			var pattern := _dict(adjustment.get("pattern"))
+			adjustment.erase("pattern")
+			moves[mid].merge(adjustment, true)
+			if not pattern.is_empty():
+				form_patterns[mid] = pattern
+		patterns[form] = form_patterns
+
 	return cfg
 
 

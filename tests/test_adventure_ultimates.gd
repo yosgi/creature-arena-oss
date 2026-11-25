@@ -10,9 +10,19 @@ var failures := 0
 
 func _initialize() -> void:
 	_test_toss()
+	_test_heavy_slam()
+	_test_distinct_hydro_pumps()
 	_test_sweeping_beam()
 	_test_split_and_bounced_paths()
 	_test_close_clash()
+	_test_surround()
+	_test_body_drop()
+	_test_sand_trap()
+	_test_ditto_copy()
+	_test_other_reworked_moves()
+	_test_eruption_columns()
+	_test_fire_vortex()
+	_test_flare_charge()
 	if failures == 0:
 		print("PASS test_adventure_ultimates")
 	quit(failures)
@@ -131,3 +141,235 @@ func _test_close_clash() -> void:
 	_check(a.position.x < 220.0 and b.position.x > 306.0 and is_equal_approx(a.position.distance_to(b.position), 210.0),
 		"both casters recoil to the configured gap")
 	_check(a.hp == hp_a and b.hp == hp_b, "locked beams cannot damage either caster through the contact")
+
+func _test_heavy_slam() -> void:
+	var origin := Vector2(150, 280)
+	var sim = _duel("onix", "squirtle", origin, Vector2(323, 280))
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	var hp: int = b.hp
+	var cast: Dictionary = sim.start_signature(a, a.signature_move_id, b.position)
+	for i in ceili(float(cast["time_left"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	_check(a.position == origin and b.hp == hp, "Heavy Slam waits for the charge and does no windup damage")
+	var previous: Vector2 = origin
+	for i in 26:
+		Ultimate.tick(sim)
+		var pos: Vector2 = a.position
+		_check(pos.x >= previous.x and is_equal_approx(pos.y, origin.y) and pos.distance_to(previous) < 10.0,
+			"Heavy Slam moves continuously along one announced line")
+		previous = pos
+	var pulses := 0
+	for ev in sim.drain_events():
+		if ev.type == "ultimate_pulse":
+			pulses += 1
+	_check(pulses == 1 and b.hp < hp, "Heavy Slam hits once at the end of its lane")
+
+
+func _test_distinct_hydro_pumps() -> void:
+	var sim = _duel("magikarp", "squirtle", Vector2(100, 240), Vector2(250, 240))
+	var user = sim.get_active_unit("player")
+	var move: Dictionary = config.move(user.signature_move_id)
+	var lane := {"shape": "line", "origin": Vector2(100, 240), "direction": Vector2.RIGHT, "width": 50.0, "length": 300.0}
+	var paths := Ultimate.beam_paths(lane, move, sim.arena.size)
+	_check(paths.size() == 3 and not Ultimate.beams_reach(sim, paths, Vector2(198, 240), 0.4),
+		"Gyarados uses three detached water segments with real gaps")
+	var burst: Dictionary = config.move("canon_hydro_pump@vaporeon")
+	_check(float(burst.get("beam_burst_seconds", 0.0)) > 0.0 and Ultimate.base_damage_scale(burst) == 0.0,
+		"Vaporeon does no hidden damage before its first burst")
+	_check(not Ultimate.beam_visible({"age": 0.1}, burst) and Ultimate.beam_visible({"age": 0.60, "last_beam_pulse": 0.52}, burst)
+		and not Ultimate.beam_visible({"age": 0.86, "last_beam_pulse": 0.52}, burst),
+		"Vaporeon's beam is dark between damage pulses")
+
+func _test_surround() -> void:
+	var sim = _duel("jigglypuff", "squirtle", Vector2(150, 270), Vector2(245, 270))
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var hp: int = target.hp
+	var cast: Dictionary = sim.start_signature(unit, unit.signature_move_id, target.position)
+	for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	_check(target.hp == hp and sim.ultimate_effects.size() == 1
+		and bool(sim.ultimate_effects[0].get("surround", false)), "Play Rough starts a ring without upfront damage")
+	for i in 11:
+		Ultimate.tick(sim)
+	_check(target.hp < hp and unit.position == Vector2(150, 270), "the first surround strike does damage without relocating the caster")
+	hp = target.hp
+	target.position = Vector2(420, 410)
+	for i in 42:
+		Ultimate.tick(sim)
+	var pulses := 0
+	for ev in sim.drain_events():
+		if ev.type == "ultimate_pulse":
+			pulses += 1
+	_check(target.hp == hp and pulses == 5 and sim.ultimate_effects.is_empty(), "escaping the surround avoids the remaining four strikes")
+
+
+func _regular(sim, unit, target, move: String) -> void:
+	unit.state = "attacking"
+	unit.current_move_id = move
+	unit.target_id = target.id
+	unit.facing = unit.position.direction_to(target.position)
+	sim.resolve_attack(unit)
+
+
+func _test_body_drop() -> void:
+	var sim = _duel("snorlax", "squirtle", Vector2(150, 240), Vector2(216, 240))
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var hp: int = target.hp
+	_regular(sim, unit, target, "canon_body_slam@snorlax")
+	for i in 20:
+		Ultimate.tick(sim)
+	_check(target.hp == hp and unit.position.x > 150.0 and unit.position.x < 216.0,
+		"Body Slam travels during the jump and saves all damage for the ground impact")
+	for i in 11:
+		Ultimate.tick(sim)
+	_check(target.hp < hp and sim.ultimate_effects.is_empty(), "Body Slam lands and ends")
+
+
+func _test_sand_trap() -> void:
+	var sim = _duel("larvitar", "squirtle", Vector2(130, 250), Vector2(260, 250))
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var hp: int = target.hp
+	_regular(sim, unit, target, "johto_tyranitar_sand_tomb")
+	for i in 12:
+		sim._update_telegraphs()
+	_check(target.hp == hp and sim.field_zones.size() == 1 and is_equal_approx(Ultimate.speed_mult(sim, target), 0.63),
+		"Sand Tomb sets a ground trap that slows before its first damage tick")
+	for i in 25:
+		Ultimate.tick(sim)
+	_check(target.hp < hp, "standing in sand deals periodic damage")
+	hp = target.hp
+	target.position = Vector2(430, 250)
+	for i in 149:
+		Ultimate.tick(sim)
+	_check(target.hp == hp and sim.field_zones.is_empty(), "Sand Tomb expires and cannot hit an enemy outside its radius")
+
+
+func _test_ditto_copy() -> void:
+	var sim = _duel("ditto", "squirtle", Vector2(150, 240), Vector2(213, 240))
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	_regular(sim, unit, target, "curated_transform")
+	var look: Dictionary = unit.identity_state.get("appearance", {})
+	_check(str(look.get("sprite", "")).begins_with("res://") and "ditto" not in str(look.get("sprite", "")),
+		"Ditto picks another real sprite until its next attack")
+	_regular(sim, unit, target, "curated_copy_strike")
+	var echo: Dictionary = sim.ultimate_effects.back()
+	_check(not str(echo.get("echo_sprite", "")).is_empty(), "Copy Strike chooses an independent random echo")
+	for i in 20:
+		Ultimate.tick(sim)
+		sim.tick += 1
+		sim._tick_appearance(unit)
+	var attacks := 0
+	for ev in sim.drain_events():
+		if ev.type == "attack_pattern_resolved" and ev.move_id == "curated_copy_strike":
+			attacks += 1
+	_check(attacks == 3 and not unit.identity_state.has("appearance") and sim.ultimate_effects.is_empty(),
+		"the original hit and two echo hits play once, and both appearances expire")
+
+
+func _test_other_reworked_moves() -> void:
+	var lapras := config.move("canon_ice_beam@lapras") as Dictionary
+	_check(lapras.get("beam_style") == "ice" and config.attack_pattern("lapras", "curated_lapras_ice_beam").get("kind") == "beam",
+		"Lapras has a sweeping ice ultimate and a separate short beam")
+	var sim = _duel("magnemite", "squirtle", Vector2(120, 260), Vector2(270, 260))
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var cast: Dictionary = sim.start_signature(unit, unit.signature_move_id, target.position)
+	for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	_check(sim.projectiles.size() == 1 and sim.ultimate_effects.is_empty(),
+		"Magneton launches one charged electric projectile")
+	sim = _duel("sentret", "squirtle", Vector2(150, 230), Vector2(213, 230))
+	unit = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	_regular(sim, unit, target, "johto_furret_u_turn")
+	var effect: Dictionary = sim.ultimate_effects.back()
+	var count := int(effect["count"])
+	for i in 38:
+		Ultimate.tick(sim)
+	var centers: Array[Vector2] = []
+	for ev in sim.drain_events():
+		if ev.type == "attack_pattern_resolved":
+			centers.append(ev.center)
+	_check(count >= 3 and count <= 5 and centers.size() == count and centers[0].x > centers[1].x and centers[2].x > centers[1].x,
+		"U-turn alternates the fighter's position on each of the three to five hits")
+
+func _test_eruption_columns() -> void:
+	var sim = _duel("cyndaquil", "squirtle", Vector2(140, 300), Vector2(280, 300))
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var hp: int = target.hp
+	var cast: Dictionary = sim.start_signature(unit, unit.signature_move_id, target.position)
+	for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	_check(target.hp == hp and sim.ultimate_effects.size() == 1, "Eruption has no damage before the columns rise")
+	var effect: Dictionary = sim.ultimate_effects.front()
+	for i in 12:
+		Ultimate.tick(sim)
+	_check(target.hp < hp, "Eruption damages a target in its central column")
+	hp = target.hp
+	target.position += Vector2(95, 0)
+	for i in 42:
+		Ultimate.tick(sim)
+	var sites := []
+	for ev in sim.drain_events():
+		if ev.type == "ultimate_pulse":
+			_check(ev.center.is_equal_approx(Ultimate.eruption_site(effect, sites.size(), sim.arena.size)),
+				"each Eruption hit uses the column's advertised site")
+			sites.append(ev.center)
+	_check(target.hp == hp and sites.size() == 5, "five columns have distinct, dodgeable ground impacts")
+
+
+func _test_fire_vortex() -> void:
+	for caught in [true, false]:
+		var sim = _duel("vulpix", "squirtle", Vector2(125, 240), Vector2(247, 240))
+		var unit = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		var marked: Vector2 = target.position
+		var hp: int = target.hp
+		_regular(sim, unit, target, "canon_fire_spin@ninetales")
+		if not caught:
+			target.position += Vector2(0, 105)
+		for i in 12:
+			sim._update_telegraphs()
+		_check(sim.field_zones.size() == 1 and hp == target.hp, "Fire Spin starts a timed vortex without upfront damage")
+		var field: Dictionary = sim.field_zones.front()
+		target.position += Vector2(62, 0)
+		for i in 15:
+			Ultimate.tick(sim)
+		_check(field["center"] == (target.position if caught else marked) and (target.hp < hp) == caught,
+			"Fire Spin only follows and burns a target it caught when the warning resolved")
+
+
+func _test_flare_charge() -> void:
+	for dodges in [false, true]:
+		var start := Vector2(100, 265)
+		var sim = _duel("growlithe", "squirtle", start, Vector2(282, 265))
+		var unit = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		var hp: int = target.hp
+		var cast: Dictionary = sim.start_signature(unit, unit.signature_move_id, target.position)
+		if dodges:
+			target.position += Vector2(0, 90)
+		for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+			sim._update_telegraphs()
+		_check(unit.position == start and target.hp == hp, "Flare Blitz has no teleport or line-wide damage at release")
+		var previous := start
+		for i in 22:
+			Ultimate.tick(sim)
+			var pos: Vector2 = unit.position
+			_check(pos.x >= previous.x and is_equal_approx(pos.y, start.y) and pos.distance_to(previous) < 16.0,
+				"Flare Blitz moves continuously in the announced direction")
+			previous = pos
+			if i < 8:
+				_check(target.hp == hp, "Flare Blitz does not hit a distant target ahead of the charge")
+		var hits := 0
+		for ev in sim.drain_events():
+			if ev.type == "ultimate_pulse" and ev.pattern == "dash":
+				hits += 1
+		_check((target.hp < hp) != dodges and hits == (0 if dodges else 1) and sim.ultimate_effects.is_empty(),
+			"Flare Blitz only hits a target in the swept path once")

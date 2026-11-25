@@ -3,6 +3,7 @@ extends SceneTree
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
+const BattleText := preload("res://scripts/ui/battle_text.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 const TrainingSession := preload("res://scripts/app/training_session.gd")
@@ -135,6 +136,20 @@ func _test_screen(training: TrainingSession) -> void:
 	await process_frame
 	var controls = screen.training_controls
 	_check(controls != null and controls.field_rect().size.y > 300.0, "training fits the arena independently of the ordinary HUD")
+	var ticker := screen.ticker
+	_check(ticker.size.y > 0.0 and ticker.size.y < controls.field_rect().position.y, "training reserves space for the top skill ticker")
+	training.sim.drain_events()
+	ticker.clear()
+	var fighter = training.sim.get_active_unit("player")
+	training.sim.emit_event("status_applied", {"unit_id": fighter.id, "status": "haste"})
+	training.update(0.0)
+	screen.call("_dispatch_events")
+	ticker.call("_process", 0.05)
+	var line := ticker.get_child(0) as Label
+	_check(line.text.contains(BattleText.resolve(BattleText.status_ref("haste"))), "status feedback appears in the top ticker")
+	ticker.call("handle_combat_event", {"type": "beam_clash"}, training.sim, "player")
+	ticker.call("_process", 0.7)
+	_check(line.text == Loc.t("battle.ticker.beam_clash"), "beam clashes take priority in the ticker")
 	controls.player_button.pressed.emit()
 	_check(controls.find_child("Pick_charmander", true, false) == null and controls.find_child("Pick_charmeleon", true, false) == null \
 		and controls.find_child("Pick_charizard", true, false) != null, "the picker lists only final forms")

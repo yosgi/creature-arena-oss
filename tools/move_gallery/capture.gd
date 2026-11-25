@@ -122,6 +122,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	caster.state = "idle"
 	target.state = "idle"
 	sprites.clear_cache()
+	view.quiet_combat_text = true
 	view.setup(sim, sprites)
 	view.set_field_rect(Rect2(0, 0, FRAME.x, FRAME.y))
 	view.set_effect_density(0.73)
@@ -148,19 +149,31 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		events[type] = int(events.get(type, 0)) + 1
 	var impact_tick := -1
 	var last_pulse := -1
-	var activity := maxf(6.8, float(move.get("rapid_attack_seconds", 0.0)) + 0.8) if ultimate else 3.4
+	var activity := maxf(6.8, float(move.get("rapid_attack_seconds", 0.0)) + 0.8) if ultimate else maxf(3.4, float(profile.get("field_duration", 0.0)) + 1.1)
 	var max_ticks := int(ceil((float(move.get("windup", 0.0)) + activity) / sim.tick_delta))
 	var quiet_ticks := int(ceil(0.84 / sim.tick_delta))
 	var frame_stride := FRAME_STRIDE if ultimate else 1
 	var last_event := 0
+	var copied_attack := false
+	var vortex_start: Vector2 = target.position
+	var vortex_side: Vector2 = caster.position.direction_to(target.position).orthogonal()
 	for step in range(1, max_ticks + 1):
 		sim.tick += 1
 		sim.elapsed += sim.tick_delta
 		sim._tick_terrain()
+		if profile.get("field") == "fire_vortex" and not sim.field_zones.is_empty():
+			var age := float(profile["field_duration"]) - float(sim.field_zones[0]["time_left"])
+			var drift := smoothstep(0.10, 1.35, age)
+			target.position = vortex_start + vortex_side * (62.0 * drift)
 		Ultimate.tick(sim)
 		sim._tick_shields()
 		sim._tick_statuses()
 		sim.identity.tick(sim, sim.tick_delta)
+		sim._tick_appearance(caster)
+		if bool(move.get("copy_appearance", false)) and not copied_attack and caster.current_move_id.is_empty() \
+				and step * sim.tick_delta >= float(move["windup"]) + 0.63:
+			var basic := "adventure_elastic_snap"
+			copied_attack = _start_regular(basic, sim.config.move(basic), "")
 		if (not ultimate and not caster.current_move_id.is_empty()) or (impact_tick > 0 and caster.has_status("mirror_transform")):
 			sim._unit_ai.update(sim, caster, sim.tick_delta)
 		elif reactive != "" and move.has("defense_followup") and not sim.identity.is_displaced(caster):
@@ -194,7 +207,9 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 				and step - maxi(impact_tick, last_pulse) > quiet_ticks:
 			break
 		if not ultimate and caster.current_move_id.is_empty() and sim.telegraphs.is_empty() and sim.ultimate_effects.is_empty() \
-				and sim.projectiles.is_empty() and sim.bubble_bursts.is_empty() and step - last_event > quiet_ticks:
+				and sim.projectiles.is_empty() and sim.bubble_bursts.is_empty() and step - last_event > quiet_ticks \
+				and (not bool(move.get("copy_appearance", false)) or (copied_attack and not caster.identity_state.has("appearance"))) \
+				and (not bool(profile.get("trap_only", false)) or sim.field_zones.is_empty()):
 			break
 	if (ultimate and impact_tick == -1) or not _shows_reaction(reactive, events):
 		return {}
@@ -257,6 +272,8 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 				caster.position = Vector2(sim.arena.size.x - 132.0, 370.0)
 				direction = Vector2(0.84, -0.54).normalized()
 				distance = 118.0
+	if bool(move.get("copy_appearance", false)):
+		distance = caster.radius + target.radius + 25.0
 	if reactive != "":
 		var windup := float(move["windup"])
 		var shot: Dictionary = sim.config.move(INCOMING_SHOT)

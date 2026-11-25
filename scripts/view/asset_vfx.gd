@@ -144,7 +144,7 @@ static func pick(profile_id: String, profile: Dictionary, phase: String, move: D
 	var role: String = info["role"]
 	var status: String = info["status"] if info["status"] != "" else _debuff_hint(name)
 	var damaging := role in ["contact", "ranged"]
-	# Self buffs already draw their own arrows, afterimages or circles from the
+	# Self buffs already draw their own light, afterimages or circles from the
 	# move profile. A second full-size atlas circle hides the creature and pose.
 	if role == "buff" and phase in ["cast", "impact"] and not name.contains("transform") \
 			and not (profile.get(phase, []) as Array).is_empty():

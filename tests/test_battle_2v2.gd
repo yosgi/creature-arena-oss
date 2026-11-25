@@ -33,6 +33,7 @@ const EVENT_FIELDS := {
 	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
 	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
+	"regular_effect_started": ["unit_id", "side", "move_id", "pattern"],
 	"attack_pattern_cancelled": ["id", "unit_id", "side"],
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
 	"heal": ["unit_id", "amount", "hp", "max_hp", "source_id", "move_id"],

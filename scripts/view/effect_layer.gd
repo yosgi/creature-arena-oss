@@ -963,14 +963,9 @@ static func draw_glyph(ci: CanvasItem, g: String, c: Vector2, s: float, col: Col
 				c + Vector2(-s * 0.22, s * 0.35), c + Vector2(-s * 0.22, -s * 0.2)]), col)
 			ci.draw_line(c + Vector2(-s * 0.55, s * 0.4), c + Vector2(s * 0.55, s * 0.4), col, w)
 			ci.draw_line(c + Vector2(0, s * 0.4), c + Vector2(0, s), col, w * 1.1)
-		"arrow_up", "arrow_down":
-			var sg := -1.0 if g == "arrow_up" else 1.0
-			ci.draw_line(c + Vector2(0, -sg * s * 0.8), c + Vector2(0, sg * s * 0.7), col, w * 1.2)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, sg * s), c + Vector2(-s * 0.55, sg * s * 0.3), c + Vector2(s * 0.55, sg * s * 0.3)]), col)
-		"chevrons":
-			for k in 2:
-				var y := s * (0.35 - 0.6 * float(k))
-				ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, y + s * 0.4), c + Vector2(0, y - s * 0.2), c + Vector2(s * 0.7, y + s * 0.4)]), col, w * 1.2)
+		"arrow_up", "arrow_down", "chevrons":
+			# Legacy status profiles share this small, non-directional light.
+			ci.draw_circle(c, s * 0.21, Color(col, col.a * 0.62))
 		"crit":
 			_draw_starburst_static(ci, c, s, 4, col, 0.32)
 			ci.draw_circle(c, s * 0.18, Color(1, 1, 1, col.a))
@@ -1524,6 +1519,130 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	if alpha < 0.025:
 		return
 	match style:
+		"eruption_column":
+			var jet := smoothstep(0.0, 0.25, p)
+			var spread := smoothstep(0.08, 0.83, p)
+			draw_set_transform(start, 0.0, Vector2(1, 0.66))
+			draw_circle(Vector2.ZERO, radius * (0.35 + 0.62 * spread), Color("db4b25", alpha * 0.4))
+			draw_arc(Vector2.ZERO, radius * (0.24 + 0.76 * spread), 0.0, TAU, 24, Color("ffd47f", alpha * 0.85), 3.0, true)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			for i in 5:
+				var lateral := (float(i) - 2.0) * radius * 0.24
+				var foot := start + Vector2(lateral, absf(lateral) * 0.15)
+				var up := Vector2(lateral / radius * 0.48, -1).normalized()
+				var height := start.distance_to(end) * (1.0 - absf(lateral) / radius * 0.70) * jet
+				ci_flame(self, foot, up, height * (0.5 + 0.5 * alpha), alpha * 0.87)
+			for i in _scaled(12):
+				var speed := 0.36 + 0.13 * float(i % 5)
+				var at := start + Vector2(sin(float(i) * 2.4) * radius * spread, -radius * 3.2 * spread * speed)
+				draw_circle(at, 1.5 + float(i % 3), Color("ffdfa3", alpha * 0.88), true)
+		"flare_windup":
+			var charge := smoothstep(0.0, 0.78, p)
+			for k in 4:
+				var foot := start - axis * (11.0 + float(k) * 8.0) + side * sin(float(k) * 2.0) * 15.0
+				var flicker := 0.80 + 0.20 * sin(p * 25.0 + float(k) * 3.0)
+				ci_flame(self, foot, (Vector2.UP - axis * 0.27).normalized(), radius * charge * flicker, alpha * 0.84)
+		"flare_contact":
+			for i in 7:
+				var ray := axis.rotated((float(i) - 3.0) * 0.30)
+				var at := start + ray * radius * (0.30 + p * 1.45)
+				at.y -= sin(PI * p) * (17.0 + float(i % 3) * 7.0)
+				draw_line(at - ray * 13.0, at, Color("ff9e41", alpha), 4.0, true)
+				draw_circle(at, 2.6, Color("fff2af", alpha), true)
+		"electric_cannon":
+			var charge := smoothstep(0.0, 0.84, p)
+			var hub := start + axis * 15.0
+			draw_circle(hub, radius * (0.16 + 0.35 * charge), Color("ed9a28", 0.31 + 0.28 * charge), true)
+			draw_circle(hub, radius * (0.05 + 0.19 * charge), Color("fff5b7", 0.94), true)
+			for i in 5:
+				var angle := TAU * float(i) / 5.0 + p * 7.5
+				var direction := Vector2.from_angle(angle)
+				var point := hub + direction * radius * lerpf(0.99, 0.27, charge)
+				draw_polyline(PackedVector2Array([point, point.lerp(hub, 0.48) + direction.orthogonal() * 5.0, hub]),
+					Color("ffe380", 0.84), 2.4, true)
+		"sky_bolt":
+			var travel := smoothstep(0.0, 0.15, p)
+			var tip := end.lerp(start, travel)
+			for branch in 3:
+				var points := PackedVector2Array()
+				for i in 7:
+					var height := float(i) / 6.0
+					var offset := sin(float(i) * 2.4 + branch * 1.7) * sin(PI * height) * (10.0 + branch * 9.0)
+					points.append(end.lerp(tip, height) + Vector2(offset, 0))
+				draw_polyline(points, Color("ffc133", alpha * 0.64), 10.0 - float(branch) * 2.5, true)
+				draw_polyline(points, Color("fff3ba", alpha * (1.0 if branch == 0 else 0.66)), 3.8, true)
+			if travel >= 0.99:
+				draw_circle(start, radius * 0.35, Color("ffc54c", alpha * 0.31), true)
+				draw_arc(start, radius * lerpf(0.15, 0.97, p), 0.0, TAU, 32, Color("ffe78c", alpha * 0.75), 3.0, true)
+		"venom_splash":
+			var spread := smoothstep(0.02, 0.78, p)
+			draw_circle(start, radius * (0.21 + 0.66 * spread), Color("5c246a", alpha * 0.31), true)
+			for i in _scaled(13):
+				var direction := Vector2.from_angle(float(i) * 2.399)
+				var position := start + direction * radius * spread * (0.46 + float(i % 5) * 0.11)
+				position.y -= sin(PI * spread) * (13.0 + float(i % 4) * 9.0)
+				draw_line(position - direction * 11.0, position, Color("a141b8", alpha * 0.76), 5.0, true)
+				draw_circle(position, 2.8 + float(i % 3), Color("e68af8", alpha), true)
+		"roar":
+			for i in 4:
+				var travel := clampf(p * 1.66 - float(i) * 0.14, 0.0, 1.0)
+				if travel <= 0.0:
+					continue
+				var center := start.lerp(end, travel)
+				var width := radius * (0.22 + 0.35 * travel)
+				draw_arc(center - axis * width, width, axis.angle() - 0.96, axis.angle() + 0.96,
+					18, Color("592477", alpha * (1.0 - travel * 0.4)), 8.0, true)
+				draw_arc(center - axis * width, width, axis.angle() - 0.96, axis.angle() + 0.96,
+					18, Color("d99aed", alpha * (1.0 - travel * 0.4)), 2.8, true)
+		"body_impact":
+			var travel := smoothstep(0.0, 1.0, p)
+			draw_set_transform(start, 0.0, Vector2(1.0, 0.52))
+			draw_arc(Vector2.ZERO, radius * (0.18 + travel), 0.0, TAU, 34, Color("fff1c1", alpha * 0.81), 7.0, true)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			for i in _scaled(10):
+				var direction := Vector2.from_angle(float(i) * 2.399)
+				var dust := start + direction * radius * travel - Vector2(0, sin(p * PI) * (10.0 + float(i % 4) * 8.0))
+				draw_circle(dust, 3.0 + float(i % 5), Color("c7986f", alpha * 0.75), true)
+		"dragon_claw":
+			var reveal := smoothstep(0.0, 0.31, p)
+			var root := start + axis * 24.0
+			_draw_dragon_head(root - side * 31.0, axis, 27.0, Color("a77cff"), alpha * 0.90)
+			for i in 3:
+				var lateral := side * (float(i) - 1.0) * 22.0
+				var heel := root + lateral - axis * 15.0
+				var tip := heel.lerp(end + lateral * 0.74 + side * 26.0, reveal)
+				if heel.distance_squared_to(tip) < 4.0:
+					continue
+				var middle := heel.lerp(tip, 0.56) + side * 13.0
+				draw_colored_polygon(PackedVector2Array([heel, middle - side * 11.0, tip, middle + side * 6.0]), Color("8660ea", alpha))
+				draw_polyline(PackedVector2Array([heel, middle, tip]), Color("fff0ff", alpha), 3.7, true)
+		"dazzle_fringe":
+			var reveal := smoothstep(0.0, 0.44, p)
+			for i in _scaled(9):
+				var direction := axis.rotated(deg_to_rad(96.0) * (float(i) / 8.0 - 0.5))
+				var at := start + direction * radius * reveal * (0.68 + float(i % 3) * 0.14)
+				draw_line(start + direction * radius * reveal * 0.31, at, Color("ef9cd2", alpha * 0.65), 4.8, true)
+				_draw_starburst_static(self, at, 8.0 + float(i % 3) * 2.5, 4, Color("fff4e7", alpha), 0.30)
+		"waterfall_rush", "water_jet_rush":
+			var travel := smoothstep(0.0, 0.68, p)
+			var at := start.lerp(end, travel)
+			if style == "waterfall_rush":
+				draw_water_wall(self, at, axis, 45.0, p, alpha * 0.92, 0.55 + 0.62 * sin(PI * travel))
+				draw_pressure_stream(self, at + Vector2(0, 21), at - Vector2(0, 47) + axis * 14.0, 42.0, p, alpha * 0.76)
+			else:
+				draw_pressure_stream(self, at - axis * 63.0, at + axis * 27.0, 45.0, p, alpha)
+			for i in _scaled(9):
+				var drop := at - axis * float(i) * travel * 6.0 + side * sin(float(i) * 2.4) * (12.0 + travel * 28.0)
+				drop.y -= sin(PI * travel) * float(i % 4) * 7.0
+				draw_circle(drop, 2.5 + float(i % 3), Color("d5fdff", alpha * 0.79), true)
+		"dragon_breath":
+			var beam_end := start.lerp(end, smoothstep(0.0, 0.22, p))
+			var tint: Color = e["color"].lerp(Color("9073ed"), 0.65)
+			var head_scale := clampf(radius * 0.62, 12.0, 23.0)
+			draw_line(start, beam_end, Color(tint, alpha * 0.46), radius * 0.84, true)
+			draw_line(start, beam_end, Color(tint.lightened(0.72), alpha), radius * 0.28, true)
+			draw_line(start, beam_end, Color("f9edff", alpha * 0.95), radius * 0.09, true)
+			_draw_dragon_head(start, axis, head_scale, tint, alpha)
 		"wake_gather":
 			var rise := smoothstep(0.0, 0.72, p)
 			var at := start.lerp(end, rise * 0.35)
@@ -1655,6 +1774,23 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 				_draw_muzzle_charge(start, axis, p, Color("aee16a"), false)
 		_:
 			_draw_move_impact(style, start, axis, radius, e["color"], p)
+
+
+func _draw_dragon_head(mouth: Vector2, axis: Vector2, size: float, tint: Color, alpha: float) -> void:
+	var side := axis.orthogonal()
+	var points := PackedVector2Array()
+	for pt in [Vector2(-1.5, 0.0), Vector2(-1.7, -0.68), Vector2(-1.9, -1.12),
+			Vector2(-0.98, -0.68), Vector2(-0.64, -0.43), Vector2(0.1, -0.38), Vector2(0.25, -0.10),
+			Vector2(-0.49, -0.02), Vector2(0.16, 0.18), Vector2(-0.35, 0.39),
+			Vector2(-1.09, 0.45), Vector2(-1.61, 0.93), Vector2(-1.49, 0.36)]:
+		points.append(mouth + (axis * pt.x + side * pt.y) * size)
+	draw_colored_polygon(points, Color(tint.darkened(0.25), alpha * 0.95))
+	points.append(points[0])
+	draw_polyline(points, Color(tint.lightened(0.54), alpha), 2.3, true)
+	draw_circle(mouth - (axis * 0.79 + side * 0.30) * size, 3.1, Color("fff3bf", alpha), true)
+	for i in 2:
+		var tooth := mouth + (axis * (0.09 - 0.22 * float(i)) - side * 0.14) * size
+		draw_colored_polygon(PackedVector2Array([tooth - axis * 2.6, tooth + axis * 2.6, tooth + side * 5.0]), Color("fff3f2", alpha))
 
 
 func _draw_move_impact(style: String, center: Vector2, axis: Vector2, radius: float, tint: Color, p: float) -> void:
@@ -1834,6 +1970,16 @@ static func draw_tracking_stream(ci: CanvasItem, start: Vector2, end: Vector2, w
 		return
 	var axis := start.direction_to(end)
 	var side := axis.orthogonal()
+	if style == "ice":
+		ci.draw_line(start, end, Color("64c7f8", 0.36), width * 0.82, true)
+		ci.draw_line(start, end, Color("d9f7ff", 0.96), width * 0.31, true)
+		ci.draw_line(start, end, Color.WHITE, width * 0.13, true)
+		for i in 8:
+			var t := fposmod(clock * 3.9 + float(i) / 8.0, 1.0)
+			var at := start.lerp(end, t) + side * width * 0.31 * sin(float(i) * 2.4)
+			var shard := axis * (5.0 + float(i % 3) * 4.0)
+			ci.draw_colored_polygon(PackedVector2Array([at - shard, at + side * 3.0, at + shard, at - side * 2.1]), Color("b7edff", 0.87))
+		return
 	var tint := color if style != "energy" else color.lerp(Color("df95d6"), 0.6)
 	var core := width * (0.12 if style in ["wind", "electric"] else 0.25)
 	ci.draw_line(start, end, Color(tint, 0.32), width * 0.68, true)
@@ -1881,6 +2027,43 @@ static func ci_flame(ci: CanvasItem, foot: Vector2, up: Vector2, height: float, 
 		var tint := Color("f96a27", alpha) if layer == 0 else Color("ffdc78", alpha)
 		ci.draw_colored_polygon(PackedVector2Array([foot - side * size * 0.27, foot + up * size * 0.37 - side * size * 0.30,
 			foot + up * size, foot + up * size * 0.58 + side * size * 0.19, foot + side * size * 0.23]), tint)
+
+
+static func draw_fire_vortex(ci: CanvasItem, center: Vector2, radius: float, age: float, alpha: float, front: bool) -> void:
+	if not front:
+		ci.draw_circle(center, radius, Color("c84c25", alpha * 0.18))
+		ci.draw_arc(center, radius, 0.0, TAU, 30, Color("ed7e36", alpha * 0.72), 2.1, true)
+	for i in 10:
+		var angle := age * 8.8 + TAU * float(i) / 10.0
+		var direction := Vector2.from_angle(angle)
+		if (direction.y > 0.0) != front:
+			continue
+		var orbit := radius * (0.76 + 0.08 * sin(age * 8.0 + i))
+		var start := center + Vector2(direction.x, direction.y * 0.57) * orbit
+		var flicker := 0.68 + 0.32 * sin(age * 15.0 + i * 2.4)
+		var tongue := Vector2.UP.lerp(direction.orthogonal(), 0.37).normalized()
+		ci_flame(ci, start, tongue, (15.0 + 21.0 * flicker) * alpha, alpha * 0.93)
+		var ember := start - direction.orthogonal() * 8.0 - Vector2(0, 16.0 + 14.0 * flicker)
+		ci.draw_circle(ember, 1.5 + flicker, Color("ffd268", alpha * 0.83), true)
+
+
+static func draw_flare_charge(ci: CanvasItem, start: Vector2, front: Vector2, end: Vector2, width: float, clock: float) -> void:
+	if start.distance_squared_to(end) < 1.0:
+		return
+	var axis := start.direction_to(end)
+	var side := axis.orthogonal()
+	var traveled := clampf((front - start).dot(axis), 0.0, start.distance_to(end))
+	var tail := front - axis * minf(116.0, traveled)
+	ci.draw_line(start, end, Color("a74a21", 0.28), width * 0.72, true)
+	ci.draw_line(tail, front, Color("a63619", 0.63), width * 0.64, true)
+	for edge in [-1.0, 1.0]:
+		var offset := side * width * 0.29 * float(edge)
+		for i in 8:
+			var progress := float(i) / 8.0
+			var foot := front.lerp(tail, progress) + offset * (0.72 + 0.28 * progress)
+			var height := (16.0 + 19.0 * (1.0 - progress)) * (0.78 + 0.22 * sin(clock * 24.0 + i * 2.1 + edge))
+			ci_flame(ci, foot, (Vector2.UP - axis * 0.66).normalized(), height, 0.96 - 0.55 * progress)
+	ci.draw_arc(front + axis * 4.0, width * 0.43, axis.angle() - 0.80, axis.angle() + 0.80, 14, Color("ffc470", 0.81), 3.0, true)
 
 
 static func draw_water_wall(ci: CanvasItem, at: Vector2, heading: Vector2, half_width: float, clock: float, alpha: float, lift: float = 1.0) -> void:

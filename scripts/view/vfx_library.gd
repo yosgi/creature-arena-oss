@@ -41,16 +41,9 @@ const AURA_BY_CATEGORY := {
 const FIXED_STATUS_AURAS := ["freeze", "sleep", "stun", "paralysis", "rooted", "speed_down", "protect", "guard",
 	"phasing", "heal_block", "burn", "poison"]
 # 持续特效 id → 状态图集行（AssetVfx 的 status 图集）；不在表里的保留矢量绘制（屏障、准星、嘲讽、聚焦、回复）。
-# Reinforce stat changes with small atlas icons. Control and damage effects
-# keep their own visible silhouettes in the arena.
-const AURA_SPRITE := {
-	"blades": "status_buff", "guard_up": "status_buff", "afterimage": "status_buff", "debuff": "status_debuff", "slow": "status_debuff",
-}
 # 类别 → 施加瞬间的一次性大图（同一套图集行；暴击提升仍用矢量聚焦）
 const CATEGORY_SPRITE := {
 	"burn": "status_burn", "poison": "status_poison", "sleep": "status_sleep", "stun": "status_stun",
-	"attack_up": "status_buff", "defense_up": "status_buff", "speed_up": "status_buff",
-	"attack_down": "status_debuff", "defense_down": "status_debuff", "speed_down": "status_debuff",
 }
 # 状态图标排序：控制 / 保护最先（最影响操作判断），其次减益、增益
 const CATEGORY_ORDER: Array[String] = ["freeze", "sleep", "stun", "paralysis", "rooted", "protect", "phasing", "taunt", "mark", "heal_block", "burn", "poison", "speed_down",

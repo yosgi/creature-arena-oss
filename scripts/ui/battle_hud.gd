@@ -3,7 +3,7 @@ extends Control
 # 移动端竖屏战斗 HUD（v3，契约见 docs/battle_contract.md v3 节与「画面、HUD、应用层接口」，布局见 docs/mobile_battle_ui.md）。
 # 顶部：双方状态卡（YOU / RIVAL：当前主战 + 阶段星标、3 枚队员圆点〔在场 / 后备 / 助战中 / 倒地〕、HP、伙伴剩余时间）
 #       + 跨界倒计时 + 场地信息带（技能触发的地形、对手精灵球与手牌数）；
-# 中部：战场区（输入穿透给下层）；底部：精灵球 x/5 与进度、抽牌进度、设置齿轮、反馈文字、手牌（最多 4 张）+ 绝招卡槽。
+# 中部：战场区（输入穿透给下层）；底部：精灵球 x/5 与进度、抽牌进度、设置齿轮、手牌（最多 4 张）+ 绝招卡槽。
 # 出牌：按下卡牌拖动，战场上经 ArenaView.set_aim_preview 显示预览；松手落在合法目标 → card_play_requested，
 # 否则卡牌飞回、不发信号。HUD 只读 sim，绝不直接修改 sim。全部 _draw 自绘，单节点。
 # 文字：一律 Loc.t（battle.* 在 data/i18n/battle.json；名称类 content key 见 scripts/ui/battle_text.gd），字体 Loc.font()；
@@ -38,6 +38,7 @@ extends Control
 #   2v2 紧凑卡头像右上、换人 / 伙伴牌目标头像与拖拽目标条头像右下角；get_role_badges() 返回最近一帧画出的徽章。
 #   派生招式（<id>@<form>）的名称与定义按基础招式取（battle_text.gd base_move_id / move_def）。
 
+signal feed_posted(ref: Dictionary, color: Color, priority: int)
 signal card_play_requested(card_id: String, target: Dictionary)
 signal restart_requested()
 signal next_opponent_requested()
@@ -54,6 +55,7 @@ const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
+const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const RoleBadge := preload("res://scripts/view/role_badge.gd")
 
 # 基准画布与分区高度（逻辑像素，乘以 _scale 使用）
@@ -65,9 +67,8 @@ const TOP_H := 62.0          # 面板 + 场地信息带
 const TOP_H_2V2 := 62.0      # 四席位详情放入可折叠侧栏
 const TOP_TIMER_W := 92.0
 const TOP_TIMER_GAP := 14.0
-const BOTTOM_H := 316.0       # 资源行 + 反馈行 + 卡牌行 + 底部安全边
+const BOTTOM_H := 316.0       # 资源行 + 后备绝招 + 卡牌行 + 底部安全边
 const RES_ROW_Y := 38.0       # 资源行中心（相对底部区域顶边）
-const FEED_Y := 96.0          # 反馈文字基线
 const CARDS_TOP := 112.0
 const CARD_H := 180.0
 const SIG_W := 164.0
@@ -160,10 +161,8 @@ var _vs_total := 0.0
 var _frame_cache: Dictionary = {}       # U-9：_process / _draw 期间的手牌与卡牌目标缓存（"hand" / "targets:<card_id>"）
 var _frame_cache_on := false
 var _feedback: Dictionary = {}          # 可翻译引用 {"loc", "params"}；空 = 默认提示
-var _feedback_color := MUTED
 var _feedback_until := -1.0
 var _feedback_priority := 0
-var _feedback_blink := false
 var _feedback_last_ref: Dictionary = {}
 var _feedback_last_at := -100.0
 var _shown_balls := 0.0
@@ -278,7 +277,6 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	_report_side = viewer_side
 	_rematch_voted = false
 	_feedback = {}
-	_feedback_color = MUTED
 	_feedback_until = -1.0
 	_feedback_priority = 0
 	_feedback_last_ref = {}
@@ -451,7 +449,7 @@ func handle_event(ev: Dictionary) -> void:
 			elif mate:
 				_feed("battle.feed.mate_sig_charging", {"move": mref}, TeamView.MATE, 2.0, 1)
 			else:
-				_feed("battle.feed.rival_sig_charging", {"move": mref}, ALERT, maxf(1.6, float(ev.get("windup", 1.0)) + 0.4), 3, false, true)
+				_feed("battle.feed.rival_sig_charging", {"move": mref}, ALERT, maxf(1.6, float(ev.get("windup", 1.0)) + 0.4), 3)
 		"signature_resolved":
 			_on_signature_resolved(ev, rel)
 		"signature_cancelled":
@@ -486,14 +484,14 @@ func handle_event(ev: Dictionary) -> void:
 			elif mate:
 				_feed("battle.feed.mate_partner_in", {"name": pref}, PARTNER_COLOR, FEEDBACK_SECONDS, 1)
 			else:
-				_feed("battle.feed.rival_partner_in", {"name": pref}, ALERT, FEEDBACK_SECONDS + 0.4, 3, false, true)
+				_feed("battle.feed.rival_partner_in", {"name": pref}, ALERT, FEEDBACK_SECONDS + 0.4, 3)
 				_alert_until[side] = _clock + 1.6
 		"partner_skill_used":
 			var sref := _move_ref(str(ev.get("move_id", "")))
 			if mine or mate:
 				_feed("battle.feed.partner_skill", {"name": _unit_ref(str(ev.get("unit_id", ""))), "move": sref}, PARTNER_COLOR, FEEDBACK_SECONDS, 1 if mine else 0)
 			else:
-				_feed("battle.feed.rival_partner_skill", {"move": sref}, ALERT, FEEDBACK_SECONDS, 2, false, true)
+				_feed("battle.feed.rival_partner_skill", {"move": sref}, ALERT, FEEDBACK_SECONDS, 2)
 		"partner_returned":
 			var reason: String = str(ev.get("reason", ""))
 			if reason == "timeout":
@@ -776,9 +774,9 @@ func _player_cards() -> Dictionary:
 	var pad: float = PAD * s
 	if not _team_mode():
 		var timer := _top_timer_rect()
-		var left := Rect2(pad, 8.0 * s, maxf(0.0, timer.position.x - TOP_TIMER_GAP * s - pad), 44.0 * s)
+		var left := Rect2(pad, timer.position.y, maxf(0.0, timer.position.x - TOP_TIMER_GAP * s - pad), 44.0 * s)
 		var right_x := timer.end.x + TOP_TIMER_GAP * s
-		var right := Rect2(right_x, 8.0 * s, maxf(0.0, size.x - pad - right_x), 44.0 * s)
+		var right := Rect2(right_x, timer.position.y, maxf(0.0, size.x - pad - right_x), 44.0 * s)
 		out[viewer_side] = left
 		out[_rival_side()] = right
 		return out
@@ -792,7 +790,7 @@ func _player_cards() -> Dictionary:
 
 func _top_timer_rect() -> Rect2:
 	var s: float = _scale
-	var y := 8.0 * s
+	var y := 8.0 * s + BattleTicker.height_for(size)
 	return Rect2(size.x * 0.5 - TOP_TIMER_W * s * 0.5, y, TOP_TIMER_W * s, 38.0 * s)
 
 
@@ -948,7 +946,7 @@ func _update_layout() -> void:
 		return
 	_scale = minf(w / BASE_W, h / BASE_H)
 	var s: float = _scale
-	var top: float = (TOP_H_2V2 if _team_mode() else TOP_H) * s
+	var top: float = (TOP_H_2V2 if _team_mode() else TOP_H) * s + BattleTicker.height_for(size)
 	var bottom: float = BOTTOM_H * s
 	_field_rect = Rect2(0.0, top, w, maxf(0.0, h - top - bottom))
 	if _field_rect != _last_emitted_rect:
@@ -958,9 +956,9 @@ func _update_layout() -> void:
 		layout_changed.emit(_field_rect)
 
 
-# 底部区域里反馈文字行以下的起点（决胜战支援面板放在这里：盖住支援方用不到的手牌行，不挡反馈、资源行与齿轮）
+# 决胜战支援面板从手牌行起画，保留资源行与设置按钮。
 func get_bottom_free_top() -> float:
-	return _bottom_top() + (FEED_Y + 16.0) * _scale
+	return _bottom_top() + CARDS_TOP * _scale
 
 
 func _bottom_top() -> float:
@@ -1455,7 +1453,7 @@ func _on_card_played(ev: Dictionary, rel: String) -> void:
 				elif rel == "mate":
 					_feed("battle.feed.mate_auto_cast", {"move": mref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 				else:
-					_feed("battle.feed.rival_auto_cast", {"move": mref}, ALERT, FEEDBACK_SECONDS, 3, true, true)
+					_feed("battle.feed.rival_auto_cast", {"move": mref}, ALERT, FEEDBACK_SECONDS, 3, true)
 					_alert_until[str(ev.get("side", ""))] = _clock + 1.6
 		_:
 			pass   # 伙伴 / 进化：随后的 partner_summoned / evolved 给出具体文案
@@ -1543,7 +1541,7 @@ func _on_evolved(ev: Dictionary, rel: String) -> void:
 	elif rel == "mate":
 		_feed("battle.feed.mate_evolved", {"name": name_ref}, TeamView.MATE, FEEDBACK_SECONDS, 1)
 	else:
-		_feed("battle.feed.rival_evolved", {"name": name_ref, "stage": stage}, ALERT, FEEDBACK_SECONDS + 0.4, 3, false, true)
+		_feed("battle.feed.rival_evolved", {"name": name_ref, "stage": stage}, ALERT, FEEDBACK_SECONDS + 0.4, 3)
 		_alert_until[str(ev.get("side", ""))] = _clock + 1.6
 
 
@@ -1611,17 +1609,19 @@ func _result_reason_text() -> String:
 	return ""   # 未知原因不显示原始码
 
 
-func _feed(key: String, params: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false, blink: bool = false) -> void:
-	_set_feedback(BattleText.loc_ref(key, params), color, seconds, priority, force, blink)
+func _feed(key: String, params: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false) -> void:
+	_set_feedback(BattleText.loc_ref(key, params), color, seconds, priority, force)
 
 
-func _feed_ref(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false, blink: bool = false) -> void:
-	_set_feedback(ref, color, seconds, priority, force, blink)
+func _feed_ref(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false) -> void:
+	_set_feedback(ref, color, seconds, priority, force)
 
 
 # priority：0 信息（抽牌 / 得球 / 状态）< 1 普通 < 2 重要（被拒 / 结算 / 倒地 / 进化）< 3 警报（对手绝招预警、伙伴、进化、自动绝招）。
 # 低优先级文案不覆盖仍在显示的高优先级文案；force 忽略优先级。ref 为空 = 默认提示。
-func _set_feedback(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false, blink: bool = false) -> void:
+func _set_feedback(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false) -> void:
+	if not ref.is_empty():
+		feed_posted.emit(ref, color, priority)
 	if not force and priority < 2:
 		if _team_mode() and priority == 0:
 			return
@@ -1637,11 +1637,20 @@ func _set_feedback(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECO
 	_feedback_last_ref = ref.duplicate(true)
 	_feedback_last_at = _clock
 	_feedback = ref
-	_feedback_color = color
 	_feedback_priority = priority
-	_feedback_blink = blink
 	_feedback_until = _clock + seconds if seconds > 0.0 else -1.0
 
+
+
+func get_ticker_hint() -> String:
+	if is_dragging():
+		return str(_drag_hint()[0])
+	var guide := _tutorial_card()
+	if not guide.is_empty():
+		return Loc.t("battle.tutorial." + str(guide["kind"]))
+	if _clock < _idle_hint_until:
+		return Loc.t(_idle_hint_key)
+	return ""
 
 func _feedback_ref() -> Dictionary:
 	if _feedback.is_empty():
@@ -1691,10 +1700,8 @@ func _process_frame(delta: float) -> void:
 		_armed_card = {}
 	if _feedback_until > 0.0 and _clock >= _feedback_until:
 		_feedback = {}
-		_feedback_color = MUTED
 		_feedback_until = -1.0
 		_feedback_priority = 0
-		_feedback_blink = false
 	if not _tip.is_empty() and _clock >= float(_tip["until"]):
 		_tip = {}
 	if sim != null:
@@ -2510,7 +2517,8 @@ func _draw_frame() -> void:
 
 func _draw_top(w: float) -> void:
 	var k: float = _scale
-	var band := Rect2(0.0, 0.0, w, _field_rect.position.y)
+	var ticker_height := BattleTicker.height_for(size)
+	var band := Rect2(0.0, ticker_height, w, _field_rect.position.y - ticker_height)
 	draw_rect(band, BAND)
 	draw_line(Vector2(0.0, band.end.y), Vector2(w, band.end.y), PANEL_EDGE, 2.0 * k)
 	if _team_mode():
@@ -2519,9 +2527,9 @@ func _draw_top(w: float) -> void:
 			var count: int = alive.x if group == 0 else alive.y
 			var x: float = 32.0 * k if group == 0 else w - 130.0 * k
 			for i in mini(count, 6):
-				_draw_ball(Vector2(x + float(i) * 19.0 * k, 27.0 * k), 7.0 * k, 1.0, false)
+				_draw_ball(Vector2(x + float(i) * 19.0 * k, ticker_height + 27.0 * k), 7.0 * k, 1.0, false)
 			if count > 6:
-				_text(str(count), Vector2(x + 113.0 * k, 34.0 * k), 18.0 * k, WHITE, 0, 24.0 * k)
+				_text(str(count), Vector2(x + 113.0 * k, ticker_height + 34.0 * k), 18.0 * k, WHITE, 0, 24.0 * k)
 	else:
 		var cards := _player_cards()
 		for side in cards:
@@ -2923,31 +2931,8 @@ func _draw_bottom(w: float, h: float) -> void:
 	var terrain_label := BattleText.t("battle.hud.field", {"field": BattleText.terrain_ref(terrain_id, _cfg())})
 	_text(terrain_label, Vector2(gear.position.x - 12.0 * s, cy + 8.0 * s), 20.0 * s, _terrain_color(terrain_id), 2, maxf(20.0 * s, gear.position.x - bx - 90.0 * s))
 
-	# 反馈行（为后备的绝招小卡让出右侧空间）
-	var minis := 0
-	for e in _card_slots():
-		if bool((e as Dictionary)["mini"]):
-			minis += 1
-	var fb_w: float = w - pad * 2.0 - (float(minis) * (MINI_W + 8.0) * s)
-	var fcol := _feedback_color
-	var ftext := BattleText.resolve(_feedback_ref())
-	var guide := _tutorial_card() if _clock >= _feedback_until else {}
-	if _feedback_blink and int(_clock * 6.0) % 2 == 0:
-		fcol = WHITE
-	if is_dragging():
-		var hint := _drag_hint()
-		ftext = str(hint[0])
-		fcol = hint[1]
-	elif _clock >= _feedback_until:
-		if not guide.is_empty():
-			ftext = Loc.t("battle.tutorial." + str(guide["kind"]))
-			fcol = GOLD
-		elif _clock < _idle_hint_until:
-			ftext = Loc.t(_idle_hint_key)
-			fcol = GOLD
-	_text(ftext, Vector2(pad, y0 + FEED_Y * s), 24.0 * s, fcol, 0, fb_w)
-
 	# 卡牌行
+	var guide := _tutorial_card() if _clock >= _feedback_until else {}
 	var slots := _card_slots()
 	var used: Dictionary = {}
 	for e in slots:

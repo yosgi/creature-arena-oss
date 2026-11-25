@@ -139,12 +139,16 @@ func forget(unit_id: String) -> void:
 func interrupt(u) -> void:
 	if _memory.has(u.id):
 		_memory[u.id]["dash"] = {}
+		_memory[u.id].erase("dash_followup")
 		_memory[u.id]["moving"] = false
 
 
 # 取消进行中的突进记忆（个性击退 / 瞬移 / 开始施放绝招）；返回之前是否在突进。
 func cancel_dash(u) -> bool:
-	if not _memory.has(u.id) or (_memory[u.id]["dash"] as Dictionary).is_empty():
+	if not _memory.has(u.id):
+		return false
+	_memory[u.id].erase("dash_followup")
+	if (_memory[u.id]["dash"] as Dictionary).is_empty():
 		return false
 	_memory[u.id]["dash"] = {}
 	_memory[u.id]["moving"] = false
@@ -178,6 +182,7 @@ func update(sim, u, dt: float) -> void:
 		sim.set_unit_state(u, "idle", u.target_id)
 	# 控制状态：原地不动、不出手（进行中的前摇在麻痹短停时照常完成；睡眠 / 眩晕施加时已被打断）
 	if u.state != "attacking" and sim.is_incapacitated(u):
+		mem.erase("dash_followup")
 		mem["moving"] = false
 		if u.state != "idle":
 			sim.set_unit_state(u, "idle", u.target_id)
@@ -214,6 +219,8 @@ func update(sim, u, dt: float) -> void:
 			return
 		if sim.is_over or not u.is_on_field() or u.state == "recovering":
 			return
+	if _try_dash_followup(sim, u, mem):
+		return
 	_think(sim, u, dt)
 
 
@@ -518,9 +525,9 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 
 # ---------------------------------------------------------------- 出手
 
-# Score only ready, reachable damage moves. Stable loadout order breaks ties;
-# no extra RNG and no damage/cooldown changes.
-func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: bool = false) -> String:
+# Score reachable damage moves. Normally only ready moves are eligible; a
+# completed dash can bypass one basic attack’s cooldown.
+func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: bool = false, dash_followup: bool = false) -> String:
 	var distance: float = u.position.distance_to(t["pos"])
 	var edge: float = distance - u.radius - float(t["radius"])
 	var enemy = t.get("unit")
@@ -529,7 +536,12 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 	for mid in u.move_ids:
 		var mv: Dictionary = sim.config.move(mid)
 		var kind := String(mv.get("kind", ""))
-		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0 or _cooldown_left(u, mid) > TIME_EPSILON:
+		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0:
+			continue
+		if dash_followup:
+			if not _is_dash_followup_move(mid, mv):
+				continue
+		elif _cooldown_left(u, mid) > TIME_EPSILON:
 			continue
 		if kind == "dash" and enemy == null:
 			continue # Body dashes need a unit target; choose another move for barrels.
@@ -1452,6 +1464,7 @@ func _dash_step(sim, u, dt: float) -> void:
 			dealt = sim.apply_hit(u, t, move_id)
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, t, move_id, dealt > 0)
+		_finish_dash(sim, u, t.id)
 
 
 # The heading is fixed at windup. Check the swept segment so even a fast
@@ -1477,6 +1490,7 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 		sim.identity.on_dash_end(sim, u, target, move_id, dealt > 0)
 		if dealt > 0 and not profile.is_empty():
 			_profiled_dash_hit(sim, u, target, heading, profile)
+		_finish_dash(sim, u, target.id)
 		return
 	u.position = end
 	dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - start.distance_to(end))
@@ -1511,6 +1525,40 @@ func _end_dash(u) -> void:
 	_mem(u)["dash"] = {}
 	u.current_move_id = ""
 	u.action_time_left = 0.0
+
+
+func _finish_dash(sim, u, target_id: String) -> void:
+	if u.state == "attacking":
+		sim.set_unit_state(u, "idle", target_id)
+	_mem(u)["dash_followup"] = target_id
+
+
+# A completed rush grants one attack against its target before normal repositioning.
+func _try_dash_followup(sim, u, mem: Dictionary) -> bool:
+	var target_id := String(mem.get("dash_followup", ""))
+	if target_id == "":
+		return false
+	mem.erase("dash_followup")
+	if sim.is_over or sim.training_actions_disabled(u) or bool(sim.identity.temp_flags(u).get("no_attack", false)):
+		return false
+	var target := _target_info(sim, target_id)
+	if bool(target.get("attackable", false)) and not sim.is_protected(target["unit"]):
+		var move_id := _attack_choice(sim, u, target, INF, false, true)
+		if move_id != "":
+			# The regular windup sets the next cooldown as soon as it starts.
+			_start_attack(sim, u, target, move_id, false, "dash_followup")
+			return true
+	# A target can move out of reach during an authored follow-through.
+	for move_id in u.move_ids:
+		if _is_dash_followup_move(move_id, sim.config.move(move_id)):
+			u.move_cooldowns[move_id] = 0.0
+			u.action_cooldown = 0.0
+			break
+	return false
+
+
+func _is_dash_followup_move(move_id: String, move: Dictionary) -> bool:
+	return not move_id.begins_with("adventure_") and String(move.get("kind", "")) in ["melee", "projectile", "volley"] and float(move.get("power", 0.0)) > 0.0
 
 
 # ---------------------------------------------------------------- 自动绝招

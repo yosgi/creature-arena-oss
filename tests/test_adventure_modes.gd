@@ -88,6 +88,7 @@ func _test_adventure_content() -> void:
 func _test_adventure_loadouts() -> void:
 	var adventure = config.for_adventure()
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Config.ADVENTURE_MOVES_PATH))
+	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Config.ADVENTURE_ULTIMATES_PATH))
 	var counted := {}
 	for family in content.adventure_roster:
 		var u := BattleUnit.new()
@@ -104,8 +105,14 @@ func _test_adventure_loadouts() -> void:
 			var form: String = forms[i]
 			var expected: String = route.get("forms", {}).get(form, route["move"])
 			var valid := u.move_ids.size() == 3 and u.move_ids.slice(0, 2) == ordinary.move_ids and u.move_ids[2] == expected
-			_check(valid, "%s receives its third move without replacing slots" % form)
-			var expected_signature: String = "adventure_seismic_toss" if form == "charizard" else ordinary.signature_move_id
+			if form == "ditto":
+				valid = u.move_ids == [expected, ordinary.move_ids[0], ordinary.move_ids[1]]
+			_check(valid, "%s equips all three adventure moves in the expected slots" % form)
+			var expected_signature: String = ordinary.signature_move_id
+			if form == "charizard":
+				expected_signature = "adventure_seismic_toss"
+			elif tuning.get("form_signatures", {}).has(form):
+				expected_signature = expected_signature.get_slice("@", 0) + "@" + form
 			_check(u.signature_move_id == expected_signature and u.partner_skill_id == ordinary.partner_skill_id,
 				"%s has its adventure ultimate and the original partner move" % form)
 			var move: Dictionary = adventure.move(expected)

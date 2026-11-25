@@ -579,6 +579,7 @@ func step() -> void:
 		if bool(_tactics_enabled.get(side, false)) and not is_over:
 			_tactics[side].update(self, tick_delta)
 	for u in all_on_field_units():
+		_tick_appearance(u)
 		var stationary: bool = training_mode and training_opponent == TrainingOpponent.STATIONARY and u.side == "opponent"
 		if u.is_on_field() and not is_over and (u.state == "entering" or not stationary) \
 				and not is_held_by_toss(u.id):
@@ -1779,6 +1780,9 @@ func resolve_attack(u) -> void:
 		return
 	var mv: Dictionary = config.move(move_id)
 	var kind := String(mv.get("kind", "melee"))
+	var appearance: Dictionary = u.identity_state.get("appearance", {})
+	if not appearance.is_empty() and not appearance.has("until_tick") and float(mv.get("power", 0.0)) > 0.0:
+		appearance["until_tick"] = tick + ceili(0.14 / tick_delta)
 	var profile: Dictionary = config.attack_pattern(u.form_id, move_id)
 	if mode == "1v1" and kind == "melee" and _try_melee_clash(u, mv):
 		return
@@ -1985,9 +1989,33 @@ static func status_area_radius(mv: Dictionary) -> float:
 	return float(mv.get("radius", mv.get("range", 0.0)))
 
 
+func _tick_appearance(u) -> void:
+	var appearance: Dictionary = u.identity_state.get("appearance", {})
+	var expires := int(appearance.get("until_tick", -1))
+	if expires >= 0 and expires <= tick:
+		u.identity_state.erase("appearance")
+
+
+func random_copy_sprite(u) -> String:
+	var sprites: Array[String] = []
+	for family in config.section("creatures"):
+		if family == u.creature_id:
+			continue
+		var creature: Dictionary = config.creature(family)
+		for stage in range(1, BattleUnit.max_stage_of(creature) + 1):
+			var entry := BattleUnit.stage_entry(creature, stage)
+			var path := String(entry.get("sprite_dir", creature.get("sprite_dir", "")))
+			if path != "" and path not in sprites:
+				sprites.append(path)
+	return sprites[rng.randi_range(0, sprites.size() - 1)] if not sprites.is_empty() else ""
+
+
 # 状态招式结算：enemy 类只对敌队（保护中的敌人免疫）、self / ally 类只对同队；area_* 以施放者为圆心、
 # 按 status_area_radius 选中全部合法单位。时长缺省取状态定义。
 func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
+	if bool(mv.get("copy_appearance", false)):
+		u.identity_state["appearance"] = {"sprite": random_copy_sprite(u)}
+		return
 	var evade_distance := float(mv.get("evade_distance", 0.0))
 	if evade_distance > 0.0:
 		if identity.can_self_move(self, u):
@@ -2265,7 +2293,7 @@ func cancel_dash(u) -> void:
 # from_partner：-1 = 按攻击方当前是否为伙伴；0 / 1 = 调用方指定（投射物按发射时记录）。
 # v5：目标在保护屏障中 → 发 protect_blocked，不扣血不加状态；power <= 0 的招式只施加状态（不发 damage、
 # 不推进抽牌进度、不判暴击）；造成伤害会唤醒睡眠中的目标。status_chance（缺省 1.0）< 1 时用公开流掷附加状态。
-func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO) -> int:
+func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO, periodic: bool = false) -> int:
 	if is_over or target == null or not target.is_targetable():
 		return 0
 	# 同队不互伤（各调用方已只选敌队，此处兜底）
@@ -2289,7 +2317,7 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
 		# 事件、资源进度和飘字都应记录实际扣血；超出剩余 HP 的过量伤害不算入。
 		amount = take_damage_hp(target, amount)
-		_emit("damage", {
+		var damage_event := {
 			"source_id": attacker.id,
 			"target_id": target.id,
 			"move_id": move_id,
@@ -2303,7 +2331,10 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 			"critical": bool(dmg["critical"]),
 			"by_partner": fp,
 			"signature_cast_id": signature_cast_id,
-		})
+		}
+		if periodic:
+			damage_event["periodic"] = true
+		_emit("damage", damage_event)
 		rules.on_damage(self, attacker, target, amount, move_id, fp)
 		if amount > 0 and target.hp > 0 and control_kind(target) == "sleep":
 			remove_status(target, control_status(target), "woke")
@@ -2322,7 +2353,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 				apply_status(target, String(option["status"]), float(option["duration"]), attacker.id, move_id)
 	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
 	if amount > 0 and attacker != null:
-		identity.on_hit(self, attacker, target, move_id, amount)
+		if not periodic:
+			identity.on_hit(self, attacker, target, move_id, amount)
 		identity.on_damaged(self, target, attacker, move_id, amount)
 		if target.has_status("mirror_wall") and mv.get("kind") in ["melee", "dash"] and attacker.is_targetable():
 			identity.deal_fixed(self, target, attacker, "johto_chikorita_reflect", maxi(1, roundi(amount * 0.28)), false)

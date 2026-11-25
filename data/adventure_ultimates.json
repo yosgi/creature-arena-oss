@@ -5,9 +5,22 @@
     "canon_hydro_pump": {"beam_turn_deg": 104.0, "beam_sweep_deg": 66.0, "beam_style": "water_jet"},
     "hydro_cannon": {"beam_turn_deg": 60.0, "beam_sweep_deg": 42.0, "beam_style": "water_cannon", "beam_layout": "twin"},
     "canon_hydro_cannon": {"beam_turn_deg": 60.0, "beam_sweep_deg": 42.0, "beam_style": "water_cannon", "beam_layout": "twin"},
-    "curated_hyper_beam": {"beam_turn_deg": 46.0, "beam_sweep_deg": 32.0, "beam_style": "energy"},
+    "curated_hyper_beam": {"beam_turn_deg": 0.0, "beam_sweep_deg": 0.0, "beam_style": "energy", "pulse_count": 1, "pulse_interval": 0.95},
     "johto_ampharos_zap_cannon": {"beam_turn_deg": 74.0, "beam_sweep_deg": 48.0, "beam_style": "electric", "beam_layout": "fan", "beam_burst_seconds": 0.24},
     "johto_lugia_aeroblast": {"beam_turn_deg": 88.0, "beam_sweep_deg": 55.0, "beam_style": "wind", "beam_layout": "bounce", "beam_bounce_reach": 120.0}
+  },
+  "form_signatures": {
+    "gyarados": {"beam_turn_deg": 52.0, "beam_sweep_deg": 30.0, "beam_style": "water_cannon", "beam_layout": "segmented", "pulse_count": 3, "pulse_interval": 0.67},
+    "vaporeon": {"beam_turn_deg": 78.0, "beam_sweep_deg": 56.0, "beam_style": "water_cannon", "beam_burst_seconds": 0.24, "pulse_count": 3, "pulse_interval": 0.70},
+    "lapras": {"ultimate_pattern": "laser", "beam_style": "ice", "beam_turn_deg": 74.0, "beam_sweep_deg": 62.0, "pulse_interval": 0.56},
+    "raichu": {"ultimate_pattern": "delayed", "pulse_fx": "sky_bolt", "phase_only": true, "leave_field": false},
+    "magneton": {"ultimate_pattern": "cannon", "pulse_fx": "electric_cannon", "phase_only": true, "projectile_speed": 510.0, "leave_field": false},
+    "wigglytuff": {"ultimate_pattern": "clones", "shape": "circle", "radius": 72.0, "pulse_fx": "surround", "phase_only": true, "leave_field": false},
+    "scizor": {"ultimate_pattern": "strike"},
+    "crobat": {"ultimate_pattern": "delayed", "pulse_fx": "venom_splash", "phase_only": true, "leave_field": false},
+    "typhlosion": {"pulse_fx": "eruption_columns", "phase_only": true, "leave_field": false},
+    "arcanine": {"pulse_fx": "flare_charge", "phase_only": true, "charge_seconds": 0.68, "leave_field": false},
+    "umbreon": {"ultimate_pattern": "channel", "shape": "line", "range": 208.0, "width": 102.0, "ultimate_target": "enemy", "pulse_fx": "roar", "pulse_count": 3, "pulse_interval": 0.48, "phase_only": true, "leave_field": false}
   },
   "signatures": {
     "charizard": "adventure_seismic_toss"

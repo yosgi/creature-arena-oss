@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_test_reactive_cut()
 	_test_combo_and_ward()
 	_test_dodge_cue()
+	_test_dash_followup()
 	_test_frenzy_plant_lane()
 	if failures == 0:
 		print("PASS test_attack_patterns")
@@ -42,8 +43,8 @@ func _check(ok: bool, problem: String) -> void:
 		printerr("FAIL ", problem)
 
 
-func _duel(first: String, second: String, distance: float = 145.0):
-	var sim = BattleSim.new(cfg, 81, {}, {"mode": "1v1", "seats": [
+func _duel(first: String, second: String, distance: float = 145.0, config = null):
+	var sim = BattleSim.new(cfg if config == null else config, 81, {}, {"mode": "1v1", "seats": [
 		{"side": "player", "roster": [index.family_of(first)], "start_stage": index.form_stage(first)},
 		{"side": "opponent", "roster": [index.family_of(second)], "start_stage": index.form_stage(second)},
 	]})
@@ -556,3 +557,33 @@ func _test_frenzy_plant_lane() -> void:
 			_check(pulses[0]["hit_ids"].has(target.id) == (beat != 1), "the space immediately outside a root stays safe")
 
 	_check(frenzy_marks == 1, "the first and last root can hit the same target without granting the mark twice")
+
+func _test_dash_followup() -> void:
+	for dodges in [false, true]:
+		var sim = _duel("charizard", "lapras", 110.0, cfg.for_adventure())
+		var unit = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		var ai = sim._unit_ai
+		var rush := "adventure_flame_pounce"
+		var basic := "slash"
+		unit.move_ids.assign([basic, rush])
+		unit.move_cooldowns[basic] = 5.0
+		ai._start_attack(sim, unit, ai._target_info(sim, target.id), rush)
+		unit.action_time_left = 0.0
+		ai.update(sim, unit, sim.tick_delta)
+		if dodges:
+			target.position += Vector2(0, 125)
+		sim.drain_events()
+		var followed := 0
+		var missed := false
+		for i in range(24):
+			ai.update(sim, unit, sim.tick_delta)
+			for ev in sim.drain_events():
+				if ev.type == "dash_missed":
+					missed = true
+				if ev.type == "attack_started" and ev.get("reason") == "dash_followup":
+					followed += 1
+					_check(ev.move_id == basic and ev.target_id == target.id, "dash chains the cooling basic attack against the same opponent")
+		_check(followed == (0 if dodges else 1), "a finished dash grants exactly one basic attack if it reaches the target")
+		_check(missed == dodges, "a dodged committed dash retains its miss and recovery")
+		_check(unit.move_cooldowns[rush] > 0.0, "dash follow-up never refreshes the dash")

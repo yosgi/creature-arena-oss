@@ -123,6 +123,7 @@ func _test_large_sprite_sizing() -> void:
 	v.position = Vector2(240, 340)
 	v.radius = 25.8
 	v.scale_shown = 1.55
+	v.visual_scale = 1.55
 	v.sprites = lib.get_sprite_set("res://assets/pokemon/gyarados", Color.WHITE)
 	var tex: Texture2D = v.current_texture()
 	_check(tex != null and not v.sprites.is_placeholder, "sizing uses the real Gyarados sprite")
@@ -133,9 +134,16 @@ func _test_large_sprite_sizing() -> void:
 	var foot: Vector2 = v.sprites.foot_offset / tex.get_size() + Vector2(0.5, 0.5)
 	_check(new_rect.size.x < old_rect.size.x * 0.60, "oversized silhouette takes up less arena space")
 	_check((new_rect.position + new_rect.size * foot).is_equal_approx(v.position), "oversized sprite keeps its foot anchor")
-	var silhouette: float = v.sprites.arena_standing_height * new_rect.size.y / tex.get_height()
+	var silhouette: float = v.sprites.arena_silhouette.z * new_rect.size.y / tex.get_height()
 	_check(v.head_height() > silhouette and v.head_height() < silhouette + 16.0, "HP bar clears the scaled standing silhouette")
 	_check(is_equal_approx(v.radius, 25.8), "view resizing leaves the combat radius intact")
+	v.sprites = lib.get_sprite_set("res://assets/pokemon/lapras", Color.WHITE)
+	v.visual_scale = 1.32
+	tex = v.current_texture()
+	var lapras_rect := v.sprite_rect(tex)
+	foot = v.sprites.foot_offset / tex.get_size() + Vector2(0.5, 0.5)
+	_check(is_equal_approx(lapras_rect.size.x, tex.get_width() * UnitView.SPRITE_SCALE * 0.8), "Lapras uses the same 20 percent oversized sprite reduction")
+	_check((lapras_rect.position + lapras_rect.size * foot).is_equal_approx(v.position), "Lapras keeps its foot anchor")
 	v.sprites = lib.get_sprite_set("res://assets/pokemon/pikachu", Color.WHITE)
 	tex = v.current_texture()
 	_check(tex != null and v.sprite_rect(tex, 1.0).size.is_equal_approx(tex.get_size() * UnitView.SPRITE_SCALE),
@@ -1475,7 +1483,7 @@ func _test_vfx_profiles() -> void:
 
 
 # 事件驱动：攻击起手 / 变化招式 / 命中走 profile；状态层数与剩余秒数；控制与守住的视觉；快照恢复持续特效；低特效模式
-# 状态图集：施加时一次性大图（低特效也播），常驻小图循环；低特效模式常驻图固定第一帧（不循环）
+# 控制与持续伤害状态在施加时播放一次图集动画，通用能力变化用独立的场上提示。
 func _test_status_sprites() -> void:
 	var sim = UiMock.new()
 	sim.drain_events()
@@ -1483,7 +1491,7 @@ func _test_status_sprites() -> void:
 	view.set_field_rect(Rect2(0, 206, 720, 758))
 	_tick_view(view, DT)
 	var cases := {"burn": "status_burn", "poisoned": "status_poison", "sleep": "status_sleep",
-		"paralysis": "", "stun": "status_stun", "freeze": "", "atk_up": "status_buff", "slow": "status_debuff", "protect": ""}
+		"paralysis": "", "stun": "status_stun", "freeze": "", "atk_up": "", "def_up": "", "haste": "", "slow": "", "protect": ""}
 	for sid in cases:
 		view.get_pixel_effect_layer().clear()
 		view.handle_event({"type": "status_applied", "unit_id": "opponent_0", "status": sid, "stacks": 1})
@@ -1512,24 +1520,13 @@ func _test_status_sprites() -> void:
 	sim.units["opponent_0"].statuses.clear()
 	_tick_view(view, DT)
 	_check(target.ailment_tint == Color.WHITE and target.control == "", "the sprite returns to its own palette as soon as statuses clear")
-	var fs: Dictionary = AssetVfx.frames("status_sleep")
 	var moves: Dictionary = view.get("_moves")
 	moves["rage_test"] = {"kind": "signature", "ultimate_pattern": "rage"}
 	target.status_sources = {"haste": {"move_id": "rage_test"}}
 	_check(view.call("_aura_of", "opponent_0", "haste") == "rage", "a restored rage signature keeps its crimson aura")
 	target.status_sources = {}
 	_check(view.call("_aura_of", "opponent_0", "haste") == "afterimage", "ordinary haste keeps the speed cue")
-	var seen := {}
-	for i in 16:
-		view.set("_time", float(i) * 0.09)
-		seen[view.call("_status_sprite_frame", fs, 3, false)] = true
-	_check(seen.size() > 4, "status sprite loops when effects are full (%d frames)" % seen.size())
 	view.set_effect_density(0.3)
-	seen.clear()
-	for i in 16:
-		view.set("_time", float(i) * 0.09)
-		seen[view.call("_status_sprite_frame", fs, 3, true)] = true
-	_check(seen.size() == 1 and seen.has(0), "low effects: status sprite is a still icon (%s)" % [seen.keys()])
 	view.get_pixel_effect_layer().clear()
 	view.handle_event({"type": "status_applied", "unit_id": "player_0", "status": "burn", "stacks": 1})
 	var low_assets: Array = []

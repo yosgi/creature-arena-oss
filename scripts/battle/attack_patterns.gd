@@ -44,7 +44,7 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 	if kind == "ward":
 		_ward(sim, u, move, profile)
 		return false # The original heal or status effect still resolves.
-	if kind in ["breath", "shell_spin", "orbiting_blades"]:
+	if kind in UltimatePatterns.REGULAR_EFFECTS:
 		UltimatePatterns.start_regular_effect(sim, u, move_id, profile)
 		return true
 	if kind in CONTACT or kind == "beam":
@@ -64,6 +64,8 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 		if kind == "bomb":
 			var point: Vector2 = sim.arena.clamp_to_bounds(aim, 0.0)
 			var shape := {"shape": "circle", "center": point, "origin": u.position, "radius": float(profile["radius"])}
+			if profile.get("field") == "fire_vortex":
+				shape["field"] = "fire_vortex"
 			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
 		else:
 			_fire(sim, u, move_id, move, profile, aim, target)
@@ -178,7 +180,23 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			sim.note_projectile_cut(u, move_id, cut_source)
 	var event := shape.duplicate()
 	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
+	if profile.get("field") == "fire_vortex":
+		event["field"] = "fire_vortex"
 	sim.emit_event("attack_pattern_resolved", event)
+	if bool(profile.get("trap_only", false)):
+		var follow_id := ""
+		var field_kind := str(profile["field"])
+		if field_kind == "fire_vortex":
+			var closest := INF
+			for target in sim.targetable_enemies(u.side):
+				if sim.is_protected(target) or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
+					continue
+				var distance := Vector2(shape["center"]).distance_squared_to(target.position)
+				if distance < closest:
+					closest = distance
+					follow_id = target.id
+		UltimatePatterns.add_field(sim, field_kind, u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id, follow_id)
+		return 0
 	for target in sim.enemy_on_field_units(u.side):
 		if not target.is_targetable() or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
 			continue

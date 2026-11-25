@@ -364,6 +364,9 @@ static func normalize_state(v: Variant) -> Dictionary:
 		var move: Variant = d["sketch"].get("move")
 		if move is String and not move.is_empty():
 			out["sketch"] = {"move": move}
+	if d.get("appearance") is Dictionary and d["appearance"].get("sprite") is String:
+		out["appearance"] = d["appearance"].duplicate()
+
 	var counters: Dictionary = out["counters"]
 	for cid in counters.keys():
 		var c: Variant = counters[cid]

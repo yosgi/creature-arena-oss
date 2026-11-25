@@ -134,7 +134,7 @@
   },
   "steelix": {
     "johto_steelix_iron_tail": {"kind": "cleave", "arc": 204, "clear": 4, "push": 31},
-    "johto_steelix_dragon_breath": {"kind": "wave", "hit_radius": 13, "weight": 2, "speed": 270, "shape": "clod"}
+    "johto_steelix_dragon_breath": {"kind": "beam", "delay": 0.27, "width": 27, "reach": 180, "weight": 2}
   },
   "azumarill": {
     "johto_azumarill_play_rough": {"kind": "spin", "reach": 48, "push": 30}
@@ -399,7 +399,7 @@
     "curated_magikarp_tackle": {"kind": "spin", "reach": 37, "push": 10, "recovery": 0.32}
   },
   "gyarados": {
-    "canon_dragon_breath@gyarados": {"kind": "wave", "weight": 3, "hit_radius": 14, "shape": "wisp", "speed": 345}
+    "canon_dragon_breath@gyarados": {"kind": "beam", "delay": 0.23, "width": 34, "reach": 195, "weight": 3}
   },
   "onix": {
     "canon_slam@onix": {"kind": "spin", "reach": 66, "clear": 2, "push": 25, "recovery": 0.43}
