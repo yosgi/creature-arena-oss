@@ -20,6 +20,14 @@
     "crobat": {"ultimate_pattern": "delayed", "pulse_fx": "venom_splash", "phase_only": true, "leave_field": false},
     "typhlosion": {"pulse_fx": "eruption_columns", "phase_only": true, "leave_field": false},
     "arcanine": {"pulse_fx": "flare_charge", "phase_only": true, "charge_seconds": 0.68, "leave_field": false},
+    "gengar": {"shape": "circle", "range": 0.0, "radius": 148.0, "ultimate_target": "self_area", "pulse_fx": "sludge_crest", "wave_seconds": 0.88, "wave_depth": 26.0, "phase_only": true, "leave_field": false},
+    "ninetales": {"ultimate_pattern": "ring", "radius": 116.0, "pulse_fx": "heat_front", "wave_seconds": 0.56, "wave_depth": 15.0, "phase_only": true, "leave_field": false},
+    "tyranitar": {"pulse_fx": "stone_teeth", "pulse_interval": 0.30},
+    "quagsire": {"ultimate_pattern": "delayed", "pulse_fx": "earth_heave", "pulse_interval": 0.76, "phase_only": true, "leave_field": false},
+    "ho-oh": {"pulse_fx": "sacred_feather", "pulse_interval": 0.71, "phase_only": true, "leave_field": false},
+    "furret": {"radius": 104.0, "pulse_fx": "voice_pressure", "pulse_interval": 0.23, "pulse_count": 3, "phase_only": true, "leave_field": false},
+    "espeon": {"pulse_fx": "psychic_lift", "pulse_interval": 0.73, "phase_only": true, "leave_field": false},
+    "meganium": {"pulse_fx": "sunlight", "heal_pulse_count": 4, "pulse_interval": 0.64, "pulse_heal_pct": 0.045, "leave_field": false},
     "umbreon": {"ultimate_pattern": "channel", "shape": "line", "range": 208.0, "width": 102.0, "ultimate_target": "enemy", "pulse_fx": "roar", "pulse_count": 3, "pulse_interval": 0.48, "phase_only": true, "leave_field": false}
   },
   "signatures": {

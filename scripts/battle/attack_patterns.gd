@@ -9,7 +9,7 @@ const BEAM_CLASH_HOLD := 0.42
 
 
 static func locks_facing(profile: Dictionary) -> bool:
-	return String(profile.get("kind", "")) in CONTACT + ["beam", "dash"]
+	return String(profile.get("kind", "")) in CONTACT + ["beam", "dash", "tail_wave"]
 
 
 static func reach(profile: Dictionary, move: Dictionary) -> float:

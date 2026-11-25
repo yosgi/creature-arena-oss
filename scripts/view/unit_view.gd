@@ -114,6 +114,8 @@ var visible := true
 # 攻击前摇
 var signature_recoil := Vector2.ZERO
 var root_close_left := 0.0
+var wing_rush_left := 0.0
+var wing_rush_heading := Vector2.RIGHT
 var shield_hit_left := 0.0
 var shield_hit_side := Vector2.UP
 var recovery_cue_left := 0.0

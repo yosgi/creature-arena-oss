@@ -2632,7 +2632,10 @@ func _update_projectiles() -> void:
 				var scale := float(p.get("damage_scale", 1.0))
 				if target != null:
 					var units_before := all_on_field_units().size()
-					apply_hit(owner, target, String(p["move_id"]), false, fp, scale, true, String(p.get("signature_cast_id", "")), to - from)
+					var dealt := apply_hit(owner, target, String(p["move_id"]), false, fp, scale, true, String(p.get("signature_cast_id", "")), to - from)
+					var push := float(config.move(String(p["move_id"])).get("impact_push", 0.0))
+					if dealt > 0 and push > 0.0 and target.is_alive():
+						identity.push(self, target, owner, (to - from).normalized(), push, 0.14, "push")
 					targets_changed = targets_changed or not target.is_targetable() or not owner.is_alive() or all_on_field_units().size() != units_before
 				elif not barrel.is_empty():
 					damage_barrel(barrel, maxi(1, roundi(float(barrel_damage(owner, String(p["move_id"]), fp)) * scale)), owner)

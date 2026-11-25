@@ -1,18 +1,14 @@
 {
   "zh": [
-    "通用状态箭头移除。技能、状态和对招统一在顶部滚动播报，拉普拉斯等大体型形态按比例缩小。",
-    "突进完成后刷新一次普攻。对手在射程内可以直接接上，挥空后仍有反打窗口。",
-    "冒险招式重新编排。大钢蛇沿直线重磅冲撞，卡比兽放大后跳起落地，胖可丁用六个幻影围攻，班基拉斯在脚下布下流沙。",
-    "光束各有打法。水炮分为扫射、分段和间断点射，拉普拉斯的大招持续扫出冰束，暴鲤龙和大钢蛇从龙首喷出龙息。",
-    "火爆兽依次喷起五道火柱。九尾的旋涡跟着卷中的对手持续燃烧。风速狗沿预警线裹着火焰冲过去。",
-    "招式图鉴更新实机演示。可在训练模式练习最新招式。"
+    "冒险模式重做 17 招，训练模式和招式图鉴同步更新。",
+    "污泥波和过热随波峰到达时命中。尖石沿直线破土，大地之力先抬升地面再震裂。",
+    "三招水尾都有摆尾、起浪和拍击。神速会短距离冲刺，子弹拳有钢钳冲击，振翼突袭的翼影跟着快龙移动。",
+    "神圣之火随火羽落地，精神强念先托起对手再砸落，巨声分三拍。风墙能推退对手，缠藤会缠住脚边，金币落地会弹散，光合作用分四拍回血。"
   ],
   "en": [
-    "Skill, status and clash messages now scroll across the top. Shared status arrows have been removed and unusually large fighters, including Lapras, are drawn smaller.",
-    "Finishing a dash refreshes one basic attack. A target still in range can be attacked immediately, while a missed dash leaves time to counter.",
-    "Solo Adventure has new move sequences. Steelix charges in a straight line, Snorlax grows before leaping and landing, Wigglytuff surrounds its target with six echoes, and Tyranitar lays a sand trap.",
-    "Hydro Pump now sweeps, fires in segments, or pulses depending on the user. Lapras sweeps a continuous ice beam and Dragon Breath fires from a dragon-head effect.",
-    "Typhlosion raises five columns of flame. Ninetales wraps a caught foe in a moving fire vortex. Arcanine charges along the marked line in a trail of flame.",
-    "Updated in-game demonstrations are available in the Move Gallery. Try the latest moves in Training Mode."
+    "Seventeen Solo Adventure moves have been reworked, with matching updates in Training Mode and the Move Gallery.",
+    "Sludge Wave and Overheat deal damage as their waves reach the target. Stone Edge raises a line of spikes, while Earth Power lifts and fractures the ground.",
+    "All three water-tail moves wind up before the wave crashes. Extreme Speed dashes, Bullet Punch lands with a steel claw, and Wing Rush carries wing effects along with Dragonite.",
+    "Sacred Fire follows a falling feather, Psychic lifts targets before slamming them down, and Hyper Voice has three beats. Wind Break pushes opponents back, Binding Vine wraps their feet, Pay Day scatters coins, and Synthesis heals in four pulses."
   ]
 }

@@ -23,6 +23,8 @@ func _initialize() -> void:
 	_test_eruption_columns()
 	_test_fire_vortex()
 	_test_flare_charge()
+	_test_crests_and_tail_contact()
+	_test_delayed_impacts_and_sunlight()
 	if failures == 0:
 		print("PASS test_adventure_ultimates")
 	quit(failures)
@@ -373,3 +375,66 @@ func _test_flare_charge() -> void:
 				hits += 1
 		_check((target.hp < hp) != dodges and hits == (0 if dodges else 1) and sim.ultimate_effects.is_empty(),
 			"Flare Blitz only hits a target in the swept path once")
+
+func _test_crests_and_tail_contact() -> void:
+	var sim = _duel("gastly", "squirtle", Vector2(160, 300), Vector2(269, 300))
+	var actor = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var hp: int = target.hp
+	var cast: Dictionary = sim.start_signature(actor, actor.signature_move_id, target.position)
+	_check(cast["center"] == actor.position, "Sludge Wave always starts at Gengar even when given a target point")
+	for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	for i in 4:
+		Ultimate.tick(sim)
+	_check(target.hp == hp, "Sludge Wave cannot damage an enemy before the leading edge reaches it")
+	for i in ceili(1.2 / sim.tick_delta):
+		Ultimate.tick(sim)
+	var contacts := 0
+	for ev in sim.drain_events():
+		if ev.type == "damage" and ev.move_id == actor.signature_move_id:
+			contacts += 1
+	_check(contacts == 1 and target.hp < hp, "an expanding crest deals one hit when it crosses the target")
+
+	for kit in [["squirtle", "canon_aqua_tail@blastoise"], ["magikarp", "canon_aqua_tail@gyarados"], ["totodile", "adventure_tail_rake"]]:
+		sim = _duel(kit[0], "charmander", Vector2(150, 230), Vector2(210, 230))
+		actor = sim.get_active_unit("player")
+		target = sim.get_active_unit("opponent")
+		hp = target.hp
+		_regular(sim, actor, target, kit[1])
+		_check(not sim.ultimate_effects.is_empty() and target.hp == hp, "a water tail winds up before dealing any damage")
+		for i in ceili(0.8 / sim.tick_delta):
+			Ultimate.tick(sim)
+		_check(target.hp < hp and sim.ultimate_effects.is_empty(), "the water tail hits once with its crashing sweep")
+
+
+func _test_delayed_impacts_and_sunlight() -> void:
+	for family in ["wooper", "ho-oh", "espeon"]:
+		var sim = _duel(family, "squirtle", Vector2(160, 300), Vector2(260, 300))
+		var actor = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		var hp: int = target.hp
+		var cast: Dictionary = sim.start_signature(actor, actor.signature_move_id, target.position)
+		for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+			sim._update_telegraphs()
+		_check(target.hp == hp, family + " waits for the authored delayed impact")
+		for i in ceili(1.1 / sim.tick_delta):
+			Ultimate.tick(sim)
+		_check(target.hp < hp, family + " damages the target at the authored impact")
+
+	var sim = _duel("chikorita", "squirtle", Vector2(160, 300), Vector2(240, 300))
+	var actor = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	actor.hp = roundi(actor.max_hp * 0.5)
+	var wounded: int = actor.hp
+	var enemy_hp: int = target.hp
+	var cast: Dictionary = sim.start_signature(actor, actor.signature_move_id, actor.position)
+	for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	for i in ceili(2.8 / sim.tick_delta):
+		Ultimate.tick(sim)
+	var pulses := 0
+	for ev in sim.drain_events():
+		if ev.type == "ultimate_pulse" and ev.move_id == actor.signature_move_id:
+			pulses += 1
+	_check(pulses == 4 and actor.hp > wounded and target.hp == enemy_hp, "Synthesis delivers four healing pulses without damaging the enemy")

@@ -116,7 +116,7 @@ func _test_adventure_loadouts() -> void:
 			_check(u.signature_move_id == expected_signature and u.partner_skill_id == ordinary.partner_skill_id,
 				"%s has its adventure ultimate and the original partner move" % form)
 			var move: Dictionary = adventure.move(expected)
-			var pattern: Dictionary = doc["moves"][expected].get("pattern", {})
+			var pattern: Dictionary = doc["regular_overrides"].get(form, {}).get(expected, {}).get("pattern", doc["moves"][expected].get("pattern", {}))
 			_check(not move.is_empty() and config.move(expected).is_empty() and Loc.has_key("move." + expected + ".desc"),
 				"%s has a mode-specific move definition and description" % form)
 			_check(adventure.attack_pattern(form, expected) == pattern, "%s has its authored attack geometry" % form)

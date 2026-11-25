@@ -921,12 +921,14 @@ func handle_event(ev: Dictionary) -> void:
 			var axis := dir_to_display(_vec(ev["direction"]))
 			_dash_dust(feet, axis, _body_vfx_scale(v), true)
 			var dash_move := str(ev["move_id"])
-			var dash_styles := {"adventure_flame_pounce": "flame_dash", "adventure_wing_rush": "wing_dash", "johto_feraligatr_waterfall": "waterfall_rush", "canon_aqua_jet@golduck": "water_jet_rush"}
+			var dash_styles := {"adventure_flame_pounce": "flame_dash", "johto_feraligatr_waterfall": "waterfall_rush", "canon_aqua_jet@golduck": "water_jet_rush"}
 			if dash_styles.has(dash_move):
 				_fx.spawn_signature_scene(dash_styles[dash_move], feet - Vector2(0, 19), feet + axis * 60.0 - Vector2(0, 19), 47.0, 0.55, true)
 			if v != null and dash_move == "johto_feraligatr_waterfall":
 				v.waterfall_left = 0.4
 			if v != null and dash_move == "adventure_wing_rush":
+				v.wing_rush_left = 0.36
+				v.wing_rush_heading = axis
 				_identity.add_ghost(v, feet)
 		"projectile_dodged":
 			var from := to_display(_vec(ev["position"]))
@@ -1827,6 +1829,9 @@ func _sync_units(delta: float) -> void:
 		v.update(delta, u)
 		if on_field and was_visible and v.faint_time < 0.0 and _is_fast_movement(u):
 			_sample_speed_trail(str(uid), v, before_pos, delta)
+		v.wing_rush_left = maxf(0.0, v.wing_rush_left - delta)
+		if v.state != "attacking":
+			v.wing_rush_left = 0.0
 		v.hop_height = 0.0
 		v.action_scale = 1.0
 		v.waterfall_left = maxf(0.0, v.waterfall_left - delta)
@@ -1845,6 +1850,11 @@ func _sync_units(delta: float) -> void:
 					v.breath_active = true
 				if effect.get("pattern") == "shell_spin" and effect.get("owner_id") == uid and v.state == "recovering":
 					v.shell_active = true
+				if _move(str(effect.get("move_id", ""))).get("pulse_fx") == "psychic_lift" and not sim.same_team(v.side, str(effect["side"])):
+					if Vector2(u.position).distance_to(_vec(effect["center"])) <= float(effect["radius"]) + float(u.radius):
+						var ratio := float(effect["age"]) / float(effect["duration"])
+						var lift := smoothstep(0.04, 0.55, ratio) * (1.0 - smoothstep(0.83, 1.0, ratio))
+						v.hop_height = maxf(v.hop_height, 40.0 * lift)
 				if effect.get("pattern") == "body_drop" and effect.get("owner_id") == uid:
 					var age := float(effect["age"])
 					v.action_scale = 1.0 + 0.49 * smoothstep(0.0, 0.21, age) * (1.0 - smoothstep(0.77, 0.98, age))
@@ -2012,6 +2022,11 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	var reason: String = str(ev.get("reason", "unit" if bool(ev.get("hit", false)) else "range"))
 	var move_id := str(ev.get("move_id", ""))
 	var col := _move_color(move_id)
+	if _move(move_id).get("impact_fx") == "coin_scatter" and reason in ["unit", "barrel", "range", "bounds", "obstacle"]:
+		var ground := to_display(_vec(ev["position"]))
+		var axis := dir_to_display(_vec(ev.get("velocity", Vector2.RIGHT))).normalized()
+		_fx.spawn_signature_scene("coin_scatter", ground, ground + axis * 24.0, 32.0, 0.54, true)
+		return
 	if move_id == "adventure_ferry_wake" and reason in ["unit", "barrel", "range", "bounds", "obstacle", "clash"]:
 		var ground := to_display(_vec(ev["position"]))
 		var axis := dir_to_display(_vec(ev.get("velocity", Vector2.UP))).normalized()
@@ -2113,6 +2128,10 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	var facing := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
 	var shape := str(ev.get("shape", "circle"))
 	var reach := float(ev.get("length", 0.0))
+	if pattern == "tail_wave":
+		_fx.spawn_signature_scene("tail_crash", feet, feet + facing * reach * float(ev["half_angle"]), reach, 0.52, true)
+		_ground.impact(feet + facing * reach * 0.68, reach / 82.0)
+		return
 	if pattern == "body_drop":
 		var landing := to_display(_vec(ev["center"]))
 		_fx.spawn_signature_scene("body_impact", landing, landing + facing * 30.0, float(ev["radius"]), 0.46, true, "", Color("eeb984"))
@@ -2309,7 +2328,21 @@ func _show_damage(ev: Dictionary) -> void:
 		v.on_damaged(heavy, v.position - src.position if src != null else Vector2.ZERO, compact_impact)
 		# Pellets arriving together share decoration while each damage number is still drawn.
 		var show_impact := not compact_impact or _allow_basic_fx("hit:%s:%s:%s" % [source_id, target_id, move_id])
-		if kind != "signature" and show_impact:
+		var impact_style := str(m.get("impact_fx", ""))
+		var custom_impact := not impact_style.is_empty() or pattern == "tail_wave"
+		if amount > 0 and show_impact and custom_impact:
+			var axis: Vector2 = src.position.direction_to(v.position) if src != null else Vector2.UP
+			match impact_style:
+				"bullet_claw":
+					_fx.spawn_signature_scene("bullet_claw", hit_pos, hit_pos + axis * 40.0, 26.0, 0.21, true)
+					_fx.spawn_sparks(hit_pos, Color("fff1c8"), 7, 26.0, 0.18)
+				"speed_hit", "wing_rush":
+					_fx.spawn_streak(hit_pos - axis * 30.0, hit_pos + axis * 28.0, Color("e3fffd"), 0.19)
+					_fx.spawn_hit_arc(hit_pos, axis, 27.0 if impact_style == "wing_rush" else 17.0, 4.0, Color("d1faf5"), 0.22)
+				_:
+					if pattern == "tail_wave":
+						_fx.spawn_sparks(hit_pos, Color("c6f7ff"), 10, 37.0, 0.31)
+		if kind != "signature" and show_impact and not custom_impact:
 			var recipe: Array = MOVE_IMPACT_ACCENTS.get(move_id, [])
 			if amount > 0 and not recipe.is_empty():
 				var axis := dir_to_display(_vec(ev.get("incoming", Vector2.ZERO))).normalized()
@@ -2459,7 +2492,8 @@ func _on_card_played(ev: Dictionary) -> void:
 
 func _signature_scene(move_id: String, caster, form: String = "") -> String:
 	var pulse_fx := str(_move(move_id).get("pulse_fx", ""))
-	if pulse_fx in ["sky_bolt", "electric_cannon", "surround", "venom_splash", "roar", "eruption_columns", "flare_charge"]:
+	if pulse_fx in ["sky_bolt", "electric_cannon", "surround", "venom_splash", "roar", "eruption_columns", "flare_charge",
+			"sludge_crest", "heat_front", "stone_teeth", "earth_heave", "sacred_feather", "voice_pressure", "psychic_lift", "sunlight"]:
 		return pulse_fx
 	if _move(move_id).has("beam_style"):
 		return "sweep_beam"
@@ -2486,7 +2520,8 @@ func _signature_scene(move_id: String, caster, form: String = "") -> String:
 func _cast_signature_scene(caster, target: Vector2, style: String, windup: float, id: String) -> void:
 	var at: Vector2 = _body(caster)
 	var length: float = caster.position.distance_to(target)
-	if style in ["sky_bolt", "venom_splash", "surround", "eruption_columns"]:
+	if style in ["sky_bolt", "venom_splash", "surround", "eruption_columns", "sludge_crest", "heat_front", "stone_teeth",
+			"earth_heave", "sacred_feather", "voice_pressure", "psychic_lift", "sunlight"]:
 		return # The ground warning defines where this attack will hit.
 	if style == "flare_charge":
 		var direction: Vector2 = caster.position.direction_to(target)
@@ -2558,6 +2593,21 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 	var radius := float(ev.get("radius", 84.0))
 	var dir := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
 	match style:
+		"sludge_crest", "heat_front":
+			_fx.spawn_signature_scene(style, focus, focus + dir * 30.0, 29.0, 0.38, true)
+		"stone_teeth", "earth_heave", "sacred_feather", "psychic_lift":
+			_fx.spawn_signature_scene(style, focus, focus + dir * 32.0, radius, 0.57, true)
+			_ground.impact(focus, 0.83 if style == "stone_teeth" else 1.16)
+			if style != "stone_teeth" or not hits.is_empty():
+				_camera_signature_impact(focus)
+		"voice_pressure":
+			var actor = _views.get(str(ev.get("unit_id", "")))
+			var heading := SpriteLibrary.dir_vector(actor.dir) if actor != null else dir
+			_fx.spawn_signature_scene(style, focus, focus + heading * 35.0, radius, 0.34, true)
+		"sunlight":
+			_fx.spawn_signature_scene(style, focus, focus, radius, 0.58, true)
+			return
+
 		"eruption_columns":
 			_fx.spawn_signature_scene("eruption_column", focus, focus - Vector2(0, radius * 3.6), radius, 0.64, true, "", col)
 			_ground.impact(focus, radius / 38.0)
@@ -3403,23 +3453,43 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 			if owner != null and owner.visible:
 				EffectLayer.draw_combat_orbit(ci, owner.position, float(effect["length"]), float(effect["age"]), pattern == "shell_spin")
 			continue
+		if pattern == "tail_wave":
+			if int(effect["pulse"]) == 0:
+				EffectLayer.draw_tail_windup(ci, to_display(_vec(effect["origin"])), dir_to_display(_vec(effect["direction"])),
+					float(effect["length"]), float(effect["half_angle"]), float(effect["age"]) / float(effect["interval"]))
+			continue
 		if pattern == "toss":
 			_draw_toss_motion(ci, effect)
 			continue
-		if not ["delayed", "orb", "storm", "aura", "laser", "channel", "spikes", "ring", "counter"].has(pattern):
+		if not ["delayed", "orb", "storm", "aura", "laser", "channel", "spikes", "ring", "counter", "healing"].has(pattern):
 			continue
 		var move_id := str(effect.get("move_id", ""))
 		var move := _move(move_id)
 		var band := clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
 		var c := to_display(_vec(effect.get("center", Vector2.ZERO)))
-		if band <= 0.0 and ["aura", "ring", "counter"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
+		if not effect.has("wave_front") and band <= 0.0 and ["aura", "ring", "counter", "healing"].has(pattern) and _views.has(str(effect.get("owner_id", ""))):
 			c = _views[str(effect.get("owner_id", ""))].position
 		var col := _move_color(move_id)
 		var age := float(effect.get("age", 0.0))
 		var duration := maxf(0.1, float(effect.get("duration", 1.0)))
 		var pulse := 0.6 + 0.4 * sin(_time * 8.0)
 		var style := _signature_scene(move_id, _views.get(str(effect.get("owner_id", ""))))
-		if style == "sweep_beam":
+		if pattern == "healing" and style != "sunlight":
+			continue
+		if effect.has("wave_front"):
+			EffectLayer.draw_expanding_crest(ci, c, float(effect["wave_front"]), float(move["wave_depth"]), age, style == "sludge_crest")
+		elif style in ["earth_heave", "sacred_feather", "psychic_lift", "sunlight"]:
+			var phase := fposmod(age, float(effect["interval"])) / float(effect["interval"]) if style == "sunlight" else clampf(age / duration, 0.0, 1.0)
+			EffectLayer.draw_delayed_impact(ci, style, c, float(effect["radius"]), phase)
+		elif style == "voice_pressure":
+			var actor = _views.get(str(effect["owner_id"]))
+			if actor != null:
+				var heading := SpriteLibrary.dir_vector(actor.dir)
+				var mouth := _beam_muzzle(actor, c, heading)
+				var breath := fposmod(age, float(effect["interval"])) / float(effect["interval"])
+				ci.draw_arc(mouth, lerpf(3.0, 13.0, breath), heading.angle() - 1.0, heading.angle() + 1.0, 11,
+					Color("ffe5a4", 0.34 + 0.61 * breath), 3.4, true)
+		elif style == "sweep_beam":
 			_draw_sweeping_beam(ci, effect, move_id, col)
 		elif bool(move.get("lane_strikes", false)):
 			_draw_lane_strike_markers(ci, effect, move, col, int(effect.get("pulse", 0)))
@@ -4328,6 +4398,10 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 func _draw_movement_status(ci: CanvasItem, v, rooted: bool, col: Color) -> void:
 	var radius: float = v.radius + 12.0
 	if rooted:
+		var root_move := str((v.status_sources.get("rooted", {}) as Dictionary).get("move_id", ""))
+		if root_move == "adventure_binding_vine":
+			EffectLayer.draw_binding_vines(ci, v.position, radius, 1.0 - clampf(v.root_close_left / 0.25, 0.0, 1.0))
+			return
 		radius += 14.0 * pow(v.root_close_left / 0.25, 2.0)
 		# Four anchored clamps sit outside the faction ring.
 		for side in [-1.0, 1.0]:
@@ -4506,6 +4580,8 @@ func _draw_units() -> void:
 			b -= 1
 		_order[b + 1] = item
 	for v in _order:
+		if v.wing_rush_left > 0.0:
+			EffectLayer.draw_wing_rush(ci, _body(v), v.wing_rush_heading, v.radius + 18.0, _time, clampf(v.wing_rush_left * 5.0, 0.0, 1.0))
 		var toss := UltimatePatterns.toss_for_unit(sim, str(v.unit_id)) if v.hop_height > 0.0 else {}
 		if v.shell_active:
 			EffectLayer.draw_spinning_shell(ci, _body(v), v.scale_shown, _time, v.current_alpha())
@@ -5010,6 +5086,20 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 			size_k *= 1.12
 		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
 		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
+		if recipe == "wind_wall":
+			EffectLayer.draw_wind_wall(ci, pos + Vector2(0, BODY_HEIGHT * body_k), dir, float(pd["hit_radius"]), _time,
+				edge if reflected else Color("b5e7e6"))
+			continue
+		if recipe == "coin":
+			ci.draw_line(pos - dir * 16.0, pos, Color(edge if reflected else Color("f4c660"), 0.48), 3.0, true)
+			EffectLayer.draw_coin(ci, pos, 10.2, float(pd.get("age", 0.0)) * 22.0 + 0.2, 1.0)
+			continue
+		if recipe == "vine_coil":
+			ci.draw_line(pos - dir * 25.0, pos, Color("72ad50", 0.85), 4.5, true)
+			for j in 3:
+				var leaf := pos - dir * (float(j) * 7.3) + dir.orthogonal() * sin(_time * 21.0 + j * 2.0) * 5.2
+				EffectLayer.draw_orbit_item(ci, "leaf", leaf, dir.angle() + j * 0.59, 9.3 - j * 1.0, Color("b4ea73"))
+			continue
 		# Keep the projectile's silhouette readable. A universal glow and atlas orb
 		# made unrelated moves look like the same coloured ball.
 		ci.draw_set_transform(pos + Vector2(0, BODY_HEIGHT), 0.0, Vector2(1.0, 0.4))

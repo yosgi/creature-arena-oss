@@ -34,8 +34,8 @@
         "english": "Binding Vine",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/003-venusaur-adventure_binding_vine-b69737a4b0f9.webp",
-        "still": "clips/003-venusaur-adventure_binding_vine-b69737a4b0f9-still.webp"
+        "animation": "clips/003-venusaur-adventure_binding_vine-5fd2f04c0e61.webp",
+        "still": "clips/003-venusaur-adventure_binding_vine-5fd2f04c0e61-still.webp"
       }
     ],
     "id": "venusaur",
@@ -104,8 +104,8 @@
         "english": "Aqua Tail",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/009-blastoise-canon_aqua_tail-blastoise-08c845df3ae8.webp",
-        "still": "clips/009-blastoise-canon_aqua_tail-blastoise-08c845df3ae8-still.webp"
+        "animation": "clips/009-blastoise-canon_aqua_tail-blastoise-3516e831a73c.webp",
+        "still": "clips/009-blastoise-canon_aqua_tail-blastoise-3516e831a73c-still.webp"
       },
       {
         "id": "canon_water_pulse@blastoise",
@@ -178,13 +178,13 @@
   {
     "moves": [
       {
-        "id": "canon_overheat",
+        "id": "canon_overheat@ninetales",
         "name": "过热",
         "english": "Overheat",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/038-ninetales-canon_overheat-8c5309661256.webp",
-        "still": "clips/038-ninetales-canon_overheat-8c5309661256-still.webp"
+        "animation": "clips/038-ninetales-canon_overheat-ninetales-e984bde7b4ee.webp",
+        "still": "clips/038-ninetales-canon_overheat-ninetales-e984bde7b4ee-still.webp"
       },
       {
         "id": "canon_fire_spin@ninetales",
@@ -289,8 +289,8 @@
         "english": "Pay Day",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/053-persian-canon_pay_day-persian-af2c09e3b323.webp",
-        "still": "clips/053-persian-canon_pay_day-persian-af2c09e3b323-still.webp"
+        "animation": "clips/053-persian-canon_pay_day-persian-43a691a781dd.webp",
+        "still": "clips/053-persian-canon_pay_day-persian-43a691a781dd-still.webp"
       },
       {
         "id": "adventure_coin_rattle",
@@ -368,8 +368,8 @@
         "english": "Extreme Speed",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/059-arcanine-canon_extreme_speed-arcanine-0d55ad392f5e.webp",
-        "still": "clips/059-arcanine-canon_extreme_speed-arcanine-0d55ad392f5e-still.webp"
+        "animation": "clips/059-arcanine-canon_extreme_speed-arcanine-887797ff0900.webp",
+        "still": "clips/059-arcanine-canon_extreme_speed-arcanine-887797ff0900-still.webp"
       },
       {
         "id": "canon_howl@arcanine",
@@ -442,13 +442,13 @@
   {
     "moves": [
       {
-        "id": "canon_sludge_wave",
+        "id": "canon_sludge_wave@gengar",
         "name": "污泥波",
         "english": "Sludge Wave",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/094-gengar-canon_sludge_wave-9abff4892408.webp",
-        "still": "clips/094-gengar-canon_sludge_wave-9abff4892408-still.webp"
+        "animation": "clips/094-gengar-canon_sludge_wave-gengar-09a2e10f20e0.webp",
+        "still": "clips/094-gengar-canon_sludge_wave-gengar-09a2e10f20e0-still.webp"
       },
       {
         "id": "canon_poison_jab@gengar",
@@ -500,8 +500,8 @@
         "english": "Aqua Tail",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/130-gyarados-canon_aqua_tail-gyarados-6a719dabe23a.webp",
-        "still": "clips/130-gyarados-canon_aqua_tail-gyarados-6a719dabe23a-still.webp"
+        "animation": "clips/130-gyarados-canon_aqua_tail-gyarados-09e2967556cc.webp",
+        "still": "clips/130-gyarados-canon_aqua_tail-gyarados-09e2967556cc-still.webp"
       },
       {
         "id": "canon_dragon_breath@gyarados",
@@ -738,8 +738,8 @@
         "english": "Wing Rush",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/149-dragonite-adventure_wing_rush-2409e3f82fa4.webp",
-        "still": "clips/149-dragonite-adventure_wing_rush-2409e3f82fa4-still.webp"
+        "animation": "clips/149-dragonite-adventure_wing_rush-3c476f989014.webp",
+        "still": "clips/149-dragonite-adventure_wing_rush-3c476f989014-still.webp"
       }
     ],
     "id": "dragonite",
@@ -838,13 +838,13 @@
   {
     "moves": [
       {
-        "id": "johto_meganium_synthesis",
+        "id": "johto_meganium_synthesis@meganium",
         "name": "光合作用",
         "english": "Synthesis",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/154-meganium-johto_meganium_synthesis-9065f1c36b49.webp",
-        "still": "clips/154-meganium-johto_meganium_synthesis-9065f1c36b49-still.webp"
+        "animation": "clips/154-meganium-johto_meganium_synthesis-meganium-880b55046749.webp",
+        "still": "clips/154-meganium-johto_meganium_synthesis-meganium-880b55046749-still.webp"
       },
       {
         "id": "johto_meganium_petal_blizzard",
@@ -958,8 +958,8 @@
         "english": "Tail Rake",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/160-feraligatr-adventure_tail_rake-7aba4431d84e.webp",
-        "still": "clips/160-feraligatr-adventure_tail_rake-7aba4431d84e-still.webp"
+        "animation": "clips/160-feraligatr-adventure_tail_rake-ae7e94f35b8d.webp",
+        "still": "clips/160-feraligatr-adventure_tail_rake-ae7e94f35b8d-still.webp"
       }
     ],
     "id": "feraligatr",
@@ -970,13 +970,13 @@
   {
     "moves": [
       {
-        "id": "johto_furret_hyper_voice",
+        "id": "johto_furret_hyper_voice@furret",
         "name": "巨声",
         "english": "Hyper Voice",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/162-furret-johto_furret_hyper_voice-7ed60c1440e1.webp",
-        "still": "clips/162-furret-johto_furret_hyper_voice-7ed60c1440e1-still.webp"
+        "animation": "clips/162-furret-johto_furret_hyper_voice-furret-e0eb4afadaf0.webp",
+        "still": "clips/162-furret-johto_furret_hyper_voice-furret-e0eb4afadaf0-still.webp"
       },
       {
         "id": "johto_furret_knock_off",
@@ -1146,13 +1146,13 @@
   {
     "moves": [
       {
-        "id": "johto_quagsire_earth_power",
+        "id": "johto_quagsire_earth_power@quagsire",
         "name": "大地之力",
         "english": "Earth Power",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/195-quagsire-johto_quagsire_earth_power-43df82cefbb1.webp",
-        "still": "clips/195-quagsire-johto_quagsire_earth_power-43df82cefbb1-still.webp"
+        "animation": "clips/195-quagsire-johto_quagsire_earth_power-quagsire-0fac48c0eaf1.webp",
+        "still": "clips/195-quagsire-johto_quagsire_earth_power-quagsire-0fac48c0eaf1-still.webp"
       },
       {
         "id": "johto_quagsire_muddy_water",
@@ -1190,13 +1190,13 @@
   {
     "moves": [
       {
-        "id": "johto_espeon_psychic",
+        "id": "johto_espeon_psychic@espeon",
         "name": "精神强念",
         "english": "Psychic",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/196-espeon-johto_espeon_psychic-45c28d56c645.webp",
-        "still": "clips/196-espeon-johto_espeon_psychic-45c28d56c645-still.webp"
+        "animation": "clips/196-espeon-johto_espeon_psychic-espeon-8965a5ea3dfc.webp",
+        "still": "clips/196-espeon-johto_espeon_psychic-espeon-8965a5ea3dfc-still.webp"
       },
       {
         "id": "johto_espeon_psyshock",
@@ -1336,8 +1336,8 @@
         "english": "Bullet Punch",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/212-scizor-johto_scizor_bullet_punch-ea2a3f07a1d6.webp",
-        "still": "clips/212-scizor-johto_scizor_bullet_punch-ea2a3f07a1d6-still.webp"
+        "animation": "clips/212-scizor-johto_scizor_bullet_punch-cb1c59a978ad.webp",
+        "still": "clips/212-scizor-johto_scizor_bullet_punch-cb1c59a978ad-still.webp"
       },
       {
         "id": "johto_scizor_fury_cutter",
@@ -1410,13 +1410,13 @@
   {
     "moves": [
       {
-        "id": "johto_tyranitar_stone_edge",
+        "id": "johto_tyranitar_stone_edge@tyranitar",
         "name": "尖石攻击",
         "english": "Stone Edge",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/248-tyranitar-johto_tyranitar_stone_edge-686ad731fe9c.webp",
-        "still": "clips/248-tyranitar-johto_tyranitar_stone_edge-686ad731fe9c-still.webp"
+        "animation": "clips/248-tyranitar-johto_tyranitar_stone_edge-tyranitar-83fbc40ecadb.webp",
+        "still": "clips/248-tyranitar-johto_tyranitar_stone_edge-tyranitar-83fbc40ecadb-still.webp"
       },
       {
         "id": "johto_tyranitar_dark_pulse",
@@ -1486,8 +1486,8 @@
         "english": "Wind Break",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/249-lugia-adventure_wind_break-ec37e4df58ec.webp",
-        "still": "clips/249-lugia-adventure_wind_break-ec37e4df58ec-still.webp"
+        "animation": "clips/249-lugia-adventure_wind_break-f20bfccb8ec5.webp",
+        "still": "clips/249-lugia-adventure_wind_break-f20bfccb8ec5-still.webp"
       }
     ],
     "id": "lugia",
@@ -1498,13 +1498,13 @@
   {
     "moves": [
       {
-        "id": "johto_ho_oh_sacred_fire",
+        "id": "johto_ho_oh_sacred_fire@ho-oh",
         "name": "神圣之火",
         "english": "Sacred Fire",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/250-ho-oh-johto_ho_oh_sacred_fire-0aed36328c1e.webp",
-        "still": "clips/250-ho-oh-johto_ho_oh_sacred_fire-0aed36328c1e-still.webp"
+        "animation": "clips/250-ho-oh-johto_ho_oh_sacred_fire-ho-oh-affe9b854914.webp",
+        "still": "clips/250-ho-oh-johto_ho_oh_sacred_fire-ho-oh-affe9b854914-still.webp"
       },
       {
         "id": "johto_ho_oh_air_cutter",

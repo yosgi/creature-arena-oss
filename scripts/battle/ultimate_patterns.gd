@@ -7,7 +7,7 @@ const ONE_SHOT_PATTERNS := ["cannon", "strike"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
 const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba", "sand_trap": "caa276", "fire_vortex": "ff8839"}
 const TIME_ROOM_SPEED := 100.0
-const REGULAR_EFFECTS := ["breath", "shell_spin", "orbiting_blades", "body_drop", "rebound_combo", "copy_echo"]
+const REGULAR_EFFECTS := ["breath", "shell_spin", "orbiting_blades", "body_drop", "rebound_combo", "copy_echo", "tail_wave"]
 
 static func ring_pulse_radius(pulse_index: int, band: float = 0.0) -> float:
 	if band > 0.0:
@@ -147,6 +147,9 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				effect["radius"] = float(tele["radius"])
 				effect["interval"] = 0.46 if mv.get("pulse_fx") == "sky_bolt" else 0.62
 				effect["duration"] = effect["interval"]
+			elif mv.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift"]:
+				effect["interval"] = float(mv["pulse_interval"])
+				effect["duration"] = effect["interval"]
 		"aura", "storm", "spikes", "ring", "clones":
 			effect["duration"] = 3.0
 			effect["interval"] = 0.6
@@ -156,7 +159,11 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				effect["interval"] = 0.34
 				effect["duration"] = float(effect["interval"]) * 5.0
 			if pattern == "spikes" and bool(mv.get("lane_strikes", false)):
-				effect["duration"] = 0.6 * lane_strike_count(mv)
+				effect["interval"] = float(mv.get("pulse_interval", 0.60))
+				effect["duration"] = float(effect["interval"]) * lane_strike_count(mv)
+			if mv.get("pulse_fx") == "voice_pressure":
+				effect["interval"] = float(mv["pulse_interval"])
+				effect["duration"] = float(effect["interval"]) * int(mv["pulse_count"])
 			if pattern == "ring" and float(mv.get("pulse_band_width", 0.0)) > 0.0:
 				effect["duration"] = 0.6 * clampi(int(mv.get("pulse_count", 3)), 1, 5)
 			if pattern == "clones":
@@ -171,6 +178,11 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 					sim.apply_status(caster, "mirror_transform", rapid, caster.id, move_id)
 					effect["duration"] = rapid
 					effect["interval"] = rapid
+	if mv.has("wave_seconds"):
+		effect["wave_front"] = 0.0
+		effect["wave_hits"] = []
+		effect["duration"] = float(mv["wave_seconds"])
+		effect["interval"] = float(effect["duration"]) + 1.0
 	if float(effect["duration"]) > 0.0:
 		var burst := float(mv.get("beam_burst_seconds", 0.0))
 		effect["next_pulse"] = maxf(0.27, float(effect["interval"]) - burst * 0.8) if burst > 0.0 else float(effect["interval"])
@@ -212,7 +224,7 @@ static func tick(sim) -> void:
 			sim.ultimate_effects.remove_at(i)
 			continue
 		var breathing: bool = e["pattern"] == "breath"
-		var locked: bool = breathing or e["pattern"] in ["shell_spin", "body_drop", "rebound_combo"]
+		var locked: bool = breathing or e["pattern"] in ["shell_spin", "body_drop", "rebound_combo", "tail_wave"]
 		if e["pattern"] in REGULAR_EFFECTS and ((locked and caster.state != "recovering") or sim.is_incapacitated(caster) or caster.form_id != e["form"] or sim.is_held_by_toss(caster.id)):
 			if locked and caster.state == "recovering":
 				caster.action_time_left = 0.0
@@ -262,6 +274,8 @@ static func tick(sim) -> void:
 			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, travel), caster.radius)
 		if e.has("charge_front"):
 			_advance_fire_charge(sim, caster, e)
+		if e.has("wave_front"):
+			_advance_wave(sim, caster, e)
 		while float(e["age"]) + 0.000001 >= float(e["next_pulse"]) and float(e["next_pulse"]) <= float(e["duration"]) + 0.000001:
 			pulse(sim, caster, e)
 			e["next_pulse"] = float(e["next_pulse"]) + float(e["interval"])
@@ -308,6 +322,32 @@ static func _advance_fire_charge(sim, caster, effect: Dictionary) -> void:
 		effect["pulse"] = int(effect["pulse"]) + 1
 
 
+static func _advance_wave(sim, caster, effect: Dictionary) -> void:
+	var move_id := str(effect["move_id"])
+	var move: Dictionary = sim.config.move(move_id)
+	var center: Vector2 = effect["center"]
+	var front := float(effect["radius"]) * clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
+	var inner := maxf(float(effect["wave_front"]) - float(move["wave_depth"]), 0.0)
+	effect["wave_front"] = front
+	var hits: Array = effect["wave_hits"]
+	for target in sim.targetable_enemies(caster.side):
+		var distance: float = target.position.distance_to(center)
+		if target.id in hits or distance - target.radius > front or distance + target.radius < inner:
+			continue
+		hits.append(target.id)
+		if sim.apply_hit(caster, target, move_id, true, -1, 1.0, true, str(effect["cast_id"])) > 0:
+			sim.identity.on_signature_hit(sim, caster, target, move_id)
+			sim.emit_event("ultimate_pulse", {"pattern": "ring", "unit_id": caster.id, "side": caster.side,
+				"move_id": move_id, "center": target.position, "origin": center, "radius": front,
+				"direction": center.direction_to(target.position), "hit_ids": [target.id]})
+	for barrel in sim.barrels.duplicate():
+		var distance: float = Vector2(barrel["position"]).distance_to(center)
+		if barrel["state"] == "landed" and barrel["id"] not in hits and distance - sim.barrel_radius() <= front and distance + sim.barrel_radius() >= inner:
+			hits.append(barrel["id"])
+			sim.damage_barrel(barrel, sim.barrel_damage(caster, move_id), caster)
+	sim._process_faints()
+
+
 static func start_regular_effect(sim, caster, move_id: String, profile: Dictionary) -> void:
 	var duration := float(profile.get("duration", 0.0))
 	var interval := float(profile["interval"])
@@ -320,6 +360,8 @@ static func start_regular_effect(sim, caster, move_id: String, profile: Dictiona
 		effect.merge({"beam_target": caster.target_id, "track_angle": caster.facing.angle(),
 			"length": float(profile["reach"]) - caster.radius * 0.34, "mouth_offset": caster.radius * 0.68,
 			"half_angle": deg_to_rad(float(profile["arc"]) * 0.5)}, true)
+	if kind == "tail_wave":
+		effect["half_angle"] = deg_to_rad(float(profile["arc"]) * 0.5)
 	if kind in ["body_drop", "rebound_combo", "copy_echo"]:
 		var target = sim.units.get(caster.target_id)
 		var aim: Vector2 = target.position if target != null else caster.position + caster.facing * float(profile["reach"])
@@ -336,7 +378,7 @@ static func start_regular_effect(sim, caster, move_id: String, profile: Dictiona
 		sim.resolve_regular_pulse(caster, move_id, lead)
 	if kind != "orbiting_blades":
 		var recovery := float(effect["duration"])
-		if kind in ["body_drop", "rebound_combo", "copy_echo"]:
+		if kind in ["body_drop", "rebound_combo", "copy_echo", "tail_wave"]:
 			recovery += float(sim.tick_delta)
 		sim._begin_recovery(caster, recovery)
 
@@ -498,6 +540,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			"center": center, "direction": e["direction"], "length": radius, "radius": radius, "beat": pulse_index, "finisher": pulse_index == int(e.get("count", 2)) - 1}
 		sim.resolve_regular_pulse(caster, e["move_id"], shape)
 		return
+	if pattern == "tail_wave":
+		sim.resolve_regular_pulse(caster, e["move_id"], {"shape": "cone", "origin": e["origin"], "center": e["origin"],
+			"direction": e["direction"], "length": e["length"], "radius": e["length"], "half_angle": e["half_angle"]})
+		return
 	if pattern == "breath":
 		sim.resolve_regular_pulse(caster, e["move_id"], breath_geometry(e, sim.arena.size))
 		return
@@ -534,6 +580,8 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			for ally in sim.allied_on_field_units(caster.side):
 				if ally.state != "entering" and ally.position.distance_to(center) <= radius:
 					sim.heal_unit(ally, roundi(float(ally.max_hp) * pct), caster.id, String(e["move_id"]), true)
+					if move.get("pulse_fx") == "sunlight" and pulse_index == 0 and (not ally.has_shield() or ally.shield_reduction < 0.25):
+						sim.apply_shield(ally, 1.6, 0.25)
 		"counter":
 			center = caster.position
 			radius = 88.0
@@ -566,7 +614,8 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			center = caster.position
 			radius = clampf(float(move.get("pulse_radius", 100.0)), 32.0, 120.0)
 		"delayed", "orb":
-			radius = 105.0 if pattern == "delayed" else 125.0
+			if not move.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift"]:
+				radius = 105.0 if pattern == "delayed" else 125.0
 			var ally_heal := clampf(float(move.get("pulse_ally_heal_pct", 0.0)), 0.0, 0.1)
 			if ally_heal > 0.0:
 				for ally in sim.allied_on_field_units(caster.side):
@@ -593,6 +642,8 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			if band <= 0.0:
 				center = caster.position
 			radius = ring_pulse_radius(pulse_index, band)
+			if move.get("pulse_fx") == "voice_pressure":
+				radius = float(e["radius"]) * (0.58 + 0.21 * pulse_index)
 		"clones":
 			if not bool(e.get("surround", false)):
 				center = caster.position + Vector2.RIGHT.rotated(TAU * float(pulse_index) / 5.0) * 76.0
@@ -610,8 +661,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		var signature_hit_on_pulse: bool = base_damage_scale(move) <= 0.0
 		# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
 		var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
-		if move.get("pulse_fx") == "sky_bolt":
+		if move.get("pulse_fx") in ["sky_bolt", "earth_heave", "sacred_feather", "psychic_lift"]:
 			scale = 1.0
+		elif move.get("pulse_fx") == "voice_pressure":
+			scale = 0.35
 		elif bool(e.get("eruption", false)):
 			scale = 0.68 if pulse_index == 0 else 0.43
 		elif move.get("pulse_fx") == "venom_splash":

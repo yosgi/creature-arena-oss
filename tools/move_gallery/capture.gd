@@ -261,7 +261,7 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 				distance = bodies + clampf(reach * 0.48, 9.0, 34.0)
 			"dash":
 				distance = bodies + minf(float(profile.get("distance", reach)), reach) * 0.72
-			"shell_spin", "orbiting_blades":
+			"shell_spin", "orbiting_blades", "tail_wave":
 				distance = bodies + reach * 0.53
 			"fan":
 				var count := int(profile.get("count", 1))
