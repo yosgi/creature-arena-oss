@@ -626,6 +626,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		"delayed", "orb":
 			if not move.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists", "shadow_implode"]:
 				radius = 105.0 if pattern == "delayed" else 125.0
+			if move.get("pulse_fx") == "tandem_fists" and pulse_index == 0:
+				center += direction.orthogonal() * 12.0 - direction * 12.0
+				radius *= 0.76
 			var ally_heal := clampf(float(move.get("pulse_ally_heal_pct", 0.0)), 0.0, 0.1)
 			if ally_heal > 0.0:
 				for ally in sim.allied_on_field_units(caster.side):
@@ -799,6 +802,13 @@ static func _tick_damage_field(sim, field: Dictionary, interval: float, scale: f
 			sim.apply_hit(owner, enemy, field["move_id"], true, -1, scale, false, "", Vector2.ZERO,
 				follows_owner or field["kind"] == "fire_vortex")
 	sim._process_faints()
+
+
+static func in_own_time_room(sim, caster) -> bool:
+	for field in sim.field_zones:
+		if field["kind"] == "time_room" and field["owner_id"] == caster.id and caster.position.distance_to(field["center"]) <= float(field["radius"]):
+			return true
+	return false
 
 
 static func _field_at(sim, unit) -> String:

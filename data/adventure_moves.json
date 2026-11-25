@@ -52,7 +52,22 @@
     "magikarp": {"move": "adventure_skipping_splash", "forms": {"gyarados": "adventure_undertow_fang"}},
     "onix": {"move": "adventure_stone_barricade"}
   },
+  "replacements": {
+    "beedrill": {"canon_focus_energy": "adventure_stinger_focus"},
+    "nidoking": {"canon_focus_energy": "adventure_horn_brace"},
+    "kangaskhan": {"canon_focus_energy": "adventure_pouch_stance"},
+    "primeape": {"canon_bulk_up": "adventure_retaliation_stance"},
+    "machamp": {"canon_bulk_up": "adventure_four_arm_brace"},
+    "hitmonchan": {"canon_bulk_up": "adventure_rapid_guard", "canon_low_kick@hitmonchan": "adventure_alternating_jabs"},
+    "larvitar": {"johto_larvitar_rock_throw": "adventure_bank_shard"}
+  },
   "followups": {
+    "beedrill": {"source": "adventure_stinger_focus", "move": "canon_poison_jab@beedrill", "style": "flank_sting", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.46},
+    "nidoking": {"source": "adventure_horn_brace", "move": "canon_megahorn@nidoking", "style": "horn_shove", "charges": 1, "seconds": 5.5, "delay": 0.19, "scale": 0.64},
+    "kangaskhan": {"source": "adventure_pouch_stance", "move": "canon_headbutt@kangaskhan", "style": "pouch_reply", "charges": 1, "seconds": 5.5, "delay": 0.16, "scale": 0.55},
+    "primeape": {"source": "adventure_retaliation_stance", "move": "adventure_chasing_hook", "style": "rage_hook", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.62},
+    "machamp": {"source": "adventure_four_arm_brace", "move": "canon_vital_throw@machamp", "style": "grip_throw", "charges": 1, "seconds": 5.5, "delay": 0.22, "scale": 0.78},
+    "hitmonchan": {"source": "adventure_rapid_guard", "move": "adventure_alternating_jabs", "style": "extra_jab", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.53},
     "arcanine": {"source": "canon_howl@arcanine", "move": "canon_extreme_speed@arcanine", "style": "pounce", "charges": 2, "seconds": 5.0, "delay": 0.13, "scale": 0.62},
     "vaporeon": {"source": "canon_aqua_ring@vaporeon", "move": "canon_water_pulse@vaporeon", "style": "water_flank", "charges": 2, "seconds": 7.0, "delay": 0.13, "scale": 0.38},
     "dragonite": {"source": "canon_agility", "move": "adventure_wing_rush", "style": "claw", "strike": "canon_dragon_claw@dragonite", "charges": 1, "seconds": 5.0, "delay": 0.1, "scale": 1.0},
@@ -62,14 +77,15 @@
   "regular_overrides": {
     "beedrill": {"canon_poison_jab@beedrill": {"windup": 0.21, "power": 23, "impact_fx": "needle_jab", "pattern": {"kind": "combo", "count": 2, "interval": 0.11, "reach": 62, "width": 25, "scale": 0.54, "recovery": 0.23}}},
     "nidoking": {"canon_megahorn@nidoking": {"windup": 0.43, "impact_fx": "horn_drive", "pattern": {"kind": "thrust", "reach": 66, "width": 33, "push": 21, "recovery": 0.34}}},
-    "primeape": {"canon_low_kick@primeape": {"windup": 0.23, "pattern": {"kind": "combo", "count": 2, "interval": 0.13, "reach": 52, "arc": 78, "swing": -23, "scale": 0.53, "finisher_scale": 0.68, "recovery": 0.24}}},
+    "primeape": {"canon_low_kick@primeape": {"windup": 0.23, "impact_fx": "low_sweep", "pattern": {"kind": "combo", "count": 2, "interval": 0.23, "reach": 52, "arc": 98, "swing": -28, "scale": 0.48, "finisher_scale": 0.72, "recovery": 0.39}}},
     "alakazam": {"canon_psyshock@alakazam": {"windup": 0.39, "pattern": {"kind": "homing", "turn": 290, "seek": 0.63, "speed": 332, "hit_radius": 9, "shape": "ring"}}, "adventure_prism_step": {"evade_action_grace": 1.05, "defense_followup": "canon_psyshock@alakazam"}},
-    "machamp": {"adventure_cross_jabs": {"pattern": {"kind": "combo", "count": 4, "interval": 0.12, "reach": 64, "arc": 72, "swing": 24, "scale": 0.31, "finisher_scale": 0.73, "recovery": 0.42}}, "canon_vital_throw@machamp": {"windup": 0.4, "impact_fx": "throw_fist", "pattern": {"kind": "cleave", "reach": 62, "arc": 132, "push": 36, "clear": 2, "recovery": 0.46}}},
+    "machamp": {"adventure_cross_jabs": {"pattern": {"kind": "combo", "count": 4, "interval": 0.12, "reach": 64, "arc": 72, "swing": 24, "scale": 0.31, "finisher_scale": 0.73, "recovery": 0.42}}, "canon_vital_throw@machamp": {"windup": 0.4, "impact_fx": "short_throw", "pattern": {"kind": "cleave", "reach": 50, "arc": 84, "throw": true, "recovery": 0.49}}},
     "cloyster": {"canon_razor_shell@cloyster": {"defense_followup": "canon_ice_shard@cloyster", "pattern": {"kind": "cleave", "reach": 56, "arc": 116, "clear": 2, "reflect": 0.7, "push": 15, "recovery": 0.3}}},
-    "hitmonchan": {"canon_low_kick@hitmonchan": {"windup": 0.23, "pattern": {"kind": "combo", "count": 2, "interval": 0.12, "reach": 56, "arc": 73, "swing": -24, "scale": 0.56, "recovery": 0.24}}},
     "rhydon": {"canon_megahorn@rhydon": {"kind": "dash", "range": 102, "dash_speed": 420, "dash_min_edge": 23, "impact_fx": "horn_drive", "pattern": {"kind": "dash", "distance": 102, "push": 24, "recovery": 0.37}}},
     "kangaskhan": {"canon_headbutt@kangaskhan": {"impact_fx": "tandem_jab", "pattern": {"kind": "combo", "count": 2, "interval": 0.22, "reach": 55, "arc": 87, "swing": 28, "scale": 0.52, "finisher_scale": 0.72, "recovery": 0.37}}},
-    "vaporeon": {"adventure_water_ribbon": {"pattern": {"kind": "return", "return_at": 0.41, "turn": 585, "offset": 16, "speed": 305, "shape": "ribbon", "hit_radius": 10, "weight": 2}}},
+    "gengar": {"adventure_shadow_slip": {"defense_followup": "canon_poison_jab@gengar", "evade_action_grace": 0.78}},
+    "lapras": {"curated_lapras_ice_beam": {"pattern": {"kind": "beam", "delay": 0.35, "reach": 218, "weight": 2, "width": 25}}},
+    "celebi": {"johto_celebi_ancient_power": {"pattern": {"kind": "dart", "shape": "clod", "time_echo": true}}},
     "jolteon": {"canon_quick_attack@jolteon": {"kind": "dash", "range": 78, "dash_speed": 610, "dash_min_edge": 7, "impact_fx": "speed_hit", "pattern": {"kind": "dash", "distance": 79, "recovery": 0.19}}},
     "flareon": {"canon_fire_fang@flareon": {"windup": 0.28, "impact_fx": "fire_jaw", "pattern": {"kind": "thrust", "reach": 57, "width": 35, "recovery": 0.27}}},
     "azumarill": {"johto_azumarill_play_rough": {"impact_fx": "bubble_burst", "pattern": {"kind": "spin", "reach": 52, "push": 22}}, "johto_azumarill_liquidation": {"dash_min_edge": 21, "impact_fx": "water_jet_rush", "pattern": {"kind": "dash", "distance": 126, "push": 19, "recovery": 0.27}}},
@@ -95,6 +111,14 @@
     "espeon": {"johto_espeon_dazzling_gleam": {"kind": "melee", "range": 100, "pattern": {"kind": "cleave", "reach": 100, "arc": 104, "scale": 1.0}}}
   },
   "moves": {
+    "adventure_stinger_focus": {"display_name": "STINGER FOCUS", "kind": "status", "type": "normal", "status": "crit_up_2", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
+    "adventure_horn_brace": {"display_name": "HORN BRACE", "kind": "status", "type": "normal", "status": "attack_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
+    "adventure_pouch_stance": {"display_name": "POUCH STANCE", "kind": "status", "type": "normal", "status": "defense_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
+    "adventure_retaliation_stance": {"display_name": "RETALIATION STANCE", "kind": "status", "type": "normal", "status": "attack_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
+    "adventure_four_arm_brace": {"display_name": "FOUR-ARM BRACE", "kind": "status", "type": "normal", "status": "defense_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
+    "adventure_rapid_guard": {"display_name": "BOXING RHYTHM", "kind": "status", "type": "normal", "status": "attack_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
+    "adventure_alternating_jabs": {"display_name": "ALTERNATING JABS", "kind": "melee", "type": "fighting", "power": 14, "range": 54, "cooldown": 1.38, "windup": 0.23, "impact_fx": "boxing_jab", "sfx": "hit_light", "pattern": {"kind": "combo", "count": 2, "interval": 0.19, "reach": 56, "width": 29, "swing": 14, "scale": 0.51, "finisher_scale": 0.69, "recovery": 0.27}, "base_id": "canon_low_kick"},
+    "adventure_bank_shard": {"display_name": "BANK SHARD", "kind": "projectile", "type": "rock", "power": 14.75, "range": 138, "projectile_speed": 275, "windup": 0.4, "cooldown": 3.75, "action_start_interval": 2.22, "sfx": "hit_heavy", "vfx_profile": "johto_larvitar_pebble_arc", "base_id": "johto_larvitar_rock_throw", "pattern": {"kind": "ricochet", "bounces": 1, "speed": 285, "reach": 180, "weight": 2, "hit_radius": 8, "shape": "rock"}},
     "adventure_stinger_flank": {
       "display_name": "STINGER FLANK",
       "type": "poison",
@@ -213,7 +237,7 @@
       "windup": 0.14,
       "power": 9,
       "range": 63,
-      "defense_followup": "canon_low_kick@hitmonchan",
+      "defense_followup": "adventure_alternating_jabs",
       "impact_fx": "boxing_jab",
       "pattern": {
         "kind": "cleave",
@@ -451,17 +475,15 @@
       "cooldown": 5.4,
       "windup": 0.29,
       "power": 14,
-      "range": 218,
-      "status": "slow",
-      "duration": 1.55,
-      "status_target": "enemy",
+      "range": 160,
       "pattern": {
-        "kind": "return",
-        "return_at": 0.37,
-        "turn": 680,
-        "offset": 13,
-        "speed": 285,
-        "shape": "droplet"
+        "kind": "ribbon",
+        "delay": 0.20,
+        "reach": 160,
+        "width": 30,
+        "interval": 0.44,
+        "scale": 0.56,
+        "finisher_scale": 0.48
       }
     },
     "adventure_coil_lash": {

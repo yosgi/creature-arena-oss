@@ -1777,8 +1777,12 @@ func arm_move_followup(u, move_id: String) -> void:
 	MoveFollowups.arm(self, u, move_id)
 
 
-func queue_move_followup_hit(u, target, move_id: String, heading: Vector2) -> bool:
-	return MoveFollowups.queue_hit(self, u, target, move_id, heading)
+func queue_move_followup_hit(u, target, move_id: String, heading: Vector2, finisher: bool = false) -> bool:
+	return MoveFollowups.queue_hit(self, u, target, move_id, heading, finisher)
+
+
+func queue_short_throw(u, target, move_id: String, heading: Vector2) -> bool:
+	return MoveFollowups.throw_enemy(self, u, target, move_id, heading)
 
 
 func fire_move_followup(u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> bool:
@@ -2322,6 +2326,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		return 0
 	if is_protected(target):
 		_emit("protect_blocked", {"unit_id": target.id, "side": target.side, "source_id": attacker.id if attacker != null else "", "move_id": move_id})
+		if attacker != null and float(mv.get("power", 0.0)) > 0.0:
+			MoveFollowups.on_block(self, target, attacker)
 		return 0
 	var amount := 0
 	if float(mv.get("power", 0.0)) > 0.0:
@@ -2372,6 +2378,7 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		if not periodic and followup_style == "":
 			identity.on_hit(self, attacker, target, move_id, amount)
 		identity.on_damaged(self, target, attacker, move_id, amount)
+		MoveFollowups.on_damaged(self, target)
 		if target.has_status("mirror_wall") and mv.get("kind") in ["melee", "dash"] and attacker.is_targetable():
 			identity.deal_fixed(self, target, attacker, "johto_chikorita_reflect", maxi(1, roundi(amount * 0.28)), false)
 		if target.hp <= 0:

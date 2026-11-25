@@ -1,20 +1,14 @@
 {
   "zh": [
-    "班基拉斯的流沙地狱现在围绕自身移动，敌人走出沙圈即可脱离伤害和减速。",
-    "大针蜂、尼多王、火爆猴、胡地、怪力、刺甲贝、快拳郎、钻角犀兽、袋兽、雷伊布、火伊布、玛力露丽、梦妖、盔甲鸟和黑鲁加加入单人冒险。水伊布的回水带也完成升级。",
-    "单人冒险与训练加入五组招式强化。风速狗神速接短扑，快龙振翼突袭接龙爪，大力鳄咬碎接重咬。",
-    "水伊布的强化水之波动先打中路，再放两侧细弹。九尾的强化狐火分两波从正面与侧后方追击，普攻火焰旋涡缩短至 1.7 秒。",
-    "推荐编队优先匹配属性克制与高种族值，再点一次会换一队。属性倍率收窄至 0.5–1.9 倍。",
-    "大竺葵的光合作用降低治疗量，并持续伤害范围内的敌人。",
-    "修正图鉴和编队中飞天螳螂与巨钳螳螂的显示名称。"
+    "单人冒险和训练有六种新的强化架势。毒针补刺、架角顶撞、护崽反击、受击还手、四臂重摔与追加直拳各有不同条件。",
+    "怪力的借力摔会扣人侧摔。火暴猴踢倒与快拳郎左右刺拳分开，耿鬼成功影遁后可以接毒击。",
+    "水伊布的回水带出程减速、回程拉近，时拉比能在自己的戏法空间里重放原始之力。幼基拉斯的弹墙招式改名为弹壁碎石。",
+    "袋兽亲子连拳、雷伊布打雷、火伊布闪焰冲锋和拉普拉斯冰冻光束重新编排节奏，并更新了招式图鉴。"
   ],
   "en": [
-    "Tyranitar’s Sand Tomb now moves with Tyranitar. Enemies can leave the ring to escape its damage and slow.",
-    "Solo Adventure now has 51 routes, including Beedrill, Alakazam, Machamp, Cloyster, Hitmonchan, and ten more. Vaporeon also gains a reworked Water Ribbon.",
-    "Solo Adventure and Training gain five move follow-ups. Arcanine can pounce after Extreme Speed, Dragonite can follow Wing Rush with Dragon Claw, and Feraligatr can add a heavy bite after Crunch.",
-    "Vaporeon's empowered Water Pulse leads with a center wave, then fires two thinner shots. Ninetales launches its empowered fox flames in two waves from the front and flanks. Its basic Fire Spin now lasts 1.7 seconds.",
-    "Team recommendations prioritize type coverage and higher base stats, then offer a different lineup on the next tap. Type damage now ranges from 0.5× to 1.9×.",
-    "Meganium’s Synthesis heals less and repeatedly damages enemies within its area.",
-    "Fixed Scyther and Scizor's displayed names in the Pokédex and team picker."
+    "Six distinct stances in Solo Adventure and Training add flanking needles, a horn shove, a guarded reply, a payback strike, a stronger throw, or an extra jab.",
+    "Machamp grabs and throws sideways, Primeape and Hitmonchan have distinct basic attacks, and Gengar can answer a successful Shadow Slip with Poison Jab.",
+    "Vaporeon’s Water Ribbon slows on the way out and pulls on the way back. Celebi can replay Ancient Power in its own Trick Room. Larvitar’s bank shot has a new name.",
+    "Kangaskhan, Jolteon, Flareon, and Lapras have refreshed ultimate choreography. The move gallery has updated clips."
   ]
 }

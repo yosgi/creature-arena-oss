@@ -2158,6 +2158,19 @@ func _show_followup_strike(ev: Dictionary) -> void:
 		"bite":
 			if not bool(ev["hit"]):
 				_fx.spawn_signature_scene("jaw", contact, contact + axis * 20.0, 45.0, 0.30, true)
+		"flank_sting", "horn_shove", "pouch_reply", "rage_hook", "extra_jab":
+			var pierce: bool = ev["style"] in ["flank_sting", "horn_shove"]
+			var heavy: bool = ev["style"] in ["horn_shove", "rage_hook"]
+			_fx.spawn_signature_scene("pierce_trail" if pierce else "jab_trail", from, contact,
+				36.0 if heavy else 23.0, 0.30 if heavy else 0.24, true, "", _move_color(move_id).lightened(0.34))
+		"throw_grip":
+			_fx.spawn_hit_arc(contact, axis, 22.0, 4.5, Color("ffe09f"), 0.22)
+			_fx.spawn_hit_arc(contact, -axis, 22.0, 4.5, Color("ffb881"), 0.22)
+		"throw_finish":
+			var landing := to_display(_vec(ev["position"]))
+			_fx.spawn_streak(from, landing - Vector2(0, BODY_HEIGHT * 0.5), Color("fff2c6"), 0.30)
+			_fx.spawn_signature_scene("toss_impact", landing, landing + axis * 24.0, 28.0, 0.42, true)
+			_ground.landing(landing, 32.0)
 
 
 func _show_attack_pattern(ev: Dictionary) -> void:
@@ -2179,6 +2192,27 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	var shape := str(ev.get("shape", "circle"))
 	var reach := float(ev.get("length", 0.0))
 	var impact_style := str(_move(move_id).get("impact_fx", ""))
+	if pattern == "ribbon":
+		var tip := feet + facing * reach
+		var returning := bool(ev.get("finisher", false))
+		_fx.spawn_signature_scene("water_shear", tip if returning else feet, feet if returning else tip,
+			34.0, 0.49 if returning else 0.42, true, "", Color("a4f7ff") if returning else Color("41ade7"))
+		_fx.spawn_streak(tip if returning else feet, feet if returning else tip, Color("d1fcff"), 0.30)
+		return
+	if pattern == "dart" and move_id == "johto_celebi_ancient_power":
+		_fx.spawn_streak(feet, feet + facing * reach, Color("bcfff1"), 0.37)
+		_fx.spawn_ring(feet, 7.0, 23.0, Color("a3efda"), 2.0, 0.3)
+		return
+	if impact_style == "short_throw":
+		_fx.spawn_hit_arc(origin + facing * 26.0, facing, 19.0, 3.0, Color("ffe0a8"), 0.21)
+		return
+	if impact_style == "low_sweep":
+		var heavy := bool(ev.get("finisher", false))
+		var point := feet + facing * reach * 0.68
+		_fx.spawn_attack_sweep(feet - Vector2(0.0, 5.0), facing, reach, 0.81, col, heavy, heavy)
+		if heavy:
+			_ground.impact(point, 0.72)
+		return
 	if impact_style in ["boxing_jab", "tandem_jab", "throw_fist", "needle_jab", "horn_drive", "steel_feathers", "plate_slam"] and pattern in AttackPatterns.CONTACT:
 		var phase := int(ev.get("beat", 0))
 		var heavy := bool(ev.get("finisher", false))
@@ -2221,7 +2255,8 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 			tip = origin + facing * maxf(0.0, reach - (owner.radius * 0.32 if owner != null else 0.0))
 			_fx.spawn_signature_scene("dragon_breath", origin, tip, float(ev["width"]), 0.46, true, "", col)
 		else:
-			_fx.spawn_move_choreography("beam", origin, tip, col, float(ev["width"]) / 25.0, hold if hold > 0.0 else 0.43, hold > 0.0)
+			var zap := 0.26 if move_id == "curated_lapras_ice_beam" else 0.43
+			_fx.spawn_move_choreography("beam", origin, tip, col, float(ev["width"]) / 25.0, hold if hold > 0.0 else zap, hold > 0.0)
 		_fx.spawn_sparks(origin, col.lightened(0.5), 8, 36.0, 0.28)
 	elif ev["pattern"] == "bomb":
 		var center := to_display(_vec(ev["center"]))
@@ -2569,7 +2604,7 @@ func _on_card_played(ev: Dictionary) -> void:
 
 func _signature_scene(move_id: String, caster, form: String = "") -> String:
 	var pulse_fx := str(_move(move_id).get("pulse_fx", ""))
-	if pulse_fx in ["sky_bolt", "electric_cannon", "surround", "venom_splash", "roar", "eruption_columns", "flare_charge",
+	if pulse_fx in ["sky_bolt", "electric_cannon", "surround", "venom_splash", "roar", "eruption_columns", "flare_charge", "flare_burst",
 			"sludge_crest", "heat_front", "stone_teeth", "earth_heave", "sacred_feather", "voice_pressure", "psychic_lift", "sunlight",
 			"needle_charge", "steel_dive", "rage_rebound", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists",
 			"boxing_line", "seismic_line", "storm_line", "water_whirlpool", "fire_line", "shadow_implode"]:
@@ -2602,9 +2637,10 @@ func _cast_signature_scene(caster, target: Vector2, style: String, windup: float
 	if style in ["sky_bolt", "venom_splash", "surround", "eruption_columns", "sludge_crest", "heat_front", "stone_teeth",
 			"earth_heave", "sacred_feather", "voice_pressure", "psychic_lift", "sunlight"]:
 		return # The ground warning defines where this attack will hit.
-	if style == "flare_charge":
+	if style in ["flare_charge", "flare_burst"]:
 		var direction: Vector2 = caster.position.direction_to(target)
-		_fx.spawn_signature_scene("flare_windup", caster.position, caster.position + direction * 40.0, 32.0, windup, false, id)
+		var size := 22.0 if style == "flare_burst" else 32.0
+		_fx.spawn_signature_scene("flare_windup", caster.position, caster.position + direction * 40.0, size, windup, false, id)
 		return
 	if style == "electric_cannon":
 		var direction: Vector2 = caster.position.direction_to(target)
@@ -2705,6 +2741,11 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 		"flare_charge":
 			_fx.spawn_signature_scene("flare_contact", focus, focus + dir * 55.0, radius, 0.41, true, "", col)
 			_camera_signature_impact(focus, source)
+		"flare_burst":
+			_fx.spawn_signature_scene("flare_contact", focus, focus + dir * 30.0, radius * 2.15, 0.52, true, "", Color("ff7448"))
+			_fx.spawn_ring(focus, 6.0, radius * 2.4, Color("ffc373"), 4.0, 0.35)
+			_ground.impact(focus, 1.0)
+			_camera_signature_impact(focus, source)
 		"needle_charge", "steel_dive":
 			var at := focus - Vector2(0.0, BODY_HEIGHT * 0.65)
 			var scene := "cross_echo" if style == "needle_charge" else "steel_gust"
@@ -2712,21 +2753,37 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 			_fx.spawn_sparks(at, col.lightened(0.6), 8, 33.0, 0.22)
 			if not hits.is_empty():
 				_camera_signature_impact(focus, source)
-		"icicle_fall", "prism_crush", "shadow_implode", "hammer_fist", "tandem_fists", "boxing_line", "rage_rebound":
+		"tandem_fists":
+			var second := int(ev.get("pulse", 0)) == 1
+			var striker = _views.get(str(ev.get("unit_id", "")))
+			if second and striker != null:
+				striker.on_attack_released(move_id)
+			var at := focus - Vector2(0.0, BODY_HEIGHT * (0.7 if second else 0.38))
+			var axis := dir if second else (dir + dir.orthogonal() * 0.76).normalized()
+			_fx.spawn_signature_scene("tandem_fists", at - axis * 24.0, at + axis * 32.0,
+				radius * (0.91 if second else 0.59), 0.46 if second else 0.29, true, "", Color("ffd481") if second else Color("a6e4ff"))
+			if second and not hits.is_empty():
+				_ground.impact(focus, 0.9)
+				_camera_signature_impact(focus, source)
+		"icicle_fall", "prism_crush", "shadow_implode", "hammer_fist", "boxing_line", "rage_rebound":
 			var beat := int(ev.get("pulse", 0))
 			if style == "rage_rebound" and hits.is_empty():
 				_fx.spawn_ring(focus, radius * 0.66, radius, SHIELD_COLOR, 3.0, 0.28)
 				return
-			var life := 0.37 if style in ["boxing_line", "tandem_fists"] else 0.54
+			var life := 0.37 if style == "boxing_line" else 0.54
 			_fx.spawn_signature_scene(style, focus, focus + dir * (62.0 if beat % 2 == 0 else -62.0),
-				radius * (0.73 if style == "tandem_fists" and beat == 0 else 1.0), life, true, "", col)
+				radius, life, true, "", col)
 			if not hits.is_empty() and (style in ["hammer_fist", "prism_crush", "shadow_implode", "rage_rebound"] or beat == 2):
 				_camera_signature_impact(focus, source)
 		"seismic_line":
 			_fx.spawn_signature_scene("stone_teeth", focus, focus + dir * 27.0, radius, 0.48, true, "", col)
 			_ground.fissure(focus, dir, radius)
 		"storm_line":
-			_fx.spawn_signature_scene("sky_bolt", focus, focus - Vector2(0.0, 140.0), radius * 0.83, 0.37, true, "", col)
+			var final_bolt := int(ev.get("pulse", 0)) == 3
+			_fx.spawn_signature_scene("sky_bolt", focus, focus - Vector2(0.0, 153.0 if final_bolt else 118.0),
+				radius * (1.21 if final_bolt else 0.81), 0.34 if final_bolt else 0.23, true, "", col)
+			if final_bolt:
+				_fx.spawn_ring(focus, 4.0, radius, Color("ffefa2"), 2.5, 0.27)
 		"fire_line":
 			_fx.spawn_signature_scene("eruption_column", focus, focus - Vector2(0.0, radius * 2.45), radius, 0.47, true, "", col)
 		"water_whirlpool":
@@ -2741,8 +2798,17 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 		"surround":
 			_fx.spawn_ring(focus, 13.0, radius * 0.60, Color("ffa9c7"), 3.0, 0.19, 0.76)
 		"sweep_beam":
-			if _move(move_id).get("beam_style") in ["water_jet", "water_cannon"]:
+			var beam_style := str(_move(move_id).get("beam_style"))
+			if beam_style in ["water_jet", "water_cannon"]:
 				_signature_water_hits(hits, dir, col)
+			elif beam_style == "ice":
+				var length := float(ev.get("length", 0.0))
+				var feet := to_display(_vec(ev.get("origin", Vector2.ZERO)))
+				_fx.spawn_streak(feet, feet + dir * length, Color("b8efff", 0.5), 0.65)
+				for i in 8:
+					var shard := feet + dir * length * (float(i) + 0.5) / 8.0
+					_fx.spawn_ring(shard + dir.orthogonal() * sin(float(i) * 2.4) * 14.0,
+						2.0, 8.0, Color("d7f9ff", 0.65), 1.3, 0.56)
 		"seismic_toss":
 			_fx.spawn_signature_scene("toss_impact", focus, focus + dir * 35.0, 61.0, 0.46, true)
 			_ground.impact(focus, 1.35)
@@ -3362,12 +3428,31 @@ func _draw_ultimate_clones(ci: CanvasItem) -> void:
 	if not source is Array:
 		return
 	for effect in source:
-		if not effect is Dictionary or str(effect.get("pattern", "")) not in ["clones", "copy_echo"]:
+		if not effect is Dictionary:
+			continue
+		var tandem: bool = _move(str(effect["move_id"])).get("pulse_fx") == "tandem_fists"
+		if not tandem and str(effect.get("pattern", "")) not in ["clones", "copy_echo"]:
 			continue
 		var v = _views.get(str(effect.get("owner_id", "")))
 		if v == null or not v.visible or not v.is_drawable():
 			continue
 		var age := float(effect.get("age", 0.0))
+		if tandem:
+			var phase := age / float(effect["interval"])
+			if phase < 1.28:
+				# The front-facing attack cell includes the child's visible head in the pouch.
+				var pouch: Vector2 = v.position - Vector2(0, BODY_HEIGHT * 0.38)
+				var focus := to_display(_vec(effect["center"]))
+				var axis := pouch.direction_to(focus)
+				var launch := smoothstep(0.22, 0.94, phase)
+				var at := pouch.lerp(focus - Vector2(0.0, 13.0), launch * 0.82)
+				at += axis.orthogonal() * sin(PI * launch) * 25.0 - Vector2(0.0, sin(PI * launch) * 16.0)
+				var alpha := smoothstep(0.04, 0.27, phase) * (1.0 - smoothstep(1.02, 1.28, phase))
+				var tex := preload("res://assets/pokemon/kangaskhan/Attack-Anim.png")
+				ci.draw_texture_rect_region(tex, Rect2(at - Vector2(9, 7.5), Vector2(18, 15)), Rect2(33, 41, 6, 5), Color(1.0, 1.0, 1.0, alpha))
+				if launch > 0.24:
+					ci.draw_line(at, at - axis * 15.0, Color("c9efff", alpha * 0.7), 2.0, true)
+			continue
 		if effect["pattern"] == "copy_echo":
 			var path := str(effect.get("echo_sprite", ""))
 			if path != "":
@@ -4849,6 +4934,18 @@ func _draw_pattern_warning(ci: CanvasItem, data: Dictionary, col: Color, progres
 	converted["direction"] = facing
 	if data.has("center"):
 		converted["center"] = to_display(_vec(data["center"]))
+	if data.get("pattern") == "ribbon" and data.get("finisher", false):
+		var length := float(data["length"])
+		var width := float(data["width"])
+		_fill_rect_dir(ci, origin, facing, length, width, Color("30bfd0", 0.28))
+		for track in [-1.0, 1.0]:
+			var film := PackedVector2Array()
+			for i in range(13):
+				var along := float(i) / 12.0
+				var ripple := sin(along * TAU * 2.0 + progress * TAU * 1.5) * 3.6
+				film.append(origin + facing * length * along + facing.orthogonal() * (width * 0.36 * track + ripple))
+			ci.draw_polyline(film, Color("9bfaff", 0.78), 2.0, true)
+		return
 	_draw_pattern_shape(ci, converted, col, progress)
 
 

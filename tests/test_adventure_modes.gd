@@ -111,7 +111,16 @@ func _test_adventure_loadouts() -> void:
 			ordinary.apply_stage(base_creature, i + 1)
 			var form: String = forms[i]
 			var expected: String = route.get("forms", {}).get(form, route["move"])
-			var valid := u.move_ids.size() == 3 and u.move_ids.slice(0, 2) == ordinary.move_ids and u.move_ids[2] == expected
+			var replacements: Dictionary = doc.get("replacements", {}).get(form, {})
+			var expected_regular := []
+			for original in ordinary.move_ids:
+				var replacement := String(replacements.get(original, original))
+				expected_regular.append(replacement)
+				if replacement != original:
+					_check(config.move(replacement).is_empty() and Loc.has_key("move." + replacement + ".desc"),
+						"%s has a localized Adventure-only replacement" % form)
+					counted[replacement] = true
+			var valid := u.move_ids.size() == 3 and u.move_ids.slice(0, 2) == expected_regular and u.move_ids[2] == expected
 			if form == "ditto":
 				valid = u.move_ids == [expected, ordinary.move_ids[0], ordinary.move_ids[1]]
 			_check(valid, "%s equips all three adventure moves in the expected slots" % form)

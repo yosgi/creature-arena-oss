@@ -152,13 +152,13 @@
         "still": "clips/015-beedrill-canon_poison_jab-beedrill-2cde3dd14c16-still.webp"
       },
       {
-        "id": "canon_focus_energy",
-        "name": "聚气",
-        "english": "Focus Energy",
+        "id": "adventure_stinger_focus",
+        "name": "毒针蓄势",
+        "english": "Stinger Focus",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/015-beedrill-canon_focus_energy-80a0476e9aff.webp",
-        "still": "clips/015-beedrill-canon_focus_energy-80a0476e9aff-still.webp"
+        "animation": "clips/015-beedrill-adventure_stinger_focus-b1d5f3060729.webp",
+        "still": "clips/015-beedrill-adventure_stinger_focus-b1d5f3060729-still.webp"
       },
       {
         "id": "adventure_stinger_flank",
@@ -240,13 +240,13 @@
         "still": "clips/034-nidoking-canon_megahorn-nidoking-a75b0381ba0e-still.webp"
       },
       {
-        "id": "canon_focus_energy",
-        "name": "聚气",
-        "english": "Focus Energy",
+        "id": "adventure_horn_brace",
+        "name": "架角蓄力",
+        "english": "Horn Brace",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/034-nidoking-canon_focus_energy-435b88d15b7b.webp",
-        "still": "clips/034-nidoking-canon_focus_energy-435b88d15b7b-still.webp"
+        "animation": "clips/034-nidoking-adventure_horn_brace-d6b0868aabb0.webp",
+        "still": "clips/034-nidoking-adventure_horn_brace-d6b0868aabb0-still.webp"
       },
       {
         "id": "adventure_poison_spread",
@@ -456,17 +456,17 @@
         "english": "Low Kick",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/057-primeape-canon_low_kick-primeape-dab7a7e16480.webp",
-        "still": "clips/057-primeape-canon_low_kick-primeape-dab7a7e16480-still.webp"
+        "animation": "clips/057-primeape-canon_low_kick-primeape-ca983955552d.webp",
+        "still": "clips/057-primeape-canon_low_kick-primeape-ca983955552d-still.webp"
       },
       {
-        "id": "canon_bulk_up",
-        "name": "健美",
-        "english": "Bulk Up",
+        "id": "adventure_retaliation_stance",
+        "name": "激怒架势",
+        "english": "Retaliation Stance",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/057-primeape-canon_bulk_up-b3c477cf397d.webp",
-        "still": "clips/057-primeape-canon_bulk_up-b3c477cf397d-still.webp"
+        "animation": "clips/057-primeape-adventure_retaliation_stance-064d581eb249.webp",
+        "still": "clips/057-primeape-adventure_retaliation_stance-064d581eb249-still.webp"
       },
       {
         "id": "adventure_chasing_hook",
@@ -588,17 +588,17 @@
         "english": "Vital Throw",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/068-machamp-canon_vital_throw-machamp-4bc0b33d9e72.webp",
-        "still": "clips/068-machamp-canon_vital_throw-machamp-4bc0b33d9e72-still.webp"
+        "animation": "clips/068-machamp-canon_vital_throw-machamp-173e7c0ddd8d.webp",
+        "still": "clips/068-machamp-canon_vital_throw-machamp-173e7c0ddd8d-still.webp"
       },
       {
-        "id": "canon_bulk_up",
-        "name": "健美",
-        "english": "Bulk Up",
+        "id": "adventure_four_arm_brace",
+        "name": "四臂架势",
+        "english": "Four-Arm Brace",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/068-machamp-canon_bulk_up-af7bf2537abb.webp",
-        "still": "clips/068-machamp-canon_bulk_up-af7bf2537abb-still.webp"
+        "animation": "clips/068-machamp-adventure_four_arm_brace-db1a537bb269.webp",
+        "still": "clips/068-machamp-adventure_four_arm_brace-db1a537bb269-still.webp"
       },
       {
         "id": "adventure_cross_jabs",
@@ -738,8 +738,8 @@
         "english": "Shadow Slip",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/094-gengar-adventure_shadow_slip-e760c2874b83.webp",
-        "still": "clips/094-gengar-adventure_shadow_slip-e760c2874b83-still.webp"
+        "animation": "clips/094-gengar-adventure_shadow_slip-e6b82b6dc3e6.webp",
+        "still": "clips/094-gengar-adventure_shadow_slip-e6b82b6dc3e6-still.webp"
       }
     ],
     "id": "gengar",
@@ -759,22 +759,22 @@
         "still": "clips/107-hitmonchan-canon_dynamic_punch-hitmonchan-723057182ec7-still.webp"
       },
       {
-        "id": "canon_low_kick@hitmonchan",
-        "name": "踢倒",
-        "english": "Low Kick",
+        "id": "adventure_alternating_jabs",
+        "name": "左右刺拳",
+        "english": "Alternating Jabs",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/107-hitmonchan-canon_low_kick-hitmonchan-63e19d8dc520.webp",
-        "still": "clips/107-hitmonchan-canon_low_kick-hitmonchan-63e19d8dc520-still.webp"
+        "animation": "clips/107-hitmonchan-adventure_alternating_jabs-3a7c3b5bd8f8.webp",
+        "still": "clips/107-hitmonchan-adventure_alternating_jabs-3a7c3b5bd8f8-still.webp"
       },
       {
-        "id": "canon_bulk_up",
-        "name": "健美",
-        "english": "Bulk Up",
+        "id": "adventure_rapid_guard",
+        "name": "拳击架势",
+        "english": "Boxing Rhythm",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/107-hitmonchan-canon_bulk_up-2df7b8ecf470.webp",
-        "still": "clips/107-hitmonchan-canon_bulk_up-2df7b8ecf470-still.webp"
+        "animation": "clips/107-hitmonchan-adventure_rapid_guard-adaa661d9783.webp",
+        "still": "clips/107-hitmonchan-adventure_rapid_guard-adaa661d9783-still.webp"
       },
       {
         "id": "adventure_cross_counter",
@@ -782,8 +782,8 @@
         "english": "Cross Counter",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/107-hitmonchan-adventure_cross_counter-481b89ea154e.webp",
-        "still": "clips/107-hitmonchan-adventure_cross_counter-481b89ea154e-still.webp"
+        "animation": "clips/107-hitmonchan-adventure_cross_counter-d9d72c6f6974.webp",
+        "still": "clips/107-hitmonchan-adventure_cross_counter-d9d72c6f6974-still.webp"
       }
     ],
     "id": "hitmonchan",
@@ -843,8 +843,8 @@
         "english": "Tandem Strike",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/115-kangaskhan-adventure_tandem_strike-ef26eb835bc7.webp",
-        "still": "clips/115-kangaskhan-adventure_tandem_strike-ef26eb835bc7-still.webp"
+        "animation": "clips/115-kangaskhan-adventure_tandem_strike-b2fa02ba5a26.webp",
+        "still": "clips/115-kangaskhan-adventure_tandem_strike-b2fa02ba5a26-still.webp"
       },
       {
         "id": "canon_headbutt@kangaskhan",
@@ -856,13 +856,13 @@
         "still": "clips/115-kangaskhan-canon_headbutt-kangaskhan-d0c2096ed924-still.webp"
       },
       {
-        "id": "canon_focus_energy",
-        "name": "聚气",
-        "english": "Focus Energy",
+        "id": "adventure_pouch_stance",
+        "name": "护崽架势",
+        "english": "Pouch Stance",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/115-kangaskhan-canon_focus_energy-66f481bea968.webp",
-        "still": "clips/115-kangaskhan-canon_focus_energy-66f481bea968-still.webp"
+        "animation": "clips/115-kangaskhan-adventure_pouch_stance-3d32f1dd071f.webp",
+        "still": "clips/115-kangaskhan-adventure_pouch_stance-3d32f1dd071f-still.webp"
       },
       {
         "id": "adventure_pouch_guard",
@@ -931,8 +931,8 @@
         "english": "Ice Beam",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/131-lapras-canon_ice_beam-lapras-541f3ffd4f3c.webp",
-        "still": "clips/131-lapras-canon_ice_beam-lapras-541f3ffd4f3c-still.webp"
+        "animation": "clips/131-lapras-canon_ice_beam-lapras-cd135450ebd7.webp",
+        "still": "clips/131-lapras-canon_ice_beam-lapras-cd135450ebd7-still.webp"
       },
       {
         "id": "curated_lapras_ice_beam",
@@ -940,8 +940,8 @@
         "english": "Ice Beam",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/131-lapras-curated_lapras_ice_beam-23598bb53ca7.webp",
-        "still": "clips/131-lapras-curated_lapras_ice_beam-23598bb53ca7-still.webp"
+        "animation": "clips/131-lapras-curated_lapras_ice_beam-db7a97614b2a.webp",
+        "still": "clips/131-lapras-curated_lapras_ice_beam-db7a97614b2a-still.webp"
       },
       {
         "id": "canon_life_dew",
@@ -1046,8 +1046,8 @@
         "english": "Water Ribbon",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/134-vaporeon-adventure_water_ribbon-5ed2c08a80fc.webp",
-        "still": "clips/134-vaporeon-adventure_water_ribbon-5ed2c08a80fc-still.webp"
+        "animation": "clips/134-vaporeon-adventure_water_ribbon-4bda5ae953f9.webp",
+        "still": "clips/134-vaporeon-adventure_water_ribbon-4bda5ae953f9-still.webp"
       }
     ],
     "id": "vaporeon",
@@ -1063,8 +1063,8 @@
         "english": "Thunder",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/135-jolteon-canon_thunder-jolteon-da17e744edee.webp",
-        "still": "clips/135-jolteon-canon_thunder-jolteon-da17e744edee-still.webp"
+        "animation": "clips/135-jolteon-canon_thunder-jolteon-605b206c5e04.webp",
+        "still": "clips/135-jolteon-canon_thunder-jolteon-605b206c5e04-still.webp"
       },
       {
         "id": "canon_quick_attack@jolteon",
@@ -1107,8 +1107,8 @@
         "english": "Flare Blitz",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/136-flareon-canon_flare_blitz-flareon-8e0bcbecbcb4.webp",
-        "still": "clips/136-flareon-canon_flare_blitz-flareon-8e0bcbecbcb4-still.webp"
+        "animation": "clips/136-flareon-canon_flare_blitz-flareon-7f716b9c07d1.webp",
+        "still": "clips/136-flareon-canon_flare_blitz-flareon-7f716b9c07d1-still.webp"
       },
       {
         "id": "canon_fire_fang@flareon",
@@ -2225,8 +2225,8 @@
         "english": "Ancient Power",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/251-celebi-johto_celebi_ancient_power-3f2bf0a7fd3a.webp",
-        "still": "clips/251-celebi-johto_celebi_ancient_power-3f2bf0a7fd3a-still.webp"
+        "animation": "clips/251-celebi-johto_celebi_ancient_power-442f25ac5106.webp",
+        "still": "clips/251-celebi-johto_celebi_ancient_power-442f25ac5106-still.webp"
       },
       {
         "id": "adventure_time_seed",

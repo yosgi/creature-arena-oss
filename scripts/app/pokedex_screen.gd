@@ -652,8 +652,9 @@ func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String,
 		var desc := _label(v, Loc.t(desc_key), 22, UiStyle.MUTED)
 		desc.name = "Desc_%s_%s" % [slot, move_id]
 	var followup: Dictionary = unit_data.get("followup", {})
-	if slot != "partner" and move_id == followup.get("source", ""):
-		var detail := Loc.t("pokedex.followup." + String(followup["style"]), {
+	var detail_key := "pokedex.followup." + String(followup.get("style", ""))
+	if slot != "partner" and move_id == followup.get("source", "") and Loc.has_key(detail_key):
+		var detail := Loc.t(detail_key, {
 			"move": model.move_name(String(followup["move"])), "sec": _num(float(followup["seconds"])),
 			"count": int(followup["charges"]),
 		})

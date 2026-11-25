@@ -6,6 +6,7 @@ const Arena := preload("res://scripts/view/arena_view.gd")
 const Sprites := preload("res://scripts/view/sprite_library.gd")
 const Attacks := preload("res://scripts/battle/attack_patterns.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
+const Followups := preload("res://scripts/battle/move_followups.gd")
 const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const FRAME := Vector2i(440, 530)
@@ -81,7 +82,7 @@ func _run() -> void:
 				if not basic_found and damaging:
 					kind = "basic"
 					basic_found = true
-				elif mid.begins_with("adventure_"):
+				elif slot == 2 and mid.begins_with("adventure_"):
 					kind = "adventure"
 				await _record(entry, sprites, mid, kind, slot)
 	var file := FileAccess.open(output.path_join("render-manifest.json"), FileAccess.WRITE)
@@ -119,6 +120,12 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		# The restorative animation needs missing HP, while still using training damage protection.
 		caster.hp = int(caster.max_hp * 0.60)
 	_stage_fighters(mid, move, ultimate, reactive)
+	var tuning: Dictionary = sim.config.section("adventure_followups").get(id, {})
+	var show_followup: bool = tuning.get("source") == mid and tuning.get("style") in [
+		"flank_sting", "horn_shove", "pouch_reply", "rage_hook", "grip_throw", "extra_jab"]
+	if show_followup:
+		var distance: float = caster.radius + target.radius + (39.0 if tuning["style"] == "rage_hook" else 19.0)
+		target.position = caster.position + caster.facing * distance
 	caster.state = "idle"
 	target.state = "idle"
 	sprites.clear_cache()
@@ -131,6 +138,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	for layer in layers:
 		layer.set_process(false)
 	sim.drain_events()
+	if profile.get("time_echo", false):
+		Ultimate.add_field(sim, "time_room", caster, caster.position.lerp(target.position, 0.30), 106.0, 5.3)
 	var case_dir := output.path_join(id).path_join(mid)
 	if DirAccess.make_dir_recursive_absolute(case_dir) != OK:
 		return {}
@@ -155,6 +164,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	var frame_stride := FRAME_STRIDE if ultimate else 1
 	var last_event := 0
 	var copied_attack := false
+	var demo_started := false
 	var vortex_start: Vector2 = target.position
 	var vortex_side: Vector2 = caster.position.direction_to(target.position).orthogonal()
 	var sand_start: Vector2 = caster.position
@@ -162,6 +172,9 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		sim.tick += 1
 		sim.elapsed += sim.tick_delta
 		sim._tick_terrain()
+		if ultimate and move.get("beam_style") == "ice" and impact_tick > 0:
+			var age: float = (step - impact_tick) * sim.tick_delta
+			target.position = vortex_start + vortex_side * (94.0 * smoothstep(0.12, 1.18, age))
 		if profile.get("field") == "fire_vortex" and not sim.field_zones.is_empty():
 			var age := float(profile["field_duration"]) - float(sim.field_zones[0]["time_left"])
 			var drift := smoothstep(0.10, 1.35, age)
@@ -178,10 +191,22 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 				and step * sim.tick_delta >= float(move["windup"]) + 0.63:
 			var basic := "adventure_elastic_snap"
 			copied_attack = _start_regular(basic, sim.config.move(basic), "")
+		if show_followup and not demo_started and caster.current_move_id.is_empty() and step * sim.tick_delta >= float(move["windup"]) + 0.37:
+			var reply := String(tuning["move"])
+			if tuning["style"] == "pouch_reply":
+				sim._unit_ai._start_skill(sim, caster, "adventure_pouch_guard", caster.id, caster.position, false)
+			else:
+				if tuning["style"] == "rage_hook":
+					sim.apply_hit(target, caster, INCOMING_SHOT)
+				_start_regular(reply, sim.config.move(reply), "")
+			demo_started = true
 		if (not ultimate and not caster.current_move_id.is_empty()) or (impact_tick > 0 and caster.has_status("mirror_transform")):
 			sim._unit_ai.update(sim, caster, sim.tick_delta)
 		elif reactive != "" and move.has("defense_followup") and not sim.identity.is_displaced(caster):
 			sim._unit_ai._try_defense_followup(sim, caster, sim.tick_delta, true)
+		if show_followup and tuning["style"] == "pouch_reply" and sim.is_protected(caster) and not events.has("protect_blocked"):
+			sim.apply_hit(target, caster, INCOMING_SHOT)
+		Followups.tick(sim, caster)
 		sim._tick_bubble_bursts()
 		sim._update_projectiles()
 		sim._update_telegraphs()
@@ -194,7 +219,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 			elif type == "ultimate_pulse" and event.get("move_id") == mid:
 				last_pulse = step
 			if type in ["attack_started", "attack_pattern_resolved", "damage", "heal", "blink", "knockback", "protect_blocked",
-					"projectile_cut", "projectile_dodged", "projectile_ricochet", "projectile_launched", "projectile_ended", "status_applied", "terrain_changed"]:
+					"projectile_cut", "projectile_dodged", "projectile_ricochet", "projectile_launched", "projectile_ended",
+					"status_applied", "terrain_changed", "move_followup_strike"]:
 				last_event = step
 		if step == impact_tick and pattern == "counter":
 			sim.apply_hit(target, caster, String(target.move_ids[0]))
@@ -215,7 +241,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 				and (not bool(move.get("copy_appearance", false)) or (copied_attack and not caster.identity_state.has("appearance"))) \
 				and (not bool(profile.get("trap_only", false)) or sim.field_zones.is_empty()):
 			break
-	if (ultimate and impact_tick == -1) or not _shows_reaction(reactive, events):
+	if (ultimate and impact_tick == -1) or not _shows_reaction(reactive, events) \
+			or (show_followup and not events.has("move_followup_strike")):
 		return {}
 	var name_zh: String = training.content.form_name(id)
 	var move_zh := Loc.move_name(mid)
@@ -249,6 +276,8 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 			distance = minf(distance, 89.0)
 		if move.has("rapid_attack_seconds"):
 			distance = caster.radius + target.radius + 23.0
+		if move.get("pulse_fx") == "tandem_fists":
+			direction = Vector2(0.91, -0.42).normalized()
 		if caster.form_id == "venusaur":
 			distance = float(move.get("range", 250.0)) * 0.80
 			direction = Vector2(0.42, -0.91).normalized()

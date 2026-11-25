@@ -36,6 +36,8 @@ func _initialize() -> void:
 	_test_empowered_bite()
 	_test_empowered_projectiles()
 	_test_adventure_bank_and_reflect()
+	_test_new_contact_replies()
+	_test_ribbon_and_time_echo()
 	_test_frenzy_plant_lane()
 	if failures == 0:
 		print("PASS test_attack_patterns")
@@ -767,4 +769,107 @@ func _test_adventure_bank_and_reflect() -> void:
 	_check(shot["owner_id"] == unit.id and shot["velocity"].x > 0.0, "Cross Counter sends an incoming light shot back")
 	sim.elapsed += 0.19
 	_check(sim._unit_ai._try_defense_followup(sim, unit, sim.tick_delta, true)
-		and unit.current_move_id == "canon_low_kick@hitmonchan", "a single reflection opens Hitmonchan's low kick")
+		and unit.current_move_id == "adventure_alternating_jabs", "a single reflection opens Hitmonchan's new jabs")
+
+func _advance_reply(sim, caster, seconds: float) -> void:
+	for i in ceili(seconds / sim.tick_delta):
+		sim.tick += 1
+		sim.elapsed += sim.tick_delta
+		sim._tick_statuses()
+		MoveFollowups.tick(sim, caster)
+		sim._update_telegraphs()
+
+
+func _test_new_contact_replies() -> void:
+	var adventure = cfg.for_adventure()
+	var sim = _duel("machamp", "lapras", 69.0, adventure)
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	_cast(sim, caster, "adventure_four_arm_brace")
+	_cast(sim, caster, "canon_vital_throw@machamp")
+	_check(target.has_status("stun") and _events(sim, "move_followup_strike").any(func(e): return e["style"] == "throw_grip"),
+		"Vital Throw visibly grips a nearby opponent")
+	_advance_reply(sim, caster, 0.24)
+	var landing := _events(sim, "knockback")
+	_check(landing.size() == 1 and absf(landing[0]["to"].y - landing[0]["from"].y) > 54.0,
+		"the braced throw sends the opponent sideways and beyond normal throw distance")
+	sim = _duel("machamp", "lapras", 220.0, adventure)
+	caster = sim.get_active_unit("player")
+	_cast(sim, caster, "canon_vital_throw@machamp")
+	_check(caster.state == "recovering" and _events(sim, "move_followup_strike").is_empty(),
+		"a missed throw gives the defender a recovery window")
+
+	sim = _duel("kangaskhan", "lapras", 58.0, adventure)
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	_cast(sim, caster, "adventure_pouch_stance")
+	_cast(sim, caster, "adventure_pouch_guard")
+	var hp: int = caster.hp
+	sim.apply_hit(target, caster, String(target.move_ids[0]))
+	_advance_reply(sim, caster, 0.22)
+	_check(caster.hp == hp and _events(sim, "move_followup_strike").any(func(e): return e["style"] == "pouch_reply" and e["hit"]),
+		"Pouch Stance answers one blocked nearby attack")
+	sim.apply_hit(target, caster, String(target.move_ids[0]))
+	_advance_reply(sim, caster, 0.22)
+	_check(_events(sim, "move_followup_strike").is_empty(), "a spent stance cannot trigger a second counter")
+
+	sim = _duel("hitmonchan", "lapras", 64.0, adventure)
+	caster = sim.get_active_unit("player")
+	_cast(sim, caster, "adventure_rapid_guard")
+	_cast(sim, caster, "adventure_alternating_jabs")
+	_check(_events(sim, "move_followup_strike").is_empty() and not caster.identity_state["move_followup"].has("pending"),
+		"boxing rhythm waits for the second jab")
+	_advance_reply(sim, caster, 0.48)
+	_check(_events(sim, "move_followup_strike").any(func(e): return e["style"] == "extra_jab" and e["hit"]),
+		"the second jab earns a distinct straight punch")
+
+	sim = _duel("gengar", "lapras", 73.0, adventure)
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	var ai = sim._unit_ai
+	ai._remember_evasion(sim, caster, adventure.move("adventure_shadow_slip"), target.id, "incoming")
+	ai.note_skill_dodge(sim, caster, target.id, "incoming")
+	_check(not ai._try_defense_followup(sim, caster, sim.tick_delta, true), "Shadow Slip can only reply after moving")
+	ai._remember_evasion(sim, caster, adventure.move("adventure_shadow_slip"), target.id, "incoming")
+	caster.position += Vector2(0, 25)
+	ai.note_skill_evasion_moved(caster)
+	ai.note_skill_dodge(sim, caster, target.id, "incoming")
+	sim.elapsed += 0.19
+	_check(ai._try_defense_followup(sim, caster, sim.tick_delta, true) and caster.current_move_id == "canon_poison_jab@gengar",
+		"Shadow Slip opens Poison Jab after a real dodge")
+
+
+func _test_ribbon_and_time_echo() -> void:
+	var adventure = cfg.for_adventure()
+	var sim = _duel("vaporeon", "lapras", 98.0, adventure)
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	_cast(sim, caster, "adventure_water_ribbon")
+	_advance_reply(sim, caster, 0.24)
+	_check(target.has_status("slow") and sim.telegraphs.size() == 1 and sim.telegraphs[0]["finisher"],
+		"the outgoing ribbon slows and telegraphs the pull")
+	_advance_reply(sim, caster, 0.47)
+	var pulled := _events(sim, "knockback")
+	_check(pulled.size() == 1 and pulled[0]["kind"] == "water_pull" and pulled[0]["to"].x < pulled[0]["from"].x,
+		"the return pulls a target that stays inside the lane")
+	_cast(sim, caster, "adventure_water_ribbon")
+	_advance_reply(sim, caster, 0.24)
+	target.position.y += 84.0
+	_advance_reply(sim, caster, 0.47)
+	_check(_events(sim, "knockback").is_empty(), "moving out of the ribbon avoids the pull")
+
+	sim = _duel("celebi", "lapras", 128.0, adventure)
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	_cast(sim, caster, "johto_celebi_ancient_power")
+	_check(sim.telegraphs.is_empty(), "Ancient Power fires once outside Trick Room")
+	Ultimate.add_field(sim, "time_room", caster, caster.position, 106.0, 4.0)
+	_cast(sim, caster, "johto_celebi_ancient_power")
+	var origin: Vector2 = sim.projectiles.back()["position"]
+	var path: Vector2 = sim.projectiles.back()["velocity"]
+	_check(sim.telegraphs.size() == 1, "Trick Room schedules one visible replay")
+	caster.position.y += 50.0
+	_advance_reply(sim, caster, 0.58)
+	_check(sim.projectiles.back()["position"] == origin and Vector2(sim.projectiles.back()["velocity"]).is_equal_approx(path)
+		and sim.projectiles.back()["followup_style"] == "time_echo",
+		"the echo travels the committed path independently of the caster's position")

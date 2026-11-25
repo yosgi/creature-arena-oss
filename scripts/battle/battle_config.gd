@@ -791,6 +791,7 @@ func for_adventure() -> RefCounted:
 	var sweeps := _dict(ultimates.get("sweeps"))
 	var form_signatures := _dict(ultimates.get("form_signatures"))
 	var regular_overrides := _dict(doc.get("regular_overrides"))
+	var replacements := _dict(doc.get("replacements"))
 	for id in sweeps:
 		for move_id in moves:
 			if String(move_id).get_slice("@", 0) == id and moves[move_id].get("kind") == "signature":
@@ -837,6 +838,21 @@ func for_adventure() -> RefCounted:
 						signature["beam_guardable"] = true
 					moves[variant_id] = signature
 					entry["signature"] = variant_id
+			var form_moves := _dict(replacements.get(form))
+			if not form_moves.is_empty():
+				var form_overrides := _dict(entry.get("move_overrides"))
+				var replacement_patterns := _dict(patterns.get(form))
+				for original in normal_moves:
+					var effective := String(form_overrides.get(original, original))
+					if not form_moves.has(effective):
+						continue
+					var replacement := String(form_moves[effective])
+					form_overrides[original] = replacement
+					var profile := _dict(move_defs[replacement].get("pattern"))
+					if not profile.is_empty():
+						replacement_patterns[replacement] = profile
+				entry["move_overrides"] = form_overrides
+				patterns[form] = replacement_patterns
 			var id := String(variants.get(form, base_id))
 			if not moves.has(id):
 				id = base_id

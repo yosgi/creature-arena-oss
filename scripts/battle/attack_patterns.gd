@@ -9,7 +9,7 @@ const BEAM_CLASH_HOLD := 0.42
 
 
 static func locks_facing(profile: Dictionary) -> bool:
-	return String(profile.get("kind", "")) in CONTACT + ["beam", "dash", "tail_wave"]
+	return String(profile.get("kind", "")) in CONTACT + ["beam", "dash", "tail_wave", "ribbon"]
 
 
 static func reach(profile: Dictionary, move: Dictionary) -> float:
@@ -46,6 +46,12 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 		return false # The original heal or status effect still resolves.
 	if kind in UltimatePatterns.REGULAR_EFFECTS:
 		UltimatePatterns.start_regular_effect(sim, u, move_id, profile)
+		return true
+	if kind == "ribbon":
+		var lane := beam_lane(sim, u, u.facing, move, profile)
+		lane["width"] = float(profile["width"])
+		sim.queue_attack_pattern(u, move_id, lane, profile, float(profile["delay"]))
+		sim._begin_recovery(u, float(profile["delay"]) + float(profile["interval"]) + 0.08)
 		return true
 	if kind in CONTACT or kind == "beam":
 		if kind == "beam":
@@ -127,6 +133,13 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 			angle += spread * (float(shot) / float(count - 1) - 0.5)
 		sim._launch_projectile(u, aim, velocity, u.target_id, move_id, move, angle,
 			float(profile.get("scale", 1.0)), float(profile.get("hit_radius", 0.0)), "", profile)
+	if profile.get("time_echo", false) and UltimatePatterns.in_own_time_room(sim, u):
+		var shot: Dictionary = sim.projectiles.back()
+		var lane := beam_lane(sim, u, Vector2(shot["velocity"]).normalized(), move, profile)
+		lane["origin"] = shot["position"]
+		lane["shape"] = "line"
+		lane["width"] = 14.0
+		sim.queue_attack_pattern(u, move_id, lane, profile, 0.54)
 
 
 static func _bank_aim(sim, u, target, profile: Dictionary, move: Dictionary) -> Vector2:
@@ -177,6 +190,14 @@ static func _contact(sim, u, move_id: String, move: Dictionary, profile: Diction
 static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictionary, partner_hit: int = -1) -> int:
 	var kind := String(profile["kind"])
 	var scale := float(profile.get("finisher_scale", profile.get("scale", 1.0))) if bool(shape.get("finisher", false)) else float(profile.get("scale", 1.0))
+	if profile.get("time_echo", false):
+		var origin: Vector2 = shape["origin"]
+		var aim: Vector2 = origin + Vector2(shape["direction"]) * float(shape["length"])
+		var echo := profile.duplicate()
+		echo["followup_style"] = "time_echo"
+		sim._launch_projectile(u, aim, Vector2.ZERO, "", move_id, sim.config.move(move_id), 0.0, 0.47, 0.0, "", echo, origin)
+		sim.emit_event("attack_pattern_resolved", shape)
+		return 0
 	var cut := int(profile.get("clear", 0))
 	var hit_count := 0
 	if cut > 0:
@@ -238,10 +259,24 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 	for target in sim.enemy_on_field_units(u.side):
 		if not target.is_targetable() or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
 			continue
-		if sim.apply_hit(u, target, move_id, true, partner_hit, scale) > 0:
+		var short_throw := bool(profile.get("throw", false))
+		var tag := "short_throw" if short_throw else ""
+		if sim.apply_hit(u, target, move_id, true, partner_hit, scale * (0.52 if short_throw else 1.0), true, "",
+				shape.get("direction", u.facing), false, tag) > 0:
 			hit_count += 1
 			var push := float(profile.get("push", 0.0))
-			var chained: bool = sim.queue_move_followup_hit(u, target, move_id, shape.get("direction", u.facing))
+			var chained := false
+			if short_throw:
+				chained = sim.queue_short_throw(u, target, move_id, shape.get("direction", u.facing))
+			elif kind == "ribbon":
+				if shape.get("finisher", false):
+					var pull: Vector2 = target.position.direction_to(shape["origin"])
+					var distance: float = minf(29.0, target.position.distance_to(shape["origin"]) - u.radius - target.radius)
+					sim.identity.push(sim, target, u, pull, distance, 0.22, "water_pull")
+				else:
+					sim.apply_status(target, "slow", 0.53, u.id, move_id)
+			else:
+				chained = sim.queue_move_followup_hit(u, target, move_id, shape.get("direction", u.facing), bool(shape.get("finisher", false)))
 			if push > 0.0 and target.is_alive() and not chained:
 				var direction: Vector2 = (target.position - Vector2(shape.get("center", u.position))).normalized()
 				sim.identity.push(sim, target, u, direction, push, 0.14, "push")
@@ -251,6 +286,13 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			sim.damage_barrel(barrel, maxi(1, roundi(float(sim.barrel_damage(u, move_id, partner_hit)) * scale)), u)
 	if kind == "bomb" and profile.has("field"):
 		UltimatePatterns.add_field(sim, String(profile["field"]), u, shape["center"], float(shape["radius"]), float(profile["field_duration"]))
+	if kind == "ribbon" and not shape.get("finisher", false):
+		var retrace := shape.duplicate()
+		retrace.erase("id")
+		retrace.erase("time_left")
+		retrace.erase("windup")
+		retrace["finisher"] = true
+		sim.queue_attack_pattern(u, move_id, retrace, profile, float(profile["interval"]))
 	sim._process_faints()
 	return hit_count
 

@@ -194,6 +194,12 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 		return ""
 	if bool(ev.get("refreshed", false)) and str(ev.get("type", "")) == "status_applied":
 		return ""
+	if str(ev.get("type", "")) == "ultimate_pulse":
+		match str(ev.get("move_id", "")):
+			"adventure_tandem_strike":
+				return "hit_light" if int(ev.get("pulse", 0)) == 0 else "hit_heavy"
+			"canon_thunder@jolteon":
+				return "hit_heavy" if int(ev.get("pulse", 0)) == 3 else "hit_light"
 	if str(ev.get("type", "")) == "damage" and int(ev.get("amount", 0)) > 0:
 		if ev.get("followup_style", "") in ["claw", "bite"]:
 			return "hit_heavy"
