@@ -27,7 +27,7 @@ static func observed_position(sim, enemy, seconds: float) -> Vector2:
 	if enemy.state in ["attacking", "recovering", "channeling", "hurt", "entering"] or sim.is_incapacitated(enemy):
 		velocity = Vector2.ZERO
 	var delta: Vector2 = (velocity * maxf(0.0, seconds)).limit_length(MAX_LEAD_PX)
-	return sim.arena.clamp_to_bounds(enemy.position + delta, enemy.radius)
+	return sim.arena.clamp_unit(enemy.position + delta, enemy.radius)
 
 static func intercept_position(sim, u, enemy, reach: float) -> Vector2:
 	var relative: Vector2 = enemy.position - u.position
@@ -132,7 +132,7 @@ static func escape_plan(sim, u, primary: Dictionary, seen: Dictionary, heading: 
 		# Account for turning before promising an escape the unit cannot execute.
 		var turn := absf(heading.angle_to(direction)) / deg_to_rad(600.0) if heading.length_squared() > 0.5 else 0.0
 		var travel := speed * maxf(0.0, horizon - turn * 0.5)
-		var candidate: Vector2 = sim.arena.clamp_to_bounds(u.position + direction * travel, u.radius + 4.0)
+		var candidate: Vector2 = sim.arena.clamp_unit(u.position + direction * travel, u.radius, 4.0)
 		var cost := path_cost(sim, u, candidate, horizon, dangers)
 		if candidate.distance_to(u.position) < 5.0:
 			continue

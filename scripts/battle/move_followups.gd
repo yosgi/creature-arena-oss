@@ -95,15 +95,16 @@ static func fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary,
 	if heading.is_zero_approx():
 		heading = u.facing
 	if tuning["style"] == "water_flank":
-		var lead_shot := {"kind": "wave", "shape": "ring", "weight": 2, "speed": 320.0}
+		var lead_shot: Dictionary = sim.scatter_profile({"kind": "wave", "shape": "ring", "weight": 2, "speed": 320.0})
 		sim._launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id,
 			move_id, move, 0.0, 1.0, 12.0, "", lead_shot)
 		var central: Dictionary = sim.projectiles.back()
 		_queue(sim, u, u.target_id, move_id, Vector2(central["velocity"]).normalized(), float(tuning["delay"]))
+		u.identity_state["move_followup"]["pending"]["scatter_id"] = lead_shot["scatter_id"]
 		return true
 	# All five flames telegraph around the caster. The second group waits on the flanks.
 	var angles := [-15.0, 15.0, -98.0, 98.0, 180.0]
-	var shot := profile.duplicate()
+	var shot: Dictionary = sim.scatter_profile(profile)
 	for i in angles.size():
 		var ray := heading.rotated(deg_to_rad(angles[i]))
 		var spawn: Vector2 = sim.arena.clamp_to_bounds(u.position + ray * float(profile["offset_radius"]), 1.0)
@@ -145,8 +146,8 @@ static func tick(sim, u) -> void:
 		var side := direction.orthogonal()
 		var point: Vector2 = grabbed.position
 		var shove := 62.0 if pending["strong"] else 40.0
-		var clockwise: Vector2 = sim.arena.clamp_to_bounds(point + side * shove, grabbed.radius)
-		var counterclockwise: Vector2 = sim.arena.clamp_to_bounds(point - side * shove, grabbed.radius)
+		var clockwise: Vector2 = sim.arena.clamp_unit(point + side * shove, grabbed.radius)
+		var counterclockwise: Vector2 = sim.arena.clamp_unit(point - side * shove, grabbed.radius)
 		if clockwise.distance_squared_to(point) < counterclockwise.distance_squared_to(point):
 			side = -side
 		var dealt: int = sim.apply_hit(u, grabbed, move_id, true, -1, 1.03 if pending["strong"] else 0.65, false, "", side, false, "short_throw")
@@ -155,13 +156,13 @@ static func tick(sim, u) -> void:
 				sim.identity.push(sim, grabbed, u, side, shove, 0.16, "short_throw")
 			sim.emit_event("move_followup_strike", {"unit_id": u.id, "side": u.side, "move_id": move_id,
 				"style": "throw_finish", "origin": point, "direction": side,
-				"position": sim.arena.clamp_to_bounds(point + side * shove, grabbed.radius), "hit": true})
+				"position": sim.arena.clamp_unit(point + side * shove, grabbed.radius), "hit": true})
 		sim._process_faints()
 		return
 	var style := String(tuning["style"])
 	var scale := float(tuning["scale"])
 	if style == "water_flank":
-		var flank := {"kind": "dart", "shape": "droplet", "speed": 350.0, "followup_style": style}
+		var flank := {"kind": "dart", "shape": "droplet", "speed": 350.0, "followup_style": style, "scatter_id": pending.get("scatter_id", "")}
 		var aim: Vector2 = u.position + direction * 130.0
 		for angle in [-16.0, 16.0]:
 			sim._launch_projectile(u, aim, Vector2.ZERO, target_id, move_id, move,
@@ -170,7 +171,7 @@ static func tick(sim, u) -> void:
 	var target = sim.units.get(target_id)
 	var reaches := false
 	if target != null and target.is_targetable():
-		if style == "pounce":
+		if style in ["pounce", "horn_shove"]:
 			var offset: Vector2 = target.position - u.position
 			reaches = offset.length() <= u.radius + target.radius + 32.0 and direction.dot(offset.normalized()) > 0.6
 		else:

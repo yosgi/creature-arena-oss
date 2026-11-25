@@ -1,14 +1,16 @@
 {
   "zh": [
-    "单人冒险和训练有六种新的强化架势。毒针补刺、架角顶撞、护崽反击、受击还手、四臂重摔与追加直拳各有不同条件。",
-    "怪力的借力摔会扣人侧摔。火暴猴踢倒与快拳郎左右刺拳分开，耿鬼成功影遁后可以接毒击。",
-    "水伊布的回水带出程减速、回程拉近，时拉比能在自己的戏法空间里重放原始之力。幼基拉斯的弹墙招式改名为弹壁碎石。",
-    "袋兽亲子连拳、雷伊布打雷、火伊布闪焰冲锋和拉普拉斯冰冻光束重新编排节奏，并更新了招式图鉴。"
+    "快拳郎的左右刺拳现在有四次独立命中，每拳的伤害相应降低。尼多王的超级角击和钻角犀兽的滚岩冲阵也有新演出。",
+    "散射第一发命中更重，同一目标吃到同轮的后续弹道时伤害逐次衰减。",
+    "反射壁可以连续弹回多发普通弹道。反弹会朝向发射者，折返后更容易看清。",
+    "属性场地只强化匹配的宝可梦和招式，战场四周给血条和模型留出一个身位。",
+    "招式图鉴缩小标题，切换招式时立即显示效果说明。"
   ],
   "en": [
-    "Six distinct stances in Solo Adventure and Training add flanking needles, a horn shove, a guarded reply, a payback strike, a stronger throw, or an extra jab.",
-    "Machamp grabs and throws sideways, Primeape and Hitmonchan have distinct basic attacks, and Gengar can answer a successful Shadow Slip with Poison Jab.",
-    "Vaporeon’s Water Ribbon slows on the way out and pulls on the way back. Celebi can replay Ancient Power in its own Trick Room. Larvitar’s bank shot has a new name.",
-    "Kangaskhan, Jolteon, Flareon, and Lapras have refreshed ultimate choreography. The move gallery has updated clips."
+    "Hitmonchan's Alternating Jabs now checks four lighter hits. Nidoking charges with a horn drill, and Rhydon scatters five rocks.",
+    "Scatter hits deal progressively less damage to the same target within one volley.",
+    "Reflect can now redirect multiple regular projectiles toward their shooters with clearer visuals.",
+    "Elemental fields affect matching Pokémon and moves. Fighters leave a body-width gap at the arena rim.",
+    "The move gallery has a smaller header and updates the description whenever a move is selected."
   ]
 }

@@ -118,7 +118,7 @@
     if (pending || installing || !validBuild(current.source_commit)) return;
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 8000);
-    pending = fetch("/version.json", { cache: "no-store", signal: abort.signal })
+    pending = fetch(new URL("version.json", document.baseURI), { cache: "no-store", signal: abort.signal })
       .then(response => {
         if (!response.ok) throw new Error("Version unavailable");
         return response.json();

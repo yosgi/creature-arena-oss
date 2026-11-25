@@ -237,7 +237,7 @@ func _tick_motion(sim, u, dt: float) -> void:
 		m.erase("delay")
 		dt = maxf(0.0, dt - delay)
 		_emit_knockback(sim, u, str(m["source_id"]), velocity * remaining, remaining, str(m["kind"]))
-	u.position = sim.arena.clamp_to_bounds(u.position + velocity * minf(dt, remaining), u.radius)
+	u.position = sim.arena.clamp_unit(u.position + velocity * minf(dt, remaining), u.radius)
 	m["t"] = remaining - dt
 	if float(m["t"]) <= TIME_EPSILON:
 		u.identity_state["motion"] = {}
@@ -779,7 +779,7 @@ func _run_effect(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid:
 					var d2: Vector2 = t4.position - u.position
 					d2 = d2.normalized() if d2.length_squared() > 0.0001 else u.facing
 					var from: Vector2 = t4.position
-					t4.position = sim.arena.clamp_to_bounds(u.position + d2 * (u.radius + t4.radius + CONTACT_GAP), t4.radius)
+					t4.position = sim.arena.clamp_unit(u.position + d2 * (u.radius + t4.radius + CONTACT_GAP), t4.radius)
 					t4.identity_state["motion"] = {}
 					sim.emit_event("knockback", {"unit_id": t4.id, "side": t4.side, "source_id": u.id, "from": from, "to": t4.position,
 						"distance": from.distance_to(t4.position), "duration": 0.0, "kind": "grab"})
@@ -935,7 +935,7 @@ func push(sim, target, source, dir: Vector2, distance: float, duration: float, k
 
 func _emit_knockback(sim, target, source_id: String, offset: Vector2, duration: float, kind: String) -> Vector2:
 	var from: Vector2 = target.position
-	var to: Vector2 = sim.arena.clamp_to_bounds(from + offset, target.radius)
+	var to: Vector2 = sim.arena.clamp_unit(from + offset, target.radius)
 	sim.emit_event("knockback", {"unit_id": target.id, "side": target.side, "source_id": source_id,
 		"from": from, "to": to, "distance": from.distance_to(to), "duration": duration, "kind": kind})
 	return to
@@ -970,7 +970,7 @@ func _self_dash(sim, u, ef: Dictionary, ctx: Dictionary, out: Dictionary) -> voi
 			if t != null:
 				dist = minf(dist, maxf(0.0, u.position.distance_to(t.position) - u.radius - t.radius - CONTACT_GAP))
 	push(sim, u, u, dir, dist, float(ef.get("duration", 0.25)), "self_dash")
-	out["to"] = sim.arena.clamp_to_bounds(u.position + dir * dist, u.radius)
+	out["to"] = sim.arena.clamp_unit(u.position + dir * dist, u.radius)
 
 
 # 侧移方向：与 fwd 垂直，选落点离墙更远的一侧；两侧相同时交替（identity_state.temp 之外单独记 strafe_sign）。
@@ -979,8 +979,8 @@ func _side_dir(sim, u, fwd: Vector2, dist: float) -> Vector2:
 	var sign := float(_st(u, "timers").get("@strafe_sign", 1.0))
 	var a: Vector2 = u.position + perp * sign * dist
 	var b: Vector2 = u.position - perp * sign * dist
-	var ca: Vector2 = sim.arena.clamp_to_bounds(a, u.radius)
-	var cb: Vector2 = sim.arena.clamp_to_bounds(b, u.radius)
+	var ca: Vector2 = sim.arena.clamp_unit(a, u.radius)
+	var cb: Vector2 = sim.arena.clamp_unit(b, u.radius)
 	var la: float = ca.distance_to(u.position)
 	var lb: float = cb.distance_to(u.position)
 	var pick := sign
@@ -1024,7 +1024,7 @@ func _blink(sim, u, ef: Dictionary, ctx: Dictionary, out: Dictionary) -> void:
 
 func blink_to(sim, u, point: Vector2, mode: String) -> Vector2:
 	var from: Vector2 = u.position
-	var dest: Vector2 = sim.arena.clamp_to_bounds(point, u.radius)
+	var dest: Vector2 = sim.arena.clamp_unit(point, u.radius)
 	if from.distance_to(dest) > lim(sim, "blink_max") + 0.5:
 		dest = from + (dest - from).normalized() * lim(sim, "blink_max")
 	sim.cancel_dash(u)
@@ -1040,7 +1040,7 @@ func _line_of_fire_point(sim, u, t, dist: float) -> Vector2:
 	var best: Vector2 = u.position
 	var best_cost := INF
 	for i in 12:
-		var p: Vector2 = sim.arena.clamp_to_bounds(u.position + Vector2.RIGHT.rotated(TAU * float(i) / 12.0) * dist, u.radius)
+		var p: Vector2 = sim.arena.clamp_unit(u.position + Vector2.RIGHT.rotated(TAU * float(i) / 12.0) * dist, u.radius)
 		var cost: float = absf(p.distance_to(t.position) - t.radius - u.radius - u.preferred_range)
 		if line_blocked(sim, u, p, t):
 			cost += 1000.0

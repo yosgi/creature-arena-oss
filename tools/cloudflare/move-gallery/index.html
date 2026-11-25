@@ -11,10 +11,7 @@
   <main class="gallery">
     <header class="masthead">
       <a class="back" href="/" data-english="← Back to game">← 返回游戏</a>
-      <div class="intro">
-        <h1 data-english="Move Gallery">招式图鉴</h1>
-        <p data-english="Solo Adventure final forms · Basic attacks, skills and ultimates">单人冒险最终形态 · 普攻、技能和大招</p>
-      </div>
+      <h1 data-english="Move Gallery">招式图鉴</h1>
     </header>
     <p id="status" role="status" data-english="Loading the move gallery…">正在加载招式图鉴…</p>
     <section id="viewer" class="viewer" aria-labelledby="move-name" hidden>
@@ -24,15 +21,13 @@
         <label for="move" data-english="Move">招式</label>
         <select id="move"></select>
       </div>
+      <p class="effect" id="move-effect" aria-live="polite"></p>
       <div class="stage">
         <img id="clip" width="440" height="530" alt="">
         <p id="clip-error" role="status" data-english="The animation could not load. Try again." hidden>动图加载失败，可以再试一次。</p>
       </div>
       <div class="details">
-        <div class="name">
-          <p id="fighter"></p>
-          <h2 id="move-name" aria-live="polite"></h2>
-        </div>
+        <h2 id="move-name"></h2>
         <button id="play" type="button" class="play">停止播放</button>
         <nav class="paging" aria-label="切换宝可梦">
           <button id="previous" type="button" data-english="← Previous">← 上一只</button>

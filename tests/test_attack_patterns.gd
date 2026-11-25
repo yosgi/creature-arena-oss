@@ -38,6 +38,8 @@ func _initialize() -> void:
 	_test_adventure_bank_and_reflect()
 	_test_new_contact_replies()
 	_test_ribbon_and_time_echo()
+	_test_scatter_and_repeat_reflection()
+	_test_unit_boundary()
 	_test_frenzy_plant_lane()
 	if failures == 0:
 		print("PASS test_attack_patterns")
@@ -818,10 +820,12 @@ func _test_new_contact_replies() -> void:
 	_cast(sim, caster, "adventure_rapid_guard")
 	_cast(sim, caster, "adventure_alternating_jabs")
 	_check(_events(sim, "move_followup_strike").is_empty() and not caster.identity_state["move_followup"].has("pending"),
-		"boxing rhythm waits for the second jab")
-	_advance_reply(sim, caster, 0.48)
+		"boxing rhythm waits for the final jab")
+	_advance_reply(sim, caster, 0.33)
+	_check(_events(sim, "move_followup_strike").is_empty(), "the first two punches cannot trigger the finisher")
+	_advance_reply(sim, caster, 0.45)
 	_check(_events(sim, "move_followup_strike").any(func(e): return e["style"] == "extra_jab" and e["hit"]),
-		"the second jab earns a distinct straight punch")
+		"the fourth jab earns a distinct straight punch")
 
 	sim = _duel("gengar", "lapras", 73.0, adventure)
 	caster = sim.get_active_unit("player")
@@ -873,3 +877,45 @@ func _test_ribbon_and_time_echo() -> void:
 	_check(sim.projectiles.back()["position"] == origin and Vector2(sim.projectiles.back()["velocity"]).is_equal_approx(path)
 		and sim.projectiles.back()["followup_style"] == "time_echo",
 		"the echo travels the committed path independently of the caster's position")
+
+func _test_scatter_and_repeat_reflection() -> void:
+	var sim = _duel("rhydon", "lapras", 94.0, cfg.for_adventure())
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var move_id := "adventure_rolling_boulder"
+	_cast(sim, caster, move_id)
+	var projectiles: Array = sim.projectiles.duplicate()
+	_check(projectiles.size() == 5 and not str(projectiles[0]["scatter_id"]).is_empty(), "five loose rocks share a single blast")
+	for tick in 10:
+		sim._update_projectiles()
+	var hits := _events(sim, "damage").filter(func(e): return e.get("move_id") == move_id)
+	_check(hits.size() >= 2 and int(hits[0]["amount"]) > int(hits[-1]["amount"]),
+		"additional rocks hitting the same target do less damage than the first")
+
+	sim = _duel("chikorita", "chikorita", 94.0, cfg.for_adventure())
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	sim.apply_status(caster, "mirror_wall", 4.0, caster.id)
+	sim.apply_status(target, "mirror_wall", 4.0, target.id)
+	sim.projectiles = [_shot("mirror_1", caster, caster.position + Vector2(18, 0), Vector2.RIGHT * 360.0)]
+	for tick in 50:
+		sim._update_projectiles()
+	var returns := _events(sim, "projectile_deflected")
+	_check(returns.size() == 3 and returns.map(func(e): return e["reflect_count"]) == [1, 2, 3],
+		"one projectile can be reflected twice more, with a finite bounce cap")
+	sim.projectiles = [_shot("mirror_2", caster, target.position - Vector2(24, 0), Vector2.RIGHT * 360.0),
+		_shot("mirror_3", caster, target.position - Vector2(24, 5), Vector2.RIGHT * 360.0)]
+	for tick in 5:
+		sim._update_projectiles()
+	_check(_events(sim, "projectile_deflected").size() == 2, "one mirror wall can return multiple shots")
+
+
+func _test_unit_boundary() -> void:
+	var sim = _duel("rhydon", "lapras")
+	var unit = sim.get_active_unit("player")
+	var edge: float = unit.radius * 2.0
+	var corner := Vector2(-60.0, -60.0)
+	_check(sim.arena.resolve_move(Vector2(80, 80), corner, unit.radius) == Vector2(edge, edge),
+		"unit movement leaves one full body width from the rim")
+	_check(sim.arena.clamp_to_bounds(corner, 0.0) == Vector2.ZERO,
+		"projectile and field bounds still use the visible edge")

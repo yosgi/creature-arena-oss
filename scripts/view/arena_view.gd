@@ -926,6 +926,9 @@ func handle_event(ev: Dictionary) -> void:
 				_fx.spawn_signature_scene(dash_styles[dash_move], feet - Vector2(0, 19), feet + axis * 60.0 - Vector2(0, 19), 47.0, 0.55, true)
 			if v != null and dash_move == "johto_feraligatr_waterfall":
 				v.waterfall_left = 0.4
+			if v != null and _move(dash_move).get("impact_fx") == "horn_drill":
+				v.horn_drill_left = 0.29
+				v.horn_drill_heading = axis
 			if v != null and dash_move == "adventure_wing_rush":
 				v.wing_rush_left = 0.36
 				v.wing_rush_heading = axis
@@ -1851,6 +1854,7 @@ func _sync_units(delta: float) -> void:
 		v.update(delta, u)
 		if on_field and was_visible and v.faint_time < 0.0 and _is_fast_movement(u):
 			_sample_speed_trail(str(uid), v, before_pos, delta)
+		v.horn_drill_left = maxf(0.0, v.horn_drill_left - delta) if v.state == "attacking" else 0.0
 		v.wing_rush_left = maxf(0.0, v.wing_rush_left - delta)
 		if v.state != "attacking":
 			v.wing_rush_left = 0.0
@@ -2108,10 +2112,10 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 		_proj_track.erase(id)
 		_projectile_paths.erase(id)
 		var heading := dir_to_display(_vec(ev["direction"]))
-		var tint := _side_color(str(ev.get("side", "")))
-		_fx.spawn_hit_arc(point, heading, 24.0, 5.0, tint.lightened(0.2), 0.20, false)
-		_fx.spawn_sparks(point, tint.lightened(0.35), 7, 36.0, 0.20)
-		_camera_interaction(ground, 2)
+		var tint := _side_color(str(ev.get("side", ""))).lightened(0.35)
+		_fx.spawn_hit_arc(point, heading, 29.0, 5.5, tint, 0.25, false)
+		_fx.spawn_streak(point, point + heading * 57.0, tint.lightened(0.30), 0.26)
+		_fx.spawn_sparks(point, tint, 8, 40.0, 0.23)
 		return
 	if kind == "projectile_ricochet":
 		var direction := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
@@ -2439,7 +2443,7 @@ func _show_damage(ev: Dictionary) -> void:
 				"speed_hit", "wing_rush":
 					_fx.spawn_streak(hit_pos - axis * 30.0, hit_pos + axis * 28.0, Color("e3fffd"), 0.19)
 					_fx.spawn_hit_arc(hit_pos, axis, 27.0 if impact_style == "wing_rush" else 17.0, 4.0, Color("d1faf5"), 0.22)
-				"needle_jab", "horn_drive", "hook_fist":
+				"needle_jab", "horn_drive", "horn_drill", "hook_fist":
 					if not has_sweep:
 						var style := "jab_trail" if impact_style == "hook_fist" else "pierce_trail"
 						_fx.spawn_signature_scene(style, hit_pos - axis * 31.0, hit_pos + axis * 13.0, 19.0, 0.21, true, "", col)
@@ -4799,6 +4803,8 @@ func _draw_units() -> void:
 			b -= 1
 		_order[b + 1] = item
 	for v in _order:
+		if v.horn_drill_left > 0.0:
+			EffectLayer.draw_horn_drill(ci, _body(v) + v.horn_drill_heading * v.radius * 0.42, v.horn_drill_heading, _time)
 		if v.wing_rush_left > 0.0:
 			EffectLayer.draw_wing_rush(ci, _body(v), v.wing_rush_heading, v.radius + 18.0, _time, clampf(v.wing_rush_left * 5.0, 0.0, 1.0))
 		var toss := UltimatePatterns.toss_for_unit(sim, str(v.unit_id)) if v.hop_height > 0.0 else {}
@@ -4840,8 +4846,9 @@ func _draw_units() -> void:
 	_draw_projectiles(ci)
 	# 10. HP 条、定位 / 伙伴徽章、阶段星标、个性计数标记
 	_counter_pips = []
+	var bar_bounds := Rect2(Vector2.ZERO, arena_size)
 	for v in _order:
-		v.draw_hp_bar(ci, _side_color(v.side), _partner_color(v.side))
+		v.draw_hp_bar(ci, _side_color(v.side), _partner_color(v.side), bar_bounds)
 		if not v.last_pips.is_empty():
 			_counter_pips.append({"unit_id": str(v.unit_id), "pips": v.last_pips})
 

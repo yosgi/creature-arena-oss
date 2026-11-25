@@ -2468,6 +2468,21 @@ static func draw_volt_mesh(ci: CanvasItem, center: Vector2, radius: float, clock
 		ci.draw_line(frame[0].lerp(frame[3], t), frame[1].lerp(frame[2], t), ink, 2.4, true)
 
 
+static func draw_horn_drill(ci: CanvasItem, origin: Vector2, axis: Vector2, time: float) -> void:
+	var normal := axis.orthogonal()
+	var tip := origin + axis * 62.0
+	ci.draw_colored_polygon(PackedVector2Array([origin + normal * 21.0, tip, origin - normal * 21.0]), Color("b987ff", 0.48))
+	ci.draw_line(origin, tip, Color("f4d6ff", 0.90), 5.0, true)
+	for blade in 2:
+		var coil := PackedVector2Array()
+		for i in 19:
+			var t := float(i) / 18.0
+			var spiral := sin(time * 49.0 + t * TAU * 1.65 + float(blade) * PI)
+			coil.append(origin.lerp(tip, t) + normal * spiral * (1.0 - t) * 21.0)
+		ci.draw_polyline(coil, Color("f2ceff") if blade == 0 else Color("8659dc"), 3.4, true)
+	ci.draw_circle(tip, 4.0, Color("fff5ff"))
+
+
 static func draw_mirror_wall(ci: CanvasItem, center: Vector2, heading: Vector2, radius: float) -> void:
 	var at := center + heading * 25.0
 	var edge := heading.orthogonal() * radius

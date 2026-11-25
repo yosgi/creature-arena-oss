@@ -121,7 +121,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				effect["dash_destination"] = Vector2(tele["origin"]) + direction * float(tele["length"])
 			if float(mv.get("charge_seconds", 0.0)) > 0.0:
 				var start: Vector2 = caster.position
-				var endpoint: Vector2 = sim.arena.clamp_to_bounds(Vector2(tele["origin"]) + direction * float(tele["length"]), caster.radius)
+				var endpoint: Vector2 = sim.arena.clamp_unit(Vector2(tele["origin"]) + direction * float(tele["length"]), caster.radius)
 				effect["center"] = endpoint
 				effect["dash_destination"] = endpoint
 				effect["length"] = start.distance_to(endpoint)
@@ -267,7 +267,7 @@ static func tick(sim) -> void:
 				continue
 			var progress := clampf(float(e["age"]) / float(e["duration"]), 0.0, 1.0)
 			var approach: Vector2 = Vector2(e["center"]) - Vector2(e["direction"]) * (caster.radius + grabbed.radius + 3.0)
-			caster.position = sim.arena.clamp_to_bounds(Vector2(e["origin"]).lerp(approach, smoothstep(0.0, 0.34, progress)), caster.radius)
+			caster.position = sim.arena.clamp_unit(Vector2(e["origin"]).lerp(approach, smoothstep(0.0, 0.34, progress)), caster.radius)
 		if String(e["pattern"]) == "quake":
 			var interval: float = float(e["interval"])
 			var count := maxi(1, roundi(float(e["duration"]) / interval))
@@ -279,7 +279,7 @@ static func tick(sim) -> void:
 			var travel := (float(hop) + eased) / float(count)
 			if bool(e.get("continuous_travel", false)):
 				travel = clampf(float(e["age"]) / float(e["duration"]), 0.0, 1.0)
-			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, travel), caster.radius)
+			caster.position = sim.arena.clamp_unit(origin.lerp(destination, travel), caster.radius)
 		if e.has("charge_front"):
 			_advance_signature_charge(sim, caster, e)
 		if e.has("wave_front"):
@@ -374,14 +374,14 @@ static func start_regular_effect(sim, caster, move_id: String, profile: Dictiona
 		var target = sim.units.get(caster.target_id)
 		var aim: Vector2 = target.position if target != null else caster.position + caster.facing * float(profile["reach"])
 		var distance: float = minf(caster.position.distance_to(aim), float(profile["reach"]) + caster.radius)
-		effect["center"] = sim.arena.clamp_to_bounds(caster.position + caster.position.direction_to(aim) * distance, caster.radius)
+		effect["center"] = sim.arena.clamp_unit(caster.position + caster.position.direction_to(aim) * distance, caster.radius)
 		effect["radius"] = float(profile.get("radius", 52.0))
 	if kind == "rebound_combo":
 		effect["count"] = sim.rng.randi_range(3, 5)
 		effect["duration"] = float(effect["count"]) * interval
 	if kind == "copy_echo":
 		effect["echo_sprite"] = sim.random_copy_sprite(caster)
-		effect["origin"] = sim.arena.clamp_to_bounds(caster.position + caster.facing.orthogonal() * 22.0, caster.radius)
+		effect["origin"] = sim.arena.clamp_unit(caster.position + caster.facing.orthogonal() * 22.0, caster.radius)
 		var lead := {"shape": "circle", "origin": caster.position, "center": caster.position, "length": effect["length"], "radius": effect["length"]}
 		sim.resolve_regular_pulse(caster, move_id, lead)
 	if kind != "orbiting_blades":
@@ -397,7 +397,7 @@ static func start_regular_effect(sim, caster, move_id: String, profile: Dictiona
 static func _rebound_point(sim, caster, effect: Dictionary, beat: int) -> Vector2:
 	var axis: Vector2 = effect["direction"]
 	var sign_side := 1.0 if beat % 2 == 0 else -1.0
-	return sim.arena.clamp_to_bounds(Vector2(effect["center"]) + axis * sign_side * 24.0 + axis.orthogonal() * sign_side * 16.0, caster.radius)
+	return sim.arena.clamp_unit(Vector2(effect["center"]) + axis * sign_side * 24.0 + axis.orthogonal() * sign_side * 16.0, caster.radius)
 
 
 static func breath_geometry(effect: Dictionary, bounds: Vector2) -> Dictionary:
@@ -610,7 +610,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		"dash", "ricochet":
 			var to: Vector2 = e.get("dash_destination", e["center"]) if pattern == "dash" else Vector2(sim.arena.size.x * (0.82 if pulse_index % 2 == 0 else 0.18), sim.arena.size.y * (0.25 if pulse_index % 2 == 0 else 0.75))
 			var start: Vector2 = caster.position
-			caster.position = sim.arena.clamp_to_bounds(to, caster.radius)
+			caster.position = sim.arena.clamp_unit(to, caster.radius)
 			center = start.lerp(caster.position, 0.5)
 			line = true
 			direction = (caster.position - start).normalized()
@@ -618,7 +618,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			e["origin"] = start
 		"slam":
 			center = Vector2(e["center"].x, sim.arena.size.y * (0.2 if pulse_index % 2 == 0 else 0.8))
-			caster.position = sim.arena.clamp_to_bounds(center, caster.radius)
+			caster.position = sim.arena.clamp_unit(center, caster.radius)
 			radius = 80.0
 		"quake":
 			center = caster.position
@@ -825,14 +825,7 @@ static func speed_mult(sim, unit) -> float:
 		if field["kind"] == "sand_trap" and not sim.same_team(unit.side, field["side"]) \
 				and unit.position.distance_to(field["center"]) <= float(field["radius"]) + unit.radius:
 			return 0.63
-	match _field_at(sim, unit):
-		"water": return 1.15
-		"ice": return 0.8
-		"lava": return 0.9
-	return 1.0
-
-static func dash_mult(sim, unit) -> float:
-	return 0.65 if _field_at(sim, unit) == "ice" else 1.0
+	return 1.15 if _field_at(sim, unit) == "water" and unit.has_type("water") else 1.0
 
 static func action_interval_mult(sim, unit) -> float:
 	if _field_at(sim, unit) != "time_room":
@@ -843,17 +836,16 @@ static func attack_mult(sim, attacker, move_type: String) -> float:
 	var kind := _field_at(sim, attacker)
 	if kind == "electric" and move_type == "electric": return 1.2
 	if kind == "lava" and move_type == "fire": return 1.18
-	if kind == "water" and move_type == "fire": return 0.8
 	if kind == "mist" and move_type == "psychic": return 1.18
 	return 1.0
 
 static func defense_mult(sim, target) -> float:
-	return 0.85 if _field_at(sim, target) == "rock" else 1.0
+	return 0.85 if _field_at(sim, target) == "rock" and target.has_type("rock") else 1.0
 
 static func status_duration_mult(sim, target, status_id: String) -> float:
 	var kind := _field_at(sim, target)
-	if kind == "water" and status_id == "burn": return 0.5
-	if kind == "rock" and ["stun", "freeze", "sleep", "paralysis"].has(status_id): return 0.7
+	if kind == "water" and target.has_type("water") and status_id == "burn": return 0.5
+	if kind == "rock" and target.has_type("rock") and ["stun", "freeze", "sleep", "paralysis"].has(status_id): return 0.7
 	return 1.0
 
 static func target_penalty(sim, target, reacquiring: bool) -> float:
@@ -875,7 +867,7 @@ static func intercept_clone(sim, target, move_id: String, move: Dictionary) -> b
 	return false
 
 static func chain_hit(sim, attacker, first_target, move_id: String) -> void:
-	if _field_at(sim, attacker) != "electric" or String(sim.config.move(move_id).get("type", "")) != "electric":
+	if not attacker.has_type("electric") or _field_at(sim, attacker) != "electric" or String(sim.config.move(move_id).get("type", "")) != "electric":
 		return
 	var other = null
 	var dist := 110.0 * 110.0

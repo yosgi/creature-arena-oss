@@ -50,6 +50,14 @@ func clamp_to_bounds(p: Vector2, radius: float) -> Vector2:
 	return Vector2(clampf(p.x, radius, maxf(radius, size.x - radius)), clampf(p.y, radius, maxf(radius, size.y - radius)))
 
 
+func clamp_unit(p: Vector2, radius: float, padding: float = 0.0) -> Vector2:
+	return clamp_to_bounds(p, radius * 2.0 + padding)
+
+
+func is_unit_blocked(p: Vector2, radius: float) -> bool:
+	return not is_inside(p, radius * 2.0)
+
+
 func is_inside(p: Vector2, margin: float = 0.0) -> bool:
 	return p.x >= margin and p.y >= margin and p.x <= size.x - margin and p.y <= size.y - margin
 
@@ -66,7 +74,7 @@ func push_out(p: Vector2, radius: float) -> Vector2:
 
 # 从 from 移向 to：只受边界约束。
 func resolve_move(_from: Vector2, to: Vector2, radius: float) -> Vector2:
-	return clamp_to_bounds(to, radius)
+	return clamp_unit(to, radius)
 
 
 # 无障碍：视线恒为真（保留接口供调用方使用）。

@@ -1,0 +1,920 @@
+{
+  "alakazam": {
+    "adventure_prism_step": {
+      "english": "Blinks sideways before an incoming attack. Alakazam can follow a dodged projectile with Psyshock.",
+      "name": "即将被打中时向侧方瞬移。胡地成功躲过投射物后可以接精神冲击。"
+    },
+    "canon_future_sight@alakazam": {
+      "english": "Ultimate: blasts a target area. Long wind-up.",
+      "name": "绝招：轰击目标区域。预警时间较长。"
+    },
+    "canon_psyshock@alakazam": {
+      "english": "Fires a projectile that turns toward the target in flight.",
+      "name": "发射会在飞行途中转向追踪的弹道。"
+    },
+    "canon_recover": {
+      "english": "Restores some of the user's HP.",
+      "name": "回复自身的部分 HP。"
+    }
+  },
+  "ampharos": {
+    "adventure_static_loop": {
+      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "johto_ampharos_charge_beam": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    },
+    "johto_ampharos_zap_cannon": {
+      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
+      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+    },
+    "johto_mareep_power_gem": {
+      "english": "Splits mid-flight. Extra hits on the same target deal less damage.",
+      "name": "弹道半途分叉。同一轮后续命中同一目标时伤害递减。"
+    }
+  },
+  "arcanine": {
+    "adventure_warning_bark": {
+      "english": "A short bark lowers the Attack of nearby enemies.",
+      "name": "在近处发出威吓吠声，削弱范围内敌人的攻击。"
+    },
+    "canon_extreme_speed@arcanine": {
+      "english": "Close-range strike. Very quick wind-up.",
+      "name": "近身攻击。出手很快。"
+    },
+    "canon_flare_blitz@arcanine": {
+      "english": "Ultimate: strikes along a line.",
+      "name": "绝招：沿直线攻击。"
+    },
+    "canon_howl@arcanine": {
+      "english": "Grants the user Attack Up.",
+      "name": "使自身获得「攻击提升」。"
+    }
+  },
+  "azumarill": {
+    "adventure_bubble_ward": {
+      "english": "Wraps itself in a short-lived bubble and raises its Defense.",
+      "name": "用短时泡泡屏障包住自己，并提升防御。"
+    },
+    "johto_azumarill_liquidation": {
+      "english": "A short water rush. Below 70% HP, damaging contact restores 3.5% max HP.",
+      "name": "短距离水流冲击。生命低于 70% 时，贴身造成伤害可恢复 3.5% 最大生命。"
+    },
+    "johto_azumarill_play_rough": {
+      "english": "A close fairy strike. Below 46% HP, a hit deals extra damage and briefly reduces incoming damage.",
+      "name": "贴身妖精打击。生命低于 46% 时，有效命中追加伤害并短暂减伤。"
+    },
+    "johto_azumarill_whirlpool@azumarill": {
+      "english": "Final form. Marks a fixed point, then sends five waves. Early waves slow enemies and leave shallow water.",
+      "name": "最终形态。标记固定落点并涌出五波水流。前段减速敌人，落点留下浅水。"
+    }
+  },
+  "beedrill": {
+    "adventure_stinger_flank": {
+      "english": "Dashes in with its stinger, then slips sideways after landing.",
+      "name": "用毒针突进，命中后向侧面拉开。"
+    },
+    "adventure_stinger_focus": {
+      "english": "After the next Poison Jab connects, follow with a stinger from the flank.",
+      "name": "蓄势后，下一次毒击命中时从侧面补一针。"
+    },
+    "canon_poison_jab@beedrill": {
+      "english": "Strikes 2 times. Each beat checks whether the target is still in reach.",
+      "name": "连续攻击 2 次，每一击单独判定，对手可以走出下一击的范围。"
+    },
+    "canon_x_scissor@beedrill": {
+      "english": "Ultimate: strikes along a line.",
+      "name": "绝招：沿直线攻击。"
+    }
+  },
+  "blastoise": {
+    "adventure_shell_sweep": {
+      "english": "Retreat into the shell and spin for 1.2s, repeatedly hitting nearby foes.",
+      "name": "缩进壳中持续旋转 1.2 秒，多次打击贴身的对手。"
+    },
+    "canon_aqua_tail@blastoise": {
+      "english": "Close-range strike.",
+      "name": "近身攻击。"
+    },
+    "canon_hydro_cannon": {
+      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
+      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+    },
+    "canon_water_pulse@blastoise": {
+      "english": "Fires a projectile.",
+      "name": "发射投射物。"
+    }
+  },
+  "celebi": {
+    "adventure_time_seed": {
+      "english": "A seed bursts at the marked spot and stalls anyone still there.",
+      "name": "在落点种下时芽，绽开时短暂定住还留在里面的敌人。"
+    },
+    "johto_celebi_ancient_power": {
+      "english": "Throw an ancient stone. Inside Celebi’s own Trick Room, the same shot replays once.",
+      "name": "抛出岩弹。若在自己展开的戏法空间内出手，同一弹道稍后重现一次。"
+    },
+    "johto_celebi_magical_leaf": {
+      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "johto_celebi_trick_room": {
+      "english": "Open a fixed time field for 5.3 seconds. Inside, base movement Speed up to 100 shortens the shared interval between attacks by 22%. Faster units wait 22% longer. Both teams are affected.",
+      "name": "展开固定戏法空间 5.3 秒。范围内基础移速不超过 100 的单位，通用出手间隔缩短 22%，更快的单位延长 22%。双方都受影响。"
+    }
+  },
+  "charizard": {
+    "adventure_flame_pounce": {
+      "english": "Short forward burst for closing into claw range.",
+      "name": "踏火短冲，抢进爪击距离。"
+    },
+    "adventure_seismic_toss": {
+      "english": "Grabs a foe at the marked point, carries it into the air, then slams it into the arena.",
+      "name": "抓住标记范围内的对手，带它升空翻转，再下坠砸向地面。"
+    },
+    "ember@charizard": {
+      "english": "Sweeps a sustained breath attack that hits enemies in its path repeatedly.",
+      "name": "持续扫射吐息，范围内的敌人会受到多次伤害。"
+    },
+    "slash@charizard": {
+      "english": "Deals damage when it connects.",
+      "name": "命中时造成伤害。"
+    }
+  },
+  "cloyster": {
+    "adventure_ricochet_icicle": {
+      "english": "Fires a projectile that bounces off the arena edge.",
+      "name": "弹道碰到场边后折返。"
+    },
+    "canon_ice_shard@cloyster": {
+      "english": "Fires 5 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 5 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "canon_icicle_crash@cloyster": {
+      "english": "Ultimate: blasts a target area.",
+      "name": "绝招：轰击目标区域。"
+    },
+    "canon_razor_shell@cloyster": {
+      "english": "Close-range strike. Hits inflict Defense Down.",
+      "name": "近身攻击。命中附加「防御下降」。"
+    }
+  },
+  "crobat": {
+    "adventure_echo_probe": {
+      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "johto_crobat_acrobatics": {
+      "english": "Locks direction and dashes up to 132 units. Sweeps sideways on a hit and briefly stops on a miss.",
+      "name": "锁定方向突进最多 132 距离。命中后横向掠过，扑空会短暂停顿。"
+    },
+    "johto_crobat_poison_fang": {
+      "english": "A close-range bite that applies toxic poison and occasionally heals Crobat a little.",
+      "name": "近身咬击，附加短暂剧毒，并间歇恢复少量体力。"
+    },
+    "johto_crobat_venoshock@crobat": {
+      "english": "Final form. Marks a target area and erupts twice. The first hit deals extra damage to badly poisoned foes.",
+      "name": "最终形态。在标记区域先溅起毒液，再爆发一次。首次命中剧毒目标时追加伤害。"
+    }
+  },
+  "ditto": {
+    "adventure_elastic_snap": {
+      "english": "Stretch forward for a quick strike that can send one light shot back.",
+      "name": "身体拉长快速前甩，能拨回一道轻弹。"
+    },
+    "curated_copy_strike": {
+      "english": "A game-specific strike for Ditto.",
+      "name": "本作给百变怪设计的打击。"
+    },
+    "curated_mirror_transform": {
+      "english": "Creates temporary copies and doubles the caster’s attack cadence for 8s.",
+      "name": "制造分身，随后 8 秒内的攻击前摇和冷却以两倍速度推进。"
+    },
+    "curated_transform": {
+      "english": "Adapts with a short attack boost.",
+      "name": "以短暂攻击增益模拟变身。"
+    }
+  },
+  "dragonite": {
+    "adventure_wing_rush": {
+      "english": "Close the gap with a wingbeat and knock the target back.",
+      "name": "振翼突进，贴身命中时把对手推开。"
+    },
+    "canon_agility": {
+      "english": "Grants the user Speed Sharply Up.",
+      "name": "使自身获得「速度大幅提升」。"
+    },
+    "canon_dragon_claw@dragonite": {
+      "english": "Close-range strike.",
+      "name": "近身攻击。"
+    },
+    "canon_hurricane": {
+      "english": "Ultimate: blasts a target area. Hits inflict Slowed.",
+      "name": "绝招：轰击目标区域。命中附加「减速」。"
+    }
+  },
+  "espeon": {
+    "adventure_sunspot": {
+      "english": "Mark a spot, then burst with psychic pressure and blunt enemy Attack.",
+      "name": "先标出日斑位置，延迟爆开并降低目标攻击。"
+    },
+    "johto_espeon_dazzling_gleam": {
+      "english": "Fires a straight fairy shot. A damaging hit at range allows a sidestep and shortens Psyshock’s cooldown.",
+      "name": "发射直线妖精弹。远处有效命中后可侧移，并缩短精神冲击冷却。"
+    },
+    "johto_espeon_psychic@espeon": {
+      "english": "Marks an area and briefly suspends foes caught in the first hit. The blast follows 1.5 seconds later at the original spot.",
+      "name": "标记区域，第一段命中短暂控制敌人。1.5 秒后，爆发仍落在原处。"
+    },
+    "johto_espeon_psyshock": {
+      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    }
+  },
+  "feraligatr": {
+    "adventure_tail_rake": {
+      "english": "A wide tail sweep makes space for the next bite.",
+      "name": "横扫水花，把对手推出贴身距离，给下一口留出起手空间。"
+    },
+    "johto_feraligatr_crunch": {
+      "english": "A heavy bite; biting a slowed foe also briefly lowers Defense.",
+      "name": "重咬；咬中被减速的对手还能短暂降低防御。"
+    },
+    "johto_feraligatr_thrash": {
+      "english": "Final form: a close impact followed by 5s of increased Attack and faster actions.",
+      "name": "最终形态绝招：近身爆发后进入 5 秒狂怒，提高攻击并加快出手。"
+    },
+    "johto_feraligatr_waterfall": {
+      "english": "Rushes up to 145; contact slows rather than pushing the enemy away.",
+      "name": "最远 145 的冲击；贴身命中后减速，不把敌人推远。"
+    }
+  },
+  "flareon": {
+    "adventure_ember_breath": {
+      "english": "Sweeps a sustained breath attack that hits enemies in its path repeatedly.",
+      "name": "持续扫射吐息，范围内的敌人会受到多次伤害。"
+    },
+    "canon_ember@flareon": {
+      "english": "Splits mid-flight. Extra hits on the same target deal less damage.",
+      "name": "弹道半途分叉。同一轮后续命中同一目标时伤害递减。"
+    },
+    "canon_fire_fang@flareon": {
+      "english": "Close-range strike.",
+      "name": "近身攻击。"
+    },
+    "canon_flare_blitz@flareon": {
+      "english": "Ultimate: strikes along a line.",
+      "name": "绝招：沿直线攻击。"
+    }
+  },
+  "furret": {
+    "adventure_lookout_swerve": {
+      "english": "Spring sideways out of a dangerous line after spotting an attack.",
+      "name": "注意到危险攻击时向侧边短跳，留出还手空间。"
+    },
+    "johto_furret_hyper_voice@furret": {
+      "english": "Final form: warns around Furret, then sends out expanding soundwaves over 3s.",
+      "name": "最终形态：在大尾立周围预警，随后用 3 秒发出逐渐扩大的声波。"
+    },
+    "johto_furret_knock_off": {
+      "english": "A close-range hit. Briefly lowers Attack, with a separate 5s cooldown for the debuff.",
+      "name": "近身拍击，短暂降低目标攻击。降攻每 5 秒最多触发一次。"
+    },
+    "johto_furret_u_turn": {
+      "english": "After a hit, sidesteps up to 54 units without knocking the opponent away.",
+      "name": "命中后横移最多 54 距离，不会推开对手。"
+    }
+  },
+  "gengar": {
+    "adventure_shadow_slip": {
+      "english": "Blink aside. A successful dodge opens a chance to answer with Poison Jab.",
+      "name": "侧移闪过攻击，成功闪避后趁对手露出空当接毒击。"
+    },
+    "canon_hypnosis@gengar": {
+      "english": "Inflicts Sleep on a nearby foe.",
+      "name": "对附近一名对手施加「睡眠」。"
+    },
+    "canon_poison_jab@gengar": {
+      "english": "Close-range strike. Hits inflict Poisoned.",
+      "name": "近身攻击。命中附加「中毒」。"
+    },
+    "canon_sludge_wave@gengar": {
+      "english": "Ultimate: blasts a target area.",
+      "name": "绝招：轰击目标区域。"
+    }
+  },
+  "golduck": {
+    "adventure_stream_wedge": {
+      "english": "A short wedge of water knocks close enemies aside.",
+      "name": "把水挤成一道短楔，迎面撞开近处敌人。"
+    },
+    "canon_aqua_jet@golduck": {
+      "english": "Close-range strike. Very quick wind-up.",
+      "name": "近身攻击。出手很快。"
+    },
+    "canon_hydro_pump": {
+      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
+      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+    },
+    "canon_water_pulse@golduck": {
+      "english": "Splits mid-flight. Extra hits on the same target deal less damage.",
+      "name": "弹道半途分叉。同一轮后续命中同一目标时伤害递减。"
+    }
+  },
+  "gyarados": {
+    "adventure_undertow_fang": {
+      "english": "A committed lunge closes the gap before the next tail attack.",
+      "name": "用暗流助推扑咬，近身后给下一记水尾留出机会。"
+    },
+    "canon_aqua_tail@gyarados": {
+      "english": "Close-range strike.",
+      "name": "近身攻击。"
+    },
+    "canon_dragon_breath@gyarados": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    },
+    "canon_hydro_pump@gyarados": {
+      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
+      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+    }
+  },
+  "hitmonchan": {
+    "adventure_alternating_jabs": {
+      "english": "Four alternating punches, each with its own hit check. The fourth is heavier.",
+      "name": "左右交替打出四拳，每拳独立判定，第四拳稍重。"
+    },
+    "adventure_cross_counter": {
+      "english": "Knocks a light projectile back and follows with Low Kick when it has an opening.",
+      "name": "迎着来弹挥拳，可反弹一枚轻弹并接低踢。"
+    },
+    "adventure_rapid_guard": {
+      "english": "After the fourth hit of the next Alternating Jabs connects, add a straight punch.",
+      "name": "下一组左右刺拳的第四拳命中后，补上一记直拳。"
+    },
+    "canon_dynamic_punch@hitmonchan": {
+      "english": "Ultimate: blasts a target area. Long wind-up. Hits inflict Slowed.",
+      "name": "绝招：轰击目标区域。预警时间较长。命中附加「减速」。"
+    }
+  },
+  "ho-oh": {
+    "adventure_sunfeather": {
+      "english": "Fires a projectile that bounces off the arena edge.",
+      "name": "弹道碰到场边后折返。"
+    },
+    "johto_ho_oh_air_cutter": {
+      "english": "Send two unguided feathers in a narrow fan. A damaging hit briefly lowers Speed.",
+      "name": "窄扇形发出两道不追踪的羽刃，有效命中短暂降低速度。"
+    },
+    "johto_ho_oh_flamethrower": {
+      "english": "Sweeps a sustained breath attack that hits enemies in its path repeatedly.",
+      "name": "持续扫射吐息，范围内的敌人会受到多次伤害。"
+    },
+    "johto_ho_oh_sacred_fire@ho-oh": {
+      "english": "Mark a circle with a light flare. The delayed rainbow fire damages and burns enemies, and heals living allies still inside.",
+      "name": "在选定圆形区域先轻击。延后燃起虹焰，对敌人造成伤害与灼伤，治疗仍在范围内的存活队友。"
+    }
+  },
+  "houndoom": {
+    "adventure_cinder_snare": {
+      "english": "Leaves a smoldering patch that flares after a short warning.",
+      "name": "留下短暂预警的余烬，随后从地面爆起并点燃对手。"
+    },
+    "johto_houndoom_dark_pulse": {
+      "english": "Fires 3 staggered shots. Extra hits on the same target deal less damage.",
+      "name": "错开节拍发射 3 发。同一轮后续命中同一目标时伤害递减。"
+    },
+    "johto_houndoom_fire_fang": {
+      "english": "A contact dash. Damaging an enemy with its fangs sets them on fire.",
+      "name": "接触突进，火牙实际命中造成伤害时灼伤敌人。"
+    },
+    "johto_houndoom_inferno@houndoom": {
+      "english": "Final form. Holds a fixed fire corridor and sends three follow-up waves. Control can cut the channel short.",
+      "name": "最终形态。沿固定路线喷发炼狱，随后三次火浪，可被控制打断。"
+    }
+  },
+  "jolteon": {
+    "adventure_spark_step": {
+      "english": "Slides sideways past a threatened lane and looks for a Thunderbolt opening.",
+      "name": "横向滑出危险路线，寻找接十万伏特的机会。"
+    },
+    "canon_quick_attack@jolteon": {
+      "english": "Close-range strike. Very quick wind-up.",
+      "name": "近身攻击。出手很快。"
+    },
+    "canon_thunder@jolteon": {
+      "english": "Ultimate: blasts a target area. Hits inflict Paralysis.",
+      "name": "绝招：轰击目标区域。命中附加「麻痹」。"
+    },
+    "canon_thunderbolt@jolteon": {
+      "english": "Fires 4 staggered shots. Extra hits on the same target deal less damage.",
+      "name": "错开节拍发射 4 发。同一轮后续命中同一目标时伤害递减。"
+    }
+  },
+  "kangaskhan": {
+    "adventure_pouch_guard": {
+      "english": "Turns before an incoming strike to protect itself and its young.",
+      "name": "在来袭命中前回身护住自己和幼崽。"
+    },
+    "adventure_pouch_stance": {
+      "english": "Raise Defense and counter at close range after Pouch Guard blocks a hit.",
+      "name": "提高防御。期间若用护崽回身挡下攻击，在近身时接一记幼崽反击。"
+    },
+    "adventure_tandem_strike": {
+      "english": "The young one strikes first. Kangaskhan follows with a heavier blow at the same marked point.",
+      "name": "幼崽先出一拳，袋兽紧接着向同一落点打出一记重拳。"
+    },
+    "canon_headbutt@kangaskhan": {
+      "english": "Strikes 2 times. Each beat checks whether the target is still in reach.",
+      "name": "连续攻击 2 次，每一击单独判定，对手可以走出下一击的范围。"
+    }
+  },
+  "lapras": {
+    "adventure_ferry_wake": {
+      "english": "Send a rolling wall of water that overwhelms light shots and slows on contact.",
+      "name": "推出翻卷的水墙，可压过轻弹，命中会减速。"
+    },
+    "canon_ice_beam@lapras": {
+      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
+      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+    },
+    "canon_life_dew": {
+      "english": "Partner restores the active ally's HP.",
+      "name": "伙伴回复己方主战的 HP。"
+    },
+    "curated_lapras_ice_beam": {
+      "english": "Fires a short, narrow ice ray that can clash with another beam.",
+      "name": "发射一道短促的细冰束，可以与其他光束对波。"
+    }
+  },
+  "lugia": {
+    "adventure_wind_break": {
+      "english": "Send a broad wind crest through light projectiles.",
+      "name": "推出宽阔的逆风波，用重弹压住对面的轻弹。"
+    },
+    "johto_lugia_aeroblast": {
+      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
+      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+    },
+    "johto_lugia_dragon_tail": {
+      "english": "Sweep the tail at melee range. A damaging hit pushes the enemy back.",
+      "name": "近身甩尾，有效命中会把对手推开。"
+    },
+    "johto_lugia_extrasensory": {
+      "english": "Launch a psychic pulse. A damaging hit at long range briefly slows the enemy’s attack cadence.",
+      "name": "直线发射精神波。远距离有效命中会短暂拖慢敌人的出手节奏。"
+    }
+  },
+  "machamp": {
+    "adventure_cross_jabs": {
+      "english": "Strikes 4 times. Each beat checks whether the target is still in reach.",
+      "name": "连续攻击 4 次，每一击单独判定，对手可以走出下一击的范围。"
+    },
+    "adventure_four_arm_brace": {
+      "english": "Raise Defense and make the next Vital Throw land harder and throw farther.",
+      "name": "提高防御，并让下一次借力摔砸得更重、摔得更远。"
+    },
+    "canon_dynamic_punch@machamp": {
+      "english": "Ultimate: blasts a target area. Long wind-up. Hits inflict Slowed.",
+      "name": "绝招：轰击目标区域。预警时间较长。命中附加「减速」。"
+    },
+    "canon_vital_throw@machamp": {
+      "english": "Catch a nearby opponent and throw them sideways. A whiff leaves a brief opening.",
+      "name": "贴身扣住对手，从侧面摔出去。没扣住时会短暂停顿。"
+    }
+  },
+  "magneton": {
+    "adventure_magnetic_marker": {
+      "english": "An arcing metal shard marks targets for follow-up hits.",
+      "name": "弧形钢弹会留下磁极标记，方便后续追打。"
+    },
+    "canon_flash_cannon@magneton": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    },
+    "canon_thunder_wave@magneton": {
+      "english": "Inflicts Paralysis on a nearby foe.",
+      "name": "对附近一名对手施加「麻痹」。"
+    },
+    "canon_zap_cannon@magneton": {
+      "english": "Ultimate: strikes along a line. Long wind-up. Hits inflict Paralysis.",
+      "name": "绝招：沿直线攻击。预警时间较长。命中附加「麻痹」。"
+    }
+  },
+  "meganium": {
+    "adventure_aroma_sweep": {
+      "english": "Blunt nearby enemies’ Attack with a pulse of aroma.",
+      "name": "把香气送向周围，削弱靠近的敌人。"
+    },
+    "johto_chikorita_reflect": {
+      "english": "Raises Defense for 4s, redirects incoming basic projectiles back toward their shooters and returns part of contact damage. Bayleef and Meganium also grant regeneration to the weakest ally.",
+      "name": "提高防御 4 秒，期间可连续把多个普通弹道弹向发射者并返还部分近身伤害。月桂叶和大竺葵还会为低血队友缓慢恢复。"
+    },
+    "johto_meganium_petal_blizzard": {
+      "english": "Fires 4 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 4 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "johto_meganium_synthesis@meganium": {
+      "english": "Final form: heals allies for 18%, grants 25% protection for 1.6s, and leaves short-lived grass that can heal either team.",
+      "name": "最终形态绝招：为队友恢复 18% 生命，减伤 25% 持续 1.6 秒；短暂草地区域可供双方恢复。"
+    }
+  },
+  "mew": {
+    "adventure_mirror_petal": {
+      "english": "Psychic blades orbit Mew and repeatedly hit nearby enemies for 2.4s.",
+      "name": "念力刃围绕梦幻旋转 2.4 秒，持续打击靠近的对手。"
+    },
+    "canon_calm_mind": {
+      "english": "Grants the user Attack Up.",
+      "name": "使自身获得「攻击提升」。"
+    },
+    "canon_future_sight": {
+      "english": "Ultimate: blasts a target area. Long wind-up.",
+      "name": "绝招：轰击目标区域。预警时间较长。"
+    },
+    "canon_psyshock": {
+      "english": "Splits mid-flight. Extra hits on the same target deal less damage.",
+      "name": "弹道半途分叉。同一轮后续命中同一目标时伤害递减。"
+    }
+  },
+  "mewtwo": {
+    "adventure_gravity_crush": {
+      "english": "A close-range pressure ring knocks attackers away.",
+      "name": "敌人贴近时压出一圈念力，将其推离身边。"
+    },
+    "canon_calm_mind": {
+      "english": "Grants the user Attack Up.",
+      "name": "使自身获得「攻击提升」。"
+    },
+    "canon_future_sight": {
+      "english": "Ultimate: blasts a target area. Long wind-up.",
+      "name": "绝招：轰击目标区域。预警时间较长。"
+    },
+    "canon_psyshock": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    }
+  },
+  "misdreavus": {
+    "adventure_dread_seal": {
+      "english": "Leaves a delayed shadow mark that weakens Attack, opening a follow-up for Hex.",
+      "name": "留下一枚延时鬼印，命中降低攻击，为祸不单行创造机会。"
+    },
+    "johto_misdreavus_hex": {
+      "english": "Fires a projectile that arcs back toward its launch point.",
+      "name": "弹道飞出后转弯，返回发射点。"
+    },
+    "johto_misdreavus_psybeam": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    },
+    "johto_misdreavus_shadow_ball@misdreavus": {
+      "english": "Marks a spot with a shadow orb. The larger burst comes 1.5 seconds later.",
+      "name": "用暗影球标记落点，1.5 秒后在原处爆发。"
+    }
+  },
+  "nidoking": {
+    "adventure_horn_brace": {
+      "english": "Follow the next successful Megahorn with a forward shove.",
+      "name": "架角后，下一记超级角击命中时接一次正面顶撞并推开敌人。"
+    },
+    "adventure_poison_spread": {
+      "english": "Fires 5 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 5 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "canon_earthquake@nidoking": {
+      "english": "Ultimate: three slow landing shocks, each dealing a smaller hit.",
+      "name": "绝招：缓慢跃进并落地三次，每次造成较小范围伤害。"
+    },
+    "canon_megahorn@nidoking": {
+      "english": "Charge forward with a spinning horn drill. A hit pushes the target away.",
+      "name": "尖角卷起钻头状气流，沿直线突进，命中会把对手顶开。"
+    }
+  },
+  "ninetales": {
+    "adventure_wandering_ember": {
+      "english": "Five fox flames appear around the caster, then curve toward their target. They can burn on hit.",
+      "name": "五团狐火在自身周围亮起，再转向追踪对手，命中有机会点燃。"
+    },
+    "canon_fire_spin@ninetales": {
+      "english": "Fires a projectile. Slightly spread. Hits inflict Burned.",
+      "name": "发射投射物。弹道略有散射。命中附加「灼伤」。"
+    },
+    "canon_nasty_plot": {
+      "english": "Grants the user Attack Sharply Up.",
+      "name": "使自身获得「攻击大幅提升」。"
+    },
+    "canon_overheat@ninetales": {
+      "english": "Ultimate: blasts a target area.",
+      "name": "绝招：轰击目标区域。"
+    }
+  },
+  "persian": {
+    "adventure_coin_rattle": {
+      "english": "Fires 3 staggered shots. Extra hits on the same target deal less damage.",
+      "name": "错开节拍发射 3 发。同一轮后续命中同一目标时伤害递减。"
+    },
+    "canon_pay_day@persian": {
+      "english": "Fires a projectile. Fast projectile.",
+      "name": "发射投射物。弹速快。"
+    },
+    "canon_power_gem": {
+      "english": "Ultimate: strikes along a line.",
+      "name": "绝招：沿直线攻击。"
+    },
+    "canon_slash@persian": {
+      "english": "Close-range strike. High critical-hit rate.",
+      "name": "近身攻击。容易暴击。"
+    }
+  },
+  "primeape": {
+    "adventure_chasing_hook": {
+      "english": "Closes in with a short hook that briefly slows on contact.",
+      "name": "短距离追身出拳，打中时短暂减速。"
+    },
+    "adventure_retaliation_stance": {
+      "english": "After taking a hit, follow the next successful Chasing Hook with a backhand.",
+      "name": "受击后，下一次追身摆拳命中时追加一记反手。"
+    },
+    "canon_low_kick@primeape": {
+      "english": "Strikes 2 times. Each beat checks whether the target is still in reach.",
+      "name": "连续攻击 2 次，每一击单独判定，对手可以走出下一击的范围。"
+    },
+    "canon_rage_fist@primeape": {
+      "english": "Ultimate: strikes along a line.",
+      "name": "绝招：沿直线攻击。"
+    }
+  },
+  "quagsire": {
+    "adventure_sticky_bank": {
+      "english": "Mud lands after a warning and briefly roots foes in the splash.",
+      "name": "泥团预告后落下，短时间黏住还在范围内的敌人。"
+    },
+    "johto_quagsire_amnesia": {
+      "english": "Reduces damage taken by 25%, briefly guards against critical hits, and shortens Muddy Water’s cooldown by 0.8 seconds.",
+      "name": "获得 25% 减伤和短时防暴击，并缩短浊流冷却 0.8 秒。"
+    },
+    "johto_quagsire_earth_power@quagsire": {
+      "english": "Final form. Marks an impact point, then raises five bursts of ground spikes along the cast direction.",
+      "name": "最终形态。预警位置先爆发，随后沿施放方向依次涌出五段地刺。"
+    },
+    "johto_quagsire_muddy_water": {
+      "english": "Fires two muddy waves. A hit slows the target. While Amnesia is active, a hit can also deal a little Ground damage.",
+      "name": "发射两道泥水波。有效命中后短暂减速目标。瞬间失忆期间可追加少量地面伤害。"
+    }
+  },
+  "raichu": {
+    "adventure_volt_net": {
+      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "canon_quick_attack@raichu": {
+      "english": "Close-range strike. Very quick wind-up.",
+      "name": "近身攻击。出手很快。"
+    },
+    "canon_thunder@raichu": {
+      "english": "Ultimate: blasts a target area. Hits inflict Paralysis.",
+      "name": "绝招：轰击目标区域。命中附加「麻痹」。"
+    },
+    "canon_thunderbolt@raichu": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    }
+  },
+  "rhydon": {
+    "adventure_rolling_boulder": {
+      "english": "Fires five rocks in a fan. The first rock to hit a target hits hardest, and each extra rock deals less.",
+      "name": "扇形散射五块滚岩。每个目标的第一块命中最重，同一轮后续命中逐次衰减。"
+    },
+    "canon_earthquake@rhydon": {
+      "english": "Ultimate: three slow landing shocks, each dealing a smaller hit.",
+      "name": "绝招：缓慢跃进并落地三次，每次造成较小范围伤害。"
+    },
+    "canon_megahorn@rhydon": {
+      "english": "Close-range strike.",
+      "name": "近身攻击。"
+    },
+    "canon_rock_throw@rhydon": {
+      "english": "Fires a projectile. Slow projectile. Slightly spread.",
+      "name": "发射投射物。弹速慢。弹道略有散射。"
+    }
+  },
+  "scizor": {
+    "adventure_steel_reply": {
+      "english": "Cuts a light shot. When its shooter is close, Scizor can answer with Fury Cutter.",
+      "name": "钢钳快切能截下轻弹，射手在近处时可接连斩。"
+    },
+    "johto_scizor_bullet_punch": {
+      "english": "A short Steel dash. Damaging contact opens a brief Technician window.",
+      "name": "短距离钢系突进。接触并造成伤害后开启短暂的技术高手窗口。"
+    },
+    "johto_scizor_fury_cutter": {
+      "english": "Strikes 2 times. Each beat checks whether the target is still in reach.",
+      "name": "连续攻击 2 次，每一击单独判定，对手可以走出下一击的范围。"
+    },
+    "johto_scizor_x_scissor@scizor": {
+      "english": "Final form. Two sharp blades cross at the target, followed by five slashing afterimages. Scizor may block up to two ordinary hits.",
+      "name": "最终形态。两道锋刃在落点交叉，随后五道残影依次斩出，有机会挡下最多两次小技能。"
+    }
+  },
+  "skarmory": {
+    "adventure_feather_barricade": {
+      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "johto_skarmory_body_press": {
+      "english": "A close crush whose damage scales with Defense, including temporary Defense changes.",
+      "name": "近身压制。伤害随自身防御变化，临时防御增减也会影响输出。"
+    },
+    "johto_skarmory_brave_bird@skarmory": {
+      "english": "Telegraphs a line, pays 11% max HP on release, and dives along it. Control can stop the follow-up dive.",
+      "name": "预警一条直线。释放消耗 11% 最大生命，随后沿线俯冲。控制可阻止后续俯冲。"
+    },
+    "johto_skarmory_steel_wing": {
+      "english": "A close steel slash. On a damaging hit, briefly raises Skarmory’s Defense.",
+      "name": "近身钢翼斩击，实际命中后短暂提高盔甲鸟的防御。"
+    }
+  },
+  "snorlax": {
+    "adventure_belly_block": {
+      "english": "Brace briefly against a telegraphed hit.",
+      "name": "看到重招来袭时护住肚子，短时间格挡伤害。"
+    },
+    "canon_body_slam@snorlax": {
+      "english": "Close-range strike. Hits inflict Paralysis.",
+      "name": "近身攻击。命中附加「麻痹」。"
+    },
+    "canon_defense_curl": {
+      "english": "Grants the user Defense Up.",
+      "name": "使自身获得「防御提升」。"
+    },
+    "curated_hyper_beam": {
+      "english": "Charges, then fires a wide beam.",
+      "name": "蓄力后发射宽幅光束。"
+    }
+  },
+  "steelix": {
+    "adventure_stone_barricade": {
+      "english": "Sweep a ridge of stone through light projectiles and push enemies away.",
+      "name": "横甩岩脊挡下轻弹，把近处敌人推离。"
+    },
+    "johto_steelix_dragon_breath": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    },
+    "johto_steelix_heavy_slam": {
+      "english": "Final form. Drives along the marked lane and slams the ground at the endpoint.",
+      "name": "最终形态。沿预警方向直线冲撞，在终点重击地面。"
+    },
+    "johto_steelix_iron_tail": {
+      "english": "A slow, heavy tail strike with extended close reach.",
+      "name": "前摇较慢、近身攻击距离较长的钢尾重击。"
+    }
+  },
+  "suicune": {
+    "adventure_current_step": {
+      "english": "Slide clear of a shot or beam, then answer from the new angle with Aurora Beam when it is ready.",
+      "name": "横滑躲过弹幕或光束，极光束就绪时从新角度反击。"
+    },
+    "johto_suicune_aurora_beam": {
+      "english": "Fires a short beam along the marked line. Can clash with another beam.",
+      "name": "沿预警线发射短光束，可以和其他光束对波。"
+    },
+    "johto_suicune_blizzard": {
+      "english": "Clear current hard control on cast. After a warning, a fixed ice storm pulses five times. The third damaging pulse briefly freezes.",
+      "name": "启动时解除当前控制。预警后在固定区域刮起五段暴风雪，第三段造成伤害时短暂冰冻。"
+    },
+    "johto_suicune_water_pulse": {
+      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    }
+  },
+  "togetic": {
+    "adventure_chime_shell": {
+      "english": "Send a slow bell pulse that softens an enemy’s Attack.",
+      "name": "放出缓慢扩散的铃音，命中后短暂削弱攻击。"
+    },
+    "johto_togepi_safeguard": {
+      "english": "Protects nearby allies from critical hits. Togetic also gives brief damage reduction.",
+      "name": "保护附近友军免受暴击。波克基古施放时还会提供短暂减伤。"
+    },
+    "johto_togetic_ancient_power": {
+      "english": "Final form. Marks a rocky area, then erupts after a delay. The rock field helps either team withstand control.",
+      "name": "最终形态。标记岩石区域并延时爆发，留下双方都可利用的抗控岩场。"
+    },
+    "johto_togetic_fairy_wind": {
+      "english": "A straight fairy gust. With an ally on the field, hits can briefly speed up the weakest ally.",
+      "name": "直线妖精风。有队友在场时，命中可短暂加速血量比例最低的友军。"
+    }
+  },
+  "typhlosion": {
+    "adventure_cinder_fan": {
+      "english": "Fires 5 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 5 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    },
+    "johto_cyndaquil_swift": {
+      "english": "Fires a fast, straight star. It can be dodged in this real-time adaptation.",
+      "name": "发射高速直线星弹；本作中可以被躲开。"
+    },
+    "johto_typhlosion_eruption@typhlosion": {
+      "english": "Final form: telegraphs a large eruption, pulses for 3s and leaves short-lived lava.",
+      "name": "最终形态绝招：预警后大范围喷发，持续冲击 3 秒，并留下短暂熔岩。"
+    },
+    "johto_typhlosion_lava_plume": {
+      "english": "Sweeps a sustained breath attack that hits enemies in its path repeatedly.",
+      "name": "持续扫射吐息，范围内的敌人会受到多次伤害。"
+    }
+  },
+  "tyranitar": {
+    "adventure_shale_shrapnel": {
+      "english": "A marked rock bursts in place and slows enemies it catches.",
+      "name": "碎岩落在预告位置，爆开时减速范围内敌人。"
+    },
+    "johto_tyranitar_dark_pulse": {
+      "english": "Send a dark wave straight ahead. A close-range hit advances Sand Tomb.",
+      "name": "直线释放恶之波动，近距有效命中缩短流沙地狱冷却。"
+    },
+    "johto_tyranitar_sand_tomb": {
+      "english": "A sand ring follows Tyranitar for 5.5s, slowing and damaging enemies while they remain inside.",
+      "name": "沙圈在班基拉斯脚下形成并随它移动，持续 5.5 秒。圈内敌人减速并持续受伤。"
+    },
+    "johto_tyranitar_stone_edge@tyranitar": {
+      "english": "Mark three points along a line, then erupt from near to far. Sidestepping avoids the marked rocks.",
+      "name": "预先标记直线上的三个落点，尖石由近到远依次破土。横移可以避开。"
+    }
+  },
+  "umbreon": {
+    "adventure_night_bulwark": {
+      "english": "Raise a brief protective barrier when a hit is about to land.",
+      "name": "受威胁时以月影护身，短时间挡下一轮进攻。"
+    },
+    "johto_umbreon_foul_play": {
+      "english": "A close dark hit. On hitting an enemy affected by Mean Look, it deals a little more damage and restores HP.",
+      "name": "贴身恶系打击。命中受黑色目光影响的目标可追加少量伤害并回复生命。"
+    },
+    "johto_umbreon_mean_look": {
+      "english": "Reduces a target’s movement speed by 45% for 2.55 seconds. Umbreon can briefly brace when that enemy starts a nearby attack.",
+      "name": "使目标移速降低 45%，持续 2.55 秒。被注视的敌人在附近出招时，月亮伊布可短暂减伤。"
+    },
+    "johto_umbreon_snarl@umbreon": {
+      "english": "The initial roar lowers the Attack of foes it damages. Five more short waves follow Umbreon.",
+      "name": "第一声咆哮降低有效命中敌人的攻击。随后以月亮伊布为中心追加五波。"
+    }
+  },
+  "vaporeon": {
+    "adventure_water_ribbon": {
+      "english": "Lay a ribbon of water that slows on the way out and pulls enemies still on its path when it retracts.",
+      "name": "铺开地面的水带，出程使敌人减速，收回时把仍在水带里的敌人拉近一小步。"
+    },
+    "canon_aqua_ring@vaporeon": {
+      "english": "Partner restores the active ally's HP and grants Regenerating.",
+      "name": "伙伴回复己方主战的 HP，并附加「持续回复」。"
+    },
+    "canon_hydro_pump@vaporeon": {
+      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
+      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+    },
+    "canon_water_pulse@vaporeon": {
+      "english": "Fires a projectile that arcs back toward its launch point.",
+      "name": "弹道飞出后转弯，返回发射点。"
+    }
+  },
+  "venusaur": {
+    "adventure_binding_vine": {
+      "english": "Intercepts an approaching foe with a vine that briefly roots on hit.",
+      "name": "用细藤截住切入的对手，命中后短暂定身。"
+    },
+    "frenzy_plant": {
+      "english": "Deals damage when it connects.",
+      "name": "命中时造成伤害。"
+    },
+    "grassy_terrain": {
+      "english": "Deals damage when it connects.",
+      "name": "命中时造成伤害。"
+    },
+    "razor_leaf@venusaur": {
+      "english": "Fires 5 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 5 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    }
+  },
+  "wigglytuff": {
+    "adventure_offbeat_bounce": {
+      "english": "Fires a projectile that bounces off the arena edge.",
+      "name": "弹道碰到场边后折返。"
+    },
+    "canon_echoed_voice@wigglytuff": {
+      "english": "Fires a projectile.",
+      "name": "发射投射物。"
+    },
+    "canon_play_rough@wigglytuff": {
+      "english": "Ultimate: blasts a target area.",
+      "name": "绝招：轰击目标区域。"
+    },
+    "canon_sing@wigglytuff": {
+      "english": "Inflicts Sleep on a nearby foe.",
+      "name": "对附近一名对手施加「睡眠」。"
+    }
+  }
+}

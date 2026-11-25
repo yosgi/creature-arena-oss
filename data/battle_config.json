@@ -17,7 +17,7 @@
     },
     "grass": {
       "display_name": "GRASS",
-      "description": "Grass moves x1.5, active units heal 0.5% HP/s",
+      "description": "Grass-type fighters get x1.5 on Grass moves and recover 0.5% HP/s",
       "duration": 15.0,
       "type_multiplier": {
         "grass": 1.5
@@ -27,13 +27,12 @@
     },
     "water": {
       "display_name": "WATER",
-      "description": "Water moves x1.5, fire moves x0.5, move speed -20%",
+      "description": "Water-type fighters get x1.5 on Water moves",
       "duration": 15.0,
       "type_multiplier": {
-        "water": 1.5,
-        "fire": 0.5
+        "water": 1.5
       },
-      "speed_multiplier": 0.8,
+      "speed_multiplier": 1.0,
       "heal_per_second_pct": 0.0
     },
     "electric": {
@@ -46,18 +45,18 @@
     },
     "sand": {
       "display_name": "SAND",
-      "description": "Ground and Rock moves x1.2, movement -10%",
+      "description": "Ground and Rock fighters get x1.2 on their matching moves",
       "duration": 4.0,
       "type_multiplier": {"ground": 1.2, "rock": 1.2},
-      "speed_multiplier": 0.9,
+      "speed_multiplier": 1.0,
       "heal_per_second_pct": 0.0
     },
     "ice": {
       "display_name": "ICE",
-      "description": "Ice moves x1.25, movement -10%",
+      "description": "Ice-type fighters get x1.25 on Ice moves",
       "duration": 4.0,
       "type_multiplier": {"ice": 1.25},
-      "speed_multiplier": 0.9,
+      "speed_multiplier": 1.0,
       "heal_per_second_pct": 0.0
     },
     "lava": {
@@ -1255,7 +1254,7 @@
     "mirror_wall": {
       "stat": "defense",
       "stage_delta": 1,
-      "duration": 2.8,
+      "duration": 4.0,
       "refresh": "refresh_duration"
     },
     "mirror_transform": {

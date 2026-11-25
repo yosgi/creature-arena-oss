@@ -109,6 +109,10 @@ var heal_carry: float = 0.0
 
 
 # 按配置初始化。creature 为 config.creature(creature_id) 的结果。
+func has_type(element: String) -> bool:
+	return type == element or secondary_type == element
+
+
 func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, creature: Dictionary, p_scale_defaults: Dictionary = {}) -> void:
 	id = p_id
 	side = p_side

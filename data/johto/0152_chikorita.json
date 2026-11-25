@@ -184,7 +184,7 @@
       "windup": 0.4,
       "cooldown": 10.0,
       "status": "mirror_wall",
-      "duration": 2.8,
+      "duration": 4.0,
       "status_target": "self",
       "target": "self",
       "vfx_profile": "reflect",

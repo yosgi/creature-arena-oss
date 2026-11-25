@@ -165,6 +165,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	var last_event := 0
 	var copied_attack := false
 	var demo_started := false
+	var mirror_shots := 0
+	var mirror_next := 0.0
 	var vortex_start: Vector2 = target.position
 	var vortex_side: Vector2 = caster.position.direction_to(target.position).orthogonal()
 	var sand_start: Vector2 = caster.position
@@ -225,9 +227,11 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		if step == impact_tick and pattern == "counter":
 			sim.apply_hit(target, caster, String(target.move_ids[0]))
 			_dispatch()
-		if move.get("status") == "mirror_wall" and caster.has_status("mirror_wall") and not events.has("projectile_launched"):
+		if move.get("status") == "mirror_wall" and caster.has_status("mirror_wall") and mirror_shots < 3 and sim.elapsed >= mirror_next:
 			var shot: Dictionary = sim.config.move(INCOMING_SHOT)
 			sim._launch_projectile(target, caster.position, Vector2.ZERO, caster.id, INCOMING_SHOT, shot)
+			mirror_shots += 1
+			mirror_next = sim.elapsed + 0.34
 		_update_view()
 		if step % frame_stride == 0:
 			frame += 1

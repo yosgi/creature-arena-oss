@@ -152,7 +152,7 @@ func _ready() -> void:
 		move_gallery_button.name = "MoveGallery"
 		move_gallery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		move_gallery_button.pressed.connect(func() -> void:
-			var url := "/move-gallery/?lang=en" if Loc.get_locale() == "en" else "/move-gallery/"
+			var url := "move-gallery/?lang=en" if Loc.get_locale() == "en" else "move-gallery/"
 			JavaScriptBridge.eval("window.location.assign(%s)" % JSON.stringify(url), true))
 		save_row.add_child(move_gallery_button)
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)

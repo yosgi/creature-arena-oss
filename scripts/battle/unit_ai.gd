@@ -603,7 +603,7 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 		elif kind in ["projectile", "volley"] or pattern == "wave":
 			impact += maxf(0.0, distance - u.radius) / maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
 		elif kind == "dash":
-			var speed: float = float(mv.get("dash_speed", 300.0)) * sim.field_dash_multiplier(u)
+			var speed: float = float(mv.get("dash_speed", 300.0))
 			impact += maxf(0.0, edge) / maxf(1.0, speed)
 		if impact > impact_limit:
 			continue
@@ -884,7 +884,7 @@ func _evade_contact_windup(sim, u, distance: float, ready: float, horizon: float
 				var offset: Vector2 = u.position - enemy.position
 				var clearance: float = enemy.radius + DASH_HIT_EDGE * 0.5
 				var gap: float = offset.dot(enemy.facing) - clearance - u.radius
-				var speed: float = float(threat.get("dash_speed", 400.0)) * sim.field_dash_multiplier(enemy)
+				var speed: float = float(threat.get("dash_speed", 400.0))
 				time_left += maxf(0.0, gap) / maxf(1.0, speed)
 				warning = {"shape": "line", "origin": enemy.position, "direction": enemy.facing,
 					"length": float(profile.get("distance", threat["range"])), "width": clearance * 2.0}
@@ -909,9 +909,9 @@ func _evasion_landing(sim, u, lane: Dictionary, distance: float) -> Vector2:
 			sideways = -sideways
 		headings = [sideways, -sideways]
 	for heading in headings:
-		var stop: Vector2 = sim.arena.clamp_to_bounds(u.position + heading * distance, u.radius)
+		var stop: Vector2 = sim.arena.clamp_unit(u.position + heading * distance, u.radius)
 		if u.position.distance_to(stop) > 1.0 and sim.telegraph_depth(lane, stop, u.radius) < -2.0 \
-				and not sim.arena.is_blocked(stop, u.radius):
+				and not sim.arena.is_unit_blocked(stop, u.radius):
 			return stop
 	return u.position
 
@@ -1621,12 +1621,12 @@ func _dash_step(sim, u, dt: float) -> void:
 		return
 	var to_t: Vector2 = t.position - u.position
 	var edge: float = to_t.length() - u.radius - t.radius
-	var step: float = float(dash["speed"]) * dt * sim.field_dash_multiplier(u)
+	var step: float = float(dash["speed"]) * dt
 	step = minf(step, float(dash["distance_left"]))
 	if edge > DASH_HIT_EDGE:
 		var adv := minf(step, edge - DASH_HIT_EDGE * 0.5)
 		var before: Vector2 = u.position
-		u.position = sim.arena.clamp_to_bounds(u.position + to_t.normalized() * adv, u.radius)
+		u.position = sim.arena.clamp_unit(u.position + to_t.normalized() * adv, u.radius)
 		dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - before.distance_to(u.position))
 		u.facing = to_t.normalized()
 		edge = u.position.distance_to(t.position) - u.radius - t.radius
@@ -1647,8 +1647,8 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 	var move_id := String(dash["move_id"])
 	var start: Vector2 = u.position
 	var heading: Vector2 = u.facing
-	var distance := minf(float(dash["distance_left"]), float(dash["speed"]) * dt * sim.field_dash_multiplier(u))
-	var end: Vector2 = sim.arena.clamp_to_bounds(start + heading * distance, u.radius)
+	var distance := minf(float(dash["distance_left"]), float(dash["speed"]) * dt)
+	var end: Vector2 = sim.arena.clamp_unit(start + heading * distance, u.radius)
 	var contact: float = u.radius + target.radius + DASH_HIT_EDGE * 0.5
 	var closest := Geometry2D.get_closest_point_to_segment(target.position, start, end)
 	if closest.distance_squared_to(Vector2(target.position)) <= contact * contact:
@@ -1825,7 +1825,7 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 			else:
 				guard_point = ally.position + away * (ally.radius + u.radius + 40.0)
 			goal = goal.lerp(guard_point, guard)
-		var clamped: Vector2 = sim.arena.clamp_to_bounds(goal, u.radius + WALL_MARGIN)
+		var clamped: Vector2 = sim.arena.clamp_unit(goal, u.radius, WALL_MARGIN)
 		var cost: float = clamped.distance_to(goal) + absf(float(extra)) * 0.05
 		if _goal_in_telegraph(sim, u, clamped):
 			cost += 1000.0
@@ -1847,9 +1847,9 @@ func _goal_pos(sim, u, t: Dictionary) -> Vector2:
 	var enemy = t.get("unit")
 	if enemy != null:
 		center = _pursuit_point(sim, u, enemy)
-	var goal: Vector2 = sim.arena.clamp_to_bounds(center + Vector2(mem["goal_rel"]), u.radius + WALL_MARGIN)
+	var goal: Vector2 = sim.arena.clamp_unit(center + Vector2(mem["goal_rel"]), u.radius, WALL_MARGIN)
 	if center != Vector2(t["pos"]) and _goal_in_telegraph(sim, u, goal):
-		goal = sim.arena.clamp_to_bounds(Vector2(t["pos"]) + Vector2(mem["goal_rel"]), u.radius + WALL_MARGIN)
+		goal = sim.arena.clamp_unit(Vector2(t["pos"]) + Vector2(mem["goal_rel"]), u.radius, WALL_MARGIN)
 	return goal
 
 
@@ -1942,7 +1942,7 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 				var radial: Vector2 = u.position - tpos
 				if radial.length_squared() > 0.01:
 					var sign: float = float(mem["strafe_sign"])
-					var side_goal: Vector2 = sim.arena.clamp_to_bounds(tpos + radial.rotated(deg_to_rad(HOLD_STEP_DEG) * sign), u.radius + WALL_MARGIN)
+					var side_goal: Vector2 = sim.arena.clamp_unit(tpos + radial.rotated(deg_to_rad(HOLD_STEP_DEG) * sign), u.radius, WALL_MARGIN)
 					if side_goal.distance_to(u.position) > ARRIVE_RADIUS * 2.0 and not _goal_in_telegraph(sim, u, side_goal):
 						mem["step_goal"] = side_goal
 						mem["step_until"] = int(sim.tick) + maxi(1, int(round(HOLD_STEP_LIMIT * float(sim.tick_rate))))
@@ -1972,7 +1972,7 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 			# orbiting an outdated side of a moving opponent.
 			if enemy != null and center.distance_to(tpos) > 2.0:
 				rel = u.position - center
-			var engage: Vector2 = sim.arena.clamp_to_bounds(center + rel.normalized() * reach, u.radius)
+			var engage: Vector2 = sim.arena.clamp_unit(center + rel.normalized() * reach, u.radius)
 			if not _goal_in_telegraph(sim, u, engage):
 				goal = engage
 	var to_goal: Vector2 = goal - u.position
@@ -2109,7 +2109,7 @@ func _separated_position(sim, u, delta: Vector2) -> Vector2:
 		if (u.position + delta).distance_to(o.position) < min_d:
 			factor = 1.0
 		delta += n * into * factor
-	return sim.arena.clamp_to_bounds(u.position + delta, u.radius)
+	return sim.arena.clamp_unit(u.position + delta, u.radius)
 
 
 func _stop(u) -> void:
@@ -2283,7 +2283,7 @@ func _try_melee_backstep(sim, u) -> bool:
 		if duration + sim.tick_delta > left:
 			continue
 		for angle in [0.0, deg_to_rad(33.0), deg_to_rad(-33.0)]:
-			var goal: Vector2 = sim.arena.clamp_to_bounds(u.position + away.normalized().rotated(angle) * distance, u.radius)
+			var goal: Vector2 = sim.arena.clamp_unit(u.position + away.normalized().rotated(angle) * distance, u.radius)
 			var inside: bool = goal.distance_to(enemy.position) <= reach + 1.0
 			if not profile.is_empty():
 				var area := AttackPatterns.area(enemy.position, enemy.facing, enemy.radius, move, profile)
@@ -2328,7 +2328,7 @@ func _dash_dodge_dir(sim, u) -> Vector2:
 				continue
 			if absf(lateral) > 1.0:
 				sign = signf(lateral)
-		if sim.arena.is_blocked(u.position + perp * sign * 48.0, u.radius):
+		if sim.arena.is_unit_blocked(u.position + perp * sign * 48.0, u.radius):
 			sign = -sign
 		return perp * sign
 	return Vector2.ZERO
@@ -2359,7 +2359,7 @@ func _projectile_dodge_dir(sim, u, track: bool = false) -> Vector2:
 		var side_off: float = off.dot(perp)
 		var sign: float = float(info["sign"]) if absf(side_off) < 1.0 else signf(side_off)
 		var probe: Vector2 = u.position + perp * sign * 40.0
-		if sim.arena.is_blocked(probe, u.radius):
+		if sim.arena.is_unit_blocked(probe, u.radius):
 			sign = -sign
 		if track and absf(side_off) < u.radius:
 			var origins: Dictionary = p.get("dodge_origins", {})

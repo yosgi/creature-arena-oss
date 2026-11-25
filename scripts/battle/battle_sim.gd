@@ -87,6 +87,9 @@ var terrain: String = "neutral"
 var terrain_time_left: float = 0.0
 # Dictionary: id, move_id, owner_id, side, position, velocity, travel_left（+ 内部 target_id、ended）
 var projectiles: Array = []
+var _scatter_hits: Dictionary = {}
+const SCATTER_DAMAGE := [1.45, 0.82, 0.58, 0.45, 0.40]
+const MAX_REFLECTIONS := 3
 var bubble_bursts: Array = []       # Pending shots from Bubble Beam and other timed bursts.
 # Dictionary: id, unit_id, side, move_id, shape, center, origin, direction, radius, length, width, time_left, windup
 var telegraphs: Array = []
@@ -170,7 +173,7 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_ma
 				_apply_seat_bonus(u, config.creature(cid), seat_bonus[side])
 			u.team = team_of(side)
 			u.facing = _forward(side)
-			u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
+			u.position = arena.clamp_unit(arena.spawn_point(side), u.radius)
 			units[u.id] = u
 			_prev_positions[u.id] = u.position
 			roster.append(u.id)
@@ -470,7 +473,7 @@ func _setup_guests(p_match: Dictionary) -> void:
 			u.setup("%s_g%d" % [side, ids.size()], side, 100 + ids.size(), cid, config.creature(cid), _scale_defaults())
 			u.team = team_of(side)
 			u.facing = _forward(side)
-			u.position = arena.clamp_to_bounds(arena.spawn_point(side), u.radius)
+			u.position = arena.clamp_unit(arena.spawn_point(side), u.radius)
 			units[u.id] = u
 			_prev_positions[u.id] = u.position
 			ids.append(u.id)
@@ -778,6 +781,12 @@ func other_side(side: String) -> String:
 	return "opponent" if side == "player" else "player"
 
 
+func _terrain_attack_multiplier(attacker, move_type: String) -> float:
+	if attacker == null or not attacker.has_type(move_type):
+		return 1.0
+	return config.terrain_type_multiplier(terrain, move_type) * UltimatePatterns.attack_mult(self, attacker, move_type)
+
+
 func terrain_speed_multiplier() -> float:
 	return float(config.terrain(terrain).get("speed_multiplier", 1.0))
 
@@ -914,10 +923,6 @@ func effective_speed(u) -> float:
 
 func field_target_penalty(u, reacquiring: bool) -> float:
 	return UltimatePatterns.target_penalty(self, u, reacquiring)
-
-
-func field_dash_multiplier(u) -> float:
-	return UltimatePatterns.dash_mult(self, u)
 
 
 func is_taunting(u) -> bool:
@@ -1381,7 +1386,7 @@ func _send_in(side: String, unit_id: String) -> void:
 	_unit_ai.forget(unit_id)
 	u.is_partner = false
 	u.partner_time_left = 0.0
-	u.position = _free_spawn_point(u, arena.clamp_to_bounds(arena.spawn_point(side), u.radius))
+	u.position = _free_spawn_point(u, arena.clamp_unit(arena.spawn_point(side), u.radius))
 	_prev_positions[unit_id] = u.position
 	u.velocity = Vector2.ZERO
 	u.facing = _forward(side)
@@ -1402,7 +1407,7 @@ func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	u.partner_time_left = duration
 	u.partner_skill_used = false
 	u.partner_cooldown = 0.0
-	u.position = _free_spawn_point(u, arena.clamp_to_bounds(arena.partner_spawn_point(side), u.radius))
+	u.position = _free_spawn_point(u, arena.clamp_unit(arena.partner_spawn_point(side), u.radius))
 	_prev_positions[unit_id] = u.position
 	u.velocity = Vector2.ZERO
 	u.facing = _forward(side)
@@ -1426,7 +1431,7 @@ func _free_spawn_point(u, base: Vector2) -> Vector2:
 		(lateral + fwd).normalized(), (-lateral + fwd).normalized()]
 	for step in range(1, 7):
 		for dir in dirs:
-			var cand: Vector2 = arena.clamp_to_bounds(base + dir * u.radius * float(step), u.radius)
+			var cand: Vector2 = arena.clamp_unit(base + dir * u.radius * float(step), u.radius)
 			if _spawn_clear(u, cand):
 				return cand
 	return base
@@ -1496,7 +1501,7 @@ func evolve_unit(u) -> void:
 	u.apply_stage(creature, u.evolution_stage + 1)
 	u.hp = clampi(u.max_hp - lost, 1, u.max_hp)
 	if u.is_on_field():
-		u.position = arena.clamp_to_bounds(u.position, u.radius)
+		u.position = arena.clamp_unit(u.position, u.radius)
 	rules.unlock_signature_card(self, u)
 	var entry: Dictionary = BattleUnit.stage_entry(creature, u.evolution_stage)
 	_emit("evolved", {
@@ -1870,9 +1875,10 @@ func resolve_attack(u) -> void:
 		"volley":
 			var count := maxi(1, int(mv.get("count", 1)))
 			var spread: float = deg_to_rad(float(mv.get("spread_deg", 0.0)))
+			var shot := scatter_profile({}) if count > 1 and spread != 0.0 else {}
 			for i in count:
 				var off := 0.0 if count == 1 else -spread * 0.5 + spread * float(i) / float(count - 1)
-				_launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id, move_id, mv, off)
+				_launch_projectile(u, aim, target.velocity if target != null else Vector2.ZERO, u.target_id, move_id, mv, off, 1.0, 0.0, "", shot)
 		_:
 			var edge: float = u.position.distance_to(aim) - u.radius - target_radius
 			if edge <= melee_reach(mv):
@@ -2077,6 +2083,12 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 	arm_move_followup(u, move_id)
 
 
+func scatter_profile(profile: Dictionary) -> Dictionary:
+	var shot := profile.duplicate()
+	shot["scatter_id"] = str(_next_projectile_id)
+	return shot
+
+
 # 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
 # 记录发射时是否为伙伴（命中时按伙伴倍率结算，即使伙伴已退场）。
 func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "", profile: Dictionary = {}, spawn: Variant = null) -> void:
@@ -2106,6 +2118,7 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"move_id": move_id,
 		"owner_id": u.id,
 		"side": u.side,
+		"scatter_id": profile.get("scatter_id", ""),
 		"position": from,
 		"velocity": vel,
 		"travel_left": travel,
@@ -2174,7 +2187,9 @@ func sketch_power_scale(sketch: Dictionary, copied: Dictionary) -> float:
 
 
 func _start_bubble_burst(u, aim: Vector2, target, move_id: String, mv: Dictionary, profile: Dictionary = {}) -> void:
+	var spread := float(profile.get("spread", mv.get("burst_step_deg", 12.0) if profile.is_empty() else 0.0))
 	var burst := {"owner_id": u.id, "move_id": move_id, "target_id": u.target_id,
+		"scatter_id": str(_next_projectile_id) if spread != 0.0 else "",
 		"target_unit": target != null, "aim": aim, "shot": 0,
 		"form": u.form_id if not profile.is_empty() else "",
 		"count": maxi(2, int(profile.get("count", mv.get("burst_count", 4)))),
@@ -2232,6 +2247,8 @@ func _fire_bubble_shot(burst: Dictionary, caster, mv: Dictionary) -> void:
 		if stagger and bool(burst["target_unit"]) and shot > 0:
 			var side_offset := -1.0 if shot % 2 == 1 else 1.0
 			angle = deg_to_rad(float(profile["spread"]) * side_offset * float((shot + 1) >> 1) / float(count - 1))
+	profile = profile.duplicate()
+	profile["scatter_id"] = burst.get("scatter_id", "")
 	_launch_projectile(caster, aim, velocity, target_id, String(burst["move_id"]), mv, angle,
 		float(profile.get("scale", mv.get("burst_damage_scale", 0.45))),
 		float(profile.get("hit_radius", mv.get("projectile_hit_radius", 0.0))), "", profile)
@@ -2253,7 +2270,7 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 	var mv: Dictionary = config.move(move_id)
 	var mtype := String(override.get("type", mv.get("type", "normal")))
 	var effectiveness: float = config.type_damage_multiplier(mtype, target.type, target.secondary_type)
-	var terrain_mult: float = config.terrain_type_multiplier(terrain, mtype) * UltimatePatterns.attack_mult(self, attacker, mtype)
+	var terrain_mult: float = _terrain_attack_multiplier(attacker, mtype)
 	var shield_mult: float = 1.0 - target.shield_reduction if target.has_shield() else 1.0
 	var taken_mult: float = damage_taken_mult(target, attacker) * UltimatePatterns.defense_mult(self, target)
 	var pmult: float = partner_mult("attack_mult") if from_partner else 1.0
@@ -2285,7 +2302,7 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 	var crit_exp := 1.0 + crit_rate(attacker, target, move_id) * (maxf(1.0, float(crit_cfg.get("mult", 1.0))) - 1.0)
 	var pmult: float = partner_mult("attack_mult") if attacker.is_partner else 1.0
 	return power * basic_attack_multiplier(attacker, move_id, mv) * _move_offense(attacker, mv) / effective_defense(target) * config.type_damage_multiplier(mtype, target.type, target.secondary_type) \
-		* config.terrain_type_multiplier(terrain, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
+		* _terrain_attack_multiplier(attacker, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
 
 
 # 受伤倍率：状态 × 个性临时姿态 × 满血减伤（如果形态配置了多重鳞片）。
@@ -2588,9 +2605,9 @@ func _separate_units() -> void:
 			elif b.state == "channeling" and a.state != "channeling":
 				share_a = 1.0
 			if share_a > 0.0:
-				a.position = arena.clamp_to_bounds(a.position - n * overlap * share_a, a.radius)
+				a.position = arena.clamp_unit(a.position - n * overlap * share_a, a.radius)
 			if share_a < 1.0:
-				b.position = arena.clamp_to_bounds(b.position + n * overlap * (1.0 - share_a), b.radius)
+				b.position = arena.clamp_unit(b.position + n * overlap * (1.0 - share_a), b.radius)
 
 
 # Trace every shot to its first possible impact. Opposing shots can only clash
@@ -2647,9 +2664,10 @@ func _update_projectiles() -> void:
 				continue
 			var target = impact["unit"]
 			var barrel: Dictionary = impact["barrel"]
-			if target != null and target.has_status("mirror_wall") and not p.get("deflected", false) and String(p.get("signature_cast_id", "")) == "":
+			if target != null and target.has_status("mirror_wall") and can_reflect_projectile(p) \
+					and not is_incapacitated(target) and not is_protected(target):
 				p["position"] = point
-				_deflect_projectile(p, target, "johto_chikorita_reflect", 0.82)
+				_deflect_projectile(p, target, "johto_chikorita_reflect", 0.88)
 				continue
 			_end_projectile(p, point, reason, target.id if target != null else "", String(barrel.get("id", "")))
 			var owner = units.get(String(p["owner_id"]))
@@ -2659,9 +2677,17 @@ func _update_projectiles() -> void:
 				if target != null:
 					var units_before := all_on_field_units().size()
 					var followup_style := String(p.get("followup_style", ""))
+					var group := String(p.get("scatter_id", ""))
+					var ledger: Dictionary = _scatter_hits.get(group, {})
+					var hits := int(ledger.get(target.id, 0))
+					if not group.is_empty():
+						scale *= float(SCATTER_DAMAGE[mini(hits, SCATTER_DAMAGE.size() - 1)])
 					var dealt := apply_hit(owner, target, String(p["move_id"]), false, fp, scale, followup_style == "",
 						String(p.get("signature_cast_id", "")), to - from, false, followup_style)
-					var push := float(config.move(String(p["move_id"])).get("impact_push", 0.0))
+					if not group.is_empty() and dealt > 0:
+						ledger[target.id] = hits + 1
+						_scatter_hits[group] = ledger
+					var push := float(config.move(String(p["move_id"])).get("impact_push", 0.0)) if hits == 0 else 0.0
 					if dealt > 0 and push > 0.0 and target.is_alive():
 						identity.push(self, target, owner, (to - from).normalized(), push, 0.14, "push")
 					targets_changed = targets_changed or not target.is_targetable() or not owner.is_alive() or all_on_field_units().size() != units_before
@@ -2740,6 +2766,11 @@ func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 	_emit("projectile_split", {"move_id": p["move_id"], "side": p["side"], "position": point, "direction": velocity.normalized()})
 
 
+func can_reflect_projectile(p: Dictionary) -> bool:
+	return int(p.get("reflect_count", int(bool(p.get("deflected", false))))) < MAX_REFLECTIONS \
+		and String(p.get("signature_cast_id", "")).is_empty()
+
+
 func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength: float) -> void:
 	var previous_owner: String = p["owner_id"]
 	p.erase("dodge_origins")
@@ -2748,7 +2779,16 @@ func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength
 	p["side"] = defender.side
 	p["partner"] = defender.is_partner
 	p["velocity"] = -Vector2(p["velocity"]) * 0.9
-	p["travel_left"] = minf(160.0, maxf(65.0, float(p["travel_left"])))
+	var origin: Vector2 = p["position"]
+	var source = units.get(previous_owner)
+	if source != null and source.is_targetable():
+		var direction: Vector2 = origin.direction_to(source.position)
+		if not direction.is_zero_approx():
+			p["velocity"] = direction * Vector2(p["velocity"]).length()
+	var reach: float = origin.distance_to(source.position) + 30.0 if source != null and source.is_targetable() else 150.0
+	p["travel_left"] = clampf(maxf(reach, float(p["travel_left"])), 110.0, 420.0)
+	p["scatter_id"] = ""
+	p["reflect_count"] = int(p.get("reflect_count", int(bool(p.get("deflected", false))))) + 1
 	p["damage_scale"] = float(p.get("damage_scale", 1.0)) * strength
 	p["pattern"] = "dart"
 	p["hold_seconds"] = 0.0
@@ -2756,7 +2796,7 @@ func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength
 	p["bounces"] = 0
 	p["deflected"] = true
 	_emit("projectile_deflected", {"projectile_id": p["id"], "move_id": deflect_move, "reply_move_id": p["move_id"],
-		"unit_id": defender.id, "side": defender.side, "position": p["position"], "direction": Vector2(p["velocity"]).normalized()})
+		"unit_id": defender.id, "side": defender.side, "position": p["position"], "direction": Vector2(p["velocity"]).normalized(), "reflect_count": p["reflect_count"]})
 
 
 func _trace_projectile(p: Dictionary, from: Vector2, to: Vector2, hit_any: bool) -> Dictionary:
@@ -2911,6 +2951,17 @@ func _prune_projectiles() -> void:
 		if not bool(p["ended"]):
 			keep.append(p)
 	projectiles = keep
+	if not _scatter_hits.is_empty():
+		var live := {}
+		for shot in projectiles + bubble_bursts:
+			live[shot.get("scatter_id", "")] = true
+		for unit in all_on_field_units():
+			var follow: Dictionary = unit.identity_state.get("move_followup", {}).get("pending", {})
+			if follow.has("scatter_id"):
+				live[follow["scatter_id"]] = true
+		for group in _scatter_hits.keys():
+			if not live.has(group):
+				_scatter_hits.erase(group)
 
 
 # 预警倒计时结束：对区域内所有可被攻击的敌方单位与已落地木桶结算（区域在打出时已固定）。
@@ -3173,7 +3224,7 @@ func _apply_terrain_heal() -> void:
 	for u in all_on_field_units():
 		if not u.is_alive():
 			continue
-		if u.hp >= u.max_hp:
+		if not u.has_type(terrain) or u.hp >= u.max_hp:
 			u.heal_carry = 0.0
 			continue
 		u.heal_carry += float(u.max_hp) * pct * tick_delta
@@ -3361,6 +3412,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"weight": int(p.get("weight", 1)),
 			"bounces": int(p.get("bounces", 0)),
 			"deflected": bool(p.get("deflected", false)),
+			"scatter_id": String(p.get("scatter_id", "")),
+			"reflect_count": int(p.get("reflect_count", int(bool(p.get("deflected", false))))),
 			"return_origin": p.get("return_origin", Vector2.ZERO),
 		})
 	var teles: Array = []
@@ -3396,6 +3449,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"support": support.duplicate(true),
 		"units": us,
 		"projectiles": projs,
+		"scatter_hits": _scatter_hits.duplicate(true),
 		"next_projectile_id": _next_projectile_id,
 		"next_telegraph_id": _next_telegraph_id,
 		"bubble_bursts": bubble_bursts.duplicate(true),
@@ -3541,6 +3595,7 @@ func load_snapshot(snap: Dictionary) -> void:
 				u.status_immune[String(tag)] = float((im_snap as Dictionary)[tag])
 		_prev_positions[uid] = u.position
 	projectiles = []
+	_scatter_hits = Dictionary(snap.get("scatter_hits", {})).duplicate(true)
 	_next_projectile_id = int(snap.get("next_projectile_id", 1))
 	_next_telegraph_id = int(snap.get("next_telegraph_id", 1))
 	bubble_bursts = []
@@ -3549,7 +3604,7 @@ func load_snapshot(snap: Dictionary) -> void:
 			var burst: Dictionary = item
 			bubble_bursts.append({"owner_id": String(burst.get("owner_id", "")), "move_id": String(burst.get("move_id", "")),
 				"target_id": String(burst.get("target_id", "")), "target_unit": bool(burst.get("target_unit", true)),
-				"aim": _vec(burst.get("aim")), "shot": int(burst.get("shot", 0)), "form": String(burst.get("form", "")),
+				"aim": _vec(burst.get("aim")), "shot": int(burst.get("shot", 0)), "form": String(burst.get("form", "")), "scatter_id": String(burst.get("scatter_id", "")),
 				"count": int(burst.get("count", 4)), "interval": float(burst.get("interval", 0.24)),
 				"time_left": float(burst.get("time_left", 0.0))})
 	for item in snap.get("projectiles", []):
@@ -3580,6 +3635,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			"weight": int(p.get("weight", 1)),
 			"bounces": int(p.get("bounces", 0)),
 			"deflected": bool(p.get("deflected", false)),
+			"scatter_id": String(p.get("scatter_id", "")),
+			"reflect_count": int(p.get("reflect_count", int(bool(p.get("deflected", false))))),
 			"return_origin": _vec(p.get("return_origin")),
 		})
 	telegraphs = []

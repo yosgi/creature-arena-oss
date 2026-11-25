@@ -76,7 +76,7 @@
   },
   "regular_overrides": {
     "beedrill": {"canon_poison_jab@beedrill": {"windup": 0.21, "power": 23, "impact_fx": "needle_jab", "pattern": {"kind": "combo", "count": 2, "interval": 0.11, "reach": 62, "width": 25, "scale": 0.54, "recovery": 0.23}}},
-    "nidoking": {"canon_megahorn@nidoking": {"windup": 0.43, "impact_fx": "horn_drive", "pattern": {"kind": "thrust", "reach": 66, "width": 33, "push": 21, "recovery": 0.34}}},
+    "nidoking": {"canon_megahorn@nidoking": {"kind": "dash", "windup": 0.39, "range": 114, "dash_speed": 520, "dash_min_edge": 0, "impact_fx": "horn_drill", "pattern": {"kind": "dash", "distance": 112, "push": 20, "recovery": 0.33}}},
     "primeape": {"canon_low_kick@primeape": {"windup": 0.23, "impact_fx": "low_sweep", "pattern": {"kind": "combo", "count": 2, "interval": 0.23, "reach": 52, "arc": 98, "swing": -28, "scale": 0.48, "finisher_scale": 0.72, "recovery": 0.39}}},
     "alakazam": {"canon_psyshock@alakazam": {"windup": 0.39, "pattern": {"kind": "homing", "turn": 290, "seek": 0.63, "speed": 332, "hit_radius": 9, "shape": "ring"}}, "adventure_prism_step": {"evade_action_grace": 1.05, "defense_followup": "canon_psyshock@alakazam"}},
     "machamp": {"adventure_cross_jabs": {"pattern": {"kind": "combo", "count": 4, "interval": 0.12, "reach": 64, "arc": 72, "swing": 24, "scale": 0.31, "finisher_scale": 0.73, "recovery": 0.42}}, "canon_vital_throw@machamp": {"windup": 0.4, "impact_fx": "short_throw", "pattern": {"kind": "cleave", "reach": 50, "arc": 84, "throw": true, "recovery": 0.49}}},
@@ -117,7 +117,7 @@
     "adventure_retaliation_stance": {"display_name": "RETALIATION STANCE", "kind": "status", "type": "normal", "status": "attack_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
     "adventure_four_arm_brace": {"display_name": "FOUR-ARM BRACE", "kind": "status", "type": "normal", "status": "defense_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
     "adventure_rapid_guard": {"display_name": "BOXING RHYTHM", "kind": "status", "type": "normal", "status": "attack_up_1", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
-    "adventure_alternating_jabs": {"display_name": "ALTERNATING JABS", "kind": "melee", "type": "fighting", "power": 14, "range": 54, "cooldown": 1.38, "windup": 0.23, "impact_fx": "boxing_jab", "sfx": "hit_light", "pattern": {"kind": "combo", "count": 2, "interval": 0.19, "reach": 56, "width": 29, "swing": 14, "scale": 0.51, "finisher_scale": 0.69, "recovery": 0.27}, "base_id": "canon_low_kick"},
+    "adventure_alternating_jabs": {"display_name": "ALTERNATING JABS", "kind": "melee", "type": "fighting", "power": 14, "range": 54, "cooldown": 1.38, "windup": 0.23, "impact_fx": "boxing_jab", "sfx": "hit_light", "pattern": {"kind": "combo", "count": 4, "interval": 0.17, "reach": 56, "width": 29, "swing": 9, "scale": 0.28, "finisher_scale": 0.36, "recovery": 0.68}, "base_id": "canon_low_kick"},
     "adventure_bank_shard": {"display_name": "BANK SHARD", "kind": "projectile", "type": "rock", "power": 14.75, "range": 138, "projectile_speed": 275, "windup": 0.4, "cooldown": 3.75, "action_start_interval": 2.22, "sfx": "hit_heavy", "vfx_profile": "johto_larvitar_pebble_arc", "base_id": "johto_larvitar_rock_throw", "pattern": {"kind": "ricochet", "bounces": 1, "speed": 285, "reach": 180, "weight": 2, "hit_radius": 8, "shape": "rock"}},
     "adventure_stinger_flank": {
       "display_name": "STINGER FLANK",
@@ -257,12 +257,15 @@
       "windup": 0.32,
       "power": 14,
       "range": 195,
-      "impact_push": 23,
+      "impact_push": 11,
       "pattern": {
-        "kind": "wave",
-        "hit_radius": 20,
-        "weight": 3,
-        "speed": 261,
+        "kind": "fan",
+        "count": 5,
+        "spread": 55,
+        "hit_radius": 12,
+        "weight": 2,
+        "scale": 0.44,
+        "speed": 330,
         "shape": "clod"
       }
     },

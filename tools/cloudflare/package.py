@@ -204,7 +204,7 @@ scripts = (loader_name, diagnostics_name, updates_name, engine_name)
 shutil.copytree(tool_dir / "move-gallery", out / "move-gallery", ignore=shutil.ignore_patterns(".gdignore", ".DS_Store"))
 immutable_assets = (*scripts, update_styles, "parts/*", "move-gallery/clips/*")
 gallery_files = ("move-gallery", "move-gallery/", "move-gallery/index.html", "move-gallery/moves.json",
-                 "move-gallery/gallery.js", "move-gallery/gallery.css")
+                 "move-gallery/gallery.js", "move-gallery/gallery.css", "move-gallery/effects.json")
 (out / "_headers").write_text(
     "/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n"
     + "/join/*\n  Cache-Control: no-cache\n/index.js\n  Cache-Control: no-cache\n"

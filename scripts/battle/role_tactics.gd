@@ -135,7 +135,7 @@ func _pick_point(sim, u, ai, center: Vector2, dir: Vector2, dist: float) -> Vect
 	var best_cost := INF
 	for deg in [0.0, 35.0, -35.0, 70.0, -70.0]:
 		var p: Vector2 = center + dir.rotated(deg_to_rad(deg)) * dist
-		var c: Vector2 = sim.arena.clamp_to_bounds(p, u.radius + ai.WALL_MARGIN)
+		var c: Vector2 = sim.arena.clamp_unit(p, u.radius, ai.WALL_MARGIN)
 		var cost: float = c.distance_to(p) + absf(deg) * 0.1
 		if ai._goal_in_telegraph(sim, u, c):
 			cost += 1000.0
@@ -375,7 +375,7 @@ func _defender(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 				var dir: Vector2 = ai._anticipate(sim, threat, 0.35) - ally_next
 				dir = dir.normalized() if dir.length_squared() > 0.0001 else Vector2.UP
 				var gap: float = ally.radius + u.radius + 24.0 + 30.0 * (1.0 - clampf(float(prof["guard_bias"]), 0.0, 1.0))
-				var goal: Vector2 = sim.arena.clamp_to_bounds(ally_next + dir * minf(gap, maxf(0.0, bd - threat.radius - u.radius)), u.radius + ai.WALL_MARGIN)
+				var goal: Vector2 = sim.arena.clamp_unit(ally_next + dir * minf(gap, maxf(0.0, bd - threat.radius - u.radius)), u.radius, ai.WALL_MARGIN)
 				_set_mode(sim, u, "guard_intercept", threat.id)
 				return {"mode": "guard_intercept", "goal": goal, "no_retreat": true}
 			return {"mode": String(m["mode"]), "no_retreat": true}

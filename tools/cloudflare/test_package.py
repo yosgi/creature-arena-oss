@@ -54,6 +54,11 @@ class PackageTests(unittest.TestCase):
             gallery = new / "move-gallery"
             forms = json.loads((gallery / "moves.json").read_text())
             self.assertEqual(len(forms), 51)
+            effects = json.loads((gallery / "effects.json").read_text())
+            for form in forms:
+                for move in form["moves"]:
+                    description = effects[form["id"]][move["id"]]
+                    self.assertTrue(description["name"] and description["english"])
             self.assertTrue((gallery / "index.html").is_file())
             for form in forms:
                 expected_kinds = ["ultimate", "basic", "skill", "skill" if form["id"] == "ditto" else "adventure"]

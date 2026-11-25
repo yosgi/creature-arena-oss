@@ -236,8 +236,8 @@
         "english": "Megahorn",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/034-nidoking-canon_megahorn-nidoking-a75b0381ba0e.webp",
-        "still": "clips/034-nidoking-canon_megahorn-nidoking-a75b0381ba0e-still.webp"
+        "animation": "clips/034-nidoking-canon_megahorn-nidoking-c4308b3e0bcd.webp",
+        "still": "clips/034-nidoking-canon_megahorn-nidoking-c4308b3e0bcd-still.webp"
       },
       {
         "id": "adventure_horn_brace",
@@ -245,8 +245,8 @@
         "english": "Horn Brace",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/034-nidoking-adventure_horn_brace-d6b0868aabb0.webp",
-        "still": "clips/034-nidoking-adventure_horn_brace-d6b0868aabb0-still.webp"
+        "animation": "clips/034-nidoking-adventure_horn_brace-4d782bd29c99.webp",
+        "still": "clips/034-nidoking-adventure_horn_brace-4d782bd29c99-still.webp"
       },
       {
         "id": "adventure_poison_spread",
@@ -764,8 +764,8 @@
         "english": "Alternating Jabs",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/107-hitmonchan-adventure_alternating_jabs-3a7c3b5bd8f8.webp",
-        "still": "clips/107-hitmonchan-adventure_alternating_jabs-3a7c3b5bd8f8-still.webp"
+        "animation": "clips/107-hitmonchan-adventure_alternating_jabs-5c3fa96fac3d.webp",
+        "still": "clips/107-hitmonchan-adventure_alternating_jabs-5c3fa96fac3d-still.webp"
       },
       {
         "id": "adventure_rapid_guard",
@@ -773,8 +773,8 @@
         "english": "Boxing Rhythm",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/107-hitmonchan-adventure_rapid_guard-adaa661d9783.webp",
-        "still": "clips/107-hitmonchan-adventure_rapid_guard-adaa661d9783-still.webp"
+        "animation": "clips/107-hitmonchan-adventure_rapid_guard-e7e8e0b3436e.webp",
+        "still": "clips/107-hitmonchan-adventure_rapid_guard-e7e8e0b3436e-still.webp"
       },
       {
         "id": "adventure_cross_counter",
@@ -782,8 +782,8 @@
         "english": "Cross Counter",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/107-hitmonchan-adventure_cross_counter-d9d72c6f6974.webp",
-        "still": "clips/107-hitmonchan-adventure_cross_counter-d9d72c6f6974-still.webp"
+        "animation": "clips/107-hitmonchan-adventure_cross_counter-70f2cfdddaa5.webp",
+        "still": "clips/107-hitmonchan-adventure_cross_counter-70f2cfdddaa5-still.webp"
       }
     ],
     "id": "hitmonchan",
@@ -826,8 +826,8 @@
         "english": "Rolling Boulder",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/112-rhydon-adventure_rolling_boulder-f44538ba88e4.webp",
-        "still": "clips/112-rhydon-adventure_rolling_boulder-f44538ba88e4-still.webp"
+        "animation": "clips/112-rhydon-adventure_rolling_boulder-eaf1ed679270.webp",
+        "still": "clips/112-rhydon-adventure_rolling_boulder-eaf1ed679270-still.webp"
       }
     ],
     "id": "rhydon",
@@ -1345,8 +1345,8 @@
         "english": "Reflect",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/154-meganium-johto_chikorita_reflect-c0cadfd7eeb3.webp",
-        "still": "clips/154-meganium-johto_chikorita_reflect-c0cadfd7eeb3-still.webp"
+        "animation": "clips/154-meganium-johto_chikorita_reflect-6a9a36d5f06b.webp",
+        "still": "clips/154-meganium-johto_chikorita_reflect-6a9a36d5f06b-still.webp"
       },
       {
         "id": "adventure_aroma_sweep",

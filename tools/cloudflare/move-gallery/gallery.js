@@ -11,6 +11,7 @@ const nameKey = english ? 'english' : 'name';
 const kinds = english ? {ultimate: 'Ultimate', skill: 'Skill', basic: 'Basic attack', adventure: 'Adventure skill'}
                       : {ultimate: '大招', skill: '常规技能', basic: '普攻', adventure: '冒险技能'};
 let forms;
+let effects = {};
 let selectedKind;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -18,8 +19,8 @@ function showClip() {
   const form = forms[pokemon.selectedIndex];
   const move = form.moves[moves.selectedIndex];
   selectedKind = move.kind;
-  const number = String(form.dex).padStart(3, '0');
-  document.querySelector('#fighter').textContent = `#${number} ${form[nameKey]}`;
+  const effect = effects[form.id]?.[move.id];
+  document.querySelector('#move-effect').textContent = effect?.[nameKey] ?? '';
   document.querySelector('#move-name').textContent = move[nameKey];
   document.querySelector('#count').textContent = `${pokemon.selectedIndex + 1} / ${forms.length}`;
   image.alt = english ? `${form.english} uses ${move.english}` : `${form.name}使用「${move.name}」`;
@@ -76,7 +77,8 @@ async function start() {
     for (const label of document.querySelectorAll('[data-english]')) label.textContent = label.dataset.english;
   }
   try {
-    const response = await fetch('moves.json');
+    const [response, effectResponse] = await Promise.all([fetch('moves.json'), fetch('effects.json')]);
+    if (effectResponse.ok) effects = await effectResponse.json();
     if (!response.ok) throw new Error('Missing move gallery');
     forms = (await response.json()).filter(form => form.moves.length);
     if (!forms.length) throw new Error('Empty move gallery');

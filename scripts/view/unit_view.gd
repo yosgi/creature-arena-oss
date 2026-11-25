@@ -115,6 +115,8 @@ var visible := true
 var signature_recoil := Vector2.ZERO
 var root_close_left := 0.0
 var wing_rush_left := 0.0
+var horn_drill_left := 0.0
+var horn_drill_heading := Vector2.RIGHT
 var wing_rush_heading := Vector2.RIGHT
 var shield_hit_left := 0.0
 var shield_hit_side := Vector2.UP
@@ -811,13 +813,18 @@ func _squashed(r: Rect2) -> Rect2:
 	return r
 
 
-func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2")) -> void:
+func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2"), bounds: Rect2 = Rect2()) -> void:
 	if faint_time >= 0.0 or enter_hold > 0.0 or enter_timer > ENTER_TIME * 0.6:
 		last_pips = []
 		return
 	var a := current_alpha()
 	var top := position.y - head_height()
-	var bar := Rect2(position.x - HP_BAR_W * 0.5, top, HP_BAR_W, HP_BAR_H)
+	var x := position.x
+	if bounds.has_area():
+		var half_width := HP_BAR_W * 0.5
+		x = clampf(x, bounds.position.x + half_width + 4.0, bounds.end.x - half_width - (24.0 if is_partner else 4.0))
+		top = clampf(top, bounds.position.y + 9.0, bounds.end.y - HP_BAR_H - 6.0)
+	var bar := Rect2(x - HP_BAR_W * 0.5, top, HP_BAR_W, HP_BAR_H)
 	ci.draw_rect(bar.grow(2.0), Color(0.04, 0.07, 0.09, 0.85 * a))
 	ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp_lag, bar.size.y)), Color(1, 0.95, 0.85, 0.85 * a))
 	var fill_color := Color("8fd3ff") if shield_left > 0.0 else hp_color(hp_shown)
@@ -828,7 +835,7 @@ func draw_hp_bar(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 	ci.draw_rect(Rect2(bar.position + Vector2(-2.0, -5.0), Vector2(10.0, 3.0)), Color(partner_color if is_partner else side_color, a))
 	if is_partner:
 		_draw_partner_badge(ci, Vector2(bar.end.x + 11.0, top + HP_BAR_H * 0.5), partner_color, a)
-	last_pips = draw_counter_pips(ci, Vector2(position.x, bar.end.y + 6.5), a)
+	last_pips = draw_counter_pips(ci, Vector2(x, bar.end.y + 6.5), a)
 
 
 # 个性计数层数标记（血条下方）：每个计数一行实心小菱形，最多 COUNTER_PIPS_MAX 个；超出上限时最后一格加白边。

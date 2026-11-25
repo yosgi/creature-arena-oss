@@ -107,6 +107,7 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 	if sim.fire_move_followup(u, move_id, move, profile, aim, target):
 		return
 	if kind == "fox_fire":
+		profile = sim.scatter_profile(profile)
 		var center: Vector2 = u.position
 		for i in count:
 			var ray := Vector2.from_angle(u.facing.angle() + TAU * float(i) / float(count))
@@ -127,6 +128,8 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 		if reflected_aim != aim:
 			aim = reflected_aim
 			velocity = Vector2.ZERO
+	if kind == "fan" and count > 1 or kind == "fork":
+		profile = sim.scatter_profile(profile)
 	for shot in count:
 		var angle := offset
 		if count > 1:
@@ -217,8 +220,9 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		var cut_source := ""
 		for i in mini(cut, clearable.size()):
 			var p: Dictionary = clearable[i]
-			if reflect > 0.0 and not deflected and not bool(p.get("deflected", false)):
-				reflected_source = String(p["owner_id"])
+			if reflect > 0.0 and sim.can_reflect_projectile(p):
+				if not deflected:
+					reflected_source = String(p["owner_id"])
 				sim._deflect_projectile(p, u, move_id, reflect)
 				deflected = true
 			else:

@@ -475,7 +475,7 @@ func _test_config_accessors() -> void:
 	_check(not cfg.creature("pikachu").is_empty(), "creature accessor")
 	_check(String(cfg.move("ember").get("kind")) == "projectile", "move accessor")
 	_check(String(cfg.move("thunderbolt").get("kind")) == "signature", "signature move accessor")
-	_check(float(cfg.terrain("water").get("speed_multiplier")) < 1.0, "terrain accessor")
+	_check(float(cfg.terrain("water").get("speed_multiplier")) == 1.0, "elemental terrain leaves shared movement speed unchanged")
 	_check(int(cfg.card("swap").get("cost")) > 0, "card accessor")
 	_check(cfg.card_kind("swap") == "swap" and cfg.card_kind("partner") == "partner" and cfg.card_kind("evolve") == "evolve" and cfg.card_kind("signature") == "signature", "card_kind default")
 	_check(not (_base["cards"] as Dictionary).has("terrain_grass") and not (_base["cards"] as Dictionary).has("terrain_water"), "v3: terrain cards removed")
@@ -601,7 +601,7 @@ func _test_terrain_damage() -> void:
 		# v7：杰尼龟线的配招由个性层换成可学的 canon 招式（data/identity/squirtle.json）；
 		# #62（cd6a69a）给杰尼龟的水枪加了 move_tuning，单位实际带的是派生招式 <id>@squirtle
 		["water", "player", "canon_water_gun@squirtle", 1.5],
-		["water", "opponent", "ember", 0.5],
+		["water", "opponent", "ember", 1.0],
 		["grass", "opponent", "razor_leaf", 1.5],
 	]
 	for c in cases:
@@ -649,7 +649,7 @@ func _test_terrain_damage() -> void:
 			continue
 		var na: int = int(da[0]["amount"])
 		var nb: int = int(db[0]["amount"])
-		_check(na != nb, "%s damage differs neutral %d vs %s %d" % [move_id, na, terrain_id, nb])
+		_check((na == nb) == is_equal_approx(expected, 1.0), "%s only changes for a matching field" % move_id)
 		_check(absf(float(nb) / float(na) - expected) < 0.05, "%s ratio %.3f ~ %.2f" % [move_id, float(nb) / float(na), expected])
 		_check(is_equal_approx(float(db[0]["terrain_multiplier"]), expected) and is_equal_approx(float(da[0]["terrain_multiplier"]), 1.0), "terrain_multiplier field")
 		_check(tgt_b.hp == 100000 - nb, "damage applied to hp")
@@ -677,8 +677,7 @@ func _test_water_speed() -> void:
 	var ma: float = a.get_active_unit("player").position.distance_to(pa)
 	var mb: float = b.get_active_unit("player").position.distance_to(pb)
 	_check(ma > 1.0, "unit moves in neutral (%.1f)" % ma)
-	_check(mb < ma * 0.9, "unit slower in water (%.1f vs %.1f)" % [mb, ma])
-	_check(absf(mb / ma - b.terrain_speed_multiplier()) < 0.05, "water slowdown ratio %.3f" % (mb / ma))
+	_check(absf(mb / ma - 1.0) < 0.05, "water field does not slow off-type movement (%.1f vs %.1f)" % [mb, ma])
 
 
 func _test_grass_heal() -> void:
@@ -690,6 +689,8 @@ func _test_grass_heal() -> void:
 		for side in ["player", "opponent"]:
 			var u = s.get_active_unit(side)
 			u.hp = u.max_hp / 2
+			if side == "player":
+				u.secondary_type = "grass"
 			u.speed = 0.0     # 远离且不动：不会互相打到
 
 	b.set_terrain("grass", "player")
@@ -705,10 +706,12 @@ func _test_grass_heal() -> void:
 		var ub = b.get_active_unit(side)
 		var expected: int = int(floor(float(ub.max_hp) * float(_base["terrains"]["grass"]["heal_per_second_pct"]) * secs))
 		_check(ua.hp == ua.max_hp / 2, "%s no heal in neutral" % side)
-		_check(ub.hp >= ub.max_hp / 2 + maxi(1, expected - 1), "%s heals on grass (%d -> %d)" % [side, ub.max_hp / 2, ub.hp])
 		var terrain_heals := _find(evs_b, "heal", {"unit_id": ub.id})
-		_check(not terrain_heals.is_empty(), "%s heal event" % side)
-		_check(not terrain_heals.is_empty() and bool(terrain_heals[0].get("periodic", false)), "%s terrain heal tagged periodic" % side)
+		if side == "player":
+			_check(ub.hp >= ub.max_hp / 2 + maxi(1, expected - 1), "Grass as a secondary type qualifies for healing")
+			_check(not terrain_heals.is_empty() and bool(terrain_heals[0].get("periodic", false)), "terrain healing is tagged periodic")
+		else:
+			_check(ub.hp == ub.max_hp / 2 and terrain_heals.is_empty(), "off-type opponents do not receive grass healing")
 	_check(_find(evs_a, "heal").is_empty(), "no heal events in neutral")
 
 
