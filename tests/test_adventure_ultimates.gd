@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Attacks := preload("res://scripts/battle/attack_patterns.gd")
 const Config := preload("res://scripts/battle/battle_config.gd")
 const Sim := preload("res://scripts/battle/battle_sim.gd")
 const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	_test_crests_and_tail_contact()
 	_test_delayed_impacts_and_sunlight()
 	_test_expanded_adventure_strikes()
+	_test_released_roster_patterns()
 	if failures == 0:
 		print("PASS test_adventure_ultimates")
 	quit(failures)
@@ -550,3 +552,61 @@ func _test_expanded_adventure_strikes() -> void:
 				"Inferno damage matches the three advertised ground markers")
 			index += 1
 	_check(index == 3 and target.hp < before, "Inferno resolves exactly three pillars")
+
+
+func _test_released_roster_patterns() -> void:
+	for row in [
+		["caterpie", "silver_wingbeat", 3], ["geodude", "boulder_roll", 1], ["farfetchd", "leek_dive", 1],
+		["ponyta", "galloping_fire", 3], ["magmar", "fire_bloom", 3], ["pinsir", "pincer_toss", 1],
+		["kabuto", "tidal_crest", 1], ["articuno", "whiteout", 4], ["zapdos", "wing_lightning", 3],
+		["moltres", "phoenix_crest", 1], ["sneasel", "ice_skater", 3], ["heracross", "horn_charge", 1],
+		["teddiursa", "paw_crescendo", 3], ["raikou", "thunder_crown", 3], ["entei", "magma_pillars", 3],
+	]:
+		var sim = _duel(row[0], "squirtle", Vector2(160, 280), Vector2(224, 280))
+		var a = sim.get_active_unit("player")
+		var b = sim.get_active_unit("opponent")
+		sim.training_mode = true
+		var mid: String = a.signature_move_id
+		var tuning: Dictionary = config.move(mid)
+		_check(tuning.get("pulse_fx") == row[1], "%s equips its distinct ultimate" % a.form_id)
+		sim.start_signature(a, mid, b.position)
+		for i in 34:
+			sim._update_telegraphs()
+		for i in 86:
+			Ultimate.tick(sim)
+		var pulses: Array = []
+		for event in sim.drain_events():
+			if event["type"] == "ultimate_pulse" and event["move_id"] == mid:
+				pulses.append(event)
+		_check(pulses.size() == row[2], "%s resolves %s signature beats" % [a.form_id, row[2]])
+		if pulses.size() == row[2] and tuning.has("pulse_radius_growth"):
+			var before := float(pulses.front()["radius"])
+			var after := float(pulses.back()["radius"])
+			_check(is_equal_approx(after - before, float(tuning["pulse_radius_growth"]) * (pulses.size() - 1)),
+				"%s uses the authored radius per pulse" % a.form_id)
+
+	var sim = _duel("entei", "squirtle", Vector2(160, 280), Vector2(224, 280))
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var mid := "adventure_magma_stamp"
+	var point: Vector2 = target.position
+	sim.set_unit_state(caster, "idle", target.id)
+	var move: Dictionary = config.move(mid)
+	var profile: Dictionary = config.attack_pattern("entei", mid)
+	Attacks.resolve(sim, caster, mid, move, profile)
+	for i in 17:
+		sim._update_telegraphs()
+	_check(sim.field_zones.size() == 1 and sim.field_zones[0]["center"].is_equal_approx(point),
+		"Entei leaves a fixed ember field at the staged impact point")
+	if sim.field_zones.is_empty():
+		return
+	var hp: int = target.hp
+	for i in 15:
+		Ultimate.tick(sim)
+	_check(target.hp < hp, "staying in the ember field takes periodic damage")
+	target.position += Vector2(0, 130)
+	hp = target.hp
+	for i in 17:
+		Ultimate.tick(sim)
+	_check(target.hp == hp and sim.field_zones[0]["center"].is_equal_approx(point),
+		"leaving the field avoids further ticks")

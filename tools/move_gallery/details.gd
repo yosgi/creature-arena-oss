@@ -49,6 +49,28 @@ const VISUALS := {
 }
 
 const SPECIAL_VISUALS := {
+	"canon_bug_buzz@butterfree": ["每段落点先亮起，再展开一对银白翼弧；翼弧外侧保留走位空间。", "Each impact marker lights before a pair of silver wing arcs opens."],
+	"canon_stone_edge@golem": ["沿预警线看真正向前滚动的岩球，岩球边缘和拖出的尘带清楚区分。", "The rotating boulder marks the moving collision front. Dust trails behind it."],
+	"canon_brave_bird@farfetchd": ["青色刀锋随大葱鸭前进，切到目标时只在碰撞点亮一下。", "A green cutting edge travels with the dive and flashes at contact."],
+	"canon_inferno@rapidash": ["每一拍都在战线上留下成对火蹄，最后一个落点最远。", "Each beat stamps two flames along the lane. The final pair lands farthest away."],
+	"canon_fire_blast@magmar": ["三次火柱都从同一个点喷出，火圈逐拍向外扩大。", "All three bursts rise from the same point. Each ring is wider than the last."],
+	"canon_close_combat@pinsir": ["留意目标从地面被抬起，到重新落地时才出现重击。", "Watch the target lift off the ground. The heavy hit lands with the drop."],
+	"canon_stone_edge@kabutops": ["白色浪尖向外推开，靠浪尖的位置才是移动中的命中区。", "The pale foam moves outward with the active hit region."],
+	"curated_blizzard@articuno": ["四轮冰晶从固定落点周围掠过。地上的亮边标出下一轮的范围。", "Four flurries sweep around a fixed point. The bright edge marks the next hit area."],
+	"canon_thunder@zapdos": ["沿地面三个逐次点亮的标记看落雷，可以横向走出雷线。", "Three ground markers show the lightning path. Sidestep to leave the lane."],
+	"canon_heat_wave@moltres": ["亮橙色火浪前沿朝外扩张，火线经过后地面恢复平静。", "The orange heat front expands outward, leaving open ground behind it."],
+	"johto_sneasel_triple_axel@sneasel": ["冰痕连起三个落脚点，左右交替二斩后接一道重切。", "Ice trails connect three footfalls with alternating cuts and a heavy finish."],
+	"johto_heracross_megahorn@heracross": ["长角形的亮边随冲锋前移，完整冲锋只有一条直线。", "A horn-shaped edge marks the moving front of the straight charge."],
+	"johto_ursaring_thrash@ursaring": ["左右爪依次落下，第三拍两爪同时砸地。", "The paws land in alternation before the final double slam."],
+	"johto_raikou_thunder@raikou": ["地面雷圈逐次缩紧，最后一拍聚在中央。", "The lightning circle narrows toward its center, where the final bolt lands."],
+	"johto_entei_sacred_fire@entei": ["地裂从炎帝身前向远处推进，三根火柱从裂口依次升起。", "Ground fissures advance down the lane, each followed by a rising fire pillar."],
+	"adventure_frost_feather": ["三枚冰羽从周身不同位置散开，凭弯曲的尾迹可以看出它们何时转向。", "Three frost feathers spread from different points. Each curved trail shows when it turns."],
+	"adventure_leek_riposte": ["大葱在弹道前划出短弧，成功反弹时回弹会换上防守方的颜色。", "A short leek arc catches incoming shots. Reflected shots take on the defender's color."],
+	"adventure_den_brace": ["受击处短促闪亮。架势期间承受一击后，下一次臂锤会追加爪击。", "The ward flashes at the point of contact. Taking a hit while braced adds a claw swipe to the next Hammer Arm."],
+	"canon_razor_shell@kabutops": ["镰刀扫出水刃，可将挥砍区域内的来弹打回去。", "The shell blade sweeps a wide arc and can send incoming shots back."],
+	"adventure_magma_stamp": ["喷发后原地留下细裂纹和余火，离开亮区可避开后续灼击。", "Glowing cracks remain after the eruption. Move out of them to avoid the remaining ticks."],
+	"adventure_snowblind_step": ["弹道掠过原站位，狃拉从侧面还以一轮冰砾。", "The shot passes through the old position as Sneasel returns fire with Ice Shard."],
+
 	"canon_future_sight@mew": ["念力残影逐步聚拢，最后都落在同一个标记。", "Psychic afterimages converge on the same marked spot."],
 	"canon_future_sight@mewtwo": ["念力向标记中心压紧，短暂停顿后集中爆发。", "Psychic energy compresses at the marked center before a sharp impact."],
 	"johto_meganium_synthesis@meganium": ["阳光覆盖的范围每隔一拍亮一下，同时治疗友方并伤害敌方。", "Sunlight pulses in the marked area, healing allies and damaging enemies with each pulse."],
@@ -157,12 +179,12 @@ static func _regular_facts(rows: Array, config, move: Dictionary, profile: Dicti
 		values.fill(scale)
 		values.append(float(profile.get("finisher_scale", scale)))
 		_fact(rows, english, "逐段倍率", "Hit scales in order", _scales(values))
-	elif profile.get("trap_only", false) and profile.get("field") in ["sand_trap", "fire_vortex"]:
-		var fire: bool = profile["field"] == "fire_vortex"
-		_fact(rows, english, "持续伤害", "Periodic damage", _percent(0.30 if fire else 0.18))
-		_fact(rows, english, "伤害间隔", "Damage interval", _seconds(0.40 if fire else 0.70, english))
 	elif scale != 1.0 and float(move.get("power", 0.0)) > 0.0:
 		_fact(rows, english, "单段倍率", "Per-hit scale", _percent(scale))
+	var field: Dictionary = Ultimate.DAMAGE_FIELDS.get(profile.get("field", ""), {})
+	if not field.is_empty():
+		_fact(rows, english, "持续伤害", "Periodic damage", _percent(float(field["scale"])))
+		_fact(rows, english, "伤害间隔", "Damage interval", _seconds(float(field["interval"]), english))
 	if interval > 0.0:
 		_fact(rows, english, "间隔", "Interval", _seconds(interval, english))
 	var duration := float(profile.get("field_duration", profile.get("duration", 0.0)))
@@ -232,6 +254,11 @@ static func _signature_facts(rows: Array, move: Dictionary, effect: Dictionary, 
 			"The ward must absorb damage. More stored damage raises the counter's power." if english else "护盾吸收伤害后才会反击，吸收越多，反击越重。")
 	if recovery:
 		_fact(rows, english, "每段回复最大生命", "Max HP restored per pulse", _percent(clampf(float(move.get("pulse_heal_pct", 0.0)), 0.0, 0.05)))
+	if move.has("pulse_radius_growth"):
+		var radii := PackedStringArray()
+		for i in beats:
+			radii.append(_number(Ultimate.delayed_pulse_radius(move, float(effect["radius"]), i)))
+		_fact(rows, english, "各段判定半径", "Hit radii in order", " / ".join(radii))
 	if bool(move.get("lane_strikes", false)):
 		_fact(rows, english, "落点数量", "Impact points", str(beats))
 	elif beats > 1:

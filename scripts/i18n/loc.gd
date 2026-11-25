@@ -136,9 +136,10 @@ static func pokemon_name(creature_id: String, stage: int = 1) -> String:
 	return t(key)
 
 
-# 招式名按基础招式取：v7 形态派生招式 id 为 <move_id>@<form_id>（docs/v7_unite_contract.md 1.1），在 "@" 处截断
+# 招式可以按形态命名；无专属名称时使用基础招式。
 static func move_name(move_id: String) -> String:
-	return t("move." + base_move_id(move_id))
+	var form_key := "move." + move_id
+	return t(form_key) if has_key(form_key) else t("move." + base_move_id(move_id))
 
 
 # 派生招式 id → 基础招式 id（"canon_thunderbolt@raichu" → "canon_thunderbolt"）；普通 id 原样返回

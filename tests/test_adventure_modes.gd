@@ -58,7 +58,7 @@ func _test_adventure_content() -> void:
 		"all curated routes appear across adventure difficulties (got %s)" % foes.size())
 	var catalog := CoopCatalog.new()
 	_check(catalog.load_default(), "the production co-op catalog starts with the curated roster: %s" % catalog.error)
-	_check(not catalog.validate_team(["pikachu", "geodude", "abra"])["ok"], "co-op rejects a catalog-only pick")
+	_check(not catalog.validate_team(["pikachu", "sandshrew", "abra"])["ok"], "co-op rejects a catalog-only pick")
 	for difficulty in PveRules.DIFFICULTIES:
 		for seed in 30:
 			var encounter := catalog.pick_encounter(difficulty, seed)
@@ -73,7 +73,7 @@ func _test_adventure_content() -> void:
 	for tier in eggs:
 		for family in eggs[tier]:
 			unlockable[family] = true
-	_check(unlockable.size() == 51 and content.adventure_families_from(unlockable.keys()).size() == 51,
+	_check(unlockable.size() == content.adventure_roster.size() and content.adventure_families_from(unlockable.keys()).size() == unlockable.size(),
 		"starters and all current egg tiers unlock exactly the adventure roster")
 	var adventure = config.for_adventure()
 	var profiles: Dictionary = adventure.section("attack_patterns")
@@ -145,7 +145,7 @@ func _test_adventure_loadouts() -> void:
 			counted[expected] = true
 	_check(doc["routes"].size() == content.adventure_roster.size() and counted.size() == doc["moves"].size(),
 		"adventure move data covers exactly the playable routes and includes no unused moves")
-	_check(adventure.creature("caterpie") == config.creature("caterpie"), "non-adventure routes keep their original loadout")
+	_check(adventure.creature("venonat") == config.creature("venonat"), "non-adventure routes keep their original loadout")
 
 
 func _test_active_evasion() -> void:
@@ -348,7 +348,7 @@ func _test_area_evasion() -> void:
 
 
 func _test_saved_teams() -> void:
-	var legacy := ["caterpie", "venonat", "pidgey"]
+	var legacy := ["rattata", "venonat", "pidgey"]
 	var migrated := SaveStore.sanitize({"unlocked": legacy, "team": legacy}, content)
 	_check(migrated["online_team"] == legacy, "legacy online selections stay in the save")
 	_check(migrated["team"] == legacy, "legacy saved roster survives migration")
@@ -361,7 +361,10 @@ func _test_saved_teams() -> void:
 	}
 	var partial := SaveStore.sanitize({"unlocked": ["bulbasaur"], "team": ["bulbasaur"], "eggs": [old_egg]}, content)
 	_check(partial["eggs"].size() == 1 and partial["eggs"][0]["family_id"] == "caterpie", "older starter eggs stay in the bag")
-	_check(content.adventure_families_from(partial["unlocked"]).size() >= 3, "an old starter save can finish onboarding")
+	var starter_routes: Array = partial["unlocked"].duplicate()
+	for egg in partial["eggs"]:
+		starter_routes.append(egg["family_id"])
+	_check(content.adventure_families_from(starter_routes).size() >= 3, "an old starter save can finish onboarding after hatching a preserved egg")
 	var svc = Progress.new(Backends.MemoryBackend.new())
 	svc.load_progress()
 	svc._commit(func(doc: Dictionary) -> Dictionary:

@@ -2207,6 +2207,20 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 		_fx.spawn_streak(feet, feet + facing * reach, Color("bcfff1"), 0.37)
 		_fx.spawn_ring(feet, 7.0, 23.0, Color("a3efda"), 2.0, 0.3)
 		return
+	if impact_style in ["leek_edge", "rapid_cross", "tidal_scissor", "pincer_snap", "heavy_paw"]:
+		var heavy := bool(ev.get("finisher", false)) or impact_style == "heavy_paw"
+		var beat := int(ev.get("beat", 0))
+		var edge := Color("b9f794") if impact_style == "leek_edge" else (Color("a9f4ff") if impact_style == "tidal_scissor" else col)
+		var half := float(ev.get("half_angle", 0.82))
+		if impact_style == "pincer_snap":
+			for j in [-1.0, 1.0]:
+				_fx.spawn_hit_arc(origin + facing * reach * 0.71 + facing.orthogonal() * float(j) * 15.0, facing.rotated(float(j) * 0.57), 19.0, 3.2, edge.lightened(0.37), 0.24)
+		else:
+			_fx.spawn_attack_sweep(origin, facing, reach, half if shape != "line" else 0.58, edge, heavy, beat % 2 == 1)
+		if heavy:
+			_fx.spawn_sparks(origin + facing * reach * 0.72, edge.lightened(0.45), 7, 27.0, 0.26)
+		return
+
 	if impact_style == "short_throw":
 		_fx.spawn_hit_arc(origin + facing * 26.0, facing, 19.0, 3.0, Color("ffe0a8"), 0.21)
 		return
@@ -2606,9 +2620,16 @@ func _on_card_played(ev: Dictionary) -> void:
 	_spawn_ref(BattleText.card_ref(str(ev.get("def_id", "shield")), _cfg), _body(actor, 3.4), SHIELD_COLOR, 30.0, 1.2)
 
 
+const CURATED_SIGNATURE_SCENES := [
+	"silver_wingbeat", "boulder_roll", "leek_dive", "fire_bloom", "galloping_fire", "pincer_toss",
+	"tidal_crest", "whiteout", "wing_lightning", "phoenix_crest", "ice_skater", "horn_charge",
+	"paw_crescendo", "thunder_crown", "magma_pillars",
+]
+
+
 func _signature_scene(move_id: String, caster, form: String = "") -> String:
 	var pulse_fx := str(_move(move_id).get("pulse_fx", ""))
-	if pulse_fx in ["sky_bolt", "electric_cannon", "surround", "venom_splash", "roar", "eruption_columns", "flare_charge", "flare_burst",
+	if pulse_fx in CURATED_SIGNATURE_SCENES or pulse_fx in ["sky_bolt", "electric_cannon", "surround", "venom_splash", "roar", "eruption_columns", "flare_charge", "flare_burst",
 			"sludge_crest", "heat_front", "stone_teeth", "earth_heave", "sacred_feather", "voice_pressure", "psychic_lift", "sunlight",
 			"needle_charge", "steel_dive", "rage_rebound", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists",
 			"boxing_line", "seismic_line", "storm_line", "water_whirlpool", "fire_line", "shadow_implode"]:
@@ -2638,6 +2659,8 @@ func _signature_scene(move_id: String, caster, form: String = "") -> String:
 func _cast_signature_scene(caster, target: Vector2, style: String, windup: float, id: String) -> void:
 	var at: Vector2 = _body(caster)
 	var length: float = caster.position.distance_to(target)
+	if style in CURATED_SIGNATURE_SCENES and style != "pincer_toss":
+		return
 	if style in ["sky_bolt", "venom_splash", "surround", "eruption_columns", "sludge_crest", "heat_front", "stone_teeth",
 			"earth_heave", "sacred_feather", "voice_pressure", "psychic_lift", "sunlight"]:
 		return # The ground warning defines where this attack will hit.
@@ -2650,7 +2673,7 @@ func _cast_signature_scene(caster, target: Vector2, style: String, windup: float
 		var direction: Vector2 = caster.position.direction_to(target)
 		_fx.spawn_signature_scene("electric_cannon", at, at + direction * 38.0, 36.0, windup, false, id)
 		return
-	if style == "seismic_toss":
+	if style in ["seismic_toss", "pincer_toss"]:
 		var aim: Vector2 = caster.position.direction_to(target)
 		_fx.spawn_signature_scene("toss_charge", at, at + aim * 40.0, 35.0, windup, false, id)
 	elif style == "cross_cut":
@@ -2714,7 +2737,79 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 	var source: Array[Vector2] = []
 	if ev.has("origin"):
 		source.append(to_display(_vec(ev["origin"])))
+	if style in CURATED_SIGNATURE_SCENES and not hits.is_empty() and (
+			style in ["boulder_roll", "leek_dive", "horn_charge", "pincer_toss"] or int(ev.get("pulse", 0)) >= 2):
+		_camera_signature_impact(focus, source)
+
 	match style:
+		"silver_wingbeat":
+			var wing := dir.orthogonal()
+			var tilt := dir * 16.0 - Vector2(0, 9)
+			for sign_side in [-1.0, 1.0]:
+				var tip := focus + wing * float(sign_side) * radius * 0.87 + tilt
+				_fx.spawn_hit_arc(tip, dir, radius * 0.76, 3.7, Color("dbf4d1"), 0.37)
+			_fx.spawn_sparks(focus + tilt, Color("f5ffe5"), 12, radius * 1.45, 0.46)
+		"boulder_roll":
+			_fx.spawn_debris(focus, Color("dda776"), 9, 0.48)
+			_fx.spawn_ring(focus, 7.0, radius * 1.55, Color("ffc994"), 4.0, 0.36)
+			_ground.landing(focus, radius * 1.32)
+		"leek_dive", "horn_charge":
+			var sharp := style == "horn_charge"
+			var high := focus - Vector2(0, 11 if sharp else 21)
+			_fx.spawn_signature_scene("pierce_trail" if sharp else "steel_gust", high - dir * 26.0, high + dir * 41.0,
+				radius * 1.4, 0.37, true, "", Color("ffe79d") if sharp else Color("c4ff9d"))
+			_fx.spawn_hit_arc(high, dir, radius * 1.08, 3.0, Color("ffffe9"), 0.29)
+		"fire_bloom":
+			var beat := int(ev.get("pulse", 0))
+			_fx.spawn_signature_scene("eruption_column", focus, focus - Vector2(0, radius * 1.35), radius * 0.80, 0.45, true, "", Color("ff794d"))
+			_fx.spawn_ring(focus, radius * 0.15, radius, Color("ffcb75"), 3.1, 0.39)
+			if beat >= 2:
+				_ground.impact(focus, 1.05)
+		"galloping_fire", "magma_pillars":
+			var hoof := style == "galloping_fire"
+			var n := dir.orthogonal() * radius * 0.31
+			for point in ([focus - n, focus + n] if hoof else [focus]):
+				var rise := radius * (1.45 if hoof else 3.0)
+				_fx.spawn_signature_scene("eruption_column", point, point - Vector2(0, rise),
+					radius * (0.51 if hoof else 0.90), 0.42 if hoof else 0.58, true, "", Color("ffad62") if hoof else Color("ff5132"))
+			if not hoof:
+				_ground.fissure(focus, dir, radius)
+		"whiteout":
+			for i in 5:
+				var offset := Vector2.from_angle(i * TAU / 5.0) * radius * (0.31 + 0.13 * float(i % 3))
+				_fx.spawn_signature_scene("icicle_fall", focus + offset, focus + offset + Vector2(11, -35), 23.0, 0.48, true, "", Color("a0e2fa"))
+			_fx.spawn_ring(focus, radius * 0.41, radius, Color("defaff"), 2.8, 0.43)
+		"wing_lightning", "thunder_crown":
+			var beat := int(ev.get("pulse", 0))
+			var crown := style == "thunder_crown"
+			_fx.spawn_signature_scene("sky_bolt", focus, focus - Vector2(0, 118.0 + beat * 13.0),
+				radius * (1.17 if beat == 2 else 0.84), 0.36 if beat == 2 else 0.27, true, "", Color("fff4a3") if crown else Color("f7f39d"))
+			if crown:
+				for sign_side in [-1.0, 1.0]:
+					var tip := focus + Vector2(float(sign_side) * radius * 0.73, 0.0)
+					_fx.spawn_streak(focus - Vector2(0, 27), tip, Color("fff38e", 0.56), 0.29)
+			_fx.spawn_ring(focus, radius * 0.16, radius, Color("ffe188", 0.78), 2.1, 0.31)
+		"ice_skater":
+			var beat := int(ev.get("pulse", 0))
+			var high := focus - Vector2(0, 12.0)
+			var axis := dir.rotated(0.47 if beat % 2 else -0.47)
+			_fx.spawn_attack_sweep(high, axis, radius, 1.45, Color("a9e5ff"), beat == 2, beat % 2 == 1)
+			_fx.spawn_streak(high - dir * 32.0, high, Color("c7ebff", 0.68), 0.31)
+		"paw_crescendo":
+			var beat := int(ev.get("pulse", 0))
+			var side := dir.orthogonal() * radius * 0.31
+			var centers := [focus - side, focus + side] if beat == 2 else [focus + side * (-1.0 if beat == 0 else 1.0)]
+			for point in centers:
+				_fx.spawn_signature_scene("hammer_fist", point, point + dir * 20.0, radius * 0.68, 0.37, true, "", Color("eabb85"))
+			_ground.impact(focus, 1.28 if beat == 2 else 0.68)
+		"tidal_crest":
+			_fx.spawn_signature_scene("water_shear", focus, focus + dir * 33.0, 22.0, 0.34, true, "", Color("a3eafd"))
+		"phoenix_crest":
+			_fx.spawn_signature_scene("flare_contact", focus, focus + dir * 23.0, 31.0, 0.36, true, "", Color("ff9d50"))
+		"pincer_toss":
+			_fx.spawn_signature_scene("toss_impact", focus, focus + dir * 29.0, 52.0, 0.45, true)
+			_ground.landing(focus, 52.0)
+
 		"sludge_crest", "heat_front":
 			_fx.spawn_signature_scene(style, focus, focus + dir * 30.0, 29.0, 0.38, true)
 		"stone_teeth":
@@ -2913,13 +3008,13 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	if pattern == "quake":
 		_tele.erase(id)
 		var at: Vector2 = caster.position if caster != null else arena_size * 0.5
-		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) in ["skate", "surf", "profile"]:
+		if str(m.get("type", "")) == "flying" or str(m.get("pulse_fx", "")) in ["skate", "ice_skater", "surf", "profile"]:
 			_fx.spawn_ring(at, 12.0, 48.0, col, 4.0, 0.45, 0.55)
 		else:
 			_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
 		# 地震结算本身不伤害：只在起跳处扬一圈尘、轻震一下，三次落地（ultimate_pulse）才是重头
 		var takeoff := ["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]
-		if str(m.get("pulse_fx", "")) == "skate":
+		if str(m.get("pulse_fx", "")) in ["skate", "ice_skater"]:
 			takeoff = ["circle_ice", "floor", 0.8, Color.WHITE]
 		elif str(m.get("pulse_fx", "")) == "surf":
 			takeoff = ["foozle_water", "floor", 0.8, Color.WHITE]
@@ -3365,6 +3460,9 @@ func _draw_field_zones(ci: CanvasItem) -> void:
 		var duration := maxf(0.1, float(field.get("duration", 7.0)))
 		var fraction := clampf(float(field.get("time_left", 0.0)) / duration, 0.0, 1.0)
 		var col: Color = TERRAIN_COLORS.get(kind, Color.WHITE)
+		if kind == "ember_pool":
+			EffectLayer.draw_ember_pool(ci, center, radius, duration * (1.0 - fraction), minf(1.0, fraction * 5.0))
+			continue
 		if kind == "fire_vortex":
 			_draw_fire_vortex(ci, field, false)
 			continue
@@ -3631,7 +3729,13 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 				var start := to_display(_vec(effect["origin"]))
 				var end := to_display(_vec(effect["dash_destination"]))
 				var style := str(_move(str(effect["move_id"])).get("pulse_fx", ""))
-				if style == "flare_charge":
+				var heading := start.direction_to(end)
+				if style == "boulder_roll":
+					EffectLayer.draw_boulder_roll(ci, actor.position, heading, float(effect["width"]), float(effect["age"]))
+				elif style in ["leek_dive", "horn_charge"]:
+					EffectLayer.draw_charge_edge(ci, actor.position - Vector2(0, 12), heading, float(effect["width"]),
+						Color("a7ec78") if style == "leek_dive" else Color("e2a556"), style == "horn_charge")
+				elif style == "flare_charge":
 					EffectLayer.draw_flare_charge(ci, start, actor.position, end, float(effect["width"]), _time)
 				else:
 					EffectLayer.draw_committed_charge(ci, start, actor.position, end, float(effect["width"]), style == "steel_dive")
@@ -3691,8 +3795,15 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		var style := _signature_scene(move_id, _views.get(str(effect.get("owner_id", ""))))
 		if pattern == "healing" and style != "sunlight":
 			continue
-		if effect.has("wave_front"):
+		if effect.has("wave_front") and style == "tidal_crest":
+			EffectLayer.draw_tidal_crest(ci, c, float(effect["wave_front"]), float(move["wave_depth"]), age)
+		elif effect.has("wave_front"):
 			EffectLayer.draw_expanding_crest(ci, c, float(effect["wave_front"]), float(move["wave_depth"]), age, style == "sludge_crest")
+		elif style in ["whiteout", "thunder_crown", "paw_crescendo", "fire_bloom"]:
+			var next_radius := UltimatePatterns.delayed_pulse_radius(move, float(effect["radius"]), int(effect["pulse"]))
+			var phase := fposmod(age, float(effect["interval"])) / float(effect["interval"])
+			ci.draw_circle(c, next_radius, Color(col, 0.09 + phase * 0.09))
+			ci.draw_arc(c, next_radius, 0.0, TAU, 38, Color(col.lightened(0.52), 0.28 + 0.45 * phase), 2.1, true)
 		elif style == "water_whirlpool":
 			EffectLayer.draw_whirlpool(ci, c, float(effect["radius"]), age, 0.81)
 		elif style in ["prism_crush", "shadow_implode", "icicle_fall", "hammer_fist", "tandem_fists"]:
@@ -5413,6 +5524,15 @@ func _draw_travel_shape(ci: CanvasItem, shape: String, pos: Vector2, dir: Vector
 	var n := Vector2(-dir.y, dir.x)
 	var s := 9.0 * k
 	match shape:
+		"pollen":
+			for i in 5:
+				var dust := pos - dir * float(i) * s * 0.50 + n * sin(t * 14.0 + i * 2.1) * s * 0.52
+				ci.draw_circle(dust, (3.0 - 0.31 * i) * k, Color("eaf6a4", 0.92 - 0.12 * i), true)
+		"frost_blade":
+			var blade := PackedVector2Array([pos - n * s * 1.35, pos + dir * s * 0.92, pos + n * s * 1.35, pos + dir * s * 0.26])
+			ci.draw_colored_polygon(blade, Color("66bbdf", 0.85))
+			ci.draw_polyline(PackedVector2Array([blade[0], blade[1], blade[2]]), Color("e2faff", 0.95), 2.4 * k, true)
+
 		"ribbon":
 			var ribbon := PackedVector2Array()
 			for i in 9:

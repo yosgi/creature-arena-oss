@@ -45,7 +45,7 @@ func _initialize() -> void:
 	_check(int(created.get("status", 0)) == 201, "PvP host can create with online team")
 	if int(created.get("status", 0)) == 201:
 		var body: Dictionary = created["body"]
-		var excluded: Dictionary = mgr.join_room("127.0.0.2", str(body["invite_token"]), 1.5, ["caterpie", "weedle", "meowth"])
+		var excluded: Dictionary = mgr.join_room("127.0.0.2", str(body["invite_token"]), 1.5, ["rattata", "weedle", "meowth"])
 		_check(int(excluded.get("status", 0)) == 400, "PvP guest cannot submit a catalog-only route")
 		var joined: Dictionary = mgr.join_room("127.0.0.2", str(body["invite_token"]), 2.0, guest)
 		_check(int(joined.get("status", 0)) == 200, "PvP guest can join with online team")

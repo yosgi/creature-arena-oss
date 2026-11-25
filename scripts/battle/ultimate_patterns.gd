@@ -5,7 +5,12 @@ extends RefCounted
 const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring", "toss"]
 const ONE_SHOT_PATTERNS := ["cannon", "strike"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
-const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba", "sand_trap": "caa276", "fire_vortex": "ff8839"}
+const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba", "sand_trap": "caa276", "fire_vortex": "ff8839", "ember_pool": "ffb05f"}
+const DAMAGE_FIELDS := {
+	"sand_trap": {"interval": 0.70, "scale": 0.18},
+	"fire_vortex": {"interval": 0.40, "scale": 0.30},
+	"ember_pool": {"interval": 0.43, "scale": 0.28},
+}
 const TIME_ROOM_SPEED := 100.0
 const REGULAR_EFFECTS := ["breath", "shell_spin", "orbiting_blades", "body_drop", "rebound_combo", "copy_echo", "tail_wave"]
 
@@ -147,7 +152,8 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				effect["radius"] = float(tele["radius"])
 				effect["interval"] = 0.46 if mv.get("pulse_fx") == "sky_bolt" else 0.62
 				effect["duration"] = effect["interval"]
-			elif mv.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists", "shadow_implode"]:
+			elif float(mv.get("pulse_interval", 0.0)) > 0.0 and (mv.has("pulse_damage_scales") or mv.get("pulse_fx") in [
+					"earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists", "shadow_implode"]):
 				effect["interval"] = float(mv["pulse_interval"])
 				effect["duration"] = float(effect["interval"]) * clampi(int(mv.get("pulse_count", 1)), 1, 5)
 		"aura", "storm", "spikes", "ring", "clones":
@@ -210,9 +216,9 @@ static func tick(sim) -> void:
 			if owner == null or not owner.is_on_field() or not owner.is_alive():
 				sim.field_zones.remove_at(i)
 				continue
-		if field["kind"] in ["sand_trap", "fire_vortex"]:
-			var is_fire: bool = field["kind"] == "fire_vortex"
-			_tick_damage_field(sim, field, 0.40 if is_fire else 0.70, 0.30 if is_fire else 0.18)
+		var damage: Dictionary = DAMAGE_FIELDS.get(field["kind"], {})
+		if not damage.is_empty():
+			_tick_damage_field(sim, field, float(damage["interval"]), float(damage["scale"]))
 		if String(field["kind"]) == "grass":
 			for unit in sim.all_on_field_units():
 				if unit.is_alive() and unit.position.distance_to(field["center"]) <= float(field["radius"]):
@@ -651,7 +657,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			center = caster.position
 			radius = clampf(float(move.get("pulse_radius", 100.0)), 32.0, 120.0)
 		"delayed", "orb":
-			if not move.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists", "shadow_implode"]:
+			if move.has("pulse_radius_growth"):
+				radius = delayed_pulse_radius(move, radius, pulse_index)
+			elif not move.has("pulse_damage_scales") and not move.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists", "shadow_implode"]:
 				radius = 105.0 if pattern == "delayed" else 125.0
 			if move.get("pulse_fx") == "tandem_fists" and pulse_index == 0:
 				center += direction.orthogonal() * 12.0 - direction * 12.0
@@ -765,8 +773,12 @@ static func _nearest(sim, caster):
 				best = target
 	return best
 
+static func delayed_pulse_radius(move: Dictionary, radius: float, index: int) -> float:
+	return maxf(20.0, radius + float(move.get("pulse_radius_growth", 0.0)) * index)
+
+
 static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float, move_id: String = "", follow_id: String = "") -> void:
-	if kind == "fire_vortex" or follow_id == caster.id:
+	if kind in ["fire_vortex", "ember_pool"] or follow_id == caster.id:
 		for i in range(sim.field_zones.size() - 1, -1, -1):
 			if sim.field_zones[i]["kind"] == kind and sim.field_zones[i]["owner_id"] == caster.id:
 				sim.field_zones.remove_at(i)
@@ -776,7 +788,7 @@ static func add_field(sim, kind: String, caster, center: Vector2, radius: float,
 	var field_center := center
 	if tracked != null:
 		field_center = tracked.position
-	elif kind in ["sand_trap", "fire_vortex"]:
+	elif DAMAGE_FIELDS.has(kind):
 		field_center = sim.arena.clamp_to_bounds(center, 0.0)
 	elif kind != "time_room":
 		field_center = sim.arena.clamp_to_bounds(center, radius)
@@ -807,7 +819,7 @@ static func _tick_damage_field(sim, field: Dictionary, interval: float, scale: f
 	for enemy in sim.enemy_on_field_units(field["side"]):
 		if enemy.is_targetable() and enemy.position.distance_to(field["center"]) <= float(field["radius"]) + enemy.radius:
 			sim.apply_hit(owner, enemy, field["move_id"], true, -1, scale, false, "", Vector2.ZERO,
-				follows_owner or field["kind"] == "fire_vortex")
+				follows_owner or field["kind"] in ["fire_vortex", "ember_pool"])
 	sim._process_faints()
 
 
@@ -823,7 +835,7 @@ static func _field_at(sim, unit) -> String:
 		return ""
 	for i in range(sim.field_zones.size() - 1, -1, -1):
 		var z: Dictionary = sim.field_zones[i]
-		if z["kind"] != "fire_vortex" and unit.position.distance_to(z["center"]) <= float(z["radius"]):
+		if z["kind"] not in ["fire_vortex", "ember_pool"] and unit.position.distance_to(z["center"]) <= float(z["radius"]):
 			return String(z["kind"])
 	return ""
 

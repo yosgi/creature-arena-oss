@@ -341,6 +341,8 @@ func move_canon(move_id: String) -> Dictionary:
 func move_name(move_id: String) -> String:
 	if move_id == "":
 		return ""
+	if Loc.has_key("move." + move_id):
+		return Loc.move_name(move_id)
 	if Loc.has_key("move." + base_move_id(move_id)):
 		return Loc.move_name(base_move_id(move_id))
 	var c := move_canon(move_id)

@@ -2183,6 +2183,57 @@ static func draw_expanding_crest(ci: CanvasItem, at: Vector2, front: float, dept
 			ci.draw_line(ridge, ridge + ray * (8.0 + swell * 11.0) - Vector2(0, swell * 7.0), Color(edge, 0.38 + swell * 0.45), 2.0, true)
 
 
+static func draw_tidal_crest(ci: CanvasItem, at: Vector2, front: float, depth: float, age: float) -> void:
+	if front < 2.0:
+		return
+	var thickness := minf(front, depth)
+	ci.draw_arc(at, front - thickness * 0.5, 0.0, TAU, 52, Color("257e9f", 0.74), thickness, true)
+	ci.draw_arc(at - Vector2(0, 4), front, 0.0, TAU, 52, Color("a9f5ff", 0.93), 3.3, true)
+	for i in 16:
+		var ray := Vector2.from_angle(TAU * float(i) / 16.0)
+		var root := at + ray * (front - thickness * 0.42)
+		var lift := 6.0 + 8.0 * (0.5 + 0.5 * sin(age * 22.0 + i * 2.2))
+		var n := ray.orthogonal() * (3.0 + float(i % 3))
+		ci.draw_colored_polygon(PackedVector2Array([root - n, root + ray * 3.0 - Vector2(0, lift), root + n]), Color("e3ffff", 0.81))
+
+
+static func draw_ember_pool(ci: CanvasItem, at: Vector2, radius: float, age: float, opacity: float) -> void:
+	ci.draw_circle(at, radius, Color("92351d", 0.33 * opacity))
+	for i in 7:
+		var ray := Vector2.from_angle(i * 2.399)
+		var phase := fposmod(age * 1.9 + i * 0.381, 1.0)
+		var start := at + ray * radius * (0.23 + float(i % 4) * 0.20)
+		var finish := start + ray * radius * 0.18
+		ci.draw_line(start, finish, Color("fa6938", opacity * 0.63), 1.6, true)
+		ci_flame(ci, start, Vector2.UP, 4.0 + sin(phase * PI) * 10.0, opacity * (1.0 - phase) * 0.72)
+
+
+static func draw_boulder_roll(ci: CanvasItem, front: Vector2, direction: Vector2, width: float, age: float) -> void:
+	var body := front + Vector2(0, -width * 0.36)
+	var rim := PackedVector2Array()
+	for i in 10:
+		var turn := float(i) * TAU / 10.0 + age * 18.0
+		var radius := width * (0.43 if i % 3 else 0.48)
+		rim.append(body + Vector2.from_angle(turn) * radius)
+	ci.draw_colored_polygon(rim, Color("846859", 0.94))
+	rim.append(rim[0])
+	ci.draw_polyline(rim, Color("eecea0", 0.93), 3.0, true)
+	for i in 5:
+		var ray := Vector2.from_angle(float(i) * TAU / 5.0 + age * 18.0)
+		ci.draw_line(body + ray * width * 0.13, body + ray * width * 0.43, Color("4f4039", 0.90), 2.6, true)
+		var slip := fposmod(age * 3.7 + i * 0.33, 1.0)
+		var dust := front - direction * slip * width * 1.42 + direction.orthogonal() * sin(i * 2.4) * width * 0.32
+		ci.draw_circle(dust, 2.0 + slip * 4.5, Color("e7c097", 0.77 * (1.0 - slip)), true)
+
+
+static func draw_charge_edge(ci: CanvasItem, at: Vector2, axis: Vector2, width: float, color: Color, sharp: bool) -> void:
+	var flank := axis.orthogonal() * width * 0.36
+	var tip := at + axis * width * (0.94 if sharp else 0.62)
+	var tail := at - axis * width * 0.92
+	ci.draw_colored_polygon(PackedVector2Array([tail - flank, at - flank, tip, at + flank, tail + flank, at - axis * width * 0.24]), Color(color, 0.65))
+	ci.draw_polyline(PackedVector2Array([at - flank, tip, at + flank]), color.lightened(0.65), 2.8, true)
+
+
 static func _draw_tail_arc(ci: CanvasItem, at: Vector2, axis: Vector2, radius: float, half: float, portion: float, alpha: float, foaming: bool) -> void:
 	var first := axis.angle() - half
 	var last := first + half * 2.0 * maxf(0.06, portion)

@@ -120,6 +120,9 @@ static func move_def(move_id: String, cfg: Dictionary) -> Dictionary:
 
 static func move_ref(move_id: String, cfg: Dictionary) -> Dictionary:
 	var base := base_move_id(move_id, cfg)
+	var key := "move." + move_id
+	if move_id != base and Loc.has_key(key):
+		return content_ref(key, _pretty(move_id))
 	var moves: Variant = cfg.get("moves", {})
 	var m: Variant = (moves as Dictionary).get(base, {}) if moves is Dictionary else {}
 	if not m is Dictionary:

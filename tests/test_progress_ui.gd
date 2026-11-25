@@ -422,7 +422,7 @@ func _test_hub(locale: String) -> void:
 	(hub.entries["Team"]["button"] as Button).pressed.emit()
 	await _frames()
 	var picker: Control = hub.page
-	_check(picker.entry_buttons.size() == n_adventure and not picker.entry_buttons.has("caterpie"), "[%s] team picker lists its %d adventure lines (%d)" % [locale, n_adventure, picker.entry_buttons.size()])
+	_check(picker.entry_buttons.size() == n_adventure and not picker.entry_buttons.has("rattata"), "[%s] team picker lists its %d adventure lines (%d)" % [locale, n_adventure, picker.entry_buttons.size()])
 	_check_layout(picker, "[%s] team picker" % locale, false)
 	var locked := 0
 	for fam in picker.entry_buttons:
@@ -630,7 +630,7 @@ func _test_team_recommendations(locale: String) -> void:
 	_check(orders.size() == 6 and orders.front() == ["squirtle", "bulbasaur", "charmander"],
 		"[%s] the starter team covers all opponents and can rotate all six positions" % locale)
 	svc.store.transact(func(doc: Dictionary) -> Dictionary:
-		doc["unlocked"].append_array(["articuno", "lapras", "growlithe", "mewtwo"])
+		doc["unlocked"].append_array(["exeggcute", "lapras", "growlithe", "mewtwo"])
 		return {})
 	var ranked := TeamRecommendation.ranked_teams(svc.content, svc.unlocked_families(), opponents, config)
 	_check(ranked.front() == ["lapras", "bulbasaur", "mewtwo"],

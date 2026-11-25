@@ -53,7 +53,8 @@ class PackageTests(unittest.TestCase):
             self.assertIn('"source_commit": "' + "b" * 40 + '"', next(new.glob("web-updates.*.js")).read_text())
             gallery = new / "move-gallery"
             forms = json.loads((gallery / "moves.json").read_text())
-            self.assertEqual(len(forms), 51)
+            roster = json.loads((packager.parents[2] / "data" / "adventure_roster.json").read_text())
+            self.assertEqual(len(forms), len(roster))
             effects = json.loads((gallery / "effects.json").read_text())
             for form in forms:
                 for move in form["moves"]:

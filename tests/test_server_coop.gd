@@ -344,7 +344,7 @@ func _unit_catalog() -> void:
 	var cases := [
 		[TEAM_HOST, true], [["bulbasaur", "charmander"], false], [["bulbasaur", "charmander", "squirtle", "pikachu"], false],
 		[["bulbasaur", "bulbasaur", "squirtle"], false], [["bulbasaur", "ivysaur", "squirtle"], false],
-		[["bulbasaur", "agumon", "squirtle"], false], [["bulbasaur", "caterpie", "squirtle"], false], [["bulbasaur", 3, "squirtle"], false], ["bulbasaur", false], [null, false],
+		[["bulbasaur", "agumon", "squirtle"], false], [["bulbasaur", "rattata", "squirtle"], false], [["bulbasaur", 3, "squirtle"], false], ["bulbasaur", false], [null, false],
 	]
 	var ok := true
 	for c in cases:

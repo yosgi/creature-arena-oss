@@ -289,7 +289,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			hit_count += 1
 			sim.damage_barrel(barrel, maxi(1, roundi(float(sim.barrel_damage(u, move_id, partner_hit)) * scale)), u)
 	if kind == "bomb" and profile.has("field"):
-		UltimatePatterns.add_field(sim, String(profile["field"]), u, shape["center"], float(shape["radius"]), float(profile["field_duration"]))
+		UltimatePatterns.add_field(sim, String(profile["field"]), u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id)
 	if kind == "ribbon" and not shape.get("finisher", false):
 		var retrace := shape.duplicate()
 		retrace.erase("id")

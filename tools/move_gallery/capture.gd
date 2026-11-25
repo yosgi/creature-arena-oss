@@ -66,7 +66,8 @@ func _run() -> void:
 	root.add_child(bg)
 	for entry in training.content.forms:
 		var id := String(entry["id"])
-		if not training.can_select_form(id) or not training.content.adventure_allows(training.content.family_of(id)) \
+		if int(entry["stage"]) != int(entry["max_stage"]) or not training.can_select_form(id) \
+				or not training.content.adventure_allows(training.content.family_of(id)) \
 				or (not preview.is_empty() and id not in preview):
 			continue
 		training.set_fighter("player", id)
@@ -278,6 +279,8 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 			distance = float(move["radius"]) * 0.70
 		if move.get("ultimate_pattern") in ["clones", "aura", "counter", "ring", "orbit"]:
 			distance = minf(distance, 89.0)
+		if move.get("ultimate_pattern") == "toss":
+			distance = minf(distance, float(move["range"]) * 0.76)
 		if move.has("rapid_attack_seconds"):
 			distance = caster.radius + target.radius + 23.0
 		if move.get("pulse_fx") == "tandem_fists":

@@ -140,7 +140,7 @@ func _test_real_coop(srv) -> void:
 	if int(created["status"]) != 201:
 		return
 	var room_id := str(cj.get("room_id", ""))
-	var rejected := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": ["pikachu", "geodude", "abra"]})
+	var rejected := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": ["pikachu", "sandshrew", "abra"]})
 	_check(int(rejected["status"]) == 400, "catalog-only routes cannot join production co-op")
 	var joined := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": team_1})
 	var jj: Dictionary = joined.get("json", {})

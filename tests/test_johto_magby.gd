@@ -28,7 +28,7 @@ func _initialize() -> void:
 	check(clean.team == save.team and clean.online_team == save.online_team and clean.unlocked.has("magmar"), "old Magmar unlock and both teams remain valid")
 	check(clean.eggs.size() == 1 and clean.eggs[0].family_id == "magmar", "old Magmar egg keeps its family")
 	var coop := CoopCatalog.new()
-	check(coop.load_default() and not coop.validate_team(save.online_team).ok, "online rooms reject teams containing a catalog-only route")
+	check(coop.load_default() and coop.validate_team(save.online_team).ok, "the released Magmar route is valid in saved online teams")
 
 	var sim = BattleSim.new(cfg, 24015, {}, {"mode": "1v1", "seats": [
 		{"side": "player", "roster": ["magmar", "sentret", "marill"]},
