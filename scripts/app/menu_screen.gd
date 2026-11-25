@@ -48,6 +48,8 @@ var guide_close_button: Button
 var eggs_button: Button
 var saves_button: Button
 var move_gallery_button: Button
+var developer_mode := false
+var developer_label: Label
 var title_label: Label
 var subtitle_label: Label
 var coop_notice_label: Label
@@ -94,6 +96,10 @@ func _ready() -> void:
 	emblem.custom_minimum_size = Vector2(0, 88)
 	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(emblem)
+	if developer_mode:
+		developer_label = UiStyle.make_label(Loc.t("menu.developer_mode"), 24, UiStyle.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		developer_label.name = "DeveloperMode"
+		col.add_child(developer_label)
 	solo_button = _entry(col, "SoloPractice", "menu.solo", "menu.solo.hint", UiStyle.PLAYER_ACCENT)
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
@@ -103,6 +109,7 @@ func _ready() -> void:
 		ui_sound.emit("ui_click")
 		training_requested.emit())
 	friend_button = _entry(col, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
+	friend_button.visible = not developer_mode
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		friend_requested.emit())
@@ -136,6 +143,7 @@ func _ready() -> void:
 	col.add_child(save_row)
 	saves_button = UiStyle.make_button("", UiStyle.LINK_ACCENT, 30, 96)
 	saves_button.name = "SaveManagement"
+	saves_button.visible = not developer_mode
 	saves_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	saves_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
@@ -272,6 +280,8 @@ func refresh_texts() -> void:
 
 
 func _on_locale_changed(_locale: String) -> void:
+	if developer_label != null:
+		developer_label.text = Loc.t("menu.developer_mode")
 	refresh_texts()
 
 

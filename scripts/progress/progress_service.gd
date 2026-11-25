@@ -146,6 +146,19 @@ static func create_default(bridge) -> RefCounted:
 	return svc
 
 
+# An isolated playtest session starts with every route and never opens the player save.
+static func create_developer() -> RefCounted:
+	var index = ContentIndex.load_default()
+	index.developer_mode = true
+	var svc := new(Backends.MemoryBackend.new(), index)
+	svc.load_progress()
+	svc.store.transact(func(doc: Dictionary) -> Dictionary:
+		doc["unlocked"] = Array(index.families)
+		doc["team"] = index.starter_families.slice(0, ContentIndex.TEAM_SIZE)
+		return {})
+	return svc
+
+
 func _init(p_backend = null, p_content = null, p_clock: Callable = Callable(), p_id_source: Callable = Callable(), p_lock = null) -> void:
 	content = p_content if p_content != null else ContentIndex.load_default()
 	store = SaveStore.new(p_backend, content, p_clock, p_id_source)
@@ -233,7 +246,7 @@ func choose_starter(family_id: String) -> Dictionary:
 
 
 func can_import() -> bool:
-	return is_writer() and can_save()
+	return not content.developer_mode and is_writer() and can_save()
 
 
 # keep_battles：重新成为写者时保留本标签已签发 / 待重试的对局（P-7：租约短暂丢失后仍能结算与重试）
@@ -330,7 +343,7 @@ func can_save() -> bool:
 
 
 func can_export() -> bool:
-	return store.can_export()
+	return not content.developer_mode and store.can_export()
 
 
 func last_error() -> String:
@@ -611,6 +624,8 @@ func _encounters() -> Dictionary:
 			var res: Variant = r.load_data()
 			if res is Dictionary and bool((res as Dictionary).get("ok", false)) and (res as Dictionary).get("data") is Dictionary:
 				pve_data = (res as Dictionary)["data"]
+				if content.developer_mode and pve_data.get("procedural") is Dictionary:
+					pve_data["procedural"]["adventure_roster"] = Array(content.families)
 	return pve_data
 
 
@@ -1589,15 +1604,21 @@ func update_settings(settings: Dictionary) -> Dictionary:
 
 
 func export_text() -> Dictionary:
+	if content.developer_mode:
+		return {"ok": false, "error": SaveStore.ERR_UNAVAILABLE}
 	return store.export_text()
 
 
 func preview_import(text: String) -> Dictionary:
+	if content.developer_mode:
+		return {"ok": false, "error": SaveStore.ERR_UNAVAILABLE}
 	return store.preview_import(text)
 
 
 # 确认覆盖后写入；本标签未结算的对局作废（导入的存档是另一份进度，其 active_run 以导入内容为准）
 func confirm_import() -> Dictionary:
+	if content.developer_mode:
+		return {"ok": false, "error": SaveStore.ERR_UNAVAILABLE}
 	var res: Dictionary = store.confirm_import()
 	if bool(res["ok"]):
 		_pending.clear()

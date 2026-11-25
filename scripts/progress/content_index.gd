@@ -38,6 +38,7 @@ var family_forms: Dictionary = {}       # family -> Array[String]（按阶段排
 var evolution_routes: Dictionary = {}   # alternate team family -> source/stage
 var starter_families: Array[String] = []
 var adventure_roster: Array = []
+var developer_mode := false
 var automatic_unlocks: Array[String] = []
 var reward_source: Dictionary = {}      # family -> 解锁来源："egg"（孵蛋获得）；初始进化线不在其中
 var egg_tiers: Dictionary = {}          # tier -> {weight, hatch_sec, stars, families}
@@ -83,6 +84,8 @@ static func load_adventure_roster() -> Array:
 
 
 func adventure_allows(family: String) -> bool:
+	if developer_mode:
+		return has_family(family)
 	return adventure_roster.is_empty() or adventure_roster.has(family)
 
 

@@ -45,6 +45,12 @@ func is_web() -> bool:
 	return OS.has_feature("web")
 
 
+func developer_mode_requested() -> bool:
+	if not is_web():
+		return false
+	return _js_string("(function(){var l=window.location;return ['localhost','127.0.0.1','[::1]'].includes(l.hostname)&&new URLSearchParams(l.search).get('dev')==='1'?'yes':'';})()") == "yes"
+
+
 func get_pathname() -> String:
 	if not is_web():
 		return ""

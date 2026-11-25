@@ -1,5 +1,6 @@
 {
   "en": {
+    "menu.developer_mode": "Developer mode",
     "menu.title": "Pokémon Rumblefield",
     "menu.subtitle": "Command your team with cards",
     "menu.solo": "Solo Adventure",
@@ -248,6 +249,7 @@
     "room.coop.difficulty_failed.invalid_state": "The match has already started; the difficulty can no longer change."
   },
   "zh_CN": {
+    "menu.developer_mode": "开发模式",
     "menu.title": "Pokémon Rumblefield",
     "menu.subtitle": "用卡牌指挥你的队伍",
     "menu.solo": "单人冒险",

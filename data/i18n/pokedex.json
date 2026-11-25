@@ -1,5 +1,8 @@
 {
   "en": {
+    "pokedex.developer_tier": "Tier {tier}",
+    "pokedex.developer_sample": "Tier {tier} · {rate}% wins · {matches} AI duels in final form",
+    "pokedex.developer_unrated": "Tier pending",
     "pokedex.search.placeholder": "Search No. or name",
     "pokedex.filter.clear": "Clear",
     "pokedex.filter.state.all": "All",
@@ -84,6 +87,9 @@
     "pokedex.catalog_only.detail": "Available in Training. This line has yet to be released in Adventure and online battles."
   },
   "zh_CN": {
+    "pokedex.developer_tier": "Tier {tier}",
+    "pokedex.developer_sample": "Tier {tier} · 胜率 {rate}% · 最终形态 AI 单挑 {matches} 场",
+    "pokedex.developer_unrated": "Tier 待评测",
     "pokedex.search.placeholder": "搜索编号或名字",
     "pokedex.filter.clear": "清除",
     "pokedex.filter.state.all": "全部",

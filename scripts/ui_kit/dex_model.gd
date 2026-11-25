@@ -12,6 +12,7 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
+const DEVELOPER_TIERS_PATH := "res://data/developer_tiers.json"
 const EGG_POOLS_PATH := "res://data/egg_pools.json"
 const CANON_PATH := "res://data/moves_canon.json"
 const STATE_FILTERS: Array[String] = ["all", "unlocked", "seen", "unseen"]
@@ -27,6 +28,7 @@ var _picker_forms: Array = []
 var pools: Dictionary = {}           # family -> {tier, stars, rank}
 var _canon_moves: Dictionary = {}    # move id -> canon 字典（合并配置缺 canon 时的回退）
 var _adventure_cfg = null
+var _developer_tiers: Dictionary = {}
 var _search_names: Dictionary = {}   # form id -> 规范化名字数组（中英文）
 
 # 测试可注入；默认在首次需要时读取并在本进程内复用
@@ -37,6 +39,10 @@ func _init(p_progress, p_cfg = null, p_pools: Variant = null, p_picker: Dictiona
 	progress = p_progress
 	content = p_progress.content if p_progress != null else p_picker["content"]
 	cfg = p_cfg
+	if content.developer_mode:
+		var sample: Variant = _read_json(DEVELOPER_TIERS_PATH)
+		if sample is Dictionary:
+			_developer_tiers = sample
 	if p_progress == null:
 		_picker_forms = p_picker["forms"]
 		for fid in _picker_forms:
@@ -57,6 +63,15 @@ func _init(p_progress, p_cfg = null, p_pools: Variant = null, p_picker: Dictiona
 
 func state_for(form_id: String) -> String:
 	return progress.dex_state(form_id) if progress != null else "unlocked"
+
+
+func developer_tier(form_id: String) -> Dictionary:
+	var family: String = content.family_of(form_id)
+	var sample: Dictionary = _developer_tiers.get("results", {}).get(family, {})
+	var count := int(_developer_tiers.get("matches_per_route", 0))
+	if sample.is_empty() or count <= 0:
+		return {}
+	return {"tier": String(sample["tier"]), "matches": count, "rate": 100.0 * float(sample["wins"]) / count}
 
 
 func config():

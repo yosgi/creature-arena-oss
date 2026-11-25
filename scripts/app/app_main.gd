@@ -70,6 +70,7 @@ var clock_unix: Callable     # () -> Unix 秒（UTC）；恢复票据到期判�
 var solo_hub_path := SOLO_HUB_PATH
 var pve_preview_path := PVE_PREVIEW_PATH
 var pve_session_factory: Callable  # (begin_result: Dictionary) -> 单人随机挑战会话（solo_session 接口）或 null；无效时用 SoloSession.setup_pve
+var developer_mode := false
 var progress = null          # progress_service.gd（懒加载，单人中心与关卡共用）；测试可注入
 var cloud_save = null
 var sprites = null
@@ -105,6 +106,9 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if bridge == null:
 		bridge = WebBridge.new()
+	var command_dev := OS.is_debug_build() and "--dev" in args
+	var browser_dev: bool = bridge.has_method("developer_mode_requested") and bridge.developer_mode_requested()
+	developer_mode = developer_mode or command_dev or browser_dev
 	_diag("app-start", "web" if bridge.is_web() else "desktop")
 	if settings == null:
 		settings = SettingsStore.new(bridge)
@@ -127,19 +131,20 @@ func _ready() -> void:
 	sprites = SpriteLibrary.new()
 	# 开发用：有本地素材时预览无素材画面
 	sprites.force_placeholders = "--placeholders" in args
-	if api == null:
-		var room_api: Node = RoomApi.new()
-		room_api.name = "RoomApi"
-		room_api.base_url = server_url
-		room_api.protocol_version = protocol_version
-		add_child(room_api)
-		api = room_api
-	cloud_save = CloudSaveClient.new()
-	cloud_save.name = "CloudSaveClient"
-	add_child(cloud_save)
-	cloud_save.setup(api, bridge)
-	if progress != null:
-		cloud_save.set_progress(progress)
+	if not developer_mode:
+		if api == null:
+			var room_api: Node = RoomApi.new()
+			room_api.name = "RoomApi"
+			room_api.base_url = server_url
+			room_api.protocol_version = protocol_version
+			add_child(room_api)
+			api = room_api
+		cloud_save = CloudSaveClient.new()
+		cloud_save.name = "CloudSaveClient"
+		add_child(cloud_save)
+		cloud_save.setup(api, bridge)
+		if progress != null:
+			cloud_save.set_progress(progress)
 	_route_startup(args)
 	_reclaim_coop_claims()
 	# 启动时已是写者：上面已补领过，首帧不再因"刚成为写者"重复取回
@@ -198,6 +203,9 @@ func _progress_is_writer() -> bool:
 
 # 返回所走的路由："join" | "reconnect" | "resume" | "menu"（测试用）
 func _route_startup(args: PackedStringArray) -> String:
+	if developer_mode:
+		show_menu()
+		return "menu"
 	var token := ""
 	if bridge.is_web():
 		token = WebBridge.parse_join_token(bridge.get_pathname())
@@ -227,10 +235,11 @@ func _now_unix() -> float:
 func show_menu() -> void:
 	_end_session()
 	# 邀请链接加入失败后回菜单：把地址改回 /，避免刷新再次加入
-	if bridge.is_web() and WebBridge.parse_join_token(bridge.get_pathname()) != "":
+	if not developer_mode and bridge.is_web() and WebBridge.parse_join_token(bridge.get_pathname()) != "":
 		bridge.replace_path("/")
 	var menu: Control = MenuScreen.new()
 	menu.name = "MenuScreen"
+	menu.developer_mode = developer_mode
 	menu.solo_requested.connect(show_solo_hub)
 	menu.training_requested.connect(start_training)
 	menu.resume_requested.connect(resume_room_from_ticket)
@@ -241,7 +250,7 @@ func show_menu() -> void:
 	menu.settings_requested.connect(open_settings)
 	menu.ui_sound.connect(_on_ui_sound)
 	_set_screen(menu)
-	menu.set_resume_available(not AppSettings.load_resume_ticket(bridge, _now_unix()).is_empty())
+	menu.set_resume_available(not developer_mode and not AppSettings.load_resume_ticket(bridge, _now_unix()).is_empty())
 	var svc = _get_progress()
 	if svc != null and (svc as Object).has_method("egg_summary"):
 		var eggs: Dictionary = svc.egg_summary()
@@ -271,6 +280,8 @@ func show_pokedex_home() -> void:
 
 
 func show_save_management() -> void:
+	if developer_mode:
+		return
 	_end_session()
 	var saves := SaveManagementScreen.new()
 	saves.name = "SaveManagementScreen"
@@ -398,10 +409,10 @@ func _get_progress():
 	var res: Resource = load(PROGRESS_SERVICE_PATH)
 	if not res is Script or not (res as Script).can_instantiate():
 		return null
-	var svc: Variant = (res as Script).call("create_default", bridge)
+	var svc: Variant = (res as Script).call("create_developer") if developer_mode else (res as Script).call("create_default", bridge)
 	if not svc is Object:
 		return null
-	if (svc as Object).has_method("load_progress"):
+	if not developer_mode and (svc as Object).has_method("load_progress"):
 		(svc as Object).call("load_progress")
 	progress = svc
 	if cloud_save != null:
@@ -583,7 +594,8 @@ static func _call_by_arg_names(obj: Object, method: String, by_name: Dictionary)
 
 func start_training() -> void:
 	_end_session()
-	var training := TrainingSession.new(BattleConfig.load_default())
+	var index = _get_progress().content if developer_mode else null
+	var training := TrainingSession.new(BattleConfig.load_default(), index)
 	training.ended.connect(show_menu)
 	session = training
 	training.start()
@@ -594,7 +606,7 @@ func _start_practice_with(team: Array, on_ended: Callable) -> void:
 	_end_session()
 	var cfg = BattleConfig.load_default().for_adventure()
 	var teams: Dictionary = cfg.section("teams")
-	var allowed: Array = ContentIndex.load_adventure_roster()
+	var allowed: Array = [] if developer_mode else ContentIndex.load_adventure_roster()
 	var selected := _valid_team(cfg, team, allowed)
 	teams["player"] = selected if not selected.is_empty() else teams["player"]
 	cfg.data["teams"] = teams
@@ -619,6 +631,8 @@ static func _valid_team(cfg, team: Array, allowed: Array = []) -> Array:
 
 # 菜单"回到房间"：用本机未过期的恢复票据换取原席位（票据已过期则回菜单）
 func resume_room_from_ticket() -> void:
+	if developer_mode:
+		return
 	var ticket := AppSettings.load_resume_ticket(bridge, _now_unix())
 	if ticket.is_empty():
 		show_menu()
@@ -646,6 +660,8 @@ func _load_solo_team(cfg) -> Array:
 
 
 func show_mode_select() -> void:
+	if developer_mode:
+		return
 	_end_session()
 	var picker: Control = RoomScreen.new()
 	picker.name = "RoomScreen"
@@ -666,11 +682,15 @@ func _on_mode_chosen(mode: String) -> void:
 
 
 func start_create(mode: String) -> void:
+	if developer_mode:
+		return
 	_start_remote().start_create(mode)
 
 
 # 合作难度选择（简单 / 普通 / 困难）；notice_key 为顶部提示（可空）。服务器协议 < 5 时回到模式选择（入口禁用并说明）
 func show_coop_select(notice_key: String = "") -> void:
+	if developer_mode:
+		return
 	_end_session()
 	if protocol_version < AppSettings.COOP_MIN_PROTOCOL:
 		show_mode_select()
@@ -688,6 +708,8 @@ func show_coop_select(notice_key: String = "") -> void:
 
 # 合作建房：难度 + 在线编队
 func start_create_coop(difficulty: String) -> void:
+	if developer_mode:
+		return
 	settings.set_preferred_difficulty(difficulty)
 	var team: Array = RemoteSession.CoopClaims.local_team(_get_progress())
 	_start_remote().start_create_coop(difficulty, team)
@@ -872,6 +894,8 @@ func _end_session(send_leave: bool = false) -> void:
 # 启动时补领：进度服务提供 pending_coop_claims() 时，对其中未结算的 claim_token 调用 POST /api/coop/result，
 # 取回后按会话内同一流程（settle_coop 幂等 → ack）处理；已结算（上次 ack 失败）的只再 ack。进度服务脚本没有该接口时不加载进度服务。
 func _reclaim_coop_claims() -> void:
+	if developer_mode:
+		return
 	var svc = progress
 	if svc == null:
 		if not _progress_script_has(RemoteSession.CoopClaims.PENDING_METHODS):
