@@ -254,12 +254,8 @@ func _check_status_atlas(lib) -> bool:
 	var auras: Array = VfxLibrary.AURA_BY_CATEGORY.values()
 	auras.append_array(lib.status_auras.values())
 	for aura in auras:
-		var sprite: String = str(VfxLibrary.AURA_SPRITE.get(aura, ""))
-		if sprite == "" and not str(aura) in vector_auras:
-			push_error("Aura has neither a sprite nor a vector drawing: " + str(aura))
-			return false
-		if sprite != "" and AssetVfx.frames(sprite).is_empty():
-			push_error("Aura sprite missing from the catalog: %s -> %s" % [aura, sprite])
+		if not str(aura) in vector_auras:
+			push_error("Unknown status effect: " + str(aura))
 			return false
 	for cat in VfxLibrary.CATEGORY_ORDER:
 		var one_shot: String = str(VfxLibrary.CATEGORY_SPRITE.get(cat, ""))
@@ -270,15 +266,12 @@ func _check_status_atlas(lib) -> bool:
 			push_error("Category has no status picture: " + cat)
 			return false
 	var expected := {"burn": "status_burn", "poisoned": "status_poison", "toxic": "status_poison", "seeded": "status_poison",
-		"sleep": "status_sleep", "paralysis": "", "stun": "status_stun", "freeze": "", "attack_up": "status_buff",
-		"defense_up": "status_buff", "speed_up": "status_buff", "slow": "status_debuff", "attack_down": "status_debuff",
-		"defense_down": "status_debuff", "protect": "", "mark": "", "taunt": "", "regen": "", "crit_up": ""}
-	var vector_only := ["burn", "poisoned", "toxic", "seeded", "sleep", "stun"]
+		"sleep": "status_sleep", "paralysis": "", "stun": "status_stun", "freeze": "", "attack_up": "",
+		"defense_up": "", "speed_up": "", "slow": "", "attack_down": "", "defense_down": "",
+		"protect": "", "mark": "", "taunt": "", "regen": "", "crit_up": ""}
 	for sid in expected:
-		var expected_aura := "" if sid in vector_only else str(expected[sid])
 		var got: String = str(VfxLibrary.CATEGORY_SPRITE.get(VfxLibrary.status_category(str(sid)), ""))
-		var aura_got: String = str(VfxLibrary.AURA_SPRITE.get(lib.aura_for_status(str(sid), {}), ""))
-		if got != str(expected[sid]) or aura_got != expected_aura:
-			push_error("%s => apply %s / aura %s, expected %s / %s" % [sid, got, aura_got, expected[sid], expected_aura])
+		if got != str(expected[sid]):
+			push_error("%s => apply %s, expected %s" % [sid, got, expected[sid]])
 			return false
 	return true

@@ -20,11 +20,17 @@ func _initialize() -> void:
 	_test_mew_fork()
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
+	_test_continuous_regular_moves()
+	_test_ferry_wake_pacing()
+	_test_reflect_wall()
+	_test_net_and_fox_fire()
+	_test_mirror_transform_cadence()
 	_test_beam_reply()
 	_test_hydro_guard()
 	_test_reactive_cut()
 	_test_combo_and_ward()
 	_test_dodge_cue()
+	_test_dash_followup()
 	_test_frenzy_plant_lane()
 	if failures == 0:
 		print("PASS test_attack_patterns")
@@ -37,8 +43,8 @@ func _check(ok: bool, problem: String) -> void:
 		printerr("FAIL ", problem)
 
 
-func _duel(first: String, second: String, distance: float = 145.0):
-	var sim = BattleSim.new(cfg, 81, {}, {"mode": "1v1", "seats": [
+func _duel(first: String, second: String, distance: float = 145.0, config = null):
+	var sim = BattleSim.new(cfg if config == null else config, 81, {}, {"mode": "1v1", "seats": [
 		{"side": "player", "roster": [index.family_of(first)], "start_stage": index.form_stage(first)},
 		{"side": "opponent", "roster": [index.family_of(second)], "start_stage": index.form_stage(second)},
 	]})
@@ -87,6 +93,9 @@ func _test_roster() -> void:
 				_check(not sim.projectiles.is_empty(), "%s creates a projectile" % move_id)
 			elif kind in ["beam", "bomb", "combo"]:
 				_check(not sim.telegraphs.is_empty(), "%s creates a timed strike" % move_id)
+			elif kind == "breath":
+				_check(sim.ultimate_effects.size() == 1 and unit.state == "recovering", "%s starts a continuous breath" % move_id)
+				sim.ultimate_effects.clear()
 			elif kind in Pattern.CONTACT:
 				_check(not _events(sim, "attack_pattern_resolved").is_empty(), "%s releases an area attack" % move_id)
 			elif kind == "ward":
@@ -300,6 +309,117 @@ func _test_beams_and_bombs() -> void:
 		"bomb uses the original marked point, survives the cast and leaves lava")
 
 
+func _test_continuous_regular_moves() -> void:
+	var sim = _duel("charizard", "snorlax", 128.0)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	_cast(sim, a, "ember@charizard")
+	var initial: int = b.hp
+	for tick in 7:
+		Ultimate.tick(sim)
+	_check(b.hp < initial and sim.ultimate_effects.size() == 1, "breath hits during its visible stream")
+	var effect: Dictionary = sim.ultimate_effects[0]
+	var mirror = BattleSim.new(cfg)
+	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+	_check(mirror.ultimate_effects.size() == 1 and mirror.ultimate_effects[0]["origin"] == effect["origin"], "wire snapshot preserves active breath")
+	initial = b.hp
+	b.position = a.position + Vector2(0, 135)
+	for tick in 24:
+		Ultimate.tick(sim)
+	_check(b.hp == initial and sim.ultimate_effects.is_empty(), "a target outside the sweep stops taking damage and breath expires")
+	_cast(sim, a, "ember@charizard")
+	sim.set_unit_state(a, "idle", b.id)
+	Ultimate.tick(sim)
+	_check(sim.ultimate_effects.is_empty(), "an interrupted cast cannot leave its breath behind")
+
+	for row in [["blastoise", "adventure_shell_sweep"], ["mew", "adventure_mirror_petal"]]:
+		sim = _duel(row[0], "snorlax", 63.0)
+		sim.config = cfg.for_adventure()
+		a = sim.get_active_unit("player")
+		b = sim.get_active_unit("opponent")
+		_cast(sim, a, row[1])
+		for tick in 28:
+			Ultimate.tick(sim)
+		_check(_events(sim, "attack_pattern_resolved").size() >= 2, "%s applies repeated area hits" % row[1])
+		if row[0] == "mew":
+			var hp: int = b.hp
+			a.position += Vector2(0, 200)
+			for tick in 12:
+				Ultimate.tick(sim)
+			_check(b.hp == hp, "Mew carries the ring when it moves out of range")
+
+
+func _test_ferry_wake_pacing() -> void:
+	var sim = _duel("lapras", "snorlax", 165.0)
+	sim.config = cfg.for_adventure()
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	var initial: int = b.hp
+	_cast(sim, a, "adventure_ferry_wake")
+	_check(sim.projectiles.size() == 1 and sim.projectiles[0]["shape"] == "water_wall", "Ferry Wake launches a broad water wall")
+	for tick in 13:
+		sim._update_projectiles()
+	_check(sim.projectiles.size() == 1 and b.hp == initial, "Ferry Wake takes time to cross open water")
+	for tick in 23:
+		sim._update_projectiles()
+	_check(sim.projectiles.is_empty() and b.hp < initial and b.has_status("slow"), "Ferry Wake hits once and applies its slow")
+	var ended := _events(sim, "projectile_ended")
+	_check(ended.size() == 1 and Vector2(ended[0]["velocity"]).dot(Vector2.RIGHT) > 0.0, "Wake collapse receives its real travel direction")
+
+
+func _test_reflect_wall() -> void:
+	var sim = _duel("meganium", "celebi", 105.0)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	a.target_id = a.id
+	_cast(sim, a, "johto_chikorita_reflect")
+	_cast(sim, b, "johto_celebi_ancient_power")
+	for tick in 30:
+		sim._update_projectiles()
+	_check(a.has_status("mirror_wall") and a.hp == a.max_hp and b.hp < b.max_hp,
+		"Reflect sends an incoming projectile back to its owner")
+	_check(_events(sim, "projectile_deflected").size() == 1, "Reflect flips each projectile once")
+
+
+func _test_net_and_fox_fire() -> void:
+	var sim = _duel("raichu", "snorlax", 104.0)
+	sim.config = cfg.for_adventure()
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	_cast(sim, a, "adventure_volt_net")
+	for tick in 16:
+		sim._update_projectiles()
+	_check(b.has_status("rooted") and sim.effective_speed(b) <= 0.01, "Volt Net stops the target's movement on hit")
+	sim = _duel("ninetales", "snorlax", 134.0)
+	sim.config = cfg.for_adventure()
+	a = sim.get_active_unit("player")
+	b = sim.get_active_unit("opponent")
+	_cast(sim, a, "adventure_wandering_ember")
+	_check(sim.projectiles.size() == 5, "Fox fire spawns five projectiles")
+	var points := {}
+	for projectile in sim.projectiles:
+		points[projectile["position"]] = true
+	_check(points.size() == 5, "Fox flames start at five separate points around their caster")
+	for tick in 45:
+		sim._update_projectiles()
+	_check(b.hp < b.max_hp, "the scattered flames steer back toward the target")
+
+
+func _test_mirror_transform_cadence() -> void:
+	var sim = _duel("ditto", "snorlax", 64.0)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	var mid := "curated_copy_strike"
+	var old: float = cfg.move(mid)["windup"]
+	Ultimate.activate(sim, a, sim.start_signature(a, "curated_mirror_transform", b.position))
+	sim._unit_ai._start_attack(sim, a, sim._unit_ai._target_info(sim, b.id), mid)
+	var before: float = a.move_cooldowns[mid]
+	sim._unit_ai.update(sim, a, sim.tick_delta)
+	_check(a.has_status("mirror_transform") and a.statuses["mirror_transform"] >= 7.9, "Mirror Transform lasts about eight seconds")
+	_check(is_equal_approx(a.action_time_left + sim.tick_delta, old * 0.5) and is_equal_approx(before - a.move_cooldowns[mid], sim.tick_delta * 2.0),
+		"Mirror Transform doubles the windup and cooldown pace")
+
+
 func _test_beam_reply() -> void:
 	var sim = _duel("lapras", "mewtwo", 182.0)
 	var lapras = sim.get_active_unit("player")
@@ -437,3 +557,33 @@ func _test_frenzy_plant_lane() -> void:
 			_check(pulses[0]["hit_ids"].has(target.id) == (beat != 1), "the space immediately outside a root stays safe")
 
 	_check(frenzy_marks == 1, "the first and last root can hit the same target without granting the mark twice")
+
+func _test_dash_followup() -> void:
+	for dodges in [false, true]:
+		var sim = _duel("charizard", "lapras", 110.0, cfg.for_adventure())
+		var unit = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		var ai = sim._unit_ai
+		var rush := "adventure_flame_pounce"
+		var basic := "slash"
+		unit.move_ids.assign([basic, rush])
+		unit.move_cooldowns[basic] = 5.0
+		ai._start_attack(sim, unit, ai._target_info(sim, target.id), rush)
+		unit.action_time_left = 0.0
+		ai.update(sim, unit, sim.tick_delta)
+		if dodges:
+			target.position += Vector2(0, 125)
+		sim.drain_events()
+		var followed := 0
+		var missed := false
+		for i in range(24):
+			ai.update(sim, unit, sim.tick_delta)
+			for ev in sim.drain_events():
+				if ev.type == "dash_missed":
+					missed = true
+				if ev.type == "attack_started" and ev.get("reason") == "dash_followup":
+					followed += 1
+					_check(ev.move_id == basic and ev.target_id == target.id, "dash chains the cooling basic attack against the same opponent")
+		_check(followed == (0 if dodges else 1), "a finished dash grants exactly one basic attack if it reaches the target")
+		_check(missed == dodges, "a dodged committed dash retains its miss and recovery")
+		_check(unit.move_cooldowns[rush] > 0.0, "dash follow-up never refreshes the dash")

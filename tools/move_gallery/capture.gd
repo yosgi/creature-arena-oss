@@ -1,0 +1,348 @@
+extends SceneTree
+
+const Training := preload("res://scripts/app/training_session.gd")
+const Config := preload("res://scripts/battle/battle_config.gd")
+const Arena := preload("res://scripts/view/arena_view.gd")
+const Sprites := preload("res://scripts/view/sprite_library.gd")
+const Attacks := preload("res://scripts/battle/attack_patterns.gd")
+const UnitAI := preload("res://scripts/battle/unit_ai.gd")
+const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
+const FRAME := Vector2i(440, 530)
+const FRAME_STRIDE := 2
+const INCOMING_SHOT := "johto_celebi_ancient_power"
+
+var output: String
+
+var training: Training
+var view
+var layers: Array
+var sim
+var caster
+var target
+var rows: Array = []
+var failed: Array[String] = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or not args[0].is_absolute_path():
+		push_error("Pass an absolute output directory after --")
+		quit(1)
+		return
+	output = args[0]
+	var preview := Array(args.slice(1))
+	var regular_only := "--regular" in preview
+	var ultimates_only := "--ultimates" in preview
+	if regular_only and ultimates_only:
+		push_error("Use either --regular or --ultimates")
+		quit(1)
+		return
+	preview.erase("--regular")
+	preview.erase("--ultimates")
+	if DirAccess.make_dir_recursive_absolute(output) != OK:
+		push_error("Cannot create output directory " + output)
+		quit(1)
+		return
+	root.size = FRAME
+	root.content_scale_size = root.size
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	Loc.set_locale("zh_CN")
+	training = Training.new(Config.load_default())
+	training.fixed_seed = 212
+	training.start()
+	var sprites := Sprites.new()
+	view = Arena.new()
+	root.add_child(view)
+	var bg := ColorRect.new()
+	bg.color = Color("111e21")
+	bg.size = Vector2(FRAME)
+	bg.z_index = -100
+	root.add_child(bg)
+	for entry in training.content.forms:
+		var id := String(entry["id"])
+		if not training.can_select_form(id) or not training.content.adventure_allows(training.content.family_of(id)) \
+				or (not preview.is_empty() and id not in preview):
+			continue
+		training.set_fighter("player", id)
+		var unit = training.sim.get_active_unit("player")
+		if not regular_only:
+			await _record(entry, sprites, unit.signature_move_id, "ultimate", -1)
+		if not ultimates_only:
+			var basic_found := false
+			for slot in unit.move_ids.size():
+				var mid: String = unit.move_ids[slot]
+				var damaging := float(training.config.move(mid).get("power", 0.0)) > 0.0
+				var kind := "skill"
+				if not basic_found and damaging:
+					kind = "basic"
+					basic_found = true
+				elif mid.begins_with("adventure_"):
+					kind = "adventure"
+				await _record(entry, sprites, mid, kind, slot)
+	var file := FileAccess.open(output.path_join("render-manifest.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"rows": rows, "failed": failed}, "\t"))
+	file.close()
+	print("Captured ", rows.size(), " cases; failed: ", failed)
+	training.dispose()
+	quit(0 if failed.is_empty() and not rows.is_empty() else 1)
+
+
+func _record(entry: Dictionary, sprites, mid: String, kind: String, slot: int) -> void:
+	var row := await _capture(entry, sprites, mid, kind, slot)
+	if row.is_empty():
+		failed.append("%s/%s" % [entry["id"], mid])
+	else:
+		rows.append(row)
+		print("%03d %s %s [%s] %d images %s" % [row["dex"], row["id"], row["move"], row["pattern"], row["frames"], row["events"]])
+
+
+func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) -> Dictionary:
+	var id := String(entry["id"])
+	var ultimate := kind == "ultimate"
+	var move: Dictionary = training.config.move(mid)
+	if mid.is_empty() or move.is_empty():
+		return {}
+	var reactive := _reaction(move)
+	training.set_fighter("opponent", "celebi" if reactive != "" else ("blastoise" if id == "lapras" else "lapras"))
+	training.rematch()
+	sim = training.sim
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	var profile: Dictionary = sim.config.attack_pattern(id, mid)
+	var pattern := String(move.get("ultimate_pattern", "")) if ultimate else String(profile.get("kind", move.get("kind", "")))
+	if pattern == "healing" or move.get("kind") == "heal":
+		# The restorative animation needs missing HP, while still using training damage protection.
+		caster.hp = int(caster.max_hp * 0.60)
+	_stage_fighters(mid, move, ultimate, reactive)
+	caster.state = "idle"
+	target.state = "idle"
+	sprites.clear_cache()
+	view.quiet_combat_text = true
+	view.setup(sim, sprites)
+	view.set_field_rect(Rect2(0, 0, FRAME.x, FRAME.y))
+	view.set_effect_density(0.73)
+	view.set_process(false)
+	layers = [view.get_terrain_renderer(), view.get_effect_layer(), view.get_pixel_effect_layer(), view.get("_ground_assets")]
+	for layer in layers:
+		layer.set_process(false)
+	sim.drain_events()
+	var case_dir := output.path_join(id).path_join(mid)
+	if DirAccess.make_dir_recursive_absolute(case_dir) != OK:
+		return {}
+	var frame := 0
+	if not await _photo(case_dir, frame):
+		return {}
+
+	if ultimate:
+		var point: Vector2 = caster.position if move.get("ultimate_target", "") in ["self_buff", "time_room"] or pattern == "healing" else target.position
+		sim.start_signature(caster, mid, point)
+	elif not _start_regular(mid, move, reactive):
+		return {}
+	var events := {}
+	for event in _dispatch():
+		var type: String = event["type"]
+		events[type] = int(events.get(type, 0)) + 1
+	var impact_tick := -1
+	var last_pulse := -1
+	var activity := maxf(6.8, float(move.get("rapid_attack_seconds", 0.0)) + 0.8) if ultimate else maxf(3.4, float(profile.get("field_duration", 0.0)) + 1.1)
+	var max_ticks := int(ceil((float(move.get("windup", 0.0)) + activity) / sim.tick_delta))
+	var quiet_ticks := int(ceil(0.84 / sim.tick_delta))
+	var frame_stride := FRAME_STRIDE if ultimate else 1
+	var last_event := 0
+	var copied_attack := false
+	var vortex_start: Vector2 = target.position
+	var vortex_side: Vector2 = caster.position.direction_to(target.position).orthogonal()
+	for step in range(1, max_ticks + 1):
+		sim.tick += 1
+		sim.elapsed += sim.tick_delta
+		sim._tick_terrain()
+		if profile.get("field") == "fire_vortex" and not sim.field_zones.is_empty():
+			var age := float(profile["field_duration"]) - float(sim.field_zones[0]["time_left"])
+			var drift := smoothstep(0.10, 1.35, age)
+			target.position = vortex_start + vortex_side * (62.0 * drift)
+		Ultimate.tick(sim)
+		sim._tick_shields()
+		sim._tick_statuses()
+		sim.identity.tick(sim, sim.tick_delta)
+		sim._tick_appearance(caster)
+		if bool(move.get("copy_appearance", false)) and not copied_attack and caster.current_move_id.is_empty() \
+				and step * sim.tick_delta >= float(move["windup"]) + 0.63:
+			var basic := "adventure_elastic_snap"
+			copied_attack = _start_regular(basic, sim.config.move(basic), "")
+		if (not ultimate and not caster.current_move_id.is_empty()) or (impact_tick > 0 and caster.has_status("mirror_transform")):
+			sim._unit_ai.update(sim, caster, sim.tick_delta)
+		elif reactive != "" and move.has("defense_followup") and not sim.identity.is_displaced(caster):
+			sim._unit_ai._try_defense_followup(sim, caster, sim.tick_delta, true)
+		sim._tick_bubble_bursts()
+		sim._update_projectiles()
+		sim._update_telegraphs()
+		sim._update_velocities()
+		for event in _dispatch():
+			var type: String = event["type"]
+			events[type] = int(events.get(type, 0)) + 1
+			if type == "signature_resolved" and event.get("move_id") == mid:
+				impact_tick = step
+			elif type == "ultimate_pulse" and event.get("move_id") == mid:
+				last_pulse = step
+			if type in ["attack_started", "attack_pattern_resolved", "damage", "heal", "blink", "knockback", "protect_blocked",
+					"projectile_cut", "projectile_dodged", "projectile_ricochet", "projectile_launched", "projectile_ended", "status_applied", "terrain_changed"]:
+				last_event = step
+		if step == impact_tick and pattern == "counter":
+			sim.apply_hit(target, caster, String(target.move_ids[0]))
+			_dispatch()
+		if move.get("status") == "mirror_wall" and caster.has_status("mirror_wall") and not events.has("projectile_launched"):
+			var shot: Dictionary = sim.config.move(INCOMING_SHOT)
+			sim._launch_projectile(target, caster.position, Vector2.ZERO, caster.id, INCOMING_SHOT, shot)
+		_update_view()
+		if step % frame_stride == 0:
+			frame += 1
+			if not await _photo(case_dir, frame):
+				return {}
+		if ultimate and impact_tick > 0 and sim.ultimate_effects.is_empty() \
+				and step - maxi(impact_tick, last_pulse) > quiet_ticks:
+			break
+		if not ultimate and caster.current_move_id.is_empty() and sim.telegraphs.is_empty() and sim.ultimate_effects.is_empty() \
+				and sim.projectiles.is_empty() and sim.bubble_bursts.is_empty() and step - last_event > quiet_ticks \
+				and (not bool(move.get("copy_appearance", false)) or (copied_attack and not caster.identity_state.has("appearance"))) \
+				and (not bool(profile.get("trap_only", false)) or sim.field_zones.is_empty()):
+			break
+	if (ultimate and impact_tick == -1) or not _shows_reaction(reactive, events):
+		return {}
+	var name_zh: String = training.content.form_name(id)
+	var move_zh := Loc.move_name(mid)
+	Loc.set_locale("en")
+	var name_en: String = training.content.form_name(id)
+	var move_en := Loc.move_name(mid)
+	Loc.set_locale("zh_CN")
+	return {"id": id, "dex": int(entry["dex"]), "name": name_zh, "english": name_en, "move": move_zh,
+		"move_en": move_en, "move_id": mid, "kind": kind, "slot": slot, "pattern": pattern, "events": events, "frames": frame + 1,
+		"frame_seconds": sim.tick_delta * float(frame_stride)}
+
+
+func _reaction(move: Dictionary) -> String:
+	if move.has("evade_distance"):
+		return "evade"
+	if move.get("kind") == "protect":
+		return "protect"
+	if move.get("kind") == "melee" and move.has("defense_followup"):
+		return "cut"
+	return ""
+
+
+func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: String) -> void:
+	var direction := Vector2(0.32, -0.95).normalized()
+	var distance := clampf(float(move.get("range", 150.0)) * 0.71, 86.0, 186.0)
+	caster.position = Vector2(193, 403)
+	if ultimate:
+		if move.get("ultimate_pattern") in ["clones", "aura", "counter", "ring", "orbit"]:
+			distance = minf(distance, 89.0)
+		if move.has("rapid_attack_seconds"):
+			distance = caster.radius + target.radius + 23.0
+		if caster.form_id == "venusaur":
+			distance = float(move.get("range", 250.0)) * 0.80
+			direction = Vector2(0.42, -0.91).normalized()
+		elif caster.form_id == "lugia":
+			caster.position = Vector2(264, 340)
+			direction = Vector2(0.96, -0.28).normalized()
+	else:
+		var profile: Dictionary = sim.config.attack_pattern(caster.form_id, mid)
+		var reach := Attacks.reach(profile, move)
+		var bodies: float = caster.radius + target.radius
+		if mid == "adventure_ferry_wake":
+			distance = minf(reach * 0.99, 177.0)
+			direction = Vector2(0.63, -0.78).normalized()
+		match String(profile.get("kind", move.get("kind", ""))):
+			"melee", "cleave", "spin", "thrust", "combo":
+				distance = bodies + clampf(reach * 0.48, 9.0, 34.0)
+			"dash":
+				distance = bodies + minf(float(profile.get("distance", reach)), reach) * 0.72
+			"shell_spin", "orbiting_blades":
+				distance = bodies + reach * 0.53
+			"fan":
+				var count := int(profile.get("count", 1))
+				if count % 2 == 0:
+					var inner_angle := deg_to_rad(float(profile.get("spread", 0.0))) / (2.0 * float(count - 1))
+					distance = minf(distance, target.radius * 0.87 / maxf(0.01, sin(inner_angle)))
+			"ricochet":
+				caster.position = Vector2(sim.arena.size.x - 132.0, 370.0)
+				direction = Vector2(0.84, -0.54).normalized()
+				distance = 118.0
+	if bool(move.get("copy_appearance", false)):
+		distance = caster.radius + target.radius + 25.0
+	if reactive != "":
+		var windup := float(move["windup"])
+		var shot: Dictionary = sim.config.move(INCOMING_SHOT)
+		var after_windup := 0.078 if reactive == "cut" else 0.11
+		if reactive == "evade" and not bool(move.get("evade_blink", false)):
+			after_windup += UnitAI.SKILL_EVADE_SLIDE
+		distance = caster.radius + target.radius + float(shot["projectile_speed"]) * (windup + after_windup)
+	target.position = sim.arena.clamp_to_bounds(caster.position + direction * distance, target.radius)
+	caster.facing = caster.position.direction_to(target.position)
+	target.facing = -caster.facing
+
+
+func _start_regular(mid: String, move: Dictionary, reactive: String) -> bool:
+	var ai = sim._unit_ai
+	for candidate in caster.move_cooldowns:
+		if candidate != mid and candidate != move.get("defense_followup", ""):
+			caster.move_cooldowns[candidate] = 30.0
+	caster.target_id = target.id
+	if reactive != "":
+		var shot: Dictionary = sim.config.move(INCOMING_SHOT)
+		sim._launch_projectile(target, caster.position, Vector2.ZERO, caster.id, INCOMING_SHOT, shot)
+		match reactive:
+			"evade":
+				ai._try_skill_evasion(sim, caster)
+			"cut":
+				ai._try_cut_projectiles(sim, caster)
+			"protect":
+				ai._try_protect(sim, caster)
+	elif move.get("kind") in ["heal", "status", "field", "guard"]:
+		var recipient = target if move.get("kind") == "status" and sim.status_target_type(move) == "enemy" else caster
+		ai._start_skill(sim, caster, mid, recipient.id, recipient.position, false)
+	else:
+		ai._start_attack(sim, caster, ai._target_info(sim, target.id), mid)
+	caster.action_cooldown = 30.0
+	return caster.current_move_id == mid
+
+
+func _shows_reaction(reactive: String, events: Dictionary) -> bool:
+	match reactive:
+		"evade":
+			return events.has("projectile_dodged") and (events.has("blink") or events.has("knockback"))
+		"cut":
+			return events.has("projectile_cut")
+		"protect":
+			return events.has("protect_blocked")
+	return true
+
+
+func _dispatch() -> Array:
+	var events: Array = sim.drain_events()
+	for event in events:
+		view.handle_event(event)
+	return events
+
+
+func _update_view() -> void:
+	for layer in layers:
+		layer._process(sim.tick_delta)
+	view._process(sim.tick_delta)
+
+
+func _photo(case_dir: String, frame: int) -> bool:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var pic := root.get_texture().get_image()
+	if pic == null or pic.is_empty():
+		push_error("No image for " + case_dir)
+		return false
+	var result := pic.save_png(case_dir.path_join("%03d.png" % frame))
+	if result != OK:
+		push_error("Unable to save frame in " + case_dir)
+	return result == OK

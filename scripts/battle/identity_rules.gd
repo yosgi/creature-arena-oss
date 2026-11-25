@@ -221,7 +221,7 @@ func _tick_motion(sim, u, dt: float) -> void:
 	var m := _st(u, "motion")
 	if m.is_empty():
 		return
-	if u.state == "channeling" or not u.is_on_field():
+	if (u.state == "channeling" and m.get("kind") != "beam_recoil") or not u.is_on_field() or sim.is_held_by_toss(u.id):
 		u.identity_state["motion"] = {}
 		return
 	if String(m.get("kind", "")) == "self_dash" and u.has_status("rooted"):
@@ -364,6 +364,9 @@ static func normalize_state(v: Variant) -> Dictionary:
 		var move: Variant = d["sketch"].get("move")
 		if move is String and not move.is_empty():
 			out["sketch"] = {"move": move}
+	if d.get("appearance") is Dictionary and d["appearance"].get("sprite") is String:
+		out["appearance"] = d["appearance"].duplicate()
+
 	var counters: Dictionary = out["counters"]
 	for cid in counters.keys():
 		var c: Variant = counters[cid]
@@ -506,7 +509,7 @@ func fire(sim, u, trigger: String, ctx: Dictionary) -> void:
 
 
 func _try_rule(sim, u, rule: Dictionary, trigger: String, ctx: Dictionary) -> bool:
-	if _depth > 0 or sim.is_over:
+	if _depth > 0 or sim.is_over or sim.training_actions_disabled(u):
 		return false
 	var trig: Dictionary = rule.get("trigger", {}) if rule.get("trigger", {}) is Dictionary else {}
 	var filter_owner = ctx.get("target") if trigger == "enemy_windup" else u
@@ -908,7 +911,7 @@ func _chain(sim, u, ef: Dictionary, ctx: Dictionary, pid: String, fp: bool, out:
 func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String, delay: float = 0.0) -> void:
 	if target == null or distance <= 0.0 or not target.is_on_field() or not target.is_alive():
 		return
-	if target.state == "channeling":
+	if target.state == "channeling" and kind != "beam_recoil":
 		return
 	var dur := clampf(duration, 0.0, lim(sim, "motion_duration_max"))
 	var offset := dir * distance
@@ -1206,10 +1209,9 @@ func deal_fixed(sim, src, target, pid: String, amount: int, fp: bool, periodic: 
 
 
 func _apply(sim, src, target, pid: String, amount: int, eff: float, terr: float, shielded: bool, crit: bool, fp: bool, periodic: bool = false) -> int:
-	amount = mini(amount, target.hp)
+	amount = sim.take_damage_hp(target, amount)
 	if amount <= 0:
 		return 0
-	target.hp -= amount
 	var fields := {"source_id": src.id, "target_id": target.id, "move_id": pid, "amount": amount, "hp": target.hp,
 		"max_hp": target.max_hp, "effectiveness": eff, "terrain_multiplier": terr, "shielded": shielded, "critical": crit,
 		"by_partner": fp, "identity": true}
@@ -1239,10 +1241,9 @@ func redirect_damage(sim, attacker, target, move_id: String, amount: int, fp: bo
 		var moved := float(amount) * frac
 		if g.is_partner:
 			moved = minf(moved * sim.partner_mult("support_mult"), float(target.max_hp) * lim(sim, "partner_support_cap"))
-		var n := mini(mini(int(round(moved)), amount), g.hp)
+		var n: int = sim.take_damage_hp(g, mini(int(round(moved)), amount))
 		if n <= 0:
 			continue
-		g.hp -= n
 		sim.emit_event("damage", {"source_id": attacker.id if attacker != null else "", "target_id": g.id, "move_id": move_id, "amount": n,
 			"hp": g.hp, "max_hp": g.max_hp, "effectiveness": 1.0, "terrain_multiplier": 1.0, "shielded": false, "critical": false,
 			"by_partner": fp, "redirected_from": target.id})

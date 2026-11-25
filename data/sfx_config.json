@@ -197,7 +197,7 @@
       "pitch_jitter": 0.0,
       "min_interval": 0.23,
       "max_concurrent": 1,
-      "priority": 2
+      "priority": 3
     },
     "barrel_land": {
       "path": "res://assets/audio/barrel_land.ogg",
@@ -359,6 +359,7 @@
     "melee_clash": "blade_lock",
     "projectile_clash": "clash",
     "beam_clash": "beam_pressure",
+    "regular_effect_started": {"cases": [{"equals": {"pattern": "breath"}, "sfx": "fire_ignite"}]},
     "projectile_deflected": "projectile_return",
     "projectile_cut": "projectile_cut",
     "projectile_launched": {"cases": [{"in": {"pattern": ["burst", "stagger"]}, "sfx": "burst_shot"}]},

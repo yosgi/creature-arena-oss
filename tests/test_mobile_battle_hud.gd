@@ -40,7 +40,7 @@ func _run() -> void:
 	_check(tutorial_bits == [1] and hud.get_result_report_text().contains("Cards 1"), "successful card updates first-use tip and report")
 	hud.handle_event({"type": "battle_ended", "winner": "opponent", "reason": "knockout", "time": 80.0})
 	_check(hud.get_result_advice_text().contains("cards sooner"), "defeat report offers a contextual suggestion")
-	_check(is_equal_approx(hud.get_field_rect().position.y, 62.0), "solo compact header")
+	_check(is_equal_approx(hud.get_field_rect().position.y, 96.0), "solo compact scoreboard and ticker")
 
 	var duo = MockSim.new(1, 0.0, {}, MockSim.default_match_2v2())
 	duo.clear_hand("a1")
@@ -51,7 +51,7 @@ func _run() -> void:
 	duo_hud.setup(duo, "a1")
 	var duo_requests: Array = []
 	duo_hud.card_play_requested.connect(func(id: String, target: Dictionary) -> void: duo_requests.append([id, target]))
-	_check(is_equal_approx(duo_hud.get_field_rect().position.y, 31.0), "2v2 header fits one row on phone")
+	_check(is_equal_approx(duo_hud.get_field_rect().position.y, 48.0), "2v2 scoreboard and ticker fit on phone")
 	_tap(duo_hud, duo_hud.call("_info_toggle_rect").get_center())
 	_check(bool(duo_hud.get("_info_open")), "left drawer opens")
 	var pings: Array[String] = []

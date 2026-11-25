@@ -1,0 +1,71 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: #f3eee2;
+  background: #101c1c;
+  --muted: #abc1b7;
+  --line: #3a5450;
+  --gold: #f4d695;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.gallery { width: min(100%, 990px); margin: auto; padding: 36px 28px 52px; }
+.masthead { margin-bottom: 24px; }
+.back { display: inline-block; color: var(--muted); text-decoration: none; padding-block: 8px; }
+.back:hover { color: var(--gold); }
+.intro h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1.1; margin: 8px 0 9px; letter-spacing: -.04em; }
+.intro p, #status { color: var(--muted); margin: 0; }
+
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  grid-template-areas: 'stage controls' 'stage details';
+  grid-template-rows: auto 1fr;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #192d2a;
+  overflow: hidden;
+}
+.stage {
+  grid-area: stage;
+  position: relative;
+  overflow: hidden;
+  background: #142125;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 440 / 530;
+  border-right: 1px solid var(--line);
+}
+.stage img { width: 100%; height: 100%; display: block; object-fit: contain; }
+#clip-error { position: absolute; padding: 10px 16px; background: #182b29; border-radius: 6px; }
+.controls { grid-area: controls; padding: 28px 26px 0; }
+.controls label { display: block; color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+.controls select + label { margin-top: 17px; }
+select, button { font: inherit; min-height: 44px; color: inherit; border-radius: 8px; }
+select { width: 100%; padding: 7px 11px; background: #112421; border: 1px solid var(--line); }
+button { padding: 7px 13px; background: #223833; border: 1px solid var(--line); cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+button:disabled { opacity: .42; cursor: default; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.details { grid-area: details; padding: 28px 26px; display: flex; flex-direction: column; align-items: flex-start; }
+.name p { color: var(--muted); margin: 0 0 4px; }
+.name h2 { color: var(--gold); font-size: clamp(27px, 4vw, 44px); line-height: 1.15; margin: 0; }
+.play { margin: 18px 0 30px; }
+.paging { border-top: 1px solid var(--line); width: 100%; margin-top: auto; padding-top: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.paging button { padding-inline: 9px; }
+#count { color: var(--muted); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 680px) {
+  .gallery { padding: 16px 14px 32px; max-width: 470px; }
+  .masthead { margin-bottom: 17px; }
+  .viewer { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'controls' 'stage' 'details'; grid-template-rows: auto auto auto; }
+  .controls { padding: 12px; display: grid; gap: 4px 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; }
+  .controls label, .controls select + label { margin: 0; }
+  select { padding-inline: 6px; }
+  .stage { border-right: 0; border-block: 1px solid var(--line); }
+  .details { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 13px 8px; padding: 12px; }
+  .play { margin: 0; }
+  .paging { grid-column: 1 / -1; padding-top: 11px; }
+}

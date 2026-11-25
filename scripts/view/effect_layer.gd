@@ -231,7 +231,7 @@ func spawn_dust(pos: Vector2, dir: Vector2, size: float, color: Color, kick: boo
 func spawn_attack_sweep(origin: Vector2, direction: Vector2, radius: float, half_angle: float,
 		color: Color, finisher: bool = false, reverse: bool = false) -> void:
 	_push({"kind": Kind.ATTACK_SWEEP, "pos": origin, "angle": direction.angle(), "half_angle": half_angle,
-		"r": radius, "color": color, "life": 0.24 if finisher else 0.18, "t": 0.0,
+		"r": radius, "color": color, "life": 0.34 if finisher else 0.26, "t": 0.0,
 		"strength": 1.55 if finisher else 1.0, "reverse": reverse})
 
 
@@ -246,9 +246,9 @@ func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, co
 		"s": scale, "life": maxf(0.15, life), "t": 0.0, "seed": randi() % 997, "steady": steady})
 
 
-func spawn_signature_scene(style: String, start: Vector2, end: Vector2, radius: float, life: float, released: bool, charge_id: String = "") -> void:
+func spawn_signature_scene(style: String, start: Vector2, end: Vector2, radius: float, life: float, released: bool, charge_id: String = "", tint: Color = Color.WHITE) -> void:
 	_push({"kind": Kind.SIGNATURE_SCENE, "pos": start, "to": end, "r": radius,
-		"life": maxf(life, 0.04), "t": 0.0, "color": Color.WHITE, "style": style, "released": released, "charge_id": charge_id})
+		"life": maxf(life, 0.04), "t": 0.0, "color": tint, "style": style, "released": released, "charge_id": charge_id})
 
 
 func cancel_signature_charge(id: String) -> void:
@@ -259,9 +259,9 @@ func cancel_signature_charge(id: String) -> void:
 			_effects.remove_at(i)
 
 
-func spawn_clash_contact(pos: Vector2, axis: Vector2, first: Color, second: Color, life: float, scale: float) -> void:
+func spawn_clash_contact(pos: Vector2, axis: Vector2, first: Color, second: Color, life: float, scale: float, beam: bool = false) -> void:
 	_push({"kind": Kind.CLASH_CONTACT, "pos": pos, "axis": axis.normalized(), "color": first, "reply": second,
-		"life": life, "s": scale, "t": 0.0})
+		"life": life, "s": scale, "t": 0.0, "beam": beam})
 
 
 # 全场波纹：从 origin 扩散，圆环被夹在场地矩形内，最终贴边成圆角矩形
@@ -963,14 +963,9 @@ static func draw_glyph(ci: CanvasItem, g: String, c: Vector2, s: float, col: Col
 				c + Vector2(-s * 0.22, s * 0.35), c + Vector2(-s * 0.22, -s * 0.2)]), col)
 			ci.draw_line(c + Vector2(-s * 0.55, s * 0.4), c + Vector2(s * 0.55, s * 0.4), col, w)
 			ci.draw_line(c + Vector2(0, s * 0.4), c + Vector2(0, s), col, w * 1.1)
-		"arrow_up", "arrow_down":
-			var sg := -1.0 if g == "arrow_up" else 1.0
-			ci.draw_line(c + Vector2(0, -sg * s * 0.8), c + Vector2(0, sg * s * 0.7), col, w * 1.2)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, sg * s), c + Vector2(-s * 0.55, sg * s * 0.3), c + Vector2(s * 0.55, sg * s * 0.3)]), col)
-		"chevrons":
-			for k in 2:
-				var y := s * (0.35 - 0.6 * float(k))
-				ci.draw_polyline(PackedVector2Array([c + Vector2(-s * 0.7, y + s * 0.4), c + Vector2(0, y - s * 0.2), c + Vector2(s * 0.7, y + s * 0.4)]), col, w * 1.2)
+		"arrow_up", "arrow_down", "chevrons":
+			# Legacy status profiles share this small, non-directional light.
+			ci.draw_circle(c, s * 0.21, Color(col, col.a * 0.62))
 		"crit":
 			_draw_starburst_static(ci, c, s, 4, col, 0.32)
 			ci.draw_circle(c, s * 0.18, Color(1, 1, 1, col.a))
@@ -1490,6 +1485,28 @@ func _draw_move_wave(e: Dictionary, p: float) -> void:
 		draw_circle(q, (2.0 + float(i % 2)) * scale, Color(0.88, 0.98, 1.0, fade))
 
 
+# Swept, pointed blade with a bright cutting edge and a thin red trail.
+func _draw_scissor_edge(center: Vector2, axis: Vector2, reach: float, progress: float, echo: bool) -> void:
+	if progress < 0.0:
+		return
+	var reveal := smoothstep(0.0, 0.25, progress)
+	var fade := 1.0 - smoothstep(0.47, 1.0, progress)
+	var width := (5.0 if echo else 15.0) * (0.55 + 0.45 * fade)
+	var side := axis.orthogonal()
+	var start := center - axis * reach
+	var tip := start.lerp(center + axis * reach, reveal)
+	var middle := start.lerp(tip, 0.53)
+	if reveal < 0.035:
+		return
+	draw_colored_polygon(PackedVector2Array([start, middle + side * width, tip, middle - side * width * 0.57]),
+		Color("bd342c", fade * (0.63 if echo else 0.97)))
+	draw_colored_polygon(PackedVector2Array([start, middle + side * width * 0.29, tip, middle - side * width * 0.21]),
+		Color("ffe7c8", fade))
+	if not echo:
+		draw_line(start.lerp(tip, 0.25) + side * width * 0.86, start.lerp(tip, 0.85) + side * width * 0.44,
+			Color("f87666", fade * 0.70), 2.0, true)
+
+
 func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	var start: Vector2 = e["pos"]
 	var end: Vector2 = e["to"]
@@ -1502,6 +1519,192 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	if alpha < 0.025:
 		return
 	match style:
+		"eruption_column":
+			var jet := smoothstep(0.0, 0.25, p)
+			var spread := smoothstep(0.08, 0.83, p)
+			draw_set_transform(start, 0.0, Vector2(1, 0.66))
+			draw_circle(Vector2.ZERO, radius * (0.35 + 0.62 * spread), Color("db4b25", alpha * 0.4))
+			draw_arc(Vector2.ZERO, radius * (0.24 + 0.76 * spread), 0.0, TAU, 24, Color("ffd47f", alpha * 0.85), 3.0, true)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			for i in 5:
+				var lateral := (float(i) - 2.0) * radius * 0.24
+				var foot := start + Vector2(lateral, absf(lateral) * 0.15)
+				var up := Vector2(lateral / radius * 0.48, -1).normalized()
+				var height := start.distance_to(end) * (1.0 - absf(lateral) / radius * 0.70) * jet
+				ci_flame(self, foot, up, height * (0.5 + 0.5 * alpha), alpha * 0.87)
+			for i in _scaled(12):
+				var speed := 0.36 + 0.13 * float(i % 5)
+				var at := start + Vector2(sin(float(i) * 2.4) * radius * spread, -radius * 3.2 * spread * speed)
+				draw_circle(at, 1.5 + float(i % 3), Color("ffdfa3", alpha * 0.88), true)
+		"flare_windup":
+			var charge := smoothstep(0.0, 0.78, p)
+			for k in 4:
+				var foot := start - axis * (11.0 + float(k) * 8.0) + side * sin(float(k) * 2.0) * 15.0
+				var flicker := 0.80 + 0.20 * sin(p * 25.0 + float(k) * 3.0)
+				ci_flame(self, foot, (Vector2.UP - axis * 0.27).normalized(), radius * charge * flicker, alpha * 0.84)
+		"flare_contact":
+			for i in 7:
+				var ray := axis.rotated((float(i) - 3.0) * 0.30)
+				var at := start + ray * radius * (0.30 + p * 1.45)
+				at.y -= sin(PI * p) * (17.0 + float(i % 3) * 7.0)
+				draw_line(at - ray * 13.0, at, Color("ff9e41", alpha), 4.0, true)
+				draw_circle(at, 2.6, Color("fff2af", alpha), true)
+		"electric_cannon":
+			var charge := smoothstep(0.0, 0.84, p)
+			var hub := start + axis * 15.0
+			draw_circle(hub, radius * (0.16 + 0.35 * charge), Color("ed9a28", 0.31 + 0.28 * charge), true)
+			draw_circle(hub, radius * (0.05 + 0.19 * charge), Color("fff5b7", 0.94), true)
+			for i in 5:
+				var angle := TAU * float(i) / 5.0 + p * 7.5
+				var direction := Vector2.from_angle(angle)
+				var point := hub + direction * radius * lerpf(0.99, 0.27, charge)
+				draw_polyline(PackedVector2Array([point, point.lerp(hub, 0.48) + direction.orthogonal() * 5.0, hub]),
+					Color("ffe380", 0.84), 2.4, true)
+		"sky_bolt":
+			var travel := smoothstep(0.0, 0.15, p)
+			var tip := end.lerp(start, travel)
+			for branch in 3:
+				var points := PackedVector2Array()
+				for i in 7:
+					var height := float(i) / 6.0
+					var offset := sin(float(i) * 2.4 + branch * 1.7) * sin(PI * height) * (10.0 + branch * 9.0)
+					points.append(end.lerp(tip, height) + Vector2(offset, 0))
+				draw_polyline(points, Color("ffc133", alpha * 0.64), 10.0 - float(branch) * 2.5, true)
+				draw_polyline(points, Color("fff3ba", alpha * (1.0 if branch == 0 else 0.66)), 3.8, true)
+			if travel >= 0.99:
+				draw_circle(start, radius * 0.35, Color("ffc54c", alpha * 0.31), true)
+				draw_arc(start, radius * lerpf(0.15, 0.97, p), 0.0, TAU, 32, Color("ffe78c", alpha * 0.75), 3.0, true)
+		"venom_splash":
+			var spread := smoothstep(0.02, 0.78, p)
+			draw_circle(start, radius * (0.21 + 0.66 * spread), Color("5c246a", alpha * 0.31), true)
+			for i in _scaled(13):
+				var direction := Vector2.from_angle(float(i) * 2.399)
+				var position := start + direction * radius * spread * (0.46 + float(i % 5) * 0.11)
+				position.y -= sin(PI * spread) * (13.0 + float(i % 4) * 9.0)
+				draw_line(position - direction * 11.0, position, Color("a141b8", alpha * 0.76), 5.0, true)
+				draw_circle(position, 2.8 + float(i % 3), Color("e68af8", alpha), true)
+		"roar":
+			for i in 4:
+				var travel := clampf(p * 1.66 - float(i) * 0.14, 0.0, 1.0)
+				if travel <= 0.0:
+					continue
+				var center := start.lerp(end, travel)
+				var width := radius * (0.22 + 0.35 * travel)
+				draw_arc(center - axis * width, width, axis.angle() - 0.96, axis.angle() + 0.96,
+					18, Color("592477", alpha * (1.0 - travel * 0.4)), 8.0, true)
+				draw_arc(center - axis * width, width, axis.angle() - 0.96, axis.angle() + 0.96,
+					18, Color("d99aed", alpha * (1.0 - travel * 0.4)), 2.8, true)
+		"body_impact":
+			var travel := smoothstep(0.0, 1.0, p)
+			draw_set_transform(start, 0.0, Vector2(1.0, 0.52))
+			draw_arc(Vector2.ZERO, radius * (0.18 + travel), 0.0, TAU, 34, Color("fff1c1", alpha * 0.81), 7.0, true)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			for i in _scaled(10):
+				var direction := Vector2.from_angle(float(i) * 2.399)
+				var dust := start + direction * radius * travel - Vector2(0, sin(p * PI) * (10.0 + float(i % 4) * 8.0))
+				draw_circle(dust, 3.0 + float(i % 5), Color("c7986f", alpha * 0.75), true)
+		"dragon_claw":
+			var reveal := smoothstep(0.0, 0.31, p)
+			var root := start + axis * 24.0
+			_draw_dragon_head(root - side * 31.0, axis, 27.0, Color("a77cff"), alpha * 0.90)
+			for i in 3:
+				var lateral := side * (float(i) - 1.0) * 22.0
+				var heel := root + lateral - axis * 15.0
+				var tip := heel.lerp(end + lateral * 0.74 + side * 26.0, reveal)
+				if heel.distance_squared_to(tip) < 4.0:
+					continue
+				var middle := heel.lerp(tip, 0.56) + side * 13.0
+				draw_colored_polygon(PackedVector2Array([heel, middle - side * 11.0, tip, middle + side * 6.0]), Color("8660ea", alpha))
+				draw_polyline(PackedVector2Array([heel, middle, tip]), Color("fff0ff", alpha), 3.7, true)
+		"dazzle_fringe":
+			var reveal := smoothstep(0.0, 0.44, p)
+			for i in _scaled(9):
+				var direction := axis.rotated(deg_to_rad(96.0) * (float(i) / 8.0 - 0.5))
+				var at := start + direction * radius * reveal * (0.68 + float(i % 3) * 0.14)
+				draw_line(start + direction * radius * reveal * 0.31, at, Color("ef9cd2", alpha * 0.65), 4.8, true)
+				_draw_starburst_static(self, at, 8.0 + float(i % 3) * 2.5, 4, Color("fff4e7", alpha), 0.30)
+		"waterfall_rush", "water_jet_rush":
+			var travel := smoothstep(0.0, 0.68, p)
+			var at := start.lerp(end, travel)
+			if style == "waterfall_rush":
+				draw_water_wall(self, at, axis, 45.0, p, alpha * 0.92, 0.55 + 0.62 * sin(PI * travel))
+				draw_pressure_stream(self, at + Vector2(0, 21), at - Vector2(0, 47) + axis * 14.0, 42.0, p, alpha * 0.76)
+			else:
+				draw_pressure_stream(self, at - axis * 63.0, at + axis * 27.0, 45.0, p, alpha)
+			for i in _scaled(9):
+				var drop := at - axis * float(i) * travel * 6.0 + side * sin(float(i) * 2.4) * (12.0 + travel * 28.0)
+				drop.y -= sin(PI * travel) * float(i % 4) * 7.0
+				draw_circle(drop, 2.5 + float(i % 3), Color("d5fdff", alpha * 0.79), true)
+		"dragon_breath":
+			var beam_end := start.lerp(end, smoothstep(0.0, 0.22, p))
+			var tint: Color = e["color"].lerp(Color("9073ed"), 0.65)
+			var head_scale := clampf(radius * 0.62, 12.0, 23.0)
+			draw_line(start, beam_end, Color(tint, alpha * 0.46), radius * 0.84, true)
+			draw_line(start, beam_end, Color(tint.lightened(0.72), alpha), radius * 0.28, true)
+			draw_line(start, beam_end, Color("f9edff", alpha * 0.95), radius * 0.09, true)
+			_draw_dragon_head(start, axis, head_scale, tint, alpha)
+		"wake_gather":
+			var rise := smoothstep(0.0, 0.72, p)
+			var at := start.lerp(end, rise * 0.35)
+			draw_water_wall(self, at, axis, radius * lerpf(0.44, 1.0, rise), p, rise * minf(1.0, alpha * 2.2), rise * 0.52)
+		"wake_break":
+			var fall := smoothstep(0.0, 0.76, p)
+			var at := start + axis * lerpf(0.0, 13.0, fall)
+			draw_water_wall(self, at, axis, radius * lerpf(0.90, 1.42, fall), p, alpha * (1.0 - 0.43 * fall), 1.0 - 0.85 * fall)
+			for i in _scaled(11):
+				var across := sin(float(i) * 2.4) * radius * (0.28 + 0.84 * fall)
+				var lift := sin(PI * smoothstep(0.0, 1.0, p)) * (9.0 + float(i % 4) * 10.0)
+				var point := at + side * across + axis * (18.0 + 21.0 * sin(float(i))) * fall - Vector2(0, lift)
+				draw_circle(point, 2.0 + float(i % 3), Color("e1fbff", alpha * 0.84), true)
+			if fall > 0.12:
+				draw_set_transform(at, 0.0, Vector2(1.0, 0.50))
+				draw_arc(Vector2.ZERO, radius * (0.58 + 0.9 * fall), 0.0, TAU, 30, Color("c5f3f2", alpha * 0.65), 3.0, true)
+				draw_set_transform_matrix(Transform2D.IDENTITY)
+		"flame_dash":
+			for i in 8:
+				var beat := float(i) / 7.0
+				var q := start + axis * (beat * 66.0 - 15.0) + side * sin(float(i) * 2.1) * 11.0
+				var height := (13.0 + 22.0 * (1.0 - beat)) * sin(PI * clampf(p + 0.19, 0.0, 1.0))
+				ci_flame(self, q, Vector2(0.22 + axis.x * 0.35, -1.0).normalized(), height, alpha)
+		"wing_dash":
+			for sign_x in [-1.0, 1.0]:
+				var wing: Vector2 = side * float(sign_x)
+				var root := start - axis * p * 27.0
+				var edge := root + wing * (40.0 + 18.0 * p) - axis * 35.0 - Vector2(0, 12)
+				draw_colored_polygon(PackedVector2Array([root, root + wing * 25.0 - Vector2(0, 24), edge,
+					root + wing * 31.0 - axis * 31.0, root + wing * 20.0 - axis * 42.0]), Color("9ef5f0", alpha * 0.74))
+				draw_line(root, edge, Color("f1ffff", alpha), 3.6, true)
+		"water_dash":
+			var crest := start.lerp(end, smoothstep(0.0, 0.72, p))
+			draw_water_wall(self, crest, axis, radius * 0.64, p * 0.75, alpha)
+		"jaw":
+			_draw_jaw(start, axis, radius, p, alpha)
+		"toss_charge":
+			var f := smoothstep(0.12, 0.85, p)
+			for offset in [-1.0, 1.0]:
+				var claw := start + side * float(offset) * lerpf(34.0, 18.0, p)
+				draw_line(claw, claw + axis * (16.0 + 14.0 * f), Color("ffc78a", alpha * f), 3.0, true)
+		"toss_impact":
+			var spread := smoothstep(0.0, 0.78, p)
+			draw_arc(start, radius * maxf(0.06, spread), 0.0, TAU, 32, Color("c88356", alpha * 0.76), 4.0, true)
+			for i in _scaled(7):
+				var ray := Vector2.from_angle(TAU * float(i) / 7.0 + 0.21)
+				var at := start + ray * radius * spread
+				draw_line(at - ray * 10.0, at, Color("f6cc92", alpha), 3.0, true)
+		"cross_cut":
+			if released:
+				var slope := clampf(axis.x * 0.16, -0.16, 0.16)
+				_draw_scissor_edge(start, Vector2.from_angle(PI * 0.25 + slope), radius, p, false)
+				_draw_scissor_edge(start, Vector2.from_angle(-PI * 0.25 + slope), radius * 0.94, p - 0.18, false)
+			else:
+				var glow := smoothstep(0.17, 0.79, p) * alpha
+				for sign_value in [-1.0, 1.0]:
+					var offset := side * float(sign_value) * lerpf(29.0, 19.0, p)
+					var tip := start + axis * 38.0 + offset * 0.35
+					draw_line(start - axis * 9.0 + offset, tip, Color("f77367", glow * 0.82), 3.0, true)
+					draw_line(tip - axis * 12.0, tip, Color("fff0db", glow), 2.0, true)
+		"cross_echo":
+			_draw_scissor_edge(start, axis.rotated(0.62), radius * 0.72, p, true)
 		"mew", "mewtwo":
 			draw_psychic_focus(self, start, radius, style == "mewtwo", p, p * 1.8)
 		"mew_impact", "mewtwo_impact":
@@ -1566,22 +1769,184 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 				_draw_muzzle_charge(start, axis, p, Color("80ddff"), true)
 		"vines":
 			if released:
-				var raise := minf(1.0, 0.03 + p * 5.0)
-				var green := Color("6bb74d", alpha)
-				var tip_color := Color("c6eb78", alpha)
-				for i in range(-1, 2):
-					var root := start + side * float(i) * radius * 0.34
-					var bend := Vector2(float(i) * 10.0, -radius * 0.64) * raise
-					var tip := root + bend + axis * radius * 0.26 * raise
-					var vine := PackedVector2Array([root, root + bend * 0.55 - axis * radius * 0.14 * raise, tip])
-					draw_polyline(vine, Color("304831", alpha), 12.0, true)
-					draw_polyline(vine, green, 7.0, true)
-					draw_line(vine[1], tip, tip_color, 3.0, true)
-					draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(10.0, -7.0) * raise,
-						tip + Vector2(19.0, -12.0) * raise, tip + Vector2(12.0, -1.0) * raise]), tip_color)
-				draw_arc(start, radius * (0.6 + p * 0.4), 0.0, TAU, 36, Color(green, alpha * 0.73), 3.0)
+				_draw_vine_cluster(start, radius, p, alpha)
 			else:
 				_draw_muzzle_charge(start, axis, p, Color("aee16a"), false)
+		_:
+			_draw_move_impact(style, start, axis, radius, e["color"], p)
+
+
+func _draw_dragon_head(mouth: Vector2, axis: Vector2, size: float, tint: Color, alpha: float) -> void:
+	var side := axis.orthogonal()
+	var points := PackedVector2Array()
+	for pt in [Vector2(-1.5, 0.0), Vector2(-1.7, -0.68), Vector2(-1.9, -1.12),
+			Vector2(-0.98, -0.68), Vector2(-0.64, -0.43), Vector2(0.1, -0.38), Vector2(0.25, -0.10),
+			Vector2(-0.49, -0.02), Vector2(0.16, 0.18), Vector2(-0.35, 0.39),
+			Vector2(-1.09, 0.45), Vector2(-1.61, 0.93), Vector2(-1.49, 0.36)]:
+		points.append(mouth + (axis * pt.x + side * pt.y) * size)
+	draw_colored_polygon(points, Color(tint.darkened(0.25), alpha * 0.95))
+	points.append(points[0])
+	draw_polyline(points, Color(tint.lightened(0.54), alpha), 2.3, true)
+	draw_circle(mouth - (axis * 0.79 + side * 0.30) * size, 3.1, Color("fff3bf", alpha), true)
+	for i in 2:
+		var tooth := mouth + (axis * (0.09 - 0.22 * float(i)) - side * 0.14) * size
+		draw_colored_polygon(PackedVector2Array([tooth - axis * 2.6, tooth + axis * 2.6, tooth + side * 5.0]), Color("fff3f2", alpha))
+
+
+func _draw_move_impact(style: String, center: Vector2, axis: Vector2, radius: float, tint: Color, p: float) -> void:
+	var fade := 1.0 - smoothstep(0.35, 1.0, p)
+	var bloom := smoothstep(0.0, 0.44, p)
+	var edge := Color(tint.lightened(0.65), fade)
+	var side := axis.orthogonal()
+	match style:
+		"roots_close":
+			for sign_x in [-1.0, 1.0]:
+				var x := float(sign_x) * radius
+				var curl := lerpf(0.44, 0.83, bloom)
+				var points := PackedVector2Array([center + Vector2(x, 12), center + Vector2(x * 0.71, 2), center + Vector2(x * (1.0 - curl), -17), center + Vector2(-x * 0.14, -24)])
+				draw_polyline(points, Color("3c692e", fade), 7.0, true)
+				draw_polyline(points, Color("a3da6b", fade), 3.0, true)
+		"edge_glint", "metal_edge", "three_claws", "night_edge", "wind_edge":
+			var count := 3 if style == "three_claws" else 2 if style == "wind_edge" else 1
+			for i in count:
+				var spread := (float(i) - (float(count) - 1.0) * 0.5) * 13.0
+				var base := center + side * spread
+				var angle := axis.angle() + (0.32 if i % 2 == 0 else -0.26)
+				if style == "night_edge":
+					angle += PI * 0.28
+				var heading := Vector2.from_angle(angle)
+				var from := base - heading * radius * 0.8
+				var to := from.lerp(base + heading * radius * 0.94, bloom)
+				if bloom > 0.035:
+					var width := heading.orthogonal() * (8.0 if style == "metal_edge" else 5.0) * fade
+					var middle := from.lerp(to, 0.68)
+					draw_colored_polygon(PackedVector2Array([from, middle + width, to, middle - width * 0.58]), Color(tint, 0.65 * fade))
+					draw_line(middle, to, edge, 2.2, true)
+		"water_shear":
+			for i in 2:
+				var angle := axis.angle() + float(i) * 0.32 - 0.16
+				var reach := maxf(1.0, radius * (0.38 + 0.56 * bloom) * (1.0 - 0.18 * float(i)))
+				draw_arc(center - axis * float(i) * 12.0, reach, angle - 0.83, angle + 0.78, 17, Color("60dff7", fade), 5.0 - float(i) * 2.0, true)
+			for i in _scaled(6):
+				var ray := axis.rotated((float(i) - 2.5) * 0.29)
+				var q := center + ray * radius * bloom - Vector2(0, sin(p * PI) * (8.0 + float(i % 3) * 7.0))
+				draw_circle(q, 2.2 + float(i % 3), Color("d0fcff", fade * 0.87), true)
+		"electric_snap", "zigzag":
+			for k in (3 if style == "electric_snap" else 2):
+				var heading := axis.rotated((float(k) - 1.0) * (1.9 if style == "electric_snap" else 0.30))
+				var normal := heading.orthogonal()
+				var points := PackedVector2Array()
+				for i in 5:
+					var t := float(i) / 4.0
+					var flicker := sin(float(i) * 3.8 + float(k)) * sin(PI * t) * radius * 0.20
+					points.append(center + heading * (t - 0.37) * radius * (0.68 + 0.47 * bloom) + normal * flicker)
+				draw_polyline(points, Color(tint, fade * 0.74), 5.0, true)
+				draw_polyline(points, edge, 2.0, true)
+		"sound_rings":
+			for i in 3:
+				var beat := clampf(p * 1.35 - float(i) * 0.14, 0.0, 1.0)
+				if beat > 0.0:
+					var r := lerpf(4.0, radius * 1.12, beat)
+					var heading := axis.angle()
+					draw_arc(center - axis * float(i) * 6.0, r, heading - 1.08, heading + 1.08, 17, Color(edge, fade * (1.0 - beat) * 0.92), 4.0, true)
+		"magnet_poles", "gravity_lock":
+			for sign_x in [-1.0, 1.0]:
+				var direction := side * float(sign_x)
+				var at := center + direction * lerpf(radius * 1.13, radius * 0.56, bloom)
+				var color := Color("8ac9ff", fade) if float(sign_x) > 0.0 else Color(tint.lightened(0.45), fade)
+				draw_polyline(PackedVector2Array([at - axis * 17.0, at - axis * 9.0 - direction * 9.0,
+					at + axis * 9.0 - direction * 9.0, at + axis * 17.0]), color, 4.0, true)
+			if style == "gravity_lock":
+				draw_circle(center, radius * (0.32 + 0.10 * bloom), Color("4c1d77", fade * 0.24))
+		"ground_split", "mud_fan", "ice_fan":
+			for i in _scaled(7):
+				var ray := axis.rotated((float(i) - 3.0) * (0.43 if style == "ice_fan" else 0.69))
+				var point := center + ray * radius * (0.12 + 0.78 * bloom)
+				if style == "ground_split":
+					draw_polyline(PackedVector2Array([center, center.lerp(point, 0.36) + ray.orthogonal() * 5.0, point]), Color("6d472e", fade), 4.0, true)
+				var lift := sin(p * PI) * (8.0 + float(i % 3) * 8.0)
+				point.y -= lift
+				var color := Color("8f6647", fade) if style == "mud_fan" else edge
+				draw_colored_polygon(PackedVector2Array([point - ray * 6.0, point + ray.orthogonal() * 4.5,
+					point + ray * 8.0, point - ray.orthogonal() * 4.5]), color)
+		"venom_fangs":
+			_draw_jaw(center, axis, radius * 0.78, p, fade)
+		"elastic_snap":
+			var offset := side * sin(p * TAU * 1.4) * radius * (1.0 - p) * 0.35
+			draw_polyline(PackedVector2Array([center - axis * radius, center - axis * radius * 0.36 + offset,
+				center + axis * radius * 0.39 - offset, center + axis * radius * 0.65]), Color("f0a4e2", fade * 0.8), 7.0, true)
+		"clock_steps":
+			var angle := p * PI * 1.5
+			var r := radius * (0.38 + 0.40 * bloom)
+			draw_arc(center, r, angle - PI, angle + PI * 0.45, 25, edge, 3.5, true)
+			draw_line(center, center + Vector2.from_angle(angle - PI * 0.5) * r * 0.90, edge, 3.0, true)
+		"coin_scatter", "fox_sparks", "psychic_shards", "petal_scatter", "star_fall":
+			for i in _scaled(7):
+				var angle := float(i) * 2.4 + axis.angle()
+				var ray := Vector2.from_angle(angle)
+				var point := center + ray * radius * bloom - Vector2(0, sin(p * PI) * (7.0 + float(i % 3) * 8.0))
+				match style:
+					"coin_scatter":
+						draw_set_transform(point, angle + p * 7.0, Vector2(0.53 + 0.47 * absf(sin(p * 15.0 + angle)), 1.0))
+						draw_circle(Vector2.ZERO, 5.5, Color("d98b2b", fade))
+						draw_arc(Vector2.ZERO, 4.2, 0.0, TAU, 12, Color("fff0a7", fade), 2.0, true)
+						draw_set_transform_matrix(Transform2D.IDENTITY)
+					"fox_sparks":
+						ci_flame(self, point, Vector2.UP, 10.0 + 5.0 * float(i % 3), fade)
+					"petal_scatter":
+						draw_orbit_item(self, "leaf", point, angle + p * 6.0, 7.0, Color("ffc6dc", fade))
+					"star_fall":
+						_draw_starburst_static(self, point, 6.0 + float(i % 3), 4, edge, 0.33)
+					_:
+						draw_colored_polygon(PackedVector2Array([point - ray * 7.0, point + ray.orthogonal() * 4.0,
+							point + ray * 11.0, point - ray.orthogonal() * 4.0]), edge)
+
+
+func _draw_vine_cluster(center: Vector2, radius: float, progress: float, alpha: float) -> void:
+	var growth := smoothstep(0.0, 0.23, progress)
+	var earth_spread := smoothstep(0.0, 0.56, progress)
+	var earth_alpha := alpha * (1.0 - smoothstep(0.26, 0.9, progress))
+	var roots := [Vector2(0.0, -0.20), Vector2(-0.68, 0.15), Vector2(0.66, 0.29)]
+	var heights := [1.65, 1.23, 1.37]
+	var leans := [0.14, -0.36, 0.35]
+	for i in roots.size():
+		var base: Vector2 = center + roots[i] * radius
+		for j in 3:
+			var ray := Vector2.from_angle(float(j) * TAU / 3.0 + 0.4 + float(i) * 0.63)
+			var split := base + ray * radius * (0.08 + 0.20 * earth_spread)
+			var jag := split + ray.orthogonal() * radius * 0.07 * earth_spread
+			var edge := base + ray * radius * (0.14 + 0.38 * earth_spread)
+			draw_polyline(PackedVector2Array([base, split, jag, edge]), Color("583623", earth_alpha), 3.0, true)
+			var chip := split + ray * (5.0 + 11.0 * earth_spread) - Vector2(0, sin(earth_spread * PI) * (9.0 + float(j) * 5.0))
+			draw_colored_polygon(PackedVector2Array([chip + Vector2(-3, 1), chip + Vector2(1, -4),
+				chip + Vector2(5, -1), chip + Vector2(2, 4)]), Color("dbad6a", earth_alpha))
+	if growth <= 0.02:
+		return
+	for i in roots.size():
+		var base: Vector2 = center + roots[i] * radius
+		var sway := sin(progress * 10.0 + float(i) * 1.8) * 0.09 * growth
+		_draw_plant_vine(base, radius * float(heights[i]) * growth, radius * (float(leans[i]) + sway) * growth, growth, alpha)
+
+
+func _draw_plant_vine(base: Vector2, height: float, lean: float, growth: float, alpha: float) -> void:
+	var middle := base + Vector2(-lean * 0.33, -height * 0.42)
+	var shoulder := base + Vector2(lean * 0.45, -height * 0.74)
+	var tip := base + Vector2(lean, -height)
+	var wide := Vector2(9.0, 0.0) * growth
+	var edge := PackedVector2Array([base - wide, middle - wide, shoulder - wide * 0.56, tip,
+		shoulder + wide * 0.54, middle + wide * 0.72, base + wide])
+	draw_colored_polygon(edge, Color("293c25", alpha))
+	draw_colored_polygon(PackedVector2Array([base - wide * 0.62, middle - wide * 0.55,
+		shoulder - wide * 0.24, tip, shoulder + wide * 0.39, middle + wide * 0.44, base + wide * 0.66]), Color("62aa3c", alpha))
+	draw_polyline(PackedVector2Array([base - wide * 0.28, middle - wide * 0.22, shoulder, tip]), Color("b6dc64", alpha), 2.5 * growth, true)
+	for i in 2:
+		var joint := middle if i == 0 else shoulder
+		var sign_x := -1.0 if i == 0 else 1.0
+		var blade := Vector2(sign_x * (24.0 - float(i) * 4.0), -18.0) * growth
+		var bulge := blade.orthogonal().normalized() * 7.0 * growth
+		draw_colored_polygon(PackedVector2Array([joint, joint + blade * 0.54 + bulge, joint + blade,
+			joint + blade * 0.54 - bulge]), Color("3f7e34", alpha))
+		draw_line(joint, joint + blade * 0.85, Color("aada68", alpha), 2.0 * growth, true)
 
 
 func _draw_muzzle_charge(at: Vector2, axis: Vector2, p: float, color: Color, water: bool) -> void:
@@ -1595,6 +1960,213 @@ func _draw_muzzle_charge(at: Vector2, axis: Vector2, p: float, color: Color, wat
 		var ray := Vector2.from_angle(float(i) * 2.4)
 		var q := focus + ray * lerpf(39.0, size, phase)
 		draw_line(q, q - ray * 7.0, Color(color.lightened(0.2), 0.35 + 0.55 * phase), 2.0, true)
+
+
+static func draw_tracking_stream(ci: CanvasItem, start: Vector2, end: Vector2, width: float, clock: float, color: Color, style: String) -> void:
+	if start.distance_squared_to(end) < 4.0:
+		return
+	if style == "water_cannon":
+		draw_pressure_stream(ci, start, end, width * 1.13, clock, 1.0)
+		return
+	var axis := start.direction_to(end)
+	var side := axis.orthogonal()
+	if style == "ice":
+		ci.draw_line(start, end, Color("64c7f8", 0.36), width * 0.82, true)
+		ci.draw_line(start, end, Color("d9f7ff", 0.96), width * 0.31, true)
+		ci.draw_line(start, end, Color.WHITE, width * 0.13, true)
+		for i in 8:
+			var t := fposmod(clock * 3.9 + float(i) / 8.0, 1.0)
+			var at := start.lerp(end, t) + side * width * 0.31 * sin(float(i) * 2.4)
+			var shard := axis * (5.0 + float(i % 3) * 4.0)
+			ci.draw_colored_polygon(PackedVector2Array([at - shard, at + side * 3.0, at + shard, at - side * 2.1]), Color("b7edff", 0.87))
+		return
+	var tint := color if style != "energy" else color.lerp(Color("df95d6"), 0.6)
+	var core := width * (0.12 if style in ["wind", "electric"] else 0.25)
+	ci.draw_line(start, end, Color(tint, 0.32), width * 0.68, true)
+	ci.draw_line(start, end, Color(tint.lightened(0.55), 0.77), core, true)
+	if style != "wind":
+		ci.draw_line(start, end, Color("fff9e1", 0.83), core * 0.37, true)
+	for i in 7:
+		var along := fposmod(clock * (4.1 if style == "wind" else 3.0) + float(i) / 7.0, 1.0)
+		var point := start.lerp(end, along)
+		var across := side * sin(float(i) * 2.4 + clock * 16.0) * width * 0.28
+		var trail := minf(27.0, start.distance_to(point))
+		if style == "electric":
+			ci.draw_polyline(PackedVector2Array([point - axis * trail, point + across, point + axis * 10.0]),
+				Color(tint.lightened(0.62), 0.72), 2.0, true)
+		else:
+			ci.draw_line(point + across - axis * trail, point + across, Color(tint.lightened(0.75), 0.68), 2.0, true)
+
+
+func _draw_jaw(center: Vector2, axis: Vector2, radius: float, progress: float, alpha: float) -> void:
+	var side := Vector2.RIGHT.rotated(clampf(axis.x * 0.25, -0.25, 0.25))
+	var up := -side.orthogonal()
+	var gap := lerpf(radius * 0.74, radius * 0.12, smoothstep(0.0, 0.40, progress))
+	for sign_y in [-1.0, 1.0]:
+		var normal := up * float(sign_y)
+		var row := center + normal * gap
+		var bone := PackedVector2Array()
+		for i in 7:
+			var across := float(i) / 3.0 - 1.0
+			bone.append(row + side * across * radius * 0.84 + normal * (1.0 - across * across) * 12.0)
+		draw_polyline(bone, Color("5f365a", alpha), 8.0, true)
+		for i in 5:
+			var across := float(i) * 0.4 - 0.8
+			var root := row + side * across * radius * 0.86 + normal * (1.0 - across * across) * 10.0
+			var tooth := radius * (0.43 if i == 0 or i == 4 else 0.31)
+			draw_colored_polygon(PackedVector2Array([root - side * 6.4, root + side * 6.4,
+				root - normal * tooth + side * across * 3.0]), Color("fff2ca", alpha))
+
+
+static func ci_flame(ci: CanvasItem, foot: Vector2, up: Vector2, height: float, alpha: float) -> void:
+	if height < 1.0:
+		return
+	var side := up.orthogonal()
+	for layer in 2:
+		var size := height * (1.0 if layer == 0 else 0.56)
+		var tint := Color("f96a27", alpha) if layer == 0 else Color("ffdc78", alpha)
+		ci.draw_colored_polygon(PackedVector2Array([foot - side * size * 0.27, foot + up * size * 0.37 - side * size * 0.30,
+			foot + up * size, foot + up * size * 0.58 + side * size * 0.19, foot + side * size * 0.23]), tint)
+
+
+static func draw_fire_vortex(ci: CanvasItem, center: Vector2, radius: float, age: float, alpha: float, front: bool) -> void:
+	if not front:
+		ci.draw_circle(center, radius, Color("c84c25", alpha * 0.18))
+		ci.draw_arc(center, radius, 0.0, TAU, 30, Color("ed7e36", alpha * 0.72), 2.1, true)
+	for i in 10:
+		var angle := age * 8.8 + TAU * float(i) / 10.0
+		var direction := Vector2.from_angle(angle)
+		if (direction.y > 0.0) != front:
+			continue
+		var orbit := radius * (0.76 + 0.08 * sin(age * 8.0 + i))
+		var start := center + Vector2(direction.x, direction.y * 0.57) * orbit
+		var flicker := 0.68 + 0.32 * sin(age * 15.0 + i * 2.4)
+		var tongue := Vector2.UP.lerp(direction.orthogonal(), 0.37).normalized()
+		ci_flame(ci, start, tongue, (15.0 + 21.0 * flicker) * alpha, alpha * 0.93)
+		var ember := start - direction.orthogonal() * 8.0 - Vector2(0, 16.0 + 14.0 * flicker)
+		ci.draw_circle(ember, 1.5 + flicker, Color("ffd268", alpha * 0.83), true)
+
+
+static func draw_flare_charge(ci: CanvasItem, start: Vector2, front: Vector2, end: Vector2, width: float, clock: float) -> void:
+	if start.distance_squared_to(end) < 1.0:
+		return
+	var axis := start.direction_to(end)
+	var side := axis.orthogonal()
+	var traveled := clampf((front - start).dot(axis), 0.0, start.distance_to(end))
+	var tail := front - axis * minf(116.0, traveled)
+	ci.draw_line(start, end, Color("a74a21", 0.28), width * 0.72, true)
+	ci.draw_line(tail, front, Color("a63619", 0.63), width * 0.64, true)
+	for edge in [-1.0, 1.0]:
+		var offset := side * width * 0.29 * float(edge)
+		for i in 8:
+			var progress := float(i) / 8.0
+			var foot := front.lerp(tail, progress) + offset * (0.72 + 0.28 * progress)
+			var height := (16.0 + 19.0 * (1.0 - progress)) * (0.78 + 0.22 * sin(clock * 24.0 + i * 2.1 + edge))
+			ci_flame(ci, foot, (Vector2.UP - axis * 0.66).normalized(), height, 0.96 - 0.55 * progress)
+	ci.draw_arc(front + axis * 4.0, width * 0.43, axis.angle() - 0.80, axis.angle() + 0.80, 14, Color("ffc470", 0.81), 3.0, true)
+
+
+static func draw_water_wall(ci: CanvasItem, at: Vector2, heading: Vector2, half_width: float, clock: float, alpha: float, lift: float = 1.0) -> void:
+	var span := heading.orthogonal()
+	if absf(span.x) < 0.36:
+		span.x = 0.36 if span.x >= 0.0 else -0.36
+	var base := PackedVector2Array()
+	var ridge := PackedVector2Array()
+	for i in 11:
+		var t := float(i) / 5.0 - 1.0
+		var ground := at + span * t * half_width + heading * (1.0 - t * t) * 13.0
+		base.append(ground)
+		var height := (12.0 + 34.0 * sqrt(maxf(0, 1.0 - t * t))) * (0.89 + 0.11 * sin(clock * 15.0 + float(i) * 1.6)) * maxf(0.04, lift)
+		ridge.append(ground + Vector2(0, -height) - heading * (5.0 + 3.0 * lift))
+	var water := Color("2488bd", alpha * 0.85)
+	for i in 10:
+		ci.draw_colored_polygon(PackedVector2Array([base[i], base[i + 1], ridge[i]]), water)
+		ci.draw_colored_polygon(PackedVector2Array([ridge[i], base[i + 1], ridge[i + 1]]), water)
+	ci.draw_polyline(base, Color("64dae8", alpha * 0.77), 5.0, true)
+	ci.draw_polyline(ridge, Color("9ef4ff", alpha), 8.0, true)
+	for i in range(1, 10, 2):
+		var q := ridge[i] + Vector2(0, -5.0 - 3.0 * sin(clock * 19.0 + float(i)))
+		ci.draw_circle(q, 2.0 + float(i % 3), Color("efffff", alpha * 0.9))
+
+
+static func draw_combat_orbit(ci: CanvasItem, at: Vector2, radius: float, age: float, shell: bool) -> void:
+	var alpha := minf(1.0, age * 10.0)
+	var tint := Color("5cdbe7") if shell else Color("e39df7")
+	ci.draw_circle(at, radius, Color(tint, alpha * 0.11))
+	var count := 3 if shell else 4
+	var spin := age * (16.5 if shell else 9.1)
+	for i in count:
+		var angle := spin + TAU * float(i) / float(count)
+		ci.draw_arc(at - Vector2(0, 9), radius * 0.86, angle, angle + 1.03, 18, Color(tint, alpha * 0.72), 8.0 if shell else 5.0, true)
+		var tip := at - Vector2(0, 9) + Vector2.from_angle(angle + 1.03) * radius * 0.86
+		draw_orbit_item(ci, "drop" if shell else "blade", tip, angle + 2.5, 13.0, Color(tint.lightened(0.47), alpha))
+
+
+static func draw_spinning_shell(ci: CanvasItem, center: Vector2, size: float, time: float, alpha: float) -> void:
+	var rotation := time * 17.0
+	var squash := Vector2(1.0, 0.72)
+	var radius := 27.0 * size
+	var texture := PackedVector2Array()
+	for i in 10:
+		texture.append(center + Vector2.from_angle(rotation + TAU * float(i) / 10.0) * radius * squash)
+	ci.draw_colored_polygon(texture, Color("815430", alpha))
+	texture.append(texture[0])
+	ci.draw_polyline(texture, Color("f5e4b1", alpha), 5.5 * size, true)
+	var inner := PackedVector2Array()
+	for i in 6:
+		var ray := Vector2.from_angle(rotation + TAU * float(i) / 6.0) * squash
+		inner.append(center + ray * radius * 0.40)
+		ci.draw_line(center + ray * radius * 0.40, center + ray * radius * 0.88, Color("5a3b2a", alpha), 2.7 * size, true)
+	ci.draw_colored_polygon(inner, Color("ac7847", alpha))
+	inner.append(inner[0])
+	ci.draw_polyline(inner, Color("5a3b2a", alpha), 2.7 * size, true)
+
+
+static func draw_volt_mesh(ci: CanvasItem, center: Vector2, radius: float, clock: float) -> void:
+	var ink := Color("ffe179", 0.73 + 0.19 * sin(clock * 24.0))
+	var frame := PackedVector2Array([center + Vector2(0, -radius), center + Vector2(radius, -7),
+		center + Vector2(0, radius), center + Vector2(-radius, 7), center + Vector2(0, -radius)])
+	ci.draw_polyline(frame, Color("ad722d", 0.9), 5.0, true)
+	ci.draw_polyline(frame, ink, 2.5, true)
+	for i in range(1, 4):
+		var t := float(i) / 4.0
+		ci.draw_line(frame[0].lerp(frame[1], t), frame[3].lerp(frame[2], t), ink, 2.4, true)
+		ci.draw_line(frame[0].lerp(frame[3], t), frame[1].lerp(frame[2], t), ink, 2.4, true)
+
+
+static func draw_mirror_wall(ci: CanvasItem, center: Vector2, heading: Vector2, radius: float) -> void:
+	var at := center + heading * 25.0
+	var edge := heading.orthogonal() * radius
+	var up := Vector2(0, 35)
+	var plate := PackedVector2Array([at - edge - up, at + edge - up, at + edge + up * 0.56, at - edge + up * 0.56])
+	ci.draw_colored_polygon(plate, Color("9bdcff", 0.29))
+	plate.append(plate[0])
+	ci.draw_polyline(plate, Color("dbfbff", 0.80), 3.0, true)
+
+
+static func draw_flame_breath(ci: CanvasItem, start: Vector2, axis: Vector2, reach: float, half: float, clock: float, alpha: float) -> void:
+	if reach < 2.0:
+		return
+	var side := axis.orthogonal()
+	var jet := PackedVector2Array([start])
+	for i in 13:
+		var t := float(i) / 12.0
+		var angle := lerpf(half, -half, t)
+		var length := reach * (0.82 + 0.14 * sin(t * PI) + 0.04 * sin(clock * 32.0 + float(i) * 2.0))
+		jet.append(start + axis.rotated(angle) * length)
+	ci.draw_colored_polygon(jet, Color("e94b1f", alpha * 0.82))
+	ci.draw_colored_polygon(PackedVector2Array([start,
+		start + axis.rotated(half * 0.56) * reach * 0.78, start + axis * reach * 0.91,
+		start + axis.rotated(-half * 0.56) * reach * 0.75]), Color("ff9d38", alpha * 0.84))
+	for i in 15:
+		var along := fposmod(clock * (2.8 + 0.18 * float(i % 3)) + float(i) / 15.0, 1.0)
+		var ray := axis.rotated(sin(float(i) * 2.4) * half * 0.79)
+		var pos := start + ray * reach * along
+		var back := minf(reach * along, 22.0 + 14.0 * along)
+		var edge := ray.orthogonal() * lerpf(1.5, 7.0, along)
+		ci.draw_colored_polygon(PackedVector2Array([pos - ray * back, pos + edge, pos + ray * 7.0 * (1.0 - along), pos - edge]),
+			Color(Color("ffe196").lerp(Color("ff6226"), along), alpha * (0.92 - 0.42 * along)))
+	ci.draw_circle(start, 4.5, Color("fff4bf", alpha * 0.94))
 
 
 static func draw_pressure_stream(ci: CanvasItem, start: Vector2, end: Vector2, width: float, clock: float, alpha: float) -> void:
@@ -1664,6 +2236,12 @@ func _draw_clash_contact(e: Dictionary, p: float) -> void:
 	draw_line(point - axis * radius * 1.7, point, Color(first.lightened(0.2), alpha), 5.0 * scale, true)
 	draw_line(point, point + axis * radius * 1.7, Color(second.lightened(0.2), alpha), 5.0 * scale, true)
 	draw_circle(point, radius * 0.58, Color(1.0, 0.99, 0.92, alpha))
+	if bool(e.get("beam", false)) and p > 0.74:
+		var release := inverse_lerp(0.74, 1.0, p)
+		var ring_radius := lerpf(6.0, 22.0, release) * scale
+		var angle := axis.angle() + PI * 0.5
+		draw_arc(point, ring_radius, angle, angle + PI, 16, Color(first.lightened(0.45), 1.0 - release), 2.0, true)
+		draw_arc(point, ring_radius, angle + PI, angle + TAU, 16, Color(second.lightened(0.45), 1.0 - release), 2.0, true)
 	for i in _scaled(6):
 		var phase := fposmod(p * 2.4 + float(i) * 0.31, 1.0)
 		var sign := 1.0 if i % 2 == 0 else -1.0

@@ -51,6 +51,17 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(release["source_commit"], "b" * 40)
             self.assertTrue(release["notes"]["zh"])
             self.assertIn('"source_commit": "' + "b" * 40 + '"', next(new.glob("web-updates.*.js")).read_text())
+            gallery = new / "move-gallery"
+            forms = json.loads((gallery / "moves.json").read_text())
+            self.assertEqual(len(forms), 36)
+            self.assertTrue((gallery / "index.html").is_file())
+            for form in forms:
+                self.assertEqual({move["kind"] for move in form["moves"]}, {"ultimate", "basic", "skill", "adventure"})
+                self.assertEqual([move.get("slot", -1) for move in form["moves"]], [-1, 0, 1, 2])
+                for move in form["moves"]:
+                    self.assertTrue((gallery / move["still"]).is_file())
+                    self.assertTrue((gallery / move["animation"]).is_file())
+            self.assertIn("/move-gallery/clips/*\n  Cache-Control: public", (new / "_headers").read_text())
 
 
 if __name__ == "__main__":

@@ -201,11 +201,15 @@ scripts = (loader_name, diagnostics_name, updates_name, engine_name)
 (out / "index.html").write_text(html.replace(needle, "\n".join(f'<script src="{name}"></script>' for name in scripts)))
 (out / "version.json").write_text(json.dumps(release) + "\n")
 (out / "_redirects").write_text("/join/* /index.html 200\n")
-immutable_assets = (*scripts, update_styles, "parts/*")
+shutil.copytree(tool_dir / "move-gallery", out / "move-gallery", ignore=shutil.ignore_patterns(".gdignore", ".DS_Store"))
+immutable_assets = (*scripts, update_styles, "parts/*", "move-gallery/clips/*")
+gallery_files = ("move-gallery", "move-gallery/", "move-gallery/index.html", "move-gallery/moves.json",
+                 "move-gallery/gallery.js", "move-gallery/gallery.css")
 (out / "_headers").write_text(
     "/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n"
     + "/join/*\n  Cache-Control: no-cache\n/index.js\n  Cache-Control: no-cache\n"
     + "/version.json\n  Cache-Control: no-store\n"
+    + "".join(f"/{name}\n  Cache-Control: no-cache\n" for name in gallery_files)
     + "".join(f"/{name}\n  Cache-Control: public, max-age=31536000, immutable\n" for name in immutable_assets)
     + "/*.wasm\n  Content-Type: application/wasm\n"
     + "/*.worklet.js\n  Content-Type: application/javascript\n  Cache-Control: no-cache\n"

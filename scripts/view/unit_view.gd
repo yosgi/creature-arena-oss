@@ -22,6 +22,8 @@ const RoleBadge := preload("res://scripts/view/role_badge.gd")
 const CombatMotion := preload("res://scripts/view/combat_motion.gd")
 
 const SPRITE_SCALE := 2.5        # 源像素 → 世界单位（略大于地形的 2×，保证手机上角色可读）
+const OVERSIZE_THRESHOLD := 130.0
+const OVERSIZE_SCALE := 0.80
 const HURT_TIME := 0.32
 const FLASH_TIME := 0.10
 const BASIC_FLASH_TIME := 0.07
@@ -86,6 +88,9 @@ var ailment_tint := Color.WHITE
 var team := ""                   # "A"（世界下方）| "B"（世界上方）；1v1 player = A、opponent = B
 var creature_id := ""
 var sprites = null               # SpriteLibrary.SpriteSet
+var appearance_sprites = null
+var action_scale := 1.0
+var waterfall_left := 0.0
 var position := Vector2.ZERO
 var hop_height := 0.0              # Visual lift above the ground marker during Earthquake.
 var radius := 18.0
@@ -150,6 +155,9 @@ var base_sprites = null
 # v5 体型与控制
 var visual_scale := 1.0          # 目标体型（快照 visual_scale）
 var scale_shown := 1.0           # 当前显示体型（过渡中）
+var breath_active := false
+var shell_active := false
+var brace_left := 0.0
 var _scale_from := 1.0
 var _scale_t := -1.0             # >=0 过渡中
 var _has_visual_scale := false
@@ -282,6 +290,7 @@ func update(delta: float, u) -> void:
 	_read_v5(u, delta, false)
 	# 顿帧期间受击相关的画面计时与动画停住（vd = 画面时钟增量）
 	var vd := tick_hit_stop(delta)
+	brace_left = maxf(0.0, brace_left - vd)
 	evolution_cue = maxf(0.0, evolution_cue - delta)
 	counter_flash = maxf(0.0, counter_flash - delta)
 	squash_t = maxf(0.0, squash_t - vd)
@@ -310,6 +319,8 @@ func update(delta: float, u) -> void:
 	motion.advance(delta, vd, state, control, SpriteLibrary.dir_vector(dir))
 	# 动画选择：倒地 > 受击短暂覆盖 > 状态
 	var want := _anim_for_state(state)
+	if brace_left > 0.0 and state == "attacking":
+		want = "idle"
 	if state == "fainted":
 		want = "faint"
 	elif hurt_timer > 0.0 and state != "attacking":
@@ -461,7 +472,23 @@ func body_height(base: float = 22.0) -> float:
 	return base * scale_shown
 
 
+func _oversize_factor(src) -> float:
+	var silhouette: Vector3 = src.arena_silhouette
+	var extent: float = maxf(silhouette.x * src.arena_width_scale, silhouette.y)
+	# Measure the resting and walking artwork at the target scale, so pose and
+	# evolution interpolation cannot make the shrink toggle from frame to frame.
+	return OVERSIZE_SCALE if extent * src.arena_draw_scale * SPRITE_SCALE * visual_scale > OVERSIZE_THRESHOLD else 1.0
+
+
 func head_height() -> float:
+	if sprites == null:
+		return HEAD_H * maxf(1.0, scale_shown)
+	var factor := _oversize_factor(sprites)
+	var height: float = sprites.arena_standing_height
+	if factor < 1.0:
+		height = sprites.arena_silhouette.z
+	if height > 0.0:
+		return height * sprites.arena_draw_scale * factor * SPRITE_SCALE * scale_shown + 9.0
 	return HEAD_H * maxf(1.0, scale_shown)
 
 
@@ -611,9 +638,14 @@ func is_drawable() -> bool:
 
 # 当前帧贴图（可能为 null）
 func current_texture() -> Texture2D:
-	if sprites == null:
+	var source = appearance_sprites if appearance_sprites != null else sprites
+	if source == null:
 		return null
-	var a = sprites.get_anim(anim_name)
+	if breath_active:
+		var attack = source.get_anim("attack")
+		if attack != null:
+			return attack.get_frame(dir, attack.impact_time(), false)
+	var a = source.get_anim(anim_name)
 	if a == null:
 		return null
 	var looping: bool = a.loop
@@ -639,10 +671,15 @@ func _attack_frame_time(anim) -> float:
 
 
 func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) -> Rect2:
-	var src = sprite_set if sprite_set != null else sprites
+	var src = sprite_set
+	if src == null:
+		src = appearance_sprites if appearance_sprites != null else sprites
 	var foot: Vector2 = src.foot_offset if src != null else Vector2(0, 4)
-	var size := tex.get_size() * SPRITE_SCALE * extra_scale
-	var center := position - foot * SPRITE_SCALE * extra_scale - Vector2(0, hop_height)
+	var draw_scale := Vector2.ONE * SPRITE_SCALE * extra_scale
+	if src != null:
+		draw_scale *= Vector2(src.arena_width_scale, 1.0) * float(src.arena_draw_scale) * _oversize_factor(src)
+	var size := tex.get_size() * draw_scale
+	var center := position - foot * draw_scale - Vector2(0, hop_height)
 	return Rect2(center - size * 0.5, size)
 
 
@@ -674,7 +711,9 @@ func current_alpha() -> float:
 
 
 func current_scale() -> float:
-	var base := scale_shown
+	var base := scale_shown * action_scale
+	if brace_left > 0.0:
+		base *= 1.0 + 0.21 * sin(PI * (1.0 - brace_left / 0.58))
 	if enter_timer > 0.0:
 		var p := 1.0 - enter_timer / ENTER_TIME
 		# 轻微回弹
@@ -859,14 +898,13 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 		"defense_up", "guard":
 			var sh := PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.5), c + Vector2(r * 0.5, -r * 0.5), c + Vector2(r * 0.5, 0.0), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.5, 0.0), c + Vector2(-r * 0.5, -r * 0.5)])
 			ci.draw_polyline(sh, w, lw)
-		"speed_up":
-			EffectLayer.draw_glyph(ci, "chevrons", c, r * 0.6, w)
+		"speed_up", "speed_down":
+			ci.draw_arc(c, r * 0.48, -PI, PI, 12, w, lw, true)
+			ci.draw_line(c, c + Vector2(r * 0.26, -r * 0.23), w, lw, true)
 		"crit_up":
 			EffectLayer.draw_glyph(ci, "crit", c, r * 0.72, ink)
-		"speed_down", "attack_down", "defense_down", "action_down":
-			for k in 2:
-				var y := -r * 0.3 + float(k) * r * 0.45
-				ci.draw_polyline(PackedVector2Array([c + Vector2(-r * 0.45, y - r * 0.2), c + Vector2(0, y + r * 0.15), c + Vector2(r * 0.45, y - r * 0.2)]), w, lw)
+		"attack_down", "defense_down", "action_down":
+			ci.draw_line(c - Vector2(r * 0.48, 0), c + Vector2(r * 0.48, 0), w, lw, true)
 		"paralysis":
 			EffectLayer.draw_glyph(ci, "bolt", c, r * 0.65, ink)
 		"sleep":

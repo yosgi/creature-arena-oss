@@ -72,8 +72,14 @@
         "name_en": "Heavy Slam",
         "name_zh": "重磅冲撞"
       },
-      "shape": "circle",
-      "radius": 80
+      "shape": "line",
+      "width": 88,
+      "pulse_radius": 58,
+      "pulse_interval": 0.82,
+      "pulse_count": 1,
+      "pulse_damage_scales": [1.0],
+      "continuous_travel": true,
+      "pulse_fx": "steel_ram"
     },
     "johto_steelix_block": {
       "display_name": "BLOCK",
@@ -134,7 +140,7 @@
     }
   },
   "ultimate_profiles": {
-    "johto_steelix_heavy_slam": "slam"
+    "johto_steelix_heavy_slam": "quake"
   },
   "partner_profiles": {
     "johto_steelix_block": {

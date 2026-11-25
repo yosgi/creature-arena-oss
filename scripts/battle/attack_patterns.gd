@@ -44,6 +44,9 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 	if kind == "ward":
 		_ward(sim, u, move, profile)
 		return false # The original heal or status effect still resolves.
+	if kind in UltimatePatterns.REGULAR_EFFECTS:
+		UltimatePatterns.start_regular_effect(sim, u, move_id, profile)
+		return true
 	if kind in CONTACT or kind == "beam":
 		if kind == "beam":
 			var lane := beam_lane(sim, u, u.facing, move, profile)
@@ -54,13 +57,15 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 		return true
 	var target = sim.units.get(u.target_id)
 	var barrel: Dictionary = sim.find_barrel(u.target_id)
-	if kind == "bomb" or kind in SHOTS:
+	if kind in ["bomb", "fox_fire"] or kind in SHOTS:
 		if (target == null or not target.is_targetable()) and String(barrel.get("state", "")) != "landed":
 			return true
 		var aim: Vector2 = target.position if target != null else barrel["position"]
 		if kind == "bomb":
 			var point: Vector2 = sim.arena.clamp_to_bounds(aim, 0.0)
 			var shape := {"shape": "circle", "center": point, "origin": u.position, "radius": float(profile["radius"])}
+			if profile.get("field") == "fire_vortex":
+				shape["field"] = "fire_vortex"
 			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
 		else:
 			_fire(sim, u, move_id, move, profile, aim, target)
@@ -93,6 +98,15 @@ static func _ward(sim, u, move: Dictionary, profile: Dictionary) -> void:
 static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> void:
 	var kind := String(profile["kind"])
 	var count := int(profile.get("count", 1))
+	if kind == "fox_fire":
+		var center: Vector2 = u.position
+		for i in count:
+			var ray := Vector2.from_angle(u.facing.angle() + TAU * float(i) / float(count))
+			var spawn: Vector2 = sim.arena.clamp_to_bounds(center + ray * float(profile["offset_radius"]), 1.0)
+			var heading := ray.lerp(spawn.direction_to(aim), 0.42).normalized()
+			sim._launch_projectile(u, spawn + heading * 100.0, Vector2.ZERO, u.target_id, move_id, move, 0.0,
+				float(profile["scale"]), 6.0, "", profile, spawn)
+		return
 	sim._observe_sketch_projectile(u, target, move_id, move)
 	if kind in ["burst", "stagger"]:
 		sim._start_bubble_burst(u, aim, target, move_id, move, profile)
@@ -147,6 +161,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		var deflected := false
 		var cut_count := 0
 		var cut_at := Vector2.ZERO
+		var cut_source := ""
 		for i in mini(cut, clearable.size()):
 			var p: Dictionary = clearable[i]
 			if reflect > 0.0 and not deflected and not bool(p.get("deflected", false)):
@@ -155,15 +170,33 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			else:
 				if cut_count == 0:
 					cut_at = p["position"]
+					cut_source = String(p["owner_id"])
 				cut_count += 1
 				sim._end_projectile(p, p["position"], "cut", "")
 			hit_count += 1
 		if cut_count > 0:
 			sim.emit_event("projectile_cut", {"unit_id": u.id, "side": u.side, "move_id": move_id,
 				"position": cut_at, "direction": shape.get("direction", u.facing), "count": cut_count})
+			sim.note_projectile_cut(u, move_id, cut_source)
 	var event := shape.duplicate()
 	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
+	if profile.get("field") == "fire_vortex":
+		event["field"] = "fire_vortex"
 	sim.emit_event("attack_pattern_resolved", event)
+	if bool(profile.get("trap_only", false)):
+		var follow_id := ""
+		var field_kind := str(profile["field"])
+		if field_kind == "fire_vortex":
+			var closest := INF
+			for target in sim.targetable_enemies(u.side):
+				if sim.is_protected(target) or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
+					continue
+				var distance := Vector2(shape["center"]).distance_squared_to(target.position)
+				if distance < closest:
+					closest = distance
+					follow_id = target.id
+		UltimatePatterns.add_field(sim, field_kind, u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id, follow_id)
+		return 0
 	for target in sim.enemy_on_field_units(u.side):
 		if not target.is_targetable() or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
 			continue

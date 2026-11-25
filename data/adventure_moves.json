@@ -37,6 +37,18 @@
     "magikarp": {"move": "adventure_skipping_splash", "forms": {"gyarados": "adventure_undertow_fang"}},
     "onix": {"move": "adventure_stone_barricade"}
   },
+  "regular_overrides": {
+    "ninetales": {"canon_fire_spin@ninetales": {"status": "", "pattern": {"kind": "bomb", "delay": 0.33, "radius": 40, "field": "fire_vortex", "field_duration": 2.4, "trap_only": true}}},
+    "venusaur": {"razor_leaf@venusaur": {"pattern": {"kind": "fan", "count": 5, "spread": 34, "speed": 440, "hit_radius": 8, "weight": 1, "shape": "leaf", "scale": 0.41}}},
+    "snorlax": {"canon_body_slam@snorlax": {"pattern": {"kind": "body_drop", "reach": 56, "duration": 0.98, "interval": 0.78, "radius": 56, "push": 44, "scale": 1.0}}},
+    "ho-oh": {"johto_ho_oh_flamethrower": {"pattern": {"kind": "breath", "reach": 198, "arc": 38, "duration": 1.06, "interval": 0.17, "scale": 0.19, "beam_turn_deg": 84, "beam_sweep_deg": 31}}},
+    "dragonite": {"canon_dragon_claw@dragonite": {"kind": "melee", "range": 95, "pattern": {"kind": "cleave", "reach": 96, "arc": 98, "push": 16}}},
+    "golduck": {"canon_aqua_jet@golduck": {"kind": "dash", "range": 110, "dash_speed": 440, "dash_min_edge": 17, "pattern": {"kind": "dash", "distance": 106, "recovery": 0.24}}},
+    "furret": {"johto_furret_u_turn": {"pattern": {"kind": "rebound_combo", "reach": 63, "interval": 0.22, "scale": 0.34}}},
+    "tyranitar": {"johto_tyranitar_sand_tomb": {"kind": "projectile", "range": 165, "pattern": {"kind": "bomb", "radius": 66, "delay": 0.33, "field": "sand_trap", "field_duration": 5.5, "trap_only": true}}},
+    "ditto": {"adventure_elastic_snap": {"cooldown": 1.3}, "curated_transform": {"copy_appearance": true}, "curated_copy_strike": {"cooldown": 4.8, "pattern": {"kind": "copy_echo", "reach": 66, "duration": 0.6, "interval": 0.23, "radius": 49, "scale": 0.46}}},
+    "espeon": {"johto_espeon_dazzling_gleam": {"kind": "melee", "range": 100, "pattern": {"kind": "cleave", "reach": 100, "arc": 104, "scale": 1.0}}}
+  },
   "moves": {
     "adventure_flame_pounce": {
       "display_name": "FLAME POUNCE",
@@ -68,6 +80,7 @@
       "vfx_profile": "ghost_projectile"
     },
     "adventure_binding_vine": {
+      "control_opportunity": "intercept",
       "display_name": "BINDING VINE",
       "type": "grass",
       "kind": "projectile",
@@ -85,6 +98,7 @@
       }
     },
     "adventure_volt_net": {
+      "control_opportunity": "strafe",
       "display_name": "VOLT NET",
       "type": "electric",
       "kind": "volley",
@@ -92,8 +106,8 @@
       "windup": 0.25,
       "power": 11,
       "range": 209,
-      "status": "slow",
-      "duration": 1.45,
+      "status": "rooted",
+      "duration": 0.85,
       "status_target": "enemy",
       "pattern": {
         "kind": "fan",
@@ -179,14 +193,13 @@
       "cooldown": 4.9,
       "windup": 0.27,
       "power": 10,
-      "range": 172,
+      "range": 95,
       "pattern": {
-        "kind": "return",
-        "return_at": 0.27,
-        "turn": 590,
-        "offset": -24,
-        "speed": 302,
-        "shape": "crescent"
+        "kind": "orbiting_blades",
+        "reach": 77,
+        "duration": 2.4,
+        "interval": 0.4,
+        "scale": 0.22
       }
     },
     "adventure_gravity_crush": {
@@ -222,7 +235,7 @@
       "type": "water",
       "kind": "projectile",
       "cooldown": 5.7,
-      "windup": 0.35,
+      "windup": 0.49,
       "power": 9,
       "range": 179,
       "status": "slow",
@@ -231,9 +244,9 @@
       "pattern": {
         "kind": "wave",
         "weight": 3,
-        "hit_radius": 15,
-        "speed": 248,
-        "shape": "ring"
+        "hit_radius": 42,
+        "speed": 148,
+        "shape": "water_wall"
       }
     },
     "adventure_belly_block": {
@@ -261,11 +274,14 @@
       "duration": 2.6,
       "status_target": "enemy",
       "pattern": {
-        "kind": "curve",
-        "offset": 27,
-        "turn": -165,
-        "speed": 288,
-        "shape": "wisp"
+        "kind": "fox_fire",
+        "count": 5,
+        "offset_radius": 44,
+        "turn": 300,
+        "seek": 1.2,
+        "speed": 245,
+        "scale": 0.27,
+        "shape": "fox_flame"
       }
     },
     "adventure_shell_sweep": {
@@ -277,11 +293,11 @@
       "power": 12,
       "range": 56,
       "pattern": {
-        "kind": "spin",
+        "kind": "shell_spin",
         "reach": 56,
-        "clear": 3,
-        "push": 21,
-        "recovery": 0.26
+        "duration": 1.2,
+        "interval": 0.24,
+        "scale": 0.26
       }
     },
     "adventure_elastic_snap": {
@@ -437,6 +453,7 @@
       }
     },
     "adventure_steel_reply": {
+      "defense_followup": "johto_scizor_fury_cutter",
       "display_name": "STEEL REPLY",
       "type": "steel",
       "kind": "melee",
@@ -491,6 +508,7 @@
       }
     },
     "adventure_current_step": {
+      "defense_followup": "johto_suicune_aurora_beam",
       "display_name": "CURRENT STEP",
       "type": "water",
       "kind": "status",

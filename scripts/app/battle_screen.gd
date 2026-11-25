@@ -21,7 +21,9 @@ extends Control
 # 用法：（可选）设置 sfx，add_child 之后调用 setup(session, sprites)。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
+const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
+const TrainingControls := preload("res://scripts/app/training_controls.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
@@ -43,6 +45,8 @@ var session = null
 var sprites = null
 var arena_view = null           # ArenaView（Node2D）
 var hud = null                  # BattleHud（Control）
+var training_controls: Control = null
+var ticker: BattleTicker
 var sfx = null                  # sfx_player.gd（可空：无音频时战斗照常）
 var diagnostic_sink: Callable   # (kind, detail)；只记录异常的大额普通攻击
 var tutorial_steps := 7
@@ -73,8 +77,24 @@ func setup(p_session, p_sprites) -> void:
 	arena_view = view_factory.call() if view_factory.is_valid() else ArenaView.new()
 	arena_view.name = "ArenaView"
 	add_child(arena_view)
+	if "quiet_combat_text" in arena_view:
+		arena_view.quiet_combat_text = true
+	ticker = BattleTicker.new()
+	add_child(ticker)
+	resized.connect(_fit_ticker)
+	_fit_ticker()
 	if arena_view.has_signal("sfx_cue"):
 		arena_view.connect("sfx_cue", _on_view_sfx_cue)
+	if session.has_method("is_training") and session.is_training():
+		var controls := TrainingControls.new()
+		training_controls = controls
+		controls.session = session
+		controls.field_changed.connect(_on_layout_changed)
+		controls.ui_sound.connect(_on_hud_ui_sound)
+		add_child(controls)
+		session.sim_changed.connect(_bind_sim)
+		_bind_sim()
+		return
 	hud = hud_factory.call() if hud_factory.is_valid() else BattleHud.new()
 	hud.name = "BattleHud"
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -92,6 +112,8 @@ func setup(p_session, p_sprites) -> void:
 	# v3 HUD 新信号；旧 HUD / 测试替身没有时跳过
 	if hud.has_signal("ui_sound"):
 		hud.connect("ui_sound", _on_hud_ui_sound)
+	if hud.has_signal("feed_posted"):
+		hud.feed_posted.connect(_on_feed_posted)
 	if hud.has_signal("settings_requested"):
 		hud.connect("settings_requested", _on_hud_settings_requested)
 	session.sim_changed.connect(_bind_sim)
@@ -165,6 +187,8 @@ func _process(delta: float) -> void:
 	_update_support_panel(delta)
 	_update_vs_intro()
 	_sync_view_mode()
+	if hud != null and hud.has_method("get_ticker_hint"):
+		ticker.set_hint(hud.get_ticker_hint(), hud.is_dragging())
 
 
 # 合作本地对局（docs/coop_local_lanes.md）在本机逐 tick 推进，画面直接跟随 sim（与单人相同）；
@@ -198,6 +222,8 @@ func _update_vs_intro() -> void:
 func _on_locale_changed(_locale: String) -> void:
 	if hud != null and session != null:
 		hud.set_status_banner(str(session.get_banner()))
+	if training_controls != null:
+		training_controls.refresh()
 	_refresh_coop_ui()
 
 
@@ -209,6 +235,7 @@ func _bind_sim() -> void:
 	# Old views still hold their frames until arena_view.setup replaces them.
 	if sprites != null and sprites.has_method("clear_cache"):
 		sprites.clear_cache()
+	ticker.clear()
 	var sim = session.sim
 	var side: String = str(session.viewer_side)
 	var remote: bool = session.is_remote()
@@ -217,6 +244,11 @@ func _bind_sim() -> void:
 	if sfx != null and "move_type_provider" in sfx:
 		sfx.move_type_provider = _move_type_of
 	arena_view.setup(sim, sprites)
+	if training_controls != null:
+		arena_view.set_field_rect(training_controls.field_rect())
+		training_controls.refresh()
+		match_started.emit()
+		return
 	hud.setup(sim, side)
 	if hud.has_method("set_tutorial_steps"):
 		hud.set_tutorial_steps(tutorial_steps, _is_pve())
@@ -239,8 +271,11 @@ func _dispatch_events() -> void:
 	var side: String = str(session.viewer_side)
 	for ev in events:
 		arena_view.handle_event(ev)
-		hud.handle_event(ev)
+		if hud != null:
+			hud.handle_event(ev)
 		if ev is Dictionary:
+			if _sfx_fresh(ev, now):
+				ticker.handle_combat_event(ev, session.sim, side)
 			_log_large_basic_hit(ev as Dictionary)
 			_support_feedback(ev as Dictionary)
 		if sfx != null and ev is Dictionary and _sfx_fresh(ev as Dictionary, now):
@@ -259,8 +294,20 @@ func _dispatch_events() -> void:
 			match_result.emit("draw" if winner in ["", "draw"] else "victory" if winner == side else "defeat", _sfx_fresh(ev as Dictionary, now))
 
 
+func _fit_ticker() -> void:
+	ticker.fit(size)
+
+
+func _on_feed_posted(ref: Dictionary, color: Color, priority: int) -> void:
+	var key := str(ref.get("loc", ""))
+	if key in ["battle.feed.skill", "battle.feed.rival_skill", "battle.feed.status", "battle.feed.rival_status",
+		"battle.feed.sig_charging", "battle.feed.mate_sig_charging", "battle.feed.rival_sig_charging"]:
+		return
+	ticker.post(ref, color, priority)
+
+
 func _log_large_basic_hit(ev: Dictionary) -> void:
-	if not diagnostic_sink.is_valid() or str(ev.get("type", "")) != "damage" or int(ev.get("amount", 0)) < 140:
+	if training_controls != null or not diagnostic_sink.is_valid() or str(ev.get("type", "")) != "damage" or int(ev.get("amount", 0)) < 140:
 		return
 	var sim = session.sim
 	var move_id := str(ev.get("move_id", ""))

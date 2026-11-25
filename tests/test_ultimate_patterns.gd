@@ -19,8 +19,9 @@ func _initialize() -> void:
 				_fail("unmapped signature: " + String(move_id))
 				return
 			seen[pattern] = true
-	if seen.size() != UltimatePatterns.PATTERNS.size():
-		_fail("missing pattern archetypes")
+	# Adventure-only choreography has its own fixture and never enters the default roster.
+	if seen.size() != UltimatePatterns.PATTERNS.size() - 1 or seen.has("toss"):
+		_fail("missing default pattern archetypes")
 		return
 	var forms := 0
 	for creature_id in cfg.section("creatures"):
@@ -61,6 +62,8 @@ func _initialize() -> void:
 		_fail("orbit did not launch projectile")
 		return
 	for pattern in UltimatePatterns.PATTERNS:
+		if not seen.has(pattern):
+			continue
 		var move_id := ""
 		for key in cfg.section("moves"):
 			if String(cfg.move(String(key)).get("ultimate_pattern", "")) == pattern:

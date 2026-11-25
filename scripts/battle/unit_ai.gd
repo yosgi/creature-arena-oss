@@ -29,6 +29,9 @@ const TIME_EPSILON := 0.000001
 const SKILL_EVADE_LEAD := 0.19
 const SKILL_EVADE_GRACE := 0.22
 const SKILL_EVADE_SLIDE := 0.16
+const DEFENSE_REPLY_WINDOW := 0.85
+const DEFENSE_REPLY_PAUSE := 0.15
+const DEFENSE_REPLY_STEP := 28.0
 # 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
 const MAX_TURN_DEG_PER_SEC := 600.0
 # 到达目标点的判定距离、减速半径与最低速度比例（像素 / 比例）。
@@ -136,12 +139,16 @@ func forget(unit_id: String) -> void:
 func interrupt(u) -> void:
 	if _memory.has(u.id):
 		_memory[u.id]["dash"] = {}
+		_memory[u.id].erase("dash_followup")
 		_memory[u.id]["moving"] = false
 
 
 # 取消进行中的突进记忆（个性击退 / 瞬移 / 开始施放绝招）；返回之前是否在突进。
 func cancel_dash(u) -> bool:
-	if not _memory.has(u.id) or (_memory[u.id]["dash"] as Dictionary).is_empty():
+	if not _memory.has(u.id):
+		return false
+	_memory[u.id].erase("dash_followup")
+	if (_memory[u.id]["dash"] as Dictionary).is_empty():
 		return false
 	_memory[u.id]["dash"] = {}
 	_memory[u.id]["moving"] = false
@@ -150,8 +157,9 @@ func cancel_dash(u) -> bool:
 
 # 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
 func update(sim, u, dt: float) -> void:
-	_tick_move_cooldowns(u, dt)
-	u.action_cooldown = maxf(0.0, u.action_cooldown - dt)
+	var attack_time := dt * (2.0 if u.has_status("mirror_transform") else 1.0)
+	_tick_move_cooldowns(u, attack_time)
+	u.action_cooldown = maxf(0.0, u.action_cooldown - attack_time)
 	var mem := _mem(u)
 	if float(mem["barrel_giveup"]) > 0.0:
 		mem["barrel_giveup"] = maxf(0.0, float(mem["barrel_giveup"]) - dt)
@@ -174,6 +182,7 @@ func update(sim, u, dt: float) -> void:
 		sim.set_unit_state(u, "idle", u.target_id)
 	# 控制状态：原地不动、不出手（进行中的前摇在麻痹短停时照常完成；睡眠 / 眩晕施加时已被打断）
 	if u.state != "attacking" and sim.is_incapacitated(u):
+		mem.erase("dash_followup")
 		mem["moving"] = false
 		if u.state != "idle":
 			sim.set_unit_state(u, "idle", u.target_id)
@@ -210,6 +219,8 @@ func update(sim, u, dt: float) -> void:
 			return
 		if sim.is_over or not u.is_on_field() or u.state == "recovering":
 			return
+	if _try_dash_followup(sim, u, mem):
+		return
 	_think(sim, u, dt)
 
 
@@ -280,7 +291,7 @@ func _think(sim, u, dt: float) -> void:
 	var mem := _mem(u)
 	# v7 临时姿态：immobile 不移动，no_attack 不发起新动作（缩壳 / 侧移后的停顿等）
 	var temp: Dictionary = sim.identity.temp_flags(u)
-	var no_act := bool(temp.get("no_attack", false))
+	var no_act: bool = bool(temp.get("no_attack", false)) or sim.training_actions_disabled(u)
 	var immobile := bool(temp.get("immobile", false))
 	if no_act and immobile:
 		_stop(u)
@@ -290,9 +301,9 @@ func _think(sim, u, dt: float) -> void:
 	# -1) 保护：被瞄准 / 预警将结算 / 投射物将命中
 	if not no_act and _try_protect(sim, u):
 		return
-	if not no_act and u.action_cooldown <= 0.10 and _try_beam_reply(sim, u):
-		return
 	if not no_act and not immobile and u.action_cooldown <= SKILL_EVADE_GRACE and _try_skill_evasion(sim, u):
+		return
+	if not no_act and u.action_cooldown <= 0.10 and _try_beam_reply(sim, u):
 		return
 	# 0) 位于敌方绝招预警区域内（反应延迟过后）：优先移出
 	var zone = _zone_threat(sim, u) if not immobile else null
@@ -334,6 +345,8 @@ func _think(sim, u, dt: float) -> void:
 	if dodge != Vector2.ZERO:
 		sim.set_unit_state(u, "seeking", String(t["id"]))
 		_steer(sim, u, dodge, 1.0, INF, dt)
+		return
+	if not no_act and _try_defense_followup(sim, u, dt, zone == null and not immobile):
 		return
 	if not no_act and bool(t["attackable"]) and _try_counter(sim, u, t, dt, zone == null and not immobile):
 		return
@@ -512,9 +525,9 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 
 # ---------------------------------------------------------------- 出手
 
-# Score only ready, reachable damage moves. Stable loadout order breaks ties;
-# no extra RNG and no damage/cooldown changes.
-func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: bool = false) -> String:
+# Score reachable damage moves. Normally only ready moves are eligible; a
+# completed dash can bypass one basic attack’s cooldown.
+func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: bool = false, dash_followup: bool = false) -> String:
 	var distance: float = u.position.distance_to(t["pos"])
 	var edge: float = distance - u.radius - float(t["radius"])
 	var enemy = t.get("unit")
@@ -523,7 +536,12 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 	for mid in u.move_ids:
 		var mv: Dictionary = sim.config.move(mid)
 		var kind := String(mv.get("kind", ""))
-		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0 or _cooldown_left(u, mid) > TIME_EPSILON:
+		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0:
+			continue
+		if dash_followup:
+			if not _is_dash_followup_move(mid, mv):
+				continue
+		elif _cooldown_left(u, mid) > TIME_EPSILON:
 			continue
 		if kind == "dash" and enemy == null:
 			continue # Body dashes need a unit target; choose another move for barrels.
@@ -550,6 +568,8 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 		var impact := windup
 		if pattern in ["bomb", "beam"]:
 			impact += float(profile["delay"])
+		elif pattern == "breath":
+			impact += float(profile["interval"])
 		elif kind in ["projectile", "volley"] or pattern == "wave":
 			impact += maxf(0.0, distance - u.radius) / maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
 		elif kind == "dash":
@@ -565,6 +585,8 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 		var status := String(mv.get("status", ""))
 		if enemy != null and status != "" and _status_useful(sim, enemy, status, true):
 			score *= 1.2
+			if not riposte and mv.has("control_opportunity") and _control_opportunity(sim, u, enemy, mv) != "":
+				score *= 2.5
 		if enemy != null:
 			score *= 1.0 + _ready_combo_bonus(sim, u, enemy, mid, mv)
 		# A conservative single-hit finisher beats speculative multi-shot damage.
@@ -612,11 +634,38 @@ func _ready_combo_bonus(sim, u, enemy, mid: String, mv: Dictionary) -> float:
 	return minf(bonus, 0.9)
 
 
+func _control_opportunity(sim, u, enemy, move: Dictionary) -> String:
+	if enemy == null or sim.is_protected(enemy):
+		return ""
+	var cue := String(move.get("control_opportunity", ""))
+	var velocity: Vector2 = enemy.velocity
+	var line: Vector2 = u.position.direction_to(enemy.position)
+	var closing := -velocity.dot(line)
+	match cue:
+		"intercept":
+			var edge: float = u.position.distance_to(enemy.position) - u.radius - enemy.radius
+			if edge > 48.0 and enemy.move_style in ["melee", "tank"]:
+				var dashing: bool = enemy.state == "attacking" and enemy.target_id == u.id and enemy.facing.dot(-line) > 0.75 \
+					and sim.config.move(enemy.current_move_id).get("kind") == "dash"
+				if dashing or closing > maxf(24.0, sim.effective_speed(enemy) * 0.35):
+					return cue
+		"strafe":
+			var lateral := absf(velocity.cross(line))
+			if lateral > 32.0 and lateral > absf(closing) * 1.25:
+				return cue
+	return ""
+
+
 func _try_attack(sim, u, t: Dictionary) -> bool:
 	var mid := _attack_choice(sim, u, t)
 	if mid == "":
 		return false
-	_start_attack(sim, u, t, mid)
+	var move: Dictionary = sim.config.move(mid)
+	var enemy = t.get("unit")
+	var reason := ""
+	if enemy != null and move.has("control_opportunity") and _status_useful(sim, enemy, String(move.get("status", "")), true):
+		reason = _control_opportunity(sim, u, enemy, move)
+	_start_attack(sim, u, t, mid, false, reason)
 	return true
 
 
@@ -660,6 +709,7 @@ func _incoming_beams(sim, u) -> Array:
 		if sim.telegraph_depth(beam, u.position, u.radius) > 0.0:
 			beam["time_left"] = enemy.action_time_left + float(profile["delay"])
 			beam["unit_id"] = enemy.id
+			beam["move_id"] = enemy.current_move_id
 			lanes.append(beam)
 	for tele in sim.telegraphs:
 		if sim.same_team(u.side, tele["side"]) or (tele.get("pattern") != "beam" and not sim._is_guardable_beam(tele)):
@@ -686,6 +736,7 @@ func _try_skill_evasion(sim, u) -> bool:
 				continue
 			var landing := _evasion_landing(sim, u, lane, distance)
 			if landing != u.position:
+				_remember_evasion(sim, u, move, String(lane["unit_id"]), String(lane["move_id"]))
 				_start_skill(sim, u, move_id, u.id, landing, false)
 				return true
 		for shot in sim.projectiles:
@@ -707,9 +758,9 @@ func _try_skill_evasion(sim, u) -> bool:
 			if landing == u.position:
 				continue
 			var origins: Dictionary = shot.get("dodge_origins", {})
-			if not origins.has(u.id):
-				origins[u.id] = u.position
-				shot["dodge_origins"] = origins
+			origins[u.id] = u.position
+			shot["dodge_origins"] = origins
+			_remember_evasion(sim, u, move, String(shot["owner_id"]), String(shot["id"]))
 			_start_skill(sim, u, move_id, u.id, landing, false)
 			return true
 	return false
@@ -731,7 +782,14 @@ func _evasion_landing(sim, u, lane: Dictionary, distance: float) -> Vector2:
 func _try_cut_projectiles(sim, u) -> bool:
 	if sim.projectiles.is_empty():
 		return false
-	for move_id in u.move_ids:
+	var parries: Array = u.move_ids.duplicate()
+	for mid in u.move_ids:
+		var follow := String(sim.config.move(mid).get("defense_followup", ""))
+		if follow != "" and u.move_ids.has(follow) and _cooldown_left(u, follow) <= DEFENSE_REPLY_WINDOW:
+			parries.erase(mid)
+			parries.push_front(mid)
+			break
+	for move_id in parries:
 		var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
 		if int(profile.get("clear", 0)) <= 0 or _cooldown_left(u, move_id) > TIME_EPSILON:
 			continue
@@ -760,6 +818,83 @@ func _try_cut_projectiles(sim, u) -> bool:
 				continue
 			_start_attack(sim, u, {"id": u.target_id, "pos": aim}, move_id)
 			return true
+	return false
+
+
+# A follow-up spends its own move cooldown. The defensive action earns one
+# earlier decision only after the cut or dodge has actually succeeded.
+func _remember_evasion(sim, u, move: Dictionary, enemy_id: String, threat: String) -> void:
+	if not move.has("defense_followup"):
+		return
+	_mem(u)["skill_evasion"] = {"source": enemy_id, "threat": threat, "origin": u.position,
+		"move": String(move["defense_followup"]), "expires": sim.elapsed + 0.8}
+
+
+func note_skill_evasion_moved(u) -> void:
+	var attempt: Dictionary = _mem(u).get("skill_evasion", {})
+	if not attempt.is_empty():
+		attempt["moved"] = true
+
+
+func note_beam_passed(sim, u, lane: Dictionary) -> void:
+	var attempt: Dictionary = _mem(u).get("skill_evasion", {})
+	if attempt.is_empty() or attempt["source"] != lane["unit_id"] or attempt["threat"] != lane["move_id"]:
+		return
+	if sim.telegraph_depth(lane, Vector2(attempt["origin"]), u.radius) > 0.0 \
+			and sim.telegraph_depth(lane, u.position, u.radius) <= 0.0:
+		note_skill_dodge(sim, u, String(lane["unit_id"]), String(lane["move_id"]))
+
+
+func note_skill_dodge(sim, u, enemy_id: String, threat: String) -> void:
+	var attempt: Dictionary = _mem(u).get("skill_evasion", {})
+	if attempt.is_empty() or attempt["source"] != enemy_id or attempt["threat"] != threat:
+		return
+	_mem(u).erase("skill_evasion")
+	if bool(attempt.get("moved", false)) and sim.elapsed <= float(attempt["expires"]) and u.position.distance_to(attempt["origin"]) >= 20.0:
+		note_defense_followup(sim, u, enemy_id, String(attempt["move"]), "sidestep")
+
+
+func note_defense_followup(sim, u, enemy_id: String, move_id: String, reason: String) -> void:
+	if not u.move_ids.has(move_id):
+		return
+	_mem(u)["defense_followup"] = {"target": enemy_id, "move": move_id, "reason": reason,
+		"ready": sim.elapsed + DEFENSE_REPLY_PAUSE, "expires": sim.elapsed + DEFENSE_REPLY_WINDOW}
+
+
+func _try_defense_followup(sim, u, dt: float, can_move: bool) -> bool:
+	var mem := _mem(u)
+	var follow: Dictionary = mem.get("defense_followup", {})
+	if follow.is_empty():
+		return false
+	var mid := String(follow["move"])
+	var enemy = sim.units.get(follow["target"])
+	if sim.elapsed > float(follow["expires"]) or not u.move_ids.has(mid) or enemy == null \
+			or not enemy.is_targetable() or sim.same_team(u.side, enemy.side) or sim.is_protected(enemy):
+		mem.erase("defense_followup")
+		return false
+	if sim.elapsed < float(follow["ready"]) or _cooldown_left(u, mid) > TIME_EPSILON or not can_move:
+		return false
+	if sim.estimate_damage(u, enemy, mid, u.is_partner) <= 0.0:
+		mem.erase("defense_followup")
+		return false
+	var move: Dictionary = sim.config.move(mid)
+	var profile: Dictionary = sim.config.attack_pattern(u.form_id, mid)
+	var offset: Vector2 = enemy.position - u.position
+	var distance := offset.length()
+	var melee: bool = move.get("kind") == "melee"
+	if melee:
+		distance -= u.radius + enemy.radius
+	var gap := distance - AttackPatterns.reach(profile, move)
+	if gap <= 0.0:
+		mem.erase("defense_followup")
+		_start_attack(sim, u, _target_info(sim, enemy.id), mid, true, String(follow["reason"]))
+		return true
+	var step := gap + 2.0
+	if melee and step <= DEFENSE_REPLY_STEP and sim.effective_speed(u) * (float(follow["expires"]) - sim.elapsed) >= step \
+			and not _goal_in_telegraph(sim, u, u.position + offset.normalized() * step):
+		sim.set_unit_state(u, "approaching", enemy.id)
+		_steer(sim, u, offset.normalized(), 1.2, step, dt)
+		return true
 	return false
 
 
@@ -848,30 +983,35 @@ func _can_fire_before_reposition(sim, u, t: Dictionary, intent: Dictionary) -> b
 	return enemy.state not in ["attacking", "channeling"] and edge > contact + sim.effective_speed(enemy) * windup + 12.0
 
 
-func _start_attack(sim, u, t: Dictionary, move_id: String, counter: bool = false) -> void:
+func _start_attack(sim, u, t: Dictionary, move_id: String, counter: bool = false, reason: String = "") -> void:
+	_mem(u).erase("defense_followup")
 	var mv: Dictionary = sim.config.move(move_id)
 	_stop(u)
 	u.current_move_id = move_id
-	u.action_time_left = float(mv.get("windup", 0.0))
+	u.action_time_left = float(mv.get("windup", 0.0)) * (0.5 if u.has_status("mirror_transform") else 1.0)
 	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0)))) * sim.action_interval_multiplier(u)
 	u.move_cooldowns[move_id] = sim.config.move_cooldown_seconds(mv, u.speed)
 	_face(u, t["pos"])
 	var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
 	sim.set_unit_state(u, "attacking", String(t["id"]))
-	sim.emit_event("attack_started", {
+	var event := {
 		"unit_id": u.id,
 		"target_id": String(t["id"]),
 		"move_id": move_id,
-		"windup": float(mv.get("windup", 0.0)),
-		"direction": u.facing if float(mv.get("dash_miss_recovery", 0.0)) > 0.0 or AttackPatterns.locks_facing(profile) else Vector2.ZERO,
+		"windup": u.action_time_left,
+		"direction": u.facing if float(mv.get("dash_miss_recovery", 0.0)) > 0.0 or AttackPatterns.locks_facing(profile) or reason == "strafe" else Vector2.ZERO,
 		"counter": counter,
-	})
+	}
+	if reason != "":
+		event["reason"] = reason
+	sim.emit_event("attack_started", event)
 	roles.on_attack_started(sim, u, String(t["id"]))
 	sim.identity.on_windup(sim, u, move_id)
 
 
 # 非伤害小技能 / 伙伴技能的前摇：同样进入 attacking，前摇结束由 sim.resolve_attack 生效。
 func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector2, partner_skill: bool) -> void:
+	_mem(u).erase("defense_followup")
 	var mv: Dictionary = sim.config.move(move_id)
 	_stop(u)
 	u.current_move_id = move_id
@@ -1324,6 +1464,7 @@ func _dash_step(sim, u, dt: float) -> void:
 			dealt = sim.apply_hit(u, t, move_id)
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, t, move_id, dealt > 0)
+		_finish_dash(sim, u, t.id)
 
 
 # The heading is fixed at windup. Check the swept segment so even a fast
@@ -1349,6 +1490,7 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 		sim.identity.on_dash_end(sim, u, target, move_id, dealt > 0)
 		if dealt > 0 and not profile.is_empty():
 			_profiled_dash_hit(sim, u, target, heading, profile)
+		_finish_dash(sim, u, target.id)
 		return
 	u.position = end
 	dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - start.distance_to(end))
@@ -1383,6 +1525,40 @@ func _end_dash(u) -> void:
 	_mem(u)["dash"] = {}
 	u.current_move_id = ""
 	u.action_time_left = 0.0
+
+
+func _finish_dash(sim, u, target_id: String) -> void:
+	if u.state == "attacking":
+		sim.set_unit_state(u, "idle", target_id)
+	_mem(u)["dash_followup"] = target_id
+
+
+# A completed rush grants one attack against its target before normal repositioning.
+func _try_dash_followup(sim, u, mem: Dictionary) -> bool:
+	var target_id := String(mem.get("dash_followup", ""))
+	if target_id == "":
+		return false
+	mem.erase("dash_followup")
+	if sim.is_over or sim.training_actions_disabled(u) or bool(sim.identity.temp_flags(u).get("no_attack", false)):
+		return false
+	var target := _target_info(sim, target_id)
+	if bool(target.get("attackable", false)) and not sim.is_protected(target["unit"]):
+		var move_id := _attack_choice(sim, u, target, INF, false, true)
+		if move_id != "":
+			# The regular windup sets the next cooldown as soon as it starts.
+			_start_attack(sim, u, target, move_id, false, "dash_followup")
+			return true
+	# A target can move out of reach during an authored follow-through.
+	for move_id in u.move_ids:
+		if _is_dash_followup_move(move_id, sim.config.move(move_id)):
+			u.move_cooldowns[move_id] = 0.0
+			u.action_cooldown = 0.0
+			break
+	return false
+
+
+func _is_dash_followup_move(move_id: String, move: Dictionary) -> bool:
+	return not move_id.begins_with("adventure_") and String(move.get("kind", "")) in ["melee", "projectile", "volley"] and float(move.get("power", 0.0)) > 0.0
 
 
 # ---------------------------------------------------------------- 自动绝招

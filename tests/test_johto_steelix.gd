@@ -66,9 +66,7 @@ func _initialize() -> void:
 		for event in sim.drain_events():
 			if event.type == "ultimate_pulse" and event.get("move_id") == snake.signature_move_id:
 				pulses.append(event.center)
-	check(pulses.size() == 4 and pulses.all(func(p: Vector2) -> bool: return is_equal_approx(p.x, center_x)), "Heavy Slam pulses four times along its announced lane")
-	if pulses.size() == 4:
-		check(pulses[0].y < pulses[1].y and pulses[0] == pulses[2] and pulses[1] == pulses[3], "the impacts alternate between the upper and lower field")
+	check(pulses.size() == 1 and pulses[0].is_equal_approx(Vector2(center_x, 247.0)), "Heavy Slam lands once at the announced endpoint")
 	sim.swap_in("player", "player_1", false)
 	sim.summon_partner("player", snake.id, 5.0)
 	var ally = sim.get_active_unit("player")

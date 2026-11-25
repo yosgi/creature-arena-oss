@@ -25,6 +25,7 @@ class MenuMedallion extends Control:
 
 signal solo_requested()
 signal random_requested()
+signal training_requested()
 signal friend_requested()
 signal pokedex_requested()
 signal resume_requested()
@@ -48,6 +49,7 @@ var guide_start_button: Button
 var guide_close_button: Button
 var eggs_button: Button
 var saves_button: Button
+var move_gallery_button: Button
 var title_label: Label
 var subtitle_label: Label
 var coop_notice_label: Label
@@ -102,6 +104,10 @@ func _ready() -> void:
 	random_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		random_requested.emit())
+	var training_button := _entry(col, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
+	training_button.pressed.connect(func() -> void:
+		ui_sound.emit("ui_click")
+		training_requested.emit())
 	friend_button = _entry(col, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
@@ -141,6 +147,14 @@ func _ready() -> void:
 		ui_sound.emit("ui_click")
 		saves_requested.emit())
 	save_row.add_child(saves_button)
+	if OS.has_feature("web"):
+		move_gallery_button = UiStyle.make_button("", UiStyle.GREEN, 30, 96)
+		move_gallery_button.name = "MoveGallery"
+		move_gallery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		move_gallery_button.pressed.connect(func() -> void:
+			var url := "/move-gallery/?lang=en" if Loc.get_locale() == "en" else "/move-gallery/"
+			JavaScriptBridge.eval("window.location.assign(%s)" % JSON.stringify(url), true))
+		save_row.add_child(move_gallery_button)
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
 	coop_notice_label.name = "CoopNotice"
 	coop_notice_label.visible = false
@@ -257,6 +271,8 @@ func refresh_texts() -> void:
 	pokedex_button.text = Loc.t("menu.pokedex")
 	eggs_button.text = Loc.t("menu.eggs_ready", {"count": _egg_ready}) if _egg_ready > 0 else Loc.t("menu.eggs", {"marks": _egg_marks})
 	saves_button.text = Loc.t("menu.saves")
+	if move_gallery_button != null:
+		move_gallery_button.text = Loc.t("menu.move_gallery")
 	coop_notice_label.visible = _coop_notice_key != ""
 	coop_notice_label.text = Loc.t(_coop_notice_key, _coop_notice_params) if _coop_notice_key != "" else ""
 

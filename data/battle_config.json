@@ -1250,6 +1250,16 @@
       "max_stacks": 6,
       "refresh": "add_stack"
     },
+    "mirror_wall": {
+      "stat": "defense",
+      "stage_delta": 1,
+      "duration": 2.8,
+      "refresh": "refresh_duration"
+    },
+    "mirror_transform": {
+      "duration": 8.0,
+      "refresh": "refresh_duration"
+    },
     "defense_up_2": {
       "stat": "defense",
       "stage_delta": 2,

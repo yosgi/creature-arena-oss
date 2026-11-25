@@ -47,6 +47,9 @@ var arena
 # 席位顺序、模式与席位 → 队伍（构造时确定；load_snapshot 可按快照重建）
 var sides: Array[String] = ["player", "opponent"]
 var mode: String = "1v1"
+enum TrainingOpponent { MOVE_ONLY, FIGHT, STATIONARY }
+var training_mode := false
+var training_opponent := TrainingOpponent.MOVE_ONLY
 var side_teams: Dictionary = {}     # side -> "A" | "B"
 # 构造时 match 的校验问题（空 = 无问题）；回落处理见 _setup_match。
 var match_issues: Array[String] = []
@@ -91,7 +94,7 @@ var barrels: Array = []
 # v7 个性持续区域（非碰撞体）：id, def_id, owner, side, position, radius, time_left, interval, tick_left, affects(enemy|ally),
 # vfx, follow, power, type, dot_pct, status, status_duration, heal_pct, move_id, rule_id, partner。由 identity 维护。
 var zones: Array = []
-var ultimate_effects: Array = []       # 持续大招；每 tick 确定性推进
+var ultimate_effects: Array = []       # 持续大招及引导招式；每 tick 确定性推进
 var field_zones: Array = []            # 技能生成的局部场地（不参与碰撞）
 var identity                        # IdentityRules
 var is_over: bool = false
@@ -435,7 +438,7 @@ func state_hash() -> String:
 	for p in projectiles:
 		parts.append([p["id"], p["position"], p["velocity"], p["travel_left"], p.get("weight", 1),
 			p.get("age", 0.0), p.get("bounces", 0), p.get("damage_scale", 1.0), p["owner_id"], p.get("deflected", false)])
-	parts.append([telegraphs, barrels, bubble_bursts])
+	parts.append([telegraphs, barrels, bubble_bursts, ultimate_effects])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
@@ -576,13 +579,17 @@ func step() -> void:
 		if bool(_tactics_enabled.get(side, false)) and not is_over:
 			_tactics[side].update(self, tick_delta)
 	for u in all_on_field_units():
-		if u.is_on_field() and not is_over:
+		_tick_appearance(u)
+		var stationary: bool = training_mode and training_opponent == TrainingOpponent.STATIONARY and u.side == "opponent"
+		if u.is_on_field() and not is_over and (u.state == "entering" or not stationary) \
+				and not is_held_by_toss(u.id):
 			_unit_ai.update(self, u, tick_delta)
 	_separate_units()
 	_tick_bubble_bursts()
 	_update_projectiles()
 	_update_telegraphs()
-	_update_barrels()
+	if not training_mode:
+		_update_barrels()
 	_apply_terrain_heal()
 	_update_velocities()
 	_check_end()
@@ -1217,15 +1224,30 @@ func _tick_statuses() -> void:
 	_process_faints()
 
 
+func is_held_by_toss(unit_id: String) -> bool:
+	return UltimatePatterns.toss_for_unit(self, unit_id).get("grabbed_id", "") == unit_id
+
+
+func training_actions_disabled(u) -> bool:
+	return training_mode and training_opponent != TrainingOpponent.FIGHT and u.side == "opponent"
+
+
+# Training preserves damage values for hit feedback, status effects and triggers.
+func take_damage_hp(u, amount: int) -> int:
+	var damage := clampi(amount, 0, u.hp)
+	if not training_mode:
+		u.hp -= damage
+	return damage
+
+
 # 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度
 #（伙伴施加的 × draw_progress_mult，by_partner 取施加时的记录）。保护屏障不挡持续伤害；不唤醒睡眠。
 func _status_damage(u, status_id: String, amount: int, source_id: String, by_partner: bool = false) -> int:
 	if is_over or not u.is_targetable():
 		return 0
-	amount = mini(amount, u.hp)
+	amount = take_damage_hp(u, amount)
 	if amount <= 0:
 		return 0
-	u.hp -= amount
 	_emit("damage", {
 		"source_id": source_id,
 		"target_id": u.id,
@@ -1574,6 +1596,13 @@ func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 		"time_left": windup,
 		"windup": windup,
 	}
+	if float(mv.get("beam_turn_deg", 0.0)) > 0.0:
+		var closest := INF
+		for enemy in targetable_enemies(u.side):
+			var aim_error: float = enemy.position.distance_squared_to(point)
+			if aim_error < closest:
+				closest = aim_error
+				tele["beam_target"] = enemy.id
 	telegraphs.append(tele)
 	_unit_ai.cancel_dash(u)
 	u.current_move_id = move_id
@@ -1625,7 +1654,10 @@ static func telegraph_depth(tele: Dictionary, pos: Vector2, r: float) -> float:
 	if String(tele.get("shape", "circle")) == "line":
 		var origin: Vector2 = tele["origin"]
 		var dir: Vector2 = tele["direction"]
-		var s := clampf((pos - origin).dot(dir), 0.0, float(tele["length"]))
+		var along := (pos - origin).dot(dir)
+		if (tele.get("guarded", false) or tele.get("clash_retreat", false)) and along > float(tele["length"]):
+			return -INF
+		var s := clampf(along, 0.0, float(tele["length"]))
 		var closest: Vector2 = origin + dir * s
 		return float(tele["width"]) * 0.5 + r - pos.distance_to(closest)
 	var center: Vector2 = tele["center"]
@@ -1748,6 +1780,9 @@ func resolve_attack(u) -> void:
 		return
 	var mv: Dictionary = config.move(move_id)
 	var kind := String(mv.get("kind", "melee"))
+	var appearance: Dictionary = u.identity_state.get("appearance", {})
+	if not appearance.is_empty() and not appearance.has("until_tick") and float(mv.get("power", 0.0)) > 0.0:
+		appearance["until_tick"] = tick + ceili(0.14 / tick_delta)
 	var profile: Dictionary = config.attack_pattern(u.form_id, move_id)
 	if mode == "1v1" and kind == "melee" and _try_melee_clash(u, mv):
 		return
@@ -1832,6 +1867,12 @@ func is_heavy_melee(move: Dictionary) -> bool:
 	var tuning: Dictionary = config.section("combat").get("melee_exchange", {})
 	return mode == "1v1" and String(move.get("kind", "")) == "melee" and float(move.get("power", 0.0)) >= float(tuning.get("heavy_power", INF)) \
 		and float(move.get("windup", 0.0)) >= 0.22
+
+
+func note_projectile_cut(u, move_id: String, enemy_id: String) -> void:
+	var move: Dictionary = config.move(move_id)
+	if move.has("defense_followup"):
+		_unit_ai.note_defense_followup(self, u, enemy_id, String(move["defense_followup"]), "cut")
 
 
 func report_melee_miss(attacker, move_id: String) -> void:
@@ -1948,9 +1989,33 @@ static func status_area_radius(mv: Dictionary) -> float:
 	return float(mv.get("radius", mv.get("range", 0.0)))
 
 
+func _tick_appearance(u) -> void:
+	var appearance: Dictionary = u.identity_state.get("appearance", {})
+	var expires := int(appearance.get("until_tick", -1))
+	if expires >= 0 and expires <= tick:
+		u.identity_state.erase("appearance")
+
+
+func random_copy_sprite(u) -> String:
+	var sprites: Array[String] = []
+	for family in config.section("creatures"):
+		if family == u.creature_id:
+			continue
+		var creature: Dictionary = config.creature(family)
+		for stage in range(1, BattleUnit.max_stage_of(creature) + 1):
+			var entry := BattleUnit.stage_entry(creature, stage)
+			var path := String(entry.get("sprite_dir", creature.get("sprite_dir", "")))
+			if path != "" and path not in sprites:
+				sprites.append(path)
+	return sprites[rng.randi_range(0, sprites.size() - 1)] if not sprites.is_empty() else ""
+
+
 # 状态招式结算：enemy 类只对敌队（保护中的敌人免疫）、self / ally 类只对同队；area_* 以施放者为圆心、
 # 按 status_area_radius 选中全部合法单位。时长缺省取状态定义。
 func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
+	if bool(mv.get("copy_appearance", false)):
+		u.identity_state["appearance"] = {"sprite": random_copy_sprite(u)}
+		return
 	var evade_distance := float(mv.get("evade_distance", 0.0))
 	if evade_distance > 0.0:
 		if identity.can_self_move(self, u):
@@ -1958,6 +2023,8 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 				identity.blink_to(self, u, u.position + u.facing * evade_distance, "evade")
 			else:
 				identity.push(self, u, u, u.facing, evade_distance, UnitAI.SKILL_EVADE_SLIDE, "self_dash")
+			if mv.has("defense_followup"):
+				_unit_ai.note_skill_evasion_moved(u)
 		return
 	var status_id := String(mv.get("status", ""))
 	var dur := float(mv.get("duration", 0.0))
@@ -1990,23 +2057,25 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 
 # 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
 # 记录发射时是否为伙伴（命中时按伙伴倍率结算，即使伙伴已退场）。
-func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "", profile: Dictionary = {}) -> void:
+func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "", profile: Dictionary = {}, spawn: Variant = null) -> void:
 	var pattern := String(profile.get("kind", ""))
 	var speed: float = maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
 	var travel: float = AttackPatterns.reach(profile, mv) * config.get_float("projectiles", "max_travel_factor", 1.0)
 	if pattern == "return":
 		travel *= 2.0
+	if pattern == "fox_fire":
+		travel *= 1.5
 	var lead: float = clampf(config.get_float("projectiles", "aim_lead", 0.0), 0.0, 1.0)
 	var aim: Vector2 = aim_pos
 	if lead > 0.0:
 		var flight: float = u.position.distance_to(aim_pos) / speed
 		aim = aim_pos + aim_vel * flight * lead
-	var dir: Vector2 = aim - u.position
+	var dir: Vector2 = aim - (spawn if spawn is Vector2 else u.position)
 	dir = dir.normalized() if dir.length_squared() > 0.000001 else u.facing
 	if angle_offset != 0.0:
 		dir = dir.rotated(angle_offset)
 		aim = u.position + dir * u.position.distance_to(aim)
-	var from: Vector2 = u.position + dir * u.radius
+	var from: Vector2 = spawn if spawn is Vector2 else u.position + dir * u.radius
 	var pid := "proj_%d" % _next_projectile_id
 	_next_projectile_id += 1
 	var vel: Vector2 = dir * speed
@@ -2224,7 +2293,7 @@ func cancel_dash(u) -> void:
 # from_partner：-1 = 按攻击方当前是否为伙伴；0 / 1 = 调用方指定（投射物按发射时记录）。
 # v5：目标在保护屏障中 → 发 protect_blocked，不扣血不加状态；power <= 0 的招式只施加状态（不发 damage、
 # 不推进抽牌进度、不判暴击）；造成伤害会唤醒睡眠中的目标。status_chance（缺省 1.0）< 1 时用公开流掷附加状态。
-func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO) -> int:
+func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO, periodic: bool = false) -> int:
 	if is_over or target == null or not target.is_targetable():
 		return 0
 	# 同队不互伤（各调用方已只选敌队，此处兜底）
@@ -2247,9 +2316,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		# v7：护卫转伤（redirect）先把一部分伤害转给同队护卫者
 		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
 		# 事件、资源进度和飘字都应记录实际扣血；超出剩余 HP 的过量伤害不算入。
-		amount = mini(amount, target.hp)
-		target.hp -= amount
-		_emit("damage", {
+		amount = take_damage_hp(target, amount)
+		var damage_event := {
 			"source_id": attacker.id,
 			"target_id": target.id,
 			"move_id": move_id,
@@ -2263,7 +2331,10 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 			"critical": bool(dmg["critical"]),
 			"by_partner": fp,
 			"signature_cast_id": signature_cast_id,
-		})
+		}
+		if periodic:
+			damage_event["periodic"] = true
+		_emit("damage", damage_event)
 		rules.on_damage(self, attacker, target, amount, move_id, fp)
 		if amount > 0 and target.hp > 0 and control_kind(target) == "sleep":
 			remove_status(target, control_status(target), "woke")
@@ -2282,8 +2353,11 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 				apply_status(target, String(option["status"]), float(option["duration"]), attacker.id, move_id)
 	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
 	if amount > 0 and attacker != null:
-		identity.on_hit(self, attacker, target, move_id, amount)
+		if not periodic:
+			identity.on_hit(self, attacker, target, move_id, amount)
 		identity.on_damaged(self, target, attacker, move_id, amount)
+		if target.has_status("mirror_wall") and mv.get("kind") in ["melee", "dash"] and attacker.is_targetable():
+			identity.deal_fixed(self, target, attacker, "johto_chikorita_reflect", maxi(1, roundi(amount * 0.28)), false)
 		if target.hp <= 0:
 			identity.on_kill(self, attacker, target, move_id)
 		UltimatePatterns.record_damage(self, target, amount)
@@ -2510,6 +2584,9 @@ func _update_projectiles() -> void:
 		var velocity: Vector2 = p["velocity"]
 		if String(p.get("form", "")) != "":
 			var profile: Dictionary = config.attack_pattern(String(p["form"]), String(p["move_id"]))
+			if p.get("pattern") == "fox_fire" and float(p["age"]) < 0.14:
+				p["age"] = float(p["age"]) + tick_delta
+				continue
 			if p.get("pattern", "") == "fork" and float(p["age"]) + TIME_EPSILON >= float(profile["split_after"]):
 				forks.append({"shot": p, "profile": profile})
 				continue
@@ -2544,6 +2621,10 @@ func _update_projectiles() -> void:
 				continue
 			var target = impact["unit"]
 			var barrel: Dictionary = impact["barrel"]
+			if target != null and target.has_status("mirror_wall") and not p.get("deflected", false) and String(p.get("signature_cast_id", "")) == "":
+				p["position"] = point
+				_deflect_projectile(p, target, "johto_chikorita_reflect", 0.82)
+				continue
 			_end_projectile(p, point, reason, target.id if target != null else "", String(barrel.get("id", "")))
 			var owner = units.get(String(p["owner_id"]))
 			if owner != null:
@@ -2584,6 +2665,7 @@ func _report_projectile_dodges(p: Dictionary, from: Vector2, to: Vector2, hit_un
 		if absf((unit.position - to).cross(heading)) <= radius and (unit.position - to).dot(heading) > 0.0:
 			continue
 		origins.erase(id)
+		_unit_ai.note_skill_dodge(self, unit, String(p["owner_id"]), String(p["id"]))
 		_emit("projectile_dodged", {"unit_id": unit.id, "side": unit.side, "move_id": p["move_id"],
 			"position": start, "direction": (to - from).normalized()})
 	if origins.is_empty():
@@ -2778,6 +2860,7 @@ func _end_projectile(p: Dictionary, pos: Vector2, reason: String, unit_id: Strin
 		"move_id": String(p["move_id"]),
 		"owner_id": String(p["owner_id"]),
 		"position": pos,
+		"velocity": p["velocity"],
 		"hit": reason == "unit",
 		"reason": reason,
 		"unit_id": unit_id,
@@ -2850,7 +2933,21 @@ func _resolve_attack_pattern(tele: Dictionary) -> void:
 		return
 	var profile: Dictionary = config.attack_pattern(String(tele["form"]), String(tele["move_id"]))
 	if not profile.is_empty():
+		if kind == "beam":
+			_report_beam_dodges(tele)
 		AttackPatterns.strike(self, caster, String(tele["move_id"]), profile, tele, int(bool(tele.get("partner", false))))
+
+
+func resolve_regular_pulse(caster, move_id: String, shape: Dictionary) -> void:
+	var profile: Dictionary = config.attack_pattern(caster.form_id, move_id)
+	if not profile.is_empty() and float(shape["length"]) > 0.0:
+		AttackPatterns.strike(self, caster, move_id, profile, shape)
+
+
+func _report_beam_dodges(lane: Dictionary) -> void:
+	for target in enemy_on_field_units(String(lane["side"])):
+		if target.is_targetable():
+			_unit_ai.note_beam_passed(self, target, lane)
 
 
 func _beam_caster(tele: Dictionary):
@@ -2869,9 +2966,10 @@ func _try_beam_clash(first: Dictionary, due: Array) -> void:
 	if caster == null:
 		return
 	var first_ultimate := not first.has("pattern")
+	var adventure_clash: bool = not config.section("adventure_ultimates").is_empty()
 	for second in due + telegraphs:
 		var second_basic: bool = second.get("pattern") == "beam"
-		if (not second_basic and (first_ultimate or not _is_guardable_beam(second))) \
+		if (not second_basic and ((first_ultimate and not adventure_clash) or not _is_guardable_beam(second))) \
 				or second.get("spent", false) or same_team(first["side"], second["side"]):
 			continue
 		if float(second["time_left"]) > AttackPatterns.BEAM_CLASH_WINDOW + TIME_EPSILON:
@@ -2895,7 +2993,7 @@ func _try_beam_clash(first: Dictionary, due: Array) -> void:
 		_release_telegraph(first)
 		_release_telegraph(second)
 		return
-	if not first_ultimate:
+	if not first_ultimate or adventure_clash:
 		_try_guard_active_beam(first, caster)
 
 
@@ -2908,10 +3006,13 @@ func _try_guard_active_beam(beam: Dictionary, caster) -> void:
 			continue
 		if UltimatePatterns.beam_guarded(effect):
 			continue
-		var contact := AttackPatterns.beam_contact(beam, effect)
+		var geometry: Dictionary = UltimatePatterns.beam_geometry(effect) if effect.has("track_angle") else effect
+		var contact := AttackPatterns.beam_contact(beam, geometry)
 		if contact.x < 0.0 or contact.y < 0.0:
 			continue
 		_mark_beam_clash(beam, effect, caster, rival, contact, true)
+		if not beam.has("pattern"):
+			beam["channel_length"] = beam["length"]
 		beam["length"] = contact.x
 		effect["guard_length"] = contact.y
 		effect["guard_until"] = float(effect["age"]) + float(beam["clash_hold"])
@@ -2923,27 +3024,63 @@ func _mark_beam_clash(first: Dictionary, second: Dictionary, caster, rival, cont
 	var point_b: Vector2 = second["origin"] + second["direction"] * contact.y
 	var point := (point_a + point_b) * 0.5
 	var hold := AttackPatterns.BEAM_CLASH_HOLD
+	var tuning: Dictionary = config.section("adventure_ultimates")
+	var gap: float = caster.position.distance_to(rival.position)
+	var spread := float(tuning.get("beam_clash_gap", 0.0)) - gap
+	var retreat := spread > 1.0 and gap > 1.0
+	if retreat:
+		hold = float(tuning.get("beam_clash_hold", hold))
 	for unit in [caster, rival]:
 		if unit.state != "channeling" and unit.current_move_id.is_empty():
 			_begin_recovery(unit, maxf(hold, unit.action_time_left))
-	_emit("beam_clash", {"move_id": first["move_id"], "reply_move_id": second["move_id"],
-		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate})
+	var event := {"move_id": first["move_id"], "reply_move_id": second["move_id"],
+		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate}
+	if retreat:
+		var axis: Vector2 = caster.position.direction_to(rival.position)
+		var room_a := _beam_retreat_room(caster, -axis)
+		var room_b := _beam_retreat_room(rival, axis)
+		var a := minf(room_a, maxf(spread * 0.5, spread - room_b))
+		var b := minf(room_b, spread - a)
+		identity.push(self, caster, rival, -axis, a, hold * 0.72, "beam_recoil")
+		identity.push(self, rival, caster, axis, b, hold * 0.72, "beam_recoil")
+		event["caster_id"] = caster.id
+		event["reply_id"] = rival.id
+	_emit("beam_clash", event)
 	for lane in [first, second]:
 		lane["clash_point"] = point
 		lane["clash_hold"] = hold
+		if retreat:
+			lane["clash_retreat"] = true
+
+
+func _beam_retreat_room(unit, direction: Vector2) -> float:
+	var pos: Vector2 = unit.position
+	var radius: float = unit.radius
+	var limits: Vector2 = arena.size - Vector2.ONE * radius
+	var x := INF if absf(direction.x) < TIME_EPSILON else ((limits.x if direction.x > 0.0 else radius) - pos.x) / direction.x
+	var y := INF if absf(direction.y) < TIME_EPSILON else ((limits.y if direction.y > 0.0 else radius) - pos.y) / direction.y
+	return maxf(0.0, minf(x, y))
 
 
 func _resolve_signature(t: Dictionary) -> void:
 	var caster = units.get(String(t["unit_id"]))
+	var move: Dictionary = config.move(String(t["move_id"]))
+	var paths: Array[Dictionary] = []
+	var sweeps := move.has("beam_turn_deg")
+	if sweeps:
+		var lane := t.duplicate()
+		lane["guarded"] = lane.has("clash_point")
+		paths = UltimatePatterns.beam_paths(lane, move, arena.size)
 	var hits: Array = []
 	for target in enemy_on_field_units(String(t["side"])):
-		if target.is_targetable() and telegraph_depth(t, target.position, target.radius) > 0.0:
+		var hit := UltimatePatterns.beams_reach(self, paths, target.position, target.radius) if sweeps else telegraph_depth(t, target.position, target.radius) > 0.0
+		if target.is_targetable() and hit:
 			hits.append(target)
 	var hit_barrels: Array = []
 	for b in barrels:
-		if String(b["state"]) == "landed" and telegraph_depth(t, b["position"], barrel_radius()) > 0.0:
+		var hit := UltimatePatterns.beams_reach(self, paths, b["position"], barrel_radius()) if sweeps else telegraph_depth(t, b["position"], barrel_radius()) > 0.0
+		if String(b["state"]) == "landed" and hit:
 			hit_barrels.append(b)
-	var move: Dictionary = config.move(String(t["move_id"]))
 	var base_scale: float = UltimatePatterns.base_damage_scale(move)
 	if String(move.get("ultimate_target", "")) in ["self_buff", "time_room"] or int(move.get("heal_pulse_count", 0)) > 0:
 		hits.clear()
@@ -2957,7 +3094,7 @@ func _resolve_signature(t: Dictionary) -> void:
 		caster.action_time_left = 0.0
 		set_unit_state(caster, "idle", "")
 	var recoil := 0
-	if caster != null and caster.is_alive():
+	if caster != null and caster.is_alive() and not training_mode:
 		var fraction := clampf(float(move.get("self_recoil_pct", 0.0)), 0.0, 0.35)
 		if fraction > 0.0:
 			recoil = mini(caster.hp - 1, roundi(float(caster.max_hp) * fraction))
@@ -2976,6 +3113,8 @@ func _resolve_signature(t: Dictionary) -> void:
 	if caster == null:
 		return
 	identity.on_cast(self, caster, String(t["move_id"]))
+	if base_scale > 0.0 and _is_guardable_beam(t):
+		_report_beam_dodges(t)
 	# 预警无基础伤害的大招（base_scale = 0，地震）在这里不触发 signature_hit，改由造成伤害的落地脉冲触发（UltimatePatterns.pulse）。
 	if base_scale > 0.0:
 		for h in hits:
@@ -3017,7 +3156,7 @@ func _update_velocities() -> void:
 # 胜负按队伍判定：一队所有席位都无存活队员 → 该队负（同 tick 两队全灭 → draw）；
 # 超时按队伍所有队员 HP 比例之和比较。
 func _check_end() -> void:
-	if is_over:
+	if is_over or training_mode:
 		return
 	var alive_a := team_has_alive("A")
 	var alive_b := team_has_alive("B")

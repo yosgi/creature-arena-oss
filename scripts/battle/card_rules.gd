@@ -607,7 +607,7 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 				return "owner_not_active"
 			if not owner.is_final_stage():
 				return "signature_cooldown"
-			if owner.state == "entering" or owner.state == "channeling":
+			if owner.state == "entering" or owner.state == "channeling" or sim.is_held_by_toss(owner.id):
 				return "unit_busy"
 			if owner.signature_cooldown > TIME_EPSILON or owner.signature_charge < 1.0 - TIME_EPSILON:
 				return "signature_cooldown"

@@ -52,7 +52,7 @@
     "johto_unown_hidden_power_pulse": {"kind": "ricochet", "bounces": 2, "offset": -12, "shape": "star", "reach": 314}
   },
   "charizard": {
-    "ember@charizard": {"kind": "bomb", "delay": 0.38, "radius": 38, "field": "lava", "field_duration": 1.35},
+    "ember@charizard": {"kind": "breath", "reach": 188, "arc": 34, "duration": 0.94, "interval": 0.18, "scale": 0.22, "beam_turn_deg": 108, "beam_sweep_deg": 34},
     "slash@charizard": {"kind": "cleave", "arc": 132, "clear": 3}
   },
   "venusaur": {
@@ -62,7 +62,7 @@
     "canon_flash_cannon@magneton": {"kind": "beam", "delay": 0.2, "width": 19, "reach": 257, "weight": 1}
   },
   "dragonite": {
-    "canon_dragon_claw@dragonite": {"kind": "wave", "hit_radius": 12, "reach": 149, "speed": 490, "weight": 2, "shape": "crescent"}
+    "canon_dragon_claw@dragonite": {"kind": "wave", "hit_radius": 19, "reach": 193, "speed": 490, "weight": 2, "shape": "crescent"}
   },
   "magby": {
     "johto_magby_clear_smog": {"kind": "dart", "hit_radius": 8, "shape": "blob"},
@@ -134,7 +134,7 @@
   },
   "steelix": {
     "johto_steelix_iron_tail": {"kind": "cleave", "arc": 204, "clear": 4, "push": 31},
-    "johto_steelix_dragon_breath": {"kind": "wave", "hit_radius": 13, "weight": 2, "speed": 270, "shape": "clod"}
+    "johto_steelix_dragon_breath": {"kind": "beam", "delay": 0.27, "width": 27, "reach": 180, "weight": 2}
   },
   "azumarill": {
     "johto_azumarill_play_rough": {"kind": "spin", "reach": 48, "push": 30}
@@ -344,7 +344,7 @@
     "johto_cyndaquil_ember": {"kind": "burst", "count": 2, "interval": 0.085, "scale": 0.56, "speed": 375, "shape": "wisp"}
   },
   "typhlosion": {
-    "johto_typhlosion_lava_plume": {"kind": "bomb", "delay": 0.29, "radius": 45, "push": 15}
+    "johto_typhlosion_lava_plume": {"kind": "breath", "reach": 172, "arc": 46, "duration": 0.86, "interval": 0.16, "scale": 0.22, "beam_turn_deg": 116, "beam_sweep_deg": 38}
   },
   "flaaffy": {
     "johto_mareep_power_gem": {"kind": "ricochet", "bounces": 1, "speed": 322, "reach": 196, "hit_radius": 7, "shape": "shard"}
@@ -399,7 +399,7 @@
     "curated_magikarp_tackle": {"kind": "spin", "reach": 37, "push": 10, "recovery": 0.32}
   },
   "gyarados": {
-    "canon_dragon_breath@gyarados": {"kind": "wave", "weight": 3, "hit_radius": 14, "shape": "wisp", "speed": 345}
+    "canon_dragon_breath@gyarados": {"kind": "beam", "delay": 0.23, "width": 34, "reach": 195, "weight": 3}
   },
   "onix": {
     "canon_slam@onix": {"kind": "spin", "reach": 66, "clear": 2, "push": 25, "recovery": 0.43}

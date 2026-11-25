@@ -2,6 +2,7 @@ extends SceneTree
 
 const Index := preload("res://scripts/progress/content_index.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const Config := preload("res://scripts/battle/battle_config.gd")
@@ -24,6 +25,8 @@ func _initialize() -> void:
 	_test_adventure_content()
 	_test_adventure_loadouts()
 	_test_active_evasion()
+	_test_defensive_followups()
+	_test_movement_reactions()
 	_test_saved_teams()
 	_test_random()
 	if failures == 0:
@@ -85,6 +88,7 @@ func _test_adventure_content() -> void:
 func _test_adventure_loadouts() -> void:
 	var adventure = config.for_adventure()
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Config.ADVENTURE_MOVES_PATH))
+	var tuning: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Config.ADVENTURE_ULTIMATES_PATH))
 	var counted := {}
 	for family in content.adventure_roster:
 		var u := BattleUnit.new()
@@ -101,9 +105,16 @@ func _test_adventure_loadouts() -> void:
 			var form: String = forms[i]
 			var expected: String = route.get("forms", {}).get(form, route["move"])
 			var valid := u.move_ids.size() == 3 and u.move_ids.slice(0, 2) == ordinary.move_ids and u.move_ids[2] == expected
-			_check(valid, "%s receives its third move without replacing slots" % form)
-			_check(u.signature_move_id == ordinary.signature_move_id and u.partner_skill_id == ordinary.partner_skill_id,
-				"%s keeps its ultimate and partner move" % form)
+			if form == "ditto":
+				valid = u.move_ids == [expected, ordinary.move_ids[0], ordinary.move_ids[1]]
+			_check(valid, "%s equips all three adventure moves in the expected slots" % form)
+			var expected_signature: String = ordinary.signature_move_id
+			if form == "charizard":
+				expected_signature = "adventure_seismic_toss"
+			elif tuning.get("form_signatures", {}).has(form):
+				expected_signature = expected_signature.get_slice("@", 0) + "@" + form
+			_check(u.signature_move_id == expected_signature and u.partner_skill_id == ordinary.partner_skill_id,
+				"%s has its adventure ultimate and the original partner move" % form)
 			var move: Dictionary = adventure.move(expected)
 			var pattern: Dictionary = doc["moves"][expected].get("pattern", {})
 			_check(not move.is_empty() and config.move(expected).is_empty() and Loc.has_key("move." + expected + ".desc"),
@@ -153,6 +164,99 @@ func _test_active_evasion() -> void:
 					missed = missed or event["type"] == "projectile_dodged"
 			_check(cast != rooted and moved != rooted, "%s moves to evade only when mobile" % family)
 			_check(rooted or missed, "%s evades the shot and reports it at the origin" % family)
+
+
+func _exchange_duel(adventure, family: String, stage: int, opponent: String, distance: float):
+	var sim = BattleSim.new(adventure, 71, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "roster": [family], "start_stage": stage},
+		{"side": "opponent", "roster": [opponent]},
+	]})
+	sim.set_tactics("opponent", false)
+	var player = sim.get_active_unit("player")
+	var enemy = sim.get_active_unit("opponent")
+	player.position = Vector2(150, 250)
+	enemy.position = player.position + Vector2.RIGHT * distance
+	player.facing = Vector2.RIGHT
+	enemy.facing = Vector2.LEFT
+	player.state = "idle"
+	enemy.state = "idle"
+	enemy.action_cooldown = 5.0
+	sim.drain_events()
+	return sim
+
+
+func _test_defensive_followups() -> void:
+	var adventure = config.for_adventure()
+	for distance in [91.0, 167.0]:
+		var sim = _exchange_duel(adventure, "scizor", 2, "pikachu", distance)
+		var player = sim.get_active_unit("player")
+		var enemy = sim.get_active_unit("opponent")
+		sim.apply_status(enemy, "rooted", 1.8, player.id)
+		var shot_id: String = enemy.move_ids[0]
+		var shot: Dictionary = config.move(shot_id).duplicate()
+		shot["range"] = 210
+		shot["projectile_speed"] = 260
+		sim._launch_projectile(enemy, player.position, Vector2.ZERO, player.id, shot_id, shot)
+		# Sample the defense when the same shot reaches the blade's response range.
+		while Vector2(sim.projectiles[0]["position"]).distance_to(player.position) > 82.0:
+			sim._update_projectiles()
+		var cut := false
+		var reply := false
+		for i in 34:
+			sim.step()
+			for event in sim.drain_events():
+				if event.get("move_id", "") == "adventure_steel_reply" and event["type"] == "projectile_cut":
+					cut = true
+				if event.get("reason", "") == "cut" and event["type"] == "attack_started":
+					reply = cut and event["move_id"] == "johto_scizor_fury_cutter" and event["target_id"] == enemy.id
+		_check(cut, "Steel Reply actually cuts the incoming shot at distance %s" % distance)
+		_check(reply == (distance < 100.0), "Fury Cutter follows a real parry only within chasing distance")
+
+	for cancel in [false, true]:
+		var sim = _exchange_duel(adventure, "suicune", 1, "mewtwo", 175.0)
+		var player = sim.get_active_unit("player")
+		var enemy = sim.get_active_unit("opponent")
+		sim.apply_status(enemy, "rooted", 1.8, player.id)
+		var mid := "canon_psyshock"
+		var profile: Dictionary = adventure.attack_pattern(enemy.form_id, mid)
+		var lane := AttackPatterns.beam_lane(sim, enemy, Vector2.LEFT, adventure.move(mid), profile)
+		sim.queue_attack_pattern(enemy, mid, lane, profile, 0.40)
+		var slid := false
+		var reply := false
+		for i in 34:
+			if cancel and i == 5:
+				sim.telegraphs.clear()
+			sim.step()
+			for event in sim.drain_events():
+				if event.get("move_id", "") == "adventure_current_step" and event["type"] == "skill_used":
+					slid = true
+				if event.get("reason", "") == "sidestep" and event["type"] == "attack_started":
+					reply = event["move_id"] == "johto_suicune_aurora_beam" and event["target_id"] == enemy.id
+		_check(slid, "Suicune reacts to the incoming beam")
+		_check(reply != cancel, "Suicune answers only after an actual beam passes its old position")
+
+
+func _test_movement_reactions() -> void:
+	var adventure = config.for_adventure()
+	var examples := [
+		["bulbasaur", 3, "totodile", 126.0, Vector2(-92, 0), "adventure_binding_vine", "intercept"],
+		["pikachu", 3, "mew", 151.0, Vector2(0, 96), "adventure_volt_net", "strafe"],
+	]
+	for sample in examples:
+		var sim = _exchange_duel(adventure, sample[0], sample[1], sample[2], sample[3])
+		var player = sim.get_active_unit("player")
+		var enemy = sim.get_active_unit("opponent")
+		var ai = sim._unit_ai
+		var target: Dictionary = ai._target_info(sim, enemy.id)
+		enemy.velocity = sample[4]
+		var reacted: bool = ai._try_attack(sim, player, target)
+		var expected := false
+		for event in sim.drain_events():
+			expected = expected or (event["type"] == "attack_started" and event["move_id"] == sample[5] and event.get("reason", "") == sample[6])
+		_check(reacted and expected, "%s uses %s against the corresponding movement" % [sample[0], sample[5]])
+		enemy.velocity = Vector2.ZERO
+		_check(ai._control_opportunity(sim, player, enemy, adventure.move(sample[5])) == "",
+			"%s sees no movement opportunity against a stationary opponent" % sample[0])
 
 
 func _test_saved_teams() -> void:
