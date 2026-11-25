@@ -845,7 +845,15 @@ func handle_event(ev: Dictionary) -> void:
 						Color(_move_color(amid).lightened(0.22), 0.8), minf(0.25, float(ev.get("windup", 0.25))))
 		"dash_started":
 			var v = _views.get(str(ev.get("unit_id", "")))
-			_dash_dust(to_display(_vec(ev["position"])), dir_to_display(_vec(ev["direction"])), _body_vfx_scale(v), true)
+			var feet := to_display(_vec(ev["position"]))
+			var axis := dir_to_display(_vec(ev["direction"]))
+			_dash_dust(feet, axis, _body_vfx_scale(v), true)
+			var dash_move := str(ev["move_id"])
+			var dash_styles := {"adventure_flame_pounce": "flame_dash", "adventure_wing_rush": "wing_dash", "johto_feraligatr_waterfall": "water_dash"}
+			if dash_styles.has(dash_move):
+				_fx.spawn_signature_scene(dash_styles[dash_move], feet - Vector2(0, 19), feet + axis * 60.0 - Vector2(0, 19), 47.0, 0.42, true)
+			if v != null and dash_move == "adventure_wing_rush":
+				_identity.add_ghost(v, feet)
 		"projectile_dodged":
 			var from := to_display(_vec(ev["position"]))
 			var direction := dir_to_display(_vec(ev["direction"]))
@@ -902,6 +910,10 @@ func handle_event(ev: Dictionary) -> void:
 			_show_pattern_collision(ev)
 		"attack_pattern_warning":
 			_on_attack_pattern_warning(ev)
+		"regular_effect_started":
+			var owner = _views.get(str(ev["unit_id"]))
+			if owner != null:
+				owner.on_attack_released(str(ev["move_id"]))
 		"attack_pattern_resolved":
 			_show_attack_pattern(ev)
 		"attack_pattern_cancelled":
@@ -1742,11 +1754,17 @@ func _sync_units(delta: float) -> void:
 		if on_field and was_visible and v.faint_time < 0.0 and _is_fast_movement(u):
 			_sample_speed_trail(str(uid), v, before_pos, delta)
 		v.hop_height = 0.0
+		v.breath_active = false
+		v.shell_active = false
 		var effects = sim.get("ultimate_effects")
 		if effects is Array:
 			for effect in effects:
 				if not effect is Dictionary:
 					continue
+				if effect.get("pattern") == "breath" and effect.get("owner_id") == uid and v.state == "recovering":
+					v.breath_active = true
+				if effect.get("pattern") == "shell_spin" and effect.get("owner_id") == uid and v.state == "recovering":
+					v.shell_active = true
 				if effect.get("pattern") == "toss" and str(uid) in [str(effect.get("owner_id", "")), str(effect.get("grabbed_id", ""))]:
 					v.hop_height = _toss_height(effect, str(uid))
 					break
@@ -1856,7 +1874,7 @@ func _track_projectiles(delta: float) -> void:
 
 func _projectile_world_pos(pd: Dictionary) -> Vector2:
 	var pos: Vector2 = _vec(pd.get("position", Vector2.ZERO))
-	if not remote_mode:
+	if not remote_mode or (pd.get("pattern") == "fox_fire" and float(pd.get("age", 0.0)) < 0.14):
 		return pos
 	var tr: Dictionary = _proj_track.get(str(pd.get("id", "")), {})
 	if tr.is_empty():
@@ -1987,6 +2005,8 @@ func _on_attack_pattern_warning(ev: Dictionary) -> void:
 
 
 func _show_attack_pattern(ev: Dictionary) -> void:
+	if ev.get("pattern") in UltimatePatterns.REGULAR_EFFECTS:
+		return
 	_tele.erase(str(ev.get("id", "")))
 	var move_id := str(ev["move_id"])
 	var col := _move_color(move_id)
@@ -1999,6 +2019,8 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	var facing := dir_to_display(_vec(ev.get("direction", Vector2.RIGHT)))
 	var shape := str(ev.get("shape", "circle"))
 	var reach := float(ev.get("length", 0.0))
+	if move_id == "adventure_tail_rake":
+		_fx.spawn_signature_scene("water_dash", origin, origin + facing * reach, 45.0, 0.39, true)
 	if ev["pattern"] == "beam":
 		if ev.get("clash_retreat", false):
 			return
@@ -2123,6 +2145,8 @@ func _start_hit_stop(ev: Dictionary) -> float:
 	var v = _views.get(str(ev.get("target_id", "")))
 	if v == null:
 		return 0.0
+	if _attack_profile(str(ev.get("source_id", "")), str(ev.get("move_id", ""))).get("kind") in UltimatePatterns.REGULAR_EFFECTS:
+		return 0.0
 	var t := hit_stop_time(ev, str(_move(str(ev.get("move_id", ""))).get("kind", "")))
 	if t <= 0.0:
 		return 0.0
@@ -2151,6 +2175,9 @@ func _show_damage(ev: Dictionary) -> void:
 	var source_id := str(ev.get("source_id", ""))
 	var src = _views.get(source_id)
 	var pattern := str(_attack_profile(source_id, move_id).get("kind", ""))
+	if amount > 0 and move_id in ["adventure_undertow_fang", "johto_feraligatr_crunch"]:
+		var bite_axis: Vector2 = src.position.direction_to(v.position) if src != null else Vector2.UP
+		_fx.spawn_signature_scene("jaw", hit_pos, hit_pos + bite_axis * 20.0, 48.0 if move_id == "adventure_undertow_fang" else 40.0, 0.35, true)
 	var has_sweep := pattern in AttackPatterns.CONTACT
 	if pattern in ["wave", "beam", "bomb"]:
 		kind = "projectile"
@@ -3099,6 +3126,21 @@ func _draw_toss_motion(ci: CanvasItem, effect: Dictionary) -> void:
 	ci.draw_arc(center, 30.0, angle + 0.35, angle + PI * 0.73, 18, Color("ffe3ae", fade * 0.85), 2.0, true)
 
 
+func _draw_flame_breath(ci: CanvasItem, effect: Dictionary) -> void:
+	var caster = _views.get(str(effect["owner_id"]))
+	if caster == null or not caster.breath_active:
+		return
+	var cone := UltimatePatterns.breath_geometry(effect, arena_size)
+	var feet := to_display(_vec(cone["origin"]))
+	var axis := dir_to_display(_vec(cone["direction"]))
+	var length := float(cone["length"])
+	var half := float(cone["half_angle"])
+	var muzzle := feet - Vector2(0, caster.head_height() * 0.68)
+	var fade := 1.0 - smoothstep(float(effect["duration"]) - 0.10, float(effect["duration"]), float(effect["age"]))
+	_fill_cone(ci, feet, axis.angle(), half, length, Color("ff9b4a", fade * 0.17))
+	EffectLayer.draw_flame_breath(ci, muzzle, axis, length, half, _time, fade)
+
+
 func _draw_ultimate_zones(ci: CanvasItem) -> void:
 	var source: Variant = sim.get("ultimate_effects")
 	if not source is Array:
@@ -3107,6 +3149,14 @@ func _draw_ultimate_zones(ci: CanvasItem) -> void:
 		if not effect is Dictionary:
 			continue
 		var pattern := str(effect.get("pattern", ""))
+		if pattern == "breath":
+			_draw_flame_breath(ci, effect)
+			continue
+		if pattern in ["shell_spin", "orbiting_blades"]:
+			var owner = _views.get(str(effect["owner_id"]))
+			if owner != null and owner.visible:
+				EffectLayer.draw_combat_orbit(ci, owner.position, float(effect["length"]), float(effect["age"]), pattern == "shell_spin")
+			continue
 		if pattern == "toss":
 			_draw_toss_motion(ci, effect)
 			continue
@@ -3659,7 +3709,9 @@ func _on_skill_used(ev: Dictionary) -> void:
 	var move_id: String = str(ev.get("move_id", ""))
 	var col := _move_color(move_id)
 	var kind: String = str(ev.get("kind", _move(move_id).get("kind", "")))
-	if kind not in ["melee", "projectile", "volley", "dash", "signature"]:
+	if str(_ug(_unit(str(v.unit_id)), "form_id", "")) == "snorlax" and move_id in ["canon_defense_curl", "defense_curl"]:
+		v.brace_left = 0.58
+	elif kind not in ["melee", "projectile", "volley", "dash", "signature"]:
 		v.on_attack_started(move_id, str(ev.get("target_id", "")), float(ev.get("windup", _move(move_id).get("windup", 0.3))), kind)
 	var body_k := _body_vfx_scale(v)
 	if kind == "signature":
@@ -3943,6 +3995,10 @@ func _draw_status_fx(ci: CanvasItem, v) -> void:
 	var c: Vector2 = _body(v)
 	var sc: float = v.scale_shown
 	var low := is_low_effects()
+	if str((v.status_sources.get("rooted", {}) as Dictionary).get("move_id", "")) == "adventure_volt_net":
+		EffectLayer.draw_volt_mesh(ci, c, v.radius + 15.0, _time)
+	if v.statuses.has("mirror_wall"):
+		EffectLayer.draw_mirror_wall(ci, c, SpriteLibrary.dir_vector(v.dir), v.radius + 19.0)
 	var drawn := _status_drawn
 	drawn.clear()
 	for sid in v.statuses:
@@ -4241,7 +4297,9 @@ func _draw_units() -> void:
 		_order[b + 1] = item
 	for v in _order:
 		var toss := UltimatePatterns.toss_for_unit(sim, str(v.unit_id)) if v.hop_height > 0.0 else {}
-		if toss.is_empty():
+		if v.shell_active:
+			EffectLayer.draw_spinning_shell(ci, _body(v), v.scale_shown, _time, v.current_alpha())
+		elif toss.is_empty():
 			v.draw_sprite(ci, _time)
 		else:
 			_draw_toss_sprite(ci, v, toss)
@@ -4722,7 +4780,7 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		var pattern := str(pd.get("pattern", ""))
 		var branch := bool(pd.get("split_child", false))
 		var primary := bool(pd.get("split_center", false))
-		var traced := pattern in ["homing", "curve", "return", "ricochet"] or branch or primary
+		var traced := pattern in ["homing", "curve", "return", "ricochet", "fox_fire"] or branch or primary
 		var reflected := bool(pd.get("deflected", false))
 		if primary:
 			col = col.lightened(0.43)
@@ -4760,7 +4818,14 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 			var side := dir.orthogonal() * 6.0 * size_k
 			var tail := pos - dir * 15.0 * size_k
 			ci.draw_polyline(PackedVector2Array([tail + side, pos, tail - side]), edge, 4.0 * size_k, true)
-		_draw_travel_shape(ci, shape, pos, dir, col.lerp(edge, 0.78), size_k, _time + seed_offset)
+		if shape == "water_wall":
+			EffectLayer.draw_water_wall(ci, pos + Vector2(0, BODY_HEIGHT * body_k), dir, float(pd.get("hit_radius", 42.0)), _time, 0.92)
+		elif shape == "fox_flame":
+			var tint := Color("ef83ff") if not reflected else edge
+			ci.draw_circle(pos, 12.0, Color(tint, 0.30))
+			EffectLayer.ci_flame(ci, pos + Vector2(0, 6), Vector2(0.22 * sin(_time * 11.0 + seed_offset), -1).normalized(), 21.0, 0.94)
+		else:
+			_draw_travel_shape(ci, shape, pos, dir, col.lerp(edge, 0.78), size_k, _time + seed_offset)
 		if reflected or primary:
 			ci.draw_circle(pos, 2.5 * size_k, col.lightened(0.4))
 

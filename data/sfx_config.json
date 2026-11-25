@@ -359,6 +359,7 @@
     "melee_clash": "blade_lock",
     "projectile_clash": "clash",
     "beam_clash": "beam_pressure",
+    "regular_effect_started": {"cases": [{"equals": {"pattern": "breath"}, "sfx": "fire_ignite"}]},
     "projectile_deflected": "projectile_return",
     "projectile_cut": "projectile_cut",
     "projectile_launched": {"cases": [{"in": {"pattern": ["burst", "stagger"]}, "sfx": "burst_shot"}]},

@@ -150,6 +150,9 @@ var base_sprites = null
 # v5 体型与控制
 var visual_scale := 1.0          # 目标体型（快照 visual_scale）
 var scale_shown := 1.0           # 当前显示体型（过渡中）
+var breath_active := false
+var shell_active := false
+var brace_left := 0.0
 var _scale_from := 1.0
 var _scale_t := -1.0             # >=0 过渡中
 var _has_visual_scale := false
@@ -282,6 +285,7 @@ func update(delta: float, u) -> void:
 	_read_v5(u, delta, false)
 	# 顿帧期间受击相关的画面计时与动画停住（vd = 画面时钟增量）
 	var vd := tick_hit_stop(delta)
+	brace_left = maxf(0.0, brace_left - vd)
 	evolution_cue = maxf(0.0, evolution_cue - delta)
 	counter_flash = maxf(0.0, counter_flash - delta)
 	squash_t = maxf(0.0, squash_t - vd)
@@ -310,6 +314,8 @@ func update(delta: float, u) -> void:
 	motion.advance(delta, vd, state, control, SpriteLibrary.dir_vector(dir))
 	# 动画选择：倒地 > 受击短暂覆盖 > 状态
 	var want := _anim_for_state(state)
+	if brace_left > 0.0 and state == "attacking":
+		want = "idle"
 	if state == "fainted":
 		want = "faint"
 	elif hurt_timer > 0.0 and state != "attacking":
@@ -615,6 +621,10 @@ func is_drawable() -> bool:
 func current_texture() -> Texture2D:
 	if sprites == null:
 		return null
+	if breath_active:
+		var attack = sprites.get_anim("attack")
+		if attack != null:
+			return attack.get_frame(dir, attack.impact_time(), false)
 	var a = sprites.get_anim(anim_name)
 	if a == null:
 		return null
@@ -680,6 +690,8 @@ func current_alpha() -> float:
 
 func current_scale() -> float:
 	var base := scale_shown
+	if brace_left > 0.0:
+		base *= 1.0 + 0.21 * sin(PI * (1.0 - brace_left / 0.58))
 	if enter_timer > 0.0:
 		var p := 1.0 - enter_timer / ENTER_TIME
 		# 轻微回弹

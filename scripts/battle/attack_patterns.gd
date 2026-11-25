@@ -44,6 +44,9 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 	if kind == "ward":
 		_ward(sim, u, move, profile)
 		return false # The original heal or status effect still resolves.
+	if kind in ["breath", "shell_spin", "orbiting_blades"]:
+		UltimatePatterns.start_regular_effect(sim, u, move_id, profile)
+		return true
 	if kind in CONTACT or kind == "beam":
 		if kind == "beam":
 			var lane := beam_lane(sim, u, u.facing, move, profile)
@@ -54,7 +57,7 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 		return true
 	var target = sim.units.get(u.target_id)
 	var barrel: Dictionary = sim.find_barrel(u.target_id)
-	if kind == "bomb" or kind in SHOTS:
+	if kind in ["bomb", "fox_fire"] or kind in SHOTS:
 		if (target == null or not target.is_targetable()) and String(barrel.get("state", "")) != "landed":
 			return true
 		var aim: Vector2 = target.position if target != null else barrel["position"]
@@ -93,6 +96,15 @@ static func _ward(sim, u, move: Dictionary, profile: Dictionary) -> void:
 static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> void:
 	var kind := String(profile["kind"])
 	var count := int(profile.get("count", 1))
+	if kind == "fox_fire":
+		var center: Vector2 = u.position
+		for i in count:
+			var ray := Vector2.from_angle(u.facing.angle() + TAU * float(i) / float(count))
+			var spawn: Vector2 = sim.arena.clamp_to_bounds(center + ray * float(profile["offset_radius"]), 1.0)
+			var heading := ray.lerp(spawn.direction_to(aim), 0.42).normalized()
+			sim._launch_projectile(u, spawn + heading * 100.0, Vector2.ZERO, u.target_id, move_id, move, 0.0,
+				float(profile["scale"]), 6.0, "", profile, spawn)
+		return
 	sim._observe_sketch_projectile(u, target, move_id, move)
 	if kind in ["burst", "stagger"]:
 		sim._start_bubble_burst(u, aim, target, move_id, move, profile)

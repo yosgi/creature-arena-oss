@@ -6,6 +6,7 @@ const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "del
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
 const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba"}
 const TIME_ROOM_SPEED := 100.0
+const REGULAR_EFFECTS := ["breath", "shell_spin", "orbiting_blades"]
 
 static func ring_pulse_radius(pulse_index: int, band: float = 0.0) -> float:
 	if band > 0.0:
@@ -134,6 +135,11 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				effect["duration"] = 0.6 * clampi(int(mv.get("pulse_count", 3)), 1, 5)
 			if pattern == "clones":
 				effect["charges"] = 2
+				var rapid := float(mv.get("rapid_attack_seconds", 0.0))
+				if rapid > 0.0:
+					sim.apply_status(caster, "mirror_transform", rapid, caster.id, move_id)
+					effect["duration"] = rapid
+					effect["interval"] = rapid
 	if float(effect["duration"]) > 0.0:
 		var burst := float(mv.get("beam_burst_seconds", 0.0))
 		effect["next_pulse"] = maxf(0.27, float(effect["interval"]) - burst * 0.8) if burst > 0.0 else float(effect["interval"])
@@ -171,14 +177,26 @@ static func tick(sim) -> void:
 		if caster == null or not caster.is_on_field() or not caster.is_alive():
 			sim.ultimate_effects.remove_at(i)
 			continue
+		var breathing: bool = e["pattern"] == "breath"
+		var locked: bool = breathing or e["pattern"] == "shell_spin"
+		if e["pattern"] in REGULAR_EFFECTS and ((locked and caster.state != "recovering") or sim.is_incapacitated(caster) or caster.form_id != e["form"] or sim.is_held_by_toss(caster.id)):
+			if locked and caster.state == "recovering":
+				caster.action_time_left = 0.0
+				sim.set_unit_state(caster, "idle", caster.target_id)
+			sim.ultimate_effects.remove_at(i)
+			continue
 		if _channels(e) and sim.is_incapacitated(caster):
 			sim.emit_event("ultimate_pattern_interrupted", {"unit_id": caster.id, "move_id": e["move_id"], "pattern": e["pattern"]})
 			sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
 			continue
 		e["age"] = float(e["age"]) + sim.tick_delta
+		if e["pattern"] in REGULAR_EFFECTS:
+			e["origin"] = caster.position
+			e["center"] = caster.position
 		if e.has("track_angle"):
-			_turn_beam(sim, caster, e)
+			var tuning: Dictionary = sim.config.attack_pattern(caster.form_id, e["move_id"]) if breathing else sim.config.move(e["move_id"])
+			_turn_beam(sim, caster, e, tuning)
 		if e["pattern"] == "toss":
 			var grabbed = sim.units.get(e["grabbed_id"])
 			if grabbed == null or not grabbed.is_targetable():
@@ -208,6 +226,34 @@ static func tick(sim) -> void:
 				sim.set_unit_state(caster, "idle", "")
 			sim.ultimate_effects.remove_at(i)
 
+static func start_regular_effect(sim, caster, move_id: String, profile: Dictionary) -> void:
+	var duration := float(profile["duration"])
+	var interval := float(profile["interval"])
+	var kind: String = profile["kind"]
+	var effect := {"pattern": kind, "owner_id": caster.id, "side": caster.side, "form": caster.form_id,
+		"move_id": move_id, "origin": caster.position, "center": caster.position, "direction": caster.facing,
+		"length": float(profile["reach"]) + caster.radius, "age": 0.0, "duration": duration, "interval": interval,
+		"next_pulse": interval, "pulse": 0}
+	if kind == "breath":
+		effect.merge({"beam_target": caster.target_id, "track_angle": caster.facing.angle(),
+			"length": float(profile["reach"]) - caster.radius * 0.34, "mouth_offset": caster.radius * 0.68,
+			"half_angle": deg_to_rad(float(profile["arc"]) * 0.5)}, true)
+	if kind != "orbiting_blades":
+		sim._begin_recovery(caster, duration)
+	sim.ultimate_effects.append(effect)
+	sim.emit_event("regular_effect_started", {"unit_id": caster.id, "side": caster.side, "move_id": move_id, "pattern": kind})
+
+
+static func breath_geometry(effect: Dictionary, bounds: Vector2) -> Dictionary:
+	var axis := Vector2(effect["direction"])
+	var mouth := (Vector2(effect["origin"]) + axis * float(effect["mouth_offset"])).clamp(Vector2.ZERO, bounds)
+	var growth := smoothstep(0.0, float(effect["interval"]), float(effect["age"]))
+	var length := float(effect["length"]) * lerpf(0.17, 1.0, growth)
+	var segment := _beam_segment(mouth, axis, length, 0.0, bounds)
+	return {"shape": "cone", "origin": mouth, "center": mouth, "direction": axis,
+		"length": segment["length"], "half_angle": effect["half_angle"]}
+
+
 static func _channels(effect: Dictionary) -> bool:
 	return ["channel", "laser", "quake", "toss"].has(String(effect["pattern"])) or effect.has("dash_destination")
 
@@ -223,7 +269,7 @@ static func toss_for_unit(sim, uid: String) -> Dictionary:
 	return {}
 
 
-static func _turn_beam(sim, caster, effect: Dictionary) -> void:
+static func _turn_beam(sim, caster, effect: Dictionary, tuning: Dictionary) -> void:
 	effect["origin"] = caster.position
 	if beam_guarded(effect):
 		return
@@ -233,12 +279,11 @@ static func _turn_beam(sim, caster, effect: Dictionary) -> void:
 	var offset: Vector2 = target.position - caster.position
 	if offset.length_squared() < 1.0:
 		return
-	var move: Dictionary = sim.config.move(effect["move_id"])
 	var initial := float(effect["track_angle"])
-	var sweep := deg_to_rad(float(move["beam_sweep_deg"]))
+	var sweep := deg_to_rad(float(tuning["beam_sweep_deg"]))
 	var wanted := initial + clampf(angle_difference(initial, offset.angle()), -sweep, sweep)
 	var previous := Vector2(effect["direction"]).angle()
-	var step: float = deg_to_rad(float(move["beam_turn_deg"])) * sim.tick_delta
+	var step: float = deg_to_rad(float(tuning["beam_turn_deg"])) * sim.tick_delta
 	var aim := Vector2.from_angle(previous + clampf(angle_difference(previous, wanted), -step, step))
 	effect["direction"] = aim
 	caster.facing = aim
@@ -309,6 +354,15 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	var move: Dictionary = sim.config.move(String(e["move_id"]))
 	var pulse_index: int = int(e["pulse"])
 	e["pulse"] = pulse_index + 1
+	if pattern == "breath":
+		sim.resolve_regular_pulse(caster, e["move_id"], breath_geometry(e, sim.arena.size))
+		return
+	if pattern in ["shell_spin", "orbiting_blades"]:
+		sim.resolve_regular_pulse(caster, e["move_id"], {"shape": "circle", "center": caster.position,
+			"origin": caster.position, "length": e["length"], "radius": e["length"]})
+		return
+	if pattern == "clones" and float(move.get("rapid_attack_seconds", 0.0)) > 0.0:
+		return
 	var center: Vector2 = e["center"]
 	if pattern == "toss":
 		var grabbed = sim.units.get(e["grabbed_id"])
@@ -565,7 +619,7 @@ static func restore_effects(raw: Variant) -> Array:
 	var out: Array = []
 	if raw is Array:
 		for item in raw:
-			if item is Dictionary and PATTERNS.has(String(item.get("pattern", ""))):
+			if item is Dictionary and (item.get("pattern") in REGULAR_EFFECTS or PATTERNS.has(String(item.get("pattern", "")))):
 				var e: Dictionary = item.duplicate()
 				for key in ["center", "direction", "origin"]:
 					e[key] = _vec(e.get(key))

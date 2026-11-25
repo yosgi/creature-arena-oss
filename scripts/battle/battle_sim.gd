@@ -94,7 +94,7 @@ var barrels: Array = []
 # v7 个性持续区域（非碰撞体）：id, def_id, owner, side, position, radius, time_left, interval, tick_left, affects(enemy|ally),
 # vfx, follow, power, type, dot_pct, status, status_duration, heal_pct, move_id, rule_id, partner。由 identity 维护。
 var zones: Array = []
-var ultimate_effects: Array = []       # 持续大招；每 tick 确定性推进
+var ultimate_effects: Array = []       # 持续大招及引导招式；每 tick 确定性推进
 var field_zones: Array = []            # 技能生成的局部场地（不参与碰撞）
 var identity                        # IdentityRules
 var is_over: bool = false
@@ -438,7 +438,7 @@ func state_hash() -> String:
 	for p in projectiles:
 		parts.append([p["id"], p["position"], p["velocity"], p["travel_left"], p.get("weight", 1),
 			p.get("age", 0.0), p.get("bounces", 0), p.get("damage_scale", 1.0), p["owner_id"], p.get("deflected", false)])
-	parts.append([telegraphs, barrels, bubble_bursts])
+	parts.append([telegraphs, barrels, bubble_bursts, ultimate_effects])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
@@ -2029,23 +2029,25 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 
 # 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
 # 记录发射时是否为伙伴（命中时按伙伴倍率结算，即使伙伴已退场）。
-func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "", profile: Dictionary = {}) -> void:
+func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "", profile: Dictionary = {}, spawn: Variant = null) -> void:
 	var pattern := String(profile.get("kind", ""))
 	var speed: float = maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
 	var travel: float = AttackPatterns.reach(profile, mv) * config.get_float("projectiles", "max_travel_factor", 1.0)
 	if pattern == "return":
 		travel *= 2.0
+	if pattern == "fox_fire":
+		travel *= 1.5
 	var lead: float = clampf(config.get_float("projectiles", "aim_lead", 0.0), 0.0, 1.0)
 	var aim: Vector2 = aim_pos
 	if lead > 0.0:
 		var flight: float = u.position.distance_to(aim_pos) / speed
 		aim = aim_pos + aim_vel * flight * lead
-	var dir: Vector2 = aim - u.position
+	var dir: Vector2 = aim - (spawn if spawn is Vector2 else u.position)
 	dir = dir.normalized() if dir.length_squared() > 0.000001 else u.facing
 	if angle_offset != 0.0:
 		dir = dir.rotated(angle_offset)
 		aim = u.position + dir * u.position.distance_to(aim)
-	var from: Vector2 = u.position + dir * u.radius
+	var from: Vector2 = spawn if spawn is Vector2 else u.position + dir * u.radius
 	var pid := "proj_%d" % _next_projectile_id
 	_next_projectile_id += 1
 	var vel: Vector2 = dir * speed
@@ -2322,6 +2324,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 	if amount > 0 and attacker != null:
 		identity.on_hit(self, attacker, target, move_id, amount)
 		identity.on_damaged(self, target, attacker, move_id, amount)
+		if target.has_status("mirror_wall") and mv.get("kind") in ["melee", "dash"] and attacker.is_targetable():
+			identity.deal_fixed(self, target, attacker, "johto_chikorita_reflect", maxi(1, roundi(amount * 0.28)), false)
 		if target.hp <= 0:
 			identity.on_kill(self, attacker, target, move_id)
 		UltimatePatterns.record_damage(self, target, amount)
@@ -2548,6 +2552,9 @@ func _update_projectiles() -> void:
 		var velocity: Vector2 = p["velocity"]
 		if String(p.get("form", "")) != "":
 			var profile: Dictionary = config.attack_pattern(String(p["form"]), String(p["move_id"]))
+			if p.get("pattern") == "fox_fire" and float(p["age"]) < 0.14:
+				p["age"] = float(p["age"]) + tick_delta
+				continue
 			if p.get("pattern", "") == "fork" and float(p["age"]) + TIME_EPSILON >= float(profile["split_after"]):
 				forks.append({"shot": p, "profile": profile})
 				continue
@@ -2582,6 +2589,10 @@ func _update_projectiles() -> void:
 				continue
 			var target = impact["unit"]
 			var barrel: Dictionary = impact["barrel"]
+			if target != null and target.has_status("mirror_wall") and not p.get("deflected", false) and String(p.get("signature_cast_id", "")) == "":
+				p["position"] = point
+				_deflect_projectile(p, target, "johto_chikorita_reflect", 0.82)
+				continue
 			_end_projectile(p, point, reason, target.id if target != null else "", String(barrel.get("id", "")))
 			var owner = units.get(String(p["owner_id"]))
 			if owner != null:
@@ -2892,6 +2903,12 @@ func _resolve_attack_pattern(tele: Dictionary) -> void:
 		if kind == "beam":
 			_report_beam_dodges(tele)
 		AttackPatterns.strike(self, caster, String(tele["move_id"]), profile, tele, int(bool(tele.get("partner", false))))
+
+
+func resolve_regular_pulse(caster, move_id: String, shape: Dictionary) -> void:
+	var profile: Dictionary = config.attack_pattern(caster.form_id, move_id)
+	if not profile.is_empty() and float(shape["length"]) > 0.0:
+		AttackPatterns.strike(self, caster, move_id, profile, shape)
 
 
 func _report_beam_dodges(lane: Dictionary) -> void:

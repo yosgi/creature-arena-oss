@@ -150,6 +150,7 @@
       "range": 125,
       "radius": 85,
       "cooldown": 0,
+      "rapid_attack_seconds": 8.0,
       "vfx_profile": "transform",
       "vfx": "res://assets/effects/particles/magic_02.png",
       "sfx": "hit_heavy",

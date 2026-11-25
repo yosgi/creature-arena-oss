@@ -153,8 +153,9 @@ func cancel_dash(u) -> bool:
 
 # 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
 func update(sim, u, dt: float) -> void:
-	_tick_move_cooldowns(u, dt)
-	u.action_cooldown = maxf(0.0, u.action_cooldown - dt)
+	var attack_time := dt * (2.0 if u.has_status("mirror_transform") else 1.0)
+	_tick_move_cooldowns(u, attack_time)
+	u.action_cooldown = maxf(0.0, u.action_cooldown - attack_time)
 	var mem := _mem(u)
 	if float(mem["barrel_giveup"]) > 0.0:
 		mem["barrel_giveup"] = maxf(0.0, float(mem["barrel_giveup"]) - dt)
@@ -555,6 +556,8 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 		var impact := windup
 		if pattern in ["bomb", "beam"]:
 			impact += float(profile["delay"])
+		elif pattern == "breath":
+			impact += float(profile["interval"])
 		elif kind in ["projectile", "volley"] or pattern == "wave":
 			impact += maxf(0.0, distance - u.radius) / maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
 		elif kind == "dash":
@@ -973,7 +976,7 @@ func _start_attack(sim, u, t: Dictionary, move_id: String, counter: bool = false
 	var mv: Dictionary = sim.config.move(move_id)
 	_stop(u)
 	u.current_move_id = move_id
-	u.action_time_left = float(mv.get("windup", 0.0))
+	u.action_time_left = float(mv.get("windup", 0.0)) * (0.5 if u.has_status("mirror_transform") else 1.0)
 	u.action_cooldown = maxf(0.0, float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 0.0)))) * sim.action_interval_multiplier(u)
 	u.move_cooldowns[move_id] = sim.config.move_cooldown_seconds(mv, u.speed)
 	_face(u, t["pos"])
@@ -983,7 +986,7 @@ func _start_attack(sim, u, t: Dictionary, move_id: String, counter: bool = false
 		"unit_id": u.id,
 		"target_id": String(t["id"]),
 		"move_id": move_id,
-		"windup": float(mv.get("windup", 0.0)),
+		"windup": u.action_time_left,
 		"direction": u.facing if float(mv.get("dash_miss_recovery", 0.0)) > 0.0 or AttackPatterns.locks_facing(profile) or reason == "strafe" else Vector2.ZERO,
 		"counter": counter,
 	}

@@ -1524,6 +1524,25 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	if alpha < 0.025:
 		return
 	match style:
+		"flame_dash":
+			for i in 8:
+				var beat := float(i) / 7.0
+				var q := start + axis * (beat * 66.0 - 15.0) + side * sin(float(i) * 2.1) * 11.0
+				var height := (13.0 + 22.0 * (1.0 - beat)) * sin(PI * clampf(p + 0.19, 0.0, 1.0))
+				ci_flame(self, q, Vector2(0.22 + axis.x * 0.35, -1.0).normalized(), height, alpha)
+		"wing_dash":
+			for sign_x in [-1.0, 1.0]:
+				var wing: Vector2 = side * float(sign_x)
+				var root := start - axis * p * 27.0
+				var edge := root + wing * (40.0 + 18.0 * p) - axis * 35.0 - Vector2(0, 12)
+				draw_colored_polygon(PackedVector2Array([root, root + wing * 25.0 - Vector2(0, 24), edge,
+					root + wing * 31.0 - axis * 31.0, root + wing * 20.0 - axis * 42.0]), Color("9ef5f0", alpha * 0.74))
+				draw_line(root, edge, Color("f1ffff", alpha), 3.6, true)
+		"water_dash":
+			var crest := start.lerp(end, smoothstep(0.0, 0.72, p))
+			draw_water_wall(self, crest, axis, radius * 0.64, p * 0.75, alpha)
+		"jaw":
+			_draw_jaw(start, axis, radius, p, alpha)
 		"toss_charge":
 			var f := smoothstep(0.12, 0.85, p)
 			for offset in [-1.0, 1.0]:
@@ -1703,6 +1722,140 @@ static func draw_tracking_stream(ci: CanvasItem, start: Vector2, end: Vector2, w
 				Color(tint.lightened(0.62), 0.72), 2.0, true)
 		else:
 			ci.draw_line(point + across - axis * trail, point + across, Color(tint.lightened(0.75), 0.68), 2.0, true)
+
+
+func _draw_jaw(center: Vector2, axis: Vector2, radius: float, progress: float, alpha: float) -> void:
+	var side := Vector2.RIGHT.rotated(clampf(axis.x * 0.25, -0.25, 0.25))
+	var up := -side.orthogonal()
+	var gap := lerpf(radius * 0.74, radius * 0.12, smoothstep(0.0, 0.40, progress))
+	for sign_y in [-1.0, 1.0]:
+		var normal := up * float(sign_y)
+		var row := center + normal * gap
+		var bone := PackedVector2Array()
+		for i in 7:
+			var across := float(i) / 3.0 - 1.0
+			bone.append(row + side * across * radius * 0.84 + normal * (1.0 - across * across) * 12.0)
+		draw_polyline(bone, Color("5f365a", alpha), 8.0, true)
+		for i in 5:
+			var across := float(i) * 0.4 - 0.8
+			var root := row + side * across * radius * 0.86 + normal * (1.0 - across * across) * 10.0
+			var tooth := radius * (0.43 if i == 0 or i == 4 else 0.31)
+			draw_colored_polygon(PackedVector2Array([root - side * 6.4, root + side * 6.4,
+				root - normal * tooth + side * across * 3.0]), Color("fff2ca", alpha))
+
+
+static func ci_flame(ci: CanvasItem, foot: Vector2, up: Vector2, height: float, alpha: float) -> void:
+	if height < 1.0:
+		return
+	var side := up.orthogonal()
+	for layer in 2:
+		var size := height * (1.0 if layer == 0 else 0.56)
+		var tint := Color("f96a27", alpha) if layer == 0 else Color("ffdc78", alpha)
+		ci.draw_colored_polygon(PackedVector2Array([foot - side * size * 0.27, foot + up * size * 0.37 - side * size * 0.30,
+			foot + up * size, foot + up * size * 0.58 + side * size * 0.19, foot + side * size * 0.23]), tint)
+
+
+static func draw_water_wall(ci: CanvasItem, at: Vector2, heading: Vector2, half_width: float, clock: float, alpha: float) -> void:
+	var span := heading.orthogonal()
+	if absf(span.x) < 0.36:
+		span.x = 0.36 if span.x >= 0.0 else -0.36
+	var base := PackedVector2Array()
+	var ridge := PackedVector2Array()
+	for i in 11:
+		var t := float(i) / 5.0 - 1.0
+		var ground := at + span * t * half_width + heading * (1.0 - t * t) * 13.0
+		base.append(ground)
+		var height := (10.0 + 27.0 * sqrt(maxf(0, 1.0 - t * t))) * (0.82 + 0.18 * sin(clock * 18.0 + float(i) * 1.6))
+		ridge.append(ground + Vector2(0, -height) - heading * 7.0)
+	var water := Color("2488bd", alpha * 0.85)
+	for i in 10:
+		ci.draw_colored_polygon(PackedVector2Array([base[i], base[i + 1], ridge[i]]), water)
+		ci.draw_colored_polygon(PackedVector2Array([ridge[i], base[i + 1], ridge[i + 1]]), water)
+	ci.draw_polyline(base, Color("64dae8", alpha * 0.77), 5.0, true)
+	ci.draw_polyline(ridge, Color("9ef4ff", alpha), 8.0, true)
+	for i in range(1, 10, 2):
+		var q := ridge[i] + Vector2(0, -5.0 - 3.0 * sin(clock * 19.0 + float(i)))
+		ci.draw_circle(q, 2.0 + float(i % 3), Color("efffff", alpha * 0.9))
+
+
+static func draw_combat_orbit(ci: CanvasItem, at: Vector2, radius: float, age: float, shell: bool) -> void:
+	var alpha := minf(1.0, age * 10.0)
+	var tint := Color("5cdbe7") if shell else Color("e39df7")
+	ci.draw_circle(at, radius, Color(tint, alpha * 0.11))
+	var count := 3 if shell else 4
+	var spin := age * (16.5 if shell else 9.1)
+	for i in count:
+		var angle := spin + TAU * float(i) / float(count)
+		ci.draw_arc(at - Vector2(0, 9), radius * 0.86, angle, angle + 1.03, 18, Color(tint, alpha * 0.72), 8.0 if shell else 5.0, true)
+		var tip := at - Vector2(0, 9) + Vector2.from_angle(angle + 1.03) * radius * 0.86
+		draw_orbit_item(ci, "drop" if shell else "blade", tip, angle + 2.5, 13.0, Color(tint.lightened(0.47), alpha))
+
+
+static func draw_spinning_shell(ci: CanvasItem, center: Vector2, size: float, time: float, alpha: float) -> void:
+	var rotation := time * 17.0
+	var squash := Vector2(1.0, 0.72)
+	var radius := 27.0 * size
+	var texture := PackedVector2Array()
+	for i in 10:
+		texture.append(center + Vector2.from_angle(rotation + TAU * float(i) / 10.0) * radius * squash)
+	ci.draw_colored_polygon(texture, Color("815430", alpha))
+	texture.append(texture[0])
+	ci.draw_polyline(texture, Color("f5e4b1", alpha), 5.5 * size, true)
+	var inner := PackedVector2Array()
+	for i in 6:
+		var ray := Vector2.from_angle(rotation + TAU * float(i) / 6.0) * squash
+		inner.append(center + ray * radius * 0.40)
+		ci.draw_line(center + ray * radius * 0.40, center + ray * radius * 0.88, Color("5a3b2a", alpha), 2.7 * size, true)
+	ci.draw_colored_polygon(inner, Color("ac7847", alpha))
+	inner.append(inner[0])
+	ci.draw_polyline(inner, Color("5a3b2a", alpha), 2.7 * size, true)
+
+
+static func draw_volt_mesh(ci: CanvasItem, center: Vector2, radius: float, clock: float) -> void:
+	var ink := Color("ffe179", 0.73 + 0.19 * sin(clock * 24.0))
+	var frame := PackedVector2Array([center + Vector2(0, -radius), center + Vector2(radius, -7),
+		center + Vector2(0, radius), center + Vector2(-radius, 7), center + Vector2(0, -radius)])
+	ci.draw_polyline(frame, Color("ad722d", 0.9), 5.0, true)
+	ci.draw_polyline(frame, ink, 2.5, true)
+	for i in range(1, 4):
+		var t := float(i) / 4.0
+		ci.draw_line(frame[0].lerp(frame[1], t), frame[3].lerp(frame[2], t), ink, 2.4, true)
+		ci.draw_line(frame[0].lerp(frame[3], t), frame[1].lerp(frame[2], t), ink, 2.4, true)
+
+
+static func draw_mirror_wall(ci: CanvasItem, center: Vector2, heading: Vector2, radius: float) -> void:
+	var at := center + heading * 25.0
+	var edge := heading.orthogonal() * radius
+	var up := Vector2(0, 35)
+	var plate := PackedVector2Array([at - edge - up, at + edge - up, at + edge + up * 0.56, at - edge + up * 0.56])
+	ci.draw_colored_polygon(plate, Color("9bdcff", 0.29))
+	plate.append(plate[0])
+	ci.draw_polyline(plate, Color("dbfbff", 0.80), 3.0, true)
+
+
+static func draw_flame_breath(ci: CanvasItem, start: Vector2, axis: Vector2, reach: float, half: float, clock: float, alpha: float) -> void:
+	if reach < 2.0:
+		return
+	var side := axis.orthogonal()
+	var jet := PackedVector2Array([start])
+	for i in 13:
+		var t := float(i) / 12.0
+		var angle := lerpf(half, -half, t)
+		var length := reach * (0.82 + 0.14 * sin(t * PI) + 0.04 * sin(clock * 32.0 + float(i) * 2.0))
+		jet.append(start + axis.rotated(angle) * length)
+	ci.draw_colored_polygon(jet, Color("e94b1f", alpha * 0.82))
+	ci.draw_colored_polygon(PackedVector2Array([start,
+		start + axis.rotated(half * 0.56) * reach * 0.78, start + axis * reach * 0.91,
+		start + axis.rotated(-half * 0.56) * reach * 0.75]), Color("ff9d38", alpha * 0.84))
+	for i in 15:
+		var along := fposmod(clock * (2.8 + 0.18 * float(i % 3)) + float(i) / 15.0, 1.0)
+		var ray := axis.rotated(sin(float(i) * 2.4) * half * 0.79)
+		var pos := start + ray * reach * along
+		var back := minf(reach * along, 22.0 + 14.0 * along)
+		var edge := ray.orthogonal() * lerpf(1.5, 7.0, along)
+		ci.draw_colored_polygon(PackedVector2Array([pos - ray * back, pos + edge, pos + ray * 7.0 * (1.0 - along), pos - edge]),
+			Color(Color("ffe196").lerp(Color("ff6226"), along), alpha * (0.92 - 0.42 * along)))
+	ci.draw_circle(start, 4.5, Color("fff4bf", alpha * 0.94))
 
 
 static func draw_pressure_stream(ci: CanvasItem, start: Vector2, end: Vector2, width: float, clock: float, alpha: float) -> void:

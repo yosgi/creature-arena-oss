@@ -148,7 +148,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		events[type] = int(events.get(type, 0)) + 1
 	var impact_tick := -1
 	var last_pulse := -1
-	var max_ticks := int(ceil((float(move.get("windup", 0.0)) + (6.8 if ultimate else 3.1)) / sim.tick_delta))
+	var activity := maxf(6.8, float(move.get("rapid_attack_seconds", 0.0)) + 0.8) if ultimate else 3.4
+	var max_ticks := int(ceil((float(move.get("windup", 0.0)) + activity) / sim.tick_delta))
 	var quiet_ticks := int(ceil(0.72 / sim.tick_delta))
 	var last_event := 0
 	for step in range(1, max_ticks + 1):
@@ -159,7 +160,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		sim._tick_shields()
 		sim._tick_statuses()
 		sim.identity.tick(sim, sim.tick_delta)
-		if not ultimate and not caster.current_move_id.is_empty():
+		if (not ultimate and not caster.current_move_id.is_empty()) or (impact_tick > 0 and caster.has_status("mirror_transform")):
 			sim._unit_ai.update(sim, caster, sim.tick_delta)
 		elif reactive != "" and move.has("defense_followup") and not sim.identity.is_displaced(caster):
 			sim._unit_ai._try_defense_followup(sim, caster, sim.tick_delta, true)
@@ -180,6 +181,9 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		if step == impact_tick and pattern == "counter":
 			sim.apply_hit(target, caster, String(target.move_ids[0]))
 			_dispatch()
+		if move.get("status") == "mirror_wall" and caster.has_status("mirror_wall") and not events.has("projectile_launched"):
+			var shot: Dictionary = sim.config.move(INCOMING_SHOT)
+			sim._launch_projectile(target, caster.position, Vector2.ZERO, caster.id, INCOMING_SHOT, shot)
 		_update_view()
 		if step % FRAME_STRIDE == 0:
 			frame += 1
@@ -188,7 +192,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		if ultimate and impact_tick > 0 and sim.ultimate_effects.is_empty() \
 				and step - maxi(impact_tick, last_pulse) > quiet_ticks:
 			break
-		if not ultimate and caster.current_move_id.is_empty() and sim.telegraphs.is_empty() \
+		if not ultimate and caster.current_move_id.is_empty() and sim.telegraphs.is_empty() and sim.ultimate_effects.is_empty() \
 				and sim.projectiles.is_empty() and sim.bubble_bursts.is_empty() and step - last_event > quiet_ticks:
 			break
 	if (ultimate and impact_tick == -1) or not _shows_reaction(reactive, events):
@@ -221,6 +225,8 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 	if ultimate:
 		if move.get("ultimate_pattern") in ["clones", "aura", "counter", "ring", "orbit"]:
 			distance = minf(distance, 89.0)
+		if move.has("rapid_attack_seconds"):
+			distance = caster.radius + target.radius + 23.0
 		if caster.form_id == "venusaur":
 			distance = float(move.get("range", 250.0)) * 0.80
 			direction = Vector2(0.42, -0.91).normalized()
@@ -236,6 +242,8 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 				distance = bodies + clampf(reach * 0.48, 9.0, 34.0)
 			"dash":
 				distance = bodies + minf(float(profile.get("distance", reach)), reach) * 0.72
+			"shell_spin", "orbiting_blades":
+				distance = bodies + reach * 0.53
 			"fan":
 				var count := int(profile.get("count", 1))
 				if count % 2 == 0:

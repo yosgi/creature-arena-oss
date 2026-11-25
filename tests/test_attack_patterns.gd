@@ -20,6 +20,10 @@ func _initialize() -> void:
 	_test_mew_fork()
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
+	_test_continuous_regular_moves()
+	_test_reflect_wall()
+	_test_net_and_fox_fire()
+	_test_mirror_transform_cadence()
 	_test_beam_reply()
 	_test_hydro_guard()
 	_test_reactive_cut()
@@ -87,6 +91,9 @@ func _test_roster() -> void:
 				_check(not sim.projectiles.is_empty(), "%s creates a projectile" % move_id)
 			elif kind in ["beam", "bomb", "combo"]:
 				_check(not sim.telegraphs.is_empty(), "%s creates a timed strike" % move_id)
+			elif kind == "breath":
+				_check(sim.ultimate_effects.size() == 1 and unit.state == "recovering", "%s starts a continuous breath" % move_id)
+				sim.ultimate_effects.clear()
 			elif kind in Pattern.CONTACT:
 				_check(not _events(sim, "attack_pattern_resolved").is_empty(), "%s releases an area attack" % move_id)
 			elif kind == "ward":
@@ -298,6 +305,99 @@ func _test_beams_and_bombs() -> void:
 		sim._update_telegraphs()
 	_check(b.hp == b.max_hp and sim.field_zones.size() == 1 and sim.field_zones[0]["center"] == point,
 		"bomb uses the original marked point, survives the cast and leaves lava")
+
+
+func _test_continuous_regular_moves() -> void:
+	var sim = _duel("charizard", "snorlax", 128.0)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	_cast(sim, a, "ember@charizard")
+	var initial: int = b.hp
+	for tick in 7:
+		Ultimate.tick(sim)
+	_check(b.hp < initial and sim.ultimate_effects.size() == 1, "breath hits during its visible stream")
+	var effect: Dictionary = sim.ultimate_effects[0]
+	var mirror = BattleSim.new(cfg)
+	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+	_check(mirror.ultimate_effects.size() == 1 and mirror.ultimate_effects[0]["origin"] == effect["origin"], "wire snapshot preserves active breath")
+	initial = b.hp
+	b.position = a.position + Vector2(0, 135)
+	for tick in 24:
+		Ultimate.tick(sim)
+	_check(b.hp == initial and sim.ultimate_effects.is_empty(), "a target outside the sweep stops taking damage and breath expires")
+	_cast(sim, a, "ember@charizard")
+	sim.set_unit_state(a, "idle", b.id)
+	Ultimate.tick(sim)
+	_check(sim.ultimate_effects.is_empty(), "an interrupted cast cannot leave its breath behind")
+
+	for row in [["blastoise", "adventure_shell_sweep"], ["mew", "adventure_mirror_petal"]]:
+		sim = _duel(row[0], "snorlax", 63.0)
+		sim.config = cfg.for_adventure()
+		a = sim.get_active_unit("player")
+		b = sim.get_active_unit("opponent")
+		_cast(sim, a, row[1])
+		for tick in 28:
+			Ultimate.tick(sim)
+		_check(_events(sim, "attack_pattern_resolved").size() >= 2, "%s applies repeated area hits" % row[1])
+		if row[0] == "mew":
+			var hp: int = b.hp
+			a.position += Vector2(0, 200)
+			for tick in 12:
+				Ultimate.tick(sim)
+			_check(b.hp == hp, "Mew carries the ring when it moves out of range")
+
+
+func _test_reflect_wall() -> void:
+	var sim = _duel("meganium", "celebi", 105.0)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	a.target_id = a.id
+	_cast(sim, a, "johto_chikorita_reflect")
+	_cast(sim, b, "johto_celebi_ancient_power")
+	for tick in 30:
+		sim._update_projectiles()
+	_check(a.has_status("mirror_wall") and a.hp == a.max_hp and b.hp < b.max_hp,
+		"Reflect sends an incoming projectile back to its owner")
+	_check(_events(sim, "projectile_deflected").size() == 1, "Reflect flips each projectile once")
+
+
+func _test_net_and_fox_fire() -> void:
+	var sim = _duel("raichu", "snorlax", 104.0)
+	sim.config = cfg.for_adventure()
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	_cast(sim, a, "adventure_volt_net")
+	for tick in 16:
+		sim._update_projectiles()
+	_check(b.has_status("rooted") and sim.effective_speed(b) <= 0.01, "Volt Net stops the target's movement on hit")
+	sim = _duel("ninetales", "snorlax", 134.0)
+	sim.config = cfg.for_adventure()
+	a = sim.get_active_unit("player")
+	b = sim.get_active_unit("opponent")
+	_cast(sim, a, "adventure_wandering_ember")
+	_check(sim.projectiles.size() == 5, "Fox fire spawns five projectiles")
+	var points := {}
+	for projectile in sim.projectiles:
+		points[projectile["position"]] = true
+	_check(points.size() == 5, "Fox flames start at five separate points around their caster")
+	for tick in 45:
+		sim._update_projectiles()
+	_check(b.hp < b.max_hp, "the scattered flames steer back toward the target")
+
+
+func _test_mirror_transform_cadence() -> void:
+	var sim = _duel("ditto", "snorlax", 64.0)
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	var mid := "curated_copy_strike"
+	var old: float = cfg.move(mid)["windup"]
+	Ultimate.activate(sim, a, sim.start_signature(a, "curated_mirror_transform", b.position))
+	sim._unit_ai._start_attack(sim, a, sim._unit_ai._target_info(sim, b.id), mid)
+	var before: float = a.move_cooldowns[mid]
+	sim._unit_ai.update(sim, a, sim.tick_delta)
+	_check(a.has_status("mirror_transform") and a.statuses["mirror_transform"] >= 7.9, "Mirror Transform lasts about eight seconds")
+	_check(is_equal_approx(a.action_time_left + sim.tick_delta, old * 0.5) and is_equal_approx(before - a.move_cooldowns[mid], sim.tick_delta * 2.0),
+		"Mirror Transform doubles the windup and cooldown pace")
 
 
 func _test_beam_reply() -> void:
