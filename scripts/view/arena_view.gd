@@ -979,6 +979,11 @@ func handle_event(ev: Dictionary) -> void:
 				{"n": 3 if not is_low_effects() else 2, "len": 18.0, "life": 0.18}, body_k)
 		"projectile_ended":
 			_on_projectile_ended(ev)
+		"projectile_pierced":
+			var ground := to_display(_vec(ev["position"]))
+			var axis := dir_to_display(_vec(ev["direction"])).normalized()
+			_fx.spawn_sparks(ground - Vector2(0, BODY_HEIGHT * 0.5), Color("b9f3ff"), 5, 20.0, 0.25)
+			_ground.wake(ground - axis * 22.0, ground, 15.0)
 		"projectile_cut":
 			var ground := to_display(_vec(ev["position"]))
 			var axis := dir_to_display(_vec(ev["direction"]))
@@ -3491,8 +3496,18 @@ func _draw_field_zones(ci: CanvasItem) -> void:
 			for i in 12:
 				var direction := Vector2.RIGHT.rotated(TAU * float(i) / 12.0)
 				ci.draw_line(center + direction * radius * 0.84, center + direction * radius * 0.94, dial, 2.0)
-			ci.draw_line(center, center + Vector2.UP.rotated(-_time * 1.8) * radius * 0.6, dial, 3.0)
-			ci.draw_line(center, center + Vector2.UP.rotated(-_time * 0.47) * radius * 0.38, dial, 4.0)
+			var interval := float(_move(str(field.get("move_id", ""))).get("field_tick_interval", 0.0))
+			if interval > 0.0:
+				var step := int(field.get("pulse_index", 0))
+				var next := clampf(1.0 - float(field.get("pulse_left", interval)) / interval, 0.0, 1.0)
+				var hand := Vector2.UP.rotated((float(step) + smoothstep(0.45, 1.0, next)) * TAU / 12.0)
+				var flash := (1.0 - smoothstep(0.0, 0.42, next)) * fraction if step > 0 else 0.0
+				ci.draw_arc(center, radius * (0.83 + next * 0.14), 0.0, TAU, 48, Color(col, flash * 0.58), 2.5, true)
+				ci.draw_line(center, center + hand * radius * 0.83, dial, 3.5, true)
+				ci.draw_circle(center, 3.0, dial)
+			else:
+				ci.draw_line(center, center + Vector2.UP.rotated(-_time * 1.8) * radius * 0.6, dial, 3.0)
+				ci.draw_line(center, center + Vector2.UP.rotated(-_time * 0.47) * radius * 0.38, dial, 4.0)
 		elif kind == "electric" or kind == "ice" or kind == "lava":
 			for i in 8:
 				var angle := TAU * float(i) / 8.0 + _time * (0.5 if kind == "electric" else 0.15)

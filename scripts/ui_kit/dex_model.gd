@@ -307,14 +307,17 @@ func form_battle(form_id: String) -> Dictionary:
 		"followup": _adventure_config().section("adventure_followups").get(form_id, {}) if content.adventure_allows(fam) else {},
 		"signature": str(u.signature_move_id),
 		"partner_skill": str(u.partner_skill_id),
-		"signature_cooldown": BattleConfig.signature_charge_seconds(config().card("signature"), config().section("combat"), u.evolution_stage, u.speed),
+		"signature_cooldown": BattleConfig.signature_charge_seconds(config().card("signature"), config().section("combat"), u.evolution_stage, u.speed,
+			(_adventure_config() if content.adventure_allows(fam) else config()).move(u.signature_move_id)),
 	}
 
 
 # 招式定义；v7 形态派生招式（<id>@<form>）在配置中缺失时退回基础招式
-func move_def(move_id: String) -> Dictionary:
-	if move_id.begins_with("adventure_"):
-		return _adventure_config().move(move_id)
+func move_def(move_id: String, use_adventure: bool = false) -> Dictionary:
+	if use_adventure or move_id.begins_with("adventure_"):
+		var adventure_move: Dictionary = _adventure_config().move(move_id)
+		if not adventure_move.is_empty():
+			return adventure_move
 	var m: Dictionary = config().move(move_id)
 	if m.is_empty() and base_move_id(move_id) != move_id:
 		m = config().move(base_move_id(move_id))

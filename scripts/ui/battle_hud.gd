@@ -1965,7 +1965,8 @@ func _signature_cycle_seconds(unit) -> float:
 	var sig: Dictionary = _cfg_section("cards").get("signature", {"charge_seconds": 30.0})
 	var stage := int(_ug(unit, "evolution_stage", 1))
 	var speed := float(_ug(unit, "speed", 0.0))
-	var secs := BattleConfig.signature_charge_seconds(sig, _cfg_section("combat"), stage, speed)
+	var move: Dictionary = _cfg_section("moves").get(_unit_signature_move(str(unit.id)), {})
+	var secs := BattleConfig.signature_charge_seconds(sig, _cfg_section("combat"), stage, speed, move)
 	return maxf(0.1, secs)
 
 

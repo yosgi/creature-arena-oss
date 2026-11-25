@@ -162,7 +162,7 @@ func cancel_dash(u) -> bool:
 # 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
 func update(sim, u, dt: float) -> void:
 	var attack_time := dt * (2.0 if u.has_status("mirror_transform") else 1.0)
-	_tick_move_cooldowns(u, attack_time)
+	_tick_move_cooldowns(u, attack_time / sim.move_cooldown_time_multiplier(u))
 	u.action_cooldown = maxf(0.0, u.action_cooldown - attack_time)
 	var mem := _mem(u)
 	if float(mem["barrel_giveup"]) > 0.0:

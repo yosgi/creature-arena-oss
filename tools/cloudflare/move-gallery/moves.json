@@ -1222,8 +1222,8 @@
         "english": "Ferry Wake",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/131-lapras-adventure_ferry_wake-76920aa67486.webp",
-        "still": "clips/131-lapras-adventure_ferry_wake-76920aa67486-still.webp"
+        "animation": "clips/131-lapras-adventure_ferry_wake-115f81c39fb4.webp",
+        "still": "clips/131-lapras-adventure_ferry_wake-115f81c39fb4-still.webp"
       }
     ],
     "id": "lapras",
@@ -1234,13 +1234,13 @@
   {
     "moves": [
       {
-        "id": "curated_mirror_transform",
+        "id": "curated_mirror_transform@ditto",
         "name": "镜像变身",
         "english": "Mirror Transform",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/132-ditto-curated_mirror_transform-3ed7c32fb94d.webp",
-        "still": "clips/132-ditto-curated_mirror_transform-3ed7c32fb94d-still.webp"
+        "animation": "clips/132-ditto-curated_mirror_transform-ditto-f3e54a4b5ead.webp",
+        "still": "clips/132-ditto-curated_mirror_transform-ditto-f3e54a4b5ead-still.webp"
       },
       {
         "id": "adventure_elastic_snap",
@@ -1248,8 +1248,8 @@
         "english": "Elastic Snap",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/132-ditto-adventure_elastic_snap-586453891f3e.webp",
-        "still": "clips/132-ditto-adventure_elastic_snap-586453891f3e-still.webp"
+        "animation": "clips/132-ditto-adventure_elastic_snap-6b5553ba151d.webp",
+        "still": "clips/132-ditto-adventure_elastic_snap-6b5553ba151d-still.webp"
       },
       {
         "id": "curated_transform",
@@ -2260,8 +2260,8 @@
         "english": "Hex",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/200-misdreavus-johto_misdreavus_hex-5e77b5c1109c.webp",
-        "still": "clips/200-misdreavus-johto_misdreavus_hex-5e77b5c1109c-still.webp"
+        "animation": "clips/200-misdreavus-johto_misdreavus_hex-24dd233ef343.webp",
+        "still": "clips/200-misdreavus-johto_misdreavus_hex-24dd233ef343-still.webp"
       },
       {
         "id": "johto_misdreavus_psybeam",
@@ -2524,8 +2524,8 @@
         "english": "Steel Wing",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/227-skarmory-johto_skarmory_steel_wing-95bda3c04776.webp",
-        "still": "clips/227-skarmory-johto_skarmory_steel_wing-95bda3c04776-still.webp"
+        "animation": "clips/227-skarmory-johto_skarmory_steel_wing-e68d039a4488.webp",
+        "still": "clips/227-skarmory-johto_skarmory_steel_wing-e68d039a4488-still.webp"
       },
       {
         "id": "johto_skarmory_body_press",
@@ -2533,8 +2533,8 @@
         "english": "Body Press",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/227-skarmory-johto_skarmory_body_press-10d4a2c3e1a1.webp",
-        "still": "clips/227-skarmory-johto_skarmory_body_press-10d4a2c3e1a1-still.webp"
+        "animation": "clips/227-skarmory-johto_skarmory_body_press-950cf83ef96f.webp",
+        "still": "clips/227-skarmory-johto_skarmory_body_press-950cf83ef96f-still.webp"
       },
       {
         "id": "adventure_feather_barricade",
@@ -2542,8 +2542,8 @@
         "english": "Feather Barricade",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/227-skarmory-adventure_feather_barricade-1bf23ae39cc7.webp",
-        "still": "clips/227-skarmory-adventure_feather_barricade-1bf23ae39cc7-still.webp"
+        "animation": "clips/227-skarmory-adventure_feather_barricade-0501cb5192ab.webp",
+        "still": "clips/227-skarmory-adventure_feather_barricade-0501cb5192ab-still.webp"
       }
     ],
     "id": "skarmory",
@@ -2862,13 +2862,13 @@
   {
     "moves": [
       {
-        "id": "johto_celebi_trick_room",
+        "id": "johto_celebi_trick_room@celebi",
         "name": "戏法空间",
         "english": "Trick Room",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/251-celebi-johto_celebi_trick_room-2e479cdfd9fc.webp",
-        "still": "clips/251-celebi-johto_celebi_trick_room-2e479cdfd9fc-still.webp"
+        "animation": "clips/251-celebi-johto_celebi_trick_room-celebi-6f594736568b.webp",
+        "still": "clips/251-celebi-johto_celebi_trick_room-celebi-6f594736568b-still.webp"
       },
       {
         "id": "johto_celebi_magical_leaf",

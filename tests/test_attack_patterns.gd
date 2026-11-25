@@ -381,9 +381,10 @@ func _test_ferry_wake_pacing() -> void:
 	_check(sim.projectiles.size() == 1 and b.hp == initial, "Ferry Wake takes time to cross open water")
 	for tick in 23:
 		sim._update_projectiles()
-	_check(sim.projectiles.is_empty() and b.hp < initial and b.has_status("slow"), "Ferry Wake hits once and applies its slow")
-	var ended := _events(sim, "projectile_ended")
-	_check(ended.size() == 1 and Vector2(ended[0]["velocity"]).dot(Vector2.RIGHT) > 0.0, "Wake collapse receives its real travel direction")
+	_check(sim.projectiles.size() == 1 and b.hp < initial and b.has_status("slow"), "Ferry Wake applies its slow and keeps rolling")
+	var impacts := _events(sim, "projectile_pierced")
+	_check(impacts.size() == 1 and Vector2(impacts[0]["direction"]).dot(Vector2.RIGHT) > 0.0,
+		"the splash uses the true direction while the wave travels past the target")
 
 
 func _test_reflect_wall() -> void:

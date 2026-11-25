@@ -909,12 +909,12 @@ func move_cooldown_seconds(move_def: Dictionary, speed: float) -> float:
 	return float(move_def.get("cooldown", 0.0)) * _speed_timing_scale(section("combat"), speed, "move_cooldown_adjustment")
 
 
-static func signature_charge_seconds(card_def: Dictionary, combat: Dictionary, stage: int, speed: float) -> float:
+static func signature_charge_seconds(card_def: Dictionary, combat: Dictionary, stage: int, speed: float, move: Dictionary = {}) -> float:
 	var seconds := float(card_def.get("charge_seconds", 0.0))
 	var stages: Variant = card_def.get("stage_cooldowns", [])
 	if stages is Array and not stages.is_empty():
 		seconds = float(stages[clampi(stage - 1, 0, stages.size() - 1)])
-	return seconds * _speed_timing_scale(combat, speed, "signature_charge_adjustment")
+	return seconds * _speed_timing_scale(combat, speed, "signature_charge_adjustment") * maxf(0.1, float(move.get("charge_time_multiplier", 1.0)))
 
 
 # Use the form's movement stat so a temporary slow, haste, or root does not

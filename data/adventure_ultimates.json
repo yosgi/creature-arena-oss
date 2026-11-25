@@ -10,6 +10,8 @@
     "johto_lugia_aeroblast": {"beam_turn_deg": 88.0, "beam_sweep_deg": 55.0, "beam_style": "wind", "beam_layout": "bounce", "beam_bounce_reach": 120.0}
   },
   "form_signatures": {
+    "ditto": {"charge_time_multiplier": 0.75},
+    "celebi": {"field_cooldown_shift": 0.4, "field_tick_interval": 0.48, "field_duration": 6.0, "power": 10, "windup": 0.82, "radius": 120},
     "butterfree": {"ultimate_pattern": "spikes", "pulse_fx": "silver_wingbeat", "phase_only": true, "leave_field": false, "shape": "line", "range": 214, "width": 80, "lane_strikes": true, "pulse_interval": 0.31, "pulse_count": 3, "pulse_damage_scales": [0.41, 0.55, 0.65], "windup": 0.63, "power": 34},
     "golem": {"ultimate_pattern": "dash", "pulse_fx": "boulder_roll", "phase_only": true, "leave_field": false, "shape": "line", "range": 185, "width": 67, "charge_seconds": 0.75, "windup": 0.78, "power": 51},
     "farfetchd": {"ultimate_pattern": "dash", "pulse_fx": "leek_dive", "phase_only": true, "leave_field": false, "shape": "line", "range": 171, "width": 48, "charge_seconds": 0.36, "windup": 0.59, "power": 42},

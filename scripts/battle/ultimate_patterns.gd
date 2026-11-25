@@ -67,7 +67,8 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			if String(mv.get("ultimate_target", "")) == "time_room":
 				var radius: float = float(effect["radius"])
 				var duration := clampf(float(mv.get("field_duration", 5.0)), 1.0, 7.0)
-				add_field(sim, "time_room", caster, center, radius, duration)
+				var field_move := move_id if mv.has("field_cooldown_shift") else ""
+				add_field(sim, "time_room", caster, center, radius, duration, field_move, "", String(tele.get("id", "")))
 			else:
 				for target in sim.enemy_on_field_units(caster.side):
 					if target.is_targetable() and sim.telegraph_depth(tele, target.position, target.radius) > 0.0:
@@ -219,6 +220,11 @@ static func tick(sim) -> void:
 		var damage: Dictionary = DAMAGE_FIELDS.get(field["kind"], {})
 		if not damage.is_empty():
 			_tick_damage_field(sim, field, float(damage["interval"]), float(damage["scale"]))
+		if field["kind"] == "time_room":
+			var move: Dictionary = sim.config.move(String(field["move_id"]))
+			var interval := float(move.get("field_tick_interval", 0.0))
+			if interval > 0.0:
+				_tick_damage_field(sim, field, interval, 1.0)
 		if String(field["kind"]) == "grass":
 			for unit in sim.all_on_field_units():
 				if unit.is_alive() and unit.position.distance_to(field["center"]) <= float(field["radius"]):
@@ -777,7 +783,7 @@ static func delayed_pulse_radius(move: Dictionary, radius: float, index: int) ->
 	return maxf(20.0, radius + float(move.get("pulse_radius_growth", 0.0)) * index)
 
 
-static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float, move_id: String = "", follow_id: String = "") -> void:
+static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float, move_id: String = "", follow_id: String = "", cast_id: String = "") -> void:
 	if kind in ["fire_vortex", "ember_pool"] or follow_id == caster.id:
 		for i in range(sim.field_zones.size() - 1, -1, -1):
 			if sim.field_zones[i]["kind"] == kind and sim.field_zones[i]["owner_id"] == caster.id:
@@ -796,6 +802,8 @@ static func add_field(sim, kind: String, caster, center: Vector2, radius: float,
 		"radius": radius, "time_left": duration, "duration": duration, "move_id": move_id}
 	if tracked != null:
 		field["follow_id"] = follow_id
+	if not cast_id.is_empty() and not move_id.is_empty():
+		field["cast_id"] = cast_id
 	sim.field_zones.append(field)
 	sim.emit_event("field_zone_started", field.duplicate())
 
@@ -816,10 +824,15 @@ static func _tick_damage_field(sim, field: Dictionary, interval: float, scale: f
 	var owner = sim.units.get(field["owner_id"])
 	if owner == null:
 		return
+	var room: bool = field["kind"] == "time_room"
+	var center: Vector2 = field["center"]
+	if room:
+		field["pulse_index"] = int(field.get("pulse_index", 0)) + 1
 	for enemy in sim.enemy_on_field_units(field["side"]):
-		if enemy.is_targetable() and enemy.position.distance_to(field["center"]) <= float(field["radius"]) + enemy.radius:
-			sim.apply_hit(owner, enemy, field["move_id"], true, -1, scale, false, "", Vector2.ZERO,
-				follows_owner or field["kind"] in ["fire_vortex", "ember_pool"])
+		var reach: float = float(field["radius"]) + (0.0 if room else enemy.radius)
+		if enemy.is_targetable() and enemy.position.distance_to(center) <= reach:
+			sim.apply_hit(owner, enemy, field["move_id"], true, -1, scale, false, String(field.get("cast_id", "")), Vector2.ZERO,
+				follows_owner or field["kind"] in ["fire_vortex", "ember_pool", "time_room"])
 	sim._process_faints()
 
 
@@ -830,14 +843,19 @@ static func in_own_time_room(sim, caster) -> bool:
 	return false
 
 
-static func _field_at(sim, unit) -> String:
+static func _field_zone_at(sim, unit) -> Dictionary:
 	if unit == null:
-		return ""
+		return {}
 	for i in range(sim.field_zones.size() - 1, -1, -1):
 		var z: Dictionary = sim.field_zones[i]
 		if z["kind"] not in ["fire_vortex", "ember_pool"] and unit.position.distance_to(z["center"]) <= float(z["radius"]):
-			return String(z["kind"])
-	return ""
+			return z
+	return {}
+
+
+static func _field_at(sim, unit) -> String:
+	return String(_field_zone_at(sim, unit).get("kind", ""))
+
 
 static func speed_mult(sim, unit) -> float:
 	for field in sim.field_zones:
@@ -846,8 +864,23 @@ static func speed_mult(sim, unit) -> float:
 			return 0.63
 	return 1.15 if _field_at(sim, unit) == "water" and unit.has_type("water") else 1.0
 
+static func _room_shift(sim, field: Dictionary) -> float:
+	if field.get("kind") != "time_room":
+		return 0.0
+	return clampf(float(sim.config.move(String(field.get("move_id", ""))).get("field_cooldown_shift", 0.0)), 0.0, 0.8)
+
+
+static func cooldown_time_multiplier(sim, unit) -> float:
+	for i in range(sim.field_zones.size() - 1, -1, -1):
+		var field: Dictionary = sim.field_zones[i]
+		var shift := _room_shift(sim, field)
+		if shift > 0.0 and unit.position.distance_to(field["center"]) <= float(field["radius"]):
+			return 1.0 - shift if sim.same_team(field["side"], unit.side) else 1.0 + shift
+	return 1.0
+
 static func action_interval_mult(sim, unit) -> float:
-	if _field_at(sim, unit) != "time_room":
+	var field := _field_zone_at(sim, unit)
+	if field.get("kind") != "time_room" or _room_shift(sim, field) > 0.0:
 		return 1.0
 	return 0.78 if unit.speed <= TIME_ROOM_SPEED else 1.22
 

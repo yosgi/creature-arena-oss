@@ -2908,7 +2908,7 @@
       "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
       "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
     },
-    "johto_celebi_trick_room": {
+    "johto_celebi_trick_room@celebi": {
       "details": {
         "english": {
           "damage": [
@@ -2918,26 +2918,42 @@
             ],
             [
               "Base power",
-              "No direct damage"
+              "10"
             ],
             [
               "Field duration",
-              "5.3 s"
+              "6 s"
+            ],
+            [
+              "Allied cooldown duration",
+              "60%"
+            ],
+            [
+              "Enemy cooldown duration",
+              "140%"
+            ],
+            [
+              "Damage interval per clock step",
+              "0.48 s"
+            ],
+            [
+              "Total hit checks",
+              "12"
             ],
             [
               "Ultimate charge",
               "27.84 s"
             ]
           ],
-          "show_formula_note": false,
+          "show_formula_note": true,
           "visuals": [
             [
               "Windup",
-              "1.08 s"
+              "0.82 s"
             ],
             [
               "What to watch",
-              "The field stays in place. Crossing its boundary changes a unit's attack cadence."
+              "Each step of the hand flashes the dial and damages enemies inside."
             ]
           ]
         },
@@ -2949,32 +2965,48 @@
             ],
             [
               "基础威力",
-              "无直接伤害"
+              "10"
             ],
             [
               "场地持续",
-              "5.3 秒"
+              "6 秒"
+            ],
+            [
+              "友方冷却",
+              "60%"
+            ],
+            [
+              "敌方冷却",
+              "140%"
+            ],
+            [
+              "每格伤害间隔",
+              "0.48 秒"
+            ],
+            [
+              "总判定次数",
+              "12"
             ],
             [
               "大招充能",
               "27.84 秒"
             ]
           ],
-          "show_formula_note": false,
+          "show_formula_note": true,
           "visuals": [
             [
               "出手前摇",
-              "1.08 秒"
+              "0.82 秒"
             ],
             [
               "动图看点",
-              "地上的区域边界固定，单位进出边缘时会改变出手节拍。"
+              "分针每推进一格，时钟环闪一次，对环内敌人结算伤害。"
             ]
           ]
         }
       },
-      "english": "Open a fixed time field for 5.3 seconds. Inside, base movement Speed up to 100 shortens the shared interval between attacks by 22%. Faster units wait 22% longer. Both teams are affected.",
-      "name": "展开固定戏法空间 5.3 秒。范围内基础移速不超过 100 的单位，通用出手间隔缩短 22%，更快的单位延长 22%。双方都受影响。"
+      "english": "Open a six-second clock field. Allied move cooldowns inside are 40% shorter and enemy move cooldowns are 40% longer. Each tick of the hand damages enemies in the field.",
+      "name": "展开六秒时钟场地。场内友方技能冷却缩短 40%，敌方延长 40%。分针每前进一格，对场内敌人造成一次伤害。"
     }
   },
   "charizard": {
@@ -3977,12 +4009,16 @@
               "125%"
             ],
             [
+              "Defense stolen on a damaging hit",
+              "1 stage · 4 s"
+            ],
+            [
               "Projectile counter",
               "Up to 1 light shots · reflected damage 54%"
             ],
             [
               "Cooldown",
-              "1.35 s"
+              "2.6 s"
             ]
           ],
           "show_formula_note": true,
@@ -4012,12 +4048,16 @@
               "125%"
             ],
             [
+              "命中吸取防御",
+              "一阶 · 4 秒"
+            ],
+            [
               "弹幕反制",
               "最多处理 1 发轻弹，反弹伤害倍率 54%"
             ],
             [
               "招式冷却",
-              "1.35 秒"
+              "2.6 秒"
             ]
           ],
           "show_formula_note": true,
@@ -4033,8 +4073,8 @@
           ]
         }
       },
-      "english": "Stretch forward for a quick strike that can send one light shot back.",
-      "name": "身体拉长快速前甩，能拨回一道轻弹。"
+      "english": "Stretch forward to strike and reflect one light shot. A damaging hit steals one Defense stage for four seconds.",
+      "name": "拉长身体向前甩击，可反弹一道轻弹。命中造成伤害后，吸取对手一阶防御，持续四秒。"
     },
     "curated_copy_strike": {
       "details": {
@@ -4136,7 +4176,7 @@
       "english": "A game-specific strike for Ditto.",
       "name": "本作给百变怪设计的打击。"
     },
-    "curated_mirror_transform": {
+    "curated_mirror_transform@ditto": {
       "details": {
         "english": {
           "damage": [
@@ -4162,7 +4202,7 @@
             ],
             [
               "Ultimate charge",
-              "31.77 s"
+              "23.83 s"
             ]
           ],
           "show_formula_note": true,
@@ -4201,7 +4241,7 @@
             ],
             [
               "大招充能",
-              "31.77 秒"
+              "23.83 秒"
             ]
           ],
           "show_formula_note": true,
@@ -10208,11 +10248,23 @@
             ],
             [
               "Base power",
-              "9"
+              "12"
             ],
             [
               "Regular move multiplier",
               "125%"
+            ],
+            [
+              "On wall impact",
+              "Two returning waves"
+            ],
+            [
+              "Damage scale per returning wave",
+              "55%"
+            ],
+            [
+              "Return travel distance",
+              "185"
             ],
             [
               "Applied status",
@@ -10231,7 +10283,7 @@
             ],
             [
               "What to watch",
-              "The wave advances across the ground and hits along its path."
+              "The wave rolls through enemies, then splits into two independent waves at the wall."
             ]
           ]
         },
@@ -10243,11 +10295,23 @@
             ],
             [
               "基础威力",
-              "9"
+              "12"
             ],
             [
               "普通招式倍率",
               "125%"
+            ],
+            [
+              "碰墙分出",
+              "两道折返水浪"
+            ],
+            [
+              "每道折返水浪倍率",
+              "55%"
+            ],
+            [
+              "折返最远距离",
+              "185"
             ],
             [
               "附带状态",
@@ -10266,13 +10330,13 @@
             ],
             [
               "动图看点",
-              "波前沿地面向前推进，命中取决于波前经过的位置。"
+              "水墙掠过对手后继续前进，撞到场边时分出的两道小浪各自判定。"
             ]
           ]
         }
       },
-      "english": "Send a rolling wall of water that overwhelms light shots and slows on contact.",
-      "name": "推出翻卷的水墙，可压过轻弹，命中会减速。"
+      "english": "Roll a water wall through enemies, slowing them on contact. At the wall, it splits into two smaller waves that travel back into the arena.",
+      "name": "水墙命中后继续推进，并减速命中的对手。碰到场边时分成两道小浪，折返进入场内。"
     },
     "canon_ice_beam@lapras": {
       "details": {
@@ -12955,6 +13019,22 @@
               "125%"
             ],
             [
+              "Projectiles",
+              "2"
+            ],
+            [
+              "Successive hits on one target",
+              "104.4% / 59.04%"
+            ],
+            [
+              "Projectiles against marked enemies",
+              "4.0"
+            ],
+            [
+              "Successive hits against the same marked enemy",
+              "104.4% / 59.04% / 41.76% / 32.4%"
+            ],
+            [
               "Cooldown",
               "2.83 s"
             ]
@@ -12967,7 +13047,7 @@
             ],
             [
               "What to watch",
-              "The projectile curves back. Watch the direction of the outward and returning paths."
+              "Watch two wisps fire first, then four after the target is marked."
             ]
           ]
         },
@@ -12986,6 +13066,22 @@
               "125%"
             ],
             [
+              "弹道数量",
+              "2"
+            ],
+            [
+              "同轮命中同一目标",
+              "104.4% / 59.04%"
+            ],
+            [
+              "带印记时弹道数",
+              "4.0"
+            ],
+            [
+              "带印记时连续命中同一目标",
+              "104.4% / 59.04% / 41.76% / 32.4%"
+            ],
+            [
               "招式冷却",
               "2.83 秒"
             ]
@@ -12998,13 +13094,13 @@
             ],
             [
               "动图看点",
-              "飞出的弹道会转弯折返，两段都要留意行进方向。"
+              "先看两道幽火，再看恐惧印记出现后射出的四道幽火。"
             ]
           ]
         }
       },
-      "english": "Fires a projectile that arcs back toward its launch point.",
-      "name": "弹道飞出后转弯，返回发射点。"
+      "english": "Launch two wisps. An enemy with lowered Attack is marked and draws four wisps instead, with extra Ghost damage on a hit.",
+      "name": "平时射出两团幽火。目标攻击下降时视为带有印记，改为射出四团，命中还可追加幽灵系伤害。"
     },
     "johto_misdreavus_psybeam": {
       "details": {
@@ -17073,6 +17169,10 @@
               "63.8% / 36.08% / 25.52%"
             ],
             [
+              "Own Defense stages per damaging hit",
+              "+2 · 2.4 s"
+            ],
+            [
               "Cooldown",
               "5.28 s"
             ]
@@ -17112,6 +17212,10 @@
               "63.8% / 36.08% / 25.52%"
             ],
             [
+              "每次命中自身防御阶段",
+              "+2 · 2.4 秒"
+            ],
+            [
               "招式冷却",
               "5.28 秒"
             ]
@@ -17129,8 +17233,8 @@
           ]
         }
       },
-      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
-      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+      "english": "Fire a spread of heavy steel feathers. Each feather that damages a foe adds two Defense stages for 2.4 seconds.",
+      "name": "扇形抛出沉重钢羽。每枚钢羽命中并造成伤害后，提升自身两阶防御，持续2.4 秒。"
     },
     "johto_skarmory_body_press": {
       "details": {
@@ -17147,6 +17251,10 @@
             [
               "Regular move multiplier",
               "125%"
+            ],
+            [
+              "Own Defense stages per damaging hit",
+              "+2 · 2.4 s"
             ],
             [
               "Cooldown",
@@ -17180,6 +17288,10 @@
               "125%"
             ],
             [
+              "每次命中自身防御阶段",
+              "+2 · 2.4 秒"
+            ],
+            [
               "招式冷却",
               "3.7 秒"
             ]
@@ -17197,8 +17309,8 @@
           ]
         }
       },
-      "english": "A close crush whose damage scales with Defense, including temporary Defense changes.",
-      "name": "近身压制。伤害随自身防御变化，临时防御增减也会影响输出。"
+      "english": "Crush a nearby foe using your Defense for damage. Every damaging hit adds two Defense stages for 2.4 seconds.",
+      "name": "用自身防御计算扑击伤害。每次命中并造成伤害后，提升自身两阶防御，持续2.4 秒。"
     },
     "johto_skarmory_brave_bird@skarmory": {
       "details": {
@@ -17293,6 +17405,10 @@
               "125%"
             ],
             [
+              "Own Defense stages per damaging hit",
+              "+1 · 2.4 s"
+            ],
+            [
               "Projectile counter",
               "Up to 3 light shots · reflected damage 65%"
             ],
@@ -17328,6 +17444,10 @@
               "125%"
             ],
             [
+              "每次命中自身防御阶段",
+              "+1 · 2.4 秒"
+            ],
+            [
               "弹幕反制",
               "最多处理 3 发轻弹，反弹伤害倍率 65%"
             ],
@@ -17349,8 +17469,8 @@
           ]
         }
       },
-      "english": "A close steel slash. On a damaging hit, briefly raises Skarmory’s Defense.",
-      "name": "近身钢翼斩击，实际命中后短暂提高盔甲鸟的防御。"
+      "english": "Slash at close range. Every damaging hit grants one Defense stage for 2.4 seconds.",
+      "name": "近身挥出钢翼。每次命中并造成伤害后，提升自身一阶防御，持续2.4 秒。"
     }
   },
   "sneasel": {

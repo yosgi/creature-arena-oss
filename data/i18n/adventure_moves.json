@@ -1,5 +1,12 @@
 {
   "en": {
+    "move.johto_celebi_trick_room@celebi.adventure_desc": "Open a six-second clock field. Allied move cooldowns inside are 40% shorter and enemy move cooldowns are 40% longer. Each tick of the hand damages enemies in the field.",
+    "move.johto_skarmory_body_press.adventure_desc": "Crush a nearby foe using your Defense for damage. Every damaging hit adds two Defense stages for 2.4 seconds.",
+    "move.johto_skarmory_steel_wing.adventure_desc": "Slash at close range. Every damaging hit grants one Defense stage for 2.4 seconds.",
+    "move.johto_misdreavus_hex.adventure_desc": "Launch two wisps. An enemy with lowered Attack is marked and draws four wisps instead, with extra Ghost damage on a hit.",
+    "move.adventure_ferry_wake.adventure_desc": "Roll a water wall through enemies, slowing them on contact. At the wall, it splits into two smaller waves that travel back into the arena.",
+    "move.adventure_feather_barricade.adventure_desc": "Fire a spread of heavy steel feathers. Each feather that damages a foe adds two Defense stages for 2.4 seconds.",
+    "move.adventure_elastic_snap.adventure_desc": "Stretch forward to strike and reflect one light shot. A damaging hit steals one Defense stage for four seconds.",
     "move.adventure_silk_snare": "Silk Snare",
     "move.adventure_silk_snare.desc": "Launch a silk strand that briefly roots on contact.",
     "move.canon_megahorn@nidoking.adventure_desc": "Charge forward with a spinning horn drill. A hit pushes the target away.",
@@ -237,6 +244,13 @@
     "move.canon_inferno@rapidash": "Galloping Inferno"
   },
   "zh_CN": {
+    "move.johto_celebi_trick_room@celebi.adventure_desc": "展开六秒时钟场地。场内友方技能冷却缩短 40%，敌方延长 40%。分针每前进一格，对场内敌人造成一次伤害。",
+    "move.johto_skarmory_body_press.adventure_desc": "用自身防御计算扑击伤害。每次命中并造成伤害后，提升自身两阶防御，持续2.4 秒。",
+    "move.johto_skarmory_steel_wing.adventure_desc": "近身挥出钢翼。每次命中并造成伤害后，提升自身一阶防御，持续2.4 秒。",
+    "move.johto_misdreavus_hex.adventure_desc": "平时射出两团幽火。目标攻击下降时视为带有印记，改为射出四团，命中还可追加幽灵系伤害。",
+    "move.adventure_ferry_wake.adventure_desc": "水墙命中后继续推进，并减速命中的对手。碰到场边时分成两道小浪，折返进入场内。",
+    "move.adventure_feather_barricade.adventure_desc": "扇形抛出沉重钢羽。每枚钢羽命中并造成伤害后，提升自身两阶防御，持续2.4 秒。",
+    "move.adventure_elastic_snap.adventure_desc": "拉长身体向前甩击，可反弹一道轻弹。命中造成伤害后，吸取对手一阶防御，持续四秒。",
     "move.adventure_silk_snare": "缠丝绊足",
     "move.adventure_silk_snare.desc": "弹出一股虫丝，碰到对手时短暂定身。",
     "move.canon_megahorn@nidoking.adventure_desc": "尖角卷起钻头状气流，沿直线突进，命中会把对手顶开。",

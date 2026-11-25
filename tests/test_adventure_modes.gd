@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_check(config.section("creatures").keys().size() > content.adventure_roster.size(), "full roster includes further families")
 	_test_adventure_content()
 	_test_adventure_loadouts()
+	_test_move_gallery_coverage()
 	_test_active_evasion()
 	_test_defensive_followups()
 	_test_movement_reactions()
@@ -94,6 +95,32 @@ func _test_adventure_content() -> void:
 	_check(beam_routes.size() >= 10, "at least ten adventure routes can answer a beam")
 	for kind in ["fan", "homing", "ricochet", "fork", "wave", "beam", "bomb", "combo", "spin", "ward"]:
 		_check(kinds.has(kind), "adventure keeps combat pattern: %s" % kind)
+
+
+func _test_move_gallery_coverage() -> void:
+	var gallery: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tools/cloudflare/move-gallery/moves.json"))
+	_check(gallery is Array, "the move gallery has a valid manifest")
+	if not gallery is Array:
+		return
+	var entries := {}
+	for form in gallery:
+		_check(not entries.has(form["id"]), "the move gallery lists each form once: %s" % form["id"])
+		entries[form["id"]] = form["moves"]
+	var adventure = config.for_adventure()
+	var final_forms := {}
+	for family in content.adventure_roster:
+		var creature: Dictionary = adventure.creature(family)
+		var unit := BattleUnit.new()
+		unit.setup("gallery", "player", 0, family, creature)
+		unit.apply_stage(creature, BattleUnit.max_stage_of(creature))
+		final_forms[unit.form_id] = true
+		var expected := Array(unit.move_ids)
+		if not unit.signature_move_id.is_empty():
+			expected.push_front(unit.signature_move_id)
+		var clips: Array = entries.get(unit.form_id, [])
+		_check(clips.map(func(clip: Dictionary) -> String: return clip["id"]) == expected,
+			"the move gallery has the playable moves for %s" % unit.form_id)
+	_check(entries.size() == final_forms.size(), "the move gallery only includes final forms of released Adventure routes")
 
 
 func _test_adventure_loadouts() -> void:

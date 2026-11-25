@@ -150,6 +150,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 
 	if ultimate:
 		var point: Vector2 = caster.position if move.get("ultimate_target", "") in ["self_buff", "time_room"] or pattern == "healing" else target.position
+		if move.has("field_cooldown_shift"):
+			point = caster.position.lerp(target.position, 0.5)
 		sim.start_signature(caster, mid, point)
 	elif not _start_regular(mid, move, reactive):
 		return {}
@@ -168,6 +170,10 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	var demo_started := false
 	var mirror_shots := 0
 	var mirror_next := 0.0
+	var mark_state := 0
+	var show_mark: bool = profile.has("marked_count")
+	if show_mark:
+		max_ticks = maxi(max_ticks, int(ceil(5.5 / sim.tick_delta)))
 	var vortex_start: Vector2 = target.position
 	var vortex_side: Vector2 = caster.position.direction_to(target.position).orthogonal()
 	var sand_start: Vector2 = caster.position
@@ -209,6 +215,14 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 			sim._unit_ai._try_defense_followup(sim, caster, sim.tick_delta, true)
 		if show_followup and tuning["style"] == "pouch_reply" and sim.is_protected(caster) and not events.has("protect_blocked"):
 			sim.apply_hit(target, caster, INCOMING_SHOT)
+		if show_mark and caster.current_move_id.is_empty() and sim.projectiles.is_empty():
+			if mark_state == 0 and sim.elapsed >= 1.60:
+				var seal := "adventure_dread_seal"
+				if _start_regular(seal, sim.config.move(seal), ""):
+					mark_state = 1
+			elif mark_state == 1 and target.has_status(String(profile["mark_status"])):
+				if _start_regular(mid, move, ""):
+					mark_state = 2
 		Followups.tick(sim, caster)
 		sim._tick_bubble_bursts()
 		sim._update_projectiles()
@@ -239,15 +253,17 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 			if not await _photo(case_dir, frame):
 				return {}
 		if ultimate and impact_tick > 0 and sim.ultimate_effects.is_empty() \
+				and (not move.has("field_tick_interval") or sim.field_zones.is_empty()) \
 				and step - maxi(impact_tick, last_pulse) > quiet_ticks:
 			break
 		if not ultimate and caster.current_move_id.is_empty() and sim.telegraphs.is_empty() and sim.ultimate_effects.is_empty() \
 				and sim.projectiles.is_empty() and sim.bubble_bursts.is_empty() and step - last_event > quiet_ticks \
+				and (not show_mark or mark_state == 2) \
 				and (not bool(move.get("copy_appearance", false)) or (copied_attack and not caster.identity_state.has("appearance"))) \
 				and (not bool(profile.get("trap_only", false)) or sim.field_zones.is_empty()):
 			break
 	if (ultimate and impact_tick == -1) or not _shows_reaction(reactive, events) \
-			or (show_followup and not events.has("move_followup_strike")):
+			or (show_followup and not events.has("move_followup_strike")) or (show_mark and mark_state != 2):
 		return {}
 	var name_zh: String = training.content.form_name(id)
 	var move_zh := Loc.move_name(mid)
@@ -296,8 +312,11 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 		var reach := Attacks.reach(profile, move)
 		var bodies: float = caster.radius + target.radius
 		if mid == "adventure_ferry_wake":
-			distance = minf(reach * 0.99, 177.0)
-			direction = Vector2(0.63, -0.78).normalized()
+			caster.position = Vector2(sim.arena.size.x - 238.0, 355.0)
+			distance = minf(reach * 0.85, 154.0)
+			direction = Vector2(1.0, -0.10).normalized()
+		if mid == "adventure_feather_barricade":
+			distance = 86.0
 		match String(profile.get("kind", move.get("kind", ""))):
 			"melee", "cleave", "spin", "thrust", "combo":
 				distance = bodies + clampf(reach * 0.48, 9.0, 34.0)
@@ -387,7 +406,7 @@ func _update_view() -> void:
 
 func _photo(case_dir: String, frame: int) -> bool:
 	await process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false)
 	var pic := root.get_texture().get_image()
 	if pic == null or pic.is_empty():
 		push_error("No image for " + case_dir)

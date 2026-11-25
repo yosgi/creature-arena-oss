@@ -216,15 +216,16 @@ func _tick_signature(sim, side: String, dt: float) -> void:
 		return
 	if u.signature_move_id == "" or sim.config.move(u.signature_move_id).is_empty():
 		return
+	var cooldown_tick: float = dt / sim.move_cooldown_time_multiplier(u)
 	if u.signature_cooldown > TIME_EPSILON:
-		var rest: float = u.signature_cooldown - dt
+		var rest: float = u.signature_cooldown - cooldown_tick
 		u.signature_cooldown = rest if rest > TIME_EPSILON else 0.0
 		return
 	var was_ready: bool = u.signature_charge >= 1.0 - TIME_EPSILON
 	if not was_ready:
-		var secs := BattleConfig.signature_charge_seconds(sim.config.card("signature"), sim.config.section("combat"), u.evolution_stage, u.speed)
+		var secs := BattleConfig.signature_charge_seconds(sim.config.card("signature"), sim.config.section("combat"), u.evolution_stage, u.speed, sim.config.move(u.signature_move_id))
 		if secs > 0.0:
-			u.signature_charge = minf(1.0, u.signature_charge + dt / secs)
+			u.signature_charge = minf(1.0, u.signature_charge + cooldown_tick / secs)
 		_check_signature_ready(sim, u)
 
 

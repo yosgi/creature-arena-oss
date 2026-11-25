@@ -74,6 +74,9 @@ const SPECIAL_VISUALS := {
 	"canon_future_sight@mew": ["念力残影逐步聚拢，最后都落在同一个标记。", "Psychic afterimages converge on the same marked spot."],
 	"canon_future_sight@mewtwo": ["念力向标记中心压紧，短暂停顿后集中爆发。", "Psychic energy compresses at the marked center before a sharp impact."],
 	"johto_meganium_synthesis@meganium": ["阳光覆盖的范围每隔一拍亮一下，同时治疗友方并伤害敌方。", "Sunlight pulses in the marked area, healing allies and damaging enemies with each pulse."],
+	"johto_celebi_trick_room@celebi": ["分针每推进一格，时钟环闪一次，对环内敌人结算伤害。", "Each step of the hand flashes the dial and damages enemies inside."],
+	"adventure_ferry_wake": ["水墙掠过对手后继续前进，撞到场边时分出的两道小浪各自判定。", "The wave rolls through enemies, then splits into two independent waves at the wall."],
+	"johto_misdreavus_hex": ["先看两道幽火，再看恐惧印记出现后射出的四道幽火。", "Watch two wisps fire first, then four after the target is marked."],
 	"johto_celebi_trick_room": ["地上的区域边界固定，单位进出边缘时会改变出手节拍。", "The field stays in place. Crossing its boundary changes a unit's attack cadence."],
 	"adventure_alternating_jabs": ["左右交替出拳，四次拳迹各对一段命中，最后一拳的冲击稍重。", "Four alternating punch trails mark the individual hits, with a heavier last impact."],
 	"canon_megahorn@nidoking": ["紫色螺旋在尖角前旋转，随尼多王一起突进；顶中后对手会被推开。", "A violet drill spins ahead of Nidoking's horn. The charge shoves its target on contact."],
@@ -129,7 +132,7 @@ static func build(config, unit, move_id: String, move: Dictionary, profile: Dict
 		_regular_facts(damage, config, move, profile, kind, english)
 	_add_status(damage, config, move, profile, english)
 	_add_followup(damage, config.section("adventure_followups").get(unit.form_id, {}), move_id, english)
-	var cooldown: float = Config.signature_charge_seconds(config.card("signature"), config.section("combat"), unit.evolution_stage, unit.speed) if signature else config.move_cooldown_seconds(move, unit.speed)
+	var cooldown: float = Config.signature_charge_seconds(config.card("signature"), config.section("combat"), unit.evolution_stage, unit.speed, move) if signature else config.move_cooldown_seconds(move, unit.speed)
 	if cooldown > 0.0:
 		_fact(damage, english, "大招充能" if signature else "招式冷却", "Ultimate charge" if signature else "Cooldown", _seconds(cooldown, english))
 	var windup := float(move.get("windup", 0.0))
@@ -187,6 +190,21 @@ static func _regular_facts(rows: Array, config, move: Dictionary, profile: Dicti
 		_fact(rows, english, "伤害间隔", "Damage interval", _seconds(float(field["interval"]), english))
 	if interval > 0.0:
 		_fact(rows, english, "间隔", "Interval", _seconds(interval, english))
+	if profile.has("marked_count"):
+		_fact(rows, english, "带印记时弹道数", "Projectiles against marked enemies", str(profile["marked_count"]))
+		var marked_scales: Array = []
+		for i in int(profile["marked_count"]):
+			marked_scales.append(scale * float(Sim.SCATTER_DAMAGE[mini(i, Sim.SCATTER_DAMAGE.size() - 1)]))
+		_fact(rows, english, "带印记时连续命中同一目标", "Successive hits against the same marked enemy", _scales(marked_scales))
+	if profile.get("wall_split", false):
+		_fact(rows, english, "碰墙分出", "On wall impact", "两道折返水浪" if not english else "Two returning waves")
+		_fact(rows, english, "每道折返水浪倍率", "Damage scale per returning wave", _percent(float(profile["wall_split_scale"])))
+		_fact(rows, english, "折返最远距离", "Return travel distance", _number(float(profile["wall_split_travel"])))
+	if move.has("hit_defense_stages"):
+		_fact(rows, english, "每次命中自身防御阶段", "Own Defense stages per damaging hit", "+%d · %s" % [int(move["hit_defense_stages"]), _seconds(float(move["hit_defense_duration"]), english)])
+	if move.has("steal_defense_duration"):
+		_fact(rows, english, "命中吸取防御", "Defense stolen on a damaging hit",
+			("1 stage · " if english else "一阶 · ") + _seconds(float(move["steal_defense_duration"]), english))
 	var duration := float(profile.get("field_duration", profile.get("duration", 0.0)))
 	if kind == "rebound_combo":
 		_fact(rows, english, "随机连击", "Random combo length", "3–5 hits" if english else "3～5 击")
@@ -219,7 +237,16 @@ static func _signature_facts(rows: Array, move: Dictionary, effect: Dictionary, 
 		if move.get("ultimate_pattern") == "cannon":
 			_fact(rows, english, "重弹命中倍率", "Projectile hit scale", _percent(1.0))
 		if move.get("ultimate_target") == "time_room":
-			_fact(rows, english, "场地持续", "Field duration", _seconds(clampf(float(move.get("field_duration", 5.0)), 1.0, 7.0), english))
+			var duration := clampf(float(move.get("field_duration", 5.0)), 1.0, 7.0)
+			_fact(rows, english, "场地持续", "Field duration", _seconds(duration, english))
+			var shift := float(move.get("field_cooldown_shift", 0.0))
+			if shift > 0.0:
+				_fact(rows, english, "友方冷却", "Allied cooldown duration", _percent(1.0 - shift))
+				_fact(rows, english, "敌方冷却", "Enemy cooldown duration", _percent(1.0 + shift))
+			var tick := float(move.get("field_tick_interval", 0.0))
+			if tick > 0.0:
+				_fact(rows, english, "每格伤害间隔", "Damage interval per clock step", _seconds(tick, english))
+				_fact(rows, english, "总判定次数", "Total hit checks", str(ceili(duration / tick) - 1))
 		return
 	var duration := float(effect["duration"])
 	var interval := float(effect["interval"])

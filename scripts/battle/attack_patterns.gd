@@ -120,7 +120,11 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 	if kind in ["burst", "stagger"]:
 		sim._start_bubble_burst(u, aim, target, move_id, move, profile)
 		return
-	var spread := deg_to_rad(float(profile.get("spread", 0.0)))
+	var aim_spread := float(profile.get("spread", 0.0))
+	if target != null and profile.has("mark_status") and target.has_status(String(profile["mark_status"])):
+		count = int(profile["marked_count"])
+		aim_spread = float(profile.get("marked_spread", aim_spread))
+	var spread := deg_to_rad(aim_spread)
 	var offset := deg_to_rad(float(profile.get("offset", 0.0)))
 	var velocity: Vector2 = target.velocity if target != null else Vector2.ZERO
 	if kind == "ricochet" and bool(profile.get("bank_shot", false)) and target != null:
@@ -128,7 +132,7 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 		if reflected_aim != aim:
 			aim = reflected_aim
 			velocity = Vector2.ZERO
-	if kind == "fan" and count > 1 or kind == "fork":
+	if (kind == "fan" and count > 1) or kind == "fork" or profile.get("wall_split", false):
 		profile = sim.scatter_profile(profile)
 	for shot in count:
 		var angle := offset

@@ -624,7 +624,7 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 
 # 一个招式：标题 + 效果行（属性 · 类型 · 威力 · 状态 · 冷却）+ 一句招式说明
 func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String, unit_data: Dictionary) -> void:
-	var m: Dictionary = model.move_def(move_id)
+	var m: Dictionary = model.move_def(move_id, slot != "partner" and unit_data.get("adventure_move", "") != "")
 	var head := _label(v, title, 26, UiStyle.WHITE)
 	head.name = "Move_%s_%s" % [slot, move_id]
 	var parts: Array[String] = []

@@ -442,7 +442,9 @@ func state_hash() -> String:
 	for p in projectiles:
 		parts.append([p["id"], p["position"], p["velocity"], p["travel_left"], p.get("weight", 1),
 			p.get("age", 0.0), p.get("bounces", 0), p.get("damage_scale", 1.0), p["owner_id"], p.get("deflected", false)])
-	parts.append([telegraphs, barrels, bubble_bursts, ultimate_effects])
+		if p.has("pierced_units"):
+			parts.append(p["pierced_units"])
+	parts.append([telegraphs, barrels, bubble_bursts, ultimate_effects, field_zones])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
@@ -1735,20 +1737,28 @@ func _best_time_room_aim(caster, move: Dictionary) -> Dictionary:
 	var on_field := all_on_field_units()
 	var best := {}
 	var best_score := 0
-	for candidate in on_field:
-		if candidate.state == "entering" or not candidate.is_alive():
-			continue
-		var tele := _preview_telegraph(caster, move, candidate.position)
+	var cooldown_field := float(move.get("field_cooldown_shift", 0.0)) > 0.0
+	var candidates: Array = on_field.filter(func(unit): return unit.state != "entering" and unit.is_alive()) 		.map(func(unit): return unit.position)
+	if cooldown_field:
+		for enemy in targetable_enemies(caster.side):
+			candidates.append(caster.position.lerp(enemy.position, 0.5))
+	for point in candidates:
+		var tele := _preview_telegraph(caster, move, point)
 		var center: Vector2 = tele["center"]
 		var radius: float = tele["radius"]
 		var score := 0
+		var targets := 0
 		for unit in on_field:
 			if unit.state == "entering" or not unit.is_alive() or unit.position.distance_to(center) > radius:
 				continue
 			var enemy: bool = not same_team(caster.side, unit.side)
-			var fast: bool = unit.speed > UltimatePatterns.TIME_ROOM_SPEED
-			score += 1 if enemy == fast else -1
-		if score > best_score:
+			if cooldown_field:
+				targets += int(enemy)
+				score += 2 if enemy else 1
+			else:
+				var fast: bool = unit.speed > UltimatePatterns.TIME_ROOM_SPEED
+				score += 1 if enemy == fast else -1
+		if score > best_score and (not cooldown_field or targets > 0):
 			best_score = score
 			best = {"point": center, "hits": score}
 	return best
@@ -2094,7 +2104,7 @@ func scatter_profile(profile: Dictionary) -> Dictionary:
 func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "", profile: Dictionary = {}, spawn: Variant = null) -> void:
 	var pattern := String(profile.get("kind", ""))
 	var speed: float = maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
-	var travel: float = AttackPatterns.reach(profile, mv) * config.get_float("projectiles", "max_travel_factor", 1.0)
+	var travel: float = float(profile.get("travel", AttackPatterns.reach(profile, mv) * config.get_float("projectiles", "max_travel_factor", 1.0)))
 	if pattern == "return":
 		travel *= 2.0
 	if pattern == "fox_fire":
@@ -2138,6 +2148,8 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"bounces": int(profile.get("bounces", 0)),
 		"return_origin": u.position,
 	})
+	if profile.get("pierce_units", false):
+		projectiles.back()["pierced_units"] = {}
 	_emit("projectile_launched", {
 		"projectile_id": pid,
 		"unit_id": u.id,
@@ -2312,6 +2324,10 @@ func damage_taken_mult(target, attacker = null) -> float:
 
 
 # 出手节拍倍率：形态 action_interval_mult × 状态 action_interval_mult（haste 等）。
+func move_cooldown_time_multiplier(u) -> float:
+	return UltimatePatterns.cooldown_time_multiplier(self, u)
+
+
 func action_interval_multiplier(u) -> float:
 	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult") * UltimatePatterns.action_interval_mult(self, u))
 
@@ -2393,6 +2409,7 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
 	if amount > 0 and attacker != null:
 		if not periodic and followup_style == "":
+			_apply_defense_on_hit(attacker, target, move_id, mv)
 			identity.on_hit(self, attacker, target, move_id, amount)
 		identity.on_damaged(self, target, attacker, move_id, amount)
 		MoveFollowups.on_damaged(self, target)
@@ -2406,6 +2423,18 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 	if not defer:
 		_process_faints()
 	return amount
+
+
+func _apply_defense_on_hit(attacker, target, move_id: String, move: Dictionary) -> void:
+	if not (move.has("steal_defense_duration") or move.has("hit_defense_stages")) or not attacker.move_ids.has(move_id):
+		return
+	var steal_seconds := float(move.get("steal_defense_duration", 0.0))
+	if steal_seconds > 0.0 and attacker.is_alive() and apply_status(target, "defense_down_1", steal_seconds, attacker.id, move_id):
+		apply_status(attacker, "defense_up_1", steal_seconds, attacker.id, move_id)
+	var stages := clampi(int(move.get("hit_defense_stages", 0)), 0, 2)
+	if stages > 0:
+		var status_id := "defense_up_%d" % stages
+		apply_status(attacker, status_id, float(move.get("hit_defense_duration", 0.0)), attacker.id, move_id)
 
 
 # ---------------------------------------------------------------- 木桶
@@ -2659,9 +2688,14 @@ func _update_projectiles() -> void:
 		if p.has("dodge_origins"):
 			_report_projectile_dodges(p, from, point, impact["unit"])
 		if reason != "":
-			if reason == "bounds" and int(p.get("bounces", 0)) > 0:
-				_bounce_projectile(p, point)
-				continue
+			if reason == "bounds":
+				var profile: Dictionary = config.attack_pattern(String(p.get("form", "")), String(p["move_id"]))
+				if profile.get("wall_split", false):
+					_split_projectile_at_wall(p, point, profile)
+					continue
+				if int(p.get("bounces", 0)) > 0:
+					_bounce_projectile(p, point)
+					continue
 			var target = impact["unit"]
 			var barrel: Dictionary = impact["barrel"]
 			if target != null and target.has_status("mirror_wall") and can_reflect_projectile(p) \
@@ -2669,7 +2703,13 @@ func _update_projectiles() -> void:
 				p["position"] = point
 				_deflect_projectile(p, target, "johto_chikorita_reflect", 0.88)
 				continue
-			_end_projectile(p, point, reason, target.id if target != null else "", String(barrel.get("id", "")))
+			if target != null and p.has("pierced_units"):
+				p["pierced_units"][target.id] = true
+				p["travel_left"] = maxf(0.0, float(p["travel_left"]) - from.distance_to(point))
+				p["position"] = point
+				_emit("projectile_pierced", {"move_id": p["move_id"], "position": point, "direction": p["velocity"]})
+			else:
+				_end_projectile(p, point, reason, target.id if target != null else "", String(barrel.get("id", "")))
 			var owner = units.get(String(p["owner_id"]))
 			if owner != null:
 				var fp := int(bool(p.get("partner", false)))
@@ -2736,25 +2776,7 @@ func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 	var velocity: Vector2 = p["velocity"]
 	var angle := deg_to_rad(float(profile["split_spread"])) * 0.5
 	var distance := float(p["travel_left"])
-	for sign in [-1.0, 1.0]:
-		var branch := p.duplicate()
-		branch.erase("dodge_origins")
-		branch["split_child"] = true
-		branch["id"] = "proj_%d" % _next_projectile_id
-		_next_projectile_id += 1
-		branch["velocity"] = velocity.rotated(angle * sign)
-		branch["damage_scale"] = float(p["damage_scale"]) * float(profile["split_scale"])
-		branch["hit_radius"] = float(p.get("hit_radius", 0.0)) * 0.75
-		branch["travel_left"] = distance
-		branch["pattern"] = "dart"
-		branch["form"] = ""
-		branch["weight"] = 1
-		projectiles.append(branch)
-		_emit("projectile_launched", {
-			"projectile_id": branch["id"], "unit_id": p["owner_id"], "target_id": p["target_id"], "move_id": p["move_id"],
-			"side": p["side"], "from": point, "to": point + Vector2(branch["velocity"]).normalized() * distance,
-			"velocity": branch["velocity"], "pattern": "dart", "split_child": true,
-		})
+	_spawn_projectile_branches(p, point, velocity, angle, distance, float(profile["split_scale"]), 0.75)
 	var center_scale := float(profile.get("split_center_scale", 0.0))
 	if center_scale > 0.0:
 		p["damage_scale"] = float(p["damage_scale"]) * center_scale
@@ -2766,6 +2788,44 @@ func _split_projectile(p: Dictionary, profile: Dictionary) -> void:
 	_emit("projectile_split", {"move_id": p["move_id"], "side": p["side"], "position": point, "direction": velocity.normalized()})
 
 
+func _spawn_projectile_branches(p: Dictionary, point: Vector2, velocity: Vector2, angle: float, distance: float,
+		scale: float, radius_scale: float, at_wall: bool = false) -> void:
+	for sign in [-1.0, 1.0]:
+		var branch := p.duplicate()
+		branch.erase("dodge_origins")
+		branch.erase("pierced_units")
+		branch["split_child"] = true
+		branch["id"] = "proj_%d" % _next_projectile_id
+		_next_projectile_id += 1
+		branch["position"] = point
+		var heading := velocity.rotated(angle * sign)
+		branch["velocity"] = _wall_reflection(point, heading) if at_wall else heading
+		branch["damage_scale"] = float(p["damage_scale"]) * scale
+		branch["hit_radius"] = float(p.get("hit_radius", 0.0)) * radius_scale
+		branch["travel_left"] = distance
+		branch["pattern"] = "dart"
+		branch["form"] = ""
+		branch["weight"] = 1
+		if at_wall:
+			branch["bounces"] = 0
+			branch["return_origin"] = point
+			branch["age"] = 0.0
+		projectiles.append(branch)
+		_emit("projectile_launched", {
+			"projectile_id": branch["id"], "unit_id": p["owner_id"], "target_id": p["target_id"], "move_id": p["move_id"],
+			"side": p["side"], "from": point, "to": point + Vector2(branch["velocity"]).normalized() * distance,
+			"velocity": branch["velocity"], "pattern": "dart", "split_child": true,
+		})
+
+
+func _split_projectile_at_wall(p: Dictionary, point: Vector2, profile: Dictionary) -> void:
+	var reflected := _wall_reflection(point, p["velocity"])
+	var angle := deg_to_rad(float(profile["wall_split_spread"])) * 0.5
+	_spawn_projectile_branches(p, point, reflected, angle, float(profile["wall_split_travel"]), float(profile["wall_split_scale"]), 0.5, true)
+	_end_projectile(p, point, "bounds", "")
+	_emit("projectile_split", {"move_id": p["move_id"], "side": p["side"], "position": point, "direction": reflected.normalized()})
+
+
 func can_reflect_projectile(p: Dictionary) -> bool:
 	return int(p.get("reflect_count", int(bool(p.get("deflected", false))))) < MAX_REFLECTIONS \
 		and String(p.get("signature_cast_id", "")).is_empty()
@@ -2774,6 +2834,7 @@ func can_reflect_projectile(p: Dictionary) -> bool:
 func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength: float) -> void:
 	var previous_owner: String = p["owner_id"]
 	p.erase("dodge_origins")
+	p.erase("pierced_units")
 	p["owner_id"] = defender.id
 	p["target_id"] = previous_owner
 	p["side"] = defender.side
@@ -2805,7 +2866,7 @@ func _trace_projectile(p: Dictionary, from: Vector2, to: Vector2, hit_any: bool)
 	var target = null
 	var barrel := {}
 	for cand in enemy_on_field_units(String(p["side"])):
-		if not cand.is_targetable() or (not hit_any and cand.id != String(p["target_id"])):
+		if not cand.is_targetable() or (not hit_any and cand.id != String(p["target_id"])) or p.get("pierced_units", {}).has(cand.id):
 			continue
 		var t := _segment_circle_t(from, to, cand.position, cand.radius + float(p.get("hit_radius", 0.0)))
 		if t >= 0.0 and t < best_t:
@@ -2827,12 +2888,16 @@ func _trace_projectile(p: Dictionary, from: Vector2, to: Vector2, hit_any: bool)
 	return {"t": best_t, "reason": reason, "unit": target, "barrel": barrel}
 
 
-func _bounce_projectile(p: Dictionary, point: Vector2) -> void:
-	var velocity: Vector2 = p["velocity"]
+func _wall_reflection(point: Vector2, velocity: Vector2) -> Vector2:
 	if (point.x <= 0.001 and velocity.x < 0.0) or (point.x >= arena.size.x - 0.001 and velocity.x > 0.0):
 		velocity.x = -velocity.x
 	if (point.y <= 0.001 and velocity.y < 0.0) or (point.y >= arena.size.y - 0.001 and velocity.y > 0.0):
 		velocity.y = -velocity.y
+	return velocity
+
+
+func _bounce_projectile(p: Dictionary, point: Vector2) -> void:
+	var velocity := _wall_reflection(point, p["velocity"])
 	p["travel_left"] = maxf(0.0, float(p["travel_left"]) - point.distance_to(p["position"]))
 	p["position"] = point.clamp(Vector2.ZERO, arena.size)
 	p["velocity"] = velocity
@@ -3416,6 +3481,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"reflect_count": int(p.get("reflect_count", int(bool(p.get("deflected", false))))),
 			"return_origin": p.get("return_origin", Vector2.ZERO),
 		})
+		if p.has("pierced_units"):
+			projs.back()["pierced_units"] = p["pierced_units"].duplicate()
 	var teles: Array = []
 	for t in telegraphs:
 		teles.append((t as Dictionary).duplicate())
@@ -3639,6 +3706,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			"reflect_count": int(p.get("reflect_count", int(bool(p.get("deflected", false))))),
 			"return_origin": _vec(p.get("return_origin")),
 		})
+		if p.get("pierced_units") is Dictionary:
+			projectiles.back()["pierced_units"] = p["pierced_units"].duplicate()
 	telegraphs = []
 	for item in snap.get("telegraphs", []):
 		var t: Dictionary = item

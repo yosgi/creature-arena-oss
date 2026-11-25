@@ -28,6 +28,10 @@ func _initialize() -> void:
 	_test_delayed_impacts_and_sunlight()
 	_test_expanded_adventure_strikes()
 	_test_released_roster_patterns()
+	_test_defense_on_contact()
+	_test_time_room_cooldowns_and_ticks()
+	_test_marked_hex()
+	_test_wake_wall_split()
 	if failures == 0:
 		print("PASS test_adventure_ultimates")
 	quit(failures)
@@ -610,3 +614,107 @@ func _test_released_roster_patterns() -> void:
 		Ultimate.tick(sim)
 	_check(target.hp == hp and sim.field_zones[0]["center"].is_equal_approx(point),
 		"leaving the field avoids further ticks")
+
+func _test_defense_on_contact() -> void:
+	var sim = _duel("ditto", "skarmory", Vector2(220.0, 300.0), Vector2(220.0, 250.0))
+	var ditto = sim.get_active_unit("player")
+	var bird = sim.get_active_unit("opponent")
+	ditto.max_hp = 5000
+	ditto.hp = ditto.max_hp
+	bird.max_hp = 5000
+	bird.hp = bird.max_hp
+	sim.apply_hit(ditto, bird, "adventure_elastic_snap")
+	_check(ditto.stacks_of("defense_up_1") == 1 and bird.stacks_of("defense_down_1") == 1,
+		"Ditto takes one Defense stage from a foe on contact")
+	sim.apply_status(bird, "protect", 1.0, bird.id)
+	sim.apply_hit(ditto, bird, "adventure_elastic_snap")
+	_check(ditto.stacks_of("defense_up_1") == 1 and bird.stacks_of("defense_down_1") == 1,
+		"a blocked strike does not steal Defense")
+	var before := Config.signature_charge_seconds(config.card("signature"), config.section("combat"), 1, ditto.speed)
+	var after := Config.signature_charge_seconds(config.card("signature"), config.section("combat"), 1, ditto.speed, config.move(ditto.signature_move_id))
+	_check(is_equal_approx(after, before * 0.75), "Ditto's ultimate charge takes 25 percent less time")
+	sim.apply_hit(bird, ditto, "johto_skarmory_steel_wing")
+	_check(bird.stacks_of("defense_up_1") == 1, "Steel Wing adds one stage without a duplicate legacy proc")
+	sim.apply_hit(bird, ditto, "johto_skarmory_body_press")
+	sim.apply_hit(bird, ditto, "adventure_feather_barricade")
+	sim.apply_hit(bird, ditto, "adventure_feather_barricade")
+	_check(bird.stacks_of("defense_up_2") == 3, "Body Press and each damaging feather contribute two stages")
+
+
+func _test_time_room_cooldowns_and_ticks() -> void:
+	var sim = _duel("celebi", "snorlax", Vector2(220.0, 380.0), Vector2(220.0, 230.0))
+	var celebi = sim.get_active_unit("player")
+	var enemy = sim.get_active_unit("opponent")
+	enemy.max_hp = 5000
+	enemy.hp = enemy.max_hp
+	var speed: float = sim.effective_speed(celebi)
+	var aim: Dictionary = sim.best_signature_aim(celebi, celebi.signature_move_id)
+	_check(not aim.is_empty(), "Celebi can aim its field at a slower foe")
+	if aim.is_empty():
+		return
+	sim.start_signature(celebi, celebi.signature_move_id, aim["point"])
+	for i in 40:
+		sim._update_telegraphs()
+	_check(sim.field_zones.size() == 1, "the clock field activates")
+	if sim.field_zones.is_empty():
+		return
+	_check(is_equal_approx(sim.move_cooldown_time_multiplier(celebi), 0.6)
+		and is_equal_approx(sim.move_cooldown_time_multiplier(enemy), 1.4)
+		and is_equal_approx(sim.effective_speed(celebi), speed),
+		"the clock field shortens allied cooldowns, lengthens enemy cooldowns and preserves movement speed")
+	var move: String = enemy.move_ids[0]
+	enemy.move_cooldowns[move] = 5.0
+	enemy.action_cooldown = 100.0
+	sim._unit_ai.update(sim, enemy, sim.tick_delta)
+	_check(is_equal_approx(enemy.move_cooldowns[move], 5.0 - sim.tick_delta / 1.4), "a live move cooldown runs at the enemy field rate")
+	sim.drain_events()
+	for i in 181:
+		Ultimate.tick(sim)
+	var damage_ticks := 0
+	for ev in sim.drain_events():
+		if ev["type"] == "damage" and ev.get("move_id") == celebi.signature_move_id:
+			damage_ticks += 1
+	_check(damage_ticks == 12 and sim.field_zones.is_empty(), "the dial deals damage once per step for a full rotation")
+
+
+func _test_marked_hex() -> void:
+	var sim = _duel("misdreavus", "lapras", Vector2(240.0, 340.0), Vector2(240.0, 215.0))
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	a.target_id = b.id
+	var mid := "johto_misdreavus_hex"
+	var move: Dictionary = config.move(mid)
+	var profile: Dictionary = config.attack_pattern(a.form_id, mid)
+	Attacks.resolve(sim, a, mid, move, profile)
+	_check(sim.projectiles.size() == 2, "Hex launches two wisps against an unmarked foe")
+	sim.projectiles.clear()
+	sim.apply_status(b, "attack_down_1", 4.0, a.id, "adventure_dread_seal")
+	Attacks.resolve(sim, a, mid, move, profile)
+	_check(sim.projectiles.size() == 4, "Hex launches four wisps against a marked foe")
+
+
+func _test_wake_wall_split() -> void:
+	var sim = _duel("lapras", "snorlax", Vector2(215.0, 288.0), Vector2(340.0, 288.0))
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	a.target_id = b.id
+	var mid := "adventure_ferry_wake"
+	var move: Dictionary = config.move(mid)
+	var profile: Dictionary = config.attack_pattern(a.form_id, mid)
+	Attacks.resolve(sim, a, mid, move, profile)
+	for i in 23:
+		sim._update_projectiles()
+	_check(sim.projectiles.size() == 1 and sim.projectiles[0].get("pierced_units", {}).has(b.id),
+		"the main wave continues after touching an opponent")
+	var snapshot: Dictionary = sim.snapshot("player")
+	sim.load_snapshot(snapshot)
+	_check(sim.projectiles[0].get("pierced_units", {}).has(b.id), "a restored wave remembers which foes it already hit")
+	var split := false
+	for i in 45:
+		sim._update_projectiles()
+		if sim.projectiles.size() == 2:
+			var left: Dictionary = sim.projectiles[0]
+			var right: Dictionary = sim.projectiles[1]
+			split = left["split_child"] and right["split_child"] and float(left["hit_radius"]) < float(profile["hit_radius"]) 				and left["velocity"].x < 0.0 and right["velocity"].x < 0.0 and left["velocity"] != right["velocity"]
+			break
+	_check(split, "the wall splits the wave into two narrower and distinct reflected paths")

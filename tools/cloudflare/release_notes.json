@@ -1,14 +1,14 @@
 {
   "zh": [
-    "新增 15 条正式开放的进化路线，冒险、好友对战和双人合作现在共有 66 条可用路线。新路线可在冒险中遇到，也可通过孵蛋获得。",
-    "三圣鸟有了各自的打法：急冻鸟用追踪冰羽和逐段扩大的暴风雪，闪电鸟用分叉电流和连续落雷，火焰鸟用三拍烈羽和扩散热风。",
-    "新增可在实战中触发的反制。大葱鸭能把弹幕打回去，狃拉闪过来弹后可以接冰砾，圈圈熊在架势中受击会强化下一记臂锤。炎帝可以在落点留下一片持续伤害的熔岩区。",
-    "招式图鉴补齐新路线最终形态的普攻、常规招式和大招动图，可展开查看逐段伤害与实际判定。"
+    "百变怪的弹性回甩命中可吸取一阶防御，镜像变身更快充满。复制打击更容易获得出手机会。",
+    "盔甲鸟用钢翼、扑击或金属羽墙造成伤害后短暂叠加防御。金属羽墙的每枚羽毛分别结算。",
+    "戏法空间在范围内缩短友方技能冷却并延长敌方冷却，分针逐格推进并造成伤害。梦妖的祸不单行平时发两道幽火，对带印记的目标发四道。",
+    "拉普拉斯的渡浪命中后继续滚动，到场边分成两道折返小浪。招式图鉴更新了这批演出，可查看正式开放路线的最终形态。"
   ],
   "en": [
-    "Fifteen newly released evolution lines bring Adventure, friend battles and co-op to 66 playable lines. The new lines appear in Adventure encounters and can hatch from eggs.",
-    "The legendary birds each fight differently: Articuno fires homing frost feathers and widening blizzard bursts, Zapdos forks its electricity and calls down successive lightning strikes, and Moltres fires feathers in three beats and sends out an expanding heat wave.",
-    "Farfetch'd can return incoming shots, Sneasel can answer a successful dodge with Ice Shard, and Ursaring empowers its next Hammer Arm when hit while braced. Entei can leave a patch of lava that deals damage over time.",
-    "The Move Gallery now includes clips for all four move slots of each new final form, with per-hit damage and timing under Damage and visual effects."
+    "Ditto steals one Defense stage with Elastic Snap and charges Mirror Transform faster, with more opportunities to use Copy Strike.",
+    "Skarmory briefly stacks Defense when dealing damage with Steel Wing, Body Press, or Feather Barricade. Each feather counts separately.",
+    "Trick Room shortens allied cooldowns, lengthens enemy cooldowns, and damages foes on each clock step. Misdreavus fires two Hex wisps, or four against a marked enemy.",
+    "Lapras's Ferry Wake keeps rolling after contact and splits into two returning waves at the wall. The Move Gallery shows updated clips for released final forms."
   ]
 }
