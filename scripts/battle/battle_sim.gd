@@ -2858,7 +2858,7 @@ func _end_projectile(p: Dictionary, pos: Vector2, reason: String, unit_id: Strin
 		return
 	p["ended"] = true
 	p["position"] = pos
-	_emit("projectile_ended", {
+	var event := {
 		"projectile_id": String(p["id"]),
 		"move_id": String(p["move_id"]),
 		"owner_id": String(p["owner_id"]),
@@ -2868,7 +2868,12 @@ func _end_projectile(p: Dictionary, pos: Vector2, reason: String, unit_id: Strin
 		"reason": reason,
 		"unit_id": unit_id,
 		"barrel_id": barrel_id,
-	})
+	}
+	if p.get("shape") == "water_wall":
+		var velocity: Vector2 = p["velocity"]
+		event["trail_from"] = pos - velocity.normalized() * 35.0 if p.get("deflected", false) else p["return_origin"]
+		event["hit_radius"] = p["hit_radius"]
+	_emit("projectile_ended", event)
 
 
 func _prune_projectiles() -> void:
@@ -3037,7 +3042,8 @@ func _mark_beam_clash(first: Dictionary, second: Dictionary, caster, rival, cont
 		if unit.state != "channeling" and unit.current_move_id.is_empty():
 			_begin_recovery(unit, maxf(hold, unit.action_time_left))
 	var event := {"move_id": first["move_id"], "reply_move_id": second["move_id"],
-		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate}
+		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate,
+		"caster_position": caster.position, "reply_position": rival.position}
 	if retreat:
 		var axis: Vector2 = caster.position.direction_to(rival.position)
 		var room_a := _beam_retreat_room(caster, -axis)
@@ -3048,6 +3054,8 @@ func _mark_beam_clash(first: Dictionary, second: Dictionary, caster, rival, cont
 		identity.push(self, rival, caster, axis, b, hold * 0.72, "beam_recoil")
 		event["caster_id"] = caster.id
 		event["reply_id"] = rival.id
+		event["caster_position"] = caster.position - axis * a
+		event["reply_position"] = rival.position + axis * b
 	_emit("beam_clash", event)
 	for lane in [first, second]:
 		lane["clash_point"] = point

@@ -1650,17 +1650,33 @@ func _apply_world_transform() -> void:
 	_overlay.position = off
 
 
-func _camera_punch(at: Vector2, zoom: float, seconds: float) -> void:
+# The chosen zoom must leave room for both endpoints, the hit point, and the
+# sprite height above each foot position inside the same portrait-safe frame.
+func _frame_camera(wanted: Vector2, zoom: float, points: Array[Vector2]) -> void:
+	var bounds := Rect2(points[0], Vector2.ZERO)
+	for point in points:
+		bounds = bounds.expand(point)
+	bounds = bounds.grow_individual(54.0, 82.0, 54.0, 32.0).intersection(Rect2(Vector2.ZERO, arena_size))
+	var fit := arena_size / bounds.size.max(Vector2.ONE)
+	_camera_target_zoom = clampf(zoom, 1.0, maxf(1.0, minf(fit.x, fit.y)))
+	var half := arena_size / (2.0 * _camera_target_zoom)
+	var low := half.max(bounds.end - half)
+	var high := (arena_size - half).min(bounds.position + half)
+	_camera_target_focus = wanted.clamp(low.min(high), high.max(low))
+
+
+func _camera_punch(at: Vector2, zoom: float, seconds: float, fighters: Array[Vector2] = []) -> void:
 	if is_low_effects() or _time < _interaction_camera_until:
 		return
-	_camera_target_focus = arena_size * 0.5 + (at - arena_size * 0.5).limit_length(150.0) * 0.15
-	_camera_target_zoom = maxf(_camera_target_zoom, zoom)
+	var center := arena_size * 0.5
+	var points: Array[Vector2] = [at]
+	points.append_array(fighters)
+	_frame_camera(center + (at - center).limit_length(150.0) * 0.15, zoom, points)
 	_camera_hold = maxf(_camera_hold, seconds)
 
 
-# A stronger exchange can take focus from scattered light collisions. Equal
-# exchanges cannot repeatedly move the camera across a crowded arena.
-func _camera_interaction(at: Vector2, level: int, hold: float = 0.0) -> void:
+# A stronger exchange takes precedence while an earlier focus is held.
+func _camera_interaction(at: Vector2, level: int, hold: float = 0.0, fighters: Array[Vector2] = []) -> void:
 	if is_low_effects() or not _end_beat.is_empty():
 		return
 	if _time < _interaction_camera_until and level <= _interaction_camera_level:
@@ -1669,8 +1685,9 @@ func _camera_interaction(at: Vector2, level: int, hold: float = 0.0) -> void:
 	var seconds := maxf(hold, 0.14 + 0.045 * level)
 	_interaction_camera_until = _time + seconds
 	var center := arena_size * 0.5
-	_camera_target_focus = center + (at - center).limit_length(125.0) * (0.20 + 0.10 * level)
-	_camera_target_zoom = 1.025 + 0.021 * level
+	var points: Array[Vector2] = [at]
+	points.append_array(fighters)
+	_frame_camera(center + (at - center).limit_length(125.0) * (0.20 + 0.10 * level), 1.025 + 0.021 * level, points)
 	_camera_hold = seconds
 	if level >= 2 and _shake_t < SHAKE_LIFE * 0.26:
 		_shake_t = SHAKE_LIFE * 0.26
@@ -1688,17 +1705,17 @@ func _camera_signature_charge(from: Vector2, to: Vector2, windup: float, id: Str
 	_camera_impact_left = 0.0
 	_camera_hold = maxf(_camera_hold, _camera_charge_total)
 	if _time >= _interaction_camera_until:
-		_camera_target_focus = arena_size * 0.5 + (from - arena_size * 0.5).limit_length(150.0) * 0.15
-		_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
+		var center := arena_size * 0.5
+		_frame_camera(center + (from - center).limit_length(150.0) * 0.15, CAMERA_SIGNATURE_CHARGE_ZOOM, [from, to])
 
 
-func _camera_signature_impact(at: Vector2) -> void:
+func _camera_signature_impact(at: Vector2, fighters: Array[Vector2] = []) -> void:
 	_camera_charge_left = 0.0
 	_camera_charge_id = ""
 	if is_low_effects():
 		return
 	_camera_impact_left = 0.34
-	_camera_punch(at, CAMERA_SIGNATURE_IMPACT_ZOOM, 0.26)
+	_camera_punch(at, CAMERA_SIGNATURE_IMPACT_ZOOM, 0.26, fighters)
 
 
 func _tick_camera(real_delta: float) -> void:
@@ -1707,8 +1724,8 @@ func _tick_camera(real_delta: float) -> void:
 		var progress := 1.0 - _camera_charge_left / _camera_charge_total
 		var focus := _camera_charge_from.lerp(_camera_charge_to, smoothstep(0.0, 1.0, progress))
 		if _time >= _interaction_camera_until:
-			_camera_target_focus = arena_size * 0.5 + (focus - arena_size * 0.5).limit_length(150.0) * 0.15
-			_camera_target_zoom = CAMERA_SIGNATURE_CHARGE_ZOOM
+			var center := arena_size * 0.5
+			_frame_camera(center + (focus - center).limit_length(150.0) * 0.15, CAMERA_SIGNATURE_CHARGE_ZOOM, [_camera_charge_from, _camera_charge_to])
 			_camera_hold = maxf(_camera_hold, _camera_charge_left)
 	_camera_impact_left = maxf(0.0, _camera_impact_left - real_delta)
 	_camera_hold = maxf(0.0, _camera_hold - real_delta)
@@ -2030,7 +2047,10 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	if move_id == "adventure_ferry_wake" and reason in ["unit", "barrel", "range", "bounds", "obstacle", "clash"]:
 		var ground := to_display(_vec(ev["position"]))
 		var axis := dir_to_display(_vec(ev.get("velocity", Vector2.UP))).normalized()
-		_fx.spawn_signature_scene("wake_break", ground, ground + axis * 25.0, 42.0, 0.72, true)
+		var half_width := float(ev.get("hit_radius", 42.0))
+		_fx.spawn_signature_scene("wake_break", ground, ground + axis * 25.0, half_width, 0.72, true)
+		var trail_from := to_display(_vec(ev["trail_from"])) if ev.has("trail_from") else ground - axis * 35.0
+		_ground.wake(trail_from, ground, half_width)
 		return
 	match reason:
 		"cut":
@@ -2070,7 +2090,11 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 		if caster != null and reply != null:
 			point = ground - Vector2(0, (caster.head_height() + reply.head_height()) * 0.38)
 		_fx.spawn_clash_contact(point, axis, color, _move_color(str(ev["reply_move_id"])), hold, 1.9 if ev.has("caster_id") else 1.7, true)
-		_camera_interaction(ground, 3, hold + 0.09)
+		var endpoints: Array[Vector2] = []
+		for key in ["caster_position", "reply_position"]:
+			if ev.has(key):
+				endpoints.append(to_display(_vec(ev[key])))
+		_camera_interaction(ground, 3, hold + 0.09, endpoints)
 		if ev.has("caster_id") and ev.has("reply_id"):
 			_beam_locks.append({"event": ev.duplicate(), "end": _time + hold})
 		return
@@ -2095,7 +2119,6 @@ func _show_pattern_collision(ev: Dictionary) -> void:
 	_fx.spawn_ring(point, 3.0, 25.0 * size, Color.WHITE, 3.0 * size, 0.23)
 	var reply := _move_color(str(ev["reply_move_id"]))
 	_fx.spawn_ring(point, 7.0, 34.0 * size, color.lerp(reply, 0.5), 4.0, 0.30)
-	_camera_interaction(ground, 2 if strong else 1)
 
 
 func _on_attack_pattern_warning(ev: Dictionary) -> void:
@@ -2135,8 +2158,8 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	if pattern == "body_drop":
 		var landing := to_display(_vec(ev["center"]))
 		_fx.spawn_signature_scene("body_impact", landing, landing + facing * 30.0, float(ev["radius"]), 0.46, true, "", Color("eeb984"))
-		_ground.impact(landing, 1.35)
-		_camera_signature_impact(landing)
+		_ground.landing(landing, float(ev["radius"]))
+		_camera_signature_impact(landing, [feet])
 		return
 	if pattern == "rebound_combo" or pattern == "copy_echo":
 		var point := to_display(_vec(ev.get("center", ev["origin"])))
@@ -2256,7 +2279,7 @@ func _show_melee_clash(ev: Dictionary) -> void:
 	if not is_low_effects():
 		first.hit_stop(0.035)
 		reply.hit_stop(0.035)
-		_camera_interaction(center, 2, hold)
+		_camera_interaction(center, 2, hold, [first.position, reply.position])
 	_fx.spawn_hit_arc(impact, axis, 24.0 * scale, 5.0, first_color, 0.17, false)
 	_fx.spawn_hit_arc(impact, -axis, 24.0 * scale, 5.0, reply_color, 0.17, true)
 	_fx.spawn_clash_contact(impact, axis, first_color, reply_color, hold + 0.08, scale)
@@ -2592,14 +2615,21 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 	var hits: Array = ev.get("hit_ids", [])
 	var radius := float(ev.get("radius", 84.0))
 	var dir := dir_to_display(_vec(ev.get("direction", Vector2.UP)))
+	var source: Array[Vector2] = []
+	if ev.has("origin"):
+		source.append(to_display(_vec(ev["origin"])))
 	match style:
 		"sludge_crest", "heat_front":
 			_fx.spawn_signature_scene(style, focus, focus + dir * 30.0, 29.0, 0.38, true)
-		"stone_teeth", "earth_heave", "sacred_feather", "psychic_lift":
+		"stone_teeth":
 			_fx.spawn_signature_scene(style, focus, focus + dir * 32.0, radius, 0.57, true)
-			_ground.impact(focus, 0.83 if style == "stone_teeth" else 1.16)
-			if style != "stone_teeth" or not hits.is_empty():
-				_camera_signature_impact(focus)
+			_ground.fissure(focus, dir, radius)
+			if not hits.is_empty():
+				_camera_signature_impact(focus, source)
+		"earth_heave", "sacred_feather", "psychic_lift":
+			_fx.spawn_signature_scene(style, focus, focus + dir * 32.0, radius, 0.57, true)
+			_ground.impact(focus, 1.16)
+			_camera_signature_impact(focus, source)
 		"voice_pressure":
 			var actor = _views.get(str(ev.get("unit_id", "")))
 			var heading := SpriteLibrary.dir_vector(actor.dir) if actor != null else dir
@@ -2613,10 +2643,10 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 			_ground.impact(focus, radius / 38.0)
 		"flare_charge":
 			_fx.spawn_signature_scene("flare_contact", focus, focus + dir * 55.0, radius, 0.41, true, "", col)
-			_camera_signature_impact(focus)
+			_camera_signature_impact(focus, source)
 		"sky_bolt", "venom_splash":
 			_fx.spawn_signature_scene(style, focus, focus + Vector2(0, -200), radius, 0.56, true, "", col)
-			_camera_signature_impact(focus)
+			_camera_signature_impact(focus, source)
 		"roar":
 			var actor = _views.get(str(ev.get("unit_id", "")))
 			var muzzle := _beam_muzzle(actor, focus, dir)
@@ -2629,7 +2659,7 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 		"seismic_toss":
 			_fx.spawn_signature_scene("toss_impact", focus, focus + dir * 35.0, 61.0, 0.46, true)
 			_ground.impact(focus, 1.35)
-			_camera_signature_impact(focus)
+			_camera_signature_impact(focus, source)
 		"cross_cut":
 			var heading := to_display(_vec(ev.get("origin", Vector2.ZERO))).direction_to(focus)
 			var center := focus - Vector2(0, BODY_HEIGHT * 0.7)
@@ -2641,7 +2671,7 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 			_signature_water_hits(hits, dir, col)
 		"fire", "mew", "mewtwo":
 			_fx.spawn_signature_scene(style + "_impact", focus, focus + dir * radius, radius, 0.65, true)
-			_camera_signature_impact(focus)
+			_camera_signature_impact(focus, source)
 	_ult_hit_stop(hits)
 	var major := style in ["fire", "mewtwo"]
 	if style not in ["cross_cut", "sweep_beam"]:
@@ -2703,7 +2733,10 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	var impact_entry: Dictionary = _tele.get(id, {})
 	var impact_data: Dictionary = ev.get("geometry", impact_entry.get("data", {}))
 	var impact_at: Vector2 = to_display(_vec(impact_data["center"])) if impact_data.has("center") else (caster.position if caster != null else arena_size * 0.5)
-	_camera_signature_impact(impact_at)
+	var source: Array[Vector2] = []
+	if caster != null:
+		source.append(caster.position)
+	_camera_signature_impact(impact_at, source)
 	if caster != null:
 		caster.on_attack_released(move_id)
 		var recoil := int(ev.get("self_recoil", 0))
@@ -2769,7 +2802,6 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
 	_pfx.spawn_elemental_impact(visual_type, focus, col, 2.1, 0.8)
-	_camera_punch(focus, CAMERA_SIGNATURE_IMPACT_ZOOM, 0.26)
 	# v5：按招式的结算冲击（落点处放大）
 	var sctx := _ctx(caster, null, focus)
 	sctx["target"] = focus

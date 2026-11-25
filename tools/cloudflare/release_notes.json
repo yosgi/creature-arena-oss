@@ -1,12 +1,12 @@
 {
   "zh": [
-    "冒险和训练的常规出手顺序改为第三招、普攻、其他招式。第三招准备好且有合适目标时优先释放，各招按自己的冷却计时。",
-    "梦幻、哥达鸭和水箭龟会在合适时短暂靠近，让短程秘技有机会出手。闪避招可以应对能躲开的范围攻击、近身挥击和突进。",
-    "顶部播报优先显示冒险招式。招式图鉴已更新大尾立的望风急闪演示。"
+    "普通场地改为石环竞技场，淡化中央标线，草地、浅水和冰面各有自己的地形过渡。",
+    "泰山压顶会溅土，尖石攻击留下裂纹，渡浪经过后会留下一道逐渐退去的水痕。",
+    "弹幕互撞保留火花和冲击环。对波与拼刀保留专属镜头，远距离对波会把双方和交锋点一起留在画面内。"
   ],
   "en": [
-    "In Adventure and Training, fighters prioritize a ready third move, then their basic attack, then other regular moves. Every move keeps its own cooldown and conditions.",
-    "Mew, Golduck, and Blastoise can briefly close the gap to use their short-range techniques. Evasion moves can respond to area attacks, close swings, and charges when there is a safe exit.",
-    "The battle ticker prioritizes Adventure move names. Furret’s Lookout Swerve has an updated Move Gallery demonstration."
+    "The neutral arena now has a stone perimeter and quieter court markings. Grass, shallow water, and ice each spread across the field in their own way.",
+    "Body Slam kicks up dirt, Stone Edge leaves cracks, and Ferry Wake leaves a fading trail of water.",
+    "Projectile collisions keep their sparks and rings. Beam and melee clashes have dedicated camera framing, with wider shots keeping both beam users and their contact point in view."
   ]
 }

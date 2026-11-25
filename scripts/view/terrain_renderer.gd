@@ -1,38 +1,25 @@
 extends Node2D
 
-# 地形绘制（世界坐标，1 单位 = 1 世界像素）。
-# 主图集：Kenney Roguelike RPG Pack（CC0，16px 格，1px 间距）。每种地形在 setup 时
-# 一次性烘焙成 240×288 的 ImageTexture（16px/格），绘制时整张 2× 放大成 480×576 世界单位
-# （32 世界单位/格），nearest 过滤，避免逐格绘制的接缝与开销。
-# 图集缺失或无法读取像素时，烘焙为程序生成的纯色地块。
-# v3：移除固定障碍物（改为可破坏木桶，由 arena_view 绘制），这里只画地面、边界与场地标线。
-# 电气 / 冰 / 熔岩 / 沙地没有对应图集格：纯色地块上再烘焙程序细节（电路纹 / 冰裂 / 熔岩裂缝 / 沙纹），
-# 有图集时外圈仍用同一圈石地；场地生效期间叠一层少量动态点缀（电花 / 冰晶闪光 / 余烬 / 飞沙，ambient 关闭时不画）。
-# 切换时波前处画一圈地形色光环（夹在场地矩形内），与逐格揭开同步。
+# Each surface is baked once at pixel-art resolution. A common limestone
+# perimeter marks the arena boundary and remains in place through terrain changes.
 
 const ATLAS_PATH := "res://assets/terrain/kenney_roguelike_16px.png"
 const SRC_TILE := 16
 const SRC_PITCH := 17   # 16px + 1px 间距
 const TRANSITION_TIME := 0.55
 
-# 图集格子坐标（列, 行），见 assets/terrain/kenney_roguelike_16px.png
-const T_DIRT: Array[Vector2i] = [Vector2i(6, 0), Vector2i(6, 1)]
-const T_STONE: Array[Vector2i] = [Vector2i(7, 0), Vector2i(7, 1)]
-const T_SAND := Vector2i(8, 0)
-const T_GRASS: Array[Vector2i] = [Vector2i(5, 0), Vector2i(5, 1)]
-const T_GRASS_DARK: Array[Vector2i] = [Vector2i(3, 16)]
-const T_FLOWERS: Array[Vector2i] = [Vector2i(28, 9), Vector2i(29, 9), Vector2i(30, 9), Vector2i(31, 9), Vector2i(28, 10)]
-const T_WATER: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(3, 1)]
 const T_WATER_ROCKS: Array[Vector2i] = [Vector2i(54, 23), Vector2i(55, 23)]
+const COURTYARD_SURFACES := {
+	"neutral": [Color("88704f"), Color("a88e64"), Color("7f694c")],
+	"grass": [Color("526447"), Color("788258"), Color("4c654d")],
+	"water": [Color("356366"), Color("507d7c"), Color("426e72")],
+	"ice": [Color("5d7780"), Color("859c9b"), Color("7d979e")],
+}
 
 # 无图集时的纯色方案
 const FALLBACK := {
-	"neutral": [Color("a3845f"), Color("97795a")],
-	"grass": [Color("78b04a"), Color("6aa040")],
-	"water": [Color("5bb7d1"), Color("52abc6")],
 	"electric": [Color("696858"), Color("636153")],
 	"sand": [Color("d2b47c"), Color("c8a970")],
-	"ice": [Color("b4dfe8"), Color("a5d5e0")],
 	"lava": [Color("67443a"), Color("603e36")],
 }
 # 程序细节配色：[主线, 辅色]
@@ -43,7 +30,6 @@ const DETAIL := {
 	"sand": [Color("b39260"), Color("e4cb98")],
 }
 const AMBIENT_TERRAINS := ["electric", "ice", "lava", "sand"]
-const BORDER_FALLBACK := Color("6c7479")
 const TERRAIN_TINT := {
 	"neutral": Color("d9b98a"),
 	"grass": Color("8fe36a"),
@@ -68,8 +54,8 @@ var _blend := 1.0
 var _origin := Vector2(240, 288)
 var _max_dist := 400.0
 var _time := 0.0
-var _court_color := Color(1, 1, 1, 0.16)
 var _front_points := PackedVector2Array()
+var _rim: Texture2D
 
 
 func _ready() -> void:
@@ -78,14 +64,18 @@ func _ready() -> void:
 
 
 func setup(p_arena_size: Vector2, p_tile_size: float) -> void:
+	var step := maxf(4.0, p_tile_size)
+	var rebuild := _textures.is_empty() or arena_size != p_arena_size or tile_size != step or use_atlas != _using_atlas
 	arena_size = p_arena_size
-	tile_size = maxf(4.0, p_tile_size)
-	_textures.clear()
-	_atlas_img = _load_atlas_image() if use_atlas else null
-	_using_atlas = _atlas_img != null
-	for t: String in ["neutral", "grass", "water", "electric", "sand", "ice", "lava"]:
-		_textures[t] = _bake(t)
-	_atlas_img = null   # 烘焙完成后释放 CPU 侧图集
+	tile_size = step
+	if rebuild:
+		_textures.clear()
+		_atlas_img = _load_atlas_image() if use_atlas else null
+		_using_atlas = _atlas_img != null
+		_rim = _bake_rim()
+		for t: String in ["neutral", "grass", "water", "electric", "sand", "ice", "lava"]:
+			_textures[t] = _bake(t)
+		_atlas_img = null
 	_current = "neutral"
 	_previous = ""
 	_blend = 1.0
@@ -132,7 +122,7 @@ func _process(delta: float) -> void:
 		_blend = minf(1.0, _blend + delta / TRANSITION_TIME)
 		dirty = true
 	# 水面高光在缓慢流动、电花 / 余烬等点缀在变化，只有它们可见时才逐帧重绘
-	if _current == "water" or (_previous == "water" and _blend < 1.0):
+	if ambient and (_current == "water" or (_previous == "water" and _blend < 1.0)):
 		dirty = true
 	if ambient and _current in AMBIENT_TERRAINS:
 		dirty = true
@@ -151,7 +141,7 @@ func _draw() -> void:
 			_draw_wipe(cur_tex)
 	elif cur_tex != null:
 		draw_texture_rect(cur_tex, rect, false)
-	if _current == "water" or (_previous == "water" and _blend < 1.0):
+	if ambient and (_current == "water" or (_previous == "water" and _blend < 1.0)):
 		var a := 1.0 if _current == "water" else 1.0 - _blend
 		if _current == "water" and _blend < 1.0:
 			a = _blend
@@ -161,28 +151,46 @@ func _draw() -> void:
 	if _blend < 1.0 and _previous != "":
 		_draw_front()
 	_draw_court()
-	# 边框
-	draw_rect(rect, Color(0.05, 0.08, 0.1, 0.9), false, 4.0)
-	draw_rect(rect.grow(-3.0), Color(1, 1, 1, 0.12), false, 1.0)
+	if _rim != null:
+		draw_texture_rect(_rim, rect, false)
 
 
-# 逐格揭开新地形：波前（半径 = 进度 × 最远距离）内的格子画新贴图，靠近波前的格子提亮并淡入。
-# 只在过渡的约 0.5 秒内逐帧执行（≤270 次区域绘制）。
+# Draw equal-opacity runs together so a finer transition stays inexpensive.
 func _draw_wipe(cur_tex: Texture2D) -> void:
-	var grid := _grid_size()
-	var radius := _ease(_blend) * (_max_dist + tile_size * 1.5)
-	var band := tile_size * 1.5
-	for y in grid.y:
-		for x in grid.x:
-			var center := Vector2((float(x) + 0.5) * tile_size, (float(y) + 0.5) * tile_size)
-			var d := center.distance_to(_origin)
-			if d > radius:
+	var size := Vector2i(cur_tex.get_size())
+	var step := SRC_TILE / 2 if ambient else SRC_TILE
+	var px := arena_size / Vector2(size)
+	for y in range(0, size.y, step):
+		var start := 0
+		var last := 0
+		for x in range(0, size.x + step, step):
+			var level := 0
+			if x < size.x:
+				level = roundi(_reveal_at((Vector2(x, y) + Vector2.ONE * step * 0.5) * px) * 10.0)
+			if level == last:
 				continue
-			var k := clampf((radius - d) / band, 0.0, 1.0)
-			var mod := Color(1.0 + 0.6 * (1.0 - k), 1.0 + 0.6 * (1.0 - k), 1.0 + 0.6 * (1.0 - k), 0.35 + 0.65 * k)
-			var dst := Rect2(x * tile_size, y * tile_size, tile_size, tile_size)
-			var src := Rect2(x * SRC_TILE, y * SRC_TILE, SRC_TILE, SRC_TILE)
-			draw_texture_rect_region(cur_tex, dst, src, mod)
+			if last > 0:
+				var src := Rect2(start, y, x - start, step)
+				var alpha := float(last) / 10.0
+				var sheen := 1.0 + 0.09 * sin(PI * alpha)
+				var dst := Rect2(src.position * px, src.size * px)
+				draw_texture_rect_region(cur_tex, dst, src, Color(sheen, sheen, sheen, alpha))
+			start = x
+			last = level
+
+
+func _reveal_at(point: Vector2) -> float:
+	var edge := minf(minf(point.x, arena_size.x - point.x), minf(point.y, arena_size.y - point.y))
+	var distance := point.distance_to(_origin) / maxf(1.0, _max_dist)
+	match _current:
+		"grass":
+			distance = edge / maxf(1.0, minf(arena_size.x, arena_size.y) * 0.5)
+			distance += 0.05 * sin(point.x * 0.048 + point.y * 0.034)
+		"water":
+			distance = (point.x + point.y * 0.28 + sin(point.y * 0.046) * 10.0) / (arena_size.x + arena_size.y * 0.28 + 10.0)
+		"ice":
+			distance *= 1.0 - 0.19 * pow(absf(cos((point - _origin).angle() * 3.0)), 6.0)
+	return clampf((_ease(_blend) * 1.19 - maxf(0.0, distance)) / 0.17, 0.0, 1.0)
 
 
 func _ease(t: float) -> float:
@@ -191,27 +199,54 @@ func _ease(t: float) -> float:
 
 # 波前光环：半径与 _draw_wipe 相同，外圈地形色宽线 + 内侧白芯；点夹在场地矩形内（贴边成圆角矩形），收尾淡出
 func _draw_front() -> void:
-	if _front_points.size() < 2:
-		_front_points.resize(49)
-	var radius := _ease(_blend) * (_max_dist + tile_size * 1.5)
-	if radius < 6.0:
-		return
-	var a := 1.0 - _blend * _blend
-	var col: Color = TERRAIN_TINT.get(_current, Color.WHITE)
-	var n := _front_points.size()
-	for ring in 2:
-		var r := radius - float(ring) * tile_size * 0.6
-		if r <= 4.0:
-			continue
-		for k in n:
-			var ang := TAU * float(k) / float(n - 1)
-			var pt := _origin + Vector2(cos(ang), sin(ang)) * r
-			_front_points[k] = Vector2(clampf(pt.x, 3.0, arena_size.x - 3.0), clampf(pt.y, 3.0, arena_size.y - 3.0))
-		if ring == 0:
-			draw_polyline(_front_points, Color(col, 0.75 * a), 7.0, true)
-			draw_polyline(_front_points, Color(col.lightened(0.6), 0.9 * a), 2.5, true)
-		else:
-			draw_polyline(_front_points, Color(col, 0.3 * a), 3.0, true)
+	var a := sin(PI * _blend)
+	var inner := Rect2(Vector2(16, 16), arena_size - Vector2(32, 32))
+	match _current:
+		"grass":
+			for i in (22 if ambient else 10):
+				var row := float(i % 11 + 1) / 12.0
+				var side := 1.0 if i < 11 else -1.0
+				var distance := minf(arena_size.x, arena_size.y) * 0.5 * _ease(_blend)
+				var x := arena_size.x * 0.5 + side * (arena_size.x * 0.5 - distance)
+				var p := Vector2(x + sin(i * 4.4) * 11.0, row * arena_size.y)
+				var size := 4.0 + float(i % 4) * 2.0
+				if inner.has_point(p):
+					for blade in [-1, 0, 1]:
+						draw_line(p, p + Vector2(blade * 4.0, -size * a), Color("b4c289", a * 0.48), 1.6, true)
+		"water":
+			for i in 3:
+				var run := PackedVector2Array()
+				for step in 25:
+					var y := lerpf(inner.position.y, inner.end.y, float(step) / 24.0)
+					var x := (arena_size.x + arena_size.y * 0.28) * (_ease(_blend) * 1.19 - 0.07) - y * 0.28
+					x += sin(y * 0.046) * 10.0 - i * 13.0
+					if x >= inner.position.x and x <= inner.end.x:
+						run.append(Vector2(x, y))
+				if run.size() >= 2:
+					draw_polyline(run, Color("b3d2ca", a * (0.40 - i * 0.10)), 2.7 - i * 0.5, true)
+		"ice":
+			var len := _ease(_blend) * _max_dist * 1.25
+			for i in 6:
+				var axis := Vector2.from_angle(float(i) * TAU / 6.0)
+				var tip := _origin + axis * len
+				if inner.has_point(tip):
+					var branch := tip - axis * 18.0
+					draw_line(branch, tip, Color("ecf6f3", a * 0.70), 2.0, true)
+					for d in [-0.65, 0.65]:
+						var twig := branch + axis.rotated(d) * 12.0
+						if inner.has_point(twig):
+							draw_line(branch, twig, Color("d7eaeb", a * 0.52), 1.3, true)
+		_:
+			if _front_points.size() < 2:
+				_front_points.resize(49)
+			var radius := _ease(_blend) * (_max_dist + tile_size * 1.5)
+			if radius < 6.0:
+				return
+			var col: Color = TERRAIN_TINT.get(_current, Color.WHITE)
+			for k in _front_points.size():
+				var pt := _origin + Vector2.from_angle(TAU * float(k) / 48.0) * radius
+				_front_points[k] = pt.clamp(inner.position, inner.end)
+			draw_polyline(_front_points, Color(col, a * 0.32), 2.8, true)
 
 
 # 场地生效期间的动态点缀（固定数量，位置按序号哈希、随时间循环）；alpha 随过渡淡入
@@ -268,32 +303,35 @@ func _draw_ambient(terrain: String, alpha: float) -> void:
 				draw_line(Vector2(x, y), Vector2(minf(x + length, inner.end.x), y), Color(c1, 0.45 * alpha), 2.0)
 
 
-# 场地标线：中线、中圈、双方出场圈（与样机一致，低透明度不抢角色）
+# Scuffed markings leave the middle open for feet, trails and telegraphs.
 func _draw_court() -> void:
-	var w := arena_size.x
-	var h := arena_size.y
-	var c := _court_color
-	draw_line(Vector2(tile_size * 1.0, h * 0.5), Vector2(w - tile_size * 1.0, h * 0.5), c, 2.0)
-	draw_arc(Vector2(w * 0.5, h * 0.5), 64.0, 0.0, TAU, 48, c, 2.0)
-	draw_arc(Vector2(w * 0.5, h * 0.5), 6.0, 0.0, TAU, 12, c, 3.0)
+	var center := arena_size * 0.5
+	var col := Color("e9d6ac", 0.14 if _current == "neutral" else 0.11)
+	for i in 8:
+		var angle := TAU * float(i) / 8.0
+		draw_arc(center, 60.0, angle + 0.08, angle + 0.51, 12, col, 1.8, true)
+	for sign_side in [-1.0, 1.0]:
+		var axis := Vector2(sign_side, 0)
+		draw_line(center + axis * (arena_size.x * 0.5 - 22.0), center + axis * (arena_size.x * 0.5 - 52.0), col, 2.0, true)
+	draw_circle(center, 2.6, col, true)
 
 
 func _draw_water_shimmer(alpha: float) -> void:
 	if alpha <= 0.01:
 		return
-	var col := Color(1, 1, 1, 0.22 * alpha)
-	# 固定 24 条短高光，位置由序号哈希决定，随时间水平漂移
-	for i in 24:
+	var inner := Rect2(Vector2(13, 19), arena_size - Vector2(26, 38))
+	for i in 18:
 		var hx := float(_hash(i, 7, 3) % 1000) / 1000.0
 		var hy := float(_hash(i, 11, 5) % 1000) / 1000.0
-		var speed := 6.0 + float(i % 5) * 2.0
-		var x := fposmod(hx * arena_size.x + _time * speed, arena_size.x)
-		var y := tile_size + hy * (arena_size.y - tile_size * 2.0)
-		var phase := sin(_time * 1.7 + float(i))
-		var length := 10.0 + 6.0 * phase
-		if length < 6.0:
-			continue
-		draw_line(Vector2(x, y), Vector2(minf(x + length, arena_size.x - 4.0), y), col, 2.0)
+		var speed := 8.0 + float(i % 5) * 2.0
+		var x := inner.position.x + fposmod(hx * inner.size.x + _time * speed, inner.size.x)
+		var y := inner.position.y + hy * inner.size.y + sin(_time * 0.8 + i) * 4.0
+		var phase := 0.5 + 0.5 * sin(_time * 1.3 + float(i))
+		var length := minf(19.0 + 19.0 * phase, inner.end.x - x)
+		if length >= 8.0:
+			var p := Vector2(x, y)
+			var tint := Color("c7e1d4", alpha * (0.14 + 0.16 * phase))
+			draw_polyline(PackedVector2Array([p, p + Vector2(length * 0.4, -2.0), p + Vector2(length, 0)]), tint, 1.8, true)
 
 
 static func _hash(x: int, y: int, salt: int) -> int:
@@ -330,84 +368,115 @@ func _grid_size() -> Vector2i:
 func _bake(terrain: String) -> Texture2D:
 	var grid := _grid_size()
 	var img := Image.create_empty(grid.x * SRC_TILE, grid.y * SRC_TILE, false, Image.FORMAT_RGBA8)
-	if _atlas_img != null and terrain in ["neutral", "grass", "water"]:
-		_bake_atlas(img, terrain, grid)
+	if COURTYARD_SURFACES.has(terrain):
+		_bake_courtyard(img, terrain)
 	else:
 		_bake_fallback(img, terrain, grid)
 	return ImageTexture.create_from_image(img)
 
 
-func _src_rect(cell: Vector2i) -> Rect2i:
-	return Rect2i(cell.x * SRC_PITCH, cell.y * SRC_PITCH, SRC_TILE, SRC_TILE)
+func _bake_courtyard(img: Image, terrain: String) -> void:
+	var size := img.get_size()
+	var palette: Array = COURTYARD_SURFACES[terrain]
+	var shadow: Color = palette[0]
+	var light: Color = palette[1]
+	var accent: Color = palette[2]
+	for y in range(0, size.y, 2):
+		for x in range(0, size.x, 2):
+			var uv := Vector2(float(x) / size.x, float(y) / size.y)
+			var middle := 1.0 - clampf(uv.distance_to(Vector2(0.43, 0.45)) * 1.55, 0.0, 1.0)
+			var light_angle := smoothstep(-0.1, 0.24, uv.x - uv.y * 0.51) * (1.0 - smoothstep(0.28, 0.62, uv.x - uv.y * 0.51))
+			var drift := sin(uv.x * 12.0 - uv.y * 5.0) * cos(uv.y * 10.0)
+			var tone := shadow.lerp(light, clampf(middle * 0.63 + light_angle * 0.26 + drift * 0.06 + 0.09, 0.0, 1.0))
+			if terrain in ["water", "ice"]:
+				var streak := pow(0.5 + 0.5 * sin(y * (0.12 if terrain == "water" else 0.06) - x * 0.032 + drift * 0.7), 5.0)
+				tone = tone.lerp(accent.lightened(0.27), streak * (0.31 if terrain == "water" else 0.21))
+			img.fill_rect(Rect2i(x, y, 2, 2), tone)
+	var bounds := Rect2i(Vector2i(3, 3), size - Vector2i(6, 6))
+	var pitch := 8 if terrain == "grass" else 10
+	for y in range(3, size.y - 3, pitch):
+		for x in range(3, size.x - 3, pitch):
+			var px := Vector2i(mini(size.x - 4, x + _hash(x, y, 52) % pitch), mini(size.y - 4, y + _hash(x, y, 37) % pitch))
+			var edge := mini(mini(px.x, size.x - px.x), mini(px.y, size.y - px.y))
+			var roll := _hash(x, y, 8) % 100
+			var base := img.get_pixelv(px)
+			if terrain == "grass" and roll < (66 if edge < 25 else 12):
+				var h := 1 + roll % 4
+				img.fill_rect(Rect2i(px + Vector2i(-1, 0), Vector2i(4, 2)).intersection(bounds), base.darkened(0.16))
+				var stem := base.lerp(Color("a2a670"), 0.43)
+				for i in 3:
+					img.fill_rect(Rect2i(px + Vector2i(i, -h - i % 2), Vector2i(1, h + i % 2)).intersection(bounds), stem)
+			elif terrain == "ice" and roll < (49 if edge < 35 else 14):
+				for i in 4 + roll % 5:
+					var pt := px + Vector2i(i, i / 2 + i % 2)
+					if bounds.has_point(pt):
+						img.set_pixelv(pt, base.lerp(Color("d2e5e2"), 0.28))
+						if i > 1 and i < 5 and bounds.has_point(pt + Vector2i(0, -i)):
+							img.set_pixelv(pt + Vector2i(0, -i), base.lerp(Color("cadcdb"), 0.17))
+			elif terrain == "neutral" and roll < (79 if edge < 31 else 32):
+				img.fill_rect(Rect2i(px, Vector2i(1 + roll % 4, 1)).intersection(bounds), base.darkened(0.11 if edge >= 31 else 0.22))
+				if edge < 23 and roll % 3 == 0:
+					img.fill_rect(Rect2i(px - Vector2i(0, 1), Vector2i(2 + roll % 4, 1)).intersection(bounds), base.lightened(0.17))
+	if _atlas_img != null and terrain == "water":
+		for center in [Vector2i(12, 25), size - Vector2i(29, 35)]:
+			var cell: Vector2i = T_WATER_ROCKS[_hash(center.x, center.y, 19) % T_WATER_ROCKS.size()]
+			# Keep the warm stone pixels and composite them into the shallow water.
+			for y in SRC_TILE:
+				for x in SRC_TILE:
+					var at: Vector2i = center + Vector2i(x, y)
+					var stone := _atlas_img.get_pixelv(cell * SRC_PITCH + Vector2i(x, y))
+					if stone.a > 0.1 and stone.r > stone.b * 1.15 and bounds.has_point(at):
+						img.set_pixelv(at, img.get_pixelv(at).lerp(stone.darkened(0.14), 0.64))
 
 
-func _put(img: Image, cell: Vector2i, at: Vector2i) -> void:
-	img.blit_rect(_atlas_img, _src_rect(cell), at * SRC_TILE)
-
-
-func _overlay(img: Image, cell: Vector2i, at: Vector2i) -> void:
-	img.blend_rect(_atlas_img, _src_rect(cell), at * SRC_TILE)
-
-
-func _is_border(x: int, y: int, grid: Vector2i) -> bool:
-	return x == 0 or y == 0 or x == grid.x - 1 or y == grid.y - 1
-
-
-func _bake_atlas(img: Image, terrain: String, grid: Vector2i) -> void:
-	for y in grid.y:
-		for x in grid.x:
-			var at := Vector2i(x, y)
-			var h := _hash(x, y, 1) % 100
-			if _is_border(x, y, grid):
-				# 外圈石地：三种地形下保持一致，压暗作为场地边界
-				_put(img, T_STONE[h % T_STONE.size()], at)
-				_darken_rect(img, Rect2i(at * SRC_TILE, Vector2i(SRC_TILE, SRC_TILE)), 0.0, 0.32)
-				continue
-			match terrain:
-				"grass":
-					if h < 12:
-						_put(img, T_GRASS_DARK[h % T_GRASS_DARK.size()], at)
-					else:
-						_put(img, T_GRASS[h % T_GRASS.size()], at)
-					var d := _hash(x, y, 9) % 100
-					if d < 7:
-						_overlay(img, T_FLOWERS[d % T_FLOWERS.size()], at)
-				"water":
-					_put(img, T_WATER[h % T_WATER.size()], at)
-					var d := _hash(x, y, 13) % 100
-					# 少量浅滩石块，表现“可站立的浅水”
-					if d < 3:
-						_overlay(img, T_WATER_ROCKS[d % T_WATER_ROCKS.size()], at)
-				_:
-					_put(img, T_DIRT[0] if h < 70 else T_DIRT[1], at)
-
-
-# 区域压暗（外圈边界石地）
-func _darken_rect(img: Image, r: Rect2i, amount: float, flat: float = 0.0) -> void:
-	var clip := r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
-	for y in range(clip.position.y, clip.end.y):
-		for x in range(clip.position.x, clip.end.x):
-			var edge := mini(mini(x - r.position.x, r.end.x - 1 - x), mini(y - r.position.y, r.end.y - 1 - y))
-			var f := flat + amount * clampf(float(edge + 1) / 4.0, 0.0, 1.0)
-			var px := img.get_pixel(x, y)
-			img.set_pixel(x, y, px.darkened(f))
+func _bake_rim() -> Texture2D:
+	var size := _grid_size() * SRC_TILE
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var edges := [
+		Rect2i(0, 0, size.x, 11), Rect2i(0, size.y - 9, size.x, 9),
+		Rect2i(0, 11, 8, size.y - 20), Rect2i(size.x - 8, 11, 8, size.y - 20),
+	]
+	for edge_index in edges.size():
+		var edge: Rect2i = edges[edge_index]
+		var horizontal := edge_index < 2
+		var length := edge.size.x if horizontal else edge.size.y
+		var cursor := 0
+		img.fill_rect(edge, Color("232d2a"))
+		while cursor < length:
+			var span := mini(13 + _hash(cursor, edge_index, 11) % 15, length - cursor)
+			var block := Rect2i(edge.position + (Vector2i(cursor, 0) if horizontal else Vector2i(0, cursor)),
+				Vector2i(span, edge.size.y) if horizontal else Vector2i(edge.size.x, span))
+			var tint := Color("46504a").lerp(Color("6f7160"), float(_hash(cursor, edge_index, 18) % 9) / 12.0)
+			if span >= 4:
+				img.fill_rect(block.grow(-1), tint)
+				img.fill_rect(Rect2i(block.position + Vector2i(2, 1), Vector2i(block.size.x - 3, 1)), tint.lightened(0.23))
+				img.fill_rect(Rect2i(block.position + Vector2i(1, block.size.y - 3), Vector2i(block.size.x - 2, 2)), tint.darkened(0.31))
+				if span >= 14:
+					img.fill_rect(Rect2i(block.position + Vector2i(4, 4), Vector2i(3, 1)), tint.darkened(0.20))
+			cursor += span
+	var shade := Color("242c23", 0.32)
+	img.fill_rect(Rect2i(8, 11, size.x - 16, 3), shade)
+	img.fill_rect(Rect2i(8, 14, size.x - 16, 2), Color(shade, 0.15))
+	for i in 4:
+		var at := Vector2i(4 if i % 2 == 0 else size.x - 17, 4 if i < 2 else size.y - 17)
+		img.fill_rect(Rect2i(at, Vector2i(13, 13)), Color("303a31"))
+		img.fill_rect(Rect2i(at + Vector2i.ONE, Vector2i(11, 10)), Color("6d725f"))
+		img.fill_rect(Rect2i(at + Vector2i(2, 1), Vector2i(9, 1)), Color("a39778"))
+		img.fill_rect(Rect2i(at + Vector2i(3, 4), Vector2i(6, 1)), Color("4f5647"))
+		img.fill_rect(Rect2i(at + Vector2i(5, 3), Vector2i(2, 5)), Color("4f5647"))
+		for n in 4:
+			var chip := at + Vector2i((n * 7 + i) % 13, 14 + n % 3 if i < 2 else -2 - n % 3)
+			img.fill_rect(Rect2i(chip, Vector2i(2, 1)), Color("84806a", 0.72))
+	return ImageTexture.create_from_image(img)
 
 
 func _bake_fallback(img: Image, terrain: String, grid: Vector2i) -> void:
-	var cols: Array = FALLBACK.get(terrain, FALLBACK["neutral"])
+	var cols: Array = FALLBACK[terrain]
 	var c0: Color = cols[0]
 	var c1: Color = cols[1]
 	for y in grid.y:
 		for x in grid.x:
 			var r := Rect2i(x * SRC_TILE, y * SRC_TILE, SRC_TILE, SRC_TILE)
-			if _is_border(x, y, grid):
-				if _atlas_img != null:
-					# 有图集：外圈与图集地形一致（压暗石地），切换场地时边界不跳变
-					_put(img, T_STONE[_hash(x, y, 1) % T_STONE.size()], Vector2i(x, y))
-					_darken_rect(img, r, 0.0, 0.32)
-				else:
-					img.fill_rect(r, BORDER_FALLBACK if (x + y) % 2 == 0 else BORDER_FALLBACK.darkened(0.08))
-				continue
 			var h := _hash(x, y, 1) % 100
 			img.fill_rect(r, c0 if h < 65 else c1)
 			# 每格两三个小斑点，避免大面积纯色
@@ -442,19 +511,6 @@ func _bake_detail(img: Image, terrain: String, r: Rect2i, x: int, y: int) -> voi
 				var bx := 4 + _hash(x, y, 64) % 7
 				for k in 4:
 					img.fill_rect(Rect2i(o + Vector2i(bx + (k % 2) * 2, 3 + k * 2), Vector2i(2, 2)), d0)
-		"ice":
-			if h < 30:
-				# 冰裂：一道斜线 + 一个短分叉
-				var sx := 2 + _hash(x, y, 65) % 6
-				var ln := 6 + _hash(x, y, 66) % 6
-				for k in ln:
-					img.set_pixelv(o + Vector2i(mini(15, sx + k), mini(15, 2 + k)), d0)
-				var mid := ln >> 1
-				for k in 3:
-					img.set_pixelv(o + Vector2i(mini(15, sx + mid + k), maxi(0, 2 + mid - k)), d1)
-			elif h < 40:
-				img.fill_rect(Rect2i(o + Vector2i(5 + h % 6, 6), Vector2i(3, 1)), d0)
-				img.fill_rect(Rect2i(o + Vector2i(6 + h % 6, 5), Vector2i(1, 3)), d0)
 		"lava":
 			if h < 26:
 				# 发光裂缝：折线，外层暗橙、芯亮橙

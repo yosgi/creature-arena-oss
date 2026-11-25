@@ -1,7 +1,6 @@
 extends Node2D
 
-# World-space footprints and impact scuffs. Tiny fixed-size history; no textures or particles
-# are allocated during combat, even when four players and their partners are visible.
+# Short-lived floor marks share a small history beneath fighters and telegraphs.
 const MAX_MARKS := 32
 const LIFE := 2.4
 const STEP := 38.0
@@ -69,19 +68,35 @@ func impact(pos: Vector2, scale: float = 1.0, element: String = "") -> void:
 	_add(pos, scale, true, element)
 
 
+func landing(pos: Vector2, radius: float) -> void:
+	_push_mark({"pos": pos, "radius": radius, "kind": "landing", "life": 1.8})
+
+
+func fissure(pos: Vector2, direction: Vector2, radius: float) -> void:
+	_push_mark({"pos": pos, "direction": direction.normalized(), "radius": radius, "kind": "fissure", "life": 2.0})
+
+
+func wake(from: Vector2, to: Vector2, half_width: float) -> void:
+	if from.distance_squared_to(to) >= 16.0:
+		_push_mark({"pos": from, "to": to, "radius": half_width, "kind": "wash", "life": 1.55})
+
+
 func _add(pos: Vector2, scale: float, heavy: bool, element: String) -> void:
-	while marks.size() >= int(MAX_MARKS * density):
-		marks.pop_front()
-	marks.append({"pos": pos, "scale": minf(scale, 2.2), "heavy": heavy,
-		"element": element, "age": 0.0, "seed": marks.size() * 13 + int(pos.x + pos.y)})
-	queue_redraw()
+	_push_mark({"pos": pos, "scale": minf(scale, 2.2), "heavy": heavy, "element": element})
 
 
 func _add_sprint(pos: Vector2, direction: Vector2, scale: float) -> void:
+	_push_mark({"pos": pos, "scale": minf(scale, 2.2), "heavy": false,
+		"element": "", "life": 0.24, "sprint": true, "direction": direction})
+
+
+func _push_mark(mark: Dictionary) -> void:
 	while marks.size() >= int(MAX_MARKS * density):
 		marks.pop_front()
-	marks.append({"pos": pos, "scale": minf(scale, 2.2), "heavy": false,
-		"element": "", "age": 0.0, "life": 0.24, "sprint": true, "direction": direction, "seed": 0})
+	var pos: Vector2 = mark["pos"]
+	mark["age"] = 0.0
+	mark["seed"] = marks.size() * 13 + int(pos.x + pos.y)
+	marks.append(mark)
 	queue_redraw()
 
 
@@ -99,6 +114,16 @@ func _draw() -> void:
 	var base: Color = TERRAIN_COLORS.get(terrain, TERRAIN_COLORS["neutral"])
 	for mark in marks:
 		var t: float = float(mark["age"]) / float(mark.get("life", LIFE))
+		match mark.get("kind", ""):
+			"landing":
+				_draw_landing(mark["pos"], mark["radius"], t, base)
+				continue
+			"fissure":
+				_draw_fissure(mark["pos"], mark["direction"], mark["radius"], t, int(mark["seed"]))
+				continue
+			"wash":
+				_draw_wash(mark["pos"], mark["to"], mark["radius"], t)
+				continue
 		var alpha := (1.0 - t) * (0.34 if bool(mark["heavy"]) else 0.22)
 		var p: Vector2 = mark["pos"]
 		var k: float = float(mark["scale"])
@@ -127,6 +152,57 @@ func _draw() -> void:
 				var a := TAU * float(i) / float(particles) + float(mark["seed"]) * 0.08
 				var offset := Vector2(cos(a) * radius, sin(a) * radius * 0.38)
 				draw_circle(p + offset, (3.2 if bool(mark["heavy"]) else 2.2) * k * (1.0 - t * 0.4), col)
+
+
+func _draw_landing(at: Vector2, radius: float, progress: float, base: Color) -> void:
+	var fade := 1.0 - smoothstep(0.22, 1.0, progress)
+	var outline := PackedVector2Array()
+	for i in 14:
+		var ray := Vector2.from_angle(float(i) * TAU / 14.0)
+		outline.append(at + Vector2(ray.x, ray.y * 0.56) * radius * (0.72 + 0.07 * sin(i * 3.1)))
+	draw_colored_polygon(outline, Color(base.darkened(0.68), 0.26 * fade))
+	outline.append(outline[0])
+	draw_polyline(outline, Color(base.lightened(0.28), 0.36 * fade), 1.8, true)
+	var burst := clampf(progress * 3.1, 0.0, 1.0)
+	var dust_fade := 1.0 - smoothstep(0.06, 1.0, burst)
+	for i in (8 if density >= 1.0 else 4):
+		var ray := Vector2.from_angle(float(i) * TAU / (8.0 if density >= 1.0 else 4.0))
+		var p := at + Vector2(ray.x, ray.y * 0.56) * radius * (0.48 + burst * (0.53 + i % 3 * 0.08))
+		draw_rect(Rect2(p - Vector2(2, 2), Vector2(5, 4)), Color(base.lightened(0.32), dust_fade * 0.65))
+
+
+func _draw_fissure(at: Vector2, axis: Vector2, radius: float, progress: float, seed: int) -> void:
+	var side := axis.orthogonal()
+	var depth := 1.0 - smoothstep(0.22, 1.0, progress)
+	var size := radius * 0.93
+	var seam := PackedVector2Array([at - axis * size])
+	for i in range(1, 6):
+		var offset := sin(float(seed + i) * 2.42) * radius * 0.21
+		seam.append(at + axis * size * (float(i) / 3.0 - 1.0) + side * offset)
+	seam.append(at + axis * size)
+	var dark := Color("3d3029", depth * 0.73)
+	draw_polyline(seam, dark, 3.6, true)
+	draw_line(seam[2] + side * 2.4, seam[4] + side * 2.4, Color("ba9a72", depth * 0.54), 1.5, true)
+	for i in [2, 4]:
+		var branch := seam[i] + side * size * (0.43 if i == 2 else -0.48) + axis * 4.0
+		draw_line(seam[i], branch, dark, 2.2, true)
+
+
+func _draw_wash(from: Vector2, to: Vector2, radius: float, progress: float) -> void:
+	var direction := from.direction_to(to)
+	var side := direction.orthogonal()
+	var fade := 1.0 - smoothstep(0.11, 1.0, progress)
+	var run := from.lerp(to, progress * 0.55)
+	var width := radius * lerpf(0.83, 0.27, progress)
+	draw_colored_polygon(PackedVector2Array([run + side * width * 0.36, run.lerp(to, 0.35) + side * width,
+		to + side * width * 0.74, to - side * width * 0.66, run.lerp(to, 0.42) - side * width * 0.68,
+		run - side * width * 0.25]), Color("477e83", fade * 0.34))
+	for i in (5 if density >= 1.0 else 3):
+		var offset := (float(i) - (2.0 if density >= 1.0 else 1.0)) * width * 0.29
+		var a := run.lerp(to, 0.11 + float(i % 3) * 0.12) + side * offset
+		var b := run.lerp(to, 0.77 + float(i % 3) * 0.08) + side * offset
+		draw_polyline(PackedVector2Array([a, a.lerp(b, 0.45) + side * width * 0.12, b]),
+			Color("bfe8de", fade * (0.34 - float(i % 2) * 0.12)), 1.9, true)
 
 
 func _draw_element(p: Vector2, r: float, element: String, alpha: float) -> void:

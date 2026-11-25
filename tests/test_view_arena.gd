@@ -428,9 +428,15 @@ func _test_camera_motion() -> void:
 	for i in 36:
 		_tick_view(view, DT)
 	_check(absf(view._camera_zoom - 1.0) < 0.01 and view._camera_impact_left == 0.0, "signature shot returns to full field")
-	view.handle_event({"type": "projectile_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(300, 200)})
-	var light_zoom: float = view._camera_target_zoom
-	_check(light_zoom > 1.0, "projectile collision gets a short camera beat")
+	var idle_zoom: float = view._camera_target_zoom
+	var idle_focus: Vector2 = view._camera_target_focus
+	var effects_before: int = view.get_effect_layer()._effects.size()
+	for heavy in [false, true]:
+		view.handle_event({"type": "projectile_clash", "move_id": "ember", "reply_move_id": "water_gun",
+			"position": Vector2(300, 200), "heavy": heavy})
+	_check(view._camera_target_zoom == idle_zoom and view._camera_target_focus == idle_focus
+		and view._camera_hold == 0.0 and view.get_shake_strength() == 0.0, "all projectile collisions leave the camera still")
+	_check(view.get_effect_layer()._effects.size() > effects_before, "projectile collision retains localized effects")
 	var contact := Vector2(162, 200)
 	var hold := 0.42
 	view.handle_event({"type": "beam_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": contact, "hold": hold})
@@ -443,9 +449,22 @@ func _test_camera_motion() -> void:
 	_check(rays.size() == 2 and rays[0]["to"] == rays[1]["to"] and rays.all(func(e): return e["steady"] and e["life"] == hold),
 		"both rays hold their full length to a shared point")
 	var focus: Vector2 = view._camera_target_focus
-	_check(view._camera_target_zoom > light_zoom and focus.x < view.arena_size.x * 0.5, "beam exchange takes the camera to its clash point")
+	_check(view._camera_target_zoom > idle_zoom and focus.x < view.arena_size.x * 0.5, "beam exchange takes the camera to its clash point")
 	view.handle_event({"type": "projectile_clash", "move_id": "ember", "reply_move_id": "water_gun", "position": Vector2(350, 220)})
 	_check(view._camera_target_focus == focus, "nearby light collisions cannot steal beam focus")
+	for i in 44:
+		_tick_view(view, DT)
+	var wide_a := Vector2(27.0, 78.0)
+	var wide_b := Vector2(453.0, 490.0)
+	view.set_field_rect(Rect2(0, 0, 390.0, 590.0))
+	view.handle_event({"type": "beam_clash", "move_id": "ember", "reply_move_id": "water_gun",
+		"position": Vector2(220, 290), "hold": 0.72, "caster_position": wide_a, "reply_position": wide_b})
+	_check(view._camera_target_zoom <= 1.01, "wide beam exchange limits zoom to fit both fighters")
+	for i in 18:
+		_tick_view(view, DT)
+	var visible: Rect2 = view.get_arena_screen_rect()
+	_check(visible.has_point(view.world_to_screen(wide_a - Vector2(0.0, 62.0)))
+		and visible.has_point(view.world_to_screen(wide_b)), "portrait framing keeps the beam endpoints and sprite height visible")
 	view.queue_free()
 
 
