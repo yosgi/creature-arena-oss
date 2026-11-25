@@ -46,6 +46,10 @@ var edit_button: Button
 var recommend_button: Button
 var recommendation_status: Label
 var recommendation_status_key := ""
+var _recommendation_error_key := ""
+var _recommendation_pool: Array = []
+var _recommended_teams: Array = []
+var _recommendation_index := 0
 var back_button: Button
 var _fired := false
 
@@ -264,8 +268,7 @@ func refresh() -> void:
 	fight_button.text = Loc.t("progress.preview.start")
 	edit_button.text = Loc.t("progress.preview.edit_team")
 	recommend_button.text = Loc.t("progress.preview.recommend_team")
-	if recommendation_status_key != "":
-		recommendation_status.text = Loc.t(recommendation_status_key)
+	_refresh_recommendation_status()
 	back_note.text = Loc.t("progress.preview.back_note")
 	back_button.text = Loc.t("progress.back")
 
@@ -282,23 +285,45 @@ func _refresh_own_team() -> void:
 
 func recommend_team() -> void:
 	ui_sound.emit("ui_click")
-	var unlocked: Array = []
-	for family in progress.content.families:
-		if progress.is_family_unlocked(family):
-			unlocked.append(family)
-	var team: Array = TeamRecommendation.recommend(progress.content, unlocked, enemy_team(), BattleConfig.load_default(), progress.get_team())
-	if team.is_empty():
+	var eligible: Array = progress.content.adventure_families_from(progress.unlocked_families())
+	eligible.sort()
+	if eligible != _recommendation_pool:
+		_recommendation_pool = eligible
+		var bonus: Dictionary = encounter().get("solo", {}).get("seat_bonus", {})
+		_recommended_teams = TeamRecommendation.ranked_teams(progress.content, eligible, enemy_team(),
+			BattleConfig.load_default(), int(bonus.get("start_stage", 1)))
+		_recommendation_index = 0
+	_recommendation_error_key = ""
+	if _recommended_teams.is_empty():
 		recommendation_status_key = "progress.preview.recommend_unavailable"
-		recommendation_status.text = Loc.t(recommendation_status_key)
+		_refresh_recommendation_status()
 		return
+	var slot := _recommendation_index % _recommended_teams.size()
+	var team: Array = _recommended_teams[slot]
 	var saved: Dictionary = progress.set_team(team)
 	if not bool(saved.get("ok", false)):
-		recommendation_status_key = "progress.save.failed"
-		recommendation_status.text = Loc.t(recommendation_status_key)
+		var error := str(saved.get("error", "write_failed"))
+		if progress.is_team_error(error):
+			recommendation_status_key = "progress.team.error." + error
+		else:
+			recommendation_status_key = "progress.save.failed"
+			_recommendation_error_key = "progress.save.error." + error
+			if not Loc.has_key(_recommendation_error_key):
+				_recommendation_error_key = "progress.save.error.write_failed"
+		_refresh_recommendation_status()
 		return
+	_recommendation_index = (slot + 1) % _recommended_teams.size()
 	_refresh_own_team()
 	recommendation_status_key = "progress.preview.recommend_applied"
+	_refresh_recommendation_status()
+
+
+func _refresh_recommendation_status() -> void:
+	if recommendation_status_key == "":
+		return
 	recommendation_status.text = Loc.t(recommendation_status_key)
+	if _recommendation_error_key != "":
+		recommendation_status.text += " " + Loc.t(_recommendation_error_key)
 
 
 # 开战：只发一次（防连点）

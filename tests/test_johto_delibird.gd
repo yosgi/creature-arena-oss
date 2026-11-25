@@ -35,7 +35,7 @@ func _initialize() -> void:
 	rival.max_hp = 5000
 	rival.hp = 5000
 	check(bird.type == "ice" and bird.secondary_type == "flying" and bird.is_final_stage(), "Delibird is a single-stage Ice/Flying form")
-	check(cfg.type_multiplier("rock", bird.type, bird.secondary_type) == 4.0 and cfg.type_multiplier("ground", bird.type, bird.secondary_type) == 0.0, "the line keeps its Rock weakness and Ground immunity")
+	check(cfg.type_multiplier("rock", bird.type, bird.secondary_type) == 4.0 and cfg.type_multiplier("ground", bird.type, bird.secondary_type) == 0.5, "Delibird has a Rock weakness and takes half damage from Ground")
 	sim.apply_hit(bird, rival, bird.move_ids[0])
 	check(not rival.has_status("slow"), "a close Icy Wind does not trigger the delivery speed window")
 	rival.position = Vector2(220,320)
@@ -68,7 +68,8 @@ func _initialize() -> void:
 	sim.start_signature(bird, bird.signature_move_id, point)
 	for i in 42:
 		sim.step()
-	check(ally.hp > ally_hp and bird.hp == bird_hp and rival.hp == rival_hp, "Present heals the lowest ally even if Ghost blocks the initial impact")
+	check(ally.hp > ally_hp and bird.hp == bird_hp and rival.hp < rival_hp, "Present heals the lowest ally and its initial hit chips a resistant Ghost")
+	rival_hp = rival.hp
 	rival.secondary_type = ""
 	rival.position = Vector2(380,320)
 	var pulses := 0

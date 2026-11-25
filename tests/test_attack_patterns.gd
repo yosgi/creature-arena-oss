@@ -5,6 +5,7 @@ const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Pattern := preload("res://scripts/battle/attack_patterns.gd")
 const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
+const MoveFollowups := preload("res://scripts/battle/move_followups.gd")
 const Serde := preload("res://scripts/net/serde.gd")
 
 var cfg = BattleConfig.load_default()
@@ -31,6 +32,10 @@ func _initialize() -> void:
 	_test_combo_and_ward()
 	_test_dodge_cue()
 	_test_dash_followup()
+	_test_empowered_dashes()
+	_test_empowered_bite()
+	_test_empowered_projectiles()
+	_test_adventure_bank_and_reflect()
 	_test_frenzy_plant_lane()
 	if failures == 0:
 		print("PASS test_attack_patterns")
@@ -332,6 +337,16 @@ func _test_continuous_regular_moves() -> void:
 	Ultimate.tick(sim)
 	_check(sim.ultimate_effects.is_empty(), "an interrupted cast cannot leave its breath behind")
 
+	sim = _duel("flareon", "snorlax", 128.0, cfg.for_adventure())
+	a = sim.get_active_unit("player")
+	b = sim.get_active_unit("opponent")
+	_cast(sim, a, "adventure_ember_breath")
+	b.position += Vector2(0.0, 52.0)
+	initial = b.hp
+	for _i in 23:
+		Ultimate.tick(sim)
+	_check(b.hp < initial, "Flareon's short breath turns partway to follow a moving target")
+
 	for row in [["blastoise", "adventure_shell_sweep"], ["mew", "adventure_mirror_petal"]]:
 		sim = _duel(row[0], "snorlax", 63.0)
 		sim.config = cfg.for_adventure()
@@ -587,3 +602,169 @@ func _test_dash_followup() -> void:
 		_check(followed == (0 if dodges else 1), "a finished dash grants exactly one basic attack if it reaches the target")
 		_check(missed == dodges, "a dodged committed dash retains its miss and recovery")
 		_check(unit.move_cooldowns[rush] > 0.0, "dash follow-up never refreshes the dash")
+
+
+func _release_followup(sim, unit) -> void:
+	var pending: Dictionary = unit.identity_state["move_followup"].get("pending", {})
+	if not pending.is_empty():
+		sim.tick = int(pending["tick"])
+		MoveFollowups.tick(sim, unit)
+
+
+func _test_empowered_dashes() -> void:
+	for spec in [
+		["arcanine", "canon_howl@arcanine", "canon_extreme_speed@arcanine", "canon_extreme_speed@arcanine", 2],
+		["dragonite", "canon_agility", "adventure_wing_rush", "canon_dragon_claw@dragonite", 1],
+	]:
+		for dodges in [false, true]:
+			var sim = _duel(spec[0], "lapras", 112.0, cfg.for_adventure())
+			var unit = sim.get_active_unit("player")
+			var target = sim.get_active_unit("opponent")
+			_cast(sim, unit, spec[1])
+			_check(unit.identity_state["move_followup"].get("charges") == spec[4], "casting the buff arms the dash")
+			var ai = sim._unit_ai
+			ai._start_attack(sim, unit, ai._target_info(sim, target.id), spec[2])
+			unit.action_time_left = 0.0
+			ai.update(sim, unit, sim.tick_delta)
+			if dodges:
+				target.position.y += 160.0
+			var missed := false
+			for i in 24:
+				ai.update(sim, unit, sim.tick_delta)
+				var events: Array = _events(sim, "dash_missed")
+				missed = missed or not events.is_empty()
+				if unit.state == "recovering":
+					break
+			var state: Dictionary = unit.identity_state["move_followup"]
+			_check(missed == dodges and state["charges"] == int(spec[4]) - (0 if dodges else 1),
+				"a dodge preserves the charge and the committed miss recovery")
+			var hp: int = target.hp
+			_release_followup(sim, unit)
+			var strikes := _events(sim, "move_followup_strike")
+			_check(strikes.size() == (0 if dodges else 1) and (target.hp < hp) != dodges,
+				"only a successful dash adds a real second hit")
+			if not strikes.is_empty():
+				_check(strikes[0]["move_id"] == spec[3], "the dash uses its own follow-through move")
+
+
+func _test_empowered_bite() -> void:
+	var sim = _duel("feraligatr", "lapras", 92.0, cfg.for_adventure())
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	sim.training_mode = true
+	var tele: Dictionary = sim.start_signature(unit, unit.signature_move_id, target.position)
+	for i in ceili(float(tele["windup"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	_check(unit.has_status("haste") and unit.has_status("attack_up_2")
+		and unit.identity_state["move_followup"].get("charges") == 2, "Thrash keeps rage and grants two bites")
+	for i in 3:
+		_cast(sim, unit, "johto_feraligatr_crunch")
+		var first: Array = _events(sim, "damage")
+		var pending: Dictionary = unit.identity_state["move_followup"].get("pending", {})
+		_check(not first.is_empty() and pending.is_empty() == (i == 2), "only the first two hits of Crunch chain")
+		if i == 0 and not pending.is_empty():
+			_check(float(int(pending["tick"]) - sim.tick) * sim.tick_delta >= 0.16
+				and float(int(pending["tick"]) - sim.tick) * sim.tick_delta <= 0.20, "heavy bite keeps the intended interval")
+			MoveFollowups.tick(sim, unit)
+			_check(_events(sim, "damage").is_empty(), "the second bite waits for its own beat")
+		if i == 1:
+			target.position.y += 165.0
+		_release_followup(sim, unit)
+		var damage: Array = _events(sim, "damage")
+		_check((damage.size() == 1 and damage[0].get("followup_style") == "bite") == (i == 0),
+			"the second bite can hit, and can be escaped before impact")
+		target.position = Vector2(192, 200)
+
+
+func _test_empowered_projectiles() -> void:
+	var sim = _duel("vaporeon", "lapras", 165.0, cfg.for_adventure())
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	unit.hp -= 40
+	var before: int = unit.hp
+	_cast(sim, unit, "canon_aqua_ring@vaporeon")
+	_check(unit.hp > before and unit.has_status("regen"), "Aqua Ring still heals and regenerates")
+	for i in 3:
+		sim.projectiles.clear()
+		_cast(sim, unit, "canon_water_pulse@vaporeon")
+		_check(sim.projectiles.size() == 1, "only the center projectile releases on the first beat")
+		if i == 0:
+			var mirror = _duel("vaporeon", "lapras", 165.0, cfg.for_adventure())
+			mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+			_release_followup(mirror, mirror.get_active_unit("player"))
+			_check(mirror.projectiles.size() == 3, "snapshot preserves the late water shots")
+		_release_followup(sim, unit)
+		if i < 2 and sim.projectiles.size() == 3:
+			var primary: Dictionary = sim.projectiles[0]
+			var left: Dictionary = sim.projectiles[1]
+			var right: Dictionary = sim.projectiles[2]
+			_check(primary["pattern"] == "wave" and Vector2(left["velocity"]).y < 0.0
+				and Vector2(right["velocity"]).y > 0.0 and float(left["hit_radius"]) < float(primary["hit_radius"]),
+				"the wider center wave is followed by narrower shots on opposite sides")
+		else:
+			_check(i == 2 and sim.projectiles.size() == 1 and sim.projectiles[0]["pattern"] == "return",
+				"spending both charges restores the regular returning shot")
+
+	sim = _duel("vaporeon", "lapras", 165.0, cfg.for_adventure())
+	unit = sim.get_active_unit("player")
+	_cast(sim, unit, "canon_aqua_ring@vaporeon")
+	sim.tick = int(unit.identity_state["move_followup"]["expires"])
+	_cast(sim, unit, "canon_water_pulse@vaporeon")
+	_check(sim.projectiles.size() == 1 and sim.projectiles[0]["pattern"] == "return", "unused charges expire")
+
+	sim = _duel("ninetales", "lapras", 180.0, cfg.for_adventure())
+	unit = sim.get_active_unit("player")
+	_cast(sim, unit, "canon_nasty_plot")
+	_cast(sim, unit, "adventure_wandering_ember")
+	var held: Array = sim.projectiles.filter(func(p: Dictionary) -> bool: return float(p["hold_seconds"]) > 0.14)
+	var origin: Vector2 = held[0]["position"] if not held.is_empty() else Vector2.ZERO
+	for i in ceili(0.29 / sim.tick_delta):
+		sim._update_projectiles()
+	_check(sim.projectiles.size() == 5 and held.size() == 3 and held[0]["position"] == origin,
+		"Fox Fire releases two front flames and leaves three staged for the flanks")
+	for i in ceili(0.25 / sim.tick_delta):
+		sim._update_projectiles()
+	_check(not held.is_empty() and held[0]["position"] != origin, "staged flames start homing on the later beat")
+	sim.projectiles.clear()
+	_cast(sim, unit, "adventure_wandering_ember")
+	_check(sim.projectiles.size() == 5 and sim.projectiles.all(func(p: Dictionary) -> bool: return p["hold_seconds"] == 0.14),
+		"the next unbuffed cast keeps the original five-flame release")
+
+	sim = _duel("arcanine", "lapras")
+	_cast(sim, sim.get_active_unit("player"), "canon_howl@arcanine")
+	_check(_events(sim, "move_followup_armed").is_empty(), "base and random battle kits do not arm adventure move buffs")
+
+
+func _test_adventure_bank_and_reflect() -> void:
+	var adventure = cfg.for_adventure()
+	var sim = _duel("cloyster", "lapras", 125.0, adventure)
+	var unit = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	unit.position = Vector2(sim.arena.size.x - 63.0, 390.0)
+	target.position = unit.position + Vector2.UP * 124.0
+	unit.facing = Vector2.UP
+	var ice := "adventure_ricochet_icicle"
+	var hp: int = target.hp
+	_cast(sim, unit, ice)
+	var ricochets := 0
+	var after_wall := false
+	for i in 26:
+		sim._update_projectiles()
+		for event in sim.drain_events():
+			if event["type"] == "projectile_ricochet":
+				ricochets += 1
+			if event["type"] == "damage" and event.get("move_id") == ice:
+				after_wall = ricochets > 0
+	_check(ricochets == 1 and after_wall and target.hp < hp, "Cloyster can aim at a wall to hit on the return path")
+
+	sim = _duel("hitmonchan", "lapras", 84.0, adventure)
+	unit = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	var counter := "adventure_cross_counter"
+	var shot := _shot("reflect_me", target, unit.position + Vector2(31, 10), Vector2.LEFT * 310.0)
+	sim.projectiles = [shot]
+	_cast(sim, unit, counter)
+	_check(shot["owner_id"] == unit.id and shot["velocity"].x > 0.0, "Cross Counter sends an incoming light shot back")
+	sim.elapsed += 0.19
+	_check(sim._unit_ai._try_defense_followup(sim, unit, sim.tick_delta, true)
+		and unit.current_move_id == "canon_low_kick@hitmonchan", "a single reflection opens Hitmonchan's low kick")

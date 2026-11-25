@@ -43,7 +43,9 @@ func _initialize() -> void:
 	check(rival.hp == 5000 and beast.counter("temper") == 1, "an actual missed dash stores one retaliation charge")
 	rival.position = beast.position + Vector2(0, -53)
 	rival.secondary_type = "flying"
-	check(sim.apply_hit(beast, rival, STOMP) == 0 and beast.counter("temper") == 1, "Flying immunity also denies consumption of the charge")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(beast, rival, STOMP) == 0 and beast.counter("temper") == 1, "Protect blocks Stomp without spending the retaliation charge")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	var hp: int = rival.hp
 	var base_damage: int = sim.apply_hit(beast, rival, STOMP)

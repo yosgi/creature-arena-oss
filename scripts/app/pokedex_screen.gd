@@ -512,8 +512,9 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 		_label(v, Loc.t("progress.dex.detail.no_evolution"), 24, UiStyle.MUTED)
 	# 可编队提示
 	if st == "unlocked":
-		if content.form_stage(fid) > 1:
-			_label(v, Loc.t("pokedex.detail.team.evolved", {"name": content.form_name(content.stage1_form(fam))}), 24, UiStyle.MUTED)
+		var team_form: String = content.team_form(fam)
+		if fid != team_form:
+			_label(v, Loc.t("pokedex.detail.team.evolved", {"name": content.form_name(team_form)}), 24, UiStyle.MUTED)
 		else:
 			_label(v, Loc.t("pokedex.detail.team.ready"), 24, UiStyle.GREEN)
 	elif known:
@@ -641,10 +642,23 @@ func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String,
 				parts.append(Loc.t("pokedex.move.cooldown", {"sec": _num(seconds)}))
 	var eff := _label(v, Loc.t("pokedex.move.sep").join(parts), 24, UiStyle.MUTED)
 	eff.name = "Effect_%s_%s" % [slot, move_id]
-	var base_id: String = model.base_move_id(move_id)
-	if Loc.has_key("move.%s.desc" % base_id):
-		var desc := _label(v, Loc.t("move.%s.desc" % base_id), 22, UiStyle.MUTED)
+	var desc_key := "move.%s.desc" % move_id
+	var adventure_desc := "move.%s.adventure_desc" % move_id
+	if slot != "partner" and unit_data.get("adventure_move", "") != "" and Loc.has_key(adventure_desc):
+		desc_key = adventure_desc
+	if not Loc.has_key(desc_key):
+		desc_key = "move.%s.desc" % model.base_move_id(move_id)
+	if Loc.has_key(desc_key):
+		var desc := _label(v, Loc.t(desc_key), 22, UiStyle.MUTED)
 		desc.name = "Desc_%s_%s" % [slot, move_id]
+	var followup: Dictionary = unit_data.get("followup", {})
+	if slot != "partner" and move_id == followup.get("source", ""):
+		var detail := Loc.t("pokedex.followup." + String(followup["style"]), {
+			"move": model.move_name(String(followup["move"])), "sec": _num(float(followup["seconds"])),
+			"count": int(followup["charges"]),
+		})
+		var note := _label(v, detail, 22, UiStyle.GREEN)
+		note.name = "Followup_" + move_id
 
 
 static func _num(x: float) -> String:

@@ -53,7 +53,7 @@ class PackageTests(unittest.TestCase):
             self.assertIn('"source_commit": "' + "b" * 40 + '"', next(new.glob("web-updates.*.js")).read_text())
             gallery = new / "move-gallery"
             forms = json.loads((gallery / "moves.json").read_text())
-            self.assertEqual(len(forms), 36)
+            self.assertEqual(len(forms), 51)
             self.assertTrue((gallery / "index.html").is_file())
             for form in forms:
                 expected_kinds = ["ultimate", "basic", "skill", "skill" if form["id"] == "ditto" else "adventure"]

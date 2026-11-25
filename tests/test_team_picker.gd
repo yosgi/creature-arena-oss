@@ -249,6 +249,18 @@ func _test_progress_mode(locale: String) -> void:
 		solo.fixed_seed = 3
 		solo.start()
 		_check(solo.sim != null and solo.sim.get_active_unit("player") != null and solo.sim.get_active_unit("player").creature_id == "vulpix", "selected team starts a battle")
+	var scizor: Button = picker.entry_buttons["scizor"]
+	(svc.store.data["seen"] as Array).append("scizor")
+	picker.refresh_texts()
+	var scizor_name: String = svc.content.form_name("scizor")
+	_check(scizor.disabled and scizor.text == Loc.t("pokedex.team.entry_locked", {"dex": "212", "name": scizor_name}),
+		"[%s] a known locked branch only shows Scizor and how to obtain it" % locale)
+	(svc.store.data["unlocked"] as Array).append("scizor")
+	picker._choose_slot(0)
+	picker._select_species("scizor")
+	_check(scizor.text == Loc.t("progress.team.entry", {"dex": "212", "name": scizor_name})
+		and picker.slot_buttons[0].text == Loc.t("progress.team.slot", {"number": 1, "name": scizor_name}),
+		"[%s] the unlocked card and selected slot both show the pictured form" % locale)
 	picker.queue_free()
 	await _frames(2)
 

@@ -54,9 +54,6 @@ func _initialize() -> void:
 	check(resumed.sketch_projectile_id(restored, SKETCH, restored_rival) == CONFUSION, "the stored move survives a room snapshot")
 	rival.secondary_type = "dark"
 	cast(sim, artist, rival, SKETCH)
-	check(sim.projectiles.back().move_id == SKETCH and artist.identity_state.has("sketch"), "an immune target gets the fallback and the copy stays stored")
-	rival.secondary_type = ""
-	cast(sim, artist, rival, SKETCH)
 	var replay: Dictionary = sim.projectiles.back()
 	check(replay.move_id == CONFUSION and replay.owner_id == artist.id and not artist.identity_state.has("sketch"), "the copy uses the original move and is spent once")
 	check(float(replay.damage_scale) > 0.0 and float(replay.damage_scale) <= 0.86, "the copy is capped")

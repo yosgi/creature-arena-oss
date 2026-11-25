@@ -55,7 +55,9 @@ func _initialize() -> void:
 	sim.apply_status(rival, "speed_down_1", 5.0, kid.id)
 	sim.apply_shield(rival, 2.0, .4)
 	rival.secondary_type = "steel"
-	check(sim.apply_hit(kid, rival, SMOG) == 0 and rival.has_status("attack_up_1"), "Steel immunity also prevents buff removal")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(kid, rival, SMOG) == 0 and rival.has_status("attack_up_1"), "Protect blocks Clear Smog and its buff removal")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	kid.current_move_id = SMOG
 	kid.target_id = rival.id

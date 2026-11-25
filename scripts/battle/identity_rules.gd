@@ -458,6 +458,7 @@ func on_evolve(sim, u, prev_family: String, prev_key: String) -> void:
 	u.identity_state["temp"] = {}
 	u.identity_state["timers"] = {}
 	u.identity_state["moved"] = {}
+	u.identity_state["move_followup"] = {}
 	fire(sim, u, "evolve", {})
 
 
@@ -469,7 +470,7 @@ func on_leave(sim, u, reason: String) -> void:
 		u.identity_state["icd"] = {}
 	else:
 		_filter_counters(u, identity_of(sim, u), "keep_on_swap")
-	for k in ["temp", "motion", "redirect", "timers", "moved"]:
+	for k in ["temp", "motion", "redirect", "timers", "moved", "move_followup"]:
 		u.identity_state[k] = {}
 	u.identity_state.erase("sketch")
 	expire_zones_of(sim, u.id, "owner_left")

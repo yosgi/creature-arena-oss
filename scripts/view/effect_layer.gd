@@ -1512,6 +1512,7 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	var end: Vector2 = e["to"]
 	var radius := float(e["r"])
 	var style := str(e["style"])
+	var scene_color: Color = e.get("color", Color.WHITE)
 	var released := bool(e["released"])
 	var axis := start.direction_to(end) if start.distance_squared_to(end) > 1.0 else Vector2.UP
 	var side := axis.orthogonal()
@@ -1519,6 +1520,65 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	if alpha < 0.025:
 		return
 	match style:
+		"jab_trail", "pierce_trail", "steel_gust":
+			var takeoff := smoothstep(0.0, 0.46, p)
+			var fade := 1.0 - smoothstep(0.42, 1.0, p)
+			var tip := start.lerp(end, takeoff)
+			var tail := start.lerp(tip, smoothstep(0.21, 0.95, p))
+			if style == "jab_trail":
+				draw_line(tail, tip, Color(scene_color, alpha * fade * 0.68), radius * 0.43, true)
+				_draw_action_fist(tip, axis, radius * 0.61, scene_color.lightened(0.44), alpha)
+			elif style == "steel_gust":
+				for i in 3:
+					var offset := side * (float(i) - 1.0) * radius * 0.40
+					var point := tip + offset
+					draw_polyline(PackedVector2Array([tail + offset * 0.71, point - axis * radius * 0.45, point]),
+						Color("d0efff", alpha * fade), 2.9, true)
+			else:
+				var base := tip - axis * clampf(tail.distance_to(tip), 4.0, radius)
+				var breadth := side * radius * 0.21
+				draw_colored_polygon(PackedVector2Array([base + breadth, tip + axis * 6.0, base - breadth]),
+					Color(scene_color.lightened(0.52), alpha * fade))
+				draw_line(tail, tip, Color("fff6ce", alpha), 2.7, true)
+		"icicle_fall":
+			for i in 3:
+				var lateral := (float(i) - 1.0) * radius * 0.44
+				var fall := smoothstep(0.0, 0.37, clampf(p - float(i % 2) * 0.04, 0.0, 1.0))
+				var foot := start + side * lateral + axis * (radius * 0.10 * (-1.0 if i == 1 else 1.0))
+				var tip := foot - Vector2(0.0, radius * 1.8 * (1.0 - fall))
+				var ridge := tip - Vector2(0.0, radius * 0.49)
+				draw_colored_polygon(PackedVector2Array([tip, ridge - Vector2(radius * 0.13, 0.0), ridge + Vector2(0, -radius * 0.27),
+					ridge + Vector2(radius * 0.15, 0.0)]), Color("98e9ff", alpha))
+				draw_line(tip, ridge, Color("f5ffff", alpha), 2.6, true)
+			if p > 0.32:
+				draw_arc(start, radius * smoothstep(0.32, 0.8, p), 0.0, TAU, 34, Color("c9f3ff", alpha), 3.0, true)
+		"prism_crush", "shadow_implode":
+			var shadow := style == "shadow_implode"
+			var fade := 1.0 - smoothstep(0.52, 0.98, p)
+			var in_color := Color("c6a1ff") if shadow else Color("fff1ff")
+			var collapse := smoothstep(0.0, 0.40, p)
+			for i in (5 if shadow else 6):
+				var angle := float(i) * TAU / (5.0 if shadow else 6.0) + 0.42
+				var heading := Vector2.from_angle(angle)
+				var at := start + heading * radius * (1.0 - collapse)
+				var edge := at + heading.orthogonal() * radius * 0.14
+				draw_line(edge, at - heading * radius * (0.39 if shadow else 0.23), Color(in_color, alpha * fade), 3.1, true)
+				if not shadow:
+					draw_line(edge, at + heading * radius * 0.12, Color(scene_color, alpha * fade), 4.1, true)
+			if p >= 0.26:
+				draw_arc(start, radius * smoothstep(0.23, 0.78, p), 0.0, TAU, 40, Color(in_color, alpha), 4.5 if shadow else 2.6, true)
+		"hammer_fist", "tandem_fists", "boxing_line", "rage_rebound":
+			var extent := (0.74 if style == "hammer_fist" else 0.51) * radius
+			var angle := Vector2.DOWN if style == "hammer_fist" else axis
+			var progress := smoothstep(0.0, 0.42, p)
+			var at := start - angle * extent * 1.9 * (1.0 - progress) - Vector2(0.0, 13.0)
+			var light := Color("ffb2fb") if style == "rage_rebound" else Color("fff0c2")
+			draw_line(at - angle * extent * (1.0 - progress), at, Color(light, alpha * 0.55), extent * 0.74, true)
+			_draw_action_fist(at, angle, extent, light, alpha)
+			if p >= 0.29:
+				draw_arc(start, radius * smoothstep(0.29, 0.87, p), 0.0, TAU, 36, Color(scene_color.lightened(0.48), alpha), 2.8, true)
+		"water_whirlpool":
+			draw_whirlpool(self, start, radius, p * 1.8, alpha)
 		"tail_crash":
 			var half := start.distance_to(end) / maxf(1.0, radius)
 			var tide := smoothstep(0.0, 0.57, p)
@@ -2277,6 +2337,48 @@ static func draw_fire_vortex(ci: CanvasItem, center: Vector2, radius: float, age
 		ci_flame(ci, start, tongue, (15.0 + 21.0 * flicker) * alpha, alpha * 0.93)
 		var ember := start - direction.orthogonal() * 8.0 - Vector2(0, 16.0 + 14.0 * flicker)
 		ci.draw_circle(ember, 1.5 + flicker, Color("ffd268", alpha * 0.83), true)
+
+
+func _draw_action_fist(at: Vector2, axis: Vector2, size: float, tint: Color, alpha: float) -> void:
+	var side := axis.orthogonal()
+	var points := PackedVector2Array([at + axis * size * 0.64 - side * size * 0.31,
+		at + axis * size * 0.50 + side * size * 0.51, at - axis * size * 0.19 + side * size * 0.65,
+		at - axis * size * 0.52 + side * size * 0.34, at - axis * size * 0.44 - side * size * 0.46,
+		at + axis * size * 0.10 - side * size * 0.60])
+	draw_colored_polygon(points, Color(tint.darkened(0.39), alpha * 0.81))
+	points.append(points[0])
+	draw_polyline(points, Color(tint, alpha), 2.8, true)
+	for i in 3:
+		var knuckle := at + side * ((float(i) - 1.0) * size * 0.31)
+		draw_line(knuckle + axis * size * 0.18, knuckle + axis * size * 0.53, Color(tint.lightened(0.37), alpha), 1.9, true)
+
+
+static func draw_whirlpool(ci: CanvasItem, center: Vector2, radius: float, age: float, alpha: float) -> void:
+	ci.draw_circle(center, radius, Color("299ed7", alpha * 0.16))
+	for i in 4:
+		var spin := age * 6.8 + float(i) * TAU / 4.0
+		var trail := PackedVector2Array()
+		for j in 18:
+			var phase := float(j) / 17.0
+			var dir := Vector2.from_angle(spin - phase * TAU * 0.43)
+			trail.append(center + dir * radius * lerpf(0.35, 0.96, phase))
+		ci.draw_polyline(trail, Color("44b8f1", alpha * 0.75), 5.0, true)
+		ci.draw_polyline(trail, Color("c8f6ff", alpha * 0.81), 1.9, true)
+
+
+static func draw_committed_charge(ci: CanvasItem, start: Vector2, front: Vector2, end: Vector2, width: float, steel: bool) -> void:
+	var axis := start.direction_to(end)
+	if axis.is_zero_approx():
+		return
+	var side := axis.orthogonal()
+	var trail := front - axis * minf(start.distance_to(front), 82.0)
+	var col := Color("b5e6ff") if steel else Color("ffd185")
+	for i in [-1.0, 1.0]:
+		var span := side * float(i) * width * 0.39
+		var tip := front + span * (1.6 if steel else 0.36) - Vector2(0.0, 14.0)
+		var edges := PackedVector2Array([trail + span * 0.34, tip - axis * 28.0 + span, tip])
+		ci.draw_polyline(edges, Color(col, 0.80), 4.2 if steel else 3.0, true)
+		ci.draw_line(trail + span * 0.21, tip, Color("f8ffff", 0.86), 1.8, true)
 
 
 static func draw_flare_charge(ci: CanvasItem, start: Vector2, front: Vector2, end: Vector2, width: float, clock: float) -> void:

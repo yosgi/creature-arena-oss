@@ -420,9 +420,8 @@ func form_name(form_id: String) -> String:
 
 
 func family_name(family_id: String) -> String:
-	if _team_form_stage(family_id) > 1:
-		return Loc.t("pokemon.%s.route" % family_id)
-	return Loc.pokemon_name(family_id, 1)
+	var fid := team_form(family_id)
+	return form_name(fid) if fid != "" else Loc.pokemon_name(family_id, 1)
 
 
 func family_list_text(family_ids: Array) -> String:

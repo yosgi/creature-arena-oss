@@ -346,6 +346,11 @@ func _test_screen(locale: String) -> void:
 	_check(not text.contains(Loc.pokemon_name("pikachu")) and not text.contains(Loc.t("type.electric")) and not text.contains("★") and dex.detail.find_child("Stats", true, false) == null, "[%s] unseen detail leaks nothing" % locale)
 	_check_layout(dex.detail, "[%s] detail (unseen)" % locale, true)
 	dex.close_detail()
+	p.unlocked["scizor"] = true
+	(dex.cells["scizor"]["button"] as Button).pressed.emit()
+	await _frames()
+	_check(_texts(dex.detail).contains(Loc.t("pokedex.detail.team.ready")),
+		"[%s] the selectable Scizor form has the correct team hint" % locale)
 	dex.queue_free()
 	await _frames()
 

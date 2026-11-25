@@ -10,6 +10,20 @@
     "johto_lugia_aeroblast": {"beam_turn_deg": 88.0, "beam_sweep_deg": 55.0, "beam_style": "wind", "beam_layout": "bounce", "beam_bounce_reach": 120.0}
   },
   "form_signatures": {
+    "beedrill": {"ultimate_pattern": "dash", "width": 42, "range": 206, "windup": 0.66, "pulse_fx": "needle_charge", "charge_seconds": 0.39, "phase_only": true, "leave_field": false},
+    "nidoking": {"ultimate_pattern": "delayed", "shape": "circle", "radius": 105, "range": 0, "ultimate_target": "self_area", "pulse_fx": "earth_heave", "pulse_interval": 0.47, "phase_only": true, "leave_field": false},
+    "primeape": {"ultimate_pattern": "counter", "shape": "circle", "radius": 88, "range": 0, "ultimate_target": "self_area", "windup": 0.64, "pulse_fx": "rage_rebound", "phase_only": true, "leave_field": false},
+    "alakazam": {"ultimate_pattern": "delayed", "radius": 88, "windup": 1.07, "pulse_fx": "prism_crush", "pulse_interval": 0.66, "phase_only": true, "leave_field": false},
+    "machamp": {"ultimate_pattern": "delayed", "radius": 71, "range": 154, "windup": 0.92, "pulse_fx": "hammer_fist", "pulse_interval": 0.44, "phase_only": true, "leave_field": false},
+    "cloyster": {"ultimate_pattern": "delayed", "radius": 76, "windup": 0.72, "pulse_fx": "icicle_fall", "pulse_interval": 0.31, "pulse_count": 3, "pulse_damage_scales": [0.29, 0.33, 0.55], "phase_only": true, "leave_field": false},
+    "hitmonchan": {"ultimate_pattern": "spikes", "shape": "line", "range": 166, "width": 86, "windup": 0.71, "power": 39, "lane_strikes": true, "pulse_fx": "boxing_line", "pulse_count": 3, "pulse_interval": 0.23, "pulse_damage_scales": [0.42, 0.51, 0.9], "phase_only": true, "leave_field": false},
+    "rhydon": {"ultimate_pattern": "spikes", "shape": "line", "range": 211, "width": 84, "windup": 0.81, "lane_strikes": true, "pulse_fx": "seismic_line", "pulse_count": 3, "pulse_interval": 0.29, "pulse_damage_scales": [0.62, 0.68, 0.73], "phase_only": true, "leave_field": false},
+    "jolteon": {"ultimate_pattern": "spikes", "shape": "line", "range": 206, "width": 75, "windup": 0.77, "lane_strikes": true, "pulse_fx": "storm_line", "pulse_count": 4, "pulse_interval": 0.2, "pulse_damage_scales": [0.44, 0.49, 0.49, 0.64], "status_chance": 0.36, "phase_only": true, "leave_field": false},
+    "flareon": {"ultimate_pattern": "dash", "width": 61, "range": 195, "windup": 0.77, "pulse_fx": "flare_charge", "charge_seconds": 0.52, "phase_only": true, "leave_field": false},
+    "azumarill": {"ultimate_pattern": "storm", "radius": 97, "pulse_fx": "water_whirlpool", "pulse_interval": 0.42, "pulse_count": 4, "pulse_pull": 15, "phase_only": true, "leave_field": false},
+    "misdreavus": {"ultimate_pattern": "orb", "radius": 94, "windup": 0.84, "pulse_fx": "shadow_implode", "pulse_interval": 0.65, "phase_only": true, "leave_field": false},
+    "skarmory": {"ultimate_pattern": "dash", "width": 65, "range": 187, "windup": 0.79, "pulse_fx": "steel_dive", "charge_seconds": 0.52, "phase_only": true, "leave_field": false},
+    "houndoom": {"ultimate_pattern": "spikes", "shape": "line", "range": 212, "width": 77, "windup": 0.81, "lane_strikes": true, "pulse_fx": "fire_line", "pulse_count": 3, "pulse_interval": 0.29, "pulse_damage_scales": [0.57, 0.63, 0.72], "status_chance": 0.52, "phase_only": true, "leave_field": false},
     "gyarados": {"beam_turn_deg": 52.0, "beam_sweep_deg": 30.0, "beam_style": "water_cannon", "beam_layout": "segmented", "pulse_count": 3, "pulse_interval": 0.67},
     "vaporeon": {"beam_turn_deg": 78.0, "beam_sweep_deg": 56.0, "beam_style": "water_cannon", "beam_burst_seconds": 0.24, "pulse_count": 3, "pulse_interval": 0.70},
     "lapras": {"ultimate_pattern": "laser", "beam_style": "ice", "beam_turn_deg": 74.0, "beam_sweep_deg": 62.0, "pulse_interval": 0.56},
@@ -27,13 +41,15 @@
     "ho-oh": {"pulse_fx": "sacred_feather", "pulse_interval": 0.71, "phase_only": true, "leave_field": false},
     "furret": {"radius": 104.0, "pulse_fx": "voice_pressure", "pulse_interval": 0.23, "pulse_count": 3, "phase_only": true, "leave_field": false},
     "espeon": {"pulse_fx": "psychic_lift", "pulse_interval": 0.73, "phase_only": true, "leave_field": false},
-    "meganium": {"pulse_fx": "sunlight", "heal_pulse_count": 4, "pulse_interval": 0.64, "pulse_heal_pct": 0.045, "leave_field": false},
+    "meganium": {"pulse_fx": "sunlight", "power": 22, "heal_pulse_count": 4, "pulse_interval": 0.64, "pulse_heal_pct": 0.025, "pulse_damage_scale": 0.45, "phase_only": true, "leave_field": false},
     "umbreon": {"ultimate_pattern": "channel", "shape": "line", "range": 208.0, "width": 102.0, "ultimate_target": "enemy", "pulse_fx": "roar", "pulse_count": 3, "pulse_interval": 0.48, "phase_only": true, "leave_field": false}
   },
   "signatures": {
-    "charizard": "adventure_seismic_toss"
+    "charizard": "adventure_seismic_toss",
+    "kangaskhan": "adventure_tandem_strike"
   },
   "moves": {
+    "adventure_tandem_strike": {"ultimate_pattern": "delayed", "radius": 66, "range": 102, "windup": 0.66, "pulse_fx": "tandem_fists", "pulse_interval": 0.29, "pulse_count": 2, "pulse_damage_scales": [0.34, 0.73], "phase_only": true, "leave_field": false, "display_name": "TANDEM STRIKE", "kind": "signature", "type": "normal", "power": 47, "shape": "circle", "sfx": "hit_heavy"},
     "adventure_seismic_toss": {
       "display_name": "SEISMIC TOSS",
       "kind": "signature",

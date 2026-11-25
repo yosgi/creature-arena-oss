@@ -67,8 +67,10 @@ func _initialize() -> void:
 	child.move_cooldowns[SNOW] = 2.0
 	child.speed = 95.0
 	rival.secondary_type = "dark"
+	sim.apply_status(rival, "protect", 1.0, rival.id)
 	sim.apply_hit(child, rival, MIND)
-	check(is_equal_approx(child.move_cooldowns[SNOW], 2.0) and child.identity_state.motion.is_empty(), "Dark immunity blocks the psychic follow-up")
+	check(is_equal_approx(child.move_cooldowns[SNOW], 2.0) and child.identity_state.motion.is_empty(), "Protect prevents the psychic follow-up")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	sim.apply_hit(child, rival, MIND)
 	check(is_equal_approx(child.move_cooldowns[SNOW], 1.35) and not child.identity_state.motion.is_empty(), "the psychic follow-up primes the side step and advances Powder Snow")

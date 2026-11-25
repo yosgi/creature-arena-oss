@@ -31,6 +31,7 @@ func _run() -> void:
 	_test_movement(training)
 	_test_battle(training)
 	await _test_screen(training)
+	_test_linked_ranged_moves(training)
 	training.dispose()
 	if failures == 0:
 		print("PASS test_training_mode")
@@ -122,6 +123,31 @@ func _test_battle(training: TrainingSession) -> void:
 	sim.elapsed = 10000.0
 	sim._check_end()
 	_check(not sim.is_over, "training never times out")
+
+
+func _test_linked_ranged_moves(training: TrainingSession) -> void:
+	training.fixed_seed = 81
+	training.set_fighter("opponent", "lapras")
+	training.set_opponent_mode(BattleSim.TrainingOpponent.STATIONARY)
+	for form in ["vaporeon", "ninetales"]:
+		training.set_fighter("player", form)
+		var sim = training.sim
+		var player = sim.get_active_unit("player")
+		var opponent = sim.get_active_unit("opponent")
+		var flank_shots := 0
+		for i in 420:
+			sim.step()
+			for ev in sim.drain_events():
+				if ev.get("unit_id") != player.id:
+					continue
+				if ev["type"] == "projectile_launched" and ev.get("followup_style") == "water_flank":
+					flank_shots += 1
+				elif ev["type"] == "fox_flame_released":
+					flank_shots += 1
+		_check(flank_shots >= (4 if form == "vaporeon" else 3),
+			"%s AI uses its full projectile follow-up against a stationary target" % form)
+		_check(player.hp == player.max_hp and opponent.hp == opponent.max_hp,
+			"linked ranged moves leave both training HP bars full")
 
 
 func _test_screen(training: TrainingSession) -> void:

@@ -289,6 +289,7 @@ func form_battle(form_id: String) -> Dictionary:
 		"stance": str(content.form_stance(form_id)) if content.has_method("form_stance") else "",
 		"moves": moves.slice(0, regular_count),
 		"adventure_move": moves[regular_count] if moves.size() > regular_count else "",
+		"followup": _adventure_config().section("adventure_followups").get(form_id, {}) if content.adventure_allows(fam) else {},
 		"signature": str(u.signature_move_id),
 		"partner_skill": str(u.partner_skill_id),
 		"signature_cooldown": BattleConfig.signature_charge_seconds(config().card("signature"), config().section("combat"), u.evolution_stage, u.speed),

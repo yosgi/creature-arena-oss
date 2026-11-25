@@ -19,8 +19,8 @@ var failures := 0
 
 
 func _initialize() -> void:
-	_check(content.adventure_roster.size() == 36, "36 adventure routes")
-	_check(content.adventure_families_from(content.families).size() == 36, "all 36 are unique playable routes")
+	_check(content.adventure_roster.size() == 51, "51 adventure routes")
+	_check(content.adventure_families_from(content.families).size() == 51, "all 51 are unique playable routes")
 	_check(config.section("creatures").keys().size() > content.adventure_roster.size(), "full roster includes further families")
 	_test_adventure_content()
 	_test_adventure_loadouts()
@@ -54,8 +54,8 @@ func _test_adventure_content() -> void:
 				break
 			for family in encounter["solo"]["team"]:
 				foes[family] = true
-	_check(foes.size() == 36 and content.adventure_families_from(foes.keys()).size() == 36,
-		"all 36 routes appear across adventure difficulties (got %s)" % foes.size())
+	_check(foes.size() == 51 and content.adventure_families_from(foes.keys()).size() == 51,
+		"all 51 routes appear across adventure difficulties (got %s)" % foes.size())
 	var coop_has_outsider := false
 	for seed in 15:
 		var encounter := PveRules.pick(data, "normal", "coop", seed)
@@ -69,14 +69,19 @@ func _test_adventure_content() -> void:
 	for tier in eggs:
 		for family in eggs[tier]:
 			unlockable[family] = true
-	_check(unlockable.size() == 36 and content.adventure_families_from(unlockable.keys()).size() == 36,
+	_check(unlockable.size() == 51 and content.adventure_families_from(unlockable.keys()).size() == 51,
 		"starters and all current egg tiers unlock exactly the adventure roster")
-	var profiles: Dictionary = config.section("attack_patterns")
+	var adventure = config.for_adventure()
+	var profiles: Dictionary = adventure.section("attack_patterns")
 	var kinds := {}
 	var beam_routes := {}
 	for family in content.adventure_roster:
 		var forms: Array = content.forms_of_family(family)
-		_check(profiles.has(forms[0]), "opening form has its own attack profile: %s" % family)
+		var opening := BattleUnit.new()
+		opening.setup("opening", "player", 0, family, adventure.creature(family))
+		var opening_move: Dictionary = adventure.move(opening.move_ids[2])
+		_check(profiles.has(forms[0]) or opening_move["kind"] in ["status", "protect"],
+			"opening form has an authored attack or defensive skill: %s" % family)
 		for form in forms:
 			for profile in profiles.get(form, {}).values():
 				kinds[profile["kind"]] = true
@@ -111,8 +116,8 @@ func _test_adventure_loadouts() -> void:
 				valid = u.move_ids == [expected, ordinary.move_ids[0], ordinary.move_ids[1]]
 			_check(valid, "%s equips all three adventure moves in the expected slots" % form)
 			var expected_signature: String = ordinary.signature_move_id
-			if form == "charizard":
-				expected_signature = "adventure_seismic_toss"
+			if tuning.get("signatures", {}).has(form):
+				expected_signature = tuning["signatures"][form]
 			elif tuning.get("form_signatures", {}).has(form):
 				expected_signature = expected_signature.get_slice("@", 0) + "@" + form
 			_check(u.signature_move_id == expected_signature and u.partner_skill_id == ordinary.partner_skill_id,
@@ -330,7 +335,7 @@ func _test_area_evasion() -> void:
 
 
 func _test_saved_teams() -> void:
-	var legacy := ["caterpie", "venonat", "abra"]
+	var legacy := ["caterpie", "venonat", "pidgey"]
 	var migrated := SaveStore.sanitize({"unlocked": legacy, "team": legacy}, content)
 	_check(migrated["online_team"] == legacy, "legacy online roster survives")
 	_check(migrated["team"] == legacy, "legacy saved roster survives migration")

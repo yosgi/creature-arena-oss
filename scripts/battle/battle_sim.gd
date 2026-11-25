@@ -19,6 +19,7 @@ const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
 # v7：战斗个性规则引擎（触发 / 效果原语、持续区域 sim.zones），见 identity_rules.gd 与 docs/v7_unite_contract.md 第 3 节。
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
+const MoveFollowups := preload("res://scripts/battle/move_followups.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 # 1v1 席位（旧版默认）与 2v2 席位，顺序即 sides 的固定顺序（事件 / 结算顺序依赖它，保证确定性）。
@@ -585,6 +586,8 @@ func step() -> void:
 				and not is_held_by_toss(u.id):
 			_unit_ai.update(self, u, tick_delta)
 	_separate_units()
+	for u in all_on_field_units():
+		MoveFollowups.tick(self, u)
 	_tick_bubble_bursts()
 	_update_projectiles()
 	_update_telegraphs()
@@ -1564,6 +1567,8 @@ func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 	var max_range: float = float(mv.get("range", 0.0))
 	var windup: float = float(mv.get("windup", 0.0))
 	var origin: Vector2 = u.position
+	if float(mv.get("pulse_damage_scale", 0.0)) > 0.0 and mv.get("ultimate_target") == "ally":
+		point = origin
 	var to_point: Vector2 = point - origin
 	var dir: Vector2 = to_point.normalized() if to_point.length_squared() > 0.000001 else u.facing
 	var center: Vector2
@@ -1670,16 +1675,19 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	if mv.is_empty():
 		return {}
-	# Authored recovery ultimates aim at the caster and wait for useful healing,
-	# rather than aiming at an enemy and spending a full-health recovery cast.
+	# Recovery pulses are centered on the caster.
 	if String(mv.get("ultimate_target", "")) == "ally":
-		var wounded := 0
+		var useful_targets := 0
 		var pulse_radius := maxf(44.0, float(mv.get("radius", 0.0))) if int(mv.get("heal_pulse_count", 0)) > 0 else INF
 		for ally in allied_on_field_units(u.side):
 			if ally.is_alive() and ally.state != "entering" and ally.hp_ratio() <= 0.82 \
 					and ally.position.distance_to(u.position) <= pulse_radius and not ally.has_status("heal_block"):
-				wounded += 1
-		return {"point": u.position, "hits": wounded} if wounded > 0 else {}
+				useful_targets += 1
+		if float(mv.get("pulse_damage_scale", 0.0)) > 0.0:
+			for enemy in targetable_enemies(u.side):
+				if not is_protected(enemy) and enemy.position.distance_to(u.position) <= pulse_radius + enemy.radius:
+					useful_targets += 1
+		return {"point": u.position, "hits": useful_targets} if useful_targets > 0 else {}
 	# Self buffs aim at the caster, but wait until an opponent is close enough to engage.
 	if String(mv.get("ultimate_target", "")) == "self_buff":
 		var buff_range := maxf(0.0, float(mv.get("auto_use_range", 0.0)))
@@ -1691,8 +1699,7 @@ func best_signature_aim(u, move_id: String) -> Dictionary:
 		var tele := _preview_telegraph(u, mv, u.position)
 		var hits := 0
 		for enemy in targetable_enemies(u.side):
-			if config.type_multiplier(String(mv.get("type", "")), enemy.type, enemy.secondary_type) > 0.0 \
-					and telegraph_depth(tele, enemy.position, enemy.radius) > 0.0:
+			if telegraph_depth(tele, enemy.position, enemy.radius) > 0.0:
 				hits += 1
 		return {"point": u.position, "hits": hits} if hits > 0 else {}
 	if String(mv.get("ultimate_target", "")) == "time_room":
@@ -1764,6 +1771,18 @@ func set_unit_state(u, new_state: String, target_id: String) -> void:
 
 func emit_event(type: String, fields: Dictionary) -> void:
 	_emit(type, fields)
+
+
+func arm_move_followup(u, move_id: String) -> void:
+	MoveFollowups.arm(self, u, move_id)
+
+
+func queue_move_followup_hit(u, target, move_id: String, heading: Vector2) -> bool:
+	return MoveFollowups.queue_hit(self, u, target, move_id, heading)
+
+
+func fire_move_followup(u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> bool:
+	return MoveFollowups.fire(self, u, move_id, move, profile, aim, target)
 
 
 # 伙伴倍率（cards.partner.<key>，缺省 1.0）。
@@ -1937,9 +1956,6 @@ func _try_melee_clash(u, move: Dictionary) -> bool:
 	if not melee_reaches(u, rival, u.current_move_id, move, u.facing) \
 			or not melee_reaches(rival, u, rival.current_move_id, reply, rival.facing):
 		return false
-	if config.type_multiplier(str(move.get("type", "normal")), rival.type, rival.secondary_type) <= 0.0 \
-			or config.type_multiplier(str(reply.get("type", "normal")), u.type, u.secondary_type) <= 0.0:
-		return false
 	var first_move: String = u.current_move_id
 	var reply_move: String = rival.current_move_id
 	var between: Vector2 = rival.position - u.position
@@ -1977,6 +1993,7 @@ func _resolve_heal(u, move_id: String, mv: Dictionary) -> void:
 	heal_unit(tgt, amount, u.id, move_id)
 	if String(mv.get("status", "")) != "":
 		apply_status(tgt, String(mv["status"]), float(mv.get("duration", 0.0)), u.id, move_id)
+	arm_move_followup(u, move_id)
 
 
 # 状态招式的作用对象（status_target，旧键 target）：self / ally / enemy / area_enemy / area_ally（缺省 enemy）。
@@ -2053,6 +2070,7 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 	if tgt != u and u.position.distance_to(tgt.position) > float(mv.get("range", 0.0)) + tgt.radius + u.radius:
 		return
 	apply_status(tgt, status_id, dur, u.id, move_id)
+	arm_move_followup(u, move_id)
 
 
 # 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
@@ -2096,6 +2114,8 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"pattern": pattern,
 		"form": u.form_id if pattern != "" else "",
 		"shape": String(profile.get("shape", "")),
+		"hold_seconds": float(profile.get("hold_seconds", 0.14 if pattern == "fox_fire" else 0.0)),
+		"followup_style": String(profile.get("followup_style", "")),
 		"age": 0.0,
 		"weight": int(profile.get("weight", 1)),
 		"bounces": int(profile.get("bounces", 0)),
@@ -2111,6 +2131,7 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 		"to": aim,
 		"velocity": vel,
 		"pattern": pattern,
+		"followup_style": String(profile.get("followup_style", "")),
 	})
 
 
@@ -2140,8 +2161,6 @@ func sketch_projectile_id(u, move_id: String, target) -> String:
 		return move_id
 	var copied: Dictionary = config.move(copied_id)
 	if not _is_sketchable_projectile(copied):
-		return move_id
-	if config.type_multiplier(String(copied.get("type", "normal")), target.type, target.secondary_type) <= 0.0:
 		return move_id
 	return copied_id
 
@@ -2230,8 +2249,6 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 	var mv: Dictionary = config.move(move_id)
 	var mtype := String(override.get("type", mv.get("type", "normal")))
 	var effectiveness: float = config.type_damage_multiplier(mtype, target.type, target.secondary_type)
-	if effectiveness <= 0.0:
-		return {"amount": 0, "effectiveness": 0.0, "terrain_multiplier": 1.0, "shield_multiplier": 1.0, "critical": false}
 	var terrain_mult: float = config.terrain_type_multiplier(terrain, mtype) * UltimatePatterns.attack_mult(self, attacker, mtype)
 	var shield_mult: float = 1.0 - target.shield_reduction if target.has_shield() else 1.0
 	var taken_mult: float = damage_taken_mult(target, attacker) * UltimatePatterns.defense_mult(self, target)
@@ -2293,7 +2310,7 @@ func cancel_dash(u) -> void:
 # from_partner：-1 = 按攻击方当前是否为伙伴；0 / 1 = 调用方指定（投射物按发射时记录）。
 # v5：目标在保护屏障中 → 发 protect_blocked，不扣血不加状态；power <= 0 的招式只施加状态（不发 damage、
 # 不推进抽牌进度、不判暴击）；造成伤害会唤醒睡眠中的目标。status_chance（缺省 1.0）< 1 时用公开流掷附加状态。
-func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO, periodic: bool = false) -> int:
+func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO, periodic: bool = false, followup_style: String = "") -> int:
 	if is_over or target == null or not target.is_targetable():
 		return 0
 	# 同队不互伤（各调用方已只选敌队，此处兜底）
@@ -2301,9 +2318,6 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		return 0
 	var fp: bool = (attacker != null and attacker.is_partner) if from_partner < 0 else from_partner == 1
 	var mv: Dictionary = config.move(move_id)
-	# Main-series status moves generally ignore the damage type chart.
-	if float(mv.get("power", 0.0)) > 0.0 and config.type_multiplier(String(mv.get("type", "normal")), target.type, target.secondary_type) <= 0.0:
-		return 0
 	if UltimatePatterns.intercept_clone(self, target, move_id, mv):
 		return 0
 	if is_protected(target):
@@ -2334,26 +2348,28 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 		}
 		if periodic:
 			damage_event["periodic"] = true
+		if followup_style != "":
+			damage_event["followup_style"] = followup_style
 		_emit("damage", damage_event)
 		rules.on_damage(self, attacker, target, amount, move_id, fp)
 		if amount > 0 and target.hp > 0 and control_kind(target) == "sleep":
 			remove_status(target, control_status(target), "woke")
 	if amount > 0 and target.hp > 0 and bool(mv.get("clear_positive_stages", false)):
 		clear_positive_stages(target)
-	var status_id := String(mv.get("status", ""))
+	var status_id := String(mv.get("status", "")) if followup_style == "" else ""
 	if target.hp > 0 and status_id != "" and String(mv.get("kind", "")) != "heal":
 		var chance := float(mv.get("status_chance", 1.0))
 		if chance >= 1.0 or rng.randf() < chance:
 			apply_status(target, status_id, float(mv.get("duration", 0.0)), attacker.id, move_id)
 	var options: Variant = mv.get("status_options", [])
-	if amount > 0 and target.hp > 0 and options is Array and not options.is_empty():
+	if followup_style == "" and amount > 0 and target.hp > 0 and options is Array and not options.is_empty():
 		if rng.randf() < clampf(float(mv.get("status_option_chance", 1.0)), 0.0, 1.0):
 			var option: Variant = options[rng.randi_range(0, options.size() - 1)]
 			if option is Dictionary and option.has("status") and option.has("duration"):
 				apply_status(target, String(option["status"]), float(option["duration"]), attacker.id, move_id)
 	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
 	if amount > 0 and attacker != null:
-		if not periodic:
+		if not periodic and followup_style == "":
 			identity.on_hit(self, attacker, target, move_id, amount)
 		identity.on_damaged(self, target, attacker, move_id, amount)
 		if target.has_status("mirror_wall") and mv.get("kind") in ["melee", "dash"] and attacker.is_targetable():
@@ -2584,8 +2600,11 @@ func _update_projectiles() -> void:
 		var velocity: Vector2 = p["velocity"]
 		if String(p.get("form", "")) != "":
 			var profile: Dictionary = config.attack_pattern(String(p["form"]), String(p["move_id"]))
-			if p.get("pattern") == "fox_fire" and float(p["age"]) < 0.14:
+			if float(p["age"]) + TIME_EPSILON < float(p.get("hold_seconds", 0.0)):
 				p["age"] = float(p["age"]) + tick_delta
+				if float(p["hold_seconds"]) > 0.14 and float(p["age"]) + TIME_EPSILON >= float(p["hold_seconds"]):
+					_emit("fox_flame_released", {"unit_id": p["owner_id"], "position": p["position"],
+						"direction": velocity.normalized()})
 				continue
 			if p.get("pattern", "") == "fork" and float(p["age"]) + TIME_EPSILON >= float(profile["split_after"]):
 				forks.append({"shot": p, "profile": profile})
@@ -2632,7 +2651,9 @@ func _update_projectiles() -> void:
 				var scale := float(p.get("damage_scale", 1.0))
 				if target != null:
 					var units_before := all_on_field_units().size()
-					var dealt := apply_hit(owner, target, String(p["move_id"]), false, fp, scale, true, String(p.get("signature_cast_id", "")), to - from)
+					var followup_style := String(p.get("followup_style", ""))
+					var dealt := apply_hit(owner, target, String(p["move_id"]), false, fp, scale, followup_style == "",
+						String(p.get("signature_cast_id", "")), to - from, false, followup_style)
 					var push := float(config.move(String(p["move_id"])).get("impact_push", 0.0))
 					if dealt > 0 and push > 0.0 and target.is_alive():
 						identity.push(self, target, owner, (to - from).normalized(), push, 0.14, "push")
@@ -2723,6 +2744,7 @@ func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength
 	p["travel_left"] = minf(160.0, maxf(65.0, float(p["travel_left"])))
 	p["damage_scale"] = float(p.get("damage_scale", 1.0)) * strength
 	p["pattern"] = "dart"
+	p["hold_seconds"] = 0.0
 	p["form"] = ""
 	p["bounces"] = 0
 	p["deflected"] = true
@@ -3326,6 +3348,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"pattern": String(p.get("pattern", "")),
 			"form": String(p.get("form", "")),
 			"shape": String(p.get("shape", "")),
+			"hold_seconds": float(p.get("hold_seconds", 0.14 if p.get("pattern") == "fox_fire" else 0.0)),
+			"followup_style": String(p.get("followup_style", "")),
 			"age": float(p.get("age", 0.0)),
 			"weight": int(p.get("weight", 1)),
 			"bounces": int(p.get("bounces", 0)),
@@ -3543,6 +3567,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			"pattern": String(p.get("pattern", "")),
 			"form": String(p.get("form", "")),
 			"shape": String(p.get("shape", "")),
+			"hold_seconds": float(p.get("hold_seconds", 0.14 if p.get("pattern") == "fox_fire" else 0.0)),
+			"followup_style": String(p.get("followup_style", "")),
 			"age": float(p.get("age", 0.0)),
 			"weight": int(p.get("weight", 1)),
 			"bounces": int(p.get("bounces", 0)),

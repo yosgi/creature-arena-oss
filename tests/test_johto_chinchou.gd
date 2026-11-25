@@ -62,7 +62,7 @@ func _test_current() -> void:
 	var ground = immune.get_active_unit("opponent")
 	immune.apply_hit(caster, ground, caster.move_ids[0])
 	immune.apply_hit(caster, ground, caster.move_ids[1])
-	check(caster.counter("current") == 1 and not caster.has_status("partner_guard"), "electric immunity preserves charge and prevents protection")
+	check(ground.hp < ground.max_hp and caster.counter("current") == 0 and caster.has_status("partner_guard"), "resisted hits still build and spend Electric charge")
 
 func _test_discharge_and_support() -> void:
 	var sim = battle()

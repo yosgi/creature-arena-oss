@@ -32,7 +32,9 @@ func _initialize() -> void:
 	var mind: String = deer.move_ids[0]
 	var tackle: String = deer.move_ids[1]
 	rival.secondary_type = "dark"
-	check(sim.apply_hit(deer, rival, mind) == 0 and not rival.has_status("quashed"), "Dark ignores both Confusion damage and rhythm disruption")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(deer, rival, mind) == 0 and not rival.has_status("quashed"), "Protect stops Confusion and cadence disruption")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	rival.position = Vector2(220, 400)
 	sim.apply_hit(deer, rival, mind)
@@ -45,7 +47,9 @@ func _initialize() -> void:
 	check(rival.has_status("quashed"), "ranged Confusion delays the rival's actions")
 	rival.position = Vector2(220, 400)
 	rival.secondary_type = "ghost"
-	check(sim.apply_hit(deer, rival, tackle) == 0 and not rival.has_status("slow"), "Ghost is immune to the follow-up")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(deer, rival, tackle) == 0 and not rival.has_status("slow"), "Protect blocks Take Down and the follow-up")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	sim.apply_hit(deer, rival, tackle)
 	check(rival.has_status("slow") and is_equal_approx(deer.move_cooldowns[mind], 1.25), "Take Down converts the opening into movement slow and a cooldown refund")

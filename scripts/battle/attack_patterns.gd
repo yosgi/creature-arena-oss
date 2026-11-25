@@ -62,10 +62,10 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 			return true
 		var aim: Vector2 = target.position if target != null else barrel["position"]
 		if kind == "bomb":
-			var point: Vector2 = sim.arena.clamp_to_bounds(aim, 0.0)
+			var point: Vector2 = u.position if profile.get("field_follows_caster", false) else sim.arena.clamp_to_bounds(aim, 0.0)
 			var shape := {"shape": "circle", "center": point, "origin": u.position, "radius": float(profile["radius"])}
-			if profile.get("field") == "fire_vortex":
-				shape["field"] = "fire_vortex"
+			if profile.has("field"):
+				shape["field"] = profile["field"]
 			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
 		else:
 			_fire(sim, u, move_id, move, profile, aim, target)
@@ -98,6 +98,8 @@ static func _ward(sim, u, move: Dictionary, profile: Dictionary) -> void:
 static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> void:
 	var kind := String(profile["kind"])
 	var count := int(profile.get("count", 1))
+	if sim.fire_move_followup(u, move_id, move, profile, aim, target):
+		return
 	if kind == "fox_fire":
 		var center: Vector2 = u.position
 		for i in count:
@@ -114,12 +116,41 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 	var spread := deg_to_rad(float(profile.get("spread", 0.0)))
 	var offset := deg_to_rad(float(profile.get("offset", 0.0)))
 	var velocity: Vector2 = target.velocity if target != null else Vector2.ZERO
+	if kind == "ricochet" and bool(profile.get("bank_shot", false)) and target != null:
+		var reflected_aim := _bank_aim(sim, u, target, profile, move)
+		if reflected_aim != aim:
+			aim = reflected_aim
+			velocity = Vector2.ZERO
 	for shot in count:
 		var angle := offset
 		if count > 1:
 			angle += spread * (float(shot) / float(count - 1) - 0.5)
 		sim._launch_projectile(u, aim, velocity, u.target_id, move_id, move, angle,
 			float(profile.get("scale", 1.0)), float(profile.get("hit_radius", 0.0)), "", profile)
+
+
+static func _bank_aim(sim, u, target, profile: Dictionary, move: Dictionary) -> Vector2:
+	var start: Vector2 = u.position
+	var point: Vector2 = target.position
+	var size: Vector2 = sim.arena.size
+	var mirrored := [Vector2(-point.x, point.y), Vector2(2.0 * size.x - point.x, point.y),
+		Vector2(point.x, -point.y), Vector2(point.x, 2.0 * size.y - point.y)]
+	var best := point
+	var limit: float = reach(profile, move) * sim.config.get_float("projectiles", "max_travel_factor", 1.0)
+	for candidate in mirrored:
+		var path: float = start.distance_to(candidate)
+		if path > limit:
+			continue
+		var crossing: float = sim._segment_exit_bounds_t(start, candidate)
+		if crossing < 0.0:
+			continue
+		var wall: Vector2 = start.lerp(candidate, crossing)
+		var nearest := Geometry2D.get_closest_point_to_segment(point, start, wall)
+		if point.distance_to(nearest) <= target.radius + float(profile["hit_radius"]) + 2.0:
+			continue
+		best = candidate
+		limit = path
+	return best
 
 
 static func _contact(sim, u, move_id: String, move: Dictionary, profile: Dictionary, shape: Dictionary) -> void:
@@ -145,7 +176,7 @@ static func _contact(sim, u, move_id: String, move: Dictionary, profile: Diction
 
 static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictionary, partner_hit: int = -1) -> int:
 	var kind := String(profile["kind"])
-	var scale := float(profile.get("scale", 1.0))
+	var scale := float(profile.get("finisher_scale", profile.get("scale", 1.0))) if bool(shape.get("finisher", false)) else float(profile.get("scale", 1.0))
 	var cut := int(profile.get("clear", 0))
 	var hit_count := 0
 	if cut > 0:
@@ -159,12 +190,14 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			return origin.distance_squared_to(a["position"]) < origin.distance_squared_to(b["position"]))
 		var reflect := float(profile.get("reflect", 0.0))
 		var deflected := false
+		var reflected_source := ""
 		var cut_count := 0
 		var cut_at := Vector2.ZERO
 		var cut_source := ""
 		for i in mini(cut, clearable.size()):
 			var p: Dictionary = clearable[i]
 			if reflect > 0.0 and not deflected and not bool(p.get("deflected", false)):
+				reflected_source = String(p["owner_id"])
 				sim._deflect_projectile(p, u, move_id, reflect)
 				deflected = true
 			else:
@@ -177,16 +210,21 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		if cut_count > 0:
 			sim.emit_event("projectile_cut", {"unit_id": u.id, "side": u.side, "move_id": move_id,
 				"position": cut_at, "direction": shape.get("direction", u.facing), "count": cut_count})
-			sim.note_projectile_cut(u, move_id, cut_source)
+		if cut_count > 0 or deflected:
+			sim.note_projectile_cut(u, move_id, reflected_source if deflected else cut_source)
 	var event := shape.duplicate()
 	event.merge({"pattern": kind, "move_id": move_id, "unit_id": u.id, "side": u.side})
-	if profile.get("field") == "fire_vortex":
-		event["field"] = "fire_vortex"
+	if profile.has("field"):
+		event["field"] = profile["field"]
 	sim.emit_event("attack_pattern_resolved", event)
 	if bool(profile.get("trap_only", false)):
 		var follow_id := ""
 		var field_kind := str(profile["field"])
-		if field_kind == "fire_vortex":
+		if profile.get("field_follows_caster", false):
+			if not u.is_on_field() or not u.is_alive() or u.form_id != shape["form"]:
+				return 0
+			follow_id = u.id
+		elif field_kind == "fire_vortex":
 			var closest := INF
 			for target in sim.targetable_enemies(u.side):
 				if sim.is_protected(target) or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
@@ -203,7 +241,8 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		if sim.apply_hit(u, target, move_id, true, partner_hit, scale) > 0:
 			hit_count += 1
 			var push := float(profile.get("push", 0.0))
-			if push > 0.0 and target.is_alive():
+			var chained: bool = sim.queue_move_followup_hit(u, target, move_id, shape.get("direction", u.facing))
+			if push > 0.0 and target.is_alive() and not chained:
 				var direction: Vector2 = (target.position - Vector2(shape.get("center", u.position))).normalized()
 				sim.identity.push(sim, target, u, direction, push, 0.14, "push")
 	for barrel in sim.barrels.duplicate():
@@ -219,7 +258,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 static func steer(sim, p: Dictionary, profile: Dictionary, dt: float) -> Vector2:
 	var velocity: Vector2 = p["velocity"]
 	var age := float(p.get("age", 0.0))
-	var kind := String(profile.get("kind", ""))
+	var kind := String(p.get("pattern", ""))
 	var turn := deg_to_rad(float(profile.get("turn", 0.0))) * dt
 	if kind == "curve":
 		return velocity.rotated(turn) if age < 0.43 else velocity

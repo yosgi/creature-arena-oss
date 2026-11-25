@@ -63,7 +63,9 @@ func _initialize() -> void:
 	mirror.load_snapshot(sim.snapshot("player"))
 	check(mirror.get_active_unit("player").counter("current") == 1, "the charge survives a room snapshot")
 	rival.secondary_type = "ground"
-	check(sim.apply_hit(kid, rival, WAVE) == 0 and kid.counter("current") == 1 and not rival.has_status("quashed"), "Ground immunity protects the rival without spending Elekid's charge")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(kid, rival, WAVE) == 0 and kid.counter("current") == 1 and not rival.has_status("quashed"), "Protect stops Shock Wave without spending the charge")
+	sim.remove_status(rival, "protect", "test")
 	check(sim.apply_hit(kid, rival, DASH) > 0 and kid.counter("current") == 1 and kid.has_status("partner_guard"), "Quick Attack is a non-electric fallback and preserves the charge")
 	rival.secondary_type = ""
 	sim.apply_hit(kid, rival, WAVE)

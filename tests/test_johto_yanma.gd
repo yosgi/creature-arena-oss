@@ -30,8 +30,10 @@ func _initialize() -> void:
 	rival.max_hp = 5000
 	check(flier.type == "bug" and flier.secondary_type == "flying" and flier.is_final_stage(), "Yanma starts in its Johto form")
 	rival.type = "ghost"
+	sim.apply_status(rival, "protect", 1.0, rival.id)
 	sim.apply_hit(flier, rival, flier.move_ids[0])
-	check(flier.counter("wingbeat") == 0, "an immune target does not generate a wingbeat")
+	check(flier.counter("wingbeat") == 0, "a blocked hit does not generate a wingbeat")
+	sim.remove_status(rival, "protect", "test")
 	rival.type = "fire"
 	sim.apply_hit(flier, rival, flier.move_ids[1])
 	check(not flier.has_status("partner_speed"), "Air Cutter alone does not trigger the combo")

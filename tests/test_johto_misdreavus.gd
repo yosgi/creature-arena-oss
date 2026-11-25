@@ -38,7 +38,9 @@ func _initialize() -> void:
 	sim.apply_hit(ghost, rival, ghost.move_ids[0])
 	check(_hex_bonus(sim.drain_events()), "Hex punishes the weakened target")
 	rival.type = "normal"
-	check(sim.apply_hit(ghost, rival, ghost.move_ids[0]) == 0 and not _hex_bonus(sim.drain_events()), "Ghost immunity also prevents the follow-up")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(ghost, rival, ghost.move_ids[0]) == 0 and not _hex_bonus(sim.drain_events()), "Protect blocks Hex and its follow-up")
+	sim.remove_status(rival, "protect", "test")
 	rival.type = "fire"
 	var point: Vector2 = rival.position
 	sim.start_signature(ghost, ghost.signature_move_id, point)

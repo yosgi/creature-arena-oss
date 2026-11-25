@@ -33,7 +33,7 @@ func _initialize() -> void:
 					dives += 1
 			if str(event.get("source_id", "")) == bird.id and str(event.get("type", "")) == "damage":
 				hits += 1
-	if bird.form_id == "pidgeotto" and gusts >= 3 and dives >= 1 and hits >= 3:
+	if bird.form_id == "pidgeotto" and gusts >= 2 and dives >= 1 and hits >= 3:
 		print("PASS test_pidgeotto_combat: Gust %d, Quick Attack %d, hits %d" % [gusts, dives, hits])
 		quit(0)
 	else:

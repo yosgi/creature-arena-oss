@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_test_flare_charge()
 	_test_crests_and_tail_contact()
 	_test_delayed_impacts_and_sunlight()
+	_test_expanded_adventure_strikes()
 	if failures == 0:
 		print("PASS test_adventure_ultimates")
 	quit(failures)
@@ -234,21 +235,45 @@ func _test_sand_trap() -> void:
 	var sim = _duel("larvitar", "squirtle", Vector2(130, 250), Vector2(260, 250))
 	var unit = sim.get_active_unit("player")
 	var target = sim.get_active_unit("opponent")
+	var move_id := "johto_tyranitar_sand_tomb"
 	var hp: int = target.hp
-	_regular(sim, unit, target, "johto_tyranitar_sand_tomb")
+	_regular(sim, unit, target, move_id)
+	_check(sim.telegraphs[0]["center"] == unit.position, "Sand Tomb warns at Tyranitar's own feet")
 	for i in 12:
 		sim._update_telegraphs()
-	_check(target.hp == hp and sim.field_zones.size() == 1 and is_equal_approx(Ultimate.speed_mult(sim, target), 0.63),
-		"Sand Tomb sets a ground trap that slows before its first damage tick")
+	_check(hp == target.hp and sim.field_zones.size() == 1 and is_equal_approx(Ultimate.speed_mult(sim, target), 1.0),
+		"a distant enemy is not slowed by a newly placed sand ring")
+	var field: Dictionary = sim.field_zones.front()
+	_check(field["center"] == unit.position and field["follow_id"] == unit.id, "the ring is attached to its caster")
+	unit.position = Vector2(222, 250)
 	for i in 25:
 		Ultimate.tick(sim)
-	_check(target.hp < hp, "standing in sand deals periodic damage")
+	_check(field["center"] == unit.position and target.hp < hp and is_equal_approx(Ultimate.speed_mult(sim, target), 0.63),
+		"moving into range brings the ring and its damage and slow to the enemy")
+	_check(sim.zones.is_empty() and is_equal_approx(Ultimate.speed_mult(sim, unit), 1.0),
+		"the aura neither creates another enemy-centered patch nor slows Tyranitar")
 	hp = target.hp
 	target.position = Vector2(430, 250)
-	for i in 149:
+	for i in 30:
 		Ultimate.tick(sim)
-	_check(target.hp == hp and sim.field_zones.is_empty(), "Sand Tomb expires and cannot hit an enemy outside its radius")
+	_check(field["center"] == unit.position and target.hp == hp and is_equal_approx(Ultimate.speed_mult(sim, target), 1.0),
+		"escaping the ring stops both the damage and slow")
 
+	_regular(sim, unit, target, move_id)
+	for i in 12:
+		sim._update_telegraphs()
+	_check(sim.field_zones.size() == 1, "a recast refreshes rather than stacking another ring")
+	unit.state = "benched"
+	Ultimate.tick(sim)
+	_check(sim.field_zones.is_empty(), "switching Tyranitar out ends the sand ring")
+
+	unit.state = "idle"
+	_regular(sim, unit, target, move_id)
+	for i in 12:
+		sim._update_telegraphs()
+	for i in ceili(5.5 / sim.tick_delta) + 1:
+		Ultimate.tick(sim)
+	_check(sim.field_zones.is_empty() and target.hp == hp, "the ring expires after 5.5 seconds")
 
 func _test_ditto_copy() -> void:
 	var sim = _duel("ditto", "squirtle", Vector2(150, 240), Vector2(213, 240))
@@ -345,6 +370,14 @@ func _test_fire_vortex() -> void:
 			Ultimate.tick(sim)
 		_check(field["center"] == (target.position if caught else marked) and (target.hp < hp) == caught,
 			"Fire Spin only follows and burns a target it caught when the warning resolved")
+		for i in range(15, ceili(1.7 / sim.tick_delta) + 1):
+			Ultimate.tick(sim)
+		var pulses := 0
+		for event in sim.drain_events():
+			if event.get("type") == "damage" and event.get("move_id") == "canon_fire_spin@ninetales":
+				pulses += 1
+		_check(sim.field_zones.is_empty() and pulses == (4 if caught else 0),
+			"Fire Spin ends after 1.7 seconds, with four damage pulses on a caught target")
 
 
 func _test_flare_charge() -> void:
@@ -428,13 +461,92 @@ func _test_delayed_impacts_and_sunlight() -> void:
 	actor.hp = roundi(actor.max_hp * 0.5)
 	var wounded: int = actor.hp
 	var enemy_hp: int = target.hp
-	var cast: Dictionary = sim.start_signature(actor, actor.signature_move_id, actor.position)
+	var cast: Dictionary = sim.start_signature(actor, actor.signature_move_id, target.position)
+	_check(cast["center"] == actor.position, "Synthesis warning is centered on Meganium even when aimed at the enemy")
 	for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
 		sim._update_telegraphs()
-	for i in ceili(2.8 / sim.tick_delta):
+	_check(target.hp == enemy_hp and actor.hp == wounded, "Synthesis has no damage or healing before the first pulse")
+	for i in ceili(0.64 / sim.tick_delta):
+		Ultimate.tick(sim)
+	var first_hit_hp: int = target.hp
+	_check(first_hit_hp < enemy_hp and actor.has_shield(), "the first pulse chips enemies and keeps the allied shield")
+	target.position = Vector2(420, 300)
+	for i in ceili(0.64 / sim.tick_delta):
+		Ultimate.tick(sim)
+	_check(target.hp == first_hit_hp, "an enemy outside the aura takes no damage")
+	target.position = actor.position + Vector2(70, 0)
+	for i in ceili(1.48 / sim.tick_delta):
 		Ultimate.tick(sim)
 	var pulses := 0
+	var damage_pulses := 0
 	for ev in sim.drain_events():
-		if ev.type == "ultimate_pulse" and ev.move_id == actor.signature_move_id:
+		if ev.get("move_id") != actor.signature_move_id:
+			continue
+		if ev.type == "ultimate_pulse":
 			pulses += 1
-	_check(pulses == 4 and actor.hp > wounded and target.hp == enemy_hp, "Synthesis delivers four healing pulses without damaging the enemy")
+		elif ev.type == "damage" and ev.get("periodic", false) and ev.get("target_id") == target.id:
+			damage_pulses += 1
+	_check(pulses == 4 and damage_pulses == 3 and target.hp < first_hit_hp,
+		"four pulses resolve and the three inside the area take periodic damage")
+	_check(actor.hp - wounded == 4 * roundi(actor.max_hp * 0.025),
+		"four smaller healing pulses restore about a tenth of maximum HP and never hurt allies")
+	actor.hp = actor.max_hp
+	_check(not sim.best_signature_aim(actor, actor.signature_move_id).is_empty(),
+		"full health still allows an offensive Synthesis cast in range")
+	target.position = Vector2(420, 300)
+	_check(sim.best_signature_aim(actor, actor.signature_move_id).is_empty(),
+		"full health and no targets in range do not waste the cast")
+
+
+func _test_expanded_adventure_strikes() -> void:
+	var sim = _duel("machop", "squirtle", Vector2(160, 250), Vector2(228, 250))
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	_regular(sim, caster, target, "adventure_cross_jabs")
+	for i in 20:
+		sim._update_telegraphs()
+	var amounts: Array[int] = []
+	for event in sim.drain_events():
+		if event["type"] == "damage" and event.get("move_id") == "adventure_cross_jabs":
+			amounts.append(event["amount"])
+	_check(amounts.size() == 4 and amounts[3] > amounts[0] and amounts[3] > amounts[1] and amounts[3] > amounts[2],
+		"Machamp lands four distinct punches and the fourth is strongest")
+
+	for escaped in [false, true]:
+		sim = _duel("skarmory", "squirtle", Vector2(130, 250), Vector2(258, 250))
+		caster = sim.get_active_unit("player")
+		target = sim.get_active_unit("opponent")
+		var hp: int = target.hp
+		var cast: Dictionary = sim.start_signature(caster, caster.signature_move_id, target.position)
+		if escaped:
+			target.position.y += 109.0
+		for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+			sim._update_telegraphs()
+		_check(caster.position == cast["origin"] and target.hp == hp, "Brave Bird does not teleport or hit at the warning")
+		for i in ceili(0.60 / sim.tick_delta):
+			Ultimate.tick(sim)
+		var hit_count := 0
+		for event in sim.drain_events():
+			if event["type"] == "damage" and event.get("move_id") == caster.signature_move_id:
+				hit_count += 1
+		_check(caster.position.is_equal_approx(Vector2(317, 250)) and hit_count == (0 if escaped else 1),
+			"Brave Bird follows one committed lane and only hits a target still in it")
+
+	sim = _duel("houndour", "squirtle", Vector2(100, 250), Vector2(277, 250))
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	var cast: Dictionary = sim.start_signature(caster, caster.signature_move_id, target.position)
+	var before: int = target.hp
+	for i in ceili(float(cast["windup"]) / sim.tick_delta) + 1:
+		sim._update_telegraphs()
+	_check(target.hp == before, "Inferno has no invisible upfront damage")
+	for i in ceili(1.0 / sim.tick_delta):
+		Ultimate.tick(sim)
+	var index := 0
+	for event in sim.drain_events():
+		if event.get("move_id") == caster.signature_move_id and event["type"] == "ultimate_pulse":
+			var spot := Ultimate.lane_strike_center(cast["origin"], cast["direction"], cast["length"], index, 3)
+			_check(Vector2(event["center"]).is_equal_approx(spot) and event["hit_ids"].has(target.id) == (index == 2),
+				"Inferno damage matches the three advertised ground markers")
+			index += 1
+	_check(index == 3 and target.hp < before, "Inferno resolves exactly three pillars")

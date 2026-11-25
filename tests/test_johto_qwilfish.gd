@@ -30,8 +30,10 @@ func _initialize() -> void:
 	rival.hp = 5000
 	check(fish.type == "water" and fish.secondary_type == "poison" and fish.is_final_stage(), "the Johto Water/Poison form is available immediately")
 	rival.secondary_type = "steel"
+	sim.apply_status(rival, "protect", 1.0, rival.id)
 	sim.apply_hit(fish, rival, fish.move_ids[0])
-	check(not rival.has_status("poisoned") and rival.hp == 5000, "a Steel target blocks both barb damage and poison")
+	check(not rival.has_status("poisoned") and rival.hp == 5000, "Protect blocks both barb damage and poison")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	var dealt: int = sim.apply_hit(fish, rival, fish.move_ids[0])
 	check(rival.has_status("poisoned") and rival.hp == 5000 - dealt, "the first barb primes poison without the bonus hit")

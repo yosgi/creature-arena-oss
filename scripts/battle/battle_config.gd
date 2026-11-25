@@ -797,6 +797,7 @@ func for_adventure() -> RefCounted:
 				moves[move_id].merge(sweeps[id], true)
 				moves[move_id]["beam_guardable"] = true
 	cfg.data["adventure_ultimates"] = ultimates
+	cfg.data["adventure_followups"] = _dict(doc.get("followups"))
 	var move_defs := _dict(doc.get("moves"))
 	move_defs.merge(_dict(ultimates.get("moves")))
 	var patterns: Dictionary = cfg.section("attack_patterns")
@@ -983,16 +984,20 @@ func card_kind(id: String) -> String:
 	return String(card(id).get("kind", id))
 
 
-# 标准属性相克倍率，缺省 1.0。
+# Combine both types before softening resistance and applying the floor.
 func type_multiplier(atk_type: String, def_type: String, secondary_type: String = "") -> float:
 	var row := _entry("type_chart", atk_type)
 	var mult := float(row.get(def_type, 1.0))
 	if secondary_type != "" and secondary_type != def_type:
 		mult *= float(row.get(secondary_type, 1.0))
-	return mult
+	if mult >= 1.0:
+		return mult
+	var resistance := clampf(get_float("damage", "type_resistance_scale", 0.6), 0.0, 1.0)
+	var floor_mult := clampf(get_float("damage", "type_min_multiplier", 0.5), 0.01, 1.0)
+	return maxf(floor_mult, lerpf(1.0, mult, resistance))
 
 
-# 把双属性先合并，再缩小高于中性的伤害加成。混合克制与免疫仍按原表结算。
+# 把双属性先合并，再缩小高于中性的伤害加成。
 func type_damage_multiplier(atk_type: String, def_type: String, secondary_type: String = "") -> float:
 	var matchup := type_multiplier(atk_type, def_type, secondary_type)
 	if matchup <= 1.0:

@@ -37,7 +37,9 @@ func _initialize() -> void:
 	rival.position = Vector2(220, 400)
 	check(cat.is_final_stage() and cat.type == "electric" and cat.move_ids == [VOLT, RUSH], "Raikou's independent Electric form uses the authored kit")
 	rival.secondary_type = "ground"
-	check(sim.apply_hit(cat, rival, VOLT) == 0 and cat.identity_state.motion.is_empty(), "Ground immunity denies the Volt Switch retreat")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(cat, rival, VOLT) == 0 and cat.identity_state.motion.is_empty(), "Protect stops Volt Switch without triggering a retreat")
+	sim.remove_status(rival, "protect", "test")
 	check(sim.apply_hit(cat, rival, RUSH) > 0, "Extreme Speed is a non-electric contact option")
 	rival.secondary_type = ""
 	sim.apply_hit(cat, rival, VOLT)
@@ -61,7 +63,7 @@ func _initialize() -> void:
 	check(rival.hp == hp and not sim.ultimate_effects.is_empty() and int(sim.ultimate_effects[0].pulse) == 0, "the lane has no upfront damage")
 	for i in 18:
 		sim.step()
-	check(rival.hp == hp, "Ground ignores a lightning strike even at its center")
+	check(rival.hp < hp, "the central lightning strike chips a Ground target")
 	var centers: Array[Vector2] = []
 	collect_strikes(sim, centers)
 	var mirror = BattleSim.new(cfg, 24317, {}, match_spec)

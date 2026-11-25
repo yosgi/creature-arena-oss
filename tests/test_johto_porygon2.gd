@@ -64,8 +64,10 @@ func _initialize() -> void:
 	rival.statuses.clear()
 	rival.status_immune.clear()
 	rival.secondary_type = "ghost"
-	sim.apply_hit(model, rival, model.move_ids[0])
-	check(rival.statuses.is_empty(), "an immune target does not roll Tri Attack conditions")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(model, rival, model.move_ids[0]) == 0 and rival.statuses.size() == 1 \
+		and rival.has_status("protect"), "Protect prevents Tri Attack from rolling a condition")
+	sim.remove_status(rival, "protect", "test")
 	sim.apply_hit(model, rival, model.move_ids[1])
 	check(model.has_status("partner_guard"), "Shadow Ball’s hit grants a brief defensive window")
 	rival.secondary_type = "ground"
@@ -75,7 +77,10 @@ func _initialize() -> void:
 	sim.start_signature(model, model.signature_move_id, point)
 	for i in 45:
 		sim.step()
-	check(rival.hp == hp and not rival.has_status("paralysis"), "Ground blocks the initial Zap Cannon hit")
+	check(rival.hp < hp and rival.has_status("paralysis"), "the first Zap Cannon hit chips and paralyzes a Ground target")
+	hp = rival.hp
+	sim.remove_status(rival, "paralysis", "test")
+	rival.status_immune.clear()
 	rival.secondary_type = ""
 	for i in 52:
 		sim.step()

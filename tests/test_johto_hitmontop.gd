@@ -52,7 +52,7 @@ func _check_collection(content) -> void:
 		var labels := {}
 		for route in ROUTES:
 			var label: String = content.family_name(route)
-			check(label.contains("→") and label.begins_with(content.form_name("tyrogue")), "localized route names identify their common opening")
+			check(label == content.form_name(route), "localized team label uses the selected destination form")
 			labels[label] = true
 		check(labels.size() == 3, "all three team labels are distinct in " + locale)
 

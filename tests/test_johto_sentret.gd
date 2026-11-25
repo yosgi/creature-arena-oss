@@ -82,7 +82,7 @@ func _test_scout() -> void:
 	var immune_sim = duel("sentret", "pidgey")
 	var bird = immune_sim.get_active_unit("opponent")
 	immune_sim.apply_hit(immune_sim.get_active_unit("player"), bird, unit.move_ids[1])
-	check(not bird.has_status("slow"), "Ground immunity also prevents the Mud-Slap rider")
+	check(bird.has_status("slow"), "resisted Mud-Slap still applies its slow")
 
 func _test_flank() -> void:
 	var sim = duel()
@@ -120,7 +120,7 @@ func _test_voice_and_support() -> void:
 	check(sim.best_signature_aim(unit, unit.signature_move_id).get("point") == unit.position, "AI can use a centered cast across its full warning area")
 	var saved_type: String = target.type
 	target.type = "ghost"
-	check(sim.best_signature_aim(unit, unit.signature_move_id).is_empty(), "AI does not spend Hyper Voice on a sole immune target")
+	check(sim.best_signature_aim(unit, unit.signature_move_id).get("point") == unit.position, "AI can use Hyper Voice against a heavily resistant target")
 	target.type = saved_type
 	var tele: Dictionary = sim.start_signature(unit, unit.signature_move_id, unit.position)
 	check(tele.center == unit.position and is_equal_approx(float(tele.radius),84.0), "Hyper Voice starts with an honest centered telegraph")

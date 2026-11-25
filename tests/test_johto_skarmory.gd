@@ -33,7 +33,7 @@ func _initialize() -> void:
 	rival.max_hp = 5000
 	rival.hp = 5000
 	check(bird.type == "steel" and bird.secondary_type == "flying" and bird.is_final_stage(), "Skarmory retains Steel/Flying typing")
-	check(cfg.type_multiplier("ground", bird.type, bird.secondary_type) == 0.0, "Flying immunity protects the Steel form from Ground")
+	check(cfg.type_multiplier("ground", bird.type, bird.secondary_type) == 0.5, "Flying limits Ground damage to the floor")
 	var wing: String = bird.move_ids[0]
 	var press: String = bird.move_ids[1]
 	var base_press: int = sim.compute_damage(bird, rival, press).amount

@@ -40,7 +40,9 @@ func _test_charge() -> void:
 	rival.hp = 10000
 	var original_type: String = rival.type
 	rival.type = "ground"
-	check(sim.apply_hit(unit, rival, unit.move_ids[0]) == 0 and unit.counter("wool_charge") == 0, "electric immunity cannot bank a free charge")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(unit, rival, unit.move_ids[0]) == 0 and unit.counter("wool_charge") == 0, "Protect prevents the opening hit from charging Mareep")
+	sim.remove_status(rival, "protect", "test")
 	rival.type = original_type
 	unit.signature_charge = 1.0
 	for form in ["mareep", "flaaffy", "ampharos"]:

@@ -305,7 +305,7 @@ func _think(sim, u, dt: float) -> void:
 	# -1) 保护：被瞄准 / 预警将结算 / 投射物将命中
 	if not no_act and _try_protect(sim, u):
 		return
-	if not no_act and not immobile and u.action_cooldown <= SKILL_EVADE_GRACE and _try_skill_evasion(sim, u):
+	if not no_act and not immobile and _try_skill_evasion(sim, u):
 		return
 	if not no_act and u.action_cooldown <= 0.10 and _try_beam_reply(sim, u):
 		return
@@ -362,6 +362,9 @@ func _think(sim, u, dt: float) -> void:
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
 	if not no_act and not immobile and zone == null and not bool(intent.get("hold_fire", false)) \
 			and _try_adventure_approach(sim, u, t, dt):
+		return
+	# Prepare a linked move when its target and cooldown give it a chance to land.
+	if can_start and _try_followup_setup(sim, u, t):
 		return
 	# 6) 出手
 	if can_start and bool(t["attackable"]) and (zone != null or not bool(intent.get("hold_fire", false)) or _can_fire_before_reposition(sim, u, t, intent)) \
@@ -590,7 +593,7 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 			if copy_id != mid:
 				damage = sim.estimate_damage(u, enemy, copy_id, false) * sim.sketch_power_scale(mv, sim.config.move(copy_id))
 		if damage <= 0.0:
-			continue # Do not throw a damage move into a known type immunity.
+			continue
 		var windup := maxf(0.05, float(mv.get("windup", 0.0)))
 		var impact := windup
 		if pattern in ["bomb", "beam"]:
@@ -798,6 +801,8 @@ func _try_skill_evasion(sim, u) -> bool:
 		var distance := float(move.get("evade_distance", 0.0))
 		if distance <= 0.0 or _cooldown_left(u, move_id) > TIME_EPSILON or not sim.identity.can_self_move(sim, u):
 			continue
+		if u.action_cooldown > float(move.get("evade_action_grace", SKILL_EVADE_GRACE)):
+			continue
 		var windup := float(move["windup"])
 		var slide := 0.0 if bool(move.get("evade_blink", false)) else float(move.get("evade_slide_seconds", SKILL_EVADE_SLIDE))
 		var ready: float = windup + slide + sim.tick_delta
@@ -818,7 +823,7 @@ func _try_skill_evasion(sim, u) -> bool:
 			if time_left < ready or time_left > horizon or sim.telegraph_depth(warning, u.position, u.radius) <= 0.0:
 				continue
 			var threat: Dictionary = sim.config.move(warning["move_id"])
-			if float(threat.get("power", 0.0)) <= 0.0 or sim.config.type_multiplier(threat["type"], u.type, u.secondary_type) <= 0.0:
+			if float(threat.get("power", 0.0)) <= 0.0:
 				continue
 			var landing := _evasion_landing(sim, u, warning, distance)
 			if landing != u.position:
@@ -862,7 +867,7 @@ func _evade_contact_windup(sim, u, distance: float, ready: float, horizon: float
 		if enemy.state != "attacking" or enemy.target_id != u.id or enemy.action_time_left <= TIME_EPSILON:
 			continue
 		var threat: Dictionary = sim.config.move(enemy.current_move_id)
-		if float(threat.get("power", 0.0)) < PROTECT_MIN_POWER or sim.config.type_multiplier(threat["type"], u.type, u.secondary_type) <= 0.0:
+		if float(threat.get("power", 0.0)) < PROTECT_MIN_POWER:
 			continue
 		var profile: Dictionary = sim.config.attack_pattern(enemy.form_id, enemy.current_move_id)
 		var time_left: float = enemy.action_time_left
@@ -1167,8 +1172,41 @@ func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector
 
 # ---------------------------------------------------------------- 辅助小技能
 
+func _try_followup_setup(sim, u, target: Dictionary) -> bool:
+	var tuning: Dictionary = sim.config.section("adventure_followups").get(u.form_id, {})
+	if tuning.is_empty() or not bool(target.get("attackable", false)):
+		return false
+	var enemy = target.get("unit")
+	if enemy == null or sim.is_protected(enemy):
+		return false
+	var source_id := String(tuning["source"])
+	var move_id := String(tuning["move"])
+	if not u.move_ids.has(source_id) or _cooldown_left(u, source_id) > TIME_EPSILON 			or _cooldown_left(u, move_id) > 1.1:
+		return false
+	# Keep the five-second rush window clear of a ready third-slot bark.
+	if tuning["style"] == "pounce" and u.move_ids.has("adventure_warning_bark") 			and _cooldown_left(u, "adventure_warning_bark") <= 2.8:
+		return false
+	var source: Dictionary = sim.config.move(source_id)
+	var status := String(source.get("status", ""))
+	if status != "" and not _status_useful(sim, u, status, false):
+		return false
+	var followup: Dictionary = sim.config.move(move_id)
+	var distance: float = u.position.distance_to(enemy.position)
+	if followup["kind"] == "dash":
+		distance -= u.radius + enemy.radius
+		if distance < float(followup.get("dash_min_edge", 0.0)):
+			return false
+	if distance > float(followup["range"]) or sim.estimate_damage(u, enemy, move_id, false) <= 0.0:
+		return false
+	_start_skill(sim, u, source_id, u.id, u.position, false)
+	return true
+
+
 func _try_utility(sim, u, scope: UtilityMoves) -> bool:
+	var followup: Dictionary = sim.config.section("adventure_followups").get(u.form_id, {})
 	for move_id in u.move_ids:
+		if followup.get("style") == "pounce" and move_id == followup["source"]:
+			continue # Howl needs to start near enough for both rushes.
 		if scope != UtilityMoves.ALL and String(move_id).begins_with("adventure_") != (scope == UtilityMoves.ADVENTURE):
 			continue
 		if _cooldown_left(u, move_id) > 0.0:
@@ -1626,7 +1664,8 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 		sim.identity.on_dash_end(sim, u, target, move_id, dealt > 0)
 		if dealt > 0 and not profile.is_empty():
 			_profiled_dash_hit(sim, u, target, heading, profile)
-		_finish_dash(sim, u, target.id)
+		if dealt <= 0 or not sim.queue_move_followup_hit(u, target, move_id, heading):
+			_finish_dash(sim, u, target.id)
 		return
 	u.position = end
 	dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - start.distance_to(end))

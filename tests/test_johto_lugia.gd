@@ -41,7 +41,9 @@ func _initialize() -> void:
 	check(is_equal_approx(resumed.damage_taken_mult(resumed.get_active_unit("player")), .76), "healing to full restores Multiscale through a snapshot")
 
 	rival.type = "dark"
-	check(sim.apply_hit(bird, rival, SENSE) == 0 and not rival.has_status("quashed"), "Psychic immunity also prevents Extrasensory cadence disruption")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(bird, rival, SENSE) == 0 and not rival.has_status("quashed"), "Protect blocks Extrasensory and its cadence effect")
+	sim.remove_status(rival, "protect", "test")
 	rival.type = "normal"
 	sim.apply_hit(bird, rival, SENSE)
 	check(rival.has_status("quashed"), "a distant damaging Extrasensory slows the enemy attack cadence")

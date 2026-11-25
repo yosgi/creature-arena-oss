@@ -30,15 +30,17 @@ func _initialize() -> void:
 	rival.hp = 5000
 	pig.signature_charge = 1.0
 	check(pig.type == "ice" and pig.secondary_type == "ground" and sim.rules.find_signature_card("player", pig.id).is_empty(), "Swinub opens as Ice/Ground and banks the ultimate")
-	check(cfg.type_multiplier("electric", pig.type, pig.secondary_type) == 0.0, "the line keeps Ground's Electric immunity")
+	check(cfg.type_multiplier("electric", pig.type, pig.secondary_type) == 0.5, "Ground limits Electric damage to the floor")
 	sim.apply_hit(pig, rival, pig.move_ids[0])
 	check(rival.has_status("slow"), "the first damaging Powder Snow flake slows")
 	sim.apply_hit(pig, rival, pig.move_ids[1])
 	check(rival.identity_state.get("motion", {}).is_empty(), "distant Mud Bomb does not knock back")
 	rival.position = Vector2(220,362)
 	rival.secondary_type = "flying"
+	sim.apply_status(rival, "protect", 1.0, rival.id)
 	sim.apply_hit(pig, rival, pig.move_ids[1])
-	check(rival.identity_state.get("motion", {}).is_empty(), "Ground immunity prevents Mud Bomb knockback")
+	check(rival.identity_state.get("motion", {}).is_empty(), "Protect prevents Mud Bomb knockback")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	sim.apply_hit(pig, rival, pig.move_ids[1])
 	check(rival.identity_state.get("motion", {}).get("kind") == "knockback", "a damaging Mud Bomb peels nearby attackers")

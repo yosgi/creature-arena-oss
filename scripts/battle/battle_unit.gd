@@ -266,7 +266,7 @@ func is_untargetable() -> bool:
 
 
 static func empty_identity_state() -> Dictionary:
-	return {"counters": {}, "icd": {}, "temp": {}, "timers": {}, "moved": {}, "motion": {}, "redirect": {}}
+	return {"counters": {}, "icd": {}, "temp": {}, "timers": {}, "moved": {}, "motion": {}, "redirect": {}, "move_followup": {}}
 
 
 # 计数层数（未持有为 0）。

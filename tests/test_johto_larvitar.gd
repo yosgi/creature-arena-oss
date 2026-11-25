@@ -40,7 +40,7 @@ func _initialize() -> void:
 	unit.signature_charge = 1.0
 	var start_radius: float = unit.radius
 	check(unit.move_ids == [BITE, THROW] and unit.secondary_type == "ground", "Larvitar begins as Rock/Ground with its own slots")
-	check(cfg.type_multiplier("electric", unit.type, unit.secondary_type) == 0.0, "Larvitar is immune to Electric attacks")
+	check(cfg.type_multiplier("electric", unit.type, unit.secondary_type) == 0.5, "Larvitar takes half damage from Electric attacks")
 	sim.apply_hit(rival, unit, THROW)
 	check(not unit.has_status("attack_up_1"), "Guts does not trigger at high health")
 	unit.hp = 85
@@ -70,8 +70,10 @@ func _initialize() -> void:
 	freeze_position(unit, Vector2(220, 455))
 	rival.position = Vector2(220, 366)
 	rival.type = "ghost"
+	sim.apply_status(rival, "protect", 1.0, rival.id)
 	sim.apply_hit(unit, rival, THRASH)
-	check(not unit.has_status("partner_guard"), "a Normal immunity cannot brace the shell")
+	check(not unit.has_status("partner_guard"), "Protect blocks Thrash so Pupitar cannot brace")
+	sim.remove_status(rival, "protect", "test")
 	rival.type = "normal"
 	sim._unit_ai._start_attack(sim, unit, {"id": rival.id, "pos": rival.position}, THRASH)
 	for i in 28:
@@ -83,12 +85,14 @@ func _initialize() -> void:
 
 	sim.evolve_unit(unit)
 	check(unit.form_id == "tyranitar" and unit.move_ids == [PULSE, TOMB] and unit.secondary_type == "dark", "Tyranitar changes to Rock/Dark and its own kit")
-	check(unit.max_hp - unit.hp == missing_hp and cfg.type_multiplier("psychic", unit.type, unit.secondary_type) == 0.0 and cfg.type_multiplier("fighting", unit.type, unit.secondary_type) == 4.0, "final evolution preserves missing HP and correctly changes type matchups")
+	check(unit.max_hp - unit.hp == missing_hp and cfg.type_multiplier("psychic", unit.type, unit.secondary_type) == 0.5 and cfg.type_multiplier("fighting", unit.type, unit.secondary_type) == 4.0, "final evolution preserves missing HP and correctly changes type matchups")
 	freeze_position(unit, Vector2(220, 455))
 	rival.position = Vector2(220, 370)
 	rival.secondary_type = "flying"
+	sim.apply_status(rival, "protect", 1.0, rival.id)
 	sim.apply_hit(unit, rival, TOMB)
-	check(sim.zones.is_empty(), "Sand Tomb leaves no trap on a Ground-immune hit")
+	check(sim.zones.is_empty(), "Sand Tomb leaves no trap when Protect stops the hit")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	sim._unit_ai._start_attack(sim, unit, {"id": rival.id, "pos": rival.position}, TOMB)
 	for i in 28:

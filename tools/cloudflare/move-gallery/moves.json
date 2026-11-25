@@ -134,6 +134,50 @@
   {
     "moves": [
       {
+        "id": "canon_x_scissor@beedrill",
+        "name": "十字剪",
+        "english": "X-Scissor",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/015-beedrill-canon_x_scissor-beedrill-5df41a5a62ce.webp",
+        "still": "clips/015-beedrill-canon_x_scissor-beedrill-5df41a5a62ce-still.webp"
+      },
+      {
+        "id": "canon_poison_jab@beedrill",
+        "name": "毒击",
+        "english": "Poison Jab",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/015-beedrill-canon_poison_jab-beedrill-2cde3dd14c16.webp",
+        "still": "clips/015-beedrill-canon_poison_jab-beedrill-2cde3dd14c16-still.webp"
+      },
+      {
+        "id": "canon_focus_energy",
+        "name": "聚气",
+        "english": "Focus Energy",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/015-beedrill-canon_focus_energy-80a0476e9aff.webp",
+        "still": "clips/015-beedrill-canon_focus_energy-80a0476e9aff-still.webp"
+      },
+      {
+        "id": "adventure_stinger_flank",
+        "name": "侧翼毒刺",
+        "english": "Stinger Flank",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/015-beedrill-adventure_stinger_flank-61addb3555bc.webp",
+        "still": "clips/015-beedrill-adventure_stinger_flank-61addb3555bc-still.webp"
+      }
+    ],
+    "id": "beedrill",
+    "dex": 15,
+    "name": "大针蜂",
+    "english": "Beedrill"
+  },
+  {
+    "moves": [
+      {
         "id": "canon_thunder@raichu",
         "name": "打雷",
         "english": "Thunder",
@@ -178,6 +222,50 @@
   {
     "moves": [
       {
+        "id": "canon_earthquake@nidoking",
+        "name": "地震",
+        "english": "Earthquake",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/034-nidoking-canon_earthquake-nidoking-2d162d7af8ee.webp",
+        "still": "clips/034-nidoking-canon_earthquake-nidoking-2d162d7af8ee-still.webp"
+      },
+      {
+        "id": "canon_megahorn@nidoking",
+        "name": "超级角击",
+        "english": "Megahorn",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/034-nidoking-canon_megahorn-nidoking-a75b0381ba0e.webp",
+        "still": "clips/034-nidoking-canon_megahorn-nidoking-a75b0381ba0e-still.webp"
+      },
+      {
+        "id": "canon_focus_energy",
+        "name": "聚气",
+        "english": "Focus Energy",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/034-nidoking-canon_focus_energy-435b88d15b7b.webp",
+        "still": "clips/034-nidoking-canon_focus_energy-435b88d15b7b-still.webp"
+      },
+      {
+        "id": "adventure_poison_spread",
+        "name": "毒棘散射",
+        "english": "Poison Spread",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/034-nidoking-adventure_poison_spread-ae706f1286fa.webp",
+        "still": "clips/034-nidoking-adventure_poison_spread-ae706f1286fa-still.webp"
+      }
+    ],
+    "id": "nidoking",
+    "dex": 34,
+    "name": "尼多王",
+    "english": "Nidoking"
+  },
+  {
+    "moves": [
+      {
         "id": "canon_overheat@ninetales",
         "name": "过热",
         "english": "Overheat",
@@ -192,8 +280,8 @@
         "english": "Fire Spin",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/038-ninetales-canon_fire_spin-ninetales-7535da7f6903.webp",
-        "still": "clips/038-ninetales-canon_fire_spin-ninetales-7535da7f6903-still.webp"
+        "animation": "clips/038-ninetales-canon_fire_spin-ninetales-51ee8f550c4a.webp",
+        "still": "clips/038-ninetales-canon_fire_spin-ninetales-51ee8f550c4a-still.webp"
       },
       {
         "id": "canon_nasty_plot",
@@ -354,6 +442,50 @@
   {
     "moves": [
       {
+        "id": "canon_rage_fist@primeape",
+        "name": "愤怒之拳",
+        "english": "Rage Fist",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/057-primeape-canon_rage_fist-primeape-3c16875e8fc0.webp",
+        "still": "clips/057-primeape-canon_rage_fist-primeape-3c16875e8fc0-still.webp"
+      },
+      {
+        "id": "canon_low_kick@primeape",
+        "name": "踢倒",
+        "english": "Low Kick",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/057-primeape-canon_low_kick-primeape-dab7a7e16480.webp",
+        "still": "clips/057-primeape-canon_low_kick-primeape-dab7a7e16480-still.webp"
+      },
+      {
+        "id": "canon_bulk_up",
+        "name": "健美",
+        "english": "Bulk Up",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/057-primeape-canon_bulk_up-b3c477cf397d.webp",
+        "still": "clips/057-primeape-canon_bulk_up-b3c477cf397d-still.webp"
+      },
+      {
+        "id": "adventure_chasing_hook",
+        "name": "追身摆拳",
+        "english": "Chasing Hook",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/057-primeape-adventure_chasing_hook-eb945e3ae094.webp",
+        "still": "clips/057-primeape-adventure_chasing_hook-eb945e3ae094-still.webp"
+      }
+    ],
+    "id": "primeape",
+    "dex": 57,
+    "name": "火暴猴",
+    "english": "Primeape"
+  },
+  {
+    "moves": [
+      {
         "id": "canon_flare_blitz@arcanine",
         "name": "闪焰冲锋",
         "english": "Flare Blitz",
@@ -394,6 +526,94 @@
     "dex": 59,
     "name": "风速狗",
     "english": "Arcanine"
+  },
+  {
+    "moves": [
+      {
+        "id": "canon_future_sight@alakazam",
+        "name": "预知未来",
+        "english": "Future Sight",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/065-alakazam-canon_future_sight-alakazam-781a6ef39f5a.webp",
+        "still": "clips/065-alakazam-canon_future_sight-alakazam-781a6ef39f5a-still.webp"
+      },
+      {
+        "id": "canon_psyshock@alakazam",
+        "name": "精神冲击",
+        "english": "Psyshock",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/065-alakazam-canon_psyshock-alakazam-c0e9583d1866.webp",
+        "still": "clips/065-alakazam-canon_psyshock-alakazam-c0e9583d1866-still.webp"
+      },
+      {
+        "id": "canon_recover",
+        "name": "自我再生",
+        "english": "Recover",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/065-alakazam-canon_recover-e33ff6f6aec2.webp",
+        "still": "clips/065-alakazam-canon_recover-e33ff6f6aec2-still.webp"
+      },
+      {
+        "id": "adventure_prism_step",
+        "name": "折光换位",
+        "english": "Prism Step",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/065-alakazam-adventure_prism_step-bf78a25d8004.webp",
+        "still": "clips/065-alakazam-adventure_prism_step-bf78a25d8004-still.webp"
+      }
+    ],
+    "id": "alakazam",
+    "dex": 65,
+    "name": "胡地",
+    "english": "Alakazam"
+  },
+  {
+    "moves": [
+      {
+        "id": "canon_dynamic_punch@machamp",
+        "name": "爆裂拳",
+        "english": "Dynamic Punch",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/068-machamp-canon_dynamic_punch-machamp-e435b16bb681.webp",
+        "still": "clips/068-machamp-canon_dynamic_punch-machamp-e435b16bb681-still.webp"
+      },
+      {
+        "id": "canon_vital_throw@machamp",
+        "name": "借力摔",
+        "english": "Vital Throw",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/068-machamp-canon_vital_throw-machamp-4bc0b33d9e72.webp",
+        "still": "clips/068-machamp-canon_vital_throw-machamp-4bc0b33d9e72-still.webp"
+      },
+      {
+        "id": "canon_bulk_up",
+        "name": "健美",
+        "english": "Bulk Up",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/068-machamp-canon_bulk_up-af7bf2537abb.webp",
+        "still": "clips/068-machamp-canon_bulk_up-af7bf2537abb-still.webp"
+      },
+      {
+        "id": "adventure_cross_jabs",
+        "name": "交替连拳",
+        "english": "Cross Jabs",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/068-machamp-adventure_cross_jabs-e45508ca5003.webp",
+        "still": "clips/068-machamp-adventure_cross_jabs-e45508ca5003-still.webp"
+      }
+    ],
+    "id": "machamp",
+    "dex": 68,
+    "name": "怪力",
+    "english": "Machamp"
   },
   {
     "moves": [
@@ -442,6 +662,50 @@
   {
     "moves": [
       {
+        "id": "canon_icicle_crash@cloyster",
+        "name": "冰柱坠击",
+        "english": "Icicle Crash",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/091-cloyster-canon_icicle_crash-cloyster-904aa17876d6.webp",
+        "still": "clips/091-cloyster-canon_icicle_crash-cloyster-904aa17876d6-still.webp"
+      },
+      {
+        "id": "canon_razor_shell@cloyster",
+        "name": "贝壳刃",
+        "english": "Razor Shell",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/091-cloyster-canon_razor_shell-cloyster-109b6d992179.webp",
+        "still": "clips/091-cloyster-canon_razor_shell-cloyster-109b6d992179-still.webp"
+      },
+      {
+        "id": "canon_ice_shard@cloyster",
+        "name": "冰砾",
+        "english": "Ice Shard",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/091-cloyster-canon_ice_shard-cloyster-83f677b6f725.webp",
+        "still": "clips/091-cloyster-canon_ice_shard-cloyster-83f677b6f725-still.webp"
+      },
+      {
+        "id": "adventure_ricochet_icicle",
+        "name": "冰棱折射",
+        "english": "Ricochet Icicle",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/091-cloyster-adventure_ricochet_icicle-761dd2e05b28.webp",
+        "still": "clips/091-cloyster-adventure_ricochet_icicle-761dd2e05b28-still.webp"
+      }
+    ],
+    "id": "cloyster",
+    "dex": 91,
+    "name": "刺甲贝",
+    "english": "Cloyster"
+  },
+  {
+    "moves": [
+      {
         "id": "canon_sludge_wave@gengar",
         "name": "污泥波",
         "english": "Sludge Wave",
@@ -482,6 +746,138 @@
     "dex": 94,
     "name": "耿鬼",
     "english": "Gengar"
+  },
+  {
+    "moves": [
+      {
+        "id": "canon_dynamic_punch@hitmonchan",
+        "name": "爆裂拳",
+        "english": "Dynamic Punch",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/107-hitmonchan-canon_dynamic_punch-hitmonchan-723057182ec7.webp",
+        "still": "clips/107-hitmonchan-canon_dynamic_punch-hitmonchan-723057182ec7-still.webp"
+      },
+      {
+        "id": "canon_low_kick@hitmonchan",
+        "name": "踢倒",
+        "english": "Low Kick",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/107-hitmonchan-canon_low_kick-hitmonchan-63e19d8dc520.webp",
+        "still": "clips/107-hitmonchan-canon_low_kick-hitmonchan-63e19d8dc520-still.webp"
+      },
+      {
+        "id": "canon_bulk_up",
+        "name": "健美",
+        "english": "Bulk Up",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/107-hitmonchan-canon_bulk_up-2df7b8ecf470.webp",
+        "still": "clips/107-hitmonchan-canon_bulk_up-2df7b8ecf470-still.webp"
+      },
+      {
+        "id": "adventure_cross_counter",
+        "name": "交叉反拳",
+        "english": "Cross Counter",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/107-hitmonchan-adventure_cross_counter-481b89ea154e.webp",
+        "still": "clips/107-hitmonchan-adventure_cross_counter-481b89ea154e-still.webp"
+      }
+    ],
+    "id": "hitmonchan",
+    "dex": 107,
+    "name": "快拳郎",
+    "english": "Hitmonchan"
+  },
+  {
+    "moves": [
+      {
+        "id": "canon_earthquake@rhydon",
+        "name": "地震",
+        "english": "Earthquake",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/112-rhydon-canon_earthquake-rhydon-995c4f3b952c.webp",
+        "still": "clips/112-rhydon-canon_earthquake-rhydon-995c4f3b952c-still.webp"
+      },
+      {
+        "id": "canon_megahorn@rhydon",
+        "name": "超级角击",
+        "english": "Megahorn",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/112-rhydon-canon_megahorn-rhydon-18b949b1ec73.webp",
+        "still": "clips/112-rhydon-canon_megahorn-rhydon-18b949b1ec73-still.webp"
+      },
+      {
+        "id": "canon_rock_throw@rhydon",
+        "name": "落石",
+        "english": "Rock Throw",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/112-rhydon-canon_rock_throw-rhydon-3509d4f70233.webp",
+        "still": "clips/112-rhydon-canon_rock_throw-rhydon-3509d4f70233-still.webp"
+      },
+      {
+        "id": "adventure_rolling_boulder",
+        "name": "滚岩冲阵",
+        "english": "Rolling Boulder",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/112-rhydon-adventure_rolling_boulder-f44538ba88e4.webp",
+        "still": "clips/112-rhydon-adventure_rolling_boulder-f44538ba88e4-still.webp"
+      }
+    ],
+    "id": "rhydon",
+    "dex": 112,
+    "name": "钻角犀兽",
+    "english": "Rhydon"
+  },
+  {
+    "moves": [
+      {
+        "id": "adventure_tandem_strike",
+        "name": "亲子连拳",
+        "english": "Tandem Strike",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/115-kangaskhan-adventure_tandem_strike-ef26eb835bc7.webp",
+        "still": "clips/115-kangaskhan-adventure_tandem_strike-ef26eb835bc7-still.webp"
+      },
+      {
+        "id": "canon_headbutt@kangaskhan",
+        "name": "头锤",
+        "english": "Headbutt",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/115-kangaskhan-canon_headbutt-kangaskhan-d0c2096ed924.webp",
+        "still": "clips/115-kangaskhan-canon_headbutt-kangaskhan-d0c2096ed924-still.webp"
+      },
+      {
+        "id": "canon_focus_energy",
+        "name": "聚气",
+        "english": "Focus Energy",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/115-kangaskhan-canon_focus_energy-66f481bea968.webp",
+        "still": "clips/115-kangaskhan-canon_focus_energy-66f481bea968-still.webp"
+      },
+      {
+        "id": "adventure_pouch_guard",
+        "name": "护崽回身",
+        "english": "Pouch Guard",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/115-kangaskhan-adventure_pouch_guard-54e241f18416.webp",
+        "still": "clips/115-kangaskhan-adventure_pouch_guard-54e241f18416-still.webp"
+      }
+    ],
+    "id": "kangaskhan",
+    "dex": 115,
+    "name": "袋兽",
+    "english": "Kangaskhan"
   },
   {
     "moves": [
@@ -650,14 +1046,102 @@
         "english": "Water Ribbon",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/134-vaporeon-adventure_water_ribbon-f309448bf72a.webp",
-        "still": "clips/134-vaporeon-adventure_water_ribbon-f309448bf72a-still.webp"
+        "animation": "clips/134-vaporeon-adventure_water_ribbon-5ed2c08a80fc.webp",
+        "still": "clips/134-vaporeon-adventure_water_ribbon-5ed2c08a80fc-still.webp"
       }
     ],
     "id": "vaporeon",
     "dex": 134,
     "name": "水伊布",
     "english": "Vaporeon"
+  },
+  {
+    "moves": [
+      {
+        "id": "canon_thunder@jolteon",
+        "name": "打雷",
+        "english": "Thunder",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/135-jolteon-canon_thunder-jolteon-da17e744edee.webp",
+        "still": "clips/135-jolteon-canon_thunder-jolteon-da17e744edee-still.webp"
+      },
+      {
+        "id": "canon_quick_attack@jolteon",
+        "name": "电光一闪",
+        "english": "Quick Attack",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/135-jolteon-canon_quick_attack-jolteon-43dccdd38e69.webp",
+        "still": "clips/135-jolteon-canon_quick_attack-jolteon-43dccdd38e69-still.webp"
+      },
+      {
+        "id": "canon_thunderbolt@jolteon",
+        "name": "十万伏特",
+        "english": "Thunderbolt",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/135-jolteon-canon_thunderbolt-jolteon-7a135b9b0904.webp",
+        "still": "clips/135-jolteon-canon_thunderbolt-jolteon-7a135b9b0904-still.webp"
+      },
+      {
+        "id": "adventure_spark_step",
+        "name": "闪电脚步",
+        "english": "Spark Step",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/135-jolteon-adventure_spark_step-a46eb45f319b.webp",
+        "still": "clips/135-jolteon-adventure_spark_step-a46eb45f319b-still.webp"
+      }
+    ],
+    "id": "jolteon",
+    "dex": 135,
+    "name": "雷伊布",
+    "english": "Jolteon"
+  },
+  {
+    "moves": [
+      {
+        "id": "canon_flare_blitz@flareon",
+        "name": "闪焰冲锋",
+        "english": "Flare Blitz",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/136-flareon-canon_flare_blitz-flareon-8e0bcbecbcb4.webp",
+        "still": "clips/136-flareon-canon_flare_blitz-flareon-8e0bcbecbcb4-still.webp"
+      },
+      {
+        "id": "canon_fire_fang@flareon",
+        "name": "火焰牙",
+        "english": "Fire Fang",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/136-flareon-canon_fire_fang-flareon-909d020c9cdc.webp",
+        "still": "clips/136-flareon-canon_fire_fang-flareon-909d020c9cdc-still.webp"
+      },
+      {
+        "id": "canon_ember@flareon",
+        "name": "火花",
+        "english": "Ember",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/136-flareon-canon_ember-flareon-4eb48e76ac66.webp",
+        "still": "clips/136-flareon-canon_ember-flareon-4eb48e76ac66-still.webp"
+      },
+      {
+        "id": "adventure_ember_breath",
+        "name": "焰息扇面",
+        "english": "Ember Breath",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/136-flareon-adventure_ember_breath-a79fc3b54371.webp",
+        "still": "clips/136-flareon-adventure_ember_breath-a79fc3b54371-still.webp"
+      }
+    ],
+    "id": "flareon",
+    "dex": 136,
+    "name": "火伊布",
+    "english": "Flareon"
   },
   {
     "moves": [
@@ -843,8 +1327,8 @@
         "english": "Synthesis",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/154-meganium-johto_meganium_synthesis-meganium-880b55046749.webp",
-        "still": "clips/154-meganium-johto_meganium_synthesis-meganium-880b55046749-still.webp"
+        "animation": "clips/154-meganium-johto_meganium_synthesis-meganium-6c949fccb669.webp",
+        "still": "clips/154-meganium-johto_meganium_synthesis-meganium-6c949fccb669-still.webp"
       },
       {
         "id": "johto_meganium_petal_blizzard",
@@ -1146,6 +1630,50 @@
   {
     "moves": [
       {
+        "id": "johto_azumarill_whirlpool@azumarill",
+        "name": "潮旋",
+        "english": "Whirlpool",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/184-azumarill-johto_azumarill_whirlpool-azumarill-762f22a76163.webp",
+        "still": "clips/184-azumarill-johto_azumarill_whirlpool-azumarill-762f22a76163-still.webp"
+      },
+      {
+        "id": "johto_azumarill_play_rough",
+        "name": "嬉闹",
+        "english": "Play Rough",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/184-azumarill-johto_azumarill_play_rough-a5fedd207db2.webp",
+        "still": "clips/184-azumarill-johto_azumarill_play_rough-a5fedd207db2-still.webp"
+      },
+      {
+        "id": "johto_azumarill_liquidation",
+        "name": "水流裂破",
+        "english": "Liquidation",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/184-azumarill-johto_azumarill_liquidation-b45efe648c2c.webp",
+        "still": "clips/184-azumarill-johto_azumarill_liquidation-b45efe648c2c-still.webp"
+      },
+      {
+        "id": "adventure_bubble_ward",
+        "name": "泡泡屏障",
+        "english": "Bubble Ward",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/184-azumarill-adventure_bubble_ward-18335b91050e.webp",
+        "still": "clips/184-azumarill-adventure_bubble_ward-18335b91050e-still.webp"
+      }
+    ],
+    "id": "azumarill",
+    "dex": 184,
+    "name": "玛力露丽",
+    "english": "Azumarill"
+  },
+  {
+    "moves": [
+      {
         "id": "johto_quagsire_earth_power@quagsire",
         "name": "大地之力",
         "english": "Earth Power",
@@ -1278,6 +1806,50 @@
   {
     "moves": [
       {
+        "id": "johto_misdreavus_shadow_ball@misdreavus",
+        "name": "暗影球",
+        "english": "Shadow Ball",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/200-misdreavus-johto_misdreavus_shadow_ball-misdreavus-49ecc8f5017b.webp",
+        "still": "clips/200-misdreavus-johto_misdreavus_shadow_ball-misdreavus-49ecc8f5017b-still.webp"
+      },
+      {
+        "id": "johto_misdreavus_hex",
+        "name": "祸不单行",
+        "english": "Hex",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/200-misdreavus-johto_misdreavus_hex-5e77b5c1109c.webp",
+        "still": "clips/200-misdreavus-johto_misdreavus_hex-5e77b5c1109c-still.webp"
+      },
+      {
+        "id": "johto_misdreavus_psybeam",
+        "name": "幻象光线",
+        "english": "Psybeam",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/200-misdreavus-johto_misdreavus_psybeam-5e09a124390f.webp",
+        "still": "clips/200-misdreavus-johto_misdreavus_psybeam-5e09a124390f-still.webp"
+      },
+      {
+        "id": "adventure_dread_seal",
+        "name": "惊魂印记",
+        "english": "Dread Seal",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/200-misdreavus-adventure_dread_seal-95726394fcf9.webp",
+        "still": "clips/200-misdreavus-adventure_dread_seal-95726394fcf9-still.webp"
+      }
+    ],
+    "id": "misdreavus",
+    "dex": 200,
+    "name": "梦妖",
+    "english": "Misdreavus"
+  },
+  {
+    "moves": [
+      {
         "id": "johto_steelix_heavy_slam",
         "name": "重磅冲撞",
         "english": "Heavy Slam",
@@ -1366,6 +1938,94 @@
   {
     "moves": [
       {
+        "id": "johto_skarmory_brave_bird@skarmory",
+        "name": "勇鸟猛攻",
+        "english": "Brave Bird",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/227-skarmory-johto_skarmory_brave_bird-skarmory-247bddf8b0bd.webp",
+        "still": "clips/227-skarmory-johto_skarmory_brave_bird-skarmory-247bddf8b0bd-still.webp"
+      },
+      {
+        "id": "johto_skarmory_steel_wing",
+        "name": "钢翼",
+        "english": "Steel Wing",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/227-skarmory-johto_skarmory_steel_wing-95bda3c04776.webp",
+        "still": "clips/227-skarmory-johto_skarmory_steel_wing-95bda3c04776-still.webp"
+      },
+      {
+        "id": "johto_skarmory_body_press",
+        "name": "扑击",
+        "english": "Body Press",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/227-skarmory-johto_skarmory_body_press-10d4a2c3e1a1.webp",
+        "still": "clips/227-skarmory-johto_skarmory_body_press-10d4a2c3e1a1-still.webp"
+      },
+      {
+        "id": "adventure_feather_barricade",
+        "name": "金属羽墙",
+        "english": "Feather Barricade",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/227-skarmory-adventure_feather_barricade-1bf23ae39cc7.webp",
+        "still": "clips/227-skarmory-adventure_feather_barricade-1bf23ae39cc7-still.webp"
+      }
+    ],
+    "id": "skarmory",
+    "dex": 227,
+    "name": "盔甲鸟",
+    "english": "Skarmory"
+  },
+  {
+    "moves": [
+      {
+        "id": "johto_houndoom_inferno@houndoom",
+        "name": "炼狱",
+        "english": "Inferno",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/229-houndoom-johto_houndoom_inferno-houndoom-850e8f39c443.webp",
+        "still": "clips/229-houndoom-johto_houndoom_inferno-houndoom-850e8f39c443-still.webp"
+      },
+      {
+        "id": "johto_houndoom_fire_fang",
+        "name": "火焰牙",
+        "english": "Fire Fang",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/229-houndoom-johto_houndoom_fire_fang-85d4a5dac311.webp",
+        "still": "clips/229-houndoom-johto_houndoom_fire_fang-85d4a5dac311-still.webp"
+      },
+      {
+        "id": "johto_houndoom_dark_pulse",
+        "name": "恶之波动",
+        "english": "Dark Pulse",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/229-houndoom-johto_houndoom_dark_pulse-a95ef71c7e44.webp",
+        "still": "clips/229-houndoom-johto_houndoom_dark_pulse-a95ef71c7e44-still.webp"
+      },
+      {
+        "id": "adventure_cinder_snare",
+        "name": "余烬伏击",
+        "english": "Cinder Snare",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/229-houndoom-adventure_cinder_snare-cdb0fd2635be.webp",
+        "still": "clips/229-houndoom-adventure_cinder_snare-cdb0fd2635be-still.webp"
+      }
+    ],
+    "id": "houndoom",
+    "dex": 229,
+    "name": "黑鲁加",
+    "english": "Houndoom"
+  },
+  {
+    "moves": [
+      {
         "id": "johto_suicune_blizzard",
         "name": "暴风雪",
         "english": "Blizzard",
@@ -1433,8 +2093,8 @@
         "english": "Sand Tomb",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/248-tyranitar-johto_tyranitar_sand_tomb-bf43bb4f2bdb.webp",
-        "still": "clips/248-tyranitar-johto_tyranitar_sand_tomb-bf43bb4f2bdb-still.webp"
+        "animation": "clips/248-tyranitar-johto_tyranitar_sand_tomb-857677174e24.webp",
+        "still": "clips/248-tyranitar-johto_tyranitar_sand_tomb-857677174e24-still.webp"
       },
       {
         "id": "adventure_shale_shrapnel",

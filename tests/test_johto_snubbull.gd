@@ -32,8 +32,10 @@ func _initialize() -> void:
 	bull.signature_charge = 1.0
 	check(bull.form_id == "snubbull" and bull.type == "fairy" and sim.rules.find_signature_card("player", bull.id).is_empty(), "Snubbull banks its ultimate in the first stage")
 	rival.secondary_type = "normal"
+	sim.apply_status(rival, "protect", 1.0, rival.id)
 	sim.apply_hit(bull, rival, bull.move_ids[1])
-	check(not rival.has_status("slow"), "Ghost immunity prevents Lick's slow")
+	check(not rival.has_status("slow"), "Protect blocks Lick and its slow")
+	sim.remove_status(rival, "protect", "test")
 	rival.secondary_type = ""
 	sim.apply_hit(bull, rival, bull.move_ids[1])
 	check(rival.has_status("slow"), "Lick slows after damaging contact")

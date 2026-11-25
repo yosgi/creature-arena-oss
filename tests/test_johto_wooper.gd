@@ -29,7 +29,7 @@ func _initialize() -> void:
 	rival.max_hp = 5000
 	rival.hp = 5000
 	check(marsh.type == "water" and marsh.secondary_type == "ground", "Wooper is the Water/Ground form")
-	check(cfg.type_multiplier("electric", marsh.type, marsh.secondary_type) == 0.0 and cfg.type_multiplier("grass", marsh.type, marsh.secondary_type) == 4.0, "dual typing keeps electric immunity and grass weakness")
+	check(cfg.type_multiplier("electric", marsh.type, marsh.secondary_type) == 0.5 and cfg.type_multiplier("grass", marsh.type, marsh.secondary_type) == 4.0, "dual typing keeps strong Grass weakness and limits Electric damage to the floor")
 	sim.apply_hit(marsh, rival, marsh.move_ids[1])
 	check(not marsh.has_status("partner_guard"), "Aqua Tail alone does not protect Wooper")
 	sim.apply_hit(marsh, rival, marsh.move_ids[0])

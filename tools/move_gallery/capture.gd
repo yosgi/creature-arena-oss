@@ -157,6 +157,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	var copied_attack := false
 	var vortex_start: Vector2 = target.position
 	var vortex_side: Vector2 = caster.position.direction_to(target.position).orthogonal()
+	var sand_start: Vector2 = caster.position
 	for step in range(1, max_ticks + 1):
 		sim.tick += 1
 		sim.elapsed += sim.tick_delta
@@ -165,6 +166,9 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 			var age := float(profile["field_duration"]) - float(sim.field_zones[0]["time_left"])
 			var drift := smoothstep(0.10, 1.35, age)
 			target.position = vortex_start + vortex_side * (62.0 * drift)
+		if profile.get("field_follows_caster", false) and not sim.field_zones.is_empty():
+			var age := float(profile["field_duration"]) - float(sim.field_zones[0]["time_left"])
+			caster.position = sand_start + vortex_side * (114.0 * smoothstep(0.25, 3.6, age))
 		Ultimate.tick(sim)
 		sim._tick_shields()
 		sim._tick_statuses()
@@ -239,6 +243,8 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 	var distance := clampf(float(move.get("range", 150.0)) * 0.71, 86.0, 186.0)
 	caster.position = Vector2(193, 403)
 	if ultimate:
+		if float(move.get("pulse_damage_scale", 0.0)) > 0.0 and move.get("ultimate_target") == "ally":
+			distance = float(move["radius"]) * 0.70
 		if move.get("ultimate_pattern") in ["clones", "aura", "counter", "ring", "orbit"]:
 			distance = minf(distance, 89.0)
 		if move.has("rapid_attack_seconds"):
@@ -263,15 +269,23 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 				distance = bodies + minf(float(profile.get("distance", reach)), reach) * 0.72
 			"shell_spin", "orbiting_blades", "tail_wave":
 				distance = bodies + reach * 0.53
+			"bomb":
+				if profile.get("field_follows_caster", false):
+					distance = float(profile["radius"]) * 0.91
 			"fan":
 				var count := int(profile.get("count", 1))
 				if count % 2 == 0:
 					var inner_angle := deg_to_rad(float(profile.get("spread", 0.0))) / (2.0 * float(count - 1))
 					distance = minf(distance, target.radius * 0.87 / maxf(0.01, sin(inner_angle)))
 			"ricochet":
-				caster.position = Vector2(sim.arena.size.x - 132.0, 370.0)
-				direction = Vector2(0.84, -0.54).normalized()
-				distance = 118.0
+				if profile.get("bank_shot", false):
+					caster.position = Vector2(sim.arena.size.x - 63.0, 370.0)
+					direction = Vector2.UP
+					distance = 124.0
+				else:
+					caster.position = Vector2(sim.arena.size.x - 132.0, 370.0)
+					direction = Vector2(0.84, -0.54).normalized()
+					distance = 118.0
 	if bool(move.get("copy_appearance", false)):
 		distance = caster.radius + target.radius + 25.0
 	if reactive != "":
@@ -316,7 +330,7 @@ func _shows_reaction(reactive: String, events: Dictionary) -> bool:
 		"evade":
 			return events.has("projectile_dodged") and (events.has("blink") or events.has("knockback"))
 		"cut":
-			return events.has("projectile_cut")
+			return events.has("projectile_cut") or events.has("projectile_deflected")
 		"protect":
 			return events.has("protect_blocked")
 	return true

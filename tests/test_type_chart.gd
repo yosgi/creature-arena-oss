@@ -17,13 +17,13 @@ func _initialize() -> void:
 			continue
 		for defend in TYPES:
 			var mult: float = cfg.type_multiplier(attack, defend)
-			if not (is_equal_approx(mult, 0.0) or is_equal_approx(mult, 0.5) or is_equal_approx(mult, 1.0) or is_equal_approx(mult, 2.0)):
+			if not (is_equal_approx(mult, 0.5) or is_equal_approx(mult, 0.7) or is_equal_approx(mult, 1.0) or is_equal_approx(mult, 2.0)):
 				failures.append("bad %s -> %s: %s" % [attack, defend, mult])
 	var examples := [
-		["fire", "grass", 2.0], ["fire", "water", 0.5], ["fire", "normal", 1.0],
-		["electric", "ground", 0.0], ["ground", "flying", 0.0],
-		["normal", "ghost", 0.0], ["fighting", "ghost", 0.0],
-		["psychic", "dark", 0.0], ["dragon", "fairy", 0.0], ["poison", "steel", 0.0],
+		["fire", "grass", 2.0], ["fire", "water", 0.7], ["fire", "normal", 1.0],
+		["electric", "ground", 0.5], ["ground", "flying", 0.5],
+		["normal", "ghost", 0.5], ["fighting", "ghost", 0.5],
+		["psychic", "dark", 0.5], ["dragon", "fairy", 0.5], ["poison", "steel", 0.5],
 		["ice", "dragon", 2.0], ["fairy", "dragon", 2.0],
 	]
 	for example in examples:
@@ -31,13 +31,13 @@ func _initialize() -> void:
 			failures.append("wrong %s -> %s" % [example[0], example[1]])
 	if not is_equal_approx(cfg.type_multiplier("rock", "fire", "flying"), 4.0):
 		failures.append("dual weakness does not multiply to 4x")
-	if not is_equal_approx(cfg.type_multiplier("grass", "grass", "poison"), 0.25):
-		failures.append("dual resistance does not multiply to 0.25x")
-	if not is_zero_approx(cfg.type_multiplier("electric", "water", "ground")):
-		failures.append("dual immunity does not override weakness")
+	if not is_equal_approx(cfg.type_multiplier("grass", "grass", "poison"), 0.55):
+		failures.append("dual resistance is softened after combining the types")
+	if not is_equal_approx(cfg.type_multiplier("electric", "water", "ground"), 0.5):
+		failures.append("the floor applies after combining a weakness with a former immunity")
 	var damage_examples := [
-		["rock", "fire", "", 1.4], ["rock", "fire", "flying", 2.2], ["rock", "fire", "fighting", 1.0],
-		["grass", "grass", "poison", 0.25], ["electric", "water", "ground", 0.0],
+		["rock", "fire", "", 1.3], ["rock", "fire", "flying", 1.9], ["rock", "fire", "fighting", 1.0],
+		["grass", "grass", "poison", 0.55], ["electric", "water", "ground", 0.5],
 	]
 	for example in damage_examples:
 		var actual: float = cfg.type_damage_multiplier(example[0], example[1], example[2])
@@ -79,33 +79,36 @@ func _initialize() -> void:
 	var neutral: float = matchup_sim.estimate_damage(source, defender, "tackle")
 	defender.type = "fire"
 	var single: Dictionary = matchup_sim.compute_damage(source, defender, "tackle")
-	if not is_equal_approx(single["effectiveness"], 1.4) or single["amount"] != roundi(neutral * 1.4):
+	if not is_equal_approx(single["effectiveness"], 1.3) or single["amount"] != roundi(neutral * 1.3):
 		failures.append("single weakness combat damage")
 	defender.secondary_type = "flying"
 	var dual: Dictionary = matchup_sim.compute_damage(source, defender, "tackle")
-	if not is_equal_approx(dual["effectiveness"], 2.2) or dual["amount"] != roundi(neutral * 2.2) \
-			or not is_equal_approx(matchup_sim.estimate_damage(source, defender, "tackle"), neutral * 2.2):
+	if not is_equal_approx(dual["effectiveness"], 1.9) or dual["amount"] != roundi(neutral * 1.9) \
+			or not is_equal_approx(matchup_sim.estimate_damage(source, defender, "tackle"), neutral * 1.9):
 		failures.append("double weakness damage and AI estimate")
 	cfg.data["moves"]["tackle"]["type"] = "normal"
-	(cfg.data["moves"]["tackle"] as Dictionary)["status"] = "burn"
+	(cfg.data["moves"]["tackle"] as Dictionary).merge({"status": "burn", "duration": 2.0, "status_chance": 1.0}, true)
 	var sim = BattleSim.new(cfg, 17)
 	var attacker = sim.units[String(sim.active["player"])]
 	var target = sim.units[String(sim.active["opponent"])]
 	target.type = "ghost"
 	target.secondary_type = ""
+	attacker.state = "idle"
+	target.state = "idle"
 	var hp_before: int = target.hp
-	if int(sim.compute_damage(attacker, target, "tackle")["amount"]) != 0 or not is_zero_approx(sim.estimate_damage(attacker, target, "tackle")):
-		failures.append("damage calculation ignores immunity")
+	var low: Dictionary = sim.compute_damage(attacker, target, "tackle")
+	if not is_equal_approx(float(low["effectiveness"]), 0.5) 			or not is_equal_approx(sim.estimate_damage(attacker, target, "tackle"), neutral * 0.5):
+		failures.append("damage and AI estimates use the same nonzero floor")
 	var amount: int = sim.apply_hit(attacker, target, "tackle")
-	if amount != 0 or target.hp != hp_before:
-		failures.append("Normal attack dealt damage to Ghost")
-	if target.statuses.has("burn"):
-		failures.append("immune hit applied an additional status")
-	for event in sim.drain_events():
-		if event.get("type") == "damage" and event.get("target_id") == target.id:
-			failures.append("immune hit emitted a damage event")
+	if amount <= 0 or target.hp != hp_before - amount:
+		failures.append("Normal attack must chip a Ghost target")
+	if not target.has_status("burn"):
+		failures.append("a resisted hit retains its status rider")
+	sim.apply_status(target, "protect", 1.0, target.id)
+	if sim.apply_hit(attacker, target, "tackle") != 0:
+		failures.append("Protect still blocks the entire attack")
 	if failures.is_empty():
-		print("PASS test_type_chart: 18 types, 151 forms, dual typing, immunity")
+		print("PASS test_type_chart: 18 types, 151 forms, dual typing, damage floor")
 		quit(0)
 	else:
 		for failure in failures:

@@ -23,6 +23,7 @@ const SoloSession := preload("res://scripts/app/solo_session.gd")
 const BattleScreen := preload("res://scripts/app/battle_screen.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const TeamRecommendation := preload("res://scripts/app/team_recommendation.gd")
+const PvePreview := preload("res://scripts/app/pve_preview_screen.gd")
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const EggUi := preload("res://scripts/app/egg_ui.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -79,6 +80,7 @@ func _run() -> void:
 		Loc.set_locale(locale)
 		await _test_hub(locale)
 		await _test_pve_flow(locale)
+		await _test_team_recommendations(locale)
 		await _test_session(locale)
 		await _test_lazy_icons(locale)
 	Loc.set_locale("en")
@@ -420,7 +422,7 @@ func _test_hub(locale: String) -> void:
 	(hub.entries["Team"]["button"] as Button).pressed.emit()
 	await _frames()
 	var picker: Control = hub.page
-	_check(picker.entry_buttons.size() == n_adventure and not picker.entry_buttons.has("abra"), "[%s] team picker lists its %d adventure lines (%d)" % [locale, n_adventure, picker.entry_buttons.size()])
+	_check(picker.entry_buttons.size() == n_adventure and not picker.entry_buttons.has("caterpie"), "[%s] team picker lists its %d adventure lines (%d)" % [locale, n_adventure, picker.entry_buttons.size()])
 	_check_layout(picker, "[%s] team picker" % locale, false)
 	var locked := 0
 	for fam in picker.entry_buttons:
@@ -619,13 +621,52 @@ func _press_difficulty(hub: Control, d: String) -> void:
 	hub.challenge_button.pressed.emit()
 
 
+func _test_team_recommendations(locale: String) -> void:
+	var mem = Backends.MemoryBackend.new()
+	var svc = _service(mem)
+	var opponents := ["charmander", "squirtle", "bulbasaur"]
+	var config = BattleConfig.load_default()
+	var starters := ["bulbasaur", "charmander", "squirtle"]
+	var orders := TeamRecommendation.ranked_teams(svc.content, starters, opponents, config)
+	_check(orders.size() == 6 and orders.front() == ["squirtle", "bulbasaur", "charmander"],
+		"[%s] the starter team covers all opponents and can rotate all six positions" % locale)
+	svc.store.transact(func(doc: Dictionary) -> Dictionary:
+		doc["unlocked"].append_array(["articuno", "lapras", "growlithe", "mewtwo"])
+		return {})
+	var ranked := TeamRecommendation.ranked_teams(svc.content, svc.unlocked_families(), opponents, config)
+	_check(ranked.front() == ["lapras", "bulbasaur", "mewtwo"],
+		"[%s] raw base stat totals break ties between teams with full advantage coverage" % locale)
+	_check(ranked.size() == 84 and ranked.all(func(team: Array) -> bool: return svc.validate_team(team, true) == ""),
+		"[%s] only unlocked Adventure members are recommended, even with stronger full-roster unlocks" % locale)
+
+	var preview := PvePreview.new()
+	preview.setup(svc, null, {"difficulty": "normal", "encounter": {"solo": {"team": opponents}}})
+	root.add_child(preview)
+	await _frames()
+	mem.fail_writes = "quota_exceeded"
+	preview.recommend_button.pressed.emit()
+	_check(svc.get_team() == starters and preview.recommendation_status.text.contains(Loc.t("progress.save.error.quota_exceeded")),
+		"[%s] a genuine write failure keeps the old team and explains why" % locale)
+	mem.fail_writes = ""
+	var distinct_members := {}
+	for i in 4:
+		preview.recommend_button.pressed.emit()
+		var team: Array = svc.get_team()
+		var members := team.duplicate()
+		members.sort()
+		distinct_members[JSON.stringify(members)] = true
+		_check(team == ranked[i] and preview.recommendation_status.text == Loc.t("progress.preview.recommend_applied"),
+			"[%s] recommendation %d saves the next ranked team" % [locale, i + 1])
+	_check(distinct_members.size() == 4, "[%s] successive recommendations change actual members" % locale)
+	_check(_service(mem).get_team() == ranked[3], "[%s] the last recommendation survives reload" % locale)
+	preview.queue_free()
+	await _frames()
+
+
 # 点难度 → 预览 → 返回保留 →"继续上一场"→ 开战；切换难度确认；放弃；契约回退信号 start_pve
 func _test_pve_flow(locale: String) -> void:
 	var mem = Backends.MemoryBackend.new()
 	var svc = _service(mem)
-	var matched: Array = TeamRecommendation.recommend(svc.content, ["bulbasaur", "charmander", "squirtle"],
-		["charmander", "squirtle", "bulbasaur"], BattleConfig.load_default())
-	_check(matched == ["squirtle", "bulbasaur", "charmander"], "[%s] recommendation assigns distinct counters" % locale)
 	var hub = SoloHub.new()
 	hub.setup(svc, null, FormIcons.new())
 	var ready: Array = []

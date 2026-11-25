@@ -80,11 +80,11 @@ func _initialize() -> void:
 	rival.position = Vector2(220,360)
 	rival.secondary_type = "ghost"
 	hp = rival.hp
-	check(sim.best_signature_aim(bear, bear.signature_move_id).is_empty(), "automatic Thrash skips a Ghost target")
+	check(not sim.best_signature_aim(bear, bear.signature_move_id).is_empty(), "automatic Thrash can hit a heavily resistant Ghost target")
 	sim.start_signature(bear, bear.signature_move_id, bear.position)
 	for i in 51:
 		sim.step()
-	check(rival.hp == hp, "Thrash respects Ghost immunity")
+	check(rival.hp < hp, "Thrash chips Ghost targets during its first sweep")
 	rival.secondary_type = ""
 	var hits := 0
 	var follows := false

@@ -37,7 +37,7 @@ func _initialize() -> void:
 	e.type = "ghost"
 	e.secondary_type = ""
 	target = ai._target_info(sim, e.id)
-	_check(ai._attack_choice(sim, u, target) == "water", "avoids immune move when another reachable damage type works")
+	_check(ai._attack_choice(sim, u, target) == "water", "prefers neutral coverage over a heavily resisted move")
 	e.type = "normal"
 	u.move_ids.assign(["slow", "fast"])
 	e.hp = 1

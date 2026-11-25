@@ -53,7 +53,7 @@ func _initialize() -> void:
 	sim.start_signature(flier, flier.signature_move_id, point)
 	for i in 55:
 		sim.step()
-	check(rival.hp == hp and not rival.has_status("slow"), "Sand Tomb cannot hurt or slow a Flying target")
+	check(rival.hp < hp and rival.has_status("slow"), "resisted Sand Tomb still chips and slows a Flying target")
 	rival.secondary_type = ""
 	var fixed := false
 	var count := 0

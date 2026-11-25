@@ -71,7 +71,7 @@ func _initialize() -> void:
 	sim.start_signature(elephant, elephant.signature_move_id, rival.position)
 	for i in 65:
 		sim.step()
-	check(rival.hp == hp, "Flying immunity covers Earthquake")
+	check(rival.hp < hp, "Earthquake still deals resisted damage to Flying")
 	rival.secondary_type = ""
 	var pulses := 0
 	for i in 58:

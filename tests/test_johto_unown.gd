@@ -38,7 +38,9 @@ func _initialize() -> void:
 		glyph.position.x += 13
 		sim.step()
 	check(glyph.counter("glyph_charge") == 1, "moving 78 units traces one glyph")
-	check(sim.apply_hit(glyph, rival, glyph.move_ids[0]) == 0 and glyph.counter("glyph_charge") == 1, "Psychic immunity does not consume the glyph")
+	sim.apply_status(rival, "protect", 1.0, rival.id)
+	check(sim.apply_hit(glyph, rival, glyph.move_ids[0]) == 0 and glyph.counter("glyph_charge") == 1, "Protect blocks Hidden Power without spending the glyph")
+	sim.remove_status(rival, "protect", "test")
 	sim.apply_hit(glyph, rival, glyph.move_ids[1])
 	check(glyph.counter("glyph_charge") == 0 and glyph.has_status("partner_guard"), "Fighting coverage spends the glyph on protection")
 	glyph.position = Vector2(220, 440)

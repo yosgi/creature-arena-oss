@@ -194,6 +194,11 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 		return ""
 	if bool(ev.get("refreshed", false)) and str(ev.get("type", "")) == "status_applied":
 		return ""
+	if str(ev.get("type", "")) == "damage" and int(ev.get("amount", 0)) > 0:
+		if ev.get("followup_style", "") in ["claw", "bite"]:
+			return "hit_heavy"
+		if ev.get("followup_style") == "pounce":
+			return "hit_light"
 	if str(ev.get("type", "")) == "identity_proc" and str(ev.get("rule_id", "")) == "leech_drain":
 		return "move_drain"
 	var move_sound: Variant = _move_sound_for_event(ev)

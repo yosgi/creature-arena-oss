@@ -71,7 +71,6 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			var grabbed = null
 			for enemy in sim.targetable_enemies(caster.side):
 				if sim.is_protected(enemy) or sim.telegraph_depth(tele, enemy.position, enemy.radius) <= 0.0 \
-						or sim.config.type_multiplier(String(mv["type"]), enemy.type, enemy.secondary_type) <= 0.0 \
 						or toss_for_unit(sim, enemy.id).size() > 0:
 					continue
 				if grabbed == null or enemy.position.distance_to(center) < grabbed.position.distance_to(center):
@@ -97,6 +96,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		"rage":
 			sim.apply_status(caster, "attack_up_2", 5.0, caster.id, move_id)
 			sim.apply_status(caster, "haste", 5.0, caster.id, move_id)
+			sim.arm_move_followup(caster, move_id)
 		"counter":
 			sim.apply_shield(caster, 2.5, 0.5)
 			effect["duration"] = 2.5
@@ -119,7 +119,7 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			effect["interval"] = interval
 			if bool(mv.get("dash_to_line_end", false)) and String(tele["shape"]) == "line":
 				effect["dash_destination"] = Vector2(tele["origin"]) + direction * float(tele["length"])
-			if mv.get("pulse_fx") == "flare_charge":
+			if float(mv.get("charge_seconds", 0.0)) > 0.0:
 				var start: Vector2 = caster.position
 				var endpoint: Vector2 = sim.arena.clamp_to_bounds(Vector2(tele["origin"]) + direction * float(tele["length"]), caster.radius)
 				effect["center"] = endpoint
@@ -147,9 +147,9 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				effect["radius"] = float(tele["radius"])
 				effect["interval"] = 0.46 if mv.get("pulse_fx") == "sky_bolt" else 0.62
 				effect["duration"] = effect["interval"]
-			elif mv.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift"]:
+			elif mv.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists", "shadow_implode"]:
 				effect["interval"] = float(mv["pulse_interval"])
-				effect["duration"] = effect["interval"]
+				effect["duration"] = float(effect["interval"]) * clampi(int(mv.get("pulse_count", 1)), 1, 5)
 		"aura", "storm", "spikes", "ring", "clones":
 			effect["duration"] = 3.0
 			effect["interval"] = 0.6
@@ -161,6 +161,9 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 			if pattern == "spikes" and bool(mv.get("lane_strikes", false)):
 				effect["interval"] = float(mv.get("pulse_interval", 0.60))
 				effect["duration"] = float(effect["interval"]) * lane_strike_count(mv)
+			if mv.get("pulse_fx") == "water_whirlpool":
+				effect["interval"] = float(mv["pulse_interval"])
+				effect["duration"] = float(effect["interval"]) * clampi(int(mv.get("pulse_count", 4)), 1, 5)
 			if mv.get("pulse_fx") == "voice_pressure":
 				effect["interval"] = float(mv["pulse_interval"])
 				effect["duration"] = float(effect["interval"]) * int(mv["pulse_count"])
@@ -202,6 +205,11 @@ static func tick(sim) -> void:
 		if float(field["time_left"]) <= 0.0:
 			sim.field_zones.remove_at(i)
 			continue
+		if field.get("follow_id", "") == field["owner_id"]:
+			var owner = sim.units.get(field["owner_id"])
+			if owner == null or not owner.is_on_field() or not owner.is_alive():
+				sim.field_zones.remove_at(i)
+				continue
 		if field["kind"] in ["sand_trap", "fire_vortex"]:
 			var is_fire: bool = field["kind"] == "fire_vortex"
 			_tick_damage_field(sim, field, 0.40 if is_fire else 0.70, 0.30 if is_fire else 0.18)
@@ -273,7 +281,7 @@ static func tick(sim) -> void:
 				travel = clampf(float(e["age"]) / float(e["duration"]), 0.0, 1.0)
 			caster.position = sim.arena.clamp_to_bounds(origin.lerp(destination, travel), caster.radius)
 		if e.has("charge_front"):
-			_advance_fire_charge(sim, caster, e)
+			_advance_signature_charge(sim, caster, e)
 		if e.has("wave_front"):
 			_advance_wave(sim, caster, e)
 		while float(e["age"]) + 0.000001 >= float(e["next_pulse"]) and float(e["next_pulse"]) <= float(e["duration"]) + 0.000001:
@@ -285,7 +293,7 @@ static func tick(sim) -> void:
 			sim.ultimate_effects.remove_at(i)
 
 
-static func _advance_fire_charge(sim, caster, effect: Dictionary) -> void:
+static func _advance_signature_charge(sim, caster, effect: Dictionary) -> void:
 	var from: Vector2 = effect["charge_front"]
 	var travel := clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
 	var to: Vector2 = Vector2(effect["origin"]).lerp(effect["dash_destination"], travel)
@@ -572,10 +580,12 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	var direction: Vector2 = e["direction"]
 	var line := false
 	var damage := true
+	var aura_damage_scale := 0.0
 	match pattern:
 		"healing":
 			center = caster.position
-			damage = false
+			aura_damage_scale = clampf(float(move.get("pulse_damage_scale", 0.0)), 0.0, 1.0)
+			damage = aura_damage_scale > 0.0
 			var pct := clampf(float(move.get("pulse_heal_pct", 0.0)), 0.0, 0.05)
 			for ally in sim.allied_on_field_units(caster.side):
 				if ally.state != "entering" and ally.position.distance_to(center) <= radius:
@@ -614,7 +624,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			center = caster.position
 			radius = clampf(float(move.get("pulse_radius", 100.0)), 32.0, 120.0)
 		"delayed", "orb":
-			if not move.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift"]:
+			if not move.get("pulse_fx") in ["earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "icicle_fall", "tandem_fists", "shadow_implode"]:
 				radius = 105.0 if pattern == "delayed" else 125.0
 			var ally_heal := clampf(float(move.get("pulse_ally_heal_pct", 0.0)), 0.0, 0.1)
 			if ally_heal > 0.0:
@@ -628,7 +638,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			if bool(e.get("eruption", false)):
 				center = eruption_site(e, pulse_index, sim.arena.size)
 				radius = eruption_radius(pulse_index)
-			else:
+			elif move.get("pulse_fx") != "water_whirlpool":
 				radius = 120.0
 		"spikes":
 			if bool(move.get("lane_strikes", false)):
@@ -661,10 +671,17 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		var signature_hit_on_pulse: bool = base_damage_scale(move) <= 0.0
 		# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
 		var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
-		if move.get("pulse_fx") in ["sky_bolt", "earth_heave", "sacred_feather", "psychic_lift"]:
+		var periodic := aura_damage_scale > 0.0
+		if periodic:
+			scale = aura_damage_scale
+		elif move.get("pulse_fx") in ["sky_bolt", "earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "shadow_implode"]:
 			scale = 1.0
 		elif move.get("pulse_fx") == "voice_pressure":
 			scale = 0.35
+		elif move.get("pulse_fx") == "water_whirlpool":
+			scale = 0.40
+		elif move.get("pulse_fx") == "rage_rebound":
+			scale = minf(1.0, 0.45 + float(e["stored_damage"]) / 90.0)
 		elif bool(e.get("eruption", false)):
 			scale = 0.68 if pulse_index == 0 else 0.43
 		elif move.get("pulse_fx") == "venom_splash":
@@ -672,7 +689,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		if float(move.get("beam_burst_seconds", 0.0)) > 0.0:
 			scale += 0.45 / clampi(int(move.get("pulse_count", 4)), 1, 5)
 		var scales: Variant = move.get("pulse_damage_scales", [])
-		if pattern == "quake" and scales is Array and pulse_index < scales.size():
+		if scales is Array and pulse_index < scales.size():
 			scale = clampf(float(scales[pulse_index]), 0.0, 1.0)
 		for target in sim.enemy_on_field_units(caster.side):
 			if not target.is_targetable():
@@ -690,8 +707,10 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				if not sweep.is_empty():
 					hit = beams_reach(sim, paths, target.position, target.radius)
 			if hit:
-				hit_ids.append(target.id)
-				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale, true, String(e.get("cast_id", "")))
+				var amt: int = sim.apply_hit(caster, target, String(e["move_id"]), true, -1, scale, not periodic,
+					String(e.get("cast_id", "")), Vector2.ZERO, periodic)
+				if not periodic or amt > 0:
+					hit_ids.append(target.id)
 				# 预警本身不结算伤害的大招（地震）：落地脉冲才是“绝招命中”，由这里触发 signature_hit 个性规则；
 				# 预警有基础伤害的大招已在 _resolve_signature 触发过，脉冲不再重复触发。
 				if amt > 0 and signature_hit_on_pulse:
@@ -737,7 +756,7 @@ static func _nearest(sim, caster):
 	return best
 
 static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float, move_id: String = "", follow_id: String = "") -> void:
-	if kind == "fire_vortex":
+	if kind == "fire_vortex" or follow_id == caster.id:
 		for i in range(sim.field_zones.size() - 1, -1, -1):
 			if sim.field_zones[i]["kind"] == kind and sim.field_zones[i]["owner_id"] == caster.id:
 				sim.field_zones.remove_at(i)
@@ -760,9 +779,10 @@ static func add_field(sim, kind: String, caster, center: Vector2, radius: float,
 
 
 static func _tick_damage_field(sim, field: Dictionary, interval: float, scale: float) -> void:
+	var follows_owner: bool = field.get("follow_id", "") == field["owner_id"]
 	if field.has("follow_id"):
 		var tracked = sim.units.get(field["follow_id"])
-		if tracked != null and tracked.is_targetable():
+		if tracked != null and (follows_owner or tracked.is_targetable()):
 			field["center"] = tracked.position
 		else:
 			field.erase("follow_id")
@@ -776,7 +796,8 @@ static func _tick_damage_field(sim, field: Dictionary, interval: float, scale: f
 		return
 	for enemy in sim.enemy_on_field_units(field["side"]):
 		if enemy.is_targetable() and enemy.position.distance_to(field["center"]) <= float(field["radius"]) + enemy.radius:
-			sim.apply_hit(owner, enemy, field["move_id"], true, -1, scale, false, "", Vector2.ZERO, field["kind"] == "fire_vortex")
+			sim.apply_hit(owner, enemy, field["move_id"], true, -1, scale, false, "", Vector2.ZERO,
+				follows_owner or field["kind"] == "fire_vortex")
 	sim._process_faints()
 
 
