@@ -992,7 +992,7 @@ func type_multiplier(atk_type: String, def_type: String, secondary_type: String 
 		mult *= float(row.get(secondary_type, 1.0))
 	if mult >= 1.0:
 		return mult
-	var resistance := clampf(get_float("damage", "type_resistance_scale", 0.6), 0.0, 1.0)
+	var resistance := clampf(get_float("damage", "type_resistance_scale", 0.5), 0.0, 1.0)
 	var floor_mult := clampf(get_float("damage", "type_min_multiplier", 0.5), 0.01, 1.0)
 	return maxf(floor_mult, lerpf(1.0, mult, resistance))
 
