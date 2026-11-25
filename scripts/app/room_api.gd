@@ -15,6 +15,7 @@ const AppSettings := preload("res://scripts/app/app_settings.gd")
 
 const REQUEST_TIMEOUT := 10.0
 const CLOUD_REQUEST_TIMEOUT := 40.0
+const CLOUD_UPLOAD_MAX_BYTES := 900000  # Stay below the production reverse proxy's 1 MB body limit.
 
 var base_url := "http://localhost:8080"
 var protocol_version := 1
@@ -45,7 +46,7 @@ func coop_ack(claim_token: String, cb: Callable) -> void:
 
 
 func cloud_create(save_text: String, cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/saves/create", {"save": save_text}, "", cb, CLOUD_REQUEST_TIMEOUT)
+	_cloud_upload("/api/saves/create", save_text, "", 0, cb)
 
 
 func cloud_read(code: String, cb: Callable) -> void:
@@ -53,7 +54,24 @@ func cloud_read(code: String, cb: Callable) -> void:
 
 
 func cloud_update(code: String, generation: int, save_text: String, cb: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/saves/update", {"code": code, "generation": generation, "save": save_text}, "", cb, CLOUD_REQUEST_TIMEOUT)
+	_cloud_upload("/api/saves/update", save_text, code, generation, cb)
+
+
+static func cloud_upload_body(save_text: String, code: String = "", generation: int = 0) -> Dictionary:
+	var packed := save_text.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP)
+	var body := {"save_gzip": Marshalls.raw_to_base64(packed)}
+	if code != "":
+		body["code"] = code
+		body["generation"] = generation
+	return body
+
+
+func _cloud_upload(path: String, save_text: String, code: String, generation: int, cb: Callable) -> void:
+	var body := cloud_upload_body(save_text, code, generation)
+	if JSON.stringify(body).to_utf8_buffer().size() > CLOUD_UPLOAD_MAX_BYTES:
+		cb.call_deferred({"ok": false, "status": 413, "error": "too_large", "message": "Cloud save exceeds upload limit.", "data": {}})
+		return
+	_request(HTTPClient.METHOD_POST, path, body, "", cb, CLOUD_REQUEST_TIMEOUT)
 
 
 # 建房请求体（纯函数，便于测试）
@@ -97,6 +115,10 @@ static func parse_response(result: int, status: int, body: PackedByteArray, expe
 	var data: Dictionary = parsed if parsed is Dictionary else {}
 	out["data"] = data
 	if status < 200 or status >= 300:
+		if status == 413:
+			out["error"] = "too_large"
+			out["message"] = "Cloud save exceeds upload limit."
+			return out
 		var code: String = str(data.get("error", ""))
 		# 非房间服务的响应（静态托管返回 404/405/501 等且不是我们的 JSON 错误）→ 房间服务不可用
 		out["error"] = code if code != "" else "service_unavailable"

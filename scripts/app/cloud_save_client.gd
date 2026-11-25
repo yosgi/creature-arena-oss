@@ -50,10 +50,16 @@ func set_progress(p_progress) -> void:
 
 
 func create(cb: Callable) -> void:
-	if busy or progress == null or not progress.can_export():
+	if busy or progress == null:
 		cb.call({"ok": false, "error": "unavailable"})
 		return
 	var exported: Dictionary = progress.export_text()
+	if str(exported.get("error", "")) == "no_data" and progress.has_method("retry_save") and progress.is_writer():
+		var saved: Dictionary = progress.retry_save()
+		if not bool(saved.get("ok", false)):
+			cb.call({"ok": false, "error": str(saved.get("error", "unavailable"))})
+			return
+		exported = progress.export_text()
 	if not bool(exported.get("ok", false)):
 		cb.call({"ok": false, "error": str(exported.get("error", "unavailable"))})
 		return

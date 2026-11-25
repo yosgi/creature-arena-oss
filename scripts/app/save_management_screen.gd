@@ -83,7 +83,7 @@ func refresh() -> void:
 	if cloud != null:
 		cloud_button.text = Loc.t("progress.cloud.show_code" if cloud.code != "" else "progress.cloud.create")
 		restore_button.text = Loc.t("progress.cloud.restore")
-		cloud_button.disabled = not progress.can_export() or cloud.busy
+		cloud_button.disabled = cloud.busy
 		restore_button.disabled = not progress.can_import() or cloud.busy
 		cloud_status.text = Loc.t("progress.cloud.status." + cloud.status)
 

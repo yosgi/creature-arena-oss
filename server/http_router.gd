@@ -218,14 +218,31 @@ func _handle_cloud_save(method: String, action: String, req: Dictionary, ip: Str
 	var result: Dictionary
 	match action:
 		"create":
-			result = cloud_saves.create(str(body.get("save", "")) if body.get("save") is String else "")
+			result = cloud_saves.create(_cloud_save_text(body))
 		"read":
 			result = cloud_saves.read(str(body.get("code", "")) if body.get("code") is String else "")
 		"update":
 			var gen: Variant = body.get("generation", -1)
 			var safe_gen := int(gen) if (gen is int or gen is float) and is_finite(float(gen)) and float(gen) == float(int(gen)) else -1
-			result = cloud_saves.update(str(body.get("code", "")) if body.get("code") is String else "", safe_gen, str(body.get("save", "")) if body.get("save") is String else "")
+			result = cloud_saves.update(str(body.get("code", "")) if body.get("code") is String else "", safe_gen, _cloud_save_text(body))
 	return _json(int(result["status"]), result["body"], true)
+
+
+static func _cloud_save_text(body: Dictionary) -> String:
+	var encoded: Variant = body.get("save_gzip", null)
+	if encoded is String:
+		var b64: String = encoded
+		if b64.is_empty() or b64.length() > 1500000 or b64.length() % 4 != 0:
+			return ""
+		var packed := Marshalls.base64_to_raw(b64)
+		if packed.is_empty() or packed.size() > 1100000:
+			return ""
+		var raw := packed.decompress_dynamic(1048576, FileAccess.COMPRESSION_GZIP)
+		if raw.is_empty():
+			return ""
+		return raw.get_string_from_utf8()
+	var plain: Variant = body.get("save", "")
+	return plain if plain is String else ""
 
 
 # POST /api/admin/drain：SSH 签名鉴权后切换排空状态（无 CORS：只供 CI 调用）

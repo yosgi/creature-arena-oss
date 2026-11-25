@@ -47,6 +47,11 @@ class CaptureLogger extends Logger:
 			mutex.unlock()
 
 
+class CloudCreateApi extends RefCounted:
+	func cloud_create(_save_text: String, cb: Callable) -> void:
+		cb.call({"ok": true, "data": {"code": "a".repeat(32), "generation": 1}})
+
+
 var logger := CaptureLogger.new()
 var failures: Array[String] = []
 var checks := 0
@@ -473,6 +478,13 @@ func _test_hub(locale: String) -> void:
 	_check(saves.export_button.text == Loc.t("progress.hub.export") and saves.import_button.text == Loc.t("progress.hub.import"), "[%s] top-level save management has export/import" % locale)
 	_check(saves.cloud_button.text == Loc.t("progress.cloud.create") and saves.restore_button.text == Loc.t("progress.cloud.restore"), "[%s] cloud save controls shown" % locale)
 	_check_layout(saves, "[%s] save management" % locale, true)
+	cloud.api = CloudCreateApi.new()
+	saves._create_cloud()
+	await _frames()
+	_check(cloud.code.length() == 32 and saves.dialog != null and saves.dialog.body_label.text.contains("aaaa-aaaa"), "[%s] create cloud save shows recovery code" % locale)
+	(_find(saves.dialog, "Close") as Button).pressed.emit()
+	await _frames()
+	cloud.unlink()
 	saves._open_export()
 	await _frames()
 	var exp_dialog: Control = saves.dialog

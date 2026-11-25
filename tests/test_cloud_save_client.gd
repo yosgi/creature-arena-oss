@@ -18,10 +18,16 @@ class FakeProgress:
 	extends RefCounted
 	signal changed()
 	var save := ""
+	var persisted := true
 	func can_export() -> bool:
-		return true
+		return persisted
 	func export_text() -> Dictionary:
+		if not persisted:
+			return {"ok": false, "error": "no_data"}
 		return {"ok": true, "text": save}
+	func retry_save() -> Dictionary:
+		persisted = true
+		return {"ok": true, "error": ""}
 	func save_ok() -> bool:
 		return true
 	func is_writer() -> bool:
@@ -74,11 +80,22 @@ func _initialize() -> void:
 	progress.changed.emit()
 	client._process(3.0)
 	check(client.status == "conflict" and client.generation == 2, "stale device cannot overwrite")
+	var first_save = FakeProgress.new()
+	first_save.persisted = false
+	first_save.save = make_save("en")
+	var fresh_client = Client.new()
+	fresh_client.setup(api, FakeBridge.new())
+	fresh_client.set_progress(first_save)
+	var fresh_created: Dictionary = {}
+	fresh_client.create(func(r: Dictionary) -> void: fresh_created.merge(r, true))
+	check(bool(fresh_created.get("ok", false)) and first_save.persisted, "first cloud backup persists new local save")
+	DirAccess.remove_absolute(store._path(fresh_client.code))
 	var path: String = store._path(client.code)
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(dir)
 	client.free()
 	second.free()
+	fresh_client.free()
 	if failed == 0:
 		print("PASS test_cloud_save_client")
 	quit(1 if failed > 0 else 0)

@@ -3,6 +3,7 @@ extends SceneTree
 const CloudSaves := preload("res://server/cloud_saves.gd")
 const Secure := preload("res://server/secure.gd")
 const HttpRouter := preload("res://server/http_router.gd")
+const RoomApi := preload("res://scripts/app/room_api.gd")
 
 var failed := 0
 
@@ -35,6 +36,17 @@ func _initialize() -> void:
 	router.cloud_saves = store
 	var response: Dictionary = router.handle_request({"method": "POST", "target": "/api/saves/create", "ip": "127.0.0.1", "body": JSON.stringify({"save": save}).to_utf8_buffer()})
 	check(int(response["status"]) == 201, "cloud HTTP create route")
+	var unicode_payload := JSON.stringify({"schema_version": 6, "note": "中文"})
+	var unicode_save := JSON.stringify({"format": "creature-arena-save-export", "schema_version": 6, "checksum": Secure.sha256(unicode_payload).hex_encode(), "payload": unicode_payload})
+	var compressed_body := RoomApi.cloud_upload_body(unicode_save)
+	check(not JSON.stringify(compressed_body).contains("中文"), "compressed request is ASCII-safe")
+	check(JSON.stringify(compressed_body).to_utf8_buffer().size() < RoomApi.CLOUD_UPLOAD_MAX_BYTES, "compressed request fits reverse proxy")
+	check(str(RoomApi.parse_response(HTTPRequest.RESULT_SUCCESS, 413, "<html>too large</html>".to_utf8_buffer(), 6)["error"]) == "too_large", "proxy 413 maps to visible upload error")
+	response = router.handle_request({"method": "POST", "target": "/api/saves/create", "ip": "127.0.0.1", "body": JSON.stringify(compressed_body).to_utf8_buffer()})
+	check(int(response["status"]) == 201, "compressed Unicode save accepted")
+	var compressed_created: Dictionary = JSON.parse_string(response["body"].get_string_from_utf8())
+	var compressed_code: String = str(compressed_created.get("code", ""))
+	check(str(store.read(compressed_code)["body"].get("save", "")) == unicode_save, "compressed save restores original bytes")
 	var route_body: Dictionary = JSON.parse_string(response["body"].get_string_from_utf8())
 	var route_code: String = str(route_body.get("code", ""))
 	response = router.handle_request({"method": "POST", "target": "/api/saves/read", "ip": "127.0.0.1", "body": JSON.stringify({"code": route_code}).to_utf8_buffer()})
@@ -42,6 +54,7 @@ func _initialize() -> void:
 	response = router.handle_request({"method": "POST", "target": "/api/saves/update", "ip": "127.0.0.1", "body": JSON.stringify({"code": route_code, "generation": 1, "save": save}).to_utf8_buffer()})
 	check(int(response["status"]) == 200, "cloud HTTP update route")
 	DirAccess.remove_absolute(store._path(route_code))
+	DirAccess.remove_absolute(store._path(compressed_code))
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(dir)
 	if failed == 0:
