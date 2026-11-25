@@ -525,7 +525,7 @@ static func _mode_procedural(procedural: Dictionary, mode: String) -> Dictionary
 	var raw_mode: Variant = overrides.get(mode, {}) if overrides is Dictionary else {}
 	var ov: Dictionary = raw_mode if raw_mode is Dictionary else {}
 	var roster: Array = procedural.get("adventure_roster", [])
-	var restrict_roster := mode == "solo" and not roster.is_empty()
+	var restrict_roster := not roster.is_empty()
 	if ov.is_empty() and not restrict_roster:
 		return procedural
 	var out := procedural.duplicate()

@@ -29,6 +29,7 @@ const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
 const TrainingSession := preload("res://scripts/app/training_session.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
@@ -231,7 +232,6 @@ func show_menu() -> void:
 	var menu: Control = MenuScreen.new()
 	menu.name = "MenuScreen"
 	menu.solo_requested.connect(show_solo_hub)
-	menu.random_requested.connect(start_random_battle)
 	menu.training_requested.connect(start_training)
 	menu.resume_requested.connect(resume_room_from_ticket)
 	menu.friend_requested.connect(show_mode_select)
@@ -292,7 +292,7 @@ func show_online_team() -> void:
 	var picker: Control = TeamPickerScreen.new()
 	picker.name = "OnlineTeamPicker"
 	picker.title_key = "menu.online_team"
-	picker.setup(null, svc.get_online_team(), svc)
+	picker.setup(null, svc.get_online_team(), svc, true)
 	# 合作准备阶段计时在服务端继续走：编队页底部显示剩余时间。
 	# 出错提示先保留 ERROR_HOLD 秒（failed[0] 为剩余秒数），之后恢复计时；再次保存成功时立即清零
 	var failed := [0.0]
@@ -581,16 +581,6 @@ static func _call_by_arg_names(obj: Object, method: String, by_name: Dictionary)
 	obj.callv(method, args)
 
 
-func start_random_battle() -> void:
-	_end_session()
-	var solo = SoloSession.new(BattleConfig.load_default())
-	solo.setup_random()
-	solo.ended.connect(show_menu)
-	session = solo
-	solo.start()
-	_show_battle()
-
-
 func start_training() -> void:
 	_end_session()
 	var training := TrainingSession.new(BattleConfig.load_default())
@@ -602,24 +592,26 @@ func start_training() -> void:
 
 func _start_practice_with(team: Array, on_ended: Callable) -> void:
 	_end_session()
-	var cfg = BattleConfig.load_default()
+	var cfg = BattleConfig.load_default().for_adventure()
 	var teams: Dictionary = cfg.section("teams")
-	teams["player"] = team
+	var allowed: Array = ContentIndex.load_adventure_roster()
+	var selected := _valid_team(cfg, team, allowed)
+	teams["player"] = selected if not selected.is_empty() else teams["player"]
 	cfg.data["teams"] = teams
 	var solo = SoloSession.new(cfg)
 	if solo.has_method("setup_practice"):
-		solo.call("setup_practice", team)
+		solo.call("setup_practice", teams["player"])
 	solo.ended.connect(on_ended)
 	session = solo
 	solo.start()
 	_show_battle()
 
 
-static func _valid_team(cfg, team: Array) -> Array:
+static func _valid_team(cfg, team: Array, allowed: Array = []) -> Array:
 	var out: Array = []
 	for id in team:
 		var cid := str(id)
-		if cfg.creature(cid).is_empty() or out.has(cid):
+		if cfg.creature(cid).is_empty() or out.has(cid) or (not allowed.is_empty() and not allowed.has(cid)):
 			return []
 		out.append(cid)
 	return out if out.size() == 3 else []

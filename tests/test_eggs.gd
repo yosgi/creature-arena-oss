@@ -287,13 +287,12 @@ func _test_pve_marks() -> void:
 	var r1: Dictionary = _play(svc, "easy")
 	_check(bool(r1["ok"]) and bool(r1["mark_gained"]) and int(r1["egg_marks"]) == 1 and (r1["egg"] as Dictionary).is_empty() and r1["pending_quality"] == [0], "easy win: +1 mark (%s)" % [r1])
 	var loss: Dictionary = _play(svc, "hard", "B")
-	_check(bool(loss["ok"]) and not bool(loss["won"]) and not bool(loss["mark_gained"]) and svc.egg_marks() == 1, "loss: no mark")
-	var r2: Dictionary = _play(svc, "easy")
-	_check(int(r2["egg_marks"]) == 2 and (r2["egg"] as Dictionary).is_empty() and r2["pending_quality"] == [0, 0], "same difficulty again still counts: 2/3")
-	var seen_runs := {r1["run_id"]: true, r2["run_id"]: true}
+	_check(loss["ok"] and not loss["won"] and loss["mark_gained"] and svc.egg_marks() == 2
+		and loss["pending_quality"] == [0, 0], "loss grants one base-quality mark")
+	var seen_runs := {r1["run_id"]: true, loss["run_id"]: true}
 	var r3: Dictionary = _play(svc, "hard")
 	var egg: Dictionary = r3["egg"]
-	_check(bool(r3["mark_gained"]) and int(r3["egg_marks"]) == 0 and not egg.is_empty() and _eggs(svc).size() == 1 and (svc.pending_win_quality()).is_empty(), "third win → exactly 1 egg, marks and quality reset (%s)" % [r3])
+	_check(bool(r3["mark_gained"]) and int(r3["egg_marks"]) == 0 and not egg.is_empty() and _eggs(svc).size() == 1 and (svc.pending_win_quality()).is_empty(), "third completed battle → exactly 1 egg, marks and quality reset (%s)" % [r3])
 	_check(not egg.has("family_id") and str(egg["tier"]) in ["common", "uncommon", "rare", "legendary"] and int(egg["duration_sec"]) == content.egg_tier_hatch_sec(str(egg["tier"])) and str(egg["source_reward_id"]) == "pve:" + str(r3["run_id"]), "egg shows tier / time and its pve source, never the family before hatching")
 	_check(int(svc.data()["egg_awards_count"]) == 1 and _invariant(svc.data(), 3), "award count and invariant after the first egg")
 	_check(not seen_runs.has(r3["run_id"]), "every battle has a new run id")
@@ -309,7 +308,7 @@ func _test_pve_marks() -> void:
 	for e in _eggs(svc):
 		fams[str((e as Dictionary)["family_id"])] = true
 	_check(fams.size() == 4, "4 eggs are 4 different families")
-	_check(_stat_wins(svc.data()) == 12 and int(svc.pve_stats()["hard"]["losses"]) == 1, "stats: 12 wins, 1 loss")
+	_check(_stat_wins(svc.data()) == 11 and int(svc.pve_stats()["hard"]["losses"]) == 1, "stats: 11 wins, 1 loss")
 	# 刷新后进度保留
 	var fresh = _service(svc.store.backend)
 	_check(_eggs(fresh).size() == 4 and fresh.egg_marks() == 0 and _invariant(fresh.data(), 12), "progress survives refresh")
@@ -336,9 +335,16 @@ func _test_quality_odds() -> void:
 	_check(absf(float(rare[0]) / 3000.0 - 0.05) < 0.02 and absf(float(rare[6]) / 3000.0 - 0.20) < 0.03, "rare rate ≈ 5 %% at sum 0 and ≈ 20 %% at sum 6 (%s)" % [rare])
 	# 服务内：三场困难胜利的蛋 = 按品质分之和 6 确定性抽取
 	var svc = _service()
+	var encountered: Array = []
+	var source := ""
 	for i in 3:
-		_play(svc, "hard")
-	var expect: Dictionary = EggRules.draw_egg({"player_id": svc.data()["player_id"], "unlocked": content.starter_families.duplicate(), "eggs": [], "egg_awards_count": 0, "rare_drought": 0}, content, "", "", 6)
+		var run: Dictionary = svc.begin_pve("hard")
+		for family in run["encounter"]["solo"]["team"]:
+			if content.tier_of_family(family) != "" and not encountered.has(family):
+				encountered.append(family)
+		source = EggRules.pve_source(run["run_id"])
+		svc.settle_pve(run["run_id"], _sim(svc, run["run_id"]))
+	var expect: Dictionary = EggRules.draw_egg({"player_id": svc.data()["player_id"], "unlocked": svc.unlocked_families(), "eggs": [], "egg_awards_count": 0, "rare_drought": 0}, content, source, "", 6, encountered)
 	var got: Dictionary = _eggs(svc)[0]
 	_check(str(got["tier"]) == str(expect["egg"]["tier"]) and str(got["family_id"]) == str(expect["egg"]["family_id"]) and str(got["egg_id"]) == str(expect["egg"]["egg_id"]), "3 hard wins → egg drawn with quality sum 6 (deterministic)")
 	# 保底优先于品质分：第 10 颗必为稀有
@@ -1045,7 +1051,7 @@ func _test_unsettled_guard() -> void:
 	_check(not bool(again["ok"]) and str(again["error"]) == "unsettled_pending", "A: cannot resume the run while its loss is unsaved (%s)" % str(again.get("error", "")))
 	mem_a.fail_writes = ""
 	var again2: Dictionary = a.begin_pve("easy")
-	_check(bool(again2["ok"]) and not bool(again2["resumed"]) and str(again2["run_id"]) != str(ba["run_id"]) and a.egg_marks() == 0, "A: after the loss saves, a new run starts and no mark was gained")
+	_check(bool(again2["ok"]) and not bool(again2["resumed"]) and str(again2["run_id"]) != str(ba["run_id"]) and a.egg_marks() == 1, "A: after the loss saves, a new run starts with the completion mark")
 	# B：胜局结算失败 → 恢复后输掉也不能抹掉胜利
 	var mem_b = Backends.MemoryBackend.new()
 	var b = _service(mem_b)

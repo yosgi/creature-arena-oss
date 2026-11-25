@@ -310,6 +310,82 @@ func confirm_import() -> void:
 
 # ---------------------------------------------------------------- 奖励
 
+func show_adventure_reward(p_progress, icons, reward: Dictionary) -> void:
+	kind = "adventure_reward"
+	progress = p_progress
+	title_label.text = Loc.t("progress.reward.adventure_title")
+	body_label.hide()
+	var dex_panel := UiStyle.make_panel()
+	var egg_panel := UiStyle.make_panel()
+	col.add_child(dex_panel)
+	col.add_child(egg_panel)
+	var dex := UiStyle.make_vbox(6)
+	var mark := UiStyle.make_vbox(10)
+	dex_panel.add_child(dex)
+	egg_panel.add_child(mark)
+	dex.add_child(UiStyle.make_label(Loc.t("progress.reward.dex_title"), 27, UiStyle.LINK_ACCENT))
+	var fid := str(reward.get("dex_form", ""))
+	var portrait: TextureRect
+	if not fid.is_empty():
+		portrait = TextureRect.new()
+		portrait.custom_minimum_size = Vector2(0, 128)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		portrait.texture = icons.icon_for_form(progress.content, fid)
+		portrait.modulate = Color(0.08, 0.14, 0.16)
+		dex.add_child(portrait)
+	var entry := UiStyle.make_label(Loc.t("progress.reward.dex_full"), 28, UiStyle.WHITE)
+	if not fid.is_empty():
+		var form: Dictionary = progress.content.form(fid)
+		entry.text = Loc.t("progress.reward.dex_entry", {"dex": "%03d" % int(form.get("dex", 0)), "name": progress.content.form_name(fid)})
+		entry.modulate.a = 0.0
+	dex.add_child(entry)
+	mark.add_child(UiStyle.make_label(Loc.t("progress.reward.mark_title"), 27, UiStyle.GOLD))
+	var egg: Dictionary = reward.get("egg", {})
+	var count := int(reward.get("egg_marks", progress.egg_marks()))
+	var filled := 3 if not egg.is_empty() else count
+	var slots := UiStyle.make_hbox(12)
+	slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	mark.add_child(slots)
+	var new_mark: Label
+	for i in 3:
+		var active := i < filled
+		var slot := UiStyle.make_label("●" if active else "○", 40, UiStyle.GOLD if active else UiStyle.DIM)
+		slot.custom_minimum_size = Vector2(64, 52)
+		slots.add_child(slot)
+		if i + 1 == filled:
+			new_mark = slot
+	var caption := UiStyle.make_label(Loc.t("progress.reward.mark_added", {"marks": filled}), 25, UiStyle.WHITE)
+	mark.add_child(caption)
+	if not egg.is_empty():
+		var tier := str(egg.get("tier", "common"))
+		var icon := EggUi.EggIcon.new(tier, Vector2(78, 86))
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		mark.add_child(icon)
+		mark.add_child(UiStyle.make_label(Loc.t("progress.reward.egg_ready", {"egg": EggUi.egg_label(tier)}), 25, UiStyle.WHITE))
+	var done := _add_button("Close", Loc.t("progress.reward.ok"), UiStyle.GREEN, close)
+	col.add_child(done)
+	if not is_inside_tree():
+		if portrait != null:
+			portrait.modulate = Color.WHITE
+		entry.modulate.a = 1.0
+		return
+	egg_panel.modulate.a = 0.0
+	done.modulate.a = 0.0
+	done.disabled = true
+	var reveal := create_tween()
+	if portrait != null:
+		reveal.tween_property(portrait, "modulate", Color.WHITE, 0.32).set_delay(0.15)
+		reveal.parallel().tween_property(entry, "modulate:a", 1.0, 0.22).set_delay(0.28)
+	reveal.tween_property(egg_panel, "modulate:a", 1.0, 0.26).set_delay(0.15)
+	if new_mark != null:
+		new_mark.modulate.a = 0.12
+		reveal.tween_property(new_mark, "modulate:a", 1.0, 0.18)
+	reveal.tween_property(done, "modulate:a", 1.0, 0.15)
+	reveal.tween_callback(func() -> void: done.disabled = false)
+
+
 # rewards：progress.take_unshown_rewards() 的结果 [{source_id, kind: "pve" | "coop", difficulty, quality, mark_gained, egg}]
 # 每场胜利一行"AI 挑战胜利（困难）：孵蛋印记 +1"（合作为"合作挑战胜利"）；获得的蛋另起一格：蛋图形（颜色）+ 稀有度文字 + 星数 +
 # 孵化时长（不泄露宝可梦）
@@ -322,6 +398,12 @@ func show_rewards(p_progress, _icons, rewards: Array) -> void:
 	for r in rewards:
 		var rd: Dictionary = r
 		lines.append(Loc.t("progress.reward.mark_line", {"name": _source_name(rd)}))
+		var fid := str(rd.get("dex_form", ""))
+		if not fid.is_empty():
+			var form: Dictionary = progress.content.form(fid)
+			lines.append(Loc.t("progress.reward.dex_entry", {"dex": "%03d" % int(form.get("dex", 0)), "name": progress.content.form_name(fid)}))
+		elif rd.get("dex_complete", false):
+			lines.append(Loc.t("progress.reward.dex_full"))
 		var egg: Dictionary = rd.get("egg", {})
 		if not egg.is_empty():
 			eggs.append(egg)

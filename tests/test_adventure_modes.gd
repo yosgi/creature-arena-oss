@@ -6,6 +6,7 @@ const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const Config := preload("res://scripts/battle/battle_config.gd")
+const CoopCatalog := preload("res://server/coop_catalog.gd")
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
@@ -19,8 +20,8 @@ var failures := 0
 
 
 func _initialize() -> void:
-	_check(content.adventure_roster.size() == 51, "51 adventure routes")
-	_check(content.adventure_families_from(content.families).size() == 51, "all 51 are unique playable routes")
+	_check(content.adventure_roster.size() >= 6, "the Adventure list can field both teams")
+	_check(content.adventure_families_from(content.families).size() == content.adventure_roster.size(), "all Adventure entries are unique playable routes")
 	_check(config.section("creatures").keys().size() > content.adventure_roster.size(), "full roster includes further families")
 	_test_adventure_content()
 	_test_adventure_loadouts()
@@ -30,7 +31,6 @@ func _initialize() -> void:
 	_test_ready_adventure_attacks()
 	_test_area_evasion()
 	_test_saved_teams()
-	_test_random()
 	if failures == 0:
 		print("PASS test_adventure_modes")
 	quit(failures)
@@ -54,14 +54,18 @@ func _test_adventure_content() -> void:
 				break
 			for family in encounter["solo"]["team"]:
 				foes[family] = true
-	_check(foes.size() == 51 and content.adventure_families_from(foes.keys()).size() == 51,
-		"all 51 routes appear across adventure difficulties (got %s)" % foes.size())
-	var coop_has_outsider := false
-	for seed in 15:
-		var encounter := PveRules.pick(data, "normal", "coop", seed)
-		for seat in encounter.get("coop", []):
-			coop_has_outsider = coop_has_outsider or seat["roster"].any(func(family): return not content.adventure_allows(family))
-	_check(coop_has_outsider, "co-op opponents retain the expanded roster")
+	_check(foes.size() == content.adventure_roster.size() and content.adventure_families_from(foes.keys()).size() == foes.size(),
+		"all curated routes appear across adventure difficulties (got %s)" % foes.size())
+	var catalog := CoopCatalog.new()
+	_check(catalog.load_default(), "the production co-op catalog starts with the curated roster: %s" % catalog.error)
+	_check(not catalog.validate_team(["pikachu", "geodude", "abra"])["ok"], "co-op rejects a catalog-only pick")
+	for difficulty in PveRules.DIFFICULTIES:
+		for seed in 30:
+			var encounter := catalog.pick_encounter(difficulty, seed)
+			_check(not encounter.is_empty(), "co-op can field two teams at %s" % difficulty)
+			for seat in encounter.get("bots", []):
+				var roster: Array = seat["roster"]
+				_check(content.adventure_families_from(roster) == roster, "co-op opponents only use curated routes")
 	var eggs: Dictionary = EggRules.available_by_tier({}, content)
 	var unlockable := {}
 	for family in content.starter_families:
@@ -346,7 +350,7 @@ func _test_area_evasion() -> void:
 func _test_saved_teams() -> void:
 	var legacy := ["caterpie", "venonat", "pidgey"]
 	var migrated := SaveStore.sanitize({"unlocked": legacy, "team": legacy}, content)
-	_check(migrated["online_team"] == legacy, "legacy online roster survives")
+	_check(migrated["online_team"].size() == 3 and content.adventure_families_from(migrated["online_team"]) == migrated["online_team"], "legacy online roster is repaired to playable routes")
 	_check(migrated["team"] == legacy, "legacy saved roster survives migration")
 	for family in legacy:
 		_check(migrated["unlocked"].has(family), "legacy family stays unlocked")
@@ -365,7 +369,7 @@ func _test_saved_teams() -> void:
 		doc["team"] = legacy.duplicate()
 		return {})
 	_check(svc.set_team(legacy)["error"] == "outside_adventure", "adventure rejects unrestricted team")
-	_check(svc.set_online_team(legacy)["ok"], "online allows unrestricted unlocked team")
+	_check(svc.set_online_team(legacy)["error"] == "outside_adventure", "online rejects catalog-only routes")
 	var begin: Dictionary = svc.begin_pve("normal")
 	_check(begin["ok"] and content.adventure_families_from(begin["player_team"]).size() == 3,
 		"old save starts adventure with the migrated party")
@@ -387,28 +391,3 @@ func _test_saved_teams() -> void:
 		if solo.sim != null:
 			for fighter in solo.sim.units.values():
 				_check(fighter.move_ids.size() == 3, "%s gets a third slot in the real adventure session" % fighter.id)
-
-
-func _test_random() -> void:
-	var random = SoloSession.new(config)
-	random.fixed_seed = 91762
-	random.setup_random()
-	random.start()
-	_check(not random.is_pve() and random.progress == null and random.run_id == "", "random battle opens without a save")
-	_check(random.sim.match_issues.is_empty() and random.sim.is_tactics_enabled("opponent"), "random battle builds against active AI")
-	for fighter in random.sim.units.values():
-		_check(fighter.move_ids.size() == 2, "%s keeps two regular slots in random battle" % fighter.id)
-	var first: Array = random.player_team + random.opponent_team
-	random.rematch()
-	_check(first != random.player_team + random.opponent_team, "rematch rerolls the teams")
-	var drawn := {}
-	for match_no in 220:
-		var seats: Array = random.match_spec()["seats"]
-		var combined: Array = seats[0]["roster"] + seats[1]["roster"]
-		var unique := {}
-		for family in combined:
-			unique[family] = true
-			drawn[family] = true
-		_check(combined.size() == 6 and unique.size() == 6, "each random match has six distinct routes")
-		random.rematch()
-	_check(drawn.size() == content.families.size(), "random battles cover the full catalog")

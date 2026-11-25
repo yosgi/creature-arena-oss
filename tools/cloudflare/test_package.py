@@ -59,6 +59,12 @@ class PackageTests(unittest.TestCase):
                 for move in form["moves"]:
                     description = effects[form["id"]][move["id"]]
                     self.assertTrue(description["name"] and description["english"])
+                    for language in ("name", "english"):
+                        details = description["details"][language]
+                        for section in ("damage", "visuals"):
+                            self.assertTrue(details[section], (form["id"], move["id"], language, section))
+                            for label, value in details[section]:
+                                self.assertTrue(label and value, (form["id"], move["id"], language, section))
             self.assertTrue((gallery / "index.html").is_file())
             for form in forms:
                 expected_kinds = ["ultimate", "basic", "skill", "skill" if form["id"] == "ditto" else "adventure"]
@@ -68,6 +74,20 @@ class PackageTests(unittest.TestCase):
                     self.assertTrue((gallery / move["still"]).is_file())
                     self.assertTrue((gallery / move["animation"]).is_file())
             self.assertIn("/move-gallery/clips/*\n  Cache-Control: public", (new / "_headers").read_text())
+
+            jab = effects["hitmonchan"]["adventure_alternating_jabs"]["details"]["name"]
+            self.assertEqual(dict(jab["damage"])["逐段倍率"], "28% / 28% / 28% / 36%")
+            rock = effects["rhydon"]["adventure_rolling_boulder"]["details"]["english"]
+            self.assertEqual(dict(rock["damage"])["Successive hits on one target"], "63.8% / 36.08% / 25.52% / 19.8% / 17.6%")
+            heal = effects["meganium"]["johto_meganium_synthesis@meganium"]["details"]["name"]
+            self.assertEqual(dict(heal["damage"])["每段回复最大生命"], "2.5%")
+            self.assertEqual(dict(heal["damage"])["各段倍率"], "45% / 45% / 45% / 45%")
+            reflect = effects["meganium"]["johto_chikorita_reflect"]["details"]["name"]
+            self.assertFalse(reflect["show_formula_note"])
+            self.assertEqual(dict(reflect["damage"])["同一弹道的反弹上限"], "3")
+            ice = effects["lapras"]["canon_ice_beam@lapras"]["details"]["name"]
+            self.assertEqual(dict(ice["damage"])["后续判定次数"], "4")
+            self.assertEqual(dict(ice["damage"])["后续各段倍率"], "24% / 24% / 24% / 24%")
 
 
 if __name__ == "__main__":

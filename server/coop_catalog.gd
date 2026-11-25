@@ -12,6 +12,7 @@ extends RefCounted
 # 客户端自报的进度不在这里校验（合作无资格门槛，奖励只按难度与胜负由客户端本机结算）。
 
 const ROSTER_PATH := "res://data/roster_001_151.json"
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const BATTLE_CONFIG_PATH := "res://data/battle_config.json"
 const DEFAULT_ENCOUNTERS_PATH := "res://data/pve_encounters.json"
@@ -25,6 +26,7 @@ const STAT_MULT_MAX := 1.25
 const MAX_START_STAGE := 9
 const RULES_METHODS: Array[String] = ["load_data", "validate", "pick"]
 
+var allowed_families: Array = []
 var families: Dictionary = {}      # 合法阶段 1 family_id -> true
 var creatures: Dictionary = {}     # 战斗配置中存在的全部 creature id -> true
 var profiles: Dictionary = {}      # tactics_profiles 的 id -> true（含 default）
@@ -52,6 +54,7 @@ func load_from(p_encounters_path: String, roster_path: String = ROSTER_PATH, con
 	error = ""
 	issues = []
 	families = {}
+	allowed_families = ContentIndex.load_adventure_roster() if roster_path == ROSTER_PATH else []
 	creatures = {}
 	profiles = {"default": true}
 	terrains = {}
@@ -160,7 +163,11 @@ func _load_encounters(path: String, rules_path: String) -> bool:
 		# 合作池里每个模板都要通过服务端二次校验，否则运行中会按随机种子不定期回 encounter_unavailable
 		if (rules as Object).has_method("candidates") and (rules as Object).has_method("encounter_of"):
 			for t in rules.candidates(data, diff, "coop"):
-				if t is Dictionary and _server_encounter(rules.encounter_of(data, t), diff).is_empty():
+				if not t is Dictionary:
+					continue
+				var encounter: Dictionary = rules.encounter_for_template(data, t, "coop", 1) \
+					if (rules as Object).has_method("encounter_for_template") else rules.encounter_of(data, t)
+				if _server_encounter(encounter, diff).is_empty():
 					error = "coop template %s (%s) fails server checks in %s" % [str((t as Dictionary).get("id", "?")), diff, path]
 					rules = null
 					return false
@@ -218,7 +225,7 @@ func validate_team(v: Variant) -> Dictionary:
 		if not item is String:
 			return out
 		var id: String = item
-		if id.length() > MAX_ID_LEN or not families.has(id) or team.has(id):
+		if id.length() > MAX_ID_LEN or not families.has(id) or team.has(id) or (not allowed_families.is_empty() and not allowed_families.has(id)):
 			return out
 		team.append(id)
 	out["ok"] = true
@@ -287,7 +294,7 @@ func _bot_roster(v: Variant) -> Array:
 		return []
 	var out: Array = []
 	for item in arr:
-		if not item is String or not creatures.has(str(item)):
+		if not item is String or not creatures.has(str(item)) or (not allowed_families.is_empty() and not allowed_families.has(str(item))):
 			return []
 		out.append(str(item))
 	return out

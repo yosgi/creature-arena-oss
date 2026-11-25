@@ -5,6 +5,7 @@ const Config := preload("res://scripts/battle/battle_config.gd")
 const Content := preload("res://scripts/progress/content_index.gd")
 const Unit := preload("res://scripts/battle/battle_unit.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const Details := preload("res://tools/move_gallery/details.gd")
 
 func _initialize() -> void:
 	var config = Config.load_default().for_adventure()
@@ -16,10 +17,19 @@ func _initialize() -> void:
 		unit.setup("preview", "player", 0, family, creature)
 		unit.apply_stage(creature, Unit.max_stage_of(creature))
 		var descriptions := {}
+		var signature_effect := Details.signature_effect(config, family, unit.evolution_stage)
 		for move_id in Array(unit.move_ids) + [unit.signature_move_id]:
 			var move: Dictionary = config.move(move_id)
 			var profile: Dictionary = config.attack_pattern(unit.form_id, move_id)
-			descriptions[move_id] = {"name": _describe(move_id, move, profile, false), "english": _describe(move_id, move, profile, true)}
+			var effect := signature_effect if move_id == unit.signature_move_id else {}
+			descriptions[move_id] = {
+				"name": _describe(move_id, move, profile, false),
+				"english": _describe(move_id, move, profile, true),
+				"details": {
+					"name": Details.build(config, unit, move_id, move, profile, effect, false),
+					"english": Details.build(config, unit, move_id, move, profile, effect, true),
+				},
+			}
 		catalog[unit.form_id] = descriptions
 	var file := FileAccess.open("res://tools/cloudflare/move-gallery/effects.json", FileAccess.WRITE)
 	if file == null:

@@ -335,7 +335,7 @@ func get_field_rect() -> Rect2:
 # 结算覆盖层按钮："solo" → 再来一局 + 主菜单；"duo" → 再来一局（投票，按下后显示等待对手）+ 离开。
 # 兼容并行开发期的旧调用形式 set_result_actions("REMATCH", "LEAVE" | "MENU")：第二个参数为 LEAVE 视为 duo。
 func set_result_actions(mode: String, exit_label: String = "") -> void:
-	if mode in ["duo", "solo", "coop", "random"]:
+	if mode in ["duo", "solo", "coop"]:
 		_result_mode = mode
 	else:
 		_result_mode = "duo" if exit_label.to_upper() == "LEAVE" else "solo"
@@ -3683,8 +3683,6 @@ func _result_button_label(id: String) -> String:
 	if id == "rematch":
 		if _result_mode == "duo" and _rematch_voted:
 			return Loc.t("battle.result.waiting_all") if _team_mode() else Loc.t("battle.result.waiting")
-		if _result_mode == "random":
-			return Loc.t("battle.result.reroll")
 		return Loc.t("battle.result.next_opponent") if _result_mode == "coop" else Loc.t("battle.result.rematch")
 	return Loc.t("battle.result.leave") if _result_mode == "duo" else Loc.t("battle.result.menu")
 

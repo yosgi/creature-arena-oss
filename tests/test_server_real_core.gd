@@ -133,13 +133,15 @@ func _test_real_coop(srv) -> void:
 	if not srv.manager.modes.has("coop_pve"):
 		return
 	var team_0 := ["bulbasaur", "charmander", "squirtle"]
-	var team_1 := ["pikachu", "geodude", "abra"]
+	var team_1 := ["pikachu", "onix", "abra"]
 	var created := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": PROTO, "mode": "coop_pve", "difficulty": "hard", "team": team_0})
 	var cj: Dictionary = created.get("json", {})
 	_check(int(created["status"]) == 201, "real core: coop room created")
 	if int(created["status"]) != 201:
 		return
 	var room_id := str(cj.get("room_id", ""))
+	var rejected := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": ["pikachu", "geodude", "abra"]})
+	_check(int(rejected["status"]) == 400, "catalog-only routes cannot join production co-op")
 	var joined := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": team_1})
 	var jj: Dictionary = joined.get("json", {})
 	var h := await _ws_hello(WS_A, room_id, str(cj.get("session_token", "")))
@@ -196,7 +198,7 @@ func _test_real_coop_local(srv) -> void:
 	if int(created["status"]) != 201:
 		return
 	var room_id := str(cj.get("room_id", ""))
-	var joined := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": ["pikachu", "geodude", "abra"]})
+	var joined := await _api(HTTP_A, "POST", "/api/rooms/join", {"protocol_version": PROTO, "invite_token": str(cj.get("invite_token", "")), "team": ["pikachu", "onix", "abra"]})
 	var h := await _ws_hello(WS_A, room_id, str(cj.get("session_token", "")), ["coop_local_v1"])
 	var g := await _ws_hello(WS_A, room_id, str((joined.get("json", {}) as Dictionary).get("session_token", "")))
 	await _wait(func() -> bool: return str(h.last_room().get("state", "")) == "planning", 2.0)
@@ -215,7 +217,7 @@ func _test_real_coop_local(srv) -> void:
 	if spec.is_empty():
 		return
 	_check(h.last_snapshot().is_empty(), "local lane: no snapshot for the local client")
-	var sim = CoopLaneRef.build(BattleConfigRef.load_default(), spec)
+	var sim = CoopLaneRef.build(BattleConfigRef.load_default().for_adventure(), spec)
 	var intro := float(start.get("intro_left", 0.0))
 	var mseq := int(start.get("match_seq", 0))
 	h.send({"t": "lane", "tick": 0, "hash_tick": 0, "hash": sim.state_hash(), "match_seq": mseq})

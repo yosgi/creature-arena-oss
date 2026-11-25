@@ -536,6 +536,33 @@ static func eruption_site(effect: Dictionary, index: int, bounds: Vector2) -> Ve
 	return (center + axis * (float(effect["radius"]) * 0.52)).clamp(Vector2.ZERO, bounds)
 
 
+static func pulse_damage_scale(move: Dictionary, effect: Dictionary, pulse_index: int, aura_damage_scale: float) -> float:
+	var pattern := String(effect["pattern"])
+	# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
+	var scale: float = (minf(0.9, 0.2 + float(effect.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
+	var periodic := aura_damage_scale > 0.0
+	if periodic:
+		scale = aura_damage_scale
+	elif move.get("pulse_fx") in ["sky_bolt", "earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "shadow_implode"]:
+		scale = 1.0
+	elif move.get("pulse_fx") == "voice_pressure":
+		scale = 0.35
+	elif move.get("pulse_fx") == "water_whirlpool":
+		scale = 0.40
+	elif move.get("pulse_fx") == "rage_rebound":
+		scale = minf(1.0, 0.45 + float(effect["stored_damage"]) / 90.0)
+	elif bool(effect.get("eruption", false)):
+		scale = 0.68 if pulse_index == 0 else 0.43
+	elif move.get("pulse_fx") == "venom_splash":
+		scale = 0.95
+	if float(move.get("beam_burst_seconds", 0.0)) > 0.0:
+		scale += 0.45 / clampi(int(move.get("pulse_count", 4)), 1, 5)
+	var scales: Variant = move.get("pulse_damage_scales", [])
+	if scales is Array and pulse_index < scales.size():
+		scale = clampf(float(scales[pulse_index]), 0.0, 1.0)
+	return scale
+
+
 static func pulse(sim, caster, e: Dictionary) -> void:
 	var pattern: String = String(e["pattern"])
 	var move: Dictionary = sim.config.move(String(e["move_id"]))
@@ -672,28 +699,8 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	var hit_ids: Array = []
 	if damage:
 		var signature_hit_on_pulse: bool = base_damage_scale(move) <= 0.0
-		# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
-		var scale: float = (minf(0.9, 0.2 + float(e.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
 		var periodic := aura_damage_scale > 0.0
-		if periodic:
-			scale = aura_damage_scale
-		elif move.get("pulse_fx") in ["sky_bolt", "earth_heave", "sacred_feather", "psychic_lift", "prism_crush", "hammer_fist", "shadow_implode"]:
-			scale = 1.0
-		elif move.get("pulse_fx") == "voice_pressure":
-			scale = 0.35
-		elif move.get("pulse_fx") == "water_whirlpool":
-			scale = 0.40
-		elif move.get("pulse_fx") == "rage_rebound":
-			scale = minf(1.0, 0.45 + float(e["stored_damage"]) / 90.0)
-		elif bool(e.get("eruption", false)):
-			scale = 0.68 if pulse_index == 0 else 0.43
-		elif move.get("pulse_fx") == "venom_splash":
-			scale = 0.95
-		if float(move.get("beam_burst_seconds", 0.0)) > 0.0:
-			scale += 0.45 / clampi(int(move.get("pulse_count", 4)), 1, 5)
-		var scales: Variant = move.get("pulse_damage_scales", [])
-		if scales is Array and pulse_index < scales.size():
-			scale = clampf(float(scales[pulse_index]), 0.0, 1.0)
+		var scale := pulse_damage_scale(move, e, pulse_index, aura_damage_scale)
 		for target in sim.enemy_on_field_units(caster.side):
 			if not target.is_targetable():
 				continue

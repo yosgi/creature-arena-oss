@@ -29,6 +29,20 @@
       <div class="details">
         <h2 id="move-name"></h2>
         <button id="play" type="button" class="play">停止播放</button>
+        <details id="move-breakdown" class="breakdown" hidden>
+          <summary data-english="Damage and visual effects">伤害与特效</summary>
+          <div class="breakdown-body">
+            <div class="breakdown-section">
+              <h3 data-english="Damage and mechanics">伤害与机制</h3>
+              <dl id="damage-facts"></dl>
+              <p id="damage-note" class="damage-note" data-english="Actual HP loss depends on stats, type matchups, shields, critical hits and rounding.">实际扣血会受攻防、属性克制、护盾、暴击和取整影响。</p>
+            </div>
+            <div class="breakdown-section">
+              <h3 data-english="Animation and visual cues">动画与判定提示</h3>
+              <dl id="visual-facts"></dl>
+            </div>
+          </div>
+        </details>
         <nav class="paging" aria-label="切换宝可梦">
           <button id="previous" type="button" data-english="← Previous">← 上一只</button>
           <span id="count"></span>

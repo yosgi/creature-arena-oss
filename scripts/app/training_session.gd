@@ -35,9 +35,8 @@ func _make_sim(rng_seed: int, match_config):
 
 func can_select_form(form_id: String) -> bool:
 	var creature: Dictionary = config.creature(content.family_of(form_id))
-	var stage := BattleUnit.max_stage_of(creature)
-	return not creature.is_empty() and content.form_stage(form_id) == stage \
-		and BattleUnit.stage_entry(creature, stage).get("form_id") == form_id
+	var stage: int = content.form_stage(form_id)
+	return not creature.is_empty() and stage > 0 and BattleUnit.stage_entry(creature, stage).get("form_id") == form_id
 
 
 func set_fighter(side: String, form_id: String) -> bool:

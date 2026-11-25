@@ -893,7 +893,7 @@ func _check_config_hash(v: Variant) -> void:
 	if not v is String or str(v) == "":
 		return
 	if _config == null:
-		_config = BattleConfig.load_default()
+		_config = BattleConfig.load_default().for_adventure()
 	if not _config.has_method("fingerprint"):
 		return
 	var local: String = str(_config.fingerprint())
@@ -1023,7 +1023,7 @@ func _start_local_lane(wire: Variant) -> void:
 		socket.send_lane_progress({"tick": 0, "decline": true, "match_seq": maxi(0, _match_seq)})
 		return
 	if _config == null:
-		_config = BattleConfig.load_default()
+		_config = BattleConfig.load_default().for_adventure()
 	sim = CoopLane.build(_config, spec)
 	_lane_local = true
 	_lane_acc = 0.0
@@ -1626,7 +1626,7 @@ func _make_sim():
 	if sim_factory.is_valid():
 		return sim_factory.call()
 	if _config == null:
-		_config = BattleConfig.load_default()
+		_config = BattleConfig.load_default().for_adventure()
 	var match_info := build_match_info()
 	if match_info.is_empty() or not _sim_accepts_match():
 		return BattleSim.new(_config, 1)
@@ -1646,7 +1646,7 @@ func build_match_info() -> Dictionary:
 			{"side": "player", "team": "A", "roster": get_seat_roster(lane_seat)},
 			{"side": "opponent", "team": "B", "roster": get_seat_roster(bot_seat)}]}
 	if _config == null:
-		_config = BattleConfig.load_default()
+		_config = BattleConfig.load_default().for_adventure()
 	var rosters: Dictionary = _config.section("room_rosters")
 	var teams_cfg: Dictionary = _config.section("teams")
 	var seats_out: Array = []

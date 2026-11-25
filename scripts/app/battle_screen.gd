@@ -23,6 +23,8 @@ extends Control
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
+const SaveDialogs := preload("res://scripts/app/save_dialogs.gd")
+const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const TrainingControls := preload("res://scripts/app/training_controls.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -292,6 +294,23 @@ func _dispatch_events() -> void:
 			var result_ev := _sfx_event(ev as Dictionary, side)
 			var winner: String = str(result_ev.get("winner", ""))
 			match_result.emit("draw" if winner in ["", "draw"] else "victory" if winner == side else "defeat", _sfx_fresh(ev as Dictionary, now))
+			if session.has_method("is_pve") and session.is_pve() and "last_outcome" in session:
+				var reward: Dictionary = session.last_outcome
+				if reward.get("ok", false) and reward.get("mark_gained", false):
+					_show_adventure_rewards(reward)
+
+
+func _show_adventure_rewards(reward: Dictionary) -> void:
+	await get_tree().create_timer(0.65).timeout
+	if not is_inside_tree() or session == null or session.run_id != reward["run_id"]:
+		return
+	var progress = session.progress
+	var dlg := SaveDialogs.new()
+	dlg.z_index = 4
+	add_child(dlg)
+	dlg.ui_sound.connect(_on_hud_ui_sound)
+	dlg.closed.connect(func(): progress.acknowledge_rewards([reward["source_id"]]))
+	dlg.show_adventure_reward(progress, FormIcons.new(), reward)
 
 
 func _fit_ticker() -> void:
@@ -387,8 +406,6 @@ static func _sfx_fresh(ev: Dictionary, now: float) -> bool:
 func _apply_result_actions(remote: bool) -> void:
 	if hud.has_method("set_result_actions"):
 		var mode := "coop" if _is_coop() else "duo" if remote else "solo"
-		if session.has_method("is_random_battle") and session.is_random_battle():
-			mode = "random"
 		hud.call("set_result_actions", mode)
 
 

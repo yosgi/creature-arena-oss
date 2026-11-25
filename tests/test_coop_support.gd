@@ -44,7 +44,7 @@ class Catalog:
 
 
 func _initialize() -> void:
-	cfg = BattleConfig.load_default()
+	cfg = BattleConfig.load_default().for_adventure()
 	_test_core()
 	_test_lockstep()
 	_test_room()

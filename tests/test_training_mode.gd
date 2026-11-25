@@ -44,16 +44,18 @@ func _test_roster(training: TrainingSession) -> void:
 		var creature: Dictionary = training.config.creature(training.content.family_of(id))
 		var stage: int = training.content.form_stage(id)
 		var resolved := String(BattleUnit.stage_entry(creature, stage).get("form_id", ""))
-		_check(not creature.is_empty() and stage > 0 and resolved == id, "%s resolves to its exact form" % id)
+		_check(not creature.is_empty() and stage > 0 and resolved == id and training.can_select_form(id),
+			"%s can be selected as its exact form" % id)
 	_check(training.sim.match_issues.is_empty() and training.sim.get_active_unit("player").form_id == "charizard",
 		"training starts with the selected final form")
 	_check(training.sim.get_active_unit("player").move_ids.has("adventure_flame_pounce"), "training includes adventure's third skill")
-	_check(training.set_fighter("opponent", "articuno"), "training can pick a form outside adventure without a save")
-	_check(not training.set_fighter("player", "pichu") and not training.set_fighter("opponent", "pikachu"),
-		"both seats reject non-final forms")
-	_check(training.set_fighter("player", "raichu") and training.sim.get_active_unit("player").form_id == "raichu" \
-		and training.sim.get_active_unit("opponent").form_id == "articuno", "one side can change to a final form independently")
-	for form in ["vaporeon", "jolteon", "flareon", "espeon", "umbreon", "scizor", "tauros"]:
+	_check(training.set_fighter("opponent", "articuno") and training.sim.get_active_unit("opponent").form_id == "articuno",
+		"training accepts a catalog-only form without a save")
+	_check(training.set_fighter("player", "pichu") and training.sim.get_active_unit("player").form_id == "pichu",
+		"training spawns the precise early-stage form")
+	_check(training.set_fighter("player", "pikachu") and training.sim.get_active_unit("player").form_id == "pikachu"
+		and training.sim.get_active_unit("opponent").form_id == "articuno", "both seats can independently pick any evolution stage")
+	for form in ["vaporeon", "jolteon", "flareon", "espeon", "umbreon", "scizor"]:
 		_check(training.can_select_form(form), "%s stays available for training" % form)
 	_check(not training.set_fighter("player", "invalid"), "invalid form leaves match intact")
 
@@ -184,16 +186,29 @@ func _test_screen(training: TrainingSession) -> void:
 	ticker.call("_process", 0.7)
 	_check(line.text.contains(Loc.move_name(adventure_move)), "the named Adventure skill takes precedence over a basic attack in the ticker")
 	controls.player_button.pressed.emit()
-	_check(controls.find_child("Pick_charmander", true, false) == null and controls.find_child("Pick_charmeleon", true, false) == null \
-		and controls.find_child("Pick_charizard", true, false) != null, "the picker lists only final forms")
-	controls.search.text = "mewtwo"
-	controls.search.text_changed.emit("mewtwo")
-	var row: Button = controls.find_child("Pick_mewtwo", true, false)
-	_check(controls.picker.visible and row != null and row.visible, "the picker can search the entire roster")
-	if row != null:
-		row.pressed.emit()
-	_check(not controls.picker.visible and training.sim.get_active_unit("player").form_id == "mewtwo",
+	var picker = controls.picker
+	await process_frame
+	_check(picker.cells.size() == training.content.forms.size() and picker.cells.has("charizard")
+		and picker.cells.has("charmander") and picker.cells.has("articuno"), "the dex picker lists every playable form")
+	_check(picker.scroll.get_v_scroll_bar().max_value > picker.scroll.get_v_scroll_bar().page, "the grid has a scrollable viewport")
+	picker.scroll.scroll_vertical = 600
+	await process_frame
+	_check(picker.scroll.scroll_vertical > 0, "the picker reaches later rows")
+	picker.search_edit.text = "mewtwo"
+	picker.search_edit.text_changed.emit("mewtwo")
+	_check(picker.visible_ids == ["mewtwo"], "the shared Pokédex search filters available training forms")
+	var row: Button = picker.cells["mewtwo"]["button"]
+	row.pressed.emit()
+	_check(controls.picker == null and training.sim.get_active_unit("player").form_id == "mewtwo",
 		"picking from the active screen swaps the correct side immediately")
+	controls.opponent_button.pressed.emit()
+	var rival_picker = controls.picker
+	rival_picker.search_edit.text = "#144"
+	rival_picker.search_edit.text_changed.emit("#144")
+	_check(rival_picker.visible_ids == ["articuno"], "the opponent picker can find a catalog-only form by number")
+	(rival_picker.cells["articuno"]["button"] as Button).pressed.emit()
+	_check(controls.picker == null and training.sim.get_active_unit("opponent").form_id == "articuno"
+		and training.sim.get_active_unit("player").form_id == "mewtwo", "picking a new opponent preserves the player's choice")
 	controls.behavior_button.pressed.emit()
 	_check(training.opponent_mode == BattleSim.TrainingOpponent.STATIONARY and controls.behavior_button.text == Loc.t(
 		"training.behavior.stationary"), "the button can select a fixed target")

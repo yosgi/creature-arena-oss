@@ -33,8 +33,8 @@ const STORE_UNIT := "user://test_coop_store_unit.json"
 const FIXTURE := "user://test_server_pve_encounters.json"
 const BAD_FIXTURE := "user://test_server_pve_bad.json"
 const TEAM_HOST := ["bulbasaur", "charmander", "squirtle"]
-const TEAM_GUEST := ["caterpie", "weedle", "pidgey"]
-const NEXT_TEAM := ["abra", "machop", "geodude"]
+const TEAM_GUEST := ["sentret", "weedle", "meowth"]
+const NEXT_TEAM := ["abra", "machop", "onix"]
 const DAY := 86400.0
 const HARD_BONUS := {"start_stage": 2, "stat_mult": {"hp": 1.1, "attack": 1.05, "defense": 1.0}}
 const PUBLIC_ENCOUNTER_KEYS := ["npc_name_key", "template_id", "terrain"]
@@ -106,21 +106,21 @@ static func _fixture_data() -> Dictionary:
 	var templates: Array = []
 	var specs := {
 		"easy": [
-			["t_easy_forest", "progress.npc.bug_catcher", "", [["caterpie", "weedle", "pidgey"], ["rattata", "spearow", "paras"]], "default"],
-			["t_easy_field", "progress.npc.youngster", "", [["rattata", "spearow", "sandshrew"], ["meowth", "jigglypuff", "diglett"]], "default"],
-			["t_easy_cave", "progress.npc.hiker", "", [["zubat", "geodude", "diglett"], ["onix", "sandshrew", "ekans"]], "defensive"],
+			["t_easy_forest", "progress.npc.bug_catcher", "", [["sentret", "weedle", "meowth"], ["jigglypuff", "zubat", "machop"]], "default"],
+			["t_easy_field", "progress.npc.youngster", "", [["jigglypuff", "zubat", "rhyhorn"], ["meowth", "sentret", "larvitar"]], "default"],
+			["t_easy_cave", "progress.npc.hiker", "", [["zubat", "onix", "larvitar"], ["mareep", "rhyhorn", "gastly"]], "defensive"],
 			["t_easy_solo", "progress.npc.lass", "", [], "default"],
 		],
 		"normal": [
-			["t_normal_beach", "progress.npc.swimmer", "water", [["psyduck", "krabby", "pidgey"], ["seel", "shellder", "mankey"]], "aggressive"],
-			["t_normal_dojo", "progress.npc.black_belt", "", [["mankey", "machop", "geodude"], ["growlithe", "ponyta", "doduo"]], "aggressive"],
-			["t_normal_lab", "progress.npc.psychic", "", [["abra", "drowzee", "gastly"], ["zubat", "grimer", "meowth"]], "evolver"],
+			["t_normal_beach", "progress.npc.swimmer", "water", [["psyduck", "squirtle", "meowth"], ["lapras", "shellder", "mankey"]], "aggressive"],
+			["t_normal_dojo", "progress.npc.black_belt", "", [["mankey", "machop", "onix"], ["growlithe", "vulpix", "sentret"]], "aggressive"],
+			["t_normal_lab", "progress.npc.psychic", "", [["abra", "espeon", "gastly"], ["zubat", "weedle", "meowth"]], "evolver"],
 			["t_normal_solo", "progress.npc.picnicker", "", [], "default"],
 		],
 		"hard": [
-			["t_hard_volcano", "progress.npc.fire_breather", "grass", [["growlithe", "vulpix", "sandshrew"], ["geodude", "onix", "machop"]], "aggressive"],
-			["t_hard_sea", "progress.npc.sailor", "water", [["poliwag", "slowpoke", "mankey"], ["krabby", "shellder", "doduo"]], "evolver"],
-			["t_hard_tower", "progress.npc.rival", "", [["gastly", "abra", "drowzee"], ["nidoran-m", "nidoran-f", "machop"]], "evolver"],
+			["t_hard_volcano", "progress.npc.fire_breather", "grass", [["growlithe", "vulpix", "rhyhorn"], ["larvitar", "onix", "machop"]], "aggressive"],
+			["t_hard_sea", "progress.npc.sailor", "water", [["psyduck", "wooper", "mankey"], ["squirtle", "shellder", "sentret"]], "evolver"],
+			["t_hard_tower", "progress.npc.rival", "", [["gastly", "abra", "espeon"], ["nidoran-m", "hitmonchan", "machop"]], "evolver"],
 			["t_hard_solo", "progress.npc.engineer", "", [], "default"],
 		],
 	}
@@ -129,7 +129,7 @@ static func _fixture_data() -> Dictionary:
 			var coop: Array = spec[3]
 			var t := {
 				"id": spec[0], "difficulty": diff, "npc_name_key": spec[1],
-				"team": (coop[0] as Array).duplicate() if not coop.is_empty() else ["ekans", "meowth", "mankey"],
+				"team": (coop[0] as Array).duplicate() if not coop.is_empty() else ["gastly", "meowth", "mankey"],
 				"tactics_profile": spec[4], "tactics_enabled": true, "terrain": spec[2],
 				"seat_bonus": {"start_stage": 1, "stat_mult": {"hp": 1.0, "attack": 1.0, "defense": 1.0}},
 				"weight_solo": 1, "weight_coop": 1 if not coop.is_empty() else 0,
@@ -344,7 +344,7 @@ func _unit_catalog() -> void:
 	var cases := [
 		[TEAM_HOST, true], [["bulbasaur", "charmander"], false], [["bulbasaur", "charmander", "squirtle", "pikachu"], false],
 		[["bulbasaur", "bulbasaur", "squirtle"], false], [["bulbasaur", "ivysaur", "squirtle"], false],
-		[["bulbasaur", "agumon", "squirtle"], false], [["bulbasaur", 3, "squirtle"], false], ["bulbasaur", false], [null, false],
+		[["bulbasaur", "agumon", "squirtle"], false], [["bulbasaur", "caterpie", "squirtle"], false], [["bulbasaur", 3, "squirtle"], false], ["bulbasaur", false], [null, false],
 	]
 	var ok := true
 	for c in cases:
@@ -905,8 +905,8 @@ func _test_set_difficulty_team() -> void:
 	var e := _intent(s1, {"t": "set_team", "team": ["bulbasaur", "ivysaur", "pidgey"]})
 	await _wait(func() -> bool: return s1.has_ack(e), 2.0)
 	_check(str(s1.take_ack(e).get("reason", "")) == "invalid_team", "set_team with evolved form -> invalid_team")
-	var f := _intent(s1, {"t": "set_team", "team": ["abra", "machop", "geodude"]})
-	await _wait(func() -> bool: return s1.has_ack(f) and s0.last_room().get("seats", {}).get("s1", {}).get("roster", []) == ["abra", "machop", "geodude"], 2.0)
+	var f := _intent(s1, {"t": "set_team", "team": ["abra", "machop", "onix"]})
+	await _wait(func() -> bool: return s1.has_ack(f) and s0.last_room().get("seats", {}).get("s1", {}).get("roster", []) == ["abra", "machop", "onix"], 2.0)
 	_check(bool(s1.take_ack(f).get("ok", false)), "set_team updates the seat roster")
 	# v4 的 eligible 字段被忽略（任何类型都不影响 ready）
 	var el := _intent(s1, {"t": "ready", "ready": true, "eligible": "yes"})
@@ -923,8 +923,8 @@ func _test_set_difficulty_team() -> void:
 	var g := _intent(h, {"t": "set_difficulty", "difficulty": "easy"})
 	await _wait(func() -> bool: return h.has_ack(g), 2.0)
 	_check(str(h.take_ack(g).get("reason", "")) == "invalid_state", "set_difficulty in a 1v1 room -> invalid_state")
-	var change := _intent(h, {"t": "set_team", "team": ["abra", "machop", "geodude"]})
-	await _wait(func() -> bool: return h.has_ack(change) and h.last_room().get("seats", {}).get("s0", {}).get("roster", []) == ["abra", "machop", "geodude"], 2.0)
+	var change := _intent(h, {"t": "set_team", "team": ["abra", "machop", "onix"]})
+	await _wait(func() -> bool: return h.has_ack(change) and h.last_room().get("seats", {}).get("s0", {}).get("roster", []) == ["abra", "machop", "onix"], 2.0)
 	var changed_ack: Dictionary = h.take_ack(change)
 	_check(bool(changed_ack.get("ok", false)), "1v1 room accepts a team change before battle (%s, state %s)" % [changed_ack, _state_of(h)])
 	_intent(one["guest"], {"t": "leave"})

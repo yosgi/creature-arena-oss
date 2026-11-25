@@ -5,6 +5,10 @@ const play = document.querySelector('#play');
 const previous = document.querySelector('#previous');
 const next = document.querySelector('#next');
 const loadError = document.querySelector('#clip-error');
+const breakdown = document.querySelector('#move-breakdown');
+const damageFacts = document.querySelector('#damage-facts');
+const visualFacts = document.querySelector('#visual-facts');
+const damageNote = document.querySelector('#damage-note');
 const query = new URLSearchParams(location.search);
 const english = query.get('lang') === 'en';
 const nameKey = english ? 'english' : 'name';
@@ -15,12 +19,31 @@ let effects = {};
 let selectedKind;
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+function showFacts(list, facts) {
+  const items = document.createDocumentFragment();
+  for (const [label, value] of facts) {
+    const row = document.createElement('div');
+    const term = document.createElement('dt');
+    const detail = document.createElement('dd');
+    term.textContent = label;
+    detail.textContent = value;
+    row.append(term, detail);
+    items.append(row);
+  }
+  list.replaceChildren(items);
+}
+
 function showClip() {
   const form = forms[pokemon.selectedIndex];
   const move = form.moves[moves.selectedIndex];
   selectedKind = move.kind;
   const effect = effects[form.id]?.[move.id];
   document.querySelector('#move-effect').textContent = effect?.[nameKey] ?? '';
+  const details = effect?.details?.[nameKey];
+  breakdown.hidden = !details;
+  showFacts(damageFacts, details?.damage ?? []);
+  showFacts(visualFacts, details?.visuals ?? []);
+  damageNote.hidden = !details?.show_formula_note;
   document.querySelector('#move-name').textContent = move[nameKey];
   document.querySelector('#count').textContent = `${pokemon.selectedIndex + 1} / ${forms.length}`;
   image.alt = english ? `${form.english} uses ${move.english}` : `${form.name}使用「${move.name}」`;
@@ -61,7 +84,7 @@ image.addEventListener('error', () => { loadError.hidden = false; });
 previous.addEventListener('click', () => changeForm(-1));
 next.addEventListener('click', () => changeForm(1));
 window.addEventListener('keydown', event => {
-  if (!forms || event.target.closest?.('select, button, a') || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!forms || event.target.closest?.('select, button, summary, a') || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
     changeForm(event.key === 'ArrowLeft' ? -1 : 1);

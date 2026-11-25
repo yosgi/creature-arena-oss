@@ -1,16 +1,14 @@
 {
   "zh": [
-    "快拳郎的左右刺拳现在有四次独立命中，每拳的伤害相应降低。尼多王的超级角击和钻角犀兽的滚岩冲阵也有新演出。",
-    "散射第一发命中更重，同一目标吃到同轮的后续弹道时伤害逐次衰减。",
-    "反射壁可以连续弹回多发普通弹道。反弹会朝向发射者，折返后更容易看清。",
-    "属性场地只强化匹配的宝可梦和招式，战场四周给血条和模型留出一个身位。",
-    "招式图鉴缩小标题，切换招式时立即显示效果说明。"
+    "训练模式开放全图鉴 251 个形态。双方都能通过图鉴网格选将，可按名字、编号和进化阶段筛选。",
+    "全图鉴随机组队对战已退役。单人冒险、好友对战和双人合作使用已开放的进化路线，其余条目在图鉴中标为「暂未开放」。",
+    "每打完一场单人冒险，先揭晓一条尚未收录的随机图鉴，再点亮一枚孵蛋印记。每三枚印记获得一颗蛋。",
+    "招式图鉴新增可展开的「伤害与特效」，可查看逐段倍率、判定间隔和动图看点。"
   ],
   "en": [
-    "Hitmonchan's Alternating Jabs now checks four lighter hits. Nidoking charges with a horn drill, and Rhydon scatters five rocks.",
-    "Scatter hits deal progressively less damage to the same target within one volley.",
-    "Reflect can now redirect multiple regular projectiles toward their shooters with clearer visuals.",
-    "Elemental fields affect matching Pokémon and moves. Fighters leave a body-width gap at the arena rim.",
-    "The move gallery has a smaller header and updates the description whenever a move is selected."
+    "Training now includes all 251 forms. Choose either fighter from a scrollable Pokédex grid with name, number and evolution stage filters.",
+    "Full-roster random team battles have been retired. Adventure, friend battles and co-op use released evolution lines. Other entries are marked Not yet available in the Pokédex.",
+    "Finish an Adventure battle to reveal one random missing Pokédex entry and gain an egg mark. Three marks earn an egg.",
+    "Expand Damage and visual effects in the Move Gallery to see individual hit scales, timing and animation cues."
   ]
 }

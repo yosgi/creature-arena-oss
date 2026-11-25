@@ -1234,7 +1234,7 @@ func _test_local_lane() -> void:
 	start.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 1, "intro_left": 0.5, "lane": CoopLane.to_wire(spec)}, true)
 	_push(start, remote)
 	_check(remote.is_lane_local() and remote.sim is BattleSim and remote.phase == "battle", "start.lane builds a local sim")
-	var reference = CoopLane.build(BattleConfig.load_default(), spec)
+	var reference = CoopLane.build(BattleConfig.load_default().for_adventure(), spec)
 	var first: Array = _cur().sent_of_type("lane")
 	_check(first.size() == 1 and int(first[0].get("hash_tick", -1)) == 0 and str(first[0].get("hash", "")) == reference.state_hash(), "first progress carries the tick-0 hash")
 	_check(int(remote.sim.tick) == 0, "intro holds the local lane")

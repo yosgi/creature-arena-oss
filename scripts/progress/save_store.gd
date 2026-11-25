@@ -69,7 +69,7 @@ const MAX_DOC_DEPTH := 8            # 存档 / 导入 JSON 的最大嵌套层数
 const MAX_QUARANTINE_ENTRIES := 4
 const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "online_team", "settings",
 	"egg_marks", "egg_awards_count", "eggs", "claimed_egg_sources", "incubator_egg_id", "rare_drought", "time_floor_utc", "time_anomalies", "pending_coop_results", "tips_shown", "legacy_v1",
-	"pending_win_quality", "pending_encounter_families", "pve_run_seq", "pve_settled_seq", "active_run", "last_template", "rewarded_run_ids", "rewarded_difficulty", "pve_stats", "legacy_v2"]
+	"pending_win_quality", "pending_encounter_families", "pve_run_seq", "pve_settled_seq", "active_run", "last_template", "rewarded_run_ids", "rewarded_difficulty", "rewarded_pve_results", "pve_stats", "legacy_v2"]
 const EGG_KEYS: Array[String] = ["egg_id", "seq", "source_reward_id", "tier", "family_id", "commemorative", "duration_sec", "awarded_at_utc", "started_at_utc", "ready_at_utc", "hatched_at_utc"]
 const COOP_KEYS: Array[String] = ["claim_token", "room_id", "stage_id", "battle_id", "seat", "difficulty", "created_at_utc", "settled"]
 const ACTIVE_RUN_KEYS: Array[String] = ["run_id", "seq", "difficulty", "seed", "template_id", "started_at_utc", "encounter_json"]
@@ -468,6 +468,8 @@ static func project_known(doc: Dictionary) -> Dictionary:
 				out[key] = m
 			else:
 				out[key] = null
+	if doc.get("rewarded_pve_results") is Dictionary:
+		out["rewarded_pve_results"] = _pve_reward_records(doc["rewarded_pve_results"])
 	if doc.has("pve_stats"):
 		var v: Variant = doc["pve_stats"]
 		if v is Dictionary:
@@ -706,7 +708,7 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 		settled = settled.slice(settled.size() - MAX_SETTLED)
 	out["settled_battles"] = settled
 	out["team"] = repair_team(_strings(doc.get("team", [])), unlocked, idx)
-	out["online_team"] = repair_team(_strings(doc.get("online_team", doc.get("team", []))), unlocked, idx)
+	out["online_team"] = repair_team(_strings(doc.get("online_team", doc.get("team", []))), idx.adventure_families_from(unlocked), idx)
 	out["settings"] = sanitize_settings(doc.get("settings", {}))
 	var pending_encounters: Array = []
 	if int(out.get("egg_marks", 0)) > 0:
@@ -815,10 +817,21 @@ static func serialize(doc: Dictionary) -> String:
 		"last_template": _string_map(doc.get("last_template", {})),
 		"rewarded_run_ids": _strings(doc.get("rewarded_run_ids", [])),
 		"rewarded_difficulty": _string_map(doc.get("rewarded_difficulty", {})),
+		"rewarded_pve_results": _pve_reward_records(doc.get("rewarded_pve_results", {})),
 		"pve_stats": _stats_out(doc.get("pve_stats", {})),
 		"legacy_v2": bool(doc.get("legacy_v2", false)),
 	}
 	return JSON.stringify(out, "", true)
+
+
+static func _pve_reward_records(v: Variant) -> Dictionary:
+	var out := {}
+	if v is Dictionary:
+		for source in v:
+			var result: Variant = v[source]
+			if source is String and result is Dictionary and result.get("won") is bool and result.get("dex_form") is String:
+				out[source] = {"won": result["won"], "dex_form": result["dex_form"]}
+	return out
 
 
 static func _ints(v: Variant) -> Array:

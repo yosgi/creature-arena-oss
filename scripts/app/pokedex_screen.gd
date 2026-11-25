@@ -21,6 +21,7 @@ const DexModel := preload("res://scripts/ui_kit/dex_model.gd")
 const RoleBadgeControl := preload("res://scripts/ui_kit/role_badge_control.gd")
 
 signal back_requested()
+signal form_selected(form_id: String)
 signal ui_sound(ui_id: String)
 
 const COLUMNS := 3
@@ -31,6 +32,8 @@ const CONTROL_HEIGHT := 72.0
 const FILTER_FONT := 24
 
 var progress = null
+var _picker_side := ""
+var _picker_forms: Array = []
 var icons = null
 var model = null
 var filter: Dictionary = DexModel.default_filter()
@@ -62,6 +65,14 @@ func setup(p_progress, p_icons = null, p_model = null) -> void:
 	progress = p_progress
 	icons = p_icons if p_icons != null else FormIcons.new()
 	model = p_model if p_model != null else DexModel.new(p_progress)
+
+
+func setup_picker(content, forms: Array, side: String) -> void:
+	_picker_side = side
+	_picker_forms = forms
+	icons = FormIcons.new()
+	model = DexModel.new(null, null, null, {"content": content, "forms": forms})
+	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _enter_tree() -> void:
@@ -109,7 +120,7 @@ func _ready() -> void:
 	result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legend.add_child(result_label)
-	for state in ["unlocked", "seen", "unseen"]:
+	for state in (["unlocked", "seen", "unseen"] if _picker_side.is_empty() else []):
 		var l := UiStyle.make_label("", 22, state_color(state))
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		legend.add_child(l)
@@ -136,8 +147,12 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 22)
 	center.add_child(grid)
 	touch = TouchList.attach(scroll)
-	for f in progress.content.forms:
-		grid.add_child(_make_cell(str((f as Dictionary)["id"])))
+	if _picker_side.is_empty():
+		for f in model.content.forms:
+			grid.add_child(_make_cell(str((f as Dictionary)["id"])))
+	else:
+		for fid in _picker_forms:
+			grid.add_child(_make_cell(str(fid)))
 	back_button = UiStyle.make_button("", UiStyle.DIM, 30, 88)
 	back_button.name = "Back"
 	back_button.pressed.connect(func() -> void:
@@ -197,6 +212,7 @@ func _build_filters(col: VBoxContainer) -> void:
 		clear_filters())
 	search_row.add_child(clear_button)
 	var state_row := UiStyle.make_hbox(6)
+	state_row.visible = _picker_side.is_empty()
 	col.add_child(state_row)
 	for st in DexModel.STATE_FILTERS:
 		var b := UiStyle.make_button("", state_color(st) if st != "all" else UiStyle.PLAYER_ACCENT, FILTER_FONT, CONTROL_HEIGHT)
@@ -290,7 +306,7 @@ func _refresh_filter_controls() -> void:
 		return
 	result_label.text = Loc.t("pokedex.filter.result", {"shown": visible_ids.size(), "total": cells.size()})
 	empty_label.visible = visible_ids.is_empty()
-	hint_label.visible = DexModel.has_attribute_filter(filter) and str(filter["state"]) in ["all", "unseen"]
+	hint_label.visible = _picker_side.is_empty() and DexModel.has_attribute_filter(filter) and str(filter["state"]) in ["all", "unseen"]
 	clear_button.disabled = not DexModel.is_filter_active(filter)
 	for st in state_buttons:
 		(state_buttons[st] as Button).set_pressed_no_signal(str(st) == str(filter["state"]))
@@ -330,7 +346,12 @@ func _make_cell(fid: String) -> Control:
 	b.name = "Dex_" + fid
 	b.custom_minimum_size = CELL_SIZE
 	b.clip_contents = true
-	b.pressed.connect(open_detail.bind(fid))
+	b.pressed.connect(func() -> void:
+		if _picker_side.is_empty():
+			open_detail(fid)
+		else:
+			ui_sound.emit("ui_click")
+			form_selected.emit(fid))
 	var v := UiStyle.make_vbox(2)
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.offset_top = 14
@@ -343,7 +364,7 @@ func _make_cell(fid: String) -> Control:
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(icon)
-	icons.request(icon, str(progress.content.form(fid).get("sprite_dir", "")))
+	icons.request(icon, str(model.content.form(fid).get("sprite_dir", "")))
 	var number := UiStyle.make_label("", 22, UiStyle.MUTED)
 	number.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(number)
@@ -356,7 +377,7 @@ func _make_cell(fid: String) -> Control:
 	state.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(state)
 	# 定位徽章：格子右上角（盖在头像区域外沿，不挡名字）；未遇见时隐藏，不提前泄露定位
-	var badge := RoleBadgeControl.new(str(progress.content.form_role(fid)), 13.0)
+	var badge := RoleBadgeControl.new(str(model.content.form_role(fid)), 13.0)
 	badge.name = "RoleBadge"
 	var bs: Vector2 = badge.custom_minimum_size
 	badge.anchor_left = 1.0
@@ -375,20 +396,22 @@ func _make_cell(fid: String) -> Control:
 func refresh() -> void:
 	if title_label == null:
 		return
-	title_label.text = Loc.t("progress.dex.title")
-	var counts: Dictionary = progress.dex_counts()
+	title_label.text = Loc.t("progress.dex.title" if _picker_side.is_empty() else "training.pick." + _picker_side)
+	var counts: Dictionary = progress.dex_counts() if progress != null else {}
 	for st in count_labels:
 		(count_labels[st] as Label).text = Loc.t("progress.dex.count." + str(st), {"count": int(counts.get(st, 0))})
 	back_button.text = Loc.t("progress.back")
 	for fid in cells:
 		var c: Dictionary = cells[fid]
-		var st: String = progress.dex_state(fid)
-		var f: Dictionary = progress.content.form(fid)
+		var st: String = model.state_for(fid)
+		var f: Dictionary = model.content.form(fid)
 		(c["number"] as Label).text = Loc.t("progress.dex.number", {"dex": "%03d" % int(f.get("dex", 0))})
-		(c["name"] as Label).text = progress.content.form_name(fid) if st != "unseen" else Loc.t("progress.dex.unknown_name")
+		(c["name"] as Label).text = model.content.form_name(fid) if st != "unseen" else Loc.t("progress.dex.unknown_name")
 		var sl: Label = c["state"]
-		sl.text = Loc.t("progress.dex.state." + st)
-		sl.add_theme_color_override("font_color", state_color(st))
+		var available: bool = model.content.adventure_allows(model.content.family_of(fid))
+		sl.text = Loc.t("progress.dex.state." + st if available else "pokedex.catalog_only")
+		sl.visible = _picker_side.is_empty()
+		sl.add_theme_color_override("font_color", state_color(st) if available else UiStyle.MUTED)
 		(c["icon"] as TextureRect).modulate = SILHOUETTE if st == "unseen" else (Color(1, 1, 1, 0.8) if st == "seen" else Color.WHITE)
 		(c["badge"] as Control).visible = st != "unseen" and str((c["badge"] as Control).get("role")) != ""
 	_refresh_filter_texts()
@@ -411,7 +434,7 @@ func _restore_detail_scroll(value: int) -> void:
 
 
 func dex_cell_state(fid: String) -> String:
-	return progress.dex_state(fid)
+	return model.state_for(fid)
 
 
 # ---------------------------------------------------------------- 详情
@@ -469,8 +492,8 @@ func fill_detail_body(v: VBoxContainer, fid: String) -> void:
 
 
 func _fill_detail(v: VBoxContainer, fid: String) -> void:
-	var content = progress.content
-	var st: String = progress.dex_state(fid)
+	var content = model.content
+	var st: String = model.state_for(fid)
 	var f: Dictionary = content.form(fid)
 	var fam: String = content.family_of(fid)
 	var known := st != "unseen"
@@ -499,11 +522,11 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 		var names: Array[String] = []
 		for other in chain_forms:
 			var ofid: String = str(other)
-			names.append(content.form_name(ofid) if progress.dex_state(ofid) != "unseen" else Loc.t("progress.dex.unknown_name"))
+			names.append(content.form_name(ofid) if model.state_for(ofid) != "unseen" else Loc.t("progress.dex.unknown_name"))
 		_label(v, Loc.t("progress.dex.detail.evolution", {"chain": Loc.t("progress.evo_sep").join(names)}), 24, UiStyle.MUTED)
 		for other in chain_forms:
 			var ofid: String = str(other)
-			var ost: String = progress.dex_state(ofid)
+			var ost: String = model.state_for(ofid)
 			var entry := Loc.t("pokedex.detail.chain_entry", {"dex": "%03d" % int(content.form(ofid).get("dex", 0)), "name": content.form_name(ofid) if ost != "unseen" else Loc.t("progress.dex.unknown_name"), "state": Loc.t("progress.dex.state." + ost)})
 			if ofid == fid:
 				entry = Loc.t("pokedex.detail.current", {"entry": entry})
@@ -511,6 +534,9 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 	else:
 		_label(v, Loc.t("progress.dex.detail.no_evolution"), 24, UiStyle.MUTED)
 	# 可编队提示
+	if not content.adventure_allows(fam):
+		_label(v, Loc.t("pokedex.catalog_only.detail"), 24, UiStyle.MUTED)
+		return
 	if st == "unlocked":
 		var team_form: String = content.team_form(fam)
 		if fid != team_form:
@@ -537,7 +563,7 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 
 # 定位：只显示徽章 + 定位名（职责说明、来源、姿态不在图鉴展示）
 func _fill_identity(v: VBoxContainer, fid: String) -> void:
-	var role: String = progress.content.form_role(fid)
+	var role: String = model.content.form_role(fid)
 	if role != "":
 		var tag := UiStyle.make_role_tag(role, 26, UiStyle.WHITE, Loc.t("progress.dex.detail.role", {"role": Loc.role_name(role)}))
 		tag.name = "RoleTag"
@@ -545,7 +571,7 @@ func _fill_identity(v: VBoxContainer, fid: String) -> void:
 
 
 func _fill_battle(v: VBoxContainer, fid: String) -> void:
-	var content = progress.content
+	var content = model.content
 	var data: Dictionary = model.form_battle(fid)
 	if data.is_empty():
 		return

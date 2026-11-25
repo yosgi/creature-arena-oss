@@ -3,6 +3,7 @@ extends Control
 const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 
 signal field_changed(rect: Rect2)
@@ -16,15 +17,8 @@ var opponent_button: Button
 var behavior_button: Button
 var ultimate_button: Button
 var back_button: Button
-var picker: ColorRect
-var picker_title: Label
-var search: LineEdit
-var results: ScrollContainer
-var form_rows: VBoxContainer
-var no_results: Label
-var close_button: Button
+var picker: Control
 var _side := "player"
-var _forms: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -62,7 +56,6 @@ func _ready() -> void:
 	behavior_button = _button(actions, "OpponentBehavior", UiStyle.RIVAL_ACCENT, session.cycle_opponent_mode)
 	ultimate_button = _button(actions, "TrainingUltimate", UiStyle.GOLD, session.cast_ultimate)
 	back_button = _button(actions, "TrainingBack", UiStyle.DIM, session.leave)
-	_build_picker()
 	refresh()
 
 
@@ -89,90 +82,31 @@ func _button(parent: Control, id: String, color: Color, action: Callable) -> But
 	return button
 
 
-func _build_picker() -> void:
-	picker = ColorRect.new()
-	picker.name = "TrainingPicker"
-	picker.color = Color(0.02, 0.06, 0.07, 0.94)
-	picker.mouse_filter = MOUSE_FILTER_STOP
-	picker.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	picker.hide()
-	add_child(picker)
-
-	var panel := UiStyle.make_panel()
-	panel.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	panel.offset_left = 16
-	panel.offset_right = -16
-	panel.offset_top = 24
-	panel.offset_bottom = -24
-	picker.add_child(panel)
-	var column := UiStyle.make_vbox(12)
-	panel.add_child(column)
-	picker_title = UiStyle.make_label("", 36, UiStyle.GOLD)
-	column.add_child(picker_title)
-	search = LineEdit.new()
-	search.name = "SearchTrainingRoster"
-	search.custom_minimum_size.y = 68
-	search.clear_button_enabled = true
-	search.add_theme_font_override("font", Loc.font())
-	search.add_theme_font_size_override("font_size", 30)
-	search.text_changed.connect(_filter_forms)
-	column.add_child(search)
-
-	results = ScrollContainer.new()
-	results.name = "TrainingRoster"
-	results.size_flags_vertical = SIZE_EXPAND_FILL
-	results.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(results)
-	form_rows = UiStyle.make_vbox(8)
-	form_rows.size_flags_horizontal = SIZE_EXPAND_FILL
-	results.add_child(form_rows)
-	no_results = UiStyle.make_label("", 30, UiStyle.MUTED)
-	form_rows.add_child(no_results)
-	close_button = _button(column, "CloseTrainingPicker", UiStyle.DIM, picker.hide)
-
-
-func _build_form_rows() -> void:
-	for raw in session.content.forms:
-		var id := String(raw["id"])
-		if not session.can_select_form(id):
-			continue
-		var dex := "%03d" % int(raw.get("dex", 0))
-		var button := _button(form_rows, "Pick_" + id, UiStyle.LINK_ACCENT, _select.bind(id))
-		_forms.append({"id": id, "dex": dex, "button": button})
-	_refresh_form_labels()
-
-
-func _refresh_form_labels() -> void:
-	for entry in _forms:
-		var button: Button = entry["button"]
-		button.text = "%s   %s" % [entry["dex"], session.content.form_name(entry["id"])]
-	_filter_forms(search.text)
-
-
-func _filter_forms(value: String) -> void:
-	var query := value.strip_edges().to_lower().trim_prefix("#")
-	var any := false
-	for entry in _forms:
-		var button: Button = entry["button"]
-		button.visible = query.is_empty() or button.text.to_lower().contains(query) or String(entry["id"]).contains(query)
-		any = any or button.visible
-	no_results.visible = not any
-	results.scroll_vertical = 0
-
-
 func _open_picker(side: String) -> void:
 	_side = side
-	if _forms.is_empty():
-		_build_form_rows()
-	search.clear()
-	_filter_forms("")
-	picker_title.text = Loc.t("training.pick." + _side)
-	picker.show()
+	var forms: Array = []
+	for form in session.content.forms:
+		if session.can_select_form(form["id"]):
+			forms.append(form["id"])
+	picker = PokedexScreen.new()
+	picker.name = "TrainingPicker"
+	picker.setup_picker(session.content, forms, side)
+	picker.back_requested.connect(_close_picker)
+	picker.form_selected.connect(_select)
+	picker.ui_sound.connect(func(ui_id: String) -> void: ui_sound.emit(ui_id))
+	add_child(picker)
+
+
+func _close_picker() -> void:
+	if is_instance_valid(picker):
+		picker.hide()
+		picker.queue_free()
+		picker = null
 
 
 func _select(form_id: String) -> void:
 	if session.set_fighter(_side, form_id):
-		picker.hide()
+		_close_picker()
 		refresh()
 
 
@@ -189,9 +123,3 @@ func refresh() -> void:
 			behavior_button.text = Loc.t("training.behavior.move")
 	ultimate_button.text = Loc.t("training.ultimate")
 	back_button.text = Loc.t("training.back")
-	picker_title.text = Loc.t("training.pick." + _side)
-	search.placeholder_text = Loc.t("training.search")
-	no_results.text = Loc.t("training.no_results")
-	close_button.text = Loc.t("room.cancel")
-	if not _forms.is_empty():
-		_refresh_form_labels()

@@ -19,7 +19,7 @@ static var _config = null
 
 static func _get_config():
 	if _config == null:
-		_config = BattleConfig.load_default()
+		_config = BattleConfig.load_default().for_adventure()
 	return _config
 
 

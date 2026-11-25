@@ -23,6 +23,7 @@ const STATS: Array[String] = ["hp", "attack", "defense", "speed"]
 var progress = null
 var content = null
 var cfg = null
+var _picker_forms: Array = []
 var pools: Dictionary = {}           # family -> {tier, stars, rank}
 var _canon_moves: Dictionary = {}    # move id -> canon 字典（合并配置缺 canon 时的回退）
 var _adventure_cfg = null
@@ -32,10 +33,15 @@ var _search_names: Dictionary = {}   # form id -> 规范化名字数组（中英
 static var _cfg_cache = null
 
 
-func _init(p_progress, p_cfg = null, p_pools: Variant = null) -> void:
+func _init(p_progress, p_cfg = null, p_pools: Variant = null, p_picker: Dictionary = {}) -> void:
 	progress = p_progress
-	content = p_progress.content
+	content = p_progress.content if p_progress != null else p_picker["content"]
 	cfg = p_cfg
+	if p_progress == null:
+		_picker_forms = p_picker["forms"]
+		for fid in _picker_forms:
+			_search_names[fid] = _names_for(content.form(fid))
+		return
 	# 优先用内容索引已解析的蛋池（content_index v5：egg_tiers / family_tier），否则自行读取 egg_pools.json
 	var pool_doc: Variant = p_pools
 	if pool_doc == null and "egg_tiers" in content and not (content.egg_tiers as Dictionary).is_empty():
@@ -47,6 +53,10 @@ func _init(p_progress, p_cfg = null, p_pools: Variant = null) -> void:
 	for f in content.forms:
 		var fd: Dictionary = f
 		_search_names[str(fd["id"])] = _names_for(fd)
+
+
+func state_for(form_id: String) -> String:
+	return progress.dex_state(form_id) if progress != null else "unlocked"
 
 
 func config():
@@ -151,7 +161,7 @@ func search_match(form_id: String, query: String) -> bool:
 		if ("%03d" % dex).begins_with(num) or str(dex).begins_with(num):
 			return true
 	# 未遇见：真实名字不参与匹配
-	if progress.dex_state(form_id) == "unseen":
+	if state_for(form_id) == "unseen":
 		return false
 	for n in _search_names.get(form_id, []):
 		if str(n).contains(q):
@@ -175,7 +185,7 @@ static func has_attribute_filter(filter: Dictionary) -> bool:
 
 
 func matches(form_id: String, filter: Dictionary) -> bool:
-	var st: String = progress.dex_state(form_id)
+	var st: String = state_for(form_id)
 	var want: String = str(filter.get("state", "all"))
 	if want != "all" and want != st:
 		return false
@@ -197,6 +207,11 @@ func matches(form_id: String, filter: Dictionary) -> bool:
 # 按图鉴编号排序的匹配 id 列表
 func filter_ids(filter: Dictionary) -> Array[String]:
 	var out: Array[String] = []
+	if progress == null:
+		for fid in _picker_forms:
+			if matches(fid, filter):
+				out.append(fid)
+		return out
 	for f in content.forms:
 		var fid: String = str((f as Dictionary)["id"])
 		if matches(fid, filter):

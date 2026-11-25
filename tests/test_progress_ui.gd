@@ -396,7 +396,7 @@ func _test_hub(locale: String) -> void:
 	var rat: Dictionary = dex.cells["rattata"]
 	var abra: Dictionary = dex.cells["abra"]
 	_check((cat["state"] as Label).text == Loc.t("progress.dex.state.unlocked"), "[%s] unlocked state" % locale)
-	_check((rat["state"] as Label).text == Loc.t("progress.dex.state.seen") and (rat["name"] as Label).text == Loc.pokemon_name("rattata"), "[%s] seen state shows name" % locale)
+	_check((rat["state"] as Label).text == Loc.t("pokedex.catalog_only") and (rat["name"] as Label).text == Loc.pokemon_name("rattata"), "[%s] seen state shows name" % locale)
 	_check((abra["state"] as Label).text == Loc.t("progress.dex.state.unseen") and (abra["name"] as Label).text == Loc.t("progress.dex.unknown_name"), "[%s] unseen state hides name" % locale)
 	_check((abra["icon"] as TextureRect).modulate != (cat["icon"] as TextureRect).modulate and (rat["icon"] as TextureRect).modulate != (cat["icon"] as TextureRect).modulate, "[%s] three states visually distinct" % locale)
 	(cat["button"] as Button).pressed.emit()
@@ -457,10 +457,9 @@ func _test_hub(locale: String) -> void:
 	_play(svc, "hard")
 	hub._show_pending_rewards()
 	await _frames()
-	_check(hub.dialog != null and hub.dialog.kind == "rewards", "[%s] reward dialog shown after a saved win" % locale)
+	_check(hub.dialog != null and hub.dialog.kind == "adventure_reward", "[%s] reward dialog recovers a saved discovery and mark" % locale)
 	var rtext := _texts(hub.dialog)
-	var line := Loc.t("progress.reward.mark_line", {"name": Loc.t("progress.reward.pve_name", {"difficulty": Loc.t("progress.difficulty.hard")})})
-	_check(rtext.contains(line) and rtext.contains(Loc.t("progress.reward.marks_now", {"marks": 2})) and rtext.contains(Loc.t("progress.reward.hint_marks", {"left": 1})), "[%s] reward dialog: win line, 2/3, win 1 more (%s)" % [locale, rtext])
+	_check(rtext.contains(Loc.t("progress.reward.dex_title")) and rtext.contains(Loc.t("progress.reward.mark_added", {"marks": 2})), "[%s] reward dialog shows both tracks (%s)" % [locale, rtext])
 	_check_layout(hub.dialog, "[%s] reward dialog" % locale, true)
 	(_find(hub.dialog, "Close") as Button).pressed.emit()
 	await _frames()
@@ -845,25 +844,28 @@ func _test_session(locale: String) -> void:
 	_check(solo.run_id != old_run and solo.run_id == str(svc.active_run().get("run_id", "")) and solo.get_banner() == "", "[%s] rematch begins a new run (%s → %s)" % [locale, old_run, solo.run_id])
 	await _frames()
 	_check(screen.coop_strip == null and solo.pve_strip_text() != "", "[%s] rematch keeps the field clear; session still names the new opponent (%s)" % [locale, solo.pve_strip_text()])
-	# 失败：不计进度，清空 active_run
 	sim2.finish("B")
 	solo.update(0.1)
-	_check(solo.get_banner() == Loc.t("progress.battle.pve_lost") and svc.active_run().is_empty() and int((svc.pve_stats()["hard"] as Dictionary).get("losses", 0)) == 1 and int(svc.egg_marks()) == 1, "[%s] loss: no progress, run cleared (%s)" % [locale, solo.get_banner()])
-	# 第二、三场胜利 → 第三场得蛋
+	_check(solo.get_banner() == Loc.t("progress.battle.mark", {"marks": 2, "left": 1})
+		and svc.active_run().is_empty() and int((svc.pve_stats()["hard"] as Dictionary).get("losses", 0)) == 1
+		and int(svc.egg_marks()) == 2, "[%s] loss awards the next mark (%s)" % [locale, solo.get_banner()])
 	solo.rematch()
 	(made[2] as FakeSim).finish("A")
 	solo.update(0.1)
-	_check(solo.get_banner() == Loc.t("progress.battle.mark", {"marks": 2, "left": 1}), "[%s] banner: egg progress 2/3, win 1 more (%s)" % [locale, solo.get_banner()])
-	solo.rematch()
-	(made[3] as FakeSim).finish("A")
-	solo.update(0.1)
 	var egg: Dictionary = outcomes[-1].get("egg", {})
-	_check(not egg.is_empty() and solo.get_banner() == Loc.t("progress.battle.egg", {"egg": EggUi.egg_label(str(egg["tier"])), "duration": EggUi.duration_text(int(egg["duration_sec"]))}), "[%s] third win banner shows the egg (%s)" % [locale, solo.get_banner()])
+	_check(not egg.is_empty() and solo.get_banner() == Loc.t("progress.battle.egg", {"egg": EggUi.egg_label(str(egg["tier"])), "duration": EggUi.duration_text(int(egg["duration_sec"]))}), "[%s] third completed battle banner shows the egg (%s)" % [locale, solo.get_banner()])
 	_check(solo.get_banner().contains(Loc.t("progress.egg.stars." + str(egg.get("tier", "common")))), "[%s] egg banner has tier stars" % locale)
+	screen._process(0.0)
+	await create_timer(1.95).timeout
+	var reward = screen.find_child("SaveDialog", false, false)
+	_check(reward != null and reward.kind == "adventure_reward" and str(outcomes[-1]["dex_form"]) != "",
+		"[%s] battle opens the two-part discovery and egg-mark reward" % locale)
+	if reward != null:
+		reward.buttons["Close"].pressed.emit()
 	# 保存失败：横幅提示去单人中心重试，不报奖励
 	solo.rematch()
 	mem.fail_writes = "quota_exceeded"
-	(made[4] as FakeSim).finish("A")
+	(made[3] as FakeSim).finish("A")
 	solo.update(0.1)
 	_check(solo.get_banner() == Loc.t("progress.battle.save_failed") and not bool(solo.last_outcome["ok"]) and bool(solo.last_outcome["retryable"]), "[%s] save failure: retry banner, no reward (%s)" % [locale, solo.get_banner()])
 	mem.fail_writes = ""

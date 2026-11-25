@@ -3,7 +3,7 @@ extends RefCounted
 # 孵蛋规则（纯数据与纯逻辑，不依赖 Node；docs/egg_hatching_progression.md、docs/v6_contract.md 第 1、4 节）：
 # - 奖励源 ID（每场唯一）：单人 pve:<run_id>；合作 coop:<battle_id>。旧版 stage:<id>:first_clear / daily:<日期>:<slot>
 #   只作为历史（claimed_egg_sources、旧蛋的 source_reward_id），不再发新奖励。
-# - 每次胜利 +1 印记并在 pending_win_quality 记下该场品质分（easy 0 / normal 1 / hard 2）；第 3 次胜利在同一次存档修改中：
+# - 每场完成的冒险和每场合作胜利 +1 印记。败局品质 0，胜场按难度 0 / 1 / 2；第 3 枚印记在同一次存档修改中：
 #   记录奖励源 → 按三场品质分之和查 quality_weights 抽稀有度 → 在该池未拥有进化线中抽取 → 生成蛋 →
 #   清空 pending_win_quality、egg_marks 归 0、egg_awards_count +1、更新 rare_drought（award_win）。
 # - 抽蛋：确定性随机数 = SHA-256(player_id + ":" + egg_awards_count) 派生（同一档同一序号结果唯一，重放不变）；
@@ -376,7 +376,7 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, qu
 	var u_tier := rng.next_unit()
 	var u_pick := rng.next_unit()
 	var u_encounter := rng.next_unit()
-	var avail := available_by_tier(doc, idx, parse_source(source_id)["kind"] != KIND_COOP)
+	var avail := available_by_tier(doc, idx, true)
 	var drought: int = int(doc.get("rare_drought", 0))
 	var rare_left: int = (avail.get(TIER_RARE, []) as Array).size()
 	var any_left := false
@@ -451,8 +451,8 @@ static func is_rewarded(doc: Dictionary, source_id: String) -> bool:
 
 # 记一场胜利（在同一次存档修改中完成：奖励源 / 印记 / 品质分 / 第三场抽蛋 / 计数 / 保底）。
 # 返回 {gained: 本次新记, already: 之前已记, egg_marks, pending_quality: 修改后的待计品质分, quality, egg: 本次获得的蛋（可能为空）}
-static func award_win(doc: Dictionary, source_id: String, difficulty: String, idx, at_iso: String, encountered: Array = []) -> Dictionary:
-	var q := quality_of(difficulty)
+static func award_win(doc: Dictionary, source_id: String, difficulty: String, idx, at_iso: String, encountered: Array = [], won: bool = true) -> Dictionary:
+	var q := quality_of(difficulty) if won else 0
 	if is_rewarded(doc, source_id):
 		return {"gained": false, "already": true, "egg_marks": int(doc.get("egg_marks", 0)), "pending_quality": pending_quality_of(doc).duplicate(),
 			"quality": q, "egg": egg_for_source(doc, source_id).duplicate()}
@@ -467,7 +467,10 @@ static func award_win(doc: Dictionary, source_id: String, difficulty: String, id
 	rewarded.append(source_id)
 	diffs[source_id] = difficulty
 	while rewarded.size() > MAX_REWARDED:
-		diffs.erase(str(rewarded.pop_front()))
+		var expired := str(rewarded.pop_front())
+		diffs.erase(expired)
+		var outcomes: Dictionary = doc.get("rewarded_pve_results", {})
+		outcomes.erase(expired)
 	var pending: Array = doc["pending_win_quality"]
 	pending.append(q)
 	var candidates: Array = doc.get("pending_encounter_families", [])
@@ -674,7 +677,7 @@ static func sanitize_into(raw: Dictionary, out: Dictionary, idx) -> Array:
 	out["tips_shown"] = tips
 	var legacy: Variant = raw.get("legacy_v1", false)
 	out["legacy_v1"] = legacy is bool and bool(legacy)
-	_sanitize_v3(raw, out)
+	_sanitize_v3(raw, out, idx)
 	return hatched_families
 
 
@@ -686,7 +689,7 @@ static func _safe_uint_dict(v: Variant, keys: Array) -> Dictionary:
 
 
 # 存档 v3（随机 AI 挑战）字段：待计品质分、单人对局序号、进行中对局、最近模板、已发奖源、统计
-static func _sanitize_v3(raw: Dictionary, out: Dictionary) -> void:
+static func _sanitize_v3(raw: Dictionary, out: Dictionary, idx) -> void:
 	# 待计品质分：长度恒等于 egg_marks（多出的取最近几场；不足的在前面补 0 = 旧档 / 无法确认的印记按简单计）
 	var marks: int = int(out["egg_marks"])
 	var quality: Array = []
@@ -718,6 +721,16 @@ static func _sanitize_v3(raw: Dictionary, out: Dictionary) -> void:
 		var dv: Variant = (raw_d as Dictionary).get(src, "") if raw_d is Dictionary else ""
 		diffs[src] = str(dv) if is_difficulty(dv) else ""
 	out["rewarded_difficulty"] = diffs
+	var outcomes := {}
+	var raw_outcomes: Variant = raw.get("rewarded_pve_results", {})
+	if raw_outcomes is Dictionary:
+		for src in rewarded:
+			var result: Variant = raw_outcomes.get(src)
+			if not str(src).begins_with("pve:") or not result is Dictionary or not result.get("won") is bool:
+				continue
+			var form: String = idx.map_form(str(result.get("dex_form", "")))
+			outcomes[src] = {"won": result["won"], "dex_form": form if idx.has_form(form) else ""}
+	out["rewarded_pve_results"] = outcomes
 	# 单人序号：已结算序号单调、签发序号不小于已结算与进行中的序号
 	var settled: int = _uint(raw.get("pve_settled_seq", 0))
 	var issued: int = maxi(_uint(raw.get("pve_run_seq", 0)), settled)
@@ -871,7 +884,7 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 	for key in ["eggs", "claimed_egg_sources", "pending_coop_results", "time_anomalies", "tips_shown", "rewarded_run_ids", "pending_win_quality"]:
 		if not out.get(key) is Array:
 			out[key] = []
-	for key in ["rewarded_difficulty", "last_template", "pve_stats"]:
+	for key in ["rewarded_difficulty", "rewarded_pve_results", "last_template", "pve_stats"]:
 		if not out.get(key) is Dictionary:
 			out[key] = {}
 	var by_id := {}
@@ -896,6 +909,7 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 	var out_list: Array = (out["rewarded_run_ids"] as Array).duplicate()
 	var mine_list: Array = mine.get("rewarded_run_ids", []) if mine.get("rewarded_run_ids", []) is Array else []
 	var mine_diffs: Dictionary = mine.get("rewarded_difficulty", {}) if mine.get("rewarded_difficulty", {}) is Dictionary else {}
+	var mine_outcomes: Dictionary = mine.get("rewarded_pve_results", {})
 	var anchor := -1
 	var complete: bool = out_list.size() < MAX_REWARDED
 	if not complete and not out_list.is_empty():
@@ -911,7 +925,10 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 			continue
 		var mine_egg := egg_for_source(mine, src)
 		var at: String = str(mine_egg.get("awarded_at_utc", out.get("updated_at", UNKNOWN_TIME))) if not mine_egg.is_empty() else str(out.get("updated_at", UNKNOWN_TIME))
-		award_win(out, src, diff, idx, at)
+		var outcome: Dictionary = mine_outcomes.get(src, {})
+		award_win(out, src, diff, idx, at, [], bool(outcome.get("won", true)))
+		if not outcome.is_empty():
+			out["rewarded_pve_results"][src] = outcome.duplicate()
 		var pending_show: Variant = mine.get("unannounced_rewards", [])
 		if pending_show is Array and (pending_show as Array).has(src) and out.get("unannounced_rewards") is Array and not (out["unannounced_rewards"] as Array).has(src):
 			(out["unannounced_rewards"] as Array).append(src)

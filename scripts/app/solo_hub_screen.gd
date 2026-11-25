@@ -526,7 +526,11 @@ func _show_pending_rewards() -> void:
 		_show_pending_tip()
 		return
 	var dlg := _open_dialog()
-	dlg.show_rewards(progress, icons, rewards)
+	var reward: Dictionary = rewards[0]
+	if rewards.size() == 1 and (not str(reward.get("dex_form", "")).is_empty() or reward.get("dex_complete", false)):
+		dlg.show_adventure_reward(progress, icons, reward)
+	else:
+		dlg.show_rewards(progress, icons, rewards)
 	dlg.eggs_requested.connect(show_eggs)
 	dlg.closed.connect(_show_pending_tip.call_deferred)
 

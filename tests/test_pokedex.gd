@@ -335,8 +335,8 @@ func _test_screen(locale: String) -> void:
 	dex.open_detail("rattata", false)
 	await _frames()
 	text = _texts(dex.detail)
-	_check(text.contains(Loc.pokemon_name("rattata")) and dex.detail.find_child("Stats", true, false) == null and text.contains(Loc.t("pokedex.detail.locked_battle")), "[%s] seen: name, no battle stats" % locale)
-	_check(text.contains(Loc.t("pokedex.detail.source.egg")) and text.contains("★"), "[%s] seen: egg source + rarity" % locale)
+	_check(text.contains(Loc.pokemon_name("rattata")) and dex.detail.find_child("Stats", true, false) == null and text.contains(Loc.t("pokedex.catalog_only.detail")), "[%s] catalog-only: seen name and unavailable message, no battle stats" % locale)
+	_check(not text.contains(Loc.t("pokedex.detail.source.egg")), "[%s] catalog-only: no playable acquisition path shown" % locale)
 	_check(not text.contains("官方") and not text.to_lower().contains("official"), "[%s] seen: rarity has no official-rarity note" % locale)
 	_check_layout(dex.detail, "[%s] detail (seen)" % locale, true)
 	# 未遇见：剪影、无名字、无属性、无稀有度

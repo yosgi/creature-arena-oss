@@ -534,7 +534,7 @@ func _test_remote_create_flow() -> void:
 			logger.lines.remove_at(i)
 			mismatch_warns += 1
 	_check(mismatch_warns == 1, "config mismatch warned once (%d)" % mismatch_warns)
-	remote._check_config_hash(BattleConfig.load_default().fingerprint())
+	remote._check_config_hash(BattleConfig.load_default().for_adventure().fingerprint())
 	_check(not remote.config_mismatch, "matching config_hash -> no mismatch")
 	_cur().push({"t": "events", "tick": 6, "events": [{"type": "projectile_launched", "tick": 6}, {"type": "unit_damaged", "tick": 6}]})
 	_cur().push({"t": "snapshot", "tick": 7, "state": {"tick": 7}})
@@ -816,12 +816,10 @@ func _test_menu_screen() -> void:
 	await process_frame
 	var hits: Array = []
 	menu.solo_requested.connect(func() -> void: hits.append("solo"))
-	menu.random_requested.connect(func() -> void: hits.append("random"))
 	menu.friend_requested.connect(func() -> void: hits.append("friend"))
 	menu.solo_button.pressed.emit()
-	menu.random_button.pressed.emit()
 	menu.friend_button.pressed.emit()
-	_check(hits == ["solo", "random", "friend"], "menu entries emit their signals")
+	_check(hits == ["solo", "friend"], "menu entries emit their signals")
 	_check(menu.solo_button.size.is_equal_approx(menu.friend_button.size) and menu.solo_button.size.y >= 110.0, "two equal, large entries (%s / %s)" % [menu.solo_button.size, menu.friend_button.size])
 	menu.queue_free()
 	await process_frame
@@ -1100,7 +1098,7 @@ func _test_language_switch_keeps_session() -> void:
 # v3 快照经网络编码后由远程镜像（真实 BattleSim，不推进）还原：镜像再导出的快照与服务端快照一致，
 # 且包含 v3 字段（伙伴、木桶、进化阶段、职业、状态）。
 func _test_remote_mirror_v3_snapshot() -> void:
-	var config = BattleConfig.load_default()
+	var config = BattleConfig.load_default().for_adventure()
 	var server_sim = BattleSim.new(config, 4242)
 	server_sim.set_tactics_enabled("player", true)
 	server_sim.set_tactics_enabled("opponent", true)
@@ -1766,18 +1764,7 @@ func _test_solo_hub_entry() -> void:
 	app.screen.emit_signal("back_requested")
 	await process_frame
 	_check(app.screen.get_script() == MenuScreen, "hub back -> menu")
-	app.screen.random_button.pressed.emit()
-	await process_frame
-	_check(app.screen.get_script() == BattleScreen and app.session != null and app.session.is_random_battle(),
-		"random entry starts a full-roster battle")
-	if app.session != null:
-		_check(stub.begin_calls.is_empty() and app.session.progress == null, "random battle never starts an adventure run")
-		app.session.rematch()
-		await process_frame
-		_check(app.screen.hud._result_button_label("rematch") == Loc.t("battle.result.reroll"), "random result explains that rematch rerolls")
-		app.session.leave()
-		await process_frame
-	_check(app.screen.get_script() == MenuScreen, "random battle exits to menu")
+	_check(app.screen.find_child("RandomBattle", true, false) == null, "retired random battle has no menu entry")
 	# 自由练习：所选队伍上场，结束回单人中心
 	app.show_solo_hub()
 	app.screen.emit_signal("start_practice", ["bulbasaur", "pikachu", "squirtle"])

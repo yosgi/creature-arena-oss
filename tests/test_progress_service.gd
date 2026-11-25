@@ -266,7 +266,7 @@ func _play(svc, difficulty: String, team: String = "A") -> Dictionary:
 func _invariant(doc: Dictionary) -> bool:
 	var wins := 0
 	for d in doc["pve_stats"]:
-		wins += int(doc["pve_stats"][d]["wins"])
+		wins += int(doc["pve_stats"][d]["wins"]) + int(doc["pve_stats"][d]["losses"])
 	return wins == 3 * (doc["eggs"] as Array).size() + int(doc["egg_marks"]) and (doc["pending_win_quality"] as Array).size() == int(doc["egg_marks"])
 
 
@@ -398,30 +398,41 @@ func _test_settle_rules() -> void:
 	var dup: Dictionary = svc.settle_pve(rid, sim)
 	_check(bool(dup["ok"]) and bool(dup["already"]) and not bool(dup["mark_gained"]) and int(svc.data()["revision"]) == rev + 1 and svc.egg_marks() == 1, "duplicate settle -> already, nothing written")
 	var shown: Array = svc.take_unshown_rewards()
-	_check(shown.size() == 1 and shown[0] == {"source_id": "pve:" + rid, "kind": "pve", "difficulty": "hard", "quality": 2, "mark_gained": true, "egg": {}}, "reward queued for display after the write (%s)" % [shown])
+	var discovery := str(won["dex_form"])
+	_check(not discovery.is_empty() and svc.dex_state(discovery) == "seen"
+		and not svc.is_family_unlocked(svc.content.family_of(discovery)), "discovery reveals a form without granting its roster slot")
+	_check(shown.size() == 1 and shown[0]["source_id"] == "pve:" + rid and shown[0]["kind"] == "pve"
+		and shown[0]["quality"] == 2 and shown[0]["dex_form"] == discovery and shown[0]["mark_gained"], "both rewards are queued after one write")
 	_check(svc.take_unshown_rewards().is_empty(), "rewards displayed once")
 	# 刷新后：旧 run_id 报告已结算，不再发奖
 	var fresh = _service(mem)
 	var after: Dictionary = fresh.settle_pve(rid, OutcomeSim.new())
 	_check(bool(after["ok"]) and bool(after["already"]) and bool(after["won"]) and fresh.egg_marks() == 1, "after refresh the old run reports already settled (%s)" % [after])
-	# 失败局：清空 active_run、losses +1、不给印记；之后可立即再战
-	var loss: Dictionary = _play(fresh, "easy", "B")
-	_check(bool(loss["ok"]) and not bool(loss["won"]) and not bool(loss["mark_gained"]) and fresh.egg_marks() == 1 and fresh.active_run().is_empty() and int(fresh.pve_stats()["easy"]["losses"]) == 1, "loss: run closed, no mark")
-	_check(fresh.take_unshown_rewards().is_empty(), "loss queues no reward")
-	var lost_again: Dictionary = fresh.settle_pve(str(loss["run_id"]), OutcomeSim.new())
-	_check(bool(lost_again["ok"]) and bool(lost_again["already"]), "lost run settled again in the same session -> already")
-	_check(str(_service(mem).settle_pve(str(loss["run_id"]), OutcomeSim.new())["error"]) == "unknown_battle", "lost run after refresh is unknown (no reward possible)")
-	# 再赢两场（简单 + 普通）→ 恰得 1 蛋，品质分之和 2 + 0 + 1 = 3
-	var w2: Dictionary = _play(fresh, "easy")
-	var w3: Dictionary = _play(fresh, "normal")
-	_check(int(w2["egg_marks"]) == 2 and w2["pending_quality"] == [2, 0], "second win 2/3")
-	var egg: Dictionary = w3["egg"]
-	_check(bool(w3["mark_gained"]) and int(w3["egg_marks"]) == 0 and (w3["pending_quality"] as Array).is_empty() and not egg.is_empty() and not egg.has("family_id") and (fresh.data()["eggs"] as Array).size() == 1, "third win -> exactly 1 egg, marks and pending quality reset")
+	var loss: Dictionary = _play(fresh, "hard", "B")
+	_check(loss["ok"] and not loss["won"] and loss["mark_gained"] and loss["quality"] == 0 and fresh.egg_marks() == 2
+		and fresh.pending_win_quality() == [2, 0] and fresh.active_run().is_empty()
+		and int(fresh.pve_stats()["hard"]["losses"]) == 1, "loss completes the run and grants a base-quality mark")
+	var new_discovery := str(loss["dex_form"])
+	_check(not new_discovery.is_empty() and new_discovery != discovery and fresh.is_form_seen(new_discovery),
+		"loss reveals a different missing Pokédex entry")
+	var reloaded = _service(mem)
+	var recovered: Array = reloaded.take_unshown_rewards()
+	_check(recovered.size() == 1 and recovered[0]["dex_form"] == new_discovery and not recovered[0]["won"],
+		"reward presentation survives reloading after a loss")
+	var duplicate: Dictionary = reloaded.settle_pve(str(loss["run_id"]), OutcomeSim.new())
+	_check(duplicate["ok"] and duplicate["already"] and not duplicate["won"] and not duplicate["mark_gained"]
+		and reloaded.egg_marks() == 2, "reloaded loss is idempotent")
+	fresh = reloaded
+	var third: Dictionary = _play(fresh, "normal")
+	var egg: Dictionary = third["egg"]
+	_check(third["mark_gained"] and int(third["egg_marks"]) == 0 and (third["pending_quality"] as Array).is_empty()
+		and not egg.is_empty() and not egg.has("family_id") and (fresh.data()["eggs"] as Array).size() == 1,
+		"third completed battle makes exactly one egg")
 	var saved_egg: Dictionary = (fresh.data()["eggs"] as Array)[0]
 	var reloaded_egg: Dictionary = (_service(mem).data()["eggs"] as Array)[0]
 	_check(str(saved_egg["tier"]) == fresh.content.tier_of_family(str(saved_egg["family_id"])) and saved_egg == reloaded_egg,
 		"egg tier and family persist after encounter-weighted draw")
-	_check(_invariant(fresh.data()), "invariant: wins = 3 x eggs + marks, pending quality size = marks")
+	_check(_invariant(fresh.data()), "invariant: completed battles = 3 x eggs + marks, pending quality size = marks")
 	_check(fresh.pending_tips() == ["incubator"], "first egg -> incubator tip")
 
 
@@ -461,9 +472,10 @@ func _test_settle_failure_retry() -> void:
 	mem.fail_writes = "write_failed"
 	_check(not bool(svc.settle_pve(str(b3["run_id"]), sim3)["ok"]), "loss write fails")
 	mem.fail_writes = ""
+	var retry: Array = svc.retry_unsettled()
 	svc.retry_unsettled()
-	svc.retry_unsettled()
-	_check(int(svc.pve_stats()["normal"]["losses"]) == 1 and svc.active_run().is_empty() and svc.egg_marks() == 2, "loss retry records one loss")
+	_check(int(svc.pve_stats()["normal"]["losses"]) == 1 and svc.active_run().is_empty() and svc.egg_marks() == 0
+		and retry.size() == 1 and retry[0]["mark_gained"] and not retry[0]["egg"].is_empty(), "loss retry awards the third mark and egg exactly once")
 
 
 # 读回校验失败（读回内容被篡改，回滚判定"主键不是本次写入"而不动它）：主存档已是本次写入 →

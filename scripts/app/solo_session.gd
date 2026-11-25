@@ -37,7 +37,6 @@ var match_index := 0
 
 # 随机挑战 / 练习参数
 var progress = null           # progress_service.gd（随机挑战模式）
-var random_battle := false
 var pve_difficulty := ""      # 非空 = 随机挑战模式
 var run_id := ""
 var encounter: Dictionary = {}
@@ -68,27 +67,16 @@ func _init(p_config = null, p_sim_factory: Callable = Callable()) -> void:
 
 # 立即练习：使用编队结果，对手为配置中的默认队伍
 func setup_practice(team: Array) -> void:
-	random_battle = false
 	pve_difficulty = ""
 	progress = null
 	player_team = team.duplicate()
 
 
-func setup_random() -> void:
-	setup_practice([])
-	random_battle = true
-
-
 # 随机 AI 挑战：begin_result 为 progress.begin_pve(difficulty) 的成功结果（ok = true）
 func setup_pve(p_progress, begin_result: Dictionary) -> void:
-	random_battle = false
 	progress = p_progress
 	pve_difficulty = str(begin_result.get("difficulty", ""))
 	_pending_begin = begin_result.duplicate(true)
-
-
-func is_random_battle() -> bool:
-	return random_battle
 
 
 func is_pve() -> bool:
@@ -188,20 +176,7 @@ func _new_match() -> void:
 	if config == null and not sim_factory.is_valid():
 		config = BattleConfig.load_default()
 	var rng_seed: int = fixed_seed + match_index if fixed_seed != 0 else int(Time.get_unix_time_from_system()) + match_index
-	if random_battle:
-		var rng := RandomNumberGenerator.new()
-		if fixed_seed == 0:
-			rng.randomize()
-			rng_seed = rng.seed
-		else:
-			rng.seed = rng_seed
-		var pool: Array = config.section("creatures").keys()
-		var picked: Array = []
-		for slot in mini(pool.size(), 6):
-			picked.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-		player_team = picked.slice(0, 3)
-		opponent_team = picked.slice(3, 6)
-	elif is_pve():
+	if is_pve():
 		var begin: Dictionary = _pending_begin
 		_pending_begin = {}
 		if begin.is_empty():
@@ -313,7 +288,7 @@ func _apply_opening_terrain() -> void:
 
 
 func _apply_tactics() -> void:
-	if sim == null or (tactics_profile == "" and not is_pve() and not random_battle):
+	if sim == null or (tactics_profile == "" and not is_pve()):
 		return
 	if sim.has_method("set_tactics"):
 		sim.set_tactics("opponent", opponent_tactics, resolve_profile(tactics_profile))
@@ -382,16 +357,16 @@ func _on_battle_ended(ev: Dictionary) -> void:
 	if run_id != "":
 		# 胜负都结算：失败也清空 active_run（losses +1）；胜负以绑定的 sim 为准
 		var res: Dictionary = progress.settle_pve(run_id, sim)
-		for k in ["ok", "won", "already", "mark_gained", "egg_marks", "pending_quality", "quality", "egg", "error", "retryable", "source_id"]:
+		for k in ["ok", "won", "already", "mark_gained", "egg_marks", "pending_quality", "quality", "egg", "error", "retryable", "source_id", "dex_form", "dex_complete"]:
 			if res.has(k) and res[k] != null:
 				outcome[k] = res[k]
-		_set_banner_for(res, won)
+		_set_banner_for(res)
 	last_outcome = outcome
 	settled.emit(outcome)
 
 
 # 结算横幅：只在写入 / 读回成功后展示孵蛋进度与蛋；失败时如实说明（可重试 → 去单人中心重试）
-func _set_banner_for(res: Dictionary, event_won: bool) -> void:
+func _set_banner_for(res: Dictionary) -> void:
 	if not bool(res.get("ok", false)):
 		if bool(res.get("retryable", false)):
 			_set_banner("progress.battle.save_failed")
@@ -401,9 +376,6 @@ func _set_banner_for(res: Dictionary, event_won: bool) -> void:
 		return
 	if bool(res.get("already", false)):
 		_set_banner("progress.battle.pve_already")
-		return
-	if not bool(res.get("won", event_won)):
-		_set_banner("progress.battle.pve_lost")
 		return
 	var egg: Variant = res.get("egg", {})
 	if egg is Dictionary and not (egg as Dictionary).is_empty():

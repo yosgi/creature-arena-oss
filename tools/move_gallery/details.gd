@@ -1,0 +1,310 @@
+extends RefCounted
+## Localized technical notes for the gallery's expandable panel.
+
+const Loc := preload("res://scripts/i18n/loc.gd")
+const Config := preload("res://scripts/battle/battle_config.gd")
+const Sim := preload("res://scripts/battle/battle_sim.gd")
+const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
+
+const VISUALS := {
+	"cleave": ["沿身前划出宽弧，刀痕对应近战覆盖方向。", "A broad slash marks the direction covered by the swing."],
+	"thrust": ["刺击集中在身前狭长的方向，侧面留有空位。", "A narrow forward strike leaves space to either side."],
+	"spin": ["环形动作扫过施法者周围，靠近时才会进入攻击范围。", "A circular swing covers the space around the caster."],
+	"combo": ["攻击分段出现。后续每一段都会重新检查目标是否仍在范围内。", "Strikes appear in separate beats. Each beat checks whether the target is still in reach."],
+	"dash": ["起手提示冲刺方向。攻击沿冲刺路径判定。", "The windup indicates the dash direction. Hits are checked along the charge path."],
+	"fan": ["弹道向两翼散开。靠近扇面交汇处时，更容易被多发命中。", "Shots spread out to either side. Staying near their origin makes multiple hits more likely."],
+	"stagger": ["弹道错开节拍射出，落点仍由每一发独立判定。", "Shots leave in staggered beats and land independently."],
+	"burst": ["弹道按节拍连续发射，每发分别命中。", "A timed burst fires individual shots that hit separately."],
+	"fork": ["留意主弹在半途的分裂闪光，分叉后可沿两翼的弹道判断走位。", "Watch for the flash where the main shot splits and follow each side path."],
+	"return": ["飞出的弹道会转弯折返，两段都要留意行进方向。", "The projectile curves back. Watch the direction of the outward and returning paths."],
+	"ricochet": ["弹道撞到场边时改变方向，折返后的路径仍可命中。", "The projectile changes direction at the wall and can still hit on the rebound."],
+	"homing": ["弹道在飞行中逐渐转向，拐弯轨迹能看出它的追踪方向。", "The projectile turns in flight. Its curved trail shows where it is steering."],
+	"curve": ["弧形弹道先偏转再前进，留意弯曲轨迹。", "The shot bends as it travels. Follow its curved trail."],
+	"wave": ["波前沿地面向前推进，命中取决于波前经过的位置。", "The wave advances across the ground and hits along its path."],
+	"dart": ["实体弹道飞向目标，可以沿飞行方向躲开。", "The visible projectile travels toward the target along a dodgeable path."],
+	"beam": ["预警线标出出光方向，出线可躲开；遇到另一束光时交点会出现对波。", "The warning marks where the beam fires. Crossing beams can clash."],
+	"ribbon": ["亮水带先铺开再收回，收回时仍踩在水带上才会被拉近。", "The water ribbon spreads and retracts. Only targets still in its lane are pulled."],
+	"bomb": ["先标落点，延迟后才在圆形范围内结算。", "A ground marker shows where the delayed circular impact will land."],
+	"breath": ["吐息沿扇面持续扫过，命中只发生在当前覆盖的方向。", "A sustained cone sweeps across the arena and hits along its current angle."],
+	"shell_spin": ["收壳后不断旋转，贴近壳体有可能连续受击。", "The caster spins inside its shell, repeatedly striking nearby enemies."],
+	"orbiting_blades": ["刀刃沿周身回转，效果持续期间可多次命中近处目标。", "Blades orbit the caster and repeatedly threaten nearby targets."],
+	"body_drop": ["起跳后在落点砸地，以落地冲击判定命中。", "The leap sets up a body slam at the landing point."],
+	"rebound_combo": ["施法者在目标附近交替换位，每次折返各判定一击。", "The caster alternates sides around the target, with a separate hit on each pass."],
+	"copy_echo": ["本体先击，随后复制出的身影沿原攻击区域接力。", "The caster strikes first, then the copy follows up in the marked area."],
+	"tail_wave": ["摆尾带出宽扇形浪花，后续水花沿同一方向展开。", "A tail sweep sends a broad fan of water along the marked direction."],
+	"fox_fire": ["火团先在周身分散，再转向追击，留意侧面来弹。", "Flames form around the caster and turn toward the target from different sides."],
+	"ward": ["施法后目标身上会出现护盾，受击时可观察护盾反馈。", "A ward appears on the recipient and reacts when they are hit."],
+	"toss": ["近身抓取后升空，落地时才结算重击。", "The target is grabbed up close, lifted and hit on landing."],
+	"spikes": ["地面落点会依次亮起，尖刺或落雷随节拍分段出现。", "Ground markers light in sequence before the individual impacts."],
+	"quake": ["地裂沿预警范围依次抬起，避开后续落点可以少吃伤害。", "The ground erupts in stages across the warning. Each later impact can be avoided."],
+	"storm": ["范围内分段爆发，离开当前覆盖区域可以减少后续受击。", "The area pulses in stages. Leaving it avoids subsequent hits."],
+	"ring": ["攻击从中心向外扩散，留意亮起的环带。", "The attack expands outward. Watch for the active ring."],
+	"delayed": ["标记处先蓄力，再按节拍出现落点效果。", "The marked area charges up before the timed impact."],
+	"orb": ["能量向标记处聚拢，随后在落点爆开。", "Energy gathers at the marker before the impact."],
+	"channel": ["光束会持续一段时间，每次伤害判定各自结算。", "The beam persists and checks damage at separate intervals."],
+	"laser": ["高亮束线显示光束的当前路径，持续期间要跟着变化走位。", "The bright beam shows its current path as it fires."],
+	"cannon": ["短暂停顿后发射一发重弹，重弹到达对手时才结算命中。", "A charge releases one heavy shot that hits when it reaches the target."],
+	"healing": ["治疗效果出现在被回复的单位或治疗区内。", "Healing appears on the recipient or inside the healing area."],
+	"strike": ["出手时出现集中的冲击或斩痕，命中反馈紧跟释放。", "The release is followed immediately by its focused impact."],
+}
+
+const SPECIAL_VISUALS := {
+	"canon_future_sight@mew": ["念力残影逐步聚拢，最后都落在同一个标记。", "Psychic afterimages converge on the same marked spot."],
+	"canon_future_sight@mewtwo": ["念力向标记中心压紧，短暂停顿后集中爆发。", "Psychic energy compresses at the marked center before a sharp impact."],
+	"johto_meganium_synthesis@meganium": ["阳光覆盖的范围每隔一拍亮一下，同时治疗友方并伤害敌方。", "Sunlight pulses in the marked area, healing allies and damaging enemies with each pulse."],
+	"johto_celebi_trick_room": ["地上的区域边界固定，单位进出边缘时会改变出手节拍。", "The field stays in place. Crossing its boundary changes a unit's attack cadence."],
+	"adventure_alternating_jabs": ["左右交替出拳，四次拳迹各对一段命中，最后一拳的冲击稍重。", "Four alternating punch trails mark the individual hits, with a heavier last impact."],
+	"canon_megahorn@nidoking": ["紫色螺旋在尖角前旋转，随尼多王一起突进；顶中后对手会被推开。", "A violet drill spins ahead of Nidoking's horn. The charge shoves its target on contact."],
+	"adventure_rolling_boulder": ["五块石头从前方散成扇面，近身可能吃到多块。", "Five rocks spread in a fan. Close targets can be struck by several."],
+	"johto_chikorita_reflect": ["身前出现半透明反射壁。拦住弹道时亮一下，回弹尾迹变成防守方的颜色。", "A translucent wall flashes on contact. The reflected trail takes on the defender's color."],
+	"adventure_tandem_strike": ["幼崽先沿侧面打轻拳，随后袋兽本体补一记更重的直拳。", "The joey leads with a lighter strike from the side. Kangaskhan follows with a heavier straight punch."],
+	"johto_tyranitar_sand_tomb": ["低矮沙圈贴着班基拉斯移动，敌人走出沙圈就脱离后续伤害。", "The low sand ring moves with Tyranitar. Enemies take no further ticks once they leave it."],
+	"curated_lapras_ice_beam": ["一束窄冰光短闪，和长时间扫射的大招很好区分。", "A narrow flash of ice distinguishes this short beam from Lapras's sustained ultimate."],
+	"canon_ice_beam@lapras": ["宽冰束以有限速度扫射，地上的浅霜提示已经扫过的位置。", "The wider ice beam sweeps at a limited turn rate, leaving a pale frost trail behind."],
+}
+
+
+const BEAM_LAYOUTS := {
+	"twin": ["两束并排扫过，走位时要留意两条光路。", "Two parallel beams sweep side by side."],
+	"fan": ["三束分向展开，分别覆盖中路和两翼。", "Three rays spread outward, covering the center and both flanks."],
+	"segmented": ["同一方向分成三段，束段之间留有空隙。", "Three separate segments leave gaps along the same line."],
+	"bounce": ["束线碰到场边会折向另一边，回折段也能命中。", "The beam changes direction at the wall and can hit along the reflected segment."],
+}
+
+
+static func signature_effect(config, family: String, stage: int) -> Dictionary:
+	var sim := Sim.new(config, 1, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "roster": [family], "start_stage": stage},
+		{"side": "opponent", "roster": ["lapras"]},
+	]})
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	caster.state = "idle"
+	target.state = "idle"
+	target.position = caster.position + Vector2(48.0, 0.0)
+	var tele := sim.start_signature(caster, caster.signature_move_id, target.position)
+	Ultimate.activate(sim, caster, tele)
+	return sim.ultimate_effects[0] if not sim.ultimate_effects.is_empty() else {}
+
+
+static func build(config, unit, move_id: String, move: Dictionary, profile: Dictionary, effect: Dictionary, english: bool) -> Dictionary:
+	Loc.set_locale("en" if english else "zh_CN")
+	var damage: Array = []
+	var visuals: Array = []
+	var kind := String(profile.get("kind", move.get("kind", "")))
+	var signature: bool = move_id == unit.signature_move_id
+	var power := float(move.get("power", 0.0))
+	var element := String(move.get("type", "normal"))
+	var power_text := _number(power) if power > 0.0 else ("No direct damage" if english else "无直接伤害")
+	_fact(damage, english, "属性", "Type", Loc.t("type." + element))
+	_fact(damage, english, "基础威力", "Base power", power_text)
+	if not signature and power > 0.0 and move.get("kind") in ["melee", "projectile", "dash", "volley"]:
+		var multiplier: float = config.get_float("combat", "basic_attack_damage_mult", 1.0)
+		_fact(damage, english, "普通招式倍率", "Regular move multiplier", _percent(multiplier))
+	if signature:
+		_signature_facts(damage, move, effect, power, english)
+	else:
+		_regular_facts(damage, config, move, profile, kind, english)
+	_add_status(damage, config, move, profile, english)
+	_add_followup(damage, config.section("adventure_followups").get(unit.form_id, {}), move_id, english)
+	var cooldown: float = Config.signature_charge_seconds(config.card("signature"), config.section("combat"), unit.evolution_stage, unit.speed) if signature else config.move_cooldown_seconds(move, unit.speed)
+	if cooldown > 0.0:
+		_fact(damage, english, "大招充能" if signature else "招式冷却", "Ultimate charge" if signature else "Cooldown", _seconds(cooldown, english))
+	var windup := float(move.get("windup", 0.0))
+	if windup > 0.0:
+		_fact(visuals, english, "出手前摇", "Windup", _seconds(windup, english))
+	var delay := float(profile.get("delay", 0.0))
+	if delay > 0.0:
+		_fact(visuals, english, "预警后的额外延迟", "Delay after the cue", _seconds(delay, english))
+	var geometry := String(move.get("ultimate_pattern", kind)) if signature else kind
+	var cue: Array = SPECIAL_VISUALS.get(move_id + "@" + String(unit.form_id), SPECIAL_VISUALS.get(move_id, VISUALS.get(geometry, [])))
+	if cue.is_empty():
+		cue = _fallback_cue(move)
+	_fact(visuals, english, "动图看点", "What to watch", String(cue[1 if english else 0]))
+	var layout: Array = BEAM_LAYOUTS.get(move.get("beam_layout", ""), [])
+	if not layout.is_empty():
+		_fact(visuals, english, "光束形态", "Beam layout", layout[1 if english else 0])
+	var beam_burst := float(move.get("beam_burst_seconds", 0.0))
+	if beam_burst > 0.0:
+		_fact(visuals, english, "每次亮束", "Each beam burst", _seconds(beam_burst, english))
+	if bool(move.get("beam_guardable", false)) and geometry in ["laser", "channel"]:
+		_fact(visuals, english, "可对波", "Beam clash", "Opposing beams can meet at the visible crossing." if english else "光束相遇时，交点会亮起并进入对波。")
+	return {"damage": damage, "visuals": visuals, "show_formula_note": power > 0.0}
+
+
+static func _regular_facts(rows: Array, config, move: Dictionary, profile: Dictionary, kind: String, english: bool) -> void:
+	var scale := float(profile.get("scale", move.get("burst_damage_scale", 0.45) if kind == "burst" else 1.0))
+	var count := int(profile.get("count", move.get("count", move.get("burst_count", 1))))
+	var interval := float(profile.get("interval", 0.0))
+	var spread := float(profile.get("spread", move.get("spread_deg", 0.0)))
+	var grouped := kind in ["fan", "fox_fire"] or (kind in ["stagger", "volley"] and spread != 0.0) \
+		or (kind == "projectile" and int(move.get("burst_count", 1)) > 1 and float(move.get("burst_step_deg", 12.0)) != 0.0)
+	if grouped and count > 1:
+		var ranged_scale := float(move.get("burst_damage_scale", 0.45)) if kind == "projectile" else scale
+		var values: Array = []
+		for i in count:
+			values.append(ranged_scale * float(Sim.SCATTER_DAMAGE[mini(i, Sim.SCATTER_DAMAGE.size() - 1)]))
+		_fact(rows, english, "弹道数量", "Projectiles", str(count))
+		_fact(rows, english, "同轮命中同一目标", "Successive hits on one target", _scales(values))
+	elif kind == "fork":
+		_fact(rows, english, "两翼单发倍率", "Each side shot", _percent(scale * float(profile.get("split_scale", 1.0))))
+		if profile.has("split_center_scale"):
+			_fact(rows, english, "分裂后中路倍率", "Center shot after the split", _percent(scale * float(profile["split_center_scale"])))
+		_fact(rows, english, "同目标连中修正", "Same-target hit adjustment", _scales(Sim.SCATTER_DAMAGE.slice(0, 3)))
+	elif kind in ["combo", "ribbon"]:
+		var values: Array = []
+		values.resize(count - 1 if kind == "combo" else 1)
+		values.fill(scale)
+		values.append(float(profile.get("finisher_scale", scale)))
+		_fact(rows, english, "逐段倍率", "Hit scales in order", _scales(values))
+	elif profile.get("trap_only", false) and profile.get("field") in ["sand_trap", "fire_vortex"]:
+		var fire: bool = profile["field"] == "fire_vortex"
+		_fact(rows, english, "持续伤害", "Periodic damage", _percent(0.30 if fire else 0.18))
+		_fact(rows, english, "伤害间隔", "Damage interval", _seconds(0.40 if fire else 0.70, english))
+	elif scale != 1.0 and float(move.get("power", 0.0)) > 0.0:
+		_fact(rows, english, "单段倍率", "Per-hit scale", _percent(scale))
+	if interval > 0.0:
+		_fact(rows, english, "间隔", "Interval", _seconds(interval, english))
+	var duration := float(profile.get("field_duration", profile.get("duration", 0.0)))
+	if kind == "rebound_combo":
+		_fact(rows, english, "随机连击", "Random combo length", "3–5 hits" if english else "3～5 击")
+	elif duration > 0.0:
+		_fact(rows, english, "效果持续", "Effect duration", _seconds(duration, english))
+		if kind in Ultimate.REGULAR_EFFECTS and interval > 0.0:
+			var checks := floori((duration + 0.000001) / interval) + (1 if kind == "copy_echo" else 0)
+			_fact(rows, english, "判定次数", "Hit checks", str(checks))
+	if move.get("kind") == "heal" and float(move.get("heal_pct", 0.0)) > 0.0:
+		_fact(rows, english, "回复目标最大生命", "Target max HP restored", _percent(float(move["heal_pct"])))
+	if kind == "ward":
+		_fact(rows, english, "护盾减伤", "Ward damage reduction", _percent(float(profile["reduction"])))
+	var clear := int(profile.get("clear", 0))
+	if clear > 0:
+		var reflect := float(profile.get("reflect", 0.0))
+		_fact(rows, english, "弹幕反制", "Projectile counter",
+			("Up to %d light shots · reflected damage %s" % [clear, _percent(reflect)] if english else "最多处理 %d 发轻弹，反弹伤害倍率 %s" % [clear, _percent(reflect)])
+			if reflect > 0.0 else ("Cuts up to %d light shots" if english else "最多劈开 %d 发轻弹") % clear)
+	if move.get("status") == "mirror_wall":
+		_fact(rows, english, "同一弹道的反弹上限", "Reflection limit per shot", str(Sim.MAX_REFLECTIONS))
+
+
+static func _signature_facts(rows: Array, move: Dictionary, effect: Dictionary, power: float, english: bool) -> void:
+	var recovery := int(move.get("heal_pulse_count", 0)) > 0
+	var launch_hits: bool = not recovery and move.get("ultimate_target", "") not in ["self_buff", "time_room"]
+	var initial := Ultimate.base_damage_scale(move) if launch_hits else 0.0
+	if power > 0.0 and initial > 0.0:
+		_fact(rows, english, "释放时伤害倍率", "Release damage scale", _percent(initial))
+	if effect.is_empty():
+		if move.get("ultimate_pattern") == "cannon":
+			_fact(rows, english, "重弹命中倍率", "Projectile hit scale", _percent(1.0))
+		if move.get("ultimate_target") == "time_room":
+			_fact(rows, english, "场地持续", "Field duration", _seconds(clampf(float(move.get("field_duration", 5.0)), 1.0, 7.0), english))
+		return
+	var duration := float(effect["duration"])
+	var interval := float(effect["interval"])
+	var first := float(effect["next_pulse"])
+	_fact(rows, english, "释放后持续", "Duration after release", _seconds(duration, english))
+	if effect.has("wave_front") or effect.has("charge_front"):
+		_fact(rows, english, "经过目标时", "On passing through the target", _percent(1.0))
+		return
+	if float(move.get("rapid_attack_seconds", 0.0)) > 0.0:
+		_fact(rows, english, "变身期间", "While transformed",
+			"Half-length windups, attack cooldowns recover twice as fast." if english else "招式前摇减半，攻击冷却以两倍速度恢复。")
+		return
+	var beats := maxi(0, floori((duration - first + 0.000001) / interval) + 1)
+	if beats == 0:
+		return
+	var pattern := String(effect["pattern"])
+	var periodic := clampf(float(move.get("pulse_damage_scale", 0.0)), 0.0, 1.0) if recovery else 0.0
+	if power > 0.0 and pattern != "counter":
+		var phases: Array = []
+		for beat in beats:
+			if pattern == "toss":
+				phases.append(1.0)
+			elif pattern == "orbit":
+				phases.append(0.24)
+			elif not recovery or periodic > 0.0:
+				phases.append(Ultimate.pulse_damage_scale(move, effect, beat, periodic))
+		if not phases.is_empty():
+			_fact(rows, english, "后续各段倍率" if initial > 0.0 else "各段倍率",
+				"Follow-up scales" if initial > 0.0 else "Hit scales in order", _scales(phases))
+	elif pattern == "counter":
+		_fact(rows, english, "反击条件", "Counter condition",
+			"The ward must absorb damage. More stored damage raises the counter's power." if english else "护盾吸收伤害后才会反击，吸收越多，反击越重。")
+	if recovery:
+		_fact(rows, english, "每段回复最大生命", "Max HP restored per pulse", _percent(clampf(float(move.get("pulse_heal_pct", 0.0)), 0.0, 0.05)))
+	if bool(move.get("lane_strikes", false)):
+		_fact(rows, english, "落点数量", "Impact points", str(beats))
+	elif beats > 1:
+		_fact(rows, english, "后续判定次数" if initial > 0.0 else "判定次数", "Follow-up checks" if initial > 0.0 else "Timed checks", str(beats))
+	if beats > 1:
+		_fact(rows, english, "每段间隔", "Time between checks", _seconds(interval, english))
+	if not is_equal_approx(first, interval) or beats == 1:
+		_fact(rows, english, "释放后首段", "First check after release", _seconds(first, english))
+
+
+static func _add_status(rows: Array, config, move: Dictionary, profile: Dictionary, english: bool) -> void:
+	var status := String(move.get("status", ""))
+	if status.is_empty():
+		return
+	var definition: Dictionary = config.status_def(status)
+	var status_text := Loc.status_name(status) if Loc.has_key("status." + status) else ""
+	if status_text.is_empty():
+		return
+	var duration := float(move.get("duration", 0.0))
+	if duration <= 0.0:
+		duration = float(definition.get("duration", 0.0))
+	var chance := float(move.get("status_chance", 1.0))
+	if duration > 0.0 and not is_equal_approx(duration, float(profile.get("duration", -1.0))):
+		status_text += " · " + _seconds(duration, english)
+	if chance < 1.0:
+		status_text += " · " + _percent(chance)
+	_fact(rows, english, "附带状态", "Applied status", status_text)
+
+
+static func _add_followup(rows: Array, tuning: Dictionary, move_id: String, english: bool) -> void:
+	if tuning.is_empty():
+		return
+	var style := String(tuning["style"])
+	if move_id == tuning["source"]:
+		_fact(rows, english, "强化窗口", "Empowerment window", _seconds(float(tuning["seconds"]), english))
+		_fact(rows, english, "可触发次数", "Available triggers", str(int(tuning["charges"])))
+	elif move_id == tuning["move"]:
+		_fact(rows, english, "强化来源", "Empowered by", Loc.move_name(String(tuning["source"])))
+		if tuning.has("scale") and style not in ["grip_throw", "pouch_reply", "water_flank"]:
+			_fact(rows, english, "强化追加段倍率", "Empowered follow-up scale", _percent(float(tuning["scale"])))
+
+
+static func _fallback_cue(move: Dictionary) -> Array:
+	var kind := String(move.get("kind", ""))
+	if move.has("evade_distance"):
+		return ["出手后突然改变位置，留意原先站位和落点。", "The caster changes position. Watch the point they leave and where they land."]
+	if kind in ["status", "guard", "protect", "field"]:
+		return ["施放时留意状态变化和生效范围。", "Watch for the status change and the area it affects."]
+	if kind == "heal":
+		return VISUALS["healing"]
+	if kind in ["projectile", "volley"]:
+		return VISUALS["dart"]
+	return ["留意施法方向和命中瞬间的反馈。", "Watch the direction of the attack and the feedback on impact."]
+
+
+static func _fact(rows: Array, english: bool, zh: String, en: String, value: String) -> void:
+	rows.append([en if english else zh, value])
+
+
+static func _number(value: float) -> String:
+	return String.num(value, 2).trim_suffix(".0")
+
+
+static func _seconds(value: float, english: bool) -> String:
+	return _number(value) + (" s" if english else " 秒")
+
+
+static func _percent(value: float) -> String:
+	return _number(value * 100.0) + "%"
+
+
+static func _scales(values: Array) -> String:
+	var formatted := PackedStringArray()
+	for value in values:
+		formatted.append(_percent(float(value)))
+	return " / ".join(formatted)

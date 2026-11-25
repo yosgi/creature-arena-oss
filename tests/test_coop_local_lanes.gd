@@ -91,7 +91,7 @@ var failures: Array[String] = []
 
 
 func _initialize() -> void:
-	var cfg = BattleConfig.load_default()
+	var cfg = BattleConfig.load_default().for_adventure()
 	_test_wire()
 	_test_room_local(cfg)
 	_test_room_fallbacks(cfg)

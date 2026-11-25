@@ -79,7 +79,9 @@
     "pokedex.rarity.rank4": "Legendary / special",
     "pokedex.team.entry_locked": "No. {dex} {name} · Locked",
     "pokedex.stage.reward_mark": "First clear: +{count} egg mark",
-    "pokedex.stage.reward_mark_claimed": "First clear reward claimed (egg mark)"
+    "pokedex.stage.reward_mark_claimed": "First clear reward claimed (egg mark)",
+    "pokedex.catalog_only": "Not yet available",
+    "pokedex.catalog_only.detail": "Available in Training. This line has yet to be released in Adventure and online battles."
   },
   "zh_CN": {
     "pokedex.search.placeholder": "搜索编号或名字",
@@ -161,6 +163,8 @@
     "pokedex.rarity.rank4": "传说／特殊",
     "pokedex.team.entry_locked": "#{dex} {name} · 未解锁",
     "pokedex.stage.reward_mark": "首通奖励：孵蛋印记 +{count}",
-    "pokedex.stage.reward_mark_claimed": "首通奖励已领取（孵蛋印记）"
+    "pokedex.stage.reward_mark_claimed": "首通奖励已领取（孵蛋印记）",
+    "pokedex.catalog_only": "暂未开放",
+    "pokedex.catalog_only.detail": "这条进化路线暂未在冒险和好友对战中开放，可在训练模式试玩。"
   }
 }

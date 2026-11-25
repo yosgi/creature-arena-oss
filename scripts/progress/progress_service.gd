@@ -842,7 +842,7 @@ func _settle_result(run_id: String, difficulty: String) -> Dictionary:
 	return {"ok": false, "error": "", "retryable": false, "won": false, "already": false, "mark_gained": false, "egg_marks": egg_marks(),
 		"pending_quality": pending_win_quality(), "quality": quality_of(difficulty) if EggRules.is_difficulty(difficulty) else 0, "egg": {},
 		"source_id": EggRules.pve_source(run_id) if run_id != "" else "", "kind": KIND_PVE, "difficulty": difficulty, "run_id": run_id, "battle_id": run_id,
-		"already_settled": false, "rewards": []}
+		"already_settled": false, "dex_form": "", "dex_complete": false, "rewards": []}
 
 
 # 结算一场随机挑战：胜负以 bind_battle 登记的本地战斗核心为准；失败也清空 active_run（losses +1）。
@@ -858,6 +858,8 @@ func settle_pve(run_id: String, sim: Object) -> Dictionary:
 		memo["already"] = true
 		memo["already_settled"] = true
 		memo["mark_gained"] = false
+		memo["dex_form"] = ""
+		memo["dex_complete"] = false
 		memo["rewards"] = []
 		return memo
 	var entry: Variant = _pending.get(run_id, null)
@@ -882,13 +884,38 @@ func settle_pve(run_id: String, sim: Object) -> Dictionary:
 func _fill_already(out: Dictionary, doc: Dictionary, src: String) -> void:
 	var diffs: Variant = doc.get("rewarded_difficulty", {})
 	var d: String = str((diffs as Dictionary).get(src, out.get("difficulty", ""))) if diffs is Dictionary else str(out.get("difficulty", ""))
+	var reward := _pve_reward_record(doc, src)
 	out["ok"] = true
-	out["won"] = true
+	out["won"] = bool(reward.get("won", true))
 	out["already"] = true
 	out["already_settled"] = true
 	out["difficulty"] = d
-	out["quality"] = quality_of(d)
+	out["quality"] = quality_of(d) if out["won"] else 0
 	out["egg"] = EggRules.public_egg(EggRules.egg_for_source(doc, src), now_floor())
+
+
+static func _pve_reward_record(doc: Dictionary, source: String) -> Dictionary:
+	return (doc.get("rewarded_pve_results", {}) as Dictionary).get(source, {})
+
+
+func _reveal_dex_entry(doc: Dictionary, source: String) -> String:
+	var known := {}
+	for fid in doc["seen"] + _seen_backlog:
+		known[fid] = true
+	for family in doc["unlocked"]:
+		for fid in content.forms_of_family(family):
+			known[fid] = true
+	var missing: Array[String] = []
+	for form in content.forms:
+		var id: String = form["id"]
+		if not known.has(id):
+			missing.append(id)
+	if missing.is_empty():
+		return ""
+	var rng := EggRules.DigestRng.new("%s:dex:%s" % [doc["player_id"], source])
+	var revealed := missing[EggRules.pick_index(rng.next_unit(), missing.size())]
+	(doc["seen"] as Array).append(revealed)
+	return revealed
 
 
 # 已核验的结局 → 写入结算（在最新存档上：只有 active_run 能结算；本标签上一次未确认的写入已落盘时补报结果）
@@ -907,26 +934,31 @@ func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictiona
 			var d: String = str(run["difficulty"])
 			doc["active_run"] = null
 			doc["pve_settled_seq"] = maxi(int(doc.get("pve_settled_seq", 0)), int(run["seq"]))
-			if not won:
-				_bump_stat(doc, d, "losses")
-				return {"won": false, "difficulty": d}
-			_bump_stat(doc, d, "wins")
+			_bump_stat(doc, d, "wins" if won else "losses")
 			var encounter := _encounter_for(run)
 			var solo: Variant = encounter.get("solo", {})
 			var opponents: Array = (solo as Dictionary).get("team", []) if solo is Dictionary else []
-			var aw: Dictionary = EggRules.award_win(doc, src, d, content, at, opponents)
+			var aw: Dictionary = EggRules.award_win(doc, src, d, content, at, opponents, won)
+			var dex_form := ""
 			if bool(aw["gained"]):
+				dex_form = _reveal_dex_entry(doc, src)
+				(doc["rewarded_pve_results"] as Dictionary)[src] = {"won": won, "dex_form": dex_form}
 				var show: Array = doc["unannounced_rewards"]
 				if not show.has(src):
 					show.append(src)
-			return {"won": true, "difficulty": d, "mark_gained": bool(aw["gained"]), "egg_marks": int(aw["egg_marks"]),
+			return {"won": won, "difficulty": d, "mark_gained": bool(aw["gained"]), "egg_marks": int(aw["egg_marks"]),
+				"dex_form": dex_form, "dex_complete": dex_form.is_empty(),
 				"pending_quality": aw["pending_quality"], "quality": int(aw["quality"]), "egg": aw["egg"]}
 		if EggRules.is_rewarded(doc, src):
 			# 已发过奖：本标签上一次写入已落盘但未确认 → 这次补报（只展示一次）；否则为重复结算（含另一页已结算）
 			var ours: bool = attempted and not EggRules.is_rewarded(confirmed, src)
 			var dd: String = str((doc.get("rewarded_difficulty", {}) as Dictionary).get(src, difficulty))
-			var r := {"won": true, "difficulty": dd, "already": not ours, "mark_gained": ours, "egg_marks": int(doc.get("egg_marks", 0)),
-				"pending_quality": EggRules.pending_quality_of(doc).duplicate(), "quality": quality_of(dd), "egg": EggRules.egg_for_source(doc, src).duplicate()}
+			var result := _pve_reward_record(doc, src)
+			var recorded_win := bool(result.get("won", true))
+			var dex_form := str(result.get("dex_form", ""))
+			var r := {"won": recorded_win, "difficulty": dd, "already": not ours, "mark_gained": ours, "egg_marks": int(doc.get("egg_marks", 0)),
+				"dex_form": dex_form if ours else "", "dex_complete": ours and not result.is_empty() and dex_form.is_empty(),
+				"pending_quality": EggRules.pending_quality_of(doc).duplicate(), "quality": quality_of(dd) if recorded_win else 0, "egg": EggRules.egg_for_source(doc, src).duplicate()}
 			if not ours:
 				r["skip_write"] = true
 			return r
@@ -960,7 +992,9 @@ func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictiona
 	out["pending_quality"] = (r2.get("pending_quality", pending_win_quality()) as Array).duplicate()
 	var egg: Dictionary = r2.get("egg", {})
 	out["egg"] = EggRules.public_egg(egg, now_floor())
-	out["rewards"] = [{"source_id": src, "mark": 1, "egg": out["egg"]}] if out["mark_gained"] else []
+	out["dex_form"] = str(r2.get("dex_form", ""))
+	out["dex_complete"] = bool(r2.get("dex_complete", false))
+	out["rewards"] = [{"source_id": src, "mark": 1, "egg": out["egg"], "dex_form": out["dex_form"]}] if out["mark_gained"] else []
 	_remember_settled(run_id, out)
 	return out
 
@@ -1005,15 +1039,22 @@ func take_unshown_rewards() -> Array:
 	for rid in ids:
 		var parsed: Dictionary = EggRules.parse_source(str(rid))
 		var d: String = str((diffs as Dictionary).get(str(rid), "")) if diffs is Dictionary else ""
-		out.append({"source_id": str(rid), "kind": str(parsed["kind"]), "difficulty": d, "quality": quality_of(d), "mark_gained": true,
+		var result := _pve_reward_record(store.data, str(rid))
+		var won := bool(result.get("won", true))
+		out.append({"source_id": str(rid), "kind": str(parsed["kind"]), "difficulty": d, "won": won,
+			"quality": quality_of(d) if won else 0, "mark_gained": true, "dex_form": str(result.get("dex_form", "")),
+			"dex_complete": not result.is_empty() and str(result.get("dex_form", "")) == "",
 			"egg": EggRules.public_egg(EggRules.egg_for_source(store.data, str(rid)), now)})
-	var ack := func(doc: Dictionary) -> Dictionary:
-		var list: Array = doc["unannounced_rewards"]
-		for rid in ids:
-			list.erase(rid)
-		return {}
-	_commit(ack)
+	acknowledge_rewards(ids)
 	return out
+
+
+func acknowledge_rewards(ids: Array) -> void:
+	_commit(func(doc: Dictionary) -> Dictionary:
+		var pending: Array = doc["unannounced_rewards"]
+		for id in ids:
+			pending.erase(id)
+		return {})
 
 
 # ---------------------------------------------------------------- 孵蛋
@@ -1479,7 +1520,8 @@ func get_team() -> Array:
 
 
 func get_online_team() -> Array:
-	return (store.data.get("online_team", store.data.get("team", [])) as Array).duplicate()
+	var saved: Array = store.data.get("online_team", store.data.get("team", []))
+	return SaveStore.repair_team(saved, content.adventure_families_from(unlocked_families()), content)
 
 
 # 只允许 3 只、互不重复、所属进化线已解锁的阶段 1 形态（family id）
@@ -1510,7 +1552,7 @@ func set_online_team(team: Array) -> Dictionary:
 
 
 func _set_saved_team(key: String, team: Array) -> Dictionary:
-	var err := validate_team(team, key == "team")
+	var err := validate_team(team, true)
 	if err != "":
 		return {"ok": false, "error": err, "retryable": false}
 	var next: Array = []
