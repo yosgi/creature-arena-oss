@@ -14,7 +14,8 @@
     "网页主菜单新增招式图鉴，收录单人冒险 36 个最终形态的 144 段实机动画，包含普攻、常规技能、冒险技能和大招。妙蛙花每段疯狂植物会同时顶出三株藤蔓。",
     "缩小暴鲤龙、凤王、洛奇亚、大钢蛇等 9 个形态在战场上的贴图，并把血条对齐到新的轮廓上方。",
     "喷火龙的战场轮廓更修长，走位时步频更快、姿势略微前倾，出招后的回收也更短。",
-    "重做 17 段招式。喷火龙和火暴兽持续喷火，缩壳回旋和念瓣回旋能反复命中，电丝网会定身，狐火会分散追踪，反射壁会把常规弹道打回去。"
+    "重做 17 段招式。喷火龙和火暴兽持续喷火，缩壳回旋和念瓣回旋能反复命中，电丝网会定身，狐火会分散追踪，反射壁会把常规弹道打回去。",
+    "渡浪先起浪，再推进、拍击和退浪。36 个冒险最终形态都有新的招式细节，短招以每秒 30 帧重录。"
   ],
   "en": [
     "Spread shots show their fan and bursts have a beat for each shot. Guided shots leave curved trails, ricochets flash at the wall, and Mew's split shot highlights its three paths.",
@@ -31,6 +32,7 @@
     "The web menu now has a Move Gallery with 144 in-game animations across the 36 Solo Adventure final forms, including basic attacks, regular skills, Adventure skills, and ultimates. Venusaur's Frenzy Plant sends up three vines on each strike.",
     "Nine oversized battle sprites, including Gyarados, Ho-Oh, Lugia, and Steelix, have been resized, with their health bars aligned above the new silhouettes.",
     "Charizard has a slimmer battle silhouette, a quicker stride with a slight forward lean, and a shorter recovery animation.",
-    "Seventeen move clips have been updated. Charizard and Typhlosion breathe sustained flames, Shell Sweep and Mirror Petal hit repeatedly, Volt Net roots, fox flames home in, and Reflect returns ordinary projectiles."
+    "Seventeen move clips have been updated. Charizard and Typhlosion breathe sustained flames, Shell Sweep and Mirror Petal hit repeatedly, Volt Net roots, fox flames home in, and Reflect returns ordinary projectiles.",
+    "Ferry Wake now gathers, travels, breaks and recedes. All 36 Solo Adventure final forms get new move details, and shorter moves were recorded again at 30 frames per second."
   ]
 }

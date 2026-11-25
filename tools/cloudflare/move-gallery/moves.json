@@ -6,8 +6,9 @@
         "name": "疯狂植物",
         "english": "Frenzy Plant",
         "kind": "ultimate",
-        "animation": "clips/003-venusaur-frenzy_plant-45c742db2634.webp",
-        "still": "clips/003-venusaur-frenzy_plant-45c742db2634-still.webp"
+        "slot": -1,
+        "animation": "clips/003-venusaur-frenzy_plant-4fc545611998.webp",
+        "still": "clips/003-venusaur-frenzy_plant-4fc545611998-still.webp"
       },
       {
         "id": "razor_leaf@venusaur",
@@ -15,8 +16,8 @@
         "english": "Razor Leaf",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/003-venusaur-razor_leaf-venusaur-dacf99fccc0b.webp",
-        "still": "clips/003-venusaur-razor_leaf-venusaur-dacf99fccc0b-still.webp"
+        "animation": "clips/003-venusaur-razor_leaf-venusaur-5d76e1a23bd7.webp",
+        "still": "clips/003-venusaur-razor_leaf-venusaur-5d76e1a23bd7-still.webp"
       },
       {
         "id": "grassy_terrain",
@@ -24,8 +25,8 @@
         "english": "Grassy Terrain",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/003-venusaur-grassy_terrain-acfc591c0eec.webp",
-        "still": "clips/003-venusaur-grassy_terrain-acfc591c0eec-still.webp"
+        "animation": "clips/003-venusaur-grassy_terrain-538f0d3a42cc.webp",
+        "still": "clips/003-venusaur-grassy_terrain-538f0d3a42cc-still.webp"
       },
       {
         "id": "adventure_binding_vine",
@@ -33,8 +34,8 @@
         "english": "Binding Vine",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/003-venusaur-adventure_binding_vine-e443194463e6.webp",
-        "still": "clips/003-venusaur-adventure_binding_vine-e443194463e6-still.webp"
+        "animation": "clips/003-venusaur-adventure_binding_vine-b35c556b168c.webp",
+        "still": "clips/003-venusaur-adventure_binding_vine-b35c556b168c-still.webp"
       }
     ],
     "id": "venusaur",
@@ -50,8 +51,8 @@
         "english": "Seismic Toss",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/006-charizard-adventure_seismic_toss-8210c9774a71.webp",
-        "still": "clips/006-charizard-adventure_seismic_toss-8210c9774a71-still.webp"
+        "animation": "clips/006-charizard-adventure_seismic_toss-7ce4975c94cb.webp",
+        "still": "clips/006-charizard-adventure_seismic_toss-7ce4975c94cb-still.webp"
       },
       {
         "id": "slash@charizard",
@@ -59,8 +60,8 @@
         "english": "Slash",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/006-charizard-slash-charizard-700e952746b9.webp",
-        "still": "clips/006-charizard-slash-charizard-700e952746b9-still.webp"
+        "animation": "clips/006-charizard-slash-charizard-ab313cb40d9c.webp",
+        "still": "clips/006-charizard-slash-charizard-ab313cb40d9c-still.webp"
       },
       {
         "id": "ember@charizard",
@@ -68,8 +69,8 @@
         "english": "Ember",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/006-charizard-ember-charizard-70cace1f67da.webp",
-        "still": "clips/006-charizard-ember-charizard-70cace1f67da-still.webp"
+        "animation": "clips/006-charizard-ember-charizard-cba24027ce3d.webp",
+        "still": "clips/006-charizard-ember-charizard-cba24027ce3d-still.webp"
       },
       {
         "id": "adventure_flame_pounce",
@@ -77,8 +78,8 @@
         "english": "Flame Pounce",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/006-charizard-adventure_flame_pounce-87b13939207a.webp",
-        "still": "clips/006-charizard-adventure_flame_pounce-87b13939207a-still.webp"
+        "animation": "clips/006-charizard-adventure_flame_pounce-e0984b72a605.webp",
+        "still": "clips/006-charizard-adventure_flame_pounce-e0984b72a605-still.webp"
       }
     ],
     "id": "charizard",
@@ -93,8 +94,9 @@
         "name": "加农水炮",
         "english": "Hydro Cannon",
         "kind": "ultimate",
-        "animation": "clips/009-blastoise-canon_hydro_cannon-b485f14bd33a.webp",
-        "still": "clips/009-blastoise-canon_hydro_cannon-b485f14bd33a-still.webp"
+        "slot": -1,
+        "animation": "clips/009-blastoise-canon_hydro_cannon-ffee3adc484f.webp",
+        "still": "clips/009-blastoise-canon_hydro_cannon-ffee3adc484f-still.webp"
       },
       {
         "id": "canon_aqua_tail@blastoise",
@@ -102,8 +104,8 @@
         "english": "Aqua Tail",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/009-blastoise-canon_aqua_tail-blastoise-c54a5911cc53.webp",
-        "still": "clips/009-blastoise-canon_aqua_tail-blastoise-c54a5911cc53-still.webp"
+        "animation": "clips/009-blastoise-canon_aqua_tail-blastoise-d61b53af4824.webp",
+        "still": "clips/009-blastoise-canon_aqua_tail-blastoise-d61b53af4824-still.webp"
       },
       {
         "id": "canon_water_pulse@blastoise",
@@ -111,8 +113,8 @@
         "english": "Water Pulse",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/009-blastoise-canon_water_pulse-blastoise-b6d4c181f212.webp",
-        "still": "clips/009-blastoise-canon_water_pulse-blastoise-b6d4c181f212-still.webp"
+        "animation": "clips/009-blastoise-canon_water_pulse-blastoise-8bb3cbc6ceee.webp",
+        "still": "clips/009-blastoise-canon_water_pulse-blastoise-8bb3cbc6ceee-still.webp"
       },
       {
         "id": "adventure_shell_sweep",
@@ -120,8 +122,8 @@
         "english": "Shell Sweep",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/009-blastoise-adventure_shell_sweep-9fc691acaa3a.webp",
-        "still": "clips/009-blastoise-adventure_shell_sweep-9fc691acaa3a-still.webp"
+        "animation": "clips/009-blastoise-adventure_shell_sweep-19e5b6b099e5.webp",
+        "still": "clips/009-blastoise-adventure_shell_sweep-19e5b6b099e5-still.webp"
       }
     ],
     "id": "blastoise",
@@ -136,8 +138,9 @@
         "name": "打雷",
         "english": "Thunder",
         "kind": "ultimate",
-        "animation": "clips/026-raichu-canon_thunder-876e6e7dfb77.webp",
-        "still": "clips/026-raichu-canon_thunder-876e6e7dfb77-still.webp"
+        "slot": -1,
+        "animation": "clips/026-raichu-canon_thunder-b9d6bfd4ddcf.webp",
+        "still": "clips/026-raichu-canon_thunder-b9d6bfd4ddcf-still.webp"
       },
       {
         "id": "canon_quick_attack@raichu",
@@ -145,8 +148,8 @@
         "english": "Quick Attack",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/026-raichu-canon_quick_attack-raichu-e4620e13a9ef.webp",
-        "still": "clips/026-raichu-canon_quick_attack-raichu-e4620e13a9ef-still.webp"
+        "animation": "clips/026-raichu-canon_quick_attack-raichu-bd71c93dadc0.webp",
+        "still": "clips/026-raichu-canon_quick_attack-raichu-bd71c93dadc0-still.webp"
       },
       {
         "id": "canon_thunderbolt@raichu",
@@ -154,8 +157,8 @@
         "english": "Thunderbolt",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/026-raichu-canon_thunderbolt-raichu-4d10c290affe.webp",
-        "still": "clips/026-raichu-canon_thunderbolt-raichu-4d10c290affe-still.webp"
+        "animation": "clips/026-raichu-canon_thunderbolt-raichu-186f3648e951.webp",
+        "still": "clips/026-raichu-canon_thunderbolt-raichu-186f3648e951-still.webp"
       },
       {
         "id": "adventure_volt_net",
@@ -163,8 +166,8 @@
         "english": "Volt Net",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/026-raichu-adventure_volt_net-4c43dde2d71a.webp",
-        "still": "clips/026-raichu-adventure_volt_net-4c43dde2d71a-still.webp"
+        "animation": "clips/026-raichu-adventure_volt_net-c210a4a03a71.webp",
+        "still": "clips/026-raichu-adventure_volt_net-c210a4a03a71-still.webp"
       }
     ],
     "id": "raichu",
@@ -179,8 +182,9 @@
         "name": "过热",
         "english": "Overheat",
         "kind": "ultimate",
-        "animation": "clips/038-ninetales-canon_overheat-2a24ea9ddb87.webp",
-        "still": "clips/038-ninetales-canon_overheat-2a24ea9ddb87-still.webp"
+        "slot": -1,
+        "animation": "clips/038-ninetales-canon_overheat-f836bdc02bee.webp",
+        "still": "clips/038-ninetales-canon_overheat-f836bdc02bee-still.webp"
       },
       {
         "id": "canon_fire_spin@ninetales",
@@ -188,8 +192,8 @@
         "english": "Fire Spin",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/038-ninetales-canon_fire_spin-ninetales-d936cf634c9a.webp",
-        "still": "clips/038-ninetales-canon_fire_spin-ninetales-d936cf634c9a-still.webp"
+        "animation": "clips/038-ninetales-canon_fire_spin-ninetales-857096b4c073.webp",
+        "still": "clips/038-ninetales-canon_fire_spin-ninetales-857096b4c073-still.webp"
       },
       {
         "id": "canon_nasty_plot",
@@ -197,8 +201,8 @@
         "english": "Nasty Plot",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/038-ninetales-canon_nasty_plot-fc002a945f77.webp",
-        "still": "clips/038-ninetales-canon_nasty_plot-fc002a945f77-still.webp"
+        "animation": "clips/038-ninetales-canon_nasty_plot-4f7987ec4893.webp",
+        "still": "clips/038-ninetales-canon_nasty_plot-4f7987ec4893-still.webp"
       },
       {
         "id": "adventure_wandering_ember",
@@ -206,8 +210,8 @@
         "english": "Wandering Ember",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/038-ninetales-adventure_wandering_ember-cecf68321510.webp",
-        "still": "clips/038-ninetales-adventure_wandering_ember-cecf68321510-still.webp"
+        "animation": "clips/038-ninetales-adventure_wandering_ember-58207d2df35a.webp",
+        "still": "clips/038-ninetales-adventure_wandering_ember-58207d2df35a-still.webp"
       }
     ],
     "id": "ninetales",
@@ -222,8 +226,9 @@
         "name": "嬉闹",
         "english": "Play Rough",
         "kind": "ultimate",
-        "animation": "clips/040-wigglytuff-canon_play_rough-66c43a9b3c42.webp",
-        "still": "clips/040-wigglytuff-canon_play_rough-66c43a9b3c42-still.webp"
+        "slot": -1,
+        "animation": "clips/040-wigglytuff-canon_play_rough-eb63be5679b5.webp",
+        "still": "clips/040-wigglytuff-canon_play_rough-eb63be5679b5-still.webp"
       },
       {
         "id": "canon_echoed_voice@wigglytuff",
@@ -231,8 +236,8 @@
         "english": "Echoed Voice",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/040-wigglytuff-canon_echoed_voice-wigglytuff-edaf38ce01cd.webp",
-        "still": "clips/040-wigglytuff-canon_echoed_voice-wigglytuff-edaf38ce01cd-still.webp"
+        "animation": "clips/040-wigglytuff-canon_echoed_voice-wigglytuff-bf57ec81e577.webp",
+        "still": "clips/040-wigglytuff-canon_echoed_voice-wigglytuff-bf57ec81e577-still.webp"
       },
       {
         "id": "canon_sing@wigglytuff",
@@ -240,8 +245,8 @@
         "english": "Sing",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/040-wigglytuff-canon_sing-wigglytuff-99fdd2d13cf7.webp",
-        "still": "clips/040-wigglytuff-canon_sing-wigglytuff-99fdd2d13cf7-still.webp"
+        "animation": "clips/040-wigglytuff-canon_sing-wigglytuff-3dc59ab4b78d.webp",
+        "still": "clips/040-wigglytuff-canon_sing-wigglytuff-3dc59ab4b78d-still.webp"
       },
       {
         "id": "adventure_offbeat_bounce",
@@ -249,8 +254,8 @@
         "english": "Offbeat Bounce",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/040-wigglytuff-adventure_offbeat_bounce-01b1b4a2905e.webp",
-        "still": "clips/040-wigglytuff-adventure_offbeat_bounce-01b1b4a2905e-still.webp"
+        "animation": "clips/040-wigglytuff-adventure_offbeat_bounce-897f77fb74e9.webp",
+        "still": "clips/040-wigglytuff-adventure_offbeat_bounce-897f77fb74e9-still.webp"
       }
     ],
     "id": "wigglytuff",
@@ -265,8 +270,9 @@
         "name": "力量宝石",
         "english": "Power Gem",
         "kind": "ultimate",
-        "animation": "clips/053-persian-canon_power_gem-2f8bcebe3b3e.webp",
-        "still": "clips/053-persian-canon_power_gem-2f8bcebe3b3e-still.webp"
+        "slot": -1,
+        "animation": "clips/053-persian-canon_power_gem-5ef88ccc2cdf.webp",
+        "still": "clips/053-persian-canon_power_gem-5ef88ccc2cdf-still.webp"
       },
       {
         "id": "canon_slash@persian",
@@ -274,8 +280,8 @@
         "english": "Slash",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/053-persian-canon_slash-persian-394287bd4c22.webp",
-        "still": "clips/053-persian-canon_slash-persian-394287bd4c22-still.webp"
+        "animation": "clips/053-persian-canon_slash-persian-e386c2c7d03c.webp",
+        "still": "clips/053-persian-canon_slash-persian-e386c2c7d03c-still.webp"
       },
       {
         "id": "canon_pay_day@persian",
@@ -283,8 +289,8 @@
         "english": "Pay Day",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/053-persian-canon_pay_day-persian-7c47c7c9dcd3.webp",
-        "still": "clips/053-persian-canon_pay_day-persian-7c47c7c9dcd3-still.webp"
+        "animation": "clips/053-persian-canon_pay_day-persian-799eb72c8d34.webp",
+        "still": "clips/053-persian-canon_pay_day-persian-799eb72c8d34-still.webp"
       },
       {
         "id": "adventure_coin_rattle",
@@ -292,8 +298,8 @@
         "english": "Coin Rattle",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/053-persian-adventure_coin_rattle-f42443dc3132.webp",
-        "still": "clips/053-persian-adventure_coin_rattle-f42443dc3132-still.webp"
+        "animation": "clips/053-persian-adventure_coin_rattle-a0c3c1be5b6b.webp",
+        "still": "clips/053-persian-adventure_coin_rattle-a0c3c1be5b6b-still.webp"
       }
     ],
     "id": "persian",
@@ -308,8 +314,9 @@
         "name": "水炮",
         "english": "Hydro Pump",
         "kind": "ultimate",
-        "animation": "clips/055-golduck-canon_hydro_pump-e9c88c1578eb.webp",
-        "still": "clips/055-golduck-canon_hydro_pump-e9c88c1578eb-still.webp"
+        "slot": -1,
+        "animation": "clips/055-golduck-canon_hydro_pump-b57a765a640e.webp",
+        "still": "clips/055-golduck-canon_hydro_pump-b57a765a640e-still.webp"
       },
       {
         "id": "canon_water_pulse@golduck",
@@ -317,8 +324,8 @@
         "english": "Water Pulse",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/055-golduck-canon_water_pulse-golduck-6fab0110ccb8.webp",
-        "still": "clips/055-golduck-canon_water_pulse-golduck-6fab0110ccb8-still.webp"
+        "animation": "clips/055-golduck-canon_water_pulse-golduck-f2b176e35aad.webp",
+        "still": "clips/055-golduck-canon_water_pulse-golduck-f2b176e35aad-still.webp"
       },
       {
         "id": "canon_aqua_jet@golduck",
@@ -326,8 +333,8 @@
         "english": "Aqua Jet",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/055-golduck-canon_aqua_jet-golduck-17513bb60554.webp",
-        "still": "clips/055-golduck-canon_aqua_jet-golduck-17513bb60554-still.webp"
+        "animation": "clips/055-golduck-canon_aqua_jet-golduck-c05c7a5e0197.webp",
+        "still": "clips/055-golduck-canon_aqua_jet-golduck-c05c7a5e0197-still.webp"
       },
       {
         "id": "adventure_stream_wedge",
@@ -335,8 +342,8 @@
         "english": "Stream Wedge",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/055-golduck-adventure_stream_wedge-91968a7d43c6.webp",
-        "still": "clips/055-golduck-adventure_stream_wedge-91968a7d43c6-still.webp"
+        "animation": "clips/055-golduck-adventure_stream_wedge-6e4c046e41c0.webp",
+        "still": "clips/055-golduck-adventure_stream_wedge-6e4c046e41c0-still.webp"
       }
     ],
     "id": "golduck",
@@ -351,8 +358,9 @@
         "name": "闪焰冲锋",
         "english": "Flare Blitz",
         "kind": "ultimate",
-        "animation": "clips/059-arcanine-canon_flare_blitz-b06f2e4e71bb.webp",
-        "still": "clips/059-arcanine-canon_flare_blitz-b06f2e4e71bb-still.webp"
+        "slot": -1,
+        "animation": "clips/059-arcanine-canon_flare_blitz-8159ff801bd0.webp",
+        "still": "clips/059-arcanine-canon_flare_blitz-8159ff801bd0-still.webp"
       },
       {
         "id": "canon_extreme_speed@arcanine",
@@ -360,8 +368,8 @@
         "english": "Extreme Speed",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/059-arcanine-canon_extreme_speed-arcanine-81a4e359a3a7.webp",
-        "still": "clips/059-arcanine-canon_extreme_speed-arcanine-81a4e359a3a7-still.webp"
+        "animation": "clips/059-arcanine-canon_extreme_speed-arcanine-598a7c94124a.webp",
+        "still": "clips/059-arcanine-canon_extreme_speed-arcanine-598a7c94124a-still.webp"
       },
       {
         "id": "canon_howl@arcanine",
@@ -369,8 +377,8 @@
         "english": "Howl",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/059-arcanine-canon_howl-arcanine-31c2d33be4fc.webp",
-        "still": "clips/059-arcanine-canon_howl-arcanine-31c2d33be4fc-still.webp"
+        "animation": "clips/059-arcanine-canon_howl-arcanine-85d12f996649.webp",
+        "still": "clips/059-arcanine-canon_howl-arcanine-85d12f996649-still.webp"
       },
       {
         "id": "adventure_warning_bark",
@@ -378,8 +386,8 @@
         "english": "Warning Bark",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/059-arcanine-adventure_warning_bark-3133b18bb859.webp",
-        "still": "clips/059-arcanine-adventure_warning_bark-3133b18bb859-still.webp"
+        "animation": "clips/059-arcanine-adventure_warning_bark-832a47fbcb2e.webp",
+        "still": "clips/059-arcanine-adventure_warning_bark-832a47fbcb2e-still.webp"
       }
     ],
     "id": "arcanine",
@@ -394,8 +402,9 @@
         "name": "电磁炮",
         "english": "Zap Cannon",
         "kind": "ultimate",
-        "animation": "clips/082-magneton-canon_zap_cannon-8d0226163ecf.webp",
-        "still": "clips/082-magneton-canon_zap_cannon-8d0226163ecf-still.webp"
+        "slot": -1,
+        "animation": "clips/082-magneton-canon_zap_cannon-fe1a0ef81cd2.webp",
+        "still": "clips/082-magneton-canon_zap_cannon-fe1a0ef81cd2-still.webp"
       },
       {
         "id": "canon_flash_cannon@magneton",
@@ -403,8 +412,8 @@
         "english": "Flash Cannon",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/082-magneton-canon_flash_cannon-magneton-5b9c3ece8c84.webp",
-        "still": "clips/082-magneton-canon_flash_cannon-magneton-5b9c3ece8c84-still.webp"
+        "animation": "clips/082-magneton-canon_flash_cannon-magneton-0968194201bb.webp",
+        "still": "clips/082-magneton-canon_flash_cannon-magneton-0968194201bb-still.webp"
       },
       {
         "id": "canon_thunder_wave@magneton",
@@ -412,8 +421,8 @@
         "english": "Thunder Wave",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/082-magneton-canon_thunder_wave-magneton-b5638265d29d.webp",
-        "still": "clips/082-magneton-canon_thunder_wave-magneton-b5638265d29d-still.webp"
+        "animation": "clips/082-magneton-canon_thunder_wave-magneton-b5a7308e8b1f.webp",
+        "still": "clips/082-magneton-canon_thunder_wave-magneton-b5a7308e8b1f-still.webp"
       },
       {
         "id": "adventure_magnetic_marker",
@@ -421,8 +430,8 @@
         "english": "Magnetic Marker",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/082-magneton-adventure_magnetic_marker-c16aa5f7a278.webp",
-        "still": "clips/082-magneton-adventure_magnetic_marker-c16aa5f7a278-still.webp"
+        "animation": "clips/082-magneton-adventure_magnetic_marker-2d7c0202ffa6.webp",
+        "still": "clips/082-magneton-adventure_magnetic_marker-2d7c0202ffa6-still.webp"
       }
     ],
     "id": "magneton",
@@ -437,8 +446,9 @@
         "name": "污泥波",
         "english": "Sludge Wave",
         "kind": "ultimate",
-        "animation": "clips/094-gengar-canon_sludge_wave-75f89eaed41b.webp",
-        "still": "clips/094-gengar-canon_sludge_wave-75f89eaed41b-still.webp"
+        "slot": -1,
+        "animation": "clips/094-gengar-canon_sludge_wave-d7edc7b1f78d.webp",
+        "still": "clips/094-gengar-canon_sludge_wave-d7edc7b1f78d-still.webp"
       },
       {
         "id": "canon_poison_jab@gengar",
@@ -446,8 +456,8 @@
         "english": "Poison Jab",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/094-gengar-canon_poison_jab-gengar-7ad0bbf11d30.webp",
-        "still": "clips/094-gengar-canon_poison_jab-gengar-7ad0bbf11d30-still.webp"
+        "animation": "clips/094-gengar-canon_poison_jab-gengar-6e9addde343f.webp",
+        "still": "clips/094-gengar-canon_poison_jab-gengar-6e9addde343f-still.webp"
       },
       {
         "id": "canon_hypnosis@gengar",
@@ -455,8 +465,8 @@
         "english": "Hypnosis",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/094-gengar-canon_hypnosis-gengar-61adb7d93996.webp",
-        "still": "clips/094-gengar-canon_hypnosis-gengar-61adb7d93996-still.webp"
+        "animation": "clips/094-gengar-canon_hypnosis-gengar-ed8aadcb58b5.webp",
+        "still": "clips/094-gengar-canon_hypnosis-gengar-ed8aadcb58b5-still.webp"
       },
       {
         "id": "adventure_shadow_slip",
@@ -464,8 +474,8 @@
         "english": "Shadow Slip",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/094-gengar-adventure_shadow_slip-64cb4a15a408.webp",
-        "still": "clips/094-gengar-adventure_shadow_slip-64cb4a15a408-still.webp"
+        "animation": "clips/094-gengar-adventure_shadow_slip-ba269558f7a4.webp",
+        "still": "clips/094-gengar-adventure_shadow_slip-ba269558f7a4-still.webp"
       }
     ],
     "id": "gengar",
@@ -481,8 +491,8 @@
         "english": "Hydro Pump",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/130-gyarados-canon_hydro_pump-30aeb78897de.webp",
-        "still": "clips/130-gyarados-canon_hydro_pump-30aeb78897de-still.webp"
+        "animation": "clips/130-gyarados-canon_hydro_pump-e5c21cbe0d04.webp",
+        "still": "clips/130-gyarados-canon_hydro_pump-e5c21cbe0d04-still.webp"
       },
       {
         "id": "canon_aqua_tail@gyarados",
@@ -490,8 +500,8 @@
         "english": "Aqua Tail",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/130-gyarados-canon_aqua_tail-gyarados-6fd5bee2337c.webp",
-        "still": "clips/130-gyarados-canon_aqua_tail-gyarados-6fd5bee2337c-still.webp"
+        "animation": "clips/130-gyarados-canon_aqua_tail-gyarados-4ad02ff9aae8.webp",
+        "still": "clips/130-gyarados-canon_aqua_tail-gyarados-4ad02ff9aae8-still.webp"
       },
       {
         "id": "canon_dragon_breath@gyarados",
@@ -499,8 +509,8 @@
         "english": "Dragon Breath",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/130-gyarados-canon_dragon_breath-gyarados-4fe3f82eb97c.webp",
-        "still": "clips/130-gyarados-canon_dragon_breath-gyarados-4fe3f82eb97c-still.webp"
+        "animation": "clips/130-gyarados-canon_dragon_breath-gyarados-29952bf34548.webp",
+        "still": "clips/130-gyarados-canon_dragon_breath-gyarados-29952bf34548-still.webp"
       },
       {
         "id": "adventure_undertow_fang",
@@ -508,8 +518,8 @@
         "english": "Undertow Fang",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/130-gyarados-adventure_undertow_fang-67fd7e4e86e7.webp",
-        "still": "clips/130-gyarados-adventure_undertow_fang-67fd7e4e86e7-still.webp"
+        "animation": "clips/130-gyarados-adventure_undertow_fang-b29eda205b0f.webp",
+        "still": "clips/130-gyarados-adventure_undertow_fang-b29eda205b0f-still.webp"
       }
     ],
     "id": "gyarados",
@@ -524,8 +534,9 @@
         "name": "冰冻光束",
         "english": "Ice Beam",
         "kind": "ultimate",
-        "animation": "clips/131-lapras-canon_ice_beam-8aeee01d206b.webp",
-        "still": "clips/131-lapras-canon_ice_beam-8aeee01d206b-still.webp"
+        "slot": -1,
+        "animation": "clips/131-lapras-canon_ice_beam-a9ffc19a2f0d.webp",
+        "still": "clips/131-lapras-canon_ice_beam-a9ffc19a2f0d-still.webp"
       },
       {
         "id": "curated_lapras_ice_beam",
@@ -533,8 +544,8 @@
         "english": "Ice Beam",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/131-lapras-curated_lapras_ice_beam-1bbf609b7ce0.webp",
-        "still": "clips/131-lapras-curated_lapras_ice_beam-1bbf609b7ce0-still.webp"
+        "animation": "clips/131-lapras-curated_lapras_ice_beam-c95d38c37538.webp",
+        "still": "clips/131-lapras-curated_lapras_ice_beam-c95d38c37538-still.webp"
       },
       {
         "id": "canon_life_dew",
@@ -542,8 +553,8 @@
         "english": "Life Dew",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/131-lapras-canon_life_dew-18af91bdf330.webp",
-        "still": "clips/131-lapras-canon_life_dew-18af91bdf330-still.webp"
+        "animation": "clips/131-lapras-canon_life_dew-ed95a7e6d487.webp",
+        "still": "clips/131-lapras-canon_life_dew-ed95a7e6d487-still.webp"
       },
       {
         "id": "adventure_ferry_wake",
@@ -551,8 +562,8 @@
         "english": "Ferry Wake",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/131-lapras-adventure_ferry_wake-6599e5ddfe88.webp",
-        "still": "clips/131-lapras-adventure_ferry_wake-6599e5ddfe88-still.webp"
+        "animation": "clips/131-lapras-adventure_ferry_wake-6d1c70ca1467.webp",
+        "still": "clips/131-lapras-adventure_ferry_wake-6d1c70ca1467-still.webp"
       }
     ],
     "id": "lapras",
@@ -568,8 +579,8 @@
         "english": "Mirror Transform",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/132-ditto-curated_mirror_transform-f288bd1e5fff.webp",
-        "still": "clips/132-ditto-curated_mirror_transform-f288bd1e5fff-still.webp"
+        "animation": "clips/132-ditto-curated_mirror_transform-c593bc4f1f93.webp",
+        "still": "clips/132-ditto-curated_mirror_transform-c593bc4f1f93-still.webp"
       },
       {
         "id": "curated_transform",
@@ -577,8 +588,8 @@
         "english": "Transform",
         "kind": "skill",
         "slot": 0,
-        "animation": "clips/132-ditto-curated_transform-abf886f11648.webp",
-        "still": "clips/132-ditto-curated_transform-abf886f11648-still.webp"
+        "animation": "clips/132-ditto-curated_transform-7b23561a5931.webp",
+        "still": "clips/132-ditto-curated_transform-7b23561a5931-still.webp"
       },
       {
         "id": "curated_copy_strike",
@@ -586,8 +597,8 @@
         "english": "Copy Strike",
         "kind": "basic",
         "slot": 1,
-        "animation": "clips/132-ditto-curated_copy_strike-41663e1a9328.webp",
-        "still": "clips/132-ditto-curated_copy_strike-41663e1a9328-still.webp"
+        "animation": "clips/132-ditto-curated_copy_strike-b2aca2858a4e.webp",
+        "still": "clips/132-ditto-curated_copy_strike-b2aca2858a4e-still.webp"
       },
       {
         "id": "adventure_elastic_snap",
@@ -595,8 +606,8 @@
         "english": "Elastic Snap",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/132-ditto-adventure_elastic_snap-cd5708c362f0.webp",
-        "still": "clips/132-ditto-adventure_elastic_snap-cd5708c362f0-still.webp"
+        "animation": "clips/132-ditto-adventure_elastic_snap-9ab9e0c46f89.webp",
+        "still": "clips/132-ditto-adventure_elastic_snap-9ab9e0c46f89-still.webp"
       }
     ],
     "id": "ditto",
@@ -611,8 +622,9 @@
         "name": "水炮",
         "english": "Hydro Pump",
         "kind": "ultimate",
-        "animation": "clips/134-vaporeon-canon_hydro_pump-73d0cd348e47.webp",
-        "still": "clips/134-vaporeon-canon_hydro_pump-73d0cd348e47-still.webp"
+        "slot": -1,
+        "animation": "clips/134-vaporeon-canon_hydro_pump-1e63c1292c47.webp",
+        "still": "clips/134-vaporeon-canon_hydro_pump-1e63c1292c47-still.webp"
       },
       {
         "id": "canon_water_pulse@vaporeon",
@@ -620,8 +632,8 @@
         "english": "Water Pulse",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/134-vaporeon-canon_water_pulse-vaporeon-fd404caee387.webp",
-        "still": "clips/134-vaporeon-canon_water_pulse-vaporeon-fd404caee387-still.webp"
+        "animation": "clips/134-vaporeon-canon_water_pulse-vaporeon-8131cbda175b.webp",
+        "still": "clips/134-vaporeon-canon_water_pulse-vaporeon-8131cbda175b-still.webp"
       },
       {
         "id": "canon_aqua_ring@vaporeon",
@@ -629,8 +641,8 @@
         "english": "Aqua Ring",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/134-vaporeon-canon_aqua_ring-vaporeon-646da62289b9.webp",
-        "still": "clips/134-vaporeon-canon_aqua_ring-vaporeon-646da62289b9-still.webp"
+        "animation": "clips/134-vaporeon-canon_aqua_ring-vaporeon-e068fe02c62b.webp",
+        "still": "clips/134-vaporeon-canon_aqua_ring-vaporeon-e068fe02c62b-still.webp"
       },
       {
         "id": "adventure_water_ribbon",
@@ -638,8 +650,8 @@
         "english": "Water Ribbon",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/134-vaporeon-adventure_water_ribbon-297068497eba.webp",
-        "still": "clips/134-vaporeon-adventure_water_ribbon-297068497eba-still.webp"
+        "animation": "clips/134-vaporeon-adventure_water_ribbon-cd68a7073a61.webp",
+        "still": "clips/134-vaporeon-adventure_water_ribbon-cd68a7073a61-still.webp"
       }
     ],
     "id": "vaporeon",
@@ -654,8 +666,9 @@
         "name": "破坏光线",
         "english": "Hyper Beam",
         "kind": "ultimate",
-        "animation": "clips/143-snorlax-curated_hyper_beam-cf89fff38a07.webp",
-        "still": "clips/143-snorlax-curated_hyper_beam-cf89fff38a07-still.webp"
+        "slot": -1,
+        "animation": "clips/143-snorlax-curated_hyper_beam-3de104aee0c2.webp",
+        "still": "clips/143-snorlax-curated_hyper_beam-3de104aee0c2-still.webp"
       },
       {
         "id": "canon_body_slam@snorlax",
@@ -663,8 +676,8 @@
         "english": "Body Slam",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/143-snorlax-canon_body_slam-snorlax-e3d815fa0a2a.webp",
-        "still": "clips/143-snorlax-canon_body_slam-snorlax-e3d815fa0a2a-still.webp"
+        "animation": "clips/143-snorlax-canon_body_slam-snorlax-51c00df04118.webp",
+        "still": "clips/143-snorlax-canon_body_slam-snorlax-51c00df04118-still.webp"
       },
       {
         "id": "canon_defense_curl",
@@ -672,8 +685,8 @@
         "english": "Defense Curl",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/143-snorlax-canon_defense_curl-c7a0b3976f7f.webp",
-        "still": "clips/143-snorlax-canon_defense_curl-c7a0b3976f7f-still.webp"
+        "animation": "clips/143-snorlax-canon_defense_curl-7094ec8680da.webp",
+        "still": "clips/143-snorlax-canon_defense_curl-7094ec8680da-still.webp"
       },
       {
         "id": "adventure_belly_block",
@@ -681,8 +694,8 @@
         "english": "Belly Block",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/143-snorlax-adventure_belly_block-7384e4f215d2.webp",
-        "still": "clips/143-snorlax-adventure_belly_block-7384e4f215d2-still.webp"
+        "animation": "clips/143-snorlax-adventure_belly_block-86960c938acb.webp",
+        "still": "clips/143-snorlax-adventure_belly_block-86960c938acb-still.webp"
       }
     ],
     "id": "snorlax",
@@ -697,8 +710,9 @@
         "name": "暴风",
         "english": "Hurricane",
         "kind": "ultimate",
-        "animation": "clips/149-dragonite-canon_hurricane-d12a2c61c158.webp",
-        "still": "clips/149-dragonite-canon_hurricane-d12a2c61c158-still.webp"
+        "slot": -1,
+        "animation": "clips/149-dragonite-canon_hurricane-fc185a39c1fc.webp",
+        "still": "clips/149-dragonite-canon_hurricane-fc185a39c1fc-still.webp"
       },
       {
         "id": "canon_dragon_claw@dragonite",
@@ -706,8 +720,8 @@
         "english": "Dragon Claw",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/149-dragonite-canon_dragon_claw-dragonite-90cd54a792e5.webp",
-        "still": "clips/149-dragonite-canon_dragon_claw-dragonite-90cd54a792e5-still.webp"
+        "animation": "clips/149-dragonite-canon_dragon_claw-dragonite-c64d6f14afe5.webp",
+        "still": "clips/149-dragonite-canon_dragon_claw-dragonite-c64d6f14afe5-still.webp"
       },
       {
         "id": "canon_agility",
@@ -715,8 +729,8 @@
         "english": "Agility",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/149-dragonite-canon_agility-4a7714530cca.webp",
-        "still": "clips/149-dragonite-canon_agility-4a7714530cca-still.webp"
+        "animation": "clips/149-dragonite-canon_agility-ed11cf3c18bc.webp",
+        "still": "clips/149-dragonite-canon_agility-ed11cf3c18bc-still.webp"
       },
       {
         "id": "adventure_wing_rush",
@@ -724,8 +738,8 @@
         "english": "Wing Rush",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/149-dragonite-adventure_wing_rush-757049079d8a.webp",
-        "still": "clips/149-dragonite-adventure_wing_rush-757049079d8a-still.webp"
+        "animation": "clips/149-dragonite-adventure_wing_rush-3bf6a1deb073.webp",
+        "still": "clips/149-dragonite-adventure_wing_rush-3bf6a1deb073-still.webp"
       }
     ],
     "id": "dragonite",
@@ -740,8 +754,9 @@
         "name": "预知未来",
         "english": "Future Sight",
         "kind": "ultimate",
-        "animation": "clips/150-mewtwo-canon_future_sight-94e8d0b9c872.webp",
-        "still": "clips/150-mewtwo-canon_future_sight-94e8d0b9c872-still.webp"
+        "slot": -1,
+        "animation": "clips/150-mewtwo-canon_future_sight-7e907e1540f2.webp",
+        "still": "clips/150-mewtwo-canon_future_sight-7e907e1540f2-still.webp"
       },
       {
         "id": "canon_psyshock",
@@ -749,8 +764,8 @@
         "english": "Psyshock",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/150-mewtwo-canon_psyshock-7acde6c43f6f.webp",
-        "still": "clips/150-mewtwo-canon_psyshock-7acde6c43f6f-still.webp"
+        "animation": "clips/150-mewtwo-canon_psyshock-cab9e3641afb.webp",
+        "still": "clips/150-mewtwo-canon_psyshock-cab9e3641afb-still.webp"
       },
       {
         "id": "canon_calm_mind",
@@ -758,8 +773,8 @@
         "english": "Calm Mind",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/150-mewtwo-canon_calm_mind-f907bc2236fe.webp",
-        "still": "clips/150-mewtwo-canon_calm_mind-f907bc2236fe-still.webp"
+        "animation": "clips/150-mewtwo-canon_calm_mind-f9c974da96bb.webp",
+        "still": "clips/150-mewtwo-canon_calm_mind-f9c974da96bb-still.webp"
       },
       {
         "id": "adventure_gravity_crush",
@@ -767,8 +782,8 @@
         "english": "Gravity Crush",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/150-mewtwo-adventure_gravity_crush-806da9aa8b87.webp",
-        "still": "clips/150-mewtwo-adventure_gravity_crush-806da9aa8b87-still.webp"
+        "animation": "clips/150-mewtwo-adventure_gravity_crush-b5b6b0327e26.webp",
+        "still": "clips/150-mewtwo-adventure_gravity_crush-b5b6b0327e26-still.webp"
       }
     ],
     "id": "mewtwo",
@@ -783,8 +798,9 @@
         "name": "预知未来",
         "english": "Future Sight",
         "kind": "ultimate",
-        "animation": "clips/151-mew-canon_future_sight-27d20ac48f4a.webp",
-        "still": "clips/151-mew-canon_future_sight-27d20ac48f4a-still.webp"
+        "slot": -1,
+        "animation": "clips/151-mew-canon_future_sight-37aead203e3d.webp",
+        "still": "clips/151-mew-canon_future_sight-37aead203e3d-still.webp"
       },
       {
         "id": "canon_psyshock",
@@ -792,8 +808,8 @@
         "english": "Psyshock",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/151-mew-canon_psyshock-78fb8a380e51.webp",
-        "still": "clips/151-mew-canon_psyshock-78fb8a380e51-still.webp"
+        "animation": "clips/151-mew-canon_psyshock-22ea5150f48f.webp",
+        "still": "clips/151-mew-canon_psyshock-22ea5150f48f-still.webp"
       },
       {
         "id": "canon_calm_mind",
@@ -801,8 +817,8 @@
         "english": "Calm Mind",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/151-mew-canon_calm_mind-0f04333025f2.webp",
-        "still": "clips/151-mew-canon_calm_mind-0f04333025f2-still.webp"
+        "animation": "clips/151-mew-canon_calm_mind-2425d361f69f.webp",
+        "still": "clips/151-mew-canon_calm_mind-2425d361f69f-still.webp"
       },
       {
         "id": "adventure_mirror_petal",
@@ -810,8 +826,8 @@
         "english": "Mirror Petal",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/151-mew-adventure_mirror_petal-449526bf7c35.webp",
-        "still": "clips/151-mew-adventure_mirror_petal-449526bf7c35-still.webp"
+        "animation": "clips/151-mew-adventure_mirror_petal-078ec4eae286.webp",
+        "still": "clips/151-mew-adventure_mirror_petal-078ec4eae286-still.webp"
       }
     ],
     "id": "mew",
@@ -826,8 +842,9 @@
         "name": "光合作用",
         "english": "Synthesis",
         "kind": "ultimate",
-        "animation": "clips/154-meganium-johto_meganium_synthesis-c2058c8d1773.webp",
-        "still": "clips/154-meganium-johto_meganium_synthesis-c2058c8d1773-still.webp"
+        "slot": -1,
+        "animation": "clips/154-meganium-johto_meganium_synthesis-f451c7a6eadc.webp",
+        "still": "clips/154-meganium-johto_meganium_synthesis-f451c7a6eadc-still.webp"
       },
       {
         "id": "johto_meganium_petal_blizzard",
@@ -835,8 +852,8 @@
         "english": "Petal Blizzard",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/154-meganium-johto_meganium_petal_blizzard-7f2cfb6c504b.webp",
-        "still": "clips/154-meganium-johto_meganium_petal_blizzard-7f2cfb6c504b-still.webp"
+        "animation": "clips/154-meganium-johto_meganium_petal_blizzard-0764e52f694b.webp",
+        "still": "clips/154-meganium-johto_meganium_petal_blizzard-0764e52f694b-still.webp"
       },
       {
         "id": "johto_chikorita_reflect",
@@ -844,8 +861,8 @@
         "english": "Reflect",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/154-meganium-johto_chikorita_reflect-bf1bbef64ef4.webp",
-        "still": "clips/154-meganium-johto_chikorita_reflect-bf1bbef64ef4-still.webp"
+        "animation": "clips/154-meganium-johto_chikorita_reflect-b9d5872bb850.webp",
+        "still": "clips/154-meganium-johto_chikorita_reflect-b9d5872bb850-still.webp"
       },
       {
         "id": "adventure_aroma_sweep",
@@ -853,8 +870,8 @@
         "english": "Aroma Sweep",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/154-meganium-adventure_aroma_sweep-602a747a14c1.webp",
-        "still": "clips/154-meganium-adventure_aroma_sweep-602a747a14c1-still.webp"
+        "animation": "clips/154-meganium-adventure_aroma_sweep-65b4adddbc96.webp",
+        "still": "clips/154-meganium-adventure_aroma_sweep-65b4adddbc96-still.webp"
       }
     ],
     "id": "meganium",
@@ -869,8 +886,9 @@
         "name": "喷火",
         "english": "Eruption",
         "kind": "ultimate",
-        "animation": "clips/157-typhlosion-johto_typhlosion_eruption-3037261643e6.webp",
-        "still": "clips/157-typhlosion-johto_typhlosion_eruption-3037261643e6-still.webp"
+        "slot": -1,
+        "animation": "clips/157-typhlosion-johto_typhlosion_eruption-0cbe05f7c057.webp",
+        "still": "clips/157-typhlosion-johto_typhlosion_eruption-0cbe05f7c057-still.webp"
       },
       {
         "id": "johto_typhlosion_lava_plume",
@@ -878,8 +896,8 @@
         "english": "Lava Plume",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/157-typhlosion-johto_typhlosion_lava_plume-dfbec4b65877.webp",
-        "still": "clips/157-typhlosion-johto_typhlosion_lava_plume-dfbec4b65877-still.webp"
+        "animation": "clips/157-typhlosion-johto_typhlosion_lava_plume-897b2ce2175d.webp",
+        "still": "clips/157-typhlosion-johto_typhlosion_lava_plume-897b2ce2175d-still.webp"
       },
       {
         "id": "johto_cyndaquil_swift",
@@ -887,8 +905,8 @@
         "english": "Swift",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/157-typhlosion-johto_cyndaquil_swift-665888652f78.webp",
-        "still": "clips/157-typhlosion-johto_cyndaquil_swift-665888652f78-still.webp"
+        "animation": "clips/157-typhlosion-johto_cyndaquil_swift-cf108db35083.webp",
+        "still": "clips/157-typhlosion-johto_cyndaquil_swift-cf108db35083-still.webp"
       },
       {
         "id": "adventure_cinder_fan",
@@ -896,8 +914,8 @@
         "english": "Cinder Fan",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/157-typhlosion-adventure_cinder_fan-89e8048eb0da.webp",
-        "still": "clips/157-typhlosion-adventure_cinder_fan-89e8048eb0da-still.webp"
+        "animation": "clips/157-typhlosion-adventure_cinder_fan-6996642bced0.webp",
+        "still": "clips/157-typhlosion-adventure_cinder_fan-6996642bced0-still.webp"
       }
     ],
     "id": "typhlosion",
@@ -912,8 +930,9 @@
         "name": "大闹一番",
         "english": "Thrash",
         "kind": "ultimate",
-        "animation": "clips/160-feraligatr-johto_feraligatr_thrash-8ea3b7c5bfbf.webp",
-        "still": "clips/160-feraligatr-johto_feraligatr_thrash-8ea3b7c5bfbf-still.webp"
+        "slot": -1,
+        "animation": "clips/160-feraligatr-johto_feraligatr_thrash-6cb326193492.webp",
+        "still": "clips/160-feraligatr-johto_feraligatr_thrash-6cb326193492-still.webp"
       },
       {
         "id": "johto_feraligatr_crunch",
@@ -921,8 +940,8 @@
         "english": "Crunch",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/160-feraligatr-johto_feraligatr_crunch-4b410cbdbc5d.webp",
-        "still": "clips/160-feraligatr-johto_feraligatr_crunch-4b410cbdbc5d-still.webp"
+        "animation": "clips/160-feraligatr-johto_feraligatr_crunch-0c8b3b6ec510.webp",
+        "still": "clips/160-feraligatr-johto_feraligatr_crunch-0c8b3b6ec510-still.webp"
       },
       {
         "id": "johto_feraligatr_waterfall",
@@ -930,8 +949,8 @@
         "english": "Waterfall",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/160-feraligatr-johto_feraligatr_waterfall-23c442d75c14.webp",
-        "still": "clips/160-feraligatr-johto_feraligatr_waterfall-23c442d75c14-still.webp"
+        "animation": "clips/160-feraligatr-johto_feraligatr_waterfall-f8a34d7782cf.webp",
+        "still": "clips/160-feraligatr-johto_feraligatr_waterfall-f8a34d7782cf-still.webp"
       },
       {
         "id": "adventure_tail_rake",
@@ -939,8 +958,8 @@
         "english": "Tail Rake",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/160-feraligatr-adventure_tail_rake-5895a868393b.webp",
-        "still": "clips/160-feraligatr-adventure_tail_rake-5895a868393b-still.webp"
+        "animation": "clips/160-feraligatr-adventure_tail_rake-18a283fcf2d8.webp",
+        "still": "clips/160-feraligatr-adventure_tail_rake-18a283fcf2d8-still.webp"
       }
     ],
     "id": "feraligatr",
@@ -955,8 +974,9 @@
         "name": "巨声",
         "english": "Hyper Voice",
         "kind": "ultimate",
-        "animation": "clips/162-furret-johto_furret_hyper_voice-cbd63f473506.webp",
-        "still": "clips/162-furret-johto_furret_hyper_voice-cbd63f473506-still.webp"
+        "slot": -1,
+        "animation": "clips/162-furret-johto_furret_hyper_voice-486bf14a5d79.webp",
+        "still": "clips/162-furret-johto_furret_hyper_voice-486bf14a5d79-still.webp"
       },
       {
         "id": "johto_furret_knock_off",
@@ -964,8 +984,8 @@
         "english": "Knock Off",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/162-furret-johto_furret_knock_off-7edc7a02fa7e.webp",
-        "still": "clips/162-furret-johto_furret_knock_off-7edc7a02fa7e-still.webp"
+        "animation": "clips/162-furret-johto_furret_knock_off-4b83042e2b27.webp",
+        "still": "clips/162-furret-johto_furret_knock_off-4b83042e2b27-still.webp"
       },
       {
         "id": "johto_furret_u_turn",
@@ -973,8 +993,8 @@
         "english": "U-turn",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/162-furret-johto_furret_u_turn-9c799bb983a9.webp",
-        "still": "clips/162-furret-johto_furret_u_turn-9c799bb983a9-still.webp"
+        "animation": "clips/162-furret-johto_furret_u_turn-c06ee00e55d0.webp",
+        "still": "clips/162-furret-johto_furret_u_turn-c06ee00e55d0-still.webp"
       },
       {
         "id": "adventure_lookout_swerve",
@@ -982,8 +1002,8 @@
         "english": "Lookout Swerve",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/162-furret-adventure_lookout_swerve-682e71993fae.webp",
-        "still": "clips/162-furret-adventure_lookout_swerve-682e71993fae-still.webp"
+        "animation": "clips/162-furret-adventure_lookout_swerve-a1ad03a51814.webp",
+        "still": "clips/162-furret-adventure_lookout_swerve-a1ad03a51814-still.webp"
       }
     ],
     "id": "furret",
@@ -998,8 +1018,9 @@
         "name": "毒液冲击",
         "english": "Venoshock",
         "kind": "ultimate",
-        "animation": "clips/169-crobat-johto_crobat_venoshock-bc61d29f764e.webp",
-        "still": "clips/169-crobat-johto_crobat_venoshock-bc61d29f764e-still.webp"
+        "slot": -1,
+        "animation": "clips/169-crobat-johto_crobat_venoshock-7a6beb5c1e2a.webp",
+        "still": "clips/169-crobat-johto_crobat_venoshock-7a6beb5c1e2a-still.webp"
       },
       {
         "id": "johto_crobat_poison_fang",
@@ -1007,8 +1028,8 @@
         "english": "Poison Fang",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/169-crobat-johto_crobat_poison_fang-e93a54ae06b2.webp",
-        "still": "clips/169-crobat-johto_crobat_poison_fang-e93a54ae06b2-still.webp"
+        "animation": "clips/169-crobat-johto_crobat_poison_fang-33acf170221a.webp",
+        "still": "clips/169-crobat-johto_crobat_poison_fang-33acf170221a-still.webp"
       },
       {
         "id": "johto_crobat_acrobatics",
@@ -1016,8 +1037,8 @@
         "english": "Acrobatics",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/169-crobat-johto_crobat_acrobatics-939ee3d05b24.webp",
-        "still": "clips/169-crobat-johto_crobat_acrobatics-939ee3d05b24-still.webp"
+        "animation": "clips/169-crobat-johto_crobat_acrobatics-dfbc48bb898c.webp",
+        "still": "clips/169-crobat-johto_crobat_acrobatics-dfbc48bb898c-still.webp"
       },
       {
         "id": "adventure_echo_probe",
@@ -1025,8 +1046,8 @@
         "english": "Echo Probe",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/169-crobat-adventure_echo_probe-12a7095b8b75.webp",
-        "still": "clips/169-crobat-adventure_echo_probe-12a7095b8b75-still.webp"
+        "animation": "clips/169-crobat-adventure_echo_probe-38dd21d01aef.webp",
+        "still": "clips/169-crobat-adventure_echo_probe-38dd21d01aef-still.webp"
       }
     ],
     "id": "crobat",
@@ -1041,8 +1062,9 @@
         "name": "原始之力",
         "english": "Ancient Power",
         "kind": "ultimate",
-        "animation": "clips/176-togetic-johto_togetic_ancient_power-6571b3926e67.webp",
-        "still": "clips/176-togetic-johto_togetic_ancient_power-6571b3926e67-still.webp"
+        "slot": -1,
+        "animation": "clips/176-togetic-johto_togetic_ancient_power-1a648f093d4f.webp",
+        "still": "clips/176-togetic-johto_togetic_ancient_power-1a648f093d4f-still.webp"
       },
       {
         "id": "johto_togetic_fairy_wind",
@@ -1050,8 +1072,8 @@
         "english": "Fairy Wind",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/176-togetic-johto_togetic_fairy_wind-083f6bb9bde0.webp",
-        "still": "clips/176-togetic-johto_togetic_fairy_wind-083f6bb9bde0-still.webp"
+        "animation": "clips/176-togetic-johto_togetic_fairy_wind-0986a0fb4119.webp",
+        "still": "clips/176-togetic-johto_togetic_fairy_wind-0986a0fb4119-still.webp"
       },
       {
         "id": "johto_togepi_safeguard",
@@ -1059,8 +1081,8 @@
         "english": "Safeguard",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/176-togetic-johto_togepi_safeguard-e4c4d91412fc.webp",
-        "still": "clips/176-togetic-johto_togepi_safeguard-e4c4d91412fc-still.webp"
+        "animation": "clips/176-togetic-johto_togepi_safeguard-085515cc637c.webp",
+        "still": "clips/176-togetic-johto_togepi_safeguard-085515cc637c-still.webp"
       },
       {
         "id": "adventure_chime_shell",
@@ -1068,8 +1090,8 @@
         "english": "Chime Shell",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/176-togetic-adventure_chime_shell-35d26dc08728.webp",
-        "still": "clips/176-togetic-adventure_chime_shell-35d26dc08728-still.webp"
+        "animation": "clips/176-togetic-adventure_chime_shell-4530b16d13ef.webp",
+        "still": "clips/176-togetic-adventure_chime_shell-4530b16d13ef-still.webp"
       }
     ],
     "id": "togetic",
@@ -1084,8 +1106,9 @@
         "name": "电磁炮",
         "english": "Zap Cannon",
         "kind": "ultimate",
-        "animation": "clips/181-ampharos-johto_ampharos_zap_cannon-de86fe357d47.webp",
-        "still": "clips/181-ampharos-johto_ampharos_zap_cannon-de86fe357d47-still.webp"
+        "slot": -1,
+        "animation": "clips/181-ampharos-johto_ampharos_zap_cannon-5889b45a4b09.webp",
+        "still": "clips/181-ampharos-johto_ampharos_zap_cannon-5889b45a4b09-still.webp"
       },
       {
         "id": "johto_ampharos_charge_beam",
@@ -1093,8 +1116,8 @@
         "english": "Charge Beam",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/181-ampharos-johto_ampharos_charge_beam-81220d65a7f3.webp",
-        "still": "clips/181-ampharos-johto_ampharos_charge_beam-81220d65a7f3-still.webp"
+        "animation": "clips/181-ampharos-johto_ampharos_charge_beam-aeb4d5317dd6.webp",
+        "still": "clips/181-ampharos-johto_ampharos_charge_beam-aeb4d5317dd6-still.webp"
       },
       {
         "id": "johto_mareep_power_gem",
@@ -1102,8 +1125,8 @@
         "english": "Power Gem",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/181-ampharos-johto_mareep_power_gem-619877a888e1.webp",
-        "still": "clips/181-ampharos-johto_mareep_power_gem-619877a888e1-still.webp"
+        "animation": "clips/181-ampharos-johto_mareep_power_gem-0dad0dae14be.webp",
+        "still": "clips/181-ampharos-johto_mareep_power_gem-0dad0dae14be-still.webp"
       },
       {
         "id": "adventure_static_loop",
@@ -1111,8 +1134,8 @@
         "english": "Static Loop",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/181-ampharos-adventure_static_loop-778c2435a3cb.webp",
-        "still": "clips/181-ampharos-adventure_static_loop-778c2435a3cb-still.webp"
+        "animation": "clips/181-ampharos-adventure_static_loop-7d95c821880a.webp",
+        "still": "clips/181-ampharos-adventure_static_loop-7d95c821880a-still.webp"
       }
     ],
     "id": "ampharos",
@@ -1127,8 +1150,9 @@
         "name": "大地之力",
         "english": "Earth Power",
         "kind": "ultimate",
-        "animation": "clips/195-quagsire-johto_quagsire_earth_power-1f9d2d264ef4.webp",
-        "still": "clips/195-quagsire-johto_quagsire_earth_power-1f9d2d264ef4-still.webp"
+        "slot": -1,
+        "animation": "clips/195-quagsire-johto_quagsire_earth_power-d89734944d74.webp",
+        "still": "clips/195-quagsire-johto_quagsire_earth_power-d89734944d74-still.webp"
       },
       {
         "id": "johto_quagsire_muddy_water",
@@ -1136,8 +1160,8 @@
         "english": "Muddy Water",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/195-quagsire-johto_quagsire_muddy_water-cb9a6e27b46b.webp",
-        "still": "clips/195-quagsire-johto_quagsire_muddy_water-cb9a6e27b46b-still.webp"
+        "animation": "clips/195-quagsire-johto_quagsire_muddy_water-24594213eec6.webp",
+        "still": "clips/195-quagsire-johto_quagsire_muddy_water-24594213eec6-still.webp"
       },
       {
         "id": "johto_quagsire_amnesia",
@@ -1145,8 +1169,8 @@
         "english": "Amnesia",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/195-quagsire-johto_quagsire_amnesia-6518889e3dcc.webp",
-        "still": "clips/195-quagsire-johto_quagsire_amnesia-6518889e3dcc-still.webp"
+        "animation": "clips/195-quagsire-johto_quagsire_amnesia-b9a4dab6ae07.webp",
+        "still": "clips/195-quagsire-johto_quagsire_amnesia-b9a4dab6ae07-still.webp"
       },
       {
         "id": "adventure_sticky_bank",
@@ -1154,8 +1178,8 @@
         "english": "Sticky Bank",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/195-quagsire-adventure_sticky_bank-900cf56fba4b.webp",
-        "still": "clips/195-quagsire-adventure_sticky_bank-900cf56fba4b-still.webp"
+        "animation": "clips/195-quagsire-adventure_sticky_bank-380312d3c1b1.webp",
+        "still": "clips/195-quagsire-adventure_sticky_bank-380312d3c1b1-still.webp"
       }
     ],
     "id": "quagsire",
@@ -1170,8 +1194,9 @@
         "name": "精神强念",
         "english": "Psychic",
         "kind": "ultimate",
-        "animation": "clips/196-espeon-johto_espeon_psychic-bf52d88404ec.webp",
-        "still": "clips/196-espeon-johto_espeon_psychic-bf52d88404ec-still.webp"
+        "slot": -1,
+        "animation": "clips/196-espeon-johto_espeon_psychic-5ba1494b9746.webp",
+        "still": "clips/196-espeon-johto_espeon_psychic-5ba1494b9746-still.webp"
       },
       {
         "id": "johto_espeon_psyshock",
@@ -1179,8 +1204,8 @@
         "english": "Psyshock",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/196-espeon-johto_espeon_psyshock-a91727d72ede.webp",
-        "still": "clips/196-espeon-johto_espeon_psyshock-a91727d72ede-still.webp"
+        "animation": "clips/196-espeon-johto_espeon_psyshock-a1f1d5273316.webp",
+        "still": "clips/196-espeon-johto_espeon_psyshock-a1f1d5273316-still.webp"
       },
       {
         "id": "johto_espeon_dazzling_gleam",
@@ -1188,8 +1213,8 @@
         "english": "Dazzling Gleam",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/196-espeon-johto_espeon_dazzling_gleam-356b598155ea.webp",
-        "still": "clips/196-espeon-johto_espeon_dazzling_gleam-356b598155ea-still.webp"
+        "animation": "clips/196-espeon-johto_espeon_dazzling_gleam-8e80a0f22a88.webp",
+        "still": "clips/196-espeon-johto_espeon_dazzling_gleam-8e80a0f22a88-still.webp"
       },
       {
         "id": "adventure_sunspot",
@@ -1197,8 +1222,8 @@
         "english": "Sunspot",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/196-espeon-adventure_sunspot-f83d37c7c72c.webp",
-        "still": "clips/196-espeon-adventure_sunspot-f83d37c7c72c-still.webp"
+        "animation": "clips/196-espeon-adventure_sunspot-9c9691f2cfe0.webp",
+        "still": "clips/196-espeon-adventure_sunspot-9c9691f2cfe0-still.webp"
       }
     ],
     "id": "espeon",
@@ -1213,8 +1238,9 @@
         "name": "大声咆哮",
         "english": "Snarl",
         "kind": "ultimate",
-        "animation": "clips/197-umbreon-johto_umbreon_snarl-44f7939cfb3a.webp",
-        "still": "clips/197-umbreon-johto_umbreon_snarl-44f7939cfb3a-still.webp"
+        "slot": -1,
+        "animation": "clips/197-umbreon-johto_umbreon_snarl-d7ee31aa8f51.webp",
+        "still": "clips/197-umbreon-johto_umbreon_snarl-d7ee31aa8f51-still.webp"
       },
       {
         "id": "johto_umbreon_foul_play",
@@ -1222,8 +1248,8 @@
         "english": "Foul Play",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/197-umbreon-johto_umbreon_foul_play-c0399c53b248.webp",
-        "still": "clips/197-umbreon-johto_umbreon_foul_play-c0399c53b248-still.webp"
+        "animation": "clips/197-umbreon-johto_umbreon_foul_play-d876968aedb6.webp",
+        "still": "clips/197-umbreon-johto_umbreon_foul_play-d876968aedb6-still.webp"
       },
       {
         "id": "johto_umbreon_mean_look",
@@ -1231,8 +1257,8 @@
         "english": "Mean Look",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/197-umbreon-johto_umbreon_mean_look-0ba60e5b284d.webp",
-        "still": "clips/197-umbreon-johto_umbreon_mean_look-0ba60e5b284d-still.webp"
+        "animation": "clips/197-umbreon-johto_umbreon_mean_look-a9d64bca15f6.webp",
+        "still": "clips/197-umbreon-johto_umbreon_mean_look-a9d64bca15f6-still.webp"
       },
       {
         "id": "adventure_night_bulwark",
@@ -1240,8 +1266,8 @@
         "english": "Night Bulwark",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/197-umbreon-adventure_night_bulwark-d12099a57fd3.webp",
-        "still": "clips/197-umbreon-adventure_night_bulwark-d12099a57fd3-still.webp"
+        "animation": "clips/197-umbreon-adventure_night_bulwark-b2db9c6f5050.webp",
+        "still": "clips/197-umbreon-adventure_night_bulwark-b2db9c6f5050-still.webp"
       }
     ],
     "id": "umbreon",
@@ -1257,8 +1283,8 @@
         "english": "Heavy Slam",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/208-steelix-johto_steelix_heavy_slam-cd4038f48ea7.webp",
-        "still": "clips/208-steelix-johto_steelix_heavy_slam-cd4038f48ea7-still.webp"
+        "animation": "clips/208-steelix-johto_steelix_heavy_slam-e33e43a4c88a.webp",
+        "still": "clips/208-steelix-johto_steelix_heavy_slam-e33e43a4c88a-still.webp"
       },
       {
         "id": "johto_steelix_iron_tail",
@@ -1266,8 +1292,8 @@
         "english": "Iron Tail",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/208-steelix-johto_steelix_iron_tail-cdf6f7392311.webp",
-        "still": "clips/208-steelix-johto_steelix_iron_tail-cdf6f7392311-still.webp"
+        "animation": "clips/208-steelix-johto_steelix_iron_tail-ffd1fb1f7a34.webp",
+        "still": "clips/208-steelix-johto_steelix_iron_tail-ffd1fb1f7a34-still.webp"
       },
       {
         "id": "johto_steelix_dragon_breath",
@@ -1275,8 +1301,8 @@
         "english": "Dragon Breath",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/208-steelix-johto_steelix_dragon_breath-efa36de51d4d.webp",
-        "still": "clips/208-steelix-johto_steelix_dragon_breath-efa36de51d4d-still.webp"
+        "animation": "clips/208-steelix-johto_steelix_dragon_breath-a20214c6e990.webp",
+        "still": "clips/208-steelix-johto_steelix_dragon_breath-a20214c6e990-still.webp"
       },
       {
         "id": "adventure_stone_barricade",
@@ -1284,8 +1310,8 @@
         "english": "Stone Barricade",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/208-steelix-adventure_stone_barricade-be0ed2fc03e4.webp",
-        "still": "clips/208-steelix-adventure_stone_barricade-be0ed2fc03e4-still.webp"
+        "animation": "clips/208-steelix-adventure_stone_barricade-5e9c65b848ae.webp",
+        "still": "clips/208-steelix-adventure_stone_barricade-5e9c65b848ae-still.webp"
       }
     ],
     "id": "steelix",
@@ -1300,8 +1326,9 @@
         "name": "十字剪",
         "english": "X-Scissor",
         "kind": "ultimate",
-        "animation": "clips/212-scizor-johto_scizor_x_scissor-b52b63ed5a6c.webp",
-        "still": "clips/212-scizor-johto_scizor_x_scissor-b52b63ed5a6c-still.webp"
+        "slot": -1,
+        "animation": "clips/212-scizor-johto_scizor_x_scissor-945a376f8b9a.webp",
+        "still": "clips/212-scizor-johto_scizor_x_scissor-945a376f8b9a-still.webp"
       },
       {
         "id": "johto_scizor_bullet_punch",
@@ -1309,8 +1336,8 @@
         "english": "Bullet Punch",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/212-scizor-johto_scizor_bullet_punch-d1af46dff9d5.webp",
-        "still": "clips/212-scizor-johto_scizor_bullet_punch-d1af46dff9d5-still.webp"
+        "animation": "clips/212-scizor-johto_scizor_bullet_punch-c902e6aadd2f.webp",
+        "still": "clips/212-scizor-johto_scizor_bullet_punch-c902e6aadd2f-still.webp"
       },
       {
         "id": "johto_scizor_fury_cutter",
@@ -1318,8 +1345,8 @@
         "english": "Fury Cutter",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/212-scizor-johto_scizor_fury_cutter-1b3164c57da8.webp",
-        "still": "clips/212-scizor-johto_scizor_fury_cutter-1b3164c57da8-still.webp"
+        "animation": "clips/212-scizor-johto_scizor_fury_cutter-9bd8435ff3ed.webp",
+        "still": "clips/212-scizor-johto_scizor_fury_cutter-9bd8435ff3ed-still.webp"
       },
       {
         "id": "adventure_steel_reply",
@@ -1327,8 +1354,8 @@
         "english": "Steel Reply",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/212-scizor-adventure_steel_reply-ce68b1e4ae0c.webp",
-        "still": "clips/212-scizor-adventure_steel_reply-ce68b1e4ae0c-still.webp"
+        "animation": "clips/212-scizor-adventure_steel_reply-260c8aa811cf.webp",
+        "still": "clips/212-scizor-adventure_steel_reply-260c8aa811cf-still.webp"
       }
     ],
     "id": "scizor",
@@ -1343,8 +1370,9 @@
         "name": "暴风雪",
         "english": "Blizzard",
         "kind": "ultimate",
-        "animation": "clips/245-suicune-johto_suicune_blizzard-ea1458275930.webp",
-        "still": "clips/245-suicune-johto_suicune_blizzard-ea1458275930-still.webp"
+        "slot": -1,
+        "animation": "clips/245-suicune-johto_suicune_blizzard-1116e3caa45e.webp",
+        "still": "clips/245-suicune-johto_suicune_blizzard-1116e3caa45e-still.webp"
       },
       {
         "id": "johto_suicune_aurora_beam",
@@ -1352,8 +1380,8 @@
         "english": "Aurora Beam",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/245-suicune-johto_suicune_aurora_beam-d6b17795b6ba.webp",
-        "still": "clips/245-suicune-johto_suicune_aurora_beam-d6b17795b6ba-still.webp"
+        "animation": "clips/245-suicune-johto_suicune_aurora_beam-fee3c8b27ab2.webp",
+        "still": "clips/245-suicune-johto_suicune_aurora_beam-fee3c8b27ab2-still.webp"
       },
       {
         "id": "johto_suicune_water_pulse",
@@ -1361,8 +1389,8 @@
         "english": "Water Pulse",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/245-suicune-johto_suicune_water_pulse-0e8850555ee6.webp",
-        "still": "clips/245-suicune-johto_suicune_water_pulse-0e8850555ee6-still.webp"
+        "animation": "clips/245-suicune-johto_suicune_water_pulse-06c06ece93ed.webp",
+        "still": "clips/245-suicune-johto_suicune_water_pulse-06c06ece93ed-still.webp"
       },
       {
         "id": "adventure_current_step",
@@ -1370,8 +1398,8 @@
         "english": "Current Step",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/245-suicune-adventure_current_step-39f27e901e67.webp",
-        "still": "clips/245-suicune-adventure_current_step-39f27e901e67-still.webp"
+        "animation": "clips/245-suicune-adventure_current_step-97a1ea7255a0.webp",
+        "still": "clips/245-suicune-adventure_current_step-97a1ea7255a0-still.webp"
       }
     ],
     "id": "suicune",
@@ -1386,8 +1414,9 @@
         "name": "尖石攻击",
         "english": "Stone Edge",
         "kind": "ultimate",
-        "animation": "clips/248-tyranitar-johto_tyranitar_stone_edge-1aa358847464.webp",
-        "still": "clips/248-tyranitar-johto_tyranitar_stone_edge-1aa358847464-still.webp"
+        "slot": -1,
+        "animation": "clips/248-tyranitar-johto_tyranitar_stone_edge-cae4e493a16e.webp",
+        "still": "clips/248-tyranitar-johto_tyranitar_stone_edge-cae4e493a16e-still.webp"
       },
       {
         "id": "johto_tyranitar_dark_pulse",
@@ -1395,8 +1424,8 @@
         "english": "Dark Pulse",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/248-tyranitar-johto_tyranitar_dark_pulse-5efda8470de9.webp",
-        "still": "clips/248-tyranitar-johto_tyranitar_dark_pulse-5efda8470de9-still.webp"
+        "animation": "clips/248-tyranitar-johto_tyranitar_dark_pulse-bd80256ef87f.webp",
+        "still": "clips/248-tyranitar-johto_tyranitar_dark_pulse-bd80256ef87f-still.webp"
       },
       {
         "id": "johto_tyranitar_sand_tomb",
@@ -1404,8 +1433,8 @@
         "english": "Sand Tomb",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/248-tyranitar-johto_tyranitar_sand_tomb-cdac9d28ac0a.webp",
-        "still": "clips/248-tyranitar-johto_tyranitar_sand_tomb-cdac9d28ac0a-still.webp"
+        "animation": "clips/248-tyranitar-johto_tyranitar_sand_tomb-c76c451fb646.webp",
+        "still": "clips/248-tyranitar-johto_tyranitar_sand_tomb-c76c451fb646-still.webp"
       },
       {
         "id": "adventure_shale_shrapnel",
@@ -1413,8 +1442,8 @@
         "english": "Shale Shrapnel",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/248-tyranitar-adventure_shale_shrapnel-0bc93429639e.webp",
-        "still": "clips/248-tyranitar-adventure_shale_shrapnel-0bc93429639e-still.webp"
+        "animation": "clips/248-tyranitar-adventure_shale_shrapnel-f8bf9f3115b1.webp",
+        "still": "clips/248-tyranitar-adventure_shale_shrapnel-f8bf9f3115b1-still.webp"
       }
     ],
     "id": "tyranitar",
@@ -1430,8 +1459,8 @@
         "english": "Aeroblast",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/249-lugia-johto_lugia_aeroblast-500b1bafadbf.webp",
-        "still": "clips/249-lugia-johto_lugia_aeroblast-500b1bafadbf-still.webp"
+        "animation": "clips/249-lugia-johto_lugia_aeroblast-5d658e6cc0e5.webp",
+        "still": "clips/249-lugia-johto_lugia_aeroblast-5d658e6cc0e5-still.webp"
       },
       {
         "id": "johto_lugia_extrasensory",
@@ -1439,8 +1468,8 @@
         "english": "Extrasensory",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/249-lugia-johto_lugia_extrasensory-4d3aa2324d3f.webp",
-        "still": "clips/249-lugia-johto_lugia_extrasensory-4d3aa2324d3f-still.webp"
+        "animation": "clips/249-lugia-johto_lugia_extrasensory-3235e4ff6574.webp",
+        "still": "clips/249-lugia-johto_lugia_extrasensory-3235e4ff6574-still.webp"
       },
       {
         "id": "johto_lugia_dragon_tail",
@@ -1448,8 +1477,8 @@
         "english": "Dragon Tail",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/249-lugia-johto_lugia_dragon_tail-c92fad4840ea.webp",
-        "still": "clips/249-lugia-johto_lugia_dragon_tail-c92fad4840ea-still.webp"
+        "animation": "clips/249-lugia-johto_lugia_dragon_tail-073f8e2468b5.webp",
+        "still": "clips/249-lugia-johto_lugia_dragon_tail-073f8e2468b5-still.webp"
       },
       {
         "id": "adventure_wind_break",
@@ -1457,8 +1486,8 @@
         "english": "Wind Break",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/249-lugia-adventure_wind_break-6e63e2583c54.webp",
-        "still": "clips/249-lugia-adventure_wind_break-6e63e2583c54-still.webp"
+        "animation": "clips/249-lugia-adventure_wind_break-4fe7d67e339f.webp",
+        "still": "clips/249-lugia-adventure_wind_break-4fe7d67e339f-still.webp"
       }
     ],
     "id": "lugia",
@@ -1474,8 +1503,8 @@
         "english": "Sacred Fire",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/250-ho-oh-johto_ho_oh_sacred_fire-2d56bb8f455a.webp",
-        "still": "clips/250-ho-oh-johto_ho_oh_sacred_fire-2d56bb8f455a-still.webp"
+        "animation": "clips/250-ho-oh-johto_ho_oh_sacred_fire-90b8d9b284fc.webp",
+        "still": "clips/250-ho-oh-johto_ho_oh_sacred_fire-90b8d9b284fc-still.webp"
       },
       {
         "id": "johto_ho_oh_air_cutter",
@@ -1483,8 +1512,8 @@
         "english": "Air Cutter",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/250-ho-oh-johto_ho_oh_air_cutter-e7f351b56907.webp",
-        "still": "clips/250-ho-oh-johto_ho_oh_air_cutter-e7f351b56907-still.webp"
+        "animation": "clips/250-ho-oh-johto_ho_oh_air_cutter-537d5f7212d4.webp",
+        "still": "clips/250-ho-oh-johto_ho_oh_air_cutter-537d5f7212d4-still.webp"
       },
       {
         "id": "johto_ho_oh_flamethrower",
@@ -1492,8 +1521,8 @@
         "english": "Flamethrower",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/250-ho-oh-johto_ho_oh_flamethrower-66c0cfe40b0d.webp",
-        "still": "clips/250-ho-oh-johto_ho_oh_flamethrower-66c0cfe40b0d-still.webp"
+        "animation": "clips/250-ho-oh-johto_ho_oh_flamethrower-b77c957f305b.webp",
+        "still": "clips/250-ho-oh-johto_ho_oh_flamethrower-b77c957f305b-still.webp"
       },
       {
         "id": "adventure_sunfeather",
@@ -1501,8 +1530,8 @@
         "english": "Sunfeather",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/250-ho-oh-adventure_sunfeather-bb0c41c98edf.webp",
-        "still": "clips/250-ho-oh-adventure_sunfeather-bb0c41c98edf-still.webp"
+        "animation": "clips/250-ho-oh-adventure_sunfeather-08eeb1a965fd.webp",
+        "still": "clips/250-ho-oh-adventure_sunfeather-08eeb1a965fd-still.webp"
       }
     ],
     "id": "ho-oh",
@@ -1517,8 +1546,9 @@
         "name": "戏法空间",
         "english": "Trick Room",
         "kind": "ultimate",
-        "animation": "clips/251-celebi-johto_celebi_trick_room-6d32bcdf324b.webp",
-        "still": "clips/251-celebi-johto_celebi_trick_room-6d32bcdf324b-still.webp"
+        "slot": -1,
+        "animation": "clips/251-celebi-johto_celebi_trick_room-f61b68175f96.webp",
+        "still": "clips/251-celebi-johto_celebi_trick_room-f61b68175f96-still.webp"
       },
       {
         "id": "johto_celebi_magical_leaf",
@@ -1526,8 +1556,8 @@
         "english": "Magical Leaf",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/251-celebi-johto_celebi_magical_leaf-220228e119b8.webp",
-        "still": "clips/251-celebi-johto_celebi_magical_leaf-220228e119b8-still.webp"
+        "animation": "clips/251-celebi-johto_celebi_magical_leaf-6abdce776730.webp",
+        "still": "clips/251-celebi-johto_celebi_magical_leaf-6abdce776730-still.webp"
       },
       {
         "id": "johto_celebi_ancient_power",
@@ -1535,8 +1565,8 @@
         "english": "Ancient Power",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/251-celebi-johto_celebi_ancient_power-85df1a5c34cd.webp",
-        "still": "clips/251-celebi-johto_celebi_ancient_power-85df1a5c34cd-still.webp"
+        "animation": "clips/251-celebi-johto_celebi_ancient_power-5a6439d786bb.webp",
+        "still": "clips/251-celebi-johto_celebi_ancient_power-5a6439d786bb-still.webp"
       },
       {
         "id": "adventure_time_seed",
@@ -1544,8 +1574,8 @@
         "english": "Time Seed",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/251-celebi-adventure_time_seed-0596e50b74e1.webp",
-        "still": "clips/251-celebi-adventure_time_seed-0596e50b74e1-still.webp"
+        "animation": "clips/251-celebi-adventure_time_seed-be4ad27f2d52.webp",
+        "still": "clips/251-celebi-adventure_time_seed-be4ad27f2d52-still.webp"
       }
     ],
     "id": "celebi",

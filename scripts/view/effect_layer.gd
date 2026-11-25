@@ -231,7 +231,7 @@ func spawn_dust(pos: Vector2, dir: Vector2, size: float, color: Color, kick: boo
 func spawn_attack_sweep(origin: Vector2, direction: Vector2, radius: float, half_angle: float,
 		color: Color, finisher: bool = false, reverse: bool = false) -> void:
 	_push({"kind": Kind.ATTACK_SWEEP, "pos": origin, "angle": direction.angle(), "half_angle": half_angle,
-		"r": radius, "color": color, "life": 0.24 if finisher else 0.18, "t": 0.0,
+		"r": radius, "color": color, "life": 0.34 if finisher else 0.26, "t": 0.0,
 		"strength": 1.55 if finisher else 1.0, "reverse": reverse})
 
 
@@ -246,9 +246,9 @@ func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, co
 		"s": scale, "life": maxf(0.15, life), "t": 0.0, "seed": randi() % 997, "steady": steady})
 
 
-func spawn_signature_scene(style: String, start: Vector2, end: Vector2, radius: float, life: float, released: bool, charge_id: String = "") -> void:
+func spawn_signature_scene(style: String, start: Vector2, end: Vector2, radius: float, life: float, released: bool, charge_id: String = "", tint: Color = Color.WHITE) -> void:
 	_push({"kind": Kind.SIGNATURE_SCENE, "pos": start, "to": end, "r": radius,
-		"life": maxf(life, 0.04), "t": 0.0, "color": Color.WHITE, "style": style, "released": released, "charge_id": charge_id})
+		"life": maxf(life, 0.04), "t": 0.0, "color": tint, "style": style, "released": released, "charge_id": charge_id})
 
 
 func cancel_signature_charge(id: String) -> void:
@@ -1524,6 +1524,23 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 	if alpha < 0.025:
 		return
 	match style:
+		"wake_gather":
+			var rise := smoothstep(0.0, 0.72, p)
+			var at := start.lerp(end, rise * 0.35)
+			draw_water_wall(self, at, axis, radius * lerpf(0.44, 1.0, rise), p, rise * minf(1.0, alpha * 2.2), rise * 0.52)
+		"wake_break":
+			var fall := smoothstep(0.0, 0.76, p)
+			var at := start + axis * lerpf(0.0, 13.0, fall)
+			draw_water_wall(self, at, axis, radius * lerpf(0.90, 1.42, fall), p, alpha * (1.0 - 0.43 * fall), 1.0 - 0.85 * fall)
+			for i in _scaled(11):
+				var across := sin(float(i) * 2.4) * radius * (0.28 + 0.84 * fall)
+				var lift := sin(PI * smoothstep(0.0, 1.0, p)) * (9.0 + float(i % 4) * 10.0)
+				var point := at + side * across + axis * (18.0 + 21.0 * sin(float(i))) * fall - Vector2(0, lift)
+				draw_circle(point, 2.0 + float(i % 3), Color("e1fbff", alpha * 0.84), true)
+			if fall > 0.12:
+				draw_set_transform(at, 0.0, Vector2(1.0, 0.50))
+				draw_arc(Vector2.ZERO, radius * (0.58 + 0.9 * fall), 0.0, TAU, 30, Color("c5f3f2", alpha * 0.65), 3.0, true)
+				draw_set_transform_matrix(Transform2D.IDENTITY)
 		"flame_dash":
 			for i in 8:
 				var beat := float(i) / 7.0
@@ -1636,6 +1653,117 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 				_draw_vine_cluster(start, radius, p, alpha)
 			else:
 				_draw_muzzle_charge(start, axis, p, Color("aee16a"), false)
+		_:
+			_draw_move_impact(style, start, axis, radius, e["color"], p)
+
+
+func _draw_move_impact(style: String, center: Vector2, axis: Vector2, radius: float, tint: Color, p: float) -> void:
+	var fade := 1.0 - smoothstep(0.35, 1.0, p)
+	var bloom := smoothstep(0.0, 0.44, p)
+	var edge := Color(tint.lightened(0.65), fade)
+	var side := axis.orthogonal()
+	match style:
+		"roots_close":
+			for sign_x in [-1.0, 1.0]:
+				var x := float(sign_x) * radius
+				var curl := lerpf(0.44, 0.83, bloom)
+				var points := PackedVector2Array([center + Vector2(x, 12), center + Vector2(x * 0.71, 2), center + Vector2(x * (1.0 - curl), -17), center + Vector2(-x * 0.14, -24)])
+				draw_polyline(points, Color("3c692e", fade), 7.0, true)
+				draw_polyline(points, Color("a3da6b", fade), 3.0, true)
+		"edge_glint", "metal_edge", "three_claws", "night_edge", "wind_edge":
+			var count := 3 if style == "three_claws" else 2 if style == "wind_edge" else 1
+			for i in count:
+				var spread := (float(i) - (float(count) - 1.0) * 0.5) * 13.0
+				var base := center + side * spread
+				var angle := axis.angle() + (0.32 if i % 2 == 0 else -0.26)
+				if style == "night_edge":
+					angle += PI * 0.28
+				var heading := Vector2.from_angle(angle)
+				var from := base - heading * radius * 0.8
+				var to := from.lerp(base + heading * radius * 0.94, bloom)
+				if bloom > 0.035:
+					var width := heading.orthogonal() * (8.0 if style == "metal_edge" else 5.0) * fade
+					var middle := from.lerp(to, 0.68)
+					draw_colored_polygon(PackedVector2Array([from, middle + width, to, middle - width * 0.58]), Color(tint, 0.65 * fade))
+					draw_line(middle, to, edge, 2.2, true)
+		"water_shear":
+			for i in 2:
+				var angle := axis.angle() + float(i) * 0.32 - 0.16
+				var reach := maxf(1.0, radius * (0.38 + 0.56 * bloom) * (1.0 - 0.18 * float(i)))
+				draw_arc(center - axis * float(i) * 12.0, reach, angle - 0.83, angle + 0.78, 17, Color("60dff7", fade), 5.0 - float(i) * 2.0, true)
+			for i in _scaled(6):
+				var ray := axis.rotated((float(i) - 2.5) * 0.29)
+				var q := center + ray * radius * bloom - Vector2(0, sin(p * PI) * (8.0 + float(i % 3) * 7.0))
+				draw_circle(q, 2.2 + float(i % 3), Color("d0fcff", fade * 0.87), true)
+		"electric_snap", "zigzag":
+			for k in (3 if style == "electric_snap" else 2):
+				var heading := axis.rotated((float(k) - 1.0) * (1.9 if style == "electric_snap" else 0.30))
+				var normal := heading.orthogonal()
+				var points := PackedVector2Array()
+				for i in 5:
+					var t := float(i) / 4.0
+					var flicker := sin(float(i) * 3.8 + float(k)) * sin(PI * t) * radius * 0.20
+					points.append(center + heading * (t - 0.37) * radius * (0.68 + 0.47 * bloom) + normal * flicker)
+				draw_polyline(points, Color(tint, fade * 0.74), 5.0, true)
+				draw_polyline(points, edge, 2.0, true)
+		"sound_rings":
+			for i in 3:
+				var beat := clampf(p * 1.35 - float(i) * 0.14, 0.0, 1.0)
+				if beat > 0.0:
+					var r := lerpf(4.0, radius * 1.12, beat)
+					var heading := axis.angle()
+					draw_arc(center - axis * float(i) * 6.0, r, heading - 1.08, heading + 1.08, 17, Color(edge, fade * (1.0 - beat) * 0.92), 4.0, true)
+		"magnet_poles", "gravity_lock":
+			for sign_x in [-1.0, 1.0]:
+				var direction := side * float(sign_x)
+				var at := center + direction * lerpf(radius * 1.13, radius * 0.56, bloom)
+				var color := Color("8ac9ff", fade) if float(sign_x) > 0.0 else Color(tint.lightened(0.45), fade)
+				draw_polyline(PackedVector2Array([at - axis * 17.0, at - axis * 9.0 - direction * 9.0,
+					at + axis * 9.0 - direction * 9.0, at + axis * 17.0]), color, 4.0, true)
+			if style == "gravity_lock":
+				draw_circle(center, radius * (0.32 + 0.10 * bloom), Color("4c1d77", fade * 0.24))
+		"ground_split", "mud_fan", "ice_fan":
+			for i in _scaled(7):
+				var ray := axis.rotated((float(i) - 3.0) * (0.43 if style == "ice_fan" else 0.69))
+				var point := center + ray * radius * (0.12 + 0.78 * bloom)
+				if style == "ground_split":
+					draw_polyline(PackedVector2Array([center, center.lerp(point, 0.36) + ray.orthogonal() * 5.0, point]), Color("6d472e", fade), 4.0, true)
+				var lift := sin(p * PI) * (8.0 + float(i % 3) * 8.0)
+				point.y -= lift
+				var color := Color("8f6647", fade) if style == "mud_fan" else edge
+				draw_colored_polygon(PackedVector2Array([point - ray * 6.0, point + ray.orthogonal() * 4.5,
+					point + ray * 8.0, point - ray.orthogonal() * 4.5]), color)
+		"venom_fangs":
+			_draw_jaw(center, axis, radius * 0.78, p, fade)
+		"elastic_snap":
+			var offset := side * sin(p * TAU * 1.4) * radius * (1.0 - p) * 0.35
+			draw_polyline(PackedVector2Array([center - axis * radius, center - axis * radius * 0.36 + offset,
+				center + axis * radius * 0.39 - offset, center + axis * radius * 0.65]), Color("f0a4e2", fade * 0.8), 7.0, true)
+		"clock_steps":
+			var angle := p * PI * 1.5
+			var r := radius * (0.38 + 0.40 * bloom)
+			draw_arc(center, r, angle - PI, angle + PI * 0.45, 25, edge, 3.5, true)
+			draw_line(center, center + Vector2.from_angle(angle - PI * 0.5) * r * 0.90, edge, 3.0, true)
+		"coin_scatter", "fox_sparks", "psychic_shards", "petal_scatter", "star_fall":
+			for i in _scaled(7):
+				var angle := float(i) * 2.4 + axis.angle()
+				var ray := Vector2.from_angle(angle)
+				var point := center + ray * radius * bloom - Vector2(0, sin(p * PI) * (7.0 + float(i % 3) * 8.0))
+				match style:
+					"coin_scatter":
+						draw_set_transform(point, angle + p * 7.0, Vector2(0.53 + 0.47 * absf(sin(p * 15.0 + angle)), 1.0))
+						draw_circle(Vector2.ZERO, 5.5, Color("d98b2b", fade))
+						draw_arc(Vector2.ZERO, 4.2, 0.0, TAU, 12, Color("fff0a7", fade), 2.0, true)
+						draw_set_transform_matrix(Transform2D.IDENTITY)
+					"fox_sparks":
+						ci_flame(self, point, Vector2.UP, 10.0 + 5.0 * float(i % 3), fade)
+					"petal_scatter":
+						draw_orbit_item(self, "leaf", point, angle + p * 6.0, 7.0, Color("ffc6dc", fade))
+					"star_fall":
+						_draw_starburst_static(self, point, 6.0 + float(i % 3), 4, edge, 0.33)
+					_:
+						draw_colored_polygon(PackedVector2Array([point - ray * 7.0, point + ray.orthogonal() * 4.0,
+							point + ray * 11.0, point - ray.orthogonal() * 4.0]), edge)
 
 
 func _draw_vine_cluster(center: Vector2, radius: float, progress: float, alpha: float) -> void:
@@ -1755,7 +1883,7 @@ static func ci_flame(ci: CanvasItem, foot: Vector2, up: Vector2, height: float, 
 			foot + up * size, foot + up * size * 0.58 + side * size * 0.19, foot + side * size * 0.23]), tint)
 
 
-static func draw_water_wall(ci: CanvasItem, at: Vector2, heading: Vector2, half_width: float, clock: float, alpha: float) -> void:
+static func draw_water_wall(ci: CanvasItem, at: Vector2, heading: Vector2, half_width: float, clock: float, alpha: float, lift: float = 1.0) -> void:
 	var span := heading.orthogonal()
 	if absf(span.x) < 0.36:
 		span.x = 0.36 if span.x >= 0.0 else -0.36
@@ -1765,8 +1893,8 @@ static func draw_water_wall(ci: CanvasItem, at: Vector2, heading: Vector2, half_
 		var t := float(i) / 5.0 - 1.0
 		var ground := at + span * t * half_width + heading * (1.0 - t * t) * 13.0
 		base.append(ground)
-		var height := (10.0 + 27.0 * sqrt(maxf(0, 1.0 - t * t))) * (0.82 + 0.18 * sin(clock * 18.0 + float(i) * 1.6))
-		ridge.append(ground + Vector2(0, -height) - heading * 7.0)
+		var height := (12.0 + 34.0 * sqrt(maxf(0, 1.0 - t * t))) * (0.89 + 0.11 * sin(clock * 15.0 + float(i) * 1.6)) * maxf(0.04, lift)
+		ridge.append(ground + Vector2(0, -height) - heading * (5.0 + 3.0 * lift))
 	var water := Color("2488bd", alpha * 0.85)
 	for i in 10:
 		ci.draw_colored_polygon(PackedVector2Array([base[i], base[i + 1], ridge[i]]), water)

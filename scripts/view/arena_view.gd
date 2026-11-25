@@ -135,6 +135,76 @@ const TERRAIN_CIRCLES := {
 	"ice": "circle_ice", "lava": "circle_fire", "sand": "circle_holy",
 }
 const BASIC_ATTACK_KINDS := ["melee", "dash", "projectile", "volley"]
+const MOVE_IMPACT_ACCENTS := {
+	"adventure_binding_vine": ["roots_close", 33.0, 0.46],
+	"slash@charizard": ["edge_glint", 32.0, 0.34],
+	"canon_aqua_tail@blastoise": ["water_shear", 33.0, 0.46],
+	"canon_aqua_tail@gyarados": ["water_shear", 37.0, 0.46],
+	"canon_quick_attack@raichu": ["zigzag", 32.0, 0.40],
+	"adventure_volt_net": ["electric_snap", 30.0, 0.40],
+	"adventure_wandering_ember": ["fox_sparks", 29.0, 0.45],
+	"canon_echoed_voice@wigglytuff": ["sound_rings", 33.0, 0.48],
+	"canon_pay_day@persian": ["coin_scatter", 36.0, 0.48],
+	"adventure_coin_rattle": ["coin_scatter", 25.0, 0.39],
+	"canon_aqua_jet@golduck": ["water_shear", 29.0, 0.42],
+	"adventure_stream_wedge": ["water_shear", 36.0, 0.48],
+	"canon_extreme_speed@arcanine": ["zigzag", 37.0, 0.40],
+	"adventure_magnetic_marker": ["magnet_poles", 38.0, 0.50],
+	"canon_poison_jab@gengar": ["venom_fangs", 36.0, 0.50],
+	"curated_lapras_ice_beam": ["ice_fan", 33.0, 0.56],
+	"adventure_elastic_snap": ["elastic_snap", 42.0, 0.46],
+	"adventure_water_ribbon": ["water_shear", 39.0, 0.46],
+	"canon_body_slam@snorlax": ["ground_split", 43.0, 0.53],
+	"canon_dragon_claw@dragonite": ["three_claws", 45.0, 0.48],
+	"adventure_gravity_crush": ["gravity_lock", 45.0, 0.56],
+	"canon_psyshock": ["psychic_shards", 27.0, 0.43],
+	"johto_meganium_petal_blizzard": ["petal_scatter", 37.0, 0.50],
+	"johto_cyndaquil_swift": ["star_fall", 38.0, 0.47],
+	"adventure_cinder_fan": ["fox_sparks", 32.0, 0.46],
+	"adventure_tail_rake": ["water_shear", 43.0, 0.49],
+	"johto_furret_knock_off": ["ground_split", 31.0, 0.46],
+	"johto_furret_u_turn": ["zigzag", 29.0, 0.32],
+	"johto_crobat_poison_fang": ["venom_fangs", 40.0, 0.48],
+	"adventure_echo_probe": ["sound_rings", 30.0, 0.44],
+	"adventure_chime_shell": ["sound_rings", 38.0, 0.53],
+	"adventure_static_loop": ["electric_snap", 31.0, 0.45],
+	"johto_quagsire_muddy_water": ["mud_fan", 35.0, 0.52],
+	"adventure_sticky_bank": ["mud_fan", 42.0, 0.55],
+	"johto_espeon_dazzling_gleam": ["star_fall", 41.0, 0.52],
+	"adventure_sunspot": ["star_fall", 43.0, 0.55],
+	"johto_umbreon_foul_play": ["night_edge", 42.0, 0.46],
+	"johto_steelix_iron_tail": ["metal_edge", 51.0, 0.47],
+	"adventure_stone_barricade": ["ground_split", 45.0, 0.49],
+	"johto_scizor_bullet_punch": ["metal_edge", 31.0, 0.37],
+	"adventure_steel_reply": ["edge_glint", 37.0, 0.34],
+	"johto_suicune_aurora_beam": ["ice_fan", 36.0, 0.52],
+	"adventure_shale_shrapnel": ["ground_split", 47.0, 0.54],
+	"adventure_wind_break": ["wind_edge", 46.0, 0.52],
+	"johto_ho_oh_air_cutter": ["wind_edge", 37.0, 0.44],
+	"adventure_sunfeather": ["star_fall", 39.0, 0.48],
+	"adventure_time_seed": ["clock_steps", 42.0, 0.60],
+}
+const MOVE_STATUS_ACCENTS := {
+	"canon_nasty_plot": ["gravity_lock", 33.0, 0.65],
+	"canon_sing@wigglytuff": ["sound_rings", 45.0, 0.70],
+	"canon_howl@arcanine": ["sound_rings", 58.0, 0.66],
+	"adventure_warning_bark": ["sound_rings", 39.0, 0.52],
+	"canon_thunder_wave@magneton": ["electric_snap", 36.0, 0.57],
+	"canon_hypnosis@gengar": ["gravity_lock", 44.0, 0.68],
+	"canon_calm_mind": ["psychic_shards", 36.0, 0.62],
+	"adventure_aroma_sweep": ["petal_scatter", 39.0, 0.59],
+	"johto_quagsire_amnesia": ["water_shear", 33.0, 0.61],
+	"johto_umbreon_mean_look": ["night_edge", 44.0, 0.65],
+}
+const ULTIMATE_PULSE_ACCENTS := {
+	"canon_overheat": ["fox_sparks", 76.0, 0.67],
+	"canon_power_gem": ["psychic_shards", 79.0, 0.60],
+	"canon_sludge_wave": ["mud_fan", 79.0, 0.64],
+	"johto_furret_hyper_voice": ["sound_rings", 76.0, 0.62],
+	"johto_quagsire_earth_power": ["ground_split", 64.0, 0.53],
+	"johto_tyranitar_stone_edge": ["ground_split", 73.0, 0.54],
+	"johto_ho_oh_sacred_fire": ["fox_sparks", 82.0, 0.71],
+}
 const BASIC_FX_INTERVAL := 0.075
 const BASIC_HIT_FX_LIFE := 0.22
 const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
@@ -820,6 +890,11 @@ func handle_event(ev: Dictionary) -> void:
 					_camera_punch(v.position, CAMERA_PUSH_ZOOM, 0.42)
 				var aim := dir_to_display(_vec(ev.get("direction", Vector2.ZERO)))
 				v.on_attack_started(amid, str(ev.get("target_id", "")), float(ev.get("windup", 0.4)), kind, aim)
+				if amid == "adventure_ferry_wake":
+					var foe = _views.get(str(ev.get("target_id", "")))
+					var axis: Vector2 = v.position.direction_to(foe.position) if foe != null else SpriteLibrary.dir_vector(v.dir)
+					var launch: Vector2 = v.position + axis * v.radius
+					_fx.spawn_signature_scene("wake_gather", launch, launch + axis * 18.0, 42.0, float(ev["windup"]), false)
 				var reason := String(ev.get("reason", ""))
 				if reason in ["cut", "sidestep", "intercept", "strafe"]:
 					_spawn_key("battle.fx.exchange." + reason, {}, _body(v, 1.75), _move_color(amid).lightened(0.55), 28.0)
@@ -851,7 +926,7 @@ func handle_event(ev: Dictionary) -> void:
 			var dash_move := str(ev["move_id"])
 			var dash_styles := {"adventure_flame_pounce": "flame_dash", "adventure_wing_rush": "wing_dash", "johto_feraligatr_waterfall": "water_dash"}
 			if dash_styles.has(dash_move):
-				_fx.spawn_signature_scene(dash_styles[dash_move], feet - Vector2(0, 19), feet + axis * 60.0 - Vector2(0, 19), 47.0, 0.42, true)
+				_fx.spawn_signature_scene(dash_styles[dash_move], feet - Vector2(0, 19), feet + axis * 60.0 - Vector2(0, 19), 47.0, 0.55, true)
 			if v != null and dash_move == "adventure_wing_rush":
 				_identity.add_ghost(v, feet)
 		"projectile_dodged":
@@ -1926,6 +2001,11 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 	var reason: String = str(ev.get("reason", "unit" if bool(ev.get("hit", false)) else "range"))
 	var move_id := str(ev.get("move_id", ""))
 	var col := _move_color(move_id)
+	if move_id == "adventure_ferry_wake" and reason in ["unit", "barrel", "range", "bounds", "obstacle", "clash"]:
+		var ground := to_display(_vec(ev["position"]))
+		var axis := dir_to_display(_vec(ev.get("velocity", Vector2.UP))).normalized()
+		_fx.spawn_signature_scene("wake_break", ground, ground + axis * 25.0, 42.0, 0.72, true)
+		return
 	match reason:
 		"cut":
 			_fx.spawn_sparks(pos, col.lightened(0.48), 4, 24.0, 0.16)
@@ -2028,7 +2108,7 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 		var tip := origin + facing * reach
 		if hold > 0.0:
 			tip = to_display(_vec(ev["clash_point"])) - Vector2(0, BODY_HEIGHT)
-		_fx.spawn_move_choreography("beam", origin, tip, col, float(ev["width"]) / 25.0, hold if hold > 0.0 else 0.35, hold > 0.0)
+		_fx.spawn_move_choreography("beam", origin, tip, col, float(ev["width"]) / 25.0, hold if hold > 0.0 else 0.43, hold > 0.0)
 		_fx.spawn_sparks(origin, col.lightened(0.5), 8, 36.0, 0.28)
 	elif ev["pattern"] == "bomb":
 		var center := to_display(_vec(ev["center"]))
@@ -2039,7 +2119,7 @@ func _show_attack_pattern(ev: Dictionary) -> void:
 	elif shape == "line":
 		_fx.spawn_prim("speedlines", origin, origin + facing * reach, col.lightened(0.42),
 			{"n": 5, "len": reach * 0.65, "life": 0.20}, 1.0)
-		_fx.spawn_streak(origin, origin + facing * reach, col, 0.20)
+		_fx.spawn_streak(origin, origin + facing * reach, col, 0.28)
 	elif shape == "circle":
 		_fx.spawn_attack_sweep(origin, facing, reach, 1.05, col)
 		_fx.spawn_attack_sweep(origin, -facing, reach, 1.05, col)
@@ -2177,7 +2257,7 @@ func _show_damage(ev: Dictionary) -> void:
 	var pattern := str(_attack_profile(source_id, move_id).get("kind", ""))
 	if amount > 0 and move_id in ["adventure_undertow_fang", "johto_feraligatr_crunch"]:
 		var bite_axis: Vector2 = src.position.direction_to(v.position) if src != null else Vector2.UP
-		_fx.spawn_signature_scene("jaw", hit_pos, hit_pos + bite_axis * 20.0, 48.0 if move_id == "adventure_undertow_fang" else 40.0, 0.35, true)
+		_fx.spawn_signature_scene("jaw", hit_pos, hit_pos + bite_axis * 20.0, 48.0 if move_id == "adventure_undertow_fang" else 40.0, 0.48, true)
 	var has_sweep := pattern in AttackPatterns.CONTACT
 	if pattern in ["wave", "beam", "bomb"]:
 		kind = "projectile"
@@ -2195,6 +2275,12 @@ func _show_damage(ev: Dictionary) -> void:
 		# Pellets arriving together share decoration while each damage number is still drawn.
 		var show_impact := not compact_impact or _allow_basic_fx("hit:%s:%s:%s" % [source_id, target_id, move_id])
 		if kind != "signature" and show_impact:
+			var recipe: Array = MOVE_IMPACT_ACCENTS.get(move_id, [])
+			if amount > 0 and not recipe.is_empty():
+				var axis := dir_to_display(_vec(ev.get("incoming", Vector2.ZERO))).normalized()
+				if axis.is_zero_approx() and src != null:
+					axis = (v.position - src.position).normalized()
+				_spawn_move_accent(recipe, hit_pos, axis, col)
 			var pid := get_vfx_profile_id(move_id)
 			var dctx := _ctx(src if src != null else v, v)
 			var body_k := _body_vfx_scale(src)
@@ -2671,6 +2757,9 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var band := clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
 	var col := _move_color(move_id)
 	var focus := to_display(_vec(ev.get("center", Vector2.ZERO)))
+	var accent: Array = ULTIMATE_PULSE_ACCENTS.get(move_id, [])
+	if not accent.is_empty():
+		_spawn_move_accent(accent, focus, dir_to_display(_vec(ev.get("direction", Vector2.UP))), col)
 	var pattern := str(ev.get("pattern", ""))
 	var scene := _signature_scene(move_id, _views.get(str(ev.get("unit_id", ""))), str(ev.get("form", "")))
 	if scene != "":
@@ -3602,6 +3691,12 @@ func _on_status_applied(ev: Dictionary) -> void:
 	var cat := _status_cat(sid)
 	var col: Color = UnitView.CATEGORY_COLORS.get(cat, Color.WHITE)
 	var c: Vector2 = _body(v)
+	var status_move := str(ev.get("move_id", ""))
+	var accent: Array = MOVE_STATUS_ACCENTS.get(status_move, [])
+	if not accent.is_empty():
+		var source = _views.get(str(ev.get("source_id", "")))
+		var axis: Vector2 = source.position.direction_to(v.position) if source != null and source != v else SpriteLibrary.dir_vector(v.dir)
+		_spawn_move_accent(accent, c, axis, _move_color(status_move))
 	if cat not in ["rooted", "stun"]:
 		_fx.spawn_ring(c, 8.0, 36.0, col, 3.0, 0.35)
 	# 有图集行的类别先放一遍大号动画（灼伤 / 中毒 / 睡眠 / 麻痹与眩晕 / 能力升降），低特效模式也播：只此一次，不循环
@@ -3700,6 +3795,10 @@ func _on_status_expired(ev: Dictionary) -> void:
 			var a := TAU * float(k) / 6.0
 			pts.append(c + Vector2(cos(a), sin(a)) * 40.0 * v.scale_shown)
 		_fx.spawn_shards(pts, c, PROTECT_COLOR, 0.5)
+
+
+func _spawn_move_accent(recipe: Array, point: Vector2, axis: Vector2, tint: Color) -> void:
+	_fx.spawn_signature_scene(recipe[0], point, point + axis * 22.0, recipe[1], recipe[2], true, "", tint)
 
 
 func _on_skill_used(ev: Dictionary) -> void:
@@ -4819,7 +4918,8 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 			var tail := pos - dir * 15.0 * size_k
 			ci.draw_polyline(PackedVector2Array([tail + side, pos, tail - side]), edge, 4.0 * size_k, true)
 		if shape == "water_wall":
-			EffectLayer.draw_water_wall(ci, pos + Vector2(0, BODY_HEIGHT * body_k), dir, float(pd.get("hit_radius", 42.0)), _time, 0.92)
+			var rise := smoothstep(0.0, 0.25, float(pd.get("age", 0.0)))
+			EffectLayer.draw_water_wall(ci, pos + Vector2(0, BODY_HEIGHT * body_k), dir, float(pd.get("hit_radius", 42.0)), _time, 0.96, lerpf(0.52, 1.12, rise))
 		elif shape == "fox_flame":
 			var tint := Color("ef83ff") if not reflected else edge
 			ci.draw_circle(pos, 12.0, Color(tint, 0.30))

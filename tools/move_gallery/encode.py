@@ -4,6 +4,8 @@
 import argparse
 import hashlib
 import json
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from io import BytesIO
 from pathlib import Path
 
@@ -46,7 +48,10 @@ def encode_clip(capture, clips, row):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path)
+    parser.add_argument("--jobs", type=int, default=1, help="number of parallel encoders")
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     gallery = Path(__file__).resolve().parents[1] / "cloudflare" / "move-gallery"
     clips = gallery / "clips"
     clips.mkdir(exist_ok=True)
@@ -56,9 +61,12 @@ def main():
         raise SystemExit(f"Capture incomplete: {captured['failed']}")
     forms = {form["id"]: form for form in json.loads(manifest.read_text())} if manifest.exists() else {}
     old_assets = {clip[key] for form in forms.values() for clip in form["moves"] for key in ("animation", "still")}
-    for row in captured["rows"]:
+    rows = captured["rows"]
+    encode = partial(encode_clip, args.capture, clips)
+    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+        encoded = list(pool.map(encode, rows))
+    for row, move in zip(rows, encoded, strict=True):
         form = forms.setdefault(row["id"], {"moves": []})
-        move = encode_clip(args.capture, clips, row)
         form.update({key: row[key] for key in ("id", "dex", "name", "english")})
         other_slots = [clip for clip in form["moves"] if clip.get("slot", -1) != move["slot"] and clip["id"] != move["id"]]
         form["moves"] = sorted([move, *other_slots], key=lambda clip: clip.get("slot", -1))

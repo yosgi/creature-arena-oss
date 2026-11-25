@@ -223,7 +223,7 @@
       "type": "water",
       "kind": "projectile",
       "cooldown": 5.7,
-      "windup": 0.35,
+      "windup": 0.49,
       "power": 9,
       "range": 179,
       "status": "slow",
@@ -233,7 +233,7 @@
         "kind": "wave",
         "weight": 3,
         "hit_radius": 42,
-        "speed": 248,
+        "speed": 148,
         "shape": "water_wall"
       }
     },

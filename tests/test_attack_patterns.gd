@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
 	_test_continuous_regular_moves()
+	_test_ferry_wake_pacing()
 	_test_reflect_wall()
 	_test_net_and_fox_fire()
 	_test_mirror_transform_cadence()
@@ -345,6 +346,24 @@ func _test_continuous_regular_moves() -> void:
 			for tick in 12:
 				Ultimate.tick(sim)
 			_check(b.hp == hp, "Mew carries the ring when it moves out of range")
+
+
+func _test_ferry_wake_pacing() -> void:
+	var sim = _duel("lapras", "snorlax", 165.0)
+	sim.config = cfg.for_adventure()
+	var a = sim.get_active_unit("player")
+	var b = sim.get_active_unit("opponent")
+	var initial: int = b.hp
+	_cast(sim, a, "adventure_ferry_wake")
+	_check(sim.projectiles.size() == 1 and sim.projectiles[0]["shape"] == "water_wall", "Ferry Wake launches a broad water wall")
+	for tick in 13:
+		sim._update_projectiles()
+	_check(sim.projectiles.size() == 1 and b.hp == initial, "Ferry Wake takes time to cross open water")
+	for tick in 23:
+		sim._update_projectiles()
+	_check(sim.projectiles.is_empty() and b.hp < initial and b.has_status("slow"), "Ferry Wake hits once and applies its slow")
+	var ended := _events(sim, "projectile_ended")
+	_check(ended.size() == 1 and Vector2(ended[0]["velocity"]).dot(Vector2.RIGHT) > 0.0, "Wake collapse receives its real travel direction")
 
 
 func _test_reflect_wall() -> void:

@@ -2828,6 +2828,7 @@ func _end_projectile(p: Dictionary, pos: Vector2, reason: String, unit_id: Strin
 		"move_id": String(p["move_id"]),
 		"owner_id": String(p["owner_id"]),
 		"position": pos,
+		"velocity": p["velocity"],
 		"hit": reason == "unit",
 		"reason": reason,
 		"unit_id": unit_id,

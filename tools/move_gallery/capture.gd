@@ -150,7 +150,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	var last_pulse := -1
 	var activity := maxf(6.8, float(move.get("rapid_attack_seconds", 0.0)) + 0.8) if ultimate else 3.4
 	var max_ticks := int(ceil((float(move.get("windup", 0.0)) + activity) / sim.tick_delta))
-	var quiet_ticks := int(ceil(0.72 / sim.tick_delta))
+	var quiet_ticks := int(ceil(0.84 / sim.tick_delta))
+	var frame_stride := FRAME_STRIDE if ultimate else 1
 	var last_event := 0
 	for step in range(1, max_ticks + 1):
 		sim.tick += 1
@@ -176,7 +177,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 			elif type == "ultimate_pulse" and event.get("move_id") == mid:
 				last_pulse = step
 			if type in ["attack_started", "attack_pattern_resolved", "damage", "heal", "blink", "knockback", "protect_blocked",
-					"projectile_cut", "projectile_dodged", "projectile_ricochet", "projectile_launched", "status_applied", "terrain_changed"]:
+					"projectile_cut", "projectile_dodged", "projectile_ricochet", "projectile_launched", "projectile_ended", "status_applied", "terrain_changed"]:
 				last_event = step
 		if step == impact_tick and pattern == "counter":
 			sim.apply_hit(target, caster, String(target.move_ids[0]))
@@ -185,7 +186,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 			var shot: Dictionary = sim.config.move(INCOMING_SHOT)
 			sim._launch_projectile(target, caster.position, Vector2.ZERO, caster.id, INCOMING_SHOT, shot)
 		_update_view()
-		if step % FRAME_STRIDE == 0:
+		if step % frame_stride == 0:
 			frame += 1
 			if not await _photo(case_dir, frame):
 				return {}
@@ -205,7 +206,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 	Loc.set_locale("zh_CN")
 	return {"id": id, "dex": int(entry["dex"]), "name": name_zh, "english": name_en, "move": move_zh,
 		"move_en": move_en, "move_id": mid, "kind": kind, "slot": slot, "pattern": pattern, "events": events, "frames": frame + 1,
-		"frame_seconds": sim.tick_delta * float(FRAME_STRIDE)}
+		"frame_seconds": sim.tick_delta * float(frame_stride)}
 
 
 func _reaction(move: Dictionary) -> String:
@@ -237,6 +238,9 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 		var profile: Dictionary = sim.config.attack_pattern(caster.form_id, mid)
 		var reach := Attacks.reach(profile, move)
 		var bodies: float = caster.radius + target.radius
+		if mid == "adventure_ferry_wake":
+			distance = minf(reach * 0.99, 177.0)
+			direction = Vector2(0.63, -0.78).normalized()
 		match String(profile.get("kind", move.get("kind", ""))):
 			"melee", "cleave", "spin", "thrust", "combo":
 				distance = bodies + clampf(reach * 0.48, 9.0, 34.0)
