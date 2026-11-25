@@ -56,6 +56,7 @@ const EVENT_FIELDS := {
 	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
 	"status_expired": ["unit_id", "side", "status"],
 	"skill_used": ["unit_id", "side", "move_id", "kind", "target_id"],
+	"regular_effect_started": ["unit_id", "side", "move_id", "pattern"],
 	"barrel_warning": ["barrel_id", "position", "land_in"],
 	"barrel_landed": ["barrel_id", "position", "hp"],
 	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],

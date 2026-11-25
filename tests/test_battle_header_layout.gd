@@ -1,6 +1,7 @@
 extends SceneTree
 
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
+const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const MockSim := preload("res://tests/ui_mock_sim.gd")
 
 var failed := false
@@ -26,7 +27,7 @@ func _check_layout(dimensions: Vector2, mode: String) -> void:
 	hud.setup(sim, "a1" if mode == "2v2" else "player")
 	var timer: Rect2 = hud._top_timer_rect()
 	var field: Rect2 = hud.get_field_rect()
-	var expected_top: float = (BattleHud.TOP_H_2V2 if mode == "2v2" else BattleHud.TOP_H) * dimensions.x / BattleHud.BASE_W
+	var expected_top: float = (BattleHud.TOP_H_2V2 if mode == "2v2" else BattleHud.TOP_H) * minf(dimensions.x / BattleHud.BASE_W, dimensions.y / BattleHud.BASE_H) + BattleTicker.height_for(dimensions)
 	_assert(is_equal_approx(field.position.y, expected_top), "%s %s: field top" % [mode, dimensions])
 	for side in sim.sides:
 		var card: Rect2 = hud.get_player_card_rect(str(side))
