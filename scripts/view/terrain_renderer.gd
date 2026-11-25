@@ -9,18 +9,14 @@ const SRC_PITCH := 17   # 16px + 1px 间距
 const TRANSITION_TIME := 0.55
 
 const T_WATER_ROCKS: Array[Vector2i] = [Vector2i(54, 23), Vector2i(55, 23)]
-const COURTYARD_SURFACES := {
-	"neutral": [Color("88704f"), Color("a88e64"), Color("7f694c")],
-	"grass": [Color("526447"), Color("788258"), Color("4c654d")],
-	"water": [Color("356366"), Color("507d7c"), Color("426e72")],
-	"ice": [Color("5d7780"), Color("859c9b"), Color("7d979e")],
-}
-
-# 无图集时的纯色方案
-const FALLBACK := {
-	"electric": [Color("696858"), Color("636153")],
-	"sand": [Color("d2b47c"), Color("c8a970")],
-	"lava": [Color("67443a"), Color("603e36")],
+const SURFACE_PALETTES := {
+	"neutral": [Color("756047"), Color("a78a64"), Color("866a4f")],
+	"grass": [Color("455749"), Color("727d53"), Color("768055")],
+	"water": [Color("31595f"), Color("4e7777"), Color("84a49a")],
+	"ice": [Color("536b76"), Color("819a9b"), Color("a5bcc0")],
+	"electric": [Color("383f42"), Color("636763"), Color("938757")],
+	"sand": [Color("8c7350"), Color("b6986a"), Color("d5b780")],
+	"lava": [Color("423a3b"), Color("65504a"), Color("9b5f4f")],
 }
 # 程序细节配色：[主线, 辅色]
 const DETAIL := {
@@ -48,6 +44,7 @@ var tile_size := 32.0
 var _textures: Dictionary = {}   # terrain -> Texture2D
 var _atlas_img: Image = null
 var _using_atlas := false
+var _wanted_atlas := true
 var _current := "neutral"
 var _previous := ""
 var _blend := 1.0
@@ -65,16 +62,19 @@ func _ready() -> void:
 
 func setup(p_arena_size: Vector2, p_tile_size: float) -> void:
 	var step := maxf(4.0, p_tile_size)
-	var rebuild := _textures.is_empty() or arena_size != p_arena_size or tile_size != step or use_atlas != _using_atlas
+	var rebuild := _textures.is_empty() or arena_size != p_arena_size or tile_size != step or use_atlas != _wanted_atlas
 	arena_size = p_arena_size
 	tile_size = step
 	if rebuild:
 		_textures.clear()
 		_atlas_img = _load_atlas_image() if use_atlas else null
 		_using_atlas = _atlas_img != null
+		_wanted_atlas = use_atlas
+		var size := _grid_size() * SRC_TILE
+		var lighting := _bake_lighting(size)
 		_rim = _bake_rim()
 		for t: String in ["neutral", "grass", "water", "electric", "sand", "ice", "lava"]:
-			_textures[t] = _bake(t)
+			_textures[t] = _bake(t, size, lighting)
 		_atlas_img = null
 	_current = "neutral"
 	_previous = ""
@@ -264,8 +264,9 @@ func _draw_ambient(terrain: String, alpha: float) -> void:
 				if ph > 0.18:
 					continue
 				var cyc := int(floor((_time + float(_hash(i, 3, 17) % 1000) / 1000.0 * period) / period))
-				var p := inner.position + Vector2(float(_hash(i, cyc, 21) % 1000) / 1000.0 * inner.size.x, float(_hash(i, cyc, 23) % 1000) / 1000.0 * inner.size.y)
-				var k := 1.0 - ph / 0.18
+				var cells := _grid_size() * SRC_TILE
+				var p := Vector2(_feature_origin(cells, i)) / Vector2(cells) * arena_size
+				var k := (1.0 - ph / 0.18) * 0.67
 				var dx := 7.0 if _hash(i, cyc, 29) % 2 == 0 else -7.0
 				var pts := PackedVector2Array([p + Vector2(-dx, -6), p + Vector2(dx * 0.3, -1), p + Vector2(-dx * 0.3, 1), p + Vector2(dx, 6)])
 				draw_polyline(pts, Color(c0, 0.85 * k * alpha), 4.0)
@@ -287,7 +288,9 @@ func _draw_ambient(terrain: String, alpha: float) -> void:
 				var period := 1.8 + float(i % 4) * 0.3
 				var ph := fposmod(_time + float(i) * 0.37, period) / period
 				var cyc := int(floor((_time + float(i) * 0.37) / period))
-				var base := inner.position + Vector2(float(_hash(i, cyc, 41) % 1000) / 1000.0 * inner.size.x, float(_hash(i, cyc, 43) % 1000) / 1000.0 * inner.size.y)
+				var xl := float(_hash(i, cyc, 41) % 1000) / 1000.0 * 68.0
+				var x := inner.position.x + xl if i % 2 == 0 else inner.end.x - xl
+				var base := Vector2(x, inner.position.y + float(_hash(i, cyc, 43) % 1000) / 1000.0 * inner.size.y)
 				var p := base + Vector2(sin(ph * 5.0 + float(i)) * 3.0, -26.0 * ph)
 				var k := sin(ph * PI)
 				draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color(c0, 0.75 * k * alpha))
@@ -365,32 +368,71 @@ func _grid_size() -> Vector2i:
 	return Vector2i(ceili(arena_size.x / tile_size), ceili(arena_size.y / tile_size))
 
 
-func _bake(terrain: String) -> Texture2D:
-	var grid := _grid_size()
-	var img := Image.create_empty(grid.x * SRC_TILE, grid.y * SRC_TILE, false, Image.FORMAT_RGBA8)
-	if COURTYARD_SURFACES.has(terrain):
-		_bake_courtyard(img, terrain)
-	else:
-		_bake_fallback(img, terrain, grid)
+func _bake(terrain: String, size: Vector2i, lighting: PackedVector4Array) -> Texture2D:
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	_bake_courtyard(img, terrain, lighting)
 	return ImageTexture.create_from_image(img)
 
 
-func _bake_courtyard(img: Image, terrain: String) -> void:
-	var size := img.get_size()
-	var palette: Array = COURTYARD_SURFACES[terrain]
-	var shadow: Color = palette[0]
-	var light: Color = palette[1]
-	var accent: Color = palette[2]
+# Material layers use the same direction of light and recessed shadows.
+func _bake_lighting(size: Vector2i) -> PackedVector4Array:
+	var lighting := PackedVector4Array()
+	lighting.resize(size.x * size.y / 4)
+	var sample_index := 0
 	for y in range(0, size.y, 2):
 		for x in range(0, size.x, 2):
 			var uv := Vector2(float(x) / size.x, float(y) / size.y)
-			var middle := 1.0 - clampf(uv.distance_to(Vector2(0.43, 0.45)) * 1.55, 0.0, 1.0)
-			var light_angle := smoothstep(-0.1, 0.24, uv.x - uv.y * 0.51) * (1.0 - smoothstep(0.28, 0.62, uv.x - uv.y * 0.51))
-			var drift := sin(uv.x * 12.0 - uv.y * 5.0) * cos(uv.y * 10.0)
-			var tone := shadow.lerp(light, clampf(middle * 0.63 + light_angle * 0.26 + drift * 0.06 + 0.09, 0.0, 1.0))
-			if terrain in ["water", "ice"]:
-				var streak := pow(0.5 + 0.5 * sin(y * (0.12 if terrain == "water" else 0.06) - x * 0.032 + drift * 0.7), 5.0)
-				tone = tone.lerp(accent.lightened(0.27), streak * (0.31 if terrain == "water" else 0.21))
+			var edge := minf(minf(uv.x, 1.0 - uv.x), minf(uv.y, 1.0 - uv.y))
+			var light_angle := uv.x + uv.y * 0.55
+			var bank := 1.0 - smoothstep(0.04, 0.23, edge)
+			var broad_light := smoothstep(0.22, 0.53, light_angle) * (1.0 - smoothstep(0.78, 1.29, light_angle))
+			var drift := sin(uv.x * 14.0 - uv.y * 5.0) * cos(uv.y * 12.0)
+			var grain := float(_hash(x, y, 41) % 17) / 16.0 - 0.5
+			var level := clampf(0.42 + broad_light * 0.43 - bank * 0.32 + drift * 0.08 + grain * 0.1, 0.0, 1.0)
+			lighting[sample_index] = Vector4(level, bank, drift, light_angle)
+			sample_index += 1
+	return lighting
+
+
+func _bake_courtyard(img: Image, terrain: String, lighting: PackedVector4Array) -> void:
+	var size := img.get_size()
+	var palette: Array = SURFACE_PALETTES[terrain]
+	var shadow: Color = palette[0]
+	var light: Color = palette[1]
+	var accent: Color = palette[2]
+	var sample_index := 0
+	for y in range(0, size.y, 2):
+		for x in range(0, size.x, 2):
+			var sample := lighting[sample_index]
+			sample_index += 1
+			var tone := shadow.lerp(light, sample.x)
+			match terrain:
+				"neutral":
+					var sun := smoothstep(0.35, 0.48, sample.w) * (1.0 - smoothstep(0.52, 0.69, sample.w))
+					tone = tone.lerp(Color("b9a076"), sun * 0.25)
+				"water":
+					var shallow := clampf(sample.y + sample.z * 0.09, 0.0, 1.0)
+					var flow := pow(0.5 + 0.5 * sin(y * 0.17 - x * 0.047 + sample.z * 1.8), 7.0)
+					tone = tone.lerp(accent, shallow * 0.23 + flow * (0.12 + 0.12 * shallow))
+				"ice":
+					var frost := sample.y * (0.39 + 0.17 * sample.z)
+					var streak := pow(0.5 + 0.5 * sin(y * 0.083 - x * 0.055 + sample.z), 8.0)
+					tone = tone.lerp(accent, frost + streak * 0.095)
+				"sand":
+					var dune := 0.5 + 0.5 * sin(y * 0.10 + x * 0.061 + sample.z * 1.4)
+					tone = tone.lerp(accent, pow(dune, 3.0) * (0.17 + sample.y * 0.3))
+				"lava":
+					var pressure := sin(x * 0.11 + y * 0.034 + sample.z) * cos(y * 0.095 - x * 0.022)
+					var ledge := 1.0 - smoothstep(0.0, 0.19, absf(pressure + 0.18))
+					tone = tone.darkened(ledge * (0.105 + sample.y * 0.15)).lerp(accent, maxf(0.0, pressure) * 0.12)
+				"electric":
+					var row := floori((y + x * 0.22) / 34.0)
+					var course := fposmod(y + x * 0.22, 34.0)
+					var joint := fposmod(x - (row % 2) * 31.0, 63.0)
+					if course <= 1.8 or joint < 1.7:
+						tone = tone.darkened(0.12 + sample.y * 0.17)
+					elif course < 4.0:
+						tone = tone.lerp(accent, 0.10 + sample.y * 0.09)
 			img.fill_rect(Rect2i(x, y, 2, 2), tone)
 	var bounds := Rect2i(Vector2i(3, 3), size - Vector2i(6, 6))
 	var pitch := 8 if terrain == "grass" else 10
@@ -401,11 +443,13 @@ func _bake_courtyard(img: Image, terrain: String) -> void:
 			var roll := _hash(x, y, 8) % 100
 			var base := img.get_pixelv(px)
 			if terrain == "grass" and roll < (66 if edge < 25 else 12):
-				var h := 1 + roll % 4
-				img.fill_rect(Rect2i(px + Vector2i(-1, 0), Vector2i(4, 2)).intersection(bounds), base.darkened(0.16))
-				var stem := base.lerp(Color("a2a670"), 0.43)
-				for i in 3:
-					img.fill_rect(Rect2i(px + Vector2i(i, -h - i % 2), Vector2i(1, h + i % 2)).intersection(bounds), stem)
+				var height := 3 + roll % 4
+				var width := 3 if edge < 25 else 1
+				var shadow_rect := Rect2i(px + Vector2i(-width, -1), Vector2i(width * 2 + 1, 2))
+				img.fill_rect(shadow_rect.intersection(bounds), base.darkened(0.16))
+				for i in range(-1, 2):
+					var tip := px + Vector2i(i * width, -height + absi(i) * 2)
+					_bake_line(img, bounds, px + Vector2i(i, 0), tip, Color("b0b27a"), 0.36 + i * 0.07, false)
 			elif terrain == "ice" and roll < (49 if edge < 35 else 14):
 				for i in 4 + roll % 5:
 					var pt := px + Vector2i(i, i / 2 + i % 2)
@@ -417,6 +461,14 @@ func _bake_courtyard(img: Image, terrain: String) -> void:
 				img.fill_rect(Rect2i(px, Vector2i(1 + roll % 4, 1)).intersection(bounds), base.darkened(0.11 if edge >= 31 else 0.22))
 				if edge < 23 and roll % 3 == 0:
 					img.fill_rect(Rect2i(px - Vector2i(0, 1), Vector2i(2 + roll % 4, 1)).intersection(bounds), base.lightened(0.17))
+			elif terrain == "lava" and roll < (46 if edge < 34 else 13):
+				var pebble := Rect2i(px, Vector2i(2 + roll % 3, 1 + roll % 2)).intersection(bounds)
+				img.fill_rect(pebble, base.darkened(0.22))
+				img.set_pixelv(px, base.lerp(accent, 0.33))
+			elif terrain == "sand" and roll < (51 if edge < 34 else 20):
+				var grain := Vector2i(1 + roll % 3, 1)
+				img.fill_rect(Rect2i(px, grain).intersection(bounds), base.lerp(accent, 0.31))
+	_bake_surface_features(img, terrain, bounds)
 	if _atlas_img != null and terrain == "water":
 		for center in [Vector2i(12, 25), size - Vector2i(29, 35)]:
 			var cell: Vector2i = T_WATER_ROCKS[_hash(center.x, center.y, 19) % T_WATER_ROCKS.size()]
@@ -427,6 +479,64 @@ func _bake_courtyard(img: Image, terrain: String) -> void:
 					var stone := _atlas_img.get_pixelv(cell * SRC_PITCH + Vector2i(x, y))
 					if stone.a > 0.1 and stone.r > stone.b * 1.15 and bounds.has_point(at):
 						img.set_pixelv(at, img.get_pixelv(at).lerp(stone.darkened(0.14), 0.64))
+
+
+func _feature_origin(size: Vector2i, index: int) -> Vector2i:
+	var x := 13 + _hash(index, 4, 31) % 28
+	var y := 21 + (size.y - 42) * index / 9 + _hash(index, 8, 51) % 12
+	return Vector2i(x if index % 2 == 0 else size.x - x, y)
+
+
+# Ledges carry the high contrast marks while the center remains readable.
+func _bake_surface_features(img: Image, terrain: String, bounds: Rect2i) -> void:
+	if terrain not in ["ice", "lava", "electric"]:
+		return
+	var size := img.get_size()
+	for i in 9:
+		var origin := _feature_origin(size, i)
+		var sign_x := 1 if i % 2 == 0 else -1
+		var length := 15 + _hash(i, 0, 22) % 37
+		var elbow := origin + Vector2i(sign_x * length / 3, (i % 3 - 1) * 12)
+		var tip := elbow + Vector2i(sign_x * length * 2 / 3, 7 - i % 4 * 5)
+		match terrain:
+			"electric":
+				var tint := Color("b9a869")
+				elbow = Vector2i(origin.x, elbow.y + 7)
+				tip.y = elbow.y
+				_bake_line(img, bounds, origin, elbow, tint, 0.45, false)
+				_bake_line(img, bounds, elbow, tip, tint, 0.34, false)
+				img.fill_rect(Rect2i(origin - Vector2i.ONE, Vector2i(3, 3)).intersection(bounds), tint.darkened(0.28))
+				if bounds.has_point(tip):
+					img.set_pixelv(tip, tint)
+			"lava":
+				var tint := Color("dd8256")
+				var middle := (elbow + tip) / 2 + Vector2i(0, 4 - i % 3 * 4)
+				_bake_line(img, bounds, origin, elbow, tint, 0.54, true)
+				_bake_line(img, bounds, elbow, middle, tint, 0.50, true)
+				_bake_line(img, bounds, middle, tip, tint, 0.38, true)
+				var branch := elbow + Vector2i(sign_x * (7 + i % 10), 6 + i % 13)
+				_bake_line(img, bounds, elbow, branch, tint, 0.45, false)
+			"ice":
+				var tint := Color("d5e9e3")
+				_bake_line(img, bounds, origin, elbow, tint, 0.42, false)
+				_bake_line(img, bounds, elbow, tip, tint, 0.31, false)
+				var branch := elbow + Vector2i(sign_x * (7 + i % 10), 6 + i % 13)
+				_bake_line(img, bounds, elbow, branch, tint, 0.33, false)
+
+
+func _bake_line(img: Image, bounds: Rect2i, from: Vector2i, to: Vector2i, tint: Color, strength: float, core: bool) -> void:
+	var delta := to - from
+	var steps := maxi(1, maxi(absi(delta.x), absi(delta.y)))
+	for step in steps + 1:
+		var t := float(step) / steps
+		var point := Vector2i(Vector2(from).lerp(Vector2(to), t).round())
+		if not bounds.has_point(point):
+			continue
+		var weight := strength * (0.73 + 0.27 * sin(t * PI))
+		var under := img.get_pixelv(point)
+		img.set_pixelv(point, under.lerp(tint, weight * (1.4 if core else 1.0)))
+		if core and bounds.has_point(point + Vector2i.DOWN):
+			img.set_pixelv(point + Vector2i.DOWN, under.lerp(tint.darkened(0.2), weight * 0.58))
 
 
 func _bake_rim() -> Texture2D:
@@ -446,96 +556,50 @@ func _bake_rim() -> Texture2D:
 			var span := mini(13 + _hash(cursor, edge_index, 11) % 15, length - cursor)
 			var block := Rect2i(edge.position + (Vector2i(cursor, 0) if horizontal else Vector2i(0, cursor)),
 				Vector2i(span, edge.size.y) if horizontal else Vector2i(edge.size.x, span))
-			var tint := Color("46504a").lerp(Color("6f7160"), float(_hash(cursor, edge_index, 18) % 9) / 12.0)
+			var warmth := float(_hash(cursor, edge_index, 18) % 9) / 12.0
+			var tint := Color("404940").lerp(Color("88806b"), warmth + (0.09 if edge_index in [0, 2] else 0.0))
 			if span >= 4:
-				img.fill_rect(block.grow(-1), tint)
-				img.fill_rect(Rect2i(block.position + Vector2i(2, 1), Vector2i(block.size.x - 3, 1)), tint.lightened(0.23))
-				img.fill_rect(Rect2i(block.position + Vector2i(1, block.size.y - 3), Vector2i(block.size.x - 2, 2)), tint.darkened(0.31))
+				var face := block.grow(-1)
+				img.fill_rect(face, tint)
+				img.fill_rect(Rect2i(face.position, Vector2i(face.size.x, 1)), tint.lightened(0.21))
+				img.fill_rect(Rect2i(face.position + Vector2i(0, 1), Vector2i(1, face.size.y - 1)), tint.lightened(0.09))
+				img.fill_rect(Rect2i(face.position + Vector2i(0, face.size.y - 2), Vector2i(face.size.x, 2)), tint.darkened(0.34))
 				if span >= 14:
-					img.fill_rect(Rect2i(block.position + Vector2i(4, 4), Vector2i(3, 1)), tint.darkened(0.20))
+					var center := face.position + face.size / 2
+					var nick := Vector2i(3, 1) if horizontal else Vector2i(1, 3)
+					img.fill_rect(Rect2i(center - nick / 2, nick), tint.darkened(0.20))
+					img.set_pixelv(face.position + Vector2i(face.size.x - 1, 1), Color("303930"))
 			cursor += span
-	var shade := Color("242c23", 0.32)
+	var shade := Color("242c23", 0.39)
 	img.fill_rect(Rect2i(8, 11, size.x - 16, 3), shade)
-	img.fill_rect(Rect2i(8, 14, size.x - 16, 2), Color(shade, 0.15))
+	img.fill_rect(Rect2i(8, 14, size.x - 16, 3), Color(shade, 0.17))
+	img.fill_rect(Rect2i(8, 17, size.x - 16, 1), Color(shade, 0.075))
+	img.fill_rect(Rect2i(8, 16, 4, size.y - 29), Color(shade, 0.20))
+	img.fill_rect(Rect2i(size.x - 10, 16, 2, size.y - 29), Color(shade, 0.23))
+	for i in 20:
+		var x := 8 + _hash(i, 5, 54) % (size.x - 16)
+		var y := 8 - i % 4 if i < 11 else size.y - 7 + i % 3
+		var edge := Vector2i(x, y)
+		var base := img.get_pixelv(edge)
+		var tint := base.lerp(Color("677957"), 0.62)
+		for j in 1 + i % 4:
+			var point := edge + Vector2i(j, j % 2)
+			img.set_pixelv(point, tint)
+			if i % 3 == 0:
+				img.set_pixelv(point + Vector2i.UP, tint.darkened(0.24))
 	for i in 4:
 		var at := Vector2i(4 if i % 2 == 0 else size.x - 17, 4 if i < 2 else size.y - 17)
 		img.fill_rect(Rect2i(at, Vector2i(13, 13)), Color("303a31"))
 		img.fill_rect(Rect2i(at + Vector2i.ONE, Vector2i(11, 10)), Color("6d725f"))
 		img.fill_rect(Rect2i(at + Vector2i(2, 1), Vector2i(9, 1)), Color("a39778"))
-		img.fill_rect(Rect2i(at + Vector2i(3, 4), Vector2i(6, 1)), Color("4f5647"))
-		img.fill_rect(Rect2i(at + Vector2i(5, 3), Vector2i(2, 5)), Color("4f5647"))
+		var carving := Color("474d40")
+		for j in 4:
+			img.set_pixelv(at + Vector2i(6 - j, 3 + j), carving)
+			img.set_pixelv(at + Vector2i(6 + j, 3 + j), carving)
+			img.set_pixelv(at + Vector2i(6 - j, 9 - j), carving)
+			img.set_pixelv(at + Vector2i(6 + j, 9 - j), carving)
+		img.fill_rect(Rect2i(at + Vector2i(5, 6), Vector2i(3, 1)), Color("a39778"))
 		for n in 4:
 			var chip := at + Vector2i((n * 7 + i) % 13, 14 + n % 3 if i < 2 else -2 - n % 3)
 			img.fill_rect(Rect2i(chip, Vector2i(2, 1)), Color("84806a", 0.72))
 	return ImageTexture.create_from_image(img)
-
-
-func _bake_fallback(img: Image, terrain: String, grid: Vector2i) -> void:
-	var cols: Array = FALLBACK[terrain]
-	var c0: Color = cols[0]
-	var c1: Color = cols[1]
-	for y in grid.y:
-		for x in grid.x:
-			var r := Rect2i(x * SRC_TILE, y * SRC_TILE, SRC_TILE, SRC_TILE)
-			var h := _hash(x, y, 1) % 100
-			img.fill_rect(r, c0 if h < 65 else c1)
-			# 每格两三个小斑点，避免大面积纯色
-			for k in 3:
-				var hk := _hash(x, y, 20 + k)
-				var px := r.position + Vector2i(1 + hk % 13, 1 + (hk / 13) % 13)
-				var spot := c0.lightened(0.12) if k == 0 else c1.darkened(0.12)
-				img.fill_rect(Rect2i(px, Vector2i(2, 2)), spot)
-			if DETAIL.has(terrain):
-				_bake_detail(img, terrain, r, x, y)
-
-
-# 单格程序细节（源图 16px 一格，绘制时放大 2×）：电路纹 / 冰裂 / 熔岩裂缝与小熔池 / 沙纹与碎石
-func _bake_detail(img: Image, terrain: String, r: Rect2i, x: int, y: int) -> void:
-	var cols: Array = DETAIL[terrain]
-	var d0: Color = cols[0]
-	var d1: Color = cols[1]
-	var h := _hash(x, y, 61) % 100
-	var o := r.position
-	match terrain:
-		"electric":
-			if h < 24:
-				# 电路走线：一横一竖拐角 + 端点焊盘
-				var ty := 3 + _hash(x, y, 62) % 10
-				var tx := 3 + _hash(x, y, 63) % 10
-				img.fill_rect(Rect2i(o + Vector2i(0, ty), Vector2i(tx + 1, 1)), d0.darkened(0.25))
-				img.fill_rect(Rect2i(o + Vector2i(tx, ty), Vector2i(1, SRC_TILE - ty)), d0.darkened(0.25))
-				img.fill_rect(Rect2i(o + Vector2i(tx - 1, ty - 1), Vector2i(3, 3)), d0)
-				img.set_pixelv(o + Vector2i(tx, ty), d1)
-			elif h < 31:
-				# 小闪电符号
-				var bx := 4 + _hash(x, y, 64) % 7
-				for k in 4:
-					img.fill_rect(Rect2i(o + Vector2i(bx + (k % 2) * 2, 3 + k * 2), Vector2i(2, 2)), d0)
-		"lava":
-			if h < 26:
-				# 发光裂缝：折线，外层暗橙、芯亮橙
-				var cy := 3 + _hash(x, y, 67) % 10
-				var px := 0
-				while px < SRC_TILE:
-					var seg := 2 + _hash(x + px, y, 68) % 3
-					img.fill_rect(Rect2i(o + Vector2i(px, cy), Vector2i(mini(seg, SRC_TILE - px), 1)), d0)
-					px += seg
-					cy = clampi(cy + (1 if _hash(x, y + px, 69) % 2 == 0 else -1), 1, 14)
-			elif h < 32:
-				# 小熔池
-				var c := o + Vector2i(4 + _hash(x, y, 70) % 6, 4 + _hash(x, y, 71) % 6)
-				img.fill_rect(Rect2i(c - Vector2i(2, 1), Vector2i(5, 3)), d0.darkened(0.2))
-				img.fill_rect(Rect2i(c - Vector2i(1, 1), Vector2i(3, 2)), d0)
-				img.set_pixelv(c, d1)
-		"sand":
-			if h < 45:
-				# 风成沙纹：两道浅弧（中间高、两端低）
-				var by := 4 + _hash(x, y, 72) % 6
-				for row in 2:
-					var yy := by + row * 5
-					for k in 9:
-						var lift := 1 if k >= 3 and k <= 5 else 0
-						img.set_pixelv(o + Vector2i(3 + k, mini(15, yy - lift)), d0 if row == 0 else d0.lightened(0.08))
-			elif h < 53:
-				img.fill_rect(Rect2i(o + Vector2i(5 + h % 6, 9), Vector2i(2, 2)), d0.darkened(0.15))
-				img.set_pixelv(o + Vector2i(5 + h % 6, 9), d1)

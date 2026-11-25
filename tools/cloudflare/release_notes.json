@@ -1,12 +1,10 @@
 {
   "zh": [
-    "普通场地改为石环竞技场，淡化中央标线，草地、浅水和冰面各有自己的地形过渡。",
-    "泰山压顶会溅土，尖石攻击留下裂纹，渡浪经过后会留下一道逐渐退去的水痕。",
-    "弹幕互撞保留火花和冲击环。对波与拼刀保留专属镜头，远距离对波会把双方和交锋点一起留在画面内。"
+    "石环竞技场加深场边阴影，补上石缝、缺角和苔痕。普通场地的斜向日照让中央更有层次。",
+    "浅水增加岸边反光，草丛和冰裂集中在外围。沙地改为连续风纹，熔岩和电气场的亮部留在边缘，让交战与预警更清楚。"
   ],
   "en": [
-    "The neutral arena now has a stone perimeter and quieter court markings. Grass, shallow water, and ice each spread across the field in their own way.",
-    "Body Slam kicks up dirt, Stone Edge leaves cracks, and Ferry Wake leaves a fading trail of water.",
-    "Projectile collisions keep their sparks and rings. Beam and melee clashes have dedicated camera framing, with wider shots keeping both beam users and their contact point in view."
+    "The stone arena has deeper edge shadows, weathered joints, chipped corners, and patches of moss. Angled sunlight gives the neutral court more depth.",
+    "Shallow water catches light near the banks, with grass tufts and frost fractures around the perimeter. Sand has continuous ripples, and the brightest lava and electric details stay near the edge to keep attacks and warnings readable."
   ]
 }
