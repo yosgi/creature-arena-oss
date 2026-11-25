@@ -27,6 +27,8 @@ func _initialize() -> void:
 	_test_active_evasion()
 	_test_defensive_followups()
 	_test_movement_reactions()
+	_test_ready_adventure_attacks()
+	_test_area_evasion()
 	_test_saved_teams()
 	_test_random()
 	if failures == 0:
@@ -257,6 +259,74 @@ func _test_movement_reactions() -> void:
 		enemy.velocity = Vector2.ZERO
 		_check(ai._control_opportunity(sim, player, enemy, adventure.move(sample[5])) == "",
 			"%s sees no movement opportunity against a stationary opponent" % sample[0])
+
+
+func _test_ready_adventure_attacks() -> void:
+	var adventure = config.for_adventure()
+	var sim = _exchange_duel(adventure, "pikachu", 3, "squirtle", 65.0)
+	var player = sim.get_active_unit("player")
+	var enemy = sim.get_active_unit("opponent")
+	var ai = sim._unit_ai
+	var target: Dictionary = ai._target_info(sim, enemy.id)
+	var third := "adventure_volt_net"
+	var basic: String = player.move_ids[0]
+	var other: String = player.move_ids[1]
+	enemy.hp = 1
+	_check(ai._try_attack(sim, player, target) and player.current_move_id == third,
+		"the ready third move is selected ahead of both standard attacks")
+	var expected_cooldown: float = adventure.move_cooldown_seconds(adventure.move(third), player.speed)
+	_check(expected_cooldown > 0.0 and is_equal_approx(player.move_cooldowns[third], expected_cooldown),
+		"starting the third move spends its authored per-form cooldown")
+	_check(ai._attack_choice(sim, player, target) == basic, "basic attack is next in priority while the third move cools down")
+	player.move_cooldowns[basic] = 1.0
+	_check(ai._attack_choice(sim, player, target) == other, "the other attack is available when both higher priorities are cooling down")
+	ai._tick_move_cooldowns(player, expected_cooldown)
+	_check(ai._attack_choice(sim, player, target) == third, "the third move regains priority when its cooldown finishes")
+
+	sim = _exchange_duel(adventure, "growlithe", 2, "squirtle", 65.0)
+	player = sim.get_active_unit("player")
+	sim.step()
+	_check(player.current_move_id == "adventure_warning_bark", "a useful third-slot debuff precedes the basic attack and the standard buff")
+
+	for sample in [["mew", 1, "adventure_mirror_petal"], ["psyduck", 2, "adventure_stream_wedge"]]:
+		sim = _exchange_duel(adventure, sample[0], sample[1], "pikachu", 120.0)
+		player = sim.get_active_unit("player")
+		enemy = sim.get_active_unit("opponent")
+		ai = sim._unit_ai
+		var reach := AttackPatterns.reach(adventure.attack_pattern(player.form_id, sample[2]), adventure.move(sample[2]))
+		enemy.position = player.position + Vector2.RIGHT * (reach + player.radius + enemy.radius + 17.0)
+		sim.apply_status(enemy, "rooted", 2.0, player.id)
+		for mid in player.move_ids:
+			if mid != sample[2]:
+				player.move_cooldowns[mid] = 1.0
+		var start: Vector2 = player.position
+		var cast := false
+		for i in 28:
+			sim.step()
+			for event in sim.drain_events():
+				if event["type"] == "attack_started" and event["unit_id"] == player.id and event["move_id"] == sample[2]:
+					cast = true
+		_check(cast and player.position.distance_to(start) > 10.0, "%s steps into range before releasing its adventure move" % sample[0])
+
+
+func _test_area_evasion() -> void:
+	var adventure = config.for_adventure()
+	var sim = _exchange_duel(adventure, "sentret", 2, "larvitar", 128.0)
+	var dodger = sim.get_active_unit("player")
+	var caster = sim.get_active_unit("opponent")
+	var mid := "adventure_shale_shrapnel"
+	var profile: Dictionary = adventure.attack_pattern(caster.form_id, mid)
+	var center: Vector2 = dodger.position - Vector2.RIGHT * 28.0
+	var warning := {"shape": "circle", "center": center, "origin": caster.position, "radius": profile["radius"]}
+	sim.queue_attack_pattern(caster, mid, warning, profile, 0.39)
+	var used := false
+	var hp: int = dodger.hp
+	for i in 14:
+		sim.step()
+		for event in sim.drain_events():
+			used = used or (event["type"] == "skill_used" and event.get("move_id", "") == "adventure_lookout_swerve")
+	_check(used and dodger.position.distance_to(center) > float(profile["radius"]) + dodger.radius and dodger.hp == hp,
+		"Furret uses its sidestep to escape an actual area strike before impact")
 
 
 func _test_saved_teams() -> void:

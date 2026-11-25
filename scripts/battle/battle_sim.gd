@@ -2022,7 +2022,7 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 			if bool(mv.get("evade_blink", false)):
 				identity.blink_to(self, u, u.position + u.facing * evade_distance, "evade")
 			else:
-				identity.push(self, u, u, u.facing, evade_distance, UnitAI.SKILL_EVADE_SLIDE, "self_dash")
+				identity.push(self, u, u, u.facing, evade_distance, float(mv.get("evade_slide_seconds", UnitAI.SKILL_EVADE_SLIDE)), "self_dash")
 			if mv.has("defense_followup"):
 				_unit_ai.note_skill_evasion_moved(u)
 		return

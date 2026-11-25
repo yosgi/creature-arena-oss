@@ -29,6 +29,8 @@ const TIME_EPSILON := 0.000001
 const SKILL_EVADE_LEAD := 0.19
 const SKILL_EVADE_GRACE := 0.22
 const SKILL_EVADE_SLIDE := 0.16
+const ADVENTURE_APPROACH_SECONDS := 0.58
+const ADVENTURE_APPROACH_RETRY := 2.8
 const DEFENSE_REPLY_WINDOW := 0.85
 const DEFENSE_REPLY_PAUSE := 0.15
 const DEFENSE_REPLY_STEP := 28.0
@@ -102,6 +104,8 @@ const ZONE_EXIT_MARGIN := 4.0
 const PROTECT_MARGIN := 0.2
 # 只对 power 不低于此值的敌方招式开保护（避免为轻攻击浪费保护）。
 const PROTECT_MIN_POWER := 12.0
+
+enum UtilityMoves { ALL, ADVENTURE, STANDARD }
 
 var _memory: Dictionary = {}   # unit_id -> 每个单位的 AI 记忆
 var roles = RoleTactics.new()  # 五定位战术包（按单位记忆）
@@ -331,12 +335,16 @@ func _think(sim, u, dt: float) -> void:
 	# Let a ready blade answer incoming fire before the unit spends its next action on utility.
 	if not no_act and u.action_cooldown <= PARRY_GRACE and _try_cut_projectiles(sim, u):
 		return
-	# 3) 辅助小技能：治疗 / 状态 / 场地
-	if not no_act and u.action_cooldown <= TIME_EPSILON and not _partner_holding_for_guard(sim, u) and _try_utility(sim, u):
+	# Adventure utility in the third slot has the same priority as an offensive third move.
+	var adventure := _has_adventure_move(u)
+	var can_start: bool = not no_act and u.action_cooldown <= TIME_EPSILON and not _partner_holding_for_guard(sim, u)
+	if can_start and _try_utility(sim, u, UtilityMoves.ADVENTURE if adventure else UtilityMoves.ALL):
 		return
 	# 4) 目标：决策时刻重选，当前目标失效时立即重选
 	var t := _current_target(sim, u, dt)
 	if t.is_empty():
+		if adventure and can_start and _try_utility(sim, u, UtilityMoves.STANDARD):
+			return
 		_stop(u)
 		sim.set_unit_state(u, "idle", "")
 		return
@@ -352,9 +360,14 @@ func _think(sim, u, dt: float) -> void:
 		return
 	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
+	if not no_act and not immobile and zone == null and not bool(intent.get("hold_fire", false)) \
+			and _try_adventure_approach(sim, u, t, dt):
+		return
 	# 6) 出手
-	if not no_act and (zone != null or not bool(intent.get("hold_fire", false)) or _can_fire_before_reposition(sim, u, t, intent)) and u.action_cooldown <= TIME_EPSILON and bool(t["attackable"]) \
-			and not _partner_holding_for_guard(sim, u) and _try_attack(sim, u, t):
+	if can_start and bool(t["attackable"]) and (zone != null or not bool(intent.get("hold_fire", false)) or _can_fire_before_reposition(sim, u, t, intent)) \
+			and _try_attack(sim, u, t):
+		return
+	if adventure and can_start and _try_utility(sim, u, UtilityMoves.STANDARD):
 		return
 	if immobile:
 		_stop(u)
@@ -525,12 +538,23 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 
 # ---------------------------------------------------------------- 出手
 
-# Score reachable damage moves. Normally only ready moves are eligible; a
-# completed dash can bypass one basic attack’s cooldown.
+func _has_adventure_move(u) -> bool:
+	for move_id in u.move_ids:
+		if String(move_id).begins_with("adventure_"):
+			return true
+	return false
+
+
+# Adventure fighters take the first valid move tier. Other damage choices
+# still use the usual score, including time-sensitive counterattacks.
 func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: bool = false, dash_followup: bool = false) -> String:
 	var distance: float = u.position.distance_to(t["pos"])
 	var edge: float = distance - u.radius - float(t["radius"])
 	var enemy = t.get("unit")
+	var adventure_order: bool = enemy != null and impact_limit == INF and not riposte \
+		and _has_adventure_move(u)
+	var basic_id := ""
+	var ready_basic := ""
 	var best := ""
 	var best_score := -INF
 	for mid in u.move_ids:
@@ -538,6 +562,9 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 		var kind := String(mv.get("kind", ""))
 		if kind not in ["melee", "projectile", "volley", "dash"] or float(mv.get("power", 0.0)) <= 0.0:
 			continue
+		var adventure_move: bool = String(mid).begins_with("adventure_")
+		if adventure_order and basic_id == "" and not adventure_move:
+			basic_id = mid
 		if dash_followup:
 			if not _is_dash_followup_move(mid, mv):
 				continue
@@ -549,7 +576,7 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 			continue # Authored approach moves can reserve their cooldown at contact.
 		var profile: Dictionary = sim.config.attack_pattern(u.form_id, mid)
 		var pattern := String(profile.get("kind", ""))
-		var contact := kind == "dash" or (kind == "melee" and pattern != "wave")
+		var contact := kind == "dash" or (kind == "melee" and pattern != "wave") or pattern == "orbiting_blades"
 		if riposte and (kind != "melee" or (not profile.is_empty() and pattern not in AttackPatterns.CONTACT)):
 			continue
 		var reach := AttackPatterns.reach(profile, mv)
@@ -568,7 +595,7 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 		var impact := windup
 		if pattern in ["bomb", "beam"]:
 			impact += float(profile["delay"])
-		elif pattern == "breath":
+		elif pattern in ["breath", "orbiting_blades", "shell_spin", "tail_wave", "body_drop"]:
 			impact += float(profile["interval"])
 		elif kind in ["projectile", "volley"] or pattern == "wave":
 			impact += maxf(0.0, distance - u.radius) / maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
@@ -577,6 +604,14 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 			impact += maxf(0.0, edge) / maxf(1.0, speed)
 		if impact > impact_limit:
 			continue
+		if adventure_order:
+			if adventure_move:
+				if not sim.is_protected(enemy):
+					return mid
+				continue
+			if mid == basic_id:
+				ready_basic = mid
+				continue
 		var score := damage / (0.8 + impact)
 		if riposte:
 			score = 1.0 / maxf(0.05, impact)
@@ -599,7 +634,44 @@ func _attack_choice(sim, u, t: Dictionary, impact_limit: float = INF, riposte: b
 		if score > best_score + TIME_EPSILON:
 			best = mid
 			best_score = score
-	return best
+	return ready_basic if ready_basic != "" else best
+
+
+# Short-range techniques can spend part of one action closing distance.
+# A missed approach leaves a pause before trying again against a kiting target.
+func _try_adventure_approach(sim, u, target: Dictionary, dt: float) -> bool:
+	var enemy = target.get("unit")
+	if enemy == null or not bool(target["attackable"]) or sim.is_protected(enemy) \
+			or u.hp_ratio() < 0.35 or not sim.identity.can_self_move(sim, u):
+		return false
+	var mem := _mem(u)
+	var now: float = sim.elapsed
+	var continuing: bool = mem.get("adventure_approach_target", "") == enemy.id \
+		and now < float(mem.get("adventure_approach_until", 0.0))
+	if not continuing and now < float(mem.get("adventure_approach_retry", 0.0)):
+		return false
+	var offset: Vector2 = enemy.position - u.position
+	var edge: float = offset.length() - u.radius - enemy.radius
+	var speed: float = sim.effective_speed(u)
+	for mid in u.move_ids:
+		var move: Dictionary = sim.config.move(mid)
+		if not bool(move.get("approach_when_ready", false)) or _cooldown_left(u, mid) > TIME_EPSILON:
+			continue
+		var reach := AttackPatterns.reach(sim.config.attack_pattern(u.form_id, mid), move)
+		var step := edge - reach
+		if step <= 0.0 or step > speed * ADVENTURE_APPROACH_SECONDS or u.action_cooldown > ADVENTURE_APPROACH_SECONDS \
+				or sim.estimate_damage(u, enemy, mid, false) <= 0.0:
+			continue
+		var goal: Vector2 = u.position + offset.normalized() * (step + 8.0)
+		if _goal_in_telegraph(sim, u, goal):
+			continue
+		if not continuing:
+			mem["adventure_approach_target"] = enemy.id
+			mem["adventure_approach_until"] = now + ADVENTURE_APPROACH_SECONDS
+			mem["adventure_approach_retry"] = now + ADVENTURE_APPROACH_RETRY
+		_move_direct(sim, u, target, goal, dt)
+		return true
+	return false
 
 
 # Read existing, conditional move-specific combos (e.g. Eevee's feint -> Bite).
@@ -727,7 +799,7 @@ func _try_skill_evasion(sim, u) -> bool:
 		if distance <= 0.0 or _cooldown_left(u, move_id) > TIME_EPSILON or not sim.identity.can_self_move(sim, u):
 			continue
 		var windup := float(move["windup"])
-		var slide := SKILL_EVADE_SLIDE if not bool(move.get("evade_blink", false)) else 0.0
+		var slide := 0.0 if bool(move.get("evade_blink", false)) else float(move.get("evade_slide_seconds", SKILL_EVADE_SLIDE))
 		var ready: float = windup + slide + sim.tick_delta
 		var horizon := ready + SKILL_EVADE_LEAD
 		for lane in _incoming_beams(sim, u):
@@ -739,6 +811,23 @@ func _try_skill_evasion(sim, u) -> bool:
 				_remember_evasion(sim, u, move, String(lane["unit_id"]), String(lane["move_id"]))
 				_start_skill(sim, u, move_id, u.id, landing, false)
 				return true
+		for warning in sim.telegraphs:
+			if warning.get("shape") != "circle" or sim.same_team(u.side, warning["side"]):
+				continue
+			var time_left := float(warning["time_left"])
+			if time_left < ready or time_left > horizon or sim.telegraph_depth(warning, u.position, u.radius) <= 0.0:
+				continue
+			var threat: Dictionary = sim.config.move(warning["move_id"])
+			if float(threat.get("power", 0.0)) <= 0.0 or sim.config.type_multiplier(threat["type"], u.type, u.secondary_type) <= 0.0:
+				continue
+			var landing := _evasion_landing(sim, u, warning, distance)
+			if landing != u.position:
+				_start_skill(sim, u, move_id, u.id, landing, false)
+				return true
+		var contact_landing := _evade_contact_windup(sim, u, distance, ready, horizon)
+		if contact_landing != u.position:
+			_start_skill(sim, u, move_id, u.id, contact_landing, false)
+			return true
 		for shot in sim.projectiles:
 			if shot["ended"] or sim.same_team(u.side, shot["side"]):
 				continue
@@ -766,13 +855,58 @@ func _try_skill_evasion(sim, u) -> bool:
 	return false
 
 
+# A committed charge or a close swing can give a short-ranged fighter an
+# escape window, even in a duel with no incoming projectiles.
+func _evade_contact_windup(sim, u, distance: float, ready: float, horizon: float) -> Vector2:
+	for enemy in sim.targetable_enemies(u.side):
+		if enemy.state != "attacking" or enemy.target_id != u.id or enemy.action_time_left <= TIME_EPSILON:
+			continue
+		var threat: Dictionary = sim.config.move(enemy.current_move_id)
+		if float(threat.get("power", 0.0)) < PROTECT_MIN_POWER or sim.config.type_multiplier(threat["type"], u.type, u.secondary_type) <= 0.0:
+			continue
+		var profile: Dictionary = sim.config.attack_pattern(enemy.form_id, enemy.current_move_id)
+		var time_left: float = enemy.action_time_left
+		var warning := {}
+		match String(threat.get("kind", "")):
+			"melee":
+				if profile.is_empty():
+					warning = {"shape": "circle", "center": enemy.position, "radius": sim.melee_reach(threat) + enemy.radius}
+				elif profile.get("kind") in AttackPatterns.CONTACT:
+					warning = AttackPatterns.area(enemy.position, enemy.facing, enemy.radius, threat, profile)
+			"dash":
+				if float(profile.get("recovery", threat.get("dash_miss_recovery", 0.0))) <= 0.0:
+					continue
+				var offset: Vector2 = u.position - enemy.position
+				var clearance: float = enemy.radius + DASH_HIT_EDGE * 0.5
+				var gap: float = offset.dot(enemy.facing) - clearance - u.radius
+				var speed: float = float(threat.get("dash_speed", 400.0)) * sim.field_dash_multiplier(enemy)
+				time_left += maxf(0.0, gap) / maxf(1.0, speed)
+				warning = {"shape": "line", "origin": enemy.position, "direction": enemy.facing,
+					"length": float(profile.get("distance", threat["range"])), "width": clearance * 2.0}
+		if warning.is_empty() or time_left < ready or time_left > horizon or sim.telegraph_depth(warning, u.position, u.radius) <= 0.0:
+			continue
+		var landing := _evasion_landing(sim, u, warning, distance)
+		if landing != u.position:
+			return landing
+	return u.position
+
+
 func _evasion_landing(sim, u, lane: Dictionary, distance: float) -> Vector2:
-	var sideways := Vector2(lane["direction"]).orthogonal()
-	if (u.position - lane["origin"]).dot(sideways) < 0.0:
-		sideways = -sideways
-	for heading in [sideways, -sideways]:
+	var headings: Array[Vector2] = []
+	if lane.get("shape") in ["circle", "cone"]:
+		var away: Vector2 = Vector2(lane["center"]).direction_to(u.position)
+		if away.is_zero_approx():
+			away = -u.facing
+		headings = [away, away.rotated(PI / 3.0), away.rotated(-PI / 3.0)]
+	else:
+		var sideways := Vector2(lane["direction"]).orthogonal()
+		if (u.position - lane["origin"]).dot(sideways) < 0.0:
+			sideways = -sideways
+		headings = [sideways, -sideways]
+	for heading in headings:
 		var stop: Vector2 = sim.arena.clamp_to_bounds(u.position + heading * distance, u.radius)
-		if u.position.distance_to(stop) > 1.0 and sim.telegraph_depth(lane, stop, u.radius) < -2.0:
+		if u.position.distance_to(stop) > 1.0 and sim.telegraph_depth(lane, stop, u.radius) < -2.0 \
+				and not sim.arena.is_blocked(stop, u.radius):
 			return stop
 	return u.position
 
@@ -1033,8 +1167,10 @@ func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector
 
 # ---------------------------------------------------------------- 辅助小技能
 
-func _try_utility(sim, u) -> bool:
+func _try_utility(sim, u, scope: UtilityMoves) -> bool:
 	for move_id in u.move_ids:
+		if scope != UtilityMoves.ALL and String(move_id).begins_with("adventure_") != (scope == UtilityMoves.ADVENTURE):
+			continue
 		if _cooldown_left(u, move_id) > 0.0:
 			continue
 		var mv: Dictionary = sim.config.move(move_id)

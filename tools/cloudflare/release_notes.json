@@ -1,14 +1,12 @@
 {
   "zh": [
-    "冒险模式重做 17 招，训练模式和招式图鉴同步更新。",
-    "污泥波和过热随波峰到达时命中。尖石沿直线破土，大地之力先抬升地面再震裂。",
-    "三招水尾都有摆尾、起浪和拍击。神速会短距离冲刺，子弹拳有钢钳冲击，振翼突袭的翼影跟着快龙移动。",
-    "神圣之火随火羽落地，精神强念先托起对手再砸落，巨声分三拍。风墙能推退对手，缠藤会缠住脚边，金币落地会弹散，光合作用分四拍回血。"
+    "冒险和训练的常规出手顺序改为第三招、普攻、其他招式。第三招准备好且有合适目标时优先释放，各招按自己的冷却计时。",
+    "梦幻、哥达鸭和水箭龟会在合适时短暂靠近，让短程秘技有机会出手。闪避招可以应对能躲开的范围攻击、近身挥击和突进。",
+    "顶部播报优先显示冒险招式。招式图鉴已更新大尾立的望风急闪演示。"
   ],
   "en": [
-    "Seventeen Solo Adventure moves have been reworked, with matching updates in Training Mode and the Move Gallery.",
-    "Sludge Wave and Overheat deal damage as their waves reach the target. Stone Edge raises a line of spikes, while Earth Power lifts and fractures the ground.",
-    "All three water-tail moves wind up before the wave crashes. Extreme Speed dashes, Bullet Punch lands with a steel claw, and Wing Rush carries wing effects along with Dragonite.",
-    "Sacred Fire follows a falling feather, Psychic lifts targets before slamming them down, and Hyper Voice has three beats. Wind Break pushes opponents back, Binding Vine wraps their feet, Pay Day scatters coins, and Synthesis heals in four pulses."
+    "In Adventure and Training, fighters prioritize a ready third move, then their basic attack, then other regular moves. Every move keeps its own cooldown and conditions.",
+    "Mew, Golduck, and Blastoise can briefly close the gap to use their short-range techniques. Evasion moves can respond to area attacks, close swings, and charges when there is a safe exit.",
+    "The battle ticker prioritizes Adventure move names. Furret’s Lookout Swerve has an updated Move Gallery demonstration."
   ]
 }

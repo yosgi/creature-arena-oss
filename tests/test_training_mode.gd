@@ -150,6 +150,13 @@ func _test_screen(training: TrainingSession) -> void:
 	ticker.call("handle_combat_event", {"type": "beam_clash"}, training.sim, "player")
 	ticker.call("_process", 0.7)
 	_check(line.text == Loc.t("battle.ticker.beam_clash"), "beam clashes take priority in the ticker")
+	ticker.clear()
+	ticker.handle_combat_event({"type": "attack_started", "unit_id": fighter.id, "move_id": fighter.move_ids[0]}, training.sim, "player")
+	ticker.call("_process", 0.05)
+	var adventure_move := "adventure_flame_pounce"
+	ticker.handle_combat_event({"type": "attack_started", "unit_id": fighter.id, "move_id": adventure_move}, training.sim, "player")
+	ticker.call("_process", 0.7)
+	_check(line.text.contains(Loc.move_name(adventure_move)), "the named Adventure skill takes precedence over a basic attack in the ticker")
 	controls.player_button.pressed.emit()
 	_check(controls.find_child("Pick_charmander", true, false) == null and controls.find_child("Pick_charmeleon", true, false) == null \
 		and controls.find_child("Pick_charizard", true, false) != null, "the picker lists only final forms")

@@ -83,17 +83,19 @@ func handle_combat_event(ev: Dictionary, sim, viewer: String) -> void:
 	var cfg: Dictionary = sim.config.data if sim.config is Object else sim.config
 	var unit = sim.units.get(str(ev.get("unit_id", "")))
 	var who := BattleText.unit_ref(unit, cfg)
-	var move := BattleText.move_ref(str(ev.get("move_id", "")), cfg)
+	var move_id := str(ev.get("move_id", ""))
+	var move := BattleText.move_ref(move_id, cfg)
+	var action_priority := 3 if move_id.begins_with("adventure_") else 1
 	var tint := QUIET
 	if unit != null:
 		tint = QUIET.lerp(TeamView.relation_color(TeamView.relation(sim, viewer, str(unit.side))), 0.42)
 	match kind:
 		"attack_started":
-			var move_kind := str(BattleText.move_def(str(ev.get("move_id", "")), cfg).get("kind", ""))
+			var move_kind := str(BattleText.move_def(move_id, cfg).get("kind", ""))
 			if move_kind in ["melee", "projectile", "volley", "dash"]:
-				post(BattleText.loc_ref("battle.ticker.action", {"name": who, "move": move}), tint, 1)
+				post(BattleText.loc_ref("battle.ticker.action", {"name": who, "move": move}), tint, action_priority)
 		"skill_used", "signature_telegraph":
-			post(BattleText.loc_ref("battle.ticker.action", {"name": who, "move": move}), tint, 1 if kind == "skill_used" else 4)
+			post(BattleText.loc_ref("battle.ticker.action", {"name": who, "move": move}), tint, action_priority if kind == "skill_used" else 4)
 		"status_applied":
 			if not bool(ev.get("refreshed", false)):
 				var status := str(ev.get("status", ""))

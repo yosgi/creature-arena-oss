@@ -279,7 +279,7 @@ func _stage_fighters(mid: String, move: Dictionary, ultimate: bool, reactive: St
 		var shot: Dictionary = sim.config.move(INCOMING_SHOT)
 		var after_windup := 0.078 if reactive == "cut" else 0.11
 		if reactive == "evade" and not bool(move.get("evade_blink", false)):
-			after_windup += UnitAI.SKILL_EVADE_SLIDE
+			after_windup += float(move.get("evade_slide_seconds", UnitAI.SKILL_EVADE_SLIDE))
 		distance = caster.radius + target.radius + float(shot["projectile_speed"]) * (windup + after_windup)
 	target.position = sim.arena.clamp_to_bounds(caster.position + direction * distance, target.radius)
 	caster.facing = caster.position.direction_to(target.position)
