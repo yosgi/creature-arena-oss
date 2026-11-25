@@ -235,7 +235,10 @@ static func _cloud_save_text(body: Dictionary) -> String:
 		if b64.is_empty() or b64.length() > 1500000 or b64.length() % 4 != 0:
 			return ""
 		var packed := Marshalls.base64_to_raw(b64)
-		if packed.is_empty() or packed.size() > 1100000:
+		if packed.size() < 18 or packed.size() > 1100000 or packed[0] != 31 or packed[1] != 139:
+			return ""
+		var expected_size := packed.decode_u32(packed.size() - 4)
+		if expected_size < 1 or expected_size > 1048576:
 			return ""
 		var raw := packed.decompress_dynamic(1048576, FileAccess.COMPRESSION_GZIP)
 		if raw.is_empty():
