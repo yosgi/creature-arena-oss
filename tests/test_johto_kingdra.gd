@@ -26,7 +26,7 @@ func _initialize() -> void:
 	var clean: Dictionary = SaveStore.sanitize(save, content)
 	check(clean.team == save.team and clean.online_team == save.online_team and clean.unlocked.has("horsea") and not clean.unlocked.has("kingdra"), "existing team slots and unlock are retained")
 	var catalog := CoopCatalog.new()
-	check(catalog.load_default() and catalog.validate_team(save.team).ok, "the online validator keeps the original team ID")
+	check(catalog.load_default() and not catalog.validate_team(save.team).ok, "online rooms reject teams containing a catalog-only route")
 	var sim = BattleSim.new(cfg, 23013, {}, {"mode":"1v1","seats":[
 		{"side":"player","roster":["horsea","marill","sentret"]},
 		{"side":"opponent","roster":["charmander","geodude","squirtle"]}]})

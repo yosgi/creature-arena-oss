@@ -40,11 +40,13 @@ func _initialize() -> void:
 	var mgr = RoomManager.new(cfg, log, func(_seed: int, _draw: Dictionary, _match: Dictionary): return null)
 	mgr.catalog = catalog
 	var host := ["bulbasaur", "charmander", "squirtle"]
-	var guest := ["caterpie", "weedle", "pidgey"]
+	var guest := ["sentret", "weedle", "meowth"]
 	var created: Dictionary = mgr.create_room("127.0.0.1", 1.0, "1v1", {"team": host})
 	_check(int(created.get("status", 0)) == 201, "PvP host can create with online team")
 	if int(created.get("status", 0)) == 201:
 		var body: Dictionary = created["body"]
+		var excluded: Dictionary = mgr.join_room("127.0.0.2", str(body["invite_token"]), 1.5, ["caterpie", "weedle", "meowth"])
+		_check(int(excluded.get("status", 0)) == 400, "PvP guest cannot submit a catalog-only route")
 		var joined: Dictionary = mgr.join_room("127.0.0.2", str(body["invite_token"]), 2.0, guest)
 		_check(int(joined.get("status", 0)) == 200, "PvP guest can join with online team")
 		var room = mgr.rooms[str(body["room_id"])]

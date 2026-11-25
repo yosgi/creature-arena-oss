@@ -42,7 +42,7 @@ func _check_collection(content) -> void:
 	check(progress.dex_state("oddish") == "unlocked" and progress.dex_state("gloom") == "unlocked" and progress.dex_state("vileplume") == "unseen", "owning Bellossom unlocks the shared forms only")
 	check(content.egg_tier_families("uncommon").has("bellossom"), "Bellossom can be hatched")
 	var coop := CoopCatalog.new()
-	check(coop.load_default() and coop.validate_team(["bellossom","totodile","sentret"]).ok, "online validation accepts the alternate route")
+	check(coop.load_default() and not coop.validate_team(["bellossom","totodile","sentret"]).ok, "online rooms reject teams containing a catalog-only route")
 	for locale in ["en","zh_CN"]:
 		Loc.set_locale(locale)
 		check(content.family_name("bellossom") != content.family_name("oddish"), "route selection has its own %s label" % locale)

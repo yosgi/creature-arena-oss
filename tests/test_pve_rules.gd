@@ -290,8 +290,7 @@ func _test_procedural() -> void:
 						unique[str(family)] = true
 					_check(unique.size() == all.size(), "generated teams have no duplicate species")
 				var allowed: Array = common + uncommon
-				if mode == "solo":
-					allowed += PveRules.STARTERS
+				allowed += PveRules.STARTERS
 				if difficulty == "normal":
 					allowed += rare
 				elif difficulty == "hard":
@@ -300,7 +299,9 @@ func _test_procedural() -> void:
 				_check((all.filter(func(f): return legendary.has(f))).size() <= 1, "at most one legendary")
 				teams_seen[JSON.stringify(teams)] = true
 			_check(teams_seen.size() >= 15, "%s %s has varied generated teams (%d)" % [difficulty, mode, teams_seen.size()])
-	_check(observed.size() >= 45, "generation uses broad Kanto roster (%d families seen)" % observed.size())
+	var curated: Array = _data["procedural"]["adventure_roster"]
+	_check(observed.size() >= 45 and observed.keys().all(func(f): return curated.has(f)),
+		"generation covers the curated roster (%d families seen)" % observed.size())
 
 
 func _test_expanded_opponents() -> void:
@@ -384,7 +385,7 @@ func _test_mode_overrides() -> void:
 				for tier in weights:
 					if int(weights[tier]) > 0:
 						allowed.append_array(pools[tier])
-						if mode == "solo" and tier == "common":
+						if tier == "common":
 							allowed.append_array(PveRules.STARTERS)
 				var lines: Array = enc["coop"] if mode == "coop" else [enc["solo"]]
 				for line in lines:

@@ -28,7 +28,7 @@ func _initialize() -> void:
 	check(clean.team == save.team and clean.online_team == save.online_team and clean.unlocked.has("electabuzz"), "old Electabuzz unlock and both teams remain valid")
 	check(clean.eggs.size() == 1 and clean.eggs[0].family_id == "electabuzz", "old Electabuzz egg keeps its family")
 	var coop := CoopCatalog.new()
-	check(coop.load_default() and coop.validate_team(save.online_team).ok, "room validation accepts the legacy family ID")
+	check(coop.load_default() and not coop.validate_team(save.online_team).ok, "online rooms reject teams containing a catalog-only route")
 
 	var match_spec := {"mode": "1v1", "seats": [
 		{"side": "player", "roster": ["electabuzz", "sentret", "marill"]},

@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var restored := SaveStore.sanitize(saved, content)
 	check(restored.team == saved.team and restored.online_team == saved.online_team and not restored.unlocked.has("politoed"), "old teams retain Poliwrath and the new route still needs its egg")
 	var coop := CoopCatalog.new()
-	check(coop.load_default() and coop.validate_team(["politoed","totodile","sentret"]).ok, "co-op accepts the separate route ID")
+	check(coop.load_default() and not coop.validate_team(["politoed","totodile","sentret"]).ok, "online rooms reject teams containing a catalog-only route")
 	_test_battle(config)
 	if failures == 0:
 		print("PASS test_johto_politoed")

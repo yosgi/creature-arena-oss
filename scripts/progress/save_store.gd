@@ -708,7 +708,7 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 		settled = settled.slice(settled.size() - MAX_SETTLED)
 	out["settled_battles"] = settled
 	out["team"] = repair_team(_strings(doc.get("team", [])), unlocked, idx)
-	out["online_team"] = repair_team(_strings(doc.get("online_team", doc.get("team", []))), idx.adventure_families_from(unlocked), idx)
+	out["online_team"] = repair_team(_strings(doc.get("online_team", doc.get("team", []))), unlocked, idx)
 	out["settings"] = sanitize_settings(doc.get("settings", {}))
 	var pending_encounters: Array = []
 	if int(out.get("egg_marks", 0)) > 0:

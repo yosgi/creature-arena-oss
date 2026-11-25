@@ -22,7 +22,7 @@ func _initialize() -> void:
 	var clean: Dictionary = SaveStore.sanitize(saved, content)
 	check(clean.team == saved.team and clean.online_team == saved.online_team and clean.unlocked.has("porygon") and not clean.unlocked.has("porygon2"), "old Porygon teams and unlock remain valid")
 	var coop := CoopCatalog.new()
-	check(coop.load_default() and coop.validate_team(saved.team).ok, "the server validates the original family")
+	check(coop.load_default() and not coop.validate_team(saved.team).ok, "online rooms reject teams containing a catalog-only route")
 	var variant: Dictionary = cfg.data.duplicate(true)
 	check(is_equal_approx(float(variant.moves.johto_porygon2_tri_attack.status_option_chance), .27), "the retail proc chance is bounded")
 	variant.moves.johto_porygon2_tri_attack.status_option_chance = 1.0

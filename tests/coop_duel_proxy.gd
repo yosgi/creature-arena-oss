@@ -43,7 +43,7 @@ func generated(difficulty: String, rng_seed: int) -> Dictionary:
 
 # 模板原样阵容（旧 encounter_of）经同一套服务端校验；供逐模板统计
 func from_template(data: Dictionary, template: Dictionary, difficulty: String) -> Dictionary:
-	return catalog._server_encounter(PveRules.encounter_of(data, template), difficulty)
+	return catalog._server_encounter(PveRules.encounter_for_template(data, template, "coop", 1), difficulty)
 
 
 # 跑完一次双人冒险。teams：[s0 队伍, s1 队伍]。返回：

@@ -46,7 +46,7 @@ func _check_collection(content) -> void:
 		and progress.dex_state("hitmonchan") == "unlocked" and progress.dex_state("hitmontop") == "unseen", "owning two routes does not unlock the third")
 	check(content.egg_tier_families("uncommon").has("hitmontop"), "the new route is obtainable from eggs")
 	var coop := CoopCatalog.new()
-	check(coop.load_default() and coop.validate_team(ROUTES).ok, "online team validation accepts the original IDs and the new branch")
+	check(coop.load_default() and not coop.validate_team(ROUTES).ok, "online rooms reject teams containing a catalog-only route")
 	for locale in ["en", "zh_CN"]:
 		Loc.set_locale(locale)
 		var labels := {}

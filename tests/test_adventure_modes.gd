@@ -350,7 +350,7 @@ func _test_area_evasion() -> void:
 func _test_saved_teams() -> void:
 	var legacy := ["caterpie", "venonat", "pidgey"]
 	var migrated := SaveStore.sanitize({"unlocked": legacy, "team": legacy}, content)
-	_check(migrated["online_team"].size() == 3 and content.adventure_families_from(migrated["online_team"]) == migrated["online_team"], "legacy online roster is repaired to playable routes")
+	_check(migrated["online_team"] == legacy, "legacy online selections stay in the save")
 	_check(migrated["team"] == legacy, "legacy saved roster survives migration")
 	for family in legacy:
 		_check(migrated["unlocked"].has(family), "legacy family stays unlocked")
@@ -367,9 +367,13 @@ func _test_saved_teams() -> void:
 	svc._commit(func(doc: Dictionary) -> Dictionary:
 		doc["unlocked"] = legacy.duplicate()
 		doc["team"] = legacy.duplicate()
+		doc["online_team"] = legacy.duplicate()
 		return {})
 	_check(svc.set_team(legacy)["error"] == "outside_adventure", "adventure rejects unrestricted team")
 	_check(svc.set_online_team(legacy)["error"] == "outside_adventure", "online rejects catalog-only routes")
+	var playable: Array = svc.get_online_team()
+	_check(playable.size() == 3 and content.adventure_families_from(playable) == playable and svc.data()["online_team"] == legacy,
+		"the active online team uses the playable list while old selections remain saved")
 	var begin: Dictionary = svc.begin_pve("normal")
 	_check(begin["ok"] and content.adventure_families_from(begin["player_team"]).size() == 3,
 		"old save starts adventure with the migrated party")

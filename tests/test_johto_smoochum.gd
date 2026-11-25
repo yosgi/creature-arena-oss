@@ -28,7 +28,7 @@ func _initialize() -> void:
 	check(clean.team == save.team and clean.online_team == save.online_team and clean.unlocked.has("jynx"), "old Jynx saves and both teams remain valid")
 	check(clean.eggs.size() == 1 and clean.eggs[0].family_id == "jynx", "old Jynx egg keeps its family")
 	var coop := CoopCatalog.new()
-	check(coop.load_default() and coop.validate_team(save.online_team).ok, "room validation accepts the same Jynx team")
+	check(coop.load_default() and not coop.validate_team(save.online_team).ok, "online rooms reject teams containing a catalog-only route")
 
 	var sim = BattleSim.new(cfg, 23812, {}, {"mode": "1v1", "seats": [
 		{"side": "player", "roster": ["jynx", "sentret", "marill"]},
