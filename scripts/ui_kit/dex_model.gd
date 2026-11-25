@@ -67,6 +67,8 @@ func state_for(form_id: String) -> String:
 
 func developer_tier(form_id: String) -> Dictionary:
 	var family: String = content.family_of(form_id)
+	if not content.adventure_roster.has(family):
+		return {}
 	var sample: Dictionary = _developer_tiers.get("results", {}).get(family, {})
 	var count := int(_developer_tiers.get("matches_per_route", 0))
 	if sample.is_empty() or count <= 0:

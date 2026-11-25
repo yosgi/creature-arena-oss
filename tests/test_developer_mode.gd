@@ -76,17 +76,29 @@ func _run() -> void:
 	var dex = app.screen
 	_check(dex.cells.size() == progress.content.forms.size(), "the developer dex renders the full catalog")
 	_check(DexModel.new(normal).developer_tier("bulbasaur").is_empty(), "ordinary mode does not expose strength tiers")
-	var sample: Dictionary = dex.model.developer_tier("rattata")
+	var sample: Dictionary = dex.model.developer_tier("bulbasaur")
 	_check(sample.get("tier", "") in ["S", "A", "B", "C", "D"] and int(sample.get("matches", 0)) > 0,
-		"the developer dex has measured tiers for routes outside the official roster")
+		"the developer dex has measured tiers for released routes")
+	dex.open_detail("bulbasaur")
+	_check(dex.detail.find_child("DeveloperTier", true, false) != null, "the released form detail shows its tier")
 	dex.open_detail("rattata")
-	_check(dex.detail.find_child("DeveloperTier", true, false) != null and dex.detail.find_child("Stats", true, false) != null,
-		"the developer detail shows the tier and battle stats for a catalog-only form")
-	var missing := []
+	_check(dex.detail.find_child("DeveloperTier", true, false) == null and dex.detail.find_child("Stats", true, false) != null,
+		"the catalog-only form remains usable and shows its stats without a tier")
+	_check((dex.cells["rattata"]["state"] as Label).text == Loc.t("progress.dex.state.unlocked"),
+		"the catalog-only tile shows its unlocked state rather than a tier")
+	var unexpected := []
 	for form in progress.content.forms:
-		if dex.model.developer_tier(form["id"]).is_empty():
-			missing.append(form["id"])
-	_check(missing.is_empty(), "tier data covers the full catalog: %d missing" % missing.size())
+		var form_id: String = form["id"]
+		var ranked: bool = not dex.model.developer_tier(form_id).is_empty()
+		if ranked != official.adventure_allows(official.family_of(form_id)):
+			unexpected.append(form_id)
+	_check(unexpected.is_empty(), "tier UI covers exactly the released routes: %s" % [unexpected])
+	var tier_data: Dictionary = DexModel._read_json(DexModel.DEVELOPER_TIERS_PATH)
+	var ranked_routes: Array = tier_data["results"].keys()
+	var released_routes: Array = official.adventure_roster.duplicate()
+	ranked_routes.sort()
+	released_routes.sort()
+	_check(ranked_routes == released_routes, "the benchmark contains only the released roster")
 	app.start_training()
 	_check(app.session.content.developer_mode and app.session.can_select_form("rattata"),
 		"training still offers the full catalog and can share developer tiers")

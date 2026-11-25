@@ -410,10 +410,10 @@ func refresh() -> void:
 		var sl: Label = c["state"]
 		var available: bool = model.content.adventure_allows(model.content.family_of(fid))
 		sl.text = Loc.t("progress.dex.state." + st if available else "pokedex.catalog_only")
-		sl.visible = _picker_side.is_empty() or model.content.developer_mode
-		if model.content.developer_mode:
-			var sample: Dictionary = model.developer_tier(fid)
-			sl.text = Loc.t("pokedex.developer_tier", {"tier": sample["tier"]}) if not sample.is_empty() else Loc.t("pokedex.developer_unrated")
+		var sample: Dictionary = model.developer_tier(fid) if model.content.developer_mode else {}
+		sl.visible = _picker_side.is_empty() or not sample.is_empty()
+		if not sample.is_empty():
+			sl.text = Loc.t("pokedex.developer_tier", {"tier": sample["tier"]})
 			sl.add_theme_color_override("font_color", UiStyle.GOLD)
 		else:
 			sl.add_theme_color_override("font_color", state_color(st) if available else UiStyle.MUTED)
@@ -514,11 +514,9 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 	var shown_name: String = content.form_name(fid) if known else Loc.t("progress.dex.unknown_name")
 	_label(v, Loc.t("progress.dex.detail.title", {"dex": "%03d" % int(f.get("dex", 0)), "name": shown_name}), 36, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	_label(v, Loc.t("progress.dex.state_long." + st), 26, state_color(st), HORIZONTAL_ALIGNMENT_CENTER)
-	if content.developer_mode:
-		var sample: Dictionary = model.developer_tier(fid)
-		var line := Loc.t("pokedex.developer_unrated")
-		if not sample.is_empty():
-			line = Loc.t("pokedex.developer_sample", {"tier": sample["tier"], "rate": "%.1f" % sample["rate"], "matches": sample["matches"]})
+	var sample: Dictionary = model.developer_tier(fid) if content.developer_mode else {}
+	if not sample.is_empty():
+		var line := Loc.t("pokedex.developer_sample", {"tier": sample["tier"], "rate": "%.1f" % sample["rate"], "matches": sample["matches"]})
 		var tier_label := _label(v, line, 24, UiStyle.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		tier_label.name = "DeveloperTier"
 	if known:
