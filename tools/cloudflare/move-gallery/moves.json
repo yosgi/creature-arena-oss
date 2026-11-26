@@ -254,8 +254,8 @@
         "english": "Volt Net",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/026-raichu-adventure_volt_net-d32b14b84bc4.webp",
-        "still": "clips/026-raichu-adventure_volt_net-d32b14b84bc4-still.webp"
+        "animation": "clips/026-raichu-adventure_volt_net-010b929f711c.webp",
+        "still": "clips/026-raichu-adventure_volt_net-010b929f711c-still.webp"
       }
     ],
     "id": "raichu",
@@ -1706,8 +1706,8 @@
         "english": "Gravity Crush",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/150-mewtwo-adventure_gravity_crush-4a44c73f2c9f.webp",
-        "still": "clips/150-mewtwo-adventure_gravity_crush-4a44c73f2c9f-still.webp"
+        "animation": "clips/150-mewtwo-adventure_gravity_crush-65727f142938.webp",
+        "still": "clips/150-mewtwo-adventure_gravity_crush-65727f142938-still.webp"
       }
     ],
     "id": "mewtwo",
@@ -2691,8 +2691,8 @@
         "english": "Blizzard",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/245-suicune-johto_suicune_blizzard-suicune-6351bcdbfbeb.webp",
-        "still": "clips/245-suicune-johto_suicune_blizzard-suicune-6351bcdbfbeb-still.webp"
+        "animation": "clips/245-suicune-johto_suicune_blizzard-suicune-a0af2d0e7737.webp",
+        "still": "clips/245-suicune-johto_suicune_blizzard-suicune-a0af2d0e7737-still.webp"
       },
       {
         "id": "johto_suicune_aurora_beam",
@@ -2718,8 +2718,8 @@
         "english": "Current Step",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/245-suicune-adventure_current_step-644c6ac1085a.webp",
-        "still": "clips/245-suicune-adventure_current_step-644c6ac1085a-still.webp"
+        "animation": "clips/245-suicune-adventure_current_step-9369822522e4.webp",
+        "still": "clips/245-suicune-adventure_current_step-9369822522e4-still.webp"
       }
     ],
     "id": "suicune",

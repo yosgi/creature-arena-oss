@@ -861,7 +861,7 @@ func _test_new_contact_replies() -> void:
 	ai.note_skill_evasion_moved(caster)
 	ai.note_skill_dodge(sim, caster, target.id, "incoming")
 	ai.note_skill_dodge(sim, caster, target.id, "incoming")
-	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 0.6), "a confirmed dodge takes 1.2 seconds off Aurora Beam once")
+	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 0.15), "a confirmed dodge takes 1.65 seconds off Aurora Beam once")
 
 
 func _test_powder_setup() -> void:

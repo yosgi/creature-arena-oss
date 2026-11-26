@@ -3112,7 +3112,7 @@
             ],
             [
               "Ultimate charge",
-              "19.13 s"
+              "17.22 s"
             ]
           ],
           "show_formula_note": true,
@@ -3151,7 +3151,7 @@
             ],
             [
               "大招充能",
-              "19.13 秒"
+              "17.22 秒"
             ]
           ],
           "show_formula_note": true,
@@ -12654,7 +12654,7 @@
             ],
             [
               "Base power",
-              "11"
+              "13"
             ],
             [
               "Regular move multiplier",
@@ -12685,7 +12685,7 @@
             ],
             [
               "基础威力",
-              "11"
+              "13"
             ],
             [
               "普通招式倍率",
@@ -15632,7 +15632,7 @@
             ],
             [
               "Applied status",
-              "Rooted · 0.85 s"
+              "Rooted · 1.06 s"
             ],
             [
               "Cooldown",
@@ -15675,7 +15675,7 @@
             ],
             [
               "附带状态",
-              "定身 · 0.85 秒"
+              "定身 · 1.06 秒"
             ],
             [
               "招式冷却",
@@ -18537,8 +18537,8 @@
           ]
         }
       },
-      "english": "Dodging a shot or beam with this slide takes 1.2 seconds off Aurora Beam's cooldown and opens a counterattack from the new angle.",
-      "name": "横滑成功躲过弹幕或光束后，极光束冷却减少 1.2 秒。极光束就绪时，从新角度反击。"
+      "english": "Dodging a shot or beam with this slide takes 1.65 seconds off Aurora Beam's cooldown and opens a counterattack from the new angle.",
+      "name": "横滑成功躲过弹幕或光束后，极光束冷却减少 1.65 秒。极光束就绪时，从新角度反击。"
     },
     "johto_suicune_aurora_beam": {
       "details": {
@@ -18650,14 +18650,14 @@
             ],
             [
               "Ultimate charge",
-              "25.72 s"
+              "24.52 s"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "Windup",
-              "0.98 s"
+              "0.87 s"
             ],
             [
               "What to watch",
@@ -18697,14 +18697,14 @@
             ],
             [
               "大招充能",
-              "25.72 秒"
+              "24.52 秒"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "出手前摇",
-              "0.98 秒"
+              "0.87 秒"
             ],
             [
               "动图看点",
