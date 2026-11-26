@@ -3,7 +3,7 @@ extends SceneTree
 # 图鉴（scripts/app/pokedex_screen.gd + scripts/ui_kit/dex_model.gd）的 headless 测试，中英文各跑一遍：
 # - 筛选：状态 / 属性（含第二属性）/ 职业 / 阶段可组合；结果数文字；一键清除；只切换变化条目的可见性，不重建
 # - 搜索：编号（含全角数字）/ 中文名 / 英文名；未遇见条目的真实名字不参与匹配、列表与详情都不泄露
-# - 详情：战斗数值、配招、绝招冷却、进化变化与战斗配置（BattleConfig.load_default + battle_unit）一致；
+# - 详情：战斗数值、配招、绝招冷却、进化变化与冒险战斗配置和 BattleUnit 一致；
 #   已遇见只给基础资料 + 蛋的稀有度（不附非官方稀有度说明），未遇见剪影；不显示原作参考与数值来源说明；详情可滚动，关闭按钮始终在屏幕内
 # - 切换语言：保留筛选、列表滚动位置、打开的条目与详情滚动位置
 # - 手势：从条目中心起滑能滚到第 100 条且不打开详情；短点只打开一次
@@ -215,9 +215,9 @@ func _test_model_filters() -> void:
 
 
 # 战斗配置的独立期望：直接用战斗核心的单位计算
-func _unit(fid: String):
+func _unit(fid: String, battle_config):
 	var fam: String = content.family_of(fid)
-	var creature: Dictionary = cfg.creature(fam)
+	var creature: Dictionary = battle_config.creature(fam)
 	var u = BattleUnit.new()
 	u.setup("t", "player", 0, fam, creature)
 	u.apply_stage(creature, content.form_stage(fid))
@@ -285,24 +285,26 @@ func _test_screen(locale: String) -> void:
 	await _frames(3)
 	_check(dex.detail != null and dex.detail_form == "charmeleon" and dex.detail.find_child("Close", true, false) != null, "[%s] detail opens" % locale)
 	_check_layout(dex.detail, "[%s] detail (unlocked)" % locale, true)
-	var u = _unit("charmeleon")
+	var adventure = cfg.for_adventure()
+	var u = _unit("charmeleon", adventure)
 	for s in ["hp", "attack", "defense", "speed"]:
 		var l: Label = dex.detail.find_child("Stat_" + s, true, false)
 		var val: int = int(u.max_hp) if s == "hp" else (int(u.attack) if s == "attack" else (int(u.defense) if s == "defense" else int(round(float(u.speed)))))
 		_check(l != null and l.text == Loc.t("pokedex.detail.stat." + s, {"value": val}), "[%s] %s matches battle unit (%s vs %d)" % [locale, s, l.text if l != null else "null", val])
-	var creature: Dictionary = cfg.creature("charmander")
+	var creature: Dictionary = adventure.creature("charmander")
 	var st2: Dictionary = BattleUnit.stage_entry(creature, 2)
 	_check(int(u.max_hp) == maxi(1, int(round(float(creature["max_hp"]) * float(st2.get("hp_mult", 1.0))))), "[%s] HP = base x stage hp_mult (independent formula)" % locale)
 	var stats_grid: Node = dex.detail.find_child("Stats", true, false)
 	_check(stats_grid != null and stats_grid.get_child_count() == 4, "[%s] exactly 4 battle stats (single attack / defense, no special split)" % locale)
-	for mid in u.move_ids:
+	var regular_count: int = cfg.creature("charmander")["moves"].size()
+	for mid in u.move_ids.slice(0, regular_count):
 		var head: Label = dex.detail.find_child(("Move_move_" + str(mid)).validate_node_name(), true, false)
 		var eff: Label = dex.detail.find_child(("Effect_move_" + str(mid)).validate_node_name(), true, false)
-		var mdef: Dictionary = cfg.move(str(mid))
+		var mdef: Dictionary = adventure.move(str(mid))
 		_check(head != null and eff != null, "[%s] move %s listed" % [locale, mid])
 		_check(head != null and head.text.contains(dex.model.move_name(str(mid))), "[%s] move %s localized by canonical identity" % [locale, mid])
 		if eff != null and float(mdef.get("cooldown", 0.0)) > 0.0:
-			var seconds: float = cfg.move_cooldown_seconds(mdef, u.speed)
+			var seconds: float = adventure.move_cooldown_seconds(mdef, u.speed)
 			_check(eff.text.contains(Loc.t("pokedex.move.cooldown", {"sec": PokedexScreen._num(seconds)})), "[%s] move %s shows its effective cooldown (%s)" % [locale, mid, eff.text])
 		if eff != null and float(mdef.get("power", 0.0)) > 0.0:
 			_check(eff.text.contains(Loc.t("pokedex.move.power", {"value": PokedexScreen._num(float(mdef["power"]))})), "[%s] move %s power from config" % [locale, mid])
@@ -311,10 +313,11 @@ func _test_screen(locale: String) -> void:
 	_check(extra == "adventure_flame_pounce" and adventure_heading != null and adventure_heading.text == Loc.t(
 		"pokedex.detail.slot.adventure", {"name": dex.model.move_name(extra)}), "[%s] third move is marked as an adventure skill" % locale)
 	var sig: Label = dex.detail.find_child("Effect_signature_" + str(u.signature_move_id), true, false)
-	var charge_seconds := BattleConfig.signature_charge_seconds(cfg.card("signature"), cfg.section("combat"), 2, u.speed)
+	var charge_seconds := BattleConfig.signature_charge_seconds(adventure.card("signature"), adventure.section("combat"),
+		2, u.speed, adventure.move(u.signature_move_id))
 	_check(sig != null and sig.text.contains(Loc.t("pokedex.move.signature_cd", {"sec": PokedexScreen._num(charge_seconds)})), "[%s] signature shows stage 2 charge time at this form's speed" % locale)
 	_check(dex.detail.find_child("Effect_partner_" + str(u.partner_skill_id), true, false) != null, "[%s] partner skill listed" % locale)
-	var u3 = _unit("charizard")
+	var u3 = _unit("charizard", adventure)
 	var ev_hp: Label = dex.detail.find_child("Evolve_hp", true, false)
 	_check(ev_hp != null and ev_hp.text.contains(str(int(u.max_hp))) and ev_hp.text.contains(str(int(u3.max_hp))), "[%s] evolution delta shows HP %d -> %d" % [locale, int(u.max_hp), int(u3.max_hp)])
 	var text := _texts(dex.detail)
