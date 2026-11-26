@@ -1776,8 +1776,8 @@
         "english": "Petal Blizzard",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/154-meganium-johto_meganium_petal_blizzard-d32885c25131.webp",
-        "still": "clips/154-meganium-johto_meganium_petal_blizzard-d32885c25131-still.webp"
+        "animation": "clips/154-meganium-johto_meganium_petal_blizzard-b27bf74e3a1f.webp",
+        "still": "clips/154-meganium-johto_meganium_petal_blizzard-b27bf74e3a1f-still.webp"
       },
       {
         "id": "johto_chikorita_reflect",
@@ -2735,8 +2735,8 @@
         "english": "Stone Edge",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/248-tyranitar-johto_tyranitar_stone_edge-tyranitar-83fbc40ecadb.webp",
-        "still": "clips/248-tyranitar-johto_tyranitar_stone_edge-tyranitar-83fbc40ecadb-still.webp"
+        "animation": "clips/248-tyranitar-johto_tyranitar_stone_edge-tyranitar-c974bbcd7956.webp",
+        "still": "clips/248-tyranitar-johto_tyranitar_stone_edge-tyranitar-c974bbcd7956-still.webp"
       },
       {
         "id": "johto_tyranitar_dark_pulse",
@@ -2885,8 +2885,8 @@
         "english": "Ancient Power",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/251-celebi-johto_celebi_ancient_power-442f25ac5106.webp",
-        "still": "clips/251-celebi-johto_celebi_ancient_power-442f25ac5106-still.webp"
+        "animation": "clips/251-celebi-johto_celebi_ancient_power-2419c4b6e929.webp",
+        "still": "clips/251-celebi-johto_celebi_ancient_power-2419c4b6e929-still.webp"
       },
       {
         "id": "adventure_time_seed",

@@ -2774,7 +2774,7 @@
             ],
             [
               "Base power",
-              "19"
+              "20.5"
             ],
             [
               "Regular move multiplier",
@@ -2805,7 +2805,7 @@
             ],
             [
               "基础威力",
-              "19"
+              "20.5"
             ],
             [
               "普通招式倍率",
@@ -12114,7 +12114,7 @@
             ],
             [
               "Base power",
-              "12.5"
+              "13.5"
             ],
             [
               "Regular move multiplier",
@@ -12122,11 +12122,11 @@
             ],
             [
               "Projectiles",
-              "4"
+              "5"
             ],
             [
               "Successive hits on one target",
-              "46.4% / 26.24% / 18.56% / 14.4%"
+              "42.05% / 23.78% / 16.82% / 13.05% / 11.6%"
             ],
             [
               "Cooldown",
@@ -12137,7 +12137,7 @@
           "visuals": [
             [
               "Windup",
-              "0.52 s"
+              "0.43 s"
             ],
             [
               "What to watch",
@@ -12153,7 +12153,7 @@
             ],
             [
               "基础威力",
-              "12.5"
+              "13.5"
             ],
             [
               "普通招式倍率",
@@ -12161,11 +12161,11 @@
             ],
             [
               "弹道数量",
-              "4"
+              "5"
             ],
             [
               "同轮命中同一目标",
-              "46.4% / 26.24% / 18.56% / 14.4%"
+              "42.05% / 23.78% / 16.82% / 13.05% / 11.6%"
             ],
             [
               "招式冷却",
@@ -12176,7 +12176,7 @@
           "visuals": [
             [
               "出手前摇",
-              "0.52 秒"
+              "0.43 秒"
             ],
             [
               "动图看点",
@@ -12185,8 +12185,8 @@
           ]
         }
       },
-      "english": "Fires 4 shots in a fan. Extra hits on the same target deal progressively less damage.",
-      "name": "扇形打出 4 发。同一轮里打中同一目标的后续弹道伤害递减。"
+      "english": "Fires 5 shots in a fan. Extra hits on the same target deal progressively less damage.",
+      "name": "扇形打出 5 发。同一轮里打中同一目标的后续弹道伤害递减。"
     },
     "johto_meganium_synthesis@meganium": {
       "details": {
@@ -19751,7 +19751,7 @@
           "visuals": [
             [
               "Windup",
-              "1.18 s"
+              "1.06 s"
             ],
             [
               "What to watch",
@@ -19794,7 +19794,7 @@
           "visuals": [
             [
               "出手前摇",
-              "1.18 秒"
+              "1.06 秒"
             ],
             [
               "动图看点",

@@ -55,7 +55,7 @@
     "arcanine": {"pulse_fx": "flare_charge", "phase_only": true, "charge_seconds": 0.68, "leave_field": false},
     "gengar": {"shape": "circle", "range": 0.0, "radius": 148.0, "ultimate_target": "self_area", "pulse_fx": "sludge_crest", "wave_seconds": 0.88, "wave_depth": 26.0, "phase_only": true, "leave_field": false},
     "ninetales": {"ultimate_pattern": "ring", "radius": 116.0, "pulse_fx": "heat_front", "wave_seconds": 0.56, "wave_depth": 15.0, "phase_only": true, "leave_field": false},
-    "tyranitar": {"pulse_fx": "stone_teeth", "pulse_interval": 0.30},
+    "tyranitar": {"pulse_fx": "stone_teeth", "pulse_interval": 0.30, "windup": 1.06},
     "quagsire": {"ultimate_pattern": "delayed", "pulse_fx": "earth_heave", "pulse_interval": 0.76, "phase_only": true, "leave_field": false},
     "ho-oh": {"pulse_fx": "sacred_feather", "pulse_interval": 0.63, "charge_time_multiplier": 0.85, "phase_only": true, "leave_field": false},
     "furret": {"radius": 104.0, "pulse_fx": "voice_pressure", "pulse_interval": 0.23, "pulse_count": 3, "phase_only": true, "leave_field": false},
