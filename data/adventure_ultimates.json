@@ -57,7 +57,7 @@
     "ninetales": {"ultimate_pattern": "ring", "radius": 116.0, "pulse_fx": "heat_front", "wave_seconds": 0.56, "wave_depth": 15.0, "phase_only": true, "leave_field": false},
     "tyranitar": {"pulse_fx": "stone_teeth", "pulse_interval": 0.30},
     "quagsire": {"ultimate_pattern": "delayed", "pulse_fx": "earth_heave", "pulse_interval": 0.76, "phase_only": true, "leave_field": false},
-    "ho-oh": {"pulse_fx": "sacred_feather", "pulse_interval": 0.71, "phase_only": true, "leave_field": false},
+    "ho-oh": {"pulse_fx": "sacred_feather", "pulse_interval": 0.63, "charge_time_multiplier": 0.85, "phase_only": true, "leave_field": false},
     "furret": {"radius": 104.0, "pulse_fx": "voice_pressure", "pulse_interval": 0.23, "pulse_count": 3, "phase_only": true, "leave_field": false},
     "espeon": {"pulse_fx": "psychic_lift", "pulse_interval": 0.73, "phase_only": true, "leave_field": false},
     "meganium": {"pulse_fx": "sunlight", "power": 22, "heal_pulse_count": 4, "pulse_interval": 0.64, "pulse_heal_pct": 0.025, "pulse_damage_scale": 0.45, "phase_only": true, "leave_field": false},

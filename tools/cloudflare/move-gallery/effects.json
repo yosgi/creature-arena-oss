@@ -8854,7 +8854,7 @@
             ],
             [
               "Duration after release",
-              "0.71 s"
+              "0.63 s"
             ],
             [
               "Hit scales in order",
@@ -8862,11 +8862,11 @@
             ],
             [
               "First check after release",
-              "0.71 s"
+              "0.63 s"
             ],
             [
               "Ultimate charge",
-              "30 s"
+              "25.5 s"
             ]
           ],
           "show_formula_note": true,
@@ -8893,7 +8893,7 @@
             ],
             [
               "释放后持续",
-              "0.71 秒"
+              "0.63 秒"
             ],
             [
               "各段倍率",
@@ -8901,11 +8901,11 @@
             ],
             [
               "释放后首段",
-              "0.71 秒"
+              "0.63 秒"
             ],
             [
               "大招充能",
-              "30 秒"
+              "25.5 秒"
             ]
           ],
           "show_formula_note": true,
