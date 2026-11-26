@@ -288,6 +288,8 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			if push > 0.0 and target.is_alive() and not chained:
 				var direction: Vector2 = (target.position - Vector2(shape.get("center", u.position))).normalized()
 				sim.identity.push(sim, target, u, direction, push, 0.14, "push")
+	if hit_count > 0 and profile.has("retreat_on_hit") and sim.identity.can_self_move(sim, u) and not sim.identity.is_displaced(u):
+		sim.identity.push(sim, u, u, -Vector2(shape["direction"]), float(profile["retreat_on_hit"]), 0.16, "self_dash")
 	for barrel in sim.barrels.duplicate():
 		if barrel["state"] == "landed" and int(barrel["hp"]) > 0 and sim.telegraph_depth(shape, barrel["position"], sim.barrel_radius()) > 0.0:
 			hit_count += 1

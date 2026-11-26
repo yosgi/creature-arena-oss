@@ -9,7 +9,7 @@ var opponent_mode := BattleSim.TrainingOpponent.MOVE_ONLY
 
 
 func _init(base_config, index = null) -> void:
-	super(base_config.for_adventure())
+	super(base_config.for_adventure(true))
 	content = index if index != null else ContentIndex.load_default()
 
 

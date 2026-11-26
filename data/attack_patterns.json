@@ -1,4 +1,20 @@
 {
+  "treecko": {"hoenn_leaf_fan": {"kind": "fan", "count": 3, "spread": 26, "scale": 0.47, "speed": 405, "shape": "leaf"}, "hoenn_leaf_edge": {"kind": "cleave", "reach": 58, "arc": 96, "clear": 1, "recovery": 0.25}},
+  "grovyle": {"hoenn_leaf_fan": {"kind": "fan", "count": 3, "spread": 26, "scale": 0.47, "speed": 421, "shape": "leaf"}, "hoenn_leaf_edge": {"kind": "cleave", "reach": 62, "arc": 96, "clear": 1, "recovery": 0.25}},
+  "sceptile": {"hoenn_leaf_dash": {"kind": "dash", "distance": 120, "side_step": 30, "recovery": 0.32, "trail": {"delay": 0.44, "width": 27, "scale": 0.48}}, "hoenn_leaf_edge": {"kind": "cleave", "reach": 66, "arc": 96, "clear": 1, "recovery": 0.25}},
+  "torchic": {"hoenn_heel_spark": {"kind": "cleave", "reach": 54, "arc": 75, "recovery": 0.28}, "hoenn_flame_kick": {"kind": "dash", "distance": 105, "recovery": 0.46}},
+  "combusken": {"hoenn_heel_spark": {"kind": "cleave", "reach": 58, "arc": 75, "recovery": 0.28}, "hoenn_flame_kick": {"kind": "dash", "distance": 109, "recovery": 0.46}},
+  "blaziken": {"hoenn_heel_spark": {"kind": "cleave", "reach": 62, "arc": 75, "recovery": 0.28}, "hoenn_flame_kick": {"kind": "dash", "distance": 113, "recovery": 0.46}},
+  "mudkip": {"hoenn_silt_pellet": {"kind": "dart", "speed": 350, "hit_radius": 9, "shape": "clod"}, "hoenn_mud_ram": {"kind": "dash", "distance": 101, "push": 27, "recovery": 0.37}},
+  "marshtomp": {"hoenn_silt_pellet": {"kind": "dart", "speed": 366, "hit_radius": 9, "shape": "clod"}, "hoenn_mud_ram": {"kind": "dash", "distance": 105, "push": 27, "recovery": 0.37}},
+  "swampert": {"hoenn_silt_pellet": {"kind": "dart", "speed": 382, "hit_radius": 9, "shape": "clod"}, "hoenn_mud_ram": {"kind": "dash", "distance": 109, "push": 27, "recovery": 0.37}},
+  "ralts": {"hoenn_prism_reply": {"kind": "curve", "turn": 118, "offset": 18, "speed": 384, "hit_radius": 9, "shape": "crescent"}, "hoenn_prism_ward": {"kind": "ward", "reach": 92, "duration": 1.85, "reduction": 0.3}},
+  "kirlia": {"hoenn_prism_reply": {"kind": "curve", "turn": 118, "offset": 18, "speed": 400, "hit_radius": 9, "shape": "crescent"}, "hoenn_prism_ward": {"kind": "ward", "reach": 96, "duration": 1.85, "reduction": 0.3}},
+  "gardevoir": {"hoenn_prism_reply": {"kind": "curve", "turn": 118, "offset": 18, "speed": 416, "hit_radius": 9, "shape": "crescent"}, "hoenn_prism_ward": {"kind": "ward", "reach": 100, "duration": 1.85, "reduction": 0.3}},
+  "bagon": {"hoenn_wing_pressure": {"kind": "wave", "speed": 323, "hit_radius": 13, "weight": 2, "shape": "crescent"}, "hoenn_wing_rake": {"kind": "cleave", "reach": 73, "arc": 130, "clear": 1, "recovery": 0.36}},
+  "shelgon": {"hoenn_wing_pressure": {"kind": "wave", "speed": 339, "hit_radius": 13, "weight": 2, "shape": "crescent"}, "hoenn_wing_rake": {"kind": "cleave", "reach": 77, "arc": 130, "clear": 1, "recovery": 0.36}},
+  "salamence": {"hoenn_wing_pressure": {"kind": "wave", "speed": 355, "hit_radius": 13, "weight": 2, "shape": "crescent"}, "hoenn_wing_rake": {"kind": "cleave", "reach": 81, "arc": 130, "clear": 1, "recovery": 0.36}},
+  "absol": {"hoenn_shadow_answer": {"kind": "thrust", "reach": 71, "width": 33, "clear": 1, "recovery": 0.32, "retreat_on_hit": 25}, "hoenn_shadow_pursuit": {"kind": "dash", "distance": 97, "retreat": 27, "recovery": 0.4}},
   "pikachu": {
     "canon_thunder_shock@pikachu": {"kind": "burst", "count": 3, "interval": 0.1, "scale": 0.3, "shape": "bolt"}
   },

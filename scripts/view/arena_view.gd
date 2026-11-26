@@ -125,6 +125,7 @@ const TERRAIN_COLORS := {
 	"ice": Color("9ee8ff"),
 	"lava": Color("ff7040"),
 	"sand": Color("e6c88a"),
+	"mudflat": Color("9c8a70"),
 	"rock": Color("b5aa8a"),
 	"mist": Color("d3a6ff"),
 	"time_room": Color("88d6ba"),
@@ -2167,6 +2168,9 @@ func _show_followup_strike(ev: Dictionary) -> void:
 		"bite":
 			if not bool(ev["hit"]):
 				_fx.spawn_signature_scene("jaw", contact, contact + axis * 20.0, 45.0, 0.30, true)
+		"kick":
+			_fx.spawn_hit_arc(contact, axis.rotated(-0.38), 35.0, 5.0, Color("ffae6a"), 0.24)
+			_fx.spawn_streak(from, contact, Color("fff0be"), 0.18)
 		"flank_sting", "horn_shove", "pouch_reply", "rage_hook", "extra_jab":
 			var pierce: bool = ev["style"] in ["flank_sting", "horn_shove"]
 			var heavy: bool = ev["style"] in ["horn_shove", "rage_hook"]
@@ -3470,6 +3474,16 @@ func _draw_field_zones(ci: CanvasItem) -> void:
 			continue
 		if kind == "fire_vortex":
 			_draw_fire_vortex(ci, field, false)
+			continue
+		if kind == "mudflat":
+			var opacity := minf(1.0, fraction * 5.0)
+			ci.draw_circle(center, radius, Color("665843", 0.44 * opacity))
+			ci.draw_arc(center, radius, 0.0, TAU, 40, Color(col, 0.60 * opacity), 2.5, true)
+			for i in (8 if is_low_effects() else 16):
+				var angle := float(i) * 2.40
+				var bubble := center + Vector2.from_angle(angle) * radius * sqrt(fposmod(i * 0.63, 1.0)) * 0.84
+				var pulse := fposmod(_time * 0.55 + i * 0.71, 1.0)
+				ci.draw_arc(bubble, 2.0 + pulse * 7.0, 0.0, TAU, 12, Color("c9b998", 0.36 * (1.0 - pulse) * opacity), 1.5, true)
 			continue
 		if kind == "sand_trap":
 			var owner = _views.get(str(field.get("follow_id", "")))

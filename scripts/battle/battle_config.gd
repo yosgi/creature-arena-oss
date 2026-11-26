@@ -777,11 +777,16 @@ static func from_dict(d: Dictionary) -> RefCounted:
 
 
 # Solo adventure adds a regular slot to the curated routes.
-func for_adventure() -> RefCounted:
+func for_adventure(include_training_kits: bool = false) -> RefCounted:
 	var doc := _dict(JSON.parse_string(FileAccess.get_file_as_string(ADVENTURE_MOVES_PATH)))
 	if doc.is_empty():
 		push_error("battle_config: missing adventure moves")
 		return self
+	if include_training_kits:
+		for pack in RosterCatalog.packs():
+			var training := _dict(pack.get("training_kits"))
+			for section_id in training:
+				_dict(doc.get(section_id)).merge(_dict(training[section_id]), true)
 	var cfg := from_dict(data)
 	cfg.merge_issues.assign(merge_issues)
 	cfg.identity_notes.assign(identity_notes)

@@ -1,0 +1,1238 @@
+{
+  "forms": [
+    {
+      "dex": 252,
+      "id": "treecko",
+      "name_en": "Treecko",
+      "name_zh": "木守宫",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "treecko",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/treecko"
+    },
+    {
+      "dex": 253,
+      "id": "grovyle",
+      "name_en": "Grovyle",
+      "name_zh": "森林蜥蜴",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "treecko",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/grovyle"
+    },
+    {
+      "dex": 254,
+      "id": "sceptile",
+      "name_en": "Sceptile",
+      "name_zh": "蜥蜴王",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "treecko",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/sceptile"
+    },
+    {
+      "dex": 255,
+      "id": "torchic",
+      "name_en": "Torchic",
+      "name_zh": "火稚鸡",
+      "type": "fire",
+      "secondary_type": "",
+      "family_id": "torchic",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/torchic"
+    },
+    {
+      "dex": 256,
+      "id": "combusken",
+      "name_en": "Combusken",
+      "name_zh": "力壮鸡",
+      "type": "fire",
+      "secondary_type": "fighting",
+      "family_id": "torchic",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/combusken"
+    },
+    {
+      "dex": 257,
+      "id": "blaziken",
+      "name_en": "Blaziken",
+      "name_zh": "火焰鸡",
+      "type": "fire",
+      "secondary_type": "fighting",
+      "family_id": "torchic",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/blaziken"
+    },
+    {
+      "dex": 258,
+      "id": "mudkip",
+      "name_en": "Mudkip",
+      "name_zh": "水跃鱼",
+      "type": "water",
+      "secondary_type": "",
+      "family_id": "mudkip",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/mudkip"
+    },
+    {
+      "dex": 259,
+      "id": "marshtomp",
+      "name_en": "Marshtomp",
+      "name_zh": "沼跃鱼",
+      "type": "water",
+      "secondary_type": "ground",
+      "family_id": "mudkip",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/marshtomp"
+    },
+    {
+      "dex": 260,
+      "id": "swampert",
+      "name_en": "Swampert",
+      "name_zh": "巨沼怪",
+      "type": "water",
+      "secondary_type": "ground",
+      "family_id": "mudkip",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/swampert"
+    },
+    {
+      "dex": 280,
+      "id": "ralts",
+      "name_en": "Ralts",
+      "name_zh": "拉鲁拉丝",
+      "type": "psychic",
+      "secondary_type": "fairy",
+      "family_id": "ralts",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/ralts"
+    },
+    {
+      "dex": 281,
+      "id": "kirlia",
+      "name_en": "Kirlia",
+      "name_zh": "奇鲁莉安",
+      "type": "psychic",
+      "secondary_type": "fairy",
+      "family_id": "ralts",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/kirlia"
+    },
+    {
+      "dex": 282,
+      "id": "gardevoir",
+      "name_en": "Gardevoir",
+      "name_zh": "沙奈朵",
+      "type": "psychic",
+      "secondary_type": "fairy",
+      "family_id": "ralts",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/gardevoir"
+    },
+    {
+      "dex": 371,
+      "id": "bagon",
+      "name_en": "Bagon",
+      "name_zh": "宝贝龙",
+      "type": "dragon",
+      "secondary_type": "",
+      "family_id": "bagon",
+      "stage": 1,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/bagon"
+    },
+    {
+      "dex": 372,
+      "id": "shelgon",
+      "name_en": "Shelgon",
+      "name_zh": "甲壳龙",
+      "type": "dragon",
+      "secondary_type": "",
+      "family_id": "bagon",
+      "stage": 2,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/shelgon"
+    },
+    {
+      "dex": 373,
+      "id": "salamence",
+      "name_en": "Salamence",
+      "name_zh": "暴飞龙",
+      "type": "dragon",
+      "secondary_type": "flying",
+      "family_id": "bagon",
+      "stage": 3,
+      "max_stage": 3,
+      "sprite_dir": "res://assets/pokemon/salamence"
+    },
+    {
+      "dex": 359,
+      "id": "absol",
+      "name_en": "Absol",
+      "name_zh": "阿勃梭鲁",
+      "type": "dark",
+      "secondary_type": "",
+      "family_id": "absol",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/absol"
+    }
+  ],
+  "creatures": {
+    "treecko": {
+      "display_name": "TREECKO",
+      "type": "grass",
+      "secondary_type": "",
+      "max_hp": 151,
+      "attack": 13,
+      "defense": 10,
+      "speed": 117,
+      "radius": 13,
+      "placeholder_color": "7cab70",
+      "visual_scale": 0.77,
+      "role": "melee",
+      "unite_role": "speedster",
+      "preferred_range": 68,
+      "moves": [
+        "hoenn_leaf_fan",
+        "hoenn_leaf_edge"
+      ],
+      "sprite_dir": "res://assets/pokemon/treecko",
+      "signature": "hoenn_canopy_cross",
+      "partner_skill": "hoenn_leaf_aid",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "treecko",
+            "name_key": "pokemon.treecko.stage1",
+            "sprite_dir": "res://assets/pokemon/treecko",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.77,
+            "radius_mult": 1,
+            "role": "melee",
+            "preferred_range": 68,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "grovyle",
+            "name_key": "pokemon.treecko.stage2",
+            "sprite_dir": "res://assets/pokemon/grovyle",
+            "hp_mult": 1.17,
+            "attack_mult": 1.15,
+            "defense_mult": 1.1,
+            "speed_mult": 1.05,
+            "visual_scale": 0.94,
+            "radius_mult": 1.12,
+            "role": "melee",
+            "preferred_range": 68,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "sceptile",
+            "name_key": "pokemon.treecko.stage3",
+            "sprite_dir": "res://assets/pokemon/sceptile",
+            "hp_mult": 1.35,
+            "attack_mult": 1.25,
+            "defense_mult": 1.17,
+            "speed_mult": 1.1,
+            "visual_scale": 1.16,
+            "radius_mult": 1.27,
+            "role": "melee",
+            "preferred_range": 68,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "torchic": {
+      "display_name": "TORCHIC",
+      "type": "fire",
+      "secondary_type": "",
+      "max_hp": 163,
+      "attack": 14,
+      "defense": 10,
+      "speed": 104,
+      "radius": 14,
+      "placeholder_color": "e88753",
+      "visual_scale": 0.77,
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "preferred_range": 55,
+      "moves": [
+        "hoenn_heel_spark",
+        "hoenn_flame_kick"
+      ],
+      "sprite_dir": "res://assets/pokemon/torchic",
+      "signature": "hoenn_furnace_finish",
+      "partner_skill": "hoenn_fire_aid",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "torchic",
+            "name_key": "pokemon.torchic.stage1",
+            "sprite_dir": "res://assets/pokemon/torchic",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.77,
+            "radius_mult": 1,
+            "role": "melee",
+            "preferred_range": 55,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "combusken",
+            "name_key": "pokemon.torchic.stage2",
+            "sprite_dir": "res://assets/pokemon/combusken",
+            "hp_mult": 1.17,
+            "attack_mult": 1.15,
+            "defense_mult": 1.1,
+            "speed_mult": 1.05,
+            "visual_scale": 0.94,
+            "radius_mult": 1.12,
+            "role": "melee",
+            "preferred_range": 55,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "blaziken",
+            "name_key": "pokemon.torchic.stage3",
+            "sprite_dir": "res://assets/pokemon/blaziken",
+            "hp_mult": 1.35,
+            "attack_mult": 1.25,
+            "defense_mult": 1.17,
+            "speed_mult": 1.1,
+            "visual_scale": 1.16,
+            "radius_mult": 1.27,
+            "role": "melee",
+            "preferred_range": 55,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "mudkip": {
+      "display_name": "MUDKIP",
+      "type": "water",
+      "secondary_type": "",
+      "max_hp": 178,
+      "attack": 13,
+      "defense": 12,
+      "speed": 91,
+      "radius": 15,
+      "placeholder_color": "648dbf",
+      "visual_scale": 0.78,
+      "role": "melee",
+      "unite_role": "defender",
+      "preferred_range": 64,
+      "moves": [
+        "hoenn_silt_pellet",
+        "hoenn_mud_ram"
+      ],
+      "sprite_dir": "res://assets/pokemon/mudkip",
+      "signature": "hoenn_flood_break",
+      "partner_skill": "hoenn_mud_aid",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mudkip",
+            "name_key": "pokemon.mudkip.stage1",
+            "sprite_dir": "res://assets/pokemon/mudkip",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.78,
+            "radius_mult": 1,
+            "role": "melee",
+            "preferred_range": 64,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "marshtomp",
+            "name_key": "pokemon.mudkip.stage2",
+            "sprite_dir": "res://assets/pokemon/marshtomp",
+            "hp_mult": 1.18,
+            "attack_mult": 1.14,
+            "defense_mult": 1.14,
+            "speed_mult": 0.99,
+            "visual_scale": 1,
+            "radius_mult": 1.17,
+            "role": "melee",
+            "preferred_range": 64,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "swampert",
+            "name_key": "pokemon.mudkip.stage3",
+            "sprite_dir": "res://assets/pokemon/swampert",
+            "hp_mult": 1.42,
+            "attack_mult": 1.27,
+            "defense_mult": 1.25,
+            "speed_mult": 1.02,
+            "visual_scale": 1.25,
+            "radius_mult": 1.39,
+            "role": "melee",
+            "preferred_range": 64,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "ralts": {
+      "display_name": "RALTS",
+      "type": "psychic",
+      "secondary_type": "fairy",
+      "max_hp": 150,
+      "attack": 13,
+      "defense": 10,
+      "speed": 99,
+      "radius": 13,
+      "placeholder_color": "bf8db4",
+      "visual_scale": 0.77,
+      "role": "support",
+      "unite_role": "supporter",
+      "preferred_range": 124,
+      "moves": [
+        "hoenn_prism_reply",
+        "hoenn_prism_ward"
+      ],
+      "sprite_dir": "res://assets/pokemon/ralts",
+      "signature": "hoenn_prism_bloom",
+      "partner_skill": "hoenn_prism_aid",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "ralts",
+            "name_key": "pokemon.ralts.stage1",
+            "sprite_dir": "res://assets/pokemon/ralts",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.77,
+            "radius_mult": 1,
+            "role": "support",
+            "preferred_range": 124,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "kirlia",
+            "name_key": "pokemon.ralts.stage2",
+            "sprite_dir": "res://assets/pokemon/kirlia",
+            "hp_mult": 1.17,
+            "attack_mult": 1.15,
+            "defense_mult": 1.1,
+            "speed_mult": 1.05,
+            "visual_scale": 0.94,
+            "radius_mult": 1.12,
+            "role": "support",
+            "preferred_range": 124,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "gardevoir",
+            "name_key": "pokemon.ralts.stage3",
+            "sprite_dir": "res://assets/pokemon/gardevoir",
+            "hp_mult": 1.35,
+            "attack_mult": 1.25,
+            "defense_mult": 1.17,
+            "speed_mult": 1.1,
+            "visual_scale": 1.16,
+            "radius_mult": 1.27,
+            "role": "support",
+            "preferred_range": 124,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "bagon": {
+      "display_name": "BAGON",
+      "type": "dragon",
+      "secondary_type": "",
+      "max_hp": 171,
+      "attack": 14,
+      "defense": 11,
+      "speed": 100,
+      "radius": 14,
+      "placeholder_color": "7298af",
+      "visual_scale": 0.78,
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "preferred_range": 64,
+      "moves": [
+        "hoenn_wing_pressure",
+        "hoenn_wing_rake"
+      ],
+      "sprite_dir": "res://assets/pokemon/bagon",
+      "signature": "hoenn_crescent_dive",
+      "partner_skill": "hoenn_wing_aid",
+      "evolution": {
+        "max_stage": 3,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "bagon",
+            "name_key": "pokemon.bagon.stage1",
+            "sprite_dir": "res://assets/pokemon/bagon",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.78,
+            "radius_mult": 1,
+            "role": "melee",
+            "preferred_range": 64,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "shelgon",
+            "name_key": "pokemon.bagon.stage2",
+            "sprite_dir": "res://assets/pokemon/shelgon",
+            "hp_mult": 1.18,
+            "attack_mult": 1.14,
+            "defense_mult": 1.14,
+            "speed_mult": 0.99,
+            "visual_scale": 1,
+            "radius_mult": 1.17,
+            "role": "melee",
+            "preferred_range": 64,
+            "move_overrides": {}
+          },
+          {
+            "stage": 3,
+            "form_id": "salamence",
+            "name_key": "pokemon.bagon.stage3",
+            "sprite_dir": "res://assets/pokemon/salamence",
+            "hp_mult": 1.42,
+            "attack_mult": 1.27,
+            "defense_mult": 1.25,
+            "speed_mult": 1.02,
+            "visual_scale": 1.25,
+            "radius_mult": 1.39,
+            "role": "melee",
+            "preferred_range": 64,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "absol": {
+      "display_name": "ABSOL",
+      "type": "dark",
+      "secondary_type": "",
+      "max_hp": 200,
+      "attack": 17,
+      "defense": 11,
+      "speed": 120,
+      "radius": 17,
+      "placeholder_color": "aab1c6",
+      "visual_scale": 1.02,
+      "role": "melee",
+      "unite_role": "speedster",
+      "preferred_range": 58,
+      "moves": [
+        "hoenn_shadow_answer",
+        "hoenn_shadow_pursuit"
+      ],
+      "sprite_dir": "res://assets/pokemon/absol",
+      "signature": "hoenn_eclipse_edge",
+      "partner_skill": "hoenn_shadow_aid",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "absol",
+            "name_key": "pokemon.absol.stage1",
+            "sprite_dir": "res://assets/pokemon/absol",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 1.02,
+            "radius_mult": 1,
+            "role": "melee",
+            "preferred_range": 58,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "hoenn_leaf_fan": {
+      "display_name": "Leaf Fan",
+      "kind": "volley",
+      "type": "grass",
+      "power": 10.5,
+      "range": 158,
+      "windup": 0.24,
+      "cooldown": 2.5,
+      "sfx": "cast_swish"
+    },
+    "hoenn_leaf_edge": {
+      "display_name": "Leaf Edge",
+      "kind": "melee",
+      "type": "grass",
+      "power": 17,
+      "range": 56,
+      "windup": 0.27,
+      "cooldown": 3.1,
+      "sfx": "cast_swish"
+    },
+    "hoenn_leaf_dash": {
+      "display_name": "Leafline Dash",
+      "kind": "dash",
+      "type": "grass",
+      "power": 14,
+      "range": 113,
+      "windup": 0.23,
+      "cooldown": 4.15,
+      "dash_speed": 590,
+      "dash_min_edge": 17,
+      "impact_fx": "leek_edge"
+    },
+    "hoenn_canopy_cross": {
+      "display_name": "Canopy Cross",
+      "kind": "signature",
+      "type": "grass",
+      "power": 46,
+      "range": 190,
+      "windup": 0.69,
+      "cooldown": 0,
+      "shape": "line",
+      "width": 70,
+      "lane_strikes": true,
+      "pulse_count": 3,
+      "pulse_interval": 0.3,
+      "pulse_damage_scales": [
+        0.41,
+        0.52,
+        0.78
+      ],
+      "phase_only": true,
+      "leave_field": false,
+      "sfx": "cast_swish"
+    },
+    "hoenn_leaf_aid": {
+      "display_name": "Fresh Canopy",
+      "kind": "status",
+      "type": "grass",
+      "power": 0,
+      "range": 120,
+      "windup": 0.25,
+      "cooldown": 0,
+      "status_target": "active_ally",
+      "status": "haste",
+      "duration": 1.7,
+      "sfx": "status_buff"
+    },
+    "hoenn_heel_spark": {
+      "display_name": "Heel Spark",
+      "kind": "melee",
+      "type": "fire",
+      "power": 15,
+      "range": 53,
+      "windup": 0.24,
+      "cooldown": 2.55,
+      "sfx": "cast_swish"
+    },
+    "hoenn_flame_kick": {
+      "arm_followup_on_dash": true,
+      "display_name": "Ember Kick",
+      "kind": "dash",
+      "type": "fire",
+      "power": 18,
+      "range": 106,
+      "windup": 0.29,
+      "cooldown": 4.45,
+      "dash_speed": 515,
+      "dash_min_edge": 15,
+      "impact_fx": "flare_contact"
+    },
+    "hoenn_flame_return": {
+      "display_name": "Return Kick",
+      "kind": "melee",
+      "type": "fire",
+      "power": 20,
+      "range": 59,
+      "windup": 0.1,
+      "cooldown": 0,
+      "impact_fx": "flare_contact"
+    },
+    "hoenn_furnace_finish": {
+      "display_name": "Furnace Finish",
+      "kind": "signature",
+      "type": "fire",
+      "power": 49,
+      "range": 159,
+      "windup": 0.66,
+      "cooldown": 0,
+      "shape": "line",
+      "width": 59,
+      "charge_seconds": 0.48,
+      "phase_only": true,
+      "leave_field": false,
+      "sfx": "hit_heavy"
+    },
+    "hoenn_fire_aid": {
+      "display_name": "Ember Signal",
+      "kind": "status",
+      "type": "fire",
+      "power": 0,
+      "range": 120,
+      "windup": 0.25,
+      "cooldown": 0,
+      "status_target": "active_ally",
+      "status": "attack_up_1",
+      "duration": 1.7,
+      "sfx": "status_buff"
+    },
+    "hoenn_silt_pellet": {
+      "display_name": "Silt Pellet",
+      "kind": "projectile",
+      "type": "ground",
+      "power": 13,
+      "range": 153,
+      "windup": 0.29,
+      "cooldown": 2.85,
+      "status": "slow",
+      "duration": 0.86,
+      "sfx": "cast_swish"
+    },
+    "hoenn_mud_ram": {
+      "display_name": "Mud Ram",
+      "kind": "dash",
+      "type": "water",
+      "power": 17.5,
+      "range": 103,
+      "windup": 0.31,
+      "cooldown": 4.4,
+      "dash_speed": 430,
+      "dash_min_edge": 12,
+      "impact_fx": "water_jet_rush"
+    },
+    "hoenn_flood_break": {
+      "display_name": "Flood Break",
+      "kind": "signature",
+      "type": "water",
+      "power": 43,
+      "range": 186,
+      "windup": 0.74,
+      "cooldown": 0,
+      "shape": "line",
+      "width": 85,
+      "pulse_fx": "tidal_crest",
+      "lane_strikes": true,
+      "pulse_count": 3,
+      "pulse_interval": 0.43,
+      "pulse_damage_scales": [
+        0.42,
+        0.52,
+        0.71
+      ],
+      "phase_only": true,
+      "leave_field": false,
+      "sfx": "hit_heavy"
+    },
+    "hoenn_mud_aid": {
+      "display_name": "Mudguard",
+      "kind": "status",
+      "type": "ground",
+      "power": 0,
+      "range": 120,
+      "windup": 0.25,
+      "cooldown": 0,
+      "status_target": "active_ally",
+      "status": "defense_up_1",
+      "duration": 1.7,
+      "sfx": "status_buff"
+    },
+    "hoenn_prism_reply": {
+      "display_name": "Prism Reply",
+      "kind": "projectile",
+      "type": "psychic",
+      "power": 16.5,
+      "range": 176,
+      "windup": 0.3,
+      "cooldown": 2.9,
+      "sfx": "cast_swish"
+    },
+    "hoenn_prism_ward": {
+      "display_name": "Prism Ward",
+      "kind": "status",
+      "type": "fairy",
+      "power": 0,
+      "range": 92,
+      "windup": 0.27,
+      "cooldown": 7.5,
+      "status_target": "area_ally",
+      "status": "defense_up_1",
+      "radius": 75,
+      "duration": 1.15,
+      "vfx_profile": "reflect",
+      "sfx": "shield"
+    },
+    "hoenn_prism_bloom": {
+      "display_name": "Prism Bloom",
+      "kind": "signature",
+      "type": "fairy",
+      "power": 38,
+      "range": 142,
+      "windup": 0.73,
+      "cooldown": 0,
+      "shape": "circle",
+      "radius": 90,
+      "ultimate_target": "ally",
+      "heal_pulse_count": 2,
+      "pulse_interval": 0.66,
+      "pulse_damage_scale": 0.62,
+      "pulse_heal_pct": 0,
+      "phase_only": true,
+      "leave_field": false,
+      "sfx": "shield"
+    },
+    "hoenn_prism_aid": {
+      "display_name": "Clear Light",
+      "kind": "status",
+      "type": "fairy",
+      "power": 0,
+      "range": 120,
+      "windup": 0.25,
+      "cooldown": 0,
+      "status_target": "active_ally",
+      "status": "partner_guard",
+      "duration": 1.7,
+      "sfx": "status_buff"
+    },
+    "hoenn_wing_pressure": {
+      "display_name": "Wing Pressure",
+      "kind": "projectile",
+      "type": "dragon",
+      "power": 12.8,
+      "range": 143,
+      "windup": 0.32,
+      "cooldown": 2.85,
+      "sfx": "cast_swish"
+    },
+    "hoenn_wing_rake": {
+      "display_name": "Wing Rake",
+      "kind": "melee",
+      "type": "flying",
+      "power": 17.5,
+      "range": 72,
+      "windup": 0.34,
+      "cooldown": 3.7,
+      "sfx": "cast_swish"
+    },
+    "hoenn_crescent_dive": {
+      "display_name": "Crescent Dive",
+      "kind": "signature",
+      "type": "flying",
+      "power": 48,
+      "range": 203,
+      "windup": 0.69,
+      "cooldown": 0,
+      "shape": "circle",
+      "radius": 60,
+      "charge_seconds": 0.78,
+      "flight_arc": 95,
+      "phase_only": true,
+      "leave_field": false,
+      "sfx": "hit_heavy"
+    },
+    "hoenn_wing_aid": {
+      "display_name": "Tailwind Cover",
+      "kind": "status",
+      "type": "flying",
+      "power": 0,
+      "range": 120,
+      "windup": 0.25,
+      "cooldown": 0,
+      "status_target": "active_ally",
+      "status": "haste",
+      "duration": 1.7,
+      "sfx": "status_buff"
+    },
+    "hoenn_shadow_answer": {
+      "display_name": "Shadow Answer",
+      "kind": "melee",
+      "type": "dark",
+      "power": 21,
+      "range": 69,
+      "windup": 0.25,
+      "cooldown": 3.25,
+      "sfx": "cast_swish"
+    },
+    "hoenn_shadow_pursuit": {
+      "display_name": "Shadow Pursuit",
+      "kind": "dash",
+      "type": "dark",
+      "power": 13.5,
+      "range": 101,
+      "windup": 0.25,
+      "cooldown": 4.6,
+      "dash_speed": 563,
+      "dash_min_edge": 12,
+      "impact_fx": "rapid_cross"
+    },
+    "hoenn_eclipse_edge": {
+      "display_name": "Eclipse Edge",
+      "kind": "signature",
+      "type": "dark",
+      "power": 44,
+      "range": 152,
+      "windup": 0.62,
+      "cooldown": 0,
+      "shape": "line",
+      "width": 51,
+      "lane_strikes": true,
+      "pulse_count": 2,
+      "pulse_interval": 0.35,
+      "pulse_damage_scales": [
+        0.55,
+        0.83
+      ],
+      "phase_only": true,
+      "leave_field": false,
+      "sfx": "cast_swish"
+    },
+    "hoenn_shadow_aid": {
+      "display_name": "Counter Call",
+      "kind": "status",
+      "type": "dark",
+      "power": 0,
+      "range": 120,
+      "windup": 0.25,
+      "cooldown": 0,
+      "status_target": "active_ally",
+      "status": "attack_up_1",
+      "duration": 1.7,
+      "sfx": "status_buff"
+    }
+  },
+  "loadouts": {
+    "treecko": {
+      "moves": [
+        "hoenn_leaf_fan",
+        "hoenn_leaf_edge"
+      ],
+      "signature": "hoenn_canopy_cross",
+      "partner_skill": "hoenn_leaf_aid"
+    },
+    "grovyle": {
+      "moves": [
+        "hoenn_leaf_fan",
+        "hoenn_leaf_edge"
+      ],
+      "signature": "hoenn_canopy_cross",
+      "partner_skill": "hoenn_leaf_aid"
+    },
+    "sceptile": {
+      "moves": [
+        "hoenn_leaf_dash",
+        "hoenn_leaf_edge"
+      ],
+      "signature": "hoenn_canopy_cross",
+      "partner_skill": "hoenn_leaf_aid"
+    },
+    "torchic": {
+      "moves": [
+        "hoenn_heel_spark",
+        "hoenn_flame_kick"
+      ],
+      "signature": "hoenn_furnace_finish",
+      "partner_skill": "hoenn_fire_aid"
+    },
+    "combusken": {
+      "moves": [
+        "hoenn_heel_spark",
+        "hoenn_flame_kick"
+      ],
+      "signature": "hoenn_furnace_finish",
+      "partner_skill": "hoenn_fire_aid"
+    },
+    "blaziken": {
+      "moves": [
+        "hoenn_heel_spark",
+        "hoenn_flame_kick"
+      ],
+      "signature": "hoenn_furnace_finish",
+      "partner_skill": "hoenn_fire_aid"
+    },
+    "mudkip": {
+      "moves": [
+        "hoenn_silt_pellet",
+        "hoenn_mud_ram"
+      ],
+      "signature": "hoenn_flood_break",
+      "partner_skill": "hoenn_mud_aid"
+    },
+    "marshtomp": {
+      "moves": [
+        "hoenn_silt_pellet",
+        "hoenn_mud_ram"
+      ],
+      "signature": "hoenn_flood_break",
+      "partner_skill": "hoenn_mud_aid"
+    },
+    "swampert": {
+      "moves": [
+        "hoenn_silt_pellet",
+        "hoenn_mud_ram"
+      ],
+      "signature": "hoenn_flood_break",
+      "partner_skill": "hoenn_mud_aid"
+    },
+    "ralts": {
+      "moves": [
+        "hoenn_prism_reply",
+        "hoenn_prism_ward"
+      ],
+      "signature": "hoenn_prism_bloom",
+      "partner_skill": "hoenn_prism_aid"
+    },
+    "kirlia": {
+      "moves": [
+        "hoenn_prism_reply",
+        "hoenn_prism_ward"
+      ],
+      "signature": "hoenn_prism_bloom",
+      "partner_skill": "hoenn_prism_aid"
+    },
+    "gardevoir": {
+      "moves": [
+        "hoenn_prism_reply",
+        "hoenn_prism_ward"
+      ],
+      "signature": "hoenn_prism_bloom",
+      "partner_skill": "hoenn_prism_aid"
+    },
+    "bagon": {
+      "moves": [
+        "hoenn_wing_pressure",
+        "hoenn_wing_rake"
+      ],
+      "signature": "hoenn_crescent_dive",
+      "partner_skill": "hoenn_wing_aid"
+    },
+    "shelgon": {
+      "moves": [
+        "hoenn_wing_pressure",
+        "hoenn_wing_rake"
+      ],
+      "signature": "hoenn_crescent_dive",
+      "partner_skill": "hoenn_wing_aid"
+    },
+    "salamence": {
+      "moves": [
+        "hoenn_wing_pressure",
+        "hoenn_wing_rake"
+      ],
+      "signature": "hoenn_crescent_dive",
+      "partner_skill": "hoenn_wing_aid"
+    },
+    "absol": {
+      "moves": [
+        "hoenn_shadow_answer",
+        "hoenn_shadow_pursuit"
+      ],
+      "signature": "hoenn_eclipse_edge",
+      "partner_skill": "hoenn_shadow_aid"
+    }
+  },
+  "egg_tiers": {
+    "uncommon": [
+      "treecko",
+      "torchic",
+      "mudkip"
+    ],
+    "rare": [
+      "ralts",
+      "bagon",
+      "absol"
+    ]
+  },
+  "ultimate_profiles": {
+    "hoenn_canopy_cross": "spikes",
+    "hoenn_furnace_finish": "dash",
+    "hoenn_flood_break": "spikes",
+    "hoenn_prism_bloom": "healing",
+    "hoenn_crescent_dive": "dash",
+    "hoenn_eclipse_edge": "spikes"
+  },
+  "training_kits": {
+    "routes": {
+      "treecko": {
+        "move": "adventure_hoenn_leaf_step"
+      },
+      "torchic": {
+        "move": "adventure_hoenn_furnace_step"
+      },
+      "mudkip": {
+        "move": "adventure_hoenn_mudflat"
+      },
+      "ralts": {
+        "move": "adventure_hoenn_prism_intercept"
+      },
+      "bagon": {
+        "move": "adventure_hoenn_wing_swerve"
+      },
+      "absol": {
+        "move": "adventure_hoenn_shadow_wait"
+      }
+    },
+    "moves": {
+      "adventure_hoenn_leaf_step": {
+        "display_name": "Canopy Step",
+        "kind": "status",
+        "type": "grass",
+        "power": 0,
+        "range": 0,
+        "windup": 0.1,
+        "cooldown": 5.8,
+        "evade_distance": 80,
+        "evade_action_grace": 0.84,
+        "defense_followup": "hoenn_leaf_edge",
+        "status_target": "self",
+        "sfx": "cast_swish"
+      },
+      "adventure_hoenn_furnace_step": {
+        "display_name": "Furnace Step",
+        "kind": "melee",
+        "type": "fighting",
+        "power": 13.5,
+        "range": 55,
+        "windup": 0.21,
+        "cooldown": 5.5,
+        "sfx": "cast_swish",
+        "pattern": {
+          "kind": "cleave",
+          "reach": 58,
+          "arc": 114,
+          "clear": 1,
+          "recovery": 0.26
+        }
+      },
+      "adventure_hoenn_mudflat": {
+        "display_name": "Mudflat",
+        "kind": "projectile",
+        "type": "ground",
+        "power": 9,
+        "range": 121,
+        "windup": 0.27,
+        "cooldown": 5.65,
+        "sfx": "hit_heavy",
+        "pattern": {
+          "kind": "bomb",
+          "radius": 67,
+          "delay": 0.28,
+          "field": "mudflat",
+          "field_duration": 3.6
+        }
+      },
+      "adventure_hoenn_prism_intercept": {
+        "display_name": "Prism Intercept",
+        "kind": "melee",
+        "type": "psychic",
+        "power": 8,
+        "range": 69,
+        "windup": 0.17,
+        "cooldown": 5.6,
+        "defense_followup": "hoenn_prism_reply",
+        "sfx": "shield",
+        "pattern": {
+          "kind": "cleave",
+          "reach": 72,
+          "arc": 150,
+          "clear": 1,
+          "reflect": 0.8,
+          "recovery": 0.22
+        }
+      },
+      "adventure_hoenn_wing_swerve": {
+        "display_name": "Wing Swerve",
+        "kind": "dash",
+        "type": "flying",
+        "power": 15.5,
+        "range": 122,
+        "windup": 0.33,
+        "cooldown": 5.1,
+        "dash_speed": 530,
+        "dash_min_edge": 17,
+        "impact_fx": "wing_rush",
+        "pattern": {
+          "kind": "dash",
+          "distance": 118,
+          "side_step": 24,
+          "recovery": 0.4
+        }
+      },
+      "adventure_hoenn_shadow_wait": {
+        "display_name": "Shadow Feint",
+        "kind": "status",
+        "type": "dark",
+        "power": 0,
+        "range": 0,
+        "windup": 0.09,
+        "cooldown": 5.7,
+        "evade_distance": 72,
+        "evade_action_grace": 0.94,
+        "dodge_reply_cooldown_reduction": 1.1,
+        "defense_followup": "hoenn_shadow_answer",
+        "status_target": "self",
+        "sfx": "cast_swish"
+      }
+    },
+    "followups": {
+      "blaziken": {
+        "source": "hoenn_flame_kick",
+        "move": "hoenn_flame_kick",
+        "strike": "hoenn_flame_return",
+        "style": "kick",
+        "charges": 1,
+        "seconds": 1.25,
+        "delay": 0.21,
+        "scale": 0.68
+      }
+    }
+  }
+}

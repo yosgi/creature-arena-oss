@@ -1601,6 +1601,10 @@ func _start_dash(sim, u, mv: Dictionary) -> void:
 	var spd: float = maxf(1.0, float(mv.get("dash_speed", 400.0)))
 	_mem(u)["dash"] = {"move_id": u.current_move_id, "time_left": float(mv.get("range", 0.0)) / spd + 0.25, "speed": spd,
 		"distance_left": maxf(0.0, float(profile.get("distance", mv.get("dash_distance", INF))))}
+	if profile.has("trail"):
+		_mem(u)["dash"]["trail_origin"] = u.position
+	if bool(mv.get("arm_followup_on_dash", false)):
+		sim.arm_move_followup(u, u.current_move_id)
 	var heading: Vector2 = u.position.direction_to(t.position)
 	sim.emit_event("dash_started", {"unit_id": u.id, "side": u.side, "move_id": u.current_move_id,
 		"position": u.position, "direction": heading})
@@ -1668,6 +1672,7 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 		var entry := along - sqrt(maxf(0.0, contact * contact - sideways_sq))
 		u.position = start + path * clampf(entry, 0.0, start.distance_to(end))
 		var dealt: int = sim.apply_hit(u, target, move_id)
+		_queue_dash_trail(sim, u, dash, profile)
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, target, move_id, dealt > 0)
 		if dealt > 0 and not profile.is_empty():
@@ -1679,12 +1684,26 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 	dash["distance_left"] = maxf(0.0, float(dash["distance_left"]) - start.distance_to(end))
 	if float(dash["time_left"]) > TIME_EPSILON and float(dash["distance_left"]) > TIME_EPSILON and start != end:
 		return
+	_queue_dash_trail(sim, u, dash, profile)
 	_end_dash(u)
 	u.action_time_left = recovery
 	sim.set_unit_state(u, "recovering", u.target_id)
 	sim.emit_event("dash_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id,
 		"move_id": move_id, "position": u.position, "direction": heading, "recovery": recovery})
 	sim.identity.on_dash_end(sim, u, target, move_id, false)
+
+
+func _queue_dash_trail(sim, u, dash: Dictionary, profile: Dictionary) -> void:
+	if not dash.has("trail_origin"):
+		return
+	var origin: Vector2 = dash["trail_origin"]
+	var offset: Vector2 = u.position - origin
+	if offset.length_squared() < 16.0:
+		return
+	var trail: Dictionary = profile["trail"]
+	var lane := {"shape": "line", "origin": origin, "center": origin.lerp(u.position, 0.5),
+		"direction": offset.normalized(), "length": offset.length(), "width": float(trail["width"]), "dash_trail": true}
+	sim.queue_attack_pattern(u, String(dash["move_id"]), lane, {"kind": "thrust"}, float(trail["delay"]))
 
 
 func _profiled_dash_hit(sim, u, target, heading: Vector2, profile: Dictionary) -> void:

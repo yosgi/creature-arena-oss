@@ -80,7 +80,8 @@ func _initialize() -> void:
 				counts[kind] += 1
 				if kind == "rooted":
 					root_forms.append(fid)
-	check((roster["forms"] as Array).size() == 251, "expected complete 251 form roster")
+	var first_two_generations := (roster["forms"] as Array).filter(func(form: Dictionary) -> bool: return int(form["dex"]) <= 251)
+	check(first_two_generations.size() == 251, "all forms in the first two generations remain present")
 	check(counts["rooted"] >= 13, "root needs multiple themed users")
 	check(counts["shield"] >= 46, "shield needs defender and support coverage")
 	check(counts["protect"] >= 8, "brief protection needs defender coverage")

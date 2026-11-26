@@ -3086,6 +3086,8 @@ func _resolve_attack_pattern(tele: Dictionary) -> void:
 	if kind == "combo" and caster.position.distance_to(tele["origin"]) > 18.0:
 		return
 	var profile: Dictionary = config.attack_pattern(String(tele["form"]), String(tele["move_id"]))
+	if tele.get("dash_trail", false):
+		profile = {"kind": "thrust", "scale": float(profile["trail"]["scale"])}
 	if not profile.is_empty():
 		if kind == "beam":
 			_report_beam_dodges(tele)

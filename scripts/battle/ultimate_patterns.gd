@@ -5,7 +5,7 @@ extends RefCounted
 const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring", "toss"]
 const ONE_SHOT_PATTERNS := ["cannon", "strike"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
-const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba", "sand_trap": "caa276", "fire_vortex": "ff8839", "ember_pool": "ffb05f"}
+const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba", "sand_trap": "caa276", "mudflat": "9c8a70", "fire_vortex": "ff8839", "ember_pool": "ffb05f"}
 const DAMAGE_FIELDS := {
 	"sand_trap": {"interval": 0.70, "scale": 0.18},
 	"fire_vortex": {"interval": 0.40, "scale": 0.30},
@@ -127,11 +127,20 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 				effect["dash_destination"] = Vector2(tele["origin"]) + direction * float(tele["length"])
 			if float(mv.get("charge_seconds", 0.0)) > 0.0:
 				var start: Vector2 = caster.position
-				var endpoint: Vector2 = sim.arena.clamp_unit(Vector2(tele["origin"]) + direction * float(tele["length"]), caster.radius)
+				var arc := float(mv.get("flight_arc", 0.0))
+				var aim: Vector2 = tele["center"] if arc > 0.0 else Vector2(tele["origin"]) + direction * float(tele["length"])
+				var endpoint: Vector2 = sim.arena.clamp_unit(aim, caster.radius)
 				effect["center"] = endpoint
 				effect["dash_destination"] = endpoint
 				effect["length"] = start.distance_to(endpoint)
 				effect["width"] = float(tele["width"])
+				if arc > 0.0:
+					var middle := start.lerp(endpoint, 0.5)
+					var offset := direction.orthogonal() * arc
+					var near: Vector2 = sim.arena.clamp_unit(middle + offset, caster.radius)
+					var far: Vector2 = sim.arena.clamp_unit(middle - offset, caster.radius)
+					effect["flight_offset"] = offset if near.distance_squared_to(middle) >= far.distance_squared_to(middle) else -offset
+					effect["width"] = float(tele["radius"]) * 2.0
 				effect["duration"] = maxf(sim.tick_delta, float(mv["charge_seconds"]))
 				effect["interval"] = float(effect["duration"]) + 1.0
 				effect["charge_hits"] = []
@@ -309,9 +318,18 @@ static func _advance_signature_charge(sim, caster, effect: Dictionary) -> void:
 	var from: Vector2 = effect["charge_front"]
 	var travel := clampf(float(effect["age"]) / float(effect["duration"]), 0.0, 1.0)
 	var to: Vector2 = Vector2(effect["origin"]).lerp(effect["dash_destination"], travel)
+	var flying := effect.has("flight_offset")
+	if flying:
+		to = sim.arena.clamp_unit(to + Vector2(effect["flight_offset"]) * sin(PI * travel), caster.radius)
 	effect["charge_front"] = to
 	caster.position = to
-	if from.is_equal_approx(to):
+	if flying:
+		if not from.is_equal_approx(to):
+			caster.facing = from.direction_to(to)
+		if travel < 1.0:
+			return
+		from = to
+	elif from.is_equal_approx(to):
 		return
 	var width := float(effect["width"])
 	var hit_ids: Array = []
@@ -319,7 +337,7 @@ static func _advance_signature_charge(sim, caster, effect: Dictionary) -> void:
 	var cast_hits: Array = effect["charge_hits"]
 	var move_id := str(effect["move_id"])
 	for target in sim.targetable_enemies(caster.side):
-		var touch := Geometry2D.get_closest_point_to_segment(target.position, from, to)
+		var touch := to if flying else Geometry2D.get_closest_point_to_segment(target.position, from, to)
 		if target.id in cast_hits or touch.distance_to(target.position) > width * 0.5 + target.radius:
 			continue
 		cast_hits.append(target.id)
@@ -329,7 +347,7 @@ static func _advance_signature_charge(sim, caster, effect: Dictionary) -> void:
 			contact = target.position
 			sim.identity.on_signature_hit(sim, caster, target, move_id)
 	for barrel in sim.barrels.duplicate():
-		var touch := Geometry2D.get_closest_point_to_segment(barrel["position"], from, to)
+		var touch := to if flying else Geometry2D.get_closest_point_to_segment(barrel["position"], from, to)
 		if barrel["state"] == "landed" and barrel["id"] not in cast_hits and touch.distance_to(barrel["position"]) <= width * 0.5 + sim.barrel_radius():
 			cast_hits.append(barrel["id"])
 			sim.damage_barrel(barrel, sim.barrel_damage(caster, move_id), caster)
@@ -338,7 +356,7 @@ static func _advance_signature_charge(sim, caster, effect: Dictionary) -> void:
 		sim.emit_event("ultimate_pulse", {"pattern": "dash", "unit_id": caster.id, "side": caster.side,
 			"move_id": move_id, "center": contact, "origin": from, "direction": effect["direction"],
 			"radius": width * 0.5, "length": from.distance_to(to), "width": width,
-			"line": true, "pulse": int(effect["pulse"]), "hit_ids": hit_ids})
+			"line": not flying, "pulse": int(effect["pulse"]), "hit_ids": hit_ids})
 		effect["pulse"] = int(effect["pulse"]) + 1
 
 
@@ -859,9 +877,9 @@ static func _field_at(sim, unit) -> String:
 
 static func speed_mult(sim, unit) -> float:
 	for field in sim.field_zones:
-		if field["kind"] == "sand_trap" and not sim.same_team(unit.side, field["side"]) \
+		if field["kind"] in ["sand_trap", "mudflat"] and not sim.same_team(unit.side, field["side"]) \
 				and unit.position.distance_to(field["center"]) <= float(field["radius"]) + unit.radius:
-			return 0.63
+			return 0.70 if field["kind"] == "mudflat" else 0.63
 	return 1.15 if _field_at(sim, unit) == "water" and unit.has_type("water") else 1.0
 
 static func _room_shift(sim, field: Dictionary) -> float:
