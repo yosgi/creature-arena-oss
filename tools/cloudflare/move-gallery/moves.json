@@ -509,8 +509,8 @@
         "english": "Retaliation Stance",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/057-primeape-adventure_retaliation_stance-064d581eb249.webp",
-        "still": "clips/057-primeape-adventure_retaliation_stance-064d581eb249-still.webp"
+        "animation": "clips/057-primeape-adventure_retaliation_stance-bf97e7fd5c8e.webp",
+        "still": "clips/057-primeape-adventure_retaliation_stance-bf97e7fd5c8e-still.webp"
       },
       {
         "id": "adventure_chasing_hook",
@@ -1820,8 +1820,8 @@
         "english": "Lava Plume",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/157-typhlosion-johto_typhlosion_lava_plume-02a8d7d58f52.webp",
-        "still": "clips/157-typhlosion-johto_typhlosion_lava_plume-02a8d7d58f52-still.webp"
+        "animation": "clips/157-typhlosion-johto_typhlosion_lava_plume-2d187748b6f3.webp",
+        "still": "clips/157-typhlosion-johto_typhlosion_lava_plume-2d187748b6f3-still.webp"
       },
       {
         "id": "johto_cyndaquil_swift",
@@ -1838,8 +1838,8 @@
         "english": "Cinder Fan",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/157-typhlosion-adventure_cinder_fan-a7b18a899384.webp",
-        "still": "clips/157-typhlosion-adventure_cinder_fan-a7b18a899384-still.webp"
+        "animation": "clips/157-typhlosion-adventure_cinder_fan-bf45a000fab4.webp",
+        "still": "clips/157-typhlosion-adventure_cinder_fan-bf45a000fab4-still.webp"
       }
     ],
     "id": "typhlosion",

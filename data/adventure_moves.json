@@ -42,7 +42,7 @@
     "ninetales": {"attack_mult": 0.935, "hp_mult": 0.95},
     "persian": {"attack_mult": 0.957, "hp_mult": 0.98},
     "pinsir": {"attack_mult": 1.028, "hp_mult": 1.013},
-    "primeape": {"attack_mult": 0.993, "hp_mult": 1.01},
+    "primeape": {"attack_mult": 0.997, "hp_mult": 1.048},
     "quagsire": {"attack_mult": 1.062, "hp_mult": 1.05},
     "raichu": {"attack_mult": 1.037, "hp_mult": 1.04},
     "raikou": {"attack_mult": 1.324, "hp_mult": 1.249},
@@ -145,7 +145,7 @@
     "beedrill": {"source": "adventure_stinger_focus", "move": "canon_poison_jab@beedrill", "style": "flank_sting", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.46},
     "nidoking": {"source": "adventure_horn_brace", "move": "canon_megahorn@nidoking", "style": "horn_shove", "charges": 1, "seconds": 5.5, "delay": 0.19, "scale": 0.64},
     "kangaskhan": {"source": "adventure_pouch_stance", "guard_source": "adventure_pouch_guard", "move": "canon_headbutt@kangaskhan", "style": "pouch_reply", "charges": 1, "seconds": 5.5, "delay": 0.11, "scale": 1.02},
-    "primeape": {"source": "adventure_retaliation_stance", "move": "adventure_chasing_hook", "style": "rage_hook", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.62},
+    "primeape": {"source": "adventure_retaliation_stance", "move": "adventure_chasing_hook", "style": "rage_hook", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.78},
     "machamp": {"source": "adventure_four_arm_brace", "move": "canon_vital_throw@machamp", "style": "grip_throw", "charges": 1, "seconds": 5.5, "delay": 0.22, "scale": 0.78},
     "hitmonchan": {"source": "adventure_rapid_guard", "move": "adventure_alternating_jabs", "style": "extra_jab", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.53},
     "arcanine": {"source": "canon_howl@arcanine", "move": "canon_extreme_speed@arcanine", "style": "pounce", "charges": 2, "seconds": 5.0, "delay": 0.13, "scale": 0.62},
@@ -205,6 +205,7 @@
     "golduck": {"canon_aqua_jet@golduck": {"kind": "dash", "range": 110, "dash_speed": 440, "dash_min_edge": 17, "pattern": {"kind": "dash", "distance": 106, "recovery": 0.24}}},
     "furret": {"johto_furret_u_turn": {"pattern": {"kind": "rebound_combo", "reach": 63, "interval": 0.22, "scale": 0.34}}},
     "tyranitar": {"johto_tyranitar_sand_tomb": {"kind": "projectile", "range": 88, "pattern": {"kind": "bomb", "radius": 66, "delay": 0.33, "field": "sand_trap", "field_duration": 5.5, "field_follows_caster": true, "trap_only": true}}},
+    "typhlosion": {"johto_typhlosion_lava_plume": {"power": 27.0}},
     "ditto": {"adventure_elastic_snap": {"cooldown": 2.5, "steal_defense_duration": 4.0}, "curated_transform": {"copy_appearance": true}, "curated_copy_strike": {"cooldown": 4.8, "pattern": {"kind": "copy_echo", "reach": 66, "duration": 0.6, "interval": 0.23, "radius": 49, "scale": 0.46}}},
     "espeon": {"johto_espeon_dazzling_gleam": {"kind": "melee", "range": 100, "pattern": {"kind": "cleave", "reach": 100, "arc": 104, "scale": 1.0}}}
   },
@@ -885,7 +886,7 @@
       "windup": 0.24,
       "power": 11,
       "range": 195,
-      "status_chance": 0.30,
+      "status_chance": 0.25,
       "status": "burn",
       "duration": 2.2,
       "status_target": "enemy",
@@ -894,7 +895,7 @@
         "count": 5,
         "spread": 56,
         "scale": 0.34,
-        "speed": 380,
+        "speed": 360,
         "shape": "flame"
       }
     },
