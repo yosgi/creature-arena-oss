@@ -1,14 +1,12 @@
 {
   "zh": [
-    "百变怪的弹性回甩命中可吸取一阶防御，镜像变身更快充满。复制打击更容易获得出手机会。",
-    "盔甲鸟用钢翼、扑击或金属羽墙造成伤害后短暂叠加防御。金属羽墙的每枚羽毛分别结算。",
-    "戏法空间在范围内缩短友方技能冷却并延长敌方冷却，分针逐格推进并造成伤害。梦妖的祸不单行平时发两道幽火，对带印记的目标发四道。",
-    "拉普拉斯的渡浪命中后继续推进，碰到场边分成两道折返小浪。招式图鉴新增 8 段更新后的实战动图，覆盖本次调整。"
+    "新增 18 个原创战斗音效。轻击更短更脆，重击和大招命中更有分量，近战连段的收尾更明显。",
+    "散射齐发只响一次，连射能听出每一发的节拍。切弹、反弹和成功闪避各有不同的提示音。",
+    "拼刀增加了僵持和弹开的声音，对波声随僵持时长变化，护盾受击和破裂也用了不同音效。混战时常见音效会短暂降低音量，让关键交互更容易听清。"
   ],
   "en": [
-    "Ditto steals one Defense stage with Elastic Snap and charges Mirror Transform faster, with more opportunities to use Copy Strike.",
-    "Skarmory briefly stacks Defense when dealing damage with Steel Wing, Body Press, or Feather Barricade. Each feather counts separately.",
-    "Trick Room shortens allied cooldowns, lengthens enemy cooldowns, and damages foes on each clock step. Misdreavus fires two Hex wisps, or four against a marked enemy.",
-    "Lapras's Ferry Wake keeps rolling after contact and splits into two returning waves at the wall. Eight updated battle clips demonstrate the changes in the Move Gallery."
+    "This update adds 18 original combat sounds. Light hits are sharper, heavy hits and ultimates land with more weight, and melee combos have a clearer final beat.",
+    "A spread volley plays one cue, while bursts keep an audible beat for each shot. Cutting, reflecting, and dodging projectiles each have a distinct sound.",
+    "Blade clashes ring, scrape, and snap apart. Beam clash audio follows the length of the struggle, and shield hits sound different from shield breaks. Routine sounds briefly dip so key interactions stand out in busy fights."
   ]
 }
