@@ -2,7 +2,10 @@
 """并行跑单只进化线的 1v1 循环赛，汇总胜率。默认从第 1 阶段开局。
 
 用法：
-  python3 -I tools/balance/round_robin.py [--jobs 6] [--seeds 1] [--start-stage 1|max] [--out result.json] [--root .]
+  python3 -I tools/balance/round_robin.py [--adventure] [--jobs 6] [--seeds 1] [--start-stage 1|max] [--out result.json] [--root .]
+
+公开冒险路线的最终形态循环赛：
+  python3 -I tools/balance/round_robin.py --adventure --start-stage max --rng-base 49873 --out result.json
 
 每个分片是一个 headless Godot 进程（tools/balance/round_robin.gd）。双方战术 AI 操作手牌；平局各记半场。默认目标48%–58%，梦幻/超梦仅豁免目标统计，仍参与对战。
 这是单只宝可梦的基线，不代表三只编队、玩家手动出牌或剧情难度加成。
@@ -18,12 +21,13 @@ import tempfile
 import time
 
 
-def run(root, jobs, seeds, start_stage, focus="", seed_offset=0):
+def run(root, jobs, seeds, start_stage, focus="", seed_offset=0, adventure=False, rng_base=9000):
 	tmp = tempfile.mkdtemp(prefix="rr_")
 	procs = []
 	t0 = time.time()
 	for shard in range(jobs):
 		env = dict(os.environ, RR_SHARD=str(shard), RR_SHARDS=str(jobs), RR_SEEDS=str(seeds), RR_START_STAGE=start_stage, RR_FAMS=focus, RR_SEED_OFFSET=str(seed_offset),
+			RR_ADVENTURE="1" if adventure else "0", RR_RNG_BASE=str(rng_base),
 			RR_OUT=os.path.join(tmp, "shard%d.json" % shard))
 		procs.append(subprocess.Popen(["godot", "--headless", "--path", root, "-s", "res://tools/balance/round_robin.gd"],
 			env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
@@ -45,6 +49,8 @@ def run(root, jobs, seeds, start_stage, focus="", seed_offset=0):
 	meta = metas[0]
 	if meta["start_stage"] != start_stage or meta["seeds"] != seeds or meta["seed_offset"] != seed_offset:
 		sys.exit("Godot used different stage or seed settings than requested")
+	if meta["adventure"] != adventure or meta["rng_base"] != rng_base:
+		sys.exit("Godot used a different battle pool or RNG seed than requested")
 	meta["focus"] = sorted(x.strip() for x in focus.split(",") if x.strip())
 	validate_pairs(pairs, meta["families"], seeds, seed_offset, focus)
 	return pairs, time.time() - t0, meta
@@ -101,16 +107,18 @@ def main():
 	p.add_argument("--seeds", type=int, default=1)
 	p.add_argument("--start-stage", choices=("1", "max"), default="1", help="开局阶段：默认 1；max 只用于最终形态专项对照")
 	p.add_argument("--out")
+	p.add_argument("--adventure", action="store_true", help="只测公开的冒险进化线，使用冒险招式与数值")
 	p.add_argument("--seed-offset", type=int, default=0, help="使用不同种子区段复测，例如 709；无需先跑之前的种子")
+	p.add_argument("--rng-base", type=int, default=9000, help="种子 0 第一个座位的 RNG 值，用于复现已记录的对局")
 	p.add_argument("--target-min", type=float, default=.48)
 	p.add_argument("--target-max", type=float, default=.58)
 	p.add_argument("--exclude", default="mew,mewtwo", help="目标统计豁免；仍会作为对手参战")
 	p.add_argument("--focus", default="", help="逗号分隔的进化线；只运行涉及这些进化线的对局")
 	p.add_argument("--quiet", action="store_true", help="只打印汇总行")
 	args = p.parse_args()
-	if args.jobs < 1 or args.seeds < 1 or args.seed_offset < 0 or not 0 <= args.target_min <= args.target_max <= 1:
-		p.error("jobs/seeds must be positive, seed offset nonnegative and target within [0,1]")
-	pairs, secs, meta = run(os.path.abspath(args.root), args.jobs, args.seeds, args.start_stage, args.focus, args.seed_offset)
+	if args.jobs < 1 or args.seeds < 1 or args.seed_offset < 0 or args.rng_base < 0 or not 0 <= args.target_min <= args.target_max <= 1:
+		p.error("jobs/seeds must be positive, RNG base and seed offset nonnegative and target within [0,1]")
+	pairs, secs, meta = run(os.path.abspath(args.root), args.jobs, args.seeds, args.start_stage, args.focus, args.seed_offset, args.adventure, args.rng_base)
 	rate, games = summarize(pairs)
 	focus = [s.strip() for s in args.focus.split(",") if s.strip()]
 	reported = {k: rate[k] for k in focus if k in rate} if focus else rate
@@ -119,8 +127,10 @@ def main():
 	excluded = {x.strip() for x in args.exclude.split(",") if x.strip()}
 	if not excluded <= set(meta["families"]):
 		p.error("unknown excluded families: %s" % sorted(excluded - set(meta["families"])))
-	goal = target_summary(reported, args.target_min, args.target_max, excluded)
-	print("Goal [%.2f, %.2f], exemptions %s: %s" % (args.target_min, args.target_max, ",".join(sorted(excluded)), goal))
+	goal = None
+	if set(reported).difference(excluded):
+		goal = target_summary(reported, args.target_min, args.target_max, excluded)
+		print("Goal [%.2f, %.2f], exemptions %s: %s" % (args.target_min, args.target_max, ",".join(sorted(excluded)), goal))
 	v = sorted(reported.values())
 	print("round robin (start stage %s): %d battles, %d lines%s, %.0f s | stdev %.3f, min %.3f, max %.3f, in target interval: %d" % (
 		args.start_stage, len(pairs), len(reported), " (focus)" if focus else "", secs, statistics.pstdev(v), v[0], v[-1], sum(args.target_min <= x <= args.target_max for x in v)))

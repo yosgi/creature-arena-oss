@@ -2,23 +2,30 @@ extends SceneTree
 # 1v1 进化线循环赛的一个分片（由 round_robin.py 并行启动）。
 # 默认第 1 阶段开局，进化由真实手牌和战术 AI 决定；RR_START_STAGE=max 仅用于最终形态专项对照。
 # 环境变量：RR_SHARD / RR_SHARDS（分片序号 / 总数）、RR_SEEDS（每个对局每个座位的种子数）、RR_OUT（结果 JSON 路径）。
-# RR_SEED_OFFSET 指定种子区段（默认 0）；9000 + seed * 101 + flip，与 Python 保存的 seed 一致。
+# RR_SEED_OFFSET 指定种子区段（默认 0）；RR_RNG_BASE + seed * 101 + flip，与 Python 保存的 seed 一致。
+# RR_ADVENTURE=1 只选择公开冒险路线，加载该模式的实际招式和数值。
 # 旁路 .meta.json 记录配置指纹、开局阶段、宝可梦池及种子参数。
 # RR_FAMS 可限制为涉及指定进化线的对局，适合做局部改动的快速回归。
 # 每对宝可梦按种子 × 交换座位各打一场，双方都开战术 AI；结果按对局逐条写出。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
 func _initialize() -> void:
 	var shard := int(OS.get_environment("RR_SHARD"))
 	var shards := maxi(1, int(OS.get_environment("RR_SHARDS")))
 	var seeds := maxi(1, int(OS.get_environment("RR_SEEDS")))
 	var seed_offset := maxi(0, int(OS.get_environment("RR_SEED_OFFSET")))
+	var rng_base := int(OS.get_environment("RR_RNG_BASE")) if OS.has_environment("RR_RNG_BASE") else 9000
+	var adventure := OS.get_environment("RR_ADVENTURE") == "1"
 	var out_path := OS.get_environment("RR_OUT")
 	var opening_stage := OS.get_environment("RR_START_STAGE")
 	var focus: Array = OS.get_environment("RR_FAMS").split(",", false)
 	var cfg = BattleConfig.load_default()
-	var fams: Array = (cfg.data["creatures"] as Dictionary).keys()
+	var fams: Array = cfg.section("creatures").keys()
+	if adventure:
+		cfg = cfg.for_adventure()
+		fams = ContentIndex.load_adventure_roster()
 	fams.sort()
 	var results: Array = []
 	var index := 0
@@ -33,14 +40,15 @@ func _initialize() -> void:
 				for flip in 2:
 					var a: String = fams[j] if flip == 1 else fams[i]
 					var b: String = fams[i] if flip == 1 else fams[j]
-					var result := _play(cfg, a, b, 9000 + (s + seed_offset) * 101 + flip, opening_stage)
+					var result := _play(cfg, a, b, rng_base + (s + seed_offset) * 101 + flip, opening_stage)
 					result.merge({"a": a, "b": b, "seed": s + seed_offset}, true)
 					results.append(result)
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify(results))
 	f.close()
 	var meta := FileAccess.open(out_path + ".meta.json", FileAccess.WRITE)
-	meta.store_string(JSON.stringify({"config_hash": cfg.fingerprint(), "families": fams, "start_stage": opening_stage, "seed_offset": seed_offset, "seeds": seeds}))
+	meta.store_string(JSON.stringify({"config_hash": cfg.fingerprint(), "families": fams, "start_stage": opening_stage,
+		"seed_offset": seed_offset, "seeds": seeds, "adventure": adventure, "rng_base": rng_base}))
 	meta.close()
 	quit()
 
