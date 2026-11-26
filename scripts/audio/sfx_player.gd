@@ -35,6 +35,7 @@ var config: Dictionary = {}
 var sounds: Dictionary = {}       # sfx_id -> 定义
 var event_map: Dictionary = {}    # event type -> sfx id 或条件映射
 var move_sounds: Dictionary = {}  # move base id -> {cast, impact, pulse}; overrides generic combat events
+var signature_sounds: Dictionary = {} # move id -> cue profile for signature stages
 var type_sounds: Dictionary = {}  # move type -> {cast, impact, pulse, status}; consulted after move_sounds
 var ui_map: Dictionary = {}       # ui id -> sfx id
 var volume := 0.7                 # 线性 0..1
@@ -84,6 +85,10 @@ func load_config(cfg: Dictionary) -> void:
 	sounds = _dict(cfg.get("sounds", {}))
 	event_map = _dict(cfg.get("events", {}))
 	move_sounds = _dict(cfg.get("move_sounds", {}))
+	signature_sounds.clear()
+	for profile: Dictionary in _dict(cfg.get("signature_sounds", {})).values():
+		for move_id: String in profile["moves"]:
+			signature_sounds[move_id] = profile
 	type_sounds = _dict(cfg.get("type_sounds", {}))
 	ui_map = _dict(cfg.get("ui", {}))
 	var mix := _dict(cfg.get("mix", {}))
@@ -200,6 +205,9 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 		return ""
 	if bool(ev.get("refreshed", false)) and event_type == "status_applied":
 		return ""
+	var signature_sound: Variant = _signature_sound_for_event(ev, event_type)
+	if signature_sound != null:
+		return str(signature_sound)
 	if event_type == "ultimate_pulse":
 		match str(ev.get("move_id", "")):
 			"adventure_tandem_strike":
@@ -233,6 +241,25 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 		if c is Dictionary and _case_matches(c as Dictionary, ev, viewer_side):
 			return str((c as Dictionary).get("sfx", ""))
 	return str(rule.get("sfx", ""))
+
+
+func _signature_sound_for_event(ev: Dictionary, event_type: String) -> Variant:
+	var stage: String
+	match event_type:
+		"signature_telegraph": stage = "cast"
+		"signature_resolved": stage = "resolve"
+		"ultimate_pattern_started":
+			if float(ev.get("duration", 0.0)) <= 0.0:
+				return null
+			stage = "start"
+		"ultimate_pulse": stage = "pulse"
+		_: return null
+	var move_id := str(ev.get("move_id", ""))
+	var form := str(ev.get("form", ""))
+	var key := move_id + "@" + form
+	var base := move_id.get_slice("@", 0).trim_prefix("canon_").trim_prefix("curated_")
+	var profile: Dictionary = signature_sounds.get(key, signature_sounds.get(move_id, signature_sounds.get(base, {})))
+	return profile.get(stage)
 
 
 # 招式覆盖：move_sounds → type_sounds；都没有该阶段时返回 null（走通用映射）

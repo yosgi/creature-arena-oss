@@ -1,6 +1,6 @@
 # 战斗音效素材
 
-`combat/` 中的音效为项目原创合成素材。可用 `python3 tools/audio/render_combat_cues.py` 重建，需安装 `oggenc`。轻击、重击、连段、护盾及战斗交互使用 32 kHz 单声道 Vorbis 文件。
+`combat/` 中的音效为项目原创合成素材。可用 `python3 tools/audio/render_combat_cues.py` 重建，需安装 `oggenc`。轻击、重击、连段、护盾、战斗交互及大招演出使用 32 kHz 单声道 Vorbis 文件。大招的蓄力、释放与落点音效在 `data/sfx_config.json` 的 `signature_sounds` 中按招式配置。
 
 ## 初版音效素材
 

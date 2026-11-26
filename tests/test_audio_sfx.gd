@@ -84,6 +84,7 @@ func _run() -> void:
 	_test_mapping()
 	_test_v5_mapping()
 	_test_sound_design_mapping()
+	_test_signature_stages()
 	_test_type_sounds()
 	_test_attribution()
 	await _test_v5_throttle()
@@ -167,6 +168,15 @@ func _test_config_integrity() -> void:
 			var sound_id := str(cfg["move_sounds"][move_id][stage])
 			if sound_id != "":
 				referenced.append(sound_id)
+	var profiled_moves := {}
+	for profile: Dictionary in cfg["signature_sounds"].values():
+		for move_id: String in profile["moves"]:
+			_check(not profiled_moves.has(move_id), "signature sound has one profile for %s" % move_id)
+			profiled_moves[move_id] = true
+		for stage in ["cast", "resolve", "start", "pulse"]:
+			var sound_id := str(profile.get(stage, ""))
+			if sound_id != "":
+				referenced.append(sound_id)
 	_check(cfg.get("type_sounds", null) is Dictionary, "type_sounds table present")
 	for t in (cfg.get("type_sounds", {}) as Dictionary):
 		for stage in (cfg["type_sounds"][t] as Dictionary):
@@ -215,7 +225,7 @@ func _test_mapping() -> void:
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "hit_ids": ["opponent_0"]}, "player") == "signature_hit", "signature hit")
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "hit_ids": []}, "player") == "signature_miss", "signature miss")
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "move_id": "canon_earthquake", "hit_ids": []}, "player") == "", "quake resolution waits for audible pulses")
-	_check(p.resolve_event({"type": "ultimate_pulse", "side": "player", "move_id": "canon_earthquake"}, "player") == "move_earth_hit", "quake pulse has an earth impact")
+	_check(p.resolve_event({"type": "ultimate_pulse", "side": "player", "move_id": "canon_earthquake"}, "player") == "quake_step", "quake pulse has an earth impact")
 	_check(p.resolve_event({"type": "signature_telegraph", "side": "player", "move_id": "canon_solar_beam"}, "player") == "move_beam_charge", "solar beam charges audibly")
 	_check(p.resolve_event({"type": "signature_resolved", "side": "player", "move_id": "canon_solar_beam"}, "player") == "move_beam_fire", "solar beam fires audibly")
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "move_id": "canon_bubble_beam", "amount": 9}, "player") == "move_water_hit", "bubble beam uses a water impact")
@@ -332,7 +342,7 @@ func _test_sound_design_mapping() -> void:
 	_check(p.resolve_event({"type": "damage", "amount": 0}, "player") == "", "zero damage without a block is silent")
 	_check(p.resolve_event({"type": "shield_expired", "broken": true}, "player") == "shield_break", "breaking a shield plays a crack")
 	_check(p.resolve_event({"type": "shield_expired"}, "player") == "", "an expired shield is silent")
-	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_hydro_cannon", "deferred_impact": true}, "player") == "water_pressure", "Hydro Cannon has a release even when damage comes later")
+	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_hydro_cannon", "deferred_impact": true}, "player") == "water_twin", "Hydro Cannon has a release even when damage comes later")
 	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_blizzard", "deferred_impact": true}, "player") == "", "deferred damage has no early impact when there is no release cue")
 	_check(p.resolve_event({"type": "beam_clash", "hold": 0.95}, "player") == "beam_pressure_long", "extended beam clashes sustain their audio")
 	_check(p.resolve_event({"type": "attack_pattern_resolved", "pattern": "beam"}, "player") == "beam_release", "a regular beam has its own release cue")
@@ -342,6 +352,24 @@ func _test_sound_design_mapping() -> void:
 		var cue: String = clash_cues[event]
 		_check(p.resolve_event({"type": event, "unit_id": "player_0"}, "player") == cue, "%s has its own cue" % event)
 		_check(load(p.sounds[cue]["path"]) is AudioStream, "%s audio is imported" % cue)
+	p.free()
+
+
+func _test_signature_stages() -> void:
+	var p = SfxPlayer.new()
+	var cue := func(event_type: String, id: String, extra: Dictionary = {}) -> String:
+		var event := {"type": event_type, "move_id": id}
+		event.merge(extra)
+		return p.resolve_event(event, "player")
+	_check(cue.call("signature_telegraph", "canon_thunder@raichu") == "electric_charge", "Thunder warns with a quiet electrical build")
+	_check(cue.call("signature_resolved", "canon_thunder@raichu") == "" and cue.call("ultimate_pulse", "canon_thunder@raichu") == "thunder_strike", "the lightning crack plays when the bolt lands")
+	_check(cue.call("signature_resolved", "canon_hydro_pump@vaporeon") == "water_sweep", "Hydro Pump sounds different from the twin Hydro Cannon")
+	_check(cue.call("ultimate_pulse", "canon_hydro_cannon") == "", "sustained water audio does not restart at damage ticks")
+	_check(cue.call("ultimate_pattern_started", "adventure_seismic_toss", {"duration": 0.84}) == "ultimate_lift", "a successful toss has a lift cue")
+	_check(cue.call("ultimate_pattern_started", "adventure_seismic_toss", {"duration": 0.0}) == "" and cue.call("ultimate_pulse", "adventure_seismic_toss") == "ultimate_slam", "a failed grab cannot play the toss cue and a completed throw has a landing cue")
+	_check(cue.call("ultimate_pulse", "canon_future_sight", {"form": "mew"}) != cue.call("ultimate_pulse", "canon_future_sight", {"form": "mewtwo"}), "the two Future Sight variants retain distinct impacts")
+	_check(cue.call("signature_resolved", "johto_feraligatr_thrash") == "feral_roar", "the rage-only ultimate sounds on activation")
+	_check(cue.call("signature_resolved", "johto_scizor_x_scissor@scizor") == "cross_cut", "the one-shot X-Scissor sounds on release")
 	p.free()
 
 
