@@ -372,6 +372,12 @@
               "status": "attack_down_1",
               "duration": 3.0,
               "to": "target"
+            },
+            {
+              "do": "bonus_damage",
+              "power": 7,
+              "type": "psychic",
+              "to": "target"
             }
           ],
           "decision": "psy_flutter",

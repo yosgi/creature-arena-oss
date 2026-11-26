@@ -1838,7 +1838,8 @@ func resolve_attack(u) -> void:
 			_resolve_status_skill(u, move_id, mv)
 			return
 		"protect":
-			apply_status(u, String(mv.get("status", "protect")), float(mv.get("duration", 0.0)), u.id, move_id)
+			if apply_status(u, String(mv.get("status", "protect")), float(mv.get("duration", 0.0)), u.id, move_id):
+				arm_move_followup(u, move_id)
 			return
 		"field":
 			var tid := String(mv.get("terrain", ""))

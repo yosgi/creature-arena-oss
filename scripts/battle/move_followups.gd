@@ -3,7 +3,7 @@ extends RefCounted
 
 static func arm(sim, u, source_id: String) -> void:
 	var tuning: Dictionary = sim.config.section("adventure_followups").get(u.form_id, {})
-	if tuning.get("source", "") != source_id:
+	if tuning.get("source", "") != source_id and tuning.get("guard_source", "") != source_id:
 		return
 	var state: Dictionary = u.identity_state["move_followup"]
 	state["charges"] = int(tuning["charges"])

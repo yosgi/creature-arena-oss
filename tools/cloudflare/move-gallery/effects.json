@@ -2375,6 +2375,10 @@
               "42.05% / 23.78% / 16.82% / 13.05% / 11.6%"
             ],
             [
+              "Applied status",
+              "Slowed · 2 s"
+            ],
+            [
               "Cooldown",
               "4.62 s"
             ]
@@ -2383,7 +2387,7 @@
           "visuals": [
             [
               "Windup",
-              "0.32 s"
+              "0.26 s"
             ],
             [
               "What to watch",
@@ -2414,6 +2418,10 @@
               "42.05% / 23.78% / 16.82% / 13.05% / 11.6%"
             ],
             [
+              "附带状态",
+              "减速 · 2 秒"
+            ],
+            [
               "招式冷却",
               "4.62 秒"
             ]
@@ -2422,7 +2430,7 @@
           "visuals": [
             [
               "出手前摇",
-              "0.32 秒"
+              "0.26 秒"
             ],
             [
               "动图看点",
@@ -2431,8 +2439,8 @@
           ]
         }
       },
-      "english": "Beat both wings to fan out five sparkling pollen trails. Further hits in the same volley taper off.",
-      "name": "双翼拍出五道发光鳞粉。同一目标连续吃到多道时，后续伤害递减。"
+      "english": "Fans out five pollen trails that slow on hit. Further hits on the same target deal less damage.",
+      "name": "双翼打出五道鳞粉，命中时减速。同一目标连续吃到多道时，后续伤害递减。"
     },
     "canon_bug_buzz@butterfree": {
       "details": {
@@ -2551,7 +2559,7 @@
           "visuals": [
             [
               "Windup",
-              "0.27 s"
+              "0.22 s"
             ],
             [
               "What to watch",
@@ -2582,7 +2590,7 @@
           "visuals": [
             [
               "出手前摇",
-              "0.27 秒"
+              "0.22 秒"
             ],
             [
               "动图看点",
@@ -2619,11 +2627,11 @@
           "visuals": [
             [
               "Windup",
-              "0.29 s"
+              "0.23 s"
             ],
             [
               "Delay after the cue",
-              "0.34 s"
+              "0.24 s"
             ],
             [
               "What to watch",
@@ -2654,11 +2662,11 @@
           "visuals": [
             [
               "出手前摇",
-              "0.29 秒"
+              "0.23 秒"
             ],
             [
               "预警后的额外延迟",
-              "0.34 秒"
+              "0.24 秒"
             ],
             [
               "动图看点",
@@ -5354,7 +5362,7 @@
             ],
             [
               "Projectile counter",
-              "Up to 3 light shots · reflected damage 74%"
+              "Up to 3 light shots · reflected damage 92%"
             ],
             [
               "Cooldown",
@@ -5365,7 +5373,7 @@
           "visuals": [
             [
               "Windup",
-              "0.22 s"
+              "0.15 s"
             ],
             [
               "What to watch",
@@ -5389,7 +5397,7 @@
             ],
             [
               "弹幕反制",
-              "最多处理 3 发轻弹，反弹伤害倍率 74%"
+              "最多处理 3 发轻弹，反弹伤害倍率 92%"
             ],
             [
               "招式冷却",
@@ -5400,7 +5408,7 @@
           "visuals": [
             [
               "出手前摇",
-              "0.22 秒"
+              "0.15 秒"
             ],
             [
               "动图看点",
@@ -9914,18 +9922,30 @@
             ],
             [
               "Applied status",
-              "Protected · 0.72 s"
+              "Protected · 0.76 s"
+            ],
+            [
+              "Counter after a close block",
+              "Headbutt"
+            ],
+            [
+              "Counter damage scale",
+              "102%"
+            ],
+            [
+              "Available triggers",
+              "1"
             ],
             [
               "Cooldown",
-              "7.53 s"
+              "6.03 s"
             ]
           ],
           "show_formula_note": false,
           "visuals": [
             [
               "Windup",
-              "0.1 s"
+              "0.08 s"
             ],
             [
               "What to watch",
@@ -9945,18 +9965,30 @@
             ],
             [
               "附带状态",
-              "守住 · 0.72 秒"
+              "守住 · 0.76 秒"
+            ],
+            [
+              "挡下近身攻击后的反击",
+              "头锤"
+            ],
+            [
+              "反击倍率",
+              "102%"
+            ],
+            [
+              "可触发次数",
+              "1"
             ],
             [
               "招式冷却",
-              "7.53 秒"
+              "6.03 秒"
             ]
           ],
           "show_formula_note": false,
           "visuals": [
             [
               "出手前摇",
-              "0.1 秒"
+              "0.08 秒"
             ],
             [
               "动图看点",
@@ -9965,8 +9997,8 @@
           ]
         }
       },
-      "english": "Turns before an incoming strike to protect itself and its young.",
-      "name": "在来袭命中前回身护住自己和幼崽。"
+      "english": "Blocks an incoming hit and answers once if the attacker is within reach.",
+      "name": "回身挡下攻击。若攻击者在近身范围内，幼崽会反击一次。"
     },
     "adventure_pouch_stance": {
       "details": {
@@ -10162,11 +10194,11 @@
             ],
             [
               "Hit scales in order",
-              "52% / 72%"
+              "52% / 82%"
             ],
             [
               "Interval",
-              "0.22 s"
+              "0.15 s"
             ],
             [
               "Empowered by",
@@ -10205,11 +10237,11 @@
             ],
             [
               "逐段倍率",
-              "52% / 72%"
+              "52% / 82%"
             ],
             [
               "间隔",
-              "0.22 秒"
+              "0.15 秒"
             ],
             [
               "强化来源",
@@ -10948,11 +10980,11 @@
             ],
             [
               "Hit scales in order",
-              "31% / 31% / 31% / 73%"
+              "34% / 34% / 34% / 83%"
             ],
             [
               "Interval",
-              "0.12 s"
+              "0.1 s"
             ],
             [
               "Cooldown",
@@ -10987,11 +11019,11 @@
             ],
             [
               "逐段倍率",
-              "31% / 31% / 31% / 73%"
+              "34% / 34% / 34% / 83%"
             ],
             [
               "间隔",
-              "0.12 秒"
+              "0.1 秒"
             ],
             [
               "招式冷却",
@@ -11219,7 +11251,7 @@
           "visuals": [
             [
               "Windup",
-              "0.4 s"
+              "0.31 s"
             ],
             [
               "What to watch",
@@ -11254,7 +11286,7 @@
           "visuals": [
             [
               "出手前摇",
-              "0.4 秒"
+              "0.31 秒"
             ],
             [
               "动图看点",
@@ -14642,14 +14674,14 @@
             ],
             [
               "Cooldown",
-              "5.26 s"
+              "4.77 s"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "Windup",
-              "0.32 s"
+              "0.27 s"
             ],
             [
               "What to watch",
@@ -14673,14 +14705,14 @@
             ],
             [
               "招式冷却",
-              "5.26 秒"
+              "4.77 秒"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "出手前摇",
-              "0.32 秒"
+              "0.27 秒"
             ],
             [
               "动图看点",
@@ -14718,14 +14750,14 @@
             ],
             [
               "Ultimate charge",
-              "28.82 s"
+              "23.06 s"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "Windup",
-              "0.63 s"
+              "0.53 s"
             ],
             [
               "What to watch",
@@ -14757,14 +14789,14 @@
             ],
             [
               "大招充能",
-              "28.82 秒"
+              "23.06 秒"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "出手前摇",
-              "0.63 秒"
+              "0.53 秒"
             ],
             [
               "动图看点",
@@ -14869,7 +14901,7 @@
           "visuals": [
             [
               "Windup",
-              "0.25 s"
+              "0.23 s"
             ],
             [
               "What to watch",
@@ -14900,7 +14932,7 @@
           "visuals": [
             [
               "出手前摇",
-              "0.25 秒"
+              "0.23 秒"
             ],
             [
               "动图看点",
@@ -18462,14 +18494,14 @@
             ],
             [
               "Cooldown",
-              "7.18 s"
+              "5.89 s"
             ]
           ],
           "show_formula_note": false,
           "visuals": [
             [
               "Windup",
-              "0.1 s"
+              "0.07 s"
             ],
             [
               "What to watch",
@@ -18489,14 +18521,14 @@
             ],
             [
               "招式冷却",
-              "7.18 秒"
+              "5.89 秒"
             ]
           ],
           "show_formula_note": false,
           "visuals": [
             [
               "出手前摇",
-              "0.1 秒"
+              "0.07 秒"
             ],
             [
               "动图看点",
@@ -18505,8 +18537,8 @@
           ]
         }
       },
-      "english": "Slide clear of a shot or beam, then answer from the new angle with Aurora Beam when it is ready.",
-      "name": "横滑躲过弹幕或光束，极光束就绪时从新角度反击。"
+      "english": "Dodging a shot or beam with this slide takes 1.2 seconds off Aurora Beam's cooldown and opens a counterattack from the new angle.",
+      "name": "横滑成功躲过弹幕或光束后，极光束冷却减少 1.2 秒。极光束就绪时，从新角度反击。"
     },
     "johto_suicune_aurora_beam": {
       "details": {
@@ -18537,7 +18569,7 @@
             ],
             [
               "Delay after the cue",
-              "0.28 s"
+              "0.2 s"
             ],
             [
               "What to watch",
@@ -18572,7 +18604,7 @@
             ],
             [
               "预警后的额外延迟",
-              "0.28 秒"
+              "0.2 秒"
             ],
             [
               "动图看点",
@@ -18584,7 +18616,7 @@
       "english": "Fires a short beam along the marked line. Can clash with another beam.",
       "name": "沿预警线发射短光束，可以和其他光束对波。"
     },
-    "johto_suicune_blizzard": {
+    "johto_suicune_blizzard@suicune": {
       "details": {
         "english": {
           "damage": [
@@ -18618,14 +18650,14 @@
             ],
             [
               "Ultimate charge",
-              "29.9 s"
+              "25.72 s"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "Windup",
-              "1.2 s"
+              "0.98 s"
             ],
             [
               "What to watch",
@@ -18665,14 +18697,14 @@
             ],
             [
               "大招充能",
-              "29.9 秒"
+              "25.72 秒"
             ]
           ],
           "show_formula_note": true,
           "visuals": [
             [
               "出手前摇",
-              "1.2 秒"
+              "0.98 秒"
             ],
             [
               "动图看点",

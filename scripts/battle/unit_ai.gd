@@ -966,7 +966,8 @@ func _remember_evasion(sim, u, move: Dictionary, enemy_id: String, threat: Strin
 	if not move.has("defense_followup"):
 		return
 	_mem(u)["skill_evasion"] = {"source": enemy_id, "threat": threat, "origin": u.position,
-		"move": String(move["defense_followup"]), "expires": sim.elapsed + 0.8}
+		"move": String(move["defense_followup"]), "expires": sim.elapsed + 0.8,
+		"cooldown_reduction": float(move.get("dodge_reply_cooldown_reduction", 0.0))}
 
 
 func note_skill_evasion_moved(u) -> void:
@@ -990,7 +991,11 @@ func note_skill_dodge(sim, u, enemy_id: String, threat: String) -> void:
 		return
 	_mem(u).erase("skill_evasion")
 	if bool(attempt.get("moved", false)) and sim.elapsed <= float(attempt["expires"]) and u.position.distance_to(attempt["origin"]) >= 20.0:
-		note_defense_followup(sim, u, enemy_id, String(attempt["move"]), "sidestep")
+		var move_id := String(attempt["move"])
+		var reduction := float(attempt.get("cooldown_reduction", 0.0))
+		if reduction > 0.0 and u.move_ids.has(move_id):
+			u.move_cooldowns[move_id] = maxf(0.0, _cooldown_left(u, move_id) - reduction)
+		note_defense_followup(sim, u, enemy_id, move_id, "sidestep")
 
 
 func note_defense_followup(sim, u, enemy_id: String, move_id: String, reason: String) -> void:
@@ -1207,11 +1212,12 @@ func _try_utility(sim, u, scope: UtilityMoves) -> bool:
 	for move_id in u.move_ids:
 		if followup.get("style") == "pounce" and move_id == followup["source"]:
 			continue # Howl needs to start near enough for both rushes.
-		if scope != UtilityMoves.ALL and String(move_id).begins_with("adventure_") != (scope == UtilityMoves.ADVENTURE):
-			continue
 		if _cooldown_left(u, move_id) > 0.0:
 			continue
 		var mv: Dictionary = sim.config.move(move_id)
+		var setup_status := str(mv.get("adventure_setup_status", "")) if scope == UtilityMoves.ADVENTURE else ""
+		if setup_status == "" and scope != UtilityMoves.ALL and String(move_id).begins_with("adventure_") != (scope == UtilityMoves.ADVENTURE):
+			continue
 		match String(mv.get("kind", "")):
 			"heal":
 				var tgt = _heal_target(sim, u, mv, SELF_HEAL_HP if String(mv.get("target", "self")) == "self" else ALLY_HEAL_HP)
@@ -1219,7 +1225,7 @@ func _try_utility(sim, u, scope: UtilityMoves) -> bool:
 					_start_skill(sim, u, move_id, tgt.id, tgt.position, false)
 					return true
 			"status":
-				var st = _status_target(sim, u, mv)
+				var st = _status_target(sim, u, mv, setup_status)
 				if st != null:
 					_start_skill(sim, u, move_id, st.id, st.position, false)
 					return true
@@ -1355,12 +1361,14 @@ func _self_buff_ready(sim, u, mv: Dictionary) -> bool:
 	return eta <= minf(beat, duration * 0.4) + windup
 
 
-func _status_target(sim, u, mv: Dictionary):
+func _status_target(sim, u, mv: Dictionary, setup_status: String = ""):
 	var sid := String(mv.get("status", ""))
 	match sim.status_target_type(mv):
 		"enemy":
 			var best = null
 			for e in sim.targetable_enemies(u.side):
+				if setup_status != "" and not e.has_status(setup_status):
+					continue
 				if not _status_useful(sim, e, sid, true):
 					continue
 				if u.position.distance_to(e.position) <= float(mv.get("range", 0.0)) + e.radius + u.radius:

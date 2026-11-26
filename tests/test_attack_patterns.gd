@@ -7,6 +7,7 @@ const Pattern := preload("res://scripts/battle/attack_patterns.gd")
 const Ultimate := preload("res://scripts/battle/ultimate_patterns.gd")
 const MoveFollowups := preload("res://scripts/battle/move_followups.gd")
 const Serde := preload("res://scripts/net/serde.gd")
+const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 
 var cfg = BattleConfig.load_default()
 var index = ContentIndex.load_default()
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	_test_empowered_projectiles()
 	_test_adventure_bank_and_reflect()
 	_test_new_contact_replies()
+	_test_powder_setup()
 	_test_ribbon_and_time_echo()
 	_test_scatter_and_repeat_reflection()
 	_test_unit_boundary()
@@ -805,16 +807,17 @@ func _test_new_contact_replies() -> void:
 	sim = _duel("kangaskhan", "lapras", 58.0, adventure)
 	caster = sim.get_active_unit("player")
 	target = sim.get_active_unit("opponent")
-	_cast(sim, caster, "adventure_pouch_stance")
 	_cast(sim, caster, "adventure_pouch_guard")
 	var hp: int = caster.hp
+	_advance_reply(sim, caster, 0.16)
+	_check(_events(sim, "move_followup_strike").is_empty(), "Pouch Guard waits for an actual block")
 	sim.apply_hit(target, caster, String(target.move_ids[0]))
 	_advance_reply(sim, caster, 0.22)
 	_check(caster.hp == hp and _events(sim, "move_followup_strike").any(func(e): return e["style"] == "pouch_reply" and e["hit"]),
-		"Pouch Stance answers one blocked nearby attack")
+		"Pouch Guard alone answers one blocked nearby attack")
 	sim.apply_hit(target, caster, String(target.move_ids[0]))
 	_advance_reply(sim, caster, 0.22)
-	_check(_events(sim, "move_followup_strike").is_empty(), "a spent stance cannot trigger a second counter")
+	_check(_events(sim, "move_followup_strike").is_empty(), "one guard cannot trigger a second counter")
 
 	sim = _duel("hitmonchan", "lapras", 64.0, adventure)
 	caster = sim.get_active_unit("player")
@@ -842,6 +845,37 @@ func _test_new_contact_replies() -> void:
 	sim.elapsed += 0.19
 	_check(ai._try_defense_followup(sim, caster, sim.tick_delta, true) and caster.current_move_id == "canon_poison_jab@gengar",
 		"Shadow Slip opens Poison Jab after a real dodge")
+
+	sim = _duel("suicune", "lapras", 145.0, adventure)
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	ai = sim._unit_ai
+	var aurora := "johto_suicune_aurora_beam"
+	var current_step: Dictionary = adventure.move("adventure_current_step")
+	caster.move_cooldowns[aurora] = 1.8
+	ai._remember_evasion(sim, caster, current_step, target.id, "incoming")
+	ai.note_skill_dodge(sim, caster, target.id, "incoming")
+	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 1.8), "Current Step without movement gives no cooldown reduction")
+	ai._remember_evasion(sim, caster, current_step, target.id, "incoming")
+	caster.position += Vector2(0, 25)
+	ai.note_skill_evasion_moved(caster)
+	ai.note_skill_dodge(sim, caster, target.id, "incoming")
+	ai.note_skill_dodge(sim, caster, target.id, "incoming")
+	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 0.6), "a confirmed dodge takes 1.2 seconds off Aurora Beam once")
+
+
+func _test_powder_setup() -> void:
+	var sim = _duel("butterfree", "lapras", 140.0, cfg.for_adventure())
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var ai = sim._unit_ai
+	_check(not ai._try_utility(sim, caster, UnitAI.UtilityMoves.ADVENTURE), "Sleep Powder does not take priority without setup")
+	sim.apply_status(target, "slow", 2.0, caster.id, "adventure_powder_wake")
+	_check(ai._try_utility(sim, caster, UnitAI.UtilityMoves.ADVENTURE) and caster.current_move_id == "canon_sleep_powder@butterfree",
+		"Butterfree prioritizes Sleep Powder against a slowed target")
+	sim.apply_hit(caster, target, "canon_confusion@butterfree")
+	_check(target.has_status("attack_down_1") and _events(sim, "damage").any(func(e): return e["move_id"] == "identity:caterpie:psy_flutter"),
+		"Confusion converts the slow into extra damage and an Attack drop")
 
 
 func _test_ribbon_and_time_echo() -> void:

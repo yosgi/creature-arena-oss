@@ -148,8 +148,8 @@
         "english": "Confusion",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/012-butterfree-canon_confusion-butterfree-c4bae5cf0552.webp",
-        "still": "clips/012-butterfree-canon_confusion-butterfree-c4bae5cf0552-still.webp"
+        "animation": "clips/012-butterfree-canon_confusion-butterfree-69706166837d.webp",
+        "still": "clips/012-butterfree-canon_confusion-butterfree-69706166837d-still.webp"
       },
       {
         "id": "canon_sleep_powder@butterfree",
@@ -157,8 +157,8 @@
         "english": "Sleep Powder",
         "kind": "skill",
         "slot": 1,
-        "animation": "clips/012-butterfree-canon_sleep_powder-butterfree-8f548f94b326.webp",
-        "still": "clips/012-butterfree-canon_sleep_powder-butterfree-8f548f94b326-still.webp"
+        "animation": "clips/012-butterfree-canon_sleep_powder-butterfree-2ddfcf989997.webp",
+        "still": "clips/012-butterfree-canon_sleep_powder-butterfree-2ddfcf989997-still.webp"
       },
       {
         "id": "adventure_powder_wake",
@@ -166,8 +166,8 @@
         "english": "Powder Wake",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/012-butterfree-adventure_powder_wake-e1aa43fe2571.webp",
-        "still": "clips/012-butterfree-adventure_powder_wake-e1aa43fe2571-still.webp"
+        "animation": "clips/012-butterfree-adventure_powder_wake-1e7b01c6138f.webp",
+        "still": "clips/012-butterfree-adventure_powder_wake-1e7b01c6138f-still.webp"
       }
     ],
     "id": "butterfree",
@@ -632,8 +632,8 @@
         "english": "Vital Throw",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/068-machamp-canon_vital_throw-machamp-173e7c0ddd8d.webp",
-        "still": "clips/068-machamp-canon_vital_throw-machamp-173e7c0ddd8d-still.webp"
+        "animation": "clips/068-machamp-canon_vital_throw-machamp-f381cb0ce5e0.webp",
+        "still": "clips/068-machamp-canon_vital_throw-machamp-f381cb0ce5e0-still.webp"
       },
       {
         "id": "adventure_four_arm_brace",
@@ -650,8 +650,8 @@
         "english": "Cross Jabs",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/068-machamp-adventure_cross_jabs-e45508ca5003.webp",
-        "still": "clips/068-machamp-adventure_cross_jabs-e45508ca5003-still.webp"
+        "animation": "clips/068-machamp-adventure_cross_jabs-5750cd5055b2.webp",
+        "still": "clips/068-machamp-adventure_cross_jabs-5750cd5055b2-still.webp"
       }
     ],
     "id": "machamp",
@@ -808,8 +808,8 @@
         "english": "Leaf Blade",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/083-farfetchd-canon_leaf_blade-farfetchd-237304ba474a.webp",
-        "still": "clips/083-farfetchd-canon_leaf_blade-farfetchd-237304ba474a-still.webp"
+        "animation": "clips/083-farfetchd-canon_leaf_blade-farfetchd-7051bda90ed3.webp",
+        "still": "clips/083-farfetchd-canon_leaf_blade-farfetchd-7051bda90ed3-still.webp"
       },
       {
         "id": "canon_swords_dance",
@@ -826,8 +826,8 @@
         "english": "Leek Riposte",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/083-farfetchd-adventure_leek_riposte-223289fcaebe.webp",
-        "still": "clips/083-farfetchd-adventure_leek_riposte-223289fcaebe-still.webp"
+        "animation": "clips/083-farfetchd-adventure_leek_riposte-4bb67489dec6.webp",
+        "still": "clips/083-farfetchd-adventure_leek_riposte-4bb67489dec6-still.webp"
       }
     ],
     "id": "farfetchd",
@@ -1028,8 +1028,8 @@
         "english": "Headbutt",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/115-kangaskhan-canon_headbutt-kangaskhan-d0c2096ed924.webp",
-        "still": "clips/115-kangaskhan-canon_headbutt-kangaskhan-d0c2096ed924-still.webp"
+        "animation": "clips/115-kangaskhan-canon_headbutt-kangaskhan-e56fc283cd5e.webp",
+        "still": "clips/115-kangaskhan-canon_headbutt-kangaskhan-e56fc283cd5e-still.webp"
       },
       {
         "id": "adventure_pouch_stance",
@@ -1046,8 +1046,8 @@
         "english": "Pouch Guard",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/115-kangaskhan-adventure_pouch_guard-54e241f18416.webp",
-        "still": "clips/115-kangaskhan-adventure_pouch_guard-54e241f18416-still.webp"
+        "animation": "clips/115-kangaskhan-adventure_pouch_guard-5023c4cd149c.webp",
+        "still": "clips/115-kangaskhan-adventure_pouch_guard-5023c4cd149c-still.webp"
       }
     ],
     "id": "kangaskhan",
@@ -1107,8 +1107,8 @@
         "english": "Pincer Slam",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/127-pinsir-canon_close_combat-pinsir-6f672b7b4721.webp",
-        "still": "clips/127-pinsir-canon_close_combat-pinsir-6f672b7b4721-still.webp"
+        "animation": "clips/127-pinsir-canon_close_combat-pinsir-476bb7f553e6.webp",
+        "still": "clips/127-pinsir-canon_close_combat-pinsir-476bb7f553e6-still.webp"
       },
       {
         "id": "canon_vital_throw@pinsir",
@@ -1116,8 +1116,8 @@
         "english": "Vital Throw",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/127-pinsir-canon_vital_throw-pinsir-e34956306586.webp",
-        "still": "clips/127-pinsir-canon_vital_throw-pinsir-e34956306586-still.webp"
+        "animation": "clips/127-pinsir-canon_vital_throw-pinsir-71147509dc55.webp",
+        "still": "clips/127-pinsir-canon_vital_throw-pinsir-71147509dc55-still.webp"
       },
       {
         "id": "canon_swords_dance",
@@ -1134,8 +1134,8 @@
         "english": "Pincer Clamp",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/127-pinsir-adventure_pincer_clamp-deec263569dd.webp",
-        "still": "clips/127-pinsir-adventure_pincer_clamp-deec263569dd-still.webp"
+        "animation": "clips/127-pinsir-adventure_pincer_clamp-ec792e8bb70e.webp",
+        "still": "clips/127-pinsir-adventure_pincer_clamp-ec792e8bb70e-still.webp"
       }
     ],
     "id": "pinsir",
@@ -2686,13 +2686,13 @@
   {
     "moves": [
       {
-        "id": "johto_suicune_blizzard",
+        "id": "johto_suicune_blizzard@suicune",
         "name": "暴风雪",
         "english": "Blizzard",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/245-suicune-johto_suicune_blizzard-d75096d6b760.webp",
-        "still": "clips/245-suicune-johto_suicune_blizzard-d75096d6b760-still.webp"
+        "animation": "clips/245-suicune-johto_suicune_blizzard-suicune-6351bcdbfbeb.webp",
+        "still": "clips/245-suicune-johto_suicune_blizzard-suicune-6351bcdbfbeb-still.webp"
       },
       {
         "id": "johto_suicune_aurora_beam",
@@ -2700,8 +2700,8 @@
         "english": "Aurora Beam",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/245-suicune-johto_suicune_aurora_beam-12110a154367.webp",
-        "still": "clips/245-suicune-johto_suicune_aurora_beam-12110a154367-still.webp"
+        "animation": "clips/245-suicune-johto_suicune_aurora_beam-2194b78e7f51.webp",
+        "still": "clips/245-suicune-johto_suicune_aurora_beam-2194b78e7f51-still.webp"
       },
       {
         "id": "johto_suicune_water_pulse",
@@ -2718,8 +2718,8 @@
         "english": "Current Step",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/245-suicune-adventure_current_step-6d2eb7a3ede2.webp",
-        "still": "clips/245-suicune-adventure_current_step-6d2eb7a3ede2-still.webp"
+        "animation": "clips/245-suicune-adventure_current_step-644c6ac1085a.webp",
+        "still": "clips/245-suicune-adventure_current_step-644c6ac1085a-still.webp"
       }
     ],
     "id": "suicune",

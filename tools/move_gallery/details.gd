@@ -319,7 +319,11 @@ static func _add_followup(rows: Array, tuning: Dictionary, move_id: String, engl
 	if tuning.is_empty():
 		return
 	var style := String(tuning["style"])
-	if move_id == tuning["source"]:
+	if move_id == tuning.get("guard_source", ""):
+		_fact(rows, english, "挡下近身攻击后的反击", "Counter after a close block", Loc.move_name(String(tuning["move"])))
+		_fact(rows, english, "反击倍率", "Counter damage scale", _percent(float(tuning["scale"])))
+		_fact(rows, english, "可触发次数", "Available triggers", str(int(tuning["charges"])))
+	elif move_id == tuning["source"]:
 		_fact(rows, english, "强化窗口", "Empowerment window", _seconds(float(tuning["seconds"]), english))
 		_fact(rows, english, "可触发次数", "Available triggers", str(int(tuning["charges"])))
 	elif move_id == tuning["move"]:

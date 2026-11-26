@@ -53,7 +53,7 @@
       "counters": {
         "focus": {
           "max": 1,
-          "decay_seconds": 3.0,
+          "decay_seconds": 3.8,
           "keep_on_evolve": false,
           "keep_on_swap": false
         }
@@ -106,7 +106,7 @@
             },
             {
               "do": "bonus_damage",
-              "power": 10,
+              "power": 19,
               "type": "grass",
               "to": "target"
             }

@@ -11,6 +11,7 @@
   },
   "form_signatures": {
     "ditto": {"charge_time_multiplier": 0.75},
+    "suicune": {"charge_time_multiplier": 0.86, "windup": 0.98},
     "celebi": {"field_cooldown_shift": 0.4, "field_tick_interval": 0.48, "field_duration": 6.0, "power": 10, "windup": 0.82, "radius": 120},
     "butterfree": {"ultimate_pattern": "spikes", "pulse_fx": "silver_wingbeat", "phase_only": true, "leave_field": false, "shape": "line", "range": 214, "width": 80, "lane_strikes": true, "pulse_interval": 0.31, "pulse_count": 3, "pulse_damage_scales": [0.41, 0.55, 0.65], "windup": 0.63, "power": 34},
     "golem": {"ultimate_pattern": "dash", "pulse_fx": "boulder_roll", "phase_only": true, "leave_field": false, "shape": "line", "range": 185, "width": 67, "charge_seconds": 0.75, "windup": 0.78, "power": 51},
@@ -18,7 +19,7 @@
     "ponyta": {"ultimate_pattern": "delayed", "pulse_fx": "fire_bloom", "phase_only": true, "leave_field": false, "shape": "circle", "radius": 72, "pulse_interval": 0.53, "pulse_count": 1, "pulse_damage_scales": [1.0], "windup": 0.65, "power": 39},
     "rapidash": {"ultimate_pattern": "spikes", "pulse_fx": "galloping_fire", "phase_only": true, "leave_field": false, "shape": "line", "range": 231, "width": 76, "lane_strikes": true, "pulse_interval": 0.27, "pulse_count": 3, "pulse_damage_scales": [0.46, 0.55, 0.82], "windup": 0.67, "power": 39},
     "magmar": {"ultimate_pattern": "delayed", "pulse_fx": "fire_bloom", "phase_only": true, "leave_field": false, "shape": "circle", "radius": 85, "pulse_interval": 0.45, "pulse_count": 3, "pulse_damage_scales": [0.36, 0.65, 0.89], "windup": 0.73, "pulse_radius_growth": 14, "power": 35},
-    "pinsir": {"ultimate_pattern": "toss", "pulse_fx": "pincer_toss", "phase_only": true, "leave_field": false, "shape": "circle", "range": 112, "radius": 33, "toss_duration": 0.81, "windup": 0.63, "power": 48},
+    "pinsir": {"ultimate_pattern": "toss", "pulse_fx": "pincer_toss", "phase_only": true, "leave_field": false, "shape": "circle", "range": 131, "radius": 39, "toss_duration": 0.81, "windup": 0.53, "power": 48, "charge_time_multiplier": 0.80},
     "kabutops": {"ultimate_pattern": "ring", "pulse_fx": "tidal_crest", "phase_only": true, "leave_field": false, "shape": "circle", "range": 0, "ultimate_target": "self_area", "radius": 132, "wave_seconds": 0.73, "wave_depth": 22, "windup": 0.59, "power": 49},
     "articuno": {"ultimate_pattern": "delayed", "pulse_fx": "whiteout", "phase_only": true, "leave_field": false, "shape": "circle", "radius": 92, "pulse_interval": 0.49, "pulse_count": 4, "pulse_damage_scales": [0.3, 0.35, 0.44, 0.53], "windup": 0.78, "status": "slow", "duration": 1.1, "status_chance": 0.65, "pulse_radius_growth": 9, "power": 36},
     "zapdos": {"ultimate_pattern": "spikes", "pulse_fx": "wing_lightning", "phase_only": true, "leave_field": false, "shape": "line", "range": 223, "width": 80, "lane_strikes": true, "pulse_interval": 0.37, "pulse_count": 3, "pulse_damage_scales": [0.36, 0.53, 0.83], "windup": 0.72, "status": "paralysis", "duration": 0.84, "status_chance": 0.54, "power": 41},

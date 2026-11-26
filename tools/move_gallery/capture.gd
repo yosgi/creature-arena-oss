@@ -122,7 +122,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 		caster.hp = int(caster.max_hp * 0.60)
 	_stage_fighters(mid, move, ultimate, reactive)
 	var tuning: Dictionary = sim.config.section("adventure_followups").get(id, {})
-	var show_followup: bool = tuning.get("source") == mid and tuning.get("style") in [
+	var guard_counter: bool = tuning.get("guard_source") == mid
+	var show_followup: bool = (tuning.get("source") == mid or guard_counter) and tuning.get("style") in [
 		"flank_sting", "horn_shove", "pouch_reply", "rage_hook", "grip_throw", "extra_jab"]
 	if show_followup:
 		var distance: float = caster.radius + target.radius + (39.0 if tuning["style"] == "rage_hook" else 19.0)
@@ -200,7 +201,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int) 
 				and step * sim.tick_delta >= float(move["windup"]) + 0.63:
 			var basic := "adventure_elastic_snap"
 			copied_attack = _start_regular(basic, sim.config.move(basic), "")
-		if show_followup and not demo_started and caster.current_move_id.is_empty() and step * sim.tick_delta >= float(move["windup"]) + 0.37:
+		if show_followup and not guard_counter and not demo_started and caster.current_move_id.is_empty() and step * sim.tick_delta >= float(move["windup"]) + 0.37:
 			var reply := String(tuning["move"])
 			if tuning["style"] == "pouch_reply":
 				sim._unit_ai._start_skill(sim, caster, "adventure_pouch_guard", caster.id, caster.position, false)
