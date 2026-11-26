@@ -494,8 +494,8 @@ func _test_delayed_impacts_and_sunlight() -> void:
 			damage_pulses += 1
 	_check(pulses == 4 and damage_pulses == 3 and target.hp < first_hit_hp,
 		"four pulses resolve and the three inside the area take periodic damage")
-	_check(actor.hp - wounded == 4 * roundi(actor.max_hp * 0.025),
-		"four smaller healing pulses restore about a tenth of maximum HP and never hurt allies")
+	_check(actor.hp - wounded == 4 * roundi(actor.max_hp * 0.021),
+		"four healing pulses restore about eight percent of maximum HP and never hurt allies")
 	actor.hp = actor.max_hp
 	_check(not sim.best_signature_aim(actor, actor.signature_move_id).is_empty(),
 		"full health still allows an offensive Synthesis cast in range")

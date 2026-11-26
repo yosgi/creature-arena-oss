@@ -81,8 +81,8 @@ class PackageTests(unittest.TestCase):
             rock = effects["rhydon"]["adventure_rolling_boulder"]["details"]["english"]
             self.assertEqual(dict(rock["damage"])["Successive hits on one target"], "63.8% / 36.08% / 25.52% / 19.8% / 17.6%")
             heal = effects["meganium"]["johto_meganium_synthesis@meganium"]["details"]["name"]
-            self.assertEqual(dict(heal["damage"])["每段回复最大生命"], "2.5%")
-            self.assertEqual(dict(heal["damage"])["各段倍率"], "45% / 45% / 45% / 45%")
+            self.assertEqual(dict(heal["damage"])["每段回复最大生命"], "2.1%")
+            self.assertEqual(dict(heal["damage"])["各段倍率"], "55% / 55% / 55% / 55%")
             reflect = effects["meganium"]["johto_chikorita_reflect"]["details"]["name"]
             self.assertFalse(reflect["show_formula_note"])
             self.assertEqual(dict(reflect["damage"])["同一弹道的反弹上限"], "3")

@@ -25,7 +25,7 @@
     "zapdos": {"ultimate_pattern": "spikes", "pulse_fx": "wing_lightning", "phase_only": true, "leave_field": false, "shape": "line", "range": 223, "width": 80, "lane_strikes": true, "pulse_interval": 0.37, "pulse_count": 3, "pulse_damage_scales": [0.36, 0.53, 0.83], "windup": 0.72, "status": "paralysis", "duration": 0.84, "status_chance": 0.54, "power": 41},
     "moltres": {"ultimate_pattern": "ring", "pulse_fx": "phoenix_crest", "phase_only": true, "leave_field": false, "shape": "circle", "range": 0, "ultimate_target": "self_area", "radius": 181, "wave_seconds": 0.92, "wave_depth": 26, "windup": 0.73, "power": 46, "status": "burn", "duration": 2.15, "status_chance": 0.66},
     "sneasel": {"ultimate_pattern": "quake", "pulse_fx": "ice_skater", "phase_only": true, "leave_field": false, "shape": "line", "range": 146, "width": 43, "windup": 0.57, "pulse_interval": 0.51, "pulse_count": 3, "pulse_radius": 46, "pulse_damage_scales": [0.36, 0.52, 0.9], "power": 37},
-    "heracross": {"ultimate_pattern": "dash", "pulse_fx": "horn_charge", "phase_only": true, "leave_field": false, "shape": "line", "range": 206, "width": 50, "charge_seconds": 0.52, "windup": 0.74, "power": 49},
+    "heracross": {"ultimate_pattern": "dash", "pulse_fx": "horn_charge", "phase_only": true, "leave_field": false, "shape": "line", "range": 206, "width": 54, "charge_seconds": 0.52, "windup": 0.70, "charge_time_multiplier": 0.84, "power": 49},
     "ursaring": {"ultimate_pattern": "delayed", "pulse_fx": "paw_crescendo", "phase_only": true, "leave_field": false, "shape": "circle", "radius": 75, "pulse_interval": 0.36, "pulse_count": 3, "pulse_damage_scales": [0.43, 0.57, 0.87], "windup": 0.66, "range": 0, "ultimate_target": "self_area", "pulse_radius_growth": 12, "power": 41},
     "raikou": {"ultimate_pattern": "delayed", "pulse_fx": "thunder_crown", "phase_only": true, "leave_field": false, "shape": "circle", "radius": 79, "pulse_interval": 0.47, "pulse_count": 3, "pulse_damage_scales": [0.57, 0.54, 0.86], "windup": 0.73, "pulse_radius_growth": -10, "status": "paralysis", "duration": 0.86, "status_chance": 0.54, "power": 43},
     "entei": {"ultimate_pattern": "spikes", "pulse_fx": "magma_pillars", "phase_only": true, "leave_field": false, "shape": "line", "range": 215, "width": 99, "lane_strikes": true, "pulse_interval": 0.41, "pulse_count": 3, "pulse_damage_scales": [0.46, 0.6, 0.86], "windup": 0.76, "power": 47, "status": "burn", "duration": 2.2, "status_chance": 0.57},
@@ -60,7 +60,7 @@
     "ho-oh": {"pulse_fx": "sacred_feather", "pulse_interval": 0.63, "charge_time_multiplier": 0.85, "phase_only": true, "leave_field": false},
     "furret": {"radius": 104.0, "pulse_fx": "voice_pressure", "pulse_interval": 0.23, "pulse_count": 3, "phase_only": true, "leave_field": false},
     "espeon": {"pulse_fx": "psychic_lift", "pulse_interval": 0.73, "phase_only": true, "leave_field": false},
-    "meganium": {"pulse_fx": "sunlight", "power": 22, "heal_pulse_count": 4, "pulse_interval": 0.64, "pulse_heal_pct": 0.025, "pulse_damage_scale": 0.45, "phase_only": true, "leave_field": false},
+    "meganium": {"pulse_fx": "sunlight", "power": 24, "radius": 135, "heal_pulse_count": 4, "pulse_interval": 0.64, "pulse_heal_pct": 0.021, "pulse_damage_scale": 0.55, "phase_only": true, "leave_field": false},
     "umbreon": {"ultimate_pattern": "channel", "shape": "line", "range": 208.0, "width": 102.0, "ultimate_target": "enemy", "pulse_fx": "roar", "pulse_count": 3, "pulse_interval": 0.48, "phase_only": true, "leave_field": false}
   },
   "signatures": {
