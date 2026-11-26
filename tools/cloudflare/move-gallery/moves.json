@@ -518,8 +518,8 @@
         "english": "Chasing Hook",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/057-primeape-adventure_chasing_hook-eb945e3ae094.webp",
-        "still": "clips/057-primeape-adventure_chasing_hook-eb945e3ae094-still.webp"
+        "animation": "clips/057-primeape-adventure_chasing_hook-ccb3bb6efc4a.webp",
+        "still": "clips/057-primeape-adventure_chasing_hook-ccb3bb6efc4a-still.webp"
       }
     ],
     "id": "primeape",
@@ -1776,8 +1776,8 @@
         "english": "Petal Blizzard",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/154-meganium-johto_meganium_petal_blizzard-b27bf74e3a1f.webp",
-        "still": "clips/154-meganium-johto_meganium_petal_blizzard-b27bf74e3a1f-still.webp"
+        "animation": "clips/154-meganium-johto_meganium_petal_blizzard-533155df3c82.webp",
+        "still": "clips/154-meganium-johto_meganium_petal_blizzard-533155df3c82-still.webp"
       },
       {
         "id": "johto_chikorita_reflect",
@@ -1838,8 +1838,8 @@
         "english": "Cinder Fan",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/157-typhlosion-adventure_cinder_fan-e26606836ecf.webp",
-        "still": "clips/157-typhlosion-adventure_cinder_fan-e26606836ecf-still.webp"
+        "animation": "clips/157-typhlosion-adventure_cinder_fan-a7b18a899384.webp",
+        "still": "clips/157-typhlosion-adventure_cinder_fan-a7b18a899384-still.webp"
       }
     ],
     "id": "typhlosion",
@@ -2867,8 +2867,8 @@
         "english": "Trick Room",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/251-celebi-johto_celebi_trick_room-celebi-bf2ff95c8397.webp",
-        "still": "clips/251-celebi-johto_celebi_trick_room-celebi-bf2ff95c8397-still.webp"
+        "animation": "clips/251-celebi-johto_celebi_trick_room-celebi-03f4850fae54.webp",
+        "still": "clips/251-celebi-johto_celebi_trick_room-celebi-03f4850fae54-still.webp"
       },
       {
         "id": "johto_celebi_magical_leaf",
