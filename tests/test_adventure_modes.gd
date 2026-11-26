@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_check(config.section("creatures").keys().size() > content.adventure_roster.size(), "full roster includes further families")
 	_test_adventure_content()
 	_test_adventure_loadouts()
+	_test_final_form_balance()
 	_test_move_gallery_coverage()
 	_test_active_evasion()
 	_test_defensive_followups()
@@ -121,6 +122,27 @@ func _test_move_gallery_coverage() -> void:
 		_check(clips.map(func(clip: Dictionary) -> String: return clip["id"]) == expected,
 			"the move gallery has the playable moves for %s" % unit.form_id)
 	_check(entries.size() == final_forms.size(), "the move gallery only includes final forms of released Adventure routes")
+
+
+func _test_final_form_balance() -> void:
+	var adventure = config.for_adventure()
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Config.ADVENTURE_MOVES_PATH))
+	var balance: Dictionary = doc["final_form_balance"]
+	var matched := {}
+	for family in content.adventure_roster:
+		var original: Dictionary = config.creature(family)
+		var final_stage := BattleUnit.max_stage_of(original)
+		for stage in range(1, final_stage + 1):
+			var previous := BattleUnit.stage_entry(original, stage)
+			var actual := BattleUnit.stage_entry(adventure.creature(family), stage)
+			var form := String(previous["form_id"])
+			var adjustment: Dictionary = balance.get(form, {}) if stage == final_stage else {}
+			if not adjustment.is_empty():
+				matched[form] = true
+			for stat in ["attack_mult", "hp_mult"]:
+				var expected := float(previous.get(stat, 1.0)) * float(adjustment.get(stat, 1.0))
+				_check(is_equal_approx(float(actual.get(stat, 1.0)), expected), "%s applies its final-form balance only at the final stage" % form)
+	_check(not matched.is_empty() and matched.size() == balance.size(), "each balance entry names a released final form")
 
 
 func _test_adventure_loadouts() -> void:

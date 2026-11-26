@@ -792,6 +792,7 @@ func for_adventure() -> RefCounted:
 	var form_signatures := _dict(ultimates.get("form_signatures"))
 	var regular_overrides := _dict(doc.get("regular_overrides"))
 	var replacements := _dict(doc.get("replacements"))
+	var final_form_balance := _dict(doc.get("final_form_balance"))
 	for id in sweeps:
 		for move_id in moves:
 			if String(move_id).get_slice("@", 0) == id and moves[move_id].get("kind") == "signature":
@@ -823,9 +824,15 @@ func for_adventure() -> RefCounted:
 			normal_moves.append(base_id)
 		creature["moves"] = normal_moves
 		var variants := _dict(route.get("forms"))
-		for stage in range(1, BattleUnit.max_stage_of(creature) + 1):
+		var final_stage := BattleUnit.max_stage_of(creature)
+		for stage in range(1, final_stage + 1):
 			var entry := BattleUnit.stage_entry(creature, stage)
 			var form := String(entry.get("form_id", family))
+			if stage == final_stage and final_form_balance.has(form):
+				var tuning := _dict(final_form_balance[form])
+				for stat in ["attack_mult", "hp_mult"]:
+					if tuning.has(stat):
+						entry[stat] = float(entry.get(stat, 1.0)) * float(tuning[stat])
 			if signatures.has(form) and moves.has(signatures[form]):
 				entry["signature"] = signatures[form]
 			if form_signatures.has(form):

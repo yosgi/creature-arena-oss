@@ -1000,7 +1000,7 @@
             ],
             [
               "Applied status",
-              "Slowed · 0.85 s · 46%"
+              "Slowed · 1.23 s · 62%"
             ],
             [
               "Cooldown",
@@ -1011,7 +1011,7 @@
           "visuals": [
             [
               "Windup",
-              "0.42 s"
+              "0.31 s"
             ],
             [
               "What to watch",
@@ -1043,7 +1043,7 @@
             ],
             [
               "附带状态",
-              "减速 · 0.85 秒 · 46%"
+              "减速 · 1.23 秒 · 62%"
             ],
             [
               "招式冷却",
@@ -1054,7 +1054,7 @@
           "visuals": [
             [
               "出手前摇",
-              "0.42 秒"
+              "0.31 秒"
             ],
             [
               "动图看点",
@@ -1804,7 +1804,7 @@
             ],
             [
               "Hit scales in order",
-              "54% / 54%"
+              "49% / 49%"
             ],
             [
               "Interval",
@@ -1855,7 +1855,7 @@
             ],
             [
               "逐段倍率",
-              "54% / 54%"
+              "49% / 49%"
             ],
             [
               "间隔",
@@ -2698,7 +2698,7 @@
             ],
             [
               "Applied status",
-              "Rooted · 0.72 s"
+              "Rooted · 0.87 s"
             ],
             [
               "Cooldown",
@@ -2713,7 +2713,7 @@
             ],
             [
               "Delay after the cue",
-              "0.4 s"
+              "0.34 s"
             ],
             [
               "What to watch",
@@ -2737,7 +2737,7 @@
             ],
             [
               "附带状态",
-              "定身 · 0.72 秒"
+              "定身 · 0.87 秒"
             ],
             [
               "招式冷却",
@@ -2752,7 +2752,7 @@
             ],
             [
               "预警后的额外延迟",
-              "0.4 秒"
+              "0.34 秒"
             ],
             [
               "动图看点",
@@ -2950,7 +2950,7 @@
             ],
             [
               "Ultimate charge",
-              "27.84 s"
+              "22.27 s"
             ]
           ],
           "show_formula_note": true,
@@ -2997,7 +2997,7 @@
             ],
             [
               "大招充能",
-              "27.84 秒"
+              "22.27 秒"
             ]
           ],
           "show_formula_note": true,
@@ -4721,11 +4721,11 @@
           "visuals": [
             [
               "Windup",
-              "0.41 s"
+              "0.34 s"
             ],
             [
               "Delay after the cue",
-              "0.42 s"
+              "0.35 s"
             ],
             [
               "What to watch",
@@ -4768,11 +4768,11 @@
           "visuals": [
             [
               "出手前摇",
-              "0.41 秒"
+              "0.34 秒"
             ],
             [
               "预警后的额外延迟",
-              "0.42 秒"
+              "0.35 秒"
             ],
             [
               "动图看点",
@@ -8653,8 +8653,8 @@
           ]
         }
       },
-      "english": "Fires a projectile that bounces off the arena edge.",
-      "name": "弹道碰到场边后折返。"
+      "english": "Banks a fiery feather off the arena wall when the angle lines up. Otherwise it aims directly at the target.",
+      "name": "有合适的角度时，羽火借场边折返击向目标。否则直接瞄准目标发射。"
     },
     "johto_ho_oh_air_cutter": {
       "details": {
@@ -13326,11 +13326,11 @@
             ],
             [
               "Applied status",
-              "Burned · 1.9 s · 24%"
+              "Burned · 2.35 s · 24%"
             ],
             [
               "Cooldown",
-              "5.4 s"
+              "4.97 s"
             ]
           ],
           "show_formula_note": true,
@@ -13373,11 +13373,11 @@
             ],
             [
               "附带状态",
-              "灼伤 · 1.9 秒 · 24%"
+              "灼伤 · 2.35 秒 · 24%"
             ],
             [
               "招式冷却",
-              "5.4 秒"
+              "4.97 秒"
             ]
           ],
           "show_formula_note": true,

@@ -78,8 +78,8 @@
         "english": "Flame Pounce",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/006-charizard-adventure_flame_pounce-2aa54865e85c.webp",
-        "still": "clips/006-charizard-adventure_flame_pounce-2aa54865e85c-still.webp"
+        "animation": "clips/006-charizard-adventure_flame_pounce-9342a40b26d7.webp",
+        "still": "clips/006-charizard-adventure_flame_pounce-9342a40b26d7-still.webp"
       }
     ],
     "id": "charizard",
@@ -192,8 +192,8 @@
         "english": "Poison Jab",
         "kind": "basic",
         "slot": 0,
-        "animation": "clips/015-beedrill-canon_poison_jab-beedrill-2cde3dd14c16.webp",
-        "still": "clips/015-beedrill-canon_poison_jab-beedrill-2cde3dd14c16-still.webp"
+        "animation": "clips/015-beedrill-canon_poison_jab-beedrill-a9aeafd7a09b.webp",
+        "still": "clips/015-beedrill-canon_poison_jab-beedrill-a9aeafd7a09b-still.webp"
       },
       {
         "id": "adventure_stinger_focus",
@@ -1530,8 +1530,8 @@
         "english": "Frost Feathers",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/144-articuno-adventure_frost_feather-cd0b77dc10b0.webp",
-        "still": "clips/144-articuno-adventure_frost_feather-cd0b77dc10b0-still.webp"
+        "animation": "clips/144-articuno-adventure_frost_feather-e38199762543.webp",
+        "still": "clips/144-articuno-adventure_frost_feather-e38199762543-still.webp"
       }
     ],
     "id": "articuno",
@@ -1618,8 +1618,8 @@
         "english": "Cinder Feathers",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/146-moltres-adventure_cinder_feathers-1df0f9d43cf2.webp",
-        "still": "clips/146-moltres-adventure_cinder_feathers-1df0f9d43cf2-still.webp"
+        "animation": "clips/146-moltres-adventure_cinder_feathers-c782ee7414e7.webp",
+        "still": "clips/146-moltres-adventure_cinder_feathers-c782ee7414e7-still.webp"
       }
     ],
     "id": "moltres",
@@ -2674,8 +2674,8 @@
         "english": "Magma Stamp",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/244-entei-adventure_magma_stamp-fda5637c4693.webp",
-        "still": "clips/244-entei-adventure_magma_stamp-fda5637c4693-still.webp"
+        "animation": "clips/244-entei-adventure_magma_stamp-cd431b052375.webp",
+        "still": "clips/244-entei-adventure_magma_stamp-cd431b052375-still.webp"
       }
     ],
     "id": "entei",
@@ -2850,8 +2850,8 @@
         "english": "Sunfeather",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/250-ho-oh-adventure_sunfeather-830da2fd29f7.webp",
-        "still": "clips/250-ho-oh-adventure_sunfeather-830da2fd29f7-still.webp"
+        "animation": "clips/250-ho-oh-adventure_sunfeather-af505107e51d.webp",
+        "still": "clips/250-ho-oh-adventure_sunfeather-af505107e51d-still.webp"
       }
     ],
     "id": "ho-oh",
@@ -2867,8 +2867,8 @@
         "english": "Trick Room",
         "kind": "ultimate",
         "slot": -1,
-        "animation": "clips/251-celebi-johto_celebi_trick_room-celebi-6f594736568b.webp",
-        "still": "clips/251-celebi-johto_celebi_trick_room-celebi-6f594736568b-still.webp"
+        "animation": "clips/251-celebi-johto_celebi_trick_room-celebi-bf2ff95c8397.webp",
+        "still": "clips/251-celebi-johto_celebi_trick_room-celebi-bf2ff95c8397-still.webp"
       },
       {
         "id": "johto_celebi_magical_leaf",
@@ -2894,8 +2894,8 @@
         "english": "Time Seed",
         "kind": "adventure",
         "slot": 2,
-        "animation": "clips/251-celebi-adventure_time_seed-b8fe346f28ad.webp",
-        "still": "clips/251-celebi-adventure_time_seed-b8fe346f28ad-still.webp"
+        "animation": "clips/251-celebi-adventure_time_seed-3bac67aeaaca.webp",
+        "still": "clips/251-celebi-adventure_time_seed-3bac67aeaaca-still.webp"
       }
     ],
     "id": "celebi",
