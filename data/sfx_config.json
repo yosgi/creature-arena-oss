@@ -6,8 +6,8 @@
     "duck": {
       "trigger_priority": 3,
       "max_ducked_priority": 1,
-      "duck_db": -9.0,
-      "duration": 0.6
+      "duck_db": -6.0,
+      "duration": 0.34
     }
   },
   "sounds": {
@@ -71,11 +71,11 @@
     },
     "signature_ready": {
       "path": "res://assets/audio/signature_ready.ogg",
-      "volume_db": -3.0,
+      "volume_db": -7.0,
       "pitch_jitter": 0.0,
       "min_interval": 0.4,
       "max_concurrent": 1,
-      "priority": 3
+      "priority": 2
     },
     "signature_cast": {
       "path": "res://assets/audio/card_play.ogg",
@@ -96,9 +96,8 @@
       "priority": 3
     },
     "signature_hit": {
-      "path": "res://assets/audio/hit_heavy.ogg",
-      "volume_db": 0.0,
-      "pitch": 0.85,
+      "path": "res://assets/audio/combat/ultimate_impact.ogg",
+      "volume_db": -4.0,
       "pitch_jitter": 0.03,
       "min_interval": 0.15,
       "max_concurrent": 2,
@@ -143,15 +142,15 @@
       "priority": 2
     },
     "hit_light": {
-      "path": "res://assets/audio/hit_light.ogg",
-      "volume_db": -9.0,
-      "pitch_jitter": 0.08,
+      "path": "res://assets/audio/combat/light_impact.ogg",
+      "volume_db": -10.0,
+      "pitch_jitter": 0.09,
       "min_interval": 0.06,
       "max_concurrent": 3,
       "priority": 1
     },
     "hit_heavy": {
-      "path": "res://assets/audio/hit_heavy.ogg",
+      "path": "res://assets/audio/combat/heavy_impact.ogg",
       "volume_db": -5.0,
       "pitch_jitter": 0.06,
       "min_interval": 0.1,
@@ -159,40 +158,40 @@
       "priority": 2
     },
     "clash": {
-      "path": "res://assets/audio/hit_heavy.ogg",
-      "volume_db": -4.0,
-      "pitch": 1.38,
-      "pitch_jitter": 0.04,
-      "min_interval": 0.16,
+      "path": "res://assets/audio/combat/projectile_collision.ogg",
+      "volume_db": -15.0,
+      "pitch_jitter": 0.07,
+      "min_interval": 0.12,
       "max_concurrent": 1,
-      "priority": 2
+      "priority": 1
     },
     "projectile_cut": {
-      "path": "res://assets/audio/projectile_cut.ogg",
-      "volume_db": -3.0,
-      "pitch_jitter": 0.0,
+      "path": "res://assets/audio/combat/projectile_cut.ogg",
+      "volume_db": -7.0,
+      "pitch_jitter": 0.035,
       "min_interval": 0.075,
       "max_concurrent": 1,
       "priority": 2
     },
     "projectile_return": {
-      "path": "res://assets/audio/projectile_return.ogg",
+      "path": "res://assets/audio/combat/projectile_return.ogg",
       "volume_db": -5.0,
-      "pitch_jitter": 0.0,
-      "min_interval": 0.115,
-      "max_concurrent": 1,
+      "pitch_jitter": 0.035,
+      "min_interval": 0.09,
+      "max_concurrent": 2,
       "priority": 2
     },
     "beam_pressure": {
-      "path": "res://assets/audio/beam_pressure.ogg",
+      "path": "res://assets/audio/combat/beam_pressure.ogg",
       "volume_db": -6.0,
       "pitch_jitter": 0.0,
       "min_interval": 0.34,
       "max_concurrent": 1,
       "priority": 3
     },
+    "beam_pressure_long": {"path": "res://assets/audio/combat/beam_pressure_long.ogg", "volume_db": -6.5, "pitch_jitter": 0.0, "min_interval": 0.45, "max_concurrent": 1, "priority": 3},
     "blade_lock": {
-      "path": "res://assets/audio/blade_lock.ogg",
+      "path": "res://assets/audio/combat/blade_lock.ogg",
       "volume_db": -5.0,
       "pitch_jitter": 0.0,
       "min_interval": 0.23,
@@ -244,7 +243,7 @@
     "status_debuff": {"path": "res://assets/audio/status_debuff.ogg", "volume_db": -12.0, "pitch_jitter": 0.04, "min_interval": 0.35, "max_concurrent": 1, "priority": 1},
     "status_poison": {"path": "res://assets/audio/status_poison.ogg", "volume_db": -11.0, "pitch": 0.75, "pitch_jitter": 0.05, "min_interval": 0.35, "max_concurrent": 1, "priority": 1},
     "status_burn": {"path": "res://assets/audio/status_burn.ogg", "volume_db": -13.0, "pitch_jitter": 0.05, "min_interval": 0.35, "max_duration": 0.26, "fade_out": 0.08, "max_concurrent": 1, "priority": 1},
-    "cast_light": {"path": "res://assets/audio/cast_swish.ogg", "volume_db": -17.0, "pitch": 1.15, "pitch_jitter": 0.08, "min_interval": 0.14, "max_duration": 0.28, "fade_out": 0.08, "max_concurrent": 1, "priority": 1},
+    "cast_light": {"path": "res://assets/audio/combat/swing.ogg", "volume_db": -19.0, "pitch_jitter": 0.08, "min_interval": 0.14, "max_duration": 0.13, "max_concurrent": 1, "priority": 1},
     "hit_electric": {"path": "res://assets/audio/types/hit_electric.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
     "hit_fire": {"path": "res://assets/audio/types/hit_fire.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
     "hit_ice": {"path": "res://assets/audio/types/hit_ice.ogg", "volume_db": -10.0, "pitch_jitter": 0.06, "min_interval": 0.12, "max_concurrent": 2, "priority": 1},
@@ -261,11 +260,15 @@
     "move_ice": {"path": "res://assets/audio/moves/ice.ogg", "volume_db": -12.0, "pitch_jitter": 0.02, "min_interval": 0.8, "max_concurrent": 1, "priority": 2},
     "move_psychic": {"path": "res://assets/audio/moves/magic.ogg", "volume_db": -10.0, "pitch": 1.12, "pitch_jitter": 0.01, "min_interval": 0.5, "max_concurrent": 1, "priority": 2},
     "move_drain": {"path": "res://assets/audio/moves/drain.ogg", "volume_db": -11.0, "pitch_jitter": 0.0, "min_interval": 1.2, "max_duration": 1.2, "fade_out": 0.2, "max_concurrent": 1, "priority": 2},
-    "burst_shot": {"path": "res://assets/audio/projectile_cut.ogg", "volume_db": -13.0, "pitch": 1.62, "pitch_jitter": 0.05, "min_interval": 0.054, "max_duration": 0.09, "max_concurrent": 3, "priority": 1},
-    "combo_tap": {"path": "res://assets/audio/projectile_cut.ogg", "volume_db": -11.0, "pitch": 1.27, "pitch_jitter": 0.06, "min_interval": 0.085, "max_concurrent": 2, "priority": 1},
-    "combo_finish": {"path": "res://assets/audio/blade_lock.ogg", "volume_db": -9.0, "pitch": 1.18, "pitch_jitter": 0.02, "min_interval": 0.16, "max_duration": 0.15, "max_concurrent": 2, "priority": 2},
+    "burst_shot": {"path": "res://assets/audio/combat/burst_shot.ogg", "volume_db": -13.0, "pitch_jitter": 0.06, "min_interval": 0.052, "max_concurrent": 2, "priority": 1},
+    "fan_shot": {"path": "res://assets/audio/combat/fan_shot.ogg", "volume_db": -12.0, "pitch_jitter": 0.045, "min_interval": 0.083, "max_concurrent": 2, "priority": 1},
+    "combo_tap": {"path": "res://assets/audio/combat/combo_tap.ogg", "volume_db": -15.0, "pitch_jitter": 0.06, "min_interval": 0.055, "max_concurrent": 2, "priority": 1},
+    "combo_finish": {"path": "res://assets/audio/combat/combo_finish.ogg", "volume_db": -10.0, "pitch_jitter": 0.03, "min_interval": 0.13, "max_concurrent": 2, "priority": 2},
+    "beam_release": {"path": "res://assets/audio/combat/beam_release.ogg", "volume_db": -10.0, "pitch_jitter": 0.04, "min_interval": 0.18, "max_concurrent": 2, "priority": 2},
     "wall_ping": {"path": "res://assets/audio/projectile_return.ogg", "volume_db": -9.0, "pitch": 1.4, "pitch_jitter": 0.0, "min_interval": 0.14, "max_concurrent": 2, "priority": 2},
-    "shield_break": {"path": "res://assets/audio/shield_break.ogg", "volume_db": -5.0, "pitch_jitter": 0.0, "min_interval": 0.15, "max_concurrent": 2, "priority": 2},
+    "shield_contact": {"path": "res://assets/audio/combat/shield_contact.ogg", "volume_db": -10.0, "pitch_jitter": 0.025, "min_interval": 0.11, "max_concurrent": 2, "priority": 2},
+    "shield_break": {"path": "res://assets/audio/combat/shield_break.ogg", "volume_db": -6.0, "pitch_jitter": 0.02, "min_interval": 0.15, "max_concurrent": 2, "priority": 2},
+    "dodge": {"path": "res://assets/audio/combat/dodge.ogg", "volume_db": -14.0, "pitch_jitter": 0.04, "min_interval": 0.16, "max_concurrent": 1, "priority": 2},
     "fire_charge": {"path": "res://assets/audio/ult_fire_charge.ogg", "volume_db": -9.0, "pitch_jitter": 0.0, "min_interval": 0.5, "max_concurrent": 1, "priority": 2},
     "fire_ignite": {"path": "res://assets/audio/ult_fire_ignite.ogg", "volume_db": -7.0, "pitch_jitter": 0.0, "min_interval": 0.5, "max_concurrent": 1, "priority": 3},
     "water_pressure": {"path": "res://assets/audio/ult_water_pressure.ogg", "volume_db": -8.0, "pitch_jitter": 0.0, "min_interval": 0.6, "max_concurrent": 1, "priority": 3},
@@ -276,8 +279,8 @@
     "bubble_beam": {"cast": "move_water_cast", "impact": "move_water_hit"},
     "rock_slide": {"cast": "move_earth_cast", "impact": "move_earth_hit"},
     "earthquake": {"cast": "move_earth_cast", "impact": "", "pulse": "move_earth_hit"},
-    "solar_beam": {"cast": "move_beam_charge", "impact": "move_beam_fire"},
-    "hyper_beam": {"cast": "move_beam_charge", "impact": "move_beam_fire"},
+    "solar_beam": {"cast": "move_beam_charge", "resolve": "move_beam_fire"},
+    "hyper_beam": {"cast": "move_beam_charge", "resolve": "move_beam_fire"},
     "blizzard": {"cast": "move_beam_charge", "impact": "move_ice"},
     "icy_wind": {"cast": "move_beam_charge", "impact": "move_ice"},
     "roster_ice_ultimate": {"cast": "move_beam_charge", "impact": "move_ice"},
@@ -358,12 +361,18 @@
     "shield_applied": "shield",
     "melee_clash": "blade_lock",
     "projectile_clash": "clash",
-    "beam_clash": "beam_pressure",
+    "beam_clash": {"cases": [{"min": {"hold": 0.7}, "sfx": "beam_pressure_long"}], "sfx": "beam_pressure"},
     "regular_effect_started": {"cases": [{"equals": {"pattern": "breath"}, "sfx": "fire_ignite"}]},
     "projectile_deflected": "projectile_return",
     "projectile_cut": "projectile_cut",
-    "projectile_launched": {"cases": [{"in": {"pattern": ["burst", "stagger"]}, "sfx": "burst_shot"}]},
+    "projectile_dodged": "dodge",
+    "projectile_launched": {"cases": [
+      {"in": {"pattern": ["burst", "stagger"]}, "sfx": "burst_shot"},
+      {"in": {"pattern": ["fan", "fork"]}, "sfx": "fan_shot"}
+    ]},
     "attack_pattern_resolved": {"cases": [
+      {"nonempty": "clash_point", "sfx": ""},
+      {"equals": {"pattern": "beam"}, "sfx": "beam_release"},
       {"equals": {"pattern": "combo", "finisher": true}, "sfx": "combo_finish"},
       {"equals": {"pattern": "combo"}, "sfx": "combo_tap"}
     ]},
@@ -376,17 +385,13 @@
     "damage": {
       "side_from": "target_id",
       "cases": [
+        {"equals": {"protected": true}, "sfx": "protect_block"},
+        {"equals": {"shielded": true}, "sfx": "shield_contact"},
         {
           "equals": {
             "critical": true
           },
           "sfx": "critical"
-        },
-        {
-          "equals": {
-            "protected": true
-          },
-          "sfx": "protect_block"
         },
         {
           "min": {

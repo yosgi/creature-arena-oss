@@ -20,7 +20,7 @@ extends Node
 #   defaults），再查全局 sounds；都没有、或进化线音频文件尚不存在时静音（不告警）。节流、并发、优先级、own_only 与普通事件一致。
 # - 招式覆盖顺序：move_sounds（按基础招式 id）→ type_sounds（按招式属性，{type: {cast / impact / pulse / status: sfx id}}）
 #   → events 通用映射。属性取事件的 move_type 字段，缺省时经 move_type_provider(move_id)（战斗屏指向本局配置）；
-#   type_sounds 为空时不查属性。暴击 / 守住挡下的伤害始终走通用映射。
+#   type_sounds 为空时不查属性。暴击、护盾及守住的伤害始终走通用映射。
 # - 画面时序的声音（进化蓄力 / 揭晓、开球 / 回收）由 ArenaView.sfx_cue 发出 view_* 事件，同样经 events 映射；
 #   对应的 sim 事件（evolved / unit_swapped）由画面提示触发音效。
 
@@ -187,30 +187,36 @@ func play_event(ev: Dictionary, viewer_side: String) -> bool:
 
 # 纯映射（不播放）：按事件类型与条件选 sfx id；不该播放时返回 ""
 func resolve_event(ev: Dictionary, viewer_side: String) -> String:
-	if str(ev.get("type", "")) == "signature_resolved" and bool(ev.get("deferred_impact", false)):
+	var event_type := str(ev.get("type", ""))
+	var guarded := false
+	if event_type == "damage":
+		guarded = bool(ev.get("shielded", false)) or bool(ev.get("protected", false))
+		if int(ev.get("amount", 0)) <= 0 and not guarded:
+			return ""
+	if event_type == "signature_resolved" and _dict(ev.get("geometry", {})).has("clash_point"):
 		return ""
 	# 持续伤害与恢复会在四人战中频繁跳数；保留施放和直接命中的声音。
-	if bool(ev.get("periodic", false)) and str(ev.get("type", "")) in ["heal", "damage"]:
+	if bool(ev.get("periodic", false)) and event_type in ["heal", "damage"]:
 		return ""
-	if bool(ev.get("refreshed", false)) and str(ev.get("type", "")) == "status_applied":
+	if bool(ev.get("refreshed", false)) and event_type == "status_applied":
 		return ""
-	if str(ev.get("type", "")) == "ultimate_pulse":
+	if event_type == "ultimate_pulse":
 		match str(ev.get("move_id", "")):
 			"adventure_tandem_strike":
 				return "hit_light" if int(ev.get("pulse", 0)) == 0 else "hit_heavy"
 			"canon_thunder@jolteon":
 				return "hit_heavy" if int(ev.get("pulse", 0)) == 3 else "hit_light"
-	if str(ev.get("type", "")) == "damage" and int(ev.get("amount", 0)) > 0:
+	if event_type == "damage" and not guarded and not bool(ev.get("critical", false)):
 		if ev.get("followup_style", "") in ["claw", "bite"]:
 			return "hit_heavy"
 		if ev.get("followup_style") == "pounce":
 			return "hit_light"
-	if str(ev.get("type", "")) == "identity_proc" and str(ev.get("rule_id", "")) == "leech_drain":
+	if event_type == "identity_proc" and str(ev.get("rule_id", "")) == "leech_drain":
 		return "move_drain"
-	var move_sound: Variant = _move_sound_for_event(ev)
+	var move_sound: Variant = null if guarded else _move_sound_for_event(ev)
 	if move_sound != null:
 		return str(move_sound)
-	var entry: Variant = event_map.get(str(ev.get("type", "")), null)
+	var entry: Variant = event_map.get(event_type, null)
 	if entry == null:
 		return ""
 	if entry is String:
@@ -231,13 +237,14 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 
 # 招式覆盖：move_sounds → type_sounds；都没有该阶段时返回 null（走通用映射）
 func _move_sound_for_event(ev: Dictionary) -> Variant:
-	if str(ev.get("type", "")) == "damage" and (bool(ev.get("critical", false)) or bool(ev.get("protected", false))):
+	var kind := str(ev.get("type", ""))
+	if kind == "damage" and bool(ev.get("critical", false)):
 		return null
 	var raw_id := str(ev.get("move_id", ""))
 	if raw_id == "":
-		return null
+		return "" if kind == "signature_resolved" and bool(ev.get("deferred_impact", false)) else null
 	var stage := ""
-	match str(ev.get("type", "")):
+	match kind:
 		"attack_started", "skill_used", "signature_telegraph": stage = "cast"
 		"signature_resolved": stage = "resolve"
 		"damage": stage = "impact"
@@ -249,15 +256,17 @@ func _move_sound_for_event(ev: Dictionary) -> Variant:
 	var overrides: Dictionary = _dict(move_sounds.get(move_id, {}))
 	if overrides.has(stage):
 		return overrides[stage]
-	if stage == "resolve" and overrides.has("impact"):
-		return overrides["impact"]
+	if stage == "resolve":
+		# Only a dedicated release cue plays when damage is deferred to later pulses.
+		if bool(ev.get("deferred_impact", false)):
+			return ""
+		if overrides.has("impact"):
+			return overrides["impact"]
 	# 属性命中音只替换普通命中：绝招结算（落空 / 命中）和重击（与 events.damage 的重击门槛一致）保留通用音，
 	# 否则落空的绝招会放命中声，重击也会丢掉更响的 hit_heavy
 	if type_sounds.is_empty():
 		return null
 	if stage == "impact":
-		if str(ev.get("type", "")) != "damage":
-			return null
 		if int(ev.get("amount", 0)) >= 16 or float(ev.get("effectiveness", 1.0)) >= 1.5:
 			return null
 	var by_type: Dictionary = _dict(type_sounds.get(_move_type(ev, raw_id), {}))

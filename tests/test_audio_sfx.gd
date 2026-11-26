@@ -88,6 +88,7 @@ func _run() -> void:
 	_test_attribution()
 	await _test_v5_throttle()
 	await _test_cast_throttle()
+	await _test_projectile_rhythm()
 	await _test_view_cues()
 	await _test_throttle_and_concurrency()
 	await _test_ducking_and_opponent_volume()
@@ -156,7 +157,9 @@ func _test_config_integrity() -> void:
 			if str(d.get("sfx", "")) != "":
 				referenced.append(str(d["sfx"]))
 			for c in (d.get("cases", []) as Array):
-				referenced.append(str((c as Dictionary).get("sfx", "")))
+				var sfx_id := str((c as Dictionary)["sfx"])
+				if sfx_id != "":
+					referenced.append(sfx_id)
 	for u in ui:
 		referenced.append(str(ui[u]))
 	for move_id in cfg.get("move_sounds", {}):
@@ -321,18 +324,40 @@ func _test_sound_design_mapping() -> void:
 	_check(p.resolve_event({"type": "shield_applied", "side": "player"}, "player") == "shield", "shield")
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "player_0", "status": "protect"}, "player") == "protect", "protect")
 	var clash_cues := {"projectile_cut": "projectile_cut", "projectile_deflected": "projectile_return",
-		"melee_clash": "blade_lock", "beam_clash": "beam_pressure"}
+		"projectile_clash": "clash", "projectile_dodged": "dodge", "melee_clash": "blade_lock", "beam_clash": "beam_pressure"}
 	_check(p.resolve_event({"type": "projectile_launched", "pattern": "burst"}, "player") == "burst_shot", "each burst shot has its own beat")
-	_check(p.resolve_event({"type": "projectile_launched", "pattern": "fan"}, "player") == "", "simultaneous pellets do not stack launch audio")
+	_check(p.resolve_event({"type": "projectile_launched", "pattern": "fan"}, "player") == "fan_shot", "spread uses a single fan sound")
 	_check(p.resolve_event({"type": "attack_pattern_resolved", "pattern": "combo", "finisher": true}, "player") == "combo_finish", "combo finisher has a heavier sound")
+	_check(p.resolve_event({"type": "damage", "amount": 8, "shielded": true, "critical": true, "move_id": "canon_surf", "followup_style": "claw"}, "player") == "shield_contact", "shield absorbs the hit sound even for typed critical followups")
+	_check(p.resolve_event({"type": "damage", "amount": 0}, "player") == "", "zero damage without a block is silent")
 	_check(p.resolve_event({"type": "shield_expired", "broken": true}, "player") == "shield_break", "breaking a shield plays a crack")
 	_check(p.resolve_event({"type": "shield_expired"}, "player") == "", "an expired shield is silent")
-	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_hydro_cannon"}, "player") == "water_pressure", "Hydro Cannon releases with sustained pressure")
+	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_hydro_cannon", "deferred_impact": true}, "player") == "water_pressure", "Hydro Cannon has a release even when damage comes later")
+	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_blizzard", "deferred_impact": true}, "player") == "", "deferred damage has no early impact when there is no release cue")
+	_check(p.resolve_event({"type": "beam_clash", "hold": 0.95}, "player") == "beam_pressure_long", "extended beam clashes sustain their audio")
+	_check(p.resolve_event({"type": "attack_pattern_resolved", "pattern": "beam"}, "player") == "beam_release", "a regular beam has its own release cue")
+	_check(p.resolve_event({"type": "attack_pattern_resolved", "pattern": "beam", "clash_point": Vector2.ZERO}, "player") == "", "regular beams in a clash leave space for the clash cue")
+	_check(p.resolve_event({"type": "signature_resolved", "move_id": "canon_hydro_cannon", "geometry": {"clash_point": Vector2.ZERO}}, "player") == "", "ultimate beams in a clash also leave space for the clash cue")
 	for event in clash_cues:
 		var cue: String = clash_cues[event]
 		_check(p.resolve_event({"type": event, "unit_id": "player_0"}, "player") == cue, "%s has its own cue" % event)
 		_check(load(p.sounds[cue]["path"]) is AudioStream, "%s audio is imported" % cue)
 	p.free()
+
+
+func _test_projectile_rhythm() -> void:
+	var p = _player()
+	var fan := {"type": "projectile_launched", "pattern": "fan", "side": "player"}
+	for i in 5:
+		p.play_event(fan, "player")
+	_check(_ids(p) == ["fan_shot"], "five simultaneous pellets play one fan cue")
+	var burst := {"type": "projectile_launched", "pattern": "stagger", "side": "player"}
+	for i in 5:
+		p.advance(0.075)
+		p.play_event(burst, "player")
+	_check(_ids(p).count("burst_shot") == 5, "each timed shot in a quick burst is audible")
+	p.queue_free()
+	await process_frame
 
 
 # type_sounds：move_sounds → type_sounds → 通用映射；暴击 / 守住不被属性覆盖；属性优先取事件字段，否则问 provider
@@ -519,7 +544,7 @@ func _test_throttle_and_concurrency() -> void:
 	_check(not p.play_sfx("hit_light"), "within min_interval throttled")
 	p.advance(0.04)
 	_check(p.play_sfx("hit_light"), "after min_interval plays")
-	# 并发上限：hit_heavy 长约 0.65 秒、min_interval 0.1、max_concurrent 2
+	# 并发上限：两段短重击可重叠，第三段仍受声部上限约束。
 	p.advance(0.11)
 	_check(p.play_sfx("hit_heavy"), "heavy hit 1")
 	p.advance(0.11)

@@ -1,4 +1,8 @@
-# 初版音效素材
+# 战斗音效素材
+
+`combat/` 中的音效为项目原创合成素材。可用 `python3 tools/audio/render_combat_cues.py` 重建，需安装 `oggenc`。轻击、重击、连段、护盾及战斗交互使用 32 kHz 单声道 Vorbis 文件。
+
+## 初版音效素材
 
 从 `asset_library/packs/` 中已收集的 Kenney CC0 音效包选出少量 OGG，供下一版实现直接引用。源包分别为 `interface-sounds.zip` 与 `impact-sounds.zip`，包内 `License.txt` 标明 CC0；下表是初步事件映射，需在游戏中试听、调音量并允许后续替换。当前运行代码尚未播放这些文件。
 
