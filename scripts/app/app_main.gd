@@ -604,7 +604,7 @@ func start_training() -> void:
 
 func _start_practice_with(team: Array, on_ended: Callable) -> void:
 	_end_session()
-	var cfg = BattleConfig.load_default().for_adventure()
+	var cfg = BattleConfig.load_default().for_adventure(developer_mode)
 	var teams: Dictionary = cfg.section("teams")
 	var allowed: Array = [] if developer_mode else ContentIndex.load_adventure_roster()
 	var selected := _valid_team(cfg, team, allowed)

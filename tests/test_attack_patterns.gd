@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_test_mew_fork()
 	_test_stagger_and_steering()
 	_test_beams_and_bombs()
+	_test_grounded_rock_patterns()
 	_test_continuous_regular_moves()
 	_test_ferry_wake_pacing()
 	_test_reflect_wall()
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	_test_empowered_bite()
 	_test_empowered_projectiles()
 	_test_adventure_bank_and_reflect()
+	_test_feather_wall()
 	_test_new_contact_replies()
 	_test_powder_setup()
 	_test_ribbon_and_time_echo()
@@ -102,7 +104,7 @@ func _test_roster() -> void:
 			_cast(sim, unit, move_id)
 			if kind in Pattern.SHOTS:
 				_check(not sim.projectiles.is_empty(), "%s creates a projectile" % move_id)
-			elif kind in ["beam", "bomb", "combo"]:
+			elif kind in ["beam", "bomb", "combo", "ribbon"]:
 				_check(not sim.telegraphs.is_empty(), "%s creates a timed strike" % move_id)
 			elif kind == "breath":
 				_check(sim.ultimate_effects.size() == 1 and unit.state == "recovering", "%s starts a continuous breath" % move_id)
@@ -120,7 +122,7 @@ func _test_roster() -> void:
 			sim.telegraphs.clear()
 			sim.projectiles.clear()
 			sim.bubble_bursts.clear()
-	_check(count >= 100 and distinct.size() == count, "at least 100 distinct authored profiles")
+	_check(distinct.size() >= 100, "at least 100 distinct authored profiles across evolution stages")
 	print("Attack patterns: %d forms, %d variants" % [forms.size(), count])
 
 
@@ -318,6 +320,47 @@ func _test_beams_and_bombs() -> void:
 		sim._update_telegraphs()
 	_check(b.hp == b.max_hp and sim.field_zones.size() == 1 and sim.field_zones[0]["center"] == point,
 		"bomb uses the original marked point, survives the cast and leaves lava")
+
+
+func _test_grounded_rock_patterns() -> void:
+	var adventure = cfg.for_adventure()
+	var damage_by_site: Array[int] = []
+	for site in [0, 1, -1]:
+		var sim = _duel("golem", "squirtle", 130.0, adventure)
+		var attacker = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		_cast(sim, attacker, "canon_rock_throw@golem")
+		_check(sim.telegraphs.size() == 1 and sim.projectiles.is_empty() and target.hp == target.max_hp,
+			"Rock Throw lobs three rocks with one timed warning and no early damage")
+		if sim.telegraphs.is_empty():
+			return
+		var shape: Dictionary = sim.telegraphs[0]
+		var points := Pattern.rock_lob_points(shape)
+		var mirror = BattleSim.new(adventure)
+		mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+		_check(mirror.telegraphs.size() == 1 and Pattern.rock_lob_points(mirror.telegraphs[0]) == points,
+			"Rock Throw keeps all three impact points through the wire snapshot")
+		target.position = points[site] if site >= 0 else points[0] + Vector2.DOWN * 132.0
+		while not sim.telegraphs.is_empty():
+			sim._update_telegraphs()
+		damage_by_site.append(target.max_hp - target.hp)
+	_check(damage_by_site[0] > damage_by_site[1] and damage_by_site[1] > 0 and damage_by_site[2] == 0,
+		"Rock Throw lands harder in the middle, hits on either side and misses outside the circles")
+
+	var sim = _duel("steelix", "squirtle", 115.0, adventure)
+	var attacker = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	var first: Vector2 = attacker.position + Vector2(36, -15)
+	var second: Vector2 = attacker.position + Vector2(43, 17)
+	sim.projectiles = [
+		_shot("left", target, first, Vector2.LEFT * 130),
+		_shot("right", target, second, Vector2.LEFT * 130),
+		_shot("heavy", target, attacker.position + Vector2(53, 0), Vector2.LEFT * 130, 2),
+	]
+	_cast(sim, attacker, "adventure_stone_barricade")
+	var cuts := _events(sim, "projectile_cut")
+	_check(cuts.size() == 1 and cuts[0]["cut_points"] == PackedVector2Array([first, second])
+		and not sim.projectiles[2]["ended"], "Stone Barricade reports the real contact points and leaves heavy fire flying")
 
 
 func _test_continuous_regular_moves() -> void:
@@ -740,6 +783,32 @@ func _test_empowered_projectiles() -> void:
 	sim = _duel("arcanine", "lapras")
 	_cast(sim, sim.get_active_unit("player"), "canon_howl@arcanine")
 	_check(_events(sim, "move_followup_armed").is_empty(), "base and random battle kits do not arm adventure move buffs")
+
+
+func _test_feather_wall() -> void:
+	var sim = _duel("skarmory", "squirtle", 153.0, cfg.for_adventure())
+	var caster = sim.get_active_unit("player")
+	_cast(sim, caster, "adventure_feather_barricade")
+	_check(sim.projectiles.size() == 3, "Feather Barricade fires three separate heavy projectiles")
+	if sim.projectiles.size() != 3:
+		return
+	var center: Vector2 = sim.projectiles[1]["position"]
+	var axis: Vector2 = Vector2(sim.projectiles[1]["velocity"]).normalized()
+	var group: String = sim.projectiles[1]["scatter_id"]
+	for i in 3:
+		var pin: Dictionary = sim.projectiles[i]
+		_check(is_equal_approx((Vector2(pin["position"]) - center).dot(axis.orthogonal()), float(i - 1) * 24.0)
+			and Vector2(pin["velocity"]).normalized().is_equal_approx(axis), "Feather Barricade has parallel lanes and equal spacing")
+		_check(pin["weight"] == 2 and not group.is_empty() and pin["scatter_id"] == group,
+			"steel feathers can clash as heavy shots and still share repeated-hit scaling")
+	var opponent = sim.get_active_unit("opponent")
+	var flank: Vector2 = sim.projectiles[0]["position"]
+	sim.projectiles.append(_shot("feather_wall_probe", opponent, flank + axis * 55.0, -axis * 470.0))
+	for i in 5:
+		sim._update_projectiles()
+	var catches := _events(sim, "projectile_clash")
+	_check(catches.size() == 1 and sim.projectiles.size() == 3,
+		"the edge of the feather wall intercepts a light shot without losing the formation")
 
 
 func _test_adventure_bank_and_reflect() -> void:

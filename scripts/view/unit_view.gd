@@ -77,6 +77,8 @@ const AILMENT_TINTS := {
 const ROLE_COLORS := RoleBadge.LEGACY_COLORS   # 旧职业配色（兼容旧调用；五定位配色见 RoleBadge.COLORS）
 const ROLE_BADGE_R := 8.5       # 血条左侧定位徽章半径（世界单位；手机竖屏下约 6 物理像素，外形仍可辨）
 const COUNTER_PIPS_MAX := 5      # 个性计数（identity_state.counters）最多显示的层数标记
+const BELLY_HIT_TIME := 0.29
+const AQUA_RING_PULSE_TIME := 0.28
 const SQUASH_TIME := 0.22        # 被击退时的压扁回弹时长
 const HIT_STOP_MAX := 0.08       # 单次顿帧上限（秒）
 const HIT_STOP_CHAIN := 0.1      # 一串连续顿帧的合计上限
@@ -113,6 +115,10 @@ var hp_lag := 1.0                # 受击后延迟下落的白色残影
 var visible := true
 # 攻击前摇
 var signature_recoil := Vector2.ZERO
+var belly_windup := 0.0
+var belly_hit := 0.0
+var belly_push := Vector2.ZERO
+var aqua_ring_pulse := 0.0
 var root_close_left := 0.0
 var wing_rush_left := 0.0
 var horn_drill_left := 0.0
@@ -160,6 +166,7 @@ var base_sprites = null
 var visual_scale := 1.0          # 目标体型（快照 visual_scale）
 var scale_shown := 1.0           # 当前显示体型（过渡中）
 var breath_active := false
+var hold_attack_pose := false
 var shell_active := false
 var brace_left := 0.0
 var _scale_from := 1.0
@@ -264,7 +271,8 @@ func snap_to(display_pos: Vector2) -> void:
 
 
 # 每帧同步 sim 中的单位
-func update(delta: float, u) -> void:
+func update(delta: float, u, keep_attack_pose := false) -> void:
+	hold_attack_pose = keep_attack_pose
 	target_position = to_display(_vec(u.position))
 	if remote and position.distance_to(target_position) <= REMOTE_SNAP_DIST:
 		position += (target_position - position) * (1.0 - exp(-REMOTE_RATE * delta))
@@ -304,6 +312,9 @@ func update(delta: float, u) -> void:
 		state = s
 	_clash_pose_left = maxf(0.0, _clash_pose_left - delta) if state in ["attacking", "recovering", "idle"] else 0.0
 	signature_recoil = signature_recoil.move_toward(Vector2.ZERO, delta * 62.0)
+	belly_windup = maxf(0.0, belly_windup - delta)
+	belly_hit = maxf(0.0, belly_hit - delta)
+	aqua_ring_pulse = maxf(0.0, aqua_ring_pulse - delta)
 	root_close_left = maxf(0.0, root_close_left - delta)
 	shield_hit_left = maxf(0.0, shield_hit_left - delta)
 	recovery_cue_left = maxf(0.0, recovery_cue_left - delta)
@@ -327,6 +338,10 @@ func update(delta: float, u) -> void:
 		want = "idle"
 	if state == "fainted":
 		want = "faint"
+	elif is_belly_braced() and state in ["attacking", "recovering", "idle"]:
+		want = "idle"
+	elif hold_attack_pose:
+		want = "attack"
 	elif hurt_timer > 0.0 and state != "attacking":
 		want = "hurt"
 	elif _clash_pose_left > 0.0 or (motion.recovering() and motion.kind != "signature"):
@@ -587,6 +602,16 @@ func on_attack_released(move_id: String) -> void:
 	motion.release(move_id)
 
 
+func on_attack_interrupted(move_id: String) -> void:
+	if move_id.is_empty() or faint_time >= 0.0 or (windup_move_id != move_id and motion.move_id != move_id):
+		return
+	windup_t = -1.0
+	windup_move_id = ""
+	belly_windup = 0.0
+	motion.cancel()
+	_set_anim("hurt", true)
+
+
 func hold_clash_pose(seconds: float) -> void:
 	windup_t = -1.0
 	_clash_pose_left = seconds
@@ -645,7 +670,7 @@ func current_texture() -> Texture2D:
 	var source = appearance_sprites if appearance_sprites != null else sprites
 	if source == null:
 		return null
-	if breath_active:
+	if breath_active or (hold_attack_pose and faint_time < 0.0):
 		var attack = source.get_anim("attack")
 		if attack != null:
 			return attack.get_frame(dir, attack.impact_time(), false)
@@ -687,11 +712,25 @@ func sprite_rect(tex: Texture2D, extra_scale: float = 1.0, sprite_set = null) ->
 	return Rect2(center - size * 0.5, size)
 
 
+func is_belly_braced() -> bool:
+	return belly_windup > 0.0 or belly_hit > 0.0 or status_sources.get("protect", {}).get("move_id", "") == "adventure_belly_block"
+
+
 func posed_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
 	var rect := sprite_rect(tex, extra_scale)
 	if faint_time < 0.0:
 		rect = motion.apply(rect, position - Vector2(0, hop_height))
 		rect.position += signature_recoil
+		if is_belly_braced():
+			var phase := 1.0 - belly_hit / BELLY_HIT_TIME
+			var squeeze := (1.0 - smoothstep(0.0, 0.45, phase)) - 0.32 * sin(PI * smoothstep(0.32, 0.87, phase))
+			var width_before := rect.size.x
+			rect.size.x *= 1.12 - 0.24 * squeeze
+			rect.position.x += (width_before - rect.size.x) * 0.5
+			rect.position -= belly_push * (5.0 * squeeze)
+			var height_before := rect.size.y
+			rect.size.y *= 0.96 - 0.09 * squeeze
+			rect.position.y += height_before - rect.size.y
 		if state == "channeling" and motion.phase == "prepare" and windup_move_id.get_slice("@", 0) in ["hydro_cannon", "canon_hydro_cannon"]:
 			rect.position.y += 5.0 * smoothstep(0.0, 0.55, motion.progress())
 	return rect

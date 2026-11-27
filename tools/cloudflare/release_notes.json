@@ -1,14 +1,14 @@
 {
   "zh": [
-    "调整冒险模式最终形态的强度。强化了多条胜率偏低的进化路线，并拉开传说宝可梦和普通路线的强度层级。",
-    "大竺葵的落英缤纷补上中路花瓣，光合作用提高范围伤害、略降回复。拉普拉斯的渡浪更快出手，火暴兽的喷烟更有威胁，火暴猴更容易接上贴身反击。",
-    "大招新增 20 个原创音效，为蓄力、出手和命中配上不同声音。地球上投抓中时可以听到升空和落地两段音效。",
-    "招式图鉴已更新动图和伤害说明。进化对比采用冒险实战数值，开发图鉴也同步了 66 条公开路线的最终形态对战数据。"
+    "打磨十个招式的动作、音效和命中反馈。岩脊截弹在每发轻弹的碰撞点打出碎石，卡比兽站稳架挡后用肚皮回弹。",
+    "隆隆岩的落石现在提前标出三个真实落点。炎帝的跺脚和圈圈熊的臂锤有清楚的落地动作，幻象光线和极光束也换上各自的光束效果。",
+    "黑色目光会在受减速的一方脚下留下印记。水流环和生命水滴会在实际回血的宝可梦身上给出反馈。",
+    "招式图鉴同步更新动图和伤害说明。调整了部分热门冒险路线的强度，丰缘新招式可在训练模式中试用。"
   ],
   "en": [
-    "Adventure final forms have been rebalanced. Several underperforming evolution lines received buffs, and Legendary Pokémon now have a clearer power advantage over the regular roster.",
-    "Meganium's Petal Blizzard now fires a petal down the center, and Synthesis trades some healing for more area damage. Lapras launches Ferry Wake sooner, Typhlosion's Lava Plume hits harder, and Primeape has a stronger close-range counter.",
-    "Twenty new original ultimate sounds give charging, releasing, and landing distinct cues. A successful Seismic Toss now has separate lift and slam sounds.",
-    "The Move Gallery has updated animations and damage breakdowns. Evolution comparisons use Adventure battle stats, and the developer Pokédex shows final-form results for all 66 released lines."
+    "Ten moves have clearer animations, sound cues, and hit feedback. Stone Barricade throws up chips where each light shot is intercepted, and Snorlax braces before rebounding from a blocked hit.",
+    "Golem’s Rock Throw now marks three independent impact areas. Entei’s Stomping Tantrum and Ursaring’s Hammer Arm have distinct landings, and Psybeam and Aurora Beam have their own visual styles.",
+    "Mean Look marks the slowed target. Aqua Ring and Life Dew show healing on the Pokémon that actually recovers HP.",
+    "The Move Gallery has updated animations and damage details. Several popular Adventure lines received balance adjustments, and new Hoenn moves are available to try in Training Mode."
   ]
 }

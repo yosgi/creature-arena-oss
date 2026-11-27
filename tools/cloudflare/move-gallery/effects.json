@@ -4981,7 +4981,7 @@
             ],
             [
               "What to watch",
-              "A circular swing covers the space around the caster."
+              "The forepaw lifts and stamps. Cracks spread from the point of contact."
             ]
           ]
         },
@@ -5012,7 +5012,7 @@
             ],
             [
               "动图看点",
-              "环形动作扫过施法者周围，靠近时才会进入攻击范围。"
+              "看前爪抬起再踩地，裂纹从踩下的位置向外扩散。"
             ]
           ]
         }
@@ -7413,12 +7413,12 @@
               "125%"
             ],
             [
-              "Each side shot",
-              "51%"
+              "Impact areas",
+              "3"
             ],
             [
-              "Center shot after the split",
-              "70%"
+              "Center or side hit on its own",
+              "101.5% / 75.4%"
             ],
             [
               "Same-target hit adjustment",
@@ -7436,8 +7436,12 @@
               "0.42 s"
             ],
             [
+              "Delay after the cue",
+              "0.56 s"
+            ],
+            [
               "What to watch",
-              "Watch for the flash where the main shot splits and follow each side path."
+              "Three rocks arc up. Three ground circles mark their respective impact areas."
             ]
           ]
         },
@@ -7456,15 +7460,15 @@
               "125%"
             ],
             [
-              "两翼单发倍率",
-              "51%"
+              "落点数量",
+              "3"
             ],
             [
-              "分裂后中路倍率",
-              "70%"
+              "单独命中中间或两翼",
+              "101.5% / 75.4%"
             ],
             [
-              "同目标连中修正",
+              "同目标多重命中修正",
               "145% / 82% / 58%"
             ],
             [
@@ -7479,14 +7483,18 @@
               "0.42 秒"
             ],
             [
+              "预警后的额外延迟",
+              "0.56 秒"
+            ],
+            [
               "动图看点",
-              "留意主弹在半途的分裂闪光，分叉后可沿两翼的弹道判断走位。"
+              "三块岩石沿弧线腾空，地面的三个圆标出各自的伤害区。"
             ]
           ]
         }
       },
-      "english": "Splits mid-flight. Extra hits on the same target deal less damage.",
-      "name": "弹道半途分叉。同一轮后续命中同一目标时伤害递减。"
+      "english": "Lobs three rocks that land in separately marked areas. Extra hits on the same target deal less damage.",
+      "name": "抛出三块岩石，各自在标记区落地。落点重叠时，同一目标受到的后续伤害递减。"
     },
     "canon_stone_edge@golem": {
       "details": {
@@ -10217,7 +10225,7 @@
             ],
             [
               "What to watch",
-              "Strikes appear in separate beats. Each beat checks whether the target is still in reach."
+              "Kangaskhan leads with a short headbutt and follows with a heavier head-first strike."
             ]
           ]
         },
@@ -10260,13 +10268,13 @@
             ],
             [
               "动图看点",
-              "攻击分段出现。后续每一段都会重新检查目标是否仍在范围内。"
+              "袋兽用头连顶两次，先短顶，再抬头撞出更重的一击。"
             ]
           ]
         }
       },
-      "english": "Strikes 2 times. Each beat checks whether the target is still in reach.",
-      "name": "连续攻击 2 次，每一击单独判定，对手可以走出下一击的范围。"
+      "english": "Lowers its head for a quick bump, then lunges into a stronger second headbutt. Each hit is checked separately.",
+      "name": "低头短顶，再前冲重顶。两次头锤分别判定。"
     }
   },
   "lapras": {
@@ -10515,7 +10523,7 @@
             ],
             [
               "What to watch",
-              "A ward appears on the recipient and reacts when they are hit."
+              "When HP is restored, drops fall onto the recipient and ripple beside their feet."
             ]
           ]
         },
@@ -10554,13 +10562,13 @@
             ],
             [
               "动图看点",
-              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+              "实际回血时，水滴落向接受治疗的一方，在脚边散开小波纹。"
             ]
           ]
         }
       },
-      "english": "Partner restores the active ally's HP.",
-      "name": "伙伴回复己方主战的 HP。"
+      "english": "Restores HP and grants a brief ward.",
+      "name": "回复生命值，并给予短暂减伤护盾。"
     },
     "curated_lapras_ice_beam": {
       "details": {
@@ -11537,7 +11545,7 @@
             ],
             [
               "What to watch",
-              "All three bursts rise from the same point. Each ring is wider than the last."
+              "Each burst writes 大 in flame at the target point. Its outer ring marks that pulse's hit area."
             ]
           ]
         },
@@ -11584,13 +11592,13 @@
             ],
             [
               "动图看点",
-              "三次火柱都从同一个点喷出，火圈逐拍向外扩大。"
+              "每一拍都在落点烧出一个「大」字，外围亮圈给出那一拍的伤害范围。"
             ]
           ]
         }
       },
-      "english": "Three bursts open outward from the same point. The inner bursts warn of the wider final blast.",
-      "name": "大字爆炎在同一个落点连爆三次，前两拍收在内圈，最后一拍扩到外圈。"
+      "english": "Three expanding bursts each draw the character 大 around the marked point. The last burst reaches farthest.",
+      "name": "在同一个落点连烧三次「大」字形火焰，最后一拍范围最大。"
     },
     "canon_will_o_wisp": {
       "details": {
@@ -13167,7 +13175,7 @@
             ],
             [
               "What to watch",
-              "The warning marks where the beam fires. Crossing beams can clash."
+              "Violet strands coil around the beam. A damaging hit splits two brief afterimages off the target."
             ]
           ]
         },
@@ -13202,7 +13210,7 @@
             ],
             [
               "动图看点",
-              "预警线标出出光方向，出线可躲开；遇到另一束光时交点会出现对波。"
+              "紫色光带绕着光束前进。命中的对手会向两侧分出短暂残影。"
             ]
           ]
         }
@@ -14685,7 +14693,7 @@
             ],
             [
               "What to watch",
-              "A broad slash marks the direction covered by the swing."
+              "Both pincers open, lock around a caught target, and then throw it forward."
             ]
           ]
         },
@@ -14716,7 +14724,7 @@
             ],
             [
               "动图看点",
-              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+              "双钳先张开，夹中时两侧的齿扣拢，再向前摔。"
             ]
           ]
         }
@@ -17217,7 +17225,7 @@
             ],
             [
               "What to watch",
-              "Shots spread out to either side. Staying near their origin makes multiple hits more likely."
+              "Three parallel steel feathers form a moving wall that can clash with light shots."
             ]
           ]
         },
@@ -17260,13 +17268,13 @@
             ],
             [
               "动图看点",
-              "弹道向两翼散开。靠近扇面交汇处时，更容易被多发命中。"
+              "三枚钢羽并排推进，排成一面能与轻弹对撞的羽墙。"
             ]
           ]
         }
       },
-      "english": "Fire a spread of heavy steel feathers. Each feather that damages a foe adds two Defense stages for 2.4 seconds.",
-      "name": "扇形抛出沉重钢羽。每枚钢羽命中并造成伤害后，提升自身两阶防御，持续2.4 秒。"
+      "english": "Sends three heavy steel feathers side by side. Each damaging feather grants two Defense stages for 2.4 seconds.",
+      "name": "三枚重钢羽并排向前推。每枚钢羽造成伤害时，提升自身两阶防御，持续 2.4 秒。"
     },
     "johto_skarmory_body_press": {
       "details": {
@@ -17857,7 +17865,7 @@
             ],
             [
               "What to watch",
-              "Watch for the status change and the area it affects."
+              "Snorlax braces wide. The belly squashes on the side of contact before two ripples rebound."
             ]
           ]
         },
@@ -17888,7 +17896,7 @@
             ],
             [
               "动图看点",
-              "施放时留意状态变化和生效范围。"
+              "卡比兽先撑开身体。碰撞那一侧的肚皮收缩，随后向外弹开两道波纹。"
             ]
           ]
         }
@@ -18199,7 +18207,7 @@
             ],
             [
               "What to watch",
-              "A broad slash marks the direction covered by the swing."
+              "Five stone slabs rise in front. Stone chips fly from each intercepted light shot."
             ]
           ]
         },
@@ -18234,7 +18242,7 @@
             ],
             [
               "动图看点",
-              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+              "五块岩脊在身前抬起，碎石只在轻弹被截掉的位置飞出。"
             ]
           ]
         }
@@ -18435,7 +18443,7 @@
             ],
             [
               "What to watch",
-              "A broad slash marks the direction covered by the swing."
+              "Linked steel segments swing across the front and cut light shots in reach."
             ]
           ]
         },
@@ -18470,7 +18478,7 @@
             ],
             [
               "动图看点",
-              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+              "尾尖带动一节节钢甲甩过身前，可扫开覆盖范围内的轻弹。"
             ]
           ]
         }
@@ -18573,7 +18581,7 @@
             ],
             [
               "What to watch",
-              "The warning marks where the beam fires. Crossing beams can clash."
+              "Green and ice-blue aurora ribbons wave around a white core."
             ]
           ]
         },
@@ -18608,7 +18616,7 @@
             ],
             [
               "动图看点",
-              "预警线标出出光方向，出线可躲开；遇到另一束光时交点会出现对波。"
+              "青绿色与冰蓝色光带在白色束芯两侧摆动。"
             ]
           ]
         }
@@ -19981,7 +19989,7 @@
             ],
             [
               "What to watch",
-              "Watch for the status change and the area it affects."
+              "Umbreon's eyes flash, then an eye-shaped mark stays at the slowed target's feet."
             ]
           ]
         },
@@ -20012,7 +20020,7 @@
             ],
             [
               "动图看点",
-              "施放时留意状态变化和生效范围。"
+              "月亮伊布眼前先亮起，受减速的目标脚下留下眼形印记。"
             ]
           ]
         }
@@ -20251,7 +20259,7 @@
             ],
             [
               "What to watch",
-              "A broad slash marks the direction covered by the swing."
+              "The raised paw drops like a hammer. A hit cracks the ground beneath the opponent."
             ]
           ]
         },
@@ -20290,7 +20298,7 @@
             ],
             [
               "动图看点",
-              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+              "举起的熊掌向下砸，命中时在对手脚下震出裂纹。"
             ]
           ]
         }
@@ -20601,7 +20609,7 @@
             ],
             [
               "What to watch",
-              "Healing appears on the recipient or inside the healing area."
+              "Water circles the recipient and lights up whenever they recover HP."
             ]
           ]
         },
@@ -20644,13 +20652,13 @@
             ],
             [
               "动图看点",
-              "治疗效果出现在被回复的单位或治疗区内。"
+              "水流持续绕身，每次实际回血时水环亮一下。"
             ]
           ]
         }
       },
-      "english": "Partner restores the active ally's HP and grants Regenerating.",
-      "name": "伙伴回复己方主战的 HP，并附加「持续回复」。"
+      "english": "Restores HP immediately and adds regeneration.",
+      "name": "回复生命值，并附加持续回复。"
     },
     "canon_hydro_pump@vaporeon": {
       "details": {

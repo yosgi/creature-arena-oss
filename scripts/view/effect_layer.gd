@@ -24,7 +24,7 @@ enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHAR
 	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
 	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
 	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE, ATTACK_SWEEP,
-	BALL_ENTER, HIT_ARC, DUST, CLASH_CONTACT, SIGNATURE_SCENE }
+	BALL_ENTER, HIT_ARC, DUST, CLASH_CONTACT, SIGNATURE_SCENE, SPECTRAL_ECHO }
 
 const BALL_RED := Color("ec3b35")
 const BALL_DARK := Color("1d1f24")
@@ -249,6 +249,11 @@ func spawn_move_choreography(style: String, origin: Vector2, target: Vector2, co
 func spawn_signature_scene(style: String, start: Vector2, end: Vector2, radius: float, life: float, released: bool, charge_id: String = "", tint: Color = Color.WHITE) -> void:
 	_push({"kind": Kind.SIGNATURE_SCENE, "pos": start, "to": end, "r": radius,
 		"life": maxf(life, 0.04), "t": 0.0, "color": tint, "style": style, "released": released, "charge_id": charge_id})
+
+
+func spawn_spectral_echo(texture: Texture2D, rect: Rect2, cross: Vector2) -> void:
+	_push({"kind": Kind.SPECTRAL_ECHO, "tex": texture, "rect": rect, "side": cross.normalized(),
+		"pos": rect.position, "color": Color.WHITE, "t": 0.0, "life": 0.43})
 
 
 func cancel_signature_charge(id: String) -> void:
@@ -514,6 +519,13 @@ func _draw() -> void:
 				_draw_clash_contact(e, p)
 			Kind.SIGNATURE_SCENE:
 				_draw_signature_scene(e, p)
+			Kind.SPECTRAL_ECHO:
+				var rect: Rect2 = e["rect"]
+				var offset: Vector2 = e["side"] * lerpf(7.0, 27.0, smoothstep(0.0, 0.67, p))
+				var fade := 0.53 * (1.0 - p)
+				for j in 2:
+					rect.position = e["rect"].position + offset * (1.0 if j == 0 else -1.0) - Vector2(0.0, 7.0 * p)
+					draw_texture_rect(e["tex"], rect, false, Color("bc85ff" if j == 0 else "8decf7", fade))
 			Kind.MOVE_WAVE:
 				_draw_move_wave(e, p)
 			Kind.MOVE_BEAM:
@@ -1816,6 +1828,202 @@ func _draw_signature_scene(e: Dictionary, p: float) -> void:
 		"water_dash":
 			var crest := start.lerp(end, smoothstep(0.0, 0.72, p))
 			draw_water_wall(self, crest, axis, radius * 0.64, p * 0.75, alpha)
+		"stone_barricade":
+			var lift := lerpf(0.70, 1.0, smoothstep(0.0, 0.22, p))
+			for i in range(-2, 3):
+				var across := float(i) * radius * 0.25
+				var base := start + axis * radius * (0.74 - 0.053 * absf(float(i))) + side * across
+				_rock_shard(self, base, (25.0 + 4.0 * float(i % 2)) * lift, 11.0, float(i) * 0.12, alpha)
+		"ridge_contact":
+			_rock_shard(self, start, 26.0 * (1.0 - 0.53 * p), 13.0, axis.x * 0.23, alpha)
+			for i in 5:
+				var ray := Vector2.from_angle(float(i) * TAU / 5.0)
+				var chunk := start + ray * (7.0 + 24.0 * p) - Vector2(0.0, 3.0 + sin(p * PI) * (14.0 + 5.0 * float(i % 2)))
+				draw_circle(chunk, 3.4 - p, Color("efc79d", alpha), true)
+			draw_arc(start - Vector2(0.0, 17.0), radius * (0.65 + p), axis.angle() - 0.9,
+				axis.angle() + 0.9, 16, Color("fff1c9", alpha), 3.0, true)
+		"belly_rebound":
+			for i in 2:
+				var phase := clampf(p * 1.24 - float(i) * 0.14, 0.0, 1.0)
+				var expand := smoothstep(0.0, 0.83, phase)
+				var ripple := start.lerp(end, expand * 0.76)
+				var reach := lerpf(radius * 0.55, radius * (1.66 - float(i) * 0.35), expand)
+				draw_arc(ripple, reach, axis.angle() - 0.96, axis.angle() + 0.96, 20,
+					Color("fff0c2" if i == 0 else "e1a965", alpha * (1.0 - phase)), 4.0 - float(i), true)
+		"paws_stomp":
+			draw_stomp_paw(self, start - Vector2(0.0, 4.0), axis, 19.0, alpha * (1.0 - smoothstep(0.08, 0.51, p)))
+			var travel := smoothstep(0.0, 0.81, p)
+			_draw_radial_fissures(self, start, radius * travel, axis.angle(), alpha * 0.81)
+			draw_arc(start, maxf(1.0, radius * travel), 0.0, TAU, 38, Color("e9c696", 0.74 * alpha), 2.9, true)
+		"downward_hammer":
+			var strength := 1.0 - smoothstep(0.19, 0.51, p)
+			for i in 3:
+				var lane := side * (float(i) - 1.0) * 9.0
+				draw_line(start + lane - Vector2(0.0, 43.0), start + lane - Vector2(0.0, 10.0),
+					Color("ffedce", alpha * strength), 3.0 - float(i % 2), true)
+			draw_hammer_fist(self, start - Vector2(0.0, 10.0), axis, radius * 0.60, alpha * strength)
+			_draw_radial_fissures(self, start, radius * smoothstep(0.0, 0.72, p), axis.angle() + 0.4, alpha)
+		"rock_lob_land":
+			var spread := smoothstep(0.0, 0.7, p)
+			var front := maxf(0.1, lerpf(radius * 0.25, radius, spread))
+			draw_arc(start, front, 0.0, TAU, 32, Color("ffe0a7", 0.77 * alpha), 2.8, true)
+			for i in 7:
+				var ray := Vector2.from_angle(float(i) * TAU / 7.0)
+				var point := start + ray * radius * (0.12 + 0.72 * spread) - Vector2(0.0, sin(PI * p) * 16.0)
+				_draw_lob_rock(self, point, 5.5 + float(i % 3), alpha)
+		"mean_look_flash":
+			var line := 1.0 - smoothstep(0.07, 0.52, p)
+			draw_mean_look_mark(self, end, radius * lerpf(0.60, 1.0, smoothstep(0.0, 0.49, p)), alpha)
+			draw_line(start, end - Vector2(0.0, 6.0), Color("332548", alpha * line * 0.74), 2.0, true)
+			_draw_eye(self, start, 13.0 + 7.0 * line, alpha * line)
+		"life_dew":
+			for i in 5:
+				var elapsed := clampf(p * 1.64 - float(i) * 0.10, 0.0, 1.0)
+				var f := smoothstep(0.0, 0.68, elapsed)
+				var landing := start + Vector2.from_angle(float(i) * 2.4) * radius * (0.46 + 0.08 * float(i % 2))
+				var drop := landing - Vector2(0.0, 46.0 * (1.0 - f))
+				if elapsed < 0.70:
+					var hint := smoothstep(0.0, 0.12, elapsed)
+					draw_colored_polygon(PackedVector2Array([drop - Vector2(0, 9), drop + Vector2(-4, 2),
+						drop + Vector2(0, 6), drop + Vector2(4, 2)]), Color("a7f8fb", alpha * hint))
+					draw_circle(drop + Vector2(-1, 1), 1.7, Color("efffff", alpha * hint), true)
+				else:
+					draw_arc(landing, lerpf(2.0, 11.0, (elapsed - 0.70) / 0.30), 0.0, TAU, 18,
+						Color("abfbec", alpha * (1.0 - elapsed) / 0.30), 1.9, true)
+		"phantom_ray", "aurora_ray":
+			var show := 1.0 - smoothstep(0.34, 1.0, p)
+			var tint := Color("eb9cfa") if style == "phantom_ray" else Color("a0ffdf")
+			draw_line(start, end, Color(tint, 0.21 * show), radius * 0.68, true)
+			draw_line(start, end, Color("e8ffff", show), 2.4, true)
+			for layer in 2:
+				var stream := PackedVector2Array()
+				for i in 25:
+					var f := float(i) / 24.0
+					var drift := sin(f * TAU * (4.40 if style == "phantom_ray" else 1.9) - p * TAU * 2.3 + float(layer) * PI)
+					stream.append(start.lerp(end, f) + side * drift * radius * (0.18 + 0.18 * sin(f * PI)))
+				draw_polyline(stream, Color(tint if layer == 0 else Color("b4c3ff"), show * 0.72),
+					2.3 if style == "phantom_ray" else 5.0, true)
+		"plate_sweep":
+			var across := side * radius * 0.5
+			var impact := 1.0 - smoothstep(0.04, 0.58, p)
+			var front := PackedVector2Array([start - across, end - across, end + across, start + across])
+			draw_colored_polygon(front, Color("829bb4", alpha * (0.14 + impact * 0.42)))
+			draw_line(end - across, end + across, Color("edf7ff", alpha * (0.55 + impact * 0.45)), 4.8, true)
+			var slide := lerpf(-0.96, 0.96, smoothstep(0.0, 0.64, p))
+			var rim := across * slide
+			var wake := across * maxf(slide - 0.43, -1.0)
+			draw_colored_polygon(PackedVector2Array([start + wake, end + wake, end + rim, start + rim]), Color("b5cbdb", alpha * 0.66))
+			draw_line(start + rim, end + rim, Color("f3fbff", alpha), 4.2, true)
+			for i in 4:
+				var tip := start.lerp(end, (float(i) + 0.65) / 4.6) + rim
+				draw_line(tip, tip.lerp(tip + wake - rim, 1.2 + float(i % 2) * 0.26),
+					Color("f9e4c1", alpha * 0.70), 2.5, true)
+		"mawile_sweep":
+			var swing := smoothstep(0.0, 0.82, p)
+			var offset := end - start
+			var falloff := 1.0 - smoothstep(0.49, 1.0, p)
+			var jaw_center := start + offset.rotated(swing * 0.92)
+			for i in 2:
+				var width := offset.length() + 12.0 + float(i) * 11.0
+				draw_arc(start, width, axis.angle() - 0.76, axis.angle() + 0.33 + swing * 0.61,
+					24, Color("daab93" if i == 0 else "f6e7bf", alpha * falloff * (0.74 if i == 0 else 0.92)), 3.5 if i == 0 else 2.1, true)
+			draw_mawile_jaw(self, jaw_center, axis, radius, 1.0, alpha, swing * 0.61)
+		"cloud_echo":
+			var spread := smoothstep(0.0, 0.84, p)
+			for i in 3:
+				var height := float(i) * radius * 0.36
+				var ring := radius * lerpf(0.24 + float(i) * 0.10, 0.86 + float(i) * 0.13, spread)
+				var center := start + Vector2(0.0, -height - spread * 10.0)
+				var sweep := float(i) * 1.97 + spread
+				draw_arc(center, ring, sweep, sweep + PI * 0.84, 18, Color("b1e3de", alpha * 0.60), 5.0, true)
+				draw_arc(center, ring, sweep + 0.15, sweep + PI * 0.79, 18, Color("f0fff3", alpha * 0.92), 2.0, true)
+		"fire_glyph":
+			draw_arc(start, radius, 0.0, TAU, 44, Color("ffc47a", alpha * 0.58), 2.4, true)
+			draw_fire_blast_glyph(self, start, radius, p, scene_color, alpha)
+		"headbutt":
+			var hit := smoothstep(0.0, 0.33, p)
+			var center := start.lerp(end, lerpf(0.37, 1.0, hit))
+			var sidecar := side * radius * 0.72
+			var impact_edge := PackedVector2Array([center - sidecar - axis * 10.0, center - sidecar * 0.72 + axis * 5.0,
+				center + axis * 12.0, center + sidecar * 0.72 + axis * 5.0, center + sidecar - axis * 10.0])
+			draw_polyline(impact_edge, Color("dcc3a0", alpha * 0.75), 10.0, true)
+			draw_polyline(impact_edge, Color("fff1d0", alpha), 3.8, true)
+			for sign_side in [-1.0, 1.0]:
+				var sign_lane: float = sign_side
+				var mark := center + sidecar * sign_lane
+				draw_line(mark - axis * (14.0 + 8.0 * p), mark + axis * 5.0, Color("f9dfb1", alpha * 0.82), 2.3, true)
+		"steelix_tail":
+			var turn := lerpf(-1.80, 1.80, smoothstep(0.0, 0.69, p))
+			var rim := PackedVector2Array()
+			for i in 7:
+				var fraction := (float(i) + 1.0) / 7.0
+				var tangent := axis.rotated(turn * fraction + (0.28 - 0.50 * fraction))
+				rim.append(start + tangent * radius * fraction)
+			draw_polyline(rim, Color("344451", alpha * 0.87), 17.0, true)
+			for i in rim.size():
+				var link := rim[i]
+				var next := rim[mini(i + 1, rim.size() - 1)]
+				var joint := link.direction_to(next) if i + 1 < rim.size() else rim[i - 1].direction_to(link)
+				var size := lerpf(13.0, 5.5, float(i) / float(rim.size() - 1))
+				var normal := joint.orthogonal()
+				var shell := PackedVector2Array([link - joint * size, link - normal * size,
+					link + joint * size * 0.96, link + normal * size * 0.79])
+				draw_colored_polygon(shell, Color("718eab", alpha))
+				draw_polyline(PackedVector2Array([shell[0], shell[1], shell[2]]), Color("e3edf6", alpha), 2.9, true)
+			var tip := rim[-1]
+			var tail_from := start + axis.rotated(turn - 0.38) * radius
+			var tail_to := start + axis.rotated(turn + 0.15) * radius
+			draw_polyline(PackedVector2Array([tail_from, tip, tail_to]), Color("c6e9ff", alpha * 0.69), 3.4, true)
+		"pinsir_clamp":
+			draw_pinsir_pincers(self, start, axis, radius, smoothstep(0.0, 0.21, p), alpha)
+		"mawile_bite":
+			draw_mawile_jaw(self, start, axis, radius, smoothstep(0.04, 0.52, p), alpha)
+		"sky_talons":
+			var travel := smoothstep(0.0, 0.57, p)
+			for i in 3:
+				var lane := float(i - 1)
+				var heel := start + side * lane * radius * 0.31 - axis * 5.0
+				var tip := heel.lerp(end + side * lane * radius * 0.60, travel)
+				var mid := heel.lerp(tip, 0.57) - side * (12.0 + lane * 5.0)
+				if heel.distance_squared_to(tip) <= 5.0:
+					continue
+				var edge := PackedVector2Array([heel, mid - side * 9.0, tip, mid + side * 4.0])
+				draw_colored_polygon(edge, Color("2f935e", alpha * 0.90))
+				draw_polyline(PackedVector2Array([heel, mid - side * 5.0, tip]), Color("d9ffd0", alpha), 3.8, true)
+				draw_line(mid, tip, Color("ffffd7", alpha * 0.93), 1.7, true)
+		"fault_lock":
+			var rise := smoothstep(0.0, 0.24, p)
+			_ground_faults(self, start, radius, -0.17, alpha)
+			for i in 4:
+				var ray := Vector2.from_angle(PI * 0.26 + float(i) * TAU / 4.0)
+				var base := start + ray * lerpf(radius * 0.95, radius * 0.56, rise)
+				var point := base - ray * 13.0 * rise - Vector2(0.0, 29.0 * rise)
+				var rim := PackedVector2Array([base + ray.orthogonal() * 14.0, point, base - ray.orthogonal() * 13.0])
+				draw_colored_polygon(rim, Color("754436", alpha))
+				draw_line(rim[0], point, Color("edaa74", alpha), 3.0, true)
+		"precipice_shatter":
+			var spread := smoothstep(0.0, 0.78, p)
+			draw_precipice_blade(self, start, radius, 1.0, 1.0 - smoothstep(0.31, 0.92, p))
+			_ground_faults(self, start, radius * (0.65 + 0.52 * spread), p * 0.18, alpha)
+			for i in 10:
+				var ray := Vector2.from_angle(float(i) * TAU / 10.0)
+				var base := start + ray * radius * (0.20 + 0.81 * spread)
+				base.y -= sin(PI * p) * (22.0 + float(i % 3) * 14.0)
+				_rock_shard(self, base, float(11 + i % 3 * 4), 6.0, ray.x * 0.74, alpha)
+		"sky_eye_wave":
+			var sweep := smoothstep(0.0, 0.49, p)
+			var tip := start.lerp(end, sweep)
+			if sweep > 0.012:
+				draw_line(start, tip, Color("66dcb0", alpha * 0.46), radius * 0.72, true)
+				draw_line(start, tip, Color("d7ff9f", alpha * 0.87), radius * 0.28, true)
+				draw_line(start, tip, Color("faffdf", alpha), 2.4, true)
+			for i in 4:
+				var f := sweep - float(i) * 0.13
+				if f <= 0.0:
+					continue
+				var q := start.lerp(end, f)
+				var spread := radius * (0.32 + f * 0.31)
+				draw_arc(q, spread, axis.angle() - 1.0, axis.angle() + 1.0, 15, Color("e8ffc0", alpha * (0.8 - float(i) * 0.11)), 2.1, true)
 		"jaw":
 			_draw_jaw(start, axis, radius, p, alpha)
 		"toss_charge":
@@ -2183,18 +2391,58 @@ static func draw_expanding_crest(ci: CanvasItem, at: Vector2, front: float, dept
 			ci.draw_line(ridge, ridge + ray * (8.0 + swell * 11.0) - Vector2(0, swell * 7.0), Color(edge, 0.38 + swell * 0.45), 2.0, true)
 
 
-static func draw_tidal_crest(ci: CanvasItem, at: Vector2, front: float, depth: float, age: float) -> void:
+static func draw_tidal_crest(ci: CanvasItem, at: Vector2, front: float, depth: float, age: float, covers: Array = []) -> void:
 	if front < 2.0:
 		return
 	var thickness := minf(front, depth)
-	ci.draw_arc(at, front - thickness * 0.5, 0.0, TAU, 52, Color("257e9f", 0.74), thickness, true)
-	ci.draw_arc(at - Vector2(0, 4), front, 0.0, TAU, 52, Color("a9f5ff", 0.93), 3.3, true)
-	for i in 16:
-		var ray := Vector2.from_angle(TAU * float(i) / 16.0)
+	var slices := 72
+	var step := TAU / float(slices)
+	var start := 0
+	for i in range(slices + 1):
+		var visible := i < slices and not _crest_shadowed(at, Vector2.from_angle((float(i) + 0.5) * step), front, covers)
+		if visible:
+			continue
+		if i > start:
+			var first := float(start) * step
+			var last := float(i) * step
+			var points := maxi(2, i - start + 1)
+			ci.draw_arc(at, front - thickness * 0.56, first, last, points, Color("22698e", 0.84), thickness, true)
+			ci.draw_arc(at - Vector2(0, 7), front - thickness * 0.15, first, last, points, Color("52bad7", 0.89), thickness * 0.49, true)
+			ci.draw_arc(at - Vector2(0, 11), front, first, last, points, Color("c8faff", 0.94), 3.8, true)
+		start = i + 1
+	for i in 20:
+		var ray := Vector2.from_angle(TAU * float(i) / 20.0)
+		if _crest_shadowed(at, ray, front, covers):
+			continue
 		var root := at + ray * (front - thickness * 0.42)
 		var lift := 6.0 + 8.0 * (0.5 + 0.5 * sin(age * 22.0 + i * 2.2))
 		var n := ray.orthogonal() * (3.0 + float(i % 3))
 		ci.draw_colored_polygon(PackedVector2Array([root - n, root + ray * 3.0 - Vector2(0, lift), root + n]), Color("e3ffff", 0.81))
+
+
+static func _crest_shadowed(center: Vector2, axis: Vector2, front: float, covers: Array) -> bool:
+	for cover: Dictionary in covers:
+		var offset: Vector2 = Vector2(cover["center"]) - center
+		var along := offset.dot(axis)
+		if along > 0.0 and along < front and absf(offset.cross(axis)) < float(cover["radius"]) * 0.8:
+			return true
+	return false
+
+
+static func draw_compression(ci: CanvasItem, center: Vector2, radius: float, phase: float, beat: int) -> void:
+	var tint: Color = [Color("8bd9fb"), Color("d1a6ff"), Color("ffac90")][beat]
+	ci.draw_circle(center, radius, Color(tint, 0.075 + 0.055 * phase))
+	ci.draw_arc(center, radius, 0.0, TAU, 52, Color(tint, 0.58), 1.5, true)
+	var orbit := lerpf(0.35, 0.88, phase) if beat == 0 else lerpf(1.0, 0.20, phase)
+	var point := center - Vector2(0, 9.0)
+	for i in 8:
+		var angle := float(i) * TAU / 8.0 + phase * 0.21
+		var axis := Vector2.from_angle(angle)
+		var edge := point + axis * radius * orbit
+		var length := 12.0 + 6.0 * phase
+		var tail := edge - axis * length if beat == 0 else edge + axis * length
+		ci.draw_line(tail, edge, Color(tint, 0.73), 1.4 if beat < 2 else 2.9, true)
+	ci.draw_circle(point, 2.0 + phase * float(beat + 1) * 2.3, Color(tint.lightened(0.52), 0.85), true)
 
 
 static func draw_ember_pool(ci: CanvasItem, at: Vector2, radius: float, age: float, opacity: float) -> void:
@@ -2339,6 +2587,229 @@ static func draw_tracking_stream(ci: CanvasItem, start: Vector2, end: Vector2, w
 				Color(tint.lightened(0.62), 0.72), 2.0, true)
 		else:
 			ci.draw_line(point + across - axis * trail, point + across, Color(tint.lightened(0.75), 0.68), 2.0, true)
+
+
+static func _draw_radial_fissures(ci: CanvasItem, start: Vector2, radius: float, angle: float, alpha: float) -> void:
+	if radius < 0.2:
+		return
+	for i in 7:
+		var axis := Vector2.from_angle(angle + float(i) * TAU / 7.0)
+		var side := axis.orthogonal()
+		var reach := radius * (0.66 + 0.10 * float(i % 3))
+		var path := PackedVector2Array([start, start + axis * reach * 0.33 + side * 4.0,
+			start + axis * reach * 0.61 - side * 2.5, start + axis * reach])
+		ci.draw_polyline(path, Color("5b3a2a", alpha * 0.88), 4.7, true)
+		ci.draw_polyline(path, Color("dca775", alpha * 0.76), 1.65, true)
+
+
+static func draw_stomp_paw(ci: CanvasItem, at: Vector2, facing: Vector2, radius: float, alpha: float) -> void:
+	var across := facing.orthogonal()
+	ci.draw_circle(at, radius * 0.72, Color("b3764c", alpha * 0.84), true)
+	for i in range(-1, 2):
+		var toe := at + facing * radius * 0.62 + across * float(i) * radius * 0.43
+		var tip := toe + facing * radius * 0.45
+		ci.draw_line(toe, tip, Color("f8e0b0", alpha), radius * 0.25, true)
+
+
+static func draw_hammer_fist(ci: CanvasItem, at: Vector2, facing: Vector2, radius: float, alpha: float) -> void:
+	var points := PackedVector2Array([Vector2(-1.0, 0.0), Vector2(-0.69, -0.77), Vector2(0.69, -0.80),
+		Vector2(1.0, -0.05), Vector2(0.69, 0.46), Vector2(-0.69, 0.38)])
+	for i in points.size():
+		points[i] = at + points[i] * radius
+	ci.draw_colored_polygon(points, Color("885238", alpha))
+	ci.draw_polyline(points, Color("f3c391", alpha), 3.2, true)
+	for i in range(-1, 2):
+		var mark := at + Vector2(float(i) * radius * 0.44, -radius * 0.19)
+		ci.draw_line(mark, mark + Vector2(facing.x * 3.0, radius * 0.32), Color("ffdda9", alpha * 0.75), 2.2, true)
+
+
+static func _draw_lob_rock(ci: CanvasItem, center: Vector2, radius: float, alpha: float) -> void:
+	var rim := PackedVector2Array()
+	for i in 7:
+		var axis := Vector2.from_angle(float(i) * TAU / 7.0 + 0.20)
+		rim.append(center + axis * radius * (0.69 + float(i % 3) * 0.12))
+	ci.draw_colored_polygon(rim, Color("765a46", alpha))
+	ci.draw_colored_polygon(PackedVector2Array([rim[4], rim[5], rim[6], rim[0], center]), Color("c79e78", alpha))
+	ci.draw_line(rim[5], rim[6], Color("ecd3ae", alpha), 2.0, true)
+
+
+static func draw_lob_stone(ci: CanvasItem, origin: Vector2, landing: Vector2, radius: float, progress: float, index: int) -> void:
+	var shrink := lerpf(radius * 1.10, radius * 0.83, progress)
+	ci.draw_circle(landing, radius, Color("d3a574", 0.12 + 0.13 * progress))
+	ci.draw_arc(landing, radius, 0.0, TAU, 25, Color("ffdeb0", 0.50 + 0.27 * progress), 1.65, true)
+	ci.draw_set_transform(landing, 0.0, Vector2(1.0, 0.47))
+	ci.draw_circle(Vector2.ZERO, shrink * 0.64, Color("504331", 0.24 + 0.17 * progress))
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var arc := (76.0 + float(index) * 12.0)
+	var flight := origin.lerp(landing, progress) - Vector2(0.0, sin(progress * PI) * arc)
+	var previous := maxf(0.0, progress - 0.14)
+	var trail := origin.lerp(landing, previous) - Vector2(0.0, sin(previous * PI) * arc)
+	ci.draw_line(trail, flight, Color("ecbe84", 0.55), 2.7, true)
+	_draw_lob_rock(ci, flight, radius * (0.64 if index == 0 else 0.53), 0.98)
+
+
+static func _draw_eye(ci: CanvasItem, at: Vector2, radius: float, alpha: float) -> void:
+	ci.draw_arc(at + Vector2(0.0, radius * 0.48), radius, -2.44, -0.70, 16, Color("bb8ff0", 0.95 * alpha), 2.4, true)
+	ci.draw_arc(at - Vector2(0.0, radius * 0.48), radius, 0.69, 2.45, 16, Color("8b63bc", 0.94 * alpha), 2.4, true)
+	ci.draw_circle(at, radius * 0.31, Color("1c1730", 0.95 * alpha), true)
+	ci.draw_line(at - Vector2(0, radius * 0.28), at + Vector2(0, radius * 0.28), Color("e9b6ff", alpha), 1.8, true)
+
+
+static func draw_mean_look_mark(ci: CanvasItem, feet: Vector2, radius: float, alpha: float) -> void:
+	ci.draw_set_transform(feet, 0.0, Vector2(1.0, 0.57))
+	_draw_eye(ci, Vector2.ZERO, radius, alpha * 0.79)
+	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+static func draw_aqua_ring(ci: CanvasItem, body: Vector2, radius: float, clock: float, pulse: float, alpha: float) -> void:
+	for half in 2:
+		var water := PackedVector2Array()
+		for i in 20:
+			var angle := float(i) * PI / 19.0 + float(half) * PI
+			var sway := 2.0 * sin(angle * 3.0 - clock * 7.0)
+			water.append(body + Vector2(cos(angle) * (radius + sway), sin(angle) * radius * 0.34 + sway * 0.46))
+		ci.draw_polyline(water, Color("258ba6", alpha * (0.42 + 0.20 * pulse)), 6.0 + 2.0 * pulse, true)
+		ci.draw_polyline(water, Color("b1f9f2", alpha * (0.50 + 0.49 * pulse)), 2.25, true)
+	for i in 3:
+		var angle := clock * 4.0 + float(i) * TAU / 3.0
+		var tip := body + Vector2(cos(angle) * radius, sin(angle) * radius * 0.34)
+		ci.draw_circle(tip, 2.5 + pulse * 1.80, Color("d2fff9", alpha * 0.87), true)
+
+
+static func draw_fire_blast_glyph(ci: CanvasItem, center: Vector2, radius: float, phase: float, core: Color, alpha: float) -> void:
+	var span := radius * 0.84
+	var junction := center + Vector2(0.03, -0.11) * span
+	var start := center + Vector2(0.09, -0.86) * span
+	var ends := PackedVector2Array([center + Vector2(-0.87, 0.62) * span, center + Vector2(0.85, 0.66) * span])
+	var strokes := [
+		PackedVector2Array([center + Vector2(-0.81, -0.26) * span, center + Vector2(0.77, -0.33) * span]),
+		PackedVector2Array([start, junction, ends[0]]),
+		PackedVector2Array([junction, ends[1]]),
+	]
+	for stroke in strokes:
+		ci.draw_polyline(stroke, Color("dc4823", alpha * 0.60), radius * 0.28, true)
+		ci.draw_polyline(stroke, Color("fa8b36", alpha), radius * 0.15, true)
+		ci.draw_polyline(stroke, Color(core, alpha), radius * 0.065, true)
+		var foot: Vector2 = stroke[-1]
+		var root: Vector2 = stroke[0]
+		for i in 4:
+			var along := (float(i) + 0.48) * 0.23
+			var flame := root.lerp(foot, along)
+			var lift := radius * (0.13 + 0.10 * sin(phase * TAU + float(i) * 1.87))
+			ci_flame(ci, flame, Vector2(0.14, -1.0).normalized(), lift, alpha * 0.78)
+
+
+static func draw_wall_feather(ci: CanvasItem, position: Vector2, axis: Vector2, age: float) -> void:
+	var side := axis.orthogonal()
+	var edge := PackedVector2Array([position + axis * 9.0, position + side * 12.3,
+		position - axis * 13.0, position - side * 12.3])
+	ci.draw_colored_polygon(edge, Color("354859", 0.93))
+	ci.draw_colored_polygon(PackedVector2Array([edge[0], edge[1], edge[2], position + side * 2.0]), Color("9ab7c9", 0.93))
+	ci.draw_polyline(PackedVector2Array([edge[1], edge[0], edge[3]]), Color("e5f2fb"), 2.35, true)
+	ci.draw_line(edge[2] - axis * (11.0 + 3.0 * sin(age * 14.0)), edge[0], Color("bee3f2", 0.52), 2.1, true)
+	for i in 2:
+		var flank := side * (4.0 + float(i) * 4.5)
+		ci.draw_line(position - axis * 3.0 + flank, position + axis * 3.0 + flank * 0.45, Color("c8e1ee", 0.83), 1.5, true)
+
+
+static func draw_pinsir_pincers(ci: CanvasItem, center: Vector2, axis: Vector2, reach: float, close: float, alpha: float) -> void:
+	var side := axis.orthogonal()
+	for sign_side in [-1.0, 1.0]:
+		var lateral := side * float(sign_side)
+		var spread := lerpf(31.0, 12.0, close)
+		var jaw := center + lateral * spread
+		var base := jaw - axis * reach * 0.65 + lateral * 9.0
+		var elbow := jaw + lateral * 13.0
+		var tip := jaw + axis * reach * 0.64 - lateral * 9.0
+		var inner := jaw + lateral * 1.0 + axis * 3.0
+		var shell := PackedVector2Array([base, elbow, tip, inner])
+		ci.draw_colored_polygon(shell, Color("744a3c", alpha))
+		ci.draw_polyline(PackedVector2Array([base, elbow, tip]), Color("edb885", alpha), 4.2, true)
+		for i in 3:
+			var tooth := inner.lerp(tip, (float(i) + 0.23) * 0.27)
+			ci.draw_colored_polygon(PackedVector2Array([tooth - axis * 5.0, tooth + axis * 5.0,
+				tooth - lateral * 7.0 - axis * 2.0]), Color("fff0c9", alpha))
+
+
+static func draw_mawile_jaw(ci: CanvasItem, center: Vector2, axis: Vector2, radius: float, close: float, alpha: float, tilt := 0.0) -> void:
+	var across := Vector2.RIGHT.rotated(clampf(axis.x * 0.31, -0.31, 0.31) + tilt)
+	var up := -across.orthogonal()
+	var gap := lerpf(radius * 0.91, radius * 0.27, close)
+	for side in [-1.0, 1.0]:
+		var outer := up * float(side)
+		var row := center + outer * gap
+		var rim := PackedVector2Array()
+		for i in 9:
+			var x := (float(i) - 4.0) / 4.0
+			var tip := row + across * x * radius + outer * (1.0 - x * x) * radius * 0.27
+			rim.append(tip)
+		ci.draw_polyline(rim, Color("4d3344", alpha), 12.0, true)
+		ci.draw_polyline(rim, Color("b68d8b", alpha * 0.88), 4.5, true)
+		for i in 7:
+			var x := (float(i) - 3.0) / 3.0
+			var root := row + across * x * radius * 0.89 + outer * (1.0 - x * x) * radius * 0.23
+			var length := radius * (0.38 if i == 0 or i == 6 else 0.28)
+			var fang := root - outer * length - across * x * 5.0
+			var tooth := PackedVector2Array([root - across * 7.0, root + across * 7.0, fang])
+			ci.draw_colored_polygon(tooth, Color("fff4d5", alpha))
+			ci.draw_line(tooth[0], fang, Color("b99883", alpha * 0.89), 1.7, true)
+
+
+static func draw_cloud_funnel(ci: CanvasItem, foot: Vector2, radius: float, age: float, glow: float) -> void:
+	ci.draw_circle(foot, radius, Color("b5dfdd", 0.14 + glow * 0.09))
+	ci.draw_arc(foot, radius, age * 3.6, age * 3.6 + TAU - 0.36, 25, Color("d4f7ea", 0.35 + glow * 0.40), 1.8, true)
+	var height := radius * (1.5 + glow * 0.35)
+	for band in 5:
+		var ribbon := PackedVector2Array()
+		var fraction := float(band) * 0.21
+		var wide := radius * lerpf(0.22, 1.04, fraction)
+		var center := foot + Vector2(sin(age * 7.0 + fraction * 4.0) * fraction * 12.0, -height * fraction)
+		var phase := age * 11.0 - fraction * 4.5
+		for i in 17:
+			var a := phase + float(i) * 0.31
+			ribbon.append(center + Vector2(cos(a) * wide, sin(a) * 6.5 - float(i) * 0.30))
+		ci.draw_polyline(ribbon, Color("689fa9", 0.64), 6.5 - fraction * 1.7, true)
+		ci.draw_polyline(ribbon, Color("defff2", 0.63 + glow * 0.30), 2.7, true)
+
+
+static func draw_precipice_blade(ci: CanvasItem, ground: Vector2, radius: float, progress: float, alpha := 1.0) -> void:
+	if progress < 1.0:
+		ci.draw_circle(ground, radius, Color("ca6137", 0.14))
+		ci.draw_arc(ground, radius, 0.0, TAU, 42, Color("ffbd6d", 0.48 + progress * 0.39), 2.4, true)
+	var fall := smoothstep(0.14, 0.99, progress)
+	var tip := ground + Vector2(18.0, -196.0) * (1.0 - fall)
+	var axis := Vector2(0.18, 1.0).normalized()
+	var across := axis.orthogonal()
+	var base := tip - axis * radius * 1.52
+	var wide := radius * 0.34
+	var edge := PackedVector2Array([tip, base.lerp(tip, 0.25) + across * wide,
+		base + across * wide * 0.78, base - across * wide * 0.78, base.lerp(tip, 0.25) - across * wide])
+	ci.draw_colored_polygon(edge, Color("725044", alpha))
+	ci.draw_colored_polygon(PackedVector2Array([tip, edge[4], edge[3], base + across * 4.0]), Color("bd633e", alpha))
+	ci.draw_line(tip, edge[1], Color("ffb866", alpha), 4.0, true)
+	ci.draw_line(tip, edge[4], Color("ffe3a6", alpha), 3.0, true)
+	ci.draw_line(base - across * wide * 1.4, base + across * wide * 1.4, Color("dba26e", alpha), 6.0, true)
+	ci.draw_line(base, base - axis * radius * 0.35, Color("8f5746", alpha), 8.0, true)
+
+
+static func draw_wind_coil(ci: CanvasItem, ground: Vector2, axis: Vector2, radius: float, age: float, duration: float) -> void:
+	var fade := smoothstep(0.0, 0.22, age) * (1.0 - smoothstep(duration - 0.25, duration, age))
+	var phase := age * 11.0
+	for band in 3:
+		var ribbon := PackedVector2Array()
+		var shift := float(band) / 2.0
+		for i in 23:
+			var along := float(i) / 22.0
+			var angle := phase + float(band) * TAU / 3.0 + along * 2.50
+			var flow := Vector2.from_angle(angle) * radius * (0.63 + 0.35 * along)
+			var rise := 6.0 + sin(along * PI) * (18.0 + shift * 11.0)
+			ribbon.append(ground + flow + axis * (12.0 * shift - 16.0 * along) - Vector2(0, rise))
+		ci.draw_polyline(ribbon, Color("7eb9ad", 0.56 * fade), 10.0 - shift * 2.9, true)
+		ci.draw_polyline(ribbon, Color("e8fff6", 0.90 * fade), 2.6, true)
+		for i in [5, 11, 18]:
+			var tip := ribbon[i]
+			var tangent := ribbon[i - 1].direction_to(tip)
+			ci.draw_line(tip - tangent * 7.0, tip + tangent * 8.0, Color("e6f4c6", 0.65 * fade), 2.6, true)
 
 
 func _draw_jaw(center: Vector2, axis: Vector2, radius: float, progress: float, alpha: float) -> void:

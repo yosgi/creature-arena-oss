@@ -5,7 +5,7 @@
     "move.johto_skarmory_steel_wing.adventure_desc": "Slash at close range. Every damaging hit grants one Defense stage for 2.4 seconds.",
     "move.johto_misdreavus_hex.adventure_desc": "Launch two wisps. An enemy with lowered Attack is marked and draws four wisps instead, with extra Ghost damage on a hit.",
     "move.adventure_ferry_wake.adventure_desc": "Roll a water wall through enemies, slowing them on contact. At the wall, it splits into two smaller waves that travel back into the arena.",
-    "move.adventure_feather_barricade.adventure_desc": "Fire a spread of heavy steel feathers. Each feather that damages a foe adds two Defense stages for 2.4 seconds.",
+    "move.adventure_feather_barricade.adventure_desc": "Sends three heavy steel feathers side by side. Each damaging feather grants two Defense stages for 2.4 seconds.",
     "move.adventure_elastic_snap.adventure_desc": "Stretch forward to strike and reflect one light shot. A damaging hit steals one Defense stage for four seconds.",
     "move.adventure_silk_snare": "Silk Snare",
     "move.adventure_silk_snare.desc": "Launch a silk strand that briefly roots on contact.",
@@ -73,7 +73,7 @@
     "move.adventure_dread_seal": "Dread Seal",
     "move.adventure_dread_seal.desc": "Leaves a delayed shadow mark that weakens Attack, opening a follow-up for Hex.",
     "move.adventure_feather_barricade": "Feather Barricade",
-    "move.adventure_feather_barricade.desc": "Throws a spread of heavy steel feathers that meet incoming light shots.",
+    "move.adventure_feather_barricade.desc": "Sends a moving wall of steel feathers that can clash with light shots.",
     "move.adventure_cinder_snare": "Cinder Snare",
     "move.adventure_cinder_snare.desc": "Leaves a smoldering patch that flares after a short warning.",
     "move.canon_fire_spin@ninetales.desc": "Adventure and Training · A vortex follows a foe it catches and deals damage for 1.7s.",
@@ -226,7 +226,7 @@
     "move.canon_brave_bird@farfetchd.adventure_desc": "Farfetch’d leans on its leek, then dives along one line and leaves a sharp green sweep on contact.",
     "move.canon_fire_blast@ponyta.adventure_desc": "A marked flare blossoms after a brief delay. Move away before the fire opens.",
     "move.canon_inferno@rapidash.adventure_desc": "Three fiery hoofbeats ignite the marked path in order, with the heaviest blow at the far end.",
-    "move.canon_fire_blast@magmar.adventure_desc": "Three bursts open outward from the same point. The inner bursts warn of the wider final blast.",
+    "move.canon_fire_blast@magmar.adventure_desc": "Three expanding bursts each draw the character 大 around the marked point. The last burst reaches farthest.",
     "move.canon_close_combat@pinsir.adventure_desc": "Clamp a nearby marked target, lift it and slam it down in one motion.",
     "move.canon_stone_edge@kabutops.adventure_desc": "A ring of stone-edged surf expands outward from Kabutops and hits as the crest reaches each target.",
     "move.curated_blizzard@articuno.adventure_desc": "Four snow bursts grow around a fixed target point. The slower rhythm leaves an opening to escape.",
@@ -242,7 +242,8 @@
     "move.canon_stone_edge@golem": "Boulder Roll",
     "move.canon_close_combat@pinsir": "Pincer Slam",
     "move.canon_stone_edge@kabutops": "Razor Tide",
-    "move.canon_inferno@rapidash": "Galloping Inferno"
+    "move.canon_inferno@rapidash": "Galloping Inferno",
+    "move.canon_headbutt@kangaskhan.adventure_desc": "Lowers its head for a quick bump, then lunges into a stronger second headbutt. Each hit is checked separately."
   },
   "zh_CN": {
     "move.johto_celebi_trick_room@celebi.adventure_desc": "展开六秒时钟场地。场内友方技能冷却缩短 40%，敌方延长 40%。分针每前进一格，对场内敌人造成一次伤害。",
@@ -250,7 +251,7 @@
     "move.johto_skarmory_steel_wing.adventure_desc": "近身挥出钢翼。每次命中并造成伤害后，提升自身一阶防御，持续2.4 秒。",
     "move.johto_misdreavus_hex.adventure_desc": "平时射出两团幽火。目标攻击下降时视为带有印记，改为射出四团，命中还可追加幽灵系伤害。",
     "move.adventure_ferry_wake.adventure_desc": "水墙命中后继续推进，并减速命中的对手。碰到场边时分成两道小浪，折返进入场内。",
-    "move.adventure_feather_barricade.adventure_desc": "扇形抛出沉重钢羽。每枚钢羽命中并造成伤害后，提升自身两阶防御，持续2.4 秒。",
+    "move.adventure_feather_barricade.adventure_desc": "三枚重钢羽并排向前推。每枚钢羽造成伤害时，提升自身两阶防御，持续 2.4 秒。",
     "move.adventure_elastic_snap.adventure_desc": "拉长身体向前甩击，可反弹一道轻弹。命中造成伤害后，吸取对手一阶防御，持续四秒。",
     "move.adventure_silk_snare": "缠丝绊足",
     "move.adventure_silk_snare.desc": "弹出一股虫丝，碰到对手时短暂定身。",
@@ -318,7 +319,7 @@
     "move.adventure_dread_seal": "惊魂印记",
     "move.adventure_dread_seal.desc": "留下一枚延时鬼印，命中降低攻击，为祸不单行创造机会。",
     "move.adventure_feather_barricade": "金属羽墙",
-    "move.adventure_feather_barricade.desc": "扇形抛出沉重钢羽，可与轻弹幕对撞。",
+    "move.adventure_feather_barricade.desc": "并排推出一面钢羽墙，可与轻弹对撞。",
     "move.adventure_cinder_snare": "余烬伏击",
     "move.adventure_cinder_snare.desc": "留下短暂预警的余烬，随后从地面爆起并点燃对手。",
     "move.canon_fire_spin@ninetales.desc": "冒险与训练 · 漩涡跟随卷中的对手，持续伤害 1.7 秒。",
@@ -471,7 +472,7 @@
     "move.canon_brave_bird@farfetchd.adventure_desc": "大葱鸭压低葱锋沿直线猛扑，擦过目标时留下一道青色刀弧。",
     "move.canon_fire_blast@ponyta.adventure_desc": "火纹先定落点，短暂蓄势后猛然绽开。火纹亮起时可以走出范围。",
     "move.canon_inferno@rapidash.adventure_desc": "三段火蹄沿标线逐段引燃，最远一段冲击最重。",
-    "move.canon_fire_blast@magmar.adventure_desc": "大字爆炎在同一个落点连爆三次，前两拍收在内圈，最后一拍扩到外圈。",
+    "move.canon_fire_blast@magmar.adventure_desc": "在同一个落点连烧三次「大」字形火焰，最后一拍范围最大。",
     "move.canon_close_combat@pinsir.adventure_desc": "在近身标记处用钳角抓住目标，提起后一次砸落。",
     "move.canon_stone_edge@kabutops.adventure_desc": "镰刀盔掀起一圈夹着石刃的浪，浪峰经过目标时才出伤。",
     "move.curated_blizzard@articuno.adventure_desc": "四拍雪暴在固定落点逐圈扩大并减速，拍与拍之间有时间走位脱离。",
@@ -487,6 +488,7 @@
     "move.canon_stone_edge@golem": "巨岩滚冲",
     "move.canon_close_combat@pinsir": "巨钳摔落",
     "move.canon_stone_edge@kabutops": "石刃潮",
-    "move.canon_inferno@rapidash": "驰焰三踏"
+    "move.canon_inferno@rapidash": "驰焰三踏",
+    "move.canon_headbutt@kangaskhan.adventure_desc": "低头短顶，再前冲重顶。两次头锤分别判定。"
   }
 }

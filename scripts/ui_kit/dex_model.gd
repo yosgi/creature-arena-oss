@@ -287,7 +287,7 @@ func rarity(family_id: String) -> Dictionary:
 
 func _adventure_config():
 	if _adventure_cfg == null:
-		_adventure_cfg = config().for_adventure()
+		_adventure_cfg = config().for_adventure(content.developer_mode)
 	return _adventure_cfg
 
 

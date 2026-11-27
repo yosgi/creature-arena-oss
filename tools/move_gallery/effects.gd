@@ -8,10 +8,29 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const Details := preload("res://tools/move_gallery/details.gd")
 
 func _initialize() -> void:
-	var config = Config.load_default().for_adventure()
+	var args := OS.get_cmdline_user_args()
+	var training_preview := not args.is_empty() and args[0] == "--training-preview"
+	var output := "res://tools/cloudflare/move-gallery/effects.json"
+	if training_preview:
+		if args.size() < 3 or not args[1].is_absolute_path():
+			push_error("Pass an absolute output file and final forms after --training-preview")
+			quit(1)
+			return
+		output = args[1]
+	var config = Config.load_default().for_adventure(training_preview)
 	var content = Content.load_default()
 	var catalog := {}
-	for family in content.adventure_roster:
+	var families: Array = content.adventure_roster
+	if training_preview:
+		families = []
+		for id in args.slice(2):
+			var family: String = content.family_of(id)
+			if family.is_empty() or content.forms_of_family(family).back() != id:
+				push_error("Unknown final form for training preview: " + id)
+				quit(1)
+				return
+			families.append(family)
+	for family in families:
 		var creature: Dictionary = config.creature(family)
 		var unit := Unit.new()
 		unit.setup("preview", "player", 0, family, creature)
@@ -31,7 +50,7 @@ func _initialize() -> void:
 				},
 			}
 		catalog[unit.form_id] = descriptions
-	var file := FileAccess.open("res://tools/cloudflare/move-gallery/effects.json", FileAccess.WRITE)
+	var file := FileAccess.open(output, FileAccess.WRITE)
 	if file == null:
 		quit(1)
 		return
@@ -46,6 +65,14 @@ func _describe(move_id: String, move: Dictionary, profile: Dictionary, english: 
 		return Loc.t(locale_key)
 	var key := "move.%s.desc" % Loc.base_move_id(move_id)
 	var text := Loc.t(key) if Loc.has_key(key) else ""
+	if move_id.begins_with("hoenn_") or move_id.begins_with("adventure_hoenn_"):
+		return text
+	if profile.has("lob_spacing"):
+		return "Lobs three rocks that land in separately marked areas. Extra hits on the same target deal less damage." if english else "抛出三块岩石，各自在标记区落地。落点重叠时，同一目标受到的后续伤害递减。"
+	if profile.get("kind") == "ward" and move_id == "canon_life_dew":
+		return "Restores HP and grants a brief ward." if english else "回复生命值，并给予短暂减伤护盾。"
+	if move_id == "canon_aqua_ring@vaporeon":
+		return "Restores HP immediately and adds regeneration." if english else "回复生命值，并附加持续回复。"
 	var hits := int(profile.get("count", 1))
 	match String(profile.get("kind", "")):
 		"fan":

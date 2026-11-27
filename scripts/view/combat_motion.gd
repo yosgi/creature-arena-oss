@@ -160,6 +160,10 @@ func advance(real_delta: float, visual_delta: float, state: String, control: Str
 			var strike := smoothstep(0.72, 1.0, p)
 			offset += direction * lerpf(-float(profile.lean) * ready, float(profile.reach), strike)
 			stretch += Vector2(0.015, -0.025) * ready * (1.0 - strike)
+			if move_id == "canon_headbutt@kangaskhan":
+				var dip := sin(p * PI) * (1.0 - strike)
+				offset += direction * 10.0 * strike + Vector2(0.0, dip * 6.0)
+				stretch.y -= dip * 0.13
 		else:
 			offset -= direction * float(profile.lean) * sin(p * PI)
 			stretch += Vector2(-0.012, 0.025) * sin(p * PI * 0.5)

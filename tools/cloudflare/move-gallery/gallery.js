@@ -37,7 +37,7 @@ function showClip() {
   const form = forms[pokemon.selectedIndex];
   const move = form.moves[moves.selectedIndex];
   selectedKind = move.kind;
-  const effect = effects[form.id]?.[move.id];
+  const effect = effects[form.id]?.[move.effect_id ?? move.id];
   document.querySelector('#move-effect').textContent = effect?.[nameKey] ?? '';
   const details = effect?.details?.[nameKey];
   breakdown.hidden = !details;
@@ -61,7 +61,11 @@ function showClip() {
 
 function selectMoves(preferred) {
   const entries = forms[pokemon.selectedIndex].moves;
-  moves.replaceChildren(...entries.map(move => new Option(`${move[nameKey]} · ${kinds[move.kind] ?? (english ? 'Move' : '招式')}`, move.id)));
+  moves.replaceChildren(...entries.map(move => {
+    const kind = kinds[move.kind] ?? (english ? 'Move' : '招式');
+    const example = move.example?.[nameKey];
+    return new Option([move[nameKey], kind, example].filter(Boolean).join(' · '), move.id);
+  }));
   moves.value = preferred ?? entries.find(move => move.kind === selectedKind)?.id ?? '';
   if (moves.selectedIndex === -1) moves.selectedIndex = 0;
   showClip();

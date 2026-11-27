@@ -18,9 +18,10 @@ func _initialize() -> void:
 			if not UltimatePatterns.PATTERNS.has(pattern):
 				_fail("unmapped signature: " + String(move_id))
 				return
-			seen[pattern] = true
-	# Adventure-only choreography has its own fixture and never enters the default roster.
-	if seen.size() != UltimatePatterns.PATTERNS.size() - 1 or seen.has("toss"):
+			# Grab and rescue require a separate fixture with both teams on the field.
+			if pattern != "toss":
+				seen[pattern] = true
+	if seen.size() != UltimatePatterns.PATTERNS.size() - 1:
 		_fail("missing default pattern archetypes")
 		return
 	var forms := 0
@@ -95,7 +96,7 @@ func _initialize() -> void:
 			return
 		for i in 100:
 			UltimatePatterns.tick(trial)
-		if ["dash", "ricochet", "slam"].has(pattern) and unit.position == position_before:
+		if ["dash", "ricochet", "slam", "sky_flight"].has(pattern) and unit.position == position_before:
 			_fail("movement pattern did not move: " + pattern)
 			return
 		var events := trial.drain_events()
@@ -106,6 +107,8 @@ func _initialize() -> void:
 			if String(ev.get("type", "")) == "ultimate_pattern_started" and String(ev.get("pattern", "")) == pattern:
 				activated = true
 			if String(ev.get("type", "")) == "ultimate_pulse" and String(ev.get("pattern", "")) == pattern:
+				pulsed = true
+			if pattern == "sky_flight" and ev.get("type") == "sky_flight_ray":
 				pulsed = true
 			if String(ev.get("type", "")) == "status_applied" and String(ev.get("status", "")) == "freeze":
 				froze = true

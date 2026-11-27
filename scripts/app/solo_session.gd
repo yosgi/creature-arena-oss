@@ -191,7 +191,9 @@ func _new_match() -> void:
 		_apply_begin(begin)
 		if run_seed != 0:
 			rng_seed = run_seed
-	var match_config = config.for_adventure() if is_pve() and config != null and config.has_method("for_adventure") else config
+	var match_config = config
+	if is_pve() and config != null and config.has_method("for_adventure"):
+		match_config = config.for_adventure(progress.content.developer_mode)
 	sim = sim_factory.call(match_config, rng_seed) if sim_factory.is_valid() else _make_sim(rng_seed, match_config)
 	if is_pve() and run_id != "" and sim != null:
 		# 结算凭证：本局 run_id 与这个本地战斗核心实例绑定，settle_pve 只读它的结局

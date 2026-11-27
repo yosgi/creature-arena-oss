@@ -157,7 +157,7 @@
   },
   "regular_overrides": {
     "butterfree": {"canon_confusion@butterfree": {"windup": 0.22, "power": 13.5, "pattern": {"kind": "curve", "turn": -88, "offset": 19, "speed": 387, "hit_radius": 12, "shape": "crescent"}}, "canon_sleep_powder@butterfree": {"windup": 0.23, "range": 174, "duration": 1.12, "adventure_setup_status": "slow", "pattern": {"kind": "bomb", "radius": 49, "delay": 0.24}}},
-    "golem": {"canon_heavy_slam@golem": {"windup": 0.44, "range": 62, "pattern": {"kind": "body_drop", "reach": 60, "radius": 51, "duration": 0.78, "interval": 0.6, "scale": 1.0, "push": 37}}, "canon_rock_throw@golem": {"power": 14.5, "pattern": {"kind": "fork", "split_after": 0.22, "split_spread": 58, "split_scale": 0.51, "split_center_scale": 0.7, "speed": 317, "weight": 2, "shape": "rock"}}},
+    "golem": {"canon_heavy_slam@golem": {"windup": 0.44, "range": 62, "pattern": {"kind": "body_drop", "reach": 60, "radius": 51, "duration": 0.78, "interval": 0.6, "scale": 1.0, "push": 37}}, "canon_rock_throw@golem": {"power": 14.5, "pattern": {"kind": "bomb", "radius": 28, "delay": 0.56, "lob_spacing": 49, "scale": 0.70, "lob_side_scale": 0.52}}},
     "farfetchd": {"canon_leaf_blade@farfetchd": {"windup": 0.23, "range": 66, "impact_fx": "leek_edge", "pattern": {"kind": "thrust", "reach": 66, "width": 43, "clear": 1, "recovery": 0.26}}},
     "ponyta": {"canon_flame_wheel@ponyta": {"dash_speed": 529, "impact_fx": "flare_contact", "pattern": {"kind": "dash", "distance": 94, "side_step": 18, "recovery": 0.22}}},
     "rapidash": {"canon_smart_strike@rapidash": {"windup": 0.28, "range": 67, "impact_fx": "horn_drive", "pattern": {"kind": "thrust", "reach": 70, "width": 34, "recovery": 0.24}}},
@@ -169,9 +169,9 @@
     "moltres": {"canon_air_slash@moltres": {"windup": 0.29, "pattern": {"kind": "curve", "turn": 186, "offset": -24, "speed": 382, "hit_radius": 11, "shape": "feather"}}},
     "sneasel": {"johto_sneasel_ice_shard": {"windup": 0.22, "pattern": {"kind": "fan", "reach": 205, "count": 3, "spread": 24, "scale": 0.41, "speed": 493, "hit_radius": 6, "shape": "shard"}}, "johto_sneasel_feint_attack": {"windup": 0.21, "impact_fx": "rapid_cross", "pattern": {"kind": "combo", "count": 2, "interval": 0.13, "reach": 63, "arc": 82, "swing": 26, "scale": 0.45, "finisher_scale": 0.72, "recovery": 0.27}}},
     "heracross": {"johto_heracross_arm_thrust": {"windup": 0.22, "pattern": {"kind": "combo", "count": 3, "interval": 0.15, "width": 28, "reach": 57, "scale": 0.37, "finisher_scale": 0.62, "recovery": 0.37}}, "johto_heracross_aerial_ace": {"impact_fx": "wing_rush", "pattern": {"kind": "dash", "distance": 103, "side_step": 22, "recovery": 0.25}}},
-    "ursaring": {"johto_ursaring_hammer_arm": {"windup": 0.34, "impact_fx": "heavy_paw", "pattern": {"kind": "cleave", "reach": 57, "arc": 104, "recovery": 0.37}}, "johto_ursaring_high_horsepower": {"impact_fx": "plate_slam", "pattern": {"kind": "dash", "distance": 116, "push": 30, "recovery": 0.34}}},
+    "ursaring": {"johto_ursaring_hammer_arm": {"windup": 0.34, "impact_fx": "downward_hammer", "pattern": {"kind": "cleave", "reach": 57, "arc": 104, "recovery": 0.37}}, "johto_ursaring_high_horsepower": {"impact_fx": "plate_slam", "pattern": {"kind": "dash", "distance": 116, "push": 30, "recovery": 0.34}}},
     "raikou": {"johto_raikou_volt_switch": {"windup": 0.26, "power": 14.5, "pattern": {"kind": "return", "return_at": 0.37, "offset": 5, "turn": 450, "speed": 439, "hit_radius": 9, "shape": "bolt"}}, "johto_raikou_extreme_speed": {"dash_speed": 652, "impact_fx": "speed_hit", "pattern": {"kind": "dash", "distance": 110, "recovery": 0.24}}},
-    "entei": {"johto_entei_fire_fang": {"impact_fx": "fire_jaw", "pattern": {"kind": "dash", "distance": 109, "recovery": 0.27}}, "johto_entei_stomping_tantrum": {"impact_fx": "plate_slam", "pattern": {"kind": "spin", "reach": 65, "arc": 360, "push": 23, "recovery": 0.42}}},
+    "entei": {"johto_entei_fire_fang": {"impact_fx": "fire_jaw", "pattern": {"kind": "dash", "distance": 109, "recovery": 0.27}}, "johto_entei_stomping_tantrum": {"impact_fx": "paws_stomp", "pattern": {"kind": "spin", "reach": 65, "arc": 360, "push": 23, "recovery": 0.42}}},
     "beedrill": {"canon_poison_jab@beedrill": {"windup": 0.21, "power": 23, "impact_fx": "needle_jab", "pattern": {"kind": "combo", "count": 2, "interval": 0.11, "reach": 62, "width": 25, "scale": 0.49, "recovery": 0.23}}},
     "nidoking": {"canon_megahorn@nidoking": {"kind": "dash", "windup": 0.39, "range": 114, "dash_speed": 520, "dash_min_edge": 0, "impact_fx": "horn_drill", "pattern": {"kind": "dash", "distance": 112, "push": 20, "recovery": 0.33}}},
     "primeape": {"canon_low_kick@primeape": {"windup": 0.23, "impact_fx": "low_sweep", "pattern": {"kind": "combo", "count": 2, "interval": 0.23, "reach": 52, "arc": 98, "swing": -28, "scale": 0.48, "finisher_scale": 0.72, "recovery": 0.39}}},
@@ -179,7 +179,7 @@
     "machamp": {"adventure_cross_jabs": {"pattern": {"kind": "combo", "count": 4, "interval": 0.105, "reach": 68, "arc": 82, "swing": 24, "scale": 0.34, "finisher_scale": 0.83, "recovery": 0.42}}, "canon_vital_throw@machamp": {"windup": 0.31, "range": 63, "impact_fx": "short_throw", "pattern": {"kind": "cleave", "reach": 63, "arc": 91, "throw": true, "recovery": 0.37}}},
     "cloyster": {"canon_razor_shell@cloyster": {"defense_followup": "canon_ice_shard@cloyster", "pattern": {"kind": "cleave", "reach": 56, "arc": 116, "clear": 2, "reflect": 0.7, "push": 15, "recovery": 0.3}}},
     "rhydon": {"canon_megahorn@rhydon": {"kind": "dash", "range": 102, "dash_speed": 420, "dash_min_edge": 23, "impact_fx": "horn_drive", "pattern": {"kind": "dash", "distance": 102, "push": 24, "recovery": 0.37}}},
-    "kangaskhan": {"canon_headbutt@kangaskhan": {"impact_fx": "tandem_jab", "pattern": {"kind": "combo", "count": 2, "interval": 0.15, "reach": 59, "arc": 91, "swing": 28, "scale": 0.52, "finisher_scale": 0.82, "recovery": 0.33}}},
+    "kangaskhan": {"canon_headbutt@kangaskhan": {"impact_fx": "head_rush", "pattern": {"kind": "combo", "count": 2, "interval": 0.15, "reach": 59, "arc": 91, "swing": 28, "scale": 0.52, "finisher_scale": 0.82, "recovery": 0.33}}},
     "gengar": {"adventure_shadow_slip": {"defense_followup": "canon_poison_jab@gengar", "evade_action_grace": 0.78}},
     "lapras": {"curated_lapras_ice_beam": {"pattern": {"kind": "beam", "delay": 0.35, "reach": 218, "weight": 2, "width": 25}}},
     "meganium": {"johto_meganium_petal_blizzard": {"windup": 0.47, "pattern": {"kind": "fan", "count": 5, "spread": 54, "scale": 0.25, "speed": 285, "shape": "leaf"}}},
@@ -481,11 +481,11 @@
       "pattern": {
         "kind": "fan",
         "count": 3,
-        "spread": 26,
+        "parallel_spacing": 24,
         "weight": 2,
         "hit_radius": 9,
         "speed": 310,
-        "shape": "feather",
+        "shape": "steel_wall_feather",
         "scale": 0.44
       }
     },
@@ -1185,6 +1185,7 @@
     },
     "adventure_stone_barricade": {
       "display_name": "STONE BARRICADE",
+      "impact_fx": "stone_barricade",
       "type": "rock",
       "kind": "melee",
       "cooldown": 5.4,

@@ -13,3 +13,5 @@ python3 tools/move_gallery/encode.py "$capture_dir"
 标准 Web 构建会把图鉴发布在 `/move-gallery/`。
 
 修改招式效果后可在仓库根目录运行 `godot --headless --path . --script tools/move_gallery/effects.gd`，根据冒险模式的实际招式生成图鉴说明。
+
+丰缘交互预览可在录制命令末尾追加 `--training-preview --hoenn-interactions banette mawile flygon metagross`。用 `encode.py --gallery <预览图鉴目录>` 更新对应的八段演示。

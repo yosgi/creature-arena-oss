@@ -19,6 +19,10 @@ static func reach(profile: Dictionary, move: Dictionary) -> float:
 static func area(origin: Vector2, facing: Vector2, user_radius: float, move: Dictionary, profile: Dictionary, beat: int = 0) -> Dictionary:
 	var length := reach(profile, move) + user_radius
 	var half := deg_to_rad(float(profile.get("arc", 360.0)) * 0.5)
+	if profile.has("rect_width"):
+		var start := origin + facing * user_radius * 0.35
+		return {"shape": "rect", "origin": start, "direction": facing, "center": start,
+			"length": float(profile["rect_depth"]), "width": float(profile["rect_width"])}
 	var shape := "line" if profile.has("width") else ("circle" if half >= PI else "cone")
 	if beat > 0 and profile.has("swing"):
 		facing = facing.rotated(deg_to_rad(float(profile["swing"])) * (1.0 if beat % 2 == 1 else -1.0))
@@ -42,7 +46,7 @@ static func cone_depth(tele: Dictionary, point: Vector2, radius: float) -> float
 static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictionary) -> bool:
 	var kind := String(profile.get("kind", ""))
 	if kind == "ward":
-		_ward(sim, u, move, profile)
+		_ward(sim, u, move_id, move, profile)
 		return false # The original heal or status effect still resolves.
 	if kind in UltimatePatterns.REGULAR_EFFECTS:
 		UltimatePatterns.start_regular_effect(sim, u, move_id, profile)
@@ -72,6 +76,14 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 			var shape := {"shape": "circle", "center": point, "origin": u.position, "radius": float(profile["radius"])}
 			if profile.has("field"):
 				shape["field"] = profile["field"]
+			if profile.has("spore_duration"):
+				shape["direction"] = Vector2(u.position).direction_to(point)
+			if profile.has("lob_spacing"):
+				var space := float(profile["lob_spacing"])
+				var aim_axis := Vector2(u.position).direction_to(point)
+				shape["direction"] = aim_axis if not aim_axis.is_zero_approx() else u.facing
+				shape["lob_spacing"] = space
+				shape["lob_bounds"] = sim.arena.size
 			sim.queue_attack_pattern(u, move_id, shape, profile, float(profile["delay"]))
 		else:
 			_fire(sim, u, move_id, move, profile, aim, target)
@@ -79,7 +91,7 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 	return false
 
 
-static func _ward(sim, u, move: Dictionary, profile: Dictionary) -> void:
+static func _ward(sim, u, move_id: String, move: Dictionary, profile: Dictionary) -> void:
 	var ally = sim.units.get(u.target_id)
 	var target_kind := String(move.get("target", move.get("status_target", "self")))
 	if target_kind == "active_ally":
@@ -98,7 +110,9 @@ static func _ward(sim, u, move: Dictionary, profile: Dictionary) -> void:
 		return
 	if ally != u and ally.position.distance_to(u.position) > reach(profile, move) + ally.radius + u.radius:
 		return
-	sim.apply_shield(ally, maxf(duration, ally.shield_time_left), reduction)
+	sim.apply_shield(ally, maxf(duration, ally.shield_time_left), reduction, move_id)
+	if profile.has("reprisal_window"):
+		UltimatePatterns.place_reaction(sim, u, move_id, UltimatePatterns.REPRISAL, duration, u.position, u.radius)
 
 
 static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> void:
@@ -134,6 +148,19 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 			velocity = Vector2.ZERO
 	if (kind == "fan" and count > 1) or kind == "fork" or profile.get("wall_split", false):
 		profile = sim.scatter_profile(profile)
+	if profile.has("parallel_spacing"):
+		var speed := float(profile["speed"])
+		var flight: float = u.position.distance_to(aim) / speed
+		var lead: float = clampf(sim.config.get_float("projectiles", "aim_lead", 0.0), 0.0, 1.0)
+		var axis: Vector2 = Vector2(u.position).direction_to(aim + velocity * flight * lead)
+		if axis.is_zero_approx():
+			axis = u.facing
+		for shot in count:
+			var offset_pixels := (float(shot) - (float(count) - 1.0) * 0.5) * float(profile["parallel_spacing"])
+			var start: Vector2 = sim.arena.clamp_to_bounds(u.position + axis * u.radius + axis.orthogonal() * offset_pixels, 1.0)
+			sim._launch_projectile(u, start + axis * reach(profile, move), Vector2.ZERO, u.target_id, move_id, move,
+				0.0, float(profile["scale"]), float(profile["hit_radius"]), "", profile, start)
+		return
 	for shot in count:
 		var angle := offset
 		if count > 1:
@@ -206,7 +233,20 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		sim.emit_event("attack_pattern_resolved", shape)
 		return 0
 	var cut := int(profile.get("clear", 0))
+	if profile.has("reflect_window"):
+		UltimatePatterns.start_reflect_stance(sim, u, move_id, profile, shape["direction"])
+		cut = 0
+	if kind == "ribbon" and shape.get("finisher", false) and profile.has("return_deflect_deg"):
+		_bend_ribbon_light_shot(sim, u, move_id, profile, shape)
 	var hit_count := 0
+	if kind in CONTACT:
+		hit_count += UltimatePatterns.cut_tethers(sim, u, shape)
+		hit_count += UltimatePatterns.strike_reaction_objects(sim, u, shape, shape["direction"])
+	if profile.has("spore_duration"):
+		if not shape.get("spore_pop", false):
+			UltimatePatterns.plant_spore_patch(sim, u, move_id, shape["center"], shape["direction"], profile)
+			return hit_count
+		scale *= float(profile["spore_scale"])
 	if cut > 0:
 		var clearable: Array = []
 		for p in sim.projectiles:
@@ -220,6 +260,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		var deflected := false
 		var reflected_source := ""
 		var cut_count := 0
+		var cut_points := PackedVector2Array()
 		var cut_at := Vector2.ZERO
 		var cut_source := ""
 		for i in mini(cut, clearable.size()):
@@ -234,11 +275,12 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 					cut_at = p["position"]
 					cut_source = String(p["owner_id"])
 				cut_count += 1
+				cut_points.append(p["position"])
 				sim._end_projectile(p, p["position"], "cut", "")
 			hit_count += 1
 		if cut_count > 0:
 			sim.emit_event("projectile_cut", {"unit_id": u.id, "side": u.side, "move_id": move_id,
-				"position": cut_at, "direction": shape.get("direction", u.facing), "count": cut_count})
+				"position": cut_at, "direction": shape.get("direction", u.facing), "count": cut_count, "cut_points": cut_points})
 		if cut_count > 0 or deflected:
 			sim.note_projectile_cut(u, move_id, reflected_source if deflected else cut_source)
 	var event := shape.duplicate()
@@ -246,6 +288,8 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 	if profile.has("field"):
 		event["field"] = profile["field"]
 	sim.emit_event("attack_pattern_resolved", event)
+	if shape.has("lob_spacing"):
+		return _strike_lob(sim, u, move_id, profile, shape, partner_hit)
 	if bool(profile.get("trap_only", false)):
 		var follow_id := ""
 		var field_kind := str(profile["field"])
@@ -268,8 +312,10 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		if not target.is_targetable() or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
 			continue
 		var short_throw := bool(profile.get("throw", false))
+		var tether_seconds := float(profile.get("tether_seconds", 0.0))
 		var tag := "short_throw" if short_throw else ""
-		if sim.apply_hit(u, target, move_id, true, partner_hit, scale * (0.52 if short_throw else 1.0), true, "",
+		var contact_scale := 0.52 if short_throw else (UltimatePatterns.TETHER_HIT_SCALE if tether_seconds > 0.0 else 1.0)
+		if sim.apply_hit(u, target, move_id, true, partner_hit, scale * contact_scale, true, "",
 				shape.get("direction", u.facing), false, tag) > 0:
 			hit_count += 1
 			var push := float(profile.get("push", 0.0))
@@ -285,7 +331,19 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 					sim.apply_status(target, "slow", 0.53, u.id, move_id)
 			else:
 				chained = sim.queue_move_followup_hit(u, target, move_id, shape.get("direction", u.facing), bool(shape.get("finisher", false)))
-			if push > 0.0 and target.is_alive() and not chained:
+			if not target.is_alive() or chained:
+				continue
+			var pull := float(profile.get("pull", 0.0))
+			if tether_seconds > 0.0:
+				UltimatePatterns.start_tether(sim, u, target, move_id, tether_seconds)
+			elif pull > 0.0:
+				var bend := float(profile.get("bend_dash_deg", 0.0))
+				if bend <= 0.0 or not sim.bend_active_dash(target, u, move_id, bend):
+					var offset: Vector2 = u.position - target.position
+					var gap: float = offset.length() - u.radius - target.radius
+					var seconds := float(profile.get("pull_seconds", 0.19))
+					sim.identity.push(sim, target, u, offset.normalized(), minf(gap, pull), seconds, "pull")
+			elif push > 0.0:
 				var direction: Vector2 = (target.position - Vector2(shape.get("center", u.position))).normalized()
 				sim.identity.push(sim, target, u, direction, push, 0.14, "push")
 	if hit_count > 0 and profile.has("retreat_on_hit") and sim.identity.can_self_move(sim, u) and not sim.identity.is_displaced(u):
@@ -296,6 +354,11 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			sim.damage_barrel(barrel, maxi(1, roundi(float(sim.barrel_damage(u, move_id, partner_hit)) * scale)), u)
 	if kind == "bomb" and profile.has("field"):
 		UltimatePatterns.add_field(sim, String(profile["field"]), u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id)
+		if profile.has("ridge_seconds"):
+			var front: Vector2 = Vector2(shape["center"]).lerp(u.position, 0.26)
+			var field: Dictionary = sim.field_zones.back()
+			field["ridge_point"] = front
+			field["ridge_seconds"] = profile["ridge_seconds"]
 	if kind == "ribbon" and not shape.get("finisher", false):
 		var retrace := shape.duplicate()
 		retrace.erase("id")
@@ -307,6 +370,59 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 	return hit_count
 
 
+static func rock_lob_points(shape: Dictionary) -> PackedVector2Array:
+	var center: Vector2 = shape["center"]
+	var axis: Vector2 = shape["direction"]
+	var spread := axis.orthogonal() * float(shape["lob_spacing"])
+	var front := axis * 11.0
+	var inset := Vector2.ONE * 13.0
+	var limit: Vector2 = shape["lob_bounds"] - inset
+	return PackedVector2Array([center, (center + front - spread).clamp(inset, limit),
+		(center + front + spread).clamp(inset, limit)])
+
+
+static func _strike_lob(sim, actor, move_id: String, profile: Dictionary, shape: Dictionary, partner_hit: int) -> int:
+	var points := rock_lob_points(shape)
+	var radius := float(shape["radius"])
+	var total := 0
+	for target in sim.targetable_enemies(actor.side):
+		var hits := 0
+		for i in points.size():
+			if target.position.distance_to(points[i]) > radius + target.radius:
+				continue
+			var scale := float(profile["scale"] if i == 0 else profile["lob_side_scale"])
+			if sim.apply_hit(actor, target, move_id, true, partner_hit, scale * float(sim.SCATTER_DAMAGE[hits])) > 0:
+				hits += 1
+				total += 1
+	for barrel: Dictionary in sim.barrels.duplicate():
+		if barrel["state"] == "landed" and sim.telegraph_depth(shape, barrel["position"], sim.barrel_radius()) > 0.0:
+			sim.damage_barrel(barrel, sim.barrel_damage(actor, move_id, partner_hit), actor)
+	sim._process_faints()
+	return total
+
+
+static func _bend_ribbon_light_shot(sim, caster, move_id: String, profile: Dictionary, lane: Dictionary) -> void:
+	var chosen := {}
+	var closest := INF
+	for shot: Dictionary in sim.projectiles:
+		if shot["ended"] or int(shot.get("weight", 1)) != 1 or not String(shot.get("signature_cast_id", "")).is_empty() \
+				or sim.same_team(caster.side, shot["side"]) or sim.telegraph_depth(lane, shot["position"], 2.0) <= 0.0:
+			continue
+		var distance: float = caster.position.distance_squared_to(shot["position"])
+		if distance < closest:
+			closest = distance
+			chosen = shot
+	if chosen.is_empty():
+		return
+	var axis: Vector2 = lane["direction"]
+	var direction := Vector2(chosen["velocity"]).normalized()
+	var sign := -1.0 if axis.cross(Vector2(chosen["position"]) - Vector2(lane["origin"])) < 0.0 else 1.0
+	var next := direction.rotated(deg_to_rad(float(profile["return_deflect_deg"])) * sign)
+	if next.dot(axis.orthogonal() * sign) < direction.dot(axis.orthogonal() * sign):
+		next = direction.rotated(-deg_to_rad(float(profile["return_deflect_deg"])) * sign)
+	sim.bend_light_shot(chosen, next, "ribbon_shot_bent", move_id, caster.side)
+
+
 static func steer(sim, p: Dictionary, profile: Dictionary, dt: float) -> Vector2:
 	var velocity: Vector2 = p["velocity"]
 	var age := float(p.get("age", 0.0))
@@ -314,8 +430,12 @@ static func steer(sim, p: Dictionary, profile: Dictionary, dt: float) -> Vector2
 	var turn := deg_to_rad(float(profile.get("turn", 0.0))) * dt
 	if kind == "curve":
 		return velocity.rotated(turn) if age < 0.43 else velocity
-	if kind == "return" and age >= float(profile["return_at"]):
+	if kind == "return" and (p.get("return_pass", false) or age >= float(profile["return_at"])):
 		var destination: Vector2 = p["return_origin"]
+		if profile.get("retrace", false):
+			if not p.get("return_pass", false):
+				turn_tide_arc(sim, p, profile)
+			return Vector2(p["position"]).direction_to(destination) * velocity.length() if destination.distance_squared_to(p["position"]) > 64.0 else Vector2.ZERO
 		if destination.distance_squared_to(p["position"]) < 64.0:
 			return Vector2.ZERO
 		return velocity.rotated(clampf(velocity.angle_to(destination - Vector2(p["position"])), -turn, turn))
@@ -325,6 +445,16 @@ static func steer(sim, p: Dictionary, profile: Dictionary, dt: float) -> Vector2
 			var offset: Vector2 = target.position - Vector2(p["position"])
 			return velocity.rotated(clampf(velocity.angle_to(offset), -turn, turn))
 	return velocity
+
+
+static func turn_tide_arc(sim, shot: Dictionary, profile: Dictionary) -> void:
+	if shot.get("return_pass", false):
+		return
+	shot["return_pass"] = true
+	shot["pierced_units"] = {}
+	shot["damage_scale"] = float(profile["return_scale"])
+	sim.emit_event("tide_arc_return", {"unit_id": shot["owner_id"], "move_id": shot["move_id"],
+		"position": shot["position"], "direction": Vector2(shot["velocity"]).normalized()})
 
 
 static func beam_lane(sim, u, heading: Vector2, move: Dictionary, profile: Dictionary) -> Dictionary:

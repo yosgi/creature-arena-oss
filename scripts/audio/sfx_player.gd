@@ -182,12 +182,31 @@ func play_ui(ui_id: String) -> bool:
 
 # 战斗事件 → 音效；返回是否真的发声
 func play_event(ev: Dictionary, viewer_side: String) -> bool:
+	var type := str(ev.get("type", ""))
+	if type == "chime_interrupted":
+		_stop_cast(str(ev["target_id"]), str(ev["interrupted_move_id"]))
+	elif type in ["signature_cancelled", "ultimate_pattern_interrupted"]:
+		_stop_cast(str(ev.get("unit_id", "")), str(ev.get("move_id", "")))
 	var sfx_id := resolve_event(ev, viewer_side)
 	if sfx_id == "":
 		return false
 	var owner := event_side(ev)
 	var offset := _opponent_db if owner != "" and viewer_side != "" and owner != viewer_side else 0.0
+	if type in ["attack_started", "skill_used", "signature_telegraph"]:
+		return play_sfx(sfx_id, offset, str(ev.get("unit_id", "")), str(ev.get("move_id", "")))
 	return play_sfx(sfx_id, offset)
+
+
+func _stop_cast(unit_id: String, move_id: String) -> void:
+	if unit_id.is_empty() or move_id.is_empty():
+		return
+	for i in range(_voices.size() - 1, -1, -1):
+		var voice: Dictionary = _voices[i]
+		if voice.get("cast_owner") == unit_id and voice.get("cast_move") == move_id:
+			var player: AudioStreamPlayer = voice["player"]
+			player.stop()
+			player.queue_free()
+			_voices.remove_at(i)
 
 
 # 纯映射（不播放）：按事件类型与条件选 sfx id；不该播放时返回 ""
@@ -336,7 +355,7 @@ static func side_of_unit(unit_id: String) -> String:
 
 
 # 播放一个 sfx id；volume_offset_db 叠加在定义音量上。被节流 / 静音 / 未解锁时返回 false。
-func play_sfx(sfx_id: String, volume_offset_db: float = 0.0) -> bool:
+func play_sfx(sfx_id: String, volume_offset_db: float = 0.0, cast_owner := "", cast_move := "") -> bool:
 	if muted or volume <= 0.0 or not unlocked:
 		return false
 	var def: Dictionary = _sound_def(sfx_id)
@@ -375,6 +394,9 @@ func play_sfx(sfx_id: String, volume_offset_db: float = 0.0) -> bool:
 		length = minf(length, max_duration * pitch)
 	var voice := {"sfx_id": sfx_id, "player": p, "end": _clock + length / pitch, "priority": priority,
 		"base_db": base_db, "fade_out": float(def.get("fade_out", 0.0))}
+	if not cast_owner.is_empty():
+		voice["cast_owner"] = cast_owner
+		voice["cast_move"] = cast_move
 	_voices.append(voice)
 	_last_played[sfx_id] = _clock
 	if priority >= _duck_trigger:

@@ -122,7 +122,7 @@ static func load_default() -> RefCounted:
 					merged["moves"][move_id]["ultimate_pattern"] = String(profiles[base_id])
 	var attack_profiles: Variant = JSON.parse_string(FileAccess.get_file_as_string(ATTACK_PATTERNS_PATH))
 	if attack_profiles is Dictionary:
-		merged["attack_patterns"] = attack_profiles
+		merged["attack_patterns"] = RosterCatalog.extend_section(attack_profiles, "attack_patterns")
 	else:
 		issues.append("attack_patterns.json missing or invalid")
 	if not issues.is_empty():

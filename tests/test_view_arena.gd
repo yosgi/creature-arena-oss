@@ -17,6 +17,8 @@ extends SceneTree
 # 每帧先手动推进 sim 与画面（固定 dt，可复现），再 await 一帧让 _draw 真正执行。
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
+const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
@@ -65,6 +67,7 @@ func _run() -> void:
 	_test_layout()
 	_test_camera_motion()
 	_test_speed_trails()
+	_test_sky_flight_pose()
 	_test_projectile_paths()
 	_test_flip_mapping()
 	await _test_barrel_partner_coords()
@@ -503,6 +506,38 @@ func _test_speed_trails() -> void:
 	unit.position += Vector2(16, 0)
 	_tick_view(view, DT)
 	_check(view._speed_trails.is_empty(), "low effects mode skips movement copies")
+	view.queue_free()
+
+
+func _test_sky_flight_pose() -> void:
+	var sim := BattleSim.new(BattleConfig.load_default(), 605)
+	var actor = sim.get_active_unit("player")
+	actor.state = "seeking"
+	actor.facing = Vector2.RIGHT
+	var view := _make_view(sim)
+	var sprite = view.get_unit_view(actor.id)
+	# Use a checked-in sheet for the directional frame contract.
+	sprite.sprites = SpriteLibrary.new().get_sprite_set("res://assets/pokemon/gyarados", Color.WHITE)
+	_tick_view(view, DT)
+	_check(sprite.anim_name == "walk", "ordinary seeking uses the walk cycle")
+	sim.ultimate_effects.append({"pattern": "sky_flight", "owner_id": actor.id,
+		"move_id": "hoenn_skybreak", "side": actor.side, "center": actor.position, "duration": 10.0, "age": 0.25})
+	_tick_view(view, DT)
+	var attack = sprite.sprites.get_anim("attack")
+	_check(sprite.anim_name == "attack" and sprite.current_texture() == attack.get_frame(sprite.dir, attack.impact_time(), false),
+		"the active effect holds the attack impact pose without needing a cast event")
+	var start: Vector2 = actor.position
+	actor.position += Vector2(22, -14)
+	actor.facing = Vector2.UP
+	sprite.on_damaged(true)
+	_tick_view(view, DT)
+	_check(sprite.position != start and sprite.dir == SpriteLibrary.dir_index(Vector2.UP)
+		and sprite.current_texture() == attack.get_frame(sprite.dir, attack.impact_time(), false),
+		"the held attack pose turns with the moving unit and survives a hit flash")
+	sim.ultimate_effects.clear()
+	sprite.hurt_timer = 0.0
+	_tick_view(view, DT)
+	_check(sprite.anim_name == "walk" and not sprite.hold_attack_pose, "the walk cycle resumes when the flight expires")
 	view.queue_free()
 
 

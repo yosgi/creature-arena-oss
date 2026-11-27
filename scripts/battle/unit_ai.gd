@@ -159,6 +159,31 @@ func cancel_dash(u) -> bool:
 	return true
 
 
+func bend_dash(sim, runner, source, move_id: String, degrees: float) -> bool:
+	var dash: Dictionary = _mem(runner)["dash"]
+	if dash.is_empty():
+		return false
+	if dash.has("bent"):
+		return true
+	var heading: Vector2 = runner.facing
+	var dash_target = sim.units.get(runner.target_id)
+	if dash_target != null:
+		var running_move: Dictionary = sim.config.move(dash["move_id"])
+		var profile: Dictionary = sim.config.attack_pattern(runner.form_id, dash["move_id"])
+		if float(profile.get("recovery", running_move.get("dash_miss_recovery", 0.0))) <= 0.0:
+			heading = runner.position.direction_to(dash_target.position)
+	var cross: float = heading.cross(source.position - runner.position)
+	var side := -1.0 if cross < -0.001 else 1.0
+	runner.facing = heading.rotated(deg_to_rad(degrees) * side)
+	dash["bent"] = true
+	if dash.has("trail_origin"):
+		# The delayed cut should follow the post-deflection leg of the rush.
+		dash["trail_origin"] = runner.position
+	sim.emit_event("dash_bent", {"unit_id": runner.id, "side": runner.side, "move_id": move_id,
+		"origin": source.position, "position": runner.position, "previous_direction": heading, "direction": runner.facing})
+	return true
+
+
 # 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
 func update(sim, u, dt: float) -> void:
 	var attack_time := dt * (2.0 if u.has_status("mirror_transform") else 1.0)
@@ -167,6 +192,9 @@ func update(sim, u, dt: float) -> void:
 	var mem := _mem(u)
 	if float(mem["barrel_giveup"]) > 0.0:
 		mem["barrel_giveup"] = maxf(0.0, float(mem["barrel_giveup"]) - dt)
+	if UltimatePatterns.sky_flight_active(sim, u):
+		mem["moving"] = false
+		return
 	if u.state == "channeling":
 		# 施放绝招期间原地不动，计时与结算由 sim 负责
 		mem["moving"] = false
@@ -325,6 +353,8 @@ func _think(sim, u, dt: float) -> void:
 	if not immobile and _try_melee_backstep(sim, u):
 		return
 	if not no_act and _try_riposte(sim, u, dt, zone == null and not immobile):
+		return
+	if not no_act and u.action_cooldown <= PARRY_GRACE and _try_break_enemy_hold(sim, u):
 		return
 	# 1) 自动绝招（主战、最终阶段、手动优先窗口已过、有合适目标）
 	if not no_act and not u.is_partner and _try_auto_signature(sim, u):
@@ -914,6 +944,31 @@ func _evasion_landing(sim, u, lane: Dictionary, distance: float) -> Vector2:
 				and not sim.arena.is_unit_blocked(stop, u.radius):
 			return stop
 	return u.position
+
+
+func _try_break_enemy_hold(sim, u) -> bool:
+	for effect: Dictionary in sim.ultimate_effects:
+		var tether: bool = effect.get("pattern") == UltimatePatterns.TETHER
+		if tether:
+			if effect.get("cut", false) or effect["target_id"] != u.id:
+				continue
+		elif effect.get("pattern") != "toss" or effect.get("rescued", false) \
+				or not sim.config.move(effect["move_id"]).get("ally_can_break_grab", false):
+			continue
+		else:
+			var victim = sim.units.get(effect.get("grabbed_id", ""))
+			if victim == null or victim.id == u.id or not sim.same_team(u.side, victim.side):
+				continue
+		var owner = sim.units.get(effect["owner_id"])
+		if owner == null or not owner.is_targetable() or sim.is_protected(owner) or sim.same_team(u.side, owner.side):
+			continue
+		var time_left: float = float(effect["duration"]) - float(effect["age"]) - sim.tick_delta
+		var target := _target_info(sim, owner.id)
+		var move := _attack_choice(sim, u, target, time_left, tether)
+		if not move.is_empty():
+			_start_attack(sim, u, target, move, true, "cut_tether" if tether else "rescue")
+			return true
+	return false
 
 
 # Use a committed swing when a light shot will be inside its blade arc at
@@ -1628,8 +1683,8 @@ func _dash_step(sim, u, dt: float) -> void:
 		return
 	var profile: Dictionary = sim.config.attack_pattern(u.form_id, move_id)
 	var recovery := float(profile.get("recovery", mv.get("dash_miss_recovery", 0.0)))
-	if recovery > 0.0:
-		_committed_dash_step(sim, u, t, dash, dt, recovery, profile)
+	if recovery > 0.0 or dash.has("bent"):
+		_committed_dash_step(sim, u, t, dash, dt, maxf(recovery, 0.22), profile)
 		return
 	var to_t: Vector2 = t.position - u.position
 	var edge: float = to_t.length() - u.radius - t.radius
@@ -1676,7 +1731,7 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, target, move_id, dealt > 0)
 		if dealt > 0 and not profile.is_empty():
-			_profiled_dash_hit(sim, u, target, heading, profile)
+			_profiled_dash_hit(sim, u, target, heading, profile, move_id)
 		if dealt <= 0 or not sim.queue_move_followup_hit(u, target, move_id, heading):
 			_finish_dash(sim, u, target.id)
 		return
@@ -1706,9 +1761,10 @@ func _queue_dash_trail(sim, u, dash: Dictionary, profile: Dictionary) -> void:
 	sim.queue_attack_pattern(u, String(dash["move_id"]), lane, {"kind": "thrust"}, float(trail["delay"]))
 
 
-func _profiled_dash_hit(sim, u, target, heading: Vector2, profile: Dictionary) -> void:
+func _profiled_dash_hit(sim, u, target, heading: Vector2, profile: Dictionary, move_id: String) -> void:
 	if profile.has("push"):
-		sim.identity.push(sim, target, u, heading, float(profile["push"]), 0.13, "push")
+		var bonus := UltimatePatterns.spend_reprisal(sim, u, target, move_id)
+		sim.identity.push(sim, target, u, heading, float(profile["push"]) + bonus, 0.23 if bonus > 0.0 else 0.13, "push")
 	if not sim.identity.can_self_move(sim, u) or sim.identity.is_displaced(u):
 		return
 	if profile.has("retreat"):

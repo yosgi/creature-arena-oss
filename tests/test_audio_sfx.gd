@@ -89,6 +89,7 @@ func _run() -> void:
 	_test_attribution()
 	await _test_v5_throttle()
 	await _test_cast_throttle()
+	await _test_interrupted_cast()
 	await _test_projectile_rhythm()
 	await _test_view_cues()
 	await _test_throttle_and_concurrency()
@@ -482,6 +483,21 @@ func _test_cast_throttle() -> void:
 	p.reset_throttle()
 	p.play_event({"type": "attack_started", "unit_id": "b1_0", "move_id": "tackle"}, "a1")
 	_check(float(p.history[-1][1]) < own_db - 1.0, "rival cast quieter")
+	p.queue_free()
+	await process_frame
+
+
+func _test_interrupted_cast() -> void:
+	var p = _player()
+	var move := "adventure_hoenn_iron_clamp"
+	p.move_sounds[move] = {"cast": "move_earth_cast"}
+	p.play_event({"type": "attack_started", "unit_id": "b1_0", "move_id": move}, "a1")
+	p.play_event({"type": "attack_started", "unit_id": "b2_0", "move_id": "tackle"}, "a1")
+	_check(p.count_active("move_earth_cast") == 1 and p.count_active("cast_light") == 1, "both rival casts can play")
+	var played: bool = p.play_event({"type": "chime_interrupted", "unit_id": "a1_0", "target_id": "b1_0",
+		"move_id": "hoenn_cloud_chimes", "interrupted_move_id": move}, "a1")
+	_check(p.count_active("move_earth_cast") == 0 and p.count_active("cast_light") == 1, "only the interrupted cast voice stops")
+	_check(played and p.count_active("projectile_cut") == 1, "the break cue plays at the interruption")
 	p.queue_free()
 	await process_frame
 

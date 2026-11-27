@@ -444,6 +444,12 @@ func state_hash() -> String:
 			p.get("age", 0.0), p.get("bounces", 0), p.get("damage_scale", 1.0), p["owner_id"], p.get("deflected", false)])
 		if p.has("pierced_units"):
 			parts.append(p["pierced_units"])
+		if p.has("crosswind_fields"):
+			parts.append(p["crosswind_fields"])
+		if p.has("chime_beat"):
+			parts.append(p["chime_beat"])
+		if p.has("return_pass"):
+			parts.append(p["return_pass"])
 	parts.append([telegraphs, barrels, bubble_bursts, ultimate_effects, field_zones])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
@@ -1123,13 +1129,14 @@ func remove_status(u, status_id: String, reason: String) -> void:
 	if not u.statuses.has(status_id):
 		return
 	var def: Dictionary = config.status_def(status_id)
+	var old_move: String = str(u.status_sources.get(status_id, {}).get("move_id", ""))
 	u.statuses.erase(status_id)
 	u.status_sources.erase(status_id)
 	u.status_carry.erase(status_id)
 	u.status_stacks.erase(status_id)
 	if String(def.get("control", "")) == "paralysis":
 		u.control_stop_left = 0.0
-	_emit("status_expired", {"unit_id": u.id, "side": u.side, "status": status_id, "reason": reason})
+	_emit("status_expired", {"unit_id": u.id, "side": u.side, "status": status_id, "reason": reason, "move_id": old_move})
 	var tag := String(def.get("immune_tag", ""))
 	if tag != "" and (reason == "expired" or reason == "woke" or reason == "replaced"):
 		var fallback: float = config.get_float("combat", "control_immune_seconds", 3.0) if String(def.get("control", "")) != "" else 0.0
@@ -1529,10 +1536,10 @@ func evolve_unit(u) -> void:
 
 
 # 护盾不叠加：再次施加只刷新剩余时间与减伤比例。
-func apply_shield(u, duration: float, reduction: float) -> void:
+func apply_shield(u, duration: float, reduction: float, move_id := "") -> void:
 	u.shield_time_left = duration
 	u.shield_reduction = clampf(reduction, 0.0, 1.0)
-	_emit("shield_applied", {"unit_id": u.id, "side": u.side, "duration": duration, "reduction": u.shield_reduction})
+	_emit("shield_applied", {"unit_id": u.id, "side": u.side, "duration": duration, "reduction": u.shield_reduction, "move_id": move_id})
 
 
 func shorten_shield(u, seconds: float) -> bool:
@@ -1655,12 +1662,24 @@ func _cancel_unit_telegraphs(u, reason: String, include_signatures: bool) -> voi
 		elif pattern != "":
 			_emit("attack_pattern_cancelled", {"id": t["id"], "unit_id": u.id, "side": u.side})
 		else:
-			_emit("signature_cancelled", {"telegraph_id": String(t["id"]), "unit_id": u.id, "side": u.side, "reason": reason})
+			_emit("signature_cancelled", {"telegraph_id": String(t["id"]), "unit_id": u.id, "side": u.side,
+				"move_id": t.get("move_id", ""), "reason": reason})
 	telegraphs = keep
 
 
 # 半径为 r 的圆与预警区域的重叠深度：> 0 表示在区域内（line 视为两端圆头的胶囊）。
 static func telegraph_depth(tele: Dictionary, pos: Vector2, r: float) -> float:
+	if tele.get("shape") == "rect":
+		var offset: Vector2 = pos - Vector2(tele["origin"])
+		var axis: Vector2 = tele["direction"]
+		var local := Vector2(offset.dot(axis), axis.cross(offset))
+		var half := float(tele["width"]) * 0.5
+		var length := float(tele["length"])
+		var inside := minf(minf(local.x, length - local.x), half - absf(local.y))
+		if inside >= 0.0:
+			return r + inside
+		var closest := local.clamp(Vector2(0.0, -half), Vector2(length, half))
+		return r - local.distance_to(closest)
 	if String(tele.get("shape", "")) == "cone":
 		return AttackPatterns.cone_depth(tele, pos, r)
 	if String(tele.get("shape", "circle")) == "line":
@@ -1672,6 +1691,11 @@ static func telegraph_depth(tele: Dictionary, pos: Vector2, r: float) -> float:
 		var s := clampf(along, 0.0, float(tele["length"]))
 		var closest: Vector2 = origin + dir * s
 		return float(tele["width"]) * 0.5 + r - pos.distance_to(closest)
+	if tele.has("lob_spacing"):
+		var depth := -INF
+		for landing in AttackPatterns.rock_lob_points(tele):
+			depth = maxf(depth, float(tele["radius"]) + r - pos.distance_to(landing))
+		return depth
 	var center: Vector2 = tele["center"]
 	return float(tele["radius"]) + r - pos.distance_to(center)
 
@@ -1796,6 +1820,10 @@ func queue_move_followup_hit(u, target, move_id: String, heading: Vector2, finis
 	return MoveFollowups.queue_hit(self, u, target, move_id, heading, finisher)
 
 
+func bend_active_dash(runner, source, move_id: String, degrees: float) -> bool:
+	return _unit_ai.bend_dash(self, runner, source, move_id, degrees)
+
+
 func queue_short_throw(u, target, move_id: String, heading: Vector2) -> bool:
 	return MoveFollowups.throw_enemy(self, u, target, move_id, heading)
 
@@ -1856,6 +1884,11 @@ func resolve_attack(u) -> void:
 				apply_shield(a, float(mv.get("duration", 0.0)), red)
 			apply_status(u, "taunt", float(mv.get("duration", 0.0)), u.id, move_id)
 			return
+	if kind == "melee":
+		var cut := {"arc": 110.0, "reach": melee_reach(mv)}
+		var shape := AttackPatterns.area(u.position, u.facing, u.radius, mv, cut)
+		UltimatePatterns.cut_tethers(self, u, shape)
+		UltimatePatterns.strike_reaction_objects(self, u, shape, u.facing)
 	var barrel := find_barrel(u.target_id)
 	var target = units.get(u.target_id) if barrel.is_empty() else null
 	var aim := Vector2.ZERO
@@ -2151,6 +2184,8 @@ func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String
 	})
 	if profile.get("pierce_units", false):
 		projectiles.back()["pierced_units"] = {}
+	if profile.has("chime_beat"):
+		projectiles.back()["chime_beat"] = profile["chime_beat"]
 	_emit("projectile_launched", {
 		"projectile_id": pid,
 		"unit_id": u.id,
@@ -2262,6 +2297,8 @@ func _fire_bubble_shot(burst: Dictionary, caster, mv: Dictionary) -> void:
 			angle = deg_to_rad(float(profile["spread"]) * side_offset * float((shot + 1) >> 1) / float(count - 1))
 	profile = profile.duplicate()
 	profile["scatter_id"] = burst.get("scatter_id", "")
+	if profile.get("harmony", false):
+		profile["chime_beat"] = shot
 	_launch_projectile(caster, aim, velocity, target_id, String(burst["move_id"]), mv, angle,
 		float(profile.get("scale", mv.get("burst_damage_scale", 0.45))),
 		float(profile.get("hit_radius", mv.get("projectile_hit_radius", 0.0))), "", profile)
@@ -2359,7 +2396,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 	if UltimatePatterns.intercept_clone(self, target, move_id, mv):
 		return 0
 	if is_protected(target):
-		_emit("protect_blocked", {"unit_id": target.id, "side": target.side, "source_id": attacker.id if attacker != null else "", "move_id": move_id})
+		_emit("protect_blocked", {"unit_id": target.id, "side": target.side, "source_id": attacker.id if attacker != null else "",
+			"move_id": move_id, "protect_move_id": target.status_sources.get("protect", {}).get("move_id", ""), "incoming": incoming.normalized()})
 		if attacker != null and float(mv.get("power", 0.0)) > 0.0:
 			MoveFollowups.on_block(self, target, attacker)
 		return 0
@@ -2392,6 +2430,10 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 			damage_event["followup_style"] = followup_style
 		_emit("damage", damage_event)
 		rules.on_damage(self, attacker, target, amount, move_id, fp)
+		if attacker != null and amount > 0 and not periodic and float(dmg["shield_multiplier"]) < 1.0:
+			UltimatePatterns.charge_reprisal(self, target, mv, incoming, attacker)
+		if amount > 0 and not periodic and allow_field_chain and followup_style.is_empty():
+			UltimatePatterns.try_rescue_toss(self, attacker, target)
 		if amount > 0 and target.hp > 0 and control_kind(target) == "sleep":
 			remove_status(target, control_status(target), "woke")
 	if amount > 0 and target.hp > 0 and bool(mv.get("clear_positive_stages", false)):
@@ -2689,8 +2731,24 @@ func _update_projectiles() -> void:
 		if p.has("dodge_origins"):
 			_report_projectile_dodges(p, from, point, impact["unit"])
 		if reason != "":
+			if reason == "reaction_object":
+				_end_projectile(p, point, "field_obstacle", "")
+				UltimatePatterns.hit_reaction_with_shot(self, impact["object"])
+				targets_changed = true
+				continue
+			if reason == "reflect_stance":
+				_reflect_in_stance(p, point, impact["stance"])
+				targets_changed = true
+				continue
+			if reason == "crosswind":
+				_bend_projectile_in_crosswind(p, point, impact["field"])
+				continue
 			if reason == "bounds":
 				var profile: Dictionary = config.attack_pattern(String(p.get("form", "")), String(p["move_id"]))
+				if profile.get("retrace", false) and not p.get("return_pass", false):
+					p["position"] = point.move_toward(p["return_origin"], 1.0)
+					AttackPatterns.turn_tide_arc(self, p, profile)
+					continue
 				if profile.get("wall_split", false):
 					_split_projectile_at_wall(p, point, profile)
 					continue
@@ -2728,6 +2786,8 @@ func _update_projectiles() -> void:
 					if not group.is_empty() and dealt > 0:
 						ledger[target.id] = hits + 1
 						_scatter_hits[group] = ledger
+					if dealt > 0 and p.has("chime_beat"):
+						_resolve_chime(ledger, p, owner, target)
 					var push := float(config.move(String(p["move_id"])).get("impact_push", 0.0)) if hits == 0 else 0.0
 					if dealt > 0 and push > 0.0 and target.is_alive():
 						identity.push(self, target, owner, (to - from).normalized(), push, 0.14, "push")
@@ -2744,6 +2804,23 @@ func _update_projectiles() -> void:
 		for fork in forks:
 			_split_projectile(fork["shot"], fork["profile"])
 	_prune_projectiles()
+
+
+func _resolve_chime(ledger: Dictionary, shot: Dictionary, owner, target) -> void:
+	var key := "chime:" + String(target.id)
+	var beat := int(shot["chime_beat"])
+	var heard := int(ledger.get(key, 0))
+	if beat == 0 or (heard & (1 << beat)) != 0:
+		return
+	ledger[key] = heard | (1 << beat)
+	if int(ledger[key]) != 6 or target.state != "attacking" or target.action_time_left <= TIME_EPSILON:
+		return
+	var interrupted_move: String = target.current_move_id
+	if interrupted_move.is_empty():
+		return
+	_begin_recovery(target, 0.36)
+	_emit("chime_interrupted", {"unit_id": owner.id, "target_id": target.id, "side": owner.side,
+		"move_id": shot["move_id"], "interrupted_move_id": interrupted_move, "position": target.position})
 
 
 func _report_projectile_dodges(p: Dictionary, from: Vector2, to: Vector2, hit_unit) -> void:
@@ -2836,6 +2913,7 @@ func _deflect_projectile(p: Dictionary, defender, deflect_move: String, strength
 	var previous_owner: String = p["owner_id"]
 	p.erase("dodge_origins")
 	p.erase("pierced_units")
+	p.erase("chime_beat")
 	p["owner_id"] = defender.id
 	p["target_id"] = previous_owner
 	p["side"] = defender.side
@@ -2885,8 +2963,107 @@ func _trace_projectile(p: Dictionary, from: Vector2, to: Vector2, hit_any: bool)
 			barrel = b
 	var exit := _segment_exit_bounds_t(from, to)
 	if exit >= 0.0 and exit < best_t:
-		return {"t": exit, "reason": "bounds", "unit": null, "barrel": {}}
+		best_t = exit
+		reason = "bounds"
+		target = null
+		barrel = {}
+	var bend_field := {}
+	if int(p.get("weight", 1)) == 1 and String(p.get("signature_cast_id", "")).is_empty():
+		for field: Dictionary in field_zones:
+			if not field.has("crosswind_id") or p.get("crosswind_fields", []).has(field["crosswind_id"]):
+				continue
+			var t := _segment_circle_t(from, to, field["center"], float(field["radius"]))
+			if t >= 0.0 and t < best_t:
+				best_t = t
+				bend_field = field
+	var guard := _trace_reflect_stance(p, from, to, best_t)
+	var object_hit := _trace_reaction_objects(p, from, to, float(guard.get("t", best_t)))
+	if not object_hit.is_empty():
+		return object_hit
+	if not guard.is_empty():
+		return guard
+	if not bend_field.is_empty():
+		return {"t": best_t, "reason": "crosswind", "unit": null, "barrel": {}, "field": bend_field}
 	return {"t": best_t, "reason": reason, "unit": target, "barrel": barrel}
+
+
+func bend_light_shot(shot: Dictionary, direction: Vector2, event: String, move_id: String, side: String) -> void:
+	var velocity: Vector2 = shot["velocity"]
+	shot["velocity"] = direction * velocity.length()
+	if shot["pattern"] in ["homing", "curve", "return", "fork"]:
+		shot["form"] = ""
+		shot["pattern"] = "dart"
+	shot.erase("dodge_origins")
+	_emit(event, {"move_id": move_id, "side": side, "position": shot["position"],
+		"previous_direction": velocity.normalized(), "direction": direction})
+
+
+func _trace_reaction_objects(p: Dictionary, from: Vector2, to: Vector2, limit: float) -> Dictionary:
+	if not String(p.get("signature_cast_id", "")).is_empty():
+		return {}
+	var hit := {}
+	for effect: Dictionary in ultimate_effects:
+		if effect.get("spent", false):
+			continue
+		var kind: String = effect.get("pattern", "")
+		if kind != UltimatePatterns.SPORE and (kind != UltimatePatterns.RIDGE or int(p.get("weight", 1)) != 1 or same_team(effect["side"], p["side"])):
+			continue
+		var t := _segment_circle_t(from, to, effect["center"], float(effect["radius"]))
+		if t >= 0.0 and t < limit:
+			hit = {"t": t, "reason": "reaction_object", "unit": null, "barrel": {}, "object": effect}
+			limit = t
+	return hit
+
+
+func _trace_reflect_stance(p: Dictionary, from: Vector2, to: Vector2, limit: float) -> Dictionary:
+	if int(p.get("weight", 1)) != 1 or not can_reflect_projectile(p):
+		return {}
+	var hit := {}
+	for stance: Dictionary in ultimate_effects:
+		if stance.get("pattern") != UltimatePatterns.REFLECT_STANCE or int(stance["charges"]) < 1 \
+				or float(stance["age"]) + TIME_EPSILON < float(stance["ready_at"]) or same_team(stance["side"], p["side"]):
+			continue
+		var owner = units.get(stance["owner_id"])
+		if owner == null or not owner.is_targetable() or is_incapacitated(owner) or owner.form_id != stance["form"]:
+			continue
+		var profile: Dictionary = config.attack_pattern(owner.form_id, stance["move_id"])
+		var direction: Vector2 = stance["direction"]
+		var coverage := deg_to_rad(float(profile["arc"]) * 0.5)
+		var t := _segment_circle_t(from, to, owner.position, owner.radius + float(profile["reach"]))
+		var approach: Vector2 = owner.position - from
+		if t >= 0.0 and t < limit and approach.dot(to - from) > 0.0 \
+				and absf(direction.angle_to(-approach)) <= coverage:
+			hit = {"t": t, "reason": "reflect_stance", "unit": null, "barrel": {}, "stance": stance}
+			limit = t
+	return hit
+
+
+func _reflect_in_stance(p: Dictionary, point: Vector2, stance: Dictionary) -> void:
+	var owner = units[stance["owner_id"]]
+	var profile: Dictionary = config.attack_pattern(owner.form_id, stance["move_id"])
+	var source: String = p["owner_id"]
+	stance["charges"] = int(stance["charges"]) - 1
+	stance["ready_at"] = float(stance["age"]) + float(profile["reflect_interval"])
+	p["position"] = point
+	_deflect_projectile(p, owner, stance["move_id"], float(profile["reflect"]))
+	note_projectile_cut(owner, stance["move_id"], source)
+	_emit("reflect_stance_hit", {"unit_id": owner.id, "side": owner.side, "move_id": stance["move_id"],
+		"position": point, "direction": stance["direction"], "charges": stance["charges"]})
+
+
+func _bend_projectile_in_crosswind(p: Dictionary, point: Vector2, field: Dictionary) -> void:
+	var visited: Array = p.get("crosswind_fields", [])
+	p["crosswind_fields"] = visited + [field["crosswind_id"]]
+	var velocity: Vector2 = p["velocity"]
+	var previous := velocity.normalized()
+	var angle := deg_to_rad(float(field["crosswind_deg"])) * previous.cross(Vector2(field["crosswind_axis"]))
+	p["travel_left"] = maxf(0.0, float(p["travel_left"]) - point.distance_to(p["position"]))
+	p["position"] = point
+	p["velocity"] = velocity.rotated(angle)
+	if absf(angle) > 0.01:
+		p.erase("dodge_origins")
+		_emit("projectile_wind_bent", {"projectile_id": p["id"], "move_id": field["move_id"],
+			"position": point, "previous_direction": previous, "direction": Vector2(p["velocity"]).normalized()})
 
 
 func _wall_reflection(point: Vector2, velocity: Vector2) -> Vector2:
@@ -3486,6 +3663,12 @@ func snapshot(viewer_side: String) -> Dictionary:
 		})
 		if p.has("pierced_units"):
 			projs.back()["pierced_units"] = p["pierced_units"].duplicate()
+		if p.has("crosswind_fields"):
+			projs.back()["crosswind_fields"] = p["crosswind_fields"].duplicate()
+		if p.has("chime_beat"):
+			projs.back()["chime_beat"] = p["chime_beat"]
+		if p.has("return_pass"):
+			projs.back()["return_pass"] = p["return_pass"]
 	var teles: Array = []
 	for t in telegraphs:
 		teles.append((t as Dictionary).duplicate())
@@ -3711,6 +3894,12 @@ func load_snapshot(snap: Dictionary) -> void:
 		})
 		if p.get("pierced_units") is Dictionary:
 			projectiles.back()["pierced_units"] = p["pierced_units"].duplicate()
+		if p.get("crosswind_fields") is Array:
+			projectiles.back()["crosswind_fields"] = p["crosswind_fields"].duplicate()
+		if p.has("chime_beat"):
+			projectiles.back()["chime_beat"] = int(p["chime_beat"])
+		if p.has("return_pass"):
+			projectiles.back()["return_pass"] = bool(p["return_pass"])
 	telegraphs = []
 	for item in snap.get("telegraphs", []):
 		var t: Dictionary = item
@@ -3734,6 +3923,11 @@ func load_snapshot(snap: Dictionary) -> void:
 			restored["form"] = String(t.get("form", ""))
 			restored["partner"] = bool(t.get("partner", false))
 			restored["half_angle"] = float(t.get("half_angle", 0.0))
+		if t.has("spore_pop"):
+			restored["spore_pop"] = bool(t["spore_pop"])
+		if t.has("lob_spacing"):
+			restored["lob_spacing"] = float(t["lob_spacing"])
+			restored["lob_bounds"] = arena.size
 		telegraphs.append(restored)
 		_next_telegraph_id = maxi(_next_telegraph_id, String(restored["id"]).get_slice("_", 1).to_int() + 1)
 	barrels = []

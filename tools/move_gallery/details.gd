@@ -49,11 +49,47 @@ const VISUALS := {
 }
 
 const SPECIAL_VISUALS := {
+	"adventure_stone_barricade": ["五块岩脊在身前抬起，碎石只在轻弹被截掉的位置飞出。", "Five stone slabs rise in front. Stone chips fly from each intercepted light shot."],
+	"adventure_belly_block": ["卡比兽先撑开身体。碰撞那一侧的肚皮收缩，随后向外弹开两道波纹。", "Snorlax braces wide. The belly squashes on the side of contact before two ripples rebound."],
+	"johto_entei_stomping_tantrum": ["看前爪抬起再踩地，裂纹从踩下的位置向外扩散。", "The forepaw lifts and stamps. Cracks spread from the point of contact."],
+	"johto_ursaring_hammer_arm": ["举起的熊掌向下砸，命中时在对手脚下震出裂纹。", "The raised paw drops like a hammer. A hit cracks the ground beneath the opponent."],
+	"canon_rock_throw@golem": ["三块岩石沿弧线腾空，地面的三个圆标出各自的伤害区。", "Three rocks arc up. Three ground circles mark their respective impact areas."],
+	"johto_umbreon_mean_look": ["月亮伊布眼前先亮起，受减速的目标脚下留下眼形印记。", "Umbreon's eyes flash, then an eye-shaped mark stays at the slowed target's feet."],
+	"johto_misdreavus_psybeam": ["紫色光带绕着光束前进。命中的对手会向两侧分出短暂残影。", "Violet strands coil around the beam. A damaging hit splits two brief afterimages off the target."],
+	"johto_suicune_aurora_beam": ["青绿色与冰蓝色光带在白色束芯两侧摆动。", "Green and ice-blue aurora ribbons wave around a white core."],
+	"canon_aqua_ring@vaporeon": ["水流持续绕身，每次实际回血时水环亮一下。", "Water circles the recipient and lights up whenever they recover HP."],
+	"canon_life_dew": ["实际回血时，水滴落向接受治疗的一方，在脚边散开小波纹。", "When HP is restored, drops fall onto the recipient and ripple beside their feet."],
+	"hoenn_glint_counter": ["第一发把晶面撞出裂痕，第二发反弹后晶面碎开。", "The first reflection cracks the crystal. The second breaks it."],
+	"hoenn_cloud_chimes": ["三枚音符分拍飞出。打断成功时，对手的蓄力亮光会骤停并裂成碎片；正常放完则完整播出原招式。", "Three notes fly on separate beats. An interruption shatters the target's windup glow, while a completed cast plays its full release."],
+	"adventure_hoenn_plate_brace": ["正面重击点亮护盾的金色甲片，反撞命中时碎光随冲击向前飞。", "A heavy frontal hit lights the gold plates. The counter sends sparks forward on contact."],
+	"hoenn_spore_patch": ["看五颗孢团分头落地。引爆一颗后，其他孢团仍留在原位。", "Watch for five separate pods. The other pods stay put when one bursts."],
+	"hoenn_jaw_sweep": ["两排尖牙先张开，巨颚沿身前翻转，合拢时带出一记横甩。", "The fangs open, then the jaw swings around in front and snaps shut as it sweeps across."],
+	"adventure_hoenn_jaw_grapple": ["先看到两排尖牙合拢，接着才是抓住后的侧摔。", "The fangs close before the sideways throw."],
+	"hoenn_plate_backhand": ["钢甲亮边从身体一侧横扫到另一侧，边缘与矩形命中区对齐。", "A steel edge sweeps from one side to the other within the rectangular hit area."],
+	"hoenn_cloud_hymn": ["四股龙卷风分三拍泛起回响。回复光点只在实际回血的队友身上亮。", "Four tornadoes echo on three beats. Healing motes appear over allies who recover HP."],
+	"hoenn_tide_arc": ["蓝色水刃直飞，折返处水花亮起，冲回来的水刃偏青绿色。", "The blue outward blade splashes at the turn and comes back with a green edge."],
+	"hoenn_fault_heave": ["岩片从对手脚边向内合拢，随后留下继续贴身出手的空档。", "Stone slabs close around the target's feet, leaving time for a close follow-up."],
+	"hoenn_fault_march": ["先看地上的落点，再看岩剑的刃尖从上往下落进同一个圈。", "Watch the ground marker and the sword tip descend into that same area."],
+	"hoenn_skybreak": ["烈空坐伸展身体保持攻击姿态，尾迹随飞行路线转弯。每一发光波前，眼部先闪一下。", "Rayquaza flies in an extended attack pose, with a wake that follows every turn. Its eye flashes before each ray."],
+	"hoenn_sky_claw": ["三道亮刃同时伸长，弯刃收成锋利的尖端。", "Three long blades extend and taper to sharp tips."],
+	"adventure_hoenn_air_coil": ["三条风带上下错叠，碎屑沿风流绕身移动。", "Three layered ribbons carry debris around the moving caster."],
+	"hoenn_ocean_break": ["白色浪脊一路向外推，在已落地的木桶位置从两侧分过去。", "The white crest rolls outward and splits to pass a landed barrel on either side."],
+	"adventure_hoenn_magma_vent": ["余火末段从地面抬起一截红边岩脊，被破坏时碎岩向外飞。", "A red-edged ridge rises late in the burn and breaks into flying stones when struck."],
+	"hoenn_threefold_focus": ["青色第一拍向外推，紫色第二拍向内拉，第三拍收紧后重重爆开。", "The cyan first pulse moves out, the violet second pulse pulls in, and the third collapses into a heavy burst."],
+	"hoenn_flowback_lane": ["去程和回程之间留有走位空档。轻弹会在回程的水带里折向侧面。", "The gap between currents gives room to move. The return sends one light shot sideways."],
+	"adventure_hoenn_ghost_stitch": ["紫色影线从松到紧。斩击穿过线时，两端向外弹开。", "The violet thread tightens. A slash through it makes the two ends snap apart."],
+	"adventure_hoenn_dune_crosswind": ["贴地沙纹显示风向。轻弹折弯，重弹保持原来的路径。", "Ground-level sand shows the wind direction. Light shots bend and heavy shots stay on course."],
+	"hoenn_magnetic_grip": ["拉住突进时，蓝色磁弧和折线会标出对手的新方向。", "A blue magnetic arc and bent trail show the dash's new direction."],
+	"hoenn_iron_pivot": ["合颚后有救援窗口。队友打断时，颚齿会张开并释放目标。", "The closed jaws show the rescue window. A teammate's hit opens them and frees the target."],
 	"canon_bug_buzz@butterfree": ["每段落点先亮起，再展开一对银白翼弧；翼弧外侧保留走位空间。", "Each impact marker lights before a pair of silver wing arcs opens."],
 	"canon_stone_edge@golem": ["沿预警线看真正向前滚动的岩球，岩球边缘和拖出的尘带清楚区分。", "The rotating boulder marks the moving collision front. Dust trails behind it."],
 	"canon_brave_bird@farfetchd": ["青色刀锋随大葱鸭前进，切到目标时只在碰撞点亮一下。", "A green cutting edge travels with the dive and flashes at contact."],
 	"canon_inferno@rapidash": ["每一拍都在战线上留下成对火蹄，最后一个落点最远。", "Each beat stamps two flames along the lane. The final pair lands farthest away."],
-	"canon_fire_blast@magmar": ["三次火柱都从同一个点喷出，火圈逐拍向外扩大。", "All three bursts rise from the same point. Each ring is wider than the last."],
+	"canon_fire_blast@magmar": ["每一拍都在落点烧出一个「大」字，外围亮圈给出那一拍的伤害范围。", "Each burst writes 大 in flame at the target point. Its outer ring marks that pulse's hit area."],
+	"canon_headbutt@kangaskhan": ["袋兽用头连顶两次，先短顶，再抬头撞出更重的一击。", "Kangaskhan leads with a short headbutt and follows with a heavier head-first strike."],
+	"johto_steelix_iron_tail": ["尾尖带动一节节钢甲甩过身前，可扫开覆盖范围内的轻弹。", "Linked steel segments swing across the front and cut light shots in reach."],
+	"adventure_pincer_clamp": ["双钳先张开，夹中时两侧的齿扣拢，再向前摔。", "Both pincers open, lock around a caught target, and then throw it forward."],
+	"adventure_feather_barricade": ["三枚钢羽并排推进，排成一面能与轻弹对撞的羽墙。", "Three parallel steel feathers form a moving wall that can clash with light shots."],
 	"canon_close_combat@pinsir": ["留意目标从地面被抬起，到重新落地时才出现重击。", "Watch the target lift off the ground. The heavy hit lands with the drop."],
 	"canon_stone_edge@kabutops": ["白色浪尖向外推开，靠浪尖的位置才是移动中的命中区。", "The pale foam moves outward with the active hit region."],
 	"curated_blizzard@articuno": ["四轮冰晶从固定落点周围掠过。地上的亮边标出下一轮的范围。", "Four flurries sweep around a fixed point. The bright edge marks the next hit area."],
@@ -131,6 +167,41 @@ static func build(config, unit, move_id: String, move: Dictionary, profile: Dict
 	else:
 		_regular_facts(damage, config, move, profile, kind, english)
 	_add_status(damage, config, move, profile, english)
+	if profile.has("reflect_window"):
+		_fact(damage, english, "晶面持续", "Crystal guard window", _seconds(float(profile["reflect_window"]), english))
+		_fact(damage, english, "两次反弹间隔", "Time between reflections", _seconds(float(profile["reflect_interval"]), english))
+	if profile.get("harmony", false):
+		_fact(damage, english, "打断条件", "Interrupt condition", "第二、第三枚命中同一目标的常规前摇" if not english else "The second and third notes hit the same foe during a regular windup")
+	if profile.has("return_deflect_deg"):
+		_fact(damage, english, "回卷偏转", "Return deflection", "一发敌方轻弹" if not english else "One hostile light shot")
+	if profile.has("reprisal_window"):
+		_fact(damage, english, "反撞蓄力保留", "Stored counter window", _seconds(float(profile["reprisal_window"]), english))
+	if profile.has("spore_duration"):
+		_fact(damage, english, "孢团数量", "Spore pods", "5")
+		_fact(damage, english, "留场时长", "Time on the ground", _seconds(float(profile["spore_duration"]), english))
+		_fact(damage, english, "单颗倍率", "Damage scale per pod", _percent(float(profile["spore_scale"])))
+	if profile.has("rect_width"):
+		_fact(damage, english, "横扫宽度与纵深", "Sweep width × depth",
+			"%s × %s" % [_number(float(profile["rect_width"])), _number(float(profile["rect_depth"]))])
+	if move.has("wind_funnels"):
+		_fact(damage, english, "龙卷风数量", "Tornado funnels", str(move["wind_funnels"]))
+	if profile.has("ridge_seconds"):
+		_fact(damage, english, "岩脊存留", "Ridge duration", _seconds(float(profile["ridge_seconds"]), english))
+	if move.get("wave_barrel_cover", false):
+		_fact(damage, english, "木桶掩护", "Barrel cover", "木桶后的窄带可挡下该次浪击" if not english else "A narrow strip behind a barrel avoids the wave")
+	if move.get("compression", false):
+		_fact(damage, english, "三段效果", "Three pulse effects", "推偏轻弹、拉近目标、集中重击" if not english else "Deflect light shots, pull targets in, then deal the strongest hit")
+	if profile.has("tether_seconds"):
+		_fact(damage, english, "刺击与回拉倍率", "Thrust and pull damage scales", _scales([Ultimate.TETHER_HIT_SCALE, 1.0 - Ultimate.TETHER_HIT_SCALE]))
+		_fact(damage, english, "收线前等待", "Delay before the pull", _seconds(float(profile["tether_seconds"]), english))
+	if profile.has("pull_seconds"):
+		_fact(damage, english, "回拉持续", "Pull duration", _seconds(float(profile["pull_seconds"]), english))
+	if profile.has("bend_dash_deg"):
+		_fact(damage, english, "突进偏转角", "Dash deflection", _number(float(profile["bend_dash_deg"])) + "°")
+	if move.has("crosswind_deg"):
+		_fact(damage, english, "轻弹最大偏转", "Maximum light-shot deflection", _number(float(move["crosswind_deg"])) + "°")
+	if move.get("ally_can_break_grab", false):
+		_fact(damage, english, "队友救援窗口", "Teammate rescue window", _seconds(float(move["toss_duration"]), english))
 	_add_followup(damage, config.section("adventure_followups").get(unit.form_id, {}), move_id, english)
 	var cooldown: float = Config.signature_charge_seconds(config.card("signature"), config.section("combat"), unit.evolution_stage, unit.speed, move) if signature else config.move_cooldown_seconds(move, unit.speed)
 	if cooldown > 0.0:
@@ -164,7 +235,13 @@ static func _regular_facts(rows: Array, config, move: Dictionary, profile: Dicti
 	var spread := float(profile.get("spread", move.get("spread_deg", 0.0)))
 	var grouped := kind in ["fan", "fox_fire"] or (kind in ["stagger", "volley"] and spread != 0.0) \
 		or (kind == "projectile" and int(move.get("burst_count", 1)) > 1 and float(move.get("burst_step_deg", 12.0)) != 0.0)
-	if grouped and count > 1:
+	if profile.has("lob_spacing"):
+		var first_hit := float(Sim.SCATTER_DAMAGE[0])
+		_fact(rows, english, "落点数量", "Impact areas", "3")
+		_fact(rows, english, "单独命中中间或两翼", "Center or side hit on its own",
+			_scales([scale * first_hit, float(profile["lob_side_scale"]) * first_hit]))
+		_fact(rows, english, "同目标多重命中修正", "Same-target hit adjustment", _scales(Sim.SCATTER_DAMAGE.slice(0, 3)))
+	elif grouped and count > 1:
 		var ranged_scale := float(move.get("burst_damage_scale", 0.45)) if kind == "projectile" else scale
 		var values: Array = []
 		for i in count:
@@ -176,6 +253,8 @@ static func _regular_facts(rows: Array, config, move: Dictionary, profile: Dicti
 		if profile.has("split_center_scale"):
 			_fact(rows, english, "分裂后中路倍率", "Center shot after the split", _percent(scale * float(profile["split_center_scale"])))
 		_fact(rows, english, "同目标连中修正", "Same-target hit adjustment", _scales(Sim.SCATTER_DAMAGE.slice(0, 3)))
+	elif kind == "return" and profile.get("retrace", false):
+		_fact(rows, english, "去程与回程倍率", "Outward and return scales", _scales([scale, float(profile["return_scale"])]))
 	elif kind in ["combo", "ribbon"]:
 		var values: Array = []
 		values.resize(count - 1 if kind == "combo" else 1)
@@ -252,6 +331,11 @@ static func _signature_facts(rows: Array, move: Dictionary, effect: Dictionary, 
 	var interval := float(effect["interval"])
 	var first := float(effect["next_pulse"])
 	_fact(rows, english, "释放后持续", "Duration after release", _seconds(duration, english))
+	if move.has("flight_seconds"):
+		_fact(rows, english, "飞行移速", "Flight speed", _percent(float(move["flight_speed"])))
+		_fact(rows, english, "光波间隔", "Time between eye rays", _seconds(interval, english))
+		_fact(rows, english, "单次光波倍率", "Damage scale per ray", _percent(float(move["flight_pulse_scale"])))
+		return
 	if effect.has("wave_front") or effect.has("charge_front"):
 		_fact(rows, english, "经过目标时", "On passing through the target", _percent(1.0))
 		return

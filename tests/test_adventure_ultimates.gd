@@ -561,7 +561,7 @@ func _test_expanded_adventure_strikes() -> void:
 func _test_released_roster_patterns() -> void:
 	for row in [
 		["caterpie", "silver_wingbeat", 3], ["geodude", "boulder_roll", 1], ["farfetchd", "leek_dive", 1],
-		["ponyta", "galloping_fire", 3], ["magmar", "fire_bloom", 3], ["pinsir", "pincer_toss", 1],
+		["ponyta", "galloping_fire", 3], ["magmar", "fire_glyph", 3], ["pinsir", "pincer_toss", 1],
 		["kabuto", "tidal_crest", 1], ["articuno", "whiteout", 4], ["zapdos", "wing_lightning", 3],
 		["moltres", "phoenix_crest", 1], ["sneasel", "ice_skater", 3], ["heracross", "horn_charge", 1],
 		["teddiursa", "paw_crescendo", 3], ["raikou", "thunder_crown", 3], ["entei", "magma_pillars", 3],
