@@ -21,6 +21,16 @@ func _initialize() -> void:
 			# Grab and rescue require a separate fixture with both teams on the field.
 			if pattern != "toss":
 				seen[pattern] = true
+	# Keep the reusable flight behavior covered even without a released fighter using it.
+	if not seen.has("sky_flight"):
+		var moves: Dictionary = cfg.section("moves")
+		moves["test_sky_flight"] = {
+			"kind": "signature", "type": "dragon", "power": 54, "ultimate_pattern": "sky_flight",
+			"phase_only": true, "flight_seconds": 10.0, "flight_speed": 2.65,
+			"flight_pulse_interval": 1.15, "flight_first_pulse": 0.66, "flight_pulse_scale": 0.29,
+			"flight_ray_range": 275.0, "flight_ray_width": 29.0,
+		}
+		seen["sky_flight"] = true
 	if seen.size() != UltimatePatterns.PATTERNS.size() - 1:
 		_fail("missing default pattern archetypes")
 		return
