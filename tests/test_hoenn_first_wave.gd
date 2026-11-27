@@ -152,6 +152,16 @@ func _prism() -> void:
 	check(shot["side"] == caster.side, "Prism Intercept reverses the incoming projectile")
 	check(sim._unit_ai._mem(caster).has("defense_followup"), "a clean Prism Intercept opens the countercast")
 
+	sim = duel("ralts", 126.0)
+	caster = sim.get_active_unit("player")
+	foe = sim.get_active_unit("opponent")
+	var hp: int = foe.hp
+	var reply := "hoenn_prism_reply"
+	Attacks.resolve(sim, caster, reply, cfg.move(reply), cfg.attack_pattern(caster.form_id, reply))
+	for tick in 24:
+		sim._update_projectiles()
+	check(foe.hp < hp, "Prism Reply curves back toward a target at regular attack distance")
+
 
 func _dive() -> void:
 	var sim = duel("bagon", 165.0)
