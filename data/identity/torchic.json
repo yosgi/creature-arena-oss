@@ -1,0 +1,22 @@
+{
+  "family_id": "torchic",
+  "role": "all_rounder",
+  "batch": "hoenn",
+  "forms": {
+    "torchic": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger"
+    },
+    "combusken": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "charger"
+    },
+    "blaziken": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "charger"
+    }
+  }
+}

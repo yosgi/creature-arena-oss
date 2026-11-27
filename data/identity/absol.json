@@ -1,0 +1,12 @@
+{
+  "family_id": "absol",
+  "role": "speedster",
+  "batch": "hoenn",
+  "forms": {
+    "absol": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

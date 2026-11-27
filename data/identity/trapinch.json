@@ -1,0 +1,22 @@
+{
+  "family_id": "trapinch",
+  "role": "speedster",
+  "batch": "hoenn",
+  "forms": {
+    "trapinch": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    },
+    "vibrava": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker"
+    },
+    "flygon": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

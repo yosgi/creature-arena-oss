@@ -1,0 +1,12 @@
+{
+  "family_id": "latias",
+  "role": "supporter",
+  "batch": "hoenn",
+  "forms": {
+    "latias": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

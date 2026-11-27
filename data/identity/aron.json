@@ -1,0 +1,22 @@
+{
+  "family_id": "aron",
+  "role": "defender",
+  "batch": "hoenn",
+  "forms": {
+    "aron": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark"
+    },
+    "lairon": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bulwark"
+    },
+    "aggron": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "bulwark"
+    }
+  }
+}

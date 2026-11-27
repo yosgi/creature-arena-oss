@@ -1,0 +1,12 @@
+{
+  "family_id": "sableye",
+  "role": "speedster",
+  "batch": "hoenn",
+  "forms": {
+    "sableye": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "family_id": "deoxys",
+  "role": "speedster",
+  "batch": "hoenn",
+  "forms": {
+    "deoxys": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "family_id": "shuppet",
+  "role": "attacker",
+  "batch": "hoenn",
+  "forms": {
+    "shuppet": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher"
+    },
+    "banette": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "skirmisher"
+    }
+  }
+}

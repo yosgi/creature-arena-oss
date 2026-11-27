@@ -1,6 +1,46 @@
 {
   "version": 1,
   "profiles": {
+    "hoenn_quickening": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "haste",
+          "duration": 1.7
+        }
+      ]
+    },
+    "hoenn_momentum": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "attack_up_1",
+          "duration": 1.7
+        }
+      ]
+    },
+    "hoenn_fortification": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "defense_up_1",
+          "duration": 1.7
+        }
+      ]
+    },
+    "hoenn_cover": {
+      "effects": [
+        {
+          "kind": "status",
+          "target": "ally",
+          "status": "partner_guard",
+          "duration": 1.7
+        }
+      ]
+    },
     "verdant_mend": {
       "effects": [
         {
@@ -492,6 +532,48 @@
     }
   },
   "forms": {
+    "treecko": "hoenn_quickening",
+    "grovyle": "hoenn_quickening",
+    "sceptile": "hoenn_quickening",
+    "torchic": "hoenn_momentum",
+    "combusken": "hoenn_momentum",
+    "blaziken": "hoenn_momentum",
+    "mudkip": "hoenn_fortification",
+    "marshtomp": "hoenn_fortification",
+    "swampert": "hoenn_fortification",
+    "ralts": "hoenn_cover",
+    "kirlia": "hoenn_cover",
+    "gardevoir": "hoenn_cover",
+    "bagon": "hoenn_quickening",
+    "shelgon": "hoenn_quickening",
+    "salamence": "hoenn_quickening",
+    "absol": "hoenn_momentum",
+    "trapinch": "hoenn_quickening",
+    "vibrava": "hoenn_quickening",
+    "flygon": "hoenn_quickening",
+    "beldum": "hoenn_fortification",
+    "metang": "hoenn_fortification",
+    "metagross": "hoenn_fortification",
+    "feebas": "hoenn_cover",
+    "milotic": "hoenn_cover",
+    "aron": "hoenn_fortification",
+    "lairon": "hoenn_fortification",
+    "aggron": "hoenn_fortification",
+    "swablu": "hoenn_quickening",
+    "altaria": "hoenn_quickening",
+    "shroomish": "hoenn_momentum",
+    "breloom": "hoenn_momentum",
+    "shuppet": "hoenn_momentum",
+    "banette": "hoenn_momentum",
+    "mawile": "hoenn_cover",
+    "sableye": "hoenn_quickening",
+    "latias": "hoenn_cover",
+    "latios": "hoenn_momentum",
+    "jirachi": "hoenn_cover",
+    "kyogre": "hoenn_cover",
+    "groudon": "hoenn_fortification",
+    "rayquaza": "hoenn_quickening",
+    "deoxys": "hoenn_quickening",
     "ivysaur": "verdant_mend",
     "gloom": "verdant_mend",
     "exeggutor": "verdant_mend",

@@ -1,0 +1,12 @@
+{
+  "family_id": "groudon",
+  "role": "defender",
+  "batch": "hoenn",
+  "forms": {
+    "groudon": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser"
+    }
+  }
+}

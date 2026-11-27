@@ -69,6 +69,8 @@
     "res://data/johto/0246_larvitar.json",
     "res://data/johto/0249_lugia.json",
     "res://data/johto/0250_ho-oh.json",
-    "res://data/johto/0251_celebi.json"
+    "res://data/johto/0251_celebi.json",
+    "res://data/hoenn/first_wave.json",
+    "res://data/hoenn/popular_routes.json"
   ]
 }

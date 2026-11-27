@@ -1,0 +1,17 @@
+{
+  "family_id": "swablu",
+  "role": "supporter",
+  "batch": "hoenn",
+  "forms": {
+    "swablu": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    },
+    "altaria": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

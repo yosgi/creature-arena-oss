@@ -1,0 +1,12 @@
+{
+  "family_id": "kyogre",
+  "role": "attacker",
+  "batch": "hoenn",
+  "forms": {
+    "kyogre": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "artillery"
+    }
+  }
+}

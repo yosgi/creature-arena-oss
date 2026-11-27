@@ -65,6 +65,72 @@
     "zapdos": {"attack_mult": 1.057, "hp_mult": 1.043}
   },
   "routes": {
+    "trapinch": {
+      "move": "adventure_hoenn_dune_crosswind"
+    },
+    "beldum": {
+      "move": "adventure_hoenn_iron_clamp"
+    },
+    "feebas": {
+      "move": "adventure_hoenn_quiet_pool"
+    },
+    "aron": {
+      "move": "adventure_hoenn_plate_brace"
+    },
+    "swablu": {
+      "move": "adventure_hoenn_silk_crosswind"
+    },
+    "shroomish": {
+      "move": "adventure_hoenn_spring_hook"
+    },
+    "shuppet": {
+      "move": "adventure_hoenn_ghost_stitch"
+    },
+    "mawile": {
+      "move": "adventure_hoenn_jaw_grapple"
+    },
+    "sableye": {
+      "move": "adventure_hoenn_gem_misdirection"
+    },
+    "latias": {
+      "move": "adventure_hoenn_wing_crossing"
+    },
+    "latios": {
+      "move": "adventure_hoenn_blue_flank"
+    },
+    "jirachi": {
+      "move": "adventure_hoenn_star_mark"
+    },
+    "kyogre": {
+      "move": "adventure_hoenn_cross_current"
+    },
+    "groudon": {
+      "move": "adventure_hoenn_magma_vent"
+    },
+    "rayquaza": {
+      "move": "adventure_hoenn_air_coil"
+    },
+    "deoxys": {
+      "move": "adventure_hoenn_shear_step"
+    },
+    "treecko": {
+      "move": "adventure_hoenn_leaf_step"
+    },
+    "torchic": {
+      "move": "adventure_hoenn_furnace_step"
+    },
+    "mudkip": {
+      "move": "adventure_hoenn_mudflat"
+    },
+    "ralts": {
+      "move": "adventure_hoenn_prism_intercept"
+    },
+    "bagon": {
+      "move": "adventure_hoenn_wing_swerve"
+    },
+    "absol": {
+      "move": "adventure_hoenn_shadow_wait"
+    },
     "caterpie": {"move": "adventure_silk_snare", "forms": {"butterfree": "adventure_powder_wake"}},
     "geodude": {"move": "adventure_shell_roll"},
     "farfetchd": {"move": "adventure_leek_riposte"},
@@ -142,6 +208,16 @@
     "larvitar": {"johto_larvitar_rock_throw": "adventure_bank_shard"}
   },
   "followups": {
+    "blaziken": {
+      "source": "hoenn_flame_kick",
+      "move": "hoenn_flame_kick",
+      "strike": "hoenn_flame_return",
+      "style": "kick",
+      "charges": 1,
+      "seconds": 1.25,
+      "delay": 0.21,
+      "scale": 0.68
+    },
     "ursaring": {"source": "adventure_den_brace", "move": "johto_ursaring_hammer_arm", "style": "rage_hook", "charges": 1, "seconds": 4.6, "delay": 0.17, "scale": 0.62},
     "beedrill": {"source": "adventure_stinger_focus", "move": "canon_poison_jab@beedrill", "style": "flank_sting", "charges": 1, "seconds": 5.5, "delay": 0.17, "scale": 0.46},
     "nidoking": {"source": "adventure_horn_brace", "move": "canon_megahorn@nidoking", "style": "horn_shove", "charges": 1, "seconds": 5.5, "delay": 0.19, "scale": 0.64},
@@ -211,6 +287,398 @@
     "espeon": {"johto_espeon_dazzling_gleam": {"kind": "melee", "range": 100, "pattern": {"kind": "cleave", "reach": 100, "arc": 104, "scale": 1.0}}}
   },
   "moves": {
+    "adventure_hoenn_dune_crosswind": {
+      "display_name": "Dune Crosswind",
+      "kind": "projectile",
+      "type": "ground",
+      "power": 9,
+      "range": 154,
+      "windup": 0.32,
+      "cooldown": 6.3,
+      "crosswind_deg": 24,
+      "sfx": "cast_swish",
+      "pattern": {
+        "kind": "bomb",
+        "radius": 63,
+        "delay": 0.35,
+        "field": "sand_trap",
+        "field_duration": 5.2
+      }
+    },
+    "adventure_hoenn_iron_clamp": {
+      "display_name": "Iron Clamp",
+      "kind": "melee",
+      "type": "psychic",
+      "power": 21,
+      "range": 61,
+      "windup": 0.43,
+      "cooldown": 5.9,
+      "status": "rooted",
+      "duration": 0.62,
+      "sfx": "hit_heavy",
+      "approach_when_ready": true,
+      "pattern": {
+        "kind": "cleave",
+        "reach": 62,
+        "arc": 91,
+        "recovery": 0.41
+      }
+    },
+    "adventure_hoenn_quiet_pool": {
+      "display_name": "Quiet Pool",
+      "kind": "heal",
+      "type": "water",
+      "power": 0,
+      "range": 0,
+      "windup": 0.38,
+      "cooldown": 9.0,
+      "heal_pct": 0.084,
+      "status_target": "self",
+      "sfx": "shield",
+      "pattern": {
+        "kind": "ward",
+        "duration": 1.5,
+        "reduction": 0.24
+      }
+    },
+    "adventure_hoenn_plate_brace": {
+      "display_name": "Plate Brace",
+      "kind": "status",
+      "type": "steel",
+      "power": 0,
+      "range": 0,
+      "windup": 0.23,
+      "cooldown": 8.0,
+      "status": "defense_up_1",
+      "duration": 2.4,
+      "status_target": "self",
+      "sfx": "shield",
+      "pattern": {
+        "kind": "ward",
+        "duration": 1.85,
+        "reduction": 0.44,
+        "reprisal_window": 4,
+        "reprisal_push": 32
+      }
+    },
+    "adventure_hoenn_silk_crosswind": {
+      "display_name": "Silk Crosswind",
+      "kind": "melee",
+      "type": "dragon",
+      "power": 15,
+      "range": 69,
+      "windup": 0.22,
+      "cooldown": 5.8,
+      "defense_followup": "hoenn_cloud_chimes",
+      "sfx": "cast_swish",
+      "pattern": {
+        "kind": "cleave",
+        "reach": 70,
+        "arc": 142,
+        "clear": 2,
+        "push": 23,
+        "recovery": 0.26
+      }
+    },
+    "adventure_hoenn_spring_hook": {
+      "display_name": "Spring Hook",
+      "kind": "dash",
+      "type": "fighting",
+      "power": 21,
+      "range": 108,
+      "windup": 0.23,
+      "cooldown": 5.0,
+      "dash_speed": 595,
+      "dash_min_edge": 13,
+      "impact_fx": "speed_hit",
+      "pattern": {
+        "kind": "dash",
+        "distance": 110,
+        "recovery": 0.35
+      }
+    },
+    "adventure_hoenn_ghost_stitch": {
+      "display_name": "Ghost Stitch",
+      "kind": "melee",
+      "type": "ghost",
+      "power": 15,
+      "range": 72,
+      "windup": 0.25,
+      "cooldown": 5.4,
+      "approach_when_ready": true,
+      "sfx": "cast_swish",
+      "pattern": {
+        "kind": "thrust",
+        "reach": 72,
+        "width": 35,
+        "pull": 24,
+        "tether_seconds": 1.12,
+        "pull_seconds": 0.3,
+        "tether_limit": 113,
+        "retreat_on_hit": 14,
+        "recovery": 0.31
+      }
+    },
+    "adventure_hoenn_jaw_grapple": {
+      "display_name": "Jaw Grapple",
+      "kind": "melee",
+      "type": "steel",
+      "power": 20,
+      "range": 60,
+      "windup": 0.31,
+      "cooldown": 5.7,
+      "approach_when_ready": true,
+      "impact_fx": "crush_jaw",
+      "sfx": "hit_heavy",
+      "pattern": {
+        "kind": "cleave",
+        "reach": 60,
+        "arc": 81,
+        "throw": true,
+        "recovery": 0.32
+      }
+    },
+    "adventure_hoenn_gem_misdirection": {
+      "display_name": "Gem Misdirection",
+      "kind": "status",
+      "type": "ghost",
+      "power": 0,
+      "range": 0,
+      "windup": 0.1,
+      "cooldown": 5.9,
+      "status_target": "self",
+      "evade_distance": 76,
+      "evade_action_grace": 0.91,
+      "defense_followup": "hoenn_gem_bank",
+      "sfx": "cast_swish"
+    },
+    "adventure_hoenn_wing_crossing": {
+      "display_name": "Wing Crossing",
+      "kind": "status",
+      "type": "psychic",
+      "power": 0,
+      "range": 0,
+      "windup": 0.09,
+      "cooldown": 5.6,
+      "status_target": "self",
+      "evade_distance": 73,
+      "evade_action_grace": 0.72,
+      "defense_followup": "hoenn_wing_return",
+      "sfx": "cast_swish"
+    },
+    "adventure_hoenn_blue_flank": {
+      "display_name": "Blue Flank",
+      "kind": "dash",
+      "type": "dragon",
+      "power": 16,
+      "range": 114,
+      "windup": 0.25,
+      "cooldown": 5.2,
+      "dash_speed": 583,
+      "dash_min_edge": 15,
+      "impact_fx": "wing_rush",
+      "pattern": {
+        "kind": "dash",
+        "distance": 111,
+        "side_step": 28,
+        "recovery": 0.34
+      }
+    },
+    "adventure_hoenn_star_mark": {
+      "display_name": "Star Mark",
+      "kind": "projectile",
+      "type": "steel",
+      "power": 19,
+      "range": 152,
+      "windup": 0.33,
+      "cooldown": 5.7,
+      "status": "slow",
+      "duration": 1.15,
+      "sfx": "hit_heavy",
+      "pattern": {
+        "kind": "bomb",
+        "radius": 57,
+        "delay": 0.43
+      }
+    },
+    "adventure_hoenn_cross_current": {
+      "display_name": "Cross Current",
+      "kind": "projectile",
+      "type": "water",
+      "power": 23,
+      "range": 173,
+      "windup": 0.34,
+      "cooldown": 5.9,
+      "sfx": "cast_swish",
+      "pattern": {
+        "kind": "ribbon",
+        "delay": 0.26,
+        "reach": 173,
+        "width": 45,
+        "interval": 0.41,
+        "scale": 0.68,
+        "finisher_scale": 0.58
+      }
+    },
+    "adventure_hoenn_magma_vent": {
+      "display_name": "Magma Vent",
+      "kind": "projectile",
+      "type": "fire",
+      "power": 13,
+      "range": 127,
+      "windup": 0.34,
+      "cooldown": 6.8,
+      "sfx": "hit_heavy",
+      "pattern": {
+        "kind": "bomb",
+        "radius": 61,
+        "delay": 0.45,
+        "field": "ember_pool",
+        "field_duration": 3.7,
+        "ridge_seconds": 1.6
+      }
+    },
+    "adventure_hoenn_air_coil": {
+      "display_name": "Air Coil",
+      "kind": "melee",
+      "type": "flying",
+      "power": 19,
+      "range": 65,
+      "windup": 0.27,
+      "cooldown": 6.2,
+      "sfx": "cast_swish",
+      "pattern": {
+        "kind": "orbiting_blades",
+        "reach": 65,
+        "duration": 2.1,
+        "interval": 0.35,
+        "scale": 0.23,
+        "wind_coil": true
+      }
+    },
+    "adventure_hoenn_shear_step": {
+      "display_name": "Shear Step",
+      "kind": "dash",
+      "type": "psychic",
+      "power": 20,
+      "range": 117,
+      "windup": 0.24,
+      "cooldown": 5.25,
+      "dash_speed": 631,
+      "dash_min_edge": 12,
+      "impact_fx": "rapid_cross",
+      "pattern": {
+        "kind": "dash",
+        "distance": 116,
+        "side_step": 26,
+        "recovery": 0.35,
+        "trail": {
+          "delay": 0.42,
+          "width": 25,
+          "scale": 0.43
+        }
+      }
+    },
+    "adventure_hoenn_leaf_step": {
+      "display_name": "Canopy Step",
+      "kind": "status",
+      "type": "grass",
+      "power": 0,
+      "range": 0,
+      "windup": 0.1,
+      "cooldown": 5.8,
+      "evade_distance": 80,
+      "evade_action_grace": 0.84,
+      "defense_followup": "hoenn_leaf_edge",
+      "status_target": "self",
+      "sfx": "cast_swish"
+    },
+    "adventure_hoenn_furnace_step": {
+      "display_name": "Furnace Step",
+      "kind": "melee",
+      "type": "fighting",
+      "power": 13.5,
+      "range": 55,
+      "windup": 0.21,
+      "cooldown": 5.5,
+      "sfx": "cast_swish",
+      "pattern": {
+        "kind": "cleave",
+        "reach": 58,
+        "arc": 114,
+        "clear": 1,
+        "recovery": 0.26
+      }
+    },
+    "adventure_hoenn_mudflat": {
+      "display_name": "Mudflat",
+      "kind": "projectile",
+      "type": "ground",
+      "power": 9,
+      "range": 121,
+      "windup": 0.27,
+      "cooldown": 5.65,
+      "sfx": "hit_heavy",
+      "pattern": {
+        "kind": "bomb",
+        "radius": 67,
+        "delay": 0.28,
+        "field": "mudflat",
+        "field_duration": 3.6
+      }
+    },
+    "adventure_hoenn_prism_intercept": {
+      "display_name": "Prism Intercept",
+      "kind": "melee",
+      "type": "psychic",
+      "power": 8,
+      "range": 69,
+      "windup": 0.17,
+      "cooldown": 5.6,
+      "defense_followup": "hoenn_prism_reply",
+      "sfx": "shield",
+      "pattern": {
+        "kind": "cleave",
+        "reach": 72,
+        "arc": 150,
+        "clear": 1,
+        "reflect": 0.8,
+        "recovery": 0.22
+      }
+    },
+    "adventure_hoenn_wing_swerve": {
+      "display_name": "Wing Swerve",
+      "kind": "dash",
+      "type": "flying",
+      "power": 15.5,
+      "range": 122,
+      "windup": 0.33,
+      "cooldown": 5.1,
+      "dash_speed": 530,
+      "dash_min_edge": 17,
+      "impact_fx": "wing_rush",
+      "pattern": {
+        "kind": "dash",
+        "distance": 118,
+        "side_step": 24,
+        "recovery": 0.4
+      }
+    },
+    "adventure_hoenn_shadow_wait": {
+      "display_name": "Shadow Feint",
+      "kind": "status",
+      "type": "dark",
+      "power": 0,
+      "range": 0,
+      "windup": 0.09,
+      "cooldown": 5.7,
+      "evade_distance": 72,
+      "evade_action_grace": 0.94,
+      "dodge_reply_cooldown_reduction": 1.1,
+      "defense_followup": "hoenn_shadow_answer",
+      "status_target": "self",
+      "sfx": "cast_swish"
+    },
     "adventure_silk_snare": {"display_name": "SILK SNARE", "kind": "projectile", "type": "bug", "power": 9, "range": 135, "cooldown": 5.2, "windup": 0.27, "status": "rooted", "duration": 0.57, "pattern": {"kind": "dart", "speed": 349, "hit_radius": 7, "shape": "vine_coil"}},
     "adventure_powder_wake": {"display_name": "POWDER WAKE", "kind": "projectile", "type": "bug", "power": 12, "range": 163, "cooldown": 4.5, "windup": 0.26, "status": "slow", "duration": 2.0, "pattern": {"kind": "fan", "count": 5, "spread": 43, "scale": 0.29, "speed": 308, "hit_radius": 9, "shape": "pollen"}},
     "adventure_shell_roll": {"display_name": "SHELL ROLL", "kind": "dash", "type": "rock", "power": 16, "range": 113, "cooldown": 5.2, "windup": 0.42, "pattern": {"kind": "dash", "distance": 113, "push": 24, "recovery": 0.31}, "dash_speed": 470, "dash_min_edge": 11, "impact_fx": "plate_slam", "sfx": "hit_heavy"},

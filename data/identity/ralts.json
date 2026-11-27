@@ -1,0 +1,22 @@
+{
+  "family_id": "ralts",
+  "role": "supporter",
+  "batch": "hoenn",
+  "forms": {
+    "ralts": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    },
+    "kirlia": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller"
+    },
+    "gardevoir": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

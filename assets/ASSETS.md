@@ -13,6 +13,8 @@
 
 ## 宝可梦角色素材
 
+丰缘首批公开 22 条进化线，共 42 个形态。动作取自同一 PMD SpriteCollab 本地快照，每个角色目录附带原始 `AnimData.xml` 和 `credits.txt`，按运行所需导入动画。
+
 第二世代全国图鉴编号 152–251 共 100 个形态均已接入。每个目录均保留原始 `credits.txt` 与 `AnimData.xml`，只导入实际使用的动作。具体动作回退与来源见 [第二世代接入记录](../docs/johto_roster_rollout.md)。
 
 四个初始测试角色均有 `Walk`、`Idle`、`Attack`、`Pain`、`HitGround` 五组动画。第一世代 151 个编号形态已接入；部分没有 `Pain` / `HitGround`，运行时依次使用 `Hurt` / `Faint`，仍无倒地帧时以 `Sleep` 姿态配合淡出。PNG 的 8 行对应 8 个朝向，每行动画帧数可从同目录的 `AnimData.xml` 读取，不能假设所有角色都是同一帧数。另保留 `*-Offsets.png` 和 `*-Shadow.png`，方便后续对齐身体和阴影。实际 `credits.txt` 表明这四组是 **CHUNSOFT 官方原作图**。

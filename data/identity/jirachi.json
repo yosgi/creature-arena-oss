@@ -1,0 +1,12 @@
+{
+  "family_id": "jirachi",
+  "role": "supporter",
+  "batch": "hoenn",
+  "forms": {
+    "jirachi": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

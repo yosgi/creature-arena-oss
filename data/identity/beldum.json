@@ -1,0 +1,22 @@
+{
+  "family_id": "beldum",
+  "role": "all_rounder",
+  "batch": "hoenn",
+  "forms": {
+    "beldum": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser"
+    },
+    "metang": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser"
+    },
+    "metagross": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "bruiser"
+    }
+  }
+}

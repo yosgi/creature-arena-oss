@@ -1,0 +1,12 @@
+{
+  "family_id": "mawile",
+  "role": "defender",
+  "batch": "hoenn",
+  "forms": {
+    "mawile": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser"
+    }
+  }
+}

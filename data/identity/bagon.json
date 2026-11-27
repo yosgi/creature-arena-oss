@@ -1,0 +1,22 @@
+{
+  "family_id": "bagon",
+  "role": "all_rounder",
+  "batch": "hoenn",
+  "forms": {
+    "bagon": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger"
+    },
+    "shelgon": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "charger"
+    },
+    "salamence": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "charger"
+    }
+  }
+}

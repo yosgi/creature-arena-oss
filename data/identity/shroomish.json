@@ -1,0 +1,17 @@
+{
+  "family_id": "shroomish",
+  "role": "speedster",
+  "batch": "hoenn",
+  "forms": {
+    "shroomish": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    },
+    "breloom": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

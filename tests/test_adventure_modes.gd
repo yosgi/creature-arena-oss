@@ -119,8 +119,16 @@ func _test_move_gallery_coverage() -> void:
 		if not unit.signature_move_id.is_empty():
 			expected.push_front(unit.signature_move_id)
 		var clips: Array = entries.get(unit.form_id, [])
-		_check(clips.map(func(clip: Dictionary) -> String: return clip["id"]) == expected,
+		var playable := clips.filter(func(clip: Dictionary) -> bool: return not clip.has("scenario"))
+		_check(playable.map(func(clip: Dictionary) -> String: return clip["id"]) == expected,
 			"the move gallery has the playable moves for %s" % unit.form_id)
+		var examples := {}
+		for clip in clips:
+			if clip.has("scenario"):
+				var case_id: String = clip["id"]
+				_check(clip.get("effect_id", "") in expected and not examples.has(case_id),
+					"the gallery example %s is unique and demonstrates a playable move" % case_id)
+				examples[case_id] = true
 	_check(entries.size() == final_forms.size(), "the move gallery only includes final forms of released Adventure routes")
 
 

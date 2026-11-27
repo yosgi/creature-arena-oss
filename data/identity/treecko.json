@@ -1,0 +1,22 @@
+{
+  "family_id": "treecko",
+  "role": "speedster",
+  "batch": "hoenn",
+  "forms": {
+    "treecko": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    },
+    "grovyle": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker"
+    },
+    "sceptile": {
+      "stage": 3,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

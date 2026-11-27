@@ -1,0 +1,12 @@
+{
+  "family_id": "rayquaza",
+  "role": "all_rounder",
+  "batch": "hoenn",
+  "forms": {
+    "rayquaza": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger"
+    }
+  }
+}

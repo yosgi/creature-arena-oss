@@ -1,0 +1,12 @@
+{
+  "family_id": "latios",
+  "role": "attacker",
+  "batch": "hoenn",
+  "forms": {
+    "latios": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "artillery"
+    }
+  }
+}

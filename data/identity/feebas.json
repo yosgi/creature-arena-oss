@@ -1,0 +1,17 @@
+{
+  "family_id": "feebas",
+  "role": "supporter",
+  "batch": "hoenn",
+  "forms": {
+    "feebas": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    },
+    "milotic": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}
