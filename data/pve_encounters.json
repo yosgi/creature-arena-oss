@@ -936,9 +936,9 @@
           "defense": 1.0
         },
         "hard": {
-          "hp": 1.06,
-          "attack": 1.04,
-          "defense": 1.02
+          "hp": 1.03,
+          "attack": 1.02,
+          "defense": 1.0
         }
       }
     },
