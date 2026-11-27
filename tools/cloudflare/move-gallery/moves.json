@@ -2902,5 +2902,1225 @@
     "dex": 251,
     "name": "时拉比",
     "english": "Celebi"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_canopy_cross",
+        "name": "裂林回斩",
+        "english": "Canopy Cross",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/254-sceptile-hoenn_canopy_cross-a094adb94db0.webp",
+        "still": "clips/254-sceptile-hoenn_canopy_cross-a094adb94db0-still.webp"
+      },
+      {
+        "id": "hoenn_leaf_dash",
+        "name": "掠叶闪",
+        "english": "Leafline Dash",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/254-sceptile-hoenn_leaf_dash-506fa1863bd1.webp",
+        "still": "clips/254-sceptile-hoenn_leaf_dash-506fa1863bd1-still.webp"
+      },
+      {
+        "id": "hoenn_leaf_edge",
+        "name": "叶缘切",
+        "english": "Leaf Edge",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/254-sceptile-hoenn_leaf_edge-5cf354f2e6bd.webp",
+        "still": "clips/254-sceptile-hoenn_leaf_edge-5cf354f2e6bd-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_leaf_step",
+        "name": "叶隐步",
+        "english": "Canopy Step",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/254-sceptile-adventure_hoenn_leaf_step-c9c467db8d8a.webp",
+        "still": "clips/254-sceptile-adventure_hoenn_leaf_step-c9c467db8d8a-still.webp"
+      }
+    ],
+    "id": "sceptile",
+    "dex": 254,
+    "name": "蜥蜴王",
+    "english": "Sceptile"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_furnace_finish",
+        "name": "引火重踢",
+        "english": "Furnace Finish",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/257-blaziken-hoenn_furnace_finish-f40147cf0e22.webp",
+        "still": "clips/257-blaziken-hoenn_furnace_finish-f40147cf0e22-still.webp"
+      },
+      {
+        "id": "hoenn_heel_spark",
+        "name": "烬踏",
+        "english": "Heel Spark",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/257-blaziken-hoenn_heel_spark-a9214143c920.webp",
+        "still": "clips/257-blaziken-hoenn_heel_spark-a9214143c920-still.webp"
+      },
+      {
+        "id": "hoenn_flame_kick",
+        "name": "燃踢",
+        "english": "Ember Kick",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/257-blaziken-hoenn_flame_kick-cccdb5151b46.webp",
+        "still": "clips/257-blaziken-hoenn_flame_kick-cccdb5151b46-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_furnace_step",
+        "name": "截焰架",
+        "english": "Furnace Step",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/257-blaziken-adventure_hoenn_furnace_step-ab5047055c60.webp",
+        "still": "clips/257-blaziken-adventure_hoenn_furnace_step-ab5047055c60-still.webp"
+      }
+    ],
+    "id": "blaziken",
+    "dex": 257,
+    "name": "火焰鸡",
+    "english": "Blaziken"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_flood_break",
+        "name": "破堤浪",
+        "english": "Flood Break",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/260-swampert-hoenn_flood_break-17b621109365.webp",
+        "still": "clips/260-swampert-hoenn_flood_break-17b621109365-still.webp"
+      },
+      {
+        "id": "hoenn_silt_pellet",
+        "name": "淤泥弹",
+        "english": "Silt Pellet",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/260-swampert-hoenn_silt_pellet-e938feed9b68.webp",
+        "still": "clips/260-swampert-hoenn_silt_pellet-e938feed9b68-still.webp"
+      },
+      {
+        "id": "hoenn_mud_ram",
+        "name": "贴地泥撞",
+        "english": "Mud Ram",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/260-swampert-hoenn_mud_ram-0930b5943954.webp",
+        "still": "clips/260-swampert-hoenn_mud_ram-0930b5943954-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_mudflat",
+        "name": "泥水滩",
+        "english": "Mudflat",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/260-swampert-adventure_hoenn_mudflat-19c77353b913.webp",
+        "still": "clips/260-swampert-adventure_hoenn_mudflat-19c77353b913-still.webp"
+      }
+    ],
+    "id": "swampert",
+    "dex": 260,
+    "name": "巨沼怪",
+    "english": "Swampert"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_prism_bloom",
+        "name": "棱光绽阵",
+        "english": "Prism Bloom",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/282-gardevoir-hoenn_prism_bloom-c76d8ce6967b.webp",
+        "still": "clips/282-gardevoir-hoenn_prism_bloom-c76d8ce6967b-still.webp"
+      },
+      {
+        "id": "hoenn_prism_reply",
+        "name": "棱光回击",
+        "english": "Prism Reply",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/282-gardevoir-hoenn_prism_reply-82d5e3551ab4.webp",
+        "still": "clips/282-gardevoir-hoenn_prism_reply-82d5e3551ab4-still.webp"
+      },
+      {
+        "id": "hoenn_prism_ward",
+        "name": "护棱阵",
+        "english": "Prism Ward",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/282-gardevoir-hoenn_prism_ward-f1b5b82a9d46.webp",
+        "still": "clips/282-gardevoir-hoenn_prism_ward-f1b5b82a9d46-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_prism_intercept",
+        "name": "截光反震",
+        "english": "Prism Intercept",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/282-gardevoir-adventure_hoenn_prism_intercept-2a66278b58e4.webp",
+        "still": "clips/282-gardevoir-adventure_hoenn_prism_intercept-2a66278b58e4-still.webp"
+      }
+    ],
+    "id": "gardevoir",
+    "dex": 282,
+    "name": "沙奈朵",
+    "english": "Gardevoir"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_spring_finish",
+        "name": "弹簧重拳",
+        "english": "Spring Finish",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/286-breloom-hoenn_spring_finish-d1cd4125523d.webp",
+        "still": "clips/286-breloom-hoenn_spring_finish-d1cd4125523d-still.webp"
+      },
+      {
+        "id": "hoenn_mushroom_feint",
+        "name": "菇拳连点",
+        "english": "Mushroom Feint",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/286-breloom-hoenn_mushroom_feint-5964dde4966c.webp",
+        "still": "clips/286-breloom-hoenn_mushroom_feint-5964dde4966c-still.webp"
+      },
+      {
+        "id": "hoenn_spore_patch",
+        "name": "定足孢团",
+        "english": "Spore Patch",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/286-breloom-hoenn_spore_patch-849c7a08614d.webp",
+        "still": "clips/286-breloom-hoenn_spore_patch-849c7a08614d-still.webp",
+        "effect_id": "hoenn_spore_patch",
+        "scenario": "",
+        "example": {
+          "english": "Step on a pod and slow down",
+          "name": "踩到孢团后减速"
+        }
+      },
+      {
+        "id": "hoenn_spore_patch--counter",
+        "name": "定足孢团",
+        "english": "Spore Patch",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/286-breloom-hoenn_spore_patch--counter-a327603ab97b.webp",
+        "still": "clips/286-breloom-hoenn_spore_patch--counter-a327603ab97b-still.webp",
+        "effect_id": "hoenn_spore_patch",
+        "scenario": "counter",
+        "example": {
+          "english": "Shoot a spore pod",
+          "name": "轻弹击破孢团"
+        }
+      },
+      {
+        "id": "adventure_hoenn_spring_hook",
+        "name": "弹步上勾",
+        "english": "Spring Hook",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/286-breloom-adventure_hoenn_spring_hook-3627e9cbb892.webp",
+        "still": "clips/286-breloom-adventure_hoenn_spring_hook-3627e9cbb892-still.webp"
+      }
+    ],
+    "id": "breloom",
+    "dex": 286,
+    "name": "斗笠菇",
+    "english": "Breloom"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_faceted_ring",
+        "name": "晶环裂场",
+        "english": "Faceted Ring",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/302-sableye-hoenn_faceted_ring-038d9d59c251.webp",
+        "still": "clips/302-sableye-hoenn_faceted_ring-038d9d59c251-still.webp"
+      },
+      {
+        "id": "hoenn_gem_bank",
+        "name": "折角宝晶",
+        "english": "Gem Bank",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/302-sableye-hoenn_gem_bank-d0dcd68a7663.webp",
+        "still": "clips/302-sableye-hoenn_gem_bank-d0dcd68a7663-still.webp"
+      },
+      {
+        "id": "hoenn_glint_counter",
+        "name": "晶面反截",
+        "english": "Glint Counter",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/302-sableye-hoenn_glint_counter-4f27cfc91ec6.webp",
+        "still": "clips/302-sableye-hoenn_glint_counter-4f27cfc91ec6-still.webp",
+        "effect_id": "hoenn_glint_counter",
+        "scenario": "",
+        "example": {
+          "english": "Two reflections",
+          "name": "两次反弹"
+        }
+      },
+      {
+        "id": "hoenn_glint_counter--counter",
+        "name": "晶面反截",
+        "english": "Glint Counter",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/302-sableye-hoenn_glint_counter--counter-766b47779efc.webp",
+        "still": "clips/302-sableye-hoenn_glint_counter--counter-766b47779efc-still.webp",
+        "effect_id": "hoenn_glint_counter",
+        "scenario": "counter",
+        "example": {
+          "english": "Heavy shot passes",
+          "name": "重弹穿过"
+        }
+      },
+      {
+        "id": "adventure_hoenn_gem_misdirection",
+        "name": "残影骗弹",
+        "english": "Gem Misdirection",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/302-sableye-adventure_hoenn_gem_misdirection-611296eebc30.webp",
+        "still": "clips/302-sableye-adventure_hoenn_gem_misdirection-611296eebc30-still.webp"
+      }
+    ],
+    "id": "sableye",
+    "dex": 302,
+    "name": "勾魂眼",
+    "english": "Sableye"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_iron_pivot",
+        "name": "巨颚回扭",
+        "english": "Iron Pivot",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/303-mawile-hoenn_iron_pivot-f3f35b3dbb8e.webp",
+        "still": "clips/303-mawile-hoenn_iron_pivot-f3f35b3dbb8e-still.webp",
+        "effect_id": "hoenn_iron_pivot",
+        "scenario": "",
+        "example": {
+          "english": "Throw completes",
+          "name": "重摔完成"
+        }
+      },
+      {
+        "id": "hoenn_iron_pivot--counter",
+        "name": "巨颚回扭",
+        "english": "Iron Pivot",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/303-mawile-hoenn_iron_pivot--counter-e9d4e80fc61c.webp",
+        "still": "clips/303-mawile-hoenn_iron_pivot--counter-e9d4e80fc61c-still.webp",
+        "effect_id": "hoenn_iron_pivot",
+        "scenario": "counter",
+        "example": {
+          "english": "Teammate rescue",
+          "name": "队友救援"
+        }
+      },
+      {
+        "id": "hoenn_jaw_sweep",
+        "name": "颚缘旋甩",
+        "english": "Jaw Sweep",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/303-mawile-hoenn_jaw_sweep-fcab166db37a.webp",
+        "still": "clips/303-mawile-hoenn_jaw_sweep-fcab166db37a-still.webp"
+      },
+      {
+        "id": "hoenn_false_opening",
+        "name": "虚位让步",
+        "english": "False Opening",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/303-mawile-hoenn_false_opening-ef8e192c9df6.webp",
+        "still": "clips/303-mawile-hoenn_false_opening-ef8e192c9df6-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_jaw_grapple",
+        "name": "锁颚摔",
+        "english": "Jaw Grapple",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/303-mawile-adventure_hoenn_jaw_grapple-d555b0d6338a.webp",
+        "still": "clips/303-mawile-adventure_hoenn_jaw_grapple-d555b0d6338a-still.webp"
+      }
+    ],
+    "id": "mawile",
+    "dex": 303,
+    "name": "大嘴娃",
+    "english": "Mawile"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_breakwall",
+        "name": "破阵重甲",
+        "english": "Breakwall",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/306-aggron-hoenn_breakwall-5c49b6e3862c.webp",
+        "still": "clips/306-aggron-hoenn_breakwall-5c49b6e3862c-still.webp"
+      },
+      {
+        "id": "hoenn_plate_backhand",
+        "name": "钢甲横击",
+        "english": "Plate Backhand",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/306-aggron-hoenn_plate_backhand-a3e00d6a1016.webp",
+        "still": "clips/306-aggron-hoenn_plate_backhand-a3e00d6a1016-still.webp"
+      },
+      {
+        "id": "hoenn_rampart_ram",
+        "name": "铁垒推撞",
+        "english": "Rampart Ram",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/306-aggron-hoenn_rampart_ram-844d84bb0b78.webp",
+        "still": "clips/306-aggron-hoenn_rampart_ram-844d84bb0b78-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_plate_brace",
+        "name": "重甲架势",
+        "english": "Plate Brace",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/306-aggron-adventure_hoenn_plate_brace-192bf15923c3.webp",
+        "still": "clips/306-aggron-adventure_hoenn_plate_brace-192bf15923c3-still.webp",
+        "effect_id": "adventure_hoenn_plate_brace",
+        "scenario": "",
+        "example": {
+          "english": "Charge and ram",
+          "name": "正面蓄力反撞"
+        }
+      },
+      {
+        "id": "adventure_hoenn_plate_brace--counter",
+        "name": "重甲架势",
+        "english": "Plate Brace",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/306-aggron-adventure_hoenn_plate_brace--counter-a801617d49e0.webp",
+        "still": "clips/306-aggron-adventure_hoenn_plate_brace--counter-a801617d49e0-still.webp",
+        "effect_id": "adventure_hoenn_plate_brace",
+        "scenario": "counter",
+        "example": {
+          "english": "Hit from behind",
+          "name": "背后受击"
+        }
+      }
+    ],
+    "id": "aggron",
+    "dex": 306,
+    "name": "波士可多拉",
+    "english": "Aggron"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_dune_fault",
+        "name": "横沙崩线",
+        "english": "Dune Fault",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/330-flygon-hoenn_dune_fault-accaca173b93.webp",
+        "still": "clips/330-flygon-hoenn_dune_fault-accaca173b93-still.webp"
+      },
+      {
+        "id": "hoenn_sand_fan",
+        "name": "侧风沙刃",
+        "english": "Sand Fan",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/330-flygon-hoenn_sand_fan-e30795d83dc4.webp",
+        "still": "clips/330-flygon-hoenn_sand_fan-e30795d83dc4-still.webp"
+      },
+      {
+        "id": "hoenn_dune_slip",
+        "name": "掠沙折步",
+        "english": "Dune Slip",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/330-flygon-hoenn_dune_slip-c6206b621ef6.webp",
+        "still": "clips/330-flygon-hoenn_dune_slip-c6206b621ef6-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_dune_crosswind",
+        "name": "横沙障",
+        "english": "Dune Crosswind",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/330-flygon-adventure_hoenn_dune_crosswind-54895908b30a.webp",
+        "still": "clips/330-flygon-adventure_hoenn_dune_crosswind-54895908b30a-still.webp",
+        "effect_id": "adventure_hoenn_dune_crosswind",
+        "scenario": "",
+        "example": {
+          "english": "Light shot bends",
+          "name": "轻弹偏转"
+        }
+      },
+      {
+        "id": "adventure_hoenn_dune_crosswind--counter",
+        "name": "横沙障",
+        "english": "Dune Crosswind",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/330-flygon-adventure_hoenn_dune_crosswind--counter-23d87819e23c.webp",
+        "still": "clips/330-flygon-adventure_hoenn_dune_crosswind--counter-23d87819e23c-still.webp",
+        "effect_id": "adventure_hoenn_dune_crosswind",
+        "scenario": "counter",
+        "example": {
+          "english": "Heavy shot stays straight",
+          "name": "重弹直穿"
+        }
+      }
+    ],
+    "id": "flygon",
+    "dex": 330,
+    "name": "沙漠蜻蜓",
+    "english": "Flygon"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_cloud_hymn",
+        "name": "云海回响",
+        "english": "Cloud Hymn",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/334-altaria-hoenn_cloud_hymn-575c37c011c1.webp",
+        "still": "clips/334-altaria-hoenn_cloud_hymn-575c37c011c1-still.webp"
+      },
+      {
+        "id": "hoenn_cloud_chimes",
+        "name": "云翎三音",
+        "english": "Cloud Chimes",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/334-altaria-hoenn_cloud_chimes-ff5fb958a779.webp",
+        "still": "clips/334-altaria-hoenn_cloud_chimes-ff5fb958a779-still.webp",
+        "effect_id": "hoenn_cloud_chimes",
+        "scenario": "",
+        "example": {
+          "english": "Windup interrupted",
+          "name": "对手蓄力被打断"
+        }
+      },
+      {
+        "id": "hoenn_cloud_chimes--counter",
+        "name": "云翎三音",
+        "english": "Cloud Chimes",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/334-altaria-hoenn_cloud_chimes--counter-721d15cd3ba6.webp",
+        "still": "clips/334-altaria-hoenn_cloud_chimes--counter-721d15cd3ba6-still.webp",
+        "effect_id": "hoenn_cloud_chimes",
+        "scenario": "counter",
+        "example": {
+          "english": "Attack releases",
+          "name": "对手正常出招"
+        }
+      },
+      {
+        "id": "hoenn_cotton_cushion",
+        "name": "云棉护幕",
+        "english": "Cotton Cushion",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/334-altaria-hoenn_cotton_cushion-80c578f5e5bc.webp",
+        "still": "clips/334-altaria-hoenn_cotton_cushion-80c578f5e5bc-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_silk_crosswind",
+        "name": "绵翼拂风",
+        "english": "Silk Crosswind",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/334-altaria-adventure_hoenn_silk_crosswind-ea214bf68b8a.webp",
+        "still": "clips/334-altaria-adventure_hoenn_silk_crosswind-ea214bf68b8a-still.webp"
+      }
+    ],
+    "id": "altaria",
+    "dex": 334,
+    "name": "七夕青鸟",
+    "english": "Altaria"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_returning_whirlpool",
+        "name": "逆潮涡心",
+        "english": "Returning Whirlpool",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/350-milotic-hoenn_returning_whirlpool-9e118a626eee.webp",
+        "still": "clips/350-milotic-hoenn_returning_whirlpool-9e118a626eee-still.webp"
+      },
+      {
+        "id": "hoenn_tide_arc",
+        "name": "折潮",
+        "english": "Tide Arc",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/350-milotic-hoenn_tide_arc-8bf82460cf5e.webp",
+        "still": "clips/350-milotic-hoenn_tide_arc-8bf82460cf5e-still.webp"
+      },
+      {
+        "id": "hoenn_flowback_lane",
+        "name": "回卷水带",
+        "english": "Flowback Lane",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/350-milotic-hoenn_flowback_lane-6f9dede304ad.webp",
+        "still": "clips/350-milotic-hoenn_flowback_lane-6f9dede304ad-still.webp",
+        "effect_id": "hoenn_flowback_lane",
+        "scenario": "",
+        "example": {
+          "english": "Return bends light shot",
+          "name": "回卷扫偏轻弹"
+        }
+      },
+      {
+        "id": "hoenn_flowback_lane--counter",
+        "name": "回卷水带",
+        "english": "Flowback Lane",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/350-milotic-hoenn_flowback_lane--counter-6a0e4a297b51.webp",
+        "still": "clips/350-milotic-hoenn_flowback_lane--counter-6a0e4a297b51-still.webp",
+        "effect_id": "hoenn_flowback_lane",
+        "scenario": "counter",
+        "example": {
+          "english": "Heavy shot passes",
+          "name": "重弹直穿"
+        }
+      },
+      {
+        "id": "adventure_hoenn_quiet_pool",
+        "name": "澄水复苏",
+        "english": "Quiet Pool",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/350-milotic-adventure_hoenn_quiet_pool-f8d8239c8338.webp",
+        "still": "clips/350-milotic-adventure_hoenn_quiet_pool-f8d8239c8338-still.webp"
+      }
+    ],
+    "id": "milotic",
+    "dex": 350,
+    "name": "美纳斯",
+    "english": "Milotic"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_knot_break",
+        "name": "断线收影",
+        "english": "Knot Break",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/354-banette-hoenn_knot_break-882308575c46.webp",
+        "still": "clips/354-banette-hoenn_knot_break-882308575c46-still.webp"
+      },
+      {
+        "id": "hoenn_loose_thread",
+        "name": "散线幽弹",
+        "english": "Loose Thread",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/354-banette-hoenn_loose_thread-ec3d30ce55b6.webp",
+        "still": "clips/354-banette-hoenn_loose_thread-ec3d30ce55b6-still.webp"
+      },
+      {
+        "id": "hoenn_stitched_seal",
+        "name": "缝影印",
+        "english": "Stitched Seal",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/354-banette-hoenn_stitched_seal-4357e2c08a84.webp",
+        "still": "clips/354-banette-hoenn_stitched_seal-4357e2c08a84-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_ghost_stitch",
+        "name": "锁影回缝",
+        "english": "Ghost Stitch",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/354-banette-adventure_hoenn_ghost_stitch-38700179734e.webp",
+        "still": "clips/354-banette-adventure_hoenn_ghost_stitch-38700179734e-still.webp",
+        "effect_id": "adventure_hoenn_ghost_stitch",
+        "scenario": "",
+        "example": {
+          "english": "Thread connects",
+          "name": "收线回拉"
+        }
+      },
+      {
+        "id": "adventure_hoenn_ghost_stitch--counter",
+        "name": "锁影回缝",
+        "english": "Ghost Stitch",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/354-banette-adventure_hoenn_ghost_stitch--counter-2f63d8bc97bc.webp",
+        "still": "clips/354-banette-adventure_hoenn_ghost_stitch--counter-2f63d8bc97bc-still.webp",
+        "effect_id": "adventure_hoenn_ghost_stitch",
+        "scenario": "counter",
+        "example": {
+          "english": "Cut the thread",
+          "name": "斩断影线"
+        }
+      }
+    ],
+    "id": "banette",
+    "dex": 354,
+    "name": "诅咒娃娃",
+    "english": "Banette"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_eclipse_edge",
+        "name": "残月断影",
+        "english": "Eclipse Edge",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/359-absol-hoenn_eclipse_edge-b8d644d65025.webp",
+        "still": "clips/359-absol-hoenn_eclipse_edge-b8d644d65025-still.webp"
+      },
+      {
+        "id": "hoenn_shadow_answer",
+        "name": "背锋回斩",
+        "english": "Shadow Answer",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/359-absol-hoenn_shadow_answer-939df8f3adf7.webp",
+        "still": "clips/359-absol-hoenn_shadow_answer-939df8f3adf7-still.webp"
+      },
+      {
+        "id": "hoenn_shadow_pursuit",
+        "name": "暗影擦步",
+        "english": "Shadow Pursuit",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/359-absol-hoenn_shadow_pursuit-da4a931dc096.webp",
+        "still": "clips/359-absol-hoenn_shadow_pursuit-da4a931dc096-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_shadow_wait",
+        "name": "伏影反步",
+        "english": "Shadow Feint",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/359-absol-adventure_hoenn_shadow_wait-8c33326391ab.webp",
+        "still": "clips/359-absol-adventure_hoenn_shadow_wait-8c33326391ab-still.webp"
+      }
+    ],
+    "id": "absol",
+    "dex": 359,
+    "name": "阿勃梭鲁",
+    "english": "Absol"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_crescent_dive",
+        "name": "弧翼俯冲",
+        "english": "Crescent Dive",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/373-salamence-hoenn_crescent_dive-14356a6e573b.webp",
+        "still": "clips/373-salamence-hoenn_crescent_dive-14356a6e573b-still.webp"
+      },
+      {
+        "id": "hoenn_wing_pressure",
+        "name": "翼压",
+        "english": "Wing Pressure",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/373-salamence-hoenn_wing_pressure-5720c13a5b5e.webp",
+        "still": "clips/373-salamence-hoenn_wing_pressure-5720c13a5b5e-still.webp"
+      },
+      {
+        "id": "hoenn_wing_rake",
+        "name": "翼缘横切",
+        "english": "Wing Rake",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/373-salamence-hoenn_wing_rake-86c2644824e4.webp",
+        "still": "clips/373-salamence-hoenn_wing_rake-86c2644824e4-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_wing_swerve",
+        "name": "折翼贴地",
+        "english": "Wing Swerve",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/373-salamence-adventure_hoenn_wing_swerve-965a4f685d7f.webp",
+        "still": "clips/373-salamence-adventure_hoenn_wing_swerve-965a4f685d7f-still.webp"
+      }
+    ],
+    "id": "salamence",
+    "dex": 373,
+    "name": "暴飞龙",
+    "english": "Salamence"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_magnet_crush",
+        "name": "磁核重压",
+        "english": "Magnet Crush",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/376-metagross-hoenn_magnet_crush-a1415b656f02.webp",
+        "still": "clips/376-metagross-hoenn_magnet_crush-a1415b656f02-still.webp"
+      },
+      {
+        "id": "hoenn_iron_double",
+        "name": "重铁双击",
+        "english": "Iron Double",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/376-metagross-hoenn_iron_double-6ca259eac565.webp",
+        "still": "clips/376-metagross-hoenn_iron_double-6ca259eac565-still.webp"
+      },
+      {
+        "id": "hoenn_magnetic_grip",
+        "name": "磁极牵引",
+        "english": "Magnetic Grip",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/376-metagross-hoenn_magnetic_grip-789d810b8f22.webp",
+        "still": "clips/376-metagross-hoenn_magnetic_grip-789d810b8f22-still.webp",
+        "effect_id": "hoenn_magnetic_grip",
+        "scenario": "",
+        "example": {
+          "english": "Bend a dash",
+          "name": "扯偏突进"
+        }
+      },
+      {
+        "id": "hoenn_magnetic_grip--counter",
+        "name": "磁极牵引",
+        "english": "Magnetic Grip",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/376-metagross-hoenn_magnetic_grip--counter-73c8cec367a7.webp",
+        "still": "clips/376-metagross-hoenn_magnetic_grip--counter-73c8cec367a7-still.webp",
+        "effect_id": "hoenn_magnetic_grip",
+        "scenario": "counter",
+        "example": {
+          "english": "Normal pull",
+          "name": "常规回拉"
+        }
+      },
+      {
+        "id": "adventure_hoenn_iron_clamp",
+        "name": "压地铁钳",
+        "english": "Iron Clamp",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/376-metagross-adventure_hoenn_iron_clamp-284d7c0e5ba3.webp",
+        "still": "clips/376-metagross-adventure_hoenn_iron_clamp-284d7c0e5ba3-still.webp"
+      }
+    ],
+    "id": "metagross",
+    "dex": 376,
+    "name": "巨金怪",
+    "english": "Metagross"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_rescue_radius",
+        "name": "护翼回光",
+        "english": "Rescue Radius",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/380-latias-hoenn_rescue_radius-8f7cab59f650.webp",
+        "still": "clips/380-latias-hoenn_rescue_radius-8f7cab59f650-still.webp"
+      },
+      {
+        "id": "hoenn_wing_return",
+        "name": "赤翼折返",
+        "english": "Wing Return",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/380-latias-hoenn_wing_return-ea97b4616d2a.webp",
+        "still": "clips/380-latias-hoenn_wing_return-ea97b4616d2a-still.webp"
+      },
+      {
+        "id": "hoenn_red_mantle",
+        "name": "赤翼护幕",
+        "english": "Red Mantle",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/380-latias-hoenn_red_mantle-a2e8808a75fc.webp",
+        "still": "clips/380-latias-hoenn_red_mantle-a2e8808a75fc-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_wing_crossing",
+        "name": "赤翼横渡",
+        "english": "Wing Crossing",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/380-latias-adventure_hoenn_wing_crossing-116567535025.webp",
+        "still": "clips/380-latias-adventure_hoenn_wing_crossing-116567535025-still.webp"
+      }
+    ],
+    "id": "latias",
+    "dex": 380,
+    "name": "拉帝亚斯",
+    "english": "Latias"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_vanishing_beam",
+        "name": "三拍贯空",
+        "english": "Vanishing Beam",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/381-latios-hoenn_vanishing_beam-9ba5baec6b04.webp",
+        "still": "clips/381-latios-hoenn_vanishing_beam-9ba5baec6b04-still.webp"
+      },
+      {
+        "id": "hoenn_blue_tracer",
+        "name": "蓝翼追弧",
+        "english": "Blue Tracer",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/381-latios-hoenn_blue_tracer-228ee8d71277.webp",
+        "still": "clips/381-latios-hoenn_blue_tracer-228ee8d71277-still.webp"
+      },
+      {
+        "id": "hoenn_wing_laser",
+        "name": "穿云线",
+        "english": "Wing Laser",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/381-latios-hoenn_wing_laser-25fd04dac928.webp",
+        "still": "clips/381-latios-hoenn_wing_laser-25fd04dac928-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_blue_flank",
+        "name": "蓝翼绕袭",
+        "english": "Blue Flank",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/381-latios-adventure_hoenn_blue_flank-b3fff3cae187.webp",
+        "still": "clips/381-latios-adventure_hoenn_blue_flank-b3fff3cae187-still.webp"
+      }
+    ],
+    "id": "latios",
+    "dex": 381,
+    "name": "拉帝欧斯",
+    "english": "Latios"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_ocean_break",
+        "name": "海渊崩潮",
+        "english": "Ocean Break",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/382-kyogre-hoenn_ocean_break-ebda2e28757f.webp",
+        "still": "clips/382-kyogre-hoenn_ocean_break-ebda2e28757f-still.webp",
+        "effect_id": "hoenn_ocean_break",
+        "scenario": "",
+        "example": {
+          "english": "Sheltered by barrel",
+          "name": "木桶遮住浪头"
+        }
+      },
+      {
+        "id": "hoenn_ocean_break--counter",
+        "name": "海渊崩潮",
+        "english": "Ocean Break",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/382-kyogre-hoenn_ocean_break--counter-5069709c6031.webp",
+        "still": "clips/382-kyogre-hoenn_ocean_break--counter-5069709c6031-still.webp",
+        "effect_id": "hoenn_ocean_break",
+        "scenario": "counter",
+        "example": {
+          "english": "Outside cover",
+          "name": "木桶掩护外"
+        }
+      },
+      {
+        "id": "hoenn_wake_front",
+        "name": "沉潮浪刃",
+        "english": "Wake Front",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/382-kyogre-hoenn_wake_front-89cef5b79c45.webp",
+        "still": "clips/382-kyogre-hoenn_wake_front-89cef5b79c45-still.webp"
+      },
+      {
+        "id": "hoenn_pressure_rain",
+        "name": "涌压雨阵",
+        "english": "Pressure Rain",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/382-kyogre-hoenn_pressure_rain-5632d6b95d02.webp",
+        "still": "clips/382-kyogre-hoenn_pressure_rain-5632d6b95d02-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_cross_current",
+        "name": "双向流",
+        "english": "Cross Current",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/382-kyogre-adventure_hoenn_cross_current-07b922a71605.webp",
+        "still": "clips/382-kyogre-adventure_hoenn_cross_current-07b922a71605-still.webp"
+      }
+    ],
+    "id": "kyogre",
+    "dex": 382,
+    "name": "盖欧卡",
+    "english": "Kyogre"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_fault_march",
+        "name": "断崖之剑",
+        "english": "Precipice Blades",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/383-groudon-hoenn_fault_march-68c6c1d66010.webp",
+        "still": "clips/383-groudon-hoenn_fault_march-68c6c1d66010-still.webp"
+      },
+      {
+        "id": "hoenn_crust_claw",
+        "name": "岩壳爪",
+        "english": "Crust Claw",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/383-groudon-hoenn_crust_claw-3709dd88c9d9.webp",
+        "still": "clips/383-groudon-hoenn_crust_claw-3709dd88c9d9-still.webp"
+      },
+      {
+        "id": "hoenn_fault_heave",
+        "name": "断层岩锁",
+        "english": "Fault Lock",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/383-groudon-hoenn_fault_heave-faecc2fbee2a.webp",
+        "still": "clips/383-groudon-hoenn_fault_heave-faecc2fbee2a-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_magma_vent",
+        "name": "熔隙冒火",
+        "english": "Magma Vent",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/383-groudon-adventure_hoenn_magma_vent-16b578824983.webp",
+        "still": "clips/383-groudon-adventure_hoenn_magma_vent-16b578824983-still.webp",
+        "effect_id": "adventure_hoenn_magma_vent",
+        "scenario": "",
+        "example": {
+          "english": "Break with a shot",
+          "name": "轻弹打碎"
+        }
+      },
+      {
+        "id": "adventure_hoenn_magma_vent--counter",
+        "name": "熔隙冒火",
+        "english": "Magma Vent",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/383-groudon-adventure_hoenn_magma_vent--counter-9e0bf6c87658.webp",
+        "still": "clips/383-groudon-adventure_hoenn_magma_vent--counter-9e0bf6c87658-still.webp",
+        "effect_id": "adventure_hoenn_magma_vent",
+        "scenario": "counter",
+        "example": {
+          "english": "Break with melee",
+          "name": "近战劈碎"
+        }
+      }
+    ],
+    "id": "groudon",
+    "dex": 383,
+    "name": "固拉多",
+    "english": "Groudon"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_skybreak",
+        "name": "画龙点睛",
+        "english": "Dragon Ascent",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/384-rayquaza-hoenn_skybreak-422afdad4372.webp",
+        "still": "clips/384-rayquaza-hoenn_skybreak-422afdad4372-still.webp"
+      },
+      {
+        "id": "hoenn_sky_claw",
+        "name": "天穹横爪",
+        "english": "Sky Claw",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/384-rayquaza-hoenn_sky_claw-6372af4a1afa.webp",
+        "still": "clips/384-rayquaza-hoenn_sky_claw-6372af4a1afa-still.webp"
+      },
+      {
+        "id": "hoenn_jetstream",
+        "name": "高空切流",
+        "english": "Jetstream",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/384-rayquaza-hoenn_jetstream-18a04f413d98.webp",
+        "still": "clips/384-rayquaza-hoenn_jetstream-18a04f413d98-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_air_coil",
+        "name": "盘空裂风",
+        "english": "Air Coil",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/384-rayquaza-adventure_hoenn_air_coil-e4a28eb1bb35.webp",
+        "still": "clips/384-rayquaza-adventure_hoenn_air_coil-e4a28eb1bb35-still.webp"
+      }
+    ],
+    "id": "rayquaza",
+    "dex": 384,
+    "name": "烈空坐",
+    "english": "Rayquaza"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_wish_fall",
+        "name": "星愿降临",
+        "english": "Wish Fall",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/385-jirachi-hoenn_wish_fall-482a16b9f791.webp",
+        "still": "clips/385-jirachi-hoenn_wish_fall-482a16b9f791-still.webp"
+      },
+      {
+        "id": "hoenn_wish_scatter",
+        "name": "碎星三簇",
+        "english": "Wish Scatter",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/385-jirachi-hoenn_wish_scatter-d7ac0a245ad9.webp",
+        "still": "clips/385-jirachi-hoenn_wish_scatter-d7ac0a245ad9-still.webp"
+      },
+      {
+        "id": "hoenn_wish_pocket",
+        "name": "愿光小护",
+        "english": "Wish Pocket",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/385-jirachi-hoenn_wish_pocket-e0861accf156.webp",
+        "still": "clips/385-jirachi-hoenn_wish_pocket-e0861accf156-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_star_mark",
+        "name": "坠星标",
+        "english": "Star Mark",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/385-jirachi-adventure_hoenn_star_mark-6b01ced6793e.webp",
+        "still": "clips/385-jirachi-adventure_hoenn_star_mark-6b01ced6793e-still.webp"
+      }
+    ],
+    "id": "jirachi",
+    "dex": 385,
+    "name": "基拉祈",
+    "english": "Jirachi"
+  },
+  {
+    "moves": [
+      {
+        "id": "hoenn_threefold_focus",
+        "name": "三相压缩",
+        "english": "Threefold Focus",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/386-deoxys-hoenn_threefold_focus-7311136a9a0c.webp",
+        "still": "clips/386-deoxys-hoenn_threefold_focus-7311136a9a0c-still.webp",
+        "effect_id": "hoenn_threefold_focus",
+        "scenario": "",
+        "example": {
+          "english": "Deflect, pull, detonate",
+          "name": "弹开、拉近、压爆"
+        }
+      },
+      {
+        "id": "hoenn_threefold_focus--counter",
+        "name": "三相压缩",
+        "english": "Threefold Focus",
+        "kind": "ultimate",
+        "slot": -1,
+        "animation": "clips/386-deoxys-hoenn_threefold_focus--counter-5f90d3574977.webp",
+        "still": "clips/386-deoxys-hoenn_threefold_focus--counter-5f90d3574977-still.webp",
+        "effect_id": "hoenn_threefold_focus",
+        "scenario": "counter",
+        "example": {
+          "english": "Escape the compression",
+          "name": "撤出压缩区域"
+        }
+      },
+      {
+        "id": "hoenn_strain_lances",
+        "name": "双相棱刺",
+        "english": "Strain Lances",
+        "kind": "basic",
+        "slot": 0,
+        "animation": "clips/386-deoxys-hoenn_strain_lances-106ffe47eda9.webp",
+        "still": "clips/386-deoxys-hoenn_strain_lances-106ffe47eda9-still.webp"
+      },
+      {
+        "id": "hoenn_compression_coat",
+        "name": "压缩壳",
+        "english": "Compression Coat",
+        "kind": "skill",
+        "slot": 1,
+        "animation": "clips/386-deoxys-hoenn_compression_coat-006ed3f6486d.webp",
+        "still": "clips/386-deoxys-hoenn_compression_coat-006ed3f6486d-still.webp"
+      },
+      {
+        "id": "adventure_hoenn_shear_step",
+        "name": "急速切相",
+        "english": "Shear Step",
+        "kind": "adventure",
+        "slot": 2,
+        "animation": "clips/386-deoxys-adventure_hoenn_shear_step-57db06e2e27f.webp",
+        "still": "clips/386-deoxys-adventure_hoenn_shear_step-57db06e2e27f-still.webp"
+      }
+    ],
+    "id": "deoxys",
+    "dex": 386,
+    "name": "代欧奇希斯",
+    "english": "Deoxys"
   }
 ]

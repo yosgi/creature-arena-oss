@@ -1,4 +1,624 @@
 {
+  "absol": {
+    "adventure_hoenn_shadow_wait": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dark"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Cooldown",
+              "5.26 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.09 s"
+            ],
+            [
+              "What to watch",
+              "The caster changes position. Watch the point they leave and where they land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "恶"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "招式冷却",
+              "5.26 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.09 秒"
+            ],
+            [
+              "动图看点",
+              "出手后突然改变位置，留意原先站位和落点。"
+            ]
+          ]
+        }
+      },
+      "english": "Sidesteps a committed attack. A verified dodge makes the countercut available.",
+      "name": "侧闪避开来袭，确认闪避成功后才有反斩机会。"
+    },
+    "hoenn_eclipse_edge": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dark"
+            ],
+            [
+              "Base power",
+              "44"
+            ],
+            [
+              "Duration after release",
+              "0.7 s"
+            ],
+            [
+              "Hit scales in order",
+              "55% / 83%"
+            ],
+            [
+              "Impact points",
+              "2"
+            ],
+            [
+              "Time between checks",
+              "0.35 s"
+            ],
+            [
+              "Ultimate charge",
+              "26.56 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.62 s"
+            ],
+            [
+              "What to watch",
+              "Ground markers light in sequence before the individual impacts."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "恶"
+            ],
+            [
+              "基础威力",
+              "44"
+            ],
+            [
+              "释放后持续",
+              "0.7 秒"
+            ],
+            [
+              "各段倍率",
+              "55% / 83%"
+            ],
+            [
+              "落点数量",
+              "2"
+            ],
+            [
+              "每段间隔",
+              "0.35 秒"
+            ],
+            [
+              "大招充能",
+              "26.56 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.62 秒"
+            ],
+            [
+              "动图看点",
+              "地面落点会依次亮起，尖刺或落雷随节拍分段出现。"
+            ]
+          ]
+        }
+      },
+      "english": "Two narrow cuts mark the same lane. Move off it before the finishing strike.",
+      "name": "沿同一道窄路连斩两次，重斩前仍有离开路线的时间。"
+    },
+    "hoenn_shadow_answer": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dark"
+            ],
+            [
+              "Base power",
+              "21"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
+              "Cooldown",
+              "3 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.25 s"
+            ],
+            [
+              "What to watch",
+              "A narrow forward strike leaves space to either side."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "恶"
+            ],
+            [
+              "基础威力",
+              "21"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
+              "招式冷却",
+              "3 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.25 秒"
+            ],
+            [
+              "动图看点",
+              "刺击集中在身前狭长的方向，侧面留有空位。"
+            ]
+          ]
+        }
+      },
+      "english": "Cuts a narrow lane and steps back on a good hit.",
+      "name": "沿窄线斩出一刀，命中后撤开。"
+    },
+    "hoenn_shadow_pursuit": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dark"
+            ],
+            [
+              "Base power",
+              "13.5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.25 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.25 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "恶"
+            ],
+            [
+              "基础威力",
+              "13.5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.25 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.25 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "A short chase with space to disengage on contact.",
+      "name": "短距离追身，命中后留出撤离距离。"
+    }
+  },
+  "aggron": {
+    "adventure_hoenn_plate_brace": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Effect duration",
+              "1.85 s"
+            ],
+            [
+              "Ward damage reduction",
+              "44%"
+            ],
+            [
+              "Applied status",
+              "Defense Up · 2.4 s"
+            ],
+            [
+              "Stored counter window",
+              "4 s"
+            ],
+            [
+              "Cooldown",
+              "7.88 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.23 s"
+            ],
+            [
+              "What to watch",
+              "A heavy frontal hit lights the gold plates. The counter sends sparks forward on contact."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "效果持续",
+              "1.85 秒"
+            ],
+            [
+              "护盾减伤",
+              "44%"
+            ],
+            [
+              "附带状态",
+              "防御提升 · 2.4 秒"
+            ],
+            [
+              "反撞蓄力保留",
+              "4 秒"
+            ],
+            [
+              "招式冷却",
+              "7.88 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.23 秒"
+            ],
+            [
+              "动图看点",
+              "正面重击点亮护盾的金色甲片，反撞命中时碎光随冲击向前飞。"
+            ]
+          ]
+        }
+      },
+      "english": "Braces behind a shield. A heavy hit from the front charges the next Rampart Ram with extra shove.",
+      "name": "架起重甲护盾。正面挡下重击后，下一次铁垒推撞会把对手推得更远。"
+    },
+    "hoenn_breakwall": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "56"
+            ],
+            [
+              "Duration after release",
+              "0.62 s"
+            ],
+            [
+              "On passing through the target",
+              "100%"
+            ],
+            [
+              "Ultimate charge",
+              "19.55 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.72 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "56"
+            ],
+            [
+              "释放后持续",
+              "0.62 秒"
+            ],
+            [
+              "经过目标时",
+              "100%"
+            ],
+            [
+              "大招充能",
+              "19.55 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.72 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "A single armored rush runs down the marked straight lane.",
+      "name": "沿预警直线用重甲冲一次。"
+    },
+    "hoenn_plate_backhand": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "18"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
+              "Sweep width × depth",
+              "110 × 67"
+            ],
+            [
+              "Cooldown",
+              "3.1 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.3 s"
+            ],
+            [
+              "What to watch",
+              "A steel edge sweeps from one side to the other within the rectangular hit area."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "18"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
+              "横扫宽度与纵深",
+              "110 × 67"
+            ],
+            [
+              "招式冷却",
+              "3.1 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.3 秒"
+            ],
+            [
+              "动图看点",
+              "钢甲亮边从身体一侧横扫到另一侧，边缘与矩形命中区对齐。"
+            ]
+          ]
+        }
+      },
+      "english": "Sweeps a broad rectangle across the front and cuts one light shot.",
+      "name": "横扫身前一条宽矩形区域，能劈开一发轻弹。"
+    },
+    "hoenn_rampart_ram": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Rock"
+            ],
+            [
+              "Base power",
+              "21"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.83 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.37 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "岩石"
+            ],
+            [
+              "基础威力",
+              "21"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.83 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.37 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "A single forward charge knocks enemies back on contact.",
+      "name": "沿直线冲撞一次，接触时将对手推开。"
+    }
+  },
   "alakazam": {
     "adventure_prism_step": {
       "details": {
@@ -279,6 +899,376 @@
       },
       "english": "Restores some of the user's HP.",
       "name": "回复自身的部分 HP。"
+    }
+  },
+  "altaria": {
+    "adventure_hoenn_silk_crosswind": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "15"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 2 light shots"
+            ],
+            [
+              "Cooldown",
+              "5.43 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.22 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "15"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 2 发轻弹"
+            ],
+            [
+              "招式冷却",
+              "5.43 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.22 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "Pushes back a nearby opponent and clears up to two light shots.",
+      "name": "扇形风刃推开近处对手，并可清掉两发轻弹。"
+    },
+    "hoenn_cloud_chimes": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "12"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectiles",
+              "3"
+            ],
+            [
+              "Successive hits on one target",
+              "78.3% / 44.28% / 31.32%"
+            ],
+            [
+              "Interval",
+              "0.24 s"
+            ],
+            [
+              "Interrupt condition",
+              "The second and third notes hit the same foe during a regular windup"
+            ],
+            [
+              "Cooldown",
+              "2.71 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.26 s"
+            ],
+            [
+              "What to watch",
+              "Three notes fly on separate beats. An interruption shatters the target's windup glow, while a completed cast plays its full release."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "12"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹道数量",
+              "3"
+            ],
+            [
+              "同轮命中同一目标",
+              "78.3% / 44.28% / 31.32%"
+            ],
+            [
+              "间隔",
+              "0.24 秒"
+            ],
+            [
+              "打断条件",
+              "第二、第三枚命中同一目标的常规前摇"
+            ],
+            [
+              "招式冷却",
+              "2.71 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.26 秒"
+            ],
+            [
+              "动图看点",
+              "三枚音符分拍飞出。打断成功时，对手的蓄力亮光会骤停并裂成碎片；正常放完则完整播出原招式。"
+            ]
+          ]
+        }
+      },
+      "english": "Sends three staggered notes. Landing both the second and third notes on the same foe interrupts a regular windup.",
+      "name": "错拍放出三枚音符。第二、第三枚命中同一目标时，会打断它正在进行的常规招式前摇。"
+    },
+    "hoenn_cloud_hymn": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "24"
+            ],
+            [
+              "Duration after release",
+              "2.4 s"
+            ],
+            [
+              "Hit scales in order",
+              "60% / 60% / 60%"
+            ],
+            [
+              "Max HP restored per pulse",
+              "3.8%"
+            ],
+            [
+              "Timed checks",
+              "3"
+            ],
+            [
+              "Time between checks",
+              "0.8 s"
+            ],
+            [
+              "Tornado funnels",
+              "4.0"
+            ],
+            [
+              "Ultimate charge",
+              "22.59 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.65 s"
+            ],
+            [
+              "What to watch",
+              "Four tornadoes echo on three beats. Healing motes appear over allies who recover HP."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "24"
+            ],
+            [
+              "释放后持续",
+              "2.4 秒"
+            ],
+            [
+              "各段倍率",
+              "60% / 60% / 60%"
+            ],
+            [
+              "每段回复最大生命",
+              "3.8%"
+            ],
+            [
+              "判定次数",
+              "3"
+            ],
+            [
+              "每段间隔",
+              "0.8 秒"
+            ],
+            [
+              "龙卷风数量",
+              "4.0"
+            ],
+            [
+              "大招充能",
+              "22.59 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.65 秒"
+            ],
+            [
+              "动图看点",
+              "四股龙卷风分三拍泛起回响。回复光点只在实际回血的队友身上亮。"
+            ]
+          ]
+        }
+      },
+      "english": "Four tornadoes circle Altaria. Three pulses heal nearby allies and hit enemies caught in a funnel.",
+      "name": "四股龙卷风绕身移动，三次扫击卷进风柱的敌人，同时恢复附近友方。"
+    },
+    "hoenn_cotton_cushion": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Effect duration",
+              "2.2 s"
+            ],
+            [
+              "Ward damage reduction",
+              "29%"
+            ],
+            [
+              "Applied status",
+              "Defense Up · 1 s"
+            ],
+            [
+              "Cooldown",
+              "7.3 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.3 s"
+            ],
+            [
+              "What to watch",
+              "A ward appears on the recipient and reacts when they are hit."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "效果持续",
+              "2.2 秒"
+            ],
+            [
+              "护盾减伤",
+              "29%"
+            ],
+            [
+              "附带状态",
+              "防御提升 · 1 秒"
+            ],
+            [
+              "招式冷却",
+              "7.3 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.3 秒"
+            ],
+            [
+              "动图看点",
+              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+            ]
+          ]
+        }
+      },
+      "english": "Shields the most injured ally nearby, or the user in a duel.",
+      "name": "给附近血量比例较低的队友护盾，单挑时保护自己。"
     }
   },
   "ampharos": {
@@ -1633,6 +2623,384 @@
       "name": "最终形态。标记固定落点并涌出五波水流。前段减速敌人，落点留下浅水。"
     }
   },
+  "banette": {
+    "adventure_hoenn_ghost_stitch": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ghost"
+            ],
+            [
+              "Base power",
+              "15"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Thrust and pull damage scales",
+              "52% / 48%"
+            ],
+            [
+              "Delay before the pull",
+              "1.12 s"
+            ],
+            [
+              "Pull duration",
+              "0.3 s"
+            ],
+            [
+              "Cooldown",
+              "5.09 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.25 s"
+            ],
+            [
+              "What to watch",
+              "The violet thread tightens. A slash through it makes the two ends snap apart."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "幽灵"
+            ],
+            [
+              "基础威力",
+              "15"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "刺击与回拉倍率",
+              "52% / 48%"
+            ],
+            [
+              "收线前等待",
+              "1.12 秒"
+            ],
+            [
+              "回拉持续",
+              "0.3 秒"
+            ],
+            [
+              "招式冷却",
+              "5.09 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.25 秒"
+            ],
+            [
+              "动图看点",
+              "紫色影线从松到紧。斩击穿过线时，两端向外弹开。"
+            ]
+          ]
+        }
+      },
+      "english": "The thrust connects a thread for a delayed pull and a second hit. A melee cut through the thread or moving out of range breaks it.",
+      "name": "刺击命中后挂上影线，稍后收线造成第二段伤害并回拉。斩击触到线，或退到牵引范围外，都可拆掉回拉。"
+    },
+    "hoenn_knot_break": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ghost"
+            ],
+            [
+              "Base power",
+              "45"
+            ],
+            [
+              "Duration after release",
+              "0.92 s"
+            ],
+            [
+              "Hit scales in order",
+              "48% / 100%"
+            ],
+            [
+              "Hit radii in order",
+              "84 / 52"
+            ],
+            [
+              "Timed checks",
+              "2"
+            ],
+            [
+              "Time between checks",
+              "0.46 s"
+            ],
+            [
+              "Ultimate charge",
+              "22.85 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.69 s"
+            ],
+            [
+              "What to watch",
+              "The marked area charges up before the timed impact."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "幽灵"
+            ],
+            [
+              "基础威力",
+              "45"
+            ],
+            [
+              "释放后持续",
+              "0.92 秒"
+            ],
+            [
+              "各段倍率",
+              "48% / 100%"
+            ],
+            [
+              "各段判定半径",
+              "84 / 52"
+            ],
+            [
+              "判定次数",
+              "2"
+            ],
+            [
+              "每段间隔",
+              "0.46 秒"
+            ],
+            [
+              "大招充能",
+              "22.85 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.69 秒"
+            ],
+            [
+              "动图看点",
+              "标记处先蓄力，再按节拍出现落点效果。"
+            ]
+          ]
+        }
+      },
+      "english": "Two pulses tighten toward one fixed point. The center takes the finishing hit.",
+      "name": "两次脉冲向同一落点收拢，最后一击集中在中心。"
+    },
+    "hoenn_loose_thread": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ghost"
+            ],
+            [
+              "Base power",
+              "13"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Each side shot",
+              "64.08%"
+            ],
+            [
+              "Same-target hit adjustment",
+              "145% / 82% / 58%"
+            ],
+            [
+              "Projectiles against marked enemies",
+              "2.0"
+            ],
+            [
+              "Successive hits against the same marked enemy",
+              "104.4% / 59.04%"
+            ],
+            [
+              "Cooldown",
+              "2.78 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.22 s"
+            ],
+            [
+              "What to watch",
+              "Watch for the flash where the main shot splits and follow each side path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "幽灵"
+            ],
+            [
+              "基础威力",
+              "13"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "两翼单发倍率",
+              "64.08%"
+            ],
+            [
+              "同目标连中修正",
+              "145% / 82% / 58%"
+            ],
+            [
+              "带印记时弹道数",
+              "2.0"
+            ],
+            [
+              "带印记时连续命中同一目标",
+              "104.4% / 59.04%"
+            ],
+            [
+              "招式冷却",
+              "2.78 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.22 秒"
+            ],
+            [
+              "动图看点",
+              "留意主弹在半途的分裂闪光，分叉后可沿两翼的弹道判断走位。"
+            ]
+          ]
+        }
+      },
+      "english": "A pair of spirit shots splits in flight. A marked target draws four shots instead.",
+      "name": "幽弹途中分成两股，打向有印记的目标时会分成四股。"
+    },
+    "hoenn_stitched_seal": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ghost"
+            ],
+            [
+              "Base power",
+              "11"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Applied status",
+              "Marked · 6 s"
+            ],
+            [
+              "Cooldown",
+              "4.9 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.29 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.35 s"
+            ],
+            [
+              "What to watch",
+              "A ground marker shows where the delayed circular impact will land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "幽灵"
+            ],
+            [
+              "基础威力",
+              "11"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "附带状态",
+              "被标记 · 6 秒"
+            ],
+            [
+              "招式冷却",
+              "4.9 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.29 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.35 秒"
+            ],
+            [
+              "动图看点",
+              "先标落点，延迟后才在圆形范围内结算。"
+            ]
+          ]
+        }
+      },
+      "english": "A delayed circle places a six-second mark on enemies it hits.",
+      "name": "延迟落点命中时给对手留下六秒印记。"
+    }
+  },
   "beedrill": {
     "adventure_stinger_flank": {
       "details": {
@@ -2347,6 +3715,666 @@
       },
       "english": "Fires a projectile.",
       "name": "发射投射物。"
+    }
+  },
+  "blaziken": {
+    "adventure_hoenn_furnace_step": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fighting"
+            ],
+            [
+              "Base power",
+              "13.5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
+              "Cooldown",
+              "5.15 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.21 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "格斗"
+            ],
+            [
+              "基础威力",
+              "13.5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
+              "招式冷却",
+              "5.15 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.21 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "Sweeps low to clear one projectile before closing the gap.",
+      "name": "用低位扫踢截下一发弹幕，给自己留出贴近机会。"
+    },
+    "hoenn_flame_kick": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fire"
+            ],
+            [
+              "Base power",
+              "18"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Empowerment window",
+              "1.25 s"
+            ],
+            [
+              "Available triggers",
+              "1"
+            ],
+            [
+              "Cooldown",
+              "4.16 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.29 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "火"
+            ],
+            [
+              "基础威力",
+              "18"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "强化窗口",
+              "1.25 秒"
+            ],
+            [
+              "可触发次数",
+              "1"
+            ],
+            [
+              "招式冷却",
+              "4.16 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.29 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Rushes into a kick. Blaziken follows a clean hit with a second kick. A miss leaves a recovery window.",
+      "name": "冲近后出脚。火焰鸡命中才接第二脚，挥空后留出还手机会。"
+    },
+    "hoenn_furnace_finish": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fire"
+            ],
+            [
+              "Base power",
+              "49"
+            ],
+            [
+              "Duration after release",
+              "0.48 s"
+            ],
+            [
+              "On passing through the target",
+              "100%"
+            ],
+            [
+              "Ultimate charge",
+              "18.08 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.66 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "火"
+            ],
+            [
+              "基础威力",
+              "49"
+            ],
+            [
+              "释放后持续",
+              "0.48 秒"
+            ],
+            [
+              "经过目标时",
+              "100%"
+            ],
+            [
+              "大招充能",
+              "18.08 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.66 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Commits to one forward kick with a visible approach lane.",
+      "name": "沿明确的前冲方向踢出一次重击。"
+    },
+    "hoenn_heel_spark": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fire"
+            ],
+            [
+              "Base power",
+              "15"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "2.39 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.24 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "火"
+            ],
+            [
+              "基础威力",
+              "15"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "2.39 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.24 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "Kicks forward in a short, clean arc.",
+      "name": "向前踢出一道短促火弧。"
+    }
+  },
+  "breloom": {
+    "adventure_hoenn_spring_hook": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fighting"
+            ],
+            [
+              "Base power",
+              "21"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.68 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.23 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "格斗"
+            ],
+            [
+              "基础威力",
+              "21"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.68 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.23 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "A fast step-in strike punishes a nearby enemy that cannot move away.",
+      "name": "快速贴近出拳，适合抓住对手被定身的时机。"
+    },
+    "hoenn_mushroom_feint": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fighting"
+            ],
+            [
+              "Base power",
+              "17"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Hit scales in order",
+              "59% / 75%"
+            ],
+            [
+              "Interval",
+              "0.17 s"
+            ],
+            [
+              "Cooldown",
+              "2.57 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.19 s"
+            ],
+            [
+              "What to watch",
+              "Strikes appear in separate beats. Each beat checks whether the target is still in reach."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "格斗"
+            ],
+            [
+              "基础威力",
+              "17"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "逐段倍率",
+              "59% / 75%"
+            ],
+            [
+              "间隔",
+              "0.17 秒"
+            ],
+            [
+              "招式冷却",
+              "2.57 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.19 秒"
+            ],
+            [
+              "动图看点",
+              "攻击分段出现。后续每一段都会重新检查目标是否仍在范围内。"
+            ]
+          ]
+        }
+      },
+      "english": "Two quick diagonal punches each check whether the opponent is still in reach.",
+      "name": "两次斜向快拳分别判定命中。"
+    },
+    "hoenn_spore_patch": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Grass"
+            ],
+            [
+              "Base power",
+              "10"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Applied status",
+              "Slowed · 0.9 s"
+            ],
+            [
+              "Spore pods",
+              "5"
+            ],
+            [
+              "Time on the ground",
+              "4.8 s"
+            ],
+            [
+              "Damage scale per pod",
+              "45%"
+            ],
+            [
+              "Cooldown",
+              "5.15 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.3 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.35 s"
+            ],
+            [
+              "What to watch",
+              "Watch for five separate pods. The other pods stay put when one bursts."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "草"
+            ],
+            [
+              "基础威力",
+              "10"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "附带状态",
+              "减速 · 0.9 秒"
+            ],
+            [
+              "孢团数量",
+              "5"
+            ],
+            [
+              "留场时长",
+              "4.8 秒"
+            ],
+            [
+              "单颗倍率",
+              "45%"
+            ],
+            [
+              "招式冷却",
+              "5.15 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.3 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.35 秒"
+            ],
+            [
+              "动图看点",
+              "看五颗孢团分头落地。引爆一颗后，其他孢团仍留在原位。"
+            ]
+          ]
+        }
+      },
+      "english": "Scatters five spore pods. Stepping on one deals light damage and slows. Melee can move a pod, and shots can burst it early.",
+      "name": "撒下五个孢团，踩中会受到轻伤并减速。近战能扫动孢团，弹道可以提前打破。"
+    },
+    "hoenn_spring_finish": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fighting"
+            ],
+            [
+              "Base power",
+              "43"
+            ],
+            [
+              "Duration after release",
+              "0.72 s"
+            ],
+            [
+              "Hit scales in order",
+              "48% / 95%"
+            ],
+            [
+              "Timed checks",
+              "2"
+            ],
+            [
+              "Time between checks",
+              "0.36 s"
+            ],
+            [
+              "Ultimate charge",
+              "22.59 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.61 s"
+            ],
+            [
+              "What to watch",
+              "The marked area charges up before the timed impact."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "格斗"
+            ],
+            [
+              "基础威力",
+              "43"
+            ],
+            [
+              "释放后持续",
+              "0.72 秒"
+            ],
+            [
+              "各段倍率",
+              "48% / 95%"
+            ],
+            [
+              "判定次数",
+              "2"
+            ],
+            [
+              "每段间隔",
+              "0.36 秒"
+            ],
+            [
+              "大招充能",
+              "22.59 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.61 秒"
+            ],
+            [
+              "动图看点",
+              "标记处先蓄力，再按节拍出现落点效果。"
+            ]
+          ]
+        }
+      },
+      "english": "Two punches land around the marked point, with the second hit doing more damage.",
+      "name": "预警落点先挨一记短拳，随后接一记更重的拳。"
     }
   },
   "butterfree": {
@@ -3997,6 +6025,360 @@
       },
       "english": "Final form. Marks a target area and erupts twice. The first hit deals extra damage to badly poisoned foes.",
       "name": "最终形态。在标记区域先溅起毒液，再爆发一次。首次命中剧毒目标时追加伤害。"
+    }
+  },
+  "deoxys": {
+    "adventure_hoenn_shear_step": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "20"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.77 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.24 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "20"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.77 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.24 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "One fast dash exits to the side and leaves a delayed cut along the actual path.",
+      "name": "高速冲过后侧身退出，沿实际冲过的路线留下延迟切痕。"
+    },
+    "hoenn_compression_coat": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Effect duration",
+              "1.8 s"
+            ],
+            [
+              "Ward damage reduction",
+              "35%"
+            ],
+            [
+              "Applied status",
+              "Defense Up · 2.1 s"
+            ],
+            [
+              "Cooldown",
+              "6.72 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.25 s"
+            ],
+            [
+              "What to watch",
+              "A ward appears on the recipient and reacts when they are hit."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "效果持续",
+              "1.8 秒"
+            ],
+            [
+              "护盾减伤",
+              "35%"
+            ],
+            [
+              "附带状态",
+              "防御提升 · 2.1 秒"
+            ],
+            [
+              "招式冷却",
+              "6.72 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.25 秒"
+            ],
+            [
+              "动图看点",
+              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+            ]
+          ]
+        }
+      },
+      "english": "Shifts to a defensive stance with a short shield and a brief defense bonus.",
+      "name": "进入短暂防御姿态，获得护盾并提高防御。"
+    },
+    "hoenn_strain_lances": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "16"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectiles",
+              "2"
+            ],
+            [
+              "Successive hits on one target",
+              "95.7% / 54.12%"
+            ],
+            [
+              "Interval",
+              "0.29 s"
+            ],
+            [
+              "Cooldown",
+              "2.68 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.23 s"
+            ],
+            [
+              "What to watch",
+              "Shots leave in staggered beats and land independently."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "16"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹道数量",
+              "2"
+            ],
+            [
+              "同轮命中同一目标",
+              "95.7% / 54.12%"
+            ],
+            [
+              "间隔",
+              "0.29 秒"
+            ],
+            [
+              "招式冷却",
+              "2.68 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.23 秒"
+            ],
+            [
+              "动图看点",
+              "弹道错开节拍射出，落点仍由每一发独立判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Two spaced shots give the opponent two opportunities to dodge or intercept.",
+      "name": "两道棱刺错时发射，可以逐发闪避或拦截。"
+    },
+    "hoenn_threefold_focus": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "50"
+            ],
+            [
+              "Duration after release",
+              "1.65 s"
+            ],
+            [
+              "Hit scales in order",
+              "42% / 56% / 94%"
+            ],
+            [
+              "Hit radii in order",
+              "97 / 76 / 55"
+            ],
+            [
+              "Timed checks",
+              "3"
+            ],
+            [
+              "Time between checks",
+              "0.55 s"
+            ],
+            [
+              "Three pulse effects",
+              "Deflect light shots, pull targets in, then deal the strongest hit"
+            ],
+            [
+              "Ultimate charge",
+              "25.88 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.7 s"
+            ],
+            [
+              "What to watch",
+              "The cyan first pulse moves out, the violet second pulse pulls in, and the third collapses into a heavy burst."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "50"
+            ],
+            [
+              "释放后持续",
+              "1.65 秒"
+            ],
+            [
+              "各段倍率",
+              "42% / 56% / 94%"
+            ],
+            [
+              "各段判定半径",
+              "97 / 76 / 55"
+            ],
+            [
+              "判定次数",
+              "3"
+            ],
+            [
+              "每段间隔",
+              "0.55 秒"
+            ],
+            [
+              "三段效果",
+              "推偏轻弹、拉近目标、集中重击"
+            ],
+            [
+              "大招充能",
+              "25.88 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.7 秒"
+            ],
+            [
+              "动图看点",
+              "青色第一拍向外推，紫色第二拍向内拉，第三拍收紧后重重爆开。"
+            ]
+          ]
+        }
+      },
+      "english": "The first pulse sends light shots outward, the second pulls enemies inward, and the last deals the strongest hit.",
+      "name": "第一拍推偏敌方轻弹，第二拍把圈内敌人拉向中心，第三拍集中重击。"
     }
   },
   "ditto": {
@@ -6301,6 +8683,360 @@
       "name": "绝招：沿直线攻击。"
     }
   },
+  "flygon": {
+    "adventure_hoenn_dune_crosswind": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "9"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Periodic damage",
+              "18%"
+            ],
+            [
+              "Damage interval",
+              "0.7 s"
+            ],
+            [
+              "Effect duration",
+              "5.2 s"
+            ],
+            [
+              "Maximum light-shot deflection",
+              "24°"
+            ],
+            [
+              "Cooldown",
+              "5.81 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.32 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.35 s"
+            ],
+            [
+              "What to watch",
+              "Ground-level sand shows the wind direction. Light shots bend and heavy shots stay on course."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "9"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "持续伤害",
+              "18%"
+            ],
+            [
+              "伤害间隔",
+              "0.7 秒"
+            ],
+            [
+              "效果持续",
+              "5.2 秒"
+            ],
+            [
+              "轻弹最大偏转",
+              "24°"
+            ],
+            [
+              "招式冷却",
+              "5.81 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.32 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.35 秒"
+            ],
+            [
+              "动图看点",
+              "贴地沙纹显示风向。轻弹折弯，重弹保持原来的路径。"
+            ]
+          ]
+        }
+      },
+      "english": "A fixed sand patch slows and damages enemies within it. Light shots from either side bend once as they enter.",
+      "name": "在固定落点卷起沙幕，使站在里面的敌人减速并持续受伤。双方的轻弹穿入沙幕时都会顺风偏转一次。"
+    },
+    "hoenn_dune_fault": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "43"
+            ],
+            [
+              "Duration after release",
+              "1.2 s"
+            ],
+            [
+              "Hit scales in order",
+              "46% / 56% / 76%"
+            ],
+            [
+              "Impact points",
+              "3"
+            ],
+            [
+              "Time between checks",
+              "0.4 s"
+            ],
+            [
+              "Ultimate charge",
+              "17.65 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.69 s"
+            ],
+            [
+              "What to watch",
+              "Ground markers light in sequence before the individual impacts."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "43"
+            ],
+            [
+              "释放后持续",
+              "1.2 秒"
+            ],
+            [
+              "各段倍率",
+              "46% / 56% / 76%"
+            ],
+            [
+              "落点数量",
+              "3"
+            ],
+            [
+              "每段间隔",
+              "0.4 秒"
+            ],
+            [
+              "大招充能",
+              "17.65 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.69 秒"
+            ],
+            [
+              "动图看点",
+              "地面落点会依次亮起，尖刺或落雷随节拍分段出现。"
+            ]
+          ]
+        }
+      },
+      "english": "Three bursts of sand advance along a marked lane.",
+      "name": "三段扬沙沿预警路线推进。"
+    },
+    "hoenn_dune_slip": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "17"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "3.87 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.25 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "17"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "3.87 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.25 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Rushes through the approach and exits to the side.",
+      "name": "沿前方冲出，命中后从侧面擦开。"
+    },
+    "hoenn_sand_fan": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "13"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectiles",
+              "3"
+            ],
+            [
+              "Successive hits on one target",
+              "78.3% / 44.28% / 31.32%"
+            ],
+            [
+              "Cooldown",
+              "2.63 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "Shots spread out to either side. Staying near their origin makes multiple hits more likely."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "13"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹道数量",
+              "3"
+            ],
+            [
+              "同轮命中同一目标",
+              "78.3% / 44.28% / 31.32%"
+            ],
+            [
+              "招式冷却",
+              "2.63 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "弹道向两翼散开。靠近扇面交汇处时，更容易被多发命中。"
+            ]
+          ]
+        }
+      },
+      "english": "Sends three sand blades across a broad fan.",
+      "name": "三道沙刃沿宽扇面飞出。"
+    }
+  },
   "furret": {
     "adventure_lookout_swerve": {
       "details": {
@@ -6613,6 +9349,336 @@
       },
       "english": "After a hit, sidesteps up to 54 units without knocking the opponent away.",
       "name": "命中后横移最多 54 距离，不会推开对手。"
+    }
+  },
+  "gardevoir": {
+    "adventure_hoenn_prism_intercept": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "8"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Up to 1 light shots · reflected damage 80%"
+            ],
+            [
+              "Cooldown",
+              "5.31 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.17 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "8"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多处理 1 发轻弹，反弹伤害倍率 80%"
+            ],
+            [
+              "招式冷却",
+              "5.31 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.17 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "Reflects the first incoming shot in the arc. A successful intercept opens a counter shot.",
+      "name": "在扇面反弹第一发来弹，截弹成功后可接棱光回击。"
+    },
+    "hoenn_prism_bloom": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fairy"
+            ],
+            [
+              "Base power",
+              "38"
+            ],
+            [
+              "Duration after release",
+              "1.32 s"
+            ],
+            [
+              "Hit scales in order",
+              "62% / 62%"
+            ],
+            [
+              "Max HP restored per pulse",
+              "0%"
+            ],
+            [
+              "Timed checks",
+              "2"
+            ],
+            [
+              "Time between checks",
+              "0.66 s"
+            ],
+            [
+              "Ultimate charge",
+              "18.44 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.73 s"
+            ],
+            [
+              "What to watch",
+              "Healing appears on the recipient or inside the healing area."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "妖精"
+            ],
+            [
+              "基础威力",
+              "38"
+            ],
+            [
+              "释放后持续",
+              "1.32 秒"
+            ],
+            [
+              "各段倍率",
+              "62% / 62%"
+            ],
+            [
+              "每段回复最大生命",
+              "0%"
+            ],
+            [
+              "判定次数",
+              "2"
+            ],
+            [
+              "每段间隔",
+              "0.66 秒"
+            ],
+            [
+              "大招充能",
+              "18.44 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.73 秒"
+            ],
+            [
+              "动图看点",
+              "治疗效果出现在被回复的单位或治疗区内。"
+            ]
+          ]
+        }
+      },
+      "english": "Pulses twice around the caster. The first pulse shields nearby allies.",
+      "name": "在身边脉冲两次，第一段给范围内队友护盾。"
+    },
+    "hoenn_prism_reply": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "16.5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "2.75 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.3 s"
+            ],
+            [
+              "What to watch",
+              "The shot bends as it travels. Follow its curved trail."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "16.5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "2.75 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.3 秒"
+            ],
+            [
+              "动图看点",
+              "弧形弹道先偏转再前进，留意弯曲轨迹。"
+            ]
+          ]
+        }
+      },
+      "english": "Sends a curved prism shot across the approach.",
+      "name": "折出的棱光用曲线拦截靠近的对手。"
+    },
+    "hoenn_prism_ward": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fairy"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Effect duration",
+              "1.85 s"
+            ],
+            [
+              "Ward damage reduction",
+              "30%"
+            ],
+            [
+              "Applied status",
+              "Defense Up · 1.15 s"
+            ],
+            [
+              "Cooldown",
+              "7.11 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "A ward appears on the recipient and reacts when they are hit."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "妖精"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "效果持续",
+              "1.85 秒"
+            ],
+            [
+              "护盾减伤",
+              "30%"
+            ],
+            [
+              "附带状态",
+              "防御提升 · 1.15 秒"
+            ],
+            [
+              "招式冷却",
+              "7.11 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+            ]
+          ]
+        }
+      },
+      "english": "Shields a nearby ally with lower health, or the caster if they are alone.",
+      "name": "为附近血量较低的队友加护盾，独自作战时给自己。"
     }
   },
   "gengar": {
@@ -7571,6 +10637,352 @@
       },
       "english": "Golem tucks into a rolling boulder and charges down the marked lane. The moving front hits once per target.",
       "name": "隆隆岩缩成岩球，沿标线滚进。滚动前沿对每个目标最多判定一次。"
+    }
+  },
+  "groudon": {
+    "adventure_hoenn_magma_vent": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fire"
+            ],
+            [
+              "Base power",
+              "13"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Periodic damage",
+              "28%"
+            ],
+            [
+              "Damage interval",
+              "0.43 s"
+            ],
+            [
+              "Effect duration",
+              "3.7 s"
+            ],
+            [
+              "Ridge duration",
+              "1.6 s"
+            ],
+            [
+              "Cooldown",
+              "6.74 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.34 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.45 s"
+            ],
+            [
+              "What to watch",
+              "A red-edged ridge rises late in the burn and breaks into flying stones when struck."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "火"
+            ],
+            [
+              "基础威力",
+              "13"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "持续伤害",
+              "28%"
+            ],
+            [
+              "伤害间隔",
+              "0.43 秒"
+            ],
+            [
+              "效果持续",
+              "3.7 秒"
+            ],
+            [
+              "岩脊存留",
+              "1.6 秒"
+            ],
+            [
+              "招式冷却",
+              "6.74 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.34 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.45 秒"
+            ],
+            [
+              "动图看点",
+              "余火末段从地面抬起一截红边岩脊，被破坏时碎岩向外飞。"
+            ]
+          ]
+        }
+      },
+      "english": "Leaves a burning patch. As it cools, a ridge blocks one enemy light shot and shatters when struck in melee.",
+      "name": "在落点留下熔火。末段隆起一道岩脊，能挡一发敌方轻弹，也可以被近战打碎。"
+    },
+    "hoenn_crust_claw": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "22"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
+              "Cooldown",
+              "2.92 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.32 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "22"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
+              "招式冷却",
+              "2.92 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.32 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "A heavy claw opens a wide arc and can smash a light shot.",
+      "name": "厚重爪击扫出宽弧，可以劈开一发轻弹。"
+    },
+    "hoenn_fault_heave": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "24"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Applied status",
+              "Rooted · 0.66 s"
+            ],
+            [
+              "Cooldown",
+              "4.56 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.4 s"
+            ],
+            [
+              "What to watch",
+              "Stone slabs close around the target's feet, leaving time for a close follow-up."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "24"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "附带状态",
+              "定身 · 0.66 秒"
+            ],
+            [
+              "招式冷却",
+              "4.56 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.4 秒"
+            ],
+            [
+              "动图看点",
+              "岩片从对手脚边向内合拢，随后留下继续贴身出手的空档。"
+            ]
+          ]
+        }
+      },
+      "english": "Splits the rock ahead. On contact, rising rock briefly roots the target for a follow-up.",
+      "name": "震裂身前的岩层。命中时岩块卡住对手，短暂定身，为下一击留出时间。"
+    },
+    "hoenn_fault_march": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "56"
+            ],
+            [
+              "Duration after release",
+              "0.73 s"
+            ],
+            [
+              "Hit scales in order",
+              "100%"
+            ],
+            [
+              "First check after release",
+              "0.73 s"
+            ],
+            [
+              "Ultimate charge",
+              "29.61 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.72 s"
+            ],
+            [
+              "What to watch",
+              "Watch the ground marker and the sword tip descend into that same area."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "56"
+            ],
+            [
+              "释放后持续",
+              "0.73 秒"
+            ],
+            [
+              "各段倍率",
+              "100%"
+            ],
+            [
+              "释放后首段",
+              "0.73 秒"
+            ],
+            [
+              "大招充能",
+              "29.61 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.72 秒"
+            ],
+            [
+              "动图看点",
+              "先看地上的落点，再看岩剑的刃尖从上往下落进同一个圈。"
+            ]
+          ]
+        }
+      },
+      "english": "Marks an impact point, then drops a massive stone blade and fractures the ground on contact.",
+      "name": "锁定地面落点，一柄巨大的岩刃从高空贯落，命中时震裂地面。"
     }
   },
   "gyarados": {
@@ -9279,6 +12691,360 @@
       "name": "最终形态。沿固定路线喷发炼狱，随后三次火浪，可被控制打断。"
     }
   },
+  "jirachi": {
+    "adventure_hoenn_star_mark": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "19"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Applied status",
+              "Slowed · 1.15 s"
+            ],
+            [
+              "Cooldown",
+              "5.46 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.33 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.43 s"
+            ],
+            [
+              "What to watch",
+              "A ground marker shows where the delayed circular impact will land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "19"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "附带状态",
+              "减速 · 1.15 秒"
+            ],
+            [
+              "招式冷却",
+              "5.46 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.33 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.43 秒"
+            ],
+            [
+              "动图看点",
+              "先标落点，延迟后才在圆形范围内结算。"
+            ]
+          ]
+        }
+      },
+      "english": "Marks a circle, then drops one star that briefly slows enemies still inside.",
+      "name": "标出落点后砸下一枚星核，短暂减速没躲开的对手。"
+    },
+    "hoenn_wish_fall": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "43"
+            ],
+            [
+              "Duration after release",
+              "1.12 s"
+            ],
+            [
+              "Hit scales in order",
+              "50% / 87%"
+            ],
+            [
+              "Hit radii in order",
+              "55 / 77"
+            ],
+            [
+              "Timed checks",
+              "2"
+            ],
+            [
+              "Time between checks",
+              "0.56 s"
+            ],
+            [
+              "Ultimate charge",
+              "28.13 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.77 s"
+            ],
+            [
+              "What to watch",
+              "The marked area charges up before the timed impact."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "43"
+            ],
+            [
+              "释放后持续",
+              "1.12 秒"
+            ],
+            [
+              "各段倍率",
+              "50% / 87%"
+            ],
+            [
+              "各段判定半径",
+              "55 / 77"
+            ],
+            [
+              "判定次数",
+              "2"
+            ],
+            [
+              "每段间隔",
+              "0.56 秒"
+            ],
+            [
+              "大招充能",
+              "28.13 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.77 秒"
+            ],
+            [
+              "动图看点",
+              "标记处先蓄力，再按节拍出现落点效果。"
+            ]
+          ]
+        }
+      },
+      "english": "Two impacts use one fixed mark. Each damages enemies and restores a little HP to allies there.",
+      "name": "同一落点砸下两段星光，伤害圈内敌人，同时为留在圈内的队友少量回血。"
+    },
+    "hoenn_wish_pocket": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Effect duration",
+              "1.85 s"
+            ],
+            [
+              "Ward damage reduction",
+              "30%"
+            ],
+            [
+              "Applied status",
+              "Defense Up · 1.1 s"
+            ],
+            [
+              "Cooldown",
+              "7.19 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.26 s"
+            ],
+            [
+              "What to watch",
+              "A ward appears on the recipient and reacts when they are hit."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "效果持续",
+              "1.85 秒"
+            ],
+            [
+              "护盾减伤",
+              "30%"
+            ],
+            [
+              "附带状态",
+              "防御提升 · 1.1 秒"
+            ],
+            [
+              "招式冷却",
+              "7.19 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.26 秒"
+            ],
+            [
+              "动图看点",
+              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+            ]
+          ]
+        }
+      },
+      "english": "Gives one nearby injured ally a short shield, or protects the user in a duel.",
+      "name": "给附近一名受伤队友短时护盾，单挑时保护自己。"
+    },
+    "hoenn_wish_scatter": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "13"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectiles",
+              "3"
+            ],
+            [
+              "Successive hits on one target",
+              "81.2% / 45.92% / 32.48%"
+            ],
+            [
+              "Cooldown",
+              "2.78 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "Shots spread out to either side. Staying near their origin makes multiple hits more likely."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "13"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹道数量",
+              "3"
+            ],
+            [
+              "同轮命中同一目标",
+              "81.2% / 45.92% / 32.48%"
+            ],
+            [
+              "招式冷却",
+              "2.78 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "弹道向两翼散开。靠近扇面交汇处时，更容易被多发命中。"
+            ]
+          ]
+        }
+      },
+      "english": "Fires three stars across a narrow fan. Extra hits deal diminishing damage.",
+      "name": "三枚星弹沿窄扇面飞出，多发命中时后续伤害递减。"
+    }
+  },
   "jolteon": {
     "adventure_spark_step": {
       "details": {
@@ -10277,6 +14043,336 @@
       "name": "低头短顶，再前冲重顶。两次头锤分别判定。"
     }
   },
+  "kyogre": {
+    "adventure_hoenn_cross_current": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "23"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Hit scales in order",
+              "68% / 58%"
+            ],
+            [
+              "Interval",
+              "0.41 s"
+            ],
+            [
+              "Cooldown",
+              "5.8 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.34 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.26 s"
+            ],
+            [
+              "What to watch",
+              "The water ribbon spreads and retracts. Only targets still in its lane are pulled."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "23"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "逐段倍率",
+              "68% / 58%"
+            ],
+            [
+              "间隔",
+              "0.41 秒"
+            ],
+            [
+              "招式冷却",
+              "5.8 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.34 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.26 秒"
+            ],
+            [
+              "动图看点",
+              "亮水带先铺开再收回，收回时仍踩在水带上才会被拉近。"
+            ]
+          ]
+        }
+      },
+      "english": "Sends water down a lane and pulls surviving targets back on the return.",
+      "name": "沿一道水路去程减速，回程把仍在线内的对手拉回。"
+    },
+    "hoenn_ocean_break": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "62"
+            ],
+            [
+              "Duration after release",
+              "1.45 s"
+            ],
+            [
+              "On passing through the target",
+              "100%"
+            ],
+            [
+              "Barrel cover",
+              "A narrow strip behind a barrel avoids the wave"
+            ],
+            [
+              "Ultimate charge",
+              "29.21 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.79 s"
+            ],
+            [
+              "What to watch",
+              "The white crest rolls outward and splits to pass a landed barrel on either side."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "62"
+            ],
+            [
+              "释放后持续",
+              "1.45 秒"
+            ],
+            [
+              "经过目标时",
+              "100%"
+            ],
+            [
+              "木桶掩护",
+              "木桶后的窄带可挡下该次浪击"
+            ],
+            [
+              "大招充能",
+              "29.21 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.79 秒"
+            ],
+            [
+              "动图看点",
+              "白色浪脊一路向外推，在已落地的木桶位置从两侧分过去。"
+            ]
+          ]
+        }
+      },
+      "english": "A rising wave sweeps outward. Landed barrels split the crest and leave a narrow safe strip behind them.",
+      "name": "巨浪从盖欧卡身边向外推。碰到已落地的桶时从两侧绕过，桶后留出一小段安全地带。"
+    },
+    "hoenn_pressure_rain": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "20"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.77 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.34 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.43 s"
+            ],
+            [
+              "What to watch",
+              "A ground marker shows where the delayed circular impact will land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "20"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.77 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.34 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.43 秒"
+            ],
+            [
+              "动图看点",
+              "先标落点，延迟后才在圆形范围内结算。"
+            ]
+          ]
+        }
+      },
+      "english": "A delayed rain burst catches opponents who stay in the marked circle.",
+      "name": "雨流在预警圈内打下，离开圆圈即可躲避。"
+    },
+    "hoenn_wake_front": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "20"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Applied status",
+              "Slowed · 0.75 s"
+            ],
+            [
+              "Cooldown",
+              "3.05 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.32 s"
+            ],
+            [
+              "What to watch",
+              "The wave advances across the ground and hits along its path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "20"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "附带状态",
+              "减速 · 0.75 秒"
+            ],
+            [
+              "招式冷却",
+              "3.05 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.32 秒"
+            ],
+            [
+              "动图看点",
+              "波前沿地面向前推进，命中取决于波前经过的位置。"
+            ]
+          ]
+        }
+      },
+      "english": "Pushes a wide, heavy wave that briefly slows the enemy on contact.",
+      "name": "打出一道厚水浪，接触时短暂减速。"
+    }
+  },
   "lapras": {
     "adventure_ferry_wake": {
       "details": {
@@ -10645,6 +14741,658 @@
       },
       "english": "Fires a short, narrow ice ray that can clash with another beam.",
       "name": "发射一道短促的细冰束，可以与其他光束对波。"
+    }
+  },
+  "latias": {
+    "adventure_hoenn_wing_crossing": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Cooldown",
+              "5.26 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.09 s"
+            ],
+            [
+              "What to watch",
+              "The caster changes position. Watch the point they leave and where they land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "招式冷却",
+              "5.26 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.09 秒"
+            ],
+            [
+              "动图看点",
+              "出手后突然改变位置，留意原先站位和落点。"
+            ]
+          ]
+        }
+      },
+      "english": "Slips clear of a marked hit and answers a successful dodge with Wing Return.",
+      "name": "侧闪躲开来袭，成功后接赤翼折返。"
+    },
+    "hoenn_red_mantle": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Effect duration",
+              "2.15 s"
+            ],
+            [
+              "Ward damage reduction",
+              "36%"
+            ],
+            [
+              "Applied status",
+              "Defense Up · 1.2 s"
+            ],
+            [
+              "Cooldown",
+              "6.76 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.26 s"
+            ],
+            [
+              "What to watch",
+              "A ward appears on the recipient and reacts when they are hit."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "效果持续",
+              "2.15 秒"
+            ],
+            [
+              "护盾减伤",
+              "36%"
+            ],
+            [
+              "附带状态",
+              "防御提升 · 1.2 秒"
+            ],
+            [
+              "招式冷却",
+              "6.76 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.26 秒"
+            ],
+            [
+              "动图看点",
+              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+            ]
+          ]
+        }
+      },
+      "english": "Places a shield on the most injured ally nearby or on the user in a duel.",
+      "name": "为附近血量比例较低的队友加护盾，单挑时保护自己。"
+    },
+    "hoenn_rescue_radius": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "27"
+            ],
+            [
+              "Duration after release",
+              "1.5 s"
+            ],
+            [
+              "Hit scales in order",
+              "62% / 62%"
+            ],
+            [
+              "Max HP restored per pulse",
+              "4.3%"
+            ],
+            [
+              "Timed checks",
+              "2"
+            ],
+            [
+              "Time between checks",
+              "0.75 s"
+            ],
+            [
+              "Ultimate charge",
+              "27.25 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.61 s"
+            ],
+            [
+              "What to watch",
+              "Healing appears on the recipient or inside the healing area."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "27"
+            ],
+            [
+              "释放后持续",
+              "1.5 秒"
+            ],
+            [
+              "各段倍率",
+              "62% / 62%"
+            ],
+            [
+              "每段回复最大生命",
+              "4.3%"
+            ],
+            [
+              "判定次数",
+              "2"
+            ],
+            [
+              "每段间隔",
+              "0.75 秒"
+            ],
+            [
+              "大招充能",
+              "27.25 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.61 秒"
+            ],
+            [
+              "动图看点",
+              "治疗效果出现在被回复的单位或治疗区内。"
+            ]
+          ]
+        }
+      },
+      "english": "Restores allies near Latias in two pulses that also damage enemies inside the radius.",
+      "name": "以拉帝亚斯为中心起两段回光，回复队友并伤害圈内敌人。"
+    },
+    "hoenn_wing_return": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "17.5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "2.72 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.26 s"
+            ],
+            [
+              "What to watch",
+              "The projectile curves back. Watch the direction of the outward and returning paths."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "17.5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "2.72 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.26 秒"
+            ],
+            [
+              "动图看点",
+              "飞出的弹道会转弯折返，两段都要留意行进方向。"
+            ]
+          ]
+        }
+      },
+      "english": "A red arc bends back to its launch point.",
+      "name": "赤色弧光绕半圈后回到发射点。"
+    }
+  },
+  "latios": {
+    "adventure_hoenn_blue_flank": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "16"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.78 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.25 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "16"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.78 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.25 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Rushes in a single lane and exits along the target’s flank.",
+      "name": "沿一条直线切入，接触后从对手侧面擦开。"
+    },
+    "hoenn_blue_tracer": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "18"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "2.62 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.25 s"
+            ],
+            [
+              "What to watch",
+              "The projectile turns in flight. Its curved trail shows where it is steering."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "18"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "2.62 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.25 秒"
+            ],
+            [
+              "动图看点",
+              "弹道在飞行中逐渐转向，拐弯轨迹能看出它的追踪方向。"
+            ]
+          ]
+        }
+      },
+      "english": "This fast projectile can curve toward the opponent for a short time.",
+      "name": "弹道高速前进，在初段有限地调整方向追向对手。"
+    },
+    "hoenn_vanishing_beam": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "48"
+            ],
+            [
+              "Duration after release",
+              "1.89 s"
+            ],
+            [
+              "Hit scales in order",
+              "47% / 47% / 63%"
+            ],
+            [
+              "Timed checks",
+              "3"
+            ],
+            [
+              "Time between checks",
+              "0.63 s"
+            ],
+            [
+              "First check after release",
+              "0.45 s"
+            ],
+            [
+              "Ultimate charge",
+              "26.37 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.68 s"
+            ],
+            [
+              "What to watch",
+              "The bright beam shows its current path as it fires."
+            ],
+            [
+              "Beam layout",
+              "Three separate segments leave gaps along the same line."
+            ],
+            [
+              "Each beam burst",
+              "0.22 s"
+            ],
+            [
+              "Beam clash",
+              "Opposing beams can meet at the visible crossing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "48"
+            ],
+            [
+              "释放后持续",
+              "1.89 秒"
+            ],
+            [
+              "各段倍率",
+              "47% / 47% / 63%"
+            ],
+            [
+              "判定次数",
+              "3"
+            ],
+            [
+              "每段间隔",
+              "0.63 秒"
+            ],
+            [
+              "释放后首段",
+              "0.45 秒"
+            ],
+            [
+              "大招充能",
+              "26.37 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.68 秒"
+            ],
+            [
+              "动图看点",
+              "高亮束线显示光束的当前路径，持续期间要跟着变化走位。"
+            ],
+            [
+              "光束形态",
+              "同一方向分成三段，束段之间留有空隙。"
+            ],
+            [
+              "每次亮束",
+              "0.22 秒"
+            ],
+            [
+              "可对波",
+              "光束相遇时，交点会亮起并进入对波。"
+            ]
+          ]
+        }
+      },
+      "english": "Fires three separated bursts. The beam only turns a limited amount between shots.",
+      "name": "分三次扫射，每段之间有明显断点，转向速度和角度有限。"
+    },
+    "hoenn_wing_laser": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "20"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.04 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.32 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.21 s"
+            ],
+            [
+              "What to watch",
+              "The warning marks where the beam fires. Crossing beams can clash."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "20"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.04 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.32 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.21 秒"
+            ],
+            [
+              "动图看点",
+              "预警线标出出光方向，出线可躲开；遇到另一束光时交点会出现对波。"
+            ]
+          ]
+        }
+      },
+      "english": "A narrow short beam can clash with an incoming beam.",
+      "name": "沿预警线打出一道短光束，可以对波。"
     }
   },
   "lugia": {
@@ -11967,6 +16715,296 @@
       "name": "绝招：沿直线攻击。预警时间较长。命中附加「麻痹」。"
     }
   },
+  "mawile": {
+    "adventure_hoenn_jaw_grapple": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "20"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "5.44 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.31 s"
+            ],
+            [
+              "What to watch",
+              "The fangs close before the sideways throw."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "20"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "5.44 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.31 秒"
+            ],
+            [
+              "动图看点",
+              "先看到两排尖牙合拢，接着才是抓住后的侧摔。"
+            ]
+          ]
+        }
+      },
+      "english": "Clamps a nearby enemy, then throws them sideways if the grip holds.",
+      "name": "贴近咬住对手，锁住后再把对手甩向侧边。"
+    },
+    "hoenn_false_opening": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fairy"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Cooldown",
+              "5.73 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.1 s"
+            ],
+            [
+              "What to watch",
+              "The caster changes position. Watch the point they leave and where they land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "妖精"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "招式冷却",
+              "5.73 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.1 秒"
+            ],
+            [
+              "动图看点",
+              "出手后突然改变位置，留意原先站位和落点。"
+            ]
+          ]
+        }
+      },
+      "english": "Steps away from a committed attack. A confirmed dodge sets up Jaw Sweep.",
+      "name": "侧步让开来袭，闪避成功后可以接颚缘旋甩。"
+    },
+    "hoenn_iron_pivot": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "53"
+            ],
+            [
+              "Duration after release",
+              "1.3 s"
+            ],
+            [
+              "Hit scales in order",
+              "100%"
+            ],
+            [
+              "First check after release",
+              "1.3 s"
+            ],
+            [
+              "Teammate rescue window",
+              "1.3 s"
+            ],
+            [
+              "Ultimate charge",
+              "27.94 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.68 s"
+            ],
+            [
+              "What to watch",
+              "The closed jaws show the rescue window. A teammate's hit opens them and frees the target."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "53"
+            ],
+            [
+              "释放后持续",
+              "1.3 秒"
+            ],
+            [
+              "各段倍率",
+              "100%"
+            ],
+            [
+              "释放后首段",
+              "1.3 秒"
+            ],
+            [
+              "队友救援窗口",
+              "1.3 秒"
+            ],
+            [
+              "大招充能",
+              "27.94 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.68 秒"
+            ],
+            [
+              "动图看点",
+              "合颚后有救援窗口。队友打断时，颚齿会张开并释放目标。"
+            ]
+          ]
+        }
+      },
+      "english": "Grabs one foe and finishes with a heavy throw. An active teammate can release the victim by landing a direct hit on Mawile.",
+      "name": "咬住预警圈里的一名对手并重摔。合颚后，受困者的队友可以通过直接命中大嘴娃打断重摔。"
+    },
+    "hoenn_jaw_sweep": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "17"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "2.72 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "The fangs open, then the jaw swings around in front and snaps shut as it sweeps across."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "17"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "2.72 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "两排尖牙先张开，巨颚沿身前翻转，合拢时带出一记横甩。"
+            ]
+          ]
+        }
+      },
+      "english": "The fanged jaw swings in a wide arc and snaps shut, knocking back foes it hits.",
+      "name": "巨颚张开尖牙，沿着身前甩过一段弧线，合颚时击退命中的对手。"
+    }
+  },
   "meganium": {
     "adventure_aroma_sweep": {
       "details": {
@@ -12295,6 +17333,352 @@
       },
       "english": "Final form: heals allies for 18%, grants 25% protection for 1.6s, and leaves short-lived grass that can heal either team.",
       "name": "最终形态绝招：为队友恢复 18% 生命，减伤 25% 持续 1.6 秒；短暂草地区域可供双方恢复。"
+    }
+  },
+  "metagross": {
+    "adventure_hoenn_iron_clamp": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Psychic"
+            ],
+            [
+              "Base power",
+              "21"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Applied status",
+              "Rooted · 0.62 s"
+            ],
+            [
+              "Cooldown",
+              "5.73 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.43 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "超能力"
+            ],
+            [
+              "基础威力",
+              "21"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "附带状态",
+              "定身 · 0.62 秒"
+            ],
+            [
+              "招式冷却",
+              "5.73 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.43 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "Hits hard and briefly roots the target, giving Iron Double time to connect.",
+      "name": "重击命中后短暂定身，让下一次铁拳有机会跟上。"
+    },
+    "hoenn_iron_double": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "18"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Hit scales in order",
+              "61% / 82%"
+            ],
+            [
+              "Interval",
+              "0.22 s"
+            ],
+            [
+              "Cooldown",
+              "3.06 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "Strikes appear in separate beats. Each beat checks whether the target is still in reach."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "18"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "逐段倍率",
+              "61% / 82%"
+            ],
+            [
+              "间隔",
+              "0.22 秒"
+            ],
+            [
+              "招式冷却",
+              "3.06 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "攻击分段出现。后续每一段都会重新检查目标是否仍在范围内。"
+            ]
+          ]
+        }
+      },
+      "english": "Twists into two heavy strikes from alternating angles.",
+      "name": "从两个方向交替砸出两记铁拳。"
+    },
+    "hoenn_magnet_crush": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "45"
+            ],
+            [
+              "Duration after release",
+              "1 s"
+            ],
+            [
+              "Hit scales in order",
+              "40% / 100%"
+            ],
+            [
+              "Hit radii in order",
+              "46 / 70"
+            ],
+            [
+              "Timed checks",
+              "2"
+            ],
+            [
+              "Time between checks",
+              "0.5 s"
+            ],
+            [
+              "Ultimate charge",
+              "19.13 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.69 s"
+            ],
+            [
+              "What to watch",
+              "The marked area charges up before the timed impact."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "45"
+            ],
+            [
+              "释放后持续",
+              "1 秒"
+            ],
+            [
+              "各段倍率",
+              "40% / 100%"
+            ],
+            [
+              "各段判定半径",
+              "46 / 70"
+            ],
+            [
+              "判定次数",
+              "2"
+            ],
+            [
+              "每段间隔",
+              "0.5 秒"
+            ],
+            [
+              "大招充能",
+              "19.13 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.69 秒"
+            ],
+            [
+              "动图看点",
+              "标记处先蓄力，再按节拍出现落点效果。"
+            ]
+          ]
+        }
+      },
+      "english": "A small magnetic ripple warns of the larger impact at the same mark.",
+      "name": "同一落点先收紧磁环，随后砸出更大的一击。"
+    },
+    "hoenn_magnetic_grip": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Steel"
+            ],
+            [
+              "Base power",
+              "12"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Pull duration",
+              "0.36 s"
+            ],
+            [
+              "Dash deflection",
+              "27°"
+            ],
+            [
+              "Cooldown",
+              "4.86 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.35 s"
+            ],
+            [
+              "What to watch",
+              "A blue magnetic arc and bent trail show the dash's new direction."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "钢"
+            ],
+            [
+              "基础威力",
+              "12"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "回拉持续",
+              "0.36 秒"
+            ],
+            [
+              "突进偏转角",
+              "27°"
+            ],
+            [
+              "招式冷却",
+              "4.86 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.35 秒"
+            ],
+            [
+              "动图看点",
+              "拉住突进时，蓝色磁弧和折线会标出对手的新方向。"
+            ]
+          ]
+        }
+      },
+      "english": "A magnetic pull draws a target into range or bends an active dash sideways.",
+      "name": "磁力命中后会回拉对手。若对手正在突进，就把剩下的冲锋路线往侧边扯偏。"
     }
   },
   "mew": {
@@ -12955,6 +18339,360 @@
       },
       "english": "Fires a short beam along the marked line. Can clash with another beam.",
       "name": "沿预警线发射短光束，可以和其他光束对波。"
+    }
+  },
+  "milotic": {
+    "adventure_hoenn_quiet_pool": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Effect duration",
+              "1.5 s"
+            ],
+            [
+              "Target max HP restored",
+              "8.4%"
+            ],
+            [
+              "Ward damage reduction",
+              "24%"
+            ],
+            [
+              "Cooldown",
+              "8.55 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.38 s"
+            ],
+            [
+              "What to watch",
+              "A ward appears on the recipient and reacts when they are hit."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "效果持续",
+              "1.5 秒"
+            ],
+            [
+              "回复目标最大生命",
+              "8.4%"
+            ],
+            [
+              "护盾减伤",
+              "24%"
+            ],
+            [
+              "招式冷却",
+              "8.55 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.38 秒"
+            ],
+            [
+              "动图看点",
+              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+            ]
+          ]
+        }
+      },
+      "english": "Restores a small share of the user’s HP and gives them a short shield.",
+      "name": "回复自身少量生命，并获得短时护盾。"
+    },
+    "hoenn_flowback_lane": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "19"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Hit scales in order",
+              "66% / 61%"
+            ],
+            [
+              "Interval",
+              "0.82 s"
+            ],
+            [
+              "Return deflection",
+              "One hostile light shot"
+            ],
+            [
+              "Cooldown",
+              "4.75 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.34 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.24 s"
+            ],
+            [
+              "What to watch",
+              "The gap between currents gives room to move. The return sends one light shot sideways."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "19"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "逐段倍率",
+              "66% / 61%"
+            ],
+            [
+              "间隔",
+              "0.82 秒"
+            ],
+            [
+              "回卷偏转",
+              "一发敌方轻弹"
+            ],
+            [
+              "招式冷却",
+              "4.75 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.34 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.24 秒"
+            ],
+            [
+              "动图看点",
+              "去程和回程之间留有走位空档。轻弹会在回程的水带里折向侧面。"
+            ]
+          ]
+        }
+      },
+      "english": "The outgoing current slows. The returning current pulls foes in the lane and bends one hostile light shot aside.",
+      "name": "水带去程减速。回卷时，仍在线内的对手会被拉近，同时可卷偏一发敌方轻弹。"
+    },
+    "hoenn_returning_whirlpool": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "39"
+            ],
+            [
+              "Duration after release",
+              "1.96 s"
+            ],
+            [
+              "Hit scales in order",
+              "40% / 40% / 40% / 40%"
+            ],
+            [
+              "Timed checks",
+              "4"
+            ],
+            [
+              "Time between checks",
+              "0.49 s"
+            ],
+            [
+              "Ultimate charge",
+              "23.12 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.74 s"
+            ],
+            [
+              "What to watch",
+              "The area pulses in stages. Leaving it avoids subsequent hits."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "39"
+            ],
+            [
+              "释放后持续",
+              "1.96 秒"
+            ],
+            [
+              "各段倍率",
+              "40% / 40% / 40% / 40%"
+            ],
+            [
+              "判定次数",
+              "4"
+            ],
+            [
+              "每段间隔",
+              "0.49 秒"
+            ],
+            [
+              "大招充能",
+              "23.12 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.74 秒"
+            ],
+            [
+              "动图看点",
+              "范围内分段爆发，离开当前覆盖区域可以减少后续受击。"
+            ]
+          ]
+        }
+      },
+      "english": "A fixed whirlpool pulses four times and pulls enemies toward its center.",
+      "name": "固定落点的漩涡起四次浪，并把范围内的对手向中心拉。"
+    },
+    "hoenn_tide_arc": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "16"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Outward and return scales",
+              "74% / 69%"
+            ],
+            [
+              "Cooldown",
+              "2.85 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.28 s"
+            ],
+            [
+              "What to watch",
+              "The blue outward blade splashes at the turn and comes back with a green edge."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "16"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "去程与回程倍率",
+              "74% / 69%"
+            ],
+            [
+              "招式冷却",
+              "2.85 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.28 秒"
+            ],
+            [
+              "动图看点",
+              "蓝色水刃直飞，折返处水花亮起，冲回来的水刃偏青绿色。"
+            ]
+          ]
+        }
+      },
+      "english": "A water crescent flies out and doubles back. Each pass can hit the same target once.",
+      "name": "水刃直飞后折返。去程与回程各能命中同一目标一次。"
     }
   },
   "misdreavus": {
@@ -16563,6 +22301,360 @@
       "name": "近身攻击。"
     }
   },
+  "rayquaza": {
+    "adventure_hoenn_air_coil": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "19"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Per-hit scale",
+              "23%"
+            ],
+            [
+              "Interval",
+              "0.35 s"
+            ],
+            [
+              "Effect duration",
+              "2.1 s"
+            ],
+            [
+              "Hit checks",
+              "6"
+            ],
+            [
+              "Cooldown",
+              "5.74 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "Three layered ribbons carry debris around the moving caster."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "19"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "单段倍率",
+              "23%"
+            ],
+            [
+              "间隔",
+              "0.35 秒"
+            ],
+            [
+              "效果持续",
+              "2.1 秒"
+            ],
+            [
+              "判定次数",
+              "6"
+            ],
+            [
+              "招式冷却",
+              "5.74 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "三条风带上下错叠，碎屑沿风流绕身移动。"
+            ]
+          ]
+        }
+      },
+      "english": "Layered wind ribbons lift debris and stream along Rayquaza, sweeping nearby enemies repeatedly.",
+      "name": "多股风带卷起贴地碎屑，随烈空坐向前流动，持续扫击靠近的敌人。"
+    },
+    "hoenn_jetstream": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "16"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectiles",
+              "3"
+            ],
+            [
+              "Successive hits on one target",
+              "84.1% / 47.56% / 33.64%"
+            ],
+            [
+              "Cooldown",
+              "3.7 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.3 s"
+            ],
+            [
+              "What to watch",
+              "Shots spread out to either side. Staying near their origin makes multiple hits more likely."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "16"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹道数量",
+              "3"
+            ],
+            [
+              "同轮命中同一目标",
+              "84.1% / 47.56% / 33.64%"
+            ],
+            [
+              "招式冷却",
+              "3.7 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.3 秒"
+            ],
+            [
+              "动图看点",
+              "弹道向两翼散开。靠近扇面交汇处时，更容易被多发命中。"
+            ]
+          ]
+        }
+      },
+      "english": "Three fast wind blades spread across the approach.",
+      "name": "三道高速风刃扇形扫过对手的前进路线。"
+    },
+    "hoenn_sky_claw": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "22"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
+              "Cooldown",
+              "2.55 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.23 s"
+            ],
+            [
+              "What to watch",
+              "Three long blades extend and taper to sharp tips."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "22"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
+              "招式冷却",
+              "2.55 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.23 秒"
+            ],
+            [
+              "动图看点",
+              "三道亮刃同时伸长，弯刃收成锋利的尖端。"
+            ]
+          ]
+        }
+      },
+      "english": "Three oversized talons carve across the front, cutting one light shot and driving back enemies.",
+      "name": "三道加长的锐爪一齐横扫，劈开一发轻弹并推开命中的敌人。"
+    },
+    "hoenn_skybreak": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "54"
+            ],
+            [
+              "Duration after release",
+              "10 s"
+            ],
+            [
+              "Flight speed",
+              "265%"
+            ],
+            [
+              "Time between eye rays",
+              "1.15 s"
+            ],
+            [
+              "Damage scale per ray",
+              "29%"
+            ],
+            [
+              "Ultimate charge",
+              "26.66 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.76 s"
+            ],
+            [
+              "What to watch",
+              "Rayquaza flies in an extended attack pose, with a wake that follows every turn. Its eye flashes before each ray."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "54"
+            ],
+            [
+              "释放后持续",
+              "10 秒"
+            ],
+            [
+              "飞行移速",
+              "265%"
+            ],
+            [
+              "光波间隔",
+              "1.15 秒"
+            ],
+            [
+              "单次光波倍率",
+              "29%"
+            ],
+            [
+              "大招充能",
+              "26.66 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.76 秒"
+            ],
+            [
+              "动图看点",
+              "烈空坐伸展身体保持攻击姿态，尾迹随飞行路线转弯。每一发光波前，眼部先闪一下。"
+            ]
+          ]
+        }
+      },
+      "english": "Flies at high speed for ten seconds, periodically firing a dodgeable wave from its eye.",
+      "name": "高速游飞十秒，每隔一小段时间从眼部射出一道能躲开的光波。"
+    }
+  },
   "rhydon": {
     "adventure_rolling_boulder": {
       "details": {
@@ -16875,6 +22967,908 @@
       },
       "english": "Fires a projectile. Slow projectile. Slightly spread.",
       "name": "发射投射物。弹速慢。弹道略有散射。"
+    }
+  },
+  "sableye": {
+    "adventure_hoenn_gem_misdirection": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ghost"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Cooldown",
+              "5.54 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.1 s"
+            ],
+            [
+              "What to watch",
+              "The caster changes position. Watch the point they leave and where they land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "幽灵"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "招式冷却",
+              "5.54 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.1 秒"
+            ],
+            [
+              "动图看点",
+              "出手后突然改变位置，留意原先站位和落点。"
+            ]
+          ]
+        }
+      },
+      "english": "Leaves the attack line with a sidestep. A successful dodge sets up a ricochet shot.",
+      "name": "侧闪离开攻击线，成功骗过来袭后可接折角宝晶。"
+    },
+    "hoenn_faceted_ring": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Rock"
+            ],
+            [
+              "Base power",
+              "44"
+            ],
+            [
+              "Duration after release",
+              "1.8 s"
+            ],
+            [
+              "Hit scales in order",
+              "60% / 69% / 84%"
+            ],
+            [
+              "Timed checks",
+              "3"
+            ],
+            [
+              "Time between checks",
+              "0.6 s"
+            ],
+            [
+              "Ultimate charge",
+              "27.25 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.71 s"
+            ],
+            [
+              "What to watch",
+              "The attack expands outward. Watch for the active ring."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "岩石"
+            ],
+            [
+              "基础威力",
+              "44"
+            ],
+            [
+              "释放后持续",
+              "1.8 秒"
+            ],
+            [
+              "各段倍率",
+              "60% / 69% / 84%"
+            ],
+            [
+              "判定次数",
+              "3"
+            ],
+            [
+              "每段间隔",
+              "0.6 秒"
+            ],
+            [
+              "大招充能",
+              "27.25 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.71 秒"
+            ],
+            [
+              "动图看点",
+              "攻击从中心向外扩散，留意亮起的环带。"
+            ]
+          ]
+        }
+      },
+      "english": "Three rings expand from Sableye. Only the edge deals damage each time.",
+      "name": "三道晶环从勾魂眼周围向外扩张，每次只有环的边缘出伤。"
+    },
+    "hoenn_gem_bank": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Rock"
+            ],
+            [
+              "Base power",
+              "17"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "3 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "The projectile changes direction at the wall and can still hit on the rebound."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "岩石"
+            ],
+            [
+              "基础威力",
+              "17"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "3 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "弹道撞到场边时改变方向，折返后的路径仍可命中。"
+            ]
+          ]
+        }
+      },
+      "english": "Fires a gem off the arena edge when a bank shot can reach the target.",
+      "name": "能借墙命中时先向墙边射出宝晶，再折向对手。"
+    },
+    "hoenn_glint_counter": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dark"
+            ],
+            [
+              "Base power",
+              "13"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Up to 2 light shots · reflected damage 82%"
+            ],
+            [
+              "Crystal guard window",
+              "1.3 s"
+            ],
+            [
+              "Time between reflections",
+              "0.21 s"
+            ],
+            [
+              "Cooldown",
+              "4.98 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.18 s"
+            ],
+            [
+              "What to watch",
+              "The first reflection cracks the crystal. The second breaks it."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "恶"
+            ],
+            [
+              "基础威力",
+              "13"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多处理 2 发轻弹，反弹伤害倍率 82%"
+            ],
+            [
+              "晶面持续",
+              "1.3 秒"
+            ],
+            [
+              "两次反弹间隔",
+              "0.21 秒"
+            ],
+            [
+              "招式冷却",
+              "4.98 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.18 秒"
+            ],
+            [
+              "动图看点",
+              "第一发把晶面撞出裂痕，第二发反弹后晶面碎开。"
+            ]
+          ]
+        }
+      },
+      "english": "Holds a front-facing crystal for 1.3 seconds. It can return two light shots, with a brief gap between reflections.",
+      "name": "在身前架起晶面，持续 1.3 秒。最多反弹两发轻弹，两次反弹之间有短暂间隔。"
+    }
+  },
+  "salamence": {
+    "adventure_hoenn_wing_swerve": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "15.5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.91 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.33 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "15.5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.91 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.33 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Makes one forward rush with a short sideways exit on contact.",
+      "name": "直冲一次，贴到对手后从侧面擦出。"
+    },
+    "hoenn_crescent_dive": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "48"
+            ],
+            [
+              "Duration after release",
+              "0.78 s"
+            ],
+            [
+              "On passing through the target",
+              "100%"
+            ],
+            [
+              "Ultimate charge",
+              "18.89 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.69 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "48"
+            ],
+            [
+              "释放后持续",
+              "0.78 秒"
+            ],
+            [
+              "经过目标时",
+              "100%"
+            ],
+            [
+              "大招充能",
+              "18.89 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.69 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Bends around the approach and dives into the marked landing circle.",
+      "name": "绕弧飞行，最后撞进锁定的落点圆圈。"
+    },
+    "hoenn_wing_pressure": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Dragon"
+            ],
+            [
+              "Base power",
+              "12.8"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "2.74 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.32 s"
+            ],
+            [
+              "What to watch",
+              "The wave advances across the ground and hits along its path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "龙"
+            ],
+            [
+              "基础威力",
+              "12.8"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "2.74 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.32 秒"
+            ],
+            [
+              "动图看点",
+              "波前沿地面向前推进，命中取决于波前经过的位置。"
+            ]
+          ]
+        }
+      },
+      "english": "Throws a heavy moving pressure wave.",
+      "name": "推出一段有重量的行进气浪。"
+    },
+    "hoenn_wing_rake": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Flying"
+            ],
+            [
+              "Base power",
+              "17.5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
+              "Cooldown",
+              "3.56 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.34 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "飞行"
+            ],
+            [
+              "基础威力",
+              "17.5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
+              "招式冷却",
+              "3.56 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.34 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "Sweeps a broad wing arc and intercepts a projectile.",
+      "name": "扫出宽幅翼刃，能劈开一发弹幕。"
+    }
+  },
+  "sceptile": {
+    "adventure_hoenn_leaf_step": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Grass"
+            ],
+            [
+              "Base power",
+              "No direct damage"
+            ],
+            [
+              "Cooldown",
+              "5.25 s"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "Windup",
+              "0.1 s"
+            ],
+            [
+              "What to watch",
+              "The caster changes position. Watch the point they leave and where they land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "草"
+            ],
+            [
+              "基础威力",
+              "无直接伤害"
+            ],
+            [
+              "招式冷却",
+              "5.25 秒"
+            ]
+          ],
+          "show_formula_note": false,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.1 秒"
+            ],
+            [
+              "动图看点",
+              "出手后突然改变位置，留意原先站位和落点。"
+            ]
+          ]
+        }
+      },
+      "english": "Slips past danger. A successful dodge opens a quick countercut.",
+      "name": "侧滑避开来袭，成功闪避后可接一次快斩。"
+    },
+    "hoenn_canopy_cross": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Grass"
+            ],
+            [
+              "Base power",
+              "46"
+            ],
+            [
+              "Duration after release",
+              "0.9 s"
+            ],
+            [
+              "Hit scales in order",
+              "41% / 52% / 78%"
+            ],
+            [
+              "Impact points",
+              "3"
+            ],
+            [
+              "Time between checks",
+              "0.3 s"
+            ],
+            [
+              "Ultimate charge",
+              "17.14 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.69 s"
+            ],
+            [
+              "What to watch",
+              "Ground markers light in sequence before the individual impacts."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "草"
+            ],
+            [
+              "基础威力",
+              "46"
+            ],
+            [
+              "释放后持续",
+              "0.9 秒"
+            ],
+            [
+              "各段倍率",
+              "41% / 52% / 78%"
+            ],
+            [
+              "落点数量",
+              "3"
+            ],
+            [
+              "每段间隔",
+              "0.3 秒"
+            ],
+            [
+              "大招充能",
+              "17.14 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.69 秒"
+            ],
+            [
+              "动图看点",
+              "地面落点会依次亮起，尖刺或落雷随节拍分段出现。"
+            ]
+          ]
+        }
+      },
+      "english": "Three marked cuts advance down the lane. The last cut is the strongest.",
+      "name": "沿标出的路线先后劈出三段，最后一段最重。"
+    },
+    "hoenn_leaf_dash": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Grass"
+            ],
+            [
+              "Base power",
+              "14"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "3.75 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.23 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "草"
+            ],
+            [
+              "基础威力",
+              "14"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "3.75 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.23 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Rushes in and slips sideways. A delayed leaf cut sweeps the path it traveled.",
+      "name": "突进接侧移，已走过的路径会延迟扫出一道叶刃。"
+    },
+    "hoenn_leaf_edge": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Grass"
+            ],
+            [
+              "Base power",
+              "17"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
+              "Cooldown",
+              "2.8 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "What to watch",
+              "A broad slash marks the direction covered by the swing."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "草"
+            ],
+            [
+              "基础威力",
+              "17"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
+              "招式冷却",
+              "2.8 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "动图看点",
+              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+            ]
+          ]
+        }
+      },
+      "english": "Makes a clean diagonal cut and clips a projectile in its path.",
+      "name": "向斜前方锐斩，能截下一发弹幕。"
     }
   },
   "scizor": {
@@ -18807,6 +25801,328 @@
       },
       "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
       "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+    }
+  },
+  "swampert": {
+    "adventure_hoenn_mudflat": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "9"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Effect duration",
+              "3.6 s"
+            ],
+            [
+              "Cooldown",
+              "5.55 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.27 s"
+            ],
+            [
+              "Delay after the cue",
+              "0.28 s"
+            ],
+            [
+              "What to watch",
+              "A ground marker shows where the delayed circular impact will land."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "9"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "效果持续",
+              "3.6 秒"
+            ],
+            [
+              "招式冷却",
+              "5.55 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.27 秒"
+            ],
+            [
+              "预警后的额外延迟",
+              "0.28 秒"
+            ],
+            [
+              "动图看点",
+              "先标落点，延迟后才在圆形范围内结算。"
+            ]
+          ]
+        }
+      },
+      "english": "Makes a stationary mudflat that slows enemies standing in it.",
+      "name": "在落点铺一块泥水滩，敌人踩入才减速。"
+    },
+    "hoenn_flood_break": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "43"
+            ],
+            [
+              "Duration after release",
+              "1.29 s"
+            ],
+            [
+              "Hit scales in order",
+              "42% / 52% / 71%"
+            ],
+            [
+              "Impact points",
+              "3"
+            ],
+            [
+              "Time between checks",
+              "0.43 s"
+            ],
+            [
+              "Ultimate charge",
+              "19.49 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.74 s"
+            ],
+            [
+              "What to watch",
+              "Ground markers light in sequence before the individual impacts."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "43"
+            ],
+            [
+              "释放后持续",
+              "1.29 秒"
+            ],
+            [
+              "各段倍率",
+              "42% / 52% / 71%"
+            ],
+            [
+              "落点数量",
+              "3"
+            ],
+            [
+              "每段间隔",
+              "0.43 秒"
+            ],
+            [
+              "大招充能",
+              "19.49 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.74 秒"
+            ],
+            [
+              "动图看点",
+              "地面落点会依次亮起，尖刺或落雷随节拍分段出现。"
+            ]
+          ]
+        }
+      },
+      "english": "Three bursts of floodwater push down a broad, marked path.",
+      "name": "三阵水浪顺着标出的宽路依次拍下。"
+    },
+    "hoenn_mud_ram": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Water"
+            ],
+            [
+              "Base power",
+              "17.5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Cooldown",
+              "4.32 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.31 s"
+            ],
+            [
+              "What to watch",
+              "The windup indicates the dash direction. Hits are checked along the charge path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "水"
+            ],
+            [
+              "基础威力",
+              "17.5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "招式冷却",
+              "4.32 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.31 秒"
+            ],
+            [
+              "动图看点",
+              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+            ]
+          ]
+        }
+      },
+      "english": "Charges alongside the ground and knocks its target out of position.",
+      "name": "贴地冲撞，命中后把对手往外推。"
+    },
+    "hoenn_silt_pellet": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Ground"
+            ],
+            [
+              "Base power",
+              "13"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Applied status",
+              "Slowed · 0.86 s"
+            ],
+            [
+              "Cooldown",
+              "2.8 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.29 s"
+            ],
+            [
+              "What to watch",
+              "The visible projectile travels toward the target along a dodgeable path."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "地面"
+            ],
+            [
+              "基础威力",
+              "13"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "附带状态",
+              "减速 · 0.86 秒"
+            ],
+            [
+              "招式冷却",
+              "2.8 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.29 秒"
+            ],
+            [
+              "动图看点",
+              "实体弹道飞向目标，可以沿飞行方向躲开。"
+            ]
+          ]
+        }
+      },
+      "english": "Lobs a mud shot that briefly slows on hit.",
+      "name": "泥弹击中时短暂减速。"
     }
   },
   "togetic": {
