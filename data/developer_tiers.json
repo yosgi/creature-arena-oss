@@ -1,18 +1,13 @@
 {
-  "config_hash": "4fecb3196947dc46",
-  "source_commit": "b5a9c3653d8877907db886e986907b307f1009bd",
-  "matches_per_route": 130,
-  "total_matches": 4290,
+  "config_hash": "73236a7268990c8d",
+  "source_commit": "94a0324d140d7326122c90994911d8fefc67d7ac",
+  "matches_per_route": 174,
+  "total_matches": 7656,
   "method": {
     "pool": "Released Adventure routes",
     "opening_stage": "max",
     "tactics": "Enabled on both sides",
-    "opponents_per_route": 65,
     "seats": "Each route plays both sides of every matchup",
-    "rng_seeds": [
-      49873,
-      49874
-    ],
     "draw_points": 0.5,
     "cutoffs": {
       "S": 65,
@@ -54,297 +49,371 @@
         "max_win_pct": 55
       }
     },
+    "opponents_per_route": 87,
+    "rng_seeds": [
+      49873,
+      49874
+    ],
     "replay": {
-      "previous_config_hash": "aae913676ad3cb8c",
-      "affected_routes": 10,
-      "distinct_matches_replayed": 1210,
-      "unchanged_matches_audited": 576
-    },
-    "popular_route_check": {
-      "target_win_pct": [
-        50,
-        52
+      "previous_config_hash": "a02d9a6b6194f8fa",
+      "affected_routes": [
+        "ralts"
       ],
-      "rng_seeds": [
-        90113,
-        90114
-      ],
-      "matches_per_tested_route": 130,
-      "tested_routes": [
-        "bulbasaur",
-        "charmander",
-        "gastly",
-        "lapras",
-        "pikachu",
-        "squirtle",
-        "umbreon"
-      ]
+      "distinct_matches_replayed": 174
     }
   },
   "results": {
     "abra": {
-      "tier": "C",
+      "tier": "B",
+      "wins": 79
+    },
+    "absol": {
+      "tier": "D",
       "wins": 54
     },
+    "aron": {
+      "tier": "C",
+      "wins": 66
+    },
     "articuno": {
+      "tier": "S",
+      "wins": 119
+    },
+    "bagon": {
+      "tier": "B",
+      "wins": 89
+    },
+    "beldum": {
       "tier": "A",
-      "wins": 84
+      "wins": 98
     },
     "bulbasaur": {
       "tier": "B",
-      "wins": 70
+      "wins": 94
     },
     "caterpie": {
       "tier": "B",
-      "wins": 63
+      "wins": 95
     },
     "celebi": {
       "tier": "A",
-      "wins": 75
+      "wins": 108
     },
     "charmander": {
-      "tier": "B",
-      "wins": 70
+      "tier": "A",
+      "wins": 100
     },
     "chikorita": {
       "tier": "B",
-      "wins": 68
+      "wins": 89
     },
     "cyndaquil": {
       "tier": "B",
-      "wins": 62
+      "wins": 84
+    },
+    "deoxys": {
+      "tier": "C",
+      "wins": 76
     },
     "ditto": {
       "tier": "B",
-      "wins": 60
+      "wins": 81
     },
     "dratini": {
       "tier": "B",
-      "wins": 66
+      "wins": 91
     },
     "eevee": {
       "tier": "B",
-      "wins": 67
+      "wins": 91
     },
     "entei": {
-      "tier": "A",
-      "wins": 83.5
+      "tier": "S",
+      "wins": 115.5
     },
     "espeon": {
-      "tier": "C",
-      "wins": 53
+      "tier": "B",
+      "wins": 79
     },
     "farfetchd": {
-      "tier": "C",
-      "wins": 58
+      "tier": "B",
+      "wins": 86
+    },
+    "feebas": {
+      "tier": "S",
+      "wins": 117
     },
     "flareon": {
       "tier": "B",
-      "wins": 59
+      "wins": 86
     },
     "gastly": {
       "tier": "B",
-      "wins": 66
+      "wins": 93
     },
     "geodude": {
       "tier": "B",
-      "wins": 69
+      "wins": 84
+    },
+    "groudon": {
+      "tier": "S",
+      "wins": 138
     },
     "growlithe": {
       "tier": "B",
-      "wins": 62
+      "wins": 87
     },
     "heracross": {
-      "tier": "C",
-      "wins": 58
+      "tier": "B",
+      "wins": 79
     },
     "hitmonchan": {
-      "tier": "B",
-      "wins": 60
+      "tier": "C",
+      "wins": 78
     },
     "ho-oh": {
       "tier": "S",
-      "wins": 92.5
+      "wins": 128.5
     },
     "houndour": {
-      "tier": "C",
-      "wins": 56.5
+      "tier": "B",
+      "wins": 79.5
     },
     "jigglypuff": {
       "tier": "B",
-      "wins": 59.5
+      "wins": 79.5
+    },
+    "jirachi": {
+      "tier": "C",
+      "wins": 70
     },
     "jolteon": {
       "tier": "C",
-      "wins": 58
+      "wins": 65.5
     },
     "kabuto": {
       "tier": "B",
-      "wins": 60
+      "wins": 83
     },
     "kangaskhan": {
       "tier": "B",
-      "wins": 65
+      "wins": 82
+    },
+    "kyogre": {
+      "tier": "S",
+      "wins": 161
     },
     "lapras": {
-      "tier": "B",
-      "wins": 66
+      "tier": "A",
+      "wins": 101
     },
     "larvitar": {
       "tier": "B",
-      "wins": 65
+      "wins": 94
+    },
+    "latias": {
+      "tier": "B",
+      "wins": 79
+    },
+    "latios": {
+      "tier": "B",
+      "wins": 83
     },
     "lugia": {
-      "tier": "S",
-      "wins": 86
+      "tier": "A",
+      "wins": 113
     },
     "machop": {
       "tier": "C",
-      "wins": 52
+      "wins": 68
     },
     "magikarp": {
       "tier": "B",
-      "wins": 68.5
+      "wins": 90.5
     },
     "magmar": {
       "tier": "B",
-      "wins": 60
+      "wins": 90
     },
     "magnemite": {
-      "tier": "B",
-      "wins": 59
+      "tier": "C",
+      "wins": 76
     },
     "mankey": {
       "tier": "C",
-      "wins": 56
+      "wins": 72
     },
     "mareep": {
       "tier": "C",
-      "wins": 55
+      "wins": 76
     },
     "marill": {
       "tier": "B",
-      "wins": 59
+      "wins": 82
+    },
+    "mawile": {
+      "tier": "D",
+      "wins": 52
     },
     "meowth": {
       "tier": "B",
-      "wins": 66
+      "wins": 90
     },
     "mew": {
-      "tier": "B",
-      "wins": 69
+      "tier": "A",
+      "wins": 101
     },
     "mewtwo": {
       "tier": "S",
-      "wins": 97
+      "wins": 122
     },
     "misdreavus": {
       "tier": "C",
-      "wins": 53
+      "wins": 74
     },
     "moltres": {
-      "tier": "A",
-      "wins": 82
+      "tier": "S",
+      "wins": 117.5
+    },
+    "mudkip": {
+      "tier": "C",
+      "wins": 76
     },
     "nidoran-m": {
-      "tier": "C",
-      "wins": 54
+      "tier": "D",
+      "wins": 60
     },
     "onix": {
-      "tier": "C",
-      "wins": 56
+      "tier": "B",
+      "wins": 80
     },
     "pikachu": {
       "tier": "B",
-      "wins": 70
+      "wins": 91
     },
     "pinsir": {
       "tier": "B",
-      "wins": 63
+      "wins": 88
     },
     "ponyta": {
       "tier": "B",
-      "wins": 70
+      "wins": 94
     },
     "psyduck": {
       "tier": "C",
-      "wins": 55
+      "wins": 77
     },
     "raikou": {
       "tier": "S",
-      "wins": 86.5
+      "wins": 115.5
+    },
+    "ralts": {
+      "tier": "D",
+      "wins": 58
+    },
+    "rayquaza": {
+      "tier": "S",
+      "wins": 135
     },
     "rhyhorn": {
       "tier": "C",
-      "wins": 53
+      "wins": 70
+    },
+    "sableye": {
+      "tier": "D",
+      "wins": 58
     },
     "scizor": {
       "tier": "B",
-      "wins": 60
+      "wins": 87
     },
     "sentret": {
       "tier": "B",
-      "wins": 61
+      "wins": 89
     },
     "shellder": {
       "tier": "B",
-      "wins": 64
+      "wins": 92
+    },
+    "shroomish": {
+      "tier": "C",
+      "wins": 76
+    },
+    "shuppet": {
+      "tier": "C",
+      "wins": 66
     },
     "skarmory": {
-      "tier": "C",
-      "wins": 56
+      "tier": "B",
+      "wins": 83
     },
     "sneasel": {
       "tier": "B",
-      "wins": 65
+      "wins": 94
     },
     "snorlax": {
       "tier": "B",
-      "wins": 66
+      "wins": 88
     },
     "squirtle": {
       "tier": "B",
-      "wins": 65
+      "wins": 88
     },
     "suicune": {
       "tier": "S",
-      "wins": 89
+      "wins": 124
+    },
+    "swablu": {
+      "tier": "C",
+      "wins": 67
     },
     "teddiursa": {
-      "tier": "B",
-      "wins": 59
+      "tier": "C",
+      "wins": 76
     },
     "togepi": {
-      "tier": "C",
-      "wins": 57
+      "tier": "B",
+      "wins": 86
+    },
+    "torchic": {
+      "tier": "D",
+      "wins": 24
     },
     "totodile": {
+      "tier": "B",
+      "wins": 83
+    },
+    "trapinch": {
       "tier": "C",
-      "wins": 56
+      "wins": 69
+    },
+    "treecko": {
+      "tier": "D",
+      "wins": 42
     },
     "umbreon": {
       "tier": "B",
-      "wins": 64
+      "wins": 94
     },
     "vulpix": {
       "tier": "B",
-      "wins": 60
+      "wins": 87
     },
     "weedle": {
-      "tier": "B",
-      "wins": 59
+      "tier": "C",
+      "wins": 74
     },
     "wooper": {
       "tier": "C",
-      "wins": 52
+      "wins": 67
     },
     "zapdos": {
       "tier": "S",
-      "wins": 86
+      "wins": 116
     },
     "zubat": {
       "tier": "B",
-      "wins": 71
+      "wins": 95
     }
   }
 }

@@ -1,16 +1,12 @@
 {
   "zh": [
-    "打磨十个招式的动作、音效和命中反馈。岩脊截弹在每发轻弹的碰撞点打出碎石，卡比兽站稳架挡后用肚皮回弹。",
-    "隆隆岩的落石现在提前标出三个真实落点。炎帝的跺脚和圈圈熊的臂锤有清楚的落地动作，幻象光线和极光束也换上各自的光束效果。",
-    "黑色目光会在受减速的一方脚下留下印记。水流环和生命水滴会在实际回血的宝可梦身上给出反馈。",
-    "招式图鉴同步更新动图和伤害说明，部分热门冒险路线也做了强度调整。",
-    "合作困难档的小幅调整降低了对手的额外生命、攻击和防御。"
+    "丰缘首批 22 条进化路线正式开放，共 42 个形态。可以在冒险里遇见并通过孵蛋解锁，也可以直接在训练模式试招。",
+    "固拉多用断崖之剑劈向预警落点，烈空坐在画龙点睛期间高速飞行并分段发射光波。巨金怪能偏转冲锋，七夕青鸟能用连续音符打断蓄力。",
+    "招式图鉴加入这批最终形态的四个完整招式、动图和中英双语伤害说明。部分招式另有对手反制的演示。"
   ],
   "en": [
-    "Ten moves have clearer animations, sound cues, and hit feedback. Stone Barricade throws up chips where each light shot is intercepted, and Snorlax braces before rebounding from a blocked hit.",
-    "Golem’s Rock Throw now marks three independent impact areas. Entei’s Stomping Tantrum and Ursaring’s Hammer Arm have distinct landings, and Psybeam and Aurora Beam have their own visual styles.",
-    "Mean Look marks the slowed target. Aqua Ring and Life Dew show healing on the Pokémon that actually recovers HP.",
-    "The Move Gallery has updated animations and damage details, and several popular Adventure lines received balance adjustments.",
-    "Hard co-op opponents now receive smaller HP, Attack, and Defense bonuses."
+    "The first Hoenn release adds 22 evolution lines and 42 forms. Meet them in Adventure, hatch them to unlock their lines, or try them directly in Training.",
+    "Groudon’s Precipice Blades strikes the marked area, while Rayquaza’s Dragon Ascent keeps it in flight and fires rays in bursts. Metagross can deflect charges, and Altaria’s chimes can interrupt a windup.",
+    "The Move Gallery shows all four moves for each new final form, with animations and bilingual damage details. Selected moves include counterplay demonstrations."
   ]
 }
