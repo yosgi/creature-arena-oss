@@ -4,13 +4,13 @@
     "隆隆岩的落石现在提前标出三个真实落点。炎帝的跺脚和圈圈熊的臂锤有清楚的落地动作，幻象光线和极光束也换上各自的光束效果。",
     "黑色目光会在受减速的一方脚下留下印记。水流环和生命水滴会在实际回血的宝可梦身上给出反馈。",
     "招式图鉴同步更新动图和伤害说明，部分热门冒险路线也做了强度调整。",
-    "略微下调合作困难档对手的额外数值加成。"
+    "合作困难档的小幅调整降低了对手的额外生命、攻击和防御。"
   ],
   "en": [
     "Ten moves have clearer animations, sound cues, and hit feedback. Stone Barricade throws up chips where each light shot is intercepted, and Snorlax braces before rebounding from a blocked hit.",
     "Golem’s Rock Throw now marks three independent impact areas. Entei’s Stomping Tantrum and Ursaring’s Hammer Arm have distinct landings, and Psybeam and Aurora Beam have their own visual styles.",
     "Mean Look marks the slowed target. Aqua Ring and Life Dew show healing on the Pokémon that actually recovers HP.",
     "The Move Gallery has updated animations and damage details, and several popular Adventure lines received balance adjustments.",
-    "Hard co-op opponents receive slightly smaller bonus stats."
+    "Hard co-op opponents now receive smaller HP, Attack, and Defense bonuses."
   ]
 }
