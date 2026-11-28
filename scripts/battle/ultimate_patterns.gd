@@ -68,6 +68,8 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		effect["guard_until"] = tele["clash_hold"]
 		effect["clash_point"] = tele["clash_point"]
 		effect["clash_retreat"] = bool(tele.get("clash_retreat", false))
+		if tele.has("clash_id"):
+			effect["clash_id"] = tele["clash_id"]
 	var healing_pulses := clampi(int(mv.get("heal_pulse_count", 0)), 0, 5) if pattern == "healing" else 0
 	match pattern:
 		"sky_flight":
@@ -278,6 +280,8 @@ static func tick(sim) -> void:
 		var caster = sim.units.get(String(e["owner_id"]))
 		if caster == null or not caster.is_on_field() or not caster.is_alive():
 			sim.ultimate_effects.remove_at(i)
+			continue
+		if e.has("clash_id"):
 			continue
 		if e["pattern"] in [SPORE, RIDGE, REPRISAL]:
 			e["age"] = float(e["age"]) + sim.tick_delta
@@ -974,6 +978,8 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	var damage := true
 	var aura_damage_scale := 0.0
 	var funnels := PackedVector2Array()
+	var stars := PackedVector2Array()
+	var star_radius := float(move.get("wish_star_radius", 0.0))
 	var healed_ids: Array[String] = []
 	var funnel_radius := float(move.get("funnel_radius", 0.0))
 	match pattern:
@@ -1030,10 +1036,16 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			if move.get("pulse_fx") == "tandem_fists" and pulse_index == 0:
 				center += direction.orthogonal() * 12.0 - direction * 12.0
 				radius *= 0.76
+			if star_radius > 0.0 and pulse_index == 0:
+				stars = wish_star_sites(center, radius, star_radius)
 			var ally_heal := clampf(float(move.get("pulse_ally_heal_pct", 0.0)), 0.0, 0.1)
 			if ally_heal > 0.0:
 				for ally in sim.allied_on_field_units(caster.side):
-					if ally.state != "entering" and ally.position.distance_to(center) <= radius:
+					if ally.state == "entering":
+						continue
+					var inside: bool = ally.position.distance_to(center) <= radius if stars.is_empty() \
+						else _inside_sites(stars, ally.position, star_radius)
+					if inside:
 						sim.heal_unit(ally, roundi(float(ally.max_hp) * ally_heal), caster.id, String(e["move_id"]))
 		"aura":
 			center = caster.position
@@ -1089,7 +1101,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			var distance: float = target.position.distance_to(center)
 			var hit: bool = distance <= radius + target.radius
 			if not funnels.is_empty():
-				hit = _inside_funnels(funnels, target.position, funnel_radius + target.radius)
+				hit = _inside_sites(funnels, target.position, funnel_radius + target.radius)
+			if not stars.is_empty():
+				hit = _inside_sites(stars, target.position, star_radius + target.radius)
 			if band > 0.0 and distance + target.radius < radius - band:
 				hit = false
 			if line:
@@ -1128,7 +1142,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			var distance: float = barrel["position"].distance_to(center)
 			var inside: bool = distance <= radius + sim.barrel_radius()
 			if not funnels.is_empty():
-				inside = _inside_funnels(funnels, barrel["position"], funnel_radius + sim.barrel_radius())
+				inside = _inside_sites(funnels, barrel["position"], funnel_radius + sim.barrel_radius())
+			if not stars.is_empty():
+				inside = _inside_sites(stars, barrel["position"], star_radius + sim.barrel_radius())
 			if not sweep.is_empty():
 				inside = beams_reach(sim, paths, barrel["position"], sim.barrel_radius())
 			elif guarded:
@@ -1146,7 +1162,17 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 		"pulse": pulse_index, "hit_ids": hit_ids}
 	if not funnels.is_empty():
 		event.merge({"funnel_centers": funnels, "funnel_radius": funnel_radius, "healed_ids": healed_ids})
+	if not stars.is_empty():
+		event.merge({"star_sites": stars, "star_radius": star_radius})
 	sim.emit_event("ultimate_pulse", event)
+
+
+static func wish_star_sites(center: Vector2, radius: float, star_radius: float) -> PackedVector2Array:
+	var sites := PackedVector2Array([center])
+	for i in 4:
+		sites.append(center + Vector2.from_angle(float(i) * PI * 0.5) * (radius - star_radius))
+	return sites
+
 
 static func wind_funnel_sites(center: Vector2, radius: float, move: Dictionary, age: float) -> PackedVector2Array:
 	var sites := PackedVector2Array()
@@ -1158,7 +1184,7 @@ static func wind_funnel_sites(center: Vector2, radius: float, move: Dictionary, 
 	return sites
 
 
-static func _inside_funnels(sites: PackedVector2Array, point: Vector2, radius: float) -> bool:
+static func _inside_sites(sites: PackedVector2Array, point: Vector2, radius: float) -> bool:
 	for site in sites:
 		if site.distance_squared_to(point) <= radius * radius:
 			return true

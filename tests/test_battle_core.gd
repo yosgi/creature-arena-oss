@@ -28,6 +28,15 @@ const EVENT_FIELDS := {
 	"projectile_split": ["move_id", "side", "position", "direction"],
 	"projectile_deflected": ["projectile_id", "move_id", "reply_move_id", "unit_id", "side", "position", "direction"],
 	"beam_clash": ["move_id", "reply_move_id", "position", "direction", "hold"],
+	"melee_clash_beat": ["clash_id", "unit_id", "target_id", "beat", "hold"],
+	"beam_clash_surge": ["clash_id", "unit_id", "target_id", "beat", "hold"],
+	"battle_clash_resolved": ["clash_id", "winner_id", "loser_id", "winner_move_id", "amount", "damage_multiplier"],
+	"battle_clash_cancelled": ["clash_id", "unit_id", "target_id", "kind"],
+	"pressure_shot_bent": ["move_id", "side", "position", "previous_direction", "direction"],
+	"skill_dodge_confirmed": ["move_id", "unit_id", "side", "position", "landing", "direction", "reply_move_id"],
+	"projectile_returning": ["move_id", "unit_id", "side", "position", "direction"],
+	"defense_transferred": ["move_id", "unit_id", "target_id", "side"],
+	"flame_pounce_landed": ["move_id", "unit_id", "side", "position", "direction", "hit"],
 	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
 	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
@@ -369,12 +378,22 @@ func _test_melee_exchange() -> void:
 			_step_seconds(sim, 0.08, clash_events)
 			_check(a.position == first and b.position == reply and _find(clash_events, "knockback").is_empty(),
 				"locked blades hold both fighters still before recoil")
-			_step_seconds(sim, 0.24, clash_events)
+			_step_seconds(sim, 0.32, clash_events)
+			_check(_find(clash_events, "melee_clash_beat").size() == 2 and _find(clash_events, "damage").is_empty(),
+				"three exchanges play before either fighter takes damage")
+			_step_seconds(sim, 0.36, clash_events)
 			break
-	_check(_find(clash_events, "melee_clash").size() == 1 and _find(clash_events, "damage").is_empty(), "a close clash resolves once, without either hit")
+	var results := _find(clash_events, "battle_clash_resolved")
+	var hits := _find(clash_events, "damage")
+	_check(_find(clash_events, "melee_clash").size() == 1 and results.size() == 1 and hits.size() == 1,
+		"three blade exchanges lead to one decisive hit")
+	if results.size() == 1 and hits.size() == 1:
+		_check(results[0]["damage_multiplier"] == 1.5 and hits[0]["target_id"] == results[0]["loser_id"]
+			and hits[0]["source_id"] == results[0]["winner_id"], "only the loser takes the boosted hit")
 	var recoils := _find(clash_events, "knockback")
-	_check(recoils.size() == 2 and recoils[0]["tick"] == recoils[1]["tick"], "melee recoil fires once per fighter on the same tick")
-	_check(a.position.distance_to(b.position) > start + 30.0, "the clash breaks contact with recoil in both directions")
+	_check(recoils.size() == 1 and results.size() == 1 and recoils[0]["unit_id"] == results[0]["loser_id"],
+		"the defeated fighter recoils while the winner holds their stance")
+	_check(a.position.distance_to(b.position) > start + 24.0, "only the loser gives up ground")
 	_check(a.current_move_id == "" and b.current_move_id == "", "the two interrupted heavy swings cannot resolve afterward")
 	b.position = a.position + Vector2(0, -a.radius - b.radius - 4.0)
 	ai._start_attack(sim, a, ai._target_info(sim, b.id), slam)

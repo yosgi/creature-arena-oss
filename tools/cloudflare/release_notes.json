@@ -1,12 +1,14 @@
 {
   "zh": [
-    "丰缘首批 22 条进化路线正式开放，共 42 个形态。可以在冒险里遇见并通过孵蛋解锁，也可以直接在训练模式试招。",
-    "固拉多用断崖之剑劈向预警落点，烈空坐在画龙点睛期间高速飞行并分段发射光波。巨金怪能偏转冲锋，七夕青鸟能用连续音符打断蓄力。",
-    "招式图鉴加入这批最终形态的四个完整招式、动图和中英双语伤害说明。部分招式另有对手反制的演示。"
+    "对波延长两秒，拼刀连碰三次。双方随机分出胜负，败方承受 1.5 倍终结伤害并后退，胜方亮出收招姿势。弹幕相撞仍用局部特效提示。",
+    "百变怪吸到防御时能看到能量回流，雷丘的电丝网只在命中后收拢。喷火龙会踏火起跳，火焰鸡踢中后接第二脚，两脚各有音效。",
+    "盖欧卡的潮浪会成排推进，代欧奇希斯留下可以躲开的切相轨迹。雷公的折雷疾闪、水君的踏水侧滑和炎帝的火焰牙也有各自的动作和反制时机。",
+    "招式图鉴新增或重录了 47 段演示，可对照电网命中与躲开、喷火龙扑中与扑空、百变怪吸防与反弹，以及其他招式的反制。"
   ],
   "en": [
-    "The first Hoenn release adds 22 evolution lines and 42 forms. Meet them in Adventure, hatch them to unlock their lines, or try them directly in Training.",
-    "Groudon’s Precipice Blades strikes the marked area, while Rayquaza’s Dragon Ascent keeps it in flight and fires rays in bursts. Metagross can deflect charges, and Altaria’s chimes can interrupt a windup.",
-    "The Move Gallery shows all four moves for each new final form, with animations and bilingual damage details. Selected moves include counterplay demonstrations."
+    "Beam clashes last two seconds longer, and blade clashes trade three blows. A random winner lands a 1.5× finishing hit, knocks the loser back, and strikes a finishing pose. Projectile collisions use local effects.",
+    "Ditto visibly draws Defense back to itself, and Raichu’s net tightens only on a hit. Charizard takes off through flames, and Blaziken follows a landed kick with a second strike and a distinct sound.",
+    "Kyogre sends advancing rows of water, and Deoxys leaves a cut you can dodge. Raikou’s lightning dash, Suicune’s sidestep, and Entei’s Fire Fang have distinct animations and counterplay.",
+    "The Move Gallery has 47 new or rerecorded clips, including alternate outcomes for Raichu’s net, Charizard’s pounce, Ditto’s Defense steal and reflection, and more."
   ]
 }

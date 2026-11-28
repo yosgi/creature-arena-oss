@@ -205,6 +205,7 @@
     "primeape": {"canon_bulk_up": "adventure_retaliation_stance"},
     "machamp": {"canon_bulk_up": "adventure_four_arm_brace"},
     "hitmonchan": {"canon_bulk_up": "adventure_rapid_guard", "canon_low_kick@hitmonchan": "adventure_alternating_jabs"},
+    "moltres": {"canon_will_o_wisp": "adventure_moltres_will_o_wisp"},
     "larvitar": {"johto_larvitar_rock_throw": "adventure_bank_shard"}
   },
   "followups": {
@@ -690,11 +691,12 @@
     "adventure_fossil_rake": {"display_name": "FOSSIL RAKE", "kind": "melee", "type": "rock", "power": 12, "range": 55, "cooldown": 5.0, "windup": 0.32, "pattern": {"kind": "cleave", "reach": 57, "arc": 104, "clear": 2, "recovery": 0.29}, "impact_fx": "plate_slam"},
     "adventure_tidal_scissors": {"display_name": "TIDAL SCISSORS", "kind": "melee", "type": "water", "power": 17, "range": 68, "cooldown": 5.0, "windup": 0.27, "pattern": {"kind": "combo", "reach": 68, "arc": 90, "count": 2, "interval": 0.19, "swing": 29, "scale": 0.48, "finisher_scale": 0.79, "recovery": 0.3}, "impact_fx": "tidal_scissor"},
     "adventure_frost_feather": {"display_name": "FROST FEATHERS", "kind": "projectile", "type": "ice", "power": 13, "range": 195, "cooldown": 5.4, "windup": 0.31, "pattern": {"kind": "fox_fire", "count": 3, "offset_radius": 26, "turn": 192, "seek": 0.66, "scale": 0.35, "shape": "feather", "speed": 327}, "status": "slow", "status_chance": 0.62, "duration": 1.23},
-    "adventure_wing_conductor": {"display_name": "WING CONDUCTOR", "kind": "projectile", "type": "electric", "power": 15, "range": 179, "cooldown": 5.2, "windup": 0.32, "pattern": {"kind": "fork", "split_after": 0.13, "split_spread": 45, "split_scale": 0.43, "split_center_scale": 0.66, "speed": 428, "hit_radius": 8, "shape": "bolt", "weight": 2}},
-    "adventure_cinder_feathers": {"display_name": "CINDER FEATHERS", "kind": "projectile", "type": "fire", "power": 14, "range": 178, "cooldown": 5.15, "windup": 0.34, "pattern": {"kind": "stagger", "count": 3, "interval": 0.18, "spread": 36, "speed": 328, "hit_radius": 9, "scale": 0.4, "shape": "flame"}, "status": "burn", "status_chance": 0.24, "duration": 2.35},
+    "adventure_wing_conductor": {"display_name": "WING CONDUCTOR", "kind": "projectile", "type": "electric", "power": 15, "range": 179, "cooldown": 5.2, "windup": 0.32, "pattern": {"kind": "fork", "split_after": 0.17, "split_spread": 45, "split_scale": 0.43, "split_center_scale": 0.66, "speed": 428, "hit_radius": 8, "shape": "bolt", "weight": 2}},
+    "adventure_cinder_feathers": {"display_name": "CINDER FEATHERS", "kind": "projectile", "type": "fire", "power": 14, "range": 178, "cooldown": 5.15, "windup": 0.34, "pattern": {"kind": "stagger", "count": 3, "interval": 0.18, "spread": 36, "speed": 328, "hit_radius": 9, "scale": 0.4, "shape": "cinder_quill"}, "status": "burn", "status_chance": 0.24, "duration": 2.35},
     "adventure_snowblind_step": {"display_name": "SNOWBLIND STEP", "kind": "status", "type": "ice", "power": 0, "range": 0, "cooldown": 5.55, "windup": 0.17, "pattern": {}, "evade_distance": 78, "evade_slide_seconds": 0.19, "evade_action_grace": 0.96, "defense_followup": "johto_sneasel_ice_shard", "sfx": "cast_swish"},
     "adventure_horn_uppercut": {"display_name": "HORN UPPERCUT", "kind": "melee", "type": "fighting", "power": 18, "range": 59, "cooldown": 5.05, "windup": 0.27, "pattern": {"kind": "cleave", "reach": 60, "arc": 92, "throw": true, "recovery": 0.4}, "impact_fx": "horn_drive", "sfx": "hit_heavy"},
     "adventure_den_brace": {"display_name": "DEN BRACE", "kind": "status", "type": "normal", "power": 0, "range": 0, "cooldown": 7.2, "windup": 0.33, "pattern": {"kind": "ward", "duration": 2.1, "reduction": 0.34}, "duration": 4.6, "status": "defense_up_1", "status_target": "self"},
+    "adventure_moltres_will_o_wisp": {"display_name": "Will-O-Wisp", "kind": "projectile", "type": "fire", "power": 5, "range": 173, "cooldown": 9.5, "windup": 0.46, "status": "burn", "duration": 4.6, "pattern": {"kind": "fan", "count": 3, "spread": 44, "speed": 192, "hit_radius": 9, "shape": "cinder_wisp"}},
     "adventure_thunderbank": {"display_name": "THUNDERBANK", "kind": "projectile", "type": "electric", "power": 17, "range": 205, "cooldown": 5.5, "windup": 0.34, "pattern": {"kind": "ricochet", "bank_shot": true, "bounces": 1, "reach": 275, "speed": 444, "weight": 3, "hit_radius": 12, "shape": "bolt"}},
     "adventure_magma_stamp": {"display_name": "MAGMA STAMP", "kind": "projectile", "type": "fire", "power": 13, "range": 140, "cooldown": 5.8, "windup": 0.34, "pattern": {"kind": "bomb", "radius": 53, "delay": 0.35, "field": "ember_pool", "field_duration": 1.85}, "impact_fx": "fire_splinter", "sfx": "hit_heavy"},
     "adventure_stinger_focus": {"display_name": "STINGER FOCUS", "kind": "status", "type": "normal", "status": "crit_up_2", "status_target": "self", "cooldown": 10, "duration": 5.5, "windup": 0.31, "power": 0, "range": 0, "vfx_profile": "focus_energy"},
@@ -1131,13 +1133,14 @@
       "type": "psychic",
       "kind": "melee",
       "cooldown": 5.5,
-      "windup": 0.22,
+      "windup": 0.36,
       "power": 13,
       "range": 49,
       "pattern": {
         "kind": "spin",
         "reach": 49,
         "push": 41,
+        "pressure_bend": true,
         "recovery": 0.25
       }
     },
@@ -1516,7 +1519,7 @@
       "pattern": {
         "kind": "bomb",
         "radius": 38,
-        "delay": 0.34
+        "delay": 0.68
       }
     },
     "adventure_aroma_sweep": {

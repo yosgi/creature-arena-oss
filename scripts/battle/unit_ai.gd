@@ -192,7 +192,7 @@ func update(sim, u, dt: float) -> void:
 	var mem := _mem(u)
 	if float(mem["barrel_giveup"]) > 0.0:
 		mem["barrel_giveup"] = maxf(0.0, float(mem["barrel_giveup"]) - dt)
-	if UltimatePatterns.sky_flight_active(sim, u):
+	if sim.is_clashing(u.id) or UltimatePatterns.sky_flight_active(sim, u):
 		mem["moving"] = false
 		return
 	if u.state == "channeling":
@@ -843,7 +843,7 @@ func _try_skill_evasion(sim, u) -> bool:
 				continue
 			var landing := _evasion_landing(sim, u, lane, distance)
 			if landing != u.position:
-				_remember_evasion(sim, u, move, String(lane["unit_id"]), String(lane["move_id"]))
+				_remember_evasion(sim, u, move_id, move, String(lane["unit_id"]), String(lane["move_id"]))
 				_start_skill(sim, u, move_id, u.id, landing, false)
 				return true
 		for warning in sim.telegraphs:
@@ -884,7 +884,7 @@ func _try_skill_evasion(sim, u) -> bool:
 			var origins: Dictionary = shot.get("dodge_origins", {})
 			origins[u.id] = u.position
 			shot["dodge_origins"] = origins
-			_remember_evasion(sim, u, move, String(shot["owner_id"]), String(shot["id"]))
+			_remember_evasion(sim, u, move_id, move, String(shot["owner_id"]), String(shot["id"]))
 			_start_skill(sim, u, move_id, u.id, landing, false)
 			return true
 	return false
@@ -1017,11 +1017,11 @@ func _try_cut_projectiles(sim, u) -> bool:
 
 # A follow-up spends its own move cooldown. The defensive action earns one
 # earlier decision only after the cut or dodge has actually succeeded.
-func _remember_evasion(sim, u, move: Dictionary, enemy_id: String, threat: String) -> void:
+func _remember_evasion(sim, u, move_id: String, move: Dictionary, enemy_id: String, threat: String) -> void:
 	if not move.has("defense_followup"):
 		return
 	_mem(u)["skill_evasion"] = {"source": enemy_id, "threat": threat, "origin": u.position,
-		"move": String(move["defense_followup"]), "expires": sim.elapsed + 0.8,
+		"move": String(move["defense_followup"]), "evade_move": move_id, "expires": sim.elapsed + 0.8,
 		"cooldown_reduction": float(move.get("dodge_reply_cooldown_reduction", 0.0))}
 
 
@@ -1037,10 +1037,10 @@ func note_beam_passed(sim, u, lane: Dictionary) -> void:
 		return
 	if sim.telegraph_depth(lane, Vector2(attempt["origin"]), u.radius) > 0.0 \
 			and sim.telegraph_depth(lane, u.position, u.radius) <= 0.0:
-		note_skill_dodge(sim, u, String(lane["unit_id"]), String(lane["move_id"]))
+		note_skill_dodge(sim, u, String(lane["unit_id"]), String(lane["move_id"]), lane["direction"])
 
 
-func note_skill_dodge(sim, u, enemy_id: String, threat: String) -> void:
+func note_skill_dodge(sim, u, enemy_id: String, threat: String, direction := Vector2.ZERO) -> void:
 	var attempt: Dictionary = _mem(u).get("skill_evasion", {})
 	if attempt.is_empty() or attempt["source"] != enemy_id or attempt["threat"] != threat:
 		return
@@ -1051,6 +1051,8 @@ func note_skill_dodge(sim, u, enemy_id: String, threat: String) -> void:
 		if reduction > 0.0 and u.move_ids.has(move_id):
 			u.move_cooldowns[move_id] = maxf(0.0, _cooldown_left(u, move_id) - reduction)
 		note_defense_followup(sim, u, enemy_id, move_id, "sidestep")
+		sim.emit_event("skill_dodge_confirmed", {"unit_id": u.id, "side": u.side, "move_id": attempt["evade_move"],
+			"position": attempt["origin"], "landing": u.position, "direction": direction, "reply_move_id": move_id})
 
 
 func note_defense_followup(sim, u, enemy_id: String, move_id: String, reason: String) -> void:
@@ -1727,6 +1729,7 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 		var entry := along - sqrt(maxf(0.0, contact * contact - sideways_sq))
 		u.position = start + path * clampf(entry, 0.0, start.distance_to(end))
 		var dealt: int = sim.apply_hit(u, target, move_id)
+		_report_flame_landing(sim, u, move_id, heading, dealt > 0)
 		_queue_dash_trail(sim, u, dash, profile)
 		_end_dash(u)
 		sim.identity.on_dash_end(sim, u, target, move_id, dealt > 0)
@@ -1745,7 +1748,14 @@ func _committed_dash_step(sim, u, target, dash: Dictionary, dt: float, recovery:
 	sim.set_unit_state(u, "recovering", u.target_id)
 	sim.emit_event("dash_missed", {"unit_id": u.id, "side": u.side, "target_id": target.id,
 		"move_id": move_id, "position": u.position, "direction": heading, "recovery": recovery})
+	_report_flame_landing(sim, u, move_id, heading, false)
 	sim.identity.on_dash_end(sim, u, target, move_id, false)
+
+
+func _report_flame_landing(sim, u, move_id: String, heading: Vector2, hit: bool) -> void:
+	if move_id == "adventure_flame_pounce":
+		sim.emit_event("flame_pounce_landed", {"unit_id": u.id, "side": u.side, "move_id": move_id,
+			"position": u.position, "direction": heading, "hit": hit})
 
 
 func _queue_dash_trail(sim, u, dash: Dictionary, profile: Dictionary) -> void:

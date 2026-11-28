@@ -1673,6 +1673,7 @@
       "pulse_interval": 0.75,
       "pulse_heal_pct": 0.043,
       "pulse_damage_scale": 0.62,
+      "pulse_fx": "rescue_wings",
       "phase_only": true,
       "sfx": "status_buff"
     },
@@ -1719,14 +1720,14 @@
       "cooldown": 0,
       "leave_field": false,
       "shape": "line",
-      "width": 40,
-      "beam_style": "energy",
+      "width": 47,
+      "beam_style": "sapphire",
       "beam_layout": "segmented",
       "beam_turn_deg": 64,
       "beam_sweep_deg": 47,
-      "beam_burst_seconds": 0.22,
+      "beam_burst_seconds": 0.24,
       "beam_guardable": true,
-      "pulse_interval": 0.63,
+      "pulse_interval": 0.68,
       "pulse_count": 3,
       "pulse_damage_scales": [
         0.47,
@@ -1783,10 +1784,11 @@
       "cooldown": 0,
       "leave_field": false,
       "shape": "circle",
-      "radius": 55,
-      "pulse_fx": "prism_crush",
-      "pulse_radius_growth": 22,
-      "pulse_interval": 0.56,
+      "radius": 80,
+      "pulse_fx": "wishfall",
+      "wish_star_radius": 22,
+      "pulse_radius_growth": -28,
+      "pulse_interval": 0.76,
       "pulse_count": 2,
       "pulse_damage_scales": [
         0.5,
@@ -2644,6 +2646,7 @@
         "kind": "beam",
         "reach": 177,
         "width": 16,
+        "clear": 1,
         "delay": 0.21
       }
     },
@@ -2654,7 +2657,7 @@
         "spread": 26,
         "scale": 0.56,
         "speed": 372,
-        "shape": "jewel"
+        "shape": "wish_star"
       },
       "hoenn_wish_pocket": {
         "kind": "ward",
@@ -2673,8 +2676,12 @@
       },
       "hoenn_pressure_rain": {
         "kind": "bomb",
-        "radius": 66,
-        "delay": 0.43
+        "delay": 0.43,
+        "interval": 0.37,
+        "rain_band_width": 30,
+        "rain_band_length": 144,
+        "rain_band_spacing": 68,
+        "scale": 0.69
       }
     },
     "groudon": {

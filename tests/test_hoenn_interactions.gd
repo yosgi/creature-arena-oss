@@ -29,6 +29,9 @@ func _initialize() -> void:
 	_fault_lock()
 	_tornadoes()
 	_sky_flight()
+	_wishfall()
+	_rain_bands()
+	_wing_laser()
 	if failures == 0:
 		print("PASS test_hoenn_interactions")
 	quit(1 if failures else 0)
@@ -394,3 +397,82 @@ func _sky_flight() -> void:
 	_check(ray_times.size() == 9 and hit_rays > 0, "nine spaced eye rays are emitted and can hit")
 	for i in range(1, ray_times.size()):
 		_check(absf(float(ray_times[i] - ray_times[i - 1]) * sim.tick_delta - 1.15) <= sim.tick_delta, "eye pulses are separated by the tuned interval")
+
+
+func _wishfall() -> void:
+	var mid := "hoenn_wish_fall"
+	var center := Vector2(250, 260)
+	for sample in ["edge", "gap"]:
+		var sim = _duel("jirachi", "squirtle", Vector2i(1, 1))
+		var caster = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		_position(caster, Vector2(150, 260), Vector2.RIGHT)
+		var spot := Vector2(70, 0) if sample == "edge" else Vector2(34, 34)
+		_position(target, center + spot, Vector2.LEFT)
+		sim.start_signature(caster, mid, center)
+		for i in 24:
+			sim._update_telegraphs()
+		_check(sim.ultimate_effects.size() == 1, "Wish Fall becomes a delayed effect")
+		if sim.ultimate_effects.is_empty():
+			continue
+		var effect: Dictionary = sim.ultimate_effects[0]
+		caster.position = center + Vector2(0, 58)
+		caster.hp -= 40
+		var prior_hp: int = caster.hp
+		var hp: int = target.hp
+		Effects.pulse(sim, caster, effect)
+		_check((target.hp < hp) == (sample == "edge") and caster.hp > prior_hp,
+			"Wish Fall small stars hit marked sites, skip gaps, and heal allies in those sites")
+		hp = target.hp
+		effect["pulse"] = 1
+		Effects.pulse(sim, caster, effect)
+		_check((target.hp < hp) == (sample == "gap"), "The heavy star hits only the tighter center")
+
+
+func _rain_bands() -> void:
+	var mid := "hoenn_pressure_rain"
+	var aim := Vector2(250, 260)
+	for sample in ["center", "gap"]:
+		var sim = _duel("kyogre", "squirtle", Vector2i(1, 1))
+		var caster = sim.get_active_unit("player")
+		var target = sim.get_active_unit("opponent")
+		_position(caster, Vector2(132, 260), Vector2.RIGHT)
+		_position(target, aim, Vector2.LEFT)
+		_resolve(sim, caster, target, mid)
+		var bands: Array = sim.telegraphs
+		_check(bands.size() == 3 and bands[0]["time_left"] < bands[1]["time_left"] and bands[1]["time_left"] < bands[2]["time_left"],
+			"Pressure Rain telegraphs three bands with independent deadlines")
+		if bands.size() != 3:
+			continue
+		var mirror = _duel("kyogre", "squirtle", Vector2i(1, 1))
+		mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+		_check(mirror.telegraphs.size() == 3 and mirror.telegraphs[2]["beat"] == 2
+			and mirror.telegraphs[2]["shape"] == "rect" and mirror.telegraphs[2]["width"] == 30.0,
+			"Rain lane geometry and timing survive a room snapshot")
+		if sample == "gap":
+			target.position += Vector2(0, 34)
+		sim.drain_events()
+		for i in 40:
+			sim._update_telegraphs()
+		_check(_count(sim, "damage", mid) == int(sample == "center"),
+			"Standing in the gap avoids all three rain checks")
+
+
+func _wing_laser() -> void:
+	var mid := "hoenn_wing_laser"
+	var sim = _duel("latios", "celebi", Vector2i(1, 1))
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	_position(caster, Vector2(150, 260), Vector2.RIGHT)
+	_position(target, Vector2(278, 260), Vector2.LEFT)
+	var shot := "johto_celebi_ancient_power"
+	for lane in [Vector2(230, 260), Vector2(244, 260), Vector2(235, 284), Vector2(215, 260)]:
+		var weight := 2 if lane.x == 215 else 1
+		sim._launch_projectile(target, caster.position, Vector2.ZERO, caster.id, shot, cfg.move(shot),
+			0.0, 1.0, 3.0, "", {"weight": weight}, lane)
+	_resolve(sim, caster, target, mid)
+	for i in 8:
+		sim._update_telegraphs()
+	_check(sim.projectiles[0]["ended"] and not sim.projectiles[1]["ended"] and not sim.projectiles[2]["ended"]
+		and not sim.projectiles[3]["ended"], "Wing Laser cuts only the closest light shot inside its narrow lane")
+	_check(_count(sim, "projectile_cut", mid) == 1, "Wing Laser publishes one contact cue")

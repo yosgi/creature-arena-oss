@@ -189,7 +189,9 @@ func on_identity_proc(ev: Dictionary) -> void:
 		"effects": [], "prims": []}
 	for e in effects:
 		(entry["effects"] as Array).append(str((e as Dictionary).get("do", "")))
-	if pid != "":
+	if entry["rule_id"] == "raikou_pressure_sense":
+		pass # ArenaView shows the paw cue when the cooldown actually changes.
+	elif pid != "":
 		var point = null
 		if tv == null:
 			point = (to_pts[0] as Vector2) + Vector2(0, BODY_HEIGHT) if not to_pts.is_empty() else pos_disp + Vector2(0, BODY_HEIGHT)

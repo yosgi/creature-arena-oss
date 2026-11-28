@@ -598,7 +598,7 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 				return "owner_not_active"
 			if cur.is_final_stage():
 				return "max_stage"
-			if cur.state == "entering" or cur.state == "channeling":
+			if cur.state == "entering" or cur.state == "channeling" or sim.is_clashing(cur.id):
 				return "unit_busy"
 		"signature":
 			if sim.config.move(String(card["move_id"])).is_empty():
@@ -608,7 +608,7 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 				return "owner_not_active"
 			if not owner.is_final_stage():
 				return "signature_cooldown"
-			if owner.state == "entering" or owner.state == "channeling" or sim.is_held_by_toss(owner.id):
+			if owner.state == "entering" or owner.state == "channeling" or sim.is_held_by_toss(owner.id) or sim.is_clashing(owner.id):
 				return "unit_busy"
 			if owner.signature_cooldown > TIME_EPSILON or owner.signature_charge < 1.0 - TIME_EPSILON:
 				return "signature_cooldown"

@@ -255,6 +255,12 @@ func _test_v5_mapping() -> void:
 	var p = SfxPlayer.new()
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 6, "effectiveness": 1.0, "critical": true}, "player") == "critical", "critical hit -> critical")
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 30, "effectiveness": 1.0, "critical": false}, "player") == "hit_heavy", "non-crit big hit still heavy")
+	var kick := {"type": "damage", "move_id": "hoenn_flame_kick", "move_type": "fire", "amount": 12}
+	_check(p.resolve_event(kick, "player") == "combo_tap", "Flame Kick keeps its light cue below the damage cutoff")
+	kick["move_id"] = "hoenn_flame_return"
+	_check(p.resolve_event(kick, "player") == "combo_finish", "Flame Kick follow-up has its own finisher cue")
+	kick["protected"] = true
+	_check(p.resolve_event(kick, "player") == "protect_block", "A blocked follow-up keeps the guard cue")
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 0, "protected": true}, "player") == "protect_block", "protected hit -> protect_block")
 	_check(p.resolve_event({"type": "protect_blocked", "unit_id": "opponent_0", "source_id": "player_0"}, "player") == "protect_block", "protect_blocked event -> protect_block")
 	# 属性免疫（寄生种子对草属性）：低沉的轻音，不走 status 阶段的招式覆盖（move_drain 只给真正种下的种子）

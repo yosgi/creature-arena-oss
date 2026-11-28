@@ -42,6 +42,7 @@ func _initialize() -> void:
 	_test_new_contact_replies()
 	_test_powder_setup()
 	_test_ribbon_and_time_echo()
+	_test_legendary_move_timing()
 	_test_scatter_and_repeat_reflection()
 	_test_unit_boundary()
 	_test_frenzy_plant_lane()
@@ -519,20 +520,45 @@ func _test_hydro_guard() -> void:
 	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
 	_check(mirror.ultimate_effects.size() == 1 and Ultimate.beam_guarded(mirror.ultimate_effects[0])
 		and mirror.ultimate_effects[0]["clash_point"] == effect["clash_point"], "a guarded channel keeps its timing and contact in a snapshot")
-	for i in 19:
+	_check(mirror.battle_clashes.size() == 1 and mirror.battle_clashes[0]["position"] == clashes[0]["position"],
+		"the pending result survives serialization with the correct contact point")
+	for i in floori(2.0 / sim.tick_delta):
 		Ultimate.tick(sim)
-	_check(not Ultimate.beam_guarded(effect) and caster.hp < caster.max_hp, "the next water pulse reaches again after the hold")
-	sim.drain_events()
-	for i in 9:
+		sim._update_battle_clashes()
+	_check(caster.hp == caster.max_hp and turtle.hp == turtle.max_hp and not sim.battle_clashes.is_empty(),
+		"both beams remain harmless during the extra two seconds")
+	var rng_state: int = sim.rng.state
+	var first: bool = sim.rng.randi_range(0, 1) == 0
+	var pending: Dictionary = sim.battle_clashes.front()
+	var victor = sim.units[pending["unit_id"] if first else pending["target_id"]]
+	var loser = sim.units[pending["target_id"] if first else pending["unit_id"]]
+	var move_id := str(pending["move_id"] if first else pending["reply_move_id"])
+	var normal_damage: int = sim.compute_damage(victor, loser, move_id, false)["amount"]
+	var expected := mini(loser.hp, roundi(float(normal_damage) * float(pending["strike_scales"][0 if first else 1]) * 1.5))
+	sim.rng.state = rng_state
+	for i in ceili(1.1 / sim.tick_delta):
 		Ultimate.tick(sim)
+		sim._update_battle_clashes()
+	var result := _events(sim, "battle_clash_resolved")
+	_check(result.size() == 1 and result[0]["winner_id"] == victor.id and result[0]["amount"] == expected
+		and sim.ultimate_effects.is_empty(), "the winning beam deals exactly 1.5× one hit and closes both beams")
+
+	sim = _duel("venusaur", "blastoise", 210)
+	caster = sim.get_active_unit("player")
+	turtle = sim.get_active_unit("opponent")
+	water = sim.start_signature(turtle, "canon_hydro_cannon", caster.position)
+	water["time_left"] = sim.tick_delta
+	sim._update_telegraphs()
 	_cast(sim, caster, "razor_leaf@venusaur")
 	for i in 11:
 		sim._update_telegraphs()
-	var hp: int = caster.hp
-	for i in 10:
-		Ultimate.tick(sim)
 	clashes = _events(sim, "beam_clash")
-	_check(clashes.size() == 1 and clashes[0]["ultimate"] and caster.hp == hp, "a reply to the running stream guards a pulse during its hold")
+	_check(clashes.size() == 1 and clashes[0]["ultimate"], "a reply can also lock a channel already in flight")
+	var hp: int = caster.hp
+	sim.apply_status(turtle, "stun", 0.7, caster.id)
+	sim._update_battle_clashes()
+	_check(_events(sim, "battle_clash_cancelled").size() == 1 and sim.ultimate_effects.is_empty() and caster.hp == hp,
+		"interrupting a clash removes both channels without a finishing hit")
 
 
 func _test_reactive_cut() -> void:
@@ -904,10 +930,10 @@ func _test_new_contact_replies() -> void:
 	caster = sim.get_active_unit("player")
 	target = sim.get_active_unit("opponent")
 	var ai = sim._unit_ai
-	ai._remember_evasion(sim, caster, adventure.move("adventure_shadow_slip"), target.id, "incoming")
+	ai._remember_evasion(sim, caster, "adventure_shadow_slip", adventure.move("adventure_shadow_slip"), target.id, "incoming")
 	ai.note_skill_dodge(sim, caster, target.id, "incoming")
 	_check(not ai._try_defense_followup(sim, caster, sim.tick_delta, true), "Shadow Slip can only reply after moving")
-	ai._remember_evasion(sim, caster, adventure.move("adventure_shadow_slip"), target.id, "incoming")
+	ai._remember_evasion(sim, caster, "adventure_shadow_slip", adventure.move("adventure_shadow_slip"), target.id, "incoming")
 	caster.position += Vector2(0, 25)
 	ai.note_skill_evasion_moved(caster)
 	ai.note_skill_dodge(sim, caster, target.id, "incoming")
@@ -922,15 +948,19 @@ func _test_new_contact_replies() -> void:
 	var aurora := "johto_suicune_aurora_beam"
 	var current_step: Dictionary = adventure.move("adventure_current_step")
 	caster.move_cooldowns[aurora] = 1.8
-	ai._remember_evasion(sim, caster, current_step, target.id, "incoming")
+	ai._remember_evasion(sim, caster, "adventure_current_step", current_step, target.id, "incoming")
 	ai.note_skill_dodge(sim, caster, target.id, "incoming")
-	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 1.8), "Current Step without movement gives no cooldown reduction")
-	ai._remember_evasion(sim, caster, current_step, target.id, "incoming")
+	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 1.8) and _events(sim, "skill_dodge_confirmed").is_empty(),
+		"Current Step without movement gives no reward or confirmation cue")
+	ai._remember_evasion(sim, caster, "adventure_current_step", current_step, target.id, "incoming")
 	caster.position += Vector2(0, 25)
 	ai.note_skill_evasion_moved(caster)
 	ai.note_skill_dodge(sim, caster, target.id, "incoming")
 	ai.note_skill_dodge(sim, caster, target.id, "incoming")
-	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 0.15), "a confirmed dodge takes 1.65 seconds off Aurora Beam once")
+	var confirmations := _events(sim, "skill_dodge_confirmed")
+	_check(is_equal_approx(float(caster.move_cooldowns[aurora]), 0.15) and confirmations.size() == 1
+		and confirmations[0]["move_id"] == "adventure_current_step" and confirmations[0]["landing"] == caster.position,
+		"a confirmed dodge takes 1.65 seconds off Aurora Beam and reports the real landing once")
 
 
 func _test_powder_setup() -> void:
@@ -1023,3 +1053,46 @@ func _test_unit_boundary() -> void:
 		"unit movement leaves one full body width from the rim")
 	_check(sim.arena.clamp_to_bounds(corner, 0.0) == Vector2.ZERO,
 		"projectile and field bounds still use the visible edge")
+
+
+func _test_legendary_move_timing() -> void:
+	var adventure = cfg.for_adventure()
+	var wisps := "adventure_moltres_will_o_wisp"
+	var sim = _duel("moltres", "snorlax", 140.0, adventure)
+	var caster = sim.get_active_unit("player")
+	var target = sim.get_active_unit("opponent")
+	_check(caster.move_ids.has(wisps), "Moltres equips the three-projectile Will-O-Wisp in adventure")
+	_cast(sim, caster, wisps)
+	_check(sim.projectiles.size() == 3 and not target.has_status("burn"), "Will-O-Wisp travels before burning")
+	for i in ceili(1.0 / sim.tick_delta):
+		sim._update_projectiles()
+	_check(target.has_status("burn") and target.hp < target.max_hp, "an actual wisp hit applies burn")
+
+	sim = _duel("celebi", "snorlax", 116.0, adventure)
+	caster = sim.get_active_unit("player")
+	target = sim.get_active_unit("opponent")
+	_cast(sim, caster, "adventure_time_seed")
+	for i in floori(0.49 / sim.tick_delta):
+		sim._update_telegraphs()
+	_check(not target.has_status("rooted") and sim.telegraphs.size() == 1, "Time Seed has a readable rooting window")
+	target.position += Vector2(0.0, 105.0)
+	for i in ceili(0.30 / sim.tick_delta):
+		sim._update_telegraphs()
+	_check(sim.telegraphs.is_empty() and target.hp == target.max_hp and not target.has_status("rooted"),
+		"leaving the marked seed area avoids root and damage")
+
+	sim = _duel("deoxys", "snorlax", 116.0, adventure)
+	caster = sim.get_active_unit("player")
+	caster.target_id = caster.id
+	var coat := "hoenn_compression_coat"
+	_cast(sim, caster, coat)
+	var replica = _duel("deoxys", "snorlax", 116.0, adventure)
+	replica.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))))
+	var mirrored = replica.get_active_unit("player")
+	_check(mirrored.has_shield() and mirrored.shield_move_id == coat, "Compression Coat appearance survives a wire snapshot")
+	sim.drain_events()
+	for i in ceili(1.82 / sim.tick_delta):
+		sim._tick_shields()
+	var expiry := _events(sim, "shield_expired")
+	_check(expiry.size() == 1 and expiry[0].get("move_id") == coat and caster.shield_move_id.is_empty(),
+		"Compression Coat expiry releases the source-tagged armor once")

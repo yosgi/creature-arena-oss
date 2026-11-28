@@ -75,6 +75,14 @@ func post(ref: Dictionary, color: Color, priority: int) -> void:
 
 func handle_combat_event(ev: Dictionary, sim, viewer: String) -> void:
 	var kind := str(ev.get("type", ""))
+	if kind == "battle_clash_resolved":
+		var champion = sim.units.get(str(ev.get("winner_id", "")))
+		if champion != null:
+			var battle_cfg: Dictionary = sim.config.data if sim.config is Object else sim.config
+			var clash := "beam" if ev.get("kind") == "beam" else "melee"
+			post(BattleText.loc_ref("battle.ticker." + clash + "_clash_won",
+				{"name": BattleText.unit_ref(champion, battle_cfg)}), Color("ffe2a6"), 5)
+		return
 	if kind in ["beam_clash", "melee_clash", "projectile_clash", "projectile_deflected", "projectile_cut", "projectile_dodged"]:
 		post(BattleText.loc_ref("battle.ticker." + kind), Color("e9d79f"), 2 if kind in ["projectile_cut", "projectile_dodged"] else 3)
 		return

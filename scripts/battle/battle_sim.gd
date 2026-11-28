@@ -34,6 +34,10 @@ const TIME_EPSILON := 0.000001
 # 近战结算时允许目标比出手时稍远（前摇期间目标可能移动）。
 const MELEE_REACH_TOLERANCE := 1.5
 const MELEE_CLASH_COOLDOWN := "@melee_clash"
+const CLASH_DAMAGE_MULTIPLIER := 1.5
+const MELEE_CLASH_BEAT_SECONDS := 0.17
+const MELEE_CLASH_BEATS := 3
+const CLASH_FINISH_SECONDS := 0.49
 # 木桶刷新点与在场单位、其他木桶的最小间隙（像素，在双方半径之外）；找不到位置时多少秒后重试。
 const BARREL_UNIT_GAP := 24.0
 const BARREL_SPAWN_ATTEMPTS := 16
@@ -98,6 +102,7 @@ var barrels: Array = []
 # v7 个性持续区域（非碰撞体）：id, def_id, owner, side, position, radius, time_left, interval, tick_left, affects(enemy|ally),
 # vfx, follow, power, type, dot_pct, status, status_duration, heal_pct, move_id, rule_id, partner。由 identity 维护。
 var zones: Array = []
+var battle_clashes: Array = []
 var ultimate_effects: Array = []       # 持续大招及引导招式；每 tick 确定性推进
 var field_zones: Array = []            # 技能生成的局部场地（不参与碰撞）
 var identity                        # IdentityRules
@@ -450,7 +455,7 @@ func state_hash() -> String:
 			parts.append(p["chime_beat"])
 		if p.has("return_pass"):
 			parts.append(p["return_pass"])
-	parts.append([telegraphs, barrels, bubble_bursts, ultimate_effects, field_zones])
+	parts.append([telegraphs, barrels, bubble_bursts, ultimate_effects, field_zones, battle_clashes])
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
@@ -583,6 +588,7 @@ func step() -> void:
 	UltimatePatterns.tick(self)
 	_tick_shields()
 	_tick_statuses()
+	_update_battle_clashes()
 	_tick_partners()
 	_tick_support()
 	rules.tick(self, tick_delta)
@@ -1538,6 +1544,7 @@ func evolve_unit(u) -> void:
 # 护盾不叠加：再次施加只刷新剩余时间与减伤比例。
 func apply_shield(u, duration: float, reduction: float, move_id := "") -> void:
 	u.shield_time_left = duration
+	u.shield_move_id = move_id if duration > TIME_EPSILON else ""
 	u.shield_reduction = clampf(reduction, 0.0, 1.0)
 	_emit("shield_applied", {"unit_id": u.id, "side": u.side, "duration": duration, "reduction": u.shield_reduction, "move_id": move_id})
 
@@ -1553,11 +1560,12 @@ func shorten_shield(u, seconds: float) -> bool:
 
 
 func _clear_shield(u, broken: bool = false) -> void:
-	if not u.has_shield():
-		u.shield_time_left = 0.0
-		return
+	var move_id: String = u.shield_move_id
+	var active: bool = u.has_shield()
 	u.shield_time_left = 0.0
-	_emit("shield_expired", {"unit_id": u.id, "side": u.side, "broken": broken})
+	u.shield_move_id = ""
+	if active:
+		_emit("shield_expired", {"unit_id": u.id, "side": u.side, "broken": broken, "move_id": move_id})
 
 
 # 地形由技能（moves.*.kind = "field"）触发；by_unit 为施放者 id。max_duration > 0 时持续时间不超过它
@@ -2015,18 +2023,99 @@ func _try_melee_clash(u, move: Dictionary) -> bool:
 	var between: Vector2 = rival.position - u.position
 	var dir := between.normalized() if between.length_squared() > TIME_EPSILON else Vector2.RIGHT
 	var contact: Vector2 = u.position.lerp(rival.position, u.radius / maxf(1.0, u.radius + rival.radius))
-	var recovery := float(tuning.get("clash_recovery", 0.28))
-	var hold := clampf(float(tuning.get("clash_hold", 0.16)), 0.0, maxf(0.0, recovery - 0.08))
+	var hold := MELEE_CLASH_BEAT_SECONDS * MELEE_CLASH_BEATS
 	var cooldown := float(tuning.get("clash_cooldown", 3.5))
 	first_timers[MELEE_CLASH_COOLDOWN] = cooldown
 	reply_timers[MELEE_CLASH_COOLDOWN] = cooldown
-	_begin_recovery(u, recovery)
-	_begin_recovery(rival, recovery)
-	_emit("melee_clash", {"unit_id": u.id, "side": u.side, "target_id": rival.id, "move_id": first_move,
-		"reply_move_id": reply_move, "position": contact, "direction": dir, "hold": hold})
-	identity.push(self, u, rival, -dir, 23.0, recovery - hold, "clash_recoil", hold)
-	identity.push(self, rival, u, dir, 23.0, recovery - hold, "clash_recoil", hold)
+	_begin_recovery(u, hold)
+	_begin_recovery(rival, hold)
+	var clash := {"clash_id": "blade:%s:%d" % [u.id, tick], "unit_id": u.id, "side": u.side, "target_id": rival.id,
+		"move_id": first_move, "reply_move_id": reply_move, "position": contact, "direction": dir, "hold": hold,
+		"beat_seconds": MELEE_CLASH_BEAT_SECONDS}
+	_start_battle_clash(clash, "melee")
 	return true
+
+
+func is_clashing(unit_id: String) -> bool:
+	for clash: Dictionary in battle_clashes:
+		if unit_id == clash["unit_id"] or unit_id == clash["target_id"]:
+			return true
+	return false
+
+
+func _start_battle_clash(clash: Dictionary, kind: String) -> void:
+	clash["kind"] = kind
+	clash["age"] = 0.0
+	clash["beat"] = 1
+	battle_clashes.append(clash)
+	_emit(kind + "_clash", clash)
+
+
+func _clash_strike_scale(unit, move_id: String, pulse: int) -> float:
+	var move: Dictionary = config.move(move_id)
+	if move.get("kind") == "signature":
+		var base := UltimatePatterns.base_damage_scale(move)
+		if base > 0.0:
+			return base
+		return UltimatePatterns.pulse_damage_scale(move, {"pattern": move.get("ultimate_pattern", "")}, pulse, 0.0)
+	var profile: Dictionary = config.attack_pattern(unit.form_id, move_id)
+	return float(profile.get("scale", 1.0))
+
+
+func _update_battle_clashes() -> void:
+	for i in range(battle_clashes.size() - 1, -1, -1):
+		var clash: Dictionary = battle_clashes[i]
+		var first = units.get(String(clash["unit_id"]))
+		var reply = units.get(String(clash["target_id"]))
+		var interrupted := not _clash_fighter_ready(first) or not _clash_fighter_ready(reply)
+		clash["age"] = float(clash["age"]) + tick_delta
+		if not interrupted and float(clash["age"]) + TIME_EPSILON < float(clash["hold"]):
+			if clash["kind"] == "beam" and float(clash["age"]) >= float(clash["beat"]) * 0.96 \
+					and float(clash["hold"]) - float(clash["age"]) > 0.38:
+				clash["beat"] = int(clash["beat"]) + 1
+				_emit("beam_clash_surge", clash)
+			if clash["kind"] == "melee" and int(clash["beat"]) < MELEE_CLASH_BEATS \
+					and float(clash["age"]) + TIME_EPSILON >= float(clash["beat"]) * MELEE_CLASH_BEAT_SECONDS:
+				clash["beat"] = int(clash["beat"]) + 1
+				_emit("melee_clash_beat", clash)
+			continue
+		battle_clashes.remove_at(i)
+		var clash_id: String = clash["clash_id"]
+		for index in range(ultimate_effects.size() - 1, -1, -1):
+			if ultimate_effects[index].get("clash_id") == clash_id:
+				ultimate_effects.remove_at(index)
+		for fighter in [first, reply]:
+			if fighter != null and fighter.is_on_field() and fighter.is_alive() and fighter.current_move_id.is_empty():
+				_begin_recovery(fighter, 0.08 if interrupted else CLASH_FINISH_SECONDS)
+		if interrupted:
+			_emit("battle_clash_cancelled", clash)
+		else:
+			_resolve_battle_clash(clash, first, reply)
+
+
+func _clash_fighter_ready(unit) -> bool:
+	return unit != null and unit.is_targetable() and not is_incapacitated(unit) and not is_held_by_toss(unit.id)
+
+
+func _resolve_battle_clash(clash: Dictionary, first, reply) -> void:
+	var first_wins := rng.randi_range(0, 1) == 0
+	var victor = first if first_wins else reply
+	var defeated = reply if first_wins else first
+	var move_id := String(clash["move_id"] if first_wins else clash["reply_move_id"])
+	var scales: Array = clash.get("strike_scales", [])
+	var scale := float(scales[0 if first_wins else 1]) if not scales.is_empty() else _clash_strike_scale(victor, move_id, 0)
+	var direction: Vector2 = victor.position.direction_to(defeated.position)
+	if direction.is_zero_approx():
+		direction = Vector2(clash["direction"]) * (1.0 if first_wins else -1.0)
+	var damage := apply_hit(victor, defeated, move_id, true, -1, scale * CLASH_DAMAGE_MULTIPLIER,
+		false, "", direction, false, String(clash["kind"]) + "_clash_finish")
+	var result := clash.duplicate()
+	result.merge({"winner_id": victor.id, "loser_id": defeated.id, "winner_move_id": move_id, "amount": damage,
+		"damage_multiplier": CLASH_DAMAGE_MULTIPLIER, "finish_direction": direction, "pose_seconds": CLASH_FINISH_SECONDS})
+	_emit("battle_clash_resolved", result)
+	if damage > 0 and defeated.is_alive() and defeated.current_move_id.is_empty():
+		identity.push(self, defeated, victor, direction, 30.0 if clash["kind"] == "melee" else 42.0, 0.24, "clash_recoil")
+	_process_faints()
 
 
 # 治疗目标：target / status_target = self | ally | active_ally（缺省 self）。
@@ -2093,7 +2182,7 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 			if bool(mv.get("evade_blink", false)):
 				identity.blink_to(self, u, u.position + u.facing * evade_distance, "evade")
 			else:
-				identity.push(self, u, u, u.facing, evade_distance, float(mv.get("evade_slide_seconds", UnitAI.SKILL_EVADE_SLIDE)), "self_dash")
+				identity.push(self, u, u, u.facing, evade_distance, float(mv.get("evade_slide_seconds", UnitAI.SKILL_EVADE_SLIDE)), "self_dash", 0.0, move_id)
 			if mv.has("defense_followup"):
 				_unit_ai.note_skill_evasion_moved(u)
 		return
@@ -2473,7 +2562,8 @@ func _apply_defense_on_hit(attacker, target, move_id: String, move: Dictionary) 
 		return
 	var steal_seconds := float(move.get("steal_defense_duration", 0.0))
 	if steal_seconds > 0.0 and attacker.is_alive() and apply_status(target, "defense_down_1", steal_seconds, attacker.id, move_id):
-		apply_status(attacker, "defense_up_1", steal_seconds, attacker.id, move_id)
+		if apply_status(attacker, "defense_up_1", steal_seconds, attacker.id, move_id):
+			_emit("defense_transferred", {"unit_id": attacker.id, "side": attacker.side, "move_id": move_id, "target_id": target.id})
 	var stages := clampi(int(move.get("hit_defense_stages", 0)), 0, 2)
 	if stages > 0:
 		var status_id := "defense_up_%d" % stages
@@ -2650,10 +2740,10 @@ func _tick_shields() -> void:
 	for u in all_on_field_units():
 		if not u.has_shield():
 			continue
-		u.shield_time_left -= tick_delta
-		if u.shield_time_left <= TIME_EPSILON:
-			u.shield_time_left = 0.0
-			_emit("shield_expired", {"unit_id": u.id, "side": u.side})
+		if u.shield_time_left - tick_delta <= TIME_EPSILON:
+			_clear_shield(u)
+		else:
+			u.shield_time_left -= tick_delta
 
 
 # 安全网：重叠的在场单位各退一半；施放绝招（channeling）的一方不动，由另一方让开。
@@ -2840,7 +2930,7 @@ func _report_projectile_dodges(p: Dictionary, from: Vector2, to: Vector2, hit_un
 		if absf((unit.position - to).cross(heading)) <= radius and (unit.position - to).dot(heading) > 0.0:
 			continue
 		origins.erase(id)
-		_unit_ai.note_skill_dodge(self, unit, String(p["owner_id"]), String(p["id"]))
+		_unit_ai.note_skill_dodge(self, unit, String(p["owner_id"]), String(p["id"]), heading)
 		_emit("projectile_dodged", {"unit_id": unit.id, "side": unit.side, "move_id": p["move_id"],
 			"position": start, "direction": (to - from).normalized()})
 	if origins.is_empty():
@@ -3120,8 +3210,21 @@ func _resolve_projectile_clashes(paths: Array) -> void:
 		var bw := int(second.get("weight", 1))
 		_apply_projectile_clash(first, pa, aw, bw)
 		_apply_projectile_clash(second, pb, bw, aw)
-		_emit("projectile_clash", {"move_id": first["move_id"], "reply_move_id": second["move_id"],
-			"position": (pa + pb) * 0.5, "heavy": maxi(aw, bw) > 1})
+		var event := {"move_id": first["move_id"], "reply_move_id": second["move_id"],
+			"position": (pa + pb) * 0.5, "heavy": maxi(aw, bw) > 1}
+		if first["move_id"] == "adventure_wind_break" and bw == 1:
+			_mark_wind_wall_contact(event, first, pa)
+		elif second["move_id"] == "adventure_wind_break" and aw == 1:
+			_mark_wind_wall_contact(event, second, pb)
+		_emit("projectile_clash", event)
+
+
+
+func _mark_wind_wall_contact(event: Dictionary, wall: Dictionary, wall_at: Vector2) -> void:
+	var direction := Vector2(wall["velocity"]).normalized()
+	event["wind_projectile_id"] = wall["id"]
+	event["direction"] = direction
+	event["wind_offset"] = (Vector2(event["position"]) - wall_at).dot(direction.orthogonal()) / float(wall["hit_radius"])
 
 
 func _apply_projectile_clash(p: Dictionary, point: Vector2, weight: int, opposing: int) -> void:
@@ -3262,6 +3365,9 @@ func _resolve_attack_pattern(tele: Dictionary) -> void:
 		return
 	if kind == "combo" and caster.position.distance_to(tele["origin"]) > 18.0:
 		return
+	if tele.has("clash_id"):
+		_emit("attack_pattern_resolved", tele.duplicate())
+		return
 	var profile: Dictionary = config.attack_pattern(String(tele["form"]), String(tele["move_id"]))
 	if tele.get("dash_trail", false):
 		profile = {"kind": "thrust", "scale": float(profile["trail"]["scale"])}
@@ -3285,7 +3391,7 @@ func _report_beam_dodges(lane: Dictionary) -> void:
 
 func _beam_caster(tele: Dictionary):
 	var caster = units.get(String(tele["unit_id"]))
-	if caster == null or not caster.is_on_field() or is_incapacitated(caster):
+	if caster == null or not caster.is_on_field() or is_incapacitated(caster) or is_clashing(caster.id):
 		return null
 	if tele.has("form") and caster.form_id != tele["form"]:
 		return null
@@ -3337,7 +3443,7 @@ func _try_guard_active_beam(beam: Dictionary, caster) -> void:
 		var rival = units.get(String(effect["owner_id"]))
 		if rival == null or not rival.is_on_field() or rival.state != "channeling" or is_incapacitated(rival):
 			continue
-		if UltimatePatterns.beam_guarded(effect):
+		if UltimatePatterns.beam_guarded(effect) or is_clashing(rival.id):
 			continue
 		var geometry: Dictionary = UltimatePatterns.beam_geometry(effect) if effect.has("track_angle") else effect
 		var contact := AttackPatterns.beam_contact(beam, geometry)
@@ -3363,30 +3469,33 @@ func _mark_beam_clash(first: Dictionary, second: Dictionary, caster, rival, cont
 	var retreat := spread > 1.0 and gap > 1.0
 	if retreat:
 		hold = float(tuning.get("beam_clash_hold", hold))
+	var recoil_seconds := hold * 0.72
+	hold += AttackPatterns.BEAM_CLASH_EXTRA_SECONDS
 	for unit in [caster, rival]:
 		if unit.state != "channeling" and unit.current_move_id.is_empty():
 			_begin_recovery(unit, maxf(hold, unit.action_time_left))
 	var event := {"move_id": first["move_id"], "reply_move_id": second["move_id"],
 		"position": point, "direction": first["direction"], "hold": hold, "ultimate": ultimate,
-		"caster_position": caster.position, "reply_position": rival.position}
+		"caster_id": caster.id, "reply_id": rival.id, "unit_id": caster.id, "target_id": rival.id, "side": caster.side,
+		"clash_id": "beam:" + String(first["id"]), "caster_position": caster.position, "reply_position": rival.position}
+	event["strike_scales"] = [_clash_strike_scale(caster, String(first["move_id"]), 0),
+		_clash_strike_scale(rival, String(second["move_id"]), int(second.get("pulse", 0)))]
 	if retreat:
 		var axis: Vector2 = caster.position.direction_to(rival.position)
 		var room_a := _beam_retreat_room(caster, -axis)
 		var room_b := _beam_retreat_room(rival, axis)
 		var a := minf(room_a, maxf(spread * 0.5, spread - room_b))
 		var b := minf(room_b, spread - a)
-		identity.push(self, caster, rival, -axis, a, hold * 0.72, "beam_recoil")
-		identity.push(self, rival, caster, axis, b, hold * 0.72, "beam_recoil")
-		event["caster_id"] = caster.id
-		event["reply_id"] = rival.id
+		identity.push(self, caster, rival, -axis, a, recoil_seconds, "beam_recoil")
+		identity.push(self, rival, caster, axis, b, recoil_seconds, "beam_recoil")
 		event["caster_position"] = caster.position - axis * a
 		event["reply_position"] = rival.position + axis * b
-	_emit("beam_clash", event)
+	_start_battle_clash(event, "beam")
 	for lane in [first, second]:
 		lane["clash_point"] = point
 		lane["clash_hold"] = hold
-		if retreat:
-			lane["clash_retreat"] = true
+		lane["clash_retreat"] = true
+		lane["clash_id"] = event["clash_id"]
 
 
 func _beam_retreat_room(unit, direction: Vector2) -> float:
@@ -3418,7 +3527,7 @@ func _resolve_signature(t: Dictionary) -> void:
 		if String(b["state"]) == "landed" and hit:
 			hit_barrels.append(b)
 	var base_scale: float = UltimatePatterns.base_damage_scale(move)
-	if String(move.get("ultimate_target", "")) in ["self_buff", "time_room"] or int(move.get("heal_pulse_count", 0)) > 0:
+	if t.has("clash_id") or String(move.get("ultimate_target", "")) in ["self_buff", "time_room"] or int(move.get("heal_pulse_count", 0)) > 0:
 		hits.clear()
 		hit_barrels.clear()
 	var hit_ids: Array = []
@@ -3536,6 +3645,7 @@ func _end(p_winner_team: String, reason: String) -> void:
 		_end_projectile(p, p["position"], "range", "")
 	_prune_projectiles()
 	bubble_bursts.clear()
+	battle_clashes.clear()
 	telegraphs = []
 	for side in sides:
 		if String(partner.get(side, "")) != "" and units[String(partner[side])].is_alive():
@@ -3599,6 +3709,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"last_direct_hit_tick": u.last_direct_hit_tick,
 			"move_cooldowns": u.move_cooldowns.duplicate(),
 			"shield_time_left": u.shield_time_left,
+			"shield_move_id": u.shield_move_id,
 			"shield_reduction": u.shield_reduction if u.has_shield() else 0.0,
 			"signature_charge": u.signature_charge,
 			"signature_cooldown": u.signature_cooldown,
@@ -3710,6 +3821,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"barrels": bars,
 		"zones": identity.zones_view(self),
 		"ultimate_effects": ultimate_effects.duplicate(true),
+		"battle_clashes": battle_clashes.duplicate(true),
 		"field_zones": field_zones.duplicate(true),
 		"zones_next_id": identity.next_zone_id,
 		"sides": sides_out,
@@ -3812,6 +3924,7 @@ func load_snapshot(snap: Dictionary) -> void:
 			for move_id in u.move_ids:
 				u.move_cooldowns[move_id] = maxf(0.0, float((move_cds as Dictionary).get(move_id, 0.0)))
 		u.shield_time_left = float(d.get("shield_time_left", 0.0))
+		u.shield_move_id = String(d.get("shield_move_id", "")) if u.has_shield() else ""
 		# v7 起快照带实际减伤比例（伙伴护卫 / 个性护盾与护盾牌不同）；旧快照按护盾牌
 		u.shield_reduction = (float(d.get("shield_reduction", shield_cut)) if u.shield_time_left > 0.0 else 0.0)
 		u.signature_charge = float(d.get("signature_charge", 0.0))
@@ -3923,6 +4036,8 @@ func load_snapshot(snap: Dictionary) -> void:
 			restored["form"] = String(t.get("form", ""))
 			restored["partner"] = bool(t.get("partner", false))
 			restored["half_angle"] = float(t.get("half_angle", 0.0))
+		if t.has("beat"):
+			restored["beat"] = int(t["beat"])
 		if t.has("spore_pop"):
 			restored["spore_pop"] = bool(t["spore_pop"])
 		if t.has("lob_spacing"):
@@ -3943,6 +4058,8 @@ func load_snapshot(snap: Dictionary) -> void:
 		})
 	identity.load_zones(self, snap.get("zones", []), int(snap.get("zones_next_id", 1)))
 	ultimate_effects = UltimatePatterns.restore_effects(snap.get("ultimate_effects", []))
+	var pending_clashes: Variant = snap.get("battle_clashes", [])
+	battle_clashes = pending_clashes.duplicate(true) if pending_clashes is Array else []
 	field_zones = UltimatePatterns.restore_fields(snap.get("field_zones", []))
 	identity.reset_positions(self)
 	var hand_snap: Array = snap.get("hand", []) if snap.get("hand", []) is Array else []

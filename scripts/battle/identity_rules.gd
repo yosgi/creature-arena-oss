@@ -236,7 +236,7 @@ func _tick_motion(sim, u, dt: float) -> void:
 			return
 		m.erase("delay")
 		dt = maxf(0.0, dt - delay)
-		_emit_knockback(sim, u, str(m["source_id"]), velocity * remaining, remaining, str(m["kind"]))
+		_emit_knockback(sim, u, str(m["source_id"]), velocity * remaining, remaining, str(m["kind"]), str(m.get("move_id", "")))
 	u.position = sim.arena.clamp_unit(u.position + velocity * minf(dt, remaining), u.radius)
 	m["t"] = remaining - dt
 	if float(m["t"]) <= TIME_EPSILON:
@@ -565,6 +565,8 @@ func _try_rule(sim, u, rule: Dictionary, trigger: String, ctx: Dictionary) -> bo
 		ev["to"] = out["to"]
 	if not (out["hops"] as Array).is_empty():
 		ev["hops"] = out["hops"]
+	if out.has("cooldown_reduced"):
+		ev["cooldown_reduced"] = out["cooldown_reduced"]
 	if rule.has("decision"):
 		ev["decision"] = String(rule["decision"])
 	sim.emit_event("identity_proc", ev)
@@ -754,7 +756,7 @@ func _run_effect(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid:
 			if not sim.config.status_def(bs).is_empty():
 				sim.apply_status(u, bs, float(ef.get("duration", 0.0)), u.id, pid)
 		"cooldown":
-			_cooldown(sim, u, ef)
+			out["cooldown_reduced"] = float(out.get("cooldown_reduced", 0.0)) + _cooldown(sim, u, ef)
 		"temp_stance":
 			_temp_stance(sim, u, ef, pid)
 		"redirect":
@@ -909,7 +911,7 @@ func _chain(sim, u, ef: Dictionary, ctx: Dictionary, pid: String, fp: bool, out:
 
 # 强制位移（击退 / 自身突进）：沿 dir 推 distance 像素，duration 秒内匀速完成（≤ motion_duration_max；0 = 瞬间），
 # 每 tick 夹在边界内。施放绝招中（channeling）的单位不受击退。目标正在突进时取消突进（不结算）。发 knockback 事件。
-func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String, delay: float = 0.0) -> void:
+func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String, delay: float = 0.0, move_id := "") -> void:
 	if target == null or distance <= 0.0 or not target.is_on_field() or not target.is_alive():
 		return
 	if target.state == "channeling" and kind != "beam_recoil":
@@ -924,20 +926,25 @@ func push(sim, target, source, dir: Vector2, distance: float, duration: float, k
 		if delay > 0.0:
 			motion["delay"] = delay
 			motion["source_id"] = source_id
+			if not move_id.is_empty():
+				motion["move_id"] = move_id
 		target.identity_state["motion"] = motion
 		if delay > 0.0:
 			return
-	var destination := _emit_knockback(sim, target, source_id, offset, dur, kind)
+	var destination := _emit_knockback(sim, target, source_id, offset, dur, kind, move_id)
 	if dur <= TIME_EPSILON:
 		target.position = destination
 		target.identity_state["motion"] = {}
 
 
-func _emit_knockback(sim, target, source_id: String, offset: Vector2, duration: float, kind: String) -> Vector2:
+func _emit_knockback(sim, target, source_id: String, offset: Vector2, duration: float, kind: String, move_id := "") -> Vector2:
 	var from: Vector2 = target.position
 	var to: Vector2 = sim.arena.clamp_unit(from + offset, target.radius)
-	sim.emit_event("knockback", {"unit_id": target.id, "side": target.side, "source_id": source_id,
-		"from": from, "to": to, "distance": from.distance_to(to), "duration": duration, "kind": kind})
+	var event := {"unit_id": target.id, "side": target.side, "source_id": source_id,
+		"from": from, "to": to, "distance": from.distance_to(to), "duration": duration, "kind": kind}
+	if not move_id.is_empty():
+		event["move_id"] = move_id
+	sim.emit_event("knockback", event)
 	return to
 
 
@@ -1107,7 +1114,8 @@ func _spawn_zone(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid:
 		"radius": float(z["radius"]), "duration": float(z["time_left"]), "affects": affects, "vfx": String(z["vfx"]), "follow": follow})
 
 
-func _cooldown(sim, u, ef: Dictionary) -> void:
+func _cooldown(sim, u, ef: Dictionary) -> float:
+	var total := 0.0
 	var which: Variant = ef.get("moves", "basic")
 	var items: Array = which if which is Array else [which]
 	var reduce := clampf(float(ef.get("reduce", 0.0)), 0.0, lim(sim, "cooldown_reduce_max"))
@@ -1123,7 +1131,10 @@ func _cooldown(sim, u, ef: Dictionary) -> void:
 		if not hit:
 			continue
 		var cd := float(u.move_cooldowns.get(mid, 0.0))
-		u.move_cooldowns[mid] = 0.0 if reset else maxf(0.0, cd - reduce)
+		var remaining := 0.0 if reset else maxf(0.0, cd - reduce)
+		u.move_cooldowns[mid] = remaining
+		total += cd - remaining
+	return total
 
 
 # 临时姿态：roles.json temp_stances[id] 与效果里同名字段合并；时长 ≤ temp_stance_max。

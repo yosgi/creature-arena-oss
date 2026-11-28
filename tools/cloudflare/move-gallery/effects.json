@@ -2249,7 +2249,7 @@
             ],
             [
               "What to watch",
-              "Four flurries sweep around a fixed point. The bright edge marks the next hit area."
+              "Ice falls from above in four expanding beats. The bright ring marks the full hit area of each beat."
             ]
           ]
         },
@@ -2300,7 +2300,7 @@
             ],
             [
               "动图看点",
-              "四轮冰晶从固定落点周围掠过。地上的亮边标出下一轮的范围。"
+              "冰晶从高处坠落，四拍范围逐次外扩。每轮亮边表示整轮的命中区域。"
             ]
           ]
         }
@@ -3677,7 +3677,7 @@
             ],
             [
               "What to watch",
-              "The wave advances across the ground and hits along its path."
+              "Water joins from both cannons into one layered pressure wave. On impact it sprays into a forward fan."
             ]
           ]
         },
@@ -3708,7 +3708,7 @@
             ],
             [
               "动图看点",
-              "波前沿地面向前推进，命中取决于波前经过的位置。"
+              "双炮先汇流，再打出一发层叠的水压波。命中时水花沿前方扇面散开。"
             ]
           ]
         }
@@ -3831,7 +3831,7 @@
             ],
             [
               "What to watch",
-              "The windup indicates the dash direction. Hits are checked along the charge path."
+              "A quick horizontal kick can lead to a heavier diagonal heel strike. Missing the first kick leaves a brief recovery opening."
             ]
           ]
         },
@@ -3870,7 +3870,7 @@
             ],
             [
               "动图看点",
-              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+              "第一脚把火痕水平甩出，命中并接到第二脚时，脚跟沿斜线甩出更重的火痕。首脚扑空会短暂停步。"
             ]
           ]
         }
@@ -4741,11 +4741,11 @@
             ],
             [
               "Delay after the cue",
-              "0.34 s"
+              "0.68 s"
             ],
             [
               "What to watch",
-              "A ground marker shows where the delayed circular impact will land."
+              "The seed lands and sprouts before its roots close inside the marked area. There is time to leave after the sprout appears."
             ]
           ]
         },
@@ -4780,11 +4780,11 @@
             ],
             [
               "预警后的额外延迟",
-              "0.34 秒"
+              "0.68 秒"
             ],
             [
               "动图看点",
-              "先标落点，延迟后才在圆形范围内结算。"
+              "时芽落地后扎根，最后在亮圈内收拢。看到嫩芽时仍来得及离开。"
             ]
           ]
         }
@@ -4821,7 +4821,7 @@
             ],
             [
               "What to watch",
-              "The visible projectile travels toward the target along a dodgeable path."
+              "In Trick Room, a dashed line lights up along the first stone's path before a mint-trailed echo follows it."
             ]
           ]
         },
@@ -4852,7 +4852,7 @@
             ],
             [
               "动图看点",
-              "实体弹道飞向目标，可以沿飞行方向躲开。"
+              "戏法空间里，第一枚岩弹飞出后，地面虚线沿原弹道依次亮起，再发射浅绿尾迹的回声岩弹。"
             ]
           ]
         }
@@ -5075,7 +5075,7 @@
             ],
             [
               "What to watch",
-              "The windup indicates the dash direction. Hits are checked along the charge path."
+              "A fire wake traces the actual leap and curls to both sides at the real landing point."
             ]
           ]
         },
@@ -5106,7 +5106,7 @@
             ],
             [
               "动图看点",
-              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+              "蹬地扬起火星，火带沿真正跃过的路贴地拖出，最后在实际停步点向两侧卷开。"
             ]
           ]
         }
@@ -6057,7 +6057,7 @@
             ],
             [
               "What to watch",
-              "The windup indicates the dash direction. Hits are checked along the charge path."
+              "The actual dash path leaves a fine cut. It tears open after about 0.42 seconds. Step outside its edges to avoid the second hit."
             ]
           ]
         },
@@ -6088,7 +6088,7 @@
             ],
             [
               "动图看点",
-              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+              "侧身后，细线留在实际冲过的路径上。约 0.42 秒后原地撕开判定，走出边线可避开第二击。"
             ]
           ]
         }
@@ -6133,7 +6133,7 @@
             ],
             [
               "What to watch",
-              "A ward appears on the recipient and reacts when they are hit."
+              "Four plates lock together. An incoming hit lights a crack on the struck side, and the plates peel away when the ward ends."
             ]
           ]
         },
@@ -6172,7 +6172,7 @@
             ],
             [
               "动图看点",
-              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+              "四片护甲扣紧，受击时只在来袭侧闪出裂纹，结束后护甲向外散开。"
             ]
           ]
         }
@@ -6419,7 +6419,7 @@
             ],
             [
               "What to watch",
-              "A narrow forward strike leaves space to either side."
+              "Ditto stretches and snaps back. Light flows back when Defense is stolen, while reflected light shots change color at contact."
             ]
           ]
         },
@@ -6458,7 +6458,7 @@
             ],
             [
               "动图看点",
-              "刺击集中在身前狭长的方向，侧面留有空位。"
+              "百变怪拉长甩击后收回。吸防真正生效时，亮线从对手身上回流；反弹时轻弹在接触点换色。"
             ]
           ]
         }
@@ -7195,7 +7195,7 @@
             ],
             [
               "What to watch",
-              "The windup indicates the dash direction. Hits are checked along the charge path."
+              "Two rows of fire fangs close on contact. After a miss, embers at the front paw linger until spent or expired."
             ]
           ]
         },
@@ -7226,7 +7226,7 @@
             ],
             [
               "动图看点",
-              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+              "扑咬命中时两排火牙在接触点扣合；咬空后亮在前爪的余烬会留到跺脚消耗或消散。"
             ]
           ]
         }
@@ -7363,7 +7363,7 @@
             ],
             [
               "What to watch",
-              "The forepaw lifts and stamps. Cracks spread from the point of contact."
+              "The forepaw lifts and stamps. A landed stomp after a missed Fire Fang erupts along brighter cracks."
             ]
           ]
         },
@@ -7394,7 +7394,7 @@
             ],
             [
               "动图看点",
-              "看前爪抬起再踩地，裂纹从踩下的位置向外扩散。"
+              "前爪先抬起再踩地。若刚才火焰牙扑空，跺脚命中时会从踩地处炸开亮裂纹。"
             ]
           ]
         }
@@ -10781,7 +10781,7 @@
             ],
             [
               "What to watch",
-              "A broad slash marks the direction covered by the swing."
+              "Three rocky claws sweep along the hit arc. A body hit throws rock chips, while cutting a light shot leaves a split at the contact point."
             ]
           ]
         },
@@ -10816,7 +10816,7 @@
             ],
             [
               "动图看点",
-              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+              "三道岩爪沿实际扫击弧展开。打中身体时甩出碎岩，斩开轻弹时在弹道位置留下切口。"
             ]
           ]
         }
@@ -12297,7 +12297,7 @@
             ],
             [
               "What to watch",
-              "The marked area charges up before the timed impact."
+              "A gold-red feather brand marks the area before rainbow flames spread. Golden feathers rise from allies actually healed."
             ]
           ]
         },
@@ -12336,7 +12336,7 @@
             ],
             [
               "动图看点",
-              "标记处先蓄力，再按节拍出现落点效果。"
+              "金红羽痕标出落点，接着虹焰向两翼展开。实际治疗到的队友会升起金羽。"
             ]
           ]
         }
@@ -12790,15 +12790,27 @@
             ],
             [
               "Duration after release",
-              "1.12 s"
+              "1.52 s"
             ],
             [
               "Hit scales in order",
               "50% / 87%"
             ],
             [
-              "Hit radii in order",
-              "55 / 77"
+              "First impact sites",
+              "Five small star sites"
+            ],
+            [
+              "Small star radius",
+              "22"
+            ],
+            [
+              "Final impact radius",
+              "52"
+            ],
+            [
+              "Ally healing inside each impact",
+              "3.4%"
             ],
             [
               "Timed checks",
@@ -12806,7 +12818,7 @@
             ],
             [
               "Time between checks",
-              "0.56 s"
+              "0.76 s"
             ],
             [
               "Ultimate charge",
@@ -12821,7 +12833,7 @@
             ],
             [
               "What to watch",
-              "The marked area charges up before the timed impact."
+              "Five small stars land in their own circles before the large central crash. Green stars appear on allies who actually recover HP."
             ]
           ]
         },
@@ -12837,15 +12849,27 @@
             ],
             [
               "释放后持续",
-              "1.12 秒"
+              "1.52 秒"
             ],
             [
               "各段倍率",
               "50% / 87%"
             ],
             [
-              "各段判定半径",
-              "55 / 77"
+              "首段落点",
+              "五个小星落点"
+            ],
+            [
+              "小星落点半径",
+              "22"
+            ],
+            [
+              "重击半径",
+              "52"
+            ],
+            [
+              "落点内友方每拍回复",
+              "3.4%"
             ],
             [
               "判定次数",
@@ -12853,7 +12877,7 @@
             ],
             [
               "每段间隔",
-              "0.56 秒"
+              "0.76 秒"
             ],
             [
               "大招充能",
@@ -12868,13 +12892,13 @@
             ],
             [
               "动图看点",
-              "标记处先蓄力，再按节拍出现落点效果。"
+              "先看五颗小星各自落地，再看大星在中央坠下。恢复生命的一方身上才出现淡绿星光。"
             ]
           ]
         }
       },
-      "english": "Two impacts use one fixed mark. Each damages enemies and restores a little HP to allies there.",
-      "name": "同一落点砸下两段星光，伤害圈内敌人，同时为留在圈内的队友少量回血。"
+      "english": "Five small stars fall into marked circles. A larger star then strikes the center. Each beat hurts enemies and restores some HP to allies in its impact areas.",
+      "name": "五颗小星落入各自的标记圈，随后大星砸向中央。每拍伤害落点内的敌人，并为落点内的队友少量回血。"
     },
     "hoenn_wish_pocket": {
       "details": {
@@ -12997,7 +13021,7 @@
             ],
             [
               "What to watch",
-              "Shots spread out to either side. Staying near their origin makes multiple hits more likely."
+              "A bright center star and two smaller tails fan out. Each damaging star bursts into sparks on contact."
             ]
           ]
         },
@@ -13036,7 +13060,7 @@
             ],
             [
               "动图看点",
-              "弹道向两翼散开。靠近扇面交汇处时，更容易被多发命中。"
+              "中路星弹更亮，两翼拖着小星屑。每颗星弹造成伤害时都会碎成一簇星光。"
             ]
           ]
         }
@@ -14237,6 +14261,26 @@
               "125%"
             ],
             [
+              "Rain bands",
+              "3"
+            ],
+            [
+              "Rain band width",
+              "30"
+            ],
+            [
+              "Gap between bands",
+              "38"
+            ],
+            [
+              "Per-hit scale",
+              "69%"
+            ],
+            [
+              "Interval",
+              "0.37 s"
+            ],
+            [
               "Cooldown",
               "4.77 s"
             ]
@@ -14253,7 +14297,7 @@
             ],
             [
               "What to watch",
-              "A ground marker shows where the delayed circular impact will land."
+              "Three rectangular downpours land in order, with room to move between the bands."
             ]
           ]
         },
@@ -14272,6 +14316,26 @@
               "125%"
             ],
             [
+              "雨带数量",
+              "3"
+            ],
+            [
+              "每道雨带宽度",
+              "30"
+            ],
+            [
+              "雨带间空隙",
+              "38"
+            ],
+            [
+              "单段倍率",
+              "69%"
+            ],
+            [
+              "间隔",
+              "0.37 秒"
+            ],
+            [
               "招式冷却",
               "4.77 秒"
             ]
@@ -14288,13 +14352,13 @@
             ],
             [
               "动图看点",
-              "先标落点，延迟后才在圆形范围内结算。"
+              "三道长方形雨带从一侧到另一侧依次落下，雨带之间的空处可以走位。"
             ]
           ]
         }
       },
-      "english": "A delayed rain burst catches opponents who stay in the marked circle.",
-      "name": "雨流在预警圈内打下，离开圆圈即可躲避。"
+      "english": "Three parallel rain bands strike in order. The gaps and the time between falls leave room to dodge.",
+      "name": "三道平行雨带分拍落下。可以从雨带间的空隙穿过去，或在落雨前走出对应区域。"
     },
     "hoenn_wake_front": {
       "details": {
@@ -14329,7 +14393,7 @@
             ],
             [
               "What to watch",
-              "The wave advances across the ground and hits along its path."
+              "A deep-blue crest moves along the ground with pale foam. A brief backwash marks enemies actually slowed."
             ]
           ]
         },
@@ -14364,7 +14428,7 @@
             ],
             [
               "动图看点",
-              "波前沿地面向前推进，命中取决于波前经过的位置。"
+              "深蓝水脊贴地推进，浪尖翻出白沫。受到减速的一方脚边有一圈短促回卷水纹。"
             ]
           ]
         }
@@ -14769,7 +14833,7 @@
             ],
             [
               "What to watch",
-              "The caster changes position. Watch the point they leave and where they land."
+              "A red wing opens along the sidestep. A confirmed dodge leaves a feather streak at the old spot and can lead into Wing Return."
             ]
           ]
         },
@@ -14796,7 +14860,7 @@
             ],
             [
               "动图看点",
-              "出手后突然改变位置，留意原先站位和落点。"
+              "赤翼在侧闪路径上张开。确实让过来袭后，原站位留下掠过的羽痕，随后有机会接赤翼折返。"
             ]
           ]
         }
@@ -14933,7 +14997,7 @@
             ],
             [
               "What to watch",
-              "Healing appears on the recipient or inside the healing area."
+              "Latias carries two beats of opening and folding wings. Feathers light up on allies that actually recover HP."
             ]
           ]
         },
@@ -14980,7 +15044,7 @@
             ],
             [
               "动图看点",
-              "治疗效果出现在被回复的单位或治疗区内。"
+              "两拍护翼跟着拉帝亚斯开合。真正收到治疗的宝可梦身上会亮起羽光。"
             ]
           ]
         }
@@ -15017,7 +15081,7 @@
             ],
             [
               "What to watch",
-              "The projectile curves back. Watch the direction of the outward and returning paths."
+              "The red wing flashes as it banks, then flies back with a brighter edge. The trail reveals both paths."
             ]
           ]
         },
@@ -15048,7 +15112,7 @@
             ],
             [
               "动图看点",
-              "飞出的弹道会转弯折返，两段都要留意行进方向。"
+              "赤翼在转弯点翻出亮边。回程的刃口更亮，可以沿尾迹看清两段路线。"
             ]
           ]
         }
@@ -15208,7 +15272,7 @@
             ],
             [
               "Duration after release",
-              "1.89 s"
+              "2.04 s"
             ],
             [
               "Hit scales in order",
@@ -15220,11 +15284,11 @@
             ],
             [
               "Time between checks",
-              "0.63 s"
+              "0.68 s"
             ],
             [
               "First check after release",
-              "0.45 s"
+              "0.49 s"
             ],
             [
               "Ultimate charge",
@@ -15239,7 +15303,7 @@
             ],
             [
               "What to watch",
-              "The bright beam shows its current path as it fires."
+              "The blue beam goes dark between sweeps. Ground outlines show the next aim, and each burst has gaps between its segments."
             ],
             [
               "Beam layout",
@@ -15247,7 +15311,7 @@
             ],
             [
               "Each beam burst",
-              "0.22 s"
+              "0.24 s"
             ],
             [
               "Beam clash",
@@ -15267,7 +15331,7 @@
             ],
             [
               "释放后持续",
-              "1.89 秒"
+              "2.04 秒"
             ],
             [
               "各段倍率",
@@ -15279,11 +15343,11 @@
             ],
             [
               "每段间隔",
-              "0.63 秒"
+              "0.68 秒"
             ],
             [
               "释放后首段",
-              "0.45 秒"
+              "0.49 秒"
             ],
             [
               "大招充能",
@@ -15298,7 +15362,7 @@
             ],
             [
               "动图看点",
-              "高亮束线显示光束的当前路径，持续期间要跟着变化走位。"
+              "三次蓝束之间会熄光，下一道的方向先用贴地轮廓示意。每次光束的几截之间也留有空隙。"
             ],
             [
               "光束形态",
@@ -15306,7 +15370,7 @@
             ],
             [
               "每次亮束",
-              "0.22 秒"
+              "0.24 秒"
             ],
             [
               "可对波",
@@ -15315,8 +15379,8 @@
           ]
         }
       },
-      "english": "Fires three separated bursts. The beam only turns a limited amount between shots.",
-      "name": "分三次扫射，每段之间有明显断点，转向速度和角度有限。"
+      "english": "Fires three separated sweeps and briefly marks the next direction. Its aim can only turn so far between sweeps.",
+      "name": "分三次扫射，拍间短暂标出下一道的方向，转向速度和角度有限。"
     },
     "hoenn_wing_laser": {
       "details": {
@@ -15335,6 +15399,10 @@
               "125%"
             ],
             [
+              "Projectile counter",
+              "Cuts up to 1 light shots"
+            ],
+            [
               "Cooldown",
               "4.04 s"
             ]
@@ -15351,7 +15419,7 @@
             ],
             [
               "What to watch",
-              "The warning marks where the beam fires. Crossing beams can clash."
+              "A thin blue edge flashes. A severed light shot splits into two streaks at the contact point."
             ]
           ]
         },
@@ -15370,6 +15438,10 @@
               "125%"
             ],
             [
+              "弹幕反制",
+              "最多劈开 1 发轻弹"
+            ],
+            [
               "招式冷却",
               "4.04 秒"
             ]
@@ -15386,13 +15458,13 @@
             ],
             [
               "动图看点",
-              "预警线标出出光方向，出线可躲开；遇到另一束光时交点会出现对波。"
+              "出光时是很薄的一道蓝刃，轻弹被切开时只在碰撞点飞出两片碎光。"
             ]
           ]
         }
       },
-      "english": "A narrow short beam can clash with an incoming beam.",
-      "name": "沿预警线打出一道短光束，可以对波。"
+      "english": "A quick narrow beam can cut one light shot in its path or meet an opposing beam in a clash.",
+      "name": "沿预警线打出一道短光刃，可截掉沿线一发敌方轻弹，也可以对波。"
     }
   },
   "lugia": {
@@ -15425,7 +15497,7 @@
             ],
             [
               "What to watch",
-              "The wave advances across the ground and hits along its path."
+              "Two air bands roll in opposite directions. When a light shot breaks, the wind wall dents at the contact point."
             ]
           ]
         },
@@ -15456,7 +15528,7 @@
             ],
             [
               "动图看点",
-              "波前沿地面向前推进，命中取决于波前经过的位置。"
+              "上下两层气流反向卷动。撞散轻弹时，只有交点处的风墙短暂凹进去。"
             ]
           ]
         }
@@ -15509,7 +15581,7 @@
             ],
             [
               "What to watch",
-              "The bright beam shows its current path as it fires."
+              "Air gathers from both wings and three gust ribbons spiral along the active beam. A wall contact marks the bend."
             ],
             [
               "Beam layout",
@@ -15564,7 +15636,7 @@
             ],
             [
               "动图看点",
-              "高亮束线显示光束的当前路径，持续期间要跟着变化走位。"
+              "气流从两翼汇拢，三条风带沿实际射线旋转。风柱碰墙时会亮出折返触点。"
             ],
             [
               "光束形态",
@@ -15577,8 +15649,8 @@
           ]
         }
       },
-      "english": "Sweeps a beam toward a moving target at a limited turn rate.",
-      "name": "持续扫射，光束以有限速度转向追踪移动中的对手。"
+      "english": "Sweeps a wide, rotating wind column at a limited turn rate. The column rebounds if it reaches a wall. Hard control interrupts the attack.",
+      "name": "卷起宽阔的旋转风柱，持续追扫。风柱扫到场边时折回，眩晕等硬控可打断。"
     },
     "johto_lugia_dragon_tail": {
       "details": {
@@ -16451,7 +16523,7 @@
             ],
             [
               "What to watch",
-              "The shot bends as it travels. Follow its curved trail."
+              "A metal shot leaves a curved line. A red and a blue bracket orbit the marked target until the mark releases."
             ]
           ]
         },
@@ -16486,7 +16558,7 @@
             ],
             [
               "动图看点",
-              "弧形弹道先偏转再前进，留意弯曲轨迹。"
+              "金属弹拖出弯曲磁线。标记生效时双色磁扣扣住目标，标记结束后松开。"
             ]
           ]
         }
@@ -18061,11 +18133,11 @@
           "visuals": [
             [
               "Windup",
-              "0.22 s"
+              "0.36 s"
             ],
             [
               "What to watch",
-              "A circular swing covers the space around the caster."
+              "Psychic force gathers in the palm before pushing out. Incoming light shots inside the ring bend away."
             ]
           ]
         },
@@ -18092,17 +18164,17 @@
           "visuals": [
             [
               "出手前摇",
-              "0.22 秒"
+              "0.36 秒"
             ],
             [
               "动图看点",
-              "环形动作扫过施法者周围，靠近时才会进入攻击范围。"
+              "念力先向掌心压缩，再向外推出冲击波。撞进范围的轻弹会被拨向一侧。"
             ]
           ]
         }
       },
-      "english": "A close-range pressure ring knocks attackers away.",
-      "name": "敌人贴近时压出一圈念力，将其推离身边。"
+      "english": "A close-range pressure ring pushes attackers away and bends incoming light shots.",
+      "name": "近身爆开一圈念力，推开对手，并拨偏范围内迎面飞来的轻弹。"
     },
     "canon_calm_mind": {
       "details": {
@@ -18733,7 +18805,7 @@
             ],
             [
               "What to watch",
-              "A ground marker shows where the delayed circular impact will land."
+              "The seal folds inward within its warning circle. A purple mark appears only on a target whose Attack is lowered."
             ]
           ]
         },
@@ -18772,7 +18844,7 @@
             ],
             [
               "动图看点",
-              "先标落点，延迟后才在圆形范围内结算。"
+              "鬼印沿预警圈向内折叠。真正降攻的目标身上才留下小紫印。"
             ]
           ]
         }
@@ -18825,7 +18897,7 @@
             ],
             [
               "What to watch",
-              "Watch two wisps fire first, then four after the target is marked."
+              "Two violet wisps lead. Against a target with lowered Attack, the enhanced shot adds a pale wisp on each flank."
             ]
           ]
         },
@@ -18872,7 +18944,7 @@
             ],
             [
               "动图看点",
-              "先看两道幽火，再看恐惧印记出现后射出的四道幽火。"
+              "先看中路两团紫火。对手被降攻后，强化发射时会在两翼各亮出一团冷色幽火。"
             ]
           ]
         }
@@ -19087,7 +19159,7 @@
             ],
             [
               "What to watch",
-              "Shots leave in staggered beats and land independently."
+              "Three thin fire feathers launch in rhythm, each trailing embers. Sparks mark the actual hits."
             ]
           ]
         },
@@ -19134,13 +19206,105 @@
             ],
             [
               "动图看点",
-              "弹道错开节拍射出，落点仍由每一发独立判定。"
+              "三枚狭长火羽逐拍飞出，各自拖出短火尾。火屑出现在逐发的实际命中处。"
             ]
           ]
         }
       },
       "english": "Flick loose three burning feathers in staggered beats, with one down the center.",
       "name": "按三个节拍甩出燃烧羽片，中央和两翼都有独立弹道。"
+    },
+    "adventure_moltres_will_o_wisp": {
+      "details": {
+        "english": {
+          "damage": [
+            [
+              "Type",
+              "Fire"
+            ],
+            [
+              "Base power",
+              "5"
+            ],
+            [
+              "Regular move multiplier",
+              "125%"
+            ],
+            [
+              "Projectiles",
+              "3"
+            ],
+            [
+              "Successive hits on one target",
+              "145% / 82% / 58%"
+            ],
+            [
+              "Applied status",
+              "Burned · 4.6 s"
+            ],
+            [
+              "Cooldown",
+              "9.17 s"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "Windup",
+              "0.46 s"
+            ],
+            [
+              "What to watch",
+              "Three violet wisps drift out in a fan. Contact is required to apply burn."
+            ]
+          ]
+        },
+        "name": {
+          "damage": [
+            [
+              "属性",
+              "火"
+            ],
+            [
+              "基础威力",
+              "5"
+            ],
+            [
+              "普通招式倍率",
+              "125%"
+            ],
+            [
+              "弹道数量",
+              "3"
+            ],
+            [
+              "同轮命中同一目标",
+              "145% / 82% / 58%"
+            ],
+            [
+              "附带状态",
+              "灼伤 · 4.6 秒"
+            ],
+            [
+              "招式冷却",
+              "9.17 秒"
+            ]
+          ],
+          "show_formula_note": true,
+          "visuals": [
+            [
+              "出手前摇",
+              "0.46 秒"
+            ],
+            [
+              "动图看点",
+              "三团紫焰沿扇面缓慢散开，碰到对手的鬼火才施加灼伤。"
+            ]
+          ]
+        }
+      },
+      "english": "Fan out three wisps. Each one burns an enemy it hits.",
+      "name": "散射三团缓慢前进的鬼火，各自命中时施加灼伤。"
     },
     "canon_air_slash@moltres": {
       "details": {
@@ -19293,74 +19457,6 @@
       },
       "english": "A bright ring of heat expands from Moltres. The travelling front can burn a target it crosses.",
       "name": "火翼扇出一圈向外推进的热浪，火线掠过目标时可能灼伤。"
-    },
-    "canon_will_o_wisp": {
-      "details": {
-        "english": {
-          "damage": [
-            [
-              "Type",
-              "Fire"
-            ],
-            [
-              "Base power",
-              "No direct damage"
-            ],
-            [
-              "Applied status",
-              "Burned · 5 s"
-            ],
-            [
-              "Cooldown",
-              "10.62 s"
-            ]
-          ],
-          "show_formula_note": false,
-          "visuals": [
-            [
-              "Windup",
-              "0.52 s"
-            ],
-            [
-              "What to watch",
-              "Watch for the status change and the area it affects."
-            ]
-          ]
-        },
-        "name": {
-          "damage": [
-            [
-              "属性",
-              "火"
-            ],
-            [
-              "基础威力",
-              "无直接伤害"
-            ],
-            [
-              "附带状态",
-              "灼伤 · 5 秒"
-            ],
-            [
-              "招式冷却",
-              "10.62 秒"
-            ]
-          ],
-          "show_formula_note": false,
-          "visuals": [
-            [
-              "出手前摇",
-              "0.52 秒"
-            ],
-            [
-              "动图看点",
-              "施放时留意状态变化和生效范围。"
-            ]
-          ]
-        }
-      },
-      "english": "Inflicts Burned on a nearby foe.",
-      "name": "对附近一名对手施加「灼伤」。"
     }
   },
   "nidoking": {
@@ -21393,7 +21489,7 @@
             ],
             [
               "What to watch",
-              "Shots spread out to either side. Staying near their origin makes multiple hits more likely."
+              "Three live threads fan outward. The mesh tightens at the feet only when root takes hold, then breaks apart as the root expires."
             ]
           ]
         },
@@ -21436,13 +21532,13 @@
             ],
             [
               "动图看点",
-              "弹道向两翼散开。靠近扇面交汇处时，更容易被多发命中。"
+              "三道电丝向两侧飞出。定身成立时电网才在脚边收紧，定身结束后网线绷断。"
             ]
           ]
         }
       },
-      "english": "Fires 3 shots in a fan. Extra hits on the same target deal progressively less damage.",
-      "name": "扇形打出 3 发。同一轮里打中同一目标的后续弹道伤害递减。"
+      "english": "Three spreading threads briefly root any enemy they catch.",
+      "name": "三束电丝向外张开，命中后用电网短暂定身。"
     },
     "canon_quick_attack@raichu": {
       "details": {
@@ -21711,7 +21807,7 @@
             ],
             [
               "What to watch",
-              "The projectile changes direction at the wall and can still hit on the rebound."
+              "A gold bolt flashes at the wall, then streaks back into the arena in blue and white."
             ]
           ]
         },
@@ -21742,7 +21838,7 @@
             ],
             [
               "动图看点",
-              "弹道撞到场边时改变方向，折返后的路径仍可命中。"
+              "金色重雷碰到场边时闪一下，变成蓝白色沿折返路线飞回场内。"
             ]
           ]
         }
@@ -21779,7 +21875,7 @@
             ],
             [
               "What to watch",
-              "The windup indicates the dash direction. Hits are checked along the charge path."
+              "The forepaws flash when sensing a heavy windup actually reduces cooldown. Lightning follows the dash, then breaks at contact or fades upon stopping."
             ]
           ]
         },
@@ -21810,7 +21906,7 @@
             ],
             [
               "动图看点",
-              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+              "感应到重招并缩短冷却时，前爪先亮。贴地雷线贯过冲刺路径，命中时在接触处收光，冲空时在停步处散掉。"
             ]
           ]
         }
@@ -24303,7 +24399,7 @@
             ],
             [
               "What to watch",
-              "A narrow forward strike leaves space to either side."
+              "Folded wings frame a short forward chest press. Two plates click into place when the hit adds Defense."
             ]
           ]
         },
@@ -24338,7 +24434,7 @@
             ],
             [
               "动图看点",
-              "刺击集中在身前狭长的方向，侧面留有空位。"
+              "收翼压向身前，胸甲冲击沿短直线前进。真正叠防时，两片亮甲同时扣上。"
             ]
           ]
         }
@@ -24459,7 +24555,7 @@
             ],
             [
               "What to watch",
-              "A broad slash marks the direction covered by the swing."
+              "The steel wing cuts sideways. A plate locks at the wing root when the hit adds Defense."
             ]
           ]
         },
@@ -24498,7 +24594,7 @@
             ],
             [
               "动图看点",
-              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+              "钢翼横切。真正叠防时，翅根扣上一片亮甲。"
             ]
           ]
         }
@@ -25507,7 +25603,7 @@
             ],
             [
               "What to watch",
-              "The caster changes position. Watch the point they leave and where they land."
+              "Spray trails the slide. A confirmed dodge cuts a wake at Suicune's old position, and a successful Aurora Beam reply lights the new firing point."
             ]
           ]
         },
@@ -25534,7 +25630,7 @@
             ],
             [
               "动图看点",
-              "出手后突然改变位置，留意原先站位和落点。"
+              "脚边水花沿侧滑路径向后卷。确认躲开后，原站位的水痕被来袭方向划开；若接出极光束，新站位亮起冷光。"
             ]
           ]
         }
@@ -25663,7 +25759,7 @@
             ],
             [
               "What to watch",
-              "The area pulses in stages. Leaving it avoids subsequent hits."
+              "Low gusts sweep across a fixed area. The third pulse carries the brightest freezing air. Step outside the ring to avoid later hits."
             ]
           ]
         },
@@ -25710,7 +25806,7 @@
             ],
             [
               "动图看点",
-              "范围内分段爆发，离开当前覆盖区域可以减少后续受击。"
+              "冰雾贴地横扫固定区域，第三拍的冻气更亮。走出外圈可避开后续伤害。"
             ]
           ]
         }
@@ -28839,7 +28935,7 @@
             ],
             [
               "What to watch",
-              "Watch for the flash where the main shot splits and follow each side path."
+              "The gold center shot continues as two blue-white arcs branch from a bright flash."
             ]
           ]
         },
@@ -28882,7 +28978,7 @@
             ],
             [
               "动图看点",
-              "留意主弹在半途的分裂闪光，分叉后可沿两翼的弹道判断走位。"
+              "金色主刺继续向前，两道蓝白电弧从闪亮分叉点散开。"
             ]
           ]
         }

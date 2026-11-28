@@ -129,6 +129,16 @@ var shield_hit_side := Vector2.UP
 var recovery_cue_left := 0.0
 var recovery_cue_total := 0.0
 var _clash_pose_left := 0.0
+var _clash_strike_left := 0.0
+var _clash_strike_seconds := 0.17
+var clash_victory_left := 0.0
+var shear_tint_left := 0.0
+const FLAME_POUNCE_LIFT_TIME := 0.235
+const ELASTIC_RECOIL_TIME := 0.32
+var flame_pounce_left := 0.0
+var elastic_recoil_left := 0.0
+var _elastic_axis := Vector2.RIGHT
+var _clash_victory_seconds := 0.49
 var windup_total := 0.0
 var windup_t := -1.0             # <0 表示没有前摇
 var windup_move_id := ""
@@ -142,6 +152,7 @@ var remote := false              # 远程模式：位置插值
 var target_position := Vector2.ZERO   # sim 位置换算到显示坐标后的目标
 var _remote_turn_hold := 0.0
 var shield_left := 0.0
+var shield_move_id := ""
 var signature_charge := 0.0
 # v3
 var role := ""
@@ -294,6 +305,8 @@ func update(delta: float, u, keep_attack_pose := false) -> void:
 			_remote_turn_hold = 0.0
 	var sl = u.get("shield_time_left")
 	shield_left = float(sl) if sl != null else 0.0
+	var shield_source = u.get("shield_move_id")
+	shield_move_id = str(shield_source) if shield_left > 0.0 and shield_source != null else ""
 	var sc = u.get("signature_charge")
 	signature_charge = float(sc) if sc != null else 0.0
 	hp_ratio = _ratio(u)
@@ -310,7 +323,12 @@ func update(delta: float, u, keep_attack_pose := false) -> void:
 	if s != state:
 		_on_state_changed(state, s)
 		state = s
-	_clash_pose_left = maxf(0.0, _clash_pose_left - delta) if state in ["attacking", "recovering", "idle"] else 0.0
+	_clash_pose_left = maxf(0.0, _clash_pose_left - delta) if state in ["attacking", "channeling", "recovering", "idle"] else 0.0
+	_clash_strike_left = maxf(0.0, _clash_strike_left - delta)
+	clash_victory_left = maxf(0.0, clash_victory_left - delta)
+	shear_tint_left = maxf(0.0, shear_tint_left - delta)
+	flame_pounce_left = maxf(0.0, flame_pounce_left - delta)
+	elastic_recoil_left = maxf(0.0, elastic_recoil_left - vd)
 	signature_recoil = signature_recoil.move_toward(Vector2.ZERO, delta * 62.0)
 	belly_windup = maxf(0.0, belly_windup - delta)
 	belly_hit = maxf(0.0, belly_hit - delta)
@@ -344,7 +362,8 @@ func update(delta: float, u, keep_attack_pose := false) -> void:
 		want = "attack"
 	elif hurt_timer > 0.0 and state != "attacking":
 		want = "hurt"
-	elif _clash_pose_left > 0.0 or (motion.recovering() and motion.kind != "signature"):
+	elif _clash_pose_left > 0.0 or _clash_strike_left > 0.0 or clash_victory_left > 0.0 \
+			or (motion.recovering() and motion.kind != "signature"):
 		want = "attack" # Finish the existing return frames while position keeps updating.
 	_set_anim(want)
 	var ctrl_rate := 1.0
@@ -602,6 +621,17 @@ func on_attack_released(move_id: String) -> void:
 	motion.release(move_id)
 
 
+func play_return_kick(axis: Vector2) -> void:
+	motion.start("hoenn_flame_return", "melee", 0.06, axis)
+	motion.release("hoenn_flame_return")
+	_set_anim("attack", true)
+
+
+func stretch_elastic(axis: Vector2) -> void:
+	_elastic_axis = axis
+	elastic_recoil_left = ELASTIC_RECOIL_TIME
+
+
 func on_attack_interrupted(move_id: String) -> void:
 	if move_id.is_empty() or faint_time >= 0.0 or (windup_move_id != move_id and motion.move_id != move_id):
 		return
@@ -616,6 +646,34 @@ func hold_clash_pose(seconds: float) -> void:
 	windup_t = -1.0
 	_clash_pose_left = seconds
 	_set_anim("attack")
+
+
+func play_clash_strike(seconds: float) -> void:
+	motion.cancel()
+	_clash_strike_seconds = seconds
+	_clash_strike_left = seconds
+	hold_clash_pose(seconds)
+
+
+func clear_clash_pose() -> void:
+	_clash_pose_left = 0.0
+	_clash_strike_left = 0.0
+
+
+func on_clash_won(seconds: float) -> void:
+	clear_clash_pose()
+	motion.cancel()
+	_clash_victory_seconds = seconds
+	clash_victory_left = seconds
+	_set_anim("attack", true)
+
+
+func on_clash_lost(seconds: float, direction: Vector2) -> void:
+	clear_clash_pose()
+	clash_victory_left = 0.0
+	hold_attack_pose = false
+	on_damaged(true, direction)
+	hurt_timer = maxf(hurt_timer, seconds)
 
 
 func on_damaged(heavy: bool = false, away: Vector2 = Vector2.ZERO, soften_flash: bool = false) -> void:
@@ -678,13 +736,20 @@ func current_texture() -> Texture2D:
 	if a == null:
 		return null
 	var looping: bool = a.loop
-	if anim_name == "attack" and a.name == "attack" and (_clash_pose_left > 0.0 or (motion.phase != "" and motion.kind != "signature")):
+	if anim_name == "attack" and a.name == "attack" and (_clash_pose_left > 0.0 or clash_victory_left > 0.0 or (motion.phase != "" and motion.kind != "signature")):
 		return a.get_frame(dir, _attack_frame_time(a), false)
 	return a.get_frame(dir, anim_time, looping)
 
 
 func _attack_frame_time(anim) -> float:
 	var hit: float = anim.impact_time()
+	if clash_victory_left > 0.0:
+		return hit
+	if _clash_strike_left > 0.0:
+		var beat := 1.0 - _clash_strike_left / _clash_strike_seconds
+		if beat < 0.20:
+			return lerpf(hit * 0.30, hit, beat / 0.20)
+		return lerpf(hit, anim.total_time * 0.97, smoothstep(0.43, 1.0, beat))
 	if _clash_pose_left > 0.0:
 		return hit
 	if motion.phase == "prepare":
@@ -721,6 +786,26 @@ func posed_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
 	if faint_time < 0.0:
 		rect = motion.apply(rect, position - Vector2(0, hop_height))
 		rect.position += signature_recoil
+		if elastic_recoil_left > 0.0:
+			var phase := 1.0 - elastic_recoil_left / ELASTIC_RECOIL_TIME
+			var pull := 1.0 - smoothstep(0.10, 0.77, phase)
+			var extra := rect.size * Vector2(0.53 * absf(_elastic_axis.x), 0.38 * absf(_elastic_axis.y)) * pull
+			rect.size += extra
+			rect.position += _elastic_axis * (14.0 * pull) - extra * 0.5
+		if _clash_strike_left > 0.0:
+			var strike := 1.0 - _clash_strike_left / _clash_strike_seconds
+			rect.position += SpriteLibrary.dir_vector(dir) * (4.0 * sin(PI * strike))
+		if clash_victory_left > 0.0:
+			var phase := 1.0 - clash_victory_left / _clash_victory_seconds
+			var lift := sin(PI * phase) * 8.0
+			var rise := rect.size.y * 0.08 * sin(PI * phase)
+			rect.size.y += rise
+			rect.position.y -= rise + lift
+		if shield_move_id == "hoenn_compression_coat" and shield_left > 0.0:
+			var stance := (1.0 - smoothstep(1.49, 1.8, shield_left)) * smoothstep(0.0, 0.17, shield_left)
+			var shrink := rect.size * Vector2(0.12, 0.10) * stance
+			rect.size -= shrink
+			rect.position += shrink * Vector2(0.5, 1.0)
 		if is_belly_braced():
 			var phase := 1.0 - belly_hit / BELLY_HIT_TIME
 			var squeeze := (1.0 - smoothstep(0.0, 0.45, phase)) - 0.32 * sin(PI * smoothstep(0.32, 0.87, phase))
@@ -836,6 +921,8 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 		mod *= Color(brightness, brightness, brightness, 1.0)
 	elif evolution_cue > 0.0 and faint_time < 0.0:
 		mod *= Color(1.12, 1.06, 1.0).lerp(Color.WHITE, 1.0 - evolution_cue / EVOLUTION_CUE_TIME)
+	elif shear_tint_left > 0.0 and faint_time < 0.0:
+		mod *= Color.WHITE.lerp(Color(0.56, 1.30, 1.54), clampf(shear_tint_left / 0.22, 0.0, 1.0))
 	ci.draw_texture_rect(tex, r, false, mod)
 
 

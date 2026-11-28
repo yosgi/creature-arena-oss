@@ -30,6 +30,15 @@ const EVENT_FIELDS := {
 	"projectile_split": ["move_id", "side", "position", "direction"],
 	"projectile_deflected": ["projectile_id", "move_id", "reply_move_id", "unit_id", "side", "position", "direction"],
 	"beam_clash": ["move_id", "reply_move_id", "position", "direction", "hold"],
+	"melee_clash_beat": ["clash_id", "unit_id", "target_id", "beat", "hold"],
+	"beam_clash_surge": ["clash_id", "unit_id", "target_id", "beat", "hold"],
+	"battle_clash_resolved": ["clash_id", "winner_id", "loser_id", "winner_move_id", "amount", "damage_multiplier"],
+	"battle_clash_cancelled": ["clash_id", "unit_id", "target_id", "kind"],
+	"pressure_shot_bent": ["move_id", "side", "position", "previous_direction", "direction"],
+	"skill_dodge_confirmed": ["move_id", "unit_id", "side", "position", "landing", "direction", "reply_move_id"],
+	"projectile_returning": ["move_id", "unit_id", "side", "position", "direction"],
+	"defense_transferred": ["move_id", "unit_id", "target_id", "side"],
+	"flame_pounce_landed": ["move_id", "unit_id", "side", "position", "direction", "hit"],
 	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
 	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
@@ -1819,8 +1828,10 @@ func _test_default_teams_even() -> void:
 func _test_all_events_seen() -> void:
 	for type in EVENT_FIELDS:
 		if type in ["dash_started", "projectile_dodged", "dash_missed", "melee_missed", "melee_clash", "projectile_clash", "projectile_ricochet",
-				"beam_clash", "projectile_split", "projectile_deflected", "projectile_cut", "attack_pattern_warning", "attack_pattern_resolved", "attack_pattern_cancelled"]:
-			continue # Covered by the movement and melee fixtures.
+				"beam_clash", "projectile_split", "projectile_deflected", "projectile_cut", "attack_pattern_warning", "attack_pattern_resolved", "attack_pattern_cancelled",
+				"melee_clash_beat", "beam_clash_surge", "battle_clash_resolved", "battle_clash_cancelled", "pressure_shot_bent",
+				"skill_dodge_confirmed", "projectile_returning", "defense_transferred", "flame_pounce_landed"]:
+			continue # Covered by the attack pattern and melee fixtures.
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
 		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":
 			continue

@@ -81,6 +81,7 @@ var signature_move_id: String = ""
 var signature_charge: float = 0.0      # 0..1 的阶段冷却进度，满 1.0 时生成免费绝招牌
 var signature_cooldown: float = 0.0    # 额外等待秒数（cooldown_after_play，默认 0）
 var shield_time_left: float = 0.0
+var shield_move_id: String = ""
 var shield_reduction: float = 0.0      # 当前护盾的减伤比例
 # 上一 tick 位移 / dt，供投射物预判与画面使用；不在场时为零。
 var velocity: Vector2 = Vector2.ZERO

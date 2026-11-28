@@ -6,6 +6,7 @@ const CONTACT := ["thrust", "cleave", "spin", "combo"]
 const SHOTS := ["dart", "burst", "stagger", "fan", "wave", "homing", "curve", "return", "ricochet", "fork"]
 const BEAM_CLASH_WINDOW := 0.20
 const BEAM_CLASH_HOLD := 0.42
+const BEAM_CLASH_EXTRA_SECONDS := 2.0
 
 
 static func locks_facing(profile: Dictionary) -> bool:
@@ -73,6 +74,9 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 		var aim: Vector2 = target.position if target != null else barrel["position"]
 		if kind == "bomb":
 			var point: Vector2 = u.position if profile.get("field_follows_caster", false) else sim.arena.clamp_to_bounds(aim, 0.0)
+			if profile.has("rain_band_width"):
+				_queue_rain_bands(sim, u, move_id, profile, point)
+				return true
 			var shape := {"shape": "circle", "center": point, "origin": u.position, "radius": float(profile["radius"])}
 			if profile.has("field"):
 				shape["field"] = profile["field"]
@@ -89,6 +93,18 @@ static func resolve(sim, u, move_id: String, move: Dictionary, profile: Dictiona
 			_fire(sim, u, move_id, move, profile, aim, target)
 		return true
 	return false
+
+
+static func _queue_rain_bands(sim, u, move_id: String, profile: Dictionary, point: Vector2) -> void:
+	var axis := Vector2(u.position).direction_to(point)
+	if axis.is_zero_approx():
+		axis = u.facing
+	var length := float(profile["rain_band_length"])
+	for beat in 3:
+		var center := point + axis.orthogonal() * (float(beat - 1) * float(profile["rain_band_spacing"]))
+		var band := {"shape": "rect", "origin": center - axis * length * 0.5, "direction": axis,
+			"center": center, "length": length, "width": float(profile["rain_band_width"]), "beat": beat}
+		sim.queue_attack_pattern(u, move_id, band, profile, float(profile["delay"]) + beat * float(profile["interval"]))
 
 
 static func _ward(sim, u, move_id: String, move: Dictionary, profile: Dictionary) -> void:
@@ -165,8 +181,14 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 		var angle := offset
 		if count > 1:
 			angle += spread * (float(shot) / float(count - 1) - 0.5)
+		var shot_profile := profile
+		if move_id == "johto_misdreavus_hex":
+			var flank := count == 4 and shot in [0, count - 1]
+			shot_profile = profile.merged({"shape": "hex_flank" if flank else "hex_core"}, true)
+		if profile.get("shape") == "wish_star" and shot * 2 == count - 1:
+			shot_profile = profile.merged({"shape": "wish_star_core"}, true)
 		sim._launch_projectile(u, aim, velocity, u.target_id, move_id, move, angle,
-			float(profile.get("scale", 1.0)), float(profile.get("hit_radius", 0.0)), "", profile)
+			float(profile.get("scale", 1.0)), float(profile.get("hit_radius", 0.0)), "", shot_profile)
 	if profile.get("time_echo", false) and UltimatePatterns.in_own_time_room(sim, u):
 		var shot: Dictionary = sim.projectiles.back()
 		var lane := beam_lane(sim, u, Vector2(shot["velocity"]).normalized(), move, profile)
@@ -238,6 +260,8 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		cut = 0
 	if kind == "ribbon" and shape.get("finisher", false) and profile.has("return_deflect_deg"):
 		_bend_ribbon_light_shot(sim, u, move_id, profile, shape)
+	if profile.get("pressure_bend", false):
+		_bend_pressure_shots(sim, u, move_id, shape)
 	var hit_count := 0
 	if kind in CONTACT:
 		hit_count += UltimatePatterns.cut_tethers(sim, u, shape)
@@ -401,6 +425,21 @@ static func _strike_lob(sim, actor, move_id: String, profile: Dictionary, shape:
 	return total
 
 
+static func _bend_pressure_shots(sim, caster, move_id: String, area: Dictionary) -> void:
+	for shot: Dictionary in sim.projectiles:
+		if shot["ended"] or int(shot.get("weight", 1)) != 1 or not String(shot.get("signature_cast_id", "")).is_empty() \
+				or sim.same_team(caster.side, shot["side"]) or sim.telegraph_depth(area, shot["position"], 2.0) <= 0.0:
+			continue
+		var outward: Vector2 = Vector2(caster.position).direction_to(shot["position"])
+		var incoming := Vector2(shot["velocity"]).normalized()
+		if outward.is_zero_approx() or incoming.dot(outward) >= -0.12:
+			continue
+		var side := outward.orthogonal()
+		if incoming.dot(side) < 0.0:
+			side = -side
+		sim.bend_light_shot(shot, (side + outward * 0.36).normalized(), "pressure_shot_bent", move_id, caster.side)
+
+
 static func _bend_ribbon_light_shot(sim, caster, move_id: String, profile: Dictionary, lane: Dictionary) -> void:
 	var chosen := {}
 	var closest := INF
@@ -436,6 +475,10 @@ static func steer(sim, p: Dictionary, profile: Dictionary, dt: float) -> Vector2
 			if not p.get("return_pass", false):
 				turn_tide_arc(sim, p, profile)
 			return Vector2(p["position"]).direction_to(destination) * velocity.length() if destination.distance_squared_to(p["position"]) > 64.0 else Vector2.ZERO
+		if p["move_id"] == "hoenn_wing_return" and not p.get("return_pass", false):
+			p["return_pass"] = true
+			sim.emit_event("projectile_returning", {"move_id": p["move_id"], "unit_id": p["owner_id"], "side": p["side"],
+				"position": p["position"], "direction": velocity.normalized()})
 		if destination.distance_squared_to(p["position"]) < 64.0:
 			return Vector2.ZERO
 		return velocity.rotated(clampf(velocity.angle_to(destination - Vector2(p["position"])), -turn, turn))
