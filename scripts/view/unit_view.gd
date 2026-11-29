@@ -92,6 +92,8 @@ var creature_id := ""
 var sprites = null               # SpriteLibrary.SpriteSet
 var appearance_sprites = null
 var action_scale := 1.0
+var body_drop_press := 0.0
+var bear_paw_heat := 0.0
 var waterfall_left := 0.0
 var position := Vector2.ZERO
 var hop_height := 0.0              # Visual lift above the ground marker during Earthquake.
@@ -120,6 +122,7 @@ var belly_hit := 0.0
 var belly_push := Vector2.ZERO
 var aqua_ring_pulse := 0.0
 var root_close_left := 0.0
+var root_mesh_axis := Vector2.LEFT
 var wing_rush_left := 0.0
 var horn_drill_left := 0.0
 var horn_drill_heading := Vector2.RIGHT
@@ -135,6 +138,8 @@ var clash_victory_left := 0.0
 var shear_tint_left := 0.0
 const FLAME_POUNCE_LIFT_TIME := 0.235
 const ELASTIC_RECOIL_TIME := 0.32
+const RETURN_KICK_TURN_TIME := 0.21
+var return_kick_plant := 0.0
 var flame_pounce_left := 0.0
 var elastic_recoil_left := 0.0
 var _elastic_axis := Vector2.RIGHT
@@ -328,6 +333,8 @@ func update(delta: float, u, keep_attack_pose := false) -> void:
 	clash_victory_left = maxf(0.0, clash_victory_left - delta)
 	shear_tint_left = maxf(0.0, shear_tint_left - delta)
 	flame_pounce_left = maxf(0.0, flame_pounce_left - delta)
+	bear_paw_heat = maxf(0.0, bear_paw_heat - delta)
+	return_kick_plant = maxf(0.0, return_kick_plant - delta) if state == "recovering" else 0.0
 	elastic_recoil_left = maxf(0.0, elastic_recoil_left - vd)
 	signature_recoil = signature_recoil.move_toward(Vector2.ZERO, delta * 62.0)
 	belly_windup = maxf(0.0, belly_windup - delta)
@@ -622,6 +629,7 @@ func on_attack_released(move_id: String) -> void:
 
 
 func play_return_kick(axis: Vector2) -> void:
+	return_kick_plant = 0.0
 	motion.start("hoenn_flame_return", "melee", 0.06, axis)
 	motion.release("hoenn_flame_return")
 	_set_anim("attack", true)
@@ -786,6 +794,20 @@ func posed_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
 	if faint_time < 0.0:
 		rect = motion.apply(rect, position - Vector2(0, hop_height))
 		rect.position += signature_recoil
+		if body_drop_press > 0.0:
+			var shape := rect.size * Vector2(body_drop_press * 0.81, -body_drop_press)
+			rect.size += shape
+			rect.position -= shape * Vector2(0.5, 1.0)
+		if state == "attacking" and motion.phase == "prepare" and windup_move_id == "adventure_flame_pounce" and flame_pounce_left <= 0.0:
+			var squeeze := rect.size.y * 0.20 * smoothstep(0.0, 0.75, motion.progress())
+			rect.size.y -= squeeze
+			rect.position.y += squeeze
+		if return_kick_plant > 0.0:
+			var turn := sin(PI * (1.0 - return_kick_plant / RETURN_KICK_TURN_TIME))
+			var knee := rect.size.y * turn * 0.13
+			rect.position.y += knee
+			rect.size.y -= knee
+			rect.position += SpriteLibrary.dir_vector(dir).orthogonal() * turn * 6.0
 		if elastic_recoil_left > 0.0:
 			var phase := 1.0 - elastic_recoil_left / ELASTIC_RECOIL_TIME
 			var pull := 1.0 - smoothstep(0.10, 0.77, phase)

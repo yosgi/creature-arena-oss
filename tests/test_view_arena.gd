@@ -301,17 +301,20 @@ func _test_scizor_cross_cut() -> void:
 		view.handle_event({"type": "signature_resolved", "telegraph_id": "scissor", "unit_id": "player_0",
 			"move_id": mid, "geometry": geometry, "hit_ids": ["opponent_0"]})
 		var effects: Array = view.get_effect_layer().get("_effects")
-		_check(effects.size() == 1 and effects[0].get("style") == "cross_cut" and bool(effects[0].get("released")),
+		var blades := effects.filter(func(effect: Dictionary) -> bool: return str(effect.get("style", "")).begins_with("cross_"))
+		_check(blades.size() == 1 and blades[0].get("style") == "cross_cut" and bool(blades[0].get("released")),
 			"X-Scissor replaces the generic burst with a cross cut at each effect setting")
 		_check(view.get_pixel_effect_layer().effect_count() == 0 and view.get_flash_alpha() == 0.0,
 			"X-Scissor does not use the generic elemental impact or a flash")
 		view.handle_event({"type": "ultimate_pulse", "unit_id": "player_0", "move_id": mid,
 			"pattern": "clones", "center": Vector2(260, 235), "origin": geometry["origin"],
 			"radius": 55.0, "hit_ids": []})
-		_check(effects.size() == 2 and effects[1].get("style") == "cross_echo", "clone pulses use a smaller follow-up blade")
+		blades = effects.filter(func(effect: Dictionary) -> bool: return str(effect.get("style", "")).begins_with("cross_"))
+		_check(blades.size() == 2 and blades[1].get("style") == "cross_echo", "clone pulses use a smaller follow-up blade")
+		var prior_count: int = effects.size()
 		view.handle_event({"type": "damage", "target_id": "opponent_0", "source_id": "player_0", "move_id": mid,
 			"amount": 32, "max_hp": 200, "critical": true})
-		_check(effects.size() == 2, "a critical X-Scissor leaves the blade silhouette free of the generic starburst")
+		_check(effects.size() == prior_count, "a critical X-Scissor leaves the blade silhouette free of the generic starburst")
 		for i in 8:
 			_tick_view(view, DT)
 			await process_frame

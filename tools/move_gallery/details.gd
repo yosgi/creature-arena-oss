@@ -49,6 +49,14 @@ const VISUALS := {
 }
 
 const SPECIAL_VISUALS := {
+	"hoenn_leaf_dash": ["先看到蜥蜴王划过，稍后同一条路径上的叶刃一齐弹起。", "Sceptile cuts through first. Leaves spring up along the same path after a short delay."],
+	"hoenn_flood_break": ["三叠水浪沿预警线依次推开，末段浪头翻起更亮的白沫。", "Three surges follow the warning lane. Brighter foam rolls over the last crest."],
+	"hoenn_prism_bloom": ["先绽开粉色棱面，再绽开蓝色棱面。两拍都独立造成伤害。", "Pink facets bloom first, followed by blue facets. Each bloom deals damage separately."],
+	"hoenn_prism_ward": ["棱面在护盾接收者身上扣合，受击时只亮来袭一侧。", "Prism panels close around the recipient. A hit lights only the side it strikes."],
+	"hoenn_crescent_dive": ["翼痕跟着暴飞龙的弧线转弯。接触目标时，落点旁掀开两道翼形冲击。", "Two wing trails follow Salamence's curved flight. A hit releases two wing-shaped impacts at contact."],
+	"hoenn_eclipse_edge": ["先掠过一道薄月刃，随后同一条战线上切出更重的一刀。", "A thin crescent sweeps the lane before a broader finishing cut."],
+	"johto_crobat_venoshock@crobat": ["已经中剧毒的目标会炸开更浓的紫泡，对应追加伤害。", "A badly poisoned target bursts into brighter violet bubbles when the bonus damage triggers."],
+	"johto_feraligatr_crunch": ["牙齿在触点扣合。咬中被减速的对手时，触点会再裂开一层。", "Fangs close at contact. When a slowed target takes bonus damage, a second crack opens there."],
 	"adventure_elastic_snap": ["百变怪拉长甩击后收回。吸防真正生效时，亮线从对手身上回流；反弹时轻弹在接触点换色。", "Ditto stretches and snaps back. Light flows back when Defense is stolen, while reflected light shots change color at contact."],
 	"adventure_volt_net": ["三道电丝向两侧飞出。定身成立时电网才在脚边收紧，定身结束后网线绷断。", "Three live threads fan outward. The mesh tightens at the feet only when root takes hold, then breaks apart as the root expires."],
 	"johto_skarmory_steel_wing": ["钢翼横切。真正叠防时，翅根扣上一片亮甲。", "The steel wing cuts sideways. A plate locks at the wing root when the hit adds Defense."],
@@ -57,7 +65,7 @@ const SPECIAL_VISUALS := {
 	"canon_water_pulse@blastoise": ["双炮先汇流，再打出一发层叠的水压波。命中时水花沿前方扇面散开。", "Water joins from both cannons into one layered pressure wave. On impact it sprays into a forward fan."],
 	"adventure_flame_pounce": ["蹬地扬起火星，火带沿真正跃过的路贴地拖出，最后在实际停步点向两侧卷开。", "A fire wake traces the actual leap and curls to both sides at the real landing point."],
 	"adventure_magnetic_marker": ["金属弹拖出弯曲磁线。标记生效时双色磁扣扣住目标，标记结束后松开。", "A metal shot leaves a curved line. A red and a blue bracket orbit the marked target until the mark releases."],
-	"hoenn_flame_kick": ["第一脚把火痕水平甩出，命中并接到第二脚时，脚跟沿斜线甩出更重的火痕。首脚扑空会短暂停步。", "A quick horizontal kick can lead to a heavier diagonal heel strike. Missing the first kick leaves a brief recovery opening."],
+	"hoenn_flame_kick": ["第一脚把火痕水平甩出，命中并接到第二脚时，脚跟沿斜线甩出更重的火痕。首脚扑空会短暂停步。第二脚挥空只有火痕，没有受击火花。", "A quick horizontal kick can lead to a heavier diagonal heel strike. Missing the first kick leaves a brief recovery opening. If only the second misses, it leaves a trail with no impact sparks."],
 	"adventure_current_step": ["脚边水花沿侧滑路径向后卷。确认躲开后，原站位的水痕被来袭方向划开；若接出极光束，新站位亮起冷光。", "Spray trails the slide. A confirmed dodge cuts a wake at Suicune's old position, and a successful Aurora Beam reply lights the new firing point."],
 	"adventure_hoenn_wing_crossing": ["赤翼在侧闪路径上张开。确实让过来袭后，原站位留下掠过的羽痕，随后有机会接赤翼折返。", "A red wing opens along the sidestep. A confirmed dodge leaves a feather streak at the old spot and can lead into Wing Return."],
 	"hoenn_wing_return": ["赤翼在转弯点翻出亮边。回程的刃口更亮，可以沿尾迹看清两段路线。", "The red wing flashes as it banks, then flies back with a brighter edge. The trail reveals both paths."],
@@ -74,7 +82,7 @@ const SPECIAL_VISUALS := {
 	"hoenn_wish_scatter": ["中路星弹更亮，两翼拖着小星屑。每颗星弹造成伤害时都会碎成一簇星光。", "A bright center star and two smaller tails fan out. Each damaging star bursts into sparks on contact."],
 	"hoenn_wish_fall": ["先看五颗小星各自落地，再看大星在中央坠下。恢复生命的一方身上才出现淡绿星光。", "Five small stars land in their own circles before the large central crash. Green stars appear on allies who actually recover HP."],
 	"hoenn_wing_laser": ["出光时是很薄的一道蓝刃，轻弹被切开时只在碰撞点飞出两片碎光。", "A thin blue edge flashes. A severed light shot splits into two streaks at the contact point."],
-	"hoenn_vanishing_beam": ["三次蓝束之间会熄光，下一道的方向先用贴地轮廓示意。每次光束的几截之间也留有空隙。", "The blue beam goes dark between sweeps. Ground outlines show the next aim, and each burst has gaps between its segments."],
+	"hoenn_vanishing_beam": ["三次蓝束之间会熄光，下一道的方向先用贴地轮廓示意。每次光束的几截之间也留有空隙。施放被打断时，蓝色碎光在发射端散开。", "The blue beam goes dark between sweeps. Ground outlines show the next aim, and each burst has gaps between segments. A forced interruption shatters blue light at the source."],
 	"hoenn_pressure_rain": ["三道长方形雨带从一侧到另一侧依次落下，雨带之间的空处可以走位。", "Three rectangular downpours land in order, with room to move between the bands."],
 	"johto_lugia_aeroblast": ["气流从两翼汇拢，三条风带沿实际射线旋转。风柱碰墙时会亮出折返触点。", "Air gathers from both wings and three gust ribbons spiral along the active beam. A wall contact marks the bend."],
 	"adventure_stone_barricade": ["五块岩脊在身前抬起，碎石只在轻弹被截掉的位置飞出。", "Five stone slabs rise in front. Stone chips fly from each intercepted light shot."],
@@ -264,6 +272,9 @@ static func build(config, unit, move_id: String, move: Dictionary, profile: Dict
 
 
 static func _regular_facts(rows: Array, config, move: Dictionary, profile: Dictionary, kind: String, english: bool) -> void:
+	if move.get("copy_appearance", false):
+		_fact(rows, english, "变身解除", "Disguise expires",
+			"After its next damaging move" if english else "下次攻击出手后")
 	var scale := float(profile.get("scale", move.get("burst_damage_scale", 0.45) if kind == "burst" else 1.0))
 	var count := int(profile.get("count", move.get("count", move.get("burst_count", 1))))
 	var interval := float(profile.get("interval", 0.0))
@@ -402,7 +413,7 @@ static func _signature_facts(rows: Array, move: Dictionary, effect: Dictionary, 
 	elif pattern == "counter":
 		_fact(rows, english, "反击条件", "Counter condition",
 			"The ward must absorb damage. More stored damage raises the counter's power." if english else "护盾吸收伤害后才会反击，吸收越多，反击越重。")
-	if recovery:
+	if recovery and float(move.get("pulse_heal_pct", 0.0)) > 0.0:
 		_fact(rows, english, "每段回复最大生命", "Max HP restored per pulse", _percent(clampf(float(move.get("pulse_heal_pct", 0.0)), 0.0, 0.05)))
 	if move.has("wish_star_radius"):
 		_fact(rows, english, "首段落点", "First impact sites", "五个小星落点" if not english else "Five small star sites")
@@ -426,7 +437,7 @@ static func _signature_facts(rows: Array, move: Dictionary, effect: Dictionary, 
 
 static func _add_status(rows: Array, config, move: Dictionary, profile: Dictionary, english: bool) -> void:
 	var status := String(move.get("status", ""))
-	if status.is_empty():
+	if status.is_empty() or move.get("copy_appearance", false):
 		return
 	var definition: Dictionary = config.status_def(status)
 	var status_text := Loc.status_name(status) if Loc.has_key("status." + status) else ""

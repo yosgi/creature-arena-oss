@@ -38,6 +38,7 @@ const EVENT_FIELDS := {
 	"skill_dodge_confirmed": ["move_id", "unit_id", "side", "position", "landing", "direction", "reply_move_id"],
 	"projectile_returning": ["move_id", "unit_id", "side", "position", "direction"],
 	"defense_transferred": ["move_id", "unit_id", "target_id", "side"],
+	"defense_gain": ["move_id", "unit_id", "side", "stages"],
 	"flame_pounce_landed": ["move_id", "unit_id", "side", "position", "direction", "hit"],
 	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],

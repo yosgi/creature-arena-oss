@@ -183,8 +183,15 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 			angle += spread * (float(shot) / float(count - 1) - 0.5)
 		var shot_profile := profile
 		if move_id == "johto_misdreavus_hex":
-			var flank := count == 4 and shot in [0, count - 1]
-			shot_profile = profile.merged({"shape": "hex_flank" if flank else "hex_core"}, true)
+			var shape := "hex_core"
+			if count == 4:
+				if shot == 0:
+					shape = "hex_flank_l"
+				elif shot == count - 1:
+					shape = "hex_flank_r"
+			shot_profile = profile.merged({"shape": shape}, true)
+		if move_id == "adventure_rolling_boulder":
+			shot_profile = profile.merged({"shape": "rolling_rock_core" if shot * 2 == count - 1 else "rolling_rock_side"}, true)
 		if profile.get("shape") == "wish_star" and shot * 2 == count - 1:
 			shot_profile = profile.merged({"shape": "wish_star_core"}, true)
 		sim._launch_projectile(u, aim, velocity, u.target_id, move_id, move, angle,

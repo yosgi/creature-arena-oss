@@ -40,8 +40,14 @@ const LEGENDARY_EXAMPLES := {
 	WIND_WALL: {"name": "撞散轻弹", "english": "Break a light shot"},
 }
 
-var output: String
+const BOOSTED_SHOWCASES := {
+	"johto_feraligatr_crunch": ["slow", "river_predator_bite"],
+	"johto_crobat_venoshock@crobat": ["toxic", "crobat_venoshock_bonus"],
+}
+const VANISHING_BEAM := "hoenn_vanishing_beam"
 
+var output: String
+var low_effects := false
 var training: Training
 var view
 var layers: Array
@@ -66,6 +72,10 @@ func _run() -> void:
 	var preview := Array(args.slice(1))
 	var training_preview: bool = "--training-preview" in preview
 	preview.erase("--training-preview")
+	low_effects = "--low-effects" in preview
+	preview.erase("--low-effects")
+	var primary_only: bool = low_effects or "--primary-only" in preview
+	preview.erase("--primary-only")
 	var interactions_only := "--hoenn-interactions" in preview
 	preview.erase("--hoenn-interactions")
 	var move_filter := PackedStringArray()
@@ -89,8 +99,8 @@ func _run() -> void:
 		push_error("Cannot create output directory " + output)
 		quit(1)
 		return
-	root.size = FRAME
-	root.content_scale_size = root.size
+	root.size = Vector2i(390, 470) if low_effects else FRAME
+	root.content_scale_size = FRAME
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	Loc.set_locale("zh_CN")
 	training = Training.new(Config.load_default())
@@ -120,6 +130,10 @@ func _run() -> void:
 			continue
 		if not regular_only and (move_filter.is_empty() or unit.signature_move_id in move_filter):
 			await _record(entry, sprites, unit.signature_move_id, "ultimate", -1)
+			if not primary_only and BOOSTED_SHOWCASES.has(unit.signature_move_id):
+				await _record(entry, sprites, unit.signature_move_id, "ultimate", -1, "boosted")
+			if not primary_only and unit.signature_move_id == VANISHING_BEAM:
+				await _record(entry, sprites, unit.signature_move_id, "ultimate", -1, "interrupted")
 		if not ultimates_only:
 			var basic_found := false
 			for slot in unit.move_ids.size():
@@ -133,8 +147,13 @@ func _run() -> void:
 					kind = "adventure"
 				if move_filter.is_empty() or mid in move_filter:
 					await _record(entry, sprites, mid, kind, slot)
-					if mid == PRESSURE_WAVE or LEGENDARY_EXAMPLES.has(mid) or STANDARD_EXAMPLES.has(mid):
-						await _record(entry, sprites, mid, kind, slot, "counter")
+					if not primary_only:
+						if mid == PRESSURE_WAVE or LEGENDARY_EXAMPLES.has(mid) or STANDARD_EXAMPLES.has(mid):
+							await _record(entry, sprites, mid, kind, slot, "counter")
+						if mid == FLAME_KICK:
+							await _record(entry, sprites, mid, kind, slot, "followup-dodge")
+						if BOOSTED_SHOWCASES.has(mid):
+							await _record(entry, sprites, mid, kind, slot, "boosted")
 	for id in preview:
 		if not rows.any(func(row: Dictionary) -> bool: return row["id"] == id):
 			failed.append("form not captured: " + String(id))
@@ -178,6 +197,9 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 	var pressure_counter := mid == PRESSURE_WAVE and scenario == "counter"
 	var legend_alternate := LEGENDARY_EXAMPLES.has(mid) and scenario == "counter"
 	var standard_alternate := STANDARD_EXAMPLES.has(mid) and scenario == "counter"
+	var dodge_second_kick := mid == FLAME_KICK and scenario == "followup-dodge"
+	var boosted: Array = BOOSTED_SHOWCASES.get(mid, []) if scenario == "boosted" else []
+	var interrupt_beam := mid == VANISHING_BEAM and scenario == "interrupted"
 	var stopped_evasion := legend_alternate and mid in [CURRENT_STEP, WING_STEP]
 	var stomp_demo := mid == STOMP
 	var pattern := String(move.get("ultimate_pattern", "")) if ultimate else String(profile.get("kind", move.get("kind", "")))
@@ -205,12 +227,15 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 	view.setup(sim, sprites)
 	view.set_viewer_side(caster.side)
 	view.set_field_rect(Rect2(0, 0, FRAME.x, FRAME.y))
-	view.set_effect_density(0.73)
+	view.set_effect_density(0.39 if low_effects else 0.73)
 	view.set_process(false)
 	layers = [view.get_terrain_renderer(), view.get_effect_layer(), view.get_pixel_effect_layer(), view.get("_ground_assets")]
 	for layer in layers:
 		layer.set_process(false)
 	sim.drain_events()
+	if not boosted.is_empty():
+		sim.apply_status(target, boosted[0], 3.0, caster.id)
+		_dispatch()
 	if profile.get("time_echo", false):
 		Ultimate.add_field(sim, "time_room", caster, caster.position.lerp(target.position, 0.30), 106.0, 5.3)
 	var case_id := mid if scenario.is_empty() else "%s--%s" % [mid, scenario]
@@ -296,6 +321,9 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 				or mid in [FLAME_KICK, FLAME_POUNCE] and events.has("dash_started")):
 			var landing: Vector2 = sim.arena.clamp_unit(vortex_start + vortex_side * 122.0, target.radius)
 			target.position = target.position.move_toward(landing, 570.0 * sim.tick_delta)
+		if dodge_second_kick and events.has("first_kick_hit"):
+			var safe: Vector2 = sim.arena.clamp_unit(vortex_start - vortex_side * 181.0, target.radius)
+			target.position = target.position.move_toward(safe, 760.0 * sim.tick_delta)
 		if mid == SHEAR_STEP:
 			_stage_shear_target(legend_alternate)
 		if mid == WIND_WALL and legend_alternate and not demo_started and sim.elapsed >= 0.18:
@@ -318,6 +346,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 		if mid == "adventure_hoenn_air_coil" and not sim.ultimate_effects.is_empty():
 			var age: float = float(sim.ultimate_effects[0]["age"])
 			caster.position = sand_start + caster.facing * (29.0 * smoothstep(0.25, 1.56, age))
+		if interrupt_beam and events.has("ultimate_pulse") and not events.has("ultimate_pattern_interrupted"):
+			sim.apply_status(caster, "stun", 0.52, target.id)
 		Ultimate.tick(sim)
 		sim._tick_shields()
 		sim._tick_statuses()
@@ -369,6 +399,8 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 			events[type] = int(events.get(type, 0)) + 1
 			if type == "identity_proc" and event.get("rule_id") == "entei_tantrum_payback":
 				events["entei_tantrum_payback"] = 1
+			if type == "identity_proc" and not boosted.is_empty() and event.get("rule_id") == boosted[1]:
+				events["boosted_hit"] = 1
 			if type == "projectile_clash" and event.has("wind_projectile_id"):
 				events["wind_contact"] = 1
 			if type == "attack_pattern_resolved" and event.get("dash_trail", false):
@@ -384,8 +416,10 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 				events["expired:" + str(event.get("status", ""))] = 1
 				if mid in [VOLT_NET, MAGNETIC_MARKER]:
 					last_event = step
-			if type == "move_followup_strike" and event.get("style") == "kick" and event.get("hit", false):
-				events["landed_kick_followup"] = 1
+			if dodge_second_kick and type == "damage" and event.get("move_id") == FLAME_KICK and int(event.get("amount", 0)) > 0:
+				events["first_kick_hit"] = 1
+			if type == "move_followup_strike" and event.get("style") == "kick":
+				events["landed_kick_followup" if event.get("hit", false) else "dodged_kick_followup"] = 1
 			if type == "flame_pounce_landed":
 				events["pounce_hit"] = bool(event["hit"])
 			if type == "projectile_launched" and event.get("move_id") == "johto_misdreavus_hex":
@@ -401,7 +435,7 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 				last_pulse = step
 			if type in ["attack_started", "attack_pattern_resolved", "damage", "heal", "blink", "knockback", "protect_blocked",
 					"projectile_cut", "projectile_dodged", "projectile_ricochet", "projectile_launched", "projectile_ended",
-					"status_applied", "terrain_changed", "move_followup_strike", "tether_snapped", "tether_retracted",
+					"status_applied", "terrain_changed", "move_followup_strike", "tether_snapped", "tether_retracted", "ultimate_pattern_interrupted",
 					"toss_rescued", "projectile_wind_bent", "dash_bent", "reflect_stance_hit", "chime_interrupted",
 					"ribbon_shot_bent", "plate_charged", "plate_counter_hit", "spore_rolled", "spore_shot", "spore_stepped", "wave_split_at_barrel",
 					"wave_cover_saved", "ridge_raised", "ridge_broken", "compression_shot_bent", "compression_pull", "pressure_shot_bent", "dash_missed",
@@ -447,7 +481,16 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 	if mid in ["hoenn_wish_fall", "hoenn_rescue_radius"] and (events.get("ultimate_pulse", 0) != 2 or not events.has("heal")):
 		printerr("Healing pulses did not complete for ", mid, ": ", events)
 		return {}
-	if not _validate_standard_scene(mid, standard_alternate, events):
+	if not boosted.is_empty() and not events.has("boosted_hit"):
+		printerr("The set-up hit did not trigger ", boosted[1], ": ", events)
+		return {}
+	if interrupt_beam and (events.get("ultimate_pulse", 0) != 1 or not events.has("ultimate_pattern_interrupted")):
+		printerr("The first beam must fire before the remaining pulses are interrupted: ", events)
+		return {}
+	if dodge_second_kick and (not events.has("first_kick_hit") or not events.has("dodged_kick_followup") or events.get("damage") != 1):
+		printerr("The first kick must hit and the follow-up must miss: ", events)
+		return {}
+	if not dodge_second_kick and not _validate_standard_scene(mid, standard_alternate, events):
 		printerr("Standard move demonstration did not reach the intended result: ", mid, "/", scenario, " ", events)
 		return {}
 	if not _validate_legendary_scene(mid, legend_alternate, events):
@@ -496,13 +539,20 @@ func _capture(entry: Dictionary, sprites, mid: String, kind: String, slot: int, 
 	var row := {"id": id, "dex": int(entry["dex"]), "name": name_zh, "english": name_en, "move": move_zh,
 		"move_en": move_en, "move_id": mid, "kind": kind, "slot": slot, "pattern": pattern, "events": events, "frames": frame + 1,
 		"frame_seconds": sim.tick_delta * float(frame_stride)}
-	if demo != null or pressure_counter or legend_alternate or standard_alternate:
+	if not scenario.is_empty() or demo != null:
 		row["case_id"] = case_id
 		row["scenario"] = scenario
 		if legend_alternate:
 			row["example"] = LEGENDARY_EXAMPLES[mid]
 		elif standard_alternate:
 			row["example"] = STANDARD_EXAMPLES[mid]
+		elif dodge_second_kick:
+			row["example"] = {"name": "躲开第二脚", "english": "Dodge the second kick"}
+		elif not boosted.is_empty():
+			row["example"] = {"name": "中毒后追加伤害", "english": "Bonus on a poisoned target"} if boosted[0] == "toxic" else {
+				"name": "减速后追加咬伤", "english": "Bonus on a slowed target"}
+		elif interrupt_beam:
+			row["example"] = {"name": "首束之后被打断", "english": "Interrupted after the first beam"}
 		else:
 			row["example"] = {"name": "拨偏轻弹", "english": "Bend a light shot"} if pressure_counter else demo.label()
 	return row

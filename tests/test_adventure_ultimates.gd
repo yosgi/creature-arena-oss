@@ -633,12 +633,20 @@ func _test_defense_on_contact() -> void:
 	var before := Config.signature_charge_seconds(config.card("signature"), config.section("combat"), 1, ditto.speed)
 	var after := Config.signature_charge_seconds(config.card("signature"), config.section("combat"), 1, ditto.speed, config.move(ditto.signature_move_id))
 	_check(is_equal_approx(after, before * 0.75), "Ditto's ultimate charge takes 25 percent less time")
+	sim.remove_status(bird, "defense_down_1", "cleansed")
+	sim.drain_events()
 	sim.apply_hit(bird, ditto, "johto_skarmory_steel_wing")
 	_check(bird.stacks_of("defense_up_1") == 1, "Steel Wing adds one stage without a duplicate legacy proc")
 	sim.apply_hit(bird, ditto, "johto_skarmory_body_press")
 	sim.apply_hit(bird, ditto, "adventure_feather_barricade")
 	sim.apply_hit(bird, ditto, "adventure_feather_barricade")
 	_check(bird.stacks_of("defense_up_2") == 3, "Body Press and each damaging feather contribute two stages")
+	sim.apply_hit(bird, ditto, "johto_skarmory_body_press")
+	var additions: Array = []
+	for event in sim.drain_events():
+		if event.get("type") == "defense_gain":
+			additions.append(event["stages"])
+	_check(additions == [1, 2, 2, 1, 0], "Steel armor feedback reports effective stage gain after the shared cap")
 
 
 func _test_time_room_cooldowns_and_ticks() -> void:

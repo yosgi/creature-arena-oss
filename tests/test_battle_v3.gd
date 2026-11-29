@@ -38,6 +38,7 @@ const EVENT_FIELDS := {
 	"skill_dodge_confirmed": ["move_id", "unit_id", "side", "position", "landing", "direction", "reply_move_id"],
 	"projectile_returning": ["move_id", "unit_id", "side", "position", "direction"],
 	"defense_transferred": ["move_id", "unit_id", "target_id", "side"],
+	"defense_gain": ["move_id", "unit_id", "side", "stages"],
 	"flame_pounce_landed": ["move_id", "unit_id", "side", "position", "direction", "hit"],
 	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
 	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
@@ -1830,7 +1831,7 @@ func _test_all_events_seen() -> void:
 		if type in ["dash_started", "projectile_dodged", "dash_missed", "melee_missed", "melee_clash", "projectile_clash", "projectile_ricochet",
 				"beam_clash", "projectile_split", "projectile_deflected", "projectile_cut", "attack_pattern_warning", "attack_pattern_resolved", "attack_pattern_cancelled",
 				"melee_clash_beat", "beam_clash_surge", "battle_clash_resolved", "battle_clash_cancelled", "pressure_shot_bent",
-				"skill_dodge_confirmed", "projectile_returning", "defense_transferred", "flame_pounce_landed"]:
+				"skill_dodge_confirmed", "projectile_returning", "defense_transferred", "defense_gain", "flame_pounce_landed"]:
 			continue # Covered by the attack pattern and melee fixtures.
 		# signature_cancelled 在 test_battle_cards；v5 新事件在 test_battle_v5
 		if type == "signature_cancelled" or type == "status_stacks_changed" or type == "protect_blocked":

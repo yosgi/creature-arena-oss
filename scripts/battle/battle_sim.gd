@@ -2388,6 +2388,8 @@ func _fire_bubble_shot(burst: Dictionary, caster, mv: Dictionary) -> void:
 	profile["scatter_id"] = burst.get("scatter_id", "")
 	if profile.get("harmony", false):
 		profile["chime_beat"] = shot
+	if burst["move_id"] == "canon_thunderbolt@jolteon":
+		profile["shape"] = "jolteon_volt_%d" % shot
 	_launch_projectile(caster, aim, velocity, target_id, String(burst["move_id"]), mv, angle,
 		float(profile.get("scale", mv.get("burst_damage_scale", 0.45))),
 		float(profile.get("hit_radius", mv.get("projectile_hit_radius", 0.0))), "", profile)
@@ -2566,8 +2568,21 @@ func _apply_defense_on_hit(attacker, target, move_id: String, move: Dictionary) 
 			_emit("defense_transferred", {"unit_id": attacker.id, "side": attacker.side, "move_id": move_id, "target_id": target.id})
 	var stages := clampi(int(move.get("hit_defense_stages", 0)), 0, 2)
 	if stages > 0:
+		var before := _effective_defense_stage(attacker)
 		var status_id := "defense_up_%d" % stages
-		apply_status(attacker, status_id, float(move.get("hit_defense_duration", 0.0)), attacker.id, move_id)
+		if apply_status(attacker, status_id, float(move.get("hit_defense_duration", 0.0)), attacker.id, move_id):
+			var added := maxi(0, _effective_defense_stage(attacker) - before)
+			_emit("defense_gain", {"unit_id": attacker.id, "side": attacker.side, "move_id": move_id, "stages": added})
+
+
+func _effective_defense_stage(u) -> int:
+	var stage := 0
+	for status_id in u.statuses:
+		var definition: Dictionary = config.status_def(String(status_id))
+		if definition.get("stat") == "defense" and u.has_status(status_id):
+			stage += int(definition.get("stage_delta", 0)) * u.stacks_of(status_id)
+	var cap := maxi(0, config.get_int("combat", "stat_stage_max", 6))
+	return clampi(stage, -cap, cap)
 
 
 # ---------------------------------------------------------------- 木桶

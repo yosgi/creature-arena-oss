@@ -653,7 +653,7 @@ func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String,
 	if float(m.get("shield_reduction", 0.0)) > 0.0:
 		parts.append(Loc.t("pokedex.move.guard", {"pct": int(round(float(m["shield_reduction"]) * 100.0)), "sec": _num(float(m.get("duration", 0.0)))}))
 	var status: String = str(m.get("status", ""))
-	if status != "":
+	if status != "" and not m.get("copy_appearance", false):
 		var sdef: Dictionary = model.config().status_def(status)
 		var sec := float(m.get("duration", sdef.get("duration", 0.0)))
 		var sname := Loc.status_name(status) if Loc.has_key("status." + status) else status

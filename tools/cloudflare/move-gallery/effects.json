@@ -101,7 +101,7 @@
             ],
             [
               "What to watch",
-              "Ground markers light in sequence before the individual impacts."
+              "A thin crescent sweeps the lane before a broader finishing cut."
             ]
           ]
         },
@@ -144,7 +144,7 @@
             ],
             [
               "动图看点",
-              "地面落点会依次亮起，尖刺或落雷随节拍分段出现。"
+              "先掠过一道薄月刃，随后同一条战线上切出更重的一刀。"
             ]
           ]
         }
@@ -761,8 +761,8 @@
           ]
         }
       },
-      "english": "Ultimate: blasts a target area. Long wind-up.",
-      "name": "绝招：轰击目标区域。预警时间较长。"
+      "english": "Adventure and Training · Psychic prisms converge on the fixed mark before a single burst.",
+      "name": "冒险与训练 · 念力棱镜向固定落点收束，最后集中爆发。"
     },
     "canon_psyshock@alakazam": {
       "details": {
@@ -2619,8 +2619,8 @@
           ]
         }
       },
-      "english": "Final form. Marks a fixed point, then sends five waves. Early waves slow enemies and leave shallow water.",
-      "name": "最终形态。标记固定落点并涌出五波水流。前段减速敌人，落点留下浅水。"
+      "english": "Adventure and Training · Four surges pull foes toward the center of a fixed whirlpool.",
+      "name": "冒险与训练 · 固定落点形成水涡，四次水流持续把圈内敌人拉向中心。"
     }
   },
   "banette": {
@@ -3335,8 +3335,8 @@
           ]
         }
       },
-      "english": "Ultimate: strikes along a line.",
-      "name": "绝招：沿直线攻击。"
+      "english": "Adventure and Training · Crosses both stingers during one straight rush. Each target is hit at most once.",
+      "name": "冒险与训练 · 双针交叉，沿预警直线突进。每个目标最多受击一次。"
     }
   },
   "blastoise": {
@@ -3831,7 +3831,7 @@
             ],
             [
               "What to watch",
-              "A quick horizontal kick can lead to a heavier diagonal heel strike. Missing the first kick leaves a brief recovery opening."
+              "A quick horizontal kick can lead to a heavier diagonal heel strike. Missing the first kick leaves a brief recovery opening. If only the second misses, it leaves a trail with no impact sparks."
             ]
           ]
         },
@@ -3870,7 +3870,7 @@
             ],
             [
               "动图看点",
-              "第一脚把火痕水平甩出，命中并接到第二脚时，脚跟沿斜线甩出更重的火痕。首脚扑空会短暂停步。"
+              "第一脚把火痕水平甩出，命中并接到第二脚时，脚跟沿斜线甩出更重的火痕。首脚扑空会短暂停步。第二脚挥空只有火痕，没有受击火花。"
             ]
           ]
         }
@@ -5617,8 +5617,8 @@
           ]
         }
       },
-      "english": "Ultimate: blasts a target area.",
-      "name": "绝招：轰击目标区域。"
+      "english": "Adventure and Training · Drops three volleys of icicles into the marked area. The last one hits hardest.",
+      "name": "冒险与训练 · 向预警范围连续砸下三波冰棱，第三波最重。"
     },
     "canon_razor_shell@cloyster": {
       "details": {
@@ -5979,7 +5979,7 @@
             ],
             [
               "What to watch",
-              "The marked area charges up before the timed impact."
+              "A badly poisoned target bursts into brighter violet bubbles when the bonus damage triggers."
             ]
           ]
         },
@@ -6018,7 +6018,7 @@
             ],
             [
               "动图看点",
-              "标记处先蓄力，再按节拍出现落点效果。"
+              "已经中剧毒的目标会炸开更浓的紫泡，对应追加伤害。"
             ]
           ]
         }
@@ -6563,8 +6563,8 @@
           ]
         }
       },
-      "english": "A game-specific strike for Ditto.",
-      "name": "本作给百变怪设计的打击。"
+      "english": "Strikes once, then a copy of another Pokémon strikes twice in the same area.",
+      "name": "本体先打一次，从另一只宝可梦复制出的身影再在原区域连打两次。"
     },
     "curated_mirror_transform@ditto": {
       "details": {
@@ -6663,8 +6663,8 @@
               "No direct damage"
             ],
             [
-              "Applied status",
-              "Attack Up ×2 · 5 s"
+              "Disguise expires",
+              "After its next damaging move"
             ],
             [
               "Cooldown",
@@ -6694,8 +6694,8 @@
               "无直接伤害"
             ],
             [
-              "附带状态",
-              "攻击大幅提升 · 5 秒"
+              "变身解除",
+              "下次攻击出手后"
             ],
             [
               "招式冷却",
@@ -6715,8 +6715,8 @@
           ]
         }
       },
-      "english": "Adapts with a short attack boost.",
-      "name": "以短暂攻击增益模拟变身。"
+      "english": "Takes on the appearance of a random Pokémon. The disguise fades after its next attack.",
+      "name": "随机变成另一只宝可梦的模样，下次攻击出手后恢复原形。"
     }
   },
   "dragonite": {
@@ -7553,8 +7553,8 @@
           ]
         }
       },
-      "english": "Fires a straight fairy shot. A damaging hit at range allows a sidestep and shortens Psyshock’s cooldown.",
-      "name": "发射直线妖精弹。远处有效命中后可侧移，并缩短精神冲击冷却。"
+      "english": "Sweeps nearby foes with a broad fan of fairy light.",
+      "name": "向身前挥出扇形妖精光，扫击近处的敌人。"
     },
     "johto_espeon_psychic@espeon": {
       "details": {
@@ -7637,8 +7637,8 @@
           ]
         }
       },
-      "english": "Marks an area and briefly suspends foes caught in the first hit. The blast follows 1.5 seconds later at the original spot.",
-      "name": "标记区域，第一段命中短暂控制敌人。1.5 秒后，爆发仍落在原处。"
+      "english": "Psychic force gathers at the marked point and strikes once after the warning.",
+      "name": "念力在预警落点聚集，延时后集中打击一次。"
     },
     "johto_espeon_psyshock": {
       "details": {
@@ -8153,7 +8153,7 @@
             ],
             [
               "What to watch",
-              "A broad slash marks the direction covered by the swing."
+              "Fangs close at contact. When a slowed target takes bonus damage, a second crack opens there."
             ]
           ]
         },
@@ -8192,7 +8192,7 @@
             ],
             [
               "动图看点",
-              "沿身前划出宽弧，刀痕对应近战覆盖方向。"
+              "牙齿在触点扣合。咬中被减速的对手时，触点会再裂开一层。"
             ]
           ]
         }
@@ -8679,8 +8679,8 @@
           ]
         }
       },
-      "english": "Ultimate: strikes along a line.",
-      "name": "绝招：沿直线攻击。"
+      "english": "Adventure and Training · Makes one committed rush along the warning lane and bursts into flame on contact.",
+      "name": "冒险与训练 · 沿预警路线直冲，接触对手时炸开火焰。"
     }
   },
   "flygon": {
@@ -9187,8 +9187,8 @@
           ]
         }
       },
-      "english": "Final form: warns around Furret, then sends out expanding soundwaves over 3s.",
-      "name": "最终形态：在大尾立周围预警，随后用 3 秒发出逐渐扩大的声波。"
+      "english": "Sends out three quick sound pulses around Furret.",
+      "name": "以大尾立为中心，向周围连续发出三拍声波。"
     },
     "johto_furret_knock_off": {
       "details": {
@@ -9449,10 +9449,6 @@
               "62% / 62%"
             ],
             [
-              "Max HP restored per pulse",
-              "0%"
-            ],
-            [
               "Timed checks",
               "2"
             ],
@@ -9473,7 +9469,7 @@
             ],
             [
               "What to watch",
-              "Healing appears on the recipient or inside the healing area."
+              "Pink facets bloom first, followed by blue facets. Each bloom deals damage separately."
             ]
           ]
         },
@@ -9496,10 +9492,6 @@
               "62% / 62%"
             ],
             [
-              "每段回复最大生命",
-              "0%"
-            ],
-            [
               "判定次数",
               "2"
             ],
@@ -9520,13 +9512,13 @@
             ],
             [
               "动图看点",
-              "治疗效果出现在被回复的单位或治疗区内。"
+              "先绽开粉色棱面，再绽开蓝色棱面。两拍都独立造成伤害。"
             ]
           ]
         }
       },
-      "english": "Pulses twice around the caster. The first pulse shields nearby allies.",
-      "name": "在身边脉冲两次，第一段给范围内队友护盾。"
+      "english": "Two rings of prism light damage enemies in the area around the caster.",
+      "name": "在施放者周围绽开两道棱光，分别对范围内敌人造成伤害。"
     },
     "hoenn_prism_reply": {
       "details": {
@@ -9633,7 +9625,7 @@
             ],
             [
               "What to watch",
-              "A ward appears on the recipient and reacts when they are hit."
+              "Prism panels close around the recipient. A hit lights only the side it strikes."
             ]
           ]
         },
@@ -9672,7 +9664,7 @@
             ],
             [
               "动图看点",
-              "施法后目标身上会出现护盾，受击时可观察护盾反馈。"
+              "棱面在护盾接收者身上扣合，受击时只亮来袭一侧。"
             ]
           ]
         }
@@ -11819,8 +11811,8 @@
           ]
         }
       },
-      "english": "Knocks a light projectile back and follows with Low Kick when it has an opening.",
-      "name": "迎着来弹挥拳，可反弹一枚轻弹并接低踢。"
+      "english": "Swings to reflect up to two light shots. A successful counter can lead into Alternating Jabs.",
+      "name": "迎着来弹挥拳，最多反弹两发轻弹。反制成功后可衔接左右刺拳。"
     },
     "adventure_rapid_guard": {
       "details": {
@@ -12003,8 +11995,8 @@
           ]
         }
       },
-      "english": "Ultimate: blasts a target area. Long wind-up. Hits inflict Slowed.",
-      "name": "绝招：轰击目标区域。预警时间较长。命中附加「减速」。"
+      "english": "Adventure and Training · Throws three accelerating punches along the marked lane, finishing with a heavy straight.",
+      "name": "冒险与训练 · 沿标出的路线连续打出三拳，最后一记直拳最重。"
     }
   },
   "ho-oh": {
@@ -12687,8 +12679,8 @@
           ]
         }
       },
-      "english": "Final form. Holds a fixed fire corridor and sends three follow-up waves. Control can cut the channel short.",
-      "name": "最终形态。沿固定路线喷发炼狱，随后三次火浪，可被控制打断。"
+      "english": "Adventure and Training · Three pillars of fire erupt along the ground. Hits can burn foes.",
+      "name": "冒险与训练 · 三道火柱沿地面依次喷起，命中有机会灼伤。"
     }
   },
   "jirachi": {
@@ -13295,8 +13287,8 @@
           ]
         }
       },
-      "english": "Ultimate: blasts a target area. Hits inflict Paralysis.",
-      "name": "绝招：轰击目标区域。命中附加「麻痹」。"
+      "english": "Adventure and Training · Four bolts strike the marked points in sequence. A hit can paralyze.",
+      "name": "冒险与训练 · 四道落雷依次劈中标记点，命中有机会麻痹。"
     },
     "canon_thunderbolt@jolteon": {
       "details": {
@@ -15303,7 +15295,7 @@
             ],
             [
               "What to watch",
-              "The blue beam goes dark between sweeps. Ground outlines show the next aim, and each burst has gaps between its segments."
+              "The blue beam goes dark between sweeps. Ground outlines show the next aim, and each burst has gaps between segments. A forced interruption shatters blue light at the source."
             ],
             [
               "Beam layout",
@@ -15362,7 +15354,7 @@
             ],
             [
               "动图看点",
-              "三次蓝束之间会熄光，下一道的方向先用贴地轮廓示意。每次光束的几截之间也留有空隙。"
+              "三次蓝束之间会熄光，下一道的方向先用贴地轮廓示意。每次光束的几截之间也留有空隙。施放被打断时，蓝色碎光在发射端散开。"
             ],
             [
               "光束形态",
@@ -16047,8 +16039,8 @@
           ]
         }
       },
-      "english": "Ultimate: blasts a target area. Long wind-up. Hits inflict Slowed.",
-      "name": "绝招：轰击目标区域。预警时间较长。命中附加「减速」。"
+      "english": "Adventure and Training · A heavy vertical punch hits the marked area once.",
+      "name": "冒险与训练 · 对预警落点由上往下打出一记重拳。"
     },
     "canon_vital_throw@machamp": {
       "details": {
@@ -17403,8 +17395,8 @@
           ]
         }
       },
-      "english": "Final form: heals allies for 18%, grants 25% protection for 1.6s, and leaves short-lived grass that can heal either team.",
-      "name": "最终形态绝招：为队友恢复 18% 生命，减伤 25% 持续 1.6 秒；短暂草地区域可供双方恢复。"
+      "english": "Adventure and Training · Four pulses over 2.56s heal allies for 2.1% of maximum HP each and deal Grass damage to foes within the aura. The first pulse shields allies.",
+      "name": "冒险与训练 · 2.56 秒内以自身为中心脉冲四次，每次为范围内友方恢复 2.1% 最大生命，并对敌方造成草属性伤害。第一次脉冲还会为友方提供护盾。"
     }
   },
   "metagross": {
@@ -19109,8 +19101,8 @@
           ]
         }
       },
-      "english": "Marks a spot with a shadow orb. The larger burst comes 1.5 seconds later.",
-      "name": "用暗影球标记落点，1.5 秒后在原处爆发。"
+      "english": "Adventure and Training · Ghostly wisps collapse into a single burst at the marked point.",
+      "name": "冒险与训练 · 幽影向预警点内缩，最后集中爆发一次。"
     }
   },
   "moltres": {
@@ -19709,8 +19701,8 @@
           ]
         }
       },
-      "english": "Ultimate: three slow landing shocks, each dealing a smaller hit.",
-      "name": "绝招：缓慢跃进并落地三次，每次造成较小范围伤害。"
+      "english": "Adventure and Training · Stomps once, heaving the marked ground around its feet.",
+      "name": "冒险与训练 · 重踏一次，震起自身周围的地面。"
     },
     "canon_megahorn@nidoking": {
       "details": {
@@ -19995,8 +19987,8 @@
           ]
         }
       },
-      "english": "Fires a projectile. Slightly spread. Hits inflict Burned.",
-      "name": "发射投射物。弹道略有散射。命中附加「灼伤」。"
+      "english": "Adventure and Training · A vortex follows a foe it catches and deals damage for 1.7s.",
+      "name": "冒险与训练 · 漩涡跟随卷中的对手，持续伤害 1.7 秒。"
     },
     "canon_nasty_plot": {
       "details": {
@@ -21129,8 +21121,8 @@
           ]
         }
       },
-      "english": "Ultimate: strikes along a line.",
-      "name": "绝招：沿直线攻击。"
+      "english": "Adventure and Training · Braces behind a shield, then strikes nearby foes harder if hit during the stance.",
+      "name": "冒险与训练 · 先架起护盾，期间受击会加重随后打向周围的反击。"
     }
   },
   "quagsire": {
@@ -21367,8 +21359,8 @@
           ]
         }
       },
-      "english": "Final form. Marks an impact point, then raises five bursts of ground spikes along the cast direction.",
-      "name": "最终形态。预警位置先爆发，随后沿施放方向依次涌出五段地刺。"
+      "english": "The ground heaves once at the marked area after a delay.",
+      "name": "在预警范围内蓄势，随后一次震起地面。"
     },
     "johto_quagsire_muddy_water": {
       "details": {
@@ -22925,8 +22917,8 @@
           ]
         }
       },
-      "english": "Ultimate: three slow landing shocks, each dealing a smaller hit.",
-      "name": "绝招：缓慢跃进并落地三次，每次造成较小范围伤害。"
+      "english": "Adventure and Training · Sends three ground ruptures forward along the marked lane.",
+      "name": "冒险与训练 · 三段地裂沿标出的路线从近到远推进。"
     },
     "canon_megahorn@rhydon": {
       "details": {
@@ -23481,7 +23473,7 @@
             ],
             [
               "What to watch",
-              "The windup indicates the dash direction. Hits are checked along the charge path."
+              "Two wing trails follow Salamence's curved flight. A hit releases two wing-shaped impacts at contact."
             ]
           ]
         },
@@ -23516,7 +23508,7 @@
             ],
             [
               "动图看点",
-              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+              "翼痕跟着暴飞龙的弧线转弯。接触目标时，落点旁掀开两道翼形冲击。"
             ]
           ]
         }
@@ -23851,7 +23843,7 @@
             ],
             [
               "What to watch",
-              "The windup indicates the dash direction. Hits are checked along the charge path."
+              "Sceptile cuts through first. Leaves spring up along the same path after a short delay."
             ]
           ]
         },
@@ -23882,7 +23874,7 @@
             ],
             [
               "动图看点",
-              "起手提示冲刺方向。攻击沿冲刺路径判定。"
+              "先看到蜥蜴王划过，稍后同一条路径上的叶刃一齐弹起。"
             ]
           ]
         }
@@ -24269,8 +24261,8 @@
           ]
         }
       },
-      "english": "Final form. Two sharp blades cross at the target, followed by five slashing afterimages. Scizor may block up to two ordinary hits.",
-      "name": "最终形态。两道锋刃在落点交叉，随后五道残影依次斩出，有机会挡下最多两次小技能。"
+      "english": "Two sharp blades cross at the marked point in one strike.",
+      "name": "两道锐刃在标记处交叉，结算一次重斩。"
     }
   },
   "skarmory": {
@@ -24515,8 +24507,8 @@
           ]
         }
       },
-      "english": "Telegraphs a line, pays 11% max HP on release, and dives along it. Control can stop the follow-up dive.",
-      "name": "预警一条直线。释放消耗 11% 最大生命，随后沿线俯冲。控制可阻止后续俯冲。"
+      "english": "Adventure and Training · Dives through the marked lane once with a wake of steel feathers.",
+      "name": "冒险与训练 · 沿预警路线一次俯冲，身后甩出钢羽。"
     },
     "johto_skarmory_steel_wing": {
       "details": {
@@ -26025,7 +26017,7 @@
             ],
             [
               "What to watch",
-              "Ground markers light in sequence before the individual impacts."
+              "Three surges follow the warning lane. Brighter foam rolls over the last crest."
             ]
           ]
         },
@@ -26068,7 +26060,7 @@
             ],
             [
               "动图看点",
-              "地面落点会依次亮起，尖刺或落雷随节拍分段出现。"
+              "三叠水浪沿预警线依次推开，末段浪头翻起更亮的白沫。"
             ]
           ]
         }
@@ -26777,8 +26769,8 @@
           ]
         }
       },
-      "english": "Final form: telegraphs a large eruption, pulses for 3s and leaves short-lived lava.",
-      "name": "最终形态绝招：预警后大范围喷发，持续冲击 3 秒，并留下短暂熔岩。"
+      "english": "Fire erupts five times at the marked area. The first hit is the strongest.",
+      "name": "预警范围内连续喷发五次，第一拍的伤害最高。"
     },
     "johto_typhlosion_lava_plume": {
       "details": {
@@ -27529,8 +27521,8 @@
           ]
         }
       },
-      "english": "The initial roar lowers the Attack of foes it damages. Five more short waves follow Umbreon.",
-      "name": "第一声咆哮降低有效命中敌人的攻击。随后以月亮伊布为中心追加五波。"
+      "english": "Sends three waves of dark sound down the marked lane.",
+      "name": "沿预警路线向前吼出三道恶系声浪。"
     }
   },
   "ursaring": {
@@ -28431,8 +28423,8 @@
           ]
         }
       },
-      "english": "Deals damage when it connects.",
-      "name": "命中时造成伤害。"
+      "english": "Three patches erupt in order along the marked route. Move sideways to avoid the next patch.",
+      "name": "三处藤蔓沿标记路线依次破土，向两侧走位可避开下一处落点。"
     },
     "grassy_terrain": {
       "details": {
@@ -28491,8 +28483,8 @@
           ]
         }
       },
-      "english": "Deals damage when it connects.",
-      "name": "命中时造成伤害。"
+      "english": "Creates Grassy Terrain. Grass-type fighters recover HP over time and deal more damage with Grass moves.",
+      "name": "展开青草场地。草系宝可梦缓慢回血，草系招式伤害提高。"
     },
     "razor_leaf@venusaur": {
       "details": {

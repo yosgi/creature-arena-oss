@@ -63,7 +63,11 @@ func _describe(move_id: String, move: Dictionary, profile: Dictionary, english: 
 	var locale_key := "move." + move_id + ".adventure_desc"
 	if Loc.has_key(locale_key):
 		return Loc.t(locale_key)
-	var key := "move.%s.desc" % Loc.base_move_id(move_id)
+	var base_id := Loc.base_move_id(move_id)
+	var key := "move.%s.desc" % move_id
+	if move_id != base_id and Loc.has_key(key):
+		return Loc.t(key)
+	key = "move.%s.desc" % base_id
 	var text := Loc.t(key) if Loc.has_key(key) else ""
 	if move_id.begins_with("hoenn_") or move_id.begins_with("adventure_hoenn_"):
 		return text
