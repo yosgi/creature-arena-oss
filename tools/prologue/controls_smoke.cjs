@@ -32,7 +32,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     // Each slot has its own look. Verify that the full figure fits even at the
     // highest point of a step, and that the two story portraits are distinct.
     const counts = await p.evaluate(async () => {
-      const { portrait, previewTrainer } = await import('/art.js')
+      const { portrait, previewTrainer } = await import('./art.js')
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 56
       const g = canvas.getContext('2d')
