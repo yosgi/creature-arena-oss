@@ -87,6 +87,8 @@ var shield_reduction: float = 0.0      # 当前护盾的减伤比例
 var velocity: Vector2 = Vector2.ZERO
 
 # v3：进化、伙伴、状态、自动绝招
+# Set only by the adventure referee. Never change the true final stage (signature unlock).
+var evolution_gates: Array = []
 var evolution_stage: int = 1
 var max_evolution_stage: int = 1
 var partner_skill_id: String = ""      # 当前阶段的伙伴技能 move id
@@ -247,6 +249,12 @@ func has_stat_bonus() -> bool:
 # 席位数值加成视图（快照用）：{hp, attack, defense}。
 func stat_bonus_view() -> Dictionary:
 	return {"hp": bonus_hp_mult, "attack": bonus_attack_mult, "defense": bonus_defense_mult}
+
+
+func evolution_lock() -> int:
+	if evolution_stage < 1 or evolution_stage > evolution_gates.size():
+		return 0
+	return int(evolution_gates[evolution_stage - 1])
 
 
 func is_final_stage() -> bool:

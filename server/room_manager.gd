@@ -18,6 +18,7 @@ var sim_factory: Callable
 var modes: Array[String] = ["1v1", "2v2", "coop_pve"]   # 可创建的模式（核心未实现 match 参数时只有 1v1）
 var catalog = null                  # server/coop_catalog.gd；未就绪时不能创建 coop_pve（mode_unavailable）
 var results_store = null            # server/coop_results.gd
+var prologue_matches := 0
 var draining: bool = false
 var drain_expires_at: float = 0.0   # 排空自动失效时刻（单调时钟）
 var rooms: Dictionary = {}          # room_id -> Room
@@ -68,7 +69,7 @@ func live_count_for_ip(ip: String) -> int:
 
 # 进行中的对局数（playing + countdown），/healthz 与排空脚本据此判断能否重启
 func active_matches() -> int:
-	var n := 0
+	var n := prologue_matches
 	for id in rooms:
 		var r: Room = rooms[id]
 		if r.is_active_match():

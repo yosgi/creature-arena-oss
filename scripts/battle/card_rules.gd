@@ -598,6 +598,8 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 				return "owner_not_active"
 			if cur.is_final_stage():
 				return "max_stage"
+			if cur.evolution_lock() > 0:
+				return "level_locked"
 			if cur.state == "entering" or cur.state == "channeling" or sim.is_clashing(cur.id):
 				return "unit_busy"
 		"signature":

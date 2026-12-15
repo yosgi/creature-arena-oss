@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#102b3c" />
+    <title>冒险序章 · 潮汐镇</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="game">
+      <canvas id="world" aria-label="潮汐镇"></canvas>
+      <div id="ui"><div class="center">正在前往潮汐镇…</div></div>
+      <div id="nav">
+        <button id="sound" aria-label="音乐">音乐 关</button><button id="leave" hidden>离开</button>
+      </div>
+      <div id="pause" hidden></div>
+      <div id="toast" role="status" hidden></div>
+    </main>
+    <script type="module" src="./game.js"></script>
+  </body>
+</html>

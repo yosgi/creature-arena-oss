@@ -67,6 +67,8 @@ var port: int = 0
 # 计数（测试 / 运维观察用）
 var stats := {"evicted": 0, "rejected": 0, "preauth_flood": 0, "bad_handshake": 0, "protocol_error": 0, "hello_timeout": 0}
 var _server: TCPServer = TCPServer.new()
+const RoomManager = preload("res://server/room_manager.gd")
+var _prologue = preload("res://server/prologue_hub.gd").new()
 var _conns: Array = []
 var _log_windows: Dictionary = {}
 var _last_sweep: float = 0.0
@@ -89,6 +91,7 @@ class WsConn:
 	var inbuf: PackedByteArray = PackedByteArray()
 	var outbuf: PackedByteArray = PackedByteArray()
 	var out_pos: int = 0
+	var story_id: int = 0
 	var authed: bool = false
 	var room = null
 	var seat: String = ""
@@ -116,9 +119,12 @@ class WsConn:
 		return phase == 1 and not dead
 
 	func send(msg: Dictionary) -> void:
+		send_text(SerdeRef.to_json(msg).to_utf8_buffer())
+
+	func send_text(payload: PackedByteArray) -> void:
 		if closing or dead or phase != 1:
 			return
-		var frame := frame_bytes(0x1, SerdeRef.to_json(msg).to_utf8_buffer())
+		var frame := frame_bytes(0x1, payload)
 		if buffered() + frame.size() > OUT_LIMIT:
 			send_failed = true
 			return
@@ -195,6 +201,7 @@ func stop() -> void:
 		conn.tcp.disconnect_from_host()
 		conn.dead = true
 		conn.phase = PH_DEAD
+	_prologue.stop()
 	_conns.clear()
 	_server.stop()
 
@@ -223,6 +230,9 @@ func authed_count() -> int:
 
 
 func poll(now: float) -> void:
+	_prologue.poll()
+	if manager is RoomManager:
+		manager.prologue_matches = _prologue.active_matches
 	_accept(now)
 	for c in _conns.duplicate():
 		var conn: WsConn = c
@@ -385,6 +395,8 @@ func _mark_dead(c: WsConn, now: float, why: String) -> void:
 	c.phase = PH_DEAD
 	if c.authed:
 		log.info("ws_closed", _room_id(c), {"seat": c.seat, "why": why, "code": c.peer_close_code})
+	if c.story_id != 0:
+		_prologue.detach(c)
 	if c.room != null:
 		c.room.on_conn_closed(c, now)
 
@@ -751,7 +763,7 @@ func _too_big(c: WsConn, now: float) -> void:
 
 func _deliver(c: WsConn, payload: PackedByteArray, is_text: bool, now: float) -> void:
 	# 席位软限流在解码之前：被丢弃的消息不解析、不执行
-	if c.authed and not c.room.admit_message(c.seat, now):
+	if c.authed and c.story_id == 0 and not c.room.admit_message(c.seat, now):
 		return
 	if not is_text:
 		_bad(c, null, "Expected a JSON text frame.", now)
@@ -759,6 +771,11 @@ func _deliver(c: WsConn, payload: PackedByteArray, is_text: bool, now: float) ->
 	var parsed: Variant = Wire.parse_json_object(payload)
 	if parsed == null:
 		_bad(c, null, "Message must be a JSON object.", now)
+		return
+	if c.story_id != 0 or (not c.authed and str(parsed.get("t", "")) == "prologue"):
+		if parsed.get("action") == "ping" and c.authed:
+			return
+		_prologue.forward(c, payload, manager.draining)
 		return
 	var decoded: Variant = Serde.decode(parsed)
 	if not decoded is Dictionary:
@@ -777,7 +794,9 @@ func _deliver(c: WsConn, payload: PackedByteArray, is_text: bool, now: float) ->
 
 # 统一的 bad_message 路径：鉴权前回 error 并关闭；鉴权后（已计入限流）交给 Room
 func _bad(c: WsConn, msg: Variant, message: String, now: float) -> void:
-	if c.authed:
+	if c.story_id != 0:
+		c.close_with(CLOSE_POLICY, "bad_message")
+	elif c.authed:
 		c.room.handle_bad_message(c.seat, msg, message, now)
 	else:
 		_abuse_log("ws_bad_message", "", {"ip": c.ip}, now)

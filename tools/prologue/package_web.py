@@ -1,0 +1,39 @@
+"""Add the standalone adventure page to an already packaged production site."""
+import json
+from pathlib import Path
+import shutil
+import sys
+
+from resources import FILES, sprites, BUNDLE
+from roster import PARTNERS
+from story import PLACES, BLOCKS
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'cloudflare'))
+from stream_parts import package_assets
+
+
+def package(site, ws_url):
+    out = site / 'prologue'
+    arena = out / 'arena'
+    arena.mkdir(parents=True, exist_ok=True)
+    for url, source in FILES.items():
+        if url.startswith('/arena/'):
+            continue
+        target = out / (url.lstrip('/') or 'index.html')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    info = dict(roomUrl=ws_url, places=PLACES, blocks=BLOCKS, partners=PARTNERS, sprites=sprites)
+    (out / 'info.json').write_text(json.dumps(info, ensure_ascii=False))
+    _, loader = package_assets((p for p in FILES.values() if p.parent == BUNDLE), arena)
+    page = arena / 'index.html'
+    page.write_text(page.read_text().replace('</head>', '<script>' + loader + '</script></head>'))
+    with (site / '_headers').open('a') as headers:
+        headers.write('/prologue/*\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n')
+    for path in out.rglob('*'):
+        if path.is_file() and path.stat().st_size >= 25 * 1024 * 1024:
+            raise SystemExit(f'Pages asset too large: {path}')
+    print(f'Prepared {out}')
+
+
+if __name__ == '__main__':
+    package(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv)>2 else 'wss://arena-api.example.com/ws')

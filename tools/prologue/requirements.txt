@@ -1,0 +1,5 @@
+aiohttp>=3.8.4,<4
+psutil>=5.9,<8
+qrcode[pil]>=7.4,<9
+aiortc>=1.17.2,<1.18
+aioice>=0.15.1,<0.16

@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;overflow:hidden;height:100%;width:100%;background:#132b33}
+canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+</style></head><body>
+<canvas id="canvas" width="720" height="1280" tabindex="0"></canvas>
+<script src="./index.js"></script>
+<script>
+const owner=parent.prologueEngine
+let queue=[]
+window.arenaRead=()=>queue.shift()||''
+window.arenaBooted=()=>owner.ready()
+window.arenaMounted=id=>owner.mount(id)
+window.arenaCard=command=>owner.play(JSON.parse(command))
+window.arenaContinue=()=>owner.next()
+window.arenaOptions=()=>owner.options()
+window.arenaPush=data=>{
+ if(data.stop)queue=[]
+ if(queue.length>=8)queue.splice(0,queue.length-1)
+ queue.push(JSON.stringify(data))
+}
+const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas:document.getElementById('canvas')})
+engine.startGame({onProgress:(n,m)=>owner.progress(n,m)}).catch(e=>{console.error(e);owner.error()})
+</script></body></html>

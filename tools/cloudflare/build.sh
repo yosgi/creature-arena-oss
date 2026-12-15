@@ -19,3 +19,11 @@ godot --headless --path "$work_dir/source" --export-release "Web (Cloudflare Pag
 }
 ARENA_SOURCE_COMMIT="$source_commit" ARENA_RELEASE_NOTES_COMMIT="$notes_commit" \
   python3 "$work_dir/source/tools/cloudflare/package.py" "$work_dir/source/build/web" "$repo_root/build/cloudflare"
+
+# Build the prologue from the same archive as the room server and main client.
+(
+  cd "$work_dir/source"
+  (cd tools/prologue && python3 -m unittest test_growth test_prologue test_solo test_direct)
+  bash tools/prologue/build_battle.sh
+  python3 tools/prologue/package_web.py "$repo_root/build/cloudflare"
+)

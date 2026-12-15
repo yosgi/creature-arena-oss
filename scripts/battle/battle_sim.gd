@@ -1507,7 +1507,7 @@ func _tick_partners() -> void:
 #   new_hp = clamp(new_max_hp − (old_max_hp − old_hp), 1, new_max_hp)；只对存活单位。
 # 护盾、状态、绝招 CD 不重置；应用技能替换与新体型（半径变大后夹回边界）；手中该单位的专属牌改为新绝招。
 func evolve_unit(u) -> void:
-	if u.is_final_stage() or not u.is_alive():
+	if u.is_final_stage() or not u.is_alive() or u.evolution_lock() > 0:
 		return
 	var lost: int = u.max_hp - u.hp
 	var creature: Dictionary = config.creature(u.creature_id)
