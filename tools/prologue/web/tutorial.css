@@ -1,0 +1,85 @@
+/* 新手教程提示条。根节点不吃点击，只有按钮能点；画面在底下照常能玩。
+   电视上离屏幕边缘留足距离（约 5% 安全区），手机 390px 宽也排得下。 */
+.tut-root {
+  position: fixed; left: 0; right: 0; z-index: 60; pointer-events: none;
+  display: flex; justify-content: center;
+  padding: 0 max(4vw, 12px, env(safe-area-inset-left)) 0 max(4vw, 12px, env(safe-area-inset-right));
+  font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --tut-accent: #ffe27a; --tut-accent-ink: #2a1d08;
+}
+.tut-root[hidden] { display: none }
+.tut-root.tut-in-box { position: absolute }
+.tut-root[data-pos=top] { top: max(5vh, calc(env(safe-area-inset-top) + 10px)) }
+/* 下沿让开摇杆和动作按钮的高度 */
+.tut-root[data-pos=bottom] { bottom: max(18vh, calc(env(safe-area-inset-bottom) + 150px)) }
+.tut-root[data-seat="2"] { --tut-accent: #8fe6ff; --tut-accent-ink: #08222c }
+
+.tut-card {
+  width: min(100%, 620px); box-sizing: border-box;
+  background: #122b41e6; color: #fff3c8;
+  border: 2px solid color-mix(in srgb, var(--tut-accent) 55%, transparent);
+  border-radius: 18px; padding: clamp(10px, 1.6vw, 22px) clamp(12px, 2vw, 28px);
+  box-shadow: 0 6px 22px #0008;
+  animation: tut-in .26s ease-out;
+}
+.tut-card.tut-ok { border-color: #a8ffc8 }
+.tut-card.tut-ok .tut-title { color: #a8ffc8 }
+
+.tut-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px }
+.tut-dots { display: flex; gap: 6px }
+.tut-dots i { width: 9px; height: 9px; border-radius: 50%; background: #ffffff33 }
+.tut-dots i.on { background: color-mix(in srgb, var(--tut-accent) 60%, #fff0) }
+.tut-dots i.now { background: var(--tut-accent); transform: scale(1.25) }
+.tut-count { font-size: clamp(12px, 1.2vw, 18px); opacity: .7 }
+
+.tut-title { font-weight: 800; font-size: clamp(19px, 2.4vw, 36px); line-height: 1.25; color: var(--tut-accent) }
+.tut-text { font-size: clamp(15px, 1.7vw, 26px); line-height: 1.45; margin: 4px 0 8px }
+
+.tut-keys { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px }
+.tut-chip { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(14px, 1.5vw, 24px) }
+.tut-chip kbd {
+  font-family: inherit; font-weight: 800; font-size: clamp(14px, 1.5vw, 24px); line-height: 1.5;
+  min-width: 1.6em; padding: 0 .45em; text-align: center; border-radius: .6em;
+  background: var(--tut-accent); color: var(--tut-accent-ink); box-shadow: 0 2px 0 #0006;
+}
+
+.tut-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap }
+.tut-skip-hint { margin-right: auto; font-size: clamp(12px, 1.2vw, 18px); opacity: .7 }
+.tut-btn {
+  pointer-events: auto; cursor: pointer; position: relative;
+  font-family: inherit; font-weight: 700; font-size: clamp(15px, 1.6vw, 24px); line-height: 1;
+  min-height: 40px; padding: 0 clamp(14px, 1.6vw, 24px); border-radius: 999px;
+  border: 1px solid #ffffff44; background: #ffffff1a; color: #fff3c8;
+}
+.tut-btn:hover { background: #ffffff2e }
+.tut-btn[hidden] { display: none }
+.tut-next { background: var(--tut-accent); color: var(--tut-accent-ink); border-color: transparent }
+.tut-next:hover { background: color-mix(in srgb, var(--tut-accent) 85%, #fff) }
+/* 手柄/同屏键盘：按钮角上标出对应的键（RB / E / P） */
+.tut-next[data-key]::after {
+  content: attr(data-key); position: absolute; right: -6px; top: -9px;
+  font: 800 11px/17px system-ui, sans-serif; padding: 0 5px; border-radius: 9px;
+  background: #122b41; color: var(--tut-accent); border: 1px solid var(--tut-accent);
+}
+.tut-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+
+.tut-root.tut-leave .tut-card { animation: tut-out .24s ease-in forwards }
+@keyframes tut-in { from { opacity: 0; transform: translateY(-10px) } }
+@keyframes tut-out { to { opacity: 0; transform: translateY(-10px) } }
+.tut-root[data-pos=bottom] .tut-card { animation-name: tut-in-up }
+@keyframes tut-in-up { from { opacity: 0; transform: translateY(10px) } }
+@media (prefers-reduced-motion: reduce) {
+  .tut-card, .tut-root.tut-leave .tut-card { animation: none }
+}
+
+/* 窄屏手机：收紧间距，按钮仍保持 40px 高好点 */
+@media (max-width: 480px) {
+  .tut-root { padding: 0 10px }
+  .tut-root[data-pos=top] { top: calc(env(safe-area-inset-top) + 8px) }
+  .tut-card { border-radius: 14px }
+  .tut-keys { gap: 6px 10px }
+}
+
+/* 同屏合屏：两张教程卡各在自己那半边，1P 的不会被 2P 盖住。 */
+body[data-half=left] .tut-root { right: 50% }
+body[data-half=right] .tut-root { left: 50% }

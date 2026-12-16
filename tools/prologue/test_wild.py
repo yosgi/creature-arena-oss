@@ -1,0 +1,407 @@
+import math
+import unittest
+from collections import deque
+from unittest.mock import patch
+
+from session import Adventure
+from wild import (Field, HOME, MAPS, SITES, POOLS, TILE, WORLD, center, cell,
+                  TOWN, OUTDOORS, POPULATION, GATES,
+                  clear, neighbours, route, visible)
+
+
+class FieldTest(unittest.TestCase):
+    def setUp(self):
+        self.field = Field([dict(partner=0),dict(partner=1)],False,seed=7)
+        self.a,self.b = self.field.players
+
+    def test_layout_reachable_and_complete(self):
+        self.assertEqual(12,len(WORLD['zones']))
+        self.assertEqual(10,len(WORLD['rooms']))
+        self.assertEqual(65,len(set().union(*POOLS)))
+        self.assertEqual(set().union(*POOLS,{'scyther'}),{m['key'] for m in self.field.wild.values()})
+        self.assertTrue(set(WORLD['names']).issuperset(set().union(*POOLS)))
+        connected={TOWN}
+        todo=deque(connected)
+        while todo:
+            z=todo.popleft()
+            self.assertGreaterEqual(len(GATES[z]),2 if z<OUTDOORS else 1)
+            reached={cell(HOME) if z<OUTDOORS else (5,7)}
+            cells=deque(reached)
+            while cells:
+                for xy in neighbours(*cells.popleft()):
+                    if xy not in reached and clear(center(*xy),z):
+                        reached.add(xy)
+                        cells.append(xy)
+            for g in GATES[z]:
+                self.assertIn((g['x'],g['y']),reached)
+                self.assertTrue(clear(center(*g['landing']),g['to']))
+                self.assertTrue(any(r['to']==z for r in GATES[g['to']]))
+                if g['to'] not in connected:
+                    connected.add(g['to'])
+                    todo.append(g['to'])
+            if z<OUTDOORS:
+                self.assertEqual((64,48),(len(MAPS[z]['rows'][0]),len(MAPS[z]['rows'])))
+                self.assertGreater(len(SITES[z]),POPULATION)
+                self.assertTrue(all(cell(q) in reached for q in SITES[z]))
+                self.assertTrue(all(cell(m['pos']) in reached for m in self.field.local[z].values()))
+            else:
+                self.assertIn((5,3),reached)
+        self.assertEqual(len(connected),len(MAPS))
+
+    def use(self,seat,value):
+        self.field.act(seat,'interact',value)
+        for _ in range(400):
+            self.field.tick(.075)
+            if not self.field.walk_to[seat]: break
+        self.assertIsNone(self.field.walk_to[seat])
+
+    def test_roundtrip_and_independent_rooms(self):
+        f=self.field
+        for z,gates in enumerate(GATES):
+            for n,gate in enumerate(gates):
+                self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(5,7))
+                self.use(0,n)
+                self.assertEqual(self.a['region'],gate['to'],gate)
+                self.assertEqual(self.a['pos'],center(*gate['landing']))
+                self.assertEqual(self.b['region'],TOWN)
+                if gate['kind']=='door':
+                    self.assertEqual([],f.view(0)['wild'])
+                    self.use(0,'inspect')
+                    self.assertIn(gate['to'],f.view(0)['finds'])
+                    self.use(0,0)
+                    self.assertEqual(self.a['region'],z)
+        self.assertEqual(len(f.finds[0]),10)
+        self.assertFalse(f.finds[1])
+
+    def test_cross_region_targets_and_harvest(self):
+        f=self.field
+        # 摇树不再给树果，只会惊动附近的野生伙伴；同一棵树 45 秒内只能摇一次。
+        self.use(0,[29,28])
+        self.assertNotIn('special',f.life.bags[0])
+        self.assertTrue(f.notices[0])
+        self.use(1,[29,28])
+        self.assertEqual(f.notices[1][1],'刚刚找过了')
+        self.a['pos']=HOME.copy()
+        ident=max(f.wild)
+        f.wild[ident].update(pos=center(32,23))
+        self.use(0,2)
+        self.assertEqual(self.a['region'],5)
+        self.assertEqual(f.view(0)['events'],[None,None])
+        f.wild[ident]['pos']=self.a['pos'].copy()
+        for action in ['throw','challenge','approach']:
+            f.act(0,action,ident)
+        self.assertIn(ident,f.wild)
+        self.assertIsNone(f.fights[0])
+        self.assertIsNone(f.tracking[0])
+        self.assertTrue(all(m[0]!=ident for m in f.view(0)['wild']))
+        with patch.object(f,'wander') as spy:
+            for _ in range(3):f.tick(.075)
+            self.assertTrue(spy.called)
+            self.assertEqual({call.args[0]['region'] for call in spy.call_args_list},{5,TOWN})
+
+    def test_solo_crossing_and_cancellation(self):
+        f=self.field
+        f.solo=True
+        f.act(0,'interact',0)
+        f.act(0,'axis',[0,0])
+        self.assertIsNone(f.walk_to[0])
+        for v in [True,9999,[],{},None,[-1,2],['3','4'],'inspect']:
+            f.act(0,'interact',v)
+            self.assertIsNone(f.walk_to[0])
+        self.use(0,0)
+        self.assertEqual(self.a['region'],8)
+        self.assertEqual(self.b['region'],8)
+        self.assertLess(math.dist(self.a['pos'],self.b['pos']),40)
+
+    def test_throw_exclusive_and_respawn(self):
+        f=self.field
+        ident=max(f.wild)-1
+        # 同级不能直接投；带头伙伴高 3 级（等级碾压）才行。
+        f.act(1,'throw',ident)
+        self.assertEqual(len(f.books[1]),1)
+        self.assertEqual(f.life.bags[1]['balls'],10)
+        f.books[1][0]['level']=4
+        rate=f.chance(1,f.wild[ident])
+        self.assertGreater(rate,0)
+        with patch.object(f.rng,'randrange',return_value=rate-1):
+            f.act(1,'throw',ident)
+        f.act(0,'throw',ident)
+        self.assertEqual([1,2],list(map(len,f.books)))
+        self.assertEqual([b['balls'] for b in f.life.bags],[10,9])
+        self.assertNotIn(ident,f.wild)
+        f.act(1,'lead',1)
+        self.assertEqual(self.b['lead'],'sentret')
+        self.assertEqual(self.b['partner'],1)
+        for _ in range(480):
+            f.tick(.075)
+        self.assertEqual(len(f.wild),POPULATION*OUTDOORS+3)
+        self.assertNotIn(ident,f.wild)
+        self.assertNotEqual(f.view(1)['book'],f.view(0)['book'])
+
+    def test_obstacles_distance_and_untrusted_actions(self):
+        f=self.field
+        self.assertFalse(visible(center(28,23),center(28,19)))
+        self.assertFalse(route(HOME,center(28,22)))
+        self.assertFalse(route(HOME,center(26,18)))  # garden fence
+        self.assertTrue(route(HOME,center(25,18)))
+        for a in ['throw','feed','lead','move','axis','approach']:
+            for val in (1,True,-1,99999,None,'0',{},[1,{}],[1e20,0],[0,float('nan')]):
+                f.act(0,a,val)
+        f.tick(.075)
+        self.assertEqual(self.a['pos'],HOME)
+        self.assertEqual(self.a['slot'],0)
+        self.assertEqual(len(f.books[0]),1)
+        self.assertEqual(f.events,[None,None])
+
+    def test_sneak_throw_and_escape(self):
+        f=self.field
+        ident=max(f.wild)-1
+        m=f.wild[ident]
+        for book in f.books:book[0]['level']=4
+        # 尾立 34 + 碾压 15 = 49（在 64 像素内，不扣距离）；潜行生效后 +14。
+        self.assertEqual(f.chance(0,m),49)
+        f.act(0,'sneak',None)
+        self.assertEqual(f.chance(0,m),49)
+        f.tick(.61)
+        self.assertEqual(f.chance(0,m),63)
+        with patch.object(f.rng,'randrange',return_value=99):
+            f.act(0,'throw',ident)
+        self.assertEqual('escaped',f.events[0][1])
+        self.assertEqual(f.life.bags[0]['balls'],9)
+        self.assertIn(ident,f.wild)
+        self.assertEqual(len(f.books[0]),1)
+        pos=m['pos'].copy()
+        for _ in range(9):
+            f.tick(.075)
+        self.assertGreater(math.dist(m['pos'],pos),10)
+        self.a['pos']=self.b['pos']=pos
+        f.now+=2
+        self.assertEqual(f.capture(0,m).reason,'警觉')
+        self.assertGreater(f.chance(1,m),0)
+        with patch.object(f.rng,'randrange',return_value=0) as roll:
+            f.act(0,'throw',ident)
+            roll.assert_not_called()
+        f.act(0,'challenge',ident)
+        self.assertIsNotNone(f.fights[0])
+        f.finish(0,'retreat')
+        self.assertEqual(f.capture(0,m).reason,'警觉')
+
+    def test_empty_bag_and_victory_refill(self):
+        f=self.field
+        f.life.bags[0]['balls']=0
+        f.life.coins[0]=0
+        ident=max(f.wild)-1
+        with patch.object(f.rng,'randrange',return_value=0) as roll:
+            f.act(0,'throw',ident)
+            roll.assert_not_called()
+        f.act(0,'challenge',ident)
+        f.finish(0,'loss')
+        self.assertEqual(f.life.bags[0]['balls'],0)
+        f.act(0,'ok',None)
+        f.act(0,'challenge',ident)
+        f.finish(0,'victory')
+        self.assertEqual(f.results[0]['refill'],1)
+        self.assertEqual(f.results[0]['coins'],4)
+        self.assertEqual(f.life.bags[0]['balls'],1)
+        self.assertEqual(f.life.bags[1]['balls'],10)
+
+    def test_crush_and_level_limits(self):
+        f=self.field
+        m=f.wild[max(f.wild)-1]
+        ident=m['id']
+        f.act(0,'sneak',None)
+        f.tick(.65)
+        # 同级、高 1 级、高 2 级都不算碾压，只能对战。
+        for level in (1,2,3):
+            f.books[0][0]['level']=level
+            self.assertEqual(f.capture(0,m).reason,'先对战')
+            self.assertEqual(f.chance(0,m),0)
+        with patch.object(f.rng,'randrange',return_value=0) as roll:
+            f.act(0,'throw',ident)
+            roll.assert_not_called()
+        self.assertEqual(f.life.bags[0]['balls'],10)
+        # 34 + 碾压 15 + 潜行 14 = 63；绕背 +8；碾压每多 1 级 +3，最多 +30；总上限 85。
+        f.books[0][0]['level']=4
+        self.assertEqual(f.chance(0,m),63)
+        m['face']=7
+        self.assertEqual(f.chance(0,m),71)
+        f.books[0][0]['level']=6
+        self.assertEqual(f.chance(0,m),77)
+        f.books[0][0]['level']=10
+        self.assertEqual(f.chance(0,m),85)
+        m['rank']=5
+        self.assertEqual(f.capture(0,m).reason,'稀有')
+        self.assertEqual(f.chance(0,m),0)
+
+    def test_victory_knocks_down_then_throw(self):
+        f=self.field
+        ident=max(f.wild)-1
+        m=f.wild[ident]
+        f.act(0,'challenge',ident)
+        self.assertNotIn(ident,f.wild)
+        f.finish(0,'victory')
+        self.assertEqual(f.results[0]['down'],20)
+        self.assertEqual(f.view(1)['wild'][[w[0] for w in f.view(1)['wild']].index(ident)][8],20)
+        coins=f.life.coins[0]
+        # 好友看到的倒计时封顶 20 秒；掉线清结算也会开始倒计时。
+        f.offline[0]=True
+        self.a['moving']=True
+        f.tick(.075)
+        f.offline[0]=False
+        self.assertIsNone(f.results[0])
+        self.assertLessEqual(m['down']-f.now,20)
+        # 赢了以后它趴在原地，不会马上刷新。
+        self.assertIn(ident,f.wild)
+        self.assertFalse(f.respawn)
+        info=f.capture(0,m)
+        self.assertTrue(info.down)
+        self.assertEqual(info.reason,'')
+        self.assertEqual(info.rate,79)  # 尾立 34 + 趴下 45
+        # 好友不能投，也不能对战；赢家也不能再打一次。
+        self.assertEqual(f.capture(1,m).reason,'好友击倒的')
+        f.act(1,'throw',ident)
+        f.act(1,'challenge',ident)
+        f.act(0,'challenge',ident)
+        self.assertEqual([None,None],f.fights)
+        self.assertEqual(f.life.bags[1]['balls'],10)
+        # 趴着不动。
+        pos=m['pos'].copy()
+        m['next']=0
+        for _ in range(10):f.tick(.075)
+        self.assertEqual(m['pos'],pos)
+        # 挣脱了还趴在原地，再投一次收服；收服时不重复给金币。
+        with patch.object(f.rng,'randrange',return_value=99):
+            f.act(0,'throw',ident)
+        self.assertEqual(f.events[0][1],'escaped')
+        self.assertIn(ident,f.wild)
+        self.assertEqual(f.capture(0,m).reason,'')
+        f.now+=1.3
+        with patch.object(f.rng,'randrange',return_value=0):
+            f.act(0,'throw',ident)
+        self.assertEqual(f.events[0][1],'caught')
+        self.assertEqual(len(f.books[0]),2)
+        self.assertEqual(f.life.coins[0],coins)
+        self.assertEqual(f.life.bags[0]['balls'],8)
+        self.assertNotIn(ident,f.wild)
+        self.assertEqual(len(f.respawn),1)
+
+    def test_knocked_down_gets_up_and_leaves(self):
+        f=self.field
+        ident=max(f.wild)-1
+        f.act(0,'challenge',ident)
+        f.finish(0,'victory')
+        # 结算画面开着时不倒计时（最多 DOWN_HOLD 秒），点「继续探索」后才开始 20 秒。
+        f.now+=30
+        self.a['moving']=True
+        f.tick(.075)
+        self.assertIn(ident,f.wild)
+        f.act(0,'ok',None)
+        self.assertAlmostEqual(f.wild[ident]['down']-f.now,20)
+        f.now+=20.1
+        self.a['moving']=True
+        f.tick(.075)
+        self.assertNotIn(ident,f.wild)
+        self.assertEqual(len(f.respawn),1)
+        self.assertIn('跑进了草丛',f.notices[0][1])
+        self.assertFalse(f.downed)
+
+    def test_aggressive_charges_and_engages(self):
+        # 好斗的野生伙伴：先亮感叹号，再冲过来，贴身就开战；城镇里不会。
+        f=self.field
+        f.solo=True
+        for town in (True,False):
+            z=TOWN if town else 5
+            m=next(iter(f.local[z].values()))
+            m.update(key='mankey',level=1,rank=0,temper_state={},next=0,until=0,down=0)
+            self.a.update(region=z,pos=[m['pos'][0]+70,m['pos'][1]],sneak=False,moving=True)
+            m['home']=m['pos'].copy()
+            f.grace[0]=f.cooldown[0]=0
+            if not visible(m['pos'],self.a['pos'],z):
+                self.skipTest('spawn has no line of sight')
+            emotes=set()
+            for _ in range(80):
+                f.tick(.075)
+                row=[w for w in f.view(0).get('wild',[]) if w[0]==m['id']]
+                if row:emotes.add(row[0][16])
+                if f.fights[0]:break
+            if town:
+                self.assertIsNone(f.fights[0])
+                self.assertNotIn(3,emotes)
+            else:
+                self.assertIn(3,emotes)
+                self.assertIsNotNone(f.fights[0])
+                self.assertIn('扑了过来',f.notices[0][1])
+                f.finish(0,'retreat')
+                self.assertGreater(f.grace[0],f.now)
+
+    def test_busy_states_block_aggression(self):
+        # 调查面板、屏息等待、邀请中都算忙；战后保护从关掉结算页算起。
+        f=self.field
+        for attr in ('panel','lurk'):
+            getattr(f,attr)[0]=('x',1)
+            self.assertTrue(f.busy(0))
+            getattr(f,attr)[0]=None
+        self.assertFalse(f.busy(0))
+        ident=max(f.wild)-1
+        f.act(0,'challenge',ident)
+        f.finish(0,'victory')
+        f.now+=30
+        f.act(0,'ok',None)
+        self.assertGreater(f.grace[0],f.now+9)
+
+    def test_spawns_spread_evenly(self):
+        # 每片野外的出生点之间至少隔开一段距离，不会挤成一团。
+        f=self.field
+        for z in range(OUTDOORS):
+            homes=[m['home'] for m in f.local[z].values()]
+            self.assertGreaterEqual(len(homes),POPULATION)
+            gaps=[min(math.dist(a,b) for b in homes if b is not a) for a in homes[:POPULATION]]
+            self.assertGreater(min(gaps),40,z)
+
+    def test_range_and_solo_companion(self):
+        f=self.field
+        m=f.wild[max(f.wild)-1]
+        m.update(pos=center(32,21),face=0)
+        f.act(0,'sneak',None)
+        f.tick(.65)
+        self.assertEqual(f.capture(0,m).quiet,0)
+        m.update(pos=center(32,18))
+        self.assertIsNone(f.capture(0,m))
+        f.solo=True
+        shy=f.wild[max(f.wild)]
+        shy.update(next=0)
+        self.b['pos']=shy['pos'].copy()
+        f.tick(.25)
+        self.assertLess(math.hypot(*shy['velocity']),20)
+
+    def test_approach_stops_at_throw_range(self):
+        f=self.field
+        m=f.wild[max(f.wild)]
+        m.update(pos=center(32,18),next=10)
+        f.act(0,'approach',m['id'])
+        for _ in range(25):
+            f.tick(.075)
+        self.assertTrue(48<math.dist(self.a['pos'],m['pos'])<63)
+        self.assertEqual(f.capture(0,m).reason,'先对战')
+        self.assertFalse(self.a['moving'])
+
+    def test_adventure_entry_and_isolation(self):
+        a=Adventure()
+        a.explore=True
+        a.start_solo(a.revision,dict(name='小安',look=0))
+        self.assertEqual('pick',a.kind)
+        a.choose(0,[3])
+        self.assertEqual('field',a.kind)
+        self.assertEqual(len(a.view(0)['scene']['book']),1)
+        a.act(0,dict(action='sneak',rev=a.revision-1))
+        self.assertFalse(a.players[0]['sneak'])
+        a.act(0,dict(action='move',value=center(32,18),rev=a.revision))
+        for _ in range(50):
+            a.tick(.075)
+        self.assertLess(math.dist(a.players[0]['pos'],a.players[1]['pos']),50)
+        self.assertLess(a.players[0]['pos'][1],HOME[1]-5*TILE)
+        self.assertFalse(Adventure().explore)
+
+
+if __name__=='__main__':
+    unittest.main()

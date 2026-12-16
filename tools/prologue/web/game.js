@@ -1,4 +1,34 @@
+import * as field from './field.js'
 import * as art from './art.js'
+import * as pad from './pad.js'
+import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
+import { createAudio } from './audio.js'
+// 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
+// 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1。
+;(function tvMode() {
+  const q = new URLSearchParams(location.search), root = document.documentElement
+  const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
+  const padOn = () => [...(navigator.getGamepads?.() || [])].some(g => g && g.connected)
+  const want = () => q.get('tv') === '1' || parentTv() ||
+    (q.get('tv') !== '0' && window.parent === window && innerWidth >= 1600 &&
+     matchMedia('(pointer: coarse), (pointer: none)').matches && padOn())
+  const apply = () => root.classList.toggle('tv', want())
+  apply()
+  for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize']) addEventListener(e, apply)
+  if (window.parent !== window) setInterval(apply, 2000)
+})()
+// 同屏双人：couch.html 把两个本页放进同源 iframe，?couch=1 / ?couch=2 各占一个座位。
+const couchSeat = Number(new URL(location.href).searchParams.get('couch')) || 0
+const couchHost = () => (couchSeat && window.parent !== window ? window.parent.couchHost : null)
+if (couchSeat) document.documentElement.dataset.couch = couchSeat
+const storePrefix = couchSeat === 2 ? 'couch2.' : ''
+// Retire old mode links without dropping a room invitation or other query flags.
+const entryUrl = new URL(location.href)
+if (entryUrl.searchParams.has('chapter') || entryUrl.searchParams.has('world')) {
+  entryUrl.searchParams.delete('chapter')
+  entryUrl.searchParams.delete('world')
+  history.replaceState(history.state, '', entryUrl)
+}
 const $ = (id) => document.getElementById(id),
   ui = $('ui'),
   pause = $('pause')
@@ -29,76 +59,128 @@ let enabled = false,
   walking = false
 const safeGet = (k) => {
   try {
-    return localStorage.getItem(k)
+    return localStorage.getItem(storePrefix + k)
   } catch {
     return ''
   }
 }
 function remember(k, v) {
   try {
-    localStorage.setItem(k, v)
+    localStorage.setItem(storePrefix + k, v)
   } catch {}
 }
-const profile = (() => {
-  const saved = safeGet('prologue.profile')
-  if (/^[0-9a-f]{64}$/.test(saved)) return saved
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  const key = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
-  remember('prologue.profile', key)
-  return key
-})()
+// Only the names of past companions survive a new game. Never restore stats
+// from the old profile cache, even when the same starter is chosen again.
+const discoveries = new Set()
+function loadDiscoveries() {
+  try {
+    const saved = JSON.parse(safeGet('prologue.companions') || '[]')
+    if (Array.isArray(saved))
+      for (const id of saved) if (partners.some(p => p.id === id)) discoveries.add(id)
+    const old = JSON.parse(safeGet('prologue.book') || '{}')
+    for (const i of Object.keys(old || {})) {
+      if (partners[i]?.id) discoveries.add(partners[i].id)
+    }
+    remember('prologue.companions', JSON.stringify([...discoveries]))
+    localStorage.removeItem(storePrefix + 'prologue.book')
+  } catch {}
+}
 
-// Cached for the title screen only. The server calculates levels and cards.
-let book = {}
-try {
-  book = JSON.parse(safeGet('prologue.book') || '{}') || {}
-} catch {}
-let bookVersion = ''
-function syncBook(before, next) {
-  if (!next.journal) return
-  const version = JSON.stringify(next.journal)
-  if (bookVersion === version) return
-  bookVersion = version
-  book = next.journal
-  remember('prologue.book', version)
-  if (before && !next.fight) {
-    const p = next.players[me]
-    const changed = p.team.filter(i => book[i]?.xp > before.journal?.[i]?.xp)
-    if (changed.length) {
-      const i = changed[0]
-      const gain = book[i].xp - before.journal[i].xp
-      toast((changed.length > 1 ? '全队' : partners[i].name) + '　经验 +' + gain + '　Lv.' + book[i].level)
+function syncBook(next) {
+  for (const id of next.players[me].owned) {
+    if (next.journal?.[id] && !discoveries.has(partners[id].id)) {
+      discoveries.add(partners[id].id)
+      remember('prologue.companions', JSON.stringify([...discoveries]))
     }
   }
+  if (!next.preview && next.results?.duel && ['photo','tickets','end'].includes(next.scene.kind)) {
+    const memory = {
+      code, players: next.players.map(({name, look, owned}) => ({name, look, owned:[owned[0]]})),
+      votes: next.motto, win: next.win, tickets: next.tickets, decisions: next.decisions,
+      keeper: next.keeper, results: next.results
+    }
+    remember('journey.album', JSON.stringify([memory, ...memories().filter(m => m.code !== code)]))
+  }
+}
+
+function memories() {
+  try {
+    return JSON.parse(safeGet('journey.album') || '[]').filter(m =>
+      m?.players?.length === 2 && m.players.every(p => typeof p.name === 'string' &&
+        Number.isInteger(p.look) && p.look >= 0 && p.look < 8 && partners[p.owned?.[0]]))
+  } catch { return [] }
+}
+
+function album() {
+  const pages = memories()
+  if (!pages.length) return
+  const book = openPanel('<h3>冒险纪念册</h3><canvas class="album-image" width="320" height="174"></canvas>' +
+    '<strong></strong><div class="entries"></div><div class="row">' +
+    btn('older','上一段旅程') + btn('newer','下一段旅程') + '</div>')
+  let i = 0
+  const show = () => {
+    const m = pages[i]
+    art.photo(book.querySelector('canvas'),m.players,m.votes,false)
+    book.querySelector('strong').textContent = m.players.map(p => p.name).join(' 和 ') + ' · 潮汐镇'
+    const entries = ['第一场对战　' + (m.win < 0 ? '平手' : m.players[m.win].name + '胜出'),
+      '一起完成了 ' + Object.keys(m.results || m.victories || {}).length + ' 场对战']
+    m.tickets.forEach((note,seat) => entries.push(m.players[seat].name + '　「' + note + '」'))
+    if (m.decisions.length) {
+      entries.push(m.keeper == null ? '栗子搬进了阿枫的小院。' : '栗子跟着' + m.players[m.keeper].name + '出发了。')
+    }
+    book.querySelector('.entries').textContent = entries.join('\n')
+    $('older').disabled = i === pages.length - 1
+    $('newer').disabled = !i
+    book.querySelector('.row').hidden = pages.length < 2
+  }
+  on('older', () => { i++; show() })
+  on('newer', () => { i--; show() })
+  show()
+}
+
+function levelProgress({ level, xp, floor, next }) {
+  if (next == null) return { value: 1, max: 1, label: '满级' }
+  return { value: xp - floor, max: next - floor, label: '距 Lv.' + (level + 1) + ' 还差 ' + (next - xp) + ' EXP' }
 }
 
 function journal(lead) {
   pressed = {}
   stick = null
-  const ids = partners.map((_, i) => i).filter(i => Number.isInteger(book[i]?.level))
+  const ids = partners.map((_, i) => i).filter(i => discoveries.has(partners[i].id))
   if (ids.includes(lead)) ids.unshift(...ids.splice(ids.indexOf(lead), 1))
   const dialog = openPanel(
     '<div class="book-title"><h2>伙伴册</h2><b>' + ids.length + ' / ' + partners.length +
     '</b></div><div class="book-list"></div>',
   )
+  if (memories().length) {
+    dialog.querySelector('.book-list').insertAdjacentHTML('beforebegin',btn('album','冒险纪念册','lite'))
+    on('album', () => { dialog.close(); dialog.remove(); album() })
+  }
   dialog.classList.add('journal')
   const list = dialog.querySelector('.book-list')
   if (!ids.length) list.textContent = '还没有同行过的伙伴'
   for (const i of ids) {
-    const growth = book[i], mon = partners[i]
+    const growth = state?.journal?.[i], mon = partners[i]
     const entry = document.createElement('article')
     entry.style.setProperty('--tone', types[mon.type][1])
-    entry.innerHTML = '<canvas width="48" height="48"></canvas>' +
-      '<div><strong></strong><small></small><progress></progress><div class="stages"></div></div>'
+    entry.innerHTML = '<canvas width="48" height="48"></canvas><div><strong></strong></div>'
     art.portrait(entry.firstChild, i, true)
+    list.append(entry)
+    if (!growth) {
+      entry.querySelector('strong').textContent = mon.name
+      const type = document.createElement('small')
+      type.textContent = types[mon.type][0]
+      entry.lastChild.append(type)
+      continue
+    }
+    entry.lastChild.insertAdjacentHTML('beforeend', '<small></small><progress></progress><div class="stages"></div>')
     entry.querySelector('strong').textContent = mon.name + '　Lv.' + growth.level
-    const total = growth.next ? growth.next - growth.start : 1
-    const current = growth.next ? growth.xp - growth.start : 1
+    const { value, max, label } = levelProgress(growth)
     const bar = entry.querySelector('progress')
-    bar.max = total
-    bar.value = current
+    bar.max = max
+    bar.value = value
     bar.setAttribute('aria-label', mon.name + '经验')
-    entry.querySelector('small').textContent = growth.next ? current + ' / ' + total + ' EXP' : '满级'
+    entry.querySelector('small').textContent = label
     mon.stages.slice(1).forEach((name, j) => {
       const stage = document.createElement('span')
       const lock = growth.gates?.[j]
@@ -106,7 +188,6 @@ function journal(lead) {
       stage.classList.toggle('locked', !!lock)
       entry.querySelector('.stages').append(stage)
     })
-    list.append(entry)
   }
 }
 
@@ -115,37 +196,57 @@ function wire(packet) {
     ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'))
 }
 
-function beep(hz = 580, sec = 0.1) {
-  if (!enabled || !ctx) return
-  const o = ctx.createOscillator(),
-    g = ctx.createGain()
-  o.connect(g).connect(ctx.destination)
-  o.frequency.value = hz
-  g.gain.value = 0.09
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + sec)
-  o.start()
-  o.stop(ctx.currentTime + sec)
+// 音效和野外配乐都由 audio.js 用 Web Audio 实时合成。同屏 2P 只放音效，配乐交给 1P，免得两份叠在一起。
+const audio = createAudio({ role: couchSeat === 2 ? 'secondary' : 'primary', stereo: !!couchSeat })
+if (new URL(location.href).searchParams.has('debug')) window.__audio = audio
+// beep('caught') 放命名音效；旧的 beep(频率, 时长, 延迟) 映射成音高不同的 ui 提示音。
+function beep(hz = 580, sec = 0.1, delay = 0, opts) {
+  if (!enabled) return
+  if (typeof hz === 'string') return audio.play(hz, { delay, ...(opts || {}) })
+  audio.play('ui', { delay, pitch: Math.round(12 * Math.log2(hz / 580)) })
+}
+// 野外、室内、钓鱼、野战和野战结算用合成配乐；序章剧情和道馆仍放原来的 mp3。
+function fieldScene() {
+  const k = state?.scene.kind
+  if (!state || !['field', 'wildFight', 'wildResult'].includes(k)) return null
+  if (k === 'wildFight') return { mode: state.scene.trial ? 'boss' : 'battle' }
+  if (k === 'wildResult') return { mode: 'result' }
+  const s = state.scene, region = state.players[me]?.region ?? 9
+  const night = Math.abs((s.minutes ?? 720) / 60 - 12) > 5
+  const sky = s.trip?.sky || '晴'
+  const rain = sky === '雷雨' ? 'storm' : !['晴', '薄雾'].includes(sky)
+  if (s.lines?.[me]) return { mode: 'fishing', region, night, rain }
+  return region >= 12 ? { mode: 'indoor', region } : { mode: 'field', region, night, rain }
 }
 function music() {
   const current = state?.fight ? (state.scene.kind === 'duel' ? 'battle' : 'battle_hard') : 'menu'
   if (!enabled) {
     song.pause()
+    audio.music(null)
     return
   }
+  const scene = fieldScene()
+  if (scene) {
+    song.pause()
+    track = ''
+    audio.music(scene)
+    if (state.resting) audio.duck(0.8, 1)
+    return
+  }
+  audio.music(null)
   if (current !== track) {
     song.src = './' + current + '.mp3'
     song.volume = 0.24
     song.loop = true
     track = current
   }
+  song.volume = state?.scene.kind === 'letter' || state?.resting ? .045 : .24
   if (song.paused) song.play().catch(() => {})
 }
 $('sound').onclick = () => {
   enabled = !enabled
-  if (enabled) {
-    ctx ??= new AudioContext()
-    ctx.resume()
-  }
+  if (enabled) audio.unlock()
+  audio.setEnabled(enabled)
   engine.push({ mute: !enabled })
   $('sound').textContent = enabled ? '音乐 开' : '音乐 关'
   music()
@@ -163,7 +264,7 @@ function btn(id, text, cls = '') {
 function on(id, fn) {
   if ($(id))
     $(id).onclick = () => {
-      beep()
+      beep('confirm')
       fn()
     }
 }
@@ -180,7 +281,7 @@ function ok(val) {
   send('ok', val)
 }
 function share() {
-  const link = (lanOrigin || location.origin) + location.pathname + '#' + code
+  const link = (lanOrigin || location.origin) + location.pathname + location.search + '#' + code
   if (navigator.clipboard)
     navigator.clipboard
       .writeText(link)
@@ -252,7 +353,10 @@ function lanInvitation() {
   )
 }
 function reset() {
+  field.reset()
   engine.stop()
+  clearTimeout(timer)
+  $('toast').hidden = true
   route?.close()
   route = null
   ui.removeAttribute('data-kind')
@@ -266,7 +370,7 @@ function reset() {
   signature = ''
   pause.hidden = true
   $('leave').hidden = true
-  history.replaceState(null, '', location.pathname)
+  history.replaceState(null, '', location.pathname + location.search)
   music()
   home()
 }
@@ -274,7 +378,12 @@ $('leave').onclick = () => {
   if (confirm('返回标题？')) reset()
 }
 function home() {
-  const prior = safeGet('summer.last')
+  if (couchSeat === 2) {
+    ui.innerHTML = '<section class="center card stack couch-wait"><h2>2P</h2><p>等 1P 选好存档或开新冒险，这边会自动加入。</p><small>插上第二个手柄后按任意键即可接管 2P。</small></section>'
+    return
+  }
+  const prior = /^[A-Z2-9]{8}$/.test(safeGet('summer.last'))?safeGet('summer.last'):''
+  const archive=(safeGet('wild.saves')||'').split(',').filter(s=>s!==prior && /^[A-Z2-9]{8}$/.test(s))
   ui.innerHTML =
     (roomUrl ? '' : '<button id="lan" class="network-button chip' +
     (lanOrigin ? ' local' : '') +
@@ -282,17 +391,22 @@ function home() {
     '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7Q10 0 18 7M5 10Q10 5.5 15 10M8 13Q10 11 12 13M10 16h.1"/></svg>' +
     (lanOrigin ? '局域网直连' : roomRoute ? '局域网优先' : '局域网联机') +
     '</button>') +
-    '<div class="home"><h3>冒险 · 序章</h3>' +
-    btn('create', lanOrigin ? '创建局域网房间' : '创建冒险', 'gold') +
+    '<div class="home"><h3>潮汐镇</h3>' +
+    btn('explore', lanOrigin ? '创建局域网房间' : '自由探索', 'gold') +
     '<div class="row"><input id="invite" maxlength="8" autocomplete="off" placeholder="好友邀请码" aria-label="邀请码">' +
     btn('join', '加入房间') +
     '</div>' +
-    (prior ? btn('resume', '继续冒险 · ' + prior) : '') +
-    btn('journal', '伙伴册　' + Object.keys(book).length + ' / ' + partners.length, 'lite') +
-    '</div><div class="foot">潮汐镇<br>人物美术 · <a href="https://limezu.itch.io/moderninteriors" target="_blank" rel="noopener noreferrer">LimeZu</a></div>'
+    (prior ? btn('resume', '继续探索 · ' + prior) : '') +
+    (archive.length?btn('archives','其他存档 · '+archive.length,'lite'):'')+
+    btn('journal', '伙伴册　' + discoveries.size + ' / ' + partners.length, 'lite') +
+    '</div><div class="foot">人物美术 · <a href="https://limezu.itch.io/moderninteriors" target="_blank" rel="noopener noreferrer">LimeZu</a></div>'
   on('lan', networkMenu)
   on('journal', () => journal())
-  on('create', () => connect(''))
+  on('archives',()=>{
+    const dlg=openPanel('<h3>冒险存档</h3>'+archive.map(k=>btn('save'+k,'继续 · '+k)).join(''))
+    for(const k of archive)on('save'+k,()=>{dlg.close();dlg.remove();connect(k)})
+  })
+  on('explore', () => connect(''))
   on('resume', () => connect(prior))
   on('join', () => {
     const s = $('invite').value.trim().toUpperCase()
@@ -319,13 +433,13 @@ function connect(id) {
   route?.close()
   route = null
   code = id
-  overlay('正在连接潮汐镇…')
+  overlay('正在连接冒险房间…')
   const socket = (ws = new WebSocket(
     roomUrl || (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/room',
   ))
   let heartbeat
   socket.onopen = () => {
-    socket.send(wire({ t: 'prologue', code: id, key: safeGet('summer.' + id), profile }))
+    socket.send(wire({ t: 'prologue', chapter: 'wild', code: id, key: safeGet('summer.' + id) }))
     if (roomUrl) heartbeat = setInterval(() => {
       if (socket.readyState === WebSocket.OPEN) socket.send('{"action":"ping"}')
     }, 8000)
@@ -347,7 +461,7 @@ function connect(id) {
       engine.started = ''
       remember('summer.' + code, data.key)
       remember('summer.last', code)
-      history.replaceState(null, '', location.pathname + '#' + code)
+      history.replaceState(null, '', location.pathname + location.search + '#' + code)
       $('leave').hidden = false
       signature = ''
       if (roomRoute) {
@@ -358,17 +472,29 @@ function connect(id) {
     }
     let old = state
     state = data
-    syncBook(old, state)
-    if (!state.solo && state.scene.kind !== 'lobby' && !state.online.every(Boolean))
+    syncBook(state)
+    if (state.scene.kind === 'field') {
+      if(state.saved && (!old?.saved || old.scene.kind!=='field')){
+        const records=(safeGet('wild.saves')||'').split(',').filter(k=>k && k!==code)
+        remember('wild.saves',[code,...records].slice(0,20).join(','))
+      }
+      const keys=new Set(state.scene.wild.map(m=>m[1]))
+      for (const p of state.players) keys.add(p.lead)
+      for (const s of state.scene.trip?.spots||[])if(s.form)keys.add(s.form)
+      if(state.scene.trip){keys.add('dragonite');keys.add('beedrill');keys.add('pikachu');keys.add('machop')}
+      if(old?.scene.book?.length!==state.scene.book.length) {
+        for(const item of state.scene.book) keys.add(item.form)
+      }
+      art.loadWild(keys).catch(()=>toast('部分伙伴图像加载失败'))
+    }
+    if (!state.solo && state.scene.kind !== 'lobby' && !state.online.every(Boolean) &&
+        (!state.explore || state.scene.duel || state.scene.kind==='pick'))
       overlay('好友暂时离线，冒险已暂停', true)
     else pause.hidden = true
     if (old?.fight && !state.fight) engine.stop()
-    if (
-      state.fight ||
-      ['pick', 'recruit'].includes(state.scene.kind) ||
-      (state.players[me].partner >= 0 && !state.atPier && !state.marill)
-    )
-      engine.preload()
+    const storyPreload = !state.explore && (state.scene.kind === 'pick' ||
+      (state.players[me].partner >= 0 && !state.atPier && !state.marill))
+    if (state.fight || storyPreload) engine.preload()
     if (state.fight) engine.sync(data)
     const next = JSON.stringify([
       state.rev,
@@ -376,17 +502,33 @@ function connect(id) {
       state.canSolo,
       state.online,
       state.scene.lit,
+      state.scene.track,
       state.fight?.id,
     ])
     if (signature !== next) {
       if (state.rev !== old?.rev) {
-        if (['pick', 'recruit'].includes(state.scene.kind))
+        if (state.scene.kind === 'pick')
           choice = [...(state.scene.pending || state.players[me].team)]
         pressed = {}
         stick = null
         walking = false
         stepAt = Date.now()
-        beep(800, 0.16)
+        if (state.scene.cue === 'hatch') {
+          beep('evolve')
+        } else if (state.scene.kind === 'letter' || state.scene.cue === 'lastGone') {
+          if (enabled) audio.duck(0.6, 3)
+          beep('loss')
+        } else if (state.scene.cue === 'knock') {
+          beep('door')
+        } else if (['depart','lastCall','arrival'].includes(state.scene.cue) || state.scene.connected) {
+          beep('notice')
+        } else if (state.scene.cue === 'alarm') {
+          for (const beat of [0, 0.32, 0.64]) beep('notice', 0, beat)
+        } else if (state.outcome?.evolutions.length) {
+          beep('evolve')
+        } else if (state.scene.kind === 'wildResult') {
+          beep(state.scene.result === 'victory' ? 'knockDown' : state.scene.result === 'loss' ? 'loss' : 'confirm')
+        } else beep('confirm')
       }
       signature = next
       if (state.rev !== old?.rev || !$('go')) paint()
@@ -433,7 +575,8 @@ function lobby() {
   const r = state.ready,
     other = state.players[1 - me],
     p = state.players[me]
-  nick = nick || p.name
+  // 手柄打不了字，同屏双人先给两个默认名字。
+  nick = nick || p.name || (couchSeat ? ['', '小林', '小海'][couchSeat] : '')
   if (r[me]) {
     look = p.look
     nick = p.name
@@ -451,7 +594,7 @@ function lobby() {
       btn('copy', inviting ? '复制链接' : '复制邀请链接') +
       '</div>' +
       (inviting ? lanInvitation() : '') +
-      '<h2>选择训练家</h2><div class="faces">' +
+      '<h2>' + (state.explore ? '自由探索 · ' : '') + '选择训练家</h2><div class="faces">' +
       Array.from(
         { length: 8 },
         (_, i) =>
@@ -475,10 +618,10 @@ function lobby() {
       '<div class="row">' +
       btn(
         'ready',
-        r[me] ? '取消准备' : state.canSolo ? '双人准备' : '准备出发',
-        r[me] || state.canSolo ? '' : 'gold',
+        r[me] ? '取消准备' : state.canSolo && !couchSeat ? '双人准备' : '准备出发',
+        r[me] || (state.canSolo && !couchSeat) ? '' : 'gold',
       ) +
-      (state.canSolo ? btn('solo', '开始单人', 'gold') : '') +
+      (state.canSolo && !couchSeat ? btn('solo', '开始单人', 'gold') : '') +
       '</div>',
     inviting ? 'lan-lobby' : '',
   )
@@ -526,17 +669,13 @@ const types = {
   rock: ['岩石', '#ecc383'],
 }
 function picker() {
-  const second = state.scene.kind === 'recruit',
-    mine = state.ready[me],
-    p = state.players[me]
+  const mine = state.ready[me]
   const scroll = $('grid')?.scrollTop || 0
   if (mine && Array.isArray(state.scene.pending)) choice = [...state.scene.pending]
   panel(
-    '<div class="picker-top"><div class="badge">' +
-      (second ? '旧灯塔' : '海风研究所') +
-      '</div><h2>' +
-      (second ? '带上帮手吗？' : '选一只同行的伙伴') +
-      '</h2></div><div class="picks" id="grid">' +
+    '<div class="picker-top"><div class="badge">' + (state.preview ? '枫桥镇' : '海风研究所') +
+    '</div><h2>选一只同行的伙伴</h2></div>' +
+      '<div class="picks" id="grid">' +
       partners
         .map(
           (p, i) =>
@@ -552,18 +691,14 @@ function picker() {
         )
         .join('') +
       '</div><div class="pick-actions">' +
-      (second && !mine ? '<div id="lineup" role="group"></div>' : '') +
       '<div id="detail" role="status"></div>' +
       btn('ok', '确定', 'gold') +
       '</div>',
     'selection',
   )
   function toggle(i) {
-    if (mine || p.owned.includes(i)) return
-    if (!second) choice = [i]
-    else if (choice.includes(i)) choice = choice.filter((n) => n !== i)
-    else if (choice.length === 3) return toast('队伍已满')
-    else choice.push(i)
+    if (mine) return
+    choice = [i]
     refresh()
   }
   function refresh() {
@@ -572,44 +707,16 @@ function picker() {
         active = choice.includes(i)
       b.classList.toggle('selected', active)
       b.setAttribute('aria-pressed', active)
-      b.disabled = mine || p.owned.includes(i)
-      b.querySelector('b').textContent = p.owned.includes(i)
-        ? '同行'
-        : (active ? '✓ ' : '') + (book[i] ? 'Lv.' + book[i].level : types[item.type][0])
+      b.disabled = mine
+      b.querySelector('b').textContent = (active ? '✓ ' : '') + types[item.type][0]
     })
-    const lineup = $('lineup')
-    if (lineup) {
-      lineup.setAttribute('aria-label', '队伍 ' + choice.length + ' / 3')
-      lineup.replaceChildren()
-      for (let j = 0; j < 3; j++) {
-        const id = choice[j]
-        const locked = p.owned.includes(id)
-        const slot = document.createElement(id == null || locked ? 'span' : 'button')
-        lineup.append(slot)
-        if (id == null) {
-          slot.className = 'empty'
-          slot.setAttribute('aria-hidden', 'true')
-          continue
-        }
-        slot.innerHTML = '<canvas width="48" height="48"></canvas>'
-        art.portrait(slot.firstChild, id, true)
-        if (locked) slot.setAttribute('role', 'img')
-        slot.setAttribute('aria-label', (locked ? '同行的' : '移除') + partners[id].name)
-        if (!locked) slot.onclick = () => {
-          beep()
-          toggle(id)
-        }
-      }
-    }
     $('detail').textContent = mine ? '等待' + state.players[1 - me].name + '…' : ''
     $('ok').disabled = !choice.length
     $('ok').textContent = mine
       ? '重新选择'
-      : second
-        ? '出发'
-        : choice.length
-          ? '就选' + partners[choice[0]].name
-          : '确定'
+      : choice.length
+        ? '就选' + partners[choice[0]].name
+        : '确定'
   }
   partners.forEach((p, i) => {
     art.portrait($('pick' + i).firstChild, i, true)
@@ -620,32 +727,142 @@ function picker() {
   on('ok', () => (mine ? send('cancel') : ok(choice)))
 }
 function fieldTeam() {
-  const p = state.players[me],
-    party = $('party')
-  if (!party) return
-  if (party.dataset.team === p.team.join()) return
-  party.dataset.team = p.team.join()
-  party.innerHTML = p.team
-    .map(
-      (id, j) =>
-        '<button id="lead' +
-        id +
-        '" aria-label="' +
-        (j ? '设为首发' : '当前首发') +
-        partners[id].name +
-        '"><canvas width="48" height="48"></canvas>' +
-        '<span>Lv.' + (book[id]?.level || 1) + '</span>' +
-        '</button>',
-    )
-    .join('')
-  p.team.forEach((id, j) => {
-    art.portrait($('lead' + id).firstChild, id, true)
-    on('lead' + id, () => {
-      if (!j) return journal(id)
-      send('lead', id)
-    })
-  })
+  const id = state.players[me].partner
+  const party = $('party')
+  if (!party || id < 0 || party.firstChild) return
+  const name = partners[id].name
+  party.innerHTML = '<button id="lead' + id + '" aria-label="查看' + name + '">' +
+    '<canvas width="48" height="48"></canvas><span>Lv.' + state.journal[id].level + '</span></button>'
+  art.portrait(party.firstChild.firstChild, id, true)
+  on('lead' + id, () => journal(id))
 }
+function wildResult(a) {
+  const {before,after,gained,result}=a
+  const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'平手 · ', error:'战斗连接中断'}
+  const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
+  const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':''].filter(Boolean).join('　')
+  const changed=after.form!==before.form
+  const growth=levelProgress(after)
+  const previous=before.level!==after.level ? '<span>Lv.'+before.level+' → </span>' : ''
+  const evolution=changed ? '<div class="evolution"><b>进化</b><span>'+
+    field.formName(before.form)+' → '+field.formName(after.form)+'</span></div>' : ''
+  const teammates=(a.teammates||[]).map(m=>{
+    const name=(m.old===m.form?'':field.formName(m.old)+' → ')+field.formName(m.form)
+    const level='Lv.'+(m.prior===m.level?'':m.prior+' → ')+m.level
+    return '<div class="teamGain"><span>'+name+'　'+level+'</span><b>+'+m.gained+' EXP</b></div>'
+  }).join('')
+  const icon=changed ? '<canvas id="previousForm" width="48" height="48"></canvas>' : ''
+  panel('<h3>'+title+'</h3>'+
+    (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'已送到电脑箱':'加入队伍')+'</div>':'')+
+    (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
+    '<div class="growth"><div class="formChange">'+icon+'<canvas id="partner" width="48" height="48"></canvas></div>'+
+    '<div><strong>'+field.formName(after.form)+'</strong><div class="level">'+previous+'<b>Lv.'+
+    after.level+'</b></div></div></div><div class="experience"><div><span>+'+gained+' EXP</span><span>'+
+    growth.label+'</span></div><progress aria-label="伙伴经验" max="'+growth.max+'" value="'+growth.value+
+    '"></progress></div>'+evolution+teammates+(loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
+  function icons() {
+    if (!$('partner') || state?.scene.kind!=='wildResult') return
+    if (changed) field.showPortrait($('previousForm'),before.form,art.portrait)
+    field.showPortrait($('partner'),after.form,art.portrait)
+    if ($('caughtIcon')) field.showPortrait($('caughtIcon'),a.key,art.portrait)
+  }
+  icons()
+  art.loadWild([a.key,before.form,after.form]).then(icons).catch(()=>toast('伙伴图像加载失败'))
+  if(changed) beep('evolve')
+  on('ok',()=>ok())
+}
+function battleResult(mine, wait) {
+  const { scene, outcome } = state
+  const retry = scene.kind === 'retry'
+  const title = retry ? scene.text.split('。', 1)[0] :
+    scene.winner ? (scene.battle === 'post' ? '邮路练习' : '果园小径') +
+      ({A:'　胜利',B:'　落败'}[scene.winner] || '　平手') :
+    scene.battle === 'gym' ? '获得枫桥徽章' : scene.battle === 'rescue' ? '救援成功' : '劲敌战结束'
+  const id = state.players[me].partner
+  const mon = partners[id]
+  let summary = ''
+  if (outcome) {
+    const { start, level, gained, evolutions } = outcome
+    const { value, max, label } = levelProgress(state.journal[id])
+    const previous = level > start ? '<span>Lv.' + start + ' → </span>' : ''
+    const gain = gained ? '+' + gained + ' EXP' : ''
+    const row = evolutions.map(j =>
+      '<div class="evolution"><b>进化</b><span>' +
+      mon.stages[j] + ' → ' + mon.stages[j + 1] + '</span></div>'
+    ).join('')
+    summary = '<div class="growth"><canvas id="partner" width="48" height="48"></canvas>' +
+      '<div><strong>' + mon.name + '</strong><div class="level">' + previous + '<b>Lv.' + level + '</b></div></div>' +
+      '</div><div class="experience"><div><span>' + gain + '</span><span>' +
+      label + '</span></div>' +
+      '<progress aria-label="伙伴经验" max="' + max + '" value="' + value + '"></progress></div>' + row
+  }
+  panel('<h3>' + title + '</h3>' + summary +
+    btn('ok', retry && !mine ? '再试一次' : wait, 'gold'), 'battle-result')
+  if (outcome) art.portrait($('partner'), id, true)
+  $('ok').disabled = mine
+  on('ok', () => ok())
+}
+function rails(a, mine, wait) {
+  const edges = ['上、右', '右、下', '下、左', '左、上']
+  const tiles = a.track.map((angle, i) => {
+    const own = (i % 4 < 2 ? 0 : 1) === me
+    return '<button id="rail' + i + '" data-angle="' + angle + '" aria-label="轨道 ' +
+      (i + 1) + '，' + edges[angle] + '"' + (own && !a.connected ? '' : ' disabled') +
+      '><svg viewBox="0 0 60 60" style="transform:rotate(' + angle*90 + 'deg)" aria-hidden="true">' +
+      '<path d="M30 0 A30 30 0 0 0 60 30" stroke="#241e22" stroke-width="17" stroke-dasharray="4 4" fill="none"/>' +
+      '<path d="M25 0 A35 35 0 0 0 60 35 M35 0 A25 25 0 0 0 60 25" stroke="currentColor" stroke-width="3" fill="none"/>' +
+      '</svg></button>'
+  }).join('')
+  const cart = a.connected ? '<svg class="cart" viewBox="0 0 240 120" aria-hidden="true">' +
+    '<g><rect x="-11" y="-8" width="22" height="16" rx="3" stroke="#4a221a" stroke-width="2" fill="#e85838"/>' +
+    '<rect x="-6" y="-5" width="12" height="10" fill="#ffda8c"/>' +
+    '<animateMotion dur="1.65s" fill="freeze" rotate="auto" path="M0 30 Q30 30 30 60 C30 100 90 100 90 60 C90 20 150 20 150 60 C150 100 210 100 210 60 Q210 30 240 30"/></g></svg>' : ''
+  panel('<strong>' + (a.connected ? '道岔接通' : '转动弯轨，接通两端') +
+    '</strong><div class="rail-names"><span>' + state.players[0].name + '</span><span>' +
+    state.players[1].name + '</span></div><div class="rails">' + tiles + cart +
+    '</div>' + (a.connected ? btn('ok', wait, 'gold') : ''), 'switchboard')
+  for (let i=0; i<8; i++) on('rail'+i, () => send('turn', {tile:i, angle:a.track[i]}))
+  if (a.connected) {
+    $('ok').disabled = mine
+    on('ok', () => ok())
+  }
+}
+
+function ticketPage(mine, wait) {
+  panel('<strong>第一章　第一次离开家</strong>' +
+    '<canvas id="souvenir" width="900" height="738" aria-label="枫桥徽章和两张回程票"></canvas>' +
+    '<div class="row">' + btn('save','保存车票') + btn('ok',mine ? wait : '进入第二章','gold') + '</div>', 'ticket-page')
+  // The trainer who paid for the ice bought ticket 01 first.
+  const seats = state.win === 0 ? [1, 0] : [0, 1]
+  art.tickets($('souvenir'), seats.map(i => state.players[i]), seats.map(i => state.tickets[i]))
+  on('save', () => {
+    const link = document.createElement('a')
+    link.href = $('souvenir').toDataURL()
+    link.download = '枫桥站 · 六点十分.png'
+    link.click()
+  })
+  $('ok').disabled = mine
+  on('ok', () => ok())
+}
+
+function chapterEnd() {
+  const {players, keeper, pet, decisions} = state
+  const outcome = keeper == null ? '栗子在阿枫家住下了。' : '栗子加入了' + players[keeper].name + '的队伍。'
+  panel('<strong>第二章　被遗弃的伙伴</strong>' +
+    '<canvas id="souvenir" width="900" height="600" aria-label="栗子的明信片"></canvas>' +
+    '<div class="letters">' + players.map((p,i) => '<div>' + p.name +
+        (decisions[i] === 0 ? '　邀栗子一起旅行' : '　想送栗子去阿枫家') + '</div>').join('') + '</div>' +
+    '<div class="row">' + btn('save','保存明信片') + btn('ok','返回标题','gold') + '</div>', 'ticket-page station-end')
+  art.farewell($('souvenir'),players,pet,keeper,outcome)
+  on('save', () => {
+    const link = document.createElement('a')
+    link.href = $('souvenir').toDataURL()
+    link.download = '枫桥站 · 栗子.png'
+    link.click()
+  })
+  on('ok', reset)
+}
+
 function paint() {
   const a = state.scene,
     k = a.kind,
@@ -655,22 +872,23 @@ function paint() {
   ui.dataset.step = state.step
   const wait = mine ? '等待' + other + '…' : '继续　›'
   if (k === 'lobby') return lobby()
-  if (k === 'pick' || k === 'recruit') return picker()
-  if (k === 'retry') {
-    // Older live rooms append a tactics tutorial after the first sentence.
-    panel('<h3>' + a.text.split('。', 1)[0] + '</h3>' + btn('ok', mine ? wait : '再试一次', 'gold'))
-    $('ok').disabled = mine
-    on('ok', () => ok())
-    return
+  if (k === 'pick') return picker()
+  if (k === 'field') {
+    field.mount(ui, send, toast, beep, art.portrait)
+    bindStick()
+    return beginTutorial()
   }
+  if (k === 'wildResult') return wildResult(a)
+  if (k === 'result' || k === 'retry') return battleResult(mine, wait)
   if (k === 'talk') {
     ui.innerHTML =
       '<section class="dialog card"><h3>' +
       (a.speaker != null ? '<canvas id="speaker" width="48" height="48"></canvas>' : '') +
       a.who +
       '</h3><p>' +
-      a.text +
-      '</p>' +
+      a.text + '</p>' +
+      (a.cue === 'exchange' ? '<div class="letters">' + state.tickets.map((v,i) =>
+        '<div>' + state.players[i].name + '　<span>「' + v + '」</span></div>').join('') + '</div>' : '') +
       btn('ok', wait, 'gold') +
       '</section>'
     $('ok').disabled = mine
@@ -681,10 +899,21 @@ function paint() {
     }
     return
   }
-  if (k === 'vote') {
+  if (k === 'rails') return rails(a, mine, wait)
+  if (k === 'tickets') return ticketPage(mine,wait)
+  if (k === 'end') return chapterEnd()
+  if (k === 'letter') {
+    panel('<article class="station-letter"><small>枫桥站　亲启</small><p></p><strong>阿禾</strong></article>' +
+      btn('ok',wait,'gold'), 'envelope')
+    ui.querySelector('article p').textContent = a.text
+    $('ok').disabled = mine
+    on('ok', () => ok())
+    return
+  }
+  if (['vote','ticket','inspect','homeChoice'].includes(k)) {
     panel(
-      '<h3>' +
-        a.text +
+      (k === 'ticket' ? '<div class="stub"><strong>枫桥　→　潮汐镇</strong><b>18:10</b></div>' : '') +
+      '<h3>' + a.text +
         '</h3><div class="choice">' +
         (mine ? '<p>' + wait + '</p>' : a.options.map((o, i) => btn('v' + i, o)).join('')) +
         '</div>',
@@ -693,9 +922,12 @@ function paint() {
     on('v1', () => ok(1))
     return
   }
-  if (k === 'photo' || k === 'end') {
-    const end = k === 'end',
+  if (k === 'photo' || k === 'postcard') {
+    const end = k === 'postcard',
       p = state.players
+    const notes = state.notes.map((v, i) => p[i].name + '　「' + v + '」')
+    if (end && state.notes[0] === state.notes[1])
+      notes.splice(0, 2, '「' + state.notes[0] + '」')
     panel(
       (end ? '<h2>出发日</h2>' : '') +
         '<div class="photo"><canvas id="pic" width="320" height="174"></canvas>' +
@@ -705,20 +937,20 @@ function paint() {
         '　·　潮汐镇</div>' +
         (end
           ? '<div class="sep">' +
-            state.notes.map((v, i) => '<p>' + p[i].name + '　「' + v + '」</p>').join('') +
+            notes.map(v => '<p>' + v + '</p>').join('') +
             '</div><strong>序章 完</strong>'
           : '') +
         '<div class="row">' +
         btn('save', '保存合照') +
-        btn('ok', end ? '返回标题' : wait, 'gold') +
+        btn('ok', end && !mine ? '进入第一章' : wait, 'gold') +
         '</div>',
     )
-    art.photo($('pic'), p, state.motto)
+    art.photo($('pic'), p, state.motto, end)
     $('ok').disabled = mine
     on('save', () => {
       const out = document.createElement('canvas')
       out.width = 960
-      out.height = end ? 750 : 620
+      out.height = 620 + notes.length * 56
       const g = out.getContext('2d')
       g.fillStyle = '#fff6d8'
       g.fillRect(0, 0, out.width, out.height)
@@ -728,14 +960,13 @@ function paint() {
       g.font = 'bold 32px sans-serif'
       g.textAlign = 'center'
       g.fillText(p[0].name + ' & ' + p[1].name + '　·　潮汐镇', 480, 582, 890)
-      if (end)
-        state.notes.forEach((v, i) => g.fillText(p[i].name + '　「' + v + '」', 480, 642 + i * 56, 890))
+      notes.forEach((v, i) => g.fillText(v, 480, 642 + i * 56, 890))
       const link = document.createElement('a')
       link.href = out.toDataURL()
       link.download = '潮汐镇的合照.png'
       link.click()
     })
-    on('ok', () => (end ? reset() : ok()))
+    on('ok', () => ok())
     return
   }
   if (k === 'signal') {
@@ -774,15 +1005,18 @@ function paint() {
     return
   }
   if (state.fight) {
+    clearTimeout(timer)
+    $('toast').hidden=true
     ui.innerHTML =
       '<div class="center card stack" id="loading"><h2>' +
-      (k === 'duel' ? '劲敌战' : '码头救援') +
+      (k === 'wildFight' ? a.trial || '野外对战 · ' + field.formName(a.key) : k === 'duel' ? '劲敌战' : k === 'gym' ? '枫桥道馆' : k === 'post' ? '邮路练习' : k === 'orchardBattle' ? '果园小径' : '码头救援') +
       '</h2><div id="progress"></div></div>'
+    if (k === 'wildFight') field.battleUI(ui,a,send)
     engine.update()
     return
   }
   const name = places[a.target][2]
-  const task = k === 'split' ? (me ? '取回灯芯' : '取回透镜') : a.goal
+  const task = k === 'split' ? (me ? '取回灯片' : '取回透镜') : a.goal
   ui.innerHTML =
     '<button class="mission" id="objective"><strong>' +
     (a.target === 'yard' ? '去广场会合' : task) +
@@ -798,6 +1032,9 @@ function paint() {
     if (near()) return ok()
     send('move', 'goal')
   })
+  bindStick()
+}
+function bindStick() {
   const pad = $('stick')
   function drag(e) {
     const b = pad.getBoundingClientRect(),
@@ -834,6 +1071,8 @@ function near() {
 }
 function update() {
   routeLabel()
+  tutorialTick()
+  if (state.scene.kind === 'field') return field.update(state, me)
   if ($('go')) {
     const a = state.scene
     $('go').textContent = state.ready[me]
@@ -852,16 +1091,18 @@ function update() {
       $('follow').textContent = (state.ready[1 - me] ? '已到 · 找 ' : '找 ') + state.players[1 - me].name
     }
   }
+  if (state.scene.kind === 'wildFight') field.updateBattle(state.scene)
   if (state.fight) engine.update()
 }
 $('world').onpointerdown = (e) => {
+  if ($('throwBall') && pause.hidden) return field.tap(e)
   if (!$('go') || state.ready[me] || !pause.hidden) return
-  const dest = art.position(e.clientX, e.clientY, state.scene.target)
+  const dest = art.position(e.clientX, e.clientY, state.scene.target, state.maple)
   if (dest === 'goal' && near()) ok()
   else if (dest) send('move', dest)
 }
 function steer() {
-  if (ui.querySelector('dialog[open]') || !$('go') || !pause.hidden || state.ready[me]) return
+  if (ui.querySelector('dialog[open]') || !$('stick') || !pause.hidden || state.ready[me]) return
   const down = (a, b) => Number(!!(pressed[a] || pressed[b]))
   const [dx, dy] = stick || [
     down('d', 'arrowright') - down('a', 'arrowleft'),
@@ -874,9 +1115,29 @@ function steer() {
 }
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
 window.onkeydown = (e) => {
+  if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
-  if (directions.includes(k) && $('go')) {
+  if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
+    $('tripButton').click()
+    return
+  }
+  if (k === 'b' && $('clock') && !e.repeat && !ui.querySelector('dialog[open]')) {
+    $('clock').click()
+    return
+  }
+  if (k === 'e' && $('inspectPlace') && !ui.querySelector('dialog[open]')) {
+    if (!e.repeat && !$('reel').hidden) $('reel').click()
+    else if (!e.repeat && !$('inspectPlace').hidden) $('inspectPlace').click()
+    return
+  }
+  if (k === ' ' && $('throwBall') && !ui.querySelector('dialog[open]')) {
+    e.preventDefault()
+    if (!e.repeat && !$('reel').hidden) $('reel').click()
+    else if (!e.repeat) $('throwBall').click()
+    return
+  }
+  if (directions.includes(k) && $('stick')) {
     e.preventDefault()
     if (!pressed[k]) {
       pressed[k] = true
@@ -891,6 +1152,7 @@ window.onkeydown = (e) => {
   }
 }
 window.onkeyup = (e) => {
+  if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
   if (pressed[k]) {
     delete pressed[k]
@@ -898,16 +1160,26 @@ window.onkeyup = (e) => {
   }
 }
 window.onblur = () => {
+  if (couchHost()) return couchHost().blur()
   pressed = {}
   stick = null
   if ($('stick')) $('stick').firstChild.style.transform = ''
   steer()
 }
 setInterval(steer, 88)
-let lastDraw = 0
+let lastDraw = 0, lastNow = 0
 function draw(now = 0) {
-  if (now - lastDraw >= (walking || state?.scene.dest ? 14 : 30) || !now) {
+  const interval = now - lastNow
+  lastNow = now
+  // 野外每帧都画（一帧约 1 ms），站着不动时野生伙伴、水面也一样顺；低画质才降到 30 帧。
+  const low = field.fx.quality === 'low'
+  const gap = state?.scene.kind === 'field' ? (low ? 30 : 0) : walking || state?.scene.dest ? 14 : 30
+  if (couchSeat || now - lastDraw >= gap || !now) {
+    const began = performance.now()
     if (!state?.fight || !engine.frame?.classList.contains('active')) art.draw(state, me)
+    // 喂给 fx 的是这一帧自己画了多久，不是两帧间隔：60 Hz 屏幕的间隔本来就有 16.7 ms，
+    // 偶尔一次卡顿（换区烘焙、GC）也不该把整局降到 low。持续超过 20 ms 才降，低于 9 ms 再升回来。
+    if (state?.scene.kind === 'field' && interval > 0 && interval < 250 && !document.hidden) field.fx.frame(performance.now() - began)
     if (state?.scene.kind === 'lobby' && !state.ready[me]) {
       const frame = Math.min(6, Math.max(0, Math.floor((now - previewStarted) / 110)))
       if (frame !== previewStep) {
@@ -920,6 +1192,7 @@ function draw(now = 0) {
   }
   requestAnimationFrame(draw)
 }
+let hudCache = [], hudAt = 0
 const engine = (window.prologueEngine = {
   frame: null,
   loaded: false,
@@ -958,6 +1231,12 @@ const engine = (window.prologueEngine = {
   push(msg) {
     if (this.loaded) this.frame.contentWindow.arenaPush(msg)
   },
+  pad(input) {
+    if (this.loaded)
+      this.frame.contentWindow.arenaPad?.({
+        nav: input.nav, ...input.press, hint: input.hint || '', color: couchSeat === 2 ? '8fe6ff' : 'ffe27a',
+      })
+  },
   sync({ fight, frame }) {
     if (this.loaded && this.started !== fight.id) {
       send('load')
@@ -969,7 +1248,7 @@ const engine = (window.prologueEngine = {
       const unit = frame.state.units[frame.state.active[frame.side]]
       const index = unit && state.players[me].team[unit.slot]
       const growth = state.journal?.[index]
-      frame.evolutionLocked = !growth || !!growth.gates[unit.evolution_stage - 1]
+      frame.evolutionLocked = state.explore || growth?.gates?.[unit?.evolution_stage - 1] !== 0
       if (this.loaded) this.push(frame)
       else this.buffer = frame
     }
@@ -1022,6 +1301,273 @@ const engine = (window.prologueEngine = {
     $('game').classList.toggle('combat', visible)
   },
 })
+// ---- 同屏双人：手柄输入 ----
+// couch.js 每帧送来 {x, y, nav, press:{a,b,x,y,lb,rb,lt,rt,back,start}}。nav 已带长按连发。
+let padWalking = false, padSentAt = 0, padArenaHint = '', padRetreatAt = 0, padSneak = false
+function tapIf(id) {
+  const el = $(id)
+  if (!el || !pad.visible(el)) return false
+  el.click()
+  return true
+}
+// 同屏模式的按键提示：野外按钮挂键位角标，菜单底部挂一行操作说明。只改 data 属性，界面重绘后下一帧自动补上。
+// 顺序和 padField 一致：同一个键按列表找第一个看得见的按钮；那个按钮已被别的键占了就不再标（比如收线时 X 和 A 都是收线）。
+// 野外四个面板：手记、队伍、背包、地图。Start 打开第一个，菜单里肩键依次翻。
+const PANELS = ['tripButton', 'wildBook', 'clock', 'atlas']
+const PAD_KEYS = [
+  ['A', ['reel', 'acceptTrip', 'inspectPlace', 'counter', 'go', 'ok']],
+  ['B', ['declineTrip']],
+  ['X', ['reel', 'throwBall']],
+  ['Y', ['challenge']],
+  ['LB', ['sneak']],
+  ['Start', PANELS],
+]
+let badged = []
+function padBadges(on) {
+  const next = new Map()
+  if (on)
+    for (const [key, ids] of PAD_KEYS) {
+      const el = ids.map($).find(pad.visible)
+      if (el && !next.has(el)) next.set(el, key)
+    }
+  // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
+  const act = [...next].find(([, key]) => key === 'A')?.[0]
+  field.couchPrompt(act ? 'A ' + act.textContent.replace(/\s+/g, ' ').trim().slice(0, 10) : '')
+  for (const el of badged) if (!next.has(el)) delete el.dataset.pad
+  for (const [el, key] of next)
+    if (el.dataset.pad !== key) {
+      el.dataset.pad = key
+      if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
+    }
+  badged = [...next.keys()]
+}
+let hintBar = null
+function padHint(root, text) {
+  if (!hintBar) {
+    hintBar = document.createElement('div')
+    hintBar.id = 'padHint'
+    document.body.appendChild(hintBar)
+  }
+  // 模态对话框在顶层，页面里的提示条会被盖住，所以对话框的提示写在它自己身上。
+  const inDialog = root?.tagName === 'DIALOG'
+  if (inDialog && root.dataset.padHint !== text) root.dataset.padHint = text
+  const bar = inDialog ? '' : text
+  if (hintBar.textContent !== bar) hintBar.textContent = bar
+  hintBar.hidden = !bar
+}
+function padField(p) {
+  const e = p.press
+  if (e.a) tapIf('reel') || tapIf('acceptTrip') || tapIf('inspectPlace') || tapIf('counter') || tapIf('go') || tapIf('ok')
+  if (e.b) tapIf('declineTrip')
+  if (e.x) tapIf('reel') || tapIf('throwBall')
+  if (e.y) tapIf('challenge')
+  // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
+  const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
+  if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
+  if (!p.held?.lb) padSneakOff()
+  if (e.start) {
+    const first = panelsReady()[0]
+    if (first) $(first).click()
+  }
+}
+function padSneakOff() {
+  if (!padSneak) return
+  // 不看按钮是否可见：进屋或钓鱼时潜行键被藏起来，也必须把潜行关掉。
+  padSneak = false
+  const el = $('sneak')
+  if (el) el.click()
+  else send('sneak')
+}
+function padMenu(root, p) {
+  const list = pad.candidates(root)
+  let cur = pad.marked()
+  if (cur && !root.contains(cur)) cur = null
+  if (!cur) {
+    cur = pad.preferred(list)
+    if (cur) pad.mark(cur)
+  }
+  // 只剩次要按钮（如重连时的「返回标题」）时不给默认焦点，免得误按 A；按十字键才选中。
+  if (p.nav && !cur && list[0]) {
+    pad.mark((cur = list[0]))
+    beep(640, 0.04, 0, 0.04)
+  } else if (p.nav && cur) {
+    const next = pad.step(list, cur, p.nav)
+    if (next) {
+      pad.mark(next)
+      beep(640, 0.04, 0, 0.04)
+    }
+  }
+  const e = p.press
+  const dlg = root.tagName === 'DIALOG' ? root : null
+  const back = list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()))
+  padBadges(false)
+  if (list.length)
+    padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (currentPanel() || root.querySelector('.tripTabs') ? ' · LB/RB 翻页' : '') + (currentPanel() ? ' · Start 关闭' : ''))
+  else {
+    if (dlg) delete dlg.dataset.padHint
+    padHint(null, '')
+  }
+  if (e.a && cur) cur.click()
+  if (e.b) {
+    if (back) back.click()
+    else if (dlg) dlg.close()
+  }
+  // 肩键翻页：先在本页的分页标签里走，走到头就换到下一个面板（手记 → 队伍 → 背包 → 地图）。
+  const strip = root.querySelector('.tripTabs')
+  const panel = currentPanel()
+  if (e.lb || e.rb) {
+    const dir = e.rb ? 1 : -1
+    // 只认真正的分页标签（id 以 Tab / Page 结尾）。队伍页的同一行里还有「自动编队」「寄存」这类操作按钮，不能被肩键点到。
+    const tabs = strip ? [...strip.querySelectorAll('button')].filter(t => /(Tab|Page)$/.test(t.id) && pad.visible(t)) : []
+    const at = tabs.findIndex(t => t.classList.contains('gold') || t.getAttribute('aria-selected') === 'true')
+    const inside = at >= 0 && tabs[at + dir]
+    if (inside) tabs[at + dir].click()
+    else if (panel) switchPanel(panel, dir)
+    else if (tabs.length) tabs[at < 0 ? (dir > 0 ? 0 : tabs.length - 1) : (at + dir + tabs.length) % tabs.length].click()
+  }
+  if (e.start && panel) $('fieldSheet').close()
+}
+// 野外的四个面板共用一个对话框，按里面的内容认出现在开着哪个。
+function currentPanel() {
+  const sheet = $('fieldSheet'), body = $('sheetBody')
+  if (!sheet?.open || !body) return ''
+  if (body.querySelector('#guide')) return 'tripButton'
+  if (body.querySelector('#fullMap')) return 'atlas'
+  if (body.querySelector('#camp, #inventory')) return 'clock'
+  if (body.querySelector('#wildList, #crew')) return 'wildBook'
+  return ''
+}
+function panelsReady() {
+  return PANELS.filter(id => {
+    const el = $(id)
+    return el && !el.hidden && !el.disabled && !el.closest('[hidden]')
+  })
+}
+function switchPanel(from, dir) {
+  const list = panelsReady()
+  if (!list.length) return
+  const at = list.indexOf(from)
+  const next = list[at < 0 ? 0 : (at + dir + list.length) % list.length]
+  if (next === from) return
+  $('fieldSheet').close()
+  pad.clear()
+  $(next).click()
+  beep(640, 0.04, 0, 0.04)
+}
+function padInput(p) {
+  if (!state) {
+    const root = [...ui.querySelectorAll('dialog[open]')].pop() || ui
+    return padMenu(root, p)
+  }
+  if (!p.held?.lb) padSneakOff()
+  if (state.fight && engine.frame?.classList.contains('active')) {
+    // 战斗里：A/B/X/Y 各出一张手牌、LB 出绝招（交给战场），左右换一组牌；按住 Start 0.8 秒撤退。
+    padBadges(false)
+    padHint(null, '')
+    padSneakOff()
+    // 只认战斗中新按下的 Start；撤退过一次就锁住，松开前不再触发。
+    const now = performance.now()
+    if (!p.held?.start) padRetreatAt = 0
+    else if (p.press.start && pad.visible($('retreat'))) padRetreatAt = now
+    else if (padRetreatAt > 0 && now - padRetreatAt >= 800) {
+      padRetreatAt = -1
+      tapIf('retreat')
+    }
+    // 战场里出牌区上方的提示按当前能做的事拼出来；变了就推一次。
+    const hint = ['A/B/X/Y 出牌', 'LB 绝招']
+    if (pad.visible($('retreat'))) hint.push(padRetreatAt > 0 ? '继续按住…撤退' : '按住 Start 撤退')
+    const text = hint.join(' · ')
+    const e = p.press
+    if (tut && (e.a || e.b || e.x || e.y || e.lb)) tut.step({ type: 'card' })
+    if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {
+      padArenaHint = text
+      engine.pad({ nav: p.nav, press: { a: e.a, b: e.b, x: e.x, y: e.y, lb: e.lb }, hint: text })
+    }
+    return
+  }
+  padArenaHint = ''
+  padRetreatAt = 0
+  if (tut) {
+    if (p.press.rb) tut.step({ type: 'next' })
+    if (!!p.held?.b !== tutBack) tut.step({ type: 'back', down: (tutBack = !!p.held?.b) })
+  }
+  const dlg = [...ui.querySelectorAll('dialog[open]')].pop()
+  const free = !dlg && pause.hidden && $('stick') && !state.ready[me]
+  if (free) {
+    const mag = Math.hypot(p.x, p.y)
+    // 量化到 16 个方向。方向只更新 stick，由每 88ms 一次的 steer 发出；只有起步和停下立刻发送，
+    // 且两次立即发送至少隔 120ms，摇杆抖动也不会超出服务器每秒 45 条的限流。
+    let next = null
+    if (mag > (padWalking ? 0.22 : 0.32)) {
+      const angle = Math.round(Math.atan2(p.y, p.x) / (Math.PI / 8)) * (Math.PI / 8)
+      next = [Math.round(Math.cos(angle) * 100) / 100, Math.round(Math.sin(angle) * 100) / 100]
+    }
+    if (next || padWalking) {
+      const started = !!next !== padWalking
+      stick = next
+      padWalking = !!next
+      $('stick').firstChild.style.transform = next ? 'translate(' + next[0] * 31 + 'px,' + next[1] * 31 + 'px)' : ''
+      const now = performance.now()
+      if (started && now - padSentAt >= 120) {
+        padSentAt = now
+        steer()
+      }
+    }
+    pad.clear()
+    padBadges(true)
+    padHint(null, '')
+    return padField(p)
+  }
+  if (padWalking) {
+    padWalking = false
+    stick = null
+    steer()
+  }
+  padMenu(dlg || (pause.hidden ? ui : pause), p)
+}
+window.couchApi = {
+  info() {
+    return {
+      code,
+      me,
+      online: !!ws,
+      joined: !!(ws && state),
+      kind: state?.scene.kind || '',
+      fight: !!(state?.fight && engine.frame?.classList.contains('active')),
+      field: state?.scene.kind === 'field' ? field.couchInfo() : null,
+      menu: !!ui.querySelector('dialog[open]') || !pause.hidden,
+    }
+  },
+  join(room) {
+    if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
+  },
+  leave() {
+    if (ws) reset()
+  },
+  input: padInput,
+  // 合屏时上层画面要给下层的按钮留出空洞，这里报出本页可见按钮的位置（CSS 像素）。
+  hud() {
+    // 每 250 ms 才重新量一次：getBoundingClientRect / getComputedStyle 会强制重排。
+    const at = performance.now()
+    if (at - hudAt < 250) return hudCache
+    hudAt = at
+    const out = (hudCache = [])
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint')) {
+      if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
+      // 禁用的按钮也看得见，同样要露出来。
+      if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
+      const r = el.getBoundingClientRect()
+      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height])
+    }
+    return out
+  },
+  camera(c) {
+    field.couchCamera(c)
+  },
+  half(side) {
+    if ((document.body.dataset.half || '') !== side) document.body.dataset.half = side
+  },
+}
 async function boot() {
   try {
     const data = await (await fetch('./info.json')).json()
@@ -1036,7 +1582,9 @@ async function boot() {
     }
     places = data.places
     partners = data.partners
+    loadDiscoveries()
     await art.init(data)
+    if (couchSeat === 2) $('sound').hidden = true
   } catch {
     panel('<p>素材加载中断</p>' + btn('reload', '重新载入'))
     on('reload', () => location.reload())
@@ -1052,3 +1600,53 @@ window.addEventListener('hashchange', () => {
   const room = location.hash.slice(1).toUpperCase()
   if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
 })
+
+// —— 新手教程 ——
+// 第一次进野外时按输入方式各教一遍：移动、互动、潜行、投球或对战、菜单、出牌。
+// 键盘、触屏、手柄最终都会点到同一批按钮，所以在 document 上捕获点击就能认出玩家做了什么。
+let tut = null, tutBack = false, tutFrom = null, tutKey = ''
+const TUT_CLICKS = {
+  inspectPlace: 'interact', counter: 'interact', reel: 'interact',
+  sneak: 'sneak', throwBall: 'throw', challenge: 'battle',
+  tripButton: 'menu', wildBook: 'menu', clock: 'menu', atlas: 'menu',
+}
+document.addEventListener('click', (e) => {
+  const id = tut && e.target.closest?.('button')?.id
+  if (id && TUT_CLICKS[id]) tut.step({ type: TUT_CLICKS[id] })
+}, true)
+function inputKind() {
+  if (couchSeat) return 'couch' + couchSeat
+  if ([...(navigator.getGamepads?.() || [])].some(Boolean)) return 'pad'
+  return matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard'
+}
+function beginTutorial() {
+  if (tut) return
+  const kind = inputKind()
+  tutKey = 'controls.' + kind + (couchSeat === 2 ? '.2' : '')
+  if (tutorialSeen(tutKey)) return
+  tutFrom = null
+  tut = startTutorial({
+    input: kind,
+    // 竖屏手机左上角是地图、队伍、背包，教程卡放到下面（tutorial.css 会让开摇杆和动作按钮）。
+    position: innerWidth < 700 ? 'bottom' : 'top',
+    onDone: () => {
+      markTutorialSeen(tutKey)
+      tut = null
+    },
+  })
+}
+function tutorialTick() {
+  const root = document.querySelector('.tut-root')
+  if (!tut || !root) return
+  // 只在野外和野战里显示；对话、结算、菜单之外的场景先藏起来，回到野外接着教。
+  const kind = state.scene.kind
+  root.hidden = !(kind === 'field' || state.fight)
+  const pos = state.players[me]?.pos
+  if (kind === 'field' && pos) {
+    tutFrom ??= pos.slice()
+    if (Math.hypot(pos[0] - tutFrom[0], pos[1] - tutFrom[1]) > 24) tut.step({ type: 'move' })
+  }
+}
+
+// 浏览器要求先有一次用户操作才能出声：第一次点击或按键时解锁音频。
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (enabled) audio.unlock() }, { once: true, capture: true })

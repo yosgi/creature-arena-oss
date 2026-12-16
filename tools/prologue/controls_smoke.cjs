@@ -14,7 +14,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     const step = (k) => p.waitForSelector('#ui[data-kind="' + k + '"]')
     const state = []
     // This test reads snapshots from the socket. The direct channel has
-    // separate coverage in direct_smoke and browser_smoke --direct.
+    // separate coverage in direct_smoke.
     await p.addInitScript(() => { window.RTCPeerConnection = undefined })
     p.on('websocket', (ws) =>
       ws.on('framereceived', (f) => {
@@ -26,8 +26,21 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
       console.error(err)
       process.exitCode = 1
     })
-    await p.goto(url)
-    await p.tap('#create')
+    const legacy = new URL(url)
+    legacy.searchParams.set('chapter','1')
+    legacy.searchParams.set('lang','zh')
+    await p.goto(legacy.href)
+    await p.waitForSelector('#explore')
+    assert.equal(new URL(p.url()).search,'?lang=zh')
+    assert.equal(await p.locator('#create').count(),0)
+    assert.doesNotMatch(await p.innerText('.home'), /剧情冒险|第一章|第二章/)
+    await shot('home')
+    await p.tap('#journal', { trial: true })
+    await p.setViewportSize({ width: 667, height: 375 })
+    await shot('home-wide')
+    await p.tap('#explore', { trial: true })
+    await p.setViewportSize({ width: 320, height: 568 })
+    await p.tap('#explore')
     await p.waitForSelector('#solo')
     // Each slot has its own look. Verify that the full figure fits even at the
     // highest point of a step, and that the two story portraits are distinct.
@@ -70,20 +83,30 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     await p.waitForTimeout(750)
     await shot('lobby')
     await p.tap('#solo')
-    await step('talk')
-    assert.equal(await p.locator('.dialog small').count(), 0)
-    await shot('talk')
-    await p.setViewportSize({ width: 667, height: 375 })
-    await p.waitForTimeout(250)
-    await shot('wide-talk')
-    await p.locator('#ok').tap({ trial: true, timeout: 2500 })
-    await p.setViewportSize({ width: 320, height: 568 })
-    await p.waitForTimeout(250)
-    await p.tap('.dialog p')
-    await p.waitForSelector('[data-step="2"]')
-    await p.waitForTimeout(220)
-    await p.keyboard.press('Space')
-    await step('walk')
+    await step('pick')
+    for (const [width, height] of [
+      [320, 568],
+      [667, 375],
+      [390, 844],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await p.waitForTimeout(340)
+      const grid = await p.locator('#grid').boundingBox()
+      const ok = await p.locator('#ok').boundingBox()
+      assert.ok(grid.height > 62 && ok.y + ok.height <= height && ok.y >= grid.y + grid.height)
+      await p.tap('#pick17')
+      assert.equal(await p.isVisible('#detail'), false)
+      assert.equal(await p.locator('.picker-top small').count(), 0)
+      await shot('pick' + width)
+      await p.tap('#pick3')
+      assert.equal(await p.locator('.picks .selected').count(), 1)
+      assert.equal(await p.locator('.picks .selected').getAttribute('id'), 'pick3')
+    }
+    await p.tap('#ok')
+    await step('field')
+    assert.equal(state.at(-1).explore,true)
+    assert.deepEqual(state.at(-1).players[0].owned,[3])
+    await shot('town')
     const latest = () => state.at(-1).players[0].pos
     const [x, y] = latest()
     const friend = state.at(-1).players[1].pos
@@ -105,47 +128,11 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     await p.mouse.up()
     await p.waitForTimeout(240)
     assert.ok(latest()[1] > y + 12)
-    await p.tap('#objective')
-    await p.waitForFunction(() => document.querySelector('#go')?.classList.contains('arrived'))
-    await shot('arrival')
-    await p.tap('#go')
-    await step('talk')
-    await p.tap('#ok')
-    await step('pick')
-    for (const [width, height] of [
-      [320, 568],
-      [667, 375],
-      [390, 844],
-    ]) {
-      await p.setViewportSize({ width, height })
-      await p.waitForTimeout(340)
-      const grid = await p.locator('#grid').boundingBox()
-      const ok = await p.locator('#ok').boundingBox()
-      assert.ok(grid.height > 62 && ok.y + ok.height <= height && ok.y >= grid.y + grid.height)
-      await p.tap('#pick17')
-      assert.equal(await p.isVisible('#detail'), false)
-      assert.equal(await p.locator('.picker-top small').count(), 0)
-      await shot('pick' + width)
-      await p.tap('#pick3')
-      assert.equal(await p.locator('.picks .selected').count(), 1)
-      assert.equal(await p.locator('.picks .selected').getAttribute('id'), 'pick3')
-    }
-    await p.tap('#ok')
-    await step('talk')
-    assert.deepEqual(state.at(-1).players[0].owned, [3])
+    await shot('walking')
+    await p.tap('#atlas')
+    await p.locator('#exits button').filter({hasText:'海风研究所'}).tap()
+    await p.waitForFunction(()=>document.querySelector('#ui.indoors #atlas:not(:disabled)'))
     await shot('lab')
-    await p.tap('#ok')
-    await step('walk')
-    await p.tap('#go')
-    for (let i = 0; i < 4; i++) {
-      await p.waitForTimeout(780)
-      await shot('walking' + i)
-    }
-    await p.waitForFunction(() => document.querySelector('#go')?.classList.contains('arrived'))
-    await p.tap('#go')
-    await step('talk')
-    await p.waitForTimeout(550)
-    await shot('lamp')
     console.log('CONTROL PASS')
   } finally {
     await browser.close()

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <meta name="theme-color" content="#102b3c" />
+    <title>潮汐镇 · 同屏双人</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin:0; height:100%; overflow:hidden; background:#10272c; font:14px/1.5 system-ui,'PingFang SC',sans-serif; color:#fff6d5 }
+      iframe { position:fixed; top:0; height:100%; border:0; background:transparent }
+      body.fixed #p1 { left:0; width:50% }
+      body.fixed #p2 { left:50%; width:50% }
+      body.fixed::after { content:''; position:fixed; left:calc(50% - 2px); top:0; bottom:0; width:4px; background:#0c1c24; box-shadow:0 0 0 1px #ffe9a655; z-index:3; pointer-events:none }
+      body.merged #p1, body.merged #p2 { left:0; width:100% }
+      body.merged #p2 { pointer-events:none; z-index:2 }
+      #pads { position:fixed; left:50%; bottom:10px; transform:translateX(-50%); z-index:4; display:flex; gap:10px; pointer-events:none; transition:opacity .6s }
+      #pads span { align-self:center; background:#122b41e6; border:1px solid #fff4bf50; border-radius:14px; padding:4px 12px; font-size:12px; white-space:nowrap }
+      #pads span:first-child { color:#ffe58a } #pads span:last-child { color:#9beaff }
+      #pads em { font-style:normal; text-align:center; line-height:1.7; font-size:12px; background:#122b41e6; border-radius:14px; padding:4px 12px; white-space:nowrap; color:#e9e2c8 }
+      #pads.quiet { opacity:0 }
+    </style>
+    <link rel="stylesheet" href="./tv.css" />
+  </head>
+  <body class="fixed">
+    <iframe id="p1" title="1P" src="./?couch=1" allow="autoplay; gamepad"></iframe>
+    <iframe id="p2" title="2P" src="./?couch=2" allow="autoplay; gamepad"></iframe>
+    <div id="pads"><span id="pad1">1P · 键盘</span><em>摇杆移动 · A 互动 · B 取消 · X 投球 · Y 对战 · 按住 LB 潜行 · Start 菜单（LB/RB 翻页）<br />战斗：A/B/X/Y 出牌 · LB 绝招 · 按住 Start 撤退 · Back 再看这张说明</em><span id="pad2">2P · 键盘</span></div>
+    <script type="module" src="./couch.js"></script>
+  </body>
+</html>

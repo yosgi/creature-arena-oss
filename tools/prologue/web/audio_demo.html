@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio demo</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #10202a; color: #e8f2ee; }
+  h2 { font-size: 15px; margin: 18px 0 8px; color: #ffda8b; }
+  button { margin: 3px; padding: 6px 10px; border: 0; border-radius: 6px; background: #2c4a56; color: #fff; cursor: pointer; }
+  button:hover { background: #3d6676; }
+  button.on { background: #e0a43a; color: #10202a; }
+  label { margin-right: 14px; display: inline-block; }
+  select, input { vertical-align: middle; }
+  pre { background: #0a161d; padding: 8px; border-radius: 6px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>程序化音频演示</h1>
+<button id="unlock">开始（解锁音频）</button>
+<button id="toggle">声音 开</button>
+
+<h2>音量</h2>
+<label>总 <input id="vMaster" type="range" min="0" max="1" step="0.01"></label>
+<label>音乐 <input id="vMusic" type="range" min="0" max="1" step="0.01"></label>
+<label>音效 <input id="vSfx" type="range" min="0" max="1" step="0.01"></label>
+
+<h2>音乐场景</h2>
+<label>模式 <select id="mode"></select></label>
+<label>区域 <select id="region"></select></label>
+<label><input id="night" type="checkbox"> 夜晚</label>
+<label>天气 <select id="rain"><option value="">晴</option><option value="1">雨</option><option value="storm">雷雨</option></select></label>
+<button id="stopMusic">停止音乐</button>
+<button id="duck">闪避 0.6 / 2s</button>
+
+<h2>音效</h2>
+<div id="cues"></div>
+<label>脚步地面 <select id="surface"><option>grass</option><option>sand</option><option>stone</option><option>wood</option><option>water</option></select></label>
+<button id="burst">连发 500 个音效（压力测试）</button>
+
+<h2>状态</h2>
+<pre id="stats"></pre>
+
+<script type="module">
+import { createAudio, CUES, MODES, FAMILIES, REGION_FAMILY } from './audio.js'
+
+const $ = id => document.getElementById(id)
+const audio = createAudio({ role: 'primary', meter: true, debug: true })
+window.audio = audio // 方便在控制台 / 无头测试里调用
+
+const names = ['雾松林','北风山','月见洞','赤岩谷','常青林','风车草原','牧场','星落湖','岩岸','潮汐镇','白沙滩','沉船湾']
+MODES.forEach(m => $('mode').add(new Option(m, m)))
+$('mode').value = 'field'
+FAMILIES.forEach(f => $('region').add(new Option('族：' + f, f)))
+names.forEach((n, i) => $('region').add(new Option(i + ' ' + n + '（' + REGION_FAMILY[i] + '）', String(i))))
+
+const scene = () => {
+  const r = $('region').value
+  return { mode: $('mode').value, region: /^\d+$/.test(r) ? Number(r) : r, night: $('night').checked, rain: $('rain').value === 'storm' ? 'storm' : !!$('rain').value }
+}
+const applyScene = () => audio.music(scene())
+for (const id of ['mode', 'region', 'night', 'rain']) $(id).onchange = applyScene
+
+const vols = audio.getVolumes()
+$('vMaster').value = vols.master; $('vMusic').value = vols.music; $('vSfx').value = vols.sfx
+$('vMaster').oninput = e => audio.setVolumes({ master: +e.target.value })
+$('vMusic').oninput = e => audio.setVolumes({ music: +e.target.value })
+$('vSfx').oninput = e => audio.setVolumes({ sfx: +e.target.value })
+
+$('unlock').onclick = async () => { await audio.unlock(); applyScene() }
+const showToggle = () => { $('toggle').textContent = audio.isEnabled() ? '声音 开' : '声音 关'; $('toggle').classList.toggle('on', audio.isEnabled()) }
+$('toggle').onclick = () => { audio.unlock(); audio.setEnabled(!audio.isEnabled()); showToggle() }
+showToggle()
+$('stopMusic').onclick = () => audio.music(null)
+$('duck').onclick = () => audio.duck(0.6, 2)
+
+let wob = 0
+for (const cue of CUES) {
+  const b = document.createElement('button')
+  b.textContent = cue
+  b.onclick = () => {
+    audio.unlock()
+    const o = cue === 'step' ? { surface: $('surface').value } : cue === 'wobble' ? { index: (wob++ % 3) + 1 } : cue === 'hit' ? { strength: Math.random() } : {}
+    audio.play(cue, o)
+  }
+  $('cues').append(b)
+}
+$('burst').onclick = () => { for (let i = 0; i < 500; i++) audio.play(CUES[i % CUES.length]) }
+
+setInterval(() => { $('stats').textContent = JSON.stringify(audio.stats(), null, 1) }, 250)
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 import unittest
 
 from rooms import Room
+from growth import thresholds
 from story import STORY, stage, land
 import math
 
@@ -88,7 +89,7 @@ class SingleTrainer(unittest.TestCase):
             kind = scene['kind']
             def action(key, value=None):
                 self.g.act(0, dict(rev=self.g.revision, action=key, value=value))
-            if kind in ('walk', 'split'):
+            if kind in ('walk', 'split','search'):
                 action('move', 'goal')
                 for _ in range(180):
                     self.g.tick(.075)
@@ -97,10 +98,7 @@ class SingleTrainer(unittest.TestCase):
             elif kind=='pick':
                 action('ok', [0])
                 self.assertEqual(self.g.players[1]['partner'], 1)
-            elif kind=='recruit':
-                action('ok',[0,12,16])
-                self.assertEqual(len(self.g.players[1]['team']),3)
-            elif kind=='vote':
+            elif kind in ('vote','ticket','inspect','homeChoice'):
                 action('ok', 1)
             elif kind=='signal':
                 action('lamp', 1)
@@ -109,24 +107,62 @@ class SingleTrainer(unittest.TestCase):
                     s = self.g.view(0)['scene']
                     self.assertEqual(s['done'],turn)
                     action('lamp',s['color'] if s['role']=='read' else s['lit'][0])
-            elif kind in ('duel','rescue'):
+            elif kind=='rails':
+                from session import TRACK
+                for tile in (0,1,4,5):
+                    for _ in range(3):
+                        if self.g.track[tile]!=TRACK[tile]: action('turn',dict(tile=tile,angle=self.g.track[tile]))
+                self.assertTrue(self.g.view(0)['scene']['connected'])
+                action('ok')
+            elif kind in ('duel','rescue','gym','post','orchardBattle'):
                 self.assertTrue(self.g.fight.spec['solo'])
+                self.assertEqual(self.g.fight.spec['picks'],[['charmander'],['squirtle']])
                 self.assertEqual(self.g.fight.meta['loaded'], [False,True])
                 self.assertEqual(self.g.fight.meta['mounted'], [False,True])
                 self.g.go(index+1)
             elif kind=='end':
+                self.assertEqual(len(self.g.tickets),2)
                 self.assertEqual(len(self.g.notes),2)
             else:
                 action('ok')
 
 
 class SoloBattle(unittest.IsolatedAsyncioTestCase):
+    async def test_low_level_allies_and_opponents_stay_in_base_form(self):
+        for kind in ('duel','gym'):
+            game=Room().game
+            game.start_solo(game.revision,dict(name='小林',look=0))
+            game.go(stage('pick'))
+            game.choose(0,[0])
+            game.go(stage(kind))
+            battle=game.fight
+            try:
+                battle.action(0,'load',None)
+                await game.advance_match()
+                battle.action(0,'mount',battle.id)
+                for _ in range(225):
+                    await game.advance_match()
+                    frame=battle.frame(0)
+                    self.assertNotIn('evolve',[c['kind'] for c in frame['state']['hand']])
+                    for unit in frame['state']['units'].values():
+                        self.assertEqual(unit['evolution_stage'],1)
+                    if battle.winner: break
+                self.assertGreater(frame['state']['elapsed'],8)
+                self.assertEqual(game.view(0)['journal'][0]['level'],1)
+            finally:
+                proc=battle.process
+                battle.close()
+                if proc:await proc.wait()
+
     async def test_godot_controls_the_rival_and_the_ally(self):
         for kind in ('duel','rescue'):
             game = Room().game
             game.start_solo(game.revision, dict(name='小林',look=0))
             for i,trainer in enumerate(game.players):
                 trainer.update(owned=[i],team=[i],partner=i)
+            # Test the AI with a legal card from the start, independent of when
+            # incoming damage happens to be high enough to trigger a shield.
+            game.books[1].earn([1],thresholds(1)[4])
             game.go(STORY.index(dict(kind=kind)))
             battle = game.fight
             try:
@@ -140,6 +176,7 @@ class SoloBattle(unittest.IsolatedAsyncioTestCase):
                     if state['battle_report']['seats'][other]['cards']>0:
                         break
                 self.assertGreater(state['battle_report']['seats'][other]['cards'],0)
+                self.assertEqual(state['units'][battle.frame(0)['side']+'_0']['evolution_stage'],1)
                 self.assertEqual(state['battle_report']['seats'][battle.frame(0)['side']]['cards'],0)
             finally:
                 proc = battle.process

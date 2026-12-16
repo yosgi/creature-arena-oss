@@ -10,9 +10,11 @@ PROJECT=Path(__file__).resolve().parents[2]
 SLOTS=asyncio.Semaphore(4)
 
 class Match:
-    def __init__(self,coop,picks,solo=False):
-        self.spec=dict(coop=coop,picks=picks,solo=solo)
-        self.gates=[[],[]]
+    def __init__(self,picks,solo,*,opponents,gates,retry_balls):
+        self.assist=[False,False]
+        self.phase=False
+        self.spec=dict(coop=bool(opponents),opponents=opponents,picks=picks,solo=solo,
+                       gates=gates,retry_balls=retry_balls)
         self.process=None
         self.id=secrets.token_hex(8)
         self.log=Path(os.environ.get('PROLOGUE_DATA',PROJECT/'build/prologue-battle'))/('ref-'+self.id+'.log')
@@ -66,7 +68,7 @@ class Match:
         if self.frames and self.meta['count']>0:
             self.meta['count']=max(0,round(self.meta['count']-.075,3))
             return
-        self.write(dict(cards=self.inbox,gates=self.gates,delta=.075 if self.frames else 0))
+        self.write(dict(cards=self.inbox,assist=self.assist,delta=.075 if self.frames else 0))
         self.inbox=[]
         await proc.stdin.drain()
         while True:
@@ -74,6 +76,7 @@ class Match:
             if not raw:raise EOFError('battle child exited')
             if raw.startswith(b'@battle'):break
         reply=json.loads(raw[7:])
+        self.phase=reply.get('phase',False)
         self.frames=reply['packets']
         for frame in self.frames:frame['id']=self.id
         self.winner=reply['winner']

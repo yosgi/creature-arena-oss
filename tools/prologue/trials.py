@@ -1,0 +1,102 @@
+"""One referee and one authoritative outcome, even when two browsers are playing."""
+from bridge import Match
+from growth import REQUIREMENTS
+from field_data import unit,ROOT
+from encounter import member
+
+
+# Health multiplier for the featured opponent of each challenge kind.
+# A spot may override it with 'power'; balance_report.py --battles checks the result.
+POWER={'boss':2.3,'gym':1.35,'legend':1.9,'elite':3.0}
+
+
+def opponent(form,level):
+    return dict(member(ROOT[form],level,-1),form=form,rank=5)
+
+
+def set_parties(game,parties):
+    game.spec['parties']=parties
+    game.spec['picks']=[[m['family'] for m in team] for team in parties[:2]]
+    game.spec['opponents']=[[m['family'] for m in team] for team in parties[2:]]
+    game.spec['gates']=[list(REQUIREMENTS) for _ in parties]
+
+
+# Like the arena, a battle uses three: the lead and the next two in the party order.
+# The rest of the six travel along but sit out, so choosing who goes first matters.
+BATTLE_SIZE=3
+
+
+def active_slots(field,i):
+    first=field.players[i]['slot']
+    return ([first]+[n for n in field.party[i] if n!=first])[:BATTLE_SIZE]
+
+
+class Trial:
+    def __init__(self,field,host,spot,team):
+        self.site=spot
+        self.host=host
+        self.duel=spot['kind']=='duel'
+        self.coop=not self.duel and team
+        self.seats=[host,1-host] if team else [host]
+        self.slots={i:active_slots(field,i) for i in self.seats}
+        parties=[[unit(field.books[i][n]) for n in self.slots[i]] for i in self.seats]
+        if self.duel:
+            self.foe=field.books[1-host][self.slots[1-host][0]]
+        else:
+            self.foe=opponent(spot['form'],spot['level'])
+            power=spot.get('power',POWER[spot['kind']])
+            if field.helped(spot['id']):power*=.75
+            opponents=[unit(self.foe,power)]
+            for form in spot.get('bench',[]):
+                opponents.append(unit(opponent(form,spot.get('bench_level',spot['level']))))
+            parties.append(opponents)
+            if team:
+                ally=spot.get('ally','eevee')
+                parties.append([unit(opponent(ally,spot['level']),1.4)])
+        self.game=Match([],field.solo or not team,opponents=['coop'] if self.coop else [],
+                        gates=[],retry_balls=0)
+        set_parties(self.game,parties)
+        if not self.duel:
+            if spot.get('terrain') and not field.helped(spot['id']):
+                self.game.spec['terrain']=spot['terrain']
+            if spot['kind'] in ('boss','legend'):
+                self.game.spec['phase']=spot['terrain']
+        self.game.meta['count']=2
+        self.loading=0
+        self.outcome=None
+        self.retreated=None
+        self.used={i:{self.slots[i][0]} for i in self.seats}
+
+    def meta(self,i):
+        m=self.game.meta.copy()
+        if i!=self.host:
+            m.update(loaded=m['loaded'][::-1],mounted=m['mounted'][::-1])
+        return m
+
+    def scene(self,i):
+        return dict(kind='wildFight',trial=self.site['name'],key=self.foe['form'],
+                    duel=self.duel,phase=self.game.phase,coop=self.coop,ending=self.outcome)
+
+    def act(self,i,action,value):
+        if self.outcome or self.retreated is not None or self.game.winner:return
+        if action=='retreat':
+            self.retreated=i
+        elif action in ('card','load','mount'):
+            self.game.action(self.seats.index(i),action,value)
+
+    async def tick(self,rng):
+        if self.retreated is not None:
+            return 'retreat'
+        if not all(self.game.meta['mounted']):
+            self.loading+=.075
+            if self.loading>90:return 'error'
+        else:self.loading=0
+        await self.game.tick()
+        for j,i in enumerate(self.seats):
+            frame=self.game.frame(j)
+            if frame:
+                uid=frame['state']['active'].get(frame['side'])
+                if uid:self.used[i].add(self.slots[i][frame['state']['units'][uid]['slot']])
+        if self.game.winner:
+            self.outcome=self.game.winner
+            return self.outcome

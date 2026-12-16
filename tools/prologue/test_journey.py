@@ -1,0 +1,364 @@
+import tempfile
+from pathlib import Path
+import unittest
+from collections import Counter
+from unittest.mock import patch
+from rooms import Room,join,leave
+from test_growth import Peer
+from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES
+from encounter import member
+from journey import DUEL
+from field_data import CATALOG
+import saves
+
+def game(solo=False):
+    return Field([dict(partner=0),dict(partner=1)],solo,seed=1)
+
+
+class Journey(unittest.TestCase):
+    def setUp(self):
+        self.f=game()
+
+    def do(self,k,cmd,i=0):
+        f=self.f
+        p=f.players[i]
+        p['region']=SPOTS[k]['z']
+        s=f.nearest(i,k)
+        self.assertTrue(s,k)
+        p['pos']=center(s['x'],s['y'])
+        f.act(i,'site',k)
+        a=f.view(i)['trip']['point']
+        self.assertIn(cmd,[name for name,_ in a['buttons']],a)
+        f.act(i,'resolve',[a['ticket'],cmd])
+        self.assertIsNone(f.panel[i])
+
+    def test_points_and_assets(self):
+        self.assertEqual(set(CATALOG),set(FORMS))
+        for k,s in SPOTS.items():
+            self.assertTrue(route(HOME,center(s['x'],s['y']),s['z'],True),k)
+            for form in [s['form'],s.get('ally')]+s.get('bench',[]):
+                if form:self.assertIn(form,FORMS)
+        for kind,n in [('boss',5),('elite',12),('legend',5),('gym',2)]:
+            self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
+
+    def test_bay_both_orders_and_no_double_claim(self):
+        f=self.f
+        self.do('bay','fight')
+        self.assertIn('terrain',f.fights[0].game.spec)
+        f.finish(0,'A')
+        self.assertNotIn('bay',f.flags)
+        f.act(0,'ok',None)
+        for j in range(3):self.do('net'+str(j),'help',j%2)
+        self.do('bay','help')
+        self.assertIn(0,f.view(1)['trip']['roads'])
+        self.assertEqual(len(f.books[0]),1)
+        self.do('bay','befriend')
+        self.assertEqual(f.books[0][-1]['form'],'gyarados')
+        self.assertEqual(f.life.bags[0]['balls'],9)
+        self.do('bay','fight')
+        self.assertNotIn('terrain',f.fights[0].game.spec)
+        f.finish(0,'retreat')
+        f.act(0,'shortcut',0)
+        self.assertEqual(f.players[0]['region'],7)
+        f.act(0,'shortcut',0)
+        self.assertEqual(f.players[0]['region'],11)
+
+    def test_real_approach_and_weather(self):
+        f=self.f
+        f.act(0,'site','tide')
+        for _ in range(200):
+            f.tick(.075)
+            if f.panel[0]:break
+        self.assertEqual(f.actions(0)['id'],'tide')
+        for h,sky in [(9,'小雨'),(12,'雷雨'),(18,'薄雾')]:
+            f.life.offset=h*20-f.now
+            f.tick_trip()
+            self.assertEqual(f.sky,sky)
+        f.players[0]['region']=11
+        self.assertIsNotNone(f.nearest(0,'net1'))
+        f.life.offset=15*20-f.now
+        f.tick_trip()
+        self.assertIsNone(f.nearest(0,'net1'))
+
+    def test_solutions(self):
+        f=self.f
+        for key in ('stone','timber','bridge','desk','photo','flute','road','well','flowers'):
+            self.do(key,'help')
+        self.assertNotIn('bridge',f.flags)
+        f.now+=13
+        f.life.offset=20*20-f.now
+        f.tick_trip()
+        self.do('school','help')
+        self.assertTrue(f.open_track('school'))
+        self.assertTrue(f.open_track('bridge'))
+        self.assertTrue(f.open_track('road'))
+        self.do('village','keep')
+        self.do('village','reveal',1)
+        self.assertNotIn('village',f.flags)
+        self.do('village','reveal')
+        self.assertTrue(f.open_track('village'))
+
+    def test_boss_retains_form_when_level_is_below_gate(self):
+        f=self.f
+        f.seen[0]['school']='胜利'
+        self.do('school','befriend')
+        self.assertEqual(f.books[0][-1]['form'],'gengar')
+        mon=f.grow(0,len(f.books[0])-1,dict(key='pichu',rank=0,level=2))
+        self.assertEqual(mon['form'],'gengar')
+
+    def test_ambush(self):
+        f=self.f
+        self.do('nest','help')
+        self.assertTrue(f.nearest(0,'nest'))
+        for key in ('scyther','weedle'):
+            m=next(m for m in f.local[4].values() if m['key']==key)
+            m['next']=0
+            x,y=m['pos']
+            f.wander(m,{'pos':[x+43,y]},0)
+            self.assertGreater(m['velocity'][0],0)
+        f.now+=15
+        self.assertIsNone(f.nearest(0,'nest'))
+
+    def test_bench_rewards(self):
+        f=self.f
+        f.add_mon(0,member('pichu',5,9))
+        f.add_mon(0,member('pichu',5,9))
+        f.begin_trial(0,'tide',False)
+        f.fights[0].used[0].add(1)
+        f.finish(0,'A')
+        rows=f.results[0]['teammates']
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['old'],'pichu')
+        self.assertEqual(rows[0]['form'],'pikachu')
+        self.assertGreater(rows[0]['gained'],0)
+        self.assertEqual(f.books[0][2],member('pichu',5,9))
+
+    def test_team(self):
+        f=self.f
+        for n in range(1,8):f.add_mon(0,member('pichu',n,9))
+        self.assertEqual(f.party[0],list(range(6)))
+        f.act(0,'team',['in',7])
+        f.act(0,'lead',7)
+        self.assertEqual(f.players[0]['slot'],0)
+        for v in (['box',0],['in',7],['up',7],['lead',7]):f.act(0,'team',v)
+        self.assertEqual(f.players[0]['lead'],'pichu')
+        self.assertEqual(f.party[0][0],7)
+        f.act(0,'team',['auto'])
+        self.assertEqual(f.party[0],[7,6,5,4,3,2])
+        for v in (True,None,['in',False],['box',-1],['up',5555],['in',{}],['lead',7,1]):f.act(0,'team',v)
+        self.assertEqual(len(f.books[0]),8)
+        self.assertEqual(f.party[1],[0])
+
+    def test_legends(self):
+        f=self.f
+        self.do('spring','help')
+        f.life.offset=9*20
+        f.tick_trip()
+        self.do('suicune','fight')
+        f.finish(0,'A')
+        f.act(0,'ok',None)
+        self.do('suicune','befriend')
+        self.assertEqual(f.books[0][-1]['key'],'suicune')
+        f.life.offset=12*20
+        f.tick_trip()
+        self.do('raikou','fight')
+        f.finish(0,'retreat')
+
+    def test_independent_invites(self):
+        f=self.f
+        self.do('tide','coop',1)
+        t=f.invite['ticket']
+        for i,v in [(0,[t+1,True]),(1,[t,True]),(0,[t,'yes'])]:
+            f.act(i,'reply',v)
+            self.assertFalse(any(f.fights))
+        f.act(0,'reply',[t,True])
+        self.assertIs(f.fights[0],f.fights[1])
+        f.finish(1,'A')
+        for i in (0,1):
+            self.assertEqual(f.results[i]['coins'],18)
+            f.act(i,'ok',None)
+            self.assertEqual(f.view(i)['trip']['badges'],['浪花徽章'])
+        self.do('tide','fight')
+        f.finish(0,'A')
+        self.assertEqual(f.results[0]['coins'],4)
+
+    def test_solo_and_ai(self):
+        f=game(True)
+        f.now=60
+        f.tick_trip()
+        self.assertEqual(len(f.books[1]),2)
+        f.act(0,'duel',None)
+        self.assertTrue(f.fights[0].game.spec['solo'])
+        f.finish(0,'B')
+        self.assertIsNone(f.results[1])
+        self.assertEqual(f.stats[1]['wins'],1)
+        self.assertEqual(f.stats[0]['losses'],1)
+
+    def test_checkpoint(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r=Room()
+            r.path=Path(folder)/'save.gz'
+            r.tokens=['Alice','Bob']
+            g=r.game
+            g.explore=True
+            for i in (0,1):g.act(i,dict(rev=g.revision,action='ok',value=dict(name='小'+str(i),look=i)))
+            for i in (0,1):g.choose(i,[i])
+            self.f=f=g.field
+            self.do('net0','help')
+            self.do('tide','fight')
+            f.finish(0,'A')
+            f.life.bags[0]['balls']=3
+            f.add_mon(1,member('pichu',5,7))
+            f.life.found.add(2)
+            r.save()
+            restored=Room()
+            restored.path=r.path
+            self.assertFalse(saves.restore(restored,'fake'))
+            self.assertTrue(saves.restore(restored,'Bob'))
+            restored.save()
+            self.assertTrue(saves.restore(restored,'Alice'))
+            ff=restored.game.field
+            self.assertEqual(ff.flags,f.flags)
+            self.assertEqual(ff.books,f.books)
+            self.assertEqual(ff.party,f.party)
+            self.assertEqual(ff.life.bags,f.life.bags)
+            self.assertEqual(ff.life.found,{2})
+            self.assertEqual(ff.trip_view(0)['badges'],['浪花徽章'])
+            self.assertEqual(ff.players[0]['pos'],f.players[0]['pos'])
+            ff.tick(.075)
+            self.assertEqual(restored.game.view(0)['scene']['kind'],'field')
+
+    def test_old_berry_save_migrates(self):
+        # 删树果之前的存档：野生伙伴带 fed/bonus、没有 down，背包里有 special/autoSweet。
+        with tempfile.TemporaryDirectory() as folder:
+            r=Room()
+            r.path=Path(folder)/'save.gz'
+            r.tokens=['Alice','Bob']
+            g=r.game
+            g.explore=True
+            for i in (0,1):g.act(i,dict(rev=g.revision,action='ok',value=dict(name='小'+str(i),look=i)))
+            for i in (0,1):g.choose(i,[i])
+            f=g.field
+            for m in f.wild.values():
+                del m['down'],m['down_by']
+                m.update(fed=0,bonus=0)
+            for bag in f.life.bags:bag.update(special=2,autoSweet=True)
+            r.save()
+            restored=Room()
+            restored.path=r.path
+            self.assertTrue(saves.restore(restored,'Alice'))
+            ff=restored.game.field
+            self.assertTrue(all(m['down']==0 and 'fed' not in m for m in ff.wild.values()))
+            self.assertNotIn('special',ff.life.bags[0])
+            for i in (0,1):ff.players[i]['moving']=True
+            for _ in range(5):ff.tick(.075)
+            restored.game.view(0)
+
+class Godot(unittest.IsolatedAsyncioTestCase):
+    async def test_referee(self):
+        for key,team,solo in [('duel',True,False),('bay',True,False),('wind',False,False),('tide',True,True)]:
+            f=game(solo)
+            for i in range(2):
+                for form in ['pichu','eevee','gastly','dratini','zubat']:
+                    f.add_mon(i,dict(member(form,10,9),form=LINES[form][-1]))
+            f.begin_trial(0,key,team)
+            t=f.fights[0]
+            m=t.game
+            proc=None
+            try:
+                for i in t.seats:f.act(i,'load',None)
+                await f.advance(0)
+                frame=m.frame(0)
+                self.assertTrue(frame,(key,m.log))
+                self.assertEqual(frame['side'],'a1' if t.coop else 'player')
+                uid=frame['side']+'_1'
+                self.assertEqual(frame['state']['units'][uid]['evolution_stage'],3)
+                m.meta.update(count=0,mounted=[True,True])
+                proc=m.process
+                for _ in range(25):await f.advance(0)
+                f.act(0,'card',dict(card_id=frame['side']+'_swap',target=dict(unit_id=uid)))
+                await f.advance(0)
+                for _ in range(20):await f.advance(0)
+                self.assertEqual(m.frame(0)['state']['active'][frame['side']],uid)
+                self.assertIn(1,t.used[0])
+                if t.coop:
+                    f.set_presence([False,True])
+                    self.assertTrue(m.assist[1])
+                    await f.advance(0)
+                f.act(0,'retreat',None)
+                await f.advance(0)
+                self.assertFalse(any(f.fights))
+            finally:
+                m.close()
+                if proc:await proc.wait()
+
+class SessionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cold_restart_and_disconnect(self):
+        with tempfile.TemporaryDirectory() as folder,patch.dict('os.environ',PROLOGUE_DATA=folder):
+            app=dict(rooms={}, creates=Counter(),direct=None)
+            host,peer=Peer(),Peer()
+            first=await join(app,host,dict(code=''),'one')
+            code=host.data['code']
+            second=await join(app,peer,dict(code=code),'two')
+            g=first.room.game
+            for i in range(2):g.act(i,dict(rev=g.revision,action='ok',value=dict(name='小'+str(i),look=i)))
+            for i in range(2):g.choose(i,[i])
+            f=g.field
+            f.life.coins[0]=128
+            f.flags['bay']='已放行'
+            f.add_mon(1,member('pichu',5,6))
+            f.begin_trial(1,'wind',True)
+            self.assertEqual(first.room.count_matches(),1)
+            self.assertEqual(first.room.match(1)[1],0)
+            self.assertEqual(first.room.match(0)[1],1)
+            leave(first)
+            self.assertTrue(second.room.running())
+            self.assertTrue(f.fights[1].game.assist[1])
+            rejoined=await join(app,Peer(),host.data,'one')
+            self.assertFalse(f.fights[1].game.assist[1])
+            leave(rejoined)
+            leave(second)
+            app['rooms'].clear()
+            self.assertIsNone(await join(app,Peer(),dict(code=code,key='not-a-seat'),'random'))
+            q=await join(app,Peer(),peer.data,'two')
+            self.assertEqual(q.index,1)
+            self.assertTrue(q.room.running())
+            self.assertFalse(any(q.room.game.field.fights))
+            self.assertEqual(len(q.room.game.field.books[1]),2)
+            p=await join(app,Peer(),host.data,'one')
+            self.assertEqual(p.index,0)
+            self.assertEqual(p.room.game.field.life.coins[0],128)
+            self.assertIn('bay',p.room.game.field.flags)
+            self.assertTrue(p.room.game.field.view(0)['trip']['roads'])
+            p.room.game.field.begin_trial(0,'duel',True)
+            leave(q)
+            self.assertFalse(p.room.running())
+            leave(p)
+
+    async def test_actual_results(self):
+        for key,team in [('duel',True),('bay',False),('tide',True)]:
+            f=game(False)
+            f.books[0][0]=dict(member('charmander',10,9),form='charizard')
+            f.add_mon(0,dict(member('pichu',10,9),form='raichu'))
+            f.begin_trial(0,key,team)
+            t=f.fights[0]
+            m=t.game
+            proc=None
+            try:
+                m.meta.update(loaded=[True,True],mounted=[True,True],count=0)
+                m.assist=[True,True]
+                for _ in range(3100):
+                    await f.advance(0)
+                    if m.process:proc=m.process
+                    if not f.fights[0]:break
+                self.assertIsNotNone(f.results[0],key)
+                self.assertIn(f.results[0]['result'],['victory','loss','draw'])
+                if key=='duel':
+                    self.assertEqual(f.stats[1]['losses'],f.stats[0]['wins'])
+                    self.assertEqual(f.stats[0]['duels'],1)
+                if key=='tide':
+                    self.assertEqual(f.results[0]['result'],f.results[1]['result'])
+                if key=='bay' and f.results[0]['result']=='victory':self.assertTrue(m.phase)
+            finally:
+                m.close()
+                if proc:await proc.wait()

@@ -7,9 +7,15 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 <canvas id="canvas" width="720" height="1280" tabindex="0"></canvas>
 <script src="./index.js"></script>
 <script>
+// 同屏双人：战场画布拿到焦点时，键盘照样交给外层页面。
+for(const type of ['keydown','keyup'])addEventListener(type,e=>{try{parent.parent.couchHost?.key(e,type==='keydown')}catch{}})
 const owner=parent.prologueEngine
 let queue=[]
 window.arenaRead=()=>queue.shift()||''
+// 同屏双人的手柄输入单独排队，不和战况帧挤在一起。
+let pads=[]
+window.arenaPad=data=>{if(pads.length<16)pads.push(JSON.stringify(data))}
+window.arenaPadRead=()=>pads.shift()||''
 window.arenaBooted=()=>owner.ready()
 window.arenaMounted=id=>owner.mount(id)
 window.arenaCard=command=>owner.play(JSON.parse(command))
