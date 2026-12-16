@@ -29,7 +29,7 @@ class Socket:
             emit(self.peer, 'close', code)
 
 
-async def serve(reader, storage):
+async def serve(reader):
     last_count = 0
 
     def report(count):
@@ -38,7 +38,7 @@ async def serve(reader, storage):
             emit(0, 'matches', count)
             last_count = count
 
-    app = dict(rooms={}, creates=Counter(), lan=None, direct=None, storage=storage, report=report)
+    app = dict(rooms={}, creates=Counter(), lan=None, direct=None, report=report)
     seats = {}
     task = asyncio.create_task(loop(app))
     try:
@@ -65,8 +65,8 @@ async def serve(reader, storage):
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         for room in app['rooms'].values():
-            if room.game.fight:
-                room.game.fight.close()
+            room.save()
+            room.close_matches()
 
 
 async def main():
@@ -76,7 +76,7 @@ async def main():
     transport, _ = await asyncio.get_running_loop().connect_read_pipe(
         lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
     try:
-        await serve(reader, os.environ['PROLOGUE_DATA'])
+        await serve(reader)
     finally:
         transport.close()
 

@@ -1,0 +1,151 @@
+"""Field encounters, independent seats and real Godot lineup checks."""
+import json
+import os
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from bridge import PROJECT
+from encounter import member, reward
+from rooms import Room
+from wild import LINES, FAMILY, START_STAGE, FORMS
+
+
+class Encounters(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.room = Room()
+        game = self.room.game
+        game.explore = True
+        for i in range(2):
+            game.act(i,dict(rev=game.revision,action='ok',value=dict(name='小'+str(i),look=i)))
+        for i in range(2):
+            game.choose(i,[i])
+        self.field = game.field
+        self.ident = max(self.field.wild)-1
+
+    def play(self,i,action,value=None):
+        g = self.room.game
+        g.act(i,dict(rev=g.revision_for(i),action=action,value=value))
+
+    async def asyncTearDown(self):
+        self.room.close_matches()
+
+    def test_field_ownership_and_seat_revisions(self):
+        game = self.room.game
+        rev = game.revision
+        self.play(1,'challenge',self.ident)
+        self.play(0,'challenge',self.ident)
+        self.play(0,'throw',self.ident)
+        self.assertEqual(game.view(1)['scene']['kind'],'wildFight')
+        self.assertEqual(game.view(1)['fight']['loaded'],[True,False])
+        self.assertEqual(game.view(0)['scene']['kind'],'field')
+        self.assertEqual(game.view(0)['rev'],rev)
+        self.assertEqual(len(self.field.books[0]),1)
+        self.play(0,'axis',[1,0])
+        x=game.players[0]['pos'][0]
+        game.tick(.075)
+        self.assertGreater(game.players[0]['pos'][0],x)
+        self.play(0,'challenge',self.ident-1)
+        self.assertEqual(self.room.count_matches(),2)
+        self.assertNotEqual(game.view(0)['fight']['id'], game.view(1)['fight']['id'])
+        self.play(1,'load')
+        self.assertTrue(all(game.view(1)['fight']['loaded']))
+        self.assertFalse(game.view(0)['fight']['loaded'][0])
+
+    def test_loss_draw_error_retreat_never_reward(self):
+        f=self.field
+        for outcome in ('loss','draw','error','retreat'):
+            self.play(0,'challenge',self.ident)
+            self.assertNotIn(self.ident,f.wild)
+            f.finish(0,outcome)
+            self.assertEqual(f.books[0][0]['xp'],0)
+            self.assertIn(self.ident,f.wild)
+            self.play(0,'ok')
+        self.assertFalse(f.respawn)
+
+    def test_each_individual_grows_once(self):
+        f=self.field
+        f.books[0].extend([member('pichu',5,4),member('pichu',5,4)])
+        self.play(0,'lead',1)
+        self.play(0,'challenge',self.ident)
+        self.play(0,'lead',2)
+        f.finish(0,'victory')
+        xp=f.books[0][1]['xp']
+        self.assertEqual(f.players[0]['lead'],'pikachu')
+        self.assertGreater(xp,f.books[0][2]['xp'])
+        self.assertEqual(f.books[0][0]['xp'],0)
+        f.finish(0,'victory')
+        # 赢了它趴在原地，不立刻刷新；第二次 finish 什么也不做。
+        self.assertFalse(f.respawn)
+        self.assertEqual(f.wild[self.ident]['down_by'],0)
+        self.assertEqual(f.books[0][1]['xp'],xp)
+        self.play(0,'ok')
+        self.play(0,'challenge',self.ident-1)
+        self.assertEqual(f.fights[0].game.spec['field'][0]['stage'],2)
+
+    def test_entire_level_curve_and_all_forms(self):
+        target=dict(key='mareep',level=8,rank=1)
+        for key,line in LINES.items():
+            mon=member(key,1,9)
+            for _ in range(40):
+                after=reward(mon,target,line)
+                self.assertTrue(mon['level']<=after['level']<=mon['level']+1)
+                stage=2 if after['level']==10 else int(after['level']>=5)
+                self.assertEqual(after['form'],line[min(stage,len(line)-1)])
+                mon=after
+            self.assertEqual(mon['level'],10)
+            self.assertIsNone(mon['next'])
+            self.assertEqual(mon,reward(mon,target,line))
+
+    def test_no_capture_inside_battle(self):
+        # 战斗里不能投球：capture/continue 都被忽略，球不减少，界面也不再给成功率。
+        f=self.field
+        self.play(1,'challenge',self.ident)
+        fight=f.fights[1]
+        self.play(1,'capture',100)
+        self.play(1,'continue')
+        self.assertEqual(f.life.bags[1]['balls'],10)
+        scene=f.view(1)
+        self.assertNotIn('rate',scene)
+        self.assertFalse(fight.retreating)
+        self.play(1,'retreat')
+        self.assertTrue(fight.retreating)
+
+    async def test_real_referee_and_evolved_partner(self):
+        f=self.field
+        mon=member('charmander',10,9)
+        f.books[1].append(dict(mon,form='charizard'))
+        self.play(1,'lead',1)
+        self.play(1,'challenge',self.ident)
+        match,seat=self.room.match(1)
+        self.play(1,'load')
+        await f.advance(1)
+        frame=match.frame(seat)
+        unit=frame['state']['units']['player_0']
+        self.assertEqual(unit['evolution_stage'],3)
+        self.assertFalse(any(c['kind']=='evolve' for c in frame['state']['hand']))
+        self.play(1,'mount',match.id)
+        for _ in range(1000):
+            await f.advance(1)
+            if f.fights[1].health()<.9 or match.winner:break
+        self.assertLess(f.fights[1].health(),.9)
+        proc=match.process
+        self.play(1,'retreat')
+        await f.advance(1)
+        await proc.wait()
+        self.assertIsNone(match.process)
+        self.assertIn(self.ident,f.wild)
+
+    def test_all_lineups_in_godot(self):
+        data = [dict(family=FAMILY[key],stage=START_STAGE[key]+i,form=form)
+                for key,line in LINES.items() for i,form in enumerate(line)]
+        self.assertEqual(len(data),len(FORMS))
+        result=subprocess.run([os.environ.get('PROLOGUE_GODOT','godot'),'--headless','--path',str(PROJECT),
+                               '-s','tools/prologue/verify_field_forms.gd'],
+                               input=json.dumps(data)+'\n',text=True,capture_output=True,timeout=60)
+        self.assertIn('@forms[]',result.stdout,(result.stderr[-500:],result.stdout[-900:]))
+        self.assertEqual(result.returncode,0)
+
+
+if __name__=='__main__':
+    unittest.main()

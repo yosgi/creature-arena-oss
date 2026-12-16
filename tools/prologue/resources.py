@@ -1,13 +1,15 @@
 """Files shared by the local web server and the Pages build."""
 from pathlib import Path
 from roster import PARTNERS
+from wild import WORLD
 import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parent
 ASSETS=ROOT.parent.parent/'assets'
 FILES={'/':ROOT/'web/index.html','/game.js':ROOT/'web/game.js','/art.js':ROOT/'web/art.js',
-       '/direct.js':ROOT/'web/direct.js',
-       '/style.css':ROOT/'web/style.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
+       '/life.js':ROOT/'web/life.js','/places.js':ROOT/'web/places.js','/field.js':ROOT/'web/field.js','/direct.js':ROOT/'web/direct.js',
+       '/style.css':ROOT/'web/style.css','/couch.html':ROOT/'web/couch.html','/couch.js':ROOT/'web/couch.js','/pad.js':ROOT/'web/pad.js',
+       '/tutorial.js':ROOT/'web/tutorial.js','/tutorial.css':ROOT/'web/tutorial.css','/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/fx.js':ROOT/'web/fx.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
 for track in ['menu','battle','battle_hard']:
     FILES['/'+track+'.mp3']=ASSETS/'audio/music'/(track+'.mp3')
 BUNDLE=ROOT.parent.parent/'build/prologue-battle'
@@ -16,12 +18,20 @@ for ext in ['html','js','wasm','pck','audio.worklet.js','audio.position.worklet.
 sprites={}
 species_by_id={i:p['id'] for i,p in enumerate(PARTNERS)}
 species_by_id.update(lamp='ampharos',marill='marill')
+# The story aliases above (lamp, marill) are separate keys. The open world always asks for
+# wild_<form>, so every form that is not a partner's first stage needs its own entry.
+partner_ids={p['id'] for p in PARTNERS}
+for species in WORLD['forms']:
+    if species not in partner_ids:
+        species_by_id['wild_'+species]=species
 for ident,species in species_by_id.items():
     base=ASSETS/'pokemon'/species
     FILES['/credits/'+species]=base/'credits.txt'
-    for anim in ET.parse(base/'AnimData.xml').findall('./Anims/Anim'):
-        name=anim.findtext('Name')
-        file=base/(name+'-Anim.png')
+    anims={a.findtext('Name'):a for a in ET.parse(base/'AnimData.xml').findall('./Anims/Anim')}
+    for name,anim in anims.items():
+        source=anim.findtext('CopyOf',name)
+        anim=anims[source] if source in anims else anim
+        file=base/(source+'-Anim.png')
         if name not in ('Walk','Idle') or not file.exists():continue
         key=str(ident)+name
         FILES['/'+key+'.png']=file

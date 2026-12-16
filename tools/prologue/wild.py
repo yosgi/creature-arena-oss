@@ -1,0 +1,658 @@
+"""Shared regions. Clients request actions, never positions or catches."""
+import math
+from random import Random
+from typing import NamedTuple
+
+from life import Life, PEOPLE, PIERS, PASSAGES, GOODS, ITEMS
+from regions import FURNITURE
+from roster import PARTNERS
+from encounter import Encounter, member
+from temperament import decide, Ctx, EMOTE_CODES
+from trials import Trial,active_slots,set_parties
+
+from regions import (MAPS, SITES, TOWN, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME,
+                     WIDTH, HEIGHT, cell, center, neighbours, clear, visible, route)
+
+# 每片野外 36 只（原来 64 只太挤，一屏能看到二十来只）。
+POPULATION = 36
+# Wild individuals are untrained: they enter a battle with 75% of a partner's health.
+# At 100% a lone level-1 partner won only about half of its first fights (balance_report.py).
+WILD_HEALTH = .75
+from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
+                        DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability)
+from journey import Expedition, SPOTS, TRACKS,traits
+
+assert NAMES == [name for name,_ in HABITATS]
+# Elites and legends stay secret until found, so the static index carries only what the client needs.
+PUBLIC_SPOTS={k:{f:v[f] for f in ('id','z','kind','name') if f in v} for k,v in SPOTS.items()}
+WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
+             forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
+             for g in GATES[z] if z < g['to'] < OUTDOORS])
+
+
+def spread(sites, n, rng, tries=24):
+    """挑 n 个出生点：每次从几个随机候选里取离已选点最远的一个，分布均匀又不死板。"""
+    chosen = [rng.choice(sites)]
+    while len(chosen) < n:
+        chosen.append(max(rng.sample(sites, tries),
+                          key=lambda s: min((s[0]-c[0])**2+(s[1]-c[1])**2 for c in chosen)))
+    return chosen
+
+
+def direction(dx, dy):
+    return round(math.atan2(-dx,dy)*4/math.pi) % 8
+
+
+class Capture(NamedTuple):
+    rate: int
+    reason: str
+    quiet: int
+    behind: int
+    down: bool
+
+
+class Field(Expedition):
+    def __init__(self, players, solo, seed=None):
+        self.players, self.solo = players, solo
+        self.rng = Random(seed)
+        self.life = Life(seed)
+        self.now = self.serial = 0
+        self.axis, self.paths = [None,None], [[],[]]
+        self.events, self.cooldown = [None,None], [0,0]
+        # 打完一场后几秒内好斗的野生伙伴不会再扑上来。
+        self.grace = [0,0]
+        self.fights = [None,None]
+        self.results = [None,None]
+        self.changes = [0,0]
+        self.books = []
+        self.wild = {}
+        self.local = [dict() for _ in MAPS]
+        self.walk_to = [None,None]
+        self.notices = [None,None]
+        self.finds = [set(),set()]
+        self.harvest = {}
+        self.shakes = {}
+        self.quiet_at = [0,0]
+        self.respawn = []
+        self.downed = set()
+        self.brain = self.refresh = self.last_refresh = 0
+        self.tracking = [None,None]
+        for i,p in enumerate(players):
+            starter = PARTNERS[p['partner']]['id']
+            p.update(region=TOWN,pos=[HOME[0]+i*30,HOME[1]], lead=starter, slot=0, sneak=False, moving=False)
+            self.books.append([member(starter,1,TOWN)])
+        for z, sites in enumerate(SITES):
+            for j, spot in enumerate(spread(sites, POPULATION, self.rng)):
+                self.spawn(z, spot, POOLS[z][j] if j < 7 else None)
+        # 出生点旁边放几只低等级的，第一场对战打得赢，赢了就能投球。
+        for dx,dy,key,level in [(-42,29,'mareep',2), (52,32,'sentret',1), (0,-60,'pichu',3)]:
+            self.spawn(TOWN,[HOME[0]+dx,HOME[1]+dy],key)
+            self.wild[self.serial].update(level=level,face=direction(-dx,-dy),next=5)
+
+        self.init_journey(seed)
+        # Keep the original 65-species guaranteed slots and one hidden ambusher.
+        self.local[4][max(self.local[4])].update(key='scyther',rank=4)
+
+    def spawn(self,z,spot,key=None):
+        self.serial += 1
+        if key is None and hasattr(self,'sky'):
+            if z==4 and self.eco.random()<.18:key='scyther'
+            elif self.life.night(self.now) and z in (0,2,11) and self.eco.random()<.35:key=POOLS[z][1]
+            elif self.sky in ('小雨','阵雨','雷雨') and z in (5,9) and self.eco.random()<.38:key='pichu'
+        key = key or self.rng.choices(POOLS[z],WEIGHTS)[0]
+        self.wild[self.serial] = dict(id=self.serial, region=z, key=key, home=spot, pos=spot.copy(), face=0,
+            level=self.rng.randint(1,4) if z==TOWN else self.rng.randint(2,5)+(3 if z < 4 else 0), rank=POOLS[z].index(key) if key in POOLS[z] else 4,
+            until=0, down=0, down_by=None, wary=0, velocity=(0,0), next=self.now+self.rng.uniform(1,5))
+
+        self.local[z][self.serial] = self.wild[self.serial]
+        if hasattr(self,'eco'):self.give_traits(self.wild[self.serial])
+
+    def take(self,m):
+        del self.local[m['region']][m['id']]
+        del self.wild[m['id']]
+
+    def stop(self,i):
+        self.panel[i]=None
+        self.life.talk[i] = self.life.lines[i] = None
+        self.walk_to[i] = None
+        self.tracking[i] = None
+        self.axis[i] = None
+        self.paths[i].clear()
+        self.players[i]['moving'] = False
+
+    def capture(self,i,m):
+        """Return the field throw rate, why a throw is not allowed, and active bonuses, or None out of reach.
+
+        直接投球只在两种情况下可以：等级碾压（带头伙伴高 CRUSH_GAP 级以上），或者刚被自己打趴下。
+        其余都要先对战。"""
+        p = self.players[i]
+        a,b = p['pos'],m['pos']
+        d = math.dist(a,b)
+        if m['region'] != p['region'] or d > 102 or not visible(a,b,p['region']):
+            return None
+        gap = m['level'] - self.books[i][p['slot']]['level']
+        if m['down'] > self.now:
+            if m['down_by'] != i:
+                return Capture(0,'好友击倒的',0,0,True)
+            # 趴下的伙伴不看潜行、朝向和距离，只看稀有度和等级差。
+            rate = CATCH_BASE[m['rank']] + DOWN_BONUS - (5*gap if gap>0 else 0)
+            return Capture(max(25,min(95,rate)),'',0,0,True)
+        angle = m['face']*math.pi/4
+        behind = -(a[0]-b[0])*math.sin(angle)+(a[1]-b[1])*math.cos(angle) < -d*.55
+        quiet = p['sneak'] and d<=SNEAK_RADIUS and self.now>=self.quiet_at[i]
+        reason = ''
+        if m['wary'] & (1<<i):
+            reason = '警觉'
+        elif m['rank']>=5:
+            reason = '稀有'
+        elif -gap < CRUSH_GAP:
+            reason = '先对战'
+        # 碾压得越多越好抓：刚好高 3 级 +15，每多 1 级再 +3，最多 +30。
+        crush = min(30, 15 + 3*(-gap-CRUSH_GAP))
+        penalty = round(max(0,d-SNEAK_RADIUS)*.32)
+        rate = 0 if reason else max(2,min(85,CATCH_BASE[m['rank']]+crush+14*quiet+8*behind-penalty))
+        return Capture(rate,reason,14*quiet,8*behind,False)
+
+    def chance(self,i,m):
+        info = self.capture(i,m)
+        return info.rate if info else 0
+
+    def start(self,i,m):
+        p = self.players[i]
+        partner = self.books[i][p['slot']]
+        lineup=[unit(partner),unit(m,WILD_HEALTH)]
+        fight=self.fights[i]=Encounter(partner,m,lineup)
+        fight.slots=active_slots(self,i)
+        fight.used={p['slot']}
+        set_parties(fight.game,[[unit(self.books[i][n]) for n in fight.slots],[lineup[1]]])
+        if self.sky in ('小雨','阵雨','雷雨'):
+            fight.game.spec['terrain']='electric' if self.sky=='雷雨' else 'water'
+        self.changes[i] += 1
+        p['battling'] = True
+        # Reserve by removing it from the shared field in the same server action.
+        self.take(m)
+
+    def remove(self,i,m,caught,coins=True):
+        coins = 3+m["rank"] if coins else 0
+        self.life.coins[i] += coins
+        if caught:
+            self.add_mon(i,dict(member(m['key'],m['level'],m['region']),**traits(m)))
+        self.respawn.append((self.now+35,m['region'],m['home']))
+        return coins
+
+    def knock_down(self,i,m):
+        """对战赢了：它趴在原地，只有赢的人能投球，过一会儿爬起来跑掉。"""
+        # 结算画面还开着时先多留一会儿（DOWN_HOLD），玩家点「继续探索」后才开始 20 秒倒计时；
+        # 掉线或一直不点，也会在 DOWN_HOLD 后爬起来。
+        m.update(down=self.now+DOWN_HOLD, down_by=i, velocity=(0,0), until=0, next=self.now+DOWN_HOLD)
+        self.wild[m['id']] = self.local[m['region']][m['id']] = m
+        self.downed.add(m['id'])
+
+    def close_result(self,i):
+        """关掉结算画面：自己打趴的伙伴从这一刻开始 20 秒倒计时。掉线清结算也走这里。"""
+        done=self.results[i]
+        m=self.wild.get(done.get('downId')) if done and done.get('down') else None
+        if m and m['down_by']==i and m['down']>self.now:
+            m['down']=m['next']=min(m['down'],self.now+DOWN_SECONDS)
+        # 战后保护从关掉结算画面算起，在结算页看久了回到野外也不会马上被扑。
+        self.grace[i] = max(self.grace[i], self.now + 10)
+        self.changes[i] += 1
+        self.results[i] = None
+
+    def get_up(self):
+        for ident in [n for n in self.downed if n not in self.wild or self.wild[n]['down'] <= self.now]:
+            self.downed.discard(ident)
+            m = self.wild.get(ident)
+            if not m: continue
+            self.take(m)
+            self.respawn.append((self.now+35,m['region'],m['home']))
+            if m['down_by'] is not None:
+                self.notice(m['down_by'],FORMS[m['key']]+'爬起来跑进了草丛。')
+
+    def finish(self,i,outcome):
+        fight = self.fights[i]
+        if not fight:
+            return
+        self.grace[i] = self.now + 10
+        if isinstance(fight,Trial):return self.finish_trial(fight,outcome)
+        fight.game.close()
+        p = self.players[i]
+        m, before = fight.target, fight.partner
+        after = before
+        coins = refill = 0
+        teammates=[]
+        if outcome == 'victory':
+            teammates=self.grow_team(i,fight.used,m)
+            after=self.books[i][p['slot']]
+            self.stats[i]['battles']+=1
+            self.record(i,'击败了'+FORMS[m['key']])
+            coins = 3+m['rank']
+            self.life.coins[i] += coins
+            self.knock_down(i,m)
+            if not self.life.bags[i]['balls']:
+                refill = self.life.bags[i]['balls'] = 1
+        else:
+            self.wild[m['id']] = self.local[m['region']][m['id']] = m
+        p['battling'] = False
+        self.changes[i] += 1
+        self.fights[i] = None
+        if outcome != 'retreat':
+            self.results[i] = dict(kind='wildResult',result=outcome, key=m['key'],level=m['level'],
+                                   before=before,after=after,gained=after['xp']-before['xp'],
+                                   coins=coins,refill=refill,teammates=teammates,
+                                   down=DOWN_SECONDS if outcome=='victory' else 0,downId=m['id'])
+
+    async def advance(self,i):
+        fight = self.fights[i]
+        if not fight or isinstance(fight,Trial) and fight.host!=i:return
+        outcome = await fight.tick(self.rng)
+        if not isinstance(fight,Trial) and (frame:=fight.game.frame(0)):
+            uid=frame['state'].get('active',{}).get('player')
+            if uid:fight.used.add(fight.slots[frame['state']['units'][uid]['slot']])
+        if self.fights[i] is fight and outcome:
+            self.finish(i,outcome)
+
+    def notice(self,i,text):
+        self.notices[i]=[self.now,text]
+
+    def interact(self,i,value):
+        p=self.players[i]
+        z=p['region']
+        if type(value) is int and 0<=value<len(GATES[z]):
+            gate=GATES[z][value]
+            dest=center(gate['x'],gate['y'])
+            target=('gate',gate)
+        elif value=='inspect' and z>=OUTDOORS:
+            dest=center(5,3)
+            target=('inspect',z)
+        elif value=='counter' and z-OUTDOORS in GOODS:
+            dest=center(5,3)
+            target=('counter',z-OUTDOORS)
+        elif isinstance(value,dict) and type(value.get('talk')) is int:
+            n=value['talk']
+            if not 0<=n<len(PEOPLE): return
+            r,x,y=self.life.post(n)
+            if r!=z: return
+            choices=[center(*pt) for pt in neighbours(x,y) if clear(center(*pt),z)]
+            dest=min(choices,key=lambda pt:math.dist(p['pos'],pt))
+            target=('talk',n)
+        elif isinstance(value,dict) and type(value.get('prop')) is int:
+            n=value['prop']
+            if z<OUTDOORS or not 0<=n<len(FURNITURE[z-OUTDOORS]): return
+            name,x,y,w,h,note=FURNITURE[z-OUTDOORS][n]
+            choices=[center(*pt) for a in range(x,x+w) for b in range(y,y+h)
+                     for pt in neighbours(a,b) if clear(center(*pt),z)]
+            dest=min(choices,key=lambda pt:math.dist(p['pos'],pt))
+            target=('prop',name+' · '+note)
+        elif value=='pier' and z in PIERS:
+            x,y=PIERS[z]
+            dest=center(x,y-1)
+            target=('~',(z,x,y))
+        elif isinstance(value,dict) and type(value.get('route')) is int and value['route'] in self.life.found:
+            _,a,b,_=PASSAGES[value['route']]
+            r,x,y=a if a[0]==z else b
+            if r!=z: return
+            dest=next(center(*pt) for pt in neighbours(x,y) if clear(center(*pt),z))
+            target=('shortcut',(z,x,y))
+        elif isinstance(value,list) and len(value)==2 and all(type(n) is int for n in value):
+            x,y=value
+            if z>=OUTDOORS or not (0<=x<WIDTH and 0<=y<HEIGHT): return
+            kind=MAPS[z]['rows'][y][x]
+            if kind not in 'TR~' or math.dist(p['pos'],center(x,y))>530: return
+            choices=[center(*pt) for pt in neighbours(x,y) if clear(center(*pt),z)]
+            if not choices:
+                return self.notice(i,'从边上靠近试试')
+            dest=min(choices,key=lambda pt:math.dist(p['pos'],pt))
+            target=(kind,(z,x,y))
+        else:
+            return
+        self.stop(i)
+        self.paths[i]=route(p['pos'],dest,z,travel=True)
+        if self.paths[i]:
+            self.walk_to[i]=(dest,target)
+
+    def arrive(self,i):
+        p=self.players[i]
+        dest,(kind,obj)=self.walk_to[i]
+        self.stop(i)
+        if math.dist(p['pos'],dest)>2: return
+        if kind=='spot':return self.inspect(i,obj)
+        if kind=='gate':
+            return self.cross(i,obj)
+        if kind in ('talk','counter'):
+            if kind=='talk' and self.life.post(obj)[0]!=p['region']:
+                return self.notice(i,'已经换地方了。')
+            _,x,y=self.life.post(obj)
+            p['face']=4 if kind=='counter' else direction(x*TILE+12-dest[0],y*TILE+12-dest[1])
+            return self.life.speak(self,i,obj,kind=='counter')
+        if kind=='prop':
+            return self.notice(i,obj)
+        if kind=='inspect':
+            self.finds[i].add(obj)
+            p['face']=4
+            clues={16:('合照里的救援船，船头有一道白漆。','灯塔值班表上，最后一班没有签退。'),
+                   20:('船头的白漆下刻着救援队的编号。','航海钟停在六点十分，和灯塔的日志一致。'),
+                   13:('底片上还有一只年迈的伙伴。','相机背面写着「小灯」。')}
+            note=ROOMS[obj-OUTDOORS][6]
+            if obj in clues:
+                # Two players each hold half of the evidence. Alone, you read both halves.
+                extra='\n'.join(clues[obj]) if self.solo else clues[obj][i]
+                self.seen[i]['evidence:'+str(obj)]=extra
+                self.record(i,extra)
+                note+='\n'+extra
+            return self.notice(i,note)
+        z,x,y=obj
+        u,v=center(x,y)
+        p['face']=direction(u-dest[0],v-dest[1])
+        if self.life.passage(self,i,obj):
+            return
+        if kind=='~' and z!=3:
+            return self.life.cast(self,i,z,x,y)
+        self.shakes[obj]=self.now
+        if self.harvest.get(obj,0)>self.now:
+            return self.notice(i,'刚刚找过了')
+        self.harvest[obj]=self.now+45
+        # 摇树、翻石头、拍水都会惊动附近的一只野生伙伴，让它朝你走过来。
+        nearby=[m for m in self.local[z].values() if m['down']<=self.now and
+                math.dist(m['pos'],dest)<285 and visible(m['pos'],dest,z)]
+        if not nearby:
+            return self.notice(i,{'T':'树叶沙沙响，什么也没掉下来。','R':'石头下有一道浅浅的爪印。'}.get(kind,'水下闪过一道银光。'))
+        m=min(nearby,key=lambda m:math.dist(m['pos'],dest))
+        a,b=m['pos']
+        self.run(m,dest[0]-a,dest[1]-b,68)
+        m.update(until=self.now+max(0,math.dist(m['pos'],dest)-28)/68,next=self.now+5)
+        self.notice(i,FORMS[m['key']]+'听到了动静！')
+
+    def cross(self,i,obj):
+        z=obj['to']
+        for seat in ([0,1] if self.solo else [i]):
+            self.stop(seat)
+            a=self.players[seat]
+            a.update(region=z,pos=center(*obj['landing']),face=4 if z>=OUTDOORS else 0)
+            if seat!=i:
+                for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                    x,y=obj['landing']
+                    q=center(x+dx,y+dy)
+                    if clear(q,z):
+                        a['pos']=q
+                        break
+            self.events[seat]=self.notices[seat]=None
+            self.changes[seat]+=1
+
+    def act(self,i,action,value):
+        if self.fights[i]:
+            fight=self.fights[i]
+            if isinstance(fight,Trial):return fight.act(i,action,value)
+            return fight.act(action,value)
+        if self.results[i]:
+            if action == 'ok':
+                self.close_result(i)
+            return
+        p = self.players[i]
+        z = p['region']
+        if action=='reel':
+            return self.life.reel(self,i,FORMS,release=value=='release')
+        if action=='use':
+            return self.life.use(self,i,value)
+        if action=='rest':
+            self.life.rest(self,i,value)
+            return self.start_weather()
+        if action=='buy':
+            return self.life.buy(self,i,value)
+        if action=='bye':
+            self.life.talk[i]=None
+            return
+        if action == 'interact':
+            return self.interact(i,value)
+        if action == 'axis':
+            if isinstance(value,list) and len(value)==2 and all(type(n) in (int,float) and -1<=n<=1 for n in value):
+                if self.life.lines[i] and not any(value): return
+                self.stop(i)
+                length = max(1, math.hypot(*value))
+                if any(value):
+                    self.axis[i] = (value[0]/length,value[1]/length,self.now+.34)
+        elif action == 'move':
+            if isinstance(value,list) and len(value)==2 and all(type(n) is int and 0<=n<WIDTH*TILE for n in value):
+                self.stop(i)
+                self.paths[i] = route(p['pos'],value,z)
+        elif action == 'approach' and type(value) is int:
+            m = self.local[z].get(value)
+            if m and math.dist(m['pos'],p['pos']) < 600:
+                self.stop(i)
+                self.paths[i] = route(p['pos'],m['pos'].copy(),z)
+                self.tracking[i] = value
+        elif action == 'sneak':
+            p['sneak'] = not p['sneak']
+            self.quiet_at[i] = self.now+SNEAK_DELAY
+        elif action == 'lead':
+            if type(value) is int and 0 <= value < len(self.books[i]):
+                if value not in self.party[i] and len(self.party[i])<6:self.party[i].append(value)
+                self.manage(i,['lead',value])
+        elif action in ('throw','challenge') and type(value) is int and self.now >= self.cooldown[i]:
+            m = self.local[z].get(value)
+            info = self.capture(i,m) if m else None
+            if not info:
+                return
+            if action=='challenge' and info.down:
+                return self.notice(i,'它已经趴下了。' if not info.reason else '这只是好友击倒的。')
+            if action=='throw' and info.reason:
+                return self.notice(i,info.reason if info.down else '等级没有碾压 · 先对战，赢了再投球')
+            bag = self.life.bags[i]
+            if action=='throw':
+                if not bag['balls']:
+                    return self.notice(i,'精灵球用完了。击败野生伙伴可补 1 个。')
+                bag['balls'] -= 1
+            self.stop(i)
+            x,y = p['pos']
+            u,v = m['pos']
+            p['face'] = direction(u-x,v-y)
+            if action == 'challenge':
+                return self.start(i,m)
+            coins = 0
+            if self.rng.randrange(100) < info.rate:
+                result = 'caught'
+                self.take(m)
+                self.downed.discard(m['id'])
+                # 打趴下时金币已经给过了，收服时不再重复给。
+                coins = self.remove(i,m,True,coins=not info.down)
+            elif info.down:
+                # 趴着的伙伴挣脱了球，还趴在原地，倒计时照走。
+                result = 'escaped'
+            else:
+                result = 'escaped'
+                self.run(m,u-x,v-y,44)
+                # One field attempt per trainer per spawn, even after switching partners.
+                m['wary'] |= 1<<i
+                m.update(until=self.now+1.1,next=self.now+1.6)
+            self.cooldown[i] = self.now + 1.25
+            self.events[i] = [self.now,result,m['key'],x,y,u,v,value,coins,
+                              result=='caught' and len(self.books[i])-1 not in self.party[i]]
+
+        else:self.trip_action(i,action,value)
+
+    def run(self,m,dx,dy,speed):
+        scale = speed/max(.01,math.hypot(dx,dy))
+        m.update(velocity=(dx*scale,dy*scale),face=direction(dx,dy))
+
+    def busy(self,i):
+        p=self.players[i]
+        # 调查面板、屏息等待脚印、等好友回复邀请时也算忙：好斗的伙伴不会这时扑上来。
+        return bool(self.fights[i] or self.results[i] or p.get('battling') or self.walk_to[i] or
+                    self.life.talk[i] or self.life.lines[i] or self.offline[i] or
+                    self.panel[i] or self.lurk[i] or self.invite)
+
+    def temperament(self,m,near,dt,i):
+        z=m['region']
+        a=decide(m,near,Ctx(now=self.now,rng=self.rng,sky=self.sky,zone_is_town=z==TOWN,indoor=z>=OUTDOORS,
+                             player_busy=self.busy(i),grace_until=max(self.grace[i],self.cooldown[i]),
+                             lead_level=self.books[i][near['slot']]['level'],
+                             has_line_of_sight=visible(m['pos'],near['pos'],z)))
+        m['emote']=EMOTE_CODES.get(a.emote,0)
+        if a.kind=='engage':
+            m['velocity']=(0,0)
+            m.update(until=self.now,next=self.now+a.hold)
+            return self.engage(i,m)
+        if a.speed:self.run(m,a.dx,a.dy,a.speed)
+        else:
+            m['velocity']=(0,0)
+            if a.dx or a.dy:m['face']=direction(a.dx,a.dy)
+        m.update(until=self.now+a.hold,next=self.now+a.hold)
+        self.step_wild(m,dt)
+
+    def engage(self,i,m):
+        """好斗的野生伙伴扑到身上：和点「对战」一样开一场。"""
+        if self.busy(i) or self.now<max(self.grace[i],self.cooldown[i]):return
+        info=self.capture(i,m)
+        if not info or info.down:return
+        self.stop(i)
+        p=self.players[i]
+        p['face']=direction(m['pos'][0]-p['pos'][0],m['pos'][1]-p['pos'][1])
+        self.notice(i,FORMS[m['key']]+'扑了过来！')
+        self.start(i,m)
+
+    def step_wild(self,m,dt):
+        x,y = m['pos']
+        vx,vy = m['velocity']
+        dest = [x+vx*dt,y+vy*dt]
+        if self.now < m['until'] and clear(dest,m['region']) and visible(m['pos'],dest,m['region']):
+            m['pos'] = dest
+        else:
+            m['velocity'] = (0,0)
+
+    def wander(self,m,near,dt):
+        if m['down'] > self.now:
+            m['emote']=0
+            return
+        x,y = m['pos']
+        if m['next'] <= self.now:
+            dx,dy = x-near['pos'][0], y-near['pos'][1]
+            d = math.hypot(dx,dy)
+            if m['key']=='ditto' and d>90:
+                m['velocity']=(0,0)
+                return
+            seat=next((n for n,p in enumerate(self.players) if p is near),None)
+            if m['key']=='weedle' and self.ambush.get(m['region'],0)>self.now and d<240:
+                self.run(m,-dx,-dy,min(72,d))
+            elif m['key']=='scyther' and d<95:
+                # 飞天螳螂是常青林的伏击者：不亮感叹号直接扑过来，贴身就开战。
+                if d<=20 and seat is not None:
+                    m['velocity']=(0,0)
+                    m.update(until=self.now,next=self.now+8)
+                    return self.engage(seat,m)
+                self.run(m,-dx,-dy,min(105,d*1.3))
+            elif m['key']=='pichu' and self.sky in ('小雨','阵雨','雷雨') and m['region'] in (5,9):
+                u,v=center(29,28) if m['region']==9 else center(35,24)
+                self.run(m,u-x,v-y,min(65,math.hypot(u-x,v-y)))
+            elif seat is not None:
+                # 每个物种的性格（胆小、亲人、好奇、好斗、慵懒、爱玩……）见 temperament.py。
+                return self.temperament(m,near,dt,seat)
+            else:
+                self.run(m,self.rng.uniform(-1,1),self.rng.uniform(-1,1),12)
+            m['emote']=0
+            m.update(until=self.now+self.rng.uniform(.6,1.4),next=self.now+self.rng.uniform(2,4))
+        self.step_wild(m,dt)
+
+    def tick(self,dt):
+        self.now += dt
+        self.life.tick(self,dt)
+        self.tick_trip()
+        for i,p in enumerate(self.players):
+            x,y = p['pos']
+            z=p['region']
+            if self.walk_to[i] and not self.paths[i]:
+                self.arrive(i)
+                continue
+            speed = 53 if p['sneak'] else 132.5 if self.life.sprint[i]>self.now else 106
+            if self.tracking[i] is not None:
+                m = self.wild.get(self.tracking[i])
+                if not m or (math.dist(m['pos'],p['pos']) < 62 and visible(m['pos'],p['pos'],z)):
+                    self.stop(i)
+                elif not self.paths[i]:
+                    self.tracking[i] = None
+            path = self.paths[i]
+            if self.offline[i] and not self.fights[i] and not self.results[i] and self.now>=self.brain:
+                self.brain=self.now+.5
+                partner=self.players[1-i]
+                if z==partner['region'] and math.dist(p['pos'],partner['pos'])>56:
+                    self.paths[i]=path=route(p['pos'],partner['pos'].copy(),z,True)
+            if self.solo and i and self.now >= self.brain:
+                self.brain = self.now+.4
+                target = self.players[0]['pos']
+                self.paths[i] = path = route(p['pos'],target,z) if math.dist(p['pos'],target)>44 else []
+            if self.solo and i and math.dist(self.players[0]['pos'],p['pos']) < 32:
+                self.stop(i)
+            if self.axis[i] and self.axis[i][2] > self.now:
+                dx,dy,_ = self.axis[i]
+                dx,dy = dx*speed*dt,dy*speed*dt
+            elif path:
+                u,v = path[-1]
+                scale = min(1, speed*dt/max(.01,math.hypot(u-x,v-y)))
+                dx,dy = (u-x)*scale,(v-y)*scale
+                if scale == 1:
+                    path.pop()
+            else:
+                p['moving'] = False
+                continue
+            if clear([x+dx,y],z):
+                x += dx
+            if clear([x,y+dy],z):
+                y += dy
+            p.update(pos=[x,y],face=direction(dx,dy),moving=True)
+        # At rest avoid streaming the whole landscape at LAN movement rates.
+        if self.now < self.refresh and not any(p['moving'] for p in self.players):
+            return False
+        step = self.now - self.last_refresh
+        self.last_refresh = self.now
+        self.refresh = self.now+.12
+        self.get_up()
+        while self.respawn and self.respawn[0][0] <= self.now:
+            _,z,spot = self.respawn.pop(0)
+            self.spawn(z,spot)
+        for z in {p['region'] for p in self.players}:
+            visitors=[p for p in (self.players[:1] if self.solo else self.players) if p['region']==z and not p.get('battling')]
+            if not visitors: continue
+            # 用副本遍历：好斗的伙伴扑上来会开战，开战时会把它从 local 里拿走。
+            for m in list(self.local[z].values()):
+                if m['id'] not in self.local[z]:continue
+                visitors=[p for p in visitors if not p.get('battling')]
+                if not visitors:break
+                x,y=m['pos']
+                if any(abs(x-p['pos'][0])<520 and abs(y-p['pos'][1])<420 for p in visitors):
+                    # A quiet trainer or a solo companion must not hide a running friend's approach.
+                    near=min(visitors,key=lambda p:math.dist(p['pos'],m['pos']) +
+                             (73 if p['sneak'] and m['key'] in SKITTISH else 0))
+                    self.wander(m,near,step)
+        if len(self.shakes)>12:
+            self.shakes={k:t for k,t in self.shakes.items() if self.now-t<1}
+        if len(self.harvest)>80:
+            self.harvest={k:t for k,t in self.harvest.items() if t>self.now}
+        return True
+
+    def view(self,i):
+        if self.fights[i]:
+            f=self.fights[i]
+            return f.scene(i) if isinstance(f,Trial) else f.scene()
+        if self.results[i]:
+            return self.results[i]
+        x,y = self.players[i]['pos']
+        z = self.players[i]['region']
+        nearby = []
+        for m in self.local[z].values():
+            u,v = m['pos']
+            if abs(x-u)<435 and abs(y-v)<335:
+                info = self.capture(i,m)
+                if not info:
+                    info = Capture(0,'',0,0,False)
+                # 下标 8：趴下剩余秒数；12：是不是自己打趴的。
+                down = min(DOWN_SECONDS,max(0,math.ceil(m['down']-self.now)))
+                nearby.append([m['id'],m['key'],round(u),round(v),m['face'],any(m['velocity']),
+                               m['level'],info.rate,down,info.reason,
+                               info.quiet,info.behind,int(bool(down) and m['down_by']==i),m['size'],m['shiny'],m['nature'],
+                               0 if down else m.get('emote',0)])
+        return dict(kind='field', wild=nearby, trip=self.trip_view(i),book=self.books[i].copy(),
+                    events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
+                            else None for n,e in enumerate(self.events)],
+                    shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],
+                    finds=sorted(self.finds[i]),
+                    notice=self.notices[i] if self.notices[i] and self.now-self.notices[i][0]<4 else None,
+                    busy=self.now<self.cooldown[i], **self.life.view(self,i))

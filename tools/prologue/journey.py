@@ -1,0 +1,775 @@
+"""Optional encounters and persistent decisions. Nothing here gates the starting routes."""
+from math import dist,atan2
+from random import Random
+from regions import MAPS,OUTDOORS,center,cell,clear,route,NAMES,neighbours
+from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
+from encounter import member,reward
+from trials import Trial
+from formation import suggest,verdict,advice
+
+SPOTS={}
+def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
+    # Anchor interactions on reachable land, including those drawn over water.
+    used={(s['x'],s['y']) for s in SPOTS.values() if s['z']==z}
+    x,y=min(((a,b) for b,row in enumerate(MAPS[z]['rows']) for a,k in enumerate(row)
+             if k in '.,=+' and (a,b) not in used),
+            key=lambda q:dist(q,(x,y)))
+    SPOTS[key]=dict(id=key,z=z,x=x,y=y,name=name,kind=kind,form=form,level=level,**extra)
+
+spot('bay',11,33,36,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
+spot('school',0,32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
+spot('bridge',1,32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
+spot('village',3,33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
+spot('road',5,32,22,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
+spot('tide',9,36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
+     bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
+spot('wind',6,30,28,'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
+     bench=['flaaffy','jolteon'],power=1.2,badge='风铃徽章')
+# 镇上的猫老大是多数人遇到的第一只精英，拉普拉斯本身就耐打。其余用默认倍率。
+ELITE_POWER={9:.6,7:1.2,4:1.6,5:1.7,10:1.7,6:2.1,0:2.4,8:4.2,11:4.4}
+for z,(form,x,y,lv,land,hint) in enumerate([
+    ('umbreon',16,14,6,'ice','树根边落着几根黑色的短毛。'),
+    ('skarmory',44,15,8,'sand','断崖上留下了一片银色的羽毛。'),
+    ('steelix',25,17,9,'sand','矿石上有一条很深的擦痕。'),
+    ('arcanine',41,32,8,'lava','灰烬里有烫脚的爪印。'),
+    ('beedrill',35,20,5,'grass','树洞旁的蜂群越来越密了。'),
+    ('rapidash',45,31,5,'lava','草叶上闪着火星。'),
+    ('heracross',22,33,6,'grass','树皮上有一排角印。'),
+    ('lapras',37,34,7,'water','湖岸传来拖长的歌声。'),
+    ('rhydon',27,30,6,'sand','岸边有一堆刚碎的石块。'),
+    ('persian',23,32,3,'grass','一串湿脚印绕到了灯塔后面。'),
+    ('kabutops',44,29,5,'water','贝壳被整齐地切成了两半。'),
+    ('sableye',27,30,7,'ice','一颗宝石在船底忽明忽暗。')]):
+    spot('elite'+str(z),z,x,y,'隐秘足迹','elite',form,lv,terrain=land,ally=POOLS[z][1],hint=hint,
+         **({'power':ELITE_POWER[z]} if z in ELITE_POWER else {}))
+# 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
+spot('lamplight',9,30,34,'灯塔下的老电龙','story','ampharos')
+LAMP_ROOMS={16,13,20,17,15,21}   # 灯塔、照相馆、沉船底舱、磨坊、面包房、矿工避难所
+LAMP=('年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴尖的灯一下一下地亮着。',
+      '你说起灯塔里的救援日志。电龙转过头，用鼻子碰了碰你的口袋，又回去看海。',
+      '它一直盯着太阳，好像在等天黑。',
+      '太阳沉进海里。电龙站起来，尾巴上的灯对准了沉船湾：三短，三长，再三短。',
+      '电龙靠着你坐下，尾巴上的灯慢慢暗了。它好像没那么着急了。')
+LAMP_END=('远处的海面上，好像有一点光回应了一下。也许只是浪花。'
+          '电龙把一枚褪色的救援队徽章放进你手心。背面刻着两个字：白川。')
+for n,(x,y) in enumerate([(26,36),(36,38),(44,36)]):
+    spot('net'+str(n),11,x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
+for row in [
+    ('desk',0,36,29,'歪斜的课桌'),('photo',0,29,22,'撕掉一角的照片'),
+    ('stone',1,26,34,'废弃石料场'),('timber',1,40,32,'倒下的松树'),
+    ('well',3,24,20,'没有倒影的井'),('flowers',3,40,32,'重复落下的花束'),
+    ('flute',5,36,23,'磨坊外的竹笛'),('nest',4,36,21,'嗡嗡作响的蜂巢'),
+    ('spring',7,30,33,'发黑的泉眼'),('reed',9,30,26,'芦苇中的小包'),
+    ('rock',8,30,24,'松动的岩壁'),('lamp',2,34,26,'熄灭的矿灯'),('ford',7,33,26,'漂浮的木桶')]:
+    spot(*row)
+LEGENDS={
+    'raikou':('雷云下的影子','雷声刚落，它已经站在了高处。身上的电光把雨丝照得发白。'),
+    'entei':('热浪里的影子','地面烫得冒烟。炎帝低吼一声，火山灰从它脚边腾了起来。'),
+    'suicune':('泉边的影子','雨点落在清澈的泉面上。水君踏着水走过来，没有激起一点波纹。'),
+    'mew':('林间的粉色光点','一团粉色的光绕着你转了一圈。梦幻歪着头，好像在等你说点什么。'),
+    'ho-oh':('晨光里的彩虹','天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。'),
+}
+for key,z,x,y,land in [('raikou',5,26,26,'electric'),('entei',3,30,28,'lava'),
+                       ('suicune',7,26,35,'water'),('mew',0,30,27,'grass'),('ho-oh',9,27,31,'lava')]:
+    spot(key,z,x,y,LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
+         **({'power':{'entei':2.8,'mew':1.6}[key]} if key in ('entei','mew') else {}))
+# 精英不会站在第一处足迹上。每只沿两处新痕迹走到藏身处，等它现身后才能挑战。
+# 文案依次为：第二处痕迹、第三处痕迹、藏身处、现身，最后一项是现身条件未满足时的提示。
+TRAIL_TEXT={
+    'elite0':('落叶上有几处浅浅的爪印，间距很宽，像是跳着走的。','树干上印着一圈黄色的环纹，摸上去还是温的。',
+              '老松树的根下有个空洞，里面黑得看不见底。','黑暗里亮起一圈圈黄色的环纹。月亮伊布从树根下走了出来。',
+              '洞里没有动静。那双眼睛大概要等天黑才会亮起来。'),
+    'elite1':('岩石上有几道金属刮过的白痕，碎石撒了一地。','又一片羽毛卡在石缝里，边缘锋利得能划破手套。',
+              '崖下的风声里，夹着一阵阵金属摩擦的声音。','一道银光从崖顶俯冲下来。盔甲鸟张开翅膀，挡在你面前。',''),
+    'elite2':('擦痕变成了一道沟，像有什么沉重的东西从这里拖了过去。','地面在轻轻震动。碎矿石一颗颗从坡上滚下来。',
+              '一块巨大的岩石半埋在土里，表面亮得像磨过的铁。','岩石动了。大钢蛇昂起头，整条身子从地底钻了出来。',''),
+    'elite3':('一丛干草烧焦了一半，火星还没完全熄灭。','爪印越来越深，旁边的石头被烤得发烫。',
+              '岩缝里吹出一阵热风，带着烧木头的味道。','一声长吠在山谷里回荡。风速狗从热风里跃了出来。',''),
+    'elite4':('地上落着几只蜕下的旧壳，壳上还沾着蜜。','嗡嗡声越来越响，树皮上满是细小的刺痕。',
+              '一棵空心老树里传出低沉的振翅声。','整棵树都在震。领头的大针蜂冲了出来，尾针对准了你。',''),
+    'elite5':('草地上烧出了一串蹄印，每一步都隔得很远。','风把一缕带火的鬃毛吹到了你脚边。',
+              '远处的草浪里，有一团火光时隐时现。','火光直冲过来，在你面前猛地停住。烈焰马甩了甩火红的鬃毛。',''),
+    'elite6':('一截树枝被整齐地折断了，断口还在滴树汁。','甜甜的树汁味越来越浓，地上有被踩扁的果子。',
+              '一棵流着树汁的老树后面，传来咔嚓咔嚓的声音。','赫拉克罗斯从树后转出来，用角把一截木头挑到了半空。',''),
+    'elite7':('岸边的水草被轻轻推开，留下一道宽宽的水痕。','歌声近了。水面浮着几片带霜的碎冰。',
+              '这片水湾很安静，水面上起了一层薄雾。','雾里浮出一个大大的身影。拉普拉斯停下歌声，静静地看着你。',''),
+    'elite8':('一块礁石被拦腰撞断，断口还很新。','沙地上有很大的脚印，一步能塞进你两只鞋。',
+              '崖壁下堆满了碎石，里面传来闷闷的喘气声。','碎石炸开了。钻角犀兽转着角冲了出来。',''),
+    'elite9':('脚印在鱼篓旁边转了一圈，篓里少了一条小鱼。','屋檐上传来轻轻的铃铛声，一闪就不见了。',
+              '两个木箱之间的缝隙里，有一条尾巴在慢慢地摇。','猫老大从箱子后面踱出来，叼着的小鱼掉在了地上。',''),
+    'elite10':('沙滩上有两道细长的划痕，一直通到水边。','礁石上挂着几片新鲜的海草，切口很平。',
+               '礁石下的潮池里，有个影子一动不动。','潮池里的水哗地分开。镰刀盔举起双镰，从水里站了起来。',
+               '潮水漫过了潮池，什么也看不清。等退潮再来吧。'),
+    'elite11':('船板上有一排小小的爪印，爪尖划过的地方闪着微光。','几颗碎宝石散在礁石上，像是被谁啃过。',
+               '破船的阴影里，两点光一明一灭。','勾魂眼咧嘴笑着，从船底的阴影里探出头来。',
+               '阴影里只有海水的声音。那点光要等入夜才看得清。'),
+}
+# 现身条件：night 夜里，tide 退潮。其余随时可以等。
+TRAIL_WHEN={'elite0':'night','elite10':'tide','elite11':'night'}
+TRAIL_STAY=(7,3.5)
+# 藏身处靠近什么：~ 水边，T 树丛，R 岩石。
+TRAIL_COVER={'elite0':'T','elite1':'R','elite2':'R','elite3':'R','elite4':'T','elite5':'T','elite6':'T',
+             'elite7':'~','elite8':'R','elite9':'TF','elite10':'~','elite11':'~'}
+COMPASS=['东','东南','南','西南','西','西北','北','东北']
+
+
+def heading(a,b):
+    from math import atan2,pi
+    return COMPASS[round(atan2(b[1]-a[1],b[0]-a[0])/(pi/4))%8]
+
+
+def plan_trail(key):
+    """A second mark and then the den, each 8-13 tiles on, off the road and beside cover."""
+    from math import atan2,pi
+    s=SPOTS[key]
+    z=s['z']
+    rows=MAPS[z]['rows']
+    rng=Random(key)
+    avoid=[(t['x'],t['y']) for t in SPOTS.values() if t['z']==z and t['id']!=key]
+    avoid+=[(g['x'],g['y']) for g in MAPS[z]['gates']]+[(x,y) for x,y,_ in MAPS[z]['buildings']]
+    near=TRAIL_COVER.get(key,'TR')
+    def cover(x,y):
+        return sum((rows[y+dy][x+dx] in 'TR~')+2*(rows[y+dy][x+dx] in near) for dx in (-1,0,1) for dy in (-1,0,1))
+    points=[(s['x'],s['y'])]
+    bearing=rng.uniform(-pi,pi)
+    for _ in range(2):
+        px,py=points[-1]
+        best=None
+        for y in range(3,len(rows)-3):
+            for x in range(3,len(rows[0])-3):
+                d=dist((x,y),(px,py))
+                if rows[y][x] not in '.,' or not 8<=d<=13 or cover(x,y)<3:continue
+                if min(dist((x,y),q) for q in avoid+points)<5:continue
+                walk=route(center(px,py),center(x,y),z,True)
+                if not walk or len(walk)>2.2*d+4:continue
+                turn=abs((atan2(y-py,x-px)-bearing+pi)%(2*pi)-pi)
+                score=cover(x,y)-2.2*turn+rng.random()
+                if not best or score>best[0]:best=(score,(x,y))
+        points.append(best[1])
+        bearing=atan2(best[1][1]-py,best[1][0]-px)
+    return points
+
+
+TRACKS=[
+    ['bay','潮汐暗道',11,7],['bridge','山脊石桥',1,3],['road','牧场山径',5,6],
+    ['village','褪色的古道',3,0],['school','放学小路',0,5],
+    ['rock','穿岩隧道',8,2],['lamp','矿灯小径',2,1],['ford','浅水航道',7,10]]
+DUEL=dict(id='duel',kind='duel',name='劲敌对战')
+SKILLS={'rock':'碎岩','lamp':'照明','ford':'渡水','reed':'寻物'}
+TRAILS={k:plan_trail(k) for k,v in SPOTS.items() if v['kind']=='elite'}
+CLUES={
+    'desk':'课桌底下刻着一行字，数到十，别忘了喊我的名字。',
+    'photo':'照片背面写着「阿影和我，放学后」。最右边的影子多了一双耳朵。',
+    'stone':'背起一块刻着桥墩编号的石头。远处传来腕力的叫声。',
+    'timber':'这截松木正好能搭上对岸。怪力朝你挥了挥手。',
+    'well':'井底只有天空。你明明就站在井边。',
+    'flowers':'一枝花还没落地，另一枝一模一样的花又从她手里滑了下来。',
+    'flute':'吹一下，山路那边的鼾声就停一阵。',
+    'nest':'蜂巢里挤满了幼虫。树下的蜂群朝这边飞了过来。',
+    'spring':'捞起泉眼里的废网。水底有一枚浅蓝色的脚印。',
+}
+STEPS={'bay':['net0','net1','net2'],'school':['desk','photo'],'bridge':['stone','timber'],
+       'village':['well','flowers'],'road':['flute']}
+DETAIL={
+    'bay':'它一次次折回浅滩。退潮时，断桅附近有几张网在动。',
+    'school':'草地上有人数到了九。课桌和照片散落在旧校舍的两侧。',
+    'bridge':'它把石头往对岸推。山上还缺一块石料和一截横梁。',
+    'village':'卖花人第三次从井旁经过，手里还是那一束花。',
+    'road':'它在山口睡熟了。磨坊方向传来一声短笛。',
+    'tide':'馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
+    'wind':'风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」',
+}
+# 第一次赢下之后写进手记的一句话。精英、道馆与传说各有自己的反应。
+AFTER={
+    'elite0':'月亮伊布眯起眼睛，环纹的光慢慢暗了下去。它转身走回了树根下。',
+    'elite1':'盔甲鸟收起翅膀落回崖顶，把一片银羽留在了你脚边。',
+    'elite2':'大钢蛇低下头蹭了蹭地面，又缓缓钻回了土里。',
+    'elite3':'风速狗甩掉身上的火星，冲你叫了一声，跑进了热风里。',
+    'elite4':'领头的大针蜂退回树洞，蜂群的嗡嗡声小了下去。',
+    'elite5':'烈焰马打了个响鼻，火鬃一甩，跑向草原深处。',
+    'elite6':'赫拉克罗斯放下那截木头，回到老树上继续吸树汁。',
+    'elite7':'拉普拉斯低低地唱了一声，游回了雾里。',
+    'elite8':'钻角犀兽的角停了下来，它趴在碎石堆上直喘气。',
+    'elite9':'猫老大把小鱼推到你脚边，转身跳上了屋檐。',
+    'elite10':'镰刀盔放下双镰退回潮池，水面又平静下来。',
+    'elite11':'勾魂眼嘿嘿笑着，丢给你一颗碎宝石，钻回了船底。',
+    'tide':'海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」',
+    'wind':'铃野摘下一枚风铃徽章。「风会记住你的。下次换我去找你。」',
+    'raikou':'雷公仰头长啸，雷光一闪，它已经站在了远处的山脊上。',
+    'entei':'炎帝看了你很久，地面的热气渐渐散了。',
+    'suicune':'水君轻轻点了点泉面，泉水比刚才更清了。',
+    'mew':'梦幻咯咯笑着绕你转了一圈，像是玩得很开心。',
+    'ho-oh':'凤王展开双翼，一根闪着虹光的羽毛飘落下来。',
+}
+SKY=['晴','小雨','雷雨','晴','薄雾','阵雨']
+TEMPER=['好奇','谨慎','悠闲','活泼']
+def traits(m):
+    return {k:m[k] for k in ('size','nature','shiny') if k in m}
+
+
+class Expedition:
+    def init_journey(self,seed):
+        self.eco=Random(seed)
+        self.party=[[0],[0]]
+        for p in self.players:p.update(shiny=False,scale=1)
+        self.flags={}
+        self.seen=[{},{}]
+        self.log=[['在潮汐镇领到了'+FORMS[b[0]['key']]+'。'] for b in self.books]
+        self.stats=[dict(wins=0,losses=0,duels=0,coops=0,rescues=0,battles=0) for _ in range(2)]
+        self.panel=[None,None]
+        self.offline=[False,False]
+        self.invite=None
+        self.markers=[None,None]
+        self.next_ai=48
+        self.sky_step=-1
+        self.sky='晴'
+        self.tide=False
+        self.visited=[[9],[9]]
+        self.busy_sites=set()
+        self.ticket=0
+        self.ambush={}
+        self.build_at=0
+        self.ballots={}
+        self.next_search=[0,0]
+        self.lurk=[None,None]
+        self.start_weather()
+        for m in self.wild.values():self.give_traits(m)
+
+    def give_traits(self,m):
+        m.update(size=self.eco.choice([.82,.94,1,1,1,1.12,1.22]),nature=self.eco.choice(TEMPER),
+                 shiny=self.eco.randrange(128)==0)
+
+    def record(self,i,line):
+        self.log[i].append(line)
+        self.log[i]=self.log[i][-100:]
+
+    def add_mon(self,i,m):
+        self.books[i].append(m)
+        n=len(self.books[i])-1
+        if len(self.party[i])<6:self.party[i].append(n)
+        self.record(i,('异色 · ' if m.get('shiny') else '')+FORMS[m['form']]+('加入队伍' if n in self.party[i] else '传送到电脑箱'))
+
+    def manage(self,i,v):
+        if not isinstance(v,list) or not v:return
+        team=self.party[i]
+        book=self.books[i]
+        if v==['auto']:
+            ordered=sorted(range(len(book)),key=lambda n:(book[n]['level'],sum(CATALOG[book[n]['form']][3:6])),reverse=True)
+            team[:]=ordered[:6]
+        else:
+            if len(v)!=2 or type(v[1])!=int or not 0<=v[1]<len(book):return
+            op,n=v
+            if op=='box' and n in team and len(team)>1:team.remove(n)
+            elif op=='up' and n in team and team.index(n):
+                j=team.index(n)
+                team[j-1],team[j]=team[j],n
+            elif op=='in' and n not in team:
+                if len(team)>=6:return self.notice(i,'队伍已满，先寄存一只吧。')
+                team.append(n)
+            elif op=='lead' and n in team:
+                team.remove(n)
+                team.insert(0,n)
+            else:return
+        mon=book[team[0]]
+        self.players[i].update(slot=team[0],lead=mon['form'],shiny=mon.get('shiny',False),scale=mon.get('size',1))
+
+    def suggested(self,i,key):
+        s=SPOTS[key]
+        return suggest(self.books[i],[s['form']]+s.get('bench',[]))
+
+    def helped(self,key):
+        return key in self.flags or (key=='bay' and any(n in self.flags for n in STEPS['bay']))
+
+    def open_track(self,key):
+        return key in self.flags and self.flags[key]!='保留幻境'
+
+    def start_weather(self):
+        h=self.life.hour(self.now)
+        self.tide=int(h)%6<3
+        step=int((self.life.offset+self.now)//60)
+        if step==self.sky_step:return
+        self.sky_step=step
+        self.sky=SKY[(step-2)%len(SKY)]
+        if self.sky=='雷雨':
+            self.storm_zone=[5,6,7][(step//len(SKY))%3]
+        else:self.storm_zone=-1
+
+    def visible_spot(self,s):
+        k=s['id']
+        if k.startswith('net'):return self.tide and k not in self.flags
+        if k=='lamplight':return 15<=self.life.hour(self.now)<21
+        if s['kind']=='legend':
+            return {'raikou':self.sky=='雷雨','entei':self.sky=='晴' and not self.life.night(self.now),
+                    'suicune':'spring' in self.flags and self.sky in ('小雨','阵雨'),
+                    'mew':self.life.night(self.now) and 'school' in self.flags,
+                    'ho-oh':'bay' in self.flags and 'road' in self.flags and 6<=self.life.hour(self.now)<12}[k]
+        return True
+
+    def locations(self,z):
+        out=[]
+        for s in SPOTS.values():
+            k=s['id']
+            if (self.storm_zone if k=='raikou' else s['z'])!=z or not self.visible_spot(s):continue
+            point=dict(s)
+            if k=='raikou' and z!=5:point.update(x=32,y=24,z=z)
+            if k=='bay':
+                freed=sum(n in self.flags for n in STEPS[k])
+                point['x'],point['y']=[(34,36),(36,36),(38,37),(40,37)][freed]
+                point['freed']=freed
+            if k=='road' and k in self.flags:point.update(x=36,y=29)
+            if k=='village' and self.flags.get(k)=='散去幻境':point['form']=''
+            if k in self.flags and s['kind']=='clue' and k not in SKILLS:
+                if k!='nest' or self.ambush.get(z,0)<=self.now:continue
+            out.append(point)
+        return out
+
+    def trail_stage(self,i,key):
+        """0 first footprint, 1-2 following, 3 den found, 4 revealed. Older saves reveal what was seen."""
+        if 'trail:'+key in self.seen[i]:return self.seen[i]['trail:'+key]
+        return 4 if key in self.seen[i] else 0
+
+    def trail_ready(self,key):
+        when=TRAIL_WHEN.get(key)
+        return when is None or (when=='night' and self.life.night(self.now)) or (when=='tide' and self.tide)
+
+    def spots_for(self,i,z):
+        out=[]
+        for s in self.locations(z):
+            if s['kind']=='elite':
+                k=s['id']
+                n=self.trail_stage(i,k)
+                x,y=TRAILS[k][min(n,2)]
+                s=dict(s,x=x,y=y,stage=n)
+                if n<4:
+                    s.update(form='',level=0)
+                    for f in ('power','ally','terrain','bench','bench_level'):s.pop(f,None)
+                # Footprints stay off the journal list. The trainer finds them on the ground.
+                s['hidden']=n<4
+            elif s['kind']=='legend':
+                s=dict(s,hidden=s['id'] not in self.seen[i])
+            out.append(s)
+        return out
+
+    def nearest(self,i,key):
+        p=self.players[i]
+        return next((s for s in self.spots_for(i,p['region']) if s['id']==key),None)
+
+    def visit(self,i,key):
+        s=self.nearest(i,key)
+        if not s:return self.notice(i,'刚才的动静消失了。')
+        p=self.players[i]
+        dest=center(s['x'],s['y'])
+        if s['kind']=='elite' and s['stage']<4 and dist(p['pos'],dest)>120:
+            return self.notice(i,'痕迹太浅了，得走近了自己找。')
+        self.stop(i)
+        if dist(p['pos'],dest)<=42:return self.inspect(i,key)
+        # Stand beside the discovery, leaving its sprite and the trainer visible.
+        choices=[center(x,y) for x,y in neighbours(s['x'],s['y'])
+                 if clear(center(x,y),p['region']) and (x==s['x'] or y==s['y'])]
+        if choices:
+            dest=min(choices,key=lambda q:dist(q,p['pos'])-15*(q[1]>dest[1]))
+        self.paths[i]=route(p['pos'],dest,p['region'],travel=True)
+        if self.paths[i]:self.walk_to[i]=(dest,('spot',key))
+
+    def inspect(self,i,key):
+        s=self.nearest(i,key)
+        if not s or dist(self.players[i]['pos'],center(s['x'],s['y']))>46:
+            return self.notice(i,'这里已经没有动静了。')
+        if key not in self.seen[i]:
+            self.seen[i][key]=s['name']
+            self.record(i,'在'+NAMES[self.players[i]['region']]+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
+        if s['kind']=='elite' and s['stage']<3:
+            # Each mark points to the next one. The trainer still has to walk there and look.
+            self.seen[i]['trail:'+key]=s['stage']+1
+        self.ticket+=1
+        self.panel[i]=(key,self.ticket)
+
+    def actions(self,i):
+        key,ticket=self.panel[i]
+        s=SPOTS[key]
+        kind=s['kind']
+        text=DETAIL.get(key,s.get('hint',CLUES.get(key,'')))
+        buttons=[]
+        add=lambda cmd,label:buttons.append([cmd,label])
+        stage=self.trail_stage(i,key) if kind=='elite' else 4
+        if key=='lamplight' and self.nearest(i,key):
+            read=len(LAMP_ROOMS & self.finds[i])
+            if self.seen[i].get('lamplight')=='done':text=LAMP[4]
+            elif read<2 or 16 not in self.finds[i]:text=LAMP[0]
+            elif read<4 or not LAMP_ROOMS-{17,15,21} <= self.finds[i]:
+                text=LAMP[1]+'\n（灯塔、照相馆和沉船里的旧物，也许能说明它在等谁。）'
+            elif not self.life.night(self.now):text=LAMP[2]
+            else:
+                text=LAMP[3]
+                add('stay','陪它坐一会儿')
+            return dict(ticket=ticket,id=key,title='小灯',text=text,buttons=buttons,form='ampharos',level=0)
+        if not self.nearest(i,key):
+            text='水位变了。' if key.startswith('net') else '动静消失了。'
+        elif stage<4:
+            lines=TRAIL_TEXT[key]
+            pts=TRAILS[key]
+            if stage<3:
+                # The panel opens after inspect() has already advanced the trail.
+                text=[s['hint'],lines[0]+lines[1]][stage-1]+'　痕迹往'+heading(pts[stage-1],pts[stage])+'去了。'
+            elif self.lurk[i] and self.lurk[i][0]==key:
+                text=lines[2]+'　你屏住呼吸，一动不动。'
+            elif not self.trail_ready(key):
+                text=lines[2]+'　'+lines[4]
+            else:
+                text=lines[2]+'　它就在附近。别出声，等它出来。'
+                add('wait','屏息等待')
+            return dict(ticket=ticket,id=key,title='追踪足迹' if stage<3 else '藏身处',text=text,
+                        buttons=buttons,form='',level=0,stage=stage)
+        elif key=='nest' and key in self.flags:
+            text='蜂群追来了！快离开巢穴。'
+        elif kind=='clue':
+            if key.startswith('net'):
+                text='渔线勒住了鲤鱼王的尾鳍。水面上有一道影子，游了回来。'
+                add('help','剪开渔网')
+            elif key in SKILLS:
+                tag=SKILLS[key]
+                text='这里能用上「'+tag+'」。随行伙伴擅长'+ability(self.players[i]['lead'])+'。'
+                if key in self.flags:text='路已经通了。' if key!='reed' else '只剩几根芦苇。'
+                elif tag==ability(self.players[i]['lead']):add('help',tag)
+            else:add('help',{'spring':'清理泉眼','stone':'搬石料','timber':'收集木料','flute':'拾起竹笛'}.get(key,'仔细查看'))
+        else:
+            if kind=='legend':text=LEGENDS[key][1]
+            if key in STEPS:
+                steps=STEPS[key]
+                score=sum(n in self.flags for n in steps)
+                if key in self.flags:text=self.flags[key]
+                elif key=='road':
+                    if self.life.bags[i]['bread']>=1:add('snack','引开它 · 蜂蜜面包 ×1')
+                    if score:add('help','吹响竹笛')
+                elif key=='school' and score==2:
+                    if self.life.night(self.now):add('help','喊一声「阿影！」')
+                    else:text='没人应声。等天黑再来吧。'
+                elif key=='bridge' and self.build_at:text='怪力正在铺最后几块木板。'
+                elif key=='village' and score==2:
+                    text='留下村庄，或让古道重现。决定会一直保留。'
+                    add('keep','保留幻境')
+                    add('reveal','散去幻境')
+                elif score==len(steps):add('help',{'bay':'放下精灵球','bridge':'一起搭桥'}[key])
+                elif score:text+='　已找到 '+str(score)+' / '+str(len(steps))
+                if self.flags.get(key)=='保留幻境':text='卖花人递来一束新花。这次她没有松手。'
+            if s['form'] and not (key=='village' and self.flags.get(key)=='散去幻境'):
+                lead=self.players[i]['lead']
+                text+='\n首发'+FORMS[lead]+'对它'+verdict(lead,s['form'])+'：'+advice(lead,s['form'])+'。'
+            if key not in self.busy_sites and not (key=='village' and self.flags.get(key)=='散去幻境'):
+                if len(self.books[i])>1 and self.party[i]!=self.suggested(i,key):add('recommend','推荐编队')
+                add('fight','独自挑战')
+                add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
+            elif key in self.busy_sites:text='这里已经有人在挑战了。'
+            if key in self.seen[i] and self.seen[i][key]=='胜利':text+='　已战胜'
+            if key=='bay' and key in self.flags:text+='　它认出了你。'
+            if kind in ('legend','boss') and (self.seen[i].get(key)=='胜利' or key=='bay' and key in self.flags) and 'caught:'+key not in self.seen[i] and key not in self.busy_sites:
+                add('befriend','邀请同行 · 1 球')
+        return dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=s['level'])
+
+    def resolve(self,i,value):
+        if not self.panel[i] or not isinstance(value,list) or len(value)!=2:return
+        key,ticket=self.panel[i]
+        if value[0]!=ticket or not any(a==value[1] for a,b in self.actions(i)['buttons']):return
+        cmd=value[1]
+        s=self.nearest(i,key)
+        self.panel[i]=None
+        if not s or dist(center(s['x'],s['y']),self.players[i]['pos'])>46:return
+        if cmd=='stay':
+            self.seen[i]['lamplight']='done'
+            bag=self.life.bags[i]
+            bag['balls']=min(30,bag['balls']+3)
+            self.life.coins[i]+=20
+            self.record(i,'灯塔的约定 · '+LAMP_END)
+            self.notice(i,LAMP_END+'\n精灵球 +3　金币 +20')
+            return self.inspect(i,key)
+        if cmd=='wait':
+            stay=TRAIL_STAY[bool(self.players[i]['sneak'])]
+            self.lurk[i]=(key,self.now+stay,list(self.players[i]['pos']))
+            return self.notice(i,'你屏住呼吸，等它出来……' if not self.players[i]['sneak'] else '你压低身子，悄悄等着……')
+        if cmd in ('fight','coop'):return self.request(i,key,cmd=='coop')
+        if cmd=='recommend':
+            team=self.suggested(i,key)
+            self.party[i][:]=team
+            self.manage(i,['lead',team[0]])
+            self.notice(i,'已调整编队，首发'+FORMS[self.players[i]['lead']]+'。')
+            return self.inspect(i,key)
+        if cmd=='befriend':
+            bag=self.life.bags[i]
+            if not bag['balls']:return self.notice(i,'还差一个精灵球。')
+            bag['balls']-=1
+            self.seen[i]['caught:'+key]=True
+            self.add_mon(i,dict(member(ROOT[s['form']],s['level'],s['z']),form=s['form']))
+            return self.notice(i,FORMS[s['form']]+'愿意同行了。')
+        if key in self.flags or key in self.busy_sites:return
+        if key=='village' and not self.solo:
+            self.ballots[i]=cmd
+            if self.ballots.get(1-i)!=cmd:
+                self.notice(1-i,'好友想'+('保留幻境' if cmd=='keep' else '散去幻境')+'，来村口看看吧。')
+                return self.notice(i,'等好友也做出相同的决定。')
+        if cmd=='snack':
+            if self.life.bags[i]['bread']<1:return
+            self.life.bags[i]['bread']-=1
+        if key=='bridge':
+            self.build_at=self.now+12
+            return self.announce('怪力扛起横梁。桥下传来一声回应。')
+        note={'bay':'暴鲤龙让开航道。小鱼跟在它身后。','school':'阿影从最后一张课桌下钻了出来。放学小路通了。',
+              'road':'它翻了个身，挪到路边睡着了。','village':'保留幻境' if cmd=='keep' else '散去幻境',
+              'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。'}.get(key,s['name']+' · 已调查')
+        if key.startswith('net'):
+            self.stats[i]['rescues']+=1
+            note='鲤鱼王游回海里了。还剩 %d 张网。'%(2-sum(k in self.flags for k in STEPS['bay']))
+        if key=='reed':
+            bag=self.life.bags[i]
+            n=min(30-bag['balls'],3)
+            if not n:return self.notice(i,'背包已经装满了。')
+            bag['balls']+=n
+            note='芦苇里捡到 %d 个精灵球。'%n
+        if key=='nest':
+            self.ambush[4]=self.now+14
+            note='蜂群追来了！快离开巢穴。'
+        self.flags[key]=note
+        self.record(i,note)
+        self.announce(note)
+
+    def announce(self,note):
+        for i in range(2):self.notice(i,note)
+
+    def travel_track(self,i,k):
+        if type(k)!=int or not 0<=k<len(TRACKS):return
+        key,_,a,b=TRACKS[k]
+        z=self.players[i]['region']
+        if not self.open_track(key) or z not in (a,b):return
+        self.cross(i,dict(to=b if z==a else a,landing=(32,24)))
+
+    def request(self,i,key,team=True):
+        duel=key=='duel'
+        if self.fights[i] or self.results[i] or key in self.busy_sites:return
+        j=1-i
+        if team and (self.fights[j] or self.results[j] and not self.offline[j]):
+            return self.notice(i,'同伴还没结束对战。')
+        if self.results[j] and team:return self.notice(i,'等同伴看完上场战果吧。')
+        if not team or self.solo or self.offline[j]:
+            if duel and self.offline[j] and not self.solo:return self.notice(i,'等好友回来再约战吧。')
+            return self.begin_trial(i,key,team)
+        if self.invite and self.invite['until']>self.now:return self.notice(i,'还有邀请在等待回应。')
+        self.ticket+=1
+        self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,
+                         name='劲敌对战' if duel else '共同挑战 · '+SPOTS[key]['name'])
+        self.notice(i,'邀请已送到。')
+
+    def reply(self,i,value):
+        v=self.invite
+        if (not v or not isinstance(value,list) or len(value)!=2 or v['ticket']!=value[0]
+                or type(value[1])!=bool or v['until']<=self.now):return
+        if value[1] and v['host']==i:return
+        self.invite=None
+        if not value[1]:return self.announce('邀请已取消。')
+        if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
+        if v['id']!='duel':
+            s=self.nearest(v['host'],v['id'])
+            if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:
+                return self.announce('发起人离开了挑战地点。')
+        self.begin_trial(v['host'],v['id'],True)
+
+    def begin_trial(self,i,key,team):
+        trial=Trial(self,i,DUEL if key=='duel' else SPOTS[key],team)
+        self.invite=None
+        self.busy_sites.add(key)
+        for n in trial.seats:self.notices[n]=None
+        for n in trial.seats:
+            self.stop(n)
+            self.fights[n]=trial
+            self.players[n]['battling']=True
+            self.changes[n]+=1
+        self.set_presence(self.offline)
+
+    def set_presence(self,offline):
+        self.offline=offline[:]
+        for i,f in enumerate(self.fights):
+            if not isinstance(f,Trial) or f.duel:continue
+            side=f.seats.index(i)
+            was=f.game.assist[side]
+            ai=offline[i] or self.solo and i==1
+            if ai or was:
+                for k in ('mounted','loaded'):f.game.meta[k][side]=ai
+            f.game.assist[side]=ai
+
+    def finish_trial(self,trial,outcome):
+        trial.game.close()
+        site=trial.site
+        k=site['id']
+        self.busy_sites.discard(k)
+        for i in trial.seats:
+            self.players[i]['battling']=False
+            self.changes[i]+=1
+            self.fights[i]=None
+            if outcome=='retreat':
+                self.notice(i,'对战已结束，双方回到原处。')
+                continue
+            won=outcome==('B' if trial.duel and i!=trial.host else 'A')
+            result=outcome if outcome in ('draw','error') else 'victory' if won else 'loss'
+            book=self.books[i]
+            n=self.players[i]['slot']
+            before=book[n]
+            prize=0
+            teammates=[]
+            title=FORMS[site['form']] if site.get('kind') in ('elite','legend') else site['name']
+            line=title+' · '+{'draw':'平手','error':'连接中断','victory':'胜利','loss':'落败'}[result]
+            if result!='error':
+                self.stats[i]['battles']+=1
+                if trial.duel:
+                    self.stats[i]['duels']+=1
+                    if result!='draw':self.stats[i]['wins' if won else 'losses']+=1
+                    if 'firstDuel' not in self.seen[i]:self.seen[i]['firstDuel']=line
+                if trial.coop:self.stats[i]['coops']+=1
+            if won and not trial.duel:
+                fresh=self.seen[i].get(k)!='胜利'
+                self.seen[i][k]='胜利'
+                if site.get('badge') and fresh:line+=' · 获得'+site['badge']
+                if fresh and k in AFTER:self.record(i,AFTER[k])
+                prize=18 if fresh else 4
+                self.life.coins[i]+=prize
+                teammates=self.grow_team(i,trial.used[i],trial.foe)
+                if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
+            self.record(i,line)
+            after=book[n]
+            if self.solo and i==1:continue
+            self.results[i]=dict(kind='wildResult',result=result,trial=line,key=trial.foe['form'],
+                before=before,after=after,gained=after['xp']-before['xp'],coins=prize,teammates=teammates)
+
+    def grow_team(self,i,used,target):
+        rows=[]
+        for n in self.party[i]:
+            if n not in used:continue
+            before=self.books[i][n]
+            after=self.grow(i,n,target)
+            if n!=self.players[i]['slot']:
+                rows.append(dict(form=after['form'],old=before['form'],level=after['level'],
+                                 prior=before['level'],gained=after['xp']-before['xp']))
+        return rows
+
+    def grow(self,i,n,target):
+        before=self.books[i][n]
+        after=reward(before,target,LINES[before['key']])
+        self.books[i][n]=after
+        if self.players[i]['slot']==n:self.players[i]['lead']=after['form']
+        if before['form']!=after['form']:
+            line=FORMS[before['form']]+'进化成了'+FORMS[after['form']]+'！'
+            self.seen[i].setdefault('evolution',line)
+            self.record(i,line)
+        return after
+
+    def tick_trip(self):
+        self.start_weather()
+        if self.build_at and self.now>=self.build_at:
+            self.build_at=0
+            self.flags['bridge']='山脊石桥已连通。腕力从对岸跑了过来。'
+            self.announce(self.flags['bridge'])
+            for i in range(2):self.record(i,self.flags['bridge'])
+        if self.invite and self.invite['until']<=self.now:self.invite=None
+        for i,wait in enumerate(self.lurk):
+            if not wait:continue
+            key,until,spot=wait
+            p=self.players[i]
+            if self.fights[i] or p['region']!=SPOTS[key]['z'] or dist(p['pos'],spot)>30 or not self.trail_ready(key):
+                self.lurk[i]=None
+                self.notice(i,'脚步声惊动了它。再回去等一等吧。')
+            elif self.now>=until:
+                self.lurk[i]=None
+                self.seen[i]['trail:'+key]=4
+                self.record(i,TRAIL_TEXT[key][3])
+                self.notice(i,TRAIL_TEXT[key][3])
+                if dist(p['pos'],center(*TRAILS[key][2]))<=46:self.inspect(i,key)
+        for i,p in enumerate(self.players):
+            if self.offline[i] and self.results[i]:
+                self.close_result(i)
+            if p['region'] not in self.visited[i]:self.visited[i].append(p['region'])
+        if self.solo and self.now>=self.next_ai and not self.fights[1]:
+            self.next_ai=self.now+60
+            z=self.players[0]['region']
+            if z>=OUTDOORS:return
+            book=self.books[1]
+            if len(book)<6:
+                key=self.eco.choice(POOLS[z][:5])
+                self.add_mon(1,member(key,min(5,1+len(book)),z))
+                self.notice(0,'同行的劲敌收服了'+FORMS[key]+'。')
+            self.grow(1,self.players[1]['slot'],dict(key=POOLS[z][0],rank=1,level=4))
+            self.manage(1,['lead',self.eco.choice(self.party[1])])
+
+    def trip_action(self,i,action,value):
+        if action=='team':self.manage(i,value)
+        elif action=='site' and isinstance(value,str) and value in SPOTS:self.visit(i,value)
+        elif action=='resolve':self.resolve(i,value)
+        elif action=='dismiss':self.panel[i]=None
+        elif action=='shortcut':self.travel_track(i,value)
+        elif action=='duel':self.request(i,'duel')
+        elif action=='reply':self.reply(i,value)
+        elif action=='mark':
+            p=self.players[i]
+            self.markers[i]=[p['region'],*cell(p['pos'])]
+            self.notice(1-i,'好友标记了一处位置。')
+            self.notice(i,'当前位置已标记。')
+        elif action=='meet':
+            mark=self.markers[1-i]
+            p=self.players[i]
+            if mark and mark[0]==p['region']:
+                self.stop(i)
+                self.paths[i]=route(p['pos'],center(*mark[1:]),mark[0],travel=True)
+        elif action=='share':
+            note=self.last_clue(i)
+            if note:
+                self.seen[1-i]['shared']=note
+                self.notice(1-i,'好友传来线索 · '+note)
+                self.record(1-i,'好友传来 · '+note)
+                self.notice(i,'线索已分享。')
+        elif action=='search':
+            if self.now<self.next_search[i]:return
+            self.next_search[i]=self.now+5
+            p=self.players[i]
+            if p['region']>=OUTDOORS:return
+            spots=self.spots_for(i,p['region'])
+            targets=[s for s in spots if s['id'] not in self.seen[i] or s.get('stage') in (1,2,3)]
+            if targets:
+                s=min(targets,key=lambda s:dist(p['pos'],center(s['x'],s['y'])))
+                there=center(s['x'],s['y'])
+                if not s.get('hidden'):
+                    self.notice(i,'附近有动静 · '+s['name'])
+                    return self.visit(i,s['id'])
+                # Hidden trails and sightings only give a bearing. Finding them is the player's job.
+                far=dist(p['pos'],there)
+                where='就在附近' if far<120 else '在'+heading(cell(p['pos']),(s['x'],s['y']))+'边'+('不远处' if far<360 else '')
+                self.notice(i,('隐约有新的痕迹，' if s.get('stage') else '有什么东西留下了足迹，')+where+'。')
+            else:self.notice(i,'这附近的足迹都看过了。')
+
+    def last_clue(self,i):
+        clues=[v for k,v in self.seen[i].items() if k.startswith('evidence:')]
+        return clues[-1] if clues else ''
+
+    def trip_view(self,i):
+        z=self.players[i]['region']
+        spots=self.spots_for(i,z)
+        for s in spots:
+            k=s['id']
+            s['done']=k in self.flags or self.seen[i].get(k) in ('胜利','done')
+            if s['kind']=='elite':
+                n=s['stage']
+                s['name']=[s['hint'],'新的足迹','新的足迹','可疑的动静',FORMS[s['form']] if s['form'] else ''][n]
+                s['label']=['查看足迹','查看足迹','查看足迹','查看动静','查看'+s['name']][n]
+                if n in (1,2):s['trace']='痕迹往'+heading(TRAILS[k][n-1],TRAILS[k][n])+'去了'
+                if n<3:
+                    # Prints point toward the next mark, so a careful look already hints the way.
+                    (x0,y0),(x1,y1)=TRAILS[k][min(n,1)],TRAILS[k][min(n,1)+1]
+                    s['angle']=round(atan2(y1-y0,x1-x0),2)
+                s.pop('hint',None)
+        invitation=self.invite
+        if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
+        return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,
+                    point=self.actions(i) if self.panel[i] else None,
+                    roads=[n for n,(key,*_) in enumerate(TRACKS) if self.open_track(key)],
+                    swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
+                    badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
+                    invited=invitation,clue=self.last_clue(i),visited=self.visited[i],
+                    story={k:self.flags[k] for k in STEPS if k in self.flags},
+                    building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
+                    evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
+                    bot=self.offline[1-i] or self.solo)

@@ -1,0 +1,86 @@
+"""The field uses real combat forms and their actual move sets."""
+from roster import PARTNERS, read
+
+HABITATS = [
+    ('雾松林', 'shroomish teddiursa treecko shuppet misdreavus umbreon absol'),
+    ('北风山', 'machop geodude sneasel aron skarmory bagon beldum'),
+    ('月见洞', 'zubat gastly abra mawile sableye larvitar onix'),
+    ('赤岩谷', 'houndour magby growlithe cyndaquil vulpix charmander flareon'),
+    ('常青林', 'caterpie weedle chikorita bulbasaur mankey pinsir heracross'),
+    ('风车草原', 'mareep ponyta nidoran-m pichu swablu jolteon snorlax'),
+    ('牧场', 'sentret igglybuff farfetchd togepi kangaskhan ralts espeon'),
+    ('星落湖', 'wooper psyduck marill totodile mudkip dratini lapras'),
+    ('岩岸', 'geodude trapinch rhyhorn kabuto aron larvitar onix'),
+    ('潮汐镇', 'meowth sentret mareep pichu torchic eevee ditto'),
+    ('白沙滩', 'shellder marill psyduck squirtle mudkip eevee dratini'),
+    ('沉船湾', 'wooper shellder shuppet gastly kabuto sableye lapras'),
+]
+POOLS = [row.split() for _, row in HABITATS]
+WEIGHTS = [30, 30, 13, 12, 10, 4, 1]
+# Rarity follows the habitat weights. All modifiers are percentage points.
+CATCH_BASE = (34, 34, 24, 24, 14, 8, 4)
+SNEAK_RADIUS = 64
+SNEAK_DELAY = .6
+# 等级碾压：带头伙伴比野生的高这么多级，才能不打直接投球。
+CRUSH_GAP = 3
+# 对战赢了，野生伙伴趴在原地这么多秒；只有赢的人能投，成功率加这么多个百分点。
+DOWN_SECONDS = 20
+DOWN_HOLD = 120
+DOWN_BONUS = 45
+SKITTISH = set('pichu eevee abra swablu ralts dratini togepi sneasel bagon absol'.split())
+CURIOUS = set('marill meowth growlithe psyduck sentret teddiursa mudkip'.split())
+
+
+EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther'}
+
+def species():
+    wanted = EXTRA.union(*POOLS, (p['id'] for p in PARTNERS))
+    active = set(read('data/adventure_roster.json'))
+    groups, roots, names, first = {}, {}, {}, {}
+    for path in ['data/roster_001_151.json', *read('data/roster_expansions.json')['packs']]:
+        pack = read(path)
+        for f in pack.get('forms', []):
+            family = f['family_id']
+            if family in active:
+                groups.setdefault(family, []).append(f)
+                if f['id'] in wanted:
+                    roots[f['id']] = family
+        for family, starter in pack.get('evolution_starters', {}).items():
+            first[family] = starter['form_id']
+    # The adventure roster merges the original Scyther family into Scizor.
+    roots['scyther']='scizor'
+    groups['scizor'].append(dict(id='scyther',stage=1,name_zh='飞天螳螂'))
+    first['scizor']='scyther'
+    if wanted - roots.keys():
+        raise ValueError(f'Inactive species: {wanted - roots.keys()}')
+    lines, stages = {}, {}
+    for key, family in roots.items():
+        # Baby forms are prepended in the battle catalog. A terminal route
+        # like Espeon already begins at stage two when found in the wild.
+        forms = sorted(groups[family],key=lambda f: (f['id'] != first.get(family),f['stage']))
+        assert forms[0]['id'] == key
+        stages[key] = forms[0]['stage']
+        lines[key] = [f['id'] for f in forms]
+        names.update({f['id']: f['name_zh'] for f in forms})
+    return roots, lines, stages, names
+
+
+FAMILY, LINES, START_STAGE, FORMS = species()
+
+
+
+CATALOG = {k:v for k,v in read('tools/prologue/field_catalog.json').items() if k in FORMS}
+ROOT = {form:k for k,line in LINES.items() for form in line}
+
+def unit(mon,health=1):
+    key=mon['key']
+    return dict(family=FAMILY[key],stage=START_STAGE[key]+LINES[key].index(mon.get('form',key)),
+                level=mon['level'],health=health)
+
+def ability(form):
+    types = CATALOG[form]
+    for t in (types[0],types[6]):
+        if t in ('water','ice'): return '渡水'
+        if t in ('rock','ground','fighting','steel'): return '碎岩'
+        if t in ('electric','fire','ghost','psychic'): return '照明'
+    return '寻物'

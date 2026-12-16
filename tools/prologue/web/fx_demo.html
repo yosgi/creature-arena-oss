@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <title>fx.js 演示</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin:0; height:100%; overflow:hidden; background:#10272c; color:#fff6d5; font:14px/1.4 system-ui,'PingFang SC',sans-serif }
+      canvas { display:block; width:100vw; height:100vh; image-rendering:pixelated }
+      #panel { position:fixed; left:12px; top:12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#122b41e6; border:1px solid #fff4bf50; border-radius:12px; padding:8px 12px; max-width:calc(100vw - 48px) }
+      #panel button { font:inherit; color:inherit; background:#1d4157; border:1px solid #fff4bf60; border-radius:8px; padding:4px 10px; cursor:pointer }
+      #panel button[aria-pressed=true] { background:#eaca80; color:#1b2a33 }
+      #stats { font:12px ui-monospace,monospace; white-space:pre; color:#c3fff2 }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="panel">
+      <label>时间 <input id="time" type="range" min="0" max="1439" value="1230" /> <span id="clock"></span></label>
+      <button id="rain" aria-pressed="false">雨</button>
+      <button id="quality" aria-pressed="true">画质 high</button>
+      <button id="walk" aria-pressed="true">行走</button>
+      <span id="stats"></span>
+    </div>
+    <script type="module">
+      import { createFx, buildingLights } from './fx.js'
+      // 演示：假的瓦片地面 + 几栋"房子"光源 + 一个提灯的玩家 + 几只会弹跳的小怪，测量 fx 自己的每帧耗时。
+      const params = new URLSearchParams(location.search)
+      const fx = createFx({ seed: 7, quality: params.get('q') || 'high' })
+      const canvas = document.getElementById('view'), ctx = canvas.getContext('2d')
+      const RES = 2 // 与 art.js 的 RESOLUTION 一致：每个世界像素 2 个画布像素
+      let W = 0, H = 0
+      function resize() {
+        const zoom = Math.max(1.5, Math.min(innerWidth / 400, 3))
+        W = Math.ceil(innerWidth / zoom); H = Math.ceil(innerHeight / zoom)
+        canvas.width = W * RES; canvas.height = H * RES
+        ctx.setTransform(RES, 0, 0, RES, 0, 0)
+        ctx.imageSmoothingEnabled = false
+      }
+      addEventListener('resize', resize)
+      resize()
+
+      // 背景只烘焙一次（模拟 field.js 的 chunk 缓存），不计入 fx 耗时。
+      const TILE = 24, COLS = 80, ROWS = 50
+      const ground = document.createElement('canvas')
+      ground.width = COLS * TILE; ground.height = ROWS * TILE
+      {
+        const g = ground.getContext('2d')
+        for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+          const road = j === 20 || i === 30
+          g.fillStyle = road ? '#e6be79' : (i + j) % 2 ? '#75ae5c' : '#6ea657'
+          g.fillRect(i * TILE, j * TILE, TILE, TILE)
+          g.fillStyle = '#fffadd42'
+          for (let n = 0; n < 5; n++) g.fillRect(i * TILE + ((n * 7 + i * 3) % 22), j * TILE + ((n * 11 + j * 5) % 22), n % 3 + 1, 1)
+        }
+      }
+      const buildings = []
+      for (let k = 0; k < 12; k++) buildings.push([4 + (k % 6) * 13, 18 + Math.floor(k / 6) * 9, k % 3 ? 'red' : 'blue'])
+      buildings.push([20, 25, 'light'])
+      const lights = buildingLights(buildings)
+      const houses = buildings.map(([i, j]) => [i * TILE + 12, j * TILE + 21])
+      const mons = Array.from({ length: 14 }, (_, k) => ({ id: k, x: 300 + (k * 97) % 900, y: 300 + (k * 61) % 500, c: ['#e84735', '#7bdafa', '#90df96', '#fee281'][k % 4] }))
+
+      const $ = id => document.getElementById(id)
+      let raining = false, walking = true
+      $('rain').onclick = () => { raining = !raining; $('rain').setAttribute('aria-pressed', raining) }
+      $('walk').onclick = () => { walking = !walking; $('walk').setAttribute('aria-pressed', walking) }
+      $('quality').onclick = () => {
+        fx.setQuality(fx.quality === 'high' ? 'low' : 'high')
+        $('quality').textContent = '画质 ' + fx.quality
+        $('quality').setAttribute('aria-pressed', fx.quality === 'high')
+      }
+      if (params.get('rain') === '1') $('rain').click()
+      if (params.get('t')) $('time').value = params.get('t')
+
+      const samples = []
+      window.fxDemo = { fx, samples, setTime: m => ($('time').value = m), setRain: v => (raining = v) }
+      let last = performance.now(), px = 200, py = 470, stepAt = 0
+      function frame(now) {
+        requestAnimationFrame(frame)
+        const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000
+        last = now
+        const minutes = +$('time').value
+        $('clock').textContent = String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')
+        if (walking) { px += 46 * dt; if (px > COLS * TILE - 100) px = 100; py = 470 + Math.sin(t * 0.4) * 30 }
+        const view = { x: Math.round(Math.max(0, px - W / 2)), y: Math.round(Math.max(0, py - H / 2)), w: W, h: H }
+        // —— 游戏自己的绘制（不计时）——
+        ctx.save()
+        ctx.translate(-view.x, -view.y)
+        ctx.drawImage(ground, view.x, view.y, W, H, view.x, view.y, W, H)
+        for (const [u, v] of houses) {
+          ctx.fillStyle = '#884837'; ctx.fillRect(u - 40, v - 60, 80, 60)
+          ctx.fillStyle = '#ffe594'; ctx.fillRect(u - 30, v - 26, 6, 8); ctx.fillRect(u + 24, v - 26, 6, 8)
+          ctx.fillStyle = '#44323a'; ctx.fillRect(u - 56, v - 30, 3, 30)
+        }
+        // —— fx 计时开始 ——
+        const t0 = performance.now()
+        if (walking && now - stepAt > 260) { fx.dust(px, py, { dir: 0 }); stepAt = now }
+        fx.ambientLeaves(view, dt, 2)
+        for (let k = 0; k < 40; k++) fx.grass(ctx, 120 + k * 37, 520 + (k % 3) * 9, t)
+        for (const m of mons) {
+          const b = fx.bob(t, m.id, walking)
+          ctx.save()
+          ctx.translate(m.x, m.y + b.dy)
+          ctx.scale(b.sx, b.sy)
+          ctx.fillStyle = m.c
+          ctx.fillRect(-6, -12, 12, 12)
+          ctx.restore()
+        }
+        ctx.fillStyle = '#fff5a5'; ctx.fillRect(Math.round(px) - 3, Math.round(py) - 14, 6, 14)
+        fx.update(dt)
+        fx.draw(ctx, view)
+        if (raining) fx.rain(ctx, view, dt, 0.9)
+        fx.lighting(ctx, view, { minutes, rain: raining ? 0.9 : 0, lights: [...lights, { x: px, y: py - 8, r: 46, color: '#fff8a3' }], t })
+        const cost = performance.now() - t0
+        // —— fx 计时结束 ——
+        ctx.restore()
+        fx.frame(cost)
+        samples.push(cost)
+        if (samples.length > 600) samples.shift()
+        if ((now | 0) % 15 === 0) {
+          const s = fx.stats(), mean = samples.reduce((a, b) => a + b, 0) / samples.length
+          $('stats').textContent = 'fx ' + mean.toFixed(2) + ' ms · 粒子 ' + s.particles + '/' + s.capacity + ' · 雨 ' + s.drops + ' · ' + s.quality
+        }
+      }
+      requestAnimationFrame(frame)
+    </script>
+  </body>
+</html>

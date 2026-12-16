@@ -1,0 +1,273 @@
+"""Local life in a shared exploration room. Time skips never advance combat or respawns."""
+from math import dist, atan2, pi
+from random import Random
+
+from encounter import member
+from regions import OUTDOORS, ROOMS, TILE, cell, center, clear, neighbours, route
+
+# Name, portrait, indoor post, daytime post, two lines of dialogue.
+PEOPLE = [
+    ('阿澄', 8, (12,3,4), (9,34,26),
+     '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '湖边过来的？你鞋上还粘着芦苇呢。'),
+    ('弥生', 9, (13,7,4), (9,38,23),
+     '想拍灯塔的话，等天暗一点。窗子亮起来，在海里还能拍到一座。', '底片还没干。你看，角上那两个人又没站好。'),
+    ('老汀', 10, (14,3,4), (9,24,29),
+     '小竿子也能钓。等浮漂一沉，赶紧提竿！夜里这片海偶尔有拉普拉斯。', '夜钓啊？带几粒香饵吧。咬了钩，能多等你一会儿。'),
+    ('麦子', 11, (15,7,4), (9,40,29),
+     '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
+    ('乔叔', 10, (16,3,5), (9,30,32),
+     '有条小路连着沉船湾和月见洞。天一黑，湾里断船北边的石头就会发亮。', '看见海上那两个小点没？最后两条船也回来了。'),
+    ('小穗', 9, (17,7,4), (5,35,21),
+     '磨坊正南，路边有棵树一直往外吹冷风。穿过去就是雾松林。', '听，磨盘还在转。明早镇上等着这袋面粉呢。'),
+    ('阿牧', 12, (18,3,4), (6,28,21),
+     '小羊总往西边跑。风车底下那条小路，连它都知道。', '嘘。铃铛都裹好了，让它们睡会儿吧。'),
+    ('青禾', 11, (19,7,4), (6,38,28),
+     '打赢了，它会趴一会儿。别发呆，赶紧投球。', '这些捣碎的叶子，闻着像不像下过雨的森林？'),
+    ('砾子', 13, (20,3,4), (11,35,28),
+     '我在这儿等天黑。右边那块石头后面有条矿道，白天可看不清。', '船往下沉的时候，那只铜钟还响了一下。'),
+    ('石伯', 12, (21,7,4), (2,38,25),
+     '避难所正南有块大石头。等夜里矿石发光，顺着石缝能走到海边。', '从这儿出去闻到海腥味，别慌。那头就是沉船湾。'),
+]
+# Each discovery permanently opens both directions for this expedition.
+PASSAGES = [
+    ('芦苇隧道', (9,40,22), (7,32,35), False),
+    ('穿林风道', (5,36,24), (0,28,20), False),
+    ('夜光矿道', (2,37,24), (11,39,28), True),
+]
+# One convenient cast per region. Any accessible shoreline works.
+PIERS = {0:(28,30),4:(27,29),5:(45,38),7:(33,34),8:(36,41),9:(35,41),10:(37,41),11:(34,41)}
+# The field, the referee and the fishing pier spend from the same per-seat bag.
+ITEMS = {
+    'balls': ('精灵球', 30, '每次投球消耗 1 个，挣脱也会消耗。'),
+    'bait': ('香饵', 9, '稀有咬钩率升至 35%，多留 1 秒。'),
+    'bread': ('蜂蜜面包', 3, '步速 +25%，持续 90 秒。'),
+}
+BALLS = [('balls',1,5), ('balls',5,22)]
+GOODS = {
+    0: BALLS + [('bait',1,6), ('bread',1,9)],
+    2: [('bait',1,6)] + BALLS,
+    3: [('bread',1,9)] + BALLS,
+    7: BALLS,
+}
+HOUR = 20
+
+
+# Residents take a short walk between two stops, then walk home at dusk.
+STROLLS = [(34,29),(41,23),(26,30),(37,29),(30,35),
+           (35,24),(31,21),(38,31),(35,31),(41,25)]
+
+
+class Resident:
+    def __init__(self,n,now,night):
+        self.n = n
+        self.inside,self.outside = PEOPLE[n][2:4]
+        self.z,x,y = self.inside if night else self.outside
+        self.pos = center(x,y)
+        self.waypoints = []
+        self.next = now+8+n*.8
+        self.direction = 0
+        self.moving = False
+        self.to_work = False
+
+    def walk(self,x,y):
+        self.waypoints = route(self.pos,center(x,y),self.z,travel=True)
+
+    def step(self,now,dt,night,held):
+        self.moving = False
+        if held:
+            return
+        indoors = self.z>=OUTDOORS
+        if indoors!=night:
+            # Finish the walk to the nearest door before changing maps.
+            x,y=ROOMS[self.n][1:3]
+            door = (5,8) if indoors else (x,y+1)
+            if self.pos==center(*door):
+                self.z = self.inside[0] if night else self.outside[0]
+                self.pos = center(5,7) if night else center(x,y+1)
+                self.walk(*(self.inside if night else self.outside)[1:])
+                self.to_work = False
+            elif not self.waypoints or self.waypoints[0]!=center(*door):
+                self.walk(*door)
+        elif not indoors and now>=self.next and not self.waypoints:
+            self.walk(*(self.outside[1:] if self.to_work else STROLLS[self.n]))
+            self.to_work = not self.to_work
+        if not self.waypoints:
+            return
+        x,y = self.pos
+        u,v = self.waypoints[-1]
+        d = dist(self.pos,(u,v))
+        if d:
+            self.moving = True
+            self.direction = round(atan2(x-u,v-y)*4/pi)%8
+        if d<=dt*26:
+            self.pos = self.waypoints.pop()
+            self.next = now+5+self.n%4
+        else:
+            self.pos = [x+(u-x)*dt*26/d,y+(v-y)*dt*26/d]
+
+
+class Life:
+    def __init__(self, seed):
+        self.rng = Random(seed)
+        self.offset = 8 * HOUR
+        self.residents = [Resident(n,0,False) for n in range(len(PEOPLE))]
+        self.coins = [30,30]
+        self.bags = [dict(balls=10,bait=0,bread=0,autoBait=True)
+                     for _ in range(2)]
+        self.sprint = [0,0]
+        self.lines = [None,None]
+        self.talk = [None,None]
+        self.ticket = 0
+        self.found = set()
+        self.votes = [None,None]
+
+    def hour(self,now):
+        return (self.offset + now) / HOUR % 24
+
+    def night(self,now):
+        return not 6 <= self.hour(now) < 18
+
+    def post(self,n):
+        person = self.residents[n]
+        return person.z,*cell(person.pos)
+
+    def rest(self,f,i,hour):
+        if type(hour) is not int or hour not in (8,20):
+            return
+        if any(f.fights) or any(self.lines):
+            return f.notice(i,'先结束对战或收竿吧。')
+        self.votes[i] = (hour, f.now+20)
+        other = self.votes[1-i]
+        if not f.solo and not f.offline[1-i] and not (other and other[1]>f.now and other[0]==hour):
+            f.notice(i,'等好友也选同一时间。')
+            return f.notice(1-i,'好友想休息到%d点。点背包一起休息。'%hour)
+        self.votes = [None,None]
+        self.offset = hour*HOUR-f.now
+        self.residents = [Resident(n,f.now,hour==20) for n in range(len(PEOPLE))]
+        for j in range(2):
+            self.talk[j] = None
+            f.notice(j,'天亮了。' if hour==8 else '镇上的灯亮了。')
+
+    def speak(self,f,i,n,counter):
+        self.ticket += 1
+        self.talk[i] = dict(id=self.ticket,n=n,counter=counter,
+                            name="自助柜台" if counter else PEOPLE[n][0],
+                            text="把零钱放进木盒里。" if counter else PEOPLE[n][4+self.night(f.now)],
+                            offers=GOODS.get(n),message='')
+
+    def buy(self,f,i,request):
+        panel = self.talk[i]
+        if not panel or not panel['offers'] or not isinstance(request,list) or len(request)!=2:
+            return
+        ticket,slot = request
+        n = panel['n']
+        if (type(ticket) is not int or ticket!=panel['id'] or
+                type(slot) is not int or not 0<=slot<len(GOODS[n])):
+            return
+        z,x,y = self.post(n)
+        if panel['counter']:
+            z,x,y = n+OUTDOORS,5,3
+        p = f.players[i]
+        if p['region']!=z or dist(p['pos'],center(x,y))>26:
+            self.talk[i] = None
+            return
+        item,qty,cost = GOODS[n][slot]
+        name,limit,_ = ITEMS[item]
+        bag = self.bags[i]
+        self.ticket += 1
+        panel['id'] = self.ticket
+        if self.coins[i]<cost:
+            panel['message'] = '零钱不够了。'
+        elif bag[item]+qty>limit:
+            panel['message'] = f'{name}最多带 {limit} 个。'
+        else:
+            self.coins[i] -= cost
+            bag[item] += qty
+            panel['message'] = f'{name} +{qty}　金币 −{cost}'
+
+    def use(self,f,i,value):
+        bag = self.bags[i]
+        if value=='bread' and bag['bread'] and self.sprint[i]<=f.now:
+            bag['bread'] -= 1
+            self.sprint[i] = f.now+90
+        elif (isinstance(value,list) and len(value)==2 and
+              value[0]=='autoBait' and type(value[1]) is bool):
+            bag[value[0]] = value[1]
+
+    def cast(self,f,i,z,x,y):
+        bag = self.bags[i]
+        bait = bag['autoBait'] and bag['bait']>0
+        bag['bait'] -= int(bait)
+        bite = f.now+self.rng.uniform(1.7,3.4)
+        self.lines[i] = (z,x,y,bite,bite+2+bait,bait,self.night(f.now))
+
+    def reel(self,f,i,names,release=False):
+        line = self.lines[i]
+        if not line:
+            return
+        self.lines[i] = None
+        z,x,y,bite,end,bait,night = line
+        if not bite<=f.now<end:
+            return f.notice(i,'提早了，水面还没动。' if f.now<bite else '它溜走了。')
+        coast = z>=8
+        normal = ('shellder','kabuto') if coast else ('wooper','marill')
+        rare = ('lapras' if coast else 'mudkip') if night else ('squirtle' if coast else 'dratini')
+        key = rare if self.rng.random() < (.35 if bait else .08) else self.rng.choice(normal)
+        # Fishing must not supply a level-five lead to a new trainer.
+        level = min(self.rng.randint(2,5),f.books[i][f.players[i]['slot']]['level'])
+        self.coins[i]+=5
+        bag = self.bags[i]
+        if release or not bag['balls']:
+            return f.notice(i,'放生了'+names[key]+' · 金币 +5')
+        bag['balls'] -= 1
+        f.add_mon(i,member(key,level,z))
+        destination='加入队伍' if len(f.books[i])-1 in f.party[i] else '已送到电脑箱'
+        f.notice(i,names[key]+destination+' · 精灵球 −1 · 金币 +5')
+
+    def passage(self,f,i,point):
+        for n,(name,a,b,dark) in enumerate(PASSAGES):
+            if point not in (a,b):
+                continue
+            if n not in self.found:
+                if dark and not self.night(f.now):
+                    f.notice(i,'石缝里全是碎晶。等天黑再来看看吧。')
+                    return True
+                self.found.add(n)
+                for seat in range(2):
+                    f.notice(seat,'发现了'+name+'！地图上多了一条路。')
+                return True
+            z,x,y = b if point==a else a
+            landing = next(q for q in neighbours(x,y) if clear(center(*q),z))
+            f.cross(i,dict(to=z,landing=landing))
+            return True
+        return False
+
+    def tick(self,f,dt):
+        # Asking for directions holds a resident in place while the player walks up.
+        held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
+        held.update(w[1][1] for w in f.walk_to if w and w[1][0]=='talk')
+        for person in self.residents:
+            person.step(f.now,dt,self.night(f.now),person.n in held)
+        for i,line in enumerate(self.lines):
+            if line and f.now>=line[4]:
+                self.lines[i] = None
+                f.notice(i,'浮漂又浮上来了。它溜走了。')
+
+    def view(self,f,i):
+        p = f.players[i]
+        z = p['region']
+        routes,glints = [],[]
+        for n,(name,a,b,dark) in enumerate(PASSAGES):
+            src,dst = (a,b) if a[0]==z else (b,a)
+            if n in self.found:
+                routes.append([name,*src,dst[0],n])
+            elif src[0]==z and (not dark or self.night(f.now)) and dist(p['pos'],center(*src[1:]))<135:
+                glints.append(src[1:])
+        residents = [[r.n,*PEOPLE[r.n][:2],*(round(v/TILE-.5,2) for v in r.pos),
+                      r.n in GOODS,r.direction,r.moving] for r in self.residents if r.z==z]
+        lines = [None if not l or l[0]!=z else [l[1],l[2],f.now>=l[3],l[5]] for l in self.lines]
+        other = self.votes[1-i]
+        return dict(minutes=int(self.hour(f.now)*60),coins=self.coins[i],bag=self.bags[i].copy(),
+                    sprint=max(0,round(self.sprint[i]-f.now)),lines=lines,people=residents,
+                    conversation=self.talk[i],routes=routes,glints=glints,pier=PIERS.get(z),
+                    counter=z-OUTDOORS in GOODS,invitation=other[0] if other and other[1]>f.now else None)

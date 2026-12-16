@@ -1,0 +1,175 @@
+"""冒险数值核对：经验节奏、捕获率、经济，以及用真实战斗核心模拟的遭遇胜率。
+
+python3 balance_report.py            只算公式部分（秒出）
+python3 balance_report.py --battles  另外调用 Godot 跑 balance_probe.gd（数分钟）
+"""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from growth import REQUIREMENTS, MAX_LEVEL, SPECIES, scaled_xp
+from encounter import curve, member
+from field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
+from journey import SPOTS
+from trials import POWER
+from roster import PARTNERS, PROJECT
+
+STARTERS = ['charmander', 'squirtle', 'bulbasaur', 'pichu', 'gastly', 'larvitar']
+
+
+def stage_at(key, level):
+    line = LINES[key]
+    return line[min(len(line)-1, sum(n <= level for n in REQUIREMENTS))]
+
+
+def mon(key, level):
+    return dict(member(key, level, 0), form=stage_at(key, level))
+
+
+def wild_yield(opponent_key, opponent_level, rank, level):
+    base = SPECIES.get(opponent_key, (None, 50+5*rank))[1]
+    return scaled_xp(base, opponent_level, level)
+
+
+def xp_table():
+    """Wins needed per level for a starter that only fights the local wild band."""
+    rows = []
+    for key in ('charmander', 'pichu', 'larvitar'):
+        levels = curve(key)
+        level, xp, wins, trail = 1, 0, 0, []
+        while level < MAX_LEVEL and wins < 200:
+            # 南部野生 2–5 级，北部 5–8 级。跟着自身等级去对应区域。
+            band = 3.5 if level < 5 else 6.5
+            gain = wild_yield('x', round(band), 1, level)
+            cap = levels[level+1]-1 if level+1 < MAX_LEVEL else levels[-1]
+            xp = min(xp+gain, cap)
+            wins += 1
+            while level < MAX_LEVEL and xp >= levels[level]:
+                level += 1
+                trail.append((level, wins))
+        rows.append((key, trail))
+    return rows
+
+
+def catch_table():
+    """每个稀有度：等级碾压直投（低 3 级 / 低 5 级，无准备 / 潜行+绕背）和打趴后投球（同级 / 野生高 1 级）。"""
+    out = []
+    for rank in range(7):
+        row = []
+        for gap in (-3, -5):
+            crush = min(30, 15+3*(-gap-CRUSH_GAP))
+            base = CATCH_BASE[rank]+crush
+            row.append((max(2, min(85, base)), max(2, min(85, base+14+8))) if rank < 5 else (0, 0))
+        for gap in (0, 1):
+            down = CATCH_BASE[rank]+DOWN_BONUS-(5*gap if gap > 0 else 0)
+            row.append((max(25, min(95, down)),)*2)
+        out.append(row)
+    return out
+
+
+def team(lead, level, mates, mate_level):
+    return [unit(mon(lead, level))] + [unit(mon(k, mate_level)) for k in mates]
+
+
+def opponents(s, coop=False):
+    from trials import opponent
+    foe = opponent(s['form'], s['level'])
+    out = [unit(foe, s.get('power', POWER[s['kind']]))]
+    for form in s.get('bench', []):
+        out.append(unit(opponent(form, s.get('bench_level', s['level']))))
+    return out
+
+
+def battle_cases(seeds):
+    cases = []
+    # 野外：随行伙伴 + 1~2 只本地伙伴，对当地常见种。
+    for lead in STARTERS[:3]:
+        for lv, wild, wl in [(1, 'sentret', 2), (2, 'mareep', 3), (3, 'pichu', 4),
+                             (4, 'machop', 6), (5, 'geodude', 7), (7, 'houndour', 8)]:
+            mates = [] if lv < 3 else ['sentret'] if lv < 5 else ['sentret', 'mareep']
+            cases.append(dict(name=f'wild {lead}{lv} vs {wild}{wl}', seeds=seeds,
+                              parties=[team(lead, lv, mates, max(1, lv-1)), [unit(mon(wild, wl))]]))
+    for k, s in SPOTS.items():
+        if s['kind'] not in ('elite', 'boss', 'gym', 'legend'):
+            continue
+        lv = min(MAX_LEVEL, s['level'])
+        pool = POOLS[s['z']] if s['z'] < len(POOLS) else POOLS[9]
+        mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]   # 对战只出前三只
+        for lead in STARTERS[:4]:
+            p = team(lead, lv, mates, max(1, lv-1))
+            cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} solo {lead}', seeds=seeds,
+                              parties=[p, opponents(s)], terrain=s.get('terrain', ''),
+                              phase=s.get('terrain', '') if s['kind'] in ('boss', 'legend') else ''))
+        if s['kind'] in ('boss', 'legend', 'gym'):
+            from trials import opponent
+            p = team('charmander', lv, mates, max(1, lv-1))
+            q = team('squirtle', lv, mates, max(1, lv-1))
+            cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds,
+                              parties=[p, q, opponents(s), [unit(opponent(s.get('ally', 'eevee'), s['level']), 1.4)]],
+                              terrain=s.get('terrain', ''),
+                              phase=s.get('terrain', '') if s['kind'] in ('boss', 'legend') else ''))
+    return cases
+
+
+def variant_cases(seeds):
+    """Early wild fights under candidate rules: wild health multiplier and per-level stat step."""
+    cases = []
+    for health, step in [(1, .02), (.8, .02), (.7, .02)]:
+        for lead in STARTERS:
+            for lv, wild, wl in [(1, 'sentret', 2), (1, 'mareep', 2), (1, 'mareep', 3), (1, 'pichu', 3),
+                                 (2, 'pichu', 4), (2, 'meowth', 3)]:
+                mates = [] if lv < 3 else ['sentret'] if lv < 5 else ['sentret', 'mareep']
+                cases.append(dict(name=f'h{health} s{step} {lead}{lv}-{wild}{wl}', seeds=seeds, level_step=step,
+                                  parties=[team(lead, lv, mates, max(1, lv-1)), [unit(mon(wild, wl), health)]]))
+    return cases
+
+
+def run_battles(seeds=6, only='', variants=False):
+    wanted = [w for w in only.split(',') if w] or ['']
+    cases = [c for c in (variant_cases(seeds) if variants else battle_cases(seeds))
+             if any(w in c['name'] for w in wanted)]
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = Path(tmp)/'cases.json', Path(tmp)/'out.json'
+        src.write_text(json.dumps(cases))
+        subprocess.run(['godot', '--headless', '--path', str(PROJECT), '-s', 'tools/prologue/balance_probe.gd',
+                        '--', str(src), str(dst)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return json.loads(dst.read_text())
+
+
+def main():
+    print('## 升级节奏（只打当地野生，单场最多升一级）')
+    for key, trail in xp_table():
+        print(key, ' '.join(f'Lv{lv}@{w}胜' for lv, w in trail))
+    print('\n## 捕获率 [碾压低3级, 碾压低5级]（无准备/潜行+绕背）  [打趴后 同级, 打趴后 野生高1级]')
+    for rank, row in enumerate(catch_table()):
+        print('稀有度', rank, ' '.join(f'{a}%/{b}%' for a, b in row))
+    if '--battles' in sys.argv:
+        only = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')), '')
+        seeds = int(next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--seeds=')), 6))
+        print('\n## 遭遇胜率（双方战术 AI）')
+        results = run_battles(seeds, only, '--variants' in sys.argv)
+        if '--variants' in sys.argv:
+            groups = {}
+            for r in results:
+                key = r['name'].split(' ')[0]+' '+r['name'].split(' ')[1]
+                g = groups.setdefault(key, [0, 0])
+                g[0] += r['wins']; g[1] += r['games']
+            for key, (w, n) in groups.items():
+                print(f'{key}: 野战胜率 {w/n:.0%} ({w}/{n})')
+        spots = {}
+        for r in results:
+            parts = r['name'].split(' ')
+            if parts[0] in ('elite', 'boss', 'gym', 'legend'):
+                g = spots.setdefault(parts[1], {'solo': [0, 0], 'coop': [0, 0]})[parts[3]]
+                g[0] += r['wins']; g[1] += r['games']
+        for k, g in spots.items():
+            solo, coop = g['solo'], g['coop']
+            print(f"{k:<10} 单人 {solo[0]/max(1, solo[1]):.0%}" + (f"  合作 {coop[0]/coop[1]:.0%}" if coop[1] else ''))
+        for r in results:
+            print(f"{r['name']:<44} {r['wins']}/{r['games']}  平局{r['draws']}  {r['mean_time']:.0f}s  剩余体力{r['hp_left']:.0%} {r['issue']}")
+
+
+if __name__ == '__main__':
+    main()

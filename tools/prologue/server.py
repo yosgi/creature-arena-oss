@@ -1,7 +1,6 @@
 """Private-room playtest server. Only the explicit game files below are served."""
 import argparse, asyncio
 from collections import Counter
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiohttp import web, WSMsgType
@@ -11,13 +10,16 @@ from rooms import join, leave, loop
 from resources import FILES, sprites
 from story import PLACES, BLOCKS
 from roster import PARTNERS
+from wild import WORLD
+from regions import MAPS
 
 async def run(app):
     if app['direct']:await app['direct'].start()
     t=asyncio.create_task(loop(app))
     yield
     for room in app['rooms'].values():
-        if room.game.fight:room.game.fight.close()
+        room.save()
+        room.close_matches()
     t.cancel()
     await asyncio.gather(t,return_exceptions=True)
     if app['direct']:await app['direct'].close()
@@ -46,8 +48,13 @@ async def socket(request):
     return ws
 
 async def static(request):
+    if request.path.startswith('/region-'):
+        for i,region in enumerate(MAPS):
+            if request.path == f'/region-{i}.json':
+                return web.json_response(region,headers={'Cache-Control':'no-cache'})
+        raise web.HTTPNotFound()
     if request.path in ('/info','/info.json'):
-        info=dict(places=PLACES,blocks=BLOCKS,sprites=sprites,partners=PARTNERS)
+        info=dict(places=PLACES,blocks=BLOCKS,field=WORLD, sprites=sprites,partners=PARTNERS)
         if request.app['lan']:
             info['lanOrigin']=request.app['lan'].origin
         if request.app['direct'] and request.app['direct'].enabled:
@@ -59,14 +66,13 @@ async def static(request):
             'X-Frame-Options':'SAMEORIGIN','Content-Type':{'.wasm':'application/wasm','.js':'application/javascript','.html':'text/html; charset=utf-8'}.get(FILES[request.path].suffix,'application/octet-stream')})
     return web.FileResponse(FILES[request.path],headers={'X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer',
         'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
-        'Content-Security-Policy':"default-src 'self'; connect-src 'self' wss: ws:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"})
+        'Content-Security-Policy':"default-src 'self'; connect-src 'self' wss: ws:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'"})
 
 def make_app(network=None, *, direct=False):
     instance=web.Application(client_max_size=2048, middlewares=[lan.local_only] if network else [])
     instance['lan']=network
     instance['direct']=DirectHost() if direct and not network else None
     instance['rooms']={}
-    instance['storage']=Path(__file__).resolve().parents[2]/'build/prologue-data'
     instance['creates']=Counter()
     instance.cleanup_ctx.append(run)
     instance.router.add_get('/room',socket)
@@ -77,7 +83,7 @@ def make_app(network=None, *, direct=False):
 
 app=make_app(direct=True)
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(description='潮汐镇 · 冒险序章')
+    parser=argparse.ArgumentParser(description='潮汐镇 · 自由探索')
     parser.add_argument('--lan',nargs='?',const='auto',metavar='IP',help='开启局域网模式，可指定本机私有 IPv4 地址')
     parser.add_argument('--port',type=int,help='本机默认 8867，局域网默认 8870')
     args=parser.parse_args()

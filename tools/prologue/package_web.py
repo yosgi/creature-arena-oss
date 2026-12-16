@@ -6,6 +6,8 @@ import sys
 
 from resources import FILES, sprites, BUNDLE
 from roster import PARTNERS
+from wild import WORLD
+from regions import MAPS
 from story import PLACES, BLOCKS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'cloudflare'))
@@ -22,7 +24,9 @@ def package(site, ws_url):
         target = out / (url.lstrip('/') or 'index.html')
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    info = dict(roomUrl=ws_url, places=PLACES, blocks=BLOCKS, partners=PARTNERS, sprites=sprites)
+    for i,region in enumerate(MAPS):
+        (out/f'region-{i}.json').write_text(json.dumps(region,ensure_ascii=False))
+    info = dict(roomUrl=ws_url, places=PLACES, blocks=BLOCKS, partners=PARTNERS, field=WORLD, sprites=sprites)
     (out / 'info.json').write_text(json.dumps(info, ensure_ascii=False))
     _, loader = package_assets((p for p in FILES.values() if p.parent == BUNDLE), arena)
     page = arena / 'index.html'

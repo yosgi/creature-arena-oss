@@ -3,8 +3,10 @@ import asyncio
 import secrets
 import time
 from direct import Seat
-from growth import Collection
 from session import Adventure
+from trials import Trial
+import saves
+import logging
 
 alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 
@@ -17,7 +19,25 @@ class Room:
         self.change=True
         self.task=None
         self.latest=[None,None]
+        self.encounters=[None,None]
         self.absent=None
+        self.path=None
+        self.saved_keys=None
+        self.saved_at=0
+        self.save_error=False
+
+    def save(self):
+        try:
+            saves.checkpoint(self)
+            self.save_error=False
+        except OSError:
+            logging.exception('Checkpoint failed')
+            self.save_error=True
+        self.saved_at=time.monotonic()
+
+    def presence(self):
+        if self.game.field:
+            self.game.field.set_presence([not on and not self.game.solo for on in self.connected()])
 
     def connected(self):
         return [c is not None and not c.closed for c in self.clients]
@@ -27,17 +47,70 @@ class Room:
 
     def running(self):
         online=self.connected()
+        if self.game.field and not self.game.solo:
+            if any(isinstance(f,Trial) and f.duel for f in self.game.field.fights):return all(online)
+            return any(online)
         return online[0] and (self.game.solo or online[1])
+
+    def match(self,i):
+        field=self.game.field
+        if field and field.fights[i]:
+            f=field.fights[i]
+            return f.game,f.seats.index(i) if isinstance(f,Trial) else 0
+        return self.game.fight,i
+
+    def count_matches(self):
+        if self.game.field:
+            return len({f for f in self.game.field.fights if f})
+        return int(bool(self.game.fight))
+
+    def close_matches(self):
+        if self.game.fight:
+            self.game.fight.close()
+        if self.game.field:
+            for f in self.game.field.fights:
+                if f:
+                    f.game.close()
+
+    def step_field(self,active):
+        field=self.game.field
+        for i,f in enumerate(field.fights):
+            if not f or (isinstance(f,Trial) and f.host!=i) or (self.encounters[i] and not self.encounters[i].done()):
+                continue
+            if active:
+                self.encounters[i]=asyncio.create_task(field.advance(i))
+            else:
+                field.finish(i,f.outcome or 'error')
+            self.change=True
+
+    def paused_duel(self):
+        field=self.game.field
+        if not field or self.game.solo or all(self.connected()):return None
+        duel=next((f for f in field.fights if isinstance(f,Trial) and f.duel),None)
+        if duel and all(not e or e.done() for e in self.encounters):return duel
+        return None
+
+    def end_duel(self,duel,note):
+        field=self.game.field
+        field.finish_trial(duel,'retreat')
+        for seat in duel.seats:field.notice(seat,note)
+        self.absent=None
+        self.change=True
 
     def act(self,i,action):
         if not isinstance(action,dict): return
         name=action.get('action')
+        duel=self.paused_duel()
+        if duel and name=='retreat' and i in duel.seats:
+            # The friend dropped out mid-duel. Let the one still here walk away instead of waiting.
+            return self.end_duel(duel,'约战已取消，好友断线了。')
         if name=='solo':
             # Seat allocation and this transition run on the same event loop, without an await.
             if i==0 and self.can_start_solo():
                 self.game.start_solo(action.get('rev'),action.get('value'))
-        elif self.game.kind=='lobby' or (self.game.fight and name in ('load','mount')) or self.running():
+        elif self.game.kind=='lobby' or (self.match(i)[0] and name in ('load','mount')) or self.running():
             self.game.act(i,action)
+            if self.game.field and not self.saved_at:self.save()
         self.change=True
 
     async def advance(self):
@@ -50,7 +123,11 @@ class Room:
             if online[i]:
                 try:
                     obj=dict(**self.game.view(i),online=online,canSolo=i==0 and self.can_start_solo())
-                    frame=self.game.fight.frame(i) if self.game.fight else None
+                    if self.game.field:
+                        obj['saved']=bool(self.path and self.saved_at and not self.save_error)
+                    match,side=self.match(i)
+                    frame=match.frame(side) if match else None
+                    if not match:self.latest[i]=None
                     if frame is not None and self.latest[i] is not frame:
                         obj['frame']=frame
                         self.latest[i]=frame
@@ -58,6 +135,11 @@ class Room:
                 except (OSError,asyncio.TimeoutError):
                     if self.clients[i] is c:
                         await c.close()
+
+# A duel pauses while either rival is offline. The one still online can retreat at once,
+# and the duel is called off automatically after this many seconds.
+DUEL_WAIT=90
+
 
 async def loop(app):
     rooms=app['rooms']
@@ -76,9 +158,10 @@ async def loop(app):
             fast=app['lan'] or any(c and c.channel for c in r.clients)
             if not fast and counter%substeps:continue
             if not any(c is not None for c in r.clients) and now-r.last>6*3600:
-                if r.game.fight:r.game.fight.close()
+                r.close_matches()
                 del rooms[code]
                 continue
+            if r.running() and r.game.field and now-r.saved_at>=8:r.save()
             if r.running():
                 r.absent=None
                 if r.game.fight:
@@ -86,7 +169,16 @@ async def loop(app):
                         if not r.task or r.task.done():
                             r.task=asyncio.create_task(r.advance())
                         r.change=True
-                else:r.change |= r.game.tick(dt if fast else .075)
+                else:
+                    r.change |= r.game.tick(dt if fast else .075)
+                    if r.game.field and counter%substeps==0:
+                        r.step_field(True)
+            elif r.game.field and r.count_matches():
+                if r.absent is None:r.absent=now
+                duel=r.paused_duel()
+                if duel and any(r.connected()) and now-r.absent>DUEL_WAIT:
+                    r.end_duel(duel,'好友迟迟没有回来，约战取消了。')
+                elif now-r.absent>600:r.step_field(False)
             elif r.game.fight:
                 if r.absent is None:r.absent=now
                 if now-r.absent>600 and r.game.fight.process and not r.game.fight.lock:
@@ -97,7 +189,7 @@ async def loop(app):
                 r.change=False
                 sends.append(r.broadcast())
         if app.get('report'):
-            app['report'](sum(bool(r.game.fight and r.running()) for r in rooms.values()))
+            app['report'](sum(r.count_matches() for r in rooms.values() if r.running()))
         if sends: await asyncio.gather(*sends,return_exceptions=True)
 
 
@@ -115,26 +207,44 @@ async def join(app,ws,data,ip):
         creates[ip]+=1
         while True:
             code=''.join(secrets.choice(alphabet) for _ in range(8))
-            if code not in rooms:break
+            if code not in rooms and not (saves.directory(bool(app.get('lan')))/(code+'.gz')).exists():break
         rooms[code]=Room()
-    if type(code)!=str or code not in rooms: return await error('房间不存在或已结束，请核对邀请码')
+        rooms[code].path=saves.directory(bool(app.get('lan')))/(code+'.gz')
+        # Old clients may omit chapter or request a retired preview. All new
+        # rooms use the field. Rejoining never changes an existing room.
+        rooms[code].game.explore=True
+    if type(code)!=str or (code not in rooms and (len(code)!=8 or any(c not in alphabet for c in code))):
+        return await error('房间不存在或已结束，请核对邀请码')
+    if code not in rooms:
+        room=Room()
+        room.path=saves.directory(bool(app.get('lan')))/(code+'.gz')
+        if not room.path.exists() or len(rooms)>=100:return await error('房间不存在或已结束，请核对邀请码')
+        try:
+            if not saves.restore(room,data.get('key')):return await error('请用原来的设备继续这次冒险')
+        except (ValueError,KeyError,IndexError,OSError,EOFError):
+            return await error('存档暂时无法读取，请稍后再试')
+        rooms[code]=room
     r=rooms[code]
     key=data.get('key')
-    if type(key)==str and key in r.tokens:
+    if r.saved_keys and isinstance(key,str) and key and saves.digest(key) in r.saved_keys:
+        i=r.saved_keys.index(saves.digest(key))
+        r.tokens[i]=key
+    elif type(key)==str and key in r.tokens:
         i=r.tokens.index(key)
     elif r.game.solo:
         return await error('房主已开始单人冒险，请另建房间')
     elif None in r.tokens:
         i=r.tokens.index(None)
-        r.game.books[i]=Collection(data.get('profile'),app.get('storage'))
         r.tokens[i]=secrets.token_urlsafe(24)
     else: return await error('房间已满，请使用原设备和浏览器返回')
     previous=r.clients[i]
     seat=r.clients[i]=Seat(ws, app['direct'], r, i)
     r.latest[i]=None
-    if r.game.fight:
-        r.game.fight.meta['loaded'][i]=False
-        r.game.fight.meta['mounted'][i]=False
+    r.presence()
+    match,side=r.match(i)
+    if match:
+        match.meta['loaded'][side]=False
+        match.meta['mounted'][side]=False
     try:
         if previous is not None:await previous.close(code=4000)
         await ws.send_json(dict(code=code,seat=i,key=r.tokens[i]))
@@ -151,8 +261,11 @@ def leave(seat):
     if r.clients[i] is seat:
         r.clients[i]=None
         r.game.stop(i)
-        if r.game.fight:
-            r.game.fight.meta['loaded'][i]=False
-            r.game.fight.meta['mounted'][i]=False
+        match,side=r.match(i)
+        if match:
+            match.meta['loaded'][side]=False
+            match.meta['mounted'][side]=False
+        r.presence()
+        if r.game.field:r.save()
         r.last=time.monotonic()
         r.change=True

@@ -6,8 +6,13 @@ out="$PWD/build/prologue-battle"
 mkdir -p "$stage/assets/pokemon" "$out"
 cp project.godot export_presets.cfg "$stage"
 cp -R scenes scripts data "$stage/"
+# Only the exploration build has a separate inventory of capture balls.
+sed -i.bak -e 's/1 个精灵球/1 点能量/g' -e 's/精灵球/能量/g' \
+  -e 's/} *球/} 点能量/g' -e 's/球不足/能量不足/g' -e 's/球不够/能量不够/g' \
+  -e 's/支援球/支援能量/g' -e 's/1球/1 点能量/g' -e 's/2球/2 点能量/g' \
+  "$stage/data/i18n/battle.json" "$stage/data/i18n/common.json"
 cp -R assets/{fonts,effects,props,ui,terrain,audio,trainers} "$stage/assets/"
-forms=$(python3 tools/prologue/roster.py)
+forms=$(cd tools/prologue && python3 -c 'from roster import ASSETS; from wild import FORMS; print(*sorted(set(ASSETS).union(FORMS)))')
 for mon in $forms; do
   cp -R "assets/pokemon/$mon" "$stage/assets/pokemon/"
 done

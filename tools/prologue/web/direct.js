@@ -1,7 +1,7 @@
 // One WebSocket owns the seat. A local data channel may carry the same
 // commands and snapshots without changing origin, room or credentials.
 export function roomRoute(socket, receive, changed) {
-  let pc, channel, deadline, heartbeat, lastPacket
+  let pc, channel, deadline, heartbeat, lastPong
   let last = 0, seq = 0, status = 'checking'
   const pending = new Map()
   function setStatus(next) {
@@ -45,14 +45,19 @@ export function roomRoute(socket, receive, changed) {
       }
       pipe.onmessage = (event) => {
         if (pipe !== channel) return
-        lastPacket = performance.now()
         const msg = JSON.parse(event.data)
-        if (msg.direct === 'pong') return
+        // Field snapshots keep arriving even when the client's uplink is lost.
+        // Only a round trip proves we can still deliver player input.
+        if (msg.direct === 'pong') {
+          lastPong = performance.now()
+          return
+        }
         if (status === 'checking') {
+          lastPong = performance.now()
           clearTimeout(deadline)
           setStatus('local')
           heartbeat = setInterval(() => {
-            if (performance.now() - lastPacket > 2200) return fallback()
+            if (performance.now() - lastPong > 2200) return fallback()
             sendLocal('{"direct":"ping"}')
           }, 700)
           // Re-send input still in flight on the slower connection in order.

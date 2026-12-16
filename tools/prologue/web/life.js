@@ -1,0 +1,296 @@
+// The room clock drives both the scenery and the characters on duty.
+// opts.tint=false：暮色、夜色和窗灯路灯交给 fx.lighting，这里只画灯塔光束和萤火虫。
+export function light(art,c,a,z,map,view,me,t,opts={}) {
+  const {rect,glow,oval,rnd}=art
+  const {x,y,w,h}=view
+  const tint=opts.tint!==false
+  const hour=a.minutes/60
+  const twilight=Math.max(0,1-Math.min(Math.abs(hour-6),Math.abs(hour-18))/2)
+  const night=Math.min(1,Math.max(0,(Math.abs(hour-12)-5)/2))
+  if(!twilight && !night) return
+  c.save()
+  if(tint){
+    c.globalAlpha=twilight*(z<12?.23:.08)
+    rect(x,y,w,h,'#fa8151')
+    c.globalAlpha=night*(z<12?.51:.22)
+    rect(x,y,w,h,'#141344')
+  }
+  c.globalAlpha=night
+  if(z>=12) {
+    if(!tint){c.restore();return}
+    for(const u of [20,244]) for(const v of [110,179]) glow(u,v,48,'#ffb947b0')
+    glow(130,55,65,'#ffe19d77')
+  } else {
+    for(const p of me)glow(...p,67,'#fff8a347')
+    for(const [i,j,kind] of map.buildings) {
+      const u=i*24+12,v=j*24+21
+      if(u<x-110||u>x+w+110||v<y-90||v>y+h+180) continue
+      if(kind==='light') {
+        const angle=Math.sin(t*.52)*.75-1.2
+        c.save()
+        c.translate(u,v-72)
+        c.rotate(angle)
+        const beam=c.createLinearGradient(0,0,230,0)
+        beam.addColorStop(0,'#ffee95ad')
+        beam.addColorStop(1,'#ffee9500')
+        c.fillStyle=beam
+        c.beginPath()
+        c.moveTo(0,0);c.lineTo(230,-41);c.lineTo(230,41);c.fill()
+        c.restore()
+        if(tint)glow(u,v-72,43,'#fff27dde')
+      } else if(!tint) {
+        continue
+      } else if(kind==='red'||kind==='blue') {
+        for(const dx of [-27,27]) {
+          glow(u+dx,v-20,29,'#ffbd528f')
+          for(const b of [-4,1]) rect(u+dx+b,v-24,3,7,'#ffe594')
+        }
+      }
+      if(tint)glow(u,v,36,'#ffb24b55')
+    }
+    for(let i=0;i<52;i++){
+      const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
+      if(u<x||u>x+w||v<y||v>y+h) continue
+      c.globalAlpha=night*(.6+.4*Math.sin(i+t*2))
+      glow(u,v,8,'#eafa6999');oval(u,v,1,1,'#fffca0')
+    }
+  }
+  c.restore()
+}
+
+export function details(art,c,scene,z,positions,t) {
+  const {rect,oval,line,glow}=art
+  // Mark only nearby undiscovered entrances. A found path stays marked.
+  for(const [i,j] of [...scene.glints,...scene.routes.filter(r=>r[1]===z).map(r=>r.slice(2,4))]) {
+    const u=i*24+12,v=j*24+3+Math.sin(t*3)*3
+    glow(u,v,15,'#adfff9cc')
+    rect(u-1,v-5,2,10,'#f9ffd6');rect(u-4,v-1,8,2,'#f9ffd6')
+  }
+  scene.lines.forEach((cast,i)=>{
+    if(!cast) return
+    const [a,b,bite]=cast,[x,y]=positions[i]
+    const u=a*24+12,v=b*24+12+Math.sin(t*(bite?19:3))*(bite?3:1)
+    const dx=(u-x)*.55,dy=(v-y)*.5-18
+    line(x,y-6,x+dx,y+dy,'#422e2d',2)
+    line(x,y-7,x+dx,y+dy-1,'#f5c673')
+    line(x+dx,y+dy,u,v,'#fff4d6ae')
+    c.beginPath()
+    c.ellipse(u,v,6+(t*6)%6,2+(t*3)%3,0,0,7)
+    c.lineWidth=1
+    c.strokeStyle='#d0faff'
+    c.stroke()
+    oval(u,v,3,3,'#fffce0')
+    oval(u,v-2,3,2,'#ee473b')
+    if(bite) {
+      glow(u,v-9,18,'#fff186b5')
+      rect(u-1,v-20,3,8,'#fff395');rect(u-1,v-10,3,3,'#fff395')
+    }
+  })
+}
+
+export function residents(art,objects,people,me,t) {
+  for(const [n,,look,i,j,shop,direction,moving] of people) {
+    const u=i*24+12,v=j*24+12
+    const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
+    objects.push([v,()=>{
+      art.hero(look,u,v,face,moving?t*6:null,1)
+      const y=v-33+Math.sin(t*2+n)
+      art.oval(u,y,7,5,'#253342')
+      art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
+      art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
+      if(shop) {
+        art.rect(u-3,y-2,6,4,'#905235')
+        art.rect(u-1,y-3,2,2,'#905235')
+      } else for(const dx of [-3,0,3]) art.rect(u+dx,y-1,1,1,'#253342')
+    }])
+  }
+}
+
+export function clockLabel(minutes) {
+  return (minutes>=360 && minutes<1080?'☀ ':'☾ ')+[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+
+// Keep each street recognisable even before the player sees a shopkeeper.
+export function facade(art,room) {
+  const {rect:r,oval:o,line:l}=art
+  const dark='#3a2734',light='#ffe7a3'
+  const tint=({12:'#227980',13:'#713650',14:'#255f81',15:'#bc4831',18:'#66743a',19:'#366d42'})[room]
+  if(!tint) return
+  if([14,15,19].includes(room)) {
+    r(-35,-37,70,11,dark)
+    for(let i=0;i<9;i++) {
+      const u=i*7.5-33,col=i%2?'#ffedba':tint
+      r(u,-36,7,8,col)
+      o(u+3,-28,3.6,3.2,col)
+      r(u,-32,7,2,'#532b342a')
+    }
+  }
+  o(0,-46,13,12,dark);o(0,-46,11,10,light);o(0,-46,10,9,tint)
+  if(room===12) {
+    r(-2,-52,4,8,light);r(-4,-52,8,2,light)
+    o(0,-43,5,4,light);o(0,-42,4,2,'#62c8ba')
+  } else if(room===13) {
+    r(-7,-50,14,9,light);r(-4,-52,6,2,light)
+    o(1,-46,4,4,dark);o(0,-47,2,2,'#84d9e3')
+  } else if(room===14) {
+    o(-1,-46,6,4,light);l(3,-46,7,-49,light,3);l(3,-46,7,-43,light,3);o(-4,-47,1,1,dark)
+  } else if(room===15) {
+    o(0,-46,8,5,light)
+    for(const x of [-4,0,4]) l(x-1,-50,x+1,-46,tint,1.5)
+  } else if(room===18) {
+    for(let j=-1;j<=1;j++) o(j*4,-47,4,4,'#fffcea')
+    o(0,-44,4,4,dark);r(-2,-45,1,1,light);r(1,-45,1,1,light)
+  } else {
+    o(-3,-46,4,3,'#98cd75');o(3,-49,3,4,light)
+    l(0,-40,1,-48,light,2)
+    for(const x of [-38,32]) for(let k=0;k<4;k++) o(x+k*3,-9,3,4,k%2?'#739b43':'#428451')
+  }
+}
+
+// Place evidence in world coordinates, so it can be discovered without opening the journal.
+export function landmarks(art,c,objects,trip,view,me,t,ids) {
+  const {rect,line,oval,glow,sprite}=art
+  const {x,y,w,h}=view
+  for(const s of trip.spots){
+    const u=s.x*24+12,v=s.y*24+12
+    if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
+    const d=Math.hypot(u-me[0],v-me[1])
+    const k=s.id, bob=Math.sin(t*2+u)
+    const mark=s.kind==='gym'?'#ffe591':s.kind==='legend'?'#e8cbff':'#ffce86'
+    if(k==='bridge'){
+      const n=s.done?10:trip.building?Math.ceil(10-trip.building*.75):2
+      for(let i=0;i<10;i++){
+        rect(u-58+i*12,v+11,12,19,'#466b80')
+        if(i<n || i===9){
+          rect(u-58+i*12,v+9,11,22,'#593f30')
+          rect(u-57+i*12,v+9,9,19,'#dfa762')
+        }
+      }
+      if(s.done)sprite(ids.machop,u+42,v+20,2,'Walk',.78)
+    }
+    if(s.kind==='gym'){
+      for(const side of [-1,1]){
+        const a=u+side*23
+        rect(a-2,v-43,4,42,'#573d32');rect(a-1,v-43,2,42,'#ce9752')
+        oval(a,v-45,3,3,'#ffe185')
+        for(let r=0;r<20;r++){
+          const offset=Math.round(Math.sin(t*3+r*.21)*1.8)
+          rect(a-7+offset,v-40+r,15,1,r===0||r===19?'#ffe4a4':k==='tide'?'#287697':'#428756')
+        }
+        oval(a,v-31,5,5,'#142f38');oval(a,v-31,4,4,'#ffdf8a');oval(a,v-31,2,2,'#a76e3f')
+      }
+      oval(u,v,21,8,'#614f38');oval(u,v-2,20,7,'#d7b86f');oval(u,v-2,16,5,'#2b4850')
+    }
+    if(k==='school'||k==='desk'){
+      for(const a of k==='school'?[-30,25]:[0]){
+        let b=u+a+Math.floor(Math.sin(t+a)*2)
+        rect(b-8,v-7,3,9,'#724b32');rect(b+6,v-7,3,9,'#724b32')
+        rect(b-10,v-13,21,8,'#653e34');rect(b-9,v-13,19,5,'#e1aa65')
+        rect(b-5,v-13,7,4,'#f3e8c8')
+      }
+    }
+    if(k==='village'&&!trip.story.village?.includes('散去')){
+      for(const a of [-36,36]){
+        glow(u+a,v-14,36,'#fbadff80')
+        art.hero(10,u+a,v,0,null,.9)
+        for(let j=0;j<6;j++)oval(u+a+Math.sin(j*8)*8,v-24+((t*14+j*4)%24),2,1,'#ffabb6')
+      }
+    }
+    objects.push([v,()=>{
+      if(k.startsWith('net')){
+        oval(u,v,18,6,'#538b9a')
+        sprite(ids.magikarp,u,v-1,2,'Walk',.85)
+        for(let j=-2;j<=2;j++){
+          line(u-12,v-9+j*3,u+11,v-5+j*3,'#f6d7a3',1)
+          line(u+j*5-1,v-16,u+j*5+2,v,'#95633b',1)
+        }
+      }else if(s.kind==='elite' && !s.form){
+        // Fresh marks are faint: only a trainer standing close can make them out.
+        const near=s.stage===0?1:Math.max(0,Math.min(1,(190-d)/70))
+        if(near>0 && s.stage<3){
+          const a=s.angle??0, ca=Math.cos(a), sa=Math.sin(a)
+          const ink=s.stage===0?'#654e35':'#6f5a40'
+          for(let j=0;j<4;j++){
+            const f=j*9-12, side=(j%2?3:-3)
+            const px=u+ca*f-sa*side, py=v+sa*f+ca*side
+            c.globalAlpha=near*(s.stage===0?1:.75)
+            oval(px,py,2.4,3,ink);oval(px+ca*3,py+sa*3,1.2,1.2,ink)
+          }
+          c.globalAlpha=1
+        }else if(near>0){
+          const sway=Math.sin(t*5)*2.5*(s.done?0:1)
+          c.globalAlpha=near
+          for(let j=-2;j<=2;j++)line(u+j*5,v+4,u+j*5+sway*(1-Math.abs(j)*.2),v-9+Math.abs(j)*2,'#3f7a3c',2)
+          if(trip.sky!=='晴'||t%4<.25)for(const e of [-3,3])oval(u+e,v-5,1.2,1.2,'#ffe98a')
+          c.globalAlpha=1
+        }
+      }else if(s.form){
+        const boss=s.kind==='boss'||s.kind==='legend'
+        const size=art.imgs[ids[s.form]+'Idle']?.bounds
+        const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
+        const slide=k==='bay'?Math.sin(t*1.1)*(26-5*s.freed):s.kind==='elite'?Math.sin(t*1.5)*7:0
+        if(k==='bay'){
+          oval(u,v-2,37,10,'#27526888')
+          for(let n=0;n<s.freed;n++){
+            const fish=t*2+n*2.1
+            sprite(ids.magikarp,u+Math.sin(fish)*38,v+13+Math.cos(fish)*7,Math.cos(fish)>0?6:2,'Walk',.54)
+          }
+          for(let j=0;j<7;j++)rect(u-30+j*9,v-2+6*Math.sin(j*9+t),6,1,'#c4faff')
+        }
+        if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
+        sprite(ids[s.form],u+slide,v+(k==='road'?0:bob*2),slide>0?6:2,slide?'Walk':'Idle',scale)
+        if(k==='road' || k==='school') {
+          c.fillStyle='#fff8cc';c.font='bold 11px system-ui';c.fillText(k==='road'?'Z z':'…',u+12,v-37+bob*2)
+        }
+      }else if(k==='nest'){
+        const chase=trip.swarm && d<210
+        for(let j=0;j<3;j++)sprite(ids.beedrill,(chase?me[0]:u)+Math.sin(t*2+j*2)*18,(chase?me[1]:v)+Math.cos(t*2+j*2)*8,0,'Walk',.58)
+      }else if(k==='stone'||k==='rock'){
+        for(let j=-1;j<=1;j++)oval(u+j*7,v-4,7,6-j,'#746b64')
+      }else if(k==='timber'||k==='flute'){
+        rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
+      }else if(k==='well'||k==='spring'||k==='ford'){
+        oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,'#82cbd7')
+      }else if(k!=='desk'){
+        rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
+      }
+      if(!s.done && (!s.hidden || s.stage===0 || d<95)){
+        const top=v-(s.kind==='boss'||s.kind==='legend'?55:s.kind==='gym'?42:22)+bob*2
+        glow(u,top,10,mark+'aa')
+        rect(u-1,top-4,2,8,mark);rect(u-4,top-1,8,2,mark)
+      }
+    }])
+  }
+}
+let rescue={key:-1,start:0}
+// opts.rain=false：雨滴交给 fx.rain（带水花的粒子池），这里只画雨天的色调、薄雾和快龙。
+export function weather(art,c,trip,z,view,t,ids,opts={}) {
+  const {x,y,w,h}=view
+  const {rect,oval,line,sprite}=art
+  const key=trip.sky==='雷雨'&&z>=8?z:-1
+  if(key!==rescue.key)rescue={key,start:t+2.5}
+  if(trip.sky==='薄雾'){
+    rect(x,y,w,h,'#ccdbe334')
+    for(let i=0;i<8;i++)oval(x+(i*69+t*9)%(w+90)-45,y+((i*131)%h),87,9,'#f2ffff21')
+  }else if(trip.sky!=='晴'){
+    const storm=trip.sky==='雷雨'
+    rect(x,y,w,h,storm?'#0924494a':'#183d5625')
+    if(opts.rain!==false)for(let j=0;j<(storm?135:72);j++){
+      const u=x+((j*81.2+t*38)%w),v=y+((j*173.7+t*(170+j%3*20))%h)
+      line(u,v,u-2,v-6,'#d7f2ff66',.8)
+    }
+    // 风暴里快龙出海救援：每场雷雨、每片海边只飞过一次，从高处斜着掠向海面。
+    const k=(t-rescue.start)/6
+    if(key>=0&&k>=0&&k<=1){
+      const u=x-60+(w+120)*k,v=y+h*(.12+.1*k)+Math.sin(t*3)*4
+      oval(u+30,y+h*.55+k*h*.15,26*(1-k*.4),6,'#0000002a')
+      sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
+    }
+    if(z===9||z===5)for(const n of [-1,0,1])sprite(ids.pikachu,(z===9?29:35)*24+10+14*n,(z===9?28:24)*24+23+Math.sin(n+t)*2,0,'Idle',.76)
+  }
+  for(const mark of trip.marks){
+    if(!mark||mark[0]!==z)continue
+    const u=mark[1]*24+12,v=mark[2]*24+12
+    rect(u,v-30,2,30,'#463541');rect(u+2,v-30,15,10,'#f7895f');rect(u+2,v-30,15,2,'#ffe99d')
+  }
+}

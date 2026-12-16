@@ -1,3 +1,4 @@
+import * as field from './field.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -13,6 +14,7 @@ let c = ctx,
   tiles,
   meta,
   terrain,
+  mapleTerrain,
   cam = [0, 0],
   zoom = 1,
   imgs = {},
@@ -84,9 +86,26 @@ function measure(img, w, h) {
       }
   return { width: r - l + 1, height: b - u + 1, bottom: b + 1, mid: (r + l + 1) / 2 }
 }
-function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t) {
+// 闪光配色每张精灵表只烘焙一次：逐帧用 c.filter 一次要 2–3 ms。
+const shinyCache = new Map()
+function shinySheet(key) {
+  let im = shinyCache.get(key)
+  if (im) return im
+  const src = imgs[key]
+  if (!src?.bounds) return null
+  im = document.createElement('canvas')
+  im.width = src.width
+  im.height = src.height
+  const g = im.getContext('2d')
+  g.filter = 'hue-rotate(110deg) saturate(1.45)'
+  g.drawImage(src, 0, 0)
+  im.bounds = src.bounds
+  shinyCache.set(key, im)
+  return im
+}
+function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny = false) {
   const key = id + anim,
-    im = imgs[key]
+    im = shiny ? shinySheet(key) : imgs[key]
   if (!im?.bounds) return
   const [w, h, n] = meta.sprites[key],
     k = floor(phase * (anim === 'Idle' ? 6 : 10)) % n
@@ -197,6 +216,15 @@ const travellerLooks = [
       ab4a36: '8b4b47',
     },
   },
+  // Stationmaster.
+  {
+    base: 3, hat: 'conductor',
+    palette: {ba8d5e:'a96040',957350:'763c37','8d7051':'643438',a2394b:'183e53',ae4a52:'255875',
+      '6f494d':'25334c','5a444a':'202836','8b8bab':'d29247','9da3b7':'ffe89d'},
+  },
+  {base:3,hat:'bow',palette:{a2394b:'437657',ae4a52:'54976e','6f494d':'315648'}},
+  {base:0,hat:'mail',palette:{'959d58':'418b97','687253':'296278'}},
+  {base:1,hat:'bun',palette:{a85377:'845369',b95d72:'bd798b'}},
 ]
 
 // Small accessories in local head coordinates. Side frames face right before mirroring.
@@ -214,8 +242,12 @@ function gear(g, style, direction) {
       }
     })
   }
-  if (style === 'cap') {
-    const reds = ['#ac3946', '#ed5548', '#ff8861', '#fff1c6']
+  if (style === 'conductor') {
+    paint(-8, -2, ['..111111111111..','.13333333333331.','1333333443333331','1222222442222221',
+      '1444444444444441','.11111111111111.'], ['#15354a','#356078','#ffca59'])
+    if (!back) paint(side ? 2 : -6, 4, ['122222222221','111111111111'], ['#1a384e'])
+  } else if (style === 'cap' || style === 'mail') {
+    const capColors = style === 'mail' ? ['#1d5262','#32868b','#6ac4b7','#ffe1a1'] : ['#ac3946', '#ed5548', '#ff8861', '#fff1c6']
     paint(
       -8,
       -2,
@@ -229,11 +261,11 @@ function gear(g, style, direction) {
         '1222222222222221',
         '.11111111111111.',
       ],
-      reds,
+      capColors,
     )
-    if (back) paint(-3, 3, ['.1111.', '155551', '111111'], reds)
+    if (back) paint(-3, 3, ['.1111.', '155551', '111111'], capColors)
     else {
-      paint(side ? 2 : -2, 0, ['.55.', '5555', '5555', '.55.'], reds)
+      paint(side ? 2 : -2, 0, ['.55.', '5555', '5555', '.55.'], capColors)
       paint(
         side ? 0 : -7,
         4,
@@ -243,7 +275,7 @@ function gear(g, style, direction) {
           side ? '122222211.' : '12222222222221',
           side ? '.111111...' : '.111111111111.',
         ],
-        reds,
+        capColors,
       )
     }
   } else if (style === 'beret') {
@@ -389,7 +421,7 @@ export function portrait(canvas, id, mon = false) {
     sprite(id, 24, 42, 0, 'Idle', Math.min(2, 40 / width, 38 / height), 0)
   } else {
     // Shoulder crop for dialogue. Reserve extra space above hats and the bun.
-    const height = [25, 24, 23, 23, 23, 22, 22, 22, 22, 26][id]
+    const height = [25, 24, 23, 23, 23, 22, 22, 22, 22, 26, 24, 23, 25, 26][id]
     trainerSprite(c, id, 24, height * 2.5 + 2, 0, null, 0, 2.5)
   }
   c = ctx
@@ -527,13 +559,69 @@ function bay(w, h, photo = false) {
     }
   }
 }
-export function photo(canvas, players, votes) {
+export function tickets(canvas, players, notes) {
+  c=canvas.getContext('2d')
+  c.save()
+  c.scale(3,3)
+  c.imageSmoothingEnabled=false
+  rect(0,0,300,246,'#ffe9bf')
+  rect(4,4,292,238,'#833f30')
+  rect(5,5,290,236,'#fff1ce')
+  const label=(str,x,y,font,w,col='#633a32')=>{
+    c.fillStyle=col
+    c.font='bold '+font+'px system-ui,sans-serif'
+    c.textAlign='center'
+    c.fillText(str,x,y,w)
+  }
+  for(let j=0; j<2; j++) {
+    const x=150+j*48-24
+    hero(players[j].look,x,45,0,null,1.35)
+    sprite(players[j].partner, x+(j ? 30 : -30),47,0,'Idle',1.1,0)
+  }
+  // Two enamel pins shaped like maple leaves.
+  for (const x of [43,257]) {
+    c.save()
+    c.translate(x,29)
+    c.rotate(x<150 ? -0.15 : 0.15)
+    oval(0,0,19,19,'#bc7436')
+    oval(0,-1,18,18,'#f5c35d')
+    oval(0,-1,15,15,'#244547')
+    c.beginPath()
+    for(const [u,v] of [[0,-13],[4,-6],[8,-8],[7,-2],[13,-3],[10,2],[12,3],[3,6],[1,5],[1,11],[-1,11],[-1,5],[-3,6],[-12,3],[-10,2],[-13,-3],[-7,-2],[-8,-8],[-4,-6]]) c.lineTo(u,v)
+    c.closePath()
+    c.fillStyle='#ed6840'
+    c.fill()
+    c.strokeStyle='#ffd875'
+    c.lineWidth=1
+    c.stroke()
+    c.restore()
+  }
+  label('枫 桥 徽 章',150,64,14,190)
+  for (let i=0;i<2;i++) {
+    const y=73+82*i
+    const color=i ? '#23605e' : '#a34232'
+    rect(12,y,276,76,color)
+    rect(13,y+1,274,74,i ? '#e3edcf' : '#ffdeab')
+    rect(13,y+1,274,22,color)
+    label('枫桥站　 →　 潮汐镇',115,y+16,12,188,'#fff6dc')
+    label('18:10',251,y+16,13,65,'#fff6dc')
+    for(let v=25;v<75;v+=5) rect(216,y+v,1,3,color)
+    label(players[i].name+'　留给　'+players[1-i].name,114,y+41,11,193,color)
+    label(notes[i],114,y+62,13,191)
+    label('0'+(i+1),251,y+48,19,56,color)
+    label('未检票',251,y+65,10,60,color)
+  }
+  c.restore()
+  c=ctx
+}
+
+export function photo(canvas, players, votes, rescued) {
   c = canvas.getContext('2d')
   c.imageSmoothingEnabled = false
   bay(320, 174, true)
   rect(0, 152, 320, 22, '#183844')
   const wide = votes[0] !== votes[1]
-  const includeChair = votes.includes(1)
+  const includeChair = rescued || votes.includes(1)
   c.save()
   c.translate(wide ? -8 : includeChair ? -22 : 14, 0)
   if (includeChair) {
@@ -541,15 +629,18 @@ export function photo(canvas, players, votes) {
     c.translate(282, 160)
     c.scale(1.7, 1.7)
     chair(0, 0)
-    oval(0, -12, 3, 3, '#ee4d42')
-    rect(0, -17, 3, 2, '#87be60')
+    if (rescued) sprite('marill', 0, -7, 0, 'Idle', 0.85, 0)
+    else {
+      oval(0, -12, 3, 3, '#ee4d42')
+      rect(0, -17, 3, 2, '#87be60')
+    }
     c.restore()
   }
-  hero(players[0].look, 113, 155, 0, null, 2)
-  hero(players[1].look, 160, 155, 0, null, 2)
-  sprite(players[0].owned[0], 81, 159, 0, 'Idle', 1.6)
-  sprite(players[1].owned[0], 190, 159, 0, 'Idle', 1.6)
-  sprite('lamp', 238, 161, 0, 'Idle', 1.5)
+  hero(players[0].look, 108, 155, 0, null, 2)
+  hero(players[1].look, 194, 155, 0, null, 2)
+  sprite(players[0].owned[0], 70, 159, 0, 'Idle', 1.6, 0)
+  sprite(players[1].owned[0], 232, 159, 0, 'Idle', 1.6, 0)
+  sprite('lamp', 151, 157, 0, 'Idle', 1.5, 0)
   c.restore()
   c = ctx
 }
@@ -652,7 +743,7 @@ function chair(x, y) {
   rect(x - 6, y - 8, 13, 3, '#ac5050')
   rect(x - 6, y - 8, 13, 1, '#f38360')
 }
-function tree(x, y, k = 1) {
+function tree(x, y, k = 1, maple = false) {
   c.save()
   c.translate(floor(x), floor(y))
   c.scale(k, k)
@@ -670,16 +761,16 @@ function tree(x, y, k = 1) {
   ]) {
     for (let i = -w; i <= w; i++) {
       const r = Math.sqrt(w * w - i * i) * 0.88
-      rect(dx + i, dy - r, 1, 2 * r + 2, '#223636')
-      rect(dx + i, dy - r, 1, r * 1.7 + 1, '#275141')
-      rect(dx + i, dy - r, 1, r * 1.35, '#367452')
-      rect(dx + i, dy - r, 1, r * 0.74, '#639346')
-      if (i < w * 0.42) rect(dx + i, dy - r, 1, r * 0.35, '#98b64b')
+      rect(dx + i, dy - r, 1, 2 * r + 2, maple ? '#513039' : '#223636')
+      rect(dx + i, dy - r, 1, r * 1.7 + 1, maple ? '#803c39' : '#275141')
+      rect(dx + i, dy - r, 1, r * 1.35, maple ? '#bb5031' : '#367452')
+      rect(dx + i, dy - r, 1, r * 0.74, maple ? '#e98339' : '#639346')
+      if (i < w * 0.42) rect(dx + i, dy - r, 1, r * 0.35, maple ? '#ffcb5f' : '#98b64b')
     }
     for (let j = 0; j < 21; j++) {
       const u = dx + floor((rnd(j + dy + x) - 0.5) * w * 1.38),
         v = dy + floor((rnd(j + dx + y) - 0.64) * w)
-      rect(u, v, 2, 2, j % 3 ? '#30624799' : '#bacb55bb')
+      rect(u, v, 2, 2, j % 3 ? maple ? '#9e393688' : '#30624799' : maple ? '#ffda77cc' : '#bacb55bb')
     }
   }
   c.restore()
@@ -706,14 +797,267 @@ const lights = [
   [666, 178],
   [553, 328],
 ]
-function town() {
-  terrain = document.createElement('canvas')
+// Maple Junction reuses the town's walkable paths and has a raised railway along the south edge.
+function stationGround() {
+  for (let y=477; y<820; y+=28)
+    for (let x=-8; x<800; x+=24) tree(x+rnd(x+y)*10,y+rnd(y-x)*16,1.3+rnd(y+x)*0.6,true)
+  for (let x = -10; x < 805; x += 22) {
+    if (Math.abs(x - 392) > 36) tree(x, 49 + rnd(x) * 14, 1.2 + rnd(x+7)*0.5, true)
+    tree(x, 465 + rnd(x)*24, 1.45, true)
+  }
+  for (const x of [14, 35, 738, 761])
+    for (let y=75; y<325; y+=25) tree(x, y, 1.15, true)
+  for (const x of [280, 316, 458, 493, 526]) tree(x, 113 + sin(x)*7, 1.26, true)
+  tree(673, 232, 1.6, true)
+  for (let i=0; i<760; i++) {
+    const x=rnd(i)*750, y=rnd(i+943)*330
+    rect(x, y, 2+rnd(i+13)*2, 1, ['#eea754','#cf673d','#fbd479'][i%3])
+  }
+  // Lemon ice stand.
+  house(184,132,true)
+  for (let i=0; i<11; i++) {
+    const x = 140 + i*8
+    rect(x,99,8,12,i%2 ? '#e37732' : '#fff3bd')
+    rect(x+1,111,6,2,i%2 ? '#b2452e' : '#e8c384')
+  }
+  rect(150,114,68,14,'#56313a')
+  timber(146,125,76,8)
+  for (const x of [156,166,201,210]) {
+    rect(x-2,119,5,6,'#83ccc1')
+    oval(x,119,4,3,'#ffe281')
+    rect(x+1,114,1,4,'#fffbe3')
+  }
+  // Ticket office, clock and brass station bell.
+  house(608,130,false)
+  for (const [r,col] of [[13,trim],[11,'#d89c4e'],[9,'#fff0bd']]) oval(608,79,r,r,col)
+  line(608,79,608,85,trim,2)
+  line(608,79,614,76,trim,1.5)
+  for (const x of [566,645]) streetLight(x,134)
+  // Paired semaphore controls at the old turntable.
+  timber(224,255,83,32)
+  for(let j=0; j<6; j++) {
+    const x=228+j*13
+    rect(x,260,10,19,'#453341')
+    rect(x+4,263,2,14,'#f8ca80')
+    rect(x+1,266+(j%2)*6,8,4,'#cd5942')
+  }
+  timber(219,248,93,8)
+  for (const x of [85,111]) {
+    timber(x,265,6,27)
+    timber(x,277,6,12)
+  }
+  timber(81,268,42,6)
+  timber(80,279,44,8)
+  for (const x of [71,128,323,464,566,636]) streetLight(x,293)
+  rect(0,321,768,94,'#59464a')
+  for(let x=0;x<768;x+=28) {
+    rect(x,321,27,13,'#b89371')
+    rect(x,322,27,2,'#ffdb8f')
+    rect(x,330,27,2,'#f8ba55')
+    rect(x,335,27,5,'#896652')
+  }
+  for(let x=0; x<768; x+=11) timber(x,351,7,41)
+  for(const y of [357,380]) {
+    rect(0,y,768,6,'#312933')
+    rect(0,y,768,3,'#a2a4a0')
+    rect(0,y,768,1,'#edd6a5')
+  }
+  for(let x=-24; x<808; x+=25) tree(x,437+rnd(x)*22,1.14+rnd(x+63)*0.45,true)
+}
+
+function carriage(x, y) {
+  for (const dx of [17,33,103,119]) {
+    oval(x+dx,y,7,7,'#302b36')
+    oval(x+dx,y,3,3,'#b0906d')
+  }
+  rect(x-3,y-6,144,5,trim)
+  rect(x,y-48,136,44,trim)
+  rect(x+2,y-46,132,39,'#bc4d3b')
+  rect(x+2,y-42,132,23,'#ffe1ab')
+  rect(x+2,y-16,132,2,'#ffd581')
+  rect(x-2,y-50,140,6,'#353040')
+  rect(x+2,y-53,132,6,'#607074')
+  rect(x+5,y-53,126,2,'#a5aaa1')
+  for (const dx of [8,27,46,65,84,111]) {
+    rect(x+dx,y-38,15,16,trim)
+    rect(x+dx+1,y-37,13,14,'#faad4c')
+    rect(x+dx+1,y-36,13,8,'#ffec9a')
+    rect(x+dx+7,y-37,1,14,wood)
+  }
+  rect(x+105,y-18,25,10,'#7d3c3c')
+  for(const dx of [104,130]) rect(x+dx,y-42,1,34,trim)
+}
+
+export function farewell(canvas, players, pet, keeper, outcome) {
+  c = canvas.getContext('2d')
+  c.save()
+  c.scale(3,3)
+  c.imageSmoothingEnabled=false
+  rect(0,0,300,200,'#ffeac2')
+  rect(5,5,290,190,'#744135')
+  rect(6,6,288,188,'#fff2ce')
+  c.save()
+  c.beginPath()
+  c.rect(12,12,276,120)
+  c.clip()
+  c.drawImage(mapleTerrain,395,240,276,120,12,12,276,120)
+  carriage(54,149)
+  for (let i=0;i<2;i++) {
+    hero(players[i].look,104+92*i,90,0,null,1.75)
+    sprite(players[i].owned[0],69+162*i,92,0,'Idle',1.15,0)
+  }
+  if (keeper == null) hero(10,150,77,0,null,1.5)
+  sprite(pet,150,98,0,'Idle',1.65,0)
+  c.restore()
+  c.textAlign='center'
+  c.fillStyle='#984a2c'
+  c.font='bold 11px system-ui,sans-serif'
+  c.fillText('枫桥站　·　'+players.map(p=>p.name).join(' 和 '),150,154,262)
+  c.fillStyle='#3a3c37'
+  c.font='bold 14px system-ui,sans-serif'
+  c.fillText(outcome,150,178,263)
+  c.restore()
+  c=ctx
+}
+
+function egg(x,y,spots) {
+  oval(x,y,6,2,'#492b3066')
+  oval(x,y-6,5.5,7,trim)
+  oval(x,y-6,4.5,6,'#fff6d2')
+  oval(x+2,y-8,1.6,2,spots)
+  oval(x-2,y-4,1.8,1.3,spots)
+}
+
+function forestStop(s) {
+  const camp = s.camp
+  const x = camp ? 425 : 271
+  hero(11,x,119,0,null,.9)
+  egg(x+6,121,'#709d74')
+  sprite(16,camp ? 502 : 337,123,0,'Idle',.8)
+  for (let i=0;i<32;i++) {
+    const u = 458-i
+    rect(u,77+i,2*i+1,3,'#295151')
+    rect(u+2,78+i,Math.max(1,2*i-2),2,i%6===0?'#83bc98':'#579f86')
+    rect(458,78+i,Math.max(1,i-2),2,'#f1d690')
+  }
+  rect(450,94,16,17,'#33534c')
+  if(!camp) return
+  hero(12,483,108)
+  oval(458,120,11,3,'#805237')
+  oval(458,118,10,2,'#e0aa53')
+  if(!s.hatched) egg(458+(s.hatching ? sin(t*27)*2 : 0),118,'#e39d57')
+  else {
+    glow(458,110,20,'#fff896aa')
+    sprite(9,458,118,0,'Idle',.7)
+    for(let i=0;i<9;i++) rect(442+rnd(i)*32,93+mod(rnd(i+41)*30-t*11,28),1.5,1.5,'#fff69d')
+  }
+}
+
+let runningAt = null
+function stationStory(s) {
+  if (s.orchard) {
+    house(184,132,false)
+    for (const x of [109,260,310,478,536]) {
+      tree(x,131,1.25,true)
+      for(let i=0;i<5;i++) oval(x-10+i*5,105+rnd(x+i)*9,2.3,2.8,'#ed6b31')
+    }
+    rect(219,117,14,10,trim)
+    rect(220,118,12,8,'#fff4bb')
+    rect(223,119,6,1,trim)
+    line(229,119,225,125,trim)
+    if (s.visiting) hero(13,184,134)
+    else {
+      sprite(15,370,154,0,'Idle',.8)
+      sprite(5,411,154,0,'Idle',.8)
+    }
+    return
+  }
+  if(s.postRun) {
+    hero(12,368,215)
+    hero(11,412,215)
+    sprite(6,350,224,0,'Idle',.78)
+    sprite(7,430,224,0,'Idle',.78)
+  }
+  // Letter box tucked under the bench.
+  rect(91,285,22,10,'#69393a')
+  rect(92,286,20,7,'#ae4434')
+  rect(95,287,14,2,trim)
+  if (s.following) {
+    const b = actors[s.keeper ?? 0]
+    const home = s.decisions.length && s.keeper == null
+    if (!home) sprite(s.pet,Math.round(b.x+14), Math.round(b.y+22),b.moving ? b.face : 0,
+      b.moving ? 'Walk' : 'Idle',.78)
+    else {
+      house(479,67,true)
+      for (const x of [419,438,457,476,495,514,533]) timber(x,104,17,5)
+      sprite(s.pet,433,89,2,'Idle',.9)
+    }
+    hero(10,453,90,2)
+    return
+  }
+  if (!s.waiting) {
+    hero(10,571,150,6)
+    return
+  }
+  hero(10,471,292,6)
+  if (s.train) {
+    if (runningAt==null) runningAt=t
+    const age=t-runningAt
+    const travel=Math.min(1,age/3.2)
+    const x=458+140*travel
+    sprite(s.pet,x,321,travel<1?6:0,travel<1?'Walk':'Idle',.92)
+  } else {
+    runningAt=null
+    sprite(s.pet,s.resting ? 489 : 529,319, s.resting ? 2 : 0,'Idle',.86)
+  }
+}
+
+let departingAt = null
+function station(s) {
+  rect(0,0,768,600,'#835346')
+  c.drawImage(mapleTerrain,0,0)
+  if (!s.gone) departingAt=null
+  else if (departingAt===null) departingAt=t
+  if (s.train || s.gone) {
+    const dx=s.gone ? Math.min(800, (t-departingAt)**2*100) : 0
+    for (let j=0;j<4;j++) carriage(212+j*140+dx,372)
+  }
+  const light=s.green?'#80ffbb':'#ff8255'
+  for (const x of [231,301]) {
+    timber(x,230,5,23)
+    rect(x-4,221,13,16,trim)
+    oval(x+2,229,4,4,light)
+    glow(x+2,229,12,light+'77')
+  }
+  if (s.forest) forestStop(s)
+  else if (s.stationStory) stationStory(s)
+  else if (s.atRing) {
+    hero(10,390,211)
+    sprite(14,362,216,0,'Idle',0.85)
+    sprite(16,419,216,0,'Idle',0.85)
+  } else if (s.atSwitch) {
+    hero(10,307,300,2)
+    if (s.green) {
+      sprite(14,323,300,2,'Idle',0.74)
+      sprite(16,337,300,2,'Idle',0.74)
+    }
+  }
+  else hero(10,568,151,6)
+  for (let j=0; j<54; j++) {
+    const x=mod(rnd(j+34)*821+t*11,815)-22
+    const y=mod(rnd(j+81)*438+t*17,433)
+    rect(x+sin(t+j)*4, y, 2+sin(t*3+j), 1.6, j%2?'#ffc95e':'#dd6438')
+  }
+}
+
+function town(maple = false) {
+  const terrain = document.createElement('canvas')
   terrain.width = 768
-  terrain.height = 460
+  terrain.height = maple ? 810 : 460
   c = terrain.getContext('2d')
   c.imageSmoothingEnabled = false
   const sand = ['#ae835a', '#c59866', '#d1aa74', '#d8b37d', '#e2be86']
-  const lawn = ['#558053', '#73924f', '#839f50', '#90a954', '#a2b14e']
+  const lawn = maple ? ['#846640','#958142','#b49648','#c2a855','#dbb45c'] : ['#558053', '#73924f', '#839f50', '#90a954', '#a2b14e']
   const track = (x, y) =>
     Math.min(
       Math.max(Math.abs(y - 155), 80 - x, x - 676),
@@ -832,6 +1176,11 @@ function town() {
       y = 198 + rnd(i + 321) * 98
     if (Math.hypot(x - 390, (y - 247) * 1.28) < 60) rect(x, y, 2, 1, i % 2 ? '#a174506b' : '#efd29191')
   }
+  if (maple) {
+    stationGround()
+    c = ctx
+    return terrain
+  }
   // Evergreens beyond the footpath, with smaller trees at the forest edge.
   for (let y = -8; y < 80; y += 20) {
     for (let x = -8; x < 790; x += 23) {
@@ -929,6 +1278,7 @@ function town() {
     }
 
   c = ctx
+  return terrain
 }
 function skiff() {
   const y = 359 + Math.round(sin(t * 2) * 1.2)
@@ -951,11 +1301,68 @@ function skiff() {
   for (let j of [0, 1]) rect(-17 + j * 30, 28 + floor(sin(t + j) * 5), 4, 1, '#90e7cd')
   c.restore()
 }
-const followerScale = 0.4
+const followerScale = 0.56
 let lastTime = 0
+function harbour(s) {
+  rect(cam[0], cam[1], W, H, '#24677c')
+  c.drawImage(terrain, 0, 0)
+  for (let i = 0; i < 530; i++) {
+    const x = mod(rnd(i) * 940 + t * 2, 940) - 90
+    const y = 344 + rnd(i + 12) * 294
+    if (
+      (x > 493 && x < 562 && y < 412) ||
+      (x > 470 && x < 587 && y > 360 && y < 421) ||
+      (x > 434 && x < 470 && y < 407)
+    )
+      continue
+    rect(x, y, 2 + rnd(i + 14) * 8, 1, sin(i + t * 2) > 0.43 ? '#b4f5dcaa' : '#6abec877')
+  }
+  if (cam[1] + H > 354 && cam[0] < 485 && cam[0] + W > 434) skiff()
+  if (s.lit) {
+    tower(608, 130, 1, true)
+    glow(608, 57, 50, '#ffc85777')
+    line(608, 57, 530 + sin(t) * 140, 397, '#ffed9e44', 13)
+  }
+  chair(650, 141)
+  if (s.berry) {
+    oval(650, 130, 4, 4, '#802c3f')
+    oval(650, 129, 3.5, 3.5, '#e24842')
+    rect(648, 127, 2, 1, '#ffbd7f')
+    rect(650, 123, 4, 3, '#3d784d')
+  }
+  if (s.atPier) {
+    sprite('lamp', 508, 372, 6)
+    c.beginPath()
+    c.ellipse(508, 364, 10, 3, 0, 0, Math.PI)
+    c.strokeStyle = '#ff6e48'
+    c.lineWidth = 4
+    c.stroke()
+    for (const x of [501, 512]) rect(x, 365, 3, 4, '#ffebbd')
+  } else if (s.departure) sprite('lamp', 424, 92, 3)
+  else if (s.sheltered) {
+    hero(9, 570, 140, 6)
+    sprite('marill', 650, 134, 0, 'Idle', 0.85)
+    sprite('lamp', 674, 135, 2)
+    // The second berry from the first photograph.
+    if (s.shared) {
+      for (const x of [653, 667]) {
+        oval(x, 130, 2.5, 2, '#dc3b3b')
+        rect(x - 2, 128, 4, 2, '#ffdda4')
+      }
+    } else {
+      oval(651, 130, 3, 3, '#eb4042')
+      rect(650, 128, 2, 1, '#ffbf8a')
+      rect(651, 125, 3, 2, '#3d784d')
+    }
+  } else sprite('lamp', 570, 134, 6)
+  hero(8, 243, 146)
+  if (s.marill && !s.sheltered) sprite('marill', s.atPier ? 542 : 602, (s.atPier ? 369 : 380) + sin(t * 4) * 2)
+  if (s.granny) hero(9, 146, 289)
+  else if (s.atPier && !s.storm) hero(9, 529, 363)
+}
 function world(s, me) {
   const a = s.scene,
-    walk = ['walk', 'split'].includes(a.kind)
+    walk = ['walk', 'split', 'search'].includes(a.kind)
   const dt = Math.min(0.1, t - lastTime),
     ease = (rate) => 1 - Math.exp(-dt * rate)
   lastTime = t
@@ -1013,49 +1420,12 @@ function world(s, me) {
   const cx = !walk && Math.abs(actors[0].x - actors[1].x) < 135 ? (actors[0].x + actors[1].x) / 2 : b.x
   cam = [
     Math.max(0, Math.min(768 - W, Math.round(cx - W / 2))),
-    Math.max(0, Math.round(b.y - H * (walk ? 0.5 : 0.4))),
+    Math.max(0, Math.round(b.y - H * (s.train || s.gone ? 0.24 : walk ? 0.5 : 0.4))),
   ]
   c.save()
   c.translate(-cam[0], -cam[1])
-  rect(cam[0], cam[1], W, H, '#24677c')
-  c.drawImage(terrain, 0, 0)
-  for (let i = 0; i < 530; i++) {
-    const x = mod(rnd(i) * 940 + t * 2, 940) - 90
-    const y = 344 + rnd(i + 12) * 294
-    if (
-      (x > 493 && x < 562 && y < 412) ||
-      (x > 470 && x < 587 && y > 360 && y < 421) ||
-      (x > 434 && x < 470 && y < 407)
-    )
-      continue
-    rect(x, y, 2 + rnd(i + 14) * 8, 1, sin(i + t * 2) > 0.43 ? '#b4f5dcaa' : '#6abec877')
-  }
-  if (cam[1] + H > 354 && cam[0] < 485 && cam[0] + W > 434) skiff()
-  if (s.lit) {
-    tower(608, 130, 1, true)
-    glow(608, 57, 50, '#ffc85777')
-    line(608, 57, 530 + sin(t) * 140, 397, '#ffed9e44', 13)
-  }
-  chair(650, 141)
-  if (s.berry) {
-    oval(650, 130, 4, 4, '#802c3f')
-    oval(650, 129, 3.5, 3.5, '#e24842')
-    rect(648, 127, 2, 1, '#ffbd7f')
-    rect(650, 123, 4, 3, '#3d784d')
-  }
-  if (s.atPier) {
-    sprite('lamp', 508, 372, 6)
-    c.beginPath()
-    c.ellipse(508, 364, 10, 3, 0, 0, Math.PI)
-    c.strokeStyle = '#ff6e48'
-    c.lineWidth = 4
-    c.stroke()
-    for (const x of [501, 512]) rect(x, 365, 3, 4, '#ffebbd')
-  } else if (s.departure) sprite('lamp', 424, 92, 3)
-  else sprite('lamp', 570, 134, 6)
-  hero(8, 243, 146)
-  if (s.marill) sprite('marill', s.atPier ? 542 : 602, (s.atPier ? 369 : 380) + sin(t * 4) * 2)
-  if (s.granny) hero(9, 146, 289)
+  if (s.maple) station(s)
+  else harbour(s)
   if (walk) {
     const [x, y, name] = meta.places[a.target]
     marker(x, y, 18, '#ffda64')
@@ -1104,7 +1474,7 @@ function world(s, me) {
   for (const [, draw] of drawables.sort((a, b) => a[0] - b[0])) draw()
   c.restore()
   weather(s)
-  if (s.storm || s.dusk)
+  if (!s.maple && (s.storm || s.dusk))
     for (const [x, y] of lights) {
       const u = x - cam[0],
         v = y - cam[1] - 26
@@ -1155,44 +1525,78 @@ function weather(s) {
       line(x, y, x - 3, y + 6, '#dfedff77', 0.6)
     }
   } else if (s.dusk) {
+    if (s.maple) {
+      rect(0,0,W,H,'#85264745')
+      for (const x of [323,464,566,636]) glow(x-cam[0],267-cam[1],30,'#ffbe6d9a')
+      return
+    }
     rect(0, 0, W, H, '#50245445')
     glow(608 - cam[0], 50 - cam[1], 105, '#ffdc7c9e')
     for (let i = 0; i < 50; i++)
       rect(rnd(i) * W + sin(i + t) * 6, rnd(i + 3) * H + sin(3 * i + t) * 5, 1, 1, '#fff69c')
   }
 }
-export function position(x, y, goal) {
+export function position(x, y, goal, maple) {
   const u = floor(x / zoom) + cam[0],
     v = floor(y / zoom) + cam[1]
   const [gx, gy] = meta.places[goal]
   if (Math.abs(u - gx) < 32 && v >= gy - 66 && v < gy + 14) return 'goal'
   const idx = meta.blocks.findIndex(([l, t, r, b]) => u >= l && u <= r && v >= t && v <= b)
   if (idx >= 0) {
-    const key = ['lab', 'light', 'shed', 'tree', 'bell'][idx]
+    const key = (maple ? ['ice','depot','switch','tree','bench'] : ['lab', 'light', 'shed', 'tree', 'bell'])[idx]
     return key === goal ? 'goal' : meta.places[key].slice(0, 2)
   }
+  if (maple && v > 324) return null
   if (u < 55 || u > 714 || v < 64 || (v > 324 && !(u >= 507 && u <= 550 && v <= 403))) return null
   return [u, v]
 }
+async function loadSheet(key) {
+  const im = new Image()
+  im.src = './' + key + '.png'
+  await im.decode()
+  if (meta.sprites[key]) im.bounds = measure(im, ...meta.sprites[key])
+  imgs[key] = im
+}
+const pendingSheets = new Map()
+export function loadWild(keys) {
+  const sheets = []
+  for (const id of keys) {
+    for (const anim of ['Walk','Idle']) {
+      const key='wild_'+id+anim
+      if (!meta.sprites[key] || imgs[key]) continue
+      if (!pendingSheets.has(key)) {
+        pendingSheets.set(key,loadSheet(key).finally(()=>pendingSheets.delete(key)))
+      }
+      sheets.push(pendingSheets.get(key))
+    }
+  }
+  return Promise.all(sheets)
+}
+function bake(width, height, fn) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const previous = c
+  c = canvas.getContext('2d')
+  c.imageSmoothingEnabled = false
+  try { fn(c) } finally { c = previous }
+  return canvas
+}
 export async function init(data) {
   meta = data
-  await Promise.all([
-    loadTrainers(),
-    ...['tiles', ...Object.keys(meta.sprites)].map(async (key) => {
-      let im = (imgs[key] = new Image())
-      im.src = './' + key + '.png'
-      await im.decode()
-      if (meta.sprites[key]) im.bounds = measure(im, ...meta.sprites[key])
-    }),
-  ])
+  field.init(data, {sprite, hero, tree, house, tower, streetLight, rect, oval, line, glow, bake, rnd, imgs, photo})
+  await Promise.all([loadTrainers(), loadSheet('tiles'),
+    ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
   tiles = imgs.tiles
-  town()
+  terrain = town()
+  mapleTerrain = town(true)
 }
 export function draw(s, me) {
   t = performance.now() / 1000
   const w = board.clientWidth,
     h = board.clientHeight
-  zoom = Math.max(1.25, w / 760, h / 610, Math.min(w / 210, h / 204, 3.25))
+  zoom = s?.scene.kind === 'field' && s.players[me].region>=12 ? Math.min(w/278,h/314,3) :
+    s?.scene.kind === 'field' ? Math.max(w/780, h/540, Math.min(w/252,h/215,2.85)) : Math.max(1.25, w / 760, h / 610, Math.min(w / 210, h / 204, 3.25))
   if (
     w * 2 !== labels.width ||
     h * 2 !== labels.height ||
@@ -1211,10 +1615,11 @@ export function draw(s, me) {
   }
   c = ctx
   ink.clearRect(0, 0, w, h)
-  if (!s || ['lobby', 'photo', 'end'].includes(s.scene.kind)) {
+  if (!s || ['lobby', 'photo', 'postcard', 'wildResult'].includes(s.scene.kind)) {
     actors = []
     bay(W, H)
-  } else if (s.fight) rect(0, 0, W, H, '#132b33')
+  } else if (s.scene.kind === 'field') field.draw(ctx, s, me, W, H, t)
+  else if (s.fight) rect(0, 0, W, H, '#132b33')
   else {
     world(s, me)
   }

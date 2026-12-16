@@ -69,7 +69,9 @@ const scene = (p) => p.locator('#ui').getAttribute('data-kind')
   await B.fill('#name', '小月')
   await both('ready')
   let retries = 0
-  for (let n = 1; n < 75; n++) {
+  const preview = new URL(url).searchParams.has('chapter')
+  await A.waitForSelector(preview ? '[data-kind="pick"]' : '[data-step="1"]')
+  for (let n = Number(await A.locator('#ui').getAttribute('data-step')); n < 240; n++) {
     await Promise.all(
       [A, B].map((p) =>
         p.waitForFunction((n) => Number(document.querySelector('#ui').dataset.step) === n, n, {
@@ -79,11 +81,20 @@ const scene = (p) => p.locator('#ui').getAttribute('data-kind')
     )
     let k = await scene(A)
     console.log(n, k)
-    if ([1, 3, 5, 7, 9, 11, 13, 14, 20, 21, 24, 25, 27, 28, 30, 31, 32, 35, 40, 44, 47].includes(n)) {
+    if ([1, 3, 5, 7, 9, 11, 13, 14, 20, 21, 24, 25, 27, 28, 30, 31, 34, 39, 43, 46].includes(n)) {
       await sleep(380)
       await shot('s' + n)
     }
-    if (k === 'walk' || k === 'split') {
+    if (n>52 && ['talk','letter','inspect','homeChoice'].includes(k)) {
+      await sleep(230)
+      await shot('maple'+n)
+    }
+    if (['walk','split','search'].includes(k)) {
+      if ((await A.innerText('#go')).includes('南码头')) {
+        if (await A.locator('#party button').count() !== 1 || !(await A.isVisible('#lead9')) ||
+            await B.locator('#party button').count() !== 1 || !(await B.isVisible('#lead7')))
+          throw Error('Rescue must use the original two starters')
+      }
       await both('go')
       await Promise.all(
         [A, B].map((p) =>
@@ -102,21 +113,10 @@ const scene = (p) => p.locator('#ui').getAttribute('data-kind')
           throw Error('Unexpected explanation in the partner picker')
       }
       await both('ok')
-    } else if (k === 'recruit') {
-      for (const player of [A, B]) {
-        if (await player.locator('#lineup .empty').count() !== 2 || await player.isDisabled('#ok'))
-          throw Error('One starter and two optional places expected')
+      if (preview) {
+        await A.waitForSelector('[data-kind="talk"]')
+        n=Number(await A.locator('#ui').getAttribute('data-step'))-1
       }
-      await click(A, 'pick11')
-      await click(A, 'pick12')
-      await click(B, 'pick16')
-      await B.locator('#lineup button').click()
-      if (await B.getAttribute('#pick16', 'aria-pressed') !== 'false')
-        throw Error('Removing a helper should also clear its card')
-      await click(B, 'pick16')
-      await click(B, 'pick13')
-      await shot('helpers')
-      await both('ok')
     } else if (k === 'signal') {
       for (let j = 0; j < 6; j++) {
         let [a, b] = j % 2 ? [B, A] : [A, B]
@@ -134,13 +134,31 @@ const scene = (p) => p.locator('#ui').getAttribute('data-kind')
         }
         await click(b, id)
       }
-    } else if (k === 'vote') {
+    } else if (['ticket','vote','inspect','homeChoice'].includes(k)) {
+      if(k==='inspect' && (!(await A.innerText('#ui')).includes('报箱') || !(await B.innerText('#ui')).includes('售票员')))
+        throw Error('Separate investigation screens missing')
       await click(A, 'v0')
       await click(B, 'v1')
-    } else if (k === 'duel' || k === 'rescue') {
+    } else if (k === 'rails') {
+      await shot('rail')
+      await Promise.all([A,B].map(async (p,seat)=>{
+        for (const i of (seat ? [2,3,6,7] : [0,1,4,5])) {
+          const target = [2,1,2,1,0,3,0,3][i]
+          for (let j=0;j<3;j++) {
+            const angle=Number(await p.getAttribute('#rail'+i,'data-angle'))
+            if (angle===target) break
+            await click(p,'rail'+i)
+            await p.waitForSelector('#rail'+i+'[data-angle="'+((angle+1)%4)+'"]',{timeout:4000})
+          }
+        }
+      }))
+      await sleep(800)
+      await shot('connected')
+      await both('ok')
+    } else if (['duel','rescue','gym','post','orchardBattle'].includes(k)) {
       if (checkDirect) await Promise.all([A, B].map(p => p.evaluate(() => { window.lanFrames = 0 })))
       await Promise.all([A, B].map((p) => p.waitForSelector('.engine.active', { timeout: 65000 })))
-      await sleep(5300)
+      await sleep(k === 'duel' ? 11900 : 5300)
       await shot('real' + k)
       const drag = async (p) => {
         const box = await p.locator('iframe').boundingBox()
@@ -162,7 +180,7 @@ const scene = (p) => p.locator('#ui').getAttribute('data-kind')
         if (j % 4 === 0) {
           console.log('battle active', j)
           await drag(A)
-          if (k === 'rescue') await drag(B)
+          if (k !== 'duel') await drag(B)
         }
         if (j === 6) await shot(k + 'after')
         await sleep(1200)
@@ -173,15 +191,30 @@ const scene = (p) => p.locator('#ui').getAttribute('data-kind')
         console.log('LAN battle frames', frames)
         if (!frames.every(n => n > 5)) throw Error('Expected battle frames on both local channels')
       }
-      // A failed rescue stays on the same story step until both players retry.
+      // A failed battle stays on the same story step until both players retry.
       if ((await scene(A)) === 'retry') {
-        if (++retries > 3) throw Error('Rescue retry limit reached')
+        if (++retries > 5) throw Error(k + ' retry limit reached')
         await Promise.all([A, B].map((p) => p.waitForSelector('[data-kind="retry"]')))
         await both('ok')
         await Promise.all([A, B].map((p) => p.waitForSelector('[data-kind="' + k + '"]')))
         n--
       }
+    } else if (k === 'result') {
+      if (!(await A.innerText('.growth')).includes('皮丘') ||
+          !(await B.innerText('.growth')).includes('水跃鱼'))
+        throw Error('Each trainer should see their own partner')
+      retries = 0
+      await shot('result' + n)
+      await click(A, 'ok')
+      await A.waitForSelector('#ok:disabled')
+      if (await scene(B) !== 'result') throw Error('Should wait for second player')
+      await click(B, 'ok')
+    } else if (k === 'tickets') {
+      await shot('tickets')
+      await both('ok')
     } else if (k === 'end') {
+      if(!(await B.innerText('#ui')).includes('小林　邀栗子一起旅行')) throw Error('Missing decision')
+      await shot('epilogue')
       await click(B, 'save')
       console.log('DOUBLE PASS')
       return
