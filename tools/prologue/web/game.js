@@ -842,7 +842,7 @@ function growthRows(a) {
 }
 function growthRow(r, i) {
   const name = field.formName(r.old)
-  const tag = r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
+  const tag = r.release ? '<em class="role fought">同行</em>' : r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
   const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>Lv.' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
   const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
   return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
@@ -862,6 +862,8 @@ function wildResult(a) {
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
   panel('<h3>'+title+'</h3>'+
     (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'已送到电脑箱':'加入队伍')+'</div>':'')+
+    // 放生：一只一句「○○ 回到了 XX 的原野。」
+    (a.farewell?.length?'<div class="farewell">'+a.farewell.map(line=>'<p>'+line+'</p>').join('')+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+

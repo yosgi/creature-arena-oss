@@ -1506,6 +1506,27 @@ header.wallet strong::before {
 #crew .monRow.picking { border-color:#9fe3c4; background:linear-gradient(115deg,#2b5a4f,#1d4040); opacity:1 }
 .crewKeys { display:flex; gap:7px; margin:8px 0 0 }
 .crewKeys button { flex:1; padding:6px 9px; font-size:14px; border-radius:8px }
+/* 放生：电脑箱的批量放生、确认框（经验报价、异色 / 高等级的二次确认） */
+#pickHint:has(> .bulkRelease) { background:none; border:0; padding:0; justify-content:flex-end }
+#pickHint .bulkRelease { background:#2a2f3a; border-color:#cfb78077 }
+#crew .monRow em.tick { display:inline-grid; place-items:center; width:16px; height:16px; margin-right:6px; border-radius:4px; border:1px solid #cfe7e2aa; font-style:normal; font-size:12px; color:#1d2b22; vertical-align:-2px }
+#crew .monRow.chosen { border-color:#ffb38a; background:linear-gradient(115deg,#5a3b2b,#40291d) }
+#crew .monRow.chosen em.tick { background:#ffb38a; border-color:#ffb38a }
+#releaseAsk { text-align:left; padding:10px 12px; border-radius:10px; background:#0b2128; border:1px solid #ffb38a88 }
+#releaseAsk h4 { margin:0 0 8px; font-size:16px; color:#ffd2b5 }
+#releaseAsk p { margin:6px 0; font-size:13px; line-height:1.5 }
+#releaseAsk .askMons { display:flex; flex-wrap:wrap; gap:6px }
+#releaseAsk .askMons span { display:flex; flex-direction:column; align-items:center; width:64px; font-size:11px; text-align:center }
+#releaseAsk .askMons canvas { width:40px; height:40px }
+#releaseAsk .askGain { list-style:none; margin:4px 0; padding:0; display:grid; gap:3px; font-size:13px }
+#releaseAsk .askGain li { display:flex; gap:8px; align-items:baseline }
+#releaseAsk .askGain li span { flex:1; color:#b9d5d0 }
+#releaseAsk .askGain li b { color:#ffe08f }
+#releaseAsk .askGain li em { font-style:normal; color:#a8ffc8; font-size:12px }
+#releaseAsk .askWarn { color:#ffb38a; font-weight:700 }
+#releaseAsk .askWait { color:#9fbcb8 }
+.battle-result .farewell { margin:4px 0 8px; color:#cfe9d9; font-size:14px }
+.battle-result .farewell p { margin:2px 0 }
 
 /* ---- 同屏双人（couch.html） ---- */
 .pad-focus { outline:3px solid #ffe27a !important; outline-offset:2px; box-shadow:0 0 0 6px #ffe27a33 }
