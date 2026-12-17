@@ -96,7 +96,7 @@ ZONES = [
          wild=(11,15), sign=(26,28), chapter=3, grid=(-2,1),
          nooks=[(55,40,2,2,55,39,'R')]),
     # ---- 第五章（M5）：雷鸣峡谷、断崖风道、废弃研究所外院。见 docs/content_expansion_plan.md「M5 · 第五章」。----
-    # 挂在家乡东北：铁道旁荒地东坡进雷鸣峡谷（第二入口，现在就能走）；峡谷南口的雷雨栈桥通钟楼区
+    # 挂在家乡东北：铁道旁荒地东坡进雷鸣峡谷（第二入口，现在就能走）；断崖风道南口的雷雨栈桥通钟楼区
     # （第四章并行开发，钟楼区接入后才加这条路，见 LINKS 末尾）。三片之间互相连通，任意顺序都走得到。
     # 新地形 shape：canyon 峡谷两侧的岩壁和谷底小溪、ledges 风道里一道道斜岩脊、yard 研究所外院的断墙。
     dict(id='thunder_gorge', name='雷鸣峡谷', seed=50, density=2.4, stone=True, shape='canyon',
@@ -202,11 +202,12 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
     ('railside_waste','thunder_gorge','荒地东坡',(59,12),(4,20)), ('thunder_gorge','cliff_wind','断崖铁索桥',EAST),
     ('lab_yard','cliff_wind','研究所坡道',SOUTH), ('lab_yard','thunder_gorge','旧电缆沟',(5,38),(56,5)),
 ]]
-# 第四章（并行开发）的钟楼区在雷鸣峡谷正南。两边约好：钟楼区北边留给第五章，
-# 峡谷南口的「雷雨栈桥」接钟楼区北口。钟楼区还没合进来时 Z('clock_district') 不存在，先不加这条路；
-# 合并后这里自动生效（test_chapter5_world.Links 里有一条在那之前跳过的测试）。
+# 第四章（并行开发）的钟楼区在大地图 (5,0)，正好在断崖风道 (5,-1) 正南。两边约好：钟楼区北边正中
+# 三分之一留给第五章（不放出入口、建筑和水面），断崖风道南边正中也一样留空；「雷雨栈桥」从风道南口
+# (32,41) 接钟楼区北口 (32,5)。钟楼区还没合进来时 Z('clock_district') 不存在，先不加这条路；
+# 合并后这里自动生效（test_chapter5_world.Layout 里有一条在那之前跳过的测试）。
 if 'clock_district' in REGION_INDEX:
-    LINKS.append((Z('thunder_gorge'),Z('clock_district'),'雷雨栈桥',*SOUTH))
+    LINKS.append((Z('cliff_wind'),Z('clock_district'),'雷雨栈桥',*SOUTH))
 FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(39,31,4)]
 
 

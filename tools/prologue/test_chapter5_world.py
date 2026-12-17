@@ -4,6 +4,8 @@
 import gzip
 import json
 import math
+import shutil
+import subprocess
 import tempfile
 import unittest
 from collections import deque
@@ -20,6 +22,7 @@ from rooms import Room
 from skills import BY_ZONE
 from test_chapter1_world import Helpers, field, worst
 from trials import Trial
+from field_data import CHAPTER5_ORIGINAL
 from wild import WORLD
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,7 +33,8 @@ ROOM_IDS = ('room.gorge_gym', 'room.lab_main', 'room.lab_archive')
 CH5_KEYS = {k for k, s in journey.SPOTS.items()
             if (s['z'] if s['z'] < OUTDOORS else ROOMS[s['z'] - OUTDOORS][0]) in NEW}
 # 第五章可以说「实验」「失踪」；不能出现白川、十年，也不写实验怎么出的事。
-FORBIDDEN = ('白川', '十年', '失控', '事故', '爆炸')
+FORBIDDEN = ('白川', '十年', '失控', '事故', '爆炸', '暴走', '出了事', '出事故', '实验失败', '实验出错',
+             '变异', '改造', '注射', '惨剧')
 
 
 def win(f, i, *keys):
@@ -75,19 +79,36 @@ class Layout(unittest.TestCase):
 
     @unittest.skipUnless('clock_district' in REGION_INDEX, '第四章的钟楼区还没合进来')
     def test_storm_pier_to_the_clock_district(self):
-        """第四章合并以后：峡谷南口的雷雨栈桥接钟楼区北口，钟楼区在峡谷正南。"""
+        """第四章合并以后：断崖风道南口 (32,41) 的雷雨栈桥接钟楼区北口 (32,5)，钟楼区在风道正南。"""
         clock = Z('clock_district')
-        south = [g for g in GATES[GORGE] if g['to'] == clock]
+        south = [g for g in GATES[CLIFF] if g['to'] == clock]
         self.assertEqual(['雷雨栈桥'], [g['name'] for g in south])
         self.assertEqual((32, 41), (south[0]['x'], south[0]['y']))
-        self.assertIn('雷雨栈桥', [g['name'] for g in GATES[clock] if g['to'] == GORGE])
-        self.assertEqual(zone_grid(GORGE)[0], zone_grid(clock)[0])
-        self.assertLess(zone_grid(GORGE)[1], zone_grid(clock)[1])
+        north = [g for g in GATES[clock] if g['to'] == CLIFF]
+        self.assertEqual(['雷雨栈桥'], [g['name'] for g in north])
+        self.assertEqual((32, 5), (north[0]['x'], north[0]['y']))
+        self.assertEqual(zone_grid(CLIFF)[0], zone_grid(clock)[0])
+        self.assertEqual(zone_grid(CLIFF)[1] + 1, zone_grid(clock)[1])
+        self.assertFalse([g for g in GATES[GORGE] if g['to'] == clock])
+        first = GATES[CLIFF][0]
+        self.assertTrue(route(center(first['x'], first['y']), center(32, 41), CLIFF, travel=True, blocked=worst(CLIFF)))
 
     def test_storm_pier_waits_for_chapter_four(self):
         if 'clock_district' in REGION_INDEX:
             self.skipTest('钟楼区已经合进来，上一条测试接手')
         self.assertNotIn('雷雨栈桥', [g['name'] for z in range(OUTDOORS) for g in GATES[z]])
+
+    def test_cliff_south_edge_is_kept_free(self):
+        """断崖风道南边正中三分之一（栈桥接在这里）不放建筑、门和水面；也没有别的出入口占着。"""
+        rows = MAPS[CLIFF]['rows']
+        for y in range(38, 48):
+            for x in range(21, 43):
+                self.assertNotIn(rows[y][x], '~+', (x, y))
+        self.assertFalse([r for r in ROOMS if r[0] == CLIFF])
+        self.assertFalse(ZONES[CLIFF].get('landmarks'))
+        for g in GATES[CLIFF]:
+            if g['to'] != REGION_INDEX.get('clock_district'):
+                self.assertFalse(g['y'] >= 38 and 21 <= g['x'] <= 42, g['name'])
 
     def test_looks_from_the_server(self):
         music = [WORLD['looks'][z]['music'] for z in NEW]
@@ -102,6 +123,27 @@ class Layout(unittest.TestCase):
         for rid in ROOM_IDS:
             self.assertIn(rid, places)
             self.assertIn(rid, life)
+
+    def test_story_music_variants(self):
+        """评审 F9：基地出事以后研究所一带换成极简工业风（cave 的 bare），峡谷下雷雨时加雷雨鼓
+        （mountain 的 thunderstorm）。客户端读 trip.chapter5 和天气，在 audio.chapterMusic 里换变体。"""
+        web = Path(__file__).parent / 'web'
+        audio, game = (web / 'audio.js').read_text(), (web / 'game.js').read_text()
+        for v in ('thunderstorm:', 'bare:', "case 'storm':"):
+            self.assertIn(v, audio)
+        self.assertIn('export function chapterMusic', audio)
+        self.assertIn('chapterMusic(zoneMusic[region], regionIds[region], s.trip?.chapter5, sky)', game)
+        self.assertIn('incident', json.dumps(field().ch5_view(0)['chapter5']))
+        node = shutil.which('node')
+        if not node:
+            return
+        script = ("import(process.argv[1]).then(m => console.log(JSON.stringify(['lab_yard', 'room.lab_main', "
+                  "'room.lab_archive', 'thunder_gorge', 'room.gorge_gym'].map(id => [m.chapterMusic(undefined, id, "
+                  "{incident: true}, '晴'), m.chapterMusic(undefined, id, {incident: false}, '雷雨')]))))")
+        out = json.loads(subprocess.run([node, '-e', script, (web / 'audio.js').as_uri()], capture_output=True,
+                                        text=True, check=True).stdout)
+        bare, storm = dict(family='cave', variant='bare'), dict(family='mountain', variant='thunderstorm')
+        self.assertEqual([[bare, None], [bare, None], [bare, None], [None, storm], [None, None]], out)
 
 
 class Routes(unittest.TestCase):
@@ -148,43 +190,77 @@ class Routes(unittest.TestCase):
             self.assertTrue(1 <= len(BY_ZONE[z]) <= 3, NAMES[z])
             for o in BY_ZONE[z]:
                 self.assertIn(o['purpose'], ('cache', 'habitat'))
-                self.assertGreater(o['id'], 36)
+
+    def test_obstacle_ids_leave_room_for_chapter_four(self):
+        """障碍 id 按章节分段：第四章 37–39，第五章 40–42（存档按 id 记，不能复用）。
+        第四章合并前 37–39 是空号；合并后 id 正好连续。"""
+        from skills import BY_ID, OBSTACLES
+        mine = sorted(o['id'] for z in NEW for o in BY_ZONE[z])
+        self.assertEqual([40, 41, 42], mine)
+        ids = [o['id'] for o in OBSTACLES]
+        if 'clock_district' in REGION_INDEX:
+            self.assertEqual(list(range(43)), ids)
+        else:
+            self.assertEqual(list(range(37)) + [40, 41, 42], ids)
+        self.assertEqual(set(ids), set(BY_ID))
 
 
 class Gym(Helpers, unittest.TestCase):
     def test_badge_seven_and_levels(self):
+        """峡谷道馆按第 7 枚徽章设计：带着前面所有道馆的徽章来，赢了正好 7 枚（第四章的雾港道馆合并以后）。
+        第四章还没合进来时前面只有 5 座，赢了是 6 枚；等级上限表里第 7 枚对应的上限仍要够得着首发等级。"""
+        from growth import level_cap
         s = journey.SPOTS[GYM]
         self.assertEqual(('峡谷徽章', 22, 'electric'), (s['badge'], s['level'], s['terrain']))
         self.assertIn(s['bench_level'], (20, 21))
+        self.assertGreaterEqual(level_cap(7), s['level'])
+        self.assertLess(level_cap(5), s['level'])
+        others = sorted(k for k, v in journey.SPOTS.items() if v.get('badge') and k != GYM)
         f = field()
-        win(f, 0, 'tide', 'wind', 'maple', 'sandstone', 'deepwood')
-        f.seen[0]['ch4_gym_stub'] = '胜利'
+        win(f, 0, *others)
         self.do(f, GYM, 'fight')
         self.assertIsInstance(f.fights[0], Trial)
         self.assertEqual('electric', f.fights[0].game.spec['terrain'])
         f.finish(0, 'A')
         f.close_result(0)
-        self.assertEqual(6, f.badge_count(0))
+        self.assertEqual(len(others) + 1, f.badge_count(0))
+        if 'clock_district' in REGION_INDEX:
+            self.assertEqual(7, f.badge_count(0))
+        else:
+            self.assertEqual(6, f.badge_count(0))
         self.assertIn('峡谷徽章', f.view(0)['trip']['badges'])
         # 再赢一次不重复发徽章、首胜金币。
-        coins = f.life.coins[0]
+        coins, badges = f.life.coins[0], f.badge_count(0)
         self.do(f, GYM, 'fight')
         f.finish(0, 'A')
-        self.assertEqual(6, f.badge_count(0))
+        self.assertEqual(badges, f.badge_count(0))
         self.assertEqual(coins + 4, f.life.coins[0])
 
     def test_early_arrival_is_hard_but_works(self):
-        """零徽章也能挑战（等级上限 10 对 Lv22），不报错；属性倍率在裁判接受的范围里。"""
-        from growth import stat_multiplier
+        """零徽章也能挑战（等级上限 10 对 Lv22），不报错。第五章所有对手的等级都在 1.48 封顶以下：
+        这里按未封顶的公式算，等级调高到封顶以上时这条会失败（不靠 stat_multiplier 自己的封顶）。"""
+        from growth import GROWTH, stat_multiplier
         f = field()
+        self.assertEqual(10, f.level_cap(0))
         self.do(f, GYM, 'fight')
         t = f.fights[0]
+        foes = t.game.spec['parties'][1]
+        self.assertEqual(journey.SPOTS[GYM]['level'], foes[0]['level'])
+        self.assertGreater(foes[0]['level'], f.level_cap(0) + 10)
         for team in t.game.spec['parties']:
             for u in team:
-                self.assertLessEqual(u['mult'], 1.48)
+                self.assertAlmostEqual(stat_multiplier(u['level']), u['mult'])
+
+        def raw(lv):
+            until = GROWTH['until']
+            return GROWTH['step']*(min(lv, until)-1) + GROWTH['late_step']*max(0, lv-until)
+        levels = [journey.SPOTS[k]['level'] for k in CH5_KEYS if journey.SPOTS[k].get('level')]
+        levels += [journey.SPOTS[k].get('bench_level', 0) for k in CH5_KEYS] + [lv for _, lv in chapter5.RIVAL_TEAM]
+        self.assertIn(24, levels)
+        for lv in levels:
+            self.assertLess(raw(lv), GROWTH['max_bonus'], lv)
         f.finish(0, 'B')
         self.assertEqual(0, f.badge_count(0))
-        self.assertLessEqual(stat_multiplier(24), 1.48)
 
     def test_leader_talks_before_and_after(self):
         f = field()
@@ -284,6 +360,72 @@ class Incident(Helpers, unittest.TestCase):
         self.assertEqual(chapter5.AFTER_CAMP, self.look(f, 'xm_camp')['text'])
 
 
+class Aftermath(Helpers, unittest.TestCase):
+    """评审 F5、F7、F8：出事以后第一章帐篷的对白、单人摘要的时机、双人营地进度、关键时刻立即存档。"""
+
+    def test_tent_no_longer_shows_the_egg_after_it_is_taken(self):
+        import chapter1
+        f = field()
+        f.ch1['lost'].update(pup='home', met=True)
+        before = self.look(f, 'xiaoman_tent')['text']
+        self.assertIn(before, chapter1.TENT_CHAT)
+        collect(f, 0, A_CLUES)
+        f.ch5_incident(0)
+        for now in range(0, 600, 60):
+            f.now = now
+            text = self.look(f, 'xiaoman_tent')['text']
+            self.assertIn(text, chapter1.TENT_TAKEN)
+            self.assertNotIn('蛋还在包里', text)
+            self.assertNotIn('这是我自己的蛋', text)
+        f.ch1['eggs']['shelter']['state'] = 'hatched'
+        self.assertEqual(chapter1.TENT_HATCHED_TAKEN, self.look(f, 'xiaoman_tent')['text'])
+        # 还没送回小枫时（开放世界里可能先出事）：等待和初遇的对白也不提包里的蛋。
+        f.ch1['lost'].update(pup='lost', met=True)
+        self.assertEqual(chapter1.TENT_WAIT_TAKEN, self.look(f, 'xiaoman_tent')['text'])
+        f.ch1['lost'].update(met=False)
+        self.assertEqual(chapter1.XIAOMAN_FIND_TAKEN, self.look(f, 'xiaoman')['text'])
+        for text in (chapter1.TENT_WAIT_TAKEN, chapter1.XIAOMAN_FIND_TAKEN, chapter1.XIAOMAN_REUNION_TAKEN,
+                     chapter1.TENT_HATCHED_TAKEN, *chapter1.TENT_TAKEN):
+            self.assertNotIn('蛋还在', text)
+            self.assertNotIn('包里是', text)
+
+    def test_solo_summary_fits_the_moment(self):
+        f = field()
+        collect(f, 0, A_CLUES)
+        self.assertIn(chapter5.SOLO_SUMMARY, f.log[0])
+        self.assertLess(f.log[0].index(chapter5.A_DONE), f.log[0].index(chapter5.SOLO_SUMMARY))
+        # 摘要在 A 线查完那一刻出现：不能再说「等你查完失踪的事」，而是指向营地；路牌这时也指向营地。
+        self.assertNotIn('等你查完', chapter5.SOLO_SUMMARY)
+        self.assertIn('营地', chapter5.SOLO_SUMMARY)
+        self.assertEqual('xm_camp', f.ch5_goal_spot(0, 'xm_camp'))
+
+    def test_duo_camp_shows_each_seat(self):
+        f = field(solo=False)
+        collect(f, 0, A_CLUES)
+        collect(f, 1, B_CLUES)
+        text = self.look(f, 'xm_camp', 0)['text']
+        self.assertIn('A 线（查失踪）：你 3 / 3，好友 0 / 3', text)
+        self.assertIn('B 线（查实验）：你 0 / 3，好友 3 / 3', text)
+        self.assertIn(chapter5.CAMP_READY.strip(), text)
+        other = self.look(f, 'xm_camp', 1)['text']
+        self.assertIn('B 线（查实验）：你 3 / 3，好友 0 / 3', other)
+
+    def test_key_moments_ask_for_an_immediate_save(self):
+        f = field(solo=False)
+        f.want_save = False
+        self.do(f, 'a_nest', 'take', 0)
+        self.assertTrue(f.want_save)
+        f.want_save = False
+        self.do(f, 'fusebox', 'cut', 0)
+        self.assertTrue(f.want_save)
+        g = field()
+        g.want_save = False
+        self.do(g, BOSS, 'fight')
+        g.finish(0, 'A')
+        self.assertEqual('won', g.ch5['boss'])
+        self.assertTrue(g.want_save)
+
+
 def fresh_state_ch1_shelter():
     import chapter1
     return chapter1.fresh_state()['eggs']['shelter']['state']
@@ -311,7 +453,29 @@ class Rival(Helpers, unittest.TestCase):
             self.assertEqual(('done', result), (r['state'], r['result'][0]))
             self.assertTrue(f.ch5_goal_done(0, 'rival3'))
             self.assertEqual([], self.look(f, 'rival3')['buttons'])
-            self.assertIn(chapter5.RIVAL_RESULT[result], json.dumps(f.log, ensure_ascii=False))
+            log = json.dumps(f.log, ensure_ascii=False)
+            self.assertIn(f.ch5_word(chapter5.RIVAL_RESULT[result]), log)
+            # 评审 F6：单人时 AI 劲敌不叫「好友」（结果、桥栏上的雷纹石、面板都一样）。
+            panel = self.look(f, 'rival3')['text']
+            for text in (log, panel):
+                self.assertNotIn('好友', text)
+            self.assertIn('劲敌', panel)
+            self.assertTrue(f.want_save)
+
+    def test_duo_wording_and_tone_after_the_incident(self):
+        """双人仍叫「好友」；基地出事以后，铁索桥的约战换成不轻松的那一版（评审 F7）。"""
+        f = field(solo=False)
+        self.assertEqual(chapter5.RIVAL_READY, self.look(f, 'rival3')['text'])
+        collect(f, 0, A_CLUES)
+        collect(f, 1, B_CLUES)
+        f.ch5_incident(0)
+        self.assertEqual(chapter5.RIVAL_READY_AFTER, self.look(f, 'rival3')['text'])
+        g = field()
+        collect(g, 0, A_CLUES)
+        g.ch5_incident(0)
+        text = self.look(g, 'rival3')['text']
+        self.assertEqual(g.ch5_word(chapter5.RIVAL_READY_AFTER), text)
+        self.assertNotIn('好友', text)
 
     def test_solo_rival_uses_the_canyon_team(self):
         f = field()
@@ -424,30 +588,58 @@ class Legend(unittest.TestCase):
                 return t
         self.fail('no storm')
 
+    def bounds(self, f):
+        """第一场雷雨的开始和结束时刻（按 sky_at 每 10 秒数）。"""
+        t = self.storm(f)
+        end = t
+        while f.sky_at(end) == '雷雨':
+            end += 10
+        return t, end
+
     def test_needs_line_a_and_a_storm_and_stays(self):
         f = field()
-        t = self.storm(f)
+        t, end = self.bounds(f)
         f.now, f.sky = t, '雷雨'
         self.assertFalse(f.ch5_legend_ready())
         collect(f, 0, A_CLUES)
         self.assertTrue(f.ch5_legend_ready())
         self.assertTrue(f.visible_spot(journey.SPOTS[LEGEND]))
         # 至少留 LEGEND_STAY 秒，并且留到雷雨停了以后 LEGEND_MARGIN 秒。
-        end = t
-        while f.sky_at(end) == '雷雨':
-            end += 10
-        self.assertGreaterEqual(f.ch5_legend_until, max(t + chapter5.LEGEND_STAY, end + chapter5.LEGEND_MARGIN - 20))
+        want = max(t + chapter5.LEGEND_STAY, end + chapter5.LEGEND_MARGIN)
+        self.assertEqual(want, f.ch5_legend_end())
         f.now, f.sky = end + 60, f.sky_at(end + 60)
         self.assertNotEqual('雷雨', f.sky)
         self.assertTrue(f.ch5_legend_ready())
-        f.now = f.ch5_legend_until + 1
-        f.sky = '晴'
+        f.now = want - 1
+        self.assertTrue(f.ch5_legend_ready())
+        f.now = want
+        f.sky = f.sky_at(want)
+        self.assertFalse(f.ch5_legend_ready())
+        # 雷雨来之前也不在。
+        f.now = t - 10
         self.assertFalse(f.ch5_legend_ready())
         # 没下雷雨就不出现。
         g = field()
         collect(g, 0, A_CLUES)
-        g.now, g.sky = t, '晴'
+        g.now, g.sky = t - 100, '晴'
         self.assertFalse(g.ch5_legend_ready())
+
+    def test_arriving_after_the_storm_with_nobody_watching(self):
+        """评审 F3：雷雨时谁都不在峡谷（没人调用过 ch5_legend_ready），雨停 100 秒后才赶到，鸣霆照样在。"""
+        f = field(solo=False)
+        t, end = self.bounds(f)
+        collect(f, 0, A_CLUES)
+        for now in range(0, end + 100, 30):
+            f.now = now
+            f.tick(.1)
+        f.now = end + 100
+        f.sky = f.sky_at(f.now)
+        self.assertNotEqual('雷雨', f.sky)
+        self.assertTrue(f.ch5_legend_ready())
+        # 下一轮天气循环里同样按天气算。
+        from journey import SKY_SPAN
+        f.now = t + sum(SKY_SPAN) + 10
+        self.assertTrue(f.ch5_legend_ready())
 
     def test_level_and_per_seat_challenge(self):
         s = journey.SPOTS[LEGEND]
@@ -463,6 +655,66 @@ class Legend(unittest.TestCase):
         self.assertIn('fight', buttons[0])
         self.assertEqual([], buttons[1])
         self.assertEqual(chapter5.LEGEND_WAIT, f.view(1)['trip']['point']['text'])
+
+
+class LegendJoin(Helpers, unittest.TestCase):
+    """评审 F4：同伴自己没查完 A 线时，不能通过邀请 / 接受邀请 / 离线代打一起挑战鸣霆，也拿不到胜利和奖励。"""
+
+    def ready(self):
+        f = field(solo=False)
+        collect(f, 0, A_CLUES)
+        f.now = next(t for t in range(0, 20000, 10) if f.sky_at(t) == '雷雨')
+        f.sky = '雷雨'
+        return f
+
+    def test_cannot_invite_a_partner_without_line_a(self):
+        f = self.ready()
+        self.do(f, LEGEND, 'coop', 0)
+        self.assertIsNone(f.invite)
+        self.assertIsNone(f.fights[0])
+        self.assertIn(chapter5.PARTNER_WAIT, json.dumps(f.view(0)['notice'], ensure_ascii=False))
+
+    def test_accepting_a_stale_invite_is_refused(self):
+        f = self.ready()
+        self.look(f, LEGEND, 0)
+        # 一张绕过 request 检查的旧邀请（比如邀请发出后同伴的状态变了）：接受时再查一次。
+        f.ticket += 1
+        f.invite = dict(host=0, id=LEGEND, ticket=f.ticket, until=f.now + 35, rival2=False, rival3=False, name='共同挑战')
+        coins = f.life.coins[1]
+        f.act(1, 'reply', [f.ticket, True])
+        self.assertEqual([None, None], f.fights)
+        self.assertIsNone(f.invite)
+        self.assertNotIn(LEGEND, f.seen[1])
+        self.assertEqual(coins, f.life.coins[1])
+
+    def test_offline_partner_does_not_ride_along(self):
+        f = self.ready()
+        f.offline[1] = True
+        self.look(f, LEGEND, 0)
+        coins = f.life.coins[1]
+        f.request(0, LEGEND, True)
+        t = f.fights[0]
+        self.assertIsInstance(t, Trial)
+        self.assertEqual([0], t.seats)
+        self.assertIsNone(f.fights[1])
+        f.finish(0, 'A')
+        self.assertEqual('胜利', f.seen[0][LEGEND])
+        self.assertNotIn(LEGEND, f.seen[1])
+        self.assertEqual(coins, f.life.coins[1])
+        # 之后 1 号查完 A 线：没打过就不会直接出「结交」。
+        f.offline[1] = False
+        f.close_result(0)
+        collect(f, 1, A_CLUES)
+        self.assertNotIn('befriend', [c for c, _ in self.look(f, LEGEND, 1)['buttons']])
+
+    def test_a_partner_with_line_a_can_join(self):
+        f = self.ready()
+        collect(f, 1, A_CLUES)
+        self.do(f, LEGEND, 'coop', 0)
+        self.assertEqual(LEGEND, f.invite['id'])
+        self.look(f, LEGEND, 0)
+        f.act(1, 'reply', [f.invite['ticket'], True])
+        self.assertEqual([0, 1], f.fights[0].seats)
 
 
 class Saves(Helpers, unittest.TestCase):
@@ -537,6 +789,29 @@ class Saves(Helpers, unittest.TestCase):
                 raw['chapter1']['eggs']['xiaoman'] = {'state': 'carried', 'holder': '小满'}
                 self.write(r, raw)
                 self.assertEqual(fresh_state(), self.restored(r).ch5, bad)
+
+    def test_restart_in_the_middle_of_the_legend_window(self):
+        """评审 F3：鸣霆出现的窗口里存档、重开房间：读回来以后还在，窗口结束时刻不变。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = self.room(folder)
+            f = r.game.field
+            collect(f, 0, A_CLUES)
+            t = next(t for t in range(0, 20000, 10) if f.sky_at(t) == '雷雨')
+            end = t
+            while f.sky_at(end) == '雷雨':
+                end += 10
+            f.now = end + 30
+            f.sky = f.sky_at(f.now)
+            self.assertTrue(f.ch5_legend_ready())
+            want = f.ch5_legend_end()
+            saves.checkpoint(r)
+            back = self.restored(r)
+            self.assertEqual(f.now, back.now)
+            self.assertTrue(back.ch5_legend_ready())
+            self.assertEqual(want, back.ch5_legend_end())
+            # 读档修复（load_ch5）也不影响窗口。
+            back.load_ch5(back.ch5_state())
+            self.assertTrue(back.ch5_legend_ready())
 
     def test_solo_summary_needs_line_a(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -624,6 +899,17 @@ class Text(unittest.TestCase):
             out.append(g['name'])
         out.append((ROOT / 'data/i18n/chapter5.json').read_text())
         out.append((ROOT / 'data/chapter5/creatures.json').read_text())
+        # 图鉴身份：第五章原创的 7 族。
+        for key in sorted(CHAPTER5_ORIGINAL):
+            out.append((ROOT / f'data/identity/{key}.json').read_text())
+        # journey.py 里写在代码中间的第五章字符串（提到第五章、rival3 或第五章地点的那些行）。
+        marks = ('ch5', 'chapter5', 'rival3', *CH5_KEYS)
+        for line in (Path(__file__).parent / 'journey.py').read_text().splitlines():
+            if any(m in line for m in marks):
+                out.append(line)
+        # 第一章里出事以后的对白（帐篷、树林）。
+        import chapter1
+        out += [json.dumps(getattr(chapter1, n), ensure_ascii=False) for n in dir(chapter1) if n.endswith('_TAKEN')]
         # 客户端：网页里的全部脚本（第五章的门面、配乐、画法都在这里）。
         for path in sorted((Path(__file__).parent / 'web').glob('*.js')):
             out.append(path.read_text())

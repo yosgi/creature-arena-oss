@@ -2,7 +2,7 @@ import * as field from './field.js'
 import * as art from './art.js'
 import * as pad from './pad.js'
 import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
-import { createAudio } from './audio.js'
+import { createAudio, chapterMusic } from './audio.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
 // 都没有时在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1 或设置里选「开」。
@@ -55,6 +55,7 @@ let ws,
 let outdoorCount = 12
 // 每片野外的音乐属性（{family, variant}），由服务端的区域外观下发。
 let zoneMusic = []
+let regionIds = []
 let enabled = false,
   song = new Audio(),
   ctx,
@@ -224,7 +225,10 @@ function fieldScene() {
   const sky = s.trip?.sky || '晴'
   const rain = sky === '雷雨' ? 'storm' : !['晴', '薄雾'].includes(sky)
   if (s.lines?.[me]) return { mode: 'fishing', region, night, rain }
-  return region >= outdoorCount ? { mode: 'indoor', region } : { mode: 'field', region, night, rain, music: zoneMusic[region] }
+  // 第五章：基地出事后研究所一带换成极简配乐，峡谷下雷雨时加雷雨鼓（audio.chapterMusic）。
+  const special = chapterMusic(zoneMusic[region], regionIds[region], s.trip?.chapter5, sky)
+  if (region >= outdoorCount) return special ? { mode: 'field', region, night, rain: false, music: special } : { mode: 'indoor', region }
+  return { mode: 'field', region, night, rain, music: special }
 }
 function music() {
   const current = state?.fight ? (state.scene.kind === 'duel' ? 'battle' : 'battle_hard') : 'menu'
@@ -1705,6 +1709,7 @@ async function boot() {
     places = data.places
     outdoorCount = data.field?.zones?.length ?? outdoorCount
     zoneMusic = (data.field?.looks || []).map(look => look.music)
+    regionIds = data.field?.regionIds || []
     partners = data.partners
     loadDiscoveries()
     await art.init(data)

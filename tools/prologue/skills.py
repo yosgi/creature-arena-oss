@@ -18,7 +18,16 @@ from life import HOUR, ITEMS
 DATA = json.loads((Path(__file__).resolve().parent/'field_skills.json').read_text(encoding='utf-8'))
 SKILLS = DATA['skills']
 OBSTACLES = DATA['obstacles']
-assert [o['id'] for o in OBSTACLES] == list(range(len(OBSTACLES)))
+# 障碍 id 只追加、不复用（存档按 id 记砍过的树、开过的宝箱）。id 递增、不重复，但允许空号：
+# 各章并行开发时按章节分段（第四章 37–39，第五章 40–42），哪章先合并都不会让旧存档对错障碍。
+assert all(a['id'] < b['id'] for a, b in zip(OBSTACLES, OBSTACLES[1:])) and OBSTACLES[0]['id'] == 0
+BY_ID = {o['id']: o for o in OBSTACLES}
+
+
+class _Ids:
+    """读档用的「是不是现有障碍 id」：坏值（列表、布尔、字符串）一律不算，也不抛错。"""
+    def __contains__(self, k):
+        return type(k) is int and k in BY_ID
 # 障碍所在区域：可以写区域 ID（如 "mist_pines"），也可以写野外下标（野外下标只追加，不会变）。
 # 运行时统一换成下标。
 for _o in OBSTACLES:
@@ -116,9 +125,9 @@ class FieldSkills:
     # ---- 使用招式 ----
     def skill_target(self, i, oid):
         """interact({skill: id})：走到障碍旁边那一格，到了再用招式。返回 (dest, target) 或 None。"""
-        if type(oid) is not int or not 0 <= oid < len(OBSTACLES):
+        if type(oid) is not int or oid not in BY_ID:
             return None
-        o = OBSTACLES[oid]
+        o = BY_ID[oid]
         p = self.players[i]
         z = p['region']
         if o['z'] != z or self.is_open(i, o):
@@ -143,11 +152,11 @@ class FieldSkills:
             logging.exception('Field skill failed')
 
     def _use_skill(self, i, oid):
-        if type(oid) is not int or not 0 <= oid < len(OBSTACLES):
+        if type(oid) is not int or oid not in BY_ID:
             return
         if self.fights[i] or self.results[i]:
             return
-        o = OBSTACLES[oid]
+        o = BY_ID[oid]
         p = self.players[i]
         if p['region'] != o['z'] or p.get('battling') or self.is_open(i, o):
             return
@@ -245,7 +254,7 @@ class FieldSkills:
             if done:
                 # 离开那片野外以后才重新长出来，免得把人关在角落里。
                 zones = here if self.solo else {self.players[seat]['region']}
-                for oid in [k for k, t in done.items() if self.now-t >= DAY and OBSTACLES[k]['z'] not in zones]:
+                for oid in [k for k, t in done.items() if self.now-t >= DAY and BY_ID[k]['z'] not in zones]:
                     del done[oid]
             # 角落里的道具每人只能拿一次，不会每天刷新（免得反复刷金币和球）。
         for i, p in enumerate(self.players):
@@ -297,7 +306,7 @@ class FieldSkills:
                             who=FORMS.get(form, form) if form else '', move=SKILLS[kind]['move'],
                             hint=SKILLS[kind]['hint'],
                             cache=o['inside'] if 'reward' in o and o['id'] not in self.caches[i] else None))
-        events = [e if e and self.now-e[0] < 1.4 and OBSTACLES[e[1]]['z'] == z else None
+        events = [e if e and self.now-e[0] < 1.4 and BY_ID[e[1]]['z'] == z else None
                   for e in self.skill_events]
         return dict(obstacles=out, skillEvents=events)
 
@@ -320,11 +329,11 @@ class FieldSkills:
             self.init_skills()
 
     def _load_skills(self, v):
-        valid = range(len(OBSTACLES))
+        valid = _Ids()
         self.cleared = [{k: t for k, t in d if k in valid} for d in (v.get('cleared') or [[], []])[:2]]
         self.caches = [{k: t for k, t in d if k in valid} for d in (v.get('caches') or [[], []])[:2]]
         while len(self.cleared) < 2: self.cleared.append({})
         while len(self.caches) < 2: self.caches.append({})
         self.pushed = {k: tuple(xy) for k, xy in v.get('pushed') or []
-                       if k in valid and OBSTACLES[k]['kind'] == 'strength'}
+                       if k in valid and BY_ID[k]['kind'] == 'strength'}
         self.habitats = {k: t for k, t in v.get('habitats') or [] if k in valid}

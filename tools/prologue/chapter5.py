@@ -1,7 +1,7 @@
 """Chapter five story: two lines of inquiry kept apart, the third rival duel, number 07, the base incident and Thundrel.
 
 第五章《分头行动》：雷鸣峡谷、断崖风道、废弃研究所外院。Field 混入这一组方法。
-- 开放世界：三片区域挂在铁道旁荒地东边（第二入口，现在就能走）；钟楼区（第四章）接入后，峡谷南口的
+- 开放世界：三片区域挂在铁道旁荒地东边（第二入口，现在就能走）；钟楼区（第四章）接入后，断崖风道南口的
   雷雨栈桥也通。只靠等级带（野生 17–21）、场景技能和可选的徽章挡支线；剧情事件互不依赖，顺序随意。
 - 峡谷道馆是第 7 枚徽章（按已获徽章数算的等级上限 23，首发 Lv22）。徽章少的人早到也能打，只是难。
 - A 线「查失踪」：归巢会名册上走失的伙伴（峡谷鸟巢里的旧脚环、风道岩缝里的名册残页、研究所外院的空笼牌）。
@@ -17,7 +17,8 @@
 - 编号 07：资料室里的涌雷鼠。打赢，或者在主楼拉下总闸，都能结束；拉闸后它以普通形态（电纹鼠）逃走，地点消失。
   有人正在和它对战时不能拉闸。
 - 鸣霆：雷雨时出现在雷鸣峡谷顶，要有人查完 A 线；出现后至少留 LEGEND_STAY 秒、并留到这场雷雨结束后
-  LEGEND_MARGIN 秒，打到一半雷雨停了也不会消失。挑战和邀请同行按人：自己查完 A 线才行。
+  LEGEND_MARGIN 秒，打到一半雷雨停了也不会消失（窗口直接按天气循环算，不依赖有人在场，重开房间也一样）。
+  挑战、邀请同行、接受邀请都按人：自己查完 A 线才行。
 - 剧情状态整片世界共享（证据按人）。所有入口自己吞掉异常：tick / act / restore 不能因为这里抛错。
 地点、文案登记在 register()，由 journey.py 在建表时调用（这里不在模块顶层导入 journey，免得循环导入）。
 """
@@ -82,14 +83,16 @@ CLUE_LOG = {
 CLUE_KEPT = '这样东西已经收在你的笔记里了。'
 A_DONE = 'A 线查完了：归巢会名册上走失的伙伴，最后都被送到了这座研究所。'
 B_DONE = 'B 线查完了：联盟在这里做过伙伴的实验，后来把这件事封了起来。'
-# 单人模式：A 线查完时劲敌带回 B 线的摘要。
-SOLO_SUMMARY = ('劲敌从研究所那边绕回来，把一个皱巴巴的本子塞给你。\n'
-                '「我在主楼和档案室转了一圈：联盟拨过钱，做过伙伴的实验，后来贴了封条。'
-                '细节都被撕掉了。剩下的，等你查完失踪的事再一起说。」')
+# 单人模式：A 线查完的那一刻劲敌带回 B 线的摘要（这时失踪的事刚查完，两条线一起拿去营地）。
+SOLO_SUMMARY = ('劲敌从研究所那边绕回来，看了一眼你手里的笼牌和脚环，把一个皱巴巴的本子塞给你。\n'
+                '「失踪的事你查完了？我这边也是：我在主楼和档案室转了一圈，联盟拨过钱，做过伙伴的实验，'
+                '后来贴了封条，细节都被撕掉了。两边对上了——去营地告诉小满吧。」')
 SPLIT_NOTE = '（这一章的线索只记在自己的笔记里，没法通过手记分享给好友。）'
 CAMP = ('峡谷背风处搭着归巢会的临时营地。小满抱着布包坐在火边，布包里是那颗一直没孵出来的蛋。\n'
         '「名册上有好几个孩子，送去复查以后就再也没回来。」她说，「我们一路找到了这里。」')
 CAMP_PROGRESS = '\nA 线（查失踪）：{a} / 3　B 线（查实验）：{b} / 3'
+# 双人：两条线可以一人一条，所以按人分别显示，和「两条线都查完了」对得上。
+CAMP_PROGRESS_DUO = '\nA 线（查失踪）：你 {a} / 3，好友 {fa} / 3　B 线（查实验）：你 {b} / 3，好友 {fb} / 3'
 CAMP_READY = '\n两条线都查完了。小满看着你，等你开口。'
 CAMP_LABEL = '把查到的事告诉小满'
 INCIDENT_MINE = ('你刚说到研究所，营地外面突然乱成一团。你把研究所的资料塞进背包，先跑了出去——\n'
@@ -110,6 +113,9 @@ CUT_LOG = '编号 07 · 拉下总闸，它变回普通的电纹鼠逃走了。'
 WON_LOG = '编号 07 · 对战结束，它不再发狂了。'
 RIVAL_READY = ('好友站在铁索桥中间，桥在风里晃。\n'
                '「我在峡谷练了一阵。你那边查到什么了？……算了，先比一场。输赢都不要紧，我只想看看你现在的样子。」')
+# 基地出事以后再来铁索桥：营地那天的事谁都没提，约战的语气也变了。
+RIVAL_READY_AFTER = ('好友站在铁索桥中间，背包的带子勒得很紧。营地那天的事，谁都没先开口。\n'
+                     '「……先比一场吧。有些话，打完再说。」')
 RIVAL_AWAY = '铁索桥上空荡荡的，风把桥吹得一晃一晃。劲敌还没从别处回来。'
 RIVAL_RESULT = {'victory': '第三次劲敌战 · 你赢了', 'loss': '第三次劲敌战 · 好友赢了', 'draw': '第三次劲敌战 · 平手'}
 RIVAL_AFTER = '好友把一枚在峡谷捡到的雷纹石放在桥栏上。「不管谁赢，接下来的路都得往前走。」'
@@ -118,6 +124,7 @@ LAN = {
     'after': ('岚把记录本合上。「峡谷顶上那只伙伴，雷雨天总会来。'
               '它不怕人，只是不喜欢被打扰。你要是查完了那些走失的孩子的事，它大概会愿意见你。」'),
 }
+PARTNER_WAIT = '同伴还没把走失的伙伴查过一遍，鸣霆不肯让两个人一起上。可以一个人挑战。'
 LEGEND_WAIT = ('雨帘里有一道影子站在峡谷最高的石头上，角上挂着一圈雷光。它看了你一眼，又转开了。\n'
                '它好像在等一个把走失的伙伴都找过一遍的人。')
 
@@ -198,8 +205,6 @@ class ChapterFive:
 
     def init_ch5(self):
         self.ch5 = fresh_state()
-        # 鸣霆这次出现留到什么时候（不进存档：重开房间后按天气重新判断）。
-        self.ch5_legend_until = 0
 
     # ---- 状态 ----
     def ch5_seats(self):
@@ -287,24 +292,34 @@ class ChapterFive:
         return z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
 
     # ---- 鸣霆 ----
-    def ch5_storm_left(self):
-        """这场雷雨还剩多少秒（按 sky_at 的天气循环往后数）。"""
-        t = 0
-        while t < 3600 and self.sky_at(self.now+t+10) == '雷雨':
-            t += 10
-        return t
+    def ch5_legend_end(self, t=None):
+        """t 时刻（默认现在）鸣霆这次出现到什么时候走；不在出现窗口里返回 0。
+        直接按天气循环（journey.SKY / SKY_SPAN，和 sky_at 同一套）算：一场雷雨从 s 下到 e，
+        鸣霆从 s 待到 max(e + LEGEND_MARGIN, s + LEGEND_STAY)。不靠有人在场时记下的时刻，
+        所以没人看着、重开房间、读档以后窗口都一样。"""
+        from journey import SKY, SKY_SPAN, SKY_START
+        t = self.now if t is None else t
+        cycle = sum(SKY_SPAN)
+        pos = (self.life.offset+t-SKY_START) % cycle
+        base = t-pos
+        best = 0
+        for back in (0, cycle):
+            start = base-back
+            for kind, span in zip(SKY, SKY_SPAN):
+                if kind == '雷雨':
+                    end = max(start+span+LEGEND_MARGIN, start+LEGEND_STAY)
+                    if start <= t < end:
+                        best = max(best, end)
+                start += span
+        return best
 
     def ch5_legend_ready(self):
-        """鸣霆在不在峡谷顶（整片世界一份）：有人查完 A 线，并且正在下雷雨，或者这次出现还没到时候走。
-        能不能挑战按人另判（journey.actions）。"""
+        """鸣霆在不在峡谷顶（整片世界一份）：有人查完 A 线，并且在某场雷雨的出现窗口里（ch5_legend_end）。
+        能不能挑战按人另判（journey.actions / reply）。"""
         try:
             if not any(self.ch5_a_done(i) for i in self.ch5_seats()):
                 return False
-            if self.sky == '雷雨':
-                stay = max(LEGEND_STAY, self.ch5_storm_left()+LEGEND_MARGIN)
-                self.ch5_legend_until = max(self.ch5_legend_until, self.now+stay)
-                return True
-            return self.now < self.ch5_legend_until
+            return self.ch5_legend_end() > 0
         except Exception:
             logging.exception('Chapter five legend check failed')
             return False
@@ -321,6 +336,14 @@ class ChapterFive:
             logging.exception('Chapter five gate failed')
         return None
 
+    def ch5_partner_blocked(self, host, key):
+        """双人挑战鸣霆时，第二席（host 的同伴）自己没查完 A 线：不能一起挑战。出错时按挡住算。"""
+        try:
+            return key == LEGEND and not self.solo and not self.ch5_a_done(1-host)
+        except Exception:
+            logging.exception('Chapter five partner check failed')
+            return key == LEGEND
+
     # ---- 调查面板 ----
     def ch5_panel(self, i, key, ticket):
         from journey import SPOTS
@@ -334,6 +357,10 @@ class ChapterFive:
     def ch5_rival_word(self):
         return '劲敌' if self.solo else '好友'
 
+    def ch5_word(self, text):
+        """对白里的「好友」：单人时是 AI 劲敌。"""
+        return text.replace('好友', self.ch5_rival_word())
+
     def _ch5_panel(self, i, key):
         ch = self.ch5
         if key in CLUES:
@@ -343,7 +370,13 @@ class ChapterFive:
         if key == 'xm_camp':
             if ch['incident']:
                 return AFTER_CAMP, [], ''
-            text = CAMP + CAMP_PROGRESS.format(a=self.ch5_line(i, A_CLUES), b=3 if self.ch5_b_done(i) else self.ch5_line(i, B_CLUES))
+            if self.solo:
+                text = CAMP + CAMP_PROGRESS.format(a=self.ch5_line(i, A_CLUES),
+                                                   b=3 if self.ch5_b_done(i) else self.ch5_line(i, B_CLUES))
+            else:
+                j = 1-i
+                text = CAMP + CAMP_PROGRESS_DUO.format(a=self.ch5_line(i, A_CLUES), fa=self.ch5_line(j, A_CLUES),
+                                                       b=self.ch5_line(i, B_CLUES), fb=self.ch5_line(j, B_CLUES))
             if self.ch5_lines_done():
                 return text + CAMP_READY, [['tell', CAMP_LABEL]], ''
             return text, [], ''
@@ -359,10 +392,11 @@ class ChapterFive:
             rival = ch['rival']
             if rival['state'] == 'done':
                 line = RIVAL_RESULT.get(rival['result'][i] or '', '第三次劲敌战已经结束了。')
-                return line + '\n' + RIVAL_AFTER, [], ''
+                return self.ch5_word(line + '\n' + RIVAL_AFTER), [], ''
             if self.ch3_rival_away():
                 return RIVAL_AWAY, [], ''
-            return RIVAL_READY.replace('好友', self.ch5_rival_word()), [['duel', '接受约战']], ''
+            ready = RIVAL_READY_AFTER if ch['incident'] else RIVAL_READY
+            return self.ch5_word(ready), [['duel', '接受约战']], ''
         if key == 'lan':
             return LAN['after' if self.seen[i].get(GYM) == '胜利' else 'before'], [], ''
         return '', [], ''
@@ -383,6 +417,7 @@ class ChapterFive:
             ch['boss'] = 'cut'
             for seat in self.ch5_seats():
                 self.record(seat, CUT_LOG)
+            self.want_save = True
             return self.announce(CUT_NOTE)
         if key == 'rival3' and cmd == 'duel' and ch['rival']['state'] != 'done':
             # 标记跟着邀请走到 Trial 上：拒绝、过期、被挡下时自然就没有这场对战。
@@ -397,6 +432,7 @@ class ChapterFive:
         ev = self.ch5['evidence'][i]
         a_before, b_before = self.ch5_a_done(i), self.ch5_b_done(i)
         ev.append(key)
+        self.want_save = True
         self.record(i, CLUE_LOG[key])
         self.notice(i, CLUE_LOG[key] + '\n' + SPLIT_NOTE)
         if self.ch5_a_done(i) and not a_before:
@@ -468,6 +504,7 @@ class ChapterFive:
                 ch['boss'] = 'won'
                 for seat in self.ch5_seats():
                     self.record(seat, WON_LOG)
+                self.want_save = True
             rival = ch['rival']
             if not getattr(trial, 'rival3', False) or rival['state'] == 'done':
                 return
@@ -476,8 +513,9 @@ class ChapterFive:
                 won = outcome == ('B' if seat != trial.host else 'A')
                 rival['result'][seat] = 'draw' if outcome == 'draw' else 'victory' if won else 'loss'
             for seat in self.ch5_seats():
-                self.record(seat, RIVAL_RESULT[rival['result'][seat] or 'draw'])
-                self.record(seat, RIVAL_AFTER)
+                self.record(seat, self.ch5_word(RIVAL_RESULT[rival['result'][seat] or 'draw']))
+                self.record(seat, self.ch5_word(RIVAL_AFTER))
+            self.want_save = True
         except Exception:
             logging.exception('Chapter five trial result failed')
 

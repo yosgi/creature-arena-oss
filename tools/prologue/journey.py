@@ -820,6 +820,9 @@ class Expedition:
         if team and (self.fights[j] or self.results[j] and not self.offline[j]):
             return self.notice(i,'同伴还没结束对战。')
         if self.results[j] and team:return self.notice(i,'等同伴看完上场战果吧。')
+        # 第五章：鸣霆按人挡，同伴自己没查完 A 线就不能被邀请一起挑战（离线时下面 begin_trial 改成单挑）。
+        if team and not self.offline[j] and self.ch5_partner_blocked(i,key):
+            return self.notice(i,chapter5.PARTNER_WAIT)
         if not team or self.solo or self.offline[j]:
             if duel and self.offline[j] and not self.solo:return self.notice(i,'等好友回来再约战吧。')
             return self.begin_trial(i,key,team,rival2,rival3)
@@ -837,6 +840,8 @@ class Expedition:
         self.invite=None
         if not value[1]:return self.announce('邀请已取消。')
         if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
+        # 接受邀请时再按人检查一次（邀请发出后条件可能变了，或者邀请是旧版本留下的）。
+        if self.ch5_partner_blocked(v['host'],v['id']):return self.announce(chapter5.PARTNER_WAIT)
         if v['id'] not in DUELS:
             s=self.nearest(v['host'],v['id'])
             if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:
@@ -845,6 +850,8 @@ class Expedition:
 
     def begin_trial(self,i,key,team,rival2=False,rival3=False):
         site=DUELS[key] if key in DUELS else SPOTS[key]
+        # 最后一道保险：鸣霆的第二席没查完 A 线时只算发起人一个人（拿不到胜利、金币、经验和结交）。
+        if team and self.ch5_partner_blocked(i,key):team=False
         if site.get('kind')=='legend':
             # 传说按发起人的徽章档位定等级。
             site=dict(site,level=self.spot_level(i,site))

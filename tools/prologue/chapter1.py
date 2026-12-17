@@ -60,6 +60,20 @@ TENT_CHAT = ('小满把布包放在膝盖上，轻轻拍着。「这是我自己
              '「归巢会的帐篷晚上总留一盏灯。迷路的伙伴看见了，就知道往哪儿走。」',
              '小满把耳朵贴在布包上听了听，又笑着抬起头。「它今天很安静。我的蛋不着急，慢慢来就好。」')
 TENT_HATCHED = '小满看着孵蛋箱里的小家伙，小声说：「那是救助站的蛋孵出来的。我的蛋还在包里睡着呢，它们可不一样哦。」'
+# 第五章基地出事以后（eggs.xiaoman 是 taken）：小满的布包空了，帐篷和树林里的对白不再提「蛋还在包里」。
+XIAOMAN_FIND_TAKEN = ('一个小姑娘蹲在树下，一棵一棵地往树洞里看，肩上挂着一只空空的布包。\n'
+                      '「你有没有看见一只枫铃鼠？尾巴像两片枫翅果，脖子上系着红绳。它叫小枫，昨天从帐篷里溜出来了。」\n'
+                      '「我叫小满，在归巢会帮忙。」她低头看了看空布包，声音轻了下去。「我不想再弄丢谁了。」')
+XIAOMAN_REUNION_TAKEN = ('一个小姑娘蹲在树下，一棵一棵地往树洞里看，肩上挂着一只空空的布包。\n'
+                         '「呀！」她一下子站起来，「小枫！你跑到哪里去了……」枫铃鼠从你脚边窜出去，绕着她转了三圈，又跑回你身边。\n'
+                         '「谢谢你。它好像很喜欢你呢——能陪它一起回枫桥镇的帐篷吗？我走前面带路。」')
+TENT_WAIT_TAKEN = ('小满在帐篷里来回踱步，手里攥着那只空布包。\n'
+                   '「小枫还在枫树林里……它最喜欢绕着圈玩。你要是看见一只在原地打转的枫铃鼠，那就是它。」')
+TENT_TAKEN = ('小满把空布包叠好放在膝盖上，手指一直按着布包的一角。「它被人带走了。我会把它找回来的。」',
+              '「归巢会的帐篷晚上总留一盏灯。迷路的伙伴看见了，就知道往哪儿走。」小满把灯芯挑亮了一点。'
+              '「被带走的，也该能找到回来的路吧。」',
+              '小满坐在帐篷门口，看着峡谷那边的天。「那天营地里太乱了……我连是谁都没看清。」')
+TENT_HATCHED_TAKEN = '小满看着孵蛋箱里的小家伙，轻轻摸了摸它的头。「救助站的蛋孵出来了。我的那颗……等找回来，也会有这一天的。」'
 KEEPER = {
     'intro': '「欢迎来归巢会。」苇姨从药柜后面探出头。「我们照顾受伤的、走丢的伙伴，养好了就送它回家。」',
     'egg_lost': ('「前几天下大雨，孵蛋箱被风掀翻，一颗蛋滚进了枫树林。」苇姨叹了口气。'
@@ -165,22 +179,24 @@ class ChapterOne:
             nxt = SPOTS[PRINTS[n+1]] if n+1 < len(PRINTS) else SPOTS['xiaoman']
             here = SPOTS[key]
             return PRINT_TEXT+'　脚印往'+heading((here['x'], here['y']), (nxt['x'], nxt['y']))+'去了。', [], ''
+        taken = self.ch1['eggs']['xiaoman'].get('state') == 'taken'
         if key == 'xiaoman':
             if lost['pup'] == 'escort' and mine:
-                return XIAOMAN_REUNION, [['meet', '陪它们回帐篷']], ''
+                return XIAOMAN_REUNION_TAKEN if taken else XIAOMAN_REUNION, [['meet', '陪它们回帐篷']], ''
             if lost['pup'] == 'home':
                 return XIAOMAN_HOME, [['meet', '一起回去']], ''
             if lost['pup'] == 'escort':
-                return XIAOMAN_FIND+'\n你告诉她，小枫正跟在好友身边。', [['meet', '请她回帐篷等']], ''
-            return XIAOMAN_FIND, [['meet', '答应帮她找']], ''
+                return (XIAOMAN_FIND_TAKEN if taken else XIAOMAN_FIND)+'\n你告诉她，小枫正跟在好友身边。', [['meet', '请她回帐篷等']], ''
+            return XIAOMAN_FIND_TAKEN if taken else XIAOMAN_FIND, [['meet', '答应帮她找']], ''
         if key == 'xiaoman_tent':
             if lost['pup'] == 'escort' and mine:
                 return TENT_DELIVER, [['deliver', '把小枫交给小满']], ''
             if lost['pup'] != 'home':
-                return TENT_WAIT, [], ''
+                return TENT_WAIT_TAKEN if taken else TENT_WAIT, [], ''
             if egg['state'] == 'hatched':
-                return TENT_HATCHED, [], ''
-            return TENT_CHAT[int(self.now//60) % len(TENT_CHAT)], [], ''
+                return TENT_HATCHED_TAKEN if taken else TENT_HATCHED, [], ''
+            chat = TENT_TAKEN if taken else TENT_CHAT
+            return chat[int(self.now//60) % len(chat)], [], ''
         if key == 'tent_keeper':
             if lost['pup'] == 'escort' and mine and not lost['met']:
                 return KEEPER['pup'], [['deliver', '把小枫交给苇姨']], ''
@@ -212,7 +228,8 @@ class ChapterOne:
             lost['met'] = True
             if lost['pup'] == 'home':
                 self.record(i, '在枫树林遇到了归巢会的小满，告诉她小枫已经回家了。')
-                self.notice(i, '小满抹了抹眼睛，抱着布包往枫桥镇跑去。')
+                taken = self.ch1['eggs']['xiaoman'].get('state') == 'taken'
+                self.notice(i, '小满抹了抹眼睛，往枫桥镇跑去。' if taken else '小满抹了抹眼睛，抱着布包往枫桥镇跑去。')
                 return self.ch1_finish(i)
             if lost['pup'] == 'escort':
                 self.record(i, '在枫树林认识了归巢会的小满。走丢的枫铃鼠叫小枫，要送它回枫桥镇的帐篷。')

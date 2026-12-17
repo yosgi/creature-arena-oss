@@ -51,8 +51,8 @@
     {"id": 34, "z": "wind_stones", "x": 8, "y": 38, "kind": "smash", "purpose": "cache", "inside": [6, 39], "reward": ["coins", 20]},
     {"id": 35, "z": "wind_stones", "x": 55, "y": 8, "kind": "smash", "purpose": "cache", "inside": [56, 6], "reward": ["bait", 1]},
     {"id": 36, "z": "sand_halls", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["balls", 3]},
-    {"id": 37, "z": "thunder_gorge", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["coins", 30]},
-    {"id": 38, "z": "cliff_wind", "x": 8, "y": 6, "kind": "smash", "purpose": "cache", "inside": [6, 7], "reward": ["balls", 3]},
-    {"id": 39, "z": "lab_yard", "x": 55, "y": 8, "kind": "smash", "purpose": "habitat", "inside": [56, 6]}
+    {"id": 40, "z": "thunder_gorge", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["coins", 30]},
+    {"id": 41, "z": "cliff_wind", "x": 8, "y": 6, "kind": "smash", "purpose": "cache", "inside": [6, 7], "reward": ["balls", 3]},
+    {"id": 42, "z": "lab_yard", "x": 55, "y": 8, "kind": "smash", "purpose": "habitat", "inside": [56, 6]}
   ]
 }
