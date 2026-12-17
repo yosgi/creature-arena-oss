@@ -4,7 +4,8 @@ from random import Random
 from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,Z,STORM_ZONES
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
 from encounter import member,reward,capped
-from growth import level_cap,legend_level
+from growth import level_cap,legend_level,BENCH_SHARE,CHAMPION_CAP
+import secrets
 from trials import Trial
 from formation import suggest,verdict,advice
 # 第三章由 chapter3.py 接管面板的地点（chapter3 不在模块顶层导入 journey，这里可以直接导入）。
@@ -243,6 +244,46 @@ TRACKS=[[key,name,Z(a),Z(b)] for key,name,a,b in [
     ['road','牧场山径','windmill_meadow','ranch'],['village','褪色的古道','red_rock_valley','mist_pines'],
     ['school','放学小路','mist_pines','windmill_meadow'],['rock','穿岩隧道','rocky_shore','moonview_cave'],
     ['lamp','矿灯小径','moonview_cave','north_wind'],['ford','浅水航道','starfall_lake','white_sand']]]
+
+# ---- 战后成长清单（结算画面逐只列出：谁拿了经验、谁升级、谁进化、谁卡在上限） ----
+SHARE_WORD={0.5:'一半'}
+
+
+def share_rule():
+    """结算画面最下面那一行规则说明。"""
+    if not BENCH_SHARE:
+        return '只有上场的伙伴拿经验，没上场的不加。'
+    part=SHARE_WORD.get(BENCH_SHARE,'%d%%'%round(BENCH_SHARE*100))
+    return '上场的伙伴拿全额经验，队伍里没上场的拿'+part+'「跟队经验」。'
+
+
+NO_XP={'loss':'没有打赢，这场不加经验。','draw':'平手，这场不加经验。','error':'连接中断，这场不算。',
+       'duel':'劲敌对战是切磋，不加经验。','rematch':'先赢下原道馆，这场复赛才算数，不加经验。'}
+
+
+def growth_row(n,before,after,fought,lead):
+    """一只伙伴的战后变化。bar = [之前经验, 之前本级起点, 之前升级所需, 之后经验, 之后本级起点, 之后升级所需]，客户端据此画经验条动画。"""
+    def mark(m):
+        return [m.get('xp',0),m.get('floor',m.get('xp',0)),m.get('next')]
+    return dict(slot=n,key=after.get('key'),old=before['form'],form=after['form'],
+                prior=before['level'],level=after['level'],gained=after['xp']-before['xp'],
+                fought=fought,lead=lead,levelled=after['level']>before['level'],
+                evolved=after['form']!=before['form'],capped=after.get('next') is None,
+                shiny=bool(after.get('shiny')),bar=mark(before)+mark(after))
+
+
+def cap_hint(rows,cap):
+    """有伙伴卡在等级上限时的一句提示。"""
+    if not any(r['capped'] for r in rows):return ''
+    if cap>=CHAMPION_CAP:return '已到最高等级 Lv.%d。'%cap
+    return '已到等级上限 Lv.%d：再拿一枚徽章（或通过四天王）才能继续升级。'%cap
+
+
+def result_id():
+    """结算编号：客户端据此只播一次进化仪式（重连、重绘都不重播）。不动对战用的随机数。"""
+    return secrets.token_hex(6)
+
+
 DUEL=dict(id='duel',kind='duel',name='劲敌对战')
 # 枫桥站台长椅上约的劲敌战：规则和手记里的「劲敌对战」一样，只是真实胜负另记进纪念册。
 BENCH_DUEL=dict(id='bench_duel',kind='duel',name='站台长椅的劲敌战')
@@ -331,6 +372,9 @@ TEMPER=['好奇','谨慎','悠闲','活泼']
 def traits(m):
     return {k:m[k] for k in ('size','nature','shiny') if k in m}
 
+
+# 只有初始伙伴上场的那一战（第四章伙伴自愿战）结算里的规则说明。
+STARTER_ONLY_RULE='这一战只有初始伙伴上场，经验只给它。'
 
 class Expedition:
     def init_journey(self,seed):
@@ -456,29 +500,70 @@ class Expedition:
         if len(self.party[i])<6:self.party[i].append(n)
         self.record(i,('异色 · ' if m.get('shiny') else '')+FORMS[m['form']]+('加入队伍' if n in self.party[i] else '传送到电脑箱'))
 
+    # 每种整理操作带几个伙伴编号：[op, n]，换位 / 换下是 [op, a, b]。
+    TEAM_ARGS={'auto':0,'box':1,'up':1,'down':1,'in':1,'lead':1,'swap':2,'replace':2}
+
     def manage(self,i,v):
+        """整理队伍。v 是 [op, 编号…, (发出时看到的队伍)]，自动编队是 ['auto'] 或 ['auto', 队伍]。
+
+        最后一项可选：客户端发出操作时看到的队伍顺序。和现在的不一样就整条丢掉——
+        连点两下、网络重发或旧面板发来的操作只会生效一次，不会把伙伴多挪一格。
+        不管哪种操作，队伍都保持 1～6 只、不重复，随行（slot）永远是队伍第一只。"""
         if not isinstance(v,list) or not v:return
         team=self.party[i]
         book=self.books[i]
-        if v==['auto']:
+        op=v[0]
+        size=self.TEAM_ARGS.get(op) if isinstance(op,str) else None
+        if size is None or len(v) not in (size+1,size+2):return
+        ids=v[1:size+1]
+        if not all(type(n) is int and 0<=n<len(book) for n in ids):return
+        if len(v)==size+2 and v[-1]!=team:return
+        if op=='auto':
             ordered=sorted(range(len(book)),key=lambda n:(book[n]['level'],sum(CATALOG[book[n]['form']][3:6])),reverse=True)
             team[:]=ordered[:6]
         else:
-            if len(v)!=2 or type(v[1])!=int or not 0<=v[1]<len(book):return
-            op,n=v
+            n=ids[0]
             if op=='box' and n in team and len(team)>1:team.remove(n)
             elif op=='up' and n in team and team.index(n):
+                # 和前一位互换。（以前写成 team[j-1],team[j]=team[j],n，两格都成了 n，队伍里出现两只一样的伙伴。）
                 j=team.index(n)
-                team[j-1],team[j]=team[j],n
+                team[j-1],team[j]=team[j],team[j-1]
+            elif op=='down' and n in team and team.index(n)<len(team)-1:
+                j=team.index(n)
+                team[j],team[j+1]=team[j+1],team[j]
             elif op=='in' and n not in team:
-                if len(team)>=6:return self.notice(i,'队伍已满，先寄存一只吧。')
+                if len(team)>=6:return self.notice(i,'队伍已满，先选一只换下来。')
                 team.append(n)
             elif op=='lead' and n in team:
                 team.remove(n)
                 team.insert(0,n)
+            elif op=='swap' and n in team and ids[1] in team and n!=ids[1]:
+                # 两只队伍里的伙伴互换位置。
+                a,b=team.index(n),team.index(ids[1])
+                team[a],team[b]=team[b],team[a]
+            elif op=='replace' and n not in team and ids[1] in team:
+                # 电脑箱里的 n 顶替队伍里的 ids[1]，站到它原来的位置；被换下的回电脑箱。
+                team[team.index(ids[1])]=n
             else:return
-        mon=book[team[0]]
+        self.sync_lead(i)
+
+    def sync_lead(self,i):
+        """随行的伙伴就是队伍第一只：地图上跟着走的、对战首发的都看 slot。"""
+        team=self.party[i]
+        mon=self.books[i][team[0]]
         self.players[i].update(slot=team[0],lead=mon['form'],shiny=mon.get('shiny',False),scale=mon.get('size',1))
+
+    def clean_party(self):
+        """读档时修队伍：去掉重复和越界的编号（旧版「上移」会把同一只写进两格），空了就放回初始伙伴。
+        随行也跟着对齐到队伍第一只，免得存档里的 slot 指向一只已经不在队伍里的伙伴。"""
+        for i in range(2):
+            book=self.books[i]
+            seen=[]
+            for n in self.party[i] if isinstance(self.party[i],list) else []:
+                if type(n) is int and 0<=n<len(book) and n not in seen:seen.append(n)
+            self.party[i]=seen[:6] or [0]
+            if self.players[i].get('slot')!=self.party[i][0] or self.players[i].get('lead')!=book[self.party[i][0]]['form']:
+                self.sync_lead(i)
 
     def suggested(self,i,key):
         s=SPOTS[key]
@@ -913,6 +998,8 @@ class Expedition:
             before=book[n]
             prize=0
             teammates=[]
+            growth=[]
+            rule=NO_XP['duel'] if trial.duel else NO_XP.get(result,'')
             title=FORMS[site['form']] if site.get('kind') in ('elite','legend') else site['name']
             line=title+' · '+{'draw':'平手','error':'连接中断','victory':'胜利','loss':'落败'}[result]
             if result!='error':
@@ -927,6 +1014,7 @@ class Expedition:
             if won and not trial.duel and need and self.seen[i].get(need)!='胜利' and not (self.solo and i==1):
                 # 复赛只算给赢过原道馆的人：被好友邀进来的那位照样打完，但不记胜利、不发金币（评审 C3）。
                 line+=' · 先赢下'+SPOTS[need]['name']+'，复赛才算数'
+                rule=NO_XP['rematch']
             elif won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
@@ -945,7 +1033,10 @@ class Expedition:
                 if fresh and k in AFTER:self.record(i,AFTER[k])
                 prize=site.get('prize',18) if fresh else 4
                 self.life.coins[i]+=prize
-                teammates=self.grow_team(i,trial.used[i],trial.foe,n)
+                # 第四章伙伴自愿战只有初始伙伴上场，留在家里的不算跟队，不分经验。
+                alone=bool(trial.site.get('starter_only'))
+                teammates,growth=self.grow_team(i,trial.used[i],trial.foe,n,bench=not alone)
+                rule=STARTER_ONLY_RULE if alone else share_rule()
                 if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
                 if k=='hollow':
                     if k not in self.flags:self.flags[k]='岩爪獾让开了树洞。洞里有一颗沾着落叶的蛋。'
@@ -955,27 +1046,41 @@ class Expedition:
             after=book[n]
             if self.solo and i==1:continue
             self.results[i]=dict(kind='wildResult',result=result,trial=line,key=trial.foe['form'],
-                before=before,after=after,gained=after['xp']-before['xp'],coins=prize,teammates=teammates)
+                before=before,after=after,gained=after['xp']-before['xp'],coins=prize,teammates=teammates,
+                **self.growth_result(i,growth,rule))
         # 第三章：从根桥发起的劲敌对战记成第二次劲敌战。
         self.ch3_after_trial(trial,outcome)
         # 第四章：从雾林深处发起的伙伴自愿战打完，还球、记结果。
         self.ch4_after_trial(trial,outcome)
 
-    def grow_team(self,i,used,target,lead=None):
+    def grow_team(self,i,used,target,lead=None,bench=True):
+        """打赢以后给队伍发经验。上场过的（used）拿全额，同队没上场的拿 BENCH_SHARE 倍的跟队经验。
+        lead 默认是随行的那只；第四章伙伴自愿战里上场的是初始伙伴，可能不在队里，由调用方传进来。
+        返回 (teammates, growth)：teammates 是旧格式（只含上场的非领队），growth 是结算画面的逐只清单，领队排第一。"""
         rows=[]
+        growth=[]
         lead=self.players[i]['slot'] if lead is None else lead
-        for n in sorted(set(self.party[i])|set(used),key=lambda n:(n not in self.party[i],n)):
-            if n not in used:continue
+        party=self.party[i]
+        for n in sorted(set(party)|set(used),key=lambda n:(n!=lead,n not in party,party.index(n) if n in party else n)):
+            fought=n in used
+            if not fought and not bench:continue
             before=self.books[i][n]
-            after=self.grow(i,n,target)
-            if n!=lead:
+            after=self.grow(i,n,target,1 if fought else BENCH_SHARE)
+            growth.append(growth_row(n,before,after,fought,n==lead))
+            if fought and n!=lead:
                 rows.append(dict(form=after['form'],old=before['form'],level=after['level'],
                                  prior=before['level'],gained=after['xp']-before['xp']))
-        return rows
+        return rows,growth
 
-    def grow(self,i,n,target):
+    def growth_result(self,i,growth,rule):
+        """结算里和成长清单有关的几个字段。没打赢时 growth 为空，rule 说明为什么没经验。"""
+        cap=self.level_cap(i)
+        return dict(id=result_id(),growth=growth,rule=rule,cap=cap,capHint=cap_hint(growth,cap))
+
+    def grow(self,i,n,target,share=1):
+        if share<=0:return self.books[i][n]
         before=self.books[i][n]
-        after=reward(before,target,LINES[before['key']],self.level_cap(i))
+        after=reward(before,target,LINES[before['key']],self.level_cap(i),share)
         self.books[i][n]=after
         if self.players[i]['slot']==n:self.players[i]['lead']=after['form']
         if before['form']!=after['form']:

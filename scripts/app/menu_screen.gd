@@ -33,6 +33,8 @@ signal saves_requested()
 signal settings_requested()
 signal ui_sound(ui_id: String)
 
+const WebBridge := preload("res://scripts/app/web_bridge.gd")
+
 var solo_button: Button
 var friend_button: Button
 var pokedex_button: Button
@@ -104,6 +106,14 @@ func _ready() -> void:
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		solo_requested.emit())
+	# 故事冒险（开放世界，/prologue/）：网页版才有。地址按 WebBridge 的 origin 拼成绝对地址：
+	# Pages 上就是本站，同源直接跳；itch 版的包里没有 prologue/，origin 被 itch 构建改成 Pages，
+	# 不同源就新开标签页打开 Pages 上的开放世界，不在 itch 的 iframe 里跳 404。
+	if OS.has_feature("web"):
+		var story_button := _entry(col, "StoryAdventure", "menu.story", "menu.story.hint", UiStyle.GOLD)
+		story_button.pressed.connect(func() -> void:
+			ui_sound.emit("ui_click")
+			JavaScriptBridge.eval(story_url_script(WebBridge.new().get_origin()), true))
 	var training_button := _entry(col, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
 	training_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
@@ -305,3 +315,11 @@ func _entry(col: VBoxContainer, node_name: String, title_key: String, hint_key: 
 	_entry_labels[b] = [labels[0], labels[1], title_key, hint_key]
 	col.add_child(b)
 	return b
+
+
+# 打开故事冒险的那段 JS。origin 为空（取不到）时退回同源的相对地址。
+static func story_url_script(origin: String) -> String:
+	if origin == "":
+		return "window.location.assign('prologue/')"
+	var url := origin.trim_suffix("/") + "/prologue/"
+	return "(function(u){if(u.indexOf(window.location.origin+'/')===0)window.location.assign(u);else window.open(u,'_blank','noopener');})(%s)" % JSON.stringify(url)

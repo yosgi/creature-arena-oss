@@ -231,11 +231,46 @@ class NewZonesGetWild(unittest.TestCase):
                 self.assertIn(key, keys)
             # 存档里有的个体一只不少，id 不和新补的撞。
             self.assertEqual(kept, sorted(i for i, m in f.wild.items() if m['region'] != z))
-            # 再存再读：已经补过的区域照存档来，不会再补一遍。
-            ids = sorted(f.local[z])
-            r2 = restored(r.path)
-            r2.save()
-            self.assertEqual(ids, sorted(restored(r.path).game.field.local[z]))
+            # 把补过的这份存下来再读：已经补过的区域照存档来，不会再补一遍。
+            back = restored(r.path)
+            spots = sorted((m['key'], tuple(m['home'])) for m in back.game.field.local[z].values())
+            back.save()
+            again = restored(r.path).game.field
+            self.assertEqual(spots, sorted((m['key'], tuple(m['home'])) for m in again.local[z].values()))
+
+    def test_refill_drops_stale_respawns_and_never_reuses_ids(self):
+        """补满的区域丢掉存档里指向它的待补位（不然会超员）；存档的 serial 偏小也不会覆盖旧个体。"""
+        import wild
+        z = Z('fog_harbor')
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            f.respawn += [(f.now + 5, z, [240.0, 300.0])] * 10
+            r.save()
+            v = read(r.path)
+            box = v['data'] if 'monsters' in v.get('data', {}) else v
+            box['monsters'] = [m for m in box['monsters'] if m['region'] not in (z, 'fog_harbor')]
+            box['serial'] = 1
+            write(r.path, v)
+            g = restored(r.path).game.field
+            self.assertFalse([e for e in g.respawn if e[1] == z])
+            g.now += 60
+            for _ in range(600):
+                g.tick(.1)
+            self.assertLessEqual(len(g.local[z]), wild.POPULATION)
+            self.assertEqual(len(g.wild), sum(len(group) for group in g.local))
+
+
+class RunRemoved(unittest.TestCase):
+    def test_old_save_with_run_on_loads_walking(self):
+        """「一直跑」去掉以后，旧存档里 run=True 的读档后一律关掉，服务端按正常步速走。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            for p in r.game.field.players:
+                p['run'] = True
+            r.save()
+            back = restored(r.path)
+            self.assertEqual([False, False], [p['run'] for p in back.game.field.players])
 
 
 class Codec(unittest.TestCase):
