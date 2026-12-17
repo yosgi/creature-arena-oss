@@ -311,7 +311,9 @@ class Life:
             self.coins[i] += 5
             self.hauls[i] = [self.hauls_serial,f.now,'gone',key,0,'金币 +5']
             return
-        self.hauls[i] = [self.hauls_serial,f.now,'mon',key,level,'打倒它再投球' if self.bags[i]['balls'] else '没球也能先打倒它，赢了送 1 个球']
+        # 「有没有球」按这次投球真会用的那种算（选中的青羽球等用完才换回精灵球，见 shop.ball_kind）。
+        armed = self.bags[i].get(shop.ball_kind(self,i),0)>0
+        self.hauls[i] = [self.hauls_serial,f.now,'mon',key,level,'打倒它再投球' if armed else '没球也能先打倒它，赢了送 1 个球']
         f.notice(i,FORMS[key]+'被拽上了岸！打倒它再投球。')
 
     def passage(self,f,i,point):

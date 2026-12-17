@@ -405,6 +405,12 @@ class FishingField(unittest.TestCase):
         self.f.finish(0, 'victory')
         self.assertEqual(self.f.results[0]['refill'], 1)
 
+    def test_shop_ball_counts_as_having_a_ball(self):
+        # 精灵球用完、但背包里选着青羽球（shop.py）：提示照常是「打倒它再投球」。
+        self.life.bags[0].update(balls=0, ball_feather=3, ballPick='ball_feather')
+        self.land_creature()
+        self.assertEqual(self.f.view(0)['haul'][5], '打倒它再投球')
+
     def test_hold_splashes_away(self):
         with patch.object(Field, 'ch4_holding', lambda f, i: i == 0):
             coins = self.life.coins[0]
