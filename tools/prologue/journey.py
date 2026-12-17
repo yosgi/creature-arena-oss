@@ -10,6 +10,9 @@ from formation import suggest,verdict,advice
 # 第三章由 chapter3.py 接管面板的地点（chapter3 不在模块顶层导入 journey，这里可以直接导入）。
 import chapter3
 from chapter3 import STORY as CH3_STORY
+# 第四章由 chapter4.py 接管面板的地点（同样不在模块顶层导入 journey）。
+import chapter4
+from chapter4 import STORY as CH4_STORY, SEAT_SPOTS as CH4_SEAT_SPOTS, HELD_GAIN
 
 SPOTS={}
 def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
@@ -317,6 +320,8 @@ AFTER={
 # ---- 第三章（常青深林、古树之心、风蚀石阵、沙下回廊）：地点、精英足迹、碑文和文案登记在 chapter3.register。----
 import sys as _sys
 chapter3.register(_sys.modules[__name__])
+# ---- 第四章（雾港古城、钟楼区、城外雾林）：地点、精英足迹、齿轮线索和文案登记在 chapter4.register。----
+chapter4.register(_sys.modules[__name__])
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
 # 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
@@ -506,6 +511,7 @@ class Expedition:
         if k in CH1_STORY:return self.ch1_visible(k)
         if k in CH2_VISIBLE:return self.ch2_visible(k)
         if k in CH3_STORY:return self.ch3_visible(k)
+        if k in CH4_STORY:return self.ch4_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
         if k=='lamplight':return 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
@@ -547,6 +553,8 @@ class Expedition:
     def spots_for(self,i,z):
         out=[]
         for s in self.locations(z):
+            # 第四章：自己的记号、自己还没看过的无名者，只有这一位训练家看得见。
+            if s['id'] in CH4_SEAT_SPOTS and not self.ch4_seat_visible(i,s['id']):continue
             if s['kind']=='elite':
                 k=s['id']
                 n=self.trail_stage(i,k)
@@ -611,6 +619,8 @@ class Expedition:
             return dict(ticket=ticket,id=key,title=s['name'],text='先赢下'+SPOTS[s['after']]['name']+'，再来复赛吧。',
                         buttons=[],form=s['form'],level=s['level'])
         if key in CH3_STORY:return self.ch3_panel(i,key,ticket)
+        if key in CH4_STORY:return self.ch4_panel(i,key,ticket)
+        if s.get('code') and not self.ch4_code_ok(i):return self.ch4_code_panel(i,key,ticket)
         if key=='elderheart' and not self.ch3_both(i):
             # 千年心木按人：两座第三章道馆都赢过的人才能挑战、邀请同行（好友先通关时它也会出现）。
             return dict(ticket=ticket,id=key,title=s['name'],text=chapter3.LEGEND_WAIT,buttons=[],form=s['form'],
@@ -658,7 +668,8 @@ class Expedition:
                 elif tag==ability(self.players[i]['lead']):add('help',tag)
             else:add('help',{'spring':'清理泉眼','stone':'搬石料','timber':'收集木料','flute':'拾起竹笛',
                              'honey':'记下蜜味','fruit':'摘一颗蜜果',
-                             'glyph0':'拓下碑文','glyph1':'拓下碑文','glyph2':'拓下碑文'}.get(key,'仔细查看'))
+                             'glyph0':'拓下碑文','glyph1':'拓下碑文','glyph2':'拓下碑文',
+                             'gear0':'捡起齿轮','gear1':'捡起齿轮'}.get(key,'仔细查看'))
         else:
             if kind=='legend':text=LEGENDS[key][1]
             if key in STEPS:
@@ -682,6 +693,12 @@ class Expedition:
                     if score==len(steps):add('help','念出三段碑文')
                     elif score:text+='　碑文 '+str(score)+' / '+str(len(steps))
                     else:text+='\n石台边缘刻着一行小字：「碑文在风里。」也许和地面上的石阵有关。'
+                elif key=='clocktower':
+                    # 两枚齿轮找到、阿岸修好以后才能拨回指针；随时都可以直接挑战。
+                    if score==len(steps):add('help','把指针往回拨一格')
+                    elif all(g in self.flags for g in chapter4.GEARS):text+='\n两枚旧齿轮都找到了。修船坊的阿岸也许修得好。'
+                    elif score:text+='　齿轮 '+str(score)+' / 2'
+                    else:text+='\n钟面后面少了两枚齿轮。听说一枚掉进了运河，一枚被雾林里的伙伴叼走了。'
                 elif key=='village' and score==2:
                     text='留下村庄，或让古道重现。决定会一直保留。'
                     add('keep','保留幻境')
@@ -705,7 +722,8 @@ class Expedition:
             elif key in self.busy_sites:text='这里已经有人在挑战了。'
             if key in self.seen[i] and self.seen[i][key]=='胜利':text+='　已战胜'
             if key=='bay' and key in self.flags:text+='　它认出了你。'
-            if kind in ('legend','boss') and (self.seen[i].get(key)=='胜利' or key=='bay' and key in self.flags) and 'caught:'+key not in self.seen[i] and key not in self.busy_sites:
+            if kind in ('legend','boss') and (self.seen[i].get(key)=='胜利' or key=='bay' and key in self.flags) and 'caught:'+key not in self.seen[i] and key not in self.busy_sites \
+                    and not s.get('no_catch') and not self.ch4_holding(i):
                 add('befriend','邀请同行 · 1 球')
         return dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=self.spot_level(i,s))
 
@@ -721,10 +739,12 @@ class Expedition:
         if key in CH2_STORY:return self.ch2_resolve(i,key,cmd)
         if cmd=='feed':return self.ch2_feed(i,key)
         if key in CH3_STORY:return self.ch3_resolve(i,key,cmd)
+        if key in CH4_STORY or cmd=='code':return self.ch4_resolve(i,key,cmd)
         if cmd=='stay':
             self.seen[i]['lamplight']='done'
             bag=self.life.bags[i]
-            bag['balls']=min(30,bag['balls']+3)
+            # 第四章托球日里收到的球先寄到归巢会，取回时一起还。
+            if not self.ch4_gain_balls(i,3):bag['balls']=min(30,bag['balls']+3)
             self.life.coins[i]+=20
             self.record(i,'灯塔的约定 · '+LAMP_END)
             self.notice(i,LAMP_END+'\n精灵球 +3　金币 +20')
@@ -743,6 +763,9 @@ class Expedition:
             self.notice(i,'已调整编队，首发'+FORMS[self.players[i]['lead']]+'。')
             return self.inspect(i,key)
         if cmd=='befriend':
+            # 第四章：无球道馆、伙伴自愿战不能邀请同行；托球日精灵球不在身边。
+            if s.get('no_catch'):return self.notice(i,chapter4.NO_CATCH)
+            if self.ch4_holding(i):return self.notice(i,chapter4.HOLDING)
             bag=self.life.bags[i]
             if not bag['balls']:return self.notice(i,'还差一个精灵球。')
             bag['balls']-=1
@@ -768,16 +791,20 @@ class Expedition:
               'honey':'蜂蜜的甜味飘向东边的果园坡。','fruit':'摘到了一颗熟透的蜜果，甜味能飘出好远。',
               'hollow':'岩爪獾闻着蜜果的香味走开了。树洞里滚出一颗沾着落叶的蛋。',
               'glyph0':'拓下了北边石环的碑文。','glyph1':'拓下了东南石环的碑文。','glyph2':'拓下了西南石环的碑文。',
-              'stele':'三段碑文念完，回廊里的沙暴停了。阳光从顶上的裂缝照了进来，碑王蛇慢慢睁开了眼睛。'}.get(key,s['name']+' · 已调查')
+              'stele':'三段碑文念完，回廊里的沙暴停了。阳光从顶上的裂缝照了进来，碑王蛇慢慢睁开了眼睛。',
+              **chapter4.GEAR_NOTE,'clocktower':chapter4.CLOCK_NOTE}.get(key,s['name']+' · 已调查')
         if key.startswith('net'):
             self.stats[i]['rescues']+=1
             note='鲤鱼王游回海里了。还剩 %d 张网。'%(2-sum(k in self.flags for k in STEPS['bay']))
         if key=='reed':
             bag=self.life.bags[i]
-            n=min(30-bag['balls'],3)
-            if not n:return self.notice(i,'背包已经装满了。')
-            bag['balls']+=n
-            note='芦苇里捡到 %d 个精灵球。'%n
+            if self.ch4_gain_balls(i,3):
+                note='芦苇里捡到 3 个精灵球。'+HELD_GAIN.format(n=3)
+            else:
+                n=min(30-bag['balls'],3)
+                if not n:return self.notice(i,'背包已经装满了。')
+                bag['balls']+=n
+                note='芦苇里捡到 %d 个精灵球。'%n
         if key=='nest':
             self.ambush[s['z']]=self.now+14
             note='蜂群追来了！快离开巢穴。'
@@ -805,6 +832,10 @@ class Expedition:
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
         j=1-i
         if duel and self.ch3_rival_away():return self.notice(i,'劲敌去峡谷练习了，过一阵才回来。')
+        # 第四章：雾港道馆先立规矩；伙伴自愿战只能由正在托球、记号都找到的人发起。
+        if not duel and not self.ch4_request_ok(i,key):return
+        # 雾港道馆：共同挑战时同伴也要答应过规矩（单人模式的 AI 同伴不算）。
+        if not duel and team and not self.ch4_team_ok(i,key,j):return
         if team and (self.fights[j] or self.results[j] and not self.offline[j]):
             return self.notice(i,'同伴还没结束对战。')
         if self.results[j] and team:return self.notice(i,'等同伴看完上场战果吧。')
@@ -825,6 +856,9 @@ class Expedition:
         self.invite=None
         if not value[1]:return self.announce('邀请已取消。')
         if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
+        # 第四章：接受时再查一遍（发起人的托球可能已经结束、同伴可能还没答应雾港规矩）。
+        if v['id'] not in DUELS and not self.ch4_team_ok(v['host'],v['id'],i):
+            return self.announce('这次共同挑战已经开不了了。')
         if v['id'] not in DUELS:
             s=self.nearest(v['host'],v['id'])
             if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:
@@ -874,7 +908,8 @@ class Expedition:
             won=outcome==('B' if trial.duel and i!=trial.host else 'A')
             result=outcome if outcome in ('draw','error') else 'victory' if won else 'loss'
             book=self.books[i]
-            n=self.players[i]['slot']
+            # 出战的第一只（一般就是首发；伙伴自愿战只有初始伙伴，是伙伴册第 0 只）。
+            n=trial.slots[i][0]
             before=book[n]
             prize=0
             teammates=[]
@@ -910,7 +945,7 @@ class Expedition:
                 if fresh and k in AFTER:self.record(i,AFTER[k])
                 prize=site.get('prize',18) if fresh else 4
                 self.life.coins[i]+=prize
-                teammates=self.grow_team(i,trial.used[i],trial.foe)
+                teammates=self.grow_team(i,trial.used[i],trial.foe,n)
                 if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
                 if k=='hollow':
                     if k not in self.flags:self.flags[k]='岩爪獾让开了树洞。洞里有一颗沾着落叶的蛋。'
@@ -923,14 +958,17 @@ class Expedition:
                 before=before,after=after,gained=after['xp']-before['xp'],coins=prize,teammates=teammates)
         # 第三章：从根桥发起的劲敌对战记成第二次劲敌战。
         self.ch3_after_trial(trial,outcome)
+        # 第四章：从雾林深处发起的伙伴自愿战打完，还球、记结果。
+        self.ch4_after_trial(trial,outcome)
 
-    def grow_team(self,i,used,target):
+    def grow_team(self,i,used,target,lead=None):
         rows=[]
-        for n in self.party[i]:
+        lead=self.players[i]['slot'] if lead is None else lead
+        for n in sorted(set(self.party[i])|set(used),key=lambda n:(n not in self.party[i],n)):
             if n not in used:continue
             before=self.books[i][n]
             after=self.grow(i,n,target)
-            if n!=self.players[i]['slot']:
+            if n!=lead:
                 rows.append(dict(form=after['form'],old=before['form'],level=after['level'],
                                  prior=before['level'],gained=after['xp']-before['xp']))
         return rows
@@ -1054,6 +1092,7 @@ class Expedition:
         self.ch1_decorate(i,spots)
         self.ch2_decorate(i,spots)
         self.ch3_decorate(i,spots)
+        self.ch4_decorate(i,spots)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
         return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,
@@ -1065,7 +1104,7 @@ class Expedition:
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.ch3_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.ch3_view(i), **self.ch4_view(i))
 
     def trip_story(self,i):
         """第一、二章给客户端的剧情字段。

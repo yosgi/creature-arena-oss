@@ -1,0 +1,17 @@
+{
+  "family_id": "lanternwisp",
+  "role": "attacker",
+  "batch": "chapter4",
+  "forms": {
+    "lanternwisp": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    },
+    "lanternshade": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}

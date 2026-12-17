@@ -165,6 +165,28 @@ class Room:
                 except (OSError,asyncio.TimeoutError):
                     if self.clients[i] is c:
                         await c.close()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    # One seat's broken view must not stop the other seat's updates (or later broadcasts).
+                    # 同一个错误每座位每分钟只记一次完整堆栈，持续出错时不刷屏（评审 E7）。
+                    # 按座位、异常类型和最内层出错位置（文件:行）去重，不看消息文本，消息里带 id 也不会刷屏。
+                    tb=e.__traceback__
+                    while tb and tb.tb_next:tb=tb.tb_next
+                    where=(tb.tb_frame.f_code.co_filename,tb.tb_lineno) if tb else None
+                    key=(i,type(e).__name__,where)
+                    seen=getattr(self,'_view_errors',None)
+                    if seen is None:seen=self._view_errors={}
+                    now=time.monotonic()
+                    for k in [k for k,t in seen.items() if now-t>=VIEW_ERROR_EVERY]:del seen[k]
+                    if key not in seen and len(seen)<VIEW_ERROR_KEYS:
+                        seen[key]=now
+                        logging.exception('Broadcast to seat %d failed',i)
+
+# 同一座位同一错误的完整堆栈最短间隔（秒）。
+VIEW_ERROR_EVERY=60
+# 一个房间同时记住的不同错误最多这么多种；超出的在间隔内不再记堆栈。
+VIEW_ERROR_KEYS=64
 
 # A duel pauses while either rival is offline. The one still online can retreat at once,
 # and the duel is called off automatically after this many seconds.

@@ -9,7 +9,9 @@
     "families": {"hollowbadger": [11], "crimsonhart": [12], "alleyhound": [13], "steamsnail": [13],
                  "pidgey": [12, 18], "oddish": [12, 18], "diglett": [14], "magnemite": [14], "venonat": [13],
                  "mossback": [15], "dunemole": [14], "terracot": [15], "glyphsnake": [17], "barkling": [16],
-                 "hoppip": [14, 18], "bellsprout": [15, 20], "ekans": [16], "spearow": [15], "ledyba": [16]}
+                 "hoppip": [14, 18], "bellsprout": [15, 20], "ekans": [16], "spearow": [15], "ledyba": [16],
+                 "lanternwisp": [17], "pendulyn": [18], "mirrormoth": [18], "natu": [19], "koffing": [18],
+                 "snubbull": [19], "seel": [18], "slowpoke": [19], "krabby": [18]}
   },
   "stat_growth": {
     "step": 0.02,

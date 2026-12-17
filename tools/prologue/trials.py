@@ -43,8 +43,9 @@ class Trial:
         self.duel=spot['kind']=='duel'
         self.coop=not self.duel and team
         self.seats=[host,1-host] if team else [host]
-        self.slots={i:active_slots(field,i) for i in self.seats}
-        parties=[[unit(field.books[i][n]) for n in self.slots[i]] for i in self.seats]
+        # 第四章的伙伴自愿战（starter_only）：只有初始伙伴出战，就是伙伴册第 0 只。队伍本身不改。
+        self.slots={i:[0] if spot.get('starter_only') else active_slots(field,i) for i in self.seats}
+        parties=[[unit(self.member(field,i,n)) for n in self.slots[i]] for i in self.seats]
         if self.duel:
             self.foe=field.books[1-host][self.slots[1-host][0]]
         else:
@@ -73,6 +74,15 @@ class Trial:
         self.outcome=None
         self.retreated=None
         self.used={i:{self.slots[i][0]} for i in self.seats}
+
+    def member(self,field,i,n):
+        """出战的那一只。第四章伙伴自愿战（starter_only）在单人模式里由 AI 劲敌坐第二席：
+        它的初始伙伴这一场至少和玩家的初始伙伴同级（只改这场的副本，不动它存下来的伙伴册）。"""
+        mon=field.books[i][n]
+        if self.site.get('starter_only') and field.solo and i!=self.host:
+            level=max(mon['level'],field.books[self.host][0]['level'])
+            if level!=mon['level']:mon=dict(mon,level=level)
+        return mon
 
     def meta(self,i):
         m=self.game.meta.copy()
