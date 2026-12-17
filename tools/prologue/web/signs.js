@@ -198,13 +198,22 @@ export function worldMap(canvas,o) {
   const g=canvas.getContext('2d'), w=canvas.width, h=canvas.height
   const zones=index.zones.length
   const outside=z=>z<zones?z:index.parents[z-zones]
-  const point=z=>[(z%4+.5)*w/4,(Math.floor(z/4)+.5)*h/3]
   const known=new Set([outside(region),...(visited||[]).map(outside)])
   const near=new Set()
   for(const [a,b] of index.links){
     if(known.has(a)&&!known.has(b)) near.add(b)
     if(known.has(b)&&!known.has(a)) near.add(a)
   }
+  // 每片野外在大地图上的格子由服务端下发（look.grid）。画面范围 = 家乡 4 × 3 格，
+  // 再扩到所有去过、相邻的区域；没走到第一章时和原来的布局完全一样。
+  const grid=z=>index.looks?.[z]?.grid||[z%4,Math.floor(z/4)]
+  let left=0,right=3,top=0,bottom=2
+  for(const z of [...known,...near,...(goal?[outside(goal.z)]:[])]) if(z<zones){
+    const [c,r]=grid(z)
+    left=Math.min(left,c);right=Math.max(right,c);top=Math.min(top,r);bottom=Math.max(bottom,r)
+  }
+  const cw=w/(right-left+1), ch=h/(bottom-top+1)
+  const point=z=>{const [c,r]=grid(z);return [(c-left+.5)*cw,(r-top+.5)*ch]}
   g.fillStyle='#102b32'
   g.fillRect(0,0,w,h)
   const routes=(state.scene.routes||[]).map(([,z,,,to])=>[z,to,true])
@@ -212,15 +221,17 @@ export function worldMap(canvas,o) {
     const [,,a,b]=index.tracks[n]
     routes.push([a,b,true])
   }
-  for (const [a,b,secret] of [...index.links,...routes]) {
+  const bends=index.bends||[]
+  for (const [n,[a,b,secret]] of [...index.links,...routes].entries()) {
     const shown=z=>known.has(z)||(!secret&&near.has(z))
     if(!shown(a)||!shown(b)||(!known.has(a)&&!known.has(b))) continue
     const dim=!known.has(a)||!known.has(b)
     const [u,v]=point(a), [x,y]=point(b)
     g.beginPath()
     g.moveTo(u,v)
-    const curved=!secret && (b-a===2 || b-a===5)
-    if(curved) g.quadraticCurveTo((x+u)/2,(y+v)/2+(a===0?-132:130),x,y)
+    // 弯曲量按原来每行 160 像素写的，行高变了就等比缩放。
+    const bend=!secret && n<index.links.length ? bends[n]||0 : 0, curved=bend!==0
+    if(curved) g.quadraticCurveTo((x+u)/2,(y+v)/2+bend*ch/(h/3),x,y)
     else g.lineTo(x,y)
     g.lineWidth=4
     g.setLineDash(dim?[8,8]:[])
@@ -291,7 +302,7 @@ export function worldMap(canvas,o) {
   }
   // 下一个故事目标：标在它所在的区域格上（没去过的区域也标，给出方向）。
   if(goal){
-    const [x,y]=point(goal.z)
+    const [x,y]=point(outside(goal.z))
     bang(g,x+70,y-33,14)
     g.font='bold 19px system-ui'
     g.lineWidth=5; g.strokeStyle='#102b32'

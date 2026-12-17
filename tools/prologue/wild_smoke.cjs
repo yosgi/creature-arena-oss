@@ -27,6 +27,9 @@ const play=async (p,index)=>{
   await p.waitForSelector('#atlas')
 }
 async function test() {
+  // 屋子的运行时下标 = 野外片数 + 在 ROOM_TABLE 里的位置（第一章追加了野外，屋子整体后移）。
+  const OUT=(await (await fetch(url+'info.json')).json()).field.zones.length
+  const LAB=OUT, PHOTO=OUT+1, TACKLE=OUT+2
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
   try {
     const a=await screen(browser,false), b=await screen(browser,true)
@@ -42,9 +45,10 @@ async function test() {
         const art=await import('./art.js')
         const places=await import('./places.js')
         const info=await (await fetch('./info.json')).json()
+        const out=info.field.zones.length
         const rooms=await Promise.all(info.field.rooms.map(async (name,n)=>{
-          const data=await (await fetch('./region-'+(12+n)+'.json')).json()
-          return {name,canvas:places.interior(art.palette,12+n,data.furniture)}
+          const data=await (await fetch('./region-'+(out+n)+'.json')).json()
+          return {name,canvas:places.interior(art.palette,n,data.furniture)}
         }))
         const sheet=document.createElement('div')
         sheet.style='display:grid;grid-template-columns:repeat(5,280px);width:1400px;height:596px;position:fixed;z-index:9999;inset:0;background:#122631;color:#ffdfb8;text-align:center;padding:10px 0'
@@ -240,7 +244,7 @@ async function test() {
       await a.waitForTimeout(2700)
       await shot(a,'night')
       await go(a,'旧照相馆')
-      await enter(a,13,0)
+      await enter(a,PHOTO,0)
       await shot(a,'studio')
       await go(a,'出门')
       await enter(a,9,0)
@@ -257,7 +261,7 @@ async function test() {
       await go(b,'芦苇隧道')
       await enter(b,9,1)
       await go(b,'渔具铺')
-      await enter(b,14,1)
+      await enter(b,TACKLE,1)
       await shot(b,'fishshop')
       await go(b,'自助柜台')
       await click(b,'purchase')
@@ -274,15 +278,15 @@ async function test() {
         await p.waitForTimeout(480)
       }
       await b.touchscreen.tap(45,308)
-      await waitRegion(b,12,1)
+      await waitRegion(b,LAB,1)
       await shot(b,'room')
       assert.equal(await a.evaluate(()=>window.testRoom.players[0].region),9)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.wild.length),0)
       await b.touchscreen.tap(195,332)
-      await b.waitForFunction(()=>window.testRoom.scene.finds.includes(12))
+      await b.waitForFunction(lab=>window.testRoom.scene.finds.includes(lab),LAB)
       await shot(b,'clue')
       await b.reload()
-      await waitRegion(b,12,1)
+      await waitRegion(b,LAB,1)
       await b.keyboard.down('s')
       await b.waitForTimeout(1300)
       await b.keyboard.up('s')
