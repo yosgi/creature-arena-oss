@@ -1856,6 +1856,10 @@ function tutorialTick() {
     if (tutLast && Math.hypot(pos[0] - tutLast[0], pos[1] - tutLast[1]) > 1) tutMovedAt = now
     tutLast = pos.slice()
     root.classList.toggle('tut-dim', now - tutMovedAt < 600)
+  } else {
+    // 离开野外（比如边走边被扑进战斗）就恢复不透明，回来时重新算。
+    root.classList.remove('tut-dim')
+    tutLast = null
   }
 }
 let tutLast = null, tutMovedAt = -1e9

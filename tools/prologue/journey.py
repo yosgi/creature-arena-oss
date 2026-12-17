@@ -373,6 +373,9 @@ def traits(m):
     return {k:m[k] for k in ('size','nature','shiny') if k in m}
 
 
+# 只有初始伙伴上场的那一战（第四章伙伴自愿战）结算里的规则说明。
+STARTER_ONLY_RULE='这一战只有初始伙伴上场，经验只给它。'
+
 class Expedition:
     def init_journey(self,seed):
         self.eco=Random(seed)
@@ -1030,8 +1033,10 @@ class Expedition:
                 if fresh and k in AFTER:self.record(i,AFTER[k])
                 prize=site.get('prize',18) if fresh else 4
                 self.life.coins[i]+=prize
-                teammates,growth=self.grow_team(i,trial.used[i],trial.foe,n)
-                rule=share_rule()
+                # 第四章伙伴自愿战只有初始伙伴上场，留在家里的不算跟队，不分经验。
+                alone=bool(trial.site.get('starter_only'))
+                teammates,growth=self.grow_team(i,trial.used[i],trial.foe,n,bench=not alone)
+                rule=STARTER_ONLY_RULE if alone else share_rule()
                 if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
                 if k=='hollow':
                     if k not in self.flags:self.flags[k]='岩爪獾让开了树洞。洞里有一颗沾着落叶的蛋。'
@@ -1048,7 +1053,7 @@ class Expedition:
         # 第四章：从雾林深处发起的伙伴自愿战打完，还球、记结果。
         self.ch4_after_trial(trial,outcome)
 
-    def grow_team(self,i,used,target,lead=None):
+    def grow_team(self,i,used,target,lead=None,bench=True):
         """打赢以后给队伍发经验。上场过的（used）拿全额，同队没上场的拿 BENCH_SHARE 倍的跟队经验。
         lead 默认是随行的那只；第四章伙伴自愿战里上场的是初始伙伴，可能不在队里，由调用方传进来。
         返回 (teammates, growth)：teammates 是旧格式（只含上场的非领队），growth 是结算画面的逐只清单，领队排第一。"""
@@ -1058,6 +1063,7 @@ class Expedition:
         party=self.party[i]
         for n in sorted(set(party)|set(used),key=lambda n:(n!=lead,n not in party,party.index(n) if n in party else n)):
             fought=n in used
+            if not fought and not bench:continue
             before=self.books[i][n]
             after=self.grow(i,n,target,1 if fought else BENCH_SHARE)
             growth.append(growth_row(n,before,after,fought,n==lead))

@@ -182,8 +182,8 @@ def restore(r,key):
     g.players=v['players']
     for i,p in enumerate(g.players):
         p.update(battling=False,moving=False)
-        # 旧存档没有「一直跑」。
-        p.setdefault('run',False)
+        # 「一直跑」已经去掉了：旧存档里开着的也一律关掉，读档后照常步速。
+        p['run']=False
         g.books[i].earn([p['partner']],0)
     g.kind='field'
     g.scene=dict(kind='field')
