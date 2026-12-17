@@ -1,10 +1,15 @@
 """第三章的物种：一半原创（素材齐全、名字不撞）、一半借用已有图鉴；野外池、等级带、性格、进化门槛都登记了。"""
 import json
+import struct
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from PIL import Image
+# 部署机上没有 Pillow：尺寸和 RGBA 直接读 PNG 的 IHDR，只有逐行非空检查需要 Pillow。
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 from field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER3_LEGEND, CHAPTER3_ORIGINAL, CHAPTER3_POOLS,
                         CHAPTER3_SPECIES, CATALOG, FAMILY, FORMS, LINES, POOLS, WEIGHTS)
@@ -12,9 +17,32 @@ from growth import FAMILY_REQUIREMENTS
 from regions import Z
 from resources import FILES, sprites
 from temperament import temper
-from test_chapter1_species import ANIMS, one_off
 from field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
 from wild import WORLD, Field, calm_spot
+
+ANIMS = ('Idle', 'Walk', 'Attack', 'Pain', 'HitGround')
+
+
+def one_off(a, b):
+    """两个名字相同或只差一个字（替换、增删一个字符）。和 test_chapter1_species 同一规则，这里复制一份，
+    免得导入那个模块（它在顶层导入 Pillow）。"""
+    a, b = a.lower(), b.lower()
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) <= 1
+    short, long = sorted((a, b), key=len)
+    return any(long[:i] + long[i + 1:] == short for i in range(len(long)))
+
+
+def png_header(path):
+    """(宽, 高, 位深, 颜色类型)：RGBA 8 位是 (w, h, 8, 6)。"""
+    head = path.read_bytes()[:26]
+    assert head[:8] == b'\x89PNG\r\n\x1a\n' and head[12:16] == b'IHDR', path
+    return struct.unpack('>IIBB', head[16:26])
+
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = json.loads((ROOT / 'data/chapter3/creatures.json').read_text())
@@ -68,9 +96,11 @@ class AssetTest(unittest.TestCase):
                     a = anims[name]
                     fw, fh = int(a.findtext('FrameWidth')), int(a.findtext('FrameHeight'))
                     frames = len(a.findall('./Durations/Duration'))
-                    img = Image.open(base / f'{name}-Anim.png')
-                    self.assertEqual(img.size, (fw * frames, fh * 8))
-                    self.assertEqual(img.mode, 'RGBA')
+                    path = base / f'{name}-Anim.png'
+                    self.assertEqual(png_header(path), (fw * frames, fh * 8, 8, 6))
+                    if Image is None:
+                        continue
+                    img = Image.open(path)
                     for row in range(8):
                         self.assertIsNotNone(img.crop((0, row * fh, fw, (row + 1) * fh)).getbbox())
 
