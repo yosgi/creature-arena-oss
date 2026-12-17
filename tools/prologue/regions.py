@@ -666,8 +666,6 @@ def zone_look(z):
     look = {'water': '#3c99a6', 'rock': '#806857', 'boulder': '#8e7356', **LOOKS.get(zone['id'], {'land': '#9cc76e'})}
     look.update(soil=bool(zone.get('stone')), coast=bool(zone.get('coast')), lava=bool(zone.get('lava')),
                 grid=list(zone_grid(z)), chapter=zone.get('chapter', 0))
-    if zone.get('rain_pichu'):
-        look['rainPichu'] = list(zone['rain_pichu'])
     return look
 
 
