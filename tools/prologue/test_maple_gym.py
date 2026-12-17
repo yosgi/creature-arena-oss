@@ -164,6 +164,8 @@ class Badge(MapleFixture):
         self.win_gym(f, solo=True)
         self.assertEqual(3, f.badge_count(0))
         self.assertEqual(1, sum(p['id'] == 'maple_badge' for p in f.keepsakes[0]))
+        # 单人时 AI 劲敌不拿纪念页（评审 R7）。
+        self.assertFalse(any(p['id'] == 'maple_badge' for p in f.keepsakes[1]))
 
     def test_both_players_get_the_badge(self):
         f = self.field()
@@ -198,6 +200,10 @@ class Ticket(MapleFixture):
         self.assertNotIn('ticket', [c for c, _ in a['buttons']])
         f.claim_ticket(0)
         self.assertEqual(1, sum(p['id'] == 'return_ticket' for p in f.keepsakes[0]))
+        # 拿到回程票后，售票处在地图和指引里算完成（评审 R6）。
+        f.players[0]['region'] = SPOTS['ticket_booth']['z']
+        booth = next(x for x in f.trip_view(0)['spots'] if x['id'] == 'ticket_booth')
+        self.assertTrue(booth['done'])
 
     def test_ticket_is_per_player(self):
         f = self.field()

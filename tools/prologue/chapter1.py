@@ -74,10 +74,7 @@ NEST = {
     'hatched': '小孵巢鸟顶着半片蛋壳睡着了。苇姨说，等它能飞了，就让它自己选要不要留下。',
 }
 HATCH = '壳上的裂纹慢慢变长。咔嚓一声，一只湿漉漉的小孵巢鸟顶着半片蛋壳钻了出来，冲你「啾」地叫了一声。'
-# 道馆分支会在拿到枫叶徽章后通过售票处发六点十分的回程票，这里只放平时的对白。
-BOOTH = ('售票窗口里，戴眼镜的售票员正在给车票一张张盖章。\n'
-         '「回潮汐镇？首班车早上六点十分。」她推了推眼镜，「拿到道馆徽章的孩子，我们还送一张纪念票根。」')
-BENCH = '长椅上落着几片枫叶。椅背上刻着两个歪歪扭扭的名字，旁边还有一行小字：「下次比赛，在这儿等你。」'
+
 
 
 class ChapterOne:
@@ -112,7 +109,7 @@ class ChapterOne:
             return k in self.seen[i] and not (lost['pup'] == 'escort' and not lost['met'])
         if k == 'hatch_nest':
             return egg['state'] != 'rescued' and k in self.seen[i]
-        if k in ('ticket_booth', 'station_bench') or k in PRINTS:
+        if k in PRINTS:
             return k in self.seen[i]
         return False
 
@@ -195,10 +192,6 @@ class ChapterOne:
             if egg['state'] == 'rescued':
                 return NEST['rescued'], [['hatch', '守着它']], ''
             return NEST[egg['state']], [], 'nestkeeper' if egg['state'] == 'hatched' else ''
-        if key == 'ticket_booth':
-            return BOOTH, [], ''
-        if key == 'station_bench':
-            return BENCH, [], ''
         return '', [], ''
 
     def ch1_resolve(self, i, key, cmd):

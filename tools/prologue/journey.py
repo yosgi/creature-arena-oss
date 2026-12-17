@@ -116,6 +116,8 @@ MAPLE_GYM=dict(name='枫桥双人道馆',kind='gym',form='emberstag',level=12,te
                bench=['nestkeeper','tapwren'],bench_level=10,ally='mapleling',ally_level=10,ally_power=1.0,
                power=3.5,badge='枫叶徽章',duo=True)
 # 枫桥镇的两处钩子：拿到枫叶徽章后，售票处发回程票，站台长椅可以约劲敌战。
+# 钩子完成的标志：纪念册里有对应的一页。
+MAPLE_KEEPSAKE={'ticket_booth':'return_ticket','station_bench':'bench_duel'}
 MAPLE_HOOKS={'ticket_booth':dict(name='售票处',kind='hook',form=''),
              'station_bench':dict(name='站台长椅',kind='hook',form='')}
 # 三处地点的坐标：道馆在 room.maple_gym 里，售票处和长椅在枫桥镇北边的车站前。
@@ -850,12 +852,17 @@ class Expedition:
             if won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
-                if site.get('badge') and fresh:
+                # 单人时第二席是 AI 劲敌：只记胜负，不发徽章纪念页、不提升它的等级上限（评审 R7）。
+                bot=self.solo and i==1
+                if site.get('badge') and fresh and not bot:
                     line+=' · 获得'+site['badge']
                     self.refresh_caps(i)
-                    if site.get('duo'):
+                    # 好友掉线、由 AI 代打的那一席不写纪念页：等真的一起打赢再记。
+                    if site.get('duo') and not self.offline[i]:
+                        # 单人时就是劲敌本人（有名字）；联机时好友掉线、由 AI 代打，就不写好友的名字。
+                        mate='AI 同伴' if not self.solo and self.offline[1-i] else self.partner_name(i)
                         self.keep(i,'maple_badge','第一枚双人徽章',
-                                  site['badge']+' · 和'+self.partner_name(i)+'一起在'+site['name']+'拿到。')
+                                  site['badge']+' · 和'+mate+'一起在'+site['name']+'拿到。')
                     self.want_save=True
                 if fresh and k in AFTER:self.record(i,AFTER[k])
                 prize=18 if fresh else 4
@@ -985,6 +992,8 @@ class Expedition:
         for s in spots:
             k=s['id']
             s['done']=k in self.flags or self.seen[i].get(k) in ('胜利','done')
+            # 售票处拿到回程票、长椅打过一场劲敌战才算完成（它们不写 seen，评审 R6）。
+            if k in MAPLE_KEEPSAKE:s['done']=bool(self.keepsake(i,MAPLE_KEEPSAKE[k]))
             if s['kind']=='elite':
                 n=s['stage']
                 s['name']=[s['hint'],'新的足迹','新的足迹','可疑的动静',FORMS[s['form']] if s['form'] else ''][n]
