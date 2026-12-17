@@ -151,7 +151,8 @@ class Legends(unittest.TestCase):
             for badges in (0, 1):
                 self.assertEqual(10, legend_level(key, 10, badges), key)
         self.assertEqual(14, legend_level('mew', 10, 2))
-        self.assertEqual(14, legend_level('ho-oh', 10, 5))
+        # 凤王 2 枚徽章档是 13 级（探针：14 级时单人胜率只有 33%）。
+        self.assertEqual(13, legend_level('ho-oh', 10, 5))
         self.assertEqual(10, legend_level('raikou', 10, 8))
         self.assertEqual(10, legend_level('mew', 10, None))
 

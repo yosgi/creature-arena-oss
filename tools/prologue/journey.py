@@ -78,7 +78,8 @@ LEGENDS={
     'ho-oh':('晨光里的彩虹','天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。'),
 }
 # 传说的等级按徽章档位走（progression.json 的 legend_tiers，见 growth.legend_level）：
-# 雷公、炎帝、水君始终 10 级；梦幻、凤王在 2 枚徽章以后升到 14 级。2 枚以下全部和原来一样是 10 级。
+# 雷公、炎帝、水君始终 10 级；2 枚徽章以后梦幻升到 14 级、凤王升到 13 级（凤王 14 级时探针单人胜率只有 33%）。
+# 2 枚以下全部和原来一样是 10 级。
 for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei','red_rock_valley',30,28,'lava'),
                          ('suicune','starfall_lake',26,35,'water'),('mew','mist_pines',30,27,'grass'),
                          ('ho-oh','tide_town',27,31,'lava')]:
