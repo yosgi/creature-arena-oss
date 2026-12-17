@@ -66,6 +66,13 @@ def species():
 
 
 FAMILY, LINES, START_STAGE, FORMS = species()
+# 显示名层（display_names.py）：FORMS 的值是给人看的名字，可以被 display_names.json 覆盖；键是物种键，不变。
+import display_names
+display_names.apply(FORMS)
+
+
+def display_name(key):
+    return display_names.display_name(FORMS, key)
 
 
 
