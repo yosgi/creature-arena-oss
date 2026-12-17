@@ -318,6 +318,34 @@ function gear(g, style, direction) {
     )
     for (const x of side ? [-4] : [-9, 5])
       paint(x, 6, ['.11.', '1331', '1431', '1221', '.11.'], ['#c37232', '#ffb02e', '#fff281'])
+  } else if (style === 'bucket') {
+    paint(-9, -2, ['....1111111111....', '...144433333331...', '...133333333331...', '..11222222222211..',
+      '.1333333333333331.', '122222222222222221', '.1111111111111111.'], ['#a8770f', '#efbf2e', '#ffe680'])
+  } else if (style === 'toque') {
+    paint(-7, -8, ['...11111111...', '..1444433331..', '.144333333331.', '.133333333331.', '..1333333331..',
+      '..1333333331..', '..1222222221..', '..1111111111..'], ['#c6bfb1', '#f6f3ea', '#ffffff'])
+  } else if (style === 'wizard') {
+    paint(-9, -13, ['.........11.......', '........1431......', '.......14331......', '.......13331......',
+      '......133331......', '......1333331.....', '.....13353331.....', '.....133333331....', '....1333333331....',
+      '....13333333331...', '...122222222221...', '.111111111111111..', '12222222222222221.', '.111111111111111..'],
+      ['#2a1c45', '#55388f', '#8a66cc', '#ffd75a'])
+  } else if (style === 'pith') {
+    paint(-8, -3, ['.....111111.....', '...1144433311...', '..144333333331..', '.13333333333331.', '.12222222222221.',
+      '1111111111111111', '1555555555555551', '.11111111111111.'], ['#7d6a3e', '#cdb479', '#efe0a8', '#5f4b2e'])
+  } else if (style === 'helmet') {
+    paint(-8, -6, ['......1111......', '.....155551.....', '....15555551....', '...1111111111...', '..144433333331..',
+      '.14333333333321.', '.13333333333321.', '.13333333333221.', '.12222222222221.'],
+      ['#566070', '#a9b3c2', '#e6edf5', '#d8403a'])
+    if (!back) paint(-8, 3, ['.12..........21.', '.12..........21.', '..1..........1..'], ['#566070'])
+  } else if (style === 'flower') {
+    paint(back ? -3 : side ? -5 : 2, 0, ['.2.2.', '23432', '.242.', '23432', '.2.2.'], ['#e85a8a', '#ffc0d4', '#ffe680'])
+  } else if (style === 'visor') {
+    const capColors = ['#c9c4b8', '#f4f1e8', '#ffffff', '#e0393f']
+    paint(-8, -2, ['.....111111.....', '...1144433311...', '..144433333331..', '.14333333333321.', '.13333333333321.',
+      '1333333333333221', '1555555555555551', '.11111111111111.'], capColors)
+    if (!back)
+      paint(side ? 0 : -7, 4, [side ? '..1111111.' : '.111111111111.', side ? '1555555551' : '15555555555551',
+        side ? '122222211.' : '12222222222221', side ? '.111111...' : '.111111111111.'], capColors)
   } else if (style === 'bow') {
     paint(
       back ? 0 : -8,
@@ -337,33 +365,35 @@ function gear(g, style, direction) {
   }
 }
 
-async function loadTrainers() {
-  const atlas = new Image()
-  atlas.src = trainerAtlas
-  await atlas.decode()
-  for (const { base, hat, palette } of travellerLooks) {
-    const sheet = document.createElement('canvas')
-    sheet.width = 24 * 24
-    sheet.height = 64
-    const g = sheet.getContext('2d')
-    for (let col = 0; col < 24; col++)
-      g.drawImage(atlas, col * 16, base * 64, 16, 64, col * 24 + 4, 0, 16, 64)
-    if (palette) {
-      // Apply the outfit once at load. A frame is a single drawImage during play.
-      const colors = new Map(
-        Object.entries(palette).map(([src, dest]) => [parseInt(src, 16), parseInt(dest, 16)]),
-      )
-      const pixels = g.getImageData(0, 0, sheet.width, sheet.height)
-      const data = pixels.data
-      for (let i = 0; i < data.length; i += 4) {
-        const mapped = colors.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
-        if (mapped === undefined) continue
-        data[i] = mapped >> 16
-        data[i + 1] = (mapped >> 8) & 255
-        data[i + 2] = mapped & 255
-      }
-      g.putImageData(pixels, 0, 0)
-      // Align each accessory with the original bob, including the reverse phase on front steps.
+// 换色规则：[原色, 新色, 起始行, 结束行]。行号是一帧 32 行里的第几行（裤子和头发同色时按行分开）。
+function rulesOf(palette) {
+  return Object.entries(palette || {}).map(([src, dest]) => [parseInt(src, 16), parseInt(dest, 16), 0, 32])
+}
+let trainerAtlasImage = null
+function buildSheet({ base, hat, rules }) {
+  const sheet = document.createElement('canvas')
+  sheet.width = 24 * 24
+  sheet.height = 64
+  const g = sheet.getContext('2d')
+  for (let col = 0; col < 24; col++)
+    g.drawImage(trainerAtlasImage, col * 16, base * 64, 16, 64, col * 24 + 4, 0, 16, 64)
+  if (rules.length) {
+    // Apply the outfit once at load. A frame is a single drawImage during play.
+    const pixels = g.getImageData(0, 0, sheet.width, sheet.height)
+    const data = pixels.data
+    for (let i = 0; i < data.length; i += 4) {
+      if (!data[i + 3]) continue
+      const color = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
+      const row = floor(i / 4 / sheet.width) % 32
+      const rule = rules.find(([src, , from, to]) => src === color && row >= from && row < to)
+      if (!rule) continue
+      data[i] = rule[1] >> 16
+      data[i + 1] = (rule[1] >> 8) & 255
+      data[i + 2] = rule[1] & 255
+    }
+    g.putImageData(pixels, 0, 0)
+    // Align each accessory with the original bob, including the reverse phase on front steps.
+    if (hat)
       for (let row = 0; row < 2; row++)
         for (let col = 0; col < 24; col++) {
           const x = col * 24 + 12,
@@ -375,9 +405,51 @@ async function loadTrainers() {
           gear(g, hat, floor(col / framesPerDirection))
           g.restore()
         }
-    }
-    trainerSheets.push(sheet)
   }
+  return sheet
+}
+async function loadTrainers() {
+  const atlas = new Image()
+  atlas.src = trainerAtlas
+  await atlas.decode()
+  trainerAtlasImage = atlas
+  for (const { base, hat, palette } of travellerLooks) trainerSheets.push(buildSheet({ base, hat, rules: rulesOf(palette) }))
+}
+
+// ---- 服装（商店里买的衣服）----
+// 四个底图人物的衣服各用哪几种颜色：[原色, 角色, 起始行, 结束行]。角色 top0/1/2 = 上衣暗/中/亮，
+// bottom0/1 = 裤子暗/亮，accent0/1 = 领口、领带一类的点缀。底图 0 的裤子和头发同色，按行区分。
+const CLOTHES = [
+  [['805e8e', 'top0', 0, 30], ['9f74a8', 'top2', 0, 30], ['687253', 'bottom1', 27, 30], ['5f694a', 'bottom0', 27, 30], ['5d6043', 'bottom0', 27, 30]],
+  [['a85377', 'top0'], ['b95d72', 'top2'], ['c78c59', 'bottom1'], ['b35e3f', 'bottom0']],
+  [['6c6e85', 'top0', 0, 28], ['c2b8d5', 'top1'], ['d8d0e0', 'top2']],
+  [['a2394b', 'top0'], ['6f494d', 'top0'], ['5a444a', 'top0', 0, 28], ['ae4a52', 'top1'], ['8b8bab', 'accent0'], ['9da3b7', 'accent1'],
+    ['787d93', 'bottom0'], ['8091a5', 'bottom1']],
+]
+// 键名和服务端 shop.OUTFITS 一致。帽子在 gear() 里画。
+const OUTFIT_LOOKS = {
+  trainer: { hat: 'visor', top0: 'a42c3a', top1: 'd8434a', top2: 'f2564c', bottom0: '2c3b62', bottom1: '3c5288', accent0: 'e9e3d4', accent1: 'ffffff' },
+  fisher: { hat: 'bucket', top0: 'c2841a', top1: 'e6b229', top2: 'ffd84a', bottom0: '28465a', bottom1: '386076', accent0: 'fff09a', accent1: 'fff8cf' },
+  baker: { hat: 'toque', top0: 'bdb6aa', top1: 'e6e1d6', top2: 'fbf8f0', bottom0: '664636', bottom1: '7d5d48', accent0: 'e0a249', accent1: 'f4c67c' },
+  wizard: { hat: 'wizard', top0: '35225a', top1: '52358a', top2: '7550b4', bottom0: '2a1c45', bottom1: '3a2862', accent0: 'f5c94a', accent1: 'fff0a6' },
+  explorer: { hat: 'pith', top0: '857042', top1: 'ad9459', top2: 'cbb27a', bottom0: '5a472c', bottom1: '725e3b', accent0: '5c874a', accent1: '7fac5f' },
+  knight: { hat: 'helmet', top0: '6f7888', top1: 'a6b0bf', top2: 'd8e0ea', bottom0: '474e5c', bottom1: '5f6878', accent0: 'c43f3a', accent1: 'e8665a' },
+  festival: { hat: 'flower', top0: '212d66', top1: '314597', top2: '4b66c2', bottom0: '212d66', bottom1: '314597', accent0: 'ee7aa0', accent1: 'ffc2d6' },
+}
+const dressedIds = new Map()
+// 玩家外观（0–7）穿上某套衣服后的精灵图编号。第一次用到时生成，之后直接取缓存。没有这套衣服就是原本的样子。
+export function dressed(look, outfit) {
+  const style = OUTFIT_LOOKS[outfit]
+  if (!style || !trainerAtlasImage || !Number.isInteger(look) || look < 0 || look > 7) return look
+  const key = look + ':' + outfit
+  if (!dressedIds.has(key)) {
+    const own = travellerLooks[look]
+    // 衣服的颜色排在前面先匹配；头发、皮肤沿用玩家自己的配色。
+    const rules = CLOTHES[own.base].map(([src, role, from = 0, to = 32]) => [parseInt(src, 16), parseInt(style[role], 16), from, to])
+    trainerSheets.push(buildSheet({ base: own.base, hat: style.hat, rules: [...rules, ...rulesOf(own.palette)] }))
+    dressedIds.set(key, trainerSheets.length - 1)
+  }
+  return dressedIds.get(key)
 }
 
 function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1) {
@@ -575,7 +647,7 @@ export function tickets(canvas, players, notes) {
   }
   for(let j=0; j<2; j++) {
     const x=150+j*48-24
-    hero(players[j].look,x,45,0,null,1.35)
+    hero(dressed(players[j].look, players[j].outfit),x,45,0,null,1.35)
     sprite(players[j].partner, x+(j ? 30 : -30),47,0,'Idle',1.1,0)
   }
   // Two enamel pins shaped like maple leaves.
@@ -636,8 +708,8 @@ export function photo(canvas, players, votes, rescued) {
     }
     c.restore()
   }
-  hero(players[0].look, 108, 155, 0, null, 2)
-  hero(players[1].look, 194, 155, 0, null, 2)
+  hero(dressed(players[0].look, players[0].outfit), 108, 155, 0, null, 2)
+  hero(dressed(players[1].look, players[1].outfit), 194, 155, 0, null, 2)
   sprite(players[0].owned[0], 70, 159, 0, 'Idle', 1.6, 0)
   sprite(players[1].owned[0], 232, 159, 0, 'Idle', 1.6, 0)
   sprite('lamp', 151, 157, 0, 'Idle', 1.5, 0)
@@ -903,7 +975,7 @@ export function farewell(canvas, players, pet, keeper, outcome) {
   c.drawImage(mapleTerrain,395,240,276,120,12,12,276,120)
   carriage(54,149)
   for (let i=0;i<2;i++) {
-    hero(players[i].look,104+92*i,90,0,null,1.75)
+    hero(dressed(players[i].look, players[i].outfit),104+92*i,90,0,null,1.75)
     sprite(players[i].owned[0],69+162*i,92,0,'Idle',1.15,0)
   }
   if (keeper == null) hero(10,150,77,0,null,1.5)
@@ -1463,7 +1535,7 @@ function world(s, me) {
     ])
     drawables.push([
       close && i === me ? Infinity : y,
-      () => hero(p.look, x, y, moving ? face : walk ? p.face : 0, moving ? gait : null),
+      () => hero(dressed(p.look, p.outfit), x, y, moving ? face : walk ? p.face : 0, moving ? gait : null),
     ])
     if (walk && (i === me || !(labelOverlap || close))) {
       const nameX = Math.max(cam[0] + 26, Math.min(x, cam[0] + W - 26))
@@ -1584,7 +1656,7 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  field.init(data, {sprite, hero, tree, house, tower, streetLight, rect, oval, line, glow, bake, rnd, imgs, photo})
+  field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, rnd, imgs, photo})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
   tiles = imgs.tiles

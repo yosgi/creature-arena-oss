@@ -63,7 +63,8 @@ class Ids(unittest.TestCase):
         # 每位住户住在同号的屋子里。
         for n, person in enumerate(PEOPLE):
             self.assertEqual(OUTDOORS+n, person[2][0])
-        self.assertEqual({'room.lab', 'room.tackle_shop', 'room.bakery', 'room.herbalist'},
+        self.assertEqual({'room.lab', 'room.tackle_shop', 'room.bakery', 'room.herbalist',
+                          'room.homing_hall', 'room.shipwright'},
                          {ROOM_TABLE[n][0] for n in GOODS})
         self.assertTrue(all(z < OUTDOORS for z in PIERS))
         # 家乡的地点都在野外；第一章的剧情地点和枫桥道馆可以在新加的屋子里。

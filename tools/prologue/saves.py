@@ -15,6 +15,7 @@ from story import stage
 from life import Resident,PEOPLE
 from regions import OUTDOORS,TOWN,HOME,region_id,region_index
 from signs import migrate_signs
+import shop
 
 # 存档格式版本。旧版本读档时按 MIGRATIONS 一级一级升上来（1 → 2 → …），写档总是写最新版。
 VERSION=2
@@ -120,7 +121,8 @@ def snapshot(r):
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
              # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
              'release_fatigue')},
-        life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
+        # effects / wardrobe / deals 是商店追加的字段（shop.py）：旧存档没有时读成默认值，旧服务端读到也只是带着不用。
+        life={k:getattr(a,k) for k in ('coins','bags','sprint','offset','effects','wardrobe','deals')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
         # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。
@@ -250,6 +252,8 @@ def restore(r,key):
     for bag in f.life.bags:
         bag.pop('special',None)
         bag.pop('autoSweet',None)
+    # 商店字段：补默认值、丢坏数据，身上的衣服必须在自己的衣柜里（旧存档一律是原本的样子）。
+    shop.clean_save(f)
     f.respawn=[(t,z,home) for t,z,home in f.respawn if type(z) is int and 0<=z<OUTDOORS]
     f.last_refresh=f.now
     f.sky_step=-1

@@ -68,7 +68,8 @@ class TownTest(unittest.TestCase):
                 if night: self.assertEqual(r.pos,center(*r.inside[1:]))
 
     def test_shop_and_replay(self):
-        for n in GOODS:
+        # 家乡的四家店（雾港新开的柜台和追加的货架见 test_shop.py）。
+        for n in list(GOODS)[:4]:
             self.a.update(region=n+OUTDOORS,pos=center(5,7))
             self.use('counter')
             ticket=self.life.talk[0]['id']
@@ -87,7 +88,7 @@ class TownTest(unittest.TestCase):
         panel=self.life.talk[0]
         bag=self.life.bags[0]
         ticket=panel['id']
-        for v in (ticket,[ticket,True],[ticket,-1],[ticket,5],[ticket,0,0],['bad',0]):
+        for v in (ticket,[ticket,True],[ticket,-1],[ticket,99],[ticket,0,0],['bad',0]):
             self.f.act(0,'buy',v)
         self.assertEqual(self.life.coins[0],30)
         self.f.act(0,'buy',[ticket,1])

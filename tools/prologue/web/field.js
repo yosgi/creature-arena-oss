@@ -11,6 +11,8 @@ let mapHits=[], lastSigns=null, lastWarp=null
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
 import * as pad from './pad.js'
+// 商店面板、背包（道具、选用的球、衣柜）、HUD 上的效果倒计时（shop.js）。
+import * as shopUi from './shop.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 // 每片野外的外观由服务端按区域属性下发（index.looks），不再按区域下标写死。
@@ -309,33 +311,8 @@ function localStops(a) {
   for(const [n,name,,,,shop] of a.people) travelButton(name,shop?(n===0?'道具商店':'买东西'):'聊聊',{talk:n})
   for(const [name,z,,,to,n] of a.routes) if(z===region) travelButton(title(to),name,{route:n})
 }
-// Small silhouettes stay legible at the same scale as the field sprites.
-const icons={
-  balls:'<circle cx="12" cy="12" r="10" fill="#fff3d6"/><path d="M2 12a10 10 0 0 1 20 0Z" fill="#fa6655"/><circle cx="12" cy="12" r="3" fill="#fff5cd"/>',
-  bait:'<path d="M15 2v13a6 6 0 1 1-12 0l4 3" fill="none" stroke="#addde7"/><circle cx="15" cy="9" r="5" fill="#ec945e"/><path d="M12 6l6 6m-6 0 6-6" stroke="#ffdc86"/>',
-  bread:'<path d="M2 14Q5 3 18 4Q26 7 20 15Q16 21 5 20Q1 19 2 14" fill="#e49140"/><path d="M6 9l3 4m1-7 3 4m1-5 3 3" stroke="#ffe698"/>'
-}
-function itemIcon(item) {
-  return '<svg aria-hidden="true" class="itemIcon" viewBox="0 0 24 24" stroke="#17282e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+icons[item]+'</svg>'
-}
 function inventory(a) {
-  const bag=a.bag
-  $('inventory').dataset.items=JSON.stringify([bag,!!a.sprint])
-  const rows=Object.entries(index.items).map(([key,[name,limit,desc]])=>{
-    const toggle=key==='bait'?'autoBait':null
-    let action=''
-    if(toggle) action='<button data-toggle="'+toggle+'" aria-pressed="'+bag[toggle]+'">'+
-      (bag[toggle]?'自动用':'留着')+'</button>'
-    if(key==='bread') action='<button id="eatBread" '+(!bag.bread||a.sprint?'disabled':'')+'>'+(a.sprint?a.sprint+' 秒':'吃一个')+'</button>'
-    if(key==='balls' && !bag.balls) desc='用完了，击败野生伙伴补 1 个。'
-    return '<div class="itemRow">'+itemIcon(key)+'<div><strong>'+name+'</strong> <b>'+bag[key]+' / '+limit+
-      '</b><small>'+desc+'</small></div>'+action+'</div>'
-  })
-  $('inventory').innerHTML=rows.join('')
-  $('inventory').querySelectorAll('[data-toggle]').forEach(b=>{
-    b.onclick=()=>send('use',[b.dataset.toggle,!bag[b.dataset.toggle]])
-  })
-  $('eatBread').onclick=()=>send('use','bread')
+  shopUi.inventory(a,{send,index,art,look:state.players[seat].look,names:map.names})
 }
 function backpack() {
   const a=state.scene
@@ -357,27 +334,11 @@ function backpack() {
   $('fieldSheet').showModal()
 }
 function shop(a,panel) {
-  const offers=panel.offers.map(([key,qty,cost],i)=>{
-    const [name,limit]=index.items[key]
-    const full=a.bag[key]+qty>limit
-    const disabled=full || a.coins<cost
-    const label=full?(qty===1?'已满':'装不下'):a.coins<cost?'余额不足':'购买'
-    return '<div class="itemRow">'+itemIcon(key)+'<div><strong>'+name+(qty>1?' ×'+qty:'')+'</strong> <b>'+cost+
-      ' 金</b><small>持有 '+a.bag[key]+' / '+limit+(qty>1?' · 省 3 金':'')+'</small></div>'+
-      '<button '+(i===0?'id="purchase" ':'')+'data-buy="'+i+'" class="gold" '+(disabled?'disabled':'')+
-      ' aria-label="'+label+name+' ×'+qty+'，'+cost+' 金币">'+label+'</button></div>'
-  }).join('')
-  $('conversation').innerHTML='<header class="wallet"><h3>道具商店</h3><strong>'+a.coins+' 金币</strong></header>'+
-    '<p>'+panel.name+'　'+panel.text+'</p><section id="shop">'+offers+'</section>'+
-    '<div role="status" id="receipt">'+panel.message+'</div>'
-  $('shop').querySelectorAll('button').forEach(b=>b.onclick=()=>{
-    $('shop').querySelectorAll('button').forEach(btn=>btn.disabled=true)
-    send('buy',[panel.id,Number(b.dataset.buy)])
-  })
-  if(panel.message.includes('+')) beep('coin')
+  shopUi.shopPanel(a,panel,{send,beep,index})
 }
 function updateLife(a) {
   const cast=a.lines[seat], sheet=$('fieldSheet'), panel=a.conversation
+  if(a.bag) shopUi.hud(a,$('ui'))
   $('counter').hidden=!a.counter
   if(a.counter) $('counter').textContent=a.bag?'道具商店':'买'+a.counter
   $('clock').textContent=a.bag?'背包  '+life.clockLabel(a.minutes):life.clockLabel(a.minutes)+' · '+a.coins+'金'
@@ -396,9 +357,8 @@ function updateLife(a) {
   if(sheet.open && $('bagTime')) {
     $('bagTime').textContent=life.clockLabel(a.minutes)
     if($('inventory')) {
-      const key=JSON.stringify([a.bag,!!a.sprint])
-      if($('inventory').dataset.items!==key) inventory(a)
-      if(a.sprint) $('eatBread').textContent=a.sprint+' 秒'
+      if($('inventory').dataset.items!==shopUi.inventoryKey(a)) inventory(a)
+      shopUi.tickInventory(a)
     }
   }
   if($('invitation')) $('invitation').textContent=state.solo?'':a.invitation?'好友想休息到 '+a.invitation+' 点':'和好友选同一时间就能一起休息。'
@@ -646,12 +606,14 @@ export function update(s,me) {
   if (!locked) selected=null
   target=locked || pickWild(near,target?.[0],dist,blocked)
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
-  const down=target?.[8], empty=a.bag?.balls===0, restricted=!!target?.[9] || empty
+  // 选中的球（青羽球……）用完了就换回精灵球，和服务端一致（shop.js ballInfo）。
+  const balls=shopUi.ballInfo(a,index)
+  const down=target?.[8], empty=balls.empty, restricted=!!target?.[9] || empty
   $('challenge').disabled=!can || !!down
   $('challenge').classList.toggle('gold',restricted)
   $('throwBall').classList.toggle('gold',!restricted)
   $('throwBall').disabled=!can || !target?.[7] || empty
-  $('throwBall').lastChild.textContent=a.bag?(empty?'用完':'投球 '+a.bag.balls):'投球'
+  $('throwBall').lastChild.textContent=balls.label
   $('sneak').setAttribute('aria-pressed',p.sneak)
   $('sneak').textContent=p.sneak?'潜行中':'潜行'
   $('wildFocus').textContent=empty && target && !down?map.names[target[1]]+' Lv.'+target[6]+' · 没球了':
@@ -1010,7 +972,7 @@ export function draw(c,s,me,w,h,t) {
     objects.push([b,()=>{
       const tag=couch?.tags?.[i]
       if (i===me || tag) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      hero(p.look,a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      hero(art.dressed(p.look,p.outfit),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=couch?.prompts ? couch.prompts[i] : i===me && couch ? couchAct : ''
       if (act) {

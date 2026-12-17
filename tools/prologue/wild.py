@@ -4,6 +4,8 @@ from random import Random
 from typing import NamedTuple
 
 from life import Life, PEOPLE, PIERS, PASSAGES, GOODS, ITEMS
+# 选用的球、驱兽香囊、斗志饭团（shop.py）。
+import shop
 from regions import FURNITURE
 from roster import PARTNERS
 from encounter import Encounter, member
@@ -46,6 +48,8 @@ WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_S
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
 WORLD['signs'] = [list(s) for s in SIGNS]
+# 服装目录（名字、价格、说明）。外观由客户端 art.js 按键名画。
+WORLD['outfits'] = shop.OUTFITS
 # 夜行物种的出生点（regions 的 night_perch 周围 3 格），第一次用到时算好。
 PERCHES = {}
 # 夜行物种在 night_perch 一带最多聚几只（评审 C10）。
@@ -278,7 +282,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             if m['down_by'] != i:
                 return Capture(0,'好友击倒的',0,0,True)
             # 趴下的伙伴不看潜行、朝向和距离，只看稀有度和等级差。
-            rate = CATCH_BASE[m['rank']] + DOWN_BONUS - (5*gap if gap>0 else 0)
+            rate = CATCH_BASE[m['rank']] + DOWN_BONUS - (5*gap if gap>0 else 0) + shop.ball_bonus(self,i,True)
             return Capture(max(25,min(95,rate)),'',0,0,True)
         angle = m['face']*math.pi/4
         behind = -(a[0]-b[0])*math.sin(angle)+(a[1]-b[1])*math.cos(angle) < -d*.55
@@ -293,7 +297,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         # 碾压得越多越好抓：刚好高 3 级 +15，每多 1 级再 +3，最多 +30。
         crush = min(30, 15 + 3*(-gap-CRUSH_GAP))
         penalty = round(max(0,d-SNEAK_RADIUS)*.32)
-        rate = 0 if reason else max(2,min(85,CATCH_BASE[m['rank']]+crush+14*quiet+8*behind-penalty))
+        rate = 0 if reason else max(2,min(85,CATCH_BASE[m['rank']]+crush+14*quiet+8*behind-penalty+shop.ball_bonus(self,i,False)))
         return Capture(rate,reason,14*quiet,8*behind,False)
 
     def chance(self,i,m):
@@ -310,6 +314,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         set_parties(fight.game,[[unit(self.books[i][n]) for n in fight.slots],[lineup[1]]])
         if self.sky in ('小雨','阵雨','雷雨'):
             fight.game.spec['terrain']='electric' if self.sky=='雷雨' else 'water'
+        shop.boost_battle(self,i,fight)
         self.changes[i] += 1
         p['battling'] = True
         # Reserve by removing it from the shared field in the same server action.
@@ -317,7 +322,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def requeue(self,m):
         # 栖息地叫来的稀有伙伴、出生点在障碍格里的（旧存档）走了就不原地补位。
-        if m.get('habitat') is not None or self.pocket_home(m['region'],m['home']):
+        # 月光香引来的（shop.lure）也一样：不然每点一次，这片野外就永远多一只。
+        if m.get('habitat') is not None or m.get('lured') or self.pocket_home(m['region'],m['home']):
             return
         self.respawn.append((self.now+35,m['region'],m['home']))
 
@@ -481,7 +487,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if kind in ('talk','counter'):
             if kind=='talk' and self.life.post(obj)[0]!=p['region']:
                 return self.notice(i,'已经换地方了。')
-            _,x,y=self.life.post(obj)
+            # 自助柜台朝北站；雾港的柜台屋里没有住户，不能按住户编号取位置。
+            _,x,y=(obj+OUTDOORS,5,3) if kind=='counter' else self.life.post(obj)
             p['face']=4 if kind=='counter' else direction(x*TILE+12-dest[0],y*TILE+12-dest[1])
             return self.life.speak(self,i,obj,kind=='counter')
         if kind=='prop':
@@ -610,9 +617,11 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 return self.notice(i,HOLDING)
             bag = self.life.bags[i]
             if action=='throw':
-                if not bag['balls']:
+                # 背包里选中的球还有就用它（青羽球、萤夜球……），没有了用精灵球。
+                kind = shop.ball_kind(self.life,i)
+                if not bag.get(kind):
                     return self.notice(i,'精灵球用完了。击败野生伙伴可补 1 个。')
-                bag['balls'] -= 1
+                bag[kind] -= 1
             self.stop(i)
             x,y = p['pos']
             u,v = m['pos']
@@ -679,6 +688,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def engage(self,i,m):
         """好斗的野生伙伴扑到身上：和点「对战」一样开一场。"""
         if self.busy(i) or self.now<max(self.grace[i],self.cooldown[i]):return
+        # 驱兽香囊起效时好斗的伙伴不扑人。
+        if shop.repelled(self,i):return
         info=self.capture(i,m)
         if not info or info.down:return
         self.stop(i)
