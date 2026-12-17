@@ -558,11 +558,10 @@ function promptNear(x,y) {
   if(interactPick) interact=interactPick.id
 }
 // ---- 单一动作键 ----
-// 互动目标、好友、野生伙伴各出一个候选，actions.pickAction 挑出主键和副键；这里把对应的按钮摆进右下角。
+// 互动目标、野生伙伴、好友、柜台交给 actions.decide 挑出主键和副键；这里把对应的按钮摆进右下角。
 // 按钮 id 不变（#inspectPlace / #counter / #peerDuel / #challenge / #throwBall），键盘、手柄、测试都还认这些 id。
-const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',accept:'acceptAct'}
-export const PEER_REACH=48
-let actionPrev=null, actionNow={primary:null,chip:null}, focusPeer=false
+const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall'}
+let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
   // updateLife 每次会把柜台按钮重写成纯文字，所以还要看图标在不在。
@@ -581,33 +580,21 @@ function setLabel(el,icon,verb,detail) {
     el.append(small)
   }
 }
-function peerCandidate(s,me,x,y) {
-  const trip=s.scene.trip, peer=s.players[1-me], p=s.players[me]
-  // 单人模式的 AI 同伴一直跟在身边，不当目标（劲敌战照旧从手记里约）；好友离线、已有邀请、谁在对战都不显示。
-  if(!trip || s.solo || trip.bot || trip.invited || !peer || peer.offline || peer.region!==region) return null
-  if(p.battling || peer.battling || s.scene.busy || s.scene.lines[me]) return null
-  const d=Math.hypot(peer.pos[0]-x,peer.pos[1]-y)
-  return d<PEER_REACH ? {act:'duel',d,tier:1} : null
-}
 function layoutActions(s,me,x,y,dist,down,empty) {
-  const a=s.scene, cands=[]
+  const a=s.scene, peer=s.players[1-me]
   const fishing=!!a.lines[me]
-  if(interactPick && !fishing) cands.push({act:'interact',d:interactPick.d,tier:interactPick.talk?0:1})
-  const peer=peerCandidate(s,me,x,y)
-  if(peer) cands.push(peer)
-  if(target && !fishing) {
-    const rate=target[7], mine=target[12], throwable=!!rate && !empty
-    const live=inReach(target) && (down ? mine && throwable : true)
-    cands.push({act:down?'throw':'challenge',d:dist(target),tier:2,closest:!!down && live,
-      alt:!down && throwable && !target[9] ? 'throw' : null,alone:!live})
-  }
-  const counter=a.counter && !fishing ? (deskNear ? 'near' : 'far') : false
-  const r=actions.pickAction(cands,actionPrev,counter)
+  const r=actions.decide({
+    fishing,
+    // 和野生伙伴比时只有人和路牌按「说话」档（近 24 像素）；剧情地点和门、道具一档（近 12 像素）——
+    // 开场「芦苇中的小包」67 像素、身边的伙伴 48 像素，要让伙伴先上主键。
+    interact:interactPick && {act:'interact',d:interactPick.d,tier:interactPick.kind==='talk'||interactPick.kind==='sign'?0:1},
+    wild:target && {d:dist(target),reach:inReach(target),down,mine:target[12],rate:target[7],reason:target[9],empty},
+    peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
+      busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
+    counter:a.counter ? (deskNear ? 'near' : 'far') : false,
+  },actionPrev)
   actionPrev=r.primary
-  const invite=a.trip?.invited
-  if(invite && invite.host!==me && !fishing) { r.chip=null; r.primary='accept' }
   actionNow=r
-  focusPeer=r.primary==='duel'
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''
     if((el.dataset.slot||'')!==slot) {
@@ -621,8 +608,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     setLabel($('inspectPlace'),k.icon,interactPick.verb||k.verb,interactPick.detail||'')
   }
   if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.bag?'道具商店':'买'+a.counter):'商店','')
-  if(peer) setLabel($('peerDuel'),'duel','邀请对战',s.players[1-me].name||'')
-  if(r.primary==='accept') setLabel($('acceptAct'),'duel','接受邀请',invite.name||'')
+  if(r.chip==='duel') setLabel($('peerDuel'),'duel','邀请对战',peer.name||'')
   // 野生伙伴的名字、等级、成功率只在它占着主键或副键时显示，贴在动作键上面。
   if(r.primary!=='challenge' && r.primary!=='throw' && r.chip!=='challenge' && r.chip!=='throw') $('wildFocus').textContent=''
 }
@@ -717,14 +703,14 @@ export function mount(ui, transmit, message, sound, icon) {
   portrait=icon
   ui.innerHTML='<button id="atlas"><canvas width="150" height="90"></canvas><span></span></button>'+
     '<button id="tripButton" hidden></button><section id="requestBar" hidden><span id="requestText"></span>'+
-    '<button class="gold" id="acceptTrip">接受</button><button id="declineTrip">婉拒</button></section>'+
+    '<button class="gold" id="acceptTrip">接受<small class="keyHint">Y</small></button><button id="declineTrip">婉拒</button></section>'+
     '<button id="clock" aria-label="时间与背包"></button><button id="reel" hidden></button>'+
     '<button id="release" hidden>放生 · +5 金</button>'+
     '<button id="wildBook"></button><div class="stick" id="stick"><div></div></div>'+
     // 右下角的动作区：一个主键（data-slot=primary）+ 最多一个小副键（data-slot=chip），由 layoutActions 摆。
     '<section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid">'+
     '<button id="sneak">潜行</button>'+
-    '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="acceptAct" hidden></button>'+
+    '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button>'+
     '<button id="challenge" hidden><i></i><span>挑战</span></button>'+
     '<button id="throwBall" hidden><i></i><span>投球</span></button></div></section>'+
     '<dialog id="fieldSheet"><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
@@ -754,8 +740,6 @@ export function mount(ui, transmit, message, sound, icon) {
   $('challenge').onclick=()=>attempt('challenge')
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
-  // 好友发来邀请时，右下角的主键临时变成「接受」，和上方邀请条里的「接受」是同一个动作，拇指够得着。
-  $('acceptAct').onclick=()=>$('acceptTrip').click()
 }
 export function update(s,me) {
   state=s
@@ -1215,8 +1199,8 @@ export function draw(c,s,me,w,h,t) {
   // 想找目标看小地图或世界地图。
   const gp=goalPoint(s.scene.goal,region,map.gates)
   // 目标在别的区域时，感叹号挂在该走的出口路牌上。
-  // 目标在别处、感叹号挂在出口上时，进了屋（或就站在那个出口旁）它只是个小黄点，不抢动作键的风头。
-  const quiet=gp && !gp.here && (indoor || Math.hypot(gp.x-pos[me][0],gp.y-pos[me][1])<56)
+  // 商店里目标在别处、感叹号挂在出口上时，它只是个暗黄小点，不抢动作键和柜台的风头；别的屋子照旧是红色「!」。
+  const quiet=gp && !gp.here && !!index.shops?.includes(region)
   if(gp && gp.x>x-20 && gp.x<x+w+20 && gp.y>y && gp.y<y+h+50) goalBadge(c,gp.x,gp.y-(gp.here?0:12),t,quiet)
   // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
   s.players.forEach((p,k)=>{

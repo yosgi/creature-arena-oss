@@ -1460,6 +1460,10 @@ header.wallet strong::before {
 #requestBar span { flex:1 }
 #requestBar button { padding:6px 12px; font-size:15px; min-height:46px }
 #requestBar #acceptTrip { min-width:76px }
+/* 邀请只认 Y（键盘、手柄）或点按钮；触屏和同屏（同屏有自己的键位角标）不显示 Y。 */
+#acceptTrip .keyHint { margin-left:6px; padding:0 5px; border-radius:5px; font-size:11px; background:#122b41; color:#ffe58a }
+@media (pointer:coarse) { #acceptTrip .keyHint { display:none } }
+html[data-couch] #acceptTrip .keyHint { display:none }
 #fieldSheet[open]:has(#crew,#guide,#point) {
   width:min(94vw,427px); display:flex; flex-direction:column; overflow:hidden; padding:15px;
   background:linear-gradient(156deg,#24484c,#102932 70%); border-color:#cfb780

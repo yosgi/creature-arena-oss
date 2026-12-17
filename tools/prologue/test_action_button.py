@@ -17,57 +17,78 @@ class ActionButton(unittest.TestCase):
         self.assertEqual('', out.stderr)
         return json.loads(out.stdout)
 
-    # 候选：说话类 tier 0，门/道具/好友 tier 1，野生伙伴 tier 2。
+    # 候选：说话类 tier 0（按近 24 像素算），门和道具 tier 1（按近 12 像素算），野生伙伴 tier 2。
     PRELUDE = """
       const talk=d=>({act:'interact',d,tier:0}), door=d=>({act:'interact',d,tier:1})
-      const peer=d=>({act:'duel',d,tier:1})
       const wild=(d,o={})=>({act:'challenge',d,tier:2,...o})
       const down=(d,o={})=>({act:'throw',d,tier:2,closest:true,...o})
-      const P=(c,prev,counter)=>a.pickAction(c,prev,counter)
+      const P=(c,prev,counter,peer)=>a.pickAction(c,prev,counter,peer)
       const out=x=>console.log(JSON.stringify(x))
     """
 
     def test_priority(self):
         r = self.run_node(self.PRELUDE + """
           out([
-            P([talk(60),wild(10)]), P([door(60),wild(10)]), P([talk(60),door(20)]),
+            P([talk(60),wild(30)]), P([talk(40),wild(30)]), P([door(60),wild(10)]), P([door(35),wild(30)]),
             P([talk(30),down(20)]), P([talk(20),down(30)]), P([door(50),down(20)]),
             P([wild(30)]), P([down(30)]), P([]), P([wild(20,{alt:'throw'})]),
-            P([talk(40),wild(20,{alt:'throw'})])])
+            P([talk(40),wild(20,{alt:'throw'})]), P([door(60),wild(15,{alt:'throw'})]),
+            P([talk(10),wild(30,{alt:'throw'})]), P([{act:'interact',d:70,tier:0},wild(29)]), P([door(67),wild(48)])])
         """)
-        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[0])   # 人比伙伴优先，伙伴退成副键
-        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[1])   # 门和道具也比伙伴优先
-        self.assertEqual('interact', r[2]['primary'])
-        self.assertEqual({'primary': 'throw', 'chip': 'interact'}, r[3])       # 打趴的伙伴最近：投球压过说话
-        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[4])       # 不是最近的就不抢
-        self.assertEqual('throw', r[5]['primary'])
-        self.assertEqual({'primary': 'challenge', 'chip': None}, r[6])
-        self.assertEqual({'primary': 'throw', 'chip': None}, r[7])
-        self.assertEqual({'primary': None, 'chip': None}, r[8])
-        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[9])      # 能偷投：挑战 + 小副键投球
-        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[10])  # 有人在旁边时副键只放一件
+        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[0])   # 档次只是有限加成：60 像素外的人比不过 30 像素的伙伴
+        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[1])   # 人只远一点：人优先
+        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[2])   # 贴身的伙伴压过远处的门（A2）
+        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[3])   # 门近一些（加 12）：门
+        self.assertEqual({'primary': 'throw', 'chip': 'interact'}, r[4])       # 打趴的伙伴最近：投球
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[5])       # 不是最近的就不抢
+        self.assertEqual('throw', r[6]['primary'])
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[7])
+        self.assertEqual({'primary': 'throw', 'chip': None}, r[8])
+        self.assertEqual({'primary': None, 'chip': None}, r[9])
+        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[10])     # 能偷投：挑战 + 小副键投球
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[11])      # 人 40（按 16 算）比 20 的伙伴近：人；偷投仍在副键
+        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[12])     # A1：门在旁边也照样能偷投
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[13])      # A1：伙伴不是主键时副键是投球，不是挑战
+        self.assertEqual('challenge', r[14]['primary'])                        # A2：开场 29 像素的伙伴压过 70 像素外的地点
+        self.assertEqual('challenge', r[15]['primary'])                        # 实测开场：地点（一档）67 像素、伙伴 48 像素
+
+    def test_spot_still_reachable(self):
+        # 往剧情地点走：伙伴站在原地 25 像素外，地点从 90 走到 10 像素，地点要在走近时变成主键。
+        r = self.run_node(self.PRELUDE + """
+          let prev=null; const seq=[]
+          for(const ds of [90,70,50,40,30,20,10]) { const x=P([door(ds),wild(25)],prev); prev=x.primary; seq.push(prev) }
+          out(seq)
+        """)
+        self.assertEqual('challenge', r[0])
+        self.assertEqual('interact', r[-1])
+        self.assertIn('interact', r[3:6])
 
     def test_partner(self):
         r = self.run_node(self.PRELUDE + """
-          out([P([talk(40),peer(10)]), P([peer(20),wild(30)]), P([peer(30),wild(20)]),
-               P([peer(20),door(30)]), P([door(20),peer(30)]), P([peer(20)]),
-               P([talk(40),peer(10),wild(30)]), P([talk(40),peer(30),wild(10)])])
+          const ok={couch:false,solo:false,trip:{bot:false,invited:null,duelWait:0},me:{},peer:{region:3},region:3,busy:false,fishing:false,d:30}
+          const A=a.peerAvailable
+          out([P([],null,false,true), P([talk(40)],null,false,true), P([wild(30)],null,false,true),
+               P([talk(40),wild(30)],null,false,true), P([wild(30,{alone:true})],null,false,true),
+               A(ok), A({...ok,couch:true}), A({...ok,solo:true}), A({...ok,trip:{...ok.trip,bot:true}}),
+               A({...ok,trip:{...ok.trip,invited:{host:1}}}), A({...ok,trip:{...ok.trip,duelWait:12}}),
+               A({...ok,peer:{region:3,offline:true}}), A({...ok,peer:{region:4}}), A({...ok,peer:{region:3,battling:true}}),
+               A({...ok,d:60}), A({...ok,fishing:true}), a.PEER_REACH])
         """)
-        self.assertEqual({'primary': 'interact', 'chip': 'duel'}, r[0])        # 人、地点、路牌永远压过好友
-        self.assertEqual({'primary': 'duel', 'chip': 'challenge'}, r[1])       # 好友比伙伴近：邀请对战
-        self.assertEqual({'primary': 'challenge', 'chip': 'duel'}, r[2])       # 伙伴更近：伙伴优先
-        self.assertEqual('duel', r[3]['primary'])                              # 和门、道具同级按远近
-        self.assertEqual('interact', r[4]['primary'])
-        self.assertEqual({'primary': 'duel', 'chip': None}, r[5])
-        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[6])   # 副键先留给野生伙伴
-        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[7])
+        self.assertEqual({'primary': None, 'chip': 'duel'}, r[0])          # 好友只做副键，从不当主键
+        self.assertEqual({'primary': 'interact', 'chip': 'duel'}, r[1])
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[2])     # 身边有伙伴就不给好友
+        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[3])
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[4])     # 走远的伙伴也算有伙伴
+        self.assertTrue(r[5])
+        self.assertEqual([False] * 10, r[6:16])                            # 同屏、单人、AI、已有邀请、冷却、离线、不同区、对战中、太远、钓鱼
+        self.assertEqual(48, r[16])
 
     def test_no_flicker(self):
-        # 两件事轮流稍近一点（差 4 像素以内）：按钮锁在先选中的那件上，不来回跳；差得够多才换。
+        # 两件事轮流稍近一点：按钮锁在先选中的那件上，不来回跳；差得够多才换。
         r = self.run_node(self.PRELUDE + """
           let prev=null; const seq=[]
-          for(const [dp,dw] of [[20,30],[24,21],[21,24],[25,20],[22,23],[40,20]]) {
-            const x=P([peer(dp),wild(dw)],prev); prev=x.primary; seq.push(prev)
+          for(const [dd,dw] of [[30,20],[34,20],[30,22],[36,20],[40,20],[48,20]]) {
+            const x=P([door(dd),wild(dw)],prev); prev=x.primary; seq.push(prev)
           }
           let prev2=null; const seq2=[]
           for(const [dt,dd] of [[30,40],[33,30],[30,34],[38,30]]) {
@@ -75,9 +96,41 @@ class ActionButton(unittest.TestCase):
           }
           out([seq,seq2,a.KEEP_ACTION])
         """)
-        self.assertEqual(['duel'] * 5 + ['challenge'], r[0])
+        self.assertEqual(['interact'] * 5 + ['challenge'], r[0])
         self.assertEqual(['interact', 'interact', 'interact', 'interact'], r[1])
         self.assertEqual(12, r[2])
+
+    def test_decide(self):
+        # layoutActions 的完整决定（actions.decide）：邀请不改动作区、钓鱼时清空、柜台远近、好友规则。
+        r = self.run_node("""
+          const peer={couch:false,solo:false,trip:{bot:false,invited:null,duelWait:0},me:{},peer:{region:3},region:3,busy:false,fishing:false,d:30}
+          const invited={...peer,trip:{...peer.trip,invited:{host:1,ticket:3}}}
+          const wildT={d:15,reach:true,down:0,mine:false,rate:40,reason:'',empty:false}
+          const door={act:'interact',d:60,tier:1}
+          const D=o=>a.decide(o)
+          console.log(JSON.stringify([
+            D({interact:door,wild:wildT,peer}), D({interact:door,wild:wildT,peer:invited}),
+            D({interact:door,peer}), D({interact:door,peer:invited}), D({interact:door,peer:{...peer,couch:true}}),
+            D({interact:door,peer:{...peer,trip:{...peer.trip,duelWait:20}}}),
+            D({interact:door,wild:wildT,peer,fishing:true}), D({interact:{act:'interact',d:30,tier:1},counter:'near'}),
+            D({interact:{act:'interact',d:30,tier:1},counter:'far'}), D({counter:'far'}),
+            D({wild:{...wildT,down:17,mine:true,rate:64}}), D({wild:{...wildT,down:17,mine:false,rate:64}}),
+            D({wild:{...wildT,rate:40,empty:true}}), D({wild:{...wildT,rate:0,reason:'先对战'}})]))
+        """)
+        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[0])   # A1 + A2
+        self.assertEqual(r[0], r[1])                                         # 邀请不占动作区（A3）
+        self.assertEqual({'primary': 'interact', 'chip': 'duel'}, r[2])
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[3])        # 已有邀请：不再给邀请对战
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[4])        # 同屏不给（A4）
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[5])        # 冷却中不给（A4）
+        self.assertEqual({'primary': None, 'chip': None}, r[6])              # 钓鱼时动作区让给收线（A8）
+        self.assertEqual({'primary': 'counter', 'chip': 'interact'}, r[7])
+        self.assertEqual({'primary': 'interact', 'chip': 'counter'}, r[8])
+        self.assertEqual({'primary': None, 'chip': 'counter'}, r[9])
+        self.assertEqual({'primary': 'throw', 'chip': None}, r[10])
+        self.assertEqual({'primary': 'throw', 'chip': None}, r[11])          # 好友打趴的：灰的，只在没别的事时出现
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[12])      # 没球了：不给偷投
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[13])
 
     def test_interact_target_is_sticky(self):
         r = self.run_node("""
@@ -138,6 +191,7 @@ class Wiring(unittest.TestCase):
     def test_buttons_live_in_the_dock(self):
         src = (WEB / 'field.js').read_text(encoding='utf-8')
         dock = src[src.index('id="actionDock"'):src.index('</section>', src.index('id="actionDock"'))]
+        self.assertNotIn('acceptAct', src)
         for name in ('inspectPlace', 'counter', 'peerDuel', 'challenge', 'throwBall', 'sneak'):
             self.assertIn('id="%s"' % name, dock)
         css = (WEB / 'style.css').read_text(encoding='utf-8')
@@ -147,10 +201,13 @@ class Wiring(unittest.TestCase):
     def test_pad_and_keys(self):
         game = (WEB / 'game.js').read_text(encoding='utf-8')
         pad = game[game.index('const PAD_KEYS'):game.index(']\n', game.index("['Start'"))]
-        self.assertIn("['A', ['reel', 'acceptTrip', 'primary'", pad)
+        self.assertIn("['A', ['reel', 'primary', 'go', 'ok']]", pad)   # A 永远不接邀请
         self.assertIn("['X', ['reel', 'chip']]", pad)
-        self.assertNotIn("'Y'", pad)
+        self.assertIn("['Y', ['acceptTrip']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
+        self.assertIn("if (k === 'y') tapIf('acceptTrip')", game)
+        self.assertIn("if (e.y) tapIf('acceptTrip')", game)
+        self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
 
 
 if __name__ == '__main__':

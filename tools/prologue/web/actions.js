@@ -2,39 +2,45 @@
 // 最多再带一个小副键。纯逻辑（挑选、描边颜色）和描边的绘制都在这里，field.js 只负责收集候选和摆按钮。
 //
 // 候选 cand = { act, d, tier, closest?, alt?, alone? }
-//   act     'interact' | 'duel' | 'challenge' | 'throw'（field.js 里分别对应 #inspectPlace / #peerDuel / #challenge / #throwBall）
+//   act     'interact' | 'challenge' | 'throw'（field.js 里对应 #inspectPlace / #challenge / #throwBall）
 //   d       到玩家的像素距离
-//   tier    0 = 人、剧情地点、路牌（能「说话」的）；1 = 门、道具、树石、钓鱼点、好友；2 = 野生伙伴
-//   closest 自己打趴、能投球的野生伙伴：只要它是最近的，就压过说话
-//   alt     野生伙伴同时还能做的第二件事（站着但能潜行偷投 → 'throw'），做副键
+//   tier    0 = 人、路牌；1 = 剧情地点、门、道具、树石、钓鱼点；2 = 野生伙伴
+//   closest 自己打趴、能投球的野生伙伴：只要它是最近的，就压过别的
+//   alt     野生伙伴同时还能做的第二件事（站着但能潜行偷投 → 'throw'）
 //   alone   看得见但现在做不了（走远了、好友打趴的）：只在身边没有别的事时才显示（灰的），给个「靠近」提示
 //
 // 规则：
-//   1. 人 / 地点 / 路牌 压过 门和道具，门和道具压过野生伙伴。
-//   2. 打趴的伙伴能投球时，只有它是最近的东西才压过说话（也压过门和道具）。
-//   3. 好友（邀请对战）和门、道具同级按远近；好友只在比野生伙伴近时才压过它。
-//   4. 上一次选中的那件事在比较距离时少算 KEEP_ACTION 像素，两件事距离差不多时按钮不来回跳。
-//   副键：主键是野生伙伴时放它的第二件事（偷投）；否则放身边的野生伙伴；再没有就放次优的那件事（比如好友）。
+//   1. 档次只是有限的距离加成，不是绝对优先：人 / 路牌按近 24 像素算，剧情地点、门和道具按近 12 像素算，野生伙伴不加。
+//      所以贴在身边的伙伴压得过七八十像素外的门或地点；走近那个地点，它又会变回主键。
+//   2. 打趴的伙伴能投球时按实际远近比：它最近就压过别的。
+//   3. 上一次选中的那件事少算 KEEP_ACTION 像素，两件事距离差不多时按钮不来回跳。
+//   副键：野生伙伴能偷投时副键总是「投球」（它是主键时主键是「挑战」）；它不是主键时副键是它的动作；
+//        它是主键、又没有偷投时，副键放另一件事。
+//   好友的「邀请对战」只做副键，而且只在身边没有野生伙伴、副键空着时出现（见 peerAvailable）。
 //   商店里的「自助柜台」就在里屋的台子上：站到台前它是主键；离得远只做一个不显眼的小副键。
+//   好友发来的邀请不占动作区：只能点邀请条上的按钮，或按 Y 接受（键盘和手柄都是）。
 
 export const KEEP_ACTION = 12
+export const TIER_BONUS = [24, 12, 0]
 
-export function pickAction(cands, prev = null, counter = false) {
-  const live = cands.filter(c => c && !c.alone)
-  const pool = live.length ? live : cands.filter(c => c && c.alone).slice(0, 1)
-  const d = c => c.d - (c.act === prev ? KEEP_ACTION : 0)
-  const wildVsPeer = (a, b) => (a.act === 'duel' && b.tier === 2) || (b.act === 'duel' && a.tier === 2)
-  const byDistance = (a, b) => a.closest || b.closest || a.tier === b.tier || wildVsPeer(a, b)
-  const beats = (a, b) => byDistance(a, b) ? d(a) < d(b) || (d(a) === d(b) && a.tier < b.tier) : a.tier < b.tier
-  const order = [...pool].sort((a, b) => a.tier - b.tier || d(a) - d(b))
-  // 打擂台：赢过其余所有候选的那件；三件互相克制时退回按档次、再按远近。
+export function pickAction(cands, prev = null, counter = false, peer = false) {
+  const all = cands.filter(Boolean)
+  const live = all.filter(c => !c.alone)
+  const pool = live.length ? live : all.filter(c => c.alone).slice(0, 1)
+  const raw = c => c.d - (c.act === prev ? KEEP_ACTION : 0)
+  const score = c => raw(c) - (TIER_BONUS[c.tier] ?? 0)
+  const beats = (a, b) => {
+    const [x, y] = a.closest || b.closest ? [raw(a), raw(b)] : [score(a), score(b)]
+    return x < y || (x === y && a.tier < b.tier)
+  }
+  const order = [...pool].sort((a, b) => score(a) - score(b) || a.tier - b.tier)
   const best = order.find(a => pool.every(b => b === a || beats(a, b))) || order[0] || null
+  const wild = pool.find(c => c.tier === 2)
   let chip = null
   if (best) {
     const rest = order.filter(c => c !== best)
-    // 副键优先留给野生伙伴：身边有伙伴时总能一键挑战或投球（好友的劲敌战手记里也能约）。
-    const wild = rest.find(c => c.tier === 2)
-    chip = best.alt || wild?.act || rest[0]?.act || null
+    if (wild) chip = wild.alt || (best === wild ? rest[0]?.act : wild.act) || null
+    else chip = rest[0]?.act || null
   }
   let primary = best ? best.act : null
   // 柜台：站到柜台前（counter === 'near'）才是主键，原来的主键退成副键；
@@ -43,7 +49,36 @@ export function pickAction(cands, prev = null, counter = false) {
     chip = primary || chip
     primary = 'counter'
   } else if (counter && !chip) chip = 'counter'
+  if (peer && !chip && !all.some(c => c.tier === 2)) chip = 'duel'
   return { primary, chip }
+}
+
+// 好友能不能当副键「邀请对战」：同屏（couch）不给（手记里照样能约）；单人的 AI 同伴、好友离线、已有邀请、
+// 冷却中（婉拒或过期后 30 秒，服务端也拦）、谁在对战、自己在钓鱼、离得远都不给。
+export const PEER_REACH = 48
+export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishing, d }) {
+  if (couch || solo || fishing || busy || !trip || trip.bot || trip.invited || trip.duelWait > 0) return false
+  if (!peer || peer.offline || peer.region !== region || me?.battling || peer.battling) return false
+  return d < PEER_REACH
+}
+
+// 野生伙伴目标 → 候选。t：{ d, reach, down, mine, rate, reason, empty }。
+export function wildCandidate(t) {
+  if (!t) return null
+  const throwable = !!t.rate && !t.empty
+  const live = !!t.reach && (t.down ? !!t.mine && throwable : true)
+  return { act: t.down ? 'throw' : 'challenge', d: t.d, tier: 2, closest: !!t.down && live,
+    alt: !t.down && throwable && !t.reason ? 'throw' : null, alone: !live }
+}
+
+// 动作区的完整决定（field.js 的 layoutActions 只负责收集输入和摆按钮）：
+//   o.interact  互动目标的候选（或 null）    o.wild  wildCandidate 的输入（或 null）
+//   o.peer      peerAvailable 的输入（或 null）  o.counter  'near' | 'far' | false   o.fishing  正在钓鱼
+// 钓鱼时动作区整个让给收线 / 放生按钮。
+export function decide(o, prev = null) {
+  if (o.fishing) return { primary: null, chip: null }
+  const cands = [o.interact, wildCandidate(o.wild)].filter(Boolean)
+  return pickAction(cands, prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
 }
 
 // 互动键候选（field.js 的 offer）按 kind 决定按钮上的动词、图标和描边的形状、颜色。
@@ -94,8 +129,9 @@ function canvas(old, w, h) {
 function dilate(into, from, w, h, r, color) {
   const g = into.getContext('2d')
   g.globalCompositeOperation = 'source-over'
-  g.clearRect(0, 0, into.width, into.height)
-  for (const [x, y] of RING) g.drawImage(from, Math.round(x * r), Math.round(y * r))
+  // 只处理用得到的 w×h 一块（画布会被更大的目标撑大，没必要每次清整张）。from 的整张在 traceOutline 里清过，位移时不会带进旧像素。
+  g.clearRect(0, 0, w, h)
+  for (const [x, y] of RING) g.drawImage(from, 0, 0, w, h, Math.round(x * r), Math.round(y * r), w, h)
   g.globalCompositeOperation = 'source-in'
   g.fillStyle = color
   g.fillRect(0, 0, w, h)
@@ -120,7 +156,7 @@ export function traceOutline(c, drawOn, box, color, paint, alpha = 1, key = null
     tmp = canvas(tmp, w, h)
     const out = id ? canvas(null, w, h) : (shared = canvas(shared, w, h))
     const o = out.getContext('2d')
-    o.clearRect(0, 0, out.width, out.height)
+    o.clearRect(0, 0, w, h)
     dilate(tmp, src, w, h, halo, '#0b1a22')
     o.globalAlpha = .85
     o.drawImage(tmp, 0, 0)

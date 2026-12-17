@@ -291,6 +291,10 @@ DUEL=dict(id='duel',kind='duel',name='劲敌对战')
 # 枫桥站台长椅上约的劲敌战：规则和手记里的「劲敌对战」一样，只是真实胜负另记进纪念册。
 BENCH_DUEL=dict(id='bench_duel',kind='duel',name='站台长椅的劲敌战')
 DUELS={'duel':DUEL,'bench_duel':BENCH_DUEL}
+DUEL_COOLDOWN=30
+def plain_duel(invite):
+    # 野外随手约的劲敌战（不是根桥、铁索桥那样的剧情战，也不是长椅）。
+    return invite['id']=='duel' and not invite.get('rival2') and not invite.get('rival3')
 SKILLS={'rock':'碎岩','lamp':'照明','ford':'渡水','reed':'寻物'}
 TRAILS={k:plan_trail(k) for k,v in SPOTS.items() if v['kind']=='elite'}
 CLUES={
@@ -393,6 +397,8 @@ class Expedition:
         self.panel=[None,None]
         self.offline=[False,False]
         self.invite=None
+        # 劲敌战邀请被婉拒或过期后，30 秒内不能再约（两人一组，只有一对）。客户端的动作键也看 duelWait 藏起来。
+        self.duel_cool=0
         self.markers=[None,None]
         self.next_ai=48
         self.sky_step=-1
@@ -956,7 +962,9 @@ class Expedition:
                 or type(value[1])!=bool or v['until']<=self.now):return
         if value[1] and v['host']==i:return
         self.invite=None
-        if not value[1]:return self.announce('邀请已取消。')
+        if not value[1]:
+            if plain_duel(v):self.duel_cool=self.now+DUEL_COOLDOWN
+            return self.announce('邀请已取消。')
         if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
         # 第四章：接受时再查一遍（发起人的托球可能已经结束、同伴可能还没答应雾港规矩）。
         if v['id'] not in DUELS and not self.ch4_team_ok(v['host'],v['id'],i):
@@ -1122,7 +1130,9 @@ class Expedition:
             self.flags['bridge']='山脊石桥已连通。腕力从对岸跑了过来。'
             self.announce(self.flags['bridge'])
             for i in range(2):self.record(i,self.flags['bridge'])
-        if self.invite and self.invite['until']<=self.now:self.invite=None
+        if self.invite and self.invite['until']<=self.now:
+            if plain_duel(self.invite):self.duel_cool=self.now+DUEL_COOLDOWN
+            self.invite=None
         for i,wait in enumerate(self.lurk):
             if not wait:continue
             key,until,spot=wait
@@ -1159,7 +1169,10 @@ class Expedition:
         elif action=='resolve':self.resolve(i,value)
         elif action=='dismiss':self.panel[i]=None
         elif action=='shortcut':self.travel_track(i,value)
-        elif action=='duel':self.request(i,'duel')
+        elif action=='duel':
+            # 动作键 / 手记里的普通劲敌战：婉拒或过期后冷却 30 秒（剧情里的劲敌战不受影响）。
+            if self.now<getattr(self,'duel_cool',0):return self.notice(i,'刚约过劲敌战，过一会儿再邀请吧。')
+            self.request(i,'duel')
         elif action=='reply':self.reply(i,value)
         elif action=='mark':
             p=self.players[i]
@@ -1234,7 +1247,7 @@ class Expedition:
                     roads=[n for n,(key,*_) in enumerate(TRACKS) if self.open_track(key)],
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
-                    invited=invitation,clue=self.last_clue(i),visited=self.visited[i],
+                    invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),

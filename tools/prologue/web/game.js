@@ -1308,12 +1308,13 @@ window.onkeydown = (e) => {
     $('clock').click()
     return
   }
-  // 野外的单一动作键：E 或空格做主键上的事，F 做小副键上的事。钓鱼时 E / 空格照旧收线；有好友邀请时先接受。
-  if ((k === 'e' || k === ' ' || k === 'f') && $('actionDock') && !ui.querySelector('dialog[open]')) {
+  // 野外的单一动作键：E 或空格做主键上的事，F 做小副键上的事。钓鱼时 E / 空格照旧收线。
+  // 好友的邀请只认 Y（或点邀请条），免得按空格投球时误接了邀请。
+  if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
-    if (k !== 'f' && !$('reel').hidden) $('reel').click()
-    else if (k !== 'f' && pad.visible($('acceptTrip'))) $('acceptTrip').click()
+    if (k === 'y') tapIf('acceptTrip')
+    else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
@@ -1505,11 +1506,13 @@ function tapIf(id) {
 // 顺序和 padField 一致：同一个键按列表找第一个看得见的按钮；那个按钮已被别的键占了就不再标（比如收线时 X 和 A 都是收线）。
 // 野外四个面板：手记、队伍、背包、地图。Start 打开第一个，菜单里肩键依次翻。
 const PANELS = ['tripButton', 'wildBook', 'clock', 'atlas']
-// 野外只剩一个动作键：A 是主键（对话、查看、进门、挑战、投球……），X 是小副键。Y 不再单独管对战。
+// 野外只剩一个动作键：A 是主键（对话、查看、进门、挑战、投球……），X 是小副键。
+// 好友的邀请只认 Y 接受、B 婉拒，A 永远不会误接邀请。
 const PAD_KEYS = [
-  ['A', ['reel', 'acceptTrip', 'primary', 'go', 'ok']],
+  ['A', ['reel', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
   ['X', ['reel', 'chip']],
+  ['Y', ['acceptTrip']],
   ['LB', ['sneak']],
   ['Start', PANELS],
 ]
@@ -1548,9 +1551,10 @@ function padHint(root, text) {
 }
 function padField(p) {
   const e = p.press
-  if (e.a) tapIf('reel') || tapIf('acceptTrip') || tapIf('primary') || tapIf('go') || tapIf('ok')
+  if (e.a) tapIf('reel') || tapIf('primary') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('chip')
+  if (e.y) tapIf('acceptTrip')
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
