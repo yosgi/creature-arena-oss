@@ -44,8 +44,9 @@ BOSS_STATES = (None, 'won', 'cut')
 # 鸣霆出现后至少留这么久（秒），并且留到这场雷雨结束后再过 LEGEND_MARGIN 秒。
 LEGEND_STAY = 360
 LEGEND_MARGIN = 240
-# 单人第三次劲敌战：劲敌在峡谷练出来的三只（形态, 等级）。按 balance_report 的 rival3 探针调过。
-RIVAL_TEAM = (('stormwolf', 21), ('stormcrest', 21), ('elekid', 20))
+# 单人第三次劲敌战：劲敌在峡谷练出来的三只（形态, 等级）。按 balance_report 的 rival3 探针调过（约 79%；
+# 把电击怪换成电击兽会掉到 35% 上下，等级只差一两级影响很小）。
+RIVAL_TEAM = (('stormwolf', 23), ('stormcrest', 23), ('elekid', 22))
 
 
 def fresh_state():
@@ -127,14 +128,14 @@ def register(j):
     spot = j.spot
     # 峡谷道馆：阵容见 docs/content_expansion_plan.md M5；rec 是 balance_report.py 用的推荐等级。
     spot(GYM, Z('room.gorge_gym'), 5, 4, '峡谷道馆', 'gym', 'stormfang', 22, terrain='electric',
-         ally='stormcrest', bench=['dodrio', 'electrode'], bench_level=21, power=1.6, badge='峡谷徽章', rec=22)
+         ally='stormcrest', bench=['dodrio', 'electrode'], bench_level=20, power=0.85, badge='峡谷徽章', rec=22)
     # 精英 3 只（每片野外一只）。power 按 balance_report.py --battles 调过（单人 50–84%）。
     for key, zid, form, x, y, lv, land, power, hint in [
-            ('elite_gorge', 'thunder_gorge', 'stormfang', 10, 38, 22, 'electric', 2.4,
+            ('elite_gorge', 'thunder_gorge', 'stormfang', 10, 38, 22, 'electric', 1.25,
              '岩壁上有几道很深的爪痕，焦黑的边上还冒着细细的烟。'),
-            ('elite_cliff', 'cliff_wind', 'stormray', 48, 12, 21, 'electric', 2.6,
+            ('elite_cliff', 'cliff_wind', 'stormray', 48, 12, 21, 'electric', 1.8,
              '风道里飘着一小团低低的乌云，云下的石头是湿的。'),
-            ('elite_lab', 'lab_yard', 'electrode', 52, 36, 21, 'electric', 2.6,
+            ('elite_lab', 'lab_yard', 'electrode', 52, 36, 21, 'electric', 3.6,
              '断墙根下滚着几颗烧焦的小螺丝，地上有一圈圈被电过的印子。')]:
         z = Z(zid)
         spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=j.POOLS[z][1], hint=hint, power=power, rec=lv)
@@ -167,7 +168,7 @@ def register(j):
     # 传说「鸣霆」：雷雨时出现在雷鸣峡谷顶（Field.ch5_legend_ready），要有人查完 A 线。
     j.LEGENDS[LEGEND] = ('雷雨中的峡谷顶', '雨帘里站着一只高原羚似的伙伴，角上挂着一圈雷环，翅膀像两片雷云。')
     spot(LEGEND, Z('thunder_gorge'), 56, 11, j.LEGENDS[LEGEND][0], 'legend', LEGEND, 24,
-         terrain='electric', ally='stormcrest', power=1.5, rec=24)
+         terrain='electric', ally='stormcrest', power=2.0, rec=24)
     # 剧情地点。
     spot('xm_camp', Z('thunder_gorge'), 22, 20, '归巢会的峡谷营地', 'story')
     spot('a_nest', Z('thunder_gorge'), 12, 33, '岩架上的空鸟巢', 'story')
@@ -261,11 +262,29 @@ class ChapterFive:
         return self.seen[i].get(k) == '胜利'
 
     def ch5_goal_spot(self, i, k):
-        """营地要两条线都查完：还没查完时指向自己缺的第一条线索。"""
-        if k == 'xm_camp' and not self.ch5_lines_done():
+        """营地要两条线都查完：还没查完时指向自己缺的线索。指线索时先指本片野外（含屋子）里缺的那条。"""
+        if k in CLUES or (k == 'xm_camp' and not self.ch5_lines_done()):
             ev = self.ch5['evidence'][i]
-            return next((c for c in CLUES if c not in ev), k)
+            missing = [c for c in CLUES if c not in ev]
+            if k in CLUES:
+                missing = [c for c in missing if not self.ch5_goal_done(i, c)] or missing
+            from journey import SPOTS
+            room = [c for c in missing if SPOTS[c]['z'] == self.players[i]['region']]
+            here = [c for c in missing if self.ch5_home(c) == self.ch5_home_of(i)]
+            return (room or here or missing or [k])[0]
         return k
+
+    def ch5_home(self, key):
+        """地点所在的野外（屋子算它门口的那片）。"""
+        from journey import SPOTS
+        from regions import OUTDOORS, ROOMS
+        z = SPOTS[key]['z']
+        return z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
+
+    def ch5_home_of(self, i):
+        from regions import OUTDOORS, ROOMS
+        z = self.players[i]['region']
+        return z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
 
     # ---- 鸣霆 ----
     def ch5_storm_left(self):
@@ -333,7 +352,7 @@ class ChapterFive:
                 return FUSEBOX_CUT, [], ''
             if ch['boss'] == 'won':
                 return FUSEBOX_WON, [], ''
-            if BOSS in self.busy_sites:
+            if self.ch5_boss_busy():
                 return FUSEBOX_BUSY, [], ''
             return FUSEBOX, [['cut', '拉下总闸']], ''
         if key == 'rival3':
@@ -360,7 +379,7 @@ class ChapterFive:
             return self.ch5_take(i, key)
         if key == 'xm_camp' and cmd == 'tell' and ch['incident'] is None and self.ch5_lines_done():
             return self.ch5_incident(i)
-        if key == 'fusebox' and cmd == 'cut' and ch['boss'] is None and BOSS not in self.busy_sites:
+        if key == 'fusebox' and cmd == 'cut' and ch['boss'] is None and not self.ch5_boss_busy():
             ch['boss'] = 'cut'
             for seat in self.ch5_seats():
                 self.record(seat, CUT_LOG)
@@ -368,6 +387,11 @@ class ChapterFive:
         if key == 'rival3' and cmd == 'duel' and ch['rival']['state'] != 'done':
             # 标记跟着邀请走到 Trial 上：拒绝、过期、被挡下时自然就没有这场对战。
             return self.request(i, 'duel', rival3=True)
+
+    def ch5_boss_busy(self):
+        """有人正在和编号 07 对战，或者约编号 07 的邀请还没回复：这时不能拉闸。"""
+        invite = self.invite
+        return BOSS in self.busy_sites or (isinstance(invite, dict) and invite.get('id') == BOSS)
 
     def ch5_take(self, i, key):
         ev = self.ch5['evidence'][i]

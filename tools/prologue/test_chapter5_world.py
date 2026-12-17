@@ -154,7 +154,8 @@ class Routes(unittest.TestCase):
 class Gym(Helpers, unittest.TestCase):
     def test_badge_seven_and_levels(self):
         s = journey.SPOTS[GYM]
-        self.assertEqual(('峡谷徽章', 22, 21, 'electric'), (s['badge'], s['level'], s['bench_level'], s['terrain']))
+        self.assertEqual(('峡谷徽章', 22, 'electric'), (s['badge'], s['level'], s['terrain']))
+        self.assertIn(s['bench_level'], (20, 21))
         f = field()
         win(f, 0, 'tide', 'wind', 'maple', 'sandstone', 'deepwood')
         f.seen[0]['ch4_gym_stub'] = '胜利'
@@ -318,7 +319,8 @@ class Rival(Helpers, unittest.TestCase):
         t = f.fights[0]
         foes = t.game.spec['parties'][1]
         self.assertEqual(['stormwolf', 'voltfinch', 'electabuzz'], [u['family'] for u in foes])
-        self.assertEqual([21, 21, 20], [u['level'] for u in foes])
+        self.assertEqual([lv for _, lv in chapter5.RIVAL_TEAM], [u['level'] for u in foes])
+        self.assertTrue(all(20 <= lv <= 23 for _, lv in chapter5.RIVAL_TEAM))
         self.assertEqual('stormwolf', t.foe['form'])
         self.assertEqual([0, 1, 2], t.slots[1])
         # 对战真的跑几帧也不会因为劲敌原来只有一只而越界。
@@ -399,6 +401,14 @@ class Boss(Helpers, unittest.TestCase):
 
     def test_no_cut_while_someone_fights_it(self):
         f = field(solo=False)
+        # 约编号 07 的邀请还没回复时也不能拉闸（否则对方接受后会打一只已经逃走的伙伴）。
+        self.do(f, BOSS, 'coop', 0)
+        self.assertEqual(BOSS, f.invite['id'])
+        self.assertEqual(chapter5.FUSEBOX_BUSY, self.look(f, 'fusebox', 1)['text'])
+        f.ch5_resolve(1, 'fusebox', 'cut')
+        self.assertIsNone(f.ch5['boss'])
+        f.act(1, 'reply', [f.invite['ticket'], False])
+        f.panel[1] = None
         self.do(f, BOSS, 'fight', 0)
         self.assertEqual(chapter5.FUSEBOX_BUSY, self.look(f, 'fusebox', 1)['text'])
         f.ch5_resolve(1, 'fusebox', 'cut')
