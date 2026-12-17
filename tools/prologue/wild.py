@@ -134,7 +134,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.hooked = set()
         # 每座位最近一次得到伙伴（收服、邀请同行……）：客户端据此弹出收服奖励。
         self.gains = [None,None]
-        self.gain_serial = 0
+        self.gain_serial = Random().randrange(1<<20)
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None,None]
         self.init_skills()
@@ -262,6 +262,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         del self.wild[m['id']]
 
     def stop(self,i):
+        line=self.life.lines[i]
+        if line and line['phase']=='fight':
+            # 剧情传送、约战开场等把拉线打断：说一声，不发收获。
+            self.notice(i,'钓线断了，它游走了。')
         self.panel[i]=None
         self.life.talk[i] = self.life.lines[i] = None
         self.walk_to[i] = None

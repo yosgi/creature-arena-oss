@@ -620,7 +620,7 @@ export function mount(ui, transmit, message, sound, icon) {
 }
 // 收服奖励：大号弹窗。第一次自己收服、伙伴册新物种、闪光、稀有更隆重；点一下或几秒后自动收起，不挡操作。
 // 投球（events）、邀请同行和礼物（gain）都走这里。
-const KICKER={befriend:'愿意同行！',gift:'新伙伴加入',fish:'钓到了伙伴！'}
+const KICKER={befriend:'愿意同行！',gift:'新伙伴加入'}
 function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source}){
   let box=document.getElementById('catchReward')
   if(!box){

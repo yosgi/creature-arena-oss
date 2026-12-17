@@ -21,7 +21,7 @@ FULL = 1000
 LIFT, GRAVITY, VMAX = 3, 3, 36
 # 服务端最多比墙钟多收这么多拍（服务端时钟每拍 75 ms，跳着走）。
 LEAD = 8
-# 客户端一直不回传（断线、切后台）时，墙钟过了 MAX_TICKS 再等这么久就按「松开」补齐判定。
+# 客户端一直不回传（切后台、网络卡住）时，墙钟过了 MAX_TICKS 再等这么久就按「松开」补齐判定。
 SLACK = 2.5
 # 一个输入包最多带的拍数（24 拍 = 1.2 秒）。
 BATCH = 24
@@ -62,6 +62,8 @@ class Reel:
         self.progress = start
         self.t = 0
         self.result = None
+        # 服务端已经算过的每一拍按没按（'0' / '1'），重连的客户端照着补齐画面。
+        self.holds = []
 
     def rand(self, n):
         self.x = xorshift(self.x)
@@ -77,6 +79,7 @@ class Reel:
         self.wait -= 1
         s = self.speed * (2 if self.fast else 1)
         self.fish += max(-s, min(s, self.target - self.fish))
+        self.holds.append('1' if hold else '0')
         self.vel = max(-self.vmax, min(self.vmax, self.vel + (self.lift if hold else -self.gravity)))
         self.zone += self.vel
         if self.zone < 0:

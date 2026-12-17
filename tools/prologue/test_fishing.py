@@ -220,6 +220,7 @@ class FishingField(unittest.TestCase):
         self.assertEqual(v['game']['seed'], line['seed'])
         self.assertEqual(v['game']['p'], line['params'])
         self.assertEqual(v['game']['ack'], 0)
+        self.assertEqual(v['game']['holds'], '')
         # 好友看得到浮漂在拉线，但拿不到种子；收获在服务端，客户端不知道。
         other = self.f.view(1)['lines'][0]
         self.assertEqual(other['phase'], 'fight')
@@ -282,6 +283,7 @@ class FishingField(unittest.TestCase):
             self.life.budget[0] = fishing.BUDGET
             self.f.act(0, 'fish', [line['id'], start, BATCH, (1 << BATCH) - 1])
         self.assertEqual(sim.t, LEAD)
+        self.assertEqual(self.f.view(0)['lines'][0]['game']['holds'], '1' * LEAD)
         # 跳拍的包丢掉；重叠的部分不能改写已经算过的拍子。
         self.f.now += 1
         self.life.budget[0] = fishing.BUDGET

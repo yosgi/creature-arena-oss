@@ -1729,6 +1729,8 @@ function padInput(p) {
     padHint(null, '')
     return padField(p)
   }
+  // 菜单或对话框盖住时松开收线，免得按着 A 打开菜单后一直算「按住」。
+  field.reelHold(false)
   if (padWalking) {
     padWalking = false
     stick = null

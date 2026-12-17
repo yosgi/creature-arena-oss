@@ -199,6 +199,8 @@ export function update(mine, haul) {
     if (!game || game.id !== lineKey(mine)) {
       game = { id: lineKey(mine), sim: new Reel(mine.game.seed, mine.game.p), hist: [], ack: 0, dt: mine.game.dt,
         startLocal: now() - mine.game.at }
+      // 重连时服务端已经算过一段：照它记下的按 / 松先补齐，画面和判定保持一致。
+      for (const c of mine.game.holds || '') { const h = c === '1' ? 1 : 0; game.hist.push(h); game.sim.step(h) }
       holding = false
       beep?.('signature')
       navigator.vibrate?.(60)

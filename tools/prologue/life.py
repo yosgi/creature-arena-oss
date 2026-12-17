@@ -1,6 +1,6 @@
 """Local life in a shared exploration room. Time skips never advance combat or respawns."""
 from math import dist, atan2, pi
-from random import Random
+from random import Random, SystemRandom
 
 import fishing
 from field_data import FORMS
@@ -123,10 +123,11 @@ class Life:
         self.talk = [None,None]
         self.ticket = 0
         # 钓鱼：抛竿编号、拉线输入的令牌桶、最近一次收获（客户端弹小卡片）。
-        self.casts = 0
+        # 编号从随机数起：服务端重启、读档后不会和客户端记着的旧编号撞上（不影响其他随机数）。
+        self.casts = SystemRandom().randrange(1<<20)
         self.budget = [fishing.BUDGET]*2
         self.hauls = [None,None]
-        self.hauls_serial = 0
+        self.hauls_serial = SystemRandom().randrange(1<<20)
         self.found = set()
         self.votes = [None,None]
 
@@ -357,7 +358,7 @@ class Life:
                    nib=[round(n-c,3) for n in l['nibbles']],bite=round(l['bite']-c,3),win=l['window'])
         if mine and l['phase']=='fight':
             out['game'] = dict(seed=l['seed'],p=l['params'],ack=l['sim'].t,dt=fishing.DT,
-                               at=round(f.now-l['start'],3))
+                               at=round(f.now-l['start'],3),holds=''.join(l['sim'].holds))
         return out
 
     def view(self,f,i):
