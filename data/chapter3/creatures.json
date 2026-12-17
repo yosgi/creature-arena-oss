@@ -385,7 +385,8 @@
             "role": "ranged",
             "preferred_range": 140,
             "move_overrides": {
-              "ch3_glyph_beam": "ch3_stele_ray"
+              "ch3_glyph_beam": "ch3_stele_ray",
+              "ch3_sand_script": "ch3_glyph_beam"
             },
             "radius_mult": 1.2
           }
@@ -443,7 +444,8 @@
             "role": "support",
             "preferred_range": 130,
             "move_overrides": {
-              "ch3_vine_strings": "ch3_puppet_lash"
+              "ch3_vine_strings": "ch3_puppet_lash",
+              "ch3_bark_curse": "ch3_vine_strings"
             },
             "radius_mult": 1.2
           }
@@ -1105,7 +1107,7 @@
     "stelewyrm": {
       "moves": [
         "ch3_stele_ray",
-        "ch3_sand_script"
+        "ch3_glyph_beam"
       ],
       "signature": "ch3_glyph_storm",
       "partner_skill": "ch3_stone_gaze",
@@ -1127,7 +1129,7 @@
     "groveward": {
       "moves": [
         "ch3_puppet_lash",
-        "ch3_bark_curse"
+        "ch3_vine_strings"
       ],
       "signature": "ch3_mimic_grove",
       "partner_skill": "ch3_tangle_roots",
