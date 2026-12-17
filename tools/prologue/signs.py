@@ -61,6 +61,8 @@ class Signposts:
             p['face'] = 4
         if z not in self.signs[i]:
             self.signs[i].add(z)
+            # 解锁路牌是关键时刻：rooms.py 看到 want_save 就立刻存一次档。
+            self.want_save = True
             # 解锁卡片由客户端根据 signs 的变化弹出，这里只记进手记。
             self.record(i, '解锁了' + SIGNS[z][3] + '，可以从地图快速旅行。')
             self.changes[i] += 1

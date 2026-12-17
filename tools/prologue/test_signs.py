@@ -49,6 +49,7 @@ class SignTest(unittest.TestCase):
         self.assertEqual(f.walk_to[0][1], ('sign', 5))
         self.run_until_idle(0)
         self.assertIn(5, f.signs[0])
+        self.assertTrue(f.want_save)
         self.assertNotIn(5, f.signs[1])
         self.assertIn('风车草原路牌', f.log[0][-1])
         self.assertEqual(f.view(0)['signs'], [5, TOWN])
