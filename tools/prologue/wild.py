@@ -20,10 +20,16 @@ POPULATION = 36
 WILD_HEALTH = .75
 from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
-                        CHAPTER1_SPECIES,CHAPTER1_LEVELS,CHAPTER1_AGGRESSIVE,GATE_CLEARANCE)
+                        CHAPTER1_SPECIES,CHAPTER1_LEVELS,CHAPTER1_AGGRESSIVE,GATE_CLEARANCE,
+                        CHAPTER3_LEVELS,CHAPTER3_AGGRESSIVE)
 from journey import Expedition, SPOTS, TRACKS,traits
 # 第一章的剧情：迷路的伙伴、两颗蛋、守着树洞的獾（chapter1.py）。
 from chapter1 import ChapterOne
+# 第三章的剧情：不肯上场的伙伴、两座道馆的馆主、碑文与碑王、第二次劲敌战、千年心木（chapter3.py）。
+from chapter3 import ChapterThree
+# 第一、三章的物种按自己的等级带出生；好斗的不在小镇和通路旁边出生、游荡。
+SPECIES_LEVELS = {**CHAPTER1_LEVELS, **CHAPTER3_LEVELS}
+AGGRESSIVE = CHAPTER1_AGGRESSIVE | CHAPTER3_AGGRESSIVE
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
 from regions import SIGNS
@@ -94,7 +100,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterThree):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -140,6 +146,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         self.init_journey(seed)
         self.init_signs()
         self.init_ch1()
+        self.init_ch3()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         for z,zone in enumerate(ZONES):
             if zone.get('ambusher'):
@@ -157,15 +164,18 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         if zone.get('night_key')==key and hasattr(self,'sky') and not self.life.night(self.now):
             # 夜行的雾翅蛾：白天抽到它就再抽一次（开局的保底位不受影响）。
             key = self.rng.choices(POOLS[z],WEIGHTS)[0]
-        if key in CHAPTER1_AGGRESSIVE and not calm_spot(z,spot):
+        if key in AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
             options = [q for q in SITES[z] if calm_spot(z,q)]
             if options:
-                spot = list(self.rng.choice(options))
+                # 从几个候选里挑离本区其他伙伴最远的那个，免得挤在一起。
+                others = [m['home'] for m in self.local[z].values()]
+                picks = [self.rng.choice(options) for _ in range(12)]
+                spot = list(max(picks, key=lambda q: min((math.dist(q,h) for h in others), default=0)))
             else:
                 key = POOLS[z][0]
         # 第一章物种按自己的等级带（枫铃鼠 6–9……红枫鹿 10），家乡物种按区域的等级带。
-        band = CHAPTER1_LEVELS.get(key, zone['wild'])
+        band = SPECIES_LEVELS.get(key, zone['wild'])
         self.wild[self.serial] = dict(id=self.serial, region=z, key=key, home=spot, pos=list(spot), face=0,
             level=self.rng.randint(*band), rank=POOLS[z].index(key) if key in POOLS[z] else 4,
             until=0, down=0, down_by=None, wary=0, velocity=(0,0), next=self.now+self.rng.uniform(1,5))
@@ -622,7 +632,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         dest = [x+vx*dt,y+vy*dt]
         walls = self.wild_walls(m['region'])
         # 第一章的好斗物种追人也不会追到出入口跟前（验收第 5 条）。
-        calm = m['key'] not in CHAPTER1_AGGRESSIVE or calm_spot(m['region'],dest)
+        calm = m['key'] not in AGGRESSIVE or calm_spot(m['region'],dest)
         if calm and self.now < m['until'] and clear(dest,m['region'],walls) and visible(m['pos'],dest,m['region'],walls):
             m['pos'] = dest
         else:
@@ -667,6 +677,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         self.tick_trip()
         self.tick_skills()
         self.tick_ch1()
+        self.tick_ch3()
         for i,p in enumerate(self.players):
             x,y = p['pos']
             z=p['region']

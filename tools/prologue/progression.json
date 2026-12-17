@@ -6,7 +6,9 @@
   },
   "evolution": {
     "default": [5, 10],
-    "families": {"hollowbadger": [11], "crimsonhart": [12]}
+    "families": {"hollowbadger": [11], "crimsonhart": [12],
+      "mossback": [15], "dunemole": [14], "terracot": [15], "glyphsnake": [17], "barkling": [16],
+      "hoppip": [14, 18], "bellsprout": [15, 20], "ekans": [16], "spearow": [15], "ledyba": [16]}
   },
   "stat_growth": {
     "step": 0.02,
@@ -16,6 +18,7 @@
   },
   "legend_tiers": {
     "mew": [[2, 14]],
-    "ho-oh": [[2, 14]]
+    "ho-oh": [[2, 14]],
+    "elderheart": [[0, 18]]
   }
 }

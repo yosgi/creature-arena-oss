@@ -84,7 +84,7 @@ class Layout(unittest.TestCase):
     def test_ids_and_shape(self):
         self.assertEqual(['maple_wood', 'orchard_slope', 'maple_bridge'], [a['id'] for a in ZONES[12:15]])
         self.assertEqual(['枫树林', '果园坡', '枫桥镇'], NAMES[12:15])
-        self.assertEqual(['room.homing_tent', 'room.maple_gym'], WORLD['regionIds'][-2:])
+        self.assertEqual(['room.homing_tent', 'room.maple_gym'], [r for r in WORLD['regionIds'] if r in ('room.homing_tent', 'room.maple_gym')])
         self.assertEqual([TOWNLET, TOWNLET], [ROOMS[TENT-OUTDOORS][0], ROOMS[GYM-OUTDOORS][0]])
         for z in NEW:
             rows = MAPS[z]['rows']

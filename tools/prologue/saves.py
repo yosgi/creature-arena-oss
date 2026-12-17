@@ -125,7 +125,10 @@ def snapshot(r):
         skills=f.skill_state(),
         # 第一章剧情（chapter1.py）：迷路的伙伴、救助站的蛋（eggs.shelter）和小满的蛋（eggs.xiaoman）分开存。
         # 新加的字段，旧存档没有时读成初始状态，不需要升版本。
-        chapter1=f.ch1_state()))
+        chapter1=f.ch1_state(),
+        # 第三章剧情（chapter3.py）：不肯比赛的陶俑兵（按人）、三方对话（按人）、第二次劲敌战的结果和下一站提示。
+        # 同样是新加的字段，旧存档没有时读成初始状态，存档仍是 v2。
+        chapter3=f.ch3_state()))
 
 
 def checkpoint(r):
@@ -188,6 +191,8 @@ def restore(r,key):
     f.load_skills(v.get('skills'))
     # 旧存档没有 chapter1：剧情从头开始，两颗蛋都在原来的位置。
     f.load_ch1(v.get('chapter1'))
+    # 旧存档没有 chapter3：第三章从头开始。
+    f.load_ch3(v.get('chapter3'))
     try:
         f.unstick()
     except Exception:

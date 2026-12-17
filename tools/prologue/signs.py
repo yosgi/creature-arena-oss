@@ -7,6 +7,7 @@ from field_data import POOLS, CRUSH_GAP
 from journey import SPOTS, STEPS, heading
 from regions import ZONES
 import chapter1
+import chapter3
 
 # 站在路牌这么近（像素）就能直接查看，否则先走过去。
 SIGN_REACH = 46
@@ -159,16 +160,22 @@ class Signposts:
     def goal(self, i):
         """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。
 
-        在第一章的区域（含帐篷、道馆）里时，先指第一章的目标；家乡的目标都做完了也接着指第一章。"""
+        在第一、三章的区域（含帐篷、道馆）里时，先指本章的目标；家乡的目标都做完了，接着指第一章，再指第三章。"""
         z = self.players[i]['region']
         home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
         ch1 = self.ch1_goals(i)
-        k = ch1[0] if ch1 and ZONES[home].get('chapter') else None
-        k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None)
+        ch3 = self.ch3_goals(i)
+        chapter = ZONES[home].get('chapter')
+        local = ch3 if chapter == 3 else ch1 if chapter == 1 else []
+        k = local[0] if local else None
+        k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None) \
+            or (ch3[0] if ch3 else None)
         if not k:
             return None
-        if k in chapter1.GOALS:
+        if k in chapter1.GOALS and k not in chapter3.GOALS:
             k = self.ch1_goal_spot(i, k)
+        elif k in chapter3.GOALS:
+            k = self.ch3_goal_spot(i, k)
         s = SPOTS[k]
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
         step = next((n for n in STEPS.get(k, []) if n not in self.flags), None)

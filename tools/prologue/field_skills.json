@@ -41,6 +41,12 @@
     {"id": 24, "z": "maple_wood", "x": 58, "y": 33, "kind": "smash", "purpose": "cache", "inside": [59, 35], "reward": ["balls", 2]},
     {"id": 25, "z": "orchard_slope", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["bread", 1]},
     {"id": 26, "z": "orchard_slope", "x": 8, "y": 40, "kind": "smash", "purpose": "cache", "inside": [6, 41], "reward": ["bait", 1]},
-    {"id": 27, "z": "maple_bridge", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["coins", 15]}
+    {"id": 27, "z": "maple_bridge", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["coins", 15]},
+    {"id": 28, "z": "deepwood", "x": 6, "y": 6, "kind": "cut", "purpose": "habitat", "inside": [6, 4]},
+    {"id": 29, "z": "deepwood", "x": 20, "y": 39, "kind": "cut", "purpose": "cache", "inside": [20, 41], "reward": ["balls", 2]},
+    {"id": 30, "z": "elder_heart", "x": 55, "y": 37, "kind": "cut", "purpose": "cache", "inside": [56, 39], "reward": ["bread", 1]},
+    {"id": 31, "z": "wind_stones", "x": 8, "y": 38, "kind": "smash", "purpose": "cache", "inside": [6, 39], "reward": ["coins", 20]},
+    {"id": 32, "z": "wind_stones", "x": 55, "y": 8, "kind": "smash", "purpose": "cache", "inside": [56, 6], "reward": ["bait", 1]},
+    {"id": 33, "z": "sand_halls", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["balls", 3]}
   ]
 }
