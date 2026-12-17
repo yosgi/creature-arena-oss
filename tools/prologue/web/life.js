@@ -124,7 +124,7 @@ export function facade(art,room) {
   const {rect:r,oval:o,line:l}=art
   const dark='#3a2734',light='#ffe7a3'
   const tint=({'room.lab':'#227980','room.photo_studio':'#713650','room.tackle_shop':'#255f81','room.bakery':'#bc4831',
-    'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e'})[room]
+    'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32'})[room]
   if(!tint) return
   if(['room.tackle_shop','room.bakery','room.herbalist'].includes(room)) {
     r(-35,-37,70,11,dark)
@@ -151,6 +151,10 @@ export function facade(art,room) {
     // 枫叶：五个小瓣加叶柄。
     for(let j=0;j<5;j++){const g=j*1.26-1.57;o(Math.cos(g)*4,-47+Math.sin(g)*4,3,3,'#ffd27a')}
     l(0,-44,0,-38,light,2)
+  } else if(room==='room.lane_seven') {
+    // 柿子巷七号：一颗柿子，门牌「7」缺了一角。
+    o(0,-45,6,5,'#e8742c');r(-3,-51,6,2,'#4f6b2a');r(-1,-53,2,3,'#4f6b2a')
+    for(const x of [-38,32]) {o(x+5,-12,4,4,'#e8742c');o(x+11,-10,4,4,'#d9622b')}
   } else if(room==='room.herder_hut') {
     for(let j=-1;j<=1;j++) o(j*4,-47,4,4,'#fffcea')
     o(0,-44,4,4,dark);r(-2,-45,1,1,light);r(1,-45,1,1,light)
@@ -218,6 +222,27 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       for(let j=0;j<5;j++)oval(u-19+Math.sin(j*2)*22,v-84+Math.cos(j*3)*8,16,11,['#c9532a','#e39a35','#a8382a'][j%3])
     }
     objects.push([v,()=>{
+      // ---- 第二章 ----
+      const pin=()=>{if(!s.done){const top=v-(k==='ahe_mother'?44:24)+bob*2;glow(u,top,9,'#ffce86aa');rect(u-1,top-4,2,8,'#ffce86');rect(u-4,top-1,8,2,'#ffce86')}}
+      if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);pin();return}
+      if(k==='old_mailbox'){
+        rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
+        rect(u-8,v-14,16,3,'#4a8a7a');oval(u+4,v-4,1.5,1.5,'#d9a13b');pin();return
+      }
+      if(k==='ticket_window'){
+        rect(u-14,v-30,28,30,'#352536');rect(u-12,v-28,24,26,'#2f6b5e');rect(u-9,v-24,18,9,'#bfe6e0')
+        rect(u-16,v-34,32,6,'#b2462e');rect(u-4,v-12,8,3,'#f6e6c2');pin();return
+      }
+      if(k==='platform_bench'){
+        rect(u-16,v-10,32,4,'#985337');rect(u-16,v-16,32,3,'#985337');rect(u-14,v-6,3,6,'#352536');rect(u+11,v-6,3,6,'#352536')
+        if(trip.evidence?.length)for(const [n,h] of trip.evidence.entries())rect(u-10+n*10,v-14,7,5,h==='mailbox'?'#f5dca1':'#e8742c')
+        pin();return
+      }
+      if(k==='letter_pile'){
+        for(let j=0;j<6;j++)rect(u-14+(j%3)*9,v-6-Math.floor(j/3)*5,9,5,j%2?'#f5e6c8':'#e8d6b0')
+        rect(u-3,v-14,8,5,'#fff6dc');oval(u+1,v-12,1.5,1.5,'#b2462e')
+        pin();return
+      }
       if(k==='lost_prints0'||k==='lost_prints1'){
         // 小爪印：一串朝下一处线索的方向。
         const a=s.angle??0, ca=Math.cos(a), sa=Math.sin(a)
