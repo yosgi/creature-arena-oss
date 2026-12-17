@@ -239,3 +239,13 @@ class NoGoalArrow(unittest.TestCase):
         self.assertEqual(1, len(calls), calls)
         self.assertIn('队友', calls[0])
         self.assertIn('goalBadge(', src)
+
+
+class NoFakeCreatures(unittest.TestCase):
+    """天气层不画假的伙伴：下雨时灯塔门口那三只摆设皮卡丘点不了、也不是野生个体，玩家看了困惑。
+    雨天真正的皮丘由服务端（wild.py 的 rain_pichu）赶到那一格，照常能挑战、能抓。"""
+
+    def test_weather_layer_draws_no_decorative_pikachu(self):
+        src = (Path(__file__).resolve().parent / 'web/life.js').read_text(encoding='utf-8')
+        self.assertNotIn('ids.pikachu', src)
+        self.assertNotIn('rainPichu', src)
