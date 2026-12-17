@@ -40,6 +40,8 @@ WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_S
 WORLD['signs'] = [list(s) for s in SIGNS]
 # 夜行物种的出生点（regions 的 night_perch 周围 3 格），第一次用到时算好。
 PERCHES = {}
+# 夜行物种在 night_perch 一带最多聚几只（评审 C10）。
+PERCH_CAP = 3
 # 区域外观（地面、树、粒子、配乐家族）和大地图格子，客户端按属性画，不再按下标写死（regions.LOOKS）。
 WORLD['looks'] = [zone_look(z) for z in range(OUTDOORS)]
 # 大地图上每条通路的弯曲量，和 links 一一对应。
@@ -170,10 +172,15 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
             key = self.rng.choices(POOLS[z],WEIGHTS)[0]
         if not asked and zone.get('night_perch') and key==zone.get('night_key'):
             # 钟表鸮守着旧信号塔、毛球绕着枫桥站门口的灯：夜行物种只在自己那一格附近出生（评审 C8）。
+            # 离门口至少 3 格，不堵在站门、塔门前；同一片最多 PERCH_CAP 只，满了就换成本区别的物种（评审 C10）。
             px,py = zone['night_perch']
-            near = PERCHES.setdefault(z,[q for q in SITES[z] if max(abs(cell(q)[0]-px),abs(cell(q)[1]-py))<=3])
-            if near:
+            near = PERCHES.setdefault(z,[q for q in SITES[z] if max(abs(cell(q)[0]-px),abs(cell(q)[1]-py))<=6
+                                         and not near_gate(z,*cell(q),3)])
+            crowd = sum(m['key']==key for m in self.local[z].values())
+            if near and crowd < PERCH_CAP:
                 spot = list(self.rng.choice(near))
+            else:
+                key = self.rng.choice([k for k in POOLS[z] if k!=key])
         if key in ROAMING_AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
             options = [q for q in SITES[z] if calm_spot(z,q)]
@@ -183,6 +190,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
                 key = POOLS[z][0]
         # 第一章物种按自己的等级带（枫铃鼠 6–9……红枫鹿 10），家乡物种按区域的等级带。
         band = SPECIES_LEVELS.get(key, zone['wild'])
+        if key == zone.get('night_key') and zone.get('town') and zone.get('night_perch'):
+            # 小镇里的夜行物种（枫桥站外的毛球）跟着小镇的等级带，不比镇上别的伙伴高一截（评审 C10）。
+            band = zone['wild']
         self.wild[self.serial] = dict(id=self.serial, region=z, key=key, home=spot, pos=list(spot), face=0,
             level=self.rng.randint(*band), rank=POOLS[z].index(key) if key in POOLS[z] else 4,
             until=0, down=0, down_by=None, wary=0, velocity=(0,0), next=self.now+self.rng.uniform(1,5))

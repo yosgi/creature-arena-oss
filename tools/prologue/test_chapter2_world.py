@@ -22,7 +22,7 @@ from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE,
 from rooms import Room
 from test_chapter1_world import Helpers, field, gate, walk, worst
 from trials import Trial
-from wild import WORLD, calm_spot
+from wild import WORLD, calm_spot, PERCH_CAP
 
 LANE, WASTE, TOWNLET = Z('persimmon_lane'), Z('railside_waste'), Z('maple_bridge')
 STATION, TOWER, HOME7 = Z('room.maple_station'), Z('room.signal_tower'), Z('room.lane_seven')
@@ -163,7 +163,9 @@ class Pools(unittest.TestCase):
         tx, ty = ZONES[WASTE]['night_perch']
         for m in owls:
             x, y = cell(m['home'])
-            self.assertLessEqual(max(abs(x-tx), abs(y-ty)), 3, (x, y))
+            # 塔下 6 格以内，但不堵在塔门口（评审 C10）。
+            self.assertLessEqual(max(abs(x-tx), abs(y-ty)), 6, (x, y))
+            self.assertFalse(near_gate(WASTE, x, y, 3), (x, y))
 
     def test_venonat_outside_the_station_at_night(self):
         """评审 C8：毛球夜里在枫桥站外出现，白天不在枫桥镇。"""
@@ -175,7 +177,22 @@ class Pools(unittest.TestCase):
         self.assertTrue(bugs)
         for m in bugs:
             x, y = cell(m['home'])
-            self.assertLessEqual(max(abs(x-32), abs(y-15)), 4, (x, y))
+            self.assertLessEqual(max(abs(x-32), abs(y-15)), 6, (x, y))
+            # 不堵在站门口，等级跟着小镇（评审 C10）。
+            self.assertFalse(near_gate(TOWNLET, x, y, 3), (x, y))
+            self.assertLessEqual(m['level'], ZONES[TOWNLET]['wild'][1])
+        # 站外最多聚 PERCH_CAP 只。
+        f.local[TOWNLET].clear()
+        for _ in range(40):
+            m = f.spawn(TOWNLET, list(SITES[TOWNLET][0]))
+            f.local[TOWNLET][m['id']] = m
+        self.assertLessEqual(sum(m['key'] == 'venonat' for m in f.local[TOWNLET].values()), PERCH_CAP)
+
+    def test_lane_pool_has_seven_species(self):
+        # 评审 C11：柿子巷七个保底位各不相同，稀有位是蒸汽蜗（不是好斗物种，可以进小镇）。
+        lane = POOLS[LANE]
+        self.assertEqual(7, len(set(lane)))
+        self.assertEqual('steamsnail', lane[5])
 
 
 class Encounters(Helpers, unittest.TestCase):
