@@ -344,7 +344,7 @@ function backpack() {
     '<h3 class="areaTime">'+title(region)+'　<span id="bagTime">'+life.clockLabel(a.minutes)+'</span></h3>'+
     '<div id="exits"></div><section id="camp"><button id="morning">睡到早上</button><button id="evening">等到夜里</button></section>'+
     '<p id="invitation"></p><section id="prefs"></section>'
-  // 设置区由 game.js 填（音乐、音量、一直跑、电视模式），它管本地存储。
+  // 设置区由 game.js 填（音乐、音量、电视模式），它管本地存储。
   dispatchEvent(new CustomEvent('prologue:prefs',{detail:$('prefs')}))
   if(a.bag) inventory(a)
   localStops(a)
@@ -556,7 +556,7 @@ export function mount(ui, transmit, message, sound, icon) {
     '<button id="release" hidden>放生 · +5 金</button>'+
     '<button id="inspectPlace" hidden></button><button id="wildBook"></button><div class="stick" id="stick"><div></div></div>'+
     '<section class="catchControls"><div id="wildFocus"></div><div class="row">'+
-    '<button id="sneak">潜行</button><button id="run" aria-pressed="false" title="一直跑">跑</button></div>'+
+    '<button id="sneak">潜行</button></div>'+
     '<div class="row"><button id="challenge">对战</button>'+
     '<button class="gold" id="throwBall"><i></i><span>投球</span></button></div></section>'+
     '<dialog id="fieldSheet"><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
@@ -1038,15 +1038,11 @@ export function draw(c,s,me,w,h,t) {
   if(!indoor && wet)fx.rain(c,view,dt,wet)
   const tv=document.documentElement.classList.contains('tv')
   const room=edgeRoom(view)
-  // 故事目标：在画面里时头顶一个红色「!」，跑出画面（或在别的区域）时画面边缘一个红色箭头。
+  // 故事目标：只在画面里时头顶一个红色「!」。不再在画面边缘画一直指着目标的红箭头（玩家觉得打扰），
+  // 想找目标看小地图或世界地图。
   const gp=goalPoint(s.scene.goal,region,map.gates)
-  if(gp){
-    // 目标在别的区域时，感叹号挂在该走的出口路牌上。
-    if(gp.x>x-20 && gp.x<x+w+20 && gp.y>y && gp.y<y+h+50) goalBadge(c,gp.x,gp.y-(gp.here?0:12),t)
-    const label='! '+(gp.here?s.scene.goal.name+' '+Math.round(Math.hypot(gp.x-pos[me][0],gp.y-pos[me][1])/16)+'m':'去'+title(gp.to))
-    // 本区目标按头顶感叹号的位置算，感叹号露在画面里就不再画箭头。
-    edgeArrow(c,view,gp.x,gp.here?gp.y-30:gp.y,'#ff6b5c',label,t,tv,room)
-  }
+  // 目标在别的区域时，感叹号挂在该走的出口路牌上。
+  if(gp && gp.x>x-20 && gp.x<x+w+20 && gp.y>y && gp.y<y+h+50) goalBadge(c,gp.x,gp.y-(gp.here?0:12),t)
   // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
   s.players.forEach((p,k)=>{
     // 同屏双人时两人总在屏幕上（合屏或分屏），不需要箭头。
@@ -1149,7 +1145,7 @@ function partyPage(){
   $('boxTab').onclick=()=>{group='box';detail=-1;partyPage()}
   $('sortTeam').onclick=()=>{group='team';detail=-1;send('team',['auto']);partyPage()}
   if(!list.length)$('wildList').innerHTML='<p class="emptyBox">队伍满员后，新伙伴会来到这里。</p>'
-  else if(group==='team'&&team.length>3)$('wildList').insertAdjacentHTML('beforeend','<p class="emptyBox">对战时由前三只出场，用「上移」调整顺序。</p>')
+  else if(group==='team'&&team.length>3)$('wildList').insertAdjacentHTML('beforeend','<p class="emptyBox">对战时由前三只出场，用「上移」「下移」调整顺序。</p>')
   list.forEach(n=>{
     const m=book[n], btn=document.createElement('button')
     btn.className='monRow'+(detail===n?' viewed':'')
@@ -1174,12 +1170,14 @@ function partyPage(){
   })
   $('wildList').scrollTop=scroll
   if(detail>=0){
-    $('profile').innerHTML=memberInfo(detail)+(group==='team'?'<div class="tripTabs"><button id="earlier">上移</button><button id="deposit">寄存到电脑箱</button></div>':
+    $('profile').innerHTML=memberInfo(detail)+(group==='team'?'<div class="tripTabs"><button id="earlier">上移</button><button id="later">下移</button><button id="deposit">寄存到电脑箱</button></div>':
       (team.length===6?'<small>队伍已满，先寄存一位伙伴。</small>':''))
     if(group==='team'){
       $('earlier').disabled=team.indexOf(detail)===0
+      $('later').disabled=team.indexOf(detail)===team.length-1
       $('deposit').disabled=team.length===1
       $('earlier').onclick=()=>send('team',['up',detail])
+      $('later').onclick=()=>send('team',['down',detail])
       $('deposit').onclick=()=>send('team',['box',detail])
     }
   }

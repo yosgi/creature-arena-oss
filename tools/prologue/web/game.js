@@ -277,36 +277,16 @@ function setTv(mode) {
   window.prologueTv?.()
   try { if (couchSeat) parent.prologueTv?.() } catch {}
 }
-// 一直跑：本地记住的设置为准；没有记过就跟着服务端（存档里也有一份）。
+// 跑步已去掉（玩家觉得多余、别扭）：界面上没有「跑」按钮和「一直跑」设置，Shift、左摇杆、摇杆推到底都不再加速。
+// 以前存档里开着「一直跑」的，进野外时关掉一次。服务端的 run 字段保留，老客户端照样能连。
 let runSynced = false
-function runPref() {
-  const v = safeGet('prologue.run')
-  return v === '1' ? true : v === '0' ? false : null
-}
-function toggleRun() {
-  if (state?.scene.kind !== 'field') return
-  const next = !state.players[me].run
-  remember('prologue.run', next ? '1' : '0')
-  runSynced = true
-  send('run', next)
-  toast(next ? '一直跑 · 开' : '一直跑 · 关')
-  beep(next ? 720 : 520, 0.05)
-}
+function toggleRun() {}
 function syncRun() {
   if (runSynced || state?.scene.kind !== 'field') return
   runSynced = true
-  const want = runPref()
-  if (want !== null && want !== !!state.players[me].run) send('run', want)
+  if (state.players[me]?.run) send('run', false)
 }
-function runIndicator() {
-  const el = $('run'), p = state.players[me]
-  if (!el) return
-  el.onclick = toggleRun
-  const on = !!p.run || touchDash
-  if (el.getAttribute('aria-pressed') !== String(on)) el.setAttribute('aria-pressed', on)
-  // 潜行优先：潜行时跑步不生效，标记变灰。
-  el.classList.toggle('muted', !!p.sneak)
-}
+function runIndicator() {}
 let prefsBox = null
 function refreshPrefs() {
   if (prefsBox?.isConnected) fillPrefs(prefsBox)
@@ -314,11 +294,9 @@ function refreshPrefs() {
 function fillPrefs(box) {
   prefsBox = box
   const vol = Math.round(audio.getVolumes().master * 100)
-  const run = state?.scene.kind === 'field' ? !!state.players[me].run : !!runPref()
   box.innerHTML = '<h3>设置</h3>' +
     (couchSeat === 2 ? '' : '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>') +
     '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
-    '<div class="prefRow"><span>一直跑<small>Shift · 手柄按下左摇杆 · 摇杆推到底</small></span><button id="prefRun" aria-pressed="' + run + '">' + (run ? '开' : '关') + '</button></div>' +
     '<div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>'
   if ($('prefMusic')) $('prefMusic').onclick = () => setMusic(!enabled)
   const step = (d) => {
@@ -331,7 +309,6 @@ function fillPrefs(box) {
   $('volUp').onclick = () => step(0.1)
   $('volDown').disabled = vol <= 0
   $('volUp').disabled = vol >= 100
-  $('prefRun').onclick = () => { toggleRun(); setTimeout(refreshPrefs, 150) }
   $('prefTv').onclick = () => {
     const order = ['auto', 'on', 'off']
     setTv(order[(order.indexOf(tvPref()) + 1) % 3])
@@ -1223,7 +1200,7 @@ function steer() {
     down('s', 'arrowdown') - down('w', 'arrowup'),
   ]
   if (dx || dy || walking) {
-    send('axis', touchDash && stick && (dx || dy) ? [dx, dy, 1] : [dx, dy])
+    send('axis', [dx, dy])
     walking = !!(dx || dy)
   }
 }
@@ -1232,10 +1209,6 @@ window.onkeydown = (e) => {
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
-  if (k === 'shift' && $('throwBall') && !ui.querySelector('dialog[open]')) {
-    if (!e.repeat) toggleRun()
-    return
-  }
   if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
     $('tripButton').click()
     return
@@ -1438,7 +1411,6 @@ const PAD_KEYS = [
   ['X', ['reel', 'throwBall']],
   ['Y', ['challenge']],
   ['LB', ['sneak']],
-  ['L3', ['run']],
   ['Start', PANELS],
 ]
 let badged = []
@@ -1480,8 +1452,6 @@ function padField(p) {
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('throwBall')
   if (e.y) tapIf('challenge')
-  // 按下左摇杆切换「一直跑」。
-  if (e.l3) toggleRun()
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
@@ -1778,8 +1748,14 @@ function tutorialTick() {
   if (kind === 'field' && pos) {
     tutFrom ??= pos.slice()
     if (Math.hypot(pos[0] - tutFrom[0], pos[1] - tutFrom[1]) > 24) tut.step({ type: 'move' })
+    // 走动时卡片变淡，停下 0.6 秒后恢复。
+    const now = performance.now()
+    if (tutLast && Math.hypot(pos[0] - tutLast[0], pos[1] - tutLast[1]) > 1) tutMovedAt = now
+    tutLast = pos.slice()
+    root.classList.toggle('tut-dim', now - tutMovedAt < 600)
   }
 }
+let tutLast = null, tutMovedAt = -1e9
 
 // 浏览器要求先有一次用户操作才能出声：第一次点击或按键时解锁音频。
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (enabled) audio.unlock() }, { once: true, capture: true })

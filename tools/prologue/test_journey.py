@@ -153,6 +153,34 @@ class Journey(unittest.TestCase):
         self.assertEqual(len(f.books[0]),8)
         self.assertEqual(f.party[1],[0])
 
+    def test_moving_up_and_down_never_duplicates(self):
+        """「上移」以前会把同一只伙伴写进两格；上移、下移都只是和相邻的一位互换。"""
+        f=self.f
+        for n in range(1,6):f.add_mon(0,member('pichu',n,9))
+        self.assertEqual(f.party[0],[0,1,2,3,4,5])
+        f.act(0,'team',['up',3])
+        self.assertEqual(f.party[0],[0,1,3,2,4,5])
+        f.act(0,'team',['down',3])
+        self.assertEqual(f.party[0],[0,1,2,3,4,5])
+        f.act(0,'team',['up',1])
+        self.assertEqual(f.party[0],[1,0,2,3,4,5])
+        self.assertEqual(f.players[0]['slot'],1)
+        f.act(0,'team',['down',5])
+        f.act(0,'team',['up',1])
+        self.assertEqual(f.party[0],[1,0,2,3,4,5])
+        for _ in range(10):f.act(0,'team',['up',5])
+        self.assertEqual(f.party[0],[5,1,0,2,3,4])
+        self.assertEqual(sorted(f.party[0]),list(range(6)))
+
+    def test_load_repairs_a_party_with_duplicates(self):
+        f=self.f
+        for n in range(1,4):f.add_mon(0,member('pichu',n,9))
+        f.party[0]=[2,2,1,99,'x',1,0]
+        f.party[1]=[]
+        f.clean_party()
+        self.assertEqual(f.party[0],[2,1,0])
+        self.assertEqual(f.party[1],[0])
+
     def test_legends(self):
         f=self.f
         self.do('spring','help')

@@ -193,6 +193,7 @@ def restore(r,key):
     f=g.field=Field(g.players,g.solo)
     for i,p in enumerate(g.players):p.update(first[i])
     for k,x in v['data'].items():setattr(f,k,x)
+    f.clean_party()
     # 纪念册（v2 追加字段）：旧存档没有，坏数据按空册处理。
     f.keepsakes=clean_keepsakes(v['data'].get('keepsakes'))
     for k,x in v['life'].items():setattr(f.life,k,x)

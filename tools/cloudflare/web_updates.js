@@ -12,6 +12,7 @@
       offline: "暂时无法确认最新版，当前版本仍可继续游玩。",
       notes: "本次更新", missing: "这个版本没有附上更新说明。",
       check: "正在检查版本…",
+      explore: "自由探索 · 开放世界 →",
     },
     en: {
       version: "Version", unknown: "Unlabeled", latest: "You’re on the latest version",
@@ -22,11 +23,13 @@
       offline: "Couldn’t verify the latest version. You can keep playing this build.",
       notes: "What changed", missing: "No release notes were provided for this build.",
       check: "Checking for updates…",
+      explore: "Open-world adventure →",
     },
   };
 
   document.body.insertAdjacentHTML("beforeend", `
     <button id="arena-version" type="button" hidden></button>
+    <a id="arena-explore" href="/prologue/" hidden></a>
     <dialog id="arena-update" aria-labelledby="arena-update-title" aria-describedby="arena-update-status">
       <div class="arena-update-content">
         <h2 id="arena-update-title"></h2>
@@ -44,6 +47,8 @@
       </div>
     </dialog>`);
   const badge = document.querySelector("#arena-version");
+  // 主菜单右下角的入口：进开放世界（/prologue/）。和版本按钮一样只在主菜单显示，进了对战就藏起来。
+  const explore = document.querySelector("#arena-explore");
   const dialog = document.querySelector("#arena-update");
   const title = dialog.querySelector("h2");
   const builds = dialog.querySelector("#arena-builds");
@@ -77,6 +82,8 @@
     const words = text[locale];
     const available = latest && latest.source_commit !== current.source_commit;
     badge.hidden = !menu;
+    explore.hidden = !menu;
+    explore.textContent = text[locale].explore;
     badge.textContent = words.version + " " + short(current.source_commit) + (available ? " · " + words.available : "");
     title.textContent = updated ? words.updated : available ? words.available : latest ? words.latest : words.details;
     builds.textContent = words.running + " " + short(current.source_commit) +

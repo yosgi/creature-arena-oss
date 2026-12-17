@@ -463,8 +463,12 @@ class Expedition:
             op,n=v
             if op=='box' and n in team and len(team)>1:team.remove(n)
             elif op=='up' and n in team and team.index(n):
+                # 和前一位互换。（以前写成 team[j-1],team[j]=team[j],n，两格都成了 n，队伍里出现两只一样的伙伴。）
                 j=team.index(n)
-                team[j-1],team[j]=team[j],n
+                team[j-1],team[j]=team[j],team[j-1]
+            elif op=='down' and n in team and team.index(n)<len(team)-1:
+                j=team.index(n)
+                team[j],team[j+1]=team[j+1],team[j]
             elif op=='in' and n not in team:
                 if len(team)>=6:return self.notice(i,'队伍已满，先寄存一只吧。')
                 team.append(n)
@@ -474,6 +478,15 @@ class Expedition:
             else:return
         mon=book[team[0]]
         self.players[i].update(slot=team[0],lead=mon['form'],shiny=mon.get('shiny',False),scale=mon.get('size',1))
+
+    def clean_party(self):
+        """读档时修队伍：去掉重复和越界的编号（旧版「上移」会把同一只写进两格），空了就放回初始伙伴。"""
+        for i in range(2):
+            book=self.books[i]
+            seen=[]
+            for n in self.party[i] if isinstance(self.party[i],list) else []:
+                if type(n) is int and 0<=n<len(book) and n not in seen:seen.append(n)
+            self.party[i]=seen[:6] or [0]
 
     def suggested(self,i,key):
         s=SPOTS[key]

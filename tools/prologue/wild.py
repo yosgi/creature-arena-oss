@@ -69,9 +69,9 @@ def spread(sites, n, rng, tries=24):
     return chosen
 
 
-# 步速（像素/秒）。潜行最优先；「一直跑」×1.25，吃了面包 ×1.5，两者取大的，不叠加。
-WALK = 106
-SNEAK_SPEED = 53
+# 步速（像素/秒，2026-12 按玩家反馈从 106 调慢到 90）。潜行最优先；「一直跑」×1.25，吃了面包 ×1.5，两者取大的，不叠加。
+WALK = 90
+SNEAK_SPEED = 45
 RUN_RATE = 1.25
 BREAD_RATE = 1.5
 
