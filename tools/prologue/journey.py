@@ -1,7 +1,7 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
 from random import Random
-from regions import MAPS,OUTDOORS,center,cell,clear,route,NAMES,neighbours,Z,STORM_ZONES
+from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,Z,STORM_ZONES
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
 from encounter import member,reward,capped
 from growth import level_cap,legend_level
@@ -42,10 +42,33 @@ for n,(zid,form,x,y,lv,land,hint) in enumerate([
     ('rocky_shore','rhydon',27,30,6,'sand','岸边有一堆刚碎的石块。'),
     ('tide_town','persian',23,32,3,'grass','一串湿脚印绕到了灯塔后面。'),
     ('white_sand','kabutops',44,29,5,'water','贝壳被整齐地切成了两半。'),
-    ('shipwreck_bay','sableye',27,30,7,'ice','一颗宝石在船底忽明忽暗。')]):
+    ('shipwreck_bay','sableye',27,30,7,'ice','一颗宝石在船底忽明忽暗。'),
+    # 第一章：每片新野外一只（枫桥镇不设）。
+    ('maple_wood','crimsonhart',12,36,11,'grass','树皮上有一圈焦色的角印，摸上去还是暖的。'),
+    ('orchard_slope','strawcaw',12,12,10,'grass','一个稻草人被翻得乱七八糟，帽子不见了。')]):
     z=Z(zid)
     spot('elite'+str(n),z,x,y,'隐秘足迹','elite',form,lv,terrain=land,ally=POOLS[z][1],hint=hint,
          **({'power':ELITE_POWER[zid]} if zid in ELITE_POWER else {}))
+# ---- 第一章（枫树林、果园坡、枫桥镇）。剧情逻辑在 chapter1.py。----
+# 进化故事霸主「守着树洞的獾」：可以直接打，也可以循着蜂蜜味找来蜜果把它引开（STEPS['hollow']）。
+spot('hollow',Z('maple_wood'),12,13,'守着树洞的獾','boss','cragbadger',10,terrain='grass',ally='hollowbadger',power=1.6)
+spot('honey',Z('maple_wood'),20,9,'淌蜜的老枫树')
+spot('fruit',Z('orchard_slope'),43,30,'挂满蜜果的老树')
+# 迷路的伙伴：绕圈的小枫 → 两串脚印 → 小满 → 归巢会帐篷。
+spot('lost_pup',Z('maple_wood'),22,30,'原地绕圈的小伙伴','story','mapleling',transient=True)
+spot('lost_prints0',Z('maple_wood'),30,19,'小小的脚印',transient=True)
+spot('lost_prints1',Z('maple_wood'),36,13,'小小的脚印',transient=True)
+spot('xiaoman',Z('maple_wood'),42,9,'小满','story',transient=True)
+spot('xiaoman_tent',Z('room.homing_tent'),2,6,'小满','story')
+spot('tent_keeper',Z('room.homing_tent'),4,4,'归巢会的苇姨','story')
+spot('hatch_nest',Z('room.homing_tent'),6,6,'孵蛋箱','story')
+# 枫桥镇车站：售票处（道馆胜利后由道馆代码调用，发六点十分的回程票）和站台长椅（赛后劲敌战）。
+spot('ticket_booth',Z('maple_bridge'),30,15,'车站售票处','story')
+spot('station_bench',Z('maple_bridge'),36,15,'站台长椅','story')
+# 枫桥双人道馆：道馆的阵容、双人规则、AI 第二席、回程票和劲敌长椅由道馆分支（trials.py）负责，
+# 这里只放地点，挑战走和潮汐、牧风同一条路（kind='gym'，带 badge 才算徽章）。下面的阵容是计划表的占位。
+spot('maple',Z('room.maple_gym'),5,4,'枫桥双人道馆','gym','emberstag',12,terrain='grass',ally='nestkeeper',
+     bench=['nestkeeper','tapwren'],bench_level=10,power=1.25,badge='枫叶徽章')
 # 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
 spot('lamplight',Z('tide_town'),30,34,'灯塔下的老电龙','story','ampharos')
 # 小灯要读的旧物：先要灯塔，再凑齐灯塔、照相馆、沉船底舱三处（LAMP_KEY），一共读到四处。
@@ -114,14 +137,26 @@ TRAIL_TEXT={
     'elite11':('船板上有一排小小的爪印，爪尖划过的地方闪着微光。','几颗碎宝石散在礁石上，像是被谁啃过。',
                '破船的阴影里，两点光一明一灭。','勾魂眼咧嘴笑着，从船底的阴影里探出头来。',
                '阴影里只有海水的声音。那点光要等入夜才看得清。'),
+    'elite12':('落叶被踩出一条小径，几片叶子边上焦得发卷。','又一棵树上留着角印，这次更高，焦痕冒着淡淡的烟。',
+               '林子最深处的空地上，落叶红得发亮，像一小片还没熄的火。','落叶下站起一头成年红枫鹿。它的角像燃烧的枫枝，静静地看着你。',''),
+    'elite13':('地上散着几根稻草，一路拖向果树后面。','树枝上挂着一顶小草帽，被啄出了好几个洞。',
+               '一排果树下，几只稻草鸦围成一圈，中间那只披着最大的稻草披肩。','稻草鸦首领张开翅膀，叼着一顶草帽跳到你面前。',''),
 }
 # 现身条件：night 夜里，tide 退潮。其余随时可以等。
 TRAIL_WHEN={'elite0':'night','elite10':'tide','elite11':'night'}
 TRAIL_STAY=(7,3.5)
 # 藏身处靠近什么：~ 水边，T 树丛，R 岩石。
 TRAIL_COVER={'elite0':'T','elite1':'R','elite2':'R','elite3':'R','elite4':'T','elite5':'T','elite6':'T',
-             'elite7':'~','elite8':'R','elite9':'TF','elite10':'~','elite11':'~'}
+             'elite7':'~','elite8':'R','elite9':'TF','elite10':'~','elite11':'~','elite12':'T','elite13':'T'}
 COMPASS=['东','东南','南','西南','西','西北','北','东北']
+# 第一章由 chapter1.py 接管面板的地点（和 chapter1.STORY 一致；这里写一份，免得互相导入）。
+CH1_STORY={'lost_pup','lost_prints0','lost_prints1','xiaoman','xiaoman_tent','tent_keeper','hatch_nest',
+           'ticket_booth','station_bench'}
+
+
+def place_name(z):
+    """野外或屋子的名字（剧情地点也可能在屋里）。"""
+    return NAMES[z] if 0<=z<OUTDOORS else ROOMS[z-OUTDOORS][4]
 
 
 def heading(a,b):
@@ -179,9 +214,11 @@ CLUES={
     'flute':'吹一下，山路那边的鼾声就停一阵。',
     'nest':'蜂巢里挤满了幼虫。树下的蜂群朝这边飞了过来。',
     'spring':'捞起泉眼里的废网。水底有一枚浅蓝色的脚印。',
+    'honey':'树皮上淌着金黄的蜂蜜，甜味顺着风往东边飘。岩爪獾隔一会儿就抬起鼻子朝这边嗅。也许东边的果园坡有它更喜欢的东西。',
+    'fruit':'老果树上挂着熟透的蜜果，蜂蜜味就是从这儿飘过去的。摘一颗带去枫树林，也许能把岩爪獾引开。',
 }
 STEPS={'bay':['net0','net1','net2'],'school':['desk','photo'],'bridge':['stone','timber'],
-       'village':['well','flowers'],'road':['flute']}
+       'village':['well','flowers'],'road':['flute'],'hollow':['honey','fruit']}
 DETAIL={
     'bay':'它一次次折回浅滩。退潮时，断桅附近有几张网在动。',
     'school':'草地上有人数到了九。课桌和照片散落在旧校舍的两侧。',
@@ -190,6 +227,8 @@ DETAIL={
     'road':'它在山口睡熟了。磨坊方向传来一声短笛。',
     'tide':'馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
     'wind':'风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」',
+    'hollow':'岩爪獾堵在一个大树洞前，谁靠近就竖起宽宽的前爪。树洞深处隐约有一颗蛋，是归巢会走丢的那颗。',
+    'maple':'便当铺的双胞胎从柜台后面探出头。「两个人吃饭才香——要挑战的话，两个人一起来哦。」',
 }
 # 第一次赢下之后写进手记的一句话。精英、道馆与传说各有自己的反应。
 AFTER={
@@ -212,6 +251,9 @@ AFTER={
     'suicune':'水君轻轻点了点泉面，泉水比刚才更清了。',
     'mew':'梦幻咯咯笑着绕你转了一圈，像是玩得很开心。',
     'ho-oh':'凤王展开双翼，一根闪着虹光的羽毛飘落下来。',
+    'elite12':'红枫鹿低下头，用角轻轻碰了碰你的肩膀。它走过的地方，落叶又红了一层。',
+    'elite13':'稻草鸦首领把草帽丢回你手里，扑棱棱飞回了果树顶上。',
+    'hollow':'岩爪獾抖了抖身上的土，退到一边，让出了树洞。',
 }
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
@@ -337,6 +379,7 @@ class Expedition:
 
     def visible_spot(self,s):
         k=s['id']
+        if k in CH1_STORY:return self.ch1_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
         if k=='lamplight':return 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
@@ -358,6 +401,7 @@ class Expedition:
                 point['x'],point['y']=[(34,36),(36,36),(38,37),(40,37)][freed]
                 point['freed']=freed
             if k=='road' and k in self.flags:point.update(x=36,y=29)
+            if k=='hollow' and k in self.flags:point.update(x=s['x']+2)
             if k=='village' and self.flags.get(k)=='散去幻境':point['form']=''
             if k in self.flags and s['kind']=='clue' and k not in SKILLS:
                 if k!='nest' or self.ambush.get(z,0)<=self.now:continue
@@ -418,7 +462,7 @@ class Expedition:
             return self.notice(i,'这里已经没有动静了。')
         if key not in self.seen[i]:
             self.seen[i][key]=s['name']
-            self.record(i,'在'+NAMES[self.players[i]['region']]+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
+            self.record(i,'在'+place_name(self.players[i]['region'])+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
         if s['kind']=='elite' and s['stage']<3:
             # Each mark points to the next one. The trainer still has to walk there and look.
             self.seen[i]['trail:'+key]=s['stage']+1
@@ -433,6 +477,7 @@ class Expedition:
         buttons=[]
         add=lambda cmd,label:buttons.append([cmd,label])
         stage=self.trail_stage(i,key) if kind=='elite' else 4
+        if key in CH1_STORY:return self.ch1_panel(i,key,ticket)
         if key=='lamplight' and self.nearest(i,key):
             read=len(LAMP_ROOMS & self.finds[i])
             if self.seen[i].get('lamplight')=='done':text=LAMP[4]
@@ -472,7 +517,8 @@ class Expedition:
                 text='这里能用上「'+tag+'」。随行伙伴擅长'+ability(self.players[i]['lead'])+'。'
                 if key in self.flags:text='路已经通了。' if key!='reed' else '只剩几根芦苇。'
                 elif tag==ability(self.players[i]['lead']):add('help',tag)
-            else:add('help',{'spring':'清理泉眼','stone':'搬石料','timber':'收集木料','flute':'拾起竹笛'}.get(key,'仔细查看'))
+            else:add('help',{'spring':'清理泉眼','stone':'搬石料','timber':'收集木料','flute':'拾起竹笛',
+                             'honey':'记下蜜味','fruit':'摘一颗蜜果'}.get(key,'仔细查看'))
         else:
             if kind=='legend':text=LEGENDS[key][1]
             if key in STEPS:
@@ -486,6 +532,11 @@ class Expedition:
                     if self.life.night(self.now):add('help','喊一声「阿影！」')
                     else:text='没人应声。等天黑再来吧。'
                 elif key=='bridge' and self.build_at:text='怪力正在铺最后几块木板。'
+                elif key=='hollow':
+                    # 蜜味和蜜果都找到了才能引开它；随时都可以直接挑战。
+                    if score==len(steps):add('help','用蜜果引开它')
+                    elif score:text+='　蜜果线索 '+str(score)+' / '+str(len(steps))
+                    else:text+='\n空气里有一股淡淡的蜂蜜味，它时不时抬起鼻子嗅一嗅。'
                 elif key=='village' and score==2:
                     text='留下村庄，或让古道重现。决定会一直保留。'
                     add('keep','保留幻境')
@@ -515,6 +566,7 @@ class Expedition:
         s=self.nearest(i,key)
         self.panel[i]=None
         if not s or dist(center(s['x'],s['y']),self.players[i]['pos'])>46:return
+        if key in CH1_STORY:return self.ch1_resolve(i,key,cmd)
         if cmd=='stay':
             self.seen[i]['lamplight']='done'
             bag=self.life.bags[i]
@@ -555,7 +607,9 @@ class Expedition:
             return self.announce('怪力扛起横梁。桥下传来一声回应。')
         note={'bay':'暴鲤龙让开航道。小鱼跟在它身后。','school':'阿影从最后一张课桌下钻了出来。放学小路通了。',
               'road':'它翻了个身，挪到路边睡着了。','village':'保留幻境' if cmd=='keep' else '散去幻境',
-              'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。'}.get(key,s['name']+' · 已调查')
+              'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。',
+              'honey':'蜂蜜的甜味飘向东边的果园坡。','fruit':'摘到了一颗熟透的蜜果，甜味能飘出好远。',
+              'hollow':'岩爪獾闻着蜜果的香味走开了。树洞里滚出一颗沾着落叶的蛋。'}.get(key,s['name']+' · 已调查')
         if key.startswith('net'):
             self.stats[i]['rescues']+=1
             note='鲤鱼王游回海里了。还剩 %d 张网。'%(2-sum(k in self.flags for k in STEPS['bay']))
@@ -571,6 +625,7 @@ class Expedition:
         self.flags[key]=note
         self.record(i,note)
         self.announce(note)
+        if key=='hollow':self.ch1_rescue(i,'lure')
 
     def announce(self,note):
         for i in range(2):self.notice(i,note)
@@ -678,6 +733,9 @@ class Expedition:
                 self.life.coins[i]+=prize
                 teammates=self.grow_team(i,trial.used[i],trial.foe)
                 if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
+                if k=='hollow':
+                    if k not in self.flags:self.flags[k]='岩爪獾让开了树洞。洞里有一颗沾着落叶的蛋。'
+                    self.ch1_rescue(i,'fight')
             self.record(i,line)
             after=book[n]
             if self.solo and i==1:continue
@@ -808,6 +866,7 @@ class Expedition:
                     (x0,y0),(x1,y1)=TRAILS[k][min(n,1)],TRAILS[k][min(n,1)+1]
                     s['angle']=round(atan2(y1-y0,x1-x0),2)
                 s.pop('hint',None)
+        self.ch1_decorate(i,spots)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
         return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,
@@ -819,4 +878,4 @@ class Expedition:
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo)
+                    bot=self.offline[1-i] or self.solo, **self.ch1_view(i))

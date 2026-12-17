@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from session import Adventure
 from wild import (Field, HOME, MAPS, SITES, POOLS, TILE, WORLD, center, cell,
-                  TOWN, OUTDOORS, POPULATION, GATES,
+                  TOWN, OUTDOORS, POPULATION, GATES, ROOMS,
                   clear, neighbours, route, visible)
 
 
@@ -15,9 +15,10 @@ class FieldTest(unittest.TestCase):
         self.a,self.b = self.field.players
 
     def test_layout_reachable_and_complete(self):
-        self.assertEqual(12,len(WORLD['zones']))
-        self.assertEqual(10,len(WORLD['rooms']))
-        self.assertEqual(65,len(set().union(*POOLS)))
+        self.assertEqual(OUTDOORS,len(WORLD['zones']))
+        self.assertEqual(len(ROOMS),len(WORLD['rooms']))
+        # 家乡 65 种加第一章 12 种。
+        self.assertEqual(65+12,len(set().union(*POOLS)))
         self.assertEqual(set().union(*POOLS,{'scyther'}),{m['key'] for m in self.field.wild.values()})
         self.assertTrue(set(WORLD['names']).issuperset(set().union(*POOLS)))
         connected={TOWN}
@@ -70,7 +71,7 @@ class FieldTest(unittest.TestCase):
                     self.assertIn(gate['to'],f.view(0)['finds'])
                     self.use(0,0)
                     self.assertEqual(self.a['region'],z)
-        self.assertEqual(len(f.finds[0]),10)
+        self.assertEqual(len(f.finds[0]),len(ROOMS))
         self.assertFalse(f.finds[1])
 
     def test_cross_region_targets_and_harvest(self):

@@ -131,6 +131,8 @@ class Migration(unittest.TestCase):
             f.cleared[1][1] = f.now
             f.players[1].update(region=Z('ranch'), pos=center(30, 30))
             before = saves.snapshot(r)
+            # v1 存档里只可能有家乡 12 片的野生个体：第一章区域的个体不进这份对照。
+            before['monsters'] = [m for m in before['monsters'] if m['region'] in saves.V1_REGIONS]
             # 同一份存档，按 v2 写和按 v1 写，读回来完全一样。
             write(r.path, before)
             from_v2 = saves.snapshot(restored(r.path))

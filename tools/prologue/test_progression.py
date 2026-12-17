@@ -42,7 +42,7 @@ class Cap(unittest.TestCase):
 
     def test_badges_come_from_gym_wins(self):
         f = field()
-        self.assertEqual({'tide': '浪花徽章', 'wind': '风铃徽章'},
+        self.assertEqual({'tide': '浪花徽章', 'wind': '风铃徽章', 'maple': '枫叶徽章'},
                          {k: s['badge'] for k, s in SPOTS.items() if s.get('badge')})
         self.assertEqual((0, 10), (f.badge_count(0), f.level_cap(0)))
         win_badges(f, 0, 'tide')

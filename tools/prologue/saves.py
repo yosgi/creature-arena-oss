@@ -122,7 +122,10 @@ def snapshot(r):
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
         # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。
-        skills=f.skill_state()))
+        skills=f.skill_state(),
+        # 第一章剧情（chapter1.py）：迷路的伙伴、救助站的蛋（eggs.shelter）和小满的蛋（eggs.xiaoman）分开存。
+        # 新加的字段，旧存档没有时读成初始状态，不需要升版本。
+        chapter1=f.ch1_state()))
 
 
 def checkpoint(r):
@@ -183,6 +186,8 @@ def restore(r,key):
         f.signs=migrate_signs(f.visited,f.finds,f.seen)
     # 旧存档没有 skills：障碍都在原位。
     f.load_skills(v.get('skills'))
+    # 旧存档没有 chapter1：剧情从头开始，两颗蛋都在原来的位置。
+    f.load_ch1(v.get('chapter1'))
     try:
         f.unstick()
     except Exception:

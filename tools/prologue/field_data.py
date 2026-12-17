@@ -33,7 +33,7 @@ CURIOUS = set('marill meowth growlithe psyduck sentret teddiursa mudkip'.split()
 
 
 # ---- 第一章原创物种（枫树林、果园坡、枫桥镇；见 docs/content_expansion_plan.md §3 M1）----
-# 新区域在后续分支接入；这里只登记物种，不放进现有 12 片野外的 POOLS。
+# 物种登记在这里；三片新野外的 POOLS 由 CHAPTER1_POOLS 接在家乡 12 片后面（见下方 HABITATS +=）。
 # key: (中文名, 稀有档, 等级带, 栖息地, 性格)。稀有档沿用计划表；等级带是野生个体的等级范围。
 CHAPTER1_SPECIES = {
     'mapleling': ('枫铃鼠', 0, (6, 9), '枫树林', 'playful'),
@@ -50,12 +50,20 @@ CHAPTER1_SPECIES = {
     'crimsonhart': ('红枫鹿', 5, (10, 10), '枫树林', 'friendly'),
 }
 # 每片新野外 7 个保底位，下标就是 wild.spawn 里的 rank（0～1 常见 … 5～6 罕见、不能直投）。
-# 位置有限，个别物种比计划表的稀有档后移了一两位；夜行的雾翅蛾在枫树林夜里另行加权（接区域时实现）。
+# 位置有限，个别物种比计划表的稀有档后移了一两位；夜行的雾翅蛾在枫树林夜里另行加权（regions 的 night_key）。
 CHAPTER1_POOLS = {
     '枫树林': ['mapleling', 'pinecurl', 'tapwren', 'capfrog', 'hollowbadger', 'mistmoth', 'crimsonhart'],
     '果园坡': ['orchardgrub', 'strawcaw', 'mapleling', 'nestkeeper', 'russetail', 'thornbeetle', 'mistmoth'],
     '枫桥镇': ['nestkeeper', 'mapleling', 'tapwren', 'orchardgrub', 'strawcaw', 'pinecurl', 'capfrog'],
 }
+# 第一章的三片野外接在家乡 12 片后面（顺序和 regions.ZONES 一致）。POOLS 的下标就是 rank。
+HABITATS += [(zone, ' '.join(keys)) for zone, keys in CHAPTER1_POOLS.items()]
+POOLS[:] = [row.split() for _, row in HABITATS]
+# 第一章物种按自己的等级带出生（不是区域的等级带），见 wild.Field.spawn。
+CHAPTER1_LEVELS = {k: v[2] for k, v in CHAPTER1_SPECIES.items()}
+# 第一章的好斗物种：不在小镇、也不在通路 3 格以内出生或游荡（验收第 5 条）。
+CHAPTER1_AGGRESSIVE = {k for k, v in CHAPTER1_SPECIES.items() if v[4] == 'aggressive'} | {'cragbadger'}
+GATE_CLEARANCE = 3
 # 按家族配置的进化等级（每一档进化一个数）。真正生效的表在 progression.json 的 evolution.families，
 # 这里从那里读，避免两处不一致。
 CHAPTER1_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER1_SPECIES}

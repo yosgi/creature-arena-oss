@@ -3,6 +3,7 @@ import unittest
 from math import dist
 from wild import Field, SPOTS, center, route
 from journey import TRAILS, TRAIL_STAY, TRAIL_WHEN
+from regions import Z
 import saves
 
 
@@ -32,7 +33,7 @@ class Trail(unittest.TestCase):
         return next(s for s in self.f.view(i)['trip']['spots'] if s['id'] == key)
 
     def test_marks_are_spread_and_reachable(self):
-        self.assertEqual(12, len(TRAILS))
+        self.assertEqual(14, len(TRAILS))
         for key, pts in TRAILS.items():
             z = SPOTS[key]['z']
             for a, b in zip(pts, pts[1:]):
@@ -187,10 +188,10 @@ class Lamplight(unittest.TestCase):
         self.assertEqual([], a['buttons'])
         self.assertNotIn('fight', str(a))
         f.panel[0] = None
-        f.finds[0].update({16, 13, 20})
+        f.finds[0].update({Z('room.lighthouse'), Z('room.photo_studio'), Z('room.wreck_hold')})
         self.assertEqual([], self.talk(18)['buttons'])
         f.panel[0] = None
-        f.finds[0].add(17)
+        f.finds[0].add(Z('room.windmill'))
         self.assertEqual([], self.talk(16)['buttons'])   # 太阳还没落
         f.panel[0] = None
         a = self.talk(18)
@@ -205,8 +206,8 @@ class Lamplight(unittest.TestCase):
 
     def test_solo_reads_both_halves(self):
         f = Field([dict(partner=0), dict(partner=1)], True, seed=3)
-        f.players[0].update(region=16, pos=center(5, 3))
-        f.walk_to[0] = (center(5, 3), ('inspect', 16))
+        f.players[0].update(region=Z('room.lighthouse'), pos=center(5, 3))
+        f.walk_to[0] = (center(5, 3), ('inspect', Z('room.lighthouse')))
         f.arrive(0)
         self.assertIn('签退', f.seen[0]['evidence:room.lighthouse'])
         self.assertIn('白漆', f.seen[0]['evidence:room.lighthouse'])
