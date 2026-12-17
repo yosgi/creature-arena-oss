@@ -6,9 +6,11 @@ export function interior(art,room,furniture,id) {
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
     '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e','#2f6b5e','#4a5a72','#d07a32']
   // 第三章起按房间 ID 取颜色（别的章节在前面插房间时，下标会变）：沙岩道馆（砂岩色、石地）、深林道馆（苔绿）。
-  const byId={'room.sandstone_gym':'#b8864e','room.deepwood_gym':'#3f7a4a'}
+  // 第四章：归巢会会馆（雾蓝）、修船坊（船木棕）、雾港道馆（钟楼灰、石地）。
+  const byId={'room.sandstone_gym':'#b8864e','room.deepwood_gym':'#3f7a4a',
+    'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a','room.fog_gym':'#646a82'}
   const i=room, tint=byId[id]||colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
-  const stone=[0,4,9].includes(i)||id==='room.sandstone_gym'
+  const stone=[0,4,9].includes(i)||id==='room.sandstone_gym'||id==='room.fog_gym'
   return bake(264,240,()=>{
     // Raised floor with a recessed threshold.
     r(12,12,240,209,dark)
@@ -343,6 +345,7 @@ export function decorations(art,look,t,x,y,w,h,fences) {
   if(look.decor==='station') rails(art,x,y,w,h,7)
   if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
   if(look.decor==='lane') lanterns(art,x,y,w,h,t)
+  if(look.decor==='canals') bridgeLamps(art,x,y,w,h,t)
   if(look.decor==='tide') {
     for(const [col,row,n] of fences) {
       const a=col*24,b=row*24+11
@@ -368,6 +371,14 @@ export function decorations(art,look,t,x,y,w,h,fences) {
       rect(u,v,1,1,'#553633')
       const d=n%12
       if(d>0) rect(u,v+1,1,8-Math.abs(d-6),['#bf4d3c','#ffdb75','#357a80'][Math.floor(n/12)%3])
+    }
+  }
+  if(look.fog) {
+    // 第四章：整片一层很淡的雾幕，外加几条慢慢横移的雾带（一层矩形 + 几个椭圆，开销很小）。
+    rect(x,y,w,h,'#e4edf01a')
+    for(let i=0;i<4;i++) {
+      const a=x+((t*4+rnd(i+120)*w*1.4)%(w*1.4))-.2*w
+      oval(a,y+rnd(i+140)*h,w*.5,18,'#f1f6f714')
     }
   }
   const p=look.particles, snow=p==='snow', fire=p==='embers', leaves=p==='leaves', petals=p==='petals'
@@ -432,6 +443,34 @@ function lanterns(art,x,y,w,h,t) {
       line(b-24,v-24+Math.sin(5/6*Math.PI)*10,b,v-24,'#3a2734',1)
     }
   }
+}
+
+// 雾港古城：运河石桥两头各立一根灯柱，灯罩里一团暖黄的光，在雾里轻轻晃。桥的位置见 regions.canals。
+function bridgeLamps(art,x,y,w,h,t) {
+  const {rect,oval}=art
+  for(const [col,row] of [[15,12],[22,12],[15,24],[22,24],[15,33],[22,33],[41,14],[48,14],[41,24],[48,24],[41,34],[48,34]]) {
+    const u=col*24+12, v=row*24
+    if(u<x-40 || u>x+w+40 || v<y-60 || v>y+h+40) continue
+    rect(u-1,v-30,3,30,'#3e3a40');rect(u,v-30,1,29,'#8d8a90')
+    const s=Math.sin(t*1.3+col)*1
+    oval(u+s,v-34,5,6,'#2f2a30');oval(u+s,v-34,3.5,4.5,'#ffd27a');oval(u+s,v-34,9,9,'#ffd27a22')
+  }
+}
+
+// 钟楼区停摆的钟楼（不能进的地标）：细高的石塔，顶上一面停住的钟。原点在塔底中央。
+export function clocktower(art,t) {
+  const {rect,oval,line,glow}=art
+  rect(-26,-8,52,8,'#4a4650')
+  rect(-20,-120,40,114,'#3a3640');rect(-17,-118,34,112,'#8a8690')
+  for(let j=0;j<7;j++) rect(-17,-110+j*16,34,1,'#6e6a74')
+  rect(-6,-26,12,20,'#3a3640');rect(-4,-24,8,18,'#5a3e30')
+  oval(0,-92,15,15,'#3a3640');oval(0,-92,12.5,12.5,'#f2ead8')
+  for(let k=0;k<12;k++) {const a=k*Math.PI/6;rect(Math.cos(a)*10-0.5,-92+Math.sin(a)*10-0.5,1.5,1.5,'#3a3640')}
+  // 指针停在一个奇怪的时刻：时针朝左下，分针朝右上。
+  line(0,-92,-6,-87,'#2a2630',2);line(0,-92,7,-101,'#2a2630',1.5)
+  for(let j=0;j<12;j++) rect(-24+j*2,-132+j*1.2,48-j*4,2,j%2?'#4a4e66':'#3a3e56')
+  line(0,-146,0,-160,'#3a3640',2)
+  if(glow) glow(0,-92,18+Math.sin(t*.7)*2,'#f2ead822')
 }
 
 // 旧信号塔：细高的铁架塔，顶上一盏小黄灯。原点在塔底中央。

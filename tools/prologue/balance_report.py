@@ -3,6 +3,7 @@
 python3 balance_report.py            只算公式部分（秒出）
 python3 balance_report.py --battles  另外调用 Godot 跑 balance_probe.gd（数分钟）
 python3 balance_report.py --battles --only=maple --seeds=24  只跑枫桥双人道馆（单人 + AI 第二席、合作）
+python3 balance_report.py --battles --only=fog_swarm         只跑第四章的伙伴自愿战（只有初始伙伴）
 """
 import json
 import subprocess
@@ -105,6 +106,9 @@ def battle_cases(seeds):
             continue
         # rec：地点自己写的推荐等级（第三章的道馆、精英、霸主、传说都在 10 级以上）。
         lv = s.get('rec') or min(s.get('cap', MAX_LEVEL), s['level'])
+        if s.get('starter_only'):
+            cases += starter_cases(k, s, lv, seeds)
+            continue
         pool = POOLS[s['z']] if s['z'] < len(POOLS) else POOLS[9]
         mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]   # 对战只出前三只
         for lead in STARTERS[:4]:
@@ -149,6 +153,26 @@ def maple_cases(seeds, site=None):
                           parties=[me, team(friend, RIVAL_LEVELS[0], MAPLE_MATES, RIVAL_LEVELS[1]), *foes]))
         cases.append(dict(name=f'gym maple L{s["level"]} coop {lead}+{friend}', **common,
                           parties=[me, team(friend, lv, MAPLE_MATES, lv-1), *foes]))
+    return cases
+
+
+# 第四章的伙伴自愿战（starter_only，只能合作）：两边都只有初始伙伴。
+# 口径（推算，写明假设）：玩家的初始伙伴取推荐等级；单人时第二席是 AI 劲敌的初始伙伴，
+# 劲敌每分钟只拿一次 Lv4 野生的经验，到第四章大约停在 Lv12～13，这里取 13。
+RIVAL_STARTER = 13
+
+
+def starter_cases(k, s, lv, seeds):
+    foes = [opponents(s), [ally_unit(s)]]
+    common = dict(seeds=seeds, terrain=s.get('terrain', ''), phase=s.get('terrain', ''))
+    cases = []
+    for n, lead in enumerate(STARTERS[:4]):
+        friend = STARTERS[(n+1) % 4]
+        me = [unit(mon(lead, lv))]
+        cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} solo {lead}+ai-{friend}', **common,
+                          parties=[me, [unit(mon(friend, RIVAL_STARTER))], *foes]))
+        cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop {lead}+{friend}', **common,
+                          parties=[me, [unit(mon(friend, lv))], *foes]))
     return cases
 
 

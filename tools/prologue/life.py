@@ -220,7 +220,9 @@ class Life:
         level = min(self.rng.randint(2,5),f.books[i][f.players[i]['slot']]['level'])
         self.coins[i]+=5
         bag = self.bags[i]
-        if release or not bag['balls']:
+        # 托球日（第四章）精灵球在会馆保管着：钓上来的只能放生。
+        holding = getattr(f, 'ch4_holding', None)
+        if release or not bag['balls'] or (holding and holding(i)):
             return f.notice(i,'放生了'+names[key]+' · 金币 +5')
         bag['balls'] -= 1
         f.add_mon(i,member(key,level,z))

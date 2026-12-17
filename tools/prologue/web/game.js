@@ -224,7 +224,8 @@ function fieldScene() {
   const sky = s.trip?.sky || '晴'
   const rain = sky === '雷雨' ? 'storm' : !['晴', '薄雾'].includes(sky)
   if (s.lines?.[me]) return { mode: 'fishing', region, night, rain }
-  return region >= outdoorCount ? { mode: 'indoor', region } : { mode: 'field', region, night, rain, music: zoneMusic[region] }
+  return region >= outdoorCount ? { mode: 'indoor', region }
+    : { mode: 'field', region, night, rain, music: zoneMusic[region], fog: sky === '薄雾' }
 }
 function music() {
   const current = state?.fight ? (state.scene.kind === 'duel' ? 'battle' : 'battle_hard') : 'menu'

@@ -17,7 +17,7 @@ ORIGINAL_PACKS = ('/chapter1/', '/chapter2/', '/chapter3/', '/chapter4/')
 
 # 新招式：id → (模板招式, 属性, 威力倍率, 中文名, 英文名, 中文说明)
 MOVES = {
-    # 灯笼魂 / 宫灯魂
+    # 提灯魂 / 宫灯魂
     'ch4_lantern_ember': ('johto_houndour_ember', 'fire', 1.0, '灯芯火', 'Lantern Ember', '从灯笼里弹出一点灯芯火。'),
     'ch4_flicker': ('johto_misdreavus_hex', 'ghost', 0.95, '忽明忽暗', 'Flicker', '灯火一明一暗，晃得对手发虚。'),
     'ch4_palace_flame': ('johto_typhlosion_lava_plume', 'fire', 0.72, '宫灯焰', 'Palace Flame', '六角宫灯喷出一团明亮的火焰。'),
@@ -65,7 +65,7 @@ SPECIES = [
     dict(family='lanternwisp', type='ghost', second='fire', hp=176, atk=13, df=10, spd=74, role='ranged', unite='attacker',
          stance='mobile_poke', range=140, radius=13, scale=0.72, color='f4b46a', partner='flame_rally',
          moves=['ch4_lantern_ember', 'ch4_flicker'], sig='ch4_lantern_parade', skill='ch4_guiding_light',
-         forms=[('lanternwisp', '灯笼魂', 'Lanternwisp'), ('lanternshade', '宫灯魂', 'Lanternshade')],
+         forms=[('lanternwisp', '提灯魂', 'Lanternwisp'), ('lanternshade', '宫灯魂', 'Lanternshade')],
          stage2=dict(second='fire', hp=1.3, atk=1.3, df=1.2, spd=1.06, scale=0.96,
                      moves=['ch4_palace_flame', 'ch4_flicker'])),
     dict(family='umbrellow', type='ghost', second='flying', hp=184, atk=13, df=11, spd=82, role='ranged', unite='speedster',

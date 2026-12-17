@@ -43,7 +43,8 @@ class Trial:
         self.duel=spot['kind']=='duel'
         self.coop=not self.duel and team
         self.seats=[host,1-host] if team else [host]
-        self.slots={i:active_slots(field,i) for i in self.seats}
+        # 第四章的伙伴自愿战（starter_only）：只有初始伙伴出战，就是伙伴册第 0 只。队伍本身不改。
+        self.slots={i:[0] if spot.get('starter_only') else active_slots(field,i) for i in self.seats}
         parties=[[unit(field.books[i][n]) for n in self.slots[i]] for i in self.seats]
         if self.duel:
             self.foe=field.books[1-host][self.slots[1-host][0]]

@@ -33,7 +33,7 @@ class Trail(unittest.TestCase):
         return next(s for s in self.f.view(i)['trip']['spots'] if s['id'] == key)
 
     def test_marks_are_spread_and_reachable(self):
-        self.assertEqual(20, len(TRAILS))
+        self.assertEqual(23, len(TRAILS))
         for key, pts in TRAILS.items():
             z = SPOTS[key]['z']
             for a, b in zip(pts, pts[1:]):

@@ -130,7 +130,10 @@ def snapshot(r):
         chapter2=f.ch2_state(),
         # 第三章剧情（chapter3.py）：不肯比赛的陶俑兵（按人）、三方对话（按人）、第二次劲敌战的结果和下一站提示。
         # 同样是新加的字段，旧存档没有时读成初始状态，存档仍是 v2。
-        chapter3=f.ch3_state()))
+        chapter3=f.ch3_state(),
+        # 第四章剧情（chapter4.py）：托球日（按人：保管的球数、记号、结果）、雾港规矩、阿岸的徽章、无名者目击。
+        # 新加字段，旧存档没有时读成初始状态，存档仍是 v2。
+        chapter4=f.ch4_state()))
 
 
 def clean_keepsakes(raw):
@@ -213,6 +216,8 @@ def restore(r,key):
     f.load_ch2(v.get('chapter2'))
     # 旧存档没有 chapter3：第三章从头开始。
     f.load_ch3(v.get('chapter3'))
+    # 旧存档没有 chapter4：第四章从头开始。
+    f.load_ch4(v.get('chapter4'))
     try:
         f.unstick()
     except Exception:
