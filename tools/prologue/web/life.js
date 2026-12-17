@@ -111,12 +111,14 @@ export function clockLabel(minutes) {
 }
 
 // Keep each street recognisable even before the player sees a shopkeeper.
+// room：房间的稳定 ID（regions.py 的 ROOM_TABLE）。
 export function facade(art,room) {
   const {rect:r,oval:o,line:l}=art
   const dark='#3a2734',light='#ffe7a3'
-  const tint=({12:'#227980',13:'#713650',14:'#255f81',15:'#bc4831',18:'#66743a',19:'#366d42'})[room]
+  const tint=({'room.lab':'#227980','room.photo_studio':'#713650','room.tackle_shop':'#255f81','room.bakery':'#bc4831',
+    'room.herder_hut':'#66743a','room.herbalist':'#366d42'})[room]
   if(!tint) return
-  if([14,15,19].includes(room)) {
+  if(['room.tackle_shop','room.bakery','room.herbalist'].includes(room)) {
     r(-35,-37,70,11,dark)
     for(let i=0;i<9;i++) {
       const u=i*7.5-33,col=i%2?'#ffedba':tint
@@ -126,18 +128,18 @@ export function facade(art,room) {
     }
   }
   o(0,-46,13,12,dark);o(0,-46,11,10,light);o(0,-46,10,9,tint)
-  if(room===12) {
+  if(room==='room.lab') {
     r(-2,-52,4,8,light);r(-4,-52,8,2,light)
     o(0,-43,5,4,light);o(0,-42,4,2,'#62c8ba')
-  } else if(room===13) {
+  } else if(room==='room.photo_studio') {
     r(-7,-50,14,9,light);r(-4,-52,6,2,light)
     o(1,-46,4,4,dark);o(0,-47,2,2,'#84d9e3')
-  } else if(room===14) {
+  } else if(room==='room.tackle_shop') {
     o(-1,-46,6,4,light);l(3,-46,7,-49,light,3);l(3,-46,7,-43,light,3);o(-4,-47,1,1,dark)
-  } else if(room===15) {
+  } else if(room==='room.bakery') {
     o(0,-46,8,5,light)
     for(const x of [-4,0,4]) l(x-1,-50,x+1,-46,tint,1.5)
-  } else if(room===18) {
+  } else if(room==='room.herder_hut') {
     for(let j=-1;j<=1;j++) o(j*4,-47,4,4,'#fffcea')
     o(0,-44,4,4,dark);r(-2,-45,1,1,light);r(1,-45,1,1,light)
   } else {

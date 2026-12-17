@@ -11,7 +11,7 @@ import logging
 import math
 from pathlib import Path
 
-from regions import OUTDOORS, SITES, center, cell
+from regions import OUTDOORS, REGION_INDEX, SITES, center, cell
 from field_data import CATALOG, FORMS, POOLS
 from life import HOUR, ITEMS
 
@@ -19,6 +19,12 @@ DATA = json.loads((Path(__file__).resolve().parent/'field_skills.json').read_tex
 SKILLS = DATA['skills']
 OBSTACLES = DATA['obstacles']
 assert [o['id'] for o in OBSTACLES] == list(range(len(OBSTACLES)))
+# 障碍所在区域：可以写区域 ID（如 "mist_pines"），也可以写野外下标（野外下标只追加，不会变）。
+# 运行时统一换成下标。
+for _o in OBSTACLES:
+    if isinstance(_o['z'], str):
+        _o['z'] = REGION_INDEX[_o['z']]
+    assert 0 <= _o['z'] < OUTDOORS, _o
 # 一天 = 24 个游戏小时（life.HOUR 秒一小时）。用单调的 now 计时，休息改钟点不会让树倒着长。
 DAY = 24*HOUR*DATA['regrow_days']
 # 站在障碍旁边一格（含斜角）以内才能用招式。

@@ -1595,7 +1595,7 @@ export function draw(s, me) {
   t = performance.now() / 1000
   const w = board.clientWidth,
     h = board.clientHeight
-  zoom = s?.scene.kind === 'field' && s.players[me].region>=12 ? Math.min(w/278,h/314,3) :
+  zoom = s?.scene.kind === 'field' && s.players[me].region>=meta.field.zones.length ? Math.min(w/278,h/314,3) :
     s?.scene.kind === 'field' ? Math.max(w/780, h/540, Math.min(w/252,h/215,2.85)) : Math.max(1.25, w / 760, h / 610, Math.min(w / 210, h / 204, 3.25))
   if (
     w * 2 !== labels.width ||

@@ -1,7 +1,7 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
 from random import Random
-from regions import MAPS,OUTDOORS,center,cell,clear,route,NAMES,neighbours
+from regions import MAPS,OUTDOORS,center,cell,clear,route,NAMES,neighbours,Z,STORM_ZONES
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
 from encounter import member,reward
 from trials import Trial
@@ -16,35 +16,40 @@ def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
             key=lambda q:dist(q,(x,y)))
     SPOTS[key]=dict(id=key,z=z,x=x,y=y,name=name,kind=kind,form=form,level=level,**extra)
 
-spot('bay',11,33,36,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
-spot('school',0,32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
-spot('bridge',1,32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
-spot('village',3,33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
-spot('road',5,32,22,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
-spot('tide',9,36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
+spot('bay',Z('shipwreck_bay'),33,36,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
+spot('school',Z('mist_pines'),32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
+spot('bridge',Z('north_wind'),32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
+spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
+spot('road',Z('windmill_meadow'),32,22,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
+spot('tide',Z('tide_town'),36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
      bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
-spot('wind',6,30,28,'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
+spot('wind',Z('ranch'),30,28,'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
      bench=['flaaffy','jolteon'],power=1.2,badge='风铃徽章')
 # 镇上的猫老大是多数人遇到的第一只精英，拉普拉斯本身就耐打。其余用默认倍率。
-ELITE_POWER={9:.6,7:1.2,4:1.6,5:1.7,10:1.7,6:2.1,0:2.4,8:4.2,11:4.4}
-for z,(form,x,y,lv,land,hint) in enumerate([
-    ('umbreon',16,14,6,'ice','树根边落着几根黑色的短毛。'),
-    ('skarmory',44,15,8,'sand','断崖上留下了一片银色的羽毛。'),
-    ('steelix',25,17,9,'sand','矿石上有一条很深的擦痕。'),
-    ('arcanine',41,32,8,'lava','灰烬里有烫脚的爪印。'),
-    ('beedrill',35,20,5,'grass','树洞旁的蜂群越来越密了。'),
-    ('rapidash',45,31,5,'lava','草叶上闪着火星。'),
-    ('heracross',22,33,6,'grass','树皮上有一排角印。'),
-    ('lapras',37,34,7,'water','湖岸传来拖长的歌声。'),
-    ('rhydon',27,30,6,'sand','岸边有一堆刚碎的石块。'),
-    ('persian',23,32,3,'grass','一串湿脚印绕到了灯塔后面。'),
-    ('kabutops',44,29,5,'water','贝壳被整齐地切成了两半。'),
-    ('sableye',27,30,7,'ice','一颗宝石在船底忽明忽暗。')]):
-    spot('elite'+str(z),z,x,y,'隐秘足迹','elite',form,lv,terrain=land,ally=POOLS[z][1],hint=hint,
-         **({'power':ELITE_POWER[z]} if z in ELITE_POWER else {}))
+ELITE_POWER={'tide_town':.6,'starfall_lake':1.2,'evergreen_wood':1.6,'windmill_meadow':1.7,'white_sand':1.7,
+             'ranch':2.1,'mist_pines':2.4,'rocky_shore':4.2,'shipwreck_bay':4.4}
+# 家乡 12 片野外各一只精英，按区域 ID 对应（elite 后面的数字沿用旧下标，是地点 ID 的一部分）。
+for n,(zid,form,x,y,lv,land,hint) in enumerate([
+    ('mist_pines','umbreon',16,14,6,'ice','树根边落着几根黑色的短毛。'),
+    ('north_wind','skarmory',44,15,8,'sand','断崖上留下了一片银色的羽毛。'),
+    ('moonview_cave','steelix',25,17,9,'sand','矿石上有一条很深的擦痕。'),
+    ('red_rock_valley','arcanine',41,32,8,'lava','灰烬里有烫脚的爪印。'),
+    ('evergreen_wood','beedrill',35,20,5,'grass','树洞旁的蜂群越来越密了。'),
+    ('windmill_meadow','rapidash',45,31,5,'lava','草叶上闪着火星。'),
+    ('ranch','heracross',22,33,6,'grass','树皮上有一排角印。'),
+    ('starfall_lake','lapras',37,34,7,'water','湖岸传来拖长的歌声。'),
+    ('rocky_shore','rhydon',27,30,6,'sand','岸边有一堆刚碎的石块。'),
+    ('tide_town','persian',23,32,3,'grass','一串湿脚印绕到了灯塔后面。'),
+    ('white_sand','kabutops',44,29,5,'water','贝壳被整齐地切成了两半。'),
+    ('shipwreck_bay','sableye',27,30,7,'ice','一颗宝石在船底忽明忽暗。')]):
+    z=Z(zid)
+    spot('elite'+str(n),z,x,y,'隐秘足迹','elite',form,lv,terrain=land,ally=POOLS[z][1],hint=hint,
+         **({'power':ELITE_POWER[zid]} if zid in ELITE_POWER else {}))
 # 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
-spot('lamplight',9,30,34,'灯塔下的老电龙','story','ampharos')
-LAMP_ROOMS={16,13,20,17,15,21}   # 灯塔、照相馆、沉船底舱、磨坊、面包房、矿工避难所
+spot('lamplight',Z('tide_town'),30,34,'灯塔下的老电龙','story','ampharos')
+# 小灯要读的旧物：先要灯塔，再凑齐灯塔、照相馆、沉船底舱三处（LAMP_KEY），一共读到四处。
+LAMP_KEY={Z('room.lighthouse'),Z('room.photo_studio'),Z('room.wreck_hold')}
+LAMP_ROOMS=LAMP_KEY|{Z('room.windmill'),Z('room.bakery'),Z('room.miner_shelter')}
 LAMP=('年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴尖的灯一下一下地亮着。',
       '你说起灯塔里的救援日志。电龙转过头，用鼻子碰了碰你的口袋，又回去看海。',
       '它一直盯着太阳，好像在等天黑。',
@@ -53,15 +58,17 @@ LAMP=('年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴�
 LAMP_END=('远处的海面上，好像有一点光回应了一下。也许只是浪花。'
           '电龙把一枚褪色的救援队徽章放进你手心。背面刻着两个字：白川。')
 for n,(x,y) in enumerate([(26,36),(36,38),(44,36)]):
-    spot('net'+str(n),11,x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
+    spot('net'+str(n),Z('shipwreck_bay'),x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
 for row in [
-    ('desk',0,36,29,'歪斜的课桌'),('photo',0,29,22,'撕掉一角的照片'),
-    ('stone',1,26,34,'废弃石料场'),('timber',1,40,32,'倒下的松树'),
-    ('well',3,24,20,'没有倒影的井'),('flowers',3,40,32,'重复落下的花束'),
-    ('flute',5,36,23,'磨坊外的竹笛'),('nest',4,36,21,'嗡嗡作响的蜂巢'),
-    ('spring',7,30,33,'发黑的泉眼'),('reed',9,30,26,'芦苇中的小包'),
-    ('rock',8,30,24,'松动的岩壁'),('lamp',2,34,26,'熄灭的矿灯'),('ford',7,33,26,'漂浮的木桶')]:
-    spot(*row)
+    ('desk','mist_pines',36,29,'歪斜的课桌'),('photo','mist_pines',29,22,'撕掉一角的照片'),
+    ('stone','north_wind',26,34,'废弃石料场'),('timber','north_wind',40,32,'倒下的松树'),
+    ('well','red_rock_valley',24,20,'没有倒影的井'),('flowers','red_rock_valley',40,32,'重复落下的花束'),
+    ('flute','windmill_meadow',36,23,'磨坊外的竹笛'),('nest','evergreen_wood',36,21,'嗡嗡作响的蜂巢'),
+    ('spring','starfall_lake',30,33,'发黑的泉眼'),('reed','tide_town',30,26,'芦苇中的小包'),
+    ('rock','rocky_shore',30,24,'松动的岩壁'),('lamp','moonview_cave',34,26,'熄灭的矿灯'),
+    ('ford','starfall_lake',33,26,'漂浮的木桶')]:
+    key,zid,*rest=row
+    spot(key,Z(zid),*rest)
 LEGENDS={
     'raikou':('雷云下的影子','雷声刚落，它已经站在了高处。身上的电光把雨丝照得发白。'),
     'entei':('热浪里的影子','地面烫得冒烟。炎帝低吼一声，火山灰从它脚边腾了起来。'),
@@ -69,9 +76,10 @@ LEGENDS={
     'mew':('林间的粉色光点','一团粉色的光绕着你转了一圈。梦幻歪着头，好像在等你说点什么。'),
     'ho-oh':('晨光里的彩虹','天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。'),
 }
-for key,z,x,y,land in [('raikou',5,26,26,'electric'),('entei',3,30,28,'lava'),
-                       ('suicune',7,26,35,'water'),('mew',0,30,27,'grass'),('ho-oh',9,27,31,'lava')]:
-    spot(key,z,x,y,LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
+for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei','red_rock_valley',30,28,'lava'),
+                         ('suicune','starfall_lake',26,35,'water'),('mew','mist_pines',30,27,'grass'),
+                         ('ho-oh','tide_town',27,31,'lava')]:
+    spot(key,Z(zid),x,y,LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
          **({'power':{'entei':2.8,'mew':1.6}[key]} if key in ('entei','mew') else {}))
 # 精英不会站在第一处足迹上。每只沿两处新痕迹走到藏身处，等它现身后才能挑战。
 # 文案依次为：第二处痕迹、第三处痕迹、藏身处、现身，最后一项是现身条件未满足时的提示。
@@ -150,10 +158,11 @@ def plan_trail(key):
     return points
 
 
-TRACKS=[
-    ['bay','潮汐暗道',11,7],['bridge','山脊石桥',1,3],['road','牧场山径',5,6],
-    ['village','褪色的古道',3,0],['school','放学小路',0,5],
-    ['rock','穿岩隧道',8,2],['lamp','矿灯小径',2,1],['ford','浅水航道',7,10]]
+TRACKS=[[key,name,Z(a),Z(b)] for key,name,a,b in [
+    ['bay','潮汐暗道','shipwreck_bay','starfall_lake'],['bridge','山脊石桥','north_wind','red_rock_valley'],
+    ['road','牧场山径','windmill_meadow','ranch'],['village','褪色的古道','red_rock_valley','mist_pines'],
+    ['school','放学小路','mist_pines','windmill_meadow'],['rock','穿岩隧道','rocky_shore','moonview_cave'],
+    ['lamp','矿灯小径','moonview_cave','north_wind'],['ford','浅水航道','starfall_lake','white_sand']]]
 DUEL=dict(id='duel',kind='duel',name='劲敌对战')
 SKILLS={'rock':'碎岩','lamp':'照明','ford':'渡水','reed':'寻物'}
 TRAILS={k:plan_trail(k) for k,v in SPOTS.items() if v['kind']=='elite'}
@@ -300,7 +309,7 @@ class Expedition:
         self.sky_step=step
         self.sky=SKY[k]
         if self.sky=='雷雨':
-            self.storm_zone=[5,6,7][int(cycle)%3]
+            self.storm_zone=STORM_ZONES[int(cycle)%len(STORM_ZONES)]
         else:self.storm_zone=-1
 
     def visible_spot(self,s):
@@ -320,7 +329,7 @@ class Expedition:
             k=s['id']
             if (self.storm_zone if k=='raikou' else s['z'])!=z or not self.visible_spot(s):continue
             point=dict(s)
-            if k=='raikou' and z!=5:point.update(x=32,y=24,z=z)
+            if k=='raikou' and z!=s['z']:point.update(x=32,y=24,z=z)
             if k=='bay':
                 freed=sum(n in self.flags for n in STEPS[k])
                 point['x'],point['y']=[(34,36),(36,36),(38,37),(40,37)][freed]
@@ -404,8 +413,8 @@ class Expedition:
         if key=='lamplight' and self.nearest(i,key):
             read=len(LAMP_ROOMS & self.finds[i])
             if self.seen[i].get('lamplight')=='done':text=LAMP[4]
-            elif read<2 or 16 not in self.finds[i]:text=LAMP[0]
-            elif read<4 or not LAMP_ROOMS-{17,15,21} <= self.finds[i]:
+            elif read<2 or Z('room.lighthouse') not in self.finds[i]:text=LAMP[0]
+            elif read<4 or not LAMP_KEY <= self.finds[i]:
                 text=LAMP[1]+'\n（灯塔、照相馆和沉船里的旧物，也许能说明它在等谁。）'
             elif not self.life.night(self.now):text=LAMP[2]
             else:
@@ -534,7 +543,7 @@ class Expedition:
             bag['balls']+=n
             note='芦苇里捡到 %d 个精灵球。'%n
         if key=='nest':
-            self.ambush[4]=self.now+14
+            self.ambush[s['z']]=self.now+14
             note='蜂群追来了！快离开巢穴。'
         self.flags[key]=note
         self.record(i,note)

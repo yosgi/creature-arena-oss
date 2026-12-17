@@ -1,38 +1,114 @@
-"""Immutable maps and two-way crossings shared by all rooms. Coordinates are local."""
+"""Immutable maps and two-way crossings shared by all rooms. Coordinates are local.
+
+区域身份：每片野外、每间屋子都有稳定的字符串 ID（如 tide_town、room.lighthouse），存档只存 ID。
+运行时的整数下标按下面两张表的顺序生成：野外在前（0..OUTDOORS-1），室内接在后面（OUTDOORS+i）。
+两张表都只许在末尾追加，不许插入、删除、改 ID。新增一片野外后，室内的整数下标会整体后移，
+但存档里的 ID 不变，读档时按 ID 换回新的下标（见 saves.py 与 test_zones.py）。
+"""
 from collections import deque
 from math import cos, sin, hypot, dist, ceil
 from random import Random
 
 TILE = 24
 WIDTH, HEIGHT = 64, 48
-TOWN = 9
 PASSABLE = '.=+,'
-NAMES = ['雾松林','北风山','月见洞','赤岩谷','常青林','风车草原',
-         '牧场','星落湖','岩岸','潮汐镇','白沙滩','沉船湾']
-# Each end has its own approach point. Some routes cross the coast by boat.
-LINKS = [
-    (0,1,'松针坡'), (1,2,'矿车道'), (2,3,'熔岩隧道'),
-    (4,5,'溪上桥'), (5,6,'麦田小径'), (6,7,'芦苇径'),
-    (8,9,'西崖路'), (9,10,'贝壳小路'), (10,11,'断桅栈道'),
-    (0,4,'林间古道'), (1,5,'北风栈道'), (2,6,'牧场井道'), (3,7,'温泉坡'),
-    (4,8,'树根阶梯'), (5,9,'风车路'), (6,10,'牧羊道'), (7,11,'泄洪渠'),
-    (9,11,'潮汐渡口',(35,37),(25,37)), (9,4,'护林小径',(19,13),(48,35)),
-    (0,2,'旧矿道',(45,12),(17,12)), (5,7,'湖上渡船',(47,33),(16,34)),
+# 野外区域表。属性代替写死的下标：
+#   seed     地形随机种子的偏移（沿用旧下标，地图逐格不变）
+#   density  树丛、岩石的稀疏程度
+#   stone    边缘和障碍是岩石（否则是树）
+#   coast    南边是海
+#   shape    本区独有的地形：river 河（river_x 为河道中线）、lake 湖、lava 熔岩河、
+#            bands 矿层、ridges 山脊、hedges 树篱、pond 水塘、inlet 海湾
+#   wild     野生伙伴的等级范围
+#   sign     路牌所在格
+#   night_rare  夜里更容易出稀有一档（POOLS 第二只）
+#   rain_pichu  下雨时皮丘聚到这一格
+#   ambusher    伏击种（常青林的飞天螳螂）
+#   storm       雷雨时雷公可能出现的区域，按表内顺序轮换
+#   lava        水面是熔岩，不能钓鱼
+ZONES = [
+    dict(id='mist_pines', name='雾松林', seed=0, density=1.65, shape='river', river_x=23,
+         wild=(5,8), sign=(34,22), night_rare=True),
+    dict(id='north_wind', name='北风山', seed=1, density=2.5, stone=True, shape='ridges',
+         wild=(5,8), sign=(32,27)),
+    dict(id='moonview_cave', name='月见洞', seed=2, density=1.95, stone=True, shape='bands',
+         wild=(5,8), sign=(30,22), night_rare=True),
+    dict(id='red_rock_valley', name='赤岩谷', seed=3, density=2.05, stone=True, shape='lava',
+         wild=(5,8), sign=(29,23), lava=True),
+    dict(id='evergreen_wood', name='常青林', seed=4, density=1.85, shape='river', river_x=23,
+         wild=(2,5), sign=(32,21), ambusher='scyther'),
+    dict(id='windmill_meadow', name='风车草原', seed=5, density=3.05, shape='river', river_x=44,
+         wild=(2,5), sign=(32,27), rain_pichu=(35,24), storm=True),
+    dict(id='ranch', name='牧场', seed=6, density=3.12, shape='hedges',
+         wild=(2,5), sign=(35,23), storm=True),
+    dict(id='starfall_lake', name='星落湖', seed=7, density=2.55, shape='lake',
+         wild=(2,5), sign=(28,37), storm=True),
+    dict(id='rocky_shore', name='岩岸', seed=8, density=2.1, stone=True, coast=True, shape='pond',
+         wild=(2,5), sign=(32,21)),
+    dict(id='tide_town', name='潮汐镇', seed=9, density=2.38, coast=True,
+         wild=(1,4), sign=(33,21), rain_pichu=(29,28)),
+    dict(id='white_sand', name='白沙滩', seed=10, density=3.4, stone=True, coast=True,
+         wild=(2,5), sign=(32,21)),
+    dict(id='shipwreck_bay', name='沉船湾', seed=11, density=2.77, stone=True, coast=True, shape='inlet',
+         wild=(2,5), sign=(32,21), night_rare=True),
 ]
+NAMES = [a['name'] for a in ZONES]
+OUTDOORS = len(ZONES)
+# 室内：ID、所在野外的 ID、门的列、行、外观、屋名、调查物、说明。也只许在末尾追加。
+ROOM_TABLE = [
+    ('room.lab','tide_town',28,22,'red','海风研究所','观察手册','咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
+    ('room.photo_studio','tide_town',37,22,'blue','旧照相馆','底片','照片上有两个小孩，把脸贴在灯塔的窗户上。'),
+    ('room.tackle_shop','tide_town',23,28,'blue','渔具铺','潮汐表','退潮后，灯塔东边的栈桥通往沉船湾。'),
+    ('room.bakery','tide_town',41,28,'red','面包房','纸袋','袋子上写着「给小灯的，别放葡萄干」。'),
+    ('room.lighthouse','tide_town',28,31,'light','旧灯塔','救援日志','最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
+    ('room.windmill','windmill_meadow',36,19,'mill','风车磨坊','磨坊账本','十年前的秋天，磨坊给海边送了整整六车面粉。'),
+    ('room.herder_hut','ranch',27,20,'red','牧人小屋','羊铃','铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
+    ('room.herbalist','ranch',37,27,'blue','草药房','压花簿','夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
+    ('room.wreck_hold','shipwreck_bay',37,35,'wreck','沉船底舱','黄铜铭牌','盐渍下面刻着一座灯塔。它的窗户和镇上的一模一样。'),
+    ('room.miner_shelter','moonview_cave',37,20,'cave','矿工避难所','旧头灯','电池早就没电了。头灯里面，一颗小石头还在发光。'),
+]
+# 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
+REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
+REGION_INDEX = {k: z for z, k in enumerate(REGION_IDS)}
+assert len(REGION_INDEX) == len(REGION_IDS), 'duplicate region id'
+
+
+def region_index(rid):
+    """稳定 ID → 运行时下标；不认识的 ID 返回 None。"""
+    return REGION_INDEX.get(rid) if isinstance(rid, str) else None
+
+
+def region_id(z):
+    """运行时下标 → 稳定 ID；越界或类型不对返回 None。"""
+    return REGION_IDS[z] if type(z) is int and 0 <= z < len(REGION_IDS) else None
+
+
+Z = REGION_INDEX.__getitem__
+TOWN = Z('tide_town')
+# 房间在 ROOMS 里的位置（= 运行时下标 - OUTDOORS），按 ID 取。
+ROOM_POS = {r[0]: n for n, r in enumerate(ROOM_TABLE)}
 # region, column, row, facade, interior, object, note
-ROOMS = [
-    (9,28,22,'red','海风研究所','观察手册','咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
-    (9,37,22,'blue','旧照相馆','底片','照片上有两个小孩，把脸贴在灯塔的窗户上。'),
-    (9,23,28,'blue','渔具铺','潮汐表','退潮后，灯塔东边的栈桥通往沉船湾。'),
-    (9,41,28,'red','面包房','纸袋','袋子上写着「给小灯的，别放葡萄干」。'),
-    (9,28,31,'light','旧灯塔','救援日志','最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
-    (5,36,19,'mill','风车磨坊','磨坊账本','十年前的秋天，磨坊给海边送了整整六车面粉。'),
-    (6,27,20,'red','牧人小屋','羊铃','铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
-    (6,37,27,'blue','草药房','压花簿','夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
-    (11,37,35,'wreck','沉船底舱','黄铜铭牌','盐渍下面刻着一座灯塔。它的窗户和镇上的一模一样。'),
-    (2,37,20,'cave','矿工避难所','旧头灯','电池早就没电了。头灯里面，一颗小石头还在发光。'),
-]
-OUTDOORS = len(NAMES)
+ROOMS = [(Z(parent),*rest) for _,parent,*rest in ROOM_TABLE]
+# Each end has its own approach point. Some routes cross the coast by boat.
+# 没写两端坐标的通路：EAST 是 a 在西、b 在东（东西边缘相接），SOUTH 是 a 在北、b 在南。
+EAST = ((59,24),(4,24))
+SOUTH = ((32,41),(32,5))
+LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
+    ('mist_pines','north_wind','松针坡',EAST), ('north_wind','moonview_cave','矿车道',EAST),
+    ('moonview_cave','red_rock_valley','熔岩隧道',EAST),
+    ('evergreen_wood','windmill_meadow','溪上桥',EAST), ('windmill_meadow','ranch','麦田小径',EAST),
+    ('ranch','starfall_lake','芦苇径',EAST),
+    ('rocky_shore','tide_town','西崖路',EAST), ('tide_town','white_sand','贝壳小路',EAST),
+    ('white_sand','shipwreck_bay','断桅栈道',EAST),
+    ('mist_pines','evergreen_wood','林间古道',SOUTH), ('north_wind','windmill_meadow','北风栈道',SOUTH),
+    ('moonview_cave','ranch','牧场井道',SOUTH), ('red_rock_valley','starfall_lake','温泉坡',SOUTH),
+    ('evergreen_wood','rocky_shore','树根阶梯',SOUTH), ('windmill_meadow','tide_town','风车路',SOUTH),
+    ('ranch','white_sand','牧羊道',SOUTH), ('starfall_lake','shipwreck_bay','泄洪渠',SOUTH),
+    ('tide_town','shipwreck_bay','潮汐渡口',(35,37),(25,37)),
+    ('tide_town','evergreen_wood','护林小径',(19,13),(48,35)),
+    ('mist_pines','moonview_cave','旧矿道',(45,12),(17,12)),
+    ('windmill_meadow','starfall_lake','湖上渡船',(47,33),(16,34)),
+]]
 FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(39,31,4)]
 
 
@@ -57,8 +133,8 @@ def neighbours(x, y):
 def gates():
     result = [[] for _ in NAMES]
     for a,b,name,*ends in LINKS:
-        if not ends:
-            ends = [(59,24),(4,24)] if b-a==1 else [(32,41),(32,5)]
+        if len(ends)==1:
+            ends = list(ends[0])
         for source,dest,(x,y),landing in [(a,b,*ends),(b,a,*ends[::-1])]:
             result[source].append(dict(x=x,y=y,to=dest,landing=landing,name=name,kind='gate'))
     for i,(z,x,y,kind,name,*_) in enumerate(ROOMS):
@@ -72,36 +148,38 @@ GATES = gates()
 
 def base(z,x,y,rng):
     # The waterline, ridges and vegetation follow each region's geography.
+    zone = ZONES[z]
+    shape = zone.get('shape')
     ridge = sin(x*.38+y*.21)+cos(y*.56-x*.2)+cos(x*.27+y*.11)
-    stone = z in (1,2,3,8,10,11)
+    stone = zone.get('stone', False)
+    coast = zone.get('coast', False)
     if min(x,y,WIDTH-1-x,HEIGHT-1-y)<2:
-        return '~' if z>=8 and y>HEIGHT-3 else 'R' if stone else 'T'
-    if z>=8 and y>38+sin(x*.22)*2+cos(x*.53):
+        return '~' if coast and y>HEIGHT-3 else 'R' if stone else 'T'
+    if coast and y>38+sin(x*.22)*2+cos(x*.53):
         return '~'
-    if z in (0,4,5) and abs(x-(23 if z!=5 else 44)-sin(y*.23)*5)<2.2:
+    if shape=='river' and abs(x-zone['river_x']-sin(y*.23)*5)<2.2:
         return '~'
-    if z==7 and ((x-32)/22)**2+((y-22)/13)**2 < 1+.09*sin(x*.55):
+    if shape=='lake' and ((x-32)/22)**2+((y-22)/13)**2 < 1+.09*sin(x*.55):
         return '~'
-    if z==3 and abs(y-17-5*sin(x*.22))<2.4:
+    if shape=='lava' and abs(y-17-5*sin(x*.22))<2.4:
         return '~'
-    if z==2 and (y+int(4*sin(x*.24)))%14 in (0,1,2):
+    if shape=='bands' and (y+int(4*sin(x*.24)))%14 in (0,1,2):
         return 'R'
-    if z==1 and (y+int(2*cos(x*.26)))%11==0 and x%13<10:
+    if shape=='ridges' and (y+int(2*cos(x*.26)))%11==0 and x%13<10:
         return 'R'
-    if z==6 and x%16 in (0,1) and y%12<9:
+    if shape=='hedges' and x%16 in (0,1) and y%12<9:
         return 'T'
-    if z==8 and (x-16)**2+(y-30)**2<58:
+    if shape=='pond' and (x-16)**2+(y-30)**2<58:
         return '~'
-    if z==11 and x<19+sin(y*.32)*5 and y>12:
+    if shape=='inlet' and x<19+sin(y*.32)*5 and y>12:
         return '~'
-    density = [1.65,2.5,1.95,2.05,1.85,3.05,3.12,2.55,2.1,2.38,3.4,2.77][z]
-    if ridge+rng.random()*1.4>density:
+    if ridge+rng.random()*1.4>zone['density']:
         return 'R' if stone else 'T'
     return ',' if ridge<-.5 else '.'
 
 
 def landscape(z):
-    rng = Random(409+z)
+    rng = Random(409+ZONES[z]['seed'])
     rows = [[base(z,x,y,rng) for x in range(WIDTH)] for y in range(HEIGHT)]
     buildings = [(x,y,k) for r,x,y,k,*_ in ROOMS if r==z]
     def pave(x,y):
@@ -227,8 +305,9 @@ def route(a,b,z=TOWN,travel=False,blocked=()):
 
 # ---- 路牌（快速旅行）：每片野外一块，立在中央路口旁边的草地上，不挡路。----
 # region, column, row, name
-SIGNS = [(z,x,y,NAMES[z]+'路牌') for z,(x,y) in enumerate([
-    (34,22),(32,27),(30,22),(29,23),(32,21),(32,27),(35,23),(28,37),(32,21),(33,21),(32,21),(32,21)])]
+SIGNS = [(z,*a['sign'],a['name']+'路牌') for z,a in enumerate(ZONES)]
+# 按属性生成的区域集合，新增野外只要在 ZONES 里写属性。
+STORM_ZONES = [z for z,a in enumerate(ZONES) if a.get('storm')]
 
 
 def sign_landing(z):

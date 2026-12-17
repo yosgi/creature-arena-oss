@@ -1,9 +1,10 @@
 // Drawings here share the collision grid in regions.py. The camera is in field.js.
-export function interior(art,region,furniture) {
+// room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
+export function interior(art,room,furniture) {
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
     '#9b632d','#537344','#42845d','#364b63','#635085']
-  const i=region-12, tint=colors[i], dark='#352536', wood='#914c34', light='#fcd585'
+  const i=room, tint=colors[i], dark='#352536', wood='#914c34', light='#fcd585'
   const stone=[0,4,9].includes(i)
   return bake(264,240,()=>{
     // Raised floor with a recessed threshold.
