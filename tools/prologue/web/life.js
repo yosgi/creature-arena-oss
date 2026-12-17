@@ -380,8 +380,6 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
       oval(u+30,y+h*.55+k*h*.15,26*(1-k*.4),6,'#0000002a')
       sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
     }
-    const pichu=look(z).rainPichu
-    if(pichu)for(const n of [-1,0,1])sprite(ids.pikachu,pichu[0]*24+10+14*n,pichu[1]*24+23+Math.sin(n+t)*2,0,'Idle',.76)
   }
   for(const mark of trip.marks){
     if(!mark||mark[0]!==z)continue
