@@ -198,6 +198,34 @@ class Migration(unittest.TestCase):
             self.assertEqual(10, f.level_cap(1))
 
 
+class NewZonesGetWild(unittest.TestCase):
+    def test_zone_missing_from_the_save_is_filled_on_load(self):
+        """存档里没有某片野外的野生伙伴（存档之后才开放的新区域）：读档时按开局规则刷满，老区域原样。"""
+        import wild
+        z = Z('fog_harbor')
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.save()
+            v = read(r.path)
+            here = lambda m: m['region'] in (z, 'fog_harbor')
+            box = v['data'] if 'monsters' in v.get('data', {}) else v
+            box['monsters'] = [m for m in box['monsters'] if not here(m)]
+            kept = sorted(m['id'] for m in box['monsters'])
+            write(r.path, v)
+            f = restored(r.path).game.field
+            self.assertEqual(wild.POPULATION, len(f.local[z]))
+            keys = [m['key'] for m in f.local[z].values()]
+            for key in wild.POOLS[z][:7]:
+                self.assertIn(key, keys)
+            # 存档里有的个体一只不少，id 不和新补的撞。
+            self.assertEqual(kept, sorted(i for i, m in f.wild.items() if m['region'] != z))
+            # 再存再读：已经补过的区域照存档来，不会再补一遍。
+            ids = sorted(f.local[z])
+            r2 = restored(r.path)
+            r2.save()
+            self.assertEqual(ids, sorted(restored(r.path).game.field.local[z]))
+
+
 class Codec(unittest.TestCase):
     def test_saves_store_region_ids(self):
         with tempfile.TemporaryDirectory() as folder:

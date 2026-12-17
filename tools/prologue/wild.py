@@ -158,6 +158,19 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             if zone.get('ambusher'):
                 self.local[z][max(self.local[z])].update(key=zone['ambusher'],rank=4)
 
+    def refill_empty(self):
+        """读档后补野生伙伴：存档里一只都没有的野外（多半是存档之后才开放的新区域）按开局的规则刷满。
+        已经有野生伙伴的区域不动，所以老区域的个体、等级和趴下状态都照存档来。返回补过的区域。"""
+        filled=[]
+        for z, sites in enumerate(SITES):
+            if self.local[z]:continue
+            for j, spot in enumerate(spread(sites, POPULATION, self.rng)):
+                self.spawn(z, spot, POOLS[z][j] if j < 7 else None)
+            if ZONES[z].get('ambusher') and self.local[z]:
+                self.local[z][max(self.local[z])].update(key=ZONES[z]['ambusher'],rank=4)
+            filled.append(z)
+        return filled
+
     def spawn(self,z,spot,key=None):
         self.serial += 1
         zone = ZONES[z]
