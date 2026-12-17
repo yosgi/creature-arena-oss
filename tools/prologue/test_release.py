@@ -268,8 +268,8 @@ class Formula(unittest.TestCase):
         many.act(0, 'team', ['release', [15]])
         self.assertEqual(single, many.results[0]['growth'][0]['gained'])
 
-    def test_bulk_equals_singles_at_the_same_moment(self):
-        """评审 L1：一次放 12 只和同一时刻一只一只放 12 次，队伍拿到的经验、等级、形态完全一样。"""
+    def test_bulk_is_never_worse_than_singles_at_the_same_moment(self):
+        """评审 L1 / N2：一次放 12 只不少于同一时刻一只一只放 12 次（批量按经验从大到小吃衰减）。"""
         def build():
             f = field(5, level=2)
             for n in range(12):
@@ -285,10 +285,38 @@ class Formula(unittest.TestCase):
         self.assertEqual(released(bulk), released(singles))
         for n in bulk.party[0]:
             a, b = bulk.books[0][n], singles.books[0][n]
-            self.assertEqual((a['level'], a['xp'], a['form']), (b['level'], b['xp'], b['form']), n)
+            self.assertGreaterEqual(a['xp'], b['xp'], n)
+            self.assertGreaterEqual(a['level'], b['level'], n)
         self.assertEqual(bulk.release_fatigue, singles.release_fatigue)
+        # 一只一只放时先放经验大的，就和批量一样多。
+        best = build()
+        for n in sorted(ids, key=lambda n: -release.worth(best.books[0][n], best.level_cap(0))):
+            best.act(0, 'team', ['release', [n], best.party[0].copy()])
+            best.act(0, 'ok', None)
+        for n in bulk.party[0]:
+            self.assertEqual(bulk.books[0][n]['xp'], best.books[0][n]['xp'], n)
         # 而且真的升了不止一级（以前一次操作最多一级，批量吃亏）。
         self.assertGreaterEqual(bulk.books[0][1]['level'], 5)
+
+    def test_bulk_xp_ignores_id_order(self):
+        """评审 N2：同一批编号不管客户端按什么顺序发，经验都一样。"""
+        import itertools
+        def build():
+            f = field(5, level=2)
+            for n, (key, lv) in enumerate([('magikarp', 9), ('pichu', 14), ('magikarp', 20), ('pichu', 6)]):
+                f.add_mon(0, member(key, lv, Z('windmill_meadow')))
+            return f
+        seen = set()
+        for order in itertools.permutations(range(6, 10)):
+            f = build()
+            f.act(0, 'team', ['quote', list(order), f.party[0].copy(), 1])
+            quoted = tuple(r['gained'] for r in f.quotes[0]['growth'])
+            self.assertEqual(list(order), f.quotes[0]['ids'])
+            f.act(0, 'team', ['release', list(order), f.party[0].copy()])
+            got = tuple(r['gained'] for r in f.results[0]['growth'])
+            self.assertEqual(quoted, got)
+            seen.add(got)
+        self.assertEqual(1, len(seen))
 
     def test_multipliers(self):
         self.assertEqual([1, .75, .5625], release.multipliers(0, 3))

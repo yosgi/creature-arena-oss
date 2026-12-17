@@ -20,8 +20,9 @@
   参考等级取这位训练家的等级上限（不低于放生那只的等级）。不按队友各自的等级算：放生一次就升级的话，
   一只一只放会和一次放多只拿得不一样；按上限算也保证不会比打赢它（按队友等级、跟队一半）更划算。
   同一次、短时间里连着放生的，第 k 只再乘 decay^(疲劳+k)，不低于 floor；疲劳每 recover_seconds 游戏秒恢复一层。
-  每只放生的经验单独取整（至少 1 点）再相加；只受徽章上限约束，不做「一次最多升一级」，
-  所以一次放多只和同一时刻一只一只放拿到的经验完全一样（评审 L1）。进化门槛和打赢时一样（encounter.gain）。
+  每只放生的经验单独取整（至少 1 点）再相加；只受徽章上限约束，不做「一次最多升一级」。
+  一次放多只时服务端先按经验从大到小排好再吃衰减（和客户端发来的顺序无关，评审 N2），
+  所以一次放多只拿到的经验总是不少于同一时刻按任意顺序一只一只放（评审 L1）。进化门槛和打赢时一样（encounter.gain）。
 - 金币：coins 目前是 0，放生只换队伍经验。碾压直投高阶伙伴时球的成本可能低于收益，所以不发金币（评审 L5）。
 """
 import math
@@ -191,8 +192,10 @@ class Release:
         team = [n for n in self.party[i] if n not in ids]
         cap = self.level_cap(i)
         fatigue = self.fatigue(i)
-        # 按发来的顺序吃衰减；参考等级是上限，所以每个队友拿到的点数一样。
-        amount = sum(amounts([worth(book[c], cap) for c in ids], fatigue))
+        # 衰减按经验从大到小吃（评审 N2）：结果和客户端发来的编号顺序无关，而且衰减系数递减，
+        # 大的先乘大系数，一次放多只拿到的总是不少于按任意顺序一只一只放。参考等级是上限，所以每个队友拿到的点数一样。
+        values = sorted((worth(book[c], cap) for c in ids), reverse=True)
+        amount = sum(amounts(values, fatigue))
         changes = []
         for n in team:
             before = book[n]
