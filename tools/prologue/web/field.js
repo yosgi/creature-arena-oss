@@ -233,7 +233,7 @@ function loadArea(z) {
   return cache.get(z)
 }
 function title(z) {
-  return index.zones[z] || index.rooms[z-index.zones.length]
+  return index.zones[z] || index.rooms[z-index.zones.length] || '远方'
 }
 function changeRegion(z) {
   requested=z

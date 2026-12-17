@@ -209,6 +209,16 @@ class Pools(unittest.TestCase):
         # 别的区域不受影响。
         with patch.object(f.life, 'night', return_value=True), patch.object(f.eco, 'random', return_value=.1):
             self.assertNotEqual('mistmoth', f.spawn(Z('ranch'), list(SITES[Z('ranch')][0]))['key'])
+        # 果园坡也一样只在夜里出（评审 R4）。
+        orchard = Z('orchard_slope')
+        with patch.object(f.life, 'night', return_value=False), \
+                patch.object(f.rng, 'choices', side_effect=[['mistmoth'], ['orchardgrub']]):
+            self.assertEqual('orchardgrub', f.spawn(orchard, list(SITES[orchard][0]))['key'])
+        # 点名要的物种（栖息地召唤、调试）白天也不换掉，稀有档跟着最终物种。
+        with patch.object(f.life, 'night', return_value=False):
+            self.assertEqual('mistmoth', f.spawn(WOOD, list(spot), 'mistmoth')['key'])
+            m = f.spawn_chapter1(WOOD, list(spot), 'mistmoth')
+            self.assertEqual(('mistmoth', 4), (m['key'], m['rank']))
 
 
 class Badger(unittest.TestCase):

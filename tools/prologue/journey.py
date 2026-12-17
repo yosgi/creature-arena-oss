@@ -591,7 +591,8 @@ class Expedition:
             if not bag['balls']:return self.notice(i,'还差一个精灵球。')
             bag['balls']-=1
             self.seen[i]['caught:'+key]=True
-            self.add_mon(i,dict(member(ROOT[s['form']],s['level'],s['z']),form=s['form']))
+            # 按挑战时的等级收服（2 枚徽章后梦幻、凤王是 14 级，评审 R2）。
+            self.add_mon(i,dict(member(ROOT[s['form']],self.spot_level(i,s),s['z']),form=s['form']))
             return self.notice(i,FORMS[s['form']]+'愿意同行了。')
         if key in self.flags or key in self.busy_sites:return
         if key=='village' and not self.solo:

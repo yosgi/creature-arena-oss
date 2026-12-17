@@ -148,13 +148,14 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
     def spawn(self,z,spot,key=None):
         self.serial += 1
         zone = ZONES[z]
+        asked = key is not None
         if key is None and hasattr(self,'sky'):
             if zone.get('ambusher') and self.eco.random()<.18:key=zone['ambusher']
             elif self.life.night(self.now) and zone.get('night_rare') and self.eco.random()<.35:key=POOLS[z][1]
             elif self.sky in ('小雨','阵雨','雷雨') and zone.get('rain_pichu') and self.eco.random()<.38:key='pichu'
             elif zone.get('night_key') and self.life.night(self.now) and self.eco.random()<.3:key=zone['night_key']
         key = key or self.rng.choices(POOLS[z],WEIGHTS)[0]
-        if zone.get('night_key')==key and hasattr(self,'sky') and not self.life.night(self.now):
+        if not asked and zone.get('night_key')==key and hasattr(self,'sky') and not self.life.night(self.now):
             # 夜行的雾翅蛾：白天抽到它就再抽一次（开局的保底位不受影响）。
             key = self.rng.choices(POOLS[z],WEIGHTS)[0]
         if key in CHAPTER1_AGGRESSIVE and not calm_spot(z,spot):
@@ -178,8 +179,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         """刷一只第一章原创物种：稀有档和等级带取 field_data.CHAPTER1_SPECIES。
 
         新区域接入前只给测试和调试用；接入后由区域的 CHAPTER1_POOLS 走普通 spawn。"""
-        _,rank,(low,high),_,_ = CHAPTER1_SPECIES[key]
         m = self.spawn(z,spot,key)
+        _,rank,(low,high),_,_ = CHAPTER1_SPECIES.get(m['key'],CHAPTER1_SPECIES[key])
         m.update(rank=rank,level=level if level is not None else self.rng.randint(low,high))
         return m
 

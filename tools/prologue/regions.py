@@ -63,7 +63,7 @@ ZONES = [
          wild=(6,10), sign=(30,22), chapter=1, grid=(1,-1), night_key='mistmoth',
          nooks=[(4,3,3,2,5,5,'T'),(58,34,2,2,58,33,'R')]),
     dict(id='orchard_slope', name='果园坡', seed=13, density=2.9, shape='hedges',
-         wild=(6,10), sign=(30,22), chapter=1, grid=(2,-1),
+         wild=(6,10), sign=(30,22), chapter=1, grid=(2,-1), night_key='mistmoth',
          nooks=[(55,40,2,2,55,39,'T'),(6,40,2,2,8,40,'R')]),
     dict(id='maple_bridge', name='枫桥镇', seed=14, density=2.5, layout='station', town=True,
          wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2), landmarks=[(32,13,'station')],

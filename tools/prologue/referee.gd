@@ -24,9 +24,7 @@ func _initialize():
 		if spec.has("field"):
 			var member: Dictionary = spec.field[i]
 			entry.start_stage = int(member.stage)
-			# mult 由 growth.stat_multiplier 算好（10 级后每级 +1.5%）；旧房间没有这个字段时按每级 +2%。
-			var bonus := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
-			entry.stat_mult = {"hp":bonus, "attack":bonus, "defense":bonus}
+			# 属性倍率不走席位校验（席位加成上限 1.25，而 15 级以上会超过），开局后和 parties 一样直接套用。
 		seats.append(entry)
 		seeds[sides[i]] = randi()
 	if coop:
@@ -56,7 +54,13 @@ func _initialize():
 			if unit.creature_id != seat.roster[j] or gates.size() < int(unit.max_evolution_stage) - 1:
 				quit(1)
 				return
-			if spec.has("parties"):
+			if spec.has("field") and i < spec.field.size():
+				var member: Dictionary = spec.field[i]
+				# mult 由 growth.stat_multiplier 算好（10 级后每级 +1.5%，封顶 1.48）；旧房间没有这个字段时按每级 +2%。
+				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
+				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id),
+					{"start_stage":int(member.stage), "stat_mult":{"hp":boost, "attack":boost, "defense":boost}})
+			elif spec.has("parties"):
 				var member: Dictionary = spec.parties[i][j]
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
 				var bonus := {"start_stage":int(member.stage), "stat_mult":{
