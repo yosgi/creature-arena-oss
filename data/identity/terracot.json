@@ -1,0 +1,17 @@
+{
+  "family_id": "terracot",
+  "role": "defender",
+  "batch": "chapter3",
+  "forms": {
+    "terracot": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark"
+    },
+    "terrarch": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bulwark"
+    }
+  }
+}

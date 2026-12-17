@@ -26,6 +26,8 @@ from journey import Expedition, SPOTS, TRACKS,traits
 from chapter1 import ChapterOne
 # 第二章的剧情：栗子、分头取证、两场合作战、最后一封信和末班车（chapter2.py）。
 from chapter2 import ChapterTwo
+# 第三章的剧情：不肯上场的伙伴、两座道馆的馆主、碑文与碑王、第二次劲敌战、千年心木（chapter3.py）。
+from chapter3 import ChapterThree
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
 from regions import SIGNS
@@ -100,7 +102,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -147,6 +149,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
         self.init_signs()
         self.init_ch1()
         self.init_ch2()
+        self.init_ch3()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         for z,zone in enumerate(ZONES):
             if zone.get('ambusher'):
@@ -189,7 +192,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
             options = [q for q in SITES[z] if calm_spot(z,q)]
             if options:
-                spot = list(self.rng.choice(options))
+                # 从几个候选里挑离本区其他伙伴最远的那个，免得挤在一起。
+                others = [m['home'] for m in self.local[z].values()]
+                picks = [self.rng.choice(options) for _ in range(12)]
+                spot = list(max(picks, key=lambda q: min((math.dist(q,h) for h in others), default=0)))
             else:
                 key = POOLS[z][0]
         # 第一章物种按自己的等级带（枫铃鼠 6–9……红枫鹿 10），家乡物种按区域的等级带。
@@ -703,6 +709,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
         self.tick_skills()
         self.tick_ch1()
         self.tick_ch2()
+        self.tick_ch3()
         for i,p in enumerate(self.players):
             x,y = p['pos']
             z=p['region']

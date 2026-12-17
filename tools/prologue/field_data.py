@@ -68,6 +68,7 @@ GATE_CLEARANCE = 3
 # 这里从那里读，避免两处不一致。
 CHAPTER1_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER1_SPECIES}
 CHAPTER1_TEMPER = {k: v[4] for k, v in CHAPTER1_SPECIES.items()}
+
 SKITTISH.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'shy')
 CURIOUS.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'curious')
 
@@ -115,13 +116,62 @@ CHAPTER2_TEMPER = {k: v[4] for k, v in CHAPTER2_SPECIES.items()}
 SKITTISH.update(k for k, t in CHAPTER2_TEMPER.items() if t == 'shy')
 CURIOUS.update(k for k, t in CHAPTER2_TEMPER.items() if t == 'curious')
 
+# ---- 第三章（常青深林、古树之心、风蚀石阵、沙下回廊；见 docs/content_expansion_plan.md §3 M3）----
+# 一半是原创物种（剧情要用的碑文蛇、陶俑兵、苔背龟、古木偶、心木幼株，外加沙铲鼹），
+# 另一半借用仓库里已有、但家乡和第一、二章都没出现过的物种，代替计划表里的暂定名：
+#   蕨翼鸟 → 毽子草（hoppip）  树冠猴 → 长尾怪手（aipom）  藤绕蛇 → 喇叭芽（bellsprout）
+#   萤尾蜥 → 芭瓢虫（ledyba）  陶片虫 → 壶壶（shuckle）    蝎尾蜥 → 阿柏蛇（ekans）  风沙鸢 → 烈雀（spearow）
+# key: (中文名, 稀有档, 等级带, 栖息地, 性格, 原创)。千年心木是传说，只在古树之心的地点出现，不进 POOLS。
+CHAPTER3_SPECIES = {
+    'mossback': ('苔背龟', 0, (11, 14), '常青深林', 'lazy', True),
+    'hoppip': ('毽子草', 1, (11, 14), '常青深林', 'friendly', False),
+    'aipom': ('长尾怪手', 1, (12, 14), '古树之心', 'playful', False),
+    'bellsprout': ('喇叭芽', 2, (12, 15), '常青深林', 'aggressive', False),
+    'ledyba': ('芭瓢虫', 3, (13, 15), '古树之心', 'playful', False),
+    'barkling': ('古木偶', 4, (14, 15), '古树之心', 'curious', True),
+    'heartsprout': ('心木幼株', 6, (15, 15), '古树之心', 'shy', True),
+    'dunemole': ('沙铲鼹', 0, (11, 14), '风蚀石阵', 'shy', True),
+    'shuckle': ('壶壶', 1, (11, 14), '风蚀石阵', 'curious', False),
+    'ekans': ('阿柏蛇', 2, (12, 15), '沙下回廊', 'aggressive', False),
+    'spearow': ('烈雀', 3, (13, 15), '风蚀石阵', 'friendly', False),
+    'terracot': ('陶俑兵', 4, (14, 15), '沙下回廊', 'lazy', True),
+    'glyphsnake': ('碑文蛇', 5, (15, 15), '沙下回廊', 'shy', True),
+}
+CHAPTER3_LEGEND = 'elderheart'
+CHAPTER3_ORIGINAL = {k for k, v in CHAPTER3_SPECIES.items() if v[5]} | {CHAPTER3_LEGEND}
+# 每片野外 7 个保底位，下标就是 rank。夜行的芭瓢虫在古树之心夜里另行加权（regions 的 night_key）。
+# 区域按字符串 ID 对应（第二章会在合并时把自己的区域插在前面，这里不依赖下标）。
+CHAPTER3_POOLS = {
+    'deepwood': ['mossback', 'hoppip', 'aipom', 'bellsprout', 'ledyba', 'barkling', 'heartsprout'],
+    'elder_heart': ['aipom', 'hoppip', 'mossback', 'ledyba', 'bellsprout', 'barkling', 'heartsprout'],
+    'wind_stones': ['dunemole', 'shuckle', 'spearow', 'hoppip', 'ekans', 'terracot', 'glyphsnake'],
+    'sand_halls': ['shuckle', 'dunemole', 'ekans', 'spearow', 'mossback', 'terracot', 'glyphsnake'],
+}
+CHAPTER3_ZONE_NAMES = {'deepwood': '常青深林', 'elder_heart': '古树之心', 'wind_stones': '风蚀石阵', 'sand_halls': '沙下回廊'}
+HABITATS += [(CHAPTER3_ZONE_NAMES[z], ' '.join(keys)) for z, keys in CHAPTER3_POOLS.items()]
+POOLS[:] = [row.split() for _, row in HABITATS]
+CHAPTER3_LEVELS = {k: v[2] for k, v in CHAPTER3_SPECIES.items()}
+# 第三章的好斗物种（喇叭芽、阿柏蛇和它们的进化形）：同样不在通路 3 格以内出生或游荡。
+CHAPTER3_AGGRESSIVE = {k for k, v in CHAPTER3_SPECIES.items() if v[4] == 'aggressive'} | {'weepinbell', 'arbok'}
+# 按家族配置的进化等级（progression.json 的 evolution.families）。
+CHAPTER3_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER3_SPECIES}
+CHAPTER3_TEMPER = {k: v[4] for k, v in CHAPTER3_SPECIES.items()}
+CHAPTER3_TEMPER[CHAPTER3_LEGEND] = 'shy'
+SKITTISH.update(k for k, t in CHAPTER3_TEMPER.items() if t == 'shy')
+CURIOUS.update(k for k, t in CHAPTER3_TEMPER.items() if t == 'curious')
+# 第三章的物种同样按自己的等级带出生；好斗的不在小镇和通路旁边出生、游荡（wild.Field.spawn）。
+SPECIES_LEVELS.update(CHAPTER3_LEVELS)
+ROAMING_AGGRESSIVE |= CHAPTER3_AGGRESSIVE
+
 
 EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther'}
 
 def species():
-    wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, (p['id'] for p in PARTNERS))
-    # 第一、二章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
-    active = set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES) | set(CHAPTER2_SPECIES)
+    wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, [CHAPTER3_LEGEND],
+                         (p['id'] for p in PARTNERS))
+    # 第一、二、三章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
+    active = (set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES) | set(CHAPTER2_SPECIES)
+              | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND})
     groups, roots, names, first = {}, {}, {}, {}
     for path in ['data/roster_001_151.json', *read('data/roster_expansions.json')['packs']]:
         pack = read(path)

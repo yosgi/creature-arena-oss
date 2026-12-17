@@ -1,0 +1,17 @@
+{
+  "family_id": "mossback",
+  "role": "defender",
+  "batch": "chapter3",
+  "forms": {
+    "mossback": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark"
+    },
+    "mossmound": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bulwark"
+    }
+  }
+}

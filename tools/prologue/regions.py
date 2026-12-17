@@ -6,7 +6,7 @@
 但存档里的 ID 不变，读档时按 ID 换回新的下标（见 saves.py 与 test_zones.py）。
 """
 from collections import deque
-from math import cos, sin, hypot, dist, ceil
+from math import cos, sin, hypot, dist, ceil, atan2
 from random import Random
 
 TILE = 24
@@ -79,6 +79,22 @@ ZONES = [
     dict(id='railside_waste', name='铁道旁荒地', seed=16, density=2.3, stone=True, layout='railyard',
          wild=(9,12), sign=(28,21), chapter=2, grid=(3,-1), night_key='clockowl', night_perch=(20,19),
          nooks=[(6,6,2,2,8,6,'R'),(55,40,2,2,55,39,'R')]),
+    # ---- 第三章（M3）：常青深林、古树之心、风蚀石阵、沙下回廊。见 docs/content_expansion_plan.md「M3 · 第三章」。----
+    # 都挂在家乡西边：常青林西、雾松林西、岩岸西各有一条路，不经过第一、二章也走得到。
+    # 新地形 shape：grove 古树下的空地、stones 风蚀石环、pillars 地下回廊的石柱。
+    #   landmarks 里的 elder_tree 是古树之心中央那棵不能进的千年古树。
+    dict(id='deepwood', name='常青深林', seed=30, density=1.5, shape='river', river_x=44,
+         wild=(11,15), sign=(32,18), chapter=3, grid=(-1,1),
+         nooks=[(5,4,3,2,6,6,'T'),(20,40,2,2,20,39,'T')]),
+    dict(id='elder_heart', name='古树之心', seed=31, density=1.75, shape='grove',
+         wild=(11,15), sign=(26,28), chapter=3, grid=(-1,0), night_key='ledyba',
+         landmarks=[(32,15,'elder_tree')], nooks=[(55,38,2,2,55,37,'T')]),
+    dict(id='wind_stones', name='风蚀石阵', seed=32, density=2.6, stone=True, shape='stones',
+         wild=(11,15), sign=(30,27), chapter=3, grid=(-1,2),
+         nooks=[(6,38,2,2,8,38,'R'),(55,6,2,2,55,8,'R')]),
+    dict(id='sand_halls', name='沙下回廊', seed=33, density=2.3, stone=True, shape='pillars',
+         wild=(11,15), sign=(26,28), chapter=3, grid=(-2,1),
+         nooks=[(55,40,2,2,55,39,'R')]),
 ]
 NAMES = [a['name'] for a in ZONES]
 OUTDOORS = len(ZONES)
@@ -104,6 +120,11 @@ ROOM_TABLE = [
     ('room.signal_tower','railside_waste',20,20,'signal','旧信号塔','扳道日志',
      '最后一页写着：「这条线停运了。信还会送到这儿来，先替它们收着。」'),
     ('room.lane_seven','persimmon_lane',40,21,'red','柿子巷七号','门牌','「7」字缺了一角，边上有几道小小的牙印。'),
+    # 第三章：两座道馆，顺序随意。
+    ('room.sandstone_gym','wind_stones',41,18,'cave','沙岩道馆','发掘记录',
+     '记录本的第一页写着：「石头生来就是石头。我们只是把它从沙里请出来。」\n下面一行字被划掉了，还能看清半句：「……也许它不想出来。」'),
+    ('room.deepwood_gym','deepwood',22,17,'red','深林道馆','护林日志',
+     '日志里记着每一棵树什么时候发芽。有一棵三年都没动静，旁边写着：「再等等。愿意长的树，自己会长。」'),
 ]
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
@@ -153,6 +174,10 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
     # 第二章：柿子巷在枫桥镇东；铁道旁荒地在柿子巷南，再往南过旧铁路桥就是赤岩谷北口。
     ('maple_bridge','persimmon_lane','柿子巷口',EAST), ('persimmon_lane','railside_waste','铁道小路',SOUTH),
     ('railside_waste','red_rock_valley','旧铁路桥',SOUTH),
+    # 第三章：常青林西、雾松林西、岩岸西三条路进来；四片新区域之间也互相连通，任意顺序都走得到。
+    ('deepwood','evergreen_wood','林间深径',EAST), ('elder_heart','deepwood','深林北径',SOUTH),
+    ('elder_heart','mist_pines','根桥',EAST), ('wind_stones','rocky_shore','西崖沙道',EAST),
+    ('sand_halls','wind_stones','流沙阶梯',(40,41),(14,5)), ('sand_halls','deepwood','沙根隧道',(59,24),(8,41)),
 ]]
 FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(39,31,4)]
 
@@ -218,6 +243,18 @@ def base(z,x,y,rng):
         return '~'
     if shape=='inlet' and x<19+sin(y*.32)*5 and y>12:
         return '~'
+    if shape=='grove':
+        # 古树下的一大片空地，四周是密林。
+        if ((x-32)/13)**2+((y-20)/9)**2<1:
+            return ',' if (x+y)%5==0 else '.'
+    if shape=='stones':
+        # 几圈被风蚀的立石，石环之间是沙地。
+        for cx,cy in ((17,14),(47,33),(15,33),(48,13)):
+            d=hypot(x-cx,y-cy)
+            if 4.3<d<5.5 and int((atan2(y-cy,x-cx)+3.1416)*8/3.1416)%2==0:
+                return 'R'
+    if shape=='pillars' and x%9 in (0,1) and y%9 in (0,1) and 3<x<WIDTH-4 and 3<y<HEIGHT-4:
+        return 'R'
     if ridge+rng.random()*1.4>zone['density']:
         return 'R' if stone else 'T'
     return ',' if ridge<-.5 else '.'
@@ -313,7 +350,7 @@ def landscape(z):
     elif ZONES[z].get('layout')=='railyard':
         railyard(rows,pave)
     for x,y,k in buildings:
-        size=1 if k in ('mill','light','signal') else 3 if k=='station' else 2
+        size=1 if k in ('mill','light','signal') else 3 if k in ('station','elder_tree') else 2
         for yy in range(y-2,y+1):
             for xx in range(x-size,x+size+1):
                 rows[yy][xx]='#'
@@ -368,6 +405,10 @@ FURNITURE = [
     [('饼干盒柜',1,3,2,2,'柜子上摆着一个铁皮饼干盒，盒盖上贴着一张小栗子的贴纸。'),
      ('柿子篮',8,3,2,1,'篮子里的柿子晒得软软的，最上面那颗被谁偷咬了一口。'),
      ('小饭桌',7,6,2,1,'桌上摆着两副碗筷。一副是大人的，一副小小的，碗底画着栗子。')],
+    [('发掘台',1,3,3,1,'沙盘里半埋着一只陶俑的手，手指上还缠着一圈细麻绳。'),('拓片架',8,3,2,3,'墙上挂满碑文拓片，同一段文字拓了七遍，每一遍都不太一样。'),
+     ('工具箱',7,6,3,1,'小铲子、毛刷、放大镜，每一件都擦得发亮。')],
+    [('苗圃',1,3,3,2,'一排小树苗，每盆插着木牌。最边上那盆只有土，木牌上写着「还在想」。'),('树桩桌',7,6,3,1,'年轮一圈一圈，有人在最里面那圈画了个笑脸。'),
+     ('雨具架',8,3,2,2,'挂着三件雨衣，最小的那件袖口磨破了。')],
 ]
 
 
@@ -463,6 +504,15 @@ LOOKS = {
                            decor='lane', detail='leaves', music=dict(family='town', variant='dusk')),
     'railside_waste': dict(land='#a49a7c', rock='#7d7466', boulder='#7a6e62', decor='rails', rails=30,
                            detail='pebbles', particles='spray', music=dict(family='mountain', variant='rails')),
+    # 第三章：低音密林（deep）、古树竖琴（harp）、town 调式加风声的遗迹（ruins）、回声加沙漏声的回廊（sandglass）。
+    'deepwood': dict(land='#4f8051', water='#2f6f6a', boulder='#6f6a58', pine=True, particles='fireflies',
+                     mist=True, detail='mushroom-purple', music=dict(family='forest', variant='deep')),
+    'elder_heart': dict(land='#6aa866', water='#3f8f88', particles='fireflies', mist=True, detail='daisies',
+                        music=dict(family='forest', variant='harp')),
+    'wind_stones': dict(land='#d8bf88', rock='#b08a5a', boulder='#b9915e', particles='dust', detail='pebbles',
+                        music=dict(family='town', variant='ruins')),
+    'sand_halls': dict(land='#a48a66', rock='#6e5843', boulder='#8a6a4a', crystal='#e7c873', particles='dust',
+                       mist=True, detail='cracks', music=dict(family='cave', variant='sandglass')),
 }
 
 

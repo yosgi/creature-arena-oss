@@ -40,7 +40,8 @@ class Journey(unittest.TestCase):
             self.assertTrue(route(start,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
-        for kind,n in [('boss',9),('elite',16),('legend',5),('gym',6)]:
+        # 第二章加了霸主、精英和道馆复赛；第三章加了碑王、4 只精英、千年心木和两座道馆。
+        for kind,n in [('boss',10),('elite',20),('legend',6),('gym',8)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_bay_both_orders_and_no_double_claim(self):

@@ -97,24 +97,28 @@ def battle_cases(seeds):
     for k, s in SPOTS.items():
         for need, level in LEGEND_TIERS.get(k, ()):
             sites.append((f'{k}@{need}b', dict(s, level=level, cap=level_cap(need))))
+        # 第三章碑王：念过碑文以后（helped）倍率 ×0.75、没有开场沙暴、半血阶段换成 calm 的场地。
+        if s.get('calm'):
+            sites.append((f'{k}+glyph', dict(s, power=s.get('power', POWER[s['kind']])*.75, terrain='', phase=s['calm'])))
     for k, s in sites:
         if s['kind'] not in ('elite', 'boss', 'gym', 'legend'):
             continue
-        lv = min(s.get('cap', MAX_LEVEL), s['level'])
+        # rec：地点自己写的推荐等级（第三章的道馆、精英、霸主、传说都在 10 级以上）。
+        lv = s.get('rec') or min(s.get('cap', MAX_LEVEL), s['level'])
         pool = POOLS[s['z']] if s['z'] < len(POOLS) else POOLS[9]
         mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]   # 对战只出前三只
         for lead in STARTERS[:4]:
             p = team(lead, lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} solo {lead}', seeds=seeds,
                               parties=[p, opponents(s)], terrain=s.get('terrain', ''),
-                              phase=s.get('terrain', '') if s['kind'] in ('boss', 'legend') else ''))
+                              phase=s.get('phase', s.get('terrain', '')) if s['kind'] in ('boss', 'legend') else ''))
         if s['kind'] in ('boss', 'legend', 'gym'):
             p = team('charmander', lv, mates, max(1, lv-1))
             q = team('squirtle', lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds,
                               parties=[p, q, opponents(s), [ally_unit(s)]],
                               terrain=s.get('terrain', ''),
-                              phase=s.get('terrain', '') if s['kind'] in ('boss', 'legend') else ''))
+                              phase=s.get('phase', s.get('terrain', '')) if s['kind'] in ('boss', 'legend') else ''))
     cases += maple_cases(seeds)
     return cases
 

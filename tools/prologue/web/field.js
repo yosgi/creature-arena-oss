@@ -4,7 +4,7 @@ import {createFx,buildingLights} from './fx.js'
 // 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
 export const fx=createFx({seed:1})
 let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
-import {interior,workshop,decorations,sign,details,station,tent,signal} from './places.js'
+import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree} from './places.js'
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {fieldSigns,goalBadge,goalPoint,edgeArrow,signCard,minimap,worldMap,mapHit} from './signs.js'
 let mapHits=[], lastSigns=null, lastWarp=null
@@ -212,6 +212,7 @@ function prop(kind,z,n) {
     } else if (kind==='station') station(art)
     else if (kind==='signal') signal(art,0)
     else if (kind==='tent') tent(art)
+    else if (kind==='elder_tree') { c.scale(.7,.7); elderTree(art) }
     else {
       house(0,0,kind==='red')
       streetLight(-54,4)
@@ -257,7 +258,7 @@ function changeRegion(z) {
     width=map.rows[0].length*tile
     height=map.rows.length*tile
     terrain=null
-    roomImage=indoor?interior(art,z-index.zones.length,map.furniture):null
+    roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z]):null
     chunks.clear()
     lightsCache=indoor?[]:buildingLights(map.buildings,tile)
     fx.clear()

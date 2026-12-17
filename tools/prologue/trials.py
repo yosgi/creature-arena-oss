@@ -65,6 +65,9 @@ class Trial:
                 self.game.spec['terrain']=spot['terrain']
             if spot['kind'] in ('boss','legend'):
                 self.game.spec['phase']=spot['terrain']
+                # 第三章碑王：念过碑文（helped）以后，半血阶段换成 calm 的场地（neutral = 晴天，不再起沙暴）。
+                if spot.get('calm') and field.helped(spot['id']):
+                    self.game.spec['phase']=spot['calm']
         self.game.meta['count']=2
         self.loading=0
         self.outcome=None

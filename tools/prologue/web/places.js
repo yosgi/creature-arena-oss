@@ -1,12 +1,14 @@
 // Drawings here share the collision grid in regions.py. The camera is in field.js.
 // room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
-export function interior(art,room,furniture) {
+export function interior(art,room,furniture,id) {
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
   // 第一章追加：归巢会帐篷（帆布黄）、枫桥道馆（枫叶红）。第二章：枫桥站（站台绿）、旧信号塔（铁灰蓝）、柿子巷七号（柿子橙）。
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
     '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e','#2f6b5e','#4a5a72','#d07a32']
-  const i=room, tint=colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
-  const stone=[0,4,9].includes(i)
+  // 第三章起按房间 ID 取颜色（别的章节在前面插房间时，下标会变）：沙岩道馆（砂岩色、石地）、深林道馆（苔绿）。
+  const byId={'room.sandstone_gym':'#b8864e','room.deepwood_gym':'#3f7a4a'}
+  const i=room, tint=byId[id]||colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
+  const stone=[0,4,9].includes(i)||id==='room.sandstone_gym'
   return bake(264,240,()=>{
     // Raised floor with a recessed threshold.
     r(12,12,240,209,dark)
@@ -392,6 +394,12 @@ export function decorations(art,look,t,x,y,w,h,fences) {
         rect(u,v,1,1,'#fffac4')
       }
     } else if(p==='spray') line(u,v,u+4,v-1,'#fffff466')
+    else if(p==='dust') {
+      // 第三章的石阵和回廊：一阵阵横着吹过的细沙。
+      if(i%2) continue
+      const s=(t*38+rnd(i+7)*w)%w
+      line(x+s,v,x+s+6,v+Math.sin(t+i)*1.5,'#f3dfae55')
+    }
   }
 }
 
@@ -448,6 +456,18 @@ export function station(art) {
   for(const u of [-46,26]) {rect(u,-42,20,16,'#352536');rect(u+2,-40,16,12,'#9fd3df')}
   oval(0,-66,9,9,'#352536');oval(0,-66,7,7,'#fff6dc');line(0,-66,0,-71,'#352536');line(0,-66,4,-66,'#352536')
   rect(-26,-52,52,9,'#24453f');for(let j=0;j<4;j++) rect(-20+j*11,-49,7,3,'#ffe5a2')
+}
+
+// 古树之心的千年古树（不能进的大地标）：粗树干、盘根和一大团树冠，树干中间一圈发光的木纹。
+export function elderTree(art) {
+  const {rect,oval}=art
+  for(const [x,w] of [[-58,22],[36,22],[-30,14],[18,14]]) oval(x+w/2,-4,w,6,'#5a3f2c')
+  rect(-20,-70,40,70,'#3b2a24');rect(-17,-70,34,70,'#6e4a32')
+  for(let j=0;j<6;j++) rect(-15+j*6,-66,2,62,'#5b3b29')
+  oval(0,-40,9,11,'#3b2a24');oval(0,-40,7,9,'#f2c760');oval(0,-40,4,5,'#fff1b0')
+  for(const [x,y,r,c] of [[-50,-96,34,'#2f5a36'],[48,-98,34,'#2f5a36'],[0,-122,46,'#2f5a36'],
+    [-34,-110,30,'#4a8a4c'],[30,-112,30,'#4a8a4c'],[0,-134,32,'#5fa35a'],[-12,-142,14,'#8cc66e'],[20,-126,10,'#8cc66e']])
+    oval(x,y,r,r*.72,c)
 }
 
 // 归巢会帐篷：帆布尖顶，门口挂着小旗。
