@@ -5,7 +5,8 @@ wild.py 在投球（ball_kind / ball_bonus）、好斗伙伴扑人（repelled）
 所有字段都是追加的：旧存档没有这些字段时按默认值读，旧服务端读到新字段也只是原样带着，不会用到。
 
 时间：效果的到期时刻用 Field.now（单调、随存档保存），不受休息改钟点影响。
-每日特价按「游戏日」轮换：钟点换算出来的天数 + 睡到早上的次数（休息会把钟往回拨，单看钟点会回到同一天）。
+每日特价按「游戏日」轮换：Field.now 走过的总时长 ÷ 24 个游戏小时。休息只拨钟点、不推进 Field.now，
+所以反复睡觉既不会换特价、也不能重复买；天数也只增不减（评审 S1、S2）。
 """
 import math
 from random import Random
@@ -36,6 +37,8 @@ EFFECT_NAMES = {'charm': '驱兽香囊', 'compass': '寻踪罗盘', 'tonic': '�
 TONIC_RATE = 1.1
 # 月光香不会让一片野外挤得太满。
 LURE_CROWD = 42
+# 月光香最多抽几次（每次 spawn 抽到稀有档 2–4 的机会约 35%，12 次几乎必中）。
+LURE_TRIES = 12
 
 # ---- 服装 ----
 # 买一次永久拥有，换装免费。外观（配色、帽子）由客户端 art.js 按键名画。
@@ -110,12 +113,12 @@ def init_life(life):
     life.effects = [{}, {}]
     life.wardrobe = [[], []]
     life.deals = [{}, {}]
-    life.dawns = 0
 
 
 def day(life, now):
+    """第几个游戏日：只看 Field.now（单调递增），休息拨钟点不算。life 参数留着，调用方不用改。"""
     from life import HOUR
-    return int((life.offset+now)//(24*HOUR)) + life.dawns
+    return int(now//(24*HOUR))
 
 
 def badges(f, i):
@@ -235,14 +238,22 @@ def lure(f, i):
     sites = [q for q in SITES[z] if 72 <= math.dist(q, p['pos']) <= 210 and visible(p['pos'], q, z)]
     if not sites:
         return False, '这里太窄了，香味散不开。'
-    pool = POOLS[z][2:5]
-    key = f.rng.choices(pool, [13, 12, 10][:len(pool)])[0]
-    spot = open_spot(z, [m['pos'] for m in f.local[z].values()], f.rng, sites=sites)
-    m = f.spawn(z, spot, key)
-    dx, dy = p['pos'][0]-spot[0], p['pos'][1]-spot[1]
+    # 物种走和平时补位一样的 spawn（夜行 / 黄昏的重抽、栖木规则都照旧），只留稀有档 2–4、离玩家够近的那一只，
+    # 其余抽到的当场收回（评审 S5）。
+    for _ in range(LURE_TRIES):
+        spot = open_spot(z, [m['pos'] for m in f.local[z].values()], f.rng, sites=sites)
+        m = f.spawn(z, spot)
+        if 2 <= m['rank'] <= 4 and math.dist(m['pos'], p['pos']) <= 230:
+            break
+        f.take(m)
+    else:
+        return False, '等了一会儿，什么也没来。月光香还留着。'
+    # 引来的不进补位队列：被收服或爬起来跑掉以后不会原地再刷一只（评审 S4，见 wild.requeue）。
+    m['lured'] = True
+    dx, dy = p['pos'][0]-m['pos'][0], p['pos'][1]-m['pos'][1]
     m.update(face=round(math.atan2(-dx, dy)*4/math.pi) % 8, next=f.now+4, until=0)
     from field_data import FORMS
-    return True, FORMS[key]+'循着香味过来了。'
+    return True, FORMS[m['key']]+'循着香味过来了。'
 
 
 def snack(f, i, n):
@@ -270,7 +281,7 @@ def use(life, f, i, value):
     verb = value[0]
     bag = life.bags[i]
     if verb == 'ball' and len(value) == 2:
-        if value[1] in BALL_KINDS:
+        if isinstance(value[1], str) and value[1] in BALL_KINDS:
             bag['ballPick'] = value[1]
         return True
     if verb == 'outfit' and len(value) == 2:
@@ -279,7 +290,8 @@ def use(life, f, i, value):
             f.players[i]['outfit'] = key
             f.want_save = True
         return True
-    if verb != 'use' or len(value) not in (2, 3) or value[1] not in SHOP_ITEMS:
+    # 先确认是字符串再查表：列表、字典不能拿去查 dict（评审 S3）。
+    if verb != 'use' or len(value) not in (2, 3) or not isinstance(value[1], str) or value[1] not in SHOP_ITEMS:
         return verb == 'use'
     key = value[1]
     if bag.get(key, 0) <= 0:
@@ -320,8 +332,10 @@ def view_extra(life, f, i, out):
     if active(life, i, 'compass', now):
         from life import PASSAGES
         z = f.players[i]['region']
-        for n, (_, a, b, _) in enumerate(PASSAGES):
-            if n in life.found:
+        night = life.night(now)
+        for n, (_, a, b, dark) in enumerate(PASSAGES):
+            # 夜光矿道这类要天黑才看得见的入口，罗盘也只在夜里指出来（和平时发现的条件一样，评审 S8）。
+            if n in life.found or (dark and not night):
                 continue
             for end in (a, b):
                 if end[0] == z and list(end[1:]) not in out['glints']:
@@ -348,13 +362,12 @@ def clean_save(f):
 
     life.effects = rows(getattr(life, 'effects', None), lambda e: {
         k: float(t) for k, t in (e.items() if isinstance(e, dict) else ())
-        if k in DURATION and type(t) in (int, float) and math.isfinite(t)})
+        # 先比大小再转 float：存档里的超大整数转 float 会溢出；NaN、无穷比较都是 False（评审 S6）。
+        if k in DURATION and type(t) in (int, float) and abs(t) < 1e15})
     life.wardrobe = rows(getattr(life, 'wardrobe', None), lambda w: list(dict.fromkeys(
         k for k in (w if isinstance(w, list) else ()) if isinstance(k, str) and k in OUTFITS)))
     life.deals = rows(getattr(life, 'deals', None), lambda d: {
         k: t for k, t in (d.items() if isinstance(d, dict) else ()) if k in SPECIALS and type(t) is int})
-    dawns = getattr(life, 'dawns', 0)
-    life.dawns = dawns if type(dawns) is int and dawns >= 0 else 0
     for bag in life.bags:
         for k in SHOP_ITEMS:
             if k in bag:

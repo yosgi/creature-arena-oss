@@ -153,8 +153,6 @@ class Life:
             f.notice(i,'等好友也选同一时间。')
             return f.notice(1-i,'好友想休息到%d点。点背包一起休息。'%hour)
         self.votes = [None,None]
-        # 睡到早上算新的一天：每日特价换一样（钟点会被拨回去，单看钟点数不出天数）。
-        self.dawns += hour==8
         self.offset = hour*HOUR-f.now
         self.residents = [Resident(n,f.now,hour==20) for n in range(len(PEOPLE))]
         for j in range(2):

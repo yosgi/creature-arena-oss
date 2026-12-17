@@ -147,9 +147,8 @@ class Buying(unittest.TestCase):
                 base = next(c for k, q, c in shop.SPECIALS[r] if k == item)
                 self.assertEqual(round(base*shop.SPECIAL_RATE), cost)
 
-    def test_special_once_per_day_and_sleep_turns_the_day(self):
+    def test_special_once_per_day_as_game_time_passes(self):
         f = field()
-        f.solo = True
         f.life.coins[0] = 1000
         win_badges(f, 6)
         room = 'room.bakery'
@@ -161,24 +160,59 @@ class Buying(unittest.TestCase):
             at_counter(f, room)
             f.life.wardrobe[0].clear()
             f.life.bags[0].pop(item, None)
-            first = buy(f, item, tag='special')
-            self.assertIn('金币', first)
+            self.assertIn('金币', buy(f, item, tag='special'))
             f.life.wardrobe[0].clear()
             f.life.bags[0].pop(item, None)
             self.assertIn('今天的特价已经买过了', buy(f, item, tag='special'))
             f.act(0, 'bye', None)
-            f.act(0, 'rest', 8)
+            f.now += 24*HOUR
             self.assertEqual(d+1, shop.day(f.life, f.now))
         self.assertGreater(len(seen), 1)
+
+    def test_resting_never_refreshes_or_rebuys_the_special(self):
+        """评审 S1：反复「睡到早上 / 等到夜里」不推进游戏日，特价不换，也不能再买一次。"""
+        f = field()
+        f.solo = True
+        f.life.coins[0] = 5000
+        win_badges(f, 6)
+        room = 'room.bakery'
+        d = shop.day(f.life, f.now)
+        deal = shop.special(room, d)
+        at_counter(f, room)
+        self.assertIn('金币', buy(f, deal[0], tag='special'))
+        coins = f.life.coins[0]
+        for n in range(20):
+            f.act(0, 'bye', None)
+            f.act(0, 'rest', 8 if n % 2 == 0 else 20)
+            self.assertEqual(d, shop.day(f.life, f.now))
+            panel = at_counter(f, room)
+            self.assertEqual(deal, tuple(panel['offers'][-1][:3]))
+            f.life.wardrobe[0].clear()
+            f.life.bags[0].pop(deal[0], None)
+            self.assertIn('今天的特价已经买过了', buy(f, deal[0], tag='special'))
+        self.assertEqual(coins, f.life.coins[0])
+
+    def test_day_never_goes_backwards(self):
+        """评审 S2：自然过了两天以后再睡到早上，天数不会退回去，昨天的特价也买不回来。"""
+        f = field()
+        f.solo = True
+        days = []
+        for step in range(6):
+            f.now += 24*HOUR*(step % 2) + 3*HOUR
+            days.append(shop.day(f.life, f.now))
+            f.act(0, 'rest', 8 if step % 2 else 20)
+            days.append(shop.day(f.life, f.now))
+        self.assertEqual(days, sorted(days))
+        self.assertGreaterEqual(days[-1], 3)
 
     def test_special_that_changed_is_refused(self):
         f = field()
         f.life.coins[0] = 1000
         panel = at_counter(f, 'room.lab')
         slot = len(panel['offers'])-1
-        f.life.dawns += 1
+        f.now += 24*HOUR
         while shop.special('room.lab', shop.day(f.life, f.now)) == tuple(panel['offers'][slot][:3]):
-            f.life.dawns += 1
+            f.now += 24*HOUR
         f.act(0, 'buy', [panel['id'], slot])
         self.assertIn('特价换了', f.life.talk[0]['message'])
         self.assertEqual(1000, f.life.coins[0])
@@ -319,7 +353,8 @@ class Effects(unittest.TestCase):
         f.act(0, 'use', ['use', 'lure'])
         new = [f.local[z][k] for k in set(f.local[z])-before]
         self.assertEqual(1, len(new))
-        self.assertIn(new[0]['key'], POOLS[z][2:5])
+        self.assertTrue(2 <= new[0]['rank'] <= 4)
+        self.assertTrue(new[0]['lured'])
         import math
         self.assertLessEqual(math.dist(new[0]['pos'], f.players[0]['pos']), 211)
         self.assertEqual(1, f.life.bags[0]['lure'])
@@ -347,6 +382,73 @@ class Effects(unittest.TestCase):
         for v in (['use', 'balls'], ['use', 'charm', 1], ['use'], ['use', 7], [3], ['outfit'], 'charm', {'use': 'charm'}):
             f.act(0, 'use', v)
         self.assertEqual(bag, f.life.bags[0])
+
+
+class Review(unittest.TestCase):
+    def test_fuzzed_actions_never_raise(self):
+        """评审 S3：use / buy 收到列表、字典、None、大数都只是忽略。"""
+        f = field()
+        f.life.bags[0].update(charm=1, snack=1, lure=1, ball_feather=1)
+        junk = [[], {}, None, True, 1.5, 10**30, -1, 'x', ['x'], {'a': 1}, [[]]]
+        for verb in ('use', 'ball', 'outfit', 'autoBait', 'bread'):
+            for x in junk:
+                for v in ([verb, x], [verb, x, x], [verb, 'snack', x], [verb, 'lure', x], [x, verb]):
+                    f.act(0, 'use', v)
+        at_counter(f, 'room.lab')
+        for x in junk:
+            for v in (x, [x, 0], [f.life.talk[0]['id'], x], [x, x]):
+                f.act(0, 'buy', v)
+        self.assertEqual(1, f.life.bags[0]['charm'])
+
+    def test_lured_creatures_leave_no_lasting_extra(self):
+        """评审 S4：引来的伙伴被收服、跑掉以后不进补位队列，这片野外的数量回到原样。"""
+        f = field()
+        z = wild_zone()
+        base = len(f.local[z])
+        f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
+        for _ in range(4):
+            f.life.bags[0]['lure'] = 1
+            f.life.effects[0].pop('lure', None)
+            before = set(f.local[z])
+            f.act(0, 'use', ['use', 'lure'])
+            (k,) = set(f.local[z])-before
+            m = f.local[z][k]
+            f.take(m)
+            f.requeue(m)
+        self.assertEqual(base, len(f.local[z]))
+        self.assertFalse([e for e in f.respawn if e[1] == z])
+
+    def test_lure_follows_time_of_day_rules(self):
+        """评审 S5：白天点月光香不会引来只在夜里 / 黄昏出没的物种。"""
+        zones = [z for z in range(OUTDOORS) if z != Z('tide_town') and not ZONES[z].get('town')
+                 and (ZONES[z].get('night_key') or ZONES[z].get('dusk_key'))]
+        self.assertTrue(zones)
+        f = field()
+        f.life.offset = 10*HOUR-f.now
+        for z in zones:
+            off = {ZONES[z].get('night_key'), ZONES[z].get('dusk_key')} - {None}
+            f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
+            for _ in range(15):
+                f.life.bags[0]['lure'] = 1
+                f.life.effects[0].pop('lure', None)
+                before = set(f.local[z])
+                f.act(0, 'use', ['use', 'lure'])
+                for k in set(f.local[z])-before:
+                    self.assertNotIn(f.local[z][k]['key'], off)
+                    f.take(f.local[z][k])
+
+    def test_compass_hides_dark_passages_by_day(self):
+        """评审 S8：要天黑才看得见的入口，罗盘白天也不指。"""
+        n = next(k for k, p in enumerate(PASSAGES) if p[3])
+        name, a, b, dark = PASSAGES[n]
+        f = field()
+        f.players[0].update(region=a[0], pos=list(center(5, 5)))
+        f.life.bags[0]['compass'] = 1
+        f.act(0, 'use', ['use', 'compass'])
+        f.life.offset = 12*HOUR-f.now
+        self.assertNotIn(list(a[1:]), f.view(0)['compass'])
+        f.life.offset = 22*HOUR-f.now
+        self.assertIn(list(a[1:]), f.view(0)['compass'])
 
 
 class Outfits(unittest.TestCase):
@@ -413,27 +515,26 @@ class Saves(unittest.TestCase):
             f.life.bags[0].update(charm=2, ball_feather=4, ballPick='ball_feather')
             f.life.effects[0]['charm'] = f.now+50
             f.life.deals[0]['room.bakery'] = 3
-            f.life.dawns = 4
             saves.checkpoint(r)
             g = restored(r.path).game.field
             self.assertEqual('baker', g.players[0]['outfit'])
             self.assertEqual(['baker'], g.life.wardrobe[0])
             self.assertEqual((2, 4, 'ball_feather'), (g.life.bags[0]['charm'], g.life.bags[0]['ball_feather'], g.life.bags[0]['ballPick']))
             self.assertEqual([['charm', 50]], g.life.view(g, 0)['effects'])
-            self.assertEqual(({'room.bakery': 3}, 4), (g.life.deals[0], g.life.dawns))
+            self.assertEqual({'room.bakery': 3}, g.life.deals[0])
 
     def test_old_save_without_shop_fields(self):
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
             saves.checkpoint(r)
             v = json.loads(gzip.decompress(r.path.read_bytes()))
-            for k in ('effects', 'wardrobe', 'deals', 'dawns'):
+            for k in ('effects', 'wardrobe', 'deals'):
                 v['life'].pop(k)
             for p in v['players']:
                 p.pop('outfit', None)
             r.path.write_bytes(gzip.compress(json.dumps(v).encode()))
             g = restored(r.path).game.field
-            self.assertEqual(([{}, {}], [[], []], [{}, {}], 0), (g.life.effects, g.life.wardrobe, g.life.deals, g.life.dawns))
+            self.assertEqual(([{}, {}], [[], []], [{}, {}]), (g.life.effects, g.life.wardrobe, g.life.deals))
             self.assertNotIn('outfit', g.players[0])
             self.assertEqual([], g.view(0)['effects'])
             self.assertEqual(dict(balls=10, bait=0, bread=0, autoBait=True), g.life.bags[0])
@@ -443,8 +544,8 @@ class Saves(unittest.TestCase):
             r = room(folder)
             saves.checkpoint(r)
             v = json.loads(gzip.decompress(r.path.read_bytes()))
-            v['life'].update(effects=[{'charm': 'x', 'fly': 9, 'compass': 5}], wardrobe=[['knight', 'cape', 3, 'knight'], 'no'],
-                             deals='bad', dawns=-2)
+            v['life'].update(effects=[{'charm': 'x', 'fly': 9, 'compass': 5, 'tonic': 10**400}, {'charm': 10**30}], wardrobe=[['knight', 'cape', 3, 'knight'], 'no'],
+                             deals='bad')
             v['life']['bags'][0].update(charm=99, lure='3', ballPick='rocket')
             v['players'][0]['outfit'] = 'wizard'
             v['players'][1]['outfit'] = {'x': 1}
@@ -452,7 +553,7 @@ class Saves(unittest.TestCase):
             g = restored(r.path).game.field
             self.assertEqual([{'compass': 5.0}, {}], g.life.effects)
             self.assertEqual([['knight'], []], g.life.wardrobe)
-            self.assertEqual(([{}, {}], 0), (g.life.deals, g.life.dawns))
+            self.assertEqual([{}, {}], g.life.deals)
             self.assertEqual((5, 0), (g.life.bags[0]['charm'], g.life.bags[0]['lure']))
             self.assertNotIn('ballPick', g.life.bags[0])
             self.assertNotIn('outfit', g.players[0])

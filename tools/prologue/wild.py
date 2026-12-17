@@ -322,7 +322,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def requeue(self,m):
         # 栖息地叫来的稀有伙伴、出生点在障碍格里的（旧存档）走了就不原地补位。
-        if m.get('habitat') is not None or self.pocket_home(m['region'],m['home']):
+        # 月光香引来的（shop.lure）也一样：不然每点一次，这片野外就永远多一只。
+        if m.get('habitat') is not None or m.get('lured') or self.pocket_home(m['region'],m['home']):
             return
         self.respawn.append((self.now+35,m['region'],m['home']))
 
