@@ -40,9 +40,11 @@ func _initialize() -> void:
 
 func _run(c: Dictionary, seed: int) -> Dictionary:
 	var coop: bool = c.parties.size() > 2
-	var sides := ["a1", "b1", "a2", "b2"] if coop else ["player", "opponent"]
+	# 合作挑战现在是两名训练家对一只首领（parties 只有 3 组，2v1）；旧口径带第四组帮手时仍按 2v2 跑。
+	var duo_foes: bool = c.parties.size() > 3
+	var sides := (["a1", "b1", "a2", "b2"] if duo_foes else ["a1", "b1", "a2"]) if coop else ["player", "opponent"]
 	# parties 顺序与 trials.py 相同：玩家方在前，对手在第三位，合作时的帮手在第四位。
-	var order := [0, 2, 1, 3] if coop else [0, 1]
+	var order := ([0, 2, 1, 3] if duo_foes else [0, 2, 1]) if coop else [0, 1]
 	var seats := []
 	var seeds := {}
 	for k in sides.size():
@@ -50,7 +52,10 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		seats.append({"side": sides[k], "roster": party.map(func(m): return m.family)})
 		seeds[sides[k]] = seed + k
 	var runner = Runner.new(Factory.create)
-	runner.prepare(seed, seeds, {"mode": "2v2" if coop else "1v1", "seats": seats})
+	var setup := {"mode": ("2v2" if duo_foes else "2v1") if coop else "1v1", "seats": seats}
+	if c.has("partner_cards"):
+		setup.partner_cards = bool(c.partner_cards)
+	runner.prepare(seed, seeds, setup)
 	if not runner.sim.match_issues.is_empty():
 		return {"issue": str(runner.sim.match_issues)}
 	for k in sides.size():
@@ -63,7 +68,7 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 			var boost := 1.0 + (int(m.level) - 1) * float(c.level_step) if c.has("level_step") \
 				else float(m.get("mult", 1.0 + (int(m.level) - 1) * 0.02))
 			runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), {
-				"start_stage": int(m.stage), "stat_mult": {"hp": boost * float(m.get("health", 1)), "attack": boost, "defense": boost}})
+				"start_stage": int(m.stage), "stat_mult": {"hp": boost * float(m.get("health", 1)), "attack": boost * float(m.get("strength", 1)), "defense": boost}})
 			unit.evolution_gates = [5, 10]
 	var enemy: String = "b1" if coop else "opponent"
 	if str(c.get("terrain", "")) != "":

@@ -9,14 +9,50 @@ from encounter import member
 # A spot may override it with 'power'; balance_report.py --battles checks the result.
 POWER={'boss':2.3,'gym':1.35,'legend':1.9,'elite':3.0}
 
+# 合作挑战（两名训练家，含单人时的 AI 同伴、好友掉线时的 AI 代打）：对面只有一只首领。
+# 不再有后备、不再有第二席帮手（玩家反馈：两人打首领时场上伙伴太多、太乱），改成把首领本身加强：
+# - 生命：把原来合作时对面的整队折算进首领一只身上。预算 = 首领倍率（power，念过碑文等 ×0.75 之后）
+#   + 每只后备记 1 + 原来第二席帮手的倍率（ally_power，缺省 1.4），再乘 COOP_HEALTH。地点可用 coop_health 换掉 COOP_HEALTH。
+# - 攻击：场上从两三只对手变成一只，输出跟不上两名训练家，攻击 ×COOP_STRENGTH（地点可用 coop_strength 单独调）。
+# 数值由 balance_report.py --battles 校准，合作胜率与单人落在同一档（约 45%–70%）。
+COOP_HEALTH=1.5
+COOP_STRENGTH=1.3
+ALLY_POWER=1.4
+# 各地点的 coop_health（代替 COOP_HEALTH）。单只首领对两支队伍时胜负很陡：同一个倍率下有的地点全输、有的全赢，
+# 所以逐个地点按 balance_report.py --battles 的网格结果取到合作胜率约五到七成的位置（见提交说明里的数据）。
+COOP_TUNING={
+    'bay':1.15,'school':2.05,'bridge':1.45,'village':6.5,'road':0.9,'tide':1.55,'wind':1.95,'hollow':2.8,
+    'raikou':1.9,'entei':1.5,'suicune':1.35,'mew':1.55,'ho-oh':1.6,'maple':0.55,'sandstone':2.2,'deepwood':3.7,
+    'stele':2.2,'elderheart':1.85,'fog_gym':1.95,'clocktower':2.5,'fog_swarm':1.75,'canyon_gym':1.2,'no07':2.35,
+    'thundrel':1.95,'afeng':4.0,'tower_owl':8.0,'switchyard':5.5,'hound':2.6,'tide_rematch':1.55,'wind_rematch':1.4,
+}
+
+
+def coop_budget(spot,power):
+    """合作时首领的生命倍率预算（未乘 COOP_HEALTH）：首领自己 + 后备 + 原来的第二席帮手。"""
+    return power+len(spot.get('bench',[]))+spot.get('ally_power',ALLY_POWER)
+
 
 def opponent(form,level):
     return dict(member(ROOT[form],level,-1),form=form,rank=5)
 
 
-def ally_unit(spot):
-    """合作战里对手方的第二席。默认与地点同级、1.4 倍生命；地点可用 ally_level / ally_power 改（如枫桥的阿麦）。"""
-    return unit(opponent(spot.get('ally','eevee'),spot.get('ally_level',spot['level'])),spot.get('ally_power',1.4))
+def boss_unit(spot,power,coop):
+    """首领这一只。合作时按 COOP_HEALTH / COOP_STRENGTH 加强（只加在首领身上，单人不变）。"""
+    foe=opponent(spot['form'],spot['level'])
+    if not coop:
+        return unit(foe,power)
+    health=coop_budget(spot,power)*spot.get('coop_health',COOP_TUNING.get(spot.get('id'),COOP_HEALTH))
+    return dict(unit(foe,health),strength=spot.get('coop_strength',COOP_STRENGTH))
+
+
+def opposing_side(spot,power,coop):
+    """对手方的整队。单人：首领 + 地点的后备（bench）。合作：只有加强过的首领一只。"""
+    out=[boss_unit(spot,power,coop)]
+    if not coop:
+        for form in spot.get('bench',[]):
+            out.append(unit(opponent(form,spot.get('bench_level',spot['level']))))
+    return out
 
 
 def set_parties(game,parties):
@@ -52,15 +88,14 @@ class Trial:
             self.foe=opponent(spot['form'],spot['level'])
             power=spot.get('power',POWER[spot['kind']])
             if field.helped(spot['id']):power*=.75
-            opponents=[unit(self.foe,power)]
-            for form in spot.get('bench',[]):
-                opponents.append(unit(opponent(form,spot.get('bench_level',spot['level']))))
-            parties.append(opponents)
-            if team:
-                parties.append([ally_unit(spot)])
+            # 合作时对面只有这一只首领（2v1），不再加后备和第二席帮手。
+            parties.append(opposing_side(spot,power,self.coop))
         self.game=Match([],field.solo or not team,opponents=['coop'] if self.coop else [],
                         gates=[],retry_balls=0)
         set_parties(self.game,parties)
+        if self.coop:
+            # 两名训练家已经互相支援：不发伙伴牌，场上每人只有一只主战（换人照常）。
+            self.game.spec['partner_cards']=False
         if not self.duel:
             if spot.get('terrain') and not field.helped(spot['id']):
                 self.game.spec['terrain']=spot['terrain']

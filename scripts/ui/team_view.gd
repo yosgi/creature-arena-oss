@@ -44,8 +44,9 @@ static func mode(sim) -> String:
 	return "2v2" if sides(sim).size() > 2 else "1v1"
 
 
+# 多席位：2v2，以及冒险合作挑战的 2v1（两名训练家对一只首领）。
 static func is_team_mode(sim) -> bool:
-	return mode(sim) == "2v2"
+	return mode(sim) != "1v1"
 
 
 static func team_of(sim, side: String) -> String:

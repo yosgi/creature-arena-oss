@@ -21,20 +21,32 @@ func _initialize():
 			quit(1)
 			return
 		var entry := {"side":sides[i],"roster":team}
-		if spec.has("field"):
+		# 旧的野外房间只有 spec.field（每席一只）：整席按这一只的阶段开局。
+		# 带 parties 时每只按自己的阶段，见下面的席位加成；不能把首发的阶段套到后备身上（玩家反馈：换人牌上出现没收服过的进化形态）。
+		if spec.has("field") and not spec.has("parties"):
 			var member: Dictionary = spec.field[i]
 			entry.start_stage = int(member.stage)
 			# 属性倍率不走席位校验（席位加成上限 1.25，而 15 级以上会超过），开局后和 parties 一样直接套用。
 		seats.append(entry)
 		seeds[sides[i]] = randi()
+	# 合作挑战：对手一方只有一席（一只强化过的首领）时开 2v1；旧房间两席照旧 2v2。
+	var foes := ["b1"]
 	if coop:
 		var rivals: Array = spec.opponents
-		for i in 2:
-			var side: String = ["b1","b2"][i]
+		if rivals.is_empty() or rivals.size() > 2:
+			quit(1)
+			return
+		foes = ["b1","b2"].slice(0, rivals.size())
+		for i in rivals.size():
+			var side: String = foes[i]
 			seeds[side] = randi()
 			seats.append({"side":side,"roster":rivals[i] if rivals[i] is Array else [rivals[i]]})
+	var setup := {"mode":("2v2" if foes.size() == 2 else "2v1") if coop else "1v1", "seats":seats}
+	# 合作挑战不发伙伴牌（spec.partner_cards = false）：场上每位训练家只有一只主战。
+	if spec.has("partner_cards"):
+		setup.partner_cards = bool(spec.partner_cards)
 	var runner = Runner.new(Factory.create)
-	runner.prepare(randi(), seeds, {"mode":"2v2" if coop else "1v1", "seats":seats})
+	runner.prepare(randi(), seeds, setup)
 	if not runner.sim.match_issues.is_empty():
 		quit(1)
 		return
@@ -55,7 +67,11 @@ func _initialize():
 				quit(1)
 				return
 			if spec.has("field") and i < spec.field.size():
+				# 野外对战：每只队员用 parties 里自己的阶段和等级倍率（后备不再借首发的数值）；
+				# 生命倍率（health）仍不套用，野生一方的体力保持原样。旧房间没有 parties 时退回 field[i]。
 				var member: Dictionary = spec.field[i]
+				if spec.has("parties") and i < spec.parties.size() and j < spec.parties[i].size():
+					member = spec.parties[i][j]
 				# mult 由 growth.stat_multiplier 算好（10 级后每级 +1.5%，封顶 1.48）；旧房间没有这个字段时按每级 +2%。
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id),
@@ -63,8 +79,9 @@ func _initialize():
 			elif spec.has("parties"):
 				var member: Dictionary = spec.parties[i][j]
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
+				# strength：攻击额外倍率（合作挑战里的首领用，trials.COOP_STRENGTH），缺省 1。
 				var bonus := {"start_stage":int(member.stage), "stat_mult":{
-					"hp":boost * float(member.get("health",1)), "attack":boost, "defense":boost}}
+					"hp":boost * float(member.get("health",1)), "attack":boost * float(member.get("strength",1)), "defense":boost}}
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), bonus)
 			unit.evolution_gates = gates
 	var enemy: String = "b1" if coop else "opponent"
@@ -82,7 +99,7 @@ func _initialize():
 	if auto_seats[1]:
 		runner.enable_tactics(sides[1], "default")
 	if coop:
-		for side in ["b1","b2"]:
+		for side in foes:
 			runner.enable_tactics(side,"default")
 	while true:
 		var raw := OS.read_string_from_stdin()
