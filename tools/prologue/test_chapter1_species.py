@@ -177,8 +177,14 @@ class LineTest(unittest.TestCase):
             self.assertGreater(gates[0], high - 1)
 
     def test_evolves_through_field_growth(self):
-        mon = member('hollowbadger', 9, TOWN)
-        after = reward(mon, dict(key='mapleling', level=9, rank=0), LINES['hollowbadger'])
+        # 按家族门槛：10 级封顶时不进化，上限放开（2 枚徽章=13）后 11 级才进化。
+        mon = member('hollowbadger', 10, TOWN)
+        held = reward(mon, dict(key='mapleling', level=10, rank=0), LINES['hollowbadger'])
+        self.assertEqual(held['form'], 'hollowbadger')
+        mon = member('hollowbadger', 10, TOWN)
+        after = reward(mon, dict(key='mapleling', level=12, rank=6), LINES['hollowbadger'], 13)
+        while after['level'] < 11:
+            after = reward(after, dict(key='mapleling', level=12, rank=6), LINES['hollowbadger'], 13)
         self.assertEqual(after['form'], 'cragbadger')
         self.assertEqual(field_data.unit(after)['stage'], 2)
         self.assertEqual(CATALOG['cragbadger'][6], 'rock')

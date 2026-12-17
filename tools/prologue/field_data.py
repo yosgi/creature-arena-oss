@@ -1,6 +1,6 @@
 """The field uses real combat forms and their actual move sets."""
 from roster import PARTNERS, read
-from growth import stat_multiplier
+from growth import stat_multiplier, FAMILY_REQUIREMENTS
 
 HABITATS = [
     ('雾松林', 'shroomish teddiursa treecko shuppet misdreavus umbreon absol'),
@@ -56,9 +56,9 @@ CHAPTER1_POOLS = {
     '果园坡': ['orchardgrub', 'strawcaw', 'mapleling', 'nestkeeper', 'russetail', 'thornbeetle', 'mistmoth'],
     '枫桥镇': ['nestkeeper', 'mapleling', 'tapwren', 'orchardgrub', 'strawcaw', 'pinecurl', 'capfrog'],
 }
-# 按家族配置的进化等级（每一档进化一个数），给 codex/ch1-groundwork 的按家族门槛表接入。
-# 接入前这两条线仍走 growth.REQUIREMENTS 的全局门槛。
-CHAPTER1_EVOLUTION = {'hollowbadger': (11,), 'crimsonhart': (12,)}
+# 按家族配置的进化等级（每一档进化一个数）。真正生效的表在 progression.json 的 evolution.families，
+# 这里从那里读，避免两处不一致。
+CHAPTER1_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER1_SPECIES}
 CHAPTER1_TEMPER = {k: v[4] for k, v in CHAPTER1_SPECIES.items()}
 SKITTISH.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'shy')
 CURIOUS.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'curious')

@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import unittest
+from growth import requirements
 from unittest.mock import patch
 
 from bridge import PROJECT
@@ -90,7 +91,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
             for _ in range(40):
                 after=reward(mon,target,line)
                 self.assertTrue(mon['level']<=after['level']<=mon['level']+1)
-                stage=2 if after['level']==10 else int(after['level']>=5)
+                # 按家族门槛算形态（已有家族 5/10，第一章新家族见 progression.json）。
+                stage=sum(n<=after['level'] for n in requirements(key))
                 self.assertEqual(after['form'],line[min(stage,len(line)-1)])
                 mon=after
             self.assertEqual(mon['level'],10)

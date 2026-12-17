@@ -6,7 +6,7 @@
   },
   "evolution": {
     "default": [5, 10],
-    "families": {}
+    "families": {"hollowbadger": [11], "crimsonhart": [12]}
   },
   "stat_growth": {
     "step": 0.02,
