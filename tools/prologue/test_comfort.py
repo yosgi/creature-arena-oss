@@ -216,6 +216,7 @@ class ImmediateSave(unittest.TestCase):
 
 class RunSetting(unittest.TestCase):
     def test_save_and_restore(self):
+        # 「一直跑」已经去掉：存档时开着，读档后也一律关掉。
         with tempfile.TemporaryDirectory() as folder:
             r = field_room(folder)
             r.game.field.act(0, 'run', True)
@@ -224,9 +225,8 @@ class RunSetting(unittest.TestCase):
             restored.path = r.path
             self.assertTrue(saves.restore(restored, 'Alice'))
             ps = restored.game.field.players
-            self.assertTrue(ps[0]['run'])
-            self.assertFalse(ps[1]['run'])
-            self.assertTrue(restored.game.view(0)['players'][0]['run'])
+            self.assertEqual([False, False], [p['run'] for p in ps])
+            self.assertFalse(restored.game.view(0)['players'][0]['run'])
 
     def test_old_save_without_run(self):
         with tempfile.TemporaryDirectory() as folder:

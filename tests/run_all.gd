@@ -48,6 +48,7 @@ const TESTS := [
 	"res://tests/test_app_settings.gd",
 	"res://tests/test_i18n_tables.gd",
 	"res://tests/test_i18n_lint.gd",
+	"res://tests/test_menu_story.gd",
 	"res://tests/test_audio_sfx.gd",
 	"res://tests/test_music_recovery.gd",
 	"res://tests/test_progress_save.gd",
