@@ -135,7 +135,12 @@ class Journey(unittest.TestCase):
         self.assertEqual(rows[0]['old'],'pichu')
         self.assertEqual(rows[0]['form'],'pikachu')
         self.assertGreater(rows[0]['gained'],0)
-        self.assertEqual(f.books[0][2],member('pichu',5,9))
+        # 2 号在队伍里但没上场：拿跟队经验（旧版是什么都不给）。旧格式 teammates 仍只列上场的。
+        bench=f.books[0][2]
+        self.assertGreater(bench['xp'],member('pichu',5,9)['xp'])
+        row=next(r for r in f.results[0]['growth'] if r['slot']==2)
+        self.assertFalse(row['fought'])
+        self.assertEqual(row['gained'],bench['xp']-125)
 
     def test_team(self):
         f=self.f

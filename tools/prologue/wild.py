@@ -21,7 +21,7 @@ WILD_HEALTH = .75
 from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
                         CHAPTER1_SPECIES,SPECIES_LEVELS,ROAMING_AGGRESSIVE,GATE_CLEARANCE)
-from journey import Expedition, SPOTS, TRACKS,traits
+from journey import Expedition, SPOTS, TRACKS,traits,share_rule,NO_XP
 # 第一章的剧情：迷路的伙伴、两颗蛋、守着树洞的獾（chapter1.py）。
 from chapter1 import ChapterOne
 # 第二章的剧情：栗子、分头取证、两场合作战、最后一封信和末班车（chapter2.py）。
@@ -344,9 +344,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         m, before = fight.target, fight.partner
         after = before
         coins = refill = 0
-        teammates=[]
+        teammates=growth=[]
         if outcome == 'victory':
-            teammates=self.grow_team(i,fight.used,m)
+            teammates,growth=self.grow_team(i,fight.used,m)
             after=self.books[i][p['slot']]
             self.stats[i]['battles']+=1
             self.record(i,'击败了'+FORMS[m['key']])
@@ -364,7 +364,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.results[i] = dict(kind='wildResult',result=outcome, key=m['key'],level=m['level'],
                                    before=before,after=after,gained=after['xp']-before['xp'],
                                    coins=coins,refill=refill,teammates=teammates,
-                                   down=DOWN_SECONDS if outcome=='victory' else 0,downId=m['id'])
+                                   down=DOWN_SECONDS if outcome=='victory' else 0,downId=m['id'],
+                                   **self.growth_result(i,growth,share_rule() if outcome=='victory' else NO_XP.get(outcome,'')))
 
     async def advance(self,i):
         fight = self.fights[i]
