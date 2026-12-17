@@ -384,8 +384,18 @@ async function test() {
       assert(spent>=1)
       await click(b,'wildBook')
       await shot(b,'grown')
-      await b.locator('#wildList button').last().click()
+      // 新抓的那只设为随行：点它弹出小菜单 →「设为随行」（不在队里就先从电脑箱入队）。
+      if (!await b.evaluate(()=>window.testRoom.scene.trip.party.includes(1))) {
+        await click(b,'boxTab')
+        await b.locator('#wildList [data-mon="1"]').click()
+        await b.locator('.monMenu [data-act="in"]').click()
+        await b.waitForFunction(()=>window.testRoom.scene.trip.party.includes(1))
+        await click(b,'teamTab')
+      }
+      await b.locator('#wildList [data-mon="1"]').click()
+      await b.locator('.monMenu [data-act="lead"]').click()
       await b.waitForFunction(()=>window.testRoom.players[1].slot===1)
+      await click(b,'closeSheet')
       await b.reload()
       await b.waitForSelector('#wildBook')
       assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.balls),10-spent)
