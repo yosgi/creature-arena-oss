@@ -422,6 +422,29 @@ class Effects(unittest.TestCase):
         self.assertTrue(keys)
         self.assertNotIn('pichu', keys)
 
+    def test_lure_gives_up_after_eight_draws(self):
+        """评审 N2：月光香最多抽 8 次；都不合适就不耗香，抽到的也全部收回，这片野外的数量不变。"""
+        f = field()
+        z = wild_zone()
+        f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
+        f.life.bags[0]['lure'] = 1
+        base = len(f.local[z])
+        calls = []
+        real = f.spawn
+
+        def common(zone, spot, key=None):
+            m = real(zone, spot, key)
+            m['rank'] = 0
+            calls.append(m['id'])
+            return m
+        f.spawn = common
+        f.act(0, 'use', ['use', 'lure'])
+        self.assertEqual(8, shop.LURE_TRIES)
+        self.assertEqual(8, len(calls))
+        self.assertEqual(1, f.life.bags[0]['lure'])
+        self.assertEqual(base, len(f.local[z]))
+        self.assertIn('什么也没来', f.view(0)['notice'][1])
+
     def test_compass_reveals_far_passages(self):
         f = field()
         name, a, b, dark = PASSAGES[0]
