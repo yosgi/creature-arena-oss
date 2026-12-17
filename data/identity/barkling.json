@@ -1,0 +1,17 @@
+{
+  "family_id": "barkling",
+  "role": "supporter",
+  "batch": "chapter3",
+  "forms": {
+    "barkling": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    },
+    "groveward": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

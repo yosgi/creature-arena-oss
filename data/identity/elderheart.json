@@ -1,0 +1,12 @@
+{
+  "family_id": "elderheart",
+  "role": "all_rounder",
+  "batch": "chapter3",
+  "forms": {
+    "elderheart": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser"
+    }
+  }
+}

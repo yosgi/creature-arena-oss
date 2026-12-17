@@ -1,0 +1,1222 @@
+{
+  "content_version": "2026-12-17-chapter3-creatures",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 9301,
+      "id": "mossback",
+      "name_en": "Mossback",
+      "name_zh": "苔背龟",
+      "type": "grass",
+      "secondary_type": "ground",
+      "family_id": "mossback",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/mossback",
+      "original": true
+    },
+    {
+      "dex": 9302,
+      "id": "mossmound",
+      "name_en": "Mossmound",
+      "name_zh": "苔丘龟",
+      "type": "grass",
+      "secondary_type": "ground",
+      "family_id": "mossback",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/mossmound",
+      "original": true
+    },
+    {
+      "dex": 9303,
+      "id": "dunemole",
+      "name_en": "Dunemole",
+      "name_zh": "沙铲鼹",
+      "type": "ground",
+      "secondary_type": "",
+      "family_id": "dunemole",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/dunemole",
+      "original": true
+    },
+    {
+      "dex": 9304,
+      "id": "dunedelver",
+      "name_en": "Dunedelver",
+      "name_zh": "掘砂鼹",
+      "type": "ground",
+      "secondary_type": "rock",
+      "family_id": "dunemole",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/dunedelver",
+      "original": true
+    },
+    {
+      "dex": 9305,
+      "id": "terracot",
+      "name_en": "Terracot",
+      "name_zh": "陶俑兵",
+      "type": "rock",
+      "secondary_type": "steel",
+      "family_id": "terracot",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/terracot",
+      "original": true
+    },
+    {
+      "dex": 9306,
+      "id": "terrarch",
+      "name_en": "Terrarch",
+      "name_zh": "陶俑将",
+      "type": "rock",
+      "secondary_type": "steel",
+      "family_id": "terracot",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/terrarch",
+      "original": true
+    },
+    {
+      "dex": 9307,
+      "id": "glyphsnake",
+      "name_en": "Glyphsnake",
+      "name_zh": "碑文蛇",
+      "type": "psychic",
+      "secondary_type": "rock",
+      "family_id": "glyphsnake",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/glyphsnake",
+      "original": true
+    },
+    {
+      "dex": 9308,
+      "id": "stelewyrm",
+      "name_en": "Stelewyrm",
+      "name_zh": "碑王蛇",
+      "type": "psychic",
+      "secondary_type": "rock",
+      "family_id": "glyphsnake",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/stelewyrm",
+      "original": true
+    },
+    {
+      "dex": 9309,
+      "id": "barkling",
+      "name_en": "Barkling",
+      "name_zh": "古木偶",
+      "type": "grass",
+      "secondary_type": "ghost",
+      "family_id": "barkling",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/barkling",
+      "original": true
+    },
+    {
+      "dex": 9310,
+      "id": "groveward",
+      "name_en": "Groveward",
+      "name_zh": "林守偶",
+      "type": "grass",
+      "secondary_type": "ghost",
+      "family_id": "barkling",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/groveward",
+      "original": true
+    },
+    {
+      "dex": 9311,
+      "id": "heartsprout",
+      "name_en": "Heartsprout",
+      "name_zh": "心木幼株",
+      "type": "grass",
+      "secondary_type": "steel",
+      "family_id": "heartsprout",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/heartsprout",
+      "original": true
+    },
+    {
+      "dex": 9312,
+      "id": "elderheart",
+      "name_en": "Elderheart",
+      "name_zh": "千年心木",
+      "type": "grass",
+      "secondary_type": "steel",
+      "family_id": "elderheart",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/elderheart",
+      "original": true
+    }
+  ],
+  "creatures": {
+    "mossback": {
+      "display_name": "MOSSBACK",
+      "type": "grass",
+      "secondary_type": "ground",
+      "max_hp": 212,
+      "attack": 12,
+      "defense": 14,
+      "speed": 50,
+      "radius": 16,
+      "visual_scale": 0.8,
+      "preferred_range": 70,
+      "moves": [
+        "ch3_shell_bash",
+        "ch3_moss_spore"
+      ],
+      "sprite_dir": "res://assets/pokemon/mossback",
+      "placeholder_color": "6f8f4a",
+      "signature": "ch3_hillock_quake",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "ch3_moss_mantle",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mossback",
+            "name_key": "pokemon.mossback.stage1",
+            "sprite_dir": "res://assets/pokemon/mossback",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "tank",
+            "preferred_range": 70,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "mossmound",
+            "name_key": "pokemon.mossback.stage2",
+            "sprite_dir": "res://assets/pokemon/mossmound",
+            "hp_mult": 1.34,
+            "attack_mult": 1.2,
+            "defense_mult": 1.32,
+            "speed_mult": 0.95,
+            "visual_scale": 1.08,
+            "role": "tank",
+            "preferred_range": 70,
+            "move_overrides": {
+              "ch3_shell_bash": "ch3_mound_slam"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "dunemole": {
+      "display_name": "DUNEMOLE",
+      "type": "ground",
+      "secondary_type": "",
+      "max_hp": 190,
+      "attack": 14,
+      "defense": 11,
+      "speed": 72,
+      "radius": 15,
+      "visual_scale": 0.76,
+      "preferred_range": 50,
+      "moves": [
+        "ch3_shovel_claw",
+        "ch3_sand_toss"
+      ],
+      "sprite_dir": "res://assets/pokemon/dunemole",
+      "placeholder_color": "c9a46a",
+      "signature": "ch3_tunnel_collapse",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "ch3_loosen_ground",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "dunemole",
+            "name_key": "pokemon.dunemole.stage1",
+            "sprite_dir": "res://assets/pokemon/dunemole",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.76,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "dunedelver",
+            "name_key": "pokemon.dunemole.stage2",
+            "sprite_dir": "res://assets/pokemon/dunedelver",
+            "hp_mult": 1.34,
+            "attack_mult": 1.3,
+            "defense_mult": 1.26,
+            "speed_mult": 1.04,
+            "visual_scale": 1.02,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {
+              "ch3_sand_toss": "ch3_burrow_strike"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "terracot": {
+      "display_name": "TERRACOT",
+      "type": "rock",
+      "secondary_type": "steel",
+      "max_hp": 220,
+      "attack": 12,
+      "defense": 15,
+      "speed": 46,
+      "radius": 16,
+      "visual_scale": 0.82,
+      "preferred_range": 60,
+      "moves": [
+        "ch3_clay_fist",
+        "ch3_clay_armor"
+      ],
+      "sprite_dir": "res://assets/pokemon/terracot",
+      "placeholder_color": "b0663e",
+      "signature": "ch3_phalanx_stomp",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "ch3_shield_wall",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "terracot",
+            "name_key": "pokemon.terracot.stage1",
+            "sprite_dir": "res://assets/pokemon/terracot",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.82,
+            "role": "tank",
+            "preferred_range": 60,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "terrarch",
+            "name_key": "pokemon.terracot.stage2",
+            "sprite_dir": "res://assets/pokemon/terrarch",
+            "hp_mult": 1.32,
+            "attack_mult": 1.26,
+            "defense_mult": 1.34,
+            "speed_mult": 0.96,
+            "visual_scale": 1.1,
+            "role": "tank",
+            "preferred_range": 60,
+            "move_overrides": {
+              "ch3_clay_fist": "ch3_bronze_halberd"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "glyphsnake": {
+      "display_name": "GLYPHSNAKE",
+      "type": "psychic",
+      "secondary_type": "rock",
+      "max_hp": 182,
+      "attack": 14,
+      "defense": 10,
+      "speed": 78,
+      "radius": 14,
+      "visual_scale": 0.8,
+      "preferred_range": 140,
+      "moves": [
+        "ch3_glyph_beam",
+        "ch3_sand_script"
+      ],
+      "sprite_dir": "res://assets/pokemon/glyphsnake",
+      "placeholder_color": "c8b27a",
+      "signature": "ch3_glyph_storm",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch3_stone_gaze",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "glyphsnake",
+            "name_key": "pokemon.glyphsnake.stage1",
+            "sprite_dir": "res://assets/pokemon/glyphsnake",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "ranged",
+            "preferred_range": 140,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "stelewyrm",
+            "name_key": "pokemon.glyphsnake.stage2",
+            "sprite_dir": "res://assets/pokemon/stelewyrm",
+            "hp_mult": 1.3,
+            "attack_mult": 1.3,
+            "defense_mult": 1.2,
+            "speed_mult": 1.08,
+            "visual_scale": 1.06,
+            "role": "ranged",
+            "preferred_range": 140,
+            "move_overrides": {
+              "ch3_glyph_beam": "ch3_stele_ray"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "barkling": {
+      "display_name": "BARKLING",
+      "type": "grass",
+      "secondary_type": "ghost",
+      "max_hp": 186,
+      "attack": 12,
+      "defense": 11,
+      "speed": 70,
+      "radius": 14,
+      "visual_scale": 0.76,
+      "preferred_range": 130,
+      "moves": [
+        "ch3_vine_strings",
+        "ch3_bark_curse"
+      ],
+      "sprite_dir": "res://assets/pokemon/barkling",
+      "placeholder_color": "7a5b3a",
+      "signature": "ch3_mimic_grove",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "ch3_tangle_roots",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "barkling",
+            "name_key": "pokemon.barkling.stage1",
+            "sprite_dir": "res://assets/pokemon/barkling",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.76,
+            "role": "support",
+            "preferred_range": 130,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "groveward",
+            "name_key": "pokemon.barkling.stage2",
+            "sprite_dir": "res://assets/pokemon/groveward",
+            "hp_mult": 1.3,
+            "attack_mult": 1.24,
+            "defense_mult": 1.24,
+            "speed_mult": 1.06,
+            "visual_scale": 1.02,
+            "role": "support",
+            "preferred_range": 130,
+            "move_overrides": {
+              "ch3_vine_strings": "ch3_puppet_lash"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "heartsprout": {
+      "display_name": "HEARTSPROUT",
+      "type": "grass",
+      "secondary_type": "steel",
+      "max_hp": 190,
+      "attack": 12,
+      "defense": 12,
+      "speed": 74,
+      "radius": 13,
+      "visual_scale": 0.7,
+      "preferred_range": 140,
+      "moves": [
+        "ch3_sap_pellet",
+        "ch3_heartwood_pulse"
+      ],
+      "sprite_dir": "res://assets/pokemon/heartsprout",
+      "placeholder_color": "9fd27a",
+      "signature": "ch3_sprout_bloom",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "ch3_ironbark_ward",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "heartsprout",
+            "name_key": "pokemon.heartsprout.stage1",
+            "sprite_dir": "res://assets/pokemon/heartsprout",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.7,
+            "role": "support",
+            "preferred_range": 140,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "elderheart": {
+      "display_name": "ELDERHEART",
+      "type": "grass",
+      "secondary_type": "steel",
+      "max_hp": 240,
+      "attack": 15,
+      "defense": 14,
+      "speed": 78,
+      "radius": 18,
+      "visual_scale": 1.2,
+      "preferred_range": 70,
+      "moves": [
+        "ch3_elderwood_ram",
+        "ch3_heartwood_lance"
+      ],
+      "sprite_dir": "res://assets/pokemon/elderheart",
+      "placeholder_color": "5a7a3a",
+      "signature": "ch3_millennium_grove",
+      "role": "tank",
+      "unite_role": "all_rounder",
+      "partner_skill": "ch3_heartwood_aegis",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "elderheart",
+            "name_key": "pokemon.elderheart.stage1",
+            "sprite_dir": "res://assets/pokemon/elderheart",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 1.2,
+            "role": "tank",
+            "preferred_range": 70,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "ch3_shell_bash": {
+      "display_name": "SHELL BASH",
+      "type": "ground",
+      "kind": "melee",
+      "power": 18.05,
+      "range": 77,
+      "windup": 0.46,
+      "cooldown": 3.72,
+      "vfx_profile": "johto_piloswine_tread",
+      "sfx": "hit_heavy",
+      "action_start_interval": 2.22,
+      "template": "johto_piloswine_bulldoze"
+    },
+    "ch3_moss_spore": {
+      "display_name": "MOSS SPORE",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 130,
+      "windup": 0.44,
+      "cooldown": 7.2,
+      "vfx_profile": "johto_hoppip_cotton",
+      "sfx": "status_buff",
+      "status_target": "enemy",
+      "status": "slow",
+      "duration": 2.2,
+      "template": "johto_hoppip_cotton_spore"
+    },
+    "ch3_mound_slam": {
+      "display_name": "MOUND SLAM",
+      "type": "grass",
+      "kind": "melee",
+      "power": 20.0,
+      "range": 52,
+      "windup": 0.41,
+      "cooldown": 3.05,
+      "vfx_profile": "johto_sudowoodo_hammer",
+      "sfx": "hit_heavy",
+      "action_start_interval": 2.22,
+      "template": "johto_sudowoodo_wood_hammer"
+    },
+    "ch3_hillock_quake": {
+      "display_name": "HILLOCK QUAKE",
+      "type": "ground",
+      "kind": "signature",
+      "power": 45.6,
+      "range": 0,
+      "windup": 1.17,
+      "cooldown": 0,
+      "vfx_profile": "johto_donphan_stomp",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 102,
+      "pulse_radius": 102,
+      "ultimate_target": "self_area",
+      "pulse_damage_scales": [
+        0.24,
+        0.24,
+        0.24
+      ],
+      "template": "johto_donphan_earthquake"
+    },
+    "ch3_moss_mantle": {
+      "display_name": "MOSS MANTLE",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 102,
+      "windup": 0.42,
+      "cooldown": 7.8,
+      "vfx_profile": "reflect",
+      "sfx": "status_buff",
+      "status": "defense_up_1",
+      "duration": 2.1,
+      "status_target": "area_ally",
+      "action_start_interval": 1.95,
+      "template": "johto_ledyba_reflect"
+    },
+    "ch3_shovel_claw": {
+      "display_name": "SHOVEL CLAW",
+      "kind": "melee",
+      "type": "ground",
+      "power": 18.7,
+      "range": 69,
+      "windup": 0.32,
+      "cooldown": 2.95,
+      "sfx": "hit_heavy",
+      "template": "hoenn_crust_claw"
+    },
+    "ch3_sand_toss": {
+      "display_name": "SAND TOSS",
+      "kind": "projectile",
+      "type": "ground",
+      "power": 13.0,
+      "range": 153,
+      "windup": 0.29,
+      "cooldown": 2.85,
+      "status": "slow",
+      "duration": 0.86,
+      "sfx": "cast_swish",
+      "template": "hoenn_silt_pellet"
+    },
+    "ch3_burrow_strike": {
+      "display_name": "BURROW STRIKE",
+      "type": "ground",
+      "kind": "dash",
+      "power": 19.0,
+      "range": 115,
+      "windup": 0.29,
+      "cooldown": 4.8,
+      "vfx_profile": "drill_run",
+      "sfx": "hit_heavy",
+      "dash_speed": 380,
+      "dash_distance": 115,
+      "dash_contact_only": true,
+      "dash_min_edge": 16,
+      "action_start_interval": 2.13,
+      "template": "johto_dunsparce_drill_run"
+    },
+    "ch3_tunnel_collapse": {
+      "display_name": "TUNNEL COLLAPSE",
+      "type": "ground",
+      "kind": "signature",
+      "power": 34.0,
+      "range": 154,
+      "windup": 1.12,
+      "cooldown": 0,
+      "vfx_profile": "johto_gligar_sand",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 120,
+      "pulse_fx": "sand",
+      "template": "johto_gligar_sand_tomb"
+    },
+    "ch3_loosen_ground": {
+      "display_name": "LOOSEN GROUND",
+      "type": "ground",
+      "kind": "status",
+      "power": 0,
+      "range": 155,
+      "windup": 0.42,
+      "cooldown": 0,
+      "vfx_profile": "johto_gligar_call",
+      "sfx": "status_buff",
+      "status_target": "enemy",
+      "status": "defense_down_1",
+      "duration": 1.7,
+      "template": "johto_gligar_screech"
+    },
+    "ch3_clay_fist": {
+      "display_name": "CLAY FIST",
+      "kind": "melee",
+      "type": "rock",
+      "power": 17.1,
+      "range": 66,
+      "windup": 0.3,
+      "cooldown": 3.15,
+      "sfx": "hit_heavy",
+      "template": "hoenn_plate_backhand"
+    },
+    "ch3_clay_armor": {
+      "display_name": "CLAY ARMOR",
+      "type": "rock",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.37,
+      "cooldown": 8.8,
+      "vfx_profile": "iron_defense",
+      "sfx": "status_buff",
+      "status_target": "self",
+      "status": "fortify",
+      "duration": 2.45,
+      "action_start_interval": 1.12,
+      "template": "johto_pineco_iron_defense"
+    },
+    "ch3_bronze_halberd": {
+      "display_name": "BRONZE HALBERD",
+      "kind": "melee",
+      "type": "steel",
+      "power": 18.9,
+      "range": 61,
+      "windup": 0.27,
+      "cooldown": 3.15,
+      "sfx": "hit_heavy",
+      "template": "hoenn_iron_double"
+    },
+    "ch3_phalanx_stomp": {
+      "display_name": "PHALANX STOMP",
+      "type": "steel",
+      "kind": "signature",
+      "power": 44.0,
+      "range": 173,
+      "windup": 1.25,
+      "cooldown": 0,
+      "vfx_profile": "johto_steelix_impact",
+      "sfx": "hit_heavy",
+      "shape": "line",
+      "width": 88,
+      "pulse_radius": 58,
+      "pulse_interval": 0.82,
+      "pulse_count": 1,
+      "pulse_damage_scales": [
+        1.0
+      ],
+      "continuous_travel": true,
+      "pulse_fx": "steel_ram",
+      "template": "johto_steelix_heavy_slam"
+    },
+    "ch3_shield_wall": {
+      "display_name": "SHIELD WALL",
+      "type": "rock",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.48,
+      "cooldown": 0,
+      "vfx_profile": "johto_steelix_coil",
+      "sfx": "status_buff",
+      "status_target": "active_ally",
+      "status": "partner_guard",
+      "duration": 1.5,
+      "template": "johto_steelix_block"
+    },
+    "ch3_glyph_beam": {
+      "display_name": "GLYPH BEAM",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 15.25,
+      "range": 182,
+      "windup": 0.37,
+      "cooldown": 3.05,
+      "vfx_profile": "psybeam",
+      "sfx": "cast_swish",
+      "projectile_speed": 341,
+      "action_start_interval": 2.08,
+      "template": "johto_misdreavus_psybeam"
+    },
+    "ch3_sand_script": {
+      "display_name": "SAND SCRIPT",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 140,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_stantler_psychic_seal",
+      "sfx": "status_debuff",
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 1.4,
+      "template": "johto_stantler_imprison"
+    },
+    "ch3_stele_ray": {
+      "display_name": "STELE RAY",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 18.25,
+      "range": 214,
+      "windup": 0.42,
+      "cooldown": 2.58,
+      "vfx_profile": "psyshock",
+      "sfx": "cast_swish",
+      "action_start_interval": 1.99,
+      "projectile_speed": 342,
+      "template": "johto_xatu_psyshock"
+    },
+    "ch3_glyph_storm": {
+      "display_name": "GLYPH STORM",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 42.0,
+      "range": 183,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_espeon_psychic_core",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 105,
+      "template": "johto_espeon_psychic"
+    },
+    "ch3_stone_gaze": {
+      "display_name": "STONE GAZE",
+      "type": "rock",
+      "kind": "status",
+      "power": 0,
+      "range": 137,
+      "windup": 0.43,
+      "cooldown": 7.8,
+      "vfx_profile": "johto_umbreon_gaze",
+      "sfx": "status_buff",
+      "status_target": "enemy",
+      "status": "gaze_lock",
+      "duration": 2.55,
+      "action_start_interval": 1.12,
+      "template": "johto_umbreon_mean_look"
+    },
+    "ch3_vine_strings": {
+      "display_name": "VINE STRINGS",
+      "kind": "volley",
+      "type": "grass",
+      "power": 13.0,
+      "range": 158,
+      "windup": 0.22,
+      "cooldown": 2.95,
+      "sfx": "cast_swish",
+      "template": "hoenn_loose_thread"
+    },
+    "ch3_bark_curse": {
+      "display_name": "BARK CURSE",
+      "type": "ghost",
+      "kind": "status",
+      "power": 0,
+      "range": 123,
+      "windup": 0.47,
+      "cooldown": 6.8,
+      "vfx_profile": "string_shot",
+      "sfx": "cast_swish",
+      "status": "slow",
+      "duration": 2.6,
+      "status_target": "enemy",
+      "action_start_interval": 1.9,
+      "template": "johto_spinarak_string_shot"
+    },
+    "ch3_puppet_lash": {
+      "display_name": "PUPPET LASH",
+      "type": "ghost",
+      "kind": "projectile",
+      "power": 16.25,
+      "range": 193,
+      "windup": 0.4,
+      "cooldown": 2.82,
+      "vfx_profile": "hex",
+      "sfx": "cast_swish",
+      "projectile_speed": 319,
+      "action_start_interval": 2.07,
+      "template": "johto_misdreavus_hex"
+    },
+    "ch3_mimic_grove": {
+      "display_name": "MIMIC GROVE",
+      "type": "ghost",
+      "kind": "signature",
+      "power": 29.7,
+      "range": 112,
+      "windup": 1.07,
+      "cooldown": 0,
+      "vfx_profile": "johto_murkrow_flock",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 85,
+      "template": "johto_murkrow_night_shade"
+    },
+    "ch3_tangle_roots": {
+      "display_name": "TANGLE ROOTS",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 96,
+      "windup": 0.44,
+      "cooldown": 0,
+      "vfx_profile": "string_shot",
+      "sfx": "cast_swish",
+      "status": "rooted",
+      "duration": 0.85,
+      "status_target": "area_enemy",
+      "template": "johto_spinarak_sticky_web"
+    },
+    "ch3_sap_pellet": {
+      "display_name": "SAP PELLET",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 14.25,
+      "range": 183,
+      "windup": 0.42,
+      "cooldown": 2.78,
+      "vfx_profile": "mega_drain",
+      "sfx": "cast_swish",
+      "projectile_speed": 310,
+      "action_start_interval": 2.08,
+      "template": "johto_sunkern_absorb"
+    },
+    "ch3_heartwood_pulse": {
+      "display_name": "HEARTWOOD PULSE",
+      "type": "grass",
+      "kind": "heal",
+      "power": 0,
+      "range": 125,
+      "windup": 0.42,
+      "cooldown": 0,
+      "vfx_profile": "heal_pulse",
+      "sfx": "heal",
+      "heal_pct": 0.035,
+      "status_target": "ally",
+      "template": "johto_cleffa_heal_pulse"
+    },
+    "ch3_sprout_bloom": {
+      "display_name": "SPROUT BLOOM",
+      "type": "grass",
+      "kind": "signature",
+      "power": 0,
+      "range": 260,
+      "radius": 125,
+      "shape": "circle",
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_bloom",
+      "sfx": "heal",
+      "ultimate_target": "ally",
+      "notes": "Synthesis adapted into a final-form team recovery ultimate: existing healing pattern, no damaging hit.",
+      "template": "johto_meganium_synthesis"
+    },
+    "ch3_ironbark_ward": {
+      "display_name": "IRONBARK WARD",
+      "kind": "status",
+      "type": "steel",
+      "power": 0,
+      "range": 105,
+      "windup": 0.26,
+      "cooldown": 7.5,
+      "status_target": "area_ally",
+      "status": "defense_up_1",
+      "radius": 105,
+      "duration": 1.1,
+      "sfx": "shield",
+      "template": "hoenn_wish_pocket"
+    },
+    "ch3_elderwood_ram": {
+      "display_name": "ELDERWOOD RAM",
+      "kind": "dash",
+      "type": "grass",
+      "power": 21.0,
+      "range": 109,
+      "windup": 0.37,
+      "cooldown": 4.9,
+      "dash_speed": 429,
+      "dash_min_edge": 12,
+      "impact_fx": "drill_charge",
+      "plate_counter": true,
+      "template": "hoenn_rampart_ram"
+    },
+    "ch3_heartwood_lance": {
+      "display_name": "HEARTWOOD LANCE",
+      "type": "steel",
+      "kind": "projectile",
+      "power": 20.4,
+      "range": 214,
+      "windup": 0.38,
+      "cooldown": 2.53,
+      "vfx_profile": "mega_drain",
+      "sfx": "cast_swish",
+      "action_start_interval": 2.02,
+      "projectile_speed": 345,
+      "template": "johto_bellossom_giga_drain"
+    },
+    "ch3_millennium_grove": {
+      "display_name": "MILLENNIUM GROVE",
+      "kind": "signature",
+      "type": "grass",
+      "power": 50.4,
+      "range": 193,
+      "windup": 0.72,
+      "cooldown": 0,
+      "leave_field": false,
+      "shape": "circle",
+      "pulse_fx": "precipice_blade",
+      "pulse_interval": 0.73,
+      "pulse_count": 1,
+      "pulse_damage_scales": [
+        1.24
+      ],
+      "phase_only": true,
+      "sfx": "hit_heavy",
+      "radius": 65,
+      "template": "hoenn_fault_march"
+    },
+    "ch3_heartwood_aegis": {
+      "display_name": "HEARTWOOD AEGIS",
+      "kind": "status",
+      "type": "steel",
+      "power": 0,
+      "range": 120,
+      "windup": 0.25,
+      "cooldown": 0,
+      "status": "partner_guard",
+      "status_target": "active_ally",
+      "duration": 1.7,
+      "sfx": "status_buff",
+      "template": "hoenn_jirachi_cover"
+    }
+  },
+  "loadouts": {
+    "mossback": {
+      "moves": [
+        "ch3_shell_bash",
+        "ch3_moss_spore"
+      ],
+      "signature": "ch3_hillock_quake",
+      "partner_skill": "ch3_moss_mantle",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "mossmound": {
+      "moves": [
+        "ch3_mound_slam",
+        "ch3_moss_spore"
+      ],
+      "signature": "ch3_hillock_quake",
+      "partner_skill": "ch3_moss_mantle",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "dunemole": {
+      "moves": [
+        "ch3_shovel_claw",
+        "ch3_sand_toss"
+      ],
+      "signature": "ch3_tunnel_collapse",
+      "partner_skill": "ch3_loosen_ground",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "dunedelver": {
+      "moves": [
+        "ch3_shovel_claw",
+        "ch3_burrow_strike"
+      ],
+      "signature": "ch3_tunnel_collapse",
+      "partner_skill": "ch3_loosen_ground",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "terracot": {
+      "moves": [
+        "ch3_clay_fist",
+        "ch3_clay_armor"
+      ],
+      "signature": "ch3_phalanx_stomp",
+      "partner_skill": "ch3_shield_wall",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "terrarch": {
+      "moves": [
+        "ch3_bronze_halberd",
+        "ch3_clay_armor"
+      ],
+      "signature": "ch3_phalanx_stomp",
+      "partner_skill": "ch3_shield_wall",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "glyphsnake": {
+      "moves": [
+        "ch3_glyph_beam",
+        "ch3_sand_script"
+      ],
+      "signature": "ch3_glyph_storm",
+      "partner_skill": "ch3_stone_gaze",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "stelewyrm": {
+      "moves": [
+        "ch3_stele_ray",
+        "ch3_sand_script"
+      ],
+      "signature": "ch3_glyph_storm",
+      "partner_skill": "ch3_stone_gaze",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "barkling": {
+      "moves": [
+        "ch3_vine_strings",
+        "ch3_bark_curse"
+      ],
+      "signature": "ch3_mimic_grove",
+      "partner_skill": "ch3_tangle_roots",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "groveward": {
+      "moves": [
+        "ch3_puppet_lash",
+        "ch3_bark_curse"
+      ],
+      "signature": "ch3_mimic_grove",
+      "partner_skill": "ch3_tangle_roots",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "heartsprout": {
+      "moves": [
+        "ch3_sap_pellet",
+        "ch3_heartwood_pulse"
+      ],
+      "signature": "ch3_sprout_bloom",
+      "partner_skill": "ch3_ironbark_ward",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "elderheart": {
+      "moves": [
+        "ch3_elderwood_ram",
+        "ch3_heartwood_lance"
+      ],
+      "signature": "ch3_millennium_grove",
+      "partner_skill": "ch3_heartwood_aegis",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    }
+  },
+  "partner_forms": {
+    "mossback": "stone_guard",
+    "mossmound": "stone_guard",
+    "dunemole": "sand_snare",
+    "dunedelver": "sand_snare",
+    "terracot": "stone_guard",
+    "terrarch": "stone_guard",
+    "glyphsnake": "mind_bind",
+    "stelewyrm": "mind_bind",
+    "barkling": "decoy_guard",
+    "groveward": "decoy_guard",
+    "heartsprout": "vital_pulse",
+    "elderheart": "verdant_mend"
+  },
+  "egg_tiers": {
+    "common": [
+      "mossback",
+      "dunemole"
+    ],
+    "uncommon": [
+      "barkling",
+      "terracot"
+    ],
+    "rare": [
+      "glyphsnake",
+      "heartsprout"
+    ],
+    "legendary": [
+      "elderheart"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "mossback",
+      "dunemole"
+    ],
+    "uncommon": [
+      "barkling",
+      "terracot"
+    ],
+    "rare": [
+      "glyphsnake",
+      "heartsprout"
+    ],
+    "legendary": [
+      "elderheart"
+    ]
+  },
+  "ultimate_profiles": {
+    "ch3_hillock_quake": "quake",
+    "ch3_tunnel_collapse": "storm",
+    "ch3_phalanx_stomp": "quake",
+    "ch3_glyph_storm": "delayed",
+    "ch3_mimic_grove": "clones",
+    "ch3_sprout_bloom": "healing",
+    "ch3_millennium_grove": "delayed"
+  },
+  "sources": {
+    "species": "docs/content_expansion_plan.md §3 M3",
+    "sprites": "tools/prologue/art_gen/chapter3.py"
+  }
+}

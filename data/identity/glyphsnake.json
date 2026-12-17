@@ -1,0 +1,17 @@
+{
+  "family_id": "glyphsnake",
+  "role": "attacker",
+  "batch": "chapter3",
+  "forms": {
+    "glyphsnake": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    },
+    "stelewyrm": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

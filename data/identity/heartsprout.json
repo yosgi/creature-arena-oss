@@ -1,0 +1,12 @@
+{
+  "family_id": "heartsprout",
+  "role": "supporter",
+  "batch": "chapter3",
+  "forms": {
+    "heartsprout": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "healer"
+    }
+  }
+}
