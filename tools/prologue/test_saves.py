@@ -64,8 +64,11 @@ class Migration(unittest.TestCase):
             f = back.game.field
             d = v1['data']
             # 队伍、伙伴册、旗标、记录、统计原样读回。
-            for k in ('books', 'party', 'flags', 'log', 'stats', 'now', 'serial'):
+            for k in ('books', 'party', 'flags', 'log', 'stats', 'now'):
                 self.assertEqual(d[k], getattr(f, k), k)
+            # v1 只有家乡 12 片：之后开放的野外读档时补满野生伙伴，编号接着往后排，不和存档里的撞。
+            self.assertGreater(f.serial, d['serial'])
+            self.assertTrue(all(f.local[z] for z in range(OUTDOORS)))
             self.assertEqual(v1['life']['coins'], f.life.coins)
             self.assertEqual(v1['life']['bags'], f.life.bags)
             self.assertEqual(set(v1['found']), f.life.found)
@@ -90,7 +93,10 @@ class Migration(unittest.TestCase):
             self.assertEqual({0: d['now']}, f.cleared[0])
             self.assertEqual({6: d['now']}, f.caches[1])
             # 野生个体保留，区域换算正确。
-            self.assertEqual(len(v1['monsters']), len(f.wild))
+            # 存档里有野生个体的区域原样（不补）；一只都没有的区域才补满。
+            saved = {m['region'] for m in v1['monsters']}
+            for z in saved:
+                self.assertEqual(sorted(m['id'] for m in v1['monsters'] if m['region'] == z), sorted(f.local[z]))
             for m in v1['monsters']:
                 self.assertEqual(m['region'], f.wild[m['id']]['region'])
             self.assertEqual({(4, 10, 11)}, set(f.harvest))
@@ -134,10 +140,16 @@ class Migration(unittest.TestCase):
             # v1 存档里只可能有家乡 12 片的野生个体：第一章区域的个体不进这份对照。
             before['monsters'] = [m for m in before['monsters'] if m['region'] in saves.V1_REGIONS]
             # 同一份存档，按 v2 写和按 v1 写，读回来完全一样。
+            # 家乡 12 片以外的野外存档里是空的，读档时会随机补满：只对照家乡 12 片，补出来的编号也不比。
+            def home_only(v):
+                v['monsters'] = [m for m in v['monsters'] if m['region'] in saves.V1_REGIONS]
+                v['data'].pop('serial', None)
+                return v
             write(r.path, before)
-            from_v2 = saves.snapshot(restored(r.path))
+            from_v2 = home_only(saves.snapshot(restored(r.path)))
             write(r.path, to_v1(before))
-            from_v1 = saves.snapshot(restored(r.path))
+            from_v1 = home_only(saves.snapshot(restored(r.path)))
+            before = home_only(json.loads(json.dumps(before)))
             self.assertEqual(from_v2, from_v1)
             # 和存档前比，只差读档本来就会补的默认值（battling、emote）和 JSON 把元组变成列表。
             plain = lambda v: json.loads(json.dumps(v))
