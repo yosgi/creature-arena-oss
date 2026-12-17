@@ -1,0 +1,12 @@
+{
+  "family_id": "thornbeetle",
+  "role": "all_rounder",
+  "batch": "chapter1",
+  "forms": {
+    "thornbeetle": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger"
+    }
+  }
+}

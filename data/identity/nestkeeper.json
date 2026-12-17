@@ -1,0 +1,12 @@
+{
+  "family_id": "nestkeeper",
+  "role": "supporter",
+  "batch": "chapter1",
+  "forms": {
+    "nestkeeper": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "healer"
+    }
+  }
+}

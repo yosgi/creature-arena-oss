@@ -4,13 +4,13 @@
   "reach": 40,
   "skills": {
     "cut": {"move": "居合斩", "thing": "小树", "types": ["grass", "bug"],
-      "species": ["charmander", "charmeleon", "charizard", "sneasel", "scyther", "scizor", "pinsir", "kabutops", "farfetchd", "absol", "meowth", "persian", "teddiursa", "ursaring", "sableye", "totodile", "croconaw", "feraligatr", "combusken", "blaziken"],
+      "species": ["charmander", "charmeleon", "charizard", "sneasel", "scyther", "scizor", "pinsir", "kabutops", "farfetchd", "absol", "meowth", "persian", "teddiursa", "ursaring", "sableye", "totodile", "croconaw", "feraligatr", "combusken", "blaziken", "strawcaw", "crimsonhart", "emberstag"],
       "hint": "好像需要能砍树的伙伴", "tip": "好像需要能砍树的伙伴：草或虫属性，或者带爪子、刀刃的伙伴都行。"},
     "smash": {"move": "碎岩", "thing": "裂开的岩石", "types": ["fighting", "rock", "ground"],
       "species": [],
       "hint": "好像需要能打碎岩石的伙伴", "tip": "好像需要能打碎岩石的伙伴：格斗、岩石或地面属性的伙伴都行。"},
     "strength": {"move": "怪力", "thing": "大石头", "types": ["fighting"],
-      "species": ["snorlax", "onix", "steelix", "golem", "graveler", "rhyhorn", "rhydon", "lapras", "aggron", "lairon", "metang", "metagross", "kangaskhan", "gyarados", "dragonite", "tyranitar", "pupitar", "ursaring", "swampert", "feraligatr", "blastoise", "salamence", "arcanine", "typhlosion", "charizard", "venusaur", "meganium"],
+      "species": ["snorlax", "onix", "steelix", "golem", "graveler", "rhyhorn", "rhydon", "lapras", "aggron", "lairon", "metang", "metagross", "kangaskhan", "gyarados", "dragonite", "tyranitar", "pupitar", "ursaring", "swampert", "feraligatr", "blastoise", "salamence", "arcanine", "typhlosion", "charizard", "venusaur", "meganium", "hollowbadger", "cragbadger", "emberstag"],
       "hint": "好像需要力气很大的伙伴", "tip": "好像需要力气很大的伙伴：格斗属性，或者身子很重的伙伴都行。"}
   },
   "obstacles": [

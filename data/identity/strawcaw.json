@@ -1,0 +1,12 @@
+{
+  "family_id": "strawcaw",
+  "role": "speedster",
+  "batch": "chapter1",
+  "forms": {
+    "strawcaw": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher"
+    }
+  }
+}

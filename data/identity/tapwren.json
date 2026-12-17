@@ -1,0 +1,12 @@
+{
+  "family_id": "tapwren",
+  "role": "attacker",
+  "batch": "chapter1",
+  "forms": {
+    "tapwren": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}

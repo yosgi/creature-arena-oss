@@ -1,0 +1,17 @@
+{
+  "family_id": "hollowbadger",
+  "role": "all_rounder",
+  "batch": "chapter1",
+  "forms": {
+    "hollowbadger": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser"
+    },
+    "cragbadger": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser"
+    }
+  }
+}
