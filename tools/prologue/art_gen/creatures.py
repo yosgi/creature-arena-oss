@@ -208,7 +208,9 @@ def strawcaw(p):
         E((0, 15.6, 2.0), (3.6, 3.4, 3.8), 'black', 'head'),
         E((0, 15.2, 6.0), (1.1, 1.0, 2.2), 'beak', 'beak'),
         E((0, 14.8, 7.9), (0.6, 0.6, 1.0), 'beak', 'beak'),
-        *eyes_on((0, 15.6, 2.0), (3.6, 3.4, 3.8), 30, 14, (1.1, 1.4, 0.7), p, pal='gold'),
+        # 稻草人式的浅色面罩，衬出眼睛（黑头配深色眼会糊成一片）
+        *mirror_pair(1.7, (16.0, 4.6), (1.5, 1.6, 0.6), 'mask', 'mask', mat='flat'),
+        *eyes_on((0, 15.6, 2.0), (3.6, 3.4, 3.8), 30, 14, (1.0, 1.3, 0.8), p, pal='gold', sink=0.1),
         # 披肩和下摆的稻草须
         E((0, 10.6, -0.6), (6.0, 2.6, 6.0), 'straw', 'cape'),
         E((1.6, 11.8, 5.2), (1.6, 1.4, 0.7), 'patch', 'cape', mat='flat'),
@@ -243,18 +245,22 @@ def nestkeeper(p):
         E((0, 6.0, -5.8), (2.2, 0.8, 2.6), 'plumedark', 'tail', rot=(25, 0, 0)),
         *biped_legs(2.0, 1.4, 0.6, (0.7, 1.6, 0.7), 'orange', p),
         # 空巢：底盘 + 一圈枝条 + 深色的巢心
-        E((0, 16.4, 0.8), (4.0, 0.9, 4.0), 'twigdark', 'nest'),
-        E((0, 17.0, 0.8), (3.0, 0.4, 3.0), 'nestin', 'nestin', mat='flat'),
+        E((0, 16.2, 0.8), (3.6, 0.5, 3.6), 'twigdark', 'nest'),
+        E((0, 16.9, 0.8), (3.2, 0.3, 3.2), 'nestin', 'nestin', mat='flat'),
         # 几根支棱出来的枝条
         E((4.4, 17.4, 2.6), (2.2, 0.35, 0.35), 'twig', 'stick', rot=(0, -30, 20)),
         E((-4.2, 17.2, -1.2), (2.0, 0.35, 0.35), 'twig2', 'stick', rot=(0, -40, -15)),
         E((1.0, 17.6, -4.4), (0.35, 0.35, 1.8), 'twig', 'stick', rot=(-20, 20, 0)),
     ]
-    for k in range(12):
-        a = 2 * math.pi * k / 12 + 0.3
-        rr = 4.0 + (0.4 if k % 3 == 0 else 0)
-        parts.append(E((rr * math.cos(a), 16.9 + 0.3 * (k % 2), rr * math.sin(a) + 0.8), (1.6, 0.8, 0.8),
-                       'twig' if k % 2 else 'twig2', 'nest', rot=(0, -math.degrees(a) + 90 + 15 * (k % 3 - 1), 10 * (k % 2))))
+    # 两圈交错、长短不一的枝条：边缘参差，读起来是鸟巢而不是罐子
+    for k in range(18):
+        a = 2 * math.pi * k / 18 + 0.3
+        rr = 4.1 + 0.5 * ((k * 7) % 3 - 1)
+        y = 16.7 + 0.45 * ((k * 5) % 3)
+        ln = 1.4 + 0.5 * (k % 3)
+        parts.append(E((rr * math.cos(a), y, rr * math.sin(a) + 0.8), (ln, 0.45, 0.5),
+                       ('twig', 'twig2', 'twigdark')[k % 3], 'nest',
+                       rot=(0, -math.degrees(a) + 90 + 35 * ((k % 4) - 1.5), 18 * ((k % 3) - 1))))
     for s in (1, -1):
         wing = [E((s * 5.7, 8.4, -0.4), (1.4, 3.6, 4.2), 'plumedark', 'wing')]
         transform(wing, R=euler(0, 0, s * p.flap), pivot=(s * 4.8, 10.5, 0))
@@ -400,10 +406,13 @@ def mistmoth(p):
     for s in (1, -1):
         ant = [E((s * 1.6, h + 13.0, 3.2), (1.3, 2.4, 0.4), 'antenna', 'antenna', rot=(10, 0, -s * 25))]
         parts += ant
-        wing = [E((s * 6.8, h + 9.0, -0.6), (6.2, 0.5, 4.6), 'wing', 'wing', alpha=170),
-                E((s * 9.0, h + 9.2, -1.0), (1.4, 0.6, 1.4), 'spot', 'wingspot', mat='flat'),
-                E((s * 4.8, h + 6.8, -4.2), (4.0, 0.5, 3.0), 'wing2', 'wing', alpha=170)]
-        transform(wing, R=euler(0, 0, s * (32 + p.flap)), pivot=(s * 1.8, h + 7.0, -1))
+        wing = [E((s * 6.8, h + 9.0, -0.6), (6.6, 0.5, 5.0), 'wingedge', 'wing', alpha=210),
+                E((s * 6.6, h + 9.3, -0.6), (5.6, 0.5, 4.0), 'wing', 'wing', alpha=190),
+                E((s * 9.0, h + 9.6, -1.0), (1.5, 0.6, 1.5), 'spot', 'wingspot', mat='flat'),
+                E((s * 4.8, h + 6.8, -4.6), (4.2, 0.5, 3.4), 'wingedge', 'wing', alpha=210),
+                E((s * 4.7, h + 7.1, -4.5), (3.4, 0.5, 2.6), 'wing2', 'wing', alpha=190)]
+        # 翅膀上扬并向后掠：侧面看是一对竖起的翅，而不是压在身上的一团
+        transform(wing, R=euler(-22, 0, s * (48 + p.flap)), pivot=(s * 1.8, h + 7.0, -1))
         parts += wing
     return parts
 
@@ -476,7 +485,7 @@ SPECIES = {
                         palette=dict(grub='#f4e3a1', grubdark='#c9a96a', apple='#d8443a', flesh='#f8efcf', stem='#6a4a2a',
                                      leaf='#6fb04a', mandible='#7a5a3a', blush='#f2a08a', eye='#2a2030')),
     'strawcaw': dict(build=strawcaw, rig='murkrow', pivot=9, length=12, kind='bird',
-                     palette=dict(black='#3a3546', beak='#d9c48a', gold='#ffe066', straw='#e2c35a', straw2='#c9a440',
+                     palette=dict(black='#3a3546', beak='#d9c48a', gold='#c8321e', mask='#f6ecd2', straw='#e2c35a', straw2='#c9a440',
                                   patch='#5a7ac0', hat='#8a6a48', band='#6a4a8a', leg='#7a7064')),
     'nestkeeper': dict(build=nestkeeper, rig='hoothoot', pivot=8, length=12, kind='bird',
                        palette=dict(plume='#a9c3d6', plumedark='#7d97b4', cream='#f4ecd8', orange='#eea04a', blush='#f0a0a0',
@@ -497,8 +506,8 @@ SPECIES = {
                         palette=dict(shell='#3f7a3c', black='#2f2a3a', horn='#c9b36b', thorn='#d8c48a', leaf='#8ac852',
                                      glow='#f2d24b')),
     'mistmoth': dict(build=mistmoth, rig='venomoth', pivot=14, length=10, kind='fly',
-                     palette=dict(fuzz='#d8cdf0', fuzz2='#b4a6dc', collar='#f6f2ff', antenna='#a898d0', wing='#bfe3f2',
-                                  wing2='#cfe0f6', spot='#8a7bd6', violet='#3a2a6a')),
+                     palette=dict(fuzz='#c9bce8', fuzz2='#8f7fc4', collar='#f6f2ff', antenna='#7d6cb4', wing='#a9d8ee',
+                                  wing2='#bcd3f2', wingedge='#6f8fc4', spot='#5a4ab6', violet='#2a1a5a')),
     'crimsonhart': dict(build=crimsonhart, rig='ponyta', pivot=12, length=16, kind='quad',
                         palette=dict(deer='#c26a3c', deerdark='#8a4428', cream='#f2dcc0', nose='#2a1e1e', hoof='#4a3a34',
                                      spot='#f6ead8', antler='#7a4e34', flame='#f0582c', flame2='#ffb238', eye='#1e1a24')),
