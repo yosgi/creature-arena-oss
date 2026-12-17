@@ -32,13 +32,19 @@ def reward(partner, opponent, line, cap=MAX_LEVEL, share=1):
     cap：这位训练家当前的等级上限（按徽章数，见 growth.level_cap）。已经超过上限的（招来的传说）不再涨经验。
     进化门槛按家族配置（growth.requirements），已有家族仍是 5/10。
     share：拿全额经验的比例。没上场的「跟队」伙伴传 growth.BENCH_SHARE，向下取整但至少 1 点。"""
-    levels = curve(partner['key'])
-    xp, level = partner['xp'], partner['level']
     # The extra wild species have no story XP table. Give rarer opponents a larger yield.
     base = SPECIES.get(opponent['key'], (None, 50+5*opponent['rank']))[1]
-    amount = scaled_xp(base, opponent['level'], level)
+    amount = scaled_xp(base, opponent['level'], partner['level'])
     if share < 1:
         amount = max(1, int(amount*share))
+    return gain(partner, amount, line, cap)
+
+
+def gain(partner, amount, line, cap=MAX_LEVEL):
+    """给一只伙伴加 amount 点经验：最多升一级，不超过上限 cap，按家族门槛进化。打赢（reward）和放生（release.py）共用。"""
+    levels = curve(partner['key'])
+    xp, level = partner['xp'], partner['level']
+    amount = max(0, int(amount))
     top = levels[level+1]-1 if level+1 < cap else levels[cap-1]
     new_xp = max(xp, min(xp+amount, top))
     new_level = bisect_right(levels, new_xp)

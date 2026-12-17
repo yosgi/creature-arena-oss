@@ -19,6 +19,16 @@
     "_comment": "战后经验：上场过的伙伴拿全额；同队没上场的拿 bench_share 倍的「跟队经验」（向下取整，至少 1 点）。只有打赢野外伙伴和挑战才有经验，劲敌对战、落败、平手都没有。",
     "bench_share": 0.5
   },
+  "release": {
+    "_comment": "放生（release.py 读取）。每放生一只，队伍里每只伙伴拿 share × 打赢它（按它的等级、物种经验）时的全额经验；同一次 / 短时间里连着放生，第 k 只再乘 decay^(疲劳+k)，不低于 floor。疲劳每过 recover_seconds（游戏秒）恢复 1 层。一次操作每只伙伴最多升一级，照常受徽章上限（level_cap）约束，进化门槛和打赢时一样。每放生一只给 coins 金币（低于一个精灵球的价钱，抓了放不会赚钱）。一次最多放生 max_per_call 只。等级 ≥ confirm_level 的伙伴、异色伙伴，客户端要二次确认。",
+    "share": 0.3,
+    "decay": 0.75,
+    "floor": 0.1,
+    "recover_seconds": 120,
+    "max_per_call": 12,
+    "coins": 1,
+    "confirm_level": 15
+  },
   "stat_growth": {
     "step": 0.02,
     "until": 10,

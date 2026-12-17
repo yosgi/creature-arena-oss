@@ -593,7 +593,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             p['sneak'] = not p['sneak']
             self.quiet_at[i] = self.now+SNEAK_DELAY
         elif action == 'lead':
-            if type(value) is int and 0 <= value < len(self.books[i]):
+            if type(value) is int and 0 <= value < len(self.books[i]) and not self.books[i][value].get('released'):
                 if value not in self.party[i] and len(self.party[i])<6:self.party[i].append(value)
                 self.manage(i,['lead',value])
         elif action in ('throw','challenge') and type(value) is int and self.now >= self.cooldown[i]:

@@ -8,6 +8,7 @@ from growth import level_cap,legend_level,BENCH_SHARE,CHAMPION_CAP
 import secrets
 from trials import Trial
 from formation import suggest,verdict,advice
+from release import Release
 # 第三章由 chapter3.py 接管面板的地点（chapter3 不在模块顶层导入 journey，这里可以直接导入）。
 import chapter3
 from chapter3 import STORY as CH3_STORY
@@ -381,7 +382,7 @@ def traits(m):
 # 只有初始伙伴上场的那一战（第四章伙伴自愿战）结算里的规则说明。
 STARTER_ONLY_RULE='这一战只有初始伙伴上场，经验只给它。'
 
-class Expedition:
+class Expedition(Release):
     def init_journey(self,seed):
         self.eco=Random(seed)
         self.party=[[0],[0]]
@@ -407,6 +408,7 @@ class Expedition:
         self.next_search=[0,0]
         self.lurk=[None,None]
         self.keepsakes=[[],[]]
+        self.init_release()
         self.start_weather()
         for m in self.wild.values():self.give_traits(m)
 
@@ -515,6 +517,8 @@ class Expedition:
         连点两下、网络重发或旧面板发来的操作只会生效一次，不会把伙伴多挪一格。
         不管哪种操作，队伍都保持 1～6 只、不重复，随行（slot）永远是队伍第一只。"""
         if not isinstance(v,list) or not v:return
+        # 放生（release / quote）的参数是一组编号，规则另见 release.py。
+        if v[0] in ('release','quote'):return self.release(i,v)
         team=self.party[i]
         book=self.books[i]
         op=v[0]
@@ -522,9 +526,11 @@ class Expedition:
         if size is None or len(v) not in (size+1,size+2):return
         ids=v[1:size+1]
         if not all(type(n) is int and 0<=n<len(book) for n in ids):return
+        # 已经放生的伙伴不在册里出现，任何整理操作都不能再碰它。
+        if any(book[n].get('released') for n in ids):return
         if len(v)==size+2 and v[-1]!=team:return
         if op=='auto':
-            ordered=sorted(range(len(book)),key=lambda n:(book[n]['level'],sum(CATALOG[book[n]['form']][3:6])),reverse=True)
+            ordered=sorted(self.kept(i),key=lambda n:(book[n]['level'],sum(CATALOG[book[n]['form']][3:6])),reverse=True)
             team[:]=ordered[:6]
         else:
             n=ids[0]
@@ -561,18 +567,20 @@ class Expedition:
     def clean_party(self):
         """读档时修队伍：去掉重复和越界的编号（旧版「上移」会把同一只写进两格），空了就放回初始伙伴。
         随行也跟着对齐到队伍第一只，免得存档里的 slot 指向一只已经不在队伍里的伙伴。"""
+        self.clean_release()
         for i in range(2):
             book=self.books[i]
             seen=[]
             for n in self.party[i] if isinstance(self.party[i],list) else []:
-                if type(n) is int and 0<=n<len(book) and n not in seen:seen.append(n)
+                # 放生的伙伴不能留在队伍里（初始伙伴不能放生，所以兜底的 [0] 总是有效的）。
+                if type(n) is int and 0<=n<len(book) and n not in seen and not book[n].get('released'):seen.append(n)
             self.party[i]=seen[:6] or [0]
             if self.players[i].get('slot')!=self.party[i][0] or self.players[i].get('lead')!=book[self.party[i][0]]['form']:
                 self.sync_lead(i)
 
     def suggested(self,i,key):
         s=SPOTS[key]
-        return suggest(self.books[i],[s['form']]+s.get('bench',[]))
+        return suggest(self.books[i],[s['form']]+s.get('bench',[]),pool=self.kept(i))
 
     def helped(self,key):
         return key in self.flags or (key=='bay' and any(n in self.flags for n in STEPS['bay']))
@@ -804,7 +812,7 @@ class Expedition:
                 lead=self.players[i]['lead']
                 text+='\n首发'+FORMS[lead]+'对它'+verdict(lead,s['form'])+'：'+advice(lead,s['form'])+'。'
             if key not in self.busy_sites and not (key=='village' and self.flags.get(key)=='散去幻境'):
-                if len(self.books[i])>1 and self.party[i]!=self.suggested(i,key):add('recommend','推荐编队')
+                if len(self.kept(i))>1 and self.party[i]!=self.suggested(i,key):add('recommend','推荐编队')
                 if s.get('duo'):
                     # 双人道馆没有「独自挑战」：单人或好友离线时由 AI 同伴接第二席。
                     add('coop','和 AI 同伴一起挑战' if self.solo or self.offline[1-i] else '邀请好友一起挑战')
@@ -868,7 +876,8 @@ class Expedition:
             bag['balls']-=1
             self.seen[i]['caught:'+key]=True
             # 按挑战时的等级收服（2 枚徽章后梦幻、凤王是 14 级，评审 R2）。
-            self.add_mon(i,dict(member(ROOT[s['form']],self.spot_level(i,s),s['z']),form=s['form']))
+            # bond：结缘来的首领 / 传说，不能放生（release.py）。
+            self.add_mon(i,dict(member(ROOT[s['form']],self.spot_level(i,s),s['z']),form=s['form'],bond=key))
             return self.notice(i,FORMS[s['form']]+'愿意同行了。')
         if key in self.flags or key in self.busy_sites:return
         if key=='village' and not self.solo:
@@ -1107,6 +1116,10 @@ class Expedition:
         if share<=0:return self.books[i][n]
         before=self.books[i][n]
         after=reward(before,target,LINES[before['key']],self.level_cap(i),share)
+        return self.settle_growth(i,n,before,after)
+
+    def settle_growth(self,i,n,before,after):
+        """写回成长后的伙伴：随行的形态跟着变，进化写进手记。打赢（grow）和放生（release.py）共用。"""
         self.books[i][n]=after
         if self.players[i]['slot']==n:self.players[i]['lead']=after['form']
         if before['form']!=after['form']:
@@ -1238,7 +1251,7 @@ class Expedition:
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i))
 
     def trip_story(self,i):
         """第一、二章给客户端的剧情字段。
