@@ -91,6 +91,10 @@ async function test() {
         assert.deepEqual(errors,[])
         if(await p.locator('#fieldSheet[open]').count())assert(await p.locator('#fieldSheet').evaluate(el=>el.scrollWidth<=el.clientWidth))
       }
+      // 点「手记」里的地点后，服务器让训练家先走到地点旁边，走到了才弹出 #point。
+      // 走路按服务器时钟（每轮固定推进 75ms，实际约 80 像素/秒），沉船湾从网边走到断桅约 13 格、5～6 秒，
+      // 默认 7 秒超时只剩一秒余量，机器一忙就超时。这里按走路时间给足余量。
+      const reach=p=>p.waitForSelector('#point',{timeout:25000})
       await b.waitForSelector('#tripButton')
       await click(b,'wildBook')
       await check(b,'team')
@@ -113,7 +117,7 @@ async function test() {
       await b.waitForSelector('#tripButton')
       await click(b,'tripButton')
       await b.locator('[data-site="tide"]').click()
-      await b.waitForSelector('#point')
+      await reach(b)
       await check(b,'gym')
       await b.locator('[data-resolve="coop"]').click()
       await click(a,'acceptTrip')
@@ -131,7 +135,7 @@ async function test() {
       await click(b,'tripButton')
       await check(b,'nets')
       await b.locator('[data-site="net0"]').click()
-      await b.waitForSelector('#point')
+      await reach(b)
       await check(b,'rescue')
       await b.locator('[data-resolve="help"]').click()
       await b.waitForFunction(()=>window.testRoom.scene.trip.stats.rescues===1)
@@ -142,7 +146,7 @@ async function test() {
       assert(!await b.evaluate(()=>window.testRoom.scene.trip.spots.some(s=>s.id==='net0')))
       await click(b,'tripButton')
       await b.locator('[data-site="bay"]').click()
-      await b.waitForSelector('#point')
+      await reach(b)
       await check(b,'boss')
       console.log('TRIP PASS')
       return
