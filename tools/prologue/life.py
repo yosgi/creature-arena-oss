@@ -4,31 +4,31 @@ from random import Random, SystemRandom
 
 import fishing
 from field_data import FORMS
-from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, cell, center, clear, neighbours, route
+from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, cell, center, clear, neighbours
 # 商店货架、每日特价、新道具的效果和服装（shop.py）。
 import shop
 
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
-    ('阿澄', 8, (Z('room.lab'),3,4), (Z('tide_town'),34,26),
+    ('阿澄', 8, (Z('room.lab'),3,4), (Z('tide_town'),34,25),
      '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '湖边过来的？你鞋上还粘着芦苇呢。'),
-    ('弥生', 9, (Z('room.photo_studio'),7,4), (Z('tide_town'),38,23),
+    ('弥生', 9, (Z('room.photo_studio'),7,4), (Z('tide_town'),39,18),
      '想拍灯塔的话，等天暗一点。窗子亮起来，在海里还能拍到一座。', '底片还没干。你看，角上那两个人又没站好。'),
-    ('老汀', 10, (Z('room.tackle_shop'),3,4), (Z('tide_town'),24,29),
+    ('老汀', 10, (Z('room.tackle_shop'),3,4), (Z('tide_town'),23,25),
      '小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！夜里这片海偶尔有拉普拉斯。', '夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。'),
-    ('麦子', 11, (Z('room.bakery'),7,4), (Z('tide_town'),40,29),
+    ('麦子', 11, (Z('room.bakery'),7,4), (Z('tide_town'),41,25),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
-    ('乔叔', 10, (Z('room.lighthouse'),3,5), (Z('tide_town'),30,32),
+    ('乔叔', 10, (Z('room.lighthouse'),3,5), (Z('tide_town'),32,31),
      '有条小路连着沉船湾和月见洞。天一黑，湾里断船北边的石头就会发亮。', '看见海上那两个小点没？最后两条船也回来了。'),
-    ('小穗', 9, (Z('room.windmill'),7,4), (Z('windmill_meadow'),35,21),
+    ('小穗', 9, (Z('room.windmill'),7,4), (Z('windmill_meadow'),32,15),
      '磨坊正南，路边有棵树一直往外吹冷风。穿过去就是雾松林。', '听，磨盘还在转。明早镇上等着这袋面粉呢。'),
-    ('阿牧', 12, (Z('room.herder_hut'),3,4), (Z('ranch'),28,21),
+    ('阿牧', 12, (Z('room.herder_hut'),3,4), (Z('ranch'),30,20),
      '小羊总往西边跑。风车底下那条小路，连它都知道。', '嘘。铃铛都裹好了，让它们睡会儿吧。'),
-    ('青禾', 11, (Z('room.herbalist'),7,4), (Z('ranch'),38,28),
+    ('青禾', 11, (Z('room.herbalist'),7,4), (Z('ranch'),40,28),
      '打赢了，它会趴一会儿。别发呆，赶紧投球。', '这些捣碎的叶子，闻着像不像下过雨的森林？'),
     ('砾子', 13, (Z('room.wreck_hold'),3,4), (Z('shipwreck_bay'),35,28),
      '我在这儿等天黑。右边那块石头后面有条矿道，白天可看不清。', '船往下沉的时候，那只铜钟还响了一下。'),
-    ('石伯', 12, (Z('room.miner_shelter'),7,4), (Z('moonview_cave'),38,25),
+    ('石伯', 12, (Z('room.miner_shelter'),7,4), (Z('moonview_cave'),38,27),
      '避难所正南有块大石头。等夜里矿石发光，顺着石缝能走到海边。', '从这儿出去闻到海腥味，别慌。那头就是沉船湾。'),
 ]
 # Each discovery permanently opens both directions for this expedition.
@@ -40,7 +40,7 @@ PASSAGES = [
 # One convenient cast per region. Any accessible shoreline works.
 PIERS = {Z(k):v for k,v in [('mist_pines',(28,30)),('evergreen_wood',(27,29)),('windmill_meadow',(45,38)),
                             ('starfall_lake',(33,34)),('rocky_shore',(36,41)),('tide_town',(35,41)),
-                            ('white_sand',(37,41)),('shipwreck_bay',(34,41))]}
+                            ('white_sand',(34,41)),('shipwreck_bay',(34,41))]}
 # The field, the referee and the fishing pier spend from the same per-seat bag.
 ITEMS = {
     'balls': ('精灵球', 30, '每次投球消耗 1 个，挣脱也会消耗。'),
@@ -63,8 +63,19 @@ HOUR = 20
 
 
 # Residents take a short walk between two stops, then walk home at dusk.
-STROLLS = [(34,29),(41,23),(26,30),(37,29),(30,35),
-           (35,24),(31,21),(38,31),(35,31),(41,25)]
+STROLLS = [(31,29),(43,23),(22,35),(43,32),(32,38),
+           (28,13),(33,19),(38,31),(35,31),(41,25)]
+
+
+def rest_spot(z,x,y):
+    from spacing import rest_spot
+    return rest_spot(z,x,y)
+
+
+def stroll_route(pos,x,y,z):
+    # spacing 要导入本模块，这里用时再导入。
+    from spacing import stroll_route
+    return stroll_route(pos,x,y,z)
 
 
 class Resident:
@@ -72,15 +83,18 @@ class Resident:
         self.n = n
         self.inside,self.outside = PEOPLE[n][2:4]
         self.z,x,y = self.inside if night else self.outside
-        self.pos = center(x,y)
+        self.pos = center(*rest_spot(self.z,x,y))
         self.waypoints = []
         self.next = now+8+n*.8
         self.direction = 0
         self.moving = False
         self.to_work = False
 
-    def walk(self,x,y):
-        self.waypoints = route(self.pos,center(x,y),self.z,travel=True)
+    def walk(self,x,y,stop=True):
+        # 要停下来的地方（站岗点、散步点）离对战地点和门太近时就近换一格；走去门口（stop=False）不换。
+        if stop:
+            x,y = rest_spot(self.z,x,y)
+        self.waypoints = stroll_route(self.pos,x,y,self.z)
 
     def step(self,now,dt,night,held):
         self.moving = False
@@ -97,7 +111,7 @@ class Resident:
                 self.walk(*(self.inside if night else self.outside)[1:])
                 self.to_work = False
             elif not self.waypoints or self.waypoints[0]!=center(*door):
-                self.walk(*door)
+                self.walk(*door,stop=False)
         elif not indoors and now>=self.next and not self.waypoints:
             self.walk(*(self.outside[1:] if self.to_work else STROLLS[self.n]))
             self.to_work = not self.to_work

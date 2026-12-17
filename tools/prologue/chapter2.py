@@ -34,15 +34,15 @@ TRAIN = ('waiting', 'watched', 'morning', 'chosen')
 
 # ---- 地点 ----
 spot('chestnut', STATION, 4, 5, '等车的站台猫', 'story', CAT)
-spot('afeng', STATION, 2, 4, '站长阿枫', 'gym', 'locoshell', 12, terrain='sand', ally='platcat',
+spot('afeng', STATION, 1, 6, '站长阿枫', 'gym', 'locoshell', 12, terrain='sand', ally='platcat',
      bench=['platcat', 'pidgey'], bench_level=10, power=1.2, prize=30)
 spot('old_mailbox', STATION, 7, 6, '长椅下的旧报箱', 'story')
 spot('ticket_window', STATION, 3, 3, '售票窗口', 'story')
-spot('platform_bench', STATION, 8, 5, '候车长椅', 'story')
+spot('platform_bench', STATION, 9, 5, '候车长椅', 'story')
 spot('ahe_mother', HOME7, 4, 4, '阿禾的妈妈', 'story')
-spot('tower_owl', TOWER, 6, 4, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric', ally='murkrow',
+spot('tower_owl', TOWER, 5, 5, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric', ally='murkrow',
      power=1.5, coop_only=True)
-spot('letter_pile', TOWER, 7, 6, '塔顶的信件堆', 'story')
+spot('letter_pile', TOWER, 8, 7, '塔顶的信件堆', 'story')
 spot('switchyard', Z('railside_waste'), 44, 27, '道岔台的铁皮甲虫群', 'boss', 'tinbeetle', 12, terrain='sand',
      ally='tinbeetle', bench=['tinbeetle'], power=1.3, coop_only=True)
 # 进化故事霸主「末班车前的巷尾犬」：护着幼崽进化成了护巷犬。可以喂它让路，也可以直接打，结局都温和。
@@ -50,9 +50,9 @@ spot('hound', Z('railside_waste'), 12, 25, '末班车前的巷尾犬', 'boss', '
      ally='alleyhound', power=1.6, feed='喂它 · 蜂蜜面包 ×1')
 spot('chestnut_morning', Z('persimmon_lane'), 7, 23, '早晨跟上来的栗子', 'story', CAT, transient=True)
 # 潮汐、牧风道馆复赛：Lv12，只发金币，不再发徽章；要先赢过原来的道馆（after）。
-spot('tide_rematch', Z('tide_town'), 38, 29, '潮汐道馆 · 复赛', 'gym', 'blastoise', 12, terrain='water',
+spot('tide_rematch', Z('tide_town'), 36, 32, '潮汐道馆 · 复赛', 'gym', 'blastoise', 12, terrain='water',
      ally='azumarill', bench=['golduck', 'marill'], bench_level=11, power=1.25, after='tide', prize=40)
-spot('wind_rematch', Z('ranch'), 32, 28, '牧风道馆 · 复赛', 'gym', 'ampharos', 12, terrain='electric',
+spot('wind_rematch', Z('ranch'), 33, 28, '牧风道馆 · 复赛', 'gym', 'ampharos', 12, terrain='electric',
      ally='raichu', bench=['jolteon', 'flaaffy'], bench_level=11, power=1.3, after='wind', prize=40)
 
 # 精英：柿子巷的巷尾犬头领、荒地的机车螺（蒸汽蜗进化形）。下标接在第一章两只后面。

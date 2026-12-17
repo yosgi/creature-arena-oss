@@ -28,9 +28,9 @@ PASSABLE = '.=+,'
 #   lava        水面是熔岩，不能钓鱼
 ZONES = [
     dict(id='mist_pines', name='雾松林', seed=0, density=1.65, shape='river', river_x=23,
-         wild=(5,8), sign=(34,22), night_rare=True),
+         wild=(5,8), sign=(34,21), night_rare=True),
     dict(id='north_wind', name='北风山', seed=1, density=2.5, stone=True, shape='ridges',
-         wild=(5,8), sign=(32,27)),
+         wild=(5,8), sign=(32,28)),
     dict(id='moonview_cave', name='月见洞', seed=2, density=1.95, stone=True, shape='bands',
          wild=(5,8), sign=(30,22), night_rare=True),
     dict(id='red_rock_valley', name='赤岩谷', seed=3, density=2.05, stone=True, shape='lava',
@@ -40,9 +40,9 @@ ZONES = [
     dict(id='windmill_meadow', name='风车草原', seed=5, density=3.05, shape='river', river_x=44,
          wild=(2,5), sign=(32,27), rain_pichu=(35,24), storm=True),
     dict(id='ranch', name='牧场', seed=6, density=3.12, shape='hedges',
-         wild=(2,5), sign=(35,23), storm=True),
+         wild=(2,5), sign=(36,23), storm=True),
     dict(id='starfall_lake', name='星落湖', seed=7, density=2.55, shape='lake',
-         wild=(2,5), sign=(28,37), storm=True),
+         wild=(2,5), sign=(28,39), storm=True),
     dict(id='rocky_shore', name='岩岸', seed=8, density=2.1, stone=True, coast=True, shape='pond',
          wild=(2,5), sign=(32,21)),
     dict(id='tide_town', name='潮汐镇', seed=9, density=2.38, coast=True,
@@ -108,7 +108,7 @@ ZONES = [
          wild=(14,18), sign=(28,27), chapter=4, grid=(5,0), night_key='lanternwisp',
          landmarks=[(16,14,'clocktower')], nooks=[(55,38,2,2,55,37,'R')]),
     dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40,
-         wild=(14,18), sign=(26,30), chapter=4, grid=(4,1),
+         wild=(14,18), sign=(27,30), chapter=4, grid=(4,1),
          nooks=[(55,40,2,2,55,39,'T')]),
     # ---- 第五章（M5）：雷鸣峡谷、断崖风道、废弃研究所外院。见 docs/content_expansion_plan.md「M5 · 第五章」。----
     # 挂在家乡东北：铁道旁荒地东坡进雷鸣峡谷（第二入口，现在就能走）；断崖风道南口的雷雨栈桥通钟楼区
