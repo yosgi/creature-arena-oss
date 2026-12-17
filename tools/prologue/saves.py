@@ -117,7 +117,9 @@ def snapshot(r):
     monsters=list(f.wild.values())+[b.target for b in f.fights if b and not isinstance(b,Trial)]
     return encode(dict(version=VERSION,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
-             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes')},
+             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
+             # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
+             'release_fatigue')},
         life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],

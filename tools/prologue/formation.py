@@ -33,8 +33,10 @@ def rating(mon, foe):
     return (offense / max(defense, .25)) ** .6 * body * (1 + .02*(mon['level']-1))
 
 
-def suggest(book, foes, size=6):
-    ranked = sorted(range(len(book)), key=lambda n: -sum(rating(book[n], f) for f in foes))[:size]
+def suggest(book, foes, size=6, pool=None):
+    """pool：可以上场的伙伴编号（默认整本伙伴册；野外会去掉放生了的）。"""
+    pool = range(len(book)) if pool is None else pool
+    ranked = sorted(pool, key=lambda n: -sum(rating(book[n], f) for f in foes))[:size]
     lead = max(ranked, key=lambda n: rating(book[n], foes[0]))
     return [lead] + [n for n in ranked if n != lead]
 
