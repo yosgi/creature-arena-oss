@@ -1601,8 +1601,8 @@ window.addEventListener('hashchange', () => {
   if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
 })
 
-// —— 新手教程 ——
-// 第一次进野外时按输入方式各教一遍：移动、互动、潜行、投球或对战、菜单、出牌。
+// —— 新手故事教程 ——
+// 第一次进野外、伙伴册里还只有初始伙伴时，林博士带你收服第一只伙伴，按输入方式显示对应键位。
 // 键盘、触屏、手柄最终都会点到同一批按钮，所以在 document 上捕获点击就能认出玩家做了什么。
 let tut = null, tutBack = false, tutFrom = null, tutKey = ''
 const TUT_CLICKS = {
@@ -1614,6 +1614,7 @@ document.addEventListener('click', (e) => {
   const id = tut && e.target.closest?.('button')?.id
   if (id && TUT_CLICKS[id]) tut.step({ type: TUT_CLICKS[id] })
 }, true)
+addEventListener('prologue:caught', () => tut?.step({ type: 'caught' }))
 function inputKind() {
   if (couchSeat) return 'couch' + couchSeat
   if ([...(navigator.getGamepads?.() || [])].some(Boolean)) return 'pad'
@@ -1622,8 +1623,10 @@ function inputKind() {
 function beginTutorial() {
   if (tut) return
   const kind = inputKind()
-  tutKey = 'controls.' + kind + (couchSeat === 2 ? '.2' : '')
+  tutKey = 'story.' + kind + (couchSeat === 2 ? '.2' : '')
   if (tutorialSeen(tutKey)) return
+  // 已经自己收服过伙伴的老存档不再从「第一只伙伴」讲起。
+  if ((state.scene.book?.length || 0) > 1) return markTutorialSeen(tutKey)
   tutFrom = null
   tut = startTutorial({
     input: kind,
@@ -1641,6 +1644,9 @@ function tutorialTick() {
   // 只在野外和野战里显示；对话、结算、菜单之外的场景先藏起来，回到野外接着教。
   const kind = state.scene.kind
   root.hidden = !(kind === 'field' || state.fight)
+  // 被好斗的伙伴扑上来也算开打；打赢、对手趴下就跳到投球那一步。
+  if (state.fight) tut.step({ type: 'battle' })
+  if (kind === 'wildResult' && state.scene.down) { tut.step({ type: 'battle' }); tut.step({ type: 'won' }) }
   const pos = state.players[me]?.pos
   if (kind === 'field' && pos) {
     tutFrom ??= pos.slice()

@@ -10,7 +10,7 @@ async function screen(browser,mobile) {
     {viewport:{width:1060,height:670}})
   p.setDefaultTimeout(7000)
   // 新手教程另有检查；这里先标记看过，免得提示卡挡住按钮。
-  await p.addInitScript(()=>{ for(const k of ['keyboard','touch','pad']) try{localStorage.setItem('summer.tutorial.controls.'+k,'1')}catch{} })
+  await p.addInitScript(()=>{ for(const k of ['keyboard','touch','pad']) try{localStorage.setItem('summer.tutorial.story.'+k,'1')}catch{} })
   p.on('pageerror',e=>{errors.push(e.message); if(errors.length<4) console.log(e.stack)})
   p.on('response',r=>{if(r.status()>=400) errors.push(r.url())})
   // Observe accepted snapshots even when the browser changes to the local data channel.
@@ -359,7 +359,7 @@ async function test() {
         assert.equal(await b.evaluate(()=>window.testRoom.players[1].lead),result.after.form)
       }
       // 它趴在原地：赢家投球，挣脱了还能再投。
-      await b.waitForFunction(()=>document.querySelector('#wildFocus').textContent.includes('趴下了'))
+      await b.waitForFunction(()=>document.querySelector('#wildFocus').textContent.match(/投球 \d+%|靠近投球|没球/))
       await shot(b,'knocked-down')
       for(let n=0;n<8 && await b.evaluate(()=>window.testRoom.scene.book.length)<2;n++){
         await b.waitForSelector('#throwBall:enabled')

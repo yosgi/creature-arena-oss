@@ -83,3 +83,6 @@
 /* 同屏合屏：两张教程卡各在自己那半边，1P 的不会被 2P 盖住。 */
 body[data-half=left] .tut-root { right: 50% }
 body[data-half=right] .tut-root { left: 50% }
+
+/* 故事教程：说话人名牌 */
+.tut-who { font-weight:800; font-size:12px; color:#0b1d23; background:#ffd36b; border-radius:999px; padding:1px 9px; margin-right:8px }

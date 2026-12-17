@@ -436,7 +436,7 @@ class Field(Expedition):
             if action=='challenge' and info.down:
                 return self.notice(i,'它已经趴下了。' if not info.reason else '这只是好友击倒的。')
             if action=='throw' and info.reason:
-                return self.notice(i,info.reason if info.down else '等级没有碾压 · 先对战，赢了再投球')
+                return self.notice(i,info.reason if info.down else '先对战')
             bag = self.life.bags[i]
             if action=='throw':
                 if not bag['balls']:
@@ -449,12 +449,15 @@ class Field(Expedition):
             if action == 'challenge':
                 return self.start(i,m)
             coins = 0
+            level, shiny, fresh = m['level'], bool(m.get('shiny')), False
             if self.rng.randrange(100) < info.rate:
                 result = 'caught'
                 self.take(m)
                 self.downed.discard(m['id'])
                 # 打趴下时金币已经给过了，收服时不再重复给。
                 coins = self.remove(i,m,True,coins=not info.down)
+                # 伙伴册里第一次出现这个物种：客户端弹出大号的收服奖励。
+                fresh = sum(b['key']==m['key'] for b in self.books[i])==1
             elif info.down:
                 # 趴着的伙伴挣脱了球，还趴在原地，倒计时照走。
                 result = 'escaped'
@@ -466,7 +469,9 @@ class Field(Expedition):
                 m.update(until=self.now+1.1,next=self.now+1.6)
             self.cooldown[i] = self.now + 1.25
             self.events[i] = [self.now,result,m['key'],x,y,u,v,value,coins,
-                              result=='caught' and len(self.books[i])-1 not in self.party[i]]
+                              result=='caught' and len(self.books[i])-1 not in self.party[i],
+                              # 10 新物种 11 等级 12 闪光 13 伙伴册总数（2 = 第一次自己收服）
+                              fresh, level, shiny, len(self.books[i])]
 
         else:self.trip_action(i,action,value)
 

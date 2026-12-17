@@ -3,7 +3,7 @@ import {drawEmote} from './emotes.js'
 import {createFx,buildingLights} from './fx.js'
 // 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
 export const fx=createFx({seed:1})
-let lightsCache=[], stepAt=[0,0], shaken=new Set()
+let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
 import {interior,workshop,decorations,sign,details} from './places.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
@@ -487,14 +487,12 @@ function catchLabel(m,p) {
   const [id,key,x,y,face,walking,level,rate,down,reason,quiet,rear,mine]=m
   const label=(m[14]?'✦ ':'')+map.names[key]+' Lv.'+level
   // 趴下的伙伴：自己打趴的可以投球，好友打趴的只能看。
-  if(down) return label+' · 趴下了 '+down+' 秒\n'+(mine?(rate?'投球 '+rate+'%':'靠近投球'):'好友击倒的')
+  // 角落的信息条只放一行关键结论；规则讲解在新手故事里讲过了。
+  if(down) return label+' · '+(mine?(rate?'投球 '+rate+'%':'靠近投球'):'好友的')+' · '+down+'秒'
   if(!inReach(m)) return (key==='ditto'||key==='scyther'?'？':label)+' · 靠近'
-  if(reason) return label+' · '+reason+'\n'+(reason==='先对战'?'赢了它会趴下，再投球':'先对战，赢了再投球')
-  const effects=['等级碾压']
-  if(quiet) effects.push('潜行 +'+quiet)
-  if(rear) effects.push('背后 +'+rear)
-  if(effects.length===1 && p.sneak) effects.push('靠近后潜行生效')
-  return label+'  '+rate+'%'+(effects.length?'\n'+effects.join('  '):'')
+  if(reason) return label+' · '+reason
+  const bonus=[quiet?'潜行':'',rear?'背后':''].filter(Boolean).join('·')
+  return label+' · 投球 '+rate+'%'+(bonus?' ('+bonus+')':'')
 }
 function promptNear(x,y) {
   const button=$('inspectPlace')
@@ -629,7 +627,7 @@ export function update(s,me) {
   $('throwBall').lastChild.textContent=a.bag?(empty?'用完':'投球 '+a.bag.balls):'投球'
   $('sneak').setAttribute('aria-pressed',p.sneak)
   $('sneak').textContent=p.sneak?'潜行中':'潜行'
-  $('wildFocus').textContent=empty && target && !down?map.names[target[1]]+' Lv.'+target[6]+'\n击败可补 1 球':
+  $('wildFocus').textContent=empty && target && !down?map.names[target[1]]+' Lv.'+target[6]+' · 没球了':
     empty && down && target[12]?map.names[target[1]]+' · 趴下了\n精灵球用完了':catchLabel(target,p)
   $('wildBook').textContent=a.trip?'队伍　'+a.trip.party.length+'/6':'伙伴　'+a.book.length
   $('atlas').lastChild.textContent=title(region)
@@ -638,6 +636,37 @@ export function update(s,me) {
   if ($('exits') && $('fieldSheet').open && $('exits').dataset.stops!==stopKey(a)) {
     for(const node of $('exits').querySelectorAll('.localStop')) node.remove()
     localStops(a)
+  }
+  // 收服奖励：大号弹窗。第一次自己收服、伙伴册新物种更隆重；点一下或几秒后自动收起，不挡操作。
+  function reward(event){
+    const [,,key,,,,,,coins,boxed,fresh,level,shiny,count]=event
+    let box=document.getElementById('catchReward')
+    if(!box){
+      box=document.createElement('div')
+      box.id='catchReward'
+      box.innerHTML='<div class="cr-burst"></div><div class="cr-card"><p class="cr-kicker"></p>'+
+        '<canvas width="48" height="48"></canvas><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small>点击继续</small></div>'
+      // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
+      box.querySelector('.cr-card').onclick=()=>box.classList.remove('show')
+      document.body.appendChild(box)
+    }
+    const first=count===2, big=first||fresh||shiny
+    box.classList.toggle('big',!!big)
+    box.querySelector('.cr-kicker').textContent=first?'你的第一只伙伴！':shiny?'✦ 闪光伙伴 ✦':fresh?'新伙伴登记':'收服成功'
+    box.querySelector('h2').textContent='收服了 '+map.names[key]+'！'
+    box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?'已送到电脑箱':'加入了队伍')
+    box.querySelector('.cr-tags').textContent=[fresh?'伙伴册 +1':'',coins?'金币 +'+coins:''].filter(Boolean).join('　')
+    const cv=box.querySelector('canvas')
+    if(art.imgs[ids[key]+'Idle'])portrait(cv,ids[key],true)
+    cv.classList.toggle('shiny',!!shiny)
+    box.classList.remove('show')
+    void box.offsetWidth
+    box.classList.add('show')
+    if(big)beep('evolve',0,.25)
+    // 故事教程等的就是这一刻（game.js 监听）。
+    dispatchEvent(new CustomEvent('prologue:caught',{detail:{key,first,fresh}}))
+    clearTimeout(rewardTimer)
+    rewardTimer=setTimeout(()=>box.classList.remove('show'),big?4800:3000)
   }
   a.events.forEach((event,i)=>{
     if (!event || effects.some(f=>f.seat===i && f.event[0]===event[0])) return
@@ -653,10 +682,10 @@ export function update(s,me) {
     clearTimeout(notice)
     notice=setTimeout(()=>{
       if(result==='caught') {
-        toast('收服了'+map.names[key]+'！'+(event[9]?'已送到电脑箱 · ':'')+(event[8]?'金币 +'+event[8]:''))
+        reward(event)
         beep('caught')
       } else {
-        toast(map.names[key]+(stillDown?'挣脱了！它还趴着，再投一次。':'挣脱了！它现在警觉了，先对战。'))
+        toast(map.names[key]+(stillDown?' 挣脱了！再投一次':' 挣脱了！先对战'))
         beep('escaped')
       }
     },915)
@@ -866,7 +895,7 @@ export function draw(c,s,me,w,h,t) {
         c.save()
         c.translate(u,v-4)
         c.rotate(Math.PI/2)
-        sprite(ids[key],0,10,face,'Idle',.86*(size||1),0,!!shiny)
+        sprite(ids[key],0,10,face,'Idle',.72*(size||1),0,!!shiny)
         c.restore()
         for(let k=0;k<3;k++){
           const a=t*2.6+k*2.09
@@ -883,11 +912,12 @@ export function draw(c,s,me,w,h,t) {
         c.save()
         c.translate(u,v+bb.dy)
         c.scale(bb.sx,bb.sy)
-        sprite(ids[key],0,0,face,walk?'Walk':'Idle',.93*(size||1),t+id*.42,!!shiny)
+        // 野外的伙伴略缩小（原 .93），地图更清爽，也和随行伙伴拉开主次。
+        sprite(ids[key],0,0,face,walk?'Walk':'Idle',.78*(size||1),t+id*.42,!!shiny)
         c.restore()
-        if(shiny){art.glow(u,v-24,11,'#ffe07699');rect(u-3,v-25,7,1,'#fff8b1');rect(u,v-28,1,7,'#fff8b1')}
+        if(shiny){art.glow(u,v-20,11,'#ffe07699');rect(u-3,v-21,7,1,'#fff8b1');rect(u,v-24,1,7,'#fff8b1')}
         // 性格表情：♥ 亲人、? 好奇、! 好斗要扑过来、Zz 在睡、♪ 爱玩。
-        if(emote && !hidden) drawEmote(c,emote,u,v,t,30*(size||1)+4)
+        if(emote && !hidden) drawEmote(c,emote,u,v,t,25*(size||1)+4)
       }
     }])
   }
@@ -897,8 +927,9 @@ export function draw(c,s,me,w,h,t) {
     const id=ids[p.lead]
     // Size from the idle frame so changing gait never rescales a companion.
     const bounds=art.imgs[id+'Idle']?.bounds
-    const size=bounds ? clamp(24/Math.max(bounds.width,bounds.height),.54,.72) : .72
-    const [px,py]=smooth('f'+i,a+(i?17:-17)+Math.sin(angle)*4,b+6-Math.cos(angle)*10,blend*.45)
+    // 随行伙伴按正常体型画（最长边约 34 像素），和野外的伙伴差不多大，不再像挂件。
+    const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
+    const [px,py]=smooth('f'+i,a+(i?21:-21)+Math.sin(angle)*4,b+6-Math.cos(angle)*10,blend*.45)
     const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
     objects.push([behind ? -1 : py,()=>{
       const bb=fx.bob(t,'f'+i,p.moving)
@@ -967,6 +998,36 @@ export function draw(c,s,me,w,h,t) {
   life.details(art,c,s.scene,region,pos,t)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false})
   if(!indoor && wet)fx.rain(c,view,dt,wet)
+  // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
+  s.players.forEach((p,k)=>{
+    // 同屏双人时两人总在屏幕上（合屏或分屏），不需要箭头。
+    // 单人模式的 AI 同伴、掉线的好友不画。
+    if(couch || s.solo || k===me || !p || p.offline || p.region!==region || !pos[k]) return
+    const [a,b]=pos[k], m=16
+    if(a>x+m/2 && a<x+w-m/2 && b>y+m && b<y+h-m/2) return
+    const cx2=x+w/2, cy2=y+h/2, dx=a-cx2, dy=b-cy2
+    const k2=Math.min((w/2-m)/Math.max(1e-3,Math.abs(dx)),(h/2-m)/Math.max(1e-3,Math.abs(dy)))
+    const u=cx2+dx*k2, v=cy2+dy*k2, ang=Math.atan2(dy,dx), pulse=1+Math.sin(t*5)*.08
+    const color='#8fe6ff'
+    c.save()
+    c.translate(u,v)
+    c.save()
+    c.rotate(ang)
+    c.scale(pulse,pulse)
+    c.beginPath()
+    c.moveTo(9,0); c.lineTo(-5,-7); c.lineTo(-2,0); c.lineTo(-5,7); c.closePath()
+    c.fillStyle=color; c.strokeStyle='#0b1d23'; c.lineWidth=2
+    c.stroke(); c.fill()
+    c.restore()
+    const meters=Math.round(Math.hypot(dx,dy)/16)
+    c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
+    c.textAlign='center'; c.textBaseline='middle'
+    const tx=-Math.cos(ang)*18, ty=-Math.sin(ang)*14
+    const text=(p.name||'队友')+' '+meters+'m'
+    c.lineWidth=3; c.strokeStyle='#0b1d23cc'; c.strokeText(text,tx,ty)
+    c.fillStyle=color; c.fillText(text,tx,ty)
+    c.restore()
+  })
   if(t-arrivalAt<.32) {
     c.globalAlpha=clamp(1-(t-arrivalAt)/.32,0,1)
     rect(x,y,w,h,'#132b33')
@@ -1021,7 +1082,7 @@ export function updateBattle(a) {
     return
   }
   if (!$('wildHp')) return
-  $('wildHp').textContent='体力 '+a.hp+'% · 赢了它会趴下，再投球'
+  $('wildHp').textContent='体力 '+a.hp+'%'
   $('retreat').disabled=!!a.ending
 }
 
