@@ -64,7 +64,8 @@ def coop_trial(key,solo=False,host=0):
     return f,f.fights[host]
 
 
-# 允许合作的挑战：首领、传说、道馆（含双人道馆）。精英没有「邀请同伴」，但 Trial 本身也按同一规则处理。
+# 允许合作的挑战：首领、传说、道馆（含双人道馆）。精英面板上没有「邀请同伴」，服务端也拒绝合作请求
+# （CoopBoss.test_elites_are_solo_only）；这里仍把精英放进来，确认 Trial 层按同一规则组队不出错。
 COOP_SPOTS=[k for k,s in SPOTS.items() if s['kind'] in ('boss','legend','gym','elite')]
 
 
@@ -124,6 +125,30 @@ class WildPicker(unittest.TestCase):
 
 
 class CoopBoss(unittest.TestCase):
+    def test_elites_are_solo_only(self):
+        # 评审 B1：精英没按合作调平衡，面板不给「邀请同伴」，手改的 coop 请求也拒绝（不开邀请、不开战）。
+        elites=[k for k,s in SPOTS.items() if s['kind']=='elite']
+        self.assertTrue(elites)
+        for solo in (False,True):
+            for k in elites:
+                f=game(solo)
+                f.add_mon(0,member('pichu',8,9))
+                f.request(0,k,True)
+                self.assertIsNone(f.invite,k)
+                self.assertIsNone(f.fights[0],k)
+                self.assertIn('独自挑战',f.notices[0][1] if f.notices[0] else '',k)
+        # 面板：藏身处已找到（足迹第 4 步）的精英只有「独自挑战」，单人、双人都一样。
+        for solo in (False,True):
+            f=game(solo)
+            f.add_mon(0,member('pichu',8,9))
+            f.trail_stage=lambda i,key:4
+            f.nearest=lambda i,key:dict(SPOTS[key],stage=4)
+            for k in elites:
+                f.panel[0]=(k,1)
+                buttons=[b[0] for b in f.actions(0)['buttons']]
+                self.assertNotIn('coop',buttons,k)
+                self.assertIn('fight',buttons,k)
+
     def test_every_coop_trial_is_two_trainers_against_one_boss(self):
         for k in COOP_SPOTS:
             for solo in (False,True):

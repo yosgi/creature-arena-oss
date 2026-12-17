@@ -842,7 +842,8 @@ class Expedition(Release):
                     # 合作战（coop_only）只能邀请同伴；单人时由 AI 同伴接第二席。
                     if not s.get('coop_only'):add('fight','独自挑战')
                     # 第五章：同伴自己没查完 A 线时，鸣霆不显示「邀请同伴」（接受、离线代打另有检查）。
-                    if not self.ch5_partner_blocked(i,key):
+                    # 精英没有按合作调过平衡（COOP_TUNING 里没有它们，评审 B1）：只能独自挑战。
+                    if s['kind']!='elite' and not self.ch5_partner_blocked(i,key):
                         add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
                 if s.get('feed') and key not in self.flags and self.life.bags[i]['bread']>=1:add('feed',s['feed'])
             elif key in self.busy_sites:text='这里已经有人在挑战了。'
@@ -960,6 +961,8 @@ class Expedition(Release):
         # 双人道馆只能两人一起打。
         if SPOTS.get(key,{}).get('duo'):team=True
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
+        # 精英只能独自挑战（面板上也不给「邀请同伴」）：手改的请求同样拒绝，不悄悄改成单挑。
+        if team and SPOTS.get(key,{}).get('kind')=='elite':return self.notice(i,'这只精英只能独自挑战。')
         j=1-i
         if duel and self.ch3_rival_away():return self.notice(i,'劲敌去峡谷练习了，过一阵才回来。')
         # 第四章：雾港道馆先立规矩；伙伴自愿战只能由正在托球、记号都找到的人发起。
