@@ -1,6 +1,7 @@
 import * as field from './field.js'
 import * as art from './art.js'
 import * as pad from './pad.js'
+import * as ceremony from './ceremony.js'
 import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
 import { createAudio, chapterMusic } from './audio.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
@@ -281,36 +282,16 @@ function setTv(mode) {
   window.prologueTv?.()
   try { if (couchSeat) parent.prologueTv?.() } catch {}
 }
-// 一直跑：本地记住的设置为准；没有记过就跟着服务端（存档里也有一份）。
+// 跑步已去掉（玩家觉得多余、别扭）：界面上没有「跑」按钮和「一直跑」设置，Shift、左摇杆、摇杆推到底都不再加速。
+// 以前存档里开着「一直跑」的，进野外时关掉一次。服务端的 run 字段保留，老客户端照样能连。
 let runSynced = false
-function runPref() {
-  const v = safeGet('prologue.run')
-  return v === '1' ? true : v === '0' ? false : null
-}
-function toggleRun() {
-  if (state?.scene.kind !== 'field') return
-  const next = !state.players[me].run
-  remember('prologue.run', next ? '1' : '0')
-  runSynced = true
-  send('run', next)
-  toast(next ? '一直跑 · 开' : '一直跑 · 关')
-  beep(next ? 720 : 520, 0.05)
-}
+function toggleRun() {}
 function syncRun() {
   if (runSynced || state?.scene.kind !== 'field') return
   runSynced = true
-  const want = runPref()
-  if (want !== null && want !== !!state.players[me].run) send('run', want)
+  if (state.players[me]?.run) send('run', false)
 }
-function runIndicator() {
-  const el = $('run'), p = state.players[me]
-  if (!el) return
-  el.onclick = toggleRun
-  const on = !!p.run || touchDash
-  if (el.getAttribute('aria-pressed') !== String(on)) el.setAttribute('aria-pressed', on)
-  // 潜行优先：潜行时跑步不生效，标记变灰。
-  el.classList.toggle('muted', !!p.sneak)
-}
+function runIndicator() {}
 let prefsBox = null
 function refreshPrefs() {
   if (prefsBox?.isConnected) fillPrefs(prefsBox)
@@ -318,11 +299,9 @@ function refreshPrefs() {
 function fillPrefs(box) {
   prefsBox = box
   const vol = Math.round(audio.getVolumes().master * 100)
-  const run = state?.scene.kind === 'field' ? !!state.players[me].run : !!runPref()
   box.innerHTML = '<h3>设置</h3>' +
     (couchSeat === 2 ? '' : '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>') +
     '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
-    '<div class="prefRow"><span>一直跑<small>Shift · 手柄按下左摇杆 · 摇杆推到底</small></span><button id="prefRun" aria-pressed="' + run + '">' + (run ? '开' : '关') + '</button></div>' +
     '<div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>'
   if ($('prefMusic')) $('prefMusic').onclick = () => setMusic(!enabled)
   const step = (d) => {
@@ -335,7 +314,6 @@ function fillPrefs(box) {
   $('volUp').onclick = () => step(0.1)
   $('volDown').disabled = vol <= 0
   $('volUp').disabled = vol >= 100
-  $('prefRun').onclick = () => { toggleRun(); setTimeout(refreshPrefs, 150) }
   $('prefTv').onclick = () => {
     const order = ['auto', 'on', 'off']
     setTv(order[(order.indexOf(tvPref()) + 1) % 3])
@@ -848,40 +826,117 @@ function fieldTeam() {
   art.portrait(party.firstChild.firstChild, id, true)
   on('lead' + id, () => journal(id))
 }
+// ---- 野外 / 挑战的结算：逐只列出经验、升级、进化，再播进化仪式 ----
+const ceremoniesSeen = ceremony.seenStore((() => { try { return sessionStorage } catch { return null } })(), storePrefix + 'prologue.ceremonies')
+const resultsAnimated = new Set()
+let resultRun = null
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+function growthRows(a) {
+  // 旧服务端没有 growth：用 before/after 拼出领队一行。
+  if (a.growth) return a.growth
+  if (!a.before || a.result === 'loss') return []
+  const b = a.before, f = a.after
+  return [{ slot: 0, old: b.form, form: f.form, prior: b.level, level: f.level, gained: a.gained, fought: true, lead: true,
+    levelled: f.level > b.level, evolved: f.form !== b.form, capped: f.next == null,
+    bar: [b.xp, b.floor ?? b.xp, b.next, f.xp, f.floor ?? f.xp, f.next] }]
+}
+function growthRow(r, i) {
+  const name = field.formName(r.old)
+  const tag = r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
+  const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>Lv.' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
+  const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
+  return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
+    '<div class="gainBody"><div class="gainHead"><strong>' + name + '</strong>' + tag + level + '<b class="gainXp">' + gain + '</b></div>' +
+    '<div class="xpBar" role="progressbar" aria-label="' + name + '的经验" aria-valuemin="0" aria-valuemax="100"><i></i></div>' +
+    '<small class="gainLine" aria-live="polite"></small></div></li>'
+}
 function wildResult(a) {
-  const {before,after,gained,result}=a
+  const {result}=a
   const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'平手 · ', error:'战斗连接中断'}
   const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
   const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':''].filter(Boolean).join('　')
-  const changed=after.form!==before.form
-  const growth=levelProgress(after)
-  const previous=before.level!==after.level ? '<span>Lv.'+before.level+' → </span>' : ''
-  const evolution=changed ? '<div class="evolution"><b>进化</b><span>'+
-    field.formName(before.form)+' → '+field.formName(after.form)+'</span></div>' : ''
-  const teammates=(a.teammates||[]).map(m=>{
-    const name=(m.old===m.form?'':field.formName(m.old)+' → ')+field.formName(m.form)
-    const level='Lv.'+(m.prior===m.level?'':m.prior+' → ')+m.level
-    return '<div class="teamGain"><span>'+name+'　'+level+'</span><b>+'+m.gained+' EXP</b></div>'
-  }).join('')
-  const icon=changed ? '<canvas id="previousForm" width="48" height="48"></canvas>' : ''
+  const rows=growthRows(a)
+  const key=a.id||JSON.stringify([a.key,a.before?.xp,a.after?.xp,result])
+  const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
+  // 同一份结算重绘（重连、版本号变了）：不重播经验条，直接显示结果。
+  if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
   panel('<h3>'+title+'</h3>'+
     (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'已送到电脑箱':'加入队伍')+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
-    '<div class="growth"><div class="formChange">'+icon+'<canvas id="partner" width="48" height="48"></canvas></div>'+
-    '<div><strong>'+field.formName(after.form)+'</strong><div class="level">'+previous+'<b>Lv.'+
-    after.level+'</b></div></div></div><div class="experience"><div><span>+'+gained+' EXP</span><span>'+
-    growth.label+'</span></div><progress aria-label="伙伴经验" max="'+growth.max+'" value="'+growth.value+
-    '"></progress></div>'+evolution+teammates+(loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
+    (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
+    (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
+    (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
+    (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
+  const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {
-    if (!$('partner') || state?.scene.kind!=='wildResult') return
-    if (changed) field.showPortrait($('previousForm'),before.form,art.portrait)
-    field.showPortrait($('partner'),after.form,art.portrait)
+    if (state?.scene.kind!=='wildResult') return
+    // 进化仪式播完之前先显示旧形态，留个悬念。
+    const waiting=pending().length>0
+    rows.forEach((r,i)=>{ const c=$('gain'+i)?.querySelector('canvas'); if (c) field.showPortrait(c,r.evolved && waiting?r.old:r.form,art.portrait) })
     if ($('caughtIcon')) field.showPortrait($('caughtIcon'),a.key,art.portrait)
   }
+  function settle(i) {
+    const li=$('gain'+i), r=rows[i]
+    if (!li) return
+    const segs=ceremony.barSegments(r.bar,r.levelled)
+    li.querySelector('.xpBar i').style.width=(segs[segs.length-1].to*100)+'%'
+    li.querySelector('.xpBar').setAttribute('aria-valuenow',Math.round(segs[segs.length-1].to*100))
+    li.querySelector('.gainLine').textContent=lines[i].join('\n')
+    li.classList.add('done')
+    if (r.levelled) li.classList.add('levelled')
+    if (r.evolved) li.classList.add('evolving')
+  }
+  function finishAll() {
+    if (resultRun?.key===key) resultRun.cancel()
+    rows.forEach((_,i)=>settle(i))
+    resultsAnimated.add(key)
+    label()
+    icons()
+  }
+  function label() {
+    if (!$('ok')) return
+    const animating=resultRun?.key===key
+    $('ok').textContent=animating?'快进 ›':pending().length?'继续 ›':'继续探索'
+  }
   icons()
-  art.loadWild([a.key,before.form,after.form]).then(icons).catch(()=>toast('伙伴图像加载失败'))
-  if(changed) beep('evolve')
-  on('ok',()=>ok())
+  art.loadWild([a.key,...rows.flatMap(r=>[r.old,r.form])]).then(icons).catch(()=>toast('伙伴图像加载失败'))
+  if (resultsAnimated.has(key) || reducedMotion() || !rows.length) finishAll()
+  else animateRows()
+  function animateRows() {
+    // 一只一只来：经验条从之前走到之后，升级时先走满再从头走，配一声升级音。
+    let cancelled=false, raf=0
+    resultRun={key,cancel(){ cancelled=true; cancelAnimationFrame(raf); resultRun=null }}
+    label()
+    const segTime=480
+    let i=0, seg=0, began=performance.now()+260
+    const step=now=>{
+      if (cancelled || !$('gain'+i)) return
+      const r=rows[i], segs=ceremony.barSegments(r.bar,r.levelled), li=$('gain'+i)
+      const t=Math.max(0,Math.min(1,(now-began)/segTime))
+      const s=segs[seg]
+      li.classList.add('active')
+      li.querySelector('.xpBar i').style.width=((s.from+(s.to-s.from)*t)*100)+'%'
+      li.querySelector('.gainLine').textContent=lines[i].slice(0,seg+1).join('\n')
+      if (t>=1) {
+        if (seg===0 && r.levelled) beep('levelUp')
+        if (seg+1<segs.length) { seg++; began=now+120 }
+        else { li.classList.remove('active'); settle(i); i++; seg=0; began=now+200
+          if (i>=rows.length) { resultsAnimated.add(key); resultRun=null; label(); return } }
+      }
+      raf=requestAnimationFrame(step)
+    }
+    raf=requestAnimationFrame(step)
+  }
+  on('ok',()=>{
+    if (resultRun?.key===key) return finishAll()
+    const queue=pending()
+    if (!queue.length) return ok()
+    ceremoniesSeen.add(key)
+    ceremony.playAll(queue,{ name:field.formName, reduced:reducedMotion(), beep,
+      paint:(c,k)=>field.showPortrait(c,k,art.portrait), load:keys=>art.loadWild(keys) }).then(()=>{
+      if (state?.scene.kind==='wildResult' && state.scene.id===a.id) ok()
+    })
+  })
 }
 function battleResult(mine, wait) {
   const { scene, outcome } = state
@@ -1227,19 +1282,24 @@ function steer() {
     down('s', 'arrowdown') - down('w', 'arrowup'),
   ]
   if (dx || dy || walking) {
-    send('axis', touchDash && stick && (dx || dy) ? [dx, dy, 1] : [dx, dy])
+    send('axis', [dx, dy])
     walking = !!(dx || dy)
   }
 }
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
 window.onkeydown = (e) => {
+  if (ceremony.active()) {
+    // 进化仪式：确认键先揭晓，再继续；其它键都不漏给野外。
+    const k = e.key.toLowerCase()
+    if (k === ' ' || k === 'enter' || k === 'escape') {
+      e.preventDefault()
+      if (!e.repeat) ceremony.confirm()
+    }
+    return
+  }
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
-  if (k === 'shift' && $('throwBall') && !ui.querySelector('dialog[open]')) {
-    if (!e.repeat) toggleRun()
-    return
-  }
   if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
     $('tripButton').click()
     return
@@ -1257,6 +1317,15 @@ window.onkeydown = (e) => {
     e.preventDefault()
     if (!e.repeat && !$('reel').hidden) $('reel').click()
     else if (!e.repeat) $('throwBall').click()
+    return
+  }
+  // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
+  if (k.startsWith('arrow') && $('crew') && $('fieldSheet').open) {
+    e.preventDefault()
+    const root = $('fieldSheet'), list = pad.candidates(root)
+    const cur = pad.marked() || (root.contains(document.activeElement) && list.includes(document.activeElement) ? document.activeElement : null)
+    const next = cur ? pad.step(list, cur, k.slice(5)) : pad.preferred(list)
+    if (next) pad.mark(next)
     return
   }
   if (directions.includes(k) && $('stick')) {
@@ -1442,7 +1511,6 @@ const PAD_KEYS = [
   ['X', ['reel', 'throwBall']],
   ['Y', ['challenge']],
   ['LB', ['sneak']],
-  ['L3', ['run']],
   ['Start', PANELS],
 ]
 let badged = []
@@ -1484,8 +1552,6 @@ function padField(p) {
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('throwBall')
   if (e.y) tapIf('challenge')
-  // 按下左摇杆切换「一直跑」。
-  if (e.l3) toggleRun()
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
@@ -1580,6 +1646,12 @@ function switchPanel(from, dir) {
   beep(640, 0.04, 0, 0.04)
 }
 function padInput(p) {
+  if (ceremony.active()) {
+    padBadges(false)
+    padHint(null, 'A 继续')
+    if (p.press.a || p.press.b) ceremony.confirm()
+    return
+  }
   if (!state) {
     const root = [...ui.querySelectorAll('dialog[open]')].pop() || ui
     return padMenu(root, p)
@@ -1783,8 +1855,18 @@ function tutorialTick() {
   if (kind === 'field' && pos) {
     tutFrom ??= pos.slice()
     if (Math.hypot(pos[0] - tutFrom[0], pos[1] - tutFrom[1]) > 24) tut.step({ type: 'move' })
+    // 走动时卡片变淡，停下 0.6 秒后恢复。
+    const now = performance.now()
+    if (tutLast && Math.hypot(pos[0] - tutLast[0], pos[1] - tutLast[1]) > 1) tutMovedAt = now
+    tutLast = pos.slice()
+    root.classList.toggle('tut-dim', now - tutMovedAt < 600)
+  } else {
+    // 离开野外（比如边走边被扑进战斗）就恢复不透明，回来时重新算。
+    root.classList.remove('tut-dim')
+    tutLast = null
   }
 }
+let tutLast = null, tutMovedAt = -1e9
 
 // 浏览器要求先有一次用户操作才能出声：第一次点击或按键时解锁音频。
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (enabled) audio.unlock() }, { once: true, capture: true })

@@ -72,16 +72,16 @@ export function chapterMusic(music, regionId, ch5, sky) {
 export const MODES = ['title', 'field', 'indoor', 'battle', 'boss', 'result', 'fishing']
 export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', 'talk', 'throw', 'wobble',
   'caught', 'escaped', 'knockDown', 'getUp', 'card', 'signature', 'hit', 'victory', 'loss', 'levelUp',
-  'evolve', 'coin', 'fishBite', 'reel', 'door', 'rustle', 'notice', 'error']
+  'evolve', 'evolveRise', 'evolveFanfare', 'coin', 'fishBite', 'reel', 'door', 'rustle', 'notice', 'error']
 
 // 同一音效的最小间隔（毫秒），其余默认 30 ms
 const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120 }
 // 大音效：自动压低音乐（压低比例, 秒）
-const AUTO_DUCK = { signature: [0.55, 1.4], victory: [0.7, 2.6], loss: [0.7, 2.6], evolve: [0.7, 3.2],
+const AUTO_DUCK = { signature: [0.55, 1.4], victory: [0.7, 2.6], loss: [0.7, 2.6], evolve: [0.7, 3.2], evolveRise: [0.6, 3.6], evolveFanfare: [0.8, 3.0],
   caught: [0.5, 1.6], levelUp: [0.45, 1.2], knockDown: [0.35, 1.0] }
 // 抢占优先级：数字越大越不容易被抢
 const PRIORITY = { step: 0, ui: 0, talk: 0, rustle: 1, reel: 1, hit: 1, coin: 1, wobble: 2, card: 2,
-  victory: 4, loss: 4, evolve: 4, caught: 4, signature: 3, levelUp: 3 }
+  victory: 4, loss: 4, evolve: 4, evolveRise: 4, evolveFanfare: 4, caught: 4, signature: 3, levelUp: 3 }
 
 // ---------- 小工具 ----------
 function mulberry32(a) {
@@ -483,6 +483,22 @@ export function createAudio(opts = {}) {
       hiss(G, { type: 'bandpass', f: 800, f2: 6000, dur: 1.8, vol: 0.06, q: 3, a: 0.8 })
       arp(G, [72, 76, 79, 84, 88, 91, 96], 0.09, { type: 'triangle', dur: 0.7, vol: 0.06, t: 1.5 })
       arp(G, [60, 67, 72, 76], 0, { type: 'sine', dur: 1.6, vol: 0.05, t: 2.1, a: 0.05 })
+    },
+    // 进化仪式（ceremony.js）：变身时一路升高的光音，揭晓时一段明亮的号角。都是本作原创的合成音，不用外部素材。
+    evolveRise: G => {
+      tone(G, { type: 'sawtooth', f: 196, f2: 784, dur: 3.4, glide: 3.2, vol: 0.045, a: 0.9, filter: { f: 400, f2: 3600 } })
+      tone(G, { type: 'triangle', f: 294, f2: 1175, dur: 3.4, glide: 3.2, vol: 0.035, a: 1.2 })
+      hiss(G, { type: 'bandpass', f: 600, f2: 7000, dur: 3.4, vol: 0.05, q: 4, a: 2.4 })
+      for (let i = 0; i < 10; i++) tone(G, { type: 'sine', f: mtof(84 + (i % 5) * 2), dur: 0.12, vol: 0.03, t: 0.6 + i * 0.27 * (1 - i * 0.05) })
+    },
+    evolveFanfare: G => {
+      tone(G, { type: 'sine', f: 90, f2: 45, dur: 0.6, vol: 0.28 })
+      hiss(G, { type: 'highpass', f: 3000, dur: 0.5, vol: 0.08 })
+      arp(G, [65, 69, 72], 0.1, { type: 'square', dur: 0.16, vol: 0.045, filter: { f: 3200 }, t: 0.05 })
+      arp(G, [70, 74, 77], 0.1, { type: 'square', dur: 0.16, vol: 0.045, filter: { f: 3200 }, t: 0.4 })
+      tone(G, { type: 'triangle', f: mtof(81), dur: 1.4, vol: 0.12, t: 0.75 })
+      arp(G, [53, 60, 65, 69, 72], 0, { type: 'sine', dur: 2.0, vol: 0.045, t: 0.75, a: 0.06 })
+      arp(G, [89, 93, 96, 101], 0.08, { type: 'sine', dur: 0.7, vol: 0.03, t: 1.0 })
     },
     coin: G => { tone(G, { type: 'triangle', f: mtof(83), dur: 0.07, vol: 0.1 }); tone(G, { type: 'triangle', f: mtof(88), dur: 0.28, vol: 0.1, t: 0.07 }) },
     fishBite: G => {

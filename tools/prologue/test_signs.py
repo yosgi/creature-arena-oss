@@ -228,3 +228,14 @@ class SaveTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class NoGoalArrow(unittest.TestCase):
+    """玩家不想要画面边缘一直指着故事目标的红箭头：主画面只保留目标头顶的「!」，队友箭头照旧。"""
+
+    def test_field_draws_no_edge_arrow_to_the_goal(self):
+        src = (Path(__file__).resolve().parent / 'web/field.js').read_text(encoding='utf-8')
+        calls = [line for line in src.splitlines() if 'edgeArrow(' in line and 'import' not in line]
+        self.assertEqual(1, len(calls), calls)
+        self.assertIn('队友', calls[0])
+        self.assertIn('goalBadge(', src)

@@ -15,6 +15,10 @@
                  "labmouse": [21], "voltfinch": [21], "nimbray": [22], "stormwolf": [22], "sandshrew": [22],
                  "elekid": [22], "doduo": [22], "voltorb": [22]}
   },
+  "experience": {
+    "_comment": "战后经验：上场过的伙伴拿全额；同队没上场的拿 bench_share 倍的「跟队经验」（向下取整，至少 1 点）。只有打赢野外伙伴和挑战才有经验，劲敌对战、落败、平手都没有。",
+    "bench_share": 0.5
+  },
   "stat_growth": {
     "step": 0.02,
     "until": 10,

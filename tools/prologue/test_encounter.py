@@ -74,8 +74,12 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         xp=f.books[0][1]['xp']
         self.assertEqual(f.players[0]['lead'],'pikachu')
         self.assertGreater(xp,f.books[0][2]['xp'])
-        self.assertEqual(f.books[0][0]['xp'],0)
+        # 0 号在队伍里但没上场：拿跟队经验（全额的一半），不是 0。
+        bench=f.books[0][0]['xp']
+        self.assertGreater(bench,0)
+        self.assertEqual([(r['slot'],r['fought']) for r in f.results[0]['growth']],[(1,True),(0,False)])
         f.finish(0,'victory')
+        self.assertEqual(f.books[0][0]['xp'],bench)
         # 赢了它趴在原地，不立刻刷新；第二次 finish 什么也不做。
         self.assertFalse(f.respawn)
         self.assertEqual(f.wild[self.ident]['down_by'],0)
@@ -155,6 +159,53 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         await proc.wait()
         self.assertIsNone(match.process)
         self.assertIn(self.ident,f.wild)
+
+    def referee_cards(self, spec):
+        """Run one whole referee match and list what the opponent seat played or got shielded by."""
+        proc=subprocess.Popen([os.environ.get('PROLOGUE_GODOT','godot'),'--headless','--path',str(PROJECT),
+                               '-s','tools/prologue/referee.gd'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL,text=True)
+        cards,shields,winner=[],[],''
+        try:
+            proc.stdin.write(json.dumps(spec)+'\n')
+            for n in range(6000):
+                # The trainer seat fights on assist, so both sides keep the pressure on.
+                proc.stdin.write(json.dumps(dict(cards=[],assist=[True,False],delta=.075 if n else 0))+'\n')
+                proc.stdin.flush()
+                while True:
+                    raw=proc.stdout.readline()
+                    self.assertTrue(raw,'referee exited')
+                    if raw.startswith('@battle'):break
+                reply=json.loads(raw[7:])
+                for e in reply['packets'][1]['events']:
+                    if e.get('side')!='opponent':continue
+                    if e['type']=='card_played':cards.append(e['kind'])
+                    if e['type']=='shield_applied':shields.append(e.get('move_id',''))
+                winner=reply['winner']
+                if winner:break
+        finally:
+            proc.stdin.close()
+            proc.wait(30)
+            proc.stdout.close()
+        self.assertIn(winner,('A','B','draw'))
+        return cards,shields
+
+    def test_wild_side_plays_no_trainer_cards(self):
+        # 野生伙伴没有训练家：不该打护盾 / 进化 / 伙伴 / 换人牌（玩家反馈：野外伙伴不该有盾牌这种技能）。
+        self.play(1,'challenge',self.ident)
+        match,_=self.room.match(1)
+        spec=json.loads(json.dumps(match.spec))
+        self.room.close_matches()
+        self.assertIn('field',spec)
+        cards,shields=self.referee_cards(spec)
+        self.assertEqual(cards,[])
+        # A shield from the creature's own move would carry its move_id; a card shield has none.
+        self.assertNotIn('',shields)
+        # The same lineup as a trainer fight (no field entry) still plays its hand as before.
+        del spec['field']
+        cards,shields=self.referee_cards(spec)
+        self.assertIn('shield',cards)
+        self.assertIn('',shields)
 
     def test_all_lineups_in_godot(self):
         data = [dict(family=FAMILY[key],stage=START_STAGE[key]+i,form=form)

@@ -324,7 +324,14 @@ class Handover(Helpers, unittest.TestCase):
             f.act(1, 'reply', [f.invite['ticket'], True])
         coins = f.life.coins[0]
         xp = f.books[0][0]['xp']
-        self.finish(f, 'A')
+        home = {n: f.books[0][n]['xp'] for n in f.party[0]}
+        f.finish(0, 'A')
+        # 留在家里的队员不算跟队：不分经验，结算清单里只有初始伙伴，规则说明也照实写。
+        self.assertEqual(home, {n: f.books[0][n]['xp'] for n in f.party[0]})
+        self.assertEqual([0], [r['slot'] for r in f.results[0]['growth']])
+        self.assertEqual(journey.STARTER_ONLY_RULE, f.results[0]['rule'])
+        for i in trial.seats:
+            f.close_result(i)
         self.assertEqual(('done', 0, 'victory'), (h['state'], h['balls'], h['result']))
         self.assertEqual(12, f.life.bags[0]['balls'])
         self.assertEqual(coins + chapter4.THANKS + journey.SPOTS[SWARM].get('prize', 18), f.life.coins[0])

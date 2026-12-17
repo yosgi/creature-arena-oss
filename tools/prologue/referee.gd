@@ -71,12 +71,15 @@ func _initialize():
 	var phase := false
 	if spec.has("terrain"):
 		runner.apply_opening_terrain(spec.terrain, enemy)
-	var auto_seats := [false, bool(spec.get("solo",false))]
+	# 野外对战（spec.field）的第二席是野生伙伴，没有训练家：不开出牌 AI，也不收它的出牌指令。
+	# 护盾、进化、伙伴、换人都是训练家的牌；它自己的招式（含满级后自动放的绝招）仍由单位 AI 照常驱动。
+	var wild: bool = spec.has("field")
+	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	# With no bench, let a defeated pair spend their unlocked evolutions earlier on retry.
 	if coop and int(spec.get("retry_balls", 0)) > 0:
 		for side in sides:
 			runner.sim.rules.add_pokeball_progress(runner.sim,side,float(spec.retry_balls),"rescue_retry")
-	if spec.get("solo", false):
+	if auto_seats[1]:
 		runner.enable_tactics(sides[1], "default")
 	if coop:
 		for side in ["b1","b2"]:
@@ -90,6 +93,8 @@ func _initialize():
 			break
 		for i in 2:
 			var ai := bool(cmd.get("assist", [false,false])[i]) or (i == 1 and bool(spec.get("solo",false)))
+			if wild and i == 1:
+				ai = false
 			if ai != auto_seats[i]:
 				runner.sim.set_tactics(sides[i], ai)
 				auto_seats[i] = ai
@@ -103,6 +108,8 @@ func _initialize():
 		var rejections := [[],[]]
 		for action in cmd.cards:
 			var idx := int(action.seat)
+			if wild and idx == 1:
+				continue
 			var card: Dictionary = action.card
 			card.t = "play_card"
 			card.seq = 1

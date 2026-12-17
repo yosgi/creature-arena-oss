@@ -26,16 +26,19 @@ def capped(mon, cap):
     return dict(mon, next=levels[level] if level<min(cap, len(levels)) else None)
 
 
-def reward(partner, opponent, line, cap=MAX_LEVEL):
+def reward(partner, opponent, line, cap=MAX_LEVEL, share=1):
     """Resolve only the active individual's progress. One level at most per encounter.
 
     cap：这位训练家当前的等级上限（按徽章数，见 growth.level_cap）。已经超过上限的（招来的传说）不再涨经验。
-    进化门槛按家族配置（growth.requirements），已有家族仍是 5/10。"""
+    进化门槛按家族配置（growth.requirements），已有家族仍是 5/10。
+    share：拿全额经验的比例。没上场的「跟队」伙伴传 growth.BENCH_SHARE，向下取整但至少 1 点。"""
     levels = curve(partner['key'])
     xp, level = partner['xp'], partner['level']
     # The extra wild species have no story XP table. Give rarer opponents a larger yield.
     base = SPECIES.get(opponent['key'], (None, 50+5*opponent['rank']))[1]
     amount = scaled_xp(base, opponent['level'], level)
+    if share < 1:
+        amount = max(1, int(amount*share))
     top = levels[level+1]-1 if level+1 < cap else levels[cap-1]
     new_xp = max(xp, min(xp+amount, top))
     new_level = bisect_right(levels, new_xp)

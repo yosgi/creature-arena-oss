@@ -198,6 +198,18 @@ class Migration(unittest.TestCase):
             self.assertEqual(10, f.level_cap(1))
 
 
+class RunRemoved(unittest.TestCase):
+    def test_old_save_with_run_on_loads_walking(self):
+        """「一直跑」去掉以后，旧存档里 run=True 的读档后一律关掉，服务端按正常步速走。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            for p in r.game.field.players:
+                p['run'] = True
+            r.save()
+            back = restored(r.path)
+            self.assertEqual([False, False], [p['run'] for p in back.game.field.players])
+
+
 class Codec(unittest.TestCase):
     def test_saves_store_region_ids(self):
         with tempfile.TemporaryDirectory() as folder:

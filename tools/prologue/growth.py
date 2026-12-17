@@ -20,6 +20,9 @@ CHAMPION_CAP = PROGRESSION['level_cap']['champion']
 # 经验曲线算到的最高等级。
 LEVEL_LIMIT = max(CHAMPION_CAP, *CAP_BY_BADGES)
 GROWTH = PROGRESSION['stat_growth']
+# 同队没上场的伙伴拿全额经验的这个比例（「跟队经验」）。
+BENCH_SHARE = PROGRESSION['experience']['bench_share']
+assert 0 <= BENCH_SHARE <= 1
 LEGEND_TIERS = {k: [tuple(t) for t in v] for k, v in PROGRESSION['legend_tiers'].items()}
 assert CAP_BY_BADGES[0] == CAP_BY_BADGES[1] == MAX_LEVEL
 assert list(CAP_BY_BADGES) == sorted(CAP_BY_BADGES)
