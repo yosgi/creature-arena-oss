@@ -3,7 +3,7 @@ from bisect import bisect_right
 import math
 
 from bridge import Match
-from growth import CURVES, MAX_LEVEL, REQUIREMENTS, SPECIES, scaled_xp
+from growth import CURVES, MAX_LEVEL, REQUIREMENTS, SPECIES, scaled_xp, requirements
 
 
 def curve(key):
@@ -11,28 +11,41 @@ def curve(key):
     return CURVES[SPECIES[key][0] if key in SPECIES else 'medium-fast']
 
 
-def member(key, level, area):
+def member(key, level, area, cap=MAX_LEVEL):
     levels = curve(key)
     return dict(key=key, form=key, area=area, level=level, xp=levels[level-1],
-                floor=levels[level-1], next=levels[level] if level<MAX_LEVEL else None)
+                floor=levels[level-1], next=levels[level] if level<cap else None)
 
 
-def reward(partner, opponent, line):
-    """Resolve only the active individual's progress. One level at most per encounter."""
+def capped(mon, cap):
+    """上限变了（拿到新徽章）以后，重算「下一级所需经验」。经验和等级本身不动。"""
+    levels = curve(mon.get('key'))
+    level = mon.get('level')
+    if type(level) is not int or not 1 <= level <= len(levels):
+        return mon
+    return dict(mon, next=levels[level] if level<min(cap, len(levels)) else None)
+
+
+def reward(partner, opponent, line, cap=MAX_LEVEL):
+    """Resolve only the active individual's progress. One level at most per encounter.
+
+    cap：这位训练家当前的等级上限（按徽章数，见 growth.level_cap）。已经超过上限的（招来的传说）不再涨经验。
+    进化门槛按家族配置（growth.requirements），已有家族仍是 5/10。"""
     levels = curve(partner['key'])
     xp, level = partner['xp'], partner['level']
     # The extra wild species have no story XP table. Give rarer opponents a larger yield.
     base = SPECIES.get(opponent['key'], (None, 50+5*opponent['rank']))[1]
     amount = scaled_xp(base, opponent['level'], level)
-    cap = levels[level+1]-1 if level+1 < MAX_LEVEL else levels[-1]
-    new_xp = min(xp+amount, cap)
+    top = levels[level+1]-1 if level+1 < cap else levels[cap-1]
+    new_xp = max(xp, min(xp+amount, top))
     new_level = bisect_right(levels, new_xp)
-    stage = min(len(line)-1, sum(n <= new_level for n in REQUIREMENTS))
+    gates = requirements(partner['key'])
+    stage = min(len(line)-1, sum(n <= new_level for n in gates))
     # A recruited boss may already exceed the usual level gate for its form.
     if partner.get('form') in line:
         stage = max(stage, line.index(partner['form']))
     return dict(partner, xp=new_xp, level=new_level, form=line[stage],
-                floor=levels[new_level-1], next=levels[new_level] if new_level<MAX_LEVEL else None)
+                floor=levels[new_level-1], next=levels[new_level] if new_level<cap else None)
 
 
 class Encounter:

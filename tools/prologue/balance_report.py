@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from growth import REQUIREMENTS, MAX_LEVEL, SPECIES, scaled_xp
+from growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, level_cap, scaled_xp
 from encounter import curve, member
 from field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
 from journey import SPOTS
@@ -91,10 +91,15 @@ def battle_cases(seeds):
             mates = [] if lv < 3 else ['sentret'] if lv < 5 else ['sentret', 'mareep']
             cases.append(dict(name=f'wild {lead}{lv} vs {wild}{wl}', seeds=seeds,
                               parties=[team(lead, lv, mates, max(1, lv-1)), [unit(mon(wild, wl))]]))
+    # 传说的徽章档位（progression.json legend_tiers）：按升档后的等级再跑一遍，随行等级取该档的上限。
+    sites = list(SPOTS.items())
     for k, s in SPOTS.items():
+        for need, level in LEGEND_TIERS.get(k, ()):
+            sites.append((f'{k}@{need}b', dict(s, level=level, cap=level_cap(need))))
+    for k, s in sites:
         if s['kind'] not in ('elite', 'boss', 'gym', 'legend'):
             continue
-        lv = min(MAX_LEVEL, s['level'])
+        lv = min(s.get('cap', MAX_LEVEL), s['level'])
         pool = POOLS[s['z']] if s['z'] < len(POOLS) else POOLS[9]
         mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]   # 对战只出前三只
         for lead in STARTERS[:4]:

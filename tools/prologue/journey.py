@@ -3,7 +3,8 @@ from math import dist,atan2
 from random import Random
 from regions import MAPS,OUTDOORS,center,cell,clear,route,NAMES,neighbours,Z,STORM_ZONES
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
-from encounter import member,reward
+from encounter import member,reward,capped
+from growth import level_cap,legend_level
 from trials import Trial
 from formation import suggest,verdict,advice
 
@@ -76,6 +77,8 @@ LEGENDS={
     'mew':('林间的粉色光点','一团粉色的光绕着你转了一圈。梦幻歪着头，好像在等你说点什么。'),
     'ho-oh':('晨光里的彩虹','天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。'),
 }
+# 传说的等级按徽章档位走（progression.json 的 legend_tiers，见 growth.legend_level）：
+# 雷公、炎帝、水君始终 10 级；梦幻、凤王在 2 枚徽章以后升到 14 级。2 枚以下全部和原来一样是 10 级。
 for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei','red_rock_valley',30,28,'lava'),
                          ('suicune','starfall_lake',26,35,'water'),('mew','mist_pines',30,27,'grass'),
                          ('ho-oh','tide_town',27,31,'lava')]:
@@ -256,7 +259,27 @@ class Expedition:
         self.log[i].append(line)
         self.log[i]=self.log[i][-100:]
 
+    # ---- 徽章与等级上限 ----
+    def badge_count(self,i):
+        """已获徽章数：带 badge 的地点（道馆）在 seen 里记为「胜利」就算一枚（潮汐、牧风……）。"""
+        return sum(1 for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利')
+
+    def level_cap(self,i):
+        return level_cap(self.badge_count(i),bool(self.seen[i].get('champion')))
+
+    def refresh_caps(self,i):
+        """拿到新徽章后上限可能变高：重算伙伴册里每只的「下一级所需经验」。"""
+        cap=self.level_cap(i)
+        self.books[i]=[capped(m,cap) for m in self.books[i]]
+
+    def spot_level(self,i,s):
+        """地点的等级。传说按这位训练家的徽章档位（growth.legend_level），其余就是地点本身的等级。"""
+        if s.get('kind')=='legend':
+            return legend_level(s['id'],s['level'],self.badge_count(i))
+        return s['level']
+
     def add_mon(self,i,m):
+        m=capped(m,self.level_cap(i))
         self.books[i].append(m)
         n=len(self.books[i])-1
         if len(self.party[i])<6:self.party[i].append(n)
@@ -364,7 +387,7 @@ class Expedition:
                 # Footprints stay off the journal list. The trainer finds them on the ground.
                 s['hidden']=n<4
             elif s['kind']=='legend':
-                s=dict(s,hidden=s['id'] not in self.seen[i])
+                s=dict(s,hidden=s['id'] not in self.seen[i],level=self.spot_level(i,s))
             out.append(s)
         return out
 
@@ -482,7 +505,7 @@ class Expedition:
             if key=='bay' and key in self.flags:text+='　它认出了你。'
             if kind in ('legend','boss') and (self.seen[i].get(key)=='胜利' or key=='bay' and key in self.flags) and 'caught:'+key not in self.seen[i] and key not in self.busy_sites:
                 add('befriend','邀请同行 · 1 球')
-        return dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=s['level'])
+        return dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=self.spot_level(i,s))
 
     def resolve(self,i,value):
         if not self.panel[i] or not isinstance(value,list) or len(value)!=2:return
@@ -590,7 +613,11 @@ class Expedition:
         self.begin_trial(v['host'],v['id'],True)
 
     def begin_trial(self,i,key,team):
-        trial=Trial(self,i,DUEL if key=='duel' else SPOTS[key],team)
+        site=DUEL if key=='duel' else SPOTS[key]
+        if site.get('kind')=='legend':
+            # 传说按发起人的徽章档位定等级。
+            site=dict(site,level=self.spot_level(i,site))
+        trial=Trial(self,i,site,team)
         self.invite=None
         self.busy_sites.add(key)
         for n in trial.seats:self.notices[n]=None
@@ -643,7 +670,9 @@ class Expedition:
             if won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
-                if site.get('badge') and fresh:line+=' · 获得'+site['badge']
+                if site.get('badge') and fresh:
+                    line+=' · 获得'+site['badge']
+                    self.refresh_caps(i)
                 if fresh and k in AFTER:self.record(i,AFTER[k])
                 prize=18 if fresh else 4
                 self.life.coins[i]+=prize
@@ -668,7 +697,7 @@ class Expedition:
 
     def grow(self,i,n,target):
         before=self.books[i][n]
-        after=reward(before,target,LINES[before['key']])
+        after=reward(before,target,LINES[before['key']],self.level_cap(i))
         self.books[i][n]=after
         if self.players[i]['slot']==n:self.players[i]['lead']=after['form']
         if before['form']!=after['form']:
