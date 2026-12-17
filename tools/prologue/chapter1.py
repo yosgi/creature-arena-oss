@@ -28,7 +28,8 @@ GOALS = ['lost_pup', 'hollow', 'hatch_nest', 'maple']
 PUP_STATES = ('lost', 'escort', 'home')
 SHELTER_STATES = ('lost', 'rescued', 'hatched')
 # 小满的蛋到第五章才会被带走、终章才孵化。第一章只有一种状态。
-XIAOMAN_STATES = ('carried',)
+# taken：第五章基地出事时被人带走（holder 为 None），第八章取回；和 chapter5 的 incident 互相对齐。
+XIAOMAN_STATES = ('carried', 'taken')
 HOW = (None, 'fight', 'lure')
 
 
@@ -348,6 +349,8 @@ class ChapterOne:
             own = eggs.get('xiaoman') if isinstance(eggs.get('xiaoman'), dict) else {}
             if own.get('state') in XIAOMAN_STATES:
                 self.ch1['eggs']['xiaoman']['state'] = own['state']
+                if own['state'] == 'taken':
+                    self.ch1['eggs']['xiaoman']['holder'] = None
         except Exception:
             logging.exception('Bad chapter one save data; story reset')
             self.init_ch1()

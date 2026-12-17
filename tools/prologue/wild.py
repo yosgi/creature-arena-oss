@@ -28,6 +28,8 @@ from chapter1 import ChapterOne
 from chapter2 import ChapterTwo
 # 第三章的剧情：不肯上场的伙伴、两座道馆的馆主、碑文与碑王、第二次劲敌战、千年心木（chapter3.py）。
 from chapter3 import ChapterThree
+# 第五章的剧情：分头调查的两条线、第三次劲敌战、编号 07、基地出事、鸣霆（chapter5.py）。
+from chapter5 import ChapterFive
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
 from regions import SIGNS
@@ -102,7 +104,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFive):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -138,8 +140,12 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             p.update(region=TOWN,pos=[HOME[0]+i*30,HOME[1]], lead=starter, slot=0, sneak=False, run=False, moving=False)
             self.books.append([member(starter,1,TOWN)])
         for z, sites in enumerate(SITES):
-            for j, spot in enumerate(spread(sites, POPULATION, self.rng)):
+            # planned：本区还没刷出来的出生点。好斗的伙伴换出生点时也要离它们远一点，免得和后刷的挤在一起。
+            self.planned = spread(sites, POPULATION, self.rng)
+            for j, spot in enumerate(list(self.planned)):
+                self.planned.remove(spot)
                 self.spawn(z, spot, POOLS[z][j] if j < 7 else None)
+        self.planned = []
         # 出生点旁边放几只低等级的，第一场对战打得赢，赢了就能投球。
         for dx,dy,key,level in [(-42,29,'mareep',2), (52,32,'sentret',1), (0,-60,'pichu',3)]:
             self.spawn(TOWN,[HOME[0]+dx,HOME[1]+dy],key)
@@ -150,6 +156,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_ch1()
         self.init_ch2()
         self.init_ch3()
+        self.init_ch5()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         for z,zone in enumerate(ZONES):
             if zone.get('ambusher'):
@@ -193,7 +200,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             options = [q for q in SITES[z] if calm_spot(z,q)]
             if options:
                 # 从几个候选里挑离本区其他伙伴最远的那个，免得挤在一起。
-                others = [m['home'] for m in self.local[z].values()]
+                others = [m['home'] for m in self.local[z].values()]+list(getattr(self,'planned',()))
                 picks = [self.rng.choice(options) for _ in range(12)]
                 spot = list(max(picks, key=lambda q: min((math.dist(q,h) for h in others), default=0)))
             else:
@@ -710,6 +717,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch1()
         self.tick_ch2()
         self.tick_ch3()
+        self.tick_ch5()
         for i,p in enumerate(self.players):
             x,y = p['pos']
             z=p['region']

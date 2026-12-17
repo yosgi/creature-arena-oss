@@ -10,6 +10,9 @@ from formation import suggest,verdict,advice
 # 第三章由 chapter3.py 接管面板的地点（chapter3 不在模块顶层导入 journey，这里可以直接导入）。
 import chapter3
 from chapter3 import STORY as CH3_STORY
+# 第五章（chapter5.py）同理：接管面板的地点、可见性另判的地点、按人挡住的地点。
+import chapter5
+from chapter5 import STORY as CH5_STORY, VISIBLE as CH5_VISIBLE
 
 SPOTS={}
 def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
@@ -317,6 +320,8 @@ AFTER={
 # ---- 第三章（常青深林、古树之心、风蚀石阵、沙下回廊）：地点、精英足迹、碑文和文案登记在 chapter3.register。----
 import sys as _sys
 chapter3.register(_sys.modules[__name__])
+# ---- 第五章（雷鸣峡谷、断崖风道、废弃研究所外院）：地点、精英足迹和文案登记在 chapter5.register。----
+chapter5.register(_sys.modules[__name__])
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
 # 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
@@ -506,6 +511,7 @@ class Expedition:
         if k in CH1_STORY:return self.ch1_visible(k)
         if k in CH2_VISIBLE:return self.ch2_visible(k)
         if k in CH3_STORY:return self.ch3_visible(k)
+        if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
         if k=='lamplight':return 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
@@ -513,7 +519,7 @@ class Expedition:
                     'suicune':'spring' in self.flags and self.sky in ('小雨','阵雨'),
                     'mew':self.life.night(self.now) and 'school' in self.flags,
                     'ho-oh':'bay' in self.flags and 'road' in self.flags and 6<=self.life.hour(self.now)<12,
-                    'elderheart':self.ch3_legend_ready()}[k]
+                    'elderheart':self.ch3_legend_ready(),'thundrel':self.ch5_legend_ready()}[k]
         return True
 
     def locations(self,z):
@@ -611,6 +617,9 @@ class Expedition:
             return dict(ticket=ticket,id=key,title=s['name'],text='先赢下'+SPOTS[s['after']]['name']+'，再来复赛吧。',
                         buttons=[],form=s['form'],level=s['level'])
         if key in CH3_STORY:return self.ch3_panel(i,key,ticket)
+        if key in CH5_STORY:return self.ch5_panel(i,key,ticket)
+        gated=self.ch5_gate(i,key,ticket)
+        if gated:return gated
         if key=='elderheart' and not self.ch3_both(i):
             # 千年心木按人：两座第三章道馆都赢过的人才能挑战、邀请同行（好友先通关时它也会出现）。
             return dict(ticket=ticket,id=key,title=s['name'],text=chapter3.LEGEND_WAIT,buttons=[],form=s['form'],
@@ -721,6 +730,7 @@ class Expedition:
         if key in CH2_STORY:return self.ch2_resolve(i,key,cmd)
         if cmd=='feed':return self.ch2_feed(i,key)
         if key in CH3_STORY:return self.ch3_resolve(i,key,cmd)
+        if key in CH5_STORY:return self.ch5_resolve(i,key,cmd)
         if cmd=='stay':
             self.seen[i]['lamplight']='done'
             bag=self.life.bags[i]
@@ -796,10 +806,12 @@ class Expedition:
         if not self.open_track(key) or z not in (a,b):return
         self.cross(i,dict(to=b if z==a else a,landing=(32,24)))
 
-    def request(self,i,key,team=True,rival2=False):
+    def request(self,i,key,team=True,rival2=False,rival3=False):
         # rival2：从根桥发起的第二次劲敌战（chapter3）。标记跟着邀请走到 Trial 上，只有带标记的对战才记成剧情战。
+        # rival3：从断崖铁索桥发起的第三次劲敌战（chapter5），同样跟着邀请走。
         duel=key in DUELS
         rival2=rival2 and key=='duel'
+        rival3=rival3 and key=='duel'
         # 双人道馆只能两人一起打。
         if SPOTS.get(key,{}).get('duo'):team=True
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
@@ -810,10 +822,10 @@ class Expedition:
         if self.results[j] and team:return self.notice(i,'等同伴看完上场战果吧。')
         if not team or self.solo or self.offline[j]:
             if duel and self.offline[j] and not self.solo:return self.notice(i,'等好友回来再约战吧。')
-            return self.begin_trial(i,key,team,rival2)
+            return self.begin_trial(i,key,team,rival2,rival3)
         if self.invite and self.invite['until']>self.now:return self.notice(i,'还有邀请在等待回应。')
         self.ticket+=1
-        self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,rival2=rival2,
+        self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,rival2=rival2,rival3=rival3,
                          name=DUELS[key]['name'] if duel else '共同挑战 · '+SPOTS[key]['name'])
         self.notice(i,'邀请已送到。')
 
@@ -829,15 +841,18 @@ class Expedition:
             s=self.nearest(v['host'],v['id'])
             if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:
                 return self.announce('发起人离开了挑战地点。')
-        self.begin_trial(v['host'],v['id'],True,v.get('rival2',False))
+        self.begin_trial(v['host'],v['id'],True,v.get('rival2',False),v.get('rival3',False))
 
-    def begin_trial(self,i,key,team,rival2=False):
+    def begin_trial(self,i,key,team,rival2=False,rival3=False):
         site=DUELS[key] if key in DUELS else SPOTS[key]
         if site.get('kind')=='legend':
             # 传说按发起人的徽章档位定等级。
             site=dict(site,level=self.spot_level(i,site))
         trial=Trial(self,i,site,team)
         trial.rival2=bool(rival2)
+        trial.rival3=bool(rival3)
+        # 单人第三次劲敌战：劲敌换上在峡谷练出来的队伍（chapter5.RIVAL_TEAM）。
+        if trial.rival3 and self.solo:self.ch5_rival_team(trial)
         self.invite=None
         self.busy_sites.add(key)
         for n in trial.seats:self.notices[n]=None
@@ -923,6 +938,8 @@ class Expedition:
                 before=before,after=after,gained=after['xp']-before['xp'],coins=prize,teammates=teammates)
         # 第三章：从根桥发起的劲敌对战记成第二次劲敌战。
         self.ch3_after_trial(trial,outcome)
+        # 第五章：铁索桥上发起的劲敌对战记成第三次劲敌战；编号 07 打赢算结束。
+        self.ch5_after_trial(trial,outcome)
 
     def grow_team(self,i,used,target):
         rows=[]
@@ -1030,6 +1047,8 @@ class Expedition:
             else:self.notice(i,'这附近的足迹都看过了。')
 
     def last_clue(self,i):
+        # 只认 seen 里的 evidence: 记录（第二章）。第五章的 A / B 线证据存在 chapter5 自己的状态里，这里拿不到：
+        # 本章两条线不能通过手记分享（STORY：到第八章才合并）。
         clues=[v for k,v in self.seen[i].items() if k.startswith('evidence:')]
         return clues[-1] if clues else ''
 
@@ -1054,6 +1073,7 @@ class Expedition:
         self.ch1_decorate(i,spots)
         self.ch2_decorate(i,spots)
         self.ch3_decorate(i,spots)
+        self.ch5_decorate(i,spots)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
         return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,
@@ -1065,7 +1085,7 @@ class Expedition:
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.ch3_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.ch3_view(i), **self.ch5_view(i))
 
     def trip_story(self,i):
         """第一、二章给客户端的剧情字段。
