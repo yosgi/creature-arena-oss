@@ -498,12 +498,21 @@ class Expedition:
             return legend_level(s['id'],s['level'],self.badge_count(i))
         return s['level']
 
-    def add_mon(self,i,m):
+    def add_mon(self,i,m,source='gift',rare=False):
+        """伙伴入册。source 记下是怎么得到的（throw 投球 / fish 钓鱼 / befriend 邀请同行 / gift 其他），
+        除了投球（投球动画自己弹奖励），都记进 gains，客户端弹出同一个收服奖励大弹窗。"""
         m=capped(m,self.level_cap(i))
         self.books[i].append(m)
         n=len(self.books[i])-1
         if len(self.party[i])<6:self.party[i].append(n)
         self.record(i,('异色 · ' if m.get('shiny') else '')+FORMS[m['form']]+('加入队伍' if n in self.party[i] else '传送到电脑箱'))
+        if source!='throw' and hasattr(self,'gains'):
+            self.gain_serial+=1
+            book=self.books[i]
+            # [编号, 时刻, 形态, 等级, 闪光, 伙伴册新物种, 送去电脑箱, 伙伴册总数, 来源, 稀有]
+            self.gains[i]=[self.gain_serial,self.now,m['form'],m['level'],bool(m.get('shiny')),
+                           sum(b['key']==m['key'] for b in book)==1,n not in self.party[i],len(book),source,
+                           bool(rare)]
 
     # 每种整理操作带几个伙伴编号：[op, n]，换位 / 换下是 [op, a, b]。
     TEAM_ARGS={'auto':0,'box':1,'up':1,'down':1,'in':1,'lead':1,'swap':2,'replace':2}
@@ -868,7 +877,7 @@ class Expedition:
             bag['balls']-=1
             self.seen[i]['caught:'+key]=True
             # 按挑战时的等级收服（2 枚徽章后梦幻、凤王是 14 级，评审 R2）。
-            self.add_mon(i,dict(member(ROOT[s['form']],self.spot_level(i,s),s['z']),form=s['form']))
+            self.add_mon(i,dict(member(ROOT[s['form']],self.spot_level(i,s),s['z']),form=s['form']),source='befriend',rare=True)
             return self.notice(i,FORMS[s['form']]+'愿意同行了。')
         if key in self.flags or key in self.busy_sites:return
         if key=='village' and not self.solo:

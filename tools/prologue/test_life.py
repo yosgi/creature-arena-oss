@@ -117,7 +117,7 @@ class TownTest(unittest.TestCase):
         self.f.act(0,'feed',max(self.f.wild)-1)
         self.assertNotIn('bonus',self.f.wild[max(self.f.wild)-1])
         self.use('pier')
-        self.assertFalse(self.life.lines[0][5])
+        self.assertFalse(self.life.lines[0]['bait'])
         self.assertEqual(bag['bait'],1)
         for _ in range(2):
             self.f.act(0,'use','bread')
@@ -128,32 +128,23 @@ class TownTest(unittest.TestCase):
         self.f.act(0,'use','bread')
         self.assertEqual(bag['bread'],0)
 
-    def test_release_with_and_without_balls(self):
-        for count in [10,0]:
-            self.life.bags[0]['balls']=count
-            self.use('pier')
-            self.f.now=self.life.lines[0][3]
-            for _ in range(2):
-                self.f.act(0,'reel','release' if count else None)
-            self.assertEqual(self.life.bags[0]['balls'],count)
-            self.assertEqual(len(self.f.books[0]),1)
-        self.assertEqual(self.life.coins,[40,30])
-
     def test_piers_and_catches(self):
+        # 每片水边都走得到、能抛竿；咬钩之前浮漂只轻点，提竿后进入拉线（钓上的不再直接入册，见 test_fishing）。
         for z,(x,y) in PIERS.items():
             self.assertEqual(MAPS[z]['rows'][y][x],'~')
             self.assertTrue(route(HOME,center(x,y-1),z,True))
             self.a.update(region=z,pos=HOME.copy())
             self.use('pier')
             self.assertEqual(self.a['pos'],center(x,y-1))
-            self.assertFalse(self.f.view(0)['lines'][0][2])
-            self.f.now=self.life.lines[0][3]
-            self.assertTrue(self.f.view(0)['lines'][0][2])
-            for _ in range(2): self.f.act(0,'reel',None)
-            self.assertEqual(self.f.books[0][-1]['area'],z)
-            self.assertEqual(self.f.books[0][-1]['level'],1)
-        self.assertEqual(self.life.bags[0]['balls'],10-len(PIERS))
-        self.assertEqual(len(self.f.books[0]),1+len(PIERS))
+            line=self.f.view(0)['lines'][0]
+            self.assertEqual((line['x'],line['y'],line['phase']),(x,y,'wait'))
+            self.f.now=self.life.lines[0]['bite']
+            self.f.act(0,'reel',None)
+            self.assertEqual(self.life.lines[0]['phase'],'fight')
+            self.f.act(0,'reel','cut')
+            self.assertIsNone(self.life.lines[0])
+        self.assertEqual(self.life.bags[0]['balls'],10)
+        self.assertEqual(len(self.f.books[0]),1)
         self.assertEqual(len(self.f.books[1]),1)
 
     def test_misses_and_cancel(self):
@@ -161,11 +152,11 @@ class TownTest(unittest.TestCase):
         self.life.bags[0]['bait']=1
         self.use([35,41])
         line=self.life.lines[0]
-        self.assertAlmostEqual(line[4]-line[3],3)
+        self.assertAlmostEqual(line['end']-line['bite'],1.2+.25)
         self.assertEqual(self.life.bags[0]['bait'],0)
         self.f.act(0,'reel',None)
         self.use('pier')
-        self.f.tick(6)
+        self.f.tick(8)
         self.assertIsNone(self.life.lines[0])
         self.use('pier')
         self.f.act(0,'axis',[1,0])

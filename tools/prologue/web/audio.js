@@ -72,7 +72,7 @@ export function chapterMusic(music, regionId, ch5, sky) {
 export const MODES = ['title', 'field', 'indoor', 'battle', 'boss', 'result', 'fishing']
 export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', 'talk', 'throw', 'wobble',
   'caught', 'escaped', 'knockDown', 'getUp', 'card', 'signature', 'hit', 'victory', 'loss', 'levelUp',
-  'evolve', 'evolveRise', 'evolveFanfare', 'coin', 'fishBite', 'reel', 'door', 'rustle', 'notice', 'error']
+  'evolve', 'evolveRise', 'evolveFanfare', 'coin', 'fishBite', 'fishNibble', 'fishSplash', 'reel', 'door', 'rustle', 'notice', 'error']
 
 // 同一音效的最小间隔（毫秒），其余默认 30 ms
 const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120 }
@@ -506,6 +506,13 @@ export function createAudio(opts = {}) {
       hiss(G, { type: 'bandpass', f: 1200, f2: 600, dur: 0.25, vol: 0.12, q: 0.8 })
       tone(G, { type: 'triangle', f: 910, dur: 0.12, vol: 0.1, t: 0.2 })
       tone(G, { type: 'triangle', f: 1220, dur: 0.16, vol: 0.1, t: 0.33 })
+    },
+    // 假咬钩：浮漂轻轻一点，一声很轻的「嘀」。真咬钩（fishBite）要响得多。
+    fishNibble: G => { tone(G, { type: 'sine', f: 620, f2: 520, dur: 0.07, vol: 0.06 }) },
+    // 钓上岸：哗啦一声水花，再一个上扬的提示。
+    fishSplash: G => {
+      hiss(G, { type: 'bandpass', f: 900, f2: 2400, dur: 0.45, vol: 0.16, q: 0.6 })
+      arp(G, [72, 76, 79, 84], 0.07, { type: 'triangle', dur: 0.16, vol: 0.08, t: 0.2 })
     },
     reel: G => { for (let i = 0; i < 5; i++) hiss(G, { type: 'bandpass', f: 3200, dur: 0.02, vol: 0.08, q: 4, t: i * 0.045 }) },
     door: G => {
