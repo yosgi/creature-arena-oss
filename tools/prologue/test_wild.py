@@ -368,13 +368,20 @@ class FieldTest(unittest.TestCase):
         self.assertTrue(all(300<=r<=600 for r in runs[1:-1]),runs)
 
     def test_spawns_spread_evenly(self):
-        # 每片野外的出生点之间至少隔开一段距离，不会挤成一团。
+        # 每片野外的出生点之间至少隔开一段距离，不会挤成一团（最远点采样，不靠运气；30 多个种子见 test_spread）。
+        from spacing import spread
+        from random import Random
         f=self.field
         for z in range(OUTDOORS):
             homes=[m['home'] for m in f.local[z].values()]
             self.assertGreaterEqual(len(homes),POPULATION)
-            gaps=[min(math.dist(a,b) for b in homes if b is not a) for a in homes[:POPULATION]]
+            gaps=[min(math.dist(a,b) for b in homes if b is not a) for a in homes]
             self.assertGreater(min(gaps),40,z)
+        for seed in range(32):
+            rng=Random(seed)
+            for z in range(OUTDOORS):
+                homes=spread(z,POPULATION,rng)
+                self.assertGreater(min(math.dist(a,b) for i,a in enumerate(homes) for b in homes[i+1:]),2*TILE,(seed,z))
 
     def test_range_and_solo_companion(self):
         f=self.field

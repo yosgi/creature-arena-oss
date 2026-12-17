@@ -31,7 +31,7 @@ const KEYS = [
   { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyK', b: 'KeyL', x: 'KeyI', y: 'KeyO',
     lb: 'KeyU', rb: 'KeyP', l3: 'ShiftRight', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
 ]
-const KEY_HELP = ['键盘 WASD · F/G/R/T = A/B/X/Y · Q/E = LB/RB · 左 Shift 跑 · Tab 菜单', '键盘 方向键 · K/L/I/O = A/B/X/Y · U/P = LB/RB · 右 Shift 跑 · 回车 菜单']
+const KEY_HELP = ['键盘 WASD · F/G/R/T = A/B/X/Y · Q/E = LB/RB · Tab 菜单', '键盘 方向键 · K/L/I/O = A/B/X/Y · U/P = LB/RB · 回车 菜单']
 // taps 记住这一帧内按下又松开的键，短按也不会漏。
 const held = new Set(), taps = new Set()
 function bound(code) {

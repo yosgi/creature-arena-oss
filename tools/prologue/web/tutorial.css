@@ -15,13 +15,16 @@
 .tut-root[data-seat="2"] { --tut-accent: #8fe6ff; --tut-accent-ink: #08222c }
 
 .tut-card {
-  width: min(100%, 620px); box-sizing: border-box;
-  background: #122b41e6; color: #fff3c8;
+  width: min(100%, 460px); box-sizing: border-box;
+  background: #122b41d9; color: #fff3c8;
   border: 2px solid color-mix(in srgb, var(--tut-accent) 55%, transparent);
-  border-radius: 18px; padding: clamp(10px, 1.6vw, 22px) clamp(12px, 2vw, 28px);
+  border-radius: 16px; padding: clamp(8px, 1.1vw, 16px) clamp(10px, 1.5vw, 20px);
   box-shadow: 0 6px 22px #0008;
   animation: tut-in .26s ease-out;
+  transition: opacity .25s ease;
 }
+/* 玩家在走动时卡片变淡，不挡画面；停下来再看清。 */
+.tut-root.tut-dim .tut-card { opacity: .32 }
 .tut-card.tut-ok { border-color: #a8ffc8 }
 .tut-card.tut-ok .tut-title { color: #a8ffc8 }
 
@@ -32,11 +35,11 @@
 .tut-dots i.now { background: var(--tut-accent); transform: scale(1.25) }
 .tut-count { font-size: clamp(12px, 1.2vw, 18px); opacity: .7 }
 
-.tut-title { font-weight: 800; font-size: clamp(19px, 2.4vw, 36px); line-height: 1.25; color: var(--tut-accent) }
-.tut-text { font-size: clamp(15px, 1.7vw, 26px); line-height: 1.45; margin: 4px 0 8px }
+.tut-title { font-weight: 800; font-size: clamp(16px, 1.8vw, 28px); line-height: 1.25; color: var(--tut-accent) }
+.tut-text { font-size: clamp(13px, 1.3vw, 20px); line-height: 1.45; margin: 3px 0 6px }
 
 .tut-keys { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px }
-.tut-chip { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(14px, 1.5vw, 24px) }
+.tut-chip { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(12px, 1.2vw, 20px) }
 .tut-chip kbd {
   font-family: inherit; font-weight: 800; font-size: clamp(14px, 1.5vw, 24px); line-height: 1.5;
   min-width: 1.6em; padding: 0 .45em; text-align: center; border-radius: .6em;

@@ -74,8 +74,12 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         xp=f.books[0][1]['xp']
         self.assertEqual(f.players[0]['lead'],'pikachu')
         self.assertGreater(xp,f.books[0][2]['xp'])
-        self.assertEqual(f.books[0][0]['xp'],0)
+        # 0 号在队伍里但没上场：拿跟队经验（全额的一半），不是 0。
+        bench=f.books[0][0]['xp']
+        self.assertGreater(bench,0)
+        self.assertEqual([(r['slot'],r['fought']) for r in f.results[0]['growth']],[(1,True),(0,False)])
         f.finish(0,'victory')
+        self.assertEqual(f.books[0][0]['xp'],bench)
         # 赢了它趴在原地，不立刻刷新；第二次 finish 什么也不做。
         self.assertFalse(f.respawn)
         self.assertEqual(f.wild[self.ident]['down_by'],0)
