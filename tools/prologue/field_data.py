@@ -69,9 +69,56 @@ GATE_CLEARANCE = 3
 CHAPTER1_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER1_SPECIES}
 CHAPTER1_TEMPER = {k: v[4] for k, v in CHAPTER1_SPECIES.items()}
 
+SKITTISH.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'shy')
+CURIOUS.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'curious')
+
+
+# ---- 第二章（柿子巷、铁道旁荒地；见 docs/content_expansion_plan.md §3 M2）----
+# 一半是原创物种（剧情和招牌角色：站台猫、巷尾犬、蒸汽蜗、铁皮甲虫、钟表鸮、纸鹤灵），
+# 另一半沿用仓库里已有、家乡和第一章都没出现过的形态，替换计划表里的同生态位：
+#   邮筒鸽 → 波波（pidgey）　电线雀 → 小磁怪（magnemite）　柿子蝠 → 黑暗鸦（murkrow）
+#   荒草兔 → 走路草（oddish）　铁轨蜥 → 地鼠（diglett）　夜灯蛾 → 毛球（venonat）
+# key: (中文名, 稀有档, 等级带, 栖息地, 性格, 原创?)。原创物种的中文名以 data/chapter2 为准，沿用形态的名字由 FORMS 给。
+CHAPTER2_SPECIES = {
+    'platcat': ('站台猫', 0, (8, 11), '柿子巷', 'friendly', True),
+    'pidgey': ('波波', 0, (8, 11), '柿子巷', 'curious', False),
+    'oddish': ('走路草', 1, (8, 10), '铁道旁荒地', 'shy', False),
+    'diglett': ('地鼠', 1, (9, 11), '铁道旁荒地', 'lazy', False),
+    'magnemite': ('小磁怪', 2, (9, 11), '柿子巷', 'playful', False),
+    'murkrow': ('黑暗鸦', 2, (9, 12), '柿子巷（夜）', 'shy', False),
+    'alleyhound': ('巷尾犬', 2, (9, 12), '铁道旁荒地', 'aggressive', True),
+    'steamsnail': ('蒸汽蜗', 3, (10, 12), '铁道旁荒地', 'lazy', True),
+    'venonat': ('毛球', 3, (10, 12), '枫桥站外（夜）', 'curious', False),
+    'tinbeetle': ('铁皮甲虫', 4, (11, 12), '道岔附近', 'aggressive', True),
+    'clockowl': ('钟表鸮', 5, (12, 12), '旧信号塔顶（夜）', 'shy', True),
+    'origrane': ('纸鹤灵', 6, (12, 12), '柿子巷（黄昏）', 'playful', True),
+}
+CHAPTER2_ORIGINAL = [k for k, v in CHAPTER2_SPECIES.items() if v[5]]
+CHAPTER2_REUSED = [k for k, v in CHAPTER2_SPECIES.items() if not v[5]]
+# 原创物种的进化形（巷尾犬 → 护巷犬，蒸汽蜗 → 机车螺）。
+CHAPTER2_EVOLVED = {'alleyhound': 'lanewarden', 'steamsnail': 'locoshell'}
+# 两片新野外各 7 个保底位（下标 = rank）。柿子巷是小镇，不放好斗物种（验收第 5 条：主街不刷凶猛种）。
+# 夜里柿子巷多出黑暗鸦、荒地的旧信号塔一带多出钟表鸮、枫桥站外多出毛球（regions 的 night_key / night_perch）。
+# 钟表鸮只住信号塔顶，不进柿子巷的保底位（评审 C8）；那一格给了从荒地爬上来、趴在小吃摊烟囱边取暖的蒸汽蜗（评审 C11：原来重复放了波波）。
+CHAPTER2_POOLS = {
+    '柿子巷': ['platcat', 'pidgey', 'magnemite', 'murkrow', 'venonat', 'steamsnail', 'origrane'],
+    '铁道旁荒地': ['oddish', 'diglett', 'alleyhound', 'steamsnail', 'tinbeetle', 'venonat', 'clockowl'],
+}
+HABITATS += [(zone, ' '.join(keys)) for zone, keys in CHAPTER2_POOLS.items()]
+POOLS[:] = [row.split() for _, row in HABITATS]
+CHAPTER2_LEVELS = {k: v[2] for k, v in CHAPTER2_SPECIES.items()}
+CHAPTER2_AGGRESSIVE = {k for k, v in CHAPTER2_SPECIES.items() if v[4] == 'aggressive'} | {'lanewarden'}
+# 第一、二章合起来给 wild.spawn 用：按物种自己的等级带出生；好斗的不在小镇、不在出入口附近出生或游荡。
+SPECIES_LEVELS = {**CHAPTER1_LEVELS, **CHAPTER2_LEVELS}
+ROAMING_AGGRESSIVE = CHAPTER1_AGGRESSIVE | CHAPTER2_AGGRESSIVE
+CHAPTER2_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER2_SPECIES}
+CHAPTER2_TEMPER = {k: v[4] for k, v in CHAPTER2_SPECIES.items()}
+SKITTISH.update(k for k, t in CHAPTER2_TEMPER.items() if t == 'shy')
+CURIOUS.update(k for k, t in CHAPTER2_TEMPER.items() if t == 'curious')
+
 # ---- 第三章（常青深林、古树之心、风蚀石阵、沙下回廊；见 docs/content_expansion_plan.md §3 M3）----
 # 一半是原创物种（剧情要用的碑文蛇、陶俑兵、苔背龟、古木偶、心木幼株，外加沙铲鼹），
-# 另一半借用仓库里已有、但家乡和第一章都没出现过的物种，代替计划表里的暂定名：
+# 另一半借用仓库里已有、但家乡和第一、二章都没出现过的物种，代替计划表里的暂定名：
 #   蕨翼鸟 → 毽子草（hoppip）  树冠猴 → 长尾怪手（aipom）  藤绕蛇 → 喇叭芽（bellsprout）
 #   萤尾蜥 → 芭瓢虫（ledyba）  陶片虫 → 壶壶（shuckle）    蝎尾蜥 → 阿柏蛇（ekans）  风沙鸢 → 烈雀（spearow）
 # key: (中文名, 稀有档, 等级带, 栖息地, 性格, 原创)。千年心木是传说，只在古树之心的地点出现，不进 POOLS。
@@ -112,16 +159,19 @@ CHAPTER3_TEMPER = {k: v[4] for k, v in CHAPTER3_SPECIES.items()}
 CHAPTER3_TEMPER[CHAPTER3_LEGEND] = 'shy'
 SKITTISH.update(k for k, t in CHAPTER3_TEMPER.items() if t == 'shy')
 CURIOUS.update(k for k, t in CHAPTER3_TEMPER.items() if t == 'curious')
-SKITTISH.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'shy')
-CURIOUS.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'curious')
+# 第三章的物种同样按自己的等级带出生；好斗的不在小镇和通路旁边出生、游荡（wild.Field.spawn）。
+SPECIES_LEVELS.update(CHAPTER3_LEVELS)
+ROAMING_AGGRESSIVE |= CHAPTER3_AGGRESSIVE
 
 
 EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther'}
 
 def species():
-    wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER3_SPECIES, [CHAPTER3_LEGEND], (p['id'] for p in PARTNERS))
-    # 第一、三章的物种（原创和借用的）不在主游戏的冒险名单里，只在自由探索里出现。
-    active = set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES) | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND}
+    wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, [CHAPTER3_LEGEND],
+                         (p['id'] for p in PARTNERS))
+    # 第一、二、三章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
+    active = (set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES) | set(CHAPTER2_SPECIES)
+              | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND})
     groups, roots, names, first = {}, {}, {}, {}
     for path in ['data/roster_001_151.json', *read('data/roster_expansions.json')['packs']]:
         pack = read(path)

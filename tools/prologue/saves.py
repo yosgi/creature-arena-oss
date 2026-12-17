@@ -117,7 +117,7 @@ def snapshot(r):
     monsters=list(f.wild.values())+[b.target for b in f.fights if b and not isinstance(b,Trial)]
     return encode(dict(version=VERSION,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
-             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown')},
+             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes')},
         life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
@@ -126,9 +126,25 @@ def snapshot(r):
         # 第一章剧情（chapter1.py）：迷路的伙伴、救助站的蛋（eggs.shelter）和小满的蛋（eggs.xiaoman）分开存。
         # 新加的字段，旧存档没有时读成初始状态，不需要升版本。
         chapter1=f.ch1_state(),
+        # 第二章剧情（chapter2.py）：栗子的去留、按人保存的两半证据、最后一封信的两页。新加字段，旧存档读成初始状态。
+        chapter2=f.ch2_state(),
         # 第三章剧情（chapter3.py）：不肯比赛的陶俑兵（按人）、三方对话（按人）、第二次劲敌战的结果和下一站提示。
         # 同样是新加的字段，旧存档没有时读成初始状态，存档仍是 v2。
         chapter3=f.ch3_state()))
+
+
+def clean_keepsakes(raw):
+    """每人一份纪念册：只留带字符串 id / title / text 的页，同一 id 只留第一页。"""
+    out=[]
+    for row in (raw if isinstance(raw,list) else [])[:2]:
+        pages,ids=[],set()
+        for page in row if isinstance(row,list) else []:
+            if not isinstance(page,dict) or not all(isinstance(page.get(k),str) for k in ('id','title','text')):continue
+            if page['id'] in ids:continue
+            ids.add(page['id'])
+            pages.append(dict(page))
+        out.append(pages)
+    return out+[[] for _ in range(2-len(out))]
 
 
 def checkpoint(r):
@@ -177,6 +193,8 @@ def restore(r,key):
     f=g.field=Field(g.players,g.solo)
     for i,p in enumerate(g.players):p.update(first[i])
     for k,x in v['data'].items():setattr(f,k,x)
+    # 纪念册（v2 追加字段）：旧存档没有，坏数据按空册处理。
+    f.keepsakes=clean_keepsakes(v['data'].get('keepsakes'))
     for k,x in v['life'].items():setattr(f.life,k,x)
     f.life.found=set(v['found'])
     f.finds=list(map(set,v['finds']))
@@ -191,6 +209,8 @@ def restore(r,key):
     f.load_skills(v.get('skills'))
     # 旧存档没有 chapter1：剧情从头开始，两颗蛋都在原来的位置。
     f.load_ch1(v.get('chapter1'))
+    # 旧存档没有 chapter2：栗子还在站台等车，证据都没找。
+    f.load_ch2(v.get('chapter2'))
     # 旧存档没有 chapter3：第三章从头开始。
     f.load_ch3(v.get('chapter3'))
     try:

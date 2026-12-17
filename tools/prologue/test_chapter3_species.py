@@ -6,14 +6,15 @@ from pathlib import Path
 
 from PIL import Image
 
-from field_data import (CHAPTER1_SPECIES, CHAPTER3_EVOLUTION, CHAPTER3_LEGEND, CHAPTER3_ORIGINAL, CHAPTER3_POOLS,
+from field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER3_LEGEND, CHAPTER3_ORIGINAL, CHAPTER3_POOLS,
                         CHAPTER3_SPECIES, CATALOG, FAMILY, FORMS, LINES, POOLS, WEIGHTS)
 from growth import FAMILY_REQUIREMENTS
 from regions import Z
 from resources import FILES, sprites
 from temperament import temper
 from test_chapter1_species import ANIMS, one_off
-from wild import AGGRESSIVE, WORLD, Field, calm_spot
+from field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
+from wild import WORLD, Field, calm_spot
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = json.loads((ROOT / 'data/chapter3/creatures.json').read_text())
@@ -40,11 +41,12 @@ class Mix(unittest.TestCase):
         # 原创的：野外 6 族 + 传说千年心木，共 12 个形态都在第三章的包里。
         self.assertEqual(set(NEW_FORMS), {f for k in CHAPTER3_ORIGINAL for f in LINES[k]})
         self.assertEqual(12, len(NEW_FORMS))
-        # 借用的：不在家乡 12 片、第一章里；也不是车站主题的第二章候选（电、钢）。
+        # 借用的：不在家乡 12 片、第一章、第二章里；也不是车站主题的电、钢系。
         home = set().union(*POOLS[:HOME_ZONES])
         for key in reused:
             self.assertNotIn(key, home, key)
             self.assertNotIn(key, CHAPTER1_SPECIES, key)
+            self.assertNotIn(key, CHAPTER2_SPECIES, key)
             self.assertNotIn(key, NEW_FORMS)
             self.assertFalse({'electric', 'steel'} & {CATALOG[key][0], CATALOG[key][6]}, key)
 

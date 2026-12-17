@@ -25,6 +25,11 @@ export const VARIANTS = {
   autumn: { bpm: 70, arp: 'marimba', perc: 'brush', bright: 3600, swing: 0.16 },
   bright: { bpm: 86, lead: 'pluck', arp: 'marimba', perc: 'soft', bright: 5800, swing: 0.08 },
   station: { chime: [12, 16, 19, 24] },
+  // 第二章
+  //   dusk   柿子巷：小镇的黄昏变体，长笛代手风琴拉长音，每隔一段远处响一声低低的汽笛
+  //   rails  铁道旁荒地：山地的平缓变体，打击乐换成「咔嗒、咔嗒」的铁轨节奏
+  dusk: { bpm: 72, lead: 'flute', arp: 'marimba', perc: 'brush', bright: 3800, swing: 0.14, whistle: [-5, -12] },
+  rails: { bpm: 76, perc: 'rails', bright: 4400, swing: 0 },
   // 第三章：
   //   deep      常青深林：低音、慢、混响更大（密林）
   //   harp      古树之心：拨弦琶音当竖琴动机，留给传说
@@ -616,6 +621,10 @@ export function createAudio(opts = {}) {
     if (st.chime && phraseBar === 0 && inSec % 8 === 0)
       st.chime.forEach((x, i) => ev[i * 4].push({ inst: 'bell', midi: st.root + x, len: 6, vel: 0.5 }))
 
+    // 远处的汽笛：每个乐句第三小节的开头，两个拉长的低音
+    if (st.whistle && phraseBar === 2 && inSec % 8 === 2)
+      st.whistle.forEach((x, i) => ev[i * 8].push({ inst: 'flute', midi: st.root + x, len: 7, vel: 0.22 }))
+
     // 和声垫：每小节一个和弦
     ev[0].push({ inst: st.pad, notes: chord.map(x => st.root - 12 + x + (x > 9 ? -12 : 0)), len: 16, vel: 0.5 })
 
@@ -682,6 +691,11 @@ export function createAudio(opts = {}) {
       case 'brush':
         P(0, 'kick', 0.4); P(4, 'brush', 0.35); P(12, 'brush', 0.35)
         if (rng() < 0.5) P(10, 'brush', 0.2)
+        break
+      case 'rails':
+        // 车轮压过铁轨接缝：两短一停
+        for (const s of [0, 3, 8, 11]) P(s, s % 8 === 0 ? 'rim' : 'wood', s % 8 === 0 ? 0.32 : 0.22)
+        if (rng() < 0.4 * density) P(14, 'brush', 0.18)
         break
       case 'drip':
         if (rng() < 0.6) P(Math.floor(rng() * 16), 'drip', 0.4)

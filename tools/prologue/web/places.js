@@ -2,9 +2,9 @@
 // room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
 export function interior(art,room,furniture,id) {
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
-  // 第一章追加：归巢会帐篷（帆布黄）、枫桥道馆（枫叶红）。
+  // 第一章追加：归巢会帐篷（帆布黄）、枫桥道馆（枫叶红）。第二章：枫桥站（站台绿）、旧信号塔（铁灰蓝）、柿子巷七号（柿子橙）。
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
-    '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e']
+    '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e','#2f6b5e','#4a5a72','#d07a32']
   // 第三章起按房间 ID 取颜色（别的章节在前面插房间时，下标会变）：沙岩道馆（砂岩色、石地）、深林道馆（苔绿）。
   const byId={'room.sandstone_gym':'#b8864e','room.deepwood_gym':'#3f7a4a'}
   const i=room, tint=byId[id]||colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
@@ -340,7 +340,9 @@ function furnishing(art,[kind,col,row,cols,rows]) {
 // 野外的天气粒子和装饰按区域外观属性（look，服务端下发）画，不看区域下标。
 export function decorations(art,look,t,x,y,w,h,fences) {
   const {rect,oval,line,rnd}=art
-  if(look.decor==='station') rails(art,x,y,w,h)
+  if(look.decor==='station') rails(art,x,y,w,h,7)
+  if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
+  if(look.decor==='lane') lanterns(art,x,y,w,h,t)
   if(look.decor==='tide') {
     for(const [col,row,n] of fences) {
       const a=col*24,b=row*24+11
@@ -401,14 +403,48 @@ export function decorations(art,look,t,x,y,w,h,fences) {
   }
 }
 
-// 枫桥镇车站：北边的两条铁轨（地图第 7～9 行），枕木一格一根。
-function rails(art,x,y,w,h) {
+// 铁轨：从地图第 row 行起三行宽（枫桥镇第 7 行，铁道旁荒地第 30 行），枕木一格一根。
+function rails(art,x,y,w,h,row) {
   const {rect}=art
-  const top=7*24, bottom=10*24
+  const top=row*24, bottom=(row+3)*24
   if(y>bottom || y+h<top) return
   const a=Math.max(3*24,Math.floor(x/24)*24), b=Math.min(61*24,x+w+24)
   for(let u=a;u<b;u+=12) rect(u,top+10,6,48,'#6b4a35')
   for(const v of [top+18,top+48]) {rect(a,v,b-a,3,'#8e98a0');rect(a,v,b-a,1,'#e6edf0')}
+}
+
+// 柿子巷：主街（第 24 行）两边每隔几格一根木杆，杆间拉着一串小灯笼，傍晚轻轻晃。
+function lanterns(art,x,y,w,h,t) {
+  const {rect,oval,line}=art
+  const v=22*24+6
+  if(y>v+60 || y+h<v-40) return
+  for(let col=8;col<58;col+=6) {
+    const u=col*24+12
+    if(u<x-160 || u>x+w+160) continue
+    rect(u-2,v-26,4,34,'#5b3b2a');rect(u-1,v-26,1,33,'#a8754e')
+    if(col+6<58) {
+      const b=u+144
+      for(let j=1;j<6;j++) {
+        const a=u+j*24, sag=Math.sin(j/6*Math.PI)*10, sway=Math.sin(t*1.6+col+j)*1.5
+        line(a-24,v-24+Math.sin((j-1)/6*Math.PI)*10,a,v-24+sag,'#3a2734',1)
+        oval(a+sway,v-18+sag,4,5,j%2?'#e8742c':'#f2a33a');rect(a-1+sway,v-24+sag,2,2,'#3a2734')
+      }
+      line(b-24,v-24+Math.sin(5/6*Math.PI)*10,b,v-24,'#3a2734',1)
+    }
+  }
+}
+
+// 旧信号塔：细高的铁架塔，顶上一盏小黄灯。原点在塔底中央。
+export function signal(art,t) {
+  const {rect,oval,line,glow}=art
+  rect(-22,-6,44,8,'#4a4048')
+  for(const s of [-1,1]) line(s*16,0,s*6,-92,'#3d4a5c',4)
+  for(let j=0;j<5;j++) line(-15+j*2,-10-j*18,15-j*2,-22-j*18,'#5d6b80',2)
+  rect(-12,-118,24,26,'#352536');rect(-10,-116,20,20,'#e9d6b0');rect(-6,-110,12,8,'#9fd3df')
+  for(let j=0;j<10;j++) rect(-16+j*1.2,-130+j*1.4,32-j*2.4,2,'#7e2c22')
+  oval(14,-104,5,5,'#352536');oval(14,-104,3.5,3.5,'#ffd24a')
+  if(glow) glow(14,-104,14+Math.sin(t*2)*2,'#ffd24a66')
+  rect(-6,-30,12,30,'#352536');rect(-4,-28,8,28,'#6a4a33')
 }
 
 // 车站（不能进的大建筑）：红瓦站房、钟和站牌。原点在建筑底边中央。

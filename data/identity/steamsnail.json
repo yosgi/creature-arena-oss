@@ -1,0 +1,17 @@
+{
+  "family_id": "steamsnail",
+  "role": "defender",
+  "batch": "chapter2",
+  "forms": {
+    "steamsnail": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark"
+    },
+    "locoshell": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bulwark"
+    }
+  }
+}

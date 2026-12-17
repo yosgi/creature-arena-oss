@@ -4,13 +4,13 @@
   "reach": 40,
   "skills": {
     "cut": {"move": "居合斩", "thing": "小树", "types": ["grass", "bug"],
-      "species": ["charmander", "charmeleon", "charizard", "sneasel", "scyther", "scizor", "pinsir", "kabutops", "farfetchd", "absol", "meowth", "persian", "teddiursa", "ursaring", "sableye", "totodile", "croconaw", "feraligatr", "combusken", "blaziken", "strawcaw", "crimsonhart", "emberstag"],
+      "species": ["charmander", "charmeleon", "charizard", "sneasel", "scyther", "scizor", "pinsir", "kabutops", "farfetchd", "absol", "meowth", "persian", "teddiursa", "ursaring", "sableye", "totodile", "croconaw", "feraligatr", "combusken", "blaziken", "strawcaw", "crimsonhart", "emberstag", "alleyhound", "lanewarden"],
       "hint": "好像需要能砍树的伙伴", "tip": "好像需要能砍树的伙伴：草或虫属性，或者带爪子、刀刃的伙伴都行。"},
     "smash": {"move": "碎岩", "thing": "裂开的岩石", "types": ["fighting", "rock", "ground"],
       "species": [],
       "hint": "好像需要能打碎岩石的伙伴", "tip": "好像需要能打碎岩石的伙伴：格斗、岩石或地面属性的伙伴都行。"},
     "strength": {"move": "怪力", "thing": "大石头", "types": ["fighting"],
-      "species": ["snorlax", "onix", "steelix", "golem", "graveler", "rhyhorn", "rhydon", "lapras", "aggron", "lairon", "metang", "metagross", "kangaskhan", "gyarados", "dragonite", "tyranitar", "pupitar", "ursaring", "swampert", "feraligatr", "blastoise", "salamence", "arcanine", "typhlosion", "charizard", "venusaur", "meganium", "hollowbadger", "cragbadger", "emberstag"],
+      "species": ["snorlax", "onix", "steelix", "golem", "graveler", "rhyhorn", "rhydon", "lapras", "aggron", "lairon", "metang", "metagross", "kangaskhan", "gyarados", "dragonite", "tyranitar", "pupitar", "ursaring", "swampert", "feraligatr", "blastoise", "salamence", "arcanine", "typhlosion", "charizard", "venusaur", "meganium", "hollowbadger", "cragbadger", "emberstag", "lanewarden", "locoshell"],
       "hint": "好像需要力气很大的伙伴", "tip": "好像需要力气很大的伙伴：格斗属性，或者身子很重的伙伴都行。"}
   },
   "obstacles": [
@@ -42,11 +42,14 @@
     {"id": 25, "z": "orchard_slope", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["bread", 1]},
     {"id": 26, "z": "orchard_slope", "x": 8, "y": 40, "kind": "smash", "purpose": "cache", "inside": [6, 41], "reward": ["bait", 1]},
     {"id": 27, "z": "maple_bridge", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["coins", 15]},
-    {"id": 28, "z": "deepwood", "x": 6, "y": 6, "kind": "cut", "purpose": "habitat", "inside": [6, 4]},
-    {"id": 29, "z": "deepwood", "x": 20, "y": 39, "kind": "cut", "purpose": "cache", "inside": [20, 41], "reward": ["balls", 2]},
-    {"id": 30, "z": "elder_heart", "x": 55, "y": 37, "kind": "cut", "purpose": "cache", "inside": [56, 39], "reward": ["bread", 1]},
-    {"id": 31, "z": "wind_stones", "x": 8, "y": 38, "kind": "smash", "purpose": "cache", "inside": [6, 39], "reward": ["coins", 20]},
-    {"id": 32, "z": "wind_stones", "x": 55, "y": 8, "kind": "smash", "purpose": "cache", "inside": [56, 6], "reward": ["bait", 1]},
-    {"id": 33, "z": "sand_halls", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["balls", 3]}
+    {"id": 28, "z": "persimmon_lane", "x": 56, "y": 39, "kind": "cut", "purpose": "cache", "inside": [57, 41], "reward": ["bread", 2]},
+    {"id": 29, "z": "railside_waste", "x": 8, "y": 6, "kind": "smash", "purpose": "cache", "inside": [6, 7], "reward": ["balls", 3]},
+    {"id": 30, "z": "railside_waste", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["coins", 20]},
+    {"id": 31, "z": "deepwood", "x": 6, "y": 6, "kind": "cut", "purpose": "habitat", "inside": [6, 4]},
+    {"id": 32, "z": "deepwood", "x": 20, "y": 39, "kind": "cut", "purpose": "cache", "inside": [20, 41], "reward": ["balls", 2]},
+    {"id": 33, "z": "elder_heart", "x": 55, "y": 37, "kind": "cut", "purpose": "cache", "inside": [56, 39], "reward": ["bread", 1]},
+    {"id": 34, "z": "wind_stones", "x": 8, "y": 38, "kind": "smash", "purpose": "cache", "inside": [6, 39], "reward": ["coins", 20]},
+    {"id": 35, "z": "wind_stones", "x": 55, "y": 8, "kind": "smash", "purpose": "cache", "inside": [56, 6], "reward": ["bait", 1]},
+    {"id": 36, "z": "sand_halls", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["balls", 3]}
   ]
 }

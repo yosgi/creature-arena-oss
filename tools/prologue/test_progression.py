@@ -102,14 +102,17 @@ class Cap(unittest.TestCase):
 
 class Thresholds(unittest.TestCase):
     def test_existing_families_keep_5_10(self):
-        # 第一章的新家族在 progression.json 里单独配置，其余（已有家族）一律 5/10。
-        from field_data import CHAPTER1_SPECIES, CHAPTER3_EVOLUTION
+        # 第一、二章的家族（含第二章沿用的波波、走路草等）在 progression.json 里单独配置，其余（已有家族）一律 5/10。
+        # 第三章借用的物种（毽子草、喇叭芽……）同样按第三章的等级带单独配置。
+        from field_data import CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION
         for key in LINES:
-            # 第三章借用的物种（毽子草、喇叭芽……）家乡和主线冒险里都没有，按第三章的等级带单独配置。
-            if key in CHAPTER1_SPECIES or key in CHAPTER3_EVOLUTION:continue
+            if key in CHAPTER1_SPECIES or key in CHAPTER2_SPECIES or key in CHAPTER3_EVOLUTION:continue
             self.assertEqual((5, 10), requirements(key), key)
         self.assertEqual((11,), requirements('hollowbadger'))
         self.assertEqual((12,), requirements('crimsonhart'))
+        self.assertEqual({'alleyhound': (13,), 'steamsnail': (13,), 'pidgey': (12, 18), 'oddish': (12, 18),
+                          'diglett': (14,), 'magnemite': (14,), 'venonat': (13,)},
+                         {k: requirements(k) for k in CHAPTER2_SPECIES if k in growth.FAMILY_REQUIREMENTS})
         mon = member('charmander', 4, 9)
         mon = reward(mon, dict(WILD, level=6), LINES['charmander'], 10)
         self.assertEqual((5, 'charmeleon'), (mon['level'], mon['form']))
@@ -153,7 +156,8 @@ class Legends(unittest.TestCase):
             for badges in (0, 1):
                 self.assertEqual(10, legend_level(key, 10, badges), key)
         self.assertEqual(14, legend_level('mew', 10, 2))
-        self.assertEqual(14, legend_level('ho-oh', 10, 5))
+        # 凤王 2 枚徽章档是 13 级（探针：14 级时单人胜率只有 33%）。
+        self.assertEqual(13, legend_level('ho-oh', 10, 5))
         self.assertEqual(10, legend_level('raikou', 10, 8))
         self.assertEqual(10, legend_level('mew', 10, None))
 

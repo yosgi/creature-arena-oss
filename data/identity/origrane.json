@@ -1,0 +1,12 @@
+{
+  "family_id": "origrane",
+  "role": "speedster",
+  "batch": "chapter2",
+  "forms": {
+    "origrane": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}

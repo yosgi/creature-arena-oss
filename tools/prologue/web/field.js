@@ -4,7 +4,7 @@ import {createFx,buildingLights} from './fx.js'
 // 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
 export const fx=createFx({seed:1})
 let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
-import {interior,workshop,decorations,sign,details,station,tent,elderTree} from './places.js'
+import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree} from './places.js'
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {fieldSigns,goalBadge,goalPoint,edgeArrow,signCard,minimap,worldMap,mapHit} from './signs.js'
 let mapHits=[], lastSigns=null, lastWarp=null
@@ -179,6 +179,9 @@ function prop(kind,z,n) {
       // 果园：树冠上挂几颗果子。
       if (look(z).fruit) for (const [x,y] of [[-12,-44],[9,-52],[14,-36],[-4,-60],[-16,-30]].slice(0,2+n))
         { oval(x,y,3,3,'#d9433a'); rect(x-1,y-2,1,1,'#ffd6c0') }
+      // 柿子巷：每棵树都挂满橙红的柿子。
+      if (look(z).persimmon) for (const [x,y] of [[-12,-44],[9,-52],[14,-36],[-4,-60],[-16,-30],[4,-40]])
+        { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
     } else if (kind === 'R') {
       const rock = look(z).boulder || '#8e7356'
       for (const [x,y,r] of [[0,-11,13],[-7,-7,7],[8,-5,6]]) {
@@ -207,6 +210,7 @@ function prop(kind,z,n) {
       for(let j=0;j<24;j++) rect(-52+j,-26+j,106-2*j,1,j%6?'#905130':'#532f2e')
       for(let j=-2;j<=2;j++) oval(j*12,-18,3,3,'#412a2d')
     } else if (kind==='station') station(art)
+    else if (kind==='signal') signal(art,0)
     else if (kind==='tent') tent(art)
     else if (kind==='elder_tree') { c.scale(.7,.7); elderTree(art) }
     else {
@@ -234,7 +238,7 @@ function loadArea(z) {
   return cache.get(z)
 }
 function title(z) {
-  return index.zones[z] || index.rooms[z-index.zones.length]
+  return index.zones[z] || index.rooms[z-index.zones.length] || '远方'
 }
 function changeRegion(z) {
   requested=z
@@ -778,6 +782,29 @@ function throwEffect(c,f,t) {
   c.restore()
 }
 
+// 画面边缘标记（故事目标、队友箭头）要留在的区域和要躲开的 HUD：摇杆、右下角动作按钮、小地图、顶栏按钮。
+// 直接量 DOM，桌面、手机、电视和同屏半屏的布局都不用另写。量 DOM 会强制重排，每 250 ms 才重新量一次。
+// 区域取 #ui 的范围：平时是整个窗口，同屏合屏时是自己那半边。结果是 CSS 像素，画的时候再换成世界坐标。
+let hudEdges=null, hudEdgesAt=-1e9
+function hudLayout() {
+  const at=performance.now()
+  if(at-hudEdgesAt<250 && hudEdges) return hudEdges
+  hudEdgesAt=at
+  const box=r=>[r.left,r.top,r.right,r.bottom]
+  const area=$('ui')?.getBoundingClientRect()
+  const avoid=[]
+  for(const el of document.querySelectorAll('#ui button, #ui .stick, #wildFocus, #requestBar, #nav button')){
+    if(el.closest('dialog') || el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility==='hidden') continue
+    const r=el.getBoundingClientRect()
+    if(r.width && r.height) avoid.push(box(r))
+  }
+  return hudEdges={safe:area?.width && area?.height?box(area):[0,0,innerWidth,innerHeight],avoid}
+}
+function edgeRoom(view) {
+  const {safe,avoid}=hudLayout(), k=view.w/innerWidth
+  const world=([l,t,r,b])=>[view.x+l*k,view.y+t*k,view.x+r*k,view.y+b*k]
+  return {safe:world(safe),avoid:avoid.map(world)}
+}
 export function draw(c,s,me,w,h,t) {
   const {sprite,hero,oval,line,rect,rnd} = art
   if(region!==s.players[me].region) {
@@ -943,10 +970,11 @@ export function draw(c,s,me,w,h,t) {
       sprite(id,0,0,p.face,p.moving?'Walk':'Idle',size*(p.scale||1),undefined,!!p.shiny)
       c.restore()
     }])
-    // 第一章：走失的小枫跟在带它的人身后另一侧。
-    const escort=s.scene.trip?.escort
-    if(escort && escort[1]===i && ids[escort[0]]){
-      const [ex,ey]=smooth('escort',a+(i?-20:20)-Math.sin(angle)*14,b+8+Math.cos(angle)*12,blend*.35)
+    // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
+    const trip=s.scene.trip
+    const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
+    if(escort && ids[escort[0]]){
+      const [ex,ey]=smooth('escort'+i,a+(i?-20:20)-Math.sin(angle)*14,b+8+Math.cos(angle)*12,blend*.35)
       objects.push([ey,()=>sprite(ids[escort[0]],ex,ey,p.face,p.moving?'Walk':'Idle',.62)])
     }
     if(p.moving && !indoor && !p.sneak && t-stepAt[i]>.26){
@@ -1009,6 +1037,7 @@ export function draw(c,s,me,w,h,t) {
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false})
   if(!indoor && wet)fx.rain(c,view,dt,wet)
   const tv=document.documentElement.classList.contains('tv')
+  const room=edgeRoom(view)
   // 故事目标：在画面里时头顶一个红色「!」，跑出画面（或在别的区域）时画面边缘一个红色箭头。
   const gp=goalPoint(s.scene.goal,region,map.gates)
   if(gp){
@@ -1016,7 +1045,7 @@ export function draw(c,s,me,w,h,t) {
     if(gp.x>x-20 && gp.x<x+w+20 && gp.y>y && gp.y<y+h+50) goalBadge(c,gp.x,gp.y-(gp.here?0:12),t)
     const label='! '+(gp.here?s.scene.goal.name+' '+Math.round(Math.hypot(gp.x-pos[me][0],gp.y-pos[me][1])/16)+'m':'去'+title(gp.to))
     // 本区目标按头顶感叹号的位置算，感叹号露在画面里就不再画箭头。
-    edgeArrow(c,view,gp.x,gp.here?gp.y-30:gp.y,'#ff6b5c',label,t,tv)
+    edgeArrow(c,view,gp.x,gp.here?gp.y-30:gp.y,'#ff6b5c',label,t,tv,room)
   }
   // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
   s.players.forEach((p,k)=>{
@@ -1025,7 +1054,7 @@ export function draw(c,s,me,w,h,t) {
     if(couch || s.solo || k===me || !p || p.offline || p.region!==region || !pos[k]) return
     const [a,b]=pos[k]
     const meters=Math.round(Math.hypot(a-x-w/2,b-y-h/2)/16)
-    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||'队友')+' '+meters+'m',t,tv)
+    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||'队友')+' '+meters+'m',t,tv,room)
   })
   if(t-arrivalAt<.32) {
     c.globalAlpha=clamp(1-(t-arrivalAt)/.32,0,1)
@@ -1088,7 +1117,7 @@ export function updateBattle(a) {
 // The same sheet hosts the party, the regional guide and the trainer's private album.
 const elements={water:'水',fire:'火',electric:'电',rock:'岩石',ground:'地面',grass:'草',ice:'冰',steel:'钢',
   ghost:'幽灵',dark:'恶',psychic:'超能',poison:'毒',fighting:'格斗',normal:'一般',dragon:'龙',flying:'飞行',bug:'虫',fairy:'妖精'}
-const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调查',story:'往事'}
+const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调查',story:'往事',hook:'车站'}
 let group='team', detail=-1
 function imageTag(k,shiny=false){
   return '<canvas class="monIcon'+(shiny?' shiny':'')+'" data-form="'+k+'" width="48" height="48"></canvas>'
@@ -1167,6 +1196,7 @@ function showCrew(){
 function sheetAction(id,action,value){
   if($(id))$(id).onclick=()=>{ $('fieldSheet').close();send(action,value) }
 }
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 function guide(tab='local'){
   const a=state.scene.trip,stats=a.stats
   if(!$('fieldSheet').open)send('axis',[0,0])
@@ -1230,6 +1260,7 @@ function guide(tab='local'){
     body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>出发那天 · 潮汐镇</strong></div>'+
       '<p>'+a.visited.filter(z=>z<index.zones.length).length+' / '+index.zones.length+' 区域　'+stats.battles+' 场战斗　'+stats.coops+' 次合作　'+stats.rescues+' 次救援</p>'+
       '<div class="medals">'+['浪花徽章','风铃徽章','枫叶徽章'].map(v=>'<span class="'+(a.badges.includes(v)?'won':'')+'">'+(a.badges.includes(v)?'◆ ':'◇ ')+v+'</span>').join('')+'</div>'+
+      (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
     art.photo($('pairPhoto'),state.players,[0,0],false)
@@ -1237,7 +1268,7 @@ function guide(tab='local'){
   if(!$('fieldSheet').open)$('fieldSheet').showModal()
 }
 function guideKey(a){
-  return [a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 function tripUpdate(a){
   const sheet=$('fieldSheet'), point=a.point, v=a.invited

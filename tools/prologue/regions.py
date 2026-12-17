@@ -63,11 +63,22 @@ ZONES = [
          wild=(6,10), sign=(30,22), chapter=1, grid=(1,-1), night_key='mistmoth',
          nooks=[(4,3,3,2,5,5,'T'),(58,34,2,2,58,33,'R')]),
     dict(id='orchard_slope', name='果园坡', seed=13, density=2.9, shape='hedges',
-         wild=(6,10), sign=(30,22), chapter=1, grid=(2,-1),
+         wild=(6,10), sign=(30,22), chapter=1, grid=(2,-1), night_key='mistmoth',
          nooks=[(55,40,2,2,55,39,'T'),(6,40,2,2,8,40,'R')]),
     dict(id='maple_bridge', name='枫桥镇', seed=14, density=2.5, layout='station', town=True,
-         wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2), landmarks=[(32,13,'station')],
+         wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2), night_key='venonat', night_perch=(32,15),
+         # 车站原来是不能进的地标（landmarks）；第二章起它就是 room.maple_station 的门面，占格和画法都不变。
          nooks=[(55,40,2,2,55,39,'T')]),
+    # ---- 第二章（M2）：柿子巷、铁道旁荒地。见 docs/content_expansion_plan.md「M2 · 第二章」。----
+    #   dusk_key   黄昏（16–20 点）更容易刷出的物种（柿子巷的纸鹤灵），其余时间抽到就重抽
+    #   night_perch 夜行物种（night_key）只在这一格附近出生：旧信号塔下的钟表鸮、枫桥站门口的毛球
+    #   layout     lane 柿子巷：一条东西向的主街，两边柿子树；railyard 荒地：一段东西向的旧铁轨
+    dict(id='persimmon_lane', name='柿子巷', seed=15, density=2.6, layout='lane', town=True,
+         wild=(8,11), sign=(27,27), chapter=2, grid=(3,-2), night_key='murkrow', dusk_key='origrane',
+         nooks=[(56,40,2,2,56,39,'T')]),
+    dict(id='railside_waste', name='铁道旁荒地', seed=16, density=2.3, stone=True, layout='railyard',
+         wild=(9,12), sign=(28,21), chapter=2, grid=(3,-1), night_key='clockowl', night_perch=(20,19),
+         nooks=[(6,6,2,2,8,6,'R'),(55,40,2,2,55,39,'R')]),
     # ---- 第三章（M3）：常青深林、古树之心、风蚀石阵、沙下回廊。见 docs/content_expansion_plan.md「M3 · 第三章」。----
     # 都挂在家乡西边：常青林西、雾松林西、岩岸西各有一条路，不经过第一、二章也走得到。
     # 新地形 shape：grove 古树下的空地、stones 风蚀石环、pillars 地下回廊的石柱。
@@ -103,6 +114,12 @@ ROOM_TABLE = [
      '登记簿上一行一行写着名字：翅膀擦伤的孵巢鸟、走丢三天的枫铃鼠、被雨淋病的蘑伞蛙……\n'
      '每一行最后都写着同一句：「养好了，送它回家。」'),
     ('room.maple_gym','maple_bridge',40,20,'red','枫桥道馆','便当菜单','菜单最下面用红笔写着：「两个人吃饭才香。双人套餐，第二份半价。」'),
+    # 第二章：枫桥站（就是枫桥镇北边那座红瓦站房）、荒地里的旧信号塔、柿子巷七号（阿禾家）。
+    ('room.maple_station','maple_bridge',32,13,'station','枫桥站','候车时刻表',
+     '时刻表最下面一行用铅笔描过好多遍：「末班 18:10」。旁边画着一粒小小的栗子。'),
+    ('room.signal_tower','railside_waste',20,20,'signal','旧信号塔','扳道日志',
+     '最后一页写着：「这条线停运了。信还会送到这儿来，先替它们收着。」'),
+    ('room.lane_seven','persimmon_lane',40,21,'red','柿子巷七号','门牌','「7」字缺了一角，边上有几道小小的牙印。'),
     # 第三章：两座道馆，顺序随意。
     ('room.sandstone_gym','wind_stones',41,18,'cave','沙岩道馆','发掘记录',
      '记录本的第一页写着：「石头生来就是石头。我们只是把它从沙里请出来。」\n下面一行字被划掉了，还能看清半句：「……也许它不想出来。」'),
@@ -154,6 +171,9 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
     ('maple_wood','north_wind','北山垭口',SOUTH), ('mist_pines','maple_wood','松枫小径',(59,8),(6,42)),
     ('orchard_slope','moonview_cave','果园石阶',SOUTH), ('maple_wood','orchard_slope','枫果小道',EAST),
     ('maple_bridge','orchard_slope','车站坡道',SOUTH), ('maple_wood','maple_bridge','枫桥',(57,6),(6,41)),
+    # 第二章：柿子巷在枫桥镇东；铁道旁荒地在柿子巷南，再往南过旧铁路桥就是赤岩谷北口。
+    ('maple_bridge','persimmon_lane','柿子巷口',EAST), ('persimmon_lane','railside_waste','铁道小路',SOUTH),
+    ('railside_waste','red_rock_valley','旧铁路桥',SOUTH),
     # 第三章：常青林西、雾松林西、岩岸西三条路进来；四片新区域之间也互相连通，任意顺序都走得到。
     ('deepwood','evergreen_wood','林间深径',EAST), ('elder_heart','deepwood','深林北径',SOUTH),
     ('elder_heart','mist_pines','根桥',EAST), ('wind_stones','rocky_shore','西崖沙道',EAST),
@@ -256,6 +276,30 @@ def station(rows,pave):
         pave(37,y)
 
 
+def lane(rows,pave):
+    """柿子巷：一条东西向的主街（第 24 行），中间一条南北小巷，两边隔几户种一棵柿子树。"""
+    for y in range(14,35):
+        for x in range(6,58):
+            rows[y][x]='=' if y==24 or (x==32 and y>=17) else '.'
+    for x in range(3,61):
+        pave(x,24)
+    for x,y in [(12,21),(20,21),(28,21),(46,21),(52,21),(14,27),(22,27),(36,27),(44,27),(52,27)]:
+        rows[y][x]='T'
+
+
+def railyard(rows,pave):
+    """铁道旁荒地：一段东西向的旧铁轨（第 30～32 行）贯穿全图，中间有一处道岔台。"""
+    for y in range(29,34):
+        for x in range(3,WIDTH-3):
+            rows[y][x]='.'
+    for y in range(26,29):
+        for x in range(40,49):
+            rows[y][x]='.'
+    # 旧信号塔门口一条碎石小路接到中央路口。
+    for x in range(20,33):
+        pave(x,22)
+
+
 def carve(rows,x,y,w,h,ox,oy,wall):
     """挖一个小角落：内部 w×h 的空地，四周一圈树或岩石，只在 (ox, oy) 留一个口子（场景技能的障碍就放在这儿）。
     口子外面那一格也清成空地，保证能从外面走到口子跟前。"""
@@ -301,8 +345,12 @@ def landscape(z):
             pave(x,32)
     if ZONES[z].get('layout')=='station':
         station(rows,pave)
+    elif ZONES[z].get('layout')=='lane':
+        lane(rows,pave)
+    elif ZONES[z].get('layout')=='railyard':
+        railyard(rows,pave)
     for x,y,k in buildings:
-        size=1 if k in ('mill','light') else 3 if k in ('station','elder_tree') else 2
+        size=1 if k in ('mill','light','signal') else 3 if k in ('station','elder_tree') else 2
         for yy in range(y-2,y+1):
             for xx in range(x-size,x+size+1):
                 rows[yy][xx]='#'
@@ -347,6 +395,16 @@ FURNITURE = [
      ('孵蛋箱',7,6,3,1,'稻草铺得软软的，中间空着一个蛋的位置。')],
     [('便当柜台',1,3,3,1,'玻璃柜里摆着两份一模一样的枫叶便当。'),('长凳',7,6,3,1,'两个坐垫挨在一起，中间放着一副筷子。'),
      ('票价牌',8,3,2,2,'「枫桥 → 潮汐镇　末班 18:10　首班 6:10」')],
+    # 第二章：枫桥站、旧信号塔、柿子巷七号。
+    [('时刻表',1,3,2,1,'早班、午班、末班，一天三趟。每一趟旁边都被小爪子按过一个灰印。'),
+     ('行李架',8,3,2,1,'架子上放着一只没人认领的小饭盒，盖子擦得亮亮的。'),
+     ('候车长椅',6,7,3,1,'椅面中间被晒得发白，正好是一只猫蜷起来的大小。')],
+    [('扳道杆',1,3,3,1,'铁杆上缠着布条。扳一下，楼下传来「咔嗒」一声。'),
+     ('信号灯',8,3,2,2,'红灯、绿灯都蒙着灰，只有一盏小黄灯还亮着。'),
+     ('楼梯',1,6,2,2,'楼梯通往塔顶，台阶上落着几根深蓝色的羽毛。')],
+    [('饼干盒柜',1,3,2,2,'柜子上摆着一个铁皮饼干盒，盒盖上贴着一张小栗子的贴纸。'),
+     ('柿子篮',8,3,2,1,'篮子里的柿子晒得软软的，最上面那颗被谁偷咬了一口。'),
+     ('小饭桌',7,6,2,1,'桌上摆着两副碗筷。一副是大人的，一副小小的，碗底画着栗子。')],
     [('发掘台',1,3,3,1,'沙盘里半埋着一只陶俑的手，手指上还缠着一圈细麻绳。'),('拓片架',8,3,2,3,'墙上挂满碑文拓片，同一段文字拓了七遍，每一遍都不太一样。'),
      ('工具箱',7,6,3,1,'小铲子、毛刷、放大镜，每一件都擦得发亮。')],
     [('苗圃',1,3,3,2,'一排小树苗，每盆插着木牌。最边上那盆只有土，木牌上写着「还在想」。'),('树桩桌',7,6,3,1,'年轮一圈一圈，有人在最里面那圈画了个笑脸。'),
@@ -440,6 +498,12 @@ LOOKS = {
                           music=dict(family='forest', variant='bright')),
     'maple_bridge': dict(land='#b9b47c', maple='some', particles='leaves', tufts=True, decor='station',
                          music=dict(family='town', variant='station')),
+    # 第二章：黄昏色的小巷（手风琴加远处汽笛）、铁轨边的碎石荒地（山地的平缓变体，夹铁轨节奏）。
+    #   rails  铁轨所在的地图行（枫桥镇是第 7 行，荒地是第 30 行），客户端在这几行画枕木和钢轨
+    'persimmon_lane': dict(land='#c2a878', boulder='#8a6a52', persimmon=True, particles='leaves', tufts=True,
+                           decor='lane', detail='leaves', music=dict(family='town', variant='dusk')),
+    'railside_waste': dict(land='#a49a7c', rock='#7d7466', boulder='#7a6e62', decor='rails', rails=30,
+                           detail='pebbles', particles='spray', music=dict(family='mountain', variant='rails')),
     # 第三章：低音密林（deep）、古树竖琴（harp）、town 调式加风声的遗迹（ruins）、回声加沙漏声的回廊（sandglass）。
     'deepwood': dict(land='#4f8051', water='#2f6f6a', boulder='#6f6a58', pine=True, particles='fireflies',
                      mist=True, detail='mushroom-purple', music=dict(family='forest', variant='deep')),

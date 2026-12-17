@@ -7,6 +7,7 @@ from field_data import POOLS, CRUSH_GAP
 from journey import SPOTS, STEPS, heading
 from regions import ZONES
 import chapter1
+import chapter2
 import chapter3
 
 # 站在路牌这么近（像素）就能直接查看，否则先走过去。
@@ -160,20 +161,22 @@ class Signposts:
     def goal(self, i):
         """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。
 
-        在第一、三章的区域（含帐篷、道馆）里时，先指本章的目标；家乡的目标都做完了，接着指第一章，再指第三章。"""
+        在第一章的区域（含帐篷、道馆）里时，先指第一章的目标；家乡的目标都做完了也接着指第一章。
+        第二章的区域和枫桥站里先指第二章的目标；第三章的区域（含两座道馆）里先指第三章的目标。"""
         z = self.players[i]['region']
         home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
-        ch1 = self.ch1_goals(i)
-        ch3 = self.ch3_goals(i)
-        chapter = ZONES[home].get('chapter')
-        local = ch3 if chapter == 3 else ch1 if chapter == 1 else []
-        k = local[0] if local else None
+        ch1, ch2, ch3 = self.ch1_goals(i), self.ch2_goals(i), self.ch3_goals(i)
+        chapter = 2 if z == chapter2.STATION else ZONES[home].get('chapter')
+        # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章。
+        k = ch3[0] if ch3 and chapter == 3 else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
         k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None) \
-            or (ch3[0] if ch3 else None)
+            or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None)
         if not k:
             return None
         if k in chapter1.GOALS and k not in chapter3.GOALS:
             k = self.ch1_goal_spot(i, k)
+        elif k in chapter2.GOALS:
+            k = self.ch2_goal_spot(i, k)
         elif k in chapter3.GOALS:
             k = self.ch3_goal_spot(i, k)
         s = SPOTS[k]
