@@ -1005,6 +1005,19 @@ class Text(Helpers, unittest.TestCase):
         furniture = json.dumps(FURNITURE[[r[0] for r in ROOM_TABLE].index('room.shipwright')], ensure_ascii=False)
         self.assertNotIn('徽章', furniture)
 
+    def test_ashore_text_matches_where_he_stands(self):
+        # 评审 W1：阿岸挪到了工具墙下，离船台 4 格以上；文字不能再说他「正在给小渔船补船底」。
+        s = journey.SPOTS['ashore']
+        room = FURNITURE[[r[0] for r in ROOM_TABLE].index('room.shipwright')]
+        box = {name: (x, y, w, h) for name, x, y, w, h, _ in room}
+        def gap(name):
+            x, y, w, h = box[name]
+            return max(x - s['x'], s['x'] - (x + w - 1), 0) + max(y - s['y'], s['y'] - (y + h - 1), 0)
+        self.assertLessEqual(gap('工具墙'), 2)
+        self.assertGreater(gap('船台'), 2)
+        self.assertIn('工具墙', chapter4.ASHORE)
+        self.assertNotIn('正在给一条小渔船补船底', chapter4.ASHORE)
+
     def test_web_client_has_no_forbidden_words(self):
         for path in sorted((Path(__file__).parent / 'web').glob('*.js')):
             # 「实验台」是第一章研究所的家具名，不是剧情文字。
