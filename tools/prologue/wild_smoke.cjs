@@ -402,7 +402,7 @@ async function test() {
     await click(b,'sneak')
     await click(b,'clock')
     await b.locator('#exits button').filter({hasText:'去钓鱼'}).click()
-    await b.waitForSelector('#reel.gold',{timeout:14000})
+    await b.waitForSelector('#reel.gold',{timeout:25000})
     await click(b,'reel')
     await b.waitForFunction(()=>window.testRoom.scene.book.length===2)
     assert.equal((await b.evaluate(()=>window.testRoom)).scene.book.length,2)

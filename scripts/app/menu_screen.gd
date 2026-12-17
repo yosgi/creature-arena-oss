@@ -104,6 +104,12 @@ func _ready() -> void:
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		solo_requested.emit())
+	# 故事冒险（开放世界，/prologue/）：网页版才有，点了跳到那个页面。
+	if OS.has_feature("web"):
+		var story_button := _entry(col, "StoryAdventure", "menu.story", "menu.story.hint", UiStyle.GOLD)
+		story_button.pressed.connect(func() -> void:
+			ui_sound.emit("ui_click")
+			JavaScriptBridge.eval("window.location.assign('prologue/')", true))
 	var training_button := _entry(col, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
 	training_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
