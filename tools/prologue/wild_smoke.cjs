@@ -27,6 +27,9 @@ const play=async (p,index)=>{
   await p.waitForSelector('#atlas')
 }
 async function test() {
+  // 屋子的运行时下标 = 野外片数 + 在 ROOM_TABLE 里的位置（第一章追加了野外，屋子整体后移）。
+  const OUT=(await (await fetch(url+'info.json')).json()).field.zones.length
+  const LAB=OUT, PHOTO=OUT+1, TACKLE=OUT+2
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
   try {
     const a=await screen(browser,false), b=await screen(browser,true)
@@ -42,9 +45,10 @@ async function test() {
         const art=await import('./art.js')
         const places=await import('./places.js')
         const info=await (await fetch('./info.json')).json()
+        const out=info.field.zones.length
         const rooms=await Promise.all(info.field.rooms.map(async (name,n)=>{
-          const data=await (await fetch('./region-'+(12+n)+'.json')).json()
-          return {name,canvas:places.interior(art.palette,12+n,data.furniture)}
+          const data=await (await fetch('./region-'+(out+n)+'.json')).json()
+          return {name,canvas:places.interior(art.palette,n,data.furniture)}
         }))
         const sheet=document.createElement('div')
         sheet.style='display:grid;grid-template-columns:repeat(5,280px);width:1400px;height:596px;position:fixed;z-index:9999;inset:0;background:#122631;color:#ffdfb8;text-align:center;padding:10px 0'
@@ -87,6 +91,10 @@ async function test() {
         assert.deepEqual(errors,[])
         if(await p.locator('#fieldSheet[open]').count())assert(await p.locator('#fieldSheet').evaluate(el=>el.scrollWidth<=el.clientWidth))
       }
+      // 点「手记」里的地点后，服务器让训练家先走到地点旁边，走到了才弹出 #point。
+      // 走路按服务器时钟（每轮固定推进 75ms，实际约 80 像素/秒），沉船湾从网边走到断桅约 13 格、5～6 秒，
+      // 默认 7 秒超时只剩一秒余量，机器一忙就超时。这里按走路时间给足余量。
+      const reach=p=>p.waitForSelector('#point',{timeout:25000})
       await b.waitForSelector('#tripButton')
       await click(b,'wildBook')
       await check(b,'team')
@@ -109,7 +117,7 @@ async function test() {
       await b.waitForSelector('#tripButton')
       await click(b,'tripButton')
       await b.locator('[data-site="tide"]').click()
-      await b.waitForSelector('#point')
+      await reach(b)
       await check(b,'gym')
       await b.locator('[data-resolve="coop"]').click()
       await click(a,'acceptTrip')
@@ -127,7 +135,7 @@ async function test() {
       await click(b,'tripButton')
       await check(b,'nets')
       await b.locator('[data-site="net0"]').click()
-      await b.waitForSelector('#point')
+      await reach(b)
       await check(b,'rescue')
       await b.locator('[data-resolve="help"]').click()
       await b.waitForFunction(()=>window.testRoom.scene.trip.stats.rescues===1)
@@ -138,7 +146,7 @@ async function test() {
       assert(!await b.evaluate(()=>window.testRoom.scene.trip.spots.some(s=>s.id==='net0')))
       await click(b,'tripButton')
       await b.locator('[data-site="bay"]').click()
-      await b.waitForSelector('#point')
+      await reach(b)
       await check(b,'boss')
       console.log('TRIP PASS')
       return
@@ -240,7 +248,7 @@ async function test() {
       await a.waitForTimeout(2700)
       await shot(a,'night')
       await go(a,'旧照相馆')
-      await enter(a,13,0)
+      await enter(a,PHOTO,0)
       await shot(a,'studio')
       await go(a,'出门')
       await enter(a,9,0)
@@ -257,7 +265,7 @@ async function test() {
       await go(b,'芦苇隧道')
       await enter(b,9,1)
       await go(b,'渔具铺')
-      await enter(b,14,1)
+      await enter(b,TACKLE,1)
       await shot(b,'fishshop')
       await go(b,'自助柜台')
       await click(b,'purchase')
@@ -274,15 +282,15 @@ async function test() {
         await p.waitForTimeout(480)
       }
       await b.touchscreen.tap(45,308)
-      await waitRegion(b,12,1)
+      await waitRegion(b,LAB,1)
       await shot(b,'room')
       assert.equal(await a.evaluate(()=>window.testRoom.players[0].region),9)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.wild.length),0)
       await b.touchscreen.tap(195,332)
-      await b.waitForFunction(()=>window.testRoom.scene.finds.includes(12))
+      await b.waitForFunction(lab=>window.testRoom.scene.finds.includes(lab),LAB)
       await shot(b,'clue')
       await b.reload()
-      await waitRegion(b,12,1)
+      await waitRegion(b,LAB,1)
       await b.keyboard.down('s')
       await b.waitForTimeout(1300)
       await b.keyboard.up('s')

@@ -5,7 +5,7 @@ from collections import Counter
 from unittest.mock import patch
 from rooms import Room,join,leave
 from test_growth import Peer
-from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES
+from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
 from encounter import member
 from journey import DUEL
 from field_data import CATALOG
@@ -35,10 +35,12 @@ class Journey(unittest.TestCase):
     def test_points_and_assets(self):
         self.assertEqual(set(CATALOG),set(FORMS))
         for k,s in SPOTS.items():
-            self.assertTrue(route(HOME,center(s['x'],s['y']),s['z'],True),k)
+            # 屋里的地点（第一章的帐篷和道馆）从门口走过去。
+            start=HOME if s['z']<OUTDOORS else center(5,7)
+            self.assertTrue(route(start,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
-        for kind,n in [('boss',5),('elite',12),('legend',5),('gym',2)]:
+        for kind,n in [('boss',6),('elite',14),('legend',5),('gym',3)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_bay_both_orders_and_no_double_claim(self):

@@ -1,0 +1,12 @@
+{
+  "family_id": "pinecurl",
+  "role": "defender",
+  "batch": "chapter1",
+  "forms": {
+    "pinecurl": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bulwark"
+    }
+  }
+}

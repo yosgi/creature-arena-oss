@@ -1,9 +1,11 @@
 // Drawings here share the collision grid in regions.py. The camera is in field.js.
-export function interior(art,region,furniture) {
+// room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
+export function interior(art,room,furniture) {
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
+  // 第一章追加：归巢会帐篷（帆布黄）、枫桥道馆（枫叶红）。
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
-    '#9b632d','#537344','#42845d','#364b63','#635085']
-  const i=region-12, tint=colors[i], dark='#352536', wood='#914c34', light='#fcd585'
+    '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e']
+  const i=room, tint=colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
   const stone=[0,4,9].includes(i)
   return bake(264,240,()=>{
     // Raised floor with a recessed threshold.
@@ -234,13 +236,15 @@ function furnishing(art,[kind,col,row,cols,rows]) {
       }
       glow(a,b+8,56,'#ffb62890')
       break
-    case '面包架': case '长桌': case '长凳': case '药柜': case '标本柜': case '实验台':
+    case '面包架': case '长桌': case '长凳': case '药柜': case '标本柜': case '实验台': case '便当柜台':
       box(wood)
       for(let j=0;j<rows;j++){
         r(x+3,y+4+j*24,w-6,13,'#58333a');r(x+2,y+17+j*24,w-4,2,cream)
         for(let k=0;k<cols;k++) {
           const u=x+10+k*24,v=y+j*24+11
-          if(kind==='面包架'||kind==='长桌') {
+          if(kind==='便当柜台') {
+            r(u-8,v-4,17,9,'#f6efe0');r(u-6,v-2,6,5,'#f2b34a');o(u+4,v,3,3,'#d9433a');r(u-7,v+3,15,1,ink)
+          } else if(kind==='面包架'||kind==='长桌') {
             o(u,v,9,6,'#e99944');for(let m=-1;m<=1;m++)l(u+m*4-1,v-5,u+m*4+2,v-1,cream,2)
           } else if(kind==='长凳') r(u-6,v-5,15,10,'#a3454d')
           else for(let m=-1;m<=1;m++){
@@ -271,6 +275,20 @@ function furnishing(art,[kind,col,row,cols,rows]) {
       box('#f1c983')
       for(let j=0;j<8;j++) o(x+8+rnd(j)*25,y+7+rnd(j+12)*26,6,4,'#69a586')
       l(x+8,y+8,a,b,'#c7402d',2);l(a,b,x+w-7,y+9,'#c7402d',2)
+      break
+    case '帆布床':
+      box('#c9a46a')
+      for(let j=0;j<rows;j++){r(x+3,y+4+j*24,13,12,'#fff3d1');r(x+17,y+3+j*24,w-20,15,'#7c9a6b');l(x+17,y+10+j*24,x+w-3,y+10+j*24,cream)}
+      break
+    case '孵蛋箱':
+      box('#8a5a3a')
+      r(x+3,y+3,w-6,h-8,'#f3d9a4')
+      for(let k=0;k<cols;k++){const u=x+12+k*24;o(u,b,7,8,'#ffffff');o(u-2,b-3,2,2,'#f6c8a8');glow(u,b,18,'#ffd97a66')}
+      break
+    case '票价牌':
+      box('#24453f')
+      r(x+5,y+6,w-10,3,cream);for(let j=0;j<3;j++)r(x+6,y+14+j*9,w-14-j*5,2,'#e9f2d8')
+      o(x+w-10,y+9,3,3,'#e66a3b')
       break
     case '羊毛床':
       box('#e9b970')
@@ -317,9 +335,11 @@ function furnishing(art,[kind,col,row,cols,rows]) {
   }
 }
 
-export function decorations(art,region,t,x,y,w,h,fences) {
+// 野外的天气粒子和装饰按区域外观属性（look，服务端下发）画，不看区域下标。
+export function decorations(art,look,t,x,y,w,h,fences) {
   const {rect,oval,line,rnd}=art
-  if(region===9) {
+  if(look.decor==='station') rails(art,x,y,w,h)
+  if(look.decor==='tide') {
     for(const [col,row,n] of fences) {
       const a=col*24,b=row*24+11
       for(let i=0;i<n*2;i++) {
@@ -346,23 +366,62 @@ export function decorations(art,region,t,x,y,w,h,fences) {
       if(d>0) rect(u,v+1,1,8-Math.abs(d-6),['#bf4d3c','#ffdb75','#357a80'][Math.floor(n/12)%3])
     }
   }
-  const snow=region===1, fire=region===3, fog=region===0, cave=region===2
-  if(fog||cave) {
+  const p=look.particles, snow=p==='snow', fire=p==='embers', leaves=p==='leaves', petals=p==='petals'
+  if(look.mist) {
     for(let i=0;i<8;i++) {
       const a=x+((t*7+rnd(i)*w*1.6)%(w*1.6))-.3*w
       oval(a,y+rnd(i+80)*h,w*.38,12+8*Math.sin(i+t*.3),'#ebfaff0c')
     }
   }
   for(let i=0;i<Math.ceil(w*h/5100);i++) {
-    const u=x+((rnd(i+63)*w+t*6)%w),v=y+((rnd(i+35)*h+t*(snow?20:fire?-16:5)+h*100)%h)
+    const u=x+((rnd(i+63)*w+t*(leaves?14:6))%w),v=y+((rnd(i+35)*h+t*(snow?20:fire?-16:leaves?12:petals?8:5)+h*100)%h)
     if(snow||fire) rect(u,v,2,2,snow?'#fffef7cc':'#ffdd84')
-    else if(fog||cave||region===4||region===5||region===7) {
+    else if(leaves) {
+      // 落叶：左右摆着往下飘。
+      if(i%2) continue
+      const s=Math.sin(t*2+i)*3
+      rect(u+s,v,3,2,['#d9622b','#e8a33a','#b8432e'][i%3]);rect(u+s+1,v-1,1,1,'#ffd27a')
+    } else if(petals) {
+      if(i%3) continue
+      oval(u+Math.sin(t+i)*4,v,2,1,i%2?'#ffe6ef':'#ffffffcc')
+    } else if(p==='fireflies') {
       if(Math.sin(t*1.8+i*8)>.28) {
         oval(u,v,3,3,'#ffffbe40')
         rect(u,v,1,1,'#fffac4')
       }
-    } else if(region>=8) line(u,v,u+4,v-1,'#fffff466')
+    } else if(p==='spray') line(u,v,u+4,v-1,'#fffff466')
   }
+}
+
+// 枫桥镇车站：北边的两条铁轨（地图第 7～9 行），枕木一格一根。
+function rails(art,x,y,w,h) {
+  const {rect}=art
+  const top=7*24, bottom=10*24
+  if(y>bottom || y+h<top) return
+  const a=Math.max(3*24,Math.floor(x/24)*24), b=Math.min(61*24,x+w+24)
+  for(let u=a;u<b;u+=12) rect(u,top+10,6,48,'#6b4a35')
+  for(const v of [top+18,top+48]) {rect(a,v,b-a,3,'#8e98a0');rect(a,v,b-a,1,'#e6edf0')}
+}
+
+// 车站（不能进的大建筑）：红瓦站房、钟和站牌。原点在建筑底边中央。
+export function station(art) {
+  const {rect,oval,line}=art
+  rect(-60,-56,120,56,'#352536');rect(-58,-54,116,52,'#e9d6b0')
+  for(let j=0;j<14;j++) rect(-68+j*1.5,-84+j*2,136-j*3,2,j%3?'#b2462e':'#7e2c22')
+  rect(-14,-30,28,30,'#352536');rect(-12,-28,24,28,'#7b4a33')
+  for(const u of [-46,26]) {rect(u,-42,20,16,'#352536');rect(u+2,-40,16,12,'#9fd3df')}
+  oval(0,-66,9,9,'#352536');oval(0,-66,7,7,'#fff6dc');line(0,-66,0,-71,'#352536');line(0,-66,4,-66,'#352536')
+  rect(-26,-52,52,9,'#24453f');for(let j=0;j<4;j++) rect(-20+j*11,-49,7,3,'#ffe5a2')
+}
+
+// 归巢会帐篷：帆布尖顶，门口挂着小旗。
+export function tent(art) {
+  const {rect,line}=art
+  for(let j=0;j<44;j++) rect(-j*1.1-6,-50+j,j*2.2+12,1,j%8<4?'#e7c27e':'#cf9f5c')
+  rect(-50,-6,100,6,'#8a5a3a')
+  for(let j=0;j<30;j++) rect(-j*.4-2,-30+j,j*.8+4,1,'#5a3a2a')
+  line(0,-50,0,-72,'#5a3a2a',2)
+  for(let j=0;j<8;j++) rect(1,-72+j,12-j*1.4,1,'#d9622b')
 }
 
 export function sign(art,gate,clock) {
@@ -385,57 +444,63 @@ export function sign(art,gate,clock) {
 }
 
 // Details are baked once into visible 8 × 8 chunks.
-export function details(art,z,kind,x,y,noise) {
+export function details(art,look,kind,x,y,noise) {
+  const d=look.detail
   const {rect:r,oval:o,line:l}=art
   const a=x+5+noise(15)*13,b=y+5+noise(19)*13
   if(kind==='~') {
-    if(z===7 && noise(4)<.18) {
+    if(look.pond==='lily' && noise(4)<.18) {
       o(a,b,6,3,'#20565d'); o(a,b-1,6,3,'#6aab53')
       l(a,b-1,a+4,b-3,'#c5d568')
       if(noise(34)<.45) {o(a,b-3,3,2,'#ffcace');r(a-1,b-5,2,2,'#fff59b')}
     }
-    if(z===3) {
+    if(look.pond==='lava') {
       for(let n=0;n<9;n++) r(x+noise(42+n)*19,y+noise(52+n)*23,2+n%4,1,n%2?'#f57526':'#ffa939')
     }
     return
   }
   if(!'.,'.includes(kind)) return
-  if(z===5 && kind===',') {
+  if(d==='wheat' && kind===',') {
     for(let n=0;n<13;n++) {
       const u=x+noise(12+n)*21,v=y+6+noise(44+n)*18
       r(u,v-4,1,5,'#827437');r(u+1,v-6,2,5,'#e9b23e');r(u+2,v-7,1,3,'#fff6ae')
     }
-  } else if(z===1) {
+  } else if(d==='snow') {
     o(a,b,6,3,'#d7eaec');o(a-2,b-1,5,2,'#f8ffff')
-  } else if(z===2 && noise(5)<.32) {
+  } else if(d==='crystal' && noise(5)<.32) {
     o(a,b,5,2,'#392b49')
     for(let n=0;n<3;n++) {r(a-3+n*2,b-3-n,2,4+n,'#998ace');r(a-3+n*2,b-4-n,1,3,'#e0fdff')}
-  } else if(z===3) {
+  } else if(d==='cracks') {
     l(a-5,b-4,a+2,b+1,'#863326');l(a+2,b+1,a-1,b+4,'#813325')
     r(a,b-1,2,1,'#ffa353')
-  } else if((z===0||z===4) && noise(2)<.35) {
+  } else if((d==='mushroom-purple'||d==='mushroom-red') && noise(2)<.35) {
     o(a,b,6,2,'#304e3d58')
     for(let n=0;n<2;n++){
       const u=a+5*n,v=b-n*3
-      r(u,v-3,2,4,'#f5d19c');o(u,v-4,3,2,z===0?'#ae90e3':'#cf5635');r(u-1,v-5,2,1,'#fff7ce')
+      r(u,v-3,2,4,'#f5d19c');o(u,v-4,3,2,d==='mushroom-purple'?'#ae90e3':'#cf5635');r(u-1,v-5,2,1,'#fff7ce')
     }
-  } else if(z===6 && noise(6)<.52) {
+  } else if(d==='daisies' && noise(6)<.52) {
     for(let n=0;n<5;n++){
       const u=x+noise(38+n)*21,v=y+noise(29+n)*20
       r(u,v,1,3,'#447743');r(u-1,v-1,3,2,n%2?'#ffee9d':'#fffdfa')
     }
-  } else if(z===8 || z===11 || z===10) {
+  } else if(d==='pebbles' || d==='driftwood' || d==='shells') {
     if(noise(3)<.18) {
-      const c=z===11?'#935e48':z===10?'#dc7754':'#63606a'
-      if(z===11) {
+      const c=d==='driftwood'?'#935e48':d==='shells'?'#dc7754':'#63606a'
+      if(d==='driftwood') {
         l(a-7,b+2,a+6,b-2,'#633e3a',3);l(a-7,b+1,a+6,b-3,'#daa365')
         l(a,b,a-3,b-4,c,2)
       } else {
-        o(a,b,4,2,c);o(a,b-1,3,2,z===8?'#a19b91':'#ffede1')
+        o(a,b,4,2,c);o(a,b-1,3,2,d==='pebbles'?'#a19b91':'#ffede1')
         r(a,b-3,1,2,c)
       }
     }
-    if(z===10) l(x+2,y+13,x+14,y+9,'#ffe5a288')
+    if(d==='shells') l(x+2,y+13,x+14,y+9,'#ffe5a288')
+  } else if(d==='leaves' && noise(7)<.4) {
+    // 枫树林：地上的落叶。
+    for(let n=0;n<3;n++) r(x+noise(70+n)*20,y+noise(80+n)*20,3,2,['#c9532a','#e39a35','#a8382a'][n])
+  } else if(d==='fruit' && noise(8)<.12) {
+    o(a,b,3,3,'#d9433a');r(a-1,b-2,1,1,'#ffd6c0');r(a,b-4,1,2,'#5d7a3a')
   }
 }
 

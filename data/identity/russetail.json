@@ -1,0 +1,12 @@
+{
+  "family_id": "russetail",
+  "role": "speedster",
+  "batch": "chapter1",
+  "forms": {
+    "russetail": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

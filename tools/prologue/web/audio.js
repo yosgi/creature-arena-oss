@@ -17,6 +17,15 @@ const CYCLE_BARS = 64 // 音乐循环长度（小节）
 export const REGION_FAMILY = ['forest', 'mountain', 'cave', 'cave', 'forest', 'meadow',
   'meadow', 'sea', 'sea', 'town', 'sea', 'sea']
 export const FAMILIES = ['town', 'forest', 'sea', 'cave', 'mountain', 'meadow']
+// 同一族里的变体：在族的风格上改几个参数（服务端的区域外观 look.music.variant 指定）。
+//   autumn  枫树林：木琴琶音、刷子鼓、慢一点、暗一点，像落叶沙沙
+//   bright  果园坡：更快、更亮，木琴分解和弦
+//   station 枫桥镇：小镇风格，每个乐句开头敲一遍车站钟声动机
+export const VARIANTS = {
+  autumn: { bpm: 70, arp: 'marimba', perc: 'brush', bright: 3600, swing: 0.16 },
+  bright: { bpm: 86, lead: 'pluck', arp: 'marimba', perc: 'soft', bright: 5800, swing: 0.08 },
+  station: { chime: [12, 16, 19, 24] },
+}
 export const MODES = ['title', 'field', 'indoor', 'battle', 'boss', 'result', 'fishing']
 export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', 'talk', 'throw', 'wobble',
   'caught', 'escaped', 'knockDown', 'getUp', 'card', 'signature', 'hit', 'victory', 'loss', 'levelUp',
@@ -461,19 +470,23 @@ export function createAudio(opts = {}) {
       family = REGION_FAMILY[s.region] || 'town'
       seedPart = String(s.region)
     } else if (FAMILIES.includes(s.region)) { family = s.region; seedPart = s.region }
+    // 服务端下发的音乐属性优先（新区域不靠下标）。
+    if (s.music && FAMILIES.includes(s.music.family)) family = s.music.family
+    const variant = s.music && Object.hasOwn(VARIANTS, s.music.variant) ? s.music.variant : ''
     const ambient = mode === 'field' || mode === 'fishing' || mode === 'indoor'
     const night = ambient && !!s.night
     const rainLevel = ambient ? (s.rain === 'storm' ? 2 : s.rain ? 1 : 0) : 0
     const styleName = mode === 'field' ? family : mode
+    const fieldVariant = mode === 'field' ? variant : ''
     // 场景键不含雨：下雨只切雨声层，不重启旋律
-    const key = [mode, styleName, seedPart, night ? 'n' : 'd'].join('|')
-    return { mode, family, styleName, seedPart, night, rainLevel, key, indoor: mode === 'indoor' }
+    const key = [mode, styleName, seedPart, night ? 'n' : 'd', fieldVariant].join('|')
+    return { mode, family, styleName, variant: fieldVariant, seedPart, night, rainLevel, key, indoor: mode === 'indoor' }
   }
 
   // 生成一首“歌”：动机、段落、和弦进行都由种子决定，64 小节后才重复
   function makeSong(sc) {
-    const base = STYLES[sc.styleName] || STYLES.town
-    const seed = hash(sc.styleName, sc.seedPart)
+    const base = { ...(STYLES[sc.styleName] || STYLES.town), ...(VARIANTS[sc.variant] || {}) }
+    const seed = hash(sc.styleName + (sc.variant || ''), sc.seedPart)
     const rng = mulberry32(seed)
     const night = sc.night
     const transpose = sc.mode === 'field' ? Math.floor(rng() * 3) - 1 : 0 // 同族区域略微换调
@@ -589,6 +602,10 @@ export function createAudio(opts = {}) {
       for (const off of [0, 1, -1, 2, -2]) if (pcs.has((((m + off) % 12) + 12) % 12)) return m + off
       return m
     }
+
+    // 车站钟声：每个乐句第一小节的开头，四个音一拍一个
+    if (st.chime && phraseBar === 0 && inSec % 8 === 0)
+      st.chime.forEach((x, i) => ev[i * 4].push({ inst: 'bell', midi: st.root + x, len: 6, vel: 0.5 }))
 
     // 和声垫：每小节一个和弦
     ev[0].push({ inst: st.pad, notes: chord.map(x => st.root - 12 + x + (x > 9 ? -12 : 0)), len: 16, vel: 0.5 })

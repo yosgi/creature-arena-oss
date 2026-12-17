@@ -1,9 +1,10 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
 from random import Random
-from regions import MAPS,OUTDOORS,center,cell,clear,route,NAMES,neighbours
+from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,Z,STORM_ZONES
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
-from encounter import member,reward
+from encounter import member,reward,capped
+from growth import level_cap,legend_level
 from trials import Trial
 from formation import suggest,verdict,advice
 
@@ -16,35 +17,57 @@ def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
             key=lambda q:dist(q,(x,y)))
     SPOTS[key]=dict(id=key,z=z,x=x,y=y,name=name,kind=kind,form=form,level=level,**extra)
 
-spot('bay',11,33,36,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
-spot('school',0,32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
-spot('bridge',1,32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
-spot('village',3,33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
-spot('road',5,32,22,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
-spot('tide',9,36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
+spot('bay',Z('shipwreck_bay'),33,36,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
+spot('school',Z('mist_pines'),32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
+spot('bridge',Z('north_wind'),32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
+spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
+spot('road',Z('windmill_meadow'),32,22,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
+spot('tide',Z('tide_town'),36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
      bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
-spot('wind',6,30,28,'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
+spot('wind',Z('ranch'),30,28,'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
      bench=['flaaffy','jolteon'],power=1.2,badge='风铃徽章')
 # 镇上的猫老大是多数人遇到的第一只精英，拉普拉斯本身就耐打。其余用默认倍率。
-ELITE_POWER={9:.6,7:1.2,4:1.6,5:1.7,10:1.7,6:2.1,0:2.4,8:4.2,11:4.4}
-for z,(form,x,y,lv,land,hint) in enumerate([
-    ('umbreon',16,14,6,'ice','树根边落着几根黑色的短毛。'),
-    ('skarmory',44,15,8,'sand','断崖上留下了一片银色的羽毛。'),
-    ('steelix',25,17,9,'sand','矿石上有一条很深的擦痕。'),
-    ('arcanine',41,32,8,'lava','灰烬里有烫脚的爪印。'),
-    ('beedrill',35,20,5,'grass','树洞旁的蜂群越来越密了。'),
-    ('rapidash',45,31,5,'lava','草叶上闪着火星。'),
-    ('heracross',22,33,6,'grass','树皮上有一排角印。'),
-    ('lapras',37,34,7,'water','湖岸传来拖长的歌声。'),
-    ('rhydon',27,30,6,'sand','岸边有一堆刚碎的石块。'),
-    ('persian',23,32,3,'grass','一串湿脚印绕到了灯塔后面。'),
-    ('kabutops',44,29,5,'water','贝壳被整齐地切成了两半。'),
-    ('sableye',27,30,7,'ice','一颗宝石在船底忽明忽暗。')]):
-    spot('elite'+str(z),z,x,y,'隐秘足迹','elite',form,lv,terrain=land,ally=POOLS[z][1],hint=hint,
-         **({'power':ELITE_POWER[z]} if z in ELITE_POWER else {}))
+ELITE_POWER={'tide_town':.6,'starfall_lake':1.2,'evergreen_wood':1.6,'windmill_meadow':1.7,'white_sand':1.7,
+             'ranch':2.1,'mist_pines':2.4,'rocky_shore':4.2,'shipwreck_bay':4.4}
+# 家乡 12 片野外各一只精英，按区域 ID 对应（elite 后面的数字沿用旧下标，是地点 ID 的一部分）。
+for n,(zid,form,x,y,lv,land,hint) in enumerate([
+    ('mist_pines','umbreon',16,14,6,'ice','树根边落着几根黑色的短毛。'),
+    ('north_wind','skarmory',44,15,8,'sand','断崖上留下了一片银色的羽毛。'),
+    ('moonview_cave','steelix',25,17,9,'sand','矿石上有一条很深的擦痕。'),
+    ('red_rock_valley','arcanine',41,32,8,'lava','灰烬里有烫脚的爪印。'),
+    ('evergreen_wood','beedrill',35,20,5,'grass','树洞旁的蜂群越来越密了。'),
+    ('windmill_meadow','rapidash',45,31,5,'lava','草叶上闪着火星。'),
+    ('ranch','heracross',22,33,6,'grass','树皮上有一排角印。'),
+    ('starfall_lake','lapras',37,34,7,'water','湖岸传来拖长的歌声。'),
+    ('rocky_shore','rhydon',27,30,6,'sand','岸边有一堆刚碎的石块。'),
+    ('tide_town','persian',23,32,3,'grass','一串湿脚印绕到了灯塔后面。'),
+    ('white_sand','kabutops',44,29,5,'water','贝壳被整齐地切成了两半。'),
+    ('shipwreck_bay','sableye',27,30,7,'ice','一颗宝石在船底忽明忽暗。'),
+    # 第一章：每片新野外一只（枫桥镇不设）。
+    ('maple_wood','crimsonhart',12,36,11,'grass','树皮上有一圈焦色的角印，摸上去还是暖的。'),
+    ('orchard_slope','strawcaw',12,12,10,'grass','一个稻草人被翻得乱七八糟，帽子不见了。')]):
+    z=Z(zid)
+    spot('elite'+str(n),z,x,y,'隐秘足迹','elite',form,lv,terrain=land,ally=POOLS[z][1],hint=hint,
+         **({'power':ELITE_POWER[zid]} if zid in ELITE_POWER else {}))
+# ---- 第一章（枫树林、果园坡、枫桥镇）。剧情逻辑在 chapter1.py。----
+# 进化故事霸主「守着树洞的獾」：可以直接打，也可以循着蜂蜜味找来蜜果把它引开（STEPS['hollow']）。
+spot('hollow',Z('maple_wood'),12,13,'守着树洞的獾','boss','cragbadger',10,terrain='grass',ally='hollowbadger',power=1.6)
+spot('honey',Z('maple_wood'),20,9,'淌蜜的老枫树')
+spot('fruit',Z('orchard_slope'),43,30,'挂满蜜果的老树')
+# 迷路的伙伴：绕圈的小枫 → 两串脚印 → 小满 → 归巢会帐篷。
+spot('lost_pup',Z('maple_wood'),22,30,'原地绕圈的小伙伴','story','mapleling',transient=True)
+spot('lost_prints0',Z('maple_wood'),30,19,'小小的脚印',transient=True)
+spot('lost_prints1',Z('maple_wood'),36,13,'小小的脚印',transient=True)
+spot('xiaoman',Z('maple_wood'),42,9,'小满','story',transient=True)
+spot('xiaoman_tent',Z('room.homing_tent'),2,6,'小满','story')
+spot('tent_keeper',Z('room.homing_tent'),4,4,'归巢会的苇姨','story')
+spot('hatch_nest',Z('room.homing_tent'),6,6,'孵蛋箱','story')
+# 枫桥镇车站的售票处、站台长椅和枫桥双人道馆由下面的 install_maple() 登记（坐标见 MAPLE_PLACES）。
 # 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
-spot('lamplight',9,30,34,'灯塔下的老电龙','story','ampharos')
-LAMP_ROOMS={16,13,20,17,15,21}   # 灯塔、照相馆、沉船底舱、磨坊、面包房、矿工避难所
+spot('lamplight',Z('tide_town'),30,34,'灯塔下的老电龙','story','ampharos')
+# 小灯要读的旧物：先要灯塔，再凑齐灯塔、照相馆、沉船底舱三处（LAMP_KEY），一共读到四处。
+LAMP_KEY={Z('room.lighthouse'),Z('room.photo_studio'),Z('room.wreck_hold')}
+LAMP_ROOMS=LAMP_KEY|{Z('room.windmill'),Z('room.bakery'),Z('room.miner_shelter')}
 LAMP=('年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴尖的灯一下一下地亮着。',
       '你说起灯塔里的救援日志。电龙转过头，用鼻子碰了碰你的口袋，又回去看海。',
       '它一直盯着太阳，好像在等天黑。',
@@ -53,15 +76,17 @@ LAMP=('年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴�
 LAMP_END=('远处的海面上，好像有一点光回应了一下。也许只是浪花。'
           '电龙把一枚褪色的救援队徽章放进你手心。背面刻着两个字：白川。')
 for n,(x,y) in enumerate([(26,36),(36,38),(44,36)]):
-    spot('net'+str(n),11,x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
+    spot('net'+str(n),Z('shipwreck_bay'),x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
 for row in [
-    ('desk',0,36,29,'歪斜的课桌'),('photo',0,29,22,'撕掉一角的照片'),
-    ('stone',1,26,34,'废弃石料场'),('timber',1,40,32,'倒下的松树'),
-    ('well',3,24,20,'没有倒影的井'),('flowers',3,40,32,'重复落下的花束'),
-    ('flute',5,36,23,'磨坊外的竹笛'),('nest',4,36,21,'嗡嗡作响的蜂巢'),
-    ('spring',7,30,33,'发黑的泉眼'),('reed',9,30,26,'芦苇中的小包'),
-    ('rock',8,30,24,'松动的岩壁'),('lamp',2,34,26,'熄灭的矿灯'),('ford',7,33,26,'漂浮的木桶')]:
-    spot(*row)
+    ('desk','mist_pines',36,29,'歪斜的课桌'),('photo','mist_pines',29,22,'撕掉一角的照片'),
+    ('stone','north_wind',26,34,'废弃石料场'),('timber','north_wind',40,32,'倒下的松树'),
+    ('well','red_rock_valley',24,20,'没有倒影的井'),('flowers','red_rock_valley',40,32,'重复落下的花束'),
+    ('flute','windmill_meadow',36,23,'磨坊外的竹笛'),('nest','evergreen_wood',36,21,'嗡嗡作响的蜂巢'),
+    ('spring','starfall_lake',30,33,'发黑的泉眼'),('reed','tide_town',30,26,'芦苇中的小包'),
+    ('rock','rocky_shore',30,24,'松动的岩壁'),('lamp','moonview_cave',34,26,'熄灭的矿灯'),
+    ('ford','starfall_lake',33,26,'漂浮的木桶')]:
+    key,zid,*rest=row
+    spot(key,Z(zid),*rest)
 LEGENDS={
     'raikou':('雷云下的影子','雷声刚落，它已经站在了高处。身上的电光把雨丝照得发白。'),
     'entei':('热浪里的影子','地面烫得冒烟。炎帝低吼一声，火山灰从它脚边腾了起来。'),
@@ -69,10 +94,52 @@ LEGENDS={
     'mew':('林间的粉色光点','一团粉色的光绕着你转了一圈。梦幻歪着头，好像在等你说点什么。'),
     'ho-oh':('晨光里的彩虹','天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。'),
 }
-for key,z,x,y,land in [('raikou',5,26,26,'electric'),('entei',3,30,28,'lava'),
-                       ('suicune',7,26,35,'water'),('mew',0,30,27,'grass'),('ho-oh',9,27,31,'lava')]:
-    spot(key,z,x,y,LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
+# 传说的等级按徽章档位走（progression.json 的 legend_tiers，见 growth.legend_level）：
+# 雷公、炎帝、水君始终 10 级；2 枚徽章以后梦幻升到 14 级、凤王升到 13 级（凤王 14 级时探针单人胜率只有 33%）。
+# 2 枚以下全部和原来一样是 10 级。
+for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei','red_rock_valley',30,28,'lava'),
+                         ('suicune','starfall_lake',26,35,'water'),('mew','mist_pines',30,27,'grass'),
+                         ('ho-oh','tide_town',27,31,'lava')]:
+    spot(key,Z(zid),x,y,LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
          **({'power':{'entei':2.8,'mew':1.6}[key]} if key in ('entei','mew') else {}))
+
+# ---- 枫桥双人道馆（第一章收尾，见 docs/content_expansion_plan.md M1）----
+# 馆主是车站便当铺的双胞胎：姐姐阿穗、弟弟阿麦，信条「两个人吃饭才香」。
+# 阿穗领衔：红枫鹿的进化形炽枫鹿 Lv12，替补孵巢鸟、啄木小鹟 Lv10；阿麦带一只枫铃鼠坐第二席。
+# 这座道馆只能两人一起打（duo）：双人时两位玩家都出牌，单人由 AI 同伴（劲敌）接第二席，
+# 走的是 Trial 现成的合作席位（solo 时第二席自动托管）。
+# 倍率由 balance_report.py --battles --only=maple 定：2v2 里玩家方有 6 只、馆方 4 只，1.25 起步时两种都是 100%。
+# 探针（24 种子 × 4 组首发）：2.6 → 单人 100%；3.5 → 单人 88%、合作 92%；3.7 → 单人 75%、合作 82%。
+# 单人（AI 第二席）和合作只差第二席低两级，胜率几乎一样，单人 50～75% 和合作 ≥90% 不能同时满足；
+# 取 3.5，保住合作的下限，单人偏易。见 docs/content_expansion_plan.md M1 道馆。
+MAPLE_GYM=dict(name='枫桥双人道馆',kind='gym',form='emberstag',level=12,terrain='grass',
+               bench=['nestkeeper','tapwren'],bench_level=10,ally='mapleling',ally_level=10,ally_power=1.0,
+               power=3.5,badge='枫叶徽章',duo=True)
+# 枫桥镇的两处钩子：拿到枫叶徽章后，售票处发回程票，站台长椅可以约劲敌战。
+# 钩子完成的标志：纪念册里有对应的一页。
+MAPLE_KEEPSAKE={'ticket_booth':'return_ticket','station_bench':'bench_duel'}
+MAPLE_HOOKS={'ticket_booth':dict(name='售票处',kind='hook',form=''),
+             'station_bench':dict(name='站台长椅',kind='hook',form='')}
+# 三处地点的坐标：道馆在 room.maple_gym 里，售票处和长椅在枫桥镇北边的车站前。
+MAPLE_PLACES={'maple':('room.maple_gym',5,4),'ticket_booth':('maple_bridge',30,15),
+              'station_bench':('maple_bridge',36,15)}
+
+
+def install_maple(places=None):
+    """把枫桥三处地点登记进 SPOTS。区域还没画出来的跳过；返回登记了哪些。"""
+    from regions import REGION_INDEX
+    done=[]
+    for key,(rid,x,y) in (places or MAPLE_PLACES).items():
+        if rid not in REGION_INDEX:continue
+        content=dict(MAPLE_GYM if key=='maple' else MAPLE_HOOKS[key])
+        name,kind,form=content.pop('name'),content.pop('kind'),content.pop('form')
+        level=content.pop('level',0)
+        spot(key,Z(rid),x,y,name,kind,form,level,**content)
+        done.append(key)
+    return done
+
+
+install_maple()
 # 精英不会站在第一处足迹上。每只沿两处新痕迹走到藏身处，等它现身后才能挑战。
 # 文案依次为：第二处痕迹、第三处痕迹、藏身处、现身，最后一项是现身条件未满足时的提示。
 TRAIL_TEXT={
@@ -103,14 +170,26 @@ TRAIL_TEXT={
     'elite11':('船板上有一排小小的爪印，爪尖划过的地方闪着微光。','几颗碎宝石散在礁石上，像是被谁啃过。',
                '破船的阴影里，两点光一明一灭。','勾魂眼咧嘴笑着，从船底的阴影里探出头来。',
                '阴影里只有海水的声音。那点光要等入夜才看得清。'),
+    'elite12':('落叶被踩出一条小径，几片叶子边上焦得发卷。','又一棵树上留着角印，这次更高，焦痕冒着淡淡的烟。',
+               '林子最深处的空地上，落叶红得发亮，像一小片还没熄的火。','落叶下站起一头成年红枫鹿。它的角像燃烧的枫枝，静静地看着你。',''),
+    'elite13':('地上散着几根稻草，一路拖向果树后面。','树枝上挂着一顶小草帽，被啄出了好几个洞。',
+               '一排果树下，几只稻草鸦围成一圈，中间那只披着最大的稻草披肩。','稻草鸦首领张开翅膀，叼着一顶草帽跳到你面前。',''),
 }
 # 现身条件：night 夜里，tide 退潮。其余随时可以等。
 TRAIL_WHEN={'elite0':'night','elite10':'tide','elite11':'night'}
 TRAIL_STAY=(7,3.5)
 # 藏身处靠近什么：~ 水边，T 树丛，R 岩石。
 TRAIL_COVER={'elite0':'T','elite1':'R','elite2':'R','elite3':'R','elite4':'T','elite5':'T','elite6':'T',
-             'elite7':'~','elite8':'R','elite9':'TF','elite10':'~','elite11':'~'}
+             'elite7':'~','elite8':'R','elite9':'TF','elite10':'~','elite11':'~','elite12':'T','elite13':'T'}
 COMPASS=['东','东南','南','西南','西','西北','北','东北']
+# 第一章由 chapter1.py 接管面板的地点（和 chapter1.STORY 一致；这里写一份，免得互相导入）。
+# 售票处和站台长椅是道馆的钩子（kind='hook'，见 hook_text），不归 chapter1.py。
+CH1_STORY={'lost_pup','lost_prints0','lost_prints1','xiaoman','xiaoman_tent','tent_keeper','hatch_nest'}
+
+
+def place_name(z):
+    """野外或屋子的名字（剧情地点也可能在屋里）。"""
+    return NAMES[z] if 0<=z<OUTDOORS else ROOMS[z-OUTDOORS][4]
 
 
 def heading(a,b):
@@ -150,11 +229,15 @@ def plan_trail(key):
     return points
 
 
-TRACKS=[
-    ['bay','潮汐暗道',11,7],['bridge','山脊石桥',1,3],['road','牧场山径',5,6],
-    ['village','褪色的古道',3,0],['school','放学小路',0,5],
-    ['rock','穿岩隧道',8,2],['lamp','矿灯小径',2,1],['ford','浅水航道',7,10]]
+TRACKS=[[key,name,Z(a),Z(b)] for key,name,a,b in [
+    ['bay','潮汐暗道','shipwreck_bay','starfall_lake'],['bridge','山脊石桥','north_wind','red_rock_valley'],
+    ['road','牧场山径','windmill_meadow','ranch'],['village','褪色的古道','red_rock_valley','mist_pines'],
+    ['school','放学小路','mist_pines','windmill_meadow'],['rock','穿岩隧道','rocky_shore','moonview_cave'],
+    ['lamp','矿灯小径','moonview_cave','north_wind'],['ford','浅水航道','starfall_lake','white_sand']]]
 DUEL=dict(id='duel',kind='duel',name='劲敌对战')
+# 枫桥站台长椅上约的劲敌战：规则和手记里的「劲敌对战」一样，只是真实胜负另记进纪念册。
+BENCH_DUEL=dict(id='bench_duel',kind='duel',name='站台长椅的劲敌战')
+DUELS={'duel':DUEL,'bench_duel':BENCH_DUEL}
 SKILLS={'rock':'碎岩','lamp':'照明','ford':'渡水','reed':'寻物'}
 TRAILS={k:plan_trail(k) for k,v in SPOTS.items() if v['kind']=='elite'}
 CLUES={
@@ -167,9 +250,11 @@ CLUES={
     'flute':'吹一下，山路那边的鼾声就停一阵。',
     'nest':'蜂巢里挤满了幼虫。树下的蜂群朝这边飞了过来。',
     'spring':'捞起泉眼里的废网。水底有一枚浅蓝色的脚印。',
+    'honey':'树皮上淌着金黄的蜂蜜，甜味顺着风往东边飘。岩爪獾隔一会儿就抬起鼻子朝这边嗅。也许东边的果园坡有它更喜欢的东西。',
+    'fruit':'老果树上挂着熟透的蜜果，蜂蜜味就是从这儿飘过去的。摘一颗带去枫树林，也许能把岩爪獾引开。',
 }
 STEPS={'bay':['net0','net1','net2'],'school':['desk','photo'],'bridge':['stone','timber'],
-       'village':['well','flowers'],'road':['flute']}
+       'village':['well','flowers'],'road':['flute'],'hollow':['honey','fruit']}
 DETAIL={
     'bay':'它一次次折回浅滩。退潮时，断桅附近有几张网在动。',
     'school':'草地上有人数到了九。课桌和照片散落在旧校舍的两侧。',
@@ -178,7 +263,24 @@ DETAIL={
     'road':'它在山口睡熟了。磨坊方向传来一声短笛。',
     'tide':'馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
     'wind':'风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」',
+    'hollow':'岩爪獾堵在一个大树洞前，谁靠近就竖起宽宽的前爪。树洞深处隐约有一颗蛋，是归巢会走丢的那颗。',
+    'maple':'便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。'
+            '「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」弟弟阿麦接上。',
 }
+# 枫桥镇钩子的台词。{other} 是同行的人（好友，或单人时的 AI 劲敌）。
+MAPLE_TEXT={
+    'booth_before':'售票处的窗口半开着。售票员推了推眼镜：「回程票？等你们从道馆出来再说吧。'
+                   '阿穗他们家的饭，可不是那么好吃的。」',
+    'booth_ready':'售票员看见你胸前的枫叶徽章，笑了。「双胞胎那边打过电话了。'
+                  '喏，六点十分那班，最后一趟回海边的车。」',
+    'booth_done':'回程票夹在纪念册里。六点十分，最后一趟回海边的车。',
+    'bench_before':'站台长椅上落了几片红叶，远处传来车站的钟声。等道馆那边的事办完，再来坐一会儿吧。',
+    'bench_ready':'长椅还带着太阳晒过的温度。{other}在你旁边坐下：「刚才那场我们是一伙的。现在……要不要比一比？」',
+    'bench_busy':'站台上正打得热闹，等这一场结束吧。',
+}
+# 纪念册（keepsakes）：每人一份，按 id 去重，存进存档 data.keepsakes。
+KEEPSAKE_LIMIT=40
+
 # 第一次赢下之后写进手记的一句话。精英、道馆与传说各有自己的反应。
 AFTER={
     'elite0':'月亮伊布眯起眼睛，环纹的光慢慢暗了下去。它转身走回了树根下。',
@@ -195,11 +297,16 @@ AFTER={
     'elite11':'勾魂眼嘿嘿笑着，丢给你一颗碎宝石，钻回了船底。',
     'tide':'海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」',
     'wind':'铃野摘下一枚风铃徽章。「风会记住你的。下次换我去找你。」',
+    'maple':'阿穗和阿麦一人一边，把枫叶徽章放进你们手心。「第一枚双人徽章，要两个人一起收好。」'
+            '「饭凉了就不香了，记得常回来。」',
     'raikou':'雷公仰头长啸，雷光一闪，它已经站在了远处的山脊上。',
     'entei':'炎帝看了你很久，地面的热气渐渐散了。',
     'suicune':'水君轻轻点了点泉面，泉水比刚才更清了。',
     'mew':'梦幻咯咯笑着绕你转了一圈，像是玩得很开心。',
     'ho-oh':'凤王展开双翼，一根闪着虹光的羽毛飘落下来。',
+    'elite12':'红枫鹿低下头，用角轻轻碰了碰你的肩膀。它走过的地方，落叶又红了一层。',
+    'elite13':'稻草鸦首领把草帽丢回你手里，扑棱棱飞回了果树顶上。',
+    'hollow':'岩爪獾抖了抖身上的土，退到一边，让出了树洞。',
 }
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
@@ -236,6 +343,7 @@ class Expedition:
         self.ballots={}
         self.next_search=[0,0]
         self.lurk=[None,None]
+        self.keepsakes=[[],[]]
         self.start_weather()
         for m in self.wild.values():self.give_traits(m)
 
@@ -247,7 +355,88 @@ class Expedition:
         self.log[i].append(line)
         self.log[i]=self.log[i][-100:]
 
+    # ---- 纪念册 ----
+    def keep(self,i,key,title,text,**extra):
+        """写一页纪念册。同一 id 只留一页（再写就覆盖原位），返回这一页。"""
+        book=self.keepsakes[i]
+        page=dict(id=key,title=title,text=text,at=round(self.now,1),**extra)
+        for n,old in enumerate(book):
+            if old.get('id')==key:
+                book[n]=page
+                return page
+        book.append(page)
+        del book[:-KEEPSAKE_LIMIT]
+        return page
+
+    def keepsake(self,i,key):
+        return next((p for p in self.keepsakes[i] if p.get('id')==key),None)
+
+    def partner_name(self,i):
+        return self.players[1-i].get('name') or ('同伴' if self.solo else '好友')
+
+    # ---- 枫桥镇：售票处与站台长椅 ----
+    def maple_badge(self,i):
+        return self.seen[i].get('maple')=='胜利'
+
+    def hook_text(self,i,key,add):
+        if key=='ticket_booth':
+            if not self.maple_badge(i):return MAPLE_TEXT['booth_before']
+            if self.keepsake(i,'return_ticket'):return MAPLE_TEXT['booth_done']
+            add('ticket','收下回程票')
+            return MAPLE_TEXT['booth_ready']
+        if key=='station_bench':
+            if not self.maple_badge(i):return MAPLE_TEXT['bench_before']
+            if 'bench_duel' in self.busy_sites:return MAPLE_TEXT['bench_busy']
+            add('bench','约一场劲敌战')
+            text=MAPLE_TEXT['bench_ready'].format(other=self.partner_name(i))
+            page=self.keepsake(i,'bench_duel')
+            if page:text+='\n纪念册 · '+page['text']
+            return text
+        return ''
+
+    def claim_ticket(self,i):
+        """六点十分的回程票：拿到枫叶徽章以后才发，每人一张。"""
+        if not self.maple_badge(i) or self.keepsake(i,'return_ticket'):return
+        self.keep(i,'return_ticket','六点十分的回程票','枫桥站 → 潮汐镇，18:10 发车。票根上盖着一枚小小的枫叶章。')
+        self.record(i,'收下了六点十分的回程票。')
+        self.want_save=True
+        self.notice(i,'六点十分的回程票收进了纪念册。')
+
+    def bench_result(self,i,result):
+        """站台长椅劲敌战的真实胜负：第一场记下来，之后累计战绩。"""
+        page=self.keepsake(i,'bench_duel') or {}
+        old=page.get('tally')
+        tally=[n if type(n) is int and n>=0 else 0 for n in (old if isinstance(old,list) else [])][:3]
+        tally+=[0]*(3-len(tally))
+        tally[{'victory':0,'loss':1,'draw':2}[result]]+=1
+        word={'victory':'胜利','loss':'落败','draw':'平手'}[result]
+        first=page.get('first') or word
+        other=self.partner_name(i)
+        self.keep(i,'bench_duel','站台长椅的劲敌战',
+                  '第一场 · %s。和%s在长椅前一共比了 %d 场：%d 胜 %d 负 %d 平。'%(first,other,sum(tally),*tally),
+                  tally=tally,first=first,last=word)
+
+    # ---- 徽章与等级上限 ----
+    def badge_count(self,i):
+        """已获徽章数：带 badge 的地点（道馆）在 seen 里记为「胜利」就算一枚（潮汐、牧风……）。"""
+        return sum(1 for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利')
+
+    def level_cap(self,i):
+        return level_cap(self.badge_count(i),bool(self.seen[i].get('champion')))
+
+    def refresh_caps(self,i):
+        """拿到新徽章后上限可能变高：重算伙伴册里每只的「下一级所需经验」。"""
+        cap=self.level_cap(i)
+        self.books[i]=[capped(m,cap) for m in self.books[i]]
+
+    def spot_level(self,i,s):
+        """地点的等级。传说按这位训练家的徽章档位（growth.legend_level），其余就是地点本身的等级。"""
+        if s.get('kind')=='legend':
+            return legend_level(s['id'],s['level'],self.badge_count(i))
+        return s['level']
+
     def add_mon(self,i,m):
+        m=capped(m,self.level_cap(i))
         self.books[i].append(m)
         n=len(self.books[i])-1
         if len(self.party[i])<6:self.party[i].append(n)
@@ -300,11 +489,12 @@ class Expedition:
         self.sky_step=step
         self.sky=SKY[k]
         if self.sky=='雷雨':
-            self.storm_zone=[5,6,7][int(cycle)%3]
+            self.storm_zone=STORM_ZONES[int(cycle)%len(STORM_ZONES)]
         else:self.storm_zone=-1
 
     def visible_spot(self,s):
         k=s['id']
+        if k in CH1_STORY:return self.ch1_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
         if k=='lamplight':return 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
@@ -320,12 +510,13 @@ class Expedition:
             k=s['id']
             if (self.storm_zone if k=='raikou' else s['z'])!=z or not self.visible_spot(s):continue
             point=dict(s)
-            if k=='raikou' and z!=5:point.update(x=32,y=24,z=z)
+            if k=='raikou' and z!=s['z']:point.update(x=32,y=24,z=z)
             if k=='bay':
                 freed=sum(n in self.flags for n in STEPS[k])
                 point['x'],point['y']=[(34,36),(36,36),(38,37),(40,37)][freed]
                 point['freed']=freed
             if k=='road' and k in self.flags:point.update(x=36,y=29)
+            if k=='hollow' and k in self.flags:point.update(x=s['x']+2)
             if k=='village' and self.flags.get(k)=='散去幻境':point['form']=''
             if k in self.flags and s['kind']=='clue' and k not in SKILLS:
                 if k!='nest' or self.ambush.get(z,0)<=self.now:continue
@@ -355,7 +546,7 @@ class Expedition:
                 # Footprints stay off the journal list. The trainer finds them on the ground.
                 s['hidden']=n<4
             elif s['kind']=='legend':
-                s=dict(s,hidden=s['id'] not in self.seen[i])
+                s=dict(s,hidden=s['id'] not in self.seen[i],level=self.spot_level(i,s))
             out.append(s)
         return out
 
@@ -386,7 +577,7 @@ class Expedition:
             return self.notice(i,'这里已经没有动静了。')
         if key not in self.seen[i]:
             self.seen[i][key]=s['name']
-            self.record(i,'在'+NAMES[self.players[i]['region']]+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
+            self.record(i,'在'+place_name(self.players[i]['region'])+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
         if s['kind']=='elite' and s['stage']<3:
             # Each mark points to the next one. The trainer still has to walk there and look.
             self.seen[i]['trail:'+key]=s['stage']+1
@@ -401,11 +592,12 @@ class Expedition:
         buttons=[]
         add=lambda cmd,label:buttons.append([cmd,label])
         stage=self.trail_stage(i,key) if kind=='elite' else 4
+        if key in CH1_STORY:return self.ch1_panel(i,key,ticket)
         if key=='lamplight' and self.nearest(i,key):
             read=len(LAMP_ROOMS & self.finds[i])
             if self.seen[i].get('lamplight')=='done':text=LAMP[4]
-            elif read<2 or 16 not in self.finds[i]:text=LAMP[0]
-            elif read<4 or not LAMP_ROOMS-{17,15,21} <= self.finds[i]:
+            elif read<2 or Z('room.lighthouse') not in self.finds[i]:text=LAMP[0]
+            elif read<4 or not LAMP_KEY <= self.finds[i]:
                 text=LAMP[1]+'\n（灯塔、照相馆和沉船里的旧物，也许能说明它在等谁。）'
             elif not self.life.night(self.now):text=LAMP[2]
             else:
@@ -431,6 +623,8 @@ class Expedition:
                         buttons=buttons,form='',level=0,stage=stage)
         elif key=='nest' and key in self.flags:
             text='蜂群追来了！快离开巢穴。'
+        elif kind=='hook':
+            text=self.hook_text(i,key,add)
         elif kind=='clue':
             if key.startswith('net'):
                 text='渔线勒住了鲤鱼王的尾鳍。水面上有一道影子，游了回来。'
@@ -440,7 +634,8 @@ class Expedition:
                 text='这里能用上「'+tag+'」。随行伙伴擅长'+ability(self.players[i]['lead'])+'。'
                 if key in self.flags:text='路已经通了。' if key!='reed' else '只剩几根芦苇。'
                 elif tag==ability(self.players[i]['lead']):add('help',tag)
-            else:add('help',{'spring':'清理泉眼','stone':'搬石料','timber':'收集木料','flute':'拾起竹笛'}.get(key,'仔细查看'))
+            else:add('help',{'spring':'清理泉眼','stone':'搬石料','timber':'收集木料','flute':'拾起竹笛',
+                             'honey':'记下蜜味','fruit':'摘一颗蜜果'}.get(key,'仔细查看'))
         else:
             if kind=='legend':text=LEGENDS[key][1]
             if key in STEPS:
@@ -454,6 +649,11 @@ class Expedition:
                     if self.life.night(self.now):add('help','喊一声「阿影！」')
                     else:text='没人应声。等天黑再来吧。'
                 elif key=='bridge' and self.build_at:text='怪力正在铺最后几块木板。'
+                elif key=='hollow':
+                    # 蜜味和蜜果都找到了才能引开它；随时都可以直接挑战。
+                    if score==len(steps):add('help','用蜜果引开它')
+                    elif score:text+='　蜜果线索 '+str(score)+' / '+str(len(steps))
+                    else:text+='\n空气里有一股淡淡的蜂蜜味，它时不时抬起鼻子嗅一嗅。'
                 elif key=='village' and score==2:
                     text='留下村庄，或让古道重现。决定会一直保留。'
                     add('keep','保留幻境')
@@ -466,14 +666,18 @@ class Expedition:
                 text+='\n首发'+FORMS[lead]+'对它'+verdict(lead,s['form'])+'：'+advice(lead,s['form'])+'。'
             if key not in self.busy_sites and not (key=='village' and self.flags.get(key)=='散去幻境'):
                 if len(self.books[i])>1 and self.party[i]!=self.suggested(i,key):add('recommend','推荐编队')
-                add('fight','独自挑战')
-                add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
+                if s.get('duo'):
+                    # 双人道馆没有「独自挑战」：单人或好友离线时由 AI 同伴接第二席。
+                    add('coop','和 AI 同伴一起挑战' if self.solo or self.offline[1-i] else '邀请好友一起挑战')
+                else:
+                    add('fight','独自挑战')
+                    add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
             elif key in self.busy_sites:text='这里已经有人在挑战了。'
             if key in self.seen[i] and self.seen[i][key]=='胜利':text+='　已战胜'
             if key=='bay' and key in self.flags:text+='　它认出了你。'
             if kind in ('legend','boss') and (self.seen[i].get(key)=='胜利' or key=='bay' and key in self.flags) and 'caught:'+key not in self.seen[i] and key not in self.busy_sites:
                 add('befriend','邀请同行 · 1 球')
-        return dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=s['level'])
+        return dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=self.spot_level(i,s))
 
     def resolve(self,i,value):
         if not self.panel[i] or not isinstance(value,list) or len(value)!=2:return
@@ -483,6 +687,7 @@ class Expedition:
         s=self.nearest(i,key)
         self.panel[i]=None
         if not s or dist(center(s['x'],s['y']),self.players[i]['pos'])>46:return
+        if key in CH1_STORY:return self.ch1_resolve(i,key,cmd)
         if cmd=='stay':
             self.seen[i]['lamplight']='done'
             bag=self.life.bags[i]
@@ -496,6 +701,8 @@ class Expedition:
             self.lurk[i]=(key,self.now+stay,list(self.players[i]['pos']))
             return self.notice(i,'你屏住呼吸，等它出来……' if not self.players[i]['sneak'] else '你压低身子，悄悄等着……')
         if cmd in ('fight','coop'):return self.request(i,key,cmd=='coop')
+        if cmd=='ticket':return self.claim_ticket(i)
+        if cmd=='bench':return self.request(i,'bench_duel')
         if cmd=='recommend':
             team=self.suggested(i,key)
             self.party[i][:]=team
@@ -507,7 +714,8 @@ class Expedition:
             if not bag['balls']:return self.notice(i,'还差一个精灵球。')
             bag['balls']-=1
             self.seen[i]['caught:'+key]=True
-            self.add_mon(i,dict(member(ROOT[s['form']],s['level'],s['z']),form=s['form']))
+            # 按挑战时的等级收服（2 枚徽章后梦幻、凤王是 14 级，评审 R2）。
+            self.add_mon(i,dict(member(ROOT[s['form']],self.spot_level(i,s),s['z']),form=s['form']))
             return self.notice(i,FORMS[s['form']]+'愿意同行了。')
         if key in self.flags or key in self.busy_sites:return
         if key=='village' and not self.solo:
@@ -523,7 +731,9 @@ class Expedition:
             return self.announce('怪力扛起横梁。桥下传来一声回应。')
         note={'bay':'暴鲤龙让开航道。小鱼跟在它身后。','school':'阿影从最后一张课桌下钻了出来。放学小路通了。',
               'road':'它翻了个身，挪到路边睡着了。','village':'保留幻境' if cmd=='keep' else '散去幻境',
-              'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。'}.get(key,s['name']+' · 已调查')
+              'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。',
+              'honey':'蜂蜜的甜味飘向东边的果园坡。','fruit':'摘到了一颗熟透的蜜果，甜味能飘出好远。',
+              'hollow':'岩爪獾闻着蜜果的香味走开了。树洞里滚出一颗沾着落叶的蛋。'}.get(key,s['name']+' · 已调查')
         if key.startswith('net'):
             self.stats[i]['rescues']+=1
             note='鲤鱼王游回海里了。还剩 %d 张网。'%(2-sum(k in self.flags for k in STEPS['bay']))
@@ -534,11 +744,12 @@ class Expedition:
             bag['balls']+=n
             note='芦苇里捡到 %d 个精灵球。'%n
         if key=='nest':
-            self.ambush[4]=self.now+14
+            self.ambush[s['z']]=self.now+14
             note='蜂群追来了！快离开巢穴。'
         self.flags[key]=note
         self.record(i,note)
         self.announce(note)
+        if key=='hollow':self.ch1_rescue(i,'lure')
 
     def announce(self,note):
         for i in range(2):self.notice(i,note)
@@ -551,7 +762,9 @@ class Expedition:
         self.cross(i,dict(to=b if z==a else a,landing=(32,24)))
 
     def request(self,i,key,team=True):
-        duel=key=='duel'
+        duel=key in DUELS
+        # 双人道馆只能两人一起打。
+        if SPOTS.get(key,{}).get('duo'):team=True
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
         j=1-i
         if team and (self.fights[j] or self.results[j] and not self.offline[j]):
@@ -563,7 +776,7 @@ class Expedition:
         if self.invite and self.invite['until']>self.now:return self.notice(i,'还有邀请在等待回应。')
         self.ticket+=1
         self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,
-                         name='劲敌对战' if duel else '共同挑战 · '+SPOTS[key]['name'])
+                         name=DUELS[key]['name'] if duel else '共同挑战 · '+SPOTS[key]['name'])
         self.notice(i,'邀请已送到。')
 
     def reply(self,i,value):
@@ -574,14 +787,18 @@ class Expedition:
         self.invite=None
         if not value[1]:return self.announce('邀请已取消。')
         if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
-        if v['id']!='duel':
+        if v['id'] not in DUELS:
             s=self.nearest(v['host'],v['id'])
             if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:
                 return self.announce('发起人离开了挑战地点。')
         self.begin_trial(v['host'],v['id'],True)
 
     def begin_trial(self,i,key,team):
-        trial=Trial(self,i,DUEL if key=='duel' else SPOTS[key],team)
+        site=DUELS[key] if key in DUELS else SPOTS[key]
+        if site.get('kind')=='legend':
+            # 传说按发起人的徽章档位定等级。
+            site=dict(site,level=self.spot_level(i,site))
+        trial=Trial(self,i,site,team)
         self.invite=None
         self.busy_sites.add(key)
         for n in trial.seats:self.notices[n]=None
@@ -631,15 +848,30 @@ class Expedition:
                     if result!='draw':self.stats[i]['wins' if won else 'losses']+=1
                     if 'firstDuel' not in self.seen[i]:self.seen[i]['firstDuel']=line
                 if trial.coop:self.stats[i]['coops']+=1
+                if k=='bench_duel':self.bench_result(i,result)
             if won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
-                if site.get('badge') and fresh:line+=' · 获得'+site['badge']
+                # 单人时第二席是 AI 劲敌：它照常记下胜利（徽章数、上限跟着算），只是不写纪念页、不刷新「下一级」显示（评审 R7/R9）。
+                bot=self.solo and i==1
+                if site.get('badge') and fresh and not bot:
+                    line+=' · 获得'+site['badge']
+                    self.refresh_caps(i)
+                    # 好友掉线、由 AI 代打的那一席不写纪念页：等真的一起打赢再记。
+                    if site.get('duo') and not self.offline[i]:
+                        # 单人时就是劲敌本人（有名字）；联机时好友掉线、由 AI 代打，就不写好友的名字。
+                        mate='AI 同伴' if not self.solo and self.offline[1-i] else self.partner_name(i)
+                        self.keep(i,'maple_badge','第一枚双人徽章',
+                                  site['badge']+' · 和'+mate+'一起在'+site['name']+'拿到。')
+                    self.want_save=True
                 if fresh and k in AFTER:self.record(i,AFTER[k])
                 prize=18 if fresh else 4
                 self.life.coins[i]+=prize
                 teammates=self.grow_team(i,trial.used[i],trial.foe)
                 if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
+                if k=='hollow':
+                    if k not in self.flags:self.flags[k]='岩爪獾让开了树洞。洞里有一颗沾着落叶的蛋。'
+                    self.ch1_rescue(i,'fight')
             self.record(i,line)
             after=book[n]
             if self.solo and i==1:continue
@@ -659,7 +891,7 @@ class Expedition:
 
     def grow(self,i,n,target):
         before=self.books[i][n]
-        after=reward(before,target,LINES[before['key']])
+        after=reward(before,target,LINES[before['key']],self.level_cap(i))
         self.books[i][n]=after
         if self.players[i]['slot']==n:self.players[i]['lead']=after['form']
         if before['form']!=after['form']:
@@ -760,6 +992,8 @@ class Expedition:
         for s in spots:
             k=s['id']
             s['done']=k in self.flags or self.seen[i].get(k) in ('胜利','done')
+            # 售票处拿到回程票、长椅打过一场劲敌战才算完成（它们不写 seen，评审 R6）。
+            if k in MAPLE_KEEPSAKE:s['done']=bool(self.keepsake(i,MAPLE_KEEPSAKE[k]))
             if s['kind']=='elite':
                 n=s['stage']
                 s['name']=[s['hint'],'新的足迹','新的足迹','可疑的动静',FORMS[s['form']] if s['form'] else ''][n]
@@ -770,6 +1004,7 @@ class Expedition:
                     (x0,y0),(x1,y1)=TRAILS[k][min(n,1)],TRAILS[k][min(n,1)+1]
                     s['angle']=round(atan2(y1-y0,x1-x0),2)
                 s.pop('hint',None)
+        self.ch1_decorate(i,spots)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
         return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,
@@ -781,4 +1016,4 @@ class Expedition:
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo)
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.ch1_view(i))

@@ -1,38 +1,139 @@
-"""Immutable maps and two-way crossings shared by all rooms. Coordinates are local."""
+"""Immutable maps and two-way crossings shared by all rooms. Coordinates are local.
+
+区域身份：每片野外、每间屋子都有稳定的字符串 ID（如 tide_town、room.lighthouse），存档只存 ID。
+运行时的整数下标按下面两张表的顺序生成：野外在前（0..OUTDOORS-1），室内接在后面（OUTDOORS+i）。
+两张表都只许在末尾追加，不许插入、删除、改 ID。新增一片野外后，室内的整数下标会整体后移，
+但存档里的 ID 不变，读档时按 ID 换回新的下标（见 saves.py 与 test_zones.py）。
+"""
 from collections import deque
 from math import cos, sin, hypot, dist, ceil
 from random import Random
 
 TILE = 24
 WIDTH, HEIGHT = 64, 48
-TOWN = 9
 PASSABLE = '.=+,'
-NAMES = ['雾松林','北风山','月见洞','赤岩谷','常青林','风车草原',
-         '牧场','星落湖','岩岸','潮汐镇','白沙滩','沉船湾']
-# Each end has its own approach point. Some routes cross the coast by boat.
-LINKS = [
-    (0,1,'松针坡'), (1,2,'矿车道'), (2,3,'熔岩隧道'),
-    (4,5,'溪上桥'), (5,6,'麦田小径'), (6,7,'芦苇径'),
-    (8,9,'西崖路'), (9,10,'贝壳小路'), (10,11,'断桅栈道'),
-    (0,4,'林间古道'), (1,5,'北风栈道'), (2,6,'牧场井道'), (3,7,'温泉坡'),
-    (4,8,'树根阶梯'), (5,9,'风车路'), (6,10,'牧羊道'), (7,11,'泄洪渠'),
-    (9,11,'潮汐渡口',(35,37),(25,37)), (9,4,'护林小径',(19,13),(48,35)),
-    (0,2,'旧矿道',(45,12),(17,12)), (5,7,'湖上渡船',(47,33),(16,34)),
+# 野外区域表。属性代替写死的下标：
+#   seed     地形随机种子的偏移（沿用旧下标，地图逐格不变）
+#   density  树丛、岩石的稀疏程度
+#   stone    边缘和障碍是岩石（否则是树）
+#   coast    南边是海
+#   shape    本区独有的地形：river 河（river_x 为河道中线）、lake 湖、lava 熔岩河、
+#            bands 矿层、ridges 山脊、hedges 树篱、pond 水塘、inlet 海湾
+#   wild     野生伙伴的等级范围
+#   sign     路牌所在格
+#   night_rare  夜里更容易出稀有一档（POOLS 第二只）
+#   rain_pichu  下雨时皮丘聚到这一格
+#   ambusher    伏击种（常青林的飞天螳螂）
+#   storm       雷雨时雷公可能出现的区域，按表内顺序轮换
+#   lava        水面是熔岩，不能钓鱼
+ZONES = [
+    dict(id='mist_pines', name='雾松林', seed=0, density=1.65, shape='river', river_x=23,
+         wild=(5,8), sign=(34,22), night_rare=True),
+    dict(id='north_wind', name='北风山', seed=1, density=2.5, stone=True, shape='ridges',
+         wild=(5,8), sign=(32,27)),
+    dict(id='moonview_cave', name='月见洞', seed=2, density=1.95, stone=True, shape='bands',
+         wild=(5,8), sign=(30,22), night_rare=True),
+    dict(id='red_rock_valley', name='赤岩谷', seed=3, density=2.05, stone=True, shape='lava',
+         wild=(5,8), sign=(29,23), lava=True),
+    dict(id='evergreen_wood', name='常青林', seed=4, density=1.85, shape='river', river_x=23,
+         wild=(2,5), sign=(32,21), ambusher='scyther'),
+    dict(id='windmill_meadow', name='风车草原', seed=5, density=3.05, shape='river', river_x=44,
+         wild=(2,5), sign=(32,27), rain_pichu=(35,24), storm=True),
+    dict(id='ranch', name='牧场', seed=6, density=3.12, shape='hedges',
+         wild=(2,5), sign=(35,23), storm=True),
+    dict(id='starfall_lake', name='星落湖', seed=7, density=2.55, shape='lake',
+         wild=(2,5), sign=(28,37), storm=True),
+    dict(id='rocky_shore', name='岩岸', seed=8, density=2.1, stone=True, coast=True, shape='pond',
+         wild=(2,5), sign=(32,21)),
+    dict(id='tide_town', name='潮汐镇', seed=9, density=2.38, coast=True,
+         wild=(1,4), sign=(33,21), rain_pichu=(29,28)),
+    dict(id='white_sand', name='白沙滩', seed=10, density=3.4, stone=True, coast=True,
+         wild=(2,5), sign=(32,21)),
+    dict(id='shipwreck_bay', name='沉船湾', seed=11, density=2.77, stone=True, coast=True, shape='inlet',
+         wild=(2,5), sign=(32,21), night_rare=True),
+    # ---- 第一章（M1）：枫树林、果园坡、枫桥镇。见 docs/content_expansion_plan.md「M1 · 第一章收尾」。----
+    #   chapter    所属章节（大地图、手记、路牌说明会用到）
+    #   grid       大地图上的格子（列, 行）。家乡 12 片按下标排在 0..3 × 0..2，新区域写在外面
+    #   night_key  夜里更容易刷出的物种（枫树林的雾翅蛾）
+    #   town       小镇：好斗的伙伴不会冲锋，也不在这里出生
+    #   layout     整片重画的小镇布局：station 枫桥镇的车站广场
+    #   landmarks  不能进的大建筑（车站），占格子、画在地图上
+#   nooks      场景技能守着的小角落：(x, y, 宽, 高, 口子 x, 口子 y, 围墙 T/R)，见 carve 与 field_skills.json
+    dict(id='maple_wood', name='枫树林', seed=12, density=1.8, shape='river', river_x=47,
+         wild=(6,10), sign=(30,22), chapter=1, grid=(1,-1), night_key='mistmoth',
+         nooks=[(4,3,3,2,5,5,'T'),(58,34,2,2,58,33,'R')]),
+    dict(id='orchard_slope', name='果园坡', seed=13, density=2.9, shape='hedges',
+         wild=(6,10), sign=(30,22), chapter=1, grid=(2,-1), night_key='mistmoth',
+         nooks=[(55,40,2,2,55,39,'T'),(6,40,2,2,8,40,'R')]),
+    dict(id='maple_bridge', name='枫桥镇', seed=14, density=2.5, layout='station', town=True,
+         wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2), landmarks=[(32,13,'station')],
+         nooks=[(55,40,2,2,55,39,'T')]),
 ]
+NAMES = [a['name'] for a in ZONES]
+OUTDOORS = len(ZONES)
+# 室内：ID、所在野外的 ID、门的列、行、外观、屋名、调查物、说明。也只许在末尾追加。
+ROOM_TABLE = [
+    ('room.lab','tide_town',28,22,'red','海风研究所','观察手册','咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
+    ('room.photo_studio','tide_town',37,22,'blue','旧照相馆','底片','照片上有两个小孩，把脸贴在灯塔的窗户上。'),
+    ('room.tackle_shop','tide_town',23,28,'blue','渔具铺','潮汐表','退潮后，灯塔东边的栈桥通往沉船湾。'),
+    ('room.bakery','tide_town',41,28,'red','面包房','纸袋','袋子上写着「给小灯的，别放葡萄干」。'),
+    ('room.lighthouse','tide_town',28,31,'light','旧灯塔','救援日志','最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
+    ('room.windmill','windmill_meadow',36,19,'mill','风车磨坊','磨坊账本','十年前的秋天，磨坊给海边送了整整六车面粉。'),
+    ('room.herder_hut','ranch',27,20,'red','牧人小屋','羊铃','铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
+    ('room.herbalist','ranch',37,27,'blue','草药房','压花簿','夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
+    ('room.wreck_hold','shipwreck_bay',37,35,'wreck','沉船底舱','黄铜铭牌','盐渍下面刻着一座灯塔。它的窗户和镇上的一模一样。'),
+    ('room.miner_shelter','moonview_cave',37,20,'cave','矿工避难所','旧头灯','电池早就没电了。头灯里面，一颗小石头还在发光。'),
+    ('room.homing_tent','maple_bridge',24,20,'tent','归巢会帐篷','领养登记簿',
+     '登记簿上一行一行写着名字：翅膀擦伤的孵巢鸟、走丢三天的枫铃鼠、被雨淋病的蘑伞蛙……\n'
+     '每一行最后都写着同一句：「养好了，送它回家。」'),
+    ('room.maple_gym','maple_bridge',40,20,'red','枫桥道馆','便当菜单','菜单最下面用红笔写着：「两个人吃饭才香。双人套餐，第二份半价。」'),
+]
+# 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
+REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
+REGION_INDEX = {k: z for z, k in enumerate(REGION_IDS)}
+assert len(REGION_INDEX) == len(REGION_IDS), 'duplicate region id'
+
+
+def region_index(rid):
+    """稳定 ID → 运行时下标；不认识的 ID 返回 None。"""
+    return REGION_INDEX.get(rid) if isinstance(rid, str) else None
+
+
+def region_id(z):
+    """运行时下标 → 稳定 ID；越界或类型不对返回 None。"""
+    return REGION_IDS[z] if type(z) is int and 0 <= z < len(REGION_IDS) else None
+
+
+Z = REGION_INDEX.__getitem__
+TOWN = Z('tide_town')
+# 房间在 ROOMS 里的位置（= 运行时下标 - OUTDOORS），按 ID 取。
+ROOM_POS = {r[0]: n for n, r in enumerate(ROOM_TABLE)}
 # region, column, row, facade, interior, object, note
-ROOMS = [
-    (9,28,22,'red','海风研究所','观察手册','咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
-    (9,37,22,'blue','旧照相馆','底片','照片上有两个小孩，把脸贴在灯塔的窗户上。'),
-    (9,23,28,'blue','渔具铺','潮汐表','退潮后，灯塔东边的栈桥通往沉船湾。'),
-    (9,41,28,'red','面包房','纸袋','袋子上写着「给小灯的，别放葡萄干」。'),
-    (9,28,31,'light','旧灯塔','救援日志','最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
-    (5,36,19,'mill','风车磨坊','磨坊账本','十年前的秋天，磨坊给海边送了整整六车面粉。'),
-    (6,27,20,'red','牧人小屋','羊铃','铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
-    (6,37,27,'blue','草药房','压花簿','夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
-    (11,37,35,'wreck','沉船底舱','黄铜铭牌','盐渍下面刻着一座灯塔。它的窗户和镇上的一模一样。'),
-    (2,37,20,'cave','矿工避难所','旧头灯','电池早就没电了。头灯里面，一颗小石头还在发光。'),
-]
-OUTDOORS = len(NAMES)
+ROOMS = [(Z(parent),*rest) for _,parent,*rest in ROOM_TABLE]
+# Each end has its own approach point. Some routes cross the coast by boat.
+# 没写两端坐标的通路：EAST 是 a 在西、b 在东（东西边缘相接），SOUTH 是 a 在北、b 在南。
+EAST = ((59,24),(4,24))
+SOUTH = ((32,41),(32,5))
+LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
+    ('mist_pines','north_wind','松针坡',EAST), ('north_wind','moonview_cave','矿车道',EAST),
+    ('moonview_cave','red_rock_valley','熔岩隧道',EAST),
+    ('evergreen_wood','windmill_meadow','溪上桥',EAST), ('windmill_meadow','ranch','麦田小径',EAST),
+    ('ranch','starfall_lake','芦苇径',EAST),
+    ('rocky_shore','tide_town','西崖路',EAST), ('tide_town','white_sand','贝壳小路',EAST),
+    ('white_sand','shipwreck_bay','断桅栈道',EAST),
+    ('mist_pines','evergreen_wood','林间古道',SOUTH), ('north_wind','windmill_meadow','北风栈道',SOUTH),
+    ('moonview_cave','ranch','牧场井道',SOUTH), ('red_rock_valley','starfall_lake','温泉坡',SOUTH),
+    ('evergreen_wood','rocky_shore','树根阶梯',SOUTH), ('windmill_meadow','tide_town','风车路',SOUTH),
+    ('ranch','white_sand','牧羊道',SOUTH), ('starfall_lake','shipwreck_bay','泄洪渠',SOUTH),
+    ('tide_town','shipwreck_bay','潮汐渡口',(35,37),(25,37)),
+    ('tide_town','evergreen_wood','护林小径',(19,13),(48,35)),
+    ('mist_pines','moonview_cave','旧矿道',(45,12),(17,12)),
+    ('windmill_meadow','starfall_lake','湖上渡船',(47,33),(16,34)),
+    # 第一章：北风山北口、雾松林东北、月见洞北口通往新区域；新区域之间互相连通，任意顺序都走得到。
+    ('maple_wood','north_wind','北山垭口',SOUTH), ('mist_pines','maple_wood','松枫小径',(59,8),(6,42)),
+    ('orchard_slope','moonview_cave','果园石阶',SOUTH), ('maple_wood','orchard_slope','枫果小道',EAST),
+    ('maple_bridge','orchard_slope','车站坡道',SOUTH), ('maple_wood','maple_bridge','枫桥',(57,6),(6,41)),
+]]
 FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(39,31,4)]
 
 
@@ -57,8 +158,8 @@ def neighbours(x, y):
 def gates():
     result = [[] for _ in NAMES]
     for a,b,name,*ends in LINKS:
-        if not ends:
-            ends = [(59,24),(4,24)] if b-a==1 else [(32,41),(32,5)]
+        if len(ends)==1:
+            ends = list(ends[0])
         for source,dest,(x,y),landing in [(a,b,*ends),(b,a,*ends[::-1])]:
             result[source].append(dict(x=x,y=y,to=dest,landing=landing,name=name,kind='gate'))
     for i,(z,x,y,kind,name,*_) in enumerate(ROOMS):
@@ -72,38 +173,69 @@ GATES = gates()
 
 def base(z,x,y,rng):
     # The waterline, ridges and vegetation follow each region's geography.
+    zone = ZONES[z]
+    shape = zone.get('shape')
     ridge = sin(x*.38+y*.21)+cos(y*.56-x*.2)+cos(x*.27+y*.11)
-    stone = z in (1,2,3,8,10,11)
+    stone = zone.get('stone', False)
+    coast = zone.get('coast', False)
     if min(x,y,WIDTH-1-x,HEIGHT-1-y)<2:
-        return '~' if z>=8 and y>HEIGHT-3 else 'R' if stone else 'T'
-    if z>=8 and y>38+sin(x*.22)*2+cos(x*.53):
+        return '~' if coast and y>HEIGHT-3 else 'R' if stone else 'T'
+    if coast and y>38+sin(x*.22)*2+cos(x*.53):
         return '~'
-    if z in (0,4,5) and abs(x-(23 if z!=5 else 44)-sin(y*.23)*5)<2.2:
+    if shape=='river' and abs(x-zone['river_x']-sin(y*.23)*5)<2.2:
         return '~'
-    if z==7 and ((x-32)/22)**2+((y-22)/13)**2 < 1+.09*sin(x*.55):
+    if shape=='lake' and ((x-32)/22)**2+((y-22)/13)**2 < 1+.09*sin(x*.55):
         return '~'
-    if z==3 and abs(y-17-5*sin(x*.22))<2.4:
+    if shape=='lava' and abs(y-17-5*sin(x*.22))<2.4:
         return '~'
-    if z==2 and (y+int(4*sin(x*.24)))%14 in (0,1,2):
+    if shape=='bands' and (y+int(4*sin(x*.24)))%14 in (0,1,2):
         return 'R'
-    if z==1 and (y+int(2*cos(x*.26)))%11==0 and x%13<10:
+    if shape=='ridges' and (y+int(2*cos(x*.26)))%11==0 and x%13<10:
         return 'R'
-    if z==6 and x%16 in (0,1) and y%12<9:
+    if shape=='hedges' and x%16 in (0,1) and y%12<9:
         return 'T'
-    if z==8 and (x-16)**2+(y-30)**2<58:
+    if shape=='pond' and (x-16)**2+(y-30)**2<58:
         return '~'
-    if z==11 and x<19+sin(y*.32)*5 and y>12:
+    if shape=='inlet' and x<19+sin(y*.32)*5 and y>12:
         return '~'
-    density = [1.65,2.5,1.95,2.05,1.85,3.05,3.12,2.55,2.1,2.38,3.4,2.77][z]
-    if ridge+rng.random()*1.4>density:
+    if ridge+rng.random()*1.4>zone['density']:
         return 'R' if stone else 'T'
     return ',' if ridge<-.5 else '.'
 
 
+def station(rows,pave):
+    """枫桥镇：北边一条铁轨和站台，车站前是十字街口的小广场，四角种树。"""
+    for y in range(7,10):
+        for x in range(3,WIDTH-3):
+            rows[y][x]='.'
+    for y in range(14,34):
+        for x in range(18,47):
+            rows[y][x]='=' if y==24 or x==32 or (y==15 and 26<=x<=38) else '.'
+    for x,y in [(21,16),(43,16),(21,31),(43,31),(27,28),(37,28),(19,23),(45,25)]:
+        rows[y][x]='T'
+    # 站台两侧各一条小路，绕过车站通到铁轨边。
+    for y in range(9,15):
+        pave(27,y)
+        pave(37,y)
+
+
+def carve(rows,x,y,w,h,ox,oy,wall):
+    """挖一个小角落：内部 w×h 的空地，四周一圈树或岩石，只在 (ox, oy) 留一个口子（场景技能的障碍就放在这儿）。
+    口子外面那一格也清成空地，保证能从外面走到口子跟前。"""
+    for v in range(y-1,y+h+1):
+        for u in range(x-1,x+w+1):
+            inside=x<=u<x+w and y<=v<y+h
+            rows[v][u]='.' if inside else wall
+    rows[oy][ox]='.'
+    dx=(ox>=x+w)-(ox<x)
+    dy=(oy>=y+h)-(oy<y)
+    rows[oy+dy][ox+dx]='.'
+
+
 def landscape(z):
-    rng = Random(409+z)
+    rng = Random(409+ZONES[z]['seed'])
     rows = [[base(z,x,y,rng) for x in range(WIDTH)] for y in range(HEIGHT)]
-    buildings = [(x,y,k) for r,x,y,k,*_ in ROOMS if r==z]
+    buildings = [(x,y,k) for r,x,y,k,*_ in ROOMS if r==z]+[tuple(b) for b in ZONES[z].get('landmarks',())]
     def pave(x,y):
         rows[y][x] = '+' if rows[y][x] in '~+' else '='
 
@@ -130,12 +262,17 @@ def landscape(z):
             pave(35,y)
         for x in range(28,33):
             pave(x,32)
+    if ZONES[z].get('layout')=='station':
+        station(rows,pave)
     for x,y,k in buildings:
-        size=1 if k in ('mill','light') else 2
+        size=1 if k in ('mill','light') else 3 if k=='station' else 2
         for yy in range(y-2,y+1):
             for xx in range(x-size,x+size+1):
                 rows[yy][xx]='#'
         pave(x,y+1)
+
+    for nook in ZONES[z].get('nooks',()):
+        carve(rows,*nook)
 
     reached={(32,24)}
     todo=deque(reached)
@@ -169,6 +306,10 @@ FURNITURE = [
     [('花圃',1,3,3,2,'叶子背面停着一只瓢虫。'),('花圃',2,6,3,2,'土里冒出几颗白芽。'),('药柜',8,3,2,4,'小抽屉里装着晒干的甜树果。')],
     [('木箱',1,3,2,3,'箱底的邮票还没湿。'),('破舱口',6,3,4,2,'海水一下一下拍着船底。'),('铜钟',7,6,2,2,'钟舌用布紧紧包住了。')],
     [('矿晶',1,3,3,3,'这石头到夜里会发光。'),('矿车',6,6,4,2,'车轮上全是海盐。'),('镐架',8,3,2,2,'木柄上刻着工友们的名字。')],
+    [('帆布床',1,3,2,2,'小毯子叠得方方正正，枕头上粘着一根孵巢鸟的绒毛。'),('药柜',8,3,2,2,'抽屉上贴着字条：「甜树果，一天两颗，别多给。」'),
+     ('孵蛋箱',7,6,3,1,'稻草铺得软软的，中间空着一个蛋的位置。')],
+    [('便当柜台',1,3,3,1,'玻璃柜里摆着两份一模一样的枫叶便当。'),('长凳',7,6,3,1,'两个坐垫挨在一起，中间放着一副筷子。'),
+     ('票价牌',8,3,2,2,'「枫桥 → 潮汐镇　末班 18:10　首班 6:10」')],
 ]
 
 
@@ -225,10 +366,76 @@ def route(a,b,z=TOWN,travel=False,blocked=()):
 
 
 
+# ---- 区域外观：客户端按这些属性画地面、树、石头、粒子和配乐，不再按区域下标写死。----
+# 家乡 12 片的数值照抄原来写死在 field.js / places.js / life.js / audio.js 里的值，画面逐像素不变。
+#   land / water / rock / boulder  草地、水面、地上的岩石格、立着的石块颜色
+#   crystal  石块上长晶簇（颜色）；frost 石块顶上积雪；pine 松树；maple 'some' 少数枫树、'all' 全是枫树
+#   fruit    树上挂果子；soil 地面不长小草（岩石区）；lava 水面是熔岩；coast 海面闪光、风暴里快龙出海
+#   tufts    路边草丛；decor 小镇装饰（tide 潮汐镇篱笆彩旗，station 枫桥镇铁轨站台）
+#   particles 飘的东西：fireflies 萤火、snow 雪、embers 火星、spray 海风、leaves 落叶、petals 花瓣
+#   mist     地面雾气；detail 地面小物件；pond 水面小物件
+#   music    程序化配乐的家族与变体参数（audio.js 的 STYLES / VARIANTS）
+LOOKS = {
+    'mist_pines': dict(land='#60947a', rock='#777075', boulder='#75676b', pine=True, maple='some',
+                       particles='fireflies', mist=True, detail='mushroom-purple', music=dict(family='forest')),
+    'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True,
+                       particles='snow', detail='snow', music=dict(family='mountain')),
+    'moonview_cave': dict(land='#777186', rock='#4d4a66', boulder='#524765', crystal='#ad84e0',
+                          particles='fireflies', mist=True, detail='crystal', music=dict(family='cave')),
+    'red_rock_valley': dict(land='#c68050', water='#d64120', rock='#a44939', boulder='#864236', crystal='#f87547',
+                            particles='embers', detail='cracks', pond='lava', music=dict(family='cave')),
+    'evergreen_wood': dict(land='#75ae5c', particles='fireflies', detail='mushroom-red', music=dict(family='forest')),
+    'windmill_meadow': dict(land='#acce65', particles='fireflies', detail='wheat', music=dict(family='meadow')),
+    'ranch': dict(land='#93bc61', maple='some', detail='daisies', music=dict(family='meadow')),
+    'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily', music=dict(family='sea')),
+    'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles', music=dict(family='sea')),
+    'tide_town': dict(land='#9cc76e', particles='spray', tufts=True, decor='tide', music=dict(family='town')),
+    'white_sand': dict(land='#efd08b', water='#41b7bd', particles='spray', detail='shells', music=dict(family='sea')),
+    'shipwreck_bay': dict(land='#dda96b', water='#226480', particles='spray', detail='driftwood', music=dict(family='sea')),
+    # 第一章：秋天的枫树林（木琴加落叶沙沙声）、明亮的果园、带车站的小镇（车站钟声动机）。
+    'maple_wood': dict(land='#a99a5a', water='#3a8c96', boulder='#8a7458', maple='all', particles='leaves',
+                       mist=True, detail='leaves', music=dict(family='forest', variant='autumn')),
+    'orchard_slope': dict(land='#a9d26a', fruit=True, particles='petals', detail='fruit',
+                          music=dict(family='forest', variant='bright')),
+    'maple_bridge': dict(land='#b9b47c', maple='some', particles='leaves', tufts=True, decor='station',
+                         music=dict(family='town', variant='station')),
+}
+
+
+def zone_look(z):
+    """给客户端的外观属性（只读副本）。"""
+    zone = ZONES[z]
+    # 没写外观的野外（只有测试里临时追加的）用潮汐镇的草地色。
+    look = {'water': '#3c99a6', 'rock': '#806857', 'boulder': '#8e7356', **LOOKS.get(zone['id'], {'land': '#9cc76e'})}
+    look.update(soil=bool(zone.get('stone')), coast=bool(zone.get('coast')), lava=bool(zone.get('lava')),
+                grid=list(zone_grid(z)), chapter=zone.get('chapter', 0))
+    if zone.get('rain_pichu'):
+        look['rainPichu'] = list(zone['rain_pichu'])
+    return look
+
+
+def zone_grid(z):
+    """大地图上的格子（列, 行）。家乡 12 片按下标 4 列 × 3 行排，新区域在 ZONES 里写 grid。"""
+    return tuple(ZONES[z].get('grid', (z % 4, z // 4)))
+
+
+def link_bend(a, b):
+    """大地图上通路的弯曲量（像素）：家乡里几条跨格的远路画成弧线，其余是直线。"""
+    if a < 12 and b < 12 and b-a in (2, 5):
+        return -132 if a == 0 else 130
+    return 0
+
+
+def near_gate(z, x, y, r):
+    """(x, y) 离 z 的任何出入口（通路和门）不超过 r 格（切比雪夫距离）。"""
+    return any(max(abs(g['x']-x), abs(g['y']-y)) <= r for g in GATES[z])
+
+
 # ---- 路牌（快速旅行）：每片野外一块，立在中央路口旁边的草地上，不挡路。----
 # region, column, row, name
-SIGNS = [(z,x,y,NAMES[z]+'路牌') for z,(x,y) in enumerate([
-    (34,22),(32,27),(30,22),(29,23),(32,21),(32,27),(35,23),(28,37),(32,21),(33,21),(32,21),(32,21)])]
+SIGNS = [(z,*a['sign'],a['name']+'路牌') for z,a in enumerate(ZONES)]
+# 按属性生成的区域集合，新增野外只要在 ZONES 里写属性。
+STORM_ZONES = [z for z,a in enumerate(ZONES) if a.get('storm')]
 
 
 def sign_landing(z):

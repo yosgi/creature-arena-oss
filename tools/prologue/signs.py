@@ -3,8 +3,10 @@ from math import dist
 
 from regions import (SIGNS, ROOMS, NAMES, OUTDOORS, TOWN, GATES, center, clear, sign_landing,
                      next_gate, route)
-from field_data import POOLS
+from field_data import POOLS, CRUSH_GAP
 from journey import SPOTS, STEPS, heading
+from regions import ZONES
+import chapter1
 
 # 站在路牌这么近（像素）就能直接查看，否则先走过去。
 SIGN_REACH = 46
@@ -71,17 +73,32 @@ class Signposts:
         self.notice(i, self.sign_report(i, z))
 
     def sign_report(self, i, z):
-        places = [s for s in SPOTS.values() if s['z'] == z and s['kind'] not in ('legend', 'elite')]
+        # 只是一时出现的剧情地点（绕圈的小枫、脚印、林中的小满）不算进调查进度。
+        places = [s for s in SPOTS.values() if s['z'] == z and s['kind'] not in ('legend', 'elite')
+                  and not s.get('transient')]
         rooms = [n+OUTDOORS for n, r in enumerate(ROOMS) if r[0] == z]
         done = sum(s['id'] in self.seen[i] for s in places) + sum(r in self.finds[i] for r in rooms)
         pool = set(POOLS[z])
         owned = {b.get('key') for b in self.books[i]} | {b.get('form') for b in self.books[i]}
         lines = [NAMES[z] + '　已调查 %d/%d　物种 %d/%d' % (done, len(places)+len(rooms),
                                                          len(pool & owned), len(pool))]
+        if ZONES[z].get('chapter'):
+            lines.append(self.crush_note(i, z))
         hint = self.sign_hint(i, z)
         if hint:
             lines.append('下一处 · ' + hint)
         return '\n'.join(lines)
+
+    def crush_note(self, i, z):
+        """第一章路牌如实说明碾压直投的门槛：随行伙伴比野生的高 CRUSH_GAP 级才能不打直接投。"""
+        lead = self.books[i][self.players[i]['slot']]['level']
+        low, high = ZONES[z]['wild']
+        top = lead - CRUSH_GAP
+        if top < low:
+            return '碾压直投 · 随行 Lv%d，这里的野生伙伴（Lv%d–%d）都要先对战' % (lead, low, high)
+        if top >= high:
+            return '碾压直投 · 随行 Lv%d，Lv%d 以下的都能直接投球（稀有的仍要先对战）' % (lead, high)
+        return '碾压直投 · 随行 Lv%d，只有 Lv%d–%d 的能直接投球，更高的要先对战' % (lead, low, top)
 
     def sign_hint(self, i, z):
         here = (SIGNS[z][1], SIGNS[z][2])
@@ -140,10 +157,18 @@ class Signposts:
         return k in self.flags or self.seen[i].get(k) == '胜利'
 
     def goal(self, i):
-        """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。"""
-        k = next((k for k in GOALS if not self.goal_done(i, k)), None)
+        """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。
+
+        在第一章的区域（含帐篷、道馆）里时，先指第一章的目标；家乡的目标都做完了也接着指第一章。"""
+        z = self.players[i]['region']
+        home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
+        ch1 = self.ch1_goals(i)
+        k = ch1[0] if ch1 and ZONES[home].get('chapter') else None
+        k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None)
         if not k:
             return None
+        if k in chapter1.GOALS:
+            k = self.ch1_goal_spot(i, k)
         s = SPOTS[k]
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
         step = next((n for n in STEPS.get(k, []) if n not in self.flags), None)

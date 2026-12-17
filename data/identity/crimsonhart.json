@@ -1,0 +1,17 @@
+{
+  "family_id": "crimsonhart",
+  "role": "all_rounder",
+  "batch": "chapter1",
+  "forms": {
+    "crimsonhart": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    },
+    "emberstag": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}

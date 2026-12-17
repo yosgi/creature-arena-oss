@@ -257,7 +257,9 @@ async def join(app,ws,data,ip):
         if not room.path.exists() or len(rooms)>=100:return await error('房间不存在或已结束，请核对邀请码')
         try:
             if not saves.restore(room,data.get('key')):return await error('请用原来的设备继续这次冒险')
-        except (ValueError,KeyError,IndexError,OSError,EOFError):
+        except (ValueError,KeyError,IndexError,OSError,EOFError,TypeError,AttributeError):
+            # 坏档、未知版本（含比本服务新的存档）都只拒绝这一个房间，不能让异常冒到主循环。
+            logging.exception('Restore failed')
             return await error('存档暂时无法读取，请稍后再试')
         rooms[code]=room
     r=rooms[code]

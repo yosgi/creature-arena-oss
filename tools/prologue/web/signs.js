@@ -50,13 +50,48 @@ export function goalBadge(c,u,v,t) {
   c.restore()
 }
 // 目标在画面外时，在画面边缘画一个指向它的箭头和文字。返回是否画了。
-export function edgeArrow(c,view,a,b,color,text,t,big) {
+// room（可选）：{safe:[x0,y0,x1,y1], avoid:[[x0,y0,x1,y1],...]}，都是世界坐标。
+// 箭头和文字整体留在 safe 里（同屏合屏时是自己那半边），并且不压到 avoid（摇杆、右下角按钮、小地图等）。
+// 做法：箭头仍在「safe 中心 → 目标」这条射线上，只沿射线往回收，直到整块标记不碰任何按钮，方向始终准确。
+export function edgeArrow(c,view,a,b,color,text,t,big,room) {
   const {x,y,w,h}=view, m=16
   if(a>x+m/2 && a<x+w-m/2 && b>y+m && b<y+h-m/2) return false
-  const cx=x+w/2, cy=y+h/2, dx=a-cx, dy=b-cy
-  const k=Math.min((w/2-m)/Math.max(1e-3,Math.abs(dx)),(h/2-m)/Math.max(1e-3,Math.abs(dy)))
-  const u=cx+dx*k, v=cy+dy*k, ang=Math.atan2(dy,dx), pulse=1+Math.sin(t*5)*.08
+  const [sx0,sy0,sx1,sy1]=room?.safe||[x,y,x+w,y+h]
+  const cx=(sx0+sx1)/2, cy=(sy0+sy1)/2, dx=a-cx, dy=b-cy
+  const len=Math.max(1e-3,Math.hypot(dx,dy)), ux=dx/len, uy=dy/len
+  const ang=Math.atan2(dy,dx), pulse=1+Math.sin(t*5)*.08
   c.save()
+  c.font='bold '+(big?12:9)+'px system-ui'
+  const tx=-Math.cos(ang)*18, ty=-Math.sin(ang)*14
+  const tw=c.measureText(text).width, th=big?14:11
+  // 标记（箭头 ±10 加文字框）相对箭头尖的外框。
+  const bx0=Math.min(-10,tx-tw/2-2), bx1=Math.max(10,tx+tw/2+2)
+  const by0=Math.min(-10,ty-th/2-1), by1=Math.max(10,ty+th/2+1)
+  const pad=6
+  // 射线 cx+ux*s 在矩形 [lx,hx]×[ly,hy] 里的进入 / 离开参数（slab 法）。
+  const slab=(lx,ly,hx,hy)=>{
+    let near=-Infinity, far=Infinity
+    for(const [o,u,lo,hi] of [[cx,ux,lx,hx],[cy,uy,ly,hy]]){
+      if(Math.abs(u)<1e-9){ if(o<lo||o>hi) return null; continue }
+      const s0=(lo-o)/u, s1=(hi-o)/u
+      near=Math.max(near,Math.min(s0,s1)); far=Math.min(far,Math.max(s0,s1))
+    }
+    return near<=far?[near,far]:null
+  }
+  // 整块标记都在 safe 里时，箭头尖能走到的最远处。
+  const inside=slab(sx0+pad-bx0,sy0+pad-by0,sx1-pad-bx1,sy1-pad-by1)
+  let s=inside?Math.max(0,inside[1]):0
+  // 碰到按钮就退到按钮（按标记外框扩大后）的入口前；退一次可能又碰到别的，所以多试几轮。
+  const zones=(room?.avoid||[]).map(([ox0,oy0,ox1,oy1])=>[ox0-pad-bx1,oy0-pad-by1,ox1+pad-bx0,oy1+pad-by0])
+    .filter(([lx,ly,hx,hy])=>!(cx>lx&&cx<hx&&cy>ly&&cy<hy))
+  for(let round=0;round<8;round++){
+    const px=cx+ux*s, py=cy+uy*s
+    const hit=zones.find(([lx,ly,hx,hy])=>px>lx&&px<hx&&py>ly&&py<hy)
+    if(!hit) break
+    const span=slab(...hit)
+    s=Math.max(0,span?Math.min(s,span[0])-.5:0)
+  }
+  const u=cx+ux*s, v=cy+uy*s
   c.translate(u,v)
   c.save()
   c.rotate(ang)
@@ -66,9 +101,7 @@ export function edgeArrow(c,view,a,b,color,text,t,big) {
   c.fillStyle=color; c.strokeStyle='#0b1d23'; c.lineWidth=2
   c.stroke(); c.fill()
   c.restore()
-  c.font='bold '+(big?12:9)+'px system-ui'
   c.textAlign='center'; c.textBaseline='middle'
-  const tx=-Math.cos(ang)*18, ty=-Math.sin(ang)*14
   c.lineWidth=3; c.strokeStyle='#0b1d23cc'; c.strokeText(text,tx,ty)
   c.fillStyle=color; c.fillText(text,tx,ty)
   c.restore()
@@ -198,13 +231,22 @@ export function worldMap(canvas,o) {
   const g=canvas.getContext('2d'), w=canvas.width, h=canvas.height
   const zones=index.zones.length
   const outside=z=>z<zones?z:index.parents[z-zones]
-  const point=z=>[(z%4+.5)*w/4,(Math.floor(z/4)+.5)*h/3]
   const known=new Set([outside(region),...(visited||[]).map(outside)])
   const near=new Set()
   for(const [a,b] of index.links){
     if(known.has(a)&&!known.has(b)) near.add(b)
     if(known.has(b)&&!known.has(a)) near.add(a)
   }
+  // 每片野外在大地图上的格子由服务端下发（look.grid）。画面范围 = 家乡 4 × 3 格，
+  // 再扩到所有去过、相邻的区域；没走到第一章时和原来的布局完全一样。
+  const grid=z=>index.looks?.[z]?.grid||[z%4,Math.floor(z/4)]
+  let left=0,right=3,top=0,bottom=2
+  for(const z of [...known,...near,...(goal?[outside(goal.z)]:[])]) if(z<zones){
+    const [c,r]=grid(z)
+    left=Math.min(left,c);right=Math.max(right,c);top=Math.min(top,r);bottom=Math.max(bottom,r)
+  }
+  const cw=w/(right-left+1), ch=h/(bottom-top+1)
+  const point=z=>{const [c,r]=grid(z);return [(c-left+.5)*cw,(r-top+.5)*ch]}
   g.fillStyle='#102b32'
   g.fillRect(0,0,w,h)
   const routes=(state.scene.routes||[]).map(([,z,,,to])=>[z,to,true])
@@ -212,15 +254,17 @@ export function worldMap(canvas,o) {
     const [,,a,b]=index.tracks[n]
     routes.push([a,b,true])
   }
-  for (const [a,b,secret] of [...index.links,...routes]) {
+  const bends=index.bends||[]
+  for (const [n,[a,b,secret]] of [...index.links,...routes].entries()) {
     const shown=z=>known.has(z)||(!secret&&near.has(z))
     if(!shown(a)||!shown(b)||(!known.has(a)&&!known.has(b))) continue
     const dim=!known.has(a)||!known.has(b)
     const [u,v]=point(a), [x,y]=point(b)
     g.beginPath()
     g.moveTo(u,v)
-    const curved=!secret && (b-a===2 || b-a===5)
-    if(curved) g.quadraticCurveTo((x+u)/2,(y+v)/2+(a===0?-132:130),x,y)
+    // 弯曲量按原来每行 160 像素写的，行高变了就等比缩放。
+    const bend=!secret && n<index.links.length ? bends[n]||0 : 0, curved=bend!==0
+    if(curved) g.quadraticCurveTo((x+u)/2,(y+v)/2+bend*ch/(h/3),x,y)
     else g.lineTo(x,y)
     g.lineWidth=4
     g.setLineDash(dim?[8,8]:[])
@@ -291,7 +335,7 @@ export function worldMap(canvas,o) {
   }
   // 下一个故事目标：标在它所在的区域格上（没去过的区域也标，给出方向）。
   if(goal){
-    const [x,y]=point(goal.z)
+    const [x,y]=point(outside(goal.z))
     bang(g,x+70,y-33,14)
     g.font='bold 19px system-ui'
     g.lineWidth=5; g.strokeStyle='#102b32'

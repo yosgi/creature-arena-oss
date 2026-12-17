@@ -1,0 +1,1691 @@
+{
+  "content_version": "2026-12-17-chapter1-creatures",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 9001,
+      "id": "mapleling",
+      "name_en": "Mapleling",
+      "name_zh": "枫铃鼠",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "mapleling",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/mapleling",
+      "original": true
+    },
+    {
+      "dex": 9002,
+      "id": "pinecurl",
+      "name_en": "Pinecurl",
+      "name_zh": "松壳刺猬",
+      "type": "grass",
+      "secondary_type": "steel",
+      "family_id": "pinecurl",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/pinecurl",
+      "original": true
+    },
+    {
+      "dex": 9003,
+      "id": "tapwren",
+      "name_en": "Tapwren",
+      "name_zh": "啄木小鹟",
+      "type": "normal",
+      "secondary_type": "flying",
+      "family_id": "tapwren",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/tapwren",
+      "original": true
+    },
+    {
+      "dex": 9004,
+      "id": "orchardgrub",
+      "name_en": "Orchardgrub",
+      "name_zh": "蜜果虫",
+      "type": "bug",
+      "secondary_type": "",
+      "family_id": "orchardgrub",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/orchardgrub",
+      "original": true
+    },
+    {
+      "dex": 9005,
+      "id": "strawcaw",
+      "name_en": "Strawcaw",
+      "name_zh": "稻草鸦",
+      "type": "dark",
+      "secondary_type": "flying",
+      "family_id": "strawcaw",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/strawcaw",
+      "original": true
+    },
+    {
+      "dex": 9006,
+      "id": "nestkeeper",
+      "name_en": "Nestkeeper",
+      "name_zh": "孵巢鸟",
+      "type": "normal",
+      "secondary_type": "flying",
+      "family_id": "nestkeeper",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/nestkeeper",
+      "original": true
+    },
+    {
+      "dex": 9007,
+      "id": "capfrog",
+      "name_en": "Capfrog",
+      "name_zh": "蘑伞蛙",
+      "type": "grass",
+      "secondary_type": "water",
+      "family_id": "capfrog",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/capfrog",
+      "original": true
+    },
+    {
+      "dex": 9008,
+      "id": "hollowbadger",
+      "name_en": "Hollowbadger",
+      "name_zh": "树洞獾",
+      "type": "ground",
+      "secondary_type": "",
+      "family_id": "hollowbadger",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/hollowbadger",
+      "original": true
+    },
+    {
+      "dex": 9009,
+      "id": "cragbadger",
+      "name_en": "Cragbadger",
+      "name_zh": "岩爪獾",
+      "type": "ground",
+      "secondary_type": "rock",
+      "family_id": "hollowbadger",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/cragbadger",
+      "original": true
+    },
+    {
+      "dex": 9010,
+      "id": "russetail",
+      "name_en": "Russetail",
+      "name_zh": "落叶狐",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "russetail",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/russetail",
+      "original": true
+    },
+    {
+      "dex": 9011,
+      "id": "thornbeetle",
+      "name_en": "Thornbeetle",
+      "name_zh": "刺棘甲虫",
+      "type": "bug",
+      "secondary_type": "grass",
+      "family_id": "thornbeetle",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/thornbeetle",
+      "original": true
+    },
+    {
+      "dex": 9012,
+      "id": "mistmoth",
+      "name_en": "Mistmoth",
+      "name_zh": "雾翅蛾",
+      "type": "bug",
+      "secondary_type": "psychic",
+      "family_id": "mistmoth",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/mistmoth",
+      "original": true
+    },
+    {
+      "dex": 9013,
+      "id": "crimsonhart",
+      "name_en": "Crimsonhart",
+      "name_zh": "红枫鹿",
+      "type": "fire",
+      "secondary_type": "grass",
+      "family_id": "crimsonhart",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/crimsonhart",
+      "original": true
+    },
+    {
+      "dex": 9014,
+      "id": "emberstag",
+      "name_en": "Emberstag",
+      "name_zh": "炽枫鹿",
+      "type": "fire",
+      "secondary_type": "grass",
+      "family_id": "crimsonhart",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/emberstag",
+      "original": true
+    }
+  ],
+  "creatures": {
+    "mapleling": {
+      "display_name": "MAPLELING",
+      "type": "grass",
+      "secondary_type": "",
+      "max_hp": 184,
+      "attack": 13,
+      "defense": 9,
+      "speed": 84,
+      "radius": 14,
+      "visual_scale": 0.74,
+      "preferred_range": 44,
+      "moves": [
+        "ch1_samara_spin",
+        "ch1_seed_flick"
+      ],
+      "sprite_dir": "res://assets/pokemon/mapleling",
+      "placeholder_color": "dfa968",
+      "signature": "ch1_maple_whirl",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "ch1_samara_relay",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mapleling",
+            "name_key": "pokemon.mapleling.stage1",
+            "sprite_dir": "res://assets/pokemon/mapleling",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.74,
+            "role": "melee",
+            "preferred_range": 44,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "pinecurl": {
+      "display_name": "PINECURL",
+      "type": "grass",
+      "secondary_type": "steel",
+      "max_hp": 205,
+      "attack": 13,
+      "defense": 13,
+      "speed": 56,
+      "radius": 15,
+      "visual_scale": 0.78,
+      "preferred_range": 82,
+      "moves": [
+        "ch1_cone_roll",
+        "ch1_scale_brace"
+      ],
+      "sprite_dir": "res://assets/pokemon/pinecurl",
+      "placeholder_color": "7a5a40",
+      "signature": "ch1_scale_burst",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "ch1_needle_shield",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "pinecurl",
+            "name_key": "pokemon.pinecurl.stage1",
+            "sprite_dir": "res://assets/pokemon/pinecurl",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.78,
+            "role": "tank",
+            "preferred_range": 82,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "tapwren": {
+      "display_name": "TAPWREN",
+      "type": "normal",
+      "secondary_type": "flying",
+      "max_hp": 178,
+      "attack": 13,
+      "defense": 9,
+      "speed": 82,
+      "radius": 13,
+      "visual_scale": 0.74,
+      "preferred_range": 100,
+      "moves": [
+        "ch1_bark_chips",
+        "ch1_drum_peck"
+      ],
+      "sprite_dir": "res://assets/pokemon/tapwren",
+      "placeholder_color": "9a6a44",
+      "signature": "ch1_drumroll",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch1_morning_call",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "tapwren",
+            "name_key": "pokemon.tapwren.stage1",
+            "sprite_dir": "res://assets/pokemon/tapwren",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.74,
+            "role": "ranged",
+            "preferred_range": 100,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "orchardgrub": {
+      "display_name": "ORCHARDGRUB",
+      "type": "bug",
+      "secondary_type": "",
+      "max_hp": 208,
+      "attack": 12,
+      "defense": 12,
+      "speed": 60,
+      "radius": 15,
+      "visual_scale": 0.78,
+      "preferred_range": 110,
+      "moves": [
+        "ch1_pit_spit",
+        "ch1_sweet_juice"
+      ],
+      "sprite_dir": "res://assets/pokemon/orchardgrub",
+      "placeholder_color": "d8443a",
+      "signature": "ch1_apple_drop",
+      "role": "ranged",
+      "unite_role": "defender",
+      "partner_skill": "ch1_orchard_scent",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "orchardgrub",
+            "name_key": "pokemon.orchardgrub.stage1",
+            "sprite_dir": "res://assets/pokemon/orchardgrub",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.78,
+            "role": "ranged",
+            "preferred_range": 110,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "strawcaw": {
+      "display_name": "STRAWCAW",
+      "type": "dark",
+      "secondary_type": "flying",
+      "max_hp": 160,
+      "attack": 12,
+      "defense": 9,
+      "speed": 80,
+      "radius": 14,
+      "visual_scale": 0.8,
+      "preferred_range": 103,
+      "moves": [
+        "ch1_straw_flurry",
+        "ch1_hat_snatch"
+      ],
+      "sprite_dir": "res://assets/pokemon/strawcaw",
+      "placeholder_color": "3a3546",
+      "signature": "ch1_scarecrow_trick",
+      "role": "ranged",
+      "unite_role": "speedster",
+      "partner_skill": "ch1_cap_swipe",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "strawcaw",
+            "name_key": "pokemon.strawcaw.stage1",
+            "sprite_dir": "res://assets/pokemon/strawcaw",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "ranged",
+            "preferred_range": 103,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "nestkeeper": {
+      "display_name": "NESTKEEPER",
+      "type": "normal",
+      "secondary_type": "flying",
+      "max_hp": 196,
+      "attack": 12,
+      "defense": 11,
+      "speed": 70,
+      "radius": 15,
+      "visual_scale": 0.8,
+      "preferred_range": 135,
+      "moves": [
+        "ch1_twig_toss",
+        "ch1_cozy_down"
+      ],
+      "sprite_dir": "res://assets/pokemon/nestkeeper",
+      "placeholder_color": "a9c3d6",
+      "signature": "ch1_homing_nest",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "ch1_nest_guard",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "nestkeeper",
+            "name_key": "pokemon.nestkeeper.stage1",
+            "sprite_dir": "res://assets/pokemon/nestkeeper",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "support",
+            "preferred_range": 135,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "capfrog": {
+      "display_name": "CAPFROG",
+      "type": "grass",
+      "secondary_type": "water",
+      "max_hp": 204,
+      "attack": 12,
+      "defense": 11,
+      "speed": 60,
+      "radius": 15,
+      "visual_scale": 0.8,
+      "preferred_range": 130,
+      "moves": [
+        "ch1_cap_bubble",
+        "ch1_drowsy_spore"
+      ],
+      "sprite_dir": "res://assets/pokemon/capfrog",
+      "placeholder_color": "5fae8a",
+      "signature": "ch1_cap_shower",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch1_dewdrop",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "capfrog",
+            "name_key": "pokemon.capfrog.stage1",
+            "sprite_dir": "res://assets/pokemon/capfrog",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "ranged",
+            "preferred_range": 130,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "hollowbadger": {
+      "display_name": "HOLLOWBADGER",
+      "type": "ground",
+      "secondary_type": "",
+      "max_hp": 198,
+      "attack": 14,
+      "defense": 12,
+      "speed": 66,
+      "radius": 16,
+      "visual_scale": 0.8,
+      "preferred_range": 48,
+      "moves": [
+        "ch1_broad_swipe",
+        "ch1_dirt_kick"
+      ],
+      "sprite_dir": "res://assets/pokemon/hollowbadger",
+      "placeholder_color": "8d8a86",
+      "signature": "ch1_burrow_quake",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "ch1_low_growl",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "hollowbadger",
+            "name_key": "pokemon.hollowbadger.stage1",
+            "sprite_dir": "res://assets/pokemon/hollowbadger",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "melee",
+            "preferred_range": 48,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "cragbadger",
+            "name_key": "pokemon.hollowbadger.stage2",
+            "sprite_dir": "res://assets/pokemon/cragbadger",
+            "hp_mult": 1.36,
+            "attack_mult": 1.3,
+            "defense_mult": 1.3,
+            "speed_mult": 1.05,
+            "visual_scale": 1.04,
+            "role": "melee",
+            "preferred_range": 48,
+            "move_overrides": {
+              "ch1_dirt_kick": "ch1_rubble_toss"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "russetail": {
+      "display_name": "RUSSETAIL",
+      "type": "normal",
+      "secondary_type": "",
+      "max_hp": 196,
+      "attack": 16,
+      "defense": 10,
+      "speed": 96,
+      "radius": 14,
+      "visual_scale": 0.8,
+      "preferred_range": 50,
+      "moves": [
+        "ch1_leaf_feint",
+        "ch1_leaf_veil"
+      ],
+      "sprite_dir": "res://assets/pokemon/russetail",
+      "placeholder_color": "c8642e",
+      "signature": "ch1_leafwhirl_dash",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "ch1_forest_path",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "russetail",
+            "name_key": "pokemon.russetail.stage1",
+            "sprite_dir": "res://assets/pokemon/russetail",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "thornbeetle": {
+      "display_name": "THORNBEETLE",
+      "type": "bug",
+      "secondary_type": "grass",
+      "max_hp": 192,
+      "attack": 15,
+      "defense": 12,
+      "speed": 70,
+      "radius": 15,
+      "visual_scale": 0.82,
+      "preferred_range": 50,
+      "moves": [
+        "ch1_thorn_ram",
+        "ch1_bramble_volley"
+      ],
+      "sprite_dir": "res://assets/pokemon/thornbeetle",
+      "placeholder_color": "3f7a3c",
+      "signature": "ch1_thicket_snare",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "ch1_territory_call",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "thornbeetle",
+            "name_key": "pokemon.thornbeetle.stage1",
+            "sprite_dir": "res://assets/pokemon/thornbeetle",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.82,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "mistmoth": {
+      "display_name": "MISTMOTH",
+      "type": "bug",
+      "secondary_type": "psychic",
+      "max_hp": 186,
+      "attack": 14,
+      "defense": 10,
+      "speed": 80,
+      "radius": 14,
+      "visual_scale": 0.82,
+      "preferred_range": 140,
+      "moves": [
+        "ch1_mist_scales",
+        "ch1_dream_dust"
+      ],
+      "sprite_dir": "res://assets/pokemon/mistmoth",
+      "placeholder_color": "bfe3f2",
+      "signature": "ch1_moonveil",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch1_mist_ward",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mistmoth",
+            "name_key": "pokemon.mistmoth.stage1",
+            "sprite_dir": "res://assets/pokemon/mistmoth",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.82,
+            "role": "ranged",
+            "preferred_range": 140,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "crimsonhart": {
+      "display_name": "CRIMSONHART",
+      "type": "fire",
+      "secondary_type": "grass",
+      "max_hp": 196,
+      "attack": 14,
+      "defense": 11,
+      "speed": 84,
+      "radius": 16,
+      "visual_scale": 0.86,
+      "preferred_range": 104,
+      "moves": [
+        "ch1_maple_flare",
+        "ch1_ember_hoof"
+      ],
+      "sprite_dir": "res://assets/pokemon/crimsonhart",
+      "placeholder_color": "c26a3c",
+      "signature": "ch1_autumn_blaze",
+      "role": "ranged",
+      "unite_role": "all_rounder",
+      "partner_skill": "ch1_crimson_glow",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "crimsonhart",
+            "name_key": "pokemon.crimsonhart.stage1",
+            "sprite_dir": "res://assets/pokemon/crimsonhart",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.86,
+            "role": "ranged",
+            "preferred_range": 104,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "emberstag",
+            "name_key": "pokemon.crimsonhart.stage2",
+            "sprite_dir": "res://assets/pokemon/emberstag",
+            "hp_mult": 1.33,
+            "attack_mult": 1.28,
+            "defense_mult": 1.2,
+            "speed_mult": 1.1,
+            "visual_scale": 1.08,
+            "role": "ranged",
+            "preferred_range": 104,
+            "move_overrides": {
+              "ch1_ember_hoof": "ch1_scarlet_leaves"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "ch1_samara_spin": {
+      "display_name": "SAMARA SPIN",
+      "type": "grass",
+      "kind": "melee",
+      "power": 13.25,
+      "range": 50,
+      "windup": 0.2,
+      "cooldown": 1.75,
+      "vfx_profile": "quick_attack",
+      "sfx": "hit_light",
+      "action_start_interval": 1.72,
+      "template": "johto_sentret_quick_attack"
+    },
+    "ch1_seed_flick": {
+      "display_name": "SEED FLICK",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 11.88,
+      "range": 225,
+      "windup": 0.44,
+      "cooldown": 2.3,
+      "action_start_interval": 2.1,
+      "projectile_speed": 310,
+      "vfx_profile": "razor_leaf",
+      "sfx": "cast_swish",
+      "template": "johto_chikorita_razor_leaf"
+    },
+    "ch1_maple_whirl": {
+      "display_name": "MAPLE WHIRL",
+      "type": "grass",
+      "kind": "signature",
+      "power": 27.0,
+      "range": 0,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_furret_voice",
+      "sfx": "hit_heavy",
+      "radius": 84,
+      "ultimate_target": "self_area",
+      "shape": "circle",
+      "template": "johto_furret_hyper_voice"
+    },
+    "ch1_samara_relay": {
+      "display_name": "SAMARA RELAY",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.35,
+      "cooldown": 0,
+      "vfx_profile": "agility",
+      "sfx": "status_buff",
+      "status": "partner_speed",
+      "duration": 1.4,
+      "status_target": "active_ally",
+      "target": "active_ally",
+      "template": "johto_sentret_baton_pass"
+    },
+    "ch1_cone_roll": {
+      "display_name": "CONE ROLL",
+      "type": "steel",
+      "kind": "dash",
+      "power": 15.52,
+      "range": 104,
+      "windup": 0.28,
+      "cooldown": 4.9,
+      "vfx_profile": "rollout",
+      "sfx": "hit_light",
+      "dash_speed": 345,
+      "dash_distance": 104,
+      "dash_contact_only": true,
+      "dash_min_edge": 14,
+      "action_start_interval": 2.1,
+      "template": "johto_marill_rollout"
+    },
+    "ch1_scale_brace": {
+      "display_name": "SCALE BRACE",
+      "type": "steel",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.37,
+      "cooldown": 8.8,
+      "vfx_profile": "iron_defense",
+      "sfx": "status_buff",
+      "status_target": "self",
+      "status": "fortify",
+      "duration": 2.45,
+      "action_start_interval": 1.12,
+      "template": "johto_pineco_iron_defense"
+    },
+    "ch1_scale_burst": {
+      "display_name": "SCALE BURST",
+      "type": "grass",
+      "kind": "signature",
+      "power": 31.0,
+      "range": 0,
+      "windup": 0.8,
+      "cooldown": 0,
+      "vfx_profile": "johto_sudowoodo_brace",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 88,
+      "ultimate_target": "self_area",
+      "template": "johto_sudowoodo_counter"
+    },
+    "ch1_needle_shield": {
+      "display_name": "NEEDLE SHIELD",
+      "type": "steel",
+      "kind": "status",
+      "power": 0,
+      "range": 102,
+      "windup": 0.42,
+      "cooldown": 7.8,
+      "vfx_profile": "reflect",
+      "sfx": "status_buff",
+      "status": "defense_up_1",
+      "duration": 2.1,
+      "status_target": "area_ally",
+      "action_start_interval": 1.95,
+      "template": "johto_ledyba_reflect"
+    },
+    "ch1_drum_peck": {
+      "display_name": "DRUM PECK",
+      "type": "flying",
+      "kind": "melee",
+      "power": 12.25,
+      "range": 50,
+      "windup": 0.23,
+      "cooldown": 1.94,
+      "vfx_profile": "peck",
+      "sfx": "hit_light",
+      "action_start_interval": 1.95,
+      "template": "johto_natu_peck"
+    },
+    "ch1_bark_chips": {
+      "display_name": "BARK CHIPS",
+      "type": "normal",
+      "kind": "projectile",
+      "power": 16.1,
+      "range": 250,
+      "windup": 0.3,
+      "cooldown": 3.0,
+      "action_start_interval": 2.0,
+      "projectile_speed": 390,
+      "vfx_profile": "johto_swift",
+      "sfx": "cast_swish",
+      "template": "johto_cyndaquil_swift"
+    },
+    "ch1_drumroll": {
+      "display_name": "DRUMROLL",
+      "type": "flying",
+      "kind": "signature",
+      "power": 26.0,
+      "range": 165,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_noctowl_hurricane",
+      "sfx": "cast_swish",
+      "shape": "circle",
+      "radius": 120,
+      "template": "johto_noctowl_hurricane"
+    },
+    "ch1_morning_call": {
+      "display_name": "MORNING CALL",
+      "type": "flying",
+      "kind": "status",
+      "power": 0,
+      "range": 105,
+      "windup": 0.35,
+      "cooldown": 0,
+      "vfx_profile": "tailwind",
+      "sfx": "status_buff",
+      "status": "partner_speed",
+      "duration": 1.5,
+      "status_target": "area_ally",
+      "template": "johto_natu_tailwind"
+    },
+    "ch1_pit_spit": {
+      "display_name": "PIT SPIT",
+      "type": "bug",
+      "kind": "projectile",
+      "power": 14.3,
+      "range": 174,
+      "windup": 0.43,
+      "cooldown": 2.95,
+      "vfx_profile": "johto_wooper_mud",
+      "sfx": "cast_swish",
+      "projectile_speed": 292,
+      "action_start_interval": 2.1,
+      "template": "johto_wooper_mud_bomb"
+    },
+    "ch1_sweet_juice": {
+      "display_name": "SWEET JUICE",
+      "kind": "projectile",
+      "type": "bug",
+      "power": 12.0,
+      "range": 102,
+      "windup": 0.3,
+      "cooldown": 5.5,
+      "status": "slow",
+      "duration": 0.9,
+      "sfx": "cast_swish",
+      "template": "hoenn_spore_patch"
+    },
+    "ch1_apple_drop": {
+      "display_name": "APPLE DROP",
+      "type": "bug",
+      "kind": "signature",
+      "power": 31.0,
+      "range": 170,
+      "windup": 1.08,
+      "cooldown": 0,
+      "vfx_profile": "johto_togetic_ancient_power",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 105,
+      "template": "johto_togetic_ancient_power"
+    },
+    "ch1_orchard_scent": {
+      "display_name": "ORCHARD SCENT",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 106,
+      "windup": 0.4,
+      "cooldown": 0,
+      "vfx_profile": "aqua_ring",
+      "sfx": "heal",
+      "status": "regen",
+      "duration": 1.55,
+      "status_target": "area_ally",
+      "template": "johto_chinchou_aqua_ring"
+    },
+    "ch1_hat_snatch": {
+      "display_name": "HAT SNATCH",
+      "type": "dark",
+      "kind": "dash",
+      "power": 13.65,
+      "range": 112,
+      "windup": 0.19,
+      "cooldown": 4.7,
+      "vfx_profile": "johto_murkrow_wing_cut",
+      "sfx": "hit_light",
+      "dash_speed": 440,
+      "dash_distance": 102,
+      "dash_contact_only": true,
+      "dash_min_edge": 18,
+      "action_start_interval": 2.05,
+      "template": "johto_murkrow_sucker_punch"
+    },
+    "ch1_straw_flurry": {
+      "display_name": "STRAW FLURRY",
+      "type": "flying",
+      "kind": "projectile",
+      "power": 14.14,
+      "range": 194,
+      "windup": 0.34,
+      "cooldown": 2.52,
+      "vfx_profile": "air_cutter",
+      "sfx": "cast_swish",
+      "projectile_speed": 393,
+      "action_start_interval": 2.01,
+      "template": "johto_murkrow_air_cutter"
+    },
+    "ch1_scarecrow_trick": {
+      "display_name": "SCARECROW TRICK",
+      "type": "dark",
+      "kind": "signature",
+      "power": 24.75,
+      "range": 112,
+      "windup": 1.07,
+      "cooldown": 0,
+      "vfx_profile": "johto_murkrow_flock",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 85,
+      "template": "johto_murkrow_night_shade"
+    },
+    "ch1_cap_swipe": {
+      "display_name": "CAP SWIPE",
+      "type": "dark",
+      "kind": "status",
+      "power": 0,
+      "range": 150,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_murkrow_flock",
+      "sfx": "status_buff",
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 2.4,
+      "template": "johto_murkrow_quash"
+    },
+    "ch1_twig_toss": {
+      "display_name": "TWIG TOSS",
+      "type": "normal",
+      "kind": "projectile",
+      "power": 14.85,
+      "range": 183,
+      "windup": 0.35,
+      "cooldown": 2.55,
+      "vfx_profile": "fairy_wind",
+      "sfx": "cast_swish",
+      "projectile_speed": 322,
+      "action_start_interval": 2.05,
+      "template": "johto_hoppip_fairy_wind"
+    },
+    "ch1_cozy_down": {
+      "display_name": "COZY DOWN",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 114,
+      "windup": 0.52,
+      "cooldown": 8.65,
+      "vfx_profile": "johto_togepi_ward",
+      "sfx": "status_buff",
+      "action_start_interval": 1.98,
+      "status": "crit_guard",
+      "duration": 2.5,
+      "status_target": "area_ally",
+      "template": "johto_togepi_safeguard"
+    },
+    "ch1_homing_nest": {
+      "display_name": "HOMING NEST",
+      "type": "normal",
+      "kind": "signature",
+      "power": 0,
+      "range": 260,
+      "radius": 125,
+      "shape": "circle",
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_bloom",
+      "sfx": "heal",
+      "ultimate_target": "ally",
+      "notes": "Synthesis adapted into a final-form team recovery ultimate: existing healing pattern, no damaging hit.",
+      "template": "johto_meganium_synthesis"
+    },
+    "ch1_nest_guard": {
+      "display_name": "NEST GUARD",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "aqua_ring",
+      "sfx": "status_buff",
+      "status_target": "active_ally",
+      "status": "regen",
+      "duration": 2.4,
+      "template": "johto_marill_aqua_ring"
+    },
+    "ch1_cap_bubble": {
+      "display_name": "CAP BUBBLE",
+      "type": "water",
+      "kind": "projectile",
+      "power": 13.5,
+      "range": 193,
+      "windup": 0.35,
+      "cooldown": 2.15,
+      "vfx_profile": "water_gun",
+      "sfx": "cast_swish",
+      "action_start_interval": 1.94,
+      "projectile_speed": 320,
+      "template": "johto_chinchou_water_gun"
+    },
+    "ch1_drowsy_spore": {
+      "display_name": "DROWSY SPORE",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 117,
+      "windup": 0.49,
+      "cooldown": 0,
+      "vfx_profile": "johto_slugma_doze",
+      "sfx": "status_debuff",
+      "status_target": "enemy",
+      "status": "sleep",
+      "duration": 0.72,
+      "template": "johto_slugma_yawn"
+    },
+    "ch1_cap_shower": {
+      "display_name": "CAP SHOWER",
+      "type": "water",
+      "kind": "signature",
+      "power": 34.0,
+      "range": 153,
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_azumarill_vortex",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 120,
+      "template": "johto_azumarill_whirlpool"
+    },
+    "ch1_dewdrop": {
+      "display_name": "DEWDROP",
+      "type": "water",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "aqua_ring",
+      "sfx": "status_buff",
+      "status_target": "active_ally",
+      "status": "regen",
+      "duration": 2.4,
+      "template": "johto_marill_aqua_ring"
+    },
+    "ch1_broad_swipe": {
+      "display_name": "BROAD SWIPE",
+      "type": "ground",
+      "kind": "melee",
+      "power": 17.43,
+      "range": 55,
+      "windup": 0.31,
+      "cooldown": 2.8,
+      "vfx_profile": "crunch",
+      "sfx": "hit_heavy",
+      "action_start_interval": 2.02,
+      "template": "johto_teddiursa_crunch"
+    },
+    "ch1_dirt_kick": {
+      "display_name": "DIRT KICK",
+      "type": "ground",
+      "kind": "projectile",
+      "power": 15.0,
+      "range": 142,
+      "windup": 0.39,
+      "cooldown": 3.16,
+      "vfx_profile": "johto_phanpy_mud_arc",
+      "sfx": "cast_swish",
+      "projectile_speed": 308,
+      "action_start_interval": 2.09,
+      "template": "johto_phanpy_mud_slap"
+    },
+    "ch1_rubble_toss": {
+      "display_name": "RUBBLE TOSS",
+      "type": "rock",
+      "kind": "projectile",
+      "power": 16.23,
+      "range": 138,
+      "windup": 0.4,
+      "cooldown": 3.75,
+      "vfx_profile": "johto_larvitar_pebble_arc",
+      "sfx": "hit_heavy",
+      "projectile_speed": 275,
+      "action_start_interval": 2.22,
+      "template": "johto_larvitar_rock_throw"
+    },
+    "ch1_burrow_quake": {
+      "display_name": "BURROW QUAKE",
+      "type": "ground",
+      "kind": "signature",
+      "power": 42.75,
+      "range": 0,
+      "windup": 1.17,
+      "cooldown": 0,
+      "vfx_profile": "johto_donphan_stomp",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 102,
+      "pulse_radius": 102,
+      "ultimate_target": "self_area",
+      "pulse_damage_scales": [
+        0.24,
+        0.24,
+        0.24
+      ],
+      "template": "johto_donphan_earthquake"
+    },
+    "ch1_low_growl": {
+      "display_name": "LOW GROWL",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 125,
+      "windup": 0.36,
+      "cooldown": 0,
+      "vfx_profile": "johto_larvitar_scree_echo",
+      "sfx": "status_debuff",
+      "status_target": "enemy",
+      "status": "defense_down_1",
+      "duration": 1.7,
+      "template": "johto_larvitar_screech"
+    },
+    "ch1_leaf_feint": {
+      "display_name": "LEAF FEINT",
+      "type": "normal",
+      "kind": "melee",
+      "power": 18.75,
+      "range": 62,
+      "windup": 0.28,
+      "cooldown": 0,
+      "vfx_profile": "johto_heracross_feint_fx",
+      "sfx": "hit_light",
+      "template": "johto_heracross_feint"
+    },
+    "ch1_leaf_veil": {
+      "display_name": "LEAF VEIL",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.38,
+      "cooldown": 0,
+      "vfx_profile": "johto_sneasel_theft",
+      "sfx": "status_buff",
+      "status": "partner_speed",
+      "duration": 1.4,
+      "status_target": "self",
+      "template": "johto_sneasel_snatch"
+    },
+    "ch1_leafwhirl_dash": {
+      "display_name": "LEAFWHIRL DASH",
+      "type": "normal",
+      "kind": "signature",
+      "power": 30.0,
+      "range": 216,
+      "windup": 1.06,
+      "cooldown": 0,
+      "vfx_profile": "johto_yanma_crosswind",
+      "sfx": "hit_heavy",
+      "shape": "line",
+      "width": 69,
+      "template": "johto_yanma_u_turn"
+    },
+    "ch1_forest_path": {
+      "display_name": "FOREST PATH",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.45,
+      "cooldown": 0,
+      "vfx_profile": "helping_hand",
+      "sfx": "status_buff",
+      "status_target": "active_ally",
+      "status": "partner_haste",
+      "duration": 1.5,
+      "template": "johto_girafarig_baton_pass"
+    },
+    "ch1_thorn_ram": {
+      "display_name": "THORN RAM",
+      "type": "bug",
+      "kind": "melee",
+      "power": 18.8,
+      "range": 57,
+      "windup": 0.3,
+      "cooldown": 2.3,
+      "vfx_profile": "headbutt",
+      "sfx": "hit_heavy",
+      "action_start_interval": 2.12,
+      "template": "johto_dunsparce_headbutt"
+    },
+    "ch1_bramble_volley": {
+      "display_name": "BRAMBLE VOLLEY",
+      "type": "grass",
+      "kind": "volley",
+      "power": 8.75,
+      "range": 175,
+      "windup": 0.44,
+      "cooldown": 2.96,
+      "vfx_profile": "pin_missile",
+      "sfx": "cast_swish",
+      "projectile_speed": 320,
+      "count": 3,
+      "spread_deg": 28,
+      "action_start_interval": 2.16,
+      "template": "johto_pineco_pin_missile"
+    },
+    "ch1_thicket_snare": {
+      "display_name": "THICKET SNARE",
+      "type": "grass",
+      "kind": "signature",
+      "power": 26.0,
+      "range": 0,
+      "windup": 0.95,
+      "cooldown": 0,
+      "vfx_profile": "johto_infestation",
+      "sfx": "cast_swish",
+      "shape": "circle",
+      "radius": 82,
+      "ultimate_target": "self_area",
+      "pulse_fx": "web",
+      "template": "johto_ariados_infestation"
+    },
+    "ch1_territory_call": {
+      "display_name": "TERRITORY CALL",
+      "type": "bug",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.44,
+      "cooldown": 0,
+      "vfx_profile": "johto_houndour_pack_call",
+      "sfx": "status_buff",
+      "status_target": "area_ally",
+      "radius": 108,
+      "status": "partner_attack",
+      "duration": 2.1,
+      "template": "johto_houndour_howl"
+    },
+    "ch1_mist_scales": {
+      "display_name": "MIST SCALES",
+      "type": "bug",
+      "kind": "projectile",
+      "power": 20.06,
+      "range": 207,
+      "windup": 0.42,
+      "cooldown": 2.18,
+      "vfx_profile": "johto_silver_wind",
+      "sfx": "cast_swish",
+      "action_start_interval": 2.0,
+      "projectile_speed": 330,
+      "template": "johto_ledyba_silver_wind"
+    },
+    "ch1_dream_dust": {
+      "display_name": "DREAM DUST",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 155,
+      "windup": 0.85,
+      "cooldown": 11.2,
+      "vfx_profile": "hypnosis",
+      "sfx": "status_sleep",
+      "action_start_interval": 1.9,
+      "status": "sleep",
+      "duration": 0.85,
+      "status_target": "enemy",
+      "target": "enemy",
+      "template": "johto_hoothoot_hypnosis"
+    },
+    "ch1_moonveil": {
+      "display_name": "MOONVEIL",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 32.0,
+      "range": 195,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_xatu_future",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 125,
+      "template": "johto_xatu_future_sight"
+    },
+    "ch1_mist_ward": {
+      "display_name": "MIST WARD",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.39,
+      "cooldown": 0,
+      "vfx_profile": "johto_unown_runes",
+      "sfx": "status_buff",
+      "status_target": "active_ally",
+      "status": "crit_guard",
+      "duration": 1.85,
+      "template": "johto_unown_hidden_power_ward"
+    },
+    "ch1_ember_hoof": {
+      "display_name": "EMBER HOOF",
+      "type": "fire",
+      "kind": "dash",
+      "power": 17.44,
+      "range": 112,
+      "windup": 0.31,
+      "cooldown": 3.98,
+      "vfx_profile": "johto_stantler_gallop",
+      "sfx": "hit_heavy",
+      "dash_distance": 106,
+      "dash_speed": 391,
+      "dash_min_edge": 15,
+      "dash_contact_only": true,
+      "action_start_interval": 2.12,
+      "template": "johto_stantler_take_down"
+    },
+    "ch1_maple_flare": {
+      "display_name": "MAPLE FLARE",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 17.5,
+      "range": 230,
+      "windup": 0.43,
+      "cooldown": 2.25,
+      "action_start_interval": 2.05,
+      "projectile_speed": 325,
+      "vfx_profile": "ember",
+      "sfx": "cast_swish",
+      "template": "johto_cyndaquil_ember"
+    },
+    "ch1_scarlet_leaves": {
+      "display_name": "SCARLET LEAVES",
+      "type": "grass",
+      "kind": "volley",
+      "power": 11.0,
+      "range": 155,
+      "windup": 0.39,
+      "cooldown": 3.22,
+      "vfx_profile": "johto_celebi_clockleaf",
+      "sfx": "cast_swish",
+      "count": 3,
+      "spread_deg": 28,
+      "projectile_speed": 355,
+      "action_start_interval": 2.16,
+      "template": "johto_celebi_magical_leaf"
+    },
+    "ch1_autumn_blaze": {
+      "display_name": "AUTUMN BLAZE",
+      "type": "fire",
+      "kind": "signature",
+      "power": 37.0,
+      "range": 260,
+      "radius": 100,
+      "shape": "circle",
+      "windup": 1.4,
+      "cooldown": 0,
+      "vfx_profile": "johto_eruption",
+      "sfx": "hit_heavy",
+      "template": "johto_typhlosion_eruption"
+    },
+    "ch1_crimson_glow": {
+      "display_name": "CRIMSON GLOW",
+      "type": "fire",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.41,
+      "cooldown": 0,
+      "vfx_profile": "focus_energy",
+      "sfx": "status_buff",
+      "status_target": "active_ally",
+      "status": "partner_crit",
+      "duration": 1.7,
+      "template": "johto_tyrogue_focus_energy"
+    }
+  },
+  "loadouts": {
+    "mapleling": {
+      "moves": [
+        "ch1_samara_spin",
+        "ch1_seed_flick"
+      ],
+      "signature": "ch1_maple_whirl",
+      "partner_skill": "ch1_samara_relay",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "pinecurl": {
+      "moves": [
+        "ch1_cone_roll",
+        "ch1_scale_brace"
+      ],
+      "signature": "ch1_scale_burst",
+      "partner_skill": "ch1_needle_shield",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "tapwren": {
+      "moves": [
+        "ch1_bark_chips",
+        "ch1_drum_peck"
+      ],
+      "signature": "ch1_drumroll",
+      "partner_skill": "ch1_morning_call",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "orchardgrub": {
+      "moves": [
+        "ch1_pit_spit",
+        "ch1_sweet_juice"
+      ],
+      "signature": "ch1_apple_drop",
+      "partner_skill": "ch1_orchard_scent",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "strawcaw": {
+      "moves": [
+        "ch1_straw_flurry",
+        "ch1_hat_snatch"
+      ],
+      "signature": "ch1_scarecrow_trick",
+      "partner_skill": "ch1_cap_swipe",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "nestkeeper": {
+      "moves": [
+        "ch1_twig_toss",
+        "ch1_cozy_down"
+      ],
+      "signature": "ch1_homing_nest",
+      "partner_skill": "ch1_nest_guard",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "capfrog": {
+      "moves": [
+        "ch1_cap_bubble",
+        "ch1_drowsy_spore"
+      ],
+      "signature": "ch1_cap_shower",
+      "partner_skill": "ch1_dewdrop",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "hollowbadger": {
+      "moves": [
+        "ch1_broad_swipe",
+        "ch1_dirt_kick"
+      ],
+      "signature": "ch1_burrow_quake",
+      "partner_skill": "ch1_low_growl",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "cragbadger": {
+      "moves": [
+        "ch1_broad_swipe",
+        "ch1_rubble_toss"
+      ],
+      "signature": "ch1_burrow_quake",
+      "partner_skill": "ch1_low_growl",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "russetail": {
+      "moves": [
+        "ch1_leaf_feint",
+        "ch1_leaf_veil"
+      ],
+      "signature": "ch1_leafwhirl_dash",
+      "partner_skill": "ch1_forest_path",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "thornbeetle": {
+      "moves": [
+        "ch1_thorn_ram",
+        "ch1_bramble_volley"
+      ],
+      "signature": "ch1_thicket_snare",
+      "partner_skill": "ch1_territory_call",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "mistmoth": {
+      "moves": [
+        "ch1_mist_scales",
+        "ch1_dream_dust"
+      ],
+      "signature": "ch1_moonveil",
+      "partner_skill": "ch1_mist_ward",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "crimsonhart": {
+      "moves": [
+        "ch1_maple_flare",
+        "ch1_ember_hoof"
+      ],
+      "signature": "ch1_autumn_blaze",
+      "partner_skill": "ch1_crimson_glow",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "emberstag": {
+      "moves": [
+        "ch1_maple_flare",
+        "ch1_scarlet_leaves"
+      ],
+      "signature": "ch1_autumn_blaze",
+      "partner_skill": "ch1_crimson_glow",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    }
+  },
+  "partner_forms": {
+    "mapleling": "swift_assault",
+    "pinecurl": "stone_guard",
+    "tapwren": "tailwind_cover",
+    "orchardgrub": "verdant_mend",
+    "strawcaw": "shadow_hunt",
+    "nestkeeper": "safe_haven",
+    "capfrog": "sleep_spore",
+    "hollowbadger": "rock_break",
+    "cragbadger": "rock_break",
+    "russetail": "wind_chase",
+    "thornbeetle": "root_trap",
+    "mistmoth": "dream_lock",
+    "crimsonhart": "flame_rally",
+    "emberstag": "flame_rally"
+  },
+  "egg_tiers": {
+    "common": [
+      "mapleling",
+      "pinecurl",
+      "tapwren",
+      "orchardgrub",
+      "strawcaw"
+    ],
+    "uncommon": [
+      "nestkeeper",
+      "capfrog",
+      "hollowbadger",
+      "russetail",
+      "thornbeetle"
+    ],
+    "rare": [
+      "mistmoth",
+      "crimsonhart"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "mapleling",
+      "pinecurl",
+      "tapwren",
+      "orchardgrub",
+      "strawcaw"
+    ],
+    "uncommon": [
+      "nestkeeper",
+      "capfrog",
+      "hollowbadger",
+      "russetail",
+      "thornbeetle"
+    ],
+    "rare": [
+      "mistmoth",
+      "crimsonhart"
+    ]
+  },
+  "ultimate_profiles": {
+    "ch1_maple_whirl": "ring",
+    "ch1_scale_burst": "counter",
+    "ch1_drumroll": "storm",
+    "ch1_apple_drop": "delayed",
+    "ch1_scarecrow_trick": "clones",
+    "ch1_homing_nest": "healing",
+    "ch1_cap_shower": "storm",
+    "ch1_burrow_quake": "quake",
+    "ch1_leafwhirl_dash": "ricochet",
+    "ch1_thicket_snare": "aura",
+    "ch1_moonveil": "orb",
+    "ch1_autumn_blaze": "storm"
+  },
+  "sources": {
+    "species": "docs/content_expansion_plan.md §3 M1",
+    "sprites": "tools/prologue/art_gen/creatures.py"
+  }
+}

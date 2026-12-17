@@ -1,5 +1,6 @@
 """The field uses real combat forms and their actual move sets."""
 from roster import PARTNERS, read
+from growth import stat_multiplier, FAMILY_REQUIREMENTS
 
 HABITATS = [
     ('雾松林', 'shroomish teddiursa treecko shuppet misdreavus umbreon absol'),
@@ -31,11 +32,52 @@ SKITTISH = set('pichu eevee abra swablu ralts dratini togepi sneasel bagon absol
 CURIOUS = set('marill meowth growlithe psyduck sentret teddiursa mudkip'.split())
 
 
+# ---- 第一章原创物种（枫树林、果园坡、枫桥镇；见 docs/content_expansion_plan.md §3 M1）----
+# 物种登记在这里；三片新野外的 POOLS 由 CHAPTER1_POOLS 接在家乡 12 片后面（见下方 HABITATS +=）。
+# key: (中文名, 稀有档, 等级带, 栖息地, 性格)。稀有档沿用计划表；等级带是野生个体的等级范围。
+CHAPTER1_SPECIES = {
+    'mapleling': ('枫铃鼠', 0, (6, 9), '枫树林', 'playful'),
+    'pinecurl': ('松壳刺猬', 1, (6, 9), '枫树林', 'shy'),
+    'tapwren': ('啄木小鹟', 1, (6, 9), '枫树林', 'curious'),
+    'orchardgrub': ('蜜果虫', 0, (6, 8), '果园坡', 'lazy'),
+    'strawcaw': ('稻草鸦', 1, (7, 9), '果园坡', 'playful'),
+    'nestkeeper': ('孵巢鸟', 2, (7, 9), '枫桥镇', 'friendly'),
+    'capfrog': ('蘑伞蛙', 2, (7, 10), '枫树林', 'lazy'),
+    'hollowbadger': ('树洞獾', 2, (8, 10), '枫树林', 'aggressive'),
+    'russetail': ('落叶狐', 3, (8, 10), '果园坡', 'shy'),
+    'thornbeetle': ('刺棘甲虫', 3, (8, 10), '果园坡', 'aggressive'),
+    'mistmoth': ('雾翅蛾', 4, (9, 10), '枫树林', 'shy'),
+    'crimsonhart': ('红枫鹿', 5, (10, 10), '枫树林', 'friendly'),
+}
+# 每片新野外 7 个保底位，下标就是 wild.spawn 里的 rank（0～1 常见 … 5～6 罕见、不能直投）。
+# 位置有限，个别物种比计划表的稀有档后移了一两位；夜行的雾翅蛾在枫树林夜里另行加权（regions 的 night_key）。
+CHAPTER1_POOLS = {
+    '枫树林': ['mapleling', 'pinecurl', 'tapwren', 'capfrog', 'hollowbadger', 'mistmoth', 'crimsonhart'],
+    '果园坡': ['orchardgrub', 'strawcaw', 'mapleling', 'nestkeeper', 'russetail', 'thornbeetle', 'mistmoth'],
+    '枫桥镇': ['nestkeeper', 'mapleling', 'tapwren', 'orchardgrub', 'strawcaw', 'pinecurl', 'capfrog'],
+}
+# 第一章的三片野外接在家乡 12 片后面（顺序和 regions.ZONES 一致）。POOLS 的下标就是 rank。
+HABITATS += [(zone, ' '.join(keys)) for zone, keys in CHAPTER1_POOLS.items()]
+POOLS[:] = [row.split() for _, row in HABITATS]
+# 第一章物种按自己的等级带出生（不是区域的等级带），见 wild.Field.spawn。
+CHAPTER1_LEVELS = {k: v[2] for k, v in CHAPTER1_SPECIES.items()}
+# 第一章的好斗物种：不在小镇、也不在通路 3 格以内出生或游荡（验收第 5 条）。
+CHAPTER1_AGGRESSIVE = {k for k, v in CHAPTER1_SPECIES.items() if v[4] == 'aggressive'} | {'cragbadger'}
+GATE_CLEARANCE = 3
+# 按家族配置的进化等级（每一档进化一个数）。真正生效的表在 progression.json 的 evolution.families，
+# 这里从那里读，避免两处不一致。
+CHAPTER1_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER1_SPECIES}
+CHAPTER1_TEMPER = {k: v[4] for k, v in CHAPTER1_SPECIES.items()}
+SKITTISH.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'shy')
+CURIOUS.update(k for k, t in CHAPTER1_TEMPER.items() if t == 'curious')
+
+
 EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther'}
 
 def species():
-    wanted = EXTRA.union(*POOLS, (p['id'] for p in PARTNERS))
-    active = set(read('data/adventure_roster.json'))
+    wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, (p['id'] for p in PARTNERS))
+    # 第一章原创物种不在主游戏的冒险名单里，只在自由探索里出现。
+    active = set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES)
     groups, roots, names, first = {}, {}, {}, {}
     for path in ['data/roster_001_151.json', *read('data/roster_expansions.json')['packs']]:
         pack = read(path)
@@ -66,6 +108,13 @@ def species():
 
 
 FAMILY, LINES, START_STAGE, FORMS = species()
+# 显示名层（display_names.py）：FORMS 的值是给人看的名字，可以被 display_names.json 覆盖；键是物种键，不变。
+import display_names
+display_names.apply(FORMS)
+
+
+def display_name(key):
+    return display_names.display_name(FORMS, key)
 
 
 
@@ -74,8 +123,9 @@ ROOT = {form:k for k,line in LINES.items() for form in line}
 
 def unit(mon,health=1):
     key=mon['key']
+    # mult：等级带来的属性倍率，由 growth.stat_multiplier 统一计算，referee.gd 直接使用。
     return dict(family=FAMILY[key],stage=START_STAGE[key]+LINES[key].index(mon.get('form',key)),
-                level=mon['level'],health=health)
+                level=mon['level'],health=health,mult=stat_multiplier(mon['level']))
 
 def ability(form):
     types = CATALOG[form]

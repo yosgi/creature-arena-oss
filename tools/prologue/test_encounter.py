@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import unittest
+from growth import requirements
 from unittest.mock import patch
 
 from bridge import PROJECT
@@ -90,7 +91,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
             for _ in range(40):
                 after=reward(mon,target,line)
                 self.assertTrue(mon['level']<=after['level']<=mon['level']+1)
-                stage=2 if after['level']==10 else int(after['level']>=5)
+                # 按家族门槛算形态（已有家族 5/10，第一章新家族见 progression.json）。
+                stage=sum(n<=after['level'] for n in requirements(key))
                 self.assertEqual(after['form'],line[min(stage,len(line)-1)])
                 mon=after
             self.assertEqual(mon['level'],10)
@@ -110,6 +112,24 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(fight.retreating)
         self.play(1,'retreat')
         self.assertTrue(fight.retreating)
+
+    async def test_real_referee_accepts_high_level_partner(self):
+        # 15 级以上属性倍率超过席位加成上限 1.25：野外对战也必须能开（评审 R1）。
+        f=self.field
+        mon=member('charmander',20,9)
+        f.books[1].append(dict(mon,form='charizard'))
+        self.play(1,'lead',1)
+        self.play(1,'challenge',self.ident)
+        match,seat=self.room.match(1)
+        self.assertGreater(match.spec['field'][0]['mult'],1.25)
+        self.play(1,'load')
+        await f.advance(1)
+        frame=match.frame(seat)
+        self.assertIsNotNone(frame)
+        unit=frame['state']['units']['player_0']
+        self.assertEqual(unit['evolution_stage'],3)
+        self.play(1,'retreat')
+        await f.advance(1)
 
     async def test_real_referee_and_evolved_partner(self):
         f=self.field

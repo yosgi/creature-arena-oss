@@ -1,0 +1,231 @@
+"""存档 v2 与迁移链：v1 读成 v2 后队伍、背包、金币、旗标、路牌、场景技能、位置都不变。"""
+import gzip
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import saves
+from regions import REGION_IDS, TOWN, HOME, OUTDOORS, Z
+from rooms import Room
+from wild import center
+from encounter import member
+
+FIXTURE = Path(__file__).resolve().parent/'fixtures'/'save_v1_sample.json'
+
+
+def write(path, v):
+    path.write_bytes(gzip.compress(json.dumps(v, ensure_ascii=False).encode()))
+
+
+def read(path):
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def to_v1(v2):
+    """把新代码写出的 v2 存档按 v1 的格式写回去（整数下标、evidence:16），模拟旧代码写的档。"""
+    index = {rid: n for n, rid in enumerate(saves.V1_REGIONS)}
+    v = saves.remap(v2, lambda rid: index.get(rid))
+    v['data']['seen'] = [{('evidence:%d' % index[k[9:]] if k.startswith('evidence:') else k): x
+                          for k, x in row.items()} for row in v['data']['seen']]
+    v['version'] = 1
+    return v
+
+
+def room(folder):
+    r = Room()
+    r.path = Path(folder)/'ABCDEFGH.gz'
+    r.tokens = ['Alice', 'Bob']
+    g = r.game
+    g.explore = True
+    for i in (0, 1):
+        g.act(i, dict(rev=g.revision, action='ok', value=dict(name='小'+str(i), look=i)))
+    for i in (0, 1):
+        g.choose(i, [i])
+    return r
+
+
+def restored(path, key='Alice'):
+    back = Room()
+    back.path = path
+    assert saves.restore(back, key)
+    return back
+
+
+class Migration(unittest.TestCase):
+    def test_real_v1_sample_loads(self):
+        """fixtures/save_v1_sample.json 是迁移前的代码（M1a 之前）真实写出的 v1 存档。"""
+        v1 = json.loads(FIXTURE.read_text(encoding='utf-8'))
+        self.assertEqual(1, v1['version'])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'ABCDEFGH.gz'
+            write(path, v1)
+            back = restored(path)
+            f = back.game.field
+            d = v1['data']
+            # 队伍、伙伴册、旗标、记录、统计原样读回。
+            for k in ('books', 'party', 'flags', 'log', 'stats', 'now', 'serial'):
+                self.assertEqual(d[k], getattr(f, k), k)
+            self.assertEqual(v1['life']['coins'], f.life.coins)
+            self.assertEqual(v1['life']['bags'], f.life.bags)
+            self.assertEqual(set(v1['found']), f.life.found)
+            # 位置：v1 的 16 号是旧灯塔，11 号是沉船湾。
+            self.assertEqual('room.lighthouse', REGION_IDS[f.players[0]['region']])
+            self.assertEqual('shipwreck_bay', REGION_IDS[f.players[1]['region']])
+            for p, q in zip(v1['players'], f.players):
+                self.assertEqual(p['pos'], q['pos'])
+            # 屋子、路牌、去过的地方按 ID 读回。
+            self.assertEqual([{'room.photo_studio', 'room.lighthouse'}, {'room.wreck_hold'}],
+                             [{REGION_IDS[z] for z in s} for s in f.finds])
+            self.assertEqual([{'red_rock_valley', 'starfall_lake', 'tide_town'}, {'tide_town'}],
+                             [{REGION_IDS[z] for z in s} for s in f.signs])
+            self.assertEqual(['tide_town', 'windmill_meadow', 'room.lighthouse', 'room.photo_studio'],
+                             [REGION_IDS[z] for z in f.visited[0]])
+            self.assertEqual(['shipwreck_bay', 30, 30], [REGION_IDS[f.markers[0][0]], *f.markers[0][1:]])
+            # 证据的键换成房间 ID，内容不变。
+            self.assertEqual(d['seen'][0]['evidence:16'], f.seen[0]['evidence:room.lighthouse'])
+            self.assertEqual(d['seen'][0]['evidence:13'], f.seen[0]['evidence:room.photo_studio'])
+            self.assertNotIn('evidence:16', f.seen[0])
+            # 场景技能（存的是障碍 id，不含区域下标）原样读回。
+            self.assertEqual({0: d['now']}, f.cleared[0])
+            self.assertEqual({6: d['now']}, f.caches[1])
+            # 野生个体保留，区域换算正确。
+            self.assertEqual(len(v1['monsters']), len(f.wild))
+            for m in v1['monsters']:
+                self.assertEqual(m['region'], f.wild[m['id']]['region'])
+            self.assertEqual({(4, 10, 11)}, set(f.harvest))
+            # 只有 1 枚徽章，上限仍是 10：满级伙伴没有下一级。
+            self.assertEqual(1, f.badge_count(0))
+            self.assertIsNone(f.books[0][-1]['next'])
+            # 读档后照常跑，第一次存档写成 v2，原文件留了备份。
+            f.tick(.075)
+            back.game.view(0)
+            back.save()
+            v2 = read(path)
+            self.assertEqual(2, v2['version'])
+            self.assertEqual('room.lighthouse', v2['players'][0]['region'])
+            self.assertIn('room.lighthouse', v2['finds'][0])
+            self.assertTrue((Path(folder)/'ABCDEFGH.gz.v1.bak').exists())
+            self.assertEqual(1, read(Path(folder)/'ABCDEFGH.gz.v1.bak')['version'])
+            # 再读一次 v2，结果一致。
+            again = restored(path, 'Bob').game.field
+            self.assertEqual(f.books, again.books)
+            self.assertEqual(f.finds, again.finds)
+            self.assertEqual(f.signs, again.signs)
+
+    def test_v1_snapshot_round_trip(self):
+        """当前代码玩出一局，按 v1 格式写档，读回后的存档快照和原来完全一致。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            for room_z in (Z('room.lighthouse'), Z('room.wreck_hold')):
+                f.players[0].update(region=room_z, pos=center(5, 3))
+                f.walk_to[0] = (center(5, 3), ('inspect', room_z))
+                f.arrive(0)
+            f.add_mon(1, member('pichu', 5, Z('starfall_lake')))
+            f.signs[1].add(Z('ranch'))
+            f.visited[1] += [Z('ranch'), Z('room.herder_hut')]
+            f.markers[1] = [Z('ranch'), 12, 13]
+            f.harvest[(Z('evergreen_wood'), 3, 4)] = f.now+30
+            f.respawn.append((f.now+20, Z('ranch'), [240.0, 300.0]))
+            f.cleared[1][1] = f.now
+            f.players[1].update(region=Z('ranch'), pos=center(30, 30))
+            before = saves.snapshot(r)
+            # v1 存档里只可能有家乡 12 片的野生个体：第一章区域的个体不进这份对照。
+            before['monsters'] = [m for m in before['monsters'] if m['region'] in saves.V1_REGIONS]
+            # 同一份存档，按 v2 写和按 v1 写，读回来完全一样。
+            write(r.path, before)
+            from_v2 = saves.snapshot(restored(r.path))
+            write(r.path, to_v1(before))
+            from_v1 = saves.snapshot(restored(r.path))
+            self.assertEqual(from_v2, from_v1)
+            # 和存档前比，只差读档本来就会补的默认值（battling、emote）和 JSON 把元组变成列表。
+            plain = lambda v: json.loads(json.dumps(v))
+            for v in (before, from_v1):
+                for p in v['players']:
+                    p.pop('battling', None)
+                for m in v['monsters']:
+                    m.pop('emote', None)
+            self.assertEqual(plain(before), plain(from_v1))
+
+    def test_unknown_versions_are_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.save()
+            for version in (99, 0, None, '2'):
+                v = read(r.path)
+                v['version'] = version
+                write(r.path, v)
+                back = Room()
+                back.path = r.path
+                with self.assertRaises(ValueError):
+                    saves.restore(back, 'Alice')
+
+    def test_unknown_region_ids_degrade(self):
+        """存档里出现区域表里没有的 ID：玩家回潮汐镇，相关条目丢掉，不抛异常。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.save()
+            v = read(r.path)
+            v['players'][0]['region'] = 'gone_zone'
+            v['finds'][0] = ['gone_room', 'room.bakery']
+            v['data']['visited'][0] = ['tide_town', 'gone_zone']
+            v['monsters'][0]['region'] = 'gone_zone'
+            n = len(v['monsters'])
+            write(r.path, v)
+            f = restored(r.path).game.field
+            self.assertEqual((TOWN, HOME), (f.players[0]['region'], f.players[0]['pos']))
+            self.assertEqual({Z('room.bakery')}, f.finds[0])
+            self.assertEqual([TOWN], f.visited[0])
+            self.assertEqual(n-1, len(f.wild))
+            for _ in range(3):
+                f.tick(.075)
+
+    def test_two_badges_raise_the_cap_after_load(self):
+        """读档时按徽章数重算上限：两枚徽章后，10 级的伙伴又有下一级了。"""
+        v1 = json.loads(FIXTURE.read_text(encoding='utf-8'))
+        v1['data']['seen'][0]['wind'] = '胜利'
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'ABCDEFGH.gz'
+            write(path, v1)
+            f = restored(path).game.field
+            self.assertEqual(2, f.badge_count(0))
+            self.assertEqual(13, f.level_cap(0))
+            top = f.books[0][-1]
+            self.assertEqual((10, top['xp']), (top['level'], v1['data']['books'][0][-1]['xp']))
+            self.assertIsNotNone(top['next'])
+            # 好友只有 0 枚徽章，仍是 10 级上限。
+            self.assertEqual(10, f.level_cap(1))
+
+
+class Codec(unittest.TestCase):
+    def test_saves_store_region_ids(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.game.field.players[0].update(region=Z('room.lab'), pos=center(5, 6))
+            r.save()
+            v = read(r.path)
+            self.assertEqual(saves.VERSION, v['version'])
+            self.assertEqual('room.lab', v['players'][0]['region'])
+            self.assertTrue(all(isinstance(m['region'], str) for m in v['monsters']))
+            self.assertTrue(all(isinstance(b['area'], str) for book in v['data']['books'] for b in book))
+            self.assertEqual([['tide_town'], ['tide_town']], v['signs'])
+
+    def test_v1_table_is_frozen(self):
+        # v1 的下标含义写死在 saves.py；当前区域表的前缀必须和它一致（只追加）。
+        self.assertEqual(22, len(saves.V1_REGIONS))
+        self.assertEqual(list(saves.V1_REGIONS[:12]), REGION_IDS[:12])
+        self.assertEqual(list(saves.V1_REGIONS[12:]), REGION_IDS[OUTDOORS:OUTDOORS+10])
+
+    def test_encode_does_not_touch_live_state(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            saves.snapshot(r)
+            self.assertTrue(all(type(m['region']) is int for m in f.wild.values()))
+            self.assertTrue(all(type(p['region']) is int for p in f.players))
+            self.assertTrue(all(type(b['area']) is int for book in f.books for b in book))
+
+
+if __name__ == '__main__':
+    unittest.main()
